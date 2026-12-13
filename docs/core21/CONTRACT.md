@@ -91,3 +91,13 @@ solar_J 0..655360 and chemical_J 0..960, either stock in multiples of 10.
 Primary output research/core21-integration/results/journal.jsonl.gz
 in variant order above, v19p00..03 inside variant, followed by separate
 long.jsonl.gz for baseline and joint. Each trajectory ends in a summary.
+
+Before execution, validation keys v19p40..43 also accepted by core21 for
+the independent C13 protocol 1c24398. C17 does not add them to the
+registered sample. Closing Life.age increases by one per surviving
+opening node, newborn 0. Threshold for birth is on opening energy.
+If fewer than 10 J remain in the chemical offer no packet is awarded.
+Summary adds firstExtinct (one based, 0 absent), cumulative heat/spill,
+and residuals energyResidual_J and massResidual_mg. Driver accepts "-" as
+JSONL stdin. Early sample results/first.jsonl = joint v19p00, 16 windows
+with the same initial budgets as the primary experiment.

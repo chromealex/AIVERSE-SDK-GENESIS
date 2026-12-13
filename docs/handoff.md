@@ -13,6 +13,7 @@ Core 2.0 сдан отдельно в 9349fb296046a85fe30b5ec576aacbedee73bd22.
 
 [Договор 2.1](core21/CONTRACT.md) и [протокол](../research/core21-integration/PROTOCOL.md).
 Ветки codex/genesis-core21- с суффиксами ниже. С17 один подтверждает шаг.
+Договор 4751878, исправление ключа SHA256 f20d78d. С13 1c24398.
 До фиксации исполняемого SHA стыки остаются заявками.
 
 - Метаболизм — С1 metabolism, С2 maintenance, С5 inheritance, С23 bounds.
