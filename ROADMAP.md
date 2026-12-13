@@ -106,3 +106,7 @@
 50. **Coupled ocean experiment.** Isolate salinity-dependent freezing and extended alkalinity in the Earth history runner. Compare liquid availability, chemistry coverage and population loss with the legacy simulation. [Schema 23](docs/coupled-ocean.md) covers 24 matched variants and six legacy controls per mode. A wet source crosses the chemistry limit five ticks before its first zero count.
 
 51. **Cold ocean coverage.** Test carbonate equilibrium and gas transfer against independent subzero measurements. Report unresolved exposure before interpreting population outcomes and compare the numerical population controls at fixed physical biomass.
+
+52. **Cold ocean experiments.** Test cold carbon speciation, surface brine partition and finite air–sea transfer. Retain the schema 23 reference, distinguish observations from extrapolations and audit the region 47 energy boundary. [Schema 24](docs/cold-ocean.md) includes two independent pH samples, twelve cold histories, a separate brine and wind flux reference, and 32 local cohort trajectories.
+
+53. **Scale and population controls.** Reconcile the first zero at 297 with the separate cohort budget. Test atmospheric area and inventory invariance against the [recorded discrepancy](research/planetary-validation/scale.csv). Keep the original controls and unresolved cases.

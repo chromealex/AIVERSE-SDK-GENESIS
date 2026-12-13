@@ -1,0 +1,34 @@
+name,parent,radius_km,radius_u_km,T_K,T_low_K,T_high_K,pressure_Pa,level,T_source,materials,group,lum_solar,axis_au,e,tilt_deg,orbit_source,radius_source,rotation_h,retrograde,period_d,gravity_ms2,mass_earth,spin_mass_source,pressure_upper_Pa,bond,bond_err,olr_Wm2,olr_err_Wm2,asr_Wm2,asr_err_Wm2,sources,internal_Wm2,tidal_Wm2,internal_err_Wm2,bond_epoch,heat_epoch,absorbed_scope,GM_km3s2,GM_u_km3s2,GM_source,depth_lo_km,depth_hi_km,depth_meaning,depth_source,extra_P_Pa,extra_P_u_Pa,extra_P_source,dP_lo_MPa_per_gcm3,dP_hi_MPa_per_gcm3,radius_earth,msini_earth,teff_star_K
+Mercury,Sun,2439.4,0.1,,93,703,,day-night extremes,MS,regolith / exosphere,solar,1,0.38709927,0.20563593,0.034,ORBIT,RAD,1407.6,False,87.969,3.7,0.0552735,SDK,5e-10,0.088,0.003,,,,,MB,,,,,,,,,,,,,,,,,,,,,
+Venus,Sun,6051.8,1,737.15,,,9200000,surface rounded,V,CO2 / N2 / H2SO4 clouds,solar,1,0.72333566,0.00677672,177.36,ORBIT,RAD,5832.6,True,224.701,8.87,0.8149986,SDK,,0.80,0.02,153,13,132,13,VB,,,,,,,,,,,,,,,,,,,,,
+Earth,Sun,6371.0084,0.0001,,,,,geometry only C1,,N2 / O2,solar,1,1.00000261,0.01671123,23.44,ORBIT,RAD,23.9345,False,365.256,9.8,1,SDK,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Mars,Sun,3389.50,0.2,208.15,,,636,surface nominal,M,CO2 / N2 / Ar / dust,solar,1,1.52371034,0.0933941,25.19,ORBIT,RAD,24.6229,False,686.98,3.71,0.1074469,SDK,,0.241,0.016,111.7,2.4,,,MBal,,,,,,,,,,,,,,,,,,,,,
+Jupiter,Sun,69911,6,165.15,,,100000,1 bar SDK,L,H2 / He,solar,1,5.202887,0.04838624,3.13,ORBIT,RAD,9.925,False,4332.589,24.79,317.8283605,SDK,,0.503,0.012,14.098,0.031,6.613,0.160,J1,7.485,,0.163,2000-2001,2000-2001,solar,,,,,,,,,,,,,,,
+Saturn,Sun,58232,6,134.15,,,100000,1 bar SDK,L,H2 / He,solar,1,9.53667594,0.05386179,26.73,ORBIT,RAD,10.656,False,10755.699,10.44,95.1608879,SDK,,0.41,0.02,4.88,0.11,2.04,0.17,S1,2.84,,0.20,2004-2017,1995-2025 reconstructed,solar incl ring shadow and scattering plus ring thermal,,,,,,,,,,,,,,,
+Uranus,Sun,25362,7,76.15,,,100000,1 bar SDK,L,H2 / He / CH4,solar,1,19.18916464,0.04725744,97.77,ORBIT,RAD,17.24,True,30685.4,8.87,14.5357383,SDK,,0.338,0.011,0.692,0.014,0.614,0.012,U2 U1,0.078,,0.018,2000-2009,1946-2030 reconstructed,solar,,,,,,,,,,,,,,,
+Neptune,Sun,24622,19,72.15,,,100000,1 bar SDK,L,H2 / He / CH4,solar,1,30.06992276,0.00859048,28.32,ORBIT,RAD,16.11,False,60189.018,11.15,17.1477369,SDK,,0.329,0.014,0.701,0.038,0.258,0.005,N1,0.443,,0.038,2005 solstice,1950-2024 reconstructed,solar,,,,,,,,,,,,,,,
+Titan,Saturn,2574.76,0.02,93.7,,,147000,Huygens landing,T,N2 / CH4 / C2H6,solar,1,9.53667594,0.05386179,,ORBIT,MOON,,,,1.3542932874,,,,0.265,0.003,,,,,T1,,,,2017,,,8978.13710,0.00025,MOON,,,,,146700,100,outer/T2,,,,,
+Europa,Jupiter,1560.80,0.30,130,,,,equatorial noon Galileo,E,H2O ice / possible brine,solar,1,5.202887,0.04838624,,ORBIT,MOON,,,,1.3146900855,,,,,,,,,,E1,,,,,,,3202.71210,0.00181,MOON,19,39,conductive inversion 29±10 km,outer/E1,,,,24.979111625,51.272913336,,,
+Enceladus,Saturn,252.10,0.20,72.15,,,,approx cold surface,C,H2O ice / plume,solar,1,9.53667594,0.05386179,,ORBIT,MOON,,,,0.11345192253,,,,0.76,0.03,,,,,C1,,,,HST and Cassini,,,7.21037,0.00009,MOON,16,23,north shell scenario envelope,outer/C2,,,,1.8152307605,2.6093942183,,,
+Ganymede,Jupiter,2631.20,1.70,,90,160,,daytime surface,G,H2O ice,solar,1,5.202887,0.04838624,,ORBIT,MOON,,,,1.4282143452,,,,,,,,,,G1,,,,,,,9887.83275,0.00247,MOON,150,250,model ocean depth,outer/G1,,,,214.23215178,357.0535863,,,
+Pluto,Sun,1188.3,1.6,,24,38,1.3,volatile surface range NSSDC,P,N2 / CH4 / CO,solar,1,39.48168677,0.24880766,119.51,P,RAD,,,,,,,,0.72,0.07,,,,,P1,,,,2015 preliminary,,,,,,,,,,,,,,,,,
+Triton,Neptune,1352.60,2.40,38,,,,Voyager approximate surface,R,N2 / CH4,solar,1,30.06992276,0.00859048,,ORBIT,MOON,,,,0.78080052789,,,,0.85,0.05,,,,,R1,,,,1989,,,1428.49546,0.61603,MOON,,,,,1.454,0.047,outer/R3,,,,,
+55 Cnc e,,,,,,,,unconstrained in this test,,,exo,0.63540408124,0.01544,0.05,,exo/parameters.csv,,,,0.7365474,,7.99,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.875,,5172.0
+HD 189733 b,,,,,,,,unconstrained in this test,,,exo,0.34578806551,0.03126,,,exo/parameters.csv,,,,2.21857567,,359.1479,,,,,,,,,,,,,,,,,,,,,,,,,,,,12.66617,,5052.0
+HD 209458 b,,,,,,,,unconstrained in this test,,,exo,1.7016098858,0.04707,,,exo/parameters.csv,,,,3.52474859,,232.0159,,,,,,,,,,,,,,,,,,,,,,,,,,,,15.58051,,6091.0
+K2-18 b,,,,,,,,unconstrained in this test,,,exo,0.025299969639,0.1429,0.2,,exo/parameters.csv,,,,32.939623,,8.92,,,,,,,,,,,,,,,,,,,,,,,,,,,,2.37,,3457.0
+Kepler-186 f,,,,,,,,unconstrained in this test,,,exo,0.054954087386,0.432,,,exo/parameters.csv,,,,129.9441,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.17,,3755.0
+Kepler-452 b,,,,,,,,unconstrained in this test,,,exo,1.2147306788,1.046,,,exo/parameters.csv,,,,384.843,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.63,,5757.0
+LHS 1140 b,,,,,,,,unconstrained in this test,,,exo,0.0037999685304,0.0946,,,exo/parameters.csv,,,,24.73723,,5.6,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.73,,3096.0
+Proxima Cen b,,,,,,,,unconstrained in this test,,,exo,0.001510010614,0.04848,,,exo/parameters.csv,,,,11.18465,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.055,2900.0
+TOI-700 d,,,,,,,,unconstrained in this test,,,exo,0.023300218839,0.1642,0.042,,exo/parameters.csv,,,,37.423457,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.145,,3459.0
+TOI-700 e,,,,,,,,unconstrained in this test,,,exo,0.023300218839,0.1336,0.059,,exo/parameters.csv,,,,27.810124,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0.919,,3459.0
+TRAPPIST-1 b,,,,,,,,unconstrained in this test,,,exo,0.00055300619949,0.01154,0.00622,,exo/parameters.csv,,,,1.510826,,1.374,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.116,,2566.0
+TRAPPIST-1 c,,,,,,,,unconstrained in this test,,,exo,0.00055300619949,0.0158,0.00654,,exo/parameters.csv,,,,2.421937,,1.308,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.097,,2566.0
+TRAPPIST-1 d,,,,,,,,unconstrained in this test,,,exo,0.00055300619949,0.02227,0.00837,,exo/parameters.csv,,,,4.049219,,0.388,,,,,,,,,,,,,,,,,,,,,,,,,,,,0.788,,2566.0
+TRAPPIST-1 e,,,,,,,,unconstrained in this test,,,exo,0.00055300619949,0.02925,0.0051,,exo/parameters.csv,,,,6.101013,,0.692,,,,,,,,,,,,,,,,,,,,,,,,,,,,0.92,,2566.0
+TRAPPIST-1 f,,,,,,,,unconstrained in this test,,,exo,0.00055300619949,0.03849,0.01007,,exo/parameters.csv,,,,9.20754,,1.039,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.045,,2566.0
+TRAPPIST-1 g,,,,,,,,unconstrained in this test,,,exo,0.00055300619949,0.04683,0.00208,,exo/parameters.csv,,,,12.352446,,1.321,,,,,,,,,,,,,,,,,,,,,,,,,,,,1.129,,2566.0
+TRAPPIST-1 h,,,,,,,,unconstrained in this test,,,exo,0.00055300619949,0.06189,0.00567,,exo/parameters.csv,,,,18.772866,,0.326,,,,,,,,,,,,,,,,,,,,,,,,,,,,0.755,,2566.0
+WASP-12 b,,,,,,,,unconstrained in this test,,,exo,3.9546677293,0.0234,,,exo/parameters.csv,,,,1.091418901,,467.2101,,,,,,,,,,,,,,,,,,,,,,,,,,,,22.02564708,,6265.0
+WASP-33 b,,,,,,,,unconstrained in this test,,,exo,6.5984206742,0.0239,,,exo/parameters.csv,,,,1.21987,,665.21819,,,,,,,,,,,,,,,,,,,,,,,,,,,,17.855937,,7430.0

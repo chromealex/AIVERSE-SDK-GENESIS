@@ -1,0 +1,4 @@
+name,sample,Pa,T_K,u_K,epoch,latitude,source,sdk_K,sdk_minus_reference_K,inside_published,status
+Jupiter,Voyager1_ingress,100000,170.3,3.8,1979,12S,J3,165.15,-5.15,0,discrepant
+Jupiter,Voyager1_egress,100000,167.3,3.8,1979,0,J3,165.15,-2.15,1,compatible
+Jupiter,Galileo_control,100000,166.1,0.8,1995,6.57N,J3,165.15,-0.95,0,insufficient

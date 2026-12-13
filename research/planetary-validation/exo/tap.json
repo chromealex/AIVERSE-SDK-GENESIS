@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-13",
+  "doi": "10.26133/NEA13",
+  "raw_sha256": "f95e94160bfe9943932a091dc53ac3166d55fdf1dad432f89d9b80938a4b6a6d",
+  "url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
+  "query": "select pl_name,discoverymethod,tran_flag,rv_flag,ttv_flag,pl_bmassprov,sy_kmag,sy_kmagerr1,sy_kmagerr2,sy_kmag_reflink,pl_trandep,pl_trandeperr1,pl_trandeperr2,pl_trandeplim,pl_trandep_reflink,pl_rvamp,pl_rvamperr1,pl_rvamperr2,pl_rvamplim,pl_rvamp_reflink,pl_orbper,pl_orbpererr1,pl_orbpererr2,pl_orbperlim,pl_orbper_reflink,pl_orbsmax,pl_orbsmaxerr1,pl_orbsmaxerr2,pl_orbsmaxlim,pl_orbsmax_reflink,pl_orbeccen,pl_orbeccenerr1,pl_orbeccenerr2,pl_orbeccenlim,pl_orbeccen_reflink,pl_rade,pl_radeerr1,pl_radeerr2,pl_radelim,pl_rade_reflink,pl_bmasse,pl_bmasseerr1,pl_bmasseerr2,pl_bmasselim,pl_bmasse_reflink,pl_insol,pl_insolerr1,pl_insolerr2,pl_insollim,pl_insol_reflink,st_teff,st_tefferr1,st_tefferr2,st_tefflim,st_teff_reflink,st_mass,st_masserr1,st_masserr2,st_masslim,st_mass_reflink,st_lum,st_lumerr1,st_lumerr2,st_lumlim,st_lum_reflink from pscomppars where pl_name in ('TRAPPIST-1 b','TRAPPIST-1 c','TRAPPIST-1 d','TRAPPIST-1 e','TRAPPIST-1 f','TRAPPIST-1 g','TRAPPIST-1 h','Proxima Cen b','LHS 1140 b','K2-18 b','Kepler-186 f','Kepler-452 b','TOI-700 d','TOI-700 e','55 Cnc e','WASP-12 b','HD 209458 b','HD 189733 b','WASP-33 b') order by pl_name",
+  "format": "csv",
+  "use": "https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html"
+}

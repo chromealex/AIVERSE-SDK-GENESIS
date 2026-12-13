@@ -69,6 +69,8 @@ EarthInputs calibratedEarth();
 EarthInputs coupledEarth();
 EarthInputs circulatingEarth();
 EarthInputs transitionEarth();
+EarthInputs coldOceanEarth();
+std::string earthColdOceanReply(const std::string& args);
 EarthInputs coupledOceanEarth();
 std::string earthCoupledReply(const std::string& args);
 EarthInputs oceanEarth();
