@@ -32,3 +32,11 @@
 13. **Coevolution.** Test an initially lifeless environment with changing resources, alternative modes of life and oxygen accounting. See the [experiment and controls](docs/coevolution.md).
 
 14. **Scientific calibration.** Compare against independent profiles, distinguish water activity from bulk abundance, and track redox energy and elemental stocks with explicit units.
+
+15. **Earth to cumulative culture.** Compare an Earth reference to dark, sterile, resource-limited and alternative-solvent controls. Record biological and behavioral transitions separately from the geological reference.
+
+16. **Element inventory.** Index all 118 elements by atomic number and symbol. Allocate accessible stocks to solvents and a finite chemical box, and report unmodeled inventories. Include property coverage and mineral and cofactor controls.
+
+17. **Earth checks.** Compare climates with field productivity estimates held out by country. Report when geological observations disagree with simulated histories.
+
+18. **Chemistry coverage.** Validate published aqueous equilibria and isolated atomic charge transitions. Report gaps separately for every element.

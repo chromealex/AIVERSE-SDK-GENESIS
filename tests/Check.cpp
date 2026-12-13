@@ -1,6 +1,12 @@
 #include "Fauna.h"
 #include "Physiology.h"
 #include "Coevolution.h"
+#include "Intelligence.h"
+#include "Minerals.h"
+#include "Equilibrium.h"
+#include "Ionization.h"
+#include "ElementProperties.h"
+#include "Cofactors.h"
 #include <utility>
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
@@ -212,6 +218,15 @@ int main() try {
     #include "Alternatives.inc"
     #include "Emergence.inc"
     #include "Coevolution.inc"
+    #include "Solvents.inc"
+    #include "Redox.inc"
+    #include "Biochemistry.inc"
+    #include "ElementProperties.inc"
+    #include "Minerals.inc"
+    #include "Ionization.inc"
+    #include "Equilibrium.inc"
+    #include "Cofactors.inc"
+    #include "Intelligence.inc"
     {
         auto runWorld=[&](const std::string& args) {
             return plugins::json::parseOr(invoke("physiology",args).data);

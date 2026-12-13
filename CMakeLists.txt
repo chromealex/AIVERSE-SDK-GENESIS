@@ -23,7 +23,8 @@ foreach(mode IN ITEMS 0 1)
 endforeach()
 foreach(mode IN ITEMS 0 1)
   add_executable(specimens${mode} examples/Generate.cpp src/Genesis.cpp src/Profile.cpp src/Plugin.cpp src/Habitat.cpp src/Community.cpp src/Biosphere.cpp src/Fauna.cpp src/Origins.cpp src/Organs.cpp src/Movement.cpp
-    src/Coevolution.cpp src/PlanetCycle.cpp src/Alternatives.cpp src/Emergence.cpp)
+    src/Coevolution.cpp src/PlanetCycle.cpp src/Alternatives.cpp src/Emergence.cpp
+    src/Solvents.cpp src/Redox.cpp src/Biochemistry.cpp src/Intelligence.cpp src/Learning.cpp src/EarthReply.cpp src/Elements.cpp src/Minerals.cpp src/Cofactors.cpp src/Chemistry.cpp)
   target_include_directories(specimens${mode} PRIVATE src)
   target_link_libraries(specimens${mode} PRIVATE host${mode})
 endforeach()
@@ -34,7 +35,9 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h
-    Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h)
+    Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h
+    Solvents.cpp Solvents.h Redox.cpp Redox.h Biochemistry.cpp Biochemistry.h Intelligence.cpp Intelligence.h Learning.cpp EarthReply.cpp Elements.cpp Elements.h ElementData.h ElementProperties.h
+    Minerals.cpp Minerals.h Cofactors.cpp Cofactors.h Chemistry.cpp Ionization.h Equilibrium.h SpeciationData.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")

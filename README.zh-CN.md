@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[地球模型验证与化学元素](docs/earth.md)**
+
 **[行星与生命的共同演化 · 初始 O₂ 为零](docs/coevolution.md)**
 
 **[行星目录和大气分层](docs/planets.md)** · **[内部器官与能量消耗](docs/physiology.md)**

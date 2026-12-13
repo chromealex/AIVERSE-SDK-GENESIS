@@ -24,7 +24,9 @@ int main(int argc, char** argv) {
         std::string list((std::istreambuf_iterator<char>(packaged)),{});
         for (auto part : {"Genesis.cpp","Profile.cpp","Plugin.cpp","Genesis.h","Habitat.cpp","Habitat.h","Community.cpp","Community.h","Biosphere.cpp","Biosphere.h","Fauna.cpp","Fauna.h","Origins.cpp","Origins.h",
                           "Physiology.h","Organs.h","Organs.cpp","Movement.h","Movement.cpp",
-                          "Epoch.h","Coevolution.cpp","Coevolution.h","PlanetCycle.cpp","PlanetCycle.h","Alternatives.cpp","Alternatives.h","Emergence.cpp","Emergence.h"}) {
+                          "Epoch.h","Coevolution.cpp","Coevolution.h","PlanetCycle.cpp","PlanetCycle.h","Alternatives.cpp","Alternatives.h","Emergence.cpp","Emergence.h",
+                          "Solvents.cpp","Solvents.h","Redox.cpp","Redox.h","Biochemistry.cpp","Biochemistry.h","Intelligence.cpp","Intelligence.h","Learning.cpp","EarthReply.cpp","Elements.cpp","Elements.h","ElementData.h","ElementProperties.h",
+                          "Minerals.cpp","Minerals.h","Cofactors.cpp","Cofactors.h","Chemistry.cpp","Ionization.h","Equilibrium.h","SpeciationData.h"}) {
             auto rel=fs::path("plugins/genesis/src")/part;
             if (!fs::is_regular_file(stage/rel) || fs::file_size(stage/rel)!=fs::file_size(project/rel)) return 6;
             if (rel.extension()==".cpp" && list.find(rel.generic_string())==std::string::npos) return 7;

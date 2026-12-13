@@ -133,5 +133,28 @@
       "examples/validate_jupiter.py",
       "docs/layers.md"
     ]
+  },
+  "intelligence": {
+    "status": "prototype",
+    "acceptance": [
+      "Drive a lifeless Earth reference through solvent, element, free energy and oxygen constraints",
+      "Track a changing population’s ability to learn, plan and retain cumulative improvements",
+      "Test negative controls, scientific limits and reproducibility in both numeric modes",
+      "Derive starting reservoirs from the periodic table with explicit accessibility and elemental closure",
+      "Represent chemistry metadata for all 118 entries and distinguish modeled mineral sinks, cofactors and unknowns",
+      "Evaluate terrestrial productivity with country holdouts and audit geological chronology separately from modern oxygen tuning",
+      "Measure coverage of published aqueous reactions and independent atomic ionization energies, refusing unknown data"
+    ],
+    "evidence": [
+      "docs/earth.md",
+      "docs/earth-time.md",
+      "docs/earth-biomes.md",
+      "tests/Intelligence.inc",
+      "tests/check_intelligence.py",
+      "tests/check_chemistry.py",
+      "docs/element-coverage.csv",
+      "docs/earth-sites.json",
+      "docs/earth-time.json"
+    ]
   }
 }

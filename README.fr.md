@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Validation du modèle sur Terre et éléments chimiques](docs/earth.md)**
+
 **[Évolution conjointe de la planète et de la vie · départ sans O₂](docs/coevolution.md)**
 
 **[Catalogue des planètes et couches atmosphériques](docs/planets.md)** · **[Organes internes et dépenses énergétiques](docs/physiology.md)**

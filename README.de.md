@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Modellprüfung auf der Erde und chemische Elemente](docs/earth.md)**
+
 **[Gemeinsame Entwicklung von Planet und Leben · Start ohne O₂](docs/coevolution.md)**
 
 **[Planetenkatalog und Atmosphärenschichten](docs/planets.md)** · **[Innere Organe und Energieverbrauch](docs/physiology.md)**
