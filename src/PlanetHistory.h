@@ -23,6 +23,7 @@
 #include "NutrientCycles.h"
 #include "Replicators.h"
 #include "EarthProcesses.h"
+#include "SourceBank.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -90,6 +91,7 @@ struct PlanetHistory {
     NutrientCycles nutrients{};
     Replicators replicas{};
     EarthProcesses processes{};
+    SourceBank sources{};
     int firstPopulation=-1, assemblyActive=0, precursorInput=0, transferredMmol=0;
     int founderCarbonMmol=0, foundingDepth=0, foundingRegion=0;
     std::array<int,3> founderClasses{};

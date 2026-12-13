@@ -4,7 +4,7 @@
 namespace aiverse::genesis {
 
 struct DarkAllocation {
-    int fixed=0, reduced=0, carry=0;
+    int fixed=0, reduced=0, carry=0, reservedAir=0;
 };
 
 struct ElementStock {

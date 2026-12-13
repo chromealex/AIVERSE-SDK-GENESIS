@@ -152,6 +152,7 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
     // recruitment, positive allows one chemical population in a wet region.
     int bestRegion=0,bestCapacity=0;
     auto& local=state.local;
+    local.introduced.fill(0);
     local.moved=local.founded=local.lost=local.occupied=local.arrivals=0;
     state.regional=true;
     eco::EcologyDefs defs;
@@ -188,6 +189,22 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
             def.capacity[i+1]=(score*3*area+1024)/2048;
             if (i==0 && env.light) productivity[k]=cap*area;
             auto& progress=local.progress[k][i];
+            if (i==1 && site.founderQuota>=0) {
+                if (site.founderQuota && site.liquid[0] && score>exposure[i]+120 &&
+                    def.capacity[i+1]>0 && !eco::ecologyCount(state.ecology,k+1,i+1)) {
+                    const int founders=std::min(site.founderQuota,int(def.capacity[i+1]));
+                    state.ecology.populations[{k+1,i+1}]={founders,0};
+                    local.introduced[k]=founders;
+                    local.founded+=founders;
+                    progress=1000;
+                    if (line.bornAt<0) {
+                        local.firstRegion=k+1;
+                        line.bornAt=tick;
+                        line.tolerance=100;
+                    }
+                }
+                continue;
+            }
             if (founderLimit>0 && i==1 && site.liquid[0] && score>exposure[i]+120 &&
                 def.capacity[i+1]>bestCapacity) {
                 bestRegion=k+1;

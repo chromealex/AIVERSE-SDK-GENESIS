@@ -86,3 +86,7 @@
 40. **Coupled Earth processes.** Test aqueous speciation, local thermodynamic limits, region-specific finite chemical resources and separate chemical and inheritance updates within a geological interval. Compare controls, conservation and sensitivity to time resolution. [Results](docs/earth-processes.md) include 143 runs. At fixed geology, 24 of 64 source sites crossed the recruitment threshold, with 18 populations still present at the final step. [Paired controls](docs/process-regions.svg) separate two source locations from changes in tectonic mobility.
 
 41. **Gas exchange, source geography and independent validation.** Test finite gas and water inventories against measured regional ranges, follow changing alkalinity and compare multiple simultaneous sources with alternative locations under matched forcing.
+
+42. **Marine chemistry and independent origins.** Couple salinity and finite air–water CO₂ exchange to regional chemistry. Share one throughput budget across simultaneous sources and isolate constraints on multicellular organisation. [Results](docs/earth-ocean.md) include 161 runs and [704 diagnostics](docs/multicell-limits.md). Two sources recruited independently in six trials. No population persisted through the final step.
+
+43. **Independent checks of climate and ocean chemistry.** Validate conversion of atmospheric inventory to greenhouse forcing, salinity-dependent freezing, measured water chemistry and the interval of local liquid water. Evaluate evidence and migration before changing the multicellularity criteria.

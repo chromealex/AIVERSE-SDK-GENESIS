@@ -69,6 +69,8 @@ EarthInputs calibratedEarth();
 EarthInputs coupledEarth();
 EarthInputs circulatingEarth();
 EarthInputs transitionEarth();
+EarthInputs oceanEarth();
+std::string earthOceanReply(const std::string& args);
 EarthInputs processesEarth();
 std::string earthProcessesReply(const std::string& args);
 EarthInputs prebioticEarth();

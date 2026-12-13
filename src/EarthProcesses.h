@@ -1,5 +1,5 @@
 #pragma once
-#include "Carbonate.h"
+#include "MarineLedger.h"
 #include "ChemicalWork.h"
 #include "ProcessClock.h"
 #include "SpatialChemistry.h"
@@ -8,6 +8,7 @@
 namespace aiverse::genesis {
 
 struct ProcessInputs {
+    OceanInputs ocean{};
     int processes=0, chemistrySteps=4, copySteps=2, sourceRegion=0;
     int outletPermille=700, resourceMixPermille=500, conversionPermille=100;
     int solutionVolumeL=200000, alkalinityMicroEqL=1000;
@@ -22,12 +23,15 @@ struct EarthProcesses {
     int localWater=0, sourceTemperature=0;
     Carbonate sourceSolution{};
     ChemicalWork sourceWork{};
-    Bands openingC{}, openingH2{}, remainingC{}, remainingH2{};
+    Bands localLiquid{}, openingC{}, openingH2{}, remainingC{}, remainingH2{};
     Bands phMilli{}, freeC{}, fixedC{}, methaneC{}, workJ{}, capacity{}, valid{};
     DarkAllocation dark{};
+    MarineLedger sea{};
 };
 
 inline void validateProcesses(const ProcessInputs& q) {
+    validateOcean(q.ocean,q.sourceRegion);
+    if (q.ocean.marine && !q.processes) throw std::invalid_argument("Marine chemistry requires processes");
     for (int v:{q.processes,q.carbonateEnabled,q.workLimitEnabled})
         if (v<0 || v>1) throw std::invalid_argument("Invalid processes switch");
     for (int v:{q.outletPermille,q.resourceMixPermille,q.conversionPermille})
@@ -61,7 +65,8 @@ inline Bands redistribute(const Bands& previous,int amount,const Bands& area,int
 inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const Redox& box,
                              const RegionalClimate& climate,const Continents& map,
                              int reserve,int waterActivity,int fixation,int capacity,
-                             int tick,bool locked,bool beforeLife) {
+                             int tick,bool locked,bool beforeLife,int abiotic=0,
+                             const std::array<int,4>& transitioned={}) {
     using namespace process_detail;
     validateProcesses(q);
     if (state.tick!=tick-1 || box.tick!=tick-1 || map.tick!=tick || climate.tick!=tick ||
@@ -85,23 +90,49 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
     const int totalWet=sum(wet);
     a.source=q.sourceRegion ? q.sourceRegion : locked ? state.source :
         totalWet ? int(std::max_element(wet.begin(),wet.end())-wet.begin())+1 : 0;
+    const auto& o=q.ocean;
+    auto& sea=a.sea;
+    sea.regions=o.marine ? oceanRegions(o,a.source) : std::array<int,4>{a.source,0,0,0};
+    sea.sources=int(std::count_if(sea.regions.begin(),sea.regions.end(),[](int r){return r>0;}));
+    a.source=sea.regions[0];
     const int site=a.source-1;
+    sea.airMmol=o.marine ? state.sea.airMmol : 0;
+    if (sea.airMmol<0 || sea.airMmol>box.carbonDioxide) throw std::logic_error("Invalid air allocation");
+    for (int k=0;k<64;++k)
+        sea.activity[k]=o.marine && k>=32 ?
+            waterActivity*marineWaterActivity(o.salinityMilli)/1000 : waterActivity;
     if (site>=0) {
-        a.localWater=area[site] ? wet[site]/area[site]*waterActivity/1000 : 0;
+        a.localWater=area[site] ? wet[site]/area[site]*sea.activity[site]/1000 : 0;
         a.sourceTemperature=temperature[site];
     }
-    a.remainingC=a.openingC=redistribute(state.remainingC,box.carbonDioxide,area,q.resourceMixPermille,tick);
+    for (int k=0;k<64;++k)
+        if (area[k]) a.localLiquid[k]=wet[k]/area[k]*sea.activity[k]/1000;
+    a.openingC=redistribute(state.remainingC,box.carbonDioxide-sea.airMmol,area,q.resourceMixPermille,tick);
     a.remainingH2=a.openingH2=redistribute(state.remainingH2,box.hydrogen-reserve,area,q.resourceMixPermille,tick);
     const auto background=spatial_p_detail::split(1000000,area,tick);
     const auto methane=spatial_p_detail::split(box.methane,area,tick);
     const auto volume=spatial_p_detail::split(q.solutionVolumeL,area,tick);
+    if (o.marine)
+        exchangeCarbon(sea,a.openingC,wet,area,volume,background,temperature,climate.pressurePa,tick,
+                       q.alkalinityMicroEqL,q.carbonateEnabled,o);
+    a.remainingC=a.openingC;
+    a.dark.reservedAir=sea.airMmol;
     if (totalWet) {
         const int concentrated=capacity*q.outletPermille/1000;
         a.capacity=spatial_p_detail::split(capacity-concentrated,wet,tick);
-        if (site>=0 && wet[site]) a.capacity[site]+=concentrated;
+        for (int j=0;j<sea.sources;++j) {
+            const int k=sea.regions[j]-1;
+            const int quota=concentrated/sea.sources+((j+tick)%sea.sources<concentrated%sea.sources);
+            if (wet[k]) a.capacity[k]+=quota;
+        }
     }
     for (int k=0;k<64;++k) {
-        if (!wet[k] || !waterActivity) {
+        const int activity=sea.activity[k];
+        int localFixation=fixation;
+        if (o.marine)
+            for (int j=0;j<sea.sources;++j)
+                if (sea.regions[j]==k+1 && !transitioned[j]) localFixation=abiotic;
+        if (!wet[k] || !activity) {
             a.unresolvedMmol+=a.openingC[k];
             continue;
         }
@@ -111,11 +142,8 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
         for (int sub=1;sub<=q.chemistrySteps;++sub) {
             if (previous!=a.remainingC[k]) {
                 previous=a.remainingC[k];
-                if (!q.carbonateEnabled) {
-                    aq.valid=1;
-                    aq.co2Mmol=a.remainingC[k];
-                } else if (volume[k]>=1000)
-                    aq=carbonateState(previous,volume[k],q.alkalinityMicroEqL,temperature[k]);
+                aq=localCarbonate(previous,volume[k],q.alkalinityMicroEqL,temperature[k],
+                                  o.marine && k>=32 ? o.salinityMilli : 0,q.carbonateEnabled);
             }
             if (sub==1) {
                 if (site==k) a.sourceSolution=aq;
@@ -130,7 +158,7 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
             }
             if (!aq.valid || !aq.co2Mmol || !a.capacity[k]) break;
             auto work=chemicalWorkLimit(temperature[k],climate.pressurePa,aq.co2Mmol,
-                                        a.remainingH2[k],methane[k]+a.methaneC[k],waterActivity,background[k]);
+                                        a.remainingH2[k],methane[k]+a.methaneC[k],activity,background[k]);
             if (!q.workLimitEnabled) {
                 work.carbonJ=80;
                 work.methaneJ=131;
@@ -145,7 +173,7 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
             const int budget=a.capacity[k]*sub/q.chemistrySteps-a.capacity[k]*(sub-1)/q.chemistrySteps;
             const int n=std::min({kinetic,budget,a.remainingH2[k]/2,aq.co2Mmol});
             if (!n) continue;
-            const int proposed=n*fixation+a.dark.carry;
+            const int proposed=n*localFixation+a.dark.carry;
             const int fixed=work.carbonJ ? proposed/1000 : 0;
             a.dark.carry=proposed%1000;
             const int reduced=work.methaneJ ? std::min(n-proposed/1000,(a.remainingH2[k]-2*fixed)/4) : 0;
@@ -161,9 +189,9 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
         }
     }
     a.unavailableJ=80*a.dark.fixed+131*a.dark.reduced-a.usableJ;
-    if (a.unavailableJ<0 || sum(a.remainingC)+a.dark.fixed+a.dark.reduced!=box.carbonDioxide ||
+    if (a.unavailableJ<0 || sea.airMmol+sum(a.remainingC)+a.dark.fixed+a.dark.reduced!=box.carbonDioxide ||
         sum(a.remainingH2)+reserve+2*a.dark.fixed+4*a.dark.reduced!=box.hydrogen ||
-        a.unresolvedMmol+a.freeMmol+a.bicarbonateMmol+a.carbonateMmol!=box.carbonDioxide)
+        sea.airMmol+a.unresolvedMmol+a.freeMmol+a.bicarbonateMmol+a.carbonateMmol!=box.carbonDioxide)
         throw std::logic_error("Regional chemistry did not close");
     state=a;
 }

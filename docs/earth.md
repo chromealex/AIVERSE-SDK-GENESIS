@@ -4,6 +4,7 @@
 
 | Проверка | Наблюдение или контроль | Результат |
 | --- | --- | --- |
+| [Океан и независимые очаги](earth-ocean.md) | [161 запуск](earth-ocean.csv), [газообмен и заселение](earth-ocean.svg), [препятствия для многоклеточности](multicell-limits.md) | В 12 из 64 районов возникла популяция. В шести опытах с несколькими очагами два из них дали независимые популяции. До конца ни одна не сохранилась. |
 | [Региональная химия и время процессов](earth-processes.md) | [143 прогона](earth-processes.csv), [64 источника](process-regions.svg), [баланс углерода и работы](processes.svg) | На одной планете в 24 из 64 опытов появилась популяция. В 18 она сохранилась до конца. |
 | [От первой копии до заселения океана](prebiotic.md) | [107 историй](prebiotic.csv) с отключением сборки, отбором и передачей углерода. [Проверка 96 параметров](prebiotic-gaps.md) | В 16 базовых историях все группы вымерли. При вдвое меньшей подвижности коры выжили во всех 16 случаях, изменился и район заселения. |
 | [Первичная продукция без света](origins-cycle.md) | [52 прогона](origins-cycle.csv) и [графики](origins.svg) с гидротермальным водородом, циклами N и S, мембранами и кислородом океана | В 16 парах без фотосинтеза биомасса появилась только при высвобождении H₂. При ограниченном запасе она может исчезнуть. |
@@ -40,6 +41,9 @@
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --geochemistry
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --planet-history
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":128}' --earth-history
+"$BUILD_ROOT/native/specimens0" '{"sourceRegion":47,"sourceRegion2":53,"chemicalCapacity":80,"interval":1}' --earth-ocean
+python3 examples/earth_ocean.py "$BUILD_ROOT/native/specimens0"
+python3 tests/check_earth_ocean.py "$BUILD_ROOT/native"
 "$BUILD_ROOT/native/specimens0" '{"sourceRegion":47,"interval":1}' --earth-processes
 python3 examples/earth_processes.py "$BUILD_ROOT/native/specimens0"
 python3 tests/check_earth_processes.py "$BUILD_ROOT/native"

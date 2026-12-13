@@ -83,12 +83,12 @@ void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPerm
     if (allocated) {
         const auto& a=*allocated;
         if (!bounded(a.fixed,chemicalCapacity) || !bounded(a.reduced,chemicalCapacity-a.fixed) ||
-            !bounded(a.carry,999) || 2*a.fixed+4*a.reduced>hydrogen || a.fixed+a.reduced>box.carbonDioxide)
+            !bounded(a.carry,999) || 2*a.fixed+4*a.reduced>hydrogen || !bounded(a.reservedAir,box.carbonDioxide-a.fixed-a.reduced))
             throw std::invalid_argument("Invalid dark allocation");
         next.chemoFixed=a.fixed;
         next.reduced=a.reduced;
         next.fixationCarry=a.carry;
-        next.fixed=std::min(photo,box.carbonDioxide-a.fixed-a.reduced);
+        next.fixed=std::min(photo,box.carbonDioxide-a.reservedAir-a.fixed-a.reduced);
     } else {
         auto fixed=[&](int n) { return (n*fixationPermille+box.fixationCarry)/1000; };
         int chemical=std::min(chemicalCapacity,hydrogen/4);

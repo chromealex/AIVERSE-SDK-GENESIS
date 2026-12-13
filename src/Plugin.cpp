@@ -468,8 +468,9 @@ Value cycleReply(const Request& r) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses" && method!="earthOcean") return reply.fail("Unknown GENESIS method");
         try {
+            if (method=="earthOcean") return reply.ok(earthOceanReply(args));
             if (method=="earthProcesses") return reply.ok(earthProcessesReply(args));
             if (method=="earthPrebiotic") return reply.ok(earthPrebioticReply(args));
             if (method=="earthOrigins") return reply.ok(earthOriginsReply(args));
