@@ -7,7 +7,7 @@
 
 # AIVERSE GENESIS SDK
 
-**[Validação do modelo na Terra e elementos químicos](docs/earth.md)**
+**[Validação do modelo na Terra e elementos químicos](docs/earth.md)** · **[Evolução planetária e experimentos de controle na Terra](docs/planet-history.md)**
 
 **[Evolução conjunta do planeta e da vida · início sem O₂](docs/coevolution.md)**
 

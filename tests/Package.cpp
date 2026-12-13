@@ -27,7 +27,8 @@ int main(int argc, char** argv) {
                           "Epoch.h","Coevolution.cpp","Coevolution.h","PlanetCycle.cpp","PlanetCycle.h","Alternatives.cpp","Alternatives.h","Emergence.cpp","Emergence.h",
                           "Solvents.cpp","Solvents.h","Redox.cpp","Redox.h","Biochemistry.cpp","Biochemistry.h","Intelligence.cpp","Intelligence.h","Learning.cpp","EarthReply.cpp","Elements.cpp","Elements.h","ElementData.h","ElementProperties.h",
                           "Minerals.cpp","Minerals.h","Cofactors.cpp","Cofactors.h","Chemistry.cpp","Ionization.h","Equilibrium.h","SpeciationData.h",
-                          "OxygenSinks.cpp","OxygenSinks.h","Geochemistry.cpp","Geochemistry.h","ElementCycle.cpp","ElementCycle.h"}) {
+                          "OxygenSinks.cpp","OxygenSinks.h","Geochemistry.cpp","Geochemistry.h","ElementCycle.cpp","ElementCycle.h",
+                          "Interior.h","Stellar.h","Glaciation.h","Disturbances.h","Crises.h","PlanetHistory.h"}) {
             auto rel=fs::path("plugins/genesis/src")/part;
             if (!fs::is_regular_file(stage/rel) || fs::file_size(stage/rel)!=fs::file_size(project/rel)) return 6;
             if (rel.extension()==".cpp" && list.find(rel.generic_string())==std::string::npos) return 7;

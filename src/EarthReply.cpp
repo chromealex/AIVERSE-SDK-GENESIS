@@ -93,6 +93,68 @@ Value inventoryReport(const EarthExperiment& e,bool all,const ElementCycle* tran
     return result;
 }
 
+Value historyObservation(const PlanetHistory& h) {
+    auto row=Value::object();
+    row.set("coreK",Value::number(h.interior.coreK));
+    row.set("mantleK",Value::number(h.interior.mantleK));
+    row.set("coreHeatGW",Value::number(h.interior.coreHeatGW));
+    row.set("surfaceHeatGW",Value::number(h.interior.surfaceHeatGW));
+    row.set("adiabaticGW",Value::number(h.interior.adiabaticGW));
+    row.set("radiogenicGW",Value::number(h.interior.radiogenicGW));
+    row.set("longitudeA",Value::number(h.interior.longitudeA));
+    row.set("longitudeB",Value::number(h.interior.longitudeB));
+    row.set("separationMilliDeg",Value::number(h.interior.separationMilliDeg));
+    row.set("tectonicPermille",Value::number(h.interior.tectonicPermille));
+    row.set("magneticPermille",Value::number(h.interior.magneticPermille));
+    row.set("convergencePermille",Value::number(h.interior.convergencePermille));
+    row.set("divergencePermille",Value::number(h.interior.divergencePermille));
+    row.set("upliftPermille",Value::number(h.interior.upliftPermille));
+    row.set("volcanismPermille",Value::number(h.interior.volcanismPermille));
+    row.set("ageMilliMa",Value::number(h.star.ageMilliMa));
+    row.set("luminosityPermille",Value::number(h.star.luminosityPermille));
+    row.set("fluxPermille",Value::number(h.star.fluxPermille));
+    row.set("xuvPermille",Value::number(h.star.xuvPermille));
+    row.set("pressurePa",Value::number(h.star.pressurePa));
+    row.set("backgroundPa",Value::number(h.star.backgroundPa));
+    row.set("lostPa",Value::number(h.star.lostPa));
+    row.set("lossPa",Value::number(h.star.lossPa));
+    row.set("icePermille",Value::number(h.ice.icePermille));
+    row.set("albedoPermille",Value::number(h.ice.albedoPermille));
+    row.set("glaciations",Value::number(h.ice.glaciations));
+    row.set("deglaciations",Value::number(h.ice.deglaciations));
+    row.set("impactChancePpm",Value::number(h.events.impactChancePpm));
+    row.set("eruptionChancePpm",Value::number(h.events.eruptionChancePpm));
+    row.set("impactorsPermille",Value::number(h.events.impactorsPermille));
+    row.set("impactCount",Value::number(h.events.impactCount));
+    row.set("eruptionCount",Value::number(h.events.eruptionCount));
+    row.set("phosphorusTotalMmol",Value::number(h.events.phosphorusTotalMmol));
+    row.set("co2TotalMmol",Value::number(h.events.co2TotalMmol));
+    row.set("h2TotalMmol",Value::number(h.events.h2TotalMmol));
+    row.set("population",Value::number(h.crises.population));
+    row.set("livingLines",Value::number(h.crises.livingLines));
+    row.set("lostLines",Value::number(h.crises.lostLines));
+    row.set("declinePermille",Value::number(h.crises.declinePermille));
+    row.set("collapses",Value::number(h.crises.collapses));
+    row.set("extinctions",Value::number(h.crises.extinctions));
+    row.set("albedoUsed",Value::number(h.albedoUsed));
+    row.set("absorbedPermille",Value::number(h.absorbedPermille));
+    row.set("emissionMilliK",Value::number(h.emissionMilliK));
+    row.set("greenhouseMilliK",Value::number(h.greenhouseMilliK));
+    row.set("climateMilliK",Value::number(h.climateMilliK));
+    row.set("stressPermille",Value::number(h.stressPermille));
+    row.set("weatheringPermille",Value::number(h.weatheringPermille));
+    row.set("turnoverPermille",Value::number(h.turnoverPermille));
+    row.set("generatedImpacts",Value::number(h.events.impacts));
+    row.set("generatedEruptions",Value::number(h.events.eruptions));
+    row.set("stellarStressPermille",Value::number(h.star.stressPermille));
+    row.set("glaciated",Value::boolean_(h.ice.glaciated));
+    row.set("iceTransition",Value::boolean_(h.ice.changed));
+    row.set("temperatureClipped",Value::boolean_(h.clipped));
+    row.set("collapseNow",Value::boolean_(h.crises.collapseNow));
+    row.set("extinctionNow",Value::boolean_(h.crises.extinctionNow));
+    return row;
+}
+
 Value geologyObservation(World& world,Entity id) {
     const auto& g=world.get<Geochemistry>(id);
     const auto& s=world.get<OxygenSinks>(id);
@@ -101,7 +163,7 @@ Value geologyObservation(World& world,Entity id) {
     auto row=Value::object();
     row.set("transportEvaluated",Value::boolean_(m.tick>0));
     const auto& earth=world.get<EarthExperiment>(id);
-    if (earth.input.geology.pulseCount) {
+    if (earth.input.geology.pulseCount || earth.input.history.enabled) {
         const auto& v=earth.effects;
         row.set("impacts",Value::number(v.impacts)).set("eruptions",Value::number(v.eruptions))
            .set("effectiveLightPermille",Value::number(v.lightPermille))
@@ -115,8 +177,11 @@ Value geologyObservation(World& world,Entity id) {
            .set("externalH2Mmol",Value::number(s.externalH2Mmol))
            .set("externalPotentialJ",Value::number(externalPotentialJ(r)));
     }
-    row.set("liquidWaterMmol",Value::number(liquidInventory(earth.temperatureMilliK,earth.input.pressurePa,earth.input.inventory)[0]
-                                           ? earth.partition.solventMmol[0] : 0));
+    const auto* h=earth.input.history.enabled ? &world.get<PlanetHistory>(id) : nullptr;
+    const int pressure=h ? h->star.pressurePa : earth.input.pressurePa;
+    const int open=h ? 1000-h->ice.icePermille : 1000;
+    const int water=liquidInventory(earth.temperatureMilliK,pressure,earth.input.inventory)[0];
+    row.set("liquidWaterMmol",Value::number(water*open/1000 ? earth.partition.solventMmol[0]*open/1000 : 0));
     row.set("totalPMmol",Value::number(g.totalPMmol));
     row.set("rockPMmol",Value::number(g.rockPMmol));
     row.set("dissolvedPMmol",Value::number(g.dissolvedPMmol));
@@ -187,8 +252,10 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-std::string intelligenceReply(const std::string& args,bool table,bool geological) {
-    auto x=geological ? geologicalEarth() : EarthInputs{};
+std::string intelligenceReply(const std::string& args,bool table,bool geological,bool evolving) {
+    if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
+    geological|=evolving;
+    auto x=evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -211,6 +278,14 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
             {"ferrousMmol",&x.elements.ferrousMmol},{"reducedHydrogenMmol",&x.elements.reducedHydrogenMmol}});
         maps.insert({{"settlingPermille",&geo.settling},{"releasePermille",&geo.release},
                      {"solutePermille",&geo.solute}});
+    }
+    if (evolving) {
+        auto& y=x.history;
+        fields.insert({{"seed",&y.seed},{"mobilityPermille",&y.mobilityPermille},
+            {"dynamoPermille",&y.dynamoPermille},{"orbitMilliAu",&y.orbitMilliAu},
+            {"gravityMilliG",&y.gravityMilliG},{"escapePermille",&y.escapePermille},
+            {"bombardmentPermille",&y.bombardmentPermille},{"eruptionPermille",&y.eruptionPermille},
+            {"iceFeedbackPermille",&y.iceFeedbackPermille}});
     }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
@@ -242,24 +317,32 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
         result.set("temperatureMilliK",Value::number(e.temperatureMilliK));
         return plugins::json::dump(result);
     }
+    const auto* h=evolving ? &world.get<PlanetHistory>(id) : nullptr;
+    bool field=h && h->interior.magneticPermille>0;
     auto history=Value::array();
     for (int t=0;t<=requested;++t) {
         if (t) advanceEarth(world,id);
         bool event=e.effects.impacts || e.effects.eruptions;
+        if (h) {
+            const bool active=h->interior.magneticPermille>0;
+            event|=field!=active || h->ice.changed || h->crises.collapseNow || h->crises.extinctionNow;
+            field=active;
+        }
         for (auto time:{c.firstLife,c.firstOxygen,c.multicellular,c.mobile,c.learning,c.planning,c.cumulative})
             event|=time==t;
         for (const auto& line:b.lines) event|=line.bornAt==t || line.extinctAt==t;
         if (event || c.culture.improvement || t%interval==0 || t==requested) {
             auto row=observation(e,r,b,c);
             if (geological) row.set("geology",geologyObservation(world,id));
+            if (h) row.set("planet",historyObservation(*h));
             history.push(std::move(row));
         }
     }

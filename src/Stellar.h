@@ -1,0 +1,107 @@
+#pragma once
+#include <algorithm>
+#include <cstdint>
+#include <stdexcept>
+
+namespace aiverse::genesis {
+struct Stellar {
+    int tick=0, ageMilliMa=0;
+    int orbitMilliAu=0, gravityMilliG=0, escapePermille=0;
+    int luminosityPermille=0, fluxPermille=0, xuvPermille=0, stressPermille=0;
+    int initialPressurePa=0, pressurePa=0, backgroundPa=0;
+    int lossPa=0, lostPa=0; // latest transfer and cumulative loss
+    std::int64_t carry=0;
+    bool operator==(const Stellar&) const = default;
+};
+
+namespace stellar_detail {
+inline void validate(int pressure,int orbit,int gravity,int escape,int magnetic) {
+    if (pressure<1 || pressure>10000000 || orbit<500 || orbit>3000 ||
+        gravity<100 || gravity>5000 || escape<0 || escape>1000 ||
+        magnetic<0 || magnetic>1000)
+        throw std::invalid_argument("Invalid stellar forcing or pressure");
+}
+
+// Ribas et al. (2005) exponent, normalized to the trial age 4540 Ma.
+// Knots = round(1000 * (4540 / ageMa)^1.23). Early forcing is capped.
+// GPU-TWIN: exempt — bounded reference lookup for one offline planet.
+inline int relativeXuv(int ageMilliMa) {
+    struct Knot { int ma, flux; };
+    static constexpr Knot grid[]={
+        {100,109189}, {110,97110}, {120,87254}, {130,79073}, {140,72184},
+        {150,66311}, {165,58976}, {180,52990}, {200,46549}, {220,41400},
+        {245,36266}, {270,32181}, {300,28270}, {330,25142}, {365,22211},
+        {400,19845}, {445,17406}, {490,15461}, {540,13719}, {600,12052},
+        {660,10719}, {730,9469}, {810,8332}, {900,7319}, {1000,6430},
+        {1110,5655}, {1230,4984}, {1360,4405}, {1510,3873}, {1670,3422},
+        {1850,3017}, {2050,2659}, {2270,2346}, {2500,2083}, {2770,1836},
+        {3070,1618}, {3400,1427}, {3770,1257}, {4180,1107}, {4540,1000},
+    };
+    if (ageMilliMa<=100000) return grid[0].flux;
+    Knot lo=grid[0];
+    for (auto hi:grid) {
+        if (hi.ma*1000>=ageMilliMa) {
+            const int width=(hi.ma-lo.ma)*1000;
+            const auto mix=std::int64_t(lo.flux)*(hi.ma*1000-ageMilliMa)+
+                           std::int64_t(hi.flux)*(ageMilliMa-lo.ma*1000);
+            return int((mix+width/2)/width);
+        }
+        lo=hi;
+    }
+    throw std::invalid_argument("Stellar age exceeds reference interval");
+}
+
+// GPU-TWIN: exempt — scalar boundary conditions for one offline planet.
+inline void forcing(Stellar& s,int magnetic) {
+    s.ageMilliMa=int((4540000LL*s.tick+256)/512);
+    // Gough (1981), L/L0 = 1 / [1 + 0.4(1 - t/t0)].
+    const int denominator=7*512-2*s.tick;
+    s.luminosityPermille=(5000*512+denominator/2)/denominator;
+    const int square=s.orbitMilliAu*s.orbitMilliAu;
+    const auto atOrbit=[square](int source) {
+        return int((std::int64_t(source)*1000000+square/2)/square);
+    };
+    s.fluxPermille=atOrbit(s.luminosityPermille);
+    s.xuvPermille=atOrbit(relativeXuv(s.ageMilliMa));
+    // Activity proxy with a separate 25% charged-particle contribution.
+    // The field does not attenuate the reported photons or turn off escape.
+    const int scale=12000+s.xuvPermille;
+    s.stressPermille=(s.xuvPermille*(1000-magnetic/4)+scale/2)/scale;
+}
+} // namespace stellar_detail
+
+inline Stellar startStellar(int pressurePa,int orbitMilliAu,int gravityMilliG,
+                            int escapePermille,int magneticPermille) {
+    stellar_detail::validate(pressurePa,orbitMilliAu,gravityMilliG,escapePermille,magneticPermille);
+    Stellar s{};
+    s.initialPressurePa=s.pressurePa=pressurePa;
+    s.backgroundPa=pressurePa/2;
+    s.orbitMilliAu=orbitMilliAu;
+    s.gravityMilliG=gravityMilliG;
+    s.escapePermille=escapePermille;
+    stellar_detail::forcing(s,magneticPermille);
+    return s;
+}
+
+// GPU-TWIN: exempt — one finite inert-gas balance for an offline box.
+inline void advanceStellar(Stellar& s,int tick,int magneticPermille) {
+    stellar_detail::validate(s.initialPressurePa,s.orbitMilliAu,s.gravityMilliG,
+                             s.escapePermille,magneticPermille);
+    const auto denominator=10000000LL*s.gravityMilliG;
+    if (tick<1 || tick>512 || s.tick!=tick-1 ||
+        s.lostPa<0 || s.lostPa>s.initialPressurePa/2 ||
+        s.backgroundPa!=s.initialPressurePa/2-s.lostPa ||
+        s.pressurePa!=s.initialPressurePa-s.lostPa || s.carry<0 || s.carry>=denominator)
+        throw std::invalid_argument("Invalid stellar tick or inert gas budget");
+    s.tick=tick;
+    stellar_detail::forcing(s,magneticPermille);
+    // Illustrative fractional sink, not an energy-limited escape solution.
+    // The transferable column excludes reactive inventories.
+    const auto request=std::int64_t(s.backgroundPa)*s.escapePermille*s.xuvPermille+s.carry;
+    s.lossPa=std::min(s.backgroundPa,int(request/denominator));
+    s.backgroundPa-=s.lossPa;
+    s.lostPa+=s.lossPa;
+    s.pressurePa-=s.lossPa;
+    s.carry=s.backgroundPa ? request%denominator : 0;
+}
+} // namespace aiverse::genesis

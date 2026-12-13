@@ -1,0 +1,68 @@
+#pragma once
+#include "Interior.h"
+#include "Stellar.h"
+#include "Glaciation.h"
+#include "Disturbances.h"
+#include "Crises.h"
+#include <algorithm>
+#include <cstdint>
+#include <stdexcept>
+
+namespace aiverse::genesis {
+struct HistoryInputs {
+    bool enabled=false;
+    int seed=42, mobilityPermille=1000, dynamoPermille=1000;
+    int orbitMilliAu=1000, gravityMilliG=1000, escapePermille=500;
+    int bombardmentPermille=500, eruptionPermille=500, iceFeedbackPermille=1000;
+};
+
+struct PlanetHistory {
+    Interior interior{};
+    Stellar star{};
+    Glaciation ice{};
+    Disturbances events{};
+    Crises crises{};
+    int albedoUsed=290, absorbedPermille=0, emissionMilliK=0;
+    int greenhouseMilliK=0, climateMilliK=0, stressPermille=0;
+    int weatheringPermille=0, turnoverPermille=0;
+    bool clipped=false;
+};
+
+namespace history_detail {
+// GPU-TWIN: exempt — scalar equilibrium estimate for one offline column.
+// Integer fourth root of absorbed energy, normalized to 255 K at
+// today's reference insolation and an albedo of 0.29. Evaluate in decikelvin.
+inline int emission(int absorbedPermille) {
+    constexpr std::int64_t base=2550LL*2550*2550*2550;
+    const auto target=base*absorbedPermille/710;
+    int lo=0, hi=4000;
+    while (lo+1<hi) {
+        const int m=(lo+hi)/2;
+        if (std::int64_t(m)*m*m*m<=target) lo=m;
+        else hi=m;
+    }
+    return lo*100;
+}
+
+// GPU-TWIN: exempt — response of one offline column to its opening carbon stock.
+inline int climate(PlanetHistory& h,int referenceC,int carbonDioxide,int dimming,
+                   int backgroundStress,int weathering,int residualHeat,int pulseHeat) {
+    h.albedoUsed=h.ice.albedoPermille;
+    const auto& s=h.star;
+    h.absorbedPermille=int(std::int64_t(s.fluxPermille)*(1000-dimming)*(1000-h.albedoUsed)/1000000);
+    h.emissionMilliK=emission(h.absorbedPermille);
+    // Saturating sensitivity to the chemical box, not a conversion to atmospheric ppm.
+    const auto reference=33000+20000LL*(carbonDioxide-100000)/(carbonDioxide+100000);
+    h.greenhouseMilliK=int(reference*2*s.pressurePa/(s.pressurePa+101400));
+    const int target=273150+referenceC*1000+h.emissionMilliK-255000+h.greenhouseMilliK-33000;
+    if (!s.tick) h.climateMilliK=target;
+    else h.climateMilliK+=(target-h.climateMilliK)/4;
+    h.stressPermille=1000-(1000-backgroundStress)*(1000-s.stressPermille)/1000;
+    h.weatheringPermille=weathering*h.interior.weatheringPermille/1000;
+    h.turnoverPermille=h.interior.volcanismPermille;
+    const int t=h.climateMilliK+residualHeat+pulseHeat;
+    h.clipped=t<1 || t>1200000;
+    return std::clamp(t,1,1200000);
+}
+} // namespace history_detail
+} // namespace aiverse::genesis

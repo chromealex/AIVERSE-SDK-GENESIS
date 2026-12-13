@@ -2,6 +2,7 @@
 #include "Biochemistry.h"
 #include "Genesis.h"
 #include "Elements.h"
+#include "PlanetHistory.h"
 #include <string>
 
 namespace aiverse::genesis {
@@ -35,6 +36,7 @@ struct EarthInputs {
     int challengePermille=900, transmissionPermille=950;
     bool alternatives=false;
     GeologicalInputs geology{};
+    HistoryInputs history{};
 };
 
 struct Culture {
@@ -62,9 +64,10 @@ struct EarthExperiment {
 };
 
 EarthInputs geologicalEarth();
+EarthInputs evolvingEarth();
 Entity foundEarth(World& world,const EarthInputs& input={});
 void advanceEarth(World& world,Entity id);
 std::string chemistryReply(const std::string& args);
-std::string intelligenceReply(const std::string& args,bool table,bool geological=false);
+std::string intelligenceReply(const std::string& args,bool table,bool geological=false,bool evolving=false);
 void assessCulture(Culture& culture,int plannerShare,int socialShare,int transmission);
 } // namespace aiverse::genesis
