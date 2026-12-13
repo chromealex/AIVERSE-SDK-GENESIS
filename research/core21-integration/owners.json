@@ -1,0 +1,112 @@
+{
+  "forcing": {
+    "file": "src/Core21Forcing.h",
+    "sha": "b1ed8f39f8c87a780dab1cabe91294813b2ffc49",
+    "sha256": "4693109908165fd1a1147e412e6b148cea3089eae84a0f960a622e43e0cf552d"
+  },
+  "climate": {
+    "file": "src/Core21Climate.h",
+    "sha": "ba26df9ca213474648df2da29e4e2d926fd5471b",
+    "sha256": "8e67703cf66eaa78230372249bff070dd45ebe36617af38e968fdff10e36a3f6"
+  },
+  "environment": {
+    "file": "src/Core21Environment.h",
+    "sha": "48e16ffd7776a9bc9f6774bcd4e47923c70c6ab3",
+    "sha256": "5fb882d08be2c8e8b032cd833215ebbcedfd6a98db162a442aeb31d3d0d30565"
+  },
+  "patches": {
+    "file": "src/Core21Patches.h",
+    "sha": "9dda2f8b784ae4d5002587e27a149679cec4aac0",
+    "sha256": "754bf71f3b3c92a332ca39c21a0ef54e5b0fb01c54190da2ce1b8686392a9640"
+  },
+  "transport": {
+    "file": "src/Core21Transport.h",
+    "sha": "e1bc8989a618f09b01c67b13358ffaacbc29da27",
+    "sha256": "06078546d93ecdc991476e91a84d9e6e9edf0943590128ef07d77e35242d74b5"
+  },
+  "damage": {
+    "file": "src/Core21Damage.h",
+    "sha": "56882f776b8f956a79ec68c744d2fff6eae2f268",
+    "sha256": "508e53ed9bbe43d9d86ac73a4643fbde2ed9af8761f1df3d45f9d3c1beee34d8"
+  },
+  "survival": {
+    "file": "src/Core21Survival.h",
+    "sha": "2dfdc779fc0d619134d44ed3d22411b92c706618",
+    "sha256": "9d1bf9ef9d2450726df1a5dbf2448cee12b1dc2792dd6f4a9712ad9c82fcddc8"
+  },
+  "metabolism": {
+    "file": "src/Core21Metabolism.h",
+    "sha": "f1706c85a9bf596b6458b03a3b65f93f4c7a0d67",
+    "sha256": "6fbafc5a9aabb0db2343fee8380bdbad2923b8ce944f8cb62c85ab8932047800"
+  },
+  "maintenance": {
+    "file": "src/Core21Maintenance.h",
+    "sha": "62001da1e58f468ce3f1b0d368b07b6853f0e3db",
+    "sha256": "2f82a5ec024d439ea400a29c0a3c3f58da8fcd750ceb0cd55f303b5b602e294f"
+  },
+  "demand": {
+    "file": "src/Core21Demand.h",
+    "sha": "509e1096cd3f63cf48954b0d80a21fd1ed908e3e",
+    "sha256": "7df92532f6d8db0b64ffdd0da8f2c22af08ddde5714e58690a2a7c916acd75ab"
+  },
+  "allocation": {
+    "file": "src/Core21Allocation.h",
+    "sha": "08fe604a8f8f67cd7757e6b447bcb73b97548a9e",
+    "sha256": "1f8c5eaac13af484f511f9291051c9326dde3b07bd209b0f3c5169e1bec61ede"
+  },
+  "cost": {
+    "file": "src/Core21Cost.h",
+    "sha": "f128dee6b7741c9568e4cf20a1124b6d35fd574f",
+    "sha256": "20ae16f4790ff886edc3022878bcf4e4be84540b916faba4a27657b9310c0a55"
+  },
+  "reproduction": {
+    "file": "src/Core21Reproduction.h",
+    "sha": "c54f718cec5fcb00eb9c83e36536d419e50f548c",
+    "sha256": "4754e6137b75a5f4ab48007fd04803c0e02a3cd7f5f607e92867291d55b05884"
+  },
+  "inheritance": {
+    "file": "src/Core21Inheritance.h",
+    "sha": "7fe2f2dbb4dcc5aae452a520a823d178d3d4f249",
+    "sha256": "69362bc995e8ec38050e31ddbdb9b4d2d88a2393e6ff35a4d6607dd628176e34"
+  },
+  "ancestry": {
+    "file": "src/Core21Ancestry.h",
+    "sha": "00380d5610efb1959b8218c58273f7cc4e732cc9",
+    "sha256": "bce6ccb2c44577c610c4119c42ef78080463db064b1b54faef195200d76d03fd"
+  },
+  "ledger": {
+    "file": "src/Core21Ledger.h",
+    "sha": "e42e653be5023a18848de28e3f97059ddf1bc66b",
+    "sha256": "b540aa19ce94d417308437f649ee7224a22d5cdb3bf9845081fa65f28e0a85a9"
+  },
+  "lifecycle": {
+    "file": "src/Core21Lifecycle.h",
+    "sha": "85fb54ebe5012910415ca58e09353848a357d6cc",
+    "sha256": "da9263494102e577ce1ee15ca3ab09db0e2e1a6c30fa15d56b525ba0085c49ee"
+  },
+  "bounds": {
+    "file": "src/Core21Bounds.h",
+    "sha": "936f31b0a427435d707ee9cb3e8ceeaca5723525",
+    "sha256": "45a9033d68b863a10ced48b798a3ed794d59a389f89b36ffb8a39390f06f778d"
+  },
+  "selection": {
+    "file": "src/Core21Selection.h",
+    "sha": "e0e443a1e25c2f4ebddceeb0d1bad9480b59cdc8",
+    "sha256": "b5de34a040805688cf70b66a4c33b616ff4bafcf9da06970c89c650b87f86995"
+  },
+  "turnover": {
+    "file": "src/Core21Turnover.h",
+    "sha": "0448e0d306899faf04d6ab25ef05a0b224b01738",
+    "sha256": "7aa089cc7b9f5af91b05499d643dba800f7a75efde9ae405d392d8f4b7850454"
+  },
+  "report": {
+    "file": "src/Core21Report.h",
+    "sha": "91a70058421bdba024cbf6a9d89bdf94a8fa6281",
+    "sha256": "69d6ff4b98f80574c841bc35983882d135da5203aee13b71f4c85a3c600aae3b"
+  },
+  "checkpoint": {
+    "file": "src/Core21Checkpoint.h",
+    "sha": "fc624d9a2d95b5c939564d7a97e49662e6230e1e",
+    "sha256": "288dc0ca6a1b8925b99877b85d45cc5d884ff5ec2e3f05e9e8f4f372a0be696f"
+  }
+}

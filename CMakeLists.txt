@@ -55,6 +55,14 @@ list(APPEND files
     Core20Metrics.h Core20Ocean.h Core20Population.h Core20Report.h
     Core20Selection.h Core20Transport.h Core20Types.h)
 list(APPEND files atmospheric/ColumnTypes.h atmospheric/Longwave.h atmospheric/Shortwave.h atmospheric/Column.h)
+list(APPEND files
+    Core21Allocation.h Core21Ancestry.h Core21Bounds.h Core21Bridge.h
+    Core21Checkpoint.h Core21Climate.h Core21Cost.h Core21Damage.h
+    Core21Demand.h Core21Environment.h Core21Forcing.h Core21Inheritance.h
+    Core21Integration.h Core21Ledger.h Core21Lifecycle.h Core21Maintenance.h
+    Core21Metabolism.h Core21Patches.h Core21Report.h Core21Reproduction.h
+    Core21Selection.h Core21Survival.h Core21Transport.h Core21Turnover.h
+    Core21Types.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -81,10 +89,13 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(core20_${mode} PRIVATE genesis_package${mode})
   add_executable(boundaries_${mode} research/core20-integration/boundaries.cpp)
   target_link_libraries(boundaries_${mode} PRIVATE genesis_package${mode})
-  add_dependencies(check${mode} core20_${mode} boundaries_${mode})
+  add_executable(core21_${mode} research/core21-integration/driver.cpp)
+  target_link_libraries(core21_${mode} PRIVATE genesis_package${mode})
+  add_test(NAME core21_${mode} COMMAND core21_${mode})
+  add_dependencies(check${mode} core21_${mode} core20_${mode} boundaries_${mode})
   add_test(NAME boundaries_${mode} COMMAND boundaries_${mode})
   # Relink test hosts when package metadata changes, even for header-only additions.
-  set_property(TARGET check${mode} core20_${mode} boundaries_${mode} APPEND PROPERTY
+  set_property(TARGET check${mode} core21_${mode} core20_${mode} boundaries_${mode} APPEND PROPERTY
       LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json")
   add_test(NAME core20_${mode} COMMAND core20_${mode})
 endforeach()

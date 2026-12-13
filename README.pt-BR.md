@@ -7,7 +7,7 @@
 
 # AIVERSE GENESIS SDK
 
-**[Core 2.0 · Experimento opcional com uma população digital e recursos finitos](docs/core20/CONTRACT.md)**
+**[Core 2.0 · Experimento opcional com uma população digital e recursos finitos](docs/core20/CONTRACT.md)** · **[Core 2.1](docs/core21/CONTRACT.md)**
 
 **[Validação do modelo na Terra e elementos químicos](docs/earth.md)** · **[Evolução planetária e experimentos de controle na Terra](docs/planet-history.md)**
 
