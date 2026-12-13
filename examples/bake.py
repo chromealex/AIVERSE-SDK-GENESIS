@@ -201,7 +201,7 @@ def studio_floor(folder, height):
 
 def capture(bench, folder, lineage, size, regional=False, yaw=None, framing=None):
     x,y,z = framing if framing is not None else size
-    angle = {"deer":1.12,"tree":.45,"human":.28}[lineage]
+    angle = {"consumer":.42,"grazer":.38,"deer":1.12,"tree":.45,"human":.28}[lineage]
     if yaw is not None:
         angle=yaw
     dist = max(x,y,z)*2.12
@@ -213,6 +213,8 @@ def capture(bench, folder, lineage, size, regional=False, yaw=None, framing=None
                  cameras=[dict(name="reference",eye=[dist*np.sin(angle),y*.62,dist*np.cos(angle)],
                                target=[0,y*.5,0])])
     if regional:
+        if lineage=="consumer":
+            scene["cameras"][0]["eye"][1]=y*.5+.43*dist
         if lineage=="tree" and y<.65*max(x,z):
             scene["cameras"][0]["eye"][1]=y*.5+.55*dist
         studio_floor(folder,max(size))

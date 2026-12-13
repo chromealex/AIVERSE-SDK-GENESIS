@@ -1,4 +1,5 @@
-#include "Biosphere.h"
+#include "Fauna.h"
+#include "Origins.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -17,7 +18,7 @@ struct Request {
     int generations=192;
 };
 
-Request read(const std::string& args,bool system) {
+Request read(const std::string& args,bool system,bool animal) {
     Request r;
     Value obj;
     if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
@@ -33,6 +34,7 @@ Request read(const std::string& args,bool system) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
         if (system && key=="preset") continue;
         if (key=="lineage") {
+            if (animal) throw std::invalid_argument("Experiment selects the initial population");
             if (v.str()=="human") r.lineage=Lineage::Human;
             else if (v.str()=="deer") r.lineage=Lineage::Deer;
             else if (v.str()!="tree") throw std::invalid_argument("Expected tree, deer or human");
@@ -172,12 +174,135 @@ Value biosphereReply(const Request& r) {
     return result;
 }
 
+Value originAnatomy(const Origins& pop) {
+    auto f=originForm(pop);
+    auto a=Value::object();
+    a.set("segments",Value::number(f.segments));
+    a.set("appendages",Value::number(f.appendages));
+    a.set("sensors",Value::number(f.sensors));
+    a.set("lengthMm",Value::number(f.lengthMm));
+    a.set("widthMm",Value::number(f.widthMm));
+    a.set("depthMm",Value::number(f.depthMm));
+    a.set("reachMm",Value::number(f.reachMm));
+    a.set("bilateral",Value::boolean_(f.bilateral))
+     .set("limb",Value::string(name(f.limb)))
+     .set("feeding",Value::string(name(f.feeding)));
+    return a;
+}
+
+Value originsReply(const Request& r) {
+    if (r.generations<0 || r.generations>maxGenerations || r.planet.diet!=Diet::Automatic)
+        throw std::invalid_argument("Origins selects feeding traits over 0 to 512 generations");
+    World world;
+    auto environment=r.planet;
+    environment.diet=Diet::Producer;
+    auto habitat=foundBiosphere(world,{environment,r.climate});
+    auto id=foundOrigins(world);
+    const auto& pop=world.get<Origins>(id);
+    const auto& b=world.get<Biosphere>(habitat);
+    auto history=Value::array();
+    int loss=-1;
+    auto record=[&]() {
+        auto row=checkpoint(b,pop.generation);
+        row.set("count",Value::number(pop.count)).set("energyMilli",Value::number(pop.energyMilli));
+        if (pop.count>0) row.set("anatomy",originAnatomy(pop));
+        history.push(std::move(row));
+    };
+    record();
+    for (int tick=1;tick<=r.generations;++tick) {
+        if (!step(world,habitat,environment)) throw std::invalid_argument("Invalid ecosystem step");
+        advanceOrigins(world,id,b,r.planet);
+        if (!pop.count && loss<0) loss=tick;
+        if (tick%12==0 || tick==loss || tick==r.generations) record();
+    }
+    auto result=Value::object();
+    result.set("schema",Value::number(6)).set("lineage",Value::string("consumer"))
+          .set("experiment",Value::string("origins")).set("preset",Value::string(r.preset))
+          .set("generation",Value::number(pop.generation)).set("extinctAt",Value::number(loss))
+          .set("status",Value::string(pop.count?"living":"extinct"))
+          .set("count",Value::number(pop.count)).set("energyMilli",Value::number(pop.energyMilli))
+          .set("history",std::move(history));
+    if (pop.count) result.set("anatomy",originAnatomy(pop));
+    return result;
+}
+
+Value faunaReply(const Request& r) {
+    if (r.generations<0 || r.generations>maxGenerations ||
+        (r.planet.diet!=Diet::Automatic && r.planet.diet!=Diet::Grazer))
+        throw std::invalid_argument("Expected a grazer scenario and 0 to 512 generations");
+    World world;
+    auto environment=r.planet;
+    environment.diet=Diet::Producer;
+    auto habitat=foundBiosphere(world,{environment,r.climate});
+    auto animal=found(world,Lineage::Deer);
+    auto& p=world.get<Population>(animal);
+    const auto& b=world.get<Biosphere>(habitat);
+    Biosphere last=b;
+    int loss=-1;
+    auto history=Value::array();
+    auto record=[&](int tick) {
+        auto row=checkpoint(b,tick);
+        row.set("grazerCount",Value::number(communityCount(b.community,101)));
+        history.push(std::move(row));
+    };
+    record(0);
+    for (int tick=1;tick<=r.generations;++tick) {
+        if (!step(world,habitat,environment)) throw std::invalid_argument("Invalid ecosystem step");
+        // Preserve the last living population, while the rest of the world keeps evolving.
+        if (loss<0) {
+            if (communityCount(b.community,101)>0) {
+                advanceFauna(world,animal,b,r.planet);
+                last=b;
+            } else loss=tick;
+        }
+        if (tick%12==0 || tick==r.generations || tick==loss) record(tick);
+    }
+    const auto f=fauna(p,last,r.planet);
+    auto anatomy=Value::object();
+    anatomy.set("trunkMm",Value::number(f.trunkMm));
+    anatomy.set("depthMm",Value::number(f.depthMm));
+    anatomy.set("widthMm",Value::number(f.widthMm));
+    anatomy.set("legMm",Value::number(f.legMm));
+    anatomy.set("neckMm",Value::number(f.neckMm));
+    anatomy.set("headMm",Value::number(f.headMm));
+    anatomy.set("limbPermille",Value::number(f.limbPermille));
+    anatomy.set("earPermille",Value::number(f.earPermille));
+    anatomy.set("eyePermille",Value::number(f.eyePermille));
+    anatomy.set("hornPermille",Value::number(f.hornPermille));
+    anatomy.set("tailMm",Value::number(f.tailMm));
+    anatomy.set("webPermille",Value::number(f.webPermille));
+    anatomy.set("coatPermille",Value::number(f.coatPermille));
+    auto sample=checkpoint(last,p.generation);
+    sample.set("grazerCount",Value::number(communityCount(last.community,101)))
+          .set("gravityMilliG",Value::number(r.planet.gravityMilliG))
+          .set("redPermille",Value::number(r.climate.redPermille))
+          .set("oceanPermille",Value::number(r.climate.oceanPermille))
+          .set("locked",Value::number(r.climate.locked))
+          .set("exposureMilli",milli(last.habitat.exposure));
+    auto result=Value::object();
+    result.set("schema",Value::number(5)).set("lineage",Value::string("grazer"))
+          .set("bodyPlan",Value::string("deer")).set("experiment",Value::string("shared-ancestor"))
+          .set("preset",Value::string(r.preset))
+          .set("generation",Value::number(p.generation))
+          .set("requestedGeneration",Value::number(r.generations))
+          .set("extinctAt",Value::number(loss))
+          .set("status",Value::string(loss<0 ? "living" : "last-survivor"))
+          .set("reachMilli",milli(p.reach.mean())).set("supportMilli",milli(p.support.mean()))
+          .set("allocationMilli",milli(p.allocation.mean()))
+          .set("habitat",std::move(sample)).set("anatomy",std::move(anatomy))
+          .set("history",std::move(history));
+    return result;
+}
+
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins") return reply.fail("Unknown GENESIS method");
         try {
-            auto r=read(args,method=="biosphere");
+            const bool consumer=method=="fauna" || method=="origins";
+            auto r=read(args,method=="biosphere" || consumer,consumer);
+            if (method=="origins") return reply.ok(plugins::json::dump(originsReply(r)));
+            if (method=="fauna") return reply.ok(plugins::json::dump(faunaReply(r)));
             if (method=="biosphere") return reply.ok(plugins::json::dump(biosphereReply(r)));
             if (method=="grow") r.planet.useEcology=true;
             const auto p=simulate(r.lineage,r.planet,r.generations);

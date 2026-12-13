@@ -7,9 +7,11 @@
 
 # AIVERSE GENESIS SDK
 
-**[같은 초기 개체군을 여섯 행성에서 비교](docs/biosphere.md)**
+**[몸 구조의 진화](docs/origins.md)** · **[같은 초기 개체군을 여섯 행성에서 비교](docs/biosphere.md)** · **[공통 조상 대조 실험](docs/fauna.md)**
 
-식물, 동물 또는 옷을 입은 성인의 텍스처가 있는 3D 변형을 생성하고 같은 GLB를 PNG로 렌더링합니다. 예시 선택 모형은 기존 계통의 비율을 바꿉니다. 종과 해부학적 구조는 원본 모델에서 가져옵니다.
+GENESIS는 텍스처가 있는 GLB 모델과 PNG 이미지를 생성합니다. Origins는 환경에 따라 몸의 대칭성, 섭식 방식, 부속지 수가 어떻게 달라지는지 모의합니다. 갤러리에는 기존 식물, 동물, 옷을 입은 성인 모델의 변형도 있습니다.
+
+[![몸 구조의 진화](docs/origins/worlds.png)](docs/origins.md)
 
 [식물 10종 · 동물 10종 · 인물 10명](docs/collection.md) · [절차적 나무 생성](docs/growth.md) · [대기 조성과 자연 선택](docs/atmosphere.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 

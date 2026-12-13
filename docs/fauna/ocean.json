@@ -1,0 +1,458 @@
+{
+  "recipe": {
+    "schema": 5,
+    "lineage": "grazer",
+    "bodyPlan": "deer",
+    "experiment": "shared-ancestor",
+    "preset": "ocean",
+    "generation": 192,
+    "requestedGeneration": 192,
+    "extinctAt": -1,
+    "status": "living",
+    "reachMilli": 934,
+    "supportMilli": 1041,
+    "allocationMilli": 935,
+    "habitat": {
+      "generation": 192,
+      "waterMilli": 658,
+      "lightMilli": 666,
+      "temperatureMilliC": 12694,
+      "supplyMilli": 556,
+      "producersMilli": 584,
+      "grazersMilli": 132,
+      "predatorsMilli": 627,
+      "recyclersMilli": 632,
+      "photoShareMilli": 674,
+      "diversityMilli": 806,
+      "alive": 7,
+      "branches": 6,
+      "extinct": 0,
+      "grazerCount": 329,
+      "gravityMilliG": 1000,
+      "redPermille": 500,
+      "oceanPermille": 970,
+      "locked": 0,
+      "exposureMilli": 200
+    },
+    "anatomy": {
+      "trunkMm": 1081,
+      "depthMm": 460,
+      "widthMm": 430,
+      "legMm": 471,
+      "neckMm": 382,
+      "headMm": 435,
+      "limbPermille": 1220,
+      "earPermille": 650,
+      "eyePermille": 1055,
+      "hornPermille": 0,
+      "tailMm": 790,
+      "webPermille": 1000,
+      "coatPermille": 0
+    },
+    "history": [
+      {
+        "generation": 0,
+        "waterMilli": 500,
+        "lightMilli": 655,
+        "temperatureMilliC": 11502,
+        "supplyMilli": 311,
+        "producersMilli": 350,
+        "grazersMilli": 340,
+        "predatorsMilli": 300,
+        "recyclersMilli": 267,
+        "photoShareMilli": 500,
+        "diversityMilli": 0,
+        "alive": 1,
+        "branches": 0,
+        "extinct": 0,
+        "grazerCount": 850
+      },
+      {
+        "generation": 12,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 440,
+        "producersMilli": 404,
+        "grazersMilli": 329,
+        "predatorsMilli": 430,
+        "recyclersMilli": 369,
+        "photoShareMilli": 500,
+        "diversityMilli": 0,
+        "alive": 1,
+        "branches": 0,
+        "extinct": 0,
+        "grazerCount": 822
+      },
+      {
+        "generation": 24,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 460,
+        "producersMilli": 434,
+        "grazersMilli": 292,
+        "predatorsMilli": 570,
+        "recyclersMilli": 486,
+        "photoShareMilli": 538,
+        "diversityMilli": 375,
+        "alive": 2,
+        "branches": 1,
+        "extinct": 0,
+        "grazerCount": 731
+      },
+      {
+        "generation": 36,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 479,
+        "producersMilli": 473,
+        "grazersMilli": 232,
+        "predatorsMilli": 688,
+        "recyclersMilli": 545,
+        "photoShareMilli": 542,
+        "diversityMilli": 401,
+        "alive": 2,
+        "branches": 1,
+        "extinct": 0,
+        "grazerCount": 579
+      },
+      {
+        "generation": 48,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 486,
+        "producersMilli": 496,
+        "grazersMilli": 160,
+        "predatorsMilli": 755,
+        "recyclersMilli": 565,
+        "photoShareMilli": 520,
+        "diversityMilli": 605,
+        "alive": 3,
+        "branches": 2,
+        "extinct": 0,
+        "grazerCount": 400
+      },
+      {
+        "generation": 60,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 499,
+        "producersMilli": 520,
+        "grazersMilli": 100,
+        "predatorsMilli": 657,
+        "recyclersMilli": 569,
+        "photoShareMilli": 524,
+        "diversityMilli": 614,
+        "alive": 3,
+        "branches": 2,
+        "extinct": 0,
+        "grazerCount": 250
+      },
+      {
+        "generation": 72,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 507,
+        "producersMilli": 531,
+        "grazersMilli": 76,
+        "predatorsMilli": 393,
+        "recyclersMilli": 575,
+        "photoShareMilli": 542,
+        "diversityMilli": 669,
+        "alive": 4,
+        "branches": 3,
+        "extinct": 0,
+        "grazerCount": 189
+      },
+      {
+        "generation": 84,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 514,
+        "producersMilli": 543,
+        "grazersMilli": 76,
+        "predatorsMilli": 227,
+        "recyclersMilli": 567,
+        "photoShareMilli": 553,
+        "diversityMilli": 689,
+        "alive": 4,
+        "branches": 3,
+        "extinct": 0,
+        "grazerCount": 189
+      },
+      {
+        "generation": 96,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 516,
+        "producersMilli": 544,
+        "grazersMilli": 88,
+        "predatorsMilli": 152,
+        "recyclersMilli": 560,
+        "photoShareMilli": 558,
+        "diversityMilli": 715,
+        "alive": 5,
+        "branches": 4,
+        "extinct": 0,
+        "grazerCount": 221
+      },
+      {
+        "generation": 108,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 518,
+        "producersMilli": 546,
+        "grazersMilli": 110,
+        "predatorsMilli": 130,
+        "recyclersMilli": 559,
+        "photoShareMilli": 568,
+        "diversityMilli": 729,
+        "alive": 5,
+        "branches": 4,
+        "extinct": 0,
+        "grazerCount": 276
+      },
+      {
+        "generation": 120,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 520,
+        "producersMilli": 545,
+        "grazersMilli": 139,
+        "predatorsMilli": 145,
+        "recyclersMilli": 565,
+        "photoShareMilli": 586,
+        "diversityMilli": 756,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "grazerCount": 347
+      },
+      {
+        "generation": 132,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 525,
+        "producersMilli": 549,
+        "grazersMilli": 169,
+        "predatorsMilli": 198,
+        "recyclersMilli": 575,
+        "photoShareMilli": 601,
+        "diversityMilli": 773,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "grazerCount": 422
+      },
+      {
+        "generation": 144,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 529,
+        "producersMilli": 551,
+        "grazersMilli": 193,
+        "predatorsMilli": 273,
+        "recyclersMilli": 592,
+        "photoShareMilli": 617,
+        "diversityMilli": 787,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "grazerCount": 482
+      },
+      {
+        "generation": 156,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 534,
+        "producersMilli": 555,
+        "grazersMilli": 204,
+        "predatorsMilli": 368,
+        "recyclersMilli": 609,
+        "photoShareMilli": 633,
+        "diversityMilli": 797,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "grazerCount": 511
+      },
+      {
+        "generation": 168,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 540,
+        "producersMilli": 562,
+        "grazersMilli": 197,
+        "predatorsMilli": 473,
+        "recyclersMilli": 623,
+        "photoShareMilli": 649,
+        "diversityMilli": 803,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "grazerCount": 492
+      },
+      {
+        "generation": 180,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 548,
+        "producersMilli": 572,
+        "grazersMilli": 170,
+        "predatorsMilli": 570,
+        "recyclersMilli": 631,
+        "photoShareMilli": 663,
+        "diversityMilli": 806,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "grazerCount": 426
+      },
+      {
+        "generation": 192,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 556,
+        "producersMilli": 584,
+        "grazersMilli": 132,
+        "predatorsMilli": 627,
+        "recyclersMilli": 632,
+        "photoShareMilli": 674,
+        "diversityMilli": 806,
+        "alive": 7,
+        "branches": 6,
+        "extinct": 0,
+        "grazerCount": 329
+      }
+    ],
+    "input": {
+      "preset": "ocean"
+    },
+    "seed": 17,
+    "locomotion": {
+      "cycleSeconds": 1.0342319462550138,
+      "strideMm": 147.57999999999998,
+      "speedMmPerSecond": 142.6952634120342,
+      "stanceFraction": 0.75,
+      "footfallOrder": [
+        "rearR",
+        "frontR",
+        "rearL",
+        "frontL"
+      ],
+      "minContacts": 3,
+      "maxStanceErrorMm": 2.288783399261119e-13,
+      "maxLengthErrorMm": 8.326672684688674e-14,
+      "peakEqualShareNPerKg": 3.27,
+      "hingeAxis": [
+        0,
+        0,
+        1
+      ],
+      "sampledLocalDegrees": {
+        "rearR_hip": [
+          -4.32,
+          15.99
+        ],
+        "rearR_stifle": [
+          -23.49,
+          2.6
+        ],
+        "rearR_hock": [
+          -1.48,
+          30.63
+        ],
+        "rearR_fetlock": [
+          -17.73,
+          3.13
+        ],
+        "rearR_hoof": [
+          -6.88,
+          -0.0
+        ],
+        "frontR_shoulder": [
+          -6.06,
+          12.93
+        ],
+        "frontR_elbow": [
+          -3.23,
+          31.76
+        ],
+        "frontR_carpus": [
+          -46.31,
+          1.61
+        ],
+        "frontR_fetlock": [
+          -12.5,
+          16.1
+        ],
+        "frontR_hoof": [
+          -6.88,
+          -0.0
+        ],
+        "rearL_hip": [
+          -15.94,
+          3.86
+        ],
+        "rearL_stifle": [
+          -18.33,
+          7.7
+        ],
+        "rearL_hock": [
+          -4.37,
+          29.12
+        ],
+        "rearL_fetlock": [
+          -8.21,
+          12.5
+        ],
+        "rearL_hoof": [
+          -6.88,
+          -0.0
+        ],
+        "frontL_shoulder": [
+          -16.81,
+          3.99
+        ],
+        "frontL_elbow": [
+          -4.14,
+          33.96
+        ],
+        "frontL_carpus": [
+          -46.36,
+          2.17
+        ],
+        "frontL_fetlock": [
+          -3.13,
+          25.64
+        ],
+        "frontL_hoof": [
+          -6.88,
+          -0.0
+        ]
+      }
+    }
+  },
+  "sizeMetres": [
+    2.6185243226494412,
+    0.8099754537030547,
+    0.45590482217454353
+  ],
+  "glbSha256": "17d931e8225eb62b84006db1ba0a4d7e548d2851e7a35741e26c4a277a700627",
+  "pngSha256": "6cf10fab3b1d20d9e3b585a2d787fb1f0414877499a9dc6183a887bcb6e80577"
+}
