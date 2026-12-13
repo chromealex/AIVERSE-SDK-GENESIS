@@ -248,3 +248,12 @@ Stage `a9d86dbd9f7da357c29bee92015257f229010f2d` on `codex/genesis-ocean-origins
 ## PS94 pre-score protocol
 
 Stage `447d96bad030128d8d299fc8844bac6ca8ecd427` on `codex/genesis-independent-benchmarks`. [Frozen evaluation](ps94-protocol.md), `ROADMAP.md`, `docs/delivery.json`. Verified the source SHA-256, metadata and column units, read the current solver, and passed the native consumer check at the pinned engine revision. The selection agent had already reported pH range and sample count. No prediction errors computed at this stage. Next evaluate with the unchanged SDK, then test migration and orbit diagnostics separately.
+
+## Independent benchmarks and migration accounting
+
+Stage `e6786b5248733806e2938b2a243d4764e79b3d05` on `codex/genesis-independent-benchmarks`. [Results](independent-benchmarks.md) · [Frozen PS94 protocol](ps94-protocol.md).
+
+- `data/ps94.csv`, `tests/PS94.cpp` and `tests/check_ps94.py` reproduced [391 predictions](ps94-errors.csv). Positive bias 0.132600, comparable SWS solver error below 0.00051. No fitting. Keep the existing PS94 set for diagnostics and evaluate future changes against a separate cruise.
+- `src/Biochemistry.h`, `src/Biochemistry.cpp`, `src/EarthReply.cpp` and `tests/EarthOcean.inc` add migration observations for the two mobile guilds. Release CTest passed 2/2. `tests/check_migration.py` matched `data/migration-48.csv` in both modes. Gross 2 and net 0 in reciprocal control. `examples/paired_sites.py` reproduced [288 paired runs](paired-sites.csv) with 96 sets of matching map samples in both modes. No change to Ecology state ownership.
+- `tests/check_planet_reference.py` checked `data/climate-skin.csv` with provenance in `data/climate-sources.csv` and `data/orbit-32.csv`. The latter matched spherical and annual identities and a negative control perturbing one band was rejected. No simulation of seasonal insolation claimed. Endpoints in both modes 301.522 and 268.043 K. Packaged ocean, processes, prebiotic, circulation and transitions regression scripts passed with 18, 17, 22, 8 and 10 histories per mode.
+- Next compare atmospheric partial pressure and radiative forcing at matched boundary conditions. Preserve geological holdout until the temporal mapping and observation rules are fixed.
