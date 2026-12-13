@@ -1,0 +1,16 @@
+case,level,units,contribution,analytic,cumulative,before,after,observed_change
+conflict,community,2,1/60,1/60,1/60,1/2,31/60,1/60
+conflict,population,4,-1/60,-1/60,0,1/2,31/60,1/60
+conflict,group,8,1/60,1/60,1/60,1/2,31/60,1/60
+conflict,system,16,-1/60,-1/60,0,1/2,31/60,1/60
+conflict,component,32,1/60,1/60,1/60,1/2,31/60,1/60
+neutral,community,2,0,0,0,1/2,1/2,0
+neutral,population,4,0,0,0,1/2,1/2,0
+neutral,group,8,0,0,0,1/2,1/2,0
+neutral,system,16,0,0,0,1/2,1/2,0
+neutral,component,32,0,0,0,1/2,1/2,0
+reversed,community,2,-1/60,-1/60,-1/60,1/2,29/60,-1/60
+reversed,population,4,1/60,1/60,0,1/2,29/60,-1/60
+reversed,group,8,-1/60,-1/60,-1/60,1/2,29/60,-1/60
+reversed,system,16,1/60,1/60,0,1/2,29/60,-1/60
+reversed,component,32,-1/60,-1/60,-1/60,1/2,29/60,-1/60
