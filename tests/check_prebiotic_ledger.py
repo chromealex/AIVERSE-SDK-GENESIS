@@ -137,7 +137,13 @@ def audit_prebiotic_ledger(rows, cfg):
                 limit = min(water, transport, nutrient, cfg["assimilationPermille"], 1000*cohort//(40+cohort))
                 share = cfg["chemosynthesisPermille"] * limit // 1000
             reactions = row["reducedMmol"] + vent["fixedMmol"]
-            dark, requested = divmod(requested + reactions*share, 1000)
+            if cfg.get("processes"):
+                # Rejected regional attempts can advance fractional requests
+                # without consuming the reactants. Audit actual fluxes instead.
+                dark, requested = sum(row["processes"]["fixedC"]), vent["fixationCarry"]
+                assert 0 <= requested < 1000
+            else:
+                dark, requested = divmod(requested + reactions*share, 1000)
             _check(tick, vent, initialReserveMmol=initial, reserveMmol=initial-unlocked,
                    releasedTotalMmol=unlocked, releasedMmol=unlocked-released, activityPermille=activity,
                    fixationPermille=share, fixedMmol=dark, fixationCarry=requested)
@@ -152,7 +158,11 @@ def audit_prebiotic_ledger(rows, cfg):
             assert copied == q["exact"] + q["errors"], tick
             spent = 400*assembled + 300*copied
             supply = dark if early else 0
-            assert assembled + copied <= supply and decayed + copied <= prior_bound, tick
+            assert assembled + copied <= supply
+            if cfg.get("processes") and cfg["copySteps"] > 1:
+                assert decayed <= prior_bound + assembled + copied, tick
+            else:
+                assert decayed + copied <= prior_bound, tick
             remaining = prior_bound + assembled + copied - decayed
             assert 0 <= remaining <= 128, tick
             transfer = 0
@@ -168,7 +178,7 @@ def audit_prebiotic_ledger(rows, cfg):
             assert len(q["counts"]) == 3 and min(q["counts"]) >= 0 and sum(q["counts"]) == bound, tick
             if first < 0:
                 assert not row["planet"]["population"] and not any(row["biomass"]["livingMmol"]), tick
-        _redox(row, prev, dark, spent)
+        _redox(row, prev, dark, spent + row.get("processes", {}).get("unavailableJ", 0))
         if "biomass" in row:
             b = row["biomass"]
             opening = prev["biomass"]["detritusMmol"]

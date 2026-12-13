@@ -435,5 +435,34 @@
       "tests/check_prebiotic.py",
       "tests/check_prebiotic_ledger.py"
     ]
+  },
+  "earthProcesses": {
+    "status": "prototype",
+    "acceptance": [
+      "Feed carbonate speciation and work limits into the trajectory",
+      "Audit finite resources and local founding",
+      "Check separate clocks and convergence controls",
+      "Replay schema 19 in both modes and document limits"
+    ],
+    "evidence": [
+      "docs/earth-processes.md",
+      "docs/earth-processes.csv",
+      "docs/processes.svg",
+      "docs/process-regions.svg",
+      "docs/carbonate.md",
+      "docs/chemical-work.md",
+      "docs/process-clock.md",
+      "examples/earth_processes.py",
+      "examples/processes_chart.py",
+      "examples/process_regions.py",
+      "tests/Carbonate.inc",
+      "tests/ChemicalWork.inc",
+      "tests/ProcessClock.inc",
+      "tests/EarthProcesses.inc",
+      "tests/check_carbonate_map.py",
+      "tests/check_regional_work.py",
+      "tests/check_earth_processes.py",
+      "tests/check_prebiotic_ledger.py"
+    ]
   }
 }

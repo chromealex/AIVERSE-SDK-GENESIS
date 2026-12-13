@@ -22,6 +22,7 @@
 #include "Membranes.h"
 #include "NutrientCycles.h"
 #include "Replicators.h"
+#include "EarthProcesses.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -53,6 +54,7 @@ struct HistoryInputs {
     int prebiotic=0, abioticPermille=350, assemblyPermille=600, copyingPermille=900;
     int fidelityPermille=950, decayPermille=100, selectionPermille=1000;
     int assemblySteps=8, transferToLife=1;
+    ProcessInputs process{};
     int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
@@ -87,6 +89,7 @@ struct PlanetHistory {
     OceanOxygen dissolved{};
     NutrientCycles nutrients{};
     Replicators replicas{};
+    EarthProcesses processes{};
     int firstPopulation=-1, assemblyActive=0, precursorInput=0, transferredMmol=0;
     int founderCarbonMmol=0, foundingDepth=0, foundingRegion=0;
     std::array<int,3> founderClasses{};

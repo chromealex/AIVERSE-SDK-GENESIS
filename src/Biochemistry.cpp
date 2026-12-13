@@ -141,6 +141,7 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
     int areaSum=0;
     for (const auto& cell:sites.cells) {
         if (cell.area!=std::popcount(cell.mask) || cell.sunPermille<0 || cell.sunPermille>1000 ||
+            cell.chemicalPermille< -1 || cell.chemicalPermille>1000 ||
             cell.phosphorusPermille< -1 || cell.phosphorusPermille>1000)
             throw std::invalid_argument("Invalid habitat area or sunlight");
         for (auto v:cell.liquid) if (v<0 || v>1000) throw std::invalid_argument("Invalid liquid index");
@@ -168,6 +169,7 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
         def.id=k+1;
         auto env=x;
         env.liquid=site.liquid;
+        if (site.chemicalPermille>=0) env.chemical=site.chemicalPermille;
         if (site.phosphorusPermille>=0) env.phosphorus=site.phosphorusPermille;
         env.light=env.light*site.sunPermille/1000;
         int n=0;

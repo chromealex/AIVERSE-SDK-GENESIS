@@ -58,7 +58,7 @@ Redox startRedox(int initialOxygenPpm,int carbonDioxide,int hydrogen,int carbon,
 // GPU-TWIN: exempt — three scalar transactions in one offline reference box.
 void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPermille,
                   int tick,int photoCapacity,int chemicalCapacity,int accessibleCarbon,
-                  int reservedHydrogen,int fixationPermille,bool dissolvedRespiration) {
+                  int reservedHydrogen,int fixationPermille,bool dissolvedRespiration,const DarkAllocation* allocated) {
     if (tick<1 || tick>maxGenerations || box.tick!=tick-1 ||
         !bounded(lightPermille,1000) || !bounded(photoPermille,1000) ||
         !bounded(aerobicPermille,1000) || !bounded(photoCapacity,10000) || !bounded(chemicalCapacity,10000))
@@ -80,21 +80,34 @@ void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPerm
     const int hydrogen=box.hydrogen-reservedHydrogen;
     // The two products compete for one CO2 and H2 supply. The cost in H2
     // increases monotonically even with the fractional product carry.
-    auto fixed=[&](int n) { return (n*fixationPermille+box.fixationCarry)/1000; };
-    int chemical=std::min(chemicalCapacity,hydrogen/4);
-    int upper=std::min(chemicalCapacity,hydrogen/2);
-    while (chemical<upper) {
-        const int n=(chemical+upper+1)/2;
-        if (4*n-2*fixed(n)<=hydrogen) chemical=n;
-        else upper=n-1;
+    if (allocated) {
+        const auto& a=*allocated;
+        if (!bounded(a.fixed,chemicalCapacity) || !bounded(a.reduced,chemicalCapacity-a.fixed) ||
+            !bounded(a.carry,999) || 2*a.fixed+4*a.reduced>hydrogen || a.fixed+a.reduced>box.carbonDioxide)
+            throw std::invalid_argument("Invalid dark allocation");
+        next.chemoFixed=a.fixed;
+        next.reduced=a.reduced;
+        next.fixationCarry=a.carry;
+        next.fixed=std::min(photo,box.carbonDioxide-a.fixed-a.reduced);
+    } else {
+        auto fixed=[&](int n) { return (n*fixationPermille+box.fixationCarry)/1000; };
+        int chemical=std::min(chemicalCapacity,hydrogen/4);
+        int upper=std::min(chemicalCapacity,hydrogen/2);
+        while (chemical<upper) {
+            const int n=(chemical+upper+1)/2;
+            if (4*n-2*fixed(n)<=hydrogen) chemical=n;
+            else upper=n-1;
+        }
+        const int total=photo+chemical;
+        const int available=std::min(total,box.carbonDioxide);
+        next.fixed=total ? (available*photo+total/2)/total : 0;
+        const int used=available-next.fixed;
+        next.chemoFixed=fixed(used);
+        next.fixationCarry=(used*fixationPermille+box.fixationCarry)%1000;
+        next.reduced=used-next.chemoFixed;
     }
-    const int total=photo+chemical;
-    const int available=std::min(total,box.carbonDioxide);
-    next.fixed=total ? (available*photo+total/2)/total : 0;
-    const int used=available-next.fixed;
-    next.chemoFixed=fixed(used);
-    next.fixationCarry=(used*fixationPermille+box.fixationCarry)%1000;
-    next.reduced=used-next.chemoFixed;
+    const int used=next.chemoFixed+next.reduced;
+    const int available=next.fixed+used;
     int& acceptor=dissolvedRespiration ? next.dissolvedOxygenMmol : next.oxygenPpm;
     next.oxidized=std::min({accessibleCarbon,acceptor,250*aerobicPermille/1000});
     acceptor-=next.oxidized;

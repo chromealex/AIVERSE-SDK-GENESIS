@@ -56,6 +56,9 @@ void validate(const EarthInputs& x) {
                 y.membraneVariationPermille,y.nutrientRecyclingPermille,y.abioticPermille,
                 y.assemblyPermille,y.copyingPermille,y.fidelityPermille,y.decayPermille,y.selectionPermille})
         if (v<0 || v>1000) throw std::invalid_argument("Invalid origin rate");
+    validateProcesses(y.process);
+    if (y.process.processes && !y.prebiotic)
+        throw std::invalid_argument("Earth processes require prebiotic accounting");
     if (y.assemblySteps<1 || y.assemblySteps>512)
         throw std::invalid_argument("Invalid prebiotic assembly duration");
     for (int v:{y.prebiotic,y.transferToLife,y.membranes,y.oceanOxygen,y.nutrientCycles})
@@ -317,6 +320,12 @@ EarthInputs complexEarth() {
     auto& y=x.history;
     y.inheritance=y.development=1;
     y.feedingPermille=1000;
+    return x;
+}
+
+EarthInputs processesEarth() {
+    auto x=prebioticEarth();
+    x.history.process.processes=1;
     return x;
 }
 
@@ -654,11 +663,17 @@ void advanceEarth(World& world,Entity id) {
                              std::min({transport,nutrients,y.assimilationPermille}));
         if (beforeLife) h->vents.fixationPermille=y.abioticPermille*h->vents.activityPermille/1000;
     }
+    const bool processes=y.process.processes;
+    if (processes)
+        advanceProcesses(h->processes,y.process,box,h->regional,h->continents,h->vents.reserveMmol,
+                         world.get<ElementCycle>(id).waterActivityPermille,h->vents.fixationPermille,
+                         wet ? x.chemicalCapacity : 0,tick,h->replicas.firstAssembly>=0,beforeLife);
     advanceRedox(box,e.effects.lightPermille,moisture ? bio.photoActivity : 0,respiration,
                  tick,x.photoCapacity*nutrients/1000,wet ? x.chemicalCapacity : 0,detritus,
-                 hydro ? h->vents.reserveMmol : 0,hydro ? h->vents.fixationPermille : 0,y.oceanOxygen);
+                 hydro ? h->vents.reserveMmol : 0,hydro ? h->vents.fixationPermille : 0,y.oceanOxygen,
+                 processes ? &h->processes.dark : nullptr);
     if (box.chemoFixed) first(h->firstDarkFixation,true,tick);
-    int chemicalWork=box.anaerobicJ, aerobicWork=box.aerobicJ;
+    int chemicalWork=processes ? h->processes.usableJ : box.anaerobicJ, aerobicWork=box.aerobicJ;
     int founderLimit=-1;
     if (y.prebiotic) {
         auto& r=h->replicas;
@@ -666,9 +681,19 @@ void advanceEarth(World& world,Entity id) {
         h->precursorInput=beforeLife ? box.chemoFixed : 0;
         h->assemblyActive=beforeLife && y.assemblyPermille &&
             (r.firstAssembly<0 || tick-r.firstAssembly<y.assemblySteps);
-        advanceReplicators(r,tick,y.seed,h->precursorInput,chemicalWork,moisture,
+        const auto& p=h->processes;
+        int localInput=h->precursorInput, localWork=chemicalWork, localWater=moisture;
+        if (processes) {
+            localInput=beforeLife && p.source ? p.fixedC[p.source-1] : 0;
+            localWork=beforeLife && p.source ? p.workJ[p.source-1] : 0;
+            localWater=p.localWater;
+        }
+        advanceCopyClock(r,tick,y.seed,localInput,localWork,localWater,
                            h->assemblyActive ? y.assemblyPermille : 0,y.copyingPermille,
-                           y.fidelityPermille,y.decayPermille,y.selectionPermille);
+                           y.fidelityPermille,y.decayPermille,y.selectionPermille,
+                           processes && beforeLife ? y.process.copySteps : 1);
+        // Off-site fixed carbon enters detritus without funding new labels.
+        r.releasedMmol+=h->precursorInput-localInput;
         chemicalWork-=r.workSpentJ;
         if (chemicalWork<0) throw std::logic_error("Prebiotic energy overdraft");
         if (beforeLife) {
@@ -730,6 +755,17 @@ void advanceEarth(World& world,Entity id) {
         auto sites=habitats(*h,x.inventory,activity);
         if (x.history.spatialChemistry)
             for (int k=0;k<64;++k) sites.cells[k].phosphorusPermille=h->phosphorus.phosphorusPermille[k];
+        if (processes) {
+            const auto& p=h->processes;
+            for (int k=0;k<64;++k) {
+                const int spent=beforeLife && k+1==p.source ? h->replicas.workSpentJ : 0;
+                const int local=p.workJ[k]-spent;
+                const int budget=p.usableJ-h->replicas.workSpentJ;
+                sites.cells[k].chemicalPermille=budget ?
+                    int(1LL*env.chemical*local/budget) : 0;
+                if (beforeLife && k+1!=p.source) sites.cells[k].chemicalPermille=0;
+            }
+        }
         // Only previously sustained functions can support a new feeding step.
         int support=y.biomass ? h->biomass.supportPermille : 1000;
         if (y.respirationEvolution) support=std::min(support,h->breathing.supportPermille);

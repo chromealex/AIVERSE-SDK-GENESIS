@@ -3,6 +3,10 @@
 
 namespace aiverse::genesis {
 
+struct DarkAllocation {
+    int fixed=0, reduced=0, carry=0;
+};
+
 struct ElementStock {
     int c=0, h=0, o=0; // mmol of atoms
     bool operator==(const ElementStock&) const = default;
@@ -31,5 +35,6 @@ Redox startRedox(int initialOxygenPpm=0,int carbonDioxide=400000,int hydrogen=40
                  int carbon=0,int methane=0,int water=0);
 void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPermille,
                   int tick,int photoCapacity=1000,int chemicalCapacity=20,int accessibleCarbon=-1,
-                  int reservedHydrogen=0,int fixationPermille=0,bool dissolvedRespiration=false);
+                  int reservedHydrogen=0,int fixationPermille=0,bool dissolvedRespiration=false,
+                  const DarkAllocation* allocated=nullptr);
 } // namespace aiverse::genesis
