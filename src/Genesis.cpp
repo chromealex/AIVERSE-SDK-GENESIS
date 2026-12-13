@@ -1,4 +1,4 @@
-#include "Genesis.h"
+#include "Biosphere.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -105,6 +105,16 @@ bool Planet::ecology() const {
         digestionPermille!=750 || transferPermille!=200;
 }
 
+Real orbitalFlux(const Planet& planet) {
+    if (!planet.valid()) throw std::invalid_argument("Invalid planet");
+    auto a=Real::fromRatio(planet.orbitMilliAU,1000);
+    auto e=Real::fromRatio(planet.eccentricityPermille,1000);
+    // Mean inverse-square flux over time on a Kepler ellipse, solar luminosity.
+    auto root=one;
+    for (int i=0;i<5;++i) root=(root+(one-e*e)/root)*Real::fromRatio(1,2);
+    return one/(a*a*root);
+}
+
 Budget budget(const Population& p, const Planet& planet) {
     if (!planet.valid()) throw std::invalid_argument("Invalid planet");
     auto ratio=[](int v){return Real::fromRatio(v,1000);};
@@ -112,10 +122,7 @@ Budget budget(const Population& p, const Planet& planet) {
     auto a=ratio(planet.orbitMilliAU), e=ratio(planet.eccentricityPermille);
     b.nearAU=a*(one-e);
     b.farAU=a*(one+e);
-    // Mean inverse-square flux over time on a Kepler ellipse, solar luminosity.
-    auto root=one;
-    for (int i=0;i<5;++i) root=(root+(one-e*e)/root)*Real::fromRatio(1,2);
-    b.flux=one/(a*a*root);
+    b.flux=orbitalFlux(planet);
     // Illustrative storage costs for dark intervals and seasonal variability.
     auto night=Real::fromRatio(planet.dayHours,240);
     auto tilt=Real::fromRatio(planet.tiltTenths,900);
@@ -156,7 +163,10 @@ Entity found(World& world, Lineage line) {
     return id;
 }
 
-bool step(World& world, Entity id, const Planet& planet) {
+bool step(World& world, Entity id, const Planet& input) {
+    Planet planet=input;
+    const bool coupled=world.has<Biosphere>(id);
+    if (coupled) planet.useAtmosphere=true;
     if (!planet.valid() || !world.has<Population>(id)) return false;
     auto& p = world.get<Population>(id);
     if (p.generation >= maxGenerations) return false;
@@ -168,7 +178,16 @@ bool step(World& world, Entity id, const Planet& planet) {
     const auto variation = Real::fromRatio(plant ? 30 : p.lineage == Lineage::Deer ? 22 : 16,1000);
     if (planet.ecology()) {
         if (planet.diet!=Diet::Automatic && (planet.diet==Diet::Producer)!=plant) return false;
-        const auto b=budget(p,planet);
+        auto b=budget(p,planet);
+        if (coupled) {
+            auto& system=world.get<Biosphere>(id);
+            if (!plant || !system.climate.valid()) return false;
+            b.energy=b.food=advanceBiosphere(system,p,planet);
+            if (!system.community.alive) {
+                ++p.generation;
+                return true;
+            }
+        }
         if (planet.atmospheric()) {
             const auto air=atmosphere(planet);
             if (plant) {

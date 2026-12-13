@@ -1,6 +1,6 @@
 {
   "name": "genesis",
-  "description": "AIVERSE GENESIS SDK. Explore selection and generate variants of reviewed Earth-reference GLBs.",
+  "description": "AIVERSE GENESIS SDK. Compare evolving populations across planets and generate textured GLBs from inherited traits.",
   "provides": ["genesis"],
   "cpp": { "sources": ["src/*.cpp"] }
 }

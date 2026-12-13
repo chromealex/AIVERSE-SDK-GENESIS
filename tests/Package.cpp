@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
         writePluginNotices(selected,stage);
         std::ifstream packaged(file);
         std::string list((std::istreambuf_iterator<char>(packaged)),{});
-        for (auto part : {"Genesis.cpp","Profile.cpp","Plugin.cpp","Genesis.h"}) {
+        for (auto part : {"Genesis.cpp","Profile.cpp","Plugin.cpp","Genesis.h","Habitat.cpp","Habitat.h","Community.cpp","Community.h","Biosphere.cpp","Biosphere.h"}) {
             auto rel=fs::path("plugins/genesis/src")/part;
             if (!fs::is_regular_file(stage/rel) || fs::file_size(stage/rel)!=fs::file_size(project/rel)) return 6;
             if (rel.extension()==".cpp" && list.find(rel.generic_string())==std::string::npos) return 7;

@@ -1,12 +1,15 @@
-#include "Genesis.h"
+#include "Biosphere.h"
 #include <algorithm>
 #include <cmath>
 
 namespace aiverse::genesis {
 // GPU-TWIN: exempt — six scalar art controls for a single specimen export.
 Growth growth(const Population& p, const Planet& planet) {
+    return growthFromSupply(p,budget(p,planet).energy);
+}
+
+Growth growthFromSupply(const Population& p, Real energy) {
     if (p.lineage!=Lineage::Tree) throw std::invalid_argument("Tree population required");
-    auto energy=budget(p,planet).energy;
     auto vigor=energy/(energy+Real::fromRatio(4,5));
     auto reach=p.reach.mean(), support=p.support.mean(), allocation=p.allocation.mean();
     auto rounded=[](Real x){return static_cast<int>((x+Real::fromRatio(1,2)).toInt());};

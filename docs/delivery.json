@@ -24,7 +24,12 @@
     "tests/growth.py",
     "docs/growth.md",
     "tests/atmosphere.py",
-    "docs/atmosphere.md"
+    "docs/atmosphere.md",
+    "tests/Habitat.inc",
+    "tests/Community.inc",
+    "tests/Biosphere.inc",
+    "tests/morphology.py",
+    "docs/biosphere.md"
   ],
   "anatomy": {
     "status": "prototype",
@@ -64,6 +69,15 @@
       "Conserve gas fractions and report partial pressures",
       "Change inherited crown shares over generations with equal founders and fixed orbit",
       "Test atmosphere effects through the food chain and preserve historical modes"
+    ]
+  },
+  "biosphere": {
+    "status": "prototype",
+    "acceptance": [
+      "Deterministic bounded ecosystem in ECS, with water balance, cellular tradeoffs, competition and inheritance",
+      "Comparable runs on Earth, high gravity, ocean, red light, tidal lock and altered air",
+      "Derive procedural morphology and actual GLB and PNG from the same result",
+      "Verify packaged bridge in both numeric modes, check scene evidence and legacy compatibility"
     ]
   }
 }

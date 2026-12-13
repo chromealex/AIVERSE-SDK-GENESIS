@@ -50,6 +50,13 @@ All quantities are integers. The reference uses rounded
 [standard sea-level conditions](https://www.faa.gov/documentLibrary/media/Order/FAA-H-8083-28_Order_8083.28.pdf#page=72).
 It does not model geological climate history.
 
+## Ecosystem comparison
+
+The [six-planet experiment](biosphere.md) combines a water reservoir, two energy
+strategies, a population history and a procedural tree. Use the `biosphere` method
+or [the offline exporter](../examples/biosphere.py) for schema 4. The control
+examples below retain their original schemas.
+
 ## Tree growth
 
 Use [grow](growth.md) to build a new tree mesh from the selected population.
