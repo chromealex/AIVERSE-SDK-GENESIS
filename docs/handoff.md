@@ -64,3 +64,12 @@ The plugin method and controls live in `src/Genesis.h`, `src/Profile.cpp`, `src/
 * `tests/gallery.py` rechecked nine regional captures. `tests/check_collection.py` passed on 30 distinct source meshes, 30 verified frames and 90 gravity bakes.
 * Catalog workflow changes in AIVERSE-PACKAGES `5d35263` and `774138a` corrected the Emscripten version and missing WebGPU configure source. Run 49084650208 built and deployed. Chrome loaded the rock model on cold and repeat visits, 12 selectable entries and no page errors.
 * Growth is an illustrative mapping from inherited traits to a predefined tree architecture. The next comparison isolates atmospheric composition while holding orbit fixed.
+
+## Atmospheric composition and crown selection
+
+Stage `dc7697e3d49b32c4c6a2d967a8efcb14255739e9`, sample archives `9b1ca94`. Native mixture checks and the inherited crown shares live in `src/Genesis.h`, `src/Genesis.cpp`, `src/Plugin.cpp` and `src/Profile.cpp`. `examples/collection.py` applies the specimen diet. `examples/grow.py` uses the selected form to change branch angles and spread. See `docs/atmosphere.md` and `docs/atmosphere/` for the setup and measured series.
+
+* CTest 2/2 passed for both numeric modes. `tests/Check.cpp` exercises pressure, inert dilution, gas totals, both forms, inheritance through a change in conditions, and resource propagation to animals and people.
+* `tests/atmosphere.py` passed on the three fixed-camera Metal captures and replays. The spreading form began at 500 per mille. After 192 steps it reached 30, 500 or 970 per mille under 180, 420 or 1000 ppm CO₂ respectively. These are illustrative outcomes of preset competing forms.
+* `tests/growth.py` passed on the preceding three orbits. `tests/check_collection.py` replayed 90 meshes and checked 30 real frames. All ZIP contents were verified against the captured outputs.
+* Next compare alternative crown strategies against observed canopy dimensions and add independent water supply and temperature feedback before interpreting real habitats.
