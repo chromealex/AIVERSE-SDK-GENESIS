@@ -60,8 +60,10 @@ def events(a, b):
     points = set()
     _walk(traits.SCHEMA, left, right, 0, points)
     result = {round(1 - p, 14) if reverse else p for p in points}
+    a, b = traits.validate(a), traits.validate(b)
     for t, x, y in ((0., a, b), (1., b, a)):
-        if (len(x.get("appendages", [])) < len(y.get("appendages", []))
+        if (len(x["appendages"]) < len(y["appendages"])
+                or any(x[k] == 0 < y[k] for k in ("head", "neck", "tail", "sensorSize"))
                 or (x["plant"] in (0, 1) and x["plant"] != y["plant"])):
             result.add(t)
     return sorted(result)

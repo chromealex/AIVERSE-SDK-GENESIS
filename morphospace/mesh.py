@@ -2,6 +2,7 @@
 
 GPU-TWIN: exempt — offline asset serialization from one immutable snapshot.
 """
+from bisect import bisect_right
 from itertools import product
 from math import ceil, floor, hypot
 from struct import Struct
@@ -90,7 +91,57 @@ def _raster(segments):
             d += ((h-length*t)/min(m, n))**2
             if d <= 1 and d < field.get((i, j, k), (2,))[0]:
                 field[i, j, k] = d, color
+    _solid(field)
     return origin, step, field
+
+
+def _solid(field):
+    """Fill sealed voids before meshing, without closing through holes.
+
+    The face trace joins diagonal empty samples, but opposite empty
+    corners alone are isolated. Flood the 18-neighbour complement using
+    runs parallel to X. Only runs bounded at both ends can be interior.
+    """
+    rows = {}
+    for x, y, z in field:
+        rows.setdefault((y, z), []).append(x)
+    gaps = set()
+    for (y, z), xs in rows.items():
+        xs.sort()
+        for a, b in zip(xs, xs[1:]):
+            if b > a+1:
+                gaps.add((a+1, b-1, y, z))
+    enclosed = []
+    while gaps:
+        run = gaps.pop()
+        region = [run]
+        sealed = True
+        for a, b, y, z in region:
+            for dy, dz in _NEIGHBORS:
+                yy, zz = y+dy, z+dz
+                pad = 0 if dy and dz else 1
+                row = rows.get((yy, zz))
+                if not row:
+                    sealed = False
+                    continue
+                if row[0] > a-pad or row[-1] < b+pad:
+                    sealed = False
+                for j in range(max(1, bisect_right(row, a-pad)), len(row)):
+                    x0, x1 = row[j-1]+1, row[j]-1
+                    if x0 > b+pad:
+                        break
+                    other = (x0, x1, yy, zz)
+                    if other in gaps:
+                        gaps.remove(other)
+                        region.append(other)
+        if sealed:
+            enclosed.extend(region)
+    for a, b, y, z in enclosed:
+        for x in range(a, b+1):
+            field[x, y, z] = field[a-1, y, z]
+
+
+_NEIGHBORS = tuple(p for p in product((-1, 0, 1), repeat=2) if p != (0, 0))
 
 
 # Cube corners use a three-bit address. Each face is CCW viewed

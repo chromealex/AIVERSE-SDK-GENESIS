@@ -185,10 +185,12 @@ def compare(workers,vector,seed,invalid=False):
     return outputs[0]
 
 
-def points(samples):
+def points(samples,events=()):
     ts=list(samples)
     need(all(type(t) in (float,int) and math.isfinite(t) and 0<=t<=1 for t in ts)
          and sorted(set(ts))==ts and {0,.25,.5,.75,1}<=set(ts),"samples")
+    for t in events:
+        need(all(round(t+d,14) in ts for d in (-1e-6,0.,1e-6) if 0<=t+d<=1),"event-gap")
     return ts
 
 def cli(root,tmp,v,seed,mode,expected):
@@ -257,12 +259,13 @@ def replay(root,native,tmp,report,only):
             for a,b in combinations(sorted(refs),2):
                 report["case"]=a+"+"+b
                 x,y=refs[a],refs[b]
-                ts=points(transitions.samples(x,y))
+                ts=points(transitions.samples(x,y),transitions.events(x,y))
                 for t in ts:
                     v=transitions.interpolate(x,y,t)
                     traits.validate(v)
                     run_case(f"{a}+{b}@{t!r}",v,a if t==0 else b if t==1 else None)
                 report["pairs"]+=1
+                print("pairs",report["pairs"],"outputs",len(report["outputs"]),flush=True)
             need(report["pairs"]==91,"pair-count")
     report.pop("case",None)
     report.pop("seed",None)
