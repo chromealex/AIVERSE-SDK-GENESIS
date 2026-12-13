@@ -98,3 +98,7 @@
 46. **Independent scientific diagnostics.** Integrate coordinator controls. Examine dry atmospheric partial pressures and bounded greenhouse forcing, extended marine alkalinity on a separate cruise, seasonal insolation and liquid refugia without changing legacy evolution. [Schema 22](docs/earth-season.md) adds explicit column, seasonal and seawater diagnostics. The Atlantic comparison covers 1,565 independent bottle samples. Planetary and biosphere coordinator audits are included.
 
 47. **Boundary conditions and coupled time scales.** Validate CO₂ forcing against independent radiation data and the seasonal model against observed temperatures. Define reference area, atmospheric composition, pressure and thermal substeps before coupling seasonal diagnostics to long-term evolution.
+
+48. **Radiation and population resolution.** Replay the CERES and demographic controls, compare automatic and fixed source regions under matched ice feedback, and reconcile local loss with temperature and water access. [Results](docs/radiation-population.md) cover six matched climate pairs and three local extinction histories. With ice feedback off the temperature gap persists. One baseline-resolution population disappears while liquid water is still present when exchange is disabled.
+
+49. **Closing coupled budgets.** Define the physical unit of abundance, time interval and biomass cost before rerunning resolution controls with feedback. Test independent outgoing thermal flux, separating optical effects from ice extent.

@@ -543,5 +543,22 @@
       "research/blind-validation/README.md",
       "research/blind-validation/test_protocol.py"
     ]
+  },
+  "radiationReplay": {
+    "status": "prototype",
+    "acceptance": [
+      "Reproduce CERES shortwave and NOAA surface diagnostics",
+      "Reconcile four population scales with Ecology",
+      "Compare source selection and temperature histories in both numeric modes"
+    ],
+    "evidence": [
+      "docs/radiation-population.md",
+      "docs/radiation-population.csv",
+      "tests/check_radiation_population.py",
+      "research/radiative-benchmark/README.md",
+      "research/radiative-benchmark/verify.sh",
+      "research/population-resolution/HANDOFF.md",
+      "research/population-resolution/verify.sh"
+    ]
   }
 }
