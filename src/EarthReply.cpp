@@ -831,9 +831,10 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon, Origins, Prebiotic, Processes, Ocean, CoupledOcean, ColdOcean };
+enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon, Origins, Prebiotic, Processes, Ocean, CoupledOcean, ColdOcean, OceanBalance };
 static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,ExperimentMode mode) {
-    const bool coldOcean=mode==ExperimentMode::ColdOcean;
+    const bool balance=mode==ExperimentMode::OceanBalance;
+    const bool coldOcean=balance || mode==ExperimentMode::ColdOcean;
     const bool coupledOcean=coldOcean || mode==ExperimentMode::CoupledOcean;
     const bool ocean=coupledOcean || mode==ExperimentMode::Ocean;
     const bool processes=ocean || mode==ExperimentMode::Processes;
@@ -848,7 +849,7 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
     geological|=evolving;
     int mapInterval=0;
-    auto x=coldOcean ? coldOceanEarth() : coupledOcean ? coupledOceanEarth() : ocean ? oceanEarth() : processes ? processesEarth() : prebiotic ? prebioticEarth() : origins ? originsEarth() : carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
+    auto x=balance ? oceanBalanceEarth() : coldOcean ? coldOceanEarth() : coupledOcean ? coupledOceanEarth() : ocean ? oceanEarth() : processes ? processesEarth() : prebiotic ? prebioticEarth() : origins ? originsEarth() : carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -965,6 +966,7 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     }
     if (ocean) {
         auto& y=x.history.process.ocean;
+        if (balance) fields.insert({"continuousCarbonate",&y.continuousCarbonate});
         if (coldOcean) fields.insert({{"coldChemistry",&y.coldChemistry},{"coldWork",&y.coldWork},
                                       {"coldExchange",&y.coldExchange}});
         if (coupledOcean) fields.insert({{"salineFreezing",&y.salineFreezing},
@@ -1011,8 +1013,8 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(coldOcean ? 24 : coupledOcean ? 23 : ocean ? 21 : processes ? 20 : prebiotic ? 19 : origins ? 18 : carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(coldOcean ? "earthColdOcean" : coupledOcean ? "earthCoupled" : ocean ? "earthOcean" : processes ? "earthProcesses" : prebiotic ? "earthPrebiotic" : origins ? "earthOrigins" : carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(balance ? 25 : coldOcean ? 24 : coupledOcean ? 23 : ocean ? 21 : processes ? 20 : prebiotic ? 19 : origins ? 18 : carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(balance ? "earthOceanBalance" : coldOcean ? "earthColdOcean" : coupledOcean ? "earthCoupled" : ocean ? "earthOcean" : processes ? "earthProcesses" : prebiotic ? "earthPrebiotic" : origins ? "earthOrigins" : carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
@@ -1151,6 +1153,9 @@ std::string earthHistoryReply(const std::string& args) {
     return experimentReply(args,false,true,true,ExperimentMode::Calibrated);
 }
 
+std::string earthOceanBalanceReply(const std::string& args) {
+    return experimentReply(args,false,true,true,ExperimentMode::OceanBalance);
+}
 std::string earthColdOceanReply(const std::string& args) {
     return experimentReply(args,false,true,true,ExperimentMode::ColdOcean);
 }

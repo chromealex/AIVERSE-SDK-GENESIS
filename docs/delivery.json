@@ -610,11 +610,20 @@
     ]
   },
   "surfaceEquilibrium": {
-    "status": "in-progress",
+    "status": "prototype",
     "acceptance": [
       "No parameter selection by pH or survival outcomes",
       "Reproduce legacy cold histories and check phase and energy limits",
       "Verify sample mass, charge, surface chemistry and published coordinator controls"
+    ],
+    "evidence": [
+      "docs/ocean-protocol.md",
+      "docs/ocean-equilibrium.md",
+      "tests/OceanBalance.inc",
+      "tests/check_ocean_balance.py",
+      "tests/check_ocean_samples.py",
+      "research/cohort-reconciliation/HANDOFF.md",
+      "research/column-scaling/HANDOFF.md"
     ]
   }
 }

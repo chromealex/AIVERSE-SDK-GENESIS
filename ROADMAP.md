@@ -115,4 +115,6 @@
 
 55. **Clear and cloudy columns.** Pre-register independent profile comparisons at fixed temperature, humidity, geometry and cloud settings. Track separate reflected solar and outgoing thermal errors, surface fluxes and vertical heating before testing any changes in the coupled histories.
 
-56. **Surface chemistry across freezing (in progress).** Test continuity of scale-consistent dissociation constants, nutrient alkalinity on measured samples, and coupled carbon transfer against schema 24. Reconcile the independent cohort and area controls.
+56. **[Surface chemistry across freezing](docs/ocean-equilibrium.md) (schema 25).** Test continuity of scale-consistent dissociation constants, nutrient alkalinity on measured samples, and coupled carbon transfer against schema 24. Reconcile the independent cohort and area controls.
+
+57. **Ocean nutrient budgets.** Separate dissolved phosphate and silicate from total elemental stores, reconcile liquid mass and sediment and biomass fluxes, and test independent concentration observations before coupling.

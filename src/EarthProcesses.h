@@ -148,7 +148,7 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
                 previous=a.remainingC[k];
                 aq=localCarbonate(previous,volume[k],q.alkalinityMicroEqL,temperature[k],
                                   o.marine && k>=32 ? o.salinityMilli : 0,q.carbonateEnabled,o.extendedAlkalinity,
-                                  o.coldChemistry && k>=32);
+                                  o.coldChemistry && k>=32,o.continuousCarbonate && k>=32);
             }
             if (sub==1) {
                 if (site==k) a.sourceSolution=aq;

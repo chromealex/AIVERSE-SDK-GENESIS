@@ -19,7 +19,7 @@ def invoke(bridge, flag, **settings):
     return json.loads(subprocess.check_output([bridge, json.dumps(settings), "--"+flag]))
 
 
-def speciation(bridge, row, cfg, k):
+def speciation(bridge, row, cfg, k, method="marine-alkalinity", schema=22):
     p, sea = row["processes"], row["marine"]
     area = [line.count(c) for c in "#." for line in row["continents"]["map"].splitlines()]
     volume = _volumes(area, cfg["solutionVolumeL"], row["tick"])[k]
@@ -28,10 +28,10 @@ def speciation(bridge, row, cfg, k):
     rho = _constants(temp, sal)[0]
     for before in (True, False):
         carbon = p["openingC"][k] - (sea["flux"][k] if before else 0)
-        ref = invoke(bridge, "marine-alkalinity", taUmolKg=cfg["alkalinityMicroEqL"]/rho,
+        ref = invoke(bridge, method, taUmolKg=cfg["alkalinityMicroEqL"]/rho,
                      dicUmolKg=1000*carbon/(volume*rho), temperatureC=(temp-273150)/1000,
                      salinity=sal/1000)
-        check(ref["valid"] and ref["schema"] == 22, "standalone speciation")
+        check(ref["valid"] and ref["schema"] == schema, "standalone speciation")
         free = sea["freeBefore"][k] if before else p["freeC"][k]
         check(abs(ref["co2UmolKg"]*volume*rho/1000-free) < .501, "DIC conversion")
         if not before:

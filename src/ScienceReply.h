@@ -97,14 +97,28 @@ inline Value windFlux(const Value& obj) {
     return out;
 }
 
-inline Value chemistry(const Value& obj,bool cold=false) {
-    fields(obj,{"taUmolKg","dicUmolKg","salinity","temperatureC"});
+inline Value chemistry(const Value& obj,bool cold=false,bool balance=false) {
+    SurfaceChemistry sample{balance};
+    if (balance) {
+        fields(obj,{"taUmolKg","dicUmolKg","salinity","temperatureC","phosphateUmolKg","silicateUmolKg"});
+        if (obj.find("phosphateUmolKg") || obj.find("silicateUmolKg")) {
+            sample.phosphateUmolKg=value(obj,"phosphateUmolKg");
+            sample.silicateUmolKg=value(obj,"silicateUmolKg");
+        }
+    } else fields(obj,{"taUmolKg","dicUmolKg","salinity","temperatureC"});
     const auto v=marineAlkalinity(value(obj,"taUmolKg"),value(obj,"dicUmolKg"),
-                                  value(obj,"salinity"),value(obj,"temperatureC"),cold);
+                                  value(obj,"salinity"),value(obj,"temperatureC"),cold,sample);
     auto out=Value::object();
     out.set("valid",Value::boolean_(v.valid));
     if (cold) out.set("ancillaryExtrapolation",Value::boolean_(v.valid && value(obj,"temperatureC")<0));
     if (v.valid) {
+        if (balance) {
+            out.set("coldWeight",real(v.coldWeight));
+            const bool supplied=obj.find("phosphateUmolKg")!=nullptr;
+            out.set("nutrientsSupplied",Value::boolean_(supplied));
+            if (supplied) out.set("phosphateAlkalinityUmolKg",real(v.phosphateAlk))
+                             .set("silicateAlkalinityUmolKg",real(v.silicateAlk));
+        }
         out.set("phTotal",real(v.phTotal)).set("phSws",real(v.phSws))
            .set("borateUmolKg",real(v.borateUmolKg)).set("residualUmolKg",real(v.residualUmolKg))
            .set("co2UmolKg",real(v.co2UmolKg)).set("bicarbonateUmolKg",real(v.bicarbonateUmolKg))
@@ -181,10 +195,11 @@ inline std::string reply(const std::string& method,const std::string& args) {
     auto result=method=="atmosphericColumn" ? describe(column(obj)) :
                 method=="seaIceBrine" ? brine(obj) :
                 method=="openWaterCO2" ? windFlux(obj) :
+                method=="oceanAlkalinity" ? chemistry(obj,true,true) :
                 method=="coldAlkalinity" ? chemistry(obj,true) :
                 method=="marineAlkalinity" ? chemistry(obj) : seasonal(obj);
     const bool cold=method=="coldAlkalinity" || method=="seaIceBrine" || method=="openWaterCO2";
-    result.set("schema",Value::number(cold?24:22)).set("experiment",Value::string(method));
+    result.set("schema",Value::number(method=="oceanAlkalinity"?25:cold?24:22)).set("experiment",Value::string(method));
     return plugins::json::dump(result);
 }
 } // namespace aiverse::genesis::science

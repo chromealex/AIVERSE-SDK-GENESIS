@@ -323,6 +323,12 @@ EarthInputs complexEarth() {
     return x;
 }
 
+EarthInputs oceanBalanceEarth() {
+    auto x=coldOceanEarth();
+    x.history.process.ocean.continuousCarbonate=1;
+    return x;
+}
+
 EarthInputs coldOceanEarth() {
     auto x=coupledOceanEarth();
     auto& o=x.history.process.ocean;
