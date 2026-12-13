@@ -1,5 +1,8 @@
 """Offline Morphospace stage 1 audit of the actual GLB bytes (Python 3.10+)."""
 import argparse
+import hashlib
+import importlib.util
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
@@ -147,7 +150,7 @@ def overlapping(bounds):
 
 
 # GPU-TWIN: exempt — offline test oracle, no simulation or runtime mesh changes.
-def surface(points, normals, faces, labels):
+def surface(points, normals, faces, labels, *, corner_ids=None):
     require(faces, "empty surface")
     grid = integer_grid(points)
     planes, triangles, boxes = [], [], []
@@ -160,7 +163,8 @@ def surface(points, normals, faces, labels):
         triangles.append(tri)
         planes.append(n)
         boxes.append(tuple((min(xs),max(xs)) for xs in zip(*tri)))
-        require(sum(dot(n,normals[i]) for i in ids)>0, f"winding/normal {labels[f]}")
+        corners = ids if corner_ids is None else corner_ids[f]
+        require(sum(dot(n,normals[i]) for i in corners)>0, f"winding/normal {labels[f]}")
         for j,i in enumerate(ids):
             p,q = ids[j-1],ids[j-2]
             require((i,q) not in edges, f"directed edge repeated {labels[f]}")
@@ -169,21 +173,27 @@ def surface(points, normals, faces, labels):
             for k in range(3):
                 accumulated[i][k] += n[k]
 
-    for i,j in overlapping(boxes):
-        common = [grid[x] for x in faces[i] if x in faces[j]]
-        if forbidden(triangles[i],triangles[j],planes[i],planes[j],common):
-            raise ValueError(f"intersection {labels[i]} vs {labels[j]}, shared={len(common)}")
-
     neighbors = [[] for _ in faces]
     for (a,b),i in edges.items():
         require((b,a) in edges, f"open edge {labels[i]}")
         neighbors[i].append(edges[b,a])
     for i,ring in enumerate(links):
-        require(ring and dot(accumulated[i],normals[i])>0, f"vertex normal or unused vertex {i}")
+        require(ring, f"unused vertex {i}")
         start = cur = next(iter(ring))
         while cur in ring:
             cur = ring.pop(cur)
         require(cur==start and not ring, f"disconnected vertex fan {i}")
+
+    # Keep one physical fan per exact position, but check every original normal.
+    for f,ids in enumerate(faces):
+        corners = ids if corner_ids is None else corner_ids[f]
+        for i,k in zip(ids,corners):
+            require(dot(accumulated[i], normals[k])>0, f"vertex normal {k}")
+    del accumulated
+    for i,j in overlapping(boxes):
+        common = [grid[x] for x in faces[i] if x in faces[j]]
+        if forbidden(triangles[i],triangles[j],planes[i],planes[j],common):
+            raise ValueError(f"intersection {labels[i]} vs {labels[j]}, shared={len(common)}")
 
     unseen = set(range(len(faces)))
     components = 0
@@ -310,9 +320,18 @@ def bindings(doc, read):
     return world,sizes
 
 
-def inspect(data):
+def _decoded(data, cap=None):
     doc,read = decode(data)
+    if cap is not None:
+        require(type(cap) is int and cap>0,"triangle cap")
+        count = 0
+        for node in doc["nodes"]:
+            if "mesh" in node:
+                for prim in at(doc["meshes"],node["mesh"])["primitives"]:
+                    count += natural(at(doc["accessors"],prim["indices"])["count"])
+        require(count<=3*cap, f"triangle cap exceeded: {count//3} > {cap}")
     world,sizes = bindings(doc,read)
+    lookup, weights, weld, materials = {}, [], [], []
     points, normals, faces, labels = [], [], [], []
     offsets, meshes, skins = {}, set(), set()
     for node_id,node in enumerate(doc["nodes"]):
@@ -351,6 +370,15 @@ def inspect(data):
                     active = [k for k,x in zip(j,w) if x>0]
                     require(min(w)>=0 and max(w)<=1 and abs(sum(w)-1)<=1e-5 and
                             len(set(active))==len(active), "skin weights")
+                palette = doc["skins"][node["skin"]]["joints"]
+                for p,j,w in zip(xyz,js,ws):
+                    influence = tuple(sorted((palette[k],value) for k,value in zip(j,w) if value))
+                    physical = lookup.setdefault(p,len(lookup))
+                    if physical==len(weights):
+                        weights.append(influence)
+                    else:
+                        require(influence==weights[physical], "seam weights")
+                    weld.append(physical)
                 offsets[key] = len(points),signature
                 points.extend(xyz)
                 normals.extend(ns)
@@ -358,13 +386,36 @@ def inspect(data):
             require(prior==signature, "inconsistent shared attributes")
             indices = read(prim["indices"],"SCALAR",(5121,5123,5125))
             require(len(indices)%3==0 and max(indices)[0]<len(xyz), "triangle indices")
+            materials.extend([prim.get("material")]*(len(indices)//3))
             for start in range(0,len(indices),3):
                 faces.append(tuple(base+r[0] for r in indices[start:start+3]))
                 labels.append((node_id,pi,start//3))
     require(len(meshes)==len(doc["meshes"]) and len(skins)==len(sizes), "unbound resource")
-    components = surface(points,normals,faces,labels)
-    return dict(vertices=len(points),triangles=len(faces),components=components,
-                joints=sum(sizes),bounds=[(min(v),max(v)) for v in zip(*points)])
+    require(len({i for face in faces for i in face})==len(points), "unused vertex")
+    return dict(positions=points,normals=normals,faces=faces,labels=labels,weld=weld,
+                physical=list(lookup),joints=sum(sizes),materials=materials)
+
+
+def decoded(data):
+    """Expose the unwelded triangles in GLB order and their exact position map."""
+    try:
+        return _decoded(data)
+    except (KeyError,IndexError,TypeError,AttributeError,OverflowError,struct.error,
+            RecursionError,UnicodeError) as exc:
+        raise ValueError("malformed GLB") from exc
+
+
+def _topology(model):
+    points, raw = model["physical"],model["faces"]
+    weld = model["weld"]
+    faces = [tuple(weld[i] for i in face) for face in raw]
+    components = surface(points,model["normals"],faces,model["labels"],corner_ids=raw)
+    return dict(vertices=len(weld),triangles=len(faces),components=components,
+                joints=model["joints"],bounds=[(min(v),max(v)) for v in zip(*points)])
+
+
+def inspect(data):
+    return _topology(decoded(data))
 
 
 def validate(data: bytes):
@@ -374,6 +425,116 @@ def validate(data: bytes):
     except (KeyError,IndexError,TypeError,AttributeError,OverflowError,struct.error,
             RecursionError,UnicodeError) as exc:
         raise ValueError("malformed GLB") from exc
+
+
+def _plan_limits(plan):
+    """Independent post-export check. C17 must still run preflight before meshing."""
+    parts = plan["parts"]
+    require(isinstance(parts,list) and parts, "empty plan")
+    ids = set()
+    lo = [math.inf]*3
+    hi = [-math.inf]*3
+    diameter = 0.
+    for part in parts:
+        name = part["id"]
+        require(type(name) is str and name and name not in ids, "part identity")
+        require(part["parent"] is None or part["parent"] in ids, "part hierarchy")
+        ids.add(name)
+        require(len(part["points"])==len(part["radii"])>=2, "plan stations")
+        for p,r in zip(part["points"],part["radii"]):
+            for k,x in enumerate(vector(p,3)):
+                lo[k] = min(lo[k],x)
+                hi[k] = max(hi[k],x)
+            diameter = max(diameter,2*max(vector(r,2)))
+    extent = max(diameter,*sub(hi,lo))
+    require(math.isfinite(extent), "plan extent")
+    limit = max(.00002,.00002*extent)
+    for part in parts:
+        for i,r in enumerate(part["radii"]):
+            thickness = 2*min(r)
+            if thickness < limit:
+                raise ValueError(f"part {part['id']} station {i} thickness {thickness} below {limit}")
+    return ids,extent,limit
+
+
+def _maps(data, plan, audit, model, ids):
+    require(audit["schema"]=="ms10q/1", "audit schema")
+    require(hashlib.sha256(data).hexdigest()==audit["sha256"], "GLB digest")
+    canonical = json.dumps(plan,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+    require(hashlib.sha256(canonical).hexdigest()==audit["planSha256"], "plan digest")
+    parts = audit["faceParts"]
+    require(type(parts) is list and len(parts)==len(model["faces"]), "face map count")
+    require(all(type(key) is str and key in ids for key in parts), "unknown face owner")
+    require(set(parts)==ids, "missing part patch")
+    materials = audit["faceMaterials"]
+    require(type(materials) is list and all(type(i) is int and i>=0 for i in materials)
+            and materials==model["materials"], "material map")
+    require(type(audit["joins"]) is list, "join map")
+    # No inferred crease at material boundaries. Only accept an explicit
+    # matching input map, never a post-meshing exemption from the audit alone.
+    sharp = audit["sharpEdges"]
+    require(type(sharp) is list and sharp==plan.get("sharpEdges",[])==[], "unregistered sharp edge")
+
+
+@lru_cache(maxsize=None)
+def _owner(name):
+    """Load a pinned sibling test even when the caller uses spec_from_file_location."""
+    path = Path(__file__).with_name("morphospace_"+name+".py")
+    if name=="pbrcheck" and not path.is_file():
+        path = path.with_name("morphospace_materials.py")
+    require(path.is_file(), "missing Q1 validator: "+name)
+    spec = importlib.util.spec_from_file_location(path.stem,path)
+    module = importlib.util.module_from_spec(spec)
+    # Owner validators may import the shared decoder from a standalone script.
+    sys.path.insert(0,str(path.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.pop(0)
+    return module
+
+
+def _q1(data, plan, audit, cap, expected):
+    ids,extent,limit = _plan_limits(plan)
+    model = _decoded(data,cap)
+    result = _topology(model)
+    _maps(data,plan,audit,model,ids)
+    smooth = _owner("smooth").validate(model["positions"],model["normals"],
+                                       model["faces"],audit["sharpEdges"])
+    seams = len(model["positions"])-len(model["physical"])
+    del model
+    detail = _owner("detail").validate(data,plan,audit)
+    materials = _owner("pbrcheck")
+    pbr = (materials.validate(data,plan,audit) if expected is None else
+           materials.validate(data,plan,audit,expected=expected))
+    for report in (smooth,detail,pbr):
+        require(isinstance(report,dict) and report and report.get("ok",True) is True,
+                "incomplete Q1 report")
+    return dict(result,cap=cap,D=extent,thickness_limit=limit,seam_copies=seams,
+                smooth=smooth,detail=detail,pbr=pbr,sha256=audit["sha256"])
+
+
+def validate_q1(data, plan, audit, cap, *, expected=None):
+    """C17 Q1/1. expected supplies C10's independently resolved materials if available."""
+    try:
+        require(type(cap) is int and cap>0, "triangle cap")
+        return _q1(data,plan,audit,cap,expected)
+    except (ImportError,KeyError,IndexError,TypeError,AttributeError,OverflowError,
+            struct.error,RecursionError,UnicodeError) as exc:
+        raise ValueError("invalid or incomplete Q1 inputs") from exc
+
+
+def negative_controls(staircase, missing_part):
+    """Run both closed GLB fixtures. An unrelated failure is not a detection."""
+    for args, reason in ((staircase,"staircase"),(missing_part,"missing part patch")):
+        validate(args[0])
+        try:
+            validate_q1(*args)
+        except ValueError as exc:
+            if reason not in str(exc):
+                raise AssertionError("unexpected failure for "+reason) from exc
+        else:
+            raise AssertionError("undetected "+reason)
 
 
 def main():

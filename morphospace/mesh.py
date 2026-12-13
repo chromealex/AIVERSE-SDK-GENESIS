@@ -117,7 +117,7 @@ def _cap(section, sign, length):
     u,v,t = section["frame"]
     a,b = section["radii"]
     center = section["center"]
-    depth = min(.45*min(a,b)**2/max(a,b), .08*length)
+    depth = min(.45*min(a,b)**2/max(a,b), .09*min(a,b), .035*length)
     directions = []
     for p in section["points"]:
         d = _sub(p,center)
@@ -197,5 +197,7 @@ def build(plan):
     surface = sweeps(plan)
     if len(plan["parts"]) > 1:
         from . import junctions
+        if not callable(getattr(junctions,"stitch",None)):
+            raise ValueError("C7 stitch unavailable")
         surface = junctions.stitch(plan, surface)
     return finish(plan, surface)

@@ -47,6 +47,16 @@ def _arc(points):
 def _zip(a, b, xyz):
     # Monotone arc sweep. On equal events choose the shorter diagonal.
     m,n = len(a),len(b)
+    if n==m:
+        for i in range(n):
+            p,q,r,s = a[i-1],b[i-1],a[i],b[i]
+            if dist(xyz[p],xyz[s])<=dist(xyz[q],xyz[r]):
+                yield p,r,s
+                yield p,s,q
+            else:
+                yield p,r,q
+                yield r,s,q
+        return
     u,v = _arc([xyz[k] for k in a]),_arc([xyz[k] for k in b])
     i = j = 0
     while i<m or j<n:
@@ -140,3 +150,208 @@ def build(plan, frames_by_id):
         proposals.append(dict(parent=parent,child=name,segment=j,fraction=t,
                               center=center,offset=offset,radius=scale))
     return proposals
+
+
+def _area(a,b,c):
+    return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+
+
+def _distance2(a,b):
+    x,y = b[0]-a[0],b[1]-a[1]
+    d = x*x+y*y
+    f = min(1.,max(0.,-(a[0]*x+a[1]*y)/d)) if d else 0.
+    return (a[0]+x*f)**2+(a[1]+y*f)**2
+
+
+def _boundary(faces):
+    edges = set()
+    for tri in faces:
+        for i,k in zip(tri,tri[1:]+tri[:1]):
+            if (k,i) in edges:
+                edges.remove((k,i))
+            else:
+                edges.add((i,k))
+    nxt = dict(edges)
+    if len(nxt)<3 or len(nxt)!=len(edges):
+        raise ValueError("non-disk cut")
+    loop = [min(nxt)]
+    while loop[-1] in nxt:
+        loop.append(nxt.pop(loop[-1]))
+    if nxt or loop.pop()!=loop[0]:
+        raise ValueError("multiple cut boundaries")
+    return loop
+
+
+def _triangles(idx):
+    return [tuple(idx[k:k+3]) for k in range(0,len(idx),3)]
+
+
+def _align(a,b,pos):
+    k = min(range(len(a)),key=lambda i:dist(pos[a[i]],pos[b[0]]))
+    return a[k:]+a[:k]
+
+
+def _trim(faces, loops, station, start):
+    # C23 cap fans have one non-ring pole each. Delete the selected cap,
+    # its rounded layers and buried strips up to a single retained ring.
+    layer = {i:j for j,row in enumerate(loops) for i in row}
+    keep = []
+    for tri in faces:
+        ids = [layer[i] for i in tri if i in layer]
+        if len(ids)<2:
+            keep.append(tri)
+            continue
+        if (min(ids)>=station if start else max(ids)<=station):
+            keep.append(tri)
+    return keep
+
+
+def _lateral(host,pos,colors,part,loops):
+    # Work in the child's elliptic chart. Only the frontmost host sheet
+    # crossing the footprint is eligible. Reject missing or folded sheets.
+    from math import pi, sin, cos
+    base = loops[4]
+    origin = part["points"][0]
+    a,b = part["radii"][0]
+    u = [x/a for x in _sub(pos[base[0]],origin)]
+    v = [x/b for x in _sub(pos[base[len(base)//4]],origin)]
+    w = _cross(u,v)
+    if abs(hypot(*w)-1)>1e-6:
+        raise ValueError("non-cardinal child ring")
+
+    def chart(p):
+        r = _sub(p,origin)
+        return _dot(r,u)/a,_dot(r,v)/b,_dot(r,w)
+
+    uv = {i:chart(pos[i]) for face in host for i in face}
+    cut,rest = [],[]
+    margin = .12
+    origin2 = (0.,0.)
+    for face in host:
+        x,y,z = [uv[k] for k in face]
+        sides = ((x,y),(y,z),(z,x))
+        inside = (_area(x,y,z)>0 and
+                  (all(_area(p,q,origin2)>=0 for p,q in sides) or
+                   any(_distance2(p,q)<(1+margin)**2 for p,q in sides)))
+        (cut if inside else rest).append(face)
+    rim = _boundary(cut)
+    if any(_distance2(uv[i],uv[k])<(1+margin)**2 for i,k in zip(rim,rim[1:]+rim[:1])):
+        raise ValueError("branch footprint exceeds host")
+
+    def height(p):
+        for face in cut:
+            x,y,z = [uv[i] for i in face]
+            den = _area(x,y,z)
+            h,k,l = _area(y,z,p)/den,_area(z,x,p)/den,_area(x,y,p)/den
+            if min(h,k,l)>=-1e-10:
+                return h*x[2]+k*y[2]+l*z[2]
+        raise ValueError("incomplete host chart")
+
+    # Quarter round in section coordinates. Every row approaches the
+    # original child ellipse from outside; its thickness is never clamped.
+    rows = []
+    for j in range(6):
+        angle = j*pi/10
+        factor = 1+margin*(1-sin(angle))
+        row = []
+        for i in base:
+            x,y,_ = chart(pos[i])
+            h = height((factor*x,factor*y))+margin*min(a,b)*(1-cos(angle))
+            p = [s+factor*(r-s)+h*t for s,r,t in zip(origin,pos[i],w)]
+            uv[len(pos)] = chart(p)
+            row.append(len(pos))
+            pos.append(p)
+            colors.append(list(part["color"]))
+        rows.append(row)
+    highest = max(uv[i][2] for i in rows[-1])
+    station = next((j for j in range(5,len(loops)-4)
+                    if min(chart(pos[i])[2] for i in loops[j])>highest),None)
+    if station is None:
+        raise ValueError("branch has no exposed ring")
+    # Constrained strip on host. Demand positive projected areas to
+    # prevent folds and forbid shortcuts across the mouth.
+    rest.extend(_annulus(rim,rows[0],uv))
+    return rest,rows,station
+
+
+def _annulus(rim,mouth,uv):
+    # Dynamic programming on cyclic order, minimizing squared edge length.
+    # Disallow a full wrap of one loop while staying at a single opposite vertex.
+    n,m = len(rim),len(mouth)
+    best = min(range(n),key=lambda j:dist(uv[rim[j]],uv[mouth[0]]))
+    a = rim[best:]+rim[:best]
+    cost = {(0,0):0.}
+    back = {}
+    for i in range(n+1):
+        for j in range(m+1):
+            if (i,j) not in cost:
+                continue
+            p,q = a[i%n],mouth[j%m]
+            for di,dj,tri in ((1,0,(p,a[(i+1)%n],q)),(0,1,(p,mouth[(j+1)%m],q))):
+                x,y = i+di,j+dj
+                if x>n or y>m or (x,y) in ((0,m),(n,0)):
+                    continue
+                if _area(*(uv[k] for k in tri))<=0:
+                    continue
+                c = cost[i,j]+dist(uv[a[x%n]],uv[mouth[y%m]])**2
+                if c<cost.get((x,y),float("inf")):
+                    cost[x,y] = c
+                    back[x,y] = (i,j,tri)
+    if (n,m) not in back:
+        raise ValueError("no monotone exterior annulus")
+    out = []
+    i,j = n,m
+    while i or j:
+        i,j,tri = back[i,j]
+        out.append(tri)
+    return out[::-1]
+
+
+def stitch(plan, surface):
+    """C23 rounded sweeps. Consume closed caps only on a successful joint."""
+    parts = {p["id"]:p for p in plan["parts"]}
+    loops = surface["rings"]
+    pos,colors = list(surface["positions"]),list(surface["colors"])
+    faces = {k:[] for k in parts}
+    for owner,tri in zip(surface["face_parts"],_triangles(surface["indices"]),strict=True):
+        faces[owner].append(tri)
+    attachments = []
+    for name,p in parts.items():
+        parent = p["parent"]
+        if parent is None:
+            continue
+        child = loops[name]
+        host = loops[parent]
+        axis = parts[parent]["points"]
+        start = p["points"][0]
+        try:
+            if start==axis[0] or start==axis[-1]:
+                first = start==axis[0]
+                end = 4 if first else len(host)-5
+                mouth = host[end][::-1] if first else host[end][:]
+                faces[parent] = _trim(faces[parent],host,end,first)
+                station = 5
+                rows = [_align(mouth,child[station],pos)]
+            else:
+                faces[parent],rows,station = _lateral(faces[parent],pos,colors,p,child)
+            faces[name] = _trim(faces[name],child,station,True)
+            rows.append(child[station])
+            for a,b in zip(rows,rows[1:]):
+                _,idx = bridge(pos,a,b)
+                faces[name].extend(_triangles(idx))
+            attachments.append(dict(child=name,parent=parent,boundary=rows[0]))
+        except ValueError as exc:
+            raise ValueError(f"join {parent}/{name}: {exc}") from exc
+    idx,owners = [],[]
+    for name,tris in faces.items():
+        owners.extend([name]*len(tris))
+        idx.extend(i for tri in tris for i in tri)
+    used = sorted(set(idx))
+    remap = {i:j for j,i in enumerate(used)}
+    for link in attachments:
+        if not all(i in remap for i in link["boundary"]):
+            raise ValueError("overlapping junctions")
+        link["boundary"] = [remap[i] for i in link["boundary"]]
+    return dict(positions=[pos[i] for i in used],colors=[colors[i] for i in used],
+                indices=[remap[i] for i in idx],face_parts=owners,
+                attachments=attachments,sharp_edges=[])

@@ -43,13 +43,26 @@ def _skeleton(parts, by_part=None):
             raise ValueError("duplicate or missing part id")
         # Project in the same frame as the GLB. In particular a difference in
         # upstream binary64 summation must not split an exported attachment.
-        points = [_f32(_vec(p)) for p in part["points"]]
+        points = [_vec(p) for p in part["points"]]
         sizes = [_vec(r, 2) for r in part["radii"]]
         if len(points)<2 or len(points)!=len(sizes) or any(min(r)<=0 for r in sizes):
             raise ValueError("invalid sweep")
         sizes = [_f32((*r,0.))[:2] for r in sizes]
         if any(min(r)<=0 for r in sizes):
             raise ValueError("unrepresentable radius")
+        # Different input stations may share one float32 pivot. Keep the
+        # first station of each run, never change the geometric Plan.
+        chain_points, chain_sizes = [], []
+        for i,p in enumerate(points):
+            if i and p==points[i-1]:
+                raise ValueError("coincident consecutive stations")
+            pivot = _f32(p)
+            if not chain_points or pivot!=chain_points[-1]:
+                chain_points.append(pivot)
+                chain_sizes.append(sizes[i])
+        if len(chain_points)<2:
+            raise ValueError("axis collapsed at export precision")
+        points,sizes = chain_points,chain_sizes
         links = [_segment(a,b) for a,b in zip(points,points[1:])]
         stations = {i:(p,min(r)) for i,(p,r) in enumerate(zip(points,sizes))}
         attach = None

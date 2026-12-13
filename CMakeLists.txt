@@ -102,3 +102,23 @@ add_test(NAME morphospace_replay
     --report "${CMAKE_BINARY_DIR}/morphospace-replay.json")
 set_tests_properties(morphospace_replay PROPERTIES WORKING_DIRECTORY "${morph_root}"
                      RUN_SERIAL TRUE TIMEOUT 14400)
+
+# Q1/1 checks use the same staged authoring files and packaged plugin binaries.
+foreach(file IN ITEMS tests/morphospace_detail.py tests/morphospace_smooth.py
+                      tests/morphospace_materials.py research/ms10q-package/plans.py
+                      research/ms10q-package/gates.py)
+  configure_file("${CMAKE_SOURCE_DIR}/${file}" "${morph_root}/${file}" COPYONLY)
+endforeach()
+foreach(mode IN ITEMS 0 1)
+  foreach(scope IN ITEMS control references)
+    add_test(NAME q1_${scope}_${mode}
+      COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}:${morph_root}/tests"
+        "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
+        "${Python3_EXECUTABLE}" -B research/ms10q-package/gates.py ${mode}
+        "${CMAKE_BINARY_DIR}/q1-${scope}-${mode}.jsonl" ${scope})
+    set_tests_properties(q1_${scope}_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
+  endforeach()
+endforeach()
+add_test(NAME q1_control_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/q1-control-0.jsonl" "${CMAKE_BINARY_DIR}/q1-control-1.jsonl")
+set_tests_properties(q1_control_parity PROPERTIES DEPENDS "q1_control_0;q1_control_1")

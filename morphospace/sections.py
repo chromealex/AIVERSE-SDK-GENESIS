@@ -140,16 +140,26 @@ def _directions(radii, count):
     # Parameter and normal angle each need coverage. Refine the extrema
     # of aspect ratio once per part, so corresponding rays share indices.
     ratios = [a/b for a,b in radii]
-    angles = {i*pi/8 for i in range(4)}
-    for q in (min(ratios),max(ratios)):
-        for i in range(4):
-            start,end = i*pi/8,(i+1)*pi/8
-            low = atan2(q*sin(start),cos(start))
-            high = pi/2 if i==3 else atan2(q*sin(end),cos(end))
-            steps = ceil((high-low)/(pi/7.5))
-            for j in range(1,steps):
-                phi = low+(high-low)*j/steps
-                angles.add(atan2(sin(phi),q*cos(phi)))
+    low, high = min(ratios), max(ratios)
+    angles = []
+    def refine(a,b):
+        # The maximum change in atan(q*tan(theta)) over q occurs at
+        # q=1/sqrt(tan(a)*tan(b)), restricted to the part's aspect range.
+        q = high if a == 0 else low if b == pi/2 else min(high,max(low,
+            ((cos(a)*cos(b))/(sin(a)*sin(b)))**.5))
+        lo = atan2(q*sin(a),cos(a))
+        hi = pi/2 if b==pi/2 else atan2(q*sin(b),cos(b))
+        if hi-lo <= pi/7.5:
+            angles.append(a)
+            return
+        phi = (lo+hi)/2
+        mid = atan2(sin(phi),q*cos(phi))
+        if not a < mid < b:
+            raise ValueError("unrepresentable ellipse spacing")
+        refine(a,mid)
+        refine(mid,b)
+    for i in range(4):
+        refine(i*pi/8,(i+1)*pi/8)
     quarter = [(cos(x),sin(x)) for x in sorted(angles)]
     half = quarter+[(0.,1.)]+[(-x,y) for x,y in reversed(quarter[1:])]
     return half+[(-x,-y) for x,y in half]
