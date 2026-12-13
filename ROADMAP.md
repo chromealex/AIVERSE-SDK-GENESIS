@@ -46,3 +46,7 @@
 20. **Earth chronology.** Test variable volcanic gas fluxes and carbon burial using constraints independent of the atmospheric oxygen record. Reserve multiple eras for evaluation.
 
 21. **External disturbances.** Isolate heat, aerosol dimming and material inputs from impacts and eruptions in controlled Earth histories. Check the fate of volcanic gases and nutrients. [18 controlled runs](docs/pulses.md) verified timing effects and material balances. A physical time scale for short events remains open.
+
+22. **Planetary history.** Couple core and mantle cooling, plate motion, dynamo evolution, stellar forcing, atmospheric loss, endogenous disturbances, ice feedback and population collapse diagnostics to the Earth experiment. Separate model assumptions from observations. [53 trajectories](docs/planet-history.md) reproduced in both numeric modes. Heat flow, glacial duration and free oxygen disagree with the Earth record.
+
+23. **Independent calibration.** Test thermal and atmospheric parameters on observations, resolve short disturbances separately, then check held-out ice and oxygen trajectories.

@@ -4,6 +4,7 @@
 
 | Проверка | Наблюдение или контроль | Результат |
 | --- | --- | --- |
+| [Геологическая эволюция](planet-history.md) | 53 опыта с эволюцией звезды, недр, атмосферы и льда | Базовый опыт даёт 29,016 ТВт теплового потока, чрезмерно долгое оледенение и нулевой остаток O₂. |
 | [Удары и извержения](pulses.md) | 18 опытов с раздельным изменением света, нагрева, P, CO₂ и H₂ | При одинаковом количестве H₂ конечный O₂ зависел от времени поступления. Различие исчезало с отключением окисления H₂. |
 | [Геохимия Земли](earth-geochemistry.md) | 5 контролей и 100 вариантов с разным запасом железа и мощностью фотосинтеза | В 45 вариантах свободный O₂ отсутствовал до шага 208 включительно. Ни один из них не воспроизвёл поздний максимум выше 25 %. |
 | [Исходная шкала без геологических поглотителей](earth-time.md) | Настройка по современному O₂, проверка на архее | 210 074 ppm сейчас при цели 209 500. В архее свыше 70 000 ppm при оценке менее 0,21 ppm. Равномерная шкала отвергается. |
@@ -26,6 +27,8 @@
 "$BUILD_ROOT/native/specimens0" '{"symbol":"C"}' --chemistry
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --intelligence
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --geochemistry
+"$BUILD_ROOT/native/specimens0" '{"interval":1}' --planet-history
+python3 examples/planet_trials.py "$BUILD_ROOT/native/specimens0"
 python3 examples/oxygen_trials.py "$BUILD_ROOT/native/specimens0"
 python3 tests/check_intelligence.py "$BUILD_ROOT/native"
 python3 tests/check_chemistry.py "$BUILD_ROOT/native"

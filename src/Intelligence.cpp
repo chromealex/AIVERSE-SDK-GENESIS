@@ -15,6 +15,9 @@ void validate(const EarthInputs& x) {
                 x.challengePermille,x.transmissionPermille})
         if (v<0 || v>1000) throw std::invalid_argument("Expected index 0..1000");
     const auto& g=x.geology;
+    if (x.history.enabled && (!g.enabled || x.history.iceFeedbackPermille<0 ||
+                              x.history.iceFeedbackPermille>1000))
+        throw std::invalid_argument("Invalid planetary history or ice feedback");
     if (!g.enabled && (x.elements.ferrousMmol || x.elements.reducedHydrogenMmol))
         throw std::invalid_argument("Geological stocks require geochemistry");
     if (g.cycles<0 || g.cycles>1 || g.ironRate<0 || g.ironRate>10000 ||
@@ -68,7 +71,7 @@ void validatePulses(const EarthInputs& x) {
 }
 
 // GPU-TWIN: exempt — scalar boundary conditions for one offline geological box.
-void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int tick) {
+void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int tick,const Disturbances* natural) {
     const auto& cfg=e.input.geology;
     PulseEffects next{};
     next.heatMilliK=e.effects.heatMilliK/2;
@@ -83,6 +86,15 @@ void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int 
         next.addedPMmol+=v.phosphorusMmol;
         next.addedCO2Mmol+=v.co2Mmol;
         next.addedH2Mmol+=v.h2Mmol;
+    }
+    if (natural) {
+        next.impacts+=natural->impacts;
+        next.eruptions+=natural->eruptions;
+        next.heatMilliK+=natural->heatMilliK;
+        next.dimmingPermille=std::min(1000,next.dimmingPermille+natural->dimmingPermille);
+        next.addedPMmol+=natural->phosphorusMmol;
+        next.addedCO2Mmol+=natural->co2Mmol;
+        next.addedH2Mmol+=natural->h2Mmol;
     }
     next.lightPermille=e.input.lightPermille*(1000-next.dimmingPermille)/1000;
     next.totalPMmol=e.effects.totalPMmol+next.addedPMmol;
@@ -124,13 +136,13 @@ void selectStrategies(Cognition& c,int challenge) {
     *std::max_element(c.shares.begin(),c.shares.end())+=residue;
 }
 
-void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Biochemistry& b) {
+void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Biochemistry& b,int pressurePa) {
     const int tick=r.tick;
     for (int i=0;i<4;++i) first(c.firstLife,bioCount(b,i)>0,tick);
     first(c.firstOxygen,r.oxygenPpm>0,tick);
     // Only the water-based, oxygen-consuming route is under test here.
     // Utilization depends on partial pressure, not on the mixing ratio alone.
-    const int pa=int(std::int64_t(e.input.pressurePa)*r.oxygenPpm/scale);
+    const int pa=int(std::int64_t(pressurePa)*r.oxygenPpm/scale);
     const int food=std::min(1000,bioCount(b,0)+bioCount(b,1));
     const int capacity=std::min({food,e.liquid[0],r.aerobicJ/20,
                                  int(std::int64_t(pa)*1000/(pa+5000))});
@@ -172,6 +184,39 @@ EarthInputs geologicalEarth() {
     return x;
 }
 
+EarthInputs evolvingEarth() {
+    auto x=geologicalEarth();
+    x.history.enabled=true;
+    return x;
+}
+
+// GPU-TWIN: exempt — initializes one scenario and reserves its scheduled imports.
+static PlanetHistory beginHistory(const EarthInputs& x) {
+    PlanetHistory h{};
+    const auto& y=x.history;
+    h.interior=startInterior(x.interiorPermille,y.mobilityPermille,y.dynamoPermille);
+    h.star=startStellar(x.pressurePa,y.orbitMilliAu,y.gravityMilliG,y.escapePermille,h.interior.magneticPermille);
+    h.events=startDisturbances(y.seed,y.bombardmentPermille,y.eruptionPermille);
+    auto& d=h.events;
+    int p=10000000-x.elements.mmol[elementIndex("P")];
+    int c=1000000-x.co2Stock, hydrogen=1000000-x.elements.reducedHydrogenMmol;
+    for (int i=0;i<x.geology.pulseCount;++i) {
+        const auto& v=x.geology.pulses[i];
+        p-=v.phosphorusMmol;
+        c-=v.co2Mmol;
+        hydrogen-=v.h2Mmol;
+    }
+    d.phosphorusLimitMmol=x.geology.cycles ? std::min(p,100000) : 0;
+    d.co2LimitMmol=std::min(c,100000);
+    d.h2LimitMmol=std::min(hydrogen,100000);
+    observeCrises(h.crises,{},0);
+    return h;
+}
+
+static int incidentLight(const PlanetHistory& h,int light,int dimming) {
+    return std::min(1000,int(std::int64_t(light)*h.star.fluxPermille*(1000-dimming)/1000000));
+}
+
 static ElementAmounts transportable(const Partition& p) {
     auto feed=p.residual;
     feed[elementIndex("P")]=0;
@@ -187,11 +232,19 @@ Entity foundEarth(World& world,const EarthInputs& input) {
     auto settings=input;
     for (int i=0;i<3;++i) settings.inventory[i]=partition.solventMmol[i]/1000;
     const int excess=270*input.interiorPermille;
+    int initial=273150+input.temperatureC*1000+excess;
+    PlanetHistory planet{};
+    if (input.history.enabled) {
+        planet=beginHistory(settings);
+        initial=history_detail::climate(planet,input.temperatureC,box.carbonDioxide,0,
+                    input.stressPermille,input.geology.weatheringPermille,excess,0);
+    }
     const auto id=world.create();
-    const int initial=273150+input.temperatureC*1000+excess;
+    if (input.history.enabled) world.add<PlanetHistory>(id,planet);
     world.add<EarthExperiment>(id,EarthExperiment{settings,excess,initial,
                                 liquidInventory(initial,input.pressurePa,settings.inventory),partition});
-    world.get<EarthExperiment>(id).effects.lightPermille=input.lightPermille;
+    world.get<EarthExperiment>(id).effects.lightPermille=input.history.enabled ?
+        incidentLight(planet,input.lightPermille,0) : input.lightPermille;
     world.add<Redox>(id,box);
     world.add<Biochemistry>(id,Biochemistry{});
     Cognition cohort{};
@@ -220,16 +273,32 @@ void advanceEarth(World& world,Entity id) {
     const auto& x=e.input;
     if (box.tick>=maxGenerations) throw std::invalid_argument("Earth tick limit exceeded");
     const int tick=box.tick+1;
-    if (x.geology.pulseCount)
-        applyPulses(e,box,world.get<Geochemistry>(id),world.get<OxygenSinks>(id),tick);
+    auto* h=x.history.enabled ? &world.get<PlanetHistory>(id) : nullptr;
+    if (h) {
+        advanceInterior(h->interior,tick);
+        advanceStellar(h->star,tick,h->interior.magneticPermille);
+        advanceDisturbances(h->events,tick,h->interior.volcanismPermille);
+    }
+    if (x.geology.pulseCount || h)
+        applyPulses(e,box,world.get<Geochemistry>(id),world.get<OxygenSinks>(id),tick,
+                    h ? &h->events : nullptr);
     e.heatMilliK-=(e.heatMilliK+23)/24;
     e.temperatureMilliK=273150+x.temperatureC*1000+e.heatMilliK+e.effects.heatMilliK;
-    e.liquid=liquidInventory(e.temperatureMilliK,x.pressurePa,x.inventory);
+    const int pressurePa=h ? h->star.pressurePa : x.pressurePa;
+    if (h) {
+        e.effects.lightPermille=incidentLight(*h,x.lightPermille,e.effects.dimmingPermille);
+        e.temperatureMilliK=history_detail::climate(*h,x.temperatureC,box.carbonDioxide,
+            e.effects.dimmingPermille,x.stressPermille,x.geology.weatheringPermille,
+            e.heatMilliK,e.effects.heatMilliK);
+        advanceIce(h->ice,e.temperatureMilliK,x.inventory[0],x.history.iceFeedbackPermille,tick);
+    }
+    e.liquid=liquidInventory(e.temperatureMilliK,pressurePa,x.inventory);
+    if (h) e.liquid[0]=e.liquid[0]*(1000-h->ice.icePermille)/1000;
     const auto& geo=x.geology;
     if (geo.enabled) {
         auto& m=world.get<ElementCycle>(id);
         advanceElementCycle(m,geo.settling,geo.release,geo.solute,
-                            e.liquid[0] ? e.partition.solventMmol[0] : 0,tick);
+                            e.liquid[0] ? e.partition.solventMmol[0]*(h ? 1000-h->ice.icePermille : 1000)/1000 : 0,tick);
         if (!cycleConserved(m,transportable(e.partition))) throw std::logic_error("Element transport imbalance");
         e.liquid[0]=e.liquid[0]*m.waterActivityPermille/1000;
     }
@@ -248,9 +317,9 @@ void advanceEarth(World& world,Entity id) {
         if (geo.cycles) {
             int activity=0;
             for (int i=0;i<4;++i) activity+=bioCount(bio,i);
-            const int heat=(x.interiorPermille+2*(e.heatMilliK/270))/3;
+            const int heat=h ? h->turnoverPermille : (x.interiorPermille+2*(e.heatMilliK/270))/3;
             advanceGeochemistry(cycle,box,moisture,heat,std::min(1000,activity),
-                                 geo.weatheringPermille,geo.burialPermille,geo.recyclingPermille);
+                                 h ? h->weatheringPermille : geo.weatheringPermille,geo.burialPermille,geo.recyclingPermille);
             phosphorus=cycle.phosphorusPermille;
         }
         if (!phosphorusConserved(cycle) || cycle.totalPMmol!=e.partition.residual[elementIndex("P")]+e.effects.totalPMmol ||
@@ -265,9 +334,14 @@ void advanceEarth(World& world,Entity id) {
     BioInputs env{e.liquid,solar,std::min(1000,box.anaerobicJ*3/10),
                   std::min(1000,box.aerobicJ/99),box.oxygenPpm,carbon,
                   nitrogen,phosphorus,
-                  1000-(1000-x.stressPermille)*sulfur/1000,x.alternatives,metals.photo};
+                  1000-(1000-(h ? h->stressPermille : x.stressPermille))*sulfur/1000,x.alternatives,metals.photo};
     advanceBiochemistry(bio,env,tick);
-    consumers(c,e,box,bio);
+    if (h) {
+        std::array<int,4> populations{};
+        for (int i=0;i<4;++i) populations[i]=bioCount(bio,i);
+        observeCrises(h->crises,populations,tick);
+    }
+    consumers(c,e,box,bio,pressurePa);
     if (!conserved(e.partition,box)) throw std::logic_error("Element budget did not close");
 }
 } // namespace aiverse::genesis

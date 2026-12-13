@@ -191,5 +191,28 @@
       "docs/impact-science.md",
       "docs/eruption-science.md"
     ]
+  },
+  "planetHistory": {
+    "status": "prototype",
+    "acceptance": [
+      "Connect cooling, moving plates, dynamo, stellar evolution and finite atmospheric loss to a single Earth history",
+      "Generate seeded impacts and eruptions with material budgets and optional manual pulses",
+      "Couple ice and climate to population dynamics and measure collapses without forcing extinction dates",
+      "Compare controls, bounds and deterministic histories in both packaged numeric modes"
+    ],
+    "evidence": [
+      "docs/planet-history.md",
+      "docs/planet-history.svg",
+      "docs/planet-reference.csv",
+      "docs/planet-trials.csv",
+      "examples/planet_trials.py",
+      "tests/check_history.py",
+      "tests/PlanetHistory.inc",
+      "tests/Interior.inc",
+      "tests/Stellar.inc",
+      "tests/Glaciation.inc",
+      "tests/Disturbances.inc",
+      "tests/Crises.inc"
+    ]
   }
 }
