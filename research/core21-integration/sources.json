@@ -1,0 +1,11 @@
+{
+  "base": "f24349e6423fec65d7618624b140de0faad2493b",
+  "protocol": "4751878ea27e84daff40b113a2b51514e205c8e1",
+  "key": "f20d78dfd1023755ea6ebcc722902a80e4890de5",
+  "criteria": "9554a88c9468103de6d4d507462c4a3ee469854e",
+  "validator": {
+    "sha": "b23366237118d336973502202ff8c428271c0352",
+    "sha256": "296e75abb7fac7574c13ed06d663bac5d29cc5cc2de97778a5d1dfebb9f6451d"
+  },
+  "regression": "df44d07473c6bfc19ba6cba897ba6cf6ffb3dffe"
+}

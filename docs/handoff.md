@@ -16,7 +16,9 @@ Core 2.0 сдан отдельно в 9349fb296046a85fe30b5ec576aacbedee73bd22.
 Договор 4751878, исправление ключа SHA256 f20d78d. С13 1c24398.
 Исполняемый пакет cadaa7f, 22 заголовка в [таблице](../research/core21-integration/owners.json).
 Первые 16 окон joint v19p00 режима 0 проверены через С13 b233662.
-Общая матрица и проверка обоих режимов продолжаются.
+Основная матрица 28 серий по 2048 окон прошла в двух режимах.
+[Журнал](../research/core21-integration/results/primary.sha256), CTest 8/8.
+Длинный контроль и передача продолжаются.
 
 - Метаболизм — С1 metabolism, С2 maintenance, С5 inheritance, С23 bounds.
 - Среда — С3 environment, С14 patches, С15 forcing, С24 climate.
