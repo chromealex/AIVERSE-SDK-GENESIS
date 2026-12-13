@@ -86,8 +86,16 @@ def setup(name):
     return dict(year=0., box=box), env, cfg
 
 
-def simulate(name, steps=64):
+def simulate(name, steps=64, uniform=False, sensitivity=None):
     state, env, cfg = setup(name)
+    cfg["geology"]["uniformInput"] = uniform
+    if sensitivity:
+        key, factor = sensitivity
+        node = cfg
+        *parents, field = key.split(".")
+        for p in parents:
+            node = node[p]
+        node[field] *= factor
     initial = state["box"]
     flows, growth, flags, schedule = defaultdict(list), defaultdict(list), set(), []
     if name == "drying":

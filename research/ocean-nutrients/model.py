@@ -60,6 +60,8 @@ def sample(box, env, year, flags=()):
            "seaPressureDbar": env.get("dbar"), "liquidSolutionKg": env.get("kg"),
            "uncertaintyUmolKg": None, "flags": sorted(set(flags) | {"uncertaintyUnknown"})}
     issues = [k for k, v in out.items() if v in (None, "") and k != "uncertaintyUmolKg"]
+    if env.get("phase") == "unknown":
+        issues.append("phase")
     if issues:
         issues = ["missing:" + k for k in issues]
     elif not liquid(env):
@@ -70,6 +72,8 @@ def sample(box, env, year, flags=()):
     patch = {}
     for key, name in (("P.aq", "phosphate"), ("Si.aq", "silicate")):
         mol = box.get(key)
+        if mol is not None:
+            number(mol)
         out[name + "Mol"] = mol
         value = None
         if mol is None:
@@ -99,6 +103,7 @@ def sample(box, env, year, flags=()):
 def transport(cells, edges, dissolved):
     """C3 provides directed kg solution per interval. No volume reconstruction."""
     sent, delta, log = defaultdict(list), defaultdict(list), []
+    dissolved = tuple(dissolved)
     if len(set(dissolved)) != len(dissolved):
         raise ValueError("duplicate advected species")
     for a, b, kg in edges:
@@ -121,7 +126,7 @@ def transport(cells, edges, dissolved):
         val = fsum([old, *terms])
         if val < -1e-14 * old:
             raise ArithmeticError("C3 negative stock")
-        result[a]["box"][key] = max(0., val)
+        result[a]["box"][key] = number(max(0., val))
     return result, log
 
 
@@ -154,8 +159,18 @@ def geology(box, dt, g, move):
         rock, reg, river = (e + "." + k for k in ("rock", "regolith", "river"))
         if exposed:
             move(rock, reg, box[rock] * -expm1(-fresh * dt))
-            move(reg, river, min(box[reg], number(q) * dt))
-            move(river, e + ".aq", box[river] * -expm1(-g["flushPerM"] * g["runoffMyr"] * dt))
+            old = box[river]
+            added = min(box[reg], number(q) * dt)
+            move(reg, river, added)
+            x = g["flushPerM"] * g["runoffMyr"] * dt
+            fraction = -expm1(-x)
+            if g.get("uniformInput", False):
+                # Exact integral for a constant load. Series avoids cancellation.
+                fresh_export = 1 - fraction/x if x > 1e-5 else x*(.5 - x/6 + x*x/24)
+                export = old * fraction + added * fresh_export
+            else:
+                export = box[river] * fraction
+            move(river, e + ".aq", min(box[river], export))
     move("Si.vent", "Si.aq", box["Si.vent"] * -expm1(-g["ventSiYr"] * dt))
 
 
@@ -190,7 +205,7 @@ def advance(state, env, dt, cfg):
         geology(box, dt, cfg["geology"], move)
         flags += redox.step(box, env, dt, cfg["redox"], move)
         flags += minerals.step(box, env, dt, cfg["minerals"], move)
-        for e, rates in cfg["trace"].items():
+        for e, rates in sorted(cfg["trace"].items()):
             for src, dst, k in (("rock", "aq", "inputYr"), ("aq", "sediment", "lossYr"),
                                 ("sediment", "buried", "burialYr")):
                 key = e + "." + src

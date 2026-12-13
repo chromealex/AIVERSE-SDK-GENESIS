@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="355" viewBox="0 0 840 355">
+<rect width="840" height="355" fill="#f7fafb"/>
+<g font-family="sans-serif" font-size="15" fill="#123046">
+<text x="24" y="33" font-size="19">A13.5 section means and C4 controls · µmol/kg solution</text>
+<text x="24" y="77" font-weight="bold">Phosphate</text>
+<text x="24" y="116">0–100 dbar</text>
+<rect x="132" y="101" width="48.462" height="18" fill="#127b78"/>
+<text x="334" y="116">0.495</text>
+<text x="24" y="164">≥1000 dbar</text>
+<rect x="132" y="149" width="173.992" height="18" fill="#127b78"/>
+<text x="334" y="164">1.775</text>
+<text x="24" y="212">Year 1</text>
+<rect x="132" y="197" width="21.406" height="18" fill="#b46118"/>
+<text x="334" y="212">0.218</text>
+<text x="24" y="260">River only</text>
+<rect x="132" y="245" width="38.055" height="18" fill="#b46118"/>
+<text x="334" y="260">0.388</text>
+<text x="434" y="77" font-weight="bold">Silicate</text>
+<text x="434" y="116">0–100 dbar</text>
+<rect x="542" y="101" width="8.638" height="18" fill="#127b78"/>
+<text x="744" y="116">2.203</text>
+<text x="434" y="164">≥1000 dbar</text>
+<rect x="542" y="149" width="185.880" height="18" fill="#127b78"/>
+<text x="744" y="164">47.418</text>
+<text x="434" y="212">Year 1</text>
+<rect x="542" y="197" width="109.476" height="18" fill="#b46118"/>
+<text x="744" y="212">27.927</text>
+<text x="434" y="260">River only</text>
+<rect x="542" y="245" width="141.921" height="18" fill="#b46118"/>
+<text x="744" y="260">36.204</text>
+<text x="24" y="320">Green · observed bottle means. Brown · single-box predictions at both depths.</text></g></svg>
