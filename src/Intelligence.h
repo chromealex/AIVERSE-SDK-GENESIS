@@ -68,6 +68,8 @@ EarthInputs evolvingEarth();
 EarthInputs calibratedEarth();
 EarthInputs coupledEarth();
 EarthInputs circulatingEarth();
+EarthInputs transitionEarth();
+std::string earthTransitionsReply(const std::string& args);
 std::string earthCirculationReply(const std::string& args);
 std::string earthSystemReply(const std::string& args);
 std::string earthHistoryReply(const std::string& args);

@@ -4,6 +4,7 @@
 
 | Проверка | Наблюдение или контроль | Результат |
 | --- | --- | --- |
+| [Эволюционные переходы](transitions.md) | [Хронология кислорода](oxygenation.csv), местные запасы P, [частоты маркера и доли стратегий](transitions.svg) | В базовом опыте свободный O₂ устойчиво превышает порог примерно на 1,09 млрд лет позже земного ориентира. Разделение труда достигает 20 %, до потребителей модель не доходит. |
 | [Циркуляция и расселение](circulation.md) | 48 опытов с миграцией, ростом коры, [ветром, осадками и океаническим теплообменом](circulation-atlas.svg) | На последнем шаге с миграцией занято 59 из 64 районов, без миграции 56. Поток тепла 51,755 ТВт превышает современный земной ориентир. |
 | [Недра, атмосфера и климат](earth-system.md) | 64 прогона, раздельный нагрев коры и мантии, три газовых источника и [карты температур и воды](climate-atlas.svg) | При базовом переносе тепла весь произведённый O₂ поглощён железом и водородом. При более сильном переносе часть O₂ остаётся свободной. |
 | [Калибровка и история Земли](earth-reconstruction.md) | 12 321 тепловая пара, 1001 настройка атмосферной утечки, [карты материков](continent-atlas.svg) и отдельный шаг для коротких событий | Тепловой поток 46,449 ТВт. Все 34 допустимые тепловые модели завышают температуру архейской мантии и пропускают криогенные оледенения. |
@@ -32,6 +33,8 @@
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --geochemistry
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --planet-history
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":128}' --earth-history
+"$BUILD_ROOT/native/specimens0" '{"mapInterval":256}' --earth-transitions
+python3 examples/transitions.py "$BUILD_ROOT/native/specimens0"
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":256}' --earth-circulation
 python3 examples/circulation.py "$BUILD_ROOT/native/specimens0"
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":256}' --earth-system

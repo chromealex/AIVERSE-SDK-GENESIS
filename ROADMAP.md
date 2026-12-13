@@ -62,3 +62,7 @@
 28. **Circulation and regional ecosystems.** Couple atmospheric heat and moisture, ocean exchange through open passages, regional population dynamics and evolving crustal inventories. Compare each process with the same Earth control. [Results](docs/circulation.md) include 48 histories, a circulation atlas and a schema 13 control. The default evolving crust reaches its thickness limit in five states.
 
 29. **Regional constraints.** Test latitude profiles against temperature and precipitation observations. Resolve isolated land masses within a latitude band and distinguish oceanic from continental crust.
+
+30. **Evolutionary transitions.** Connect regional phosphorus supplies, inherited population markers, oxygen production and sinks, and competition between solitary and collective strategies. Distinguish model thresholds from the geological record and test matched counterfactuals. [Results](docs/transitions.md) include 44 transition trials and 25 oxygen sensitivity trials. The default persistent oxygen rise is about 1.09 billion years late relative to the selected reconstruction.
+
+31. **Independent checks of oxygen history.** Constrain the reactive share of crustal iron and primary production independently of oxygen chronology. Compare multiple intervals and local habitat records before applying the model beyond Earth.

@@ -291,5 +291,32 @@
       "tests/RegionalLife.inc",
       "tests/CrustEvolution.inc"
     ]
+  },
+  "transitions": {
+    "status": "prototype",
+    "acceptance": [
+      "Preserve global phosphorus while restricting habitats by regional availability",
+      "Trace marker flow through observed Ecology migration and distinguish isolation from speciation",
+      "Audit free oxygen and test sustained accumulation against Earth history without scheduling events",
+      "Compare reversible collective strategies under common costs and constraints and reproduce prior controls in both modes"
+    ],
+    "evidence": [
+      "docs/transitions.md",
+      "docs/transitions.csv",
+      "docs/transitions.svg",
+      "docs/oxygenation.csv",
+      "docs/isolation.md",
+      "docs/spatial-chemistry.md",
+      "docs/oxygenation.md",
+      "docs/multicellularity.md",
+      "examples/transitions.py",
+      "examples/transitions_chart.py",
+      "examples/oxygenation.py",
+      "tests/check_transitions.py",
+      "tests/Transitions.inc",
+      "tests/Isolation.inc",
+      "tests/SpatialChemistry.inc",
+      "tests/Multicellularity.inc"
+    ]
   }
 }
