@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[같은 초기 개체군을 여섯 행성에서 비교](docs/biosphere.md)**
+
 식물, 동물 또는 옷을 입은 성인의 텍스처가 있는 3D 변형을 생성하고 같은 GLB를 PNG로 렌더링합니다. 예시 선택 모형은 기존 계통의 비율을 바꿉니다. 종과 해부학적 구조는 원본 모델에서 가져옵니다.
 
 [식물 10종 · 동물 10종 · 인물 10명](docs/collection.md) · [절차적 나무 생성](docs/growth.md) · [대기 조성과 자연 선택](docs/atmosphere.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)

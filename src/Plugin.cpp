@@ -1,4 +1,4 @@
-#include "Genesis.h"
+#include "Biosphere.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -11,17 +11,27 @@ using plugins::json::Value;
 
 struct Request {
     Planet planet;
+    Climate climate;
+    std::string preset="earth";
     Lineage lineage=Lineage::Tree;
     int generations=192;
 };
 
-Request read(const std::string& args) {
+Request read(const std::string& args,bool system) {
     Request r;
     Value obj;
     if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
         throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    // Resolve presets before individual overrides, irrespective of JSON key order.
+    if (system) {
+        if (obj.find("preset")) r.preset=obj["preset"].str();
+        auto selected=scenario(r.preset);
+        r.planet=selected.planet;
+        r.climate=selected.climate;
+    }
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (system && key=="preset") continue;
         if (key=="lineage") {
             if (v.str()=="human") r.lineage=Lineage::Human;
             else if (v.str()=="deer") r.lineage=Lineage::Deer;
@@ -42,6 +52,12 @@ Request read(const std::string& args) {
         if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end)
             throw std::invalid_argument("Expected integer parameter");
         if (key=="generations") r.generations=n;
+        else if (system && key=="oceanPermille") r.climate.oceanPermille=n;
+        else if (system && key=="rainMm") r.climate.rainMm=n;
+        else if (system && key=="redPermille") r.climate.redPermille=n;
+        else if (system && key=="radiationPermille") r.climate.radiationPermille=n;
+        else if (system && key=="magneticPermille") r.climate.magneticPermille=n;
+        else if (system && key=="locked") r.climate.locked=n;
         else if (key=="gravityMilliG") r.planet.gravityMilliG=n;
         else if (key=="temperatureC") r.planet.temperatureC=n;
         else if (key=="oxygenPermille") r.planet.oxygenPermille=n;
@@ -69,16 +85,103 @@ Request read(const std::string& args) {
     return r;
 }
 
+Value milli(Real x) {
+    auto half=Real::fromRatio(1,2);
+    return Value::number((x*1000+(x<Real{} ? -half : half)).toInt());
+}
+
+Value growthValue(const Growth& tree,bool includeSpread) {
+    auto model=Value::object();
+    model.set("leaderMm",Value::number(tree.leaderMm))
+         .set("radiusMm",Value::number(tree.radiusMm))
+         .set("branchCount",Value::number(tree.branchCount))
+         .set("lateralMm",Value::number(tree.lateralMm))
+         .set("shootsPerTwig",Value::number(tree.shootsPerTwig))
+         .set("leafMm",Value::number(tree.leafMm));
+    if (includeSpread) model.set("spreadingPermille",Value::number(tree.spreadingPermille));
+    return model;
+}
+
+Value checkpoint(const Biosphere& b,int generation) {
+    const auto& c=b.community;
+    auto row=Value::object();
+    row.set("generation",Value::number(generation))
+       .set("waterMilli",milli(b.habitat.water))
+       .set("lightMilli",milli(b.habitat.light))
+       .set("temperatureMilliC",milli(b.habitat.heat))
+       .set("supplyMilli",milli(b.supply))
+       .set("producersMilli",milli(c.producers))
+       .set("grazersMilli",milli(c.grazers))
+       .set("predatorsMilli",milli(c.predators))
+       .set("recyclersMilli",milli(c.recyclers))
+       .set("photoShareMilli",milli(c.photoShare))
+       .set("diversityMilli",milli(c.diversity))
+       .set("alive",Value::number(c.alive))
+       .set("branches",Value::number(c.branches))
+       .set("extinct",Value::number(c.extinct));
+    return row;
+}
+
+Value biosphereReply(const Request& r) {
+    if (r.lineage!=Lineage::Tree || r.generations<0 || r.generations>maxGenerations)
+        throw std::invalid_argument("Expected a tree scenario and 0 to 512 generations");
+    World world;
+    auto id=foundBiosphere(world,{r.planet,r.climate});
+    auto history=Value::array();
+    history.push(checkpoint(world.get<Biosphere>(id),0));
+    for (int tick=1;tick<=r.generations;++tick) {
+        if (!step(world,id,r.planet)) throw std::invalid_argument("Invalid biosphere step");
+        if (tick%12==0 || tick==r.generations) history.push(checkpoint(world.get<Biosphere>(id),tick));
+    }
+    const auto& p=world.get<Population>(id);
+    const auto& b=world.get<Biosphere>(id);
+    const auto& c=b.community;
+    auto system=checkpoint(b,p.generation);
+    system.set("preset",Value::string(r.preset))
+          .set("gravityMilliG",Value::number(r.planet.gravityMilliG))
+          .set("oceanPermille",Value::number(b.climate.oceanPermille))
+          .set("rainMm",Value::number(b.climate.rainMm))
+          .set("redPermille",Value::number(b.climate.redPermille))
+          .set("radiationPermille",Value::number(b.climate.radiationPermille))
+          .set("magneticPermille",Value::number(b.climate.magneticPermille))
+          .set("locked",Value::number(b.climate.locked))
+          .set("exposureMilli",milli(b.habitat.exposure))
+          .set("exchangeMilli",milli(b.cell.exchange))
+          .set("upkeepMilli",milli(b.cell.upkeep))
+          .set("photoMilli",milli(b.cell.photo))
+          .set("reserveMilli",milli(b.cell.reserve))
+          .set("membraneMilli",milli(p.membrane.mean()));
+    auto lines=Value::array();
+    for (int i=0;i<c.used;++i) {
+        const auto& l=c.lines[i];
+        auto line=Value::object();
+        line.set("id",Value::number(l.id)).set("parent",Value::number(l.parent))
+            .set("born",Value::number(l.born)).set("died",Value::number(l.died))
+            .set("photoPermille",Value::number(l.photoPermille))
+            .set("count",Value::number(communityCount(c,l.id)));
+        lines.push(std::move(line));
+    }
+    auto result=Value::object();
+    result.set("schema",Value::number(4)).set("lineage",Value::string("tree"))
+          .set("generation",Value::number(p.generation))
+          .set("reachMilli",milli(p.reach.mean())).set("supportMilli",milli(p.support.mean()))
+          .set("allocationMilli",milli(p.allocation.mean()))
+          .set("biosphere",std::move(system)).set("lines",std::move(lines))
+          .set("history",std::move(history));
+    if (c.alive) result.set("growth",growthValue(growthFromSupply(p,b.supply),true));
+    return result;
+}
+
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere") return reply.fail("Unknown GENESIS method");
         try {
-            auto r=read(args);
+            auto r=read(args,method=="biosphere");
+            if (method=="biosphere") return reply.ok(plugins::json::dump(biosphereReply(r)));
             if (method=="grow") r.planet.useEcology=true;
             const auto p=simulate(r.lineage,r.planet,r.generations);
             auto result=Value::object();
-            auto milli=[](Real v){ return Value::number((v*1000+Real::fromRatio(1,2)).toInt()); };
             result.set("schema",Value::number(1)).set("lineage",Value::string(name(p.lineage)))
                   .set("generation",Value::number(p.generation))
                   .set("reachMilli",milli(p.reach.mean())).set("supportMilli",milli(p.support.mean()));
@@ -109,15 +212,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
             }
             if (method=="grow") {
                 const auto tree=growth(p,r.planet);
-                auto model=Value::object();
-                model.set("leaderMm",Value::number(tree.leaderMm))
-                     .set("radiusMm",Value::number(tree.radiusMm))
-                     .set("branchCount",Value::number(tree.branchCount))
-                     .set("lateralMm",Value::number(tree.lateralMm))
-                     .set("shootsPerTwig",Value::number(tree.shootsPerTwig))
-                     .set("leafMm",Value::number(tree.leafMm));
-                if (r.planet.atmospheric())
-                    model.set("spreadingPermille",Value::number(tree.spreadingPermille));
+                auto model=growthValue(tree,r.planet.atmospheric());
                 result.set("schema",Value::number(3)).set("growth",std::move(model))
                       .set("allocationMilli",milli(p.allocation.mean()));
             }

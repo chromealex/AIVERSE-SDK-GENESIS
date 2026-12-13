@@ -1,4 +1,4 @@
-#include "Genesis.h"
+#include "Biosphere.h"
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
 #include <cmath>
@@ -197,6 +197,9 @@ int main() try {
                      R"({"argonPpm":999999})",R"({"nitrogenPpm":-1})",
                      R"({"nitrogenPpm":780241})",R"({"argonPpm":2147483647})"})
         invoke("grow",bad,false);
+    #include "Habitat.inc"
+    #include "Community.inc"
+    #include "Biosphere.inc"
     std::cout << "GENESIS bridge, selection and geometry OK\n";
 } catch (const std::exception& e) {
     std::cerr << "Failed: " << e.what() << '\n';

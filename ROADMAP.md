@@ -15,3 +15,8 @@
 
 6. **Prototype · Tree development.** Generate a crown and trunk from energy and inherited traits. Compare three orbits at a fixed camera and seed.
 7. **Atmospheric selection.** Track gas fractions and partial pressures, compare two inherited crown strategies and propagate primary production through diets.
+
+8. **Biosphere experiment.** Combine planetary forcing, moisture storage, cell
+   resource costs and alternative metabolic strategies with competing populations.
+   Track inherited divergence, extinction and ancestry. Render the resulting
+   morphology from the same history and compare six scenarios with equal founders.

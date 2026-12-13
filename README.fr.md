@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Six planètes et une population initiale](docs/biosphere.md)**
+
 Générez des variantes 3D texturées de plantes, d’animaux et d’adultes habillés et produisez un PNG à partir du même GLB. Le modèle de sélection illustratif modifie les proportions au sein d’une lignée existante. L’espèce et l’anatomie viennent du modèle fourni.
 
 [10 plantes · 10 animaux · 10 personnes](docs/collection.md) · [Croissance procédurale des arbres](docs/growth.md) · [Atmosphère et sélection](docs/atmosphere.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)

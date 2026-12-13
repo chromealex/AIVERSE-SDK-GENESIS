@@ -40,6 +40,7 @@ struct Atmosphere {
     Real productivity;
 };
 Atmosphere atmosphere(const Planet& planet);
+Real orbitalFlux(const Planet& planet);
 
 struct Distribution {
     // From 0.4 to 1.6 times the characteristic trait scale.

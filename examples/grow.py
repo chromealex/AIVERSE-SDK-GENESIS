@@ -22,7 +22,7 @@ def horizontal(angle):
     return np.stack((np.cos(angle),np.zeros_like(angle),np.sin(angle)),axis=-1)
 
 
-def sweep(paths, radii, sides):
+def sweep(paths, radii, sides,ground=False):
     """Sweep tapering rings along a batch of curved wood axes."""
     count,n,_=paths.shape
     axis=unit(np.gradient(paths,axis=1))
@@ -43,6 +43,12 @@ def sweep(paths, radii, sides):
     xyz=paths[:,:,None,:]+radial*width
     if sides==18:
         xyz[:,0,:,1]=0  # Tilted first ring must still touch the ground plane.
+    if ground:
+        # Keep steep rings of stocky stems and arch roots above the ground.
+        # Move the ring as a unit to preserve triangles, then recompute normals.
+        lower=xyz[:,:,:,1].min(axis=2)
+        if np.any(lower<0):
+            xyz[:,:,:,1]+=np.maximum(0,-lower)[:,:,None]
     along=np.gradient(xyz,axis=1)
     around=np.roll(xyz[:,:,:-1],-1,axis=2)-np.roll(xyz[:,:,:-1],1,axis=2)
     normal=unit(np.cross(np.concatenate((around,around[:,:,:1]),axis=2),along))
@@ -84,11 +90,13 @@ def fork(rng,parents,num,length,spread,up,steps):
     return relax(start[:,None,:]+size[:,None,None]*(s*d[:,None,:]+.19*s*s*UP+wobble))
 
 
-def leaves(rng,twigs,leaf_size):
+def leaves(rng,twigs,leaf_size,form=None):
     # A rib and two curved edges per leaf. Sample intact leaves in the diffuse atlas.
     count,n,_=twigs.shape
-    num=9
+    num=9 if form is None else form.blades
     f=(np.arange(num)[None,:]+rng.uniform(.1,.9,(count,num)))/num
+    if form is not None:
+        f=1-(1-f)**form.clustering
     pos=(.12+.87*f)*(n-1)
     i=pos.astype(int)
     row=np.arange(count)[:,None]
@@ -99,12 +107,17 @@ def leaves(rng,twigs,leaf_size):
     length=leaf_size*rng.uniform(.64,1.30,(len(angle),1,1))
     axis=unit(horizontal(angle)+.48*unit(segment.reshape(-1,3))+
               UP*rng.uniform(-.35,.8,(len(angle),1)))
+    if form is not None:
+        axis=unit(axis+UP*form.tilt)
     side=unit(np.cross(UP,axis)+UP*rng.uniform(-.85,.85,(len(angle),1)))
     side=unit(side-axis*np.sum(axis*side,axis=1,keepdims=True))
     normal=np.cross(axis,side)
     # Index pairs form a pointed tip and a small petiole.
     x=np.array([0,.17,.17,.17,.51,.51,.51,.8,.8,.8,1])
     y=np.array([0,-.116,0,.116,-.202,0,.202,-.125,0,.125,0])
+    atlas_y=y
+    if form is not None:
+        y=y*form.width
     z=.10*np.sin(x*np.pi)-.30*abs(y)-.09*x*x
     xyz=origin[:,None,:]+length*(axis[:,None,:]*x[:,None]+side[:,None,:]*y[:,None]+
                                   normal[:,None,:]*z[:,None])
@@ -115,7 +128,7 @@ def leaves(rng,twigs,leaf_size):
     a,b=atlas[rng.integers(len(atlas),size=len(angle))].transpose(1,0,2)
     delta=b-a
     cross=np.stack((-delta[:,1],delta[:,0]),axis=1)
-    uv=(a[:,None,:]+delta[:,None,:]*x[:,None]+cross[:,None,:]*y[:,None]*.83)/352
+    uv=(a[:,None,:]+delta[:,None,:]*x[:,None]+cross[:,None,:]*atlas_y[:,None]*.83)/352
     faces=np.arange(len(angle))[:,None]*len(x)+[
         0,1,2,0,2,3,1,4,2,2,4,5,2,5,3,3,5,6,
         4,7,5,5,7,8,5,8,6,6,8,9,7,10,8,8,10,9]
@@ -123,7 +136,7 @@ def leaves(rng,twigs,leaf_size):
 
 
 # GPU-TWIN: exempt — bounded offline GLB authoring, no runtime mesh update.
-def geometry(growth,seed):
+def geometry(growth,seed,form=None):
     rng=np.random.default_rng(seed)
     height=growth["leaderMm"]/1000
     radius=growth["radiusMm"]/1000
@@ -131,15 +144,23 @@ def geometry(growth,seed):
     length=growth["lateralMm"]/1000
     # Interpolate among inherited forms, leaving pre-atmosphere recipes intact.
     spread=(growth.get("spreadingPermille",500)-500)/500
+    if form is not None:
+        height*=form.stature
+        radius*=form.girth
+        spread=np.clip(spread+form.spread,-1,1)
     t=np.linspace(0,1,39)
     trunk=UP*t[:,None]*height
     trunk+=horizontal(4*t+seed)*(.115*t[:,None])
     trunk+=horizontal(19*t)*(.032*np.sin(9*t)[:,None])
     trunk+=rng.normal(0,.012,trunk.shape)*t[:,None]
+    if form is not None:
+        trunk[:,0]+=height*form.lean*t**1.6
     r=radius*((1-t)**.70+.025+.63*np.exp(-28*t))
-    wood=[sweep(trunk[None,:,:],r[None,:],18)]
+    wood=[sweep(trunk[None,:,:],r[None,:],18,ground=form is not None)]
     # Uneven whorls and a narrower crown near the leader.
     level=.27+.70*(np.arange(count)+rng.uniform(.08,.92,count))/count
+    if form is not None:
+        level=form.clearance+(.97-form.clearance)*(level-.27)/.70
     base=np.array([np.interp(level,t,axis) for axis in trunk.T]).T
     azimuth=np.arange(count)*GOLDEN+rng.uniform(-.25,.25,count)+seed
     breadth=(1.03-1.10*(level-.48)**2)*rng.uniform(.74,1.18,count)
@@ -148,6 +169,11 @@ def geometry(growth,seed):
     bend=horizontal(azimuth[:,None]+.32*np.sin(5*s[:,:,0]+azimuth[:,None]))
     direction=bend*(1-.38*level[:,None,None])*(1+.48*spread)
     direction+=UP*((lift[:,None,None]+.28*s)*(1-.48*spread))
+    if form is not None:
+        # Distal sag under load. A fixed light direction favours one half of the crown.
+        direction[:,:,1]*=form.rise
+        direction[:,:,1]-=form.sag*s[:,:,0]**2
+        breadth*=1+form.lean*np.cos(azimuth)
     branches=base[:,None,:]+length*breadth[:,None,None]*(direction*s+
              rng.normal(0,.033,(count,11,3))*np.sqrt(s))
     relax(branches)
@@ -160,14 +186,41 @@ def geometry(growth,seed):
     layers.append((twigs,.022,4))
     for paths,factor,sides in layers:
         widths=radius*factor*np.linspace(1,.17,paths.shape[1])
-        wood.append(sweep(paths,np.broadcast_to(widths,paths.shape[:2]),sides))
+        wood.append(sweep(paths,np.broadcast_to(widths,paths.shape[:2]),sides,ground=form is not None))
+    if form is not None and form.supports:
+        wood.append(supports(rng,trunk,radius,form.supports))
     offsets=np.cumsum([0]+[len(m[0]) for m in wood[:-1]])
     stem=[np.concatenate([m[i] for m in wood]) for i in range(3)]
     stem.append(np.concatenate([m[3]+offset for m,offset in zip(wood,offsets)]))
-    foliage=leaves(rng,twigs,growth["leafMm"]/1000)
+    blade=growth["leafMm"]/1000
+    foliage=leaves(rng,twigs,blade if form is None else blade*form.length,form)
     return stem,foliage
 
-def assemble(recipe,cache):
+
+def supports(rng,trunk,radius,count):
+    """Generate arched support roots joining the lower trunk to the floor."""
+    start=trunk[rng.integers(4,12,count)]
+    a=np.linspace(0,2*np.pi,count,endpoint=False)+rng.uniform(-.28,.28,count)
+    t=np.linspace(0,1,13)[None,:,None]
+    reach=radius*rng.uniform(5,10,(count,1,1))
+    angle=a[:,None]+rng.uniform(-.32,.32,(count,1))*t[:,:,0]
+    curve=reach*horizontal(angle)*np.sin(1.48*t)
+    path=start[:,None,:]+curve
+    path[:,:,1]=start[:,1:2]*(1-t[:,:,0]**rng.uniform(.95,1.56,(count,1)))
+    # Secondary roots start on the primary curves and seek separate ground contacts.
+    base=path[np.arange(count),rng.integers(3,8,count)]
+    side=rng.choice([-1,1],(count,1))
+    split=base[:,None,:]+.55*reach*horizontal(angle+side*.78)*np.sin(1.46*t)
+    split[:,:,1]=base[:,1:2]*(1-t[:,:,0]**1.25)
+    paths=np.concatenate((path,split))
+    paths[:,:,[0,2]]+=rng.normal(0,.026,(2*count,13,2))*np.sin(t*np.pi)
+    relax(paths)
+    paths[:,-1,[0,2]]=paths[:,-2,[0,2]]
+    widths=radius*rng.uniform(.38,.62,(count,1))*(1-.74*t[:,:,0]+.13*t[:,:,0]**12)
+    return sweep(paths,np.concatenate((widths,.51*widths)),9,ground=True)
+
+
+def assemble(recipe,cache,form=None):
     doc=dict(asset=dict(version="2.0",generator="AIVERSE GENESIS",extras=dict(genesis=recipe)),
              scene=0,scenes=[dict(nodes=[0])],nodes=[dict(mesh=0)],meshes=[dict(primitives=[])],
              bufferViews=[],accessors=[],images=[],textures=[],materials=[])
@@ -188,7 +241,7 @@ def assemble(recipe,cache):
         doc["accessors"].append(acc)
         return len(doc["accessors"])-1
 
-    wood,leaves_mesh=geometry(recipe["growth"],recipe["seed"])
+    wood,leaves_mesh=geometry(recipe["growth"],recipe["seed"],form)
     for material,(name,mesh) in enumerate(zip(("branch","leaves"),(wood,leaves_mesh))):
         for suffix in ("diff","nor_gl","arm"):
             key=f"textures/tree_small_02_{name}_{suffix}_2k.jpg"
@@ -201,6 +254,8 @@ def assemble(recipe,cache):
             normalTexture=dict(index=tex+1,scale=.7),
             pbrMetallicRoughness=dict(baseColorTexture=dict(index=tex),metallicFactor=0,
                                       roughnessFactor=.92,metallicRoughnessTexture=dict(index=tex+2))))
+        if form is not None and name=="leaves":
+            doc["materials"][-1]["pbrMetallicRoughness"]["baseColorFactor"]=[*form.tint,1.]
         xyz,normals,uv,tri=mesh
         attribs=dict(POSITION=attribute(xyz,"VEC3"),NORMAL=attribute(normals,"VEC3"),
                      TEXCOORD_0=attribute(uv,"VEC2"))
