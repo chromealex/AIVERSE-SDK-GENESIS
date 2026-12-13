@@ -16,7 +16,7 @@ def digest(b):
 
 
 def compare(first, second):
-    require(type(first) is bytes and first == second, "GLB replay mismatch")
+    require(type(first) is bytes and type(second) is bytes and first == second, "GLB replay mismatch")
     return digest(first)
 
 
@@ -81,6 +81,7 @@ def materials(doc, binary):
         require(all(type(x) in (float, int) and 0 <= x <= 1 for x in
                     [*color, p["metallicFactor"], p["roughnessFactor"]]), "PBR factors")
         rec = {k: p[k] for k in ("baseColorFactor", "metallicFactor", "roughnessFactor")}
+        decoded = {}
         for key in ("baseColorTexture", "metallicRoughnessTexture", "normalTexture"):
             if key == "normalTexture" and key not in mat:
                 continue
@@ -101,12 +102,19 @@ def materials(doc, binary):
             if key == "normalTexture":
                 require(min(rgb[2::3]) >= 128, "normal hemisphere")
             rec[key] = payload
+            decoded[key] = rgb
+        # C3 a8ba80aa encodes neutral sRGB from the same height as linear G.
+        base = decoded["baseColorTexture"]
+        for j, g in enumerate(decoded["metallicRoughnessTexture"][1::3]):
+            linear = (136+2*(254-g))/255
+            code = round(255*(1.055*linear**(1/2.4)-.055))
+            require(base[3*j:3*j+3] == bytes([code]*3), "sRGB modulation")
         records.append(rec)
     require(len(used) == len(doc["textures"]) and len(slots) == len(images), "unused texture")
     return records, hashes
 
 
-# Independent C5 profile oracle, pinned b6dec609. No producer dispatch.
+# Independent C5 profile oracle, pinned 649ffc74. No producer dispatch.
 ROUGH = dict(smooth=.54, scales=.46, fur=.96, feathers=.76, shell=.49,
              cloth=.89, bark=.94, ribs=.66, skin=.61, leaf=.58, chitin=.39, mucous=.24)
 
@@ -115,12 +123,14 @@ def token(part):
     role, cover = part["role"], part["cover"]
     require(cover in ROUGH and type(role) is str and role, "surface intent")
     for result, roles in (("leaf", ("leaf", "leaflet", "blade")),
-                          ("feathers", ("feather", "plume")),
-                          ("mucous", ("sensor", "eye", "tentacle", "membrane")),
+                          ("feathers", ("feather",)),
+                          ("mucous", ("sensor", "tentacle", "fin")),
                           ("chitin", ("beak", "horn", "spine", "antenna"))):
         if role in roles:
             return result
-    if cover == "shell" and role in ("limb", "digit"):
+    if cover == "smooth" and role in ("body", "neck", "head", "tail"):
+        return "mucous"
+    if cover == "shell" and role not in ("stem", "branch", "rib", "leaf", "leaflet"):
         return "chitin"
     if cover == "cloth" and role in ("neck", "head", "digit"):
         return "skin"

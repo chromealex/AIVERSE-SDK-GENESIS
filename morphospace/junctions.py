@@ -250,14 +250,23 @@ def _lateral(host,pos,colors,part,loops):
     # Quarter round in section coordinates. Every row approaches the
     # original child ellipse from outside; its thickness is never clamped.
     rows = []
+    # Resolve the extra rotation in the fillet by bisecting the
+    # ellipse parameter intervals locally. Retain every original ray.
+    rays = []
+    for i,k in zip(base,base[1:]+base[:1]):
+        x,y,_ = chart(pos[i])
+        r,s,_ = chart(pos[k])
+        size = hypot(x+r,y+s)
+        if not size:
+            raise ValueError("ambiguous section interval")
+        rays.extend(((x,y),((x+r)/size,(y+s)/size)))
     for j in range(6):
         angle = j*pi/10
         factor = 1+margin*(1-sin(angle))
         row = []
-        for i in base:
-            x,y,_ = chart(pos[i])
+        for x,y in rays:
             h = height((factor*x,factor*y))+margin*min(a,b)*(1-cos(angle))
-            p = [s+factor*(r-s)+h*t for s,r,t in zip(origin,pos[i],w)]
+            p = [s+factor*(a*x*dx+b*y*dy)+h*t for s,dx,dy,t in zip(origin,u,v,w)]
             uv[len(pos)] = chart(p)
             row.append(len(pos))
             pos.append(p)
@@ -278,8 +287,12 @@ def _annulus(rim,mouth,uv):
     # Dynamic programming on cyclic order, minimizing squared edge length.
     # Disallow a full wrap of one loop while staying at a single opposite vertex.
     n,m = len(rim),len(mouth)
-    best = min(range(n),key=lambda j:dist(uv[rim[j]],uv[mouth[0]]))
+    # At the nearest projected rim vertex an outward radial seam to
+    # the convex mouth is visible even on very elongated chart triangles.
+    best = min(range(n),key=lambda j:hypot(*uv[rim[j]][:2]))
     a = rim[best:]+rim[:best]
+    offset = min(range(m),key=lambda k:dist(uv[a[0]][:2],uv[mouth[k]][:2]))
+    mouth = mouth[offset:]+mouth[:offset]
     cost = {(0,0):0.}
     back = {}
     for i in range(n+1):
@@ -342,6 +355,22 @@ def stitch(plan, surface):
             attachments.append(dict(child=name,parent=parent,boundary=rows[0]))
         except ValueError as exc:
             raise ValueError(f"join {parent}/{name}: {exc}") from exc
+    # Both owners must retain the interface in opposite directions.
+    owners_by_edge = {}
+    for owner,tris in faces.items():
+        for tri in tris:
+            for a,b in zip(tri,tri[1:]+tri[:1]):
+                if (a,b) in owners_by_edge:
+                    raise ValueError("non-manifold join")
+                owners_by_edge[a,b] = owner
+    if any((b,a) not in owners_by_edge for a,b in owners_by_edge):
+        raise ValueError("open junction")
+    for link in attachments:
+        row = link["boundary"]
+        for a,b in zip(row,row[1:]+row[:1]):
+            if (owners_by_edge.get((a,b))!=link["child"] or
+                    owners_by_edge.get((b,a))!=link["parent"]):
+                raise ValueError("damaged attachment")
     idx,owners = [],[]
     for name,tris in faces.items():
         owners.extend([name]*len(tris))

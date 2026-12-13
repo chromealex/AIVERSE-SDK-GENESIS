@@ -112,7 +112,7 @@ endforeach()
 foreach(mode IN ITEMS 0 1)
   foreach(scope IN ITEMS control references)
     add_test(NAME q1_${scope}_${mode}
-      COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}:${morph_root}/tests"
+      COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
         "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
         "${Python3_EXECUTABLE}" -B research/ms10q-package/gates.py ${mode}
         "${CMAKE_BINARY_DIR}/q1-${scope}-${mode}.jsonl" ${scope})
@@ -122,3 +122,10 @@ endforeach()
 add_test(NAME q1_control_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/q1-control-0.jsonl" "${CMAKE_BINARY_DIR}/q1-control-1.jsonl")
 set_tests_properties(q1_control_parity PROPERTIES DEPENDS "q1_control_0;q1_control_1")
+foreach(file IN ITEMS check.py negative.py fixture_encoder.py)
+  configure_file("${CMAKE_SOURCE_DIR}/research/ms10q-package/fixtures/${file}"
+                 "${morph_root}/tests/${file}" COPYONLY)
+endforeach()
+add_test(NAME q1_negative COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+         "${Python3_EXECUTABLE}" -B tests/check.py)
+set_tests_properties(q1_negative PROPERTIES WORKING_DIRECTORY "${morph_root}")

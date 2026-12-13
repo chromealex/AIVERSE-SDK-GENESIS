@@ -12,16 +12,16 @@
     "sha256": "37d856bf40ad66dca6bc14bc9ba05b4650d21f2e30ee2b3c771f263de533c8c1"
   },
   "morphospace/junctions.py": {
-    "sha": "15399bdc8033ae95d60a08bef6027ee2409ed7cb",
-    "sha256": "3502e23b067d5b673ed65f3f68cbc53d43f3d96f916006a5f7a3b42e47bbea18"
+    "sha": "a194be6670464fccfb0ddc4321cd52a340d09cba",
+    "sha256": "e0d8391f1339464db76de9abd4d6fda386e7ace2cfaba7a3195b3197bffff182"
   },
   "morphospace/materials.py": {
     "sha": "649ffc74ba49fda976e0c8416b18f47140bbfde0",
     "sha256": "1b287e6e39f9591aa8593bf3be85b671c20060e1cbaef906829f8e08c0e0659c"
   },
   "morphospace/mesh.py": {
-    "sha": "da48337c9086dcf3c5e001ef670084308ec7a910",
-    "sha256": "6d7e37a63abc856cbf42ec9a6b7fc28f36db29b967ab58f658a76a6e943b74eb"
+    "sha": "c71b582f0be1caef8e934ab0dc2eb8137a4b00b4",
+    "sha256": "3ac5240e0a660620a12f20ea3a6c0f74820c2612f956bde31559452480cfcaf4"
   },
   "morphospace/plants.py": {
     "sha": "18b8236af02a472427714c452a58c3a48625de3f",
@@ -52,20 +52,20 @@
     "sha256": "25c09dc715c633fcded77d8fa3ab1889fe344473a55d45b735df266ffa785a06"
   },
   "morphospace/uv.py": {
-    "sha": "f5510066aba343e5af8136ebc65c4832b45890f7",
-    "sha256": "fec29db3c7ddaa6ef654c2da4770e48011143e9dd83dc8d25d21e3233540579c"
+    "sha": "82eed5a66a2661b996c5160fd4cdc90766c594e3",
+    "sha256": "b057650cff717b5d051f5a10075eb7cf16d10df05aff63881425d64e40f9ffdf"
   },
   "tests/morphospace_detail.py": {
-    "sha": "915f69196221d02181ca1ce2ee776085618ca808",
-    "sha256": "c6aab1b5bd320989eb8aebb4f3be3032990041512a3ed9d5532bd44ead654284"
+    "sha": "91d0d7aceb0dc86871600f1317d058862828f8d5",
+    "sha256": "07921511a6825ca96715aa808e97a626b1c835ece62ad2fce8b82b57c85c0a9c"
   },
   "tests/morphospace_geometry.py": {
     "sha": "e2ddf6e85e31d6d076f27ee146f93aa687213708",
     "sha256": "bf11445fe90e27265e5a889d3e758f0f4d33654676d9d0ec44fa64fdbb3b43ca"
   },
   "tests/morphospace_materials.py": {
-    "sha": "39035a11d21bdff0428f14f55364932dc2e3f427",
-    "sha256": "c843d57304676e032e2b93b7bafb0000cbb61aaa445ba86eae0264d916eb633c"
+    "sha": "91bc7658b0bf1c7f911e3aba78c587959204450b",
+    "sha256": "54aac1a9fa0a7a3f31be01ab4efe4d5291c8e5d7ac5c1919fefc7c0f72634291"
   },
   "tests/morphospace_replay.py": {
     "sha": "5f83956e740832021dc680b5d2857fe669c8f6c7",

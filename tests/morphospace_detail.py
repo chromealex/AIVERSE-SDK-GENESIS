@@ -188,7 +188,7 @@ def length(points):
     return sum(map(dist, points, points[1:]))
 
 
-def measure(part, triangles, loop, sections):
+def measure(part, triangles, loops, sections):
     name = part["id"]
     points = part["points"]
     basis = sections.frames(part)
@@ -201,25 +201,27 @@ def measure(part, triangles, loop, sections):
         label = f"{name}@{k/2:g}"
         # Allow only float32 station-plane arithmetic at a boundary edge.
         tol = 2**-22*max(map(abs, (*p,*target)))
-        if k == 0 and loop is not None:
-            center, measured = interface(loop, p, frame, label)
+        axial = 0.
+        if k in loops:
+            center, measured = interface(loops[k], p, frame, label)
         else:
             if k in (0,last):
                 direction = t if k else tuple(-x for x in t)
                 half = dist(points[i],points[i+1])/2
                 origin = add(p,direction,-half)
                 end = hit(triangles,origin,direction,tol,label+" endpoint")
-                p = add(origin,direction,end)
+                # Measure the rim at the station, not the smaller end disk.
+                axial = (end-half)*(1 if k else -1)
             dx,rx = opposite(triangles,p,u,tol,label+" u")
             dy,ry = opposite(triangles,p,v,tol,label+" v")
-            center = add(add(p,u,dx),v,dy)
+            center = add(add(add(p,u,dx),v,dy),t,axial)
             measured = (rx,ry)
         centers.append(center)
-        records.append(dict(station=k/2, center=center, radii=measured,
+        records.append(dict(station=k/2, center=center, axialOffset=axial, radii=measured,
                             errors=[abs(x-y)/y for x,y in zip(measured,target)]))
     actual, expected = length(centers), length(points)
     return dict(id=name, length=actual, lengthError=abs(actual-expected)/expected,
-                sections=records, interface=records[0] if loop is not None else None)
+                sections=records, interfaces=[records[k] for k in sorted(loops)])
 
 
 def inspect(data, plan, audit):
@@ -235,10 +237,23 @@ def inspect(data, plan, audit):
     points, faces, materials = decoded(data)
     need(materials == audit["faceMaterials"], "material permutation")
     by_id, interfaces = patches(points, faces, audit["faceParts"], audit["joins"], parts)
+    ends = defaultdict(dict)
+    for child,loop in interfaces.items():
+        ends[child][0] = loop
+    for child,loop in interfaces.items():
+        parent = parts[child]["parent"]
+        if parent is None:
+            continue
+        axis = parts[parent]["points"]
+        start = parts[child]["points"][0]
+        if start == axis[0] or start == axis[-1]:
+            k = 0 if start == axis[0] else 2*(len(axis)-1)
+            need(k not in ends[parent], "ambiguous endpoint "+parent)
+            ends[parent][k] = loop
     results = []
     for name,part in parts.items():
         need(part["parent"] is None or name in interfaces, "missing join "+name)
-        results.append(measure(part, by_id[name], interfaces.get(name), sections))
+        results.append(measure(part, by_id[name], ends[name], sections))
     worst = max((p["lengthError"],p["id"]) for p in results)
     axes = [max((s["errors"][k],p["id"],s["station"])
                 for p in results for s in p["sections"]) for k in (0,1)]

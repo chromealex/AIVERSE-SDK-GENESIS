@@ -139,9 +139,25 @@ def sweeps(plan):
     from . import sections
     sections.validate(plan)
     positions, colors, indices, sources, rings = [], [], [], [], {}
+    hosts = {p["parent"] for p in plan["parts"] if p["parent"] is not None}
     for part in plan["parts"]:
         name = part["id"]
         slices = sections.rings(part)
+        # A lateral collar changes the tangent plane across the mouth.
+        # Bisect each host arc on its ellipse to resolve this curvature.
+        if name in hosts:
+            for row in slices:
+                center = row["center"]
+                u,v,_ = row["frame"]
+                a,b = row["radii"]
+                pts = row["points"]
+                refined = []
+                for i,p in enumerate(pts):
+                    q = pts[(i+1)%len(pts)]
+                    d = [x+y-2*z for x,y,z in zip(p,q,center)]
+                    norm = hypot(_dot(d,u)/a,_dot(d,v)/b)
+                    refined.extend((p,tuple(x+y/norm for x,y in zip(center,d))))
+                row["points"] = refined
         length = sum(hypot(*_sub(a,b)) for a,b in zip(part["points"],part["points"][1:]))
         bottom, start = _cap(slices[0], -1, length)
         top, end = _cap(slices[-1], 1, length)
@@ -170,6 +186,67 @@ def sweeps(plan):
                 rings=rings, attachments=[], sharp_edges=[])
 
 
+def _check_boundaries(indices, sources, joins, parts, size):
+    """Reject open seams, false loops, split patches and detached roots."""
+    # Pack undirected endpoints into one integer. A negative value
+    # marks an already paired edge, including within a single patch.
+    edges, seams = {}, {}
+    labels = list(range(len(sources)))
+
+    def find(i):
+        while i != labels[i]:
+            labels[i] = labels[labels[i]]
+            i = labels[i]
+        return i
+
+    for j in joins:
+        a,b,loop = j["child"],j["parent"],j["loop"]
+        if (a not in parts or b not in parts or a == b or
+                not (parts[a] == b or parts[a] is parts[b] is None) or
+                len(loop) < 3 or len(set(loop)) != len(loop)):
+            raise ValueError("invalid loop")
+        for i,x in enumerate(loop):
+            y = loop[i-1]
+            k = min(x,y)*size+max(x,y)
+            if k in seams or not 0 <= x < size:
+                raise ValueError("overlapping or invalid seam")
+            seams[k] = (a,b)
+    for i,owner in enumerate(sources):
+        a,b,c = indices[i*3:i*3+3]
+        if min(a,b,c) < 0 or max(a,b,c) >= size:
+            raise ValueError("vertex index")
+        for x,y in ((a,b),(b,c),(c,a)):
+            k = min(x,y)*size+max(x,y)
+            old = edges.get(k)
+            if old is None:
+                edges[k] = 2*i+int(x<y)
+            else:
+                if old < 0 or old%2 == int(x<y):
+                    raise ValueError(f"nonmanifold or reversed edge part={owner}")
+                edges[k] = -1
+                other = sources[old//2]
+                if owner == other:
+                    labels[find(i)] = find(old//2)
+                elif seams.pop(k,None) not in ((owner,other),(other,owner)):
+                    raise ValueError(f"unmapped boundary part={owner}")
+    if seams or any(v != -1 for v in edges.values()):
+        raise ValueError("open surface or unused seam")
+    if len({find(i) for i in range(len(sources))}) != len(parts):
+        raise ValueError("split source patch")
+    linked = {p:set() for p in parts}
+    for join in joins:
+        x,y = join["child"],join["parent"]
+        linked[x].add(y)
+        linked[y].add(x)
+    todo,visited = [next(iter(parts))],set()
+    while todo:
+        key = todo.pop()
+        visited.add(key)
+        todo.extend(linked[key]-visited)
+    if len(visited) != len(parts):
+        raise ValueError("detached root")
+
+
 def finish(plan, surface):
     """Finalize a stitched indexed solid before material and UV splitting."""
     ids = surface["indices"]
@@ -185,6 +262,7 @@ def finish(plan, surface):
     links = {(j["child"],j["parent"]) for j in joins}
     if not {(child,parent) for child,parent in parts.items() if parent is not None} <= links:
         raise ValueError("incomplete attachment map")
+    _check_boundaries(ids,sources,joins,parts,len(positions))
     if surface.get("sharp_edges"):
         raise ValueError("unregistered sharp edge")
     return dict(positions=positions, indices=ids, colors=surface["colors"],

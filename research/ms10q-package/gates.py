@@ -7,6 +7,7 @@ import sys
 import morphospace as m
 from morphospace import textures
 from morphospace.q1 import require
+sys.path.insert(0,str(Path(m.__file__).parent.parent/"tests"))
 import morphospace_detail as detail
 import morphospace_geometry as geometry
 import morphospace_materials as materials
@@ -64,8 +65,8 @@ def main():
             require(row==check(CONTROL,seed,mode,80000),"unstable synthetic")
             rows.append(row)
         path.write_text(json.dumps(rows,sort_keys=True,indent=2)+"\n")
-        # Narrow transport and material regression. Never a reference or shape gate.
-        require(all(r.get("materials")=="pass" and len(r["images"])==3 for r in rows),"material control")
+        # Synthetic full-path regression. Never a reference or shape gate.
+        require(all(r["status"]=="pass" and len(r["images"])==3 for r in rows),"material control")
         require(rows[0]["images"]!=rows[1]["images"],"ignored texture seed")
         return
     files=sorted((Path(m.__file__).parent/"references").glob("*.json"))

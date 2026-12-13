@@ -2,7 +2,7 @@
 
 GPU-TWIN: exempt — offline asset serialization, no simulation state.
 """
-from math import hypot, isfinite
+from math import frexp, hypot, isfinite
 from struct import Struct, error
 
 _F = Struct("<f")
@@ -59,8 +59,18 @@ def _chart(points, ns, scale, face):
             continue
         i, j = (k+1)%3, (k+2)%3
         coords = [(_f(sign*p[i]*scale), _f(p[j]*scale)) for p in points]
-        if _area(*coords) > 0:
-            return (k, sign), coords, (j == 0, j == 1, j == 2)
+        if _area(*coords) <= 0:
+            continue
+        v = (j == 0, j == 1, j == 2)
+        u = tuple(sign if m == i else 0 for m in range(3))
+        du, dv = _cross(v, normal), _cross(normal, u)
+        # Reject charts whose derivatives turn against a smooth corner.
+        for n in ns:
+            t = tuple(map(_f, _unit(_cross(v, n))))
+            if _dot(t, du) <= 1e-7 or _dot(_cross(n, t), dv) <= 1e-7:
+                break
+        else:
+            return (k, sign), coords, v
     # No common signed chart, or a projected edge vanished in float32.
     # A local planar chart uses its own origin and the exact face frame.
     u = _unit(d)
@@ -87,7 +97,6 @@ def _build(surface):
     if not span:
         raise ValueError("zero extent")
     # Power-of-two repeat scale preserves binary coordinate differences.
-    from math import frexp
     scale = 2.**(4-frexp(span)[1])
     sources = list(range(size))
     uv, tangents, indices = [None]*size, [None]*size, []
