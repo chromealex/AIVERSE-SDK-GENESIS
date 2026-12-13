@@ -5,7 +5,7 @@
    populations, and test identical starting conditions at 0.5, 1 and 2 g. The offline baker produces three textured GLB variants per lineage and matching PNG captures. See [measurements](docs/gallery.md).
 2. **Planet inputs.** Connect existing planetary and climate data. Introduce
    explicit light and water budgets, environmental history and saved branches.
-3. **Traits and morphology.** Add correlated traits, branching plant development,
+3. **In progress · Traits and morphology.** Add separate deformation regions, a material profile and independent dimension checks. Add correlated traits, branching plant development,
    then animal skeletons, locomotion and human reference rigs. Check physical
    limits separately from the selection model.
 4. **Ecology.** Connect existing resource and population owners. Test competition,

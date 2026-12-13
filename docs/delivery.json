@@ -17,5 +17,14 @@
     "tests/Package.cpp",
     "tests/gallery.py",
     "docs/gallery.md"
-  ]
+  ],
+  "anatomy": {
+    "status": "in-progress",
+    "acceptance": [
+      "Preserve the original generation API",
+      "Compare anatomical regions and material parameters across three gravity levels",
+      "Check independent reference measurements against Earth outputs",
+      "Publish a development listing and a theme-aware GENESIS mark"
+    ]
+  }
 }

@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
-  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/independent-on-dark.svg">
+  <img src="brand/independent-on-light.svg" alt="GENESIS for AIVERSE ENGINE" width="520">
 </picture>
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
