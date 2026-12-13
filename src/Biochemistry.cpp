@@ -1,6 +1,7 @@
 #include "Biochemistry.h"
 #include "Genesis.h"
 #include <algorithm>
+#include <bit>
 #include <stdexcept>
 
 namespace aiverse::genesis {
@@ -58,7 +59,10 @@ int tolerantShare(int share,int penalty) {
 
 int bioCount(const Biochemistry& state,int i) {
     if (i<0 || i>=int(strategies.size())) throw std::invalid_argument("Invalid biochemical line");
-    return int(eco::ecologyCount(state.ecology,region,i+1));
+    if (!state.regional) return int(eco::ecologyCount(state.ecology,region,i+1));
+    int count=0;
+    for (int k=1;k<=64;++k) count+=int(eco::ecologyCount(state.ecology,k,i+1));
+    return count;
 }
 
 // GPU-TWIN: exempt — four scalar strategies in one offline region, with the
@@ -118,5 +122,131 @@ void advanceBiochemistry(Biochemistry& state,const BioInputs& x,int tick) {
         if (change.before>0 && !change.after) state.lines[change.species-1].extinctAt=tick;
     // The energy ledger applies light separately. Respiration cannot produce O2.
     state.photoActivity=std::min(state.photoActivity,bioCount(state,0));
+}
+
+// GPU-TWIN: exempt — bounded definitions for the host Ecology owner in one
+// offline scenario. Populations have a single owner, including migration.
+void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
+                         const Habitats& sites,int migrationPermille) {
+    validate(x);
+    if (tick<1 || tick>maxGenerations || tick!=(state.ecology.initialized ? state.ecology.lastTick+2 : 1)
+        || sites.tick!=tick || migrationPermille<0 || migrationPermille>1000)
+        throw std::invalid_argument("Invalid regional ecology step");
+    for (int i=0;i<32;++i) if (sites.cells[i].mask!=~sites.cells[32+i].mask)
+        throw std::invalid_argument("Inconsistent land and ocean masks");
+    int areaSum=0;
+    for (const auto& cell:sites.cells) {
+        if (cell.area!=std::popcount(cell.mask) || cell.sunPermille<0 || cell.sunPermille>1000)
+            throw std::invalid_argument("Invalid habitat area or sunlight");
+        for (auto v:cell.liquid) if (v<0 || v>1000) throw std::invalid_argument("Invalid liquid index");
+        areaSum+=cell.area;
+    }
+    if (areaSum!=2048) throw std::invalid_argument("Invalid planetary area");
+    auto& local=state.local;
+    local.moved=local.founded=local.lost=local.occupied=local.arrivals=0;
+    state.regional=true;
+    eco::EcologyDefs defs;
+    defs.periodTicks=1;
+    std::array<int,4> opportunity{},exposure{},opening{},productiveArea{};
+    std::array<int,64> productivity{};
+    for (int i=0;i<4;++i) {
+        exposure[i]=x.oxygenPpm*strategies[i].sensitivity/(x.oxygenPpm+50000);
+        opening[i]=bioCount(state,i);
+    }
+    eco::EcologyInput changes;
+    for (int k=0;k<64;++k) {
+        const auto& site=sites.cells[k];
+        auto& def=defs.regions[k+1];
+        def.id=k+1;
+        auto env=x;
+        env.liquid=site.liquid;
+        env.light=env.light*site.sunPermille/1000;
+        int n=0;
+        for (int i=0;i<4;++i) n+=int(eco::ecologyCount(state.ecology,k+1,i+1));
+        const int area=site.area;
+        // Competition uses local population density relative to the planet.
+        for (int i=0;i<4;++i) {
+            auto& line=state.lines[i];
+            if (!area && n) changes.harvests.push_back({k+1,i+1,n});
+            const int divisor=8000*area+n*2048;
+            int cap=area ? support(env,i)*8000*area/divisor : 0;
+            if (i==0) cap=cap*x.photoFactor/1000;
+            const int score=cap*energy(env,i)/1000;
+            opportunity[i]+=score*area;
+            if (score) productiveArea[i]+=area;
+            def.capacity[i+1]=(score*3*area+1024)/2048;
+            if (i==0 && env.light) productivity[k]=cap*area;
+            auto& progress=local.progress[k][i];
+            if (progress<1000) {
+                const int net=score-exposure[i]-120;
+                progress=net>0 ? std::min(1000,progress+net/strategies[i].delay)
+                               : std::max(0,progress-40);
+                if (progress==1000 && !eco::ecologyCount(state.ecology,k+1,i+1)) {
+                    const int founders=std::max(1,(80*area+1024)/2048);
+                    state.ecology.populations[{k+1,i+1}]={founders,0};
+                    local.founded+=founders;
+                    if (line.bornAt<0) {
+                        line.bornAt=tick;
+                        line.tolerance=100;
+                    }
+                }
+            }
+        }
+        // Only traverse overlapping columns of the same medium. No shortcuts
+        // through a land bridge or an intervening dry band.
+        for (int j:{k-1,k+1}) {
+            if (j<0 || j>=64 || j/32!=k/32) continue;
+            const auto& target=sites.cells[j];
+            if ((site.mask & target.mask) && target.liquid[0] && site.liquid[0])
+                def.neighbors.push_back(j+1);
+        }
+    }
+    for (int i=0;i<4;++i) {
+        auto& line=state.lines[i];
+        line.opportunity=opportunity[i]/2048;
+        line.toxicity=exposure[i]*(1000-line.tolerance*3/10)/1000;
+        auto& sp=defs.species[i+1];
+        sp.id=i+1;
+        sp.migrateMilli=i<2 ? migrationPermille : 0;
+        // Small isolated refuges retain their intrinsic rate even if the
+        // rest of the planet is uninhabitable. Local K still scales by area.
+        const int intrinsic=opportunity[i]/std::max(1,productiveArea[i]);
+        sp.growthMilli=70+intrinsic*3/10;
+        sp.mortalityMilli=90+line.toxicity+line.tolerance*40/1000;
+        if (opening[i] && i<2) {
+            const int shade=i==0 ? x.shadeMortalityPermille : 0;
+            const int extra=1000-(1000-shade)*(1000-x.dryMortalityPermille)/1000;
+            sp.mortalityMilli+=(1000-sp.mortalityMilli)*extra/1000;
+        }
+        if (bioCount(state,i)>0 && line.opportunity)
+            line.tolerance=tolerantShare(line.tolerance,exposure[i]);
+    }
+    Random unused;
+    const auto report=eco::stepEcology(defs,state.ecology,tick-1,changes,unused);
+    if (!report) throw std::logic_error("Invalid regional ecology");
+    for (const auto& event:report->events)
+        if (event.kind==eco::EcologyEventKind::Extinct && !sites.cells[event.region-1].area) ++local.lost;
+    std::int64_t migration=0;
+    for (const auto& change:report->changes) {
+        migration+=change.migrated;
+        if (change.migrated>0) local.moved+=int(change.migrated/1000);
+        if (change.before && !change.after) ++local.lost;
+        if (!change.before && change.after && change.migrated>0) ++local.arrivals;
+        if (change.after) local.progress[change.region-1][change.species-1]=1000;
+    }
+    if (migration) throw std::logic_error("Regional migration imbalance");
+    int photo=0;
+    for (int k=0;k<64;++k) {
+        int count=0;
+        for (int i=0;i<4;++i) count+=int(eco::ecologyCount(state.ecology,k+1,i+1));
+        if (count) ++local.occupied;
+        photo+=std::min(productivity[k],int(eco::ecologyCount(state.ecology,k+1,1))*2048);
+    }
+    state.photoActivity=photo/2048;
+    for (int i=0;i<4;++i) {
+        auto& line=state.lines[i];
+        if (bioCount(state,i)>0) line.extinctAt=-1;
+        else if (opening[i] || line.bornAt==tick) line.extinctAt=tick;
+    }
 }
 } // namespace aiverse::genesis

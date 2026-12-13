@@ -20,23 +20,64 @@ struct Interior {
     int splitCrust=0, crustSharePermille=350, crustConductivityPermille=1000;
     int crustK=0, crustHeatGW=0, crustRadiogenicGW=0, mantleRadiogenicGW=0;
     int crustCarry=0, mantleCapacity=18000, crustCapacity=0;
+    int crustEvolutionPermille=0;
+    int crustMassZg=0, mantleMassZg=4027300, crustThicknessM=0;
+    int crustSourcePpm=0, mantleSourcePpm=1000000;
+    // Gross transfers over the next interval. One packet moves 273 Zg and
+    // one unit of heat capacity. Accumulators store sub-packet demand.
+    int growthZg=0, recyclingZg=0, growthCarry=0, recyclingCarry=0;
+    int extractedSourcePpm=0, recycledSourcePpm=0, advectedGW=0;
     bool operator==(const Interior&) const = default;
 };
 
 namespace interior_detail {
 inline constexpr int index(int v) { return std::clamp(v,0,1000); }
 
+constexpr int packetZg=273;
+constexpr int minCrust=35, maxCrust=160;
+
+inline constexpr void crustExchange(Interior& s) {
+    // Mass is derived from capacity, never integrated independently.
+    s.crustMassZg=packetZg*s.crustCapacity;
+    s.mantleMassZg=4027300-s.crustMassZg;
+    s.crustThicknessM=180*s.crustCapacity;
+    s.mantleSourcePpm=1000000-s.crustSourcePpm;
+    if (!s.crustEvolutionPermille) return;
+
+    const int v=s.tectonicPermille;
+    const int hot=index(s.mantleK-1300);
+    s.growthCarry+=s.crustEvolutionPermille*(v+hot+s.divergencePermille);
+    s.recyclingCarry+=s.crustEvolutionPermille*(v+2*s.convergencePermille)*s.crustCapacity/100;
+    int growth=s.growthCarry/1000000, recycling=s.recyclingCarry/1000000;
+    s.growthCarry%=1000000;
+    s.recyclingCarry%=1000000;
+    // At either bound, permit matched exchange and discard excess demand.
+    growth=std::min(growth,maxCrust-s.crustCapacity+recycling);
+    recycling=std::min(recycling,s.crustCapacity-minCrust+growth);
+    s.growthZg=growth*packetZg;
+    s.recyclingZg=recycling*packetZg;
+    s.advectedGW=growth*s.mantleK-recycling*s.crustK;
+    // A single incompatible tracer, normalized before the shared decay.
+    s.extractedSourcePpm=int(80LL*s.mantleSourcePpm*s.growthZg/s.mantleMassZg);
+    s.recycledSourcePpm=int(1LL*s.crustSourcePpm*s.recyclingZg/s.crustMassZg);
+}
+
+inline constexpr int capacityChange(const Interior& s) {
+    return (s.growthZg-s.recyclingZg)/packetZg;
+}
+
 // Backward Euler for the smaller reservoir with mantle temperature held fixed.
 // Conductances are in MW/K. Keep the end temperature as n/d until both
 // transfers have been obtained. A negative signed transfer reheats the mantle.
 inline constexpr void crustRates(Interior& s) {
-    s.crustRadiogenicGW=s.radiogenicGW*s.crustSharePermille/1000;
+    crustExchange(s);
+    s.crustRadiogenicGW=int(1LL*s.radiogenicGW*s.crustSourcePpm/1000000);
     s.mantleRadiogenicGW=s.radiogenicGW-s.crustRadiogenicGW;
     constexpr int boundaryK=288;
     const std::int64_t a=(28000+50*s.tectonicPermille)*s.heatTransportPermille/2000;
-    const std::int64_t b=85*s.crustConductivityPermille;
-    const std::int64_t d=1000*s.crustCapacity+a+b;
-    const std::int64_t n=1000LL*(s.crustCapacity*s.crustK+s.crustCarry+s.crustRadiogenicGW)
+    const std::int64_t b=8500*s.crustConductivityPermille/s.crustCapacity;
+    const std::int64_t d=1000*(s.crustCapacity+capacityChange(s))+a+b;
+    const std::int64_t n=1000LL*(s.crustCapacity*s.crustK+s.crustCarry+s.crustRadiogenicGW+s.advectedGW)
                          +a*s.mantleK+b*boundaryK;
     s.crustHeatGW=int((d*s.mantleK-n)*a/(1000*d));
     s.surfaceHeatGW=int((n-d*boundaryK)*b/(1000*d));
@@ -89,12 +130,14 @@ inline constexpr void drift(Interior& s) {
 inline constexpr Interior startInterior(int interiorPermille,int mobilityPermille,int dynamoPermille,
                                         int heatTransportPermille=1000,int radiogenicPermille=1000,
                                         int splitCrust=0,int crustSharePermille=350,
-                                        int crustConductivityPermille=1000) {
-    for (int value:{interiorPermille,mobilityPermille,dynamoPermille,crustSharePermille})
+                                        int crustConductivityPermille=1000,int crustEvolutionPermille=0) {
+    for (int value:{interiorPermille,mobilityPermille,dynamoPermille,crustSharePermille,crustEvolutionPermille})
         if (value<0 || value>1000) throw std::invalid_argument("Expected interior indices in 0..1000");
     for (int value:{heatTransportPermille,radiogenicPermille,crustConductivityPermille})
         if (value<250 || value>3000) throw std::invalid_argument("Expected thermal factors in 250..3000");
     if (splitCrust!=0 && splitCrust!=1) throw std::invalid_argument("Expected splitCrust 0 or 1");
+    if (!splitCrust && crustEvolutionPermille)
+        throw std::invalid_argument("Crust evolution requires splitCrust=1");
     Interior s{};
     s.heatTransportPermille=heatTransportPermille;
     s.radiogenicPermille=radiogenicPermille;
@@ -105,6 +148,8 @@ inline constexpr Interior startInterior(int interiorPermille,int mobilityPermill
     s.crustSharePermille=crustSharePermille;
     s.crustConductivityPermille=crustConductivityPermille;
     if (splitCrust) {
+        s.crustEvolutionPermille=crustEvolutionPermille;
+        s.crustSourcePpm=1000*crustSharePermille;
         s.crustCapacity=100;
         s.mantleCapacity-=s.crustCapacity;
         s.crustK=288+(s.mantleK-288)/3;
@@ -122,6 +167,14 @@ inline constexpr void advanceInterior(Interior& s,int tick) {
     // Use the same opening CMB transfer in both thermal reservoirs.
     s.coreCarry-=s.coreHeatGW;
     if (s.splitCrust) {
+        // Rebase the signed heat remainders onto the new capacities. Each
+        // packet exports its donor's opening sensible heat exactly once.
+        const int change=interior_detail::capacityChange(s);
+        s.crustCapacity+=change;
+        s.mantleCapacity-=change;
+        s.crustSourcePpm+=s.extractedSourcePpm-s.recycledSourcePpm;
+        s.crustCarry+=s.advectedGW-change*s.crustK;
+        s.mantleCarry+=change*s.mantleK-s.advectedGW;
         s.crustCarry+=s.crustHeatGW+s.crustRadiogenicGW-s.surfaceHeatGW;
         s.crustK+=s.crustCarry/s.crustCapacity;
         s.crustCarry%=s.crustCapacity;

@@ -25,6 +25,12 @@ void validate(const EarthInputs& x) {
         y.transportPermille<0 || y.transportPermille>1000 ||
         (!y.enabled && (y.outgasPermille || y.splitCrust)))
         throw std::invalid_argument("Invalid regional climate, crust or gas mode");
+    for (int v:{y.airPermille,y.currentPermille,y.migrationPermille,y.crustEvolutionPermille})
+        if (v<0 || v>1000) throw std::invalid_argument("Invalid circulation or crust rate");
+    if (y.rotationPermille<0 || y.rotationPermille>5000 || y.regionalLife<0 || y.regionalLife>1 ||
+        (!y.regionalClimate && (y.airPermille || y.currentPermille || y.regionalLife)) ||
+        (y.crustEvolutionPermille && !y.splitCrust))
+        throw std::invalid_argument("Invalid circulation settings or missing regional climate or crust");
     const auto& g=x.geology;
     if (x.history.enabled && (!g.enabled || x.history.iceFeedbackPermille<0 ||
                               x.history.iceFeedbackPermille>1000))
@@ -228,13 +234,24 @@ EarthInputs coupledEarth() {
     return x;
 }
 
+EarthInputs circulatingEarth() {
+    auto x=coupledEarth();
+    auto& y=x.history;
+    y.airPermille=800;
+    y.currentPermille=600;
+    y.migrationPermille=600;
+    y.regionalLife=1;
+    y.crustEvolutionPermille=600;
+    return x;
+}
+
 // GPU-TWIN: exempt — initializes one scenario and reserves its scheduled imports.
 static PlanetHistory beginHistory(const EarthInputs& x) {
     PlanetHistory h{};
     const auto& y=x.history;
     h.interior=startInterior(x.interiorPermille,y.mobilityPermille,y.dynamoPermille,
                              y.heatTransportPermille,y.radiogenicPermille,y.splitCrust,
-                             y.crustSharePermille,y.crustConductivityPermille);
+                             y.crustSharePermille,y.crustConductivityPermille,y.crustEvolutionPermille);
     h.gases=startOutgassing(y.mantleNitrogenPa,y.mantleCO2Mmol,y.mantleH2Mmol,y.outgasPermille);
     if (x.pressurePa>10000000-y.mantleNitrogenPa)
         throw std::invalid_argument("Initial pressure plus mantle nitrogen exceeds pressure domain");
@@ -322,7 +339,40 @@ static int regionalDryDays(const PlanetHistory& h,const HistoryInputs& y) {
 static void regionalStep(PlanetHistory& h,const EarthInputs& x,int tick,int temperature) {
     advanceRegional(h.regional,h.continents,tick,temperature,h.star.pressurePa,
                     x.inventory[0],x.history.transportPermille);
+    const auto& y=x.history;
+    advanceAtmosphere(h.air,h.regional,h.continents,y.airPermille,y.rotationPermille);
+    advanceOcean(h.ocean,h.regional,h.continents,h.air.windPermille,y.currentPermille);
+    if (y.airPermille || y.currentPermille) {
+        auto& r=h.regional;
+        for (int i=0;i<32;++i) {
+            r.landMilliK[i]+=h.air.deltaMilliK[i];
+            r.oceanMilliK[i]+=h.air.deltaMilliK[i]+h.ocean.deltaMilliK[i];
+            const int sea=64-std::popcount(h.continents.rows[i]);
+            r.zonalMilliK[i]+=h.air.deltaMilliK[i]+h.ocean.deltaMilliK[i]*sea/64;
+        }
+        measureRegional(r,h.continents,&h.air.moisturePermille);
+        if (r.meanMilliK!=temperature) throw std::logic_error("Regional heat transfer imbalance");
+    }
     observeIce(h.ice,h.regional.icePermille,x.history.iceFeedbackPermille,tick);
+}
+
+// GPU-TWIN: exempt — derive the inputs of 64 offline Ecology regions.
+static Habitats habitats(const PlanetHistory& h,Triplet inventory,int waterActivity) {
+    Habitats sites{};
+    const auto& r=h.regional;
+    sites.tick=r.tick;
+    for (int k=0;k<64;++k) {
+        auto& cell=sites.cells[k];
+        const int i=k%32, y=31-2*i;
+        const bool land=k<32;
+        cell.mask=land ? h.continents.rows[i] : ~h.continents.rows[i];
+        cell.area=std::popcount(cell.mask);
+        cell.sunPermille=1000-y*y/2;
+        cell.liquid=liquidInventory(land?r.landMilliK[i]:r.oceanMilliK[i],r.pressurePa,inventory);
+        if (land) cell.liquid[0]=cell.liquid[0]*h.air.moisturePermille[i]/1000;
+        cell.liquid[0]=cell.liquid[0]*waterActivity/1000;
+    }
+    return sites;
 }
 
 // GPU-TWIN: exempt — one exposure estimate per event, independent of cohort size.
@@ -491,7 +541,10 @@ void advanceEarth(World& world,Entity id) {
         env.dryMortalityPermille=h->dryMortalityPermille;
         env.shadeMortalityPermille=h->shadeMortalityPermille;
     }
-    advanceBiochemistry(bio,env,tick);
+    if (x.history.regionalLife) {
+        const int activity=world.get<ElementCycle>(id).waterActivityPermille;
+        advanceRegionalLife(bio,env,tick,habitats(*h,x.inventory,activity),x.history.migrationPermille);
+    } else advanceBiochemistry(bio,env,tick);
     if (h) {
         std::array<int,4> populations{};
         for (int i=0;i<4;++i) populations[i]=bioCount(bio,i);

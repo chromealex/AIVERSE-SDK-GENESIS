@@ -245,6 +245,11 @@ int main() try {
     #include "EarthHistory.inc"
     #include "RegionalClimate.inc"
     #include "EarthSystem.inc"
+    #include "CrustEvolution.inc"
+    #include "Atmosphere.inc"
+    #include "Ocean.inc"
+    #include "RegionalLife.inc"
+    #include "Circulation.inc"
     {
         auto runWorld=[&](const std::string& args) {
             return plugins::json::parseOr(invoke("physiology",args).data);
