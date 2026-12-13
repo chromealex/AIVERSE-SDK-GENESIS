@@ -1,0 +1,324 @@
+case,process,signedCoefficients,start_s,end_s,substeps,extentMol,meanExtentMolYr
+baseline,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.51387256764,1.51387256764e-06
+baseline,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.756936283821,7.56936283821e-07
+baseline,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,9.14561181825,9.14561181825e-06
+baseline,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.25662712245,2.25662712245e-06
+baseline,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.25662712245,2.25662712245e-06
+baseline,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.504250452543,5.04250452543e-07
+baseline,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96290298045,2.96290298045e-06
+baseline,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+baseline,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+baseline,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+baseline,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+baseline,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+baseline,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+baseline,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+baseline,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+baseline,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+baseline,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+noLand,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,0,0
+noLand,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0,0
+noLand,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.18477725383,7.18477725383e-06
+noLand,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+noLand,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+noLand,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.508167496544,5.08167496544e-07
+noLand,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96294442091,2.96294442091e-06
+noLand,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+noLand,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+noLand,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+noLand,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+noLand,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0,0
+noLand,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noLand,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noLand,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.199945292326,1.99945292326e-07
+noLand,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noLand,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+noRunoff,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,0,0
+noRunoff,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0,0
+noRunoff,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.18477725383,7.18477725383e-06
+noRunoff,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+noRunoff,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+noRunoff,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.508167496544,5.08167496544e-07
+noRunoff,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96294442091,2.96294442091e-06
+noRunoff,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+noRunoff,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+noRunoff,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+noRunoff,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+noRunoff,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0,0
+noRunoff,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noRunoff,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noRunoff,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.199945292326,1.99945292326e-07
+noRunoff,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noRunoff,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+noDegas,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,0.404008633734,4.04008633734e-07
+noDegas,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.201982732532,2.01982732532e-07
+noDegas,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.82885511609,7.82885511609e-06
+noDegas,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.22520171186,2.22520171186e-06
+noDegas,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.22520171186,2.22520171186e-06
+noDegas,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.506519156521,5.06519156521e-07
+noDegas,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,0,0
+noDegas,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+noDegas,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+noDegas,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+noDegas,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+noDegas,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+noDegas,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noDegas,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noDegas,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+noDegas,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+noDegas,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+volcanic,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,2.85590180697,2.85590180697e-06
+volcanic,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,1.42795090348,1.42795090348e-06
+volcanic,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,10.3375759046,1.03375759046e-05
+volcanic,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.28911808549,2.28911808549e-06
+volcanic,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.28911808549,2.28911808549e-06
+volcanic,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.501787530043,5.01787530043e-07
+volcanic,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,11.3368340412,1.13368340412e-05
+volcanic,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+volcanic,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+volcanic,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+volcanic,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+volcanic,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+volcanic,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+volcanic,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+volcanic,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+volcanic,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+volcanic,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+weakRenewal,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,0.0258645163866,2.58645163866e-08
+weakRenewal,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.0129322581933,1.29322581933e-08
+weakRenewal,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.22900155678,7.22900155678e-06
+weakRenewal,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.19248929419,2.19248929419e-06
+weakRenewal,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.19248929419,2.19248929419e-06
+weakRenewal,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.00510625058411,5.10625058411e-09
+weakRenewal,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.95552186545,2.95552186545e-06
+weakRenewal,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+weakRenewal,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+weakRenewal,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+weakRenewal,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+weakRenewal,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.200088856496,2.00088856496e-07
+weakRenewal,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+weakRenewal,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+weakRenewal,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.399931847076,3.99931847076e-07
+weakRenewal,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+weakRenewal,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.000108989627924,1.08989627924e-10
+fastWeathering,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.58249277794,1.58249277794e-06
+fastWeathering,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.79124638897,7.9124638897e-07
+fastWeathering,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,9.37820279136,9.37820279136e-06
+fastWeathering,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.27198470371,2.27198470371e-06
+fastWeathering,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.27198470371,2.27198470371e-06
+fastWeathering,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.503659241279,5.03659241279e-07
+fastWeathering,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96289230403,2.96289230403e-06
+fastWeathering,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+fastWeathering,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+fastWeathering,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+fastWeathering,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+fastWeathering,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+fastWeathering,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+fastWeathering,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+fastWeathering,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+fastWeathering,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+fastWeathering,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+frozen,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,0,0
+frozen,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0,0
+frozen,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.18477725383,7.18477725383e-06
+frozen,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+frozen,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+frozen,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.508167496544,5.08167496544e-07
+frozen,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96294442091,2.96294442091e-06
+frozen,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+frozen,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+frozen,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+frozen,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+frozen,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0,0
+frozen,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+frozen,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+frozen,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.199945292326,1.99945292326e-07
+frozen,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+frozen,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+thaw,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.16842953237,1.16842953237e-06
+thaw,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.584214766184,5.84214766184e-07
+thaw,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,8.05467180573,8.05467180573e-06
+thaw,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.20140276736,2.20140276736e-06
+thaw,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.20140276736,2.20140276736e-06
+thaw,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.506668139545,5.06668139545e-07
+thaw,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96293678928,2.96293678928e-06
+thaw,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+thaw,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+thaw,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+thaw,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+thaw,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.208373439071,2.08373439071e-07
+thaw,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+thaw,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+thaw,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.400312552764,4.00312552764e-07
+thaw,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+thaw,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+halfLand,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.05470509496,1.05470509496e-06
+halfLand,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.527352547479,5.27352547479e-07
+halfLand,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,8.48472476607,8.48472476607e-06
+halfLand,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.23011695604,2.23011695604e-06
+halfLand,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.23011695604,2.23011695604e-06
+halfLand,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.505691050618,5.05691050618e-07
+halfLand,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.9629196414,2.9629196414e-06
+halfLand,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+halfLand,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+halfLand,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+halfLand,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+halfLand,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.207326103834,2.07326103834e-07
+halfLand,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfLand,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfLand,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.404844497597,4.04844497597e-07
+halfLand,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfLand,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+slowDelivery,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.51387257255,1.51387257255e-06
+slowDelivery,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.756936286276,7.56936286276e-07
+slowDelivery,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,9.18667855684,9.18667855684e-06
+slowDelivery,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.2582393468,2.2582393468e-06
+slowDelivery,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.2582393468,2.2582393468e-06
+slowDelivery,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.504254871476,5.04254871476e-07
+slowDelivery,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96290300758,2.96290300758e-06
+slowDelivery,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+slowDelivery,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+slowDelivery,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+slowDelivery,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+slowDelivery,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.209082975849,2.09082975849e-07
+slowDelivery,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+slowDelivery,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.181711992128,1.81711992128e-07
+slowDelivery,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.489487648419,4.89487648419e-07
+slowDelivery,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.0182530785749,1.82530785749e-08
+slowDelivery,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0101062004966,1.01062004966e-08
+organic,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.51387236024,1.51387236024e-06
+organic,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.756936180118,7.56936180118e-07
+organic,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.64675495635,7.64675495635e-06
+organic,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.19877263291,2.19877263291e-06
+organic,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.19877263291,2.19877263291e-06
+organic,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.504083909858,5.04083909858e-07
+organic,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.9629018821,2.9629018821e-06
+organic,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+organic,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,10,1e-05
+organic,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,4.74874791714,4.74874791714e-06
+organic,death,living:-1 detritus:+1,0,31557600000000,1000,4.74874791714,4.74874791714e-06
+organic,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.216126135719,2.16126135719e-07
+organic,suspension,detritus:-1 POC:+1,0,31557600000000,1000,4.34628483686,4.34628483686e-06
+organic,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,2.09753691497,2.09753691497e-06
+organic,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,2.16008650224,2.16008650224e-06
+organic,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,2.09753691497,2.09753691497e-06
+organic,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0189798489615,1.89798489615e-08
+doubleCO2,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.87130673949,1.87130673949e-06
+doubleCO2,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.935653369744,9.35653369744e-07
+doubleCO2,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,9.59906888837,9.59906888837e-06
+doubleCO2,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.27298167321,2.27298167321e-06
+doubleCO2,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.27298167321,2.27298167321e-06
+doubleCO2,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.503262081662,5.03262081662e-07
+doubleCO2,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.93333802003,2.93333802003e-06
+doubleCO2,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+doubleCO2,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+doubleCO2,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+doubleCO2,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+doubleCO2,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+doubleCO2,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+doubleCO2,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+doubleCO2,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+doubleCO2,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+doubleCO2,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+halfDIC,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.55828677612,1.55828677612e-06
+halfDIC,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.77914338806,7.7914338806e-07
+halfDIC,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,5.9738485119,5.9738485119e-06
+halfDIC,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.08504331984,2.08504331984e-06
+halfDIC,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.08504331984,2.08504331984e-06
+halfDIC,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.503545664618,5.03545664618e-07
+halfDIC,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,3.11066979186,3.11066979186e-06
+halfDIC,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+halfDIC,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+halfDIC,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+halfDIC,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+halfDIC,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+halfDIC,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfDIC,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfDIC,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+halfDIC,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfDIC,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+warmDouble,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.93662812071,1.93662812071e-06
+warmDouble,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.968314060356,9.68314060356e-07
+warmDouble,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,9.78356407883,9.78356407883e-06
+warmDouble,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.2821843097,2.2821843097e-06
+warmDouble,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.2821843097,2.2821843097e-06
+warmDouble,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.502827333271,5.02827333271e-07
+warmDouble,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.93333191061,2.93333191061e-06
+warmDouble,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+warmDouble,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+warmDouble,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+warmDouble,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+warmDouble,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+warmDouble,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+warmDouble,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+warmDouble,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+warmDouble,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+warmDouble,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+coldIceDouble,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,0,0
+coldIceDouble,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0,0
+coldIceDouble,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.18477725383,7.18477725383e-06
+coldIceDouble,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+coldIceDouble,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.1870584339,2.1870584339e-06
+coldIceDouble,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.508167496544,5.08167496544e-07
+coldIceDouble,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.93338995446,2.93338995446e-06
+coldIceDouble,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+coldIceDouble,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+coldIceDouble,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+coldIceDouble,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+coldIceDouble,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0,0
+coldIceDouble,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+coldIceDouble,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+coldIceDouble,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.199945292326,1.99945292326e-07
+coldIceDouble,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+coldIceDouble,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+old,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,0.228645205658,2.28645205658e-07
+old,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.114322602829,1.14322602829e-07
+old,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.54051194872,7.54051194872e-06
+old,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.19985829608,2.19985829608e-06
+old,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.19985829608,2.19985829608e-06
+old,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.50766538704,5.0766538704e-07
+old,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.9629394909,2.9629394909e-06
+old,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+old,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+old,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+old,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+old,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.20974089819,2.0974089819e-07
+old,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+old,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+old,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.408498913561,4.08498913561e-07
+old,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+old,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+halfRain,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.05470509496,1.05470509496e-06
+halfRain,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.527352547479,5.27352547479e-07
+halfRain,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,8.48472476607,8.48472476607e-06
+halfRain,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.23011695604,2.23011695604e-06
+halfRain,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.23011695604,2.23011695604e-06
+halfRain,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.505691050618,5.05691050618e-07
+halfRain,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.9629196414,2.9629196414e-06
+halfRain,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+halfRain,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,0,0
+halfRain,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,0,0
+halfRain,death,living:-1 detritus:+1,0,31557600000000,1000,0,0
+halfRain,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.207326103834,2.07326103834e-07
+halfRain,suspension,detritus:-1 POC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfRain,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfRain,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,0.404844497597,4.04844497597e-07
+halfRain,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,0.099995460007,9.9995460007e-08
+halfRain,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0108455870086,1.08455870086e-08
+biotic,silicate,CO2:-2 CaSiO3:-1 DIC:+2 aqueousCa:+1 TA:+2 dissolvedSi:+1,0,31557600000000,1000,1.58249237393,1.58249237393e-06
+biotic,carbonateRock,CO2:-1 crust:-1 DIC:+2 aqueousCa:+1 TA:+2,0,31557600000000,1000,0.791246186966,7.91246186966e-07
+biotic,precipitation,aqueousCa:-1 DIC:-1 TA:-2 carbonate:+1,0,31557600000000,1000,7.87934582719,7.87934582719e-06
+biotic,dissolution,aqueousCa:+1 DIC:+1 TA:+2 carbonate:-1,0,31557600000000,1000,2.21413021251,2.21413021251e-06
+biotic,lithification,carbonate:-1 crust:+1,0,31557600000000,1000,2.21413021251,2.21413021251e-06
+biotic,subduction,crust:-1 mantle:+1 mantleCa:+1,0,31557600000000,1000,0.503492698791,5.03492698791e-07
+biotic,degassing,mantle:-1 CO2:+1,0,31557600000000,1000,2.96289120568,2.96289120568e-06
+biotic,methaneOxidation,CH4:-1 O2:-2 CO2:+1,0,31557600000000,1000,0.01,1e-08
+biotic,gross,DIC:-1 living:+1 O2:+1,0,31557600000000,1000,10,1e-05
+biotic,respiration,living:-1 O2:-1 DIC:+1,0,31557600000000,1000,4.74874791714,4.74874791714e-06
+biotic,death,living:-1 detritus:+1,0,31557600000000,1000,4.74874791714,4.74874791714e-06
+biotic,leaching,soil:-1 DOC:+1,0,31557600000000,1000,0.216126135719,2.16126135719e-07
+biotic,suspension,detritus:-1 POC:+1,0,31557600000000,1000,4.34628483686,4.34628483686e-06
+biotic,solubilization,POC:-1 DOC:+1,0,31557600000000,1000,2.09753691497,2.09753691497e-06
+biotic,remineralization,DOC:-1 O2:-1 DIC:+1,0,31557600000000,1000,2.16008650224,2.16008650224e-06
+biotic,burial,POC:-1 organicSediment:+1,0,31557600000000,1000,2.09753691497,2.09753691497e-06
+biotic,exposure,organicSediment:-1 soil:+1,0,31557600000000,1000,0.0189798489615,1.89798489615e-08

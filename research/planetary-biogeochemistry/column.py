@@ -128,12 +128,14 @@ def advance(state, window, reverse=False, ph=8.):
     """Return a new state plus directed mol. Failed proposals leave the opening intact."""
     case, f = state["case"], state["factors"]
     require(window.run==case and window.start==state["time_s"] and window.sub==1
-            and window.seconds_per_year==YEAR and window.epoch==0, "clock mismatch")
+            and window.seconds_per_year==YEAR and window.epoch==0
+            and window.source=="C3-Julian-365.25d", "clock mismatch")
     seconds = window.end-window.start
     dt = seconds/YEAR
     layers = [l.copy() for l in state["layers"]]
     end = len(layers)-1
     log = []
+    flags = set(state.get("flags", ()))
     geo = case in ("B05","B10") or case in C
 
     def move(tag,i,src,j,dst,amount):
@@ -166,9 +168,10 @@ def advance(state, window, reverse=False, ph=8.):
             move("river",0,e+".rock",0,"N.no3" if e=="N" else e,min(top[e+".rock"],dose))
         # One shared water-throughput cap for the entire hydrothermal packet.
         fluid = seconds*min(FLOW, HEAT/(c3.CP*(100-bottom["T"])))
-        for e,dst,load in (("Si","Si",.01),("Fe","Fe.II",1e-5),("S","S.sulfide",1e-5)):
+        for e,dst,load,capacity in (("Si","Si",.01,.01),("Fe","Fe.II",1e-5,1e-5),
+                                    ("S","S.sulfide",1e-5,1e-5)):
             request = load*dt*f["vent"]*(10 if case=="high_Si" and e=="Si" else 1)
-            move("vent",end,e+".vent",end,dst,min(bottom[e+".vent"],request,fluid*load))
+            move("vent",end,e+".vent",end,dst,min(bottom[e+".vent"],request,fluid*capacity))
         move("air",0,"O2.air",0,"O2.aq",min(top["O2.air"],.01*dt))
         for a,b,k in (("N.n2","N.dissolved",1e-6),("N.dissolved","N.n2",1e-4)):
             move("air",0,a,0,b,top[a]*fraction(k,dt))
@@ -177,7 +180,7 @@ def advance(state, window, reverse=False, ph=8.):
             cfg["rates"].update(vent_fe=0.,vent_s=0.)
             if i or case=="poor_N":
                 cfg["rates"].update(lightning=0.,photo=0.)
-            redox.step(l,l,dt,cfg,lambda a,b,n:move("redox",i,a,i,b,n))
+            flags.update(redox.step(l,l,dt,cfg,lambda a,b,n:move("redox",i,a,i,b,n)))
 
     def sediments():
         if not geo and case not in ("B08","B09"):
@@ -203,8 +206,8 @@ def advance(state, window, reverse=False, ph=8.):
             bed(rename.get(a,a),rename.get(d,d),q)
             local[a] -= q
             local[d] += q
-        minerals.step(local,dict(kg=100.,tempC=b["T"],pH=ph,dbar=b["bottom"],sp=35.,kgL=1.028),
-                      dt,cfg,transfer)
+        flags.update(minerals.step(local,dict(kg=100.,tempC=b["T"],pH=ph,dbar=b["bottom"],sp=35.,kgL=1.028),
+                      dt,cfg,transfer))
 
     ops = [physical,inputs,particles,sediments]
     for op in (reversed(ops) if reverse else ops):
@@ -212,7 +215,7 @@ def advance(state, window, reverse=False, ph=8.):
     before, after = totals(state["layers"]),totals(layers)
     for e,n in before.items():
         require(abs(after[e]-n)<=1e-10*max(1,n),window.start,e,"step closure")
-    return state | dict(layers=layers,time_s=window.end), log
+    return state | dict(layers=layers,time_s=window.end,flags=sorted(flags)), log
 
 
 def window(state, dt_s):
@@ -234,8 +237,8 @@ def integrate(name,years=100,sub=4,reverse=False,ph=8.,**scales):
 
 
 if __name__=="__main__":
-    with open("profiles.csv","w") as stream:
-        writer=csv.writer(stream,lineterminator="\n")
-        writer.writerow("model layer top_dbar bottom_dbar phosphateUmolKg silicateUmolKg".split())
-        for case in B:
-            writer.writerows(profile(integrate(case)))
+    # Standard output only. The preregistered profiles stay immutable.
+    writer=csv.writer(sys.stdout,lineterminator="\n")
+    writer.writerow("model layer top_dbar bottom_dbar phosphateUmolKg silicateUmolKg".split())
+    for case in B:
+        writer.writerows(profile(integrate(case)))

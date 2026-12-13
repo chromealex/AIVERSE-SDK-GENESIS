@@ -1,0 +1,4 @@
+section,expocode,rows,stations,covered,fraction,bottle,pressureFlag,chemicalFlags,datePosition,location,pressure,pair,nonnumeric,used,minLat,maxLat,minLon,maxLon,minDbar,maxDbar
+I07N,33RO20180423,3002,126,113,0.8968253968,266,0,548,0,0,0,0,0,2188,-30.0002,17.9958,51.429,69.4803,2.4,4404.4
+P18,33RO20161119,5099,212,211,0.9952830189,25,0,913,0,0,0,0,0,4161,-70.0012,22.8696,-110.0015,-94.9996,1.9,5365.5
+A13.5,33H320240201,2666,112,112,1,23,0,479,0,0,0,0,0,2164,-51.99986,1.33325,-3.00155,1.84134,1.81,4787.876

@@ -1,0 +1,5 @@
+parts,status,dt_s,molPerYr,accumulatedMol
+1,accepted,31557600,0.02,0.02
+4,accepted,7889400,0.02,0.02
+365,rejected,,,
+8766,accepted,3600,0.02,0.02

@@ -1,0 +1,8 @@
+factor1,scale1,factor2,scale2,maxP,maxSi
+area,0.5,runoff,0.5,0.0,0.0
+area,2.0,runoff,2.0,0.0,0.0
+rock,0.5,runoff,0.5,0.0,0.0
+rock,0.5,area,0.5,0.0,0.0
+rock,2.0,runoff,2.0,0.0,0.0
+rock,2.0,area,2.0,0.0,0.0
+oxygen,2.0,oxygen,0.5,0.0,0.0

@@ -1,0 +1,119 @@
+Z,symbol,dynamicScope,sdkEquationCount,evidenceStatus
+1,H,H2 equivalents,535,process control
+2,He,out of dynamic scenario,0,insufficient data reviewed
+3,Li,out of dynamic scenario,1,SDK thermodynamic entries only
+4,Be,out of dynamic scenario,5,SDK thermodynamic entries only
+5,B,out of dynamic scenario,12,external observations or experiments
+6,C,carbon,86,process control
+7,N,nitrogen,59,process control
+8,O,O2 equivalents,672,process control
+9,F,out of dynamic scenario,129,SDK thermodynamic entries only
+10,Ne,out of dynamic scenario,0,insufficient data reviewed
+11,Na,out of dynamic scenario,7,SDK thermodynamic entries only
+12,Mg,out of dynamic scenario,7,external observations or experiments
+13,Al,buffered surface,10,process control
+14,Si,silicate,3,process control
+15,P,phosphate,129,process control
+16,S,sulfur,104,process control
+17,Cl,out of dynamic scenario,144,SDK thermodynamic entries only
+18,Ar,out of dynamic scenario,0,insufficient data reviewed
+19,K,out of dynamic scenario,2,SDK thermodynamic entries only
+20,Ca,carbon ledger,9,external observations or experiments
+21,Sc,out of dynamic scenario,0,insufficient data reviewed
+22,Ti,out of dynamic scenario,0,insufficient data reviewed
+23,V,out of dynamic scenario,16,external observations or experiments
+24,Cr,out of dynamic scenario,24,SDK thermodynamic entries only
+25,Mn,out of dynamic scenario,11,external observations or experiments
+26,Fe,iron,22,process control
+27,Co,out of dynamic scenario,17,external observations or experiments
+28,Ni,out of dynamic scenario,10,external observations or experiments
+29,Cu,out of dynamic scenario,21,external observations or experiments
+30,Zn,out of dynamic scenario,25,external observations or experiments
+31,Ga,out of dynamic scenario,0,insufficient data reviewed
+32,Ge,out of dynamic scenario,0,insufficient data reviewed
+33,As,out of dynamic scenario,7,SDK thermodynamic entries only
+34,Se,out of dynamic scenario,10,external observations or experiments
+35,Br,out of dynamic scenario,31,SDK thermodynamic entries only
+36,Kr,out of dynamic scenario,0,insufficient data reviewed
+37,Rb,out of dynamic scenario,4,SDK thermodynamic entries only
+38,Sr,out of dynamic scenario,6,SDK thermodynamic entries only
+39,Y,out of dynamic scenario,20,SDK thermodynamic entries only
+40,Zr,out of dynamic scenario,16,SDK thermodynamic entries only
+41,Nb,out of dynamic scenario,0,insufficient data reviewed
+42,Mo,out of dynamic scenario,1,external observations or experiments
+43,Tc,out of dynamic scenario,5,SDK thermodynamic entries only
+44,Ru,out of dynamic scenario,20,SDK thermodynamic entries only
+45,Rh,out of dynamic scenario,0,insufficient data reviewed
+46,Pd,out of dynamic scenario,6,SDK thermodynamic entries only
+47,Ag,out of dynamic scenario,19,SDK thermodynamic entries only
+48,Cd,out of dynamic scenario,19,SDK thermodynamic entries only
+49,In,out of dynamic scenario,0,insufficient data reviewed
+50,Sn,out of dynamic scenario,13,SDK thermodynamic entries only
+51,Sb,out of dynamic scenario,10,SDK thermodynamic entries only
+52,Te,out of dynamic scenario,0,insufficient data reviewed
+53,I,out of dynamic scenario,22,external observations or experiments
+54,Xe,out of dynamic scenario,0,insufficient data reviewed
+55,Cs,out of dynamic scenario,3,SDK thermodynamic entries only
+56,Ba,out of dynamic scenario,5,SDK thermodynamic entries only
+57,La,out of dynamic scenario,25,SDK thermodynamic entries only
+58,Ce,out of dynamic scenario,29,SDK thermodynamic entries only
+59,Pr,out of dynamic scenario,23,SDK thermodynamic entries only
+60,Nd,out of dynamic scenario,24,SDK thermodynamic entries only
+61,Pm,out of dynamic scenario,16,SDK thermodynamic entries only
+62,Sm,out of dynamic scenario,23,SDK thermodynamic entries only
+63,Eu,out of dynamic scenario,40,SDK thermodynamic entries only
+64,Gd,out of dynamic scenario,23,SDK thermodynamic entries only
+65,Tb,out of dynamic scenario,23,SDK thermodynamic entries only
+66,Dy,out of dynamic scenario,23,SDK thermodynamic entries only
+67,Ho,out of dynamic scenario,23,SDK thermodynamic entries only
+68,Er,out of dynamic scenario,23,SDK thermodynamic entries only
+69,Tm,out of dynamic scenario,23,SDK thermodynamic entries only
+70,Yb,out of dynamic scenario,23,SDK thermodynamic entries only
+71,Lu,out of dynamic scenario,23,SDK thermodynamic entries only
+72,Hf,out of dynamic scenario,2,SDK thermodynamic entries only
+73,Ta,out of dynamic scenario,0,insufficient data reviewed
+74,W,out of dynamic scenario,0,external observations or experiments
+75,Re,out of dynamic scenario,0,insufficient data reviewed
+76,Os,out of dynamic scenario,0,insufficient data reviewed
+77,Ir,out of dynamic scenario,0,insufficient data reviewed
+78,Pt,out of dynamic scenario,0,insufficient data reviewed
+79,Au,out of dynamic scenario,0,insufficient data reviewed
+80,Hg,out of dynamic scenario,13,SDK thermodynamic entries only
+81,Tl,out of dynamic scenario,27,SDK thermodynamic entries only
+82,Pb,out of dynamic scenario,24,SDK thermodynamic entries only
+83,Bi,out of dynamic scenario,0,insufficient data reviewed
+84,Po,out of dynamic scenario,0,insufficient data reviewed
+85,At,out of dynamic scenario,0,insufficient data reviewed
+86,Rn,out of dynamic scenario,0,insufficient data reviewed
+87,Fr,out of dynamic scenario,0,insufficient data reviewed
+88,Ra,out of dynamic scenario,0,insufficient data reviewed
+89,Ac,out of dynamic scenario,0,insufficient data reviewed
+90,Th,out of dynamic scenario,25,SDK thermodynamic entries only
+91,Pa,out of dynamic scenario,0,insufficient data reviewed
+92,U,out of dynamic scenario,39,SDK thermodynamic entries only
+93,Np,out of dynamic scenario,40,SDK thermodynamic entries only
+94,Pu,out of dynamic scenario,30,SDK thermodynamic entries only
+95,Am,out of dynamic scenario,15,SDK thermodynamic entries only
+96,Cm,out of dynamic scenario,0,insufficient data reviewed
+97,Bk,out of dynamic scenario,0,insufficient data reviewed
+98,Cf,out of dynamic scenario,0,insufficient data reviewed
+99,Es,out of dynamic scenario,0,insufficient data reviewed
+100,Fm,out of dynamic scenario,0,insufficient data reviewed
+101,Md,out of dynamic scenario,0,insufficient data reviewed
+102,No,out of dynamic scenario,0,insufficient data reviewed
+103,Lr,out of dynamic scenario,0,insufficient data reviewed
+104,Rf,out of dynamic scenario,0,insufficient data reviewed
+105,Db,out of dynamic scenario,0,insufficient data reviewed
+106,Sg,out of dynamic scenario,0,insufficient data reviewed
+107,Bh,out of dynamic scenario,0,insufficient data reviewed
+108,Hs,out of dynamic scenario,0,insufficient data reviewed
+109,Mt,out of dynamic scenario,0,insufficient data reviewed
+110,Ds,out of dynamic scenario,0,insufficient data reviewed
+111,Rg,out of dynamic scenario,0,insufficient data reviewed
+112,Cn,out of dynamic scenario,0,insufficient data reviewed
+113,Nh,out of dynamic scenario,0,insufficient data reviewed
+114,Fl,out of dynamic scenario,0,insufficient data reviewed
+115,Mc,out of dynamic scenario,0,insufficient data reviewed
+116,Lv,out of dynamic scenario,0,insufficient data reviewed
+117,Ts,out of dynamic scenario,0,insufficient data reviewed
+118,Og,out of dynamic scenario,0,insufficient data reviewed
