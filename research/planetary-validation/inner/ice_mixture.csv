@@ -1,0 +1,8 @@
+system,point,temperature_K,pressure_Pa,NH3_mass_fraction,upper_branch_melting_fit_pressure_uncertainty_percent,source
+H2O,Ih-III-liquid,251.165,208566000,,3,ICE
+H2O,III-V-liquid,256.164,350100000,,3,ICE
+H2O,V-VI-liquid,273.31,632400000,,3,ICE
+H2O,VI-VII-liquid,355,2216000000,,7,ICE
+H2O-NH3,peritectic,176.16,101325,0.326,,AMM
+H2O-NH3,eutectic,176.95,180000000,0.286,,AMM
+H2O-salts-NH3,unknown composition,,,,,none

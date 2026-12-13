@@ -575,5 +575,23 @@
       "tests/check_coupled_ocean.py",
       "tests/check_frozen_protocol.py"
     ]
+  },
+  "coldOcean": {
+    "status": "prototype",
+    "acceptance": [
+      "Temperature and salinity limits, published reference checks",
+      "Keep phase, chemical work and gas budgets distinct",
+      "Region 47 paired histories in both numeric modes and schema 23 replay"
+    ],
+    "evidence": [
+      "docs/cold-ocean.md",
+      "docs/cold-ocean.csv",
+      "docs/cold-cohorts.csv",
+      "tests/ColdOcean.inc",
+      "tests/check_cold_ocean.py",
+      "tests/check_cold_cohorts.py",
+      "research/population-physics/HANDOFF.md",
+      "research/planetary-validation/HANDOFF.md"
+    ]
   }
 }

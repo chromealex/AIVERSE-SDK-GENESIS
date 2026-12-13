@@ -469,10 +469,12 @@ Value cycleReply(const Request& r) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        const bool diagnostic=method=="atmosphericColumn" || method=="marineAlkalinity" || method=="earthSeason";
-        if (!diagnostic && method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses" && method!="earthOcean" && method!="earthCoupled") return reply.fail("Unknown GENESIS method");
+        const bool diagnostic=method=="seaIceBrine" || method=="coldAlkalinity" || method=="openWaterCO2" ||
+                              method=="atmosphericColumn" || method=="marineAlkalinity" || method=="earthSeason";
+        if (!diagnostic && method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses" && method!="earthOcean" && method!="earthCoupled" && method!="earthColdOcean") return reply.fail("Unknown GENESIS method");
         try {
             if (diagnostic) return reply.ok(science::reply(method,args));
+            if (method=="earthColdOcean") return reply.ok(earthColdOceanReply(args));
             if (method=="earthCoupled") return reply.ok(earthCoupledReply(args));
             if (method=="earthOcean") return reply.ok(earthOceanReply(args));
             if (method=="earthProcesses") return reply.ok(earthProcessesReply(args));

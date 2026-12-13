@@ -1,8 +1,21 @@
 #pragma once
-#include "MarineCarbonate.h"
+#include "Seawater.h"
 #include <cmath>
 
 namespace aiverse::genesis {
+
+// Papadimitriou et al. (2018), table 3. Total hydrogen scale, mol/kg solution.
+// Caller restricts use to standard marine composition near the surface.
+namespace marine_detail {
+struct ColdPK { double first, second; };
+inline ColdPK coldConstants(double t,double s) {
+    const double r=std::sqrt(s), ln=std::log(t);
+    return {-176.48+6.14528*r-0.127714*s+7.396e-5*s*s
+                +(9914.37-622.886*r+29.714*s)/t+(26.05129-0.666812*r)*ln,
+            -323.52692+27.557655*r+0.154922*s-2.48396e-4*s*s
+                +(14763.287-1014.819*r-14.35223*s)/t+(50.385807-4.4630415*r)*ln};
+}
+} // namespace marine_detail
 
 struct MarineAlkalinity {
     bool valid=false;
@@ -15,16 +28,20 @@ struct MarineAlkalinity {
 // PSS-78 salinity, zero sea pressure. Standard seawater salts, no added nutrients.
 // Alkalinity in micromoles of charge per kilogram of solution. See research/alkalinity.
 inline MarineAlkalinity marineAlkalinity(double taUmolKg, double dicUmolKg,
-                                         double salinity, double temperatureC) {
+                                         double salinity, double temperatureC, bool cold=false) {
+    const bool subzero=cold && temperatureC<0;
     if (!(taUmolKg>=0 && taUmolKg<=10000 && dicUmolKg>=0 && dicUmolKg<=10000 &&
-          salinity>=5 && salinity<=40 && temperatureC>=0 && temperatureC<=39.85)) return {};
+          salinity>=(subzero?33:5) && salinity<=40 && temperatureC>=(subzero?-2:0) && temperatureC<=39.85)) return {};
     const int sm=int(std::round(1000*salinity));
     const int tm=273150+int(std::round(1000*temperatureC));
     const double s=sm/1000., t=tm/1000., r=std::sqrt(s), ln=std::log(t);
 
+    if (subzero && (temperatureC+273.15<planetary::ocean::freezingK(salinity,0) ||
+                    t<planetary::ocean::freezingK(s,0))) return {};
+
     // Reuse the SDK's Waters et al. (2014) and Millero (1995) SWS constants.
     const auto pk=marine_detail::constants(tm,sm,marine_detail::root(sm));
-    const double k1=std::pow(10.,-pk.first/1.e8), k2=std::pow(10.,-pk.second/1.e8);
+    double k1=std::pow(10.,-pk.first/1.e8), k2=std::pow(10.,-pk.second/1.e8);
     const double kw=std::pow(10.,-pk.water/1.e8);
 
     // Dickson (1990) bisulfate, Dickson & Riley (1979) HF on the free scale.
@@ -38,6 +55,14 @@ inline MarineAlkalinity marineAlkalinity(double taUmolKg, double dicUmolKg,
     const double sulfate=0.14*chlorinity/96.062, fluoride=0.000067*chlorinity/18.998;
     const double totalFactor=1+sulfate/ks;
     const double swsFactor=totalFactor+fluoride/kf;
+
+    if (subzero) {
+        // Only carbonate K1/K2 are replaced. Ancillary constants below 0 C
+        // remain estimates. Convert total-scale K to SWS before speciation.
+        const auto pkCold=marine_detail::coldConstants(t,s);
+        k1=std::pow(10.,-pkCold.first)*swsFactor/totalFactor;
+        k2=std::pow(10.,-pkCold.second)*swsFactor/totalFactor;
+    }
 
     // Lee et al. (2010) total boron and Dickson (1990) KB on the total scale.
     const double boron=432.6*s/35;

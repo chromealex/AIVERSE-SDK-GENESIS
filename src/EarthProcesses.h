@@ -31,6 +31,8 @@ struct EarthProcesses {
 
 inline void validateProcesses(const ProcessInputs& q) {
     validateOcean(q.ocean,q.sourceRegion);
+    if (q.ocean.coldWork && !q.workLimitEnabled)
+        throw std::invalid_argument("Cold work requires work limits");
     if (q.ocean.extendedAlkalinity && !q.carbonateEnabled)
         throw std::invalid_argument("Extended alkalinity requires carbonate chemistry");
     if (q.ocean.marine && !q.processes) throw std::invalid_argument("Marine chemistry requires processes");
@@ -145,7 +147,8 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
             if (previous!=a.remainingC[k]) {
                 previous=a.remainingC[k];
                 aq=localCarbonate(previous,volume[k],q.alkalinityMicroEqL,temperature[k],
-                                  o.marine && k>=32 ? o.salinityMilli : 0,q.carbonateEnabled,o.extendedAlkalinity);
+                                  o.marine && k>=32 ? o.salinityMilli : 0,q.carbonateEnabled,o.extendedAlkalinity,
+                                  o.coldChemistry && k>=32);
             }
             if (sub==1) {
                 if (site==k) a.sourceSolution=aq;
@@ -160,12 +163,17 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
             }
             if (!aq.valid || !aq.co2Mmol || !a.capacity[k]) break;
             auto work=chemicalWorkLimit(temperature[k],climate.pressurePa,aq.co2Mmol,
-                                        a.remainingH2[k],methane[k]+a.methaneC[k],activity,background[k]);
+                                        a.remainingH2[k],methane[k]+a.methaneC[k],activity,background[k],
+                                        k>=32 && o.coldWork);
             if (!q.workLimitEnabled) {
                 work.carbonJ=80;
                 work.methaneJ=131;
             }
             if (sub==1 && site==k) a.sourceWork=work;
+            // A cold speciation-only control must leave the shared fixation
+            // remainder untouched when neither reaction can perform work.
+            if (k>=32 && o.coldChemistry && temperature[k]<273150 &&
+                !work.carbonJ && !work.methaneJ) break;
             // Rate bound on free C and a separate, finite throughput. The
             // substep cannot reuse previously spent hydrogen or capacity.
             const auto quantity=1LL*aq.co2Mmol*q.conversionPermille+rateCarry;

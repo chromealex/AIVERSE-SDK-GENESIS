@@ -18,7 +18,7 @@ namespace chemical_work_detail {
 struct Knot { int milliK, value; };
 
 // Linear interpolation rounded up. Only water below 280 K uses the first
-// segment's extension. The caller limits the range to 273.16 .. 400 K.
+// segment's extension. The caller limits the range to 271.15 .. 400 K in cold mode.
 template<std::size_t N>
 inline int interpolate(const Knot (&points)[N],int t) {
     std::size_t i=1;
@@ -49,7 +49,7 @@ inline std::int64_t logNano(int n) {
 // GPU-TWIN: exempt — two scalar work ceilings for an offline box, no spatial solver.
 inline ChemicalWork chemicalWorkLimit(int temperatureMilliK,int pressurePa,int co2Mmol,
                                       int h2Mmol,int ch4Mmol,int waterActivityPermille,
-                                      int inertMmol=1000000) {
+                                      int inertMmol=1000000,bool coldLiquid=false) {
     using namespace chemical_work_detail;
     const int t=temperatureMilliK;
     if (t<1 || t>1200000 || pressurePa<0 || pressurePa>10000000 ||
@@ -57,11 +57,14 @@ inline ChemicalWork chemicalWorkLimit(int temperatureMilliK,int pressurePa,int c
         throw std::invalid_argument("Invalid chemical work state");
     for (int n:{co2Mmol,h2Mmol,ch4Mmol})
         if (n<0 || n>3000000) throw std::invalid_argument("Invalid chemical work inventory");
-    if (t<273160 || t>400000 || !waterActivityPermille || !co2Mmol || h2Mmol<2) return {};
+    if (t<(coldLiquid?271150:273160) || t>400000 || !waterActivityPermille || !co2Mmol || h2Mmol<2) return {};
 
     // Pure-water saturation pressure (Pa), IAPWS auxiliary equation,
     // rounded upward at the knots. See docs/chemical-work.md.
+    // Sub-triple-point knots follow Murphy & Koop (2005), eq. 10 for
+    // liquid water. The JANAF liquid standard state below 280 K is estimated.
     constexpr Knot saturation[]={
+        {271150,528},{271650,548},{272150,569},{272650,590},
         {273160,612},{275000,699},{280000,992},{285000,1389},{290000,1920},
         {295000,2622},{298150,3170},{300000,3537},{305000,4720},{310000,6232},
         {315000,8146},{320000,10547},{325000,13533},{330000,17214},{335000,21719},

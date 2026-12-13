@@ -1,5 +1,6 @@
 #pragma once
 #include "ChemicalWork.h"
+#include "Seawater.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -28,17 +29,41 @@ inline int solubility(int milliK,int salinityMilli) {
 }
 } // namespace air_sea_detail
 
+struct OpenWaterCO2 {
+    bool valid=false;
+    double schmidt=0, kCmHour=0, k0MolLAtm=0, fluxMmolM2Day=0;
+};
+
+// GPU-TWIN: exempt — isolated wind/flux diagnostic at SP=35.
+// Wanninkhof (2014), 10 m RMS wind. Positive = atmosphere to water.
+// Restricted to the cold end of Weiss table II. No ice cover or step duration inferred.
+inline OpenWaterCO2 openWaterCO2(double t,double rmsWind,double deltaFugacityUatm) {
+    if (!(t>=-1 && t<=0 && rmsWind>=4 && rmsWind<=15 && std::isfinite(deltaFugacityUatm))) return {};
+    const double sc=2116.8+t*(-136.25+t*(4.7353+t*(-.092307+t*.0007555)));
+    const double k=.251*rmsWind*rmsWind*std::sqrt(660./sc);
+    const double k0=air_sea_detail::solubility(273150+int(std::lround(1000*t)),35000)/1.e9;
+    const double flux=.24*k*k0*deltaFugacityUatm;
+    if (!std::isfinite(flux)) return {};
+    return {true,sc,k,k0,flux};
+}
+
 // GPU-TWIN: exempt — one scalar equilibrium bracket for a finite offline box.
 inline AirSeaCarbon airSeaCarbon(int temperatureMilliK,int pressurePa,int salinityMilli,
                                  int volumeL,int airMmol,int freeMmol,int exchangePermille,
-                                 int inertMmol=1000000) {
+                                 int inertMmol=1000000,int coldExchange=0) {
     constexpr int limit=3000000;
-    if (temperatureMilliK<1 || temperatureMilliK>1200000 || pressurePa<0 || pressurePa>10000000 ||
+    if (coldExchange<0 || coldExchange>2 || temperatureMilliK<1 || temperatureMilliK>1200000 || pressurePa<0 || pressurePa>10000000 ||
         salinityMilli<0 || salinityMilli>40000 || volumeL<1000 || volumeL>100000000 ||
         airMmol<0 || airMmol>limit || freeMmol<0 || freeMmol>limit ||
         exchangePermille<0 || exchangePermille>1000 || inertMmol<1 || inertMmol>1000000)
         throw std::invalid_argument("Invalid air-sea carbon state");
-    if (temperatureMilliK<273150 || temperatureMilliK>313150 || !pressurePa) return {};
+    if (temperatureMilliK>313150 || !pressurePa) return {};
+    // Weiss table II includes -1 C. Mode 2 explicitly extrapolates the
+    // equation further, down to the liquid limit or -2 C, whichever is warmer.
+    if (temperatureMilliK<273150 &&
+        (!coldExchange || salinityMilli<33000 || pressurePa<612 ||
+         temperatureMilliK<(coldExchange==1?272150:271150) ||
+         temperatureMilliK/1000.<planetary::ocean::freezingK(salinityMilli/1000.,0))) return {};
 
     AirSeaCarbon result;
     result.valid=1;

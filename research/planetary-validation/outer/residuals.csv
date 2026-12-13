@@ -1,0 +1,4 @@
+sample,sdk_K,sdk_minus_reference_K,inside_published
+Voyager1_ingress,165.15,-5.15,0
+Voyager1_egress,165.15,-2.15,1
+Galileo_control,165.15,-0.95,0

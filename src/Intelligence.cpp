@@ -323,6 +323,13 @@ EarthInputs complexEarth() {
     return x;
 }
 
+EarthInputs coldOceanEarth() {
+    auto x=coupledOceanEarth();
+    auto& o=x.history.process.ocean;
+    o.coldChemistry=o.coldWork=o.coldExchange=1;
+    return x;
+}
+
 EarthInputs coupledOceanEarth() {
     auto x=oceanEarth();
     x.history.process.ocean.salineFreezing=x.history.process.ocean.extendedAlkalinity=1;

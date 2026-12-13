@@ -1,0 +1,6 @@
+name,GM_km3s2,GM_u_km3s2,GM_source,depth_lo_km,depth_hi_km,depth_meaning,depth_source,extra_P_Pa,extra_P_u_Pa,extra_P_source
+Europa,3202.71210,0.00181,MOON,19,39,conductive inversion 29±10 km,outer/E1,,,
+Enceladus,7.21037,0.00009,MOON,16,23,north shell scenario envelope,outer/C2,,,
+Ganymede,9887.83275,0.00247,MOON,150,250,model ocean depth,outer/G1,,,
+Titan,8978.13710,0.00025,MOON,,,,,146700,100,outer/T2
+Triton,1428.49546,0.61603,MOON,,,,,1.454,0.047,outer/R3

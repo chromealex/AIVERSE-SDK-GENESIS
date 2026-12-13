@@ -1,5 +1,6 @@
 #pragma once
 #include "AtmosphericColumn.h"
+#include "AirSeaCarbon.h"
 #include "MarineAlkalinity.h"
 #include "SeasonalClimate.h"
 #include "engine/platform/PluginJson.h"
@@ -75,12 +76,34 @@ inline Value describe(const AtmosphericColumn& c) {
     return out;
 }
 
-inline Value chemistry(const Value& obj) {
-    fields(obj,{"taUmolKg","dicUmolKg","salinity","temperatureC"});
-    const auto v=marineAlkalinity(value(obj,"taUmolKg"),value(obj,"dicUmolKg"),
-                                  value(obj,"salinity"),value(obj,"temperatureC"));
+inline Value brine(const Value& obj) {
+    fields(obj,{"salinity","temperatureC"});
+    const auto v=planetary::ocean::seaIceBrine(value(obj,"salinity"),value(obj,"temperatureC"));
     auto out=Value::object();
     out.set("valid",Value::boolean_(v.valid));
+    if (v.valid) out.set("salinityGKg",real(v.salinityGKg)).set("brineKg",real(v.brineKg))
+        .set("iceKg",real(v.iceKg)).set("saltKg",real(v.saltKg))
+        .set("liquidWaterKg",real(v.liquidWaterKg)).set("latentJ",real(v.latentJ));
+    return out;
+}
+
+inline Value windFlux(const Value& obj) {
+    fields(obj,{"temperatureC","rmsWind10MS","airMinusWaterUatm"});
+    const auto v=openWaterCO2(value(obj,"temperatureC"),value(obj,"rmsWind10MS"),value(obj,"airMinusWaterUatm"));
+    auto out=Value::object();
+    out.set("valid",Value::boolean_(v.valid)).set("salinity",real(35));
+    if (v.valid) out.set("schmidt",real(v.schmidt)).set("kCmHour",real(v.kCmHour))
+        .set("k0MolLAtm",real(v.k0MolLAtm)).set("fluxMmolM2Day",real(v.fluxMmolM2Day));
+    return out;
+}
+
+inline Value chemistry(const Value& obj,bool cold=false) {
+    fields(obj,{"taUmolKg","dicUmolKg","salinity","temperatureC"});
+    const auto v=marineAlkalinity(value(obj,"taUmolKg"),value(obj,"dicUmolKg"),
+                                  value(obj,"salinity"),value(obj,"temperatureC"),cold);
+    auto out=Value::object();
+    out.set("valid",Value::boolean_(v.valid));
+    if (cold) out.set("ancillaryExtrapolation",Value::boolean_(v.valid && value(obj,"temperatureC")<0));
     if (v.valid) {
         out.set("phTotal",real(v.phTotal)).set("phSws",real(v.phSws))
            .set("borateUmolKg",real(v.borateUmolKg)).set("residualUmolKg",real(v.residualUmolKg))
@@ -156,8 +179,12 @@ inline std::string reply(const std::string& method,const std::string& args) {
     if (args.size()>8192 || !plugins::json::parse(args,obj))
         throw std::invalid_argument("Expected JSON up to 8192 bytes");
     auto result=method=="atmosphericColumn" ? describe(column(obj)) :
+                method=="seaIceBrine" ? brine(obj) :
+                method=="openWaterCO2" ? windFlux(obj) :
+                method=="coldAlkalinity" ? chemistry(obj,true) :
                 method=="marineAlkalinity" ? chemistry(obj) : seasonal(obj);
-    result.set("schema",Value::number(22)).set("experiment",Value::string(method));
+    const bool cold=method=="coldAlkalinity" || method=="seaIceBrine" || method=="openWaterCO2";
+    result.set("schema",Value::number(cold?24:22)).set("experiment",Value::string(method));
     return plugins::json::dump(result);
 }
 } // namespace aiverse::genesis::science

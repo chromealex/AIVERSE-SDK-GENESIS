@@ -51,11 +51,13 @@ def _interfaces(row, cfg, area, before):
         t = regional["oceanMilliK"][k-32]
         wet = area[k] and regional["oceanLiquidPermille"][k-32] and sea["activity"][k]
         resolved = bool(wet and volume[k] >= 1000)
+        chem_min = 271150 if cfg.get("coldChemistry") else 273150
+        gas_min = (273150, 272150, 271150)[cfg.get("coldExchange", 0)]
         if cfg["carbonateEnabled"]:
-            resolved &= before[k] <= 10*volume[k] and 273150 <= t <= (313000 if salinity else 323150)
+            resolved &= before[k] <= 10*volume[k] and chem_min <= t <= (313000 if salinity else 323150)
         elif resolved:
             assert free == before[k], (tick, k, "CO2 without speciation")
-        valid = resolved and 273150 <= t <= 313150 and pressure > 0
+        valid = resolved and gas_min <= t <= 313150 and pressure > 0
         assert sea["valid"][k] == valid, (tick, k, "exchange domain")
         if not resolved:
             assert not free

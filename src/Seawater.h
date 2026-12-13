@@ -31,6 +31,22 @@ inline double freezingK(double sp, double seaDbar) {
     return 273.15 + (1 - 0.00025) * t68;
 }
 
+struct SeaIceBrine {
+    bool valid=false;
+    double salinityGKg=0, brineKg=0, iceKg=0, saltKg=0, liquidWaterKg=0, latentJ=0;
+};
+
+// GPU-TWIN: exempt — closed 1 kg diagnostic at zero sea pressure.
+// POLY3 (Vancoppenolle et al. 2019, eq. 10), standard composition.
+// Stop before possible ikaite precipitation. No drainage or heat feedback.
+inline SeaIceBrine seaIceBrine(double sp,double t) {
+    const double bulk=sp*35.16504/35;
+    if (!(sp>=4 && bulk<=40 && t> -4.9 && t<=0)) return {};
+    const double s=std::max(bulk,-t*(18.7+t*(.519+.00535*t)));
+    const double liquid=bulk/s, ice=1-liquid, salt=bulk/1000;
+    return {true,s,liquid,ice,salt,liquid-salt,329928.5*ice};
+}
+
 // Potential temperature referred to 1 atm on IPTS-68, not in-situ temperature.
 // Reuse the SDK's EOS-80 density polynomial and fixed-point salinity root.
 struct Parcel {
