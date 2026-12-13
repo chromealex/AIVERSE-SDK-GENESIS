@@ -1,0 +1,27 @@
+journal.jsonl.gz: OK
+series.csv: OK
+first.jsonl: OK
+sample.jsonl: OK
+boundaries.txt: OK
+plateau.csv: OK
+verified owner hashes 20
+1/6 Test #1: plugin_0 .........................   Passed    1.76 sec
+2/6 Test #4: plugin_1 .........................   Passed    1.81 sec
+3/6 Test #2: boundaries_0 .....................   Passed    0.06 sec
+4/6 Test #5: boundaries_1 .....................   Passed    0.06 sec
+5/6 Test #6: core20_1 .........................   Passed    0.06 sec
+6/6 Test #3: core20_0 .........................   Passed    0.08 sec
+100% tests passed, 0 tests failed out of 6
+verified 32
+verified 112
+verified 116
+verified 32
+verified 112
+verified 116
+verified 116 18944 windows
+verified plateau 4
+MOL1 34 states, 16 transfers, strict rejection, separate column and digital readers OK
+Core20 packaged plugin, rollback and restart OK
+MOL1 34 states, 16 transfers, strict rejection, separate column and digital readers OK
+Core20 packaged plugin, rollback and restart OK
+Verified core20/1 M19 replay, budgets, checkpoint, diagnostic and plateau.

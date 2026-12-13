@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Core 2.0 · 有限の資源を使うデジタル個体群の任意実験](docs/core20/CONTRACT.md)**
+
 **[地球でのモデル検証と化学元素](docs/earth.md)** · **[惑星の進化と地球の対照実験](docs/planet-history.md)**
 
 **[惑星と生命の共進化 · 初期の O₂ はゼロ](docs/coevolution.md)**

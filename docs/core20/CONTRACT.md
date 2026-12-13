@@ -74,3 +74,5 @@ chemical_J, heat_J, spill_J, maxDepth, liveDepth, coexist. Поля совпад
 coexist,extinct. liveDepth=-1 при пустоте. Основатели глубины 0.
 Пробелы и порядок ключей не значимы. Граница теста M19 — v19p00 full
 96 окон с явными исходными запасами, обе сетки и оба режима.
+
+[Команды пакета, поток, восстановление и границы](../../research/core20-integration/README.md)

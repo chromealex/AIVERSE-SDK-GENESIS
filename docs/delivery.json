@@ -627,7 +627,7 @@
     ]
   },
   "core20": {
-    "status": "planned",
+    "status": "prototype",
     "acceptance": [
       "M19 stream parity in both numeric modes",
       "One atomic ECS step, conserved stocks, rollback and checkpoint replay",
@@ -636,7 +636,10 @@
     "evidence": [
       "docs/core20/CONTRACT.md",
       "research/core20-integration/PROTOCOL.md",
-      "research/core20-integration/LONG.md"
+      "research/core20-integration/LONG.md",
+      "research/core20-integration/REPORT.md",
+      "research/core20-integration/results/series.csv",
+      "research/core20-integration/verify.sh"
     ]
   }
 }

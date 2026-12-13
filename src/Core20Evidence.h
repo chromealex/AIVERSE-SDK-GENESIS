@@ -68,7 +68,7 @@ public:
         check(c.deaths <= r.living && c.births <= max - r.births);
         check(c.active <= c.living && c.births <= c.living &&
               c.living - c.births == r.living - c.deaths);
-        check(!c.births || r.living);
+        check(!c.births || r.living > c.deaths);
         check(bool(c.verifiedLiveDepth) == bool(c.living));
         const auto depth = c.verifiedLiveDepth.value_or(0);
         const auto previous = r.liveDepth.value_or(0);

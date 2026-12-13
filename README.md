@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Core 2.0 · Optional digital population experiment with finite resources](docs/core20/CONTRACT.md)**
+
 **[Earth benchmarks and chemical elements](docs/earth.md)** · **[Planetary evolution and Earth controls](docs/planet-history.md)**
 
 **[Planet and life evolving together · zero initial O₂](docs/coevolution.md)**

@@ -1,0 +1,4 @@
+{"calls": 1, "code": 0, "scope": "fixtures", "status": "ok"}
+quick 1 1 windows per mode
+nightly-status 10 8673 windows per mode
+workers 384 d8d2f48fe7d62bdcb5436869c41e463e65091911e3faf57555a40b0ffbf79751 0.4446 0.3644

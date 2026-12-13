@@ -16,18 +16,7 @@
 // GPU-TWIN: exempt — bounded serial admission, owner dispatch and commit barrier.
 namespace aiverse::genesis::core20 {
 inline void validateInput(const Config& c) {
-    constexpr std::string_view modes[]{"full","no_exchange","no_recycle","no_rest","no_change",
-        "reverse","flat","base","no_light","no_chemical","zero"};
-    const auto& id=c.pairId;
-    if (id.size()!=6 || !id.starts_with("v19p") || id[4]<'0' || id[4]>'1' ||
-        id[5]<'0' || id[5]>'9' || (id[4]=='1' && id[5]>'5') ||
-        std::find(std::begin(modes),std::end(modes),c.variant)==std::end(modes) ||
-        c.capacity<2 || c.capacity>128 || c.windows<1 || c.windows>16384 ||
-        c.capacity*c.windows>1048576 || (c.step_s!=900 && c.step_s!=450) ||
-        c.solar_J<0 || c.solar_J>1000000000 || c.chemical_J<0 || c.chemical_J>1000000000 ||
-        ((c.variant=="zero" || c.variant=="no_light") && c.solar_J) ||
-        ((c.variant=="zero" || c.variant=="no_chemical" || c.variant=="base") && c.chemical_J))
-        throw std::invalid_argument("Core20 invalid config or disabled source");
+    checkpoint_detail::validateConfig(c);
     population::checkCapacity(c);
 }
 

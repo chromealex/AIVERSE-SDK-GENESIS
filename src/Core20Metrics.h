@@ -2,7 +2,7 @@
 #include "Core20Types.h"
 #include <bit>
 #include <limits>
-#include <span>
+#include "engine/core/Archive.h"
 #include <utility>
 
 // GPU-TWIN: exempt — post-commit scalar telemetry and journal I/O, no simulation.
@@ -57,9 +57,10 @@ class Stream {
     }
 
 public:
+    using Digest = std::array<std::uint8_t,32>;
     explicit Stream(const Config& config,I interval=16) : config_(config), interval_(interval) {
-        detail::check(config.capacity>=2 && config.windows>0 && interval>0 &&
-            config.windows<=(std::numeric_limits<I>::max()-2)/config.capacity &&
+        detail::check(config.capacity>=2 && config.capacity<=128 && interval>0 &&
+            config.windows>0 && config.windows<=16384 && config.windows*config.capacity<=1048576 &&
             (config.step_s==900 || config.step_s==450) && !config.pairId.empty());
         live_={{0,-1,0,0,-1,0,false},{1,-1,1,0,-1,0,false}};
         lots_.assign(static_cast<std::size_t>(config.capacity),-1);
@@ -76,6 +77,26 @@ public:
     std::size_t retainedBytes() const noexcept {
         return sizeof(*this)+live_.capacity()*sizeof(detail::Member)+lots_.capacity()*sizeof(I)
             +config_.pairId.capacity()+config_.variant.capacity();
+    }
+
+    // Persist observer state only. The caller retains the digest beside the C17 cursor.
+    std::string save() const {
+        auto copy=*this;
+        std::string bytes;
+        Archive ar(&bytes);
+        copy.fields(ar);
+        detail::check(ar.ok());
+        return bytes;
+    }
+    static Stream resume(const Config& cfg,I interval,I cursor,const std::string& bytes,
+                         const Digest& trusted) {
+        detail::check(hash(bytes)==trusted);
+        Stream result(cfg,interval);
+        Archive ar(bytes);
+        result.fields(ar);
+        detail::check(ar.ok() && ar.remaining()==0 && cursor>=0 && cursor<=cfg.windows &&
+                      result.summary_.windows==cursor && result.save()==bytes);
+        return result;
     }
 
     // Call once after C17 commit. The input state is the closing state.
@@ -193,6 +214,54 @@ public:
         lots_.swap(lots);
         summary_=s;
         return s;
+    }
+
+private:
+    void fields(Archive& ar) {
+        std::uint32_t tag=0x314d3143;
+        auto pair=config_.pairId, variant=config_.variant;
+        I capacity=config_.capacity, horizon=config_.windows, step=config_.step_s;
+        I solar=config_.solar_J, chemical=config_.chemical_J, interval=interval_;
+        ar(tag,pair,variant,capacity,horizon,step,solar,chemical,interval);
+        detail::check(ar.ok() && tag==0x314d3143 && pair==config_.pairId && variant==config_.variant &&
+            capacity==config_.capacity && horizon==config_.windows && step==config_.step_s &&
+            solar==config_.solar_J && chemical==config_.chemical_J && interval==interval_);
+        auto& s=summary_;
+        ar(s.windows,s.events,s.births,s.deaths,s.transitions,s.rejected,s.maxDepth,s.liveDepth,
+           s.alive,s.sleeping,s.extinctAt,s.reachedAt,s.releases,s.reuses,s.coexist,s.strategyCount,
+           s.strategyCoexist,s.intervalBegin,s.intervalBirths,s.intervalDeaths,s.intervalEvents);
+        detail::check(ar.ok() && s.alive>=0 && s.alive<=capacity && s.births>=0 && s.deaths>=0 &&
+                      s.deaths<=detail::add(2,s.births) && s.alive==2+s.births-s.deaths &&
+                      s.maxDepth>=0 && s.maxDepth<=s.windows);
+        live_.resize(static_cast<std::size_t>(s.alive));
+        I last=-1,highest=-1,sleeping=0;
+        unsigned strategies=0;
+        for (auto& m:live_) {
+            std::uint8_t code=static_cast<std::uint8_t>(m.strategy);
+            ar(m.id,m.parent,m.founder,m.depth,m.born,code,m.sleep);
+            detail::check(ar.ok() && m.id>last && m.depth>=0 && m.depth<=s.maxDepth &&
+                          (m.founder==0 || m.founder==1) && code<4 && m.born<s.windows);
+            m.strategy=code;
+            last=m.id;
+            highest=std::max(highest,m.depth);
+            sleeping+=m.sleep;
+            strategies|=1u<<code;
+        }
+        detail::check(s.liveDepth==highest && s.sleeping==sleeping &&
+                      s.strategyCount==std::popcount(strategies));
+        std::vector<bool> seen(live_.size());
+        I bound=0;
+        for (auto& a:lots_) {
+            ar(a);
+            detail::check(ar.ok() && a>=-3);
+            if (a>=0) {
+                auto k=position(a);
+                detail::check(!seen[k]);
+                seen[k]=true;
+                ++bound;
+            }
+        }
+        detail::check(bound==s.alive);
     }
 };
 

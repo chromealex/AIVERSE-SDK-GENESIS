@@ -37,6 +37,11 @@ static void digital() {
         tracker.append(evidence::project(after,receipt));
         const auto m=metrics.observe(after,receipt);
         check(m.maxDepth==after.maxDepth && m.coexist==after.coexist && m.births==after.births);
+        if (after.index==8) {
+            const auto payload=metrics.save();
+            metrics=metrics::Stream::resume(c,16,8,payload,hash(payload));
+            check(metrics.summary()==m);
+        }
         if (auto row=report::closed(metrics)) {
             ++intervals;
             check(row->alive==I(after.nodes.size()) && row->historyDepth==after.maxDepth);

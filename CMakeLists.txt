@@ -83,5 +83,8 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(boundaries_${mode} PRIVATE genesis_package${mode})
   add_dependencies(check${mode} core20_${mode} boundaries_${mode})
   add_test(NAME boundaries_${mode} COMMAND boundaries_${mode})
+  # Relink test hosts when package metadata changes, even for header-only additions.
+  set_property(TARGET check${mode} core20_${mode} boundaries_${mode} APPEND PROPERTY
+      LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json")
   add_test(NAME core20_${mode} COMMAND core20_${mode})
 endforeach()

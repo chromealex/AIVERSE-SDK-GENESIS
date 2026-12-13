@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Core 2.0 · 한정된 자원을 사용하는 디지털 개체군 실험 옵션](docs/core20/CONTRACT.md)**
+
 **[지구 환경에서의 모델 검증과 화학 원소](docs/earth.md)** · **[행성의 진화와 지구 대조 실험](docs/planet-history.md)**
 
 **[행성과 생명의 공진화 · 초기 O₂ 없음](docs/coevolution.md)**

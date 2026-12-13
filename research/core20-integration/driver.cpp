@@ -61,6 +61,10 @@ static void test() {
     };
     for (I i=0;i<8;++i) commit(w,id,i,encode);
     auto bytes=checkpoint::save(w.get<State>(id));
+    const auto trusted=hash(bytes);
+    reject([&]{ checkpoint::restoreChecked(bytes,Config{},9,trusted); });
+    reject([&]{ checkpoint::restoreChecked(bytes,Config{},8,hash("wrong")); });
+    reject([&]{ Step pending; checkpoint::saveBarrier(w.get<State>(id),&pending); });
     auto damaged=bytes;
     damaged[damaged.size()/2]^=1;
     reject([&]{checkpoint::restore(damaged);});
@@ -70,7 +74,7 @@ static void test() {
     });});
     World fresh;
     auto restored=fresh.create();
-    fresh.add<State>(restored,checkpoint::restore(bytes));
+    fresh.add<State>(restored,checkpoint::restoreChecked(bytes,Config{},8,trusted));
     for (I i=8;i<96;++i)
         require(commit(w,id,i,encode)==commit(fresh,restored,i,encode));
     require(checkpoint::save(w.get<State>(id))==checkpoint::save(fresh.get<State>(restored)));

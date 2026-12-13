@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Core 2.0 · 资源有限的数字种群可选实验](docs/core20/CONTRACT.md)**
+
 **[地球模型验证与化学元素](docs/earth.md)** · **[行星演化与地球对照实验](docs/planet-history.md)**
 
 **[行星与生命的共同演化 · 初始 O₂ 为零](docs/coevolution.md)**

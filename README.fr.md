@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Core 2.0 · Expérience facultative sur une population numérique aux ressources limitées](docs/core20/CONTRACT.md)**
+
 **[Validation du modèle sur Terre et éléments chimiques](docs/earth.md)** · **[Évolution planétaire et expériences de contrôle sur Terre](docs/planet-history.md)**
 
 **[Évolution conjointe de la planète et de la vie · départ sans O₂](docs/coevolution.md)**

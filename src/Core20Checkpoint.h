@@ -4,8 +4,8 @@
 #include <charconv>
 #include "engine/data/Sha256.h"
 #include <array>
+#include <iterator>
 #include <cstdint>
-#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -23,17 +23,10 @@ inline void require(bool ok, const char* reason) {
     if (!ok) throw std::invalid_argument(reason);
 }
 
-// Model seconds only. No epoch or mapping to biological generations.
-inline std::uint64_t boundary(std::uint64_t index, std::uint64_t width) {
-    require(width && index <= std::numeric_limits<std::uint64_t>::max()/width,
-            "Core20 time overflow");
-    return index*width;
-}
-
 inline void text(Archive& ar, std::string& value) {
-    if (ar.writing()) require(value.size() <= UINT32_MAX, "Core20 string size");
+    if (ar.writing()) require(value.size() <= 256, "Core20 string size");
     const auto n = ar.count(value.size());
-    require(ar.ok() && (ar.writing() || n<=ar.remaining()), "Core20 truncated text");
+    require(ar.ok() && n<=256 && (ar.writing() || n<=ar.remaining()), "Core20 truncated text");
     if (!ar.writing()) value.resize(n);
     ar.block(value.data(), n);
 }
@@ -52,21 +45,25 @@ void records(Archive& ar, std::vector<T>& values, std::size_t limit,
         require(ar.ok(), "Core20 truncated record");
     }
 }
-} // namespace aiverse::genesis::core20::checkpoint_detail
 
-namespace aiverse::genesis::core20::checkpoint_detail {
-inline constexpr I maxI = std::numeric_limits<I>::max();
 inline constexpr std::uint32_t magic = 0x50433247; // G2CP
 inline constexpr std::uint32_t version = 1; // core20/1, M19/1 counter-based streams
 
 inline void validateConfig(const Config& c) {
-    require(!c.pairId.empty() && !c.variant.empty() &&
-            c.pairId.find('/')==std::string::npos && c.variant.find('/')==std::string::npos,
+    constexpr std::string_view variants[]={"full","no_exchange","no_recycle","no_rest",
+        "no_change","reverse","flat","base","no_light","no_chemical","zero"};
+    const auto& id=c.pairId;
+    require(id.size()==6 && id.starts_with("v19p") && (id[4]=='0'||id[4]=='1') &&
+            id[5]>='0' && id[5]<=(id[4]=='0'?'9':'5') &&
+            std::find(std::begin(variants),std::end(variants),c.variant)!=std::end(variants),
             "Core20 run identity");
-    require(c.capacity>=2 && c.capacity<=UINT32_MAX && c.windows>0 &&
-            c.windows<=maxI/900 && c.windows<=(maxI-2)/c.capacity &&
+    require((c.solar_J==0 || (c.variant!="zero" && c.variant!="no_light")) &&
+            (c.chemical_J==0 || (c.variant!="zero" && c.variant!="no_chemical" &&
+             c.variant!="base")), "Core20 disabled source");
+    require(c.capacity>=2 && c.capacity<=128 && c.windows>0 &&
+            c.windows<=16384 && c.capacity*c.windows<=1048576 &&
             (c.step_s==450 || c.step_s==900), "Core20 horizon");
-    require(c.solar_J>=0 && c.chemical_J>=0 && c.solar_J<=maxI-100-c.chemical_J,
+    require(c.solar_J>=0 && c.chemical_J>=0 && c.solar_J<=1000000000 && c.chemical_J<=1000000000,
             "Core20 budget");
 }
 
@@ -99,7 +96,9 @@ inline void validate(const State& s) {
         } else {
             require(n.born>=0 && n.born<s.index && n.born==(n.id-2)/c.capacity &&
                     n.parent>=0 && n.parent<2+c.capacity*n.born &&
-                    n.depth>=1 && n.depth<=n.born+1, "Core20 lineage");
+                    n.depth>=1 && n.depth<=n.born+1 &&
+                    (n.parent<2 ? n.depth==1 && n.founder==n.parent : n.depth>1),
+                    "Core20 lineage");
         }
         if (!s.index) require(n.energy_J==50 && !n.sleep, "Core20 opening");
         prev=n.id;
@@ -131,6 +130,12 @@ inline void validate(const State& s) {
         require(error==std::errc{} && last==end && actor>=0 && actor<2+c.capacity*index &&
                 l.cause==run+std::to_string(index)+std::string(kind)+std::to_string(actor),
                 "Core20 lot actor");
+        if (bound) {
+            const auto node=std::lower_bound(s.nodes.begin(),s.nodes.end(),l.owner,
+                [](const Node& n, I owner){return n.id<owner;});
+            require(node!=s.nodes.end() && node->id==l.owner && node->born==index &&
+                    node->parent==actor, "Core20 lot birth");
+        }
     }
     std::sort(owners.begin(),owners.end());
     require(owners.size()==s.nodes.size(), "Core20 mass");
@@ -192,7 +197,7 @@ inline std::string save(const State& state) {
 inline State restore(const std::string& bytes) {
     using namespace checkpoint_detail;
     constexpr auto size=Digest{}.size();
-    require(bytes.size()>=size,"Core20 short checkpoint");
+    require(bytes.size()>=size && bytes.size()<=81920,"Core20 checkpoint size");
     const auto n=bytes.size()-size;
     const auto digest=fingerprint(std::string_view(bytes.data(),n));
     require(std::equal(digest.begin(),digest.end(),
