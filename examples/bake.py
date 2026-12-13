@@ -201,7 +201,7 @@ def studio_floor(folder, height):
 
 def capture(bench, folder, lineage, size, regional=False, yaw=None, framing=None):
     x,y,z = framing if framing is not None else size
-    angle = {"deer":1.12,"tree":.45,"human":.28}[lineage]
+    angle = {"grazer":.38,"deer":1.12,"tree":.45,"human":.28}[lineage]
     if yaw is not None:
         angle=yaw
     dist = max(x,y,z)*2.12

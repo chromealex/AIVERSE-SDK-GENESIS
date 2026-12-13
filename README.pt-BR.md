@@ -7,7 +7,7 @@
 
 # AIVERSE GENESIS SDK
 
-**[Uma população inicial em seis planetas](docs/biosphere.md)**
+**[Uma população inicial em seis planetas](docs/biosphere.md)** · **[Controle com ancestral comum](docs/fauna.md)**
 
 Gere variantes 3D com texturas de plantas, animais e adultos vestidos e renderize o mesmo GLB em PNG. O modelo ilustrativo de seleção altera as proporções de uma linhagem existente. A espécie e a anatomia vêm do modelo de entrada.
 

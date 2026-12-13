@@ -79,5 +79,22 @@
       "Derive procedural morphology and actual GLB and PNG from the same result",
       "Verify packaged bridge in both numeric modes, check scene evidence and legacy compatibility"
     ]
+  },
+  "fauna": {
+    "status": "prototype",
+    "acceptance": [
+      "Build a procedural grazer from inherited proportions and measured habitat without input geometry",
+      "Include articulated skeleton, senses and locomotor constraints",
+      "Keep extinction explicit and supply six GLB and PNG examples",
+      "Verify replay, mesh quality, packaged plugin and compatibility"
+    ]
+  },
+  "origins": {
+    "status": "in-progress",
+    "acceptance": [
+      "Begin with a shared simple consumer without a deer template",
+      "Vary inherited body topology, feeding and locomotion under habitat-dependent selection",
+      "Verify equal founders, extinction, parameter overrides and generated GLBs across six planets"
+    ]
   }
 }

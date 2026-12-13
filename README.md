@@ -7,7 +7,7 @@
 
 # AIVERSE GENESIS SDK
 
-**[One founding population on six planets](docs/biosphere.md)**
+**[One founding population on six planets](docs/biosphere.md)** · **[Shared-ancestor control](docs/fauna.md)**
 
 Generate textured 3D variants of plants, animals and clothed adults and render the same GLB to PNG. An illustrative selection model changes proportions within an existing lineage. Species and anatomy come from the input model.
 

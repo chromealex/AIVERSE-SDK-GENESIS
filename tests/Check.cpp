@@ -1,4 +1,5 @@
-#include "Biosphere.h"
+#include "Fauna.h"
+#include <utility>
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
 #include <cmath>
@@ -200,6 +201,33 @@ int main() try {
     #include "Habitat.inc"
     #include "Community.inc"
     #include "Biosphere.inc"
+    #include "Fauna.inc"
+    {
+        auto runFauna=[&](const std::string& args) {
+            return plugins::json::parseOr(invoke("fauna",args).data);
+        };
+        for (auto key : {"earth","superEarth","ocean","redStar","locked","alteredAir"}) {
+            auto result=runFauna(std::string("{\"preset\":\"")+key+"\"}");
+            bool archived=std::string(key)=="locked";
+            CHECK(result["bodyPlan"].str()=="deer" && result["experiment"].str()=="shared-ancestor");
+            CHECK(result["schema"].i64()==5 && result["requestedGeneration"].i64()==192);
+            CHECK(result["status"].str()==(archived?"last-survivor":"living"));
+            CHECK(result["generation"].i64()==(archived?139:192));
+            CHECK(result["habitat"]["generation"].i64()==result["generation"].i64());
+            CHECK(result["habitat"]["grazerCount"].i64()>0);
+            CHECK(result["extinctAt"].i64()==(archived?140:-1));
+            CHECK(result["history"].arr.back()["generation"].i64()==192);
+        }
+        auto survivor=runFauna(R"({"preset":"locked","generations":139})");
+        auto extinct=runFauna(R"({"preset":"locked","generations":140})");
+        CHECK(survivor["status"].str()=="living" && extinct["status"].str()=="last-survivor");
+        CHECK(survivor["anatomy"]["legMm"].i64()==extinct["anatomy"]["legMm"].i64());
+        CHECK(extinct["history"].arr.back()["grazerCount"].i64()==0);
+        CHECK(runFauna(R"({"generations":0})")["generation"].i64()==0);
+        for (auto bad : {R"({"lineage":"tree"})",R"({"diet":"producer"})",R"({"preset":"invalid"})",
+                         R"({"generations":-1})",R"({"generations":513})"})
+            invoke("fauna",bad,false);
+    }
     std::cout << "GENESIS bridge, selection and geometry OK\n";
 } catch (const std::exception& e) {
     std::cerr << "Failed: " << e.what() << '\n';

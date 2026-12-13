@@ -20,3 +20,7 @@
    resource costs and alternative metabolic strategies with competing populations.
    Track inherited divergence, extinction and ancestry. Render the resulting
    morphology from the same history and compare six scenarios with equal founders.
+
+9. **Procedural fauna.** Generate a grazer from the living community on each world, use explicit historical snapshots for extinction, and verify articulated anatomy and real captures.
+
+10. **Origins experiment.** Select alternative consumer body plans without a vertebrate ancestor. Compare topology and extinction across six planets against the shared grazer control.

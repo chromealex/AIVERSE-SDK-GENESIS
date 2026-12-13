@@ -7,7 +7,7 @@
 
 # AIVERSE GENESIS SDK
 
-**[Sechs Planeten, eine Ausgangspopulation](docs/biosphere.md)**
+**[Sechs Planeten, eine Ausgangspopulation](docs/biosphere.md)** · **[Kontrollversuch mit einem gemeinsamen Vorfahren](docs/fauna.md)**
 
 Erzeugt texturierte 3D-Varianten von Pflanzen, Tieren und bekleideten Erwachsenen und rendert dieselbe GLB-Datei als PNG. Das beispielhafte Selektionsmodell ändert Proportionen innerhalb einer vorhandenen Linie. Art und Anatomie stammen aus dem Eingabemodell.
 
