@@ -214,5 +214,31 @@
       "tests/Disturbances.inc",
       "tests/Crises.inc"
     ]
+  },
+  "earthReconstruction": {
+    "status": "prototype",
+    "acceptance": [
+      "Fit thermal and atmospheric controls to named observations and report independent chronology tests",
+      "Track land and ocean across latitude and longitude and feed weathering and ice into the same Earth entity",
+      "Integrate short-lived disturbances separately and conserve external matter once",
+      "Check replay, convergence and all packaged modes while retaining the previous experiment"
+    ],
+    "evidence": [
+      "docs/earth-reconstruction.md",
+      "docs/earth-calibration.csv",
+      "docs/earth-clock.csv",
+      "docs/continent-atlas.svg",
+      "docs/fit-interior.md",
+      "docs/continents.md",
+      "docs/event-clock.md",
+      "examples/earth_calibration.py",
+      "examples/fit_interior.py",
+      "examples/continent_atlas.py",
+      "tests/check_reconstruction.py",
+      "tests/EarthHistory.inc",
+      "tests/Interior.inc",
+      "tests/Continents.inc",
+      "tests/EventClock.inc"
+    ]
   }
 }

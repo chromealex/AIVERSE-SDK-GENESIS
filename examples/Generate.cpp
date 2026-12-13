@@ -9,8 +9,8 @@ int main(int argc, char** argv) {
         const std::string flag=argv[2];
         if (flag!="--anatomy" && flag!="--grow" && flag!="--biosphere" &&
             flag!="--fauna" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution" &&
-            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history") return 2;
-        method=flag=="--planet-history" ? "planetHistory" : flag.substr(2);
+            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history") return 2;
+        method=flag=="--earth-history" ? "earthHistory" : flag=="--planet-history" ? "planetHistory" : flag.substr(2);
     }
     namespace plugins=aiverse::plugins;
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");

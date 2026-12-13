@@ -4,6 +4,8 @@
 #include "Glaciation.h"
 #include "Disturbances.h"
 #include "Crises.h"
+#include "Continents.h"
+#include "EventClock.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -14,6 +16,9 @@ struct HistoryInputs {
     int seed=42, mobilityPermille=1000, dynamoPermille=1000;
     int orbitMilliAu=1000, gravityMilliG=1000, escapePermille=500;
     int bombardmentPermille=500, eruptionPermille=500, iceFeedbackPermille=1000;
+    int heatTransportPermille=1000, radiogenicPermille=1000;
+    int geography=0, shortEvents=0;
+    int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
 struct PlanetHistory {
@@ -26,6 +31,10 @@ struct PlanetHistory {
     int greenhouseMilliK=0, climateMilliK=0, stressPermille=0;
     int weatheringPermille=0, turnoverPermille=0;
     bool clipped=false;
+    Continents continents{};
+    bool geographic=false;
+    EventClock clock{};
+    int dryMortalityPermille=0, shadeMortalityPermille=0;
 };
 
 namespace history_detail {
@@ -47,7 +56,7 @@ inline int emission(int absorbedPermille) {
 // GPU-TWIN: exempt — response of one offline column to its opening carbon stock.
 inline int climate(PlanetHistory& h,int referenceC,int carbonDioxide,int dimming,
                    int backgroundStress,int weathering,int residualHeat,int pulseHeat) {
-    h.albedoUsed=h.ice.albedoPermille;
+    h.albedoUsed=h.ice.albedoPermille+(h.geographic ? h.continents.albedoOffsetPermille : 0);
     const auto& s=h.star;
     h.absorbedPermille=int(std::int64_t(s.fluxPermille)*(1000-dimming)*(1000-h.albedoUsed)/1000000);
     h.emissionMilliK=emission(h.absorbedPermille);
@@ -59,6 +68,7 @@ inline int climate(PlanetHistory& h,int referenceC,int carbonDioxide,int dimming
     else h.climateMilliK+=(target-h.climateMilliK)/4;
     h.stressPermille=1000-(1000-backgroundStress)*(1000-s.stressPermille)/1000;
     h.weatheringPermille=weathering*h.interior.weatheringPermille/1000;
+    if (h.geographic) h.weatheringPermille=std::min(1000,h.weatheringPermille*h.continents.weatheringFactorPermille/1000);
     h.turnoverPermille=h.interior.volcanismPermille;
     const int t=h.climateMilliK+residualHeat+pulseHeat;
     h.clipped=t<1 || t>1200000;

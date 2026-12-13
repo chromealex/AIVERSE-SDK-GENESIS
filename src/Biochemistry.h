@@ -11,6 +11,7 @@ struct BioInputs {
     int carbon=0, nitrogen=0, phosphorus=0, stress=0;
     bool alternatives=false;
     int photoFactor=1000; // Mg availability for water phototrophs only.
+    int dryMortalityPermille=0, shadeMortalityPermille=0;
 };
 
 struct BioLine {

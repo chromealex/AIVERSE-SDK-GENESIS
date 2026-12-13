@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cstdint>
 #include <stdexcept>
 
 namespace aiverse::genesis {
@@ -15,6 +16,7 @@ struct Interior {
     // Longitude in millidegrees east, measured on the same equatorial arc.
     int longitudeA=330000, longitudeB=50000, separationMilliDeg=80000;
     int direction=-1, convergencePermille=0, divergencePermille=0, upliftPermille=0;
+    int heatTransportPermille=1000, radiogenicPermille=1000;
     bool operator==(const Interior&) const = default;
 };
 
@@ -30,7 +32,9 @@ inline constexpr void rates(Interior& s) {
     const int contrast=std::max(0,s.coreK-s.mantleK-1300);
     s.coreHeatGW=contrast*(5000+8*speed)/1000;
     s.adiabaticGW=2*s.coreK;
-    s.surfaceHeatGW=std::max(0,s.mantleK-1250)*(28000+50*speed)/1000;
+    // Scale before rounding. The numerator exceeds 32 bits even at Earth defaults.
+    const std::int64_t deltaK=std::max(0,s.mantleK-1250);
+    s.surfaceHeatGW=int(deltaK*(28000+50*speed)*s.heatTransportPermille/1000000);
     const int excess=std::max(0,s.coreHeatGW-s.adiabaticGW);
     s.magneticPermille=index(excess/5)*s.dynamoPermille/1000;
     s.weatheringPermille=180+speed/4+570*s.upliftPermille/1000;
@@ -58,13 +62,18 @@ inline constexpr void drift(Interior& s) {
 }
 } // namespace interior_detail
 
-inline constexpr Interior startInterior(int interiorPermille,int mobilityPermille,int dynamoPermille) {
+inline constexpr Interior startInterior(int interiorPermille,int mobilityPermille,int dynamoPermille,
+                                        int heatTransportPermille=1000,int radiogenicPermille=1000) {
     for (int value:{interiorPermille,mobilityPermille,dynamoPermille})
         if (value<0 || value>1000) throw std::invalid_argument("Expected interior indices in 0..1000");
+    for (int value:{heatTransportPermille,radiogenicPermille})
+        if (value<250 || value>3000) throw std::invalid_argument("Expected thermal factors in 250..3000");
     Interior s{};
+    s.heatTransportPermille=heatTransportPermille;
+    s.radiogenicPermille=radiogenicPermille;
     s.coreK=3500+2*interiorPermille;
     s.mantleK=1480+interiorPermille;
-    s.radiogenicGW=44*interiorPermille;
+    s.radiogenicGW=44*interiorPermille*radiogenicPermille/1000;
     s.mobilityPermille=mobilityPermille;
     s.dynamoPermille=dynamoPermille;
     interior_detail::rates(s);
