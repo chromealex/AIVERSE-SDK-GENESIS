@@ -94,6 +94,9 @@ bool conserved(const Partition& a,const Redox& box) {
     actual[C]+=m[2]+b.c;
     actual[N]+=m[1];
     actual[O]+=m[0]+b.o;
-    return actual==a.available;
+    auto supplied=a.available;
+    supplied[C]+=box.externalCO2Mmol;
+    supplied[O]+=2*box.externalCO2Mmol;
+    return actual==supplied;
 }
 } // namespace aiverse::genesis

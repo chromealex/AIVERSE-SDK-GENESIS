@@ -21,6 +21,31 @@ int integer(const Value& v) {
     return n;
 }
 
+void readPulses(const Value& list,GeologicalInputs& g) {
+    if (!list.isArray() || list.arr.size()>g.pulses.size())
+        throw std::invalid_argument("Expected at most 32 pulses");
+    for (const auto& item:list.arr) {
+        if (!item.isObject() || !item.find("kind") || !item.find("tick"))
+            throw std::invalid_argument("Expected pulse kind and tick");
+        const auto& kind=item["kind"];
+        if (kind.type!=Value::Type::String || (kind.s!="impact" && kind.s!="eruption"))
+            throw std::invalid_argument("Unknown pulse kind");
+        auto& p=g.pulses[g.pulseCount++];
+        p.kind=kind.s=="impact" ? PulseKind::Impact : PulseKind::Eruption;
+        for (const auto& [key,v]:item.obj) {
+            if (item.find(key)!=&v) throw std::invalid_argument("Duplicate pulse key");
+            if (key=="kind") continue;
+            if (key=="tick") p.tick=integer(v);
+            else if (key=="heatMilliK") p.heatMilliK=integer(v);
+            else if (key=="dimmingPermille") p.dimmingPermille=integer(v);
+            else if (key=="phosphorusMmol") p.phosphorusMmol=integer(v);
+            else if (key=="co2Mmol" && p.kind==PulseKind::Eruption) p.co2Mmol=integer(v);
+            else if (key=="h2Mmol" && p.kind==PulseKind::Eruption) p.h2Mmol=integer(v);
+            else throw std::invalid_argument("Unknown or inapplicable pulse parameter");
+        }
+    }
+}
+
 template<class T>
 Value array(const T& values) {
     auto output=Value::array();
@@ -76,6 +101,20 @@ Value geologyObservation(World& world,Entity id) {
     auto row=Value::object();
     row.set("transportEvaluated",Value::boolean_(m.tick>0));
     const auto& earth=world.get<EarthExperiment>(id);
+    if (earth.input.geology.pulseCount) {
+        const auto& v=earth.effects;
+        row.set("impacts",Value::number(v.impacts)).set("eruptions",Value::number(v.eruptions))
+           .set("effectiveLightPermille",Value::number(v.lightPermille))
+           .set("dimmingPermille",Value::number(v.dimmingPermille))
+           .set("impactHeatMilliK",Value::number(v.heatMilliK))
+           .set("addedPMmol",Value::number(v.addedPMmol))
+           .set("addedCO2Mmol",Value::number(v.addedCO2Mmol))
+           .set("addedH2Mmol",Value::number(v.addedH2Mmol))
+           .set("externalPMmol",Value::number(v.totalPMmol))
+           .set("externalCO2Mmol",Value::number(r.externalCO2Mmol))
+           .set("externalH2Mmol",Value::number(s.externalH2Mmol))
+           .set("externalPotentialJ",Value::number(externalPotentialJ(r)));
+    }
     row.set("liquidWaterMmol",Value::number(liquidInventory(earth.temperatureMilliK,earth.input.pressurePa,earth.input.inventory)[0]
                                            ? earth.partition.solventMmol[0] : 0));
     row.set("totalPMmol",Value::number(g.totalPMmol));
@@ -178,7 +217,8 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
     for (const auto& [key,v]:object.obj) {
         if (object.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
-        if (auto it=maps.find(key);it!=maps.end()) {
+        if (geological && key=="pulses") readPulses(v,geo);
+        else if (auto it=maps.find(key);it!=maps.end()) {
             if (!v.isObject()) throw std::invalid_argument("Expected element symbol map");
             for (const auto& [symbol,value]:v.obj) {
                 if (v.find(symbol)!=&value) throw std::invalid_argument("Duplicate symbol");
@@ -190,6 +230,8 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
     }
     if (requested<0 || requested>maxGenerations || interval<1 || interval>maxGenerations ||
         alternatives<0 || alternatives>1) throw std::invalid_argument("Invalid sampling or mode");
+    for (int i=0;i<geo.pulseCount;++i)
+        if (geo.pulses[i].tick>requested) throw std::invalid_argument("Pulse after end of run");
     x.alternatives=alternatives;
     World world;
     const auto id=foundEarth(world,x);
@@ -199,6 +241,7 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
     const auto& c=world.get<Cognition>(id);
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
+    if (geo.pulseCount) settings.set("pulses",object["pulses"]);
     result.set("schema",Value::number(geological ? 10 : 9)).set("settings",std::move(settings))
           .set("experiment",Value::string(table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
@@ -210,7 +253,7 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
     auto history=Value::array();
     for (int t=0;t<=requested;++t) {
         if (t) advanceEarth(world,id);
-        bool event=false;
+        bool event=e.effects.impacts || e.effects.eruptions;
         for (auto time:{c.firstLife,c.firstOxygen,c.multicellular,c.mobile,c.learning,c.planning,c.cumulative})
             event|=time==t;
         for (const auto& line:b.lines) event|=line.bornAt==t || line.extinctAt==t;
@@ -234,7 +277,7 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
           .set("criterionNow",Value::boolean_(c.culture.streak>=3))
           .set("elementBalance",Value::boolean_(conserved(e.partition,r)))
           .set("energyResidualJ",Value::number(redoxPotentialJ(r)+r.dissipatedTotalJ+r.workTotalJ-
-                                               r.lightTotalJ-r.initialPotentialJ));
+                                               r.lightTotalJ-r.initialPotentialJ-externalPotentialJ(r)));
     return plugins::json::dump(result);
 }
 } // namespace aiverse::genesis

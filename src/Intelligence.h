@@ -5,11 +5,24 @@
 #include <string>
 
 namespace aiverse::genesis {
+enum class PulseKind { Impact, Eruption };
+struct EarthPulse {
+    PulseKind kind=PulseKind::Impact;
+    int tick=0, heatMilliK=0, dimmingPermille=0, phosphorusMmol=0;
+    int co2Mmol=0, h2Mmol=0;
+};
+struct PulseEffects {
+    int impacts=0, eruptions=0, heatMilliK=0, dimmingPermille=0, lightPermille=0;
+    int addedPMmol=0, addedCO2Mmol=0, addedH2Mmol=0;
+    int totalPMmol=0;
+};
 struct GeologicalInputs {
     bool enabled=false;
     int cycles=1, ironRate=1000, hydrogenRate=1000;
     int weatheringPermille=600, burialPermille=300, recyclingPermille=800;
     ElementAmounts settling{}, release{}, solute{};
+    std::array<EarthPulse,32> pulses{};
+    int pulseCount=0;
 };
 
 struct EarthInputs {
@@ -45,6 +58,7 @@ struct EarthExperiment {
     int heatMilliK=0, temperatureMilliK=0;
     Triplet liquid{};
     Partition partition{};
+    PulseEffects effects{};
 };
 
 EarthInputs geologicalEarth();

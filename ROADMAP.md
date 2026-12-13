@@ -44,3 +44,5 @@
 19. **Earth geochemistry.** Couple finite oxygen sinks, carbon and phosphorus cycling and element transport to the unseeded Earth experiment. Audit mass closure and evaluate the proposed chronology against observations. [Results from 105 experiments](docs/earth-geochemistry.md) show that the full oxygen history remains unresolved.
 
 20. **Earth chronology.** Test variable volcanic gas fluxes and carbon burial using constraints independent of the atmospheric oxygen record. Reserve multiple eras for evaluation.
+
+21. **External disturbances.** Isolate heat, aerosol dimming and material inputs from impacts and eruptions in controlled Earth histories. Check the fate of volcanic gases and nutrients. [18 controlled runs](docs/pulses.md) verified timing effects and material balances. A physical time scale for short events remains open.

@@ -16,12 +16,14 @@ void validateStock(int n) {
 void audit(const OxygenSinks& s,int captured) {
     validateStock(s.initialFerrousMmol);
     validateStock(s.initialReducedHydrogenMmol);
+    validateStock(s.externalH2Mmol);
+    validateStock(s.initialReducedHydrogenMmol+s.externalH2Mmol);
     const auto potential=sinkPotentialMilliJ(s);
     // Initial FeO already carries one oxygen atom per iron. Only additional
     // oxygen enters from Redox. The two hydrogen reservoirs are independent.
     if (captured<0 || captured>stockLimit*3/4 ||
         s.ferrousMmol+2*s.ferricMmol!=s.initialFerrousMmol ||
-        s.reducedHydrogenMmol+s.waterMmol!=s.initialReducedHydrogenMmol ||
+        s.reducedHydrogenMmol+s.waterMmol!=s.initialReducedHydrogenMmol+s.externalH2Mmol ||
         s.ferrousMmol+3*s.ferricMmol+s.waterMmol!=s.initialFerrousMmol+2*captured ||
         s.initialPotentialMilliJ!=s.initialFerrousMmol*feO ||
         s.initialPotentialMilliJ-potential!=s.dissipatedTotalMilliJ)

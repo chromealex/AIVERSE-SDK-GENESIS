@@ -15,7 +15,7 @@ bool bounded(int value,int upper) { return value>=0 && value<=upper; }
 void check(const Redox& b) {
     // At most six initial stocks of 10^6 mmol each. Bound each pool before
     // calculating the element sums, even if a caller supplied a corrupt box.
-    if (!bounded(b.geologicalOxygenMmol,reference) || !bounded(b.rockCO2Mmol,3*reference) ||
+    if (!bounded(b.externalCO2Mmol,reference) || !bounded(b.geologicalOxygenMmol,reference) || !bounded(b.rockCO2Mmol,3*reference) ||
         !bounded(b.buriedCMmol,3*reference) || !bounded(b.oxygenPpm,reference) || !bounded(b.carbonDioxide,3*reference) ||
         !bounded(b.hydrogen,reference) || !bounded(b.carbon,3*reference) ||
         !bounded(b.methane,3*reference) || !bounded(b.water,5*reference))
@@ -33,6 +33,10 @@ ElementStock redoxElements(const Redox& b) {
 std::int64_t redoxPotentialJ(const Redox& b) {
     check(b);
     return std::int64_t(co2)*(b.carbonDioxide+b.rockCO2Mmol)+std::int64_t(ch4)*b.methane+std::int64_t(h2o)*b.water;
+}
+
+std::int64_t externalPotentialJ(const Redox& b) {
+    return std::int64_t(co2)*b.externalCO2Mmol;
 }
 
 Redox startRedox(int initialOxygenPpm,int carbonDioxide,int hydrogen,int carbon,int methane,int water) {
@@ -89,8 +93,11 @@ void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPerm
     next.dissipatedTotalJ+=next.dissipatedJ;
     next.workTotalJ+=next.anaerobicJ+next.aerobicJ;
     next.tick=tick;
-    if (redoxElements(next)!=next.initialElements ||
-        redoxPotentialJ(next)+next.dissipatedTotalJ+next.workTotalJ-next.lightTotalJ!=next.initialPotentialJ)
+    auto supplied=next.initialElements;
+    supplied.c+=next.externalCO2Mmol;
+    supplied.o+=2*next.externalCO2Mmol;
+    if (redoxElements(next)!=supplied ||
+        redoxPotentialJ(next)+next.dissipatedTotalJ+next.workTotalJ-next.lightTotalJ!=next.initialPotentialJ+externalPotentialJ(next))
         throw std::logic_error("Unbalanced redox ledger");
     box=next;
 }

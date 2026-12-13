@@ -10,6 +10,7 @@ struct OxygenSinks {
     int initialFerrousMmol=0, initialReducedHydrogenMmol=0;
     int ironSinkMmol=0, hydrogenSinkMmol=0; // O2 removed on this tick
     std::int64_t initialPotentialMilliJ=0, dissipatedMilliJ=0, dissipatedTotalMilliJ=0;
+    int externalH2Mmol=0;
     bool operator==(const OxygenSinks&) const = default;
 };
 
