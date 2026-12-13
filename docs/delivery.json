@@ -641,5 +641,16 @@
       "research/core20-integration/results/series.csv",
       "research/core20-integration/verify.sh"
     ]
+  },
+  "core21": {
+    "status": "planned",
+    "acceptance": [
+      "Atomic core21 ECS step",
+      "Paired finite budgets and checkpoint replay"
+    ],
+    "evidence": [
+      "docs/core21/CONTRACT.md",
+      "research/core21-integration/PROTOCOL.md"
+    ]
   }
 }

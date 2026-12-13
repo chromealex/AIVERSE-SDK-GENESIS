@@ -122,3 +122,5 @@
 58. **[Core 2.0](docs/core20/CONTRACT.md).** Integrate an optional digital
     resource experiment through the native bridge. Check finite budgets,
     checkpoint replay, real ancestry depth and the schema 25 regression.
+
+59. **[Core 2.1](docs/core21/CONTRACT.md).** Compare digital mechanisms with finite matched resources and an unchanged Core 2.0 control.
