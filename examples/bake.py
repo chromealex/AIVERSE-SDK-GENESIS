@@ -199,8 +199,8 @@ def studio_floor(folder, height):
     (folder/"studio.glb").write_bytes(pack(doc,block))
 
 
-def capture(bench, folder, lineage, size, regional=False, yaw=None):
-    x,y,z = size
+def capture(bench, folder, lineage, size, regional=False, yaw=None, framing=None):
+    x,y,z = framing if framing is not None else size
     angle = {"deer":1.12,"tree":.45,"human":.28}[lineage]
     if yaw is not None:
         angle=yaw
@@ -251,13 +251,17 @@ def main():
 
 def export(source,recipe,bench,output,yaw=None):
     result,size=bake(source,recipe)
+    save_capture(result,size,recipe,bench,output,yaw)
+
+
+def save_capture(result,size,recipe,bench,output,yaw=None,framing=None):
     dest=output.resolve()
     require(not dest.exists(),"Choose a new output directory")
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
         folder=Path(temp)
         (folder/"specimen.glb").write_bytes(result)
-        capture(bench.resolve(),folder,recipe["lineage"],size,recipe["schema"]==2,yaw)
+        capture(bench.resolve(),folder,recipe["lineage"],size,recipe["schema"]>=2,yaw,framing)
         report=dict(recipe=recipe,sizeMetres=size)
         for ext in ("glb","png"):
             report[ext+"Sha256"]=hashlib.sha256((folder/("specimen."+ext)).read_bytes()).hexdigest()

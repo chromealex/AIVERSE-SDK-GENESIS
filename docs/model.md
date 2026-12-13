@@ -50,6 +50,13 @@ All quantities are integers. The reference uses rounded
 [standard sea-level conditions](https://www.faa.gov/documentLibrary/media/Order/FAA-H-8083-28_Order_8083.28.pdf#page=72).
 It does not model geological climate history.
 
+## Tree growth
+
+Use [grow](growth.md) to build a new tree mesh from the selected population.
+Schema 3 produces a branching recipe. The offline example reads six pinned texture
+maps and constructs the entire mesh. The three archived specimens use identical
+camera settings. Species identity and branching rules remain predefined.
+
 ## Regional generation and ecology
 
 Use [the 30-specimen collection](collection.md) for individual GLBs or whole groups.

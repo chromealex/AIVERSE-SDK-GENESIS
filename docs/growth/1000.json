@@ -1,0 +1,44 @@
+{
+  "recipe": {
+    "schema": 3,
+    "lineage": "tree",
+    "generation": 192,
+    "reachMilli": 1008,
+    "supportMilli": 1048,
+    "growth": {
+      "leaderMm": 4097,
+      "radiusMm": 80,
+      "branchCount": 20,
+      "lateralMm": 1196,
+      "shootsPerTwig": 5,
+      "leafMm": 72
+    },
+    "allocationMilli": 1008,
+    "ecology": {
+      "diet": "producer",
+      "perihelionMilliAU": 983,
+      "aphelionMilliAU": 1017,
+      "meanFluxMilli": 1000,
+      "plantMilli": 844,
+      "herbivoreMilli": 169,
+      "foodMilli": 844,
+      "absorptionMilli": 1000,
+      "exchangeMilli": 1014,
+      "energyMilli": 856,
+      "membraneMilli": 1068,
+      "digestionMilli": 1000
+    },
+    "input": {
+      "orbitMilliAU": 1000,
+      "lineage": "tree"
+    },
+    "seed": 17
+  },
+  "sizeMetres": [
+    2.9569682120604144,
+    5.563712695401575,
+    2.943392506784406
+  ],
+  "glbSha256": "1da6c27656970b531be92c993a3ad04939c320dbaffff72ba190e1b6404c3822",
+  "pngSha256": "b1a6b76786469430345f90d0f8e62ee49045683e5ed6dad0a7da2d425531a751"
+}

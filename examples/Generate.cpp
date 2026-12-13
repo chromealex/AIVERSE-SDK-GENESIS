@@ -4,11 +4,12 @@
 // Print a generation recipe for the offline GLB baker using the game bridge.
 int main(int argc, char** argv) {
     const bool regional=argc==3 && std::string(argv[2])=="--anatomy";
-    if (!regional && argc!=2) return 2;
+    const bool grow=argc==3 && std::string(argv[2])=="--grow";
+    if (!grow && !regional && argc!=2) return 2;
     namespace plugins=aiverse::plugins;
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
     int status=2;
-    plugins::call("genesis",regional?"anatomy":"generate",argv[1],[&](const plugins::Result& r) {
+    plugins::call("genesis",grow?"grow":regional?"anatomy":"generate",argv[1],[&](const plugins::Result& r) {
         if (r.ok) {std::cout << r.data << '\n'; status=0;}
         else {std::cerr << r.error << '\n'; status=1;}
     });

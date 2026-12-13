@@ -20,7 +20,9 @@
     "tests/reference.py",
     "tests/check_collection.py",
     "docs/collection.md",
-    "docs/ecology.md"
+    "docs/ecology.md",
+    "tests/growth.py",
+    "docs/growth.md"
   ],
   "anatomy": {
     "status": "prototype",
@@ -44,6 +46,14 @@
       "Change orbital distance, eccentricity, day length and axial tilt independently",
       "Trace trophic transfer and cellular costs into inherited traits",
       "Keep legacy experiments reproducible and test both numeric modes"
+    ]
+  },
+  "growth": {
+    "status": "prototype",
+    "acceptance": [
+      "Build geometry from seeded rules and six pinned texture maps without a source mesh",
+      "Compare three orbital distances with unchanged seed and camera",
+      "Test inheritance, changing topology and repeatable GLB generation in both numeric modes"
     ]
   }
 }
