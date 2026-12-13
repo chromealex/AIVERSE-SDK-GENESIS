@@ -110,3 +110,7 @@
 52. **Cold ocean experiments.** Test cold carbon speciation, surface brine partition and finite air–sea transfer. Retain the schema 23 reference, distinguish observations from extrapolations and audit the region 47 energy boundary. [Schema 24](docs/cold-ocean.md) includes two independent pH samples, twelve cold histories, a separate brine and wind flux reference, and 32 local cohort trajectories.
 
 53. **Scale and population controls.** Reconcile the first zero at 297 with the separate cohort budget. Test atmospheric area and inventory invariance against the [recorded discrepancy](research/planetary-validation/scale.csv). Keep the original controls and unresolved cases.
+
+54. **Atmospheric column audit.** Reproduce the isolated radiative-convective column, separate clear-sky and cloud contributions and check the area assumptions against the planetary reference. [Results](docs/atmosphere-audit.md) cover four seasonal configurations and a dry area control in two numerical builds. Keep runtime histories unchanged pending fixed-profile validation.
+
+55. **Clear and cloudy columns.** Pre-register independent profile comparisons at fixed temperature, humidity, geometry and cloud settings. Track separate reflected solar and outgoing thermal errors, surface fluxes and vertical heating before testing any changes in the coupled histories.

@@ -593,5 +593,20 @@
       "research/population-physics/HANDOFF.md",
       "research/planetary-validation/HANDOFF.md"
     ]
+  },
+  "atmosphereAudit": {
+    "status": "prototype",
+    "acceptance": [
+      "Reproduce atmospheric controls and seasonal metrics",
+      "Reconcile cloud and clear-sky errors separately",
+      "Preserve the plugin baseline and the area discrepancy"
+    ],
+    "evidence": [
+      "docs/atmosphere-audit.md",
+      "research/atmospheric-physics/HANDOFF.md",
+      "research/atmospheric-physics/check.sh",
+      "tests/AtmosphereScale.cpp",
+      "tests/check_atmosphere_audit.py"
+    ]
   }
 }
