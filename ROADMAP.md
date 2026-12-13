@@ -74,3 +74,7 @@
 34. **Carbon and respiration.** Track living and detrital carbon, couple evolving respiratory phenotypes to actual oxidation and food supply, and vary volcanic fluxes within finite inventories. Compare matched Earth histories and check conservation on every step. [Results](docs/carbon.md) cover 60 runs, including 16 paired histories. The new source lowers final oxygen in all pairs. Repeated drops occur in some histories, far later than the selected Earth chronology.
 
 35. **Primary productivity without light.** Separate chemical energy release from carbon incorporated by primary producers. Test the dark control without atmospheric oxygen, close all carbon and energy balances and quantify sensitivity to the supply of reducing gases.
+
+36. **Dark primary production and early ecosystems.** Connect finite hydrothermal supplies, light-independent carbon fixation, nitrogen and sulfur cycles, ocean oxygen exchange and membrane selection. Test the budgets, compare with earlier histories and evaluate ancient Earth evidence. [Results](docs/origins-cycle.md) include 52 histories and a [15-point early Earth screen](docs/early-ecosystems.md). All 15 points met the minimum age criterion, which left the parameters unconstrained. The modern oxygen target was missed throughout.
+
+37. **Local constraints on early ecosystems.** Compare reducing flux and primary production in distinct habitats using independent observations. Separate fluid supply, carbon uptake and maintenance losses before extrapolating beyond Earth.

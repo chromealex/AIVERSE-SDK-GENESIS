@@ -374,5 +374,38 @@
       "tests/check_biomass.py",
       "tests/check_volcanic_flux.py"
     ]
+  },
+  "originsCycle": {
+    "status": "prototype",
+    "acceptance": [
+      "Track dark carbon uptake without oxygen production and reserve hydrothermal hydrogen",
+      "Account for nitrogen and sulfur partitions and oxygen transport",
+      "Limit metabolism by energy and membrane properties",
+      "Evaluate a prespecified early Earth calibration and negative controls",
+      "Compare both numeric modes and reproduce schema 17 when disabled"
+    ],
+    "evidence": [
+      "docs/origins-cycle.md",
+      "docs/origins-cycle.csv",
+      "docs/origins.svg",
+      "docs/early-ecosystems.md",
+      "docs/early-ecosystems.csv",
+      "docs/hydrothermal.md",
+      "docs/membranes.md",
+      "docs/nutrient-cycles.md",
+      "docs/ocean-oxygen.md",
+      "examples/origins_chart.py",
+      "examples/origins_cycle.py",
+      "examples/early_ecosystems.py",
+      "tests/OriginsCycle.inc",
+      "tests/Membranes.inc",
+      "tests/OceanOxygen.inc",
+      "tests/NutrientCycles.inc",
+      "tests/Hydrothermal.inc",
+      "tests/check_origins_cycle.py",
+      "tests/check_exchange.py",
+      "tests/check_nutrients.py",
+      "tests/check_hydrothermal.py"
+    ]
   }
 }

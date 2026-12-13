@@ -52,6 +52,14 @@ void validate(const EarthInputs& x) {
     if (y.biomass<0 || y.biomass>1 || y.respirationEvolution<0 || y.respirationEvolution>1 ||
         (y.biomass && (!y.regionalLife || !x.geology.cycles)) || (y.respirationEvolution && !y.biomass))
         throw std::invalid_argument("Respiration needs biomass and biomass needs regional life and cycles");
+    for (int v:{y.ventReservePermille,y.ventRatePermille,y.chemosynthesisPermille,
+                y.membraneVariationPermille,y.nutrientRecyclingPermille})
+        if (v<0 || v>1000) throw std::invalid_argument("Invalid origin rate");
+    for (int v:{y.membranes,y.oceanOxygen,y.nutrientCycles})
+        if (v<0 || v>1) throw std::invalid_argument("Invalid origin switch");
+    if ((y.membranes || y.oceanOxygen || y.nutrientCycles || y.ventReservePermille || y.chemosynthesisPermille)
+        && (!y.biomass || !y.transitions))
+        throw std::invalid_argument("Early ecosystem processes require biomass and transitions");
     const auto& g=x.geology;
     if (x.history.enabled && (!g.enabled || x.history.iceFeedbackPermille<0 ||
                               x.history.iceFeedbackPermille>1000))
@@ -179,7 +187,7 @@ void selectStrategies(Cognition& c,int challenge) {
 }
 
 void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Biochemistry& b,int pressurePa,
-               PlanetHistory* h,int chemical) {
+               PlanetHistory* h,int chemical,int aerobicWork) {
     const auto& y=e.input.history;
     const int tick=r.tick;
     for (int i=0;i<4;++i) first(c.firstLife,bioCount(b,i)>0,tick);
@@ -188,7 +196,7 @@ void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Bioche
     // Utilization depends on partial pressure, not on the mixing ratio alone.
     const int pa=int(std::int64_t(pressurePa)*r.oxygenPpm/scale);
     const int food=std::min(1000,bioCount(b,0)+bioCount(b,1));
-    const int aerobic=std::min(r.aerobicJ/20,int(std::int64_t(pa)*1000/(pa+5000)));
+    const int aerobic=std::min(aerobicWork/20,int(std::int64_t(pa)*1000/(pa+5000)));
     int capacity=std::min({food,e.liquid[0],aerobic});
     if (y.multicellularity) {
         const int basal=std::max(b.photoActivity,bioCount(b,1) ? chemical : 0);
@@ -306,6 +314,15 @@ EarthInputs complexEarth() {
     auto& y=x.history;
     y.inheritance=y.development=1;
     y.feedingPermille=1000;
+    return x;
+}
+
+EarthInputs originsEarth() {
+    auto x=carbonEarth();
+    auto& y=x.history;
+    y.ventReservePermille=500;
+    y.chemosynthesisPermille=400;
+    y.membranes=y.oceanOxygen=y.nutrientCycles=1;
     return x;
 }
 
@@ -525,6 +542,10 @@ Entity foundEarth(World& world,const EarthInputs& input) {
         world.add<Geochemistry>(id,g);
         if (input.history.transitions) {
             auto& history=world.get<PlanetHistory>(id);
+            if (input.history.ventReservePermille || input.history.chemosynthesisPermille)
+                history.vents=startHydrothermal(box.hydrogen,input.history.ventReservePermille);
+            if (input.history.nutrientCycles)
+                history.nutrients=startNutrientCycles(world.get<ElementCycle>(id));
             history.oxygenation=startOxygenation(world.get<OxygenSinks>(id),box.oxygenPpm,
                                                  input.history.exposedIronPermille);
             if (input.history.spatialChemistry)
@@ -606,15 +627,44 @@ void advanceEarth(World& world,Entity id) {
         h->aerobicCofactorPermille=metals.aerobic;
     }
     const bool wet=e.liquid[0] || (x.alternatives && (e.liquid[1] || e.liquid[2]));
+    int nutrients=1000;
+    if (y.nutrientCycles) {
+        int living=0;
+        for (int n:h->biomass.livingMmol) living+=n;
+        advanceNutrientCycles(h->nutrients,world.get<ElementCycle>(id),moisture,box.oxygenPpm,
+                              living,y.nutrientRecyclingPermille);
+        nutrients=h->nutrients.limitationPermille;
+    }
+    const bool hydro=y.ventReservePermille || y.chemosynthesisPermille;
+    if (hydro) {
+        const int transport=y.membranes &&
+            h->membrane.sharesPpm!=std::array<int,3>{} ? h->membrane.transportPermille : 1000;
+        advanceHydrothermal(h->vents,tick,h->interior.volcanismPermille,moisture,y.ventRatePermille,
+                             y.chemosynthesisPermille,bioCount(bio,1),
+                             std::min({transport,nutrients,y.assimilationPermille}));
+    }
     advanceRedox(box,e.effects.lightPermille,moisture ? bio.photoActivity : 0,respiration,
-                 tick,x.photoCapacity,wet ? x.chemicalCapacity : 0,detritus);
+                 tick,x.photoCapacity*nutrients/1000,wet ? x.chemicalCapacity : 0,detritus,
+                 hydro ? h->vents.reserveMmol : 0,hydro ? h->vents.fixationPermille : 0,y.oceanOxygen);
+    if (box.chemoFixed) first(h->firstDarkFixation,true,tick);
+    int chemicalWork=box.anaerobicJ, aerobicWork=box.aerobicJ;
+    if (y.membranes) {
+        auto& m=h->membrane;
+        advanceMembranes(m,tick,h->crises.population,e.temperatureMilliK,
+                         world.get<ElementCycle>(id).waterActivityPermille,
+                         chemicalWork,aerobicWork,y.membraneVariationPermille);
+        chemicalWork=m.workJ ? int(std::int64_t(chemicalWork)*m.usefulJ/m.workJ) : 0;
+        aerobicWork=m.usefulJ-chemicalWork;
+    }
     int phosphorus=e.partition.phosphorus;
     if (geo.enabled) {
         auto& sinks=world.get<OxygenSinks>(id);
         auto& cycle=world.get<Geochemistry>(id);
         if (x.history.transitions)
             advanceOxygenation(h->oxygenation,sinks,box,geo.ironRate,geo.hydrogenRate,
-                               x.history.ironReleasePermille,h->weatheringPermille,h->wetLandPermille);
+                               x.history.ironReleasePermille,h->weatheringPermille,h->wetLandPermille,
+                               y.oceanOxygen ? &h->dissolved : nullptr,pressurePa,e.temperatureMilliK,
+                               moisture,y.currentPermille);
         else advanceSinks(sinks,box,geo.ironRate,geo.hydrogenRate);
         if (geo.cycles) {
             int activity=0;
@@ -634,12 +684,12 @@ void advanceEarth(World& world,Entity id) {
             sinks.initialReducedHydrogenMmol!=e.partition.reducedHydrogenMmol)
             throw std::logic_error("Geological partition imbalance");
     }
-    const int nitrogen=std::min(1000,remaining[elementIndex("N")]/100);
-    const int sulfur=std::min(1000,remaining[elementIndex("S")]);
+    const int nitrogen=y.nutrientCycles ? h->nutrients.nitrogen.availablePermille : std::min(1000,remaining[elementIndex("N")]/100);
+    const int sulfur=y.nutrientCycles ? h->nutrients.sulfur.availablePermille : std::min(1000,remaining[elementIndex("S")]);
     const int carbon=std::min(1000,box.carbonDioxide/10);
     const int solar=x.photoCapacity ? e.effects.lightPermille : 0;
-    BioInputs env{e.liquid,solar,std::min(1000,box.anaerobicJ*3/10),
-                  std::min(1000,box.aerobicJ/99),box.oxygenPpm,carbon,
+    BioInputs env{e.liquid,solar,std::min(1000,chemicalWork*3/10),
+                  std::min(1000,aerobicWork/99),box.oxygenPpm,carbon,
                   nitrogen,phosphorus,
                   1000-(1000-(h ? h->stressPermille : x.stressPermille))*sulfur/1000,x.alternatives,metals.photo};
     if (h) {
@@ -678,7 +728,7 @@ void advanceEarth(World& world,Entity id) {
         const std::array<int,6> counts{bioCount(bio,0),bioCount(bio,1),bioCount(bio,2),bioCount(bio,3),
                                        bio.web.herbivores,bio.web.predators};
         auto& m=h->biomass;
-        advanceBiomass(m,tick,box.carbon,box.fixed,box.oxidized,g.buriedCMmol,g.returnedCMmol,
+        advanceBiomass(m,tick,box.carbon,box.fixed+box.chemoFixed,box.oxidized,g.buriedCMmol,g.returnedCMmol,
                        counts,bio.web,y.assimilationPermille);
         // Mature phototrophs use their filled carbon quota. Unfilled
         // capacity can initiate fixation only in proportion to assimilation.
@@ -692,9 +742,9 @@ void advanceEarth(World& world,Entity id) {
         if (living+m.detritusMmol!=box.carbon) throw std::logic_error("Biomass partition imbalance");
         if (y.respirationEvolution)
             advanceRespiration(h->breathing,tick,living ? counts[0]+counts[1] : 0,box.oxygenPpm,
-                               pressurePa,m.detritusMmol,box.anaerobicJ,box.aerobicJ,y.respirationVariationPermille);
+                               pressurePa,m.detritusMmol,chemicalWork,aerobicWork,y.respirationVariationPermille);
     }
-    consumers(c,e,box,bio,pressurePa,h,env.chemical);
+    consumers(c,e,box,bio,pressurePa,h,env.chemical,aerobicWork);
     if (!conserved(e.partition,box)) throw std::logic_error("Element budget did not close");
 }
 } // namespace aiverse::genesis

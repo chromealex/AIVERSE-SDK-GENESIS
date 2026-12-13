@@ -289,6 +289,76 @@ Value multicellObservation(const Multicellularity& v) {
     return row;
 }
 
+Value hydrothermalObservation(const Hydrothermal& v) {
+    auto row=Value::object();
+    row.set("initialReserveMmol",Value::number(v.initialReserveMmol));
+    row.set("reserveMmol",Value::number(v.reserveMmol));
+    row.set("releasedMmol",Value::number(v.releasedMmol));
+    row.set("releasedTotalMmol",Value::number(v.releasedTotalMmol));
+    row.set("carry",Value::number(v.carry));
+    row.set("activityPermille",Value::number(v.activityPermille));
+    row.set("fixationPermille",Value::number(v.fixationPermille));
+    return row;
+}
+
+Value poolObservation(const NutrientPool& v) {
+    auto row=Value::object();
+    row.set("mineralMmol",Value::number(v.mineralMmol));
+    row.set("boundMmol",Value::number(v.boundMmol));
+    row.set("detritusMmol",Value::number(v.detritusMmol));
+    row.set("depositedMmol",Value::number(v.depositedMmol));
+    row.set("settledMmol",Value::number(v.settledMmol));
+    row.set("releasedMmol",Value::number(v.releasedMmol));
+    row.set("uptakeMmol",Value::number(v.uptakeMmol));
+    row.set("turnoverMmol",Value::number(v.turnoverMmol));
+    row.set("recycledMmol",Value::number(v.recycledMmol));
+    row.set("availablePermille",Value::number(v.availablePermille));
+    row.set("uptakeCarry",Value::number(v.uptakeCarry));
+    row.set("recyclingCarry",Value::number(v.recyclingCarry));
+    return row;
+}
+
+Value nutrientObservation(const NutrientCycles& v) {
+    auto row=Value::object();
+    row.set("tick",Value::number(v.tick));
+    row.set("waterPermille",Value::number(v.waterPermille));
+    row.set("oxygenPpm",Value::number(v.oxygenPpm));
+    row.set("livingCMmol",Value::number(v.livingCMmol));
+    row.set("limitationPermille",Value::number(v.limitationPermille));
+    row.set("nitrogen",poolObservation(v.nitrogen));
+    row.set("sulfur",poolObservation(v.sulfur));
+    return row;
+}
+
+Value membraneObservation(const Membranes& v) {
+    auto row=Value::object();
+    row.set("workJ",Value::number(v.workJ));
+    row.set("costJ",Value::number(v.costJ));
+    row.set("usefulJ",Value::number(v.usefulJ));
+    row.set("usefulPermille",Value::number(v.usefulPermille));
+    row.set("stabilityPermille",Value::number(v.stabilityPermille));
+    row.set("transportPermille",Value::number(v.transportPermille));
+    row.set("waterActivityPermille",Value::number(v.waterActivityPermille));
+    row.set("sharesPpm",array(v.sharesPpm));
+    row.set("fitnessPermille",array(v.fitnessPermille));
+    row.set("costPermille",array(v.costPermille));
+    return row;
+}
+
+Value oxygenWaterObservation(const OceanOxygen& v) {
+    auto row=Value::object();
+    row.set("surfaceMmol",Value::number(v.surfaceMmol));
+    row.set("deepMmol",Value::number(v.deepMmol));
+    row.set("totalMmol",Value::number(v.totalMmol));
+    row.set("consumedMmol",Value::number(v.consumedMmol));
+    row.set("airToSeaMmol",Value::number(v.airToSeaMmol));
+    row.set("surfaceToDeepMmol",Value::number(v.surfaceToDeepMmol));
+    row.set("oxygenPa",Value::number(v.oxygenPa));
+    row.set("targetMmol",Value::number(v.targetMmol));
+    row.set("solubilityPermille",Value::number(v.solubilityPermille));
+    return row;
+}
+
 Value biomassObservation(const Biomass& v) {
     auto row=Value::object();
     row.set("detritusMmol",Value::number(v.detritusMmol));
@@ -560,9 +630,10 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon };
+enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon, Origins };
 static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,ExperimentMode mode) {
-    const bool carbon=mode==ExperimentMode::Carbon;
+    const bool origins=mode==ExperimentMode::Origins;
+    const bool carbon=origins || mode==ExperimentMode::Carbon;
     const bool complexity=carbon || mode==ExperimentMode::Complexity;
     const bool transitions=complexity || mode==ExperimentMode::Transitions;
     const bool circulation=transitions || mode==ExperimentMode::Circulation;
@@ -571,7 +642,7 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
     geological|=evolving;
     int mapInterval=0;
-    auto x=carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
+    auto x=origins ? originsEarth() : carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -649,6 +720,17 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
                        {"earlyH2Permille",&y.earlyH2Permille},
                        {"lateH2Permille",&y.lateH2Permille}});
     }
+    if (origins) {
+        auto& y=x.history;
+        fields.insert({{"ventReservePermille",&y.ventReservePermille},
+                       {"ventRatePermille",&y.ventRatePermille},
+                       {"chemosynthesisPermille",&y.chemosynthesisPermille},
+                       {"membranes",&y.membranes},
+                       {"membraneVariationPermille",&y.membraneVariationPermille},
+                       {"oceanOxygen",&y.oceanOxygen},
+                       {"nutrientCycles",&y.nutrientCycles},
+                       {"nutrientRecyclingPermille",&y.nutrientRecyclingPermille}});
+    }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
@@ -681,8 +763,8 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(origins ? 18 : carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(origins ? "earthOrigins" : carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
@@ -712,6 +794,7 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
             event|=h->development.firstSpecialization==t || h->development.firstTissue==t ||
                    h->development.firstOrgan==t || b.web.firstHerbivore==t || b.web.firstPredator==t;
         if (carbon && x.history.respirationEvolution) event|=h->breathing.firstAerobicWork==t;
+        if (origins) event|=h->firstDarkFixation==t;
         const bool includeMap=mapInterval && (t%mapInterval==0 || t==requested);
         if (includeMap || event || c.culture.improvement || t%interval==0 || t==requested) {
             auto row=observation(e,r,b,c);
@@ -759,6 +842,19 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
                 if (x.history.volcanicCO2Mmol || x.history.volcanicH2Mmol)
                     row.set("volcanicFlux",volcanicObservation(h->volcanic));
             }
+            if (origins) {
+                const auto& y=x.history;
+                if (y.ventReservePermille || y.chemosynthesisPermille) {
+                    auto vent=hydrothermalObservation(h->vents);
+                    vent.set("fixedMmol",Value::number(r.chemoFixed));
+                    vent.set("fixationCarry",Value::number(r.fixationCarry));
+                    vent.set("firstFixation",Value::number(h->firstDarkFixation));
+                    row.set("hydrothermal",std::move(vent));
+                }
+                if (y.nutrientCycles) row.set("nutrients",nutrientObservation(h->nutrients));
+                if (y.membranes) row.set("membranes",membraneObservation(h->membrane));
+                if (y.oceanOxygen) row.set("oceanOxygen",oxygenWaterObservation(h->dissolved));
+            }
             if (earth && x.history.geography)
                 row.set("continents",continentObservation(h->continents,includeMap));
             if (earth && x.history.shortEvents)
@@ -790,6 +886,10 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
 
 std::string earthHistoryReply(const std::string& args) {
     return experimentReply(args,false,true,true,ExperimentMode::Calibrated);
+}
+
+std::string earthOriginsReply(const std::string& args) {
+    return experimentReply(args,false,true,true,ExperimentMode::Origins);
 }
 
 std::string earthCarbonReply(const std::string& args) {

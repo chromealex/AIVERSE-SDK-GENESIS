@@ -14,6 +14,7 @@ struct Redox {
     int tick=0;
     int oxygenPpm=0, carbonDioxide=0, hydrogen=0, methane=0, water=0, carbon=0;
     int fixed=0, oxidized=0, reduced=0; // last turnover in mmol of carbon
+    int chemoFixed=0, fixationCarry=0, dissolvedOxygenMmol=0;
     int lightJ=0, storedJ=0, dissipatedJ=0, anaerobicJ=0, aerobicJ=0;
     ElementStock initialElements{};
     std::int64_t initialPotentialJ=0, lightTotalJ=0, dissipatedTotalJ=0, workTotalJ=0;
@@ -29,5 +30,6 @@ std::int64_t externalPotentialJ(const Redox& box);
 Redox startRedox(int initialOxygenPpm=0,int carbonDioxide=400000,int hydrogen=40000,
                  int carbon=0,int methane=0,int water=0);
 void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPermille,
-                  int tick,int photoCapacity=1000,int chemicalCapacity=20,int accessibleCarbon=-1);
+                  int tick,int photoCapacity=1000,int chemicalCapacity=20,int accessibleCarbon=-1,
+                  int reservedHydrogen=0,int fixationPermille=0,bool dissolvedRespiration=false);
 } // namespace aiverse::genesis
