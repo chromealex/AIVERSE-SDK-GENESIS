@@ -41,3 +41,15 @@ geological reconstruction or independent biological prediction has been tested.
 
 Next, compare generated silhouettes to independent multi-view reference photographs
 and test anatomical landmarks on additional models before extending the traits.
+
+## GENESIS collection and ecology
+
+Stage `7c88c5ac7895a3bad19c1b4f4d916ca8529901ca`, brand `b384cd646d0a4c4a5028b48b73548fdb0b62d88b`, sample frames `cea3d35`. Catalog revisions `bb7596e` and `25b0240` in AIVERSE-PACKAGES update the nine summaries and preview. No engine changes.
+
+* `src/Genesis.h`, `src/Genesis.cpp`, `src/Profile.cpp`, `src/Plugin.cpp` and `examples/Generate.cpp` add the optional budget and regional anatomy. `tests/Check.cpp` exercises both packaged numeric modes. Release build and CTest passed 2/2. All seven new numeric inputs changed selection independently for the predator test.
+* `examples/{bake,collection,fetch,restore}.py` and `examples/sources.json` cover 30 pinned source meshes. `tests/check_collection.py` passed on 30 real frames, 30 geometry digests and 90 gravity bakes. All 30 GLBs matched byte for byte on local replay. `tests/gallery.py` passed on the nine independent anatomy captures. `tests/reference.py` found stature within the reference interval, while outer head spans exceeded it. See `docs/model.md`.
+* Metal Renderbench captured each GLB at 2048 × 2048. Its exact build revision remains unknown. Review rejected a row of shrubs, dark foliage and a poorly framed plant. Two alternative large tree downloads timed out. The final set uses smaller assets with complete checksums. Four low plants were recaptured from a higher angle.
+* `docs/collection.md`, `docs/collection/results.json`, `docs/ecology.md` and `docs/orbit/` cover the release examples. Changing only orbitMilliAU from 1000 to 1400 reduced energyMilli from 143 to 74 in two tiger renders. `docs/related.md` lists comparisons and proposed next experiments.
+* Catalog check passed for 43 packages. The catalog self-test passed. The separate package viewer Pages build failed during WebAssembly configuration on the description commit. The website consumes the published raw catalog, independent of that viewer.
+
+Next measure anatomical landmarks and compare against withheld observations. Full photorealism, living food webs and reconstruction of species origins remain unverified.
