@@ -60,17 +60,18 @@ def _png(blob):
 def _materials(specs, data, views, has_tangents):
     images, textures, materials, cache = [], [], [], {}
 
-    def texture(blob):
+    def texture(semantic, blob):
         _require(type(blob) is bytes, "embedded texture bytes required")
-        if blob not in cache:
+        key = (semantic, blob)
+        if key not in cache:
             _png(blob)
-            cache[blob] = len(textures)
+            cache[key] = len(textures)
             data.extend(bytes(-len(data) % 4))
             images.append(dict(bufferView=len(views), mimeType="image/png"))
             views.append(dict(buffer=0, byteOffset=len(data), byteLength=len(blob)))
             data.extend(blob)
             textures.append(dict(source=len(images)-1))
-        return dict(index=cache[blob])
+        return dict(index=cache[key])
 
     for spec in specs:
         _require(type(spec) is dict and not spec.keys() - {
@@ -81,12 +82,12 @@ def _materials(specs, data, views, has_tangents):
         _require(all(type(x) in (float,int) and 0 <= x <= 1 for x in (*base,metal,rough))
                  and base[3] == 1, "opaque PBR factors")
         p = dict(baseColorFactor=list(map(float,base)), metallicFactor=float(metal),
-                 roughnessFactor=float(rough), baseColorTexture=texture(spec["baseColorTexture"]),
-                 metallicRoughnessTexture=texture(spec["metallicRoughnessTexture"]))
+                 roughnessFactor=float(rough), baseColorTexture=texture("srgb", spec["baseColorTexture"]),
+                 metallicRoughnessTexture=texture("mr", spec["metallicRoughnessTexture"]))
         material = dict(pbrMetallicRoughness=p, alphaMode="OPAQUE")
         _require(("normalTexture" in spec) == has_tangents, "normal map and tangent basis")
         if has_tangents:
-            material["normalTexture"] = texture(spec["normalTexture"])
+            material["normalTexture"] = texture("normal", spec["normalTexture"])
         materials.append(material)
     return materials, images, textures
 
@@ -142,7 +143,7 @@ def _encode(surface, skin, pbr):
     for p, n, c, j, w in zip(pos, normals, colors, joints, weights):
         _vector(p, 3, "position")
         _require(abs(math.hypot(*_vector(n, 3, "normal")) - 1) <= 1e-4, "normal length")
-        _require(all(0 <= v <= 1 for v in _vector(c, 4, "color")), "color range")
+        _require(all(0 <= v <= 1 for v in _vector(c, 4, "color")) and c[3] == 1, "opaque color")
         _require(len(j) == 4 and all(type(x) is int and 0 <= x < len(bones) for x in j),
                  "joint index")
         _require(all(0 <= x <= 1 for x in _vector(w, 4, "weights"))
@@ -175,6 +176,9 @@ def _encode(surface, skin, pbr):
     _require(len(pbr["faceMaterials"])*3 == len(idx) == len(surface["faceParts"])*3,
              "face provenance")
     _require(all(type(part) is str and part for part in surface["faceParts"]), "part ID")
+    ownership = {}
+    for part, material in zip(surface["faceParts"], pbr["faceMaterials"]):
+        _require(ownership.setdefault(part, material) == material, "inconsistent part material")
     attrs["TEXCOORD_0"] = attribute(uvs, "VEC2", 5126, 34962)
     if tangents is not None:
         attrs["TANGENT"] = attribute(tangents, "VEC4", 5126, 34962)

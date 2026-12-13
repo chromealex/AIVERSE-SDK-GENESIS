@@ -108,16 +108,25 @@ def angle_normals(positions, indices):
     return [_unit(v) for v in acc]
 
 
-def _cap(section, sign, length):
+def _cap(section, neighbor, sign, length):
     """Parallel inward offsets below the minimum radius of curvature.
 
-    Revolve a quarter circle from the side to a smaller planar disk.
+    Revolve a tangent arc from the side to a smaller planar disk.
     The extra rings are indexed just like station loops for the joiner.
     """
     u,v,t = section["frame"]
     a,b = section["radii"]
     center = section["center"]
-    depth = min(.45*min(a,b)**2/max(a,b), .09*min(a,b), .035*length)
+    # The side of a taper may already approach a disk. Continue the
+    # shallowest inward generator instead of restarting along the axis.
+    # Bound the start angle to keep four arcs distinct after float32.
+    span = hypot(*_sub(center,neighbor["center"]))
+    # Restrict the fillet to the scale of its own terminal segment.
+    # A long host with short intervals can otherwise engulf nearby
+    # lateral branch sections well beyond the last station.
+    depth = min(.45*min(a,b)**2/max(a,b), .09*min(a,b,span), .035*length)
+    slope = min(x-y for x,y in zip(neighbor["radii"],section["radii"]))
+    start = min(pi*3/8,atan2(max(0.,slope),span))
     directions = []
     for p in section["points"]:
         d = _sub(p,center)
@@ -125,12 +134,12 @@ def _cap(section, sign, length):
         directions.append(_unit([x*s+y*w for s,w in zip(u,v)]))
     rings = []
     for j in range(1,5):
-        theta = j*pi/8
-        inset = depth*(1-cos(theta))
-        offset = sign*depth*sin(theta)
+        theta = start + j*(pi/2-start)/4
+        inset = depth*(cos(start)-cos(theta))
+        offset = sign*depth*(sin(theta)-sin(start))
         rings.append([tuple(x+offset*w-inset*r for x,w,r in zip(p,t,n))
                       for p,n in zip(section["points"],directions)])
-    return rings, [x+sign*depth*w for x,w in zip(center,t)]
+    return rings, [x+sign*depth*(1-sin(start))*w for x,w in zip(center,t)]
 
 
 def sweeps(plan):
@@ -159,8 +168,8 @@ def sweeps(plan):
                     refined.extend((p,tuple(x+y/norm for x,y in zip(center,d))))
                 row["points"] = refined
         length = sum(hypot(*_sub(a,b)) for a,b in zip(part["points"],part["points"][1:]))
-        bottom, start = _cap(slices[0], -1, length)
-        top, end = _cap(slices[-1], 1, length)
+        bottom, start = _cap(slices[0], slices[1], -1, length)
+        top, end = _cap(slices[-1], slices[-2], 1, length)
         loops = rings[name] = []
         first = len(positions)
         offset = len(indices)

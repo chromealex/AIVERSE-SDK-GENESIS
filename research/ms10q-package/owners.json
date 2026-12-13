@@ -8,8 +8,8 @@
     "sha256": "0cf99f31447e9526cbb792d8a0a1c53f1623d19f289bba91ce1c0a0786c2e852"
   },
   "morphospace/glb.py": {
-    "sha": "1a6a1b4e7d473f713006fa4e9119cb7cdcd6fb89",
-    "sha256": "37d856bf40ad66dca6bc14bc9ba05b4650d21f2e30ee2b3c771f263de533c8c1"
+    "sha": "86e988b8ac5d72213195182c4571a4460b5a362c",
+    "sha256": "c02b177f9291ce19b315e91e1a4fb9fca2eebb17a82d9b0db97fffd57eaa5a72"
   },
   "morphospace/junctions.py": {
     "sha": "a194be6670464fccfb0ddc4321cd52a340d09cba",
@@ -20,8 +20,8 @@
     "sha256": "1b287e6e39f9591aa8593bf3be85b671c20060e1cbaef906829f8e08c0e0659c"
   },
   "morphospace/mesh.py": {
-    "sha": "c71b582f0be1caef8e934ab0dc2eb8137a4b00b4",
-    "sha256": "3ac5240e0a660620a12f20ea3a6c0f74820c2612f956bde31559452480cfcaf4"
+    "sha": "5fa6c7084ccd6d4f188e0bf097ee7bed96c9d4e5",
+    "sha256": "db155f98a4868ff4d010f16215059400fca4bfb6ae0748c5597b7a76091383f1"
   },
   "morphospace/plants.py": {
     "sha": "18b8236af02a472427714c452a58c3a48625de3f",
