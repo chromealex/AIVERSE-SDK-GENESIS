@@ -17,10 +17,14 @@ per-reference geometry. Old gallery assets remain available separately.
   humanoid, serpent, medusa, cephalopod and terrestrial hexapod.
 - Render each exported asset in Renderer3D with PRISMA. Freeze unlabeled views,
   shuffle them and record independent recognition per class before revealing keys.
-  Require a separate human review of all 14 alongside the model review.
+  C13 and the human project owner each review all 14 independently. Present
+  the owner with a separately shuffled set of seven anonymous sheets (two
+  numbered objects per sheet, two views per object) and a blank response form.
   Withhold both answers and the mapping until the human has submitted free-text
   responses, allowing “unknown”. Commit the shuffled set and scoring rules first.
-  Report both outcomes separately. Every class must be identifiable to the human.
+  Record both sets of responses before revealing either key. Report both
+  outcomes separately. Count a class only when both C13 and the owner recognize
+  it correctly. Require 14/14, with no omission of unknowns or substitutions.
   Missing evaluations remain open. One reviewer is a usability check only.
 - Exercise all 91 unordered pairs. Test endpoints, interior samples and both sides of
   topology changes. Check continuity, finite attributes, winding, normals, positive
@@ -33,54 +37,145 @@ per-reference geometry. Old gallery assets remain available separately.
   limitations, renders of references and transitions, commands and measured results.
   See [current ownership and evidence](docs/handoff.md).
 
-## Proposed stages · awaiting approval
+## Proposed product and stages 2–6 · approval required
 
-Only stage 1 is active. Review its evidence and agree on the following plan before stage 2.
-No new ocean, atmosphere, radiation or oxygen calibration work is scheduled.
+Only stage 1 is active. None of the following proposals authorizes development,
+calibration or performance runs. No new ocean, atmosphere, radiation or oxygen
+calibration is scheduled. Core 2.0/2.1 stays on separate research branches.
+A Core merge needs a separate decision. Deliver Morphospace from the clean
+`delivery` and `package` branches without Core commits, build targets or journals.
+
+### Product and reporting contract
+
+Accept planet mass and/or radius, orbit including eccentricity, stellar type,
+age and luminosity. Accept composition and atmosphere where known. Record
+measurement units, uncertainty, source, prior ranges and sampling weights for
+every uncertain input, including a missing mass or radius, rotation, water
+fraction and atmospheric composition. Do not silently substitute Earth values.
+
+Report a distribution across thousands of seeded runs, spanning no life through
+specific forms with representative GLBs and renders. Preserve run IDs, input
+draws, seed, model revision and the rule for selecting each example. Earth is a
+held-out exam. No species hints, target classes, reference vectors, prescribed
+appearance dates or desired outcomes may enter generation or selection.
+
+Keep three distinct panels in every report, including null results.
+
+1. **Conditions.** Show physical histories and uncertainties for liquid water,
+   energy sources, coarse chemistry and the timing and duration of habitable
+   windows. State the window definition. A run with no eligible window is valid.
+2. **Appearance of life.** Require the user to supply either a probability per
+   eligible window or a rate per unit time within a window. Display the units,
+   window aggregation rule, duration and dependence assumptions. Never derive
+   this input from physics, fit it to Earth or hide it in defaults. Run at least
+   three explicit user scenarios (pessimistic, middle, optimistic) on paired
+   physical histories. Keep their results separate. Show counts and fractions
+   for no window, windows without emergence, and emergence. Report subsequent
+   extinction separately when reporting the final census. No window means no
+   emergence under this model.
+3. **Conditional forms.** For each scenario, condition on life having appeared.
+   Show class frequencies, size and trait distributions by epoch, uncertainty,
+   sample counts and representative GLB/render links. Define whether counting
+   runs, populations or individuals. Retain extinct runs and report any
+   survival-conditioned summaries separately. With zero emergences the
+   conditional distribution is undefined. Show this explicitly.
+
+Tag each claim individually as **проверено на данных** (cite independent data
+and error), **следует из физики** (give the law, domain and assumptions), or
+**экстраполяция** (give the unsupported range or scenario dependence).
+Mark emergence inputs separately as user assumptions. Model-dependent outcomes
+inherit that qualification. Report observationally indistinguishable parameter
+sets and sensitivity to priors. Keep the earlier examples of 12 atmospheric
+histories at one pressure and 15 indistinguishable early-Earth points as
+equifinality cases to reproduce, without picking one privileged history.
+
+### Proposed performance gate for stages 3–4
+
+Register before implementation, subject to owner approval. Target **p95 ≤ 100 ms**
+per single-thread planet run on a pinned reference CPU, in each numeric mode.
+Use a release build, 100 warm-ups and 1,000 fixed, stratified, measured runs
+per mode. Freeze hardware, compiler, inputs, seed list, time horizon and time
+resolution before timing. Use elapsed wall time from input decoding, sampling
+and condition history through the first complete trait vector, or to the same
+declared horizon if no form appears. Include every failed run in the report.
+Exclude rendering, meshing, GLB export and process startup. Record those costs
+separately. Never shorten the scientific horizon to meet the budget.
+
+At stage 3 record the conditions-only split. At stage 4 require a packaged CTest
+`planet_first_form_budget` in both modes. Report median, p95, maximum and counts
+for first-form and no-form strata. Require the p95 bound independently for each,
+fail on missing strata, errors or timeouts. Use a fixed reference runner for the
+gate. This is a proposed threshold, with no measured baseline yet.
 
 ### 2. Physical constraints
 
-Map body scale, gravity, fluid density and stellar spectrum to feasible trait ranges.
-Before implementation, review primary sources for mass scaling, support loads and
-bone strength, aerodynamic lift and wing loading, and wavelength-dependent
-photosynthesis. Inventory the actual equations and units in the SDK against each source.
-Accept only with dimensional checks, analytic limiting cases, documented validity
-ranges, preregistered errors on independent measurements and reproducible sensitivity
-sweeps. Report unsupported regimes explicitly.
+Map body scale, gravity, fluid density and stellar spectrum to feasible trait
+ranges. Review primary sources for mass scaling, support loads and bone strength
+under gravity, lift and wing loading versus air density, and photosynthesis
+versus spectrum. Inventory SDK equations and units against each source.
+Require dimensional checks, analytic limits, stated validity ranges,
+preregistered tolerances on independent measurements, sensitivity sweeps and
+explicit out-of-domain results. No target species in the constraints.
 
-### 3. Epochs and niches
+### 3. Planet → conditions over time
 
-Use an independently sourced Earth chronology as input. Record the provenance and
-uncertainty of dates. Let habitat, resource availability and inherited variation
-affect occupation, extinction and morphology. Require replayable lineage-to-mesh
-traces, a closed-niche control, a time-resolution comparison and multiple seeds.
-Do not inject the reference forms or prescribe intelligence.
+Generate time-indexed temperature, surface illumination, water availability,
+energy and coarse chemistry as the star ages. Reuse simplified, fast components
+of PlanetCycle, planet-history and climate where appropriate. Do not restore
+detailed atmosphere or ocean chemistry. Sample explicit priors for unknowns.
+Report which inputs dominate each outcome and identify degenerate solutions.
 
-### 4. Earth validation
+Acceptance requires reproducible ensembles, sensitivity rankings with uncertainty,
+a successful no-window control and a convergence check on time resolution.
+Preregister Earth chronology sources, event definitions, dating uncertainty,
+matching rules and tolerances before evaluation. Compare predicted windows and
+environmental history against the geological record without fitting or injecting
+observed dates. Publish misses as well as matches.
 
-Freeze metrics, tolerances, comparison distributions and held-out epochs and habitats
-before fitting. Compare class frequencies, size distributions and convergent traits
-against observations and a null model. Report uncertainty, failures and sensitivity
-to seeds. Test cognition separately from upright posture. Acceptance requires
-meeting the registered bounds on the held-out sets.
+### 4. Epochs, niches and trait evolution
 
-### 5. Other planets, visuals, animation and Studio
+Derive niches from stage 3 histories. Apply the user-supplied emergence
+scenarios only to eligible windows. Evolve heritable form traits without
+gene-level or molecular simulation. Record ancestry, niche occupation,
+extinction and changes to morphology over time.
 
-**Mandatory native port before runtime acceptance.** Implement the full
-trait-to-plan, surface, rig and skin pipeline in C++ inside the GENESIS plugin.
-The game and Studio must regenerate geometry from ECS snapshots as time advances,
-without Python, a subprocess or prebaked reference meshes. Keep the offline
-reference for conformance. Test all 14 fixtures and the transition suite in both
-numeric modes. Check structure, units, topology, joint hierarchy and skin against
-the frozen reference using predeclared numeric tolerances. Require deterministic
-native replay, save/restore and measured generation cost and memory within
-budgets agreed before testing. Verify the same API in both hosts.
+Require thousands of runs, seed replay, the CTest budget above, traceability
+from each sampled form to a vector and GLB, closed-niche and zero-emergence
+controls, time-step sensitivity and separate reports for all three scenarios.
+Reject use of Earth fixtures as founders, selection targets or scheduled events.
 
-Vary gravity, atmosphere, star, water, temperature and rotation. Require reproducible
-paired runs and time-series inspection from environment through ancestry to rigged
-form, including uninhabited outcomes. Recheck Earth controls. Verify photorealistic
-renders, rig motion, save/reload and InputFlow controls in Studio. Label extrapolation
-and avoid presenting generated organisms as observed life.
+### 5. Earth as a held-out exam
+
+Freeze independent observations, held-out habitats and epochs, null models,
+class definitions, statistical metrics and pass bounds before opening results.
+Use general rules and Earth inputs only. Evaluate emergence of recognizable
+terrestrial classes, size distributions and convergent traits across seeds.
+Do not infer the emergence parameter from the fact that life exists on Earth.
+Check cognition separately from bipedal posture. Require registered bounds,
+uncertainty intervals, equifinality analysis and a full record of failures.
+Do not tune on this exam.
+
+### 6. Other planets, native runtime and Studio
+
+**Mandatory C++ port.** Inside the GENESIS plugin, implement the complete
+ECS snapshot → plan → surface → skeleton and skin → GLB pipeline. The game
+and Studio must regenerate geometry over time without Python, subprocesses
+or prebaked reference assets. Keep Python as the offline oracle. Preserve the
+portable C17 contract and C18 schema, including scalar widths, units, ordering,
+rounding, random stream and byte encoding. No NumPy-specific semantics.
+
+Require **byte-for-byte identical GLB output to Python** for equal schema,
+vector and seed across both numeric modes, repeated processes, all 14 fixtures,
+the transition suite and held-out vectors. Pin oracle and toolchain versions.
+Compare bytes directly and record hashes. Geometric tolerances cannot waive
+a mismatch. Require CTest in both modes, deterministic save/restore and measured
+runtime and memory against budgets approved before testing.
+
+Verify identical plugin entry points in both hosts, InputFlow controls, time
+scrubbing, rig motion and photorealistic Renderer3D/PRISMA output. Compare
+multiple planets under paired inputs, including lifeless outcomes. Require
+all three reporting layers, reproducible example selection and an Earth
+regression run. Label speculative forms explicitly.
 
 ## Historical work · retained for reference
 
