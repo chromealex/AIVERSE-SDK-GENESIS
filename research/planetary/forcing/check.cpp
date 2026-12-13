@@ -57,6 +57,20 @@ static void tests() {
         }
         near(shortFraction(T),1-15*integral/std::pow(pi,4),1e-9);
     }
+    const Orbit mildlyEccentric{1,1,.0167};
+    const double lat = 65*pi/180, tilt = 23.44*pi/180;
+    const auto summer = [&](double theta, double peri) {
+        return mildlyEccentric.patchWm2(lat,theta,tilt,peri,pi/2-peri);
+    };
+    near(summer(pi/2,pi/2)/summer(pi/2,3*pi/2),std::pow(1.0167/.9833,2));
+    near(summer(3*pi/2,pi/2),0);
+    near(summer(pi,pi/2),referenceWm2*std::sin(lat)*std::sin(tilt)/(.9833*.9833));
+    near(windRamNPa(4.7,400,0),1.2578,.0001);
+    near(windRamNPa(1.4,750,.05),1.2*windRamNPa(1.4,750,0));
+    near(windRamNPa(1.4,750,.04),4*windRamNPa(1.4,375,.04));
+    near(windRamNPa(0,400,.05),0);
+    reject([]{ windRamNPa(1.4,-1,.04); });
+    reject([]{ windRamNPa(1.4,750,.2); });
     near(sun(4.54).luminositySolar,1);
     near(sun(4.54).windMassLossRatio.value(),1);
     near(sun(1).xuvWm2AtAU,.0297);
@@ -101,6 +115,8 @@ int main() {
             std::cout << Orbit{1,1,.0167}.patchWm2(a*rad,b*rad,c*rad,d*rad,e*rad);
         } else if (op=="carbon" && std::cin>>a>>b>>c) {
             std::cout << earthCO2Wm2(a,b,c);
+        } else if (op=="wind" && std::cin>>a>>b>>c) {
+            std::cout << windRamNPa(a,b,c);
         } else if (op=="mix" && std::cin>>a) {
             std::cout << co2Ppm(a,1e6);
         } else return 1;

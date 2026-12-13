@@ -110,6 +110,19 @@ inline Sun sun(double ageGyr) {
     return s;
 }
 
+// Bulk normal momentum flux at a local wind measurement. Equal ion speeds,
+// m_alpha ~ 4 m_p, negligible electron inertia. No magnetic/thermal pressure.
+inline double windRamNPa(double protonPerCm3, double speedKmS, double alphaPerProton) {
+    // Diagnostic window for the near-Earth slow and fast examples only.
+    require(protonPerCm3 >= 0 && protonPerCm3 <= 10 &&
+            speedKmS >= 0 && speedKmS <= 800 &&
+            alphaPerProton >= 0 && alphaPerProton <= .05);
+    constexpr double protonKg = 1.67262192595e-27;
+    const double speedMS = speedKmS * 1e3;
+    const double massKgM3 = protonKg * (protonPerCm3*1e6) * (1+4*alphaPerProton);
+    return 1e9 * massKgM3 * speedMS * speedMS;
+}
+
 // Mole fraction only. Requires all gases in the same box and units.
 inline double co2Ppm(double airCO2Mmol, double otherDryGasMmol) {
     require(airCO2Mmol >= 0 && otherDryGasMmol > 0 &&

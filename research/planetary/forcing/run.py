@@ -75,6 +75,27 @@ for name, header, rows in [
       for tilt in (0, 23.44) for peri in (90, 270)])]:
     table(name, header, [[*row, *out] for row, out in zip(rows, evaluate(name, rows))])
 
+wind = [(n, v, f) for n, v in [(4.7, 400), (1.4, 750)] for f in (0, .04, .05)]
+table("wind", "protons_cm3 speed_km_s alpha_per_proton ram_nPa",
+      [[*row, *out] for row, out in zip(wind, evaluate("wind", wind))])
+
+# Ribas et al. Tables 4 and 6. Keep the 4.56 Gyr solar reference at its
+# published age, flagging the 0.02 Gyr difference with the SDK clock.
+analogues = [(.30, .30, .1293, .0422), (.65, .65, .0511, .0293),
+             (1.60, 1.60, .0160, None), (4.56, 4.54, .00464, .00619)]
+models = evaluate("sun", [[row[1]] for row in analogues])
+table("analogues", "reference_Gyr SDK_Gyr ref_XUV_W_m2 ref_Lya_W_m2 fit_XUV_W_m2 fit_Lya_W_m2",
+      [[*row, out[1], out[2]] for row, out in zip(analogues, models)])
+
+# Fixed instantaneous solstice geometry over a short six-hour window.
+# Sidereal angle starts at 90 degrees (local noon). No orbital phase advance.
+spin = [(peri, hours, elapsed) for peri in (90, 270) for hours in (12, 24, 48)
+        for elapsed in (0, 6)]
+patches = [(65, 90+360*elapsed/hours, 23.44, peri, 90-peri)
+           for peri, hours, elapsed in spin]
+table("spin", "peri_deg rotation_h elapsed_h TOA_W_m2",
+      [[*row, *out] for row, out in zip(spin, evaluate("patch", patches))])
+
 if opts.bridge:
     rows = []
     for feedback in (0, 500, 1000):
