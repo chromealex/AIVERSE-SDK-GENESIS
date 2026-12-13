@@ -1,0 +1,51 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
+  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+</picture>
+
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+# AIVERSE GENESIS SDK
+
+Genera variantes 3D texturizadas de un árbol, un ciervo o una persona adulta vestida y renderiza el mismo GLB en PNG. El modelo ilustrativo de selección modifica las proporciones de un linaje existente. La especie y la anatomía proceden del modelo de entrada.
+
+[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+
+[![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
+:---:|:---:|:---:
+4.72 m | 1.66 m | 1.76 m
+
+## Instalación
+
+Ejecuta el comando desde el proyecto del juego. Añade el bloque JSON a game.json y vuelve a compilar con aiversebuild.
+
+```sh
+git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+```
+
+```json
+{"plugins":{"genesis":{}}}
+```
+
+## Uso
+
+Llama a generate para calcular los parámetros de deformación. El motor entrega la respuesta JSON mediante pump(). Para obtener GLB y PNG, sigue el ejemplo sin conexión.
+
+```cpp
+#include "engine/platform/Plugins.h"
+#include <iostream>
+
+void experiment() {
+    aiverse::plugins::call("genesis", "generate",
+        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+        [](const aiverse::plugins::Result& r) {
+            std::cout << (r.ok ? r.data : r.error) << '\n';
+        });
+}
+```
+
+[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+
+## Límites y licencias
+
+Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los tres modelos originales son CC0. El código del SDK aún no tiene licencia asignada.

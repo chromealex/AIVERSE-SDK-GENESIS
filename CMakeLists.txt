@@ -1,0 +1,51 @@
+cmake_minimum_required(VERSION 3.22)
+project(GenesisChecks LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(AIVERSE_ROOT "$ENV{AIVERSE_ROOT}" CACHE PATH "Full AIVERSE checkout")
+if(NOT EXISTS "${AIVERSE_ROOT}/engine/platform/Plugins.h")
+  message(FATAL_ERROR "Set AIVERSE_ROOT to the pinned AIVERSE checkout")
+endif()
+enable_testing()
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  add_compile_options("-ffile-prefix-map=${AIVERSE_ROOT}=aiverse" "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=genesis")
+endif()
+# Compile only engine owners used by the headless harness. The actual plugin
+# uses the host's engine and has no dependency on the exporter or this harness.
+foreach(mode IN ITEMS 0 1)
+  add_library(host${mode} STATIC
+    ${AIVERSE_ROOT}/engine/core/Fixed.cpp
+    ${AIVERSE_ROOT}/engine/platform/Plugins.cpp
+    ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+  target_compile_definitions(host${mode} PUBLIC AIVERSE_NUMERIC_FLOAT=${mode})
+  target_include_directories(host${mode} SYSTEM PUBLIC
+    ${AIVERSE_ROOT})
+endforeach()
+foreach(mode IN ITEMS 0 1)
+  add_executable(specimens${mode} examples/Generate.cpp src/Genesis.cpp src/Profile.cpp src/Plugin.cpp)
+  target_include_directories(specimens${mode} PRIVATE src)
+  target_link_libraries(specimens${mode} PRIVATE host${mode})
+endforeach()
+add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
+target_link_libraries(pack PRIVATE host0)
+set(project_dir "${CMAKE_BINARY_DIR}/consumer")
+set(stage "${CMAKE_BINARY_DIR}/package")
+set(staged_src "${stage}/macos/plugins/genesis/src")
+set(files Genesis.cpp Profile.cpp Plugin.cpp Genesis.h)
+set(staged_files ${files})
+list(TRANSFORM staged_files PREPEND "${staged_src}/")
+list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
+add_custom_command(OUTPUT ${staged_files}
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${project_dir}/plugins/genesis"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src" "${project_dir}/plugins/genesis/src"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" "${project_dir}/plugins/genesis"
+  COMMAND pack "${AIVERSE_ROOT}" "${project_dir}" "${stage}"
+  DEPENDS pack ${files} plugin.json VERBATIM)
+add_custom_target(package_genesis DEPENDS ${staged_files})
+foreach(mode IN ITEMS 0 1)
+  add_executable(check${mode} tests/Check.cpp ${staged_files})
+  add_dependencies(check${mode} package_genesis)
+  target_include_directories(check${mode} PRIVATE "${staged_src}")
+  target_link_libraries(check${mode} PRIVATE host${mode})
+  add_test(NAME plugin_${mode} COMMAND check${mode})
+endforeach()

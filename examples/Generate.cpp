@@ -1,0 +1,16 @@
+#include "engine/platform/Plugins.h"
+#include <iostream>
+
+// Print a generation recipe for the offline GLB baker using the game bridge.
+int main(int argc, char** argv) {
+    if (argc!=2) return 2;
+    namespace plugins=aiverse::plugins;
+    plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+    int status=2;
+    plugins::call("genesis","generate",argv[1],[&](const plugins::Result& r) {
+        if (r.ok) {std::cout << r.data << '\n'; status=0;}
+        else {std::cerr << r.error << '\n'; status=1;}
+    });
+    plugins::pump();
+    return status;
+}

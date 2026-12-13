@@ -1,0 +1,30 @@
+{
+  "recipe": {
+    "schema": 1,
+    "lineage": "tree",
+    "generation": 192,
+    "reachMilli": 1047,
+    "supportMilli": 1048,
+    "morphPermille": {
+      "GenesisShort": 0,
+      "GenesisTall": 78,
+      "GenesisLight": 0,
+      "GenesisHeavy": 80
+    },
+    "height10000": 10351,
+    "width10000": 10224,
+    "taper10000": -3,
+    "input": {
+      "lineage": "tree",
+      "gravityMilliG": 1000
+    },
+    "sourceSha256": "71f863010b0704611549097c82032737da95d42328a2ceb6bc6c1a67759d7f1b"
+  },
+  "sizeMetres": [
+    2.981503486633301,
+    4.716682434082031,
+    4.387800216674805
+  ],
+  "glbSha256": "65cfb48969b2f874e371cbc24f4ed903fde4f144900dcb1e6da98a4ea02f1d92",
+  "pngSha256": "9208819cfb8eb1ff578ef96e80cafd340f8b95d4f01ea714217173f273746a0d"
+}

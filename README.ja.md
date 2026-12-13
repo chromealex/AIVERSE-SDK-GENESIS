@@ -1,0 +1,51 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
+  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+</picture>
+
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+# AIVERSE GENESIS SDK
+
+樹木、鹿、服を着た成人のテクスチャ付き 3D バリエーションを生成し、同じ GLB を PNG にレンダリングします。選択モデルの例では、既存の系統内で形態の比率が変わります。種と解剖学的構造は入力モデルに由来します。
+
+[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+
+[![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
+:---:|:---:|:---:
+4.72 m | 1.66 m | 1.76 m
+
+## インストール
+
+ゲームプロジェクト内で次のコマンドを実行し、JSON を game.json に追加して aiversebuild で再ビルドします。
+
+```sh
+git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+```
+
+```json
+{"plugins":{"genesis":{}}}
+```
+
+## 使い方
+
+generate で変形パラメータを計算します。ホストは pump() を通して JSON を返します。GLB と PNG の生成にはオフラインの例を参照してください。
+
+```cpp
+#include "engine/platform/Plugins.h"
+#include <iostream>
+
+void experiment() {
+    aiverse::plugins::call("genesis", "generate",
+        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+        [](const aiverse::plugins::Result& r) {
+            std::cout << (r.ok ? r.data : r.error) << '\n';
+        });
+}
+```
+
+[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+
+## 制限とライセンス
+
+macOS と Metal で検証済みです。静止ポーズのみ対応します。写実性は元のモデルと照明に依存します。元のモデル 3 点は CC0 です。SDK コードのライセンスは未定です。
