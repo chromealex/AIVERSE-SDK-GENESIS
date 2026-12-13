@@ -153,6 +153,7 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
     int bestRegion=0,bestCapacity=0;
     auto& local=state.local;
     local.introduced.fill(0);
+    local.pathPairs=local.overCapacityPairs=local.eligiblePairs=local.grossMoved=0;
     local.moved=local.founded=local.lost=local.occupied=local.arrivals=0;
     state.regional=true;
     eco::EcologyDefs defs;
@@ -283,26 +284,32 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
     // Reconcile against every reported net flow before using any marker data.
     local.toNorth.fill(0);
     local.toSouth.fill(0);
-    std::array<int,64> net{};
-    for (const auto& ch:report->changes) if (ch.species==1) {
+    std::array<std::array<std::int64_t,64>,2> flows{};
+    for (const auto& ch:report->changes) if (ch.species<=2 && ch.before) {
         const int k=int(ch.region)-1;
         const auto& def=defs.regions.at(ch.region);
+        const auto excess=std::max<std::int64_t>(0,ch.before-def.capacity.at(ch.species));
+        local.overCapacityPairs+=excess>0;
         if (def.neighbors.empty()) continue;
-        const int available=int(ch.after-ch.migrated/1000)+net[k];
-        const int excess=std::max(0,int(ch.before-def.capacity.at(1)));
-        const int leaving=std::min(available,excess*migrationPermille/1000);
-        const int each=leaving/int(def.neighbors.size());
-        int remainder=leaving%int(def.neighbors.size());
+        ++local.pathPairs;
+        local.eligiblePairs+=excess>0;
+        auto& net=flows[ch.species-1];
+        const auto available=ch.after-ch.migrated/1000+net[k];
+        const auto leaving=std::min<std::int64_t>(available,excess*migrationPermille/1000);
+        local.grossMoved+=int(leaving);
+        const int each=int(leaving)/int(def.neighbors.size());
+        int remainder=int(leaving)%int(def.neighbors.size());
         for (auto dest:def.neighbors) {
             const int amount=each+(remainder-->0 ? 1 : 0);
-            (dest<ch.region ? local.toNorth : local.toSouth)[k]=amount;
+            if (ch.species==1)
+                (dest<ch.region ? local.toNorth : local.toSouth)[k]=amount;
             net[k]-=amount;
             net[dest-1]+=amount;
         }
     }
     for (const auto& ch:report->changes)
-        if (ch.species==1 && net[ch.region-1]*1000!=ch.migrated)
-            throw std::logic_error("Marker transfer disagrees with Ecology");
+        if (ch.species<=2 && flows[ch.species-1][ch.region-1]*1000!=ch.migrated)
+            throw std::logic_error("Gross transfers disagree with Ecology");
     std::int64_t migration=0;
     for (const auto& change:report->changes) {
         if (change.species>4) continue; // RegionalLife describes the four basal guilds.

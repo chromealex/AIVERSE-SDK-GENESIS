@@ -1,0 +1,18 @@
+id,version,period,quantity,unit,value,uncertainty_or_limit,role,url,sha256
+EBAF,TOA Ed4.0 constrained Table 5 Loeb et al 2018,2005-07/2015-06,TOA incoming,W/m2,340.0,0.1 display step,scale,https://ceres.larc.nasa.gov/documents/pdfs/Loeb_JCLIM_EBAF_ed4_2018_01.pdf#page=10,
+SW,TOA Ed4.0 constrained,2005-07/2015-06,all-sky reflected,W/m2,99.1,2.5 regional monthly 1 sigma only,scale,https://doi.org/10.1175/JCLI-D-17-0208.1,
+LW,TOA Ed4.0 constrained,2005-07/2015-06,all-sky outgoing,W/m2,240.1,2.5 regional monthly 1 sigma only,closure,https://doi.org/10.1175/JCLI-D-17-0208.1,
+N,TOA Ed4.0 Johnson constraint,2005-07/2015-06,net downward,W/m2,0.71,0.10 at 95 percent conditional,scale,https://doi.org/10.1175/JCLI-D-17-0208.1,
+raw,TOA Ed4.0 unconstrained,2005-07/2015-06,net downward,W/m2,4.3,before adjustments,diagnostic,https://doi.org/10.1175/JCLI-D-17-0208.1,
+skt.nc,NCEP NCAR R1 monthly NOAA PSL,1995-07/2015-06,skin temperature Gaussian 94x192,degC,,no supplied per-grid uncertainty,calibration then test,https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/skt.mon.mean.nc,ba38a18a9745b37295260c79dfdcb0ee83ada0d0ac34a21e4c1aee559f45254f
+r2.nc,NCEP DOE R2 monthly NOAA PSL,2005-07/2015-06,skin temperature Gaussian 94x192,K,,related reanalysis spread only,test,https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis2.derived/gaussian_grid/skt.sfc.mon.mean.nc,31a85059ed9dd125de6e391c5ae377f93e49a9b7b5a10afab40fc640bb5ea19f
+land.nc,NCEP NCAR R1 NOAA PSL,static,land mask,0 or 1,,coastal pixels and inland water,common support,https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis/surface_gauss/land.sfc.gauss.nc,7da97a6d508a499302002891bb11e7c284d99019698cb89de1b5f5da37df3ca3
+R1,NCEP NCAR R1,1948 onward,product description,,,,metadata,https://psl.noaa.gov/data/gridded/data.ncep.reanalysis.html,
+R2,NCEP DOE R2,1979 onward,product description,,,,metadata,https://psl.noaa.gov/data/gridded/data.ncep.reanalysis2.html,
+NOAA,PSL,,use terms,,,,attribution,https://psl.noaa.gov/data/help/help_body.html,
+sigma,CODATA 2022,,Stefan-Boltzmann,W/m2/K4,5.670374419e-8,exact constant truncated here,physics,https://physics.nist.gov/cgi-bin/cuu/Value?sigma,
+RF,Myhre et al 1998 via AR5 WG1 8 supplement,1998,CO2 logarithmic forcing coefficient,W/m2,5.35,simplified perturbation only,physics,https://archive.ipcc.ch/pdf/assessment-report/ar5/wg1/supplementary/WG1AR5_Ch08SM_FINAL.pdf#page=7,
+RFpaper,Myhre et al,1998,radiative forcing,,,,primary,https://doi.org/10.1029/98GL01908,
+H2O,NIST SRD 69,,water saturation,K and Pa,,use GENESIS knots only,phase diagnostic,https://webbook.nist.gov/cgi/fluid.cgi?ID=C7732185&Action=Page,
+ERB,NASA ERB SWG Fig 2.2,2005-07/2015-06,TOA incoming reflected outgoing,W/m2,,global 1 sigma 0.1 and 1 and 2 respectively,uncertainty,https://essp.larc.nasa.gov/EVC-1/pdf_files/ERB_SWG_Rept_FINAL.pdf#page=14,
+N2,Goldblatt et al,2009,pressure broadening,,,,context only,https://doi.org/10.1038/ngeo692,
