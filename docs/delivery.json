@@ -346,5 +346,33 @@
       "tests/Organization.inc",
       "tests/FoodWeb.inc"
     ]
+  },
+  "carbon": {
+    "status": "prototype",
+    "acceptance": [
+      "Track six guilds and detritus within the reduced carbon inventory",
+      "Limit oxidation and organic burial by accessible detritus",
+      "Couple respiratory selection to available work and feeding",
+      "Reserve time-dependent volcanic supplies separately from pulses",
+      "Audit carbon, oxygen and energy and compare both modes with schema 16"
+    ],
+    "evidence": [
+      "docs/carbon.md",
+      "docs/carbon.csv",
+      "docs/carbon.svg",
+      "docs/biomass.md",
+      "docs/respiration.md",
+      "docs/volcanic-flux.md",
+      "examples/carbon.py",
+      "examples/carbon_chart.py",
+      "tests/Carbon.inc",
+      "tests/Respiration.inc",
+      "tests/VolcanicFlux.inc",
+      "tests/Biomass.inc",
+      "tests/check_carbon.py",
+      "tests/check_respiration.py",
+      "tests/check_biomass.py",
+      "tests/check_volcanic_flux.py"
+    ]
   }
 }
