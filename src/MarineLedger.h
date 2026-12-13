@@ -11,6 +11,7 @@ struct OceanInputs {
     int sourceRegion2=0, sourceRegion3=0, sourceRegion4=0;
     int salineFreezing=0, extendedAlkalinity=0;
     int coldChemistry=0, coldWork=0, coldExchange=0;
+    int continuousCarbonate=0;
 };
 
 using OceanBands=std::array<int,64>;
@@ -42,6 +43,9 @@ inline void validateOcean(const OceanInputs& o,int first) {
         (o.salineFreezing && (!o.marine || o.salinityMilli<4000)) ||
         (o.extendedAlkalinity && (!o.marine || o.salinityMilli<5000)))
         throw std::invalid_argument("Outside surface ocean model domain");
+    if (o.continuousCarbonate<0 || o.continuousCarbonate>1 ||
+        (o.continuousCarbonate && !o.coldChemistry))
+        throw std::invalid_argument("Continuous carbonate requires cold chemistry");
     if (o.coldChemistry<0 || o.coldChemistry>1 || o.coldWork<0 || o.coldWork>1 ||
         o.coldExchange<0 || o.coldExchange>2 ||
         (o.coldChemistry && (!o.extendedAlkalinity || !o.salineFreezing || o.salinityMilli<33000)) ||
@@ -57,7 +61,7 @@ inline int surfaceFreezingMilliK(const OceanInputs& o) {
 }
 
 inline Carbonate localCarbonate(int carbon,int volume,int alk,int temp,int salinity,bool enabled,
-                                bool extended=false,bool cold=false) {
+                                bool extended=false,bool cold=false,bool continuous=false) {
     if (!enabled) return {1,0,carbon,0,0,0};
     if (volume<1000) return {};
     if (!extended || !salinity) return marineCarbonateState(carbon,volume,alk,temp,salinity);
@@ -66,7 +70,7 @@ inline Carbonate localCarbonate(int carbon,int volume,int alk,int temp,int salin
         alk<0 || alk>10000) return {};
     const double rho=marine_detail::density(temp,salinity,marine_detail::root(salinity))/1.e8;
     const double kg=volume*rho;
-    const auto a=marineAlkalinity(alk/rho,1000.*carbon/kg,salinity/1000.,(temp-273150)/1000.,cold);
+    const auto a=marineAlkalinity(alk/rho,1000.*carbon/kg,salinity/1000.,(temp-273150)/1000.,cold,{continuous});
     if (!a.valid) return {};
     // Round cumulative boundaries to preserve the integer DIC ledger, including DIC=0.
     const int free=std::clamp(int(std::lround(a.co2UmolKg*kg/1000)),0,carbon);
@@ -86,7 +90,7 @@ inline void exchangeCarbon(MarineLedger& s,OceanBands& dissolved,const OceanBand
     for (int k=32;k<64;++k) {
         if (!wet[k] || !s.activity[k] || volume[k]<1000) continue;
         const auto aq=localCarbonate(dissolved[k],volume[k],alk,temperature[k],o.salinityMilli,
-                                     carbonate,o.extendedAlkalinity,o.coldChemistry);
+                                     carbonate,o.extendedAlkalinity,o.coldChemistry,o.continuousCarbonate);
         if (!aq.valid) continue;
         const auto gas=airSeaCarbon(temperature[k],pressure,o.salinityMilli,volume[k],
                                     s.airShare[k],aq.co2Mmol,o.exchangePermille,background[k],o.coldExchange);

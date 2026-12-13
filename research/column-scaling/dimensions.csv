@@ -1,0 +1,42 @@
+quantity,unit,scale_k,split_merge,owner,limit_or_check
+horizontal_area,m2,k,sum unique footprints,adapter,no overlaps
+open_water_area,m2,k,sum wet exposed surfaces,adapter,A times water fraction times open fraction
+depth,m,1,volume divided by lake area,adapter,not set by wet index
+volume,m3,k,sum,adapter,1 m3 = 1000 L
+solution_volume,L,k,sum,EarthProcesses.h,SDK weights include dry cells
+liquid_index,permille,1,do not sum,RegionalClimate.h,not an area or water mass
+gas_amount,mmol,k,sum each species by phase,MarineLedger.h,airMmol distinct from total inorganic C
+molar_mass,g/mol,1,weighted by moles,AtmosphericColumn.h,otherDry excludes CO2
+gas_mass,kg,k,sum,AtmosphericColumn.h,mmol times g/mol times 1e-6
+gravity,m/s2,1,local input,AtmosphericColumn.h,constant through column in test
+mass_loading,kg/m2,1,sum mass divided by area,atmospheric/ColumnTypes.h,dry and vapor separately
+pressure_drop,Pa,1,g times mass loading,AtmosphericColumn.h,vertical support
+surface_pressure,Pa absolute,1,top plus drop,atmospheric/Column.h,top 100 Pa in C1
+dry_pressure_C1,Pa,1,top plus dry weight per area,atmospheric/Column.h,dryPa is not dry partial pressure
+partial_pressure,Pa,1,total times wet mole fraction,AtmosphericColumn.h,ideal uniform gas
+dry_mole_fraction,ppm,1,recompute from dry moles,AtmosphericColumn.h,CO2 dry numerator
+N2O,ppm or ppb,1,same profile before conversion,atmospheric/ColumnTypes.h,1 ppm = 1000 ppb
+water_and_salt,mg,k,sum separately,planetary/ocean/WaterBudget.h,pure water transferred
+density,kg/m3,1,mass divided by volume,adapter,constant synthetic input
+salinity_SP,dimensionless,1,recompute from salt and solution,Seawater.h,not absolute salinity in g/kg
+sea_pressure,dbar,1,(Pabs-101325)/10000,Seawater.h,fit domain only
+melting_temperature,K,1,local phase threshold,extension.h,absolute pressure and pure Ih
+chemical_reference,mmol,legacy constant,compare on common area,PlanetHistory.h,fixed 100000 creates defect
+legacy_flux,permille,1,weighted by area,PlanetHistory.h,relative normalisation not W/m2
+temperature,K or mK,1,enthalpy or capacity weighted,PlanetHistory.h,1 K difference = 1000 mK
+time,s,1,common integration interval,adapter,history tick is not a physical second
+specific_heat,J/(kg K),1,material property,adapter,constant synthetic controls
+heat_capacity,J/K,k,sum,adapter,mass times specific heat
+areal_capacity,J/(m2 K),1,capacity divided by horizontal area,atmospheric/Column.h,land and ocean fractions already in cs
+flux_density,W/m2,1,weight by applicable area,atmospheric/ColumnTypes.h,net positive down
+power,W,k,sum once across unique surfaces,adapter,do not divide horizontal flux by four
+energy,J,k,sum boundary power times seconds,adapter,internal exchange cancels
+latent_energy,microJ,k,sum transfers,planetary/ocean/WaterBudget.h,positive for vaporization
+wind_speed,m/s,1,RMS wind at 10 m,AirSeaCarbon.h,not a transfer velocity
+gas_transfer_velocity,cm/h,1,local,AirSeaCarbon.h,0.01 m per cm
+fugacity_difference,microatm,1,air minus water,AirSeaCarbon.h,not pressure inventory
+solubility,mol/(L atm),1,local,AirSeaCarbon.h,K0 in wind diagnostic
+gas_flux_density,mmol/(m2 day),1,integrate over open water only,AirSeaCarbon.h,positive into water
+finite_transfer,mmol per call,k,sum in domain subject to quantization,MarineLedger.h,no duration prescribed
+orbital_beam,W/m2,1,perpendicular to rays,Radiation.h,axis flux versus time mean
+projected_area,m2,k,night zero then integrate cosine,Radiation.h,pi R^2 projected versus 4 pi R^2 sphere
