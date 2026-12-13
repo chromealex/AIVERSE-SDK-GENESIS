@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Planetary catalog and atmospheric layers](docs/planets.md)** · **[Internal organs and energy costs](docs/physiology.md)**
+
 **[Evolution of body plans](docs/origins.md)** · **[One founding population on six planets](docs/biosphere.md)** · **[Shared-ancestor control](docs/fauna.md)**
 
 GENESIS generates textured GLBs and PNG renders. Origins simulates how symmetry, feeding and appendage count vary with the environment. The gallery also includes variations of existing models of plants, animals and clothed adults.

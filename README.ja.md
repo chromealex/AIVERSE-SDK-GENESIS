@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[惑星カタログと大気層](docs/planets.md)** · **[内臓とエネルギー消費](docs/physiology.md)**
+
 **[体の構造の進化](docs/origins.md)** · **[同じ初期集団を六つの惑星で比較](docs/biosphere.md)** · **[共通祖先を使った対照実験](docs/fauna.md)**
 
 GENESIS はテクスチャ付きの GLB モデルと PNG 画像を生成します。Origins では環境に応じて体の対称性、栄養の取り方、付属肢の数が変化します。ギャラリーには既存の植物、動物、衣服を着た成人のモデルから作成した例もあります。

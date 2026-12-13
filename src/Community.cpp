@@ -1,4 +1,5 @@
 #include "Community.h"
+#include "Origins.h"
 #include <algorithm>
 #include <cstdlib>
 #include <stdexcept>
@@ -10,6 +11,36 @@ constexpr int region=1, grazerId=101, predatorId=102, recyclerId=103;
 
 int milli(Real x) {
     return static_cast<int>((std::clamp(x,Real{},Real::fromInt(1))*1000+Real::fromRatio(1,2)).toInt());
+}
+
+int producerCount(const Community& c) {
+    int total=0;
+    for (int i=0;i<c.used;++i) total+=communityCount(c,c.lines[i].id);
+    return total;
+}
+
+// The same harvest controls the capacities below and the engine transaction.
+// Round the cumulative share so the last nonempty line closes the exact sum.
+eco::EcologyInput harvest(const Community& c,const Feedback& meal) {
+    eco::EcologyInput input;
+    if (meal.detritus>c.detritus || meal.recyclers>communityCount(c,recyclerId) ||
+        meal.grazers>communityCount(c,grazerId))
+        throw std::logic_error("Reserved food depleted between ticks");
+    if (meal.producers) {
+        const int total=producerCount(c);
+        if (meal.producers>total) throw std::logic_error("Reserved producers depleted between ticks");
+        int prefix=0, allocated=0;
+        for (int i=0;i<c.used;++i) {
+            const int id=c.lines[i].id;
+            prefix+=communityCount(c,id);
+            int next=int(int64_t(meal.producers)*prefix/total);
+            if (next>allocated) input.harvests.push_back({region,id,next-allocated});
+            allocated=next;
+        }
+    }
+    if (meal.grazers) input.harvests.push_back({region,grazerId,meal.grazers});
+    if (meal.recyclers) input.harvests.push_back({region,recyclerId,meal.recyclers});
+    return input;
 }
 
 void summarize(Community& c) {
@@ -69,6 +100,34 @@ int communityCount(const Community& c,int id) {
     return static_cast<int>(eco::ecologyCount(c.ecology,region,id));
 }
 
+int availableFood(const Community& c,OriginFeeding feeding) {
+    const auto meal=c.pending.value_or(Feedback{});
+    switch (feeding) {
+        case OriginFeeding::Absorb: return c.detritus-meal.detritus;
+        case OriginFeeding::Graze: return producerCount(c)-meal.producers;
+        case OriginFeeding::Filter: return communityCount(c,recyclerId)-meal.recyclers;
+        case OriginFeeding::Hunt: return communityCount(c,grazerId)-meal.grazers;
+    }
+    throw std::invalid_argument("Unknown food source");
+}
+
+Feedback reserveFood(Community& c,OriginFeeding feeding,int requested) {
+    if (!c.ecology.initialized || c.pending || requested<0)
+        throw std::invalid_argument("Expected one nonnegative meal after the community tick");
+    Feedback meal{};
+    meal.requested=requested;
+    const int amount=std::min(requested,availableFood(c,feeding));
+    switch (feeding) {
+        case OriginFeeding::Absorb: meal.detritus=amount; break;
+        case OriginFeeding::Graze: meal.producers=amount; break;
+        case OriginFeeding::Filter: meal.recyclers=amount; break;
+        case OriginFeeding::Hunt: meal.grazers=amount; break;
+    }
+    meal.returned=amount/3;
+    c.pending=meal;
+    return meal;
+}
+
 Community founders() {
     Community c;
     c.used=1;
@@ -102,23 +161,30 @@ void advanceCommunity(Community& c,const Habitat& habitat,const Cell& cell,int t
         sp.mortalityMilli=mortality;
         return sp;
     };
-    int total=0;
-    for (int i=0;i<c.used;++i) total+=communityCount(c,c.lines[i].id);
+    const auto meal=c.pending.value_or(Feedback{});
+    const auto input=harvest(c,meal);
+    const int detritus=c.detritus-meal.detritus+meal.returned;
+    const int total=producerCount(c)-meal.producers;
+    auto remaining=[&](int id) {
+        int count=communityCount(c,id);
+        for (const auto& h:input.harvests) if (h.species==id) count-=int(h.count);
+        return count;
+    };
     auto& grazer=species(grazerId,2200,25,35);
     grazer.foodNeedMilli=95;
     grazer.starvationMilli=160;
     for (int i=0;i<c.used;++i) {
         const auto& line=c.lines[i];
-        const int n=communityCount(c,line.id);
+        const int n=remaining(line.id);
         // Similar allocations draw more heavily from the same resource pool.
         int64_t load=0;
         for (int j=0;j<c.used;++j) {
             const auto& peer=c.lines[j];
             int overlap=1000-std::abs(line.photoPermille-peer.photoPermille)/2;
-            load+=int64_t(communityCount(c,peer.id))*overlap;
+            load+=int64_t(remaining(peer.id))*overlap;
         }
         int resource=(photo*line.photoPermille+reserve*(1000-line.photoPermille))/1000;
-        int available=resource*12+std::min(1000,communityCount(c,recyclerId));
+        int available=resource*12+std::min(1000,remaining(recyclerId));
         int capacity=load ? int(int64_t(available)*n*1000/load) : 0;
         species(line.id,capacity,240,20+stress/25+(1000-water)/25);
         if (n) {
@@ -134,16 +200,17 @@ void advanceCommunity(Community& c,const Habitat& habitat,const Cell& cell,int t
     predator.foodNeedMilli=55;
     predator.starvationMilli=150;
     predator.diet.push_back({grazerId,160,700,350});
-    species(recyclerId,std::min(1500,c.detritus*4),150,25+stress/25);
+    species(recyclerId,std::min(1500,detritus*4),150,25+stress/25);
 
     Random unused; // Birth noise is disabled. No random state advances.
-    auto report=eco::stepEcology(defs,c.ecology,tick,{},unused);
+    auto report=eco::stepEcology(defs,c.ecology,tick,input,unused);
     if (!report) throw std::logic_error("Invalid community ecology input");
     int64_t debris=0;
     for (const auto& change:report->changes) {
         if (change.species!=recyclerId) debris+=change.deaths+change.eaten/3;
     }
-    c.detritus=int((c.detritus*3+debris/1000)/4);
+    c.detritus=int((detritus*3+debris/1000)/4);
+    c.pending.reset();
     for (int i=0;i<c.used;++i) {
         auto& line=c.lines[i];
         if (line.died<0 && !communityCount(c,line.id)) line.died=tick+1;

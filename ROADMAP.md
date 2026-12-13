@@ -24,3 +24,7 @@
 9. **Procedural fauna.** Generate a grazer from the living community on each world, use explicit historical snapshots for extinction, and verify articulated anatomy and real captures.
 
 10. **Origins experiment.** Select alternative consumer body plans without a vertebrate ancestor. Compare topology and extinction across six planets against the shared grazer control.
+
+11. **Consumer physiology.** Couple inherited internal functions and movement costs to survival, selection and the community food stocks. Compare all six worlds with each mechanism disabled separately.
+
+12. **Real planetary data.** Compare physical conditions across documented planets and use compatible data for controlled experiments with explicit limits.

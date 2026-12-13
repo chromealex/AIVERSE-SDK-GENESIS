@@ -1,0 +1,114 @@
+{
+  "specimens0": {
+    "earth": {
+      "count": 3375,
+      "disabled": {
+        "organs": 3003,
+        "movement": 3609,
+        "feedback": 3438,
+        "origins": 3318
+      }
+    },
+    "superEarth": {
+      "count": 2822,
+      "disabled": {
+        "organs": 2552,
+        "movement": 2935,
+        "feedback": 2805,
+        "origins": 2677
+      }
+    },
+    "ocean": {
+      "count": 1414,
+      "disabled": {
+        "organs": 5258,
+        "movement": 1785,
+        "feedback": 5689,
+        "origins": 5568
+      }
+    },
+    "redStar": {
+      "count": 1177,
+      "disabled": {
+        "organs": 1198,
+        "movement": 1148,
+        "feedback": 2961,
+        "origins": 3177
+      }
+    },
+    "locked": {
+      "count": 173,
+      "disabled": {
+        "organs": 187,
+        "movement": 179,
+        "feedback": 173,
+        "origins": 193
+      }
+    },
+    "alteredAir": {
+      "count": 4204,
+      "disabled": {
+        "organs": 3767,
+        "movement": 4472,
+        "feedback": 4451,
+        "origins": 4320
+      }
+    }
+  },
+  "specimens1": {
+    "earth": {
+      "count": 3374,
+      "disabled": {
+        "organs": 3002,
+        "movement": 3607,
+        "feedback": 3437,
+        "origins": 3317
+      }
+    },
+    "superEarth": {
+      "count": 2820,
+      "disabled": {
+        "organs": 2551,
+        "movement": 2932,
+        "feedback": 2803,
+        "origins": 2675
+      }
+    },
+    "ocean": {
+      "count": 1563,
+      "disabled": {
+        "organs": 5261,
+        "movement": 1796,
+        "feedback": 5689,
+        "origins": 5568
+      }
+    },
+    "redStar": {
+      "count": 1177,
+      "disabled": {
+        "organs": 1198,
+        "movement": 1149,
+        "feedback": 2961,
+        "origins": 3177
+      }
+    },
+    "locked": {
+      "count": 173,
+      "disabled": {
+        "organs": 187,
+        "movement": 178,
+        "feedback": 173,
+        "origins": 192
+      }
+    },
+    "alteredAir": {
+      "count": 4204,
+      "disabled": {
+        "organs": 3766,
+        "movement": 4471,
+        "feedback": 4450,
+        "origins": 4319
+      }
+    }
+  }
+}

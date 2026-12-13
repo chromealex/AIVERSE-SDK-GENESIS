@@ -1,5 +1,5 @@
 #include "Fauna.h"
-#include "Origins.h"
+#include "Physiology.h"
 #include <utility>
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
@@ -204,6 +204,50 @@ int main() try {
     #include "Biosphere.inc"
     #include "Fauna.inc"
     #include "Origins.inc"
+    #include "Organs.inc"
+    #include "Movement.inc"
+    #include "Feedback.inc"
+    {
+        auto runWorld=[&](const std::string& args) {
+            return plugins::json::parseOr(invoke("physiology",args).data);
+        };
+        auto venus=runWorld(R"({"pressurePa":9200000,"temperatureC":464,"dayHours":5833,"tiltTenths":1774,"oxygenPpm":0,"carbonDioxidePpm":965000,"waterVaporPpm":0})");
+        CHECK(venus["forcing"]["carbonDioxideMilliPa"].i64()==8878000000LL);
+        CHECK(venus["status"].str()=="extinct" && venus["history"].arr.back()["generation"].i64()==192);
+        CHECK(venus["emptyAt"].i64()>=venus["extinctAt"].i64());
+        auto interim=runWorld(R"({"pressurePa":9200000,"temperatureC":464,"dayHours":5833,"tiltTenths":1774,"oxygenPpm":0,"carbonDioxidePpm":965000,"waterVaporPpm":0,"generations":17})");
+        CHECK(interim["status"].str()=="extinct" && interim["emptyAt"].i64()==-1);
+        auto vacuum=runWorld(R"({"pressurePa":0,"pressurePicoPa":500,"generations":1})");
+        CHECK(vacuum["forcing"]["oxygenMilliPa"].i64()==0 && vacuum["step"]["speedMmPerSecond"].i64()==0);
+        auto distant=runWorld(R"({"orbitMilliAU":30070,"temperatureC":-201})");
+        CHECK(distant["forcing"]["meanFluxMicroEarth"].i64()>1000);
+        CHECK(distant["forcing"]["meanFluxMicroEarth"].i64()<1200);
+        auto red=runWorld(R"({"orbitMilliAU":29,"fluxMicroEarth":646000,"eccentricityPermille":0})");
+        CHECK(std::abs(red["forcing"]["meanFluxMicroEarth"].i64()-646000)<20);
+        for (auto bad:{R"({"pressurePa":-1})",R"({"temperatureC":-274})",R"({"wide":0,"temperatureC":464})",
+                       R"({"oxygenPpm":999999,"carbonDioxidePpm":2})",R"({"oxygenPpm":123,"oxygenPermille":210})",
+                       R"({"pressurePa":10000001})",R"({"wide":1,"pressurePa":80,"pressurePicoPa":5})"})
+            invoke("physiology",bad,false);
+        invoke("origins",R"({"wide":1})",false);
+    }
+    {
+        auto run=[&](const std::string& args) {
+            return plugins::json::parseOr(invoke("physiology",args).data);
+        };
+        auto founder=run(R"({"generations":0})");
+        CHECK(!founder.find("step") && founder["organs"]["digestionMilli"].i64()==0);
+        auto earth=run("{}");
+        CHECK(earth["schema"].i64()==7 && earth["step"]["movementMilli"].i64()>0);
+        CHECK(earth["step"]["reserved"]["taken"].i64()>0);
+        CHECK(earth["organs"]["digestionMilli"].i64()>0);
+        CHECK(run(R"({"feedback":0})")["step"]["reserved"]["taken"].i64()==0);
+        CHECK(run(R"({"movement":0})")["step"]["movementMilli"].i64()==0);
+        CHECK(run(R"({"organs":0})")["step"]["gainMilli"].i64()==0);
+        for (auto bad:{R"({"organs":2})",R"({"feedback":-1})",R"({"movement":true})",
+                       R"({"lineage":"tree"})",R"({"diet":"producer"})"})
+            invoke("physiology",bad,false);
+        invoke("origins",R"({"movement":1})",false);
+    }
     {
         auto runOrigins=[&](const std::string& args) {
             return plugins::json::parseOr(invoke("origins",args).data);
