@@ -1,5 +1,6 @@
 #include "Fauna.h"
 #include "Coevolution.h"
+#include "Intelligence.h"
 #include "Physiology.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
@@ -467,8 +468,11 @@ Value cycleReply(const Request& r) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry") return reply.fail("Unknown GENESIS method");
         try {
+            if (method=="chemistry") return reply.ok(chemistryReply(args));
+            if (method=="intelligence" || method=="elements")
+                return reply.ok(intelligenceReply(args,method=="elements"));
             const bool cycle=method=="coevolution";
             const bool coupled=method=="physiology" || cycle;
             const bool consumer=method=="fauna" || method=="origins" || coupled;

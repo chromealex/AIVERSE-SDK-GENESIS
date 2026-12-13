@@ -1,0 +1,96 @@
+#include "Redox.h"
+#include "Genesis.h"
+#include <algorithm>
+#include <stdexcept>
+
+namespace aiverse::genesis {
+namespace {
+constexpr int reference=1000000;
+// Rounded standard Gibbs formation energies, J/mmol, 298.15 K and 1 bar.
+// H2, O2 and graphite are elemental references. See docs/redox.md.
+constexpr int co2=-394, ch4=-51, h2o=-237;
+constexpr int reductionWork=co2-ch4-2*h2o;
+bool bounded(int value,int upper) { return value>=0 && value<=upper; }
+
+void check(const Redox& b) {
+    // At most six initial stocks of 10^6 mmol each. Bound each pool before
+    // calculating the element sums, even if a caller supplied a corrupt box.
+    if (!bounded(b.oxygenPpm,reference) || !bounded(b.carbonDioxide,3*reference) ||
+        !bounded(b.hydrogen,reference) || !bounded(b.carbon,3*reference) ||
+        !bounded(b.methane,3*reference) || !bounded(b.water,5*reference))
+        throw std::invalid_argument("Invalid redox inventory");
+}
+} // namespace
+
+ElementStock redoxElements(const Redox& b) {
+    check(b);
+    return {b.carbonDioxide+b.carbon+b.methane,
+            2*b.hydrogen+4*b.methane+2*b.water,
+            2*b.oxygenPpm+2*b.carbonDioxide+b.water};
+}
+
+std::int64_t redoxPotentialJ(const Redox& b) {
+    check(b);
+    return std::int64_t(co2)*b.carbonDioxide+std::int64_t(ch4)*b.methane+std::int64_t(h2o)*b.water;
+}
+
+Redox startRedox(int initialOxygenPpm,int carbonDioxide,int hydrogen,int carbon,int methane,int water) {
+    for (int stock:{initialOxygenPpm,carbonDioxide,hydrogen,carbon,methane,water})
+        if (!bounded(stock,reference)) throw std::invalid_argument("Expected initial stocks in 0..1000000");
+    Redox b{};
+    b.oxygenPpm=initialOxygenPpm;
+    b.carbonDioxide=carbonDioxide;
+    b.hydrogen=hydrogen;
+    b.carbon=carbon;
+    b.methane=methane;
+    b.water=water;
+    b.initialElements=redoxElements(b);
+    b.initialPotentialJ=redoxPotentialJ(b);
+    return b;
+}
+
+// GPU-TWIN: exempt — three scalar transactions in one offline reference box.
+void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPermille,
+                  int tick,int photoCapacity,int chemicalCapacity) {
+    if (tick<1 || tick>maxGenerations || box.tick!=tick-1 ||
+        !bounded(lightPermille,1000) || !bounded(photoPermille,1000) ||
+        !bounded(aerobicPermille,1000) || !bounded(photoCapacity,10000) || !bounded(chemicalCapacity,10000))
+        throw std::invalid_argument("Invalid redox tick, input fraction or capacity");
+    check(box);
+    constexpr std::int64_t maxInput=std::int64_t(maxGenerations)*10000*1000;
+    for (auto total:{box.lightTotalJ,box.dissipatedTotalJ,box.workTotalJ})
+        if (total<0 || total>maxInput) throw std::invalid_argument("Invalid cumulative energy");
+    auto next=box;
+    // Simultaneous withdrawals from opening stocks. The products are only
+    // available on the following tick. Split scarce CO2 in proportion to demand.
+    const int photo=std::min(reference-box.oxygenPpm,
+        int(std::int64_t(photoCapacity)*lightPermille*photoPermille/1000000));
+    const int chemical=std::min(chemicalCapacity,box.hydrogen/4);
+    const int total=photo+chemical;
+    const int available=std::min(total,box.carbonDioxide);
+    next.fixed=total ? (available*photo+total/2)/total : 0;
+    next.reduced=available-next.fixed;
+    next.oxidized=std::min({box.carbon,box.oxygenPpm,250*aerobicPermille/1000});
+
+    next.oxygenPpm+=next.fixed-next.oxidized;
+    next.carbon+=next.fixed-next.oxidized;
+    next.carbonDioxide+=next.oxidized-available;
+    next.hydrogen-=4*next.reduced;
+    next.methane+=next.reduced;
+    next.water+=2*next.reduced;
+
+    next.lightJ=1000*next.fixed;
+    next.storedJ=-co2*next.fixed;
+    next.dissipatedJ=next.lightJ-next.storedJ;
+    next.anaerobicJ=reductionWork*next.reduced;
+    next.aerobicJ=-co2*next.oxidized;
+    next.lightTotalJ+=next.lightJ;
+    next.dissipatedTotalJ+=next.dissipatedJ;
+    next.workTotalJ+=next.anaerobicJ+next.aerobicJ;
+    next.tick=tick;
+    if (redoxElements(next)!=next.initialElements ||
+        redoxPotentialJ(next)+next.dissipatedTotalJ+next.workTotalJ-next.lightTotalJ!=next.initialPotentialJ)
+        throw std::logic_error("Unbalanced redox ledger");
+    box=next;
+}
+} // namespace aiverse::genesis

@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[지구 환경에서의 모델 검증과 화학 원소](docs/earth.md)**
+
 **[행성과 생명의 공진화 · 초기 O₂ 없음](docs/coevolution.md)**
 
 **[행성 목록과 대기층](docs/planets.md)** · **[내부 기관과 에너지 소비](docs/physiology.md)**

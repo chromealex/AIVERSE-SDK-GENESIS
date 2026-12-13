@@ -1,0 +1,197 @@
+{
+  "source": "https://doi.org/10.6084/m9.figshare.29085488.v1",
+  "sourceSha256": "a9504958afa23e0a6ae9911403c38ea1d607124f32f64741f6d288fa3e1ce5fe",
+  "units": "g dry mass m^-2 yr^-1",
+  "records": 363,
+  "all": {
+    "sites": 278,
+    "countries": 40,
+    "observedMean": 1350.1,
+    "errors": {
+      "trainMean": {
+        "mae": 755.1,
+        "rmse": 923.0,
+        "bias": 30.3
+      },
+      "miami": {
+        "mae": 569.2,
+        "rmse": 753.4,
+        "bias": -153.1
+      },
+      "scaledMiami": {
+        "mae": 590.4,
+        "rmse": 751.3,
+        "bias": -14.5
+      },
+      "genesis": {
+        "mae": 707.6,
+        "rmse": 924.2,
+        "bias": -234.3
+      }
+    }
+  },
+  "biomes": {
+    "C": {
+      "sites": 26,
+      "countries": 6,
+      "observedMean": 1421.9,
+      "errors": {
+        "trainMean": {
+          "mae": 716.3,
+          "rmse": 851.9,
+          "bias": -31.8
+        },
+        "miami": {
+          "mae": 696.7,
+          "rmse": 843.0,
+          "bias": -201.5
+        },
+        "scaledMiami": {
+          "mae": 725.0,
+          "rmse": 822.8,
+          "bias": -52.2
+        },
+        "genesis": {
+          "mae": 853.3,
+          "rmse": 1004.1,
+          "bias": -153.0
+        }
+      }
+    },
+    "F": {
+      "sites": 105,
+      "countries": 25,
+      "observedMean": 1621.5,
+      "errors": {
+        "trainMean": {
+          "mae": 732.1,
+          "rmse": 934.6,
+          "bias": -255.9
+        },
+        "miami": {
+          "mae": 524.9,
+          "rmse": 687.7,
+          "bias": -199.8
+        },
+        "scaledMiami": {
+          "mae": 524.2,
+          "rmse": 678.6,
+          "bias": -42.6
+        },
+        "genesis": {
+          "mae": 594.1,
+          "rmse": 763.7,
+          "bias": -129.2
+        }
+      }
+    },
+    "G": {
+      "sites": 102,
+      "countries": 21,
+      "observedMean": 1362.0,
+      "errors": {
+        "trainMean": {
+          "mae": 765.4,
+          "rmse": 950.0,
+          "bias": 23.6
+        },
+        "miami": {
+          "mae": 665.1,
+          "rmse": 884.3,
+          "bias": -219.8
+        },
+        "scaledMiami": {
+          "mae": 690.4,
+          "rmse": 879.4,
+          "bias": -84.1
+        },
+        "genesis": {
+          "mae": 846.9,
+          "rmse": 1090.0,
+          "bias": -538.5
+        }
+      }
+    },
+    "P": {
+      "sites": 29,
+      "countries": 6,
+      "observedMean": 765.4,
+      "errors": {
+        "trainMean": {
+          "mae": 721.2,
+          "rmse": 767.8,
+          "bias": 630.8
+        },
+        "miami": {
+          "mae": 396.5,
+          "rmse": 505.7,
+          "bias": 132.1
+        },
+        "scaledMiami": {
+          "mae": 474.5,
+          "rmse": 564.0,
+          "bias": 242.7
+        },
+        "genesis": {
+          "mae": 690.6,
+          "rmse": 930.6,
+          "bias": 356.4
+        }
+      }
+    },
+    "Sh": {
+      "sites": 9,
+      "countries": 3,
+      "observedMean": 344.3,
+      "errors": {
+        "trainMean": {
+          "mae": 1067.9,
+          "rmse": 1135.3,
+          "bias": 1067.9
+        },
+        "miami": {
+          "mae": 407.5,
+          "rmse": 442.3,
+          "bias": 224.2
+        },
+        "scaledMiami": {
+          "mae": 445.1,
+          "rmse": 480.1,
+          "bias": 291.3
+        },
+        "genesis": {
+          "mae": 344.3,
+          "rmse": 504.5,
+          "bias": -344.3
+        }
+      }
+    },
+    "T": {
+      "sites": 7,
+      "countries": 3,
+      "observedMean": 556.3,
+      "errors": {
+        "trainMean": {
+          "mae": 831.0,
+          "rmse": 886.7,
+          "bias": 831.0
+        },
+        "miami": {
+          "mae": 285.1,
+          "rmse": 320.4,
+          "bias": 31.1
+        },
+        "scaledMiami": {
+          "mae": 294.0,
+          "rmse": 336.5,
+          "bias": 101.3
+        },
+        "genesis": {
+          "mae": 376.9,
+          "rmse": 455.4,
+          "bias": 15.2
+        }
+      }
+    }
+  }
+}

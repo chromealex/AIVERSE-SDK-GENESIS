@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Earth benchmarks and chemical elements](docs/earth.md)**
+
 **[Planet and life evolving together · zero initial O₂](docs/coevolution.md)**
 
 **[Planetary catalog and atmospheric layers](docs/planets.md)** · **[Internal organs and energy costs](docs/physiology.md)**

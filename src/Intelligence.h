@@ -1,0 +1,47 @@
+#pragma once
+#include "Biochemistry.h"
+#include "Genesis.h"
+#include "Elements.h"
+#include <string>
+
+namespace aiverse::genesis {
+struct EarthInputs {
+    int pressurePa=101400, temperatureC=15, interiorPermille=600;
+    int lightPermille=1000, stressPermille=100;
+    Triplet inventory{1000,0,0};
+    int oxygenPpm=0, co2Stock=400000, hydrogenStock=40000;
+    Inventory elements{};
+    int photoCapacity=1000, chemicalCapacity=20;
+    int challengePermille=900, transmissionPermille=950;
+    bool alternatives=false;
+};
+
+struct Culture {
+    int repertoire=0, inherited=0, improvement=0;
+    int cost=40, transferCost=0, streak=0;
+    std::array<int,8> plan{};
+    int steps=0;
+};
+
+struct Cognition {
+    // Shares (parts per million) of inherited strategies in a consumer guild.
+    std::array<int,5> shares{};
+    int support=0, organization=0;
+    int firstLife=-1, firstOxygen=-1, multicellular=-1, mobile=-1, learning=-1;
+    int planning=-1, cumulative=-1;
+    Culture culture{};
+};
+
+struct EarthExperiment {
+    EarthInputs input{};
+    int heatMilliK=0, temperatureMilliK=0;
+    Triplet liquid{};
+    Partition partition{};
+};
+
+Entity foundEarth(World& world,const EarthInputs& input={});
+void advanceEarth(World& world,Entity id);
+std::string chemistryReply(const std::string& args);
+std::string intelligenceReply(const std::string& args,bool table);
+void assessCulture(Culture& culture,int plannerShare,int socialShare,int transmission);
+} // namespace aiverse::genesis
