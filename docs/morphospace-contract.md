@@ -78,7 +78,12 @@ These are evidence only, never runtime inputs. No authoring code may
 read this directory. C22 ae2fa028 initially rejected medusa when two
 projections collapsed. The staged adapter shares identical float32
 attachment pivots, after checking input axes. C18 binding updated to 61fe9578.
-## Language-independent boundary for the later stage 5 port
+
+## Language-independent boundary for the later stage 6 port
+
+Stage 6 must produce byte-for-byte identical GLB output to the pinned Python
+reference, without NumPy-dependent semantics. Use the same scalar operations,
+ordering and serialization. This requirement does not implement the port.
 
 Only stage 1 runs here. ECS holds a request snapshot per entity. The Python
 authoring process owns schema validation, construction and serialization.
