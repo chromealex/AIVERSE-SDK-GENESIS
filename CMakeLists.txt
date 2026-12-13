@@ -40,7 +40,8 @@ set(files Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Com
     Solvents.cpp Solvents.h Redox.cpp Redox.h Biochemistry.cpp Biochemistry.h Intelligence.cpp Intelligence.h Learning.cpp EarthReply.cpp Elements.cpp Elements.h ElementData.h ElementProperties.h
     Minerals.cpp Minerals.h Cofactors.cpp Cofactors.h Chemistry.cpp Ionization.h Equilibrium.h SpeciationData.h
     OxygenSinks.cpp OxygenSinks.h Geochemistry.cpp Geochemistry.h ElementCycle.cpp ElementCycle.h
-    Interior.h Stellar.h Glaciation.h Disturbances.h Crises.h PlanetHistory.h Continents.h EventClock.h RegionalClimate.h Atmosphere.h Ocean.h)
+    Interior.h Stellar.h Glaciation.h Disturbances.h Crises.h PlanetHistory.h Continents.h EventClock.h RegionalClimate.h Atmosphere.h Ocean.h
+    Isolation.h SpatialChemistry.h Oxygenation.h Multicellularity.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")

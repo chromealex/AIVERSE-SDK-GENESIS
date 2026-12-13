@@ -24,12 +24,14 @@ struct HabitatBand {
     std::uint64_t mask=0;
     int area=0, sunPermille=1000;
     Triplet liquid{};
+    int phosphorusPermille=-1; // -1 uses the global box
 };
 struct Habitats {
     int tick=0;
     std::array<HabitatBand,64> cells{}; // land north to south, then ocean
 };
 struct RegionalLife {
+    std::array<int,64> toNorth{}, toSouth{}; // gross photo migration by source
     std::array<std::array<int,4>,64> progress{};
     int moved=0, founded=0, lost=0, occupied=0, arrivals=0;
 };

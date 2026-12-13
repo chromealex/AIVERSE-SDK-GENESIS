@@ -9,6 +9,10 @@
 #include "RegionalClimate.h"
 #include "Atmosphere.h"
 #include "Ocean.h"
+#include "Isolation.h"
+#include "SpatialChemistry.h"
+#include "Oxygenation.h"
+#include "Multicellularity.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -26,6 +30,10 @@ struct HistoryInputs {
     int regionalClimate=0, transportPermille=600;
     int airPermille=0, rotationPermille=1000, currentPermille=0;
     int regionalLife=0, migrationPermille=0, crustEvolutionPermille=0;
+    bool transitions=false;
+    int geneticIsolation=0, driftPermille=250, spatialChemistry=0, mixingPermille=600;
+    int exposedIronPermille=1000, ironReleasePermille=5;
+    int multicellularity=0, cooperationPermille=1000;
     int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
@@ -46,6 +54,10 @@ struct PlanetHistory {
     RegionalClimate regional{};
     AirCirculation air{};
     Ocean ocean{};
+    Isolation isolation{};
+    SpatialChemistry phosphorus{};
+    Oxygenation oxygenation{};
+    Multicellularity multicell{};
     int wetLandPermille=0;
     int dryMortalityPermille=0, shadeMortalityPermille=0;
 };

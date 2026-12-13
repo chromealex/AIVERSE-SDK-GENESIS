@@ -9,8 +9,9 @@ int main(int argc, char** argv) {
         const std::string flag=argv[2];
         if (flag!="--anatomy" && flag!="--grow" && flag!="--biosphere" &&
             flag!="--fauna" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution" &&
-            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation") return 2;
-        method=flag=="--earth-circulation" ? "earthCirculation" : flag=="--earth-system" ? "earthSystem" :
+            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions") return 2;
+        method=flag=="--earth-transitions" ? "earthTransitions" :
+               flag=="--earth-circulation" ? "earthCirculation" : flag=="--earth-system" ? "earthSystem" :
                flag=="--earth-history" ? "earthHistory" : flag=="--planet-history" ? "planetHistory" : flag.substr(2);
     }
     namespace plugins=aiverse::plugins;

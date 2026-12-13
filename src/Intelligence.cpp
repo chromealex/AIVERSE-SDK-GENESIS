@@ -31,6 +31,14 @@ void validate(const EarthInputs& x) {
         (!y.regionalClimate && (y.airPermille || y.currentPermille || y.regionalLife)) ||
         (y.crustEvolutionPermille && !y.splitCrust))
         throw std::invalid_argument("Invalid circulation settings or missing regional climate or crust");
+    for (int v:{y.driftPermille,y.mixingPermille,y.exposedIronPermille,y.ironReleasePermille,y.cooperationPermille})
+        if (v<0 || v>1000) throw std::invalid_argument("Invalid transition rate");
+    for (int v:{y.geneticIsolation,y.spatialChemistry,y.multicellularity})
+        if (v<0 || v>1) throw std::invalid_argument("Invalid transition switch");
+    if ((y.transitions && (!y.enabled || !y.regionalClimate)) ||
+        (!y.transitions && (y.geneticIsolation || y.spatialChemistry || y.multicellularity || y.exposedIronPermille!=1000)) ||
+        (!y.regionalLife && (y.geneticIsolation || y.spatialChemistry)))
+        throw std::invalid_argument("Transitions require regional climate and local processes require regional life");
     const auto& g=x.geology;
     if (x.history.enabled && (!g.enabled || x.history.iceFeedbackPermille<0 ||
                               x.history.iceFeedbackPermille>1000))
@@ -157,7 +165,8 @@ void selectStrategies(Cognition& c,int challenge) {
     *std::max_element(c.shares.begin(),c.shares.end())+=residue;
 }
 
-void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Biochemistry& b,int pressurePa) {
+void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Biochemistry& b,int pressurePa,
+               Multicellularity* m,int chemical) {
     const int tick=r.tick;
     for (int i=0;i<4;++i) first(c.firstLife,bioCount(b,i)>0,tick);
     first(c.firstOxygen,r.oxygenPpm>0,tick);
@@ -165,8 +174,14 @@ void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Bioche
     // Utilization depends on partial pressure, not on the mixing ratio alone.
     const int pa=int(std::int64_t(pressurePa)*r.oxygenPpm/scale);
     const int food=std::min(1000,bioCount(b,0)+bioCount(b,1));
-    const int capacity=std::min({food,e.liquid[0],r.aerobicJ/20,
-                                 int(std::int64_t(pa)*1000/(pa+5000))});
+    const int aerobic=std::min(r.aerobicJ/20,int(std::int64_t(pa)*1000/(pa+5000)));
+    int capacity=std::min({food,e.liquid[0],aerobic});
+    if (m) {
+        const int basal=std::max(b.photoActivity,bioCount(b,1) ? chemical : 0);
+        advanceMulticellularity(*m,tick,food,e.liquid[0],basal,aerobic,
+                                e.input.challengePermille,e.input.history.cooperationPermille);
+        capacity=std::min(capacity,m->supportPermille);
+    }
     c.support=std::clamp(c.support+std::clamp(capacity-c.support,-70,25),0,1000);
     c.organization=std::clamp(c.organization+(c.support-350)/10,0,1000);
     if (!capacity || c.organization==0) {
@@ -242,6 +257,15 @@ EarthInputs circulatingEarth() {
     y.migrationPermille=600;
     y.regionalLife=1;
     y.crustEvolutionPermille=600;
+    return x;
+}
+
+EarthInputs transitionEarth() {
+    auto x=circulatingEarth();
+    auto& y=x.history;
+    y.transitions=true;
+    y.geneticIsolation=y.spatialChemistry=y.multicellularity=1;
+    y.exposedIronPermille=100;
     return x;
 }
 
@@ -444,6 +468,13 @@ Entity foundEarth(World& world,const EarthInputs& input) {
             g.phosphorusPermille=partition.phosphorus;
         }
         world.add<Geochemistry>(id,g);
+        if (input.history.transitions) {
+            auto& history=world.get<PlanetHistory>(id);
+            history.oxygenation=startOxygenation(world.get<OxygenSinks>(id),box.oxygenPpm,
+                                                 input.history.exposedIronPermille);
+            if (input.history.spatialChemistry)
+                history.phosphorus=startSpatialChemistry(g,history.regional,history.continents);
+        }
     }
     return id;
 }
@@ -514,7 +545,10 @@ void advanceEarth(World& world,Entity id) {
     if (geo.enabled) {
         auto& sinks=world.get<OxygenSinks>(id);
         auto& cycle=world.get<Geochemistry>(id);
-        advanceSinks(sinks,box,geo.ironRate,geo.hydrogenRate);
+        if (x.history.transitions)
+            advanceOxygenation(h->oxygenation,sinks,box,geo.ironRate,geo.hydrogenRate,
+                               x.history.ironReleasePermille,h->weatheringPermille,h->wetLandPermille);
+        else advanceSinks(sinks,box,geo.ironRate,geo.hydrogenRate);
         if (geo.cycles) {
             int activity=0;
             for (int i=0;i<4;++i) activity+=bioCount(bio,i);
@@ -524,6 +558,9 @@ void advanceEarth(World& world,Entity id) {
                                  regional ? h->wetLandPermille : -1);
             phosphorus=cycle.phosphorusPermille;
         }
+        if (x.history.spatialChemistry)
+            advanceSpatialChemistry(h->phosphorus,cycle,h->regional,h->continents,
+                                    h->air.moisturePermille,x.history.mixingPermille);
         if (!phosphorusConserved(cycle) || cycle.totalPMmol!=e.partition.residual[elementIndex("P")]+e.effects.totalPMmol ||
             sinks.initialFerrousMmol!=e.partition.ferrousMmol ||
             sinks.initialReducedHydrogenMmol!=e.partition.reducedHydrogenMmol)
@@ -543,14 +580,26 @@ void advanceEarth(World& world,Entity id) {
     }
     if (x.history.regionalLife) {
         const int activity=world.get<ElementCycle>(id).waterActivityPermille;
-        advanceRegionalLife(bio,env,tick,habitats(*h,x.inventory,activity),x.history.migrationPermille);
+        auto sites=habitats(*h,x.inventory,activity);
+        if (x.history.spatialChemistry)
+            for (int k=0;k<64;++k) sites.cells[k].phosphorusPermille=h->phosphorus.phosphorusPermille[k];
+        advanceRegionalLife(bio,env,tick,sites,x.history.migrationPermille);
+        if (x.history.geneticIsolation) {
+            std::array<int,64> count{},temperature{};
+            for (int k=0;k<64;++k) {
+                count[k]=int(lib::mechanics::ecologyCount(bio.ecology,k+1,1));
+                temperature[k]=k<32 ? h->regional.landMilliK[k] : h->regional.oceanMilliK[k-32];
+            }
+            advanceIsolation(h->isolation,tick,count,bio.local.toNorth,bio.local.toSouth,
+                             temperature,x.history.seed,x.history.driftPermille);
+        }
     } else advanceBiochemistry(bio,env,tick);
     if (h) {
         std::array<int,4> populations{};
         for (int i=0;i<4;++i) populations[i]=bioCount(bio,i);
         observeCrises(h->crises,populations,tick);
     }
-    consumers(c,e,box,bio,pressurePa);
+    consumers(c,e,box,bio,pressurePa,x.history.multicellularity ? &h->multicell : nullptr,env.chemical);
     if (!conserved(e.partition,box)) throw std::logic_error("Element budget did not close");
 }
 } // namespace aiverse::genesis

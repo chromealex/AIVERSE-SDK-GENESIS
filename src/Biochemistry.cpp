@@ -136,7 +136,8 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
         throw std::invalid_argument("Inconsistent land and ocean masks");
     int areaSum=0;
     for (const auto& cell:sites.cells) {
-        if (cell.area!=std::popcount(cell.mask) || cell.sunPermille<0 || cell.sunPermille>1000)
+        if (cell.area!=std::popcount(cell.mask) || cell.sunPermille<0 || cell.sunPermille>1000 ||
+            cell.phosphorusPermille< -1 || cell.phosphorusPermille>1000)
             throw std::invalid_argument("Invalid habitat area or sunlight");
         for (auto v:cell.liquid) if (v<0 || v>1000) throw std::invalid_argument("Invalid liquid index");
         areaSum+=cell.area;
@@ -160,6 +161,7 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
         def.id=k+1;
         auto env=x;
         env.liquid=site.liquid;
+        if (site.phosphorusPermille>=0) env.phosphorus=site.phosphorusPermille;
         env.light=env.light*site.sunPermille/1000;
         int n=0;
         for (int i=0;i<4;++i) n+=int(eco::ecologyCount(state.ecology,k+1,i+1));
@@ -226,6 +228,31 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
     if (!report) throw std::logic_error("Invalid regional ecology");
     for (const auto& event:report->events)
         if (event.kind==eco::EcologyEventKind::Extinct && !sites.cells[event.region-1].area) ++local.lost;
+    // The pinned Ecology report records net movement. Recover both directions
+    // using the owner's ordered excess split, including same-tick forwarding.
+    // Reconcile against every reported net flow before using any marker data.
+    local.toNorth.fill(0);
+    local.toSouth.fill(0);
+    std::array<int,64> net{};
+    for (const auto& ch:report->changes) if (ch.species==1) {
+        const int k=int(ch.region)-1;
+        const auto& def=defs.regions.at(ch.region);
+        if (def.neighbors.empty()) continue;
+        const int available=int(ch.after-ch.migrated/1000)+net[k];
+        const int excess=std::max(0,int(ch.before-def.capacity.at(1)));
+        const int leaving=std::min(available,excess*migrationPermille/1000);
+        const int each=leaving/int(def.neighbors.size());
+        int remainder=leaving%int(def.neighbors.size());
+        for (auto dest:def.neighbors) {
+            const int amount=each+(remainder-->0 ? 1 : 0);
+            (dest<ch.region ? local.toNorth : local.toSouth)[k]=amount;
+            net[k]-=amount;
+            net[dest-1]+=amount;
+        }
+    }
+    for (const auto& ch:report->changes)
+        if (ch.species==1 && net[ch.region-1]*1000!=ch.migrated)
+            throw std::logic_error("Marker transfer disagrees with Ecology");
     std::int64_t migration=0;
     for (const auto& change:report->changes) {
         migration+=change.migrated;
