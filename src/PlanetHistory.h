@@ -6,6 +6,7 @@
 #include "Crises.h"
 #include "Continents.h"
 #include "EventClock.h"
+#include "RegionalClimate.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -18,6 +19,9 @@ struct HistoryInputs {
     int bombardmentPermille=500, eruptionPermille=500, iceFeedbackPermille=1000;
     int heatTransportPermille=1000, radiogenicPermille=1000;
     int geography=0, shortEvents=0;
+    int splitCrust=0, crustSharePermille=350, crustConductivityPermille=1000;
+    int mantleNitrogenPa=0, mantleCO2Mmol=0, mantleH2Mmol=0, outgasPermille=0;
+    int regionalClimate=0, transportPermille=600;
     int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
@@ -34,6 +38,9 @@ struct PlanetHistory {
     Continents continents{};
     bool geographic=false;
     EventClock clock{};
+    Outgassing gases{};
+    RegionalClimate regional{};
+    int wetLandPermille=0;
     int dryMortalityPermille=0, shadeMortalityPermille=0;
 };
 

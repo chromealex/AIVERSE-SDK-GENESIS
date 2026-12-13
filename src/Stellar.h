@@ -83,16 +83,60 @@ inline Stellar startStellar(int pressurePa,int orbitMilliAu,int gravityMilliG,
     return s;
 }
 
-// GPU-TWIN: exempt — one finite inert-gas balance for an offline box.
-inline void advanceStellar(Stellar& s,int tick,int magneticPermille) {
-    stellar_detail::validate(s.initialPressurePa,s.orbitMilliAu,s.gravityMilliG,
-                             s.escapePermille,magneticPermille);
-    const auto denominator=10000000LL*s.gravityMilliG;
+struct Outgassing {
+    int tick=0, outgasPermille=0;
+    int initialNitrogenPa=0, initialCO2Mmol=0, initialH2Mmol=0;
+    int nitrogenPa=0, co2Mmol=0, h2Mmol=0;
+    int releasedPa=0, releasedCO2Mmol=0, releasedH2Mmol=0;
+    int totalPa=0, totalCO2Mmol=0, totalH2Mmol=0;
+    int carryPa=0, carryCO2Mmol=0, carryH2Mmol=0;
+    bool operator==(const Outgassing&) const = default;
+};
+
+namespace stellar_detail {
+inline constexpr int releaseScale=128000000;
+
+inline void checkSource(int initial,int remaining,int released,int total,int carry,int limit) {
+    if (initial<0 || initial>limit || remaining<0 || remaining>initial ||
+        total!=initial-remaining || released<0 || released>total ||
+        carry<0 || carry>=releaseScale || (!remaining && carry))
+        throw std::invalid_argument("Invalid outgassing reservoir");
+}
+
+inline void checkSupply(const Outgassing& d,int volcanism) {
+    if (volcanism<0 || volcanism>1000 || d.outgasPermille<0 || d.outgasPermille>1000)
+        throw std::invalid_argument("Invalid outgassing or volcanism index");
+    checkSource(d.initialNitrogenPa,d.nitrogenPa,d.releasedPa,d.totalPa,d.carryPa,1000000);
+    checkSource(d.initialCO2Mmol,d.co2Mmol,d.releasedCO2Mmol,d.totalCO2Mmol,d.carryCO2Mmol,100000);
+    checkSource(d.initialH2Mmol,d.h2Mmol,d.releasedH2Mmol,d.totalH2Mmol,d.carryH2Mmol,100000);
+}
+
+inline void checkStep(const Stellar& s,int tick,int magnetic,int suppliedPa) {
+    validate(s.initialPressurePa,s.orbitMilliAu,s.gravityMilliG,s.escapePermille,magnetic);
+    const int available=s.initialPressurePa/2+suppliedPa;
     if (tick<1 || tick>512 || s.tick!=tick-1 ||
-        s.lostPa<0 || s.lostPa>s.initialPressurePa/2 ||
-        s.backgroundPa!=s.initialPressurePa/2-s.lostPa ||
-        s.pressurePa!=s.initialPressurePa-s.lostPa || s.carry<0 || s.carry>=denominator)
+        s.lostPa<0 || s.lostPa>available ||
+        s.backgroundPa!=available-s.lostPa ||
+        s.pressurePa!=s.initialPressurePa+suppliedPa-s.lostPa ||
+        s.carry<0 || s.carry>=10000000LL*s.gravityMilliG || (!s.backgroundPa && s.carry))
         throw std::invalid_argument("Invalid stellar tick or inert gas budget");
+}
+
+// GPU-TWIN: exempt — scalar transfer from a finite reservoir in one offline box.
+inline int release(int rate,int& stock,int& total,int& carry) {
+    const auto request=std::int64_t(stock)*rate+carry;
+    const int amount=int(request/releaseScale);
+    stock-=amount;
+    total+=amount;
+    carry=stock ? int(request%releaseScale) : 0;
+    return amount;
+}
+
+// GPU-TWIN: exempt — one finite inert-gas balance for an offline box.
+inline void advance(Stellar& s,int tick,int magneticPermille,int addedPa) {
+    s.pressurePa+=addedPa;
+    s.backgroundPa+=addedPa;
+    const auto denominator=10000000LL*s.gravityMilliG;
     s.tick=tick;
     stellar_detail::forcing(s,magneticPermille);
     // Illustrative fractional sink, not an energy-limited escape solution.
@@ -103,5 +147,35 @@ inline void advanceStellar(Stellar& s,int tick,int magneticPermille) {
     s.lostPa+=s.lossPa;
     s.pressurePa-=s.lossPa;
     s.carry=s.backgroundPa ? request%denominator : 0;
+}
+} // namespace stellar_detail
+
+inline Outgassing startOutgassing(int nitrogenPa,int co2Mmol,int h2Mmol,int outgasPermille) {
+    Outgassing d{};
+    d.outgasPermille=outgasPermille;
+    d.initialNitrogenPa=d.nitrogenPa=nitrogenPa;
+    d.initialCO2Mmol=d.co2Mmol=co2Mmol;
+    d.initialH2Mmol=d.h2Mmol=h2Mmol;
+    stellar_detail::checkSupply(d,0);
+    return d;
+}
+
+inline void advanceStellar(Stellar& s,int tick,int magneticPermille) {
+    stellar_detail::checkStep(s,tick,magneticPermille,0);
+    stellar_detail::advance(s,tick,magneticPermille,0);
+}
+
+// GPU-TWIN: exempt — three scalar stock transfers in a single offline scenario.
+inline void advanceStellar(Stellar& s,int tick,int magneticPermille,Outgassing& d,int volcanismPermille) {
+    stellar_detail::checkSupply(d,volcanismPermille);
+    stellar_detail::checkStep(s,tick,magneticPermille,d.totalPa);
+    if (d.tick!=s.tick || s.initialPressurePa>10000000-d.initialNitrogenPa)
+        throw std::invalid_argument("Incompatible stellar and outgassing states");
+    const int rate=d.outgasPermille*volcanismPermille;
+    d.tick=tick;
+    d.releasedPa=stellar_detail::release(rate,d.nitrogenPa,d.totalPa,d.carryPa);
+    d.releasedCO2Mmol=stellar_detail::release(rate,d.co2Mmol,d.totalCO2Mmol,d.carryCO2Mmol);
+    d.releasedH2Mmol=stellar_detail::release(rate,d.h2Mmol,d.totalH2Mmol,d.carryH2Mmol);
+    stellar_detail::advance(s,tick,magneticPermille,d.releasedPa);
 }
 } // namespace aiverse::genesis

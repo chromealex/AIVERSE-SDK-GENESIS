@@ -58,6 +58,49 @@
     CHECK(earth.longitudeA==51015 && earth.longitudeB==182623);
     CHECK(stalled.mantleK>earth.mantleK && stalled.coreK>earth.coreK);
     CHECK(hot.magneticPermille>0 && !cold.magneticPermille);
+    // Independent opening-flow checks for all three reservoirs, including
+    // both thermal extremes and reverse transfer in the hot-crust limit.
+    auto layered=startInterior(600,1000,1000,1500,3000,1);
+    auto adjusted=startInterior(600,1000,1000,1400,2100,1);
+    auto cap=startInterior(1000,0,1000,250,3000,1,1000,250);
+    auto sink=startInterior(1000,1000,1000,3000,250,1,0,3000);
+    auto passive=startInterior(0,1000,1000,3000,3000,1,1000,3000);
+    auto legacy=startInterior(600,1000,1000,1500,3000,0,1000,250);
+    CHECK(layered.crustK==885 && layered.crustHeatGW==47116 && layered.surfaceHeatGW==61814);
+    bool reverse=false;
+    for (int tick=1;tick<=512;++tick) {
+        advanceInterior(legacy,tick);
+        for (auto s:{&layered,&adjusted,&cap,&sink,&passive}) {
+            const auto prior=*s;
+            CHECK(prior.mantleCapacity==17900 && prior.crustCapacity==100);
+            CHECK(prior.crustRadiogenicGW==prior.crustSharePermille*prior.radiogenicGW/1000);
+            CHECK(prior.mantleRadiogenicGW+prior.crustRadiogenicGW==prior.radiogenicGW);
+            CHECK(prior.surfaceHeatGW>=0);
+            reverse|=prior.crustHeatGW<0;
+            advanceInterior(*s,tick);
+            const int dc=6000*(s->coreK-prior.coreK)+s->coreCarry-prior.coreCarry;
+            const int dm=17900*(s->mantleK-prior.mantleK)+s->mantleCarry-prior.mantleCarry;
+            const int dr=100*(s->crustK-prior.crustK)+s->crustCarry-prior.crustCarry;
+            CHECK(dc==-prior.coreHeatGW);
+            CHECK(dm==prior.coreHeatGW+prior.mantleRadiogenicGW-prior.crustHeatGW);
+            CHECK(dr==prior.crustHeatGW+prior.crustRadiogenicGW-prior.surfaceHeatGW);
+            CHECK(dc+dm+dr==prior.radiogenicGW-prior.surfaceHeatGW);
+            CHECK(s->crustK>=288 && s->crustK<10000 && s->mantleK>=288 && s->mantleK<10000);
+            CHECK(s->crustCarry>-100 && s->crustCarry<100);
+            CHECK(s->mantleCarry>-17900 && s->mantleCarry<17900);
+        }
+        CHECK(layered.radiogenicGW==legacy.radiogenicGW);
+        CHECK(!cap.mantleRadiogenicGW && !sink.crustRadiogenicGW && !passive.radiogenicGW);
+        if (tick==174) CHECK(adjusted.mantleK==2030);
+        if (tick==230) CHECK(adjusted.mantleK==1981);
+    }
+    CHECK(reverse);
+    CHECK(legacy.mantleK==fit.mantleK && legacy.surfaceHeatGW==fit.surfaceHeatGW);
+    CHECK(!legacy.crustK && !legacy.crustHeatGW && !legacy.crustRadiogenicGW);
+    CHECK(layered.crustK==919 && layered.mantleK==1767 && layered.surfaceHeatGW==53536);
+    CHECK(adjusted.coreK==3756 && adjusted.crustK==842 && adjusted.mantleK==1625);
+    CHECK(adjusted.crustHeatGW==42796 && adjusted.surfaceHeatGW==47021);
+    CHECK(adjusted.crustRadiogenicGW==4167 && adjusted.radiogenicGW==11906);
     auto invalid=[](auto operation) {
         try { operation(); }
         catch (const std::invalid_argument&) { return true; }
@@ -70,6 +113,9 @@
         CHECK(invalid([&]{startInterior(600,1000,1000,outside,1000);}));
         CHECK(invalid([&]{startInterior(600,1000,1000,1000,outside);}));
     }
+    for (int outside:{-1,2}) CHECK(invalid([&]{startInterior(600,1000,1000,1000,1000,outside);}));
+    for (int outside:{-1,1001}) CHECK(invalid([&]{startInterior(600,1000,1000,1000,1000,1,outside);}));
+    for (int outside:{249,3001}) CHECK(invalid([&]{startInterior(600,1000,1000,1000,1000,1,350,outside);}));
     auto prefix=startInterior(600,1000,1000);
     CHECK(invalid([&]{advanceInterior(prefix,2);}));
     CHECK(prefix.tick==0);

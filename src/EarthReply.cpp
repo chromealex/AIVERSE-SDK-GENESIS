@@ -123,12 +123,61 @@ Value clockObservation(const EventClock& v,const PlanetHistory& h) {
     return row;
 }
 
-Value historyObservation(const PlanetHistory& h) {
+Value gasObservation(const Outgassing& d) {
+    auto row=Value::object();
+    row.set("nitrogenPa",Value::number(d.nitrogenPa));
+    row.set("co2Mmol",Value::number(d.co2Mmol));
+    row.set("h2Mmol",Value::number(d.h2Mmol));
+    row.set("releasedPa",Value::number(d.releasedPa));
+    row.set("releasedCO2Mmol",Value::number(d.releasedCO2Mmol));
+    row.set("releasedH2Mmol",Value::number(d.releasedH2Mmol));
+    row.set("totalPa",Value::number(d.totalPa));
+    row.set("totalCO2Mmol",Value::number(d.totalCO2Mmol));
+    row.set("totalH2Mmol",Value::number(d.totalH2Mmol));
+    row.set("carryPa",Value::number(d.carryPa));
+    row.set("carryCO2Mmol",Value::number(d.carryCO2Mmol));
+    row.set("carryH2Mmol",Value::number(d.carryH2Mmol));
+    return row;
+}
+
+Value regionalObservation(const PlanetHistory& h,bool grid) {
+    auto row=Value::object();
+    const auto& r=h.regional;
+    row.set("meanMilliK",Value::number(r.meanMilliK));
+    row.set("minMilliK",Value::number(r.minMilliK));
+    row.set("maxMilliK",Value::number(r.maxMilliK));
+    row.set("icePermille",Value::number(r.icePermille));
+    row.set("liquidPermille",Value::number(r.liquidPermille));
+    row.set("weatheringPermille",Value::number(r.weatheringPermille));
+    row.set("wetLandPermille",Value::number(h.wetLandPermille));
+    if (grid) {
+        row.set("landMilliK",array(r.landMilliK));
+        row.set("oceanMilliK",array(r.oceanMilliK));
+        row.set("landIcePermille",array(r.landIcePermille));
+        row.set("oceanIcePermille",array(r.oceanIcePermille));
+        row.set("landLiquidPermille",array(r.landLiquidPermille));
+        row.set("oceanLiquidPermille",array(r.oceanLiquidPermille));
+    }
+    return row;
+}
+
+Value historyObservation(const PlanetHistory& h,bool coupled) {
     auto row=Value::object();
     row.set("coreK",Value::number(h.interior.coreK));
     row.set("mantleK",Value::number(h.interior.mantleK));
     row.set("coreHeatGW",Value::number(h.interior.coreHeatGW));
     row.set("surfaceHeatGW",Value::number(h.interior.surfaceHeatGW));
+    if (coupled) {
+        row.set("crustK",Value::number(h.interior.crustK));
+        row.set("crustHeatGW",Value::number(h.interior.crustHeatGW));
+        row.set("crustRadiogenicGW",Value::number(h.interior.crustRadiogenicGW));
+        row.set("mantleRadiogenicGW",Value::number(h.interior.mantleRadiogenicGW));
+        row.set("coreCarry",Value::number(h.interior.coreCarry));
+        row.set("mantleCarry",Value::number(h.interior.mantleCarry));
+        row.set("crustCarry",Value::number(h.interior.crustCarry));
+        row.set("mantleCapacity",Value::number(h.interior.mantleCapacity));
+        row.set("crustCapacity",Value::number(h.interior.crustCapacity));
+    }
     row.set("adiabaticGW",Value::number(h.interior.adiabaticGW));
     row.set("radiogenicGW",Value::number(h.interior.radiogenicGW));
     row.set("longitudeA",Value::number(h.interior.longitudeA));
@@ -211,7 +260,9 @@ Value geologyObservation(World& world,Entity id) {
     const int pressure=h ? h->star.pressurePa : earth.input.pressurePa;
     const int open=h ? 1000-h->ice.icePermille : 1000;
     const int water=liquidInventory(earth.temperatureMilliK,pressure,earth.input.inventory)[0];
-    row.set("liquidWaterMmol",Value::number(water*open/1000 ? earth.partition.solventMmol[0]*open/1000 : 0));
+    const int liquidWater=earth.input.history.regionalClimate ? h->regional.liquidPermille*1000 :
+        (water*open/1000 ? earth.partition.solventMmol[0]*open/1000 : 0);
+    row.set("liquidWaterMmol",Value::number(liquidWater));
     row.set("totalPMmol",Value::number(g.totalPMmol));
     row.set("rockPMmol",Value::number(g.rockPMmol));
     row.set("dissolvedPMmol",Value::number(g.dissolvedPMmol));
@@ -282,11 +333,14 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,bool earth) {
+enum class ExperimentMode { Standard, Calibrated, Coupled };
+static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,ExperimentMode mode) {
+    const bool coupled=mode==ExperimentMode::Coupled;
+    const bool earth=mode!=ExperimentMode::Standard;
     if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
     geological|=evolving;
     int mapInterval=0;
-    auto x=earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
+    auto x=coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -325,6 +379,14 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
             {"shortEvents",&y.shortEvents},{"heatDays",&y.heatDays},{"dustDays",&y.dustDays},
             {"stepDays",&y.stepDays},{"acutePermille",&y.acutePermille},{"mapInterval",&mapInterval}});
     }
+    if (coupled) {
+        auto& y=x.history;
+        fields.insert({{"splitCrust",&y.splitCrust},{"crustSharePermille",&y.crustSharePermille},
+            {"crustConductivityPermille",&y.crustConductivityPermille},{"mantleNitrogenPa",&y.mantleNitrogenPa},
+            {"mantleCO2Mmol",&y.mantleCO2Mmol},{"mantleH2Mmol",&y.mantleH2Mmol},
+            {"outgasPermille",&y.outgasPermille},{"regionalClimate",&y.regionalClimate},
+            {"transportPermille",&y.transportPermille}});
+    }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
@@ -357,8 +419,8 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
@@ -383,7 +445,10 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
         if (includeMap || event || c.culture.improvement || t%interval==0 || t==requested) {
             auto row=observation(e,r,b,c);
             if (geological) row.set("geology",geologyObservation(world,id));
-            if (h) row.set("planet",historyObservation(*h));
+            if (h) row.set("planet",historyObservation(*h,coupled));
+            if (coupled) row.set("outgassing",gasObservation(h->gases));
+            if (coupled && x.history.regionalClimate)
+                row.set("regional",regionalObservation(*h,includeMap));
             if (earth && x.history.geography)
                 row.set("continents",continentObservation(h->continents,includeMap));
             if (earth && x.history.shortEvents)
@@ -410,10 +475,14 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
 }
 
 std::string intelligenceReply(const std::string& args,bool table,bool geological,bool evolving) {
-    return experimentReply(args,table,geological,evolving,false);
+    return experimentReply(args,table,geological,evolving,ExperimentMode::Standard);
 }
 
 std::string earthHistoryReply(const std::string& args) {
-    return experimentReply(args,false,true,true,true);
+    return experimentReply(args,false,true,true,ExperimentMode::Calibrated);
+}
+
+std::string earthSystemReply(const std::string& args) {
+    return experimentReply(args,false,true,true,ExperimentMode::Coupled);
 }
 } // namespace aiverse::genesis
