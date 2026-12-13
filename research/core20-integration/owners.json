@@ -1,0 +1,52 @@
+{
+  "activity": {
+    "path": "src/Core20Activity.h",
+    "sha": "9e01a0b7d7583dbcfefda1033262fb1c458dff2f",
+    "sha256": "b2343d19aa900f9707f322e0c5c5edab57084f110244fd48a5a4b7d343efb0f5"
+  },
+  "ancestry": {
+    "path": "src/Core20Ancestry.h",
+    "sha": "b71dfa104ca8482e8deb14047cb3b212e03a9743",
+    "sha256": "579618d92bff8378cc87c7fd374fea93aa072b355fdf82a55fdc2e4edbb8b2c7"
+  },
+  "checkpoint": {
+    "path": "src/Core20Checkpoint.h",
+    "sha": "db63ef1c640544874e00001b6c15af147b7cf7ae",
+    "sha256": "35044c91ab15b318a5afe49a2eb50fc916a5e9e5b88061d72393a729a527976b"
+  },
+  "flows": {
+    "path": "src/Core20Flows.h",
+    "sha": "2b5053d8b08a0bcfac07ed37d08609dcc9efc485",
+    "sha256": "56b06c49ff464e348764d0be4c761c1384c396750b28938993118ae033cd42cb"
+  },
+  "forcing": {
+    "path": "src/Core20Forcing.h",
+    "sha": "896c44fb4070cffae77564eee63cd41f8061d2b7",
+    "sha256": "dda870698fc524eb9dbd580507d623376313f61bb9a27ce04b450a42b2e0c99d"
+  },
+  "inheritance": {
+    "path": "src/Core20Inheritance.h",
+    "sha": "3076137a0391013a306af53e05ac96a7fbd66c16",
+    "sha256": "b4f06f49118f14406e7188dd1e8d051f645863912a56187cc27b718c90dae42a"
+  },
+  "interior": {
+    "path": "src/Core20Interior.h",
+    "sha": "9ac5e161940af9b079cab2bb75c44d63ab4007e6",
+    "sha256": "49029baa7f8550d1f1ebf11b6f4696938d61350aa5a4ff3a1e471f85dc10af5a"
+  },
+  "ledger": {
+    "path": "src/Core20Ledger.h",
+    "sha": "6f94cc773d0a7cc06f6e87a24d558f712b258bd0",
+    "sha256": "2766164c9e7bd9d605eb2a598cfbec14e8a6a9c08100d834439f30aeed5250e8"
+  },
+  "maintenance": {
+    "path": "src/Core20Maintenance.h",
+    "sha": "4c82ef0296c746517d94a2fa1f253a1f36be100d",
+    "sha256": "b273157d80455c45b760f3ce7d28243e52c58416a52db8aa0ee0ba9882b95190"
+  },
+  "population": {
+    "path": "src/Core20Population.h",
+    "sha": "8b1fbeb189e2fc8989cc803411d4ca36b719beae",
+    "sha256": "f5f19fd0d5fcd4e709b964c9f8130457a70645fd3502f42266f3f17e3af14201"
+  }
+}
