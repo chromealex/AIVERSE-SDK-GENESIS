@@ -652,5 +652,18 @@
       "docs/core21/CONTRACT.md",
       "research/core21-integration/PROTOCOL.md"
     ]
+  },
+  "morphospace10": {
+    "status": "planned",
+    "acceptance": [
+      "14 recognizable procedural references from shared traits and seed",
+      "Rigged GLB, valid geometry and sampled transitions for all 91 pairs",
+      "Byte replay across both numeric modes and packaged CTest",
+      "Independent review of unlabeled Renderer3D and PRISMA captures"
+    ],
+    "evidence": [
+      "ROADMAP.md",
+      "docs/handoff.md"
+    ]
   }
 }
