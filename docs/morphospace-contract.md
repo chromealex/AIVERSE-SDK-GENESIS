@@ -125,3 +125,50 @@ Fixture files in research/morphospace10-integration/results include
 request.json and response.json plus reference output digests. A future
 implementation must replay these before further claims. Stage 1 does
 not establish cross-platform conformance.
+
+# Q1/1 · binding addendum · 77740f0b
+
+Only stage 1. docs/morphospace-q1.md overrides earlier acceptance rules.
+Keep existing plan(), snapshot(), generate() and export(snap) signatures.
+New generate_q1(vector,seed,mode=0) -> (glb_bytes,audit_dict). No fallback.
+C17 owns routing and threshold admission. All component paths below relative
+to morphospace/. Standard Python types, no NumPy semantics, stable input
+order, finite floats, metres, radians. Raise ValueError on refusal.
+
+1. C18 covers.py resolve(vector,plan) -> dict keyed by part id, value
+   {"cover":str,"role":str}. C19/20 keep plan geometry and IDs unchanged.
+   C17 preflight(plan) checks every thickness before surface generation.
+2. C23 mesh.build(plan) -> Surface as above PLUS faceParts (part ID string
+   per indexed triangle), joins (list of {"child":id,"parent":id,"loop":
+   [vertex indices in cyclic order]}), sharpEdges (empty list by default).
+   C6 frames.build(part) -> list of {"center":xyz,"u":xyz,"v":xyz,"t":xyz,
+   "radii":[ru,rv]} at stations including endpoints, unit right handed u,v,t.
+   C7 joints.build(plan,frames_by_id) -> list of join proposals. C23 owns
+   the final stitched mesh and may agree internal proposal details with C7.
+3. C8 uv.build(plan,surface) -> Surface with uvs ([[u,v],...]), optional
+   tangents ([[x,y,z,w],...], w=+1 or -1), seam copies allowed. Preserve
+   face order, exact xyz and source IDs. C22 rig.build(plan,surface) ->
+   original Skin on final vertices with identical weights across seams.
+4. C5 pbr.build(plan,surface,covers,seed) -> {"materials":[...],
+   "faceMaterials":[int,...]}. Material = {"baseColorFactor":[r,g,b,a],
+   "metallicFactor":float,"roughnessFactor":float,"baseColorTexture":PNG bytes,
+   "metallicRoughnessTexture":PNG bytes, optional "normalTexture":PNG bytes}.
+   C3 texture.py supplies C5 internally. No paths, labels or external data.
+   C25 glb.export(surface,skin,pbr) -> bytes, primitives grouped by ascending
+   material index, preserving face order within each. Keep global vertex
+   indexing. Triangle order in decoded GLB is primitive order then local order.
+5. C17 audit JSON {"schema":"ms10q/1","sha256":hex_glb,"planSha256":hex_plan,
+   "faceParts":[...],"joins":[...],"sharpEdges":[],"faceMaterials":[...]}.
+   Maps in decoded order. Plan digest on json.dumps(plan,sort_keys=True,
+   separators=(',',':'),allow_nan=False).encode(). No sidecar inside GLB.
+   C24 tests/morphospace_geometry.py validate_q1(data,plan,audit,cap) -> dict.
+   C4 tests/morphospace_detail.py and C9 tests/morphospace_smooth.py each
+   validate(data,plan,audit) -> metrics dict, raise ValueError on failure.
+   C10 tests/morphospace_pbrcheck.py validate(data,plan,audit) same convention.
+   Retain existing validate(data) on baseline. C21 replay calls generate_q1.
+   C17 adapter may bind equivalent owner API by pinned SHA.
+
+Minimal example starting with {"version":"morphospace/1","plant":0},
+seed 42 and mode 0. For a face sequence with parts [a0,a1,a0] and material
+indices [1,0,1] the audit order is [a1,a0,a0] and [0,1,1]. This is only
+an ordering example. No release or H1 from a synthetic pass.
