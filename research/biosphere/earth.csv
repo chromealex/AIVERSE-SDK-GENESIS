@@ -1,0 +1,7 @@
+event,ageMa,kind,tick,left,right,histories,populatedAtEitherBoundary
+Sydney_flora_bound,252.3,older_than,483.54678,483,484,246,0
+Meishan_start,251.941,dated,483.58727,483,484,246,0
+Meishan_end,251.88,dated,483.59415,483,484,246,0
+Smithian_peak,249.941,approx,483.81282,483,484,246,0
+generic_recovery,246.941,approx,484.15115,484,485,246,0
+Rhaetian,201.3,interval_end,489.29833,489,490,246,0

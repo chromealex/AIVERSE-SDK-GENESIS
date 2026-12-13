@@ -518,5 +518,14 @@
       "data/climate-sources.csv",
       "data/orbit-32.csv"
     ]
+  },
+  "climateChemistry": {
+    "status": "in-progress",
+    "acceptance": [
+      "Compare dry partial pressures and bounded CO2 forcing",
+      "Evaluate marine alkalinity with separate observations",
+      "Match the 32-band orbital reference and audit liquid refugia",
+      "Retain schema 21 replay in both numeric modes"
+    ]
   }
 }

@@ -94,3 +94,5 @@
 44. **Independent checks.** Freeze [PS94 metrics](docs/ps94-protocol.md) before scoring. Separate migration opportunities, crowding, gross flow and positive net influx. Preserve the seasonal reference for future forcing tests. Keep geological evidence out of fitting. [Independent report](docs/independent-benchmarks.md) includes the PS94 comparison, opposite climate biases, 48 migration histories and 288 paired source trials.
 
 45. **Physical controls before fitting.** Relate atmospheric inventories to partial pressure, compare radiative fluxes under matched boundary conditions and establish an independent cruise for evaluation of expanded ocean alkalinity.
+
+46. **Independent scientific diagnostics.** Integrate coordinator controls. Examine dry atmospheric partial pressures and bounded greenhouse forcing, extended marine alkalinity on a separate cruise, seasonal insolation and liquid refugia without changing legacy evolution.
