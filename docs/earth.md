@@ -4,6 +4,8 @@
 
 | Проверка | Наблюдение или контроль | Результат |
 | --- | --- | --- |
+| [Первичная продукция без света](origins-cycle.md) | [52 прогона](origins-cycle.csv) и [графики](origins.svg) с гидротермальным водородом, циклами N и S, мембранами и кислородом океана | В 16 парах без фотосинтеза биомасса появилась только при высвобождении H₂. При ограниченном запасе она может исчезнуть. |
+| [Ранние экосистемы](early-ecosystems.md) | [15 вариантов и четыре контроля](early-ecosystems.csv) по возрасту присутствия жизни, связанному азоту и O₂ | Все 15 вариантов прошли проверку по возрасту Дрессера. Ни один не воспроизвёл современный O₂. |
 | [Углерод, дыхание и вулканические газы](carbon.md) | [60 прогонов](carbon.csv) и [графики](carbon.svg) с раздельным учётом шести живых групп, детрита и захоронения | В 16 парах новый поток снижает конечный O₂. При одном из значений seed после двух извержений O₂ дважды падает до нуля. Базовый подъём происходит слишком поздно. |
 | [От наследования к пищевой сети](complexity.md) | [40 прогонов](complexity.csv) и [графики](complexity.svg) для восьми профилей, пяти клеточных ролей и шести групп | При включённой пищевой сети первичные потребители появились во всех 16 парных опытах, хищники в пяти. Во всех парах снизился итоговый O₂. |
 | [Древняя Земля](ancient-earth.md) | [60 комбинаций](ancient-earth.csv) и восемь проверок с другими начальными условиями | Подбор дал один подъём O₂ около 2,32 млрд лет назад. Спады и современная доля кислорода не воспроизведены. |
@@ -36,6 +38,10 @@
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --geochemistry
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --planet-history
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":128}' --earth-history
+"$BUILD_ROOT/native/specimens0" '{"lightPermille":0,"interval":1}' --earth-origins
+python3 examples/origins_cycle.py "$BUILD_ROOT/native/specimens0"
+python3 examples/early_ecosystems.py "$BUILD_ROOT/native/specimens0"
+python3 tests/check_origins_cycle.py "$BUILD_ROOT/native"
 "$BUILD_ROOT/native/specimens0" '{"seed":8,"interval":1}' --earth-carbon
 python3 examples/carbon.py "$BUILD_ROOT/native/specimens0"
 python3 tests/check_carbon.py "$BUILD_ROOT/native"
@@ -57,6 +63,6 @@ python3 examples/earth_time.py "$BUILD_ROOT/native/specimens0" --check
 python3 examples/earth_biomes.py "$BUILD_ROOT/native/specimens0"
 ```
 
-Дальше нужно проверить первичную продукцию без света и ограничить приток восстановленных газов и захоронение углерода по независимым данным. Для исследования когнитивной эволюции потребуется проверка на новых задачах без готового алгоритма планирования. [Сопоставление с ExoGaia, COPSE, Avida и другими проектами](related-research.md).
+Дальше нужно сопоставить приток восстановителей, первичную продукцию и захоронение углерода с независимыми данными для разных сред. Для исследования когнитивной эволюции потребуется проверка на новых задачах без готового алгоритма планирования. [Сопоставление с ExoGaia, COPSE, Avida и другими проектами](related-research.md).
 
 [Исследования пути от неживой материи до разума](full-chain-research.md).

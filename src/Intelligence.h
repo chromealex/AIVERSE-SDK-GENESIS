@@ -69,6 +69,8 @@ EarthInputs calibratedEarth();
 EarthInputs coupledEarth();
 EarthInputs circulatingEarth();
 EarthInputs transitionEarth();
+EarthInputs originsEarth();
+std::string earthOriginsReply(const std::string& args);
 EarthInputs carbonEarth();
 std::string earthCarbonReply(const std::string& args);
 EarthInputs complexEarth();

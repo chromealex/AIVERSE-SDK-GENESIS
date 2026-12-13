@@ -1,5 +1,6 @@
 #pragma once
 #include "OxygenSinks.h"
+#include "OceanOxygen.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -35,7 +36,9 @@ inline Oxygenation startOxygenation(const OxygenSinks& s,int initialOxygen,int e
 // GPU-TWIN: exempt — one scalar inventory split and chronology in an offline box.
 inline void advanceOxygenation(Oxygenation& state,OxygenSinks& s,Redox& r,
                                int ironRate,int hydrogenRate,int releasePermille,
-                               int weatheringPermille,int wetLandPermille) {
+                               int weatheringPermille,int wetLandPermille,
+                               OceanOxygen* ocean=nullptr,int pressurePa=0,int temperatureMilliK=0,
+                               int liquidPermille=0,int currentPermille=0) {
     if (s.tick!=state.tick || state.shieldedMmol<0 || state.shieldedMmol>s.ferrousMmol)
         throw std::invalid_argument("Invalid shielded iron inventory");
     for (int v:{releasePermille,weatheringPermille,wetLandPermille})
@@ -49,10 +52,16 @@ inline void advanceOxygenation(Oxygenation& state,OxygenSinks& s,Redox& r,
     // The usual sink owner handles competition with hydrogen and energy losses.
     if (ironRate<0 || ironRate>10000) throw std::invalid_argument("Invalid iron rate");
     advanceSinks(s,r,std::min(ironRate,(s.ferrousMmol-next.shieldedMmol)/4),hydrogenRate);
+    if (ocean) {
+        advanceOceanOxygen(*ocean,r.tick,r.oxygenPpm,pressurePa,temperatureMilliK,
+                           liquidPermille,currentPermille,r.dissolvedOxygenMmol);
+        r.oxygenPpm-=ocean->airToSeaMmol;
+        r.dissolvedOxygenMmol=ocean->totalMmol;
+    }
     next.tick=r.tick;
     next.producedMmol+=r.fixed;
     next.consumedMmol+=r.oxidized+s.ironSinkMmol+s.hydrogenSinkMmol;
-    if (next.initialOxygen+next.producedMmol-next.consumedMmol!=r.oxygenPpm ||
+    if (next.initialOxygen+next.producedMmol-next.consumedMmol!=r.oxygenPpm+r.dissolvedOxygenMmol ||
         s.ferrousMmol<next.shieldedMmol)
         throw std::logic_error("Oxygenation ledger mismatch");
     if (r.fixed && next.firstProduction<0) next.firstProduction=r.tick;

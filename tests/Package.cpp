@@ -31,7 +31,8 @@ int main(int argc, char** argv) {
                           "Interior.h","Stellar.h","Glaciation.h","Disturbances.h","Crises.h","PlanetHistory.h","Continents.h","EventClock.h","RegionalClimate.h","Atmosphere.h","Ocean.h",
                           "Isolation.h","SpatialChemistry.h","Oxygenation.h","Multicellularity.h",
                           "Inheritance.h","Organization.h","FoodWeb.h",
-                          "Biomass.h","Respiration.h","VolcanicFlux.h"}) {
+                          "Biomass.h","Respiration.h","VolcanicFlux.h",
+                          "Hydrothermal.h","Membranes.h","OceanOxygen.h","NutrientCycles.h"}) {
             auto rel=fs::path("plugins/genesis/src")/part;
             if (!fs::is_regular_file(stage/rel) || fs::file_size(stage/rel)!=fs::file_size(project/rel)) return 6;
             if (rel.extension()==".cpp" && list.find(rel.generic_string())==std::string::npos) return 7;

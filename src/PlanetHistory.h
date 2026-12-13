@@ -18,6 +18,9 @@
 #include "Biomass.h"
 #include "Respiration.h"
 #include "VolcanicFlux.h"
+#include "Hydrothermal.h"
+#include "Membranes.h"
+#include "NutrientCycles.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -43,6 +46,9 @@ struct HistoryInputs {
     int organizationPermille=1000, feedingPermille=0;
     int organicBurialPermille=300, biomass=0, assimilationPermille=700, respirationEvolution=0, respirationVariationPermille=500;
     int volcanicCO2Mmol=0, volcanicH2Mmol=0, earlyH2Permille=700, lateH2Permille=100;
+    int ventReservePermille=0, ventRatePermille=500, chemosynthesisPermille=0;
+    int membranes=0, membraneVariationPermille=500, oceanOxygen=0;
+    int nutrientCycles=0, nutrientRecyclingPermille=500;
     int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
@@ -72,6 +78,11 @@ struct PlanetHistory {
     Biomass biomass{};
     Respiration breathing{};
     VolcanicFlux volcanic{};
+    Hydrothermal vents{};
+    Membranes membrane{};
+    OceanOxygen dissolved{};
+    NutrientCycles nutrients{};
+    int firstDarkFixation=-1;
     int photoPotentialPermille=0, oxidationRequestPermille=0, aerobicCofactorPermille=0;
     int selectionEnergy=0, selectionPressure=0;
     int wetLandPermille=0;

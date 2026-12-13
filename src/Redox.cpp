@@ -15,7 +15,8 @@ bool bounded(int value,int upper) { return value>=0 && value<=upper; }
 void check(const Redox& b) {
     // At most six initial stocks of 10^6 mmol each. Bound each pool before
     // calculating the element sums, even if a caller supplied a corrupt box.
-    if (!bounded(b.externalCO2Mmol,reference) || !bounded(b.geologicalOxygenMmol,reference) || !bounded(b.rockCO2Mmol,3*reference) ||
+    if (!bounded(b.dissolvedOxygenMmol,reference) || !bounded(b.fixationCarry,999) ||
+        !bounded(b.externalCO2Mmol,reference) || !bounded(b.geologicalOxygenMmol,reference) || !bounded(b.rockCO2Mmol,3*reference) ||
         !bounded(b.buriedCMmol,3*reference) || !bounded(b.oxygenPpm,reference) || !bounded(b.carbonDioxide,3*reference) ||
         !bounded(b.hydrogen,reference) || !bounded(b.carbon,3*reference) ||
         !bounded(b.methane,3*reference) || !bounded(b.water,5*reference))
@@ -27,7 +28,7 @@ ElementStock redoxElements(const Redox& b) {
     check(b);
     return {b.carbonDioxide+b.rockCO2Mmol+b.carbon+b.buriedCMmol+b.methane,
             2*b.hydrogen+4*b.methane+2*b.water,
-            2*(b.oxygenPpm+b.geologicalOxygenMmol+b.carbonDioxide+b.rockCO2Mmol)+b.water};
+            2*(b.oxygenPpm+b.dissolvedOxygenMmol+b.geologicalOxygenMmol+b.carbonDioxide+b.rockCO2Mmol)+b.water};
 }
 
 std::int64_t redoxPotentialJ(const Redox& b) {
@@ -56,7 +57,8 @@ Redox startRedox(int initialOxygenPpm,int carbonDioxide,int hydrogen,int carbon,
 
 // GPU-TWIN: exempt — three scalar transactions in one offline reference box.
 void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPermille,
-                  int tick,int photoCapacity,int chemicalCapacity,int accessibleCarbon) {
+                  int tick,int photoCapacity,int chemicalCapacity,int accessibleCarbon,
+                  int reservedHydrogen,int fixationPermille,bool dissolvedRespiration) {
     if (tick<1 || tick>maxGenerations || box.tick!=tick-1 ||
         !bounded(lightPermille,1000) || !bounded(photoPermille,1000) ||
         !bounded(aerobicPermille,1000) || !bounded(photoCapacity,10000) || !bounded(chemicalCapacity,10000))
@@ -73,24 +75,42 @@ void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPerm
     // available on the following tick. Split scarce CO2 in proportion to demand.
     const int photo=std::min(reference-box.oxygenPpm,
         int(std::int64_t(photoCapacity)*lightPermille*photoPermille/1000000));
-    const int chemical=std::min(chemicalCapacity,box.hydrogen/4);
+    if (!bounded(reservedHydrogen,box.hydrogen) || !bounded(fixationPermille,1000))
+        throw std::invalid_argument("Invalid hydrogen reserve or dark fixation");
+    const int hydrogen=box.hydrogen-reservedHydrogen;
+    // The two products compete for one CO2 and H2 supply. The cost in H2
+    // increases monotonically even with the fractional product carry.
+    auto fixed=[&](int n) { return (n*fixationPermille+box.fixationCarry)/1000; };
+    int chemical=std::min(chemicalCapacity,hydrogen/4);
+    int upper=std::min(chemicalCapacity,hydrogen/2);
+    while (chemical<upper) {
+        const int n=(chemical+upper+1)/2;
+        if (4*n-2*fixed(n)<=hydrogen) chemical=n;
+        else upper=n-1;
+    }
     const int total=photo+chemical;
     const int available=std::min(total,box.carbonDioxide);
     next.fixed=total ? (available*photo+total/2)/total : 0;
-    next.reduced=available-next.fixed;
-    next.oxidized=std::min({accessibleCarbon,box.oxygenPpm,250*aerobicPermille/1000});
-
-    next.oxygenPpm+=next.fixed-next.oxidized;
-    next.carbon+=next.fixed-next.oxidized;
+    const int used=available-next.fixed;
+    next.chemoFixed=fixed(used);
+    next.fixationCarry=(used*fixationPermille+box.fixationCarry)%1000;
+    next.reduced=used-next.chemoFixed;
+    int& acceptor=dissolvedRespiration ? next.dissolvedOxygenMmol : next.oxygenPpm;
+    next.oxidized=std::min({accessibleCarbon,acceptor,250*aerobicPermille/1000});
+    acceptor-=next.oxidized;
+    next.oxygenPpm+=next.fixed;
+    next.carbon+=next.fixed+next.chemoFixed-next.oxidized;
     next.carbonDioxide+=next.oxidized-available;
-    next.hydrogen-=4*next.reduced;
+    next.hydrogen-=4*next.reduced+2*next.chemoFixed;
     next.methane+=next.reduced;
-    next.water+=2*next.reduced;
+    next.water+=2*used;
 
     next.lightJ=1000*next.fixed;
     next.storedJ=-co2*next.fixed;
     next.dissipatedJ=next.lightJ-next.storedJ;
-    next.anaerobicJ=reductionWork*next.reduced;
+    // Reduced carbon is represented by the same C reference used by
+    // photosynthesis. CO2 + 2 H2 -> C + 2 H2O releases 80 J/mmol here.
+    next.anaerobicJ=reductionWork*next.reduced+(co2-2*h2o)*next.chemoFixed;
     next.aerobicJ=-co2*next.oxidized;
     next.lightTotalJ+=next.lightJ;
     next.dissipatedTotalJ+=next.dissipatedJ;
