@@ -11,7 +11,7 @@ struct MarineAlkalinity {
     double co2UmolKg=0, bicarbonateUmolKg=0, carbonateUmolKg=0;
 };
 
-// GPU-TWIN: exempt — scalar laboratory diagnostic for one sample, outside ECS ticks.
+// GPU-TWIN: exempt — scalar root for one sample in offline diagnostics and Earth histories.
 // PSS-78 salinity, zero sea pressure. Standard seawater salts, no added nutrients.
 // Alkalinity in micromoles of charge per kilogram of solution. See research/alkalinity.
 inline MarineAlkalinity marineAlkalinity(double taUmolKg, double dicUmolKg,

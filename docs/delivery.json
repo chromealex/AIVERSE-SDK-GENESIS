@@ -560,5 +560,20 @@
       "research/population-resolution/HANDOFF.md",
       "research/population-resolution/verify.sh"
     ]
+  },
+  "coupledOcean": {
+    "status": "prototype",
+    "acceptance": [
+      "Opt-in schema with paired controls",
+      "Legacy replay and conservation",
+      "Both numeric modes"
+    ],
+    "evidence": [
+      "docs/coupled-ocean.md",
+      "docs/coupled-ocean.csv",
+      "tests/CoupledOcean.inc",
+      "tests/check_coupled_ocean.py",
+      "tests/check_frozen_protocol.py"
+    ]
   }
 }

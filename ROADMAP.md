@@ -102,3 +102,7 @@
 48. **Radiation and population resolution.** Replay the CERES and demographic controls, compare automatic and fixed source regions under matched ice feedback, and reconcile local loss with temperature and water access. [Results](docs/radiation-population.md) cover six matched climate pairs and three local extinction histories. With ice feedback off the temperature gap persists. One baseline-resolution population disappears while liquid water is still present when exchange is disabled.
 
 49. **Closing coupled budgets.** Define the physical unit of abundance, time interval and biomass cost before rerunning resolution controls with feedback. Test independent outgoing thermal flux, separating optical effects from ice extent.
+
+50. **Coupled ocean experiment.** Isolate salinity-dependent freezing and extended alkalinity in the Earth history runner. Compare liquid availability, chemistry coverage and population loss with the legacy simulation. [Schema 23](docs/coupled-ocean.md) covers 24 matched variants and six legacy controls per mode. A wet source crosses the chemistry limit five ticks before its first zero count.
+
+51. **Cold ocean coverage.** Test carbonate equilibrium and gas transfer against independent subzero measurements. Report unresolved exposure before interpreting population outcomes and compare the numerical population controls at fixed physical biomass.

@@ -323,6 +323,12 @@ EarthInputs complexEarth() {
     return x;
 }
 
+EarthInputs coupledOceanEarth() {
+    auto x=oceanEarth();
+    x.history.process.ocean.salineFreezing=x.history.process.ocean.extendedAlkalinity=1;
+    return x;
+}
+
 EarthInputs oceanEarth() {
     auto x=processesEarth();
     x.history.process.ocean.marine=1;
@@ -408,7 +414,9 @@ static int incidentLight(const PlanetHistory& h,int light,int dimming) {
 
 // GPU-TWIN: exempt — bounded lookup in the existing phase table for one column.
 static int headroom(int t,int pressure) {
-    int lo=t,hi=1200000;
+    // A liquid saline surface may start below the first pure-water knot.
+    // Search only the monotone boiling branch and measure the margin from t.
+    int lo=std::max(t,273160),hi=1200000;
     while (lo+1<hi) {
         const int mid=(hi+lo)/2;
         if (liquidInventory(mid,pressure,{1000,0,0})[0]) lo=mid;
@@ -457,7 +465,7 @@ static int regionalDryDays(const PlanetHistory& h,const HistoryInputs& y) {
 
 static void regionalStep(PlanetHistory& h,const EarthInputs& x,int tick,int temperature) {
     advanceRegional(h.regional,h.continents,tick,temperature,h.star.pressurePa,
-                    x.inventory[0],x.history.transportPermille);
+                    x.inventory[0],x.history.transportPermille,surfaceFreezingMilliK(x.history.process.ocean));
     const auto& y=x.history;
     advanceAtmosphere(h.air,h.regional,h.continents,y.airPermille,y.rotationPermille);
     advanceOcean(h.ocean,h.regional,h.continents,h.air.windPermille,y.currentPermille);

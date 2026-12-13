@@ -9,11 +9,12 @@ int main(int argc, char** argv) {
         const std::string flag=argv[2];
         if (flag!="--anatomy" && flag!="--grow" && flag!="--biosphere" &&
             flag!="--fauna" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution" &&
-            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins" && flag!="--earth-prebiotic" && flag!="--earth-processes" && flag!="--earth-ocean" &&
+            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins" && flag!="--earth-prebiotic" && flag!="--earth-processes" && flag!="--earth-ocean" && flag!="--earth-coupled" &&
             flag!="--atmospheric-column" && flag!="--marine-alkalinity" && flag!="--earth-season") return 2;
         method=flag=="--earth-season" ? "earthSeason" :
                flag=="--atmospheric-column" ? "atmosphericColumn" :
                flag=="--marine-alkalinity" ? "marineAlkalinity" :
+               flag=="--earth-coupled" ? "earthCoupled" :
                flag=="--earth-ocean" ? "earthOcean" :
                flag=="--earth-processes" ? "earthProcesses" :
                flag=="--earth-prebiotic" ? "earthPrebiotic" :
