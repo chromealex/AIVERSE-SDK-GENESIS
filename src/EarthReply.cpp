@@ -289,6 +289,57 @@ Value multicellObservation(const Multicellularity& v) {
     return row;
 }
 
+Value inheritanceObservation(const Inheritance& v) {
+    auto row=Value::object();
+    row.set("cooperationPermille",Value::number(v.cooperationPermille));
+    row.set("specializationPermille",Value::number(v.specializationPermille));
+    row.set("defensePermille",Value::number(v.defensePermille));
+    row.set("sharesPpm",array(v.sharesPpm));
+    row.set("fitnessPermille",array(v.fitnessPermille));
+    return row;
+}
+
+Value developmentObservation(const Organization& v) {
+    auto row=Value::object();
+    row.set("firstSpecialization",Value::number(v.firstSpecialization));
+    row.set("firstTissue",Value::number(v.firstTissue));
+    row.set("firstOrgan",Value::number(v.firstOrgan));
+    row.set("budgetPermille",Value::number(v.budgetPermille));
+    row.set("spentPermille",Value::number(v.spentPermille));
+    row.set("supportPermille",Value::number(v.supportPermille));
+    row.set("herbivorePermille",Value::number(v.herbivorePermille));
+    row.set("predatorPermille",Value::number(v.predatorPermille));
+    row.set("rolesPpm",array(v.rolesPpm));
+    row.set("tissuesPermille",array(v.tissuesPermille));
+    row.set("organsPermille",array(v.organsPermille));
+    return row;
+}
+
+Value webObservation(const FoodWeb& v,bool includeMap) {
+    auto row=Value::object();
+    row.set("herbivores",Value::number(v.herbivores));
+    row.set("predators",Value::number(v.predators));
+    row.set("firstHerbivore",Value::number(v.firstHerbivore));
+    row.set("firstPredator",Value::number(v.firstPredator));
+    row.set("foundedHerbivores",Value::number(v.foundedHerbivores));
+    row.set("foundedPredators",Value::number(v.foundedPredators));
+    row.set("lostHerbivores",Value::number(v.lostHerbivores));
+    row.set("lostPredators",Value::number(v.lostPredators));
+    row.set("eatenBasalMilli",Value::number(v.eatenBasalMilli));
+    row.set("eatenHerbivoreMilli",Value::number(v.eatenHerbivoreMilli));
+    row.set("birthsMilli",Value::number(v.birthsMilli));
+    row.set("deathsMilli",Value::number(v.deathsMilli));
+    row.set("pressurePermille",Value::number(v.pressurePermille));
+    row.set("droppedCarryMilli",Value::number(v.droppedCarryMilli));
+    row.set("consumerCarryMilli",Value::number(v.consumerCarryMilli));
+    row.set("clampedMilli",Value::number(v.clampedMilli));
+    if (includeMap) {
+        row.set("herbivoresByRegion",array(v.herbivoresByRegion));
+        row.set("predatorsByRegion",array(v.predatorsByRegion));
+    }
+    return row;
+}
+
 Value historyObservation(const PlanetHistory& h,bool coupled) {
     auto row=Value::object();
     row.set("coreK",Value::number(h.interior.coreK));
@@ -461,16 +512,17 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions };
+enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity };
 static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,ExperimentMode mode) {
-    const bool transitions=mode==ExperimentMode::Transitions;
+    const bool complexity=mode==ExperimentMode::Complexity;
+    const bool transitions=complexity || mode==ExperimentMode::Transitions;
     const bool circulation=transitions || mode==ExperimentMode::Circulation;
     const bool coupled=circulation || mode==ExperimentMode::Coupled;
     const bool earth=mode!=ExperimentMode::Standard;
     if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
     geological|=evolving;
     int mapInterval=0;
-    auto x=transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
+    auto x=complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -530,6 +582,12 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
             {"exposedIronPermille",&y.exposedIronPermille},{"ironReleasePermille",&y.ironReleasePermille},
             {"multicellularity",&y.multicellularity},{"cooperationPermille",&y.cooperationPermille}});
     }
+    if (complexity) {
+        auto& y=x.history;
+        fields.insert({{"inheritance",&y.inheritance},{"variationPermille",&y.variationPermille},
+            {"development",&y.development},{"organizationPermille",&y.organizationPermille},
+            {"feedingPermille",&y.feedingPermille}});
+    }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
@@ -562,8 +620,8 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
@@ -589,6 +647,9 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
             event|=o.firstProduction==t || o.firstCrossing==t || o.runLength==o.persistenceTicks ||
                    h->multicell.firstColony==t || h->multicell.firstDifferentiation==t;
         }
+        if (complexity)
+            event|=h->development.firstSpecialization==t || h->development.firstTissue==t ||
+                   h->development.firstOrgan==t || b.web.firstHerbivore==t || b.web.firstPredator==t;
         const bool includeMap=mapInterval && (t%mapInterval==0 || t==requested);
         if (includeMap || event || c.culture.improvement || t%interval==0 || t==requested) {
             auto row=observation(e,r,b,c);
@@ -613,6 +674,16 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
                     row.set("spatialChemistry",spatialObservation(h->phosphorus,includeMap));
                 if (x.history.multicellularity)
                     row.set("multicellularity",multicellObservation(h->multicell));
+            }
+            if (complexity) {
+                if (x.history.inheritance) {
+                    auto traits=inheritanceObservation(h->traits);
+                    traits.set("energyPermille",Value::number(h->selectionEnergy));
+                    traits.set("selectionPressurePermille",Value::number(h->selectionPressure));
+                    row.set("inheritance",std::move(traits));
+                }
+                if (x.history.development) row.set("development",developmentObservation(h->development));
+                if (x.history.feedingPermille) row.set("foodWeb",webObservation(b.web,includeMap));
             }
             if (earth && x.history.geography)
                 row.set("continents",continentObservation(h->continents,includeMap));
@@ -645,6 +716,10 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
 
 std::string earthHistoryReply(const std::string& args) {
     return experimentReply(args,false,true,true,ExperimentMode::Calibrated);
+}
+
+std::string earthComplexityReply(const std::string& args) {
+    return experimentReply(args,false,true,true,ExperimentMode::Complexity);
 }
 
 std::string earthTransitionsReply(const std::string& args) {

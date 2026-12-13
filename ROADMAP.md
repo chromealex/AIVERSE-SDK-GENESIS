@@ -66,3 +66,7 @@
 30. **Evolutionary transitions.** Connect regional phosphorus supplies, inherited population markers, oxygen production and sinks, and competition between solitary and collective strategies. Distinguish model thresholds from the geological record and test matched counterfactuals. [Results](docs/transitions.md) include 44 transition trials and 25 oxygen sensitivity trials. The default persistent oxygen rise is about 1.09 billion years late relative to the selected reconstruction.
 
 31. **Independent checks of oxygen history.** Constrain the reactive share of crustal iron and primary production independently of oxygen chronology. Compare multiple intervals and local habitat records before applying the model beyond Earth.
+
+32. **Inheritance, organisation, food webs and ancient Earth.** Test linked heritable traits, changing cell roles and tissue and organ functions. Couple local feeding and selection through Ecology. Fit oxygenation ages and report withheld checks and seed sensitivity. [Results](docs/complexity.md) include 40 trials and [60 parameter combinations with eight additional histories](docs/ancient-earth.md). Predators appeared in five of sixteen paired trials. The selected parameter set produced one oxygen rise and underestimated modern oxygen.
+
+33. **Independent constraints on oxygen cycling.** Check volcanic reducing fluxes and organic burial against independent time series. Test whether the resulting dynamics recover repeated oxygen drops and modern oxygen without fitting those observations.

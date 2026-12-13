@@ -127,7 +127,11 @@ void advanceBiochemistry(Biochemistry& state,const BioInputs& x,int tick) {
 // GPU-TWIN: exempt — bounded definitions for the host Ecology owner in one
 // offline scenario. Populations have a single owner, including migration.
 void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
-                         const Habitats& sites,int migrationPermille) {
+                         const Habitats& sites,int migrationPermille,
+                         int feedingPermille,int herbivorePermille,
+                         int predatorPermille,int defensePermille) {
+    for (int v:{feedingPermille,herbivorePermille,predatorPermille,defensePermille})
+        if (v<0 || v>1000) throw std::invalid_argument("Invalid food web index");
     validate(x);
     if (tick<1 || tick>maxGenerations || tick!=(state.ecology.initialized ? state.ecology.lastTick+2 : 1)
         || sites.tick!=tick || migrationPermille<0 || migrationPermille>1000)
@@ -223,11 +227,21 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
         if (bioCount(state,i)>0 && line.opportunity)
             line.tolerance=tolerantShare(line.tolerance,exposure[i]);
     }
+    // Feeding uses only last step's function and defense indices. Ecology
+    // applies prey losses, growth and starvation to the same regional counts.
+    if (feedingPermille) {
+        std::array<int,64> wet{};
+        for (int k=0;k<64;++k)
+            if (sites.cells[k].area) wet[k]=sites.cells[k].liquid[0];
+        prepareFoodWeb(state.web,defs,state.ecology,wet,tick,herbivorePermille,
+                       predatorPermille,defensePermille,feedingPermille);
+    }
     Random unused;
     const auto report=eco::stepEcology(defs,state.ecology,tick-1,changes,unused);
     if (!report) throw std::logic_error("Invalid regional ecology");
+    if (feedingPermille) finishFoodWeb(state.web,*report,state.ecology);
     for (const auto& event:report->events)
-        if (event.kind==eco::EcologyEventKind::Extinct && !sites.cells[event.region-1].area) ++local.lost;
+        if (event.species<=4 && event.kind==eco::EcologyEventKind::Extinct && !sites.cells[event.region-1].area) ++local.lost;
     // The pinned Ecology report records net movement. Recover both directions
     // using the owner's ordered excess split, including same-tick forwarding.
     // Reconcile against every reported net flow before using any marker data.
@@ -255,6 +269,7 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
             throw std::logic_error("Marker transfer disagrees with Ecology");
     std::int64_t migration=0;
     for (const auto& change:report->changes) {
+        if (change.species>4) continue; // RegionalLife describes the four basal guilds.
         migration+=change.migrated;
         if (change.migrated>0) local.moved+=int(change.migrated/1000);
         if (change.before && !change.after) ++local.lost;

@@ -4,6 +4,8 @@
 
 | Проверка | Наблюдение или контроль | Результат |
 | --- | --- | --- |
+| [От наследования к пищевой сети](complexity.md) | [40 прогонов](complexity.csv) и [графики](complexity.svg) для восьми профилей, пяти клеточных ролей и шести групп | При включённой пищевой сети первичные потребители появились во всех 16 парных опытах, хищники в пяти. Во всех парах снизился итоговый O₂. |
+| [Древняя Земля](ancient-earth.md) | [60 комбинаций](ancient-earth.csv) и восемь проверок с другими начальными условиями | Подбор дал один подъём O₂ около 2,32 млрд лет назад. Спады и современная доля кислорода не воспроизведены. |
 | [Эволюционные переходы](transitions.md) | [Хронология кислорода](oxygenation.csv), местные запасы P, [частоты маркера и доли стратегий](transitions.svg) | В базовом опыте свободный O₂ устойчиво превышает порог примерно на 1,09 млрд лет позже земного ориентира. Разделение труда достигает 20 %, до потребителей модель не доходит. |
 | [Циркуляция и расселение](circulation.md) | 48 опытов с миграцией, ростом коры, [ветром, осадками и океаническим теплообменом](circulation-atlas.svg) | На последнем шаге с миграцией занято 59 из 64 районов, без миграции 56. Поток тепла 51,755 ТВт превышает современный земной ориентир. |
 | [Недра, атмосфера и климат](earth-system.md) | 64 прогона, раздельный нагрев коры и мантии, три газовых источника и [карты температур и воды](climate-atlas.svg) | При базовом переносе тепла весь произведённый O₂ поглощён железом и водородом. При более сильном переносе часть O₂ остаётся свободной. |
@@ -33,6 +35,9 @@
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --geochemistry
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --planet-history
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":128}' --earth-history
+"$BUILD_ROOT/native/specimens0" '{"mapInterval":256}' --earth-complexity
+python3 examples/complexity.py "$BUILD_ROOT/native/specimens0"
+python3 examples/ancient_earth.py "$BUILD_ROOT/native/specimens0"
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":256}' --earth-transitions
 python3 examples/transitions.py "$BUILD_ROOT/native/specimens0"
 "$BUILD_ROOT/native/specimens0" '{"mapInterval":256}' --earth-circulation

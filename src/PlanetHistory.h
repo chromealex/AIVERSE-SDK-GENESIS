@@ -13,6 +13,8 @@
 #include "SpatialChemistry.h"
 #include "Oxygenation.h"
 #include "Multicellularity.h"
+#include "Inheritance.h"
+#include "Organization.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -34,6 +36,8 @@ struct HistoryInputs {
     int geneticIsolation=0, driftPermille=250, spatialChemistry=0, mixingPermille=600;
     int exposedIronPermille=1000, ironReleasePermille=5;
     int multicellularity=0, cooperationPermille=1000;
+    int inheritance=0, variationPermille=500, development=0;
+    int organizationPermille=1000, feedingPermille=0;
     int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
@@ -58,6 +62,9 @@ struct PlanetHistory {
     SpatialChemistry phosphorus{};
     Oxygenation oxygenation{};
     Multicellularity multicell{};
+    Inheritance traits{};
+    Organization development{};
+    int selectionEnergy=0, selectionPressure=0;
     int wetLandPermille=0;
     int dryMortalityPermille=0, shadeMortalityPermille=0;
 };
