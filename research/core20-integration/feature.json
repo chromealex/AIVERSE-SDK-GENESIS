@@ -1,0 +1,16 @@
+{
+  "id": "genesis-core20-integration",
+  "owner": "GENESIS C17",
+  "status": "planned",
+  "type": "native-plugin",
+  "contract": "docs/core20/CONTRACT.md",
+  "delivery": "docs/delivery.json",
+  "roadmap": 58,
+  "checks": [
+    "packaged CTest both modes",
+    "legacy schema 25",
+    "M19 exact stream",
+    "boundaries and restart",
+    "confirmed ancestry"
+  ]
+}

@@ -118,3 +118,7 @@
 56. **[Surface chemistry across freezing](docs/ocean-equilibrium.md) (schema 25).** Test continuity of scale-consistent dissociation constants, nutrient alkalinity on measured samples, and coupled carbon transfer against schema 24. Reconcile the independent cohort and area controls.
 
 57. **Ocean nutrient budgets.** Separate dissolved phosphate and silicate from total elemental stores, reconcile liquid mass and sediment and biomass fluxes, and test independent concentration observations before coupling.
+
+58. **[Core 2.0](docs/core20/CONTRACT.md).** Integrate an optional digital
+    resource experiment through the native bridge. Check finite budgets,
+    checkpoint replay, real ancestry depth and the schema 25 regression.

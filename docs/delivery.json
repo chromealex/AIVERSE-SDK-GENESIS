@@ -625,5 +625,18 @@
       "research/cohort-reconciliation/HANDOFF.md",
       "research/column-scaling/HANDOFF.md"
     ]
+  },
+  "core20": {
+    "status": "planned",
+    "acceptance": [
+      "M19 stream parity in both numeric modes",
+      "One atomic ECS step, conserved stocks, rollback and checkpoint replay",
+      "Measure confirmed depth separately from elapsed windows"
+    ],
+    "evidence": [
+      "docs/core20/CONTRACT.md",
+      "research/core20-integration/PROTOCOL.md",
+      "research/core20-integration/LONG.md"
+    ]
   }
 }
