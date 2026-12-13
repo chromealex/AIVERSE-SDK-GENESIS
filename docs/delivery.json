@@ -1,0 +1,13 @@
+{
+  "id": "genesis.gravity.v1",
+  "owner": "genesis",
+  "type": "native-plugin",
+  "status": "in-progress",
+  "acceptance": [
+    "Project plugin included only when selected",
+    "Identical founders and symmetric Earth reference",
+    "Reproducible histories within each numeric mode",
+    "Validated bounds and deferred callbacks through the real bridge"
+  ],
+  "evidence": []
+}
