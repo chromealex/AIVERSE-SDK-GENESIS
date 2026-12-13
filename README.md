@@ -1,0 +1,51 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
+  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+</picture>
+
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+# AIVERSE GENESIS SDK
+
+Generate textured 3D variants of a tree, deer or clothed adult and render the same GLB to PNG. An illustrative selection model changes proportions within an existing lineage. Species and anatomy come from the input model.
+
+[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+
+[![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
+:---:|:---:|:---:
+4.72 m | 1.66 m | 1.76 m
+
+## Install
+
+From your game project, run the command below. Add the JSON block to game.json and rebuild with aiversebuild.
+
+```sh
+git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+```
+
+```json
+{"plugins":{"genesis":{}}}
+```
+
+## Use
+
+Call generate for deformation parameters. The host delivers the JSON reply through pump(). For GLB and PNG output, follow the offline example.
+
+```cpp
+#include "engine/platform/Plugins.h"
+#include <iostream>
+
+void experiment() {
+    aiverse::plugins::call("genesis", "generate",
+        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+        [](const aiverse::plugins::Result& r) {
+            std::cout << (r.ok ? r.data : r.error) << '\n';
+        });
+}
+```
+
+[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+
+## Limits and licensing
+
+Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The three source assets are CC0. No SDK code licence has been selected.

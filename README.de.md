@@ -1,0 +1,51 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
+  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+</picture>
+
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+# AIVERSE GENESIS SDK
+
+Erzeugt texturierte 3D-Varianten eines Baumes, eines Hirsches oder eines bekleideten Erwachsenen und rendert dieselbe GLB-Datei als PNG. Das beispielhafte Selektionsmodell ändert Proportionen innerhalb einer vorhandenen Linie. Art und Anatomie stammen aus dem Eingabemodell.
+
+[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+
+[![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
+:---:|:---:|:---:
+4.72 m | 1.66 m | 1.76 m
+
+## Installation
+
+Führe den Befehl im Spielprojekt aus. Ergänze game.json um den JSON-Block und baue das Projekt mit aiversebuild neu.
+
+```sh
+git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+```
+
+```json
+{"plugins":{"genesis":{}}}
+```
+
+## Verwendung
+
+Rufe generate für die Verformungsparameter auf. Der Host liefert die JSON-Antwort über pump(). Das Offline-Beispiel zeigt die Ausgabe von GLB und PNG.
+
+```cpp
+#include "engine/platform/Plugins.h"
+#include <iostream>
+
+void experiment() {
+    aiverse::plugins::call("genesis", "generate",
+        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+        [](const aiverse::plugins::Result& r) {
+            std::cout << (r.ok ? r.data : r.error) << '\n';
+        });
+}
+```
+
+[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+
+## Grenzen und Lizenzen
+
+Unter macOS mit Metal getestet. Nur statische Posen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die drei Ausgangsmodelle stehen unter CC0. Für den SDK-Code ist noch keine Lizenz festgelegt.

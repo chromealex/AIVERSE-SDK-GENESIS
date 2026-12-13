@@ -2,12 +2,20 @@
   "id": "genesis.gravity.v1",
   "owner": "genesis",
   "type": "native-plugin",
-  "status": "in-progress",
+  "status": "prototype",
   "acceptance": [
     "Project plugin included only when selected",
-    "Identical founders and symmetric Earth reference",
+    "Identical founders and common planetary inputs",
     "Reproducible histories within each numeric mode",
-    "Validated bounds and deferred callbacks through the real bridge"
+    "Validated bounds and deferred callbacks through the real bridge",
+    "Generate actual meshes for all three lineages at intermediate and final generations",
+    "Check reference dimensions on baked meshes and compare responses to altered gravity",
+    "Export GLB and capture the same asset with AIVERSE Renderbench"
   ],
-  "evidence": []
+  "evidence": [
+    "tests/Check.cpp",
+    "tests/Package.cpp",
+    "tests/gallery.py",
+    "docs/gallery.md"
+  ]
 }

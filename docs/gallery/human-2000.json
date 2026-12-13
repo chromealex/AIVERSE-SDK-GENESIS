@@ -1,0 +1,30 @@
+{
+  "recipe": {
+    "schema": 1,
+    "lineage": "human",
+    "generation": 192,
+    "reachMilli": 739,
+    "supportMilli": 1426,
+    "morphPermille": {
+      "GenesisShort": 435,
+      "GenesisTall": 0,
+      "GenesisLight": 0,
+      "GenesisHeavy": 710
+    },
+    "height10000": 9191,
+    "width10000": 11136,
+    "taper10000": -458,
+    "input": {
+      "lineage": "human",
+      "gravityMilliG": 2000
+    },
+    "sourceSha256": "32cab2f58c91be24c973537fa69f7a9f42c156e9981a9c403bc0dce821475e73"
+  },
+  "sizeMetres": [
+    1.194513201713562,
+    1.6358695030212402,
+    0.3824620842933655
+  ],
+  "glbSha256": "216d21e864a359ad58acdfd7b95e397a14f85936c3ee62c469fe2db258970882",
+  "pngSha256": "2ae8aaebd5404ece28ecd9325b1e95b9d3e000468fcc128a2cb5499370c1333b"
+}

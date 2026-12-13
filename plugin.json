@@ -1,0 +1,6 @@
+{
+  "name": "genesis",
+  "description": "AIVERSE GENESIS SDK. Explore selection and generate variants of reviewed Earth-reference GLBs.",
+  "provides": ["genesis"],
+  "cpp": { "sources": ["src/*.cpp"] }
+}
