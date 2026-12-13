@@ -2,12 +2,12 @@
 #include "engine/core/ECS.h"
 #include "engine/core/Fixed.h"
 #include <array>
-#include <string>
-#include <string_view>
 
 
 namespace aiverse::genesis {
 enum class Lineage { Tree, Deer, Human };
+
+enum class Diet { Automatic, Producer, Grazer, Predator, Omnivore };
 
 struct Planet {
     int gravityMilliG = 1000;
@@ -15,7 +15,17 @@ struct Planet {
     int pressurePa = 101325;
     int temperatureC = 15;
     int lightPermille = 1000;
+    int orbitMilliAU = 1000;
+    int eccentricityPermille = 17;
+    int dayHours = 24;
+    int tiltTenths = 234;
+    int membranePermille = 1000;
+    int digestionPermille = 750;
+    int transferPermille = 200;
+    Diet diet = Diet::Automatic;
+    bool useEcology = false;
     bool valid() const;
+    bool ecology() const;
 };
 
 struct Distribution {
@@ -28,7 +38,14 @@ struct Population {
     Lineage lineage;
     Distribution reach, support;
     int generation = 0;
+    Distribution allocation{}, membrane{}, digestion{};
 };
+
+struct Budget {
+    Diet diet;
+    Real nearAU, farAU, flux, plants, herbivores, food, absorption, exchange, energy;
+};
+Budget budget(const Population& population, const Planet& planet);
 
 constexpr int maxGenerations = 512;
 const char* name(Lineage lineage);
@@ -41,4 +58,11 @@ Morphs morphs(const Population& population);
 // Host supplies proportions from the source mesh at its foot and crown.
 struct Profile { float height, width, taper; };
 Profile profile(const Population& population);
+
+struct Station {
+    const char* name;
+    float level, stretch, width, depth;
+};
+using Anatomy = std::array<Station,5>;
+Anatomy anatomy(const Population& population);
 } // namespace aiverse::genesis

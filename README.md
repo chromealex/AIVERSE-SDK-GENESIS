@@ -7,9 +7,9 @@
 
 # AIVERSE GENESIS SDK
 
-Generate textured 3D variants of a tree, deer or clothed adult and render the same GLB to PNG. An illustrative selection model changes proportions within an existing lineage. Species and anatomy come from the input model.
+Generate textured 3D variants of plants, animals and clothed adults and render the same GLB to PNG. An illustrative selection model changes proportions within an existing lineage. Species and anatomy come from the input model.
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 plants · 10 animals · 10 people](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## Limits and licensing
 
-Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The three source assets are CC0. No SDK code licence has been selected.
+Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The 30 source assets are CC0. No SDK code licence has been selected.

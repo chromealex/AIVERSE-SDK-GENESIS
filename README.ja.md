@@ -7,9 +7,9 @@
 
 # AIVERSE GENESIS SDK
 
-樹木、鹿、服を着た成人のテクスチャ付き 3D バリエーションを生成し、同じ GLB を PNG にレンダリングします。選択モデルの例では、既存の系統内で形態の比率が変わります。種と解剖学的構造は入力モデルに由来します。
+植物、動物、服を着た成人のテクスチャ付き 3D バリエーションを生成し、同じ GLB を PNG にレンダリングします。選択モデルの例では、既存の系統内で形態の比率が変わります。種と解剖学的構造は入力モデルに由来します。
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[植物 10 点 · 動物 10 点 · 人物 10 点](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## 制限とライセンス
 
-macOS と Metal で検証済みです。静止ポーズのみ対応します。写実性は元のモデルと照明に依存します。元のモデル 3 点は CC0 です。SDK コードのライセンスは未定です。
+macOS と Metal で検証済みです。静止ポーズのみ対応します。写実性は元のモデルと照明に依存します。元のモデル 30 点は CC0 です。SDK コードのライセンスは未定です。

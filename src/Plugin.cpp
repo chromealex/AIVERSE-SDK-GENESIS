@@ -28,6 +28,14 @@ Request read(const std::string& args) {
             else if (v.str()!="tree") throw std::invalid_argument("Expected tree, deer or human");
             continue;
         }
+        if (key=="diet") {
+            if (v.str()=="producer") r.planet.diet=Diet::Producer;
+            else if (v.str()=="grazer") r.planet.diet=Diet::Grazer;
+            else if (v.str()=="predator") r.planet.diet=Diet::Predator;
+            else if (v.str()=="omnivore") r.planet.diet=Diet::Omnivore;
+            else throw std::invalid_argument("Unknown diet");
+            continue;
+        }
         int n=0;
         auto end=v.s.data()+v.s.size();
         auto parsed=std::from_chars(v.s.data(),end,n);
@@ -39,7 +47,17 @@ Request read(const std::string& args) {
         else if (key=="oxygenPermille") r.planet.oxygenPermille=n;
         else if (key=="lightPermille") r.planet.lightPermille=n;
         else if (key=="pressurePa") r.planet.pressurePa=n;
-        else throw std::invalid_argument("Unknown parameter");
+        else {
+            r.planet.useEcology=true;
+            if (key=="orbitMilliAU") r.planet.orbitMilliAU=n;
+            else if (key=="eccentricityPermille") r.planet.eccentricityPermille=n;
+            else if (key=="dayHours") r.planet.dayHours=n;
+            else if (key=="tiltTenths") r.planet.tiltTenths=n;
+            else if (key=="membranePermille") r.planet.membranePermille=n;
+            else if (key=="digestionPermille") r.planet.digestionPermille=n;
+            else if (key=="transferPermille") r.planet.transferPermille=n;
+            else throw std::invalid_argument("Unknown parameter");
+        }
     }
     return r;
 }
@@ -47,7 +65,7 @@ Request read(const std::string& args) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy") return reply.fail("Unknown GENESIS method");
         try {
             const auto r=read(args);
             const auto p=simulate(r.lineage,r.planet,r.generations);
@@ -56,7 +74,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
             result.set("schema",Value::number(1)).set("lineage",Value::string(name(p.lineage)))
                   .set("generation",Value::number(p.generation))
                   .set("reachMilli",milli(p.reach.mean())).set("supportMilli",milli(p.support.mean()));
-            if (method=="generate") {
+            if (method=="generate" || method=="anatomy") {
                 const auto weights=morphs(p);
                 auto target=Value::object();
                 target.set("GenesisShort",Value::number(weights.shortReach))
@@ -68,6 +86,31 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 auto scale=[](float v){return Value::number(std::lround(10000*v));};
                 result.set("height10000",scale(shape.height)).set("width10000",scale(shape.width))
                       .set("taper10000",scale(shape.taper));
+                if (method=="anatomy") {
+                    auto stations=Value::array();
+                    for (const auto& zone : anatomy(p)) {
+                        auto station=Value::object();
+                        station.set("name",Value::string(zone.name))
+                               .set("level",scale(zone.level)).set("stretch",scale(zone.stretch))
+                               .set("width",scale(zone.width)).set("depth",scale(zone.depth));
+                        stations.push(std::move(station));
+                    }
+                    result.set("schema",Value::number(2)).set("stations",std::move(stations))
+                          .set("allocationMilli",milli(p.allocation.mean()));
+                }
+            }
+            if (r.planet.ecology()) {
+                auto b=budget(p,r.planet);
+                auto flow=Value::object();
+                flow.set("diet",Value::string(b.diet==Diet::Producer ? "producer" :
+                         b.diet==Diet::Grazer ? "grazer" : b.diet==Diet::Predator ? "predator" : "omnivore"))
+                    .set("perihelionMilliAU",milli(b.nearAU)).set("aphelionMilliAU",milli(b.farAU))
+                    .set("meanFluxMilli",milli(b.flux)).set("plantMilli",milli(b.plants))
+                    .set("herbivoreMilli",milli(b.herbivores)).set("foodMilli",milli(b.food))
+                    .set("absorptionMilli",milli(b.absorption)).set("exchangeMilli",milli(b.exchange))
+                    .set("energyMilli",milli(b.energy)).set("membraneMilli",milli(p.membrane.mean()))
+                    .set("digestionMilli",milli(p.digestion.mean()));
+                result.set("ecology",std::move(flow));
             }
             reply.ok(plugins::json::dump(result));
         } catch (const std::exception& e) {

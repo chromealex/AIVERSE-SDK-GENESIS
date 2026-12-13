@@ -7,9 +7,9 @@
 
 # AIVERSE GENESIS SDK
 
-生成树木、鹿或穿着衣服的成年人的带纹理三维变体，并将同一个 GLB 渲染为 PNG。示例选择模型会改变既有谱系的比例。物种和解剖结构由输入模型决定。
+生成植物、动物或穿着衣服的成年人的带纹理三维变体，并将同一个 GLB 渲染为 PNG。示例选择模型会改变既有谱系的比例。物种和解剖结构由输入模型决定。
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 种植物 · 10 种动物 · 10 个人物](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## 限制与许可
 
-已在 macOS 和 Metal 上测试。仅支持静态姿势。写实度取决于源模型和照明。三个源模型遵循 CC0。SDK 代码尚未指定许可证。
+已在 macOS 和 Metal 上测试。仅支持静态姿势。写实度取决于源模型和照明。30 个源模型遵循 CC0。SDK 代码尚未指定许可证。

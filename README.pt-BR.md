@@ -7,9 +7,9 @@
 
 # AIVERSE GENESIS SDK
 
-Gere variantes 3D com texturas de uma árvore, um cervo ou um adulto vestido e renderize o mesmo GLB em PNG. O modelo ilustrativo de seleção altera as proporções de uma linhagem existente. A espécie e a anatomia vêm do modelo de entrada.
+Gere variantes 3D com texturas de plantas, animais e adultos vestidos e renderize o mesmo GLB em PNG. O modelo ilustrativo de seleção altera as proporções de uma linhagem existente. A espécie e a anatomia vêm do modelo de entrada.
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 plantas · 10 animais · 10 pessoas](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## Limites e licenças
 
-Testado no macOS com Metal. Somente poses estáticas. O fotorrealismo depende do modelo original e da iluminação. Os três modelos de origem são CC0. A licença do código do SDK ainda não foi definida.
+Testado no macOS com Metal. Somente poses estáticas. O fotorrealismo depende do modelo original e da iluminação. Os 30 modelos de origem são CC0. A licença do código do SDK ainda não foi definida.

@@ -26,7 +26,7 @@ void checkScenario(Lineage line) {
         CHECK(step(w,id,{}));
         const auto& p=w.get<Population>(id);
         CHECK(p.generation==tick);
-        for (const Distribution* d : {&p.reach,&p.support}) {
+        for (const Distribution* d : {&p.reach,&p.support,&p.allocation}) {
             Real sum{};
             for (auto f : d->share) {
                 CHECK(f>=Real{} && f<=Real::fromInt(1));
@@ -36,6 +36,7 @@ void checkScenario(Lineage line) {
         }
         if (tick==192) {
             auto repeat=simulate(line,{},tick);
+            CHECK(repeat.allocation.share==p.allocation.share);
             CHECK(repeat.reach.share==p.reach.share && repeat.support.share==p.support.share);
         }
     }
@@ -70,7 +71,18 @@ int main() try {
         CHECK(doc["lineage"].str()==name(line) && doc["generation"].i64()==192);
         CHECK(doc["morphPermille"].obj.size()==4);
         CHECK(doc["morphPermille"]["GenesisTall"].i64()==morphs(simulate(line,{},192)).longReach);
-        CHECK(!doc.find("mesh"));
+        CHECK(!doc.find("mesh") && !doc.find("stations") && doc["schema"].i64()==1);
+        auto zone=plugins::json::parseOr(invoke("anatomy",args).data);
+        CHECK(zone["schema"].i64()==2 && zone["stations"].arr.size()==5);
+        CHECK(zone["allocationMilli"].i64()>0);
+        for (auto g : {250,1000,3000}) for (auto tick : {0,32,192,512}) {
+            float previous=-1;
+            for (const auto& point : anatomy(simulate(line,Planet{g},tick))) {
+                CHECK(point.level>previous && point.level<=1);
+                CHECK(point.stretch>.1f && point.width>.1f && point.depth>.1f);
+                previous=point.level;
+            }
+        }
     }
     CHECK(plugins::json::parseOr(invoke("simulate","{}").data)["morphPermille"].isNull());
     for (auto bad : {"[]","{",R"({"lineage":"wolf"})",R"({"pressurePa":0})",
@@ -86,6 +98,44 @@ int main() try {
     CHECK(simulate(Lineage::Human,{1000,210,101325,-5},192).support.mean()
           >simulate(Lineage::Human,{},192).support.mean());
     CHECK(simulate(Lineage::Human,{1000,210,80000},192).reach.mean()<simulate(Lineage::Human,{},192).reach.mean());
+    Planet reference;
+    reference.diet=Diet::Predator;
+    auto run=[](Planet env){return simulate(Lineage::Deer,env,192);};
+    auto base=run(reference);
+    auto b=budget(base,reference);
+    CHECK(b.nearAU<b.farAU && b.food==b.herbivores && b.food<b.plants);
+    for (auto field : {&Planet::orbitMilliAU,&Planet::dayHours,&Planet::tiltTenths,
+                       &Planet::eccentricityPermille,&Planet::membranePermille,
+                       &Planet::digestionPermille,&Planet::transferPermille}) {
+        auto other=reference;
+        other.*field+=100;
+        auto q=run(other);
+        CHECK(q.reach.share!=base.reach.share);
+        CHECK(budget(q,other).energy!=b.energy);
+        CHECK(run(other).membrane.share==q.membrane.share);
+        CHECK(run(other).digestion.share==q.digestion.share);
+    }
+    auto distant=reference;
+    distant.orbitMilliAU=1600;
+    CHECK(run(distant).reach.mean()<base.reach.mean());
+    CHECK(base.membrane.share!=run(distant).membrane.share);
+    CHECK(base.digestion.share!=run(distant).digestion.share);
+    auto circle=reference;
+    circle.eccentricityPermille=0;
+    CHECK(budget(base,circle).flux==Real::fromInt(1));
+    circle.diet=Diet::Grazer;
+    auto grazer=run(circle);
+    circle.transferPermille=100;
+    CHECK(run(circle).reach.share==grazer.reach.share);
+    auto orbit=plugins::json::parseOr(invoke("anatomy",R"({"lineage":"human","dayHours":24})").data);
+    CHECK(orbit["ecology"]["perihelionMilliAU"].i64()==983);
+    CHECK(orbit["ecology"]["aphelionMilliAU"].i64()==1017);
+    CHECK(orbit["ecology"]["diet"].str()=="omnivore");
+    for (auto bad : {R"({"diet":"predator"})",R"({"lineage":"deer","diet":"producer"})",
+                     R"({"eccentricityPermille":1000})",R"({"orbitMilliAU":0})",
+                     R"({"dayHours":0})",R"({"membranePermille":-1})",R"({"tiltTenths":901})",
+                     R"({"digestionPermille":1001})",R"({"transferPermille":0})"})
+        invoke("anatomy",bad,false);
     std::cout << "GENESIS bridge, selection and geometry OK\n";
 } catch (const std::exception& e) {
     std::cerr << "Failed: " << e.what() << '\n';
