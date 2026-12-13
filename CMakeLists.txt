@@ -32,8 +32,8 @@ endforeach()
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
 target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
-set(stage "${CMAKE_BINARY_DIR}/package")
-set(staged_src "${stage}/macos/plugins/genesis/src")
+set(stage "${CMAKE_BINARY_DIR}/distribution")
+set(staged_src "${CMAKE_BINARY_DIR}/package/macos/plugins/genesis/src")
 set(files Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h
     Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h
@@ -47,17 +47,28 @@ set(files Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Com
     EarthProcesses.h ProcessClock.h Carbonate.h ChemicalWork.h
     MarineLedger.h MarineCarbonate.h AirSeaCarbon.h SourceBank.h
     ScienceReply.h AtmosphericColumn.h MarineAlkalinity.h SeasonalClimate.h Radiation.h Seawater.h ZonalHeat.h Refugia.h)
-list(APPEND files Core20Activity.h Core20Ancestry.h Core20Bridge.h Core20Checkpoint.h Core20Flows.h Core20Forcing.h Core20Inheritance.h Core20Integration.h Core20Interior.h Core20Ledger.h Core20Maintenance.h Core20Population.h Core20Types.h)
+list(APPEND files
+    Core20Activity.h Core20Ancestry.h Core20Atmosphere.h Core20Bridge.h
+    Core20Checkpoint.h Core20Chemistry.h Core20Compute.h Core20Coupling.h
+    Core20Evidence.h Core20Flows.h Core20Forcing.h Core20Inheritance.h
+    Core20Integration.h Core20Interior.h Core20Ledger.h Core20Maintenance.h
+    Core20Metrics.h Core20Ocean.h Core20Population.h Core20Report.h
+    Core20Selection.h Core20Transport.h Core20Types.h)
+list(APPEND files atmospheric/ColumnTypes.h atmospheric/Longwave.h atmospheric/Shortwave.h atmospheric/Column.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
-add_custom_command(OUTPUT ${staged_files}
+set(package_stamp "${CMAKE_BINARY_DIR}/packaged.stamp")
+set(mirror "${CMAKE_CURRENT_SOURCE_DIR}/research/core20-integration/Mirror.cmake")
+add_custom_command(OUTPUT "${package_stamp}" BYPRODUCTS ${staged_files}
   COMMAND ${CMAKE_COMMAND} -E make_directory "${project_dir}/plugins/genesis"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src" "${project_dir}/plugins/genesis/src"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" "${project_dir}/plugins/genesis"
   COMMAND pack "${AIVERSE_ROOT}" "${project_dir}" "${stage}"
-  DEPENDS pack ${files} plugin.json VERBATIM)
-add_custom_target(package_genesis DEPENDS ${staged_files})
+  COMMAND ${CMAKE_COMMAND} "-DFROM=${stage}/macos/plugins/genesis/src" "-DTO=${staged_src}" -P "${mirror}"
+  COMMAND ${CMAKE_COMMAND} -E touch "${package_stamp}"
+  DEPENDS pack ${files} plugin.json "${mirror}" VERBATIM)
+add_custom_target(package_genesis DEPENDS "${package_stamp}")
 foreach(mode IN ITEMS 0 1)
   add_library(genesis_package${mode} OBJECT ${staged_files})
   add_dependencies(genesis_package${mode} package_genesis)
@@ -68,6 +79,9 @@ foreach(mode IN ITEMS 0 1)
   add_test(NAME plugin_${mode} COMMAND check${mode})
   add_executable(core20_${mode} research/core20-integration/driver.cpp)
   target_link_libraries(core20_${mode} PRIVATE genesis_package${mode})
-  add_dependencies(check${mode} core20_${mode})
+  add_executable(boundaries_${mode} research/core20-integration/boundaries.cpp)
+  target_link_libraries(boundaries_${mode} PRIVATE genesis_package${mode})
+  add_dependencies(check${mode} core20_${mode} boundaries_${mode})
+  add_test(NAME boundaries_${mode} COMMAND boundaries_${mode})
   add_test(NAME core20_${mode} COMMAND core20_${mode})
 endforeach()

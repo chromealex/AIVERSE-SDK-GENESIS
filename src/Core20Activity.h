@@ -100,7 +100,7 @@ inline Decision explain(const State& s, const Offer& offer, const Node& n, I chi
             }
         }
     }
-    if (peer < 0 && n.energy_J >= 25) {
+    if (peer < 0 && (n.energy_J >= 25 || (offer.light_J == 0 && offer.chemical_J == 0))) {
         for (const auto& lot : s.lots) {
             if (lot.pool == "free" && earlier(lot.id, free)) free = lot.id;
             if (lot.pool == "waste" && earlier(lot.id, waste)) waste = lot.id;

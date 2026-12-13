@@ -1,0 +1,800 @@
+{
+  "input": {
+    "A": {
+      "alkalinityMicroEqL": 2000,
+      "carbonMmol": 200000
+    },
+    "B": {
+      "alkalinityMicroEqL": 1000,
+      "carbonMmol": 100000
+    },
+    "exchangeL": 10000,
+    "medium": "dilute_liquid",
+    "pressurePa": 101325,
+    "salinityMilliGKg": 0,
+    "schema": "MOL1/1",
+    "step_s": 900,
+    "temperatureMilliK": 298150,
+    "volumeL": 100000,
+    "windows": 16
+  },
+  "reason": null,
+  "schema": "MOL1/1",
+  "status": "ok",
+  "steps": [
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "200000000/1",
+        "alkalinityMicroEqL": 2000,
+        "bicarbonateMmol": 195970,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 200000,
+        "carbonMmolExact": "200000/1",
+        "carbonateMmol": 1911,
+        "co2Mmol": 2119,
+        "formsErrorMmol": 0,
+        "phMilli": 8318,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "100000000/1",
+        "alkalinityMicroEqL": 1000,
+        "bicarbonateMmol": 97978,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 100000,
+        "carbonMmolExact": "100000/1",
+        "carbonateMmol": 911,
+        "co2Mmol": 1111,
+        "formsErrorMmol": 0,
+        "phMilli": 8298,
+        "residualNano": 0
+      },
+      "aToB": null,
+      "bToA": null,
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 0,
+      "time_s": 0
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "190000000/1",
+        "alkalinityMicroEqL": 1900,
+        "bicarbonateMmol": 186171,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 190000,
+        "carbonMmolExact": "190000/1",
+        "carbonateMmol": 1810,
+        "co2Mmol": 2019,
+        "formsErrorMmol": 0,
+        "phMilli": 8317,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "110000000/1",
+        "alkalinityMicroEqL": 1100,
+        "bicarbonateMmol": 107777,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 110000,
+        "carbonMmolExact": "110000/1",
+        "carbonateMmol": 1011,
+        "co2Mmol": 1212,
+        "formsErrorMmol": 0,
+        "phMilli": 8301,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "20000000/1",
+        "carbonMmolExact": "20000/1",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "10000000/1",
+        "carbonMmolExact": "10000/1",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 1,
+      "time_s": 900
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "182000000/1",
+        "alkalinityMicroEqL": 1820,
+        "bicarbonateMmol": 178332,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 182000,
+        "carbonMmolExact": "182000/1",
+        "carbonateMmol": 1730,
+        "co2Mmol": 1938,
+        "formsErrorMmol": 0,
+        "phMilli": 8316,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "118000000/1",
+        "alkalinityMicroEqL": 1180,
+        "bicarbonateMmol": 115617,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 118000,
+        "carbonMmolExact": "118000/1",
+        "carbonateMmol": 1090,
+        "co2Mmol": 1293,
+        "formsErrorMmol": 0,
+        "phMilli": 8304,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "19000000/1",
+        "carbonMmolExact": "19000/1",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "11000000/1",
+        "carbonMmolExact": "11000/1",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 2,
+      "time_s": 1800
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "175600000/1",
+        "alkalinityMicroEqL": 1756,
+        "bicarbonateMmol": 172060,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 175600,
+        "carbonMmolExact": "175600/1",
+        "carbonateMmol": 1666,
+        "co2Mmol": 1874,
+        "formsErrorMmol": 0,
+        "phMilli": 8315,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "alkalinityMicroEqExact": "124400000/1",
+        "alkalinityMicroEqL": 1244,
+        "bicarbonateMmol": 121889,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 124400,
+        "carbonMmolExact": "124400/1",
+        "carbonateMmol": 1154,
+        "co2Mmol": 1357,
+        "formsErrorMmol": 0,
+        "phMilli": 8305,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "18200000/1",
+        "carbonMmolExact": "18200/1",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "11800000/1",
+        "carbonMmolExact": "11800/1",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 3,
+      "time_s": 2700
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "20000/1",
+        "alkalinityMicroEqExact": "170480000/1",
+        "alkalinityMicroEqL": 1705,
+        "bicarbonateMmol": 167044,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 170480,
+        "carbonMmolExact": "170480/1",
+        "carbonateMmol": 1624,
+        "co2Mmol": 1812,
+        "formsErrorMmol": 0,
+        "phMilli": 8317,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-20000/1",
+        "alkalinityMicroEqExact": "129520000/1",
+        "alkalinityMicroEqL": 1295,
+        "bicarbonateMmol": 126904,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 129520,
+        "carbonMmolExact": "129520/1",
+        "carbonateMmol": 1197,
+        "co2Mmol": 1419,
+        "formsErrorMmol": 0,
+        "phMilli": 8304,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "17560000/1",
+        "carbonMmolExact": "17560/1",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "12440000/1",
+        "carbonMmolExact": "12440/1",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 4,
+      "time_s": 3600
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "16000/1",
+        "alkalinityMicroEqExact": "166384000/1",
+        "alkalinityMicroEqL": 1664,
+        "bicarbonateMmol": 163030,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 166384,
+        "carbonMmolExact": "166384/1",
+        "carbonateMmol": 1581,
+        "co2Mmol": 1773,
+        "formsErrorMmol": 0,
+        "phMilli": 8316,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-16000/1",
+        "alkalinityMicroEqExact": "133616000/1",
+        "alkalinityMicroEqL": 1336,
+        "bicarbonateMmol": 130919,
+        "carbonErrorMmolExact": "0/1",
+        "carbonMmol": 133616,
+        "carbonMmolExact": "133616/1",
+        "carbonateMmol": 1239,
+        "co2Mmol": 1458,
+        "formsErrorMmol": 0,
+        "phMilli": 8305,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "17048000/1",
+        "carbonMmolExact": "17048/1",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "12952000/1",
+        "carbonMmolExact": "12952/1",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 5,
+      "time_s": 4500
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "-7200/1",
+        "alkalinityMicroEqExact": "163107200/1",
+        "alkalinityMicroEqL": 1631,
+        "bicarbonateMmol": 159818,
+        "carbonErrorMmolExact": "-1/5",
+        "carbonMmol": 163107,
+        "carbonMmolExact": "815536/5",
+        "carbonateMmol": 1538,
+        "co2Mmol": 1751,
+        "formsErrorMmol": 0,
+        "phMilli": 8312,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "7200/1",
+        "alkalinityMicroEqExact": "136892800/1",
+        "alkalinityMicroEqL": 1369,
+        "bicarbonateMmol": 134131,
+        "carbonErrorMmolExact": "1/5",
+        "carbonMmol": 136893,
+        "carbonMmolExact": "684464/5",
+        "carbonateMmol": 1282,
+        "co2Mmol": 1480,
+        "formsErrorMmol": 0,
+        "phMilli": 8309,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "16638400/1",
+        "carbonMmolExact": "83192/5",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "13361600/1",
+        "carbonMmolExact": "66808/5",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 6,
+      "time_s": 5400
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "14240/1",
+        "alkalinityMicroEqExact": "160485760/1",
+        "alkalinityMicroEqL": 1605,
+        "bicarbonateMmol": 157251,
+        "carbonErrorMmolExact": "6/25",
+        "carbonMmol": 160486,
+        "carbonMmolExact": "4012144/25",
+        "carbonateMmol": 1521,
+        "co2Mmol": 1714,
+        "formsErrorMmol": 0,
+        "phMilli": 8315,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-14240/1",
+        "alkalinityMicroEqExact": "139514240/1",
+        "alkalinityMicroEqL": 1395,
+        "bicarbonateMmol": 136698,
+        "carbonErrorMmolExact": "-6/25",
+        "carbonMmol": 139514,
+        "carbonMmolExact": "3487856/25",
+        "carbonateMmol": 1299,
+        "co2Mmol": 1517,
+        "formsErrorMmol": 0,
+        "phMilli": 8307,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "16310720/1",
+        "carbonMmolExact": "407768/25",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "13689280/1",
+        "carbonMmolExact": "342232/25",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 7,
+      "time_s": 6300
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "11392/1",
+        "alkalinityMicroEqExact": "158388608/1",
+        "alkalinityMicroEqL": 1584,
+        "bicarbonateMmol": 155195,
+        "carbonErrorMmolExact": "49/125",
+        "carbonMmol": 158389,
+        "carbonMmolExact": "19798576/125",
+        "carbonateMmol": 1499,
+        "co2Mmol": 1695,
+        "formsErrorMmol": 0,
+        "phMilli": 8314,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-11392/1",
+        "alkalinityMicroEqExact": "141611392/1",
+        "alkalinityMicroEqL": 1416,
+        "bicarbonateMmol": 138754,
+        "carbonErrorMmolExact": "-49/125",
+        "carbonMmol": 141611,
+        "carbonMmolExact": "17701424/125",
+        "carbonateMmol": 1321,
+        "co2Mmol": 1536,
+        "formsErrorMmol": 0,
+        "phMilli": 8308,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "16048576/1",
+        "carbonMmolExact": "2006072/125",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "13951424/1",
+        "carbonMmolExact": "1743928/125",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 8,
+      "time_s": 7200
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "-54432/5",
+        "alkalinityMicroEqExact": "783554432/5",
+        "alkalinityMicroEqL": 1567,
+        "bicarbonateMmol": 153550,
+        "carbonErrorMmolExact": "71/625",
+        "carbonMmol": 156711,
+        "carbonMmolExact": "97944304/625",
+        "carbonateMmol": 1472,
+        "co2Mmol": 1689,
+        "formsErrorMmol": 0,
+        "phMilli": 8311,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "54432/5",
+        "alkalinityMicroEqExact": "716445568/5",
+        "alkalinityMicroEqL": 1433,
+        "bicarbonateMmol": 140399,
+        "carbonErrorMmolExact": "-71/625",
+        "carbonMmol": 143289,
+        "carbonMmolExact": "89555696/625",
+        "carbonateMmol": 1348,
+        "co2Mmol": 1542,
+        "formsErrorMmol": 0,
+        "phMilli": 8311,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "79194304/5",
+        "carbonMmolExact": "9899288/625",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "70805696/5",
+        "carbonMmolExact": "8850712/625",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 9,
+      "time_s": 8100
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "782272/25",
+        "alkalinityMicroEqExact": "3884217728/25",
+        "alkalinityMicroEqL": 1554,
+        "bicarbonateMmol": 152238,
+        "carbonErrorMmolExact": "909/3125",
+        "carbonMmol": 155369,
+        "carbonMmolExact": "485527216/3125",
+        "carbonateMmol": 1477,
+        "co2Mmol": 1654,
+        "formsErrorMmol": 0,
+        "phMilli": 8316,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-782272/25",
+        "alkalinityMicroEqExact": "3615782272/25",
+        "alkalinityMicroEqL": 1446,
+        "bicarbonateMmol": 141711,
+        "carbonErrorMmolExact": "-909/3125",
+        "carbonMmol": 144631,
+        "carbonMmolExact": "451972784/3125",
+        "carbonateMmol": 1343,
+        "co2Mmol": 1577,
+        "formsErrorMmol": 0,
+        "phMilli": 8306,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "391777216/25",
+        "carbonMmolExact": "48972152/3125",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "358222784/25",
+        "carbonMmolExact": "44777848/3125",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 10,
+      "time_s": 9000
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "629088/125",
+        "alkalinityMicroEqExact": "19286870912/125",
+        "alkalinityMicroEqL": 1543,
+        "bicarbonateMmol": 151184,
+        "carbonErrorMmolExact": "511/15625",
+        "carbonMmol": 154295,
+        "carbonMmolExact": "2410858864/15625",
+        "carbonateMmol": 1455,
+        "co2Mmol": 1656,
+        "formsErrorMmol": 0,
+        "phMilli": 8312,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-629088/125",
+        "alkalinityMicroEqExact": "18213129088/125",
+        "alkalinityMicroEqL": 1457,
+        "bicarbonateMmol": 142765,
+        "carbonErrorMmolExact": "-511/15625",
+        "carbonMmol": 145705,
+        "carbonMmolExact": "2276641136/15625",
+        "carbonateMmol": 1365,
+        "co2Mmol": 1575,
+        "formsErrorMmol": 0,
+        "phMilli": 8309,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "1942108864/125",
+        "carbonMmolExact": "242763608/15625",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "1807891136/125",
+        "carbonMmolExact": "225986392/15625",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 11,
+      "time_s": 9900
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "-22483648/625",
+        "alkalinityMicroEqExact": "95897483648/625",
+        "alkalinityMicroEqL": 1534,
+        "bicarbonateMmol": 150339,
+        "carbonErrorMmolExact": "2044/78125",
+        "carbonMmol": 153436,
+        "carbonMmolExact": "11987185456/78125",
+        "carbonateMmol": 1429,
+        "co2Mmol": 1668,
+        "formsErrorMmol": 0,
+        "phMilli": 8307,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "22483648/625",
+        "alkalinityMicroEqExact": "91602516352/625",
+        "alkalinityMicroEqL": 1466,
+        "bicarbonateMmol": 143610,
+        "carbonErrorMmolExact": "-2044/78125",
+        "carbonMmol": 146564,
+        "carbonMmolExact": "11450314544/78125",
+        "carbonateMmol": 1391,
+        "co2Mmol": 1563,
+        "formsErrorMmol": 0,
+        "phMilli": 8315,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "9643435456/625",
+        "carbonMmolExact": "1205429432/78125",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "9106564544/625",
+        "carbonMmolExact": "1138320568/78125",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 12,
+      "time_s": 10800
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "-152434592/3125",
+        "alkalinityMicroEqExact": "477339934592/3125",
+        "alkalinityMicroEqL": 1527,
+        "bicarbonateMmol": 149665,
+        "carbonErrorMmolExact": "86301/390625",
+        "carbonMmol": 152749,
+        "carbonMmolExact": "59667491824/390625",
+        "carbonateMmol": 1416,
+        "co2Mmol": 1668,
+        "formsErrorMmol": 0,
+        "phMilli": 8305,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "152434592/3125",
+        "alkalinityMicroEqExact": "460160065408/3125",
+        "alkalinityMicroEqL": 1473,
+        "bicarbonateMmol": 144284,
+        "carbonErrorMmolExact": "-86301/390625",
+        "carbonMmol": 147251,
+        "carbonMmolExact": "57520008176/390625",
+        "carbonateMmol": 1404,
+        "co2Mmol": 1563,
+        "formsErrorMmol": 0,
+        "phMilli": 8317,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "47948741824/3125",
+        "carbonMmolExact": "5993592728/390625",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "45801258176/3125",
+        "carbonMmolExact": "5725157272/390625",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 13,
+      "time_s": 11700
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "15261632/15625",
+        "alkalinityMicroEqExact": "2378109738368/15625",
+        "alkalinityMicroEqL": 1522,
+        "bicarbonateMmol": 149130,
+        "carbonErrorMmolExact": "-45421/1953125",
+        "carbonMmol": 152199,
+        "carbonMmolExact": "297263717296/1953125",
+        "carbonateMmol": 1432,
+        "co2Mmol": 1637,
+        "formsErrorMmol": 0,
+        "phMilli": 8311,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-15261632/15625",
+        "alkalinityMicroEqExact": "2309390261632/15625",
+        "alkalinityMicroEqL": 1478,
+        "bicarbonateMmol": 144820,
+        "carbonErrorMmolExact": "45421/1953125",
+        "carbonMmol": 147801,
+        "carbonMmolExact": "288673782704/1953125",
+        "carbonateMmol": 1387,
+        "co2Mmol": 1594,
+        "formsErrorMmol": 0,
+        "phMilli": 8310,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "238669967296/15625",
+        "carbonMmolExact": "29833745912/1953125",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "230080032704/15625",
+        "carbonMmolExact": "28760004088/1953125",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 14,
+      "time_s": 12600
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "3186046528/78125",
+        "alkalinityMicroEqExact": "11856188953472/78125",
+        "alkalinityMicroEqL": 1518,
+        "bicarbonateMmol": 148700,
+        "carbonErrorMmolExact": "-2134809/9765625",
+        "carbonMmol": 151759,
+        "carbonMmolExact": "1482023619184/9765625",
+        "carbonateMmol": 1446,
+        "co2Mmol": 1613,
+        "formsErrorMmol": 0,
+        "phMilli": 8317,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "-3186046528/78125",
+        "alkalinityMicroEqExact": "11581311046528/78125",
+        "alkalinityMicroEqL": 1482,
+        "bicarbonateMmol": 145248,
+        "carbonErrorMmolExact": "2134809/9765625",
+        "carbonMmol": 148241,
+        "carbonMmolExact": "1447663880816/9765625",
+        "carbonateMmol": 1375,
+        "co2Mmol": 1618,
+        "formsErrorMmol": 0,
+        "phMilli": 8305,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "1189054869184/78125",
+        "carbonMmolExact": "148631858648/9765625",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "1154695130816/78125",
+        "carbonMmolExact": "144336891352/9765625",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 15,
+      "time_s": 13500
+    },
+    {
+      "A": {
+        "alkalinityErrorMicroEqExact": "-2880813888/390625",
+        "alkalinityMicroEqExact": "59143505813888/390625",
+        "alkalinityMicroEqL": 1514,
+        "bicarbonateMmol": 148353,
+        "carbonErrorMmolExact": "-18304861/48828125",
+        "carbonMmol": 151407,
+        "carbonMmolExact": "7392938226736/48828125",
+        "carbonateMmol": 1421,
+        "co2Mmol": 1633,
+        "formsErrorMmol": 0,
+        "phMilli": 8310,
+        "residualNano": 0
+      },
+      "B": {
+        "alkalinityErrorMicroEqExact": "2880813888/390625",
+        "alkalinityMicroEqExact": "58043994186112/390625",
+        "alkalinityMicroEqL": 1486,
+        "bicarbonateMmol": 145596,
+        "carbonErrorMmolExact": "18304861/48828125",
+        "carbonMmol": 148593,
+        "carbonMmolExact": "7255499273264/48828125",
+        "carbonateMmol": 1399,
+        "co2Mmol": 1598,
+        "formsErrorMmol": 0,
+        "phMilli": 8312,
+        "residualNano": 0
+      },
+      "aToB": {
+        "alkalinityMicroEqExact": "5928094476736/390625",
+        "carbonMmolExact": "741011809592/48828125",
+        "volumeL": 10000
+      },
+      "bToA": {
+        "alkalinityMicroEqExact": "5790655523264/390625",
+        "carbonMmolExact": "723831940408/48828125",
+        "volumeL": 10000
+      },
+      "balance": {
+        "alkalinityErrorMicroEqExact": "0/1",
+        "carbonErrorMmolExact": "0/1"
+      },
+      "index": 16,
+      "time_s": 14400
+    }
+  ]
+}
