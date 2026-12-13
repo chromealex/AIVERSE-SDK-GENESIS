@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Morphospace 1.0 · Procedural body plans and rigged GLB export](docs/morphospace-contract.md)**
+
 **[Earth benchmarks and chemical elements](docs/earth.md)** · **[Planetary evolution and Earth controls](docs/planet-history.md)**
 
 **[Planet and life evolving together · zero initial O₂](docs/coevolution.md)**

@@ -1,3 +1,4 @@
+#include "Morphospace.h"
 #include "ScienceReply.h"
 #include "Fauna.h"
 #include "Coevolution.h"
@@ -471,8 +472,9 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="init" || method=="lifecycle") return reply.ok();
         const bool diagnostic=method=="oceanAlkalinity" || method=="seaIceBrine" || method=="coldAlkalinity" || method=="openWaterCO2" ||
                               method=="atmosphericColumn" || method=="marineAlkalinity" || method=="earthSeason";
-        if (!diagnostic && method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses" && method!="earthOcean" && method!="earthCoupled" && method!="earthColdOcean" && method!="earthOceanBalance") return reply.fail("Unknown GENESIS method");
+        if (method!="morphospace" && !diagnostic && method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses" && method!="earthOcean" && method!="earthCoupled" && method!="earthColdOcean" && method!="earthOceanBalance") return reply.fail("Unknown GENESIS method");
         try {
+            if (method=="morphospace") return reply.ok(morphospace::reply(args));
             if (diagnostic) return reply.ok(science::reply(method,args));
             if (method=="earthOceanBalance") return reply.ok(earthOceanBalanceReply(args));
             if (method=="earthColdOcean") return reply.ok(earthColdOceanReply(args));

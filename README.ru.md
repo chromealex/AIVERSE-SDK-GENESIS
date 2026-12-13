@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Morphospace 1.0 · Процедурные планы тела и экспорт GLB со скелетом](docs/morphospace-contract.md)**
+
 **[Проверка модели на Земле и таблица элементов](docs/earth.md)** · **[Эволюция планеты и контрольные опыты на Земле](docs/planet-history.md)**
 
 **[Совместная эволюция планеты и жизни · старт без O₂](docs/coevolution.md)**

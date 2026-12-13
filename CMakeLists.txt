@@ -34,7 +34,7 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
+set(files Morphospace.h Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h
     Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h
     Solvents.cpp Solvents.h Redox.cpp Redox.h Biochemistry.cpp Biochemistry.h Intelligence.cpp Intelligence.h Learning.cpp EarthReply.cpp Elements.cpp Elements.h ElementData.h ElementProperties.h
@@ -58,9 +58,47 @@ add_custom_command(OUTPUT ${staged_files}
   DEPENDS pack ${files} plugin.json VERBATIM)
 add_custom_target(package_genesis DEPENDS ${staged_files})
 foreach(mode IN ITEMS 0 1)
-  add_executable(check${mode} tests/Check.cpp ${staged_files})
-  add_dependencies(check${mode} package_genesis)
-  target_include_directories(check${mode} PRIVATE "${staged_src}")
-  target_link_libraries(check${mode} PRIVATE host${mode})
+  add_library(genesis_package${mode} OBJECT ${staged_files})
+  add_dependencies(genesis_package${mode} package_genesis)
+  target_include_directories(genesis_package${mode} PUBLIC "${staged_src}")
+  target_link_libraries(genesis_package${mode} PUBLIC host${mode})
+  add_executable(check${mode} tests/Check.cpp)
+  target_link_libraries(check${mode} PRIVATE genesis_package${mode})
+  add_executable(morphospace_${mode} research/morphospace10-integration/driver.cpp)
+  target_link_libraries(morphospace_${mode} PRIVATE genesis_package${mode})
+  add_dependencies(check${mode} morphospace_${mode})
   add_test(NAME plugin_${mode} COMMAND check${mode})
+  add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
 endforeach()
+
+# The Python authoring layer consumes the exact native plugin snapshots.
+# Keep the headless package runnable from an empty working directory.
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+set(morph_root "${CMAKE_BINARY_DIR}/authoring")
+file(GLOB_RECURSE morph_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}"
+    "morphospace/*.py" "morphospace/*.json")
+foreach(file IN LISTS morph_files)
+  configure_file("${CMAKE_SOURCE_DIR}/${file}" "${morph_root}/${file}" COPYONLY)
+endforeach()
+foreach(file IN ITEMS tests/morphospace_replay.py tests/morphospace_geometry.py
+                       research/morphospace10-integration/packaged.py)
+  configure_file("${CMAKE_SOURCE_DIR}/${file}" "${morph_root}/${file}" COPYONLY)
+endforeach()
+foreach(mode IN ITEMS 0 1)
+  add_test(NAME morphospace_${mode}
+    COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+      "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
+      "${Python3_EXECUTABLE}" -B research/morphospace10-integration/packaged.py ${mode})
+  set_tests_properties(morphospace_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
+endforeach()
+option(GENESIS_MORPH_FULL_REPLAY "Replay every transition in four independent processes" OFF)
+set(morph_limit --references-only)
+if(GENESIS_MORPH_FULL_REPLAY)
+  set(morph_limit "")
+endif()
+add_test(NAME morphospace_replay
+  COMMAND "${Python3_EXECUTABLE}" -B tests/morphospace_replay.py
+    --native "$<TARGET_FILE_DIR:morphospace_0>" ${morph_limit}
+    --report "${CMAKE_BINARY_DIR}/morphospace-replay.json")
+set_tests_properties(morphospace_replay PROPERTIES WORKING_DIRECTORY "${morph_root}"
+                     RUN_SERIAL TRUE TIMEOUT 14400)

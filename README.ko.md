@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Morphospace 1.0 · 절차적 신체 구조와 골격이 포함된 GLB 내보내기](docs/morphospace-contract.md)**
+
 **[지구 환경에서의 모델 검증과 화학 원소](docs/earth.md)** · **[행성의 진화와 지구 대조 실험](docs/planet-history.md)**
 
 **[행성과 생명의 공진화 · 초기 O₂ 없음](docs/coevolution.md)**
