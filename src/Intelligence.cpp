@@ -45,6 +45,13 @@ void validate(const EarthInputs& x) {
         ((y.inheritance || y.development) && (!y.transitions || !y.multicellularity)) ||
         (y.feedingPermille && (!y.development || !y.regionalLife)))
         throw std::invalid_argument("Expected transition inputs and regional consumers with development");
+    for (int v:{y.organicBurialPermille,y.assimilationPermille,y.respirationVariationPermille,y.earlyH2Permille,y.lateH2Permille})
+        if (v<0 || v>1000) throw std::invalid_argument("Invalid carbon or respiration rate");
+    for (int v:{y.volcanicCO2Mmol,y.volcanicH2Mmol})
+        if (v<0 || v>100000 || (v && !y.enabled)) throw std::invalid_argument("Invalid volcanic reserve");
+    if (y.biomass<0 || y.biomass>1 || y.respirationEvolution<0 || y.respirationEvolution>1 ||
+        (y.biomass && (!y.regionalLife || !x.geology.cycles)) || (y.respirationEvolution && !y.biomass))
+        throw std::invalid_argument("Respiration needs biomass and biomass needs regional life and cycles");
     const auto& g=x.geology;
     if (x.history.enabled && (!g.enabled || x.history.iceFeedbackPermille<0 ||
                               x.history.iceFeedbackPermille>1000))
@@ -128,8 +135,8 @@ void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int 
         next.heatMilliK+=natural->heatMilliK;
         next.dimmingPermille=std::min(1000,next.dimmingPermille+natural->dimmingPermille);
         next.addedPMmol+=natural->phosphorusMmol;
-        next.addedCO2Mmol+=natural->co2Mmol+history->gases.releasedCO2Mmol;
-        next.addedH2Mmol+=natural->h2Mmol+history->gases.releasedH2Mmol;
+        next.addedCO2Mmol+=natural->co2Mmol+history->gases.releasedCO2Mmol+history->volcanic.co2Mmol;
+        next.addedH2Mmol+=natural->h2Mmol+history->gases.releasedH2Mmol+history->volcanic.h2Mmol;
     }
     next.lightPermille=e.input.lightPermille*(1000-next.dimmingPermille)/1000;
     next.totalPMmol=e.effects.totalPMmol+next.addedPMmol;
@@ -191,6 +198,7 @@ void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Bioche
         capacity=std::min(capacity,m.supportPermille);
         if (y.inheritance || y.development) {
             h->selectionEnergy=std::max(basal,aerobic);
+            if (y.biomass) h->selectionEnergy=std::min(h->selectionEnergy,h->biomass.supportPermille);
             // Normalize an observed 5% loss per geological step to full selection.
             h->selectionPressure=std::min(1000,20*b.web.pressurePermille);
             if (y.development) {
@@ -301,6 +309,15 @@ EarthInputs complexEarth() {
     return x;
 }
 
+EarthInputs carbonEarth() {
+    auto x=complexEarth();
+    auto& y=x.history;
+    y.biomass=y.respirationEvolution=1;
+    y.volcanicCO2Mmol=50000;
+    y.volcanicH2Mmol=30000;
+    return x;
+}
+
 // GPU-TWIN: exempt — initializes one scenario and reserves its scheduled imports.
 static PlanetHistory beginHistory(const EarthInputs& x) {
     PlanetHistory h{};
@@ -332,6 +349,11 @@ static PlanetHistory beginHistory(const EarthInputs& x) {
         if (c<0 || hydrogen<0)
             throw std::invalid_argument("Gas stocks and scheduled imports exceed chemical limits");
     }
+    c-=y.volcanicCO2Mmol;
+    hydrogen-=y.volcanicH2Mmol;
+    if (c<0 || hydrogen<0)
+        throw std::invalid_argument("Volcanic reserve exceeds available import capacity");
+    h.volcanic=startVolcanicFlux(y.volcanicCO2Mmol,y.volcanicH2Mmol,y.earlyH2Permille,y.lateH2Permille);
     d.phosphorusLimitMmol=x.geology.cycles ? std::min(p,100000) : 0;
     d.co2LimitMmol=std::min(c,100000);
     d.h2LimitMmol=std::min(hydrogen,100000);
@@ -472,6 +494,7 @@ Entity foundEarth(World& world,const EarthInputs& input) {
     PlanetHistory planet{};
     if (input.history.enabled) {
         planet=beginHistory(settings);
+        if (input.history.biomass) planet.biomass.detritusMmol=box.carbon;
         initial=history_detail::climate(planet,input.temperatureC,box.carbonDioxide,0,
                     input.stressPermille,input.geology.weatheringPermille,excess,0);
     }
@@ -527,6 +550,10 @@ void advanceEarth(World& world,Entity id) {
         if (x.history.outgasPermille)
             advanceStellar(h->star,tick,h->interior.magneticPermille,h->gases,h->interior.volcanismPermille);
         else advanceStellar(h->star,tick,h->interior.magneticPermille);
+        const auto& y=x.history;
+        if (y.volcanicCO2Mmol || y.volcanicH2Mmol)
+            advanceVolcanicFlux(h->volcanic,tick,h->interior.volcanismPermille,
+                y.volcanicCO2Mmol,y.volcanicH2Mmol,y.earlyH2Permille,y.lateH2Permille);
         advanceDisturbances(h->events,tick,h->interior.volcanismPermille);
     }
     if (x.geology.pulseCount || h)
@@ -569,10 +596,18 @@ void advanceEarth(World& world,Entity id) {
     const int moisture=e.liquid[0];
     const auto& remaining=geo.enabled ? world.get<ElementCycle>(id).mobile : e.partition.residual;
     const auto metals=cofactors(remaining[elementIndex("Mg")],remaining[elementIndex("Fe")]);
-    const int respiration=moisture ? std::min(1000,bio.photoActivity/3+c.support)*metals.aerobic/1000 : 0;
+    int respiration=moisture ? std::min(1000,bio.photoActivity/3+c.support)*metals.aerobic/1000 : 0;
+    const auto& y=x.history;
+    const int detritus=y.biomass ? h->biomass.detritusMmol : -1;
+    if (y.respirationEvolution)
+        respiration=respiration*h->breathing.demandPermille/1000;
+    if (y.biomass) {
+        h->oxidationRequestPermille=respiration;
+        h->aerobicCofactorPermille=metals.aerobic;
+    }
     const bool wet=e.liquid[0] || (x.alternatives && (e.liquid[1] || e.liquid[2]));
     advanceRedox(box,e.effects.lightPermille,moisture ? bio.photoActivity : 0,respiration,
-                 tick,x.photoCapacity,wet ? x.chemicalCapacity : 0);
+                 tick,x.photoCapacity,wet ? x.chemicalCapacity : 0,detritus);
     int phosphorus=e.partition.phosphorus;
     if (geo.enabled) {
         auto& sinks=world.get<OxygenSinks>(id);
@@ -587,7 +622,8 @@ void advanceEarth(World& world,Entity id) {
             const int heat=h ? h->turnoverPermille : (x.interiorPermille+2*(e.heatMilliK/270))/3;
             advanceGeochemistry(cycle,box,moisture,heat,std::min(1000,activity),
                                  h ? h->weatheringPermille : geo.weatheringPermille,geo.burialPermille,geo.recyclingPermille,
-                                 regional ? h->wetLandPermille : -1);
+                                 regional ? h->wetLandPermille : -1,
+                                 y.biomass ? detritus-box.oxidized : -1,y.organicBurialPermille);
             phosphorus=cycle.phosphorusPermille;
         }
         if (x.history.spatialChemistry)
@@ -615,8 +651,12 @@ void advanceEarth(World& world,Entity id) {
         auto sites=habitats(*h,x.inventory,activity);
         if (x.history.spatialChemistry)
             for (int k=0;k<64;++k) sites.cells[k].phosphorusPermille=h->phosphorus.phosphorusPermille[k];
-        advanceRegionalLife(bio,env,tick,sites,x.history.migrationPermille,x.history.feedingPermille,
-                            h->development.herbivorePermille,h->development.predatorPermille,
+        // Only previously sustained functions can support a new feeding step.
+        int support=y.biomass ? h->biomass.supportPermille : 1000;
+        if (y.respirationEvolution) support=std::min(support,h->breathing.supportPermille);
+        advanceRegionalLife(bio,env,tick,sites,y.migrationPermille,y.feedingPermille,
+                            std::min(support,h->development.herbivorePermille),
+                            std::min(support,h->development.predatorPermille),
                             h->traits.defensePermille);
         if (x.history.geneticIsolation) {
             std::array<int,64> count{},temperature{};
@@ -632,6 +672,27 @@ void advanceEarth(World& world,Entity id) {
         std::array<int,4> populations{};
         for (int i=0;i<4;++i) populations[i]=bioCount(bio,i);
         observeCrises(h->crises,populations,tick,bio.web.herbivores,bio.web.predators);
+    }
+    if (y.biomass) {
+        const auto& g=world.get<Geochemistry>(id);
+        const std::array<int,6> counts{bioCount(bio,0),bioCount(bio,1),bioCount(bio,2),bioCount(bio,3),
+                                       bio.web.herbivores,bio.web.predators};
+        auto& m=h->biomass;
+        advanceBiomass(m,tick,box.carbon,box.fixed,box.oxidized,g.buriedCMmol,g.returnedCMmol,
+                       counts,bio.web,y.assimilationPermille);
+        // Mature phototrophs use their filled carbon quota. Unfilled
+        // capacity can initiate fixation only in proportion to assimilation.
+        // This is a ceiling on the next step, never a carbon deposit.
+        h->photoPotentialPermille=bio.photoActivity;
+        const int room=biomass_detail::quota*counts[0]-m.livingMmol[0];
+        const int active=m.livingMmol[0]+int(std::int64_t(room)*y.assimilationPermille/1000);
+        bio.photoActivity=std::min(bio.photoActivity,active/biomass_detail::quota);
+        int living=0;
+        for (int n:m.livingMmol) living+=n;
+        if (living+m.detritusMmol!=box.carbon) throw std::logic_error("Biomass partition imbalance");
+        if (y.respirationEvolution)
+            advanceRespiration(h->breathing,tick,living ? counts[0]+counts[1] : 0,box.oxygenPpm,
+                               pressurePa,m.detritusMmol,box.anaerobicJ,box.aerobicJ,y.respirationVariationPermille);
     }
     consumers(c,e,box,bio,pressurePa,h,env.chemical);
     if (!conserved(e.partition,box)) throw std::logic_error("Element budget did not close");

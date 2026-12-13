@@ -56,12 +56,15 @@ Redox startRedox(int initialOxygenPpm,int carbonDioxide,int hydrogen,int carbon,
 
 // GPU-TWIN: exempt — three scalar transactions in one offline reference box.
 void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPermille,
-                  int tick,int photoCapacity,int chemicalCapacity) {
+                  int tick,int photoCapacity,int chemicalCapacity,int accessibleCarbon) {
     if (tick<1 || tick>maxGenerations || box.tick!=tick-1 ||
         !bounded(lightPermille,1000) || !bounded(photoPermille,1000) ||
         !bounded(aerobicPermille,1000) || !bounded(photoCapacity,10000) || !bounded(chemicalCapacity,10000))
         throw std::invalid_argument("Invalid redox tick, input fraction or capacity");
     check(box);
+    if (accessibleCarbon==-1) accessibleCarbon=box.carbon;
+    if (accessibleCarbon<0 || accessibleCarbon>box.carbon)
+        throw std::invalid_argument("Invalid accessible carbon");
     constexpr std::int64_t maxInput=std::int64_t(maxGenerations)*10000*1000;
     for (auto total:{box.lightTotalJ,box.dissipatedTotalJ,box.workTotalJ})
         if (total<0 || total>maxInput) throw std::invalid_argument("Invalid cumulative energy");
@@ -75,7 +78,7 @@ void advanceRedox(Redox& box,int lightPermille,int photoPermille,int aerobicPerm
     const int available=std::min(total,box.carbonDioxide);
     next.fixed=total ? (available*photo+total/2)/total : 0;
     next.reduced=available-next.fixed;
-    next.oxidized=std::min({box.carbon,box.oxygenPpm,250*aerobicPermille/1000});
+    next.oxidized=std::min({accessibleCarbon,box.oxygenPpm,250*aerobicPermille/1000});
 
     next.oxygenPpm+=next.fixed-next.oxidized;
     next.carbon+=next.fixed-next.oxidized;

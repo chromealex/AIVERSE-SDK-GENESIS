@@ -468,8 +468,9 @@ Value cycleReply(const Request& r) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon") return reply.fail("Unknown GENESIS method");
         try {
+            if (method=="earthCarbon") return reply.ok(earthCarbonReply(args));
             if (method=="earthComplexity") return reply.ok(earthComplexityReply(args));
             if (method=="earthTransitions") return reply.ok(earthTransitionsReply(args));
             if (method=="earthCirculation") return reply.ok(earthCirculationReply(args));

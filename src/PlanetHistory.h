@@ -15,6 +15,9 @@
 #include "Multicellularity.h"
 #include "Inheritance.h"
 #include "Organization.h"
+#include "Biomass.h"
+#include "Respiration.h"
+#include "VolcanicFlux.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -38,6 +41,8 @@ struct HistoryInputs {
     int multicellularity=0, cooperationPermille=1000;
     int inheritance=0, variationPermille=500, development=0;
     int organizationPermille=1000, feedingPermille=0;
+    int organicBurialPermille=300, biomass=0, assimilationPermille=700, respirationEvolution=0, respirationVariationPermille=500;
+    int volcanicCO2Mmol=0, volcanicH2Mmol=0, earlyH2Permille=700, lateH2Permille=100;
     int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
@@ -64,6 +69,10 @@ struct PlanetHistory {
     Multicellularity multicell{};
     Inheritance traits{};
     Organization development{};
+    Biomass biomass{};
+    Respiration breathing{};
+    VolcanicFlux volcanic{};
+    int photoPotentialPermille=0, oxidationRequestPermille=0, aerobicCofactorPermille=0;
     int selectionEnergy=0, selectionPressure=0;
     int wetLandPermille=0;
     int dryMortalityPermille=0, shadeMortalityPermille=0;

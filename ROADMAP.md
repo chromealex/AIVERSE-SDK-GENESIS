@@ -70,3 +70,7 @@
 32. **Inheritance, organisation, food webs and ancient Earth.** Test linked heritable traits, changing cell roles and tissue and organ functions. Couple local feeding and selection through Ecology. Fit oxygenation ages and report withheld checks and seed sensitivity. [Results](docs/complexity.md) include 40 trials and [60 parameter combinations with eight additional histories](docs/ancient-earth.md). Predators appeared in five of sixteen paired trials. The selected parameter set produced one oxygen rise and underestimated modern oxygen.
 
 33. **Independent constraints on oxygen cycling.** Check volcanic reducing fluxes and organic burial against independent time series. Test whether the resulting dynamics recover repeated oxygen drops and modern oxygen without fitting those observations.
+
+34. **Carbon and respiration.** Track living and detrital carbon, couple evolving respiratory phenotypes to actual oxidation and food supply, and vary volcanic fluxes within finite inventories. Compare matched Earth histories and check conservation on every step. [Results](docs/carbon.md) cover 60 runs, including 16 paired histories. The new source lowers final oxygen in all pairs. Repeated drops occur in some histories, far later than the selected Earth chronology.
+
+35. **Primary productivity without light.** Separate chemical energy release from carbon incorporated by primary producers. Test the dark control without atmospheric oxygen, close all carbon and energy balances and quantify sensitivity to the supply of reducing gases.

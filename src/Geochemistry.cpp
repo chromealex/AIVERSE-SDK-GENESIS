@@ -38,9 +38,10 @@ bool phosphorusConserved(const Geochemistry& g) {
 
 // GPU-TWIN: exempt — nine bounded scalar transfers in one offline reference box.
 void advanceGeochemistry(Geochemistry& g,Redox& box,int water,int heat,int activity,
-                         int weathering,int burial,int recycling,int wetLand) {
+                         int weathering,int burial,int recycling,int wetLand,int remainingDetritusMmol,int organicBurialPermille) {
+    if (organicBurialPermille==-1) organicBurialPermille=burial;
     if (wetLand==-1) wetLand=water;
-    for (int v:{water,heat,activity,weathering,burial,recycling,wetLand})
+    for (int v:{water,heat,activity,weathering,burial,recycling,wetLand,organicBurialPermille})
         if (v<0 || v>1000) throw std::invalid_argument("Geochemical index outside 0..1000");
     if (g.tick<0 || g.tick>=maxGenerations || box.tick!=g.tick+1 ||
         box.fixed<0 || box.fixed>10000 || !phosphorusConserved(g))
@@ -75,7 +76,14 @@ void advanceGeochemistry(Geochemistry& g,Redox& box,int water,int heat,int activ
     // must pass through Redox on a later tick to consume any atmospheric O2.
     next.weatheredCO2Mmol=transfer(box.carbonDioxide,wetLand*weathering,carry[WeatherC]);
     next.returnedCO2Mmol=transfer(box.rockCO2Mmol,5000*heat,carry[ReturnCO2]);
-    next.buriedCMmol=transfer(std::min(box.fixed,box.carbon),water*activity*burial,carry[BuryC]);
+    // With resolved biomass, export at most 1% of the unoxidized opening
+    // detritus per step. Fresh products and living tissue are unavailable.
+    if (remainingDetritusMmol< -1 || (remainingDetritusMmol>=0 && remainingDetritusMmol>box.carbon-box.fixed))
+        throw std::invalid_argument("Invalid detritus after respiration");
+    if (remainingDetritusMmol>=0)
+        next.buriedCMmol=transfer(remainingDetritusMmol,water*activity*organicBurialPermille/100,carry[BuryC]);
+    else
+        next.buriedCMmol=transfer(std::min(box.fixed,box.carbon),water*activity*burial,carry[BuryC]);
     next.returnedCMmol=transfer(box.buriedCMmol,2000*heat,carry[ReturnC]);
     r.carbonDioxide+=next.returnedCO2Mmol-next.weatheredCO2Mmol;
     r.rockCO2Mmol+=next.weatheredCO2Mmol-next.returnedCO2Mmol;
