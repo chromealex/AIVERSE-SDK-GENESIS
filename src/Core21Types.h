@@ -41,6 +41,14 @@ struct Step {
     std::vector<Lot> lots;
 };
 inline std::string key(const State& s,I id,const std::string& label) {
-    return core20::hash("C21/"+s.config.pairId+"/"+std::to_string(s.index)+"/"+std::to_string(id)+"/"+label);
+    const auto digest=core20::hash("C21/"+s.config.pairId+"/"+std::to_string(s.index)+"/"+std::to_string(id)+"/"+label);
+    constexpr char hex[]="0123456789abcdef";
+    std::string text;
+    text.reserve(64);
+    for (auto byte:digest) {
+        text.push_back(hex[byte>>4]);
+        text.push_back(hex[byte&15]);
+    }
+    return text;
 }
 } // namespace aiverse::genesis::core21

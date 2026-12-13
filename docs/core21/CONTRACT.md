@@ -82,3 +82,12 @@ solarRemaining_J, chemicalRemaining_J, maxDepth, liveDepth (-1 empty).
 Field names inside arrays as in Core21Types.h. End type "summary" with
 windows, births, deaths, maxDepth, liveDepth, alive, coexist,
 lastBirth (one based, 0 absent), heat_J and spill_J cumulative.
+
+key returns 64 lower-case hex characters of SHA256 of
+`C21/<pairId>/<index>/<id>/<label>`. The original declaration returned
+a byte array by mistake. Use this corrected header. Config accepts four keys
+v19p00..03, capacity 2..16, windows 1..16384, step_s 450 or 900, bounded
+solar_J 0..655360 and chemical_J 0..960, either stock in multiples of 10.
+Primary output research/core21-integration/results/journal.jsonl.gz
+in variant order above, v19p00..03 inside variant, followed by separate
+long.jsonl.gz for baseline and joint. Each trajectory ends in a summary.
