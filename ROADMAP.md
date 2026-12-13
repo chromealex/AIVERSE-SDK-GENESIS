@@ -12,6 +12,12 @@ per-reference geometry. Old gallery assets remain available separately.
 
 **Acceptance**
 
+- [Q1](docs/morphospace-q1.md) is mandatory before owner review. Verify
+  smooth surfaces, all plan parts and dimensions, per-class triangle caps,
+  procedural PBR and deterministic embedded textures. Record before/after
+  metrics and time in the [report](docs/morphospace.md). No previews.
+  Allow one owner session on the accepted final render set only. Substantial
+  geometry changes after exposure require a different human reviewer.
 - All 14 references are required. Plants include a tree, grass, shrub, fern and
   cactus-like form. Animals include a fish, quadruped, bird, arthropod, bipedal
   humanoid, serpent, medusa, cephalopod and terrestrial hexapod.
