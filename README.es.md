@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Catálogo de planetas y capas atmosféricas](docs/planets.md)** · **[Órganos internos y gasto energético](docs/physiology.md)**
+
 **[Evolución de planes corporales](docs/origins.md)** · **[Seis planetas y una población inicial](docs/biosphere.md)** · **[Control con un antepasado común](docs/fauna.md)**
 
 GENESIS genera modelos GLB con texturas e imágenes PNG. Origins simula cómo varían la simetría, la alimentación y el número de apéndices según el entorno. La galería también incluye variantes de modelos de plantas, animales y adultos vestidos.

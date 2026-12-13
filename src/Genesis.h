@@ -30,13 +30,21 @@ struct Planet {
     int argonPpm = 9340;
     int nitrogenPpm = -1; // Auto-balance when omitted.
     bool useAtmosphere = false;
+    // Wide inputs are opt-in. Flux at the semi-major axis can be supplied
+    // directly for stars other than the Sun. A sub-millipascal pressure
+    // uses pressurePa=0 and is retained for reporting and water retention.
+    bool wide=false;
+    int oxygenPpm=-1, fluxMicroEarth=-1, pressurePicoPa=0;
+    int dryOxygen() const { return oxygenPpm<0 ? oxygenPermille*1000 : oxygenPpm; }
+    int seasonalTilt() const { return tiltTenths>900 ? 1800-tiltTenths : tiltTenths; }
     bool atmospheric() const;
     bool valid() const;
     bool ecology() const;
 };
 
 struct Atmosphere {
-    int oxygenPpm, nitrogenPpm, oxygenMilliPa, carbonMilliPa, vaporMilliPa;
+    int oxygenPpm, nitrogenPpm;
+    int64_t oxygenMilliPa, carbonMilliPa, vaporMilliPa;
     Real productivity;
 };
 Atmosphere atmosphere(const Planet& planet);

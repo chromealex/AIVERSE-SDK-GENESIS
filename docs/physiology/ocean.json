@@ -1,0 +1,1239 @@
+{
+  "recipe": {
+    "schema": 7,
+    "lineage": "consumer",
+    "experiment": "physiology",
+    "preset": "ocean",
+    "generation": 192,
+    "extinctAt": -1,
+    "status": "living",
+    "count": 1414,
+    "energyMilli": 346,
+    "history": [
+      {
+        "generation": 0,
+        "waterMilli": 500,
+        "lightMilli": 655,
+        "temperatureMilliC": 11502,
+        "supplyMilli": 311,
+        "producersMilli": 350,
+        "grazersMilli": 340,
+        "predatorsMilli": 300,
+        "recyclersMilli": 267,
+        "photoShareMilli": 500,
+        "diversityMilli": 0,
+        "alive": 1,
+        "branches": 0,
+        "extinct": 0,
+        "count": 500,
+        "energyMilli": 0,
+        "stocks": {
+          "producers": 3500,
+          "grazers": 850,
+          "predators": 180,
+          "recyclers": 400,
+          "detritus": 100
+        },
+        "organs": {
+          "digestionMilli": 0,
+          "exchangeMilli": 0,
+          "transportMilli": 0
+        },
+        "anatomy": {
+          "segments": 1,
+          "appendages": 0,
+          "sensors": 0,
+          "lengthMm": 100,
+          "widthMm": 100,
+          "depthMm": 60,
+          "reachMm": 0,
+          "bilateral": false,
+          "limb": "none",
+          "feeding": "absorb"
+        }
+      },
+      {
+        "generation": 12,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 439,
+        "producersMilli": 404,
+        "grazersMilli": 320,
+        "predatorsMilli": 428,
+        "recyclersMilli": 353,
+        "photoShareMilli": 500,
+        "diversityMilli": 0,
+        "alive": 1,
+        "branches": 0,
+        "extinct": 0,
+        "count": 1701,
+        "energyMilli": 610,
+        "stocks": {
+          "producers": 4039,
+          "grazers": 799,
+          "predators": 257,
+          "recyclers": 529,
+          "detritus": 238
+        },
+        "organs": {
+          "digestionMilli": 61,
+          "exchangeMilli": 38,
+          "transportMilli": 32
+        },
+        "step": {
+          "parentCount": 1468,
+          "feeding": "hunt",
+          "organs": {
+            "digestionMilli": 52,
+            "exchangeMilli": 34,
+            "transportMilli": 29
+          },
+          "foodMilli": 1084,
+          "baseMilli": 610,
+          "gainMilli": 10,
+          "upkeepMilli": 3,
+          "movementMilli": 6,
+          "speedMmPerSecond": 74,
+          "oxygenDemandMilli": 38,
+          "capacityMilli": 1000,
+          "netMilli": 611,
+          "reserved": {
+            "requested": 6,
+            "taken": 6,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 6,
+            "recyclers": 0,
+            "returned": 2
+          }
+        },
+        "anatomy": {
+          "segments": 1,
+          "appendages": 0,
+          "sensors": 0,
+          "lengthMm": 180,
+          "widthMm": 100,
+          "depthMm": 60,
+          "reachMm": 0,
+          "bilateral": true,
+          "limb": "none",
+          "feeding": "hunt"
+        }
+      },
+      {
+        "generation": 24,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 464,
+        "producersMilli": 442,
+        "grazersMilli": 234,
+        "predatorsMilli": 560,
+        "recyclersMilli": 487,
+        "photoShareMilli": 538,
+        "diversityMilli": 375,
+        "alive": 2,
+        "branches": 1,
+        "extinct": 0,
+        "count": 2976,
+        "energyMilli": 562,
+        "stocks": {
+          "producers": 4420,
+          "grazers": 586,
+          "predators": 336,
+          "recyclers": 730,
+          "detritus": 264
+        },
+        "organs": {
+          "digestionMilli": 200,
+          "exchangeMilli": 84,
+          "transportMilli": 69
+        },
+        "step": {
+          "parentCount": 3047,
+          "feeding": "hunt",
+          "organs": {
+            "digestionMilli": 190,
+            "exchangeMilli": 80,
+            "transportMilli": 65
+          },
+          "foodMilli": 795,
+          "baseMilli": 552,
+          "gainMilli": 31,
+          "upkeepMilli": 10,
+          "movementMilli": 11,
+          "speedMmPerSecond": 121,
+          "oxygenDemandMilli": 64,
+          "capacityMilli": 1000,
+          "netMilli": 563,
+          "reserved": {
+            "requested": 13,
+            "taken": 13,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 13,
+            "recyclers": 0,
+            "returned": 4
+          }
+        },
+        "anatomy": {
+          "segments": 2,
+          "appendages": 0,
+          "sensors": 4,
+          "lengthMm": 295,
+          "widthMm": 168,
+          "depthMm": 120,
+          "reachMm": 0,
+          "bilateral": true,
+          "limb": "none",
+          "feeding": "hunt"
+        }
+      },
+      {
+        "generation": 36,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 485,
+        "producersMilli": 486,
+        "grazersMilli": 161,
+        "predatorsMilli": 648,
+        "recyclersMilli": 500,
+        "photoShareMilli": 542,
+        "diversityMilli": 402,
+        "alive": 2,
+        "branches": 1,
+        "extinct": 0,
+        "count": 3695,
+        "energyMilli": 855,
+        "stocks": {
+          "producers": 4857,
+          "grazers": 402,
+          "predators": 389,
+          "recyclers": 750,
+          "detritus": 273
+        },
+        "organs": {
+          "digestionMilli": 264,
+          "exchangeMilli": 144,
+          "transportMilli": 129
+        },
+        "step": {
+          "parentCount": 3396,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 260,
+            "exchangeMilli": 137,
+            "transportMilli": 123
+          },
+          "foodMilli": 1178,
+          "baseMilli": 849,
+          "gainMilli": 45,
+          "upkeepMilli": 17,
+          "movementMilli": 22,
+          "speedMmPerSecond": 253,
+          "oxygenDemandMilli": 130,
+          "capacityMilli": 1000,
+          "netMilli": 855,
+          "reserved": {
+            "requested": 19,
+            "taken": 19,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 19,
+            "returned": 6
+          }
+        },
+        "anatomy": {
+          "segments": 3,
+          "appendages": 4,
+          "sensors": 4,
+          "lengthMm": 388,
+          "widthMm": 202,
+          "depthMm": 150,
+          "reachMm": 150,
+          "bilateral": true,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 48,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 487,
+        "producersMilli": 497,
+        "grazersMilli": 111,
+        "predatorsMilli": 627,
+        "recyclersMilli": 461,
+        "photoShareMilli": 520,
+        "diversityMilli": 606,
+        "alive": 3,
+        "branches": 2,
+        "extinct": 0,
+        "count": 4695,
+        "energyMilli": 981,
+        "stocks": {
+          "producers": 4965,
+          "grazers": 277,
+          "predators": 376,
+          "recyclers": 692,
+          "detritus": 282
+        },
+        "organs": {
+          "digestionMilli": 295,
+          "exchangeMilli": 223,
+          "transportMilli": 206
+        },
+        "step": {
+          "parentCount": 4520,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 293,
+            "exchangeMilli": 216,
+            "transportMilli": 199
+          },
+          "foodMilli": 1180,
+          "baseMilli": 971,
+          "gainMilli": 64,
+          "upkeepMilli": 25,
+          "movementMilli": 29,
+          "speedMmPerSecond": 320,
+          "oxygenDemandMilli": 173,
+          "capacityMilli": 1000,
+          "netMilli": 982,
+          "reserved": {
+            "requested": 26,
+            "taken": 26,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 26,
+            "returned": 8
+          }
+        },
+        "anatomy": {
+          "segments": 3,
+          "appendages": 8,
+          "sensors": 4,
+          "lengthMm": 434,
+          "widthMm": 236,
+          "depthMm": 180,
+          "reachMm": 180,
+          "bilateral": true,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 60,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 493,
+        "producersMilli": 509,
+        "grazersMilli": 84,
+        "predatorsMilli": 423,
+        "recyclersMilli": 429,
+        "photoShareMilli": 525,
+        "diversityMilli": 614,
+        "alive": 3,
+        "branches": 2,
+        "extinct": 0,
+        "count": 5064,
+        "energyMilli": 1052,
+        "stocks": {
+          "producers": 5086,
+          "grazers": 209,
+          "predators": 254,
+          "recyclers": 644,
+          "detritus": 286
+        },
+        "organs": {
+          "digestionMilli": 315,
+          "exchangeMilli": 280,
+          "transportMilli": 255
+        },
+        "step": {
+          "parentCount": 4876,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 314,
+            "exchangeMilli": 277,
+            "transportMilli": 254
+          },
+          "foodMilli": 1188,
+          "baseMilli": 1032,
+          "gainMilli": 68,
+          "upkeepMilli": 32,
+          "movementMilli": 15,
+          "speedMmPerSecond": 173,
+          "oxygenDemandMilli": 92,
+          "capacityMilli": 1000,
+          "netMilli": 1052,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 3,
+          "appendages": 12,
+          "sensors": 4,
+          "lengthMm": 272,
+          "widthMm": 272,
+          "depthMm": 180,
+          "reachMm": 180,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 72,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 496,
+        "producersMilli": 509,
+        "grazersMilli": 80,
+        "predatorsMilli": 260,
+        "recyclersMilli": 399,
+        "photoShareMilli": 543,
+        "diversityMilli": 670,
+        "alive": 4,
+        "branches": 3,
+        "extinct": 0,
+        "count": 5123,
+        "energyMilli": 1064,
+        "stocks": {
+          "producers": 5086,
+          "grazers": 199,
+          "predators": 156,
+          "recyclers": 598,
+          "detritus": 279
+        },
+        "organs": {
+          "digestionMilli": 328,
+          "exchangeMilli": 309,
+          "transportMilli": 272
+        },
+        "step": {
+          "parentCount": 4929,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 327,
+            "exchangeMilli": 306,
+            "transportMilli": 269
+          },
+          "foodMilli": 1191,
+          "baseMilli": 1040,
+          "gainMilli": 77,
+          "upkeepMilli": 35,
+          "movementMilli": 18,
+          "speedMmPerSecond": 194,
+          "oxygenDemandMilli": 106,
+          "capacityMilli": 1000,
+          "netMilli": 1065,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 3,
+          "appendages": 12,
+          "sensors": 4,
+          "lengthMm": 306,
+          "widthMm": 306,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 84,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 500,
+        "producersMilli": 514,
+        "grazersMilli": 89,
+        "predatorsMilli": 177,
+        "recyclersMilli": 370,
+        "photoShareMilli": 554,
+        "diversityMilli": 689,
+        "alive": 4,
+        "branches": 3,
+        "extinct": 0,
+        "count": 5191,
+        "energyMilli": 1075,
+        "stocks": {
+          "producers": 5139,
+          "grazers": 222,
+          "predators": 106,
+          "recyclers": 555,
+          "detritus": 276
+        },
+        "organs": {
+          "digestionMilli": 336,
+          "exchangeMilli": 339,
+          "transportMilli": 300
+        },
+        "step": {
+          "parentCount": 5004,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 336,
+            "exchangeMilli": 337,
+            "transportMilli": 298
+          },
+          "foodMilli": 1197,
+          "baseMilli": 1049,
+          "gainMilli": 84,
+          "upkeepMilli": 38,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1076,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 4,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 96,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 500,
+        "producersMilli": 511,
+        "grazersMilli": 107,
+        "predatorsMilli": 147,
+        "recyclersMilli": 345,
+        "photoShareMilli": 560,
+        "diversityMilli": 715,
+        "alive": 5,
+        "branches": 4,
+        "extinct": 0,
+        "count": 5192,
+        "energyMilli": 1075,
+        "stocks": {
+          "producers": 5113,
+          "grazers": 267,
+          "predators": 88,
+          "recyclers": 518,
+          "detritus": 275
+        },
+        "organs": {
+          "digestionMilli": 341,
+          "exchangeMilli": 356,
+          "transportMilli": 320
+        },
+        "step": {
+          "parentCount": 5007,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 341,
+            "exchangeMilli": 355,
+            "transportMilli": 319
+          },
+          "foodMilli": 1196,
+          "baseMilli": 1048,
+          "gainMilli": 88,
+          "upkeepMilli": 41,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1075,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 4,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 108,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 500,
+        "producersMilli": 510,
+        "grazersMilli": 130,
+        "predatorsMilli": 153,
+        "recyclersMilli": 323,
+        "photoShareMilli": 571,
+        "diversityMilli": 729,
+        "alive": 5,
+        "branches": 4,
+        "extinct": 0,
+        "count": 5187,
+        "energyMilli": 1074,
+        "stocks": {
+          "producers": 5095,
+          "grazers": 326,
+          "predators": 92,
+          "recyclers": 484,
+          "detritus": 278
+        },
+        "organs": {
+          "digestionMilli": 344,
+          "exchangeMilli": 366,
+          "transportMilli": 333
+        },
+        "step": {
+          "parentCount": 5002,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 344,
+            "exchangeMilli": 366,
+            "transportMilli": 332
+          },
+          "foodMilli": 1197,
+          "baseMilli": 1047,
+          "gainMilli": 90,
+          "upkeepMilli": 43,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1075,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 4,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 120,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 501,
+        "producersMilli": 505,
+        "grazersMilli": 155,
+        "predatorsMilli": 202,
+        "recyclersMilli": 302,
+        "photoShareMilli": 589,
+        "diversityMilli": 756,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "count": 5188,
+        "energyMilli": 1076,
+        "stocks": {
+          "producers": 5053,
+          "grazers": 388,
+          "predators": 121,
+          "recyclers": 453,
+          "detritus": 281
+        },
+        "organs": {
+          "digestionMilli": 346,
+          "exchangeMilli": 373,
+          "transportMilli": 340
+        },
+        "step": {
+          "parentCount": 4996,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 346,
+            "exchangeMilli": 372,
+            "transportMilli": 340
+          },
+          "foodMilli": 1198,
+          "baseMilli": 1048,
+          "gainMilli": 91,
+          "upkeepMilli": 44,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1076,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 2,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 132,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 505,
+        "producersMilli": 507,
+        "grazersMilli": 174,
+        "predatorsMilli": 273,
+        "recyclersMilli": 281,
+        "photoShareMilli": 605,
+        "diversityMilli": 772,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "count": 5219,
+        "energyMilli": 1082,
+        "stocks": {
+          "producers": 5070,
+          "grazers": 434,
+          "predators": 164,
+          "recyclers": 422,
+          "detritus": 287
+        },
+        "organs": {
+          "digestionMilli": 348,
+          "exchangeMilli": 377,
+          "transportMilli": 345
+        },
+        "step": {
+          "parentCount": 5024,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 347,
+            "exchangeMilli": 376,
+            "transportMilli": 344
+          },
+          "foodMilli": 1202,
+          "baseMilli": 1054,
+          "gainMilli": 91,
+          "upkeepMilli": 44,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1082,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 2,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 144,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 508,
+        "producersMilli": 507,
+        "grazersMilli": 180,
+        "predatorsMilli": 362,
+        "recyclersMilli": 255,
+        "photoShareMilli": 622,
+        "diversityMilli": 786,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "count": 5240,
+        "energyMilli": 1087,
+        "stocks": {
+          "producers": 5071,
+          "grazers": 450,
+          "predators": 217,
+          "recyclers": 383,
+          "detritus": 292
+        },
+        "organs": {
+          "digestionMilli": 348,
+          "exchangeMilli": 379,
+          "transportMilli": 348
+        },
+        "step": {
+          "parentCount": 5040,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 348,
+            "exchangeMilli": 379,
+            "transportMilli": 348
+          },
+          "foodMilli": 1206,
+          "baseMilli": 1059,
+          "gainMilli": 92,
+          "upkeepMilli": 45,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1087,
+          "reserved": {
+            "requested": 28,
+            "taken": 28,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 28,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 2,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 156,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 511,
+        "producersMilli": 508,
+        "grazersMilli": 170,
+        "predatorsMilli": 457,
+        "recyclersMilli": 217,
+        "photoShareMilli": 639,
+        "diversityMilli": 795,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "count": 5267,
+        "energyMilli": 1093,
+        "stocks": {
+          "producers": 5085,
+          "grazers": 424,
+          "predators": 274,
+          "recyclers": 326,
+          "detritus": 293
+        },
+        "organs": {
+          "digestionMilli": 349,
+          "exchangeMilli": 381,
+          "transportMilli": 350
+        },
+        "step": {
+          "parentCount": 5060,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 349,
+            "exchangeMilli": 381,
+            "transportMilli": 350
+          },
+          "foodMilli": 1211,
+          "baseMilli": 1065,
+          "gainMilli": 92,
+          "upkeepMilli": 45,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1094,
+          "reserved": {
+            "requested": 29,
+            "taken": 29,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 29,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 4,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 168,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 515,
+        "producersMilli": 510,
+        "grazersMilli": 143,
+        "predatorsMilli": 542,
+        "recyclersMilli": 150,
+        "photoShareMilli": 656,
+        "diversityMilli": 801,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "count": 5302,
+        "energyMilli": 1103,
+        "stocks": {
+          "producers": 5103,
+          "grazers": 358,
+          "predators": 325,
+          "recyclers": 225,
+          "detritus": 292
+        },
+        "organs": {
+          "digestionMilli": 350,
+          "exchangeMilli": 385,
+          "transportMilli": 354
+        },
+        "step": {
+          "parentCount": 5079,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 349,
+            "exchangeMilli": 385,
+            "transportMilli": 353
+          },
+          "foodMilli": 1216,
+          "baseMilli": 1075,
+          "gainMilli": 93,
+          "upkeepMilli": 46,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": 1103,
+          "reserved": {
+            "requested": 29,
+            "taken": 29,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 29,
+            "returned": 9
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 4,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 180,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 515,
+        "producersMilli": 506,
+        "grazersMilli": 112,
+        "predatorsMilli": 520,
+        "recyclersMilli": 0,
+        "photoShareMilli": 673,
+        "diversityMilli": 802,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "count": 2033,
+        "energyMilli": -621,
+        "stocks": {
+          "producers": 5058,
+          "grazers": 279,
+          "predators": 312,
+          "recyclers": 0,
+          "detritus": 286
+        },
+        "organs": {
+          "digestionMilli": 336,
+          "exchangeMilli": 374,
+          "transportMilli": 344
+        },
+        "step": {
+          "parentCount": 3127,
+          "feeding": "filter",
+          "organs": {
+            "digestionMilli": 347,
+            "exchangeMilli": 385,
+            "transportMilli": 354
+          },
+          "foodMilli": 0,
+          "baseMilli": -557,
+          "gainMilli": 0,
+          "upkeepMilli": 46,
+          "movementMilli": 19,
+          "speedMmPerSecond": 206,
+          "oxygenDemandMilli": 114,
+          "capacityMilli": 1000,
+          "netMilli": -622,
+          "reserved": {
+            "requested": 18,
+            "taken": 0,
+            "detritus": 0,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 0,
+            "returned": 0
+          }
+        },
+        "anatomy": {
+          "segments": 4,
+          "appendages": 12,
+          "sensors": 2,
+          "lengthMm": 324,
+          "widthMm": 324,
+          "depthMm": 210,
+          "reachMm": 210,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "filter"
+        }
+      },
+      {
+        "generation": 192,
+        "waterMilli": 658,
+        "lightMilli": 666,
+        "temperatureMilliC": 12694,
+        "supplyMilli": 519,
+        "producersMilli": 508,
+        "grazersMilli": 93,
+        "predatorsMilli": 390,
+        "recyclersMilli": 0,
+        "photoShareMilli": 689,
+        "diversityMilli": 798,
+        "alive": 6,
+        "branches": 5,
+        "extinct": 0,
+        "count": 1414,
+        "energyMilli": 346,
+        "stocks": {
+          "producers": 5081,
+          "grazers": 232,
+          "predators": 234,
+          "recyclers": 0,
+          "detritus": 218
+        },
+        "organs": {
+          "digestionMilli": 250,
+          "exchangeMilli": 323,
+          "transportMilli": 295
+        },
+        "step": {
+          "parentCount": 1363,
+          "feeding": "absorb",
+          "organs": {
+            "digestionMilli": 256,
+            "exchangeMilli": 325,
+            "transportMilli": 297
+          },
+          "foodMilli": 643,
+          "baseMilli": 346,
+          "gainMilli": 36,
+          "upkeepMilli": 33,
+          "movementMilli": 2,
+          "speedMmPerSecond": 25,
+          "oxygenDemandMilli": 11,
+          "capacityMilli": 1000,
+          "netMilli": 347,
+          "reserved": {
+            "requested": 25,
+            "taken": 25,
+            "detritus": 25,
+            "producers": 0,
+            "grazers": 0,
+            "recyclers": 0,
+            "returned": 8
+          }
+        },
+        "anatomy": {
+          "segments": 3,
+          "appendages": 10,
+          "sensors": 2,
+          "lengthMm": 272,
+          "widthMm": 272,
+          "depthMm": 180,
+          "reachMm": 180,
+          "bilateral": false,
+          "limb": "paddle",
+          "feeding": "absorb"
+        }
+      }
+    ],
+    "enabled": {
+      "organs": true,
+      "movement": true,
+      "feedback": true
+    },
+    "forcing": {
+      "wide": false,
+      "temperatureC": 15,
+      "gravityMilliG": 1000,
+      "pressurePa": 101325,
+      "pressurePicoPa": 0,
+      "oxygenPpm": 210000,
+      "oxygenMilliPa": 20959076,
+      "carbonDioxideMilliPa": 41918,
+      "meanFluxMicroEarth": 1000153
+    },
+    "stocks": {
+      "producers": 5081,
+      "grazers": 232,
+      "predators": 234,
+      "recyclers": 0,
+      "detritus": 218
+    },
+    "organs": {
+      "digestionMilli": 250,
+      "exchangeMilli": 323,
+      "transportMilli": 295
+    },
+    "step": {
+      "parentCount": 1363,
+      "feeding": "absorb",
+      "organs": {
+        "digestionMilli": 256,
+        "exchangeMilli": 325,
+        "transportMilli": 297
+      },
+      "foodMilli": 643,
+      "baseMilli": 346,
+      "gainMilli": 36,
+      "upkeepMilli": 33,
+      "movementMilli": 2,
+      "speedMmPerSecond": 25,
+      "oxygenDemandMilli": 11,
+      "capacityMilli": 1000,
+      "netMilli": 347,
+      "reserved": {
+        "requested": 25,
+        "taken": 25,
+        "detritus": 25,
+        "producers": 0,
+        "grazers": 0,
+        "recyclers": 0,
+        "returned": 8
+      }
+    },
+    "anatomy": {
+      "segments": 3,
+      "appendages": 10,
+      "sensors": 2,
+      "lengthMm": 272,
+      "widthMm": 272,
+      "depthMm": 180,
+      "reachMm": 180,
+      "bilateral": false,
+      "limb": "paddle",
+      "feeding": "absorb"
+    },
+    "input": {
+      "preset": "ocean"
+    },
+    "seed": 17
+  },
+  "sizeMetres": [
+    0.5902225476220471,
+    0.2474077558697102,
+    0.6155322105345622
+  ],
+  "glbSha256": "208142637dfbb0e1d57a39b49a13e2a9543f9932264f66732520ecf3ef01ace1",
+  "pngSha256": "202acb5cb4e7ee3c48c963512c5b828fbee172eb25b6e103845d30b14bbc8ea4"
+}

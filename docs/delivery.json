@@ -96,5 +96,22 @@
       "Vary inherited body topology, feeding and locomotion under habitat-dependent selection",
       "Verify equal founders, extinction, parameter overrides and generated GLBs across six planets"
     ]
+  },
+  "physiology": {
+    "status": "prototype",
+    "acceptance": [
+      "Inherit digestive, exchange and transport investment with environmental costs and benefits",
+      "Charge movement to survival and selection in conditional energy units",
+      "Close the food loop with actual withdrawals and detritus in the existing community",
+      "Compare six worlds and mechanism controls in both numeric modes while retaining the origins baseline"
+    ]
+  },
+  "planetCatalog": {
+    "status": "prototype",
+    "acceptance": [
+      "Provide sourced physical and descriptive data for Solar System planets and observed exoplanets",
+      "Separate unknowns, estimates and simulation assumptions",
+      "Run quantitative comparisons using measured inputs and explicitly report unsupported parameters"
+    ]
   }
 }

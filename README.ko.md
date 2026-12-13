@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[행성 목록과 대기층](docs/planets.md)** · **[내부 기관과 에너지 소비](docs/physiology.md)**
+
 **[몸 구조의 진화](docs/origins.md)** · **[같은 초기 개체군을 여섯 행성에서 비교](docs/biosphere.md)** · **[공통 조상 대조 실험](docs/fauna.md)**
 
 GENESIS는 텍스처가 있는 GLB 모델과 PNG 이미지를 생성합니다. Origins는 환경에 따라 몸의 대칭성, 섭식 방식, 부속지 수가 어떻게 달라지는지 모의합니다. 갤러리에는 기존 식물, 동물, 옷을 입은 성인 모델의 변형도 있습니다.

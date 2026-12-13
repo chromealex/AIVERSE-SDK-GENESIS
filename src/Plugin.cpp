@@ -1,5 +1,5 @@
 #include "Fauna.h"
-#include "Origins.h"
+#include "Physiology.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -16,9 +16,10 @@ struct Request {
     std::string preset="earth";
     Lineage lineage=Lineage::Tree;
     int generations=192;
+    Mechanisms enabled{};
 };
 
-Request read(const std::string& args,bool system,bool animal) {
+Request read(const std::string& args,bool system,bool animal,bool physiology) {
     Request r;
     Value obj;
     if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
@@ -53,7 +54,20 @@ Request read(const std::string& args,bool system,bool animal) {
         auto parsed=std::from_chars(v.s.data(),end,n);
         if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end)
             throw std::invalid_argument("Expected integer parameter");
-        if (key=="generations") r.generations=n;
+        if (physiology && key=="wide") {
+            if (n!=0 && n!=1) throw std::invalid_argument("Expected wide 0 or 1");
+            r.planet.wide=n;
+        } else if (physiology && key=="oxygenPpm") {
+            if (obj.find("oxygenPermille") || n<0) throw std::invalid_argument("Expected one oxygen fraction");
+            r.planet.oxygenPpm=n;
+        } else if (physiology && key=="fluxMicroEarth" && n>=0) r.planet.fluxMicroEarth=n;
+        else if (physiology && key=="pressurePicoPa") r.planet.pressurePicoPa=n;
+        else if (physiology && (key=="organs" || key=="movement" || key=="feedback")) {
+            if (n!=0 && n!=1) throw std::invalid_argument("Mechanisms accept 0 or 1");
+            if (key=="organs") r.enabled.organs=n;
+            if (key=="movement") r.enabled.movement=n;
+            if (key=="feedback") r.enabled.feedback=n;
+        } else if (key=="generations") r.generations=n;
         else if (system && key=="oceanPermille") r.climate.oceanPermille=n;
         else if (system && key=="rainMm") r.climate.rainMm=n;
         else if (system && key=="redPermille") r.climate.redPermille=n;
@@ -84,6 +98,7 @@ Request read(const std::string& args,bool system,bool animal) {
             }
         }
     }
+    if (physiology && !obj.find("wide") && !r.planet.valid()) r.planet.wide=true;
     return r;
 }
 
@@ -190,38 +205,108 @@ Value originAnatomy(const Origins& pop) {
     return a;
 }
 
-Value originsReply(const Request& r) {
+Value investments(const OrganBudget& x) {
+    auto o=Value::object();
+    o.set("digestionMilli",milli(x.digestion)).set("exchangeMilli",milli(x.exchange))
+     .set("transportMilli",milli(x.transport));
+    return o;
+}
+
+void physiologyFields(Value& row, World& world, Entity id, const Biosphere& b,
+                      const Planet& planet) {
+    const auto& pop=world.get<Origins>(id);
+    const auto& step=world.get<Physiology>(id).last;
+    const auto& meal=step.meal;
+    const auto& c=b.community;
+    auto stock=Value::object();
+    int producers=0;
+    for (int i=0;i<c.used;++i) producers+=communityCount(c,c.lines[i].id);
+    stock.set("producers",Value::number(producers)).set("grazers",Value::number(communityCount(c,101)))
+         .set("predators",Value::number(communityCount(c,102))).set("recyclers",Value::number(communityCount(c,103)))
+         .set("detritus",Value::number(c.detritus));
+    row.set("stocks",std::move(stock));
+    if (pop.count) {
+        const auto organs=organBudget(world.get<Organs>(id),originForm(pop),planet,b.habitat,Real{},Real{});
+        row.set("organs",investments(organs));
+    }
+    if (!step.parentCount) return;
+    auto costs=Value::object();
+    costs.set("parentCount",Value::number(step.parentCount)).set("feeding",Value::string(name(step.feeding)))
+         .set("organs",investments(step.organs)).set("foodMilli",milli(step.food))
+         .set("baseMilli",milli(step.base)).set("gainMilli",milli(step.organs.gain))
+         .set("upkeepMilli",milli(step.organs.upkeep)).set("movementMilli",milli(step.movement.cost))
+         .set("speedMmPerSecond",milli(step.movement.speed))
+         .set("oxygenDemandMilli",milli(step.movement.oxygenDemand))
+         .set("capacityMilli",milli(step.movement.capacity)).set("netMilli",milli(step.net));
+    auto reservation=Value::object();
+    reservation.set("requested",Value::number(meal.requested)).set("taken",Value::number(meal.taken()))
+               .set("detritus",Value::number(meal.detritus)).set("producers",Value::number(meal.producers))
+               .set("grazers",Value::number(meal.grazers)).set("recyclers",Value::number(meal.recyclers))
+               .set("returned",Value::number(meal.returned));
+    costs.set("reserved",std::move(reservation));
+    row.set("step",std::move(costs));
+}
+
+Value originsReply(const Request& r,bool coupled) {
     if (r.generations<0 || r.generations>maxGenerations || r.planet.diet!=Diet::Automatic)
         throw std::invalid_argument("Origins selects feeding traits over 0 to 512 generations");
     World world;
     auto environment=r.planet;
     environment.diet=Diet::Producer;
     auto habitat=foundBiosphere(world,{environment,r.climate});
-    auto id=foundOrigins(world);
+    auto id=coupled ? foundPhysiology(world,r.enabled) : foundOrigins(world);
     const auto& pop=world.get<Origins>(id);
-    const auto& b=world.get<Biosphere>(habitat);
+    auto& b=world.get<Biosphere>(habitat);
     auto history=Value::array();
-    int loss=-1;
+    int loss=-1,empty=-1;
     auto record=[&]() {
         auto row=checkpoint(b,pop.generation);
         row.set("count",Value::number(pop.count)).set("energyMilli",Value::number(pop.energyMilli));
+        if (coupled) physiologyFields(row,world,id,b,r.planet);
         if (pop.count>0) row.set("anatomy",originAnatomy(pop));
         history.push(std::move(row));
     };
     record();
     for (int tick=1;tick<=r.generations;++tick) {
         if (!step(world,habitat,environment)) throw std::invalid_argument("Invalid ecosystem step");
-        advanceOrigins(world,id,b,r.planet);
+        if (coupled) advancePhysiology(world,id,b,r.planet);
+        else advanceOrigins(world,id,b,r.planet);
         if (!pop.count && loss<0) loss=tick;
-        if (tick%12==0 || tick==loss || tick==r.generations) record();
+        // A missing focal lineage alone is not an empty biosphere. Detritus
+        // is nonliving. Never infer absence from rounded relative densities.
+        if (coupled && !pop.count && empty<0 && !b.community.alive &&
+            !communityCount(b.community,101) && !communityCount(b.community,102) &&
+            !communityCount(b.community,103)) empty=tick;
+        if (tick%12==0 || tick==loss || tick==empty || tick==r.generations) record();
     }
     auto result=Value::object();
-    result.set("schema",Value::number(6)).set("lineage",Value::string("consumer"))
-          .set("experiment",Value::string("origins")).set("preset",Value::string(r.preset))
+    result.set("schema",Value::number(coupled?7:6)).set("lineage",Value::string("consumer"))
+          .set("experiment",Value::string(coupled?"physiology":"origins")).set("preset",Value::string(r.preset))
           .set("generation",Value::number(pop.generation)).set("extinctAt",Value::number(loss))
           .set("status",Value::string(pop.count?"living":"extinct"))
           .set("count",Value::number(pop.count)).set("energyMilli",Value::number(pop.energyMilli))
           .set("history",std::move(history));
+    if (coupled) {
+        if (loss>=0) result.set("emptyAt",Value::number(empty));
+        auto settings=Value::object();
+        settings.set("organs",Value::boolean_(r.enabled.organs))
+                .set("movement",Value::boolean_(r.enabled.movement))
+                .set("feedback",Value::boolean_(r.enabled.feedback));
+        result.set("enabled",std::move(settings));
+        const auto air=atmosphere(r.planet);
+        auto forcing=Value::object();
+        forcing.set("wide",Value::boolean_(r.planet.wide))
+               .set("temperatureC",Value::number(r.planet.temperatureC))
+               .set("gravityMilliG",Value::number(r.planet.gravityMilliG))
+               .set("pressurePa",Value::number(r.planet.pressurePa))
+               .set("pressurePicoPa",Value::number(r.planet.pressurePicoPa))
+               .set("oxygenPpm",Value::number(air.oxygenPpm))
+               .set("oxygenMilliPa",Value::number(air.oxygenMilliPa))
+               .set("carbonDioxideMilliPa",Value::number(air.carbonMilliPa))
+               .set("meanFluxMicroEarth",Value::number((orbitalFlux(r.planet)*1000000+Real::fromRatio(1,2)).toInt()));
+        result.set("forcing",std::move(forcing));
+        physiologyFields(result,world,id,b,r.planet);
+    }
     if (pop.count) result.set("anatomy",originAnatomy(pop));
     return result;
 }
@@ -297,11 +382,12 @@ Value faunaReply(const Request& r) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology") return reply.fail("Unknown GENESIS method");
         try {
-            const bool consumer=method=="fauna" || method=="origins";
-            auto r=read(args,method=="biosphere" || consumer,consumer);
-            if (method=="origins") return reply.ok(plugins::json::dump(originsReply(r)));
+            const bool coupled=method=="physiology";
+            const bool consumer=method=="fauna" || method=="origins" || coupled;
+            auto r=read(args,method=="biosphere" || consumer,consumer,coupled);
+            if (method=="origins" || coupled) return reply.ok(plugins::json::dump(originsReply(r,coupled)));
             if (method=="fauna") return reply.ok(plugins::json::dump(faunaReply(r)));
             if (method=="biosphere") return reply.ok(plugins::json::dump(biosphereReply(r)));
             if (method=="grow") r.planet.useEcology=true;

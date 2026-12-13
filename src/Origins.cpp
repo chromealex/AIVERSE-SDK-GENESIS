@@ -1,4 +1,4 @@
-#include "Origins.h"
+#include "Physiology.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -20,11 +20,26 @@ Traits representative(const Origins& p) {
             mode(p.pairs),mode(p.size),mode(p.segments)};
 }
 
+OriginForm form(Traits t) {
+    const auto limb=t.pairs ? static_cast<OriginLimb>(1+t.limb) : OriginLimb::None;
+    const int depth=60+t.size*30;
+    const int width=100+t.size*34+(t.symmetry ? 0 : t.segments*18);
+    const int length=width+(t.symmetry ? 80+t.segments*(35+t.size*6) : 0);
+    const int reach=limb==OriginLimb::None ? 0 : limb==OriginLimb::Pad ? depth/2 :
+                    limb==OriginLimb::Paddle ? depth : depth*3/2;
+    return {t.segments+1,2*t.pairs,2*t.sensors,length,width,depth,reach,
+            bool(t.symmetry),limb,static_cast<OriginFeeding>(t.feeding)};
+}
+
 // A consumer samples the existing habitat without drawing down its stocks.
 // Channel order follows OriginFeeding. Land access falls as open water rises.
 struct HabitatBudget {
     std::array<Real,4> food;
-    Real water, gravity, foliage, darkness, upkeep;
+    Real water, gravity, foliage, darkness, upkeep, oxygen;
+    const Planet* planet;
+    const Habitat* habitat;
+    const Organs* organs=nullptr;
+    bool moving=false;
 };
 HabitatBudget resources(const Biosphere& b,const Planet& planet) {
     const auto ocean=units(b.climate.oceanPermille);
@@ -40,14 +55,14 @@ HabitatBudget resources(const Biosphere& b,const Planet& planet) {
              (foliage+b.supply)*assimilation*(one-water),
              (b.cell.reserve+b.supply)*assimilation*water*15/10,
              b.community.grazers*assimilation*34/10},
-            water,units(planet.gravityMilliG),foliage,darkness,upkeep};
+            water,units(planet.gravityMilliG),foliage,darkness,upkeep,oxygen,&planet,&b.habitat};
 }
 
 // Gains from search area, propulsion and detection compete with maintenance,
 // a load-bearing penalty and the energetic cost of moving more structures.
-Real surplus(Traits t,const HabitatBudget& h,Real expectedPairs=-one) {
+Real baseSurplus(Traits t,const HabitatBudget& h,Real expectedPairs,Real access=Real::fromInt(1)) {
     const auto diet=static_cast<OriginFeeding>(t.feeding);
-    const auto energy=h.food[t.feeding];
+    const auto energy=h.food[t.feeding]*access;
     const auto size=Real::fromRatio(t.size,6);
     const auto pairs=expectedPairs<Real{} ? Real::fromRatio(t.pairs,6) : expectedPairs;
     const auto segments=Real::fromRatio(t.segments,7), sensors=Real::fromRatio(t.sensors,4);
@@ -68,6 +83,47 @@ Real surplus(Traits t,const HabitatBudget& h,Real expectedPairs=-one) {
     const auto cost=h.upkeep+size*size*load*units(210)+segments*segments*load*units(170)
                     +pairs*pairs*units(240)+pairs*units(41)+sensors*sensors*units(150);
     return gain+direction-cost;
+}
+
+// Sample all alternatives against the same, unmodified food stocks. One
+// exchange unit represents different amounts of the four food sources.
+int portions(int count,int feeding) {
+    constexpr std::array consumersPerUnit{55,70,180,250};
+    return 1+(count-1)/consumersPerUnit[feeding];
+}
+
+MetabolicStep budgetFor(Traits t,const HabitatBudget& h,Real pairs) {
+    MetabolicStep report{};
+    auto body=form(t);
+    report.feeding=body.feeding;
+    auto access=one;
+    if (h.moving) {
+        report.movement=movement(body,h.gravity,h.water,h.oxygen);
+        // Slower foraging limits the useful share of a meal. Passive
+        // absorption is independent of travel. Unused food remains spent.
+        const auto active=std::array{Real{},units(550),units(350),units(900)}[t.feeding];
+        access-=active*(one-report.movement.capacity);
+    }
+    report.base=baseSurplus(t,h,pairs,access);
+    report.food=h.food[t.feeding]*access;
+    if (h.organs)
+        report.organs=organBudget(*h.organs,body,*h.planet,*h.habitat,report.food,
+                                  report.movement.oxygenDemand);
+    report.net=report.base+report.organs.gain-report.organs.upkeep-report.movement.cost;
+    return report;
+}
+
+Real surplus(Traits t,const HabitatBudget& h,Real expectedPairs=-one) {
+    if (!h.organs && !h.moving) return baseSurplus(t,h,expectedPairs);
+    if (expectedPairs<Real{}) return budgetFor(t,h,expectedPairs).net;
+    // Hidden limb types are selected in proportion to their expression.
+    const auto n=std::clamp(expectedPairs*6,Real{},one*6);
+    t.pairs=int(n.toInt());
+    const auto lo=budgetFor(t,h,expectedPairs).net;
+    const auto fraction=n-Real::fromInt(t.pairs);
+    if (t.pairs>=6 || fraction==Real{}) return lo;
+    ++t.pairs;
+    return lo+(budgetFor(t,h,expectedPairs).net-lo)*fraction;
 }
 
 // Marginal selection evaluated against the same parental background at each
@@ -129,18 +185,40 @@ Entity foundOrigins(World& world) {
 }
 
 // GPU-TWIN: exempt — one offline population query, seven tables of 2–8 frequencies.
-void advanceOrigins(World& world,Entity id,const Biosphere& b,const Planet& planet) {
+static void evolve(World& world,Entity id,const Biosphere& b,const Planet& planet,
+                   Physiology* physiology,Organs* organs,Community* community) {
     if (!world.has<Origins>(id) || !planet.valid() || !b.climate.valid())
         throw std::invalid_argument("Expected a consumer population and a valid habitat");
     auto& p=world.get<Origins>(id);
     if (!b.community.ecology.initialized || b.community.ecology.lastTick!=p.generation ||
         p.generation>=maxGenerations)
         throw std::invalid_argument("Advance the habitat once before its consumers");
-    ++p.generation;
-    if (!p.count) return;
+    if (!p.count) {
+        ++p.generation;
+        if (physiology) {
+            physiology->last={};
+            if (physiology->enabled.organs || physiology->enabled.movement || physiology->enabled.feedback)
+                p.energyMilli=0;
+        }
+        return;
+    }
     const auto parent=representative(p);
-    const auto h=resources(b,planet);
-    const auto energy=surplus(parent,h);
+    auto h=resources(b,planet);
+    h.organs=organs;
+    h.moving=physiology && physiology->enabled.movement;
+    if (community) {
+        for (int i=0;i<4;++i) {
+            const auto need=portions(p.count,i);
+            const auto available=availableFood(*community,static_cast<OriginFeeding>(i));
+            h.food[i]*=Real::fromRatio(std::min(need,available),need);
+        }
+    }
+    auto report=budgetFor(parent,h,-one);
+    report.parentCount=p.count;
+    if (community) report.meal=reserveFood(*community,report.feeding,portions(p.count,parent.feeding));
+    if (physiology) physiology->last=report;
+    ++p.generation;
+    const auto energy=report.net;
     p.energyMilli=int((energy*1000).toInt());
     const auto change=std::clamp((energy-p.abundance/5000)/2,units(-350),units(350));
     p.abundance=p.abundance*(one+change);
@@ -159,19 +237,33 @@ void advanceOrigins(World& world,Entity id,const Biosphere& b,const Planet& plan
     inherit(p.pairs,parent,&Traits::pairs,h,energy);
     inherit(p.size,parent,&Traits::size,h,energy);
     inherit(p.segments,parent,&Traits::segments,h,energy);
+    if (organs) advanceOrgans(*organs,form(parent),planet,b.habitat,report.food,report.movement.oxygenDemand);
+}
+
+void advanceOrigins(World& world,Entity id,const Biosphere& b,const Planet& planet) {
+    if (world.has<Physiology>(id)) throw std::invalid_argument("Expected the physiology step");
+    evolve(world,id,b,planet,nullptr,nullptr,nullptr);
+}
+
+Entity foundPhysiology(World& world,Mechanisms enabled) {
+    auto id=foundOrigins(world);
+    world.add<Physiology>(id,Physiology{enabled});
+    world.add<Organs>(id,Organs{});
+    return id;
+}
+
+void advancePhysiology(World& world,Entity id,Biosphere& b,const Planet& planet) {
+    if (!world.has<Physiology>(id) || !world.has<Organs>(id))
+        throw std::invalid_argument("Missing physiology components");
+    auto& state=world.get<Physiology>(id);
+    evolve(world,id,b,planet,&state,state.enabled.organs ? &world.get<Organs>(id) : nullptr,
+           state.enabled.feedback ? &b.community : nullptr);
 }
 
 // GPU-TWIN: exempt — map seven modal traits to one exported body.
 OriginForm originForm(const Origins& p) {
     if (!p.count) throw std::invalid_argument("No living consumer");
     const auto t=representative(p);
-    const auto limb=t.pairs ? static_cast<OriginLimb>(1+t.limb) : OriginLimb::None;
-    const int depth=60+t.size*30;
-    const int width=100+t.size*34+(t.symmetry ? 0 : t.segments*18);
-    const int length=width+(t.symmetry ? 80+t.segments*(35+t.size*6) : 0);
-    const int reach=limb==OriginLimb::None ? 0 : limb==OriginLimb::Pad ? depth/2 :
-                    limb==OriginLimb::Paddle ? depth : depth*3/2;
-    return {t.segments+1,2*t.pairs,2*t.sensors,length,width,depth,reach,
-            bool(t.symmetry),limb,static_cast<OriginFeeding>(t.feeding)};
+    return form(t);
 }
 } // namespace aiverse::genesis

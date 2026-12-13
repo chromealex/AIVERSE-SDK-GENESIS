@@ -41,46 +41,58 @@ const char* name(Lineage line) {
 }
 
 bool Planet::valid() const {
-    return gravityMilliG >= 250 && gravityMilliG <= 3000 &&
-           oxygenPermille >= 120 && oxygenPermille <= 300 &&
-           pressurePa >= 65000 && pressurePa <= 150000 &&
-           temperatureC >= -10 && temperatureC <= 40 &&
-           lightPermille >= 400 && lightPermille <= 1600 &&
-           orbitMilliAU >= 600 && orbitMilliAU <= 2000 &&
-           eccentricityPermille >= 0 && eccentricityPermille <= 500 &&
-           dayHours >= 4 && dayHours <= 240 && tiltTenths >= 0 && tiltTenths <= 900 &&
-           membranePermille >= 400 && membranePermille <= 1600 &&
+    if (wide) {
+        if (gravityMilliG<100 || gravityMilliG>5000 || pressurePa<0 || pressurePa>10000000 ||
+            pressurePicoPa<0 || pressurePicoPa>=1000000000 || (pressurePa && pressurePicoPa) ||
+            oxygenPermille<0 || oxygenPermille>1000 || oxygenPpm < -1 || oxygenPpm>1000000 ||
+            carbonDioxidePpm<0 || carbonDioxidePpm>1000000 || waterVaporPpm<0 || waterVaporPpm>1000000 ||
+            temperatureC< -273 || temperatureC>600 || lightPermille<0 || lightPermille>5000 ||
+            orbitMilliAU<1 || orbitMilliAU>100000 || (orbitMilliAU<100 && fluxMicroEarth<0) ||
+            fluxMicroEarth < -1 || fluxMicroEarth>100000000 ||
+            eccentricityPermille<0 || eccentricityPermille>800 ||
+            dayHours<1 || dayHours>100000 || tiltTenths<0 || tiltTenths>1800) return false;
+    } else {
+        if (gravityMilliG<250 || gravityMilliG>3000 || pressurePa<65000 || pressurePa>150000 ||
+            oxygenPermille<120 || oxygenPermille>300 || oxygenPpm!=-1 ||
+            carbonDioxidePpm<1 || carbonDioxidePpm>10000 || waterVaporPpm<0 || waterVaporPpm>40000 ||
+            temperatureC< -10 || temperatureC>40 || lightPermille<400 || lightPermille>1600 ||
+            orbitMilliAU<600 || orbitMilliAU>2000 || eccentricityPermille<0 || eccentricityPermille>500 ||
+            dayHours<4 || dayHours>240 || tiltTenths<0 || tiltTenths>900 ||
+            fluxMicroEarth!=-1 || pressurePicoPa) return false;
+    }
+    return membranePermille >= 400 && membranePermille <= 1600 &&
            digestionPermille >= 100 && digestionPermille <= 1000 &&
            transferPermille >= 50 && transferPermille <= 800 &&
-           carbonDioxidePpm >= 1 && carbonDioxidePpm <= 10000 &&
-           waterVaporPpm >= 0 && waterVaporPpm <= 40000 &&
            argonPpm >= 0 && argonPpm <= 1000000 &&
-           oxygenPermille*1000+carbonDioxidePpm+argonPpm <= 1000000 &&
-           (nitrogenPpm==-1 || nitrogenPpm==1000000-oxygenPermille*1000-carbonDioxidePpm-argonPpm) &&
+           dryOxygen()+carbonDioxidePpm+argonPpm <= 1000000 &&
+           (nitrogenPpm==-1 || nitrogenPpm==1000000-dryOxygen()-carbonDioxidePpm-argonPpm) &&
            diet >= Diet::Automatic && diet <= Diet::Omnivore;
 }
 
 // GPU-TWIN: exempt — a scalar mixture and two inherited shares for one specimen.
 bool Planet::atmospheric() const {
-    return useAtmosphere || carbonDioxidePpm!=420 || waterVaporPpm!=10000 ||
+    return wide || useAtmosphere || carbonDioxidePpm!=420 || waterVaporPpm!=10000 ||
            argonPpm!=9340 || nitrogenPpm!=-1;
 }
 
 Atmosphere atmosphere(const Planet& planet) {
     if (!planet.valid()) throw std::invalid_argument("Invalid gas mixture");
     Atmosphere air{};
-    air.oxygenPpm=planet.oxygenPermille*1000;
+    air.oxygenPpm=planet.dryOxygen();
     air.nitrogenPpm=1000000-air.oxygenPpm-planet.argonPpm-planet.carbonDioxidePpm;
     // Dry mole fractions are diluted by water vapour. Keep trace gases precise
     // even in 16-fractional-bit builds by rounding once to integer millipascals.
     auto partial=[&](int dryPpm) {
-        auto scaled=int64_t(planet.pressurePa)*dryPpm*(1000000-planet.waterVaporPpm);
-        return static_cast<int>((scaled+500000000)/1000000000);
+        // Split high digits before multiplying by humidity. Even 10 MPa
+        // of pure gas fits int64_t and keeps a single final rounding.
+        const auto dry=int64_t(planet.pressurePa)*dryPpm;
+        const auto factor=1000000-planet.waterVaporPpm;
+        return (dry/1000000000)*factor+((dry%1000000000)*factor+500000000)/1000000000;
     };
     air.oxygenMilliPa=partial(air.oxygenPpm);
     air.carbonMilliPa=partial(planet.carbonDioxidePpm);
-    air.vaporMilliPa=static_cast<int>((int64_t(planet.pressurePa)*planet.waterVaporPpm+500)/1000);
-    auto response=[](int value,int reference) {
+    air.vaporMilliPa=(int64_t(planet.pressurePa)*planet.waterVaporPpm+500)/1000;
+    auto response=[](int64_t value,int reference) {
         return Real::fromRatio(2*value,value+reference);
     };
     // These are illustrative resource indices, not gas-exchange predictions.
@@ -112,6 +124,7 @@ Real orbitalFlux(const Planet& planet) {
     // Mean inverse-square flux over time on a Kepler ellipse, solar luminosity.
     auto root=one;
     for (int i=0;i<5;++i) root=(root+(one-e*e)/root)*Real::fromRatio(1,2);
+    if (planet.fluxMicroEarth>=0) return Real::fromRatio(planet.fluxMicroEarth,1000000)/root;
     return one/(a*a*root);
 }
 
@@ -125,7 +138,7 @@ Budget budget(const Population& p, const Planet& planet) {
     b.flux=orbitalFlux(planet);
     // Illustrative storage costs for dark intervals and seasonal variability.
     auto night=Real::fromRatio(planet.dayHours,240);
-    auto tilt=Real::fromRatio(planet.tiltTenths,900);
+    auto tilt=Real::fromRatio(planet.seasonalTilt(),900);
     auto stress=one+night+tilt*tilt+e;
     b.plants=ratio(planet.lightPermille)*b.flux/stress;
     if (planet.atmospheric()) b.plants=b.plants*atmosphere(planet).productivity;
@@ -171,10 +184,10 @@ bool step(World& world, Entity id, const Planet& input) {
     auto& p = world.get<Population>(id);
     if (p.generation >= maxGenerations) return false;
     const auto gravity = Real::fromRatio(planet.gravityMilliG,1000);
-    const auto thermal = Real::fromRatio(115-planet.temperatureC,100);
+    const auto thermal = Real::fromRatio(std::max(5,115-planet.temperatureC),100);
     const bool plant = p.lineage == Lineage::Tree;
     auto resource = plant ? Real::fromRatio(planet.lightPermille,1000)
-        : Real::fromRatio(planet.oxygenPermille,210) * Real::fromRatio(planet.pressurePa,101325);
+        : Real::fromRatio(planet.dryOxygen(),210000) * Real::fromRatio(planet.pressurePa,101325);
     const auto variation = Real::fromRatio(plant ? 30 : p.lineage == Lineage::Deer ? 22 : 16,1000);
     if (planet.ecology()) {
         if (planet.diet!=Diet::Automatic && (planet.diet==Diet::Producer)!=plant) return false;

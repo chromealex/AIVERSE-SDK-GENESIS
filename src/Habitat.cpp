@@ -24,7 +24,7 @@ Habitat advanceHabitat(const Planet& planet, const Climate& climate, Real previo
         throw std::invalid_argument("Invalid habitat input");
 
     const Real ocean=permille(climate.oceanPermille);
-    const Real tilt=Real::fromRatio(planet.tiltTenths,900);
+    const Real tilt=Real::fromRatio(planet.seasonalTilt(),900);
     // Triangle wave, with opposite seasons six ticks apart. A locked planet
     // represents a site near the terminator, with constant grazing light.
     const int phase=tick%12;
@@ -34,8 +34,11 @@ Habitat advanceHabitat(const Planet& planet, const Climate& climate, Real previo
     const Real flux=orbitalFlux(planet);
     const Real irradiance=flux*permille(planet.lightPermille)*angle*incidence;
     const Real warmth=irradiance/(irradiance+permille(500));
-    const Real heat=Real::fromInt(planet.temperatureC)+(warmth-Real::fromRatio(2,3))*36
-                   +season*tilt*24*(one-ocean*permille(650));
+    // A supplied wide-range temperature is already the mean at the
+    // selected level. Do not apply a second mean greenhouse or solar offset.
+    auto heat=Real::fromInt(planet.temperatureC)+season*tilt*24*(one-ocean*permille(650));
+    if (!planet.wide) heat+=(warmth-Real::fromRatio(2,3))*36;
+    heat=std::max(Real::fromRatio(-27315,100),heat);
     const Real usable=irradiance*atmosphere(planet).productivity;
     const Real light=usable/(usable+permille(500));
 
@@ -45,7 +48,14 @@ Habitat advanceHabitat(const Planet& planet, const Climate& climate, Real previo
     const Real ocean2=ocean*ocean, ocean4=ocean2*ocean2;
     const Real runoff=permille(45)+ocean*permille(25)+ocean4*ocean4*permille(350);
     const Real evaporation=permille(55)+warmth*permille(90)+fraction(heat/30)*permille(50);
-    const Real water=fraction(previousWater*(one-runoff-evaporation)+rain);
+    auto water=fraction(previousWater*(one-runoff-evaporation)+rain);
+    if (planet.wide) {
+        // Fraction of the store usable by this water-dependent lineage.
+        // This is a stress response, not an equation of state.
+        const auto retention=fraction(Real::fromRatio(planet.pressurePa,20000));
+        const auto thermal=fraction((heat+Real::fromInt(20))/20)*fraction((Real::fromInt(100)-heat)/40);
+        water=water*retention*thermal;
+    }
     const Real incident=flux*permille(climate.radiationPermille);
     const Real exposure=incident/(incident+one+permille(climate.magneticPermille)*3);
     return {water,light,heat,exposure};
@@ -54,7 +64,7 @@ Habitat advanceHabitat(const Planet& planet, const Climate& climate, Real previo
 // GPU-TWIN: exempt — two scalar payoff estimates per query, no per-cell simulation.
 Cell cellBudget(const Habitat& h, const Climate& climate, Real membrane) {
     if (!climate.valid() || !validFraction(h.water) || !validFraction(h.light) ||
-        !validFraction(h.exposure) || !(h.heat>=Real::fromInt(-100) && h.heat<=Real::fromInt(100)) ||
+        !validFraction(h.exposure) || !(h.heat>=Real::fromInt(-274) && h.heat<=Real::fromInt(625)) ||
         !(membrane>Real{} && membrane<=Real::fromInt(3)))
         throw std::invalid_argument("Invalid cell budget input");
 
