@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"examples"))
 from bake import unpack, vectors, require
 
 
-def inspect(folder, line, g):
+def inspect(folder, line, g, calibrate=True):
     meta=json.loads((folder/"result.json").read_text())
     scene=json.loads((folder/"scene.json").read_text())
     require(scene["model"]=="specimen.glb","Unexpected scene asset")
@@ -35,7 +35,7 @@ def inspect(folder, line, g):
     size=np.ptp(xyz,axis=0)
     require(np.max(abs(size-meta["sizeMetres"]))<.0001 and abs(xyz[:,1].min())<.0001,
             "Bounds or ground mismatch")
-    if g==1000:
+    if g==1000 and calibrate:
         if line=="human":
             require(abs(size[1]-68.9*.0254)<.05,"Human stature outside calibration")
         elif line=="deer":

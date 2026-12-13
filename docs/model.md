@@ -50,14 +50,23 @@ All quantities are integers. The reference uses rounded
 [standard sea-level conditions](https://www.faa.gov/documentLibrary/media/Order/FAA-H-8083-28_Order_8083.28.pdf#page=72).
 It does not model geological climate history.
 
+## Regional generation and ecology
+
+Use [the 30-specimen collection](collection.md) for individual GLBs or whole groups.
+The additional bridge method `anatomy` returns schema 2 with five height stations.
+Levels and local stretch, width and depth are in ten-thousandths. The baker integrates
+a smooth field and transforms normals using the inverse transpose. The optional
+[orbital and dietary model](ecology.md) adds two inherited distributions and a
+reported energy budget. The legacy experiment below leaves this mode off.
+
 ## Selection and generation
 
-Each ECS population stores two independent distributions, reach and support,
-over seven inherited values from 0.4 to 1.6. Founders start at 0.4 and 1.4.
+Each ECS population stores three independent distributions, reach, support and regional allocation,
+over seven inherited values from 0.4 to 1.6. Founders start at 0.4, 1.4 and 1.0 respectively.
 For each trait value x, weight its frequency by x / (B + C x²). For reach, B
 is relative light for plants or relative oxygen partial pressure for animals
 and C is relative gravity. For support, B is gravity times (115 − temperatureC)
-divided by 100 and C is 1. Each tick transfers a small fraction of offspring to
+divided by 100 and C is 1. Allocation uses the reach resource as B and (115 − temperatureC) / 100 as C. Each tick transfers a small fraction of offspring to
 neighbouring classes and normalizes. The transfer fraction per side is 0.030,
 0.022 or 0.016 for tree, deer or human respectively. These rules and coefficients
 are illustrative. The default has an optimum near 1 by construction.
@@ -72,7 +81,7 @@ It accepts one static, unrigged Y-up mesh with dense float positions and normals
 embedded base colour, metallic-roughness and normal maps, no tangents or pre-existing
 morphs. Use trusted, visually reviewed models. Texture slots alone cannot prove realism.
 
-GPU-TWIN: exempt — one specimen query updates two seven-entry distributions. Offline
+GPU-TWIN: exempt — one specimen query updates three seven-entry distributions. Offline
 asset conversion runs once per export. No new engine simulation kernel or rendering
 backend is installed.
 
@@ -101,3 +110,14 @@ The example embeds the tree textures, moves the branch UVs into channel zero,
 uses a cutout for leaves and varies all three meshes. Source file digests are in
 [sources.json](../examples/sources.json). These licences apply to the assets.
 The repository does not grant a separate licence to the SDK code.
+
+## Independent reference comparison
+
+[ANSUR II male survey CSV](https://github.com/jocimarcan/antopometric-database/blob/master/ANSUR_II_MALE_Public.csv)
+contains 4,082 records. The 5th, median and 95th percentiles for stature are
+1648, 1755 and 1870 mm. The regional Earth adult measures 1760 mm with shoes
+and hair. The upper 160 mm of the mesh spans 208 × 242 mm, outside the survey
+ranges of 146–163 and 188–211 mm for head breadth and length. The mesh includes
+hair and ears. These proxies cannot validate anatomical landmarks. This sample
+does not represent the entire human population. Reproduce the comparison with
+`python3 tests/reference.py "$ANSUR_CSV" "$BUILD_ROOT/earth/human/specimen.glb"`.

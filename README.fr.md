@@ -1,15 +1,15 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
-  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/independent-on-dark.svg">
+  <img src="brand/independent-on-light.svg" alt="GENESIS for AIVERSE ENGINE" width="520">
 </picture>
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
 # AIVERSE GENESIS SDK
 
-Générez des variantes 3D texturées d’un arbre, d’un cerf ou d’un adulte habillé et produisez un PNG à partir du même GLB. Le modèle de sélection illustratif modifie les proportions au sein d’une lignée existante. L’espèce et l’anatomie viennent du modèle fourni.
+Générez des variantes 3D texturées de plantes, d’animaux et d’adultes habillés et produisez un PNG à partir du même GLB. Le modèle de sélection illustratif modifie les proportions au sein d’une lignée existante. L’espèce et l’anatomie viennent du modèle fourni.
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 plantes · 10 animaux · 10 personnes](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## Limites et licences
 
-Testé sur macOS avec Metal. Poses statiques uniquement. Le photoréalisme dépend du modèle source et de l’éclairage. Les trois modèles sources sont sous CC0. La licence du code du SDK reste à définir.
+Testé sur macOS avec Metal. Poses statiques uniquement. Le photoréalisme dépend du modèle source et de l’éclairage. Les 30 modèles sources sont sous CC0. La licence du code du SDK reste à définir.

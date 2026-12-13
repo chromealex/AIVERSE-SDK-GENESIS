@@ -1,15 +1,15 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
-  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/independent-on-dark.svg">
+  <img src="brand/independent-on-light.svg" alt="GENESIS for AIVERSE ENGINE" width="520">
 </picture>
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
 # AIVERSE GENESIS SDK
 
-Genera variantes 3D texturizadas de un árbol, un ciervo o una persona adulta vestida y renderiza el mismo GLB en PNG. El modelo ilustrativo de selección modifica las proporciones de un linaje existente. La especie y la anatomía proceden del modelo de entrada.
+Genera variantes 3D texturizadas de plantas, animales y personas adultas vestidas y renderiza el mismo GLB en PNG. El modelo ilustrativo de selección modifica las proporciones de un linaje existente. La especie y la anatomía proceden del modelo de entrada.
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 plantas · 10 animales · 10 personas](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## Límites y licencias
 
-Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los tres modelos originales son CC0. El código del SDK aún no tiene licencia asignada.
+Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK aún no tiene licencia asignada.

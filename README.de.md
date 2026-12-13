@@ -1,15 +1,15 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
-  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/independent-on-dark.svg">
+  <img src="brand/independent-on-light.svg" alt="GENESIS for AIVERSE ENGINE" width="520">
 </picture>
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
 # AIVERSE GENESIS SDK
 
-Erzeugt texturierte 3D-Varianten eines Baumes, eines Hirsches oder eines bekleideten Erwachsenen und rendert dieselbe GLB-Datei als PNG. Das beispielhafte Selektionsmodell ändert Proportionen innerhalb einer vorhandenen Linie. Art und Anatomie stammen aus dem Eingabemodell.
+Erzeugt texturierte 3D-Varianten von Pflanzen, Tieren und bekleideten Erwachsenen und rendert dieselbe GLB-Datei als PNG. Das beispielhafte Selektionsmodell ändert Proportionen innerhalb einer vorhandenen Linie. Art und Anatomie stammen aus dem Eingabemodell.
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 Pflanzen · 10 Tiere · 10 Menschen](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## Grenzen und Lizenzen
 
-Unter macOS mit Metal getestet. Nur statische Posen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die drei Ausgangsmodelle stehen unter CC0. Für den SDK-Code ist noch keine Lizenz festgelegt.
+Unter macOS mit Metal getestet. Nur statische Posen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die 30 Ausgangsmodelle stehen unter CC0. Für den SDK-Code ist noch keine Lizenz festgelegt.

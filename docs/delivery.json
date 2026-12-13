@@ -16,6 +16,34 @@
     "tests/Check.cpp",
     "tests/Package.cpp",
     "tests/gallery.py",
-    "docs/gallery.md"
-  ]
+    "docs/gallery.md",
+    "tests/reference.py",
+    "tests/check_collection.py",
+    "docs/collection.md",
+    "docs/ecology.md"
+  ],
+  "anatomy": {
+    "status": "prototype",
+    "acceptance": [
+      "Preserve the original generation API",
+      "Compare anatomical regions and material parameters across three gravity levels",
+      "Check independent reference measurements against Earth outputs",
+      "Publish a development listing and a theme-aware GENESIS mark"
+    ]
+  },
+  "collection": {
+    "status": "prototype",
+    "acceptance": [
+      "10 distinct source meshes each for plants, animals and people",
+      "Verify pins, dimensions and render the baked GLB for each specimen"
+    ]
+  },
+  "ecology": {
+    "status": "prototype",
+    "acceptance": [
+      "Change orbital distance, eccentricity, day length and axial tilt independently",
+      "Trace trophic transfer and cellular costs into inherited traits",
+      "Keep legacy experiments reproducible and test both numeric modes"
+    ]
+  }
 }

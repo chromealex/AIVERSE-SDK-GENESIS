@@ -1,15 +1,15 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
-  <img src="brand/wordmark-on-light.svg" alt="AIVERSE / GENESIS" width="520">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/independent-on-dark.svg">
+  <img src="brand/independent-on-light.svg" alt="GENESIS for AIVERSE ENGINE" width="520">
 </picture>
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
 # AIVERSE GENESIS SDK
 
-Плагин создаёт текстурированные 3D-варианты дерева, оленя или одетого взрослого человека и рендерит тот же GLB в PNG. Условная модель отбора меняет пропорции внутри выбранной линии. Вид и анатомию задаёт исходная модель.
+Плагин создаёт текстурированные 3D-варианты растений, животных и одетых взрослых людей и рендерит тот же GLB в PNG. Условная модель отбора меняет пропорции внутри выбранной линии. Вид и анатомию задаёт исходная модель.
 
-[0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 растений · 10 животных · 10 людей](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
@@ -48,4 +48,4 @@ void experiment() {
 
 ## Ограничения и лицензирование
 
-Проверено на macOS с Metal. Только статичные позы. Фотореализм зависит от исходника и освещения. Три исходные модели доступны по CC0. Лицензия на код SDK пока не выбрана.
+Проверено на macOS с Metal. Только статичные позы. Фотореализм зависит от исходника и освещения. Все 30 исходных моделей доступны по CC0. Лицензия на код SDK пока не выбрана.
