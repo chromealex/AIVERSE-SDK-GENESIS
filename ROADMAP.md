@@ -114,3 +114,5 @@
 54. **Atmospheric column audit.** Reproduce the isolated radiative-convective column, separate clear-sky and cloud contributions and check the area assumptions against the planetary reference. [Results](docs/atmosphere-audit.md) cover four seasonal configurations and a dry area control in two numerical builds. Keep runtime histories unchanged pending fixed-profile validation.
 
 55. **Clear and cloudy columns.** Pre-register independent profile comparisons at fixed temperature, humidity, geometry and cloud settings. Track separate reflected solar and outgoing thermal errors, surface fluxes and vertical heating before testing any changes in the coupled histories.
+
+56. **Surface chemistry across freezing (in progress).** Test continuity of scale-consistent dissociation constants, nutrient alkalinity on measured samples, and coupled carbon transfer against schema 24. Reconcile the independent cohort and area controls.

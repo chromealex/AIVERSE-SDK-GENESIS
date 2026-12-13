@@ -608,5 +608,13 @@
       "tests/AtmosphereScale.cpp",
       "tests/check_atmosphere_audit.py"
     ]
+  },
+  "surfaceEquilibrium": {
+    "status": "in-progress",
+    "acceptance": [
+      "No parameter selection by pH or survival outcomes",
+      "Reproduce legacy cold histories and check phase and energy limits",
+      "Verify sample mass, charge, surface chemistry and published coordinator controls"
+    ]
   }
 }
