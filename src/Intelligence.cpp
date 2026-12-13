@@ -323,6 +323,12 @@ EarthInputs complexEarth() {
     return x;
 }
 
+EarthInputs oceanEarth() {
+    auto x=processesEarth();
+    x.history.process.ocean.marine=1;
+    return x;
+}
+
 EarthInputs processesEarth() {
     auto x=prebioticEarth();
     x.history.process.processes=1;
@@ -530,7 +536,15 @@ Entity foundEarth(World& world,const EarthInputs& input) {
     if (input.history.enabled) {
         planet=beginHistory(settings);
         if (input.history.biomass) planet.biomass.detritusMmol=box.carbon;
-        initial=history_detail::climate(planet,input.temperatureC,box.carbonDioxide,0,
+        const auto& o=input.history.process.ocean;
+        auto& sea=planet.processes.sea;
+        if (o.marine) {
+            sea.airMmol=int(1LL*box.carbonDioxide*o.initialAirPermille/1000);
+            sea.aqueousMmol=box.carbonDioxide-sea.airMmol;
+            sea.regions=oceanRegions(o,input.history.process.sourceRegion);
+            sea.sources=int(std::count_if(sea.regions.begin(),sea.regions.end(),[](int r){return r>0;}));
+        }
+        initial=history_detail::climate(planet,input.temperatureC,o.marine ? sea.airMmol : box.carbonDioxide,0,
                     input.stressPermille,input.geology.weatheringPermille,excess,0);
     }
     auto liquid=liquidInventory(initial,input.pressurePa,settings.inventory);
@@ -597,6 +611,8 @@ void advanceEarth(World& world,Entity id) {
     }
     if (x.geology.pulseCount || h)
         applyPulses(e,box,world.get<Geochemistry>(id),world.get<OxygenSinks>(id),tick,h);
+    const bool marine=x.history.process.ocean.marine;
+    if (marine) h->processes.sea.airMmol+=e.effects.addedCO2Mmol;
     e.heatMilliK-=(e.heatMilliK+23)/24;
     e.temperatureMilliK=273150+x.temperatureC*1000+e.heatMilliK+e.effects.heatMilliK;
     const int pressurePa=h ? h->star.pressurePa : x.pressurePa;
@@ -604,7 +620,7 @@ void advanceEarth(World& world,Entity id) {
         // A short event lasts at most a few decades. Its mean shade rounds
         // to zero at permille resolution over a geological interval.
         const bool fast=x.history.shortEvents;
-        e.temperatureMilliK=history_detail::climate(*h,x.temperatureC,box.carbonDioxide,
+        e.temperatureMilliK=history_detail::climate(*h,x.temperatureC,marine ? h->processes.sea.airMmol : box.carbonDioxide,
             fast ? 0 : e.effects.dimmingPermille,x.stressPermille,x.geology.weatheringPermille,
             e.heatMilliK,fast ? 0 : e.effects.heatMilliK);
         if (fast) {
@@ -667,7 +683,8 @@ void advanceEarth(World& world,Entity id) {
     if (processes)
         advanceProcesses(h->processes,y.process,box,h->regional,h->continents,h->vents.reserveMmol,
                          world.get<ElementCycle>(id).waterActivityPermille,h->vents.fixationPermille,
-                         wet ? x.chemicalCapacity : 0,tick,h->replicas.firstAssembly>=0,beforeLife);
+                         wet ? x.chemicalCapacity : 0,tick,h->replicas.firstAssembly>=0,beforeLife,
+                         y.abioticPermille*h->vents.activityPermille/1000,h->sources.transitioned);
     advanceRedox(box,e.effects.lightPermille,moisture ? bio.photoActivity : 0,respiration,
                  tick,x.photoCapacity*nutrients/1000,wet ? x.chemicalCapacity : 0,detritus,
                  hydro ? h->vents.reserveMmol : 0,hydro ? h->vents.fixationPermille : 0,y.oceanOxygen,
@@ -675,7 +692,12 @@ void advanceEarth(World& world,Entity id) {
     if (box.chemoFixed) first(h->firstDarkFixation,true,tick);
     int chemicalWork=processes ? h->processes.usableJ : box.anaerobicJ, aerobicWork=box.aerobicJ;
     int founderLimit=-1;
-    if (y.prebiotic) {
+    if (marine) {
+        advanceSources(*h,y,tick);
+        chemicalWork-=h->replicas.workSpentJ;
+        if (chemicalWork<0) throw std::logic_error("Regional work overdraft");
+        if (beforeLife || !h->crises.population) founderLimit=0;
+    } else if (y.prebiotic) {
         auto& r=h->replicas;
         h->transferredMmol=h->founderCarbonMmol=0;
         h->precursorInput=beforeLife ? box.chemoFixed : 0;
@@ -738,6 +760,10 @@ void advanceEarth(World& world,Entity id) {
             sinks.initialReducedHydrogenMmol!=e.partition.reducedHydrogenMmol)
             throw std::logic_error("Geological partition imbalance");
     }
+    if (marine) {
+        const auto& g=world.get<Geochemistry>(id);
+        closeOcean(h->processes.sea,box.carbonDioxide,g.weatheredCO2Mmol,g.returnedCO2Mmol);
+    }
     const int nitrogen=y.nutrientCycles ? h->nutrients.nitrogen.availablePermille : std::min(1000,remaining[elementIndex("N")]/100);
     const int sulfur=y.nutrientCycles ? h->nutrients.sulfur.availablePermille : std::min(1000,remaining[elementIndex("S")]);
     const int carbon=std::min(1000,box.carbonDioxide/10);
@@ -758,12 +784,25 @@ void advanceEarth(World& world,Entity id) {
         if (processes) {
             const auto& p=h->processes;
             for (int k=0;k<64;++k) {
-                const int spent=beforeLife && k+1==p.source ? h->replicas.workSpentJ : 0;
+                int spent=beforeLife && k+1==p.source ? h->replicas.workSpentJ : 0;
+                bool candidate=k+1==p.source;
+                if (marine) {
+                    auto& cell=sites.cells[k];
+                    if (k>=32) cell.liquid[0]=p.localLiquid[k];
+                    spent=0;
+                    candidate=false;
+                    for (int j=0;j<p.sea.sources;++j) {
+                        if (p.sea.regions[j]!=k+1 || h->sources.transitioned[j]) continue;
+                        candidate=true;
+                        cell.founderQuota=h->sources.quota[j];
+                        spent=h->sources.history[j].workSpentJ;
+                    }
+                }
                 const int local=p.workJ[k]-spent;
                 const int budget=p.usableJ-h->replicas.workSpentJ;
                 sites.cells[k].chemicalPermille=budget ?
                     int(1LL*env.chemical*local/budget) : 0;
-                if (beforeLife && k+1!=p.source) sites.cells[k].chemicalPermille=0;
+                if (beforeLife && !candidate) sites.cells[k].chemicalPermille=0;
             }
         }
         // Only previously sustained functions can support a new feeding step.
@@ -794,7 +833,9 @@ void advanceEarth(World& world,Entity id) {
                                        bio.web.herbivores,bio.web.predators};
         auto& m=h->biomass;
         int supply=box.fixed+box.chemoFixed;
-        if (beforeLife) {
+        if (marine) {
+            supply=transferSources(*h,bio,tick,box.fixed,box.chemoFixed,y.membranes);
+        } else if (beforeLife) {
             auto& r=h->replicas;
             if (counts[1]) {
                 if (founderLimit<=0) throw std::logic_error("Missing prebiotic founders");

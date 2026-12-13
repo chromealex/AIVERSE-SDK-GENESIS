@@ -9,8 +9,9 @@ int main(int argc, char** argv) {
         const std::string flag=argv[2];
         if (flag!="--anatomy" && flag!="--grow" && flag!="--biosphere" &&
             flag!="--fauna" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution" &&
-            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins" && flag!="--earth-prebiotic" && flag!="--earth-processes") return 2;
-        method=flag=="--earth-processes" ? "earthProcesses" :
+            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins" && flag!="--earth-prebiotic" && flag!="--earth-processes" && flag!="--earth-ocean") return 2;
+        method=flag=="--earth-ocean" ? "earthOcean" :
+               flag=="--earth-processes" ? "earthProcesses" :
                flag=="--earth-prebiotic" ? "earthPrebiotic" :
                flag=="--earth-origins" ? "earthOrigins" :
                flag=="--earth-carbon" ? "earthCarbon" :

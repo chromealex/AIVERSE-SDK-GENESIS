@@ -64,6 +64,33 @@ inline I power(I x) {
 }
 
 // GPU-TWIN: exempt — one scalar offline equilibrium query, no spatial update.
+// total and alkalinity use 1e-10 mol/L and eq/L (or per kg for seawater).
+inline Carbonate partition(int carbon,I total,I alkalinity,I k1,I k2,I kw,I density=100000000) {
+    struct Solution { I neutral,bicarb,sum,residual; };
+    auto evaluate=[&](I ph) {
+        // Relative concentrations normalised to the largest form.
+        const I largest=std::max({k1-ph,I(0),ph-k2});
+        auto fraction=[&](I logRatio){ return (power(largest-logRatio)+500000)/1000000; };
+        const I x=fraction(k1-ph), y=fraction(0), z=fraction(ph-k2), sum=x+y+z;
+        const I charge=(total*(y+2*z)+sum/2)/sum;
+        return Solution{x,y,sum,(charge-alkalinity)*1000000+power(kw-ph)-power(ph)};
+    };
+    I lo=0,hi=kw;
+    while (lo<hi) {
+        const I mid=(lo+hi)/2;
+        if (evaluate(mid).residual<0) lo=mid+1;
+        else hi=mid;
+    }
+    const auto s=evaluate(lo);
+    if (s.residual>10000000 || s.residual< -10000000) return {};
+    const I residual=s.residual*density/100000000; // back to per litre
+    // Round cumulative boundaries so that the reported stocks conserve carbon.
+    const int neutral=int((carbon*s.neutral+s.sum/2)/s.sum);
+    const int firstTwo=int((carbon*(s.neutral+s.bicarb)+s.sum/2)/s.sum);
+    return {1,int((lo+50000)/100000),neutral,firstTwo-neutral,carbon-firstTwo,
+            int((residual+(residual<0?-5000000:5000000))/10000000)};
+}
+
 inline Carbonate solve(int carbon,int volume,int alk,int temperature) {
     if (carbon<0 || carbon>3000000 || volume<1000 || volume>100000000 ||
         carbon>10*volume || alk<0 || alk>10000 ||
@@ -74,28 +101,7 @@ inline Carbonate solve(int carbon,int volume,int alk,int temperature) {
     const I k1=pK1+interpolate(a.first,b.first), k2=pK2+interpolate(a.second,b.second);
     const I kw=pKw+interpolate(a.water,b.water);
     const I total=(I(carbon)*10000000+volume/2)/volume; // 1e-10 M
-    struct Solution { I neutral,bicarb,sum,residual; };
-    auto evaluate=[&](I ph) {
-        // Relative concentrations normalised to the largest form.
-        const I largest=std::max({k1-ph,I(0),ph-k2});
-        auto fraction=[&](I logRatio){ return (power(largest-logRatio)+500000)/1000000; };
-        const I x=fraction(k1-ph), y=fraction(0), z=fraction(ph-k2), sum=x+y+z;
-        const I charge=(total*(y+2*z)+sum/2)/sum; // 1e-10 eq/L
-        return Solution{x,y,sum,(charge-I(alk)*10000)*1000000+power(kw-ph)-power(ph)};
-    };
-    I lo=0,hi=kw;
-    while (lo<hi) {
-        const I mid=(lo+hi)/2;
-        if (evaluate(mid).residual<0) lo=mid+1;
-        else hi=mid;
-    }
-    const auto s=evaluate(lo);
-    if (s.residual>10000000 || s.residual< -10000000) return {};
-    // Round cumulative boundaries so that the reported stocks conserve carbon.
-    const int neutral=int((carbon*s.neutral+s.sum/2)/s.sum);
-    const int firstTwo=int((carbon*(s.neutral+s.bicarb)+s.sum/2)/s.sum);
-    return {1,int((lo+50000)/100000),neutral,firstTwo-neutral,carbon-firstTwo,
-            int((s.residual+(s.residual<0?-5000000:5000000))/10000000)};
+    return partition(carbon,total,I(alk)*10000,k1,k2,kw);
 }
 } // namespace carbonate_detail
 

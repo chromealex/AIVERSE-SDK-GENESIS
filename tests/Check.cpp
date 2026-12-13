@@ -273,6 +273,9 @@ int main() try {
     #include "ChemicalWork.inc"
     #include "ProcessClock.inc"
     #include "EarthProcesses.inc"
+    #include "MarineCarbonate.inc"
+    #include "AirSeaCarbon.inc"
+    #include "EarthOcean.inc"
     {
         auto runWorld=[&](const std::string& args) {
             return plugins::json::parseOr(invoke("physiology",args).data);

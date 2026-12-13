@@ -25,6 +25,7 @@ struct HabitatBand {
     std::uint64_t mask=0;
     int area=0, sunPermille=1000;
     Triplet liquid{};
+    int founderQuota=-1; // nonnegative reserves chemical recruitment for a local origin
     int chemicalPermille=-1;
     int phosphorusPermille=-1; // -1 uses the global box
 };
@@ -35,6 +36,7 @@ struct Habitats {
 struct RegionalLife {
     std::array<int,64> toNorth{}, toSouth{}; // gross photo migration by source
     std::array<std::array<int,4>,64> progress{};
+    std::array<int,64> introduced{};
     int firstRegion=0, moved=0, founded=0, lost=0, occupied=0, arrivals=0;
 };
 

@@ -464,5 +464,33 @@
       "tests/check_earth_processes.py",
       "tests/check_prebiotic_ledger.py"
     ]
+  },
+  "oceanOrigins": {
+    "status": "prototype",
+    "acceptance": [
+      "Check salinity limits and signed CO2 exchange without external carbon",
+      "Track independent source populations with shared budgets",
+      "Replay the multicellularity gate under matched counterfactuals",
+      "Verify schema 20 replay and both numeric modes"
+    ],
+    "evidence": [
+      "docs/earth-ocean.md",
+      "docs/earth-ocean.csv",
+      "docs/earth-ocean.svg",
+      "docs/air-sea-carbon.md",
+      "docs/marine-carbonate.md",
+      "docs/multicell-limits.md",
+      "docs/multicell-limits.csv",
+      "examples/earth_ocean.py",
+      "examples/ocean_chart.py",
+      "examples/multicell_limits.py",
+      "tests/AirSeaCarbon.inc",
+      "tests/MarineCarbonate.inc",
+      "tests/EarthOcean.inc",
+      "tests/check_air_sea.py",
+      "tests/check_marine_carbonate.py",
+      "tests/check_earth_ocean.py",
+      "tests/check_multicell_limits.py"
+    ]
   }
 }
