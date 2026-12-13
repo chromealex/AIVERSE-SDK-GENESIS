@@ -407,5 +407,33 @@
       "tests/check_nutrients.py",
       "tests/check_hydrothermal.py"
     ]
+  },
+  "prebiotic": {
+    "status": "prototype",
+    "acceptance": [
+      "Start without templates or ecological founders",
+      "Require continued inheritance after spontaneous assembly stops",
+      "Account for competing variants, carbon release, energy use and the transfer into Ecology",
+      "Run matched controls, replay and negative cases in both modes",
+      "Reproduce schema 18 with the new mechanism disabled and document scientific limits"
+    ],
+    "evidence": [
+      "docs/prebiotic.md",
+      "docs/prebiotic.csv",
+      "docs/prebiotic.svg",
+      "docs/prebiotic-mobility.svg",
+      "docs/prebiotic-evidence.md",
+      "docs/prebiotic-balance.md",
+      "docs/replicators.md",
+      "docs/prebiotic-gaps.md",
+      "docs/prebiotic-inputs.csv",
+      "examples/prebiotic.py",
+      "examples/prebiotic_chart.py",
+      "examples/prebiotic_inputs.py",
+      "tests/Replicators.inc",
+      "tests/Prebiotic.inc",
+      "tests/check_prebiotic.py",
+      "tests/check_prebiotic_ledger.py"
+    ]
   }
 }

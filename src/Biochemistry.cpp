@@ -129,7 +129,7 @@ void advanceBiochemistry(Biochemistry& state,const BioInputs& x,int tick) {
 void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
                          const Habitats& sites,int migrationPermille,
                          int feedingPermille,int herbivorePermille,
-                         int predatorPermille,int defensePermille) {
+                         int predatorPermille,int defensePermille,int founderLimit) {
     for (int v:{feedingPermille,herbivorePermille,predatorPermille,defensePermille})
         if (v<0 || v>1000) throw std::invalid_argument("Invalid food web index");
     validate(x);
@@ -147,6 +147,9 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
         areaSum+=cell.area;
     }
     if (areaSum!=2048) throw std::invalid_argument("Invalid planetary area");
+    // Negative restores the ordinary recruitment rules. Zero blocks all
+    // recruitment, positive allows one chemical population in a wet region.
+    int bestRegion=0,bestCapacity=0;
     auto& local=state.local;
     local.moved=local.founded=local.lost=local.occupied=local.arrivals=0;
     state.regional=true;
@@ -183,7 +186,12 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
             def.capacity[i+1]=(score*3*area+1024)/2048;
             if (i==0 && env.light) productivity[k]=cap*area;
             auto& progress=local.progress[k][i];
-            if (progress<1000) {
+            if (founderLimit>0 && i==1 && site.liquid[0] && score>exposure[i]+120 &&
+                def.capacity[i+1]>bestCapacity) {
+                bestRegion=k+1;
+                bestCapacity=int(def.capacity[i+1]);
+            }
+            if (founderLimit<0 && progress<1000) {
                 const int net=score-exposure[i]-120;
                 progress=net>0 ? std::min(1000,progress+net/strategies[i].delay)
                                : std::max(0,progress-40);
@@ -206,6 +214,15 @@ void advanceRegionalLife(Biochemistry& state,const BioInputs& x,int tick,
             if ((site.mask & target.mask) && target.liquid[0] && site.liquid[0])
                 def.neighbors.push_back(j+1);
         }
+    }
+    if (bestRegion) {
+        const int founders=std::min(bestCapacity,founderLimit);
+        state.ecology.populations[{bestRegion,2}]={founders,0};
+        local.progress[bestRegion-1][1]=1000;
+        local.firstRegion=bestRegion;
+        local.founded=founders;
+        state.lines[1].bornAt=tick;
+        state.lines[1].tolerance=100;
     }
     for (int i=0;i<4;++i) {
         auto& line=state.lines[i];

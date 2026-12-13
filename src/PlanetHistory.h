@@ -21,6 +21,7 @@
 #include "Hydrothermal.h"
 #include "Membranes.h"
 #include "NutrientCycles.h"
+#include "Replicators.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -49,6 +50,9 @@ struct HistoryInputs {
     int ventReservePermille=0, ventRatePermille=500, chemosynthesisPermille=0;
     int membranes=0, membraneVariationPermille=500, oceanOxygen=0;
     int nutrientCycles=0, nutrientRecyclingPermille=500;
+    int prebiotic=0, abioticPermille=350, assemblyPermille=600, copyingPermille=900;
+    int fidelityPermille=950, decayPermille=100, selectionPermille=1000;
+    int assemblySteps=8, transferToLife=1;
     int heatDays=30, dustDays=365, stepDays=7, acutePermille=1000;
 };
 
@@ -82,6 +86,10 @@ struct PlanetHistory {
     Membranes membrane{};
     OceanOxygen dissolved{};
     NutrientCycles nutrients{};
+    Replicators replicas{};
+    int firstPopulation=-1, assemblyActive=0, precursorInput=0, transferredMmol=0;
+    int founderCarbonMmol=0, foundingDepth=0, foundingRegion=0;
+    std::array<int,3> founderClasses{};
     int firstDarkFixation=-1;
     int photoPotentialPermille=0, oxidationRequestPermille=0, aerobicCofactorPermille=0;
     int selectionEnergy=0, selectionPressure=0;
