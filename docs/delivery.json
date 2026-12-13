@@ -22,7 +22,9 @@
     "docs/collection.md",
     "docs/ecology.md",
     "tests/growth.py",
-    "docs/growth.md"
+    "docs/growth.md",
+    "tests/atmosphere.py",
+    "docs/atmosphere.md"
   ],
   "anatomy": {
     "status": "prototype",
@@ -54,6 +56,14 @@
       "Build geometry from seeded rules and six pinned texture maps without a source mesh",
       "Compare three orbital distances with unchanged seed and camera",
       "Test inheritance, changing topology and repeatable GLB generation in both numeric modes"
+    ]
+  },
+  "atmosphere": {
+    "status": "prototype",
+    "acceptance": [
+      "Conserve gas fractions and report partial pressures",
+      "Change inherited crown shares over generations with equal founders and fixed orbit",
+      "Test atmosphere effects through the food chain and preserve historical modes"
     ]
   }
 }

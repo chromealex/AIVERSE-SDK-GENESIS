@@ -16,7 +16,8 @@ Growth growth(const Population& p, const Planet& planet) {
         5+rounded(vigor*23+allocation*3),
         rounded(Real::fromInt(320)+allocation*520+vigor*680),
         2+rounded(vigor*6),
-        rounded(Real::fromInt(34)+vigor*48+p.membrane.mean()*12)
+        rounded(Real::fromInt(34)+vigor*48+p.membrane.mean()*12),
+        rounded(p.spreadingShare*1000)
     };
 }
 

@@ -154,6 +154,49 @@ int main() try {
     CHECK(grown["ecology"]["diet"].str()=="producer");
     invoke("grow",R"({"lineage":"human"})",false);
     invoke("grow",R"({"diet":"grazer"})",false);
+    Planet mixture;
+    mixture.useAtmosphere=true;
+    auto referenceAir=atmosphere(mixture);
+    CHECK(referenceAir.carbonMilliPa==42131 && referenceAir.oxygenMilliPa==21065468);
+    CHECK(referenceAir.nitrogenPpm==780240 && referenceAir.productivity==Real::fromInt(1));
+    Planet scarce=mixture, abundant=mixture;
+    scarce.carbonDioxidePpm=180;
+    abundant.carbonDioxidePpm=1000;
+    for (auto line : {Lineage::Tree,Lineage::Deer,Lineage::Human}) {
+        auto left=simulate(line,scarce,192), right=simulate(line,abundant,192);
+        CHECK(left.reach.mean()<right.reach.mean());
+        CHECK(budget(left,scarce).food<budget(right,abundant).food);
+    }
+    World experiment;
+    auto treeId=found(experiment,Lineage::Tree);
+    const auto half=Real::fromRatio(1,2);
+    auto share=[&](){return experiment.get<Population>(treeId).spreadingShare;};
+    CHECK(share()==half);
+    for (int i=0;i<80;++i) CHECK(step(experiment,treeId,scarce));
+    CHECK(share()<half);
+    CHECK(step(experiment,treeId,abundant) && share()<half);
+    for (int i=0;i<180;++i) CHECK(step(experiment,treeId,abundant));
+    CHECK(share()>half && share()<Real::fromInt(1));
+    Planet dry=mixture;
+    dry.waterVaporPpm=0;
+    CHECK(atmosphere(dry).oxygenMilliPa>referenceAir.oxygenMilliPa);
+    CHECK(atmosphere(dry).productivity<referenceAir.productivity);
+    Planet thin=mixture;
+    thin.pressurePa=75000;
+    CHECK(atmosphere(thin).carbonMilliPa<referenceAir.carbonMilliPa);
+    Planet inert=mixture;
+    inert.argonPpm=40000;
+    CHECK(atmosphere(inert).productivity==referenceAir.productivity);
+    CHECK(!plugins::json::parseOr(invoke("grow","{}").data).find("atmosphere"));
+    auto gas=plugins::json::parseOr(invoke("grow",R"({"carbonDioxidePpm":420})").data);
+    CHECK(gas["atmosphere"]["spreadingPermille"].i64()==500);
+    CHECK(gas["atmosphere"]["nitrogenPpm"].i64()==780240);
+    auto diet=plugins::json::parseOr(invoke("simulate",R"({"lineage":"human","waterVaporPpm":0})").data);
+    CHECK(!diet["atmosphere"].find("compactPermille"));
+    for (auto bad : {R"({"carbonDioxidePpm":0})",R"({"waterVaporPpm":40001})",
+                     R"({"argonPpm":999999})",R"({"nitrogenPpm":-1})",
+                     R"({"nitrogenPpm":780241})",R"({"argonPpm":2147483647})"})
+        invoke("grow",bad,false);
     std::cout << "GENESIS bridge, selection and geometry OK\n";
 } catch (const std::exception& e) {
     std::cerr << "Failed: " << e.what() << '\n';

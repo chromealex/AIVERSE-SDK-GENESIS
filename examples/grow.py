@@ -129,6 +129,8 @@ def geometry(growth,seed):
     radius=growth["radiusMm"]/1000
     count=growth["branchCount"]
     length=growth["lateralMm"]/1000
+    # Interpolate among inherited forms, leaving pre-atmosphere recipes intact.
+    spread=(growth.get("spreadingPermille",500)-500)/500
     t=np.linspace(0,1,39)
     trunk=UP*t[:,None]*height
     trunk+=horizontal(4*t+seed)*(.115*t[:,None])
@@ -144,12 +146,13 @@ def geometry(growth,seed):
     lift=rng.uniform(-.1,.55,count)+.65*level
     s=np.linspace(0,1,11)[None,:,None]
     bend=horizontal(azimuth[:,None]+.32*np.sin(5*s[:,:,0]+azimuth[:,None]))
-    direction=bend*(1-.38*level[:,None,None])+UP*(lift[:,None,None]+.28*s)
+    direction=bend*(1-.38*level[:,None,None])*(1+.48*spread)
+    direction+=UP*((lift[:,None,None]+.28*s)*(1-.48*spread))
     branches=base[:,None,:]+length*breadth[:,None,None]*(direction*s+
              rng.normal(0,.033,(count,11,3))*np.sqrt(s))
     relax(branches)
     layers=[(branches,.35,10)]
-    second=fork(rng,branches,6,length*.53,1.1,.38,7)
+    second=fork(rng,branches,6,length*.53,1.1+.36*spread,.38-.24*spread,7)
     layers.append((second,.14,7))
     third=fork(rng,second,4,length*.29,1.35,.34,5)
     layers.append((third,.063,5))

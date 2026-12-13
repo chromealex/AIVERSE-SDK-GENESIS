@@ -9,7 +9,7 @@
 
 植物、動物、服を着た成人のテクスチャ付き 3D バリエーションを生成し、同じ GLB を PNG にレンダリングします。選択モデルの例では、既存の系統内で形態の比率が変わります。種と解剖学的構造は入力モデルに由来します。
 
-[植物 10 点 · 動物 10 点 · 人物 10 点](docs/collection.md) · [樹木の手続き型生成](docs/growth.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[植物 10 点 · 動物 10 点 · 人物 10 点](docs/collection.md) · [樹木の手続き型生成](docs/growth.md) · [大気組成と自然選択](docs/atmosphere.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:
