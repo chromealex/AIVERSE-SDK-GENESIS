@@ -1,0 +1,11 @@
+element,forms,inputs,sinks,solubility,possibleRole,source
+Mo,MoO₄²⁻ and thiomolybdates,river weathering flux,oxide sorption and sulfidic burial,soluble oxyanion under oxic conditions with enhanced sequestration after thiolation in sulfidic settings,Mo nitrogenase or nitrate reductase,RIVER REDOX ENZYME
+Ni,Ni²⁺ and particle-bound Ni,porewater regeneration,organic export and oxide sorption,dissolved Ni can partition to Fe and Mn oxides with local dependence on particle load,Ni urease,CLAY PERU ENZYME
+Co,Co²⁺ and organic complexes,benthic release,Mn oxide scavenging and biological export,ligands can retain dissolved Co while oxide scavenging removes it,cobalamin-dependent transformations after corrinoid assembly,CLAY COBALT LIGAND ENZYME
+Zn,Zn²⁺ and organic complexes,particle remineralization,biological uptake and reversible scavenging,ligands depress free Zn while retaining dissolved complexes,Zn carbonic anhydrase,ZINC PARTICLE LIGAND ENZYME
+Cu,Cu²⁺ and organic complexes,sedimentary remineralization,biological uptake and burial of exported material,dissolved organic complexes may greatly exceed free Cu²⁺,plastocyanin electron transport,CLAY PERU LIGAND ENZYME
+Mn,Mn²⁺ and Mn(III/IV) oxides,benthic release,oxidation and oxide settling,reduced Mn can remain dissolved while particulate oxides settle,photosystem II water oxidation,CLAY PERU PSII
+Mg,Mg²⁺ and Mg-bearing carbonates and clays,river discharge,seafloor alteration and authigenic minerals,abundant dissolved marine cation with mineral uptake controlled by mineralogy and diagenesis,chlorophyll central ion,MG MAJOR PIGMENT
+Ca,Ca²⁺ and CaCO₃,river discharge and carbonate dissolution,carbonate formation and burial,carbonate saturation depends on both Ca²⁺ and carbonate activities,photosystem II catalytic cluster,MAJOR CLAY PSII
+Se,selenate and selenite and organic Se,oxidative regeneration of reduced organic Se,assimilation and particle burial,soluble oxyanions compete with incorporation into organic and particulate phases,selenocysteine-containing peroxidases,SELENIUM SELENOPROTEIN
+W,WO₄²⁻ and thiotungstates,weathering of igneous rocks,Mn oxide and Fe hydroxide scavenging,thiotungstate can remain soluble even in sulfidic basins,W-dependent aldehyde oxidoreductases,REDOX TUNGSTEN
