@@ -58,3 +58,7 @@
 26. **Regional Earth system.** Connect a separate crust and mantle, finite gas sources and regional land/ocean climates to the Earth history. Test thermal, gas and habitat budgets and compare with earlier controls. [Results](docs/earth-system.md) include 64 histories, three-layer thermal audits and a climate atlas. All 158 modern thermal candidates overheat the Archean mantle. Twelve atmospheric histories fit the same modern pressure.
 
 27. **Independent Earth constraints.** Test evolving crustal heat production, atmospheric mass per unit area and meridional heat transport against separate observations before evaluating oxygen accumulation.
+
+28. **Circulation and regional ecosystems.** Couple atmospheric heat and moisture, ocean exchange through open passages, regional population dynamics and evolving crustal inventories. Compare each process with the same Earth control. [Results](docs/circulation.md) include 48 histories, a circulation atlas and a schema 13 control. The default evolving crust reaches its thickness limit in five states.
+
+29. **Regional constraints.** Test latitude profiles against temperature and precipitation observations. Resolve isolated land masses within a latitude band and distinguish oceanic from continental crust.

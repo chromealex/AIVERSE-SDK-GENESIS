@@ -20,13 +20,31 @@ struct BioLine {
     bool operator==(const BioLine&) const = default;
 };
 
+struct HabitatBand {
+    std::uint64_t mask=0;
+    int area=0, sunPermille=1000;
+    Triplet liquid{};
+};
+struct Habitats {
+    int tick=0;
+    std::array<HabitatBand,64> cells{}; // land north to south, then ocean
+};
+struct RegionalLife {
+    std::array<std::array<int,4>,64> progress{};
+    int moved=0, founded=0, lost=0, occupied=0, arrivals=0;
+};
+
 struct Biochemistry {
     // Water/light, water/chemical, ammonia, methane. Ecology owns all counts.
     std::array<BioLine,4> lines{};
     lib::mechanics::EcologyState ecology;
     int photoActivity=0;
+    bool regional=false;
+    RegionalLife local{};
 };
 
+void advanceRegionalLife(Biochemistry& state,const BioInputs& input,int tick,
+                         const Habitats& sites,int migrationPermille);
 void advanceBiochemistry(Biochemistry& state,const BioInputs& input,int tick);
 int bioCount(const Biochemistry& state,int i);
 } // namespace aiverse::genesis

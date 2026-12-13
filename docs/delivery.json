@@ -265,5 +265,31 @@
       "tests/Stellar.inc",
       "tests/RegionalClimate.inc"
     ]
+  },
+  "circulation": {
+    "status": "prototype",
+    "acceptance": [
+      "Conserve layer heat, rock and radiogenic source inventories during crust growth and recycling",
+      "Redistribute atmospheric and ocean heat on connected bands, track moisture and weathering",
+      "Account for local settlement, mortality and migration against one ECS population and feed habitat limits back into chemistry",
+      "Verify prior Earth controls and matched histories in both numeric modes"
+    ],
+    "evidence": [
+      "docs/circulation.md",
+      "docs/circulation.csv",
+      "docs/circulation-atlas.svg",
+      "docs/air-circulation.md",
+      "docs/ocean.md",
+      "docs/regional-life.md",
+      "docs/crust-evolution.md",
+      "examples/circulation.py",
+      "examples/circulation_atlas.py",
+      "tests/check_circulation.py",
+      "tests/Circulation.inc",
+      "tests/Atmosphere.inc",
+      "tests/Ocean.inc",
+      "tests/RegionalLife.inc",
+      "tests/CrustEvolution.inc"
+    ]
   }
 }

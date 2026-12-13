@@ -55,34 +55,16 @@ inline int contrast(const RegionalClimate& s,int i,int base,int anomaly,int land
 }
 } // namespace regional_detail
 
-// GPU-TWIN: exempt — bounded reduction of 32 scalar pairs in one offline
-// scenario. The existing map supplies areas, with no cell-level dynamics.
-inline void advanceRegional(RegionalClimate& s,const Continents& map,int tick,
-                            int referenceMilliK,int pressurePa,int waterPermille,
-                            int transportPermille=600) {
-    if (tick<0 || tick>512 || s.tick!=tick-1 || map.tick!=tick ||
-        referenceMilliK<1 || referenceMilliK>1200000 || pressurePa<1 || pressurePa>10000000 ||
-        waterPermille<0 || waterPermille>1000 || transportPermille<0 || transportPermille>1000)
-        throw std::invalid_argument("Invalid regional climate forcing, map or tick");
-
-    s.pressurePa=pressurePa;
-    s.waterPermille=waterPermille;
+// GPU-TWIN: exempt — bounded area reduction for a single offline climate profile.
+inline void measureRegional(RegionalClimate& s,const Continents& map,
+                            const std::array<int,32>* moisture=nullptr) {
+    const int pressurePa=s.pressurePa, waterPermille=s.waterPermille;
     s.minMilliK=1200000;
     s.maxMilliK=1;
-    // Mean squared odd ordinate is 341. Range of 341 - ordinate² is [-620,340].
-    const int amplitude=std::min({(1000-transportPermille)/10,
-                                  (referenceMilliK-1)/620,(1200000-referenceMilliK)/340});
     int ice=0, liquid=0, dry=0;
     std::int64_t temperatures=0, weathering=0;
     for (int i=0;i<continentHeight;++i) {
         const int land=std::popcount(map.rows[i]), sea=continentWidth-land;
-        const int y=31-2*i;
-        const int anomaly=(341-y*y)*amplitude;
-        const int base=referenceMilliK+anomaly;
-        const int delta=regional_detail::contrast(s,i,base,anomaly,land);
-        s.zonalMilliK[i]=base;
-        s.landMilliK[i]=base+delta*sea;
-        s.oceanMilliK[i]=base-delta*land;
         const auto measure=[&](int count,int t,int& frozen,int& wet) {
             frozen=regional_detail::supportsIce(t,pressurePa)?waterPermille:0;
             wet=regional_detail::liquid(s,t);
@@ -97,12 +79,40 @@ inline void advanceRegional(RegionalClimate& s,const Continents& map,int tick,
         measure(sea,s.oceanMilliK[i],s.oceanIcePermille[i],s.oceanLiquidPermille[i]);
         dry+=land;
         const int warmth=std::clamp((s.landMilliK[i]-273160)/20,0,1000);
-        weathering+=std::int64_t(land)*s.landLiquidPermille[i]*warmth;
+        weathering+=std::int64_t(land)*s.landLiquidPermille[i]*warmth*(moisture?(*moisture)[i]:1000)/1000;
     }
     s.meanMilliK=int(temperatures/regional_detail::cells);
     s.icePermille=ice/regional_detail::cells;
     s.liquidPermille=liquid/regional_detail::cells;
     s.weatheringPermille=dry?int(weathering/(1000*dry)):0;
+}
+
+// GPU-TWIN: exempt — bounded reduction of 32 scalar pairs in one offline
+// scenario. The existing map supplies areas, with no cell-level dynamics.
+inline void advanceRegional(RegionalClimate& s,const Continents& map,int tick,
+                            int referenceMilliK,int pressurePa,int waterPermille,
+                            int transportPermille=600) {
+    if (tick<0 || tick>512 || s.tick!=tick-1 || map.tick!=tick ||
+        referenceMilliK<1 || referenceMilliK>1200000 || pressurePa<1 || pressurePa>10000000 ||
+        waterPermille<0 || waterPermille>1000 || transportPermille<0 || transportPermille>1000)
+        throw std::invalid_argument("Invalid regional climate forcing, map or tick");
+
+    s.pressurePa=pressurePa;
+    s.waterPermille=waterPermille;
+    // Mean squared odd ordinate is 341. Range of 341 - ordinate² is [-620,340].
+    const int amplitude=std::min({(1000-transportPermille)/10,
+                                  (referenceMilliK-1)/620,(1200000-referenceMilliK)/340});
+    for (int i=0;i<continentHeight;++i) {
+        const int land=std::popcount(map.rows[i]), sea=continentWidth-land;
+        const int y=31-2*i;
+        const int anomaly=(341-y*y)*amplitude;
+        const int base=referenceMilliK+anomaly;
+        const int delta=regional_detail::contrast(s,i,base,anomaly,land);
+        s.zonalMilliK[i]=base;
+        s.landMilliK[i]=base+delta*sea;
+        s.oceanMilliK[i]=base-delta*land;
+    }
+    measureRegional(s,map);
     s.tick=tick;
 }
 
