@@ -39,3 +39,5 @@
 ```sh
 python3 examples/earth_time.py "$BUILD_ROOT/native/specimens0" --check
 ```
+
+См. также [проверку геохимической модели по нескольким эпохам](earth-geochemistry.md) и [обзор работ о происхождении разума](full-chain-research.md).

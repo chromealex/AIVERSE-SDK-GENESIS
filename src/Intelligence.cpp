@@ -1,5 +1,8 @@
 #include "Intelligence.h"
 #include "Cofactors.h"
+#include "ElementCycle.h"
+#include "Geochemistry.h"
+#include "OxygenSinks.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -11,11 +14,85 @@ void validate(const EarthInputs& x) {
                 x.inventory[1],x.inventory[2],
                 x.challengePermille,x.transmissionPermille})
         if (v<0 || v>1000) throw std::invalid_argument("Expected index 0..1000");
+    const auto& g=x.geology;
+    if (!g.enabled && (x.elements.ferrousMmol || x.elements.reducedHydrogenMmol))
+        throw std::invalid_argument("Geological stocks require geochemistry");
+    if (g.cycles<0 || g.cycles>1 || g.ironRate<0 || g.ironRate>10000 ||
+        g.hydrogenRate<0 || g.hydrogenRate>10000)
+        throw std::invalid_argument("Invalid geochemistry controls");
+    for (int v:{g.weatheringPermille,g.burialPermille,g.recyclingPermille})
+        if (v<0 || v>1000) throw std::invalid_argument("Invalid cycle rate");
+    for (int i=0;i<int(periodicTable.size());++i)
+        for (int v:{g.settling[i],g.release[i],g.solute[i]})
+            if (v<0 || v>1000 || (v && i==elementIndex("P")))
+                throw std::invalid_argument("Invalid transport rate or P reserved for nutrient cycle");
     if (x.pressurePa<0 || x.pressurePa>10000000 || x.temperatureC< -273 ||
         x.temperatureC>600 || (!x.pressurePa && x.oxygenPpm) ||
         x.photoCapacity<0 || x.photoCapacity>10000 ||
         x.chemicalCapacity<0 || x.chemicalCapacity>10000)
         throw std::invalid_argument("Invalid planetary or energy setting");
+}
+
+// GPU-TWIN: exempt — validate a bounded scenario schedule before creating the entity.
+void validatePulses(const EarthInputs& x) {
+    const auto& g=x.geology;
+    if (g.pulseCount<0 || g.pulseCount>int(g.pulses.size()) || (g.pulseCount && !g.enabled))
+        throw std::invalid_argument("Invalid geological event count or mode");
+    int p=x.elements.mmol[elementIndex("P")], h=x.elements.reducedHydrogenMmol, c=x.co2Stock;
+    for (int i=0;i<g.pulseCount;++i) {
+        const auto& v=g.pulses[i];
+        if ((v.kind!=PulseKind::Impact && v.kind!=PulseKind::Eruption) ||
+            v.tick<1 || v.tick>maxGenerations || v.heatMilliK<0 || v.heatMilliK>200000 ||
+            v.dimmingPermille<0 || v.dimmingPermille>1000 ||
+            (!g.cycles && v.phosphorusMmol) ||
+            (v.kind==PulseKind::Impact && (v.h2Mmol || v.co2Mmol)))
+            throw std::invalid_argument("Invalid impact or eruption settings");
+        for (int stock:{v.phosphorusMmol,v.co2Mmol,v.h2Mmol})
+            if (stock<0 || stock>100000) throw std::invalid_argument("Invalid pulse stock");
+        p+=v.phosphorusMmol;
+        h+=v.h2Mmol;
+        c+=v.co2Mmol;
+    }
+    if (p>10000000 || h>1000000 || c>1000000)
+        throw std::invalid_argument("Cumulative pulse supply exceeds stock limit");
+    if (!g.pulseCount) return;
+    int heat=0, interior=270*x.interiorPermille;
+    for (int t=1;t<=maxGenerations;++t) {
+        interior-=(interior+23)/24;
+        heat/=2;
+        for (int i=0;i<g.pulseCount;++i)
+            if (g.pulses[i].tick==t) heat+=g.pulses[i].heatMilliK;
+        if (273150+1000*x.temperatureC+interior+heat>1200000)
+            throw std::invalid_argument("Combined pulse exceeds solvent temperature domain");
+    }
+}
+
+// GPU-TWIN: exempt — scalar boundary conditions for one offline geological box.
+void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int tick) {
+    const auto& cfg=e.input.geology;
+    PulseEffects next{};
+    next.heatMilliK=e.effects.heatMilliK/2;
+    next.dimmingPermille=e.effects.dimmingPermille/2;
+    for (int i=0;i<cfg.pulseCount;++i) {
+        const auto& v=cfg.pulses[i];
+        if (v.tick!=tick) continue;
+        if (v.kind==PulseKind::Impact) ++next.impacts;
+        else ++next.eruptions;
+        next.heatMilliK+=v.heatMilliK;
+        next.dimmingPermille=std::min(1000,next.dimmingPermille+v.dimmingPermille);
+        next.addedPMmol+=v.phosphorusMmol;
+        next.addedCO2Mmol+=v.co2Mmol;
+        next.addedH2Mmol+=v.h2Mmol;
+    }
+    next.lightPermille=e.input.lightPermille*(1000-next.dimmingPermille)/1000;
+    next.totalPMmol=e.effects.totalPMmol+next.addedPMmol;
+    g.rockPMmol+=next.addedPMmol;
+    g.totalPMmol+=next.addedPMmol;
+    r.carbonDioxide+=next.addedCO2Mmol;
+    r.externalCO2Mmol+=next.addedCO2Mmol;
+    s.reducedHydrogenMmol+=next.addedH2Mmol;
+    s.externalH2Mmol+=next.addedH2Mmol;
+    e.effects=next;
 }
 
 void first(int& time,bool condition,int tick) {
@@ -81,11 +158,32 @@ void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Bioche
 }
 } // namespace
 
+EarthInputs geologicalEarth() {
+    EarthInputs x;
+    x.geology.enabled=true;
+    // Controlled experiment. Extra Fe and O exactly cover the stated FeO.
+    x.elements.ferrousMmol=600000;
+    x.elements.mmol[elementIndex("Fe")]+=x.elements.ferrousMmol;
+    x.elements.mmol[elementIndex("O")]+=x.elements.ferrousMmol;
+    for (int i=0;i<int(periodicTable.size());++i) if (!modeled(i)) {
+        x.geology.settling[i]=10;
+        x.geology.release[i]=5;
+    }
+    return x;
+}
+
+static ElementAmounts transportable(const Partition& p) {
+    auto feed=p.residual;
+    feed[elementIndex("P")]=0;
+    return feed;
+}
+
 Entity foundEarth(World& world,const EarthInputs& input) {
     validate(input);
     Redox box;
     const auto partition=allocate(input.elements,input.inventory,input.oxygenPpm,
                                   input.co2Stock,input.hydrogenStock,box);
+    validatePulses(input);
     auto settings=input;
     for (int i=0;i<3;++i) settings.inventory[i]=partition.solventMmol[i]/1000;
     const int excess=270*input.interiorPermille;
@@ -93,9 +191,23 @@ Entity foundEarth(World& world,const EarthInputs& input) {
     const int initial=273150+input.temperatureC*1000+excess;
     world.add<EarthExperiment>(id,EarthExperiment{settings,excess,initial,
                                 liquidInventory(initial,input.pressurePa,settings.inventory),partition});
+    world.get<EarthExperiment>(id).effects.lightPermille=input.lightPermille;
     world.add<Redox>(id,box);
     world.add<Biochemistry>(id,Biochemistry{});
-    world.add<Cognition>(id,Cognition{});
+    Cognition cohort{};
+    if (input.geology.enabled && box.oxygenPpm>0) cohort.firstOxygen=0;
+    world.add<Cognition>(id,cohort);
+    if (input.geology.enabled) {
+        world.add<ElementCycle>(id,startElementCycle(transportable(partition)));
+        world.add<OxygenSinks>(id,startSinks(partition.ferrousMmol,partition.reducedHydrogenMmol));
+        auto g=startGeochemistry(partition.residual[elementIndex("P")]);
+        if (!input.geology.cycles) {
+            g.rockPMmol=0;
+            g.dissolvedPMmol=g.totalPMmol;
+            g.phosphorusPermille=partition.phosphorus;
+        }
+        world.add<Geochemistry>(id,g);
+    }
     return id;
 }
 
@@ -108,22 +220,52 @@ void advanceEarth(World& world,Entity id) {
     const auto& x=e.input;
     if (box.tick>=maxGenerations) throw std::invalid_argument("Earth tick limit exceeded");
     const int tick=box.tick+1;
+    if (x.geology.pulseCount)
+        applyPulses(e,box,world.get<Geochemistry>(id),world.get<OxygenSinks>(id),tick);
     e.heatMilliK-=(e.heatMilliK+23)/24;
-    e.temperatureMilliK=273150+x.temperatureC*1000+e.heatMilliK;
+    e.temperatureMilliK=273150+x.temperatureC*1000+e.heatMilliK+e.effects.heatMilliK;
     e.liquid=liquidInventory(e.temperatureMilliK,x.pressurePa,x.inventory);
+    const auto& geo=x.geology;
+    if (geo.enabled) {
+        auto& m=world.get<ElementCycle>(id);
+        advanceElementCycle(m,geo.settling,geo.release,geo.solute,
+                            e.liquid[0] ? e.partition.solventMmol[0] : 0,tick);
+        if (!cycleConserved(m,transportable(e.partition))) throw std::logic_error("Element transport imbalance");
+        e.liquid[0]=e.liquid[0]*m.waterActivityPermille/1000;
+    }
     const int moisture=e.liquid[0];
-    const auto& remaining=e.partition.residual;
+    const auto& remaining=geo.enabled ? world.get<ElementCycle>(id).mobile : e.partition.residual;
     const auto metals=cofactors(remaining[elementIndex("Mg")],remaining[elementIndex("Fe")]);
     const int respiration=moisture ? std::min(1000,bio.photoActivity/3+c.support)*metals.aerobic/1000 : 0;
     const bool wet=e.liquid[0] || (x.alternatives && (e.liquid[1] || e.liquid[2]));
-    advanceRedox(box,x.lightPermille,moisture ? bio.photoActivity : 0,respiration,
+    advanceRedox(box,e.effects.lightPermille,moisture ? bio.photoActivity : 0,respiration,
                  tick,x.photoCapacity,wet ? x.chemicalCapacity : 0);
+    int phosphorus=e.partition.phosphorus;
+    if (geo.enabled) {
+        auto& sinks=world.get<OxygenSinks>(id);
+        auto& cycle=world.get<Geochemistry>(id);
+        advanceSinks(sinks,box,geo.ironRate,geo.hydrogenRate);
+        if (geo.cycles) {
+            int activity=0;
+            for (int i=0;i<4;++i) activity+=bioCount(bio,i);
+            const int heat=(x.interiorPermille+2*(e.heatMilliK/270))/3;
+            advanceGeochemistry(cycle,box,moisture,heat,std::min(1000,activity),
+                                 geo.weatheringPermille,geo.burialPermille,geo.recyclingPermille);
+            phosphorus=cycle.phosphorusPermille;
+        }
+        if (!phosphorusConserved(cycle) || cycle.totalPMmol!=e.partition.residual[elementIndex("P")]+e.effects.totalPMmol ||
+            sinks.initialFerrousMmol!=e.partition.ferrousMmol ||
+            sinks.initialReducedHydrogenMmol!=e.partition.reducedHydrogenMmol)
+            throw std::logic_error("Geological partition imbalance");
+    }
+    const int nitrogen=std::min(1000,remaining[elementIndex("N")]/100);
+    const int sulfur=std::min(1000,remaining[elementIndex("S")]);
     const int carbon=std::min(1000,box.carbonDioxide/10);
-    const int solar=x.photoCapacity ? x.lightPermille : 0;
+    const int solar=x.photoCapacity ? e.effects.lightPermille : 0;
     BioInputs env{e.liquid,solar,std::min(1000,box.anaerobicJ*3/10),
                   std::min(1000,box.aerobicJ/99),box.oxygenPpm,carbon,
-                  e.partition.nitrogen,e.partition.phosphorus,
-                  1000-(1000-x.stressPermille)*e.partition.sulfur/1000,x.alternatives,metals.photo};
+                  nitrogen,phosphorus,
+                  1000-(1000-x.stressPermille)*sulfur/1000,x.alternatives,metals.photo};
     advanceBiochemistry(bio,env,tick);
     consumers(c,e,box,bio);
     if (!conserved(e.partition,box)) throw std::logic_error("Element budget did not close");

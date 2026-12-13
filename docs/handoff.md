@@ -126,3 +126,19 @@ Stage `1bea8670758817656b517425b77e6597fab36f8b` on `codex/genesis-earth-cogniti
 - Release CTest passed twice with the final packaged plugin in both numeric modes. `tests/check_intelligence.py` verified 19 scenarios per mode with per-step element and energy accounting. `tests/check_coevolution.py` reproduced all 132 previous histories. `examples/earth_time.py` checked 41 capacity settings plus the time-scale test. Modern O₂ tuning left gross Archean disagreement.
 - `examples/earth_biomes.py` reproduced the [site report](earth-biomes.md) from the hashed Figshare database with both bridges. An early assumption of 280 usable sites failed. Two lacked climate observations. The remaining 278 sites span 40 countries. Held-out MAE was 707.6 versus Miami 569.2 g dry mass per square metre per year. No extraplanet prediction is validated.
 - Next prioritize geological oxygen sinks, time scales, independent evidence of carbon turnover and cognitive tasks outside the supplied planner.
+
+## Earth geochemistry
+
+Stage `57887d52ef844d2ad4e4496aca2b82be82e3cd71` on `codex/genesis-geochemistry`. [Report](earth-geochemistry.md) and [literature review](full-chain-research.md).
+
+- `src/Elements.*`, `src/Redox.*`, `src/Geochemistry.*`, `src/OxygenSinks.*` and `src/ElementCycle.*` partition and transfer finite stocks. `src/Intelligence.*`, `src/EarthReply.cpp`, `src/Plugin.cpp` and `examples/Generate.cpp` connect the experiment. A first rebuild exposed misplaced aggregate fields. Corrected the layout and rebuilt both modes.
+- Release CTest passed 2/2. `tests/check_transport.py` covered 118 elements. `tests/check_geochemistry.py` audited 12 histories per mode, `tests/check_intelligence.py` 19 per mode, `tests/check_coevolution.py` 132 histories. Chemistry and earlier Earth chronology checks passed.
+- `examples/oxygen_trials.py` reproduced [105 trials](oxygen-trials.csv) in both modes. The no-process control matched all 513 legacy observations. Of 100 grid trials, 45 kept early residual oxygen at zero and none of these reached the later peak. Physical time is uncalibrated. Next test independent episodic forcing and reduced gas supply.
+
+## Earth impacts and eruptions
+
+Stage `50700649c0d1303f5b0a0241f07327f31f857f51` on `codex/genesis-geochemistry`. [Pulse controls](pulses.md), [impact evidence](impact-science.md) and [eruption evidence](eruption-science.md).
+
+- `src/Intelligence.h`, `src/Intelligence.cpp` and `src/EarthReply.cpp` apply and report simultaneous perturbations. `src/Elements.cpp`, `src/Redox.*` and `src/OxygenSinks.*` track open-system supplies independently from initial inventories.
+- Release CTest passed 2/2 with packaged controls in `tests/EarthCycles.inc`. The first CLI check hit the old executable during rebuilding. After linking, `tests/check_pulses.py` passed both modes, including schedule limits, malformed inputs, ordering, recovery and per-step mass and chemical potential checks. An initial ten-event series ended after the simulation horizon and was rejected. Using 14-step spacing, `examples/pulse_trials.py` reproduced [all 18 cases](pulse-trials.csv) in both modes. H₂ timing changed endpoint O₂ by 1042 ppm. Disabling H₂ oxidation eliminated the difference.
+- Both bridges reproduced the 105 earlier oxygen trials and previous chronology. Transport, geochemistry, intelligence, chemistry and coevolution audits passed again. Next constrain the short-lived light forcing on a resolved time scale and compare against withheld observations. No conversion to calendar time, automatic event frequencies or extinction outcomes were fitted.

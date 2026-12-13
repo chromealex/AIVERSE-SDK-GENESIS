@@ -2,6 +2,9 @@
 #include "Physiology.h"
 #include "Coevolution.h"
 #include "Intelligence.h"
+#include "OxygenSinks.h"
+#include "Geochemistry.h"
+#include "ElementCycle.h"
 #include "Minerals.h"
 #include "Equilibrium.h"
 #include "Ionization.h"
@@ -227,6 +230,10 @@ int main() try {
     #include "Equilibrium.inc"
     #include "Cofactors.inc"
     #include "Intelligence.inc"
+    #include "OxygenSinks.inc"
+    #include "Geochemistry.inc"
+    #include "ElementCycle.inc"
+    #include "EarthCycles.inc"
     {
         auto runWorld=[&](const std::string& args) {
             return plugins::json::parseOr(invoke("physiology",args).data);

@@ -156,5 +156,40 @@
       "docs/earth-sites.json",
       "docs/earth-time.json"
     ]
+  },
+  "geochemistry": {
+    "status": "prototype",
+    "acceptance": [
+      "Track rock and organic carbon, phosphorus release, uptake, burial and return",
+      "Debit oxygen against finite ferrous and hydrogen reservoirs with stock closure",
+      "Account for transport of all accessible residual elements with explicit phase and solute assumptions",
+      "Compare unseeded Earth controls and quantify mismatch to Archean and modern constraints"
+    ],
+    "evidence": [
+      "docs/earth-geochemistry.md",
+      "docs/oxygen-trials.csv",
+      "examples/oxygen_trials.py",
+      "tests/check_geochemistry.py",
+      "tests/check_transport.py",
+      "tests/EarthCycles.inc",
+      "docs/full-chain-research.md"
+    ]
+  },
+  "pulses": {
+    "status": "prototype",
+    "acceptance": [
+      "Compare impact and eruption perturbations with a matched reference and retain a reproducible event schedule",
+      "Account for delivered atoms and reduced volcanic gas without creating oxygen or overwriting populations",
+      "Test superposition, recovery and invalid inputs in both packaged modes"
+    ],
+    "evidence": [
+      "docs/pulses.md",
+      "docs/pulse-trials.csv",
+      "examples/pulse_trials.py",
+      "tests/check_pulses.py",
+      "tests/EarthCycles.inc",
+      "docs/impact-science.md",
+      "docs/eruption-science.md"
+    ]
   }
 }

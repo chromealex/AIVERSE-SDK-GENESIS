@@ -5,6 +5,26 @@
 #include <string>
 
 namespace aiverse::genesis {
+enum class PulseKind { Impact, Eruption };
+struct EarthPulse {
+    PulseKind kind=PulseKind::Impact;
+    int tick=0, heatMilliK=0, dimmingPermille=0, phosphorusMmol=0;
+    int co2Mmol=0, h2Mmol=0;
+};
+struct PulseEffects {
+    int impacts=0, eruptions=0, heatMilliK=0, dimmingPermille=0, lightPermille=0;
+    int addedPMmol=0, addedCO2Mmol=0, addedH2Mmol=0;
+    int totalPMmol=0;
+};
+struct GeologicalInputs {
+    bool enabled=false;
+    int cycles=1, ironRate=1000, hydrogenRate=1000;
+    int weatheringPermille=600, burialPermille=300, recyclingPermille=800;
+    ElementAmounts settling{}, release{}, solute{};
+    std::array<EarthPulse,32> pulses{};
+    int pulseCount=0;
+};
+
 struct EarthInputs {
     int pressurePa=101400, temperatureC=15, interiorPermille=600;
     int lightPermille=1000, stressPermille=100;
@@ -14,6 +34,7 @@ struct EarthInputs {
     int photoCapacity=1000, chemicalCapacity=20;
     int challengePermille=900, transmissionPermille=950;
     bool alternatives=false;
+    GeologicalInputs geology{};
 };
 
 struct Culture {
@@ -37,11 +58,13 @@ struct EarthExperiment {
     int heatMilliK=0, temperatureMilliK=0;
     Triplet liquid{};
     Partition partition{};
+    PulseEffects effects{};
 };
 
+EarthInputs geologicalEarth();
 Entity foundEarth(World& world,const EarthInputs& input={});
 void advanceEarth(World& world,Entity id);
 std::string chemistryReply(const std::string& args);
-std::string intelligenceReply(const std::string& args,bool table);
+std::string intelligenceReply(const std::string& args,bool table,bool geological=false);
 void assessCulture(Culture& culture,int plannerShare,int socialShare,int transmission);
 } // namespace aiverse::genesis
