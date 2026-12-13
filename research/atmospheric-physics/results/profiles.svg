@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620" font-family="Arial, sans-serif">
+<rect width="1040" height="620" fill="#ffffff"/>
+<text x="36.00" y="46.00" font-size="28" fill="#132e42" text-anchor="start" font-weight="700">Температура воздуха и поверхности</text>
+<text x="36.00" y="78.00" font-size="17" fill="#486078" text-anchor="start" font-weight="400">Годовые средние   /   12 равноплощадных полос   /   июль 2005 — июнь 2015</text>
+<path d="M36.00 112.00 L60.00 112.00" stroke="#096778" stroke-width="5"/>
+<text x="70.00" y="118.00" font-size="16" fill="#096778" text-anchor="start" font-weight="700">GENESIS</text>
+<path d="M180.00 112.00 L204.00 112.00" stroke="#ba481d" stroke-width="5"/>
+<text x="214.00" y="118.00" font-size="16" fill="#ba481d" text-anchor="start" font-weight="700">NCEP–NCAR R1</text>
+<text x="86.00" y="164.00" font-size="18" fill="#132e42" text-anchor="start" font-weight="700">Воздух  ·  давление, гПа</text>
+<text x="585.00" y="164.00" font-size="18" fill="#132e42" text-anchor="start" font-weight="700">Поверхность  ·  температура, K</text>
+<text x="74.00" y="197.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">10</text>
+<path d="M86.00 192.00 L506.00 192.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="74.00" y="246.37" font-size="15" fill="#486078" text-anchor="end" font-weight="400">20</text>
+<path d="M86.00 241.37 L506.00 241.37" stroke="#d7e3eb" stroke-width="1"/>
+<text x="74.00" y="311.63" font-size="15" fill="#486078" text-anchor="end" font-weight="400">50</text>
+<path d="M86.00 306.63 L506.00 306.63" stroke="#d7e3eb" stroke-width="1"/>
+<text x="74.00" y="361.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">100</text>
+<path d="M86.00 356.00 L506.00 356.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="74.00" y="410.37" font-size="15" fill="#486078" text-anchor="end" font-weight="400">200</text>
+<path d="M86.00 405.37 L506.00 405.37" stroke="#d7e3eb" stroke-width="1"/>
+<text x="74.00" y="475.63" font-size="15" fill="#486078" text-anchor="end" font-weight="400">500</text>
+<path d="M86.00 470.63 L506.00 470.63" stroke="#d7e3eb" stroke-width="1"/>
+<text x="74.00" y="525.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">1000</text>
+<path d="M86.00 520.00 L506.00 520.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="106.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">200</text>
+<text x="186.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">220</text>
+<text x="266.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">240</text>
+<text x="346.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">260</text>
+<text x="426.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">280</text>
+<text x="506.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">300</text>
+<text x="573.00" y="525.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">250</text>
+<path d="M585.00 520.00 L984.00 520.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="573.00" y="465.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">260</text>
+<path d="M585.00 460.00 L984.00 460.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="573.00" y="405.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">270</text>
+<path d="M585.00 400.00 L984.00 400.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="573.00" y="345.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">280</text>
+<path d="M585.00 340.00 L984.00 340.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="573.00" y="285.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">290</text>
+<path d="M585.00 280.00 L984.00 280.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="573.00" y="225.00" font-size="15" fill="#486078" text-anchor="end" font-weight="400">300</text>
+<path d="M585.00 220.00 L984.00 220.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="613.50" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">-60°</text>
+<text x="699.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">-30°</text>
+<text x="784.50" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">0°</text>
+<text x="870.00" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">30°</text>
+<text x="955.50" y="545.00" font-size="15" fill="#486078" text-anchor="middle" font-weight="400">60°</text>
+<polyline points="470.53,520.00 446.90,514.45 434.07,508.42 402.45,494.60 374.05,483.62 340.16,470.63 297.40,454.74 242.04,434.25 211.59,421.26 183.60,405.37 154.99,384.88 127.32,356.00 133.64,330.60 150.67,306.63 172.57,270.25 188.98,241.37 218.49,192.00" stroke="#ba481d" stroke-width="3" fill="none"/>
+<circle cx="470.53" cy="520.00" r="4" fill="#ba481d"/>
+<circle cx="446.90" cy="514.45" r="4" fill="#ba481d"/>
+<circle cx="434.07" cy="508.42" r="4" fill="#ba481d"/>
+<circle cx="402.45" cy="494.60" r="4" fill="#ba481d"/>
+<circle cx="374.05" cy="483.62" r="4" fill="#ba481d"/>
+<circle cx="340.16" cy="470.63" r="4" fill="#ba481d"/>
+<circle cx="297.40" cy="454.74" r="4" fill="#ba481d"/>
+<circle cx="242.04" cy="434.25" r="4" fill="#ba481d"/>
+<circle cx="211.59" cy="421.26" r="4" fill="#ba481d"/>
+<circle cx="183.60" cy="405.37" r="4" fill="#ba481d"/>
+<circle cx="154.99" cy="384.88" r="4" fill="#ba481d"/>
+<circle cx="127.32" cy="356.00" r="4" fill="#ba481d"/>
+<circle cx="133.64" cy="330.60" r="4" fill="#ba481d"/>
+<circle cx="150.67" cy="306.63" r="4" fill="#ba481d"/>
+<circle cx="172.57" cy="270.25" r="4" fill="#ba481d"/>
+<circle cx="188.98" cy="241.37" r="4" fill="#ba481d"/>
+<circle cx="218.49" cy="192.00" r="4" fill="#ba481d"/>
+<polyline points="595.14,467.56 646.02,336.26 682.80,277.82 714.32,246.48 743.24,228.94 770.88,221.53 798.12,218.01 825.76,218.52 854.68,238.61 886.20,286.64 922.98,343.04 973.86,419.69" stroke="#ba481d" stroke-width="3" fill="none"/>
+<circle cx="595.14" cy="467.56" r="4" fill="#ba481d"/>
+<circle cx="646.02" cy="336.26" r="4" fill="#ba481d"/>
+<circle cx="682.80" cy="277.82" r="4" fill="#ba481d"/>
+<circle cx="714.32" cy="246.48" r="4" fill="#ba481d"/>
+<circle cx="743.24" cy="228.94" r="4" fill="#ba481d"/>
+<circle cx="770.88" cy="221.53" r="4" fill="#ba481d"/>
+<circle cx="798.12" cy="218.01" r="4" fill="#ba481d"/>
+<circle cx="825.76" cy="218.52" r="4" fill="#ba481d"/>
+<circle cx="854.68" cy="238.61" r="4" fill="#ba481d"/>
+<circle cx="886.20" cy="286.64" r="4" fill="#ba481d"/>
+<circle cx="922.98" cy="343.04" r="4" fill="#ba481d"/>
+<circle cx="973.86" cy="419.69" r="4" fill="#ba481d"/>
+<polyline points="403.26,514.45 383.83,508.42 335.53,494.60 294.50,483.62 247.48,470.63 203.72,454.74 184.08,434.25 174.61,421.26 163.61,405.37 150.25,384.88 133.86,356.00 121.87,330.60 114.13,306.63 104.23,270.25" stroke="#096778" stroke-width="3" fill="none"/>
+<circle cx="403.26" cy="514.45" r="4" fill="#096778"/>
+<circle cx="383.83" cy="508.42" r="4" fill="#096778"/>
+<circle cx="335.53" cy="494.60" r="4" fill="#096778"/>
+<circle cx="294.50" cy="483.62" r="4" fill="#096778"/>
+<circle cx="247.48" cy="470.63" r="4" fill="#096778"/>
+<circle cx="203.72" cy="454.74" r="4" fill="#096778"/>
+<circle cx="184.08" cy="434.25" r="4" fill="#096778"/>
+<circle cx="174.61" cy="421.26" r="4" fill="#096778"/>
+<circle cx="163.61" cy="405.37" r="4" fill="#096778"/>
+<circle cx="150.25" cy="384.88" r="4" fill="#096778"/>
+<circle cx="133.86" cy="356.00" r="4" fill="#096778"/>
+<circle cx="121.87" cy="330.60" r="4" fill="#096778"/>
+<circle cx="114.13" cy="306.63" r="4" fill="#096778"/>
+<circle cx="104.23" cy="270.25" r="4" fill="#096778"/>
+<polyline points="595.14,423.86 646.02,378.25 682.80,344.01 714.32,319.59 743.24,304.00 770.88,296.37 798.12,296.36 825.76,303.97 854.68,319.54 886.20,343.94 922.98,378.17 973.86,423.76" stroke="#096778" stroke-width="3" fill="none"/>
+<circle cx="595.14" cy="423.86" r="4" fill="#096778"/>
+<circle cx="646.02" cy="378.25" r="4" fill="#096778"/>
+<circle cx="682.80" cy="344.01" r="4" fill="#096778"/>
+<circle cx="714.32" cy="319.59" r="4" fill="#096778"/>
+<circle cx="743.24" cy="304.00" r="4" fill="#096778"/>
+<circle cx="770.88" cy="296.37" r="4" fill="#096778"/>
+<circle cx="798.12" cy="296.36" r="4" fill="#096778"/>
+<circle cx="825.76" cy="303.97" r="4" fill="#096778"/>
+<circle cx="854.68" cy="319.54" r="4" fill="#096778"/>
+<circle cx="886.20" cy="343.94" r="4" fill="#096778"/>
+<circle cx="922.98" cy="378.17" r="4" fill="#096778"/>
+<circle cx="973.86" cy="423.76" r="4" fill="#096778"/>
+<text x="86.00" y="578.00" font-size="16" fill="#486078" text-anchor="start" font-weight="400">Температура, K  ·  14 общих уровней</text>
+<text x="585.00" y="578.00" font-size="16" fill="#486078" text-anchor="start" font-weight="400">Широта  ·  с юга на север</text>
+</svg>

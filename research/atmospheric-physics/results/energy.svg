@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620" font-family="Arial, sans-serif">
+<rect width="1040" height="620" fill="#ffffff"/>
+<text x="36.00" y="46.00" font-size="28" fill="#132e42" text-anchor="start" font-weight="700">Потоки на верхней границе атмосферы</text>
+<text x="36.00" y="78.00" font-size="17" fill="#486078" text-anchor="start" font-weight="400">Вт/м²   /   сезонный расчёт   /   входящий поток задан по CERES</text>
+<path d="M36.00 112.00 L60.00 112.00" stroke="#096778" stroke-width="5"/>
+<text x="70.00" y="118.00" font-size="16" fill="#096778" text-anchor="start" font-weight="700">GENESIS</text>
+<path d="M180.00 112.00 L204.00 112.00" stroke="#ba481d" stroke-width="5"/>
+<text x="214.00" y="118.00" font-size="16" fill="#ba481d" text-anchor="start" font-weight="700">CERES EBAF 4.1</text>
+<text x="36.00" y="200.00" font-size="18" fill="#132e42" text-anchor="start" font-weight="700">Солнце ↓</text>
+<rect x="202" y="172" width="680.00" height="22" fill="#096778"/>
+<text x="892.00" y="189.00" font-size="17" fill="#096778" text-anchor="start" font-weight="700">340.00</text>
+<rect x="202" y="202" width="680.00" height="22" fill="#ba481d"/>
+<text x="892.00" y="219.00" font-size="17" fill="#ba481d" text-anchor="start" font-weight="700">340.00</text>
+<text x="36.00" y="300.00" font-size="18" fill="#132e42" text-anchor="start" font-weight="700">Отражение ↑</text>
+<rect x="202" y="272" width="223.56" height="22" fill="#096778"/>
+<text x="435.56" y="289.00" font-size="17" fill="#096778" text-anchor="start" font-weight="700">111.78</text>
+<rect x="202" y="302" width="198.20" height="22" fill="#ba481d"/>
+<text x="410.20" y="319.00" font-size="17" fill="#ba481d" text-anchor="start" font-weight="700">99.10</text>
+<text x="36.00" y="400.00" font-size="18" fill="#132e42" text-anchor="start" font-weight="700">Тепловой ↑</text>
+<rect x="202" y="372" width="456.44" height="22" fill="#096778"/>
+<text x="668.44" y="389.00" font-size="17" fill="#096778" text-anchor="start" font-weight="700">228.22</text>
+<rect x="202" y="402" width="480.20" height="22" fill="#ba481d"/>
+<text x="692.20" y="419.00" font-size="17" fill="#ba481d" text-anchor="start" font-weight="700">240.10</text>
+<path d="M36.00 468.00 L1004.00 468.00" stroke="#d7e3eb" stroke-width="1"/>
+<text x="36.00" y="502.00" font-size="18" fill="#132e42" text-anchor="start" font-weight="700">Остаток энергии  ·  вниз положительный</text>
+<text x="36.00" y="540.00" font-size="19" fill="#096778" text-anchor="start" font-weight="700">GENESIS   -0.000001</text>
+<text x="300.00" y="540.00" font-size="19" fill="#ba481d" text-anchor="start" font-weight="700">CERES   +0.710000</text>
+<text x="36.00" y="583.00" font-size="16" fill="#486078" text-anchor="start" font-weight="400">Для CERES принят опубликованный дисбаланс. Округление трёх потоков даёт 0,8 Вт/м².</text>
+</svg>
