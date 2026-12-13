@@ -93,6 +93,36 @@ Value inventoryReport(const EarthExperiment& e,bool all,const ElementCycle* tran
     return result;
 }
 
+Value continentObservation(const Continents& v,bool includeMap) {
+    auto row=Value::object();
+    row.set("landPermille",Value::number(v.landPermille));
+    row.set("tropicalLandPermille",Value::number(v.tropicalLandPermille));
+    row.set("polarLandPermille",Value::number(v.polarLandPermille));
+    row.set("coastPermille",Value::number(v.coastPermille));
+    row.set("weatheringFactorPermille",Value::number(v.weatheringFactorPermille));
+    row.set("albedoOffsetPermille",Value::number(v.albedoOffsetPermille));
+    if (includeMap) row.set("map",Value::string(landMap(v)));
+    return row;
+}
+
+Value clockObservation(const EventClock& v,const PlanetHistory& h) {
+    auto row=Value::object();
+    row.set("peakHeatMilliK",Value::number(v.peakHeatMilliK));
+    row.set("peakDimmingPermille",Value::number(v.peakDimmingPermille));
+    row.set("meanHeatMilliK",Value::number(v.meanHeatMilliK));
+    row.set("meanDimmingPermille",Value::number(v.meanDimmingPermille));
+    row.set("heatMilliKDays",Value::number(v.heatMilliKDays));
+    row.set("dimmingPermilleDays",Value::number(v.dimmingPermilleDays));
+    row.set("sampledHeatMilliKDays",Value::number(v.sampledHeatMilliKDays));
+    row.set("sampledDimmingPermilleDays",Value::number(v.sampledDimmingPermilleDays));
+    row.set("dryDays",Value::number(v.dryDays));
+    row.set("resolvedDays",Value::number(v.resolvedDays));
+    row.set("substeps",Value::number(v.substeps));
+    row.set("dryMortalityPermille",Value::number(h.dryMortalityPermille));
+    row.set("shadeMortalityPermille",Value::number(h.shadeMortalityPermille));
+    return row;
+}
+
 Value historyObservation(const PlanetHistory& h) {
     auto row=Value::object();
     row.set("coreK",Value::number(h.interior.coreK));
@@ -252,10 +282,11 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-std::string intelligenceReply(const std::string& args,bool table,bool geological,bool evolving) {
+static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,bool earth) {
     if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
     geological|=evolving;
-    auto x=evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
+    int mapInterval=0;
+    auto x=earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -287,6 +318,13 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
             {"bombardmentPermille",&y.bombardmentPermille},{"eruptionPermille",&y.eruptionPermille},
             {"iceFeedbackPermille",&y.iceFeedbackPermille}});
     }
+    if (earth) {
+        auto& y=x.history;
+        fields.insert({{"heatTransportPermille",&y.heatTransportPermille},
+            {"radiogenicPermille",&y.radiogenicPermille},{"geography",&y.geography},
+            {"shortEvents",&y.shortEvents},{"heatDays",&y.heatDays},{"dustDays",&y.dustDays},
+            {"stepDays",&y.stepDays},{"acutePermille",&y.acutePermille},{"mapInterval",&mapInterval}});
+    }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
@@ -307,6 +345,8 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
         alternatives<0 || alternatives>1) throw std::invalid_argument("Invalid sampling or mode");
     for (int i=0;i<geo.pulseCount;++i)
         if (geo.pulses[i].tick>requested) throw std::invalid_argument("Pulse after end of run");
+    if (mapInterval<0 || mapInterval>maxGenerations || (mapInterval && !x.history.geography))
+        throw std::invalid_argument("Invalid map interval or geography disabled");
     x.alternatives=alternatives;
     World world;
     const auto id=foundEarth(world,x);
@@ -317,8 +357,8 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
@@ -339,10 +379,15 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
         for (auto time:{c.firstLife,c.firstOxygen,c.multicellular,c.mobile,c.learning,c.planning,c.cumulative})
             event|=time==t;
         for (const auto& line:b.lines) event|=line.bornAt==t || line.extinctAt==t;
-        if (event || c.culture.improvement || t%interval==0 || t==requested) {
+        const bool includeMap=mapInterval && (t%mapInterval==0 || t==requested);
+        if (includeMap || event || c.culture.improvement || t%interval==0 || t==requested) {
             auto row=observation(e,r,b,c);
             if (geological) row.set("geology",geologyObservation(world,id));
             if (h) row.set("planet",historyObservation(*h));
+            if (earth && x.history.geography)
+                row.set("continents",continentObservation(h->continents,includeMap));
+            if (earth && x.history.shortEvents)
+                row.set("clock",clockObservation(h->clock,*h));
             history.push(std::move(row));
         }
     }
@@ -362,5 +407,13 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
           .set("energyResidualJ",Value::number(redoxPotentialJ(r)+r.dissipatedTotalJ+r.workTotalJ-
                                                r.lightTotalJ-r.initialPotentialJ-externalPotentialJ(r)));
     return plugins::json::dump(result);
+}
+
+std::string intelligenceReply(const std::string& args,bool table,bool geological,bool evolving) {
+    return experimentReply(args,table,geological,evolving,false);
+}
+
+std::string earthHistoryReply(const std::string& args) {
+    return experimentReply(args,false,true,true,true);
 }
 } // namespace aiverse::genesis

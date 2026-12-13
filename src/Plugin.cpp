@@ -468,8 +468,9 @@ Value cycleReply(const Request& r) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory") return reply.fail("Unknown GENESIS method");
         try {
+            if (method=="earthHistory") return reply.ok(earthHistoryReply(args));
             if (method=="chemistry") return reply.ok(chemistryReply(args));
             if (method=="intelligence" || method=="elements" || method=="geochemistry" || method=="planetHistory")
                 return reply.ok(intelligenceReply(args,method=="elements",method=="geochemistry" || method=="planetHistory",method=="planetHistory"));

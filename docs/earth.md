@@ -4,6 +4,7 @@
 
 | Проверка | Наблюдение или контроль | Результат |
 | --- | --- | --- |
+| [Калибровка и история Земли](earth-reconstruction.md) | 12 321 тепловая пара, 1001 настройка атмосферной утечки, [карты материков](continent-atlas.svg) и отдельный шаг для коротких событий | Тепловой поток 46,449 ТВт. Все 34 допустимые тепловые модели завышают температуру архейской мантии и пропускают криогенные оледенения. |
 | [Геологическая эволюция](planet-history.md) | 53 опыта с эволюцией звезды, недр, атмосферы и льда | Базовый опыт даёт 29,016 ТВт теплового потока, чрезмерно долгое оледенение и нулевой остаток O₂. |
 | [Удары и извержения](pulses.md) | 18 опытов с раздельным изменением света, нагрева, P, CO₂ и H₂ | При одинаковом количестве H₂ конечный O₂ зависел от времени поступления. Различие исчезало с отключением окисления H₂. |
 | [Геохимия Земли](earth-geochemistry.md) | 5 контролей и 100 вариантов с разным запасом железа и мощностью фотосинтеза | В 45 вариантах свободный O₂ отсутствовал до шага 208 включительно. Ни один из них не воспроизвёл поздний максимум выше 25 %. |
@@ -28,6 +29,8 @@
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --intelligence
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --geochemistry
 "$BUILD_ROOT/native/specimens0" '{"interval":1}' --planet-history
+"$BUILD_ROOT/native/specimens0" '{"mapInterval":128}' --earth-history
+python3 examples/earth_calibration.py "$BUILD_ROOT/native/specimens0"
 python3 examples/planet_trials.py "$BUILD_ROOT/native/specimens0"
 python3 examples/oxygen_trials.py "$BUILD_ROOT/native/specimens0"
 python3 tests/check_intelligence.py "$BUILD_ROOT/native"

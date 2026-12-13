@@ -50,3 +50,7 @@
 22. **Planetary history.** Couple core and mantle cooling, plate motion, dynamo evolution, stellar forcing, atmospheric loss, endogenous disturbances, ice feedback and population collapse diagnostics to the Earth experiment. Separate model assumptions from observations. [53 trajectories](docs/planet-history.md) reproduced in both numeric modes. Heat flow, glacial duration and free oxygen disagree with the Earth record.
 
 23. **Independent calibration.** Test thermal and atmospheric parameters on observations, resolve short disturbances separately, then check held-out ice and oxygen trajectories.
+
+24. **Spatial and temporal Earth controls.** Couple moving continental geography and short event integrals to the geological clock. Publish calibration inputs and evaluate independent Earth epochs and numerical convergence. [Results](docs/earth-reconstruction.md) include 76 histories, three time-resolution controls and an atlas. All 34 thermal candidates miss the Archean temperature and Cryogenian glaciations.
+
+25. **Source and sink constraints.** Test crustal and mantle heat inventories separately. Evaluate gas sources alongside escape against withheld pressure observations.

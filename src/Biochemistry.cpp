@@ -23,7 +23,7 @@ constexpr std::array<Strategy,4> strategies{{
 
 void validate(const BioInputs& x) {
     for (int v:{x.liquid[0],x.liquid[1],x.liquid[2],x.light,x.chemical,x.aerobic,
-                x.carbon,x.nitrogen,x.phosphorus,x.stress,x.photoFactor})
+                x.carbon,x.nitrogen,x.phosphorus,x.stress,x.photoFactor,x.dryMortalityPermille,x.shadeMortalityPermille})
         if (v<0 || v>1000) throw std::invalid_argument("Invalid biochemical index");
     if (x.oxygenPpm<0 || x.oxygenPpm>1000000)
         throw std::invalid_argument("Invalid oxygen fraction");
@@ -84,6 +84,7 @@ void advanceBiochemistry(Biochemistry& state,const BioInputs& x,int tick) {
         if (i==0) capacity=capacity*x.photoFactor/1000;
         line.opportunity=capacity*energy(x,i)/1000;
         if (i==0) state.photoActivity=x.light ? capacity : 0;
+        const bool present=bioCount(state,i)>0;
         if (line.bornAt<0) {
             const int net=line.opportunity-exposure-120;
             line.progress=net>0 ? std::min(1000,line.progress+net/s.delay)
@@ -99,6 +100,12 @@ void advanceBiochemistry(Biochemistry& state,const BioInputs& x,int tick) {
         species.id=i+1;
         species.growthMilli=70+line.opportunity*3/10;
         species.mortalityMilli=90+line.toxicity+line.tolerance*40/1000;
+        // Short exposure is charged once to the opening water-based populations.
+        if (present && !s.solvent) {
+            const int shade=i==0 ? x.shadeMortalityPermille : 0;
+            const int extra=1000-(1000-shade)*(1000-x.dryMortalityPermille)/1000;
+            species.mortalityMilli+=(1000-species.mortalityMilli)*extra/1000;
+        }
         local.capacity[i+1]=line.opportunity*3;
         if (bioCount(state,i)>0 && line.opportunity)
             line.tolerance=tolerantShare(line.tolerance,exposure);
