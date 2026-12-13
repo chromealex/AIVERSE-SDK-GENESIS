@@ -24,9 +24,22 @@ struct Planet {
     int transferPermille = 200;
     Diet diet = Diet::Automatic;
     bool useEcology = false;
+    // O2, CO2, Ar and N2 are dry fractions. Water is a fraction of total gas.
+    int carbonDioxidePpm = 420;
+    int waterVaporPpm = 10000;
+    int argonPpm = 9340;
+    int nitrogenPpm = -1; // Auto-balance when omitted.
+    bool useAtmosphere = false;
+    bool atmospheric() const;
     bool valid() const;
     bool ecology() const;
 };
+
+struct Atmosphere {
+    int oxygenPpm, nitrogenPpm, oxygenMilliPa, carbonMilliPa, vaporMilliPa;
+    Real productivity;
+};
+Atmosphere atmosphere(const Planet& planet);
 
 struct Distribution {
     // From 0.4 to 1.6 times the characteristic trait scale.
@@ -39,6 +52,7 @@ struct Population {
     Distribution reach, support;
     int generation = 0;
     Distribution allocation{}, membrane{}, digestion{};
+    Real spreadingShare=Real::fromRatio(1,2);
 };
 
 struct Budget {
@@ -62,6 +76,7 @@ Profile profile(const Population& population);
 // One mature tree phenotype inferred from the current ECS population.
 struct Growth {
     int leaderMm, radiusMm, branchCount, lateralMm, shootsPerTwig, leafMm;
+    int spreadingPermille;
 };
 Growth growth(const Population& population, const Planet& planet);
 

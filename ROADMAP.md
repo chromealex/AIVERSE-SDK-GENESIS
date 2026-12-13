@@ -14,3 +14,4 @@
    calibrated Earth scenarios from exploratory runs. Track uncertainty in both.
 
 6. **Prototype · Tree development.** Generate a crown and trunk from energy and inherited traits. Compare three orbits at a fixed camera and seed.
+7. **Atmospheric selection.** Track gas fractions and partial pressures, compare two inherited crown strategies and propagate primary production through diets.

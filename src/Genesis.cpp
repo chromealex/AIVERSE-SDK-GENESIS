@@ -52,7 +52,44 @@ bool Planet::valid() const {
            membranePermille >= 400 && membranePermille <= 1600 &&
            digestionPermille >= 100 && digestionPermille <= 1000 &&
            transferPermille >= 50 && transferPermille <= 800 &&
+           carbonDioxidePpm >= 1 && carbonDioxidePpm <= 10000 &&
+           waterVaporPpm >= 0 && waterVaporPpm <= 40000 &&
+           argonPpm >= 0 && argonPpm <= 1000000 &&
+           oxygenPermille*1000+carbonDioxidePpm+argonPpm <= 1000000 &&
+           (nitrogenPpm==-1 || nitrogenPpm==1000000-oxygenPermille*1000-carbonDioxidePpm-argonPpm) &&
            diet >= Diet::Automatic && diet <= Diet::Omnivore;
+}
+
+// GPU-TWIN: exempt — a scalar mixture and two inherited shares for one specimen.
+bool Planet::atmospheric() const {
+    return useAtmosphere || carbonDioxidePpm!=420 || waterVaporPpm!=10000 ||
+           argonPpm!=9340 || nitrogenPpm!=-1;
+}
+
+Atmosphere atmosphere(const Planet& planet) {
+    if (!planet.valid()) throw std::invalid_argument("Invalid gas mixture");
+    Atmosphere air{};
+    air.oxygenPpm=planet.oxygenPermille*1000;
+    air.nitrogenPpm=1000000-air.oxygenPpm-planet.argonPpm-planet.carbonDioxidePpm;
+    // Dry mole fractions are diluted by water vapour. Keep trace gases precise
+    // even in 16-fractional-bit builds by rounding once to integer millipascals.
+    auto partial=[&](int dryPpm) {
+        auto scaled=int64_t(planet.pressurePa)*dryPpm*(1000000-planet.waterVaporPpm);
+        return static_cast<int>((scaled+500000000)/1000000000);
+    };
+    air.oxygenMilliPa=partial(air.oxygenPpm);
+    air.carbonMilliPa=partial(planet.carbonDioxidePpm);
+    air.vaporMilliPa=static_cast<int>((int64_t(planet.pressurePa)*planet.waterVaporPpm+500)/1000);
+    auto response=[](int value,int reference) {
+        return Real::fromRatio(2*value,value+reference);
+    };
+    // These are illustrative resource indices, not gas-exchange predictions.
+    const auto carbon=response(air.carbonMilliPa,42131);
+    const auto moisture=response(air.vaporMilliPa,1013250);
+    const auto oxygen=response(air.oxygenMilliPa,21065468);
+    air.productivity=carbon*(one+moisture)*Real::fromRatio(1,2)*
+                     (Real::fromInt(4)+oxygen)/Real::fromInt(5);
+    return air;
 }
 
 Real Distribution::mean() const {
@@ -63,7 +100,7 @@ Real Distribution::mean() const {
 
 // GPU-TWIN: exempt — scalar annual budget for one offline population query.
 bool Planet::ecology() const {
-    return useEcology || diet!=Diet::Automatic || orbitMilliAU!=1000 || eccentricityPermille!=17 ||
+    return atmospheric() || useEcology || diet!=Diet::Automatic || orbitMilliAU!=1000 || eccentricityPermille!=17 ||
         dayHours!=24 || tiltTenths!=234 || membranePermille!=1000 ||
         digestionPermille!=750 || transferPermille!=200;
 }
@@ -84,6 +121,7 @@ Budget budget(const Population& p, const Planet& planet) {
     auto tilt=Real::fromRatio(planet.tiltTenths,900);
     auto stress=one+night+tilt*tilt+e;
     b.plants=ratio(planet.lightPermille)*b.flux/stress;
+    if (planet.atmospheric()) b.plants=b.plants*atmosphere(planet).productivity;
     b.herbivores=b.plants*ratio(planet.transferPermille);
     b.diet=planet.diet;
     if (b.diet==Diet::Automatic)
@@ -131,6 +169,21 @@ bool step(World& world, Entity id, const Planet& planet) {
     if (planet.ecology()) {
         if (planet.diet!=Diet::Automatic && (planet.diet==Diet::Producer)!=plant) return false;
         const auto b=budget(p,planet);
+        if (planet.atmospheric()) {
+            const auto air=atmosphere(planet);
+            if (plant) {
+                // Both forms coexist at founding. More foliage has a return and a cost.
+                // Relative contributions accumulate across generations, including after
+                // a change of environment. A small symmetric switch preserves diversity.
+                const auto advantage=(air.productivity-one)*Real::fromRatio(1,12);
+                auto spreading=p.spreadingShare*(one+advantage);
+                auto compact=(one-p.spreadingShare)*(one-advantage);
+                auto change=Real::fromRatio(1,500);
+                p.spreadingShare=change+(spreading/(spreading+compact))*(one-change*2);
+            } else {
+                resource=Real::fromRatio(air.oxygenMilliPa,21065468);
+            }
+        }
         // All demands use the same parent generation. Only then change the shares.
         auto scarcity=one/(one+b.food);
         select(p.membrane,Real::fromRatio(planet.membranePermille,1000),

@@ -56,7 +56,14 @@ Request read(const std::string& args) {
             else if (key=="membranePermille") r.planet.membranePermille=n;
             else if (key=="digestionPermille") r.planet.digestionPermille=n;
             else if (key=="transferPermille") r.planet.transferPermille=n;
-            else throw std::invalid_argument("Unknown parameter");
+            else {
+                r.planet.useAtmosphere=true;
+                if (key=="carbonDioxidePpm") r.planet.carbonDioxidePpm=n;
+                else if (key=="waterVaporPpm") r.planet.waterVaporPpm=n;
+                else if (key=="argonPpm") r.planet.argonPpm=n;
+                else if (key=="nitrogenPpm" && n>=0) r.planet.nitrogenPpm=n;
+                else throw std::invalid_argument("Unknown or invalid gas parameter");
+            }
         }
     }
     return r;
@@ -109,8 +116,29 @@ class GenesisPlugin final : public plugins::NativePlugin {
                      .set("lateralMm",Value::number(tree.lateralMm))
                      .set("shootsPerTwig",Value::number(tree.shootsPerTwig))
                      .set("leafMm",Value::number(tree.leafMm));
+                if (r.planet.atmospheric())
+                    model.set("spreadingPermille",Value::number(tree.spreadingPermille));
                 result.set("schema",Value::number(3)).set("growth",std::move(model))
                       .set("allocationMilli",milli(p.allocation.mean()));
+            }
+            if (r.planet.atmospheric()) {
+                auto air=atmosphere(r.planet);
+                auto gas=Value::object();
+                gas.set("oxygenPpm",Value::number(air.oxygenPpm))
+                   .set("nitrogenPpm",Value::number(air.nitrogenPpm))
+                   .set("carbonDioxidePpm",Value::number(r.planet.carbonDioxidePpm))
+                   .set("argonPpm",Value::number(r.planet.argonPpm))
+                   .set("waterVaporPpm",Value::number(r.planet.waterVaporPpm))
+                   .set("oxygenMilliPa",Value::number(air.oxygenMilliPa))
+                   .set("carbonDioxideMilliPa",Value::number(air.carbonMilliPa))
+                   .set("waterVaporMilliPa",Value::number(air.vaporMilliPa))
+                   .set("productivityMilli",milli(air.productivity));
+                if (p.lineage==Lineage::Tree) {
+                    const auto share=milli(p.spreadingShare);
+                    gas.set("spreadingPermille",share)
+                       .set("compactPermille",Value::number(1000-share.i64()));
+                }
+                result.set("atmosphere",std::move(gas));
             }
             if (r.planet.ecology()) {
                 auto b=budget(p,r.planet);

@@ -9,7 +9,7 @@
 
 Genera variantes 3D texturizadas de plantas, animales y personas adultas vestidas y renderiza el mismo GLB en PNG. El modelo ilustrativo de selección modifica las proporciones de un linaje existente. La especie y la anatomía proceden del modelo de entrada.
 
-[10 plantas · 10 animales · 10 personas](docs/collection.md) · [Crecimiento procedural de árboles](docs/growth.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 plantas · 10 animales · 10 personas](docs/collection.md) · [Crecimiento procedural de árboles](docs/growth.md) · [Atmósfera y selección](docs/atmosphere.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:

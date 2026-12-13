@@ -23,7 +23,8 @@ def recipe_for(bridge,key,planet,blob):
     require(isinstance(planet,dict) and "lineage" not in planet,"Choose lineage by specimen")
     request=dict(planet,lineage=item["lineage"])
     if set(planet).intersection({"orbitMilliAU","eccentricityPermille","dayHours","tiltTenths",
-                                 "digestionPermille","transferPermille","membranePermille"}):
+                                 "digestionPermille","transferPermille","membranePermille",
+                                 "carbonDioxidePpm","waterVaporPpm","nitrogenPpm","argonPpm"}):
         request.setdefault("diet",item["diet"])
     raw=subprocess.check_output([bridge.resolve(),json.dumps(request),"--anatomy"])
     recipe=json.loads(raw)
