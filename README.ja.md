@@ -9,6 +9,8 @@
 
 **[Morphospace 1.0 · 体の構造の手続き型生成と骨格付き GLB 出力](docs/morphospace-contract.md)**
 
+第1段階の試作版です。Q1 の受け入れ試験は未完了です。[品質基準](docs/morphospace-q1.md)をご覧ください。
+
 **[地球でのモデル検証と化学元素](docs/earth.md)** · **[惑星の進化と地球の対照実験](docs/planet-history.md)**
 
 **[惑星と生命の共進化 · 初期の O₂ はゼロ](docs/coevolution.md)**

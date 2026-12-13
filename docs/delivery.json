@@ -627,7 +627,7 @@
     ]
   },
   "morphospace10": {
-    "status": "planned",
+    "status": "prototype",
     "acceptance": [
       "14 recognizable procedural references from shared traits and seed",
       "Rigged GLB, valid geometry and sampled transitions for all 91 pairs",
@@ -642,7 +642,11 @@
       "ROADMAP.md",
       "docs/handoff.md",
       "docs/morphospace-q1.md",
-      "docs/morphospace.md"
+      "docs/morphospace.md",
+      "docs/morphospace-contract.md",
+      "research/ms10q-package/PROTOCOL.md",
+      "research/ms10q-package/owners.json",
+      "research/ms10q-package/verify.sh"
     ]
   }
 }

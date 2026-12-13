@@ -9,6 +9,8 @@
 
 **[Morphospace 1.0 · Planes corporales procedurales y exportación GLB con esqueleto](docs/morphospace-contract.md)**
 
+Prototipo de la etapa 1. La aceptación Q1 sigue pendiente. Consulta los [criterios de calidad](docs/morphospace-q1.md).
+
 **[Validación del modelo en la Tierra y elementos químicos](docs/earth.md)** · **[Evolución planetaria y experimentos de control en la Tierra](docs/planet-history.md)**
 
 **[Evolución conjunta del planeta y la vida · inicio sin O₂](docs/coevolution.md)**

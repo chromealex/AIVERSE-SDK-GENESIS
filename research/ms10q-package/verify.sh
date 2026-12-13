@@ -6,7 +6,7 @@ export PYTHONPATH="$PWD:$PWD/tests"
 export PYTHONDONTWRITEBYTECODE=1
 case "${1:-}" in
   --audit)
-    python3 -B "$d/review.py" "$d/grid-162885b4.jsonl.gz" "$d/grid-92984eba.jsonl.gz"
+    python3 -B "$d/review.py" "$d/grid-162885b4.jsonl.gz" "$d/grid-92984eba.jsonl.gz" "$d/grid-c6133e43.jsonl.gz"
     exit ;;
   ""|--grid) ;;
   *) exit 2 ;;
@@ -33,6 +33,6 @@ cmp "$n/q1-control-0.jsonl" "$n/q1-control-1.jsonl"
 if test "${1:-}" = --grid; then
     python3 -B "$d/grid.py" "$BUILD_ROOT/grid.jsonl"
     python3 -B "$d/review.py" "$BUILD_ROOT/grid.jsonl"
-    gzip -dc "$d/grid-92984eba.jsonl.gz" | cmp - "$BUILD_ROOT/grid.jsonl"
+    gzip -dc "$d/grid-c6133e43.jsonl.gz" | cmp - "$BUILD_ROOT/grid.jsonl"
 fi
 exit "$status"

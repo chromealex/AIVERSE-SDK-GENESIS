@@ -9,6 +9,8 @@
 
 **[Morphospace 1.0 · 程序化身体结构与带骨骼的 GLB 导出](docs/morphospace-contract.md)**
 
+第一阶段原型。尚未通过 Q1 验收。参见[质量标准](docs/morphospace-q1.md)。
+
 **[地球模型验证与化学元素](docs/earth.md)** · **[行星演化与地球对照实验](docs/planet-history.md)**
 
 **[行星与生命的共同演化 · 初始 O₂ 为零](docs/coevolution.md)**
