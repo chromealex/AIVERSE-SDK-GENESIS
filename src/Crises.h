@@ -10,12 +10,14 @@ struct Crises {
     int collapses=0, extinctions=0;
     bool collapseNow=false, extinctionNow=false; // episode onsets
     bool inCollapse=false, inExtinction=false;
-    std::array<std::array<int,4>,5> history{};
+    std::array<std::array<int,6>,5> history{};
     bool operator==(const Crises&) const = default;
 };
 
-// GPU-TWIN: exempt — five observations of four groups in one offline scenario.
-inline void observeCrises(Crises& c,std::array<int,4> populations,int tick) {
+// GPU-TWIN: exempt — five observations of up to six groups in one offline scenario.
+inline void observeCrises(Crises& c,std::array<int,4> basal,int tick,
+                          int herbivores=0,int predators=0) {
+    const std::array<int,6> populations{basal[0],basal[1],basal[2],basal[3],herbivores,predators};
     if (tick<0 || tick>512 || c.tick!=tick-1)
         throw std::invalid_argument("Expected the next crisis observation");
     std::int64_t total=0, previous=0;

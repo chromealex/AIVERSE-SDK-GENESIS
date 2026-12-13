@@ -1,5 +1,6 @@
 #pragma once
 #include "Solvents.h"
+#include "FoodWeb.h"
 #include "libraries/include/aiverselib/mechanics/Ecology.h"
 
 namespace aiverse::genesis {
@@ -43,10 +44,13 @@ struct Biochemistry {
     int photoActivity=0;
     bool regional=false;
     RegionalLife local{};
+    FoodWeb web{};
 };
 
 void advanceRegionalLife(Biochemistry& state,const BioInputs& input,int tick,
-                         const Habitats& sites,int migrationPermille);
+                         const Habitats& sites,int migrationPermille,
+                         int feedingPermille=0,int herbivorePermille=0,
+                         int predatorPermille=0,int defensePermille=0);
 void advanceBiochemistry(Biochemistry& state,const BioInputs& input,int tick);
 int bioCount(const Biochemistry& state,int i);
 } // namespace aiverse::genesis

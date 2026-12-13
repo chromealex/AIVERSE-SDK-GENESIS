@@ -39,6 +39,12 @@ void validate(const EarthInputs& x) {
         (!y.transitions && (y.geneticIsolation || y.spatialChemistry || y.multicellularity || y.exposedIronPermille!=1000)) ||
         (!y.regionalLife && (y.geneticIsolation || y.spatialChemistry)))
         throw std::invalid_argument("Transitions require regional climate and local processes require regional life");
+    for (int v:{y.variationPermille,y.organizationPermille,y.feedingPermille})
+        if (v<0 || v>1000) throw std::invalid_argument("Invalid complexity index");
+    if (y.inheritance<0 || y.inheritance>1 || y.development<0 || y.development>1 ||
+        ((y.inheritance || y.development) && (!y.transitions || !y.multicellularity)) ||
+        (y.feedingPermille && (!y.development || !y.regionalLife)))
+        throw std::invalid_argument("Expected transition inputs and regional consumers with development");
     const auto& g=x.geology;
     if (x.history.enabled && (!g.enabled || x.history.iceFeedbackPermille<0 ||
                               x.history.iceFeedbackPermille>1000))
@@ -166,7 +172,8 @@ void selectStrategies(Cognition& c,int challenge) {
 }
 
 void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Biochemistry& b,int pressurePa,
-               Multicellularity* m,int chemical) {
+               PlanetHistory* h,int chemical) {
+    const auto& y=e.input.history;
     const int tick=r.tick;
     for (int i=0;i<4;++i) first(c.firstLife,bioCount(b,i)>0,tick);
     first(c.firstOxygen,r.oxygenPpm>0,tick);
@@ -176,11 +183,28 @@ void consumers(Cognition& c,const EarthExperiment& e,const Redox& r,const Bioche
     const int food=std::min(1000,bioCount(b,0)+bioCount(b,1));
     const int aerobic=std::min(r.aerobicJ/20,int(std::int64_t(pa)*1000/(pa+5000)));
     int capacity=std::min({food,e.liquid[0],aerobic});
-    if (m) {
+    if (y.multicellularity) {
         const int basal=std::max(b.photoActivity,bioCount(b,1) ? chemical : 0);
-        advanceMulticellularity(*m,tick,food,e.liquid[0],basal,aerobic,
-                                e.input.challengePermille,e.input.history.cooperationPermille);
-        capacity=std::min(capacity,m->supportPermille);
+        auto& m=h->multicell;
+        advanceMulticellularity(m,tick,food,e.liquid[0],basal,aerobic,
+                                e.input.challengePermille,y.cooperationPermille);
+        capacity=std::min(capacity,m.supportPermille);
+        if (y.inheritance || y.development) {
+            h->selectionEnergy=std::max(basal,aerobic);
+            // Normalize an observed 5% loss per geological step to full selection.
+            h->selectionPressure=std::min(1000,20*b.web.pressurePermille);
+            if (y.development) {
+                // Express the preceding distribution before selecting descendants.
+                const int cooperation=y.inheritance ? h->traits.cooperationPermille : 1000;
+                const int specialization=y.inheritance ? h->traits.specializationPermille : 1000;
+                advanceOrganization(h->development,m,cooperation,specialization,
+                                    h->selectionEnergy,e.liquid[0],food,y.organizationPermille);
+                capacity=std::min(capacity,h->development.supportPermille);
+            }
+            if (y.inheritance)
+                advanceInheritance(h->traits,tick,food,h->selectionEnergy,
+                                   e.input.challengePermille,h->selectionPressure,y.variationPermille);
+        }
     }
     c.support=std::clamp(c.support+std::clamp(capacity-c.support,-70,25),0,1000);
     c.organization=std::clamp(c.organization+(c.support-350)/10,0,1000);
@@ -266,6 +290,14 @@ EarthInputs transitionEarth() {
     y.transitions=true;
     y.geneticIsolation=y.spatialChemistry=y.multicellularity=1;
     y.exposedIronPermille=100;
+    return x;
+}
+
+EarthInputs complexEarth() {
+    auto x=transitionEarth();
+    auto& y=x.history;
+    y.inheritance=y.development=1;
+    y.feedingPermille=1000;
     return x;
 }
 
@@ -583,7 +615,9 @@ void advanceEarth(World& world,Entity id) {
         auto sites=habitats(*h,x.inventory,activity);
         if (x.history.spatialChemistry)
             for (int k=0;k<64;++k) sites.cells[k].phosphorusPermille=h->phosphorus.phosphorusPermille[k];
-        advanceRegionalLife(bio,env,tick,sites,x.history.migrationPermille);
+        advanceRegionalLife(bio,env,tick,sites,x.history.migrationPermille,x.history.feedingPermille,
+                            h->development.herbivorePermille,h->development.predatorPermille,
+                            h->traits.defensePermille);
         if (x.history.geneticIsolation) {
             std::array<int,64> count{},temperature{};
             for (int k=0;k<64;++k) {
@@ -597,9 +631,9 @@ void advanceEarth(World& world,Entity id) {
     if (h) {
         std::array<int,4> populations{};
         for (int i=0;i<4;++i) populations[i]=bioCount(bio,i);
-        observeCrises(h->crises,populations,tick);
+        observeCrises(h->crises,populations,tick,bio.web.herbivores,bio.web.predators);
     }
-    consumers(c,e,box,bio,pressurePa,x.history.multicellularity ? &h->multicell : nullptr,env.chemical);
+    consumers(c,e,box,bio,pressurePa,h,env.chemical);
     if (!conserved(e.partition,box)) throw std::logic_error("Element budget did not close");
 }
 } // namespace aiverse::genesis

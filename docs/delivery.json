@@ -318,5 +318,33 @@
       "tests/SpatialChemistry.inc",
       "tests/Multicellularity.inc"
     ]
+  },
+  "complexity": {
+    "status": "prototype",
+    "acceptance": [
+      "Track inherited trait combinations and their interaction with selection",
+      "Test reversible specialisation, tissue and organ functions and their costs",
+      "Account for local feeding, starvation and transferred population in Ecology",
+      "Fit ancient oxygen dates separately from held-out checks and replay across seeds",
+      "Compare with the preceding Earth mode and verify both numeric modes"
+    ],
+    "evidence": [
+      "docs/complexity.md",
+      "docs/complexity.svg",
+      "docs/complexity.csv",
+      "docs/inheritance.md",
+      "docs/organization.md",
+      "docs/food-web.md",
+      "docs/ancient-earth.md",
+      "docs/ancient-earth.csv",
+      "examples/complexity.py",
+      "examples/complexity_chart.py",
+      "examples/ancient_earth.py",
+      "tests/check_complexity.py",
+      "tests/Complexity.inc",
+      "tests/Inheritance.inc",
+      "tests/Organization.inc",
+      "tests/FoodWeb.inc"
+    ]
   }
 }
