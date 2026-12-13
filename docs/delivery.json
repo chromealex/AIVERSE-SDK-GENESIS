@@ -492,5 +492,14 @@
       "tests/check_earth_ocean.py",
       "tests/check_multicell_limits.py"
     ]
+  },
+  "independentBenchmarks": {
+    "status": "in-progress",
+    "acceptance": [
+      "Freeze PS94 metrics before comparison",
+      "Replay 391 measurements without calibration",
+      "Reconcile migration counters against 48 histories",
+      "Verify orbital reference without using geological holdouts"
+    ]
   }
 }

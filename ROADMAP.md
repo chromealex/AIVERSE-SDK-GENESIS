@@ -90,3 +90,5 @@
 42. **Marine chemistry and independent origins.** Couple salinity and finite air–water CO₂ exchange to regional chemistry. Share one throughput budget across simultaneous sources and isolate constraints on multicellular organisation. [Results](docs/earth-ocean.md) include 161 runs and [704 diagnostics](docs/multicell-limits.md). Two sources recruited independently in six trials. No population persisted through the final step.
 
 43. **Independent checks of climate and ocean chemistry.** Validate conversion of atmospheric inventory to greenhouse forcing, salinity-dependent freezing, measured water chemistry and the interval of local liquid water. Evaluate evidence and migration before changing the multicellularity criteria.
+
+44. **Independent checks.** Freeze [PS94 metrics](docs/ps94-protocol.md) before scoring. Separate migration opportunities, crowding, gross flow and positive net influx. Preserve the seasonal reference for future forcing tests. Keep geological evidence out of fitting.
