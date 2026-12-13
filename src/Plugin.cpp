@@ -1,4 +1,5 @@
 #include "Fauna.h"
+#include "Origins.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -33,7 +34,7 @@ Request read(const std::string& args,bool system,bool animal) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
         if (system && key=="preset") continue;
         if (key=="lineage") {
-            if (animal) throw std::invalid_argument("fauna selects the grazer population");
+            if (animal) throw std::invalid_argument("Experiment selects the initial population");
             if (v.str()=="human") r.lineage=Lineage::Human;
             else if (v.str()=="deer") r.lineage=Lineage::Deer;
             else if (v.str()!="tree") throw std::invalid_argument("Expected tree, deer or human");
@@ -173,6 +174,58 @@ Value biosphereReply(const Request& r) {
     return result;
 }
 
+Value originAnatomy(const Origins& pop) {
+    auto f=originForm(pop);
+    auto a=Value::object();
+    a.set("segments",Value::number(f.segments));
+    a.set("appendages",Value::number(f.appendages));
+    a.set("sensors",Value::number(f.sensors));
+    a.set("lengthMm",Value::number(f.lengthMm));
+    a.set("widthMm",Value::number(f.widthMm));
+    a.set("depthMm",Value::number(f.depthMm));
+    a.set("reachMm",Value::number(f.reachMm));
+    a.set("bilateral",Value::boolean_(f.bilateral))
+     .set("limb",Value::string(name(f.limb)))
+     .set("feeding",Value::string(name(f.feeding)));
+    return a;
+}
+
+Value originsReply(const Request& r) {
+    if (r.generations<0 || r.generations>maxGenerations || r.planet.diet!=Diet::Automatic)
+        throw std::invalid_argument("Origins selects feeding traits over 0 to 512 generations");
+    World world;
+    auto environment=r.planet;
+    environment.diet=Diet::Producer;
+    auto habitat=foundBiosphere(world,{environment,r.climate});
+    auto id=foundOrigins(world);
+    const auto& pop=world.get<Origins>(id);
+    const auto& b=world.get<Biosphere>(habitat);
+    auto history=Value::array();
+    int loss=-1;
+    auto record=[&]() {
+        auto row=checkpoint(b,pop.generation);
+        row.set("count",Value::number(pop.count)).set("energyMilli",Value::number(pop.energyMilli));
+        if (pop.count>0) row.set("anatomy",originAnatomy(pop));
+        history.push(std::move(row));
+    };
+    record();
+    for (int tick=1;tick<=r.generations;++tick) {
+        if (!step(world,habitat,environment)) throw std::invalid_argument("Invalid ecosystem step");
+        advanceOrigins(world,id,b,r.planet);
+        if (!pop.count && loss<0) loss=tick;
+        if (tick%12==0 || tick==loss || tick==r.generations) record();
+    }
+    auto result=Value::object();
+    result.set("schema",Value::number(6)).set("lineage",Value::string("consumer"))
+          .set("experiment",Value::string("origins")).set("preset",Value::string(r.preset))
+          .set("generation",Value::number(pop.generation)).set("extinctAt",Value::number(loss))
+          .set("status",Value::string(pop.count?"living":"extinct"))
+          .set("count",Value::number(pop.count)).set("energyMilli",Value::number(pop.energyMilli))
+          .set("history",std::move(history));
+    if (pop.count) result.set("anatomy",originAnatomy(pop));
+    return result;
+}
+
 Value faunaReply(const Request& r) {
     if (r.generations<0 || r.generations>maxGenerations ||
         (r.planet.diet!=Diet::Automatic && r.planet.diet!=Diet::Grazer))
@@ -244,9 +297,11 @@ Value faunaReply(const Request& r) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins") return reply.fail("Unknown GENESIS method");
         try {
-            auto r=read(args,method=="biosphere" || method=="fauna",method=="fauna");
+            const bool consumer=method=="fauna" || method=="origins";
+            auto r=read(args,method=="biosphere" || consumer,consumer);
+            if (method=="origins") return reply.ok(plugins::json::dump(originsReply(r)));
             if (method=="fauna") return reply.ok(plugins::json::dump(faunaReply(r)));
             if (method=="biosphere") return reply.ok(plugins::json::dump(biosphereReply(r)));
             if (method=="grow") r.planet.useEcology=true;

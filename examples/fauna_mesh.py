@@ -100,7 +100,7 @@ def encode(mesh,skeleton,clip,materials,recipe):
     data=bytearray()
     doc=dict(asset=dict(version="2.0",generator="AIVERSE GENESIS",extras=dict(genesis=recipe)),
              scene=0,scenes=[dict(nodes=[0,1])],meshes=[dict(primitives=[])],
-             nodes=[dict(name="Grazer",mesh=0,skin=0)],skins=[],materials=[],textures=[],
+             nodes=[dict(name=recipe["lineage"].capitalize(),mesh=0,skin=0)],skins=[],materials=[],textures=[],
              images=[],accessors=[],bufferViews=[])
 
     def view(blob):

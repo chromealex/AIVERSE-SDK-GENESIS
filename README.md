@@ -7,9 +7,11 @@
 
 # AIVERSE GENESIS SDK
 
-**[One founding population on six planets](docs/biosphere.md)** · **[Shared-ancestor control](docs/fauna.md)**
+**[Evolution of body plans](docs/origins.md)** · **[One founding population on six planets](docs/biosphere.md)** · **[Shared-ancestor control](docs/fauna.md)**
 
-Generate textured 3D variants of plants, animals and clothed adults and render the same GLB to PNG. An illustrative selection model changes proportions within an existing lineage. Species and anatomy come from the input model.
+GENESIS generates textured GLBs and PNG renders. Origins simulates how symmetry, feeding and appendage count vary with the environment. The gallery also includes variations of existing models of plants, animals and clothed adults.
+
+[![Evolution of body plans](docs/origins/worlds.png)](docs/origins.md)
 
 [10 plants · 10 animals · 10 people](docs/collection.md) · [Procedural tree growth](docs/growth.md) · [Atmosphere and selection](docs/atmosphere.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 

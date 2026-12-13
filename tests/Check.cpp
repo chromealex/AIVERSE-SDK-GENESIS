@@ -1,4 +1,5 @@
 #include "Fauna.h"
+#include "Origins.h"
 #include <utility>
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
@@ -202,6 +203,25 @@ int main() try {
     #include "Community.inc"
     #include "Biosphere.inc"
     #include "Fauna.inc"
+    #include "Origins.inc"
+    {
+        auto runOrigins=[&](const std::string& args) {
+            return plugins::json::parseOr(invoke("origins",args).data);
+        };
+        auto founder=runOrigins(R"({"generations":0})");
+        CHECK(founder["schema"].i64()==6 && founder["count"].i64()==500);
+        CHECK(founder["anatomy"]["appendages"].i64()==0 && founder["anatomy"]["feeding"].str()=="absorb");
+        auto sea=runOrigins(R"({"preset":"ocean"})");
+        CHECK(sea["generation"].i64()==192 && sea["status"].str()=="living");
+        CHECK(sea["history"].arr.size()==17 && sea["anatomy"]["feeding"].str()=="filter");
+        auto dry=runOrigins(R"({"rainMm":0})");
+        CHECK(dry["status"].str()=="extinct" && dry["count"].i64()==0);
+        CHECK(dry["extinctAt"].i64()>0 && !dry.find("anatomy"));
+        CHECK(!dry["history"].arr.back().find("anatomy"));
+        for (auto bad : {R"({"lineage":"deer"})",R"({"diet":"grazer"})",R"({"preset":"invalid"})",
+                         R"({"generations":-1})",R"({"generations":513})"})
+            invoke("origins",bad,false);
+    }
     {
         auto runFauna=[&](const std::string& args) {
             return plugins::json::parseOr(invoke("fauna",args).data);

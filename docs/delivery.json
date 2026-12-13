@@ -90,7 +90,7 @@
     ]
   },
   "origins": {
-    "status": "in-progress",
+    "status": "prototype",
     "acceptance": [
       "Begin with a shared simple consumer without a deer template",
       "Vary inherited body topology, feeding and locomotion under habitat-dependent selection",
