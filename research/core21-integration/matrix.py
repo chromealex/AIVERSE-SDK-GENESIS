@@ -6,7 +6,8 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from readers.audit import check
+sys.path.insert(0,str(Path(__file__).resolve().parent/"readers"))
+from audit import check
 
 HERE=Path(__file__).resolve().parent
 BASE=json.loads((HERE.parents[1]/"docs/core21/input.json").read_text())
@@ -42,7 +43,7 @@ def capture(source,c,out=None):
          final["firstExtinct"]==(row["emptyAt"] or 0) and
          final["chemicalRemaining_J"]==row["chemicalRemaining_J"] and
          final["solarRemaining_J"]==0,"final")
-    row["coexist"]=final["coexist"]
+    row["coexist"]=row.pop("coexist")
     return row
 
 def run(b,mode,archive,long,reference=None):

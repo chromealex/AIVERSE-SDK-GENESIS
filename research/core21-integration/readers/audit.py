@@ -2,6 +2,7 @@
 import hashlib
 import json
 import sys
+import packets
 
 KEYS = [f"v19p{i:02}" for i in (*range(4), *range(40,44))]
 ARMS = "baseline metabolism competition reproduction lifecycle environment joint".split()
@@ -94,7 +95,8 @@ def check(lines,key,arm,windows=2048,budget=None):
                   sleep=False,bits=ZERO) for i in (0,1)]
     life = [dict(id=i,age=0,damage=0,patch=i) for i in (0,1)]
     prev = None
-    run = None
+    run = f"C21-{key}-{arm}-16-{windows}-900-{initial}-960"
+    coexist = 0
     steps = 0
     summary = False
     digest = hashlib.sha256()
@@ -102,14 +104,12 @@ def check(lines,key,arm,windows=2048,budget=None):
         need(not summary, "trailing")
         digest.update(line)
         s = decode(line)
-        if run is None:
-            run = s["runId"]
-            need(bool(run), "empty run")
-        match(s,schema="core21/1",runId=run)
+        match(s,schema="core21/1",runId=run,pairId=key,variant=arm,step_s=900)
         if s["type"]=="summary":
             need(steps==windows,"early summary")
             match(s,windows=windows,heat_J=heat,spill_J=spill,firstExtinct=h.empty or 0,
-                  massResidual_mg=0,energyResidual_J=0,
+                  massResidual_mg=0,energyResidual_J=0,coexist=coexist,
+                  solarRemaining_J=solar,chemicalRemaining_J=chem,extinct=not nodes,
                   **{k:h.report(steps)[k] for k in
                      ("maxDepth","liveDepth","births","deaths","alive","lastBirth")})
             summary = True
@@ -125,6 +125,7 @@ def check(lines,key,arm,windows=2048,budget=None):
         need(len(patches)==2 and sum(patches)==light and
              all(x>=0 and x%10==0 for x in patches),"patches")
         need(len(s["rows"])==len(nodes),"rows")
+        packets.geography(s)
         following,ages,links,dead = {},{},[],set()
         newstock = [("free",-1) if p=="waste" else (p,n) for p,n in stock]
         tickets = []
@@ -140,8 +141,10 @@ def check(lines,key,arm,windows=2048,budget=None):
             need(1<=u<=10 and min(e,floor)<=paid<=e and
                  (not died or paid==e) and (died or e>=floor),"fees")
             match(r,paid_J=min(e,floor),dead=e<floor)
-            if arm not in ("joint","lifecycle"):
-                match(r,sleep=False,damage=0)
+            lifecycle = arm in ("joint","lifecycle")
+            damage = min(100,a["damage"]+int(not n["sleep"])) if lifecycle else 0
+            rest = lifecycle and light<10 and chem<10 and (e<=8 or damage>=50)
+            match(r,sleep=rest,damage=damage)
             need(0<=r["damage"]<=100,"damage")
             discount = n["bits"]["bias"] if arm in ("joint","metabolism") else 0
             match(r,upkeep_J=1 if asleep else 4-discount)
@@ -153,8 +156,9 @@ def check(lines,key,arm,windows=2048,budget=None):
             child,lot = r["child"],r["lot"]
             cost,gift,threshold = r["cost_J"],r["child_J"],r["threshold_J"]
             need(1<=gift<=cost<=threshold<=100,"tariff")
-            if arm not in ("joint","reproduction"):
-                match(r,cost_J=20,child_J=14,threshold_J=45)
+            extra = (n["bits"]["bias"]+n["bits"]["share"]
+                     if arm in ("joint","reproduction") else 0)
+            match(r,cost_J=20+extra,child_J=14,threshold_J=45+extra)
             draw = hashlib.sha256(f"C21/{key}/{i}/{p}/birth".encode()).hexdigest()
             if not (asleep or died) and draw[0]<'8' and e>=threshold and e-paid>=cost:
                 tickets.append((draw,p))
@@ -165,8 +169,10 @@ def check(lines,key,arm,windows=2048,budget=None):
                 newstock[lot] = ("bound",child)
                 bits = r["bits"]
                 need(set(bits)==set(ZERO) and all(v in (0,1) for v in bits.values()),"bits")
-                if arm not in ("joint","metabolism"):
-                    need(bits==n["bits"], "inheritance")
+                for label,b in bits.items():
+                    raw = hashlib.sha256(f"C21/{key}/{i}/{p}/{label}".encode()).digest()
+                    flip = arm in ("joint","metabolism") and raw[0]<32
+                    need(b==n["bits"][label]^flip,"inheritance")
                 links.append(dict(id=child,parent=p,depth=h.live[p]+1,born=i,
                                   founder=n["founder"],bits=bits))
                 following[child] = dict(links[-1],energy_J=gift,sleep=False)
@@ -186,6 +192,7 @@ def check(lines,key,arm,windows=2048,budget=None):
             else:
                 following[p] = dict(n,energy_J=close,sleep=asleep)
                 ages[p] = dict(id=p,age=a["age"]+1,damage=r["damage"],patch=r["patch"])
+        packets.verify(s)
         if arm in ("joint","reproduction"):
             tickets.sort()
         available = [j for j,(pool,_) in enumerate(stock) if pool=="free"]
@@ -202,14 +209,15 @@ def check(lines,key,arm,windows=2048,budget=None):
         life = [ages[p] for p in sorted(ages)]
         steps += 1
         h.close(steps,[(b["id"],b["parent"]) for b in links],dead)
-        match(s,births=links,closing=nodes,closingLife=life,solarUsed_J=sum(used),
+        coexist += int(len({n["founder"] for n in nodes})==2)
+        match(s,coexist=coexist,extinct=not nodes,births=links,closing=nodes,closingLife=life,solarUsed_J=sum(used),
               chemicalUsed_J=fuel,heat_J=waste,spill_J=light-sum(used),
               solarRemaining_J=solar,chemicalRemaining_J=chem,maxDepth=h.peak,liveDepth=h.level)
         prev = s["closingLots"]
         need(lots(prev)==newstock,"mass")
         for j,(old,new) in enumerate(zip(stock,newstock)):
             cause = s["lots"][j]["cause"]
-            need(bool(cause),"cause")
+            need(bool(cause) and (i or cause==f"opening/m{j}"),"cause")
             if old!=new:
                 event = dict(free="release",bound="bind",waste="death")[new[0]]
                 actor = old[1] if event=="death" else new[1]
@@ -219,8 +227,11 @@ def check(lines,key,arm,windows=2048,budget=None):
         need(heat+spill+solar+chem+sum(n["energy_J"] for n in nodes)==initial+1060,"J")
     if not summary:
         return dict(audit="insufficient",reason="missing summary")
+    result = h.report(steps)
+    if windows<2048 and not h.hit:
+        result["reach"] = "insufficient"
     return dict(audit="pass",pairId=key,variant=arm,windows=steps,heat_J=heat,
-                spill_J=spill,chemicalRemaining_J=chem,sha256=digest.hexdigest(),**h.report(steps))
+                spill_J=spill,chemicalRemaining_J=chem,coexist=coexist,sha256=digest.hexdigest(),**result)
 
 
 def audit(*args):

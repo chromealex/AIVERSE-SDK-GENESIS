@@ -4,8 +4,14 @@
   "key": "f20d78dfd1023755ea6ebcc722902a80e4890de5",
   "criteria": "9554a88c9468103de6d4d507462c4a3ee469854e",
   "validator": {
+    "sha": "dc2f908f245feb2b4e900b8ad2d008edb40d4513",
+    "sha256": "93a5a0317f31aa47752556986e11bbe4a06b38925eaa628217482d27fdc76fc6",
+    "packets": "6da76b342ceb748bb3b643e7de9e278c32538d5ae04edbea7a51bde9aa10e1aa"
+  },
+  "regression": "df44d07473c6bfc19ba6cba897ba6cf6ffb3dffe",
+  "initial_reader": {
     "sha": "b23366237118d336973502202ff8c428271c0352",
     "sha256": "296e75abb7fac7574c13ed06d663bac5d29cc5cc2de97778a5d1dfebb9f6451d"
   },
-  "regression": "df44d07473c6bfc19ba6cba897ba6cf6ffb3dffe"
+  "quick_full": "abcac8091e58f0875196437571c47b2ecef2a521"
 }

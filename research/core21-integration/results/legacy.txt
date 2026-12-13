@@ -1,0 +1,24 @@
+verified 32
+verified 112
+verified 116
+verified 32
+verified 112
+verified 116
+verified 116 18944 windows
+verified plateau 4
+journal.jsonl.gz: OK
+series.csv: OK
+first.jsonl: OK
+sample.jsonl: OK
+boundaries.txt: OK
+plateau.csv: OK
+verified owner hashes 20
+verified 32
+verified 112
+verified 116
+verified 116 18944 windows
+MOL1 34 states, 16 transfers, strict rejection, separate column and digital readers OK
+Core20 packaged plugin, rollback and restart OK
+MOL1 34 states, 16 transfers, strict rejection, separate column and digital readers OK
+Core20 packaged plugin, rollback and restart OK
+Verified core20/1 M19 replay, budgets, checkpoint, diagnostic and plateau.

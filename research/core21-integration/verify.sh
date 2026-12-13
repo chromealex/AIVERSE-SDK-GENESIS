@@ -16,6 +16,9 @@ case "${1:-}" in
         stage=build
         export CORE20_NATIVE="${CORE21_NATIVE:-$BUILD_ROOT/native}"
         sh research/core20-integration/build.sh
+        stage=restart
+        sh "$d/restart.sh" >"$b/restart.txt"
+        cmp "$b/restart.txt" "$d/results/restart.txt"
         stage=control
         sh "$d/legacy.sh"
         for m in 0 1;do ln -sf "$CORE20_NATIVE/core21_$m" "$b/core21_$m";done ;;

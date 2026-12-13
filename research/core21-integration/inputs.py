@@ -1,7 +1,9 @@
 """Confirm owner files and ledger corruption rejections. Never read unpinned branches."""
 from pathlib import Path
+import sys
 import hashlib, json, os, subprocess
-from readers.audit import audit
+sys.path.insert(0,str(Path(__file__).resolve().parent/"readers"))
+from audit import audit
 
 HERE=Path(__file__).resolve().parent
 
@@ -25,6 +27,8 @@ def verify():
     reader=json.loads((HERE/"sources.json").read_text())["validator"]
     checkfile(HERE/"readers/audit.py","research/core21-validation/audit.py",
               reader["sha"],reader["sha256"])
+    checkfile(HERE/"readers/packets.py","research/core21-validation/packets.py",
+              reader["sha"],reader["packets"])
     lines=(HERE/"results/first.jsonl").read_bytes().splitlines(keepends=True)
     def result(rows):
         return audit(rows,"v19p00","joint",16,81920)["audit"]
