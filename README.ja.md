@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[惑星と生命の共進化 · 初期の O₂ はゼロ](docs/coevolution.md)**
+
 **[惑星カタログと大気層](docs/planets.md)** · **[内臓とエネルギー消費](docs/physiology.md)**
 
 **[体の構造の進化](docs/origins.md)** · **[同じ初期集団を六つの惑星で比較](docs/biosphere.md)** · **[共通祖先を使った対照実験](docs/fauna.md)**

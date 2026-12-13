@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[行星与生命的共同演化 · 初始 O₂ 为零](docs/coevolution.md)**
+
 **[行星目录和大气分层](docs/planets.md)** · **[内部器官与能量消耗](docs/physiology.md)**
 
 **[身体结构的演化](docs/origins.md)** · **[同一起始种群在六颗行星上的演化](docs/biosphere.md)** · **[共同祖先对照实验](docs/fauna.md)**

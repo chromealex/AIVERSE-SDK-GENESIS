@@ -1,4 +1,5 @@
 #include "Fauna.h"
+#include "Coevolution.h"
 #include "Physiology.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
@@ -17,9 +18,11 @@ struct Request {
     Lineage lineage=Lineage::Tree;
     int generations=192;
     Mechanisms enabled{};
+    CycleOptions cycle{};
+    int interval=12;
 };
 
-Request read(const std::string& args,bool system,bool animal,bool physiology) {
+Request read(const std::string& args,bool system,bool animal,bool physiology,bool cycle) {
     Request r;
     Value obj;
     if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
@@ -41,6 +44,9 @@ Request read(const std::string& args,bool system,bool animal,bool physiology) {
             else if (v.str()!="tree") throw std::invalid_argument("Expected tree, deer or human");
             continue;
         }
+        if (cycle && (key=="diet" || key=="organs" || key=="movement" ||
+                      key=="membranePermille" || key=="digestionPermille" || key=="transferPermille"))
+            throw std::invalid_argument("No seeded lineages in coevolution");
         if (key=="diet") {
             if (v.str()=="producer") r.planet.diet=Diet::Producer;
             else if (v.str()=="grazer") r.planet.diet=Diet::Grazer;
@@ -54,7 +60,14 @@ Request read(const std::string& args,bool system,bool animal,bool physiology) {
         auto parsed=std::from_chars(v.s.data(),end,n);
         if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end)
             throw std::invalid_argument("Expected integer parameter");
-        if (physiology && key=="wide") {
+        if (cycle && key=="interiorPermille") r.cycle.interiorPermille=n;
+        else if (cycle && key=="thresholdPermille") r.cycle.thresholdPermille=n;
+        else if (cycle && key=="nicheMask") r.cycle.nicheMask=n;
+        else if (cycle && key=="interval") r.interval=n;
+        else if (cycle && key=="gasLayer") {
+            if (n!=0 && n!=1) throw std::invalid_argument("Expected gasLayer 0 or 1");
+            r.cycle.gasLayer=n;
+        } else if (physiology && key=="wide") {
             if (n!=0 && n!=1) throw std::invalid_argument("Expected wide 0 or 1");
             r.planet.wide=n;
         } else if (physiology && key=="oxygenPpm") {
@@ -98,7 +111,16 @@ Request read(const std::string& args,bool system,bool animal,bool physiology) {
             }
         }
     }
+    if (cycle) {
+        if (!obj.find("oxygenPermille") && !obj.find("oxygenPpm")) r.planet.oxygenPpm=0;
+        if (r.cycle.gasLayer && !obj.find("carbonDioxidePpm")) r.planet.carbonDioxidePpm=0;
+        r.cycle.feedback=r.enabled.feedback;
+    }
     if (physiology && !obj.find("wide") && !r.planet.valid()) r.planet.wide=true;
+    if (cycle) {
+        if (!r.planet.valid()) throw std::invalid_argument("Invalid initial atmosphere");
+        r.cycle.initialOxygenPpm=r.planet.dryOxygen();
+    }
     return r;
 }
 
@@ -379,14 +401,79 @@ Value faunaReply(const Request& r) {
     return result;
 }
 
+Value cycleReply(const Request& r) {
+    if (r.generations<0 || r.generations>maxGenerations || r.interval<1 || r.interval>maxGenerations)
+        throw std::invalid_argument("Expected 0..512 steps and sampling interval 1..512");
+    World world;
+    const auto id=foundCoevolution(world,{r.planet,r.climate},r.cycle);
+    const auto& run=world.get<Coevolution>(id);
+    const auto& p=world.get<PlanetCycle>(id);
+    const auto& pre=world.get<Emergence>(id);
+    const auto& life=world.get<Alternatives>(id);
+    const auto& h=p.conditions;
+    auto history=Value::array();
+    int total=0;
+    for (int tick=0;tick<=r.generations;++tick) {
+        if (tick) advanceCoevolution(world,id);
+        bool event=false;
+        for (int i=0;i<nicheCount;++i)
+            event|=pre.sites[i].bornAt==tick || life.lines[i].extinctAt==tick;
+        if (tick%r.interval && tick!=r.generations && !event) continue;
+        auto lines=Value::array();
+        constexpr const char* names[]={"photo","chemo","cloud"};
+        total=0;
+        for (int i=0;i<nicheCount;++i) {
+            const auto& site=pre.sites[i];
+            const auto& line=life.lines[i];
+            auto entry=Value::object();
+            const auto count=alternativeCount(life,i);
+            total+=count;
+            entry.set("name",Value::string(names[i])).set("count",Value::number(count))
+                 .set("stage",Value::number(site.stage)).set("progressMilli",milli(site.progress))
+                 .set("resourceMilli",milli(site.resource)).set("energyMilli",milli(site.energy))
+                 .set("sustained",Value::number(site.sustained))
+                 .set("bornAt",Value::number(site.bornAt)).set("extinctAt",Value::number(line.extinctAt))
+                 .set("investmentMilli",milli(line.investment));
+            lines.push(std::move(entry));
+        }
+        auto row=Value::object();
+        row.set("tick",Value::number(tick)).set("temperatureMilliC",milli(h.temperature))
+           .set("internalMilli",milli(h.internal)).set("lightMilli",milli(h.light))
+           .set("waterMilli",milli(h.water)).set("cloudsMilli",milli(h.clouds))
+           .set("nutrientsMilli",milli(h.nutrients)).set("stressMilli",milli(h.stress))
+           .set("consumedMilli",milli(p.consumed)).set("recycledMilli",milli(p.recycled))
+           .set("oxygenPpm",Value::number(h.oxygenPpm)).set("carbonDioxidePpm",Value::number(h.carbonDioxidePpm))
+           .set("fixedPpm",Value::number(p.fixedPpm)).set("respiredPpm",Value::number(p.respiredPpm))
+           .set("lostOxygenPpm",Value::number(p.lostOxygenPpm)).set("lostCarbonPpm",Value::number(p.lostCarbonPpm))
+           .set("releasedCarbonPpm",Value::number(p.releasedCarbonPpm))
+           .set("requestedFixationPpm",Value::number(run.pending.fixationPpm))
+           .set("requestedRespirationPpm",Value::number(run.pending.respirationPpm))
+           .set("lines",std::move(lines));
+        history.push(std::move(row));
+    }
+    auto result=Value::object();
+    result.set("schema",Value::number(8)).set("experiment",Value::string("coevolution"))
+          .set("generation",Value::number(p.tick)).set("preset",Value::string(r.preset))
+          .set("firstLife",Value::number(run.firstLife)).set("count",Value::number(total))
+          .set("gasLayer",Value::boolean_(r.cycle.gasLayer)).set("feedback",Value::boolean_(r.cycle.feedback))
+          .set("interiorPermille",Value::number(r.cycle.interiorPermille))
+          .set("thresholdPermille",Value::number(r.cycle.thresholdPermille))
+          .set("nicheMask",Value::number(r.cycle.nicheMask)).set("interval",Value::number(r.interval))
+          .set("status",Value::string(total ? "living" : run.firstLife<0 ? "never-emerged" : "extinct"))
+          .set("history",std::move(history));
+    return result;
+}
+
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution") return reply.fail("Unknown GENESIS method");
         try {
-            const bool coupled=method=="physiology";
+            const bool cycle=method=="coevolution";
+            const bool coupled=method=="physiology" || cycle;
             const bool consumer=method=="fauna" || method=="origins" || coupled;
-            auto r=read(args,method=="biosphere" || consumer,consumer,coupled);
+            auto r=read(args,method=="biosphere" || consumer,consumer,coupled,cycle);
+            if (cycle) return reply.ok(plugins::json::dump(cycleReply(r)));
             if (method=="origins" || coupled) return reply.ok(plugins::json::dump(originsReply(r,coupled)));
             if (method=="fauna") return reply.ok(plugins::json::dump(faunaReply(r)));
             if (method=="biosphere") return reply.ok(plugins::json::dump(biosphereReply(r)));

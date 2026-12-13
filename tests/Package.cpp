@@ -23,7 +23,8 @@ int main(int argc, char** argv) {
         std::ifstream packaged(file);
         std::string list((std::istreambuf_iterator<char>(packaged)),{});
         for (auto part : {"Genesis.cpp","Profile.cpp","Plugin.cpp","Genesis.h","Habitat.cpp","Habitat.h","Community.cpp","Community.h","Biosphere.cpp","Biosphere.h","Fauna.cpp","Fauna.h","Origins.cpp","Origins.h",
-                          "Physiology.h","Organs.h","Organs.cpp","Movement.h","Movement.cpp"}) {
+                          "Physiology.h","Organs.h","Organs.cpp","Movement.h","Movement.cpp",
+                          "Epoch.h","Coevolution.cpp","Coevolution.h","PlanetCycle.cpp","PlanetCycle.h","Alternatives.cpp","Alternatives.h","Emergence.cpp","Emergence.h"}) {
             auto rel=fs::path("plugins/genesis/src")/part;
             if (!fs::is_regular_file(stage/rel) || fs::file_size(stage/rel)!=fs::file_size(project/rel)) return 6;
             if (rel.extension()==".cpp" && list.find(rel.generic_string())==std::string::npos) return 7;

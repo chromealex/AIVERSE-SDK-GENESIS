@@ -1,5 +1,6 @@
 #include "Fauna.h"
 #include "Physiology.h"
+#include "Coevolution.h"
 #include <utility>
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
@@ -207,6 +208,10 @@ int main() try {
     #include "Organs.inc"
     #include "Movement.inc"
     #include "Feedback.inc"
+    #include "PlanetCycle.inc"
+    #include "Alternatives.inc"
+    #include "Emergence.inc"
+    #include "Coevolution.inc"
     {
         auto runWorld=[&](const std::string& args) {
             return plugins::json::parseOr(invoke("physiology",args).data);

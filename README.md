@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Planet and life evolving together · zero initial O₂](docs/coevolution.md)**
+
 **[Planetary catalog and atmospheric layers](docs/planets.md)** · **[Internal organs and energy costs](docs/physiology.md)**
 
 **[Evolution of body plans](docs/origins.md)** · **[One founding population on six planets](docs/biosphere.md)** · **[Shared-ancestor control](docs/fauna.md)**

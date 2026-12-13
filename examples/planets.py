@@ -86,13 +86,17 @@ def profile(world,pressure):
         p,q=lower["pressurePa"],upper["pressurePa"]
         if p<pressure<q:
             t=math.log(pressure/p)/math.log(q/p)
-            temp=round((1-t)*lower["temperatureC"]+t*upper["temperatureC"])
+            a,b=lower["temperatureC"],upper["temperatureC"]
+            if world=="jupiter" and p>=100000:
+                temp=round((a+273.15)*((b+273.15)/(a+273.15))**t-273.15)
+            else:
+                temp=round((1-t)*a+t*b)
             return dict(pressurePa=pressure,temperatureC=temp,betweenCatalogLevels=True,
                         endpoints=[lower,upper])
     raise ValueError("Outside documented profile. Use --override with both pressurePa and temperatureC.")
 
 
-def simulate(bridge,record,case,generations=192,overrides=None,pressure=None):
+def simulate(bridge,record,case,generations=192,overrides=None,pressure=None,coevolution=False):
     params,assumptions,derived=conditions(record,case)
     params["generations"]=generations
     layer=None
@@ -103,6 +107,11 @@ def simulate(bridge,record,case,generations=192,overrides=None,pressure=None):
         params.update(pressurePa=pressure,temperatureC=layer["temperatureC"])
         if overrides and {"pressurePa","temperatureC"}.intersection(overrides):
             raise ValueError("Use either a layer or a pressure/temperature override")
+    if coevolution:
+        # Use the catalog as boundary conditions for a counterfactual start.
+        defaults=dict(oxygenPpm=0,interiorPermille=600,thresholdPermille=600,nicheMask=3)
+        assumptions.update(defaults)
+        params.update(defaults,gasLayer=int(record["id"] in layers()))
     if overrides:
         if not isinstance(overrides,dict) or any(type(v) is not int for v in overrides.values()):
             raise ValueError("Expected integer scenario overrides")
@@ -114,8 +123,15 @@ def simulate(bridge,record,case,generations=192,overrides=None,pressure=None):
         if "pressurePa" in overrides:
             params.pop("pressurePicoPa",None)
         params.update(overrides)
-    raw=subprocess.check_output([Path(bridge).resolve(),json.dumps(params,separators=(",",":")),"--physiology"])
+    method="--coevolution" if coevolution else "--physiology"
+    raw=subprocess.check_output([Path(bridge).resolve(),json.dumps(params,separators=(",",":")),method])
     result=json.loads(raw)
+    if coevolution:
+        if result["schema"]!=8:
+            raise ValueError("Expected the coupled planet model")
+        return dict(id=record["id"],case=case,level=record["level"] if layer is None else "atmosphere",
+                    layer=layer,catalogDerived=derived,scope="hypothetical-unseeded",
+                    assumptions=assumptions,overrides=overrides or {},input=params,result=result)
     if result["schema"]!=7 or not result["forcing"]["wide"]:
         raise ValueError("Expected the wide-range physiology model")
     empty=result.get("emptyAt",-1)
@@ -131,6 +147,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bridge",type=Path)
     parser.add_argument("output",type=Path,help="New directory for JSON histories")
+    parser.add_argument("--coevolution",action="store_true",help="Start empty, with zero free O2 by default")
     parser.add_argument("--models",action="store_true",help="Export cutaway GLBs for surviving populations")
     parser.add_argument("--bench",type=Path,help="Also render living forms with AIVERSE")
     parser.add_argument("--world",choices=worlds,help="Default: run the full catalog")
@@ -141,6 +158,8 @@ def main():
     parser.add_argument("--generations",type=int,default=192)
     parser.add_argument("--override",type=json.loads,help="Integer inputs for a controlled comparison")
     args=parser.parse_args()
+    if args.coevolution and (args.models or args.bench):
+        parser.error("Coevolution exports population histories only")
     if args.case and not args.world:
         parser.error("--case requires --world")
     if args.pressure_pa is not None and not args.world:
@@ -156,7 +175,7 @@ def main():
             if args.layers and key in layers():
                 pressures=[item["pressurePa"] for item in layers()[key]]
             for pressure in pressures:
-                runs.append(simulate(args.bridge,record,case,args.generations,args.override,pressure))
+                runs.append(simulate(args.bridge,record,case,args.generations,args.override,pressure,args.coevolution))
     args.output.mkdir(parents=True)
     for run in runs:
         result=run["result"]
@@ -174,6 +193,9 @@ def main():
                              framing=[.95*max(size[0],size[1],size[2]*.74),size[1],0])
             else:
                 (args.output/(name+".glb")).write_bytes(blob)
+        if args.coevolution:
+            print(name,result["status"],result["firstLife"],result["count"],result["history"][-1]["oxygenPpm"])
+            continue
         print(name,result["status"],result["count"],result["extinctAt"],run["outcome"]["emptyAt"])
 
 
