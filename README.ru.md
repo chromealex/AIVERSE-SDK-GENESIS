@@ -9,7 +9,7 @@
 
 Плагин создаёт текстурированные 3D-варианты растений, животных и одетых взрослых людей и рендерит тот же GLB в PNG. Условная модель отбора меняет пропорции внутри выбранной линии. Вид и анатомию задаёт исходная модель.
 
-[10 растений · 10 животных · 10 людей](docs/collection.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
+[10 растений · 10 животных · 10 людей](docs/collection.md) · [Процедурный рост дерева](docs/growth.md) · [0.5 g · 1 g · 2 g](docs/gallery.md) · [C++ API](src/Genesis.h) · [GLB + PNG](docs/model.md)
 
 [![Tree](docs/gallery/tree-1000.png)](docs/gallery.md) | [![Deer](docs/gallery/deer-1000.png)](docs/gallery.md) | [![Human](docs/gallery/human-1000.png)](docs/gallery.md)
 :---:|:---:|:---:

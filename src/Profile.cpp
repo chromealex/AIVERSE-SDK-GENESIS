@@ -3,6 +3,23 @@
 #include <cmath>
 
 namespace aiverse::genesis {
+// GPU-TWIN: exempt — six scalar art controls for a single specimen export.
+Growth growth(const Population& p, const Planet& planet) {
+    if (p.lineage!=Lineage::Tree) throw std::invalid_argument("Tree population required");
+    auto energy=budget(p,planet).energy;
+    auto vigor=energy/(energy+Real::fromRatio(4,5));
+    auto reach=p.reach.mean(), support=p.support.mean(), allocation=p.allocation.mean();
+    auto rounded=[](Real x){return static_cast<int>((x+Real::fromRatio(1,2)).toInt());};
+    return {
+        rounded(Real::fromInt(1100)+reach*2000+vigor*1900),
+        rounded(Real::fromInt(18)+support*32+vigor*55),
+        5+rounded(vigor*23+allocation*3),
+        rounded(Real::fromInt(320)+allocation*520+vigor*680),
+        2+rounded(vigor*6),
+        rounded(Real::fromInt(34)+vigor*48+p.membrane.mean()*12)
+    };
+}
+
 Morphs morphs(const Population& p) {
     auto signedAmount=[](const Distribution& d) {
         return std::clamp(int(std::lround((d.mean().toDouble()-1.0)*1000.0/.6)),-1000,1000);

@@ -12,3 +12,5 @@
    isolation, extinction and divergence across habitats.
 5. **Genesis Lab.** Compare histories and inspect ancestry in Studio. Separate
    calibrated Earth scenarios from exploratory runs. Track uncertainty in both.
+
+6. **Prototype · Tree development.** Generate a crown and trunk from energy and inherited traits. Compare three orbits at a fixed camera and seed.

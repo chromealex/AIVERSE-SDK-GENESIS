@@ -136,6 +136,24 @@ int main() try {
                      R"({"dayHours":0})",R"({"membranePermille":-1})",R"({"tiltTenths":901})",
                      R"({"digestionPermille":1001})",R"({"transferPermille":0})"})
         invoke("anatomy",bad,false);
+    Planet nearStar;
+    nearStar.orbitMilliAU=800;
+    auto farStar=nearStar;
+    farStar.orbitMilliAU=1400;
+    auto tree=[](Planet env, int ticks){
+        env.useEcology=true;
+        return growth(simulate(Lineage::Tree,env,ticks),env);
+    };
+    auto inner=tree(nearStar,192), middle=tree({},192), outer=tree(farStar,192);
+    CHECK(inner.branchCount>middle.branchCount && middle.branchCount>outer.branchCount);
+    CHECK(inner.leaderMm>middle.leaderMm && middle.leaderMm>outer.leaderMm);
+    CHECK(inner.leafMm>outer.leafMm && inner.shootsPerTwig>outer.shootsPerTwig);
+    CHECK(tree({},0).leaderMm<middle.leaderMm);
+    auto grown=plugins::json::parseOr(invoke("grow","{}").data);
+    CHECK(grown["schema"].i64()==3 && grown["growth"]["leaderMm"].i64()==middle.leaderMm);
+    CHECK(grown["ecology"]["diet"].str()=="producer");
+    invoke("grow",R"({"lineage":"human"})",false);
+    invoke("grow",R"({"diet":"grazer"})",false);
     std::cout << "GENESIS bridge, selection and geometry OK\n";
 } catch (const std::exception& e) {
     std::cerr << "Failed: " << e.what() << '\n';

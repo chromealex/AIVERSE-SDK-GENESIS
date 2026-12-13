@@ -53,3 +53,14 @@ Stage `7c88c5ac7895a3bad19c1b4f4d916ca8529901ca`, brand `b384cd646d0a4c4a5028b48
 * Catalog check passed for 43 packages. The catalog self-test passed. The separate package viewer Pages build failed during WebAssembly configuration on the description commit. The website consumes the published raw catalog, independent of that viewer.
 
 Next measure anatomical landmarks and compare against withheld observations. Full photorealism, living food webs and reconstruction of species origins remain unverified.
+
+## Procedural growth
+
+Tree generation stage `cacadb43260a3fe2ae0eb53bd0fb21332efcfe77`, sample archives `f49a843`.
+The plugin method and controls live in `src/Genesis.h`, `src/Profile.cpp`, `src/Plugin.cpp` and `examples/Generate.cpp`. Geometry, export and capture use `examples/grow.py` and `examples/bake.py`. See `docs/growth.md` and `docs/growth/` for measurements and downloads.
+
+* Both packaged numeric modes passed CTest 2/2. Initial compilation rejected narrowing conversion of a rounded fixed-point value. An explicit cast corrected it.
+* `tests/growth.py` verified triangle indices, nondegenerate faces, normals, fixed camera, bounds, seed changes and same-mode byte replay. The first run exposed a tilted ground ring. The final regenerated series passed at 0.8, 1 and 1.4 AU with 23, 20 and 16 branches respectively. Across modes the bounds tolerance was 2 mm. Images came from the available Metal Renderbench binary.
+* `tests/gallery.py` rechecked nine regional captures. `tests/check_collection.py` passed on 30 distinct source meshes, 30 verified frames and 90 gravity bakes.
+* Catalog workflow changes in AIVERSE-PACKAGES `5d35263` and `774138a` corrected the Emscripten version and missing WebGPU configure source. Run 49084650208 built and deployed. Chrome loaded the rock model on cold and repeat visits, 12 selectable entries and no page errors.
+* Growth is an illustrative mapping from inherited traits to a predefined tree architecture. The next comparison isolates atmospheric composition while holding orbit fixed.

@@ -59,6 +59,12 @@ Morphs morphs(const Population& population);
 struct Profile { float height, width, taper; };
 Profile profile(const Population& population);
 
+// One mature tree phenotype inferred from the current ECS population.
+struct Growth {
+    int leaderMm, radiusMm, branchCount, lateralMm, shootsPerTwig, leafMm;
+};
+Growth growth(const Population& population, const Planet& planet);
+
 struct Station {
     const char* name;
     float level, stretch, width, depth;

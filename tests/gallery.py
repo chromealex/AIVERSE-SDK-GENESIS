@@ -23,7 +23,7 @@ def inspect(folder, line, g, calibrate=True):
     doc,binary=unpack(payload)
     recipe=doc["asset"]["extras"]["genesis"]
     require(recipe==meta["recipe"] and recipe["lineage"]==line and recipe["generation"]==192
-            and recipe["input"]["gravityMilliG"]==g,"Wrong recipe")
+            and recipe["input"].get("gravityMilliG",1000)==g,"Wrong recipe")
     points=[]
     for primitive in doc["meshes"][0]["primitives"]:
         attributes=primitive["attributes"]
@@ -46,7 +46,7 @@ def inspect(folder, line, g, calibrate=True):
         else:
             require(abs(size[1]/4.55674-1)<.06,"Tree deviates from reference asset")
     print(folder.name, np.round(size,3))
-    return size, recipe["sourceSha256"]
+    return size, None if recipe["schema"]==3 else recipe["sourceSha256"]
 
 
 def main(root):

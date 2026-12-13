@@ -65,9 +65,10 @@ Request read(const std::string& args) {
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        if (method!="simulate" && method!="generate" && method!="anatomy") return reply.fail("Unknown GENESIS method");
+        if (method!="simulate" && method!="generate" && method!="anatomy" && method!="grow") return reply.fail("Unknown GENESIS method");
         try {
-            const auto r=read(args);
+            auto r=read(args);
+            if (method=="grow") r.planet.useEcology=true;
             const auto p=simulate(r.lineage,r.planet,r.generations);
             auto result=Value::object();
             auto milli=[](Real v){ return Value::number((v*1000+Real::fromRatio(1,2)).toInt()); };
@@ -98,6 +99,18 @@ class GenesisPlugin final : public plugins::NativePlugin {
                     result.set("schema",Value::number(2)).set("stations",std::move(stations))
                           .set("allocationMilli",milli(p.allocation.mean()));
                 }
+            }
+            if (method=="grow") {
+                const auto tree=growth(p,r.planet);
+                auto model=Value::object();
+                model.set("leaderMm",Value::number(tree.leaderMm))
+                     .set("radiusMm",Value::number(tree.radiusMm))
+                     .set("branchCount",Value::number(tree.branchCount))
+                     .set("lateralMm",Value::number(tree.lateralMm))
+                     .set("shootsPerTwig",Value::number(tree.shootsPerTwig))
+                     .set("leafMm",Value::number(tree.leafMm));
+                result.set("schema",Value::number(3)).set("growth",std::move(model))
+                      .set("allocationMilli",milli(p.allocation.mean()));
             }
             if (r.planet.ecology()) {
                 auto b=budget(p,r.planet);
