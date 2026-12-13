@@ -91,4 +91,6 @@
 
 43. **Independent checks of climate and ocean chemistry.** Validate conversion of atmospheric inventory to greenhouse forcing, salinity-dependent freezing, measured water chemistry and the interval of local liquid water. Evaluate evidence and migration before changing the multicellularity criteria.
 
-44. **Independent checks.** Freeze [PS94 metrics](docs/ps94-protocol.md) before scoring. Separate migration opportunities, crowding, gross flow and positive net influx. Preserve the seasonal reference for future forcing tests. Keep geological evidence out of fitting.
+44. **Independent checks.** Freeze [PS94 metrics](docs/ps94-protocol.md) before scoring. Separate migration opportunities, crowding, gross flow and positive net influx. Preserve the seasonal reference for future forcing tests. Keep geological evidence out of fitting. [Independent report](docs/independent-benchmarks.md) includes the PS94 comparison, opposite climate biases, 48 migration histories and 288 paired source trials.
+
+45. **Physical controls before fitting.** Relate atmospheric inventories to partial pressure, compare radiative fluxes under matched boundary conditions and establish an independent cruise for evaluation of expanded ocean alkalinity.

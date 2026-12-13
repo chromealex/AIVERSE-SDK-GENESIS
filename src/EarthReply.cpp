@@ -209,6 +209,11 @@ Value lifeObservation(const Biochemistry& b,bool includeMap) {
     const auto& v=b.local;
     row.set("photoActivity",Value::number(b.photoActivity));
     row.set("moved",Value::number(v.moved));
+    row.set("pathPairs",Value::number(v.pathPairs));
+    row.set("overCapacityPairs",Value::number(v.overCapacityPairs));
+    row.set("eligiblePairs",Value::number(v.eligiblePairs));
+    row.set("grossMoved",Value::number(v.grossMoved));
+    row.set("netIn",Value::number(v.moved));
     row.set("founded",Value::number(v.founded));
     row.set("lost",Value::number(v.lost));
     row.set("occupied",Value::number(v.occupied));

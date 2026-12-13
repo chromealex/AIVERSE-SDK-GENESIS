@@ -494,12 +494,29 @@
     ]
   },
   "independentBenchmarks": {
-    "status": "in-progress",
+    "status": "prototype",
     "acceptance": [
       "Freeze PS94 metrics before comparison",
       "Replay 391 measurements without calibration",
       "Reconcile migration counters against 48 histories",
       "Verify orbital reference without using geological holdouts"
+    ],
+    "evidence": [
+      "docs/ps94-protocol.md",
+      "docs/independent-benchmarks.md",
+      "docs/ps94-errors.csv",
+      "docs/paired-sites.csv",
+      "tests/PS94.cpp",
+      "tests/check_ps94.py",
+      "tests/check_planet_reference.py",
+      "tests/check_migration.py",
+      "tests/EarthOcean.inc",
+      "examples/paired_sites.py",
+      "data/ps94.csv",
+      "data/migration-48.csv",
+      "data/climate-skin.csv",
+      "data/climate-sources.csv",
+      "data/orbit-32.csv"
     ]
   }
 }

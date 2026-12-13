@@ -37,6 +37,8 @@ struct RegionalLife {
     std::array<int,64> toNorth{}, toSouth{}; // gross photo migration by source
     std::array<std::array<int,4>,64> progress{};
     std::array<int,64> introduced{};
+    // Counts of occupied (region, mobile guild) pairs, then whole individuals.
+    int pathPairs=0, overCapacityPairs=0, eligiblePairs=0, grossMoved=0;
     int firstRegion=0, moved=0, founded=0, lost=0, occupied=0, arrivals=0;
 };
 
