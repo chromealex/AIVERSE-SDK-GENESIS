@@ -54,3 +54,7 @@
 24. **Spatial and temporal Earth controls.** Couple moving continental geography and short event integrals to the geological clock. Publish calibration inputs and evaluate independent Earth epochs and numerical convergence. [Results](docs/earth-reconstruction.md) include 76 histories, three time-resolution controls and an atlas. All 34 thermal candidates miss the Archean temperature and Cryogenian glaciations.
 
 25. **Source and sink constraints.** Test crustal and mantle heat inventories separately. Evaluate gas sources alongside escape against withheld pressure observations.
+
+26. **Regional Earth system.** Connect a separate crust and mantle, finite gas sources and regional land/ocean climates to the Earth history. Test thermal, gas and habitat budgets and compare with earlier controls. [Results](docs/earth-system.md) include 64 histories, three-layer thermal audits and a climate atlas. All 158 modern thermal candidates overheat the Archean mantle. Twelve atmospheric histories fit the same modern pressure.
+
+27. **Independent Earth constraints.** Test evolving crustal heat production, atmospheric mass per unit area and meridional heat transport against separate observations before evaluating oxygen accumulation.

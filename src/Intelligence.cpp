@@ -4,6 +4,7 @@
 #include "Geochemistry.h"
 #include "OxygenSinks.h"
 #include <algorithm>
+#include <bit>
 #include <stdexcept>
 
 namespace aiverse::genesis {
@@ -20,6 +21,10 @@ void validate(const EarthInputs& x) {
         y.heatDays<1 || y.heatDays>3650 || y.dustDays<1 || y.dustDays>3650 ||
         y.stepDays<1 || y.stepDays>30 || y.acutePermille<0 || y.acutePermille>1000)
         throw std::invalid_argument("Invalid geography or event time scale");
+    if (y.regionalClimate<0 || y.regionalClimate>1 || (y.regionalClimate && !y.geography) ||
+        y.transportPermille<0 || y.transportPermille>1000 ||
+        (!y.enabled && (y.outgasPermille || y.splitCrust)))
+        throw std::invalid_argument("Invalid regional climate, crust or gas mode");
     const auto& g=x.geology;
     if (x.history.enabled && (!g.enabled || x.history.iceFeedbackPermille<0 ||
                               x.history.iceFeedbackPermille>1000))
@@ -77,7 +82,9 @@ void validatePulses(const EarthInputs& x) {
 }
 
 // GPU-TWIN: exempt — scalar boundary conditions for one offline geological box.
-void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int tick,const Disturbances* natural) {
+void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int tick,
+                 const PlanetHistory* history) {
+    const auto* natural=history ? &history->events : nullptr;
     const auto& cfg=e.input.geology;
     PulseEffects next{};
     if (!e.input.history.shortEvents) {
@@ -101,8 +108,8 @@ void applyPulses(EarthExperiment& e,Redox& r,Geochemistry& g,OxygenSinks& s,int 
         next.heatMilliK+=natural->heatMilliK;
         next.dimmingPermille=std::min(1000,next.dimmingPermille+natural->dimmingPermille);
         next.addedPMmol+=natural->phosphorusMmol;
-        next.addedCO2Mmol+=natural->co2Mmol;
-        next.addedH2Mmol+=natural->h2Mmol;
+        next.addedCO2Mmol+=natural->co2Mmol+history->gases.releasedCO2Mmol;
+        next.addedH2Mmol+=natural->h2Mmol+history->gases.releasedH2Mmol;
     }
     next.lightPermille=e.input.lightPermille*(1000-next.dimmingPermille)/1000;
     next.totalPMmol=e.effects.totalPMmol+next.addedPMmol;
@@ -209,12 +216,28 @@ EarthInputs calibratedEarth() {
     return x;
 }
 
+EarthInputs coupledEarth() {
+    auto x=calibratedEarth();
+    auto& y=x.history;
+    y.splitCrust=1;
+    y.regionalClimate=1;
+    y.outgasPermille=500;
+    y.mantleNitrogenPa=4000;
+    y.mantleCO2Mmol=5000;
+    y.mantleH2Mmol=1000;
+    return x;
+}
+
 // GPU-TWIN: exempt — initializes one scenario and reserves its scheduled imports.
 static PlanetHistory beginHistory(const EarthInputs& x) {
     PlanetHistory h{};
     const auto& y=x.history;
     h.interior=startInterior(x.interiorPermille,y.mobilityPermille,y.dynamoPermille,
-                             y.heatTransportPermille,y.radiogenicPermille);
+                             y.heatTransportPermille,y.radiogenicPermille,y.splitCrust,
+                             y.crustSharePermille,y.crustConductivityPermille);
+    h.gases=startOutgassing(y.mantleNitrogenPa,y.mantleCO2Mmol,y.mantleH2Mmol,y.outgasPermille);
+    if (x.pressurePa>10000000-y.mantleNitrogenPa)
+        throw std::invalid_argument("Initial pressure plus mantle nitrogen exceeds pressure domain");
     h.geographic=y.geography;
     if (y.geography) h.continents=startContinents(h.interior);
     h.star=startStellar(x.pressurePa,y.orbitMilliAu,y.gravityMilliG,y.escapePermille,h.interior.magneticPermille);
@@ -227,6 +250,14 @@ static PlanetHistory beginHistory(const EarthInputs& x) {
         p-=v.phosphorusMmol;
         c-=v.co2Mmol;
         hydrogen-=v.h2Mmol;
+    }
+    // Reserve room for all potential background imports independently of
+    // short pulses. The manual schedule never consumes mantle stocks.
+    if (y.outgasPermille) {
+        c-=y.mantleCO2Mmol;
+        hydrogen-=y.mantleH2Mmol;
+        if (c<0 || hydrogen<0)
+            throw std::invalid_argument("Gas stocks and scheduled imports exceed chemical limits");
     }
     d.phosphorusLimitMmol=x.geology.cycles ? std::min(p,100000) : 0;
     d.co2LimitMmol=std::min(c,100000);
@@ -250,17 +281,65 @@ static int headroom(int t,int pressure) {
     return hi-t;
 }
 
+// GPU-TWIN: exempt — binary search on the existing monotone event clock
+// for the last dry midpoint of one offline latitude compartment.
+static int dryDuration(const EventClock& clock,int headroomMilliK,const HistoryInputs& y) {
+    namespace ec=event_clock_detail;
+    if (clock.peakHeatMilliK<headroomMilliK) return 0;
+    int lo=0, hi=clock.substeps;
+    while (lo<hi) {
+        const int mid=(lo+hi)/2, t=mid*y.stepDays;
+        const int dt=std::min(y.stepDays,clock.resolvedDays-t);
+        const auto intensity=ec::decay(2*t+dt,2*y.heatDays);
+        if (clock.peakHeatMilliK*intensity>=ec::scale*headroomMilliK) lo=mid+1;
+        else hi=mid;
+    }
+    return std::min(clock.resolvedDays,lo*y.stepDays);
+}
+
+// GPU-TWIN: exempt — bounded reduction over the 32 diagnostic latitude
+// bands of one offline Earth column. Weight only initially liquid habitats.
+static int regionalDryDays(const PlanetHistory& h,const HistoryInputs& y) {
+    if (!h.clock.peakHeatMilliK) return 0;
+    const auto& r=h.regional;
+    std::int64_t weighted=0;
+    int total=0;
+    auto sample=[&](int area,int liquid,int t) {
+        const int weight=area*liquid;
+        if (!weight) return;
+        const int margin=headroom(t,h.star.pressurePa);
+        weighted+=std::int64_t(weight)*dryDuration(h.clock,margin,y);
+        total+=weight;
+    };
+    for (int i=0;i<continentHeight;++i) {
+        const int land=std::popcount(h.continents.rows[i]);
+        sample(land,r.landLiquidPermille[i],r.landMilliK[i]);
+        sample(continentWidth-land,r.oceanLiquidPermille[i],r.oceanMilliK[i]);
+    }
+    return total ? int((weighted+total/2)/total) : 0;
+}
+
+static void regionalStep(PlanetHistory& h,const EarthInputs& x,int tick,int temperature) {
+    advanceRegional(h.regional,h.continents,tick,temperature,h.star.pressurePa,
+                    x.inventory[0],x.history.transportPermille);
+    observeIce(h.ice,h.regional.icePermille,x.history.iceFeedbackPermille,tick);
+}
+
 // GPU-TWIN: exempt — one exposure estimate per event, independent of cohort size.
 static void shortExposure(PlanetHistory& h,EarthExperiment& e,int tick,int background) {
     const auto& y=e.input.history;
     const int pressure=h.star.pressurePa;
-    const bool wet=liquidInventory(background,pressure,e.input.inventory)[0] && h.ice.icePermille<1000;
+    const bool wet=!y.regionalClimate && liquidInventory(background,pressure,e.input.inventory)[0] && h.ice.icePermille<1000;
     auto& v=e.effects;
     auto& clock=h.clock;
     const int margin=wet && v.heatMilliK ? headroom(background,pressure) : 1200000;
     advanceClock(clock,tick,v.heatMilliK,v.dimmingPermille,y.heatDays,y.dustDays,y.stepDays,margin,wet);
     v.heatMilliK=clock.meanHeatMilliK;
     v.dimmingPermille=clock.meanDimmingPermille;
+    if (y.regionalClimate) {
+        regionalStep(h,e.input,tick,std::min(1200000,background+v.heatMilliK));
+        clock.dryDays=regionalDryDays(h,y);
+    }
     // Explicit sensitivity assumptions: half response at 30 dry days or 365
     // equivalent dark days. These are not empirical extinction thresholds.
     h.dryMortalityPermille=y.acutePermille*clock.dryDays/(clock.dryDays+30);
@@ -290,10 +369,14 @@ Entity foundEarth(World& world,const EarthInputs& input) {
         initial=history_detail::climate(planet,input.temperatureC,box.carbonDioxide,0,
                     input.stressPermille,input.geology.weatheringPermille,excess,0);
     }
+    auto liquid=liquidInventory(initial,input.pressurePa,settings.inventory);
+    if (input.history.regionalClimate) {
+        regionalStep(planet,settings,0,initial);
+        liquid[0]=planet.regional.liquidPermille;
+    }
     const auto id=world.create();
     if (input.history.enabled) world.add<PlanetHistory>(id,planet);
-    world.add<EarthExperiment>(id,EarthExperiment{settings,excess,initial,
-                                liquidInventory(initial,input.pressurePa,settings.inventory),partition});
+    world.add<EarthExperiment>(id,EarthExperiment{settings,excess,initial,liquid,partition});
     world.get<EarthExperiment>(id).effects.lightPermille=input.history.enabled ?
         incidentLight(planet,input.lightPermille,0) : input.lightPermille;
     world.add<Redox>(id,box);
@@ -328,12 +411,13 @@ void advanceEarth(World& world,Entity id) {
     if (h) {
         advanceInterior(h->interior,tick);
         if (x.history.geography) advanceContinents(h->continents,h->interior,tick);
-        advanceStellar(h->star,tick,h->interior.magneticPermille);
+        if (x.history.outgasPermille)
+            advanceStellar(h->star,tick,h->interior.magneticPermille,h->gases,h->interior.volcanismPermille);
+        else advanceStellar(h->star,tick,h->interior.magneticPermille);
         advanceDisturbances(h->events,tick,h->interior.volcanismPermille);
     }
     if (x.geology.pulseCount || h)
-        applyPulses(e,box,world.get<Geochemistry>(id),world.get<OxygenSinks>(id),tick,
-                    h ? &h->events : nullptr);
+        applyPulses(e,box,world.get<Geochemistry>(id),world.get<OxygenSinks>(id),tick,h);
     e.heatMilliK-=(e.heatMilliK+23)/24;
     e.temperatureMilliK=273150+x.temperatureC*1000+e.heatMilliK+e.effects.heatMilliK;
     const int pressurePa=h ? h->star.pressurePa : x.pressurePa;
@@ -351,15 +435,21 @@ void advanceEarth(World& world,Entity id) {
             e.temperatureMilliK=std::min(t,1200000);
         }
         e.effects.lightPermille=incidentLight(*h,x.lightPermille,e.effects.dimmingPermille);
-        advanceIce(h->ice,e.temperatureMilliK,x.inventory[0],x.history.iceFeedbackPermille,tick);
+        if (x.history.regionalClimate) {
+            if (!fast) regionalStep(*h,x,tick,e.temperatureMilliK);
+        } else advanceIce(h->ice,e.temperatureMilliK,x.inventory[0],x.history.iceFeedbackPermille,tick);
     }
     e.liquid=liquidInventory(e.temperatureMilliK,pressurePa,x.inventory);
-    if (h) e.liquid[0]=e.liquid[0]*(1000-h->ice.icePermille)/1000;
+    const bool regional=x.history.regionalClimate;
+    if (regional) e.liquid[0]=h->regional.liquidPermille;
+    else if (h) e.liquid[0]=e.liquid[0]*(1000-h->ice.icePermille)/1000;
     const auto& geo=x.geology;
     if (geo.enabled) {
         auto& m=world.get<ElementCycle>(id);
-        advanceElementCycle(m,geo.settling,geo.release,geo.solute,
-                            e.liquid[0] ? e.partition.solventMmol[0]*(h ? 1000-h->ice.icePermille : 1000)/1000 : 0,tick);
+        const int water=regional ? 1000*e.liquid[0] :
+            (e.liquid[0] ? e.partition.solventMmol[0]*(h ? 1000-h->ice.icePermille : 1000)/1000 : 0);
+        advanceElementCycle(m,geo.settling,geo.release,geo.solute,water,tick);
+        if (regional) h->wetLandPermille=h->regional.weatheringPermille*m.waterActivityPermille/1000;
         if (!cycleConserved(m,transportable(e.partition))) throw std::logic_error("Element transport imbalance");
         e.liquid[0]=e.liquid[0]*m.waterActivityPermille/1000;
     }
@@ -380,7 +470,8 @@ void advanceEarth(World& world,Entity id) {
             for (int i=0;i<4;++i) activity+=bioCount(bio,i);
             const int heat=h ? h->turnoverPermille : (x.interiorPermille+2*(e.heatMilliK/270))/3;
             advanceGeochemistry(cycle,box,moisture,heat,std::min(1000,activity),
-                                 h ? h->weatheringPermille : geo.weatheringPermille,geo.burialPermille,geo.recyclingPermille);
+                                 h ? h->weatheringPermille : geo.weatheringPermille,geo.burialPermille,geo.recyclingPermille,
+                                 regional ? h->wetLandPermille : -1);
             phosphorus=cycle.phosphorusPermille;
         }
         if (!phosphorusConserved(cycle) || cycle.totalPMmol!=e.partition.residual[elementIndex("P")]+e.effects.totalPMmol ||

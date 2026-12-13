@@ -21,5 +21,5 @@ bool phosphorusConserved(const Geochemistry& cycle);
 // Apply once after the redox step. Activity is from the preceding community.
 void advanceGeochemistry(Geochemistry& cycle,Redox& box,int waterPermille,int heatPermille,
                          int activityPermille,int weatheringPermille=600,
-                         int burialPermille=300,int recyclingPermille=800);
+                         int burialPermille=300,int recyclingPermille=800,int wetLandPermille=-1);
 } // namespace aiverse::genesis

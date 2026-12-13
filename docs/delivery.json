@@ -240,5 +240,30 @@
       "tests/Continents.inc",
       "tests/EventClock.inc"
     ]
+  },
+  "earthSystem": {
+    "status": "prototype",
+    "acceptance": [
+      "Track core-mantle-crust exchanges and separate radiogenic sources with a closed thermal budget",
+      "Account for finite outgassing, pressure and reactive gas delivery without duplicate supplies",
+      "Calculate regional climate on the moving land map and feed liquid habitat and weathering back to the Earth entity",
+      "Reproduce controls, compare Earth observations and verify both packaged modes"
+    ],
+    "evidence": [
+      "docs/earth-system.md",
+      "docs/earth-system.csv",
+      "docs/climate-atlas.svg",
+      "docs/crust.md",
+      "docs/outgassing.md",
+      "docs/regional-climate.md",
+      "examples/earth_system.py",
+      "examples/fit_crust.py",
+      "examples/climate_atlas.py",
+      "tests/check_earth_system.py",
+      "tests/EarthSystem.inc",
+      "tests/Interior.inc",
+      "tests/Stellar.inc",
+      "tests/RegionalClimate.inc"
+    ]
   }
 }

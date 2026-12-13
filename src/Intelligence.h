@@ -66,6 +66,8 @@ struct EarthExperiment {
 EarthInputs geologicalEarth();
 EarthInputs evolvingEarth();
 EarthInputs calibratedEarth();
+EarthInputs coupledEarth();
+std::string earthSystemReply(const std::string& args);
 std::string earthHistoryReply(const std::string& args);
 Entity foundEarth(World& world,const EarthInputs& input={});
 void advanceEarth(World& world,Entity id);

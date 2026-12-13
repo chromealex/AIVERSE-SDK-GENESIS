@@ -38,8 +38,9 @@ bool phosphorusConserved(const Geochemistry& g) {
 
 // GPU-TWIN: exempt — nine bounded scalar transfers in one offline reference box.
 void advanceGeochemistry(Geochemistry& g,Redox& box,int water,int heat,int activity,
-                         int weathering,int burial,int recycling) {
-    for (int v:{water,heat,activity,weathering,burial,recycling})
+                         int weathering,int burial,int recycling,int wetLand) {
+    if (wetLand==-1) wetLand=water;
+    for (int v:{water,heat,activity,weathering,burial,recycling,wetLand})
         if (v<0 || v>1000) throw std::invalid_argument("Geochemical index outside 0..1000");
     if (g.tick<0 || g.tick>=maxGenerations || box.tick!=g.tick+1 ||
         box.fixed<0 || box.fixed>10000 || !phosphorusConserved(g))
@@ -55,7 +56,7 @@ void advanceGeochemistry(Geochemistry& g,Redox& box,int water,int heat,int activ
 
     // All draws use the opening pools. Recycling has priority if rounding
     // attempts to spend the final organic P unit twice.
-    next.weatheredPMmol=transfer(g.rockPMmol,30*water*weathering,carry[WeatherP]);
+    next.weatheredPMmol=transfer(g.rockPMmol,30*wetLand*weathering,carry[WeatherP]);
     next.uptakePMmol=transfer(g.dissolvedPMmol,15*water*activity,carry[Uptake]);
     next.recycledPMmol=transfer(g.organicPMmol,150*water*recycling,carry[Recycle]);
     next.buriedPMmol=std::min(g.organicPMmol-next.recycledPMmol,
@@ -72,7 +73,7 @@ void advanceGeochemistry(Geochemistry& g,Redox& box,int water,int heat,int activ
 
     // Reservoir changes preserve the chemical state. Returned reduced carbon
     // must pass through Redox on a later tick to consume any atmospheric O2.
-    next.weatheredCO2Mmol=transfer(box.carbonDioxide,water*weathering,carry[WeatherC]);
+    next.weatheredCO2Mmol=transfer(box.carbonDioxide,wetLand*weathering,carry[WeatherC]);
     next.returnedCO2Mmol=transfer(box.rockCO2Mmol,5000*heat,carry[ReturnCO2]);
     next.buriedCMmol=transfer(std::min(box.fixed,box.carbon),water*activity*burial,carry[BuryC]);
     next.returnedCMmol=transfer(box.buriedCMmol,2000*heat,carry[ReturnC]);
