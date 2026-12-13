@@ -16,6 +16,7 @@ struct RegionalClimate {
     std::array<int,32> landMilliK{}, oceanMilliK{}, zonalMilliK{};
     std::array<int,32> landIcePermille{}, oceanIcePermille{};
     std::array<int,32> landLiquidPermille{}, oceanLiquidPermille{};
+    int seaFreezingMilliK=273160;
     bool operator==(const RegionalClimate&) const = default;
 };
 
@@ -36,7 +37,8 @@ inline bool supportsIce(int t,int p) {
            std::int64_t(milliPa[i+1]-milliPa[i])*(t-210000-5000*i);
 }
 
-inline int liquid(const RegionalClimate& s,int t) {
+inline int liquid(const RegionalClimate& s,int t,bool sea=false) {
+    if (sea && s.pressurePa>=612 && t>=s.seaFreezingMilliK && t<273160) return s.waterPermille;
     return liquidInventory(t,s.pressurePa,{s.waterPermille,0,0})[0];
 }
 
@@ -65,9 +67,9 @@ inline void measureRegional(RegionalClimate& s,const Continents& map,
     std::int64_t temperatures=0, weathering=0;
     for (int i=0;i<continentHeight;++i) {
         const int land=std::popcount(map.rows[i]), sea=continentWidth-land;
-        const auto measure=[&](int count,int t,int& frozen,int& wet) {
-            frozen=regional_detail::supportsIce(t,pressurePa)?waterPermille:0;
-            wet=regional_detail::liquid(s,t);
+        const auto measure=[&](int count,int t,int& frozen,int& wet,bool ocean) {
+            wet=regional_detail::liquid(s,t,ocean);
+            frozen=!wet && regional_detail::supportsIce(t,pressurePa)?waterPermille:0;
             if (!count) return;
             temperatures+=count*t;
             s.minMilliK=std::min(s.minMilliK,t);
@@ -75,8 +77,8 @@ inline void measureRegional(RegionalClimate& s,const Continents& map,
             ice+=count*frozen;
             liquid+=count*wet;
         };
-        measure(land,s.landMilliK[i],s.landIcePermille[i],s.landLiquidPermille[i]);
-        measure(sea,s.oceanMilliK[i],s.oceanIcePermille[i],s.oceanLiquidPermille[i]);
+        measure(land,s.landMilliK[i],s.landIcePermille[i],s.landLiquidPermille[i],false);
+        measure(sea,s.oceanMilliK[i],s.oceanIcePermille[i],s.oceanLiquidPermille[i],true);
         dry+=land;
         const int warmth=std::clamp((s.landMilliK[i]-273160)/20,0,1000);
         weathering+=std::int64_t(land)*s.landLiquidPermille[i]*warmth*(moisture?(*moisture)[i]:1000)/1000;
@@ -91,12 +93,13 @@ inline void measureRegional(RegionalClimate& s,const Continents& map,
 // scenario. The existing map supplies areas, with no cell-level dynamics.
 inline void advanceRegional(RegionalClimate& s,const Continents& map,int tick,
                             int referenceMilliK,int pressurePa,int waterPermille,
-                            int transportPermille=600) {
-    if (tick<0 || tick>512 || s.tick!=tick-1 || map.tick!=tick ||
+                            int transportPermille=600,int seaFreezingMilliK=273160) {
+    if (seaFreezingMilliK<270000 || seaFreezingMilliK>273160 || tick<0 || tick>512 || s.tick!=tick-1 || map.tick!=tick ||
         referenceMilliK<1 || referenceMilliK>1200000 || pressurePa<1 || pressurePa>10000000 ||
         waterPermille<0 || waterPermille>1000 || transportPermille<0 || transportPermille>1000)
         throw std::invalid_argument("Invalid regional climate forcing, map or tick");
 
+    s.seaFreezingMilliK=seaFreezingMilliK;
     s.pressurePa=pressurePa;
     s.waterPermille=waterPermille;
     // Mean squared odd ordinate is 341. Range of 341 - ordinate² is [-620,340].
@@ -121,12 +124,12 @@ inline int regionalLiquid(const RegionalClimate& s,const Continents& map,int ext
     if (s.tick<0 || s.tick!=map.tick || extraHeatMilliK<0 || extraHeatMilliK>1200000)
         throw std::invalid_argument("Invalid regional sample or heating");
     int wet=0;
-    const auto heated=[&](int t) {
-        return regional_detail::liquid(s,std::min(1200000,t+extraHeatMilliK));
+    const auto heated=[&](int t,bool ocean) {
+        return regional_detail::liquid(s,std::min(1200000,t+extraHeatMilliK),ocean);
     };
     for (int i=0;i<continentHeight;++i) {
         const int land=std::popcount(map.rows[i]);
-        wet+=land*heated(s.landMilliK[i])+(continentWidth-land)*heated(s.oceanMilliK[i]);
+        wet+=land*heated(s.landMilliK[i],false)+(continentWidth-land)*heated(s.oceanMilliK[i],true);
     }
     return wet/regional_detail::cells;
 }

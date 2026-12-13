@@ -31,6 +31,8 @@ struct EarthProcesses {
 
 inline void validateProcesses(const ProcessInputs& q) {
     validateOcean(q.ocean,q.sourceRegion);
+    if (q.ocean.extendedAlkalinity && !q.carbonateEnabled)
+        throw std::invalid_argument("Extended alkalinity requires carbonate chemistry");
     if (q.ocean.marine && !q.processes) throw std::invalid_argument("Marine chemistry requires processes");
     for (int v:{q.processes,q.carbonateEnabled,q.workLimitEnabled})
         if (v<0 || v>1) throw std::invalid_argument("Invalid processes switch");
@@ -143,7 +145,7 @@ inline void advanceProcesses(EarthProcesses& state,const ProcessInputs& q,const 
             if (previous!=a.remainingC[k]) {
                 previous=a.remainingC[k];
                 aq=localCarbonate(previous,volume[k],q.alkalinityMicroEqL,temperature[k],
-                                  o.marine && k>=32 ? o.salinityMilli : 0,q.carbonateEnabled);
+                                  o.marine && k>=32 ? o.salinityMilli : 0,q.carbonateEnabled,o.extendedAlkalinity);
             }
             if (sub==1) {
                 if (site==k) a.sourceSolution=aq;

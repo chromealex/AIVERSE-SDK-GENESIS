@@ -1,6 +1,7 @@
 #pragma once
 #include "AirSeaCarbon.h"
-#include "MarineCarbonate.h"
+#include "MarineAlkalinity.h"
+#include "Seawater.h"
 #include "SpatialChemistry.h"
 
 namespace aiverse::genesis {
@@ -8,6 +9,7 @@ namespace aiverse::genesis {
 struct OceanInputs {
     int marine=0, salinityMilli=35000, initialAirPermille=100, exchangePermille=250;
     int sourceRegion2=0, sourceRegion3=0, sourceRegion4=0;
+    int salineFreezing=0, extendedAlkalinity=0;
 };
 
 using OceanBands=std::array<int,64>;
@@ -35,13 +37,36 @@ inline void validateOcean(const OceanInputs& o,int first) {
         o.exchangePermille<0 || o.exchangePermille>1000 || o.salinityMilli<0 || o.salinityMilli>40000 ||
         (o.salinityMilli && o.salinityMilli<1000))
         throw std::invalid_argument("Invalid ocean controls");
+    if (o.salineFreezing<0 || o.salineFreezing>1 || o.extendedAlkalinity<0 || o.extendedAlkalinity>1 ||
+        (o.salineFreezing && (!o.marine || o.salinityMilli<4000)) ||
+        (o.extendedAlkalinity && (!o.marine || o.salinityMilli<5000)))
+        throw std::invalid_argument("Outside surface ocean model domain");
     oceanRegions(o,first);
 }
 
-inline Carbonate localCarbonate(int carbon,int volume,int alk,int temp,int salinity,bool enabled) {
+// GPU-TWIN: exempt — scalar conversions for one offline Earth column.
+inline int surfaceFreezingMilliK(const OceanInputs& o) {
+    return o.salineFreezing ? int(std::ceil(1000*planetary::ocean::freezingK(o.salinityMilli/1000.,0)))
+                            : 273160;
+}
+
+inline Carbonate localCarbonate(int carbon,int volume,int alk,int temp,int salinity,bool enabled,
+                                bool extended=false) {
     if (!enabled) return {1,0,carbon,0,0,0};
     if (volume<1000) return {};
-    return marineCarbonateState(carbon,volume,alk,temp,salinity);
+    if (!extended || !salinity) return marineCarbonateState(carbon,volume,alk,temp,salinity);
+    if (temp<273150 || temp>313000 || salinity<5000 || salinity>40000 ||
+        volume>100000000 || carbon<0 || carbon>3000000 || carbon>10*volume ||
+        alk<0 || alk>10000) return {};
+    const double rho=marine_detail::density(temp,salinity,marine_detail::root(salinity))/1.e8;
+    const double kg=volume*rho;
+    const auto a=marineAlkalinity(alk/rho,1000.*carbon/kg,salinity/1000.,(temp-273150)/1000.);
+    if (!a.valid) return {};
+    // Round cumulative boundaries to preserve the integer DIC ledger, including DIC=0.
+    const int free=std::clamp(int(std::lround(a.co2UmolKg*kg/1000)),0,carbon);
+    const int bound=std::clamp(int(std::lround((a.co2UmolKg+a.bicarbonateUmolKg)*kg/1000)),free,carbon);
+    return {1,int(std::lround(1000*a.phSws)),free,bound-free,carbon-bound,
+            int(std::lround(1000*rho*a.residualUmolKg))};
 }
 
 // GPU-TWIN: exempt — partition of one reference column over its 32 ocean
@@ -54,7 +79,7 @@ inline void exchangeCarbon(MarineLedger& s,OceanBands& dissolved,const OceanBand
     s.airShare=spatial_p_detail::split(s.airMmol,area,tick);
     for (int k=32;k<64;++k) {
         if (!wet[k] || !s.activity[k] || volume[k]<1000) continue;
-        const auto aq=localCarbonate(dissolved[k],volume[k],alk,temperature[k],o.salinityMilli,carbonate);
+        const auto aq=localCarbonate(dissolved[k],volume[k],alk,temperature[k],o.salinityMilli,carbonate,o.extendedAlkalinity);
         if (!aq.valid) continue;
         const auto gas=airSeaCarbon(temperature[k],pressure,o.salinityMilli,volume[k],
                                     s.airShare[k],aq.co2Mmol,o.exchangePermille,background[k]);
