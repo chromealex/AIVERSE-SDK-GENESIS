@@ -1,0 +1,20 @@
+{
+  "base": "7ad0f6f4ff6ea394715100b4435ce5f578efd3ee",
+  "expocode": "33RO20150525",
+  "edition": "20250717CCHHYDRO",
+  "doi": "https://doi.org/10.7942/C2RP43",
+  "bottle": {
+    "url": "https://cchdo.ucsd.edu/data/44547/33RO20150525_hy1.csv",
+    "sha256": "3bd53473ab976cf62d7216c6b05af064b3e727ad6f9f8ab84347a516b60e4bc9"
+  },
+  "report": {
+    "url": "https://cchdo.ucsd.edu/data/14284/33RO20150525_do.txt",
+    "sha256": "9851bee5572b30e3de9fe60907b62f30e61e54bc28ec0373364e88f9fefbdcd1"
+  },
+  "sha256_base": {
+    "src/MarineCarbonate.h": "1ec5e8ec587b0592ade86af41c3452367c07aedbc7cc207c1c8f2a14a40b0649",
+    "src/Carbonate.h": "2b0061f41b39248ffe4ae1c1067fec7bd774d1cce7f3748f765460a44d0e86a9",
+    "src/Stellar.h": "d83e30a291c61fc45fbbe9cda309051bdff2ad5f3dd2a7f1dbb0da763639e96b",
+    "tests/check_ps94.py": "57669d9881a70a15d17239f692c272dbba9551e8b5b807c2f3dd5d65f1f7236d"
+  }
+}

@@ -45,7 +45,8 @@ set(files Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Com
     Biomass.h Respiration.h VolcanicFlux.h
     Hydrothermal.h Membranes.h OceanOxygen.h NutrientCycles.h Replicators.h
     EarthProcesses.h ProcessClock.h Carbonate.h ChemicalWork.h
-    MarineLedger.h MarineCarbonate.h AirSeaCarbon.h SourceBank.h)
+    MarineLedger.h MarineCarbonate.h AirSeaCarbon.h SourceBank.h
+    ScienceReply.h AtmosphericColumn.h MarineAlkalinity.h SeasonalClimate.h Radiation.h Seawater.h ZonalHeat.h Refugia.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")

@@ -1,0 +1,8 @@
+case,schema,first,last,active,supportMax,learning,planning,culture,plans,inheritedFinal,pairFinal,transferFinal
+ocean,21,52,63,12,0,-1,-1,-1,0,0,40,0
+ocean-no-ice,21,64,105,42,0,-1,-1,-1,0,0,40,0
+ocean-no-exchange,21,56,56,1,0,-1,-1,-1,0,0,40,0
+ocean-no-relay,21,52,63,12,0,-1,-1,-1,0,0,40,0
+legacy,9,50,512,463,831,217,230,256,283,15,16,10
+legacy-no-relay,9,50,512,463,831,217,230,-1,283,0,31,21
+legacy-no-challenge,9,50,512,463,831,-1,-1,-1,0,0,40,0

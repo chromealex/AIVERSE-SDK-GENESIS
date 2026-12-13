@@ -1,0 +1,16 @@
+group,case,n,recruited,wetLoss,medianActive,medianDelta,longer,equal,shorter
+original,baseline,9,7,0,11,0,0,9,0
+original,iceOff,9,9,0,33,25,9,0,0
+original,exchangeOff,9,9,2,12,1,7,0,2
+original,oneSubstep,9,7,0,12,0,4,3,2
+original,eightSubsteps,9,7,0,11,0,0,9,0
+extra,baseline,8,7,0,7.5,0.0,0,8,0
+extra,iceOff,8,8,0,34.5,27.0,8,0,0
+extra,exchangeOff,8,8,1,11.5,3.5,7,0,1
+extra,oneSubstep,8,7,0,7.0,0.0,2,5,1
+extra,eightSubsteps,8,7,0,7.5,0.0,0,8,0
+all,baseline,17,14,0,8,0,0,17,0
+all,iceOff,17,17,0,34,27,17,0,0
+all,exchangeOff,17,17,3,12,2,14,0,3
+all,oneSubstep,17,14,0,8,0,6,8,3
+all,eightSubsteps,17,14,0,8,0,0,17,0
