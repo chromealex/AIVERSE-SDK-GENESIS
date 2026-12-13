@@ -172,3 +172,9 @@ Minimal example starting with {"version":"morphospace/1","plant":0},
 seed 42 and mode 0. For a face sequence with parts [a0,a1,a0] and material
 indices [1,0,1] the audit order is [a1,a0,a0] and [0,1,1]. This is only
 an ordering example. No release or H1 from a synthetic pass.
+
+Q1 owner module bindings. C5 materials.build implements the pbr contract.
+C6 sections and C7 junctions are internal C23 dependencies. C10 uses
+tests/morphospace_materials.py. generate and export call the same Q1 path
+and return only bytes. generate_q1 also returns a detached sidecar.
+A missing stitch dependency fails closed for multi-part plans.

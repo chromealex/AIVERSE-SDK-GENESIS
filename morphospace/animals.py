@@ -38,9 +38,12 @@ class _Plan:
         self.up = _direction(0, vector["tilt"] + pi/2)
         self.phase = tau * _unit_hash(seed)
 
-    def add(self, parent, points, radii, color, up=None):
+    def add(self, parent, points, radii, color, up=None, *, role):
         part = dict(id=f"a{len(self.parts)}", parent=parent and parent["id"],
-                    points=points, radii=radii, color=[*color, 1.0])
+                    points=points, radii=radii, color=[*color, 1.0],
+                    # Validated snapshot token. C18 resolves material intent by role.
+                    # No declared sharp features, including at the terminal station.
+                    cover=self.v["cover"], role=role, sharpEdges=[])
         if up is not None:
             part["up"] = up
         self.parts.append(part)
@@ -72,7 +75,7 @@ class _Plan:
                 scale *= 1 - .06*cos(tau*v["ribs"]*t)
             points.append(p)
             radii.append([r*scale for r in self.half])
-        return self.add(None, points, radii, v["color"])
+        return self.add(None, points, radii, v["color"], role="body")
 
     def axial(self, body):
         v = self.v
@@ -87,7 +90,7 @@ class _Plan:
             points = [_move(root, axis, length*i/4) for i in range(5)]
             profile = (.51, .42, .36, .34, .39) if key == "neck" else (.46, .71, .76, .64, .31)
             radii = [[r*s for r in self.half] for s in profile]
-            parent = self.add(parent, points, radii, v["color"])
+            parent = self.add(parent, points, radii, v["color"], role=key)
         if v["tail"]:
             length = v["tail"]*self.length
             points, radii = [], []
@@ -97,7 +100,7 @@ class _Plan:
                 p[0] -= length*v["bend"]*sin(pi*t)/pi
                 points.append(_move(p, self.up, -.16*length*t*t))
                 radii.append([r*(1-.95*t)*.78 for r in body["radii"][0]])
-            self.add(body, points, radii, v["color"])
+            self.add(body, points, radii, v["color"], role="tail")
         return parent if v["head"] else body
 
     def sensors(self, head):
@@ -110,7 +113,7 @@ class _Plan:
             angle = tau*i/v["sensors"] if v["sensors"] != 2 else pi*i
             offset = _move([w*cos(angle), 0, 0], self.up, h*sin(angle))
             points = [_move(center, offset, t) for t in (.82, 1.04)]
-            self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018])
+            self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
     def appendages(self, body, head, a):
         paired = a["layout"] == "paired"
@@ -159,19 +162,19 @@ class _Plan:
                 direction = _direction(yaw, pitch)
             points.append(_move(points[-1], direction, length/n))
         across = [cos(yaw), 0., -sin(yaw)]
-        part = self.add(parent, points, radii, a["color"], None if limb else across)
+        part = self.add(parent, points, radii, a["color"], None if limb else across, role=a["kind"])
         for i in range(a["digits"]):
             spread = (i-(a["digits"]-1)/2)/max(1, a["digits"]-1)
             tip = _move(points[-1], _direction(1.7*spread, -.1), length*.17)
             r = min(radii[-1])*.52
-            self.add(part, [points[-1], tip], [[r,r], [r*.6,r*.6]], a["color"])
+            self.add(part, [points[-1], tip], [[r,r], [r*.6,r*.6]], a["color"], role="digit")
         if self.v["cover"] == "feathers" and a["kind"] in ("wing", "tail"):
             for i in range(1, n+1):
                 p, (width, depth) = _sample(part, i/n)
                 fan = (2*i/n-1)*.52 if a["kind"] == "tail" else -.3*sin(yaw)
                 tip = _move(p, _direction(pi+fan, 0), width+length*.18)
                 r = length*.56/n
-                self.add(part, [p, tip], [[r,depth], [r*.32,depth*.4]], self.v["accent"])
+                self.add(part, [p, tip], [[r,depth], [r*.32,depth*.4]], self.v["accent"], role="feather")
 
     def finish(self):
         weight = 1-self.v["plant"]

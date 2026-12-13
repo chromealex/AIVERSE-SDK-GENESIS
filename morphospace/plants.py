@@ -70,9 +70,14 @@ def build(vector, seed):
         raw = sha256(f"{seed}/{addr}".encode()).digest()
         return v["variation"] * (int.from_bytes(raw[:4],"big")/2147483648 - 1)
 
-    def emit(parent, points, radii, color, up=None):
+    def emit(role, parent, points, radii, color, up=None):
+        # The validated scalar is the snapshot intent. C18 resolves it by
+        # role. Opposite blade margins follow ±u in the transported frame.
+        # These landmarks declare no sharpness, even at the tip.
         part = dict(id="p"+str(len(parts)), parent=parent["id"] if parent else None,
-                    points=points, radii=radii, color=list(color)+[1.])
+                    points=points, radii=radii, color=list(color)+[1.],
+                    role=role, cover=v["cover"], sharpEdges=[],
+                    margins=[0., pi] if role in ("leaf", "leaflet") else [])
         if up is not None:
             part["up"] = list(up)
         parts.append(part)
@@ -91,7 +96,7 @@ def build(vector, seed):
         points = _arc((0.,0.,0.),_VERTICAL,_radial(phi),size,
                       incline+.24*noise(addr+"/tilt"),v["bend"],v["segments"])
         w,d = v["width"]*weight,v["depth"]*weight
-        stem = emit(None,points,_taper(points,w,d,v["taper"]),v["color"])
+        stem = emit("stem",None,points,_taper(points,w,d,v["taper"]),v["color"])
         level.append((addr,stem,size,phi))
 
     stems = list(level)
@@ -118,7 +123,7 @@ def build(vector, seed):
                 path = _arc(base,tangent,_normal(tangent,_radial(angle)),size,theta,turn,steps)
                 ratio = .34 + .45*min(v["taper"],1.)
                 a,b = parent["radii"][0]
-                child = emit(parent,path,_taper(path,2*a*ratio,2*b*ratio,v["taper"]),v["color"])
+                child = emit("branch",parent,path,_taper(path,2*a*ratio,2*b*ratio,v["taper"]),v["color"])
                 buds.append((tag,child,size,angle))
         level = buds
         stems.extend(buds)
@@ -137,7 +142,7 @@ def build(vector, seed):
                     radius = min(a,b)
                     points.append(_add(p,side,.94*radius))
                     radii.append([.21*radius,.21*radius])
-                emit(stem,points,radii,v["accent"])
+                emit("rib",stem,points,radii,v["accent"])
 
     if not v["leaves"]:
         return {"parts":parts}
@@ -165,7 +170,7 @@ def build(vector, seed):
             if divisions:
                 width *= .34
             radii = [[width*.5*r,width*.105*r] for r in (.19,.69,1.,.86,.50,.055)]
-            blade = emit(stem,path,radii,v["leafColor"],wide)
+            blade = emit("leaf",stem,path,radii,v["leafColor"],wide)
             for k in range(divisions):
                 f = (k+.55)/divisions
                 base,axis = _attach(blade,.08+.83*f)
@@ -175,5 +180,5 @@ def build(vector, seed):
                     path = _arc(base,axis,side,span,1.02,.16,2)
                     w = min(.38*span,.60*length/divisions)
                     radii = [[w*r,.25*w*r] for r in (.15,.5,.055)]
-                    emit(blade,path,radii,v["leafColor"],_normal(axis,side))
+                    emit("leaflet",blade,path,radii,v["leafColor"],_normal(axis,side))
     return {"parts":parts}

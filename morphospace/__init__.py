@@ -57,12 +57,11 @@ def plan(vector, seed):
 
 
 def export(snap):
-    from . import mesh, rig, glb
-    body = plan(snap["vector"], snap["seed"])
-    surface = mesh.build(body)
-    skin = rig.build(body, surface)
-    return glb.export(surface, skin)
+    from .q1 import export_q1
+    return export_q1(snap)[0]
 
 
 def generate(vector, seed, mode=0):
     return export(snapshot(vector, seed, mode))
+
+from .q1 import generate_q1, preflight

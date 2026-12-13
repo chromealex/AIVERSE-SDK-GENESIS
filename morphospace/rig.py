@@ -34,17 +34,22 @@ def _distance(point, seg):
     return x*x+y*y+z*z, t
 
 
-def _skeleton(parts):
+def _skeleton(parts, by_part=None):
     # Insert actual attachment stations before numbering the parent chain.
     axes, roots = {}, 0
     for part in parts:
         name, parent = part["id"], part["parent"]
         if not isinstance(name, str) or not name or name in axes:
             raise ValueError("duplicate or missing part id")
-        points = [_vec(p) for p in part["points"]]
+        # Project in the same frame as the GLB. In particular a difference in
+        # upstream binary64 summation must not split an exported attachment.
+        points = [_f32(_vec(p)) for p in part["points"]]
         sizes = [_vec(r, 2) for r in part["radii"]]
         if len(points)<2 or len(points)!=len(sizes) or any(min(r)<=0 for r in sizes):
             raise ValueError("invalid sweep")
+        sizes = [_f32((*r,0.))[:2] for r in sizes]
+        if any(min(r)<=0 for r in sizes):
+            raise ValueError("unrepresentable radius")
         links = [_segment(a,b) for a,b in zip(points,points[1:])]
         stations = {i:(p,min(r)) for i,(p,r) in enumerate(zip(points,sizes))}
         attach = None
@@ -58,10 +63,10 @@ def _skeleton(parts):
                           for d,t in [_distance(points[0],s)])
             # Merge only projections indistinguishable from an end in the exported frame.
             seg = chain[i]
-            p = tuple(seg[k]+t*seg[k+3] for k in range(3))
-            if _f32(p)==_f32(anchors[i][0]):
+            p = _f32(tuple(seg[k]+t*seg[k+3] for k in range(3)))
+            if p==anchors[i][0]:
                 t = 0.
-            elif _f32(p)==_f32(anchors[i+1][0]):
+            elif p==anchors[i+1][0]:
                 t = 1.
             loc = i+t
             if loc not in anchors:
@@ -87,11 +92,12 @@ def _skeleton(parts):
 
     common = add((0.,0.,0.),-1) if roots>1 else -1
     for name, (_,stations,attach) in axes.items():
+        start = len(segments)
         parent = common if attach is None else ids[attach]
         for loc,(p,r) in sorted(stations.items()):
             # C17: multiple attachments can project to one exported pivot.
             # Original segments were already checked above.
-            if loc and _f32(p)==_f32(a):
+            if loc and p==a:
                 ids[name,loc] = parent
                 continue
             j = add(p,parent)
@@ -99,6 +105,8 @@ def _skeleton(parts):
             if loc:
                 segments.append((*_segment(a,p),parent,j,r0,r))
             a,r0,parent = p,r,j
+        if by_part is not None:
+            by_part[name] = segments[start:]
     return bones, segments
 
 
@@ -176,20 +184,70 @@ def _skin(p,tree):
     return joints,weights
 
 
+def _mapped(surface, positions, owners, by_part):
+    # Union incident faces after exact float32 welding. UV copies may have
+    # disjoint incident sets. A nearby but unrelated axis must never win.
+    indices = surface["indices"]
+    if not owners or len(indices)!=3*len(owners):
+        raise ValueError("invalid face ownership length")
+    points = {}
+    canonical = []
+    for i,point in enumerate(positions):
+        p = _f32(_vec(point))
+        canonical.append(points.setdefault(p,i))
+    groups = [None]*len(positions)
+    for k,name in enumerate(owners):
+        if name not in by_part:
+            raise ValueError("unknown face owner")
+        for idx in indices[3*k:3*k+3]:
+            if type(idx) is not int or not 0<=idx<len(positions):
+                raise ValueError("invalid face index")
+            j = canonical[idx]
+            group = groups[j]
+            if group is None:
+                groups[j] = (name,)
+            elif name not in group:
+                groups[j] = (*group,name)
+    order = {name:i for i,name in enumerate(by_part)}
+    trees = {}
+    joints,weights = [None]*len(positions),[None]*len(positions)
+    for p,i in points.items():
+        group = groups[i]
+        if not group:
+            raise ValueError("unbound vertex")
+        if group not in trees:
+            trees[group] = _tree([s for name in sorted(group,key=order.get)
+                                  for s in by_part[name]])
+        joints[i],weights[i] = _skin(p,trees[group])
+    for i,j in enumerate(canonical):
+        if i!=j:
+            joints[i],weights[i] = joints[j][:],weights[j][:]
+    return joints,weights
+
+
 def build(plan, surface):
-    """Derive a single skin from ordered sweep axes. No names or seed enter the output."""
+    """Bind the final indexed surface before material grouping. No plan mutation."""
     try:
         parts,positions = plan["parts"],surface["positions"]
         if not parts or not positions:
             raise ValueError("empty plan or surface")
-        bones,segments = _skeleton(parts)
-        tree = _tree(segments)
-        joints,weights = [],[]
-        for point in positions:
-            # Seam copies in different primitives bind identically after export.
-            j,w = _skin(_f32(_vec(point)),tree)
-            joints.append(j)
-            weights.append(w)
+        by_part = {}
+        bones,segments = _skeleton(parts,by_part)
+        if "faceParts" in surface or "face_parts" in surface:
+            owners = surface.get("faceParts",surface.get("face_parts"))
+            if not isinstance(owners,(list,tuple)) or surface.get("face_parts",owners)!=owners:
+                raise ValueError("invalid face map")
+            joints,weights = _mapped(surface,positions,owners,by_part)
+        else:
+            if "uvs" in surface or "joins" in surface:
+                raise ValueError("Q1 requires faceParts")
+            # Legacy, unlabelled position probes.
+            tree = _tree(segments)
+            joints,weights = [],[]
+            for point in positions:
+                j,w = _skin(_f32(_vec(point)),tree)
+                joints.append(j)
+                weights.append(w)
         return dict(bones=bones,joints=joints,weights=weights)
     except (IndexError,KeyError,TypeError,OverflowError) as e:
         raise ValueError("invalid plan or surface") from e

@@ -1,0 +1,66 @@
+{
+  "morphospace/animals.py": {
+    "sha": "ecd6cdc31d90b6e150bad7a3260fae186c01764f",
+    "sha256": "f071ddf67cd0137874e57f54d535d2829e5645fa056b5cf2d56500956dd5b5b5"
+  },
+  "morphospace/covers.py": {
+    "sha": "069c74ef5b36f13381e44e3ffaea4d7875c53484",
+    "sha256": "0cf99f31447e9526cbb792d8a0a1c53f1623d19f289bba91ce1c0a0786c2e852"
+  },
+  "morphospace/glb.py": {
+    "sha": "1a6a1b4e7d473f713006fa4e9119cb7cdcd6fb89",
+    "sha256": "37d856bf40ad66dca6bc14bc9ba05b4650d21f2e30ee2b3c771f263de533c8c1"
+  },
+  "morphospace/junctions.py": {
+    "sha": "206d651d14bbc2e918414dbcb477624633be1978",
+    "sha256": "9da89c86a45b360936a832408a77954a05b81a3257c5e84f0799218e6c0abdc9"
+  },
+  "morphospace/materials.py": {
+    "sha": "649ffc74ba49fda976e0c8416b18f47140bbfde0",
+    "sha256": "1b287e6e39f9591aa8593bf3be85b671c20060e1cbaef906829f8e08c0e0659c"
+  },
+  "morphospace/mesh.py": {
+    "sha": "21ace7785c915784b6ecab88c0e4e42c7f9e3811",
+    "sha256": "f78c18feb39b047bd009bd58fed4828102c999c7041391ffd4e12f4b105c872f"
+  },
+  "morphospace/plants.py": {
+    "sha": "18b8236af02a472427714c452a58c3a48625de3f",
+    "sha256": "4bab4125e04da84ccc1378ad7d4d07f83d1a64e36b3cee4ce4d4aae62aed306c"
+  },
+  "morphospace/rig.py": {
+    "sha": "305ddefb266897c3bd954ee61bf04dc0513cbeaa",
+    "sha256": "f94b81faaed171cb614167585de84da16d4bc1fa3ac4216fef25255559e5875c"
+  },
+  "morphospace/schema.json": {
+    "sha": "67e8fb3dff0ae79a09a34d985112edf331b944c6",
+    "sha256": "14871cc50c2f0788defbf75935ba3dd5b98c39dd6ac58bb2c6576da1517a6214"
+  },
+  "morphospace/sections.py": {
+    "sha": "18039ca59cc05fbf297f0b9e4b55b69bcfc2cabe",
+    "sha256": "32fb02b478168b1cac300981aa5b6a077261f2d415eab7304f8daba944ab1c0d"
+  },
+  "morphospace/textures.py": {
+    "sha": "a8ba80aa5b686928bbf1f95bba56aba822fdd742",
+    "sha256": "1d27d6f0c59f6f39efbdf2e79a560a2de3da5b8244ce8320b3ada9a978dca1a8"
+  },
+  "morphospace/traits.py": {
+    "sha": "67e8fb3dff0ae79a09a34d985112edf331b944c6",
+    "sha256": "8b887ff51a7d223ec19b1a5b287dbcb5a15e3ed447af7d06f561cc3bc87f10e2"
+  },
+  "morphospace/transitions.py": {
+    "sha": "1a6a1b4e7d473f713006fa4e9119cb7cdcd6fb89",
+    "sha256": "25c09dc715c633fcded77d8fa3ab1889fe344473a55d45b735df266ffa785a06"
+  },
+  "morphospace/uv.py": {
+    "sha": "f5510066aba343e5af8136ebc65c4832b45890f7",
+    "sha256": "fec29db3c7ddaa6ef654c2da4770e48011143e9dd83dc8d25d21e3233540579c"
+  },
+  "tests/morphospace_detail.py": {
+    "sha": "915f69196221d02181ca1ce2ee776085618ca808",
+    "sha256": "c6aab1b5bd320989eb8aebb4f3be3032990041512a3ed9d5532bd44ead654284"
+  },
+  "tests/morphospace_smooth.py": {
+    "sha": "a7ee6ce08db926144ebe0af7ce86b44067f0ea9a",
+    "sha256": "7fb7c6d8d43c8392c8eb94319432479de7545165bfee43d6bf222b014d689276"
+  }
+}

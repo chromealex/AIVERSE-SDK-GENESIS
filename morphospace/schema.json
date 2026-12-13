@@ -124,10 +124,13 @@
         "cloth",
         "bark",
         "ribs",
-        "skin"
+        "skin",
+        "leaf",
+        "chitin",
+        "mucous"
       ],
       "default": "smooth",
-      "description": "Surface treatment. Use cloth for the covered biped fixture."
+      "description": "Opaque surface intent, refined by organ role. Leaf blade, woody bark, hard chitin and wet mucous film are distinct. Cloth stays opaque. No geometry, label or asset lookup."
     },
     "ribs": {
       "type": "integer",

@@ -4,6 +4,9 @@ import math
 
 VERSION = "morphospace/1"
 PI = math.pi
+# Append-only vocabulary. JSON carries exact strings, never ordinal indices.
+COVERS = ("smooth", "scales", "fur", "feathers", "shell", "cloth",
+          "bark", "ribs", "skin", "leaf", "chitin", "mucous")
 
 
 def number(low, high, default, unit="ratio"):
@@ -61,8 +64,7 @@ FIELDS = {
     "head": number(0, 2, .2),
     "neck": number(0, 2, .1),
     "tail": number(0, 4, .2),
-    "cover": choice("smooth", "scales", "fur", "feathers", "shell", "cloth",
-                    "bark", "ribs", "skin"),
+    "cover": choice(*COVERS),
     "ribs": count(0, 64, 0),
     "color": color([.45, .32, .21]),
     "accent": color([.75, .62, .45]),
@@ -104,7 +106,7 @@ for name, text in {
     "head": "Head length relative to length.",
     "neck": "Neck length relative to length.",
     "tail": "Axial extension relative to length.",
-    "cover": "Surface treatment. Use cloth for the covered biped fixture.",
+    "cover": "Opaque surface intent, refined by organ role. Leaf blade, woody bark, hard chitin and wet mucous film are distinct. Cloth stays opaque. No geometry, label or asset lookup.",
     "ribs": "Longitudinal relief repetitions.",
     "sensors": "Number of sensory elements.",
     "sensorSize": "Relative to the smaller transverse body dimension.",
@@ -181,6 +183,11 @@ def validate(vector):
 
 def plant_weight(vector):
     return validate(vector)["plant"]
+
+
+def validate_cover(cover):
+    """Exact unitless ASCII token. Do not coerce indices, arrays or string subclasses."""
+    return _check(FIELDS["cover"], cover, "cover")
 
 
 def validate_seed(seed):

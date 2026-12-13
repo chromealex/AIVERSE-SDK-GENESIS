@@ -75,3 +75,24 @@ def samples(a, b):
     for t in events(a, b):
         points.update(round(t + d, 14) for d in (-1e-6, 0., 1e-6) if 0 <= t + d <= 1)
     return sorted(points)
+
+
+def admissions(a, b, seed, make_plan, preflight):
+    """Report one result per sample, delegating all admission rules to C17.
+
+    A successful preflight only admits a plan to meshing. It says nothing
+    about surface, material or GLB validity. Unexpected failures propagate.
+    """
+    traits.validate_seed(seed)
+    for t in samples(a, b):
+        stage = "interpolation"
+        try:
+            vector = interpolate(a, b, t)
+            stage = "plan"
+            plan = make_plan(vector, seed)
+            stage = "preflight"
+            preflight(plan)
+        except ValueError as exc:
+            yield dict(t=t, seed=seed, stage=stage, admitted=False, reason=str(exc))
+        else:
+            yield dict(t=t, seed=seed, stage=stage, admitted=True)
