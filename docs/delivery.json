@@ -156,5 +156,23 @@
       "docs/earth-sites.json",
       "docs/earth-time.json"
     ]
+  },
+  "geochemistry": {
+    "status": "prototype",
+    "acceptance": [
+      "Track rock and organic carbon, phosphorus release, uptake, burial and return",
+      "Debit oxygen against finite ferrous and hydrogen reservoirs with stock closure",
+      "Account for transport of all accessible residual elements with explicit phase and solute assumptions",
+      "Compare unseeded Earth controls and quantify mismatch to Archean and modern constraints"
+    ],
+    "evidence": [
+      "docs/earth-geochemistry.md",
+      "docs/oxygen-trials.csv",
+      "examples/oxygen_trials.py",
+      "tests/check_geochemistry.py",
+      "tests/check_transport.py",
+      "tests/EarthCycles.inc",
+      "docs/full-chain-research.md"
+    ]
   }
 }

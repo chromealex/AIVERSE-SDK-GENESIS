@@ -44,6 +44,18 @@ Partition allocate(const Inventory& inventory,Triplet solvent,int oxygen,int co2
     a.mineral=mineralBound(a.available,inventory.rockPermille);
     auto& left=a.residual;
     for (size_t i=0;i<left.size();++i) left[i]=a.available[i]-a.mineral[i];
+    // Reserve FeO and geological H2 from unbound atoms, separately from
+    // mineral equivalents and mobile cofactors. No implicit supply.
+    for (int n:{inventory.ferrousMmol,inventory.reducedHydrogenMmol})
+        if (n<0 || n>1000000) throw std::invalid_argument("Invalid sink inventory");
+    const int iron=elementIndex("Fe");
+    a.ferrousMmol=inventory.ferrousMmol;
+    a.reducedHydrogenMmol=inventory.reducedHydrogenMmol;
+    if (a.ferrousMmol>left[iron] || a.ferrousMmol>left[O] || 2*a.reducedHydrogenMmol>left[H])
+        throw std::invalid_argument("Not enough accessible atoms for requested FeO or H2");
+    left[iron]-=a.ferrousMmol;
+    left[O]-=a.ferrousMmol;
+    left[H]-=2*a.reducedHydrogenMmol;
     if (2*oxygen>left[O]) throw std::invalid_argument("O2 exceeds accessible oxygen atoms");
     left[O]-=2*oxygen;
     // Explicit priority, not an equilibrium solver. Bound atoms are never reused.
@@ -75,6 +87,9 @@ bool conserved(const Partition& a,const Redox& box) {
     for (size_t i=0;i<actual.size();++i) actual[i]+=a.mineral[i];
     const auto b=redoxElements(box);
     const auto& m=a.solventMmol;
+    actual[elementIndex("Fe")]+=a.ferrousMmol;
+    actual[O]+=a.ferrousMmol;
+    actual[H]+=2*a.reducedHydrogenMmol;
     actual[H]+=2*m[0]+3*m[1]+4*m[2]+b.h;
     actual[C]+=m[2]+b.c;
     actual[N]+=m[1];

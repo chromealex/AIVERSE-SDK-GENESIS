@@ -7,13 +7,14 @@ namespace aiverse::genesis {
 using ElementAmounts=std::array<int,periodicTable.size()>;
 struct Inventory {
     ElementAmounts mmol{}, access{};
-    int rockPermille=0;
+    int rockPermille=0, ferrousMmol=0, reducedHydrogenMmol=0;
     Inventory();
 };
 struct Partition {
     ElementAmounts available{}, residual{}, mineral{};
     Triplet solventMmol{};
     int nitrogen=0, phosphorus=0, sulfur=0;
+    int ferrousMmol=0, reducedHydrogenMmol=0;
 };
 int elementIndex(std::string_view symbol);
 bool modeled(int index);

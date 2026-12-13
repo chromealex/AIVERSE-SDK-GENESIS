@@ -40,3 +40,7 @@
 17. **Earth checks.** Compare climates with field productivity estimates held out by country. Report when geological observations disagree with simulated histories.
 
 18. **Chemistry coverage.** Validate published aqueous equilibria and isolated atomic charge transitions. Report gaps separately for every element.
+
+19. **Earth geochemistry.** Couple finite oxygen sinks, carbon and phosphorus cycling and element transport to the unseeded Earth experiment. Audit mass closure and evaluate the proposed chronology against observations. [Results from 105 experiments](docs/earth-geochemistry.md) show that the full oxygen history remains unresolved.
+
+20. **Earth chronology.** Test variable volcanic gas fluxes and carbon burial using constraints independent of the atmospheric oxygen record. Reserve multiple eras for evaluation.

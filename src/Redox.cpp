@@ -15,7 +15,8 @@ bool bounded(int value,int upper) { return value>=0 && value<=upper; }
 void check(const Redox& b) {
     // At most six initial stocks of 10^6 mmol each. Bound each pool before
     // calculating the element sums, even if a caller supplied a corrupt box.
-    if (!bounded(b.oxygenPpm,reference) || !bounded(b.carbonDioxide,3*reference) ||
+    if (!bounded(b.geologicalOxygenMmol,reference) || !bounded(b.rockCO2Mmol,3*reference) ||
+        !bounded(b.buriedCMmol,3*reference) || !bounded(b.oxygenPpm,reference) || !bounded(b.carbonDioxide,3*reference) ||
         !bounded(b.hydrogen,reference) || !bounded(b.carbon,3*reference) ||
         !bounded(b.methane,3*reference) || !bounded(b.water,5*reference))
         throw std::invalid_argument("Invalid redox inventory");
@@ -24,14 +25,14 @@ void check(const Redox& b) {
 
 ElementStock redoxElements(const Redox& b) {
     check(b);
-    return {b.carbonDioxide+b.carbon+b.methane,
+    return {b.carbonDioxide+b.rockCO2Mmol+b.carbon+b.buriedCMmol+b.methane,
             2*b.hydrogen+4*b.methane+2*b.water,
-            2*b.oxygenPpm+2*b.carbonDioxide+b.water};
+            2*(b.oxygenPpm+b.geologicalOxygenMmol+b.carbonDioxide+b.rockCO2Mmol)+b.water};
 }
 
 std::int64_t redoxPotentialJ(const Redox& b) {
     check(b);
-    return std::int64_t(co2)*b.carbonDioxide+std::int64_t(ch4)*b.methane+std::int64_t(h2o)*b.water;
+    return std::int64_t(co2)*(b.carbonDioxide+b.rockCO2Mmol)+std::int64_t(ch4)*b.methane+std::int64_t(h2o)*b.water;
 }
 
 Redox startRedox(int initialOxygenPpm,int carbonDioxide,int hydrogen,int carbon,int methane,int water) {

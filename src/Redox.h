@@ -17,6 +17,8 @@ struct Redox {
     int lightJ=0, storedJ=0, dissipatedJ=0, anaerobicJ=0, aerobicJ=0;
     ElementStock initialElements{};
     std::int64_t initialPotentialJ=0, lightTotalJ=0, dissipatedTotalJ=0, workTotalJ=0;
+    // Tagged off-atmosphere stocks. Oxygen is counted here once, as O2 equivalents.
+    int geologicalOxygenMmol=0, rockCO2Mmol=0, buriedCMmol=0;
     bool operator==(const Redox&) const = default;
 };
 

@@ -1,4 +1,7 @@
 #include "Intelligence.h"
+#include "OxygenSinks.h"
+#include "Geochemistry.h"
+#include "ElementCycle.h"
 #include "ElementProperties.h"
 #include "engine/platform/PluginJson.h"
 #include <charconv>
@@ -25,12 +28,12 @@ Value array(const T& values) {
     return output;
 }
 
-Value inventoryReport(const EarthExperiment& e,bool all) {
+Value inventoryReport(const EarthExperiment& e,bool all,const ElementCycle* transport=nullptr) {
     auto result=Value::array();
     for (const auto& k:periodicTable) {
         const int i=k.number-1;
         const auto& x=e.input.elements;
-        if (!all && !modeled(i) && !x.mmol[i]) continue;
+        if (!all && !transport && !modeled(i) && !x.mmol[i]) continue;
         auto r=Value::object();
         r.set("Z",Value::number(k.number)).set("symbol",Value::string(std::string(k.symbol)))
          .set("modeled",Value::boolean_(modeled(i))).set("totalMmol",Value::number(x.mmol[i]))
@@ -38,6 +41,15 @@ Value inventoryReport(const EarthExperiment& e,bool all) {
          .set("availableMmol",Value::number(e.partition.available[i]))
          .set("mineralMmol",Value::number(e.partition.mineral[i]))
          .set("unallocatedMmol",Value::number(e.partition.residual[i]));
+        if (transport) {
+            const auto& cfg=e.input.geology;
+            r.set("transport",Value::string(k.symbol=="P" ? "phosphorus" : "residual"))
+             .set("settlingPermille",Value::number(cfg.settling[i]))
+             .set("releasePermille",Value::number(cfg.release[i]))
+             .set("solutePermille",Value::number(cfg.solute[i]))
+             .set("mobileMmol",Value::number(transport->mobile[i]))
+             .set("depositedMmol",Value::number(transport->deposited[i]));
+        }
         if (all) {
             const auto& p=elementProperties[i];
             r.set("oxidationStates",Value::string(std::string(p.oxidationStates)))
@@ -54,6 +66,52 @@ Value inventoryReport(const EarthExperiment& e,bool all) {
         result.push(std::move(r));
     }
     return result;
+}
+
+Value geologyObservation(World& world,Entity id) {
+    const auto& g=world.get<Geochemistry>(id);
+    const auto& s=world.get<OxygenSinks>(id);
+    const auto& m=world.get<ElementCycle>(id);
+    const auto& r=world.get<Redox>(id);
+    auto row=Value::object();
+    row.set("transportEvaluated",Value::boolean_(m.tick>0));
+    const auto& earth=world.get<EarthExperiment>(id);
+    row.set("liquidWaterMmol",Value::number(liquidInventory(earth.temperatureMilliK,earth.input.pressurePa,earth.input.inventory)[0]
+                                           ? earth.partition.solventMmol[0] : 0));
+    row.set("totalPMmol",Value::number(g.totalPMmol));
+    row.set("rockPMmol",Value::number(g.rockPMmol));
+    row.set("dissolvedPMmol",Value::number(g.dissolvedPMmol));
+    row.set("organicPMmol",Value::number(g.organicPMmol));
+    row.set("sedimentPMmol",Value::number(g.sedimentPMmol));
+    row.set("phosphorusPermille",Value::number(g.phosphorusPermille));
+    row.set("weatheredPMmol",Value::number(g.weatheredPMmol));
+    row.set("uptakePMmol",Value::number(g.uptakePMmol));
+    row.set("recycledPMmol",Value::number(g.recycledPMmol));
+    row.set("buriedPMmol",Value::number(g.buriedPMmol));
+    row.set("upliftPMmol",Value::number(g.upliftPMmol));
+    row.set("weatheredCO2Mmol",Value::number(g.weatheredCO2Mmol));
+    row.set("returnedCO2Mmol",Value::number(g.returnedCO2Mmol));
+    row.set("burialFluxMmol",Value::number(g.buriedCMmol));
+    row.set("returnedCMmol",Value::number(g.returnedCMmol));
+    row.set("ferrousMmol",Value::number(s.ferrousMmol));
+    row.set("ferricMmol",Value::number(s.ferricMmol));
+    row.set("reducedHydrogenMmol",Value::number(s.reducedHydrogenMmol));
+    row.set("waterMmol",Value::number(s.waterMmol));
+    row.set("ironSinkMmol",Value::number(s.ironSinkMmol));
+    row.set("hydrogenSinkMmol",Value::number(s.hydrogenSinkMmol));
+    row.set("dissipatedMilliJ",Value::number(s.dissipatedMilliJ));
+    row.set("dissipatedTotalMilliJ",Value::number(s.dissipatedTotalMilliJ));
+    row.set("mobileMmol",Value::number(m.mobileMmol));
+    row.set("depositedMmol",Value::number(m.depositedMmol));
+    row.set("settledMmol",Value::number(m.settledMmol));
+    row.set("releasedMmol",Value::number(m.releasedMmol));
+    row.set("soluteMicromol",Value::number(m.soluteMicromol));
+    row.set("waterActivityPermille",Value::number(m.waterActivityPermille));
+    row.set("rockCO2Mmol",Value::number(r.rockCO2Mmol));
+    row.set("buriedCMmol",Value::number(r.buriedCMmol));
+    row.set("geologicalOxygenMmol",Value::number(r.geologicalOxygenMmol));
+    row.set("sinkPotentialMilliJ",Value::number(sinkPotentialMilliJ(s)));
+    return row;
 }
 
 Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,const Cognition& c) {
@@ -90,8 +148,8 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-std::string intelligenceReply(const std::string& args,bool table) {
-    EarthInputs x;
+std::string intelligenceReply(const std::string& args,bool table,bool geological) {
+    auto x=geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -103,17 +161,29 @@ std::string intelligenceReply(const std::string& args,bool table) {
         {"challengePermille",&x.challengePermille},{"transmissionPermille",&x.transmissionPermille},
         {"rockPermille",&x.elements.rockPermille}
     };
+    auto& geo=x.geology;
+    std::map<std::string,ElementAmounts*> maps{
+        {"elements",&x.elements.mmol},{"accessPermille",&x.elements.access}
+    };
+    if (geological) {
+        fields.insert({{"ironRate",&geo.ironRate},{"hydrogenRate",&geo.hydrogenRate},
+            {"cycles",&geo.cycles},{"weatheringPermille",&geo.weatheringPermille},
+            {"burialPermille",&geo.burialPermille},{"recyclingPermille",&geo.recyclingPermille},
+            {"ferrousMmol",&x.elements.ferrousMmol},{"reducedHydrogenMmol",&x.elements.reducedHydrogenMmol}});
+        maps.insert({{"settlingPermille",&geo.settling},{"releasePermille",&geo.release},
+                     {"solutePermille",&geo.solute}});
+    }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
     for (const auto& [key,v]:object.obj) {
         if (object.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
-        if (key=="elements" || key=="accessPermille") {
+        if (auto it=maps.find(key);it!=maps.end()) {
             if (!v.isObject()) throw std::invalid_argument("Expected element symbol map");
             for (const auto& [symbol,value]:v.obj) {
                 if (v.find(symbol)!=&value) throw std::invalid_argument("Duplicate symbol");
                 const int i=elementIndex(symbol);
-                (key=="elements" ? x.elements.mmol : x.elements.access)[i]=integer(value);
+                (*it->second)[i]=integer(value);
             }
         } else if (auto f=fields.find(key);f!=fields.end()) *f->second=integer(v);
         else throw std::invalid_argument("Unknown Earth parameter");
@@ -129,9 +199,10 @@ std::string intelligenceReply(const std::string& args,bool table) {
     const auto& c=world.get<Cognition>(id);
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
-    result.set("schema",Value::number(9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(table ? "elements" : "intelligence"))
-          .set("elements",inventoryReport(e,table)).set("solventMmol",array(e.partition.solventMmol));
+    result.set("schema",Value::number(geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(table ? "elements" : geological ? "geochemistry" : "intelligence"))
+          .set("solventMmol",array(e.partition.solventMmol));
+    if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
         result.set("temperatureMilliK",Value::number(e.temperatureMilliK));
         return plugins::json::dump(result);
@@ -143,8 +214,16 @@ std::string intelligenceReply(const std::string& args,bool table) {
         for (auto time:{c.firstLife,c.firstOxygen,c.multicellular,c.mobile,c.learning,c.planning,c.cumulative})
             event|=time==t;
         for (const auto& line:b.lines) event|=line.bornAt==t || line.extinctAt==t;
-        if (event || c.culture.improvement || t%interval==0 || t==requested)
-            history.push(observation(e,r,b,c));
+        if (event || c.culture.improvement || t%interval==0 || t==requested) {
+            auto row=observation(e,r,b,c);
+            if (geological) row.set("geology",geologyObservation(world,id));
+            history.push(std::move(row));
+        }
+    }
+    if (geological) {
+        const auto& s=world.get<OxygenSinks>(id);
+        result.set("elements",inventoryReport(e,false,&world.get<ElementCycle>(id)))
+              .set("sinkResidualMilliJ",Value::number(sinkPotentialMilliJ(s)+s.dissipatedTotalMilliJ-s.initialPotentialMilliJ));
     }
     auto events=Value::object();
     events.set("firstLife",Value::number(c.firstLife)).set("firstOxygen",Value::number(c.firstOxygen))
