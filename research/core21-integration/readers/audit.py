@@ -84,10 +84,11 @@ def lots(items):
     return [(x["pool"],x["owner"]) for x in items]
 
 
-def check(lines,key,arm,windows=2048):
+def check(lines,key,arm,windows=2048,budget=None):
     need(key in KEYS and arm in ARMS, "scope")
     h = History()
-    solar,chem,heat,spill = windows*40,960,0,0
+    initial = windows*40 if budget is None else budget
+    solar,chem,heat,spill = initial,960,0,0
     stock = [("bound",0),("bound",1)]+[("free",-1)]*14
     nodes = [dict(id=i,energy_J=50,born=-1,parent=-1,founder=i,depth=0,
                   sleep=False,bits=ZERO) for i in (0,1)]
@@ -107,7 +108,8 @@ def check(lines,key,arm,windows=2048):
         match(s,schema="core21/1",runId=run)
         if s["type"]=="summary":
             need(steps==windows,"early summary")
-            match(s,windows=windows,heat_J=heat,spill_J=spill,
+            match(s,windows=windows,heat_J=heat,spill_J=spill,firstExtinct=h.empty or 0,
+                  massResidual_mg=0,energyResidual_J=0,
                   **{k:h.report(steps)[k] for k in
                      ("maxDepth","liveDepth","births","deaths","alive","lastBirth")})
             summary = True
@@ -125,6 +127,7 @@ def check(lines,key,arm,windows=2048):
         need(len(s["rows"])==len(nodes),"rows")
         following,ages,links,dead = {},{},[],set()
         newstock = [("free",-1) if p=="waste" else (p,n) for p,n in stock]
+        tickets = []
         used = [0,0]
         fuel = waste = 0
         for rank,(n,a,r) in enumerate(zip(nodes,life,s["rows"])):
@@ -136,8 +139,12 @@ def check(lines,key,arm,windows=2048):
             floor = u+int(asleep!=n["sleep"])
             need(1<=u<=10 and min(e,floor)<=paid<=e and
                  (not died or paid==e) and (died or e>=floor),"fees")
+            match(r,paid_J=min(e,floor),dead=e<floor)
             if arm not in ("joint","lifecycle"):
-                match(r,paid_J=min(e,floor),dead=e<floor,sleep=False)
+                match(r,sleep=False,damage=0)
+            need(0<=r["damage"]<=100,"damage")
+            discount = n["bits"]["bias"] if arm in ("joint","metabolism") else 0
+            match(r,upkeep_J=1 if asleep else 4-discount)
             x,y = r["light"],r["chemical"]
             need(min(x,y)>=0 and x+y<=r["demand"]<=4 and
                  (not (asleep or died) or r["demand"]==0),"packets")
@@ -146,8 +153,12 @@ def check(lines,key,arm,windows=2048):
             child,lot = r["child"],r["lot"]
             cost,gift,threshold = r["cost_J"],r["child_J"],r["threshold_J"]
             need(1<=gift<=cost<=threshold<=100,"tariff")
+            if arm not in ("joint","reproduction"):
+                match(r,cost_J=20,child_J=14,threshold_J=45)
+            draw = hashlib.sha256(f"C21/{key}/{i}/{p}/birth".encode()).hexdigest()
+            if not (asleep or died) and draw[0]<'8' and e>=threshold and e-paid>=cost:
+                tickets.append((draw,p))
             if child!=-1:
-                draw = hashlib.sha256(f"C21/{key}/{i}/{p}/birth".encode()).hexdigest()
                 need(not (asleep or died) and draw[0]<'8' and e>=threshold and
                      e-paid>=cost and child==2+16*i+rank, "unfunded birth")
                 need(0<=lot<16 and stock[lot]==newstock[lot]==("free",-1),"lot debit")
@@ -175,6 +186,11 @@ def check(lines,key,arm,windows=2048):
             else:
                 following[p] = dict(n,energy_J=close,sleep=asleep)
                 ages[p] = dict(id=p,age=a["age"]+1,damage=r["damage"],patch=r["patch"])
+        if arm in ("joint","reproduction"):
+            tickets.sort()
+        available = [j for j,(pool,_) in enumerate(stock) if pool=="free"]
+        need({p:j for (_,p),j in zip(tickets,available)}==
+             {r["id"]:r["lot"] for r in s["rows"] if r["lot"]!=-1},"reservation")
         need(sum(used)<=light and fuel<=min(20,chem),"overdraft")
         if arm in ("competition","environment","joint"):
             need(all(a<=b for a,b in zip(used,patches)),"patch overdraft")
@@ -191,8 +207,16 @@ def check(lines,key,arm,windows=2048):
               solarRemaining_J=solar,chemicalRemaining_J=chem,maxDepth=h.peak,liveDepth=h.level)
         prev = s["closingLots"]
         need(lots(prev)==newstock,"mass")
+        for j,(old,new) in enumerate(zip(stock,newstock)):
+            cause = s["lots"][j]["cause"]
+            need(bool(cause),"cause")
+            if old!=new:
+                event = dict(free="release",bound="bind",waste="death")[new[0]]
+                actor = old[1] if event=="death" else new[1]
+                cause = f"C12/{key}/{arm}/{i}/m{j}/{event}/{actor}"
+            match(prev[j],cause=cause)
         stock = newstock
-        need(heat+spill+solar+chem+sum(n["energy_J"] for n in nodes)==windows*40+1060,"J")
+        need(heat+spill+solar+chem+sum(n["energy_J"] for n in nodes)==initial+1060,"J")
     if not summary:
         return dict(audit="insufficient",reason="missing summary")
     return dict(audit="pass",pairId=key,variant=arm,windows=steps,heat_J=heat,
