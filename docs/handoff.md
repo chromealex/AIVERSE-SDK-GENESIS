@@ -126,3 +126,11 @@ Stage `1bea8670758817656b517425b77e6597fab36f8b` on `codex/genesis-earth-cogniti
 - Release CTest passed twice with the final packaged plugin in both numeric modes. `tests/check_intelligence.py` verified 19 scenarios per mode with per-step element and energy accounting. `tests/check_coevolution.py` reproduced all 132 previous histories. `examples/earth_time.py` checked 41 capacity settings plus the time-scale test. Modern O₂ tuning left gross Archean disagreement.
 - `examples/earth_biomes.py` reproduced the [site report](earth-biomes.md) from the hashed Figshare database with both bridges. An early assumption of 280 usable sites failed. Two lacked climate observations. The remaining 278 sites span 40 countries. Held-out MAE was 707.6 versus Miami 569.2 g dry mass per square metre per year. No extraplanet prediction is validated.
 - Next prioritize geological oxygen sinks, time scales, independent evidence of carbon turnover and cognitive tasks outside the supplied planner.
+
+## Earth geochemistry
+
+Stage `57887d52ef844d2ad4e4496aca2b82be82e3cd71` on `codex/genesis-geochemistry`. [Report](earth-geochemistry.md) and [literature review](full-chain-research.md).
+
+- `src/Elements.*`, `src/Redox.*`, `src/Geochemistry.*`, `src/OxygenSinks.*` and `src/ElementCycle.*` partition and transfer finite stocks. `src/Intelligence.*`, `src/EarthReply.cpp`, `src/Plugin.cpp` and `examples/Generate.cpp` connect the experiment. A first rebuild exposed misplaced aggregate fields. Corrected the layout and rebuilt both modes.
+- Release CTest passed 2/2. `tests/check_transport.py` covered 118 elements. `tests/check_geochemistry.py` audited 12 histories per mode, `tests/check_intelligence.py` 19 per mode, `tests/check_coevolution.py` 132 histories. Chemistry and earlier Earth chronology checks passed.
+- `examples/oxygen_trials.py` reproduced [105 trials](oxygen-trials.csv) in both modes. The no-process control matched all 513 legacy observations. Of 100 grid trials, 45 kept early residual oxygen at zero and none of these reached the later peak. Physical time is uncalibrated. Next test independent episodic forcing and reduced gas supply.
