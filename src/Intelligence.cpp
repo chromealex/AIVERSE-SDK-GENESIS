@@ -53,11 +53,14 @@ void validate(const EarthInputs& x) {
         (y.biomass && (!y.regionalLife || !x.geology.cycles)) || (y.respirationEvolution && !y.biomass))
         throw std::invalid_argument("Respiration needs biomass and biomass needs regional life and cycles");
     for (int v:{y.ventReservePermille,y.ventRatePermille,y.chemosynthesisPermille,
-                y.membraneVariationPermille,y.nutrientRecyclingPermille})
+                y.membraneVariationPermille,y.nutrientRecyclingPermille,y.abioticPermille,
+                y.assemblyPermille,y.copyingPermille,y.fidelityPermille,y.decayPermille,y.selectionPermille})
         if (v<0 || v>1000) throw std::invalid_argument("Invalid origin rate");
-    for (int v:{y.membranes,y.oceanOxygen,y.nutrientCycles})
+    if (y.assemblySteps<1 || y.assemblySteps>512)
+        throw std::invalid_argument("Invalid prebiotic assembly duration");
+    for (int v:{y.prebiotic,y.transferToLife,y.membranes,y.oceanOxygen,y.nutrientCycles})
         if (v<0 || v>1) throw std::invalid_argument("Invalid origin switch");
-    if ((y.membranes || y.oceanOxygen || y.nutrientCycles || y.ventReservePermille || y.chemosynthesisPermille)
+    if ((y.prebiotic || y.membranes || y.oceanOxygen || y.nutrientCycles || y.ventReservePermille || y.chemosynthesisPermille)
         && (!y.biomass || !y.transitions))
         throw std::invalid_argument("Early ecosystem processes require biomass and transitions");
     const auto& g=x.geology;
@@ -317,6 +320,12 @@ EarthInputs complexEarth() {
     return x;
 }
 
+EarthInputs prebioticEarth() {
+    auto x=originsEarth();
+    x.history.prebiotic=1;
+    return x;
+}
+
 EarthInputs originsEarth() {
     auto x=carbonEarth();
     auto& y=x.history;
@@ -542,7 +551,7 @@ Entity foundEarth(World& world,const EarthInputs& input) {
         world.add<Geochemistry>(id,g);
         if (input.history.transitions) {
             auto& history=world.get<PlanetHistory>(id);
-            if (input.history.ventReservePermille || input.history.chemosynthesisPermille)
+            if (input.history.prebiotic || input.history.ventReservePermille || input.history.chemosynthesisPermille)
                 history.vents=startHydrothermal(box.hydrogen,input.history.ventReservePermille);
             if (input.history.nutrientCycles)
                 history.nutrients=startNutrientCycles(world.get<ElementCycle>(id));
@@ -635,19 +644,39 @@ void advanceEarth(World& world,Entity id) {
                               living,y.nutrientRecyclingPermille);
         nutrients=h->nutrients.limitationPermille;
     }
-    const bool hydro=y.ventReservePermille || y.chemosynthesisPermille;
+    const bool beforeLife=y.prebiotic && h->firstPopulation<0;
+    const bool hydro=y.prebiotic || y.ventReservePermille || y.chemosynthesisPermille;
     if (hydro) {
         const int transport=y.membranes &&
             h->membrane.sharesPpm!=std::array<int,3>{} ? h->membrane.transportPermille : 1000;
         advanceHydrothermal(h->vents,tick,h->interior.volcanismPermille,moisture,y.ventRatePermille,
                              y.chemosynthesisPermille,bioCount(bio,1),
                              std::min({transport,nutrients,y.assimilationPermille}));
+        if (beforeLife) h->vents.fixationPermille=y.abioticPermille*h->vents.activityPermille/1000;
     }
     advanceRedox(box,e.effects.lightPermille,moisture ? bio.photoActivity : 0,respiration,
                  tick,x.photoCapacity*nutrients/1000,wet ? x.chemicalCapacity : 0,detritus,
                  hydro ? h->vents.reserveMmol : 0,hydro ? h->vents.fixationPermille : 0,y.oceanOxygen);
     if (box.chemoFixed) first(h->firstDarkFixation,true,tick);
     int chemicalWork=box.anaerobicJ, aerobicWork=box.aerobicJ;
+    int founderLimit=-1;
+    if (y.prebiotic) {
+        auto& r=h->replicas;
+        h->transferredMmol=h->founderCarbonMmol=0;
+        h->precursorInput=beforeLife ? box.chemoFixed : 0;
+        h->assemblyActive=beforeLife && y.assemblyPermille &&
+            (r.firstAssembly<0 || tick-r.firstAssembly<y.assemblySteps);
+        advanceReplicators(r,tick,y.seed,h->precursorInput,chemicalWork,moisture,
+                           h->assemblyActive ? y.assemblyPermille : 0,y.copyingPermille,
+                           y.fidelityPermille,y.decayPermille,y.selectionPermille);
+        chemicalWork-=r.workSpentJ;
+        if (chemicalWork<0) throw std::logic_error("Prebiotic energy overdraft");
+        if (beforeLife) {
+            const bool inherited=r.noAssemblyStreak>=4 && r.depth>=3;
+            founderLimit=y.transferToLife && y.assimilationPermille && inherited ?
+                r.boundMmol/biomass_detail::quota : 0;
+        } else if (!h->crises.population) founderLimit=0;
+    }
     if (y.membranes) {
         auto& m=h->membrane;
         advanceMembranes(m,tick,h->crises.population,e.temperatureMilliK,
@@ -707,7 +736,7 @@ void advanceEarth(World& world,Entity id) {
         advanceRegionalLife(bio,env,tick,sites,y.migrationPermille,y.feedingPermille,
                             std::min(support,h->development.herbivorePermille),
                             std::min(support,h->development.predatorPermille),
-                            h->traits.defensePermille);
+                            h->traits.defensePermille,founderLimit);
         if (x.history.geneticIsolation) {
             std::array<int,64> count{},temperature{};
             for (int k=0;k<64;++k) {
@@ -728,7 +757,24 @@ void advanceEarth(World& world,Entity id) {
         const std::array<int,6> counts{bioCount(bio,0),bioCount(bio,1),bioCount(bio,2),bioCount(bio,3),
                                        bio.web.herbivores,bio.web.predators};
         auto& m=h->biomass;
-        advanceBiomass(m,tick,box.carbon,box.fixed+box.chemoFixed,box.oxidized,g.buriedCMmol,g.returnedCMmol,
+        int supply=box.fixed+box.chemoFixed;
+        if (beforeLife) {
+            auto& r=h->replicas;
+            if (counts[1]) {
+                if (founderLimit<=0) throw std::logic_error("Missing prebiotic founders");
+                h->firstPopulation=tick;
+                h->foundingRegion=bio.local.firstRegion;
+                h->foundingDepth=r.depth;
+                h->founderClasses=r.counts;
+                h->transferredMmol=r.boundMmol;
+                h->founderCarbonMmol=std::min(r.boundMmol,biomass_detail::quota*counts[1]);
+                m.livingMmol[1]+=h->founderCarbonMmol;
+                if (y.membranes) h->membrane.sharesPpm=biomass_detail::split<3>(1000000,r.counts);
+                retireReplicators(r);
+            }
+            supply=box.fixed+r.releasedMmol+h->transferredMmol-h->founderCarbonMmol;
+        }
+        advanceBiomass(m,tick,box.carbon-h->replicas.boundMmol,supply,box.oxidized,g.buriedCMmol,g.returnedCMmol,
                        counts,bio.web,y.assimilationPermille);
         // Mature phototrophs use their filled carbon quota. Unfilled
         // capacity can initiate fixation only in proportion to assimilation.
@@ -739,7 +785,7 @@ void advanceEarth(World& world,Entity id) {
         bio.photoActivity=std::min(bio.photoActivity,active/biomass_detail::quota);
         int living=0;
         for (int n:m.livingMmol) living+=n;
-        if (living+m.detritusMmol!=box.carbon) throw std::logic_error("Biomass partition imbalance");
+        if (living+m.detritusMmol+h->replicas.boundMmol!=box.carbon) throw std::logic_error("Biomass partition imbalance");
         if (y.respirationEvolution)
             advanceRespiration(h->breathing,tick,living ? counts[0]+counts[1] : 0,box.oxygenPpm,
                                pressurePa,m.detritusMmol,chemicalWork,aerobicWork,y.respirationVariationPermille);

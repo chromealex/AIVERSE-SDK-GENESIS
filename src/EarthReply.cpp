@@ -289,6 +289,38 @@ Value multicellObservation(const Multicellularity& v) {
     return row;
 }
 
+Value prebioticObservation(const PlanetHistory& h) {
+    auto row=Value::object();
+    const auto& v=h.replicas;
+    row.set("boundMmol",Value::number(v.boundMmol));
+    row.set("releasedMmol",Value::number(v.releasedMmol));
+    row.set("workSpentJ",Value::number(v.workSpentJ));
+    row.set("assembled",Value::number(v.assembled));
+    row.set("copied",Value::number(v.copied));
+    row.set("exact",Value::number(v.exact));
+    row.set("errors",Value::number(v.errors));
+    row.set("decayed",Value::number(v.decayed));
+    row.set("depth",Value::number(v.depth));
+    row.set("maxDepth",Value::number(v.maxDepth));
+    row.set("firstAssembly",Value::number(v.firstAssembly));
+    row.set("firstCopy",Value::number(v.firstCopy));
+    row.set("firstExact",Value::number(v.firstExact));
+    row.set("noAssemblyStreak",Value::number(v.noAssemblyStreak));
+    row.set("longestNoAssemblyStreak",Value::number(v.longestNoAssemblyStreak));
+    row.set("counts",array(v.counts));
+    row.set("classDepth",array(v.classDepth));
+    row.set("copiesByClass",array(v.copiesByClass));
+    row.set("inputMmol",Value::number(h.precursorInput));
+    row.set("founderClasses",array(h.founderClasses));
+    row.set("assemblyActive",Value::number(h.assemblyActive));
+    row.set("transferredMmol",Value::number(h.transferredMmol));
+    row.set("founderCarbonMmol",Value::number(h.founderCarbonMmol));
+    row.set("firstPopulation",Value::number(h.firstPopulation));
+    row.set("foundingDepth",Value::number(h.foundingDepth));
+    row.set("foundingRegion",Value::number(h.foundingRegion));
+    return row;
+}
+
 Value hydrothermalObservation(const Hydrothermal& v) {
     auto row=Value::object();
     row.set("initialReserveMmol",Value::number(v.initialReserveMmol));
@@ -630,9 +662,10 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon, Origins };
+enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon, Origins, Prebiotic };
 static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,ExperimentMode mode) {
-    const bool origins=mode==ExperimentMode::Origins;
+    const bool prebiotic=mode==ExperimentMode::Prebiotic;
+    const bool origins=prebiotic || mode==ExperimentMode::Origins;
     const bool carbon=origins || mode==ExperimentMode::Carbon;
     const bool complexity=carbon || mode==ExperimentMode::Complexity;
     const bool transitions=complexity || mode==ExperimentMode::Transitions;
@@ -642,7 +675,7 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
     geological|=evolving;
     int mapInterval=0;
-    auto x=origins ? originsEarth() : carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
+    auto x=prebiotic ? prebioticEarth() : origins ? originsEarth() : carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -731,6 +764,18 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
                        {"nutrientCycles",&y.nutrientCycles},
                        {"nutrientRecyclingPermille",&y.nutrientRecyclingPermille}});
     }
+    if (prebiotic) {
+        auto& y=x.history;
+        fields.insert({{"prebiotic",&y.prebiotic},
+                       {"abioticPermille",&y.abioticPermille},
+                       {"assemblyPermille",&y.assemblyPermille},
+                       {"copyingPermille",&y.copyingPermille},
+                       {"fidelityPermille",&y.fidelityPermille},
+                       {"decayPermille",&y.decayPermille},
+                       {"selectionPermille",&y.selectionPermille},
+                       {"assemblySteps",&y.assemblySteps},
+                       {"transferToLife",&y.transferToLife}});
+    }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
@@ -763,8 +808,8 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(origins ? 18 : carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(origins ? "earthOrigins" : carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(prebiotic ? 19 : origins ? 18 : carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(prebiotic ? "earthPrebiotic" : origins ? "earthOrigins" : carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
@@ -795,6 +840,11 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
                    h->development.firstOrgan==t || b.web.firstHerbivore==t || b.web.firstPredator==t;
         if (carbon && x.history.respirationEvolution) event|=h->breathing.firstAerobicWork==t;
         if (origins) event|=h->firstDarkFixation==t;
+        if (x.history.prebiotic) {
+            const auto& v=h->replicas;
+            event|=v.firstAssembly==t || v.firstCopy==t || v.firstExact==t || h->firstPopulation==t ||
+                   (v.firstAssembly>=0 && t==v.firstAssembly+x.history.assemblySteps);
+        }
         const bool includeMap=mapInterval && (t%mapInterval==0 || t==requested);
         if (includeMap || event || c.culture.improvement || t%interval==0 || t==requested) {
             auto row=observation(e,r,b,c);
@@ -844,7 +894,8 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
             }
             if (origins) {
                 const auto& y=x.history;
-                if (y.ventReservePermille || y.chemosynthesisPermille) {
+                if (y.prebiotic) row.set("prebiotic",prebioticObservation(*h));
+                if (y.prebiotic || y.ventReservePermille || y.chemosynthesisPermille) {
                     auto vent=hydrothermalObservation(h->vents);
                     vent.set("fixedMmol",Value::number(r.chemoFixed));
                     vent.set("fixationCarry",Value::number(r.fixationCarry));
@@ -886,6 +937,10 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
 
 std::string earthHistoryReply(const std::string& args) {
     return experimentReply(args,false,true,true,ExperimentMode::Calibrated);
+}
+
+std::string earthPrebioticReply(const std::string& args) {
+    return experimentReply(args,false,true,true,ExperimentMode::Prebiotic);
 }
 
 std::string earthOriginsReply(const std::string& args) {

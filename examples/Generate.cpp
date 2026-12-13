@@ -9,8 +9,9 @@ int main(int argc, char** argv) {
         const std::string flag=argv[2];
         if (flag!="--anatomy" && flag!="--grow" && flag!="--biosphere" &&
             flag!="--fauna" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution" &&
-            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins") return 2;
-        method=flag=="--earth-origins" ? "earthOrigins" :
+            flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins" && flag!="--earth-prebiotic") return 2;
+        method=flag=="--earth-prebiotic" ? "earthPrebiotic" :
+               flag=="--earth-origins" ? "earthOrigins" :
                flag=="--earth-carbon" ? "earthCarbon" :
                flag=="--earth-complexity" ? "earthComplexity" :
                flag=="--earth-transitions" ? "earthTransitions" :
