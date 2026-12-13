@@ -34,12 +34,14 @@ inline void retireReplicators(Replicators& s) {
     s.traces={};
 }
 
+namespace replicator_detail {
 // GPU-TWIN: exempt — bounded, single offline lottery over at most 128
 // abstract labels. It does not update Ecology, chemistry or spatial fields.
-inline void advanceReplicators(Replicators& s,int tick,int seed,int newCarbonMmol,int workJ,
-                               int waterPermille,int assemblyPermille,int copyingPermille,
-                               int fidelityPermille,int decayPermille,int selectionPermille=1000) {
-    if (tick<1 || tick>512 || s.tick!=tick-1 || seed<0 || workJ<0 || newCarbonMmol<0 ||
+inline void generation(Replicators& s,int tick,int seed,int newCarbonMmol,int workJ,
+                       int waterPermille,int assemblyPermille,int copyingPermille,
+                       int fidelityPermille,int decayPermille,int selectionPermille,
+                       int substep,int depthLimit) {
+    if (tick<1 || tick>512 || s.tick!=(substep ? tick : tick-1) || seed<0 || workJ<0 || newCarbonMmol<0 ||
         newCarbonMmol>std::numeric_limits<int>::max()-Replicators::limit ||
         s.boundMmol<0 || s.boundMmol>Replicators::limit)
         throw std::invalid_argument("Invalid replicator budget or tick");
@@ -59,7 +61,7 @@ inline void advanceReplicators(Replicators& s,int tick,int seed,int newCarbonMmo
     };
 
     // Independent streams by tick and purpose, distinct from other planetary draws.
-    const int stream=0x50000+tick*5;
+    const int stream=0x50000+(tick+512*substep)*5;
     Random losses(seed,stream), attempts(seed,stream+1), assembly(seed,stream+2);
     Random lottery(seed,stream+3), inheritance(seed,stream+4);
     constexpr int limit=Replicators::limit;
@@ -67,7 +69,7 @@ inline void advanceReplicators(Replicators& s,int tick,int seed,int newCarbonMmo
     int n=0;
     for (int i=0;i<s.boundMmol;++i) {
         const auto parent=s.traces[i];
-        if (parent.type<0 || parent.type>2 || parent.depth<0 || parent.depth>=tick)
+        if (parent.type<0 || parent.type>2 || parent.depth<0 || parent.depth>depthLimit)
             throw std::invalid_argument("Invalid replicator ancestry");
         // Fast, intermediate, persistent. At zero selection all classes
         // face identical odds. At decay 0 or 1000 the endpoints are exact.
@@ -84,7 +86,7 @@ inline void advanceReplicators(Replicators& s,int tick,int seed,int newCarbonMmo
     }
 
     // Potential spontaneous recruits have no parent. They enter the same
-    // shuffled queue as copies and cannot themselves reproduce this tick.
+    // shuffled queue as copies and cannot themselves reproduce this generation.
     const int trials=std::min({newCarbonMmol,workJ/400,limit-next.boundMmol});
     for (int i=0;i<trials;++i)
         if (int(assembly.below(1000000))<waterPermille*assemblyPermille) candidates[n++]=-1;
@@ -121,6 +123,16 @@ inline void advanceReplicators(Replicators& s,int tick,int seed,int newCarbonMmo
     next.noAssemblyStreak=!assemblyPermille && next.exact ? s.noAssemblyStreak+1 : 0;
     next.longestNoAssemblyStreak=std::max(s.longestNoAssemblyStreak,next.noAssemblyStreak);
     s=next;
+}
+
+} // namespace replicator_detail
+
+inline void advanceReplicators(Replicators& s,int tick,int seed,int newCarbonMmol,int workJ,
+                               int waterPermille,int assemblyPermille,int copyingPermille,
+                               int fidelityPermille,int decayPermille,int selectionPermille=1000) {
+    replicator_detail::generation(s,tick,seed,newCarbonMmol,workJ,waterPermille,assemblyPermille,
+                                  copyingPermille,fidelityPermille,decayPermille,selectionPermille,0,
+                                  tick>0 ? tick-1 : 0);
 }
 
 } // namespace aiverse::genesis

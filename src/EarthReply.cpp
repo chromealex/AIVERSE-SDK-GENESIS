@@ -289,6 +289,55 @@ Value multicellObservation(const Multicellularity& v) {
     return row;
 }
 
+Value processesObservation(const EarthProcesses& p,bool includeMap) {
+    auto row=Value::object();
+    row.set("tick",Value::number(p.tick));
+    row.set("source",Value::number(p.source));
+    row.set("chemicalTicks",Value::number(p.chemicalTicks));
+    row.set("copyTicks",Value::number(p.copyTicks));
+    row.set("usableJ",Value::number(p.usableJ));
+    row.set("unavailableJ",Value::number(p.unavailableJ));
+    row.set("wetSites",Value::number(p.wetSites));
+    row.set("validSites",Value::number(p.validSites));
+    row.set("freeMmol",Value::number(p.freeMmol));
+    row.set("bicarbonateMmol",Value::number(p.bicarbonateMmol));
+    row.set("carbonateMmol",Value::number(p.carbonateMmol));
+    row.set("unresolvedMmol",Value::number(p.unresolvedMmol));
+    row.set("localWater",Value::number(p.localWater));
+    row.set("sourceTemperature",Value::number(p.sourceTemperature));
+    row.set("sourceInputMmol",Value::number(p.source ? p.fixedC[p.source-1] : 0));
+    row.set("sourceWorkJ",Value::number(p.source ? p.workJ[p.source-1] : 0));
+    auto solution=Value::object();
+    solution.set("valid",Value::number(p.sourceSolution.valid));
+    solution.set("phMilli",Value::number(p.sourceSolution.phMilli));
+    solution.set("co2Mmol",Value::number(p.sourceSolution.co2Mmol));
+    solution.set("bicarbonateMmol",Value::number(p.sourceSolution.bicarbonateMmol));
+    solution.set("carbonateMmol",Value::number(p.sourceSolution.carbonateMmol));
+    solution.set("residualNano",Value::number(p.sourceSolution.residualNano));
+    row.set("solution",std::move(solution));
+    auto energy=Value::object();
+    energy.set("valid",Value::number(p.sourceWork.valid));
+    energy.set("carbonJ",Value::number(p.sourceWork.carbonJ));
+    energy.set("methaneJ",Value::number(p.sourceWork.methaneJ));
+    energy.set("carbonDeltaMilliJ",Value::number(p.sourceWork.carbonDeltaMilliJ));
+    energy.set("methaneDeltaMilliJ",Value::number(p.sourceWork.methaneDeltaMilliJ));
+    row.set("energy",std::move(energy));
+    if (includeMap) {
+        row.set("openingC",array(p.openingC));
+        row.set("openingH2",array(p.openingH2));
+        row.set("remainingC",array(p.remainingC));
+        row.set("remainingH2",array(p.remainingH2));
+        row.set("phMilli",array(p.phMilli));
+        row.set("freeC",array(p.freeC));
+        row.set("fixedC",array(p.fixedC));
+        row.set("methaneC",array(p.methaneC));
+        row.set("workJ",array(p.workJ));
+        row.set("capacity",array(p.capacity));
+        row.set("valid",array(p.valid));
+    }
+    return row;
+}
+
 Value prebioticObservation(const PlanetHistory& h) {
     auto row=Value::object();
     const auto& v=h.replicas;
@@ -662,9 +711,10 @@ Value observation(const EarthExperiment& e,const Redox& r,const Biochemistry& b,
 }
 } // namespace
 
-enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon, Origins, Prebiotic };
+enum class ExperimentMode { Standard, Calibrated, Coupled, Circulation, Transitions, Complexity, Carbon, Origins, Prebiotic, Processes };
 static std::string experimentReply(const std::string& args,bool table,bool geological,bool evolving,ExperimentMode mode) {
-    const bool prebiotic=mode==ExperimentMode::Prebiotic;
+    const bool processes=mode==ExperimentMode::Processes;
+    const bool prebiotic=processes || mode==ExperimentMode::Prebiotic;
     const bool origins=prebiotic || mode==ExperimentMode::Origins;
     const bool carbon=origins || mode==ExperimentMode::Carbon;
     const bool complexity=carbon || mode==ExperimentMode::Complexity;
@@ -675,7 +725,7 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     if (evolving && table) throw std::invalid_argument("Planetary history requires a time series");
     geological|=evolving;
     int mapInterval=0;
-    auto x=prebiotic ? prebioticEarth() : origins ? originsEarth() : carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
+    auto x=processes ? processesEarth() : prebiotic ? prebioticEarth() : origins ? originsEarth() : carbon ? carbonEarth() : complexity ? complexEarth() : transitions ? transitionEarth() : circulation ? circulatingEarth() : coupled ? coupledEarth() : earth ? calibratedEarth() : evolving ? evolvingEarth() : geological ? geologicalEarth() : EarthInputs{};
     int requested=maxGenerations,interval=16,alternatives=0;
     std::map<std::string,int*> fields{
         {"generations",&requested},{"interval",&interval},{"alternatives",&alternatives},
@@ -776,6 +826,20 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
                        {"assemblySteps",&y.assemblySteps},
                        {"transferToLife",&y.transferToLife}});
     }
+    if (processes) {
+        auto& y=x.history.process;
+        fields.insert({{"processes",&y.processes},
+                       {"chemistrySteps",&y.chemistrySteps},
+                       {"copySteps",&y.copySteps},
+                       {"sourceRegion",&y.sourceRegion},
+                       {"outletPermille",&y.outletPermille},
+                       {"resourceMixPermille",&y.resourceMixPermille},
+                       {"conversionPermille",&y.conversionPermille},
+                       {"solutionVolumeL",&y.solutionVolumeL},
+                       {"alkalinityMicroEqL",&y.alkalinityMicroEqL},
+                       {"carbonateEnabled",&y.carbonateEnabled},
+                       {"workLimitEnabled",&y.workLimitEnabled}});
+    }
     Value object;
     if (args.size()>8192 || !plugins::json::parse(args,object) || !object.isObject())
         throw std::invalid_argument("Expected a JSON object up to 8192 bytes");
@@ -808,8 +872,8 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
     auto result=Value::object(),settings=Value::object();
     for (auto& [key,p]:fields) settings.set(key,Value::number(*p));
     if (geo.pulseCount) settings.set("pulses",object["pulses"]);
-    result.set("schema",Value::number(prebiotic ? 19 : origins ? 18 : carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
-          .set("experiment",Value::string(prebiotic ? "earthPrebiotic" : origins ? "earthOrigins" : carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
+    result.set("schema",Value::number(processes ? 20 : prebiotic ? 19 : origins ? 18 : carbon ? 17 : complexity ? 16 : transitions ? 15 : circulation ? 14 : coupled ? 13 : earth ? 12 : evolving ? 11 : geological ? 10 : 9)).set("settings",std::move(settings))
+          .set("experiment",Value::string(processes ? "earthProcesses" : prebiotic ? "earthPrebiotic" : origins ? "earthOrigins" : carbon ? "earthCarbon" : complexity ? "earthComplexity" : transitions ? "earthTransitions" : circulation ? "earthCirculation" : coupled ? "earthSystem" : earth ? "earthHistory" : evolving ? "planetHistory" : table ? "elements" : geological ? "geochemistry" : "intelligence"))
           .set("solventMmol",array(e.partition.solventMmol));
     if (!geological) result.set("elements",inventoryReport(e,table));
     if (table) {
@@ -894,6 +958,7 @@ static std::string experimentReply(const std::string& args,bool table,bool geolo
             }
             if (origins) {
                 const auto& y=x.history;
+                if (y.process.processes) row.set("processes",processesObservation(h->processes,includeMap));
                 if (y.prebiotic) row.set("prebiotic",prebioticObservation(*h));
                 if (y.prebiotic || y.ventReservePermille || y.chemosynthesisPermille) {
                     auto vent=hydrothermalObservation(h->vents);
@@ -937,6 +1002,10 @@ std::string intelligenceReply(const std::string& args,bool table,bool geological
 
 std::string earthHistoryReply(const std::string& args) {
     return experimentReply(args,false,true,true,ExperimentMode::Calibrated);
+}
+
+std::string earthProcessesReply(const std::string& args) {
+    return experimentReply(args,false,true,true,ExperimentMode::Processes);
 }
 
 std::string earthPrebioticReply(const std::string& args) {

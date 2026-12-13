@@ -25,6 +25,7 @@ struct HabitatBand {
     std::uint64_t mask=0;
     int area=0, sunPermille=1000;
     Triplet liquid{};
+    int chemicalPermille=-1;
     int phosphorusPermille=-1; // -1 uses the global box
 };
 struct Habitats {

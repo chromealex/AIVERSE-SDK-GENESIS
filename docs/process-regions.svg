@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="874" viewBox="0 0 1440 874" role="img" aria-labelledby="title description">
+<title id="title">Судьба популяции в 64 опытах с разными источниками</title>
+<desc id="description">Цвет каждого прямоугольника показывает исход отдельного прогона. Слева север, справа юг. Ниже приведены результаты парных контролей.</desc>
+<rect width="1440" height="874" fill="#f6f7f3"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="55" y="53" text-anchor="start" font-size="19" font-weight="700" fill="#006e60">AIVERSE    /    GENESIS</text>
+<text x="1385" y="53" text-anchor="end" font-size="19" font-weight="700" fill="#006e60">Схема 20    ·    512 шагов</text>
+<text x="55" y="114" text-anchor="start" font-size="46" font-weight="700" fill="#15343e">Где сохраняется популяция</text>
+<text x="55" y="157" text-anchor="start" font-size="20" font-weight="400" fill="#15343e">Каждая ячейка — отдельный опыт. Меняется только район источника. Индекс подвижности коры 1000, seed 42.</text>
+<rect x="56" y="197" width="26" height="26" rx="4" fill="#d5deda"/>
+<text x="95" y="219" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">Нет сборки   ·   2</text>
+<rect x="386" y="197" width="26" height="26" rx="4" fill="#cedeef"/>
+<text x="425" y="219" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">Только копии   ·   38</text>
+<rect x="716" y="197" width="26" height="26" rx="4" fill="#a94e32"/>
+<text x="755" y="219" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">Вымирание   ·   6</text>
+<rect x="1046" y="197" width="26" height="26" rx="4" fill="#006e60"/>
+<text x="1085" y="219" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">Выживание   ·   18</text>
+<text x="168" y="275" text-anchor="start" font-size="18" font-weight="400" fill="#15343e">Север</text>
+<text x="776" y="275" text-anchor="middle" font-size="18" font-weight="400" fill="#15343e">Экватор</text>
+<text x="1384" y="275" text-anchor="end" font-size="18" font-weight="400" fill="#15343e">Юг</text>
+<text x="55" y="333" text-anchor="start" font-size="23" font-weight="700" fill="#15343e">Суша</text>
+<rect x="168" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="185.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">1</text>
+<rect x="206" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="223.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">2</text>
+<rect x="244" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="261.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">3</text>
+<rect x="282" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="299.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">4</text>
+<rect x="320" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="337.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">5</text>
+<rect x="358" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="375.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">6</text>
+<rect x="396" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="413.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">7</text>
+<rect x="434" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="451.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">8</text>
+<rect x="472" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="489.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">9</text>
+<rect x="510" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="527.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">10</text>
+<rect x="548" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="565.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">11</text>
+<rect x="586" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="603.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">12</text>
+<rect x="624" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="641.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">13</text>
+<rect x="662" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="679.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">14</text>
+<rect x="700" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="717.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">15</text>
+<rect x="738" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="755.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">16</text>
+<rect x="776" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="793.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">17</text>
+<rect x="814" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="831.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">18</text>
+<rect x="852" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="869.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">19</text>
+<rect x="890" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="907.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">20</text>
+<rect x="928" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="945.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">21</text>
+<rect x="966" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="983.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">22</text>
+<rect x="1004" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1021.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">23</text>
+<rect x="1042" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1059.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">24</text>
+<rect x="1080" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1097.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">25</text>
+<rect x="1118" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1135.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">26</text>
+<rect x="1156" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1173.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">27</text>
+<rect x="1194" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1211.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">28</text>
+<rect x="1232" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1249.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">29</text>
+<rect x="1270" y="294" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1287.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">30</text>
+<rect x="1308" y="294" width="35" height="62" rx="4" fill="#d5deda"/>
+<text x="1325.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">31</text>
+<rect x="1346" y="294" width="35" height="62" rx="4" fill="#d5deda"/>
+<text x="1363.5" y="332" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">32</text>
+<text x="55" y="409" text-anchor="start" font-size="23" font-weight="700" fill="#15343e">Океан</text>
+<rect x="168" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="185.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">33</text>
+<rect x="206" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="223.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">34</text>
+<rect x="244" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="261.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">35</text>
+<rect x="282" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="299.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">36</text>
+<rect x="320" y="370" width="35" height="62" rx="4" fill="#a94e32"/>
+<text x="337.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">37</text>
+<rect x="358" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="375.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">38</text>
+<rect x="396" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="413.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">39</text>
+<rect x="434" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="451.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">40</text>
+<rect x="472" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="489.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">41</text>
+<rect x="510" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="527.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">42</text>
+<rect x="548" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="565.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">43</text>
+<rect x="586" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="603.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">44</text>
+<rect x="624" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="641.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">45</text>
+<rect x="662" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="679.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">46</text>
+<rect x="700" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="717.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">47</text>
+<rect x="738" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="755.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">48</text>
+<rect x="776" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="793.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">49</text>
+<rect x="814" y="370" width="35" height="62" rx="4" fill="#a94e32"/>
+<text x="831.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">50</text>
+<rect x="852" y="370" width="35" height="62" rx="4" fill="#a94e32"/>
+<text x="869.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">51</text>
+<rect x="890" y="370" width="35" height="62" rx="4" fill="#a94e32"/>
+<text x="907.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">52</text>
+<rect x="928" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="945.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">53</text>
+<rect x="966" y="370" width="35" height="62" rx="4" fill="#a94e32"/>
+<text x="983.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">54</text>
+<rect x="1004" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="1021.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">55</text>
+<rect x="1042" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="1059.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">56</text>
+<rect x="1080" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="1097.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">57</text>
+<rect x="1118" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="1135.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">58</text>
+<rect x="1156" y="370" width="35" height="62" rx="4" fill="#006e60"/>
+<text x="1173.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">59</text>
+<rect x="1194" y="370" width="35" height="62" rx="4" fill="#a94e32"/>
+<text x="1211.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">60</text>
+<rect x="1232" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1249.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">61</text>
+<rect x="1270" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1287.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">62</text>
+<rect x="1308" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1325.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">63</text>
+<rect x="1346" y="370" width="35" height="62" rx="4" fill="#cedeef"/>
+<text x="1363.5" y="408" text-anchor="middle" font-size="18" font-weight="700" fill="#15343e">64</text>
+<path d="M55 479H1385" stroke="#a8bfbb"/>
+<text x="55" y="539" text-anchor="start" font-size="30" font-weight="700" fill="#15343e">Два района при одинаковых начальных условиях</text>
+<text x="55" y="578" text-anchor="start" font-size="20" font-weight="400" fill="#15343e">В каждом сравнении девять парных запусков. Показано число опытов с выжившей популяцией.</text>
+<text x="56" y="638" text-anchor="start" font-size="23" font-weight="700" fill="#15343e">Океанический район 47</text>
+<text x="56" y="690" text-anchor="start" font-size="19" font-weight="400" fill="#15343e">Подвижность 500</text>
+<rect x="270" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="303" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="336" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="369" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="402" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="435" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="468" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="501" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="534" y="668" width="27" height="27" rx="5" fill="#006e60"/>
+<text x="592" y="690" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">9 из 9</text>
+<text x="56" y="745" text-anchor="start" font-size="19" font-weight="400" fill="#15343e">Подвижность 1000</text>
+<rect x="270" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="303" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="336" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="369" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="402" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="435" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="468" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="501" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<rect x="534" y="723" width="27" height="27" rx="5" fill="#006e60"/>
+<text x="592" y="745" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">9 из 9</text>
+<text x="736" y="638" text-anchor="start" font-size="23" font-weight="700" fill="#15343e">Океанический район 63</text>
+<text x="736" y="690" text-anchor="start" font-size="19" font-weight="400" fill="#15343e">Подвижность 500</text>
+<rect x="950" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="983" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1016" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1049" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1082" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1115" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1148" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1181" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1214" y="668" width="27" height="27" rx="5" fill="#cedeef"/>
+<text x="1272" y="690" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">0 из 9</text>
+<text x="736" y="745" text-anchor="start" font-size="19" font-weight="400" fill="#15343e">Подвижность 1000</text>
+<rect x="950" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="983" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1016" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1049" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1082" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1115" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1148" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1181" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<rect x="1214" y="723" width="27" height="27" rx="5" fill="#cedeef"/>
+<text x="1272" y="745" text-anchor="start" font-size="21" font-weight="700" fill="#15343e">0 из 9</text>
+<text x="55" y="816" text-anchor="start" font-size="19" font-weight="400" fill="#15343e">Успех означает ненулевую численность на последнем шаге. Перенос источника меняет местный доступ к ресурсам.</text>
+<text x="55" y="848" text-anchor="start" font-size="19" font-weight="400" fill="#15343e">Районы — широтные полосы модели. Их номера не обозначают реальные географические объекты.</text>
+</g>
+</svg>
