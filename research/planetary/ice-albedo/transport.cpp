@@ -1,4 +1,4 @@
-#include "planetary/ZonalHeat.h"
+#include "ZonalHeat.h"
 #include <algorithm>
 #include <iomanip>
 #include <iostream>

@@ -1,0 +1,12 @@
+{
+  "casts": 94,
+  "counts": {
+    "domain": 0,
+    "missing": 0,
+    "qc": 1644,
+    "selected": 1087
+  },
+  "projection_sha256": "074392f63e1505bbbc85378c0e01ab984a71090da7259d2b15d2b5e6d912d3e1",
+  "stations": 94,
+  "total": 2731
+}

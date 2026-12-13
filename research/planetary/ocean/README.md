@@ -78,7 +78,7 @@ albedo, gas exchange, forcing and habitat history.
 
 ## Reference calculations and uncertainties
 
-[Seawater.h](../../../src/planetary/ocean/Seawater.h) exposes scalar
+[Seawater.h](../../../src/Seawater.h) exposes scalar
 calculations. Input SP is dimensionless PSS-78. Sea pressure p is in dbar
 relative to 101325 Pa, 1 dbar = 10000 Pa. Numerical digits in CSVs are for
 regression checks. Published aggregate errors apply to an equation as a

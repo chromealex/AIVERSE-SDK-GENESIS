@@ -1,7 +1,7 @@
 // Replay the local update, excluding transport. Compile all three SDK headers together.
 #include "src/biosphere/Behavior.h"
 #include "src/biosphere/Traits.h"
-#include "src/biosphere/Refugia.h"
+#include "src/Refugia.h"
 #include "aiverselib/mechanics/Ecology.h"
 #include <iostream>
 #include <sstream>

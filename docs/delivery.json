@@ -520,12 +520,28 @@
     ]
   },
   "climateChemistry": {
-    "status": "in-progress",
+    "status": "prototype",
     "acceptance": [
       "Compare dry partial pressures and bounded CO2 forcing",
       "Evaluate marine alkalinity with separate observations",
       "Match the 32-band orbital reference and audit liquid refugia",
       "Retain schema 21 replay in both numeric modes"
+    ],
+    "evidence": [
+      "docs/earth-season.md",
+      "research/planetary/HANDOFF.md",
+      "research/biosphere/HANDOFF.md",
+      "research/alkalinity/check.py",
+      "research/season/check.sh",
+      "research/column/check.cpp",
+      "tests/Science.inc",
+      "examples/science.py",
+      "data/a16n.csv",
+      "docs/a16n-errors.csv",
+      "docs/seasonal-comparison.csv",
+      "tests/check_a16n.py",
+      "research/blind-validation/README.md",
+      "research/blind-validation/test_protocol.py"
     ]
   }
 }

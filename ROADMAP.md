@@ -95,4 +95,6 @@
 
 45. **Physical controls before fitting.** Relate atmospheric inventories to partial pressure, compare radiative fluxes under matched boundary conditions and establish an independent cruise for evaluation of expanded ocean alkalinity.
 
-46. **Independent scientific diagnostics.** Integrate coordinator controls. Examine dry atmospheric partial pressures and bounded greenhouse forcing, extended marine alkalinity on a separate cruise, seasonal insolation and liquid refugia without changing legacy evolution.
+46. **Independent scientific diagnostics.** Integrate coordinator controls. Examine dry atmospheric partial pressures and bounded greenhouse forcing, extended marine alkalinity on a separate cruise, seasonal insolation and liquid refugia without changing legacy evolution. [Schema 22](docs/earth-season.md) adds explicit column, seasonal and seawater diagnostics. The Atlantic comparison covers 1,565 independent bottle samples. Planetary and biosphere coordinator audits are included.
+
+47. **Boundary conditions and coupled time scales.** Validate CO₂ forcing against independent radiation data and the seasonal model against observed temperatures. Define reference area, atmospheric composition, pressure and thermal substeps before coupling seasonal diagnostics to long-term evolution.
