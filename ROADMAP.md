@@ -28,3 +28,7 @@
 11. **Consumer physiology.** Couple inherited internal functions and movement costs to survival, selection and the community food stocks. Compare all six worlds with each mechanism disabled separately.
 
 12. **Real planetary data.** Compare physical conditions across documented planets and use compatible data for controlled experiments with explicit limits.
+
+13. **Coevolution.** Test an initially lifeless environment with changing resources, alternative modes of life and oxygen accounting. See the [experiment and controls](docs/coevolution.md).
+
+14. **Scientific calibration.** Compare against independent profiles, distinguish water activity from bulk abundance, and track redox energy and elemental stocks with explicit units.

@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Evolução conjunta do planeta e da vida · início sem O₂](docs/coevolution.md)**
+
 **[Catálogo de planetas e camadas atmosféricas](docs/planets.md)** · **[Órgãos internos e gasto de energia](docs/physiology.md)**
 
 **[Evolução dos planos corporais](docs/origins.md)** · **[Uma população inicial em seis planetas](docs/biosphere.md)** · **[Controle com ancestral comum](docs/fauna.md)**

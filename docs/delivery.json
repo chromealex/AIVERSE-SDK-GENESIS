@@ -113,5 +113,25 @@
       "Separate unknowns, estimates and simulation assumptions",
       "Run quantitative comparisons using measured inputs and explicitly report unsupported parameters"
     ]
+  },
+  "coevolution": {
+    "status": "prototype",
+    "acceptance": [
+      "Begin without any living populations and permit a permanently empty system",
+      "Track transitions to independent forms and irreversible extinction",
+      "Advance the planet and its inhabitants in one ECS history with auditable oxygen sources and sinks",
+      "Compare hypotheses on the six original worlds, planetary catalog and atmospheric layers"
+    ],
+    "evidence": [
+      "tests/Coevolution.inc",
+      "tests/PlanetCycle.inc",
+      "tests/Emergence.inc",
+      "tests/Alternatives.inc",
+      "tests/check_coevolution.py",
+      "docs/coevolution.csv",
+      "docs/coevolution.md",
+      "examples/validate_jupiter.py",
+      "docs/layers.md"
+    ]
   }
 }

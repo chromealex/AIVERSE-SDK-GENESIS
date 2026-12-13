@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[Gemeinsame Entwicklung von Planet und Leben · Start ohne O₂](docs/coevolution.md)**
+
 **[Planetenkatalog und Atmosphärenschichten](docs/planets.md)** · **[Innere Organe und Energieverbrauch](docs/physiology.md)**
 
 **[Entwicklung verschiedener Körperformen](docs/origins.md)** · **[Sechs Planeten, eine Ausgangspopulation](docs/biosphere.md)** · **[Kontrollversuch mit einem gemeinsamen Vorfahren](docs/fauna.md)**

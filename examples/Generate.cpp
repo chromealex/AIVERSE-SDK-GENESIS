@@ -8,7 +8,7 @@ int main(int argc, char** argv) {
     if (argc==3) {
         const std::string flag=argv[2];
         if (flag!="--anatomy" && flag!="--grow" && flag!="--biosphere" &&
-            flag!="--fauna" && flag!="--origins" && flag!="--physiology") return 2;
+            flag!="--fauna" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution") return 2;
         method=flag.substr(2);
     }
     namespace plugins=aiverse::plugins;

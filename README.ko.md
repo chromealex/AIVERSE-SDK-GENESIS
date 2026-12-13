@@ -7,6 +7,8 @@
 
 # AIVERSE GENESIS SDK
 
+**[행성과 생명의 공진화 · 초기 O₂ 없음](docs/coevolution.md)**
+
 **[행성 목록과 대기층](docs/planets.md)** · **[내부 기관과 에너지 소비](docs/physiology.md)**
 
 **[몸 구조의 진화](docs/origins.md)** · **[같은 초기 개체군을 여섯 행성에서 비교](docs/biosphere.md)** · **[공통 조상 대조 실험](docs/fauna.md)**
