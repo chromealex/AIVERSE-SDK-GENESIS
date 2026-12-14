@@ -138,9 +138,16 @@ target_compile_definitions(genesis_studio PRIVATE AIVERSE_NUMERIC_FLOAT=0)
 target_include_directories(genesis_studio PRIVATE src)
 target_include_directories(genesis_studio SYSTEM PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
 set_target_properties(genesis_studio PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+find_package(Threads REQUIRED)
+target_link_libraries(genesis_studio PRIVATE Threads::Threads)  # draft form meshes run on a worker
+# Line-oriented host for the module ({"op","params"} in, reply out): the panel harness
+# (tests/studio_panel.mjs) drives the real module through it.
+add_executable(studio_host tests/StudioHost.cpp)
+target_link_libraries(studio_host PRIVATE host0 ${CMAKE_DL_LIBS})
 add_executable(studio_check tests/Studio.cpp)
 target_link_libraries(studio_check PRIVATE host0 ${CMAKE_DL_LIBS})
 add_dependencies(studio_check genesis_studio)
+add_dependencies(studio_host genesis_studio)
 add_test(NAME studio_plugin COMMAND studio_check "$<TARGET_FILE:genesis_studio>")
 if(APPLE)
   set(studio_os darwin)
@@ -164,7 +171,7 @@ add_custom_target(package_studio
   COMMAND ${CMAKE_COMMAND} "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/studio/plugin.json"
     "-DMODULE=$<TARGET_FILE:genesis_studio>" "-DTARGET=${studio_target}" "-DOUT=${studio_stage}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/studio/package.cmake"
-  DEPENDS genesis_studio studio/plugin.json studio/package.cmake VERBATIM)
+  DEPENDS genesis_studio studio/plugin.json studio/package.cmake studio/panel/main.js studio/panel/main.css VERBATIM)
 add_dependencies(studio_check package_studio)
 # The staged package passes the engine Plugin Manager's manifest rules and digests.
 add_test(NAME studio_package COMMAND "${Python3_EXECUTABLE}" -B

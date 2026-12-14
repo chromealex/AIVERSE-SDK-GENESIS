@@ -1,6 +1,6 @@
 ---
 name: genesis-world
-description: Turn a designer's brief for planet fauna and flora into a GENESIS world request (genesis_world), report what was and was not met, and bake the creatures to GLB.
+description: Turn a designer's brief for planet fauna and flora into a GENESIS world request (genesis_world), report what was and was not met, populate a map from a text description (genesis_populate), and bake the creatures to GLB.
 ---
 
 # GENESIS world: creatures for one planet
@@ -14,6 +14,14 @@ operations appear among the `aiverse` MCP tools:
 | --- | --- |
 | `genesis_world_options` | No parameters. Presets, styles, roles, scary levels, planet parameter ranges, request limits. Call it once when unsure of a value. |
 | `genesis_world` | Run the world. Parameters are the world request below; `summary: true` drops each creature's large `recipe`. |
+| `genesis_populate` | The same request plus `areaM`, `maxAgents`, `maxPlants`, `save`, `name`: who lives on a square map area, how many, in which groups and where. Writes `genesis/<name>.population.json` into the project. |
+| `genesis_form_mesh` | `{vector}` from `bodyPlans[i].vector`: a draft 3D mesh of one body plan. Built in the background (2-9 s); the first call answers `pending`, call again (or pass `wait`) for `ready`. Preview only. |
+
+The designer also has the **Planet** window (Window → Plugins → GENESIS → Planet):
+sliders for the planet's numbers, the five animal plans and four plant layers
+redrawn on every change with what changed, a draft 3D view of the selected
+animal and a **Populate map** button that calls `genesis_populate`. When the
+user wants to explore by hand, point them to it.
 
 If neither operation is listed, the plugin is not installed or failed to load:
 tell the user to install GENESIS from Plugin Manager and restart Studio. Do not
@@ -112,6 +120,43 @@ baking, and do not paste them into the conversation.
   they matter to the brief.
 
 Keep the report short: one line per species, then unmet requests and warnings.
+
+## Populate a world from a description
+
+When the user describes a world and asks to fill it with life ("заселить мир",
+"populate this map", "a cold swampy planet with big slow herbivores"):
+
+1. Map the description to a world request with the rules above (planet words
+   to preset and keys, creatures to `creatures`, mood and tone to `scary` and
+   `style`). Keep what the description does not say at the preset's values.
+2. Call `genesis_world` with `summary: true`. Report the status and the five
+   body plans in one line each (`bodyPlans[].description`, legs, size), plus
+   unmet requests and warnings as above. If the status is not `living`, say
+   that animals die out on this planet and offer the planet keys that would
+   keep them (milder temperature, more rain, less radiation), then stop unless
+   the user wants a plants-only world.
+3. Call `genesis_populate` with the same request plus `areaM` (the map's side
+   in metres if known, else 500), and `name` (a short slug of the world, a-z,
+   0-9, -). It returns `animals[]` and `plants[]` with `count` (estimate for the
+   area), `spawn` (what to place), `groupSize` and `groups[{count, centerM
+   [x, z], radiusM}]`; water is a band along +X starting at `area.shoreXM`.
+4. Report: per niche and layer `spawn` of `~count`, the saved file
+   `genesis/<name>.population.json`, and that densities are a designer
+   heuristic (body mass and plant cover), not a simulation.
+5. Place, only if asked and only with tools the project has: in a map project
+   whose rules have entity types for these creatures (`rules_list`), one
+   `entity_place {type, x, z, count, spread: radiusM}` per group. Otherwise
+   offer to bake GLBs (below) and leave placement to the game, which reads the
+   population file. Never invent entity types or assets.
+
+Example: «холодная болотистая планета, крупные медлительные травоядные, хищники
+не страшные, карта 1 км» →
+
+```json
+{"preset":"earth","temperatureC":2,"rainMm":2400,"oceanPermille":400,
+ "creatures":[{"role":"grazer","minSizeMm":1500},{"role":"predator","scary":"low"}],
+ "areaM":1000,"name":"cold-swamp"}
+```
 
 ## Bake GLBs
 
