@@ -147,3 +147,17 @@ both readers. Never repeat an exposed form for the same blind reviewer.
 A substantial geometry change after exposure requires a new human reviewer.
 No keys until both ballots are fixed. A failed gate keeps the session closed.
 Keep labeled comparisons private until both ballots close.
+
+## R4 · separate adaptive implicit surface experiment · 2026-12-14
+
+The preregistered algorithm, owner APIs, compute order, limits and
+negative controls are in research/ms10q-r4-c23/PROTOCOL.md. Before real
+evaluation pin the modules separately in that directory's FREEZE.md.
+Use a metre-valued elliptic sweep field with hard union, a bounded
+dyadic octree with local resolution at most a quarter of the smallest
+overlapping semiaxis and adaptive dual surface nets. Treat a signed
+proxy as approximate until tested. No uniform finest grid, open
+transition seams, automatic inflation, replacement meshes or retries.
+An unresolvable feature is a failure. No gate change. Preserve R2,
+all E2 plans and S1.1. GPU-TWIN: exempt — offline asset preparation,
+no simulation state. C17 owns native and full package validation.
