@@ -170,3 +170,13 @@ binding API, search order, schedule and acceptance. Preserve R4 control
 at most 4096 per owner query and eight dyadic subdivisions. Require a
 strict common interior witness, no bridge, no tolerance change. Unknown
 still rejects. Exact isolated overlay frozen separately before real trials.
+
+## R4.2 · stage 1 · certified contact decisions
+
+Binding API and acceptance in research/ms10q-r42-c23/PROTOCOL.md.
+Only certified strict overlap admits generation. Gap needs a complete
+strict exclusion, tangency an exact boundary proof without common
+interior. Equality alone remains unknown. After R4.1 search use FIFO
+longest-axis bisection, ties x then y then z, lower child first, at most
+16384 processed boxes per query and depth 48. No geometric changes.
+Freeze separately before real measurement.
