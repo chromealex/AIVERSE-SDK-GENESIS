@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 import schedule41
+import independent25
 from morphospace.q1 import digest
 from morphospace.r4 import field, union
 from certificates import need,validate
@@ -23,9 +24,13 @@ def assess(plan,baseline):
         margin=validate(field,prim,owners,record)
         expected=replay(field,schedule41,prim,owners)
         match(record,expected)
+        try:
+            independent=independent25.verify(prim,owners,record,field.distance)
+        except ValueError:
+            independent=False
         witness=digest([record[k] for k in ("indices","point","values")])
         ledger.append(dict(edge=old["edge"],kind=record["kind"],proof=record["proof"],
-                           margin=margin,witness=witness,verified=True))
+                           margin=margin,witness=witness,verified=True,independent=independent))
     need(digest(prim)==before and digest(plan)==baseline["result"]["plan"],"mutation")
     return ledger
 
@@ -38,6 +43,8 @@ def run(mode,control):
     need(sum(map(len,ledgers))==109,"edge count")
     cases=[]
     for (job,_),links in zip(inputs,ledgers,strict=True):
+        if any(not link["independent"] for link in links):
+            raise ValueError("unverified mathematical evidence")
         row=check(job)
         need(row.pop("mode")==mode,"mode")
         if any(link["kind"]!="overlap" for link in links):
