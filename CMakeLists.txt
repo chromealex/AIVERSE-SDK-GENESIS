@@ -66,7 +66,9 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Evolution.h Biome.h PlantLife.h History.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h History.h)
+# Biome ties, sea depths and microfauna (ROADMAP 2d).
+list(APPEND files Symbiosis.h Depths.h Microfauna.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -108,6 +110,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(biomes${mode} tests/Biome.cpp)
   target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
   add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
+  # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
+  add_executable(symbiosis${mode} tests/Symbiosis.cpp)
+  target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
+  add_test(NAME symbiosis_${mode} COMMAND symbiosis${mode} "${CMAKE_BINARY_DIR}/symbiosis-${mode}.txt")
   # Plant life (src/PlantLife.h): wind sway, growth and seasons of the plant plans.
   add_executable(plantlife${mode} tests/PlantLife.cpp)
   target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
@@ -116,6 +122,14 @@ foreach(mode IN ITEMS 0 1)
   add_executable(history${mode} tests/History.cpp)
   target_link_libraries(history${mode} PRIVATE genesis_package${mode})
   add_test(NAME history_${mode} COMMAND history${mode} "${CMAKE_BINARY_DIR}/history-${mode}.txt")
+  # The sea of every marine biome by depth (src/Depths.h), method `depths`.
+  add_executable(depths${mode} tests/Depths.cpp)
+  target_link_libraries(depths${mode} PRIVATE genesis_package${mode})
+  add_test(NAME depths_${mode} COMMAND depths${mode} "${CMAKE_BINARY_DIR}/depths-${mode}.txt")
+  # Background swarms and their particles (src/Microfauna.h), method `microfauna`.
+  add_executable(microfauna${mode} tests/Microfauna.cpp)
+  target_link_libraries(microfauna${mode} PRIVATE genesis_package${mode})
+  add_test(NAME microfauna_${mode} COMMAND microfauna${mode} "${CMAKE_BINARY_DIR}/microfauna-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -131,6 +145,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(husbandry${mode} tests/Husbandry.cpp)
   target_link_libraries(husbandry${mode} PRIVATE genesis_package${mode})
   add_test(NAME husbandry_${mode} COMMAND husbandry${mode} "${CMAKE_BINARY_DIR}/husbandry-${mode}.txt")
+  # Riding, packs and draught on the planet's gravity (src/Mount.h), integer.
+  add_executable(mount${mode} tests/Mount.cpp)
+  target_link_libraries(mount${mode} PRIVATE genesis_package${mode})
+  add_test(NAME mount_${mode} COMMAND mount${mode} "${CMAKE_BINARY_DIR}/mount-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
@@ -150,6 +168,15 @@ set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
 add_test(NAME history_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/history-0.txt" "${CMAKE_BINARY_DIR}/history-1.txt")
 set_tests_properties(history_parity PROPERTIES DEPENDS "history_0;history_1")
+add_test(NAME symbiosis_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/symbiosis-0.txt" "${CMAKE_BINARY_DIR}/symbiosis-1.txt")
+set_tests_properties(symbiosis_parity PROPERTIES DEPENDS "symbiosis_0;symbiosis_1")
+add_test(NAME depths_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/depths-0.txt" "${CMAKE_BINARY_DIR}/depths-1.txt")
+set_tests_properties(depths_parity PROPERTIES DEPENDS "depths_0;depths_1")
+add_test(NAME microfauna_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/microfauna-0.txt" "${CMAKE_BINARY_DIR}/microfauna-1.txt")
+set_tests_properties(microfauna_parity PROPERTIES DEPENDS "microfauna_0;microfauna_1")
 # The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
@@ -163,6 +190,9 @@ set_tests_properties(plantlife_parity PROPERTIES DEPENDS "plantlife_0;plantlife_
 add_test(NAME husbandry_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/husbandry-0.txt" "${CMAKE_BINARY_DIR}/husbandry-1.txt")
 set_tests_properties(husbandry_parity PROPERTIES DEPENDS "husbandry_0;husbandry_1")
+add_test(NAME mount_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/mount-0.txt" "${CMAKE_BINARY_DIR}/mount-1.txt")
+set_tests_properties(mount_parity PROPERTIES DEPENDS "mount_0;mount_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.
