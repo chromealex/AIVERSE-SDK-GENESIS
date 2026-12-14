@@ -1,0 +1,197 @@
+"""Stage 1. Pure swept axes from a detached trait snapshot, metres, Y up."""
+from math import cos, exp, pi, sin, sqrt, tau
+
+from . import traits
+
+
+def _move(point, direction, length):
+    return [p + d * length for p, d in zip(point, direction)]
+
+
+def _direction(yaw, pitch):
+    return [sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch)]
+
+
+def _sample(part, fraction):
+    """Point and radii on the same piecewise linear axis used for the sweep."""
+    points = part["points"]
+    f = fraction * (len(points)-1)
+    i = min(int(f), len(points)-2)
+    return tuple([x+(y-x)*(f-i) for x, y in zip(row[i], row[i+1])]
+                 for row in (points, part["radii"]))
+
+
+def _unit_hash(seed):
+    # Local, repeatable variation shared by both sides of each section.
+    x = (seed ^ (seed >> 16)) * 0x45d9f3b & 0xffffffff
+    x = (x ^ (x >> 16)) * 0x45d9f3b & 0xffffffff
+    return (x ^ (x >> 16)) / 0xffffffff
+
+
+class _Plan:
+    def __init__(self, vector, seed):
+        self.v = vector
+        self.parts = []
+        self.length = vector["length"]
+        self.half = [vector["width"]/2, vector["depth"]/2]
+        self.forward = _direction(0, vector["tilt"])
+        self.up = _direction(0, vector["tilt"] + pi/2)
+        self.phase = tau * _unit_hash(seed)
+
+    def add(self, parent, points, radii, color, up=None, *, role):
+        part = dict(id=f"a{len(self.parts)}", parent=parent and parent["id"],
+                    points=points, radii=radii, color=[*color, 1.0],
+                    # Validated snapshot token. C18 resolves material intent by role.
+                    # No declared sharp features, including at the terminal station.
+                    cover=self.v["cover"], role=role, sharpEdges=[])
+        if up is not None:
+            part["up"] = up
+        self.parts.append(part)
+        return part
+
+    def trunk(self):
+        # origin_body.skin relief and fauna.body paired girdles in the new frame.
+        v = self.v
+        radial = v["symmetry"] == "radial"
+        shell = v["cover"] == "shell"
+        n = v["segments"] * (2 if shell else 1)
+        points, radii = [], []
+        for i in range(n+1):
+            t = i/n
+            p = _move([0, 0, 0], self.forward, self.length*(t-.5))
+            p[0] += self.length*v["bend"]*sin(tau*t)/tau
+            if radial:
+                scale = sqrt(1-t*t) + v["taper"]*t**6
+                scale *= 1 + .025*cos(tau*t)*sin(pi/v["rays"])
+            else:
+                scale = .43*t + v["taper"]*(1-t) + .71*sin(pi*t)**1.35
+                scale += .18*(exp(-75*(t-.2)**2)+exp(-75*(t-.8)**2))
+                scale -= .15*exp(-48*(t-.45)**2)
+            relief = {"shell": .24, "cloth": .055, "ribs": .1,
+                      "fur": .04, "feathers": .055, "scales": .02}.get(v["cover"], 0)
+            scale *= 1 + relief*(-1 if shell and not i%2 else 1)
+            scale *= 1 + .04*v["variation"]*cos(self.phase + tau*t)
+            if v["ribs"]:
+                scale *= 1 - .06*cos(tau*v["ribs"]*t)
+            points.append(p)
+            radii.append([r*scale for r in self.half])
+        return self.add(None, points, radii, v["color"], role="body")
+
+    def axial(self, body):
+        v = self.v
+        parent = body
+        for key in ("neck", "head"):
+            length = v[key]*self.length
+            if not length:
+                continue
+            root = parent["points"][-1]
+            lift = .63*cos(v["tilt"]) if key == "neck" else 0
+            axis = _direction(0, v["tilt"]+lift)
+            points = [_move(root, axis, length*i/4) for i in range(5)]
+            profile = (.51, .42, .36, .34, .39) if key == "neck" else (.46, .71, .76, .64, .31)
+            radii = [[r*s for r in self.half] for s in profile]
+            parent = self.add(parent, points, radii, v["color"], role=key)
+        if v["tail"]:
+            length = v["tail"]*self.length
+            points, radii = [], []
+            for i in range(9):
+                t = i/8
+                p = _move(body["points"][0], self.forward, -length*t)
+                p[0] -= length*v["bend"]*sin(pi*t)/pi
+                points.append(_move(p, self.up, -.16*length*t*t))
+                radii.append([r*(1-.95*t)*.78 for r in body["radii"][0]])
+            self.add(body, points, radii, v["color"], role="tail")
+        return parent if v["head"] else body
+
+    def sensors(self, head):
+        v = self.v
+        size = min(self.half)*2*v["sensorSize"]
+        if not size:
+            return
+        center, (w, h) = _sample(head, v["sensorPosition"])
+        for i in range(v["sensors"]):
+            angle = tau*i/v["sensors"] if v["sensors"] != 2 else pi*i
+            offset = _move([w*cos(angle), 0, 0], self.up, h*sin(angle))
+            points = [_move(center, offset, t) for t in (.82, 1.04)]
+            self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
+
+    def appendages(self, body, head, a):
+        paired = a["layout"] == "paired"
+        ring = a["layout"] == "ring"
+        count = a["count"]
+        for i in range(count):
+            u = a["position"]
+            if not ring:
+                u = max(0., min(1., u+(i-(count-1)/2)*a["spacing"]))
+            parent = head if a["kind"] in ("beak", "antenna") else body
+            center, (w, h) = _sample(parent, u)
+            yaw = a["yaw"] + (tau*i/count if ring else 0)
+            for sign in ((-1, 1) if paired else (1,)):
+                root = center.copy()
+                if paired:
+                    root[0] += sign*w*.8
+                elif ring:
+                    root[0] += .83*w*sin(yaw)
+                    root = _move(root, self.up, -.83*h*cos(yaw))
+                elif a["kind"] == "fin":
+                    root = _move(root, self.up, h*.85*sin(a["pitch"]))
+                self.chain(parent, root, sign*yaw, a)
+
+    def chain(self, parent, root, yaw, a):
+        limb = a["kind"] == "limb"
+        length, n = a["length"], a["segments"]
+        points, radii = [root], []
+        for i in range(n+1):
+            t = i/n
+            scale = 1+(a["taper"]-1)*t
+            if limb and i == n:
+                scale *= 1.24
+            radii.append([a["width"]*scale/2, a["depth"]*scale/2])
+            if not i:
+                continue
+            pitch = a["pitch"]
+            if limb:
+                # Alternate joint flexion, with zero net bend displacement.
+                angle = a["bend"] * cos(tau*(i-.5)/n)
+                direction = _direction(yaw, pitch)
+                # Rotate the vertical component towards +Z.
+                y, z = direction[1:]
+                direction[1:] = [y*cos(angle)+z*sin(angle), z*cos(angle)-y*sin(angle)]
+            else:
+                pitch += a["bend"]*(2*(i-.5)/n-1)
+                direction = _direction(yaw, pitch)
+            points.append(_move(points[-1], direction, length/n))
+        across = [cos(yaw), 0., -sin(yaw)]
+        part = self.add(parent, points, radii, a["color"], None if limb else across, role=a["kind"])
+        for i in range(a["digits"]):
+            spread = (i-(a["digits"]-1)/2)/max(1, a["digits"]-1)
+            tip = _move(points[-1], _direction(1.7*spread, -.1), length*.17)
+            r = min(radii[-1])*.52
+            self.add(part, [points[-1], tip], [[r,r], [r*.6,r*.6]], a["color"], role="digit")
+        if self.v["cover"] == "feathers" and a["kind"] in ("wing", "tail"):
+            for i in range(1, n+1):
+                p, (width, depth) = _sample(part, i/n)
+                fan = (2*i/n-1)*.52 if a["kind"] == "tail" else -.3*sin(yaw)
+                tip = _move(p, _direction(pi+fan, 0), width+length*.18)
+                r = length*.56/n
+                self.add(part, [p, tip], [[r,depth], [r*.32,depth*.4]], self.v["accent"], role="feather")
+
+    def finish(self):
+        weight = 1-self.v["plant"]
+        for part in self.parts:
+            for field in ("points", "radii"):
+                part[field] = [[x*weight for x in row] for row in part[field]]
+        return {"parts": self.parts}
+
+
+def build(vector, seed):
+    """Construct only the animal contribution to a C17 Plan."""
+    v = traits.validate(vector)
+    plan = _Plan(v, traits.validate_seed(seed))
+    if v["plant"] < 1:
+        body = plan.trunk()
+        head = plan.axial(body)
+        plan.sensors(head)
+        for a in v["appendages"]:
+            plan.appendages(body, head, a)
+    return plan.finish()

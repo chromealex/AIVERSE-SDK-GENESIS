@@ -1,0 +1,53 @@
+{
+  "version": "morphospace/1",
+  "plant": 0,
+  "symmetry": "bilateral",
+  "rays": 8,
+  "segments": 16,
+  "length": 0.48,
+  "width": 0.31,
+  "depth": 0.29,
+  "tilt": -1.5707963267948966,
+  "bend": 0,
+  "taper": 0.48,
+  "head": 0.42,
+  "neck": 0.065,
+  "tail": 0,
+  "cover": "smooth",
+  "color": [
+    0.56,
+    0.092,
+    0.045
+  ],
+  "accent": [
+    0.98,
+    0.56,
+    0.15
+  ],
+  "sensors": 2,
+  "sensorSize": 0.13,
+  "sensorPosition": 0.88,
+  "appendages": [
+    {
+      "kind": "tentacle",
+      "layout": "ring",
+      "count": 8,
+      "position": 1,
+      "length": 0.73,
+      "width": 0.068,
+      "depth": 0.058,
+      "segments": 14,
+      "yaw": 0.39269908169872414,
+      "pitch": -0.74,
+      "bend": 0.59,
+      "taper": 0.075,
+      "digits": 0,
+      "color": [
+        0.72,
+        0.15,
+        0.068
+      ]
+    }
+  ],
+  "variation": 0.14
+}

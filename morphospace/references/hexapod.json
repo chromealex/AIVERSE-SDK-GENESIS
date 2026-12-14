@@ -1,0 +1,43 @@
+{
+  "version": "morphospace/1",
+  "plant": 0,
+  "symmetry": "bilateral",
+  "segments": 14,
+  "length": 4.8,
+  "width": 1.96,
+  "depth": 1.92,
+  "tilt": 0,
+  "bend": 0,
+  "taper": 0.66,
+  "neck": 0.16,
+  "head": 0.24,
+  "tail": 0.21,
+  "cover": "skin",
+  "ribs": 0,
+  "color": [0.19, 0.34, 0.31],
+  "accent": [0.73, 0.45, 0.18],
+  "sensors": 2,
+  "sensorSize": 0.075,
+  "sensorPosition": 0.91,
+  "variation": 0.045,
+  "appendages": [
+    {
+      "kind": "limb", "layout": "paired", "count": 1, "position": 0.2,
+      "length": 1.68, "width": 0.52, "depth": 0.55, "segments": 4,
+      "yaw": 1.57079632679, "pitch": -1.42, "bend": 0.13, "taper": 0.82,
+      "digits": 0, "color": [0.145, 0.275, 0.25]
+    },
+    {
+      "kind": "limb", "layout": "paired", "count": 1, "position": 0.5,
+      "length": 1.68, "width": 0.48, "depth": 0.51, "segments": 4,
+      "yaw": 1.57079632679, "pitch": -1.42, "bend": 0.13, "taper": 0.82,
+      "digits": 0, "color": [0.145, 0.275, 0.25]
+    },
+    {
+      "kind": "limb", "layout": "paired", "count": 1, "position": 0.8,
+      "length": 1.68, "width": 0.52, "depth": 0.55, "segments": 4,
+      "yaw": 1.57079632679, "pitch": -1.42, "bend": 0.13, "taper": 0.82,
+      "digits": 0, "color": [0.145, 0.275, 0.25]
+    }
+  ]
+}

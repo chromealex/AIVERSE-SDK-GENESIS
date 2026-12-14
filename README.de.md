@@ -7,6 +7,10 @@
 
 # AIVERSE GENESIS SDK
 
+**[Morphospace 1.0 · Prozedurale Körperbaupläne und GLB-Export mit Skelett](docs/morphospace-contract.md)**
+
+Prototyp der ersten Stufe. Die Q1-Abnahme steht aus. Siehe [Qualitätskriterien](docs/morphospace-q1.md).
+
 **[Modellprüfung auf der Erde und chemische Elemente](docs/earth.md)** · **[Planetenentwicklung und Kontrollversuche zur Erde](docs/planet-history.md)**
 
 **[Gemeinsame Entwicklung von Planet und Leben · Start ohne O₂](docs/coevolution.md)**

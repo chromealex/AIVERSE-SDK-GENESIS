@@ -1,0 +1,182 @@
+{"boundary": "pass", "geometry": "pass", "index": 0, "legacy": "ambiguous endpoint a0", "mapping": "ff26a44fce3bb9f5002c2fb9bfa4a545d03aecc3c73a8de72a1a2b88ca9e7279", "materials": "pass", "plan": "f3fa56401c2b8707a37e8f9a6c566167ead59671424e97c5d8cf36fcbb9c9cdf", "s1": "missing or open cut a0@16", "s11": "missing or open cut a0@16", "scope": "midpoint", "seed": 42, "sha256": "9770b1997000961f15ecec67bf2fa338c680c09725b334f81168c262038c5a3f", "slots": 3, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 1, "reason": "input back-facing corner", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 2, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 3, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 4, "reason": "open root assembly", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 5, "reason": "join a0/ar10: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 6, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 7, "legacy": "ambiguous endpoint a0", "mapping": "aa08dbc8570ab36b38e2afb72da3233b8ad9029d5146b38c57337fc4ed995606", "materials": "pass", "plan": "ae4eacf5db6fdf0303b974a7bc41871186141f1003ffd9b538ec62782dfc6dfd", "s1": "missing or open cut a0@28", "s11": "missing or open cut a0@28", "scope": "midpoint", "seed": 42, "sha256": "732561ff7ea530d875c08e4e282444cd444f0eae0246de6008102fe411b15f6d", "slots": 3, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 8, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 9, "legacy": "ambiguous endpoint a0", "mapping": "38457cd60009b00a107487ec7b902e5b3479d92fb24062a85f41cf37d494add0", "materials": "pass", "plan": "de86bf77900636a4d7cbef75b9fcb7f5f9b9e611c0b3bfc25b61a31e5d547067", "s1": "missing or open cut a0@16", "s11": "missing or open cut a0@16", "scope": "midpoint", "seed": 42, "sha256": "42b91570e7ee18ca071b67c8e254081628999de50eb9685566e3ec30d975f7e5", "slots": 3, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 10, "reason": "join a0/ar4: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 11, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 12, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 13, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 14, "reason": "unmatched crossing incidence", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 15, "reason": "self-touching contour", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 16, "reason": "unmatched crossing incidence", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 17, "legacy": "ambiguous endpoint a0", "mapping": "279e7f37e0cde280d2c2dc9974d52df383e38689fa098ac103fd6ef6c7add2f2", "materials": "pass", "plan": "1ab952678c5faca35e8cf49f2ee2293f3626de38dacc8094698158980a1c6d5c", "s1": "missing or open cut a0@16", "s11": "missing or open cut a0@16", "scope": "midpoint", "seed": 42, "sha256": "875cb6341f7daf45c057f419308607b61b9ecdfb5d7606e3958eede29f3e8358", "slots": 3, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 18, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 19, "legacy": "missing section a0@21 u", "mapping": "c04a8f42c702f9b435742850a11f77ea117959726313c6d1f5ebac0dc471b3fa", "materials": "pass", "plan": "deff49e982466c1dce6a0fe856396588f5a3eaab3ea88feaf8180d50a362050c", "s1": "missing section a0@21 u", "s11": "missing section a0@21 u", "scope": "midpoint", "seed": 42, "sha256": "888a546247c1f7d4e1b1ec65c52463b87ac9506a1bf82a90f0fcaad4b14f78d0", "slots": 0, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 20, "reason": "join a0/ar1: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 21, "legacy": "missing section a0@1 u", "mapping": "657672ebb0f462c8a1717f9721320a9111dc3d4dab38d6ee59fe73daeb2d2fe4", "materials": "pass", "plan": "328fcdffe567d3861a872898ab7c5743ad3fc41a2da715564d68f429574a03b3", "s1": "missing section a0@1 u", "s11": "missing section a0@1 u", "scope": "midpoint", "seed": 42, "sha256": "e3107437a65894c9cc694b8a0b4c4fc59a6c3d6f088185676466408cee2ea671", "slots": 0, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 22, "reason": "join a0/a15: open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 23, "reason": "unmatched crossing incidence", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 24, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 25, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 26, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 27, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 28, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 29, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 30, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 31, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 32, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 33, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 34, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 35, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 36, "reason": "self-touching contour", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 37, "reason": "no oriented float32 triangulation", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 38, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 39, "reason": "non-manifold crease", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 40, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 41, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 42, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 43, "legacy": "ambiguous endpoint p0", "mapping": "99f931339da05e8febbf1906b4d32250803512b1ffe20f24e97541d741d56131", "materials": "pass", "plan": "15020944de6d2be92e9d3c404921bd052c2eb9d0b97953d5a5f4cacbe6c62818", "s1": "unexpected root conflict", "s11": "unexpected root conflict", "scope": "midpoint", "seed": 42, "sha256": "4f94528ec5ee59b8cd4e8b3a55e40ff1bf2556c0a8b314711e14fd0b43e041b8", "slots": 9, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 44, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"boundary": "intersection (0, 0, 9790) vs (0, 0, 6711), shared=0", "geometry": "intersection (0, 0, 9790) vs (0, 0, 6711), shared=0", "index": 45, "legacy": "join identity", "mapping": "96aad36e467b55b383b0d4ffbad19438a0b892bc313efd5f4e60ebcbe7196a01", "materials": "pass", "plan": "1c8a43aca48ce8c3b89b55685574ea27252e9ccbeded34c713f64e01ddc72336", "s1": "intersection (0, 0, 9790) vs (0, 0, 6711), shared=0", "s11": "intersection (0, 0, 9790) vs (0, 0, 6711), shared=0", "scope": "midpoint", "seed": 42, "sha256": "4c1a5ed380c303f0b97e8e405eed9131b4fdadd4a30c61654f4a39b23641e628", "slots": 9, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 46, "reason": "self-touching contour", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 47, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 48, "reason": "self-touching contour", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 49, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 50, "reason": "join a0/a3: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 51, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 52, "reason": "no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 53, "reason": "self-touching contour", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 54, "reason": "self-touching contour", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 55, "reason": "open root assembly", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 56, "reason": "join p0/p29: no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 57, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 58, "reason": "open root assembly", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 59, "reason": "open root assembly", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 60, "reason": "incomplete root seam", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 61, "reason": "incomplete root seam", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 62, "reason": "join p0/pr5: unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 63, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 64, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 65, "reason": "join a0/a4: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 66, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 67, "reason": "inconsistent triple crossing", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 68, "reason": "inconsistent contact side", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 69, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 70, "reason": "open root assembly", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 71, "reason": "no monotone exterior annulus", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 72, "reason": "open root assembly", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 73, "reason": "incomplete root seam", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 74, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 75, "reason": "join p0/p5: unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 76, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 77, "reason": "face 14376 has back-facing corner normal", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 78, "reason": "join a0/a6: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 79, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 80, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 81, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 82, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 83, "reason": "open root assembly", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 84, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 85, "reason": "face 4486 has back-facing corner normal", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 86, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 87, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 88, "reason": "incomplete root seam", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 89, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 90, "reason": "join p18/p47: no transverse contact", "scope": "midpoint", "seed": 42, "upstream": "rejected"}
+{"index": 0, "reason": "join a0/a5: unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 1, "reason": "input back-facing corner", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 2, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 3, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 4, "reason": "collar inversion or collapse", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 5, "reason": "join a0/ar10: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 6, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 7, "legacy": "ambiguous endpoint a0", "mapping": "df64fcf56fb3b6f9f53d8b0d8c55340b1c9078d9229eab6cc32a37e52d4da73c", "materials": "pass", "plan": "0e7317bf7ba11ee82eb43781c3bb843e695fdb301ee49c3bdfcc2bececc2220d", "s1": "missing or open cut a0@28", "s11": "missing or open cut a0@28", "scope": "midpoint", "seed": 43, "sha256": "c498832293f51b61ea68043ea5201d75e26006af254413cb7e8c9ef8d77fde0c", "slots": 3, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 8, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 9, "legacy": "ambiguous endpoint a0", "mapping": "7b3ba855658de5de7c24ece6787c81db1355c78a78329ddc9eba85f8271ef674", "materials": "pass", "plan": "72907ca19fefe6b60db598fa6c7fa57a5313b7940c4533c450628493fce2e435", "s1": "missing or open cut a0@16", "s11": "missing or open cut a0@16", "scope": "midpoint", "seed": 43, "sha256": "6e36bb8f584612ad0a2d2b5b6c75ab33dff65d6e1538d7b1d77fbfa873e4ac73", "slots": 3, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 10, "reason": "join a0/ar4: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 11, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 12, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 13, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 14, "reason": "unmatched crossing incidence", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 15, "reason": "self-touching contour", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 16, "reason": "unmatched crossing incidence", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 17, "legacy": "ambiguous endpoint a0", "mapping": "33378ae5f4b3aaa55e54cb1941364af80c4ea9ad597fd7780eccf0d130bb4b41", "materials": "pass", "plan": "ffc5073af42ccb9524b423524fa0456e766a0d29b0241f1d98bcef3eed024c1c", "s1": "missing or open cut a0@16", "s11": "missing or open cut a0@16", "scope": "midpoint", "seed": 43, "sha256": "3a035e95a362e1681d97290ccaea1fe84e7404d297710eede0aea53ce51a1e8c", "slots": 3, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 18, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 19, "legacy": "missing section a0@21 u", "mapping": "37cb57e5ad97a3d17037130acec282f2c32966722bc672dd9154029c01b64069", "materials": "pass", "plan": "a7b1850757f64a2df1d47686f22a7c60af8366a73a39026fc70da2eb6f636d7c", "s1": "missing section a0@21 u", "s11": "missing section a0@21 u", "scope": "midpoint", "seed": 43, "sha256": "e0ddc35c89ffb95496f3df5a62e5d1f4d4469c68d6c38d560bede8ae912a23e1", "slots": 0, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 20, "reason": "join a0/ar1: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 21, "legacy": "missing section a0@1 u", "mapping": "6dee7ce463e3e5876960440aee66deacb863ce264a5413f74b08e9ec0c1eb11b", "materials": "pass", "plan": "3b4e7b6063480aa598095b8a13ef0a391f5230ac8032c1b3d7b88b435dd81c0a", "s1": "missing section a0@1 u", "s11": "missing section a0@1 u", "scope": "midpoint", "seed": 43, "sha256": "72b15d5e48eb02599ee1f4252f48911e7e8bc48519168bf6aa0b052bb30e017d", "slots": 0, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 22, "reason": "join a0/a15: open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 23, "reason": "unmatched crossing incidence", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 24, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 25, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 26, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 27, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 28, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 29, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 30, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 31, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 32, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 33, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 34, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 35, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 36, "reason": "self-touching contour", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 37, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 38, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 39, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 40, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 41, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 42, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 43, "legacy": "ambiguous endpoint p0", "mapping": "cd3721fb29b913a7ca8ae31f97f113400a0337e743fd98d251acd6b53f86fa4e", "materials": "pass", "plan": "43deb23336c2c904265d97da3e2932b74ab4171b1df9fccc81f735d7e28e0299", "s1": "unexpected root conflict", "s11": "unexpected root conflict", "scope": "midpoint", "seed": 43, "sha256": "3d67d08e5da610a3a23eecfafd5fb627f9531f7c40c614644e6b5ed5ef12b6ea", "slots": 9, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 44, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 45, "reason": "nonlocal exterior collar", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 46, "reason": "self-touching contour", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 47, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 48, "reason": "self-touching contour", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 49, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 50, "reason": "join a0/a3: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 51, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 52, "reason": "no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 53, "reason": "self-touching contour", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 54, "reason": "self-touching contour", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 55, "reason": "open root assembly", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 56, "reason": "join p0/p29: no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 57, "reason": "open root assembly", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 58, "reason": "open root assembly", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 59, "reason": "open root assembly", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 60, "reason": "incomplete root seam", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 61, "reason": "incomplete root seam", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 62, "reason": "join p0/pr5: unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 63, "reason": "no monotone exterior annulus", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 64, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 65, "reason": "join a0/a4: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 66, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 67, "reason": "inconsistent triple crossing", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 68, "reason": "inconsistent contact side", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 69, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 70, "reason": "no monotone exterior annulus", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 71, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 72, "reason": "open root assembly", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 73, "reason": "incomplete root seam", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 74, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 75, "reason": "join p0/p5: unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 76, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"boundary": "pass", "geometry": "pass", "index": 77, "legacy": "missing section a0@4.5 u", "mapping": "fec18b90f659e08fab1f63765446d237c53db013efe5c2f06d023e0636a569a2", "materials": "pass", "plan": "3da2fe4005f969974f69d2f0763252b00ecc5fecec0c32ad343ae657469fbe8e", "s1": "missing section a0@4.5 u", "s11": "missing section a0@4.5 u", "scope": "midpoint", "seed": 43, "sha256": "059382a788004d2ea1303f08c7469bd0ae69e441c37a7f309200e00786aed00e", "slots": 0, "smooth": "smoothness face_angle", "upstream": "exported"}
+{"index": 78, "reason": "join a0/a6: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 79, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 80, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 81, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 82, "reason": "join a0/a1: separate contact bounds", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 83, "reason": "open root assembly", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 84, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 85, "reason": "face 4505 has back-facing corner normal", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 86, "reason": "open seam at previous contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 87, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 88, "reason": "incomplete root seam", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 89, "reason": "unclassified contact patch", "scope": "midpoint", "seed": 43, "upstream": "rejected"}
+{"index": 90, "reason": "join p18/p47: no transverse contact", "scope": "midpoint", "seed": 43, "upstream": "rejected"}

@@ -1,0 +1,51 @@
+{
+  "version": "morphospace/1",
+  "plant": 1,
+  "symmetry": "radial",
+  "rays": 8,
+  "segments": 16,
+  "length": 2.4,
+  "width": 0.44,
+  "depth": 0.44,
+  "tilt": 0,
+  "bend": 0.04,
+  "taper": 0.78,
+  "head": 0,
+  "neck": 0,
+  "tail": 0,
+  "cover": "ribs",
+  "ribs": 8,
+  "color": [
+    0.055,
+    0.31,
+    0.145
+  ],
+  "accent": [
+    0.21,
+    0.52,
+    0.2
+  ],
+  "sensors": 0,
+  "sensorSize": 0,
+  "sensorPosition": 0.9,
+  "appendages": [],
+  "axes": 1,
+  "spread": 0,
+  "orders": 1,
+  "branches": 2,
+  "branchStart": 0.31,
+  "branchAngle": 1.26,
+  "branchScale": 0.5,
+  "leaves": 0,
+  "leafLength": 0.018,
+  "leafWidth": 0.004,
+  "leafAngle": 0.6,
+  "leafBend": 0,
+  "leafDivisions": 0,
+  "leafColor": [
+    0.21,
+    0.52,
+    0.2
+  ],
+  "variation": 0.09
+}

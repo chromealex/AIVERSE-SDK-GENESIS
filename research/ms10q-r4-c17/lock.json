@@ -1,0 +1,16 @@
+{
+  "freeze": "35cca8e9a265993a49dbd00c06dfd8561cc1a9f1",
+  "sources": {
+    "__init__.py": "e750a58b0dd77e7adc98aca9fca88e0a8d0f0363419191c8984effd8a3af0349",
+    "attribution.py": "5db9546be75051ebcc082c4452ca79bb3bbc7a5b9cb047b5c93c0eb5d05fe810",
+    "contacts.py": "2925e7a309cf5a093ee5022809b8605b8dbca3f9c224504c96f1b9d9653143c2",
+    "extract.py": "3666492cae1503385006013e0f5f0073fdb2cf7b5676c741f7b368cd2a9a1d6e",
+    "field.py": "8d49fda97d33584d1fb2bb18ba9571455c5cbb8fb2e6ee95bc78484c718c97b2",
+    "materials.py": "36d5f56e6932dae7c39f69a73d6c56c3a1c212bc31a07799972b4c432dbde63b",
+    "refine.py": "f1979b3c7358d8e2f7e2d7539fabadcdace1abda2b994792c7d9b66ffdf85fff",
+    "rig.py": "2b41d843ca0eb6f705ab19005605b262ba03ca16108dcc995a08d57c51f96a59",
+    "tree.py": "018a1ee8701fb2027750925d469c129a709c7fc0cb4bdf8c7821ccd01920bc8f",
+    "union.py": "3c4e7f1870cbf5f66e97b525e9685bffa47044fe42c2a014ed685952683cf78c",
+    "uv.py": "2591d93945f59505f0a10939b6645123f2d696a526265d82ee93f9c8ac683f8f"
+  }
+}

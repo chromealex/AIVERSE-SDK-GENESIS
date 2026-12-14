@@ -1,0 +1,4 @@
+{"across": 0, "max_deg": 24.239734376816614, "p95_deg": 22.50493353855125, "seed": 42, "status": "pass", "within": 0}
+{"across": 505, "max_deg": 137.80949098192852, "p95_deg": 48.02841267082348, "seed": 42, "status": "failed", "within": 170}
+{"across": 0, "max_deg": 24.241529148157355, "p95_deg": 22.504894193140768, "seed": 43, "status": "pass", "within": 0}
+{"across": 505, "max_deg": 137.80949098192852, "p95_deg": 48.02617659116468, "seed": 43, "status": "failed", "within": 173}

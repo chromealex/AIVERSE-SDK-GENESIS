@@ -1,0 +1,9 @@
+exact cases 12
+rounded tangent: two binary64 negatives -1.1102230246251568e-17 injected record admitted by old gate
+exact vs classified {('overlap', 'overlap'): 8, ('overlap', 'unknown'): 2, ('touch', 'unknown'): 6, ('gap', 'unknown'): 6, ('gap', 'gap'): 2}
+rounded tangent: two binary64 negatives -1.1102230246251568e-17 forgery refused
+missing owners, malformed certificates and forged admission refused
+omitted primitive pair detected in both directions
+foreign certificate refused, complete diagnostics
+exhausted 16384 nodes, depth 19 refused
+exact vs classified {('overlap', 'unknown'): 4, ('touch', 'tangent'): 6, ('gap', 'unknown'): 4, ('overlap', 'overlap'): 6, ('gap', 'gap'): 4}

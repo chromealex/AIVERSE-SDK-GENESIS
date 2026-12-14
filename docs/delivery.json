@@ -625,5 +625,43 @@
       "research/cohort-reconciliation/HANDOFF.md",
       "research/column-scaling/HANDOFF.md"
     ]
+  },
+  "morphospace10": {
+    "status": "prototype",
+    "acceptance": [
+      "14 recognizable procedural references from shared traits and seed",
+      "Rigged GLB, valid geometry and sampled transitions for all 91 pairs",
+      "Byte replay across both numeric modes and packaged CTest",
+      "Separate blind human and model reviews of all 14 unlabeled Renderer3D and PRISMA captures",
+      "Packaged builds tested independently of the Core research branches",
+      "Q1 geometry and detail thresholds, negative fixtures and per-class triangle limits",
+      "Trait-driven glTF PBR and deterministic embedded procedural textures",
+      "E1 reversible part events, fixed endpoints, all original and added boundary samples",
+      "One owner exposure after Q1 acceptance and final Renderer3D/PRISMA capture"
+    ],
+    "evidence": [
+      "ROADMAP.md",
+      "docs/handoff.md",
+      "docs/morphospace-q1.md",
+      "docs/morphospace.md",
+      "docs/morphospace-contract.md",
+      "research/ms10q-sections-c17/HANDOFF.md",
+      "research/ms10q-r3-c17/HANDOFF.md",
+      "research/ms10q-r3-c17/PROTOCOL.md",
+      "research/ms10q-r4-c17/HANDOFF.md",
+      "research/ms10q-r4-c17/PROTOCOL.md",
+      "research/ms10q-r41-c17/HANDOFF.md",
+      "research/ms10q-r41-c17/PROTOCOL.md",
+      "research/ms10q-r42-c17/PROTOCOL.md",
+      "research/ms10q-sections-c17/PROTOCOL.md",
+      "research/ms10q-r2-c17/HANDOFF.md",
+      "research/ms10q-r2-c17/PROTOCOL.md",
+      "research/ms10q-relative-c17/HANDOFF.md",
+      "research/ms10q-repair-c17/PROTOCOL.md",
+      "research/ms10q-events-package/HANDOFF.md",
+      "research/ms10q-package/PROTOCOL.md",
+      "research/ms10q-package/owners.json",
+      "research/ms10q-package/verify.sh"
+    ]
   }
 }

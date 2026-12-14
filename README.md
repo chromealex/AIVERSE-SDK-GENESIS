@@ -7,6 +7,10 @@
 
 # AIVERSE GENESIS SDK
 
+**[Morphospace 1.0 · Procedural body plans and rigged GLB export](docs/morphospace-contract.md)**
+
+Stage 1 prototype. Q1 acceptance is incomplete. See the [quality criteria](docs/morphospace-q1.md).
+
 **[Earth benchmarks and chemical elements](docs/earth.md)** · **[Planetary evolution and Earth controls](docs/planet-history.md)**
 
 **[Planet and life evolving together · zero initial O₂](docs/coevolution.md)**

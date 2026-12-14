@@ -1,0 +1,18 @@
+ 1/17 Test #10: q1_control_1 .....................   Passed    1.77 sec
+ 2/17 Test  #8: q1_control_0 .....................   Passed    1.79 sec
+ 3/17 Test  #2: snapshot_0 .......................   Passed    0.00 sec
+ 4/17 Test  #1: plugin_0 .........................   Passed    0.99 sec
+ 5/17 Test  #4: snapshot_1 .......................   Passed    0.00 sec
+ 6/17 Test  #3: plugin_1 .........................   Passed    1.14 sec
+ 7/17 Test  #5: morphospace_0 ....................***Failed    6.28 sec
+ 8/17 Test  #6: morphospace_1 ....................***Failed    6.35 sec
+ 9/17 Test  #9: q1_references_0 ..................***Failed  572.80 sec
+10/17 Test #12: q1_control_parity ................   Passed    0.07 sec
+11/17 Test #13: q1_negative ......................   Passed    2.71 sec
+12/17 Test #14: q1_events_0 ......................   Passed    0.75 sec
+13/17 Test #15: q1_events_1 ......................   Passed    0.67 sec
+14/17 Test #16: q1_membership_0 ..................   Passed    0.62 sec
+15/17 Test #17: q1_membership_1 ..................   Passed    0.59 sec
+16/17 Test #11: q1_references_1 ..................***Failed  581.97 sec
+17/17 Test  #7: morphospace_replay ...............***Failed  708.08 sec
+71% tests passed, 5 tests failed out of 17

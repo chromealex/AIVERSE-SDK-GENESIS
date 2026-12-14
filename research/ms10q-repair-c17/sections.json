@@ -1,0 +1,32 @@
+{
+  "peers": {
+    "arm64Archive": 0,
+    "arm64Refused": 0,
+    "cases": 1,
+    "equalBytes": 0,
+    "equalPlans": 0,
+    "equalResources": 1,
+    "x86_64Archive": 1,
+    "x86_64Refused": 0
+  },
+  "peersSections": {
+    "arm64Archive": 0,
+    "arm64Refused": 0,
+    "cases": 1,
+    "equalBytes": 1,
+    "equalPlans": 0,
+    "equalResources": 1,
+    "x86_64Archive": 0,
+    "x86_64Refused": 0
+  },
+  "sections": {
+    "arm64Archive": 5,
+    "arm64Refused": 0,
+    "cases": 6,
+    "equalBytes": 6,
+    "equalPlans": 0,
+    "equalResources": 6,
+    "x86_64Archive": 5,
+    "x86_64Refused": 0
+  }
+}
