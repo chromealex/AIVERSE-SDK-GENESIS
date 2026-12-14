@@ -1,5 +1,7 @@
 # GENESIS development plan
 
+S1 · Separate section measurement on fixed R2 bytes after the C4 lock.
+
 R2 · Stage 1 junction repair and frozen E2 replay. No owner review.
 
 R1 · Stage 1. Test owner repairs separately and together on the frozen Q1/E1 protocol before any review.
