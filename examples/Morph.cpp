@@ -2,13 +2,19 @@
 #include "MorphRemesh.h"
 #include "MorphGait.h"
 #include "MorphUv.h"
-#include "MorphLabel.h"
+#include "MorphSheet.h"
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 using namespace aiverse::genesis::morph;
+// Thin organs are swept (MorphSheet.h) unless MORPH_NOSHEETS is set.
+static PartMesh meshForExport(const Plan& plan, const PartMeshOptions& po) {
+    if (std::getenv("MORPH_NOSHEETS")) return meshPlan(plan, po);
+    Body body(plan, po.sdf);
+    return meshSheets(plan, body, po);
+}
 static std::string slurp(const char* path) {
     std::ifstream f(path, std::ios::binary);
     std::stringstream s;
@@ -48,7 +54,7 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
         // Labelled mesher output (MorphLabel.h): faces carry their part, joins are checked.
         PartMeshOptions po;
         if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
-        PartMesh pm = meshPlan(plan, po);
+        PartMesh pm = meshForExport(plan, po);
         for (auto& issue : pm.issues) std::cerr << "mesher issue: " << issue << "\n";
         mesh.positions = std::move(pm.positions);
         mesh.faces = std::move(pm.faces);
@@ -117,6 +123,60 @@ int main(int argc, char** argv) try {
     auto plan = buildPlan(traits, seed);
     if (cmd == "plan") std::cout << canonicalJson(plan) << "\n";
     else if (cmd == "digest") std::cout << planDigest(plan) << "\n";
+    else if (cmd == "sheet") {
+        // Thin-organ mesher summary: swept spans, joins, smoothness and topology.
+        auto t0 = std::chrono::steady_clock::now();
+        PartMeshOptions po;
+        if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
+        if (std::getenv("MORPH_NOREMESH")) po.remeshStages = 0;
+        SheetOptions so;
+        if (auto* x = std::getenv("MORPH_RING")) so.ring = std::stoi(x);
+        if (std::getenv("MORPH_NOSHEETS")) so.aspect = INFINITY;
+        Body body(plan, po.sdf);
+        SheetReport rep;
+        if (std::getenv("MORPH_SPANS")) {
+            SheetMesher sm(body, po, so);
+            sm.verbose = sm.planOnly = true;
+            sm.run();
+            return 0;
+        }
+        auto s = meshSheets(plan, body, po, so, &rep);
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        Mesh m{s.positions, s.faces, {}};
+        auto d = dihedral(m);
+        auto topo = checkTopology(m);
+        std::printf("{\"sheets\":%d,\"spans\":%d,\"dcFaces\":%d,\"sweptFaces\":%d,\"faces\":%zu,\"joins\":%zu,"
+                    "\"issues\":%zu,\"above30\":%d,\"maxDeg\":%.2f,\"manifold\":%s,\"ms\":%.0f}\n",
+                    rep.sheets, rep.spans, rep.dcFaces, rep.swept, s.faces.size(), s.joins.size(), s.issues.size(),
+                    d.above30, d.maxDeg, topo.ok() ? "true" : "false", ms);
+        for (size_t i = 0; i < s.issues.size() && i < 10; ++i) std::cerr << "  issue " << s.issues[i] << "\n";
+        if (std::getenv("MORPH_VERBOSE") && rep.kinds.size() == s.faces.size()) {
+            std::unordered_map<std::uint64_t, int> first;
+            std::map<std::string, int> hist;
+            auto nrm = [&](int f) {
+                auto t = s.faces[f];
+                return unit(cross(sub(s.positions[t[1]], s.positions[t[0]]), sub(s.positions[t[2]], s.positions[t[0]])));
+            };
+            for (int f = 0; f < (int)s.faces.size(); ++f)
+                for (int k = 0; k < 3; ++k) {
+                    int a = s.faces[f][k], b = s.faces[f][(k+1)%3];
+                    auto key = edgeKey(std::min(a, b), std::max(a, b));
+                    auto it = first.find(key);
+                    if (it == first.end()) { first[key] = f; continue; }
+                    double ang = std::acos(std::clamp(dot(nrm(f), nrm(it->second)), -1., 1.))*180/PI;
+                    if (ang <= 30) continue;
+                    int x = rep.kinds[f], y = rep.kinds[it->second];
+                    hist[std::to_string(std::min(x, y)) + "-" + std::to_string(std::max(x, y)) + " " +
+                         plan.parts[s.faceParts[f]].id + (isSheet(plan.parts[s.faceParts[f]], so.aspect) ? " sheet" : "")]++;
+                }
+            for (auto& [k, n] : hist) std::fprintf(stderr, "  above30 %s x%d\n", k.c_str(), n);
+        }
+        if (auto* path = std::getenv("MORPH_OBJ")) {
+            std::ofstream f(path);
+            for (auto& p : s.positions) f << "v " << p[0] << " " << p[1] << " " << p[2] << "\n";
+            for (auto& t : s.faces) f << "f " << t[0] + 1 << " " << t[1] + 1 << " " << t[2] + 1 << "\n";
+        }
+    }
     else if (cmd == "surface") {
         // Surface contract as JSON (morphospace mesh.finish field names).
         auto t0 = std::chrono::steady_clock::now();
@@ -124,7 +184,7 @@ int main(int argc, char** argv) try {
         if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
         if (auto* a = std::getenv("MORPH_ALPHA")) po.remesh.alpha = std::stod(a);
         if (auto* x = std::getenv("MORPH_OUTER")) po.sdf.outerBlend = std::stod(x);
-        auto s = meshPlan(plan, po);
+        auto s = meshForExport(plan, po);
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         Mesh m{s.positions, s.faces, {}};
         std::cerr << "faces " << s.faces.size() << " joins " << s.joins.size() << " issues " << s.issues.size()
