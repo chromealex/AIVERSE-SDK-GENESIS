@@ -16,8 +16,11 @@
 //      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
 //      GENESIS_WILD_INSTANCING=0 turns the engine's model instancing off (A/B measurement),
 //      GENESIS_QUALITY=mobile|low|medium|high|ultra overrides the profile picked for this device (src/Quality.h),
-//      GENESIS_WILD_GOVERNOR=0 keeps the profile's look fixed (no frame-time adaptation).
+//      GENESIS_WILD_GOVERNOR=0 keeps the profile's look fixed (no frame-time adaptation),
+//      GENESIS_WILD_COMPUTE=auto|cpu|gpu where the crowd step runs (CrowdGpu.h; default auto, GPU on a
+//      headless Vulkan or Metal device next to the window's, CPU on GL backends).
 #include "Crowd.h"
+#include "CrowdGpu.h"
 #include "Wild.h"
 #include "Quality.h"
 #include "engine/gfx/GpuTier.h"
@@ -26,6 +29,9 @@
 #include "engine/platform/Plugins.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/QualityGovernor.h"
+#if defined(AIVERSE_WITH_VULKAN) && !defined(__APPLE__)
+#include "engine/gfx/vulkan/Vulkan.h"
+#endif
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -92,6 +98,8 @@ struct App {
     render::QualityGovernor renderGovernor;   // the engine's ladder: shadows and lights
     quality::Look look;
     bool adaptive=true;
+    std::unique_ptr<gfx::Device> computeDevice;   // headless, for the crowd step's GPU twin
+    crowdgpu::CrowdCompute crowdCompute;
 
     // The look of the profile (or the governor's current level) onto the renderer and the land.
     void applyLook() {
@@ -142,6 +150,8 @@ struct App {
         living::Config cfg=quality::config(prof.sim);
         cfg.gravityMg=spec.gravityMilliG;
         wild=std::make_unique<living::World>(cfg,species,ground,0x57494c44ULL);
+        if (crowdCompute.gpuAvailable())
+            wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
         painter.build(*dev,spec,species,lines);
         painter.setBreeds(all);   // after build: build releases the previous world's bodies
         land.release(*dev);
@@ -389,11 +399,13 @@ struct App {
             const auto& ms=renderer.modelStats();
             std::printf("frame %d: %.1f fps, cpu %.2f ms (render %.2f), sim %.0f us/frame, collect %.0f us, submit %.0f us | "
                 "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), real bodies %lld (%d breeds), trees %lld, tiles %zu | "
-                "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | player %.0f,%.0f health %.0f tamed %zu\n",
+                "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | crowd %lld members on %s (cpu %.0f us, gpu %.0f us) | "
+                "player %.0f,%.0f health %.0f tamed %zu\n",
                 frames,double(statsEvery)/std::max(frameDt,1e-6),frameCpu/statsEvery,(t2-t1)*1e3,tickUs/statsEvery,collectUs/statsEvery,
                 drawUs/statsEvery,(long long)s.animals,(long long)s.agents,(long long)s.drawn,(long long)s.lod[0],(long long)s.lod[1],
                 (long long)s.lod[2],(long long)s.lod[3],(long long)painted.skinned,painter.skinnedReady(),(long long)trees,land.tiles(),renderer.drawCalls(),
                 (unsigned long long)ms.instancedDraws,(unsigned long long)ms.drawnInstances,(unsigned long long)ms.triangles,
+                (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player().health,wild->companions().size());
             std::fflush(stdout);
             frameCpu=tickUs=collectUs=drawUs=frameDt=0;
@@ -421,6 +433,18 @@ struct App {
         std::printf("quality %s (gpu \"%s\", %d threads, %lld MB): load %.0f m, hot %.0f m, agents <= %d, drawn <= %d\n",
             quality::name(prof.tier),qd.gpu.c_str(),qd.cores,(long long)qd.memoryMb,prof.sim.loadM,prof.sim.hotM,prof.sim.maxAgents,look.maxDrawn);
         applyLook();
+        // Crowd step on a headless compute device of the render backend's kind (results are bit-identical).
+        const char* cm=std::getenv("GENESIS_WILD_COMPUTE");
+        const auto mode=crowdgpu::parseMode(cm && *cm ? cm : "auto");
+        if (mode!=crowdgpu::Mode::cpu) {
+#if defined(__APPLE__)
+            if (d.info().backend==gfx::Backend::Metal) computeDevice=gfx::createMetalDevice(nullptr);
+#elif defined(AIVERSE_WITH_VULKAN)
+            if (d.info().backend==gfx::Backend::Vulkan) { std::string e; computeDevice=gfx::createVulkanDevice(gfx::VulkanWindow{},&e); }
+#endif
+        }
+        crowdCompute.attach(computeDevice.get(),mode);
+        std::printf("crowd step: %s\n",crowdCompute.gpuAvailable() ? "GPU twin available" : "CPU");
         if (envInt("GENESIS_SCENE_BAKE",1)) {
             // Real bodies from genesis_scene's bake cache; animals stay primitive until their breed is ready.
             const char* cache=std::getenv("GENESIS_SCENE_CACHE");
@@ -462,6 +486,9 @@ struct App {
     }
 
     void shutdown() {
+        if (wild) wild->setCrowdSolver({});
+        crowdCompute.shutdown();
+        computeDevice.reset();
         bakery.reset();
         if (dev) { painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
         if (prismaOk) prisma.shutdown();

@@ -332,6 +332,118 @@ double budget(const Spec& s,const std::vector<eco::Genome>& L,I density,I& anima
     if (std::getenv("GENESIS_LIVING_BENCH")) std::printf("    herds %lld hot %lld agents %lld drawn %lld\n",(long long)w.stats().herds,(long long)w.stats().hotHerds,(long long)w.stats().agents,(long long)w.stats().drawn);
     return sum/300;
 }
+// Crowd step (src/LivingCrowd.h): a synthetic batch whose result is written to the parity file, the
+// integer rules (separation, graze, the alarm wave), and the step inside the living world.
+living::crowd::Batch syntheticCrowd(int herds,int size) {
+    living::crowd::Batch b;
+    for (int h=0;h<herds;++h) {
+        living::crowd::Herd ch;
+        ch.base=std::int32_t(b.members.size()); ch.count=size;
+        ch.spacing=1500+h*100; ch.cruise=1200+h*50; ch.sprint=9000; ch.graze=900; ch.seed=1234+h*77; ch.period=150+h;
+        b.herds.push_back(ch);
+        for (int m=0;m<size;++m) {
+            const std::int32_t sx=(m%6-3)*1700+h*13, sz=(m/6-2)*1700-h*7;
+            b.members.push_back({sx,sz,h,m});
+            living::crowd::State st; st.px=sx+(m*37%500)-250; st.pz=sz+(m*53%500)-250;
+            if (m==1) { st.px=b.state.back().px; st.pz=b.state.back().pz; }   // two members on one spot
+            b.state.push_back(st);
+        }
+    }
+    return b;
+}
+
+std::string crowdChecks(const Spec& s,const std::vector<eco::Genome>& L) {
+    namespace cr=living::crowd;
+    // Integer step, many ticks, an alarm halfway: the hash goes to the parity file.
+    auto b=syntheticCrowd(5,24);
+    std::vector<cr::State> next;
+    for (std::uint32_t t=0;t<600;++t) {
+        b.tick=t;
+        if (t==300) for (auto& h:b.herds) { h.alarmX=7000; h.alarmZ=-2000; h.alarmTick=300; }
+        cr::step(b,next);
+        b.state.swap(next);
+    }
+    char line[160];
+    std::snprintf(line,sizeof line,"# crowd\nsynthetic 5x24 600 ticks hash=%016llx\n",(unsigned long long)cr::hashOf(b.state));
+    // Separation: the two members that started on one spot are apart; grazing keeps members near their slots.
+    {
+        auto c=syntheticCrowd(1,24);
+        for (std::uint32_t t=0;t<200;++t) { c.tick=t; cr::step(c,next); c.state.swap(next); }
+        const auto& a=c.state[0]; const auto& d=c.state[1];
+        CHECK(std::hypot(double(a.px-d.px),double(a.pz-d.pz))>400);
+        double worst=0, moved=0;
+        for (std::size_t i=0;i<c.members.size();++i) {
+            const double off=std::hypot(double(c.state[i].px-c.members[i].sx),double(c.state[i].pz-c.members[i].sz));
+            worst=std::max(worst,off);
+            moved+=off;
+        }
+        CHECK(worst<4000 && moved/double(c.members.size())>100);
+        std::printf("  crowd: grazing members %.0f mm from their slots on average, at most %.0f mm\n",moved/double(c.members.size()),worst);
+    }
+    // The alarm wave: members nearest the threat bolt first, the far side waits.
+    {
+        auto c=syntheticCrowd(1,24);
+        for (std::uint32_t t=0;t<100;++t) { c.tick=t; cr::step(c,next); c.state.swap(next); }
+        c.herds[0].alarmX=8000; c.herds[0].alarmZ=0; c.herds[0].alarmTick=100;   // flee toward +x, threat at -x
+        int back=-1, front=-1;
+        for (std::size_t i=0;i<c.members.size();++i) {
+            if (back<0 || c.state[i].px<c.state[std::size_t(back)].px) back=int(i);
+            if (front<0 || c.state[i].px>c.state[std::size_t(front)].px) front=int(i);
+        }
+        int bolted=-1, waited=-1;
+        for (std::uint32_t t=100;t<400;++t) {
+            c.tick=t; cr::step(c,next); c.state.swap(next);
+            // In the path point's frame a member that still stands drifts back at the flee speed;
+            // one that bolted runs forward again.
+            if (bolted<0 && c.state[std::size_t(back)].vx>0) bolted=int(t);
+            if (waited<0 && c.state[std::size_t(front)].vx>0 && t>110) waited=int(t);
+        }
+        CHECK(bolted>0 && waited>0 && bolted<waited);
+        std::printf("  crowd alarm: rear member bolts at tick +%d, front member at +%d\n",bolted-100,waited-100);
+    }
+    // In the world: same seed, same crowd; members leave their slots; time per tick.
+    {
+        auto prof=quality::profile(quality::Tier::high);
+        World a(quality::config(prof.sim),wildSpecies(s,L),wildGround(s),11), c(quality::config(prof.sim),wildSpecies(s,L),wildGround(s),11);
+        a.setPlayer(landing(a)); c.setPlayer(landing(c));
+        steps(a,400); steps(c,400);
+        CHECK(a.stats().crowdMembers>100 && hashOf(a)==hashOf(c));
+        // A solver that returns the CPU answer is used, one that fails falls back to the CPU: same world.
+        World g(quality::config(prof.sim),wildSpecies(s,L),wildGround(s),11);
+        g.setPlayer(landing(g));
+        int calls=0;
+        g.setCrowdSolver([&](const cr::Batch& bb,std::vector<cr::State>& out) { ++calls; if (calls%3==0) return false; cr::step(bb,out); return true; });
+        steps(g,400);
+        CHECK(calls>300 && hashOf(g)==hashOf(a));
+        std::printf("  crowd world: %lld herds, %lld members moving on their own, crowd step %.0f us\n",
+            (long long)a.stats().crowdHerds,(long long)a.stats().crowdMembers,a.stats().crowdUs);
+        // A kill panics its herd and the crowd herds around it.
+        World k(quality::config(prof.sim),wildSpecies(s,L,3000),wildGround(s),11);
+        k.setPlayer(landing(k));
+        steps(k,300);
+        living::Instance prey;
+        I alarms=0;
+        if (nearest(k,bodyplan::Niche::grazer,prey,60)) {
+            for (int i=0;i<600 && alarms==0;++i) {
+                walk(k,prey.x,prey.z,2.5f);
+                living::Command cmd; cmd.kind=living::CommandKind::strike; cmd.reachM=4; k.command(cmd);
+                alarms+=k.stats().crowdAlarms;
+                if (!find(k,prey.id,prey)) nearest(k,bodyplan::Niche::grazer,prey,60);
+            }
+        }
+        std::printf("  crowd alarm in the world: %lld crowd herds alarmed by a kill\n",(long long)k.stats().crowdAlarms);
+        CHECK(k.stats().crowdAlarms>0);
+    }
+    for (int r=0;r<3;++r) {
+        living::crowd::Batch big=syntheticCrowd(1000,24);
+        const auto t0=std::chrono::steady_clock::now();
+        cr::step(big,next);
+        const double us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-t0).count();
+        if (r==2) std::printf("  crowd step on the CPU: 24000 members in %.0f us\n",us);
+    }
+    return line;
+}
+
 // Quality profiles (src/Quality.h): tiers order the work, pick() reads the device, the agent cap and
 // the draw cap hold, the governor steps the look down and up, and the simulation ignores the look.
 std::string qualityTable() {
@@ -521,6 +633,8 @@ int main(int argc,char** argv) {
         predators(earth,L);
         lod(earth,L);
         qualities(earth,L);
+        const std::string crowdLine=crowdChecks(earth,L);
+        if (argc>1) std::ofstream(argv[1],std::ios::app)<<crowdLine;
         I n=0; double c=0;
         const double base=budget(earth,L,1000,n,c);
         std::printf("  budget: %lld animals, tick %.0f us, collect %.0f us\n",(long long)n,base,c);
