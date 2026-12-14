@@ -1,5 +1,7 @@
 #include "engine/platform/Plugins.h"
+#include <fstream>
 #include <iostream>
+#include <sstream>
 
 // Print a generation recipe for the offline GLB baker using the game bridge.
 int main(int argc, char** argv) {
@@ -12,7 +14,7 @@ int main(int argc, char** argv) {
             flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins" && flag!="--earth-prebiotic" && flag!="--earth-processes" && flag!="--earth-ocean" && flag!="--earth-coupled" &&
             flag!="--ocean-alkalinity" && flag!="--earth-ocean-balance" &&
             flag!="--sea-ice-brine" && flag!="--open-water-co2" && flag!="--cold-alkalinity" && flag!="--earth-cold-ocean" &&
-            flag!="--atmospheric-column" && flag!="--marine-alkalinity" && flag!="--earth-season") return 2;
+            flag!="--atmospheric-column" && flag!="--marine-alkalinity" && flag!="--earth-season" && flag!="--gait") return 2;
         method=flag=="--earth-ocean-balance" ? "earthOceanBalance" :
                flag=="--ocean-alkalinity" ? "oceanAlkalinity" :
                flag=="--earth-cold-ocean" ? "earthColdOcean" :
@@ -35,8 +37,17 @@ int main(int argc, char** argv) {
     }
     namespace plugins=aiverse::plugins;
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+    // "@path" reads the request from a file; rig requests exceed command-line limits.
+    std::string args=argv[1];
+    if (!args.empty() && args[0]=='@') {
+        std::ifstream file(args.substr(1),std::ios::binary);
+        if (!file) {std::cerr << "Cannot read " << args.substr(1) << '\n'; return 2;}
+        std::ostringstream text;
+        text << file.rdbuf();
+        args=text.str();
+    }
     int status=2;
-    plugins::call("genesis",method,argv[1],[&](const plugins::Result& r) {
+    plugins::call("genesis",method,args,[&](const plugins::Result& r) {
         if (r.ok) {std::cout << r.data << '\n'; status=0;}
         else {std::cerr << r.error << '\n'; status=1;}
     });

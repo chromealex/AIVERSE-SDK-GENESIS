@@ -50,7 +50,17 @@ Hip height `L` = mean rest height of the leg roots. Walking speed follows dynami
 similarity: `v = sqrt(Fr * g * L)` with `Fr = froudePermille/1000` (default 0.25) and
 `g = 9.81 * gravityMilliG/1000`. Stride length uses Alexander's relation
 `stride = 2.3 * L * Fr^0.3`, period `T = stride / v`. Low gravity gives slower,
-longer cycles; big animals walk faster with longer periods.
+longer cycles; big animals walk faster with longer periods. `L` is measured above the
+lowest leg tip.
+
+Reach limit: the stride is capped so every stance target stays within 97 % of its
+chain length from the hip (hip raised by the bob, shifted by the sway). The period `T`
+keeps the Froude value, so a capped creature walks slower (`speed = stride / T`) and the
+reply sets `"reachLimited": true`. The earth deer is capped (its front legs stand at
+94 % extension at rest).
+
+`side` is +1 for a tip with z >= 0. `order` is the rank on its side, front (largest hip
+x) first. `body` defaults to the root bone; `head` and `tail` may be omitted.
 
 ## Reply
 
@@ -58,7 +68,7 @@ longer cycles; big animals walk faster with longer periods.
 {
   "schema": 1, "method": "gait", "pattern": "lateral-walk", "legCount": 4,
   "cycleUs": 1234567, "strideUm": 123456, "speedUmPerSecond": 123456,
-  "froudePermille": 250, "dutyPermille": 750,
+  "froudePermille": 250, "dutyPermille": 750, "reachLimited": false,
   "legs": [{"chain":0,"side":1,"order":0,"phasePermille":0}, ...],
   "clips": [
     {"name":"Walk", "loop":true, "timesUs":[...],
