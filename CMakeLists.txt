@@ -141,3 +141,12 @@ foreach(mode IN ITEMS 0 1)
            "${Python3_EXECUTABLE}" -B tests/smoke.py ${mode})
   set_tests_properties(q1_events_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
 endforeach()
+
+configure_file("${CMAKE_SOURCE_DIR}/research/ms10q-repair-c17/membership.py"
+               "${morph_root}/tests/membership.py" COPYONLY)
+foreach(mode IN ITEMS 0 1)
+  add_test(NAME q1_membership_${mode} COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+           "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
+           "${Python3_EXECUTABLE}" -B tests/membership.py ${mode})
+  set_tests_properties(q1_membership_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
+endforeach()

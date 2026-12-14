@@ -60,7 +60,7 @@ def export_q1(snap):
     return export_active(v,seed,body)
 
 
-def export_active(v,seed,body):
+def export_active(v,seed,body,*,slots=None):
     preflight(body)
     original=digest(body)
     from . import covers,mesh,uv,rig,materials as pbr,glb
@@ -68,7 +68,7 @@ def export_active(v,seed,body):
     if len(body["parts"])>1:
         from . import junctions
         require(callable(getattr(junctions,"stitch",None)),"C7 stitch unavailable")
-    surface=mesh.build(body)
+    surface=mesh.build(body,slots=slots)
     surface=uv.build(body,surface)
     skin=rig.build(body,surface)
     materials=pbr.build(body,surface,fields,seed)

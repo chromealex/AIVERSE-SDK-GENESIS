@@ -44,4 +44,4 @@ def samples(a,b,ticks,seed,mode=0):
 def generate(a,b,t14,seed,mode=0):
     row=next(samples(a,b,[t14],seed,mode))
     from .q1 import export_active
-    return export_active(row["vector"],row["seed"],row["plan"])
+    return export_active(row["vector"],row["seed"],row["plan"],slots=row["slots"])
