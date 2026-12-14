@@ -118,11 +118,72 @@ void smooth() {
     }
 }
 
+// Phase 2: the radiative-convective column, heat transport, methane, solvents, reasons.
+bool hasTopic(const V& v,const std::string& topic) {
+    for (const auto& w : v["why"].arr)
+        if (w["topic"].str()==topic) return !w["because"].str().empty() && !w["sources"].arr.empty();
+    return false;
+}
+void science() {
+    const auto e=planet("{"+sunEarth+R"(,"semiMajorAU":1,"biomes":false,"evolve":false})");
+    // Earth: oxygen keeps methane at ~1.8 ppm; water life at Earth's pace; reasons with sources.
+    CHECK(value(e,"methanePpm")>1.4 && value(e,"methanePpm")<2.3);
+    CHECK(value(e,"bondAlbedo")>0.25 && value(e,"bondAlbedo")<0.33);
+    CHECK(e["biochemistry"]["solvent"].str()=="water" && e["biochemistry"]["temperatureClass"].str()=="mesophile");
+    CHECK(std::llabs(e["biochemistry"]["pacePermille"].i64()-1000)<60 && e["biochemistry"]["pigmentPeakNm"].i64()==636);
+    for (const char* t : {"star","zone","body","air","water","climate","spin","methane","oxygen","life","biochemistry"}) CHECK(hasTopic(e,t));
+    // Doubling CO2 with everything else held: a few kelvin of warming with the water-vapour feedback.
+    const auto co2=[&](int ppm) { return value(planet("{"+sunEarth+R"(,"semiMajorAU":1,"pressurePa":101325,"oxygenPpm":209500,"carbonDioxidePpm":)"+
+                                                      std::to_string(ppm)+R"(,"biomes":false,"evolve":false})"),"surfaceK"); };
+    const double warming=co2(840)-co2(420);
+    CHECK(warming>1.5 && warming<4.5);
+    // A locked planet with air: the night side is colder than the mean, the substellar point warmer.
+    const auto t=planet(R"({"planet":"trappist-1e","atmosphere":"retained","biomes":false,"evolve":false})");
+    CHECK(value(t,"nightK")<value(t,"surfaceK") && value(t,"surfaceK")<value(t,"warmestK"));
+    CHECK(hasTopic(t,"spin") && t["biochemistry"]["pigmentPeakNm"].i64()==1100);
+    // An anoxic biosphere keeps hundreds of ppm of methane (the young Earth).
+    CHECK(value(planet(R"({"planet":"kepler-442b","biomes":false,"evolve":false})"),"methanePpm")>100);
+    // Mars: water only below ground; Venus: no solvent at all.
+    CHECK(planet(R"({"planet":"mars"})")["biochemistry"]["solvent"].str()=="water-under-ice");
+    CHECK(planet(R"({"planet":"venus"})")["biochemistry"]["solvent"].str()=="none");
+    // Titan-like: cold, thick nitrogen air; water under the ice, methane lakes on top (speculative).
+    const auto titan=planet(R"({"name":"Titan-like","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
+                            R"("radiusEarth":0.404,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
+    CHECK(titan["biochemistry"]["solvent"].str()=="water-under-ice" && titan["biochemistry"]["alternativeSolvent"].str()=="methane-ethane");
+    // The same without water: methane-ethane is the only liquid.
+    const auto dryTitan=planet(R"({"name":"dry Titan","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
+                               R"("radiusEarth":0.36,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
+    CHECK(dryTitan["biochemistry"]["solvent"].str()=="methane-ethane" && dryTitan["biochemistry"]["speculative"].boolean());
+}
+
+// The planet through time: the young Sun is faint, life needs time, land waits
+// for ozone, animals for oxygen, and the brightening Sun ends it all.
+void ages() {
+    const auto e=planet(R"({"planet":"earth","biomes":false,"evolve":false,"timeline":[0.5,2,4.57,7]})");
+    const auto& t=e["timeline"].arr;
+    CHECK(t.size()==4);
+    CHECK(t[0]["luminositySun"].num()>0.7 && t[0]["luminositySun"].num()<0.76 && t[0]["verdict"]["stage"].str()=="none");
+    CHECK(t[1]["verdict"]["stage"].str()=="plants" && t[1]["life"]["plants"].arr.size()==1 &&
+          t[1]["life"]["plants"].arr[0]["layer"].str()=="aquatic");
+    CHECK(t[2]["verdict"]["stage"].str()=="animals" && t[2]["life"]["animals"].arr.size()==5);
+    CHECK(t[3]["verdict"]["climate"].str()=="runaway" && t[3]["verdict"]["stage"].str()=="none");
+    // One age on its own: measured surface values are of today, so they are derived then.
+    const auto young=planet(R"({"planet":"earth","atAgeGyr":3,"biomes":false,"evolve":false})");
+    CHECK(young["derived"]["pressurePa"]["source"].str()=="derived" && value(young,"oxygenPermille")<20);
+    // A red dwarf hardly changes over billions of years.
+    const auto p=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false,"timeline":[2,8]})");
+    CHECK(std::fabs(p["timeline"].arr[1]["luminositySun"].num()/p["timeline"].arr[0]["luminositySun"].num()-1)<0.01);
+    // Past its main sequence the star is a giant.
+    CHECK(planet(R"({"planet":"kepler-452b","atAgeGyr":12,"biomes":false})")["verdict"]["climate"].str()=="giant-star");
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
     invoke(R"({"planet":"earth","colour":1})",false);
     invoke(R"({"starTemperatureK":5772,"massEarth":1})",false);
+    invoke(R"({"planet":"earth","timeline":[30]})",false);
+    invoke(R"({"planet":"earth","atAgeGyr":-1})",false);
     CHECK(ex::reply::decimal("1.055")==1.055 && ex::reply::decimal("-2.5e-3")==-0.0025 && ex::reply::decimal("7")==7);
 }
 } // namespace
@@ -134,6 +195,8 @@ int main(int argc,char** argv) try {
     solarSystem();
     exoplanets();
     smooth();
+    science();
+    ages();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;
     std::cout<<"exoplanet ok\n";

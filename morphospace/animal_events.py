@@ -42,7 +42,7 @@ class _RecordingPlan(animals._Plan):
             self.chain_root = part
         return part
 
-    def chain(self, parent, root, yaw, a, cap=None, normal=None):
+    def chain(self, parent, root, yaw, a, cap=None, normal=None, upright=None):
         # Consume the exact (repetition, sign) order of _Plan.appendages.
         # Zero yaw and coincident positions cannot erase a left/right pair.
         layout = a["layout"]
@@ -53,7 +53,7 @@ class _RecordingPlan(animals._Plan):
         self.host = parent
         self.chain_root = None
         self.children = {"digit": 0, "feather": 0}
-        super().chain(parent, root, yaw, a, cap, normal)
+        super().chain(parent, root, yaw, a, cap, normal, upright)
         feathers = self.v["cover"] == "feathers" and a["kind"] in ("wing", "tail")
         if self.chain_root is None or self.children != {
             "digit": a["digits"], "feather": a["segments"] if feathers else 0
