@@ -590,7 +590,8 @@ public:
         if (heightCm_) terra::updatePlants(plants_,dev,{x,0,z},seaCm_,cover_,heightCm_);
     }
 
-    I draw(render::Renderer3D& r,float /*x*/,float /*z*/,float /*treeM*/,float3 /*eye*/) {
+    // viewProj is accepted for the callers' sake; the TerraWeave forest culls its own chunks.
+    I draw(render::Renderer3D& r,float /*x*/,float /*z*/,float /*treeM*/,float3 /*eye*/,const float* /*viewProj*/=nullptr) {
         for (auto& [k,t]:tiles_) {
             if (t.model) {
                 render::ModelDraw m;
