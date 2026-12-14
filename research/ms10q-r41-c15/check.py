@@ -92,7 +92,10 @@ def boundary(r):
     for order in (faces,faces[::-1]):
         raw = dict(positions=points,indices=[x for f in order for x in f])
         def assign(test):
-            return r.attribution.assign(plan,raw,lambda p:(0.,"a1" if test(*p) else "a0"))
+            def sample(p):
+                return 0.,"a1" if test(*p) else "a0"
+            sample.witness = lambda p:(*sample(p),int(test(*p)),1.)
+            return r.attribution.assign(plan,raw,sample)
         ok = assign(lambda x,y,z:z>0)
         require(len(ok["attachments"])==1 and
                 len(ok["attachments"][0]["boundary"])==4,"simple loop")
@@ -105,3 +108,38 @@ def run(r4):
     contact(r4)
     short(r4)
     boundary(r4)
+
+
+def candidate(r):
+    from unittest.mock import patch
+    # A fictitious negative pair precisely at tangency is inside both
+    # padded supports. A box-only certificate would miss the forgery.
+    plan = dict(parts=[part(0,0.,0.),part(1,.25,0.)])
+    fake = dict(kind="overlap",point=(.125,0.,0.),indices=(0,1),values=(-.01,-.01))
+    stats = {}
+    with patch.object(r.contacts,"prepare",return_value=lambda pair:fake):
+        reject(lambda:r.build(plan,stats=stats),"invalid contact witness")
+    require(stats["stage"]=="contacts","forged witness stage")
+    print("C7 forged tangent rejected")
+
+
+def interlayer(r):
+    plan = dict(parts=[part(0,0.,0.,length=1/64)])
+    primitives = r.field.prepare(plan)
+    sample = r.union.prepare(primitives)
+    cfg = r.config(primitives)
+    on_caps = tuple(sample(p)[0] for p in product((-1/128,1/128),repeat=3))
+    require(all(v==0 for v in on_caps),"flat caps")
+    h = 3/128
+    def value(i,j,k):
+        return sample(tuple((x-1)*h/2 for x in (i,j,k)))[0]
+    corners = tuple(value(*p) for p in product((0,2),repeat=3))
+    require(min(corners)>0>value(1,1,1),"hidden axial slab")
+    decide = r.refine.prepare(primitives,cfg)
+    require(decide((0.,)*3,1/64,on_caps)=="split","zero cap pruning")
+    require(decide((0.,)*3,h,corners)=="split","axial split")
+    reject(lambda:decide((0.,)*3,h/8,corners),"unresolved axial midpoint")
+    local = dict(cfg,origin=(-h/2,)*3,step=h/2,depth=1)
+    reject(lambda:r.extract.extract([(0,0,0,2)],local,value),
+           "unresolved interior sign in uniform leaf")
+    print("C2 split, C2 midpoint contradiction and C19 hidden sign refused")
