@@ -3,8 +3,10 @@
 usage: scene_bake.py <genesis_bake> <vector.json> <out-dir>
 
 The vector is the Earth predator plan the scene bakes (written by the scene_0 check). The GLB must
-parse, carry one skin and the Walk / WalkRootMotion / Idle clips, and the sidecar must name four
-walking legs whose first joints are skin joints, with a stride and speed from the gait solver.
+parse, carry one skin, the Walk / WalkRootMotion / Idle clips and what the scene picks from by
+behaviour (src/Animate.h: faster gaits and their transitions, Jump/Climb/Dig/Paddle, Fear/Threat/
+Curious), and the sidecar must name four walking legs whose first joints are skin joints, with a
+stride and speed from the gait solver and the gait ladder.
 """
 import json
 import os
@@ -32,10 +34,17 @@ def main():
     doc = json.loads(data[20:20 + chunk])
     assert len(doc["skins"]) == 1
     joints = set(doc["skins"][0]["joints"])
-    clips = sorted(a["name"] for a in doc.get("animations", []))
-    assert clips == ["Idle", "Walk", "WalkRootMotion"], clips
+    clips = [a["name"] for a in doc.get("animations", [])]
+    assert clips[:3] == ["Walk", "WalkRootMotion", "Idle"], clips
+    for want in ("Jump", "Climb", "Dig", "Paddle", "Fear", "Threat", "Curious"):
+        assert want in clips, (want, clips)
     meta = json.load(open(glb + ".json"))
-    assert meta["version"] == "genesis-bake/2"
+    assert meta["version"] == "genesis-bake/3"
+    ladder = [g["name"] for g in meta["gaits"]]
+    assert ladder[0] == "Walk" and len(ladder) >= 2, ladder
+    for a, b in zip(ladder, ladder[1:]):
+        assert a + "To" + b in clips and b + "To" + a in clips, (a, b, clips)
+    assert all(x["speed"] < y["speed"] for x, y in zip(meta["gaits"], meta["gaits"][1:])), meta["gaits"]
     assert meta["walking"] and meta["pattern"], meta
     assert len(meta["legNodes"]) == 4 and all(n in joints for n in meta["legNodes"]), meta["legNodes"]
     assert meta["stride"] > 0.3 and meta["speed"] > 0.3 and meta["hip"] > meta["ground"], meta
