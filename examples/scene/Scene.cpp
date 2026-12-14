@@ -70,6 +70,7 @@ const char* const kPresets[6]={"earth","superEarth","ocean","redStar","locked","
 const char* const kFocus[5]={"herd","hunters","flyers","swimmers","crawlers"};
 namespace bp=aiverse::genesis::bodyplan;
 namespace behavior=aiverse::genesis::behavior;
+namespace animate=aiverse::genesis::animate;
 
 float3 mix(float3 a,float3 b,float t) { return a+(b-a)*std::clamp(t,0.f,1.f); }
 uint32_t rgb(float3 c) { return render::rgbaf({c.x,c.y,c.z,1}); }
@@ -587,6 +588,7 @@ struct App {
             double(s.ticks)*Herd::kDt,(long long)s.windows,(long long)s.alive,(long long)s.spawned,(long long)s.removed,
             g[eco::size],g[eco::limbs],g[eco::armor],g[eco::hue],(long long)asleep,(long long)away,(long long)lying,(long long)roosting,
             dayClock,yearClock);
+        if (anim.count) std::printf("clips: %s\n",anim.summary().c_str());
         std::fflush(stdout);
     }
 
@@ -904,7 +906,7 @@ struct App {
             cam.target=follow+float3{0,focus<2 ? 1.f : 0.f,0};
         }
         renderer.beginScene(cam,d.framebufferWidth(),d.framebufferHeight());
-        if (herd) draw();
+        if (herd) { anim.tick(std::min(float(dt),.25f)); draw(); }
         gfx::PassDesc p;
         const auto& f=renderer.lighting.fogColor;
         p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
@@ -1044,6 +1046,11 @@ struct App {
         return fu+fv<=1.f ? a+(b-a)*fu+(c-a)*fv : d+(c-d)*(1.f-fu)+(b-d)*(1.f-fv);
     }
 
+    // Behaviour-driven clip choice for the real bodies (src/Animate.h), keyed by entity.
+    Animator anim;
+    static std::uint64_t key(Entity e) { return std::uint64_t(e.index)|std::uint64_t(e.gen)<<32; }
+    float cruiseOf(bp::Niche n) const { return std::max(float(herd->behavior(n).cruiseMmS)*.001f,.05f); }
+
     void draw() {
         using render::mat4;
         scratchUsed=0;
@@ -1055,7 +1062,7 @@ struct App {
             }
             drawPlant(t);
         });
-        herd->world().each<Creature,Motion,Pose>([&](Entity,Creature& c,Motion& mo,Pose& p) {
+        herd->world().each<Creature,Motion,Pose>([&](Entity e,Creature& c,Motion& mo,Pose& p) {
             if (c.away) return;   // migrated off the map
             // Coat colour and proportions come from this individual's ecosystem genes.
             const auto rgb=coatRgb(c.genes);
@@ -1076,17 +1083,27 @@ struct App {
                 // The line's baked body; this individual's genes scale it, stretch its legs and tint its coat.
                 auto l=look(c.genes,breed(bp::Niche::grazer,grazerLine(int(c.founder)))->genes,herd->spec().plan(bp::Niche::grazer).color);
                 l.scale*=jitter(c)*c.growth;
-                drawBody(renderer,*b,mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading),p.phase,p.walking,l,Anchor::ground,nodes());
+                // Clip by behaviour (src/Animate.h): gait by speed, Fear while the alarm runs, Idle asleep.
+                const auto a=anim.choose(*b,key(e),c.resting ? 0.f : m.speed,m.heading,m.y,animate::Medium::ground,
+                                         c.alarm>0 ? animate::Mood::fear : animate::Mood::calm,cruiseOf(bp::Niche::grazer)*l.scale,l.scale);
+                drawBody(renderer,*b,mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading),a,l,Anchor::ground,nodes());
                 return;
             }
             // Gait clips at Pose.phase; longer or shorter legs (limbs gene) lift the body.
             drawCreature(deer,poseLegs(p,deer,c.legScale),root,coat);
         });
-        if (herd->spec().predator) herd->world().each<Hunter,Motion,Pose>([&](Entity,Hunter& k,Motion& m,Pose& p) {
+        if (herd->spec().predator) herd->world().each<Hunter,Motion,Pose>([&](Entity e,Hunter& k,Motion& m,Pose& p) {
             if (k.away) return;
             const float lie=k.resting ? float(herd->spec().predatorAnatomy.legMm)*.001f*.5f : 0.f;
             const mat4 at=mat4::translate({m.x,m.y-lie,m.z})*mat4::rotateY(-m.heading);
-            if (const auto* b=body(bp::Niche::predator)) { drawBody(renderer,*b,at,p.phase,p.walking,{},Anchor::ground,nodes()); return; }
+            if (const auto* b=body(bp::Niche::predator)) {
+                // Threat while it stalks or chases a grazer (a stalking hunter that stops shows it), Idle at rest.
+                const bool hunting=k.state==Hunt::stalk || k.state==Hunt::chase;
+                const auto a=anim.choose(*b,key(e),k.resting ? 0.f : m.speed,m.heading,m.y-lie,animate::Medium::ground,
+                                         hunting ? animate::Mood::threat : animate::Mood::calm,cruiseOf(bp::Niche::predator));
+                drawBody(renderer,*b,at,a,{},Anchor::ground,nodes());
+                return;
+            }
             const float4 coat{.16f,.14f,.13f,1};
             drawCreature(hunter,poseLegs(p,hunter),at,coat);
         });
@@ -1094,7 +1111,7 @@ struct App {
         const auto& s=herd->spec();
         const float4 tints[5]={{},{},planColor(s.plan(bp::Niche::flyer).color),planColor(s.plan(bp::Niche::crawler).color),
                                planColor(s.plan(bp::Niche::swimmer).color)};
-        herd->world().each<Critter,Motion,Pose>([&](Entity,Critter& c,Motion& m,Pose& p) {
+        herd->world().each<Critter,Motion,Pose>([&](Entity e,Critter& c,Motion& m,Pose& p) {
             if (c.away) return;   // migrated off the map
             // A centimetre beetle stands on the drawn 1 m terrain grid, not on the exact noise below it.
             Motion at=m;
@@ -1103,10 +1120,16 @@ struct App {
                 Look l;
                 l.scale=c.scale;
                 mat4 root=mat4::translate({at.x,at.y,at.z})*mat4::rotateY(-at.heading);
-                bool walking=p.walking;
-                if (c.niche==bp::Niche::swimmer) { root=root*mat4::rotateY(std::sin(6.2831853f*p.phase)*.12f); walking=false; }
-                if (c.niche==bp::Niche::flyer) walking=c.mode==Mode::perched && at.speed>.05f;
-                drawBody(renderer,*b,root,p.phase,walking,l,c.niche==bp::Niche::crawler ? Anchor::ground : Anchor::centre,nodes());
+                // Swimmers swim, flyers fly unless perched, crawlers walk; fleeing ones show Fear when they stop.
+                const bool perched=c.mode==Mode::perched || c.mode==Mode::pause;
+                const auto medium=c.niche==bp::Niche::swimmer ? animate::Medium::water
+                                : c.niche==bp::Niche::flyer && !perched ? animate::Medium::air : animate::Medium::ground;
+                const auto a=anim.choose(*b,key(e),at.speed,at.heading,at.y,medium,
+                                         c.mode==Mode::flee ? animate::Mood::fear : animate::Mood::calm,cruiseOf(c.niche)*l.scale,l.scale);
+                // A body baked without swim clips still wags its tail by turning the root.
+                if (c.niche==bp::Niche::swimmer && b->anim.swim<0 && b->anim.slither<0)
+                    root=root*mat4::rotateY(std::sin(6.2831853f*p.phase)*.12f);
+                drawBody(renderer,*b,root,a,l,c.niche==bp::Niche::crawler ? Anchor::ground : Anchor::centre,nodes());
                 return;
             }
             const auto& mesh=c.niche==bp::Niche::flyer ? flyer : c.niche==bp::Niche::swimmer ? swimmer : crawler;
@@ -1164,6 +1187,7 @@ struct App {
                 std::printf("creature cache %s\n",dir.string().c_str());
             } else std::fprintf(stderr,"no creature baker at %s: primitive bodies only\n",bin.c_str());
         }
+        anim.count=envInt("GENESIS_ANIM_LOG",0)!=0;   // print the clips drawn with each report
         controls();
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
         ask();
