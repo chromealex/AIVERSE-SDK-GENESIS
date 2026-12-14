@@ -39,6 +39,7 @@
 #include "Creatures.h"
 #include "Critters.h"
 #include "Herd.h"
+#include "Atmosphere.h"
 #include "Biome.h"
 #include "PlantLife.h"
 #include "engine/platform/InputFlow.h"
@@ -402,6 +403,9 @@ struct App {
     bool wasMigrating=false, flockWasMigrating=false;
     double dayClock=380, yearClock=250;   // permille of the day and of the year
     render::Lighting base;                 // the star's light before the time of day
+    genesis::sky::Air airSky;              // the planet's air (src/Sky.h)
+    bp::Environment skyEnv;
+    float skyLatitude=45;
     double lastSky=-1;
     int recordFrames=0, recorded=0, recordPending=0;
 
@@ -597,15 +601,11 @@ struct App {
         l=render::Lighting{};
         l.sunDir={.5f,.9f,.3f};
         float light=float(s.lightPermille);
-        // The star's colour from its red share (Sun 500), not from the preset's name.
+        // The star's colour and the planet's air (src/Sky.h, Atmosphere.h), not the preset's name.
+        airSky=genesis::sky::air(s.environment);
+        skyEnv=s.environment;
         const float red=std::clamp(float(s.redPermille-500)/500.f,-1.f,1.f);
-        if (red>0) {
-            l.sunColor=mix(l.sunColor,{1.f,.6f,.42f},red); l.skyColor=mix(l.skyColor,{.42f,.3f,.3f},red);
-            l.groundColor=mix(l.groundColor,{.3f,.2f,.17f},red); l.fogColor=mix(l.fogColor,{.55f,.38f,.33f},red);
-            l.sunDir=mix(l.sunDir,{.7f,.45f,.2f},red);
-        } else if (red<0) {
-            l.sunColor=mix(l.sunColor,{.82f,.9f,1.f},-red); l.skyColor=mix(l.skyColor,{.45f,.58f,.85f},-red);
-        }
+        if (red>0) l.sunDir=mix(l.sunDir,{.7f,.45f,.2f},red);
         if (s.locked) {
             // Tidally locked: the herd lives in the day-side ring the planet allows
             // (BodyPlan.h lockedSite), and the sun stands still at that ring's height.
@@ -613,11 +613,28 @@ struct App {
             const float up=std::clamp(float(site-280)/3720.f,.05f,1.f), across=std::sqrt(1.f-up*up);
             l.sunDir={across*.95f,up,across*.31f};
             light=float(s.lightPermille*site/1000);
-            const float low=std::clamp((.4f-up)/.4f,0.f,1.f);   // a low sun shines warm
-            l.sunColor={l.sunColor.x,l.sunColor.y*(1.f-.18f*low),l.sunColor.z*(1.f-.38f*low)};
         }
+        atmosphere::light(l,airSky,l.sunDir,skyOn());   // a low sun shines through more air: warmer, dimmer
         l.sunIntensity=1.05f*std::clamp(light/1000.f,.55f,1.35f);
-        l.fogDensity=.003f*float(envInt("GENESIS_SCENE_FOG",1000))/1000.f;   // permille of the default haze
+        l.fogDensity*=1.67f*float(envInt("GENESIS_SCENE_FOG",1000))/1000.f;   // permille of the planet's haze
+        skyLatitude=45;
+        setSky();
+    }
+    // PRISMA's physical sky of the planet (GENESIS_SCENE_SKY=0/1). The arena is small and seen from
+    // above, so most of the background lies below the horizon: on by default only where the engine
+    // draws the ground there (groundAlbedo, AIVERSE PR 591), else the fog-coloured background.
+    static bool skyOn() {
+#if defined(GENESIS_SKY_PLANET)
+        return envInt("GENESIS_SCENE_SKY",1)!=0;
+#else
+        return envInt("GENESIS_SCENE_SKY",0)!=0;
+#endif
+    }
+    void setSky() {
+        if (!prismaOk) return;
+        auto ps=atmosphere::settings(airSky,skyEnv,skyLatitude);
+        ps.enabled=skyOn();
+        prisma.setPhysicalSky(ps);
     }
 
     // The scene's biome: the planet's atlas, then the biome the herd stands in.
@@ -639,6 +656,8 @@ struct App {
         }
         if (home<0) return;
         const auto& b=atlas->biomes[std::size_t(home)];
+        skyLatitude=float(b.latMeanTenths)*.1f;   // stars and moon turn about this pole
+        setSky();
         calendar=genesis::plantlife::calendar(b);
         // Every biome's own calendar for the plants of the biome map.
         calendars.clear();
@@ -704,12 +723,15 @@ struct App {
         const float3 dir{std::sin(az)*std::cos(el),std::max(up,.12f),-std::cos(az)*std::cos(el)};
         l.sunDir=dir;
         const float dayLight=std::clamp((up+.1f)/.35f,0.f,1.f);          // civil twilight to full day
-        const float low=std::clamp((.35f-up)/.35f,0.f,1.f)*dayLight;     // low sun shines warm
-        l.sunColor={base.sunColor.x,base.sunColor.y*(1.f-.22f*low),base.sunColor.z*(1.f-.45f*low)};
+        // The planet's air at this sun height (Atmosphere.h): a low sun crosses more air, so it
+        // reddens and the sky and fog take the colours PRISMA's sky shows.
+        render::Lighting lit=base;
+        atmosphere::light(lit,airSky,dir,skyOn());
+        l.sunColor=lit.sunColor;
         const float3 night{.10f,.13f,.24f};   // moonlit: dark but readable in a game
-        l.skyColor=mix(night,base.skyColor,dayLight);
-        l.groundColor=mix(night*.5f,base.groundColor,dayLight);
-        l.fogColor=mix(night,mix(base.fogColor,{base.fogColor.x,base.fogColor.y*.8f,base.fogColor.z*.7f},low),dayLight);
+        l.skyColor=mix(night,lit.skyColor,dayLight);
+        l.groundColor=mix(night*.5f,lit.groundColor,dayLight);
+        l.fogColor=mix(night,lit.fogColor,dayLight);
         l.sunIntensity=base.sunIntensity*std::max(dayLight*std::clamp(up*1.6f+.25f,.25f,1.f),.16f);
         if (dayClock<lastSky) std::printf("day ends: season month=%d temperature=%.1fC daylight=%lld permille growth=%lld permille\n",
             m.month,double(m.temperatureMilliC)*.001,(long long)m.daylightPermille,(long long)m.growthPermille);
