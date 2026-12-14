@@ -16,6 +16,9 @@
 //      GENESIS_SCENE_YEAR_SECONDS (default 1440). GENESIS_SCENE_TIME=0..1000 start of day (500 noon,
 //      default 380), GENESIS_SCENE_SEASON=0..1000 of the year from the northern spring equinox
 //      (default: local midsummer). A tidally locked sun stands still.
+//      Plants (src/PlantLife.h) sway in the planet's wind, are sized by their age and change with the
+//      biome's months: leaf-out, blossom, autumn colour, leaf fall, dry grass, snow on crowns and ground.
+//      GENESIS_SCENE_GROWTH_DAYS=N shifts the stands N days forward in their lives.
 //      GENESIS_SCENE_CACHE=<dir> baked creature GLBs (default ~/.cache/genesis-build/creatures),
 //      GENESIS_SCENE_BAKE=0 primitives only, GENESIS_SCENE_BAKE_WAIT=1 wait for every bake before the first
 //      frame (run.sh --capture / --video set it), GENESIS_SCENE_BAKE_TIMEOUT=seconds per bake (300),
@@ -32,6 +35,7 @@
 #include "Critters.h"
 #include "Herd.h"
 #include "Biome.h"
+#include "PlantLife.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
@@ -157,7 +161,38 @@ void blade(render::MeshBuilder& b,float len,float width,float droop) {
 
 // One plant of a layer at its plan's real size (metres), drawn at Tree.scale. Built only
 // from the plan's numbers: habit, stem and leaf choose the parts, sizes and angles shape them.
-render::Mesh plantMesh(gfx::Device& dev,const Plant& p) {
+// Wood, foliage and flowers apart (PlantLife.h): foliage takes the season's tint and the crown's
+// flutter, flowers fade in with the bloom, wood keeps its bark colour.
+struct PlantMeshes { render::Mesh wood, leaves, bloom; float crownY=1; };
+
+PlantMeshes splitPlant(gfx::Device& dev,const render::MeshBuilder& b,uint32_t bark,uint32_t flower) {
+    render::MeshBuilder part[3];
+    std::vector<uint32_t> remap[3];
+    float lo=1e9f, hi=-1e9f;
+    const auto& v=b.vertices();
+    const auto& ix=b.indices();
+    for (auto& r:remap) r.assign(v.size(),UINT32_MAX);
+    for (std::size_t t=0;t+2<ix.size();t+=3) {
+        const uint32_t c=v[ix[t]].rgba;
+        const int k=c==bark ? 0 : c==flower ? 2 : 1;
+        uint32_t out[3];
+        for (int j=0;j<3;++j) {
+            const uint32_t i=ix[t+std::size_t(j)];
+            if (remap[k][i]==UINT32_MAX) remap[k][i]=part[k].addVertex(v[i].pos,v[i].nrm,v[i].rgba);
+            out[j]=remap[k][i];
+            if (k==1) { lo=std::min(lo,v[i].pos.y); hi=std::max(hi,v[i].pos.y); }
+        }
+        part[k].addTriangle(out[0],out[1],out[2]);
+    }
+    PlantMeshes m;
+    if (!part[0].indices().empty()) m.wood=part[0].upload(dev);
+    if (!part[1].indices().empty()) m.leaves=part[1].upload(dev);
+    if (!part[2].indices().empty()) m.bloom=part[2].upload(dev);
+    m.crownY=hi>lo ? (lo+hi)*.5f : 1.f;
+    return m;
+}
+
+PlantMeshes plantMesh(gfx::Device& dev,const Plant& p) {
     using render::mat4;
     render::MeshBuilder b;
     const float H=std::max(float(p.heightMm)*.001f,.01f), crown=std::max(float(p.crownMm)*.001f,.01f);
@@ -276,7 +311,7 @@ render::Mesh plantMesh(gfx::Device& dev,const Plant& p) {
             }
         }
     }
-    return b.upload(dev);
+    return splitPlant(dev,b,rgb(bark),rgb(flower));
 }
 
 void release(gfx::Device& dev,render::Mesh& m) {
@@ -304,7 +339,12 @@ struct App {
     std::optional<std::string> reply;
     std::unique_ptr<Herd> herd;
     render::Mesh terrain, sea, tree;
-    std::vector<render::Mesh> plants;   // one mesh per viable layer of the planet's plant plans
+    std::vector<PlantMeshes> plants;    // one set per layer of the planet's plant plans
+    // Wind, growth and seasons of those plans (PlantLife.h), in the scene's biome.
+    std::vector<genesis::plantplan::Plan> lifePlans;
+    genesis::plantlife::Air air;
+    genesis::plantlife::Calendar calendar;
+    double clock=0;                       // seconds of scene time: wind and growth
     CreatureMeshes deer, hunter;
     CritterMeshes flyer, swimmer, crawler;   // the planet's other plans (Critters.h)
     int focus=0;                              // kFocus: what the camera follows
@@ -482,7 +522,7 @@ struct App {
     }
 
     void releasePlants() {
-        for (auto& m:plants) release(*dev,m);
+        for (auto& m:plants) { release(*dev,m.wood); release(*dev,m.leaves); release(*dev,m.bloom); }
         plants.clear();
     }
 
@@ -529,6 +569,8 @@ struct App {
         gb::Planet p;
         p.env=s.environment;
         atlas=gb::atlas(p);
+        lifePlans=genesis::plantplan::flora(s.environment);
+        air=genesis::plantlife::air(s.environment);
         home=-1;
         if (const char* lat=std::getenv("GENESIS_SCENE_LATITUDE"); lat && *lat) home=gb::biomeAt(*atlas,std::atoi(lat),200);
         for (const auto& b:atlas->biomes)
@@ -536,6 +578,7 @@ struct App {
         if (home<0) home=gb::biomeAt(*atlas,0,200);
         if (home<0) return;
         const auto& b=atlas->biomes[std::size_t(home)];
+        calendar=genesis::plantlife::calendar(b);
         dayClock=envInt("GENESIS_SCENE_TIME",380);
         yearClock=envInt("GENESIS_SCENE_SEASON",b.hemisphere<0 ? 750 : 250);
         std::printf("biome %s zone=%s lat=%.1f T=%.1fC (%.1f..%.1f) rain=%lldmm npp=%lldg/m2 day=%lldh year=%lld days\n",
@@ -759,6 +802,7 @@ struct App {
             if (steps==8) acc=0;
             if (herd->stats().ticks>=nextReport) { report(); nextReport+=150; }
             sky(dt);
+            clock+=dt;
             const float3 c=centroid();
             const float k=1.f-std::exp(-float(dt)*1.5f);
             follow=follow+(c-follow)*k;
@@ -771,6 +815,102 @@ struct App {
         p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
         if (prismaOk) { renderer.render(p,&prisma); renderer.resolvePrisma(); }
         else renderer.render(p);
+    }
+
+    // The planet's plan of a drawn plant layer, for wind, growth and season.
+    const genesis::plantplan::Plan* lifePlan(int layer) const {
+        const auto& sp=herd->spec().plants;
+        if (layer<0 || std::size_t(layer)>=sp.size()) return nullptr;
+        for (const auto& p:lifePlans) if (sp[std::size_t(layer)].layer==genesis::plantplan::name(p.layer)) return &p;
+        return nullptr;
+    }
+
+    // One plant: bent about its base by the wind, sized by its age, foliage tinted by the season,
+    // fluttering about the crown's centre, flowers fading in, snow whitening the crown.
+    void drawPlant(const Tree& t) {
+        using render::mat4;
+        namespace gl=genesis::plantlife;
+        const auto& m=plants[std::size_t(t.layer)];
+        const auto* plan=lifePlan(t.layer);
+        const std::uint64_t seed=std::uint64_t(std::int64_t(t.x*1000))*73856093ULL^std::uint64_t(std::int64_t(t.z*1000))*19349663ULL;
+        float size=1, down=0, cross=0, flutter=0;
+        gl::Phase ph;
+        if (plan) {
+            const auto sw=gl::sway(*plan,air);
+            const auto b=gl::bend(sw,air,I(clock*1000.),I(t.x*1000),I(t.z*1000),seed);
+            down=float(b.downMrad)*.001f; cross=float(b.crossMrad)*.001f; flutter=float(b.flutterMrad)*.001f;
+            const auto g=gl::growth(*plan,herd->spec().environment);
+            const I year=atlas ? std::max<I>(atlas->climate.yearDays,1) : 365;
+            const I day=I(std::floor(clock/std::max(envInt("GENESIS_SCENE_YEAR_SECONDS",1440),1)*double(year)))+I(yearClock*double(year)/1000.);
+            size=float(gl::sizePermille(g,gl::ageDays(g,seed,day+I(envInt("GENESIS_SCENE_GROWTH_DAYS",0)))))*.001f;
+            if (atlas && home>=0) ph=gl::phase(*plan,calendar,I(yearClock));
+        }
+        // Wind toward the azimuth: rotate the bend into that frame (+X east, -Z north).
+        const float az=float(air.directionTenths)*.1f*3.14159265f/180.f, phi=1.5707963f-az;
+        const mat4 bendM=mat4::rotateY(phi)*mat4::rotateZ(-down)*mat4::rotateX(cross)*mat4::rotateY(-phi);
+        const float k=t.scale*size;
+        const mat4 root=mat4::translate({t.x,t.y,t.z})*bendM*mat4::rotateY(t.yaw)*mat4::scale({k,k,k});
+        if (m.wood.ib.valid()) renderer.drawMesh(m.wood,root,{1,1,1,1});
+        const float leaf=float(ph.leafPermille)*.001f;
+        if (m.leaves.ib.valid() && leaf>.04f) {
+            // Thinning crown: shrink it about its centre while the leaves go.
+            const float c=m.crownY, thin=.35f+.65f*leaf;
+            const mat4 crown=mat4::translate({0,c,0})*mat4::rotateX(flutter)*mat4::rotateZ(flutter*.6f)*mat4::scale({thin,thin,thin})*mat4::translate({0,-c,0});
+            renderer.drawMesh(m.leaves,root*crown,foliage(t.layer,ph));
+        }
+        const float bloom=float(ph.bloomPermille)*.001f;
+        if (m.bloom.ib.valid() && bloom>.05f) renderer.drawMesh(m.bloom,root,{1,1,1,std::clamp(bloom*1.4f,0.f,1.f)});
+    }
+
+    // Season colour over the plan's own foliage colour, blossom on branched crowns, then snow.
+    // Vertex colours hold the plan's colour as display (gamma) values and the tint multiplies them
+    // as they are, so the tint is the change in display space.
+    float4 foliage(int layer,const genesis::plantlife::Phase& ph) const {
+        const auto& p=herd->spec().plants[std::size_t(layer)];
+        const auto* plan=lifePlan(layer);
+        if (!plan) return {1,1,1,1};
+        const auto shown=[](const std::array<I,3>& c) {
+            return float3{std::pow(float(c[0])*.001f,1/2.2f),std::pow(float(c[1])*.001f,1/2.2f),std::pow(float(c[2])*.001f,1/2.2f)};
+        };
+        float3 c=shown(ph.color);
+        if (p.habit=="branched" && ph.bloomPermille>0)
+            c=mix(c,mix(shown(ph.bloomColor),float3{1,1,1},.2f),float(ph.bloomPermille)*.001f*.85f);
+        c=mix(c,float3{.92f,.94f,.97f},float(ph.crownSnowPermille)*.001f*.8f);
+        const float3 base=shown(plan->leafColor);
+        const auto ratio=[](float now,float was) { return std::clamp(now/std::max(was,.03f),0.f,6.f); };
+        return {ratio(c.x,base.x),ratio(c.y,base.y),ratio(c.z,base.z),1};
+    }
+
+    // The terrain carries the ground layer's summer colour; the season dries or greens it and
+    // snow whitens it (ratio over the display colour terrainMesh used).
+    float4 groundTint() const {
+        namespace gl=genesis::plantlife;
+        const auto& s=herd->spec();
+        if (!s.planned || !atlas || home<0) return {1,1,1,1};
+        const auto* g=s.plant("ground");
+        int layer=-1;
+        for (std::size_t i=0;i<s.plants.size();++i) if (&s.plants[i]==g) layer=int(i);
+        const auto* plan=layer>=0 ? lifePlan(layer) : nullptr;
+        const float3 soil=climate(s,{.52f,.45f,.36f});
+        const float cover=g ? std::clamp(float(g->coverPermille)/1000.f,0.f,1.f) : 0.f;
+        gl::Phase ph;
+        if (plan) ph=gl::phase(*plan,calendar,I(yearClock));
+        else {
+            // No ground plants: snow only.
+            const auto pos=I(yearClock)*gl::months/1000;
+            ph.snowPermille=calendar.snowPermille[std::size_t(std::clamp<I>(pos,0,gl::months-1))];
+        }
+        float3 base=soil, now=soil;
+        if (g) {
+            base=mix(soil,display(g->leafColor,.9f),cover);
+            std::array<float,3> season=g->leafColor;
+            if (plan) for (int k=0;k<3;++k)
+                season[std::size_t(k)]*=float(ph.color[std::size_t(k)])/float(std::max<I>(plan->leafColor[std::size_t(k)],10));
+            now=mix(soil,display(season,.9f),cover);
+        }
+        const float3 want=mix(now,{.8f,.82f,.86f},float(ph.snowPermille)*.001f*.92f), b=base;
+        const auto ratio=[](float a,float d) { return std::clamp(a/std::max(d,.02f),0.f,8.f); };
+        return {ratio(want.x,b.x),ratio(want.y,b.y),ratio(want.z,b.z),1};
     }
 
     void drawCreature(const CreatureMeshes& c,const BodyPose& pose,const render::mat4& root,float4 coat) {
@@ -794,10 +934,13 @@ struct App {
     void draw() {
         using render::mat4;
         scratchUsed=0;
-        renderer.drawMesh(terrain,{},{1,1,1,1},render::kDrawStatic);
+        renderer.drawMesh(terrain,{},groundTint(),render::kDrawStatic);
         herd->world().each<Tree>([&](Entity,Tree& t) {
-            const auto& m=plants.empty() ? tree : plants[std::size_t(t.layer)];
-            renderer.drawMesh(m,mat4::translate({t.x,t.y,t.z})*mat4::rotateY(t.yaw)*mat4::scale({t.scale,t.scale,t.scale}),{1,1,1,1});
+            if (plants.empty()) {
+                renderer.drawMesh(tree,mat4::translate({t.x,t.y,t.z})*mat4::rotateY(t.yaw)*mat4::scale({t.scale,t.scale,t.scale}),{1,1,1,1});
+                return;
+            }
+            drawPlant(t);
         });
         herd->world().each<Creature,Motion,Pose>([&](Entity,Creature& c,Motion& m,Pose& p) {
             // Coat colour and proportions come from this individual's ecosystem genes.
