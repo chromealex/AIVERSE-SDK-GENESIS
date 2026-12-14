@@ -114,6 +114,11 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
+CI (`.github/workflows/platforms.yml`) собирает и гоняет тот же CTest на Linux (GCC), macOS
+(AppleClang, arm64) и Windows (MSVC), затем сверяет SHA-256 выходов мировых моделей всех трёх ОС
+(`tests/platform_checksums.py`): один сид должен давать один мир на любой платформе. FP-контракция
+выключена на всех компиляторах (Clang на arm64 иначе сливает `a*b+c` в FMA).
+
 ## Известные проблемы
 
 - **Приёмка Morphospace Q1 не пройдена.** Она запускается с

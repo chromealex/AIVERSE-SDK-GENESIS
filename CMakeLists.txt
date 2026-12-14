@@ -7,6 +7,22 @@ if(NOT EXISTS "${AIVERSE_ROOT}/engine/platform/Plugins.h")
   message(FATAL_ERROR "Set AIVERSE_ROOT to the pinned AIVERSE checkout")
 endif()
 enable_testing()
+# Same results on every platform: no floating-point contraction anywhere (arm64 Clang fuses
+# a*b+c into FMA by default; MSVC /fp:precise without /fp:contract never fuses), which the
+# bitwise plan/mesher parity with the Python reference and cross-OS multiplayer both need.
+if(MSVC)
+  set(genesis_no_contract /fp:precise)
+  add_compile_options(/utf-8 /bigobj /permissive- /Zc:preprocessor)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX)
+else()
+  set(genesis_no_contract -ffp-contract=off)
+endif()
+add_compile_options(${genesis_no_contract})
+if(APPLE)
+  # Apple clang fuses sin(x) and cos(x) into __sincos_stret, which differs from sin/cos in the
+  # last bit: the C++ plan then no longer matches the Python reference (morph_parity).
+  add_compile_options(-fno-builtin-sin -fno-builtin-cos -fno-builtin-sinf -fno-builtin-cosf)
+endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options("-ffile-prefix-map=${AIVERSE_ROOT}=aiverse" "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=genesis")
 endif()
@@ -32,18 +48,18 @@ endforeach()
 # with the Python reference requires no floating-point contraction.
 add_executable(morph examples/Morph.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
-target_compile_options(morph PRIVATE -ffp-contract=off)
+target_compile_options(morph PRIVATE ${genesis_no_contract})
 # Creature baker of the demo scene (examples/scene/Bake.h): vector -> mesher -> walking GLB.
 add_executable(genesis_bake examples/scene/Bake.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(genesis_bake PRIVATE src ${AIVERSE_ROOT})
-target_compile_options(genesis_bake PRIVATE -ffp-contract=off)
+target_compile_options(genesis_bake PRIVATE ${genesis_no_contract})
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
-         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
+         "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
-target_compile_options(morph_sheet PRIVATE -ffp-contract=off)
+target_compile_options(morph_sheet PRIVATE ${genesis_no_contract})
 add_test(NAME morph_sheet COMMAND morph_sheet "${CMAKE_SOURCE_DIR}/morphospace/references/fish.json")
 # Behaviour-driven clip choice (Animate.h): gait ladder with transitions, moods, water and air.
 add_executable(animate tests/Animate.cpp)
@@ -57,15 +73,15 @@ set(morph_validator "")
 if(DEFINED ENV{GLTF_VALIDATOR_DIR})
   set(morph_validator --validator "$ENV{GLTF_VALIDATOR_DIR}")
 endif()
-add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_export.py"
+add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_export.py"
          "$<TARGET_FILE:morph>" --quick ${morph_validator})
 # Clips for non-walking bodies and organs (MorphMotion.h): Swim, Slither, Flap,
 # Glide, Snap, Sway on the plan skeleton and in exported GLBs.
 # Coats painted on exported bodies (src/MorphCoat.h, `morph export --coat`).
 add_test(NAME morph_coat COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
-         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_coat.py" "$<TARGET_FILE:morph>" ${morph_validator})
+         "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_coat.py" "$<TARGET_FILE:morph>" ${morph_validator})
 add_test(NAME morph_motion COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
-         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_motion.py" "$<TARGET_FILE:morph>" ${morph_validator})
+         "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_motion.py" "$<TARGET_FILE:morph>" ${morph_validator})
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
 target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
@@ -236,17 +252,17 @@ set_tests_properties(coat_parity PROPERTIES DEPENDS "coat_0;coat_1")
 add_executable(morph_loft tests/MorphLoft.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_loft PRIVATE src examples/scene ${AIVERSE_ROOT})
 add_test(NAME morph_loft COMMAND morph_loft "${CMAKE_SOURCE_DIR}/morphospace/references")
-add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
+add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
 # Engine export (docs/export.md): creatures and plants as named, grounded GLB for Blender, Unity, Unreal.
 add_executable(genesis_export examples/Export.cpp)
 target_include_directories(genesis_export PRIVATE examples/scene src)
-target_compile_options(genesis_export PRIVATE -ffp-contract=off)
+target_compile_options(genesis_export PRIVATE ${genesis_no_contract})
 target_link_libraries(genesis_export PRIVATE genesis_package1)
 set(GENESIS_BLENDER_PYTHON "" CACHE FILEPATH "Python with the bpy module (pip install bpy): Blender import check")
 set(GENESIS_USD_PYTHON "" CACHE FILEPATH "Python with usd-core (pip install usd-core): USD check")
-add_test(NAME export_engines COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/export_engines.py"
+add_test(NAME export_engines COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/export_engines.py"
          "$<TARGET_FILE:genesis_export>" "${CMAKE_BINARY_DIR}/export" --blender "${GENESIS_BLENDER_PYTHON}"
          --usd "${GENESIS_USD_PYTHON}"
          ${morph_validator})
@@ -346,7 +362,7 @@ add_custom_target(package_studio
   DEPENDS genesis_studio studio/plugin.json studio/package.cmake studio/panel/main.js studio/panel/main.css VERBATIM)
 add_dependencies(studio_check package_studio)
 # The staged package passes the engine Plugin Manager's manifest rules and digests.
-add_test(NAME studio_package COMMAND "${Python3_EXECUTABLE}" -B
+add_test(NAME studio_package COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_package.py" "${AIVERSE_ROOT}" "${studio_stage}/genesis" ${studio_target})
 
 # Morphospace Q1 acceptance (full packaged export, replay, all 28 references)
@@ -361,7 +377,7 @@ foreach(mode IN ITEMS 0 1)
   add_test(NAME morphospace_${mode}
     COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
       "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
-      "${Python3_EXECUTABLE}" -B research/morphospace10-integration/packaged.py ${mode})
+      "${Python3_EXECUTABLE}" -X utf8 -B research/morphospace10-integration/packaged.py ${mode})
   set_tests_properties(morphospace_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
 endforeach()
 option(GENESIS_MORPH_FULL_REPLAY "Replay every transition in four independent processes" OFF)
@@ -370,7 +386,7 @@ if(GENESIS_MORPH_FULL_REPLAY)
   set(morph_limit "")
 endif()
 add_test(NAME morphospace_replay
-  COMMAND "${Python3_EXECUTABLE}" -B tests/morphospace_replay.py
+  COMMAND "${Python3_EXECUTABLE}" -X utf8 -B tests/morphospace_replay.py
     --native "$<TARGET_FILE_DIR:morphospace_0>" ${morph_limit}
     --report "${CMAKE_BINARY_DIR}/morphospace-replay.json")
 set_tests_properties(morphospace_replay PROPERTIES WORKING_DIRECTORY "${morph_root}"
@@ -381,17 +397,17 @@ endif()
 foreach(mode IN ITEMS 0 1)
   add_test(NAME ecosystem_forms_${mode}
     COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
-      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/ecosystem_forms.py" $<TARGET_FILE:ecosystem${mode}>)
+      "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/ecosystem_forms.py" $<TARGET_FILE:ecosystem${mode}>)
 endforeach()
 
 # Planet body plans must be valid Morphospace plans (no mesher needed).
 foreach(mode IN ITEMS 0 1)
   add_test(NAME bodyplan_forms_${mode}
     COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
-      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/bodyplan_forms.py" $<TARGET_FILE:bodyplan${mode}>)
+      "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/bodyplan_forms.py" $<TARGET_FILE:bodyplan${mode}>)
   add_test(NAME plantplan_forms_${mode}
     COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
-      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/plantplan_forms.py" $<TARGET_FILE:plantplan${mode}>)
+      "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/plantplan_forms.py" $<TARGET_FILE:plantplan${mode}>)
 endforeach()
 
 # Q1/1 checks use the same staged authoring files and packaged plugin binaries.
@@ -405,7 +421,7 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME q1_${scope}_${mode}
       COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
         "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
-        "${Python3_EXECUTABLE}" -B research/ms10q-package/gates.py ${mode}
+        "${Python3_EXECUTABLE}" -X utf8 -B research/ms10q-package/gates.py ${mode}
         "${CMAKE_BINARY_DIR}/q1-${scope}-${mode}.jsonl" ${scope})
     set_tests_properties(q1_${scope}_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
   endforeach()
@@ -418,7 +434,7 @@ foreach(file IN ITEMS check.py negative.py fixture_encoder.py)
                  "${morph_root}/tests/${file}" COPYONLY)
 endforeach()
 add_test(NAME q1_negative COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
-         "${Python3_EXECUTABLE}" -B tests/check.py)
+         "${Python3_EXECUTABLE}" -X utf8 -B tests/check.py)
 set_tests_properties(q1_negative PROPERTIES WORKING_DIRECTORY "${morph_root}")
 
 # E1 admission and negative controls, separate from reference qualification.
@@ -429,7 +445,7 @@ endforeach()
 foreach(mode IN ITEMS 0 1)
   add_test(NAME q1_events_${mode} COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
            "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
-           "${Python3_EXECUTABLE}" -B tests/smoke.py ${mode})
+           "${Python3_EXECUTABLE}" -X utf8 -B tests/smoke.py ${mode})
   set_tests_properties(q1_events_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
 endforeach()
 
@@ -438,6 +454,6 @@ configure_file("${CMAKE_SOURCE_DIR}/research/ms10q-repair-c17/membership.py"
 foreach(mode IN ITEMS 0 1)
   add_test(NAME q1_membership_${mode} COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
            "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
-           "${Python3_EXECUTABLE}" -B tests/membership.py ${mode})
+           "${Python3_EXECUTABLE}" -X utf8 -B tests/membership.py ${mode})
   set_tests_properties(q1_membership_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
 endforeach()

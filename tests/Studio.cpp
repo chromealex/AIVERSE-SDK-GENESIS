@@ -13,6 +13,9 @@
 #include <stdexcept>
 #include <string>
 #if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #else
 #include <dlfcn.h>
@@ -100,11 +103,11 @@ int main(int argc, char** argv) try {
 
     auto brief = call(invoke, "genesis_world", R"({"preset":"earth","summary":true})");
     if (brief.error) throw std::runtime_error("summary failed: " + brief.text);
-    auto small = parsed(brief.text);
-    CHECK(small["experiment"].str() == "world" && small["creatures"].arr.size() == world["creatures"].arr.size());
+    auto summary = parsed(brief.text);
+    CHECK(summary["experiment"].str() == "world" && summary["creatures"].arr.size() == world["creatures"].arr.size());
     CHECK(brief.text.find("\"recipe\"") == std::string::npos && brief.text.size() < full.text.size());
-    for (size_t i = 0; i < small["creatures"].arr.size(); ++i)
-        CHECK(small["creatures"].arr[i]["role"].str() == world["creatures"].arr[i]["role"].str());
+    for (size_t i = 0; i < summary["creatures"].arr.size(); ++i)
+        CHECK(summary["creatures"].arr[i]["role"].str() == world["creatures"].arr[i]["role"].str());
     // Same request, same reply.
     CHECK(call(invoke, "genesis_world", R"({"summary":true,"preset":"earth"})").text == brief.text);
 
