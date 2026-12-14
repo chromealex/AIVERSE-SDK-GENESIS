@@ -61,7 +61,8 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 приручение, охота, нападение хищников), LOD по экранному размеру; около 2,6 тыс. животных вокруг
 игрока на Земле при тике 55 мкс. Окно `genesis_wild` рисует его с игроком: тайлы террейна до 900 м,
 инстансинг животных и деревьев; настоящие тела из общего кэша запекания с индексными LOD
-скиннинга и запечённой анимацией движка.
+скиннинга и запечённой анимацией движка до горизонта; процедурные деревья, кусты и трава из планов
+растений (`examples/scene/Flora.h`).
 Охота, разведение и одомашнивание меняют отбор (`src/Husbandry.h`, [docs/husbandry.md](docs/husbandry.md)):
 у спутников есть гены, их можно разводить и вести программу отбора; на охотящихся видах
 сдвигаются линии, и они становятся пугливее.
@@ -72,12 +73,19 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 сезонов планеты.
 Профили качества `mobile`…`ultra` ([docs/quality.md](docs/quality.md))
 выбираются по GPU, потокам и памяти: что симулируется — фиксировано для мира, что рисуется —
-подстраивается под время кадра.
+подстраивается под время кадра. Ближние тёплые стада двигаются по особям, и этот шаг считается на GPU
+побитно так же, как на CPU ([docs/crowd.md](docs/crowd.md)).
 
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
 и самообновление древостоя, листопад, осенний цвет, сухая трава, цветение и снег по месяцам биома;
 целочисленно, для поворота узла и tint экземпляра. Подключено к демо-сцене; к `genesis_wild` — следующим шагом.
+
+**Экспорт в Blender, Unity, Unreal** `genesis_export` ([docs/export.md](docs/export.md)): вид или
+целый мир (`genesis_export world earth out/`) в GLB и USD/USDZ (`--usdz`) с именованными костями и материалами, началом
+координат на земле, клипами и паспортом; растения — статичные меши из трубок (`src/MorphTubes.h`).
+Импорт проверен в Blender 5.3 headless, glTF Validator и валидаторами OpenUSD (CTest `export_engines`); Unity и Unreal — по
+инструкции, автоматически не проверены.
 
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
 `src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
@@ -92,7 +100,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
