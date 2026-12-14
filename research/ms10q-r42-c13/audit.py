@@ -90,11 +90,18 @@ def freeze(pin):
     need(len(revs)==1,"freeze count")
     rev=revs[0]
     need(blob(pin,C+"FREEZE.md")==blob(rev,C+"FREEZE.md"),"freeze changed")
+    code="c4a231fd6f940b8644b3bbc8493716ec40d8b611"
+    need(git("rev-parse",rev+"^").decode().strip()==code,"candidate pin")
+    need(git("diff","--name-only",code,rev).decode().splitlines()==[C+"FREEZE.md"],"not separate")
+    doc=blob(rev,C+"FREEZE.md").decode()
+    need(all(s in doc for s in (code,REG,BASE,R4,R41,SDK)),"source")
+    for f in ("analytic.py","assemble.py","compare.py","measure.py","pins.json","run.sh"):
+        need(C+f+" "+sha(blob(rev,C+f)) in doc,"driver")
     old=sources()
     patches=json.loads(blob(rev,C+"pins.json"))
     need(set(patches)=={M+n+".py" for n in ("field","union","contacts")},"R4.2 modules")
     for f,(s,h) in patches.items():
-        need(f in old and sha(blob(s,f))==h,"source drift")
+        need(f+" "+s+" "+h in doc and f in old and sha(blob(s,f))==h,"source drift")
     return dict(out,status="frozen",freeze=rev,patches=patches)
 
 

@@ -1,0 +1,20 @@
+[
+  {
+    "admitted": true,
+    "c17": "overlap",
+    "exact": "overlap",
+    "same": true
+  },
+  {
+    "admitted": false,
+    "c17": "tangent",
+    "exact": "tangent",
+    "same": true
+  },
+  {
+    "admitted": false,
+    "c17": "gap",
+    "exact": "gap",
+    "same": true
+  }
+]

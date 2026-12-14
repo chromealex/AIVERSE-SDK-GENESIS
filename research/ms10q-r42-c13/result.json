@@ -1,0 +1,33 @@
+{
+  "C17": "ec6789cf88493f4838b34c7567c43877d27d844d00c51eccd4a87c8dbc45c535",
+  "C23": "6bfe31ebaec2cb20de8d5b36a0ad25d5f7bcd0d38c4867263a90ca47fbd703cb",
+  "cells": 123812,
+  "changed": 0,
+  "depth": 24,
+  "exported": 0,
+  "journal": "14c52e15eb686523bdcece1e144f14f1a99069f256a18c18f5c39dfe7cadd078",
+  "links": 109,
+  "passed": 0,
+  "plans": 6,
+  "qualification": "fail",
+  "reasons": {
+    "budget": 7,
+    "cell": 2,
+    "extra": 8,
+    "scan": 92
+  },
+  "runs": 4,
+  "stages": {
+    "contacts": 5,
+    "tree": 1
+  },
+  "stops": {
+    "R4 max_leaves exceeded": 1,
+    "contact unknown": 5
+  },
+  "transitions": {
+    "overlap_overlap": 100,
+    "unknown_overlap": 2,
+    "unknown_unknown": 7
+  }
+}
