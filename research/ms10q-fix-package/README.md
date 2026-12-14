@@ -24,3 +24,7 @@ It checks both Git sources against pins.json, executes the packaged tests,
 verifies both mode logs against independent replay, checks ECS and the schedule,
 then propagates CTest status. Review counts.json even on failure. Use a fresh
 directory or a compatible build for this checkout, never another worktree's cache.
+
+The quick pass defaults to three independent workers. Use --jobs 1 for
+a sequential comparison. Both paths preserve the reference order and
+write only aggregate counts. No effect on CTest or the acceptance rules.
