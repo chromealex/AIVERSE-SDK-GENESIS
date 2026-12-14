@@ -1,0 +1,162 @@
+{
+  "control": "ddc93d53660c82a1d3d76eb5f97001b3d33788ad73ba6fc7a3674ff931ff7252",
+  "counts": {
+    "changed": 0,
+    "gained": 2,
+    "overlap": 102,
+    "plans": 6,
+    "plans_refused": 5,
+    "retained": 100,
+    "unknown": 7
+  },
+  "coverage": {
+    "depth": 179,
+    "disjoint": 3266,
+    "excluded": 24304,
+    "extra": 38636,
+    "nodes": 123812,
+    "pairs": 5200,
+    "pending": 75471,
+    "roots": 1934,
+    "split": 99506
+  },
+  "former": [
+    {
+      "count": 1,
+      "kind": "overlap",
+      "reason": "cell",
+      "stats": {
+        "depth": 6,
+        "disjoint": 19,
+        "excluded": 175,
+        "extra": 4096,
+        "nodes": 394,
+        "pairs": 64,
+        "pending": 87,
+        "roots": 45,
+        "split": 218
+      },
+      "verified": true
+    },
+    {
+      "count": 1,
+      "kind": "overlap",
+      "reason": "cell",
+      "stats": {
+        "depth": 19,
+        "disjoint": 178,
+        "excluded": 1540,
+        "extra": 4096,
+        "nodes": 8730,
+        "pairs": 224,
+        "pending": 5694,
+        "roots": 46,
+        "split": 7189
+      },
+      "verified": true
+    },
+    {
+      "count": 2,
+      "kind": "unknown",
+      "reason": "budget",
+      "stats": {
+        "depth": 21,
+        "disjoint": 3,
+        "excluded": 3077,
+        "extra": 4096,
+        "nodes": 16384,
+        "pairs": 16,
+        "pending": 10243,
+        "roots": 13,
+        "split": 13307
+      },
+      "verified": true
+    },
+    {
+      "count": 1,
+      "kind": "unknown",
+      "reason": "budget",
+      "stats": {
+        "depth": 21,
+        "disjoint": 33,
+        "excluded": 2925,
+        "extra": 4096,
+        "nodes": 16384,
+        "pairs": 64,
+        "pending": 10565,
+        "roots": 31,
+        "split": 13459
+      },
+      "verified": true
+    },
+    {
+      "count": 1,
+      "kind": "unknown",
+      "reason": "budget",
+      "stats": {
+        "depth": 21,
+        "disjoint": 33,
+        "excluded": 2942,
+        "extra": 4096,
+        "nodes": 16384,
+        "pairs": 64,
+        "pending": 10531,
+        "roots": 31,
+        "split": 13442
+      },
+      "verified": true
+    },
+    {
+      "count": 1,
+      "kind": "unknown",
+      "reason": "budget",
+      "stats": {
+        "depth": 22,
+        "disjoint": 72,
+        "excluded": 4751,
+        "extra": 4096,
+        "nodes": 16384,
+        "pairs": 112,
+        "pending": 6922,
+        "roots": 40,
+        "split": 11633
+      },
+      "verified": true
+    },
+    {
+      "count": 1,
+      "kind": "unknown",
+      "reason": "budget",
+      "stats": {
+        "depth": 24,
+        "disjoint": 38,
+        "excluded": 2880,
+        "extra": 4096,
+        "nodes": 16384,
+        "pairs": 64,
+        "pending": 10650,
+        "roots": 26,
+        "split": 13504
+      },
+      "verified": true
+    },
+    {
+      "count": 1,
+      "kind": "unknown",
+      "reason": "budget",
+      "stats": {
+        "depth": 24,
+        "disjoint": 38,
+        "excluded": 2937,
+        "extra": 4096,
+        "nodes": 16384,
+        "pairs": 64,
+        "pending": 10536,
+        "roots": 26,
+        "split": 13447
+      },
+      "verified": true
+    }
+  ],
+  "ledger": "75bd521df7939118a11a9016e11f609df9df3a8d46113f5ceefb30e8b9281f41"
+}
