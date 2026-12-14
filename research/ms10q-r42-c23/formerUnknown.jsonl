@@ -1,0 +1,9 @@
+{"current": "overlap", "previous": "unknown", "proof": {"depth": 19, "nodes": 8730, "reason": "cell", "sha256": "1ac63b190774b691b2d7358b93733aecf17c111bc1e60f054053f91a0fbb4939"}}
+{"current": "overlap", "previous": "unknown", "proof": {"depth": 6, "nodes": 394, "reason": "cell", "sha256": "b1c27ee128033bad935cf0791d1bc1860395a8bb62ae5158c54190046d942cbf"}}
+{"current": "unknown", "previous": "unknown", "proof": {"depth": 21, "nodes": 16384, "reason": "budget", "sha256": "bb0f97d9406f89d613d734fefaf6f107bfbae3f893ea74d33965390116360f10"}}
+{"current": "unknown", "previous": "unknown", "proof": {"depth": 21, "nodes": 16384, "reason": "budget", "sha256": "c5699469055884a1619b8e260e311f96853180fcf91cf134da2a8c67c278c526"}}
+{"current": "unknown", "previous": "unknown", "proof": {"depth": 21, "nodes": 16384, "reason": "budget", "sha256": "e85cb251b7de92fa1276bf389236e0ccef268d7449c0ece1b1d02c2d2f2b9692"}}
+{"current": "unknown", "previous": "unknown", "proof": {"depth": 21, "nodes": 16384, "reason": "budget", "sha256": "e85cb251b7de92fa1276bf389236e0ccef268d7449c0ece1b1d02c2d2f2b9692"}}
+{"current": "unknown", "previous": "unknown", "proof": {"depth": 22, "nodes": 16384, "reason": "budget", "sha256": "7d27ca96489b651c5d58dc32f50a19ab97643bbbc54efc3de6f9a85b6dc6fc1c"}}
+{"current": "unknown", "previous": "unknown", "proof": {"depth": 24, "nodes": 16384, "reason": "budget", "sha256": "484af7bb3ccea60d93f10705b51fe2afe80f43c9d2b0423fd04b1c92386f73bc"}}
+{"current": "unknown", "previous": "unknown", "proof": {"depth": 24, "nodes": 16384, "reason": "budget", "sha256": "94f61cb7389f87180d60271e2374c4d3c2c5eba1263b55e961c985f2f3788041"}}
