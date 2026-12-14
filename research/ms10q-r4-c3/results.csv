@@ -1,0 +1,8 @@
+route,input,workers,mode_count,cases_per_worker,exports_per_worker,maps_per_worker,process_pairs,mode_pairs,png_diff,uv_diff,pbr_diff,glb_diff,exit,first_refusal
+base,smoke,4,2,4,4,12,8,8,0,0,0,0,0,none
+early,smoke,4,2,4,0,0,0,0,NA,NA,NA,NA,1,extract
+corrected,smoke,4,2,4,0,0,0,0,NA,NA,NA,NA,1,collapsed or folded dual triangle
+frozen,analytic,4,2,2,2,6,4,4,0,0,0,0,0,none
+frozen,bicone,4,2,4,4,18,8,8,0,0,0,0,0,none
+frozen,smoke,4,2,4,0,0,0,0,NA,NA,NA,NA,1,R4 max_leaves exceeded
+frozen,registered,4,2,6,0,0,0,0,NA,NA,NA,NA,1,contact unknown

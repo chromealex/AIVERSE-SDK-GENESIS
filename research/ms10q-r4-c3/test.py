@@ -12,7 +12,43 @@ from morphospace import textures
 import replay
 
 
-def cases(mode):
+def cases(mode,engine):
+    if engine=="frozen":
+        from trial import cases as registered
+        from morphospace import relative,relative_snapshot,events
+        from unittest.mock import patch
+        original=relative.prepare
+        packets=[]
+        def prepare(a,b,seed):
+            snap=relative_snapshot.snapshot(a,b,events.TICKS//2,seed,mode)
+            v=snap["vector"]
+            packets.append(snap)
+            return original(v["a"],v["b"],snap["seed"])
+        with patch.object(relative,"prepare",prepare):
+            jobs=list(registered())
+        assert len(jobs)==6 and len(packets)==4
+        for v,seed,plan,slots,_ in jobs:
+            if slots is None:
+                v=m.snapshot(v,seed,mode)["vector"]
+                assert plan==m.plan(v,seed)
+            yield v,seed,plan,slots
+        return
+    if engine=="analytic":
+        for seed in (42,43):
+            v=dict(version="morphospace/1",plant=0,cover="skin")
+            snap=m.snapshot(v,seed,mode)
+            plan={"parts":[dict(id="a0",parent=None,points=[[0.,0.,-.7],[0.,0.,.7]],
+                        radii=[[.4,.4]]*2,role="body",cover="skin",color=[1.]*4)]}
+            yield snap["vector"],seed,plan,None
+        return
+    if engine=="bicone":
+        from fixture5 import fixture
+        for seed in (42,43):
+            for shared in (False,True):
+                body,surface,_=fixture(shared)
+                v=dict(m.traits.defaults(),cover="scales")
+                yield m.snapshot(v,seed,mode)["vector"],seed,body,surface
+        return
     for seed in (42,43):
         for cover in ("smooth","bark"):
             vector = dict(version="morphospace/1",plant=0,head=0,neck=0,tail=0,
@@ -23,13 +59,23 @@ def cases(mode):
 
 
 def worker(engine,mode):
-    if engine == "r4":
+    if engine in ("r4","analytic","frozen"):
         from morphospace import r4
-    for v,seed,plan,slots in cases(mode):
+    for v,seed,plan,slots in cases(mode,engine):
         stats = {}
         digest = m.q1.digest(plan)
         try:
-            if engine == "r4":
+            if engine=="bicone":
+                from morphospace import covers,glb
+                from morphospace.r4 import rig,uv,materials
+                surface=slots
+                skin=rig.build(plan,surface)
+                assert uv.check_skin(surface,skin)>0
+                fields=covers.resolve(v,plan)
+                pbr=materials.build(plan,surface,fields,seed)
+                raw=glb.export(surface,skin,pbr)
+                audit=m.q1.bind(raw,plan,surface,pbr)
+            elif engine in ("r4","analytic","frozen"):
                 raw,audit = r4.export_active(v,seed,plan,slots=slots,stats=stats)
             else:
                 raw,audit = m.q1.export_active(v,seed,plan,slots=slots)
@@ -101,16 +147,19 @@ def run(engine):
             proc = subprocess.run([sys.executable,"-B",__file__,engine,str(mode)],
                                   stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
             if proc.returncode:
-                raise RuntimeError("worker failed")
+                raise RuntimeError("worker failed at "+str(proc.stderr.splitlines()[-1].split(b":")[0][:28]) if proc.stderr else "worker failed")
             results.append(list(map(json.loads,proc.stdout.splitlines())))
     counts = Counter(workers=4)
-    assert len(results[0]) == 4
+    expected={"analytic":2,"frozen":6}.get(engine,4)
+    assert len(results[0]) == expected
     diffs = Counter()
     for group in zip(*results,strict=True):
         assert len({r["digest"] for r in group}) == 1
         if any("stage" in r for r in group):
             assert all(group[0]==r for r in group)
             counts["refused_"+group[0]["stage"]] += 1
+            if group[0]["reason"] in ("ambiguous mixed leaf","collapsed or folded dual triangle","missing mixed incident leaf","R4 max_nodes exceeded","R4 max_leaves exceeded","sample budget","R4 depth exhausted","leaf budget exceeded","node budget","leaf budget","contact gap","contact unknown","R4 attribution: swallowed source"):
+                counts[group[0]["reason"]] += 1
             continue
         records = []
         for r in group:
@@ -126,7 +175,8 @@ def run(engine):
             for key,ok in replay.compare(records[a],records[b]).items():
                 diffs[key] += int(not ok)
     print(engine,json.dumps(dict(counts,diff=diffs),sort_keys=True))
-    assert not any(diffs.values()) and counts["cases"] == 4
+    if any(diffs.values()) or counts["cases"] != expected:
+        sys.exit(1)
 
 
 if __name__=="__main__":
