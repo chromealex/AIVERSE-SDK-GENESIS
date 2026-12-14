@@ -66,3 +66,10 @@
 .genesis-code-text { font-family: ui-monospace, monospace; width: 22em; }
 .genesis-saved { margin: 0; padding-left: 18px; font-size: 12px; }
 .genesis-saved li { margin: 3px 0; }
+.genesis-describe { margin: 8px 0 12px; }
+.genesis-describe textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 6px;
+  background: var(--aiverse-surface, #24272c); color: inherit; border: 1px solid var(--aiverse-border, #3a3f46); border-radius: 4px; }
+.genesis-understood { font-size: 11px; color: var(--aiverse-muted, #9aa0a6); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.genesis-chip { padding: 1px 6px; border-radius: 8px; background: var(--aiverse-surface, #24272c); border: 1px solid var(--aiverse-border, #3a3f46); }
+.genesis-agent { font-size: 12px; color: var(--aiverse-muted, #9aa0a6); }
+.genesis-agent[data-state="done"] { color: var(--aiverse-accent, #6aa7ff); }

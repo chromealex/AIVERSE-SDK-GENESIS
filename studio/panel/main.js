@@ -10,7 +10,7 @@
 //
 // Uses only Studio's React and UI library (no bundled React) and studio.invoke.
 
-const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'genesis_populate', catalog: 'genesis_catalog', share: 'genesis_share' };
+const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'genesis_populate', catalog: 'genesis_catalog', share: 'genesis_share', describe: 'genesis_describe' };
 
 // Planet sliders: key, min, max, step, unit, group. Values not in the world reply
 // (CO2, day, tilt) are sent only once the designer moves them.
@@ -61,6 +61,9 @@ const TEXT = {
     change: { 'legs+': 'one more leg pair', 'legs-': 'one leg pair less', wings: 'wings on/off', thermo: 'warm/cold blood',
       skeleton: 'other skeleton', cover: 'new cover' },
     cover: { fur: 'fur', feathers: 'feathers', scales: 'scales', skin: 'skin', chitin: 'chitin', shell: 'shell', plates: 'plates' },
+    describe: 'Describe the world', describePlaceholder: 'A cold swampy planet with a dim red sun; predators that are not scary, up to 1.5 m…',
+    draft: 'Draft', askAgent: 'Ask the agent', agentWorking: 'The Studio agent is building the world…', agentDone: 'The agent saved',
+    agentNoSave: 'The agent finished without saving a world', understood: 'Understood',
     catalog: 'Planet catalog', savedWorlds: 'Saved in this project', noSaved: 'No saved worlds yet.', noProject: 'Open a project to save worlds.',
     open: 'Open', delete: 'Delete', save: 'Save world', name: 'Name', note: 'Note', code: 'World code', copy: 'Copy',
     copied: 'Copied', openCode: 'Open code', pasteCode: 'Paste a G1-… code',
@@ -90,6 +93,9 @@ const TEXT = {
     change: { 'legs+': 'ещё пара ног', 'legs-': 'на пару ног меньше', wings: 'крылья вкл./выкл.', thermo: 'тепло-/холоднокровность',
       skeleton: 'другой скелет', cover: 'новый покров' },
     cover: { fur: 'мех', feathers: 'перья', scales: 'чешуя', skin: 'кожа', chitin: 'хитин', shell: 'панцирь', plates: 'пластины' },
+    describe: 'Опиши мир', describePlaceholder: 'Холодная болотистая планета у тусклого красного солнца; хищники не страшные, до 1,5 м…',
+    draft: 'Черновик', askAgent: 'Спросить агента', agentWorking: 'Агент Studio собирает мир…', agentDone: 'Агент сохранил',
+    agentNoSave: 'Агент закончил, но мир не сохранил', understood: 'Понято',
     catalog: 'Каталог планет', savedWorlds: 'Сохранено в проекте', noSaved: 'Сохранённых миров пока нет.', noProject: 'Открой проект, чтобы сохранять миры.',
     open: 'Открыть', delete: 'Удалить', save: 'Сохранить мир', name: 'Имя', note: 'Заметка', code: 'Код мира', copy: 'Копировать',
     copied: 'Скопировано', openCode: 'Открыть код', pasteCode: 'Вставь код G1-…',
@@ -430,6 +436,80 @@ function HistoryView({ h, React, t, world, request, setRequest, selected, ui }) 
     })) : h('p', { className: 'genesis-muted' }, t.noInterventions));
 }
 
+// ---- describe a world: keyword draft now, the Studio agent for the rest -------------------------
+export function agentPrompt(text, name, ru) {
+  const save = `genesis_catalog {"action":"save","name":"${name}","note":<${ru ? 'описание' : 'the description'}>,"request":<${ru ? 'запрос' : 'the request'}>}`;
+  return ru
+    ? `Создай мир GENESIS по описанию дизайнера и сохрани его.\nОписание: «${text}»\n` +
+      `1. Вызови genesis_describe с этим текстом: это черновик запроса.\n` +
+      `2. Уточни запрос по описанию: диапазоны в genesis_world_options, проверка через genesis_world с summary:true (status, bodyPlans, plantPlans, design.requests и unmet). Меняй ключи планеты, style, creatures и seed, пока ответ не совпадёт с описанием.\n` +
+      `3. Сохрани итог: ${save}. Окно «Планета» откроет его само.\n` +
+      `4. Коротко ответь, что получилось и что выполнить не удалось (unmet, warnings).`
+    : `Build a GENESIS world from the designer's description and save it.\nDescription: "${text}"\n` +
+      `1. Call genesis_describe with this text: it gives a draft request.\n` +
+      `2. Refine it: ranges in genesis_world_options, check with genesis_world summary:true (status, bodyPlans, plantPlans, design.requests and unmet). Change planet keys, style, creatures and seed until the reply matches the description.\n` +
+      `3. Save the result: ${save}. The Planet window opens it by itself.\n` +
+      `4. Answer briefly what worked and what could not be met (unmet, warnings).`;
+}
+
+function DescribeView({ h, React, studio, t, setRequest, ui, setError }) {
+  const Button = ui.StudioButton || 'button';
+  const ru = studio.locale() === 'ru';
+  const [text, setText] = React.useState(() => studio.storage.get('description') || '');
+  const [understood, setUnderstood] = React.useState(null);
+  const [agent, setAgent] = React.useState(null);  // {name, state: working|done|nosave, note}
+  const open = r => setRequest({ generations: 192, style: 'natural', ...r });
+  const draft = async () => {
+    try {
+      const r = await op(studio, OPS.describe, { text });
+      setUnderstood(r.understood);
+      open(r.request);
+      setError('');
+    } catch (e) { setError(String(e && e.message || e)); }
+  };
+  const ask = async () => {
+    const name = 'agent-' + Date.now().toString(36);
+    try {
+      await studio.invoke('studio.agentStart', { prompt: agentPrompt(text.replace(/[«»"]/g, "'"), name, ru) });
+      setAgent({ name, state: 'working', started: Date.now() });
+      setError('');
+    } catch (e) { setError(String(e && e.message || e)); }
+  };
+  React.useEffect(() => {
+    if (!agent || agent.state !== 'working') return undefined;
+    let live = true, timer = 0;
+    const poll = async () => {
+      try {
+        const list = await op(studio, OPS.catalog, { action: 'list' });
+        const found = list.saved.find(w => w.name === agent.name);
+        if (!live) return;
+        if (found) { open(found.request); setAgent({ ...agent, state: 'done' }); return; }
+        const info = await studio.invoke('studio.agentInfo', {});
+        if (!live) return;
+        if (info && info.running === false && Date.now() - agent.started > 4000) {
+          setAgent({ ...agent, state: 'nosave', note: info.result || '' });
+          return;
+        }
+      } catch (e) { if (live) setError(String(e && e.message || e)); }
+      if (live && Date.now() - agent.started < 15 * 60000) timer = setTimeout(poll, 2000);
+    };
+    timer = setTimeout(poll, 1000);
+    return () => { live = false; clearTimeout(timer); };
+  }, [agent && agent.name, agent && agent.state]);
+  return h('section', { className: 'genesis-describe' },
+    h('h3', null, t.describe),
+    h('textarea', { value: text, rows: 2, maxLength: 3000, placeholder: t.describePlaceholder, 'data-key': 'description',
+      onChange: e => { setText(e.target.value); studio.storage.set('description', e.target.value); } }),
+    h('div', { className: 'genesis-toolbar' },
+      h(Button, { 'data-action': 'draft', disabled: !text.trim(), onClick: draft }, t.draft),
+      h(Button, { variant: 'primary', 'data-action': 'ask-agent', disabled: !text.trim() || (agent && agent.state === 'working'), onClick: ask }, t.askAgent),
+      agent ? h('span', { className: 'genesis-agent', 'data-state': agent.state },
+        agent.state === 'working' ? t.agentWorking : agent.state === 'done' ? t.agentDone + ' genesis/worlds/' + agent.name + '.world.json'
+          : t.agentNoSave + (agent.note ? ': ' + agent.note : '')) : null),
+    understood && understood.length ? h('div', { className: 'genesis-understood' }, t.understood + ': ',
+      understood.map((u, i) => h('span', { key: i, className: 'genesis-chip', title: JSON.stringify(u.sets) }, u.phrase))) : null);
+}
+
 // ---- catalog, saved worlds and world codes -------------------------------------------------------
 function CatalogView({ h, React, studio, t, request, setRequest, ui, setError }) {
   const Button = ui.StudioButton || 'button';
@@ -568,7 +648,7 @@ function PlanetWindow({ studio }) {
       STYLES.map(p => h('option', { key: p, value: p }, p)))),
     h('label', null, t.generations, ' ', h('input', { type: 'number', min: 0, max: 512, step: 16, value: request.generations ?? 192,
       className: 'genesis-number', onChange: e => set('generations', Math.max(0, Math.min(512, Math.round(Number(e.target.value) || 0)))) })),
-    h('label', null, t.seed, ' ', h('input', { type: 'number', min: 0, value: request.seed ?? '', className: 'genesis-number',
+    h('label', null, t.seed, ' ', h('input', { type: 'number', min: 0, value: request.seed ?? '', className: 'genesis-number', 'data-key': 'seed',
       onChange: e => e.target.value === '' ? unset('seed') : set('seed', Math.max(0, Math.round(Number(e.target.value)))) })),
     h(Button, { onClick: () => set('seed', Math.floor(Math.random() * 4294967295)) }, t.newWorld));
 
@@ -644,6 +724,7 @@ function PlanetWindow({ studio }) {
   return h('div', { className: 'genesis-planet' },
     h('header', null, h('h2', null, t.title), h('p', { className: 'genesis-muted' }, t.subtitle)),
     header,
+    h(DescribeView, { h, React, studio, t, setRequest, ui, setError }),
     h('div', { className: 'genesis-columns' },
       h('div', { className: 'genesis-controls' }, ['planet', 'star', 'water'].map(group)),
       h('div', { className: 'genesis-results' },

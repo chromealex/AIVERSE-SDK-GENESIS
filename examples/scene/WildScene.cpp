@@ -139,7 +139,9 @@ struct App {
         auto species=wildSpecies(spec,lines,densityPermille);
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
-        wild=std::make_unique<living::World>(quality::config(prof.sim),species,ground,0x57494c44ULL);
+        living::Config cfg=quality::config(prof.sim);
+        cfg.gravityMg=spec.gravityMilliG;
+        wild=std::make_unique<living::World>(cfg,species,ground,0x57494c44ULL);
         painter.build(*dev,spec,species,lines);
         painter.setBreeds(all);   // after build: build releases the previous world's bodies
         land.release(*dev);
@@ -208,7 +210,8 @@ struct App {
         c.bind("Zoom",{ei::Device::Keyboard,int(K::Minus)},{ei::Modifier::scale(-.15f)});
         c.bind("Run",{ei::Device::Keyboard,int(K::LeftShift)});
         const std::pair<const char*,K> presses[]={{"Crouch",K::C},{"Feed",K::E},{"Strike",K::Q},{"Scare",K::R},
-            {"Follow",K::Num7},{"Stay",K::Num8},{"Guard",K::Num9},{"Spectate",K::Tab}};
+            {"Follow",K::Num7},{"Stay",K::Num8},{"Guard",K::Num9},{"Spectate",K::Tab},
+            {"Breed",K::B},{"Ride",K::F},{"Pack",K::P}};
         for (const auto& [name,key]:presses) {
             input.defineAction({name,ei::ValueType::Boolean});
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
@@ -245,6 +248,9 @@ struct App {
             if (e.action=="Stay") wild->command({living::CommandKind::order,living::Order::stay});
             if (e.action=="Guard") wild->command({living::CommandKind::order,living::Order::guard});
             if (e.action=="Spectate") spectator=!spectator;
+            if (e.action=="Breed") wild->command({living::CommandKind::breed});
+            if (e.action=="Ride") wild->command({wild->riding() ? living::CommandKind::dismount : living::CommandKind::ride});
+            if (e.action=="Pack") { living::Command c{living::CommandKind::pack}; c.massKg=10; wild->command(c); }
         }
         if (const auto* m=input.state("Move"); m && m->active) { mx=m->value.x; mz=m->value.y; }
         if (const auto* r=input.state("Run"); r && r->active) run=true;
@@ -256,6 +262,8 @@ struct App {
         const float fx=-std::cos(cam.yaw), fz=-std::sin(cam.yaw);
         float vx=fx*mz-fz*mx, vz=fz*mz+fx*mx;
         float speed=crouch ? .8f : run ? 6.f : 1.6f;
+        // Mounted: the mount's gaits with the rider and its pack on this planet.
+        if (wild->riding()) speed=run ? wild->rideSpeed() : std::min(wild->rideSpeed(),2.5f);
         if (!script.empty()) scripted(dt,vx,vz,speed);
         const float l=std::hypot(vx,vz);
         if (l>1e-3f) { vx=vx/l*speed; vz=vz/l*speed; facing=std::atan2(vz,vx); } else vx=vz=0;
