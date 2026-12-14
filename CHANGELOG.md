@@ -6,37 +6,60 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-### Added
-- `exoplanet` method (experimental, schema 1, [docs/exoplanet.md](docs/exoplanet.md)): a real planet from
-  catalogue values (star, orbit, mass, radius) gets its air, climate, water, oxygen and spin from
-  planetary physics, each number marked observed/derived/assumed, then its stage of life, plant and
-  animal plans and biomes; catalogue of 15 measured planets (`src/ExoplanetCatalog.h`); CLI
-  `genesis_exoplanet`. `DetMath.h` gains portable `log` and `pow`.
-- Schema migrations: `Step`s in `src/Api.h` serve pins below a method's `oldest` by converting the
+No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
+
+### Added: new plugin methods (all schema 1, experimental)
+- `exoplanet`: a real planet from catalogue values (star, orbit, mass, radius) gets its air, climate, water, oxygen and spin from planetary physics, each number marked observed/derived/assumed, then its stage of life, plant and animal plans and biomes; catalogue of 15 measured planets (`src/ExoplanetCatalog.h`), CLI `genesis_exoplanet`; `DetMath.h` gains portable `log` and `pow` ([docs/exoplanet.md](docs/exoplanet.md)).
+- `history` (#44): lines evolve inside every biome, disperse between neighbours, die out and take niches over; droughts, eruptions and glaciations restart evolution; the reply carries the planet's tree of life, a chronicle and a timeline ([docs/history.md](docs/history.md)).
+- `coat` (#36): cover, camouflage/warning/display colours, pattern, sexual dimorphism and growth with age ([docs/coat.md](docs/coat.md)).
+- `voice` (#40): calls, alarms, threats, steps and wingbeats of the five animals from body size, anatomy, gravity and the medium; an `audio.json` bank for the AIVERSE synth and WAV export with `genesis_voice` ([docs/voice.md](docs/voice.md)).
+- `symbiosis` (#32): pollination, mutualisms and parasites of every biome ([docs/symbiosis.md](docs/symbiosis.md)).
+- `depths` (#47): the sea of every marine biome by depth, with plankton, reefs and vents ([docs/depths.md](docs/depths.md)).
+- `microfauna` (#47): background swarms of every biome with a C++ particle sampler ([docs/microfauna.md](docs/microfauna.md)).
+- `sapience` (#43): a sapient species late in evolution, with an upright body, tools, fire, shelters and camps from the planet ([docs/sapience.md](docs/sapience.md)).
+
+### Added: additive keys on stable methods
+- `world` request keys `timeline`, `atEpoch`, `interventions` (#31): evolution timeline, rewind and designer interventions; reply `evolution.timeline`, `evolution.events`. Schema 30 unchanged.
+- `biomes` takes `"evolve":true` (with `seed`, `epochs`, `events`): each biome's animals are its own evolved lines, with a new `line` field. Schema stays 1.
+- `gait` gait ladder with transitions, jumps, climbing, digging, paddling, flight and swim manoeuvres, and emotion poses (#37); stride budget from the planar IK reach (#65). Schema stays 1 ([docs/gait.md](docs/gait.md)).
+
+### Added: game-side C++ headers
+- Social life: leaders, rut, young at heel, mothers defending, territories (`src/Social.h`, #39).
+- Memory and learning: herds remember the player and kill sites (`src/Memory.h`, #55).
+- Ecology as gameplay: plants, grazers and predators balanced per map cell (`src/Ecology.h`, #59).
+- Hunting, breeding and domestication (`src/Husbandry.h`, #33); riding, pack and draught animals under gravity (`src/Mount.h`, #45).
+- Quality profiles mobile to ultra for the living world (`src/Quality.h`, #42); crowds on the GPU as a bit-exact twin and mesh residency streaming (`src/LivingCrowd.h`, `src/Residency.h`, #54).
+- Biomes on the game map, seasonal migrations, day and night in behaviour (`src/Landscape.h`, #51).
+- Plant life: wind sway, growth and seasons (`src/PlantLife.h`, #34), on TerraWeave as engine structs (`src/PlantLifeTerra.h`, #57).
+- Sky, haze, light shafts and sunlight from the planet through PRISMA's physical sky (`src/Sky.h`, #66).
+- Clips chosen by behaviour: gait, emotion, swim and flight (`src/Animate.h`, #62).
+- Lockstep multiplayer of the living world from player inputs (`src/Sync.h`, #67) with deterministic maths for every OS (`src/DetMath.h`) ([docs/multiplayer.md](docs/multiplayer.md)).
+
+### Added: bodies, export and scenes
+- `genesis_export` tool (#48): species and whole worlds as GLB for Blender, Unity and Unreal, with named bones and materials, origin on the ground, clips and a manifest; plants as static meshes; USD/USDZ with `--usdz` (#56) ([docs/export.md](docs/export.md)).
+- Coats on exported bodies (#58): `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
+- Birds and the player as real meshes: lofted bodies (`src/MorphLoft.h`) and a humanoid figure (`src/MorphHumanoid.h`) (#63).
+- Birds tuck their legs in flight; the player figure gets hands with fingers and a face (#70).
+- Plan: digits fan out on the hand, ring tentacles head outwards (#69).
+- Mesher: limbs leave the detail-check rays through a hip segment along the body normal (#52); shared surface finishing and sibling roots kept apart (#60); parallel dual contouring with caches across rounds, bird wing and tail tips fixed (#64).
+- `genesis_wild` open-world scene: procedural plants from plant plans and real bodies to the horizon (#53), plants and ground through TerraWeave (#61), native arm64 Metal build with a height cache, tree culling and GPU statistics (#50).
+- Studio: planet window, history strip, catalog, world codes and a world from a description (#35, #38, #41); seasons of plants in the demo scene (#46).
+
+### Added: developer experience
+- Schema migrations (#49): `Step`s in `src/Api.h` serve pins below a method's `oldest` by converting the
   reply down; `api` rows carry `floor`, the oldest schema a caller may pin. Tagged schemas accept
   any version of their family (`"genesis.ecosystem/1"`) within the floor.
-- Tutorials ([docs/tutorials](docs/tutorials/README.md)) with programs checked by CTest
-  (`tutorial01_first_planet_*`, `tutorial02_another_world_*`, `tutorial03_living_population_*`).
-- Second example game *Terraformer* ([examples/terraformer](examples/terraformer/README.md)),
-  CTest `terraformer_0`, `terraformer_1`.
-- `world` request keys `timeline`, `atEpoch`, `interventions` (#31): evolution timeline, rewind and
-  designer interventions; reply `evolution.timeline`, `evolution.events`. Additive, schema 30 unchanged.
-- Plant life (#34, `src/PlantLife.h`), Studio planet window, catalog and world codes (#35, #38).
-- `symbiosis` method (schema 1, experimental, #32): pollination, mutualisms and parasites of every biome ([docs/symbiosis.md](docs/symbiosis.md)).
-- `depths` method (schema 1, experimental): the sea of every marine biome by depth, with plankton, reefs and vents ([docs/depths.md](docs/depths.md)).
-- `microfauna` method (schema 1, experimental): background swarms of every biome with a C++ particle sampler ([docs/microfauna.md](docs/microfauna.md)).
-- `voice` method (schema 1, experimental): calls, alarms, threats, steps and wingbeats of the five animals from body size, anatomy, gravity and the medium; an `audio.json` bank for the AIVERSE synth and WAV export with `genesis_voice` ([docs/voice.md](docs/voice.md)).
-- `sapience` method (schema 1, experimental): a sapient species late in evolution, with an upright body, tools, fire, shelters and camps from the planet ([docs/sapience.md](docs/sapience.md)).
-- `history` method (schema 1, experimental): lines evolve inside every biome, disperse between neighbours, die out and take niches over; droughts, eruptions and glaciations restart evolution; the reply carries the planet's tree of life, a chronicle and a timeline ([docs/history.md](docs/history.md)).
-- `biomes` takes `"evolve":true` (with `seed`, `epochs`, `events`): each biome's animals are its own evolved lines, with a new `line` field. Additive; schema stays 1.
-- `genesis_export` tool (#48): species and whole worlds as GLB (and USD/USDZ with `--usdz`) for Blender, Unity and Unreal, with named bones and materials, origin on the ground, clips and a manifest; plants as static meshes ([docs/export.md](docs/export.md)).
-- `coat` method (schema 1, experimental, #36): cover, camouflage/warning/display colours, pattern, sexual dimorphism and growth with age ([docs/coat.md](docs/coat.md)).
-- Hunting, breeding and domestication (#33), riding and draught animals (#45), Studio world from a description (#41), seasons of plants in the demo scene (#46); see their docs and STATUS.md.
-- Coats on exported bodies: `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
+- Tutorials 1–8 ([docs/tutorials](docs/tutorials/README.md)) with programs checked by CTest in both modes
+  (`tutorial01_first_planet_*` … `tutorial08_minds_*`): first planet, another world, a living population (#49),
+  climate and biomes, deep time, looks and sound, hidden life, minds.
+- Documentation map [docs/README.md](docs/README.md): every system with its entry point, stability and page.
+- `specimens0`/`specimens1` call any method (`--biomes`, `--history`, …), not only the legacy ones.
+- Second example game *Terraformer* ([examples/terraformer](examples/terraformer/README.md)), CTest `terraformer_0`, `terraformer_1` (#49).
+- CI on Linux, macOS and Windows with a cross-OS determinism check of the Fixed-mode outputs (`.github/workflows/platforms.yml`, #30).
 
 ### Changed
-- Engine pin raised to AIVERSE `e7d70775` (TerraWeave meadow blades no longer render black, AIVERSE PR 592); `genesis_wild` draws the plan-coloured meadow grass by default (`GENESIS_WILD_MEADOW=0` for the classic grass).
-- Engine pin raised to AIVERSE `ccb34213` (physical sky for other planets, AIVERSE PR 591); `api` reports it as `engine`. The demo scenes now get the planet's radius, scale heights, dust colour and ground albedo in PRISMA's physical sky, and `genesis_scene` turns the sky on by default.
+- Engine pin raised to AIVERSE `e7d70775` (TerraWeave meadow blades no longer render black, AIVERSE PR 592, #72); `genesis_wild` draws the plan-coloured meadow grass by default (`GENESIS_WILD_MEADOW=0` for the classic grass).
+- Engine pin raised to AIVERSE `ccb34213` (physical sky for other planets, AIVERSE PR 591, #68); `api` reports it as `engine`. The demo scenes now get the planet's radius, scale heights, dust colour and ground albedo in PRISMA's physical sky, and `genesis_scene` turns the sky on by default.
 
 ## 0.1.0 · 2026-12-14
 

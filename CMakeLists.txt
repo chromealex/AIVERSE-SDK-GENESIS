@@ -229,7 +229,8 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(terraformer${mode} PRIVATE genesis_package${mode})
   add_test(NAME terraformer_${mode} COMMAND terraformer${mode})
   # Tutorial programs (docs/tutorials): each checks what its page promises.
-  foreach(tutorial IN ITEMS 01_first_planet 02_another_world 03_living_population)
+  foreach(tutorial IN ITEMS 01_first_planet 02_another_world 03_living_population
+                           04_climate_and_biomes 05_deep_time 06_look_and_sound 07_hidden_life 08_minds)
     add_executable(tutorial${tutorial}_${mode} examples/tutorials/${tutorial}.cpp)
     target_link_libraries(tutorial${tutorial}_${mode} PRIVATE genesis_package${mode})
     add_test(NAME tutorial${tutorial}_${mode} COMMAND tutorial${tutorial}_${mode})
