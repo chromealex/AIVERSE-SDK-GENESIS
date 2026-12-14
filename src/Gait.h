@@ -31,6 +31,8 @@ struct Options {
     double gravity=1;   // in Earth g
     int frames=48;      // keys per cycle, 16..240
     double froude=.25;  // walking Froude number, .05..1
+    bool gaits=false;   // also faster gaits and the transitions between them (docs/gait.md)
+    double massKg=0;    // body mass for the gait ladder; 0 = from hip height (500 kg/m^3 * L^3)
 };
 
 using Rotation=std::array<int64_t,4>;    // local XYZW scaled by 1e6
@@ -58,14 +60,26 @@ struct Checks {
     int unreachable=0;       // clamped or unmet IK targets over all keys
 };
 
+// One rung of the gait ladder: what a creature of this size and gravity can do.
+struct Gait {
+    std::string name;      // clip name: Walk, Trot, Amble, Gallop, Bound, Run, Hop
+    std::string pattern;
+    double froude=0, speed=0, stride=0, cycle=0, duty=0;
+    bool reachLimited=false;
+};
+
 struct Result {
     std::string pattern;
     double duty=0, cycle=0, stride=0, speed=0, froude=0, hipHeight=0;
     double crouch=0;          // walk-only body drop (m) that lengthens the reach
     bool reachLimited=false;  // stride capped by leg reach; cadence raised, Froude speed kept
     std::vector<Leg> legs;
-    std::vector<Clip> clips;  // Walk, WalkRootMotion, Idle
-    Checks checks;
+    std::vector<Clip> clips;  // Walk, WalkRootMotion, Idle; with gaits: one per faster gait, then transitions
+    Checks checks;            // over every clip
+    // With Options::gaits: the ladder from Walk up, the mass it assumed and the
+    // load g*(M/500 kg)^(1/3) that decided how far it goes.
+    std::vector<Gait> gaits;
+    double mass=0, load=0;
 };
 
 // Throws std::invalid_argument on a malformed rig or options. Deterministic.

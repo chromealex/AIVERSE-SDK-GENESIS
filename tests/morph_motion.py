@@ -72,6 +72,21 @@ def main():
                 r = subprocess.run(["node", "-e", VALIDATE, str(glb)], cwd=a.validator, capture_output=True, text=True)
                 require(r.returncode == 0, f"{path.stem}: glTF Validator: {r.stdout}{r.stderr}")
             print(f"  {path.stem}.glb: {', '.join(names)}")
+        # Gait ladder (src/Gait.cpp, Options::gaits): the armadillo is small enough to bound.
+        path = FORMS/"armadillo.json"
+        plan = morphospace.plan(json.loads(path.read_text()), 42)
+        positions, faces, owners, colors = sweeps_mesh(plan)
+        m, glb = tmp/"mesh.json", tmp/"armadillo-gaits.glb"
+        m.write_text(json.dumps(dict(positions=positions, faces=faces, owners=owners, colors=colors)))
+        r = subprocess.run([a.morph, "export", path, "42", m, glb, "--gaits"], check=True, capture_output=True, text=True)
+        require("unreachable 0 " in r.stderr, f"armadillo gaits: {r.stderr}")
+        names = [x["name"] for x in check(glb.read_bytes())["animations"]]
+        want = ["Walk", "WalkRootMotion", "Idle", "Trot", "Bound", "WalkToTrot", "TrotToWalk", "TrotToBound", "BoundToTrot"]
+        require(names == want, f"armadillo gaits: GLB clips {names}")
+        if a.validator:
+            r = subprocess.run(["node", "-e", VALIDATE, str(glb)], cwd=a.validator, capture_output=True, text=True)
+            require(r.returncode == 0, f"armadillo gaits: glTF Validator: {r.stdout}{r.stderr}")
+        print(f"  armadillo-gaits.glb: {', '.join(names)}")
     print("morph_motion OK")
 
 

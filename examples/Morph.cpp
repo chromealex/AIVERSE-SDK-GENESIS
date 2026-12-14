@@ -22,7 +22,8 @@ static std::string slurp(const char* path) {
     s << f.rdbuf();
     return s.str();
 }
-// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]`
+// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--motion] [--gravity G] [--mass KG]`
+// --gaits adds the faster gaits and transitions (implies --gait).
 // mesh.json: {"positions":[[x,y,z]...], "faces":[[a,b,c]...], "owners":[part...], "colors"?:[[r,g,b,a]...]}
 // ("-" runs the C++ mesher and labels each face by the nearest part).
 static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
@@ -39,12 +40,14 @@ static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
 }
 
 static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv) {
-    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--motion] [--gravity G]");
-    bool walk = false, move = false;
-    double gravity = 1;
+    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--motion] [--gravity G] [--mass KG]");
+    bool walk = false, move = false, ladder = false;
+    double gravity = 1, mass = 0;
     for (int i = 6; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--gait") walk = true;
+        else if (a == "--gaits") walk = ladder = true;
+        else if (a == "--mass" && i + 1 < argc) mass = std::stod(argv[++i]);
         else if (a == "--motion") move = true;
         else if (a == "--gravity" && i + 1 < argc) gravity = std::stod(argv[++i]);
         else fail("unknown option " + a);
@@ -100,11 +103,16 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
         require(binding.has_value(), "no walking legs in this plan");
         aiverse::genesis::gait::Options opt;
         opt.gravity = gravity;
+        opt.gaits = ladder;
+        opt.massKg = mass;
         auto result = aiverse::genesis::gait::solve(binding->rig, opt);
         for (auto& c : result.clips) clips.push_back(toAnim(c, *binding));
         walking = binding->legParts;
         std::cerr << "gait " << result.pattern << " legs " << binding->rig.legs.size() << " speed " << result.speed
-                  << " m/s cycle " << result.cycle << " s unreachable " << result.checks.unreachable << "\n";
+                  << " m/s cycle " << result.cycle << " s unreachable " << result.checks.unreachable
+                  << " slip " << result.checks.maxStanceSlip << "\n";
+        for (auto& g : result.gaits)
+            std::cerr << "  " << g.name << " " << g.pattern << " speed " << g.speed << " m/s cycle " << g.cycle << " s\n";
     }
     if (move) {
         // Swim, Slither, Flap, Glide, Snap, Sway: whatever organs the plan has.

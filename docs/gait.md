@@ -25,7 +25,9 @@ offline Python deer rig and the future C++ skeleton share it.
   "head": "head",            // optional, counter-nod
   "tail": "tail",            // optional, swing
   "frames": 48,              // optional keys per cycle, 16..240
-  "froudePermille": 250      // optional walking Froude number, 50..1000
+  "froudePermille": 250,     // optional walking Froude number, 50..1000
+  "gaits": true,             // optional: faster gaits and transitions (below)
+  "massGrams": 300000        // optional body mass for the gait ladder, 1..1e9
 }
 ```
 
@@ -88,3 +90,52 @@ x) first. `body` defaults to the root bone; `head` and `tail` may be omitted.
 
 `timesUs` starts at 0 and the last key equals the first pose (seamless loop). Translation
 keys are absolute local translations (rest offset + motion), rotations are local XYZW.
+
+## Gait ladder (`gaits`)
+
+With `"gaits": true` (C++ `Options::gaits`) the solver also returns every faster gait
+the creature can use and the transitions between neighbouring gaits. The walk clips
+stay byte-identical.
+
+**Which gaits.** Load = `g * (M / 500 kg)^(1/3)` (peak bone stress grows about as
+`g M^(1/3)`); `M` is `massGrams`, or `500 kg/m^3 * L^3` from the hip height.
+
+| legs | load <= 1.6 | load <= 2.6 | heavier |
+|------|-------------|-------------|---------|
+| 4 | Walk, Trot, Gallop (M > 2 kg) or Bound (M <= 2 kg) | Walk, Amble | Walk |
+| 2 | Walk, Run; Hop if M <= 1 kg or g < 0.4 | same | Walk |
+| 6, 8, more | Walk, Run | same | Walk |
+
+| gait | pattern | Froude | duty | body |
+|------|---------|--------|------|------|
+| Trot | diagonal pairs (RH+LF, LH+RF) | 0.9 | 0.45 | dips at mid-stance twice a cycle |
+| Gallop | transverse: LH 0, RH .1, LF .4, RF .5 | 3.0 | 0.35 | one dip and +-0.06 rad pitch per cycle |
+| Bound | half-bound: hind 0, fore .4/.5 | 2.5 | 0.40 | as gallop |
+| Amble | walk footfall order | 0.6 | 0.50 | no flight phase |
+| Run (biped) | L/R at 0, .5 | 1.0 | 0.35 | flight phases |
+| Hop (biped) | both feet together | 1.0 | 0.40 | one dip and pitch per cycle |
+| Run (6+ legs) | the walk's pattern | 0.9 | 0.40 / 0.45 / max(.5, walk-.15) | |
+
+Speed `sqrt(Fr g L)` and stride `2.3 L Fr^0.3` as for the walk; the same reach limit
+(with the pitch's hip travel) caps the stride and raises the cadence. Gallop and bound
+pitch the body bone about the hips' centroid (its translation keys carry the offset).
+
+**Transitions** `<From>To<To>` (both ways between neighbours, e.g. `WalkToTrot`,
+`TrotToWalk`) are non-looping, in place like the other clips, `2*frames+1` keys. One pure
+cycle of the old gait, then a blend over N >= 2 cycles (footfall phases slide the short
+way round, duty, speed, swing height, bob, pitch and tail follow a smoothstep), then one
+pure cycle of the new gait. The first key equals the old gait's first key and the last key
+the new gait's first key, so a host plays old gait -> transition -> new gait at a cycle
+boundary. Over the clip the host moves the creature at `v(t)`: the old speed for the first
+cycle, the smoothstep blend, the new speed for the last cycle. Feet are planned step by step:
+a stance foot keeps its floor point while the body moves on (it lifts early if it would
+trail beyond either gait's reach); a swing foot follows the cubic Hermite curve that leaves
+and meets the ground at ground speed (the steady swing is the same curve).
+
+Reply additions: `"gaits":[{"name","pattern","froudePermille","speedUmPerSecond",
+"strideUm","cycleUs","dutyPermille","reachLimited"}...]` (Walk first), `"massGrams"`,
+`"loadPermille"`; `clips` gains one per faster gait, then the transitions. `checks` covers
+every clip: stance slip of the gaits and transitions is the drift of a stance foot's floor
+point (keyed tip plus distance travelled).
+
+`morph export ... --gaits [--mass KG]` writes all of these into the GLB.

@@ -1,6 +1,9 @@
 #include "Gait.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <map>
+#include <memory>
 #include <stdexcept>
 
 namespace aiverse::genesis::gait {
@@ -317,7 +320,39 @@ struct Motion {
     std::vector<std::vector<V>> targets;    // per key, per leg
     std::vector<std::vector<double>> lift;
     std::vector<std::vector<double>> heel;  // per key, per leg: foot roll about the toe (rad)
+    std::vector<double> pitch;              // per key, body pitch about the hips (rad); empty = none
 };
+
+// A gait of the ladder before it is fitted to the rig: footfall phases, stance
+// fraction, Froude number, swing height and how the body rides over the feet.
+struct Spec {
+    std::string name, pattern;
+    double duty=.75, froude=.25;
+    double lift=.14;    // swing height, fraction of hip height
+    double bob=0;       // vertical body travel, fraction of hip height
+    int bounces=2;      // body dips per cycle
+    bool vault=true;    // walk: body highest at mid-stance; run: lowest (spring)
+    double pitch=0;     // body pitch amplitude (rad), gallops and bounds
+    double tail=.10;    // tail swing (rad)
+    double sway=0;      // lateral body sway, fraction of hip height
+    std::vector<double> phase;  // per leg
+};
+
+// A spec fitted to the rig: speed, stride and the reach-limited cadence.
+struct Steady {
+    Spec spec;
+    double speed=0, stride=0, cycle=0, travel=0, crouch=0, bob=0, sway=0, mid=0;
+    int lead=0;
+    bool reachLimited=false;
+};
+
+// Integral of the smoothstep from 0 to x.
+double smoothArea(double x) {return x*x*x-x*x*x*x/2;}
+// Cubic Hermite from (a, da) to (b, db) over a unit interval.
+double hermite(double a,double da,double b,double db,double s) {
+    const double s2=s*s, s3=s2*s;
+    return (2*s3-3*s2+1)*a+(s3-2*s2+s)*da+(-2*s3+3*s2)*b+(s3-s2)*db;
+}
 
 } // namespace
 
@@ -405,7 +440,7 @@ Result solve(const Rig& rig,const Options& o) {
     // stride is still too long it is capped and the cadence rises, so the walking
     // speed stays the Froude speed of the creature's size and gravity.
     const double wanted=res.stride;
-    auto halfTravel=[&](double crouch) {
+    auto halfTravel=[&](double crouch,double bob,double sway) {
         double half=1e300;
         for (int l=0;l<legs;++l) {
             const auto& c=chains[l];
@@ -419,10 +454,10 @@ Result solve(const Rig& rig,const Options& o) {
         return half;
     };
     double crouch=0;
-    for (int it=0;it<40 && 2*halfTravel(crouch)<wanted*duty && crouch<.08*L;++it)
+    for (int it=0;it<40 && 2*halfTravel(crouch,bob,sway)<wanted*duty && crouch<.08*L;++it)
         crouch=std::min(crouch+.002*L,.08*L);
     res.crouch=crouch;
-    const double limit=std::max(2*halfTravel(crouch),.02*L)/duty;
+    const double limit=std::max(2*halfTravel(crouch,bob,sway),.02*L)/duty;
     if (res.stride>limit) {
         res.stride=limit;
         res.reachLimited=true;
@@ -500,16 +535,24 @@ Result solve(const Rig& rig,const Options& o) {
     if (rig.head>=0) rotated.push_back(rig.head);
     if (rig.tail>=0) rotated.push_back(rig.tail);
     std::sort(rotated.begin(),rotated.end());
+    const std::vector<int> rotatedRest=rotated;
 
     int unreachable=0;
     // Bake one clip, return its keys (frames+1, the last repeats the first).
-    auto bake=[&](const Motion& m,const std::string& name,double period) {
+    auto bake=[&](const Motion& m,const std::string& name,double period,bool loop=true) {
         Clip clip;
         clip.name=name;
-        clip.loop=true;
+        clip.loop=loop;
+        const int keys=int(m.targets.size());
+        const bool pitched=!m.pitch.empty();
+        std::vector<int> rotated=rotatedRest;
+        if (pitched && std::find(rotated.begin(),rotated.end(),body)==rotated.end()) {
+            rotated.push_back(body);
+            std::sort(rotated.begin(),rotated.end());
+        }
         std::vector<std::vector<Rotation>> rot(rotated.size());
         std::vector<Translation> trans;
-        for (int k=0;k<frames;++k) {
+        for (int k=0;k<keys;++k) {
             std::vector<Q> world(count), local(count);
             std::vector<V> pos(count);
             std::vector<bool> solved(count,false);
@@ -537,6 +580,7 @@ Result solve(const Rig& rig,const Options& o) {
                     Q q{};
                     if (b==rig.head) q=axisAngle(V{0,0,1},m.headPitch[k]);
                     if (b==rig.tail) q=axisAngle(V{0,1,0},m.tailYaw[k]);
+                    if (pitched && b==body) q=axisAngle(V{0,0,1},m.pitch[k]);
                     local[b]=q;
                     world[b]=pw*q;
                 }
@@ -544,9 +588,13 @@ Result solve(const Rig& rig,const Options& o) {
             for (size_t i=0;i<rotated.size();++i) rot[i].push_back(quantize(local[rotated[i]]));
             trans.push_back(quantize(localRest[body]+m.bodyOffset[k]));
         }
-        for (auto& keys : rot) keys.push_back(keys.front());
-        trans.push_back(trans.front());
-        for (int k=0;k<=frames;++k) clip.timesUs.push_back(std::llround(period*1e6*k/frames));
+        if (loop) {
+            for (auto& v : rot) v.push_back(v.front());
+            trans.push_back(trans.front());
+            for (int k=0;k<=frames;++k) clip.timesUs.push_back(std::llround(period*1e6*k/frames));
+        } else {
+            for (int k=0;k<keys;++k) clip.timesUs.push_back(std::llround(period*1e6*k/(keys-1)));
+        }
         for (size_t i=0;i<rotated.size();++i) clip.rotations.emplace_back(rotated[i],std::move(rot[i]));
         clip.translations.emplace_back(body,std::move(trans));
         return clip;
@@ -561,6 +609,310 @@ Result solve(const Rig& rig,const Options& o) {
         key[0]=quantize(localRest[body]+walk.bodyOffset[k%frames]+V{res.stride*k/frames,0,0})[0];
     }
     Clip idleClip=bake(idle,"Idle",3.);
+
+    // ---- Gait ladder (Options::gaits) ----
+    // Faster gaits follow dynamic similarity like the walk (v = sqrt(Fr g L),
+    // stride = 2.3 L Fr^0.3) at the Froude numbers where animals switch gait.
+    // How far up the ladder a creature goes depends on its load: peak bone
+    // stress grows about as g * M^(1/3), so heavy bodies and heavy planets lose
+    // the gallop first (amble instead, like elephants), then every fast gait.
+    struct Extra {Steady st; Clip clip;};
+    std::vector<Extra> extras;
+    std::vector<Clip> transitions;
+    struct StanceCheck {const Clip* clip; std::function<int(int,double)> step; std::function<double(double)> travel;};
+    std::vector<StanceCheck> moving;
+    Steady walkSt;
+    walkSt.spec.name="Walk";walkSt.spec.pattern=res.pattern;walkSt.spec.duty=duty;walkSt.spec.froude=fr;
+    walkSt.spec.lift=.14;walkSt.spec.bounces=2;walkSt.spec.vault=true;walkSt.spec.tail=.10;
+    for (const auto& g2 : res.legs) walkSt.spec.phase.push_back(g2.phase);
+    walkSt.speed=res.speed;walkSt.stride=res.stride;walkSt.cycle=res.cycle;walkSt.travel=travel;
+    walkSt.crouch=crouch;walkSt.bob=bob;walkSt.sway=sway;walkSt.mid=mid;walkSt.lead=lead;
+    walkSt.reachLimited=res.reachLimited;
+    V pivot{};
+    for (const auto& c : chains) pivot=pivot+c.rest[0]*(1./legs);
+
+    // One key of a steady gait at cycle fraction u.
+    struct Key {V offset; double nod=0, swing=0, pitch=0; std::vector<V> t; std::vector<double> lift, heel;};
+    auto steadyKey=[&](const Steady& st,double u) {
+        Key key;
+        key.t.resize(legs);key.lift.assign(legs,0.);key.heel.assign(legs,0.);
+        const auto& sp=st.spec;
+        const double c=std::cos(2*pi*sp.bounces*(u-st.mid));
+        key.offset.y=(sp.vault ? st.bob*c : -st.bob*c)-st.crouch;
+        key.offset.z=st.sway*res.legs[st.lead].side*std::cos(2*pi*(u-st.mid));
+        key.nod=-.03*c;
+        key.swing=sp.tail*std::sin(2*pi*(u-st.mid));
+        key.pitch=sp.pitch*std::sin(2*pi*(u-st.mid));
+        for (int l=0;l<legs;++l) {
+            const double p=frac(u-sp.phase[l]);
+            const double d=sp.duty;
+            double x, h=0;
+            const double roll=.60;
+            if (p<=d) {
+                x=st.travel*(.5-p/d);
+                key.heel[l]=roll*smooth(std::clamp((p/d-.55)/.45,0.,1.));
+            } else {
+                const double s=(p-d)/(1-d);
+                key.heel[l]=roll*(1-smooth(std::clamp(s/.6,0.,1.)));
+                x=st.travel*(-.5+smooth(s)-(1-d)/d*s*(1-s)*(1-2*s));
+                h=std::sin(pi*s);
+                h*=h;
+            }
+            const V tip=chains[l].rest.back();
+            key.t[l]={centre[l]+x,tip.y+sp.lift*L*h,tip.z};
+            key.lift[l]=h;
+        }
+        return key;
+    };
+    // Pitch about the hips' centroid: the body bone's translation carries (I-R)(c-rest).
+    auto push=[&](Motion& m,const Key& key,bool pitched) {
+        V offset=key.offset;
+        if (pitched) {
+            const V arm=pivot-rest[body];
+            offset=offset+arm-rotate(axisAngle(V{0,0,1},key.pitch),arm);
+            m.pitch.push_back(key.pitch);
+        }
+        m.bodyOffset.push_back(offset);
+        m.headPitch.push_back(key.nod);
+        m.tailYaw.push_back(key.swing);
+        m.targets.push_back(key.t);
+        m.lift.push_back(key.lift);
+        m.heel.push_back(key.heel);
+    };
+    auto fit=[&](const Spec& sp) {
+        Steady st;
+        st.spec=sp;
+        st.speed=std::sqrt(sp.froude*g*L);
+        st.stride=2.3*L*std::pow(sp.froude,.3);
+        st.bob=sp.bob*L;
+        st.sway=sp.sway*L;
+        // Pitch raises and lowers the hips away from the pivot: reach budget for it.
+        double arm=0;
+        for (const auto& c : chains) arm=std::max(arm,std::abs(c.rest[0].x-pivot.x));
+        const double rise=st.bob+arm*std::sin(sp.pitch);
+        double cr=0;
+        for (int it=0;it<40 && 2*halfTravel(cr,rise,st.sway)<st.stride*sp.duty && cr<.08*L;++it)
+            cr=std::min(cr+.002*L,.08*L);
+        st.crouch=cr;
+        const double lim=std::max(2*halfTravel(cr,rise,st.sway),.02*L)/sp.duty;
+        if (st.stride>lim) {st.stride=lim;st.reachLimited=true;}
+        st.cycle=st.stride/st.speed;
+        st.travel=st.stride*sp.duty;
+        st.mid=sp.duty/2;
+        st.lead=0;
+        while (st.lead<legs-1 && sp.phase[st.lead]!=0) ++st.lead;
+        return st;
+    };
+    auto steadyStep=[](const Steady& st) {
+        return [st](int l,double t) {
+            const double p=t/st.cycle-st.spec.phase[l];
+            const double n=std::floor(p);
+            return p-n<=st.spec.duty+1e-9 ? int(n)+1000000 : -1;
+        };
+    };
+
+    if (o.gaits) {
+        res.mass=o.massKg>0 ? o.massKg : 500*L*L*L;
+        res.load=o.gravity*std::cbrt(res.mass/500);
+        auto byLeg=[&](auto fn) {std::vector<double> v;for (const auto& lg : res.legs) v.push_back(fn(lg));return v;};
+        std::vector<Spec> ladder;
+        const bool fast=res.load<=2.6, gallop=res.load<=1.6;
+        if (legs==2 && paired && fast) {
+            Spec sp;
+            if (res.mass<=1 || o.gravity<.4) {
+                // Small bipeds and low gravity: both feet together (birds hop, astronauts lope).
+                sp.name="Hop";sp.pattern="biped-hop";sp.duty=.40;sp.froude=1.0;sp.lift=.18;sp.bob=.05;
+                sp.bounces=1;sp.vault=false;sp.pitch=.05;
+                sp.phase=byLeg([](const Leg&){return 0.;});
+            } else {
+                sp.name="Run";sp.pattern="biped-run";sp.duty=.35;sp.froude=1.0;sp.lift=.22;sp.bob=.03;
+                sp.bounces=2;sp.vault=false;sp.sway=.005;
+                sp.phase=byLeg([](const Leg& lg){return lg.side>0 ? 0. : .5;});
+            }
+            ladder.push_back(sp);
+        } else if (legs==4 && paired && fast) {
+            if (gallop) {
+                Spec trot;
+                trot.name="Trot";trot.pattern="trot";trot.duty=.45;trot.froude=.9;trot.lift=.16;trot.bob=.02;
+                trot.bounces=2;trot.vault=false;
+                // Diagonal pairs: RH with LF, LH with RF.
+                trot.phase=byLeg([](const Leg& lg){return (lg.side>0)==(lg.order==1) ? 0. : .5;});
+                ladder.push_back(trot);
+                Spec run;
+                if (res.mass<=2) {
+                    // Small quadrupeds bound: hind feet together, fore feet staggered.
+                    run.name="Bound";run.pattern="half-bound";run.duty=.40;run.froude=2.5;
+                    run.phase=byLeg([](const Leg& lg){return lg.order==1 ? 0. : lg.side>0 ? .40 : .50;});
+                } else {
+                    // Transverse gallop: LH, RH, LF, RF.
+                    run.name="Gallop";run.pattern="transverse-gallop";run.duty=.35;run.froude=3.0;
+                    run.phase=byLeg([](const Leg& lg){return lg.order==1 ? (lg.side<0 ? 0. : .10) : lg.side<0 ? .40 : .50;});
+                }
+                run.lift=.22;run.bob=.03;run.bounces=1;run.vault=false;run.pitch=.06;run.tail=.05;
+                ladder.push_back(run);
+            } else {
+                // Amble: the walk's footfall order at half duty, no flight.
+                Spec amble;
+                amble.name="Amble";amble.pattern="amble";amble.duty=.50;amble.froude=.6;amble.lift=.12;
+                amble.bob=.008;amble.bounces=2;amble.vault=false;amble.phase=walkSt.spec.phase;
+                ladder.push_back(amble);
+            }
+        } else if (legs>=6 && paired && fast) {
+            Spec run;
+            run.name="Run";run.pattern=res.pattern+"-run";run.froude=.9;run.lift=.18;run.bob=.01;
+            run.duty=legs==6 ? .40 : legs==8 ? .45 : std::max(.5,duty-.15);
+            run.bounces=2;run.vault=false;run.phase=walkSt.spec.phase;
+            ladder.push_back(run);
+        }
+        res.gaits.push_back({"Walk",res.pattern,fr,res.speed,res.stride,res.cycle,duty,res.reachLimited});
+        std::vector<Steady> rungs{walkSt};
+        for (const auto& sp : ladder) {
+            Extra e;
+            e.st=fit(sp);
+            Motion m;
+            for (int k=0;k<frames;++k) push(m,steadyKey(e.st,double(k)/frames),sp.pitch!=0);
+            e.clip=bake(m,sp.name,e.st.cycle);
+            res.gaits.push_back({sp.name,sp.pattern,sp.froude,e.st.speed,e.st.stride,e.st.cycle,sp.duty,e.st.reachLimited});
+            rungs.push_back(e.st);
+            extras.push_back(std::move(e));
+        }
+
+        // Transitions between neighbouring rungs, both ways. One pure cycle of the
+        // old gait, a blend over N cycles (phases slide the short way round, duty,
+        // speed and body motion follow a smoothstep), one pure cycle of the new
+        // gait: the clip starts on the old gait's first key and ends on the new
+        // gait's, so it plays between them without a pop. Feet are planned step
+        // by step: a stance foot stays where it landed while the body moves on,
+        // a swing foot follows the Hermite curve that leaves and meets the
+        // ground at ground speed, so no foot slides even while the speed changes.
+        auto transition=[&](const Steady& A,const Steady& B) {
+            const double fA=1/A.cycle, fB=1/B.cycle;
+            std::vector<double> phA=A.spec.phase, phB=B.spec.phase;
+            for (int l=0;l<legs;++l) {
+                double dlt=frac(phB[l]-phA[l]+.5)-.5;
+                phB[l]=phA[l]+dlt;
+            }
+            double maxShift=0;
+            for (int l=0;l<legs;++l) maxShift=std::max(maxShift,std::abs(phB[l]-phA[l]));
+            int N=2;
+            double Db=2*N/(fA+fB);
+            while (1.5/Db*maxShift>.5*std::min(fA,fB) && N<8) {++N;Db=2*N/(fA+fB);}
+            const double t1=A.cycle, t2=t1+Db, D=t2+B.cycle;
+            auto blend=[&](double t) {return t<=t1 ? 0. : t>=t2 ? 1. : smooth((t-t1)/Db);};
+            // Integral of a quantity that blends from a to b along the timeline.
+            auto integral=[&](double a,double b,double t) {
+                if (t<=t1) return a*t;
+                if (t<=t2) {const double x=(t-t1)/Db;return a*t1+Db*(a*x+(b-a)*smoothArea(x));}
+                return a*t1+Db*(a+b)/2+b*(t-t2);
+            };
+            auto Phi=[&](double t) {return integral(fA,fB,t);};
+            auto travelAt=[&](double t) {return integral(A.speed,B.speed,t);};
+            auto lerp=[&](double a,double b,double t) {const double s=blend(t);return a+(b-a)*s;};
+            auto psi=[&](int l,double t) {return Phi(t)-lerp(phA[l],phB[l],t);};
+            auto dutyAt=[&](double t) {return lerp(A.spec.duty,B.spec.duty,t);};
+            auto speedAt=[&](double t) {return lerp(A.speed,B.speed,t);};
+            auto stepTravel=[&](double t) {return speedAt(t)*dutyAt(t)/lerp(fA,fB,t);};
+            // Root of a monotone function on [a,b] (f(a) < 0 <= f(b)).
+            auto root=[](auto f,double a,double b) {
+                for (int it=0;it<80;++it) {const double m=(a+b)/2;(f(m)<0 ? a : b)=m;}
+                return b;
+            };
+            struct Phase {bool stance; double t0, t1, x0, x1, v0, v1; int step;};
+            std::vector<std::vector<Phase>> plan(legs);
+            const double dt=D/4000, back=std::max(A.travel,B.travel)/2;
+            for (int l=0;l<legs;++l) {
+                auto& P=plan[l];
+                const double p0=frac(-phA[l]);
+                double n=std::floor(-phA[l]);
+                double t=0;
+                bool stance=p0<A.spec.duty;
+                double tStart=stance ? -p0*A.cycle : -(p0-A.spec.duty)*A.cycle;
+                double xStart=stance ? A.travel/2 : -A.travel/2;
+                int step=0;
+                while (tStart<D) {
+                    if (stance) {
+                        // Lift off when the step's phase reaches the (blending) duty, or
+                        // earlier if the foot would trail beyond either gait's reach.
+                        auto g2=[&](double tt){
+                            const double x=xStart-(travelAt(tt)-travelAt(tStart));
+                            return std::max(psi(l,tt)-n-dutyAt(tt),-(x+back));};
+                        double a=std::max(t,tStart), b=a;
+                        while (b<D+A.cycle+B.cycle && g2(b)<0) b+=dt;
+                        const double tl=g2(a)>=0 ? a : root(g2,b-dt>a ? b-dt : a,b);
+                        const double xl=xStart-(travelAt(tl)-travelAt(tStart));
+                        P.push_back({true,tStart,tl,xStart,xl,speedAt(tStart),speedAt(tl),step});
+                        stance=false;tStart=tl;xStart=xl;t=tl;
+                    } else {
+                        auto g2=[&](double tt){return psi(l,tt)-(n+1);};
+                        double a=std::max(t,tStart), b=a;
+                        while (b<D+A.cycle+B.cycle && g2(b)<0) b+=dt;
+                        const double tt=g2(a)>=0 ? a : root(g2,b-dt>a ? b-dt : a,b);
+                        const double xt=stepTravel(tt)/2;
+                        P.push_back({false,tStart,tt,xStart,xt,speedAt(tStart),speedAt(tt),step});
+                        stance=true;tStart=tt;xStart=xt;t=tt;n+=1;++step;
+                    }
+                }
+            }
+            const int keys=2*frames;
+            Motion m;
+            const bool pitched=A.spec.pitch!=0 || B.spec.pitch!=0;
+            std::vector<double> times;
+            for (int k=0;k<=keys;++k) {
+                const double t=D*k/keys;
+                times.push_back(t);
+                const double s=blend(t), u=frac(Phi(t));
+                const Key a=steadyKey(A,u), b=steadyKey(B,u);
+                Key key;
+                key.offset=a.offset*(1-s)+b.offset*s;
+                key.nod=a.nod+(b.nod-a.nod)*s;
+                key.swing=a.swing+(b.swing-a.swing)*s;
+                key.pitch=a.pitch+(b.pitch-a.pitch)*s;
+                key.t.resize(legs);key.lift.assign(legs,0.);key.heel.assign(legs,0.);
+                const double liftH=lerp(A.spec.lift,B.spec.lift,t)*L;
+                for (int l=0;l<legs;++l) {
+                    const Phase* ph=&plan[l].back();
+                    for (const auto& q : plan[l]) if (t>=q.t0 && t<q.t1) {ph=&q;break;}
+                    const double span=ph->t1-ph->t0;
+                    const double sp2=span>0 ? std::clamp((t-ph->t0)/span,0.,1.) : 1.;
+                    double x, h=0;
+                    if (ph->stance) {
+                        x=ph->x0-(travelAt(t)-travelAt(ph->t0));
+                        const double p=psi(l,t)-std::floor(psi(l,ph->t0)+1e-9);
+                        key.heel[l]=.60*smooth(std::clamp((p/dutyAt(t)-.55)/.45,0.,1.));
+                    } else {
+                        x=hermite(ph->x0,-ph->v0*span,ph->x1,-ph->v1*span,sp2);
+                        h=std::sin(pi*sp2);
+                        h*=h;
+                        key.heel[l]=.60*(1-smooth(std::clamp(sp2/.6,0.,1.)));
+                    }
+                    const V tip=chains[l].rest.back();
+                    key.t[l]={centre[l]+x,tip.y+liftH*h,tip.z};
+                    key.lift[l]=h;
+                }
+                push(m,key,pitched);
+            }
+            Clip clip=bake(m,A.spec.name+"To"+B.spec.name,D,false);
+            // Stance steps for the slip check: (leg, time) -> step id, -1 in swing.
+            auto shared=std::make_shared<std::vector<std::vector<Phase>>>(plan);
+            StanceCheck sc{nullptr,
+                [shared](int l,double t){
+                    for (const auto& q : (*shared)[l]) if (q.stance && t>=q.t0+1e-9 && t<=q.t1-1e-9) return q.step;
+                    return -1;},
+                [a=A.speed,b=B.speed,t1,t2,Db](double t){
+                    if (t<=t1) return a*t;
+                    if (t<=t2) {const double x=(t-t1)/Db;return a*t1+Db*(a*x+(b-a)*smoothArea(x));}
+                    return a*t1+Db*(a+b)/2+b*(t-t2);}};
+            return std::make_pair(std::move(clip),sc);
+        };
+        for (size_t i=0;i+1<rungs.size();++i) {
+            auto up=transition(rungs[i],rungs[i+1]);
+            auto down=transition(rungs[i+1],rungs[i]);
+            transitions.push_back(std::move(up.first));
+            moving.push_back(up.second);
+            transitions.push_back(std::move(down.first));
+            moving.push_back(down.second);
+        }
+    }
 
     // Checks from forward kinematics of the integer keys.
     auto fk=[&](const Clip& clip,int k,std::vector<V>& pos) {
@@ -608,8 +960,37 @@ Result solve(const Rig& rig,const Options& o) {
             if (walking) ck.minContacts=std::min(ck.minContacts,contacts);
         }
     }
+    // Faster gaits and transitions: a stance foot keeps its floor point
+    // (keyed tip plus the distance the body has travelled) for the whole step.
+    auto stanceSlip=[&](const Clip& clip,const StanceCheck& sc) {
+        std::map<std::pair<int,int>,V> first;
+        for (size_t k=0;k<clip.timesUs.size();++k) {
+            fk(clip,int(k),pos);
+            const double t=clip.timesUs[k]*1e-6;
+            for (int b=0;b<count;++b) {
+                const int p=rig.bones[b].parent;
+                if (p<0 || b==body) continue;
+                ck.maxLengthError=std::max(ck.maxLengthError,std::abs(norm(pos[b]-pos[p])-norm(localRest[b])));
+            }
+            for (int l=0;l<legs;++l) {
+                const int step=sc.step(l,t);
+                if (step<0) continue;
+                const V floor=pos[rig.legs[l].back()]+V{sc.travel(t),0,0};
+                auto it=first.find({l,step});
+                if (it==first.end()) first[{l,step}]=floor;
+                else ck.maxStanceSlip=std::max(ck.maxStanceSlip,norm(floor-it->second));
+            }
+        }
+    };
+    for (const auto& e : extras) {
+        const double v=e.st.speed;
+        stanceSlip(e.clip,{nullptr,steadyStep(e.st),[v](double t){return v*t;}});
+    }
+    for (size_t i=0;i<transitions.size();++i) stanceSlip(transitions[i],moving[i]);
     ck.unreachable=unreachable;
     res.clips={std::move(walkClip),std::move(rootClip),std::move(idleClip)};
+    for (auto& e : extras) res.clips.push_back(std::move(e.clip));
+    for (auto& c : transitions) res.clips.push_back(std::move(c));
     return res;
 }
 

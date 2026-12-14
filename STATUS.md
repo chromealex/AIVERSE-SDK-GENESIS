@@ -73,7 +73,7 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
   на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md) и
   [docs/morph-runtime.md](docs/morph-runtime.md). Скелет, скин, UV, материалы и
   GLB уже в C++ (`src/Morph{Rig,Uv,Materials,Textures,Glb,Gait}.h`, CLI `morph export`):
-  GLB побайтно совпадает с Python, ходячие получают клипы `gait`, остальные — `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` (`--motion`), тесты `morph_export`, `morph_motion`. Тонкие органы новых форм (пластины, кувшины, ловушки) SDF-мешер пока не замыкает.
+  GLB побайтно совпадает с Python, ходячие получают клипы `gait` (с `--gaits` ещё рысь/галоп/прыжковый галоп/иноходь/бег/скачки по массе и тяжести и переходы между ними без скольжения стоп, [docs/gait.md](docs/gait.md)), остальные — `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` (`--motion`), тесты `morph_export`, `morph_motion`. Тонкие органы новых форм (пластины, кувшины, ловушки) SDF-мешер пока не замыкает.
 - Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
   закрыт прокси, поэтому GLB деревьев там не запекаются.
 - Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.

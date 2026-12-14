@@ -159,9 +159,61 @@
         CHECK(!slow.reachLimited && light.speed<slow.speed && light.cycle>slow.cycle);
         CHECK(std::abs(slow.speed-std::sqrt(.25*9.81*1.))<1e-9);
     }
+    // Gait ladder: faster gaits and transitions, from size, mass and gravity.
+    {
+        auto names=[](const Result& r) {std::string s;for (const auto& g : r.gaits) s+=g.name+" ";return s;};
+        auto with=[](double gravity,double mass) {Options o;o.gravity=gravity;o.gaits=true;o.massKg=mass;return o;};
+        const auto plain=solve(deer,{}), r=solve(deer,with(1,0));
+        CHECK(names(r)=="Walk Trot Gallop " && r.load>0 && r.load<1.6);
+        // The walk does not change when the ladder is asked for.
+        for (int c=0;c<3;++c) CHECK(r.clips[c].rotations==plain.clips[c].rotations && r.clips[c].translations==plain.clips[c].translations);
+        CHECK(r.clips.size()==9 && r.clips[5].name=="WalkToTrot" && r.clips[8].name=="GallopToTrot");
+        CHECK(r.checks.maxStanceSlip<1e-4 && r.checks.unreachable==0 && r.checks.maxLengthError<1e-5);
+        for (size_t i=1;i<r.gaits.size();++i) CHECK(r.gaits[i].speed>r.gaits[i-1].speed && r.gaits[i].duty<r.gaits[i-1].duty);
+        // Transitions start on the old gait's first key and end on the new gait's.
+        auto clip=[&](const std::string& n)->const Clip& {for (const auto& c : r.clips) if (c.name==n) return c;CHECK(false);return r.clips[0];};
+        auto near=[](const auto& a,const auto& b) {
+            for (size_t i=0;i<a.size();++i) if (std::llabs(a[i]-b[i])>3) return false;
+            return true;
+        };
+        for (const auto& [from,to] : {std::pair<std::string,std::string>{"Walk","Trot"},{"Trot","Walk"},{"Trot","Gallop"},{"Gallop","Trot"}}) {
+            const Clip& t=clip(from+"To"+to);
+            const Clip& a=clip(from);
+            const Clip& b=clip(to);
+            CHECK(!t.loop && t.timesUs.size()==97);
+            for (const auto& [bone,keys] : t.rotations) {
+                for (const auto& [ab,ak] : a.rotations) if (ab==bone) CHECK(near(keys.front(),ak.front()));
+                for (const auto& [bb,bk] : b.rotations) if (bb==bone) CHECK(near(keys.back(),bk.front()));
+            }
+            CHECK(near(t.translations[0].second.front(),a.translations[0].second.front()));
+            CHECK(near(t.translations[0].second.back(),b.translations[0].second.front()));
+        }
+        const auto again=solve(deer,with(1,0));
+        for (size_t c=0;c<r.clips.size();++c) CHECK(again.clips[c].rotations==r.clips[c].rotations);
+        // Heavy bodies amble, heavier planets leave only the walk, small ones bound.
+        CHECK(names(solve(deer,with(1,3000)))=="Walk Amble ");
+        CHECK(names(solve(deer,with(3,0)))=="Walk Amble " && names(solve(deer,with(4,0)))=="Walk ");
+        CHECK(names(solve(deer,with(1,1)))=="Walk Trot Bound ");
+        CHECK(names(solve(biped,with(1,70)))=="Walk Run " && names(solve(biped,with(.3,70)))=="Walk Hop ");
+        CHECK(names(solve(hexapod,with(1,0)))=="Walk Run " && names(solve(octopod,with(1,0)))=="Walk Run ");
+        for (const auto* rig : {&biped,&hexapod,&octopod}) {
+            for (double gr : {.3,1.,2.}) {
+                const auto x=solve(*rig,with(gr,0));
+                CHECK(x.checks.maxStanceSlip<1e-4 && x.checks.unreachable==0);
+            }
+        }
+        // Lower gravity: every gait slower, same strides.
+        const auto moon=solve(deer,with(.38,0));
+        CHECK(moon.gaits[1].speed<r.gaits[1].speed && moon.gaits[1].stride==r.gaits[1].stride);
+    }
     // Plugin method: deterministic replies, integer fields, strict rejection.
     {
         const auto deerArgs=request(deer,1000);
+        auto replace0=[](std::string s,const std::string& from,const std::string& to) {
+            const auto at=s.find(from);
+            CHECK(at!=std::string::npos);
+            return s.replace(at,from.size(),to);
+        };
         CHECK(deerArgs.size()>1024);
         const auto a=invoke("gait",deerArgs).data, b=invoke("gait",deerArgs).data;
         CHECK(a==b);
@@ -171,6 +223,12 @@
         CHECK(reply["checks"]["maxStanceSlipUm"].i64()<1000 && reply["checks"]["unreachable"].i64()==0);
         CHECK(reply["clips"].arr.size()==3 && reply["clips"].arr[0]["rotations"].find("rearR_hip"));
         CHECK(reply["clips"].arr[0]["translations"].find("root"));
+        {
+            const auto ladder=plugins::json::parseOr(invoke("gait",replace0(deerArgs,"\"gravityMilliG\":1000","\"gravityMilliG\":1000,\"gaits\":true,\"massGrams\":300000")).data);
+            CHECK(ladder["gaits"].arr.size()==3 && ladder["gaits"].arr[2]["name"].str()=="Gallop");
+            CHECK(ladder["clips"].arr.size()==9 && ladder["massGrams"].i64()==300000 && ladder["loadPermille"].i64()>0);
+            CHECK(!reply.find("gaits"));
+        }
         const auto mars=plugins::json::parseOr(invoke("gait",request(deer,380)).data);
         CHECK(mars["cycleUs"].i64()>reply["cycleUs"].i64() && mars["speedUmPerSecond"].i64()<reply["speedUmPerSecond"].i64());
         for (const auto* rig : {&biped,&hexapod,&octopod}) {
@@ -190,6 +248,8 @@
                                 replace(deerArgs,"\"gravityMilliG\":1000","\"gravityMilliG\":1000,\"speed\":1"),
                                 replace(deerArgs,"\"gravityMilliG\":1000","\"gravityMilliG\":1000,\"frames\":8"),
                                 replace(deerArgs,"\"gravityMilliG\":1000","\"gravityMilliG\":1000,\"froudePermille\":2000"),
+                                replace(deerArgs,"\"gravityMilliG\":1000","\"gravityMilliG\":1000,\"gaits\":1"),
+                                replace(deerArgs,"\"gravityMilliG\":1000","\"gravityMilliG\":1000,\"massGrams\":0"),
                                 replace(deerArgs,"\"parent\":\"root\"","\"parent\":\"nowhere\""),
                                 replace(deerArgs,"\"body\":\"root\"","\"body\":\"rearR_hip\""),
                                 replace(deerArgs,"\"rearR_hip\",\"rearR_stifle\"","\"rearR_hip\",\"rearR_hock\""),
