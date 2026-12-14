@@ -18,9 +18,13 @@
 | `biosphere` | одна популяция деревьев в сообществе продуцентов, травоядных, хищников и редуцентов (схема 4) |
 | `fauna` | травоядное от общего предка (схема 5) |
 | `origins`, `physiology` | план тела потребителя, органы и движение (схемы 6, 7) |
-| `world` | одна планета → готовый набор существ, рецепты `biosphere` и `fauna` внутри (схема 26) |
+| `world` | одна планета + бриф дизайнера (`seed`, `style`, `creatures` с ролью, числом видов, ногами, «страшностью», размером, `budgetMs`) → набор видов с итоговыми чертами и невыполненными требованиями; рецепты `biosphere` и `fauna` внутри (схема 27, [docs/world.md](docs/world.md)) |
 | `ecosystem` | ECS-популяция Core 2.1 без климата и химии, побайтная паритетность режимов ([docs/ecosystem.md](docs/ecosystem.md)) |
 | `morphospace` | ECS-снимок для генератора тела `morphospace/` (Python) |
+
+Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
+`aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
+[docs/studio.md](docs/studio.md)) и навык [skills/genesis-world](skills/genesis-world/SKILL.md).
 
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
 `src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
@@ -35,7 +39,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 14/14 в режимах 0 и 1 (`plugin`, `ecosystem`, `snapshot`, `q1_control`,
+CTest по умолчанию: 18/18 в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 
@@ -49,6 +53,10 @@ CTest по умолчанию: 14/14 в режимах 0 и 1 (`plugin`, `ecosys
 - Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
   закрыт прокси, поэтому GLB деревьев там не запекаются.
 - Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.
+- Хищник в `world` — художественная производная тела оленя и пока выглядит как
+  оленёнок; доступны только 4 ноги. Навык `genesis-world` ещё не внесён в каталог
+  движка; Studio-плагин проверен загрузчиком движка в стенде, не в живой Studio.
+  Оценка времени `budgetMs` откалибрована на одной облачной машине.
 - Лицензия кода SDK не выбрана. 30 исходных моделей — CC0.
 
 ## Научный трек

@@ -33,7 +33,7 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Habitat.cpp Habitat.h
+set(files Morphospace.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h)
 set(staged_files ${files})
@@ -76,6 +76,51 @@ foreach(file IN ITEMS tests/morphospace_replay.py tests/morphospace_geometry.py
                        research/morphospace10-integration/packaged.py)
   configure_file("${CMAKE_SOURCE_DIR}/${file}" "${morph_root}/${file}" COPYONLY)
 endforeach()
+# AIVERSE Studio plugin (aiverse-studio-plugin-1, see docs/studio.md): one
+# native module with the GENESIS runtime and its own copy of the engine's
+# plugin bridge, all symbols hidden except aiverseStudioPluginV1.
+get_target_property(genesis_sources specimens0 SOURCES)
+list(FILTER genesis_sources EXCLUDE REGEX "examples/")
+add_library(genesis_studio SHARED studio/GenesisStudio.cpp ${genesis_sources}
+  ${AIVERSE_ROOT}/engine/core/Fixed.cpp
+  ${AIVERSE_ROOT}/engine/platform/Plugins.cpp
+  ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_compile_definitions(genesis_studio PRIVATE AIVERSE_NUMERIC_FLOAT=0)
+target_include_directories(genesis_studio PRIVATE src)
+target_include_directories(genesis_studio SYSTEM PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+set_target_properties(genesis_studio PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+add_executable(studio_check tests/Studio.cpp)
+target_link_libraries(studio_check PRIVATE host0 ${CMAKE_DL_LIBS})
+add_dependencies(studio_check genesis_studio)
+add_test(NAME studio_plugin COMMAND studio_check "$<TARGET_FILE:genesis_studio>")
+if(APPLE)
+  set(studio_os darwin)
+elseif(WIN32)
+  set(studio_os windows)
+else()
+  set(studio_os linux)
+endif()
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+  set(studio_target ${studio_os}-arm64)
+  if(studio_os STREQUAL "linux")
+    set(studio_target linux-aarch64)
+  endif()
+elseif(WIN32)
+  set(studio_target windows-amd64)
+else()
+  set(studio_target ${studio_os}-x86_64)
+endif()
+set(studio_stage "${CMAKE_BINARY_DIR}/studio-package")
+add_custom_target(package_studio
+  COMMAND ${CMAKE_COMMAND} "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/studio/plugin.json"
+    "-DMODULE=$<TARGET_FILE:genesis_studio>" "-DTARGET=${studio_target}" "-DOUT=${studio_stage}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/studio/package.cmake"
+  DEPENDS genesis_studio studio/plugin.json studio/package.cmake VERBATIM)
+add_dependencies(studio_check package_studio)
+# The staged package passes the engine Plugin Manager's manifest rules and digests.
+add_test(NAME studio_package COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_package.py" "${AIVERSE_ROOT}" "${studio_stage}/genesis" ${studio_target})
+
 # Morphospace Q1 acceptance (full packaged export, replay, all 28 references)
 # is not passed yet: see research/ms10q-r42-c17/HANDOFF.md. Keep it runnable
 # with -DGENESIS_MORPH_ACCEPTANCE=ON and its thresholds unchanged, out of the

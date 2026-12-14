@@ -1,14 +1,18 @@
 """Turn one set of planet parameters into a ready set of GENESIS creatures.
 
 The native `world` method runs the tree biosphere and the shared-ancestor
-grazer for the same planet. This script bakes every returned creature with the
-existing generators and writes one GLB per creature plus `world.json`.
+grazer for the same planet and applies the designer brief (seed, style,
+creature constraints, time budget). This script bakes every returned creature
+with the existing generators, using each creature's `traits`, `look` and
+`bakeSeed`, and writes one GLB per species plus `world.json`.
 """
 import argparse
+import copy
 import hashlib
 import json
 from pathlib import Path
 import subprocess
+import time
 
 from bake import require
 import biosphere
@@ -20,27 +24,50 @@ def request(bridge,planet):
     raw=subprocess.check_output([Path(bridge).resolve(),
                                  json.dumps(planet,allow_nan=False,separators=(",",":")),"--world"])
     world=json.loads(raw)
-    require(world["schema"]==26 and world["experiment"]=="world","Expected GENESIS world schema 26")
+    require(world["schema"]==27 and world["experiment"]=="world","Expected GENESIS world schema 27")
     return world
 
 
-def develop(bridge,planet,seed=17,cache=None,allow_history=False):
-    """Yield (role, GLB bytes, size in metres, recipe) for each creature that can be baked."""
-    require(0<=seed<2**32,"Expected an unsigned 32-bit seed")
+def styled(creature):
+    """The creature's recipe with the designer traits and look applied for the bakers."""
+    recipe=copy.deepcopy(creature["recipe"])
+    if creature["method"]=="biosphere":
+        recipe["growth"]=dict(recipe["growth"],**creature["traits"])
+    else:
+        recipe["anatomy"]=dict(recipe["anatomy"],**creature["traits"])
+        if "look" in creature:
+            recipe["look"]=creature["look"]
+    return recipe
+
+
+def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None):
+    """Yield (species, GLB bytes, size in metres, recipe) for each creature that can be baked.
+
+    `seed` overrides every creature's bakeSeed. `budget_ms` (default: the
+    request's budgetMs) stops baking once the wall-clock time is spent.
+    """
+    require(seed is None or 0<=seed<2**32,"Expected an unsigned 32-bit seed")
+    start=time.monotonic()
     world=request(bridge,planet)
+    budget=budget_ms if budget_ms is not None else world["design"]["budget"]["budgetMs"] or None
     baked,skipped=[],[]
     for creature in world["creatures"]:
-        role,recipe=creature["role"],creature["recipe"]
-        if creature["status"]!="living" and not allow_history:
-            skipped.append(dict(role=role,status=creature["status"],generation=creature["generation"]))
+        species=creature["species"]
+        if creature["status"] not in ("living","design-only") and not allow_history:
+            skipped.append(dict(species=species,status=creature["status"],generation=creature["generation"]))
             continue
+        if budget is not None and baked and (time.monotonic()-start)*1000>budget:
+            skipped.append(dict(species=species,status="budget",generation=creature["generation"]))
+            continue
+        bake_seed=creature["bakeSeed"] if seed is None else seed
+        recipe=styled(creature)
         if creature["method"]=="biosphere":
-            blob,size,recipe=biosphere.build(recipe,planet,seed,cache)
+            blob,size,recipe=biosphere.build(recipe,planet,bake_seed,cache)
         elif creature["method"]=="fauna":
-            blob,size,recipe=fauna.build(recipe,planet,seed,allow_history)
+            blob,size,recipe=fauna.build(recipe,planet,bake_seed,True)
         else:
             raise SystemExit(f'Unknown creature method {creature["method"]}')
-        baked.append((role,blob,size,recipe))
+        baked.append((creature,blob,size,recipe))
     return world,baked,skipped
 
 
@@ -49,24 +76,27 @@ def main():
     parser.add_argument("bridge",type=Path,help="Native specimens0 or specimens1 harness")
     parser.add_argument("output",type=Path,help="New directory for the creature set")
     parser.add_argument("--planet",type=json.loads,default={"preset":"earth"})
-    parser.add_argument("--seed",type=int,default=17)
+    parser.add_argument("--seed",type=int,help="Override every creature's bakeSeed")
     parser.add_argument("--cache",type=Path,help="Texture cache for the tree generator")
+    parser.add_argument("--budget-ms",type=int,help="Wall-clock bake budget; default is the request's budgetMs")
     parser.add_argument("--last-survivor",action="store_true",
                         help="Also bake a grazer that died out before the requested generation")
     args=parser.parse_args()
     require(not args.output.exists(),"Choose a new destination")
-    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor)
+    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms)
     args.output.mkdir(parents=True)
     files=[]
-    for role,blob,size,recipe in baked:
-        path=args.output/f"{role}.glb"
+    for creature,blob,size,recipe in baked:
+        path=args.output/f'{creature["species"]}.glb'
         with path.open("xb") as stream:
             stream.write(blob)
-        files.append(dict(role=role,file=path.name,status=recipe["status"] if "status" in recipe else "living",
-                          generation=recipe["generation"],sizeMetres=size,
+        files.append(dict(species=creature["species"],name=creature["name"],role=creature["role"],file=path.name,
+                          status=creature["status"],generation=creature["generation"],
+                          bakeSeed=recipe["seed"],sizeMetres=size,
+                          scaryPermille=creature.get("scaryPermille"),adjusted=creature["adjusted"],
                           sha256=hashlib.sha256(blob).hexdigest()))
-    manifest=dict(input=args.planet,seed=args.seed,status=world["status"],planet=world["planet"],
-                  community=world["community"],creatures=files,skipped=skipped)
+    manifest=dict(input=args.planet,status=world["status"],planet=world["planet"],
+                  community=world["community"],design=world["design"],creatures=files,skipped=skipped)
     with (args.output/"world.json").open("x") as stream:
         json.dump(dict(manifest,reply=world),stream,indent=2)
     print(json.dumps(manifest,indent=2))
