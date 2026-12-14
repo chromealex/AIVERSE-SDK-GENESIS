@@ -168,21 +168,30 @@ Smoothness work (14 Dec, second pass):
 - After meshing: inward-facing triangles are edge-flipped (`untangle`) and
   folded corners relaxed and projected (`repairFolds`).
 
-Q1 on C++ output (`tests/morph_q1.py`), defaults:
+Labels and folds (14 Dec, third pass):
+- Every mesher (contoured and swept sheets) ends in `finishSurface`: join cuts,
+  `untangle` (flip inward or corner-folded triangles), `repairFolds`, labels.
+  The sheet path skipped it before, which left the UV-rejected folds.
+- Siblings that touch give the border strip to their parent; join regions of
+  short children (necks) no longer reach the grandchild.
+- Plan (Python and C++, parity holds): roots stay clear of the parent's
+  end-to-end children (necks, tails); fins on a parent thinner than the fin
+  root narrow to a stalk on the surface; ring neighbours narrow at the root so
+  they do not touch.
 
-| Case | Faces | Result |
-|---|---|---|
-| Earth predator (bodyplan seed 7) | 62,508 | materials, geometry, detail pass; 30 edges > 30° (fore-limb roots, neck–head joint) |
-| serpent 42 | 131,358 | smooth passes (0 edges > 30°); detail: missing section a3@2.5 u |
-| quadruped 42 | 57,110 | 31 edges > 30°; detail: missing section a6@0.5 u |
-| hexapod 42 | 89,104 | 106 edges > 30°; detail: missing section a6@0.5 u |
-| fish 42 | 159,326 | 85 edges > 30°; detail: split part a11 |
-| biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 |
-| cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 |
-| medusa 42 | 127,984 | rejected by UV: one folded triangle on the bell |
-| arthropod 42 | — | over 20 min |
-| bird 42 | — | over 20 min (wings) |
-| plants | — | thin organs thread |
+Q1 on C++ output (`tests/morph_q1.py`), defaults, seed 42 unless noted:
+
+| Case | Result |
+|---|---|
+| Earth predator (bodyplan seed 7) | materials, geometry, detail pass; 39 edges > 30° |
+| serpent | detail: missing section a3@2.5 u; 2 edges > 30° |
+| quadruped | detail: missing section a6@0.5 u (limb on a section ray); 44 edges > 30° |
+| hexapod | detail: missing section a6@0.5 u; ~106 edges > 30° |
+| fish | labels clean, no folds; detail: missing section a0@0 u; 176 edges > 30° |
+| medusa | no folds; detail: missing section a1@0.5 v; 783 edges > 30° |
+| biped | split part a15: five digits grow from one point of the hand (plan) |
+| cephalopod | split parts: long curled tentacles intertwine along their length (plan) |
+| arthropod, bird | over 20 min (separate thread) |
 
 ## Plan change (owner decision, 14 Dec)
 

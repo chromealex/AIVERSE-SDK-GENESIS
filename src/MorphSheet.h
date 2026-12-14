@@ -599,11 +599,16 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
                            const SheetOptions& sheet = {}, SheetReport* report = nullptr) {
     SheetMesher sm(body, opt, sheet);
     Mesh mesh = sm.run();
-    if (report) *report = sm.report, report->kinds = sm.kinds;
     PartMesh s;
     s.positions = std::move(mesh.positions);
     s.faces = std::move(mesh.faces);
-    labelSurface(plan, body, s);
+    std::vector<int> kinds(sm.kinds.begin(), sm.kinds.end());
+    kinds.resize(s.faces.size(), 0);
+    finishSurface(plan, body, s, &kinds);
+    if (report) {
+        *report = sm.report;
+        report->kinds.assign(kinds.begin(), kinds.end());
+    }
     return s;
 }
 
