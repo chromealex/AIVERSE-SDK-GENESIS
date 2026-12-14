@@ -3,16 +3,20 @@
 For every GLB and clip this writes, into the output directory:
 
 * ``<stem>_<clip>_sheet.png``: a contact sheet with evenly spaced frames of one cycle from
-  an orthographic side view (camera on +Z, creature walks to the right) plus one 3/4 frame;
+  an orthographic side view (camera on +Z, creature walks to the right, slightly elevated)
+  plus one 3/4 frame and one top view (creature's right side at the bottom), both at T/4;
 * ``<stem>_<clip>.gif`` (always) and ``<stem>_<clip>.mp4`` (when ffmpeg exists): two cycles
-  at ``--fps`` from the side, over a ground grid;
+  at ``--fps`` from the side, over a ground grid (cycles shorter than ``--min-per-cycle``
+  frames are sampled more densely and play in slow motion, noted in the overlay);
 * ``<stem>_<clip>_feet.json``: per-frame world positions and contact flags of the feet,
-  with a short summary (contact fraction and horizontal stance slip per foot).
+  with a short summary (contact fraction, lift and worst horizontal drift during one stance
+  per foot, with the animation frame range where it happens).
 
 Assumptions and limits: the ground plane is the lowest vertex of the bind pose; feet are
 leaf bones that rest within 12 % of the body height of the ground; a foot counts as in
-contact when its bone is within ``--contact`` (fraction of body height) of the ground,
-drawn as a green marker (red when lifted). For clips whose body bone translates over a
+contact when its bone is within ``--contact`` (fraction of body height) of the lowest
+height that bone reaches during the clip (foot bones may sit above the sole, e.g. in a
+hoof). Markers are drawn at sole level below the foot bone, green in contact, red lifted. For clips whose body bone translates over a
 cycle (WalkRootMotion) every completed cycle shifts the model by that displacement so the
 walk continues, and the camera follows the body bone. Slip of an in-place clip (Walk) is
 measured against the median stance speed, i.e. as if the creature walked on a treadmill.
@@ -65,11 +69,16 @@ const fs = require('fs');
     const shots = [];
     for (let i = 0; i < job.sheet; i++) shots.push({key: 'sheet', i, n: job.sheet, t: i * T / job.sheet, view: 'side'});
     shots.push({key: 'q34', i: 0, n: 1, t: T * 0.25, view: 'q34'});
-    const n = Math.max(2, Math.round(job.cycles * T * job.fps));
-    for (let i = 0; i < n; i++) shots.push({key: 'anim', i, n, t: i * job.cycles * T / n, view: 'side'});
+    shots.push({key: 'top', i: 0, n: 1, t: T * 0.25, view: 'top'});
+    // Short cycles get at least job.minPerCycle frames per cycle, played back in slow motion.
+    const per = Math.max(job.minPerCycle, Math.round(T * job.fps));
+    const slow = per / (T * job.fps);
+    const n = Math.max(2, Math.round(job.cycles * per));
+    for (let i = 0; i < n; i++) shots.push({key: 'anim', i, n, t: i * job.cycles * T / n, view: 'side', slow});
     for (const s of shots) {
       const label = `${it.name}  clip ${it.clip}  cycle ${T.toFixed(3)} s\n` +
-                    `${s.key === 'q34' ? '3/4 view' : s.key} frame ${s.i}/${s.n}  t ${s.t.toFixed(3)} s`;
+                    `${{q34: '3/4 view', top: 'top view'}[s.key] || s.key} frame ${s.i}/${s.n}  t ${s.t.toFixed(3)} s` +
+                    (s.slow > 1.05 ? `  slow motion x${s.slow.toFixed(1)}` : '');
       const r = await page.evaluate(([t, v, l, e]) => window.renderFrame(t, v, l, e), [s.t, s.view, label, job.contact]);
       const file = `${it.frames}/${s.key}_${String(s.i).padStart(4, '0')}.png`;
       await page.screenshot({path: file});
@@ -107,26 +116,40 @@ def serve(routes):
 
 
 def feet_summary(frames, rooted):
-    """Contact fraction and horizontal slip per foot from the animation frames of 2 cycles."""
-    out = {}
+    """Per foot: contact fraction, lift and the worst horizontal drift over one stance run.
+
+    Drift is measured in the world for root-motion clips and against the median stance
+    speed (a treadmill) for in-place clips.
+    """
     if not frames:
-        return out
+        return {}
     names = [f["name"] for f in frames[0]["feet"]]
-    dt = frames[1]["t"] - frames[0]["t"] if len(frames) > 1 else 1
+    t = np.array([fr["t"] for fr in frames])
     p = np.array([[f["p"] for f in fr["feet"]] for fr in frames])  # frame, foot, xyz
     c = np.array([[f["contact"] for f in fr["feet"]] for fr in frames])
-    v = np.diff(p[..., 0], axis=0) / dt  # forward speed of each foot
     both = c[1:] & c[:-1]
+    v = np.diff(p[..., 0], axis=0) / np.diff(t)[:, None]
     belt = 0.0 if rooted or not both.any() else float(np.median(v[both]))
+    out = {}
     for k, name in enumerate(names):
-        slip = np.abs(v[both[:, k], k] - belt) * dt
-        lateral = np.abs(np.diff(p[:, k, 2]))[both[:, k]]
-        worst = int(np.argmax(np.where(both[:, k], np.abs(v[:, k] - belt), -1))) if both[:, k].any() else None
+        x = p[:, k, 0] - belt * t
+        worst, where = 0.0, None
+        i = 0
+        while i < len(t):
+            if not c[i, k]:
+                i += 1
+                continue
+            j = i
+            while j + 1 < len(t) and c[j + 1, k]:
+                j += 1
+            drift = float(np.hypot(np.ptp(x[i:j + 1]), np.ptp(p[i:j + 1, k, 2])))
+            if drift > worst:
+                worst, where = drift, [i, j]
+            i = j + 1
         out[name] = dict(contactFraction=round(float(c[:, k].mean()), 3),
-                         maxSlipPerFrameMm=round(float(slip.max()) * 1e3, 2) if slip.size else None,
-                         maxLateralSlipPerFrameMm=round(float(lateral.max()) * 1e3, 2) if lateral.size else None,
-                         worstSlipFrame=worst,
-                         minHeightMm=round(float(p[:, k, 1].min() - frames[0]["ground"]) * 1e3, 1))
+                         maxStanceDriftMm=round(worst * 1e3, 1), driftFrames=where,
+                         boneAboveGroundMm=round(float(p[:, k, 1].min() - frames[0]["ground"]) * 1e3, 1),
+                         liftMm=round(float(np.ptp(p[:, k, 1])) * 1e3, 1))
     return dict(treadmillSpeed=round(belt, 4), feet=out)
 
 
@@ -159,9 +182,11 @@ def main():
                         help="Unpacked three.js package directory (has build/ and examples/jsm/)")
     parser.add_argument("--fps", type=float, default=20)
     parser.add_argument("--cycles", type=float, default=2)
+    parser.add_argument("--min-per-cycle", type=int, default=16,
+                        help="Minimum animation frames per cycle; shorter cycles play in slow motion")
     parser.add_argument("--sheet", type=int, default=8, help="Side frames per cycle on the contact sheet")
     parser.add_argument("--size", default="640x420", help="Frame size WxH in pixels")
-    parser.add_argument("--contact", type=float, default=0.02, help="Contact height, fraction of body height")
+    parser.add_argument("--contact", type=float, default=0.005, help="Contact height, fraction of body height")
     parser.add_argument("--keep-frames", action="store_true")
     args = parser.parse_args()
     clips = args.clip or ["Walk"]
@@ -187,7 +212,7 @@ def main():
             frames.mkdir()
             items.append(dict(url=f"/glb/{i}.glb", name=g.name, stem=g.stem, clip=clip, frames=str(frames)))
     job = dict(page=f"http://127.0.0.1:{server.server_port}/page.html?w={w}&h={h}", w=w, h=h, items=items,
-               sheet=args.sheet, fps=args.fps, cycles=args.cycles, contact=args.contact,
+               sheet=args.sheet, fps=args.fps, minPerCycle=args.min_per_cycle, cycles=args.cycles, contact=args.contact,
                result=str(work / "result.json"))
     (work / "job.json").write_text(json.dumps(job))
     (work / "driver.js").write_text(DRIVER)
@@ -206,7 +231,7 @@ def main():
             print(f'{it["name"]}: no clip {it["clip"]!r}; has {[c["name"] for c in info["clips"]]}')
             continue
         fr = res["frames"]
-        contact_sheet([f["file"] for f in fr["sheet"] + fr["q34"]], 3, f"{base}_sheet.png")
+        contact_sheet([f["file"] for f in fr["sheet"] + fr["q34"] + fr["top"]], 4, f"{base}_sheet.png")
         anim = [f["file"] for f in fr["anim"]]
         gif(anim, args.fps, f"{base}.gif")
         made = [f"{base}_sheet.png", f"{base}.gif"]

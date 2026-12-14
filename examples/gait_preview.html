@@ -55,7 +55,7 @@ function bindBox(root){
 }
 
 window.loadCreature = async function(url, clipName){
-  if(S){ scene.remove(S.group); S=null; }
+  if(S){ scene.remove(S.group); S.markers.forEach(m=>scene.remove(m)); S=null; }
   const gltf = await new GLTFLoader().loadAsync(url);
   const model = gltf.scene;
   const group = new THREE.Group(); group.add(model); scene.add(group);
@@ -94,9 +94,12 @@ window.loadCreature = async function(url, clipName){
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(p,3));
     g2.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({color:c})));
   }
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(2*ex, 2*ez).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:0xc4cacf, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}));
+  g2.add(plane);
   g2.name='grid'; g2.position.set((box.min.x+box.max.x)/2, ground, (box.min.z+box.max.z)/2); scene.add(g2);
   const markers = feet.map(()=>{
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.035*Math.max(size.x,size.y),16,8),
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.018*Math.max(size.x,size.y),16,8),
                              new THREE.MeshBasicMaterial({color:0x22aa44, depthTest:false}));
     m.renderOrder = 10; scene.add(m); return m; });
   const mixer = new THREE.AnimationMixer(model);
@@ -110,9 +113,16 @@ window.loadCreature = async function(url, clipName){
     S.cycle.subVectors(p1, p0); S.cycle.y = 0;
     if(S.cycle.length() < 1e-4) S.cycle.set(0,0,0);
   }
+  // Lowest height each foot bone reaches during the clip: contact is judged against it,
+  // because a foot bone may sit above the sole (e.g. inside a hoof).
+  S.footMin = feet.map(()=>Infinity);
+  for(let i=0; i<=64; i++){
+    poseAt(clip ? i*clip.duration/64 : 0);
+    feet.forEach((b,k)=>{ S.footMin[k] = Math.min(S.footMin[k], b.getWorldPosition(tmp).y); });
+  }
   return {clips, found: !!clip, duration: clip ? clip.duration : 0,
           bind: {min: box.min.toArray(), max: box.max.toArray()},
-          feet: feet.map(b=>b.name), body: body.name, cycleShift: S.cycle.toArray()};
+          feet: feet.map(b=>b.name), footMin: S.footMin, body: body.name, cycleShift: S.cycle.toArray()};
 };
 
 function poseAt(t){
@@ -146,12 +156,22 @@ window.renderFrame = function(t, view, label, contactEps){
     const hw = span/2, hh = hw*H/W;
     cam.left=-hw; cam.right=hw; cam.top=hh; cam.bottom=-hh;
     // Slightly elevated so the ground grid reads as a plane, still close to a true side view.
-    const el = THREE.MathUtils.degToRad(12);
+    // Wide, sprawling bodies get a flatter view so near and far feet stay near the ground line.
+    const el = Math.min(THREE.MathUtils.degToRad(12), Math.atan(0.06*size.y/Math.max(size.z/2, 1e-6)));
     cam.position.set(cx, cy + 10*span*Math.sin(el), cz + 10*span*Math.cos(el)); cam.lookAt(cx, cy, cz);
     cam.near = 0.01; cam.far = 40*span; cam.updateProjectionMatrix();
+  } else if(view === 'top'){
+    cam = camSide;
+    const hw = Math.max(size.x, size.z*W/H, 0.8*size.y)*0.65, hh = hw*H/W;
+    cam.left=-hw; cam.right=hw; cam.top=hh; cam.bottom=-hh;
+    cam.up.set(0,0,-1);  // +X right, creature's right side (+Z) at the bottom
+    cam.position.set(cx, ground + 10*span, cz); cam.lookAt(cx, ground, cz);
+    cam.near = 0.01; cam.far = 40*span; cam.updateProjectionMatrix();
+    cam.up.set(0,1,0);
   } else {
     cam = camQ;
-    const d = 0.5*size.length()/Math.sin(THREE.MathUtils.degToRad(15))*1.1;
+    const half = THREE.MathUtils.degToRad(15);  // half of the vertical field of view
+    const d = Math.max(0.4*size.length()/Math.sin(half), 0.62*size.y/Math.tan(half));
     const dir = new THREE.Vector3(0.75, 0.45, 1).normalize();
     cam.position.set(cx, cy, cz).addScaledVector(dir, d); cam.lookAt(cx, cy - size.y*0.1, cz);
     cam.near = d/50; cam.far = d*50; cam.updateProjectionMatrix();
@@ -159,8 +179,8 @@ window.renderFrame = function(t, view, label, contactEps){
   const eps = contactEps * size.y;
   const feet = S.feet.map((b,i)=>{
     const p = b.getWorldPosition(new THREE.Vector3());
-    const on = p.y - ground < eps;
-    S.markers[i].position.copy(p);
+    const on = p.y - S.footMin[i] < eps;
+    S.markers[i].position.copy(p).setY(p.y - S.footMin[i] + ground);  // drawn on the sole
     S.markers[i].material.color.set(on ? 0x18b04a : 0xd04040);
     return {name:b.name, p:p.toArray(), contact:on};
   });
