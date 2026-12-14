@@ -1,7 +1,7 @@
 #pragma once
 // Morphospace plan: swept axes for animals and plants (morphospace/animals.py,
 // morphospace/plants.py). Pure function of a validated trait vector and seed.
-#include "Traits.h"
+#include "MorphTraits.h"
 #include "engine/data/Sha256.h"
 #include <optional>
 
@@ -43,6 +43,21 @@ inline std::pair<Vec3, Vec2> sampleAxis(const Part& part, double fraction) {
     for (int c = 0; c < 3; ++c) p[c] = pts[i][c] + (pts[i+1][c] - pts[i][c])*k;
     for (int c = 0; c < 2; ++c) r[c] = part.radii[i][c] + (part.radii[i+1][c] - part.radii[i][c])*k;
     return {p, r};
+}
+// Section radius of the ellipse (w across X, h along up) in one direction.
+inline double reachOf(double w, double h, double angle) {
+    double c = h*std::cos(angle), s = w*std::sin(angle);
+    return w*h/std::sqrt(c*c + s*s);
+}
+// Distance from the parent axis at which a child root rim lies on the parent surface.
+inline double inset(double reach, double child) { return std::sqrt(pymax(reach*reach - child*child, 0.)); }
+// Keep child roots off the parent's own section rays (+-X, +-up) sampled by Q1 detail.
+inline double clearRays(double angle, double child, double reach) {
+    double margin = pymin(1.2, 2.2*child/reach);
+    double k = std::nearbyint(angle/(PI/2));
+    double off = angle - k*(PI/2);
+    if (std::fabs(off) >= margin) return angle;
+    return k*(PI/2) + (off >= 0 ? margin : -margin);
 }
 inline double unitHash(std::uint32_t seed) {
     std::uint64_t x = seed;
@@ -167,8 +182,10 @@ public:
         double w = wh[0], h = wh[1];
         for (int i = 0; i < v.sensors; ++i) {
             double angle = v.sensors != 2 ? TAU*i/v.sensors : PI*i;
-            Vec3 offset = move({w*std::cos(angle), 0., 0.}, up, h*std::sin(angle));
-            std::vector<Vec3> pts{move(center, offset, .82), move(center, offset, 1.04)};
+            angle = clearRays(angle, size, reachOf(w, h, angle));
+            double reach = reachOf(w, h, angle);
+            Vec3 dir = move({std::cos(angle), 0., 0.}, up, std::sin(angle));
+            std::vector<Vec3> pts{move(center, dir, inset(reach, size)), move(center, dir, 1.04*reach)};
             add(head, pts, {{size, size}, {size*.88, size*.88}}, {.01, .012, .018}, std::nullopt, "sensor");
         }
     }
@@ -183,15 +200,28 @@ public:
             auto [center, wh] = sampleAxis(parts[parent], u);
             double w = wh[0], h = wh[1];
             double yaw = ring ? a.yaw + TAU*i/count : a.yaw + 0;
+            double child = pymax(a.width, a.depth)/2;
             std::vector<int> signs = paired ? std::vector<int>{-1, 1} : std::vector<int>{1};
             for (int sign : signs) {
                 Vec3 root = center;
-                if (paired) root[0] += sign*w*.8;
-                else if (ring) {
-                    root[0] += .83*w*std::sin(yaw);
-                    root = move(root, up, -.83*h*std::cos(yaw));
+                auto place = [&](double angle, double scaleX) {
+                    double reach = reachOf(w, h, angle);
+                    double out = inset(reach, child);
+                    root[0] += scaleX*std::cos(angle)*out;
+                    root = move(root, up, std::sin(angle)*out);
+                };
+                if (paired) {
+                    bool above = a.kind == "wing" || a.kind == "antenna" || a.kind == "horn" || a.kind == "flap";
+                    double angle = above ? PI/4 : -PI/4;
+                    double reach = reachOf(w, h, angle);
+                    double out = inset(reach, child);
+                    root[0] += sign*std::cos(angle)*out;
+                    root = move(root, up, std::sin(angle)*out);
+                } else if (ring) {
+                    place(clearRays(std::atan2(-std::cos(yaw), std::sin(yaw)), child, pymin(w, h)), 1);
                 } else if (a.kind == "fin") {
-                    root = move(root, up, h*.85*std::sin(a.pitch));
+                    int side = std::sin(a.pitch) >= 0 ? 1 : -1;
+                    place(clearRays(side*PI/2, child, h), 1);
                 }
                 chain(parent, root, sign*yaw, a);
             }

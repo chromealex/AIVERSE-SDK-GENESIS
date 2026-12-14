@@ -1,6 +1,6 @@
 #pragma once
 // morphospace/1 trait vector: schema validation and defaults (morphospace/traits.py).
-#include "Common.h"
+#include "MorphCommon.h"
 #include "engine/platform/PluginJson.h"
 #include <algorithm>
 #include <map>

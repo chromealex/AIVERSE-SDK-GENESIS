@@ -2,7 +2,7 @@
 // Adaptive octree dual contouring of a Body. One vertex per surface leaf,
 // quads on minimal edges, crack-free across levels, then smoothed on the
 // implicit surface.
-#include "Sdf.h"
+#include "MorphSdf.h"
 #include <map>
 
 namespace aiverse::genesis::morph {

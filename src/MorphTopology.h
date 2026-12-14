@@ -1,6 +1,6 @@
 #pragma once
 // Closed oriented 2-manifold checks and edge adjacency for triangle meshes.
-#include "Mesher.h"
+#include "MorphMesher.h"
 
 namespace aiverse::genesis::morph {
 

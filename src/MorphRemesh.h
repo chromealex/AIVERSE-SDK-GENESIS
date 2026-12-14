@@ -1,7 +1,7 @@
 #pragma once
 // Curvature-adaptive isotropic remeshing on the implicit body
 // (split / collapse / flip / tangential relaxation with projection).
-#include "Topology.h"
+#include "MorphTopology.h"
 #include <chrono>
 
 namespace aiverse::genesis::morph {

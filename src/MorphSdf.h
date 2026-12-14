@@ -1,7 +1,7 @@
 #pragma once
 // Smooth implicit body of a plan: elliptic swept segments with domed ends,
 // blended inside a part and across parts with a polynomial smooth minimum.
-#include "Sections.h"
+#include "MorphSections.h"
 #include <limits>
 #include <unordered_map>
 

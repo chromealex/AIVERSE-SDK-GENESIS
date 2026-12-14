@@ -5,17 +5,17 @@ without Python, and pass the unchanged Q1 validators (`tests/morphospace_*.py`).
 Owner decision (14 Dec): a new smooth implicit mesher instead of a 1:1 port of
 the exact crossing-graph mesher in `morphospace/mesh.py` / `junctions.py`.
 
-## What is in `src/morph/`
+## What is in `src/Morph*.h`
 
 | File | Content | State |
 |---|---|---|
-| `Traits.h` | `morphospace/1` vector validation and defaults | done |
-| `Plan.h` | animals and plants plan, canonical JSON, digest | done, byte-identical to Python |
-| `Sections.h` | station tangents, rotation-minimising frames, `sample` | done |
-| `Sdf.h` | smooth body: spline axis, monotone radii, elliptic cones with domed ends, smooth union | done |
-| `Mesher.h` | adaptive octree, 2:1 balance, dual contouring on minimal edges, defect-driven refinement | done, closed manifold |
-| `Remesh.h` | collapse, flips, tangential relaxation with projection | partial: edge split is unstable |
-| `Topology.h` | manifold, orientation and fan checks | done |
+| `MorphTraits.h` | `morphospace/1` vector validation and defaults | done |
+| `MorphPlan.h` | animals and plants plan, canonical JSON, digest | done, byte-identical to Python |
+| `MorphSections.h` | station tangents, rotation-minimising frames, `sample` | done |
+| `MorphSdf.h` | smooth body: spline axis, monotone radii, elliptic cones with domed ends, smooth union | done |
+| `MorphMesher.h` | adaptive octree, 2:1 balance, dual contouring on minimal edges, defect-driven refinement | done, closed manifold |
+| `MorphRemesh.h` | collapse, flips, tangential relaxation with projection | partial: edge split is unstable |
+| `MorphTopology.h` | manifold, orientation and fan checks | done |
 
 CLI: `morph plan|digest|raw <vector.json> <seed>` (`examples/Morph.cpp`).
 Parity: `tests/morph_parity.py <morph>` compares the plan for 14 references at
@@ -48,7 +48,7 @@ Q1 smoothness needs 0 edges over 30°. Not reached yet.
 
 ## Next steps
 
-- Fix edge split in `Remesh.h` (cascades on graded DC fans) to reach the
+- Fix edge split in `MorphRemesh.h` (cascades on graded DC fans) to reach the
   equilateral budget, then 0 edges over 30° on animals.
 - Part labels on faces, one connected patch per part, join loops per child.
 - Port `rig.py`, `uv.py`, `materials.py`, `textures.py`, `glb.py`; run the Q1

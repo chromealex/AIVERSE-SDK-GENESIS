@@ -1,5 +1,5 @@
 // Morphospace runtime CLI: `morph plan <vector.json> <seed>` prints the canonical plan.
-#include "morph/Remesh.h"
+#include "MorphRemesh.h"
 #include <chrono>
 #include <cstdlib>
 #include <fstream>

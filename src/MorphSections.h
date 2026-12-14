@@ -1,6 +1,6 @@
 #pragma once
 // Rotation-minimising station frames of a part axis (morphospace/sections.py).
-#include "Plan.h"
+#include "MorphPlan.h"
 
 namespace aiverse::genesis::morph {
 
