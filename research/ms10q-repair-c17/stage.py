@@ -53,7 +53,9 @@ def verify(pins):
     changes=git("diff","--name-only",C17,"--","morphospace","CMakeLists.txt","tests",
                 "src","plugin.json","docs/morphospace-q1.md","research/ms10q-package",
                 "research/ms10q-events-package","research/morphospace10-integration").decode().splitlines()
-    require(set(changes)<=set(pins),"unexpected drift")
+    meta="research/morphospace10-integration/feature.json"
+    require(Path(meta).read_bytes()==git("show","f6a96cba:"+meta),"registered metadata")
+    require(set(changes)<=set(pins)|{meta},"unexpected drift")
     for path,pin in pins.items():
         require(Path(path).read_bytes()==composed(path,pins),"owner drift")
 
