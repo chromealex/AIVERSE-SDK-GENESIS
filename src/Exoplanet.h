@@ -23,9 +23,12 @@
 //   water      energy-limited loss ~ XUV R^3 / M^2, Mars calibrated (~85 % lost)
 //   CO2        carbonate-silicate weathering balances outgassing (Walker et al.
 //              1981; Abbot et al. 2012 temperature and runoff terms)
-//   climate    grey greenhouse Ts = Teq (1 + tau)^1/4: CO2 band ~ p^0.3
-//              broadened by total pressure, water vapour by Clausius-Clapeyron;
-//              calibrated on Earth (15 C), checked on Mars and Venus
+//   climate    radiative-convective column (ExoplanetColumn.h): H2O, CO2,
+//              CH4 bands on a moist adiabat, Rayleigh albedo under the star's
+//              own spectrum; the warm stable state is kept (a young planet
+//              starts hot); calibrated on Earth, checked on Mars and Venus
+//   locked     day-night heat redistribution (Koll 2022)
+//   CH4        biogenic methane against oxygen, solved with the climate
 //   O2         oxygenic photosynthesis: photons of 400-750 nm (chlorophyll a
 //              to far-red chlorophyll f) set how fast the air oxidises; Earth
 //              took ~3.9 Gyr after life to reach 21 %
@@ -37,6 +40,7 @@
 // both numeric modes give the same reply.
 #include "BodyPlan.h"
 #include "DetMath.h"
+#include "ExoplanetColumn.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -54,6 +58,9 @@ struct Input {
     std::string name;
     // Star.
     double teffK=unknown, luminositySun=unknown, radiusSun=unknown, massSun=unknown, ageGyr=unknown;
+    // The age to model the planet at (default: ageGyr, when the star was measured).
+    // The star brightens with age; air, water, carbon and oxygen follow.
+    double atAgeGyr=unknown;
     // Orbit.
     double semiMajorAU=unknown, periodDays=unknown, eccentricity=unknown;
     // Planet. minimumMassEarth is m sin i from radial velocities.
@@ -96,10 +103,31 @@ inline const char* name(Stage s) {
     return "none";
 }
 
+// One conclusion and why: the numbers that decided it and where the physics comes from.
+struct Reason {
+    const char* topic;
+    std::string text;
+    std::vector<const char*> sources;
+};
+// What life would be made of here: the liquid it would use, the temperature
+// class of its chemistry, how fast it would run and which light it would catch.
+struct Biochemistry {
+    const char* solvent="none";          // water, water-under-ice, ammonia-water, methane-ethane, none
+    const char* temperatureClass="";     // psychrophile, mesophile, thermophile, hyperthermophile
+    bool speculative=false;              // no known life uses it
+    const char* alternative="";          // a speculative surface liquid besides water under the ice
+    double beltC=0;                      // where producers would live
+    double paceEarth=0;                  // metabolic rate vs Earth's producer belt, 22.5 C (Arrhenius, 0.65 eV)
+    double pigmentPeakNm=0;              // the star's photon peak, which pigments tune to
+    std::string chemistry;
+};
+
 struct Planet {
     std::string name;
     std::vector<Quantity> quantities;     // every number with its provenance, in order
     std::vector<std::string> notes;       // the reasoning, for people
+    std::vector<Reason> why;              // every conclusion with its numbers and sources
+    Biochemistry biochemistry;
     // Values for the life models.
     bodyplan::Environment env;
     double tiltTenths=234, dayHours=24, orbitMilliAU=1000, eccentricityPermille=17;
@@ -110,6 +138,7 @@ struct Planet {
     Stage stage=Stage::none;
     double habitablePermille=0;           // liquid-water share of the surface, rough
     double photosynthesisPermille=0;      // oxygenic productivity vs Earth
+    bool landPlants=true;                 // false: producers stay in the water (no ozone against the star's UV)
 };
 
 namespace detail {
@@ -118,7 +147,8 @@ using dmath::log;
 using dmath::pow;
 inline constexpr double sigma=5.670374419e-8, solarK=5772, earthFlux=1361, pi=3.14159265358979323846;
 inline constexpr double earthPa=101325, earthCo2Pa=420e-6*101325, earthAgeGyr=4.57;
-inline constexpr double c2=0.014387769;           // second radiation constant, m K
+inline constexpr double c2=0.014387769;
+inline constexpr double lifeFromGyr=0.7, oxygenicFromGyr=1.5;   // Dodd et al. 2017; Planavsky et al. 2014           // second radiation constant, m K
 inline double clampd(double x,double lo,double hi) { return std::min(std::max(x,lo),hi); }
 
 // Planck spectral radiance shape, energy per wavelength (any scale).
@@ -173,38 +203,49 @@ inline double xuvTotal(double age,double tsat) {      // Gyr of saturated output
 }
 inline double xuvNow(double age,double tsat) { return age<=tsat ? 1 : pow(age/tsat,-1.23); }
 
-// Saturation vapour pressure ratio to 288 K (Clausius-Clapeyron, L/Rv = 5420 K).
-inline double vapour(double T) { return exp(5420*(1/288.15-1/clampd(T,150,650))); }
 // Boiling point of water at pressure p (same relation, 373 K at 1 atm).
 inline double boiling(double p) { return 1/(1/373.15-log(std::max(p,612.0)/earthPa)/5420); }
 // Snow and sea ice raise the albedo below ~262 K (smooth). Ice absorbs the near
 // infrared, so under a red star it brightens the planet less (Shields et al. 2013).
 inline double ice(double T) { return 1/(1+exp((T-262)/5)); }
 inline double iceAlbedo(double red) { return 0.25*clampd(1-1.2*(red-0.5),0.2,1.2); }
-// The warmest belt above the global mean: the tropics (~15 K) of a spinning
-// planet; the substellar point of a locked one, hotter the less air carries heat
-// to the night side (eyeball planets, Pierrehumbert 2011; Yang et al. 2013).
-inline double warmest(bool locked,double column) {
-    return locked ? 25+25/(1+column) : 15;
+// Skin (stratosphere) temperature of an air absorbing `asr` W/m2: (ASR / 2 sigma)^1/4.
+inline double skin(double asr) { return std::sqrt(std::sqrt(std::max(asr,1e-3)/sigma*0.5)); }
+// Heat redistribution on a tidally locked planet (Koll 2022, eq. 10):
+// f = 2/3 - 5/12 X / (k + X), X = tau^1/3 (p / 1 bar)^2/3 (T_eq / 600 K)^-4/3,
+// k ~ 2. f = 2/3 is a bare rock (no transport), 1/4 a uniform planet. The
+// day side then runs (4 f)^1/4 times the mean; the substellar point another
+// ~10 % above the day-side mean when nothing carries heat away. Dry scaling:
+// a moist air also moves latent heat, so it is an upper bound on the contrast.
+inline double redistribution(double tau,double pPa,double asr) {
+    const double teq=std::sqrt(std::sqrt(std::max(asr,1e-3)/sigma));
+    const double x=pow(std::max(tau,1e-9),1.0/3)*pow(std::max(pPa,1e-3)/1e5,2.0/3)*pow(teq/600,-4.0/3);
+    return 2.0/3-5.0/12*x/(2+x);
 }
-// Grey optical depth of CO2 and of water vapour (wet: how much water there is to evaporate).
-// Absorber paths are columns (partial pressure / g); total pressure broadens the CO2 band.
-inline double tauCo2(double co2Pa,double pPa,double g) {
-    return 0.20*pow(std::max(co2Pa,1e-6)/g/earthCo2Pa,0.3)*std::sqrt(std::max(pPa,0.0)/earthPa);
+inline double lockedDay(double tau,double pPa,double asr) {
+    const double f=redistribution(tau,pPa,asr);
+    return std::sqrt(std::sqrt(4*f))*(1+0.107*(f-0.25)/(5.0/12));
 }
-// Above ~315 K the vapour column no longer adds grey opacity (the outgoing
-// radiation approaches the Simpson-Nakajima limit); the runaway itself is the
-// flux edge of the habitable zone, not this grey model.
-inline double tauWater(double T,double pPa,double g,double wet,double k) {
-    return k*std::sqrt(vapour(std::min(T,315.0)))*wet*pow(std::max(pPa,0.0)/earthPa/g,0.25);
+// Night side: what the day side does not keep, (2 - 4 f)^1/4 of the mean.
+inline double lockedNight(double tau,double pPa,double asr) {
+    const double f=redistribution(tau,pPa,asr);
+    return std::sqrt(std::sqrt(std::max(2-4*f,0.0)));
 }
-inline double albedo(double base,double T,double wet,bool fixed,double iceGain=0.25) { return fixed ? base : base+iceGain*wet*ice(T); }
-// Earth's water-vapour coefficient: the value that puts Earth (S 1, A 0.30, 420 ppm, 1 atm, wet) at 15 C.
-inline double earthWaterK() {
-    const double A=albedo(0.30,288.15,1,false);
-    const double teq=std::sqrt(std::sqrt(earthFlux/4*(1-A)/sigma));
-    const double r=288.15/teq;
-    return (r*r*r*r-1-tauCo2(earthCo2Pa,earthPa,1))/std::sqrt(vapour(288.15));
+// Clouds + ground reflectance under the Rayleigh layer, calibrated so that Earth
+// (420 ppm CO2, 1.8 ppm CH4, wet, 1 g) sits at 288.15 K in this column: the
+// whole-planet albedo comes out ~0.27 (measured 0.29-0.31): the clear-sky
+// column emits ~10 W/m2 more than Earth does, which is the clouds' longwave part.
+inline double groundAlbedo() {
+    static const double value=[] {
+        column::Air air;
+        air.surfaceK=288.15; air.co2Pa=earthCo2Pa; air.ch4Pa=1.8e-6*earthPa; air.backgroundPa=earthPa-air.co2Pa-air.ch4Pa;
+        air.g=9.80665; air.wet=1;
+        double asr=238;
+        for (int i=0;i<6;++i) asr=column::olr(air,skin(asr)).olr;
+        const double A=1-asr/(earthFlux/4), R=column::rayleigh(1,420e-6,solarK);
+        return (A-R)/((1-R)*(1-R)+R*(A-R))-iceAlbedo(0.5)*ice(288.15);
+    }();
+    return value;
 }
 // Silicate weathering vs Earth at the same CO2: temperature (activation) and runoff.
 inline double weathering(double T,double land) {
@@ -214,6 +255,49 @@ inline double weathering(double T,double land) {
 // Oxygen rise: slow for most of the time (Earth's Proterozoic), then fast.
 inline double logistic(double x) { const double x2=x*x, x4=x2*x2, x8=x4*x4; return x8/(1+x8); }
 inline double warmth(double c) { return std::max(0.0,1-(c-20)*(c-20)/3600); }
+
+// The literature behind each step (cited in `why`).
+namespace ref {
+inline constexpr const char* kippenhahn="Kippenhahn, Weigert & Weiss 2012, Stellar Structure and Evolution (Springer): main-sequence mass-luminosity";
+inline constexpr const char* gough81="Gough 1981, Solar Physics 74, 21: the Sun brightens on the main sequence (70 % at birth)";
+inline constexpr const char* dodd17="Dodd et al. 2017, Nature 543, 60: earliest traces of life, >= 3.77 Ga";
+inline constexpr const char* planavsky14="Planavsky et al. 2014, Nature Geoscience 7, 283: oxygenic photosynthesis by 3.0 Ga";
+inline constexpr const char* kopparapu13="Kopparapu et al. 2013, ApJ 765, 131 (+ erratum): habitable-zone edges, doi:10.1088/0004-637X/765/2/131";
+inline constexpr const char* leconte13="Leconte et al. 2013, Nature 504, 268: 3D runaway threshold ~10 % above the 1D one; Wolf & Toon 2015, JGR 120, 5775";
+inline constexpr const char* segura03="Segura et al. 2003, Astrobiology 3, 689: ozone shield vs O2 level";
+inline constexpr const char* rugheimer15="Rugheimer et al. 2015, ApJ 809, 57: UV at the surface of planets around F-M stars";
+inline constexpr const char* kopparapu14="Kopparapu et al. 2014, ApJL 787, L29: planet-mass dependence of the inner edge";
+inline constexpr const char* zeng16="Zeng, Sasselov & Jacobsen 2016, ApJ 819, 127: mass-radius of rock and water";
+inline constexpr const char* zahnle17="Zahnle & Catling 2017, ApJ 843, 122: the cosmic shoreline";
+inline constexpr const char* ribas05="Ribas et al. 2005, ApJ 622, 680: XUV history of Sun-like stars";
+inline constexpr const char* jackson12="Jackson, Davis & Wheatley 2012, MNRAS 422, 2024: X-ray saturation time vs stellar mass";
+inline constexpr const char* watson81="Watson, Donahue & Walker 1981, Icarus 48, 150: energy-limited hydrodynamic escape";
+inline constexpr const char* walker81="Walker, Hays & Kasting 1981, JGR 86, 9776: carbonate-silicate thermostat";
+inline constexpr const char* abbot12="Abbot, Cowan & Ciesla 2012, ApJ 756, 178: weathering on partly ocean-covered planets";
+inline constexpr const char* manabe67="Manabe & Wetherald 1967, J. Atmos. Sci. 24, 241: radiative-convective column, fixed relative humidity";
+inline constexpr const char* pierrehumbert10="Pierrehumbert 2010, Principles of Planetary Climate (CUP), ch. 4-5: band and continuum absorption";
+inline constexpr const char* forster21="Forster et al. 2021, IPCC AR6 WG1 ch. 7: CO2 and CH4 forcing used for calibration";
+inline constexpr const char* hansen74="Hansen & Travis 1974, Space Sci. Rev. 16, 527: Rayleigh optical depth";
+inline constexpr const char* goldblatt13="Goldblatt et al. 2013, Nature Geoscience 6, 661: runaway greenhouse and steam atmospheres";
+inline constexpr const char* menou15="Menou 2015, EPSL 429, 20: limit cycles at the snowball edge";
+inline constexpr const char* shields13="Shields et al. 2013, Astrobiology 13, 715: ice-albedo feedback under M-dwarf light";
+inline constexpr const char* gladman96="Gladman et al. 1996, Icarus 122, 166: tidal despinning time";
+inline constexpr const char* koll22="Koll 2022, ApJ 924, 134: day-night heat redistribution on locked rocky planets";
+inline constexpr const char* kharecha05="Kharecha, Kasting & Siefert 2005, Geobiology 3, 53: methane of an anoxic biosphere";
+inline constexpr const char* arney16="Arney et al. 2016, Astrobiology 16, 873: organic haze above CH4/CO2 ~ 0.1";
+inline constexpr const char* lehmer18="Lehmer et al. 2018, ApJ 859, 171: photon-limited oxygenic photosynthesis around M dwarfs";
+inline constexpr const char* lyons14="Lyons, Reinhard & Planavsky 2014, Nature 506, 307: the slow rise of oxygen on Earth";
+inline constexpr const char* catling05="Catling et al. 2005, Astrobiology 5, 415: oxygen needed by large animals";
+inline constexpr const char* kiang07="Kiang et al. 2007, Astrobiology 7, 222: pigments tuned to the star's photon peak";
+inline constexpr const char* takai08="Takai et al. 2008, PNAS 105, 10949: growth at 122 C, the upper limit known";
+inline constexpr const char* mykytczuk13="Mykytczuk et al. 2013, ISME J 7, 1211: growth at -15 C, the lower limit known";
+inline constexpr const char* gillooly01="Gillooly et al. 2001, Science 293, 2248: metabolic rate vs temperature (0.65 eV)";
+inline constexpr const char* nrc07="National Research Council 2007, The Limits of Organic Life in Planetary Systems: other solvents";
+inline constexpr const char* bains04="Bains 2004, Astrobiology 4, 137: ammonia and other solvents for life";
+inline constexpr const char* stevenson15="Stevenson, Lunine & Clancy 2015, Science Advances 1, e1400067: membranes in liquid methane (azotosomes)";
+inline constexpr const char* sandstrom20="Sandstrom & Rahm 2020, Science Advances 6, eaax0272: azotosomes would not self-assemble";
+inline constexpr const char* mccollom13="McCollom & Seewald 2013, Elements 9, 129: serpentinisation, H2 for life under ice";
+}
 
 struct Recorder {
     Planet& p;
@@ -225,7 +309,14 @@ struct Recorder {
 inline std::string fmt(const char* f,double v) { char b[96]; std::snprintf(b,sizeof b,f,v); return b; }
 } // namespace detail
 
-inline Planet derive(const Input& in) {
+inline Planet derive(const Input& measured,double methanePpm) {
+    // Surface measurements hold at the age they were made: at any other age the
+    // air, sea, temperature and albedo are derived like an exoplanet's.
+    Input in=measured;
+    const bool otherAge=known(in.atAgeGyr) && (!known(in.ageGyr) ? in.atAgeGyr!=4.57 : in.atAgeGyr!=in.ageGyr);
+    const bool hadSurface=known(in.pressurePa) || known(in.carbonDioxidePpm) || known(in.oxygenPpm) || known(in.temperatureC) ||
+                          known(in.bondAlbedo) || known(in.oceanPermille);
+    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=unknown;
     using namespace detail;
     Planet p;
     p.name=in.name;
@@ -248,8 +339,23 @@ inline Planet derive(const Input& in) {
     if (!known(lum) && known(mstar)) lum=mstar>0.43 ? pow(mstar,4.0) : 0.23*pow(mstar,2.3);
     lum=pick("starLuminositySun",in.luminositySun,lum,known(lum),1,"L_sun");
     mstar=pick("starMassSun",in.massSun,mstar,known(mstar),1,"M_sun");
-    const double age=pick("ageGyr",in.ageGyr,0,false,earthAgeGyr,"Gyr");
+    const double now=pick("ageGyr",in.ageGyr,0,false,earthAgeGyr,"Gyr");
     if (!known(in.ageGyr)) notes.push_back("Star age unknown: assumed 4.57 Gyr, the Sun's.");
+    // Main-sequence life ~10 Gyr M^-2.5; on it a star brightens as hydrogen turns
+    // to helium in its core: L(t) = L0 / (1 - 0.625 t / t_ms), which is Gough's
+    // (1981) solar law L0 / (1 - 0.4 / 1.4 t / 4.57 Gyr) scaled to the star's
+    // lifetime (the young Sun 70 % as bright). Red dwarfs barely change.
+    const double lifetime=q.add("mainSequenceGyr",std::min(10*pow(mstar,-2.5),1e4),Source::derived,"Gyr");
+    const double age=known(in.atAgeGyr) ? q.add("atAgeGyr",in.atAgeGyr,Source::assumed,"Gyr") : now;
+    const bool giant=age>lifetime;
+    auto bright=[&](double t) { return 1/(1-0.625*std::min(t/lifetime,1.0)); };
+    if (known(in.atAgeGyr)) {
+        lum*=bright(age)/bright(now);
+        q.add("luminosityAtAgeSun",lum,Source::derived,"L_sun");
+    }
+    if (otherAge && hadSurface) notes.push_back("Surface measurements are of today: at "+fmt("%.3g",age)+" Gyr the air, sea and temperature are derived.");
+    if (giant) notes.push_back("At "+fmt("%.3g",age)+" Gyr the star has used up the hydrogen in its core (main sequence "+
+                               fmt("%.3g",lifetime)+" Gyr): it swells into a red giant and scorches or swallows its inner planets.");
     const double red=q.add("redPermille",1000*redShare(teff)*0.5/redShare(solarK),Source::derived,"permille");
 
     // ---- orbit ---------------------------------------------------------------
@@ -296,7 +402,11 @@ inline Planet derive(const Input& in) {
 
     // ---- habitable zone ------------------------------------------------------
     const double massRunaway=pow(clampd(mass,0.1,5),0.044);
-    const double inner=q.add("runawayFluxEarth",seff(runaway,teff)*massRunaway,Source::derived,"S_earth");
+    // The 1D edge puts Earth itself at the brink (1.04 S); 3D climate models
+    // with unsaturated subtropics and clouds hold oceans to ~10 % more light
+    // (Leconte et al. 2013; Wolf & Toon 2015), so the Sun boils Earth's oceans
+    // in ~1.5 Gyr, not tomorrow.
+    const double inner=q.add("runawayFluxEarth",1.1*seff(runaway,teff)*massRunaway,Source::derived,"S_earth");
     const double outer=q.add("maxGreenhouseFluxEarth",seff(maxGreenhouse,teff),Source::derived,"S_earth");
     q.add("zonePermille",1000*(inner-flux)/(inner-outer),Source::derived,"permille");
     if (teff<2600 || teff>7200) notes.push_back("Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end.");
@@ -349,51 +459,90 @@ inline Planet derive(const Input& in) {
     const double volatiles=known(in.volatilesPermille) ? in.volatilesPermille/1000 : 1;
     const double background=earthPa*(1-420e-6)*g*g*volatiles*kept;
     const bool fixedAlbedo=known(in.bondAlbedo);
-    // Redder light: less Rayleigh scattering and darker ice (Shields et al. 2013).
-    const double baseAlbedo=fixedAlbedo ? in.bondAlbedo : 0.30*(1-0.5*(red/1000-0.5));
     // Water on the surface, 0..1 (1 = Earth's or more).
     double ocean=known(in.oceanPermille) ? in.oceanPermille/1000 : 1-exp(-1.238*water*g);
     if (envelope) ocean=0;
     const double wetMax=std::sqrt(clampd(ocean/0.71,0,1));
     const double outgassing=mass*pow(age/earthAgeGyr,-0.5);   // radiogenic heat fades
     const double carbonMax=90e5*g*g*volatiles*kept;           // Earth's crustal carbon as CO2, ~90 bar
-    const double kw=earthWaterK();
     const double iceGain=iceAlbedo(red/1000);
-    auto hot=[&](double T,double pPa) { return T+warmest(locked,pPa/std::max(g,0.05)/earthPa); };
+    const double ch4=methanePpm*1e-6*(background+earthCo2Pa);
+    // The column (ExoplanetColumn.h): Rayleigh albedo of this air under this
+    // star stacked on clouds + ground (calibrated on Earth), and the outgoing
+    // longwave radiation of the radiative-convective profile.
+    const double rest=groundAlbedo();
+    auto albedoAt=[&](double t,double c,double w,double bg) {
+        if (fixedAlbedo) return in.bondAlbedo;
+        const double pp=std::max(bg+c+ch4,0.0);
+        return column::stack(column::rayleigh(pp/std::max(g,0.05)/earthPa,pp>0 ? c/pp : 0,teff),rest+iceGain*w*ice(t));
+    };
+    auto asrAt=[&](double t,double c,double w,double bg) { return flux*earthFlux/4*(1-albedoAt(t,c,w,bg)); };
+    // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
+    auto net=[&](double t,double c,double w,double bg,double* tau=nullptr) {
+        const double asr=asrAt(t,c,w,bg);
+        column::Air air;
+        air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
+        const auto r=column::olr(air,skin(asr));
+        if (tau) *tau=r.tau;
+        return asr-r.olr;
+    };
+    // The warmest stable balance below `hi`, found cooling down from `hi` in 4 %
+    // steps: a young planet starts hot, so of the two states that ice makes
+    // possible (open sea or snowball) it keeps the warm one when it exists.
+    // From `hi` the planet must first be cooling (net < 0): a wet column's
+    // emission falls again on the steam branch, which is not a state the
+    // planet reaches from below the runaway edge. Then bisection.
+    auto warmRoot=[](auto&& f,double lo,double hi) {
+        double a=hi;
+        bool cooling=f(a)<=0;
+        while (a>lo) {
+            double b=std::max(a/1.04,lo);
+            const bool c=f(b)<=0;
+            if (cooling && !c) {
+                for (int i=0;i<24;++i) { const double m=(a+b)/2; if (f(m)>0) b=m; else a=m; }
+                return (a+b)/2;
+            }
+            cooling=cooling || c;
+            a=b;
+        }
+        return cooling ? lo : hi;
+    };
+    auto surfaceT=[&](double c,double w,double bg) {
+        return warmRoot([&](double t) { return net(t,c,w,bg); },40.0,w>0 ? 400.0 : 2500.0);
+    };
+    // The warmest belt above the global mean: the tropics (~15 K) of a spinning
+    // planet; on a locked one the day side, from the heat-redistribution scaling
+    // of Koll (2022) with this column's longwave optical depth.
+    auto offset=[&](double t,double tau,double asr,double pPa) {
+        return locked ? std::max(15.0,t*(lockedDay(tau,pPa,asr)-1)) : 15.0;
+    };
     // A measured CO2 share is of the measured pressure, or else of the derived air.
     const double co2Share=known(in.carbonDioxidePpm) ? std::min(in.carbonDioxidePpm*1e-6,0.999) : 0;
     double co2=!known(in.carbonDioxidePpm) ? earthCo2Pa : known(in.pressurePa) ? co2Share*in.pressurePa
               : co2Share/(1-co2Share)*background;
-    double T=288.15, pressure=background+co2;
+    double T=288.15, pressure=background+co2, bg=background;
     bool runaway=false;
     const bool wetPlanet=water>1e-3 && !envelope;
-    if (wetPlanet && flux>inner && !in.retained) runaway=true;
-    if (wetPlanet && flux>inner && in.retained) runaway=true;
-    auto surfaceT=[&](double co2Pa,double pPa,double wet,double Tguess) {
-        double t=Tguess;
-        for (int i=0;i<200;++i) {
-            const double A=albedo(baseAlbedo,t,wet,fixedAlbedo,iceGain);
-            const double teq=std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma));
-            const double tau=tauCo2(co2Pa,pPa,g)+tauWater(t,pPa,g,wet,kw);
-            const double next=teq*std::sqrt(std::sqrt(1+tau));
-            t=0.5*t+0.5*std::min(next,2000.0);
-        }
-        return t;
-    };
+    if (wetPlanet && flux>inner) runaway=true;
     double wet=0;
+    const char* regime="thermostat";
     if (runaway) {
+        regime="runaway";
         // The ocean boils off, hydrogen escapes, carbon stays in the air (Venus).
         ocean=0;
         co2=known(in.carbonDioxidePpm) ? co2 : carbonMax;
         pressure=known(in.pressurePa) ? in.pressurePa : background+co2;
-        T=surfaceT(co2,pressure,0,700);
+        bg=std::max(pressure-co2-ch4,0.0);
+        T=surfaceT(co2,0,bg);
         notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",inner)+
                         ": the oceans boil away and the carbon stays in the air, as on Venus.");
     } else if (known(in.pressurePa)) {
+        regime="measured";
         pressure=in.pressurePa;
         if (!known(in.carbonDioxidePpm)) co2=0.95*pressure;
+        bg=std::max(pressure-co2-ch4,0.0);
         wet=pressure>611 ? wetMax : 0;
-        T=surfaceT(co2,pressure,wet,250);
+        T=surfaceT(co2,wet,bg);
     } else {
         // Weathering needs liquid water: solve CO2 and temperature together.
         // Without it (frozen or airless) outgassed CO2 stays in the air.
@@ -401,59 +550,59 @@ inline Planet derive(const Input& in) {
         const double frozen=carbonMax/(1+99*clampd(water/0.01,0,1));
         const double cap=std::min(carbonMax,8e5);   // ~8 bar: beyond it CO2 condenses (max greenhouse)
         auto wetAt=[&](double c) { return background+c>611 ? wetMax : 0; };
-        // Radiative balance at a given surface temperature (one evaluation, no feedback loop).
-        auto balance=[&](double t,double c) {
-            const double pp=background+c, w=wetAt(c);
-            const double A=albedo(baseAlbedo,t,w,fixedAlbedo,iceGain);
-            const double teq=std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma));
-            return teq*std::sqrt(std::sqrt(1+tauCo2(c,pp,g)+tauWater(t,pp,g,w,kw)));
-        };
         auto weathered=[&](double t) { return clampd(earthCo2Pa*pow(outgassing/weathering(t,land),2.0),1e-3,cap); };
         if (known(in.carbonDioxidePpm)) {
+            regime="measured";
             pressure=background+co2;
             wet=wetAt(co2);
-            T=surfaceT(co2,pressure,wet,330);
+            T=surfaceT(co2,wet,background);
         } else {
             // 1. Thermostat: the temperature where weathering at that temperature
             //    leaves just the CO2 that keeps it there (bisection; unique root).
-            double lo=150, hi=450;
-            for (int i=0;i<80;++i) {
-                const double mid=(lo+hi)/2;
-                (balance(mid,weathered(mid))>mid ? lo : hi)=mid;
-            }
-            T=(lo+hi)/2;
+            T=warmRoot([&](double t) { const double c=weathered(t); return net(t,c,wetAt(c),background); },150.0,420.0);
             co2=weathered(T);
-            const double edge=273+3-warmest(locked,(background+co2)/std::max(g,0.05)/earthPa);
-            if (wetMax==0 || flux<outer || hot(T,background+co2)<276) {
+            double tau=0;
+            net(T,co2,wetAt(co2),background,&tau);
+            const bool cold=T+offset(T,tau,asrAt(T,co2,wetAt(co2),background),background+co2)<276;
+            if (wetMax==0 || flux<outer || cold) {
                 // 2. Too cold to weather. If the CO2 a frozen planet keeps would
                 //    thaw it, it hovers at the thaw edge (snowball cycles, Menou
-                //    2015); otherwise it stays frozen with that CO2.
-                double clo=log(1e-3), chi=log(cap);
-                for (int i=0;i<80;++i) {
-                    const double mid=(clo+chi)/2;
-                    (balance(edge,exp(mid))>edge ? chi : clo)=mid;
+                //    2015); otherwise it stays frozen with that CO2. The edge is
+                //    the mean temperature whose warmest belt is at 276 K.
+                double clo=log(1e-3), chi=log(cap), edge=261;
+                for (int i=0;i<48;++i) {
+                    const double mid=(clo+chi)/2, c=exp(mid), w=wetAt(c);
+                    double t=0;
+                    net(edge,c,w,background,&t);
+                    edge=276-offset(edge,t,asrAt(edge,c,w,background),background+c);
+                    (net(edge,c,w,background)>0 ? chi : clo)=mid;
                 }
                 const double needed=exp((clo+chi)/2);
                 if (wetMax>0 && flux>=outer && needed<std::min(frozen,cap)*0.999) {
                     T=edge;
                     co2=needed;
+                    regime="snowball-edge";
                     notes.push_back("Weathering is too weak for this light: the planet hovers at the edge of a snowball, thawing only in its warmest belt.");
                 } else {
                     if (wetMax>0 && flux<outer) notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is beyond the maximum-greenhouse edge "+
                         fmt("%.2f",outer)+": even a thick CO2 air cannot keep water liquid.");
                     co2=clampd(frozen,1e-3,cap);
-                    T=surfaceT(co2,background+co2,wetAt(co2),wetMax>0 ? 250 : 330);
+                    regime="frozen";
+                    T=surfaceT(co2,wetAt(co2),background);
                 }
             }
             pressure=background+co2;
             wet=wetAt(co2);
         }
         pressure=background+co2;
+        bg=background;
     }
+    if (!known(in.pressurePa)) pressure+=ch4;
     if (known(in.temperatureC)) T=in.temperatureC+273.15;
     q.add("pressurePa",pressure,known(in.pressurePa) ? Source::observed : in.retained ? Source::assumed : Source::derived,"Pa");
     q.add("carbonDioxidePpm",pressure>0 ? co2/pressure*1e6 : 0,known(in.carbonDioxidePpm) ? Source::observed : Source::derived,"ppm");
-    const double A=albedo(baseAlbedo,T,wet,fixedAlbedo,iceGain);
+    q.add("methanePpm",pressure>0 ? ch4/pressure*1e6 : 0,Source::derived,"ppm");
+    const double A=albedoAt(T,co2,wet,bg);
     q.add("bondAlbedo",A,fixedAlbedo ? Source::observed : Source::derived,"");
     const double teq=q.add("equilibriumK",std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma)),Source::derived,"K");
     q.add("surfaceK",T,known(in.temperatureC) ? Source::observed : Source::derived,"K");
@@ -462,7 +611,12 @@ inline Planet derive(const Input& in) {
     // ---- liquid water, light, oxygen ---------------------------------------------------
     const double boil=boiling(pressure);
     // Share that thaws: the warmest belt must pass 273 K; a mean of 288 K and up thaws all.
-    const double hottest=q.add("warmestK",hot(T,pressure),Source::derived,"K");
+    double tauLw=0;
+    net(T,co2,wet,bg,&tauLw);
+    q.add("longwaveTau",tauLw,Source::derived,"");
+    const double asrNow=asrAt(T,co2,wet,bg);
+    const double hottest=q.add("warmestK",T+offset(T,tauLw,asrNow,pressure),Source::derived,"K");
+    if (locked) q.add("nightK",T*lockedNight(tauLw,pressure,asrNow),Source::derived,"K");
     const double thaw=clampd((hottest-273)/30,0,1)*clampd((boil-T)/15,0,1);
     const bool liquid=!envelope && !runaway && pressure>611 && ocean>0.002 && thaw>0;
     p.liquidWater=liquid;
@@ -509,7 +663,8 @@ inline Planet derive(const Input& in) {
         clampd(1000*std::sqrt(mass)*std::min(1.0,pow(24/std::max(spin,1.0),0.2)),0,5000),true,1000,"permille");
 
     // ---- verdict ----------------------------------------------------------------------
-    if (envelope) { p.climate="envelope"; p.stage=Stage::none; }
+    if (giant) { p.climate="giant-star"; p.stage=Stage::none; }
+    else if (envelope) { p.climate="envelope"; p.stage=Stage::none; }
     else if (runaway) { p.climate="runaway"; p.stage=Stage::none; }
     else if (pressure<611) {
         p.climate="airless";
@@ -524,12 +679,31 @@ inline Planet derive(const Input& in) {
     } else {
         p.climate="temperate";
         p.stage=Stage::microbial;
-        if (prod>0.02) p.stage=Stage::plants;
+        // Oxygenic photosynthesis took Earth ~1.5 Gyr to invent (by ~3.0 Ga).
+        if (prod>0.02 && age>=oxygenicFromGyr) p.stage=Stage::plants;
         // Complex animals need oxygen: ~10 % of today's partial pressure (Catling et al. 2005).
-        if (prod>0.02 && o2Pa>2100) p.stage=Stage::animals;
-        if (p.stage==Stage::microbial) notes.push_back("Liquid water but too little usable light for oxygenic photosynthesis: microbial mats only.");
+        if (prod>0.02 && age>=oxygenicFromGyr && o2Pa>2100) p.stage=Stage::animals;
+        if (p.stage==Stage::microbial && prod>0.02) notes.push_back("Light enough for oxygenic photosynthesis, but at "+fmt("%.2g",age)+
+                        " Gyr life has not invented it yet (Earth took ~1.5 Gyr): microbial mats only.");
+        else if (p.stage==Stage::microbial) notes.push_back("Liquid water but too little usable light for oxygenic photosynthesis: microbial mats only.");
         else if (p.stage==Stage::plants) notes.push_back("Plants (oxygenic photosynthesis) but the air has not yet gained enough oxygen ("+
                         fmt("%.0f",o2Pa)+" Pa O2) for large animals.");
+    }
+
+    // Land needs a UV shield: ozone forms once O2 passes ~1 % of today's
+    // (Segura et al. 2003). A cool star's photosphere makes little UV-B
+    // (280-315 nm) to begin with (Rugheimer et al. 2015), so its land can
+    // green without ozone.
+    const double uvb=flux*band(280,315,teff,false)/bolometric(teff)/(band(280,315,solarK,false)/bolometric(solarK));
+    q.add("uvbEarthTop",uvb,Source::derived,"x_earth");
+    p.landPlants=o2>=0.002 || uvb<0.1;
+    if (p.stage>=Stage::plants && !p.landPlants)
+        notes.push_back("No ozone layer yet against the star's ultraviolet: producers live in water only, the land stays bare or crusted with microbes.");
+
+    // Life itself needs time: Earth's oldest traces are ~0.7-0.8 Gyr after it formed.
+    if (age<lifeFromGyr && p.stage>Stage::none) {
+        p.stage=Stage::none;
+        notes.push_back("At "+fmt("%.2g",age)+" Gyr the planet is too young: life appeared on Earth ~0.7 Gyr after it formed.");
     }
 
     // ---- conditions for the life models ---------------------------------------------
@@ -547,10 +721,163 @@ inline Planet derive(const Input& in) {
     env.rain_mm=I(rain);
     env.carbon_ppm=pressure>0 ? I(co2/pressure*1e6) : 0;
     env.nitrogen_permille=std::max<bodyplan::I>(0,I(1000*(1-o2))-9-env.carbon_ppm/1000);
+    // ---- biochemistry -----------------------------------------------------------------
+    auto& bio=p.biochemistry;
+    // Photon-count Wien peak (3670 um K); past ~1100 nm water vapour absorbs and
+    // photons are too weak to drive water splitting (Kiang et al. 2007).
+    bio.pigmentPeakNm=clampd(3.6697e6/teff,350,1100);
+    bio.beltC=tc;
+    // Boltzmann-Arrhenius pace, E = 0.65 eV: about twice as fast every 10 K near 15 C.
+    auto pace=[&](double c) { return exp(0.65/8.617333e-5*(1/288.15-1/(c+273.15))); };
+    const double minC=-15, maxC=122;
+    // Other liquids at the surface (no known life uses them): ammonia-water brine
+    // stays liquid down to its 176 K eutectic; methane and ethane are liquid at
+    // 91-184 K under a thick air, as on Titan.
+    const char* exotic="";
+    const char* exoticChemistry="";
+    if (!envelope && !runaway && !liquid && T>=176 && T<273 && pressure>=611 && water>0.01) {
+        exotic="ammonia-water";
+        exoticChemistry="Only if the ice holds ammonia: ammonia-water brine stays liquid down to 176 K. Ultraviolet light destroys ammonia in the air, so it would have to come from below.";
+    } else if (!envelope && T>=91 && T<=184 && pressure>=1e4) {
+        exotic="methane-ethane";
+        exoticChemistry="Liquid methane and ethane, as on Titan: any life would need membranes that work in a non-polar cold liquid, and there is no evidence that they can form.";
+    }
+    if (liquid) {
+        bio.solvent="water";
+        const double c=clampd(tc,minC,maxC);
+        bio.paceEarth=pace(c)/pace(22.5);
+        bio.temperatureClass=c<5 ? "psychrophile" : c<45 ? "mesophile" : c<80 ? "thermophile" : "hyperthermophile";
+        bio.chemistry=c<5 ? "Carbon chemistry in water, as on Earth, tuned to cold: antifreeze proteins, unsaturated fatty membranes, salty brines." :
+                      c<45 ? "Carbon chemistry in water, as on Earth: proteins, DNA/RNA, phospholipid membranes." :
+                      c<80 ? "Carbon chemistry in hot water: heat-stable proteins and saturated membranes, like Earth's thermophiles." :
+                             "Carbon chemistry at the edge of water life: only archaea-like cells with ether-lipid membranes.";
+    } else if (p.stage==Stage::subsurface && water>0.01) {
+        bio.solvent="water-under-ice";
+        bio.temperatureClass="psychrophile";
+        bio.beltC=0;
+        bio.paceEarth=pace(0)/pace(22.5);
+        bio.chemistry="Chemolithotrophs in water under ice or rock, living on hydrogen from water-rock reactions (no sunlight).";
+        if (*exotic) {
+            bio.alternative=exotic;
+            bio.chemistry+=std::string(" At the surface, speculatively: ")+exoticChemistry;
+        }
+    } else if (*exotic) {
+        bio.solvent=exotic;
+        bio.speculative=true;
+        bio.beltC=T-273.15;
+        bio.paceEarth=pace(T-273.15)/pace(22.5);
+        bio.chemistry=exoticChemistry;
+    } else {
+        bio.chemistry=runaway || T>=273+maxC ? "Too hot: no known chemistry of life survives above 122 C." :
+                      pressure<611 ? "No liquid of any kind at the surface: the air is too thin." :
+                                     "No liquid that life could use at these temperatures.";
+    }
+
+    // ---- why: each conclusion with its numbers and sources ----------------------------
+    auto& why=p.why;
+    auto got=[&](const char* key) { for (const auto& x : p.quantities) if (std::string(x.key)==key) return x.value; return 0.0; };
+    why.push_back({"star","A "+fmt("%.0f",teff)+" K star of "+fmt("%.2f",mstar)+" M_sun at "+fmt("%.3g",age)+" Gyr: "+fmt("%.3g",lum)+
+        " L_sun (it brightens over its "+fmt("%.3g",lifetime)+" Gyr on the main sequence); "+
+        fmt("%.0f",red/10)+" % of its visible light is red (the Sun gives 50 %).",{ref::kippenhahn,ref::gough81}});
+    why.push_back({"zone","The planet gets "+fmt("%.3g",flux)+" times Earth's sunlight. Liquid water needs it between "+
+        fmt("%.2f",outer)+" (maximum CO2 greenhouse) and "+fmt("%.2f",inner)+" (runaway greenhouse) for this star.",{ref::kopparapu13,ref::kopparapu14,ref::leconte13}});
+    why.push_back({"body",envelope ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % larger than rock of "+fmt("%.2f",mass)+
+                                     " M_earth can be: a hydrogen-helium envelope, no surface." :
+                         waterFraction>2 ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % above rock of this mass: about "+
+                                     fmt("%.0f",waterFraction/10)+" % of the mass is water, a deep global ocean." :
+                                     "Mass "+fmt("%.2f",mass)+" M_earth and radius "+fmt("%.2f",radius)+" R_earth fit Earth-like rock: surface gravity "+
+                                     fmt("%.2f",g)+" g.",{ref::zeng16}});
+    why.push_back({"air",in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
+        "The star's lifetime X-ray and ultraviolet dose is "+fmt("%.3g",xuv)+" times Earth's; against escape velocity "+fmt("%.1f",11.186*std::sqrt(mass/radius))+
+        " km/s that keeps "+fmt("%.0f",100*kept)+" % of an Earth-like air (shoreline index "+fmt("%.2f",shore/1000)+", Earth 4.2). Surface pressure "+
+        fmt("%.0f",pressure)+" Pa.",{ref::zahnle17,ref::ribas05,ref::jackson12}});
+    why.push_back({"water","Water left: "+fmt("%.3g",water)+" Earth oceans (escape index "+fmt("%.2f",lossIndex)+", Earth 1); "+
+        fmt("%.0f",100*ocean)+" % of the surface is open water.",{ref::watson81}});
+    {
+        std::string t="Mean surface "+fmt("%.0f",T-273.15)+" C: absorbed sunlight gives "+fmt("%.0f",teq)+" K, the greenhouse adds "+
+            fmt("%.0f",T-teq)+" K ("+(envelope ? std::string("at a notional surface; ") : std::string())+"CO2 "+fmt(pressure>0 && co2/pressure>1e-4 ? "%.0f" : "%.2g",pressure>0 ? co2/pressure*1e6 : 0)+" ppm"+(wet>0 ? ", water vapour" : "")+", longwave optical depth "+fmt("%.2f",tauLw)+").";
+        std::vector<const char*> s{ref::manabe67,ref::pierrehumbert10,ref::forster21,ref::hansen74};
+        if (envelope) t+=" There is no surface: the real ground, if any, lies under a deep hydrogen envelope.";
+        else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu13); }
+        else if (std::string(regime)=="measured") t+=" The air's pressure or CO2 is measured; only the temperature is solved.";
+        else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
+        else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }
+        else if (std::string(regime)=="snowball-edge") { t+=" Too little light for weathering to stop: CO2 builds up under ice until the warmest belt thaws, so the planet hovers at the snowball edge."; s.push_back(ref::menou15); s.push_back(ref::shields13); }
+        else { t+=" Without liquid water nothing weathers the CO2, yet even so the surface stays frozen."; s.push_back(ref::walker81); s.push_back(ref::shields13); }
+        why.push_back({"climate",t,s});
+    }
+    if (locked) why.push_back({"spin","Tides stopped the spin ("+(known(in.rotationHours) || in.locked>=0 ? std::string("observed") :
+        "despinning takes "+fmt("%.2g",got("lockingGyr"))+" Gyr of the star's "+fmt("%.2g",age)+"")+"): one side always faces the star. The air carries "+
+        fmt("%.0f",100*(2.0/3-redistribution(tauLw,pressure,asrNow))/(2.0/3-0.25))+" % of the possible heat to the night side, so the warmest point is "+
+        fmt("%.0f",hottest-273.15)+" C and the night side "+fmt("%.0f",got("nightK")-273.15)+" C.",{ref::gladman96,ref::koll22}});
+    else why.push_back({"spin","The planet still spins (day "+fmt("%.3g",p.dayHours)+" h), so heat spreads around it; its tropics run ~15 K above the mean.",{ref::gladman96}});
+    if (ch4>0) why.push_back({"methane","Microbes that make methane keep "+fmt("%.3g",ch4/pressure*1e6)+" ppm of CH4 in the air; oxygen destroys it, so the less O2, the more CH4 (an anoxic biosphere keeps hundreds of ppm, like the young Earth).",{ref::kharecha05,ref::arney16}});
+    why.push_back({"oxygen",!liquid ? "No liquid water at the surface: no photosynthesis, no oxygen in the air." :
+        "Photosynthesis gets "+fmt("%.2f",photons)+" times Earth's usable photons (400-"+fmt("%.0f",edge)+" nm) and makes "+fmt("%.0f",100*prod)+
+        " % of Earth's output; over "+fmt("%.2g",age)+" Gyr that gave "+fmt("%.2g",o2*100)+" % O2 ("+fmt("%.0f",o2Pa)+" Pa). Earth needed ~3.9 Gyr of life to reach 21 %.",
+        {ref::lehmer18,ref::lyons14}});
+    why.push_back({"life",std::string("Stage ")+name(p.stage)+": "+(p.stage==Stage::animals ? "liquid water, producers and enough oxygen (above 2.1 kPa) for large animals." :
+        p.stage==Stage::plants ? "liquid water and producers, but large animals need about 2.1 kPa of O2 and the air has "+fmt("%.0f",o2Pa)+" Pa." :
+        p.stage==Stage::microbial ? (prod>0.02 ? "liquid water and light, but life has not yet invented oxygenic photosynthesis."
+                                               : "liquid water, but too little usable light for oxygenic photosynthesis.") :
+        p.stage==Stage::subsurface ? "the surface is hostile, but water under the ice or rock could host microbes fed by rock chemistry." :
+        giant ? "the star has become a red giant." : liquid && age<lifeFromGyr ? "liquid water, but the planet is too young for life to have begun." :
+        "no liquid water anywhere this model can see.")+" Age "+fmt("%.3g",age)+" Gyr (life from ~"+fmt("%.1f",lifeFromGyr)+
+        ", oxygenic photosynthesis from ~"+fmt("%.1f",oxygenicFromGyr)+" Gyr, as on Earth)." +(p.stage>=Stage::plants ? (p.landPlants ? std::string(" Land plants: an ozone layer or a star weak in UV-B ("+fmt("%.2g",uvb)+" of Earth's) lets them leave the water.")
+                                              : std::string(" Producers stay in the water: the star's UV-B is "+fmt("%.2g",uvb)+" of Earth's and there is no ozone yet.")) : std::string()),
+        {ref::catling05,ref::dodd17,ref::planavsky14,ref::segura03,ref::rugheimer15}});
+    {
+        std::vector<const char*> s{ref::gillooly01,ref::kiang07};
+        if (bio.solvent==std::string("water")) { s.push_back(ref::takai08); s.push_back(ref::mykytczuk13); }
+        if (bio.solvent==std::string("water-under-ice")) s.push_back(ref::mccollom13);
+        if (bio.speculative || *bio.alternative) { s.push_back(ref::nrc07); s.push_back(ref::bains04); }
+        if (bio.solvent==std::string("methane-ethane") || bio.alternative==std::string("methane-ethane")) { s.push_back(ref::stevenson15); s.push_back(ref::sandstrom20); }
+        why.push_back({"biochemistry",std::string("Solvent: ")+bio.solvent+". "+bio.chemistry+
+            (bio.paceEarth>0 ? " Metabolism runs at "+fmt("%.2g",bio.paceEarth)+" times the pace of Earth's life (at "+fmt("%.0f",bio.beltC)+" C where producers live)." : std::string())+
+            " Pigments would tune to the star's photon peak near "+fmt("%.0f",bio.pigmentPeakNm)+" nm (the Sun's: 636 nm; at most ~1100 nm).",s});
+    }
     q.add("rainMm",rain,Source::derived,"mm/yr");
     p.orbitMilliAU=1000*a;
     p.eccentricityPermille=1000*e;
     return p;
+}
+
+// Biogenic methane, solved with the climate in two passes: the planet without
+// it, then with what its biosphere would keep in the air. Methanogens make
+// CH4 wherever there is life and liquid water; oxygen destroys it (lifetime
+// ~10 years in today's air, the longer the less O2), so an oxygen-rich
+// biosphere keeps ~1.8 ppm and an anoxic productive one ~1000 ppm (the Archean
+// Earth: Kharecha et al. 2005; Catling & Zahnle 2020): 1000 / (1 + 554 O2/O2_earth)
+// ppm per unit of Earth's productivity. Above CH4/CO2 ~0.1 an organic haze forms and cools
+// the planet (Arney et al. 2016): this model stops at that ratio.
+inline double value(const Planet& p,const char* key) {
+    for (const auto& q : p.quantities) if (std::string(q.key)==key) return q.value;
+    return 0;
+}
+inline double biogenicMethanePpm(const Planet& p) {
+    if (p.stage<Stage::microbial) return 0;
+    const double prod=std::max(p.photosynthesisPermille/1000,0.01), o2=value(p,"oxygenPermille")/1000;
+    const double ppm=prod*1000/(1+554*o2/0.2095);
+    return std::min(ppm,0.1*value(p,"carbonDioxidePpm"));
+}
+// Methane warms, warmth feeds the biosphere, its oxygen destroys methane: the
+// kept CH4 falls as CH4 rises, so there is one consistent value, found by
+// bisection between the planet without methane (upper bound) and with that
+// much (lower bound), in log steps, to 2 %.
+inline Planet derive(const Input& in) {
+    Planet p=derive(in,0);
+    const double top=biogenicMethanePpm(p);
+    if (top<=0) return p;
+    p=derive(in,top);
+    const double bottom=biogenicMethanePpm(p);
+    if (bottom>=top*0.98) return p;
+    double lo=detail::log(std::max(bottom,1e-6)), hi=detail::log(top);
+    for (int i=0;i<12 && hi-lo>0.02;++i) {
+        const double mid=(lo+hi)/2;
+        p=derive(in,detail::exp(mid));
+        (biogenicMethanePpm(p)>detail::exp(mid) ? lo : hi)=mid;
+    }
+    return derive(in,detail::exp((lo+hi)/2));
 }
 
 // The planet's conditions as the keys of a `world` request (other methods take them too).
