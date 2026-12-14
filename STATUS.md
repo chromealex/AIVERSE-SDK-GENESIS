@@ -21,6 +21,7 @@
 | `world` | одна планета + бриф дизайнера (`seed`, `style`, `creatures` с ролью, числом видов, ногами, «страшностью», размером, `budgetMs`) → набор видов с итоговыми чертами и невыполненными требованиями; рецепты `biosphere` и `fauna` внутри (схема 27, [docs/world.md](docs/world.md)) |
 | `ecosystem` | ECS-популяция Core 2.1 без климата и химии, побайтная паритетность режимов ([docs/ecosystem.md](docs/ecosystem.md)) |
 | `morphospace` | ECS-снимок для генератора тела `morphospace/` (Python) |
+| `bodyplan` | пять планов тела планеты (травоядное, хищник, летун, ползун, пловец) из параметров планеты: на Земле олень, волк, птица, насекомое, рыба, на других — свои ([docs/bodyplan.md](docs/bodyplan.md)); `world` (схема 28) и `ecosystem` с `niche` их используют |
 
 Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
 `aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
@@ -44,7 +45,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 20/20 в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `scene`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 24/24 в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `scene`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 
@@ -59,7 +60,8 @@ CTest по умолчанию: 20/20 в режимах 0 и 1 (`plugin`, `ecosys
   закрыт прокси, поэтому GLB деревьев там не запекаются.
 - Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.
 - Хищник в `world` — художественная производная тела оленя и пока выглядит как
-  оленёнок; доступны только 4 ноги. Навык предложен в каталог движка как
+  оленёнок. Планы тела от планеты (`bodyplan`) пока не запекаются в GLB и не рисуются
+  в сцене: их вектор `morphospace/1` ждёт C++ мешера. Навык предложен в каталог движка как
   `aiverse-genesis-world` ([AIVERSE PR #578](https://github.com/chromealex/AIVERSE/pull/578)).
   Studio-плагин загружен настоящим `aiversemcp` (Linux, Dev mode): `tools/list` и
   `tools/call` работают; не проверены dylib в живой Studio на macOS и ход модели агента.

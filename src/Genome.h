@@ -11,6 +11,7 @@
 // The vector is the interface to the Morphospace plan (`morphospace.plan`,
 // `morphospace.snapshot`) and to any mesher that consumes `morphospace/1`;
 // nothing here depends on how the mesh is built.
+#include "BodyPlan.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -29,6 +30,15 @@ inline constexpr const char* geneNames[geneCount]={
 struct Planet {
     I gravity_mg=1000; // surface gravity, 1/1000 g (100..5000)
     I hazard=0;        // extra damage points per waking window (0..16): cold, UV, predators
+    // Planned populations (off by default, so earlier runs stay byte-identical):
+    // the species is the cheapest body plan of `niche` on this planet
+    // (BodyPlan.h), founders start at that plan (genes near 128) and the
+    // genome is under stabilising selection around it. The environment's
+    // gravity is always gravity_mg.
+    bool planned=false;
+    bodyplan::Niche niche=bodyplan::Niche::grazer;
+    bodyplan::Environment environment{};
+    bodyplan::Environment env() const { auto e=environment; e.gravity_mg=gravity_mg; return e; }
 };
 
 inline bool valid(const Genome& g) {
@@ -55,6 +65,17 @@ inline Traits traits(const Genome& g,const Planet& p) {
     // Bigger bodies and longer legs fight gravity; shells and eyes cost to keep.
     t.upkeep_u=I(g[size])*gravity/1500+I(g[armor])+I(g[limbs])*gravity/3000+I(g[sensors])+
                I(g[collector])/4;
+    if (p.planned) {
+        // The plan already pays the planet's prices at gene 128: what costs here
+        // is leaving it, quadratically, for the body genes. Size still buys
+        // packets and limbs still buy moves, so selection can shift the herd.
+        t.upkeep_u=0;
+        for (int k:{size,armor,limbs,sensors,collector}) {
+            const I d=I(g[k])-128;
+            t.upkeep_u+=d*d/64;
+        }
+        t.upkeep_u+=64;   // the plan's own upkeep
+    }
     // Armour blocks up to 7/8 of the hazard, a wide collector catches more of it.
     t.hazard_u=p.hazard*(256-I(g[armor])*7/8)*(256+I(g[collector]))/256;
     t.move=g[limbs];
@@ -89,6 +110,13 @@ template <class Byte>
 inline Genome founder(const Byte& bytes) {
     Genome g{};
     for (int k=0;k<geneCount;++k) g[k]=16+bytes(k)*3/8;
+    return g;
+}
+// Founders of a planned population start at their plan (genes 96..159).
+template <class Byte>
+inline Genome plannedFounder(const Byte& bytes) {
+    Genome g{};
+    for (int k=0;k<geneCount;++k) g[k]=96+bytes(k)/4;
     return g;
 }
 
@@ -130,9 +158,15 @@ inline const char* cover(const Genome& g) {
 inline int legPairs(const Genome& g) { return g[limbs]*4/256; }
 } // namespace plan
 
+// The genome of a planned population varies its species' body plan.
+inline bodyplan::Variation variation(const Genome& g) {
+    return {g[size],g[armor],g[limbs],g[sensors],g[collector],g[hue],g[pattern]};
+}
+
 // The genome as a `morphospace/1` trait vector (canonical key order).
 inline std::string vector(const Genome& g,const Planet& p) {
     using namespace plan;
+    if (p.planned) return bodyplan::vector(bodyplan::design(p.niche,p.env()),variation(g));
     const I gravity=std::clamp<I>(p.gravity_mg,100,5000);
     const I length=lerp(250,1500,g[size]);                 // mm
     const I width=length*lerp(220,620,g[collector])/1000;

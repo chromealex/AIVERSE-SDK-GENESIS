@@ -30,6 +30,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 1. **`world` API.** Seed, planet, species counts in; species with traits, food-web role, count and parent out. Versioned schema in [docs/world.md](docs/world.md). Old methods stay as thin wrappers for one release.
 2. **Ecosystem runtime.** Individuals in ECS (traits sampled from the species, energy, age, position); feeding, movement, `Physiology` costs, reproduction with mutation, death. Population cap and a fixed tick separate from the frame.
+2a. **Body plans from the planet.** [x] Cost model in [docs/bodyplan.md](docs/bodyplan.md): every planet parameter sets the plan of five niches; Earth's numbers give deer, wolf, bird, insect and fish plans. `bodyplan` method, `world` schema 28, planned `ecosystem` populations. Still to do: bake and draw the plans (needs item 3), topology mutations inside the ecosystem.
 3. **C++ mesher.** Port body surfaces from `fauna_mesh.py`/`morphospace/` to C++; match the offline reference within 1 mm on 30 specimens; build meshes at runtime through the engine's procedural geometry path; 2–3 LODs.
 4. **Skeleton and gait.** Skeleton from the body plan, leg count from `Origins`; procedural gait for 2/4/6/8 legs with foot IK and speed from `Movement`; hook into `engine/animation`. Walk and idle first.
 5. **Plants.** Port `grow.py` to C++ on `Growth`; wind sway in the vertex shader; size follows ecosystem biomass.

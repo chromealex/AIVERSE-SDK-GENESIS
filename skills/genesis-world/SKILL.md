@@ -26,9 +26,9 @@ imitate the result with other tools.
 - The user gives planet conditions (gravity, heat, ocean world, red star, thin
   air) and wants to know what lives there.
 
-Do not use it for humanoids, characters, birds, fish, insects, snakes, robots
-or anything with other than four legs: GENESIS cannot make them (see
-Limitations). Say so instead of sending a request.
+Do not use it for humanoids, characters or robots. Birds, fish and insects
+exist only as body plans (`bodyPlans` in the reply), not as baked creatures
+(see Limitations).
 
 ## From brief to request
 
@@ -53,7 +53,7 @@ strings for numbers):
 | `summary` | `true`: no `recipe` in the reply | `false` |
 
 Each `creatures` entry: `role` (`producer` = tree, `grazer` = herbivore,
-`predator` = carnivore), `count` 1..6 (distinct species), `legs` (only 4),
+`predator` = carnivore), `count` 1..6 (distinct species), `legs` (whatever the planet grows: `bodyPlans` / `form.legPairs`),
 `scary` (`low`, `medium`, `high`), `minSizeMm`, `maxSizeMm`.
 
 Mapping rules:
@@ -74,8 +74,9 @@ Mapping rules:
    "dangerous-looking" → `medium`; "terrifying", "nightmare" → `high`. Tone →
    `style`: "cartoon", "cute", "for kids" → `cute`; "epic", "noble" →
    `majestic`; "weird", "otherworldly" → `alien`; otherwise `natural`.
-6. Legs: only 4. If the brief asks for 2, 6 or 8 legs, keep `legs: 4`, and tell
-   the user up front that only four-legged bodies exist.
+6. Legs: the planet decides. Send `legs` only when the user insists; if the
+   request comes back unmet, report the planet's count (`form.legPairs` x 2) and
+   which planet keys would change it (more gravity grows 6-legged grazers).
 7. Use `seed` only when the user wants a variation ("another version", "reroll")
    or reproducibility; same request and seed always give the same reply.
 8. Studio calls are synchronous: add `budgetMs` (for example 20000) when the user
@@ -134,11 +135,10 @@ their request filled in.
 
 ## Limitations
 
-- Only two body plans: the tree and the four-legged deer-derived quadruped.
-  They are starting assumptions, not results of evolution.
-- Predators are an artistic derivation of the grazer body (proportions, head,
-  coat); they do not have a separately evolved anatomy.
-- Only four legs. No limbless, winged, aquatic or many-legged bodies.
+- Body plans (`bodyPlans`, `form`) come from a cost model of the planet
+  (docs/bodyplan.md): they choose skeleton, legs, wings, warm blood and cover,
+  but they are not yet baked. Baked recipes are still the tree and the
+  deer-derived quadruped; the predator recipe is an artistic derivation of it.
 - Look, colour and coat follow artistic rules of the generators; `style` and
   `scary` steer them, they do not come from the simulation.
 - Planet parameters outside the listed ranges are rejected, not clamped.

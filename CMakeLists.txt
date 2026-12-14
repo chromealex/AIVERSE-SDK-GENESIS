@@ -60,6 +60,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(ecosystem${mode} tests/Ecosystem.cpp)
   target_link_libraries(ecosystem${mode} PRIVATE genesis_package${mode})
   add_test(NAME ecosystem_${mode} COMMAND ecosystem${mode})
+  # Planet-dependent body plans (src/BodyPlan.h) and the `bodyplan` method.
+  add_executable(bodyplan${mode} tests/BodyPlan.cpp)
+  target_link_libraries(bodyplan${mode} PRIVATE genesis_package${mode})
+  add_test(NAME bodyplan_${mode} COMMAND bodyplan${mode})
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -159,6 +163,13 @@ foreach(mode IN ITEMS 0 1)
   add_test(NAME ecosystem_forms_${mode}
     COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
       "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/ecosystem_forms.py" $<TARGET_FILE:ecosystem${mode}>)
+endforeach()
+
+# Planet body plans must be valid Morphospace plans (no mesher needed).
+foreach(mode IN ITEMS 0 1)
+  add_test(NAME bodyplan_forms_${mode}
+    COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/bodyplan_forms.py" $<TARGET_FILE:bodyplan${mode}>)
 endforeach()
 
 # Q1/1 checks use the same staged authoring files and packaged plugin binaries.

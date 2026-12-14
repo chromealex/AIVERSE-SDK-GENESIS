@@ -188,6 +188,25 @@ void checkPlugin() {
     CHECK(doc["individuals"].arr.size()==std::size_t(doc["alive"].num()));
     auto summary=plugins::json::parseOr(invoke("ecosystem",R"({"seed":"C21/v19p00","capacity":16,"windows":4096,"metabolism":false,"mutation":false,"competition":false,"reproduction":false,"lifecycle":true,"genome":false,"mortality":false,"every":0})").data);
     CHECK(summary["births"].num()==1043 && summary["deaths"].num()==1045 && summary["extinct"].num()>0);
+    // Planned populations: the planet's grazer plan, varied by the genes.
+    auto planned=[&](const std::string& extra) {
+        return plugins::json::parseOr(invoke("ecosystem",R"({"seed":"plan","capacity":32,"windows":4096,"renewable":true,"peak_J":160,"every":0,"niche":"grazer")"+extra+"}").data);
+    };
+    auto earth=planned(""), heavy=planned(R"(,"gravity_mg":2000)");
+    CHECK(earth["plan"]["legPairs"].i64()==2 && heavy["plan"]["legPairs"].i64()==3);
+    CHECK(earth["config"]["niche"].str()=="grazer" && earth["alive"].num()>0 && heavy["alive"].num()>0);
+    auto limbs=[](const plugins::json::Value& v) {
+        int n=0;
+        for (const auto& a:v["form"]["vector"]["appendages"].arr) n+=a["kind"].str()=="limb";
+        return n;
+    };
+    CHECK(limbs(earth)==2 && limbs(heavy)==3);
+    // Stabilising selection keeps the herd near its plan (genes 128).
+    for (const auto& [gene,value]:earth["form"]["genes"].obj)
+        if (gene!="fecundity" && gene!="hue" && gene!="pattern") CHECK(value.num()>=64 && value.num()<=192);
+    CHECK(plugins::json::dump(planned(R"(,"temperatureC":35)")["plan"])!=plugins::json::dump(earth["plan"]));
+    invoke("ecosystem",R"({"temperatureC":35})",false);   // planet parameters need a niche
+    invoke("ecosystem",R"({"niche":"dragon"})",false);
     for (const char* bad:{R"({"capacity":1})",R"({"light":"dark"})",R"({"windows":70000})",
                           R"({"chemical_J":960})",R"({"climate":true})",R"({"renewable":1})",
                           R"({"every":1,"windows":8192})","[]",

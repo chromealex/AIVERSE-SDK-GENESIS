@@ -142,6 +142,15 @@ inline void validate(const Config& c) {
            c.solar_J<=std::numeric_limits<I>::max()/4,"ecosystem solar reserve");
     ensure(c.planet.gravity_mg>=100 && c.planet.gravity_mg<=5000,"ecosystem gravity");
     ensure(c.planet.hazard>=0 && c.planet.hazard<=16,"ecosystem hazard");
+    if (c.planet.planned) {
+        const auto& e=c.planet.environment;
+        ensure(e.temperature_C>=-100 && e.temperature_C<=150 && e.pressure_Pa>=0 && e.pressure_Pa<=10000000 &&
+               e.oxygen_permille>=0 && e.oxygen_permille<=1000 && e.light_permille>=0 && e.light_permille<=5000 &&
+               e.red_permille>=0 && e.red_permille<=1000 && e.radiation_permille>=0 && e.radiation_permille<=10000 &&
+               e.magnetic_permille>=0 && e.magnetic_permille<=2000 && e.ocean_permille>=0 && e.ocean_permille<=1000 &&
+               e.rain_mm>=0 && e.rain_mm<=10000 && e.carbon_ppm>=0 && e.carbon_ppm<=1000000 &&
+               (e.locked==0 || e.locked==1),"ecosystem planet");
+    }
 }
 
 // --- C15 forcing: light offer of one window (scaled by peak_J / 80 J).
@@ -170,7 +179,8 @@ inline State opening(const Config& c) {
         s.life.push_back({i,0,0,i});
         if (c.enabled.genome) {
             const auto h=key(s,i,"founder");
-            s.nodes.back().genes=founder([&](int k){ return byteAt(h,k); });
+            const auto bytes=[&](int k){ return byteAt(h,k); };
+            s.nodes.back().genes=c.planet.planned ? plannedFounder(bytes) : founder(bytes);
         }
     }
     for (I i=0;i<c.capacity;++i)
