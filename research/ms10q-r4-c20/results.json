@@ -1,0 +1,99 @@
+[
+  {
+    "D": 0.08,
+    "case": "blade",
+    "reason": "R4 max_leaves exceeded",
+    "samples": 272943,
+    "stage": "tree"
+  },
+  {
+    "D": 0.08,
+    "case": "fork",
+    "components": 1,
+    "hash": "60588d1d349cfd635efa2a9f72fe12ed96b50a061f9cd6944af29c425ef2ec5e",
+    "hits": [
+      [
+        -0.003965995608395611,
+        0.003965995608395613
+      ],
+      [
+        -0.011945178435620641,
+        0.011945178435620655
+      ]
+    ],
+    "leaves": 25244,
+    "levels": [
+      1024,
+      2048
+    ],
+    "samples": 36571,
+    "stage": "pass",
+    "triangles": 10400,
+    "worst": 0.008501097901097336
+  },
+  {
+    "D": 0.08,
+    "case": "floor",
+    "reason": "R4 max_leaves exceeded",
+    "samples": 303591,
+    "stage": "tree"
+  },
+  {
+    "D": 0.08,
+    "case": "apart",
+    "components": 2,
+    "gap_field_m": 0.0019999999999999983,
+    "hash": "e44ae6a6cb6f77ab25e42a491e9391f802519e350f7b3277aab4c9f79c64fa5b",
+    "hits": [
+      [
+        -0.009938260261527332,
+        0.009938461621424241,
+        0.014077669015231262,
+        0.029922283977081077
+      ]
+    ],
+    "leaves": 20196,
+    "levels": [
+      2048
+    ],
+    "samples": 31579,
+    "stage": "pass",
+    "triangles": 10224,
+    "worst": 0.009714502864865276
+  },
+  {
+    "D": 0.08,
+    "case": "narrow",
+    "gap_field_m": 4.9999999999997156e-05,
+    "hash": "dc53795ee247b1d6575f7a45d370dc88e1799c9537aaa6098b9320f80ef85b6f",
+    "leaves": 20376,
+    "levels": [
+      2048
+    ],
+    "reason": "component mismatch: 1 hits=[[-0.009938212481550912, 0.026022235381548284]]",
+    "samples": 27223,
+    "stage": "independent",
+    "triangles": 9828
+  },
+  {
+    "D": 0.08,
+    "case": "overlap",
+    "components": 1,
+    "gap_field_m": -0.001500000000000001,
+    "hash": "bb433b26dd8eb770858546a555974aea4af1f2dcc8cfdbeb8fda9278b753d051",
+    "hits": [
+      [
+        -0.009938210994283339,
+        0.02292223108738964
+      ]
+    ],
+    "leaves": 18888,
+    "levels": [
+      2048
+    ],
+    "samples": 27795,
+    "stage": "pass",
+    "triangles": 8572,
+    "worst": 0.009721114076295147
+  }
+]
