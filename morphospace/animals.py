@@ -211,6 +211,11 @@ class _Plan:
                     out = _inset(reach, child)
                     root[0] += cos(angle)*out
                     root = _move(root, self.up, sin(angle)*out)
+                    if a["kind"] == "tentacle":
+                        # Tentacles first leave along the surface normal for two
+                        # segments, so a ring does not run down the body and head
+                        # bunched together (their fillets fuse the labels).
+                        normal = _normal(w, h, cos(angle), sin(angle), self.up)
                 cap = None
                 if ring and count > 1:
                     # Neighbours in a ring must not touch at the root.
@@ -229,7 +234,13 @@ class _Plan:
                     out = _inset(reach, cap if cap is not None else child)
                     root[0] += cos(angle)*out
                     root = _move(root, self.up, sin(angle)*out)
-                self.chain(parent, root, sign*yaw, a, cap, normal)
+                heading = sign*yaw
+                if ring and a["kind"] == "tentacle" and abs(normal[0]) + abs(normal[2]) > 1e-9:
+                    # A ring of tentacles heads outwards from where each roots
+                    # (yaw only phases the ring): a world yaw on a tilted body
+                    # swirls every tentacle into its neighbour.
+                    heading = atan2(normal[0], normal[2])
+                self.chain(parent, root, heading, a, cap, normal)
 
     def clear_ends(self, parent, u, child):
         """Keep a root clear of the parent's end-to-end children (necks,
@@ -314,7 +325,7 @@ class _Plan:
             else:
                 pitch += a["bend"]*(2*(i-.5)/n-1)
                 direction = _direction(yaw, pitch)
-            if i == 1 and limb and normal is not None:
+            if (i == 1 and (limb or a["kind"] == "tentacle")) and normal is not None:
                 # The hip segment leaves along the parent surface normal, so the
                 # first half-station section stands clear of the body on all
                 # four measurement rays (a leg dropping straight down from a
@@ -328,9 +339,17 @@ class _Plan:
         part = self.add(parent, points, radii, a["color"], None if limb else across, role=a["kind"])
         for i in range(a["digits"]):
             spread = (i-(a["digits"]-1)/2)/max(1, a["digits"]-1)
-            tip = _move(points[-1], _direction(1.7*spread, -.1), length*.17)
-            r = min(radii[-1])*.52
-            self.add(part, [points[-1], tip], [[r,r], [r*.6,r*.6]], a["color"], role="digit")
+            out = _direction(1.7*spread, -.1)
+            end = min(radii[-1])
+            root, r = points[-1], end*.52
+            if a["digits"] > 1:
+                # Several digits root apart on the end dome along their fan, thin
+                # enough that neighbours do not touch (Q1: one patch per part).
+                gap = 2*sin(.85/(a["digits"]-1))*.8*end
+                root = _move(points[-1], out, .8*end)
+                r = min(r, .45*gap)
+            tip = _move(root, out, length*.17)
+            self.add(part, [root, tip], [[r,r], [r*.6,r*.6]], a["color"], role="digit")
         if self.v["cover"] == "feathers" and a["kind"] in ("wing", "tail"):
             for i in range(1, n+1):
                 p, (width, depth) = _sample(part, i/n)
