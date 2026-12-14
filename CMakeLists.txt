@@ -36,6 +36,11 @@ target_compile_options(morph PRIVATE -ffp-contract=off)
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
          "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
+# Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
+add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
+target_compile_options(morph_sheet PRIVATE -ffp-contract=off)
+add_test(NAME morph_sheet COMMAND morph_sheet "${CMAKE_SOURCE_DIR}/morphospace/references/fish.json")
 # C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
 # with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
 # by forward kinematics. Set GLTF_VALIDATOR_DIR to a folder with
