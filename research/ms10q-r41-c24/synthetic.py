@@ -18,10 +18,18 @@ def plan(parents):
     return dict(parts=[dict(id=k,parent=v,color=[1,1,1,1]) for k,v in parents.items()])
 
 
+def labels(sample):
+    # Synthetic disjoint labels with unit margin, no geometric tie.
+    sample.witness = lambda p: (*sample(p),0,1.)
+    return sample
+
+
 def observe(s,parents,sample):
     try:
-        m = attribution.assign(plan(parents),s,sample)
-    except ValueError:
+        m = attribution.assign(plan(parents),s,labels(sample))
+    except ValueError as exc:
+        assert "malformed" not in str(exc)
+        print("assign refusal",str(exc))
         return "assign refused"
     return inspect(m,parents=parents,source=s)
 
@@ -52,7 +60,7 @@ class Cases(unittest.TestCase):
     def test_siblings(self):
         s = cube()
         p = dict(a=None,b="a",c="a")
-        m = attribution.assign(plan(p),s,lambda t:(0.,{0:"b",1:"c"}.get(t[2],"a")))
+        m = attribution.assign(plan(p),s,labels(lambda t:(0.,{0:"b",1:"c"}.get(t[2],"a"))))
         self.assertEqual(inspect(m,parents=p,source=s)["seamEdges"],8)
         m["positions"].append(m["positions"][0])
         m["indices"][0] = 8
