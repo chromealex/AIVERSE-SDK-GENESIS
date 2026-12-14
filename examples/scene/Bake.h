@@ -8,7 +8,11 @@
 // stage rejects it. A bake therefore walks a ladder of resolutions and, before giving up on a rung,
 // relaxes the vertices of folded faces toward their neighbours (a few microns on a deer).
 #pragma once
+#include "MorphExport.h"
 #include "MorphGait.h"
+#include "MorphMotion.h"
+#include "MorphTubes.h"
+#include "MorphUsd.h"
 #include "MorphLabel.h"
 #include "MorphUv.h"
 #include <chrono>
@@ -33,6 +37,13 @@ struct Options {
     bool walk=true;           // solve and embed Walk / WalkRootMotion / Idle when the plan has walking legs
     int start=0;              // first rung of the ladder (a retry after a crash starts further down)
     std::string progress;     // file that gets the rung being tried (a crash leaves it behind)
+    // Engine export (genesis_export, docs/export.md); the scene leaves these at their defaults.
+    bool tubes=false;         // per-part tubes (MorphTubes.h) instead of the SDF mesher: plants, fallback
+    bool motion=false;        // also Swim / Slither / Flap / Glide / Snap / Sway (MorphMotion.h)
+    bool skinned=true;        // false: static mesh, no skeleton or clips
+    std::string name;         // non-empty: named nodes, bones, materials; origin on the ground
+    mo::glbd::J extras;       // scene extras of the GLB
+    bool usd=false;           // also build the USD layer and textures (needs name)
 };
 
 struct Result {
@@ -47,6 +58,10 @@ struct Result {
     std::vector<int> legNodes;    // GLB node of the first joint of every walking leg
     double meshMs=0, exportMs=0;
     std::vector<std::string> failures;   // one line per rejected rung
+    std::vector<std::string> clips;      // clip names in the GLB
+    int bones=0;
+    double lift=0;                       // origin offset applied for an engine export (metres)
+    mo::UsdFiles usd;                    // Options::usd
 };
 
 // Vertices of faces whose angle-weighted corner normal points away from the face (or nearly so).
@@ -175,7 +190,11 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     // the scene sees creatures from metres away. meshBody skips the remesher when contouring left
     // defects (an issue, not an error), so such a body still bakes, unremeshed.
     po.remesh.alpha=.8;
-    mo::PartMesh pm=mo::meshPlan(plan,po);
+    mo::PartMesh pm;
+    if (o.tubes) {
+        auto t=mo::meshTubes(plan,plan.parts.at(0).plant ? mo::plantTubes() : mo::TubeOptions{});
+        pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
+    } else pm=mo::meshPlan(plan,po);
     int missing=0;
     for (const auto& issue:pm.issues) missing+=issue.find("has no patch")!=std::string::npos;
     const auto t1=clock::now();
@@ -199,7 +218,8 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     mo::Skin skin=mo::bindSkin(plan,surface);
     mo::Materials pbr=mo::buildMaterials(plan,surface,o.seed);
     std::vector<mo::AnimClip> clips;
-    if (o.walk)
+    std::vector<int> walking;
+    if (o.walk && o.skinned)
         if (auto binding=mo::bindGait(plan,skin)) {
             gait::Options g;
             g.gravity=std::clamp(o.gravity,.1,5.);
@@ -209,11 +229,30 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
             r.stride=solved.stride; r.speed=solved.speed; r.cycle=solved.cycle; r.pattern=solved.pattern;
             r.hip=solved.hipHeight;
             for (const auto& leg:binding->rig.legs) r.legNodes.push_back(binding->bones[std::size_t(leg.front())]+1);
+            walking=binding->legParts;
         }
+    if (o.motion && o.skinned) {
+        auto extra=mo::motionClips(plan,skin,{},walking);
+        clips.insert(clips.end(),extra.begin(),extra.end());
+    }
     double ground=INFINITY;
     for (const auto& p:surface.positions) ground=std::min(ground,p[1]);
     r.ground=ground;
-    r.glb=mo::writeGlb(surface,skin,pbr,clips);
+    mo::GlbAsset asset;
+    if (!o.name.empty()) {
+        r.lift=mo::groundOrigin(surface,skin,clips);
+        r.ground=0; r.hip+=r.lift;
+        asset.name=o.name;
+        asset.boneNames=mo::boneNames(plan,skin);
+        asset.generator="AIVERSE GENESIS genesis_export";
+        asset.extras=o.extras;
+    }
+    asset.skinned=o.skinned;
+    if (!o.skinned) clips.clear();
+    for (const auto& c:clips) r.clips.push_back(c.name);
+    r.bones=o.skinned ? int(skin.bones.size()) : 0;
+    r.glb=mo::writeGlb(surface,skin,pbr,clips,asset);
+    if (o.usd && !o.name.empty()) r.usd=mo::writeUsda(o.name,surface,skin,pbr,clips,asset.boneNames,plan,o.skinned);
     r.faces=int(surface.faces());
     // A body is hundreds of faces at least; a handful means the mesher lost the plan (thin flyers).
     if (r.faces<400) mo::fail("only "+std::to_string(r.faces)+" faces");
@@ -229,7 +268,9 @@ inline Result bake(const std::string& vector,const Options& o) {
     std::vector<std::string> failures;
     Result best;
     const auto& rungs=ladder();
-    for (std::size_t k=std::size_t(std::max(o.start,0));k<rungs.size();++k) {
+    // Tubes do not depend on the resolution: one rung.
+    const std::size_t end=o.tubes ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+1) : rungs.size();
+    for (std::size_t k=std::size_t(std::max(o.start,0));k<end;++k) {
         if (!o.progress.empty()) std::ofstream(o.progress)<<k<<"\n";
         try {
             Result r=bakeAt(plan,o,rungs[k]);

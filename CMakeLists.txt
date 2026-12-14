@@ -64,9 +64,14 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
+set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h)
+# Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
+list(APPEND files History.h)
+# Biome ties, sea depths and microfauna (ROADMAP 2d).
+list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
+list(APPEND files Coat.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -74,8 +79,9 @@ add_custom_command(OUTPUT ${staged_files}
   COMMAND ${CMAKE_COMMAND} -E make_directory "${project_dir}/plugins/genesis"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src" "${project_dir}/plugins/genesis/src"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" "${project_dir}/plugins/genesis"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/NOTICE" "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${project_dir}/plugins/genesis"
   COMMAND pack "${AIVERSE_ROOT}" "${project_dir}" "${stage}"
-  DEPENDS pack ${files} plugin.json VERBATIM)
+  DEPENDS pack ${files} plugin.json NOTICE LICENSE VERBATIM)
 add_custom_target(package_genesis DEPENDS ${staged_files})
 foreach(mode IN ITEMS 0 1)
   add_library(genesis_package${mode} OBJECT ${staged_files})
@@ -88,6 +94,10 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(morphospace_${mode} PRIVATE genesis_package${mode})
   add_dependencies(check${mode} morphospace_${mode})
   add_test(NAME plugin_${mode} COMMAND check${mode})
+  # Public API contract: schemas in src/Api.h, the replies and docs/api.md agree.
+  add_executable(api${mode} tests/Api.cpp)
+  target_link_libraries(api${mode} PRIVATE genesis_package${mode})
+  add_test(NAME api_${mode} COMMAND api${mode} "${CMAKE_CURRENT_SOURCE_DIR}/docs/api.md")
   add_executable(ecosystem${mode} tests/Ecosystem.cpp)
   target_link_libraries(ecosystem${mode} PRIVATE genesis_package${mode})
   add_test(NAME ecosystem_${mode} COMMAND ecosystem${mode})
@@ -103,6 +113,30 @@ foreach(mode IN ITEMS 0 1)
   add_executable(biomes${mode} tests/Biome.cpp)
   target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
   add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
+  # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
+  add_executable(symbiosis${mode} tests/Symbiosis.cpp)
+  target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
+  add_test(NAME symbiosis_${mode} COMMAND symbiosis${mode} "${CMAKE_BINARY_DIR}/symbiosis-${mode}.txt")
+  # Coats, colour strategies, dimorphism and growth (src/Coat.h), method `coat`.
+  add_executable(coat${mode} tests/Coat.cpp)
+  target_link_libraries(coat${mode} PRIVATE genesis_package${mode})
+  add_test(NAME coat_${mode} COMMAND coat${mode} "${CMAKE_BINARY_DIR}/coat-${mode}.txt")
+  # Plant life (src/PlantLife.h): wind sway, growth and seasons of the plant plans.
+  add_executable(plantlife${mode} tests/PlantLife.cpp)
+  target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
+  add_test(NAME plantlife_${mode} COMMAND plantlife${mode} "${CMAKE_BINARY_DIR}/plantlife-${mode}.txt")
+  # Planet history (src/History.h): evolution per biome, catastrophes, tree of life; method `history`.
+  add_executable(history${mode} tests/History.cpp)
+  target_link_libraries(history${mode} PRIVATE genesis_package${mode})
+  add_test(NAME history_${mode} COMMAND history${mode} "${CMAKE_BINARY_DIR}/history-${mode}.txt")
+  # The sea of every marine biome by depth (src/Depths.h), method `depths`.
+  add_executable(depths${mode} tests/Depths.cpp)
+  target_link_libraries(depths${mode} PRIVATE genesis_package${mode})
+  add_test(NAME depths_${mode} COMMAND depths${mode} "${CMAKE_BINARY_DIR}/depths-${mode}.txt")
+  # Background swarms and their particles (src/Microfauna.h), method `microfauna`.
+  add_executable(microfauna${mode} tests/Microfauna.cpp)
+  target_link_libraries(microfauna${mode} PRIVATE genesis_package${mode})
+  add_test(NAME microfauna_${mode} COMMAND microfauna${mode} "${CMAKE_BINARY_DIR}/microfauna-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -114,7 +148,43 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(living${mode} PRIVATE examples/scene)
   target_link_libraries(living${mode} PRIVATE genesis_package${mode})
   add_test(NAME living_${mode} COMMAND living${mode} "${CMAKE_BINARY_DIR}/living-species-${mode}.txt")
+  # Voices, steps and wings from body and air (src/Voice.h), method `voice`.
+  add_executable(voice${mode} tests/Voice.cpp)
+  target_link_libraries(voice${mode} PRIVATE genesis_package${mode})
+  add_test(NAME voice_${mode} COMMAND voice${mode} "${CMAKE_BINARY_DIR}/voice-${mode}.txt")
+  # Hunting, breeding and domestication (src/Husbandry.h): artificial selection, integer.
+  add_executable(husbandry${mode} tests/Husbandry.cpp)
+  target_link_libraries(husbandry${mode} PRIVATE genesis_package${mode})
+  add_test(NAME husbandry_${mode} COMMAND husbandry${mode} "${CMAKE_BINARY_DIR}/husbandry-${mode}.txt")
+  # Riding, packs and draught on the planet's gravity (src/Mount.h), integer.
+  add_executable(mount${mode} tests/Mount.cpp)
+  target_link_libraries(mount${mode} PRIVATE genesis_package${mode})
+  add_test(NAME mount_${mode} COMMAND mount${mode} "${CMAKE_BINARY_DIR}/mount-${mode}.txt")
+  # Social life of the living world (src/Social.h): mating, care, hierarchy, territories, the rut.
+  add_executable(social${mode} tests/Social.cpp)
+  target_include_directories(social${mode} PRIVATE examples/scene)
+  target_link_libraries(social${mode} PRIVATE genesis_package${mode})
+  add_test(NAME social_${mode} COMMAND social${mode} "${CMAKE_BINARY_DIR}/social-${mode}.txt")
+  # Memory and learning of the living world (src/Memory.h): fear of the player, kill sites, trust.
+  add_executable(memory${mode} tests/Memory.cpp)
+  target_include_directories(memory${mode} PRIVATE examples/scene)
+  target_link_libraries(memory${mode} PRIVATE genesis_package${mode})
+  add_test(NAME memory_${mode} COMMAND memory${mode} "${CMAKE_BINARY_DIR}/memory-${mode}.txt")
+  # Ecology as gameplay (src/Ecology.h): plants, grazers and predators in balance per cell.
+  add_executable(ecology${mode} tests/Ecology.cpp)
+  target_include_directories(ecology${mode} PRIVATE examples/scene)
+  target_link_libraries(ecology${mode} PRIVATE genesis_package${mode})
+  add_test(NAME ecology_${mode} COMMAND ecology${mode} "${CMAKE_BINARY_DIR}/ecology-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
+  # Minds late in evolution (src/Sapience.h), method `sapience`.
+  add_executable(sapience${mode} tests/Sapience.cpp)
+  target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
+  add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
+  # Example game on the public API only (examples/game/Expedition.h).
+  add_executable(game${mode} tests/Game.cpp)
+  target_include_directories(game${mode} PRIVATE examples/game)
+  target_link_libraries(game${mode} PRIVATE genesis_package${mode})
+  add_test(NAME game_${mode} COMMAND game${mode})
 endforeach()
 
 # Niche behaviour of the planet plans (src/Behavior.h) matches across the numeric modes.
@@ -125,13 +195,73 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
+add_test(NAME history_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/history-0.txt" "${CMAKE_BINARY_DIR}/history-1.txt")
+set_tests_properties(history_parity PROPERTIES DEPENDS "history_0;history_1")
+add_test(NAME symbiosis_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/symbiosis-0.txt" "${CMAKE_BINARY_DIR}/symbiosis-1.txt")
+set_tests_properties(symbiosis_parity PROPERTIES DEPENDS "symbiosis_0;symbiosis_1")
+add_test(NAME depths_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/depths-0.txt" "${CMAKE_BINARY_DIR}/depths-1.txt")
+set_tests_properties(depths_parity PROPERTIES DEPENDS "depths_0;depths_1")
+add_test(NAME microfauna_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/microfauna-0.txt" "${CMAKE_BINARY_DIR}/microfauna-1.txt")
+set_tests_properties(microfauna_parity PROPERTIES DEPENDS "microfauna_0;microfauna_1")
+# Minds are integer models too: the same replies in both numeric modes.
+add_test(NAME sapience_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/sapience-0.txt" "${CMAKE_BINARY_DIR}/sapience-1.txt")
+set_tests_properties(sapience_parity PROPERTIES DEPENDS "sapience_0;sapience_1")
 # The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
+add_test(NAME coat_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/coat-0.txt" "${CMAKE_BINARY_DIR}/coat-1.txt")
+set_tests_properties(coat_parity PROPERTIES DEPENDS "coat_0;coat_1")
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
+# Engine export (docs/export.md): creatures and plants as named, grounded GLB for Blender, Unity, Unreal.
+add_executable(genesis_export examples/Export.cpp)
+target_include_directories(genesis_export PRIVATE examples/scene src)
+target_compile_options(genesis_export PRIVATE -ffp-contract=off)
+target_link_libraries(genesis_export PRIVATE genesis_package1)
+set(GENESIS_BLENDER_PYTHON "" CACHE FILEPATH "Python with the bpy module (pip install bpy): Blender import check")
+set(GENESIS_USD_PYTHON "" CACHE FILEPATH "Python with usd-core (pip install usd-core): USD check")
+add_test(NAME export_engines COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/export_engines.py"
+         "$<TARGET_FILE:genesis_export>" "${CMAKE_BINARY_DIR}/export" --blender "${GENESIS_BLENDER_PYTHON}"
+         --usd "${GENESIS_USD_PYTHON}"
+         ${morph_validator})
+# WAV export of the planet's animal sounds (examples/Voice.cpp).
+add_executable(genesis_voice examples/Voice.cpp)
+target_link_libraries(genesis_voice PRIVATE genesis_package0)
+# The engine's synth parser and renderer play the voice layers like voice::render.
+add_executable(voice_engine tests/VoiceEngine.cpp ${AIVERSE_ROOT}/engine/audio/Synth.cpp
+    ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(voice_engine PRIVATE src ${AIVERSE_ROOT})
+add_test(NAME voice_engine COMMAND voice_engine)
+# Voice kits and their PCM are integer models: replies and WAV hashes match across the modes.
+add_test(NAME voice_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/voice-0.txt" "${CMAKE_BINARY_DIR}/voice-1.txt")
+set_tests_properties(voice_parity PROPERTIES DEPENDS "voice_0;voice_1")
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
+add_test(NAME plantlife_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/plantlife-0.txt" "${CMAKE_BINARY_DIR}/plantlife-1.txt")
+set_tests_properties(plantlife_parity PROPERTIES DEPENDS "plantlife_0;plantlife_1")
+add_test(NAME husbandry_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/husbandry-0.txt" "${CMAKE_BINARY_DIR}/husbandry-1.txt")
+set_tests_properties(husbandry_parity PROPERTIES DEPENDS "husbandry_0;husbandry_1")
+add_test(NAME mount_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/mount-0.txt" "${CMAKE_BINARY_DIR}/mount-1.txt")
+set_tests_properties(mount_parity PROPERTIES DEPENDS "mount_0;mount_1")
+add_test(NAME social_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/social-0.txt" "${CMAKE_BINARY_DIR}/social-1.txt")
+set_tests_properties(social_parity PROPERTIES DEPENDS "social_0;social_1")
+add_test(NAME memory_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/memory-0.txt" "${CMAKE_BINARY_DIR}/memory-1.txt")
+set_tests_properties(memory_parity PROPERTIES DEPENDS "memory_0;memory_1")
+add_test(NAME ecology_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/ecology-0.txt" "${CMAKE_BINARY_DIR}/ecology-1.txt")
+set_tests_properties(ecology_parity PROPERTIES DEPENDS "ecology_0;ecology_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.
