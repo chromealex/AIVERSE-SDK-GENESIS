@@ -1,5 +1,5 @@
 """Stage 1. Pure swept axes from a detached trait snapshot, metres, Y up."""
-from math import cos, exp, pi, sin, sqrt, tau
+from math import atan2, cos, exp, pi, sin, sqrt, tau
 
 from . import traits
 
@@ -19,6 +19,29 @@ def _sample(part, fraction):
     i = min(int(f), len(points)-2)
     return tuple([x+(y-x)*(f-i) for x, y in zip(row[i], row[i+1])]
                  for row in (points, part["radii"]))
+
+
+def _reach(w, h, angle):
+    """Radius of the section ellipse (w across X, h along up) in one direction."""
+    c, s = h*cos(angle), w*sin(angle)
+    return w*h/sqrt(c*c + s*s)
+
+
+def _inset(reach, child):
+    # Distance from the parent axis at which the rim of a child root of radius
+    # `child` lies on the parent surface, so the join loop is the root section.
+    return sqrt(max(reach*reach - child*child, 0.))
+
+
+# Children must not cover the parent's own section rays (+-X, +-up), which the
+# Q1 detail check samples at every half station. Keep their roots this far away.
+def _clear(angle, child, reach):
+    margin = min(1.2, 2.2*child/reach)
+    k = round(angle/(pi/2))
+    off = angle - k*(pi/2)
+    if abs(off) >= margin:
+        return angle
+    return k*(pi/2) + (margin if off >= 0 else -margin)
 
 
 def _unit_hash(seed):
@@ -85,9 +108,18 @@ class _Plan:
             if not length:
                 continue
             root = parent["points"][-1]
-            lift = .63*cos(v["tilt"]) if key == "neck" else 0
-            axis = _direction(0, v["tilt"]+lift)
-            points = [_move(root, axis, length*i/4) for i in range(5)]
+            if key == "neck":
+                # Arched neck: leaves the body and enters the head tangentially,
+                # so end-to-end join planes are not crossed by section rays.
+                lift = .63*cos(v["tilt"])
+                points = [root]
+                for k in range(4):
+                    t = k/3
+                    pitch = t*v["tilt"] + 1.2*(v["tilt"]/2+lift)*sin(pi*t)
+                    points.append(_move(points[-1], _direction(0, pitch), length/4))
+            else:
+                axis = _direction(0, v["tilt"])
+                points = [_move(root, axis, length*i/4) for i in range(5)]
             profile = (.51, .42, .36, .34, .39) if key == "neck" else (.46, .71, .76, .64, .31)
             radii = [[r*s for r in self.half] for s in profile]
             parent = self.add(parent, points, radii, v["color"], role=key)
@@ -111,8 +143,10 @@ class _Plan:
         center, (w, h) = _sample(head, v["sensorPosition"])
         for i in range(v["sensors"]):
             angle = tau*i/v["sensors"] if v["sensors"] != 2 else pi*i
-            offset = _move([w*cos(angle), 0, 0], self.up, h*sin(angle))
-            points = [_move(center, offset, t) for t in (.82, 1.04)]
+            angle = _clear(angle, size, _reach(w, h, angle))
+            reach = _reach(w, h, angle)
+            unit = _move([cos(angle), 0, 0], self.up, sin(angle))
+            points = [_move(center, unit, t) for t in (_inset(reach, size), reach+.3*size)]
             self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
     def appendages(self, body, head, a):
@@ -126,15 +160,30 @@ class _Plan:
             parent = head if a["kind"] in ("beak", "antenna") else body
             center, (w, h) = _sample(parent, u)
             yaw = a["yaw"] + (tau*i/count if ring else 0)
+            child = max(a["width"], a["depth"])/2
             for sign in ((-1, 1) if paired else (1,)):
                 root = center.copy()
                 if paired:
-                    root[0] += sign*w*.8
+                    # Paired organs leave the side above (wings, antennae, horns,
+                    # flaps) or below (legs, fins) the lateral ray.
+                    angle = pi/4 if a["kind"] in ("wing", "antenna", "horn", "flap") else -pi/4
+                    reach = _reach(w, h, angle)
+                    out = _inset(reach, child)
+                    root[0] += sign*cos(angle)*out
+                    root = _move(root, self.up, sin(angle)*out)
                 elif ring:
-                    root[0] += .83*w*sin(yaw)
-                    root = _move(root, self.up, -.83*h*cos(yaw))
+                    angle = _clear(atan2(-cos(yaw), sin(yaw)), child, min(w, h))
+                    reach = _reach(w, h, angle)
+                    out = _inset(reach, child)
+                    root[0] += cos(angle)*out
+                    root = _move(root, self.up, sin(angle)*out)
                 elif a["kind"] == "fin":
-                    root = _move(root, self.up, h*.85*sin(a["pitch"]))
+                    side = 1 if sin(a["pitch"]) >= 0 else -1
+                    angle = _clear(side*pi/2, child, h)
+                    reach = _reach(w, h, angle)
+                    out = _inset(reach, child)
+                    root[0] += cos(angle)*out
+                    root = _move(root, self.up, sin(angle)*out)
                 self.chain(parent, root, sign*yaw, a)
 
     def chain(self, parent, root, yaw, a):

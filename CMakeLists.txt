@@ -28,6 +28,24 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(specimens${mode} PRIVATE src)
   target_link_libraries(specimens${mode} PRIVATE host${mode})
 endforeach()
+# Morphospace runtime (C++ plan, skeleton and mesher). Bitwise plan parity
+# with the Python reference requires no floating-point contraction.
+add_executable(morph examples/Morph.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
+target_compile_options(morph PRIVATE -ffp-contract=off)
+find_package(Python3 COMPONENTS Interpreter)
+add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
+         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
+# C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
+# with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
+# by forward kinematics. Set GLTF_VALIDATOR_DIR to a folder with
+# node_modules/gltf-validator to also run the Khronos glTF Validator.
+set(morph_validator "")
+if(DEFINED ENV{GLTF_VALIDATOR_DIR})
+  set(morph_validator --validator "$ENV{GLTF_VALIDATOR_DIR}")
+endif()
+add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_export.py"
+         "$<TARGET_FILE:morph>" --quick ${morph_validator})
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
 target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
