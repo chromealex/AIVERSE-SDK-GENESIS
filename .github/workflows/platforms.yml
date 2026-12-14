@@ -34,6 +34,7 @@ jobs:
     env:
       AIVERSE_ROOT: ${{ github.workspace }}/aiverse
       BUILD_ROOT: ${{ github.workspace }}/build
+      PYTHONUTF8: '1'   # Windows: sources and docs are UTF-8, not the ANSI code page
     steps:
       - uses: actions/checkout@v4
         with:
