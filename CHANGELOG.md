@@ -17,6 +17,9 @@ First versioned release of the SDK.
 - Example game *Field Guide* ([examples/game](examples/game/README.md)) with CTest `game_0`, `game_1`.
 - GitHub Actions CI: build and the default CTest suite in both numeric modes.
 
+### Added later in 0.1.0
+- `biomes` method (schema 1, #25): biomes, food webs, seasons and day/night from the planet ([docs/biomes.md](docs/biomes.md)).
+
 ### Changed
 - Body plans evolve by mutation and selection (#21): `bodyplan` schema 2 adds `seed`, `epochs`,
   `origin`, `line`, `ancestry`, `evolution`; `world` schema 30 adds `evolution` and the same plan
@@ -24,6 +27,6 @@ First versioned release of the SDK.
   `world` 29 and `bodyplan` 1 are still accepted.
 
 ### Schemas at this release
-Stable: `world` 30 (readers of 29 still work), `bodyplan` 2 (readers of 1 still work), `plantplan` 1, `ecosystem` `genesis.ecosystem/2`, `gait` 1.
+Stable: `world` 30 (readers of 29 still work), `bodyplan` 2 (readers of 1 still work), `plantplan` 1, `biomes` 1, `ecosystem` `genesis.ecosystem/2`, `gait` 1.
 Experimental: `morphospace` `morphospace/1`. Legacy: `simulate` 1, `generate` 1, `anatomy` 2,
 `grow` 3, `biosphere` 4, `fauna` 5, `origins` 6, `physiology` 7.

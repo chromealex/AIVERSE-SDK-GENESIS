@@ -52,6 +52,8 @@ examples/scene/run.sh --video earth.mp4 --frames 300       # 10 с видео 30
 `GENESIS_SCENE_RECORD=папка` — писать каждый кадр в `папка/f00000.ppm…` с шагом 1/30 с и выйти после
 `GENESIS_SCENE_RECORD_FRAMES` кадров (300),
 `GENESIS_SCENE_FOCUS=herd|hunters|flyers|swimmers|crawlers` — за кем камера следит с первого кадра,
+`GENESIS_SCENE_LATITUDE=десятые градуса` — биом сцены ([biomes.md](biomes.md)) по широте вместо самого большого биома суши с травоядными,
+`GENESIS_SCENE_DAY_SECONDS` (180) и `GENESIS_SCENE_YEAR_SECONDS` (1440) — длина суток и года сцены, `GENESIS_SCENE_TIME=0..1000` — время суток на старте (500 — полдень, по умолчанию 380), `GENESIS_SCENE_SEASON=0..1000` — время года от северного весеннего равноденствия (по умолчанию середина местного лета); солнце, сумерки и ночь следуют широте биома, у синхронной планеты солнце стоит,
 `AIVERSE_GFX=vulkan` — бэкенд Vulkan на Linux.
 Существа: `GENESIS_SCENE_CACHE=папка` — кэш запечённых GLB (`run.sh` кладёт его в `$BUILD_ROOT/creatures`),
 `GENESIS_SCENE_BAKE=0` — только примитивные тела, `GENESIS_SCENE_BAKE_WAIT=1` — дождаться всех запеканий
