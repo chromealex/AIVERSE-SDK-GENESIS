@@ -57,6 +57,10 @@ def export_q1(snap):
     from . import plan
     v,seed=snap["vector"],snap["seed"]
     body=plan(v,seed)
+    return export_active(v,seed,body)
+
+
+def export_active(v,seed,body):
     preflight(body)
     original=digest(body)
     from . import covers,mesh,uv,rig,materials as pbr,glb

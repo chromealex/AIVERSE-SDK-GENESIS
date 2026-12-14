@@ -54,7 +54,13 @@ def main():
                 "CMakeLists.txt","research/ms10q-package",
                 "research/morphospace10-integration").decode().splitlines()
     require(Path("docs/morphospace-q1.md").read_bytes()==git("show","32832b9b:docs/morphospace-q1.md"),"E1 protocol")
-    require(set(changes)<=set(FILES),"unapproved drift")
+    owners=json.loads(Path("research/ms10q-events-package/owners.json").read_text())
+    for name,sha in owners.items():
+        require(Path(name).read_bytes()==git("show",resolve(sha)+":"+name),"E1 owner drift")
+    require(Path("morphospace/transitions.py").read_bytes().startswith(git("show",BASE+":morphospace/transitions.py")),"V1")
+    q=git("show",BASE+":morphospace/q1.py").replace(b"    preflight(body)",b"    return export_active(v,seed,body)\n\n\ndef export_active(v,seed,body):\n    preflight(body)")
+    require(q==Path("morphospace/q1.py").read_bytes(),"Q1 chain drift")
+    require(set(changes)<=set(FILES)|set(owners)|{"morphospace/q1.py","morphospace/event_snapshot.py"},"unapproved drift")
     print("base and two pinned owner modules verified")
 
 

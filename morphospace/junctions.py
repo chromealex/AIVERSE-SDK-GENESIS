@@ -661,7 +661,7 @@ def _inside(point,faces,pos):
     raise ValueError("ambiguous inclusion")
 
 
-def _arrange(parts,faces,pos,colors):
+def _arrange(parts,faces,pos,colors,require_crossing=False):
     """Intersect all candidates on the same closed surfaces before cutting."""
     from collections import defaultdict
     from itertools import combinations
@@ -725,6 +725,9 @@ def _arrange(parts,faces,pos,colors):
                 events[x,y].append((m,idx,other,outward))
                 events[y,x].append((1-m,idx,other,not outward))
 
+    if require_crossing and not events:
+        # Broad-phase overlap alone is not a request to change a seam.
+        return None
     live = defaultdict(list)
     visible = set()
     fillets = []
@@ -851,10 +854,37 @@ def _fillet(parts,regions,edges,pos,colors):
             pos[a] = [x+(y-x)*mix for x,y in zip(pos[a],avg)]
 
 
-def _joint(parts,faces,pos,colors):
-    regions,edges = _arrange(parts,faces,pos,colors)
+def _joint(parts,faces,pos,colors,require_crossing=False):
+    first = len(pos)
+    result = _arrange(parts,faces,pos,colors,require_crossing)
+    if result is None:
+        del pos[first:]
+        del colors[first:]
+        return None
+    regions,edges = result
+    start = len(pos)
     _fillet(parts,regions,edges,pos,colors)
+    # A setback on a hairline may round exactly to its endpoint.
+    # Contract only that incident zero edge, subject to a link check.
+    short = {(max(a,b),min(a,b)) for fs in regions for tri in fs for a,b in _sides(tri)
+             if max(a,b)>=start and _packed(pos[a])==_packed(pos[b])}
+    for a,b in sorted(short,reverse=True):
+        _contract(regions,a,b)
     return regions,[_boundary(fs) for fs in regions[1:]]
+
+
+def _contract(regions,a,b):
+    if not any(a in f for fs in regions for f in fs):
+        return
+    incident = [f for fs in regions for f in fs if a in f or b in f]
+    shared = [f for f in incident if a in f and b in f]
+    sides = {k for f in shared for k in f}
+    if (len(shared)!=2 or len(sides)!=4 or sides!=
+            {k for f in incident if a in f for k in f} &
+            {k for f in incident if b in f for k in f}):
+        raise ValueError("non-manifold float32 contraction")
+    for fs in regions:
+        fs[:] = [tuple(b if k==a else k for k in f) for f in fs if f not in shared]
 
 
 def _siblings(parts,children):
@@ -868,8 +898,11 @@ def _siblings(parts,children):
     return [parents.pop()]+[k for k in parts if k in selected]
 
 
-def _group_patch(parts,keys,faces,pos,colors):
-    regions,loops = _joint([parts[k] for k in keys],[faces[k] for k in keys],pos,colors)
+def _group_patch(parts,keys,faces,pos,colors,require_crossing=False):
+    result = _joint([parts[k] for k in keys],[faces[k] for k in keys],pos,colors,require_crossing)
+    if result is None:
+        return {},[]
+    regions,loops = result
     links = [dict(parent=keys[0],child=k,boundary=row) for k,row in zip(keys[1:],loops)]
     return dict(zip(keys,regions)),links
 
@@ -924,12 +957,18 @@ def stitch(plan, surface):
     for owner,tri in zip(surface["face_parts"],_triangles(surface["indices"]),strict=True):
         faces[owner].append(tri)
     attachments = []
-    grouped = set()
+    grouped,scheduled = set(),set()
+    batches = []
     for children in surface.get("contact_groups",()):
         keys = _siblings(parts,children)
-        if grouped.intersection(keys[1:]):
+        if scheduled.intersection(keys[1:]):
             raise ValueError("duplicate contact group")
-        regions,links = _group_patch(parts,keys,faces,pos,colors)
+        scheduled.update(keys[1:])
+        batches.append(keys)
+    for keys in batches:
+        regions,links = _group_patch(parts,keys,faces,pos,colors,True)
+        if not links:
+            continue
         faces.update(regions)
         attachments.extend(links)
         grouped.update(keys[1:])

@@ -285,9 +285,15 @@ def plan_groups(plan,surface):
     children,order = {},{}
     for i,part in enumerate(plan["parts"]):
         name,parent = part["id"],part["parent"]
+        if name in order or (parent is not None and parent not in order):
+            raise ValueError("invalid active hierarchy")
         order[name] = i
         if parent is not None:
             children.setdefault(parent,[]).append(name)
+    if set(rings)!=set(order) or set(surface["face_parts"])!=set(order):
+        raise ValueError("stale active sweeps")
+    if len(surface["indices"])!=3*len(surface["face_parts"]):
+        raise ValueError("misaligned sweep ownership")
     hosts = {k:[] for k,v in children.items() if len(v)>1}
     if not hosts:
         return []
@@ -342,9 +348,17 @@ def plan_groups(plan,surface):
     return sorted(groups,key=lambda g:order[g[0]])
 
 
-def sweeps(plan):
+def sweeps(plan, *, slots=None):
     """C7 input only. These individually capped tools are never exported."""
     preflight(plan)
+    if slots is not None:
+        # Membership is decided upstream. This layer can reject stale
+        # sidecars but must never add, prune or rescale a missing slot.
+        names = {p["id"] for p in plan["parts"]}
+        if (not isinstance(slots,dict) or set(slots)!=names or
+                any(not isinstance(s,str) or not s for s in slots.values()) or
+                len(set(slots.values()))!=len(names)):
+            raise ValueError("invalid active slots")
     from . import sections
     sections.validate(plan)
     positions, colors, indices, sources, rings = [], [], [], [], {}
@@ -533,6 +547,113 @@ def _condition(surface):
     return True
 
 
+def _relax_fans(plan,surface):
+    """Repair sharp folds in a small welded neighbourhood, before UVs.
+
+    Evaluate each move on packed geometry. Do not trade a good corner
+    for an inverted one. A boundary vertex moves once for both owners.
+    """
+    ids = surface["indices"]
+    faces = list(zip(*[iter(ids)]*3))
+    pos = [list(_XYZ.unpack(_XYZ.pack(*p))) for p in surface["positions"]]
+    incidence = [[] for _ in pos]
+    partners = {}
+    adjacent = [[] for _ in faces]
+    radii = {p["id"]:min(min(r) for r in p["radii"]) for p in plan["parts"]}
+    limits = [float("inf")]*len(pos)
+    for i,(a,b,c) in enumerate(faces):
+        r = radii[surface["face_parts"][i]]
+        for x,y in ((a,b),(b,c),(c,a)):
+            incidence[x].append(i)
+            limits[x] = min(limits[x],.06*r)
+            j = partners.pop((y,x),None)
+            if j is None:
+                partners[x,y] = i
+            else:
+                adjacent[j].append(i)
+                adjacent[i].append(j)
+    if partners:
+        raise ValueError("unpaired hinge")
+
+    def face(i):
+        a,b,c = (pos[j] for j in faces[i])
+        return _unit(_cross(_sub(b,a),_sub(c,a)))
+
+    units = [face(i) for i in range(len(faces))]
+    def corner(x):
+        total = [0.,0.,0.]
+        for i in incidence[x]:
+            tri = faces[i]
+            k = tri.index(x)
+            u = _sub(pos[tri[k-1]],pos[x])
+            v = _sub(pos[tri[k-2]],pos[x])
+            w = atan2(hypot(*_cross(u,v)),_dot(u,v))
+            for j in range(3):
+                total[j] += units[i][j]*w
+        return _unit(total)
+
+    def agreement(x):
+        n = corner(x)
+        return min(_dot(n,units[i]) for i in incidence[x])
+
+    cutoff = cos(pi/6)
+    initial = pos[:]
+    for _ in range(4):
+        bad = {x for x in range(len(pos)) if agreement(x)<=0}
+        if not bad:
+            break
+        changed = False
+        for x in sorted({k for j in bad for i in incidence[j] for k in faces[i]}):
+            local = incidence[x]
+            vertices = sorted({j for i in local for j in faces[i]})
+            edges = sorted({(min(i,j),max(i,j)) for i in local for j in adjacent[i]})
+
+            def score():
+                dots = [agreement(k) for k in vertices]
+                folds = [max(0.,cutoff-_dot(units[i],units[j])) for i,j in edges]
+                return (sum(d<=0 for d in dots),sum(d>0 for d in folds),
+                        sum(min(0.,d-.05)**2 for d in dots),sum(d*d for d in folds))
+
+            best = score()
+            if not best[0]:
+                continue
+            old = winner = pos[x]
+            baseline = [units[i] for i in local]
+            center = [sum(pos[j][k] for j in vertices)/len(vertices) for k in range(3)]
+            direction = _sub(center,old)
+            length = hypot(*direction)
+            if not length:
+                continue
+            fine = min(hypot(*_sub(pos[v],old)) for v in vertices if v!=x)
+            scale = min(limits[x],.35*length)
+            candidates = [(direction,d/length) for d in (scale,.25*scale,.05*scale,.25*fine)]
+            for normal in baseline:
+                candidates.extend(((normal,.25*fine),(normal,-.25*fine)))
+            for vector,d in candidates:
+                q = [a+d*b for a,b in zip(old,vector)]
+                if hypot(*_sub(q,initial[x]))>limits[x]:
+                    continue
+                pos[x] = list(_XYZ.unpack(_XYZ.pack(*q)))
+                try:
+                    newer = [face(i) for i in local]
+                    if any(_dot(a,b)<=0 for a,b in zip(newer,baseline)):
+                        continue
+                    for i,n in zip(local,newer):
+                        units[i] = n
+                    value = score()
+                    if value < best and value[1]<=best[1]:
+                        best,winner = value,pos[x]
+                except ValueError:
+                    continue
+            pos[x] = winner
+            for i in local:
+                units[i] = face(i)
+            changed |= winner!=old
+        if not changed:
+            break
+    surface["positions"] = pos
+
+
 def finish(plan, surface):
     """Finalize a stitched indexed solid before material and UV splitting."""
     ids = surface["indices"]
@@ -557,8 +678,8 @@ def finish(plan, surface):
                 sharp_edges=[])
 
 
-def build(plan):
-    surface = sweeps(plan)
+def build(plan, *, slots=None):
+    surface = sweeps(plan,slots=slots)
     if len(plan["parts"]) > 1:
         from . import junctions
         if not callable(getattr(junctions,"stitch",None)):
@@ -567,4 +688,5 @@ def build(plan):
         for _ in range(3):
             if not _condition(surface):
                 break
+        _relax_fans(plan,surface)
     return finish(plan, surface)
