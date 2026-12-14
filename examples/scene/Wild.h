@@ -20,7 +20,7 @@ inline std::vector<living::Species> wildSpecies(const Spec& s,const std::vector<
     const auto b=behaviors(s);
     std::vector<living::Species> out;
     for (auto n:bodyplan::niches) {
-        auto sp=living::species(s.plan(n),b[std::size_t(n)],densityPermille);
+        auto sp=living::species(s.plan(n),b[std::size_t(n)],densityPermille,s.gravityMilliG);
         if (n==bodyplan::Niche::grazer) {
             sp.lines=grazerLines;
             // The scene draws the deer template for the herd: keep its size for LOD and spacing.
