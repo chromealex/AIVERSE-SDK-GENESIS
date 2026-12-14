@@ -37,6 +37,8 @@ For a first integration read the [developer guide](guide.md); per-method details
 | `biomes` | 1 | 1 | stable | biomes by latitude, food webs, seasons and day/night ([biomes.md](biomes.md)) |
 | `voice` | 1 | 1 | experimental | calls, steps and wingbeats of the five animals from body and air, with an `audio.json` bank ([voice.md](voice.md)) |
 | `symbiosis` | 1 | 1 | experimental | pollination, mutualisms and parasites of every biome ([symbiosis.md](symbiosis.md)) |
+| `depths` | 1 | 1 | experimental | the sea of every marine biome by depth: zones, plankton, reefs, vents ([depths.md](depths.md)) |
+| `microfauna` | 1 | 1 | experimental | background swarms of every biome for particles: insects, fireflies, sea sparkle, krill ([microfauna.md](microfauna.md)) |
 | `ecosystem` | `genesis.ecosystem/2` | 2 | stable | an evolving ECS population with per-individual genes ([ecosystem.md](ecosystem.md)) |
 | `gait` | 1 | 1 | stable | procedural walk and idle clips for any legged rig ([gait.md](gait.md)) |
 | `morphospace` | `morphospace/1` | 1 | experimental | the snapshot the body generator reads ([morphospace.md](morphospace.md)) |
