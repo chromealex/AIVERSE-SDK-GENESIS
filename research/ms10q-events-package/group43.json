@@ -1,0 +1,1 @@
+{"first": {"back-facing corner normal": 3, "detached root": 1, "forked crossing": 1, "inconsistent triple crossing": 1, "join: inconsistent contact side": 1, "join: no oriented float32 triangulation": 1, "multiple cut boundaries": 3, "pass": 1, "smoothness": 2}, "mode": 0, "scope": "native", "seed": 43}
