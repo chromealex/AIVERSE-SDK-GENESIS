@@ -96,7 +96,11 @@ class Mesh:
 
 
 def encode(mesh,skeleton,clip,materials,recipe):
-    """Export a bind pose using absolute metric joint positions and local animation keys."""
+    """Export a bind pose using absolute metric joint positions and local animation keys.
+
+    `clip` is one `(times, translations, rotations)` walk named Walk, or a list of clips, each
+    a dict with name, times, translations and rotations (or a tuple in that order). Translation
+    keys are absolute local translations, rotations local XYZW, times in seconds."""
     data=bytearray()
     doc=dict(asset=dict(version="2.0",generator="AIVERSE GENESIS",extras=dict(genesis=recipe)),
              scene=0,scenes=[dict(nodes=[0,1])],meshes=[dict(primitives=[])],
@@ -160,16 +164,25 @@ def encode(mesh,skeleton,clip,materials,recipe):
         doc["meshes"][0]["primitives"].append(dict(attributes=attr,material=len(doc["materials"])-1,
                                                     indices=indices))
     if clip is not None:
-        times,translations,rotations=clip
-        require(times[0]==0 and np.all(np.diff(times)>0),"Bad animation times")
-        clock=attribute(times,"SCALAR",bounds=True)
-        anim=dict(name="Walk",channels=[],samplers=[])
-        for path,keys,kind in (("translation",translations,"VEC3"),("rotation",rotations,"VEC4")):
-            for name,values in keys.items():
-                require(len(values)==len(times),"Mismatched key count")
-                anim["channels"].append(dict(sampler=len(anim["samplers"]),
-                                             target=dict(node=1+bones[name],path=path)))
-                anim["samplers"].append(dict(input=clock,output=attribute(values,kind),interpolation="LINEAR"))
-        doc["animations"]=[anim]
+        clips=[("Walk",*clip)] if isinstance(clip,tuple) and len(clip)==3 else clip
+        doc["animations"]=[]
+        for entry in clips:
+            name,times,translations,rotations=((entry["name"],entry["times"],entry["translations"],
+                                                entry["rotations"]) if isinstance(entry,dict) else entry)
+            times=np.asarray(times,dtype=float)
+            require(times[0]==0 and np.all(np.diff(times)>0),"Bad animation times")
+            clock=attribute(times,"SCALAR",bounds=True)
+            anim=dict(name=name,channels=[],samplers=[])
+            for path,keys,kind in (("translation",translations,"VEC3"),("rotation",rotations,"VEC4")):
+                for bone,values in keys.items():
+                    require(len(values)==len(times),"Mismatched key count")
+                    anim["channels"].append(dict(sampler=len(anim["samplers"]),
+                                                 target=dict(node=1+bones[bone],path=path)))
+                    anim["samplers"].append(dict(input=clock,output=attribute(values,kind),interpolation="LINEAR"))
+            require(anim["channels"],"Empty animation")
+            doc["animations"].append(anim)
+    for key in ("textures","images"):
+        if not doc[key]:
+            del doc[key]
     doc["buffers"]=[dict(byteLength=len(data))]
     return pack(doc,data),(high-low).tolist()
