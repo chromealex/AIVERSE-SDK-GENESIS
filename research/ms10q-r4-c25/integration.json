@@ -1,0 +1,17 @@
+{
+  "roundoff": {
+    "actual_hi": 0.0,
+    "corner_min": 0.00018429171330029971,
+    "covered": false,
+    "decision": "skip",
+    "inside": -3.33066907387547e-17,
+    "reconstructed_hi": -8.673617379884034e-17,
+    "support_lo": -4.1633363423443376e-17
+  },
+  "subcell": {
+    "inside": -0.0078125,
+    "leaves": 10440,
+    "minimum": 0.0078125,
+    "reason": "empty or coincident dual vertices"
+  }
+}
