@@ -1,4 +1,0 @@
-scenario,entry,source_area_cells,water_neighbours,living_entry_mmol,work_after_copy_J,dry,supplied_paths_at_dry,all_ocean_dry,first_zero,supplied_paths_at_zero,local_rewet,living_rewet_mmol,work_rewet_J,water_neighbours_rewet
-base,52,50,2,12,1237,55,0,55,64,0,496,0,1613,1
-iceOff,64,50,2,4,968,102,1,106,106,0,136,0,1683,1
-exchangeOff,56,50,2,4,986,60,0,60,57,5,451,0,1720,1

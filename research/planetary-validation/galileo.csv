@@ -1,2 +1,0 @@
-name,source,kind,n,bias_K,MAE_K,max_abs_K,status
-Jupiter,ASI,shared fit,252,-0.89761904762,1.3507936508,2.85,insufficient

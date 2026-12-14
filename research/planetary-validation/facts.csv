@@ -1,9 +1,0 @@
-name,beam_Wm2,Bond,reference_K,level,version,units,uncertainty,reuse,url
-Mercury,9082.7,0.068,440,nominal mean,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html
-Venus,2601.3,0.77,737,nominal mean,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
-Mars,586.2,0.25,214,nominal mean,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html
-Jupiter,50.26,0.343,165,1 bar,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html
-Saturn,14.82,0.342,134,1 bar,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html
-Uranus,3.69,0.3,76,1 bar,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html
-Neptune,1.508,0.29,72,1 bar,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html
-Pluto,0.873,0.72,,no SDK anchor,NSSDC snapshot 2026-12-13,W/m2 fraction K,rounded no sigma,NASA cite facts,https://nssdc.gsfc.nasa.gov/planetary/factsheet/plutofact.html

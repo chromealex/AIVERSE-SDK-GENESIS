@@ -23,3 +23,13 @@
 - Приёмка Q1 вынесена под `-DGENESIS_MORPH_ACCEPTANCE=ON` без изменения порогов.
   Сейчас она не проходит, как и в handoff R4.2: `morphospace_0/1` падают на
   `arthropod` (`unmatched crossing incidence`), `q1_references_0/1` — 2 из 28.
+
+## Разделение научного трека · 14 декабря 2026
+
+- Из SDK удалены 790 файлов научного трека: `research/` (кроме `morphospace10-*`
+  и `ms10q-*`), `data/`, научные `docs/`, `examples/`, `tests/` и модули `src/`.
+  Методы `earth*`, `chemistry`, `geochemistry`, `elements`, `intelligence`,
+  `planetHistory`, `coevolution` и диагностические убраны из плагина.
+- Ответы оставшихся методов побайтно совпадают с `b16b160` в режимах 0 и 1.
+- Экспорт для репозитория `AIVERSE-GENESIS-research`: git bundle с историей
+  (`git filter-repo` от `b16b160`, 58 коммитов), сборка и `plugin_0/1` зелёные.

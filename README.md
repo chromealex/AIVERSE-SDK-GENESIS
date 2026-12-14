@@ -7,17 +7,15 @@
 
 # AIVERSE GENESIS SDK
 
+Set planet parameters and the world grows its own creatures: populations evolve under gravity, air, light and climate, and GENESIS returns recipes for plants and animals.
+
 **[Morphospace 1.0 · Procedural body plans and rigged GLB export](docs/morphospace-contract.md)**
 
 Stage 1 prototype. Q1 acceptance is incomplete. See the [quality criteria](docs/morphospace-q1.md).
 
-**[Earth benchmarks and chemical elements](docs/earth.md)** · **[Planetary evolution and Earth controls](docs/planet-history.md)**
+[Status](STATUS.md) · [Roadmap](ROADMAP.md)
 
-**[Planet and life evolving together · zero initial O₂](docs/coevolution.md)**
-
-**[Planetary catalog and atmospheric layers](docs/planets.md)** · **[Internal organs and energy costs](docs/physiology.md)**
-
-**[Evolution of body plans](docs/origins.md)** · **[One founding population on six planets](docs/biosphere.md)** · **[Shared-ancestor control](docs/fauna.md)** · **[One planet, a ready set of creatures](docs/world.md)**
+**[Evolution of body plans](docs/origins.md)** · **[One founding population on six planets](docs/biosphere.md)** · **[Shared-ancestor control](docs/fauna.md)** · **[One planet, a ready set of creatures](docs/world.md)** · **[Internal organs and energy costs](docs/physiology.md)**
 
 GENESIS generates textured GLBs and PNG renders. Origins simulates how symmetry, feeding and appendage count vary with the environment. The gallery also includes variations of existing models of plants, animals and clothed adults.
 
@@ -62,4 +60,4 @@ void experiment() {
 
 ## Limits and licensing
 
-Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The 30 source assets are CC0. No SDK code licence has been selected.
+Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The 30 source assets are CC0. No SDK code licence has been selected. The Virtual Earth research track was split out of the SDK and frozen.
