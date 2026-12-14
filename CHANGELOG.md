@@ -21,6 +21,7 @@ First versioned release of the SDK.
 - `biomes` method (schema 1, #25): biomes, food webs, seasons and day/night from the planet ([docs/biomes.md](docs/biomes.md)).
 - `history` method (schema 1, experimental): lines evolve inside every biome, disperse between neighbours, die out and take niches over; droughts, eruptions and glaciations restart evolution; the reply carries the planet's tree of life, a chronicle and a timeline ([docs/history.md](docs/history.md)).
 - `biomes` takes `"evolve":true` (with `seed`, `epochs`, `events`): each biome's animals are its own evolved lines, with a new `line` field. Additive; schema stays 1.
+- `voice` method (schema 1, experimental): calls, alarms, threats, steps and wingbeats of the five animals from body size, anatomy, gravity and the medium; an `audio.json` bank for the AIVERSE synth and WAV export with `genesis_voice` ([docs/voice.md](docs/voice.md)).
 - `symbiosis` method (schema 1, experimental, #32): pollination, mutualisms and parasites of every biome ([docs/symbiosis.md](docs/symbiosis.md)).
 - `depths` method (schema 1, experimental): the sea of every marine biome by depth, with plankton, reefs and vents ([docs/depths.md](docs/depths.md)).
 - `microfauna` method (schema 1, experimental): background swarms of every biome with a C++ particle sampler ([docs/microfauna.md](docs/microfauna.md)).
@@ -33,5 +34,5 @@ First versioned release of the SDK.
 
 ### Schemas at this release
 Stable: `world` 30 (readers of 29 still work), `bodyplan` 2 (readers of 1 still work), `plantplan` 1, `biomes` 1, `ecosystem` `genesis.ecosystem/2`, `gait` 1.
-Experimental: `morphospace` `morphospace/1`, `symbiosis` 1, `depths` 1, `microfauna` 1, `history` 1. Legacy: `simulate` 1, `generate` 1, `anatomy` 2,
+Experimental: `morphospace` `morphospace/1`, `symbiosis` 1, `depths` 1, `microfauna` 1, `voice` 1, `history` 1. Legacy: `simulate` 1, `generate` 1, `anatomy` 2,
 `grow` 3, `biosphere` 4, `fauna` 5, `origins` 6, `physiology` 7.
