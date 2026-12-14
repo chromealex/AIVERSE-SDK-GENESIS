@@ -41,7 +41,7 @@ public:
                 h=settlement::detail::mix(h+std::uint64_t(i));
                 const float x=(float(h&0xffff)/65535.f-.5f)*size.x, y=float((h>>16)&0xffff)/65535.f*size.y, z=(float((h>>32)&0xffff)/65535.f-.5f)*size.z;
                 if (snow) b.box({x,y,z},{.05f,.05f,.05f});
-                else b.box({x,y,z},{.012f,.55f,.012f});
+                else b.box({x,y,z},{.03f,.7f,.03f});
             }
             return b.upload(dev);
         };
@@ -91,10 +91,13 @@ public:
         l=base;
         const float light=float(n.lightPermille)*.001f;
         const float cloud=float(n.cloud)*.001f;
-        l.sunIntensity=base.sunIntensity*light;
+        // Overcast: little direct sun (soft or no shadows), the sky's light carries the scene.
+        l.sunIntensity=base.sunIntensity*light*light;
         const float3 grey{.55f,.57f,.6f};
         const float k=std::clamp(cloud*.75f,0.f,.75f);
-        l.skyColor=base.skyColor*(1-k)+grey*k*.8f;
+        l.skyColor=base.skyColor*(1-k)+grey*k*1.1f;
+        l.groundColor=base.groundColor*(1-k*.5f);
+        l.shadowSoftness=base.shadowSoftness*(1+cloud*6.f);
         l.fogColor=base.fogColor*(1-k)+grey*k;
         // Visibility to fog: 95 % hidden at the visibility distance.
         l.fogDensity=std::max(base.fogDensity,3.f/std::max(float(n.visibilityM),30.f));
@@ -145,7 +148,7 @@ public:
                     const float y=eye.y-12.f-drift+float(layer)*24.f;
                     mat4 m=mat4::translate({eye.x+ox+wx*drift*.1f,y,eye.z+oz+wz*drift*.1f});
                     if (!snow && tilt>.01f) m=m*mat4::rotateY(-std::atan2(wz,wx))*mat4::rotateZ(-tilt*.6f);
-                    r.drawMesh(snow ? snow_ : rain_,m,snow ? float4{.95f,.96f,1,.85f} : float4{.7f,.75f,.85f,.35f},
+                    r.drawMesh(snow ? snow_ : rain_,m,snow ? float4{.95f,.96f,1,.85f} : float4{.78f,.82f,.9f,.55f},
                                render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow,0,snow ? .2f : 0.f);
                     ++st.drops;
                 }
@@ -206,7 +209,8 @@ public:
         }
         // ---- villages
         const auto& folk=realm.people();
-        const float hour=float(std::fmod(t/600.0,1.0));   // a village day of ten minutes for its people
+        // genesis_wild keeps its sun at one place in the sky: the villagers' day stays at noon.
+        const float hour=.5f;
         for (const auto& v:folk.villages()) {
             if (v.abandoned) continue;
             const float vx=float(v.xMm)*.001f, vz=float(v.zMm)*.001f;

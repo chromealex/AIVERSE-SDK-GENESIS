@@ -276,7 +276,11 @@ private:
     wildfire::Air air() const {
         const auto& n=sky_.now();
         wildfire::Air a;
-        a.dryness=n.dryness; a.rainPermille=n.rainPermille; a.windMmS=n.windMmS; a.windTenths=n.windTenths;
+        // Dead grass and leaf litter dry within hours, faster than the soil: a fair spell adds to the
+        // soil's dryness, a cloudy one a little.
+        const I fair=weather::wet(n.sky) ? 0 : n.sky==weather::Sky::clear ? 300 : n.sky==weather::Sky::fog ? 0 : 150;
+        a.dryness=std::clamp<I>(n.dryness+fair*std::clamp<I>(n.temperatureMilliC,0,30000)/20000,0,1000);
+        a.rainPermille=n.rainPermille; a.windMmS=n.windMmS; a.windTenths=n.windTenths;
         if (!cfg_.weather) a.dryness=600;
         return a;
     }

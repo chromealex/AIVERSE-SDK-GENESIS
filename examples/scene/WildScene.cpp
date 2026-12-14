@@ -14,7 +14,9 @@
 //      player for captures; fire: set the land ahead alight and watch, village: walk to the first village),
 //      GENESIS_WILD_REALM=0 no weather, fire or people, GENESIS_WILD_WEATHER=clear|cloudy|fog|rain|storm|snow|blizzard
 //      starts in the next spell of that weather, GENESIS_WILD_MINDS=auto|always|never the planet's people,
-//      GENESIS_SCENE_LATITUDE=tenths of a degree (450) the biome whose climate the weather follows, GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
+//      GENESIS_SCENE_LATITUDE=tenths of a degree (450) the biome whose climate the weather follows,
+//      GENESIS_WILD_YEAR=0..1 the year's phase at the start (0 midwinter, 0.5 midsummer),
+//      GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
 //      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
@@ -216,6 +218,8 @@ struct App {
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
         living::Config cfg=wildConfig(spec,quality::config(prof.sim));
+        // GENESIS_WILD_YEAR=0..1: the year's phase at the start, from midwinter (0.5: midsummer).
+        if (const char* y=std::getenv("GENESIS_WILD_YEAR"); y && *y) cfg.yearStart=float(std::atof(y));
         // The world places thousands of animals on the ground every frame: a 1 m height cache (Wild.h).
         // Terrain tiles sample the exact ground (their vertices sit on whole metres either way).
         const bool exact=envInt("GENESIS_WILD_EXACT_GROUND",0)!=0;
@@ -270,8 +274,11 @@ struct App {
         const auto climate=b>=0 ? weather::climate(at,b) : weather::climate(spec.environment);
         const char* m=std::getenv("GENESIS_WILD_MINDS");
         const auto minds=sapience::minds(m && *m ? m : "auto");
-        const auto mind=settlement::awaken(spec.plans,spec.environment,0x50454f50ULL,minds);
+        // The people start as settlers (huts around a hearth) where the land allows it.
+        const auto mind=settlement::awaken(spec.plans,spec.environment,0x50454f50ULL,minds,sapience::Stage::settler);
         realm::Config cfg;
+        cfg.folk.startPeople=40;
+        cfg.villageSearchMm=300000;
         cfg.coverPermille=spec.trees ? 1000 : 500;
         realm=std::make_unique<realm::Realm>(*wild,climate,mind,spec.environment,cfg,0x5245414cULL);
         if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && *wx)
@@ -415,6 +422,11 @@ struct App {
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",4)); cam.pitch=.25f; cam.yaw+=.15f*dt;
             return;
         }
+        if (script=="village" && realm && !realm->people().villages().empty()) {   // look at the village, not the player
+            const auto& v=realm->people().villages().front();
+            const float x=float(v.xMm)*.001f, z=float(v.zMm)*.001f;
+            cam.target={x,wild->height(x,z)+2.f,z};
+        }
         const float3 eye=cam.eye();
         if (eye.y<wild->height(eye.x,eye.z)+1.f) cam.pitch=std::min(cam.pitch+1.5f*dt,1.5f);
     }
@@ -448,11 +460,15 @@ struct App {
         } else if (script=="village" && realm && !realm->people().villages().empty()) {
             // Walk to the first village and look around it.
             const auto& v=realm->people().villages().front();
-            const float tx=float(v.xMm)*.001f-player.x, tz=float(v.zMm)*.001f-player.z;
+            float tx=float(v.xMm)*.001f-player.x, tz=float(v.zMm)*.001f-player.z;
+            if (std::hypot(tx,tz)>70) {   // a capture starts at the edge of the village
+                const float l=std::hypot(tx,tz);
+                player.x+=tx*(1-60/l); player.z+=tz*(1-60/l);
+                tx=float(v.xMm)*.001f-player.x; tz=float(v.zMm)*.001f-player.z;
+            }
             const float d=std::hypot(tx,tz);
             vx=tx; vz=tz; speed=d>25 ? 6.f : 0.f;
-            if (d<=25) { cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",40)); cam.pitch=.5f; cam.yaw+=.08f*dt; }
-            else { cam.distance=30; cam.pitch=.4f; cam.yaw=facing+3.14159f+.4f; }
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",38)); cam.pitch=.45f; cam.yaw+=.1f*dt;
         } else if (script=="approach") {
             float best=1e9f; float3 to{0,0,0};
             for (const auto& a:wild->agents()) {

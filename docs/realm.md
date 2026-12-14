@@ -79,9 +79,11 @@ rain; a downpour puts cells out. A cell burns 7 to 24 s by fuel, then stays scor
 Earth game year and does not burn again until the scorch fades. Cells farther than 700 m from the
 first player burn out, at most 4000 burn at once.
 
-Measured: on flat full fuel, bone dry, an 8 m/s wind drives the front 280 m downwind in 90 s and
-none upwind (about 3 m/s); still air on a 1:3 slope runs 240 m uphill and 50 m down in 120 s; rain
-puts it out.
+Measured: on flat full fuel, bone dry, an 8 m/s wind drives the front 440 m downwind in 90 s and
+80 m upwind (about 5 m/s, a fast grass fire); still air on a 1:3 slope runs 440 m uphill and 110 m
+down in 120 s; rain puts it out. On moist autumn ground (soil dryness 0.3, cool, cloudy) a set fire
+only smoulders; litter dries faster than the soil, so a fair, warm spell adds up to 0.3 to the
+dryness the fire sees.
 
 What fire does in the realm: every burnt cell takes its share of the ecology cell's plants (and a
 quarter of that of its grazers), so the herds, the predators and the drawn forest follow the burn
@@ -156,11 +158,11 @@ the biome at `GENESIS_SCENE_LATITUDE` (45 N); cloud, wind and haze go into PRISM
 sunlight, ambient and fog follow the cloud, the visibility and eruption ash; rain and snow fall
 around the camera, strikes flash; flames and smoke rise from burning cells, scorch darkens burnt
 ground, the forest thins with the ecology; the sea rises by the flood. Villages are drawn from their
-structures (cone, dome or windbreak huts by the people's shelter, hearth fire, fields, granary,
+structures (the people start as settlers: cone, dome or windbreak huts by the people's shelter, hearth fire, fields, granary,
 pen, totem, palisade) and their villagers as the humanoid figure near the camera and capsules
 farther away. Keys: G set fire 6 m ahead, H plant 30 m around, J give a gift, T print the weather,
 the villages and the chronicle. `GENESIS_WILD_WEATHER=storm` starts in the next storm,
-`GENESIS_WILD_SCRIPT=fire` sets the land ahead alight and watches, `GENESIS_WILD_SCRIPT=village`
+`GENESIS_WILD_SCRIPT=fire` sets the land ahead alight and watches, `GENESIS_WILD_YEAR=0.55` starts in summer, `GENESIS_WILD_SCRIPT=village`
 walks to the first village (`examples/scene/RealmDraw.h`).
 
 ## Model limitations

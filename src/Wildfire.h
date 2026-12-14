@@ -41,7 +41,7 @@ struct Config {
     I scorchMs=1800000;        // a burnt cell's scorch fades over this (half an Earth game year)
     I reachMm=700000;          // cells farther than this from the focus burn out
     I maxBurning=4000;
-    I spreadPermille=15;       // chance per step to a full-fuel neighbour on dry, still, flat ground (about 0.3 m/s; 8 m/s downwind: about 2 m/s)
+    I spreadPermille=25;       // chance per step to a full-fuel neighbour on dry, still, flat ground (about 0.5 m/s; 8 m/s downwind: about 4 m/s)
 };
 
 // The conditions of a fire step (from the weather).
