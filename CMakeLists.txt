@@ -282,6 +282,10 @@ set_tests_properties(coat_parity PROPERTIES DEPENDS "coat_0;coat_1")
 add_executable(morph_loft tests/MorphLoft.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_loft PRIVATE src examples/scene ${AIVERSE_ROOT})
 add_test(NAME morph_loft COMMAND morph_loft "${CMAKE_SOURCE_DIR}/morphospace/references")
+# Faces on one skin and grown coats (src/MorphFace.h, src/MorphFur.h): blendshapes, mouth bag, fur shells, feather cards.
+add_executable(morph_face tests/MorphFace.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph_face PRIVATE src examples/scene ${AIVERSE_ROOT})
+add_test(NAME morph_face COMMAND morph_face "${CMAKE_SOURCE_DIR}/morphospace/references")
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)

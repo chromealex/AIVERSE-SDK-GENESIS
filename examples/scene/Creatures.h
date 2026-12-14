@@ -152,6 +152,8 @@ private:
                                           "--start",std::to_string(start)};
             if (!b.walk) args.push_back("--no-walk");
             if (b.loft) args.push_back("--loft");
+            args.push_back("--faces");                  // blendshape faces in Fear / Threat / Curious
+            if (sceneFur()) args.push_back("--fur");    // fur shells / feather cards (opt-in)
             if (!b.coat.empty()) {
                 const auto coat=dir_/(b.key+".coat.json");
                 std::ofstream(coat)<<b.coat;
@@ -364,6 +366,7 @@ inline void drawPosed(render::Renderer3D& r,const BakedBody& b,const render::mat
     render::ModelDraw d;
     d.model=&m;
     d.nodeWorld=&scratch;
+    d.pose=&pose;   // blendshape weights of the face clips
     d.world=root*mat4::scale({look.scale,look.scale,look.scale})*mat4::rotateY(1.5707963f)*
             mat4::translate({-b.centreX,y,-b.centreZ});
     d.tint={look.tint[0]*extraTint.x,look.tint[1]*extraTint.y,look.tint[2]*extraTint.z,extraTint.w};

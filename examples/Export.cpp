@@ -108,6 +108,14 @@ int asset(int argc, char** argv) {
         else if (a == "--tubes") o.tubes = true;
         else if (a == "--loft") o.loft = true;
         else if (a == "--manoeuvres") o.manoeuvres = true;
+        else if (a == "--faces") o.faces = true, o.live = true;   // blendshape face + emotion clips
+        else if (a == "--fur") o.fur = true;                     // needs --coat
+        else if (a == "--coat" && i + 1 < argc) {
+            mo::Json doc;
+            std::string error;
+            if (!aiverse::plugins::json::parse(slurp(argv[++i]), doc, &error)) throw std::runtime_error("coat JSON: " + error);
+            o.coat = mo::parseCoat(doc);
+        }
         else if (a == "--static") o.skinned = false;
         else if (a == "--usdz") usdz = true;
         else if (a == "--usda") usda = true;
@@ -157,18 +165,21 @@ int asset(int argc, char** argv) {
     return 0;
 }
 
-// genesis_export player <out.glb> [--height M] [--build B]: the humanoid player figure of the scenes.
+// genesis_export player <out.glb> [--height M] [--build B] [--hair]: the humanoid player figure of the scenes.
 int player(int argc, char** argv) {
-    if (argc < 3) throw std::runtime_error("usage: genesis_export player <out.glb> [--height M] [--build B]");
+    if (argc < 3) throw std::runtime_error("usage: genesis_export player <out.glb> [--height M] [--build B] [--hair]");
     const fs::path out = argv[2];
     mo::HumanoidLook look;
+    bool hair = false;
     for (int i = 3; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--height" && i + 1 < argc) look.height = std::stod(argv[++i]);
         else if (a == "--build" && i + 1 < argc) look.build = std::stod(argv[++i]);
+        else if (a == "--hair") hair = true;
         else throw std::runtime_error("unknown option " + a);
     }
     bake::Options o;
+    o.fur = hair;   // hair shells on the hair cap and brows
     o.name = ident(out.stem().string());
     o.extras["generator"] = "genesis_export";
     o.extras["kind"] = "player";

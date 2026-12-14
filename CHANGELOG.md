@@ -36,6 +36,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Lockstep multiplayer of the living world from player inputs (`src/Sync.h`, #67) with deterministic maths for every OS (`src/DetMath.h`) ([docs/multiplayer.md](docs/multiplayer.md)).
 
 ### Added: bodies, export and scenes
+- Faces on one skin and grown coats (`src/MorphFace.h`, `src/MorphFur.h`): blendshapes for the player (16: jaw, smiles, frowns, brows, eyes, sneer, pucker) and any animal head (jaw, snarl, sniff, eyes), a cut mouth with a dark bag, face weights in Talk / Smile / Frown / Surprise and Fear / Threat / Curious; fur shells and feather cards from the coat with LODs; flags `--faces --fur`, `genesis_export player --hair`; sparse morph targets in the GLB; CTest `morph_face` ([docs/morph-runtime.md](docs/morph-runtime.md)).
 - `genesis_export` tool (#48): species and whole worlds as GLB for Blender, Unity and Unreal, with named bones and materials, origin on the ground, clips and a manifest; plants as static meshes; USD/USDZ with `--usdz` (#56) ([docs/export.md](docs/export.md)).
 - Coats on exported bodies (#58): `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
 - Birds and the player as real meshes: lofted bodies (`src/MorphLoft.h`) and a humanoid figure (`src/MorphHumanoid.h`) (#63).
