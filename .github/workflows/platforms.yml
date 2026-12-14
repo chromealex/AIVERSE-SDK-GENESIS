@@ -87,7 +87,8 @@ jobs:
           -DPython3_EXECUTABLE="$(command -v python)"
 
       - name: Build
-        run: cmake --build "$BUILD_ROOT" --parallel
+        # -k 0: report every compile error of a platform in one run
+        run: cmake --build "$BUILD_ROOT" --parallel -- -k 0
 
       - name: CTest
         run: ctest --test-dir "$BUILD_ROOT" --parallel 4 --output-on-failure --timeout 1200

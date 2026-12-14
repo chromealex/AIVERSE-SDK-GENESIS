@@ -26,10 +26,10 @@ plugins::Result invoke(const std::string& args,bool expected=true) {
     return result;
 }
 V reply(const std::string& args) { return plugins::json::parseOr(invoke(args).data); }
-std::string log;
+std::string transcript;
 V logged(const std::string& args) {
     const auto text=invoke(args).data;
-    log+=args+"\n"+text+"\n";
+    transcript+=args+"\n"+text+"\n";
     return plugins::json::parseOr(text);
 }
 const V& mind(const V& r) { return r["mind"]; }
@@ -124,7 +124,7 @@ int main(int argc,char** argv) {
         earth();
         switches();
         planets();
-        if (argc>1) std::ofstream(argv[1])<<log;
+        if (argc>1) std::ofstream(argv[1])<<transcript;
         std::cout<<"sapience: ok\n";
         return 0;
     } catch (const std::exception& e) {
