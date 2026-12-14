@@ -82,7 +82,7 @@ def clips(reply):
 def summary(reply):
     """Everything but the keys, for GLB extras."""
     keep = ("pattern", "legCount", "cycleUs", "strideUm", "speedUmPerSecond", "froudePermille",
-            "dutyPermille", "legs", "checks")
+            "dutyPermille", "reachLimited", "legs", "checks")
     info = {key: reply[key] for key in keep if key in reply}
     info["clips"] = [dict(name=c["name"], keys=len(c["timesUs"]), durationUs=c["timesUs"][-1])
                      for c in reply["clips"]]
