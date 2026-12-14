@@ -710,6 +710,16 @@ void owners(const Spec& s,const std::vector<eco::Genome>& L) {
     CHECK(events(living::EventKind::mounted)==2 && w.riding(0)==mount0.id && w.riding(1)==mount1.id);
     CHECK(w.rideSpeed(0)>0 && w.rideSpeed(1)>0);
     for (auto& c:w.companions()) if (c.id==mount1.id) CHECK(c.rider==1 && std::hypot(c.x-w.player(1).x,c.z-w.player(1).z)<.01f);
+    // A snapshot with riders, owners and stock restores into a fresh world and steps the same.
+    {
+        World b(cfg,noPredators(wildSpecies(s,L)),wildGround(s),23);
+        const auto bytes=w.snapshot();
+        CHECK(b.restore(bytes) && b.digest()==w.digest() && b.snapshot()==bytes);
+        CHECK(b.riding(1)==mount1.id && b.companions().size()==w.companions().size() && b.stock().animals().size()==w.stock().animals().size());
+        for (int i=0;i<120;++i) { w.step(); b.step(); }
+        CHECK(b.digest()==w.digest());
+        CHECK(!b.restore(snap::Bytes(bytes.begin(),bytes.begin()+std::ptrdiff_t(bytes.size()/3))));
+    }
     // Player 1 leaves: its animals pass to player 0, its mount is free.
     w.setPlayers(1);
     CHECK(ownerOf(mount1.id)==0 && ownerOf(m.id)==0 && w.riding(0)==mount0.id);

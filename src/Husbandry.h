@@ -250,6 +250,12 @@ public:
         return r;
     }
 
+    // Snapshot fields (Snapshot.h): births and animals; the seed comes from the world.
+    template<class A> void io(A& a) {
+        a(births_);
+        a.list(animals_,[](A& a,Animal& k) { a(k.id); a(k.species); a(k.genes); a(k.temper); a(k.female); a(k.generation); a(k.mother); a(k.father); });
+    }
+
 private:
     std::uint64_t seed_=1;
     std::uint64_t births_=0;

@@ -17,8 +17,10 @@
 //              and any number of times; advance() steps the world once all peers' inputs for
 //              the next tick are in, in peer order. Every `hashEvery` ticks it emits the world
 //              digest; a peer's digest that differs from ours is a desync, reported with the
-//              first diverging tick. The input log replays the world for a late joiner.
-//   Sim        what Lockstep drives: apply(peer, Input), step(), digest(). LivingSim adapts
+//              first diverging tick. A late joiner restores a snapshot (join()) or replays
+//              the input log from tick 0 (replay(), resume()).
+//   Sim        what Lockstep drives: apply(peer, Input), step(), digest(), and for snapshots
+//              snapshot(), restore(Bytes). LivingSim adapts
 //              living::World (Living.h): every peer is one player of the world (a spectator
 //              sends active=false). Commands act near the peer's own player; companions belong
 //              to the peer that tamed, adopted or bred them, and each peer rides its own.
@@ -27,7 +29,10 @@
 //
 // Model limitations, explicit on purpose:
 // - Lockstep, not rollback: a tick waits for the slowest peer's input; the input delay hides
-//   latency up to delay*33 ms. No prediction, no rollback, no snapshots (late join replays).
+//   latency up to delay*33 ms. No prediction, no rollback.
+// - A snapshot holds the world and the inputs the sender has for later ticks; the joiner must
+//   also get every input still in flight to the sender (join when the network is quiet, or
+//   have peers resend). Snapshots are for the same build only, like the session itself.
 // - Same results need the same build: protocol and version are in the ticket. Cross-platform
 //   equality is checked in CI (tests/platform_checksums.py), not proven.
 // - No authentication or cheating checks: any peer can send any input for its own slot.
@@ -208,6 +213,8 @@ struct LivingSim {
     }
     void step() { world.step(); }
     std::uint64_t digest() const { return world.digest(); }
+    Bytes snapshot() const { return world.snapshot(); }
+    bool restore(const Bytes& b) { return world.restore(b); }
 };
 
 // ---------------------------------------------------------------- lockstep
@@ -247,7 +254,8 @@ public:
         if (!m || m->peer>=peers_) return false;
         if (m->kind==Kind::input) {
             if (m->tick<tick_) {   // already stepped: only a repeat of what we used is fine
-                const auto& used=log_[std::size_t(m->tick)];
+                if (m->tick<base_) return true;   // before our snapshot: nothing to compare with
+                const auto& used=log_[std::size_t(m->tick-base_)];
                 const auto it=used.find(m->peer);
                 return it!=used.end() && it->second==m->input;
             }
@@ -286,8 +294,55 @@ public:
     }
 
     const std::optional<Desync>& desync() const { return desync_; }
-    // Inputs of every stepped tick, peer by peer: a late joiner replays them (replay()).
+    // Inputs of every stepped tick from base(), peer by peer: a late joiner replays them
+    // (replay(), from tick 0 only).
     const std::vector<std::map<std::uint32_t,Input>>& log() const { return log_; }
+    std::int64_t base() const { return base_; }
+
+    // Late join without replay: our world at the current tick, its digest and the inputs we
+    // hold for later ticks. Take it between advance() calls.
+    template<class Sim> Bytes snapshot(const Sim& sim) const {
+        detail::Writer w;
+        w.u32(kSnapshotMagic); w.u32(kProtocol); w.u64(std::uint64_t(tick_)); w.u64(sim.digest());
+        const Bytes world=sim.snapshot();
+        w.u64(world.size()); w.out.insert(w.out.end(),world.begin(),world.end());
+        w.u32(std::uint32_t(inputs_.size()));
+        for (const auto& [t,slot]:inputs_) {
+            w.u64(std::uint64_t(t)); w.u32(std::uint32_t(slot.size()));
+            for (const auto& [p,in]:slot) { w.u32(p); in.write(w); }
+        }
+        return w.out;
+    }
+    // Restore a snapshot into a world built from the same ticket and continue in lockstep from
+    // its tick. False (and nothing usable) on malformed bytes or a world that restores to a
+    // different digest.
+    template<class Sim> bool join(Sim& sim,const Bytes& b) {
+        detail::Reader r{b};
+        if (r.u32()!=kSnapshotMagic || r.u32()!=kProtocol) return false;
+        const auto t=std::int64_t(r.u64());
+        const auto digest=r.u64();
+        const auto n=r.u64();
+        if (!r.ok || t<0 || n>b.size()-r.at) return false;
+        const Bytes world(b.begin()+std::ptrdiff_t(r.at),b.begin()+std::ptrdiff_t(r.at+n));
+        r.at+=std::size_t(n);
+        std::map<std::int64_t,std::map<std::uint32_t,Input>> pending;
+        const auto ticks=r.u32();
+        for (std::uint32_t i=0;i<ticks && r.ok;++i) {
+            const auto tt=std::int64_t(r.u64());
+            const auto k=r.u32();
+            if (k>peers_ || tt<t) return false;
+            auto& slot=pending[tt];
+            for (std::uint32_t j=0;j<k && r.ok;++j) { const auto p=r.u32(); auto in=Input::read(r); if (p>=peers_) return false; slot[p]=std::move(in); }
+        }
+        if (!r.ok || r.at!=b.size()) return false;
+        if (!sim.restore(world) || sim.digest()!=digest) return false;
+        log_.clear(); base_=t; tick_=t;
+        inputs_=std::move(pending);
+        local_.clear(); remote_.clear(); desync_.reset();
+        next_=tick_;
+        for (const auto& [tt,slot]:inputs_) if (slot.count(self_)) next_=std::max(next_,tt+1);
+        return true;
+    }
 
     // Catch a fresh simulation up to the session by replaying a log from tick 0.
     template<class Sim> static void replay(Sim& sim,const std::vector<std::map<std::uint32_t,Input>>& log) {
@@ -297,7 +352,7 @@ public:
     // A late joiner: take over a log (replay() it first), then continue in lockstep.
     void resume(const std::vector<std::map<std::uint32_t,Input>>& log,
                 const std::map<std::int64_t,std::map<std::uint32_t,Input>>& pending) {
-        log_=log; tick_=std::int64_t(log.size());
+        log_=log; base_=0; tick_=std::int64_t(log.size());
         inputs_.clear();
         for (const auto& [t,slot]:pending) if (t>=tick_) inputs_[t]=slot;
         next_=tick_;
@@ -319,7 +374,8 @@ private:
 
     std::uint32_t peers_, self_;
     int delay_, hashEvery_;
-    std::int64_t tick_=0, next_=0;
+    static constexpr std::uint32_t kSnapshotMagic=0x504e5347;   // "GSNP"
+    std::int64_t tick_=0, next_=0, base_=0;
     std::map<std::int64_t,std::map<std::uint32_t,Input>> inputs_;
     std::map<std::int64_t,std::uint64_t> local_;
     std::map<std::int64_t,std::map<std::uint32_t,std::uint64_t>> remote_;
