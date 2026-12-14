@@ -425,7 +425,7 @@ struct App {
         quality::apply(look,v);
         wild->collect(v,visible);
         if (bakery) painter.adopt(d,*bakery);
-        const auto painted=painter.draw(renderer,visible,wild->species());
+        const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
         const I trees=land.draw(renderer,player.x,player.z,look.treeM,eye,vp.m);
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
         if (figure.ready()) {
@@ -476,6 +476,7 @@ struct App {
                 painter.residencyStats().waiting,painter.residencyStats().loads,painter.residencyStats().evictions,
                 (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player().health,wild->companions().size());
+            if (painter.animator().count) std::printf("clips: %s\n",painter.animator().summary().c_str());
             if (gpuStats) {
                 std::printf("frame %d gpu: %.2f ms/command buffer (max %.2f, %d samples), timeline %.2f ms/frame | gpu passes ms: %s | cpu sections ms: %s\n",frames,
                     gpuMs/std::max(gpuFrames,1),gpuMax,gpuFrames,passSpanMs/std::max(passFrames,1),passTimeline ? top(gpuPass,passFrames,8).c_str() : "n/a",
@@ -557,6 +558,7 @@ struct App {
         cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=2500; cam.maxDistance=600; cam.minDistance=2;
         densityPermille=envInt("GENESIS_WILD_DENSITY",int(prof.sim.densityPermille));
         statsEvery=envInt("GENESIS_WILD_STATS",60);
+        painter.animator().count=envInt("GENESIS_ANIM_LOG",0)!=0;   // print the clips drawn with each stats line
         quitAfter=envInt("GENESIS_WILD_QUIT_AFTER",0);
         if (const char* s=std::getenv("GENESIS_WILD_SCRIPT")) script=s;
         spectator=envInt("GENESIS_WILD_SPECTATOR",0)!=0;
