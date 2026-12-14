@@ -58,7 +58,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp BodyPlan.h PlantPlan.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -96,6 +96,11 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(scene${mode} PRIVATE examples/scene)
   target_link_libraries(scene${mode} PRIVATE genesis_package${mode})
   add_test(NAME scene_${mode} COMMAND scene${mode} "${CMAKE_BINARY_DIR}/scene-behavior-${mode}.txt")
+  # Game-scale living world (src/Living.h): streaming, tiers, player reactions, LOD, budget.
+  add_executable(living${mode} tests/Living.cpp)
+  target_include_directories(living${mode} PRIVATE examples/scene)
+  target_link_libraries(living${mode} PRIVATE genesis_package${mode})
+  add_test(NAME living_${mode} COMMAND living${mode} "${CMAKE_BINARY_DIR}/living-species-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
 endforeach()
 
@@ -103,6 +108,9 @@ endforeach()
 add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
+add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
+set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.
