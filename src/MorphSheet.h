@@ -603,6 +603,10 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
     PartMesh s;
     s.positions = std::move(mesh.positions);
     s.faces = std::move(mesh.faces);
+    // Without thin organs this is the plain contoured body: relax its folded
+    // corners like meshBody does (the UV stage rejects them). The join cut and
+    // the edge flips stay off here: both add creases the smoothness check counts.
+    if (!sm.report.sheets) detail::repairFolds(body, s.positions, s.faces);
     labelSurface(plan, body, s);
     return s;
 }
