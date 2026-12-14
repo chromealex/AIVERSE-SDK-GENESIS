@@ -365,6 +365,37 @@ int main() try {
                          R"({"generations":-1})",R"({"generations":513})"})
             invoke("fauna",bad,false);
     }
+    {
+        auto runWorld=[&](const std::string& args) {
+            return plugins::json::parseOr(invoke("world",args).data);
+        };
+        for (auto key : {"earth","superEarth","ocean","redStar","locked","alteredAir"}) {
+            const auto args=std::string("{\"preset\":\"")+key+"\"}";
+            auto world=runWorld(args);
+            auto flora=plugins::json::parseOr(invoke("biosphere",args).data);
+            auto fauna=plugins::json::parseOr(invoke("fauna",args).data);
+            const bool archived=std::string(key)=="locked";
+            CHECK(world["schema"].i64()==26 && world["experiment"].str()=="world");
+            CHECK(world["preset"].str()==key && world["requestedGeneration"].i64()==192);
+            CHECK(world["status"].str()==(archived?"plants-only":"living"));
+            CHECK(world["community"]["alive"].i64()==flora["biosphere"]["alive"].i64());
+            const auto& set=world["creatures"].arr;
+            CHECK(set.size()==2 && set[0]["role"].str()=="producer" && set[1]["role"].str()=="grazer");
+            CHECK(plugins::json::dump(set[0]["recipe"])==plugins::json::dump(flora));
+            CHECK(plugins::json::dump(set[1]["recipe"])==plugins::json::dump(fauna));
+            CHECK(set[1]["status"].str()==fauna["status"].str());
+            CHECK(set[1]["count"].i64()==fauna["habitat"]["grazerCount"].i64());
+        }
+        auto custom=runWorld(R"({"preset":"ocean","gravityMilliG":1400,"generations":96})");
+        CHECK(custom["planet"]["gravityMilliG"].i64()==1400 && custom["requestedGeneration"].i64()==96);
+        CHECK(custom["creatures"].arr.back()["recipe"]["habitat"]["gravityMilliG"].i64()==1400);
+        auto barren=runWorld(R"({"rainMm":0})");
+        CHECK(barren["status"].str()!="living");
+        CHECK(barren["creatures"].arr.size()==(barren["community"]["alive"].i64()>0 ? 2u : 1u));
+        for (auto bad : {R"({"lineage":"tree"})",R"({"diet":"grazer"})",R"({"preset":"invalid"})",
+                         R"({"generations":-1})",R"({"generations":513})",R"({"organs":1})"})
+            invoke("world",bad,false);
+    }
     std::cout << "GENESIS bridge, selection and geometry OK\n";
 } catch (const std::exception& e) {
     std::cerr << "Failed: " << e.what() << '\n';

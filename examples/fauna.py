@@ -83,6 +83,11 @@ def body(mesh,traits):
 def develop(bridge,planet,seed=17,allow_history=False):
     request=json.dumps(planet,allow_nan=False,separators=(",",":"))
     recipe=json.loads(subprocess.check_output([Path(bridge).resolve(),request,"--fauna"]))
+    return build(recipe,planet,seed,allow_history)
+
+
+def build(recipe,planet,seed=17,allow_history=False):
+    """Bake a grazer from a fauna recipe, also the grazer entry of a world reply."""
     require(recipe["schema"]==5 and recipe["lineage"]=="grazer","Expected GENESIS fauna schema 5")
     require(recipe["bodyPlan"]=="deer" and recipe["experiment"]=="shared-ancestor",
             "This generator only supports the shared deer body plan")

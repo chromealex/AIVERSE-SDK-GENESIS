@@ -8,7 +8,7 @@ int main(int argc, char** argv) {
     if (argc==3) {
         const std::string flag=argv[2];
         if (flag!="--anatomy" && flag!="--grow" && flag!="--biosphere" &&
-            flag!="--fauna" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution" &&
+            flag!="--fauna" && flag!="--world" && flag!="--origins" && flag!="--physiology" && flag!="--coevolution" &&
             flag!="--intelligence" && flag!="--elements" && flag!="--chemistry" && flag!="--geochemistry" && flag!="--planet-history" && flag!="--earth-history" && flag!="--earth-system" && flag!="--earth-circulation" && flag!="--earth-transitions" && flag!="--earth-complexity" && flag!="--earth-carbon" && flag!="--earth-origins" && flag!="--earth-prebiotic" && flag!="--earth-processes" && flag!="--earth-ocean" && flag!="--earth-coupled" &&
             flag!="--ocean-alkalinity" && flag!="--earth-ocean-balance" &&
             flag!="--sea-ice-brine" && flag!="--open-water-co2" && flag!="--cold-alkalinity" && flag!="--earth-cold-ocean" &&

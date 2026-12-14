@@ -72,7 +72,11 @@ def form_for(state):
 def develop(bridge,planet,seed,cache):
     require(isinstance(planet,dict) and 0<=seed<=2**32-1,"Expected a planet and a 32-bit seed")
     raw=subprocess.check_output([bridge.resolve(),json.dumps(planet),"--biosphere"])
-    recipe=json.loads(raw)
+    return build(json.loads(raw),planet,seed,cache)
+
+
+def build(recipe,planet,seed,cache):
+    """Bake a tree from a biosphere recipe, also the producer entry of a world reply."""
     require(recipe["schema"]==4 and recipe["lineage"]=="tree","Wrong plugin version")
     form=form_for(recipe["biosphere"])
     recipe.update(input=planet,seed=seed,form=asdict(form))
