@@ -15,6 +15,8 @@
 #include "MorphUsd.h"
 #include "MorphLabel.h"
 #include "MorphUv.h"
+#include "MorphCoat.h"
+#include <optional>
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -44,6 +46,7 @@ struct Options {
     std::string name;         // non-empty: named nodes, bones, materials; origin on the ground
     mo::glbd::J extras;       // scene extras of the GLB
     bool usd=false;           // also build the USD layer and textures (needs name)
+    std::optional<mo::CoatLook> coat;   // the `coat` reply: painted pattern and cover tiles
 };
 
 struct Result {
@@ -214,9 +217,10 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         r.repaired=unfold(surface);
     }
     if (r.repaired<0) mo::fail("folded faces remain after relaxing");
+    if (o.coat) mo::paintCoat(plan,surface,*o.coat,o.seed);
     surface=mo::unwrap(surface);
     mo::Skin skin=mo::bindSkin(plan,surface);
-    mo::Materials pbr=mo::buildMaterials(plan,surface,o.seed);
+    mo::Materials pbr=o.coat ? mo::buildCoatMaterials(plan,surface,o.seed,*o.coat) : mo::buildMaterials(plan,surface,o.seed);
     std::vector<mo::AnimClip> clips;
     std::vector<int> walking;
     if (o.walk && o.skinned)
