@@ -1,7 +1,7 @@
 """Stage 1. Pure swept axes from a detached trait snapshot, metres, Y up."""
-from math import atan2, cos, exp, pi, sin, sqrt, tau
+from math import asin, atan2, cos, exp, floor, pi, sin, sqrt, tau
 
-from . import traits
+from . import sections, traits
 
 
 def _move(point, direction, length):
@@ -47,7 +47,8 @@ def _inset(reach, child):
 # Children must not cover the parent's own section rays (+-X, +-up), which the
 # Q1 detail check samples at every half station. Keep their roots this far away.
 def _clear(angle, child, reach):
-    margin = min(1.2, 2.2*child/reach)
+    # At most halfway to the next ray: a wider margin lands next to that one.
+    margin = min(pi/4, 2.2*child/reach)
     k = round(angle/(pi/2))
     off = angle - k*(pi/2)
     if abs(off) >= margin:
@@ -133,7 +134,9 @@ class _Plan:
                 points = [root]
                 for k in range(4):
                     t = k/3
-                    pitch = t*v["tilt"] + .8*(v["tilt"]/2+lift)*sin(pi*t)
+                    # Leaves along the body axis (tilt): starting level kinked
+                    # tilted (upright, hanging) bodies at the neck root.
+                    pitch = v["tilt"] + .8*lift*sin(pi*t)
                     points.append(_move(points[-1], _direction(0, pitch), length/4))
             else:
                 axis = _direction(0, v["tilt"])
@@ -171,6 +174,8 @@ class _Plan:
             k = sqrt(normal[0]*normal[0] + normal[1]*normal[1] + normal[2]*normal[2])
             normal = [x/k for x in normal]
             surface = _move(center, unit, reach)
+            # The root sits .2 size deeper: Q1 measures a short sensor from
+            # its root loop on the head to the tip of its end dome.
             points = [_move(surface, normal, _inset(reach, size)-reach), _move(surface, normal, 1.5*size)]
             self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
@@ -190,6 +195,19 @@ class _Plan:
                 u = max(0., min(1., u+(i-(count-1)/2)*a["spacing"]))
             parent = head if a["kind"] in ("beak", "antenna") else body
             u = self.clear_ends(parent, u, max(a["width"], a["depth"])/2)
+            # Upright bodies (bipeds): legs hang from the lower half, arms from
+            # the upper half, both crowd the narrow torso (owner decision 14 Dec).
+            upright = a["kind"] == "limb" and parent is body and abs(self.forward[1]) > .7
+            hip = upright and u < .5
+            if hip:
+                # Hip roots 1.5 radii above the free lower end: a root nearer
+                # the end wraps its join loop round the end dome.
+                pts = parent["points"]
+                length = 0.
+                for p, q in zip(pts, pts[1:]):
+                    dx, dy, dz = q[0]-p[0], q[1]-p[1], q[2]-p[2]
+                    length += sqrt(dx*dx + dy*dy + dz*dz)
+                u = max(u, min(.5, 1.5*max(a["width"], a["depth"])/2/length))
             center, (w, h) = _sample(parent, u)
             normal = None
             yaw = a["yaw"] + (tau*i/count if ring else 0)
@@ -217,6 +235,16 @@ class _Plan:
                         # bunched together (their fillets fuse the labels).
                         normal = _normal(w, h, cos(angle), sin(angle), self.up)
                 cap = None
+                if paired and hip:
+                    # The leg root narrows to half the room between the body's
+                    # side and front rays at 45 degrees, so neither is covered.
+                    room = .5*reach*sin(pi/4)
+                    if child > room:
+                        cap = room
+                        root = center.copy()
+                        out = _inset(reach, cap)
+                        root[0] += sign*cos(angle)*out
+                        root = _move(root, self.up, sin(angle)*out)
                 if ring and count > 1:
                     # Neighbours in a ring must not touch at the root.
                     gap = pi*min(w, h)/count/1.1
@@ -240,7 +268,8 @@ class _Plan:
                     # (yaw only phases the ring): a world yaw on a tilted body
                     # swirls every tentacle into its neighbour.
                     heading = atan2(normal[0], normal[2])
-                self.chain(parent, root, heading, a, cap, normal)
+                self.chain(parent, root, heading, a, cap, normal,
+                           "hip" if paired and hip else "shoulder" if paired and upright else None)
 
     def clear_ends(self, parent, u, child):
         """Keep a root clear of the parent's end-to-end children (necks,
@@ -259,6 +288,34 @@ class _Plan:
             elif part["points"][0] == pts[0]:
                 u = max(u, (child + r)/length)
         return max(0., min(1., u))
+
+    def digits(self, part, end, radius, length, a):
+        """Digits root around the end station, inside one quadrant between its
+        Q1 section rays (a root on the end point or on a ray hides the limb's
+        own section), in the order of their fan so they do not cross."""
+        n = a["digits"]
+        u, v, t = sections.frames(part)[-1]
+        outs = [_direction(1.7*((i-(n-1)/2)/max(1, n-1)), -.1) for i in range(n)]
+        cu = [o[0]*u[0] + o[1]*u[1] + o[2]*u[2] for o in outs]
+        cv = [o[0]*v[0] + o[1]*v[1] + o[2]*v[2] for o in outs]
+        su, sv = 0., 0.
+        for x, y in zip(cu, cv):
+            su, sv = su + x, sv + y
+        mid = atan2(sv, su)
+        low = floor(mid/(pi/2))*(pi/2)
+        ring = .8*radius
+        r = min(.45*radius, .4*ring*(pi/2)/n)
+        half = asin(min(1., 1.3*r/ring))
+        span = max(0., pi/2 - 2*half)
+        rel = [atan2(sin(atan2(y, x) - mid), cos(atan2(y, x) - mid)) for x, y in zip(cu, cv)]
+        slot = [0]*n
+        for j, i in enumerate(sorted(range(n), key=lambda i: rel[i])):
+            slot[i] = j
+        for i in range(n):
+            angle = low + half + span*(slot[i] + .5)/n if span else low + pi/4
+            root = _move(_move(end, u, ring*cos(angle)), v, ring*sin(angle))
+            tip = _move(root, outs[i], length*.17)
+            self.add(part, [root, tip], [[r,r], [r*.6,r*.6]], a["color"], role="digit")
 
     def membrane(self, body, a):
         """Gliding membrane: a thin sheet out of each flank, `length` wide,
@@ -302,7 +359,7 @@ class _Plan:
                 radii.append([a["width"]/2, a["depth"]*(1-.4*abs(s))/2])
             self.add(body, points, radii, a["color"], self.forward, role="plate")
 
-    def chain(self, parent, root, yaw, a, cap=None, normal=None):
+    def chain(self, parent, root, yaw, a, cap=None, normal=None, upright=None):
         limb = a["kind"] == "limb"
         length, n = a["length"], a["segments"]
         points, radii = [root], []
@@ -315,6 +372,8 @@ class _Plan:
             if not i:
                 continue
             pitch = a["pitch"]
+            if upright == "shoulder":
+                pitch += .3  # arms held off the torso, clear of the legs
             if limb:
                 # Alternate joint flexion, with zero net bend displacement.
                 angle = a["bend"] * cos(tau*(i-.5)/n)
@@ -325,31 +384,34 @@ class _Plan:
             else:
                 pitch += a["bend"]*(2*(i-.5)/n-1)
                 direction = _direction(yaw, pitch)
-            if (i == 1 and (limb or a["kind"] == "tentacle")) and normal is not None:
+            if i == 1 and limb and normal is not None:
                 # The hip segment leaves along the parent surface normal, so the
                 # first half-station section stands clear of the body on all
                 # four measurement rays (a leg dropping straight down from a
                 # root 45 degrees below the side buried its inner ray in the body).
-                direction = normal
+                if upright == "hip":
+                    # Halfway between the normal and the course: the normal of
+                    # an upright torso is level and the leg drops down, a full
+                    # turn at one knot squashed the next section.
+                    d = [x+y for x, y in zip(normal, direction)]
+                    k = sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2])
+                    direction = [x/k for x in d]
+                else:
+                    direction = normal
+            elif i == 1 and a["kind"] == "tentacle" and normal is not None:
+                # A tentacle leaves halfway between the normal and its course:
+                # the full turn at one knot squashed the next section.
+                d = [x+y for x, y in zip(normal, direction)]
+                k = sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2])
+                direction = [x/k for x in d]
             points.append(_move(points[-1], direction, length/n))
         if cap is not None and max(radii[0]) > cap:
             k = cap/max(radii[0])
             radii[0] = [r*k for r in radii[0]]
         across = [cos(yaw), 0., -sin(yaw)]
         part = self.add(parent, points, radii, a["color"], None if limb else across, role=a["kind"])
-        for i in range(a["digits"]):
-            spread = (i-(a["digits"]-1)/2)/max(1, a["digits"]-1)
-            out = _direction(1.7*spread, -.1)
-            end = min(radii[-1])
-            root, r = points[-1], end*.52
-            if a["digits"] > 1:
-                # Several digits root apart on the end dome along their fan, thin
-                # enough that neighbours do not touch (Q1: one patch per part).
-                gap = 2*sin(.85/(a["digits"]-1))*.8*end
-                root = _move(points[-1], out, .8*end)
-                r = min(r, .45*gap)
-            tip = _move(root, out, length*.17)
-            self.add(part, [root, tip], [[r,r], [r*.6,r*.6]], a["color"], role="digit")
+        if a["digits"]:
+            self.digits(part, points[-1], min(radii[-1]), length, a)
         if self.v["cover"] == "feathers" and a["kind"] in ("wing", "tail"):
             for i in range(1, n+1):
                 p, (width, depth) = _sample(part, i/n)

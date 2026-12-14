@@ -1,12 +1,15 @@
 // Multiplayer lockstep checks (src/Sync.h) on the demo planet's living world, headless, both
 // numeric modes: ticket and message wire format, three peers over a lossy-order network with
 // latency stay identical to a reference world fed the same inputs, a peer that drifts by one
-// millimetre is caught at the next digest exchange, and a fresh process catches up by replay.
+// millimetre is caught at the next digest exchange, a fresh process catches up by replay, and a
+// peer that drops out rejoins from a snapshot of another peer's world, and the same session under
+// rollback (prediction, stepping again on late inputs) ends in the same world.
 // Writes the reference world's digest trace (argv[1]) for the cross-platform comparison.
 #include "Sync.h"
 #include "DetMath.h"
-#include "Wild.h"
+#include "Planet.h"
 #include "engine/platform/Plugins.h"
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <deque>
@@ -21,79 +24,15 @@ using namespace aiverse::genesis;
 using namespace aiverse::genesis::scene;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(std::string("line ")+std::to_string(__LINE__)+": "+#test); } while(false)
 
+using netplay::kWorld;
+using netplay::Planet;
+using netplay::Script;
+
 namespace {
-const char* kWorld=R"({"preset":"earth","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";
-
-std::string worldReply(const std::string& args) {
-    int calls=0;
-    plugins::Result result;
-    plugins::call("genesis","world",args,[&](const auto& r){ ++calls; result=r; });
-    plugins::pump();
-    plugins::pump();
-    CHECK(calls==1 && result.ok);
-    return result.data;
-}
-
-// What every peer builds from the ticket alone.
-struct Planet {
-    Spec spec;
-    std::vector<eco::Genome> lines;
-    explicit Planet(const sync::Ticket& t) : spec(readWorld(worldReply(t.world))) {
-        Herd h(spec,"sync-"+std::to_string(t.seed));
-        h.world().each<Creature>([&](Entity,Creature& c) { lines.push_back(c.genes); });
-    }
-    std::unique_ptr<living::World> build(const sync::Ticket& t) const {
-        return std::make_unique<living::World>(living::Config{},wildSpecies(spec,lines),wildGround(spec),t.seed);
-    }
-};
-
 std::uint64_t splitmix(std::uint64_t& s) {
     std::uint64_t z=(s+=0x9e3779b97f4a7c15ULL);
     z=(z^(z>>30))*0xbf58476d1ce4e5b9ULL; z=(z^(z>>27))*0x94d049bb133111ebULL; return z^(z>>31);
 }
-
-// A peer's game. Peer 0 walks to the nearest grazer, feeds it when close and strikes once;
-// peer 1 walks across the plain 1.3 m/s; peer 2 is a spectator camera.
-struct Script {
-    living::Player p;
-    std::uint32_t self=0;
-    int tick=0;
-    void start(const living::World& w,std::uint32_t peer) {
-        self=peer;
-        const float turn=peer*2.1f;
-        for (int r=peer*60;r<400+int(peer)*60;r+=4) for (int a=0;a<16;++a) {
-            const float x=r*dmath::cos(a*.39f+turn), z=r*dmath::sin(a*.39f+turn);
-            if (w.height(x,z)>w.sea()+1) { p.x=x; p.z=z; p.y=w.height(x,z); return; }
-        }
-    }
-    sync::Input next(const living::World& w) {
-        sync::Input in;
-        ++tick;
-        if (self==2) { p.active=false; p.vx=p.vz=0; return sync::Input::of(p); }
-        if (self==1) {
-            p.vx=1.3f; p.vz=.4f;
-            p.x+=p.vx*living::World::kDt; p.z+=p.vz*living::World::kDt; p.y=w.height(p.x,p.z);
-            return sync::Input::of(p);
-        }
-        float best=1e9f, tx=p.x, tz=p.z;
-        for (auto& a:w.agents()) {
-            if (w.species()[a.species].niche!=bodyplan::Niche::grazer) continue;
-            const float d=dmath::hypot(a.x-p.x,a.z-p.z);
-            if (d<best) { best=d; tx=a.x; tz=a.z; }
-        }
-        const float speed=best<6 ? .4f : 1.3f;
-        const float dx=tx-p.x, dz=tz-p.z, d=dmath::hypot(dx,dz);
-        if (d>1.5f) { p.vx=dx/d*speed; p.vz=dz/d*speed; } else p.vx=p.vz=0;
-        p.x+=p.vx*living::World::kDt; p.z+=p.vz*living::World::kDt;
-        p.y=w.height(p.x,p.z);
-        p.crouch=best<10;
-        in=sync::Input::of(p);
-        if (best<3.5f && tick%20==0) in.commands.push_back({living::CommandKind::feed,living::Order::follow,3500,0});
-        if (tick==1500) in.commands.push_back({living::CommandKind::strike,living::Order::follow,4000,0});
-        if (tick==1700) in.commands.push_back({living::CommandKind::order,living::Order::stay,2500,0});
-        return in;
-    }
-};
 
 // One peer: its own copy of the world, a lockstep scheduler and (peer 0) the player's script.
 struct Peer {
@@ -114,6 +53,8 @@ struct Peer {
         }
         void step() { inner.step(); }
         std::uint64_t digest() const { return inner.digest(); }
+        sync::Bytes snapshot() const { return inner.snapshot(); }
+        bool restore(const sync::Bytes& b) { return inner.restore(b); }
     };
     sync::Input input() { return script.next(*world); }
 };
@@ -163,11 +104,14 @@ void wire(const sync::Ticket& t) {
     std::printf("  wire: ticket %zu bytes, input message %zu bytes\n",t.encode().size(),b.size());
 }
 
-struct Run { std::vector<std::uint64_t> digests; std::optional<sync::Desync> desync[3]; std::size_t bytes=0; int frames=0; };
+struct Run { std::vector<std::uint64_t> digests; std::optional<sync::Desync> desync[3]; std::size_t bytes=0; int frames=0;
+             std::size_t snapshotBytes=0; double snapshotMs=0, restoreMs=0; };
 
-// Three peers for `ticks` ticks; optionally peer 2 drifts by 1 mm from tick `driftFrom`.
+// Three peers for `ticks` ticks; optionally peer 2 drifts by 1 mm from tick `driftFrom`, and
+// peer 1 drops out at tick `rejoinAt`: once the network is quiet it comes back as a fresh
+// process that restores peer 0's snapshot (no replay) and goes on from where its player stands.
 Run session(const Planet& planet,const sync::Ticket& t,int ticks,std::int64_t driftFrom,
-            living::World* reference,std::vector<std::map<std::uint32_t,sync::Input>>* log) {
+            living::World* reference,std::vector<std::map<std::uint32_t,sync::Input>>* log,int rejoinAt=-1) {
     std::vector<std::unique_ptr<Peer>> peers;
     for (std::uint32_t i=0;i<t.peers;++i) peers.push_back(std::make_unique<Peer>(planet.build(t),t.peers,i));
     if (driftFrom>=0) { peers[2]->driftMm=1; peers[2]->driftFrom=driftFrom; }
@@ -180,9 +124,39 @@ Run session(const Planet& planet,const sync::Ticket& t,int ticks,std::int64_t dr
         if (done) break;
         CHECK(frame<ticks*4);
         net.deliver(frame,[&](std::uint32_t to,const sync::Bytes& b) { CHECK(peers[to]->lock.receive(b)); });
+        if (rejoinAt>=0) {
+            bool paused=true;
+            for (auto& p:peers) paused=paused && p->lock.tick()==rejoinAt;
+            if (paused) {
+                for (int k=0;k<10;++k) net.deliver(frame+k,[&](std::uint32_t to,const sync::Bytes& b) { CHECK(peers[to]->lock.receive(b)); });
+                CHECK(net.flight.empty());
+                Peer::Sim host{*peers[0],{*peers[0]->world}};
+                const auto t0=std::chrono::steady_clock::now();
+                const auto snap=peers[0]->lock.snapshot(host);
+                const auto t1=std::chrono::steady_clock::now();
+                auto fresh=std::make_unique<Peer>(planet.build(t),t.peers,1);
+                Peer::Sim sim{*fresh,{*fresh->world}};
+                CHECK(fresh->lock.join(sim,snap));
+                const auto t2=std::chrono::steady_clock::now();
+                CHECK(fresh->world->digest()==peers[1]->world->digest() && fresh->lock.tick()==rejoinAt);
+                fresh->script.p=fresh->world->player(1);   // the player stands where the world has it
+                auto cut=snap; cut.resize(cut.size()/2);
+                {
+                    auto spare=planet.build(t);
+                    sync::LivingSim ss{*spare};
+                    sync::Lockstep other(t.peers,1);
+                    CHECK(!other.join(ss,cut));
+                }
+                peers[1]=std::move(fresh);
+                run.snapshotBytes=snap.size();
+                run.snapshotMs=std::chrono::duration<double,std::milli>(t1-t0).count();
+                run.restoreMs=std::chrono::duration<double,std::milli>(t2-t1).count();
+                rejoinAt=-1;
+            }
+        }
         for (std::uint32_t i=0;i<t.peers;++i) {
             auto& p=*peers[i];
-            if (p.lock.tick()>=ticks) continue;
+            if (p.lock.tick()>=ticks || p.lock.tick()==rejoinAt) continue;
             Peer::Sim sim{p,{*p.world}};
             const auto digest=p.lock.advance(sim);
             if (!digest) continue;                       // waiting for a peer's input
@@ -201,7 +175,56 @@ Run session(const Planet& planet,const sync::Ticket& t,int ticks,std::int64_t dr
         sync::LivingSim sim{*reference};
         sync::Lockstep::replay(sim,peers[0]->lock.log());
         if (log) *log=peers[0]->lock.log();
+        CHECK(reference->digest()==run.digests[0]);
     }
+    return run;
+}
+
+struct RollbackRun { std::vector<std::uint64_t> digests; std::optional<sync::Desync> desync[3]; int frames=0;
+                     std::int64_t rollbacks=0, resimulated=0; double frameMs=0; };
+
+// The same three players under rollback (input delay 1, window 8) over the same network: no peer
+// waits for late inputs; mispredicted ticks are stepped again. The confirmed log replays to the
+// same world.
+RollbackRun rollbackSession(const Planet& planet,const sync::Ticket& t,int ticks,living::World& reference) {
+    struct RPeer {
+        std::unique_ptr<living::World> world;
+        sync::Rollback lock;
+        Script script;
+        RPeer(std::unique_ptr<living::World> w,std::uint32_t peers,std::uint32_t self) : world(std::move(w)), lock(peers,self,1,15,8) { script.start(*world,self); }
+    };
+    std::vector<std::unique_ptr<RPeer>> peers;
+    for (std::uint32_t i=0;i<t.peers;++i) peers.push_back(std::make_unique<RPeer>(planet.build(t),t.peers,i));
+    Network net;
+    RollbackRun run;
+    int frame=0;
+    const auto t0=std::chrono::steady_clock::now();
+    auto receive=[&](std::uint32_t to,const sync::Bytes& b) { CHECK(peers[to]->lock.receive(b)); };
+    while (true) {
+        bool done=true;
+        for (auto& p:peers) done=done && p->lock.confirmed()>=ticks;
+        if (done) break;
+        CHECK(frame<ticks*2);
+        net.deliver(frame,receive);
+        for (std::uint32_t i=0;i<t.peers;++i) {
+            auto& p=*peers[i];
+            sync::LivingSim sim{*p.world};
+            if (p.lock.tick()>=ticks) { for (auto& d:p.lock.settle(sim)) net.broadcast(i,t.peers,d,frame); continue; }
+            const auto out=p.lock.advance(sim);
+            if (!out) continue;
+            for (auto& d:*out) net.broadcast(i,t.peers,d,frame);
+            net.broadcast(i,t.peers,p.lock.submit(p.script.next(*p.world)),frame);
+        }
+        ++frame;
+    }
+    run.frameMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count()/frame/t.peers;
+    for (int k=0;k<10;++k,++frame) net.deliver(frame,[&](std::uint32_t to,const sync::Bytes& b) { peers[to]->lock.receive(b); });
+    for (int i=0;i<3;++i) run.desync[i]=peers[i]->lock.desync();
+    for (auto& p:peers) { run.digests.push_back(p->world->digest()); run.rollbacks+=p->lock.rollbacks(); run.resimulated+=p->lock.resimulated(); }
+    run.frames=frame;
+    CHECK(int(peers[0]->lock.log().size())==ticks);
+    sync::LivingSim sim{reference};
+    sync::Lockstep::replay(sim,peers[0]->lock.log());
     return run;
 }
 } // namespace
@@ -238,6 +261,42 @@ int main(int argc,char** argv) {
         sync::LivingSim lateSim{*late};
         sync::Lockstep::replay(lateSim,log);
         CHECK(late->digest()==reference->digest() && late->tick()==ticks);
+        // Peer 1 drops out at tick 900 and rejoins from peer 0's snapshot: the session ends the
+        // same as a reference world fed peer 0's inputs.
+        {
+            auto ref=planet.build(t);
+            const auto rj=session(planet,t,ticks,-1,ref.get(),nullptr,900);
+            CHECK(rj.digests[0]==rj.digests[1] && rj.digests[1]==rj.digests[2] && rj.digests[0]==ref->digest());
+            for (int i=0;i<3;++i) CHECK(!rj.desync[i]);
+            CHECK(rj.snapshotBytes>0);
+            std::printf("  rejoin at tick 900 from a %zu-byte snapshot (taken in %.1f ms, restored in %.1f ms), digest %016llx\n",
+                rj.snapshotBytes,rj.snapshotMs,rj.restoreMs,(unsigned long long)rj.digests[0]);
+        }
+        // Rollback: same players, input delay 1 instead of 3, nobody waits.
+        {
+            auto ref=planet.build(t);
+            const auto rb=rollbackSession(planet,t,ticks,*ref);
+            CHECK(rb.digests[0]==rb.digests[1] && rb.digests[1]==rb.digests[2] && rb.digests[0]==ref->digest());
+            for (int i=0;i<3;++i) CHECK(!rb.desync[i]);
+            CHECK(rb.rollbacks>0 && rb.frames<ticks+40);
+            std::printf("  rollback: %d ticks in %d frames (lockstep %d), %lld rollbacks, %lld ticks stepped again, %.2f ms per peer frame\n",
+                ticks,rb.frames,ok.frames,(long long)rb.rollbacks,(long long)rb.resimulated,rb.frameMs);
+        }
+        // Snapshot round trip: a restored world writes the same bytes and steps the same.
+        {
+            auto a=planet.build(t), b=planet.build(t);
+            sync::LivingSim sa{*a};
+            sync::Lockstep::replay(sa,std::vector<std::map<std::uint32_t,sync::Input>>(log.begin(),log.begin()+1200));
+            const auto bytes=a->snapshot();
+            CHECK(b->restore(bytes) && b->snapshot()==bytes && b->digest()==a->digest());
+            sync::LivingSim sb{*b};
+            for (std::size_t k=1200;k<log.size();++k) {
+                for (const auto& [p,in]:log[k]) { sa.apply(p,in); sb.apply(p,in); }
+                sa.step(); sb.step();
+                CHECK(a->digest()==b->digest());
+            }
+            CHECK(a->digest()==reference->digest());
+        }
         // A different seed is a different world.
         auto other=sync::Ticket::decode(t.encode()); other->seed=18;
         auto o=planet.build(*other);

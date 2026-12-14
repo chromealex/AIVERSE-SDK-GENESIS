@@ -37,7 +37,7 @@ For a first integration read the [developer guide](guide.md); per-method details
 | `bodyplan` | 2 | 1 | stable | five animal body plans derived from the planet ([bodyplan.md](bodyplan.md)) |
 | `plantplan` | 1 | 1 | stable | four plant layers derived from the planet ([plantplan.md](plantplan.md)) |
 | `biomes` | 1 | 1 | stable | biomes by latitude, food webs, seasons and day/night ([biomes.md](biomes.md)) |
-| `exoplanet` | 1 | 1 | experimental | a real planet from catalogue values: derived air, climate, water and what lives there ([exoplanet.md](exoplanet.md)) |
+| `exoplanet` | 1 | 1 | experimental | a real planet from catalogue values: derived air, climate, water and what lives there, at any age, with reasons and sources ([exoplanet.md](exoplanet.md)) |
 | `history` | 1 | 1 | experimental | evolution inside every biome, catastrophes and the planet's tree of life ([history.md](history.md)) |
 | `voice` | 1 | 1 | experimental | calls, steps and wingbeats of the five animals from body and air, with an `audio.json` bank ([voice.md](voice.md)) |
 | `symbiosis` | 1 | 1 | experimental | pollination, mutualisms and parasites of every biome ([symbiosis.md](symbiosis.md)) |
@@ -92,7 +92,7 @@ schema change so far was additive.
 
 ```json
 {"schema":1,"method":"api","sdk":"0.1.0","license":"Apache-2.0",
- "engine":"e7d7077569e641a7ae084becc303474d491f4897",
+ "engine":"7d8b7b3cddb3cf5cc38aeb39a9b1908793ff3091",
  "methods":[{"name":"api","schema":1,"oldest":1,"floor":1,"stability":"stable"},
             {"name":"ecosystem","schema":2,"oldest":2,"floor":2,"stability":"stable","tag":"genesis.ecosystem/2"}, …]}
 ```

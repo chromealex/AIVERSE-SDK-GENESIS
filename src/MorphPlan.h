@@ -3,9 +3,73 @@
 // morphospace/plants.py). Pure function of a validated trait vector and seed.
 #include "MorphTraits.h"
 #include "engine/data/Sha256.h"
+#include <cfloat>
 #include <optional>
 
 namespace aiverse::genesis::morph {
+
+namespace detail {
+// CPython math.hypot (vector_norm, 3.10+): lossless scaling and compensated sum.
+struct DL {
+    double hi, lo;
+};
+inline DL dlFastSum(double a, double b) {
+    double x = a + b;
+    return {x, (a - x) + b};
+}
+inline DL dlMul(double x, double y) {
+    double z = x*y;
+    return {z, std::fma(x, y, -z)};
+}
+}  // namespace detail
+
+template <size_t N>
+inline double pyHypot(const std::array<double, N>& in) {
+    std::array<double, N> vec{};
+    double max = 0;
+    bool nan = false;
+    for (size_t i = 0; i < N; ++i) {
+        vec[i] = std::fabs(in[i]);
+        nan |= std::isnan(vec[i]);
+        if (vec[i] > max) max = vec[i];
+    }
+    if (std::isinf(max)) return max;
+    if (nan) return NAN;
+    if (max == 0. || N <= 1) return max;
+    int e;
+    std::frexp(max, &e);
+    if (e < -1023) {
+        for (auto& x : vec) x /= DBL_MIN;
+        return DBL_MIN*pyHypot(vec);
+    }
+    double scale = std::ldexp(1., -e), csum = 1., frac1 = 0., frac2 = 0.;
+    for (double x : vec) {
+        x *= scale;
+        auto pr = detail::dlMul(x, x);
+        auto sm = detail::dlFastSum(csum, pr.hi);
+        csum = sm.hi;
+        frac1 += pr.lo;
+        frac2 += sm.lo;
+    }
+    double h = std::sqrt(csum - 1. + (frac1 + frac2));
+    auto pr = detail::dlMul(-h, h);
+    auto sm = detail::dlFastSum(csum, pr.hi);
+    csum = sm.hi;
+    frac1 += pr.lo;
+    frac2 += sm.lo;
+    double x = csum - 1. + (frac1 + frac2);
+    h += x/(2.*h);
+    return h/scale;
+}
+inline double pyHypot(double a, double b) { return pyHypot(std::array<double, 2>{a, b}); }
+inline double pyHypot(const Vec3& a) { return pyHypot<3>(a); }
+
+struct Part;
+struct Frame {
+    Vec3 u, v, t;
+};
+// Rotation-minimising station frames (MorphSections.h, included at the end).
+inline std::vector<Frame> frames(const Part& part);
 
 struct Part {
     std::string id;
@@ -59,7 +123,8 @@ inline Vec3 sectionNormal(double w, double h, double cx, double sy, const Vec3& 
 }
 // Keep child roots off the parent's own section rays (+-X, +-up) sampled by Q1 detail.
 inline double clearRays(double angle, double child, double reach) {
-    double margin = pymin(1.2, 2.2*child/reach);
+    // At most halfway to the next ray (pi/4): a wider margin lands next to it (animals.py).
+    double margin = pymin(PI/4, 2.2*child/reach);
     double k = std::nearbyint(angle/(PI/2));
     double off = angle - k*(PI/2);
     if (std::fabs(off) >= margin) return angle;
@@ -157,7 +222,8 @@ public:
                 pts.push_back(root);
                 for (int k = 0; k < 4; ++k) {
                     double t = k/3.;
-                    double pitch = t*v.tilt + .8*(v.tilt/2 + lift)*std::sin(PI*t);
+                    // Leaves along the body axis (tilt) and enters the head along it.
+                    double pitch = v.tilt + .8*lift*std::sin(PI*t);
                     pts.push_back(move(pts.back(), direction(0, pitch), len/4));
                 }
             } else {
@@ -214,6 +280,7 @@ public:
             double k = std::sqrt(normal[0]*normal[0] + normal[1]*normal[1] + normal[2]*normal[2]);
             normal = {normal[0]/k, normal[1]/k, normal[2]/k};
             Vec3 surface = move(center, dir, reach);
+            // Root .2 size deeper (animals.py): Q1 measures root loop to dome tip.
             std::vector<Vec3> pts{move(surface, normal, inset(reach, size) - reach), move(surface, normal, 1.5*size)};
             add(head, pts, {{size, size}, {size*.88, size*.88}}, {.01, .012, .018}, std::nullopt, "sensor");
         }
@@ -230,6 +297,18 @@ public:
             if (!ring) u = pymax(0., pymin(1., u + (i - (count - 1)/2.)*a.spacing));
             int parent = (a.kind == "beak" || a.kind == "antenna") ? head : body;
             u = clearEnds(parent, u, pymax(a.width, a.depth)/2);
+            // Upright bodies (animals.py): legs from the lower half, arms from the upper.
+            bool upright = a.kind == "limb" && parent == body && std::fabs(forward[1]) > .7;
+            bool hip = upright && u < .5;
+            if (hip) {
+                const auto& pts = parts[parent].points;
+                double length = 0.;
+                for (size_t k = 0; k + 1 < pts.size(); ++k) {
+                    double dx = pts[k+1][0] - pts[k][0], dy = pts[k+1][1] - pts[k][1], dz = pts[k+1][2] - pts[k][2];
+                    length += std::sqrt(dx*dx + dy*dy + dz*dz);
+                }
+                u = pymax(u, pymin(.5, 1.5*pymax(a.width, a.depth)/2/length));
+            }
             auto [center, wh] = sampleAxis(parts[parent], u);
             double w = wh[0], h = wh[1];
             double yaw = ring ? a.yaw + TAU*i/count : a.yaw + 0;
@@ -259,6 +338,19 @@ public:
                     if (a.kind == "tentacle") normal = sectionNormal(w, h, std::cos(angle), std::sin(angle), up);
                 }
                 double cap = NAN;  // none
+                if (paired && hip) {
+                    // Leg root narrows to half the room between side and front rays (animals.py).
+                    double angle = -PI/4;
+                    double reach = reachOf(w, h, angle);
+                    double room = .5*reach*std::sin(PI/4);
+                    if (child > room) {
+                        cap = room;
+                        root = center;
+                        double out = inset(reach, cap);
+                        root[0] += sign*std::cos(angle)*out;
+                        root = move(root, up, std::sin(angle)*out);
+                    }
+                }
                 if (ring && count > 1) {
                     // Neighbours in a ring must not touch at the root (animals.py).
                     double gap = PI*pymin(w, h)/count/1.1;
@@ -278,7 +370,7 @@ public:
                 // A ring of tentacles heads outwards from its roots (animals.py).
                 if (ring && a.kind == "tentacle" && std::abs((*normal)[0]) + std::abs((*normal)[2]) > 1e-9)
                     heading = std::atan2((*normal)[0], (*normal)[2]);
-                chain(parent, root, heading, a, cap, normal);
+                chain(parent, root, heading, a, cap, normal, paired && hip ? 1 : paired && upright ? 2 : 0);
             }
         }
     }
@@ -298,6 +390,44 @@ public:
             else if (part.points[0] == pts.front()) u = pymax(u, (child + r)/length);
         }
         return pymax(0., pymin(1., u));
+    }
+
+    // Digits around the end station, inside one quadrant between its Q1 section
+    // rays, in the order of their fan (animals.py digits).
+    void digitsAt(int part, const Vec3& end, double radius, double length, const Appendage& a) {
+        int n = a.digits;
+        Frame f = frames(parts[part]).back();
+        std::vector<Vec3> outs;
+        std::vector<double> cu, cv;
+        for (int i = 0; i < n; ++i) {
+            outs.push_back(direction(1.7*((i - (n - 1)/2.)/std::max(1, n - 1)), -.1));
+            const Vec3& o = outs.back();
+            cu.push_back(o[0]*f.u[0] + o[1]*f.u[1] + o[2]*f.u[2]);
+            cv.push_back(o[0]*f.v[0] + o[1]*f.v[1] + o[2]*f.v[2]);
+        }
+        double su = 0., sv = 0.;
+        for (int i = 0; i < n; ++i) su = su + cu[i], sv = sv + cv[i];
+        double mid = std::atan2(sv, su);
+        double low = std::floor(mid/(PI/2))*(PI/2);
+        double ring = .8*radius;
+        double r = pymin(.45*radius, .4*ring*(PI/2)/n);
+        double half = std::asin(pymin(1., 1.3*r/ring));
+        double span = pymax(0., PI/2 - 2*half);
+        std::vector<double> rel(n);
+        for (int i = 0; i < n; ++i) {
+            double az = std::atan2(cv[i], cu[i]);
+            rel[i] = std::atan2(std::sin(az - mid), std::cos(az - mid));
+        }
+        std::vector<int> order(n), slot(n);
+        for (int i = 0; i < n; ++i) order[i] = i;
+        std::stable_sort(order.begin(), order.end(), [&](int x, int y) { return rel[x] < rel[y]; });
+        for (int j = 0; j < n; ++j) slot[order[j]] = j;
+        for (int i = 0; i < n; ++i) {
+            double angle = span != 0 ? low + half + span*(slot[i] + .5)/n : low + PI/4;
+            Vec3 root = move(move(end, f.u, ring*std::cos(angle)), f.v, ring*std::sin(angle));
+            Vec3 tip = move(root, outs[i], length*.17);
+            add(part, {root, tip}, {{r, r}, {r*.6, r*.6}}, a.color, std::nullopt, "digit");
+        }
     }
 
     // Gliding membrane out of each flank (animals.py membrane): straight axis, chord along the body.
@@ -344,7 +474,8 @@ public:
         }
     }
 
-    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, double cap = NAN, std::optional<Vec3> normal = std::nullopt) {
+    // uprightRole: 1 hip (leg of an upright body), 2 shoulder (arm), 0 other.
+    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, double cap = NAN, std::optional<Vec3> normal = std::nullopt, int uprightRole = 0) {
         bool limb = a.kind == "limb";
         double len = a.length;
         int n = a.segments;
@@ -357,6 +488,7 @@ public:
             radii.push_back({a.width*s/2, a.depth*s/2});
             if (!i) continue;
             double pitch = a.pitch;
+            if (uprightRole == 2) pitch += .3;  // arms held off the torso (animals.py)
             Vec3 d;
             if (limb) {
                 double angle = a.bend*std::cos(TAU*(i - .5)/n);
@@ -370,7 +502,20 @@ public:
             }
             // Hip segment along the parent surface normal (animals.py chain): the
             // first half-station section stands clear of the body on every ray.
-            if (i == 1 && (limb || a.kind == "tentacle") && normal) d = *normal;
+            if (i == 1 && limb && normal) {
+                if (uprightRole == 1) {
+                    // Upright torso: halfway between the level normal and the leg's course.
+                    Vec3 h{(*normal)[0] + d[0], (*normal)[1] + d[1], (*normal)[2] + d[2]};
+                    double k = std::sqrt(h[0]*h[0] + h[1]*h[1] + h[2]*h[2]);
+                    d = {h[0]/k, h[1]/k, h[2]/k};
+                } else d = *normal;
+            }
+            // A tentacle leaves halfway between the normal and its course (animals.py).
+            else if (i == 1 && a.kind == "tentacle" && normal) {
+                Vec3 h{(*normal)[0] + d[0], (*normal)[1] + d[1], (*normal)[2] + d[2]};
+                double k = std::sqrt(h[0]*h[0] + h[1]*h[1] + h[2]*h[2]);
+                d = {h[0]/k, h[1]/k, h[2]/k};
+            }
             pts.push_back(move(pts.back(), d, len/n));
         }
         if (!std::isnan(cap) && pymax(radii[0][0], radii[0][1]) > cap) {
@@ -379,21 +524,7 @@ public:
         }
         Vec3 across{std::cos(yaw), 0., -std::sin(yaw)};
         int part = add(parent, pts, radii, a.color, limb ? std::nullopt : std::optional<Vec3>(across), a.kind);
-        for (int i = 0; i < a.digits; ++i) {
-            double spread = (i - (a.digits - 1)/2.)/std::max(1, a.digits - 1);
-            Vec3 out = direction(1.7*spread, -.1);
-            double end = pymin(radii.back()[0], radii.back()[1]);
-            Vec3 root = pts.back();
-            double r = end*.52;
-            if (a.digits > 1) {
-                // Digits root apart on the end dome along their fan (animals.py).
-                double gap = 2*std::sin(.85/(a.digits - 1))*.8*end;
-                root = move(pts.back(), out, .8*end);
-                r = pymin(r, .45*gap);
-            }
-            Vec3 tip = move(root, out, len*.17);
-            add(part, {root, tip}, {{r, r}, {r*.6, r*.6}}, a.color, std::nullopt, "digit");
-        }
+        if (a.digits) digitsAt(part, pts.back(), pymin(radii.back()[0], radii.back()[1]), len, a);
         if (v.cover == "feathers" && (a.kind == "wing" || a.kind == "tail")) {
             for (int i = 1; i <= n; ++i) {
                 auto [p, wd] = sampleAxis(parts[part], (double)i/n);
@@ -729,3 +860,5 @@ inline std::string planDigest(const Plan& plan) {
 }
 
 } // namespace aiverse::genesis::morph
+
+#include "MorphSections.h"

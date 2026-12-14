@@ -12,9 +12,11 @@ plant, animal and biome models.
 {"planet":"trappist-1e"}
 {"planet":"trappist-1e","atmosphere":"retained","photosynthesisEdgeNm":1000}
 {"name":"My world","starTemperatureK":4800,"starLuminositySun":0.3,"semiMajorAU":0.55,"radiusEarth":1.2}
+{"planet":"earth","atAgeGyr":2}
+{"planet":"kepler-442b","timeline":true}
 ```
 
-Model: `src/Exoplanet.h`. Measured planets: `src/ExoplanetCatalog.h`. Reply:
+Model: `src/Exoplanet.h`, radiation column `src/ExoplanetColumn.h`. Measured planets: `src/ExoplanetCatalog.h`. Reply:
 `src/ExoplanetReply.h`. Test: `tests/Exoplanet.cpp` (both numeric modes,
 byte-identical replies). Command line: `genesis_exoplanet '<request>'`,
 `genesis_exoplanet --list`.
@@ -39,6 +41,8 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
 | `photosynthesisEdgeNm` | 600..1100 | red edge of oxygenic photosynthesis, Earth 750 (chlorophyll f) |
+| `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
+| `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
 
 A request needs a star temperature (or luminosity and radius), an orbit
@@ -50,6 +54,15 @@ A request needs a star temperature (or luminosity and radius), an orbit
 * `verdict`: `surface` (rocky, water-world, envelope), `climate` (temperate,
   frozen, dry, airless, runaway, envelope), `liquidWater`, `habitablePermille`,
   `stage` (none, subsurface, microbial, plants, animals).
+* `why`: every conclusion as `{topic, because, sources}`: star, zone, body, air,
+  water, climate, spin, methane, oxygen, life, biochemistry. `because` gives
+  the numbers that decided it, `sources` the papers behind the physics.
+* `biochemistry`: `solvent` (water, water-under-ice, ammonia-water,
+  methane-ethane, none), `speculative` (no known life uses it),
+  `alternativeSolvent` (a speculative surface liquid above a subsurface ocean),
+  `temperatureClass` (psychrophile .. hyperthermophile), `beltC`,
+  `pacePermille` (metabolic pace vs Earth's producers), `pigmentPeakNm` (the
+  star's photon peak, which pigments tune to), `chemistry` in words.
 * `notes`: the reasoning in sentences.
 * `request`: the planet as `world` keys; pass it to `bodyplan`, `plantplan`,
   `biomes`, `history`, `voice`, `sapience` and the rest.
@@ -57,36 +70,48 @@ A request needs a star temperature (or luminosity and radius), an orbit
   `plants` stage; biome kinds by area; animals (evolved `bodyplan` plans with a
   description) at the `animals` stage.
 * `future`: for a world with plants but too little oxygen, the same planet at
-  the age its air would carry animals (same star, same light), with its life.
+  the age its air would carry animals (the star brightened to that age), with its life.
+* `timeline`: `[{ageGyr, luminositySun, surfaceC, pressurePa, oxygenPermille, verdict, life}]`.
 
 ## Physics and sources
 
 | Step | Model | Source |
 |---|---|---|
 | Star | L = R²(T/5772)⁴; main-sequence mass–luminosity L ∝ M⁴ (M > 0.43 M☉), 0.23 M^2.3 below | textbook |
+| Star ageing | main sequence 10 Gyr M^−2.5; L(t) = L₀/(1 − 0.625 t/t_ms) (Sun 70 % at birth), a red giant after t_ms | Gough 1981 |
 | Spectrum | Planck; red share 565–780 nm of 380–780 nm (Sun 500), photons 400 nm..edge | Planck law |
 | Orbit | Kepler III; orbit-mean flux L/a²/√(1−e²) | |
 | Mass from m sin i | median orientation sin i = √3/2 | |
 | Body | Earth-like rock R = M^0.27; radius above it: up to 50 % water at +25 %, an envelope beyond +30 % | Zeng, Sasselov & Jacobsen 2016 |
-| Zone edges | S_eff(T_eff) polynomials, runaway × M^0.044 | Kopparapu et al. 2013 (erratum values), 2014 |
+| Zone edges | S_eff(T_eff) polynomials, runaway × M^0.044, × 1.1 for 3D clouds and dry subtropics | Kopparapu et al. 2013 (erratum values), 2014; Leconte et al. 2013; Wolf & Toon 2015 |
 | XUV history | saturated 10⁻³ L_bol until t_sat = 0.1 Gyr · M⁻² (≤ 7 Gyr), then t^−1.23 | Ribas et al. 2005; Jackson et al. 2012; West et al. 2008 |
 | Air kept | cosmic shoreline: retention r = 4.2 (v_esc/v⊕)⁴ / XUV, kept share r⁴/(1+r⁴), Mars on the line | Zahnle & Catling 2017 |
 | Air amount | Earth's inventory per unit mass: background pressure ∝ g² | |
 | Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 % | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
 | CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |
 | Frozen worlds | carbonates stay locked (~1 % free) if the planet had water; snowball edge cycles | Menou 2015 |
-| Climate | grey greenhouse Ts = Teq(1+τ)^¼, τ_CO2 = 0.2(p_CO2/g/42.6 Pa)^0.3 (P/P⊕)^½, τ_H2O by Clausius–Clapeyron, capped at 315 K; albedo 0.30 lower for red light, ice albedo | calibrated on Earth; Mars and Venus checks |
-| Red stars | ice brightens less under red light | Shields et al. 2013 |
-| Locked | t_lock = ω a⁶ I Q / (3 G M*² k₂ R⁵), Q = 100, k₂ = 0.3; substellar point 25 + 25/(1+column) K above the mean | Gladman et al. 1996; Yang et al. 2013 |
+| Climate | radiative-convective column: 40 layers, moist adiabat (steam branch above 50 % vapour), RH 0.77(p/p_s)^¼, H2O/CO2/CH4 in 8 bands × 4-term k-distribution, pressure broadening, CO2–CO2 CIA; skin stratosphere. Clear-sky Earth 250 W/m² at 288 K, +2.1 W/m² per K, 2×CO2 4.0 W/m² (climate sensitivity 2.2 K), 1.8 ppm CH4 0.5 W/m². The warm stable state is kept (a young planet starts hot) | Manabe & Wetherald 1967; Pierrehumbert 2010; Koll & Cronin 2018; IPCC AR6 ch. 7 |
+| Albedo | Rayleigh τ = 0.0088 λ^−4.05 per Earth column (CO2 × 2.45) averaged over the star's Planck spectrum, two-stream layer over clouds + ground calibrated on Earth (0.27; the clear-sky column stands in for cloud longwave); ice darker under red light | Hansen & Travis 1974; Shields et al. 2013 |
+| Locked | t_lock = ω a⁶ I Q / (3 G M*² k₂ R⁵), Q = 100, k₂ = 0.3; day-night redistribution f = 2/3 − 5/12 X/(2+X), X = τ^⅓ (p/1 bar)^⅔ (T_eq/600 K)^−4/3: day side (4f)^¼, night (2−4f)^¼ of the mean, substellar ~10 % more | Gladman et al. 1996; Koll 2022 |
+| Methane | biogenic CH4 = productivity × 1000/(1 + 554 O2/O2⊕) ppm (Earth 1.8, anoxic ~10³), at most 0.1 × CO2 (haze), solved with the climate by bisection | Kharecha et al. 2005; Arney et al. 2016 |
 | Oxygen | productivity = photons × warmth × water × thawed area; O2 rises as a steep logistic of age/τ_ox, Earth on its plateau | Lehmer et al. 2018; Covone et al. 2021 (photon limits) |
+| Life timing | life from 0.7 Gyr, oxygenic photosynthesis from 1.5 Gyr (Earth's record) | Dodd et al. 2017; Planavsky et al. 2014 |
+| Land | land plants need ozone (O2 ≥ 0.2 %) unless the star's UV-B (Planck 280–315 nm × flux) is < 10 % of the Sun's | Segura et al. 2003; Rugheimer et al. 2015 |
 | Animals | O2 ≥ 2.1 kPa (≈10 % of today) | Catling et al. 2005 |
+| Biochemistry | water life −15..122 °C; pace exp(0.65 eV/k (1/T⊕ − 1/T)); ammonia-water to 176 K, methane-ethane 91–184 K (speculative); pigments at the photon peak 3670 µm K / T (≤ 1100 nm) | Mykytczuk et al. 2013; Takai et al. 2008; Gillooly et al. 2001; NRC 2007; Bains 2004; Stevenson et al. 2015; Sandström & Rahm 2020; Kiang et al. 2007 |
 | Shielding | surface dose ∝ XUV_now^¼ / (column + 0.05) | |
 | Dynamo | field ∝ √M × min(1, (24 h / day)^0.2) | rough |
 
-Checks in `tests/Exoplanet.cpp`: Earth derived (15 °C, 1 atm, 21 % O2, its
-plans), Mars derived (~650 Pa, about −70 °C; measured 610 Pa, −63 °C), Venus
-derived (>800 K, tens of bar), K2-18 b has an envelope, LHS 1140 b is a water
-world, temperature falls smoothly from 0.99 to 1.29 AU, gravity rises with mass.
+Checks in `tests/Exoplanet.cpp`: Earth derived (15 °C, 1 atm, 21 % O2,
+1.8 ppm CH4, its plans), 2×CO2 warms Earth 1.5–4.5 K, Mars derived (~670 Pa,
+about −62 °C; measured 610 Pa, −63 °C), Venus derived (~690 K, tens of bar),
+K2-18 b has an envelope, LHS 1140 b is a water world, a locked planet's night
+side is colder than its mean, an anoxic biosphere keeps >100 ppm CH4, Mars has
+water under the ice, a Titan-like world adds speculative methane lakes,
+temperature falls smoothly from 0.99 to 1.29 AU, gravity rises with mass.
+Earth through time: no life at 0.5 Gyr, sea algae only at 2 Gyr (no ozone),
+animals today, oceans boiled away by 7 Gyr (~1.2 Gyr from now); a red dwarf
+barely brightens; Kepler-452 b's star is a giant at 12 Gyr.
 
 ## Catalogue
 
@@ -109,11 +134,13 @@ archive values into a request.
 
 ## Limits
 
-This is a one-zone model with calibrated grey radiation, not a climate model.
-Unknown quantities (atmosphere, water, tilt, albedo, age) dominate the answer
-for real exoplanets; the reply flags every assumption, and `atmosphere:
-"retained"` shows the optimistic case. Not modelled: the pre-main-sequence
-superluminous phase of M dwarfs (water loss is under-estimated), flares beyond
-the mean XUV, hydrogen-rich (hycean) surfaces under envelopes, cloud feedbacks,
-stellar brightening with age (the `future` block keeps today's light), and
-biochemistry other than water and carbon.
+This is a one-column climate (one global mean plus a warmest belt and, for
+locked planets, a night side), not a 3D climate model. Unknown quantities
+(atmosphere, water, tilt, albedo, age) dominate the answer for real
+exoplanets; the reply flags every assumption, and `atmosphere: "retained"`
+shows the optimistic case. Not modelled: the pre-main-sequence superluminous
+phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
+hydrogen greenhouse warming (so early Mars stays frozen), hycean surfaces under
+envelopes, cloud feedbacks, the change of star temperature with age, CO2
+starvation of plants as the Sun brightens, and any life chemistry beyond
+water and carbon (other solvents are named as speculative only).

@@ -9,7 +9,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
 ### Added: new plugin methods (all schema 1, experimental)
-- `exoplanet`: a real planet from catalogue values (star, orbit, mass, radius) gets its air, climate, water, oxygen and spin from planetary physics, each number marked observed/derived/assumed, then its stage of life, plant and animal plans and biomes; catalogue of 15 measured planets (`src/ExoplanetCatalog.h`), CLI `genesis_exoplanet`; `DetMath.h` gains portable `log` and `pow` ([docs/exoplanet.md](docs/exoplanet.md)).
+- `exoplanet`: a real planet from catalogue values (star, orbit, mass, radius) gets its air, climate, water, oxygen and spin from planetary physics, each number marked observed/derived/assumed, then its stage of life, plant and animal plans and biomes; catalogue of 15 measured planets (`src/ExoplanetCatalog.h`), CLI `genesis_exoplanet`; `DetMath.h` gains portable `log` and `pow` ([docs/exoplanet.md](docs/exoplanet.md)). Climate from a radiative-convective column (`src/ExoplanetColumn.h`: H2O/CO2/CH4 bands, moist adiabat, Rayleigh albedo under the star's spectrum), day-night heat transport on locked planets (Koll 2022), biogenic methane, `biochemistry` (solvent, temperature class, pace, pigment peak), `why` (every conclusion with its numbers and sources), the planet at any age (`atAgeGyr`, `timeline`: the star brightens, life arrives, land waits for ozone, oceans boil away).
 - `history` (#44): lines evolve inside every biome, disperse between neighbours, die out and take niches over; droughts, eruptions and glaciations restart evolution; the reply carries the planet's tree of life, a chronicle and a timeline ([docs/history.md](docs/history.md)).
 - `coat` (#36): cover, camouflage/warning/display colours, pattern, sexual dimorphism and growth with age ([docs/coat.md](docs/coat.md)).
 - `voice` (#40): calls, alarms, threats, steps and wingbeats of the five animals from body size, anatomy, gravity and the medium; an `audio.json` bank for the AIVERSE synth and WAV export with `genesis_voice` ([docs/voice.md](docs/voice.md)).
@@ -60,6 +60,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - CI on Linux, macOS and Windows with a cross-OS determinism check of the Fixed-mode outputs (`.github/workflows/platforms.yml`, #30).
 
 ### Changed
+- Engine pin raised to AIVERSE `7d8b7b3c` (GL ES samplers read at full precision, AIVERSE PR 593): PRISMA ambient occlusion no longer draws bands on GL backends and is on by default from the high profile everywhere.
 - Engine pin raised to AIVERSE `e7d70775` (TerraWeave meadow blades no longer render black, AIVERSE PR 592, #72); `genesis_wild` draws the plan-coloured meadow grass by default (`GENESIS_WILD_MEADOW=0` for the classic grass).
 - Engine pin raised to AIVERSE `ccb34213` (physical sky for other planets, AIVERSE PR 591, #68); `api` reports it as `engine`. The demo scenes now get the planet's radius, scale heights, dust colour and ground albedo in PRISMA's physical sky, and `genesis_scene` turns the sky on by default.
 

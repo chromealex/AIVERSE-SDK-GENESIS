@@ -221,6 +221,12 @@ Labels and folds (14 Dec, third pass):
   fan (0.8 end radius out, radius at most 0.45 of the root chord), and a ring of
   tentacles leaves along the surface normal and heads outwards from its roots
   (the world yaw on a tilted body swirled each tentacle into its neighbour).
+- Plan (Python and C++): the neck leaves along the body axis (an upright or
+  hanging body kinked into a level neck root, and the neck labels covered the
+  body's last half station); tentacles leave halfway between the surface normal
+  and their course; ray clearance stops halfway between two rays (pi/4); digits
+  root in one quadrant of the end station between its section rays, in fan
+  order (`sections.frames`, so MorphSections uses the CPython hypot).
 
 | Case | Faces | Result |
 |---|---|---|
@@ -229,9 +235,9 @@ Labels and folds (14 Dec, third pass):
 | quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
 | hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
 | fish 42 | 184,810 | labels clean (caudal lobes on a stalk); detail: missing section a0@0 u; 176 edges > 30° |
-| biped 42 | 173,222 | 35 edges > 30°; detail: missing section a0@15.5 v (digits fan out on the hand: no split) |
-| cephalopod 42 | 127,108 | 223 edges > 30°; detail: missing section a0@15.5 u (tentacles head outwards: no split) |
-| medusa 42 | 120,668 | 622 edges > 30°; detail: length a0 error 0.63: the free-end dome of the flat bell (radius 0.63) reaches 0.22 past the end station |
+| biped 42 / 7 | 172,904 / 172,680 | 32 / 23 edges > 30°; detail: limbs pass, sensor length a4 0.123 / 0.120, a3 0.119 / 0.111 (limit 0.10) |
+| cephalopod 42 | 126,846 | materials, geometry, **detail pass**; 256 edges > 30° |
+| medusa 42 | 120,668 | 622 edges > 30°; detail: length a0 error 0.63: the free-end dome of the flat bell (radius 0.63) reaches 0.22 past the end station. A rounded flat disk end cuts it to 0.12 but needs anisotropic rim cells (isotropic: 3x faces) |
 | arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
 | bird 42 | 649,108 | meshes in 7 min with `MORPH_FLAT=1` (speed pass); 26 label issues |
 | plants | — | thin organs thread |
@@ -289,6 +295,42 @@ and the remesher then removes 70–90 % of the faces. Next: contour flat organs
 as sheets (plants, feathered wings), and remesh targets that meet the
 120 000-triangle cap.
 
+## Flat organs, plates and the triangle budget (14 Dec, second speed pass)
+
+Wings, the tail fan and armadillo plates touch feathers or the body along their
+whole length, so they stay contoured (no sheet span); the cost was their rim:
+an ellipse a:b bends at b²/a there (a pitcher lid: 0.2 mm), which set the DC cell.
+- Flat-section refinement is now on by default (`MORPH_FLAT=0` turns it off):
+  cells follow the half thickness, and near the rim never go below
+  `rimScale` (.5, `MORPH_RIM`) times the minor radius. The rim rounds by at most
+  that much; one sheet per cell is kept.
+- Parts with role `plate` blend with their width instead of their thickness
+  (`Segment::blend`): the round fillet closes the wedge where a band lifts off a
+  body that is not round.
+- DC refines up to 8 rounds; when defects sit at the finest cells (a field
+  singularity) they are cut out with a ring around them and the holes fan-filled
+  on the surface (`Mesher::patch`).
+- Remesh budget (`RemeshOptions::budget`, 95 000): when curvature targets would
+  give more faces, every target grows by the same factor; swept spans are
+  subtracted. Bodies already under the budget are unchanged.
+- `untangle` judges face orientation in parallel.
+
+Unchanged byte for byte: quadruped, hexapod, medusa, serpent (`MORPH_RES=0.8`,
+hexapod also at the defaults). CTest 99/99.
+
+| Case (`morph surface`, 4 cores) | Before this pass | Now |
+|---|---|---|
+| arthropod 42 | 1 min 30 s, 244 584 faces | 1 min 30 s, 119 748 faces, 0 issues |
+| pitcher 42 | DC 9.2 M faces, not finished | 56 s, 116 334 faces, 0 issues |
+| armadillo 42 | non-manifold | 3 min 19 s, 111 642 faces, 0 issues |
+| bird 42 | 7 min, 649 108 faces | 4 min 23 s, 151 692 faces, 46 label issues |
+| flytrap 42 | non-manifold | 12 min, 1.17 M faces, 3 179 label issues |
+
+Still over the targets: the bird (over the 120 000 cap; join loops at feather
+roots), the flytrap (1.4 mm teeth on the lobe rims set the DC scale), and every
+time above seconds: the serial collapse pass of the remesher and the shared
+finish (`repairFolds`) dominate after DC.
+
 ## Plan change (owner decision, 14 Dec)
 
 Paired organs leave the parent at 45° above (wings, antennae, horns, flaps)
@@ -310,6 +352,16 @@ hexapod 10 → 2 (front pair, 0.33), arthropod 4 → 0. The gait treats such a
 hip segment (out of the leg's bend plane by more than 30°) as a rigid coxa and
 starts the IK chain at the next joint (`bindGait`). Python and C++ together,
 plan parity 666/666.
+
+Upright bodies (body axis within 45° of vertical, the biped; owner decision
+14 Dec, "legs from the pelvis, arms to the sides"): legs rooted in the lower
+half stand at least 1.5 leg radii above the free lower end (nearer, the join
+loop wrapped round the end dome: "ambiguous join a5@0"), their root narrows to
+half the room between the side and front rays at 45°, and the hip segment runs
+halfway between the level section normal and the leg's course (the full 90°
+turn squashed station 1: radius error 0.53). Arms rooted in the upper half are
+held 0.3 rad further off the torso, clear of the legs. Other bodies keep their
+plans byte for byte. Biped seeds 42 and 7: every limb section passes.
 
 `morph surface`/`export` (thin-organ path, `meshSheets`) now relaxes folded
 corners like `meshBody` when the body has no thin organs. `repairFolds` judges
@@ -447,8 +499,8 @@ plumage pattern beyond vertex colour; USD export carries neither blendshapes nor
    part section along ±u/±v from each station. The plan attached limbs close to
    those rays (arthropod a4/a5: 4 mm from a0 station 2.5, limb radius 9 mm), so
    the parent surface there was covered: "missing section a0@2.5 u". Fixed for
-   legs by the 45° roots and the hip segments above; still open on biped
-   (arms along the body), fins, tentacles and plates.
+   legs by the 45° roots and the hip segments above (biped: upright layout);
+   still open on fins, tentacles and plates.
 2. Embedded sensors. Sensor roots are at 0.82 of the head radius, tips at 1.04.
    The join loop lies on the head surface, so the measured sensor length differs
    from the plan by most of its length (limit 10 %).
