@@ -57,7 +57,16 @@ inline std::optional<GaitBinding> bindGait(const Plan& plan, const Skin& skin) {
         for (int q = plan.parts[limb.part].parent; q >= 0; q = plan.parts[q].parent)
             nested |= std::find(b.legParts.begin(), b.legParts.end(), q) != b.legParts.end();
         if (nested) continue;
-        const auto& all = limb.bones;
+        std::vector<int> all = limb.bones;
+        // A hip segment out of the leg's bend plane (the plan sends it along the
+        // body normal, off the detail rays) is a rigid coxa: the IK chain starts
+        // at the next joint, so its bend plane is the leg's own.
+        if (all.size() >= 4) {
+            auto at = [&](size_t k) { return skin.bones[all[k]].pivot; };
+            Vec3 hip = sub(at(1), at(0)), bend = cross(sub(at(2), at(1)), sub(at(all.size() - 1), at(1)));
+            double hn = norm(hip), bn = norm(bend);
+            if (hn > 0 && bn > 1e-12*hn*hn && std::fabs(dot(hip, bend)) > .5*hn*bn) all.erase(all.begin());
+        }
         std::vector<int> chain;
         size_t n = all.size(), keep = std::min<size_t>(n, 7);
         for (size_t k = 0; k < keep; ++k) chain.push_back(all[(k*(n - 1) + (keep - 1)/2)/(keep - 1)]);

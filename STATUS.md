@@ -117,7 +117,8 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
 - **Приёмка Morphospace Q1 не пройдена.** Она запускается с
   `-DGENESIS_MORPH_ACCEPTANCE=ON`: `q1_references` 2 из 28, `morphospace_0/1`
   падают на `arthropod` (`unmatched crossing incidence`). Причины: швы трубчатого
-  CSG-мешера и крепления конечностей на лучах проверки сечений. Идёт порт мешера
+  CSG-мешера и крепления конечностей на лучах проверки сечений (у ног исправлено:
+  бедро по нормали к телу, детали Q1 проходят у quadruped, hexapod и земного хищника). Идёт порт мешера
   на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md) и
   [docs/morph-runtime.md](docs/morph-runtime.md). Скелет, скин, UV, материалы и
   GLB уже в C++ (`src/Morph{Rig,Uv,Materials,Textures,Glb,Gait}.h`, CLI `morph export`):
