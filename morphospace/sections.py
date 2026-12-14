@@ -1,7 +1,8 @@
 """Rotation-minimising sections of an open polyline. No surface or cap generation.
 GPU-TWIN: exempt — offline asset preparation from one immutable plan.
 """
-from math import atan2, ceil, cos, hypot, isfinite, log2, pi, sin, tau
+from math import atan2, ceil, cos, hypot, isfinite, log2, pi, sin, tau, ulp
+from sys import float_info
 
 _AXES = ((1., 0., 0.), (0., 1., 0.), (0., 0., 1.))
 
@@ -25,6 +26,10 @@ def _unit(a):
     d = hypot(*a)
     if not d or not isfinite(d):
         raise ValueError("undefined axis")
+    if d < float_info.min:
+        # A rounded subnormal norm may lose even the leading bit of precision.
+        scale = max(map(abs, a))
+        return _unit(tuple(x/scale for x in a))
     return a[0]/d, a[1]/d, a[2]/d
 
 
@@ -87,22 +92,51 @@ def _transport(frame, target):
     return _basis(target, tuple(cosine*x+sine*y+scale*z for x,y,z in zip(u,w,k)))
 
 
-def frames(part):
-    """Endpoints follow edges. Interior tangents bisect incident unit edges."""
+def _bisect(a, b):
+    mid = tuple(x+y for x,y in zip(a,b))
+    if hypot(*mid) <= 1e-12:
+        raise ValueError("axis reversal")
+    return _unit(mid)
+
+
+def tangents(part):
+    """Use one tangent across roundoff-sized steps. Keep every station."""
     p, r = _stations(part)
     for point, radii in zip(p,r):
         _vec(point,3)
         if min(_vec(radii,2)) <= 0:
             raise ValueError("nonpositive radius")
-    edges = [_unit(tuple(y-x for x,y in zip(a,b))) for a,b in zip(p,p[1:])]
+    steps = [tuple(y-x for x,y in zip(a,b)) for a,b in zip(p,p[1:])]
+    lengths = [hypot(*step) for step in steps]
+    if not min(lengths):
+        raise ValueError("undefined axis")
+    # Direction conditioning only. Do not modify the samples or thickness.
+    scale = max(max(lengths), max(max(map(abs, point)) for point in p))
+    noise = 64 * ulp(scale)
+    resolved = [i for i,d in enumerate(lengths) if d > noise]
+    if not resolved:
+        resolved = range(len(steps))
+
+    # Bisect the same pair on either traversal. The first and last resolved
+    # directions extend to the respective ends even for a run of tiny steps.
+    first = resolved[0]
+    prev = _unit(steps[first])
+    result = [prev] * (first+1)
+    for i in resolved[1:]:
+        direction = _unit(steps[i])
+        result.extend([_bisect(prev, direction)] * (i-first))
+        first, prev = i, direction
+    result.extend([prev] * (len(steps)-first))
+    return result
+
+
+def frames(part):
+    """Transport a right-handed frame along all station tangents."""
+    directions = tangents(part)
     hint = _unit(_vec(part.get("up", _AXES[0]), 3))
-    result = [_basis(edges[0], hint)]
-    for a,b in zip(edges, edges[1:]):
-        mid = tuple(x+y for x,y in zip(a,b))
-        if hypot(*mid) <= 1e-12:
-            raise ValueError("axis reversal")
-        result.append(_transport(result[-1], _unit(mid)))
-    result.append(_transport(result[-1],edges[-1]))
+    result = [_basis(directions[0], hint)]
+    for target in directions[1:]:
+        result.append(_transport(result[-1], target))
     return result
 
 

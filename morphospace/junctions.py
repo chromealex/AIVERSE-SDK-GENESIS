@@ -163,23 +163,98 @@ def _distance2(a,b):
     return (a[0]+x*f)**2+(a[1]+y*f)**2
 
 
-def _boundary(faces):
-    edges = set()
-    for tri in faces:
-        for i,k in zip(tri,tri[1:]+tri[:1]):
-            if (k,i) in edges:
-                edges.remove((k,i))
-            else:
-                edges.add((i,k))
+def _rim_edges(faces):
+    seen = set()
+    for face in faces:
+        if len(face) != 3 or len(set(face)) != 3:
+            raise ValueError("invalid cut triangle")
+        for a,b in _sides(face):
+            if (a,b) in seen:
+                raise ValueError("duplicate cut direction")
+            seen.add((a,b))
+    return {(a,b) for a,b in seen if (b,a) not in seen}
+
+
+def boundary_loops(faces):
+    """All oriented rims, including holes. Never join at a pinch."""
+    edges = _rim_edges(faces)
     nxt = dict(edges)
-    if len(nxt)<3 or len(nxt)!=len(edges):
-        raise ValueError("non-disk cut")
-    loop = [min(nxt)]
-    while loop[-1] in nxt:
-        loop.append(nxt.pop(loop[-1]))
-    if nxt or loop.pop()!=loop[0]:
+    if not nxt or len(nxt) != len(edges) or set(nxt) != set(nxt.values()):
+        raise ValueError("ambiguous cut boundary")
+    loops = []
+    for first in sorted(nxt):
+        if first not in nxt:
+            continue
+        row = []
+        a = first
+        while a in nxt:
+            row.append(a)
+            a = nxt.pop(a)
+        if a != first or len(row) < 3:
+            raise ValueError("open cut boundary")
+        loops.append(row)
+    return loops
+
+
+def boundary_components(faces):
+    """Group oriented rims by edge-connected sheet, without changing ownership."""
+    loops = boundary_loops(faces)
+    # At a manifold vertex, oriented opposite edges form one path or
+    # one cycle. A closed fan touching a second fan at its tip is unsafe.
+    fans = {}
+    neighbors = {}
+    for a,b,c in faces:
+        for i,k,h in ((a,b,c),(b,c,a),(c,a,b)):
+            fans.setdefault(i,{})[k] = h
+            neighbors.setdefault(i,set()).add(k)
+            neighbors.setdefault(k,set()).add(i)
+    starts = {a:row[(i+1)%len(row)] for row in loops for i,a in enumerate(row)}
+    for a,fan in fans.items():
+        b = starts.get(a,next(iter(fan)))
+        while b in fan:
+            b = fan.pop(b)
+        if fan:
+            raise ValueError("split vertex fan")
+    component = {}
+    for a in neighbors:
+        if a in component:
+            continue
+        component[a] = a
+        stack = [a]
+        while stack:
+            for b in neighbors[stack.pop()]:
+                if b not in component:
+                    component[b] = a
+                    stack.append(b)
+    sheets = {}
+    for row in loops:
+        sheets.setdefault(component[row[0]],[]).append(row)
+    if len(sheets) != len(set(component.values())):
+        raise ValueError("closed sheet without attachment")
+    return list(sheets.values())
+
+
+def group_boundaries(regions):
+    """Consume only opposite host rims. Existing unrelated host cuts stay open."""
+    available = _rim_edges(regions[0])
+    result = []
+    for fs in regions[1:]:
+        loops = [row for sheet in boundary_components(fs) for row in sheet]
+        for row in loops:
+            for i,a in enumerate(row):
+                edge = a,row[i-1]
+                if edge not in available:
+                    raise ValueError("unmatched group boundary")
+                available.remove(edge)
+        result.append(loops)
+    return result
+
+
+def _boundary(faces):
+    loops = boundary_loops(faces)
+    if len(loops) != 1:
         raise ValueError("multiple cut boundaries")
-    return loop
+    return loops[0]
 
 
 def _triangles(idx):
@@ -728,6 +803,8 @@ def _arrange(parts,faces,pos,colors,require_crossing=False):
     if require_crossing and not events:
         # Broad-phase overlap alone is not a request to change a seam.
         return None
+    if any((0,k) not in traces for k in range(1,len(parts))):
+        raise ValueError("missing direct support trace")
     live = defaultdict(list)
     visible = set()
     fillets = []
@@ -870,7 +947,7 @@ def _joint(parts,faces,pos,colors,require_crossing=False):
              if max(a,b)>=start and _packed(pos[a])==_packed(pos[b])}
     for a,b in sorted(short,reverse=True):
         _contract(regions,a,b)
-    return regions,[_boundary(fs) for fs in regions[1:]]
+    return regions,group_boundaries(regions)
 
 
 def _contract(regions,a,b):
@@ -898,12 +975,19 @@ def _siblings(parts,children):
     return [parents.pop()]+[k for k in parts if k in selected]
 
 
-def _group_patch(parts,keys,faces,pos,colors,require_crossing=False):
-    result = _joint([parts[k] for k in keys],[faces[k] for k in keys],pos,colors,require_crossing)
+def _group_patch(parts,keys,faces,pos,colors,require_crossing=False,*,contact_guard=None):
+    owners = [parts[k] for k in keys]
+    sheets = [faces[k] for k in keys]
+    if contact_guard is not None:
+        # Exact pre-cut diagnostic for C12. A broad-phase candidate can
+        # fail this stricter test even before a joint has been requested.
+        contact_guard(owners,sheets,pos)
+    result = _joint(owners,sheets,pos,colors,require_crossing)
     if result is None:
         return {},[]
     regions,loops = result
-    links = [dict(parent=keys[0],child=k,boundary=row) for k,row in zip(keys[1:],loops)]
+    links = [dict(parent=keys[0],child=k,boundary=row) for k,rims in zip(keys[1:],loops,strict=True)
+             for row in rims]
     return dict(zip(keys,regions)),links
 
 
@@ -924,7 +1008,7 @@ def _active(plan,surface):
     return parts
 
 
-def stitch_group(plan,surface,children):
+def stitch_group(plan,surface,children,*,contact_guard=None):
     """Diagnostic patch, built from original sweeps only. Inputs remain owned by C23."""
     parts = _active(plan,surface)
     keys = _siblings(parts,children)
@@ -933,11 +1017,11 @@ def stitch_group(plan,surface,children):
         if owner in faces:
             faces[owner].append(tri)
     pos,colors = list(surface["positions"]),list(surface["colors"])
-    regions,links = _group_patch(parts,keys,faces,pos,colors)
+    regions,links = _group_patch(parts,keys,faces,pos,colors,contact_guard=contact_guard)
     return _pack(regions,links,pos,colors)
 
 
-def stitch(plan, surface):
+def stitch(plan, surface, *, contact_guard=None):
     """C23 rounded sweeps. Consume closed caps only on a successful joint."""
     parts = _active(plan,surface)
     loops = surface["rings"]
@@ -966,7 +1050,7 @@ def stitch(plan, surface):
         scheduled.update(keys[1:])
         batches.append(keys)
     for keys in batches:
-        regions,links = _group_patch(parts,keys,faces,pos,colors,True)
+        regions,links = _group_patch(parts,keys,faces,pos,colors,True,contact_guard=contact_guard)
         if not links:
             continue
         faces.update(regions)
@@ -1042,12 +1126,20 @@ def _pack(faces,attachments,pos,colors):
                 owners_by_edge[a,b] = owner
     if any((b,a) not in owners_by_edge for a,b in owners_by_edge):
         raise ValueError("open junction")
+    seams = {(a,b) for (a,b),owner in owners_by_edge.items()
+             if owner != owners_by_edge[b,a]}
     for link in attachments:
         row = link["boundary"]
+        if len(set(row)) != len(row) or len(row) < 3:
+            raise ValueError("invalid attachment contour")
         for a,b in zip(row,row[1:]+row[:1]):
-            if (owners_by_edge.get((a,b))!=link["child"] or
+            if ((a,b) not in seams or owners_by_edge.get((a,b))!=link["child"] or
                     owners_by_edge.get((b,a))!=link["parent"]):
                 raise ValueError("damaged attachment")
+            seams.remove((a,b))
+            seams.remove((b,a))
+    if seams:
+        raise ValueError("unclaimed contact edge")
     idx,owners = [],[]
     for name,tris in faces.items():
         owners.extend([name]*len(tris))

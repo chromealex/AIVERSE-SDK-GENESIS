@@ -2,7 +2,7 @@
 
 GPU-TWIN: exempt — offline asset generation, no engine runtime state.
 """
-from math import atan2, cos, hypot, isfinite, pi, sin
+from math import atan2, cos, fsum, hypot, isfinite, pi, sin
 from struct import Struct
 
 
@@ -547,11 +547,74 @@ def _condition(surface):
     return True
 
 
-def _relax_fans(plan,surface):
+def _align_terminals(plan,surface):
+    """Match complete terminal loops, preserving directed boundary edges."""
+    from .junctions import bridge
+    parts = {p["id"]:p for p in plan["parts"]}
+    pos,ids = surface["positions"],surface["indices"]
+    by_owner = {}
+    for i,k in enumerate(surface["face_parts"]):
+        by_owner.setdefault(k,[]).append(i)
+    for seam in surface["attachments"]:
+        child,parent = seam["child"],seam["parent"]
+        origin = parts[child]["points"][0]
+        axis = parts[parent]["points"]
+        if origin!=axis[0] and origin!=axis[-1]:
+            continue
+        a = seam["boundary"]
+        keys = set(a)
+        n = len(a)
+        fs = [i for i in by_owner[child] if any(j in keys for j in ids[3*i:3*i+3])]
+        if len(fs)!=2*n:
+            continue
+        nxt = {}
+        for i in fs:
+            tri = ids[3*i:3*i+3]
+            for j,x in enumerate(tri):
+                y = tri[j-1]
+                if x not in keys and y not in keys:
+                    nxt[x] = y
+        if len(nxt)!=n or set(nxt.values())!=set(nxt):
+            continue
+        b = [min(nxt)]
+        for _ in range(n-1):
+            b.append(nxt[b[-1]])
+        if len(set(b))!=n or nxt[b[-1]]!=b[0]:
+            raise ValueError("invalid terminal correspondence")
+        # A perpendicular end ring can overhang the first child band at
+        # an elbow. Transport into the common miter plane about the same
+        # station centre, retaining each radial distance.
+        u = _unit(_sub(origin,axis[1] if origin==axis[0] else axis[-2]))
+        v = _unit(_sub(parts[child]["points"][1],origin))
+        # The operation is only defined on an intact planar terminal
+        # ring. Intersections trimmed into several contours belong to C7.
+        if any(abs(_dot(_sub(pos[x],origin),u))>1e-10*hypot(*_sub(pos[x],origin)) for x in a):
+            continue
+        tangent = _unit([p+q for p,q in zip(u,v)])
+        cross = _cross(u,tangent)
+        sine = hypot(*cross)
+        if sine>1e-12:
+            normal = _unit(cross)
+            cosine = _dot(u,tangent)
+            for x in a:
+                r = _sub(pos[x],origin)
+                w = _cross(normal,r)
+                t = _dot(normal,r)*(1-cosine)
+                pos[x] = [o+c*cosine+d*sine+h*t for o,c,d,h in zip(origin,r,w,normal)]
+
+        def cost(i):
+            return sum(sum((p-q)**2 for p,q in zip(pos[a[(j+i)%n]],pos[x])) for j,x in enumerate(b))
+        best = min(range(n),key=cost)
+        _,triangles = bridge(pos,a[best:]+a[:best],b)
+        for j,i in enumerate(fs):
+            ids[3*i:3*i+3] = triangles[3*j:3*j+3]
+
+
+def repair_orientation(plan,surface):
     """Repair sharp folds in a small welded neighbourhood, before UVs.
 
-    Evaluate each move on packed geometry. Do not trade a good corner
-    for an inverted one. A boundary vertex moves once for both owners.
+    Evaluate each move on packed geometry. Minimize the count of
+    vertices with a back-facing corner. A boundary vertex moves once for both owners.
     """
     ids = surface["indices"]
     faces = list(zip(*[iter(ids)]*3))
@@ -559,13 +622,12 @@ def _relax_fans(plan,surface):
     incidence = [[] for _ in pos]
     partners = {}
     adjacent = [[] for _ in faces]
-    radii = {p["id"]:min(min(r) for r in p["radii"]) for p in plan["parts"]}
+    parts = {p["id"]:p for p in plan["parts"]}
+    evaluated = set()
     limits = [float("inf")]*len(pos)
     for i,(a,b,c) in enumerate(faces):
-        r = radii[surface["face_parts"][i]]
         for x,y in ((a,b),(b,c),(c,a)):
             incidence[x].append(i)
-            limits[x] = min(limits[x],.06*r)
             j = partners.pop((y,x),None)
             if j is None:
                 partners[x,y] = i
@@ -598,12 +660,19 @@ def _relax_fans(plan,surface):
 
     cutoff = cos(pi/6)
     initial = pos[:]
-    for _ in range(4):
+    for _ in range(7):
         bad = {x for x in range(len(pos)) if agreement(x)<=0}
         if not bad:
             break
         changed = False
         for x in sorted({k for j in bad for i in incidence[j] for k in faces[i]}):
+            if x not in evaluated:
+                for label in sorted({surface["face_parts"][i] for i in incidence[x]}):
+                    p = parts[label]
+                    station = min(range(len(p["points"])),
+                                  key=lambda j:hypot(*_sub(initial[x],p["points"][j])))
+                    limits[x] = min(limits[x],.12*min(p["radii"][station]))
+                evaluated.add(x)
             local = incidence[x]
             vertices = sorted({j for i in local for j in faces[i]})
             edges = sorted({(min(i,j),max(i,j)) for i in local for j in adjacent[i]})
@@ -611,7 +680,7 @@ def _relax_fans(plan,surface):
             def score():
                 dots = [agreement(k) for k in vertices]
                 folds = [max(0.,cutoff-_dot(units[i],units[j])) for i,j in edges]
-                return (sum(d<=0 for d in dots),sum(d>0 for d in folds),
+                return (sum(d<=0 for d in dots),
                         sum(min(0.,d-.05)**2 for d in dots),sum(d*d for d in folds))
 
             best = score()
@@ -629,11 +698,15 @@ def _relax_fans(plan,surface):
             candidates = [(direction,d/length) for d in (scale,.25*scale,.05*scale,.25*fine)]
             for normal in baseline:
                 candidates.extend(((normal,.25*fine),(normal,-.25*fine)))
+            for axis in ((1,0,0),(0,1,0),(0,0,1)):
+                for t in (.1,.4):
+                    candidates.extend(((axis,t*limits[x]),(axis,-t*limits[x])))
             for vector,d in candidates:
                 q = [a+d*b for a,b in zip(old,vector)]
+                q = list(_XYZ.unpack(_XYZ.pack(*q)))
                 if hypot(*_sub(q,initial[x]))>limits[x]:
                     continue
-                pos[x] = list(_XYZ.unpack(_XYZ.pack(*q)))
+                pos[x] = q
                 try:
                     newer = [face(i) for i in local]
                     if any(_dot(a,b)<=0 for a,b in zip(newer,baseline)):
@@ -641,7 +714,7 @@ def _relax_fans(plan,surface):
                     for i,n in zip(local,newer):
                         units[i] = n
                     value = score()
-                    if value < best and value[1]<=best[1]:
+                    if value < best:
                         best,winner = value,pos[x]
                 except ValueError:
                     continue
@@ -670,6 +743,12 @@ def finish(plan, surface):
     if not {(child,parent) for child,parent in parts.items() if parent is not None} <= links:
         raise ValueError("incomplete attachment map")
     _check_boundaries(ids,sources,joins,parts,len(positions))
+    # Paired edges alone do not rule out a consistently inside-out shell.
+    # Translate near the geometry to condition the signed volume sum.
+    ref = positions[0]
+    xyz = [_sub(p,ref) for p in positions]
+    if fsum(_dot(xyz[a],_cross(xyz[b],xyz[c])) for a,b,c in zip(*[iter(ids)]*3))<=0:
+        raise ValueError("inward or flat shell")
     if surface.get("sharp_edges"):
         raise ValueError("unregistered sharp edge")
     return dict(positions=positions, indices=ids, colors=surface["colors"],
@@ -685,8 +764,9 @@ def build(plan, *, slots=None):
         if not callable(getattr(junctions,"stitch",None)):
             raise ValueError("C7 stitch unavailable")
         surface = junctions.stitch(plan, surface)
+        _align_terminals(plan,surface)
         for _ in range(3):
             if not _condition(surface):
                 break
-        _relax_fans(plan,surface)
+        repair_orientation(plan,surface)
     return finish(plan, surface)

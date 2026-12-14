@@ -43,6 +43,11 @@ def manifest(specs):
     return pins
 
 
+def composed(path,pins):
+    raw=git("show",pins[path]["sha"]+":"+path)
+    return raw
+
+
 def verify(pins):
     require(pins==manifest([str(x["owner"])+"="+x["sha"] for x in pins.values()]),"pins")
     changes=git("diff","--name-only",C17,"--","morphospace","CMakeLists.txt","tests",
@@ -50,7 +55,7 @@ def verify(pins):
                 "research/ms10q-events-package","research/morphospace10-integration").decode().splitlines()
     require(set(changes)<=set(pins),"unexpected drift")
     for path,pin in pins.items():
-        require(Path(path).read_bytes()==git("show",pin["sha"]+":"+path),"owner drift")
+        require(Path(path).read_bytes()==composed(path,pins),"owner drift")
 
 
 def stage(specs):
@@ -59,7 +64,7 @@ def stage(specs):
     subprocess.run(["tar","-xf","-","-C",root],input=data,check=True)
     pins=manifest(specs)
     for path,pin in pins.items():
-        (root/path).write_bytes(git("show",pin["sha"]+":"+path))
+        (root/path).write_bytes(composed(path,pins))
     (root/"pins.json").write_text(json.dumps(pins,indent=2)+"\n")
     return root
 
