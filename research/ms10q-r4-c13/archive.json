@@ -1,0 +1,20 @@
+{
+  "base": "8558f9816f8e20aeef382d0cc75a3305467a0c5e",
+  "grid": 12046,
+  "midpoint": {
+    "boundary": 13,
+    "exported": 13,
+    "rejected": 169,
+    "rows": 182,
+    "s1": 0
+  },
+  "modesIdentical": true,
+  "qualification": "not accepted",
+  "reference": {
+    "boundary": 12,
+    "exported": 12,
+    "rejected": 16,
+    "rows": 28,
+    "s1": 2
+  }
+}
