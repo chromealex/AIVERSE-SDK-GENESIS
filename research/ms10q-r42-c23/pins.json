@@ -1,0 +1,14 @@
+{
+  "morphospace/r4/contacts.py": [
+    "5c26b99337bec28ab9bbeb1a44c3f8051b2883e5",
+    "eb2de5919f9b939769f2d05215736b8ee4b41008439e5cfd4e8c20618d64820c"
+  ],
+  "morphospace/r4/field.py": [
+    "7abcc3ba93534bb20768c7809ca859dbc6ba7fed",
+    "a837fd67932adda409a54d4b87103606dea62b3768f02a00c8ae416cc231f334"
+  ],
+  "morphospace/r4/union.py": [
+    "c32e170928d0958d89f301014850a8e201a5ffe8",
+    "59e76802e4b3df0d12891a6ed22b354d57f829d36b35ab84432b1a9317b88780"
+  ]
+}
