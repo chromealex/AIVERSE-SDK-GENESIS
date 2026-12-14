@@ -76,6 +76,10 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 выбираются по GPU, потокам и памяти: что симулируется — фиксировано для мира, что рисуется —
 подстраивается под время кадра. Ближние тёплые стада двигаются по особям, и этот шаг считается на GPU
 побитно так же, как на CPU ([docs/crowd.md](docs/crowd.md)).
+подстраивается под время кадра.
+Память и обучение `src/Memory.h` ([docs/memory.md](docs/memory.md)): стадо помнит игрока, который
+убил одного из стада, и после ухода игрока из региона, забывает за срок от массы тела, обходит места
+убийств; стая, потерявшая волка, перестаёт охотиться на игрока.
 
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
@@ -101,7 +105,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
@@ -114,7 +118,7 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
   на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md) и
   [docs/morph-runtime.md](docs/morph-runtime.md). Скелет, скин, UV, материалы и
   GLB уже в C++ (`src/Morph{Rig,Uv,Materials,Textures,Glb,Gait}.h`, CLI `morph export`):
-  GLB побайтно совпадает с Python, ходячие получают клипы `gait`, остальные — `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` (`--motion`), тесты `morph_export`, `morph_motion`. Тонкие органы новых форм (пластины, кувшины, ловушки) SDF-мешер пока не замыкает.
+  GLB побайтно совпадает с Python, ходячие получают клипы `gait` (с `--gaits` ещё рысь/галоп/прыжковый галоп/иноходь/бег/скачки по массе и тяжести и переходы между ними без скольжения стоп; с `--actions` прыжок, лазание, копание, плавание лапами, [docs/gait.md](docs/gait.md)), с `--manoeuvres` парение, зависание, пике, виражи, рывок и повороты в воде, реактивный толчок, с `--emotions` позы и мимика страха, угрозы и любопытства, остальные — `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` (`--motion`), тесты `morph_export`, `morph_motion`. Тонкие органы новых форм (пластины, кувшины, ловушки) SDF-мешер пока не замыкает.
 - Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
   закрыт прокси, поэтому GLB деревьев там не запекаются.
 - Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.
