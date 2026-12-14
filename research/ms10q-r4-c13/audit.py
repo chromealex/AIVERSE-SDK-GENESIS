@@ -51,9 +51,11 @@ def grid():
     raw=blob(BASE,R+"audit.jsonl.gz")
     need(raw==blob(BASE,"research/ms10q-relative-c17/audit.jsonl.gz"),"E2 drift")
     rows=list(map(json.loads,gzip.decompress(raw).splitlines()))
-    schedule=json.loads(blob("817e8dad39b8757d48df896939f79d5e37bff1cc","research/ms10q-events-blind/schedule.json"))
-    expected={(s,i,t):kind=="old" for s in (42,43) for i,p in enumerate(schedule[str(s)]["pairs"])
-              for kind in ("old","added") for t in p[kind]}
+    # SHA-256 of sorted independent C13 schedule items from 817e8dad.
+    original=list(map(json.loads,gzip.decompress(blob(BASE,"research/ms10q-events-package/audit.jsonl.gz")).splitlines()))
+    expected={(x["seed"],x["pair"],x["t14"]):x["original"] for x in original}
+    need(len(original)==12046 and hashlib.sha256(json.dumps(sorted(expected.items())).encode()).hexdigest()
+         =="3abedcb623f185a964df7742ab7abb5ce2170979d7fde7ff7614c7b996467235","independent schedule")
     need(len(expected)==len(rows)==12046,"grid")
     mid={}
     for x in rows:

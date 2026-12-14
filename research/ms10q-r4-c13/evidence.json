@@ -1,0 +1,23 @@
+{
+  "attemptsWithSamePlan": {
+    "midpoint": 2
+  },
+  "contacts": {
+    "overlap": 92,
+    "unknown": 17
+  },
+  "evidenceSHA256": {
+    "midpoint": "2c4a85676f19ab7ab8519a5684e72de71585e0fa3b5d0aef0a836a59838ee511",
+    "peer": "0c7f41b2f1cd8f03566074e26803000791f039aba2ab2740710ccef52e539924",
+    "reference": "f0cf7f39c5f0c842c925b4061140d8b4e13bc2be58dd78cfbe48d436393d917f",
+    "repeat": "0c7f41b2f1cd8f03566074e26803000791f039aba2ab2740710ccef52e539924"
+  },
+  "exports": 0,
+  "locked": "35cca8e9a265993a49dbd00c06dfd8561cc1a9f1",
+  "pairedE2": 6,
+  "processReplay": true,
+  "reader": "945800ad573bef43d9f0d39a76610192efeb2977",
+  "reason": "contact unknown",
+  "refused": 6,
+  "trialSHA256": "9c218657ab2251028dcdf356e149018c42e34769fda414a15b092608c4fde1ab"
+}

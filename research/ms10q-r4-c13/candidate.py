@@ -14,10 +14,12 @@ def locked(pin):
     need(registration["freeze"]==lock["freeze"],"wrong freeze")
     text=blob(pin,C+"FREEZE.md")
     need(hashlib.sha256(text).hexdigest()==lock["document"],"document")
+    from freeze_check import checked
+    need(lock==checked(),"manifest mismatch")
     for name,item in lock["modules"].items():
         raw=blob(item["pin"],"morphospace/r4/"+name+".py")
         need(hashlib.sha256(raw).hexdigest()==item["sha256"],"module")
-    need(set(lock["modules"])==set(NAMES),"module set")
+    need(set(lock["modules"])==set(NAMES)|{"contacts"},"module set")
     return dict(status="bound",pins={n:i["pin"] for n,i in lock["modules"].items()})
 
 
@@ -46,7 +48,14 @@ def assess(r4,job,scope):
     except ValueError as exc:
         reason=str(exc)
         need(reason and "/" not in reason and chr(92) not in reason,"unsafe reason")
-        return dict(record,status="rejected",reason=reason)
+        need(stats["stage"] and stats["planSha256"]==h,"unbound refusal")
+        allowed=("contact gap","contact unknown","sample budget","collapsed or folded dual triangle",
+                 "R4 attribution: foreign contact","R4 attribution: swallowed source",
+                 "R4 attribution: missing direct attachment","ambiguous mixed leaf","R4 max_nodes exceeded",
+                 "R4 max_leaves exceeded","R4 depth exhausted","empty or coincident dual vertices",
+                 "leaf budget exceeded","maximum depth","depth exhausted","node budget","leaf budget",
+                 "depth limit","root contact")
+        return dict(record,status="rejected",reason=reason if reason in allowed else "other refusal")
     finally:
         need(m.q1.digest([v,p,slots])==snapshot,"mutation")
     sig=hashlib.sha256(data).hexdigest()

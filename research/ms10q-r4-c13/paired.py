@@ -9,7 +9,7 @@ NAMES=("__init__","tree","refine","field","union","extract","attribution","mater
 
 @contextlib.contextmanager
 def stage(pins):
-    need(set(pins)==set(NAMES),"module set")
+    need(set(pins) in (set(NAMES),set(NAMES)|{"contacts"}),"module set")
     root=Path(os.environ["BUILD_ROOT"]).resolve()
     need(not root.is_relative_to(ROOT),"external")
     with tempfile.TemporaryDirectory(dir=root) as folder:
