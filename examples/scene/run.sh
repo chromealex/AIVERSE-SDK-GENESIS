@@ -26,11 +26,14 @@ if [[ ! -f "$build/CMakeCache.txt" ]]; then
 fi
 cmake --build "$build" --target genesis_scene --parallel
 bin="$build/genesis_scene"
+# Baked creature GLBs (Creatures.h) live next to the build; a scripted run waits for its bakes.
+export GENESIS_SCENE_CACHE="${GENESIS_SCENE_CACHE:-${BUILD_ROOT:-$HOME/.cache/genesis-build}/creatures}"
 [[ -x "$bin" ]] || bin="$(find "$build" -name genesis_scene -type f -perm -u+x | head -1)"
 args=()
 [[ -n "$request" ]] && args=("$request")
 if [[ -z "$capture" && -z "$video" ]]; then exec "$bin" ${args[@]+"${args[@]}"}; fi
 
+export GENESIS_SCENE_BAKE_WAIT="${GENESIS_SCENE_BAKE_WAIT:-1}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 wrap=()

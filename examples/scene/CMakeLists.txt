@@ -29,3 +29,12 @@ list(TRANSFORM plugin_src PREPEND "${genesis}/src/")
 add_executable(genesis_scene Scene.cpp ${plugin_src})
 target_include_directories(genesis_scene PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(genesis_scene PRIVATE aiverse_runtime)
+# Creature baker (Bake.h): the scene runs it as a child process per breed and caches the GLBs.
+# Plain double arithmetic; no engine runtime, so the numeric mode does not apply to it.
+add_executable(genesis_bake Bake.cpp "${genesis}/src/Gait.cpp" "${AIVERSE_ROOT}/engine/platform/PluginJson.cpp")
+target_include_directories(genesis_bake PRIVATE "${genesis}/src" "${AIVERSE_ROOT}")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  target_compile_options(genesis_bake PRIVATE -ffp-contract=off)
+endif()
+add_dependencies(genesis_scene genesis_bake)
+target_compile_definitions(genesis_scene PRIVATE "GENESIS_BAKER=\"$<TARGET_FILE:genesis_bake>\"")

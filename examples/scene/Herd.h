@@ -109,7 +109,8 @@ inline bodyplan::Plan readPlan(const plugins::json::Value& v) {
     p.flightPermille=num(v,"flightPermille",0);
     const auto rgb=[&](const char* key,std::array<I,3>& out) {
         const auto& a=v[key].arr;
-        for (std::size_t k=0;k<3 && k<a.size();++k) out[k]=a[k].i64(500);
+        // bodyPlans print colours as linear 0..1 (BodyPlan.h rgbText); the plan keeps thousandths.
+        for (std::size_t k=0;k<3 && k<a.size();++k) out[k]=I(std::lround(a[k].num(.5)*1000));
     };
     rgb("color",p.color); rgb("accent",p.accent);
     p.antennae=p.skeleton==Skeleton::exo;
