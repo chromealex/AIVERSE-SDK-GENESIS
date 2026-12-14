@@ -12,6 +12,8 @@ from gates import CAPS, check
 def category(reason):
     if reason.startswith("join "):
         return "join: "+reason.partition(": ")[2]
+    if reason.startswith("face ") and reason.endswith("has back-facing corner normal"):
+        return "back-facing corner normal"
     for prefix in ("thickness","face ","missing section","radius ","length ","intersection ",
                    "invalid or duplicate","smoothness","section correspondence","attachment"):
         if reason.startswith(prefix):
