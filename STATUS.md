@@ -95,7 +95,8 @@ TerraWeave движка по планам растений (`examples/scene/Terr
 15 тиков с номером первого расходящегося тика, поздний вход по снимку состояния (`World::snapshot`,
 `Lockstep::join`, 153 КБ на Земле) или по логу входов; `Rollback` с предсказанием входа и
 пересчётом при опоздавшем входе (задержка 1 тик вместо 3). Демо двух процессов через TCP:
-`examples/netplay` (`netplay host`, `netplay join PORT`, CTest `netplay`). В живом мире свой игрок и свои спутники на
+`examples/netplay` (`netplay host`, `netplay join PORT`, CTest `netplay`); два игрока в окне
+`genesis_wild` (`GENESIS_WILD_NET=host:PORT` и `join:PORT`). В живом мире свой игрок и свои спутники на
 каждого пира. Транспорт — за игрой.
 
 **Небо и свет планеты** `src/Sky.h` ([docs/sky.md](docs/sky.md)): цвет звезды из спектра, рассеяние
