@@ -10,7 +10,7 @@ python3 -B "$d/stage.py"
 cmp "$e/audit.jsonl.gz" "$d/audit.jsonl.gz"
 case ${1:-evidence} in
   evidence)
-    git show 63f99a5a:research/ms10q-repair-c13/review.py | python3 -B - "$(git rev-parse HEAD)" "$d"
+    python3 -B "$d/independent.py" "$(git rev-parse HEAD)" "$d"
     exit ;;
   live) ;;
   *) exit 2 ;;
