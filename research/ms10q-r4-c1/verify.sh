@@ -13,7 +13,7 @@ mkdir -p "$d/morphospace/r4"
 git show b8dfa9c59e340b9f83cf07418d48de37f3808f03:morphospace/r4/__init__.py > "$d/morphospace/r4/__init__.py"
 git show 4afe84fc36a34ee0c7b4b9b8e7b490768a1e16b5:morphospace/r4/extract.py > "$d/morphospace/r4/extract.py"
 cp morphospace/r4/tree.py "$d/morphospace/r4/"
-git show 6c0457ca780a09e3365e726ee78cb617ee7deb6c:morphospace/r4/refine.py > "$d/morphospace/r4/refine.py"
+git show 560a38d228cf65481e418e44923d958e4eee1633:morphospace/r4/refine.py > "$d/morphospace/r4/refine.py"
 for seed in 1 97;do
     PYTHONHASHSEED=$seed python3 -B "$h/check.py" > "$d/$seed.csv"
     PYTHONHASHSEED=$seed python3 -B "$h/integration.py" > "$d/join$seed.csv"
