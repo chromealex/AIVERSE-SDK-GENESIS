@@ -9,6 +9,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
 ### Added: new plugin methods (all schema 1, experimental)
+- `exoplanet`: a real planet from catalogue values (star, orbit, mass, radius) gets its air, climate, water, oxygen and spin from planetary physics, each number marked observed/derived/assumed, then its stage of life, plant and animal plans and biomes; catalogue of 15 measured planets (`src/ExoplanetCatalog.h`), CLI `genesis_exoplanet`; `DetMath.h` gains portable `log` and `pow` ([docs/exoplanet.md](docs/exoplanet.md)).
 - `history` (#44): lines evolve inside every biome, disperse between neighbours, die out and take niches over; droughts, eruptions and glaciations restart evolution; the reply carries the planet's tree of life, a chronicle and a timeline ([docs/history.md](docs/history.md)).
 - `coat` (#36): cover, camouflage/warning/display colours, pattern, sexual dimorphism and growth with age ([docs/coat.md](docs/coat.md)).
 - `voice` (#40): calls, alarms, threats, steps and wingbeats of the five animals from body size, anatomy, gravity and the medium; an `audio.json` bank for the AIVERSE synth and WAV export with `genesis_voice` ([docs/voice.md](docs/voice.md)).
