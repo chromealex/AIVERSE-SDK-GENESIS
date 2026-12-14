@@ -281,7 +281,8 @@ public:
             normal = {normal[0]/k, normal[1]/k, normal[2]/k};
             Vec3 surface = move(center, dir, reach);
             // Root .2 size deeper (animals.py): Q1 measures root loop to dome tip.
-            std::vector<Vec3> pts{move(surface, normal, inset(reach, size) - reach), move(surface, normal, 1.5*size)};
+            // Root .1 size deeper (animals.py): Q1 measures root loop to dome tip.
+            std::vector<Vec3> pts{move(surface, normal, inset(reach, size) - reach - .1*size), move(surface, normal, 1.5*size)};
             add(head, pts, {{size, size}, {size*.88, size*.88}}, {.01, .012, .018}, std::nullopt, "sensor");
         }
     }
