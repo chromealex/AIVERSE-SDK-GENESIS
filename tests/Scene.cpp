@@ -6,6 +6,7 @@
 // crawlers on land. With a path argument the planet's behaviour parameters are written there,
 // and CTest compares the files of the two numeric modes.
 #include "Herd.h"
+#include "Lineage.h"
 #include "engine/platform/Plugins.h"
 #include <chrono>
 #include <cmath>
@@ -141,6 +142,60 @@ void grove(const Spec& spec) {
 }
 } // namespace
 
+// Baked breeds (Lineage.h): one per grazer founder line and one per other viable plan, cache keys stable and integer-derived (the parity file compares them across
+// numeric modes, so both modes share one cache), and an individual's look is its genes relative to its line.
+void breedChecks(const Spec& spec,const char* preset,std::string& parity) {
+    const auto list=breeds(spec,"genesis-scene-0");
+    const auto again=breeds(spec,"genesis-scene-0");
+    CHECK(list.size()==again.size());
+    std::set<std::string> keys;
+    int lines=0;
+    for (std::size_t i=0;i<list.size();++i) {
+        const auto& b=list[i];
+        CHECK(b.key==again[i].key && b.key.size()==16);
+        CHECK(b.key==bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk));
+        CHECK(keys.insert(b.key).second);   // no two breeds share a body
+        CHECK(b.walk==(b.niche!=bodyplan::Niche::swimmer));
+        CHECK(b.vector.rfind("{\"version\":\"morphospace/1\"",0)==0);   // bodyplan_forms checks these plans
+        if (b.niche==bodyplan::Niche::grazer) {
+            ++lines;
+            CHECK(b.vector==eco::vector(b.genes,ecosystemConfig(spec,"genesis-scene-0").planet));
+        } else CHECK(b.vector==bodyplan::vector(bodyplan::design(b.niche,spec.environment)));
+        parity+=std::string(preset)+" breed "+bodyplan::name(b.niche)+" "+std::to_string(b.line)+" "+b.key+"\n";
+    }
+    CHECK(lines==2);   // two founders, two baked grazer bodies
+    CHECK(list.back().niche!=bodyplan::Niche::grazer || !spec.predator);
+    bool hunter=false;
+    for (const auto& b:list) hunter|=b.niche==bodyplan::Niche::predator;
+    CHECK(hunter==spec.predator);
+    // Another gravity is another gait, so another bake.
+    auto heavier=spec;
+    heavier.gravityMilliG+=200;
+    CHECK(breeds(heavier,"genesis-scene-0")[0].key!=list[0].key);
+    // Look: the line's own genes change nothing; bigger, longer-legged, brighter individuals show it.
+    const auto& line=list[0].genes;
+    const auto color=spec.plan(bodyplan::Niche::grazer).color;
+    CHECK(color==bodyplan::design(bodyplan::Niche::grazer,spec.environment).color);   // the reply's plan colour reads back
+    const auto same=look(line,line,color);
+    CHECK(same.scale==1.f && same.legs==1.f && same.tint[0]==1.f && same.tint[1]==1.f && same.tint[2]==1.f);
+    auto big=line;
+    big[eco::size]=std::min(line[eco::size]+40,255); big[eco::limbs]=std::min(line[eco::limbs]+40,255);
+    big[eco::pattern]=std::min(line[eco::pattern]+40,255);
+    const auto l=look(big,line,color);
+    CHECK(l.scale>1.f && l.legs>1.f && l.tint[0]+l.tint[1]+l.tint[2]>3.f);   // brighter coat
+    // Every individual of a run stays a plausible variation of its line's body.
+    Herd herd(spec,"genesis-scene-0");
+    for (int t=0;t<900;++t) herd.tick();
+    herd.world().each<Creature>([&](Entity,Creature& c) {
+        CHECK(c.founder==0 || c.founder==1);
+        const auto& g=list[std::size_t(c.founder)];
+        CHECK(g.line==int(c.founder));
+        const auto v=look(c.genes,g.genes,color);
+        CHECK(v.scale>.6f && v.scale<1.6f && v.legs>.7f && v.legs<1.4f);
+        for (float x:v.tint) CHECK(x>.5f && x<2.f);
+    });
+}
+
 int main(int argc,char** argv) try {
     std::string parity;   // behaviour parameters of every plan, compared across numeric modes
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -153,8 +208,12 @@ int main(int argc,char** argv) try {
     try { readWorld(R"({"schema":5})"); } catch (const std::runtime_error&) { rejected=true; }
     CHECK(rejected);
 
+    std::string bakeVector;   // the Earth predator, for the scene_bake check (fast to mesh)
     for (const char* preset:{"earth","superEarth","ocean","redStar","locked","alteredAir"}) {
         const auto spec=readWorld(world(request(preset)));
+        breedChecks(spec,preset,parity);
+        if (std::string(preset)=="earth")
+            for (const auto& b:breeds(spec,"genesis-scene-0")) if (b.niche==bodyplan::Niche::predator) bakeVector=b.vector;
         CHECK(spec.preset==preset);
         CHECK(spec.anatomy.legMm>0 && spec.anatomy.trunkMm>0);
         grove(spec);
@@ -240,6 +299,12 @@ int main(int argc,char** argv) try {
     if (argc>1) {
         std::ofstream out(argv[1],std::ios::binary);
         out<<parity;
+        CHECK(bool(out));
+    }
+    if (argc>2) {
+        CHECK(!bakeVector.empty());
+        std::ofstream out(argv[2],std::ios::binary);
+        out<<bakeVector;
         CHECK(bool(out));
     }
     std::cout<<"scene ok\n";
