@@ -1,11 +1,12 @@
 """Conservative support refinement in metres for the offline R4 path.
 GPU-TWIN: exempt — asset authoring only, outside engine simulation.
 """
-from math import inf, isfinite, nextafter
+from math import inf, isfinite, nextafter, ulp
+from fractions import Fraction
 
 
 def _scalar(x):
-    if type(x) not in (int, float) or not isfinite(x):
+    if type(x) not in (int, float) or (type(x) is int and x.bit_length()>1023) or not isfinite(x):
         raise ValueError("finite scalar required")
     return x
 
@@ -25,6 +26,15 @@ def _box(p):
     scale = min(_scalar(p[k]) for k in ("radius", "curvature_radius", "length") if k in p)
     if scale <= 0:
         raise ValueError("invalid local scale")
+    # C6 pads every world axis by max station semiaxis on both sides.
+    # Thus A >= major and b <= minor over the entire tapered segment.
+    # Evaluate b²/A exactly once per primitive, round down to binary64.
+    A = min(Fraction(y)-Fraction(x) for x,y in zip(lo,hi))/2
+    b = Fraction(p["radius"])
+    if A > b:
+        rho = b*b/A
+        rounded = float(rho)
+        scale = min(scale, nextafter(rounded, 0.) if rounded > rho else rounded)
     return lo, hi, scale
 
 
@@ -48,13 +58,27 @@ def prepare(primitives, config):
         raise ValueError("missing supports")
     root = _index(list(map(_box, primitives)))
 
+    # C1 evaluates o + step*(i + h/2) and the corners separately.
+    # Cover the multiplication and addition at both locations, even
+    # when cancellation near the origin magnifies their relative error.
+    pad = 0.
+    if "origin" in config:
+        origin = _point(config["origin"])
+        depth = config.get("depth")
+        if type(depth) is not int or not 0 <= depth <= 52:
+            raise ValueError("invalid depth")
+        span = _scalar(config.get("step"))*(1 << depth)
+        if not isfinite(span) or span <= 0:
+            raise ValueError("invalid span")
+        pad = 4*ulp(_scalar(max(map(abs, origin))+span))
+
     def decide(center, size, values):
         c = _point(center)
         if _scalar(size) <= 0 or not isinstance(values, (list, tuple)) or len(values) != 8:
             raise ValueError("invalid cube")
         for value in values:
             _scalar(value)
-        half = nextafter(size*.5, inf)
+        half = nextafter(size*.5+pad, inf)
         left = tuple(nextafter(x-half, -inf) for x in c)
         right = tuple(nextafter(x+half, inf) for x in c)
         pending = [root]
