@@ -176,7 +176,9 @@ class _Plan:
             surface = _move(center, unit, reach)
             # The root sits .2 size deeper: Q1 measures a short sensor from
             # its root loop on the head to the tip of its end dome.
-            points = [_move(surface, normal, _inset(reach, size)-reach), _move(surface, normal, 1.5*size)]
+            # The root sits .1 size deeper: Q1 measures a stubby sensor from
+            # its root loop on the head to the tip of its end dome (+12 %).
+            points = [_move(surface, normal, _inset(reach, size)-reach-.1*size), _move(surface, normal, 1.5*size)]
             self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
     def appendages(self, body, head, a):
