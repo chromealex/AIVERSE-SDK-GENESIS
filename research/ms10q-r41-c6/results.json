@@ -1,0 +1,16 @@
+{
+  "cap_slope": 524288.0,
+  "counts": {
+    "box_samples": 8640,
+    "inside": 550,
+    "outside": 364,
+    "unknown": 46
+  },
+  "false_negative_rounding": {
+    "kind": "unknown",
+    "lower": -5.244804590631715e-16,
+    "margin": 0.0,
+    "upper": 5.244804590631715e-16,
+    "value": -2.913780328128723e-17
+  }
+}
