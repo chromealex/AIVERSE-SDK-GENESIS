@@ -76,8 +76,9 @@ def _surface(plan, stats):
             [p["id"] for p in plan["parts"] for _ in p["points"][1:]],
             "incomplete sweep")
     cfg = config(primitives)
-    stats.update(primitives=len(primitives), step=cfg["step"], stage="tree")
-    sample = union.prepare(primitives)
+    stats.update(primitives=len(primitives), step=cfg["step"], stage="contacts")
+    sample = union.checked(plan, primitives)
+    stats["stage"] = "tree"
     value = lattice(cfg, sample, stats)
     decide = refine.prepare(primitives, cfg)
     stats["nodes"] = 0
@@ -121,6 +122,7 @@ def export_active(vector, seed, plan, *, slots=None, stats=None):
     surface = uv.build(plan, surface)
     stats["stage"] = "rig"
     skin = rig.build(plan, surface)
+    stats["uvCopies"] = uv.check_skin(surface, skin)
     stats["stage"] = "materials"
     pbr = materials.build(plan, surface, fields, seed)
     stats["stage"] = "glb"

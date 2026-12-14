@@ -9,3 +9,8 @@ The tree receives a counted decision callback. No balancing pass.
 Stage names preflight, covers, field, tree, extract, attribution, weld,
 surface, uv, rig, materials, glb, exported. No real trials before FREEZE.md.
 GPU-TWIN: exempt — offline authoring only, no engine runtime algorithm.
+
+Pre-freeze integration. At stage contacts, C7 checked(plan, primitives)
+creates the same prepare sampler and requires C12 interior witnesses
+for mandatory contacts. Unknown or gaps reject. No blending or relabeling.
+After rig.build enforce C8 check_skin on every UV copy before material packing.
