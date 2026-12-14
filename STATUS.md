@@ -60,7 +60,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 38/38 (плюс `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 39/39 (включая `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
