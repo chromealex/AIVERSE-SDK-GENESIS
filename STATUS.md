@@ -33,6 +33,8 @@ SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого
 | `plantplan` | четыре яруса растений планеты (деревья, кустарник, почва, водоросли) из её параметров: на Земле лиственные деревья, кусты, трава, ламинария; в жаре и засухе — колонны-суккуленты и розетки, в холоде — хвоя и подушки, на бедной азотом почве — ловушки и кувшины, цвет листвы от спектра звезды ([docs/plantplan.md](docs/plantplan.md)); `world` (схема 29) и демо-сцена их используют |
 | `biomes` | биомы одной планеты из её климата и рельефа (лес, степь, пустыня, тундра, лёд, рифы, океан…): у каждого свой климат по месяцам, растения и животные планов планеты, пищевая сеть с плотностями, суточная активность ниш; миграции между биомами, охота через берег, сезоны и день/ночь; на Земле — тропический лес у экватора, пустыни в субтропиках, тайга и тундра к полюсам; C++ `biome::atlas`/`moment` ведёт солнце демо-сцены ([docs/biomes.md](docs/biomes.md)) |
 | `symbiosis` | опыление ярусов растений (ветер, животные, вода, сам), цвет и время цветения; союзы (микориза, азотфиксация, лишайники, брожение в кишечнике, расчистка от клещей, водоросли рифов с порогом обесцвечивания и карбонатом от CO₂); паразиты ниш (экто, кишечные, кровяные через летающих ползунов, паразитоиды) с ценой для плотности; на Земле болезни растут к тропикам ([docs/symbiosis.md](docs/symbiosis.md)) |
+| `depths` | море каждого морского биома по глубинам: солнечная, сумеречная, тёмная зоны и дно по свету звезды и мутности, температура, давление, морской снег; пловец каждой зоны, свечение, глаза, студенистость, ночные миграции; планктон, рифы, гидротермальные источники ([docs/depths.md](docs/depths.md)) |
+| `microfauna` | фон мелкой жизни каждого биома для частиц: муравьи, мошка, опылители, бабочки, мотыльки, светлячки (или светляки на земле, если ползуны не летают), свечение моря, криль; месяцы и часы, `active` на момент; C++ `micro::particles` ставит частицы в плитку из зерна без хранения ([docs/microfauna.md](docs/microfauna.md)) |
 
 Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
 `aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
@@ -81,7 +83,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `symbiosis`, `symbiosis_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `symbiosis`, `symbiosis_parity`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
