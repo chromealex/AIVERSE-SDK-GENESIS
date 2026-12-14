@@ -41,23 +41,23 @@ git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
 
 ## Uso
 
-Llama a generate para calcular los parámetros de deformación. El motor entrega la respuesta JSON mediante pump(). Para obtener GLB y PNG, sigue el ejemplo sin conexión.
+Llama a world con los parámetros del planeta y un brief de diseño; la clave "schema" fija la versión de respuesta para la que escribiste tu código. El motor entrega la respuesta JSON mediante pump(). Para obtener GLB y PNG, sigue el ejemplo sin conexión.
 
 ```cpp
 #include "engine/platform/Plugins.h"
 #include <iostream>
 
 void experiment() {
-    aiverse::plugins::call("genesis", "generate",
-        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+    aiverse::plugins::call("genesis", "world",
+        R"({"preset":"earth","seed":7,"schema":29,"creatures":[{"role":"grazer"}]})",
         [](const aiverse::plugins::Result& r) {
             std::cout << (r.ok ? r.data : r.error) << '\n';
         });
 }
 ```
 
-[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[Guía para desarrolladores](docs/guide.md) · [API](docs/api.md) · [Juego de ejemplo](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## Límites y licencias
 
-Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK aún no tiene licencia asignada. La línea de investigación Virtual Earth se separó del SDK y está congelada.
+Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK se distribuye bajo la licencia Apache-2.0 ([LICENSE](LICENSE)). La línea de investigación Virtual Earth se separó del SDK y está congelada.

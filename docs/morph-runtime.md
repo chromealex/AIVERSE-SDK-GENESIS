@@ -106,6 +106,44 @@ Animals ignore `trap`/`pitcher`, plants ignore animal kinds. Example vectors:
 gait clips); `morph motion <vector> <seed>` checks them on the skeleton alone.
 CTest `morph_motion` (also runs the glTF Validator with `GLTF_VALIDATOR_DIR`).
 
+Manoeuvres (`MotionOptions::manoeuvres`, `morph export --manoeuvres`,
+`morph motion <vector> <seed> --manoeuvres`), each after the clip of its mode:
+
+| mode | clips | what moves |
+|------|-------|------------|
+| Flap | `Soar` | wings held 0.08 rad above level, tips tremble, tail steers |
+| | `Hover` | body pitched 0.55 rad nose-up, 5x faster figure-of-eight strokes (lift and sweep in the wing root) |
+| | `Dive` | body 0.45 rad nose-down, wings swept back 0.85 rad along the body, tips flutter |
+| | `BankLeft`, `BankRight` | body rolls 0.35 rad into the turn, inner wing beats at 55 %, tail twists |
+| Swim (finned, legless) | `SwimFast` | 1.6x amplitude, 1.8x beat |
+| | `SwimLeft`, `SwimRight` | the body curves 0.6 rad into a C towards the side (tail 0.36 rad), smaller beats |
+| Swim (tentacles) | `Jet` | every tentacle closes towards the body axis in a quarter loop and reopens slowly |
+| Glide | `GlideLeft`, `GlideRight` | body rolls 0.25 rad into the turn, tail steers |
+
+Left is the creature's +X side. Rolls and pitches are keys on the skeleton root, so the
+host keeps the creature's heading and moves it along the turn.
+
+Emotions (`src/MorphEmotion.h`, `morph export --emotions`): `Fear`, `Threat`, `Curious`,
+96 keys over 2 s, held poses that breathe, on whatever organs the plan has:
+
+| | Fear | Threat | Curious |
+|---|------|--------|---------|
+| eyes (`sensor`, scale keys) | widened 1.3 | narrowed (1.1, 0.7, 1.1) | 1.15, gaze sweeps 0.25 rad |
+| head | 0.15 rad down, 8 Hz tremble | 0.1 rad up (face forward) | tilts 0.3 rad side to side |
+| neck | bent 0.35 rad down | 0.2 rad forward-down | raised 0.25 rad |
+| tail | tucked 0.6 rad | raised 0.4 rad, 6 Hz quiver | raised 0.25 rad, waving |
+| antennae | laid back 0.4 rad | lowered 0.2 rad | waving in turn |
+| wings | folded back 0.6 rad | spread 0.35 rad, quivering | half open |
+| fins | clamped 0.25 rad | erect 0.3 rad | fluttering |
+| tentacles | curled in 0.45 rad | spread 0.25 rad | travelling ripple |
+| plates | shut 0.1 rad | raised 0.15 rad | rest |
+| body on legs (`gait::Pose`) | 14 % of hip height lower, nose-down 0.04, tremble | 6 % higher, lean 0.03, sway | nose-up 0.04 |
+
+Walkers get the body posture from the gait solver (`Options::poses`, feet planted, rise
+and pitch limited by the legs' spare reach, docs/gait.md) and the face and organ channels
+laid over it (`mergeClips`). The GLB writer gained `scale` channels (`AnimClip::scales`),
+written only when a clip has them, so earlier GLBs are byte-identical.
+
 Meshing the new forms (Linux, 4 cores): the 2 g serpent from `bodyplan` meshes with
 the default settings in 72 s (94 000 faces). Thin organs still fail the contoured
 body: armadillo plates, pitcher, flytrap (non-manifold DC body at `MORPH_RES` 0.8,
@@ -172,14 +210,14 @@ Q1 on C++ output (`tests/morph_q1.py`), defaults:
 
 | Case | Faces | Result |
 |---|---|---|
-| Earth predator (bodyplan seed 7) | 62,508 | materials, geometry, detail pass; 30 edges > 30° (fore-limb roots, neck–head joint) |
+| Earth predator (bodyplan seed 7) | 58,982 | materials, geometry, detail pass; 24 edges > 30° (fore-limb roots, neck–head joint) |
 | serpent 42 | 131,358 | smooth passes (0 edges > 30°); detail: missing section a3@2.5 u |
-| quadruped 42 | 57,110 | 31 edges > 30°; detail: missing section a6@0.5 u |
-| hexapod 42 | 89,104 | 106 edges > 30°; detail: missing section a6@0.5 u |
+| quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
+| hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
 | fish 42 | 159,326 | 85 edges > 30°; detail: split part a11 |
 | biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 |
 | cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 |
-| medusa 42 | 127,984 | rejected by UV: one folded triangle on the bell |
+| medusa 42 | 127,984 | 444 edges > 30°; detail: ambiguous join a1@0 (UV fold fixed) |
 | arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
 | bird 42 | 649,108 | meshes in 7 min with `MORPH_FLAT=1` (speed pass); 26 label issues |
 | plants | — | thin organs thread |
@@ -248,6 +286,24 @@ rays dropped from 34 to 14 (arthropod), 132 to 100 (biped), 46 to 18
 which the validator measures by the join loop. Single beaks, horns and spines
 still start at the parent axis.
 
+Hip segments (14 Dec, second pass): a paired limb's first segment leaves along
+the outward normal of the parent section ellipse at its root, the rest of the
+limb keeps its pitch and bend. A leg dropping straight down from a root 45°
+below the side buried the inner ray of its first half-station in the body
+("missing section a6@0.5 u" on quadruped, hexapod and the Earth predator).
+Limb rays within 0.45 of a limb radius of another part: quadruped 8 → 0,
+hexapod 10 → 2 (front pair, 0.33), arthropod 4 → 0. The gait treats such a
+hip segment (out of the leg's bend plane by more than 30°) as a rigid coxa and
+starts the IK chain at the next joint (`bindGait`). Python and C++ together,
+plan parity 666/666.
+
+`morph surface`/`export` (thin-organ path, `meshSheets`) now relaxes folded
+corners like `meshBody` when the body has no thin organs. `repairFolds` judges
+corners at float32 (export) precision with angle-weighted normals, as the UV
+stage does, and also relaxes near-collinear slivers; a single sliver flipped by
+rounding was rejected by UV ("back-facing corner normal"). The join cut and
+`untangle` stay off on that path: both add edges over 30° (serpent 0 → 2).
+
 Necks are arched (14 Dec): the first neck segment continues the body axis,
 the middle two rise, the last one enters the head along its axis. A straight
 neck at 37° made the neck's half-station ray and the body's last half-station
@@ -258,9 +314,11 @@ surface, so their side and root rim are measurable.
 ## Findings that no mesher can fix (were raised with the owner)
 
 1. Limbs on measurement rays. `tests/morphospace_detail.py` measures every
-   part section along ±u/±v from each station. The plan attaches limbs close to
+   part section along ±u/±v from each station. The plan attached limbs close to
    those rays (arthropod a4/a5: 4 mm from a0 station 2.5, limb radius 9 mm), so
-   the parent surface there is covered: "missing section a0@2.5 u".
+   the parent surface there was covered: "missing section a0@2.5 u". Fixed for
+   legs by the 45° roots and the hip segments above; still open on biped
+   (arms along the body), fins, tentacles and plates.
 2. Embedded sensors. Sensor roots are at 0.82 of the head radius, tips at 1.04.
    The join loop lies on the head surface, so the measured sensor length differs
    from the plan by most of its length (limit 10 %).

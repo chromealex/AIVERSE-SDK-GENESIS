@@ -15,12 +15,20 @@ inline living::Ground wildGround(const Spec& s) {
     return g;
 }
 
+// World settings from the planet: gravity (mounts) and plant productivity (ecology, Ecology.h).
+inline living::Config wildConfig(const Spec& s,living::Config c={}) {
+    c.gravityMg=s.gravityMilliG;
+    c.productivityPermille=bodyplan::factors(s.environment).productivity;
+    return c;
+}
+
 // densityPermille: 1000 = the default game density (src/Living.h `density`).
 inline std::vector<living::Species> wildSpecies(const Spec& s,const std::vector<eco::Genome>& grazerLines,I densityPermille=1000) {
     const auto b=behaviors(s);
     std::vector<living::Species> out;
     for (auto n:bodyplan::niches) {
-        auto sp=living::species(s.plan(n),b[std::size_t(n)],densityPermille);
+        // A tidally locked world has no seasons: its animals breed all year round (Social.h).
+        auto sp=living::species(s.plan(n),b[std::size_t(n)],densityPermille,s.gravityMilliG,s.environment.locked ? 0 : 1000);
         if (n==bodyplan::Niche::grazer) {
             sp.lines=grazerLines;
             // The scene draws the deer template for the herd: keep its size for LOD and spacing.

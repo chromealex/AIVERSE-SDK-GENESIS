@@ -206,18 +206,34 @@ inline int repairFolds(const Body& body, std::vector<Vec3>& pos, const std::vect
             ring[faces[f][k]].push_back(faces[f][(k+1)%3]);
             incident[faces[f][k]].push_back(f);
         }
-    auto fn = [&](int f) { auto& t = faces[f]; return cross(sub(pos[t[1]], pos[t[0]]), sub(pos[t[2]], pos[t[0]])); };
+    // Judge corners at export precision (float32): a near-collinear sliver left
+    // by the join cut can flip orientation when its vertices are rounded.
+    auto r32 = [&](int v) { return Vec3{(double)(float)pos[v][0], (double)(float)pos[v][1], (double)(float)pos[v][2]}; };
+    auto fn = [&](int f) { auto& t = faces[f]; Vec3 a = r32(t[0]); return cross(sub(r32(t[1]), a), sub(r32(t[2]), a)); };
+    auto sliver = [&](int f) {
+        auto& t = faces[f];
+        double e = 0;
+        for (int k = 0; k < 3; ++k) e = std::max(e, dot(sub(pos[t[k]], pos[t[(k+1)%3]]), sub(pos[t[k]], pos[t[(k+1)%3]])));
+        return norm(fn(f)) <= 1e-4*e;
+    };
     int fixedCount = 0;
     for (int round = 0; round < rounds; ++round) {
+        // Angle-weighted vertex normals, as the UV/tangent stage computes them
+        // (mesh.angle_normals): an area-weighted test passes corners UV rejects.
         std::vector<Vec3> vn(pos.size(), Vec3{0, 0, 0});
         for (int f = 0; f < (int)faces.size(); ++f) {
             Vec3 n = fn(f);
-            for (int v : faces[f]) vn[v] = add(vn[v], n);
+            double area = norm(n);
+            if (!(area > 0)) continue;
+            for (int k = 0; k < 3; ++k) {
+                Vec3 o = r32(faces[f][k]), e1 = sub(r32(faces[f][(k+1)%3]), o), e2 = sub(r32(faces[f][(k+2)%3]), o);
+                vn[faces[f][k]] = add(vn[faces[f][k]], scale(n, std::atan2(area, dot(e1, e2))/area));
+            }
         }
         std::vector<int> bad;
         for (size_t v = 0; v < pos.size(); ++v)
             for (int f : incident[v])
-                if (dot(fn(f), vn[v]) <= .05*norm(fn(f))*norm(vn[v])) { bad.push_back((int)v); break; }
+                if (dot(fn(f), vn[v]) <= .05*norm(fn(f))*norm(vn[v]) || sliver(f)) { bad.push_back((int)v); break; }
         if (bad.empty()) break;
         std::vector<char> mark(pos.size(), 0);
         for (int v : bad) {

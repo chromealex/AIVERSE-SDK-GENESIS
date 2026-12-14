@@ -1,0 +1,129 @@
+# Developer guide · GENESIS SDK 0.1.0
+
+GENESIS is an AIVERSE plugin that grows a planet's life from its physical parameters. You give it
+gravity, temperature, light, air, ocean and a short designer brief; it answers with the species that
+evolved there: body plans for each animal niche, plant layers, populations with genes, and walk
+cycles. Earth parameters give recognisable Earth animals; other planets give their own fauna.
+
+This guide takes you from an empty game project to creatures on screen. The contract (versions,
+schemas, stability) is in [api.md](api.md); a complete small game is in [examples/game](../examples/game/README.md).
+
+## 1. Install
+
+The plugin lives in your game project as a folder and is built by `aiversebuild` with the rest of
+your game. It is tested against one AIVERSE engine commit, pinned in [AGENTS.md](../AGENTS.md).
+
+```sh
+git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+```
+
+```json
+{"plugins":{"genesis":{}}}
+```
+
+The second block goes into `game.json`. The plugin has no external dependencies; its licence
+(Apache-2.0) and notice are added to your app's `plugin-notices.txt` automatically.
+
+## 2. First call
+
+All methods go through the engine plugin bridge. A call is asynchronous: the callback runs on a later
+`plugins::pump()`, which the AIVERSE platform loop does every frame.
+
+```cpp
+#include "engine/platform/PluginJson.h"
+#include "engine/platform/Plugins.h"
+
+namespace json = aiverse::plugins::json;
+
+void populate() {
+    // Pin the reply layout this code reads: a future SDK that changes it fails loudly instead.
+    const char* request = R"({"preset":"earth","seed":7,"schema":29,
+        "creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";
+    aiverse::plugins::call("genesis", "world", request, [](const aiverse::plugins::Result& r) {
+        if (!r.ok) { /* r.error says what was wrong with the request */ return; }
+        const auto world = json::parseOr(r.data);
+        for (const auto& plan : world["bodyPlans"].arr) {
+            if (!plan["viable"].boolean()) continue;            // this niche is empty on this planet
+            spawnSpecies(plan["niche"].str(),                   // grazer, predator, flyer, crawler, swimmer
+                         plan["lengthMm"].i64() / 1000.0,       // body length, metres
+                         plan["legPairs"].i64(),
+                         plan["color"]);                        // linear RGB
+        }
+    });
+}
+```
+
+Optionally call `api` first (it takes `{}`) and check that the `world` row's `oldest`..`schema`
+range contains the schema you pin; [Expedition.h](../examples/game/Expedition.h) has a ten-line
+`compatible()` you can copy.
+
+## 3. What to read from a planet
+
+| You want | Call | Read |
+|---|---|---|
+| Which animals live here and what they look like | `world` or `bodyplan` | `bodyPlans[]`: `niche`, `viable`, `description`, `skeleton`, `cover`, `legPairs`, `wingPairs`, `finPairs`, sizes in mm, `color`, `accent`, `vector` (input of the body generator) |
+| Which plants grow, how tall, what colour | `world` or `plantplan` | `plantPlans[]`: `layer`, `heightMm`, `crownMm`, `leafColor`, `coverPermille` |
+| Named species for a designer brief | `world` | `creatures[]`: `role`, `name`, `sizeMm`, `scaryPermille`, `traits`, `look`, `form` |
+| A living population that breeds and evolves | `ecosystem` with `"niche"` | individuals with `genes` and the body `vector` of each lineage ([ecosystem.md](ecosystem.md)) |
+| Walk and idle animation for your rig | `gait` | clips `Walk`, `WalkRootMotion`, `Idle` as quaternion keys ([gait.md](gait.md)) |
+
+Planet keys are the same for every method that takes a planet: start from a `preset` (`earth`,
+`superEarth`, `ocean`, `redStar`, `locked`, `alteredAir`) and override any key, e.g.
+`{"preset":"earth","gravityMilliG":1800,"temperatureC":30}`. Each parameter moves the result
+smoothly; there is no lookup by preset name. The full key list is in [world.md](world.md).
+
+## 4. From plans to meshes
+
+Three ways, from quickest to richest:
+
+1. **Primitives** sized and coloured from the plan, as the [example game](../examples/game/README.md)
+   and the [demo scene](scene.md) do. Good for prototyping and for distant LODs.
+2. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
+   plan vector to skinned, UV-mapped, textured GLB with gait clips. Runtime-ready but still
+   experimental: see [morph-runtime.md](morph-runtime.md) for what passes quality checks.
+3. **Offline bake** in Python (`examples/world.py`, `examples/bake.py`): photoreal GLB and PNG from
+   the 30 CC0 source models ([model.md](model.md)). Run at build time, ship the assets.
+
+## 5. Numeric modes and determinism
+
+AIVERSE builds in a deterministic Fixed mode (`AIVERSE_NUMERIC_FLOAT=0`, lockstep multiplayer,
+replays) or a float mode (`=1`). GENESIS runs in both: within one mode the same request gives the
+same bytes on every machine, so a seed is a save game. The test suite runs every check in both modes.
+Do not mix replies from the two modes in one networked session.
+
+## 6. Designer and agent tools
+
+- **AIVERSE Studio**: the Studio plugin in `studio/` gives the Studio agent `genesis_world` and
+  `genesis_world_options` ([studio.md](studio.md)); the skill [genesis-world](../skills/genesis-world/SKILL.md)
+  turns a plain description into a `world` request.
+- **Demo scene**: `examples/scene/run.sh` shows a whole planet with every niche alive ([scene.md](scene.md)).
+
+## 7. Building and testing the SDK itself
+
+```sh
+git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
+git -C "$AIVERSE_ROOT" checkout "$(grep -oE '[0-9a-f]{40}' AGENTS.md | head -1)"
+cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_ROOT/genesis" -j
+ctest --test-dir "$BUILD_ROOT/genesis"
+```
+
+GitHub Actions runs the same on every pull request ([.github/workflows/ci.yml](../.github/workflows/ci.yml)).
+
+## 8. Troubleshooting
+
+| Error | Meaning |
+|---|---|
+| `Unknown GENESIS method` | the method name is wrong or the plugin is older than your code; call `api` |
+| `genesis <method>: caller pinned schema …` | your code was written for another reply layout; see [CHANGELOG.md](../CHANGELOG.md) |
+| `Unknown or invalid parameter: <key>` | a typo or a key the method does not take |
+| `Expected a JSON object up to 1024 bytes` | planet keys too long, or not a JSON object |
+| `Expected integer parameter` | every planet value is an integer in the unit of its name |
+| a niche with `viable: false` | nothing can live in that niche on this planet; that is a result, not an error |
+
+## Limits
+
+Listed per method in its document and in [STATUS.md](../STATUS.md). The main ones today: the C++
+body generator does not yet pass every quality check (Q1), the predator species in `world.creatures`
+still uses the deer recipe for its offline bake, and the plugin returns numbers only: meshes come from
+one of the three paths above.

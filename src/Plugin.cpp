@@ -1,3 +1,4 @@
+#include "Api.h"
 #include "Morphospace.h"
 #include "EcosystemReply.h"
 #include "Fauna.h"
@@ -9,10 +10,18 @@
 #include "Evolution.h"
 #include "PlantPlan.h"
 #include "Biome.h"
+#include "History.h"
+#include "Voice.h"
+#include "Symbiosis.h"
+#include "Depths.h"
+#include "Microfauna.h"
+#include "Sapience.h"
+#include "Coat.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
 #include <cmath>
+#include <map>
 #include <set>
 #include <stdexcept>
 
@@ -445,11 +454,11 @@ struct Animals {
     evolution::History history;
     bool evolved=true;
 };
-Animals evolveAnimals(const bodyplan::Environment& e,std::uint64_t seed,int epochs=1024,bool evolve=true) {
+Animals evolveAnimals(const bodyplan::Environment& e,const evolution::Settings& s,bool evolve=true) {
     Animals a;
     a.evolved=evolve;
     if (!evolve) { a.plans=bodyplan::fauna(e); return a; }
-    a.history=evolution::run(e,{seed,epochs});
+    a.history=evolution::run(e,s);
     a.plans=evolution::fauna(e,a.history);
     return a;
 }
@@ -541,7 +550,7 @@ std::string evolutionArgs(const std::string& args,EvolutionArgs& out) {
 
 Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
-    const auto a=evolveAnimals(environment(r),x.seed,x.epochs,x.evolve);
+    const auto a=evolveAnimals(environment(r),{x.seed,x.epochs},x.evolve);
     auto result=Value::object();
     result.set("schema",Value::number(2)).set("experiment",Value::string("bodyplan"))
           .set("preset",Value::string(r.preset)).set("plans",bodyPlans(a));
@@ -549,17 +558,281 @@ Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
-// Biomes of one planet: climate cells, biome kinds, their life, food webs and links.
-std::string biomesReply(const std::string& args) {
+// An integer key of a request, in [lo, hi].
+long long integerKey(const Value& v,const std::string& key,long long lo,long long hi) {
+    long long n=-1;
+    auto end=v.s.data()+v.s.size();
+    auto parsed=std::from_chars(v.s.data(),end,n);
+    if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end || n<lo || n>hi)
+        throw std::invalid_argument("Expected integer "+key+" "+std::to_string(lo)+".."+std::to_string(hi));
+    return n;
+}
+
+// The planet history keys (History.h): seed, epochs, events.
+struct HistoryArgs { history::Settings settings; bool evolve=false; bool full=false; };
+history::Event eventArg(const Value& v) {
+    if (!v.isObject()) throw std::invalid_argument("Expected an event object");
+    history::Event ev;
+    bool typed=false, timed=false;
+    for (const auto& [key,x] : v.obj) {
+        if (v.find(key)!=&x) throw std::invalid_argument("Duplicate event key");
+        if (key=="type") {
+            if (x.type!=Value::Type::String || !history::kind(x.s,ev.kind))
+                throw std::invalid_argument("Expected event type drought, eruption or glaciation");
+            typed=true;
+        } else if (key=="epoch") { ev.epoch=int(integerKey(x,"event epoch",1,16384)); timed=true; }
+        else if (key=="length") ev.length=int(integerKey(x,"event length",1,4096));
+        else if (key=="strengthPermille") ev.strengthPermille=integerKey(x,"event strengthPermille",0,2000);
+        else throw std::invalid_argument("Unknown event key "+key);
+    }
+    if (!typed || !timed) throw std::invalid_argument("An event needs type and epoch");
+    return ev;
+}
+// Splits the history keys off a planet request; the rest goes to read().
+std::string historyArgs(const std::string& args,HistoryArgs& out,bool biomes) {
     Value obj;
     if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
         throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
-    bool full=false;
     auto rest=Value::object();
     for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
         if (key=="plans") {
             if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
-            full=v.s=="1";
+            out.full=v.s=="1";
+        } else if (biomes && key=="evolve") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected evolve true or false");
+            out.evolve=v.b;
+        } else if (key=="seed") out.settings.seed=std::uint64_t(integerKey(v,"seed",0,4294967295LL));
+        else if (key=="epochs") out.settings.epochs=int(integerKey(v,"epochs",64,16384));
+        else if (key=="events") {
+            if (v.type==Value::Type::String && (v.s=="auto" || v.s=="none")) {
+                out.settings.autoEvents=v.s=="auto";
+                out.settings.events.clear();
+            } else if (v.isArray()) {
+                if (v.arr.size()>32) throw std::invalid_argument("Expected at most 32 events");
+                out.settings.autoEvents=false;
+                for (const auto& e : v.arr) out.settings.events.push_back(eventArg(e));
+            } else throw std::invalid_argument("Expected events \"auto\", \"none\" or an array");
+        } else rest.set(key,v);
+    }
+    if (biomes && !out.evolve && (obj.find("seed") || obj.find("epochs") || obj.find("events")))
+        throw std::invalid_argument("seed, epochs and events need evolve true");
+    return plugins::json::dump(rest);
+}
+biome::Planet biomePlanet(const std::string& rest,std::string& preset) {
+    const auto r=read(rest,true,true,true);
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    biome::Planet p;
+    p.env=environment(r);
+    p.tiltTenths=r.planet.tiltTenths;
+    p.dayHours=r.planet.dayHours;
+    p.orbitMilliAU=r.planet.orbitMilliAU;
+    p.eccentricityPermille=r.planet.eccentricityPermille;
+    preset=r.preset;
+    return p;
+}
+
+// Biomes of one planet: climate cells, biome kinds, their life, food webs and
+// links. With evolve, every biome's animals are its own evolved lines.
+std::string biomesReply(const std::string& args) {
+    HistoryArgs x;
+    std::string preset;
+    const auto p=biomePlanet(historyArgs(args,x,true),preset);
+    auto atlas=biome::atlas(p);
+    if (x.evolve) atlas=history::atlas(p,history::run(p,atlas,x.settings));
+    return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+preset+"\","+biome::json(atlas,x.full).substr(1);
+}
+
+// The planet's history: evolution in every biome, catastrophes, the tree of life.
+std::string historyReply(const std::string& args) {
+    HistoryArgs x;
+    std::string preset;
+    const auto p=biomePlanet(historyArgs(args,x,false),preset);
+    const auto atlas=biome::atlas(p);
+    const auto h=history::run(p,atlas,x.settings);
+    return "{\"schema\":1,\"experiment\":\"history\",\"preset\":\""+preset+"\","+history::json(h,atlas,p,x.full).substr(1);
+}
+
+// Gas and sea of a request, for the voice model.
+voice::Atmosphere atmosphere(const Request& r) {
+    voice::Atmosphere a;
+    a.pressure_Pa=r.planet.pressurePa;
+    a.temperature_C=r.planet.temperatureC;
+    a.oxygen_ppm=r.planet.dryOxygen();
+    a.argon_ppm=r.planet.argonPpm;
+    a.carbon_ppm=r.planet.carbonDioxidePpm;
+    a.nitrogen_ppm=r.planet.nitrogenPpm>=0 ? r.planet.nitrogenPpm
+        : std::max(1000000-r.planet.dryOxygen()-r.planet.argonPpm-r.planet.carbonDioxidePpm,0);
+    a.ocean_permille=r.climate.oceanPermille;
+    return a;
+}
+
+// Voices, steps and wings of the planet's five animals, and an audio.json bank.
+Value voiceReply(const Request& r,const EvolutionArgs& x) {
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    const auto a=evolveAnimals(environment(r),{x.seed,x.epochs},x.evolve);
+    const auto gas=atmosphere(r);
+    std::vector<voice::Kit> kits;
+    auto list=Value::array();
+    for (const auto& p : a.plans) {
+        kits.push_back(voice::kit(p,gas,r.planet.gravityMilliG));
+        list.push(plugins::json::parseOr(voice::json(kits.back())));
+    }
+    auto media=Value::object();
+    media.set("air",plugins::json::parseOr(voice::json(voice::air(gas))))
+         .set("water",plugins::json::parseOr(voice::json(voice::water(gas))));
+    auto result=Value::object();
+    result.set("schema",Value::number(1)).set("experiment",Value::string("voice"))
+          .set("preset",Value::string(r.preset)).set("media",std::move(media)).set("kits",std::move(list))
+          .set("audio",plugins::json::parseOr(voice::bank(kits,gas)));
+    return result;
+}
+
+// Minds of one planet (Sapience.h): the evolved species most able to think,
+// whether it awakened, its body and its culture. Keys `minds` and `threshold`
+// on top of the `bodyplan` request.
+Value sapienceReply(const std::string& args) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    sapience::Settings s;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (key=="minds") {
+            if (v.type!=Value::Type::String) throw std::invalid_argument("Expected minds auto, always or never");
+            s.minds=sapience::minds(v.str());
+        } else if (key=="threshold") {
+            long long n=-1;
+            auto end=v.s.data()+v.s.size();
+            auto parsed=std::from_chars(v.s.data(),end,n);
+            if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end || n<1 || n>1000)
+                throw std::invalid_argument("Expected integer threshold 1..1000");
+            s.threshold=n;
+        } else if (key=="evolve") throw std::invalid_argument("Minds need evolution: evolve is not a sapience key");
+        else rest.set(key,v);
+    }
+    EvolutionArgs x;
+    const auto planet=evolutionArgs(plugins::json::dump(rest),x);
+    const auto r=read(planet,true,true,true);
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    const auto e=environment(r);
+    const auto a=evolveAnimals(e,{x.seed,x.epochs},true);
+    const auto report=sapience::think(e,a.history,a.plans,s);
+    auto result=plugins::json::parseOr(sapience::json(report));
+    if (report.mind.present) {
+        auto body=planValue(report.mind.body,&a);
+        body.set("vector",plugins::json::parseOr(sapience::vector(report.mind)));
+        for (auto& m : result.obj) if (m.first=="mind") m.second.set("body",std::move(body));
+    }
+    result.set("schema",Value::number(1)).set("experiment",Value::string("sapience"))
+          .set("preset",Value::string(r.preset)).set("seed",Value::number(std::int64_t(x.seed)))
+          .set("epochs",Value::number(x.epochs));
+    return result;
+}
+
+// The planet of a biome-level request. Keys in `own` are the method's own flags
+// (0 or 1) and are taken out before the planet is read.
+struct AtlasArgs { biome::Atlas atlas; std::string preset; std::map<std::string,std::int64_t> flags; };
+AtlasArgs atlasArgs(const std::string& args,const std::map<std::string,std::pair<std::int64_t,std::int64_t>>& own) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    AtlasArgs out;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        const auto f=own.find(key);
+        if (f==own.end()) { rest.set(key,v); continue; }
+        std::int64_t x=0;
+        const auto [ptr,ec]=std::from_chars(v.s.data(),v.s.data()+v.s.size(),x);
+        if (v.type!=Value::Type::Number || ec!=std::errc{} || ptr!=v.s.data()+v.s.size() ||
+            x<f->second.first || x>f->second.second)
+            throw std::invalid_argument("Expected "+key+" from "+std::to_string(f->second.first)+" to "+
+                                        std::to_string(f->second.second));
+        out.flags[key]=x;
+    }
+    const auto r=read(plugins::json::dump(rest),true,true,true);
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    biome::Planet p;
+    p.env=environment(r);
+    p.tiltTenths=r.planet.tiltTenths;
+    p.dayHours=r.planet.dayHours;
+    p.orbitMilliAU=r.planet.orbitMilliAU;
+    p.eccentricityPermille=r.planet.eccentricityPermille;
+    out.atlas=biome::atlas(p);
+    out.preset=r.preset;
+    return out;
+}
+
+// Pollination, mutualisms and parasites of every biome (src/Symbiosis.h).
+std::string symbiosisReply(const std::string& args) {
+    const auto a=atlasArgs(args,{});
+    return "{\"schema\":1,\"experiment\":\"symbiosis\",\"preset\":\""+a.preset+"\","+
+           symbiosis::json(a.atlas,symbiosis::relations(a.atlas)).substr(1);
+}
+
+// The sea of every marine biome by depth: zones, plankton, reefs, vents (src/Depths.h).
+std::string depthsReply(const std::string& args) {
+    const auto a=atlasArgs(args,{{"plans",{0,1}}});
+    const bool full=a.flags.count("plans") && a.flags.at("plans")==1;
+    return "{\"schema\":1,\"experiment\":\"depths\",\"preset\":\""+a.preset+"\","+
+           depths::json(a.atlas,depths::columns(a.atlas),full).substr(1);
+}
+
+// Background small life of every biome: swarms for particles (src/Microfauna.h).
+// With `month` (0..11) and `hourTenths` (local clock) the reply says what is about then.
+std::string microfaunaReply(const std::string& args) {
+    const auto a=atlasArgs(args,{{"month",{0,11}},{"hourTenths",{0,100000}}});
+    if (a.flags.count("hourTenths") && !a.flags.count("month")) throw std::invalid_argument("hourTenths needs month");
+    const int month=a.flags.count("month") ? int(a.flags.at("month")) : -1;
+    const std::int64_t hour=a.flags.count("hourTenths") ? a.flags.at("hourTenths") : a.atlas.planet.dayHours*5;
+    return "{\"schema\":1,\"experiment\":\"microfauna\",\"preset\":\""+a.preset+"\","+
+           micro::json(a.atlas,micro::fields(a.atlas),month,hour).substr(1);
+}
+
+// The coat of one animal: its biome's backdrop, its sex and age (Coat.h).
+std::string coatReply(const std::string& args) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    using coat::I;
+    auto integer=[](const Value& v,const std::string& key,I lo,I hi) {
+        long long n=0;
+        auto end=v.s.data()+v.s.size();
+        auto parsed=std::from_chars(v.s.data(),end,n);
+        if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end || n<lo || n>hi)
+            throw std::invalid_argument("Expected integer "+key+" "+std::to_string(lo)+".."+std::to_string(hi));
+        return I(n);
+    };
+    bodyplan::Niche niche=bodyplan::Niche::grazer;
+    std::string kind;
+    int biomeId=-1, month=-1, breeding=-1, hemisphere=0;
+    coat::Individual who;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (key=="niche") {
+            bool found=false;
+            for (auto n : bodyplan::niches) if (v.type==Value::Type::String && v.s==bodyplan::name(n)) { niche=n; found=true; }
+            if (!found) throw std::invalid_argument("Expected niche grazer, predator, flyer, crawler or swimmer");
+        } else if (key=="biome") {
+            if (v.type==Value::Type::String) kind=v.s;
+            else biomeId=int(integer(v,key,0,1000));
+        } else if (key=="month") month=int(integer(v,key,0,11));
+        else if (key=="hemisphere") {
+            hemisphere=int(integer(v,key,-1,1));
+            if (!hemisphere) throw std::invalid_argument("Expected hemisphere 1 (north) or -1 (south)");
+        }
+        else if (key=="sex") {
+            if (v.type!=Value::Type::String || (v.s!="female" && v.s!="male")) throw std::invalid_argument("Expected sex female or male");
+            who.sex=v.s=="male" ? coat::Sex::male : coat::Sex::female;
+        } else if (key=="agePermille") who.agePermille=integer(v,key,0,2000);
+        else if (key=="defencePermille") who.defencePermille=integer(v,key,0,1000);
+        else if (key=="breeding") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected breeding true or false");
+            breeding=v.b ? 1 : 0;
+        } else if (key=="genes") {
+            if (!v.isArray() || v.arr.size()!=ecosystem::geneCount) throw std::invalid_argument("Expected genes: 8 integers 0..255");
+            for (std::size_t k=0;k<v.arr.size();++k) who.genes[k]=int(integer(v.arr[k],"gene",0,255));
         } else rest.set(key,v);
     }
     const auto r=read(plugins::json::dump(rest),true,true,true);
@@ -571,7 +844,35 @@ std::string biomesReply(const std::string& args) {
     p.orbitMilliAU=r.planet.orbitMilliAU;
     p.eccentricityPermille=r.planet.eccentricityPermille;
     const auto atlas=biome::atlas(p);
-    return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+r.preset+"\","+biome::json(atlas,full).substr(1);
+    // The biome: by id, by kind name, or the largest one where the niche lives
+    // (land for land niches, sea for swimmers).
+    const biome::Biome* b=nullptr;
+    if (biomeId>=0) {
+        if (std::size_t(biomeId)>=atlas.biomes.size()) throw std::invalid_argument("No such biome");
+        b=&atlas.biomes[std::size_t(biomeId)];
+    } else
+        for (const auto& x : atlas.biomes)
+            if ((kind.empty() ? biome::marine(x.kind)==(niche==bodyplan::Niche::swimmer) : kind==biome::name(x.kind)) && (!hemisphere || x.hemisphere==hemisphere) && x.animals[std::size_t(niche)].present &&
+                (!b || x.areaPpm>b->areaPpm)) b=&x;
+    if (!b) throw std::invalid_argument("No biome where this niche lives");
+    const auto& animal=b->animals[std::size_t(niche)];
+    if (!animal.present) throw std::invalid_argument("The niche does not live in this biome");
+    // Breeding months: where the biome's production peaks (food for the young).
+    I peak=0;
+    int top=0;
+    for (int m=0;m<biome::months;++m) if (b->growth[std::size_t(m)]>peak) { peak=b->growth[std::size_t(m)]; top=m; }
+    if (month<0) month=top;
+    who.breeding=breeding>=0 ? breeding==1 : b->growth[std::size_t(month)]*10>=peak*8;
+    const auto d=coat::backdrop(*b,month,p.env);
+    const auto c=coat::derive(animal.plan,d,who,b->tempMilliC[std::size_t(month)]);
+    const auto body=coat::grown(animal.plan,c);
+    return "{\"schema\":1,\"experiment\":\"coat\",\"preset\":\""+r.preset+"\",\"biome\":{\"id\":"+
+        std::to_string(b->id)+",\"kind\":\""+biome::name(b->kind)+"\",\"month\":"+std::to_string(month)+
+        ",\"temperatureMilliC\":"+std::to_string(b->tempMilliC[std::size_t(month)])+
+        ",\"breeding\":"+(who.breeding ? "true" : "false")+",\"snow\":"+(d.snow ? "true" : "false")+
+        ",\"backdrop\":"+bodyplan::rgbText(coat::background(d,niche))+"},\"coat\":"+coat::json(c)+
+        ",\"lengthMm\":"+std::to_string(body.lengthMm)+",\"massMg\":"+std::to_string(body.massMg)+
+        ",\"vector\":"+bodyplan::vector(body,ecosystem::variation(who.genes))+"}";
 }
 
 Value worldReply(Request r,const design::Brief& b) {
@@ -631,7 +932,11 @@ Value worldReply(Request r,const design::Brief& b) {
     const auto look=styleLook(b.style);
     // The planet's own body plans, evolved under its seed (Evolution.h); the
     // recipes stay the deer baker's.
-    const auto fauna=evolveAnimals(environment(r),b.seed);
+    evolution::Settings history{b.seed,design::evolutionEpochs};
+    history.frames=b.timeline;
+    history.stopAt=b.atEpoch;
+    history.interventions=b.interventions;
+    const auto fauna=evolveAnimals(environment(r),history);
     const auto& plans=fauna.plans;
     auto vegetation=plantplan::flora(environment(r));
     // The plans say what could grow; the simulated biosphere says whether anything does.
@@ -779,13 +1084,14 @@ Value worldReply(Request r,const design::Brief& b) {
 }
 
 class GenesisPlugin final : public plugins::NativePlugin {
-    void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
+    void call(const std::string& method,const std::string& request,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        static const std::set<std::string> methods{
-            "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace","ecosystem","gait","bodyplan","plantplan","biomes"};
-        if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
+        // Every public method is listed in src/Api.h with its schema (docs/api.md).
+        const auto* contract=api::find(method);
+        if (!contract) return reply.fail("Unknown GENESIS method");
+        if (method=="api") return reply.ok(api::reply());
         try {
+            const std::string args=api::admit(*contract,request);
             // Own parser: rig requests exceed the 1024-byte read() limit.
             if (method=="gait") return reply.ok(gait::reply(args));
             if (method=="morphospace") return reply.ok(morphospace::reply(args));
@@ -796,7 +1102,18 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 const auto rest=evolutionArgs(args,x);
                 return reply.ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
             }
+            if (method=="voice") {
+                EvolutionArgs x;
+                const auto rest=evolutionArgs(args,x);
+                return reply.ok(plugins::json::dump(voiceReply(read(rest,true,true,true),x)));
+            }
             if (method=="biomes") return reply.ok(biomesReply(args));
+            if (method=="history") return reply.ok(historyReply(args));
+            if (method=="symbiosis") return reply.ok(symbiosisReply(args));
+            if (method=="depths") return reply.ok(depthsReply(args));
+            if (method=="microfauna") return reply.ok(microfaunaReply(args));
+            if (method=="sapience") return reply.ok(plugins::json::dump(sapienceReply(args)));
+            if (method=="coat") return reply.ok(coatReply(args));
             if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
