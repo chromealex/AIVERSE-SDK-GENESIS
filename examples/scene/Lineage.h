@@ -28,13 +28,14 @@ struct Breed {
     std::uint32_t seed=7;       // plan seed (part jitter, texture tiles)
     I gravityMilliG=1000;       // gait solved under this gravity
     bool walk=true;             // bake gait clips (swimmers have no walking legs)
+    bool loft=false;            // lofted body (MorphLoft.h) with flight clips: flyers, whose feathers the SDF mesher cannot finish
     std::string key;            // cache file stem: version, seed, gravity, walk and vector hashed
 };
 
-inline std::string bakeKey(const std::string& vector,std::uint32_t seed,I gravityMilliG,bool walk) {
+inline std::string bakeKey(const std::string& vector,std::uint32_t seed,I gravityMilliG,bool walk,bool loft=false) {
     std::uint64_t h=0xcbf29ce484222325ULL;
     const auto feed=[&](const std::string& s) { for (unsigned char c:s) { h^=c; h*=0x100000001b3ULL; } h^=0xff; h*=0x100000001b3ULL; };
-    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); feed(vector);
+    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); if (loft) feed("loft"); feed(vector);
     char out[17];
     std::snprintf(out,sizeof out,"%016llx",(unsigned long long)h);
     return out;
@@ -47,8 +48,9 @@ inline Breed makeBreed(bodyplan::Niche n,int line,const eco::Genome& genes,std::
     b.niche=n; b.line=line; b.genes=genes; b.vector=std::move(vector);
     b.gravityMilliG=std::clamp<I>(gravityMilliG,100,5000);
     b.walk=n!=bodyplan::Niche::swimmer;
+    b.loft=n==bodyplan::Niche::flyer;
     b.seed=std::uint32_t(7+line);
-    b.key=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk);
+    b.key=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft);
     return b;
 }
 
