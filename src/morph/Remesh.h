@@ -98,7 +98,7 @@ public:
 
     double alphaScale = 1;
     bool verbose = false;
-    int stages = 31;
+    int stages = 30;  // split (1) is unstable on graded DC input; see docs/morph-runtime.md
 
 private:
     const Body& body;
