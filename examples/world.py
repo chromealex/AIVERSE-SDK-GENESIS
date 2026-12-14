@@ -24,7 +24,7 @@ def request(bridge,planet):
     return world
 
 
-def develop(bridge,planet,seed=17,cache=None,allow_history=False):
+def develop(bridge,planet,seed=17,cache=None,allow_history=False,gait="native"):
     """Yield (role, GLB bytes, size in metres, recipe) for each creature that can be baked."""
     require(0<=seed<2**32,"Expected an unsigned 32-bit seed")
     world=request(bridge,planet)
@@ -37,7 +37,8 @@ def develop(bridge,planet,seed=17,cache=None,allow_history=False):
         if creature["method"]=="biosphere":
             blob,size,recipe=biosphere.build(recipe,planet,seed,cache)
         elif creature["method"]=="fauna":
-            blob,size,recipe=fauna.build(recipe,planet,seed,allow_history)
+            blob,size,recipe=fauna.build(recipe,planet,seed,allow_history,
+                                             bridge if gait=="native" else None)
         else:
             raise SystemExit(f'Unknown creature method {creature["method"]}')
         baked.append((role,blob,size,recipe))
@@ -53,9 +54,10 @@ def main():
     parser.add_argument("--cache",type=Path,help="Texture cache for the tree generator")
     parser.add_argument("--last-survivor",action="store_true",
                         help="Also bake a grazer that died out before the requested generation")
+    parser.add_argument("--gait",choices=("native","legacy"),default="native",help="Grazer walk source")
     args=parser.parse_args()
     require(not args.output.exists(),"Choose a new destination")
-    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor)
+    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.gait)
     args.output.mkdir(parents=True)
     files=[]
     for role,blob,size,recipe in baked:
