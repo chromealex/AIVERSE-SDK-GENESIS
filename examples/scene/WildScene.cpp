@@ -153,8 +153,7 @@ struct App {
         auto species=wildSpecies(spec,lines,densityPermille);
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
-        living::Config cfg=quality::config(prof.sim);
-        cfg.gravityMg=spec.gravityMilliG;
+        living::Config cfg=wildConfig(spec,quality::config(prof.sim));
         wild=std::make_unique<living::World>(cfg,species,ground,0x57494c44ULL);
         if (crowdCompute.gpuAvailable())
             wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
@@ -162,6 +161,7 @@ struct App {
         painter.setBreeds(all);   // after build: build releases the previous world's bodies
         land.release(*dev);
         land.setup(spec,ground);
+        land.vegetation=[this](float x,float z) { return wild ? wild->vegetation(x,z) : 1.f; };
         land.buildTrees(*dev);
         releaseMesh(*dev,sea);
         render::MeshBuilder s;

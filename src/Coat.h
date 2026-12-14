@@ -255,9 +255,11 @@ inline I defence(const bodyplan::Plan& p,const ecosystem::Genome& g) {
 // skin and cuticle add carotenoids and structural colour: any hue.
 inline RGB pigment(const RGB& want,Cover cover) {
     if (cover!=Cover::fur) return want;
-    static const RGB ramp[6]={{25,20,16},{110,62,30},{260,140,60},{470,300,140},{640,520,360},{880,860,830}};
-    static const I l[6]={20,72,160,323,532,862};
-    const I y=std::clamp<I>(luma(want),20,862);
+    // Measured-like linear albedos: black, dark brown, brown, rufous, tan, cream white.
+    static const RGB ramp[6]={{12,10,8},{45,25,12},{120,62,26},{250,120,42},{400,280,150},{780,750,690}};
+    static const I l[6]={10,27,73,140,296,750};
+    // Hair is darker than the leaves and soil it hides against (fur scatters little).
+    const I y=std::clamp<I>(luma(want)*7/10,10,750);
     int k=0;
     while (k<4 && y>l[k+1]) ++k;
     RGB c=mix(ramp[k],ramp[k+1],(y-l[k])*1000/std::max<I>(l[k+1]-l[k],1));
@@ -330,9 +332,9 @@ inline Coat derive(const bodyplan::Plan& p,const Backdrop& d,const Individual& w
     pal.base=mix(p.color,behind,match);
     pal.base[0]=std::clamp<I>(pal.base[0]+drift,5,1000);
     pal.base[2]=std::clamp<I>(pal.base[2]-drift,5,1000);
+    pal.base=pigment(pal.base,p.cover);
     if (d.snow && (p.cover==Cover::fur || p.cover==Cover::feathers) && p.thermo==bodyplan::Thermo::endotherm)
         pal.base=mix(pal.base,RGB{860,860,850},800);       // winter moult
-    pal.base=pigment(pal.base,p.cover);
     // Countershading undoes the sun's self-shadow: stronger in bright light.
     auto& mk=c.markings;
     mk.countershadePermille=std::clamp<I>(300+bodyplan::sqrtP(d.lightPermille)*400/1000,0,900);
@@ -349,7 +351,10 @@ inline Coat derive(const bodyplan::Plan& p,const Backdrop& d,const Individual& w
     else if (tall>=350) mk.pattern=pg<140 ? Pattern::stripes : Pattern::mottle;
     else mk.pattern=pg<100 ? Pattern::mottle : Pattern::plain;
     if (d.snow) mk.pattern=Pattern::plain;
-    mk.periodMm=std::clamp<I>(L*(80+pg/4)/1000,4,2000);
+    // Spacing by kind: leopard rosettes ~1/25 of the body, tiger stripes ~1/15, mottle blotches ~1/8.
+    const I share=mk.pattern==Pattern::spots || mk.pattern==Pattern::rosettes ? 35+pg/8
+                 : mk.pattern==Pattern::stripes ? 55+pg/8 : 90+pg/4;
+    mk.periodMm=std::clamp<I>(L*share/1000,4,2000);
     mk.contrastPermille=mk.pattern==Pattern::plain ? 0 : std::clamp<I>(450+pg*2,400,900);
     c.conspicuityPermille=contrast(pal.base,behind);
     if (c.strategy==Strategy::warning) {
@@ -389,7 +394,7 @@ inline Coat derive(const bodyplan::Plan& p,const Backdrop& d,const Individual& w
             mk.juvenileSpots=true;
             pal.marking=scale(pal.base,1600,160);
             mk.pattern=Pattern::spots;
-            mk.periodMm=std::clamp<I>(L/9,4,400);
+            mk.periodMm=std::clamp<I>(L/16,4,400);
             mk.contrastPermille=700;
         }
         if (t.down) { pal.base=mix(pal.base,RGB{560,540,500},400); pal.belly=scale(pal.base,1300,80); }

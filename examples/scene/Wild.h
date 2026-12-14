@@ -15,6 +15,13 @@ inline living::Ground wildGround(const Spec& s) {
     return g;
 }
 
+// World settings from the planet: gravity (mounts) and plant productivity (ecology, Ecology.h).
+inline living::Config wildConfig(const Spec& s,living::Config c={}) {
+    c.gravityMg=s.gravityMilliG;
+    c.productivityPermille=bodyplan::factors(s.environment).productivity;
+    return c;
+}
+
 // densityPermille: 1000 = the default game density (src/Living.h `density`).
 inline std::vector<living::Species> wildSpecies(const Spec& s,const std::vector<eco::Genome>& grazerLines,I densityPermille=1000) {
     const auto b=behaviors(s);
