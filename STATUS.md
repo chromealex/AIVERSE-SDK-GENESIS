@@ -27,7 +27,7 @@
 [docs/studio.md](docs/studio.md)) и навык [skills/genesis-world](skills/genesis-world/SKILL.md).
 
 **Живая демо-сцена** `examples/scene/` ([docs/scene.md](docs/scene.md)): пресет планеты →
-`world` → `ecosystem` → террейн, море, деревья, стадо с генами особей и хищники в окне
+`world` → `ecosystem` → террейн, море, деревья, стадо с генами особей, походкой `gait` и хищниками в окне
 AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; собирается
 отдельно от тестов, потому что тянет весь рантайм движка (~7 мин первая сборка).
 

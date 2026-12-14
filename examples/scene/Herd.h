@@ -20,6 +20,7 @@
 //   speed from leg length and gravity (Froude number 0.25). No collisions, no grazing.
 #pragma once
 #include "Ecosystem.h"
+#include "Gait.h"
 #include "engine/core/ECS.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/world/TerraWeave.h"
@@ -155,6 +156,29 @@ inline int32_t seaLevelCm(const Spec& s,const tw::TerrainSettings& t) {
     return int32_t(-I(t.reliefCm)*9/10+I(t.reliefCm)*ocean*ocean/1000*12/10/1000);
 }
 
+// Rig of the primitive deer for gait::solve: bone 0 = body at hip height, then hip, knee, hoof
+// per leg (FL, FR, HL, HR). Knees sit half way down, front ones forward and hind ones back, so the
+// IK bends them like a carpus and a hock; a bent rest leg leaves reach for a full stride.
+inline constexpr float kKneeForward=.22f;   // knee offset, fraction of leg length
+inline gait::Rig deerRig(const Anatomy& a) {
+    const double leg=std::max(double(a.legMm)*.001,.1), trunk=std::max(double(a.trunkMm)*.001,.2);
+    const double width=std::max(double(a.widthMm)*.001,.08), knee=leg*kKneeForward;
+    gait::Rig rig;
+    rig.bones.push_back({"body",-1,{0,leg,0}});
+    rig.body=0;
+    const double xs[4]={1,1,-1,-1}, zs[4]={-1,1,-1,1};
+    const char* names[4]={"FL","FR","HL","HR"};
+    for (int i=0;i<4;++i) {
+        const double x=xs[i]*trunk*.34, z=zs[i]*width*.28, kx=xs[i]>0 ? knee : -knee;
+        const int hip=int(rig.bones.size());
+        rig.bones.push_back({std::string(names[i])+"_hip",0,{x,leg,z}});
+        rig.bones.push_back({std::string(names[i])+"_knee",hip,{x+kx,leg*.5,z}});
+        rig.bones.push_back({std::string(names[i])+"_hoof",hip+1,{x,0,z}});
+        rig.legs.push_back({hip,hip+1,hip+2});
+    }
+    return rig;
+}
+
 // --- ECS components of the scene.
 struct Ground { tw::TerrainSettings terrain; int32_t seaCm=0; };
 struct Creature {
@@ -240,8 +264,22 @@ public:
 
     // Walk speed from leg length and gravity: v = sqrt(Fr * g * L), Fr = 0.25.
     float walkSpeed() const {
+        if (speed_>0) return speed_;
         const float g=9.81f*float(spec_.gravityMilliG)/1000.f, leg=float(spec_.anatomy.legMm)/1000.f;
         return std::sqrt(.25f*g*std::max(leg,.05f));
+    }
+
+    // Stride per walk cycle from the gait solver (gait::Result::stride, metres at scale 1).
+    // Pose.phase then advances by distance / stride, so hooves keep their footfalls.
+    // The solver's speed replaces the Froude estimate (it is lower when the stride is reach-limited).
+    void setStride(float stride,float speed) {
+        stride_=stride;
+        if (speed>0) speed_=speed;
+        world_.each<Creature,Pose>([&](Entity,Creature& c,Pose& p) { p.stride=stride_*c.legScale; });
+    }
+    void setHunterStride(float stride) {
+        hunterStride_=stride;
+        world_.each<Hunter,Pose>([&](Entity,Hunter&,Pose& p) { p.stride=hunterStride_; });
     }
 
     void tick() {
@@ -325,7 +363,8 @@ private:
             const auto e=world_.create();
             world_.add<Creature>(e,c);
             world_.add<Motion>(e,m);
-            world_.add<Pose>(e,Pose{unit(hash(h,4)),1.2f*float(spec_.anatomy.legMm)/1000.f*c.legScale,false});
+            const float base=stride_>0 ? stride_ : 1.2f*float(spec_.anatomy.legMm)/1000.f;
+            world_.add<Pose>(e,Pose{unit(hash(h,4)),base*c.legScale,false});
             present[id]=e;
             ++stats_.spawned;
         }
@@ -426,5 +465,6 @@ private:
     Entity ground_{}, population_{};
     std::array<std::pair<float,float>,2> patch_{};
     Stats stats_;
+    float stride_=-1, hunterStride_=-1, speed_=-1;
 };
 } // namespace aiverse::genesis::scene

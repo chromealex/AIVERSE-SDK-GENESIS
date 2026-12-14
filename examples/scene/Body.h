@@ -2,10 +2,13 @@
 //
 // INTEGRATION POINTS. Both functions are placeholders that other work replaces without touching Scene.cpp:
 // - buildPrimitiveDeer: replace with the C++ mesher (ROADMAP stage 1 item 3) — same Anatomy in, Mesh/Model out.
-// - poseLegs: replace with skeleton+gait (ROADMAP stage 1 item 4): read Pose, write bone matrices.
+// - poseLegs: skeleton + gait (ROADMAP stage 1 item 4). The primitive deer gets a 13-bone rig (body, and
+//   hip/knee/hoof per leg); gait::solve (src/Gait.h) bakes its Walk and Idle clips once per species, and
+//   poseLegs samples them at Pose.phase and runs forward kinematics. A skinned mesh from the C++ mesher
+//   takes the same rig and clips; only the drawing of segments changes.
 //
 // Body frame: metres, +X forward (Motion.heading 0), +Y up, origin on the ground below the trunk centre.
-// Meshes carry neutral vertex colours; Scene.cpp tints them per founder lineage.
+// Meshes carry neutral vertex colours; Scene.cpp tints them from each individual's genes.
 #pragma once
 #include "Herd.h"
 #include "engine/render/Renderer3D.h"
@@ -18,7 +21,11 @@ using render::float4;
 
 struct CreatureMeshes {
     render::Mesh body;     // trunk, neck, head, ears, tail, horns
-    render::Mesh leg;      // one leg, hip at the origin, hoof at -legLength
+    render::Mesh thigh;    // hip -> knee, in the hip bone's rest frame
+    render::Mesh shin;     // knee -> hoof, in the knee bone's rest frame
+    render::Mesh thighHind, shinHind;   // the same with the knee behind the hip
+    gait::Rig rig;         // bone 0 = body; then hip, knee, hoof per leg (FL, FR, HL, HR)
+    gait::Result gait;     // Walk, WalkRootMotion, Idle clips for this rig
     float legLength=.8f;   // metres
     float3 hip{.45f,.8f,.14f};   // |x| front/back, y height, |z| half track of the four hips
     float trunk=1.2f;      // trunk length, for the camera and an external model's scale
@@ -96,37 +103,107 @@ inline CreatureMeshes buildPrimitiveDeer(gfx::Device& dev,const Anatomy& a) {
         b.transform({});
     }
     out.body=b.upload(dev);
-    // Leg: thigh taper to a dark hoof; hip at the origin.
-    MeshBuilder l;
-    const float r=width*.11f;
-    l.color(coat).cylinder({0,-leg*.92f,0},r*.55f,leg*.92f,10,true,r);
-    l.color(dark).cylinder({0,-leg,0},r*.6f,leg*.08f,10,true,r*.55f);
-    out.leg=l.upload(dev);
     out.legLength=leg;
     out.hip={trunk*.34f,leg,width*.28f};
+    out.rig=deerRig(a);
+    const float knee=leg*kKneeForward;
+    // Segments built along their rest direction (+X forward, -Y down).
+    const float r=width*.11f;
+    auto segment=[&](float dx,float len,float r0,float r1,bool hoof) {
+        MeshBuilder l;
+        const mat4 tilt=mat4::rotateZ(std::atan2(dx,len));   // (0,-1) -> (dx,-len) direction
+        l.color(coat).transform(tilt).cylinder({0,-len,0},r1,len,10,true,r0);
+        if (hoof) l.color(dark).transform(tilt).cylinder({0,-len-leg*.05f,0},r1*1.1f,leg*.06f,10,true,r1);
+        return l.upload(dev);
+    };
+    out.thigh=segment(knee,leg*.5f,r,r*.7f,false);
+    out.shin=segment(-knee,leg*.5f,r*.7f,r*.5f,true);
+    out.thighHind=segment(-knee,leg*.5f,r,r*.7f,false);
+    out.shinHind=segment(knee,leg*.5f,r*.7f,r*.5f,true);
+    out.gait=gait::solve(out.rig,gait::Options{});
     out.trunk=trunk;
     out.height=top.y+head*.4f+(horn>0 ? head*(.6f+2.2f*horn) : 0.f);
     return out;
 }
 
 inline void releaseMeshes(gfx::Device& dev,CreatureMeshes& c) {
-    for (auto* mesh:{&c.body,&c.leg}) {
+    for (auto* mesh:{&c.body,&c.thigh,&c.shin,&c.thighHind,&c.shinHind}) {
         if (mesh->vb.valid()) dev.destroyBuffer(mesh->vb);
         if (mesh->ib.valid()) dev.destroyBuffer(mesh->ib);
         *mesh={};
     }
 }
 
-// Leg transforms in the body frame, order front-left, front-right, hind-left, hind-right.
-// Diagonal pairs (FL+HR, FR+HL) swing in opposite phase: a trot-like walk. Amplitude 0 when standing.
-inline std::array<render::mat4,4> poseLegs(const Pose& p,const CreatureMeshes& c) {
-    std::array<render::mat4,4> legs;
-    const float amp=p.walking ? .42f : 0.f;
-    const float xs[4]={1,1,-1,-1}, zs[4]={1,-1,1,-1}, off[4]={0,.5f,.5f,0};
-    for (int i=0;i<4;++i) {
-        const float swing=amp*std::sin(6.2831853f*(p.phase+off[i]));
-        legs[std::size_t(i)]=render::mat4::translate({xs[i]*c.hip.x,c.hip.y,zs[i]*c.hip.z})*render::mat4::rotateZ(swing);
+// Solve the gait for this body under the planet's gravity (Earth g = 1). Call once per species.
+inline void solveGait(CreatureMeshes& c,double gravityG) {
+    gait::Options o;
+    o.gravity=std::clamp(gravityG,.1,5.);
+    c.gait=gait::solve(c.rig,o);
+}
+
+// Posed segments in the body frame (metres, before the creature's own scale).
+struct LegPose { render::mat4 thigh, shin; bool hind=false; };
+struct BodyPose {
+    render::mat4 body;                // trunk, neck, head: bob and sway of the body bone
+    std::array<LegPose,4> legs;
+};
+
+namespace body {
+inline render::quat key(const gait::Rotation& r) {
+    return render::qnormalize({float(r[0])*1e-6f,float(r[1])*1e-6f,float(r[2])*1e-6f,float(r[3])*1e-6f});
+}
+inline const gait::Clip* clip(const gait::Result& g,const char* name) {
+    for (const auto& c:g.clips) if (c.name==name) return &c;
+    return nullptr;
+}
+} // namespace body
+
+// Sample Walk (or Idle when standing) at Pose.phase and run forward kinematics. `legScale`
+// stretches every leg bone (the individual's limbs gene); hips stay on the trunk.
+inline BodyPose poseLegs(const Pose& p,const CreatureMeshes& c,float legScale=1) {
+    using render::quat; using render::mat4;
+    const auto& rig=c.rig;
+    const auto* clip=body::clip(c.gait,p.walking ? "Walk" : "Idle");
+    const std::size_t n=rig.bones.size();
+    std::vector<quat> local(n), world(n);
+    std::vector<float3> offset(n), pos(n);
+    for (std::size_t b=0;b<n;++b) {
+        const auto& r=rig.bones[b].rest;
+        const int parent=rig.bones[b].parent;
+        float3 o{float(r.x),float(r.y),float(r.z)};
+        if (parent>=0) { const auto& q=rig.bones[std::size_t(parent)].rest; o=o-float3{float(q.x),float(q.y),float(q.z)}; }
+        offset[b]=o;
     }
-    return legs;
+    if (clip && clip->timesUs.size()>1) {
+        const std::size_t frames=clip->timesUs.size()-1;
+        const float f=std::fmod(std::max(p.phase,0.f),1.f)*float(frames);
+        const std::size_t k=std::min(std::size_t(f),frames-1);
+        const float t=f-float(k);
+        for (const auto& [b,keys]:clip->rotations) local[std::size_t(b)]=render::nlerp(body::key(keys[k]),body::key(keys[k+1]),t);
+        for (const auto& [b,keys]:clip->translations) {
+            const auto& a=keys[k]; const auto& z=keys[k+1];
+            offset[std::size_t(b)]={float(a[0]+(z[0]-a[0])*t)*1e-6f,float(a[1]+(z[1]-a[1])*t)*1e-6f,float(a[2]+(z[2]-a[2])*t)*1e-6f};
+        }
+    }
+    for (std::size_t b=0;b<n;++b) {
+        const int parent=rig.bones[b].parent;
+        float3 o=offset[b];
+        // The body bone carries the leg length; leg bones below the hip scale with the limbs gene.
+        if (parent<0) o.y+=(legScale-1.f)*c.legLength;
+        else if (rig.bones[std::size_t(parent)].parent>=0) o=o*legScale;
+        world[b]=parent<0 ? local[b] : world[std::size_t(parent)]*local[b];
+        pos[b]=parent<0 ? o : pos[std::size_t(parent)]+world[std::size_t(parent)].rotate(o);
+    }
+    BodyPose out;
+    const auto& rest=rig.bones[0].rest;
+    out.body=mat4::translate(pos[0]-float3{float(rest.x),float(rest.y),float(rest.z)})*mat4::rotate(world[0]);
+    const float s=legScale;
+    for (std::size_t i=0;i<rig.legs.size() && i<4;++i) {
+        const auto hip=std::size_t(rig.legs[i][0]), knee=std::size_t(rig.legs[i][1]);
+        out.legs[i].hind=rig.bones[hip].rest.x<0;   // draw with thighHind/shinHind
+        out.legs[i].thigh=mat4::translate(pos[hip])*mat4::rotate(world[hip])*mat4::scale({s,s,s});
+        out.legs[i].shin=mat4::translate(pos[knee])*mat4::rotate(world[knee])*mat4::scale({s,s,s});
+    }
+    return out;
 }
 } // namespace aiverse::genesis::scene
