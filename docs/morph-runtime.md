@@ -207,9 +207,10 @@ Smoothness work (14 Dec, second pass):
   folded corners relaxed and projected (`repairFolds`).
 
 Labels and folds (14 Dec, third pass):
-- Every mesher (contoured and swept sheets) ends in `finishSurface`: join cuts,
-  `untangle` (flip inward or corner-folded triangles), `repairFolds`, labels.
-  The sheet path skipped it before, which left the UV-rejected folds.
+- Bodies with swept sheets end in `finishSurface`: join cuts, `untangle` (flip
+  inward or corner-folded triangles), `repairFolds`, labels. A body without
+  sheets only gets `repairFolds` + labels: the cuts and flips add creases
+  (serpent 0 -> 2, quadruped 37 -> 51, medusa 444 -> 783 edges > 30°).
 - Siblings that touch give the border strip to their parent; join regions of
   short children (necks) no longer reach the grandchild.
 - Plan (Python and C++, parity holds): roots stay clear of the parent's
@@ -217,19 +218,19 @@ Labels and folds (14 Dec, third pass):
   root narrow to a stalk on the surface; ring neighbours narrow at the root so
   they do not touch.
 
-Q1 on C++ output (`tests/morph_q1.py`), defaults, seed 42 unless noted:
-
-| Case | Result |
-|---|---|
-| Earth predator (bodyplan seed 7) | materials, geometry, detail pass; 39 edges > 30° |
-| serpent | detail: missing section a3@2.5 u; 2 edges > 30° |
-| quadruped | detail: missing section a6@0.5 u (limb on a section ray); 44 edges > 30° |
-| hexapod | detail: missing section a6@0.5 u; ~106 edges > 30° |
-| fish | labels clean, no folds; detail: missing section a0@0 u; 176 edges > 30° |
-| medusa | no folds; detail: missing section a1@0.5 v; 783 edges > 30° |
-| biped | split part a15: five digits grow from one point of the hand (plan) |
-| cephalopod | split parts: long curled tentacles intertwine along their length (plan) |
-| arthropod, bird | over 20 min (separate thread) |
+| Case | Faces | Result |
+|---|---|---|
+| Earth predator (bodyplan seed 7) | 58,982 | materials, geometry, detail pass; 24 edges > 30° (fore-limb roots, neck–head joint) |
+| serpent 42 | 131,358 | smooth passes (0 edges > 30°); detail: missing section a3@2.5 u |
+| quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
+| hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
+| fish 42 | 184,810 | labels clean (caudal lobes on a stalk); detail: missing section a0@0 u; 176 edges > 30° |
+| biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 (five digits grow from one point of the hand: plan) |
+| cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 (long curled tentacles intertwine: plan) |
+| medusa 42 | 127,984 | 444 edges > 30°; detail: ambiguous join a1@0 (UV fold fixed). With the full finishSurface the join resolves (next: missing section a1@0.5 v) but 783 edges > 30° |
+| arthropod 42 | — | over 20 min |
+| bird 42 | — | over 20 min (wings) |
+| plants | — | thin organs thread |
 
 ## Plan change (owner decision, 14 Dec)
 
@@ -242,6 +243,24 @@ rays dropped from 34 to 14 (arthropod), 132 to 100 (biped), 46 to 18
 which the validator measures by the join loop. Single beaks, horns and spines
 still start at the parent axis.
 
+Hip segments (14 Dec, second pass): a paired limb's first segment leaves along
+the outward normal of the parent section ellipse at its root, the rest of the
+limb keeps its pitch and bend. A leg dropping straight down from a root 45°
+below the side buried the inner ray of its first half-station in the body
+("missing section a6@0.5 u" on quadruped, hexapod and the Earth predator).
+Limb rays within 0.45 of a limb radius of another part: quadruped 8 → 0,
+hexapod 10 → 2 (front pair, 0.33), arthropod 4 → 0. The gait treats such a
+hip segment (out of the leg's bend plane by more than 30°) as a rigid coxa and
+starts the IK chain at the next joint (`bindGait`). Python and C++ together,
+plan parity 666/666.
+
+`morph surface`/`export` (thin-organ path, `meshSheets`) now relaxes folded
+corners like `meshBody` when the body has no thin organs. `repairFolds` judges
+corners at float32 (export) precision with angle-weighted normals, as the UV
+stage does, and also relaxes near-collinear slivers; a single sliver flipped by
+rounding was rejected by UV ("back-facing corner normal"). The join cut and
+`untangle` stay off on that path: both add edges over 30° (serpent 0 → 2).
+
 Necks are arched (14 Dec): the first neck segment continues the body axis,
 the middle two rise, the last one enters the head along its axis. A straight
 neck at 37° made the neck's half-station ray and the body's last half-station
@@ -252,9 +271,11 @@ surface, so their side and root rim are measurable.
 ## Findings that no mesher can fix (were raised with the owner)
 
 1. Limbs on measurement rays. `tests/morphospace_detail.py` measures every
-   part section along ±u/±v from each station. The plan attaches limbs close to
+   part section along ±u/±v from each station. The plan attached limbs close to
    those rays (arthropod a4/a5: 4 mm from a0 station 2.5, limb radius 9 mm), so
-   the parent surface there is covered: "missing section a0@2.5 u".
+   the parent surface there was covered: "missing section a0@2.5 u". Fixed for
+   legs by the 45° roots and the hip segments above; still open on biped
+   (arms along the body), fins, tentacles and plates.
 2. Embedded sensors. Sensor roots are at 0.82 of the head radius, tips at 1.04.
    The join loop lies on the head surface, so the measured sensor length differs
    from the plan by most of its length (limit 10 %).

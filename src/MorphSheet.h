@@ -604,7 +604,16 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
     s.faces = std::move(mesh.faces);
     std::vector<int> kinds(sm.kinds.begin(), sm.kinds.end());
     kinds.resize(s.faces.size(), 0);
-    finishSurface(plan, body, s, &kinds);
+    if (!sm.report.sheets) {
+        // Without thin organs this is the plain contoured body: relax its folded
+        // corners only. The join cut and the edge flips of finishSurface add
+        // creases the smoothness check counts (serpent 0 -> 2, quadruped 37 -> 51,
+        // medusa 444 -> 783 edges > 30 deg), so they run only with sheets.
+        detail::repairFolds(body, s.positions, s.faces);
+        labelSurface(plan, body, s);
+    } else {
+        finishSurface(plan, body, s, &kinds);
+    }
     if (report) {
         *report = sm.report;
         report->kinds.assign(kinds.begin(), kinds.end());

@@ -57,6 +57,9 @@ add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DI
          "$<TARGET_FILE:morph>" --quick ${morph_validator})
 # Clips for non-walking bodies and organs (MorphMotion.h): Swim, Slither, Flap,
 # Glide, Snap, Sway on the plan skeleton and in exported GLBs.
+# Coats painted on exported bodies (src/MorphCoat.h, `morph export --coat`).
+add_test(NAME morph_coat COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
+         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_coat.py" "$<TARGET_FILE:morph>" ${morph_validator})
 add_test(NAME morph_motion COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
          "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_motion.py" "$<TARGET_FILE:morph>" ${morph_validator})
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)

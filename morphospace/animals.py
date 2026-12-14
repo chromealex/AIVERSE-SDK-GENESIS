@@ -55,6 +55,13 @@ def _clear(angle, child, reach):
     return k*(pi/2) + (margin if off >= 0 else -margin)
 
 
+def _normal(w, h, cx, sy, up):
+    """Outward unit normal of the parent section ellipse at direction (cx, sy)."""
+    x, y = cx/(w*w), sy/(h*h)
+    k = sqrt(x*x + y*y)
+    return _move([x/k, 0., 0.], up, y/k)
+
+
 def _unit_hash(seed):
     # Local, repeatable variation shared by both sides of each section.
     x = (seed ^ (seed >> 16)) * 0x45d9f3b & 0xffffffff
@@ -184,6 +191,7 @@ class _Plan:
             parent = head if a["kind"] in ("beak", "antenna") else body
             u = self.clear_ends(parent, u, max(a["width"], a["depth"])/2)
             center, (w, h) = _sample(parent, u)
+            normal = None
             yaw = a["yaw"] + (tau*i/count if ring else 0)
             child = max(a["width"], a["depth"])/2
             for sign in ((-1, 1) if paired else (1,)):
@@ -196,6 +204,7 @@ class _Plan:
                     out = _inset(reach, child)
                     root[0] += sign*cos(angle)*out
                     root = _move(root, self.up, sin(angle)*out)
+                    normal = _normal(w, h, sign*cos(angle), sin(angle), self.up)
                 elif ring:
                     angle = _clear(atan2(-cos(yaw), sin(yaw)), child, min(w, h))
                     reach = _reach(w, h, angle)
@@ -220,7 +229,7 @@ class _Plan:
                     out = _inset(reach, cap if cap is not None else child)
                     root[0] += cos(angle)*out
                     root = _move(root, self.up, sin(angle)*out)
-                self.chain(parent, root, sign*yaw, a, cap)
+                self.chain(parent, root, sign*yaw, a, cap, normal)
 
     def clear_ends(self, parent, u, child):
         """Keep a root clear of the parent's end-to-end children (necks,
@@ -282,7 +291,7 @@ class _Plan:
                 radii.append([a["width"]/2, a["depth"]*(1-.4*abs(s))/2])
             self.add(body, points, radii, a["color"], self.forward, role="plate")
 
-    def chain(self, parent, root, yaw, a, cap=None):
+    def chain(self, parent, root, yaw, a, cap=None, normal=None):
         limb = a["kind"] == "limb"
         length, n = a["length"], a["segments"]
         points, radii = [root], []
@@ -305,6 +314,12 @@ class _Plan:
             else:
                 pitch += a["bend"]*(2*(i-.5)/n-1)
                 direction = _direction(yaw, pitch)
+            if i == 1 and limb and normal is not None:
+                # The hip segment leaves along the parent surface normal, so the
+                # first half-station section stands clear of the body on all
+                # four measurement rays (a leg dropping straight down from a
+                # root 45 degrees below the side buried its inner ray in the body).
+                direction = normal
             points.append(_move(points[-1], direction, length/n))
         if cap is not None and max(radii[0]) > cap:
             k = cap/max(radii[0])

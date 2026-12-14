@@ -51,6 +51,12 @@ inline double reachOf(double w, double h, double angle) {
 }
 // Distance from the parent axis at which a child root rim lies on the parent surface.
 inline double inset(double reach, double child) { return std::sqrt(pymax(reach*reach - child*child, 0.)); }
+// Outward unit normal of a section ellipse (w across X, h along up) at direction (cx, sy).
+inline Vec3 sectionNormal(double w, double h, double cx, double sy, const Vec3& up) {
+    double x = cx/(w*w), y = sy/(h*h);
+    double k = std::sqrt(x*x + y*y);
+    return move({x/k, 0., 0.}, up, y/k);
+}
 // Keep child roots off the parent's own section rays (+-X, +-up) sampled by Q1 detail.
 inline double clearRays(double angle, double child, double reach) {
     double margin = pymin(1.2, 2.2*child/reach);
@@ -231,6 +237,7 @@ public:
             std::vector<int> signs = paired ? std::vector<int>{-1, 1} : std::vector<int>{1};
             for (int sign : signs) {
                 Vec3 root = center;
+                std::optional<Vec3> normal;
                 auto place = [&](double angle, double scaleX) {
                     double reach = reachOf(w, h, angle);
                     double out = inset(reach, child);
@@ -244,6 +251,7 @@ public:
                     double out = inset(reach, child);
                     root[0] += sign*std::cos(angle)*out;
                     root = move(root, up, std::sin(angle)*out);
+                    normal = sectionNormal(w, h, sign*std::cos(angle), std::sin(angle), up);
                 } else if (ring) {
                     place(clearRays(std::atan2(-std::cos(yaw), std::sin(yaw)), child, pymin(w, h)), 1);
                 }
@@ -263,7 +271,7 @@ public:
                     root[0] += std::cos(angle)*out;
                     root = move(root, up, std::sin(angle)*out);
                 }
-                chain(parent, root, sign*yaw, a, cap);
+                chain(parent, root, sign*yaw, a, cap, normal);
             }
         }
     }
@@ -329,7 +337,7 @@ public:
         }
     }
 
-    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, double cap = NAN) {
+    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, double cap = NAN, std::optional<Vec3> normal = std::nullopt) {
         bool limb = a.kind == "limb";
         double len = a.length;
         int n = a.segments;
@@ -353,6 +361,9 @@ public:
                 pitch += a.bend*(2*(i - .5)/n - 1);
                 d = direction(yaw, pitch);
             }
+            // Hip segment along the parent surface normal (animals.py chain): the
+            // first half-station section stands clear of the body on every ray.
+            if (i == 1 && limb && normal) d = *normal;
             pts.push_back(move(pts.back(), d, len/n));
         }
         if (!std::isnan(cap) && pymax(radii[0][0], radii[0][1]) > cap) {
