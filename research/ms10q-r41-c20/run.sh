@@ -10,11 +10,11 @@ python3 -B "$d/stage.py" "$dst" "$@"
 export PYTHONPATH="$dst"
 rc=0
 for seed in 1 2; do
-    PYTHONHASHSEED=$seed python3 -B "$d/audit.py" $dst/table$seed.json" || {
+    PYTHONHASHSEED=$seed python3 -B "$d/audit.py" "$dst/table$seed.json" || {
         rc=$?
-        test "$rc" = 1 && test -f $dst/table$seed.json" || exit 2
+        test "$rc" = 1 && test -f "$dst/table$seed.json" || exit 2
     }
 done
-cmp $dst/table1.json" $dst/table2.json" || exit 2
+cmp "$dst/table1.json" "$dst/table2.json" || exit 2
 cp "$dst/table1.json" "$BUILD_ROOT/result.json"
 exit "$rc"
