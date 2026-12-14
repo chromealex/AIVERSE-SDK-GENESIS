@@ -138,7 +138,7 @@ GENESIS_WILD_DENSITY=3000 GENESIS_WILD_SCRIPT=overview GENESIS_SCENE_RECORD=out 
 ```
 
 Переменные: `GENESIS_WILD_DENSITY` (промилле игровой плотности, 1000), `GENESIS_WILD_STATS=N`
-(статистика кадра каждые N кадров), `GENESIS_WILD_INSTANCING=0` (выключить инстансинг движка для
+(статистика кадра каждые N кадров), `GENESIS_QUALITY=mobile|low|medium|high|ultra` (уровень вместо автовыбора, [quality.md](quality.md)), `GENESIS_WILD_GOVERNOR=0` (без подстройки под кадр), `GENESIS_WILD_INSTANCING=0` (выключить инстансинг движка для
 сравнения), `GENESIS_SCENE_DISTANCE` (дистанция камеры), `GENESIS_WILD_SPECTATOR=1` (начать
 наблюдателем: сценарий `approach` останавливается в 12 м от стада), `GENESIS_SCENE_BAKE=0` (только
 примитивы), `GENESIS_SCENE_CACHE` и `GENESIS_SCENE_BAKER` как у `genesis_scene`.
@@ -183,6 +183,12 @@ GENESIS (симуляция, отбор и отправка моделей) за
 57 настоящих тел добавляют 8 вызовов отрисовки: запечённые скиннинг-тела идут пачками, как
 примитивы. Копии LOD сокращают их треугольники в девять раз (с 900 до 100 тыс.). Время GENESIS на
 кадре почти не меняется: отправка моделей 0,39 мс против 0,33 мс на примитивах.
+
+## Профили качества
+
+Сколько мира симулировать и рисовать на данной машине, решает `src/Quality.h`
+([quality.md](quality.md)): `Config::maxAgents` ограничивает агентов (ближние стада первыми),
+`View::maxDrawn` — отрисовку (остаются самые крупные на экране).
 
 ## Ограничения
 
