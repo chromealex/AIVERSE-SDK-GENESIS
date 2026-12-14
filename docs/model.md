@@ -8,7 +8,7 @@ never downloads content, runs a shell or starts a renderer from a plugin call.
 
 Use the engine revision in [AGENTS.md](../AGENTS.md), CMake 3.22+, C++20, Python
 3.10+ with NumPy, FFmpeg and the native AIVERSE
-[Renderbench](https://github.com/chromealex/AIVERSE/blob/c5e0fffd57dd87bfadba64f05ce50342fc02ab11/docs/render-benchmarks.md).
+[Renderbench](https://github.com/chromealex/AIVERSE/blob/0b01ff9f284f768bfd247997ff919f368644e490/docs/render-benchmarks.md).
 Set `AIVERSE_ROOT`, `BUILD_ROOT` and `AIVERSE_BENCH` (the executable).
 Run at this repository's root with a fresh external build directory. The explicit
 fetch step reads the pinned CC0 models over HTTPS. A change to any SHA-256 stops it.

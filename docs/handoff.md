@@ -199,7 +199,7 @@ E1 a6201108, передача 1c583c49. Принята 1 из 14 форм, CTest
 команды воспроизведения, хеши, фактическое покрытие и заключение С13.
 
 ```sh
-python3 "$AIVERSE_ROOT/tools/agents/consumer_check.py" --engine "$AIVERSE_ROOT" --rev c5e0fffd57dd87bfadba64f05ce50342fc02ab11 --target native
+python3 "$AIVERSE_ROOT/tools/agents/consumer_check.py" --engine "$AIVERSE_ROOT" --rev 0b01ff9f284f768bfd247997ff919f368644e490 --target native
 git for-each-ref --format='%(refname:short) %(objectname:short) %(subject)' 'refs/heads/codex/genesis-morphospace10-*'
 ```
 
@@ -312,7 +312,7 @@ fi
 ### Исследовательские ветки и подготовка окружения
 
 1. Работать из репозитория `AIVERSE-SDK-GENESIS`. Прочитать [AGENTS.md](../AGENTS.md).
-   Движок внешний, ревизия `c5e0fffd57dd87bfadba64f05ce50342fc02ab11`.
+   Движок внешний, ревизия `0b01ff9f284f768bfd247997ff919f368644e490`.
    Задать `AIVERSE_ROOT` и отдельный внешний `BUILD_ROOT`.
 2. Проверить свежие коммиты. Ветки исследований локальные, их наличие
    на другой машине не гарантировано. В старых рабочих деревьях нужды нет.
