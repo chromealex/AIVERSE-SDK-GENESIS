@@ -22,6 +22,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - `microfauna` method (schema 1, experimental): background swarms of every biome with a C++ particle sampler ([docs/microfauna.md](docs/microfauna.md)).
 - `voice` method (schema 1, experimental): calls, alarms, threats, steps and wingbeats of the five animals from body size, anatomy, gravity and the medium; an `audio.json` bank for the AIVERSE synth and WAV export with `genesis_voice` ([docs/voice.md](docs/voice.md)).
 - `sapience` method (schema 1, experimental): a sapient species late in evolution, with an upright body, tools, fire, shelters and camps from the planet ([docs/sapience.md](docs/sapience.md)).
+- `history` method (schema 1, experimental): lines evolve inside every biome, disperse between neighbours, die out and take niches over; droughts, eruptions and glaciations restart evolution; the reply carries the planet's tree of life, a chronicle and a timeline ([docs/history.md](docs/history.md)).
+- `biomes` takes `"evolve":true` (with `seed`, `epochs`, `events`): each biome's animals are its own evolved lines, with a new `line` field. Additive; schema stays 1.
+- `genesis_export` tool (#48): species and whole worlds as GLB (and USD/USDZ with `--usdz`) for Blender, Unity and Unreal, with named bones and materials, origin on the ground, clips and a manifest; plants as static meshes ([docs/export.md](docs/export.md)).
+- `coat` method (schema 1, experimental, #36): cover, camouflage/warning/display colours, pattern, sexual dimorphism and growth with age ([docs/coat.md](docs/coat.md)).
 - Hunting, breeding and domestication (#33), riding and draught animals (#45), Studio world from a description (#41), seasons of plants in the demo scene (#46); see their docs and STATUS.md.
 
 ## 0.1.0 · 2026-12-14

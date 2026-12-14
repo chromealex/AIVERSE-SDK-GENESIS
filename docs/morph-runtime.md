@@ -106,6 +106,44 @@ Animals ignore `trap`/`pitcher`, plants ignore animal kinds. Example vectors:
 gait clips); `morph motion <vector> <seed>` checks them on the skeleton alone.
 CTest `morph_motion` (also runs the glTF Validator with `GLTF_VALIDATOR_DIR`).
 
+Manoeuvres (`MotionOptions::manoeuvres`, `morph export --manoeuvres`,
+`morph motion <vector> <seed> --manoeuvres`), each after the clip of its mode:
+
+| mode | clips | what moves |
+|------|-------|------------|
+| Flap | `Soar` | wings held 0.08 rad above level, tips tremble, tail steers |
+| | `Hover` | body pitched 0.55 rad nose-up, 5x faster figure-of-eight strokes (lift and sweep in the wing root) |
+| | `Dive` | body 0.45 rad nose-down, wings swept back 0.85 rad along the body, tips flutter |
+| | `BankLeft`, `BankRight` | body rolls 0.35 rad into the turn, inner wing beats at 55 %, tail twists |
+| Swim (finned, legless) | `SwimFast` | 1.6x amplitude, 1.8x beat |
+| | `SwimLeft`, `SwimRight` | the body curves 0.6 rad into a C towards the side (tail 0.36 rad), smaller beats |
+| Swim (tentacles) | `Jet` | every tentacle closes towards the body axis in a quarter loop and reopens slowly |
+| Glide | `GlideLeft`, `GlideRight` | body rolls 0.25 rad into the turn, tail steers |
+
+Left is the creature's +X side. Rolls and pitches are keys on the skeleton root, so the
+host keeps the creature's heading and moves it along the turn.
+
+Emotions (`src/MorphEmotion.h`, `morph export --emotions`): `Fear`, `Threat`, `Curious`,
+96 keys over 2 s, held poses that breathe, on whatever organs the plan has:
+
+| | Fear | Threat | Curious |
+|---|------|--------|---------|
+| eyes (`sensor`, scale keys) | widened 1.3 | narrowed (1.1, 0.7, 1.1) | 1.15, gaze sweeps 0.25 rad |
+| head | 0.15 rad down, 8 Hz tremble | 0.1 rad up (face forward) | tilts 0.3 rad side to side |
+| neck | bent 0.35 rad down | 0.2 rad forward-down | raised 0.25 rad |
+| tail | tucked 0.6 rad | raised 0.4 rad, 6 Hz quiver | raised 0.25 rad, waving |
+| antennae | laid back 0.4 rad | lowered 0.2 rad | waving in turn |
+| wings | folded back 0.6 rad | spread 0.35 rad, quivering | half open |
+| fins | clamped 0.25 rad | erect 0.3 rad | fluttering |
+| tentacles | curled in 0.45 rad | spread 0.25 rad | travelling ripple |
+| plates | shut 0.1 rad | raised 0.15 rad | rest |
+| body on legs (`gait::Pose`) | 14 % of hip height lower, nose-down 0.04, tremble | 6 % higher, lean 0.03, sway | nose-up 0.04 |
+
+Walkers get the body posture from the gait solver (`Options::poses`, feet planted, rise
+and pitch limited by the legs' spare reach, docs/gait.md) and the face and organ channels
+laid over it (`mergeClips`). The GLB writer gained `scale` channels (`AnimClip::scales`),
+written only when a clip has them, so earlier GLBs are byte-identical.
+
 Meshing the new forms (Linux, 4 cores): the 2 g serpent from `bodyplan` meshes with
 the default settings in 72 s (94 000 faces). Thin organs still fail the contoured
 body: armadillo plates, pitcher, flytrap (non-manifold DC body at `MORPH_RES` 0.8,

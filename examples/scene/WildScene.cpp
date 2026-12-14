@@ -14,13 +14,24 @@
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
 //      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
-//      GENESIS_WILD_INSTANCING=0 turns the engine's model instancing off (A/B measurement).
+//      GENESIS_WILD_INSTANCING=0 turns the engine's model instancing off (A/B measurement),
+//      GENESIS_QUALITY=mobile|low|medium|high|ultra overrides the profile picked for this device (src/Quality.h),
+//      GENESIS_WILD_GOVERNOR=0 keeps the profile's look fixed (no frame-time adaptation),
+//      GENESIS_WILD_COMPUTE=auto|cpu|gpu where the crowd step runs (CrowdGpu.h; default auto, GPU on a
+//      headless Vulkan or Metal device next to the window's, CPU on GL backends).
 #include "Crowd.h"
+#include "CrowdGpu.h"
 #include "Wild.h"
+#include "Quality.h"
+#include "engine/gfx/GpuTier.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
 #include "engine/render/Prisma.h"
+#include "engine/render/QualityGovernor.h"
+#if defined(AIVERSE_WITH_VULKAN) && !defined(__APPLE__)
+#include "engine/gfx/vulkan/Vulkan.h"
+#endif
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -30,6 +41,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 
 using namespace aiverse;
 using namespace aiverse::genesis;
@@ -78,6 +93,31 @@ struct App {
     int statsEvery=60, frames=0;
     double frameCpu=0, tickUs=0, collectUs=0, drawUs=0, frameDt=0;
     I densityPermille=1000;
+    quality::Profile prof;
+    quality::Governor governor;          // the living world's look: LOD, draw caps, terrain, trees
+    render::QualityGovernor renderGovernor;   // the engine's ladder: shadows and lights
+    quality::Look look;
+    bool adaptive=true;
+    std::unique_ptr<gfx::Device> computeDevice;   // headless, for the crowd step's GPU twin
+    crowdgpu::CrowdCompute crowdCompute;
+
+    // The look of the profile (or the governor's current level) onto the renderer and the land.
+    void applyLook() {
+        land.viewM=look.terrainM;
+        land.ringM=look.terrainRingM;
+        land.buildPerFrame=look.tilesPerFrame;
+        painter.maxSkinned=look.maxSkinned;
+        residency::Config rc;
+        rc.budgetBytes=std::int64_t(prof.look.bodyBudgetMb)<<20;   // memory is the profile's, not the governor's
+        rc.minPx=look.lodPx[2];                                    // real bodies are drawn up to LOD 2
+        painter.configureResidency(rc);
+        applyShadows(look.shadows);
+    }
+    void applyShadows(int tier) {
+        static const render::ShadowQuality shadow[]={render::ShadowQuality::Off,render::ShadowQuality::Low,
+            render::ShadowQuality::Medium,render::ShadowQuality::High};
+        renderer.setShadowQuality(shadow[std::clamp(tier,0,3)]);
+    }
 
     void ask() {
         const std::string args=pj::dump(request);
@@ -111,13 +151,15 @@ struct App {
         auto species=wildSpecies(spec,lines,densityPermille);
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
-        living::Config cfg;
-        cfg.gravityMg=spec.gravityMilliG;
+        living::Config cfg=wildConfig(spec,quality::config(prof.sim));
         wild=std::make_unique<living::World>(cfg,species,ground,0x57494c44ULL);
+        if (crowdCompute.gpuAvailable())
+            wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
         painter.build(*dev,spec,species,lines);
         painter.setBreeds(all);   // after build: build releases the previous world's bodies
         land.release(*dev);
         land.setup(spec,ground);
+        land.vegetation=[this](float x,float z) { return wild ? wild->vegetation(x,z) : 1.f; };
         land.buildTrees(*dev);
         releaseMesh(*dev,sea);
         render::MeshBuilder s;
@@ -310,13 +352,13 @@ struct App {
         acc+=dt;
         int steps=0;
         double tick=0;
-        while (acc>=living::World::kDt && steps<4) { wild->step(); tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
-        if (steps==4) acc=0;
+        const int catchUp=std::max(look.maxCatchUpSteps,1);
+        while (acc>=living::World::kDt && steps<catchUp) { wild->step(); tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
+        if (steps==catchUp) acc=0;
         for (const auto& e:wild->takeEvents()) {
-            if (e.kind==living::EventKind::tamed || e.kind==living::EventKind::killed || e.kind==living::EventKind::bitten ||
-                e.kind==living::EventKind::preyed)
-                std::printf("event %s %s at %.0f,%.0f\n",e.kind==living::EventKind::tamed ? "tamed" : e.kind==living::EventKind::killed ? "killed" :
-                    e.kind==living::EventKind::bitten ? "bitten" : "preyed",bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
+            using K=living::EventKind;
+            if (e.kind==K::tamed || e.kind==K::killed || e.kind==K::bitten || e.kind==K::preyed || e.kind==K::charged || e.kind==K::defended)
+                std::printf("event %s %s at %.0f,%.0f\n",living::name(e.kind),bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
         }
         land.update(d,player.x,player.z);
         const int W=d.framebufferWidth(), H=d.framebufferHeight();
@@ -327,10 +369,11 @@ struct App {
         v.x=eye.x; v.y=eye.y; v.z=eye.z; v.fovY=cam.fovY; v.heightPx=float(H);
         const mat4 vp=cam.proj(float(W)/float(std::max(H,1)),false)*cam.view();
         v.viewProj=vp.m;
+        quality::apply(look,v);
         wild->collect(v,visible);
         if (bakery) painter.adopt(d,*bakery);
         const auto painted=painter.draw(renderer,visible,wild->species());
-        const I trees=land.draw(renderer,player.x,player.z,320.f,eye);
+        const I trees=land.draw(renderer,player.x,player.z,look.treeM,eye);
         // The player: a simple figure, crouched lower.
         const float k=crouch ? .65f : 1.f;
         renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
@@ -340,21 +383,35 @@ struct App {
         const auto& f=renderer.lighting.fogColor;
         p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
         const double t1=now();
-        if (prismaOk) { renderer.render(p,&prisma); renderer.resolvePrisma(); }
+        if (prismaOk && look.post) { renderer.render(p,&prisma); renderer.resolvePrisma(); }
         else renderer.render(p);
         const double t2=now();
         ++frames;
+        // Frame-time governor (presentation only): the real frame interval, or the CPU time when recording.
+        if (adaptive && governor.frame(recordDir.empty() ? std::max(dt*1e3,(t2-t0)*1e3) : (t2-t0)*1e3)) {
+            look=governor.look();
+            applyLook();
+            std::printf("quality %s: governor level %d (%.1f ms average)\n",quality::name(prof.tier),governor.level(),governor.averageMs());
+        }
+        if (adaptive && recordDir.empty() && renderGovernor.update(dt)) {
+            applyShadows(renderGovernor.shadows());
+            std::printf("quality %s: shadows tier %d\n",quality::name(prof.tier),renderGovernor.shadows());
+        }
         frameCpu+=(t2-t0)*1e3; tickUs+=tick; collectUs+=wild->stats().collectUs; drawUs+=painted.us;
         if (statsEvery>0 && frames%statsEvery==0) {
             const auto& s=wild->stats();
             const auto& ms=renderer.modelStats();
             std::printf("frame %d: %.1f fps, cpu %.2f ms (render %.2f), sim %.0f us/frame, collect %.0f us, submit %.0f us | "
-                "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), real bodies %lld (%d breeds), trees %lld, tiles %zu | "
-                "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | player %.0f,%.0f health %.0f tamed %zu\n",
+                "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), real bodies %lld (%d breeds), trees by detail %lld/%lld/%lld, grass %lld, trees %lld, tiles %zu | "
+                "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | bodies resident %d (%.0f MB), loading %d, waiting %d, loads %d, evictions %d | crowd %lld members on %s (cpu %.0f us, gpu %.0f us) | "
+                "player %.0f,%.0f health %.0f tamed %zu\n",
                 frames,double(statsEvery)/std::max(frameDt,1e-6),frameCpu/statsEvery,(t2-t1)*1e3,tickUs/statsEvery,collectUs/statsEvery,
                 drawUs/statsEvery,(long long)s.animals,(long long)s.agents,(long long)s.drawn,(long long)s.lod[0],(long long)s.lod[1],
-                (long long)s.lod[2],(long long)s.lod[3],(long long)painted.skinned,painter.skinnedReady(),(long long)trees,land.tiles(),renderer.drawCalls(),
+                (long long)s.lod[2],(long long)s.lod[3],(long long)painted.skinned,painter.skinnedReady(),(long long)land.treeLods()[0],(long long)land.treeLods()[1],(long long)land.treeLods()[2],(long long)land.grassPatches(),(long long)trees,land.tiles(),renderer.drawCalls(),
                 (unsigned long long)ms.instancedDraws,(unsigned long long)ms.drawnInstances,(unsigned long long)ms.triangles,
+                painter.residencyStats().resident,double(painter.residencyStats().bytes)/1048576.0,painter.residencyStats().loading,
+                painter.residencyStats().waiting,painter.residencyStats().loads,painter.residencyStats().evictions,
+                (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player().health,wild->companions().size());
             std::fflush(stdout);
             frameCpu=tickUs=collectUs=drawUs=frameDt=0;
@@ -364,7 +421,36 @@ struct App {
     void init(gfx::Device& d) {
         dev=&d;
         renderer.init(d);
-        renderer.setShadowQuality(render::ShadowQuality::Medium);
+        // Quality profile for this machine (src/Quality.h): Sim fixed for the world, Look adapted to frame time.
+        quality::Device qd;
+        qd.gpu=d.info().name;
+        qd.mobileGpu=gfx::isMobileGpu(qd.gpu);
+        qd.weakGpu=gfx::isWeakMobileGpu(qd.gpu);
+        qd.softwareGpu=d.info().executionKind==gfx::GpuExecutionKind::Software;
+        qd.cores=int(std::thread::hardware_concurrency());
+#if !defined(_WIN32)
+        qd.memoryMb=I(sysconf(_SC_PHYS_PAGES))*I(sysconf(_SC_PAGE_SIZE))/(1024*1024);
+#endif
+        prof=quality::profile(quality::choose(qd));
+        look=prof.look;
+        governor.reset(look);
+        renderGovernor.reset(look.shadows,2);
+        adaptive=envInt("GENESIS_WILD_GOVERNOR",1)!=0;
+        std::printf("quality %s (gpu \"%s\", %d threads, %lld MB): load %.0f m, hot %.0f m, agents <= %d, drawn <= %d\n",
+            quality::name(prof.tier),qd.gpu.c_str(),qd.cores,(long long)qd.memoryMb,prof.sim.loadM,prof.sim.hotM,prof.sim.maxAgents,look.maxDrawn);
+        applyLook();
+        // Crowd step on a headless compute device of the render backend's kind (results are bit-identical).
+        const char* cm=std::getenv("GENESIS_WILD_COMPUTE");
+        const auto mode=crowdgpu::parseMode(cm && *cm ? cm : "auto");
+        if (mode!=crowdgpu::Mode::cpu) {
+#if defined(__APPLE__)
+            if (d.info().backend==gfx::Backend::Metal) computeDevice=gfx::createMetalDevice(nullptr);
+#elif defined(AIVERSE_WITH_VULKAN)
+            if (d.info().backend==gfx::Backend::Vulkan) { std::string e; computeDevice=gfx::createVulkanDevice(gfx::VulkanWindow{},&e); }
+#endif
+        }
+        crowdCompute.attach(computeDevice.get(),mode);
+        std::printf("crowd step: %s\n",crowdCompute.gpuAvailable() ? "GPU twin available" : "CPU");
         if (envInt("GENESIS_SCENE_BAKE",1)) {
             // Real bodies from genesis_scene's bake cache; animals stay primitive until their breed is ready.
             const char* cache=std::getenv("GENESIS_SCENE_CACHE");
@@ -391,7 +477,7 @@ struct App {
         a.box({.18f,1.32f,0},{.18f,.06f,.06f});   // a nose: which way the player faces
         avatar=a.upload(d);
         cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=2500; cam.maxDistance=600; cam.minDistance=2;
-        densityPermille=envInt("GENESIS_WILD_DENSITY",1000);
+        densityPermille=envInt("GENESIS_WILD_DENSITY",int(prof.sim.densityPermille));
         statsEvery=envInt("GENESIS_WILD_STATS",60);
         if (const char* s=std::getenv("GENESIS_WILD_SCRIPT")) script=s;
         spectator=envInt("GENESIS_WILD_SPECTATOR",0)!=0;
@@ -406,6 +492,9 @@ struct App {
     }
 
     void shutdown() {
+        if (wild) wild->setCrowdSolver({});
+        crowdCompute.shutdown();
+        computeDevice.reset();
         bakery.reset();
         if (dev) { painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
         if (prismaOk) prisma.shutdown();

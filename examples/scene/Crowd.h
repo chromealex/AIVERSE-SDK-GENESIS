@@ -20,14 +20,17 @@
 // normals only, so a far LOD can pull a few vertices across a joint.
 #pragma once
 #include "Creatures.h"
+#include "Flora.h"
 #include "Critters.h"
 #include "Lineage.h"
 #include "engine/render/Animation.h"
 #include "meshoptimizer.h"
 #include "Herd.h"
 #include "Living.h"
+#include "Residency.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
+#include <functional>
 #include <cmath>
 #include <deque>
 #include <map>
@@ -197,7 +200,7 @@ inline void releaseBody(gfx::Device& dev,Body& b) {
 // Index-only LOD levels for skinned meshes: the coarse index streams reuse the original vertices,
 // so joints, weights, UVs and the baked animation texture stay valid. Call before uploadModel.
 // Returns the number of levels added; MeshDef::lods gets them with projected-size limits.
-inline int addSkinnedLods(render::Model& m,const std::array<float,2>& ratios={.3f,.08f}) {
+inline int addSkinnedLods(render::Model& m,const std::array<float,3>& ratios={.3f,.08f,.025f}) {
     using namespace render;
     int levels=0;
     const std::size_t count=m.meshes.size();
@@ -233,7 +236,7 @@ inline int addSkinnedLods(render::Model& m,const std::array<float,2>& ratios={.3
                     float error=0;
                     const std::size_t n=meshopt_simplifyWithAttributes(out.data(),m.indices.data()+p.firstIndex,p.indexCount,
                         &m.vertices[0].pos.x,m.vertices.size(),sizeof(ModelVertex),attrs.data(),3*sizeof(float),weights,3,nullptr,
-                        target,ratio<.2f ? .05f : .02f,meshopt_SimplifyLockBorder,&error);
+                        target,ratio<.05f ? .12f : ratio<.2f ? .05f : .02f,meshopt_SimplifyLockBorder,&error);
                     if (n>=3 && n%3==0 && n<std::size_t(double(p.indexCount)*.8)) {
                         d.firstIndex=uint32_t(m.indices.size()+appended.size());
                         d.indexCount=uint32_t(n);
@@ -279,41 +282,80 @@ struct DrawStats { I submitted=0, skinned=0; std::array<I,4> lod{}; double us=0;
 
 class Painter {
 public:
+    int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
-    void setBreeds(std::vector<Breed> b) { breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size()); }
+    void setBreeds(std::vector<Breed> b) {
+        breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size());
+        residency_=residency::Residency(residency_.config());
+        residency_.resize(breeds_.size());
+    }
+    // Mesh residency (src/Residency.h): real bodies load when wanted on screen, within a memory budget.
+    void configureResidency(residency::Config c) { residency_.configure(c); }
+    const residency::Stats& residencyStats() const { return residency_.stats(); }
     const std::vector<Breed>& breeds() const { return breeds_; }
 
-    // Load at most one newly baked breed per call (upload, skinned LODs, baked animation).
+    // Residency step, once per frame before draw(): release bodies nobody needs, then load at most one
+    // wanted breed (upload, skinned LODs, baked animation) whose bake is ready.
     void adopt(gfx::Device& dev,Bakery& bakery) {
         for (std::size_t i=0;i<breeds_.size();++i) {
-            if (skinned_[i].tried || bakery.state(breeds_[i].key)!=Bakery::State::ready) continue;
-            skinned_[i].tried=true;
-            int levels=0;
-            std::vector<render::Model> coarse;
-            auto body=loadBody(dev,bakery.glb(breeds_[i].key),[&](render::Model& m) {
-                levels=addSkinnedLods(m);
-                for (int l=1;l<=levels;++l) coarse.push_back(skinnedLodModel(m,l));
-            });
-            if (!body) continue;
             auto& k=skinned_[i];
-            k.baked=render::bakeAnimations(dev,*body->model,30.f);
-            for (auto& c:coarse) {
-                render::uploadModel(dev,c);
-                if (!render::bakeAnimations(dev,c,30.f)) { render::releaseModel(dev,c); break; }
-                k.lods.push_back(std::make_unique<render::Model>(std::move(c)));
+            if (k.ready) continue;
+            const auto st=bakery.state(breeds_[i].key);
+            if (st==Bakery::State::ready) {
+                k.ready=true;
+                // Expected memory: the GLB with its textures, the 30 % and 8 % copies and baked animation.
+                std::error_code ec;
+                const auto bytes=std::filesystem::file_size(bakery.glb(breeds_[i].key),ec);
+                residency_.setBytes(i,ec ? (8ll<<20) : std::int64_t(bytes)*3);
             }
-            I tris[3]={0,0,0};
-            for (std::size_t l=0;l<=k.lods.size() && l<3;++l) {
+        }
+        const auto plan=residency_.frame();
+        for (std::size_t id:plan.evict) unloadBreed(dev,id);
+        for (std::size_t id:plan.load) pending_.push_back(id);
+        while (!pending_.empty()) {
+            const std::size_t i=pending_.front();
+            pending_.pop_front();
+            if (residency_.state(i)!=residency::State::loading) continue;   // evicted while waiting
+            residency_.loaded(i,loadBreed(dev,bakery,i));
+            return;
+        }
+    }
+    void unloadBreed(gfx::Device& dev,std::size_t i) {
+        auto& k=skinned_[i];
+        for (auto& m:k.lods) render::releaseModel(dev,*m);
+        k.lods.clear();
+        if (k.body) scene::releaseBody(dev,k.body);
+        k.baked=false;
+    }
+    bool loadBreed(gfx::Device& dev,Bakery& bakery,std::size_t i) {
+        int levels=0;
+        std::vector<render::Model> coarse;
+        auto body=loadBody(dev,bakery.glb(breeds_[i].key),[&](render::Model& m) {
+            levels=addSkinnedLods(m);
+            for (int l=1;l<=levels;++l) coarse.push_back(skinnedLodModel(m,l));
+        });
+        if (!body) return false;
+        auto& k=skinned_[i];
+        k.baked=render::bakeAnimations(dev,*body->model,30.f);
+        for (auto& c:coarse) {
+            render::uploadModel(dev,c);
+            if (!render::bakeAnimations(dev,c,30.f)) { render::releaseModel(dev,c); break; }
+            k.lods.push_back(std::make_unique<render::Model>(std::move(c)));
+        }
+        if (!k.loggedOnce) {
+            I tris[4]={0,0,0,0};
+            for (std::size_t l=0;l<=k.lods.size() && l<4;++l) {
                 const auto& mm=l==0 ? *body->model : *k.lods[l-1];
                 for (const auto& node:mm.nodes) if (node.mesh>=0) for (const auto& pr:mm.meshes[std::size_t(node.mesh)].primitives) tris[l]+=pr.indexCount/3;
             }
-            std::printf("crowd body %s line %d: %lld / %lld / %lld triangles (LOD0 / 1 / 2), baked animation %s\n",
-                bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],k.baked ? "yes" : "no");
+            std::printf("crowd body %s line %d: %lld / %lld / %lld / %lld triangles (LOD0 / 1 / 2 / 3), baked animation %s\n",
+                bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],(long long)tris[3],k.baked ? "yes" : "no");
             std::fflush(stdout);
-            k.body=std::move(body);
-            return;
+            k.loggedOnce=true;
         }
+        k.body=std::move(body);
+        return true;
     }
     int skinnedReady() const { int n=0; for (const auto& s:skinned_) n+=s.body!=nullptr; return n; }
 
@@ -345,12 +387,20 @@ public:
         poses_.resize(std::max(poses_.size(),all.size()));
         samples_.resize(std::max(samples_.size(),all.size()));
         std::size_t used=0, sampled=0;
+        int full=0;
         for (const auto& in:all) {
             if (in.species>=bodies_.size()) continue;
             const auto& b=bodies_[in.species];
             const auto& sp=species[in.species];
-            if (in.lod<=2) if (const auto* k=skinnedFor(sp.niche,in.line)) {
-                drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled]);
+            if (in.lod<=3) {
+                const int bi=breedFor(sp.niche,in.line);
+                if (bi>=0 && skinned_[std::size_t(bi)].ready) residency_.want(std::size_t(bi),in.px);
+            }
+            if (in.lod<=3) if (const auto* k=skinnedFor(sp.niche,in.line)) {
+                // CPU-skinned full bodies are the costly ones: past the quality cap, baked crowd animation.
+                const bool allowFull=full<maxSkinned || !k->baked;
+                if (in.lod==0 && allowFull) ++full;
+                drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled],allowFull);
                 ++used; ++sampled;
                 ++st.submitted; ++st.lod[in.lod]; ++st.skinned;
                 continue;
@@ -377,31 +427,37 @@ private:
     struct Skinned {
         std::unique_ptr<BakedBody> body;
         std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies, each with its baked animation
-        bool baked=false, tried=false;
+        bool baked=false, ready=false, loggedOnce=false;   // ready: the bake is in the cache
     };
 
-    const Skinned* skinnedFor(Niche n,int line) const {
+    int breedFor(Niche n,int line) const {
         int first=-1, count=0;
         for (std::size_t i=0;i<breeds_.size();++i) if (breeds_[i].niche==n) { if (first<0) first=int(i); ++count; }
-        if (first<0) return nullptr;
-        const auto& s=skinned_[std::size_t(first+(n==Niche::grazer ? line%count : 0))];
+        if (first<0) return -1;
+        return first+(n==Niche::grazer ? line%count : 0);
+    }
+    const Skinned* skinnedFor(Niche n,int line) const {
+        const int i=breedFor(n,line);
+        if (i<0) return nullptr;
+        const auto& s=skinned_[std::size_t(i)];
         return s.body ? &s : nullptr;
     }
 
     void drawSkinned(render::Renderer3D& r,const Skinned& k,const living::Instance& in,const living::Species& sp,
-                     std::vector<mat4>& scratch,render::BakedSample& sample) {
+                     std::vector<mat4>& scratch,render::BakedSample& sample,bool allowFull=true) {
         const auto& b=*k.body;
         const bool walking=in.speed>.15f*std::max(float(sp.behave.cruiseMmS)*.001f,.05f);
         const bool centred=sp.niche==Niche::flyer || sp.niche==Niche::swimmer;
         const mat4 root=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw);
         // A little brightness variation per animal so a herd of one line does not read as clones.
         const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
-        if (in.lod==0 || !k.baked) {
+        if ((in.lod==0 && allowFull) || !k.baked) {
             Look look; look.scale=in.scale;
             drawBody(r,b,root,in.phase,walking,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
             return;
         }
-        const auto& m=k.lods.empty() ? *b.model : *k.lods[std::min<std::size_t>(std::size_t(in.lod),k.lods.size())-1];
+        const std::size_t level=std::max<std::size_t>(std::size_t(in.lod),allowFull ? 0 : 1);
+        const auto& m=k.lods.empty() || level==0 ? *b.model : *k.lods[std::min(level,k.lods.size())-1];
         const int clip=walking && b.walk>=0 ? b.walk : b.idle;
         sample=render::BakedSample{};
         if (clip>=0) {
@@ -441,6 +497,8 @@ private:
     std::vector<render::BakedSample> samples_;
     std::vector<Breed> breeds_;
     std::vector<Skinned> skinned_;
+    residency::Residency residency_;
+    std::deque<std::size_t> pending_;
 };
 
 // ------------------------------------------------------------------ terrain tiles and trees
@@ -450,6 +508,10 @@ public:
     static constexpr float kTile=128.f;
     float viewM=900.f;
     int buildPerFrame=6;
+    std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
+    // Vegetation relative to the planet's balance at a point (living::World::vegetation): trees
+    // thin out where grazers ate the forest down and the tile regrows them when it recovers.
+    std::function<float(float,float)> vegetation;
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
@@ -463,34 +525,75 @@ public:
         }
         sand_=tone(s,{.76f,.7f,.52f}); rock_=tone(s,{.45f,.42f,.4f});
     }
+    // Plants of the canopy and shrub layers grown from their plans (Flora.h): a few seeded variants,
+    // three detail levels each, trunk and crown as separate models. Ground plants become grass patches.
     void buildTrees(gfx::Device& dev) {
         for (const auto& p:spec_.plants) {
+            if (p.layer=="ground") { buildGrass(dev,p); continue; }
             if (p.layer!="canopy" && p.layer!="shrub") continue;
             const float h=std::max(float(p.heightMm)*.001f,.5f), crown=std::max(float(p.crownMm)*.001f,h*.3f);
-            const float stem=std::max(float(p.stemMm)*.001f,.03f);
-            render::MeshBuilder b;
-            b.color(rgbOf(shown(p.stemColor))).cylinder({0,-.2f,0},stem*.5f,h*.6f+.2f,8,true,stem*.35f);
-            const float3 leaf=shown(p.leafColor,.95f);
-            b.color(rgbOf(leaf)).transform(mat4::translate({0,h*.62f,0})*mat4::scale({crown*.5f,std::max(h*.42f,crown*.35f),crown*.5f})).sphere({0,0,0},1,8,12);
-            b.color(rgbOf(leaf*.85f)).transform(mat4::translate({crown*.18f,h*.8f,-crown*.1f})*mat4::scale({crown*.32f,h*.25f,crown*.32f})).sphere({0,0,0},1,7,10);
-            render::Material mat; mat.roughness=.9f;
             Tree t;
-            t.model=upload(dev,render::modelFromParts("tree-"+p.layer,{{"tree",&b,mat,{}}}));
+            for (int v=0;v<kVariants;++v) {
+                const auto sk=flora::Grower(p,std::uint64_t(v)*7919+std::hash<std::string>{}(p.layer),p.layer=="canopy").grow();
+                Variant var;
+                var.crownBase=sk.crownBase;
+                for (int l=0;l<3;++l) {
+                    auto m=flora::build(sk,p,l);
+                    render::Material bark; bark.roughness=.95f;
+                    render::Material leaf; leaf.roughness=.8f;
+                    leaf.baseColor={std::clamp(p.leafColor[0],0.f,1.f),std::clamp(p.leafColor[1],0.f,1.f),std::clamp(p.leafColor[2],0.f,1.f),1};
+                    if (!m.trunk.empty()) var.trunk[std::size_t(l)]=upload(dev,render::modelFromParts("trunk-"+p.layer,{{"trunk",&m.trunk,bark,{}}}));
+                    if (!m.crown.empty()) var.crown[std::size_t(l)]=upload(dev,render::modelFromParts("crown-"+p.layer,{{"crown",&m.crown,leaf,{}}}));
+                    var.triangles[std::size_t(l)]=I((m.trunk.indices().size()+m.crown.indices().size())/3);
+                }
+                t.variants.push_back(std::move(var));
+            }
             t.perHa=std::clamp(float(p.coverPermille)/1000.f*10000.f/std::max(crown*crown*3.f,1.f),0.f,p.layer=="canopy" ? 120.f : 260.f);
             t.height=h;
+            std::printf("plant %s (%s, %s): %.1f m, %lld / %lld / %lld triangles\n",p.layer.c_str(),p.habit.c_str(),p.leaf.c_str(),h,
+                (long long)t.variants[0].triangles[0],(long long)t.variants[0].triangles[1],(long long)t.variants[0].triangles[2]);
             trees_.push_back(std::move(t));
+        }
+    }
+
+    void buildGrass(gfx::Device& dev,const Plant& p) {
+        grassCover_=std::clamp(float(p.coverPermille)/1000.f,0.f,1.f);
+        render::Material m; m.roughness=.85f;
+        m.baseColor={std::clamp(p.leafColor[0],0.f,1.f),std::clamp(p.leafColor[1],0.f,1.f),std::clamp(p.leafColor[2],0.f,1.f),1};
+        for (int v=0;v<2;++v) {
+            auto b=flora::grassPatch(p,std::uint64_t(v)+11,48);
+            grass_models_.push_back(upload(dev,render::modelFromParts("grass",{{"grass",&b,m,{}}})));
         }
     }
 
     void release(gfx::Device& dev) {
         for (auto& [k,t]:tiles_) releaseMesh(dev,t.mesh);
         tiles_.clear();
-        for (auto& t:trees_) if (t.model) render::releaseModel(dev,*t.model);
+        for (auto& t:trees_) for (auto& v:t.variants) for (int l=0;l<3;++l) {
+            if (v.trunk[std::size_t(l)]) render::releaseModel(dev,*v.trunk[std::size_t(l)]);
+            if (v.crown[std::size_t(l)]) render::releaseModel(dev,*v.crown[std::size_t(l)]);
+        }
         trees_.clear();
+        for (auto& g:grass_models_) if (g) render::releaseModel(dev,*g);
+        grass_models_.clear();
     }
 
     // Keep tiles around (x, z) at the spacing their distance asks for, a few rebuilt per frame.
+    // Re-scatter the trees of a few tiles whose vegetation changed by more than 5 %.
+    void refreshTrees(int perFrame=2) {
+        if (!vegetation) return;
+        int n=0;
+        for (auto& [k,t]:tiles_) {
+            if (n>=perFrame) break;
+            const float v=std::clamp(vegetation((float(t.cx)+.5f)*kTile,(float(t.cz)+.5f)*kTile),0.f,1.f);
+            if (std::fabs(v-t.veg)<.05f) continue;
+            t.trees.clear();
+            scatter(t);
+            ++n;
+        }
+    }
     void update(gfx::Device& dev,float x,float z) {
+        refreshTrees();
         const int span=int(std::ceil(viewM/kTile));
         const int cx0=int(std::floor(x/kTile)), cz0=int(std::floor(z/kTile));
         std::vector<std::tuple<float,int,int,int>> want;
@@ -498,7 +601,7 @@ public:
             const int cx=cx0+dx, cz=cz0+dz;
             const float d=std::hypot((cx+.5f)*kTile-x,(cz+.5f)*kTile-z);
             if (d>viewM+kTile) continue;
-            const int step=d<220 ? 1 : d<420 ? 2 : d<650 ? 4 : 8;
+            const int step=d<ringM[0] ? 1 : d<ringM[1] ? 2 : d<ringM[2] ? 4 : 8;
             auto it=tiles_.find(living::detail::key(cx,cz));
             if (it==tiles_.end() || it->second.step!=step) want.push_back({d,cx,cz,step});
         }
@@ -521,6 +624,8 @@ public:
 
     I draw(render::Renderer3D& r,float x,float z,float treeM,float3 eye) {
         I trees=0;
+        lodCount_={};
+        drawGrass(r,eye);
         for (auto& [k,t]:tiles_) {
             r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
             const float d=std::hypot((t.cx+.5f)*kTile-x,(t.cz+.5f)*kTile-z);
@@ -529,23 +634,72 @@ public:
                 // Cut away trees the camera would sit inside.
                 const float reach=trees_[std::size_t(p.layer)].height*p.scale;
                 if (std::hypot(p.x-eye.x,p.z-eye.z)<reach*.6f && eye.y<p.y+reach*1.1f) continue;
+                const auto& tree=trees_[std::size_t(p.layer)];
+                const auto& var=tree.variants[std::size_t(p.variant)%tree.variants.size()];
+                const float dp=std::hypot(p.x-eye.x,p.z-eye.z);
+                const int level=dp<55 ? 0 : dp<170 ? 1 : 2;
+                const mat4 w=mat4::translate({p.x,p.y,p.z})*mat4::rotateY(p.yaw)*mat4::scale({p.scale,p.scale,p.scale});
                 render::ModelDraw m;
-                m.model=trees_[std::size_t(p.layer)].model.get();
-                m.world=mat4::translate({p.x,p.y,p.z})*mat4::rotateY(p.yaw)*mat4::scale({p.scale,p.scale,p.scale});
                 m.flags=d>250 ? render::kDrawNoCastShadow : 0;
-                r.drawModel(m);
+                if (const auto* t=var.trunk[std::size_t(level)].get()) { m.model=t; m.world=w; r.drawModel(m); }
+                if (const auto* c=var.crown[std::size_t(level)].get()) { m.model=c; m.world=w*mat4::translate({0,var.crownBase,0}); r.drawModel(m); }
+                ++lodCount_[std::size_t(level)];
                 ++trees;
             }
         }
         return trees;
     }
     std::size_t tiles() const { return tiles_.size(); }
+    const std::array<I,3>& treeLods() const { return lodCount_; }
+    I grassPatches() const { return grassDrawn_; }
     I built() const { return built_; }
 
 private:
-    struct Placed { float x, y, z, yaw, scale; int layer; };
-    struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; std::vector<Placed> trees; bool scattered=false; };
-    struct Tree { std::unique_ptr<render::Model> model; float perHa=0, height=1; };
+    struct Placed { float x, y, z, yaw, scale; int layer, variant; };
+
+    // Grass patches on a 1.5 m grid around the camera, cached until the camera moves a cell.
+    void drawGrass(render::Renderer3D& r,float3 eye) {
+        grassDrawn_=0;
+        if (grass_models_.empty() || grassCover_<=0) return;
+        constexpr float cell=1.5f, radius=35.f;
+        const int cx=int(std::floor(eye.x/cell)), cz=int(std::floor(eye.z/cell));
+        if (cx!=grassX_ || cz!=grassZ_ || grassSpots_.empty()) {
+            grassX_=cx; grassZ_=cz; grassSpots_.clear();
+            const int span=int(radius/cell);
+            for (int j=-span;j<=span;++j) for (int i=-span;i<=span;++i) {
+                if (float(i*i+j*j)*cell*cell>radius*radius) continue;
+                const auto h=living::detail::mix(living::detail::key(cx+i,cz+j)^0x6772617373ULL);
+                if (living::detail::unit(h)>grassCover_) continue;
+                const float x=(float(cx+i)+living::detail::unit(living::detail::mix(h^1)))*cell;
+                const float z=(float(cz+j)+living::detail::unit(living::detail::mix(h^2)))*cell;
+                const float y=ground_.height(x,z);
+                if (y<ground_.sea+.6f) continue;
+                grassSpots_.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^3)),.8f+.5f*living::detail::unit(living::detail::mix(h^4)),0,int(h%grass_models_.size())});
+            }
+        }
+        for (const auto& g:grassSpots_) {
+            render::ModelDraw m;
+            m.model=grass_models_[std::size_t(g.variant)].get();
+            m.world=mat4::translate({g.x,g.y-.02f,g.z})*mat4::rotateY(g.yaw)*mat4::scale({g.scale*1.4f,g.scale,g.scale*1.4f});
+            m.flags=render::kDrawNoCastShadow;
+            r.drawModel(m);
+            ++grassDrawn_;
+        }
+    }
+    std::vector<Placed> grassSpots_;
+    int grassX_=1<<30, grassZ_=1<<30;
+    I grassDrawn_=0;
+    std::array<I,3> lodCount_{};
+    struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; std::vector<Placed> trees; bool scattered=false; float veg=1; };
+    static constexpr int kVariants=4;
+    struct Variant {
+        std::array<std::unique_ptr<render::Model>,3> trunk, crown;
+        std::array<I,3> triangles{};
+        float crownBase=0;
+    };
+    struct Tree { std::vector<Variant> variants; float perHa=0, height=1; };
+    std::vector<std::unique_ptr<render::Model>> grass_models_;
+    float grassCover_=0;
 
     static void releaseMesh(gfx::Device& dev,render::Mesh& m) {
         if (m.vb.valid()) dev.destroyBuffer(m.vb);
@@ -596,6 +750,7 @@ private:
 
     void scatter(Tile& t) {
         const float area=kTile*kTile/10000.f;
+        t.veg=vegetation ? std::clamp(vegetation((float(t.cx)+.5f)*kTile,(float(t.cz)+.5f)*kTile),0.f,1.f) : 1.f;
         for (int layer=0;layer<int(trees_.size());++layer) {
             std::uint64_t h=living::detail::mix(living::detail::key(t.cx,t.cz)*977+std::uint64_t(layer));
             const int n=int(trees_[std::size_t(layer)].perHa*area);
@@ -605,9 +760,11 @@ private:
                 // Groves: thin trees out where a low-frequency hash says meadow.
                 const auto g=living::detail::mix(living::detail::key(int(std::floor(x/24)),int(std::floor(z/24)))^0x51);
                 if (living::detail::unit(g)<.45f) continue;
+                // Eaten down: the same trees go first and come back first (a stable hash per tree).
+                if (living::detail::unit(living::detail::mix(h^0x76656765ULL))>=t.veg) continue;
                 const float y=ground_.height(x,z);
                 if (y<ground_.sea+.8f) continue;
-                t.trees.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^7)),.75f+.5f*living::detail::unit(living::detail::mix(h^13)),layer});
+                t.trees.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^7)),.75f+.5f*living::detail::unit(living::detail::mix(h^13)),layer,int(living::detail::mix(h^17)%kVariants)});
             }
         }
         t.scattered=true;
