@@ -7,6 +7,17 @@ if(NOT EXISTS "${AIVERSE_ROOT}/engine/platform/Plugins.h")
   message(FATAL_ERROR "Set AIVERSE_ROOT to the pinned AIVERSE checkout")
 endif()
 enable_testing()
+# Same results on every platform: no floating-point contraction anywhere (arm64 Clang fuses
+# a*b+c into FMA by default; MSVC /fp:precise without /fp:contract never fuses), which the
+# bitwise plan/mesher parity with the Python reference and cross-OS multiplayer both need.
+if(MSVC)
+  set(genesis_no_contract /fp:precise)
+  add_compile_options(/utf-8 /bigobj /permissive- /Zc:preprocessor)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX)
+else()
+  set(genesis_no_contract -ffp-contract=off)
+endif()
+add_compile_options(${genesis_no_contract})
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options("-ffile-prefix-map=${AIVERSE_ROOT}=aiverse" "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=genesis")
 endif()
@@ -32,18 +43,18 @@ endforeach()
 # with the Python reference requires no floating-point contraction.
 add_executable(morph examples/Morph.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
-target_compile_options(morph PRIVATE -ffp-contract=off)
+target_compile_options(morph PRIVATE ${genesis_no_contract})
 # Creature baker of the demo scene (examples/scene/Bake.h): vector -> mesher -> walking GLB.
 add_executable(genesis_bake examples/scene/Bake.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(genesis_bake PRIVATE src ${AIVERSE_ROOT})
-target_compile_options(genesis_bake PRIVATE -ffp-contract=off)
+target_compile_options(genesis_bake PRIVATE ${genesis_no_contract})
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
          "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
-target_compile_options(morph_sheet PRIVATE -ffp-contract=off)
+target_compile_options(morph_sheet PRIVATE ${genesis_no_contract})
 add_test(NAME morph_sheet COMMAND morph_sheet "${CMAKE_SOURCE_DIR}/morphospace/references/fish.json")
 # C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
 # with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
