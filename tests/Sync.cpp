@@ -2,7 +2,8 @@
 // numeric modes: ticket and message wire format, three peers over a lossy-order network with
 // latency stay identical to a reference world fed the same inputs, a peer that drifts by one
 // millimetre is caught at the next digest exchange, a fresh process catches up by replay, and a
-// peer that drops out rejoins from a snapshot of another peer's world.
+// peer that drops out rejoins from a snapshot of another peer's world, and the same session under
+// rollback (prediction, stepping again on late inputs) ends in the same world.
 // Writes the reference world's digest trace (argv[1]) for the cross-platform comparison.
 #include "Sync.h"
 #include "DetMath.h"
@@ -242,6 +243,54 @@ Run session(const Planet& planet,const sync::Ticket& t,int ticks,std::int64_t dr
     }
     return run;
 }
+
+struct RollbackRun { std::vector<std::uint64_t> digests; std::optional<sync::Desync> desync[3]; int frames=0;
+                     std::int64_t rollbacks=0, resimulated=0; double frameMs=0; };
+
+// The same three players under rollback (input delay 1, window 8) over the same network: no peer
+// waits for late inputs; mispredicted ticks are stepped again. The confirmed log replays to the
+// same world.
+RollbackRun rollbackSession(const Planet& planet,const sync::Ticket& t,int ticks,living::World& reference) {
+    struct RPeer {
+        std::unique_ptr<living::World> world;
+        sync::Rollback lock;
+        Script script;
+        RPeer(std::unique_ptr<living::World> w,std::uint32_t peers,std::uint32_t self) : world(std::move(w)), lock(peers,self,1,15,8) { script.start(*world,self); }
+    };
+    std::vector<std::unique_ptr<RPeer>> peers;
+    for (std::uint32_t i=0;i<t.peers;++i) peers.push_back(std::make_unique<RPeer>(planet.build(t),t.peers,i));
+    Network net;
+    RollbackRun run;
+    int frame=0;
+    const auto t0=std::chrono::steady_clock::now();
+    auto receive=[&](std::uint32_t to,const sync::Bytes& b) { CHECK(peers[to]->lock.receive(b)); };
+    while (true) {
+        bool done=true;
+        for (auto& p:peers) done=done && p->lock.confirmed()>=ticks;
+        if (done) break;
+        CHECK(frame<ticks*2);
+        net.deliver(frame,receive);
+        for (std::uint32_t i=0;i<t.peers;++i) {
+            auto& p=*peers[i];
+            sync::LivingSim sim{*p.world};
+            if (p.lock.tick()>=ticks) { for (auto& d:p.lock.settle(sim)) net.broadcast(i,t.peers,d,frame); continue; }
+            const auto out=p.lock.advance(sim);
+            if (!out) continue;
+            for (auto& d:*out) net.broadcast(i,t.peers,d,frame);
+            net.broadcast(i,t.peers,p.lock.submit(p.script.next(*p.world)),frame);
+        }
+        ++frame;
+    }
+    run.frameMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count()/frame/t.peers;
+    for (int k=0;k<10;++k,++frame) net.deliver(frame,[&](std::uint32_t to,const sync::Bytes& b) { peers[to]->lock.receive(b); });
+    for (int i=0;i<3;++i) run.desync[i]=peers[i]->lock.desync();
+    for (auto& p:peers) { run.digests.push_back(p->world->digest()); run.rollbacks+=p->lock.rollbacks(); run.resimulated+=p->lock.resimulated(); }
+    run.frames=frame;
+    CHECK(int(peers[0]->lock.log().size())==ticks);
+    sync::LivingSim sim{reference};
+    sync::Lockstep::replay(sim,peers[0]->lock.log());
+    return run;
+}
 } // namespace
 
 int main(int argc,char** argv) {
@@ -286,6 +335,16 @@ int main(int argc,char** argv) {
             CHECK(rj.snapshotBytes>0);
             std::printf("  rejoin at tick 900 from a %zu-byte snapshot (taken in %.1f ms, restored in %.1f ms), digest %016llx\n",
                 rj.snapshotBytes,rj.snapshotMs,rj.restoreMs,(unsigned long long)rj.digests[0]);
+        }
+        // Rollback: same players, input delay 1 instead of 3, nobody waits.
+        {
+            auto ref=planet.build(t);
+            const auto rb=rollbackSession(planet,t,ticks,*ref);
+            CHECK(rb.digests[0]==rb.digests[1] && rb.digests[1]==rb.digests[2] && rb.digests[0]==ref->digest());
+            for (int i=0;i<3;++i) CHECK(!rb.desync[i]);
+            CHECK(rb.rollbacks>0 && rb.frames<ticks+40);
+            std::printf("  rollback: %d ticks in %d frames (lockstep %d), %lld rollbacks, %lld ticks stepped again, %.2f ms per peer frame\n",
+                ticks,rb.frames,ok.frames,(long long)rb.rollbacks,(long long)rb.resimulated,rb.frameMs);
         }
         // Snapshot round trip: a restored world writes the same bytes and steps the same.
         {
