@@ -605,7 +605,9 @@ public:
 
     // viewProj is accepted for the callers' sake; the TerraWeave forest culls its own chunks.
     I draw(render::Renderer3D& r,float /*x*/,float /*z*/,float /*treeM*/,float3 /*eye*/,const float* /*viewProj*/=nullptr) {
+        static const bool ground=terra::envNumber("GENESIS_WILD_GROUND",1)!=0;   // GPU A/B only
         for (auto& [k,t]:tiles_) {
+            if (!ground) break;
             if (t.model) {
                 render::ModelDraw m;
                 m.model=t.model.get();

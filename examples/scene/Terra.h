@@ -54,6 +54,11 @@ inline std::string envDir(const char* name) {
     return v && *v ? std::string(v) : std::string();
 }
 
+// Integer environment knob (GPU A/B measurements of the plants).
+inline int envNumber(const char* name,int fallback) {
+    const char* v=std::getenv(name);
+    return v && *v ? std::atoi(v) : fallback;
+}
 inline bool envFlag(const char* name) {
     const char* v=std::getenv(name);
     return v && *v && *v!='0';
@@ -231,7 +236,7 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
     out.forest->setHeightSource(height);
 
     // Meadow from the ground plan.
-    if (const auto* g=spec.plant("ground"); g && g->coverPermille>0) {
+    if (const auto* g=spec.plant("ground"); g && g->coverPermille>0 && envNumber("GENESIS_WILD_GRASS",1)!=0) {
         tw::GrassSpecies s;
         s.name="genesis-ground";
         s.heightCm=uint32_t(std::clamp<I>(g->heightMm/10,3,150));
@@ -252,7 +257,7 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
         if (const char* v=std::getenv("GENESIS_WILD_MEADOW"); v && *v=='0') meadow.species.clear();
         out.meadow=!meadow.species.empty();
         auto q=tw::meadowGrassQuality(tw::GrassTier::Medium,meadow);
-        q.maxBladesPerPatch=3072;   // 5 m patches: ~120 blades per square metre
+        q.maxBladesPerPatch=uint32_t(std::clamp(envNumber("GENESIS_WILD_GRASS_BLADES",3072),64,8192));   // 5 m patches: ~120 blades per square metre
         q.maxGpuPatches=96;
         q.maxUploadsPerFrame=6;
         q.naturalBlades=true;
@@ -269,7 +274,8 @@ inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,fl
         pl.forest->streamAt({int64_t(eye.x*100.f),int64_t(eye.z*100.f)});
     }
     if (!pl.grass) return;
-    constexpr int kPatchCm=500, kRing=5;   // 5 m patches within ~25 m of the camera
+    constexpr int kPatchCm=500;
+    static const int kRing=std::clamp(envNumber("GENESIS_WILD_GRASS_RING",5),1,8);   // 5 m patches within ~25 m of the camera
     const int cx=int(std::floor(eye.x*100.f/kPatchCm)), cz=int(std::floor(eye.z*100.f/kPatchCm));
     if (cx!=pl.grassX || cz!=pl.grassZ) {
         pl.grassX=cx; pl.grassZ=cz;
@@ -293,7 +299,8 @@ inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,fl
 }
 
 inline void drawPlants(const Plants& pl,render::Renderer3D& r) {
-    if (pl.forest && pl.uploaded) pl.forest->submit(r);
+    static const bool trees=envNumber("GENESIS_WILD_TREES",1)!=0;
+    if (trees && pl.forest && pl.uploaded) pl.forest->submit(r);
     if (pl.grass) pl.grass->draw(r);
 }
 
