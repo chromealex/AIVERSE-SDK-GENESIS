@@ -101,7 +101,7 @@ Request read(const std::string& args,bool system,bool animal,bool physiology) {
                 else if (key=="waterVaporPpm") r.planet.waterVaporPpm=n;
                 else if (key=="argonPpm") r.planet.argonPpm=n;
                 else if (key=="nitrogenPpm" && n>=0) r.planet.nitrogenPpm=n;
-                else throw std::invalid_argument("Unknown or invalid gas parameter");
+                else throw std::invalid_argument("Unknown or invalid parameter: "+key);
             }
         }
     }
