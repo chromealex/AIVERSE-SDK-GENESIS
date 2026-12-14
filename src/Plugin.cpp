@@ -1,3 +1,4 @@
+#include "Api.h"
 #include "Morphospace.h"
 #include "EcosystemReply.h"
 #include "Fauna.h"
@@ -779,13 +780,14 @@ Value worldReply(Request r,const design::Brief& b) {
 }
 
 class GenesisPlugin final : public plugins::NativePlugin {
-    void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
+    void call(const std::string& method,const std::string& request,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        static const std::set<std::string> methods{
-            "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace","ecosystem","gait","bodyplan","plantplan","biomes"};
-        if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
+        // Every public method is listed in src/Api.h with its schema (docs/api.md).
+        const auto* contract=api::find(method);
+        if (!contract) return reply.fail("Unknown GENESIS method");
+        if (method=="api") return reply.ok(api::reply());
         try {
+            const std::string args=api::admit(*contract,request);
             // Own parser: rig requests exceed the 1024-byte read() limit.
             if (method=="gait") return reply.ok(gait::reply(args));
             if (method=="morphospace") return reply.ok(morphospace::reply(args));

@@ -41,23 +41,23 @@ git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
 
 ## Use
 
-Call generate for deformation parameters. The host delivers the JSON reply through pump(). For GLB and PNG output, follow the offline example.
+Call world with planet parameters and a designer brief; add "schema" to pin the reply layout you were written against. The host delivers the JSON reply through pump(). For GLB and PNG output, follow the offline example.
 
 ```cpp
 #include "engine/platform/Plugins.h"
 #include <iostream>
 
 void experiment() {
-    aiverse::plugins::call("genesis", "generate",
-        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+    aiverse::plugins::call("genesis", "world",
+        R"({"preset":"earth","seed":7,"schema":29,"creatures":[{"role":"grazer"}]})",
         [](const aiverse::plugins::Result& r) {
             std::cout << (r.ok ? r.data : r.error) << '\n';
         });
 }
 ```
 
-[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[Developer guide](docs/guide.md) · [API](docs/api.md) · [Example game](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## Limits and licensing
 
-Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The 30 source assets are CC0. No SDK code licence has been selected. The Virtual Earth research track was split out of the SDK and frozen.
+Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The 30 source assets are CC0. The SDK code is licensed under Apache-2.0 ([LICENSE](LICENSE)). The Virtual Earth research track was split out of the SDK and frozen.

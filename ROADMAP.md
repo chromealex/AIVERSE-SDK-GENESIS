@@ -61,7 +61,8 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 - 60–90 s video: one population on six planets, from sliders to living creatures.
 - Updated AIVERSE site page and gallery.
 - Feedback from 3–5 teams making procedural-world games.
-- One small game prototype on GENESIS.
+- One small game prototype on GENESIS. *Done in 0.1.0: [Field Guide](examples/game/README.md).*
+- SDK release: licence (Apache-2.0), versioned API with schema pins ([docs/api.md](docs/api.md)), developer guide ([docs/guide.md](docs/guide.md)), CI on GitHub Actions. *SDK 0.1.0 done; 1.0 once `world` and the C++ body generator are stable.*
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
