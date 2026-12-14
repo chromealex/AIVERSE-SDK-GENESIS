@@ -1,0 +1,345 @@
+// Living world checks (src/Living.h through examples/scene/Wild.h), headless, both numeric modes:
+// species reactions from the plans (integer, compared across modes), streaming by regions with a
+// ledger, warm/hot tiers, the player's effect on animals (flight, habituation and taming, hunting),
+// predators that prey and bite, render LOD by projected size, and the time budget.
+#include "Wild.h"
+#include "engine/platform/Plugins.h"
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <set>
+#include <stdexcept>
+#include <string>
+
+using namespace aiverse;
+using namespace aiverse::genesis;
+using namespace aiverse::genesis::scene;
+#define CHECK(test) do { if (!(test)) throw std::runtime_error(std::string("line ")+std::to_string(__LINE__)+": "+#test); } while(false)
+
+namespace {
+std::string world(const std::string& args) {
+    int calls=0;
+    plugins::Result result;
+    plugins::call("genesis","world",args,[&](const auto& r){ ++calls; result=r; });
+    plugins::pump();
+    plugins::pump();
+    CHECK(calls==1 && result.ok);
+    return result.data;
+}
+Spec spec(const char* preset) {
+    return readWorld(world(std::string(R"({"preset":")")+preset+
+        R"(","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})"));
+}
+std::vector<eco::Genome> lines(const Spec& s) {
+    Herd h(s,"living-test");
+    std::vector<eco::Genome> out;
+    h.world().each<Creature>([&](Entity,Creature& c) { out.push_back(c.genes); });
+    return out;
+}
+using living::World;
+using living::Act;
+
+void steps(World& w,int n) { for (int i=0;i<n;++i) w.step(); }
+
+std::uint64_t hashOf(World& w) {
+    std::vector<living::Instance> v;
+    living::View view; view.x=w.player().x; view.y=30; view.z=w.player().z; view.lodPx={0,0,0,0};
+    w.collect(view,v);
+    std::sort(v.begin(),v.end(),[](auto& a,auto& b){ return a.id<b.id; });
+    std::uint64_t h=1469598103934665603ULL;
+    for (auto& i:v) { h^=i.id; h*=1099511628211ULL; h^=std::uint64_t(std::lround(i.x*10)); h*=1099511628211ULL; }
+    return h;
+}
+
+// Nearest hot animal of a niche to the player.
+bool nearest(World& w,bodyplan::Niche n,living::Instance& out,float maxM=1e9f) {
+    float best=maxM; bool ok=false;
+    for (auto& a:w.agents()) {
+        if (w.species()[a.species].niche!=n) continue;
+        const float d=std::hypot(a.x-w.player().x,a.z-w.player().z);
+        if (d<best) { best=d; out=a; ok=true; }
+    }
+    return ok;
+}
+bool find(World& w,std::uint64_t id,living::Instance& out) {
+    for (auto& a:w.agents()) if (a.id==id) { out=a; return true; }
+    return false;
+}
+// Walk the player toward a point at a speed, one tick.
+void walk(World& w,float tx,float tz,float speed,bool crouch=false) {
+    auto p=w.player();
+    const float dx=tx-p.x, dz=tz-p.z, d=std::hypot(dx,dz);
+    if (d<1e-3f || speed<=0) { p.vx=p.vz=0; }
+    else { const float s=std::min(speed,d/World::kDt); p.vx=dx/d*s; p.vz=dz/d*s; p.x+=p.vx*World::kDt; p.z+=p.vz*World::kDt; }
+    p.crouch=crouch;
+    p.y=w.height(p.x,p.z);
+    w.setPlayer(p);
+    w.step();
+}
+// A dry spot near the origin so the player stands on land.
+living::Player landing(const World& w) {
+    living::Player p;
+    for (int r=0;r<400;r+=4) for (int a=0;a<16;++a) {
+        const float x=r*std::cos(a*.39f), z=r*std::sin(a*.39f);
+        if (w.height(x,z)>w.sea()+1) { p.x=x; p.z=z; p.y=w.height(x,z); return p; }
+    }
+    return p;
+}
+
+void streaming(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    World a(cfg,wildSpecies(s,L),wildGround(s),42), b(cfg,wildSpecies(s,L),wildGround(s),42);
+    a.setPlayer(landing(a)); b.setPlayer(landing(b));
+    steps(a,300); steps(b,300);
+    const auto& st=a.stats();
+    std::printf("  earth loaded: %lld regions, %lld herds (%lld hot), %lld animals, %lld agents, tick %.0f us\n",
+        (long long)st.regions,(long long)st.herds,(long long)st.hotHerds,(long long)st.animals,(long long)st.agents,st.tickUs);
+    CHECK(st.animals>1000);                    // thousands around the player
+    CHECK(st.hotHerds>0 && st.agents<st.animals/3);   // most are warm formations
+    CHECK(hashOf(a)==hashOf(b));               // the same seed gives the same animals
+    World c(cfg,wildSpecies(s,L),wildGround(s),43);
+    c.setPlayer(landing(c)); steps(c,300);
+    CHECK(hashOf(c)!=hashOf(a));
+    // Walk 3 km away and back: the regions unload and regenerate with the same herds.
+    const auto home=a.player();
+    const auto before=a.stats().animals;
+    living::Player far=home; far.x+=3000;
+    a.setPlayer(far); steps(a,200);
+    CHECK(a.stats().unloaded>0);
+    a.setPlayer(home); steps(a,300);
+    const auto after=a.stats().animals;
+    std::printf("  away and back: %lld -> %lld animals, %lld regions unloaded\n",(long long)before,(long long)after,(long long)a.stats().unloaded);
+    CHECK(std::llabs(after-before)<=before/50+2);
+}
+
+std::vector<living::Species> noPredators(std::vector<living::Species> v) { v[1].present=false; return v; }
+
+void flight(const Spec& s,const std::vector<eco::Genome>& L,bool crouch,float& fledAt) {
+    living::Config cfg;
+    World w(cfg,noPredators(wildSpecies(s,L)),wildGround(s),7);
+    w.setPlayer(landing(w));
+    steps(w,200);
+    living::Instance g{};
+    CHECK(nearest(w,bodyplan::Niche::grazer,g,100));
+    const auto id=g.id;
+    fledAt=-1;
+    for (int t=0;t<30*60 && fledAt<0;++t) {
+        living::Instance cur{};
+        if (!find(w,id,cur)) break;
+        walk(w,cur.x,cur.z,crouch ? .8f : 1.4f,crouch);
+        for (auto& e:w.takeEvents()) if (e.kind==living::EventKind::fled && fledAt<0) {
+            living::Instance now{};
+            if (find(w,id,now) && now.act==Act::flee) fledAt=std::hypot(now.x-w.player().x,now.z-w.player().z);
+        }
+    }
+    // It runs: after 5 s it is farther from the stopped player.
+    living::Instance a{}, b{};
+    CHECK(find(w,id,a));
+    for (int t=0;t<150;++t) walk(w,w.player().x,w.player().z,0);
+    CHECK(find(w,id,b));
+    if (0) std::printf("  flee check: %.1f -> %.1f m (act %s -> %s)\n",std::hypot(a.x-w.player().x,a.z-w.player().z),std::hypot(b.x-w.player().x,b.z-w.player().z),living::name(a.act),living::name(b.act));
+    CHECK(std::hypot(b.x-w.player().x,b.z-w.player().z)>std::hypot(a.x-w.player().x,a.z-w.player().z));
+}
+
+void taming(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    World w(cfg,noPredators(wildSpecies(s,L)),wildGround(s),9);
+    w.setPlayer(landing(w));
+    steps(w,200);
+    const auto& r=w.species()[0].reaction;
+    CHECK(r.tameTrust>0);
+    living::Instance g{};
+    CHECK(nearest(w,bodyplan::Niche::grazer,g,100));
+    const auto id=g.id;
+    // Creep up crouched, stop when it is alert, offer food when within reach; repeat.
+    int fed=0, refused=0;
+    bool tamed=false;
+    for (int t=0;t<30*900 && !tamed;++t) {
+        living::Instance cur{};
+        if (!find(w,id,cur)) { // demoted or wandered off: follow its herd
+            CHECK(nearest(w,bodyplan::Niche::grazer,cur,200));
+        }
+        const float d=std::hypot(cur.x-w.player().x,cur.z-w.player().z);
+        const bool wary=cur.act==Act::alert || cur.act==Act::flee;
+        // Close in crouched to about 12 m, then wait still and let it come; step in to feed.
+        const bool waiting=d<12.f && cur.act!=Act::curious;
+        walk(w,cur.x,cur.z,wary || waiting || cur.act==Act::curious ? 0.f : (d>2 ? .7f : 0.f),true);
+        if (d<2.4f && t%30==0) w.command({living::CommandKind::feed});
+        for (auto& e:w.takeEvents()) {
+            fed+=e.kind==living::EventKind::fed;
+            refused+=e.kind==living::EventKind::refused;
+            tamed|=e.kind==living::EventKind::tamed;
+        }
+    }
+    std::printf("  taming: fed %d, refused %d, tamed %d (trust needed %lld)\n",fed,refused,int(tamed),(long long)r.tameTrust);
+    CHECK(tamed && fed>=1);   // habituation earns most of the trust, feeding the rest
+    auto pets=w.companions();
+    CHECK(pets.size()==1);
+    // It follows the player 60 m.
+    const float x0=w.player().x, z0=w.player().z;
+    living::Player goal=w.player();
+    float gx=x0+60, gz=z0;
+    for (int t=0;t<30*90;++t) walk(w,gx,gz,1.2f);
+    pets=w.companions();
+    CHECK(std::hypot(pets[0].x-w.player().x,pets[0].z-w.player().z)<8);
+    // Stay: it keeps its place while the player walks off.
+    w.command({living::CommandKind::order,living::Order::stay});
+    w.step();
+    const float sx=w.companions()[0].x, sz=w.companions()[0].z;
+    for (int t=0;t<30*30;++t) walk(w,x0,z0,1.2f);
+    pets=w.companions();
+    CHECK(std::hypot(pets[0].x-sx,pets[0].z-sz)<1.5f);
+    (void)goal;
+}
+
+void hunting(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    cfg.regrowS=120;
+    World w(cfg,noPredators(wildSpecies(s,L)),wildGround(s),11);
+    const auto home=landing(w);
+    w.setPlayer(home);
+    steps(w,300);
+    const auto before=w.stats().animals;
+    // Sprint at the nearest grazer and strike when in reach.
+    int kills=0;
+    for (int t=0;t<30*120 && kills==0;++t) {
+        living::Instance g{};
+        if (!nearest(w,bodyplan::Niche::grazer,g,150)) { w.step(); continue; }
+        walk(w,g.x,g.z,9.f);     // a mounted or very fast player
+        if (std::hypot(g.x-w.player().x,g.z-w.player().z)<2.f) w.command({living::CommandKind::strike});
+        for (auto& e:w.takeEvents()) kills+=e.kind==living::EventKind::killed;
+    }
+    CHECK(kills==1 && w.stats().kills==1);
+    // The kill stays in the region ledger while the player is away, and regrows after regrowS.
+    living::Player far=home; far.x+=3000;
+    w.setPlayer(far); steps(w,100);
+    w.setPlayer(home); steps(w,300);
+    const auto missing=w.stats().animals;
+    steps(w,30*120);
+    const auto regrown=w.stats().animals;
+    std::printf("  hunting: %lld animals, %lld after the kill and a trip away, %lld after regrowth\n",(long long)before,(long long)missing,(long long)regrown);
+    CHECK(missing==before-1 && regrown==before);
+}
+
+void predators(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    World w(cfg,wildSpecies(s,L),wildGround(s),13);
+    w.setPlayer(landing(w));
+    steps(w,200);
+    const auto& r=w.species()[1].reaction;
+    if (r.attackMm<=0) { std::printf("  predators do not attack a player here\n"); return; }
+    // Stand still near the nearest pack: they stalk and bite.
+    living::Instance q{};
+    bool found=false;
+    for (int t=0;t<30*600 && !found;++t) {
+        found=nearest(w,bodyplan::Niche::predator,q,400);
+        if (!found) {   // walk out to find one
+            walk(w,w.player().x+50,w.player().z,6.f);
+        }
+    }
+    CHECK(found);
+    for (int t=0;t<30*60 && std::hypot(q.x-w.player().x,q.z-w.player().z)>float(r.stalkMm)*.0008f;++t) {
+        walk(w,q.x,q.z,3.f);
+        living::Instance cur{};
+        if (find(w,q.id,cur)) q=cur;
+    }
+    int stalked=0, bites=0;
+    for (int t=0;t<30*60;++t) {
+        walk(w,w.player().x,w.player().z,0);
+        for (auto& a:w.agents()) stalked+=a.act==Act::stalk || a.act==Act::attack;
+        for (auto& e:w.takeEvents()) bites+=e.kind==living::EventKind::bitten;
+    }
+    std::printf("  predators: stalk/attack ticks %d, bites %d, player health %.0f\n",stalked,bites,w.player().health);
+    CHECK(stalked>0 && bites>0 && w.player().health<1000);
+    // Spectating (inactive player): predators hunt grazers and some prey is taken.
+    auto p=w.player(); p.active=false; p.health=1000; w.setPlayer(p);
+    steps(w,30*240);
+    std::printf("  predators: %lld grazers preyed in 4 min\n",(long long)w.stats().preyed);
+    CHECK(w.stats().preyed>0);
+}
+
+void lod(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    World w(cfg,wildSpecies(s,L),wildGround(s),5);
+    w.setPlayer(landing(w));
+    steps(w,300);
+    living::View v;
+    v.x=w.player().x; v.y=w.player().y+2; v.z=w.player().z;
+    std::vector<living::Instance> out;
+    w.collect(v,out);
+    const auto& st=w.stats();
+    std::printf("  lod: drawn %lld (L0 %lld, L1 %lld, L2 %lld, L3 %lld), collect %.0f us\n",(long long)st.drawn,
+        (long long)st.lod[0],(long long)st.lod[1],(long long)st.lod[2],(long long)st.lod[3],st.collectUs);
+    CHECK(st.lod[2]+st.lod[3]>st.lod[0]);
+    for (auto& i:out) {
+        if (i.species!=0) continue;   // grazers: about 1.5 m tall
+        const float d=std::hypot(i.x-v.x,i.z-v.z);
+        if (i.lod==0) CHECK(d<60);
+        if (i.lod==3) CHECK(d>80);
+        if (i.lod==1) CHECK(d>5 && d<40);
+    }
+}
+
+double budget(const Spec& s,const std::vector<eco::Genome>& L,I density,I& animals,double& collect) {
+    living::Config cfg;
+    World w(cfg,wildSpecies(s,L,density),wildGround(s),3);
+    w.setPlayer(landing(w));
+    steps(w,300);
+    double sum=0, csum=0;
+    std::vector<living::Instance> out;
+    living::View v; v.x=w.player().x; v.y=w.player().y+2; v.z=w.player().z;
+    for (int t=0;t<300;++t) {
+        auto p=w.player(); p.vx=2; p.x+=2*World::kDt; p.y=w.height(p.x,p.z); w.setPlayer(p);
+        w.step(); sum+=w.stats().tickUs;
+        v.x=p.x; v.z=p.z;
+        w.collect(v,out); csum+=w.stats().collectUs;
+    }
+    animals=w.stats().animals;
+    collect=csum/300;
+    return sum/300;
+}
+} // namespace
+
+int main(int argc,char** argv) {
+    try {
+        std::string table;
+        for (const char* preset:{"earth","superEarth","ocean","redStar","locked","alteredAir"}) {
+            const auto s=spec(preset);
+            table+=std::string("# ")+preset+"\n"+living::describe(wildSpecies(s,{}));
+        }
+        std::cout<<table;
+        if (argc>1) std::ofstream(argv[1])<<table;
+        const auto earth=spec("earth");
+        const auto L=lines(earth);
+        CHECK(!L.empty());
+        // Reactions follow the plan: a deer flees earlier than a crow, a beetle barely notices.
+        const auto sp=wildSpecies(earth,L);
+        CHECK(sp[0].reaction.flightMm>sp[2].reaction.flightMm && sp[2].reaction.flightMm>sp[3].reaction.flightMm);
+        CHECK(sp[0].reaction.tameTrust>0 && sp[1].reaction.tameTrust>sp[0].reaction.tameTrust && sp[3].reaction.tameTrust==0);
+        CHECK(sp[0].perKm2>sp[1].perKm2);
+        streaming(earth,L);
+        float walked=0, crept=0;
+        flight(earth,L,false,walked);
+        flight(earth,L,true,crept);
+        std::printf("  flight: walking player %.1f m, crouching %.1f m (flight distance %.1f m)\n",walked,crept,sp[0].reaction.flightMm*.001);
+        CHECK(walked>0 && crept>0 && crept<walked);
+        taming(earth,L);
+        hunting(earth,L);
+        predators(earth,L);
+        lod(earth,L);
+        I n=0; double c=0;
+        const double base=budget(earth,L,1000,n,c);
+        std::printf("  budget: %lld animals, tick %.0f us, collect %.0f us\n",(long long)n,base,c);
+        CHECK(base<4000 && c<4000);
+        const double dense=budget(earth,L,5000,n,c);
+        std::printf("  budget x5 density: %lld animals, tick %.0f us, collect %.0f us\n",(long long)n,dense,c);
+        CHECK(n>5000);
+        std::cout<<"living ok\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr<<"living: "<<e.what()<<"\n";
+        return 1;
+    }
+}

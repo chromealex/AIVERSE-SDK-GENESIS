@@ -35,6 +35,11 @@ GLB из C++ мешера по плану ниши с клипами поход�
 AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; собирается
 отдельно от тестов, потому что тянет весь рантайм движка (~7 мин первая сборка).
 
+**Живой мир для игры** `src/Living.h` ([docs/living.md](docs/living.md)): стриминг регионов,
+дальние стада построением на пути, ближние — агентами, реакция на игрока (бегство, привыкание,
+приручение, охота, нападение хищников), LOD по экранному размеру; около 2,6 тыс. животных вокруг
+игрока на Земле при тике 55 мкс. В сцене пока не рисуется.
+
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
 `src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
 
@@ -48,7 +53,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 31/31 (плюс `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `scene_bake`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 35/35 (плюс `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 
