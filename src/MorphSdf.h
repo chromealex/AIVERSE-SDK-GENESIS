@@ -10,6 +10,10 @@ namespace aiverse::genesis::morph {
 
 struct SdfOptions {
     double innerBlend = 0;    // spline sweeps meet tangentially: plain min (a smooth min would inflate them)
+    // Joins between groups: circular fillet of radius roundScale*k (MORPH_ROUND
+    // overrides the scale; 0 selects the polynomial smooth min).
+    double roundScale = std::getenv("MORPH_ROUND") ? std::atof(std::getenv("MORPH_ROUND")) : .8;
+    bool roundBlend = roundScale > 0;
     double outerBlend = .45;  // joins between parts, times the thinner local minor radius
     double capLength = .045;  // free end dome length cap, times part axis length
 };
@@ -106,7 +110,7 @@ public:
                 size_t i = rev ? n - 1 - k : k;
                 if (k > 0) {
                     size_t j = rev ? i + 1 : i - 1;  // previous station of this part
-                    P.push_back(scale(add(part.points[i], part.points[j]), .5));
+                    P.push_back({NAN, NAN, NAN});    // half-knot: placed on the station spline below
                     R.push_back({(part.radii[i][0] + part.radii[j][0])/2, (part.radii[i][1] + part.radii[j][1])/2});
                     U.push_back(scale(add(fr[i].u, fr[j].u), .5));
                     owner.push_back(q), totals.push_back(total);
@@ -120,6 +124,42 @@ public:
                 R.push_back(part.radii[i]);
                 U.push_back(fr[i].u);
             }
+        }
+        // Half-knots sit on the centripetal spline through the stations only, so
+        // the axis keeps the stations' curvature (no corner forced at a station).
+        {
+            std::vector<Vec3> stations;
+            for (auto& q : P)
+                if (!std::isnan(q[0])) stations.push_back(q);
+            size_t h = 0;
+            for (size_t i = 0; i < P.size(); ++i)
+                if (std::isnan(P[i][0])) P[i] = spline(stations, h - 1, .5);
+                else ++h;
+        }
+        // A tube swept along an axis that turns tighter than its radius folds on
+        // the inner side. Relax knots where the three-point turning radius is
+        // below 2 section radii (the spline turns tighter than its knots) (the detail audit measures radii from the plan
+        // stations and the centre-line length, both insensitive to this shift).
+        for (int it = 0; it < 40; ++it) {
+            bool moved = false;
+            std::vector<Vec3> next = P;
+            for (size_t i = 1; i + 1 < P.size(); ++i) {
+                Vec3 a = sub(P[i], P[i-1]), b = sub(P[i+1], P[i]);
+                double la = norm(a), lb = norm(b);
+                if (la <= 0 || lb <= 0) continue;
+                double c = std::clamp(dot(a, b)/(la*lb), -1., 1.);
+                double sn = std::sqrt(std::max(0., 1 - c*c));
+                if (sn < 1e-9) continue;
+                double turning = norm(sub(P[i+1], P[i-1]))/(2*sn);
+                double need = 2.*std::max(R[i][0], R[i][1]);
+                if (std::getenv("MORPH_KNOTS") && it == 0) std::fprintf(stderr, "knot %zu z %.4f turning %.4f need %.4f\n", i, P[i][2], turning, need);
+                if (turning >= need) continue;
+                Vec3 mid = scale(add(P[i-1], P[i+1]), .5);
+                next[i] = add(P[i], sub(mid, P[i]), .3);
+                moved = true;
+            }
+            P.swap(next);
+            if (!moved) break;
         }
         owner.resize(P.size() - 1);
         totals.resize(P.size() - 1);
@@ -272,9 +312,12 @@ public:
             double k = opt.outerBlend*std::min(curR, a.r);
             bool active = std::fabs(cur - a.d) < k;
             feature = std::min(feature, std::fabs(cur - a.d) < 2*k ? k : feature);
-            if (active) local = std::min({local, a.ring, .5*k});
+            // Inside the fillet itself the smooth min bends within about k/3.
+            bool fillet = active && std::max(std::fabs(cur), std::fabs(a.d)) < .5*k;
+            if (fillet && filletRefine) feature = std::min(feature, .35*k);
+            if (active) local = std::min({local, a.ring, fillet ? .35*k : .5*k});
             else if (a.d < cur) local = a.ring;
-            double m = smin(cur, a.d, k);
+            double m = opt.roundBlend ? roundUnion(cur, a.d, opt.roundScale*k) : smin(cur, a.d, k);
             if (a.d < cur) curR = a.r;
             cur = m;
         }
@@ -304,6 +347,7 @@ public:
     }
     double margin = 0;
     bool debug = false;
+    bool filletRefine = std::getenv("MORPH_FILLET") != nullptr;
 
 private:
     // Centripetal Catmull-Rom between stations i and i+1 (end tangents mirrored).
@@ -346,6 +390,12 @@ private:
             n = norm(w);
         }
         return scale(w, 1/n);
+    }
+    // Union with a circular fillet of radius r (exact for orthogonal surfaces):
+    // its curvature never exceeds 1/r, unlike the polynomial smooth min.
+    static double roundUnion(double a, double b, double r) {
+        double u = std::max(r - a, 0.), v = std::max(r - b, 0.);
+        return std::max(r, std::min(a, b)) - std::sqrt(u*u + v*v);
     }
     static double smin(double a, double b, double k) {
         if (k <= 0) return std::min(a, b);

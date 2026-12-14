@@ -119,6 +119,84 @@ inline void cutField(PartMesh& s, Field&& field, Near&& near) {
     }
     s.faces.swap(out);
 }
+// Split edges whose faces meet at more than `degrees` (smooth-min fillets are
+// tighter than the contouring cells), projecting each new vertex on the body.
+inline void refineSharp(const Body& body, std::vector<Vec3>& pos, std::vector<std::array<int, 3>>& faces,
+                        double degrees = 24, int rounds = 4) {
+    double limit = std::cos(degrees*PI/180);
+    auto normal = [&](const std::array<int, 3>& f) {
+        return unit(cross(sub(pos[f[1]], pos[f[0]]), sub(pos[f[2]], pos[f[0]])));
+    };
+    for (int round = 0; round < rounds; ++round) {
+        std::unordered_map<std::uint64_t, std::pair<int, int>> edges;  // directed edge -> face, corner
+        for (int f = 0; f < (int)faces.size(); ++f)
+            for (int k = 0; k < 3; ++k) edges[edgeKey(faces[f][k], faces[f][(k+1)%3])] = {f, k};
+        std::vector<char> used(faces.size(), 0), touched(pos.size() + faces.size(), 0);
+        size_t before = faces.size();
+        for (int f = 0; f < (int)before; ++f) {
+            if (used[f]) continue;
+            // Longest sharp edge of f whose other face is also untouched.
+            int best = -1;
+            double bestLen = 0;
+            int other = -1;
+            Vec3 nf = normal(faces[f]);
+            for (int k = 0; k < 3; ++k) {
+                int a = faces[f][k], b = faces[f][(k+1)%3];
+                auto it = edges.find(edgeKey(b, a));
+                if (it == edges.end() || used[it->second.first]) continue;
+                if (dot(nf, normal(faces[it->second.first])) >= limit) continue;
+                double l = norm(sub(pos[a], pos[b]));
+                if (l > bestLen) bestLen = l, best = k, other = it->second.first;
+            }
+            if (best < 0) continue;
+            int a = faces[f][best], b = faces[f][(best+1)%3], c = faces[f][(best+2)%3];
+            int g = other, kg = edges[edgeKey(b, a)].second;
+            int d = faces[g][(kg+2)%3];
+            // One split per vertex and round: repeated splits at a vertex make needle fans.
+            if (touched[a] || touched[b] || touched[c] || touched[d]) continue;
+            // Split only edges that are the longest of both faces (keeps shapes).
+            auto longest = [&](const std::array<int, 3>& t) {
+                double l = 0;
+                for (int k = 0; k < 3; ++k) l = std::max(l, norm(sub(pos[t[k]], pos[t[(k+1)%3]])));
+                return l;
+            };
+            if (bestLen < .99*longest(faces[f]) || bestLen < .99*longest(faces[g])) continue;
+            Vec3 m = scale(add(pos[a], pos[b]), .5);
+            // Bounded Newton projection onto the body.
+            double size = bestLen;
+            Vec3 q = m;
+            for (int it = 0; it < 8; ++it) {
+                double dist = body(q);
+                if (std::fabs(dist) < size*1e-5) break;
+                Vec3 gr = body.gradient(q, std::max(size*.01, 1e-10));
+                double g2 = dot(gr, gr);
+                if (g2 < 1e-6) break;
+                Vec3 step = scale(gr, -dist/g2);
+                double sl = norm(step);
+                if (sl > .3*size) step = scale(step, .3*size/sl);
+                q = add(q, step);
+            }
+            if (norm(sub(q, m)) > .5*size) q = m;
+            int v = (int)pos.size();
+            pos.push_back(q);
+            std::array<int, 3> f1{a, v, c}, f2{v, b, c}, g1{b, v, d}, g2{v, a, d};
+            // Keep orientation: reject if any new face turns against the old ones.
+            Vec3 ng = normal(faces[g]);
+            if (dot(normal(f1), nf) < .5 || dot(normal(f2), nf) < .5 || dot(normal(g1), ng) < .5 || dot(normal(g2), ng) < .5) {
+                pos.pop_back();
+                continue;
+            }
+            faces[f] = f1;
+            faces[g] = g1;
+            faces.push_back(f2);
+            faces.push_back(g2);
+            used[f] = used[g] = 1;
+            touched[a] = touched[b] = touched[c] = touched[d] = 1;
+        }
+        if (faces.size() == before) break;
+    }
+}
+
 struct JoinRegion {
     int child, parent;
     Vec3 center;

@@ -123,6 +123,7 @@ int main(int argc, char** argv) try {
         PartMeshOptions po;
         if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
         if (auto* a = std::getenv("MORPH_ALPHA")) po.remesh.alpha = std::stod(a);
+        if (auto* x = std::getenv("MORPH_OUTER")) po.sdf.outerBlend = std::stod(x);
         auto s = meshPlan(plan, po);
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         Mesh m{s.positions, s.faces, {}};
