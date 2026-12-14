@@ -11,7 +11,8 @@ earth, superEarth, redStar после 30 с симуляции и earth вбли
 ![earth, superEarth, ocean / redStar, locked, alteredAir на Metal](images/scene-metal.jpg)
 
 Те же шесть пресетов на macOS (Metal, Apple M3 Ultra, кадр 90): картинка совпадает с облачной.
-На `locked` статус `plants-only`: живы две особи, поэтому в кадре почти пусто.
+Снимок `locked` выше сделан до модели обитаемого кольца, когда там жили две особи. Теперь стадо живёт
+в кольце дневной стороны около 15 °C, а солнце стоит на высоте этого кольца ([habitat.md](habitat.md)).
 
 ## Запуск
 

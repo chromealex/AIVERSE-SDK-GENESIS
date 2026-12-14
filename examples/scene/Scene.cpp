@@ -19,6 +19,7 @@
 #include "engine/render/Model.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -369,7 +370,7 @@ struct App {
         auto& l=renderer.lighting;
         l=render::Lighting{};
         l.sunDir={.5f,.9f,.3f};
-        l.sunIntensity=1.05f*std::clamp(float(s.lightPermille)/1000.f,.55f,1.35f);
+        float light=float(s.lightPermille);
         // The star's colour from its red share (Sun 500), not from the preset's name.
         const float red=std::clamp(float(s.redPermille-500)/500.f,-1.f,1.f);
         if (red>0) {
@@ -380,9 +381,16 @@ struct App {
             l.sunColor=mix(l.sunColor,{.82f,.9f,1.f},-red); l.skyColor=mix(l.skyColor,{.45f,.58f,.85f},-red);
         }
         if (s.locked) {
-            l.sunDir={.9f,.3f,.15f};   // tidally locked: the sun stays low over the terminator
-            l.sunColor={l.sunColor.x,l.sunColor.y*.88f,l.sunColor.z*.75f};
+            // Tidally locked: the herd lives in the day-side ring the planet allows
+            // (BodyPlan.h lockedSite), and the sun stands still at that ring's height.
+            const auto site=genesis::bodyplan::lockedSite(s.lightPermille,s.temperatureC,s.oceanPermille,s.rainMm);
+            const float up=std::clamp(float(site-280)/3720.f,.05f,1.f), across=std::sqrt(1.f-up*up);
+            l.sunDir={across*.95f,up,across*.31f};
+            light=float(s.lightPermille*site/1000);
+            const float low=std::clamp((.4f-up)/.4f,0.f,1.f);   // a low sun shines warm
+            l.sunColor={l.sunColor.x,l.sunColor.y*(1.f-.18f*low),l.sunColor.z*(1.f-.38f*low)};
         }
+        l.sunIntensity=1.05f*std::clamp(light/1000.f,.55f,1.35f);
         l.fogDensity=.003f;
     }
 
