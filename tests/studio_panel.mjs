@@ -10,7 +10,9 @@
 // the grazer's draft mesh arrives from the background worker and draws on the canvas;
 // returning to an earlier slider value is answered from the cache; "Populate map" writes
 // genesis/world.population.json into the project; the history strip draws, rewinding shows
-// early plans, pin and move report their results. Screenshots go to the out dir.
+// early plans, pin and move report their results; a catalog planet opens, a world is saved
+// into genesis/worlds/ and its code reopens it; a description gives a keyword draft and
+// the (stand-in) Studio agent's saved world opens. Screenshots go to the out dir.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -43,7 +45,22 @@ try {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // A stand-in for the Studio agent: it follows the panel's prompt with the real module
+  // (describe, then save under the name the prompt gives).
+  const agentPrompts = [];
   await page.exposeFunction('genesisHost', async (method, params) => {
+    if (method === 'studio.agentStart') {
+      agentPrompts.push(params.prompt);
+      const name = /"name":"(agent-[a-z0-9]+)"/.exec(params.prompt)[1];
+      const text = /«([^»]*)»/.exec(params.prompt)[1];
+      setTimeout(async () => {
+        const draft = await callHost('genesis_describe', { text });
+        const request = { ...draft.result.request, seed: 7 };
+        await callHost('genesis_catalog', { action: 'save', name, note: text, request });
+      }, 500);
+      return { running: true, lines: [], total: 0 };
+    }
+    if (method === 'studio.agentInfo') return { running: true, lines: [], total: 0 };
     if (method !== 'studio.op') throw new Error('panel used ' + method);
     const r = await callHost(params.op, params.params);
     if (!r.ok) throw new Error(r.error);
@@ -137,6 +154,38 @@ try {
   await page.locator('.genesis-history button', { hasText: 'Сейчас' }).last().click();
   await page.waitForFunction(() => document.querySelector('[data-epoch]')?.dataset.epoch === '1024', null, { timeout: 15000 });
   await page.waitForFunction(() => document.querySelector('.genesis-card[data-niche="swimmer"] .genesis-pin'), null, { timeout: 15000 });
+  // Catalog: a curated planet opens, a world is saved into the project, its code reopens it.
+  const grazerLegs = () => page.evaluate(() => document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText);
+  await page.waitForSelector('.genesis-planet-chip[data-planet="heavy"]', { timeout: 15000 });
+  if (await count('.genesis-planet-chip') < 8) fail('catalog should list curated planets');
+  await page.locator('.genesis-planet-chip[data-planet="heavy"]').click();
+  await page.waitForFunction(() => /^6 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
+  await page.waitForFunction(() => /^G1-/.test(document.querySelector('input[data-key="code"]').value), null, { timeout: 15000 });
+  const heavyCode = await page.locator('input[data-key="code"]').inputValue();
+  await page.locator('input[data-key="name"]').fill('heavy-test');
+  await page.locator('input[data-key="note"]').fill('тяжёлый мир из каталога');
+  await page.locator('[data-action="save-world"]').click();
+  await page.waitForSelector('.genesis-saved li[data-world="heavy-test"]', { timeout: 15000 });
+  if (!fs.existsSync(path.join(project, 'genesis', 'worlds', 'heavy-test.world.json'))) fail('saved world file missing');
+  await page.locator('.genesis-planet-chip[data-planet="earth"]').click();
+  await page.waitForFunction(() => /^4 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
+  await page.locator('input[data-key="paste"]').fill(heavyCode.toLowerCase());
+  await page.locator('[data-action="open-code"]').click();
+  await page.waitForFunction(() => /^6 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
+  if (!/^6 ног/.test(await grazerLegs())) fail('code should reopen the heavy world');
+  await page.locator('.genesis-catalog').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(outDir, 'panel-catalog.png') });
+  // Describe: the keyword draft opens at once; the agent's saved world opens when it lands.
+  await page.locator('textarea[data-key="description"]').fill('Жаркая пустыня у красного карлика, хищник не страшный, до 1,5 м');
+  await page.locator('[data-action="draft"]').click();
+  await page.waitForSelector('.genesis-understood .genesis-chip', { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('input[data-key="temperatureC"]').parentElement.querySelector('.genesis-value').innerText === '35 °C', null, { timeout: 15000 });
+  await page.locator('.genesis-describe').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(outDir, 'panel-describe.png') });
+  await page.locator('[data-action="ask-agent"]').click();
+  await page.waitForSelector('.genesis-agent[data-state="done"]', { timeout: 30000 });
+  if (!/genesis_describe/.test(agentPrompts[0]) || !/genesis_catalog/.test(agentPrompts[0])) fail('agent prompt should name the GENESIS tools');
+  await page.waitForFunction(() => document.querySelector('input[data-key="seed"]').value === '7', null, { timeout: 15000 });
   await page.locator('select[data-key="preset"]').selectOption('superEarth');
   await page.waitForFunction(() => document.querySelector('.genesis-badge')?.dataset.status === 'living', null, { timeout: 15000 });
   await page.locator('[data-action="populate"]').click();
