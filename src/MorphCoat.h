@@ -4,7 +4,9 @@
 //
 //   paintCoat      vertex colours in the body frame (+Z forward, +X left, +Y up):
 //                  countershading by the surface normal, stripes, spots,
-//                  rosettes, bands, mottle and eyespots with the reply's period,
+//                  rosettes, bands, mottle and eyespots with the reply's period;
+//                  feathers along their own length (shade per feather, dark
+//                  flight-feather tips, bars or tip spots from the pattern),
 //                  fawn spots, the breeding colour on its display parts
 //   coatTiles      128x128 tiling height maps per cover: fur strands, feather
 //                  vanes with rachis and barbs, overlapping scales, chitin
@@ -155,6 +157,36 @@ inline void paintCoat(const Plan& plan, Surface& s, const CoatLook& k, std::uint
         if (limb) c = lerp(c, k.marking, .18);   // darker legs
         double mark = 0;
         const Vec3 q{p[0]/P, p[1]/P, p[2]/P};
+        if (pt.role == "feather") {
+            // Plumage: patterns run along each feather, not across the body. Every feather is a
+            // shade of its own (seeded), flight feathers (on wings and tails) darken to the tip, and
+            // the pattern gene's markings become bars across the vane (stripes, bands), a pale spot
+            // at the tip (spots, rosettes) or feathers of mixed shades (mottle).
+            const int index = part[i];
+            const std::string& host = pt.parent >= 0 ? plan.parts[size_t(pt.parent)].role : pt.role;
+            const bool flight = host == "wing" || host == "tail" || host == "fin";
+            const Vec3 a = pt.points.front(), b = pt.points.back();
+            const Vec3 ab{b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+            const double ll = std::max(ab[0]*ab[0] + ab[1]*ab[1] + ab[2]*ab[2], 1e-12);
+            const double t = std::clamp(((p[0] - a[0])*ab[0] + (p[1] - a[1])*ab[1] + (p[2] - a[2])*ab[2])/ll, 0., 1.);
+            const double own = hash(index, 17, 3, seed);   // 0..1
+            const double mottle = k.pattern == "mottle" ? .30 : .10;
+            c = lerp(c, own < .5 ? k.marking : k.belly, std::fabs(own - .5)*2*mottle);
+            if (k.pattern == "stripes" || k.pattern == "bands") {
+                const double bars = 3 + std::floor(hash(index, 5, 11, seed)*2), v = t*bars + .5*own;
+                const double f = v - std::floor(v);
+                mark = smooth(.30, .42, f)*(1 - smooth(.58, .70, f))*smooth(.08, .2, t);
+            } else if (k.pattern == "spots" || k.pattern == "rosettes") {
+                c = lerp(c, k.belly, (1 - smooth(.06, .11, std::fabs(t - .84)))*.8*k.contrast);
+            }
+            c = lerp(c, k.marking, smooth(.45, .95, t)*(flight ? .8 : .3));
+            c = lerp(c, k.marking, mark*k.contrast);
+            if (k.strategy == "display" && (k.displayParts.count(host) || k.displayParts.count("feather")))
+                c = lerp(c, k.display, .85*(1 - smooth(.55, .9, t)));
+            for (int j = 0; j < 3; ++j) s.colors[i][j] = std::clamp(c[j], 0., 1.);
+            s.colors[i][3] = 1;
+            continue;
+        }
         const double back = smooth(-.35, .15, nm[1]);   // patterns fade on the belly
         if (k.pattern == "stripes") {
             // Transverse stripes with a little wobble, like a tiger's or a zebra fish's.

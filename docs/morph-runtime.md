@@ -221,6 +221,12 @@ Labels and folds (14 Dec, third pass):
   fan (0.8 end radius out, radius at most 0.45 of the root chord), and a ring of
   tentacles leaves along the surface normal and heads outwards from its roots
   (the world yaw on a tilted body swirled each tentacle into its neighbour).
+- Plan (Python and C++): the neck leaves along the body axis (an upright or
+  hanging body kinked into a level neck root, and the neck labels covered the
+  body's last half station); tentacles leave halfway between the surface normal
+  and their course; ray clearance stops halfway between two rays (pi/4); digits
+  root in one quadrant of the end station between its section rays, in fan
+  order (`sections.frames`, so MorphSections uses the CPython hypot).
 
 | Case | Faces | Result |
 |---|---|---|
@@ -229,9 +235,9 @@ Labels and folds (14 Dec, third pass):
 | quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
 | hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
 | fish 42 | 184,810 | labels clean (caudal lobes on a stalk); detail: missing section a0@0 u; 176 edges > 30° |
-| biped 42 | 173,222 | 35 edges > 30°; detail: missing section a0@15.5 v (digits fan out on the hand: no split) |
-| cephalopod 42 | 127,108 | 223 edges > 30°; detail: missing section a0@15.5 u (tentacles head outwards: no split) |
-| medusa 42 | 120,668 | 622 edges > 30°; detail: length a0 error 0.63: the free-end dome of the flat bell (radius 0.63) reaches 0.22 past the end station |
+| biped 42 | 173,222 | 39 edges > 30°; detail: ambiguous join / squashed hip at the legs a5 (upright body: the hip normal turns 90° into the leg) |
+| cephalopod 42 | 126,846 | materials, geometry, **detail pass**; 256 edges > 30° |
+| medusa 42 | 120,668 | 622 edges > 30°; detail: length a0 error 0.63: the free-end dome of the flat bell (radius 0.63) reaches 0.22 past the end station. A rounded flat disk end cuts it to 0.12 but needs anisotropic rim cells (isotropic: 3x faces) |
 | arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
 | bird 42 | 649,108 | meshes in 7 min with `MORPH_FLAT=1` (speed pass); 26 label issues |
 | plants | — | thin organs thread |
@@ -288,6 +294,42 @@ Remaining for speed: the DC resolution is set by the thinnest feature
 and the remesher then removes 70–90 % of the faces. Next: contour flat organs
 as sheets (plants, feathered wings), and remesh targets that meet the
 120 000-triangle cap.
+
+## Flat organs, plates and the triangle budget (14 Dec, second speed pass)
+
+Wings, the tail fan and armadillo plates touch feathers or the body along their
+whole length, so they stay contoured (no sheet span); the cost was their rim:
+an ellipse a:b bends at b²/a there (a pitcher lid: 0.2 mm), which set the DC cell.
+- Flat-section refinement is now on by default (`MORPH_FLAT=0` turns it off):
+  cells follow the half thickness, and near the rim never go below
+  `rimScale` (.5, `MORPH_RIM`) times the minor radius. The rim rounds by at most
+  that much; one sheet per cell is kept.
+- Parts with role `plate` blend with their width instead of their thickness
+  (`Segment::blend`): the round fillet closes the wedge where a band lifts off a
+  body that is not round.
+- DC refines up to 8 rounds; when defects sit at the finest cells (a field
+  singularity) they are cut out with a ring around them and the holes fan-filled
+  on the surface (`Mesher::patch`).
+- Remesh budget (`RemeshOptions::budget`, 95 000): when curvature targets would
+  give more faces, every target grows by the same factor; swept spans are
+  subtracted. Bodies already under the budget are unchanged.
+- `untangle` judges face orientation in parallel.
+
+Unchanged byte for byte: quadruped, hexapod, medusa, serpent (`MORPH_RES=0.8`,
+hexapod also at the defaults). CTest 99/99.
+
+| Case (`morph surface`, 4 cores) | Before this pass | Now |
+|---|---|---|
+| arthropod 42 | 1 min 30 s, 244 584 faces | 1 min 30 s, 119 748 faces, 0 issues |
+| pitcher 42 | DC 9.2 M faces, not finished | 56 s, 116 334 faces, 0 issues |
+| armadillo 42 | non-manifold | 3 min 19 s, 111 642 faces, 0 issues |
+| bird 42 | 7 min, 649 108 faces | 4 min 23 s, 151 692 faces, 46 label issues |
+| flytrap 42 | non-manifold | 12 min, 1.17 M faces, 3 179 label issues |
+
+Still over the targets: the bird (over the 120 000 cap; join loops at feather
+roots), the flytrap (1.4 mm teeth on the lobe rims set the DC scale), and every
+time above seconds: the serial collapse pass of the remesher and the shared
+finish (`repairFolds`) dominate after DC.
 
 ## Plan change (owner decision, 14 Dec)
 
@@ -367,9 +409,27 @@ leg back along the body with the toes trailing; Hover lets them hang halfway. Ba
 every bake, so any flyer of any planet tucks its legs. Scene caches key lofted bodies with `kLoftVersion`
 (Lineage.h): bump it when the loft mesher or flight clips change.
 
-Limitations: overlapping parts (seams show as creases where a leg enters the body), feathers use one
-accent colour, the figure's fingers do not move (no grip clip) and its face has no expressions; it
-bends its knees a little in Walk (the gait solver crouches reach-limited legs).
+The player walks upright: `bakeHumanoid` sets `gait::Options::maxCrouch` to 0.03 (default 0.08), so the
+stance knee stays at ~6° (was ~21°) and the cadence rises instead. `curlFingers` bends the fingers
+toward the palm in every clip (relaxed in Walk/Idle, half fist in Crouch, fist in Run). Face clips
+(`faceClips`, move only eyes, brows and lips, meant to be layered over the body clip): Blink (4 s
+loop), Talk (1.6 s loop), Smile, Frown, Surprise. `scene::PlayerFigure` blinks always and holds
+`expression(name)` on top.
+
+![player faces: rest, blink, smile, frown, surprise, talk](images/loft-player-expressions.jpg)
+
+Plumage: `paintCoat` (MorphCoat.h) colours feathers along their own length: one shade per feather
+(seeded; stronger with the mottle pattern), flight feathers on wings and tails darken toward the tip,
+stripes and bands become bars across the vane, spots a pale tip spot, display colour on display parts.
+The scenes bake feathered flyers with a coat (`scene::plumage`, Lineage.h): `coat::derive` of the
+planet's flyer plan against a backdrop made from the world reply (soil from rain, plants as foliage,
+snow below freezing), so an Earth forest gives green camouflaged birds and another planet its own.
+
+![bird before and after plumage](images/loft-bird-plumage.jpg)
+
+Limitations: overlapping parts (seams show as creases where a leg enters the body); the face clips
+are rigid moves of separate parts (no skin deformation around the mouth); the fist in Run still
+touches the thigh in places.
 
 ## Findings that no mesher can fix (were raised with the owner)
 

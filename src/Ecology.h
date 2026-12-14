@@ -189,6 +189,18 @@ public:
         return h;
     }
 
+    // Snapshot fields (Snapshot.h): cells in creation order and the step count; the params and
+    // cell size come from the world.
+    template<class A> void io(A& a) {
+        a(steps_);
+        a(order_);
+        if constexpr (A::reading) cells_.clear();
+        for (auto k:order_) {
+            Cell& c=cells_[k];
+            a(c.v); a(c.g); a(c.p);
+        }
+    }
+
 private:
     Params p_{};
     I cellMm_=128000;

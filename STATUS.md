@@ -32,6 +32,7 @@ SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого
 | `bodyplan` | пять планов тела планеты (травоядное, хищник, летун, ползун, пловец) из параметров планеты: на Земле олень, волк, птица, насекомое, рыба, на других — свои, включая безногих, планеров, бронированных полосами, щупальцевых и медуз ([docs/bodyplan.md](docs/bodyplan.md)); виды рождаются эволюцией от одного морского основателя — мутации, отбор, линии и родословная, на Земле сходятся к тем же пяти ([docs/evolution.md](docs/evolution.md)); `world` (схема 30) и `ecosystem` с `niche` их используют |
 | `plantplan` | четыре яруса растений планеты (деревья, кустарник, почва, водоросли) из её параметров: на Земле лиственные деревья, кусты, трава, ламинария; в жаре и засухе — колонны-суккуленты и розетки, в холоде — хвоя и подушки, на бедной азотом почве — ловушки и кувшины, цвет листвы от спектра звезды ([docs/plantplan.md](docs/plantplan.md)); `world` (схема 29) и демо-сцена их используют |
 | `biomes` | биомы одной планеты из её климата и рельефа (лес, степь, пустыня, тундра, лёд, рифы, океан…): у каждого свой климат по месяцам, растения и животные планов планеты, пищевая сеть с плотностями, суточная активность ниш; миграции между биомами, охота через берег, сезоны и день/ночь; на Земле — тропический лес у экватора, пустыни в субтропиках, тайга и тундра к полюсам; C++ `biome::atlas`/`moment` ведёт солнце демо-сцены ([docs/biomes.md](docs/biomes.md)) |
+| `exoplanet` | реальная планета по каталожным данным (звезда, орбита, масса, радиус): поток, равновесная и поверхностная температура, удержание атмосферы (космическая береговая линия), вода, CO2 по карбонатно-силикатному термостату, O2 от фотосинтеза под спектр звезды, приливный захват; у каждого числа пометка observed/derived/assumed; итог — стадия жизни (нет, подповерхностная, микробы, растения, животные), планы растений и животных, биомы; каталог из 15 планет ([docs/exoplanet.md](docs/exoplanet.md)) |
 | `history` | история планеты: эволюция линий в каждом биоме со своими ценами тела, расселение между соседними биомами, долгий прогон (4096 эпох) с вымираниями и захватами ниш, катастрофы (засуха, извержение, оледенение) с перезапуском эволюции, дерево жизни, хроника и таймлайн; на Земле в каждом биоме свои линии оленя, волка, птицы, насекомого и рыбы; `biomes` с `evolve` берёт животных из неё ([docs/history.md](docs/history.md)) |
 | `voice` | голоса, шаги и крылья пяти животных из тела и среды: орган (гортань, сиринкс, стрекот, плавательный пузырь, шипение), тон падает с массой, плотный газ ниже и громче, тонкий тише и глуше, в вакууме тишина, морские звучат в воде; банк `audio.json` для синтезатора AIVERSE и WAV через `genesis_voice`, PCM целочисленный ([docs/voice.md](docs/voice.md)) |
 | `symbiosis` | опыление ярусов растений (ветер, животные, вода, сам), цвет и время цветения; союзы (микориза, азотфиксация, лишайники, брожение в кишечнике, расчистка от клещей, водоросли рифов с порогом обесцвечивания и карбонатом от CO₂); паразиты ниш (экто, кишечные, кровяные через летающих ползунов, паразитоиды) с ценой для плотности; на Земле болезни растут к тропикам ([docs/symbiosis.md](docs/symbiosis.md)) |
@@ -95,14 +96,17 @@ TerraWeave движка по планам растений (`examples/scene/Terr
 
 **Мультиплеер** `src/Sync.h` ([docs/multiplayer.md](docs/multiplayer.md)): lockstep на детерминизме.
 Тикет (версия, режим, аргументы `world`, сид), квантованные входы игроков, сверка хэша мира каждые
-15 тиков с номером первого расходящегося тика, догон по логу входов. В живом мире свой игрок на
+15 тиков с номером первого расходящегося тика, поздний вход по снимку состояния (`World::snapshot`,
+`Lockstep::join`, 153 КБ на Земле) или по логу входов; `Rollback` с предсказанием входа и
+пересчётом при опоздавшем входе (задержка 1 тик вместо 3). Демо двух процессов через TCP:
+`examples/netplay` (`netplay host`, `netplay join PORT`, CTest `netplay`). В живом мире свой игрок и свои спутники на
 каждого пира. Транспорт — за игрой.
 
 **Небо и свет планеты** `src/Sky.h` ([docs/sky.md](docs/sky.md)): цвет звезды из спектра, рассеяние
 воздуха от давления, температуры и состава газа, высота атмосферы от тяжести, водяная дымка и рыжая
 пыль сухих миров. `examples/scene/Atmosphere.h` передаёт это физическому небу PRISMA (небо, облака там,
 где есть вода, лучи солнца сквозь кроны) и подгоняет под него цвет солнца, рассеянный свет и туман;
-AO PRISMA пока по `GENESIS_WILD_AO=1` (на гранёном террейне даёт полосы). Радиус планеты, высоты слоёв и цвет пыли в самом движке — AIVERSE PR 591, влит; пин движка (сейчас `e7d70775`) включает их в сценах.
+AO PRISMA включён по умолчанию с профиля high (полосы на земле были ошибкой GL ES: сэмплеры lowp, исправлено в AIVERSE PR 593). На Metal весь пост-процесс около 1,1 мс из 4–5 мс GPU-кадра, bloom около 0,4 мс; кадр упирается в `main.opaque` (деревья и трава, около 85 %). Радиус планеты, высоты слоёв и цвет пыли в самом движке — AIVERSE PR 591, влит; пин движка (сейчас `7d8b7b3c`) включает их в сценах.
 
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
@@ -122,13 +126,13 @@ AO PRISMA пока по `GENESIS_WILD_AO=1` (на гранёном террей�
 
 ```sh
 git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
-git -C "$AIVERSE_ROOT" checkout e7d7077569e641a7ae084becc303474d491f4897
+git -C "$AIVERSE_ROOT" checkout 7d8b7b3cddb3cf5cc38aeb39a9b1908793ff3091
 cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
@@ -150,7 +154,7 @@ CI (`.github/workflows/platforms.yml`) собирает и гоняет тот �
   GLB побайтно совпадает с Python, ходячие получают клипы `gait` (с `--gaits` ещё рысь/галоп/прыжковый галоп/иноходь/бег/скачки по массе и тяжести и переходы между ними без скольжения стоп; с `--actions` прыжок, лазание, копание, плавание лапами, [docs/gait.md](docs/gait.md)), с `--manoeuvres` парение, зависание, пике, виражи, рывок и повороты в воде, реактивный толчок, с `--emotions` позы и мимика страха, угрозы и любопытства, остальные — `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` (`--motion`), тесты `morph_export`, `morph_motion`. В сценах клип выбирается по поведению (`src/Animate.h`): аллюр по скорости с переходами, страх/угроза/любопытство на месте, плавание и полёт с поворотами (тест `animate`). Тонкие органы новых форм (пластины, кувшины, ловушки) SDF-мешер пока не замыкает.
 - Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
   закрыт прокси, поэтому GLB деревьев там не запекаются.
-- Пин движка поднят до `e7d70775` (main AIVERSE с физическим небом планет, PR 591, и зелёной травой meadow, PR 592).
+- Пин движка поднят до `7d8b7b3c` (main AIVERSE с физическим небом планет, PR 591, зелёной травой meadow, PR 592, и точной глубиной для AO на GL ES, PR 593).
 - Хищник в `world` — художественная производная тела оленя и пока выглядит как
   оленёнок. Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`examples/scene/Bake.h`),
   кроме летунов: их крылья мешер не строит за 5 минут. Мешер на части планов оставляет

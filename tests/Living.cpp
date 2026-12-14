@@ -661,6 +661,71 @@ void riding(const Spec& s,const std::vector<eco::Genome>& L) {
     w.command({living::CommandKind::dismount}); w.step();
     CHECK(count(living::EventKind::dismounted)==1 && w.riding()==0);
 }
+
+// Two players, each with own companions: orders, breeding and riding act on the player's own
+// animals only; one player cannot mount the other's; both ride at once; dropping a player hands
+// its animals to player 0.
+void owners(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    cfg.gravityMg=s.gravityMilliG;
+    World w(cfg,noPredators(wildSpecies(s,L)),wildGround(s),23);
+    auto p0=landing(w);
+    p0.massKg=60;
+    w.setPlayers(2);
+    auto p1=p0; p1.x+=30;
+    w.setPlayer(0,p0); w.setPlayer(1,p1);
+    steps(w,30);
+    auto mount0=husbandry::founder(0,L[0],3001,true), mount1=husbandry::founder(0,L[0],3002,true);
+    mount0.genes[eco::size]=mount1.genes[eco::size]=255;
+    auto m=husbandry::founder(0,L[0],3003,true), f=husbandry::founder(0,L[0],3004,true);
+    m.female=false; f.female=true;
+    w.adopt(mount0,p0.x+.5f,p0.z,0);
+    w.adopt(mount1,p1.x+.5f,p1.z,1);
+    w.adopt(m,p1.x+1,p1.z+1,1);
+    w.adopt(f,p0.x-1,p0.z,0);   // player 0's: no pair with player 1's male
+    auto events=[&](living::EventKind k) { int n=0; for (auto& e:w.takeEvents()) n+=e.kind==k; return n; };
+    auto ownerOf=[&](std::uint64_t id) { for (auto& c:w.companions()) if (c.id==id) return c.owner; return -9; };
+    CHECK(ownerOf(mount0.id)==0 && ownerOf(mount1.id)==1 && ownerOf(m.id)==1);
+    // Player 1 orders stay: only its two animals obey.
+    living::Command stay{living::CommandKind::order}; stay.order=living::Order::stay; stay.player=1;
+    w.command(stay); w.step();
+    CHECK(events(living::EventKind::ordered)==2);
+    for (auto& c:w.companions()) CHECK((c.order==living::Order::stay)==(c.owner==1));
+    living::Command go{living::CommandKind::order}; go.order=living::Order::follow; go.player=1;
+    w.command(go); w.step(); events(living::EventKind::ordered);
+    // Mixed-owner pair does not breed.
+    living::Command breed{living::CommandKind::breed}; breed.reachM=60; breed.player=1;
+    w.command(breed); breed.player=0; w.command(breed); w.step();
+    CHECK(events(living::EventKind::born)==0);
+    // Player 0 standing next to player 1's mount cannot take it: only its own (far) mount counts.
+    auto near1=p0; near1.x=p1.x+.4f; near1.z=p1.z;
+    w.setPlayer(0,near1);
+    w.command({living::CommandKind::ride}); w.step();
+    CHECK(w.riding(0)==0 && w.riding(1)==0);
+    w.setPlayer(0,p0);
+    for (int i=0;i<60;++i) w.step();   // companions catch up with their owners
+    // Both mount their own at once.
+    living::Command ride1{living::CommandKind::ride}; ride1.player=1;
+    w.command({living::CommandKind::ride}); w.command(ride1); w.step();
+    CHECK(events(living::EventKind::mounted)==2 && w.riding(0)==mount0.id && w.riding(1)==mount1.id);
+    CHECK(w.rideSpeed(0)>0 && w.rideSpeed(1)>0);
+    for (auto& c:w.companions()) if (c.id==mount1.id) CHECK(c.rider==1 && std::hypot(c.x-w.player(1).x,c.z-w.player(1).z)<.01f);
+    // A snapshot with riders, owners and stock restores into a fresh world and steps the same.
+    {
+        World b(cfg,noPredators(wildSpecies(s,L)),wildGround(s),23);
+        const auto bytes=w.snapshot();
+        CHECK(b.restore(bytes) && b.digest()==w.digest() && b.snapshot()==bytes);
+        CHECK(b.riding(1)==mount1.id && b.companions().size()==w.companions().size() && b.stock().animals().size()==w.stock().animals().size());
+        for (int i=0;i<120;++i) { w.step(); b.step(); }
+        CHECK(b.digest()==w.digest());
+        CHECK(!b.restore(snap::Bytes(bytes.begin(),bytes.begin()+std::ptrdiff_t(bytes.size()/3))));
+    }
+    // Player 1 leaves: its animals pass to player 0, its mount is free.
+    w.setPlayers(1);
+    CHECK(ownerOf(mount1.id)==0 && ownerOf(m.id)==0 && w.riding(0)==mount0.id);
+    for (auto& c:w.companions()) if (c.id==mount1.id) CHECK(c.rider==-1);
+    std::printf("  owners: 2 players, 4 companions, own orders/rides only, handover on leave\n");
+}
 } // namespace
 
 int main(int argc,char** argv) {
@@ -691,6 +756,7 @@ int main(int argc,char** argv) {
         hunting(earth,L);
         breeding(earth,L);
         riding(earth,L);
+        owners(earth,L);
         predators(earth,L);
         lod(earth,L);
         qualities(earth,L);

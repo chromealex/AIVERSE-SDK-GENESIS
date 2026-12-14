@@ -1,0 +1,152 @@
+#pragma once
+// Measured values of real planets for the `exoplanet` method (`"planet": "<id>"`).
+// These are observations, not results: every planet still goes through the same
+// physics in Exoplanet.h, and any key of a request overrides the catalogue value.
+// Unmeasured values stay NaN and are derived or assumed (the reply says which).
+// Exoplanets: NASA Exoplanet Archive parameter sets, cited per planet; Solar
+// System: NASA planetary fact sheets. docs/exoplanet.md lists the sources.
+#include "Exoplanet.h"
+#include <array>
+#include <string_view>
+
+namespace aiverse::genesis::exoplanet {
+struct Entry {
+    const char* id;
+    const char* name;
+    const char* reference;
+    Input (*make)();
+};
+
+namespace catalog {
+inline Input sun(Input p) {
+    p.teffK=5772; p.luminositySun=1; p.massSun=1; p.radiusSun=1; p.ageGyr=4.57;
+    return p;
+}
+inline Input earth() {
+    Input p=sun({});
+    p.name="Earth";
+    p.semiMajorAU=1.000; p.periodDays=365.256; p.eccentricity=0.0167;
+    p.massEarth=1; p.radiusEarth=1; p.rotationHours=24; p.tiltDeg=23.44;
+    p.pressurePa=101325; p.carbonDioxidePpm=420; p.oxygenPpm=209500; p.temperatureC=15;
+    p.bondAlbedo=0.306; p.oceanPermille=710; p.magneticPermille=1000;
+    return p;
+}
+inline Input mars() {
+    Input p=sun({});
+    p.name="Mars";
+    p.semiMajorAU=1.5237; p.periodDays=686.98; p.eccentricity=0.0934;
+    p.massEarth=0.1074; p.radiusEarth=0.532; p.rotationHours=24.62; p.tiltDeg=25.19;
+    p.pressurePa=610; p.carbonDioxidePpm=951000; p.oxygenPpm=1600; p.temperatureC=-63;
+    p.bondAlbedo=0.25; p.magneticPermille=0;
+    return p;
+}
+inline Input venus() {
+    Input p=sun({});
+    p.name="Venus";
+    p.semiMajorAU=0.7233; p.periodDays=224.70; p.eccentricity=0.0068;
+    p.massEarth=0.815; p.radiusEarth=0.9499; p.rotationHours=2802; p.tiltDeg=177.4;
+    p.pressurePa=9200000; p.carbonDioxidePpm=965000; p.oxygenPpm=0; p.temperatureC=464;
+    p.bondAlbedo=0.76; p.oceanPermille=0; p.magneticPermille=0;
+    return p;
+}
+// TRAPPIST-1: Agol et al. 2021 (PSJ 2, 1); age 7.6 +- 2.2 Gyr, Burgasser & Mamajek 2017.
+inline Input trappist(const char* name,double a,double days,double m,double r) {
+    Input p;
+    p.name=name;
+    p.teffK=2566; p.luminositySun=5.50e-4; p.massSun=0.0898; p.radiusSun=0.1192; p.ageGyr=7.6;
+    p.semiMajorAU=a; p.periodDays=days; p.massEarth=m; p.radiusEarth=r;
+    return p;
+}
+inline Input trappist1d() { return trappist("TRAPPIST-1 d",0.02227,4.049219,0.388,0.788); }
+inline Input trappist1e() { return trappist("TRAPPIST-1 e",0.02925,6.101013,0.692,0.920); }
+inline Input trappist1f() { return trappist("TRAPPIST-1 f",0.03849,9.207540,1.039,1.045); }
+inline Input trappist1g() { return trappist("TRAPPIST-1 g",0.04683,12.352446,1.321,1.129); }
+// Proxima Centauri b: Suarez Mascareno et al. 2025 (A&A); system age 4.85 Gyr (Thevenin et al. 2002).
+inline Input proximab() {
+    Input p;
+    p.name="Proxima Centauri b";
+    p.teffK=2900; p.luminositySun=1.51e-3; p.massSun=0.1221; p.radiusSun=0.141; p.ageGyr=4.85;
+    p.semiMajorAU=0.04848; p.periodDays=11.18465; p.eccentricity=0; p.minimumMassEarth=1.055;
+    return p;
+}
+// Kepler-442 b: Torres et al. 2015 (ApJ 800, 99). Radius only; age 2.9 (+8.1 -0.2) Gyr.
+inline Input kepler442b() {
+    Input p;
+    p.name="Kepler-442 b";
+    p.teffK=4402; p.luminositySun=0.117; p.massSun=0.609; p.radiusSun=0.598; p.ageGyr=2.9;
+    p.semiMajorAU=0.409; p.periodDays=112.3053; p.radiusEarth=1.34;
+    return p;
+}
+// Kepler-186 f: Torres et al. 2015 (radius), Souto et al. 2017 (star); age ~4 Gyr (Quintana et al. 2014).
+inline Input kepler186f() {
+    Input p;
+    p.name="Kepler-186 f";
+    p.teffK=3755; p.luminositySun=0.055; p.massSun=0.544; p.radiusSun=0.523; p.ageGyr=4.0;
+    p.semiMajorAU=0.432; p.periodDays=129.9444; p.radiusEarth=1.17;
+    return p;
+}
+// Kepler-452 b: Jenkins et al. 2015 (AJ 150, 56).
+inline Input kepler452b() {
+    Input p;
+    p.name="Kepler-452 b";
+    p.teffK=5757; p.luminositySun=1.2; p.massSun=1.037; p.radiusSun=1.11; p.ageGyr=6.0;
+    p.semiMajorAU=1.046; p.periodDays=384.843; p.radiusEarth=1.63;
+    return p;
+}
+// TOI-700 d: Gilbert et al. 2023 (ApJL 944, L35); age > 1.5 Gyr (Gilbert et al. 2020), left unknown.
+inline Input toi700d() {
+    Input p;
+    p.name="TOI-700 d";
+    p.teffK=3459; p.luminositySun=0.0229; p.massSun=0.415; p.radiusSun=0.42;
+    p.semiMajorAU=0.1633; p.periodDays=37.4260; p.eccentricity=0.042; p.radiusEarth=1.073;
+    return p;
+}
+// LHS 1140 b: Cadieux et al. 2024 (ApJL 960, L3); age > 5 Gyr.
+inline Input lhs1140b() {
+    Input p;
+    p.name="LHS 1140 b";
+    p.teffK=3096; p.luminositySun=0.00398; p.massSun=0.1844; p.radiusSun=0.2159; p.ageGyr=5;
+    p.semiMajorAU=0.0946; p.periodDays=24.73723; p.eccentricity=0; p.massEarth=5.60; p.radiusEarth=1.730;
+    return p;
+}
+// Teegarden's Star b: Dreizler et al. 2024 (A&A 684, A117); age ~8 Gyr.
+inline Input teegardenb() {
+    Input p;
+    p.name="Teegarden's Star b";
+    p.teffK=2904; p.luminositySun=7.3e-4; p.massSun=0.097; p.radiusSun=0.107; p.ageGyr=8;
+    p.semiMajorAU=0.0259; p.periodDays=4.906; p.minimumMassEarth=1.16;
+    return p;
+}
+// K2-18 b: Benneke et al. 2019, Cloutier et al. 2019 (mass 8.63, radius 2.61).
+inline Input k218b() {
+    Input p;
+    p.name="K2-18 b";
+    p.teffK=3457; p.luminositySun=0.0253; p.massSun=0.4951; p.radiusSun=0.4445;
+    p.semiMajorAU=0.1591; p.periodDays=32.940; p.massEarth=8.63; p.radiusEarth=2.61;
+    return p;
+}
+} // namespace catalog
+
+inline constexpr std::array<Entry,15> entries{{
+    {"earth","Earth","NASA Earth fact sheet",catalog::earth},
+    {"mars","Mars","NASA Mars fact sheet",catalog::mars},
+    {"venus","Venus","NASA Venus fact sheet",catalog::venus},
+    {"trappist-1d","TRAPPIST-1 d","Agol et al. 2021",catalog::trappist1d},
+    {"trappist-1e","TRAPPIST-1 e","Agol et al. 2021",catalog::trappist1e},
+    {"trappist-1f","TRAPPIST-1 f","Agol et al. 2021",catalog::trappist1f},
+    {"trappist-1g","TRAPPIST-1 g","Agol et al. 2021",catalog::trappist1g},
+    {"proxima-b","Proxima Centauri b","Suarez Mascareno et al. 2025",catalog::proximab},
+    {"kepler-442b","Kepler-442 b","Torres et al. 2015",catalog::kepler442b},
+    {"kepler-186f","Kepler-186 f","Torres et al. 2015; Souto et al. 2017",catalog::kepler186f},
+    {"kepler-452b","Kepler-452 b","Jenkins et al. 2015",catalog::kepler452b},
+    {"toi-700d","TOI-700 d","Gilbert et al. 2023",catalog::toi700d},
+    {"lhs-1140b","LHS 1140 b","Cadieux et al. 2024",catalog::lhs1140b},
+    {"teegarden-b","Teegarden's Star b","Dreizler et al. 2024",catalog::teegardenb},
+    {"k2-18b","K2-18 b","Benneke et al. 2019; Cloutier et al. 2019",catalog::k218b},
+}};
+
+inline const Entry* find(std::string_view id) {
+    for (const auto& e : entries) if (id==e.id) return &e;
+    return nullptr;
+}
+} // namespace aiverse::genesis::exoplanet

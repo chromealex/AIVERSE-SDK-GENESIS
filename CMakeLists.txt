@@ -89,7 +89,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Weather.h Wildfire.h Settlement.h Realm.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Weather.h Wildfire.h Settlement.h Realm.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
@@ -97,6 +97,8 @@ list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
+# Real planets from catalogue values (ROADMAP 2e).
+list(APPEND files Exoplanet.h ExoplanetCatalog.h ExoplanetReply.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -138,6 +140,14 @@ foreach(mode IN ITEMS 0 1)
   add_executable(biomes${mode} tests/Biome.cpp)
   target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
   add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
+  # Real planets from catalogue values (src/Exoplanet.h), method `exoplanet`.
+  add_executable(exoplanet${mode} tests/Exoplanet.cpp)
+  target_link_libraries(exoplanet${mode} PRIVATE genesis_package${mode})
+  add_test(NAME exoplanet_${mode} COMMAND exoplanet${mode} "${CMAKE_BINARY_DIR}/exoplanet-${mode}.txt")
+  if(mode EQUAL 0)
+    add_executable(genesis_exoplanet examples/Exoplanet.cpp)
+    target_link_libraries(genesis_exoplanet PRIVATE genesis_package0)
+  endif()
   # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)
   target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
@@ -235,9 +245,19 @@ endforeach()
 # Multiplayer lockstep (src/Sync.h): peers over a reordering network stay identical.
 foreach(mode IN ITEMS 0 1)
   add_executable(sync${mode} tests/Sync.cpp)
-  target_include_directories(sync${mode} PRIVATE examples/scene)
+  target_include_directories(sync${mode} PRIVATE examples/scene examples/netplay)
   target_link_libraries(sync${mode} PRIVATE genesis_package${mode})
   add_test(NAME sync_${mode} COMMAND sync${mode} "${CMAKE_BINARY_DIR}/sync-trace-${mode}.txt")
+endforeach()
+# Socket demo (examples/netplay): two processes, one world over TCP on 127.0.0.1.
+foreach(mode IN ITEMS 0 1)
+  add_executable(netplay${mode} examples/netplay/NetPlay.cpp)
+  target_include_directories(netplay${mode} PRIVATE examples/scene examples/netplay)
+  target_link_libraries(netplay${mode} PRIVATE genesis_package${mode})
+  if(WIN32)
+    target_link_libraries(netplay${mode} PRIVATE ws2_32)
+  endif()
+  add_test(NAME netplay_${mode} COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/netplay.py" "$<TARGET_FILE:netplay${mode}>")
 endforeach()
 add_test(NAME sync_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/sync-trace-0.txt" "${CMAKE_BINARY_DIR}/sync-trace-1.txt")
@@ -247,6 +267,9 @@ add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 # Biome atlases are integer models: replies match byte for byte across the modes.
+add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
+set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")

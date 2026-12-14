@@ -175,11 +175,14 @@ public:
                 const float flick=.75f+.25f*std::sin(float(t)*9.f+ph)+.1f*std::sin(float(t)*23.f+ph*2.f);
                 const float hgt=(1.5f+fuel*5.f)*flick;
                 const float ox=(float((h>>(k*12))&63)/63.f-.5f)*cell*.7f, oz=(float((h>>(k*12+6))&63)/63.f-.5f)*cell*.7f;
-                r.drawMesh(flame_,mat4::translate({x+ox,y,z+oz})*mat4::scale({hgt*.45f,hgt,hgt*.45f}),{1,.45f+.2f*flick,.08f,1},
-                           render::kDrawUnlit|render::kDrawNoCastShadow,0,3.f);
+                // An orange outer flame and a short yellow core.
+                r.drawMesh(flame_,mat4::translate({x+ox,y,z+oz})*mat4::scale({hgt*.45f,hgt,hgt*.45f}),{.95f,.32f+.12f*flick,.05f,.8f},
+                           render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,1.2f);
+                r.drawMesh(flame_,mat4::translate({x+ox,y,z+oz})*mat4::scale({hgt*.25f,hgt*.55f,hgt*.25f}),{1,.8f,.3f,.9f},
+                           render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,1.6f);
                 ++st.flames;
             }
-            if (d<250.f*250.f && (h&3)==0) {
+            if (d<250.f*250.f && (h&1)==0) {
                 for (int k=0;k<3;++k) {
                     const float life=float(std::fmod(t*.35+double(k)/3.+double(h&255)/255.,1.0));
                     const float s=2.f+life*7.f;
@@ -197,7 +200,7 @@ public:
             const float s=float(realm.fire().scorch(xm,zm,realm.ms()))*.001f;
             if (s<=.02f) continue;
             const float x=float(xm)*.001f, z=float(zm)*.001f;
-            r.drawMesh(disc_,mat4::translate({x,w.height(x,z)+.08f,z})*mat4::scale({cell*1.25f,1,cell*1.25f}),{.05f,.045f,.04f,.85f*s},
+            r.drawMesh(disc_,mat4::translate({x,w.height(x,z)+.08f,z})*mat4::scale({cell*1.25f,1,cell*1.25f}),{.07f,.06f,.05f,.7f*s},
                        render::kDrawTransparent|render::kDrawNoCastShadow,0,0);
             ++st.scorch;
         }
