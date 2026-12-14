@@ -20,8 +20,8 @@
 //              first diverging tick. The input log replays the world for a late joiner.
 //   Sim        what Lockstep drives: apply(peer, Input), step(), digest(). LivingSim adapts
 //              living::World (Living.h): every peer is one player of the world (a spectator
-//              sends active=false). Feed, strike and scare act near the peer's own player;
-//              companions, breeding, riding and packs are peer 0's (Living.h keeps one owner).
+//              sends active=false). Commands act near the peer's own player; companions belong
+//              to the peer that tamed, adopted or bred them, and each peer rides its own.
 //
 // Wire format: little-endian integers, one byte message type, no padding; see encode().
 //
