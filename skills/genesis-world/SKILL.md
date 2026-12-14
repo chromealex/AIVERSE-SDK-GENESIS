@@ -15,6 +15,9 @@ operations appear among the `aiverse` MCP tools:
 | `genesis_world_options` | No parameters. Presets, styles, roles, scary levels, planet parameter ranges, request limits. Call it once when unsure of a value. |
 | `genesis_world` | Run the world. Parameters are the world request below; `summary: true` drops each creature's large `recipe`. |
 | `genesis_populate` | The same request plus `areaM`, `maxAgents`, `maxPlants`, `save`, `name`: who lives on a square map area, how many, in which groups and where. Writes `genesis/<name>.population.json` into the project. |
+| `genesis_describe` | `{text}`: a keyword draft request from a description (Russian or English) with `understood` phrases. A starting point only: refine with `genesis_world`. |
+| `genesis_catalog` | `list` curated planets and the project's saved worlds; `save` `{name, note, request}` into `genesis/worlds/<name>.world.json`; `load`; `delete`. |
+| `genesis_share` | `{request}` → short world code `G1-…`; `{code}` → request. Give users the code when they want to share or bookmark a world. |
 | `genesis_form_mesh` | `{vector}` from `bodyPlans[i].vector`: a draft 3D mesh of one body plan. Built in the background (2-9 s); the first call answers `pending`, call again (or pass `wait`) for `ready`. Preview only. |
 
 The designer also has the **Planet** window (Window → Plugins → GENESIS → Planet):
@@ -22,6 +25,14 @@ sliders for the planet's numbers, the five animal plans and four plant layers
 redrawn on every change with what changed, a draft 3D view of the selected
 animal and a **Populate map** button that calls `genesis_populate`. When the
 user wants to explore by hand, point them to it.
+
+The window also has **Describe the world** (a keyword draft at once, or **Ask
+the agent**, which starts you with a prompt that names a world `name`: follow it,
+refine the draft and save with `genesis_catalog` under exactly that name, since
+the window waits for that file), an **Evolution history** strip with rewind and
+interventions (`timeline`, `atEpoch`, `interventions` keys: pin a species,
+mutate it, move half of it to another niche; report `evolution.events`), and
+the **Planet catalog** with saved worlds and world codes.
 
 If neither operation is listed, the plugin is not installed or failed to load:
 tell the user to install GENESIS from Plugin Manager and restart Studio. Do not
