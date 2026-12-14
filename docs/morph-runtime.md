@@ -258,6 +258,43 @@ ray hit the same spot, which no labelling can satisfy. Sensors stand on the
 head surface normal (taper included) and reach one sensor radius beyond the
 surface, so their side and root rim are measurable.
 
+## Lofted bodies: birds and the player (`MorphLoft.h`, `MorphHumanoid.h`)
+
+![lofted player (Walk) and Earth bird (Flap)](images/loft-bird-player.jpg)
+
+The SDF mesher cannot yet finish a bird in a game's time budget (dozens of thin feathers), and
+per-part tubes (`MorphTubes.h`) give a comb of round feather spikes. `meshLoft(plan)` is a third,
+plan-generic mesher for game bakes, milliseconds per body, every face labelled with its part (not a
+Q1 surface: parts may overlap):
+
+- **chains**: a child that starts at its parent's last station, bends at most 50° and keeps its
+  section within 2x (body → neck → head → beak) is lofted in the same tube, no dome between them;
+  stations closer than 0.35 section radii are merged so a short arched neck on an upright body does
+  not fold (a part's own last station always stays, so every part keeps faces);
+- **vanes**: a `feather` (or `ray`) on a flat parent (radii ≥ 2.5 : 1: wing, tail fan, fin) is a thin
+  lanceolate blade in the parent's plane, 1.5x the plan's feather radius wide so neighbours overlap
+  like shingles, stacked a little apart along the plane normal so they never z-fight;
+- **flat parts** get 16 vertices around (smooth leading edge), round parts 14.
+
+`examples/scene/Bake.h` `Options::loft` uses it (one rung, no resolution ladder); `genesis_bake
+--loft` adds the motion clips with manoeuvres, so an Earth bird GLB carries Walk, Idle, Flap, Soar,
+Hover, Dive, BankLeft, BankRight (~10k faces, ~30 ms). The scenes bake flyers this way
+(`Breed::loft`, cache key + "loft").
+
+`humanoidPlan(HumanoidLook)` builds the player figure as a plan from human proportions (the trait
+vector's upright biped puts the shoulders on the back of a creature torso): pelvis and chest in one
+chained tube, neck, head with a hair cap and eyes, legs ending in one foot "digit" each (so
+`bindGait` finds two walking legs), arms that hang above the ground and stay out of the gait.
+`bake::bakeHumanoid` adds the gait ladder (Walk, Run, WalkToRun, RunToWalk), Idle, a held Crouch
+pose and `armSwing` (each arm swings opposite to its leg, phase read from the hip keys). 1.75 m,
+~6.3k faces, 67 bones, ~50 ms. `genesis_export player out.glb [--height M] [--build B]` writes it
+for other engines. Test: `morph_loft` (every reference animal lofts without folded faces, bird
+feathers are flat vanes, clips present, bakes byte-reproducible).
+
+Limitations: overlapping parts (seams show as creases where a leg enters the body), feathers use one
+accent colour, the bird keeps its legs down in flight clips, the figure has no fingers or face
+detail and bends its knees a little in Walk (the gait solver crouches reach-limited legs).
+
 ## Findings that no mesher can fix (were raised with the owner)
 
 1. Limbs on measurement rays. `tests/morphospace_detail.py` measures every

@@ -218,6 +218,10 @@ set_tests_properties(sapience_parity PROPERTIES DEPENDS "sapience_0;sapience_1")
 add_test(NAME coat_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/coat-0.txt" "${CMAKE_BINARY_DIR}/coat-1.txt")
 set_tests_properties(coat_parity PROPERTIES DEPENDS "coat_0;coat_1")
+# Lofted game bodies (src/MorphLoft.h): reference animals without folds, bird vanes and flight clips, the player.
+add_executable(morph_loft tests/MorphLoft.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph_loft PRIVATE src examples/scene ${AIVERSE_ROOT})
+add_test(NAME morph_loft COMMAND morph_loft "${CMAKE_SOURCE_DIR}/morphospace/references")
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)

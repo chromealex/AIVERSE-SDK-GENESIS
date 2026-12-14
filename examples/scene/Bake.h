@@ -11,6 +11,8 @@
 #include "MorphExport.h"
 #include "MorphGait.h"
 #include "MorphMotion.h"
+#include "MorphHumanoid.h"
+#include "MorphLoft.h"
 #include "MorphTubes.h"
 #include "MorphUsd.h"
 #include "MorphLabel.h"
@@ -41,6 +43,11 @@ struct Options {
     std::string progress;     // file that gets the rung being tried (a crash leaves it behind)
     // Engine export (genesis_export, docs/export.md); the scene leaves these at their defaults.
     bool tubes=false;         // per-part tubes (MorphTubes.h) instead of the SDF mesher: plants, fallback
+    bool loft=false;          // lofted body (MorphLoft.h): chained axes, feather vanes; flyers and the player
+    bool manoeuvres=false;    // with motion: also Soar / Hover / Dive / Bank... (MorphMotion.h)
+    bool gaits=false;         // also the gait ladder (Run, Trot...) and its transitions
+    std::vector<gait::Pose> poses;   // also one held-posture clip per pose (gait::Options::poses)
+    bool armSwing=false;      // humanoid plans: swing the arms in the walking clips (MorphHumanoid.h)
     bool motion=false;        // also Swim / Slither / Flap / Glide / Snap / Sway (MorphMotion.h)
     bool skinned=true;        // false: static mesh, no skeleton or clips
     std::string name;         // non-empty: named nodes, bones, materials; origin on the ground
@@ -194,7 +201,10 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     // defects (an issue, not an error), so such a body still bakes, unremeshed.
     po.remesh.alpha=.8;
     mo::PartMesh pm;
-    if (o.tubes) {
+    if (o.loft) {
+        auto t=mo::meshLoft(plan);
+        pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
+    } else if (o.tubes) {
         auto t=mo::meshTubes(plan,plan.parts.at(0).plant ? mo::plantTubes() : mo::TubeOptions{});
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
     } else pm=mo::meshPlan(plan,po);
@@ -227,6 +237,8 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         if (auto binding=mo::bindGait(plan,skin)) {
             gait::Options g;
             g.gravity=std::clamp(o.gravity,.1,5.);
+            g.gaits=o.gaits;
+            g.poses=o.poses;
             const auto solved=gait::solve(binding->rig,g);
             for (const auto& c:solved.clips) clips.push_back(mo::toAnim(c,*binding));
             r.walking=true;
@@ -236,9 +248,12 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
             walking=binding->legParts;
         }
     if (o.motion && o.skinned) {
-        auto extra=mo::motionClips(plan,skin,{},walking);
+        mo::MotionOptions mopt;
+        mopt.manoeuvres=o.manoeuvres;
+        auto extra=mo::motionClips(plan,skin,mopt,walking);
         clips.insert(clips.end(),extra.begin(),extra.end());
     }
+    if (o.armSwing) mo::armSwing(plan,skin,clips);
     double ground=INFINITY;
     for (const auto& p:surface.positions) ground=std::min(ground,p[1]);
     r.ground=ground;
@@ -273,7 +288,7 @@ inline Result bake(const std::string& vector,const Options& o) {
     Result best;
     const auto& rungs=ladder();
     // Tubes do not depend on the resolution: one rung.
-    const std::size_t end=o.tubes ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+1) : rungs.size();
+    const std::size_t end=o.tubes || o.loft ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+1) : rungs.size();
     for (std::size_t k=std::size_t(std::max(o.start,0));k<end;++k) {
         if (!o.progress.empty()) std::ofstream(o.progress)<<k<<"\n";
         try {
@@ -295,6 +310,17 @@ inline Result bake(const std::string& vector,const Options& o) {
     std::string all="no rung of the ladder meshed this plan";
     for (const auto& f:failures) all+="\n  "+f;
     throw std::runtime_error(all);
+}
+
+// The player figure (MorphHumanoid.h): lofted, Walk / Run / Idle with the transitions, arm swing, a
+// held Crouch. Milliseconds: the scenes build it in process at start.
+inline Result bakeHumanoid(const mo::HumanoidLook& look,Options o={}) {
+    o.loft=true; o.walk=true; o.gaits=true; o.armSwing=true;
+    gait::Pose crouch;
+    crouch.name="Crouch"; crouch.drop=.26; crouch.pitch=0; crouch.period=3;
+    o.poses={crouch};
+    Result r=bakeAt(mo::humanoidPlan(look),o,1);
+    return r;
 }
 
 // The sidecar the scene reads next to the GLB.

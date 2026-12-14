@@ -69,10 +69,10 @@ std::string ident(std::string s) {
     return s.empty() ? "genesis" : s;
 }
 
-std::string sidecar(const bake::Result& r, const std::string& name, bool plant, bool tubes) {
+std::string sidecar(const bake::Result& r, const std::string& name, const char* kind, const std::string& mesher) {
     std::ostringstream s;
-    s << "{\"version\":\"genesis-export/1\",\"name\":" << quote(name) << ",\"kind\":\"" << (plant ? "plant" : "animal")
-      << "\",\"mesher\":\"" << (tubes ? "tubes" : "sdf") << "\",\"faces\":" << r.faces << ",\"vertices\":" << r.vertices
+    s << "{\"version\":\"genesis-export/1\",\"name\":" << quote(name) << ",\"kind\":\"" << kind
+      << "\",\"mesher\":\"" << mesher << "\",\"faces\":" << r.faces << ",\"vertices\":" << r.vertices
       << ",\"bones\":" << r.bones << ",\"missingParts\":" << r.missing << ",\"lift\":" << r.lift << ",\"walking\":"
       << (r.walking ? "true" : "false");
     if (r.walking) s << ",\"gait\":{\"pattern\":" << quote(r.pattern) << ",\"stride\":" << r.stride << ",\"speed\":" << r.speed
@@ -96,6 +96,8 @@ int asset(int argc, char** argv) {
         else if (a == "--gravity" && i + 1 < argc) o.gravity = std::stod(argv[++i]);
         else if (a == "--name" && i + 1 < argc) name = ident(argv[++i]);
         else if (a == "--tubes") o.tubes = true;
+        else if (a == "--loft") o.loft = true;
+        else if (a == "--manoeuvres") o.manoeuvres = true;
         else if (a == "--static") o.skinned = false;
         else if (a == "--usdz") usdz = true;
         else if (a == "--usda") usda = true;
@@ -117,7 +119,7 @@ int asset(int argc, char** argv) {
     o.extras["generator"] = "genesis_export";
     o.extras["kind"] = plant ? "plant" : "animal";
     o.extras["seed"] = (long long)o.seed;
-    o.extras["mesher"] = o.tubes ? "tubes" : "sdf";
+    o.extras["mesher"] = o.loft ? "loft" : o.tubes ? "tubes" : "sdf";
     if (out.has_parent_path()) fs::create_directories(out.parent_path());
     o.usd = usdz || usda;
     o.progress = out.string() + ".rung";
@@ -126,7 +128,7 @@ int asset(int argc, char** argv) {
     for (const auto& f : r.failures) std::cerr << "genesis_export: " << f << "\n";
     if (out.has_parent_path()) fs::create_directories(out.parent_path());
     put(out, r.glb);
-    put(out.string() + ".json", sidecar(r, name, plant, o.tubes));
+    put(out.string() + ".json", sidecar(r, name, plant ? "plant" : "animal", o.loft ? "loft" : o.tubes ? "tubes" : "sdf"));
     if (usdz) {
         fs::path p = out;
         put(p.replace_extension(".usdz"), mo::writeUsdz(r.usd, name + ".usda"));
@@ -141,7 +143,31 @@ int asset(int argc, char** argv) {
         }
     }
     std::cerr << "genesis_export: " << out.string() << " faces " << r.faces << " bones " << r.bones << " clips " << r.clips.size()
-              << (o.tubes ? " (tubes)" : "") << "\n";
+              << (o.loft ? " (loft)" : o.tubes ? " (tubes)" : "") << "\n";
+    return 0;
+}
+
+// genesis_export player <out.glb> [--height M] [--build B]: the humanoid player figure of the scenes.
+int player(int argc, char** argv) {
+    if (argc < 3) throw std::runtime_error("usage: genesis_export player <out.glb> [--height M] [--build B]");
+    const fs::path out = argv[2];
+    mo::HumanoidLook look;
+    for (int i = 3; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--height" && i + 1 < argc) look.height = std::stod(argv[++i]);
+        else if (a == "--build" && i + 1 < argc) look.build = std::stod(argv[++i]);
+        else throw std::runtime_error("unknown option " + a);
+    }
+    bake::Options o;
+    o.name = ident(out.stem().string());
+    o.extras["generator"] = "genesis_export";
+    o.extras["kind"] = "player";
+    o.extras["mesher"] = "loft";
+    const auto r = bake::bakeHumanoid(look, o);
+    if (out.has_parent_path()) fs::create_directories(out.parent_path());
+    put(out, r.glb);
+    put(out.string() + ".json", sidecar(r, o.name, "player", "loft"));
+    std::cerr << "genesis_export: " << out.string() << " faces " << r.faces << " bones " << r.bones << " clips " << r.clips.size() << " (loft)\n";
     return 0;
 }
 
@@ -237,6 +263,7 @@ int main(int argc, char** argv) try {
     const std::string cmd = argc > 1 ? argv[1] : "";
     if (cmd == "asset") return asset(argc, argv);
     if (cmd == "world") return world(argc, argv, argv[0]);
+    if (cmd == "player") return player(argc, argv);
     std::cerr << "usage: genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--tubes] [--static] [--usdz] [--usda]\n"
                  "       genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--usdz] [--creatures-only] [--plants-only]\n";
     return 2;
