@@ -96,3 +96,15 @@ def admissions(a, b, seed, make_plan, preflight):
             yield dict(t=t, seed=seed, stage=stage, admitted=False, reason=str(exc))
         else:
             yield dict(t=t, seed=seed, stage=stage, admitted=True)
+
+
+def samples_v2(a, b, seed=42):
+    """Union of the legacy grid and E1 changes with their one-sided guards."""
+    from .events import prepare
+    return prepare(a, b, seed).samples()
+
+
+def interpolate_v2(a, b, t, seed=42):
+    """Return vector, seed, active plan and semantic sidecar from one endpoint pair."""
+    from .events import prepare
+    return prepare(a, b, seed).at(t)
