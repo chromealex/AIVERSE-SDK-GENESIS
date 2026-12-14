@@ -1,0 +1,138 @@
+// Headless check of the GENESIS planet panel (studio/panel/main.js) against the real
+// Studio module, without Studio: Chromium (Playwright) renders the window with React 18,
+// and the panel's studio.invoke('studio.op', ...) goes to studio_host, which loads the
+// module exactly like Studio's native loader.
+//
+//   node tests/studio_panel.mjs <studio_host> <genesis_studio module> <node_modules with react@18, react-dom@18> [out dir]
+//
+// Checks: the window registers and renders five animal and four plant cards; moving the
+// gravity slider to 2.5 g turns the grazer into a six-legged animal and lists the change;
+// the grazer's draft mesh arrives from the background worker and draws on the canvas;
+// returning to an earlier slider value is answered from the cache; "Populate map" writes
+// genesis/world.population.json into the project. Screenshots go to the out dir.
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const [host, module, nodeModules, outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'genesis-panel-'))] = process.argv.slice(2);
+if (!host || !module || !nodeModules) { console.error('usage: studio_panel.mjs <studio_host> <module> <node_modules> [out]'); process.exit(2); }
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const panel = path.join(here, '..', 'studio', 'panel');
+const project = fs.mkdtempSync(path.join(os.tmpdir(), 'genesis-project-'));
+fs.mkdirSync(outDir, { recursive: true });
+
+// studio_host: one JSON line per call, answers in order.
+const child = spawn(host, [module, project], { stdio: ['pipe', 'pipe', 'inherit'] });
+const lines = readline.createInterface({ input: child.stdout });
+const waiting = [];
+lines.on('line', line => waiting.shift()(JSON.parse(line)));
+let calls = 0;
+const callHost = (op, params) => new Promise(resolve => { calls++; waiting.push(resolve); child.stdin.write(JSON.stringify({ op, params }) + '\n'); });
+
+const fail = message => { throw new Error(message); };
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1100 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.exposeFunction('genesisHost', async (method, params) => {
+    if (method !== 'studio.op') throw new Error('panel used ' + method);
+    const r = await callHost(params.op, params.params);
+    if (!r.ok) throw new Error(r.error);
+    return { op: params.op, result: r.result, changed: false };
+  });
+  await page.setContent('<!doctype html><html lang="ru"><body style="margin:0;background:#1b1d21;color-scheme:dark"><div id="root" style="height:100vh"></div></body></html>');
+  await page.addStyleTag({ content: ':root{--aiverse-text:#e6e6e6;--aiverse-muted:#9aa0a6;--aiverse-accent:#6aa7ff;--aiverse-surface:#24272c;--aiverse-border:#3a3f46}' });
+  await page.addStyleTag({ path: path.join(panel, 'main.css') });
+  await page.addScriptTag({ path: path.join(nodeModules, 'react/umd/react.production.min.js') });
+  await page.addScriptTag({ path: path.join(nodeModules, 'react-dom/umd/react-dom.production.min.js') });
+  const source = fs.readFileSync(path.join(panel, 'main.js'), 'utf8');
+  await page.evaluate(async source => {
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    const mod = await import(url);
+    const windows = {};
+    const store = new Map();
+    const studio = {
+      apiVersion: 1, plugin: { id: 'genesis', version: 'test', title: 'GENESIS' }, React: window.React, ui: {},
+      windows: { register: (id, render) => { windows[id] = render; return { dispose() {} }; } },
+      invoke: (method, params) => window.genesisHost(method, params),
+      locale: () => 'ru', nativeConnected: () => true,
+      storage: { get: k => store.get(k) ?? null, set: (k, v) => store.set(k, v), remove: k => store.delete(k) },
+      log: { info: console.log, warn: console.warn, error: console.error }, onStop() {},
+    };
+    mod.activate(studio);
+    if (!windows.planet) throw new Error('window planet not registered');
+    ReactDOM.createRoot(document.getElementById('root')).render(windows.planet({ projectPath: '/project' }));
+  }, source);
+
+  await page.waitForSelector('.genesis-card[data-niche="swimmer"]', { timeout: 15000 });
+  const count = async sel => page.locator(sel).count();
+  if (await count('.genesis-card[data-niche]') !== 5) fail('expected 5 animal cards');
+  if (await count('.genesis-card[data-layer]') !== 4) fail('expected 4 plant cards');
+  const grazerText = () => page.locator('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText();
+  if (!/^4 ног/.test(await grazerText())) fail('Earth grazer should have 4 legs: ' + await grazerText());
+  await page.waitForSelector('.genesis-mesh-label[data-status="ready"]', { timeout: 120000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(outDir, 'panel-earth.png') });
+
+  // Heavy world: one slider, the whole planet re-evaluated.
+  await page.locator('input[data-key="gravityMilliG"]').fill('2500');
+  await page.waitForFunction(() => /^6 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
+  const changes = await page.locator('.genesis-changes').innerText();
+  if (!/Травоядное: 4 ног → 6 ног/.test(changes)) fail('change list should name the grazer legs: ' + changes);
+  if (await count('.genesis-card.is-changed') < 1) fail('changed cards should be highlighted');
+  await page.waitForSelector('.genesis-mesh-label[data-status="ready"]', { timeout: 120000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(outDir, 'panel-heavy.png') });
+  const meshPixels = await page.evaluate(() => {
+    const c = document.querySelector('.genesis-mesh canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  if (meshPixels < 2000) fail('draft mesh did not draw: ' + meshPixels + ' pixels');
+
+  // Back to 1 g: same plans as Earth, so the grazer mesh comes from the cache; then 2.5 g
+  // again, a request the module has seen, answered from the world cache.
+  await page.locator('input[data-key="gravityMilliG"]').fill('1000');
+  await page.waitForFunction(() => /^4 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
+  await page.waitForSelector('.genesis-mesh-label[data-status="ready"]', { timeout: 5000 });
+  const cachedMesh = await page.locator('.genesis-mesh-label').innerText();
+  if (!/из кэша/.test(cachedMesh)) fail('returning to Earth should reuse the cached mesh: ' + cachedMesh);
+  await page.locator('input[data-key="gravityMilliG"]').fill('2500');
+  await page.waitForFunction(() => /из кэша/.test(document.querySelector('.genesis-timing')?.innerText || ''), null, { timeout: 15000 });
+  await page.locator('input[data-key="gravityMilliG"]').fill('1000');
+
+  // A hot dry red-star world for the third screenshot.
+  for (const [key, value] of [['temperatureC', '36'], ['rainMm', '400'], ['redPermille', '880'], ['lightPermille', '800']])
+    await page.locator(`input[data-key="${key}"]`).fill(value);
+  await page.waitForFunction(() => document.querySelector('input[data-key="temperatureC"]').parentElement.querySelector('.genesis-value').innerText === '36 °C', null, { timeout: 15000 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(outDir, 'panel-hot-red.png') });
+
+  // Populate a living world: the heavy preset (choosing a preset drops the pinned keys).
+  await page.locator('select[data-key="preset"]').selectOption('superEarth');
+  await page.waitForFunction(() => document.querySelector('.genesis-badge')?.dataset.status === 'living', null, { timeout: 15000 });
+  await page.locator('[data-action="populate"]').click();
+  await page.waitForSelector('.genesis-population', { timeout: 15000 });
+  const saved = path.join(project, 'genesis', 'world.population.json');
+  if (!fs.existsSync(saved)) fail('population file not written');
+  const population = JSON.parse(fs.readFileSync(saved, 'utf8'));
+  if (population.schema !== 'genesis.population/1' || !(population.spawn.agents > 0)) fail('bad population file');
+  await page.locator('.genesis-populate').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(outDir, 'panel-populated.png'), fullPage: true });
+  if (errors.length) fail('page errors: ' + errors.join('\n'));
+  console.log(`studio panel: ${calls} module calls, mesh ${meshPixels} px, population ${population.spawn.agents} animals, screenshots in ${outDir}`);
+} finally {
+  await browser.close();
+  child.stdin.end();
+  fs.rmSync(project, { recursive: true, force: true });
+}

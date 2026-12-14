@@ -38,12 +38,15 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 5. **Plants.** Port `grow.py` to C++ on `Growth`; wind sway in the vertex shader; size follows ecosystem biomass.
 6. **Materials.** Procedural PRISMA textures from `coat`/`web` traits; palette depends on the planet.
 7. **Demo scene.** First cut in [examples/scene](docs/scene.md): terrain, sea, grove, a breeding herd with per-individual genes, the solved gait and predators, presets on keys 1–6, gravity on G/H; behaviour of all five niches from their planet plans ([docs/behavior.md](docs/behavior.md)): herding and flight, pack pursuit or ambush, soaring or flapping flyers, schooling swimmers, crawlers. Plants follow the planet's plant plans (item 2b). Still to do: vegetation zones, on-screen panel, click-to-inspect. Target: terrain with water and vegetation zones; InputFlow panel (gravity, O₂, temperature, seed, “New world”); click a creature to see traits and ancestry; the six [biosphere](docs/biosphere.md) presets.
+9. **Living world at game scale.** [~] `src/Living.h` ([docs/living.md](docs/living.md)): region streaming with a per-region ledger, warm (formation on a seeded path) and hot (per-animal agent) tiers, thousands of animals around the player in well under 1 ms per tick, reactions to the player from each plan (flight distance, habituation and taming with follow/stay/guard, hunting, predators that stalk and bite), render LOD by projected size. Still to do: draw it in the scene with engine instancing (baked crowd animation, skinned index LODs over the bake cache), terrain tiles past the arena, a playable avatar, frame measurements.
 8. **Checks.** Same seed → same world and mesh hashes in modes 0 and 1; time budget reported in CI; glTF Validator; demo builds on two platforms.
 
 **Exit:** all slice criteria met and a 60-second demo video recorded.
 
 ## Stage 2 · Designer control and MCP (≈2 weeks)
 
+- [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
+- [x] Agent populates a world from a text description: skill section + `genesis_populate` (population plan per niche and layer for a map area, saved into the project).
 - Constraints: role, size range, leg count, “not scary”; report when the planet rules them out.
 - Style presets (realistic, cartoon, alien) over the same genes.
 - Lock a species into the project file so regeneration keeps it.

@@ -27,13 +27,23 @@
 
 Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
 `aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
+`genesis_populate` — заселить карту по описанию, `genesis_form_mesh` — черновой 3D-меш плана,
 [docs/studio.md](docs/studio.md)) и навык [skills/genesis-world](skills/genesis-world/SKILL.md).
+Тот же пакет даёт дизайнеру окно **«Планета»** (`studio/panel/`): ползунки планеты, на каждый шаг
+пересчёт планов животных и растений с подсветкой изменений, 3D-черновик выбранного животного
+(фоновый мешер, кэш по вектору плана) и кнопка «Заселить карту». Проверено headless
+(`tests/studio_panel.mjs`: Chromium + настоящий модуль), в живой Studio — нет.
 
 **Живая демо-сцена** `examples/scene/` ([docs/scene.md](docs/scene.md)): пресет планеты →
 `world` → `ecosystem` → террейн, море, растения из планов планеты, стадо с генами особей, походкой `gait`, хищниками,
 летунами, пловцами и ползунами; поведение каждой ниши выводится из её плана и планеты ([docs/behavior.md](docs/behavior.md)) в окне
 AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; собирается
 отдельно от тестов, потому что тянет весь рантайм движка (~7 мин первая сборка).
+
+**Живой мир для игры** `src/Living.h` ([docs/living.md](docs/living.md)): стриминг регионов,
+дальние стада построением на пути, ближние — агентами, реакция на игрока (бегство, привыкание,
+приручение, охота, нападение хищников), LOD по экранному размеру; около 2,6 тыс. животных вокруг
+игрока на Земле при тике 55 мкс. В сцене пока не рисуется.
 
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
 `src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
@@ -48,7 +58,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 35/35 (вместе с `morph_parity`, `morph_export`, `morph_sheet`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `scene`, `scene_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 
@@ -70,7 +80,9 @@ CTest по умолчанию: 35/35 (вместе с `morph_parity`, `morph_exp
   в сцене: их вектор `morphospace/1` ждёт C++ мешера. Навык предложен в каталог движка как
   `aiverse-genesis-world` ([AIVERSE PR #578](https://github.com/chromealex/AIVERSE/pull/578)).
   Studio-плагин загружен настоящим `aiversemcp` (Linux, Dev mode): `tools/list` и
-  `tools/call` работают; не проверены dylib в живой Studio на macOS и ход модели агента.
+  `tools/call` работают; не проверены dylib в живой Studio на macOS, окно «Планета» в Studio
+  (только headless) и ход модели агента. Плотности `genesis_populate` — эвристика (правило
+  Дамута, покрытие ярусов), не симуляция.
   Оценка времени `budgetMs` откалибрована на одной облачной машине.
 - Биомы (`biomes`) зонально симметричны: нет карты материков и течений; плотности — ёмкость среды, а не
   численности `ecosystem`; в демо-сцене биом пока задаёт только солнце, а не растительность и состав видов.
