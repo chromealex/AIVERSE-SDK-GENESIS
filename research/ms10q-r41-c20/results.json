@@ -1,0 +1,274 @@
+{
+  "control": {
+    "passed": {
+      "ridge": 3,
+      "short": 1,
+      "thin": 6,
+      "wide": 6
+    },
+    "refusals": {
+      "ambiguous mixed leaf": 3,
+      "component mismatch: 3": 2,
+      "component mismatch: 4": 1,
+      "empty or coincident dual vertices": 2
+    },
+    "sha256": "573ae5603320987915421a414d2e85b2ed2a568390ce4857a3ae0c5615332f45",
+    "short": [
+      {
+        "connected": true,
+        "counts": [
+          2,
+          2,
+          2
+        ],
+        "error": 0.08279328026314348,
+        "layers": 1,
+        "leaves": 4608,
+        "min_step": 0.0010156250000000003,
+        "phase": 0.0,
+        "profile": "short",
+        "samples": 6361,
+        "sin": 0.0,
+        "stage": "pass",
+        "widths": [
+          0.014675307515789706,
+          0.0002500000000000002,
+          0.014675307515789706
+        ]
+      },
+      {
+        "layers": 0,
+        "leaves": 4352,
+        "min_step": 0.0010156250000000003,
+        "phase": 0.25,
+        "profile": "short",
+        "samples": 5686,
+        "sin": 0.0,
+        "stage": "extract"
+      },
+      {
+        "layers": 0,
+        "leaves": 4352,
+        "min_step": 0.0010156250000000003,
+        "phase": 0.5,
+        "profile": "short",
+        "samples": 5686,
+        "sin": 0.0,
+        "stage": "extract"
+      },
+      {
+        "counts": [
+          6,
+          2,
+          2
+        ],
+        "leaves": 4608,
+        "min_step": 0.0010125000000000002,
+        "phase": 0.0,
+        "profile": "short",
+        "samples": 6361,
+        "sin": 0.6,
+        "stage": "sections",
+        "widths": [
+          null,
+          0.0001953125000000002,
+          0.014550000000000002
+        ]
+      },
+      {
+        "counts": [
+          6,
+          0,
+          0
+        ],
+        "leaves": 4352,
+        "min_step": 0.0010125000000000002,
+        "phase": 0.25,
+        "profile": "short",
+        "samples": 5686,
+        "sin": 0.6,
+        "stage": "sections",
+        "widths": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "counts": [
+          8,
+          0,
+          0
+        ],
+        "leaves": 4352,
+        "min_step": 0.0010125000000000002,
+        "phase": 0.5,
+        "profile": "short",
+        "samples": 5686,
+        "sin": 0.6,
+        "stage": "sections",
+        "widths": [
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "stages": {
+      "extract": 5,
+      "pass": 16,
+      "sections": 3
+    }
+  },
+  "extract": {
+    "passed": {
+      "ridge": 3,
+      "short": 1,
+      "thin": 6,
+      "wide": 4
+    },
+    "refusals": {
+      "empty or coincident dual vertices": 1,
+      "unresolved interior sign in uniform leaf": 9
+    },
+    "sha256": "43085e9baf4d4cbe3500a7e9301803315f1112e3d1b44138f6966313ce97ed7a",
+    "short": [
+      {
+        "connected": true,
+        "counts": [
+          2,
+          2,
+          2
+        ],
+        "error": 0.08279328026314348,
+        "layers": 1,
+        "leaves": 4608,
+        "min_step": 0.0010156250000000003,
+        "phase": 0.0,
+        "profile": "short",
+        "samples": 24057,
+        "sin": 0.0,
+        "stage": "pass",
+        "widths": [
+          0.014675307515789706,
+          0.0002500000000000002,
+          0.014675307515789706
+        ]
+      },
+      {
+        "layers": 0,
+        "leaves": 4352,
+        "min_step": 0.0010156250000000003,
+        "phase": 0.25,
+        "profile": "short",
+        "samples": 23894,
+        "sin": 0.0,
+        "stage": "extract"
+      },
+      {
+        "layers": 1,
+        "leaves": 4352,
+        "min_step": 0.0010156250000000003,
+        "phase": 0.5,
+        "profile": "short",
+        "samples": 6374,
+        "sin": 0.0,
+        "stage": "extract"
+      },
+      {
+        "leaves": 4608,
+        "min_step": 0.0010125000000000002,
+        "phase": 0.0,
+        "profile": "short",
+        "samples": 8138,
+        "sin": 0.6,
+        "stage": "extract"
+      },
+      {
+        "leaves": 4352,
+        "min_step": 0.0010125000000000002,
+        "phase": 0.25,
+        "profile": "short",
+        "samples": 9565,
+        "sin": 0.6,
+        "stage": "extract"
+      },
+      {
+        "leaves": 4352,
+        "min_step": 0.0010125000000000002,
+        "phase": 0.5,
+        "profile": "short",
+        "samples": 8430,
+        "sin": 0.6,
+        "stage": "extract"
+      }
+    ],
+    "stages": {
+      "extract": 10,
+      "pass": 14
+    }
+  },
+  "overlay": {
+    "passed": {
+      "thin": 6,
+      "wide": 4
+    },
+    "refusals": {
+      "R4 max_leaves exceeded": 12,
+      "unresolved interior sign in uniform leaf": 2
+    },
+    "sha256": "9ddfb8cdef8c3d7cf6817c4ab75b1ff44b813e727f46198065dd7644107c71d1",
+    "short": [
+      {
+        "layers": 4,
+        "phase": 0.0,
+        "profile": "short",
+        "samples": 317454,
+        "sin": 0.0,
+        "stage": "tree"
+      },
+      {
+        "layers": 7,
+        "phase": 0.25,
+        "profile": "short",
+        "samples": 289045,
+        "sin": 0.0,
+        "stage": "tree"
+      },
+      {
+        "layers": 7,
+        "phase": 0.5,
+        "profile": "short",
+        "samples": 288988,
+        "sin": 0.0,
+        "stage": "tree"
+      },
+      {
+        "phase": 0.0,
+        "profile": "short",
+        "samples": 290594,
+        "sin": 0.6,
+        "stage": "tree"
+      },
+      {
+        "phase": 0.25,
+        "profile": "short",
+        "samples": 290871,
+        "sin": 0.6,
+        "stage": "tree"
+      },
+      {
+        "phase": 0.5,
+        "profile": "short",
+        "samples": 291109,
+        "sin": 0.6,
+        "stage": "tree"
+      }
+    ],
+    "stages": {
+      "extract": 2,
+      "pass": 10,
+      "tree": 12
+    }
+  }
+}
