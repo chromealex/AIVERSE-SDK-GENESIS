@@ -562,7 +562,7 @@ public:
             }
         }
         std::printf("terra ground %s, %d tree species, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
-            plants_.species,plants_.grass ? (terra::envFlag("GENESIS_WILD_MEADOW") ? "plan meadow" : "terraweave classic") : "none");
+            plants_.species,plants_.grass ? (plants_.meadow ? "plan meadow" : "terraweave classic") : "none");
     }
 
     void release(gfx::Device& dev) {

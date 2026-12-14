@@ -38,6 +38,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - `genesis_export` tool (#48): species and whole worlds as GLB for Blender, Unity and Unreal, with named bones and materials, origin on the ground, clips and a manifest; plants as static meshes; USD/USDZ with `--usdz` (#56) ([docs/export.md](docs/export.md)).
 - Coats on exported bodies (#58): `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
 - Birds and the player as real meshes: lofted bodies (`src/MorphLoft.h`) and a humanoid figure (`src/MorphHumanoid.h`) (#63).
+- Birds tuck their legs in flight; the player figure gets hands with fingers and a face (#70).
 - Plan: digits fan out on the hand, ring tentacles head outwards (#69).
 - Mesher: limbs leave the detail-check rays through a hip segment along the body normal (#52); shared surface finishing and sibling roots kept apart (#60); parallel dual contouring with caches across rounds, bird wing and tail tips fixed (#64).
 - `genesis_wild` open-world scene: procedural plants from plant plans and real bodies to the horizon (#53), plants and ground through TerraWeave (#61), native arm64 Metal build with a height cache, tree culling and GPU statistics (#50).
@@ -56,6 +57,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - CI on Linux, macOS and Windows with a cross-OS determinism check of the Fixed-mode outputs (`.github/workflows/platforms.yml`, #30).
 
 ### Changed
+- Engine pin raised to AIVERSE `e7d70775` (TerraWeave meadow blades no longer render black, AIVERSE PR 592, #72); `genesis_wild` draws the plan-coloured meadow grass by default (`GENESIS_WILD_MEADOW=0` for the classic grass).
 - Engine pin raised to AIVERSE `ccb34213` (physical sky for other planets, AIVERSE PR 591, #68); `api` reports it as `engine`. The demo scenes now get the planet's radius, scale heights, dust colour and ground albedo in PRISMA's physical sky, and `genesis_scene` turns the sky on by default.
 
 ## 0.1.0 · 2026-12-14
