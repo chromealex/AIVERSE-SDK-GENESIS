@@ -16,6 +16,7 @@ struct AnimClip {
     std::vector<double> times;
     std::vector<std::pair<int, std::vector<Vec3>>> translations;  // bone, keys
     std::vector<std::pair<int, std::vector<Vec4>>> rotations;
+    std::vector<std::pair<int, std::vector<Vec3>>> scales;  // bone, keys (eyes widen and narrow)
 };
 
 namespace glbd {
@@ -298,6 +299,12 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
             std::vector<double> v;
             for (auto& k : keys) v.insert(v.end(), k.begin(), k.end());
             channel(bone, "rotation", w.attribute(v, 4, "VEC4", 5126));
+        }
+        for (auto& [bone, keys] : clip.scales) {
+            require(keys.size() == clip.times.size(), "mismatched key count");
+            std::vector<double> v;
+            for (auto& k : keys) v.insert(v.end(), k.begin(), k.end());
+            channel(bone, "scale", w.attribute(v, 3, "VEC3", 5126));
         }
         require(!channels.empty(), "empty animation");
         anim["channels"] = J(channels);
