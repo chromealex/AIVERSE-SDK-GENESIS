@@ -26,15 +26,20 @@ SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого
 | `biosphere` | одна популяция деревьев в сообществе продуцентов, травоядных, хищников и редуцентов (схема 4) |
 | `fauna` | травоядное от общего предка (схема 5) |
 | `origins`, `physiology` | план тела потребителя, органы и движение (схемы 6, 7) |
-| `world` | одна планета + бриф дизайнера (`seed`, `style`, `creatures` с ролью, числом видов, ногами, «страшностью», размером, `budgetMs`) → набор видов с итоговыми чертами и невыполненными требованиями; рецепты `biosphere` и `fauna` внутри, планы тела и растений (схема 29, [docs/world.md](docs/world.md)) |
+| `world` | одна планета + бриф дизайнера (`seed`, `style`, `creatures` с ролью, числом видов, ногами, «страшностью», размером, `budgetMs`) → набор видов с итоговыми чертами и невыполненными требованиями; рецепты `biosphere` и `fauna` внутри, планы тела и растений, история эволюции (схема 30, [docs/world.md](docs/world.md)) |
 | `ecosystem` | ECS-популяция Core 2.1 без климата и химии, побайтная паритетность режимов ([docs/ecosystem.md](docs/ecosystem.md)) |
 | `morphospace` | ECS-снимок для генератора тела `morphospace/` (Python) |
-| `bodyplan` | пять планов тела планеты (травоядное, хищник, летун, ползун, пловец) из параметров планеты: на Земле олень, волк, птица, насекомое, рыба, на других — свои ([docs/bodyplan.md](docs/bodyplan.md)); `world` (схема 28) и `ecosystem` с `niche` их используют |
+| `bodyplan` | пять планов тела планеты (травоядное, хищник, летун, ползун, пловец) из параметров планеты: на Земле олень, волк, птица, насекомое, рыба, на других — свои ([docs/bodyplan.md](docs/bodyplan.md)); виды рождаются эволюцией от одного морского основателя — мутации, отбор, линии и родословная, на Земле сходятся к тем же пяти ([docs/evolution.md](docs/evolution.md)); `world` (схема 30) и `ecosystem` с `niche` их используют |
 | `plantplan` | четыре яруса растений планеты (деревья, кустарник, почва, водоросли) из её параметров: на Земле лиственные деревья, кусты, трава, ламинария; в жаре и засухе — колонны-суккуленты и розетки, в холоде — хвоя и подушки, цвет листвы от спектра звезды ([docs/plantplan.md](docs/plantplan.md)); `world` (схема 29) и демо-сцена их используют |
 
 Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
 `aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
+`genesis_populate` — заселить карту по описанию, `genesis_form_mesh` — черновой 3D-меш плана,
 [docs/studio.md](docs/studio.md)) и навык [skills/genesis-world](skills/genesis-world/SKILL.md).
+Тот же пакет даёт дизайнеру окно **«Планета»** (`studio/panel/`): ползунки планеты, на каждый шаг
+пересчёт планов животных и растений с подсветкой изменений, 3D-черновик выбранного животного
+(фоновый мешер, кэш по вектору плана) и кнопка «Заселить карту». Проверено headless
+(`tests/studio_panel.mjs`: Chromium + настоящий модуль), в живой Studio — нет.
 
 **Живая демо-сцена** `examples/scene/` ([docs/scene.md](docs/scene.md)): пресет планеты →
 `world` → `ecosystem` → террейн, море, растения из планов планеты, стадо с генами особей, походкой `gait`, хищниками,
@@ -60,7 +65,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 39/39 (включая `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 39/39 (включая `morph_parity`, `morph_export`, `morph_sheet`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
@@ -82,7 +87,9 @@ CTest по умолчанию: 39/39 (включая `morph_parity`, `morph_expo
   в сцене: их вектор `morphospace/1` ждёт C++ мешера. Навык предложен в каталог движка как
   `aiverse-genesis-world` ([AIVERSE PR #578](https://github.com/chromealex/AIVERSE/pull/578)).
   Studio-плагин загружен настоящим `aiversemcp` (Linux, Dev mode): `tools/list` и
-  `tools/call` работают; не проверены dylib в живой Studio на macOS и ход модели агента.
+  `tools/call` работают; не проверены dylib в живой Studio на macOS, окно «Планета» в Studio
+  (только headless) и ход модели агента. Плотности `genesis_populate` — эвристика (правило
+  Дамута, покрытие ярусов), не симуляция.
   Оценка времени `budgetMs` откалибрована на одной облачной машине.
 - Код SDK под лицензией Apache-2.0 (`LICENSE`, `NOTICE`), 30 исходных моделей — CC0.
 

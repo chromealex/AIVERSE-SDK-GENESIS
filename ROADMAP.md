@@ -30,7 +30,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 1. **`world` API.** Seed, planet, species counts in; species with traits, food-web role, count and parent out. Versioned schema in [docs/world.md](docs/world.md). Old methods stay as thin wrappers for one release.
 2. **Ecosystem runtime.** Individuals in ECS (traits sampled from the species, energy, age, position); feeding, movement, `Physiology` costs, reproduction with mutation, death. Population cap and a fixed tick separate from the frame.
-2a. **Body plans from the planet.** [x] Cost model in [docs/bodyplan.md](docs/bodyplan.md): every planet parameter sets the plan of five niches; Earth's numbers give deer, wolf, bird, insect and fish plans. `bodyplan` method, `world` schema 28, planned `ecosystem` populations. Still to do: bake and draw the plans (needs item 3), topology mutations inside the ecosystem.
+2a. **Body plans from the planet.** [x] Cost model in [docs/bodyplan.md](docs/bodyplan.md): every planet parameter sets the plan of five niches; Earth's numbers give deer, wolf, bird, insect and fish plans. `bodyplan` method, `world` schema 28, planned `ecosystem` populations. Species evolve from one sea-dwelling founder by mutation and selection on the same costs ([docs/evolution.md](docs/evolution.md)): lines, niche shifts, extinction, ancestry; Earth converges on the same five plans. Still to do: bake and draw the plans (needs item 3), food-web coupling between niches.
 2b. **Plants from the planet.** [x] Cost model in [docs/plantplan.md](docs/plantplan.md): four vegetation layers (canopy, shrub, ground, aquatic) whose growth forms, sizes and leaf colours follow gravity, wind, aridity, frost, light, spectrum and radiation; Earth's numbers give broadleaf trees, bushes, grass and kelp. `plantplan` method, `world` schema 29, drawn in the demo scene from primitives. Still to do: GLB bake from the plan vector (needs item 5).
 3. **C++ mesher.** Port body surfaces from `fauna_mesh.py`/`morphospace/` to C++; match the offline reference within 1 mm on 30 specimens; build meshes at runtime through the engine's procedural geometry path; 2–3 LODs.
 4. **Skeleton and gait.** [~] C++ skeleton, skin, UV, materials and GLB with gait clips from any Morphospace plan ([docs/morph-runtime.md](docs/morph-runtime.md)); waiting for the Q1 mesher. Skeleton from the body plan, leg count from `Origins`; procedural gait for 2/4/6/8 legs with foot IK and speed from `Movement`; hook into `engine/animation`. Walk and idle first.
@@ -44,6 +44,8 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 ## Stage 2 · Designer control and MCP (≈2 weeks)
 
+- [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
+- [x] Agent populates a world from a text description: skill section + `genesis_populate` (population plan per niche and layer for a map area, saved into the project).
 - Constraints: role, size range, leg count, “not scary”; report when the planet rules them out.
 - Style presets (realistic, cartoon, alien) over the same genes.
 - Lock a species into the project file so regeneration keeps it.

@@ -31,8 +31,8 @@ For a first integration read the [developer guide](guide.md); per-method details
 | Method | Schema | Oldest | Stability | What it returns |
 |---|---|---|---|---|
 | `api` | 1 | 1 | stable | SDK version, licence, engine pin and this table |
-| `world` | 29 | 29 | stable | a planet, its species for a designer brief, body plans and plant plans ([world.md](world.md)) |
-| `bodyplan` | 1 | 1 | stable | five animal body plans derived from the planet ([bodyplan.md](bodyplan.md)) |
+| `world` | 30 | 29 | stable | a planet, its species for a designer brief, body plans and plant plans ([world.md](world.md)) |
+| `bodyplan` | 2 | 1 | stable | five animal body plans derived from the planet ([bodyplan.md](bodyplan.md)) |
 | `plantplan` | 1 | 1 | stable | four plant layers derived from the planet ([plantplan.md](plantplan.md)) |
 | `ecosystem` | `genesis.ecosystem/2` | 2 | stable | an evolving ECS population with per-individual genes ([ecosystem.md](ecosystem.md)) |
 | `gait` | 1 | 1 | stable | procedural walk and idle clips for any legged rig ([gait.md](gait.md)) |
@@ -56,7 +56,7 @@ Add `"schema"` to any request to say which reply layout your code reads:
 
 If the pin is within *oldest*..*schema*, the key is removed and the call is answered exactly as
 without it. Otherwise the call fails with a message naming both versions, for example
-`genesis world: caller pinned schema 27, this SDK 0.1.0 replies with schema 29 (compatible from 29); see docs/api.md`.
+`genesis world: caller pinned schema 27, this SDK 0.1.0 replies with schema 30 (compatible from 29); see docs/api.md`.
 A failed pin is always better than a reply your code silently misreads, so shipped games should pin.
 Tagged schemas accept either the tag (`"morphospace/1"`) or its number (`1`).
 

@@ -2,9 +2,13 @@
 // numbers give other plans, and every trait moves with the parameters, not
 // with a preset name.
 #include "BodyPlan.h"
+#include "Evolution.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
+#include <chrono>
 #include <cstdlib>
+#include <fstream>
+#include <set>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -181,7 +185,7 @@ void plugin() {
     for (auto bad:{R"({"preset":"mars"})",R"({"gravityMilliG":-5})",R"({"niche":"grazer"})","[]"})
         invoke("bodyplan",bad,false);
     const auto world=plugins::json::parseOr(invoke("world",R"({"preset":"superEarth"})").data);
-    CHECK(world["schema"].i64()==29 && world["bodyPlans"].arr.size()==5);
+    CHECK(world["schema"].i64()==30 && world["bodyPlans"].arr.size()==5);
     CHECK(plugins::json::dump(world["bodyPlans"])==plugins::json::dump(plans(R"({"preset":"superEarth"})")));
     const auto& grazer=world["creatures"].arr[1];
     CHECK(grazer["role"].str()=="grazer" && grazer["form"]["legPairs"].i64()==3);
@@ -191,6 +195,77 @@ void plugin() {
             "\",\"creatures\":[{\"role\":\"grazer\",\"legs\":6}]}").data)["design"]["requests"].arr[0]["satisfied"].boolean();
     };
     CHECK(ask("superEarth") && !ask("earth"));
+}
+
+// Body plans arise by mutation and selection from one sea-dwelling founder.
+void evolved() {
+    namespace ev=aiverse::genesis::evolution;
+    bp::Environment earth;
+    // Whatever the history, Earth's numbers end on deer, wolf, bird, insect and fish.
+    for (std::uint64_t seed=0;seed<32;++seed) {
+        const auto h=ev::run(earth,{seed});
+        for (auto n:bp::niches) {
+            const int id=h.species[std::size_t(n)];
+            CHECK(id>0 && h.lines[std::size_t(id)].alive());
+            CHECK(ev::topology(h.lines[std::size_t(id)].form)==ev::topology(bp::design(n,earth).options.front()));
+            // Every species descends from the founder, a soft limbless swimmer.
+            const auto chain=ev::ancestry(h,id);
+            CHECK(chain.front()==0 && chain.size()>=2);
+            CHECK(h.lines[0].niche==bp::Niche::swimmer && h.lines[0].form.cover==bp::Cover::skin);
+            for (std::size_t k=1;k<chain.size();++k)
+                CHECK(h.lines[std::size_t(chain[k])].born>h.lines[std::size_t(chain[k-1])].born);
+        }
+        CHECK(h.colonisations>=4 && h.extinctions>0 && h.mutants>h.lethal);
+    }
+    // Same seed, same history; another seed, another history.
+    CHECK(ev::json(ev::run(earth,{3}))==ev::json(ev::run(earth,{3})));
+    CHECK(ev::json(ev::run(earth,{3}))!=ev::json(ev::run(earth,{4})));
+    // History matters where it can: under a hard flare star the crawler niche
+    // goes to whichever armoured clade got there first. Some seeds keep a
+    // shelled backboned crawler, others grow a winged arthropod.
+    auto flare=earth;
+    flare.radiation_permille=5000;
+    std::set<std::string> crawlers;
+    for (std::uint64_t seed=0;seed<16;++seed) {
+        const auto h=ev::run(flare,{seed});
+        crawlers.insert(ev::topology(h.lines[std::size_t(h.species[std::size_t(bp::Niche::crawler)])].form));
+    }
+    CHECK(crawlers.count("endo/ectotherm/shell/3/0") && crawlers.count("exo/ectotherm/shell/3/2"));
+    // No ocean: life starts on the ground, and the swimmer niche stays empty.
+    auto dry=earth;
+    dry.ocean_permille=0;
+    const auto d=ev::run(dry,{0});
+    CHECK(d.lines[0].niche==bp::Niche::crawler && d.species[std::size_t(bp::Niche::swimmer)]<0);
+    CHECK(!ev::fauna(dry,d)[std::size_t(bp::Niche::swimmer)].viable);
+    // Fast enough to run when a world is made.
+    const auto t0=std::chrono::steady_clock::now();
+    for (int k=0;k<10;++k) (void)ev::run(earth,{std::uint64_t(k)});
+    const auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-t0).count();
+    CHECK(ms<500);
+    // The method reports the line of each plan and the survivors' tree.
+    const auto reply=plugins::json::parseOr(invoke("bodyplan",R"({"preset":"earth","seed":5})").data);
+    CHECK(reply["schema"].i64()==2 && reply["evolution"]["seed"].i64()==5);
+    for (const auto& p:reply["plans"].arr) {
+        CHECK(p["origin"].str()=="evolved" && p["ancestry"].arr.front().i64()==0);
+        CHECK(p["ancestry"].arr.back().i64()==p["line"].i64());
+    }
+    CHECK(!reply["evolution"]["tree"].arr.empty());
+    const auto cheapest=plugins::json::parseOr(invoke("bodyplan",R"({"preset":"earth","evolve":false})").data);
+    CHECK(cheapest["plans"].arr[0]["origin"].str()=="cheapest" && !cheapest.find("evolution"));
+    for (auto bad:{R"({"epochs":3})",R"({"seed":-1})",R"({"evolve":1})"}) invoke("bodyplan",bad,false);
+    // A planned ecosystem population varies its niche's evolved species.
+    const auto eco=plugins::json::parseOr(invoke("ecosystem",R"({"niche":"crawler","windows":64,"radiationPermille":5000})").data);
+    CHECK(eco["evolution"]["evolved"].boolean() && eco["evolution"]["line"].i64()>0);
+    const auto h0=ev::run(flare,{0});
+    CHECK(eco["plan"]["skeleton"].str()==bp::name(h0.lines[std::size_t(h0.species[std::size_t(bp::Niche::crawler)])].form.skeleton));
+}
+
+// Histories for the numeric-mode parity test.
+void histories(const char* path) {
+    std::ofstream out(path);
+    for (const char* r:{R"({"preset":"earth"})",R"({"preset":"redStar","seed":9})",R"({"preset":"superEarth","seed":2})",
+                        R"({"radiationPermille":5000,"seed":1})",R"({"preset":"locked","seed":77})"})
+        out << invoke("bodyplan",r).data << '\n';
 }
 } // namespace
 
@@ -212,6 +287,8 @@ int main(int argc,char** argv) try {
     otherWorlds();
     smooth();
     plugin();
+    evolved();
+    if (argc==2) histories(argv[1]);
     std::cout << "GENESIS body plans OK\n";
 } catch (const std::exception& e) {
     std::cerr << "Failed: " << e.what() << '\n';

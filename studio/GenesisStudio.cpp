@@ -4,7 +4,14 @@
 // calls its `world` method in-process, exactly as a game would.
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
+#include "FormMesh.h"
+#include "Populate.h"
+#include <cstdio>
 #include <exception>
+#include <filesystem>
+#include <fstream>
+#include <list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -17,6 +24,8 @@
 
 using namespace aiverse;
 using plugins::json::Value;
+namespace studio = genesis::studio;
+namespace morph = genesis::morph;
 using Reply = void (*)(void*, int, const char*);
 
 namespace {
@@ -91,7 +100,7 @@ Value enumeration(Value values, std::string description) {
     return v;
 }
 
-Value worldSchema() {
+Value worldSchema(bool population = false) {
     auto properties = Value::object();
     properties.set("preset", enumeration(column(kPresets), "Base planet; individual planet keys override it. Default earth."));
     properties.set("generations", integer(0, 512, "Simulated generations; default 192. More generations: more evolved, slower."));
@@ -123,10 +132,24 @@ Value worldSchema() {
     creatures.set("type", Value::string("array")).set("maxItems", Value::number(8)).set("items", std::move(creature))
              .set("description", Value::string("Optional cast. At most 8 entries and 12 species in total. Omit for the default community."));
     properties.set("creatures", std::move(creatures));
-    auto summary = Value::object();
-    summary.set("type", Value::string("boolean"))
-           .set("description", Value::string("true: drop every creature's large recipe field from the reply. Use it to read results; omit it to get recipes for baking."));
-    properties.set("summary", std::move(summary));
+    if (population) {
+        properties.set("areaM", integer(50, 10000, "Side of the square map area in metres; default 500"));
+        properties.set("maxAgents", integer(1, 5000, "Animals the scene spawns at most; default 400"));
+        properties.set("maxPlants", integer(0, 20000, "Plants the scene spawns at most; default 2000"));
+        auto save = Value::object();
+        save.set("type", Value::string("boolean"))
+            .set("description", Value::string("Write genesis/<name>.population.json into the open project (default true)"));
+        properties.set("save", std::move(save));
+        auto name = Value::object();
+        name.set("type", Value::string("string")).set("pattern", Value::string("^[a-z0-9][a-z0-9-]{0,47}$"))
+            .set("description", Value::string("File name stem for save; default world"));
+        properties.set("name", std::move(name));
+    } else {
+        auto summary = Value::object();
+        summary.set("type", Value::string("boolean"))
+               .set("description", Value::string("true: drop every creature's large recipe field from the reply. Use it to read results; omit it to get recipes for baking."));
+        properties.set("summary", std::move(summary));
+    }
     auto schema = Value::object();
     schema.set("type", Value::string("object")).set("properties", std::move(properties))
           .set("additionalProperties", Value::boolean_(false));
@@ -168,6 +191,39 @@ std::string opList() {
                "levels, planet parameter ranges and request limits. Takes no parameters."))
            .set("schema", std::move(empty));
     list.push(std::move(options));
+
+    auto mesh = Value::object();
+    auto meshProps = Value::object();
+    auto vector = Value::object();
+    vector.set("type", Value::string("object"))
+          .set("description", Value::string("A morphospace/1 vector: bodyPlans[i].vector or creatures[i].form.vector of a genesis_world reply"));
+    meshProps.set("vector", std::move(vector));
+    meshProps.set("seed", integer(0, 4294967295LL, "Plan seed; default 7"));
+    meshProps.set("wait", integer(0, 120000, "Block up to this many ms for the mesh; default 0 (answer pending at once)"));
+    auto meshSchema = Value::object();
+    meshSchema.set("type", Value::string("object")).set("properties", std::move(meshProps))
+              .set("required", strings({"vector"})).set("additionalProperties", Value::boolean_(false));
+    mesh.set("name", Value::string("genesis_form_mesh"))
+        .set("description", Value::string(
+            "GENESIS: draft 3D mesh of one animal body plan (C++ SDF mesher, coarse, 2-9 s, on a background worker). "
+            "The first call queues the job and answers {status:pending}; call again with the same vector to get "
+            "{status:ready, positions (int, divide by scale), faces, faceParts, parts[{id, role, colorPermille}]}. "
+            "Results are cached by vector and seed. Plants have no mesh here. For previews only; GLBs come from the bakers."))
+        .set("schema", std::move(meshSchema));
+    list.push(std::move(mesh));
+
+    auto populate = Value::object();
+    populate.set("name", Value::string("genesis_populate"))
+            .set("description", Value::string(
+                "GENESIS: populate a square map area with the planet's life. Takes the genesis_world request (same keys, "
+                "no summary) plus areaM, maxAgents, maxPlants, save, name. Runs the world and returns genesis.population/1: "
+                "animals per niche (grazer, predator, flyer, crawler, swimmer) and plants per layer (canopy, shrub, ground, "
+                "aquatic) with estimated count, spawn (what to place within the budgets), groupSize and groups "
+                "[{count, centerM [x,z], radiusM}] (water is a band along +X; shoreXM), and world: the summary reply. "
+                "Densities are a designer heuristic (Damuth's rule on plan mass, cover over crown), not a simulation. "
+                "With save (default) writes genesis/<name>.population.json in the project."))
+            .set("schema", worldSchema(true));
+    list.push(std::move(populate));
     return plugins::json::dump(list);
 }
 
@@ -219,7 +275,39 @@ std::string worldOptions() {
 }
 
 // Calls the GENESIS runtime plugin in this module, as a game would.
-plugins::Result callWorld(const std::string& args) {
+plugins::Result callRuntime(const std::string& args);
+
+// Replies by exact request text, most recent first. `world` is deterministic, so a
+// hit is the same reply; the panel moves sliders back and forth and pays once.
+class WorldCache {
+public:
+    static constexpr std::size_t size = 32;
+    plugins::Result get(const std::string& args) {
+        auto it = map_.find(args);
+        if (it != map_.end()) {
+            order_.splice(order_.begin(), order_, it->second.second);
+            ++hits_;
+            return it->second.first;
+        }
+        auto r = callRuntime(args);
+        ++misses_;
+        if (!r.ok) return r;
+        order_.push_front(args);
+        map_[args] = {r, order_.begin()};
+        while (map_.size() > size) { map_.erase(order_.back()); order_.pop_back(); }
+        return r;
+    }
+    long long hits() const { return hits_; }
+    long long misses() const { return misses_; }
+private:
+    std::list<std::string> order_;
+    std::map<std::string, std::pair<plugins::Result, std::list<std::string>::iterator>> map_;
+    long long hits_ = 0, misses_ = 0;
+};
+WorldCache worldCache;
+plugins::Result callWorld(const std::string& args) { return worldCache.get(args); }
+
+plugins::Result callRuntime(const std::string& args) {
     static std::once_flag configured;
     std::call_once(configured, [] { plugins::configureGame(R"({"plugins":{"genesis":{}}})"); });
     // Shared state: a late reply after the timeout must not write into a dead stack frame.
@@ -260,10 +348,101 @@ void world(const char* paramsJson, void* ctx, Reply reply) {
 }
 
 std::mutex calls;  // the runtime bridge and its reply queue are shared by every call
+studio::FormMeshes& formMeshes() {
+    static studio::FormMeshes meshes;
+    return meshes;
+}
+
+long long field(const Value& v, const char* key, long long lo, long long hi, long long fallback) {
+    const auto* x = v.find(key);
+    if (!x) return fallback;
+    if (x->type != Value::Type::Number || x->s.find_first_not_of("-0123456789") != std::string::npos)
+        throw std::invalid_argument(std::string("Expected integer ") + key);
+    const long long n = std::stoll(x->s);
+    if (n < lo || n > hi) throw std::invalid_argument(std::string("Out of range: ") + key);
+    return n;
+}
+
+void formMesh(const char* paramsJson, void* ctx, Reply reply) {
+    Value params;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params) || !params.isObject())
+        return reply(ctx, 1, "Expected a JSON object {vector, seed, wait}");
+    for (const auto& [key, value] : params.obj)
+        if (key != "vector" && key != "seed" && key != "wait") return reply(ctx, 1, ("Unknown parameter: " + key).c_str());
+    const auto* vector = params.find("vector");
+    if (!vector || !vector->isObject()) return reply(ctx, 1, "Expected vector: a morphospace/1 object");
+    studio::FormJob job;
+    job.vector = plugins::json::dump(*vector);
+    job.seed = std::uint32_t(field(params, "seed", 0, 4294967295LL, 7));
+    const int wait = int(field(params, "wait", 0, 120000, 0));
+    morph::parseTraits(job.vector);  // reject a bad vector now, not on the worker
+    std::uint64_t h = 1469598103934665603ull;  // FNV-1a of the canonical vector text
+    for (unsigned char c : job.vector) h = (h ^ c) * 1099511628211ull;
+    char hex[17];
+    std::snprintf(hex, sizeof hex, "%016llx", (unsigned long long)h);
+    job.key = std::to_string(job.seed) + "-" + std::to_string(job.depth) + "-" + hex;
+    const auto answer = formMeshes().request(job, wait);
+    reply(ctx, 0, answer.c_str());
+}
+
+void populate(const char* projectDir, const char* paramsJson, void* ctx, Reply reply) {
+    Value params;
+    std::string error;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params, &error) || !params.isObject())
+        return reply(ctx, 1, ("Expected a JSON object of world parameters" + (error.empty() ? "" : ": " + error)).c_str());
+    studio::PopulateOptions o;
+    o.areaM = field(params, "areaM", 50, 10000, 500);
+    o.maxAgents = field(params, "maxAgents", 1, 5000, 400);
+    o.maxPlants = field(params, "maxPlants", 0, 20000, 2000);
+    o.seed = std::uint64_t(field(params, "seed", 0, 4294967295LL, 0));
+    bool save = true;
+    std::string name = "world";
+    if (const auto* s = params.find("save")) {
+        if (s->type != Value::Type::Bool) return reply(ctx, 1, "Expected save true or false");
+        save = s->b;
+    }
+    if (const auto* n = params.find("name")) {
+        name = n->str();
+        bool ok = !name.empty() && name.size() <= 48 && name[0] != '-';
+        for (char c : name) ok = ok && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-');
+        if (!ok) return reply(ctx, 1, "Expected name of a-z, 0-9 and -, up to 48 characters");
+    }
+    for (auto it = params.obj.begin(); it != params.obj.end();) {
+        const auto& k = it->first;
+        it = k == "areaM" || k == "maxAgents" || k == "maxPlants" || k == "save" || k == "name" ? params.obj.erase(it) : it + 1;
+    }
+    const auto request = plugins::json::dump(params);
+    const auto result = callWorld(request);
+    if (!result.ok) return reply(ctx, 1, result.error.empty() ? "GENESIS world failed" : result.error.c_str());
+    Value world;
+    if (!plugins::json::parse(result.data, world, &error) || !world.isObject())
+        return reply(ctx, 1, ("GENESIS world returned invalid JSON: " + error).c_str());
+    for (auto& [key, value] : world.obj)
+        if (key == "creatures" && value.isArray())
+            for (auto& creature : value.arr)
+                for (auto it = creature.obj.begin(); it != creature.obj.end();)
+                    it = it->first == "recipe" ? creature.obj.erase(it) : it + 1;
+    auto out = studio::populate(world, o);
+    out.set("request", params).set("world", world);
+    if (save) {
+        const std::string dir = projectDir ? projectDir : "";
+        if (dir.empty()) return reply(ctx, 1, "Open a project to save the population (or pass save:false)");
+        namespace fs = std::filesystem;
+        const fs::path folder = fs::path(dir) / "genesis";
+        std::error_code ec;
+        fs::create_directories(folder, ec);
+        const fs::path file = folder / (name + ".population.json");
+        std::ofstream f(file, std::ios::binary);
+        if (!f || !(f << plugins::json::dump(out) << '\n'))
+            return reply(ctx, 1, ("Cannot write genesis/" + name + ".population.json").c_str());
+        out.set("saved", Value::string("genesis/" + name + ".population.json"));
+    }
+    reply(ctx, 0, plugins::json::dump(out).c_str());
+}
 
 }  // namespace
 
-GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* /*projectDir*/, const char* paramsJson,
+GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* projectDir, const char* paramsJson,
                                                  void* ctx, Reply reply) {
     try {
         const std::string name = op ? op : "";
@@ -273,6 +452,11 @@ GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* /*p
             std::lock_guard<std::mutex> lock(calls);
             return world(paramsJson, ctx, reply);
         }
+        if (name == "genesis_populate") {
+            std::lock_guard<std::mutex> lock(calls);
+            return populate(projectDir, paramsJson, ctx, reply);
+        }
+        if (name == "genesis_form_mesh") return formMesh(paramsJson, ctx, reply);
         reply(ctx, 1, ("Unknown GENESIS Studio operation: " + name).c_str());
     } catch (const std::exception& e) {
         reply(ctx, 1, e.what());

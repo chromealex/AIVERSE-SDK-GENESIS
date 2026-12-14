@@ -28,7 +28,8 @@
 namespace aiverse::genesis::game {
 namespace json=plugins::json;
 
-// The `world` reply layout this game was written against. See docs/api.md.
+// The `world` reply layout this game was written against. Newer schemas are accepted when the
+// plugin lists 29 as still compatible (`api` method, Expedition::compatible). See docs/api.md.
 inline constexpr int kWorldSchema=29;
 
 struct Species {
@@ -87,7 +88,7 @@ public:
     // Builds the expedition from a `world` reply. Returns false with a reason if there is nothing to find.
     bool load(const std::string& worldReply,int seed,std::string* why=nullptr) {
         const auto w=json::parseOr(worldReply);
-        if (w["schema"].i64()!=kWorldSchema) { if (why) *why="unexpected world schema"; return false; }
+        if (w["schema"].i64()<kWorldSchema) { if (why) *why="world reply older than schema "+std::to_string(kWorldSchema); return false; }
         world_=World{};
         species_.clear();
         rng_=Rng(std::uint64_t(seed));

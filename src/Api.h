@@ -39,8 +39,8 @@ struct Method {
 // Keep in the order of docs/api.md.
 inline constexpr std::array<Method,15> methods{{
     {"api",1,1,nullptr,Stability::Stable},
-    {"world",29,29,nullptr,Stability::Stable},
-    {"bodyplan",1,1,nullptr,Stability::Stable},
+    {"world",30,29,nullptr,Stability::Stable},
+    {"bodyplan",2,1,nullptr,Stability::Stable},
     {"plantplan",1,1,nullptr,Stability::Stable},
     {"ecosystem",2,2,"genesis.ecosystem/2",Stability::Stable},
     {"gait",1,1,nullptr,Stability::Stable},

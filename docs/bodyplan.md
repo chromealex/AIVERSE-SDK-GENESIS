@@ -6,6 +6,10 @@
 и берёт самый дешёвый для этой планеты. Земные числа делают самыми дешёвыми земные
 формы: оленя, волка, птицу, насекомое и рыбу. Другие числа — другие формы.
 
+Самый дешёвый план — это эталон и модель цен. Сами виды планеты рождаются эволюцией по этим
+ценам: мутации, отбор, линии и родословная — см. [evolution.md](evolution.md). На Земле
+эволюция сходится к тем же пяти планам.
+
 Код: [`src/BodyPlan.h`](../src/BodyPlan.h), только целые числа, поэтому ответ совпадает
 побайтно в обоих числовых режимах. Метод `bodyplan` возвращает пять планов для планеты;
 `world` (схема 28) кладёт их в `bodyPlans` и в `form` каждого животного; `ecosystem` с ключом
@@ -62,10 +66,10 @@
 ## Метод `bodyplan`
 
 Запрос — параметры планеты как у `world` (пресет, затем ключи; широкие диапазоны как у
-`physiology`). Ответ, схема 1:
+`physiology`). Ответ, схема 2 (с эволюцией: `origin`, `line`, `ancestry`, `evolution`, см. [evolution.md](evolution.md)):
 
 ```json
-{"schema":1,"experiment":"bodyplan","preset":"earth","plans":[{"niche":"grazer","viable":true,
+{"schema":2,"experiment":"bodyplan","preset":"earth","plans":[{"niche":"grazer","viable":true,
  "description":"fur quadruped, endotherm, endoskeleton, antlers","skeleton":"endo","thermo":"endotherm",
  "cover":"fur","legPairs":2,"wingPairs":0,"finPairs":0,"eyes":2,"massMg":70000000,"lengthMm":1194,
  "legMm":811,"hornMm":448,"eyePermille":1000,"options":[…],"vector":{"version":"morphospace/1",…}}, …]}

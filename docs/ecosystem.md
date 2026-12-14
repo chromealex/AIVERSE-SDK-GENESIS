@@ -94,7 +94,9 @@
 `radiationPermille`, `magneticPermille`, `oceanPermille`, `rainMm`, `carbonDioxidePpm`, `locked`)
 делают вид планом тела этой ниши на этой планете ([bodyplan.md](bodyplan.md)): основатели
 стартуют у плана, гены тела под стабилизирующим отбором вокруг 128, `form.vector` — план,
-изменённый генами. В ответе есть `plan` и `config.niche`. Параметры планеты без `niche`
+изменённый генами. Вид — доминирующая линия ниши после [эволюции планов тела](evolution.md)
+(`evolutionSeed`, по умолчанию 0; `"evolve":false` — дешёвый план). В ответе есть `plan`,
+`config.niche` и `evolution` (`evolved`, `seed`, `line`, `ancestry`). Параметры планеты без `niche`
 отклоняются. Без `niche` поведение прежнее.
 
 ## Ограничения
