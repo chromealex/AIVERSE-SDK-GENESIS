@@ -16,11 +16,49 @@ the exact crossing-graph mesher in `morphospace/mesh.py` / `junctions.py`.
 | `MorphMesher.h` | adaptive octree, 2:1 balance, dual contouring on minimal edges, defect-driven refinement | done, closed manifold |
 | `MorphRemesh.h` | collapse, flips, tangential relaxation with projection | partial: edge split is unstable |
 | `MorphTopology.h` | manifold, orientation and fan checks | done |
+| `MorphSurface.h` | export surface (labelled triangles), float32 weld, angle normals, `pyHypot` | done |
+| `MorphRig.h` | skeleton from the plan, skin by face part labels (`rig.py`) | done, GLB byte-identical |
+| `MorphUv.h` | signed box charts, seam copies, tangents (`uv.py`) | done, byte-identical |
+| `MorphTextures.h`, `MorphMaterials.h` | SHAKE256 tile maps, PNG, PBR per resolved cover (`textures.py`, `materials.py`) | done, byte-identical |
+| `MorphGlb.h` | GLB writer (`glb.py`) plus optional animation clips | done, byte-identical without clips |
+| `MorphGait.h` | walking legs of the skeleton -> `gait::solve` -> Walk, WalkRootMotion, Idle clips | done |
 
 CLI: `morph plan|digest|raw <vector.json> <seed>` (`examples/Morph.cpp`).
 Parity: `tests/morph_parity.py <morph>` compares the plan for 14 references at
 4 seeds and random vectors (CTest `morph_parity`). Build flag
 `-ffp-contract=off` is required for bitwise parity (FMA on arm64).
+
+## Export: skeleton, skin, UV, materials, GLB
+
+Input is any labelled triangle mesh: positions, faces, a plan part per face
+(`makeSurface`). Then `unwrap` (UV), `bindSkin`, `buildMaterials`, `writeGlb`.
+`morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]`
+reads `{"positions","faces","owners","colors"?}` or, with `-`, runs the C++ mesher
+and labels each face by the nearest part (stopgap until the mesher labels parts
+and join loops itself). `MORPH_DUMP=path` saves that mesh.
+
+Parity (`tests/morph_export.py`, CTest `morph_export`): the 14 references, seeds 42
+and 7, meshed by the per-part sweeps of `mesh.py`, give GLBs byte-identical to
+`uv.build` -> `rig.build` -> `materials.build` -> `glb.export` (fern: 50 MB). The
+C++ mesher surface of medusa is identical too (`--mesher`). Python `math.hypot` is
+ported (`pyHypot`), the sRGB table of `textures.py` is embedded.
+
+Gait: frames differ (Morphospace +Z forward, +X left; gait +X forward, +Z right),
+`gait = (z, y, -x)` is a rotation, so keys convert exactly. Walking legs are
+downward limbs whose tip is within 35 % of hip height of the lowest tip; a single
+end digit (foot) extends the chain; chains over 7 joints keep 7 evenly spaced
+joints and the rest stay at rest. Clips are LINEAR samplers on joint nodes.
+Walkers (quadruped, hexapod, arthropod with 10 legs, biped) pass `gltf_check.py`,
+a forward-kinematics floor check, and the Khronos glTF Validator with 0 errors and
+0 warnings (`GLTF_VALIDATOR_DIR`). Earth `bodyplan` grazer, predator and crawler
+via the C++ mesher: export 80–180 ms after meshing, validator clean, no stance slip
+in `examples/gait_preview.py`. The GLB keeps the Morphospace frame (faces +Z);
+the deer of the scene faces +X.
+
+Not done: Q1 `bind()` record (`joins`, needs join loops from the mesher); parts
+the mesher hides (sensors inside the head) get no faces and no material, Q1 would
+reject that; numeric modes 0/1 do not apply (export is plain double/float32, the
+plan parity build flag `-ffp-contract=off` applies to it too).
 
 ## Measured (Linux, 4 cores, arthropod seed 42)
 
@@ -72,7 +110,6 @@ still start at the parent axis.
 - Fix edge split in `MorphRemesh.h` (cascades on graded DC fans) to reach the
   equilateral budget, then 0 edges over 30° on animals.
 - Part labels on faces, one connected patch per part, join loops per child.
-- Port `rig.py`, `uv.py`, `materials.py`, `textures.py`, `glb.py`; run the Q1
-  validators on C++ output for all 28 cases.
+- Run the Q1 validators on C++ output for all 28 cases (export is ported, see above).
 - Speed: OpenMP for probes, cache segment candidates per octree cell.
 - Decide items 1–3 above with the owner before claiming Q1.

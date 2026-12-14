@@ -45,7 +45,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 24/24 в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `scene`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 26/26 (плюс `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `scene`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 
@@ -55,7 +55,10 @@ CTest по умолчанию: 24/24 в режимах 0 и 1 (`plugin`, `ecosys
   `-DGENESIS_MORPH_ACCEPTANCE=ON`: `q1_references` 2 из 28, `morphospace_0/1`
   падают на `arthropod` (`unmatched crossing incidence`). Причины: швы трубчатого
   CSG-мешера и крепления конечностей на лучах проверки сечений. Идёт порт мешера
-  на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md).
+  на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md) и
+  [docs/morph-runtime.md](docs/morph-runtime.md). Скелет, скин, UV, материалы и
+  GLB уже в C++ (`src/Morph{Rig,Uv,Materials,Textures,Glb,Gait}.h`, CLI `morph export`):
+  GLB побайтно совпадает с Python, ходячие получают клипы `gait`, тест `morph_export`.
 - Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
   закрыт прокси, поэтому GLB деревьев там не запекаются.
 - Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.

@@ -1,5 +1,7 @@
 // Morphospace runtime CLI: `morph plan <vector.json> <seed>` prints the canonical plan.
 #include "MorphRemesh.h"
+#include "MorphGait.h"
+#include "MorphUv.h"
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -12,6 +14,99 @@ static std::string slurp(const char* path) {
     s << f.rdbuf();
     return s.str();
 }
+// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]`
+// mesh.json: {"positions":[[x,y,z]...], "faces":[[a,b,c]...], "owners":[part...], "colors"?:[[r,g,b,a]...]}
+// ("-" runs the C++ mesher and labels each face by the nearest part).
+static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
+    Json doc;
+    std::string error;
+    require(aiverse::plugins::json::parse(text, doc, &error), "mesh JSON");
+    Mesh mesh;
+    for (auto& p : doc["positions"].arr) mesh.positions.push_back({p.arr.at(0).num(), p.arr.at(1).num(), p.arr.at(2).num()});
+    for (auto& f : doc["faces"].arr) mesh.faces.push_back({(int)f.arr.at(0).i64(), (int)f.arr.at(1).i64(), (int)f.arr.at(2).i64()});
+    for (auto& o : doc["owners"].arr) mesh.owners.push_back((int)o.i64());
+    if (auto* c = doc.find("colors"))
+        for (auto& x : c->arr) colors->push_back({x.arr.at(0).num(), x.arr.at(1).num(), x.arr.at(2).num(), x.arr.at(3).num()});
+    return mesh;
+}
+
+static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv) {
+    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]");
+    bool walk = false;
+    double gravity = 1;
+    for (int i = 6; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--gait") walk = true;
+        else if (a == "--gravity" && i + 1 < argc) gravity = std::stod(argv[++i]);
+        else fail("unknown option " + a);
+    }
+    auto t0 = std::chrono::steady_clock::now();
+    std::vector<Vec4> colors;
+    Mesh mesh;
+    if (std::string(argv[4]) == "-") {
+        Body body(plan);
+        MeshOptions mo;
+        if (auto* r = std::getenv("MORPH_RES")) mo.resolution = std::stod(r);
+        Mesher mesher(body, mo);
+        mesh = Remesher(body, mesher.run()).run();
+        mesh.owners.clear();
+        for (auto& f : mesh.faces) {
+            auto c = scale(add(add(mesh.positions[f[0]], mesh.positions[f[1]]), mesh.positions[f[2]]), 1./3);
+            mesh.owners.push_back(body.probe(c, 0).owner);
+        }
+        if (auto* dump = std::getenv("MORPH_DUMP")) {
+            std::ofstream out(dump);
+            out << "{\"positions\":[";
+            for (size_t i = 0; i < mesh.positions.size(); ++i) {
+                auto& p = mesh.positions[i];
+                out << (i ? "," : "") << "[" << pyFloat(p[0]) << "," << pyFloat(p[1]) << "," << pyFloat(p[2]) << "]";
+            }
+            out << "],\"faces\":[";
+            for (size_t i = 0; i < mesh.faces.size(); ++i)
+                out << (i ? "," : "") << "[" << mesh.faces[i][0] << "," << mesh.faces[i][1] << "," << mesh.faces[i][2] << "]";
+            out << "],\"owners\":[";
+            for (size_t i = 0; i < mesh.owners.size(); ++i) out << (i ? "," : "") << mesh.owners[i];
+            out << "]}\n";
+        }
+    } else mesh = readMesh(slurp(argv[4]), &colors);
+    auto t1 = std::chrono::steady_clock::now();
+    {
+        std::vector<char> used(plan.parts.size(), 0);
+        for (int o : mesh.owners) used.at(o) = 1;
+        std::string hidden;
+        for (size_t i = 0; i < used.size(); ++i)
+            if (!used[i]) hidden += " " + plan.parts[i].id;
+        if (!hidden.empty()) std::cerr << "parts without faces (not Q1):" << hidden << "\n";
+    }
+    Surface surface = makeSurface(plan, mesh.positions, mesh.faces, mesh.owners);
+    if (!colors.empty()) {
+        require(colors.size() == surface.positions.size(), "color count");
+        surface.colors = colors;
+    }
+    surface = unwrap(surface);
+    Skin skin = bindSkin(plan, surface);
+    Materials pbr = buildMaterials(plan, surface, seed);
+    std::vector<AnimClip> clips;
+    if (walk) {
+        auto binding = bindGait(plan, skin);
+        require(binding.has_value(), "no walking legs in this plan");
+        aiverse::genesis::gait::Options opt;
+        opt.gravity = gravity;
+        auto result = aiverse::genesis::gait::solve(binding->rig, opt);
+        for (auto& c : result.clips) clips.push_back(toAnim(c, *binding));
+        std::cerr << "gait " << result.pattern << " legs " << binding->rig.legs.size() << " speed " << result.speed
+                  << " m/s cycle " << result.cycle << " s unreachable " << result.checks.unreachable << "\n";
+    }
+    std::string glb = writeGlb(surface, skin, pbr, clips);
+    auto t2 = std::chrono::steady_clock::now();
+    std::ofstream(argv[5], std::ios::binary) << glb;
+    auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+    std::cerr << "export vertices " << surface.positions.size() << " faces " << surface.faces() << " bones "
+              << skin.bones.size() << " materials " << pbr.materials.size() << " bytes " << glb.size()
+              << " mesh ms " << ms(t0, t1) << " export ms " << ms(t1, t2) << "\n";
+    return 0;
+}
+
 int main(int argc, char** argv) try {
     if (argc < 4) {
         std::cerr << "usage: morph plan|digest <vector.json> <seed>\n";
@@ -87,6 +182,14 @@ int main(int argc, char** argv) try {
             mesh = rm.run();
         }
         auto t1 = std::chrono::steady_clock::now();
+    {
+        std::vector<char> used(plan.parts.size(), 0);
+        for (int o : mesh.owners) used.at(o) = 1;
+        std::string hidden;
+        for (size_t i = 0; i < used.size(); ++i)
+            if (!used[i]) hidden += " " + plan.parts[i].id;
+        if (!hidden.empty()) std::cerr << "parts without faces (not Q1):" << hidden << "\n";
+    }
         std::cerr << "vertices " << mesh.positions.size() << " faces " << mesh.faces.size() << " nodes "
                   << mesher.nodes.size() << " ms " << std::chrono::duration<double, std::milli>(t1 - t0).count() << "\n";
         if (std::getenv("MORPH_ANALYZE")) {
@@ -142,6 +245,7 @@ int main(int argc, char** argv) try {
         }
         std::cout << "]}\n";
     }
+    else if (cmd == "export") return exportGlb(plan, seed, argc, argv);
     else return 2;
     return 0;
 } catch (const std::exception& e) {
