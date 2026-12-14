@@ -4,6 +4,7 @@
 // millimetre is caught at the next digest exchange, and a fresh process catches up by replay.
 // Writes the reference world's digest trace (argv[1]) for the cross-platform comparison.
 #include "Sync.h"
+#include "DetMath.h"
 #include "Wild.h"
 #include "engine/platform/Plugins.h"
 #include <cmath>
@@ -61,7 +62,7 @@ struct Script {
         self=peer;
         const float turn=peer*2.1f;
         for (int r=peer*60;r<400+int(peer)*60;r+=4) for (int a=0;a<16;++a) {
-            const float x=r*std::cos(a*.39f+turn), z=r*std::sin(a*.39f+turn);
+            const float x=r*dmath::cos(a*.39f+turn), z=r*dmath::sin(a*.39f+turn);
             if (w.height(x,z)>w.sea()+1) { p.x=x; p.z=z; p.y=w.height(x,z); return; }
         }
     }
@@ -77,11 +78,11 @@ struct Script {
         float best=1e9f, tx=p.x, tz=p.z;
         for (auto& a:w.agents()) {
             if (w.species()[a.species].niche!=bodyplan::Niche::grazer) continue;
-            const float d=std::hypot(a.x-p.x,a.z-p.z);
+            const float d=dmath::hypot(a.x-p.x,a.z-p.z);
             if (d<best) { best=d; tx=a.x; tz=a.z; }
         }
         const float speed=best<6 ? .4f : 1.3f;
-        const float dx=tx-p.x, dz=tz-p.z, d=std::hypot(dx,dz);
+        const float dx=tx-p.x, dz=tz-p.z, d=dmath::hypot(dx,dz);
         if (d>1.5f) { p.vx=dx/d*speed; p.vz=dz/d*speed; } else p.vx=p.vz=0;
         p.x+=p.vx*living::World::kDt; p.z+=p.vz*living::World::kDt;
         p.y=w.height(p.x,p.z);
@@ -229,7 +230,7 @@ int main(int argc,char** argv) {
         std::printf("  events: %d fed, %d fled, %d other\n",fed,fled,rest);
         CHECK(fled+rest>0);   // animals reacted to the players
         CHECK(reference->players()==3 && !reference->player(2).active);
-        CHECK(std::hypot(reference->player(1).x-reference->player(0).x,reference->player(1).z-reference->player(0).z)>50);
+        CHECK(dmath::hypot(reference->player(1).x-reference->player(0).x,reference->player(1).z-reference->player(0).z)>50);
         // The session actually did something: the player moved and fed or struck animals.
         CHECK(reference->player().x!=0 || reference->player().z!=0);
         // A fresh process catches up from the input log alone.

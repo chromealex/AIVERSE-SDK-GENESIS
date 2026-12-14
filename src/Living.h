@@ -43,6 +43,7 @@
 #include "Memory.h"
 #include "Social.h"
 #include "LivingCrowd.h"
+#include "DetMath.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -56,6 +57,7 @@
 #include <vector>
 
 namespace aiverse::genesis::living {
+namespace dmath=aiverse::genesis::dmath;   // libm-free math: the state is the same on every OS (Sync.h)
 using I=std::int64_t;
 using bodyplan::Niche;
 
@@ -401,7 +403,7 @@ public:
         out.clear();
         px_.clear();
         stats_.lod={};
-        const float focal=v.heightPx*.5f/std::tan(v.fovY*.5f);
+        const float focal=v.heightPx*.5f/dmath::tan(v.fovY*.5f);
         auto push=[&](Instance in,float h) {
             const float dx=in.x-v.x, dy=in.y-v.y, dz=in.z-v.z;
             const float d=std::sqrt(dx*dx+dy*dy+dz*dz)+1e-3f;
@@ -429,7 +431,7 @@ public:
             const auto& b=s.behave;
             const float spread=std::max(float(b.spacingMm)*.001f,float(s.lengthMm)*.0012f)*std::sqrt(float(h.size)+.5f)*1.1f+1.f;
             const float cy=placeY(h.species,cx,cz,h.altitude);
-            const float dc=std::max(std::hypot(cx-v.x,cz-v.z)-spread,.1f);
+            const float dc=std::max(dmath::hypot(cx-v.x,cz-v.z)-spread,.1f);
             if (hM*1.4f*focal/dc<v.lodPx[3]) continue;
             if (v.viewProj && !inFrustum(v.viewProj,cx,cy,cz,spread+hM)) continue;
             const Frame f{cx,cz,pathHeading(h,time()),pathSpeed(h,time())};
@@ -665,7 +667,7 @@ private:
         int best=-1; float bd=reach;
         for (int a:companions_) {
             const auto& g=agents_[a];
-            const float d=std::hypot(g.x-players_[0].x,g.z-players_[0].z);
+            const float d=dmath::hypot(g.x-players_[0].x,g.z-players_[0].z);
             if (d<bd) { bd=d; best=a; }
         }
         return best;
@@ -802,7 +804,7 @@ private:
     }
     float fearOf(const Herd& h,double t) const {
         if (h.fear<=0) return 0;
-        return h.fear*std::exp(-float(t-h.fearAt)/spanS(h.species));
+        return h.fear*dmath::exp(-float(t-h.fearAt)/spanS(h.species));
     }
     // A fright the herd lives through: the group takes on its learning share (a lone animal all).
     void frighten(Herd& h,I amountPermille) {
@@ -834,9 +836,9 @@ private:
             if (it==marks_.end()) continue;
             for (const auto& m:it->second) {
                 if (m.predator!=predator || m.at>t) continue;
-                const float d=std::hypot(m.x-x,m.z-z);
+                const float d=dmath::hypot(m.x-x,m.z-z);
                 if (d>=kMarkCell) continue;
-                sum+=m.amount*std::exp(-float(t-m.at)/span)*(1.f-d/kMarkCell);
+                sum+=m.amount*dmath::exp(-float(t-m.at)/span)*(1.f-d/kMarkCell);
             }
         }
         return sum*float(s.memory.avoidPermille)*.001f;
@@ -848,7 +850,7 @@ private:
         const float e=6;
         ax=dangerAt(species,x-e,z,time())-dangerAt(species,x+e,z,time());
         az=dangerAt(species,x,z-e,time())-dangerAt(species,x,z+e,time());
-        const float l=std::hypot(ax,az);
+        const float l=dmath::hypot(ax,az);
         if (l<1e-4f) { ax=1; az=0; } else { ax/=l; az/=l; }
         return true;
     }
@@ -868,7 +870,7 @@ private:
         const float r=h.wanderM+kMarkCell;
         float bx=0, bz=0;
         for (int k=0;k<8;++k) {
-            const float a=float(k)*.785398f, sx=r*std::cos(a), sz=r*std::sin(a);
+            const float a=float(k)*.785398f, sx=r*dmath::cos(a), sz=r*dmath::sin(a);
             if (!habitat(sp_[h.species].niche,h.homeX+sx,h.homeZ+sz)) continue;
             const float d=rangeDanger(h,h.homeX+sx,h.homeZ+sz);
             if (d<best-.02f) { best=d; bx=sx; bz=sz; }
@@ -886,7 +888,7 @@ private:
     // Distance from a point to the nearest player (spectators too: they keep the world loaded).
     float nearestPlayerM(float x,float z) const {
         float d=1e30f;
-        for (const auto& pl:players_) d=std::min(d,std::hypot(x-pl.x,z-pl.z));
+        for (const auto& pl:players_) d=std::min(d,dmath::hypot(x-pl.x,z-pl.z));
         return d;
     }
 
@@ -1044,18 +1046,18 @@ private:
 
     // ------------------------------------------------ warm herds: a point on a path
     void pathAt(const Herd& h,double t,float& x,float& z) const {
-        x=h.homeX+h.offX+h.wanderM*std::sin(float(std::fmod(h.fa*t,6283.1853))+h.pa);
-        z=h.homeZ+h.offZ+h.wanderM*std::sin(float(std::fmod(h.fb*t,6283.1853))+h.pb);
+        x=h.homeX+h.offX+h.wanderM*dmath::sin(float(std::fmod(h.fa*t,6283.1853))+h.pa);
+        z=h.homeZ+h.offZ+h.wanderM*dmath::sin(float(std::fmod(h.fb*t,6283.1853))+h.pb);
     }
     float pathHeading(const Herd& h,double t) const {
-        const float dx=h.wanderM*h.fa*std::cos(float(std::fmod(h.fa*t,6283.1853))+h.pa);
-        const float dz=h.wanderM*h.fb*std::cos(float(std::fmod(h.fb*t,6283.1853))+h.pb);
-        return std::atan2(dz,dx);
+        const float dx=h.wanderM*h.fa*dmath::cos(float(std::fmod(h.fa*t,6283.1853))+h.pa);
+        const float dz=h.wanderM*h.fb*dmath::cos(float(std::fmod(h.fb*t,6283.1853))+h.pb);
+        return dmath::atan2(dz,dx);
     }
     float pathSpeed(const Herd& h,double t) const {
-        const float dx=h.wanderM*h.fa*std::cos(float(std::fmod(h.fa*t,6283.1853))+h.pa);
-        const float dz=h.wanderM*h.fb*std::cos(float(std::fmod(h.fb*t,6283.1853))+h.pb);
-        return std::hypot(dx,dz);
+        const float dx=h.wanderM*h.fa*dmath::cos(float(std::fmod(h.fa*t,6283.1853))+h.pa);
+        const float dz=h.wanderM*h.fb*dmath::cos(float(std::fmod(h.fb*t,6283.1853))+h.pb);
+        return dmath::hypot(dx,dz);
     }
     // Formation slot of member m: a sunflower spiral at the species' spacing, behind the leader.
     void slot(const Herd& h,int m,float& ox,float& oz) const {
@@ -1063,7 +1065,7 @@ private:
         const float spacing=std::max(float(s.behave.spacingMm)*.001f,float(s.lengthMm)*.0012f);
         const float r=spacing*std::sqrt(float(m)+.5f)*1.1f;
         const float a=float(m)*2.39996323f+detail::unit(detail::mix(h.id+std::uint64_t(m)))*.6f;
-        ox=r*std::cos(a); oz=r*std::sin(a);
+        ox=r*dmath::cos(a); oz=r*dmath::sin(a);
     }
     float memberScale(const Herd& h,int m) const { return who(h,m,time()).scale; }
     float placeY(int species,float x,float z,float altitude) const {
@@ -1084,7 +1086,7 @@ private:
             const auto& s=sp_[h.species];
             const float near=std::max(float(s.behave.spacingMm)*.001f,float(s.lengthMm)*.0012f)*(w.atHeel ? .45f : .8f);
             const float a=6.283f*detail::unit(detail::mix(h.id*13+std::uint64_t(m)));
-            ox+=near*std::cos(a); oz+=near*std::sin(a);
+            ox+=near*dmath::cos(a); oz+=near*dmath::sin(a);
         } else slot(h,m,ox,oz);
         const float yaw=f ? f->yaw : pathHeading(h,t);
         Instance in;
@@ -1092,7 +1094,7 @@ private:
         in.species=std::uint16_t(h.species);
         in.line=std::uint16_t(h.line);
         in.x=cx+ox; in.z=cz+oz;
-        in.yaw=yaw+.2f*std::sin(float(m)*1.7f);
+        in.yaw=yaw+.2f*dmath::sin(float(m)*1.7f);
         in.scale=w.scale;
         in.male=w.male; in.young=w.young;
         in.speed=f ? f->speed : pathSpeed(h,t);
@@ -1102,9 +1104,9 @@ private:
             // Roaming member: its own offset and velocity on top of the path point's.
             const auto& st=h.roam[std::size_t(m)];
             in.x=cx+float(st.px)*.001f; in.z=cz+float(st.pz)*.001f;
-            const float vx=std::cos(yaw)*in.speed+float(st.vx)*.001f, vz=std::sin(yaw)*in.speed+float(st.vz)*.001f;
-            in.speed=std::hypot(vx,vz);
-            if (in.speed>.15f) in.yaw=std::atan2(vz,vx);
+            const float vx=dmath::cos(yaw)*in.speed+float(st.vx)*.001f, vz=dmath::sin(yaw)*in.speed+float(st.vz)*.001f;
+            in.speed=dmath::hypot(vx,vz);
+            if (in.speed>.15f) in.yaw=dmath::atan2(vz,vx);
             in.phase=h.roamPhase[std::size_t(m)];
         }
         in.y=placeY(h.species,in.x,in.z,h.altitude);
@@ -1262,11 +1264,11 @@ private:
     // ------------------------------------------------ player commands
     int nearestAgent(const Player& pl,float reach,bool front) const {
         int best=-1; float bd=reach;
-        const float fx=pl.vx, fz=pl.vz, fl=std::hypot(fx,fz);
+        const float fx=pl.vx, fz=pl.vz, fl=dmath::hypot(fx,fz);
         for (int i=0;i<int(agents_.size());++i) {
             const auto& g=agents_[i];
             if (!g.live || g.act==Act::dead) continue;
-            const float dx=g.x-pl.x, dz=g.z-pl.z, d=std::hypot(dx,dz);
+            const float dx=g.x-pl.x, dz=g.z-pl.z, d=dmath::hypot(dx,dz);
             if (d>=bd) continue;
             if (front && fl>.1f && (dx*fx+dz*fz)<0) continue;
             bd=d; best=i;
@@ -1352,12 +1354,12 @@ private:
         for (std::size_t i=0;i<companions_.size();++i) {
             auto& ga=agents_[companions_[i]];
             const auto* ma=stock_.find(ga.kept);
-            if (!ma || ga.cooldown>0 || std::hypot(ga.x-players_[0].x,ga.z-players_[0].z)>r) continue;
+            if (!ma || ga.cooldown>0 || dmath::hypot(ga.x-players_[0].x,ga.z-players_[0].z)>r) continue;
             for (std::size_t j=i+1;j<companions_.size();++j) {
                 auto& gb=agents_[companions_[j]];
                 const auto* mb=stock_.find(gb.kept);
                 if (!mb || gb.cooldown>0 || mb->species!=ma->species || mb->female==ma->female) continue;
-                if (std::hypot(gb.x-players_[0].x,gb.z-players_[0].z)>r) continue;
+                if (dmath::hypot(gb.x-players_[0].x,gb.z-players_[0].z)>r) continue;
                 const auto child=stock_.breed(*ma,*mb);
                 const Agent& mother=ma->female ? ga : gb;
                 const float mx=mother.x, mz=mother.z, heading=mother.heading;
@@ -1449,10 +1451,10 @@ private:
         for (auto& h:herds_) {
             if (!h.loaded || h.tier!=Tier::warm || h.roam.empty() || h.alarmTick>=0) continue;
             float cx,cz; pathAt(h,t,cx,cz);
-            if (std::hypot(cx-x,cz-z)>cfg_.alarmM) continue;
+            if (dmath::hypot(cx-x,cz-z)>cfg_.alarmM) continue;
             const auto& s=sp_[h.species];
             float dx=cx-tx, dz=cz-tz;
-            const float dl=std::hypot(dx,dz);
+            const float dl=dmath::hypot(dx,dz);
             if (dl<1e-3f) { dx=1; dz=0; } else { dx/=dl; dz/=dl; }
             const float run=std::max(float(s.behave.sprintMmS)*.001f,.5f)*.8f;
             h.alarmTick=tick_; h.alarmVx=dx*run; h.alarmVz=dz*run;
@@ -1515,9 +1517,9 @@ private:
             for (int m=0;m<h.size;++m) {
                 const auto& st=next_[std::size_t(ch.base+m)];
                 h.roam[std::size_t(m)]=st;
-                const float vx=std::cos(yaw)*spd+float(st.vx)*.001f, vz=std::sin(yaw)*spd+float(st.vz)*.001f;
+                const float vx=dmath::cos(yaw)*spd+float(st.vx)*.001f, vz=dmath::sin(yaw)*spd+float(st.vz)*.001f;
                 auto& ph=h.roamPhase[std::size_t(m)];
-                ph=std::fmod(ph+std::hypot(vx,vz)*kDt/stride,1.f);
+                ph=std::fmod(ph+dmath::hypot(vx,vz)*kDt/stride,1.f);
             }
         }
         stats_.crowdHerds=I(rows_.size());
@@ -1532,7 +1534,7 @@ private:
         // Stance of every player: still, walking, running; crouching halves how alarming one is.
         std::vector<float> speeds, threats;
         for (const auto& pl:players_) {
-            const float v=std::hypot(pl.vx,pl.vz);
+            const float v=dmath::hypot(pl.vx,pl.vz);
             float k=v<.3f ? .7f : v<2.5f ? 1.f : 1.6f;
             if (pl.crouch) k*=.55f;
             if (!pl.active || pl.health<=0) k=0;
@@ -1606,13 +1608,13 @@ private:
                     float best=1e30f;
                     for (std::size_t k=0;k<players_.size();++k) {
                         if (threats[k]<=0) continue;
-                        const float d=std::hypot(g.x-players_[k].x,g.z-players_[k].z);
+                        const float d=dmath::hypot(g.x-players_[k].x,g.z-players_[k].z);
                         if (d<best) { best=d; pk=k; }
                     }
                 }
                 Player& P=players_[pk];
                 const float pv=speeds[pk], threat=threats[pk];
-                const float pdx=g.x-P.x, pdz=g.z-P.z, pd=std::hypot(pdx,pdz)+1e-3f;
+                const float pdx=g.x-P.x, pdz=g.z-P.z, pd=dmath::hypot(pdx,pdz)+1e-3f;
                 // Trust shortens the flight distance: a habituated animal lets the player close.
                 const float trustK=r.tameTrust>0 ? std::clamp(g.trust/float(r.tameTrust),0.f,1.f) : 0.f;
                 // Fear of the player and a remembered dangerous place widen both distances.
@@ -1633,7 +1635,7 @@ private:
                     // Prey: predators in sight panic the herd; a mother runs at one after her young.
                     for (int p:hunters) {
                         const auto& q=agents_[p];
-                        const float d=std::hypot(q.x-g.x,q.z-g.z);
+                        const float d=dmath::hypot(q.x-g.x,q.z-g.z);
                         if (!g.young && so.defendMassMg>0 && q.target>=0 && g.act!=Act::charge) {
                             const auto& y=agents_[q.target];
                             const I guard=so.defendMassMg*(g.male ? so.malePermille : 1000)/1000;
@@ -1662,7 +1664,7 @@ private:
                         if (c<0 && top>=0 && top!=ai) {
                             const auto& T=agents_[top];
                             const float tk=r.tameTrust>0 ? std::clamp(T.trust/float(r.tameTrust),0.f,1.f) : 0.f;
-                            if (T.act!=Act::flee && std::hypot(T.x-P.x,T.z-P.z)<alert && charger(h,T,top,top,rut,tk)) c=top;
+                            if (T.act!=Act::flee && dmath::hypot(T.x-P.x,T.z-P.z)<alert && charger(h,T,top,top,rut,tk)) c=top;
                         }
                         if (c>=0) {
                             auto& C=agents_[c];
@@ -1700,7 +1702,7 @@ private:
                         Agent* q=g.foe>=0 && g.foe<int(agents_.size()) ? &agents_[g.foe] : nullptr;
                         if (!q || !q->live || q->act==Act::dead || q->act==Act::flee || q->target<0 || g.actT<=0) { g.act=Act::alert; g.timer=3.f; }
                         else {
-                            const float dx=q->x-g.x, dz=q->z-g.z, d=std::hypot(dx,dz)+1e-3f;
+                            const float dx=q->x-g.x, dz=q->z-g.z, d=dmath::hypot(dx,dz)+1e-3f;
                             wantX=dx/d; wantZ=dz/d; want=sprint;
                             if (d<lengthM*.8f+.5f) {
                                 // The predator gives up the young and keeps off for a while.
@@ -1714,11 +1716,11 @@ private:
                         g.panic-=dt;
                         if (threat>0 && pd<fid*1.3f) { g.tx=P.x; g.tz=P.z; g.panic=std::max(g.panic,1.f); }
                         float fx=g.x-g.tx, fz=g.z-g.tz;
-                        const float fl=std::hypot(fx,fz)+1e-3f;
+                        const float fl=dmath::hypot(fx,fz)+1e-3f;
                         wantX=fx/fl; wantZ=fz/fl;
                         // A young one at heel runs to its mother's side.
                         if (mom && g.heel && mom->act!=Act::defend && mom->act!=Act::charge) {
-                            const float dx=mom->x-g.x, dz=mom->z-g.z, d=std::hypot(dx,dz)+1e-3f;
+                            const float dx=mom->x-g.x, dz=mom->z-g.z, d=dmath::hypot(dx,dz)+1e-3f;
                             if (d>spacing) { wantX=wantX*.4f+dx/d*.8f; wantZ=wantZ*.4f+dz/d*.8f; }
                         }
                         // Small (young, light) members run a little slower: they are the ones caught.
@@ -1730,7 +1732,7 @@ private:
                         if (g.act==Act::alert) {
                             // Stops and watches: faces the player, drifts back to calm.
                             g.timer-=dt;
-                            g.heading=turnTo(g.heading,std::atan2(-pdz,-pdx),3.f*dt);
+                            g.heading=turnTo(g.heading,dmath::atan2(-pdz,-pdx),3.f*dt);
                             want=0;
                             if (g.timer<=0 && pd>alert) g.act=Act::calm;
                             if (g.timer<=0 && trustK>.5f) g.act=Act::curious;
@@ -1745,9 +1747,9 @@ private:
                             g.actT-=dt;
                             const Agent* f=g.foe>=0 && g.foe<int(agents_.size()) && agents_[g.foe].live && agents_[g.foe].act!=Act::dead ? &agents_[g.foe] : nullptr;
                             if (f) {
-                                const float dx=f->x-g.x, dz=f->z-g.z, d=std::hypot(dx,dz)+1e-3f;
+                                const float dx=f->x-g.x, dz=f->z-g.z, d=dmath::hypot(dx,dz)+1e-3f;
                                 if (d>lengthM*1.1f) { wantX=dx/d; wantZ=dz/d; want=cruise; }
-                                else g.heading=turnTo(g.heading,std::atan2(dz,dx),3.f*dt);
+                                else g.heading=turnTo(g.heading,dmath::atan2(dz,dx),3.f*dt);
                             }
                             if (g.actT<=0) g.act=Act::calm;
                         } else {
@@ -1763,12 +1765,12 @@ private:
                             if (mom) {
                                 const float back=spacing*(g.heel ? .5f : .9f);
                                 const float side=(g.member&1) ? .35f : -.35f;
-                                tx=mom->x-std::cos(mom->heading)*back-std::sin(mom->heading)*back*side;
-                                tz=mom->z-std::sin(mom->heading)*back+std::cos(mom->heading)*back*side;
+                                tx=mom->x-dmath::cos(mom->heading)*back-dmath::sin(mom->heading)*back*side;
+                                tz=mom->z-dmath::sin(mom->heading)*back+dmath::cos(mom->heading)*back*side;
                             }
-                            const float dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
+                            const float dx=tx-g.x, dz=tz-g.z, d=dmath::hypot(dx,dz);
                             // A calm animal does not walk into its own flight distance: it waits.
-                            const bool blocked=threat>0 && std::hypot(tx-P.x,tz-P.z)<fid*1.6f && pd<fid*2.5f;
+                            const bool blocked=threat>0 && dmath::hypot(tx-P.x,tz-P.z)<fid*1.6f && pd<fid*2.5f;
                             if (d>.3f && !blocked) { wantX=dx/d; wantZ=dz/d; want=std::min(cruise*std::clamp(d/3.f,.3f,1.6f),sprint); }
                         }
                     }
@@ -1812,7 +1814,7 @@ private:
         for (int a:h.agents) {
             if (a<0) continue;
             const auto& y=agents_[a];
-            if (y.young && y.heel && y.mother==g.member && y.act!=Act::dead && std::hypot(y.x-g.x,y.z-g.z)<15.f) return true;
+            if (y.young && y.heel && y.mother==g.member && y.act!=Act::dead && dmath::hypot(y.x-g.x,y.z-g.z)<15.f) return true;
         }
         return false;
     }
@@ -1836,7 +1838,7 @@ private:
         }
         if (g.act==Act::flee) {
             g.panic-=dt;
-            const float fx=g.x-g.tx, fz=g.z-g.tz, fl=std::hypot(fx,fz)+1e-3f;
+            const float fx=g.x-g.tx, fz=g.z-g.tz, fl=dmath::hypot(fx,fz)+1e-3f;
             wantX=fx/fl; wantZ=fz/fl; want=sprint;
             if (g.panic<=0) g.act=Act::calm;
             return;
@@ -1876,14 +1878,14 @@ private:
                 const auto& q=agents_[i];
                 if (!q.live || q.act==Act::dead || q.herd<0 || sp_[q.species].niche!=Niche::grazer) continue;
                 // Young ones are easier: a hunter takes a calf twice as far away over an adult.
-                const float d=std::hypot(q.x-g.x,q.z-g.z)*(q.young ? .55f : 1.f);
+                const float d=dmath::hypot(q.x-g.x,q.z-g.z)*(q.young ? .55f : 1.f);
                 if (d<best) { best=d; g.target=i; }
             }
             g.hunting=false;
         }
         if (g.target>=0) {
             auto& q=agents_[g.target];
-            const float dx=q.x-g.x, dz=q.z-g.z, d=std::hypot(dx,dz)+1e-3f;
+            const float dx=q.x-g.x, dz=q.z-g.z, d=dmath::hypot(dx,dz)+1e-3f;
             wantX=dx/d; wantZ=dz/d;
             if (!g.hunting && d<float(b.senseMm)*.001f*.6f) g.hunting=true;
             g.act=Act::calm;
@@ -1907,7 +1909,7 @@ private:
             float lx,lz; slot(h,L.member,lx,lz);
             tx=L.x+ox-lx; tz=L.z+oz-lz;
         }
-        const float dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
+        const float dx=tx-g.x, dz=tz-g.z, d=dmath::hypot(dx,dz);
         (void)cx; (void)cz;
         if (d>.3f) { wantX=dx/d; wantZ=dz/d; want=std::min(cruise*std::clamp(d/3.f,.3f,1.6f),sprint); }
     }
@@ -1918,9 +1920,9 @@ private:
             const auto& s=sp_[g.species];
             if (a==riding_) {
                 // Ridden: under the player, facing where the player goes.
-                const float pv=std::hypot(players_[0].vx,players_[0].vz);
+                const float pv=dmath::hypot(players_[0].vx,players_[0].vz);
                 g.x=players_[0].x; g.z=players_[0].z; g.y=players_[0].y;
-                if (pv>.1f) g.heading=std::atan2(players_[0].vz,players_[0].vx);
+                if (pv>.1f) g.heading=dmath::atan2(players_[0].vz,players_[0].vx);
                 g.speed=pv;
                 const float stride=std::max(float(s.lengthMm)*.0015f*g.scale,.2f);
                 g.phase=std::fmod(g.phase+pv*dt/stride,1.f);
@@ -1940,14 +1942,14 @@ private:
                 // Guard: run at the nearest hot predator near the player; it gives way.
                 for (auto& q:agents_) {
                     if (!q.live || q.act==Act::dead || q.herd<0 || sp_[q.species].niche!=Niche::predator) continue;
-                    if (std::hypot(q.x-players_[0].x,q.z-players_[0].z)<15.f) {
+                    if (dmath::hypot(q.x-players_[0].x,q.z-players_[0].z)<15.f) {
                         tx=q.x; tz=q.z; keep=.5f;
-                        if (std::hypot(q.x-g.x,q.z-g.z)<3.f) { q.act=Act::flee; q.panic=5; q.tx=g.x; q.tz=g.z; }
+                        if (dmath::hypot(q.x-g.x,q.z-g.z)<3.f) { q.act=Act::flee; q.panic=5; q.tx=g.x; q.tz=g.z; }
                         break;
                     }
                 }
             }
-            const float dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
+            const float dx=tx-g.x, dz=tz-g.z, d=dmath::hypot(dx,dz);
             if (d>keep) { wantX=dx/d; wantZ=dz/d; want=std::min(sprint,cruise*std::clamp((d-keep)/2.f,.3f,2.5f)); }
             float alt=0;
             if (s.niche==Niche::flyer) alt=std::max(float(s.behave.heightMm)*.001f,2.f);
@@ -1961,12 +1963,12 @@ private:
     }
 
     void move(Agent& g,const Species& s,float altitude,float wx,float wz,float want,float dt) {
-        const float wl=std::hypot(wx,wz);
+        const float wl=dmath::hypot(wx,wz);
         const float turn=std::max(float(s.behave.turnMilliRadS)*.001f,1.f)*(g.act==Act::flee ? 2.f : 1.f);
-        if (wl>1e-3f && want>0) g.heading=turnTo(g.heading,std::atan2(wz,wx),turn*dt);
+        if (wl>1e-3f && want>0) g.heading=turnTo(g.heading,dmath::atan2(wz,wx),turn*dt);
         // Accelerate toward the wanted speed in about half a second.
         g.speed+=(want-g.speed)*std::min(1.f,dt*2.5f);
-        float nx=g.x+std::cos(g.heading)*g.speed*dt, nz=g.z+std::sin(g.heading)*g.speed*dt;
+        float nx=g.x+dmath::cos(g.heading)*g.speed*dt, nz=g.z+dmath::sin(g.heading)*g.speed*dt;
         // Keep to the habitat: walkers stop at the shore, swimmers at the shallows.
         if (!habitat(s.niche,nx,nz) && s.niche!=Niche::flyer) { g.heading=detail::wrap(g.heading+2.4f); g.speed*=.3f; nx=g.x; nz=g.z; }
         if (cfg_.worldM>0) { nx=std::clamp(nx,-cfg_.worldM,cfg_.worldM); nz=std::clamp(nz,-cfg_.worldM,cfg_.worldM); }
