@@ -86,7 +86,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - Documentation, tutorials and 2–3 example games. *0.2.0: eight [tutorials](docs/tutorials/README.md) checked by CTest, a [documentation map](docs/README.md) of every system, [Field Guide](examples/game/README.md), [Terraformer](examples/terraformer/README.md).*
 - Stable API and schema migrations. *0.1.x: `api` method, pins, migration steps (`src/Api.h`).*
-- 0.2.0: everything merged since 0.1.0, changelog complete, each new method placed in a stability level. *Changelog and stability levels ready; release waits for the owner's go-ahead.*
+- 0.2.0: everything merged since 0.1.0, changelog complete, each new method placed in a stability level. *Changelog and stability levels ready. Releases are paused for now: main follows the integration branch, no tags.*
 - 1.0 when all of these hold:
   - `world`, `bodyplan`, `plantplan`, `biomes`, `ecosystem`, `gait` unchanged in a breaking way for one minor release;
   - the C++ body generator passes Q1 on the references and leaves *experimental*;
