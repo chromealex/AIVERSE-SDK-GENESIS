@@ -555,10 +555,6 @@ Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
-// The planet of a biome-level request. Keys in `own` are the method's own flags
-// (0 or 1) and are taken out before the planet is read.
-struct AtlasArgs { biome::Atlas atlas; std::string preset; std::map<std::string,std::int64_t> flags; };
-AtlasArgs atlasArgs(const std::string& args,const std::map<std::string,std::pair<std::int64_t,std::int64_t>>& own) {
 // Minds of one planet (Sapience.h): the evolved species most able to think,
 // whether it awakened, its body and its culture. Keys `minds` and `threshold`
 // on top of the `bodyplan` request.
@@ -602,8 +598,10 @@ Value sapienceReply(const std::string& args) {
     return result;
 }
 
-// Biomes of one planet: climate cells, biome kinds, their life, food webs and links.
-std::string biomesReply(const std::string& args) {
+// The planet of a biome-level request. Keys in `own` are the method's own flags
+// (0 or 1) and are taken out before the planet is read.
+struct AtlasArgs { biome::Atlas atlas; std::string preset; std::map<std::string,std::int64_t> flags; };
+AtlasArgs atlasArgs(const std::string& args,const std::map<std::string,std::pair<std::int64_t,std::int64_t>>& own) {
     Value obj;
     if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
         throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
