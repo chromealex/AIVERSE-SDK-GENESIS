@@ -19,6 +19,19 @@ def reject(call):
     raise AssertionError("unrefused invalid input")
 
 
+def inject(r,row):
+    # Corrupt only the first classify response. C12 replay must remain genuine.
+    original = r.contacts.prepare
+    first = True
+    def once(*args,**kwargs):
+        nonlocal first
+        if first:
+            first = False
+            return lambda pair:row
+        return original(*args,**kwargs)
+    return patch.object(r.contacts,"prepare",side_effect=once)
+
+
 def rounded(r, current):
     _, plan, _ = next(row for row in cases() if row[0]=="rounded")
     prim = r.field.prepare(plan)
@@ -33,7 +46,7 @@ def rounded(r, current):
             require(w["kind"]=="unknown" and w["lower"]<=0<=w["upper"] and
                     not r.field.interior(t,p),"false C6 interior")
         fake["proof"] = r.contacts.prepare(prim)(PAIR)["proof"]
-    with patch.object(r.contacts,"prepare",return_value=lambda pair:fake):
+    with inject(r,fake):
         call = lambda:r.union.checked(plan,prim)
         if current:
             reject(call)
@@ -92,7 +105,7 @@ def faults(r):
         reject(lambda:r.contacts.verify(prim,PAIR,dict(row,**{k:v})))
     bad = deepcopy(row)
     bad["proof"]["sha256"] = "0"*64
-    with patch.object(r.contacts,"prepare",return_value=lambda pair:bad):
+    with inject(r,bad):
         reject(lambda:r.union.checked(plan,prim))
     print("missing owners, malformed certificates and forged admission refused")
 
@@ -101,3 +114,36 @@ if __name__=="__main__":
     r = install(control())
     rounded(r,False)
     analytic(r,False)
+
+
+def omitted(r):
+    from cases import part
+    # The first primitive pair has disjoint boxes. Only the later source
+    # has a strict positive contact. Reusing the prefix proof is invalid.
+    pieces = r.field.prepare(dict(parts=[part(0),part(1,.5)]))
+    later = r.field.prepare(dict(parts=[part(0),part(1,.125)]))[1]
+    stale = r.contacts.prepare(pieces)(PAIR)
+    require(stale["kind"]=="gap","prefix control")
+    all_pieces = pieces+[later]
+    complete = r.contacts.prepare(all_pieces)(PAIR)
+    require(complete["kind"]=="overlap" and tuple(complete["indices"])==(0,2),
+            "missed late pair")
+    reject(lambda:r.contacts.verify(all_pieces,PAIR,stale))
+    reject(lambda:r.contacts.verify(pieces,PAIR,complete))
+    print("omitted primitive pair detected in both directions")
+
+
+def roster(r):
+    from cases import part
+    plan = dict(parts=[part(0),part(1,.5),part(2,.125)])
+    prim = r.field.prepare(plan)
+    log = []
+    reject(lambda:r.union.checked(plan,prim,report=log))
+    require([x["kind"] for x in log]==["gap","overlap"],"truncated report")
+    # Replay the second edge under the first pair and retain both diagnoses.
+    row = r.contacts.prepare(prim)(("a0","a2"))
+    log = []
+    with inject(r,row):
+        reject(lambda:r.union.checked(plan,prim,report=log))
+    require([x["kind"] for x in log]==["invalid","overlap"],"foreign proof")
+    print("foreign certificate refused, complete diagnostics")
