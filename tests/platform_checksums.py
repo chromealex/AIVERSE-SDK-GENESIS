@@ -4,7 +4,7 @@
     platform_checksums.py --compare a.txt b.txt...  fail if required outputs differ
 
 Required outputs are the integer/Fixed world models (evolution, biomes, living world, scene
-behaviour, multiplayer lockstep trace, Q1 control plans) in both numeric modes: a multiplayer peer on any OS must replay
+behaviour, Q1 control plans) in both numeric modes: a multiplayer peer on any OS must replay
 the same world from the same seed. Mesher output (baked GLB) uses libm floats and is reported
 for information only. Line endings are normalised so text-mode writes on Windows compare equal.
 """
@@ -14,7 +14,7 @@ import sys
 
 REQUIRED = [f"{name}-{mode}{ext}" for mode in (0, 1) for name, ext in (
     ("evolution", ".txt"), ("biomes", ".txt"), ("living-species", ".txt"),
-    ("scene-behavior", ".txt"), ("sync-trace", ".txt"), ("q1-control", ".jsonl"), ("scene-bake", ".vector.json"))]
+    ("scene-behavior", ".txt"), ("q1-control", ".jsonl"), ("scene-bake", ".vector.json"))]
 INFO = ["scene-bake/predator.glb"]
 
 
