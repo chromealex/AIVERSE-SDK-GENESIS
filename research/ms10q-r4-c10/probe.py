@@ -55,7 +55,12 @@ def observe(v,seed,body,slots,stats):
 
 
 def synthetic():
-    sys.meta_path.insert(0,Source(json.loads(Path(__file__).with_name("synthetic.json").read_text())))
+    if "--frozen" in sys.argv:
+        from frozen import verify_lock
+        pins = verify_lock()
+    else:
+        pins = json.loads(Path(__file__).with_name("synthetic.json").read_text())
+    sys.meta_path.insert(0,Source(pins))
     v = traits.validate(dict(version="morphospace/1",plant=0,cover="cloth"))
     body = dict(parts=[dict(id=k,parent=p,role=r,cover="cloth",color=c,
                             points=[[0,0,0],[0,0,z]],radii=[[.2,.2],[.2,.2]])

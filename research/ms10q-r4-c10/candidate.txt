@@ -1,0 +1,1 @@
+{"contact unknown": 6, "refusal_contacts": 6, "requests": 6}
