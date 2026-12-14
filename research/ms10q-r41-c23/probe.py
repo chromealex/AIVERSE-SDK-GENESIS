@@ -48,6 +48,8 @@ def reason(exc):
     text = str(exc)
     if text in {"contact unknown","contact gap","R4 max_nodes exceeded",
                 "R4 max_leaves exceeded","R4 depth exhausted","sample budget",
+                "unresolved axial midpoint","unresolved interior sign in uniform leaf","coincident float32 vertices",
+                "collapsed or folded float32 triangle","inward or flat dual component",
                 "ambiguous mixed leaf","empty or coincident dual vertices",
                 "open lattice boundary","missing mixed incident leaf",
                 "collapsed or folded dual triangle","triangle budget exceeded",
