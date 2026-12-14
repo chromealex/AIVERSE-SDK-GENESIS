@@ -91,6 +91,35 @@ int main(int argc, char** argv) try {
     const auto bc = clips(b);
     for (const char* c : {"Walk", "Idle", "Flap", "Soar", "Hover", "Dive", "BankLeft", "BankRight"}) CHECK(bc.count(c));
     CHECK(b.faces > 4000 && b.walking && b.legNodes.size() == 2);
+    {
+        // Legs tucked in flight: Flap holds a rotation on each walking leg's hip that swings its tip
+        // behind the hip (-Z, morphospace +Z forward); Walk does not.
+        const auto plan = mo::buildPlan(mo::parseTraits(bird), 42);
+        const auto m = mo::meshLoft(plan);
+        const auto s = mo::makeSurface(plan, m.positions, m.faces, m.owners);
+        const auto skin = mo::bindSkin(plan, s);
+        auto binding = mo::bindGait(plan, skin);
+        CHECK(binding && binding->legParts.size() == 2);
+        std::vector<mo::AnimClip> cl(1);
+        cl[0].name = "Flap"; cl[0].times = {0, .5, 1};
+        mo::tuckLegs(plan, skin, cl, binding->legParts);
+        for (int leg : binding->legParts) {
+            const auto& p = plan.parts[size_t(leg)];
+            const int root = skin.partBones[size_t(leg)][0];
+            bool held = false;
+            for (const auto& [bone, keys] : cl[0].rotations)
+                if (bone == root) {
+                    const auto& q = keys[0];
+                    const mo::Vec3 d = mo::sub(p.points.back(), p.points.front());
+                    // v' = v + 2w(u x v) + 2u x (u x v)
+                    const mo::Vec3 u{q[0], q[1], q[2]}, t = mo::cross(u, d);
+                    const mo::Vec3 t2{2*t[0], 2*t[1], 2*t[2]}, w = mo::cross(u, t2);
+                    const double z = d[2] + q[3]*t2[2] + w[2], y = d[1] + q[3]*t2[1] + w[1];
+                    held = z < -2*std::fabs(y)*.25 && z < 0;
+                }
+            CHECK(held);
+        }
+    }
     CHECK(bake::bake(bird, o).glb == b.glb);
     std::printf("morph_loft: bird %d faces, %zu clips, %.0f ms\n", b.faces, b.clips.size(), birdMs);
 
@@ -107,6 +136,10 @@ int main(int argc, char** argv) try {
         double lo = 1e9, hi = -1e9;
         for (const auto& p : plan.parts) for (const auto& q : p.points) lo = std::min(lo, q[1]), hi = std::max(hi, q[1]);
         CHECK(hi > 1.7 && hi < 1.76 && lo > 0 && lo < .05);
+        // Hands with a palm, four fingers and a thumb; a face with eyes, nose, lips, brows and ears.
+        int digits = 0, sensors = 0, heads = 0;
+        for (const auto& p : plan.parts) digits += p.role == "digit", sensors += p.role == "sensor", heads += p.role == "head";
+        CHECK(digits == 2 + 2*6 && sensors == 2 && heads == 1 + 1 + 2 + 2 + 2);   // feet, hands; head, hair, nose+lips, brows, ears
         // The arms swing: Walk carries a rotation for each arm root.
         const auto m = mo::meshLoft(plan);
         const auto s = mo::makeSurface(plan, m.positions, m.faces, m.owners);
