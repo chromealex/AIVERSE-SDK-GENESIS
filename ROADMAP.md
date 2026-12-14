@@ -77,3 +77,17 @@ New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the cha
 intelligence (game-level minds are item 9a), new translations of science docs. Science may return later as a thin
 plausibility layer with a few invariant tests (mass and energy balance, gravity
 scaling, bone strength limits).
+
+## Stage 7 · Release to 1.0
+
+Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
+
+- Documentation, tutorials and 2–3 example games. *0.1.x: [tutorials](docs/tutorials/README.md) checked by CTest, [Field Guide](examples/game/README.md), [Terraformer](examples/terraformer/README.md).*
+- Stable API and schema migrations. *0.1.x: `api` method, pins, migration steps (`src/Api.h`).*
+- 0.2.0: everything merged since 0.1.0, changelog complete, each new method placed in a stability level.
+- 1.0 when all of these hold:
+  - `world`, `bodyplan`, `plantplan`, `biomes`, `ecosystem`, `gait` unchanged in a breaking way for one minor release;
+  - the C++ body generator passes Q1 on the references and leaves *experimental*;
+  - legacy methods removed or kept frozen by decision, announced one release ahead;
+  - CI green on Linux and macOS (Metal), plus the merged-tree Mac gate;
+  - a third example game made by someone outside the project, from the docs alone.

@@ -15,6 +15,8 @@ For a first integration read the [developer guide](guide.md); per-method details
   Adding an optional field may keep the schema.
 - **Oldest** is the oldest schema whose readers still read the current reply correctly (every change
   since was additive). A caller written against any schema from *oldest* to *schema* keeps working.
+- **Floor** is the oldest schema a caller may pin at all. It equals *oldest* unless a breaking change
+  shipped a migration (see [Migrations](#migrations)); `api` returns it for every method.
 - **Engine revision**: the SDK is built and tested against one AIVERSE commit, pinned in
   [AGENTS.md](../AGENTS.md) and returned by `api` as `engine`.
 
@@ -63,10 +65,25 @@ Add `"schema"` to any request to say which reply layout your code reads:
 ```
 
 If the pin is within *oldest*..*schema*, the key is removed and the call is answered exactly as
-without it. Otherwise the call fails with a message naming both versions, for example
+without it. Between *floor* and *oldest* the reply is migrated down to the pinned layout. Otherwise the call fails with a message naming both versions, for example
 `genesis world: caller pinned schema 27, this SDK 0.1.0 replies with schema 30 (compatible from 29); see docs/api.md`.
 A failed pin is always better than a reply your code silently misreads, so shipped games should pin.
 Tagged schemas accept either the tag (`"morphospace/1"`) or its number (`1`).
+
+## Migrations
+
+A breaking change to a stable method must not strand games that pinned the old layout. The rule:
+
+1. Raise the schema and set *oldest* to it (old readers would misread the new reply).
+2. In the same pull request add a `Step` to `src/Api.h`: a function that turns a reply of the new
+   schema into the old layout (drop new fields, rename back, convert units). Steps chain, so a
+   pin several versions back walks down one step at a time.
+3. Say in [CHANGELOG.md](../CHANGELOG.md) until which release the step is kept (at least one minor
+   release). Removing it raises *floor*.
+
+The pinned caller then gets exactly the layout it was written for, with `"schema"` set to its pin.
+`tests/Api.cpp` checks chaining, gaps and pins at the floor. No step is registered in 0.1.0: every
+schema change so far was additive.
 
 ## The `api` method
 
@@ -75,8 +92,8 @@ Tagged schemas accept either the tag (`"morphospace/1"`) or its number (`1`).
 ```json
 {"schema":1,"method":"api","sdk":"0.1.0","license":"Apache-2.0",
  "engine":"c5e0fffd57dd87bfadba64f05ce50342fc02ab11",
- "methods":[{"name":"api","schema":1,"oldest":1,"stability":"stable"},
-            {"name":"ecosystem","schema":2,"oldest":2,"stability":"stable","tag":"genesis.ecosystem/2"}, …]}
+ "methods":[{"name":"api","schema":1,"oldest":1,"floor":1,"stability":"stable"},
+            {"name":"ecosystem","schema":2,"oldest":2,"floor":2,"stability":"stable","tag":"genesis.ecosystem/2"}, …]}
 ```
 
 Call it once at start-up to fail early with a clear message, as the [example game](../examples/game/README.md) does.
@@ -100,5 +117,7 @@ Call it once at start-up to fail early with a clear message, as the [example gam
 ## For contributors
 
 Changing a reply: update the method, its row in `src/Api.h`, the table above and
-[CHANGELOG.md](../CHANGELOG.md) in the same pull request. Raise `oldest` only when the change breaks
-readers of the older schemas. `tests/Api.cpp` fails, naming the method, when any of these disagree.
+[CHANGELOG.md](../CHANGELOG.md) (section *Unreleased*) in the same pull request. Raise `oldest` only
+when the change breaks readers of the older schemas, and then add a migration step. New optional
+request keys need only a changelog line. `tests/Api.cpp` fails, naming the method, when the table,
+the replies and this page disagree.
