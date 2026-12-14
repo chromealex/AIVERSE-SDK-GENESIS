@@ -11,6 +11,7 @@
 // frame: +X forward. rotateY(+90 degrees) maps one onto the other.
 #pragma once
 #include "Lineage.h"
+#include "Animate.h"
 #include "engine/render/Animation.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
@@ -29,6 +30,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <unordered_map>
 #include <sstream>
 #include <thread>
 #include <fcntl.h>
@@ -51,6 +53,7 @@ struct BakedBody {
     float length=1;                  // extent along +Z
     std::string pattern;
     int faces=0;
+    animate::Library anim;           // clips by role for the behaviour-driven choice (src/Animate.h)
 };
 
 inline std::string slurp(const std::filesystem::path& p) {
@@ -148,6 +151,7 @@ private:
             std::vector<std::string> args{baker_,vec.string(),out.string(),"--seed",std::to_string(b.seed),"--gravity",gravity,
                                           "--start",std::to_string(start)};
             if (!b.walk) args.push_back("--no-walk");
+            if (b.loft) args.push_back("--loft");
             const int rc=run(args,log);
             if (rc==0 && std::filesystem::exists(out)) {
                 std::lock_guard<std::mutex> l(m_);
@@ -223,6 +227,16 @@ inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesyste
     out->cycle=float(meta["cycle"].num());
     out->pattern=meta["pattern"].str();
     out->faces=int(meta["faces"].i64());
+    {
+        std::vector<std::string> names;
+        std::vector<float> durations;
+        for (const auto& c:out->model->clips) { names.push_back(c.name); durations.push_back(c.duration); }
+        std::vector<std::pair<std::string,float>> gaits;
+        if (const auto* g=meta.find("gaits"))
+            for (const auto& row:g->arr) gaits.push_back({row["name"].str(),float(row["speed"].num())});
+        if (gaits.empty() && out->walk>=0) gaits.push_back({"Walk",out->speed});
+        out->anim=animate::Library::from(names,durations,gaits,std::max(out->speed,.05f));
+    }
     const auto& lo=out->model->boundsMin; const auto& hi=out->model->boundsMax;
     out->centreX=(lo.x+hi.x)*.5f; out->centreY=(lo.y+hi.y)*.5f; out->centreZ=(lo.z+hi.z)*.5f;
     out->length=std::max(hi.z-lo.z,1e-3f);
@@ -231,10 +245,76 @@ inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesyste
     return out;
 }
 
+// Pose one baked body from an animate::Sample (clip A cross-faded with B).
+inline void poseBody(const BakedBody& b,const animate::Sample& a,render::Pose& pose) {
+    const auto& m=*b.model;
+    render::bindPose(m,pose);
+    if (a.clipB>=0 && a.mix<1) sampleClip(m.clips[std::size_t(a.clipB)],a.timeB,pose);
+    if (a.clipA>=0) sampleClip(m.clips[std::size_t(a.clipA)],a.timeA,pose,a.clipB>=0 ? std::max(a.mix,0.f) : 1.f);
+}
+
 inline void releaseBody(gfx::Device& dev,std::unique_ptr<BakedBody>& b) {
     if (b && b->model) render::releaseModel(dev,*b->model);
     b.reset();
 }
+
+// Clip state of many animals between frames (src/Animate.h): each one's gait, crossfade and the
+// heading and height it had last frame, so turn and climb rates come from its motion. Call tick()
+// once per frame, choose() for each animal drawn with a real body.
+class Animator {
+public:
+    void tick(float dt) {
+        dt_=std::max(dt,0.f);
+        ++frame_;
+        // Forget animals not drawn for two seconds.
+        if (frame_%120==0)
+            for (auto it=tracks_.begin();it!=tracks_.end();) it=frame_-it->second.frame>120 ? tracks_.erase(it) : std::next(it);
+    }
+    // `yaw` turns clockwise seen from above (scene heading), `cruise` is this animal's cruise speed,
+    // `scale` its size against the baked body: the gait speeds grow as sqrt(scale) (equal Froude number).
+    animate::Sample choose(const BakedBody& b,std::uint64_t id,float speed,float yaw,float y,animate::Medium medium,
+                           animate::Mood mood,float cruise,float scale=1) {
+        const float k=1.f/std::sqrt(std::max(scale,1e-3f));
+        auto& t=tracks_[id];
+        animate::Input a;
+        a.dt=t.frame+1==frame_ || !t.seen ? dt_ : 0.f;
+        a.speed=speed*k;
+        if (t.seen && dt_>0) {
+            float dy=yaw-t.yaw;
+            while (dy>3.14159265f) dy-=6.2831853f;
+            while (dy<-3.14159265f) dy+=6.2831853f;
+            // Smoothed over ~0.2 s: a fixed-step simulation moves the animal on some frames only.
+            const float w=1.f-std::exp(-dt_/.2f);
+            t.turn+=(-dy/dt_-t.turn)*w;   // the clips' left is the animal's left
+            t.climb+=((y-t.y)/dt_-t.climb)*w;
+            a.turn=t.turn;
+            a.climb=t.climb;
+        }
+        a.medium=medium;
+        a.mood=mood;
+        a.cruise=std::max(cruise*k,.05f);
+        t.yaw=yaw; t.y=y; t.frame=frame_; t.seen=true;
+        const auto out=animate::update(b.anim,t.state,a);
+        if (count && out.clipA>=0 && std::size_t(out.clipA)<b.model->clips.size()) ++counts_[b.model->clips[std::size_t(out.clipA)].name];
+        return out;
+    }
+    std::size_t tracked() const { return tracks_.size(); }
+    // With `count` set, how many draws played each clip since the last call ("Walk 120, Fear 4").
+    bool count=false;
+    std::string summary() {
+        std::string s;
+        for (const auto& [name,n] : counts_) s+=(s.empty() ? "" : ", ")+name+" "+std::to_string(n);
+        counts_.clear();
+        return s;
+    }
+
+private:
+    struct Track { animate::State state; float yaw=0, y=0, turn=0, climb=0; std::uint64_t frame=0; bool seen=false; };
+    std::unordered_map<std::uint64_t,Track> tracks_;
+    std::map<std::string,int> counts_;
+    std::uint64_t frame_=0;
+    float dt_=1.f/60;
+};
 
 // Where the body stands in the scene's body frame.
 enum class Anchor { ground, centre };
@@ -242,9 +322,10 @@ enum class Anchor { ground, centre };
 // Pose and draw one baked body. `phase` in [0,1) of the walk cycle, `walking` picks Walk over Idle;
 // `look` is the individual's difference from its line; `root` is the scene's body frame (+X forward,
 // origin on the ground or at the body centre). `scratch` keeps the node matrices for this draw.
+inline void drawPosed(render::Renderer3D& r,const BakedBody& b,const render::mat4& root,render::Pose& pose,
+                      const Look& look,Anchor anchor,std::vector<render::mat4>& scratch,render::float4 extraTint);
 inline void drawBody(render::Renderer3D& r,const BakedBody& b,const render::mat4& root,float phase,bool walking,
                      const Look& look,Anchor anchor,std::vector<render::mat4>& scratch,render::float4 extraTint={1,1,1,1}) {
-    using render::mat4;
     const auto& m=*b.model;
     render::Pose pose;
     render::bindPose(m,pose);
@@ -253,6 +334,19 @@ inline void drawBody(render::Renderer3D& r,const BakedBody& b,const render::mat4
         const auto& c=m.clips[std::size_t(clip)];
         sampleClip(c,std::fmod(std::max(phase,0.f),1.f)*c.duration,pose);
     }
+    drawPosed(r,b,root,pose,look,anchor,scratch,extraTint);
+}
+// The same with the clip chosen by behaviour (src/Animate.h).
+inline void drawBody(render::Renderer3D& r,const BakedBody& b,const render::mat4& root,const animate::Sample& a,
+                     const Look& look,Anchor anchor,std::vector<render::mat4>& scratch,render::float4 extraTint={1,1,1,1}) {
+    render::Pose pose;
+    poseBody(b,a,pose);
+    drawPosed(r,b,root,pose,look,anchor,scratch,extraTint);
+}
+inline void drawPosed(render::Renderer3D& r,const BakedBody& b,const render::mat4& root,render::Pose& pose,
+                      const Look& look,Anchor anchor,std::vector<render::mat4>& scratch,render::float4 extraTint) {
+    using render::mat4;
+    const auto& m=*b.model;
     // Longer or shorter legs (limbs gene): scale each walking leg from its hip, lift the body by the change.
     float lift=0;
     if (look.legs!=1.f) {

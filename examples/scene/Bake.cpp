@@ -1,6 +1,6 @@
 // genesis_bake: one creature of the demo scene, morphospace/1 vector -> skinned, walking GLB.
 //
-//   genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json]
+//   genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json] [--loft]
 //
 // Writes out.glb and out.glb.json (the sidecar of Bake.h: gait stride and speed, leg nodes, ground),
 // both through a temporary file and a rename, so a reader never sees half a file. Exit 0 on success,
@@ -29,10 +29,11 @@ void put(const std::string& path,const std::string& bytes) {
 int main(int argc,char** argv) try {
     using namespace aiverse::genesis::scene;
     if (argc<3) {
-        std::cerr<<"usage: genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json]\n";
+        std::cerr<<"usage: genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json] [--loft]\n";
         return 2;
     }
     bake::Options o;
+    o.live=true;   // every clip the scene picks from by behaviour (src/Animate.h)
     for (int i=3;i<argc;++i) {
         const std::string a=argv[i];
         if (a=="--seed" && i+1<argc) o.seed=std::uint32_t(std::stoul(argv[++i]));
@@ -48,6 +49,7 @@ int main(int argc,char** argv) try {
             if (!aiverse::plugins::json::parse(t.str(),doc)) { std::cerr<<"genesis_bake: coat JSON\n"; return 2; }
             o.coat=aiverse::genesis::morph::parseCoat(doc);
         }
+        else if (a=="--loft") { o.loft=true; o.motion=true; o.manoeuvres=true; }
         else { std::cerr<<"genesis_bake: unknown option "<<a<<"\n"; return 2; }
     }
     std::ifstream in(argv[1],std::ios::binary);
