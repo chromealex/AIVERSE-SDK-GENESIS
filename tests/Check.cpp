@@ -375,7 +375,7 @@ int main() try {
             auto flora=plugins::json::parseOr(invoke("biosphere",args).data);
             auto fauna=plugins::json::parseOr(invoke("fauna",args).data);
             const bool archived=std::string(key)=="locked";
-            CHECK(world["schema"].i64()==26 && world["experiment"].str()=="world");
+            CHECK(world["schema"].i64()==27 && world["experiment"].str()=="world");
             CHECK(world["preset"].str()==key && world["requestedGeneration"].i64()==192);
             CHECK(world["status"].str()==(archived?"plants-only":"living"));
             CHECK(world["community"]["alive"].i64()==flora["biosphere"]["alive"].i64());
@@ -394,6 +394,39 @@ int main() try {
         CHECK(barren["creatures"].arr.size()==(barren["community"]["alive"].i64()>0 ? 2u : 1u));
         for (auto bad : {R"({"lineage":"tree"})",R"({"diet":"grazer"})",R"({"preset":"invalid"})",
                          R"({"generations":-1})",R"({"generations":513})",R"({"organs":1})"})
+            invoke("world",bad,false);
+        // Designer brief: defaults keep the simulated creatures unchanged.
+        auto plain=runWorld(R"({"preset":"earth"})");
+        CHECK(!plain["design"]["seeded"].boolean() && plain["design"]["style"].str()=="natural");
+        CHECK(plugins::json::dump(plain["creatures"].arr[1]["traits"])==
+              plugins::json::dump(plain["creatures"].arr[1]["recipe"]["anatomy"]));
+        CHECK(plain["creatures"].arr[1]["bakeSeed"].i64()==17);
+        const auto seeded=R"({"preset":"earth","seed":7,"gravityMilliG":1400})";
+        CHECK(invoke("world",seeded).data==invoke("world",seeded).data);
+        auto a=runWorld(seeded);
+        auto b=runWorld(R"({"preset":"earth","seed":8})");
+        CHECK(a["planet"]["gravityMilliG"].i64()==1400);
+        CHECK(plugins::json::dump(a["planet"])!=plugins::json::dump(b["planet"]));
+        auto brief=runWorld(R"({"seed":3,"style":"cute","creatures":[{"role":"predator","legs":4,"scary":"low","maxSizeMm":1500,"count":2},{"role":"grazer","count":3},{"role":"producer"}]})");
+        const auto& q=brief["design"]["requests"].arr;
+        CHECK(q.size()==3 && q[0]["satisfied"].boolean() && q[1]["made"].i64()==3);
+        CHECK(brief["creatures"].arr.size()==6);
+        for (const auto& c : brief["creatures"].arr) {
+            if (c["role"].str()!="predator") continue;
+            CHECK(c["scaryPermille"].i64()<=300 && c["sizeMm"].i64()<=1500);
+            CHECK(c["traits"]["hornPermille"].i64()==0 && c["derived"].str()=="grazer");
+        }
+        CHECK(brief["creatures"].arr[0]["name"].str()!=brief["creatures"].arr[1]["name"].str());
+        auto legs=runWorld(R"({"creatures":[{"role":"predator","legs":6}]})");
+        CHECK(!legs["design"]["requests"].arr[0]["satisfied"].boolean());
+        auto budget=runWorld(R"({"budgetMs":1300,"creatures":[{"role":"grazer","count":4}]})");
+        CHECK(budget["design"]["budget"]["clipped"].boolean() && budget["creatures"].arr.size()==1u);
+        CHECK(budget["design"]["budget"]["estimatedMs"].i64()<=1300);
+        for (auto bad : {R"({"style":"gothic"})",R"({"seed":-1})",R"({"seed":4294967296})",R"({"creatures":[]})",
+                         R"({"creatures":[{"role":"grazer","count":7}]})",R"({"creatures":[{"count":1}]})",
+                         R"({"creatures":[{"role":"grazer","wings":2}]})",R"({"creatures":[{"role":"grazer","scary":"very"}]})",
+                         R"({"creatures":[{"role":"grazer","count":6},{"role":"predator","count":6},{"role":"producer"}]})",
+                         R"({"budgetMs":5})",R"({"creatures":[{"role":"grazer","minSizeMm":900,"maxSizeMm":800}]})"})
             invoke("world",bad,false);
     }
     std::cout << "GENESIS bridge, selection and geometry OK\n";

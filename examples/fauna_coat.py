@@ -31,6 +31,10 @@ def materials(recipe):
     coat=mix(coat,[203,172,119],long)
     coat=mix(coat,[179,170,151],(fur-.75)*7)
     coat=mix(coat,[64,85,96],web)
+    # Optional designer style tint from the GENESIS world reply.
+    look=recipe.get("look")
+    if look:
+        coat=mix(coat,look["tintRgb"],look["tintPermille"]*.001)
     cream=mix([241,214,177],[204,216,215],web)
     pigments=dict(body=coat,coat=coat,neck=coat,tail=coat,cream=cream,
                   mane=coat*.48,horn=[115,86,60],hoof=[63,53,48],dark=[40,30,27],
