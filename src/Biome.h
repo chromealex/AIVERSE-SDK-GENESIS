@@ -44,6 +44,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -241,6 +242,7 @@ struct Animal {
     I densityMilli=0;            // individuals per km2, thousandths
     const char* activity="diurnal";
     I activeStartTenths=0, activeHoursTenths=0;   // local clock, tenths of an hour from midnight
+    int line=-1;                 // the evolved line (History.h) whose body this is, -1 for the cheapest plan
 };
 
 struct Link {
@@ -575,8 +577,13 @@ inline bool adjacent(const Cell& a,const Cell& b) {
 }
 } // namespace detail
 
+// Who lives in a biome's niche instead of the cheapest plan of its climate:
+// fills the animal's plan (and line) and returns true, or false for the
+// cheapest plan. History.h passes the evolved lines of each biome here.
+using Species=std::function<bool(const Biome&,Niche,const Environment&,Animal&)>;
+
 // The planet's cells, biomes, food webs and the links between biomes.
-inline Atlas atlas(const Planet& p) {
+inline Atlas atlas(const Planet& p,const Species& species={}) {
     using namespace detail;
     Atlas at;
     at.planet=p;
@@ -782,7 +789,7 @@ inline Atlas atlas(const Planet& p) {
         for (auto n:bodyplan::niches) {
             auto& a=bm.animals[std::size_t(n)];
             a.niche=n;
-            a.plan=fauna[std::size_t(n)];
+            if (!species || !species(bm,n,env,a)) a.plan=fauna[std::size_t(n)];
             a.present=a.plan.viable && lives(bm.kind,n);
             a.moves=behavior::derive(a.plan,env);
         }
@@ -992,6 +999,7 @@ inline std::string seasonNames(const Biome& b,bool seasons) {
 
 inline std::string animalJson(const Animal& a,bool full) {
     std::string o="{\"niche\":\""+std::string(bodyplan::name(a.niche))+"\",\"present\":"+(a.present ? "true" : "false");
+    if (a.line>=0) o+=",\"line\":"+num(a.line);
     if (a.present) {
         o+=",\"densityPerKm2Milli\":"+num(a.densityMilli)+",\"intakeMgM2\":"+num(a.intakeMgM2)+
            ",\"productionMgM2\":"+num(a.productionMgM2)+",\"activity\":\""+a.activity+"\""+
