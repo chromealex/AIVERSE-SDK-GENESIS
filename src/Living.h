@@ -39,6 +39,7 @@
 #include "Genome.h"
 #include "Husbandry.h"
 #include "Mount.h"
+#include "Ecology.h"
 #include "Memory.h"
 #include "Social.h"
 #include "LivingCrowd.h"
@@ -209,6 +210,9 @@ struct Ground {
 
 struct Config {
     float regionM=64;         // side of a region
+    bool ecology=true;        // plants, grazers and predators keep a balance per cell (Ecology.h)
+    float ecoCellM=128;       // side of an ecology cell
+    I productivityPermille=1000;   // the planet's plant productivity (bodyplan factors, Earth 1000)
     float loadM=420;          // regions whose centre is within this are loaded
     float unloadM=520;        // and unloaded beyond this (hysteresis)
     float hotM=110;           // herds closer than this become per-animal agents
@@ -317,6 +321,31 @@ public:
     World(Config c,std::vector<Species> s,Ground g,std::uint64_t seed) : cfg_(c), sp_(std::move(s)), ground_(std::move(g)), seed_(seed),
         stock_(detail::mix(seed^0x6b79a38fd52c4e11ULL)), harvest_(sp_.size()) {
         if (!ground_.height) ground_.height=[](float,float) { return 0.f; };
+        for (int i=0;i<int(sp_.size());++i) {
+            if (grazers_<0 && sp_[i].niche==Niche::grazer) grazers_=i;
+            if (predators_<0 && sp_[i].niche==Niche::predator) predators_=i;
+        }
+        const bool hasG=grazers_>=0 && sp_[grazers_].present && sp_[grazers_].perKm2>0;
+        const bool hasP=predators_>=0 && sp_[predators_].present && sp_[predators_].perKm2>0;
+        eco_=ecology::Map(ecology::derive(cfg_.productivityPermille,hasG ? sp_[grazers_].massMg : 1,hasP ? sp_[predators_].massMg : 1,hasG && cfg_.ecology,hasP),
+                          I(cfg_.ecoCellM*1000.f));
+    }
+
+    // ------------------------------------------------ ecology (Ecology.h)
+    const ecology::Map& ecology() const { return eco_; }
+    // Vegetation at a point relative to the balance (1: as the planet grows it, 0: grazed bare).
+    float vegetation(float x,float z) const {
+        if (!eco_.params().present) return 1;
+        return float(eco_.at(I(x*1000.f),I(z*1000.f)).v)/float(ecology::kV0);
+    }
+    // Grazers and predators at a point relative to their balanced density.
+    float grazersAt(float x,float z) const { return float(eco_.at(I(x*1000.f),I(z*1000.f)).g)*1e-6f; }
+    float predatorsAt(float x,float z) const { return float(eco_.at(I(x*1000.f),I(z*1000.f)).p)*1e-6f; }
+    // Take away a share (permille) of plants 'v', grazers 'g' or predators 'p' within a radius:
+    // a cull, a poisoning, a fire. The herds follow at their next census.
+    void cull(char what,float x,float z,float radiusM,I permille) {
+        eco_.cull(I(x*1000.f),I(z*1000.f),I(radiusM*1000.f),what,permille);
+        census();
     }
 
     const Config& config() const { return cfg_; }
@@ -352,6 +381,7 @@ public:
         applyCommands();
         updateAgents();
         crowdStep();
+        ecoTick();
         ++tick_;
         stats_.tickUs=(clock()-t0)*1e6;
         count();
@@ -382,7 +412,7 @@ public:
             const auto& s=sp_[h.species];
             const float hM=float(s.heightMm)*.001f;
             if (h.tier==Tier::hot) {
-                for (int a:h.agents) { const auto& g=agents_[a]; if (g.act!=Act::dead) push(instance(g),hM*g.scale); }
+                for (int a:h.agents) { if (a<0) continue; const auto& g=agents_[a]; if (g.act!=Act::dead) push(instance(g),hM*g.scale); }
                 continue;
             }
             // Whole-herd culling first: too small to see or outside the view.
@@ -508,6 +538,7 @@ private:
         float alarmVx=0, alarmVz=0;
         double alarmUntil=-1;
         float fear=0; double fearAt=0;     // fear of the player when last raised (fades, Memory.h)
+        std::uint64_t ecoOff=0;            // members the cell's balance does not feed now (Ecology.h)
         bool gone(int m,double now,float regrow) const { return goneAt[m]>=0 && now-goneAt[m]<regrow; }
     };
     struct Region { int cx=0, cz=0; std::vector<int> herds; };
@@ -649,13 +680,45 @@ private:
             w.male=!female(h,m);
             if (w.male) k*=float(o.malePermille)*.001f;
         }
+        if ((h.ecoOff>>m)&1) w.present=false;
         w.scale=k;
         // Rank: size, males first in a harem, a little seniority (dominance steepness of the species).
         w.rank=k*(w.male ? 1.2f : 1.f)+(1.1f-float(o.rankPermille)*.001f)*w.seniority*.3f;
         return w;
     }
     // Adults are always there; young slots only between birth and maturity.
-    bool present(const Herd& h,int m,double t) const { return m<h.size-youngSlots(h) || who(h,m,t).present; }
+    bool present(const Herd& h,int m,double t) const { return !((h.ecoOff>>m)&1) && (m<h.size-youngSlots(h) || who(h,m,t).present); }
+
+    // ------------------------------------------------ ecology census (Ecology.h)
+    // Expected animals of a species in one ecology cell at the balance.
+    float perCell(int species) const { return std::max(float(sp_[std::size_t(species)].perKm2)*cfg_.ecoCellM*cfg_.ecoCellM*1e-6f,.5f); }
+    float levelOf(int species,float x,float z) const {
+        if (!eco_.params().present) return 1;
+        if (species==grazers_) return grazersAt(x,z);
+        if (species==predators_ && eco_.params().predators) return predatorsAt(x,z);
+        return 1;
+    }
+    // Members the cell does not feed: within 15 % of the balance nothing changes (single kills are
+    // the herd's own losses); below it the highest slots leave, above it more herds appear at load.
+    void ecoMask(Herd& h) {
+        const float occ=levelOf(h.species,h.homeX,h.homeZ);
+        h.ecoOff=0;
+        if (occ>=.85f) return;
+        int alive=0;
+        for (int m=0;m<h.size;++m) alive+=!h.gone(m,time(),cfg_.regrowS);
+        const int keep=int(std::lround(float(h.size)*std::max(occ+.15f,0.f)));
+        int drop=alive-keep;
+        for (int m=h.size-1;m>=0 && drop>0;--m) if (!h.gone(m,time(),cfg_.regrowS)) { h.ecoOff|=std::uint64_t(1)<<m; --drop; }
+    }
+    void census() { for (auto& h:herds_) if (h.loaded) ecoMask(h); }
+    void ecoTick() {
+        if (!eco_.params().present) return;
+        ecoAcc_+=kDt;
+        const float stepS=std::max(cfg_.yearS,1.f)/float(ecology::kSteps);
+        bool stepped=false;
+        while (ecoAcc_>=stepS) { ecoAcc_-=stepS; eco_.step(); stepped=true; }
+        if (stepped || tick_%30==0) census();
+    }
 
     // ------------------------------------------------ memory (Memory.h)
     // Memory span in game seconds: planet days on the game's year.
@@ -784,7 +847,9 @@ private:
             if (!s.present || s.perKm2<=0) continue;
             // Expected animals in this region if it were all habitat; herds of the mean group size.
             const float mean=float(s.groupMin+s.groupMax)*.5f;
-            const float herdsExpected=float(s.perKm2)*km2/mean;
+            // More herds where the cell's grazers are above their balance (Ecology.h).
+            const float more=eco_.params().present && si==grazers_ ? std::clamp(levelOf(si,x0+R*.5f,z0+R*.5f),1.f,3.f) : 1.f;
+            const float herdsExpected=float(s.perKm2)*km2/mean*(more>1.15f ? more : 1.f);
             const auto make=[&](float hx,float hz,int i) {
                 Herd hd;
                 hd.region=k;
@@ -852,6 +917,10 @@ private:
                 if (!ok) continue;
                 make(hx,hz,i);
             }
+        }
+        if (eco_.params().present) {
+            eco_.touch(I((x0+R*.5f)*1000.f),I((z0+R*.5f)*1000.f));
+            for (int hi:r.herds) ecoMask(herds_[hi]);
         }
         regions_.emplace(k,std::move(r));
         ++stats_.generated;
@@ -1038,15 +1107,14 @@ private:
         for (int m=0;m<h.size;++m) {
             const auto w=who(h,m,time());
             int a=h.agents[m];
-            if (w.young && !w.present) {
-                // Grown up (or not yet born): the slot empties without a death.
+            if (!w.present) {
+                // Grown up, not yet born, or not fed by the cell: the slot empties without a death.
                 if (a>=0) { agents_[a].live=false; freeAgents_.push_back(a); h.agents[m]=-1; }
                 continue;
             }
             if (h.gone(m,time(),cfg_.regrowS)) continue;
             const bool regrown=h.goneAt[m]>=0;
             if (!regrown && a>=0) { if (w.young) { agents_[a].scale=w.scale; agents_[a].heel=w.atHeel; } continue; }
-            if (!regrown && !w.young) continue;
             if (a>=0 && agents_[a].act!=Act::dead) { h.goneAt[m]=-1; continue; }
             h.goneAt[m]=-1;
             if (a<0) { a=newAgent(); h.agents[m]=a; }
@@ -1229,6 +1297,12 @@ private:
         g.act=Act::dead;
         g.speed=0;
         const bool predator=sp_[g.species].niche==Niche::predator;
+        // A kill by the player takes one animal's share of the cell (predators' kills are in the model).
+        if (!byPredator && eco_.params().present && (g.species==grazers_ || (g.species==predators_ && eco_.params().predators))) {
+            auto& c=eco_.touch(I(g.x*1000.f),I(g.z*1000.f));
+            I& level=g.species==grazers_ ? c.g : c.p;
+            level=std::max<I>(level-I(1e6f/perCell(g.species)),0);
+        }
         if (!byPredator || !predator) markDanger(g.x,g.z,byPredator ? .6f : 1.f,predator && !byPredator);
         if (g.herd>=0) {
             if (!byPredator) {
@@ -1863,6 +1937,9 @@ private:
     std::vector<crowd::State> next_;
     std::vector<int> rows_;   // crowd step: herd index per batch herd row
     std::unordered_map<std::uint64_t,std::vector<Mark>> marks_;   // remembered kills by 30 m cell
+    ecology::Map eco_;
+    int grazers_=-1, predators_=-1;   // the species the ecology balances
+    float ecoAcc_=0;
     Stats stats_;
 };
 
