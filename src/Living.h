@@ -39,6 +39,7 @@
 #include "Genome.h"
 #include "Husbandry.h"
 #include "Mount.h"
+#include "Social.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -128,6 +129,8 @@ struct Species {
     I lengthMm=1000, heightMm=1000, massMg=1000000;
     I perKm2=0;            // animals per square kilometre of their habitat
     I groupMin=1, groupMax=1;
+    social::Params social{};   // mating, care, hierarchy, territory (Social.h)
+    I yearDays=365;            // planet days per year: social periods are in days
     std::vector<ecosystem::Genome> lines;  // gene lines to sample members from (may be empty)
     mount::Body body{};    // what it carries and pulls (Mount.h), for companions
 };
@@ -152,7 +155,8 @@ inline I density(const bodyplan::Plan& p,I scalePermille) {
 }
 
 // gravityMg: the planet the plan was built for (mounts: what it carries there and elsewhere).
-inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scalePermille=1000,I gravityMg=1000) {
+// seasonPermille and yearDays: the planet's seasons where the species lives (Social.h).
+inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scalePermille=1000,I gravityMg=1000,I seasonPermille=1000,I yearDays=365) {
     Species s;
     s.body=mount::body(p,gravityMg);
     s.niche=p.niche;
@@ -170,6 +174,8 @@ inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scale
         case Niche::swimmer: s.groupMin=6; s.groupMax=24; break;
         case Niche::crawler: s.groupMin=3; s.groupMax=10; break;
     }
+    s.yearDays=std::max<I>(yearDays,1);
+    s.social=social::derive(p,b,seasonPermille,s.yearDays,s.perKm2*2000/std::max<I>(s.groupMin+s.groupMax,1));
     return s;
 }
 
@@ -184,6 +190,7 @@ inline std::string describe(const std::vector<Species>& all) {
             (long long)s.groupMin,(long long)s.groupMax,(long long)r.flightMm,(long long)r.alertMm,(long long)r.tameTrust,
             (long long)r.trustPerFeed,(long long)r.stalkMm,(long long)r.attackMm,(long long)r.biteDamage,(long long)r.fleeMs);
         out+=line;
+        out+="  social "+social::describe(s.social)+"\n";
     }
     return out;
 }
@@ -203,15 +210,20 @@ struct Config {
     float coolM=140;          // and fall back to formation beyond this
     float worldM=0;           // half-size of the world square (0: unbounded)
     int promotePerTick=4;     // herds turned into agents per tick (streaming budget)
+    int maxAgents=1<<30;      // hot agents at most (quality profiles, src/Quality.h); nearest herds first
     int loadPerTick=6;        // regions generated per tick
     float regrowS=600;        // a killed or lost member is back after this
     I gravityMg=1000;         // surface gravity of the world (mounts and loads)
+    float yearS=3600;         // one planet year in game seconds (social periods scale with it)
+    float yearStart=0;        // year phase at time 0, from midwinter (0..1)
 };
 
 enum class Tier : std::uint8_t { warm, hot };
-enum class Act : std::uint8_t { calm, alert, flee, curious, follow, stay, guard, stalk, attack, dead };
+// display: sparring in the rut, song, posturing at an intruder; defend: a parent running at a
+// predator after its young; charge: a rut male or a parent rushing the player (append-only).
+enum class Act : std::uint8_t { calm, alert, flee, curious, follow, stay, guard, stalk, attack, dead, display, defend, charge };
 inline const char* name(Act a) {
-    static const char* n[]={"calm","alert","flee","curious","follow","stay","guard","stalk","attack","dead"};
+    static const char* n[]={"calm","alert","flee","curious","follow","stay","guard","stalk","attack","dead","display","defend","charge"};
     return n[int(a)];
 }
 enum class Stance : std::uint8_t { still, walk, run, crouch };
@@ -233,8 +245,14 @@ struct Player {
 enum class CommandKind : std::uint8_t { feed, strike, order, scare, breed, ride, dismount, pack };
 struct Command { CommandKind kind=CommandKind::feed; Order order=Order::follow; float reachM=2.5f; float massKg=0; };
 
-enum class EventKind : std::uint8_t { alarmed, fled, fed, tamed, ordered, killed, preyed, bitten, refused, born, mounted, dismounted, packed };
+enum class EventKind : std::uint8_t { alarmed, fled, fed, tamed, ordered, killed, preyed, bitten, refused, born, mounted, dismounted, packed,
+                                      display, defended, charged };
 struct Event { EventKind kind{}; std::uint64_t animal=0; int species=0; float x=0, z=0; };
+inline const char* name(EventKind k) {
+    static const char* n[]={"alarmed","fled","fed","tamed","ordered","killed","preyed","bitten","refused","born","mounted","dismounted","packed",
+                            "display","defended","charged"};
+    return n[int(k)];
+}
 
 // One drawable animal.
 struct Instance {
@@ -242,6 +260,7 @@ struct Instance {
     std::uint16_t species=0, line=0;
     std::uint8_t lod=0;     // 0 full, 1 crowd (baked animation), 2 rigid low poly, 3 impostor
     Act act=Act::calm;
+    bool male=false, young=false, leader=false;
     float x=0, y=0, z=0, yaw=0, scale=1;
     float speed=0, phase=0; // m/s and the stride or beat phase in [0,1)
 };
@@ -254,12 +273,14 @@ struct View {
     float heightPx=720;
     const float* viewProj=nullptr;
     std::array<float,4> lodPx{140,40,10,2};   // projected height for LOD 0,1,2,3; below the last: not drawn
+    int maxDrawn=0;                            // > 0: keep only the animals largest on screen
 };
 
 struct Stats {
     I regions=0, herds=0, hotHerds=0, agents=0, animals=0;   // loaded now
     I generated=0, unloaded=0, promoted=0, demoted=0;          // totals
     I kills=0, preyed=0, tamed=0, bites=0, alarms=0;
+    I young=0, displays=0, defended=0, charges=0, births=0;   // young loaded now, the rest totals
     I drawn=0;
     std::array<I,4> lod{};
     double tickUs=0, collectUs=0;
@@ -298,6 +319,16 @@ public:
     float sea() const { return ground_.sea; }
 
     void setPlayer(const Player& p) { player_=p; }
+    // Year phase from midwinter (0..1) and the species' social windows at this moment.
+    float yearPhase() const { return yearPhaseAt(time()); }
+    bool mating(int species) const { const auto& o=sp_[std::size_t(species)].social; return o.present && window(o.matingStart,o.matingLength,yearPhase()); }
+    bool birthing(int species) const { const auto& o=sp_[std::size_t(species)].social; return o.present && window(o.birthStart,o.birthLength,yearPhase()); }
+    // Home (territory centre) of every loaded herd of a species, for tests and debug drawing.
+    std::vector<std::array<float,2>> homes(int species) const {
+        std::vector<std::array<float,2>> out;
+        for (const auto& h:herds_) if (h.loaded && h.species==species) out.push_back({h.homeX,h.homeZ});
+        return out;
+    }
     void command(const Command& c) { commands_.push_back(c); }
 
     void step() {
@@ -315,6 +346,7 @@ public:
     void collect(const View& v,std::vector<Instance>& out) {
         const auto t0=clock();
         out.clear();
+        px_.clear();
         stats_.lod={};
         const float focal=v.heightPx*.5f/std::tan(v.fovY*.5f);
         auto push=[&](Instance in,float h) {
@@ -326,8 +358,8 @@ public:
             for (int k=0;k<4;++k) if (px>=v.lodPx[k]) { lod=k; break; }
             if (lod>3) return;
             in.lod=std::uint8_t(lod);
-            ++stats_.lod[lod];
             out.push_back(in);
+            px_.push_back(px);
         };
         for (auto& h:herds_) {
             if (!h.loaded) continue;
@@ -349,10 +381,25 @@ public:
             const Frame f{cx,cz,pathHeading(h,time()),pathSpeed(h,time())};
             for (int m=0;m<h.size;++m) {
                 if (h.gone(m,time(),cfg_.regrowS)) continue;
-                push(slotInstance(h,m,&f),hM*memberScale(h,m));
+                const auto w=who(h,m,time());
+                if (!w.present) continue;
+                const auto in=slotInstance(h,m,&f,&w);
+                push(in,hM*in.scale);
             }
         }
         for (int a:companions_) push(instance(agents_[a]),float(sp_[agents_[a].species].heightMm)*.001f*agents_[a].scale);
+        if (v.maxDrawn>0 && int(out.size())>v.maxDrawn) {
+            // Over the budget: the animals largest on screen stay, in their collected order.
+            std::vector<float> cut(px_);
+            std::nth_element(cut.begin(),cut.begin()+(v.maxDrawn-1),cut.end(),std::greater<float>());
+            const float edge=cut[std::size_t(v.maxDrawn-1)];
+            int keepAtEdge=v.maxDrawn-int(std::count_if(px_.begin(),px_.end(),[&](float p) { return p>edge; }));
+            std::size_t w=0;
+            for (std::size_t i=0;i<out.size();++i)
+                if (px_[i]>edge || (px_[i]==edge && keepAtEdge-->0)) out[w++]=out[i];
+            out.resize(w);
+        }
+        for (const auto& in:out) ++stats_.lod[in.lod];
         stats_.drawn=I(out.size());
         stats_.collectUs=(clock()-t0)*1e6;
     }
@@ -400,6 +447,15 @@ public:
         for (const auto& g:agents_) if (g.live && g.id==id) return I(g.trust);
         return 0;
     }
+    // Mother of a hot young animal (0 when none or not hot).
+    std::uint64_t mother(std::uint64_t id) const {
+        for (const auto& g:agents_) {
+            if (!g.live || g.id!=id || !g.young || g.herd<0) continue;
+            const int a=herds_[g.herd].agents[std::size_t(g.mother)];
+            return a>=0 && agents_[a].live ? agents_[a].id : 0;
+        }
+        return 0;
+    }
     // All hot agents (for tests and debug drawing).
     std::vector<Instance> agents() const {
         std::vector<Instance> out;
@@ -420,6 +476,7 @@ private:
         std::vector<float> goneAt;         // per member: time it died or left (<0: present)
         std::vector<std::uint16_t> trust;  // per member trust toward the player, kept while loaded
         std::vector<int> agents;           // hot: agent index per member slot (-1: absent)
+        float sparT=0;                     // hot: time to the next rut sparring bout
         bool gone(int m,double now,float regrow) const { return goneAt[m]>=0 && now-goneAt[m]<regrow; }
     };
     struct Region { int cx=0, cz=0; std::vector<int> herds; };
@@ -442,6 +499,10 @@ private:
         float cooldown=0;          // feeding and biting cooldown
         std::uint64_t kept=0;      // companions: the animal in the stock
         float packKg=0;            // companions: load on the back
+        bool male=false, young=false, leader=false, struck=false, heel=false;
+        int mother=-1;             // young: member slot of the mother in the herd
+        int foe=-1;                // display, defend: agent faced
+        float actT=0;              // display, defend, charge: time left
     };
 
     // Capacity of a companion with its pack and, when ridden, the rider.
@@ -505,6 +566,61 @@ private:
         events_.push_back({EventKind::packed,g.id,g.species,g.x,g.z});
     }
 
+    // ------------------------------------------------ social composition (Social.h)
+    // Every member slot of a herd is a pure function of the herd id and the year phase: sex,
+    // rank, whether it is a young one (and present: born and not yet grown), its mother and size.
+    struct Who { bool present=true, young=false, male=false, atHeel=false; int mother=-1; float scale=1, rank=0, seniority=0; };
+    static float fract(double x) { return float(x-std::floor(x)); }
+    float yearPhaseAt(double t) const { return fract(t/std::max(cfg_.yearS,1.f)+cfg_.yearStart); }
+    static bool window(I start,I length,float phase) { return length>=1000 || fract(double(phase)-double(start)*.001)<float(length)*.001f; }
+    int youngSlots(const Herd& h) const {
+        const auto& o=sp_[h.species].social;
+        if (!o.present || o.youngPermille<=0 || o.care==social::Care::none || h.size<3) return 0;
+        return std::max(1,int(I(h.size)*o.youngPermille/1000));
+    }
+    bool female(const Herd& h,int m) const {
+        return m==0 || detail::unit(detail::mix(h.id*5+std::uint64_t(m)))<float(sp_[h.species].social.femalePermille)*.001f;
+    }
+    int motherOf(const Herd& h,int m) const {
+        const int adults=h.size-youngSlots(h);
+        int n=0;
+        for (int k=0;k<adults;++k) n+=female(h,k);
+        int pick=int(detail::mix(h.id*11+std::uint64_t(m))%std::uint64_t(std::max(n,1)));
+        for (int k=0;k<adults;++k) if (female(h,k) && pick--==0) return k;
+        return 0;
+    }
+    Who who(const Herd& h,int m,double t) const {
+        const auto& s=sp_[h.species];
+        const auto& o=s.social;
+        Who w;
+        float k=.85f+.3f*detail::unit(detail::mix(h.id*3+std::uint64_t(m)));
+        if (!s.lines.empty()) k*=.8f+.4f*float(s.lines[std::size_t(h.line)%s.lines.size()][ecosystem::size])/255.f;
+        w.seniority=detail::unit(detail::mix(h.id*29+std::uint64_t(m)));
+        if (m>=h.size-youngSlots(h)) {
+            // Born in the birth window, grows to adult size by maturity, then joins the adults.
+            const float yr=float(s.yearDays);
+            const float birth=(float(o.birthStart)+float(o.birthLength)*detail::unit(detail::mix(h.id*7+std::uint64_t(m))))*.001f;
+            const float age=fract(double(yearPhaseAt(t))-double(birth));
+            const float mature=std::clamp(float(o.maturityDays)/yr,.05f,.9f);
+            w.young=true;
+            w.present=age<mature;
+            w.atHeel=age<std::min(float(o.careDays)/yr,mature);
+            k*=.35f+.65f*std::clamp(age/mature,0.f,1.f);
+            w.male=detail::unit(detail::mix(h.id*5+std::uint64_t(m)))<.5f;
+            w.mother=motherOf(h,m);
+            w.seniority=0;
+        } else {
+            w.male=!female(h,m);
+            if (w.male) k*=float(o.malePermille)*.001f;
+        }
+        w.scale=k;
+        // Rank: size, males first in a harem, a little seniority (dominance steepness of the species).
+        w.rank=k*(w.male ? 1.2f : 1.f)+(1.1f-float(o.rankPermille)*.001f)*w.seniority*.3f;
+        return w;
+    }
+    // Adults are always there; young slots only between birth and maturity.
+    bool present(const Herd& h,int m,double t) const { return m<h.size-youngSlots(h) || who(h,m,t).present; }
+
     // ------------------------------------------------ streaming
     static double clock() {
         using namespace std::chrono;
@@ -550,6 +666,50 @@ private:
             // Expected animals in this region if it were all habitat; herds of the mean group size.
             const float mean=float(s.groupMin+s.groupMax)*.5f;
             const float herdsExpected=float(s.perKm2)*km2/mean;
+            const auto make=[&](float hx,float hz,int i) {
+                Herd hd;
+                hd.region=k;
+                hd.id=detail::mix(k^(std::uint64_t(si)<<56)^std::uint64_t(i)*0x2545f4914f6cdd1dULL)|1;
+                hd.species=si;
+                hd.line=s.lines.empty() ? 0 : int(detail::mix(hd.id^7)%s.lines.size());
+                // Hunting pressure on a line makes it rarer in the herds generated from now on.
+                if (!s.lines.empty() && harvest_[std::size_t(si)].total>0)
+                    hd.line=husbandry::pickLine(husbandry::lineWeights(harvest_[std::size_t(si)],int(s.lines.size())),detail::mix(hd.id^7));
+                hd.size=s.groupMin+int(detail::mix(hd.id^11)%std::uint64_t(s.groupMax-s.groupMin+1));
+                hd.homeX=hx; hd.homeZ=hz;
+                const float speed=std::max(float(s.behave.cruiseMmS)*.001f,.05f);
+                hd.wanderM=std::clamp(speed*40.f,2.f,R*.6f);
+                // A territory holder wanders inside its own land.
+                if (s.social.territoryMm>0) hd.wanderM=std::min(hd.wanderM,float(s.social.territoryMm)*.00035f);
+                hd.fa=speed/hd.wanderM*(.25f+.2f*detail::unit(detail::mix(hd.id^13)));
+                hd.fb=hd.fa*(.6f+.3f*detail::unit(detail::mix(hd.id^17)));
+                hd.pa=6.283f*detail::unit(detail::mix(hd.id^19));
+                hd.pb=6.283f*detail::unit(detail::mix(hd.id^23));
+                if (s.niche==Niche::flyer) hd.altitude=std::max(float(s.behave.heightMm)*.001f,2.f);
+                if (s.niche==Niche::swimmer) hd.altitude=-std::max(float(s.behave.heightMm)*.001f,.5f);
+                hd.goneAt.assign(std::size_t(hd.size),-1.f);
+                if (led!=ledger_.end() && ordinal<int(led->second.goneAt.size()) &&
+                    led->second.goneAt[ordinal].size()==hd.goneAt.size()) hd.goneAt=led->second.goneAt[ordinal];
+                hd.trust.assign(std::size_t(hd.size),0);
+                ++ordinal;
+                r.herds.push_back(addHerd(std::move(hd)));
+            };
+            if (s.social.territoryMm>0) {
+                // Territories tile the land: one group per lattice cell of its share of area (the
+                // cell is the square of the territory's circle), home jittered inside the cell.
+                // A pure function of the cell, so every region agrees on who lives where.
+                const float S=float(s.social.territoryMm)*.001f*1.7725f;
+                const int ix0=int(std::floor(x0/S)), ix1=int(std::floor((x0+R)/S));
+                const int iz0=int(std::floor(z0/S)), iz1=int(std::floor((z0+R)/S));
+                int i=0;
+                for (int iz=iz0;iz<=iz1;++iz) for (int ix=ix0;ix<=ix1;++ix) {
+                    const std::uint64_t hc=detail::mix(seed_^detail::mix(detail::key(ix,iz)*131+std::uint64_t(si)*0x9e37+0x7e11));
+                    const float hx=(float(ix)+.25f+.5f*detail::unit(hc))*S, hz=(float(iz)+.25f+.5f*detail::unit(detail::mix(hc^0x5555)))*S;
+                    if (hx<x0 || hx>=x0+R || hz<z0 || hz>=z0+R || !habitat(s.niche,hx,hz)) continue;
+                    make(hx,hz,i++);
+                }
+                continue;
+            }
             std::uint64_t h=detail::mix(seed_^detail::mix(k*31+std::uint64_t(si)*0x9e37));
             int n=int(herdsExpected);
             if (detail::unit(h)<herdsExpected-float(n)) ++n;
@@ -565,30 +725,7 @@ private:
                     ok=habitat(s.niche,hx,hz);
                 }
                 if (!ok) continue;
-                Herd hd;
-                hd.region=k;
-                hd.id=detail::mix(k^(std::uint64_t(si)<<56)^std::uint64_t(i)*0x2545f4914f6cdd1dULL)|1;
-                hd.species=si;
-                hd.line=s.lines.empty() ? 0 : int(detail::mix(hd.id^7)%s.lines.size());
-                // Hunted lines are met less often in herds generated after the kills.
-                if (!s.lines.empty() && harvest_[std::size_t(si)].total>0)
-                    hd.line=husbandry::pickLine(husbandry::lineWeights(harvest_[std::size_t(si)],int(s.lines.size())),detail::mix(hd.id^7));
-                hd.size=s.groupMin+int(detail::mix(hd.id^11)%std::uint64_t(s.groupMax-s.groupMin+1));
-                hd.homeX=hx; hd.homeZ=hz;
-                const float speed=std::max(float(s.behave.cruiseMmS)*.001f,.05f);
-                hd.wanderM=std::clamp(speed*40.f,2.f,R*.6f);
-                hd.fa=speed/hd.wanderM*(.25f+.2f*detail::unit(detail::mix(hd.id^13)));
-                hd.fb=hd.fa*(.6f+.3f*detail::unit(detail::mix(hd.id^17)));
-                hd.pa=6.283f*detail::unit(detail::mix(hd.id^19));
-                hd.pb=6.283f*detail::unit(detail::mix(hd.id^23));
-                if (s.niche==Niche::flyer) hd.altitude=std::max(float(s.behave.heightMm)*.001f,2.f);
-                if (s.niche==Niche::swimmer) hd.altitude=-std::max(float(s.behave.heightMm)*.001f,.5f);
-                hd.goneAt.assign(std::size_t(hd.size),-1.f);
-                if (led!=ledger_.end() && ordinal<int(led->second.goneAt.size()) &&
-                    led->second.goneAt[ordinal].size()==hd.goneAt.size()) hd.goneAt=led->second.goneAt[ordinal];
-                hd.trust.assign(std::size_t(hd.size),0);
-                ++ordinal;
-                r.herds.push_back(addHerd(std::move(hd)));
+                make(hx,hz,i);
             }
         }
         regions_.emplace(k,std::move(r));
@@ -648,12 +785,7 @@ private:
         const float a=float(m)*2.39996323f+detail::unit(detail::mix(h.id+std::uint64_t(m)))*.6f;
         ox=r*std::cos(a); oz=r*std::sin(a);
     }
-    float memberScale(const Herd& h,int m) const {
-        const auto& s=sp_[h.species];
-        float k=.85f+.3f*detail::unit(detail::mix(h.id*3+std::uint64_t(m)));
-        if (!s.lines.empty()) k*=.8f+.4f*float(s.lines[std::size_t(h.line)%s.lines.size()][ecosystem::size])/255.f;
-        return k;
-    }
+    float memberScale(const Herd& h,int m) const { return who(h,m,time()).scale; }
     float placeY(int species,float x,float z,float altitude) const {
         const float g=ground_.height(x,z);
         if (sp_[species].niche==Niche::swimmer) return std::min(ground_.sea+altitude,ground_.sea-.2f);
@@ -661,11 +793,19 @@ private:
         return g;
     }
     struct Frame { float x, z, yaw, speed; };   // a warm herd's path point at this tick
-    Instance slotInstance(const Herd& h,int m,const Frame* f=nullptr) const {
+    Instance slotInstance(const Herd& h,int m,const Frame* f=nullptr,const Who* known=nullptr) const {
         const double t=time();
         float cx,cz,ox,oz;
         if (f) { cx=f->x; cz=f->z; } else pathAt(h,t,cx,cz);
-        slot(h,m,ox,oz);
+        const auto w=known ? *known : who(h,m,t);
+        if (w.young) {
+            // A young one keeps close to its mother's slot.
+            slot(h,w.mother,ox,oz);
+            const auto& s=sp_[h.species];
+            const float near=std::max(float(s.behave.spacingMm)*.001f,float(s.lengthMm)*.0012f)*(w.atHeel ? .45f : .8f);
+            const float a=6.283f*detail::unit(detail::mix(h.id*13+std::uint64_t(m)));
+            ox+=near*std::cos(a); oz+=near*std::sin(a);
+        } else slot(h,m,ox,oz);
         const float yaw=f ? f->yaw : pathHeading(h,t);
         Instance in;
         in.id=h.id*64+std::uint64_t(m);
@@ -674,7 +814,8 @@ private:
         in.x=cx+ox; in.z=cz+oz;
         in.y=placeY(h.species,in.x,in.z,h.altitude);
         in.yaw=yaw+.2f*std::sin(float(m)*1.7f);
-        in.scale=memberScale(h,m);
+        in.scale=w.scale;
+        in.male=w.male; in.young=w.young;
         in.speed=f ? f->speed : pathSpeed(h,t);
         const float stride=std::max(float(sp_[h.species].lengthMm)*.0012f,.05f);
         in.phase=float(std::fmod(double(in.speed)*t/stride+float(m)*.37,1.0));
@@ -701,7 +842,14 @@ private:
             else if (tick_%30==0) regrow(i);
         }
         std::sort(up.begin(),up.end());
-        for (auto& [d,i]:up) { if (budget--<=0) break; promote(i); }
+        I agents=I(companions_.size());
+        for (const auto& h:herds_) if (h.loaded && h.tier==Tier::hot) for (int a:h.agents) agents+=a>=0;
+        for (auto& [d,i]:up) {
+            if (budget--<=0) break;
+            if (agents+herds_[i].size>I(cfg_.maxAgents)) break;   // the agent cap: farther herds stay formations
+            promote(i);
+            agents+=herds_[i].size;
+        }
     }
 
     void centroid(const Herd& h,float& x,float& z) const {
@@ -721,28 +869,42 @@ private:
         auto& h=herds_[hi];
         h.tier=Tier::hot;
         h.agents.assign(std::size_t(h.size),-1);
+        h.sparT=10.f+20.f*detail::unit(detail::mix(h.id^std::uint64_t(tick_)));
         for (int m=0;m<h.size;++m) {
             if (h.gone(m,time(),cfg_.regrowS)) continue;
+            const auto w=who(h,m,time());
+            if (!w.present) continue;
             if (h.goneAt[m]>=0) h.goneAt[m]=-1;        // regrown
             const auto in=slotInstance(h,m);
             const int a=newAgent();
             auto& g=agents_[a];
             g.live=true; g.id=in.id; g.herd=hi; g.member=m; g.species=h.species; g.line=h.line;
             g.x=in.x; g.y=in.y; g.z=in.z; g.heading=in.yaw; g.speed=in.speed; g.phase=in.phase; g.scale=in.scale;
+            g.male=w.male; g.young=w.young; g.mother=w.mother; g.heel=w.atHeel;
             g.trust=float(h.trust[m]);
             h.agents[m]=a;
         }
         ++stats_.promoted;
     }
 
-    // A hot herd gets back members whose regrowth time has passed (born or joined from outside).
+    // A hot herd gets back members whose regrowth time has passed (born or joined from outside),
+    // its young are born in the birth window, and young that have grown up leave the young class.
     void regrow(int hi) {
         auto& h=herds_[hi];
         for (int m=0;m<h.size;++m) {
-            if (h.goneAt[m]<0 || h.gone(m,time(),cfg_.regrowS)) continue;
-            h.goneAt[m]=-1;
+            const auto w=who(h,m,time());
             int a=h.agents[m];
-            if (a>=0 && agents_[a].act!=Act::dead) continue;
+            if (w.young && !w.present) {
+                // Grown up (or not yet born): the slot empties without a death.
+                if (a>=0) { agents_[a].live=false; freeAgents_.push_back(a); h.agents[m]=-1; }
+                continue;
+            }
+            if (h.gone(m,time(),cfg_.regrowS)) continue;
+            const bool regrown=h.goneAt[m]>=0;
+            if (!regrown && a>=0) { if (w.young) { agents_[a].scale=w.scale; agents_[a].heel=w.atHeel; } continue; }
+            if (!regrown && !w.young) continue;
+            if (a>=0 && agents_[a].act!=Act::dead) { h.goneAt[m]=-1; continue; }
+            h.goneAt[m]=-1;
             if (a<0) { a=newAgent(); h.agents[m]=a; }
             const auto in=slotInstance(h,m);
             float cx,cz; centroid(h,cx,cz);
@@ -750,8 +912,16 @@ private:
             auto& g=agents_[a];
             g=Agent{};
             g.live=true; g.id=in.id; g.herd=hi; g.member=m; g.species=h.species; g.line=h.line;
-            g.x=in.x+cx-px; g.z=in.z+cz-pz; g.y=placeY(h.species,g.x,g.z,h.altitude);
-            g.heading=in.yaw; g.scale=in.scale*.8f;
+            g.x=in.x+cx-px; g.z=in.z+cz-pz;
+            if (w.young) {
+                const int ma=h.agents[std::size_t(w.mother)];
+                if (ma>=0 && agents_[ma].live && agents_[ma].act!=Act::dead) { g.x=agents_[ma].x+.3f; g.z=agents_[ma].z+.3f; }
+                events_.push_back({EventKind::born,g.id,g.species,g.x,g.z});
+                ++stats_.births;
+            }
+            g.y=placeY(h.species,g.x,g.z,h.altitude);
+            g.heading=in.yaw; g.scale=w.young ? w.scale : w.scale*.8f;
+            g.male=w.male; g.young=w.young; g.mother=w.mother; g.heel=w.atHeel;
         }
     }
 
@@ -913,7 +1083,7 @@ private:
         for (int b:h.agents) {
             if (b<0) continue;
             auto& o=agents_[b];
-            if (o.act==Act::dead) continue;
+            if (o.act==Act::dead || o.act==Act::charge || o.act==Act::defend) continue;
             if (o.act!=Act::flee) ++stats_.alarms;
             o.act=Act::flee; o.panic=fleeS; o.tx=tx; o.tz=tz;
         }
@@ -946,6 +1116,40 @@ private:
             const float spacing=std::max(float(b.spacingMm)*.001f,float(s.lengthMm)*.0012f);
             // A hunted species flees from farther away.
             const float wary=float(husbandry::wariness(harvest_[std::size_t(h.species)]))*.001f;
+            const float lengthM=float(s.lengthMm)*.001f;
+            // Social order: the leader (matriarch or alpha) and the two top males (Social.h).
+            const auto& so=s.social;
+            const bool rut=so.present && window(so.matingStart,so.matingLength,yearPhaseAt(t));
+            int lead=-1, top=-1, top2=-1;
+            {
+                float lr=-1e9f, tr=-1e9f, tr2=-1e9f;
+                for (int m=0;m<int(h.agents.size());++m) {
+                    const int a=h.agents[m];
+                    if (a<0 || agents_[a].act==Act::dead) continue;
+                    auto& g=agents_[a];
+                    g.leader=false;
+                    if (g.young) continue;
+                    const auto w=who(h,m,t);
+                    const float score=so.leader==social::Leader::matriarch ? (female(h,m) ? w.seniority : -1.f) : w.rank;
+                    if (so.leader!=social::Leader::none && score>lr) { lr=score; lead=a; }
+                    if (g.male) {
+                        if (w.rank>tr) { top2=top; tr2=tr; top=a; tr=w.rank; }
+                        else if (w.rank>tr2) { top2=a; tr2=w.rank; }
+                    }
+                }
+                if (lead>=0) agents_[lead].leader=true;
+            }
+            // The rut: the two top males of a herd spar every half minute or so.
+            if (rut && so.display==social::Display::spar && top>=0 && top2>=0) {
+                h.sparT-=dt;
+                auto& A=agents_[top]; auto& B=agents_[top2];
+                if (h.sparT<=0 && A.act==Act::calm && B.act==Act::calm) {
+                    A.act=B.act=Act::display; A.actT=B.actT=6.f; A.foe=top2; B.foe=top;
+                    events_.push_back({EventKind::display,A.id,A.species,A.x,A.z});
+                    ++stats_.displays;
+                    h.sparT=20.f+20.f*detail::unit(detail::mix(h.id^std::uint64_t(tick_)));
+                }
+            }
             for (int m=0;m<int(h.agents.size());++m) {
                 const int ai=h.agents[m];
                 if (ai<0) continue;
@@ -958,13 +1162,30 @@ private:
                 const float fid=float(r.flightMm)*.001f*wary*threat*(1.f-.9f*trustK);
                 const float alert=float(r.alertMm)*.001f*wary*threat*(1.f-.8f*trustK);
                 float wantX=0, wantZ=0, want=0;
+                // Song in the breeding season: a calm bird sings now and then (no change of course).
+                if (rut && so.display==social::Display::song && g.act==Act::calm && !g.young &&
+                    detail::unit(detail::mix(g.id^std::uint64_t(tick_)*0x2545f4914f6cdd1dULL))<dt/40.f) {
+                    g.act=Act::display; g.actT=3.f; g.foe=-1;
+                    events_.push_back({EventKind::display,g.id,g.species,g.x,g.z});
+                    ++stats_.displays;
+                }
                 if (s.niche==Niche::predator) {
-                    predatorStep(g,h,s,cx,cz,ax,az,cruise,sprint,pd,threat,wantX,wantZ,want,dt);
+                    predatorStep(g,h,s,cx,cz,ax,az,cruise,sprint,pd,threat,lead,wantX,wantZ,want,dt);
                 } else {
-                    // Prey: predators in sight panic the herd.
+                    // Prey: predators in sight panic the herd; a mother runs at one after her young.
                     for (int p:hunters) {
                         const auto& q=agents_[p];
                         const float d=std::hypot(q.x-g.x,q.z-g.z);
+                        if (!g.young && so.defendMassMg>0 && q.target>=0 && g.act!=Act::charge) {
+                            const auto& y=agents_[q.target];
+                            const I guard=so.defendMassMg*(g.male ? so.malePermille : 1000)/1000;
+                            if (y.live && y.young && y.herd==g.herd && y.mother==g.member && sp_[q.species].massMg<=guard &&
+                                d<std::max(float(b.senseMm)*.0005f,15.f)) {
+                                if (g.act!=Act::defend) { g.act=Act::defend; g.foe=p; g.actT=8.f; }
+                                continue;
+                            }
+                        }
+                        if (g.act==Act::defend) continue;
                         // A rushing predator inside the flight distance is noticed within about a second
                         // (startle delay, seeded per animal and tick); one walking close is noticed at once.
                         const bool rush=(q.hunting || q.act==Act::stalk || q.act==Act::attack) && d<float(r.flightMm)*.001f &&
@@ -976,9 +1197,25 @@ private:
                     }
                     // A curious animal walking up to a still player does not bolt at its own approach.
                     const bool approaching=g.act==Act::curious && pv<.5f;
-                    if (threat>0 && pd<fid && g.act!=Act::flee && !approaching) {
-                        events_.push_back({EventKind::fled,g.id,g.species,g.x,g.z});
-                        panicHerd(g,player_.x,player_.z);
+                    if (threat>0 && pd<fid && g.act!=Act::flee && g.act!=Act::charge && g.act!=Act::defend && !approaching) {
+                        // A rut male or a mother with a calf at heel rushes the player; the rest run. The
+                        // herd's top male answers an alarm raised by any member if the player is in sight.
+                        int c=charger(h,g,ai,top,rut,trustK) ? ai : -1;
+                        if (c<0 && top>=0 && top!=ai) {
+                            const auto& T=agents_[top];
+                            const float tk=r.tameTrust>0 ? std::clamp(T.trust/float(r.tameTrust),0.f,1.f) : 0.f;
+                            if (T.act!=Act::flee && std::hypot(T.x-player_.x,T.z-player_.z)<alert && charger(h,T,top,top,rut,tk)) c=top;
+                        }
+                        if (c>=0) {
+                            auto& C=agents_[c];
+                            events_.push_back({EventKind::charged,C.id,C.species,C.x,C.z});
+                            ++stats_.charges;
+                            panicHerd(g,player_.x,player_.z);
+                            C.act=Act::charge; C.actT=5.f; C.struck=false;
+                        } else {
+                            events_.push_back({EventKind::fled,g.id,g.species,g.x,g.z});
+                            panicHerd(g,player_.x,player_.z);
+                        }
                     } else if (g.act==Act::calm && threat>0 && pd<alert) {
                         g.act=Act::alert; g.timer=2.f;
                         events_.push_back({EventKind::alarmed,g.id,g.species,g.x,g.z});
@@ -987,12 +1224,44 @@ private:
                     // slowly earns up to 60 % of the trust taming needs; feeding gives the rest.
                     if (r.tameTrust>0 && threat>0 && g.act!=Act::flee && pd<alert*1.5f && (pv<.3f || (player_.crouch && pv<1.f)))
                         g.trust=std::max(g.trust,std::min(g.trust+float(r.tameTrust)/90.f*dt,float(r.tameTrust)*.6f));
-                    if (g.act==Act::flee) {
+                    const int ma=g.young && g.mother>=0 && g.mother<int(h.agents.size()) ? h.agents[std::size_t(g.mother)] : -1;
+                    const Agent* mom=ma>=0 && agents_[ma].live && agents_[ma].act!=Act::dead ? &agents_[ma] : nullptr;
+                    if (g.act==Act::charge) {
+                        g.actT-=dt;
+                        wantX=-pdx/pd; wantZ=-pdz/pd; want=sprint;
+                        if (!g.struck && pd<lengthM*.6f+.8f) {
+                            player_.health=std::max(0.f,player_.health-float(std::clamp<I>(massRoot4(s.massMg)/25,10,250)));
+                            g.struck=true;
+                            ++stats_.bites;
+                            events_.push_back({EventKind::bitten,g.id,g.species,g.x,g.z});
+                        }
+                        if (g.struck || g.actT<=0 || threat<=0) { g.act=Act::flee; g.panic=float(r.fleeMs)*.0005f; g.tx=player_.x; g.tz=player_.z; }
+                    } else if (g.act==Act::defend) {
+                        g.actT-=dt;
+                        Agent* q=g.foe>=0 && g.foe<int(agents_.size()) ? &agents_[g.foe] : nullptr;
+                        if (!q || !q->live || q->act==Act::dead || q->act==Act::flee || q->target<0 || g.actT<=0) { g.act=Act::alert; g.timer=3.f; }
+                        else {
+                            const float dx=q->x-g.x, dz=q->z-g.z, d=std::hypot(dx,dz)+1e-3f;
+                            wantX=dx/d; wantZ=dz/d; want=sprint;
+                            if (d<lengthM*.8f+.5f) {
+                                // The predator gives up the young and keeps off for a while.
+                                q->act=Act::flee; q->panic=4.f; q->tx=g.x; q->tz=g.z; q->target=-1; q->hunting=false; q->cooldown=20.f;
+                                events_.push_back({EventKind::defended,g.id,g.species,g.x,g.z});
+                                ++stats_.defended;
+                                g.act=Act::alert; g.timer=3.f;
+                            }
+                        }
+                    } else if (g.act==Act::flee) {
                         g.panic-=dt;
                         if (threat>0 && pd<fid*1.3f) { g.tx=player_.x; g.tz=player_.z; g.panic=std::max(g.panic,1.f); }
                         float fx=g.x-g.tx, fz=g.z-g.tz;
                         const float fl=std::hypot(fx,fz)+1e-3f;
                         wantX=fx/fl; wantZ=fz/fl;
+                        // A young one at heel runs to its mother's side.
+                        if (mom && g.heel && mom->act!=Act::defend && mom->act!=Act::charge) {
+                            const float dx=mom->x-g.x, dz=mom->z-g.z, d=std::hypot(dx,dz)+1e-3f;
+                            if (d>spacing) { wantX=wantX*.4f+dx/d*.8f; wantZ=wantZ*.4f+dz/d*.8f; }
+                        }
                         // Small (young, light) members run a little slower: they are the ones caught.
                         want=(g.stamina>0 ? sprint : cruise*1.3f)*std::clamp(.7f+.3f*g.scale,.8f,1.05f);
                         g.stamina=std::max(0.f,g.stamina-dt/std::max(float(b.enduranceMs)*.001f,1.f));
@@ -1012,11 +1281,32 @@ private:
                             if (trustK<.4f || pd>float(r.alertMm)*.002f+5) g.act=Act::calm;
                         } else if (trustK>.5f && threat>0 && pv<.3f && pd<float(r.alertMm)*.001f) {
                             g.act=Act::curious;
+                        } else if (g.act==Act::display) {
+                            // Sparring: square up to the rival a body length away, then go back to grazing.
+                            g.actT-=dt;
+                            const Agent* f=g.foe>=0 && g.foe<int(agents_.size()) && agents_[g.foe].live && agents_[g.foe].act!=Act::dead ? &agents_[g.foe] : nullptr;
+                            if (f) {
+                                const float dx=f->x-g.x, dz=f->z-g.z, d=std::hypot(dx,dz)+1e-3f;
+                                if (d>lengthM*1.1f) { wantX=dx/d; wantZ=dz/d; want=cruise; }
+                                else g.heading=turnTo(g.heading,std::atan2(dz,dx),3.f*dt);
+                            }
+                            if (g.actT<=0) g.act=Act::calm;
                         } else {
-                            // Calm: follow the path with the herd, keep spacing.
-                            float tx=ax+(g.x-cx)*.0f, tz=az+(g.z-cz)*.0f;
+                            // Calm: follow the leader (or the path) with the herd, keep spacing; a young
+                            // one keeps at its mother's side.
                             float ox,oz; slot(h,m,ox,oz);
-                            tx+=ox; tz+=oz;
+                            float tx=ax+ox, tz=az+oz;
+                            if (lead>=0 && lead!=ai) {
+                                const auto& L=agents_[lead];
+                                float lx,lz; slot(h,L.member,lx,lz);
+                                tx=L.x+ox-lx; tz=L.z+oz-lz;
+                            }
+                            if (mom) {
+                                const float back=spacing*(g.heel ? .5f : .9f);
+                                const float side=(g.member&1) ? .35f : -.35f;
+                                tx=mom->x-std::cos(mom->heading)*back-std::sin(mom->heading)*back*side;
+                                tz=mom->z-std::sin(mom->heading)*back+std::cos(mom->heading)*back*side;
+                            }
                             const float dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
                             // A calm animal does not walk into its own flight distance: it waits.
                             const bool blocked=threat>0 && std::hypot(tx-player_.x,tz-player_.z)<fid*1.6f && pd<fid*2.5f;
@@ -1042,8 +1332,25 @@ private:
         companionsStep(dt);
     }
 
+    // Stands up to the player instead of running: the top male of a sparring species in the rut, or
+    // a mother whose young is at heel close by, when the player is not heavier than it can take on.
+    bool charger(const Herd& h,const Agent& g,int ai,int top,bool rut,float trustK) const {
+        const auto& s=sp_[h.species];
+        const auto& so=s.social;
+        if (so.defendMassMg<=0 || g.young || trustK>.3f) return false;
+        const I own=so.defendMassMg*(g.male ? so.malePermille : 1000)/1000;
+        if (own<75000000) return false;
+        if (rut && ai==top && so.display==social::Display::spar) return true;
+        for (int a:h.agents) {
+            if (a<0) continue;
+            const auto& y=agents_[a];
+            if (y.young && y.heel && y.mother==g.member && y.act!=Act::dead && std::hypot(y.x-g.x,y.z-g.z)<15.f) return true;
+        }
+        return false;
+    }
+
     void predatorStep(Agent& g,Herd& h,const Species& s,float cx,float cz,float ax,float az,float cruise,float sprint,
-                      float pd,float threat,float& wantX,float& wantZ,float& want,float dt) {
+                      float pd,float threat,int lead,float& wantX,float& wantZ,float& want,float dt) {
         const auto& r=s.reaction;
         const auto& b=s.behave;
         const float pdx=g.x-player_.x, pdz=g.z-player_.z;
@@ -1097,7 +1404,8 @@ private:
             for (int i=0;i<int(agents_.size());++i) {
                 const auto& q=agents_[i];
                 if (!q.live || q.act==Act::dead || q.herd<0 || sp_[q.species].niche!=Niche::grazer) continue;
-                const float d=std::hypot(q.x-g.x,q.z-g.z);
+                // Young ones are easier: a hunter takes a calf twice as far away over an adult.
+                const float d=std::hypot(q.x-g.x,q.z-g.z)*(q.young ? .55f : 1.f);
                 if (d<best) { best=d; g.target=i; }
             }
             g.hunting=false;
@@ -1122,7 +1430,13 @@ private:
         }
         g.stamina=std::min(1.f,g.stamina+dt/std::max(float(b.restMs)*.001f,1.f));
         float ox,oz; slot(h,g.member,ox,oz);
-        const float tx=ax+ox, tz=az+oz, dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
+        float tx=ax+ox, tz=az+oz;
+        if (lead>=0 && &agents_[lead]!=&g) {   // the pack trails its alpha
+            const auto& L=agents_[lead];
+            float lx,lz; slot(h,L.member,lx,lz);
+            tx=L.x+ox-lx; tz=L.z+oz-lz;
+        }
+        const float dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
         (void)cx; (void)cz;
         if (d>.3f) { wantX=dx/d; wantZ=dz/d; want=std::min(cruise*std::clamp(d/3.f,.3f,1.6f),sprint); }
     }
@@ -1198,6 +1512,7 @@ private:
         in.id=g.id; in.species=std::uint16_t(g.species); in.line=std::uint16_t(g.line);
         in.x=g.x; in.y=g.y; in.z=g.z; in.yaw=g.heading; in.scale=g.scale;
         in.speed=g.speed; in.phase=g.phase; in.act=g.act;
+        in.male=g.male; in.young=g.young; in.leader=g.leader;
         return in;
     }
 
@@ -1211,17 +1526,22 @@ private:
 
     void count() {
         stats_.regions=I(regions_.size());
-        I herds=0, hot=0, agents=0, animals=0;
+        I herds=0, hot=0, agents=0, animals=0, young=0;
         for (const auto& h:herds_) {
             if (!h.loaded) continue;
             ++herds;
             if (h.tier==Tier::hot) {
                 ++hot;
-                for (int a:h.agents) if (a>=0 && agents_[a].act!=Act::dead) { ++agents; ++animals; }
-            } else for (int m=0;m<h.size;++m) animals+=!h.gone(m,time(),cfg_.regrowS);
+                for (int a:h.agents) if (a>=0 && agents_[a].act!=Act::dead) { ++agents; ++animals; young+=agents_[a].young; }
+            } else for (int m=0;m<h.size;++m) {
+                if (h.gone(m,time(),cfg_.regrowS) || !present(h,m,time())) continue;
+                ++animals;
+                young+=m>=h.size-youngSlots(h);
+            }
         }
         agents+=I(companions_.size());
         animals+=I(companions_.size());
+        stats_.young=young;
         stats_.herds=herds; stats_.hotHerds=hot; stats_.agents=agents; stats_.animals=animals;
     }
 
@@ -1240,6 +1560,7 @@ private:
     std::vector<Agent> agents_;
     std::vector<int> freeAgents_;
     std::vector<int> companions_;
+    std::vector<float> px_;   // collect(): projected height per collected instance
     husbandry::Stock stock_;
     int riding_=-1;
     std::vector<husbandry::Harvest> harvest_;

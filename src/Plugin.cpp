@@ -14,6 +14,7 @@
 #include "Symbiosis.h"
 #include "Depths.h"
 #include "Microfauna.h"
+#include "Sapience.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -590,6 +591,49 @@ Value voiceReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
+// Minds of one planet (Sapience.h): the evolved species most able to think,
+// whether it awakened, its body and its culture. Keys `minds` and `threshold`
+// on top of the `bodyplan` request.
+Value sapienceReply(const std::string& args) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    sapience::Settings s;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (key=="minds") {
+            if (v.type!=Value::Type::String) throw std::invalid_argument("Expected minds auto, always or never");
+            s.minds=sapience::minds(v.str());
+        } else if (key=="threshold") {
+            long long n=-1;
+            auto end=v.s.data()+v.s.size();
+            auto parsed=std::from_chars(v.s.data(),end,n);
+            if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end || n<1 || n>1000)
+                throw std::invalid_argument("Expected integer threshold 1..1000");
+            s.threshold=n;
+        } else if (key=="evolve") throw std::invalid_argument("Minds need evolution: evolve is not a sapience key");
+        else rest.set(key,v);
+    }
+    EvolutionArgs x;
+    const auto planet=evolutionArgs(plugins::json::dump(rest),x);
+    const auto r=read(planet,true,true,true);
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    const auto e=environment(r);
+    const auto a=evolveAnimals(e,{x.seed,x.epochs},true);
+    const auto report=sapience::think(e,a.history,a.plans,s);
+    auto result=plugins::json::parseOr(sapience::json(report));
+    if (report.mind.present) {
+        auto body=planValue(report.mind.body,&a);
+        body.set("vector",plugins::json::parseOr(sapience::vector(report.mind)));
+        for (auto& m : result.obj) if (m.first=="mind") m.second.set("body",std::move(body));
+    }
+    result.set("schema",Value::number(1)).set("experiment",Value::string("sapience"))
+          .set("preset",Value::string(r.preset)).set("seed",Value::number(std::int64_t(x.seed)))
+          .set("epochs",Value::number(x.epochs));
+    return result;
+}
+
 // The planet of a biome-level request. Keys in `own` are the method's own flags
 // (0 or 1) and are taken out before the planet is read.
 struct AtlasArgs { biome::Atlas atlas; std::string preset; std::map<std::string,std::int64_t> flags; };
@@ -892,6 +936,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
             if (method=="symbiosis") return reply.ok(symbiosisReply(args));
             if (method=="depths") return reply.ok(depthsReply(args));
             if (method=="microfauna") return reply.ok(microfaunaReply(args));
+            if (method=="sapience") return reply.ok(plugins::json::dump(sapienceReply(args)));
             if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
