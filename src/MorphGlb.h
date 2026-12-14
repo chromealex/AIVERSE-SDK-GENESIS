@@ -17,71 +17,73 @@ struct AnimClip {
     std::vector<std::pair<int, std::vector<Vec3>>> translations;  // bone, keys
     std::vector<std::pair<int, std::vector<Vec4>>> rotations;
     std::vector<std::pair<int, std::vector<Vec3>>> scales;  // bone, keys (eyes widen and narrow)
+    // Blendshape weights by target name (GlbAsset::targets), one per key. Names the asset has no
+    // target for are dropped; a target no track names stays at 0.
+    std::vector<std::pair<std::string, std::vector<double>>> morphs;
+};
+
+// A blendshape (glTF morph target) on the surface's vertex table: offsets at weight 1.
+struct MorphTarget {
+    std::string name;
+    std::vector<Vec3> positions;   // one per vertex, metres
+    std::vector<Vec3> normals;     // one per vertex (empty: no normal offsets)
+};
+
+// A coarser level of detail: the same vertex table drawn with fewer materials (the fur shells of
+// MorphFur.h drop out first). The engine switches below maxPixels of screen height (extras aiverseLods).
+struct GlbLod {
+    std::vector<int> materials;    // material indices kept
+    double maxPixels = 0;
 };
 
 namespace glbd {
 
-// Minimal JSON value with sorted object keys (json.dumps(sort_keys=True)).
-struct J {
-    using Arr = std::vector<J>;
-    using Obj = std::map<std::string, J>;
-    std::variant<long long, double, std::string, bool, Arr, Obj> v;
-    J() : v(Obj{}) {}
-    J(int x) : v((long long)x) {}
-    J(long long x) : v(x) {}
-    J(size_t x) : v((long long)x) {}
-    J(double x) : v(x) {}
-    J(bool x) : v(x) {}
-    J(const char* x) : v(std::string(x)) {}
-    J(std::string x) : v(std::move(x)) {}
-    J(Arr x) : v(std::move(x)) {}
-    J(Obj x) : v(std::move(x)) {}
-    J& operator[](const std::string& k) { return std::get<Obj>(v)[k]; }
-    Arr& arr() { return std::get<Arr>(v); }
-    bool has(const std::string& k) const { return std::get<Obj>(v).count(k) > 0; }
-    void dump(std::string& out) const {
-        if (auto* i = std::get_if<long long>(&v)) out += std::to_string(*i);
-        else if (auto* d = std::get_if<double>(&v)) out += pyFloat(*d);
-        else if (auto* s = std::get_if<std::string>(&v)) {
-            out += '"';
-            for (char c : *s) {
-                require(c != '"' && c != '\\' && (unsigned char)c >= 0x20 && (unsigned char)c < 0x80, "JSON text");
-                out += c;
-            }
-            out += '"';
-        } else if (auto* b = std::get_if<bool>(&v)) out += *b ? "true" : "false";
-        else if (auto* a = std::get_if<Arr>(&v)) {
-            out += '[';
-            for (size_t i = 0; i < a->size(); ++i) {
-                if (i) out += ',';
-                (*a)[i].dump(out);
-            }
-            out += ']';
-        } else {
-            auto& o = std::get<Obj>(v);
-            out += '{';
-            bool first = true;
-            for (auto& [k, x] : o) {
-                if (!first) out += ',';
-                first = false;
-                J(k).dump(out);
-                out += ':';
-                x.dump(out);
-            }
-            out += '}';
-        }
-    }
-};
-
-inline J dbl(std::initializer_list<double> xs) {
-    J::Arr a;
-    for (double x : xs) a.emplace_back(x);
-    return J(a);
-}
-
 struct Writer {
     std::string data;
     J::Arr views, accessors;
+    // A float VEC3 accessor that is zero except at the rows listed (glTF sparse accessor, no base
+    // view): blendshape offsets touch only the face.
+    int sparse3(const std::vector<double>& values, bool bounds) {
+        const size_t count = values.size()/3;
+        std::vector<std::uint32_t> rows;
+        std::vector<float> stored;
+        double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+        for (size_t i = 0; i < count; ++i) {
+            float f[3];
+            bool any = false;
+            for (int k = 0; k < 3; ++k) f[k] = (float)f32(values[3*i + k]), any |= f[k] != 0;
+            if (!any) continue;
+            rows.push_back((std::uint32_t)i);
+            for (int k = 0; k < 3; ++k) stored.push_back(f[k]), lo[k] = std::min(lo[k], (double)f[k]), hi[k] = std::max(hi[k], (double)f[k]);
+        }
+        J acc;
+        acc["componentType"] = 5126;
+        acc["type"] = "VEC3";
+        acc["count"] = count;
+        if (bounds) acc["min"] = dbl({lo[0], lo[1], lo[2]}), acc["max"] = dbl({hi[0], hi[1], hi[2]});
+        if (!rows.empty()) {
+            auto view = [&](const void* p, size_t bytes) {
+                pad();
+                J v;
+                v["buffer"] = 0;
+                v["byteOffset"] = data.size();
+                v["byteLength"] = bytes;
+                data.append((const char*)p, bytes);
+                views.push_back(v);
+                return (int)views.size() - 1;
+            };
+            J sp, idx, val;
+            sp["count"] = rows.size();
+            idx["bufferView"] = view(rows.data(), rows.size()*4);
+            idx["componentType"] = 5125;
+            val["bufferView"] = view(stored.data(), stored.size()*4);
+            sp["indices"] = idx;
+            sp["values"] = val;
+            acc["sparse"] = sp;
+        }
+        accessors.push_back(acc);
+        return (int)accessors.size() - 1;
+    }
     void pad() { data.append((4 - data.size() % 4) % 4, '\0'); }
     template <class T>
     void put(T x) {
@@ -152,6 +154,8 @@ struct GlbAsset {
     std::string generator;                // asset.generator
     bool skinned = true;
     glbd::J extras;                       // empty object = none
+    std::vector<MorphTarget> targets;     // blendshapes (MorphFace.h); empty = none
+    std::vector<GlbLod> lods;             // finest first after the full mesh; empty = none
 };
 
 // glb.export (+ animations). Surface must carry UVs (unwrap), skin must be bound
@@ -234,6 +238,23 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         groups[m].push_back((int)f);
     }
     for (auto& g : groups) require(!g.empty(), "empty material group");
+    const auto& targets = asset_.targets;
+    J::Arr targetRefs, targetNames, targetWeights;
+    for (const auto& t : targets) {
+        require(t.positions.size() == count && (t.normals.empty() || t.normals.size() == count), "morph target length");
+        std::vector<double> d, n;
+        for (size_t i = 0; i < count; ++i)
+            for (int k = 0; k < 3; ++k) {
+                d.push_back(t.positions[i][k]);
+                if (!t.normals.empty()) n.push_back(t.normals[i][k]);
+            }
+        J ref;
+        ref["POSITION"] = w.sparse3(d, true);
+        if (!n.empty()) ref["NORMAL"] = w.sparse3(n, false);
+        targetRefs.push_back(ref);
+        targetNames.emplace_back(t.name);
+        targetWeights.emplace_back(0.);
+    }
     J::Arr primitives;
     for (size_t m = 0; m < groups.size(); ++m) {
         std::vector<double> idx;
@@ -243,6 +264,7 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         p["attributes"] = attrs;
         p["material"] = m;
         p["indices"] = w.attribute(idx, 1, "SCALAR", 5125, 34963);
+        if (!targets.empty()) p["targets"] = J(targetRefs);
         primitives.push_back(p);
     }
     // Embedded textures, deduplicated by (semantic, bytes).
@@ -283,7 +305,10 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         J mat;
         if (named) mat["name"] = asset_.name + "_" + m.token;
         mat["pbrMetallicRoughness"] = p;
-        mat["alphaMode"] = "OPAQUE";
+        mat["alphaMode"] = m.alphaMode;
+        if (m.alphaMode == "MASK") mat["alphaCutoff"] = m.alphaCutoff;
+        if (m.doubleSided) mat["doubleSided"] = true;
+        if (!std::get<J::Obj>(m.extras.v).empty()) mat["extras"] = m.extras;
         if (tangents) mat["normalTexture"] = texture("normal", m.maps.normal);
         materials.push_back(mat);
     }
@@ -328,6 +353,30 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
             for (auto& k : keys) v.insert(v.end(), k.begin(), k.end());
             channel(bone, "scale", w.attribute(v, 3, "VEC3", 5126));
         }
+        std::vector<const std::vector<double>*> tracks(targets.size(), nullptr);
+        bool morphed = false;
+        for (auto& [name, keys] : clip.morphs) {
+            require(keys.size() == clip.times.size(), "mismatched key count");
+            for (size_t t = 0; t < targets.size(); ++t)
+                if (targets[t].name == name) tracks[t] = &keys, morphed = true;
+        }
+        if (morphed) {
+            std::vector<double> v;
+            for (size_t k = 0; k < clip.times.size(); ++k)
+                for (auto* track : tracks) v.push_back(track ? (*track)[k] : 0.);
+            J target;
+            target["node"] = 0;
+            target["path"] = "weights";
+            J c;
+            c["sampler"] = samplers.size();
+            c["target"] = target;
+            channels.push_back(c);
+            J smp;
+            smp["input"] = clock;
+            smp["output"] = w.attribute(v, 1, "SCALAR", 5126);
+            smp["interpolation"] = "LINEAR";
+            samplers.push_back(smp);
+        }
         require(!channels.empty(), "empty animation");
         anim["channels"] = J(channels);
         anim["samplers"] = J(samplers);
@@ -361,7 +410,42 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
     J mesh;
     if (named) mesh["name"] = asset_.name;
     mesh["primitives"] = J(primitives);
-    doc["meshes"] = J(J::Arr{mesh});
+    J::Arr meshes;
+    if (!targets.empty()) {
+        mesh["weights"] = J(targetWeights);
+        mesh["extras"]["targetNames"] = J(targetNames);
+    }
+    if (!asset_.lods.empty()) {
+        J::Arr levels;
+        double previous = INFINITY;
+        for (size_t l = 0; l < asset_.lods.size(); ++l) {
+            const auto& lod = asset_.lods[l];
+            require(lod.maxPixels > 0 && lod.maxPixels < previous && !lod.materials.empty(), "LOD thresholds");
+            previous = lod.maxPixels;
+            J level;
+            level["mesh"] = l + 1;
+            level["maxPixels"] = lod.maxPixels;
+            levels.push_back(level);
+        }
+        mesh["extras"]["aiverseLods"] = J(levels);
+    }
+    meshes.push_back(mesh);
+    for (const auto& lod : asset_.lods) {
+        J m;
+        if (named) m["name"] = asset_.name + "_lod" + std::to_string(meshes.size());
+        J::Arr prims;
+        for (int k : lod.materials) {
+            require(k >= 0 && k < (int)primitives.size(), "LOD material");
+            prims.push_back(primitives[size_t(k)]);
+        }
+        m["primitives"] = J(prims);
+        if (!targets.empty()) {
+            m["weights"] = J(targetWeights);
+            m["extras"]["targetNames"] = J(targetNames);
+        }
+        meshes.push_back(m);
+    }
+    doc["meshes"] = J(meshes);
     if (!animations.empty()) doc["animations"] = J(animations);
     doc["accessors"] = J(w.accessors);
     doc["bufferViews"] = J(w.views);

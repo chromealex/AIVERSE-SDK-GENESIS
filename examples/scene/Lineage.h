@@ -14,6 +14,7 @@
 #include "Herd.h"
 #include "Coat.h"
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -21,7 +22,7 @@ namespace aiverse::genesis::scene {
 
 // Lofted bodies (flyers) carry their own version: bump it when MorphLoft.h or the flight clips change.
 inline constexpr const char* kLoftVersion="loft/3";
-inline constexpr const char* kBakeVersion="genesis-bake/3";
+inline constexpr const char* kBakeVersion="genesis-bake/4";   // 4: blendshape faces (MorphFace.h)
 
 struct Breed {
     bodyplan::Niche niche=bodyplan::Niche::grazer;
@@ -36,10 +37,15 @@ struct Breed {
     std::string key;            // cache file stem: version, seed, gravity, walk and vector hashed
 };
 
+// GENESIS_SCENE_FUR=1: scene creatures grow fur shells and feather cards (MorphFur.h). Off by
+// default: the shells multiply a body's faces about tenfold and their own LODs replace the crowd's
+// simplified skinned LODs (Crowd.h addSkinnedLods), so big herds draw more triangles far away.
+inline bool sceneFur() { const char* e=std::getenv("GENESIS_SCENE_FUR"); return e && *e && *e!='0'; }
+
 inline std::string bakeKey(const std::string& vector,std::uint32_t seed,I gravityMilliG,bool walk,bool loft=false,const std::string& coat="") {
     std::uint64_t h=0xcbf29ce484222325ULL;
     const auto feed=[&](const std::string& s) { for (unsigned char c:s) { h^=c; h*=0x100000001b3ULL; } h^=0xff; h*=0x100000001b3ULL; };
-    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); if (loft) feed(kLoftVersion); if (!coat.empty()) feed(coat); feed(vector);
+    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); if (loft) feed(kLoftVersion); if (!coat.empty()) feed(coat); if (sceneFur()) feed("fur"); feed(vector);
     char out[17];
     std::snprintf(out,sizeof out,"%016llx",(unsigned long long)h);
     return out;

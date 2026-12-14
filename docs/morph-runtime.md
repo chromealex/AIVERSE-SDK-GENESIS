@@ -235,7 +235,7 @@ Labels and folds (14 Dec, third pass):
 | quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
 | hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
 | fish 42 | 184,810 | labels clean (caudal lobes on a stalk); detail: missing section a0@0 u; 176 edges > 30° |
-| biped 42 | 173,222 | 39 edges > 30°; detail: ambiguous join / squashed hip at the legs a5 (upright body: the hip normal turns 90° into the leg) |
+| biped 42 / 7 | 172,904 / 172,680 | 32 / 23 edges > 30°; detail: limbs pass, sensor length a4 0.123 / 0.120, a3 0.119 / 0.111 (limit 0.10) |
 | cephalopod 42 | 126,846 | materials, geometry, **detail pass**; 256 edges > 30° |
 | medusa 42 | 120,668 | 622 edges > 30°; detail: length a0 error 0.63: the free-end dome of the flat bell (radius 0.63) reaches 0.22 past the end station. A rounded flat disk end cuts it to 0.12 but needs anisotropic rim cells (isotropic: 3x faces) |
 | arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
@@ -353,6 +353,16 @@ hip segment (out of the leg's bend plane by more than 30°) as a rigid coxa and
 starts the IK chain at the next joint (`bindGait`). Python and C++ together,
 plan parity 666/666.
 
+Upright bodies (body axis within 45° of vertical, the biped; owner decision
+14 Dec, "legs from the pelvis, arms to the sides"): legs rooted in the lower
+half stand at least 1.5 leg radii above the free lower end (nearer, the join
+loop wrapped round the end dome: "ambiguous join a5@0"), their root narrows to
+half the room between the side and front rays at 45°, and the hip segment runs
+halfway between the level section normal and the leg's course (the full 90°
+turn squashed station 1: radius error 0.53). Arms rooted in the upper half are
+held 0.3 rad further off the torso, clear of the legs. Other bodies keep their
+plans byte for byte. Biped seeds 42 and 7: every limb section passes.
+
 `morph surface`/`export` (thin-organ path, `meshSheets`) now relaxes folded
 corners like `meshBody` when the body has no thin organs. `repairFolds` judges
 corners at float32 (export) precision with angle-weighted normals, as the UV
@@ -431,14 +441,66 @@ Limitations: overlapping parts (seams show as creases where a leg enters the bod
 are rigid moves of separate parts (no skin deformation around the mouth); the fist in Run still
 touches the thigh in places.
 
+## Faces on one skin, fur and feathers (`MorphFace.h`, `MorphFur.h`)
+
+![player expressions, furred quadruped (rest, Threat face, Fear face), bird with feather cards](images/faces-fur.jpg)
+
+**Faces.** Blendshapes (glTF morph targets) move every face vertex by one smooth displacement field,
+whatever part it belongs to, so the skin around the mouth stretches with the jaw and the cheeks
+bunch up in a smile. Eyes stay rigid on their bones (Blink keeps scaling them).
+
+- `refineFace` (before `makeSurface`): red-green splits around the mouth until faces are finer than
+  the lip seam, then **cuts the mouth** along the seam inside its corners (the two copies of each cut
+  vertex sit at one place, so a closed mouth is closed). Past the corners the skin stretches over a
+  short ramp.
+- `addMouthBag` (after fold repair, before unwrap): every lip edge of the cut gets a roof, a floor
+  and a back wall running inward along the seam plane, flat inside the head when closed, dark
+  (`paintMouth`). Triangles are flat shaded so no corner normal can face backward.
+- `faceTargets`: humanoid `jawOpen, mouthSmile_L/R, mouthFrown_L/R, mouthPucker, browUp_L/R,
+  browDown_L/R, eyeWide_L/R, eyeSquint_L/R, noseSneer_L/R`; any animal head (plan-generic: head part,
+  its eyes, its axis) `jawOpen` (the lower jaw turns about a hinge behind the gape), `snarl`,
+  `sniff`, `eyeWide`, `eyeNarrow`. A head with a beak child gets no mouth cut, only the eye shapes.
+- Clips: `AnimClip::morphs` (target name → weight per key) become one `weights` channel. Humanoid
+  Talk / Smile / Frown / Surprise are weights only (`faceExpressionClips`), Blink stays on bones, so
+  `PlayerFigure` layers both. `emotionFaces` adds weights to Fear (wide eyes, panting), Threat (snarl,
+  half-open jaw, narrowed eyes) and Curious (sniffing).
+- GLB: targets are sparse accessors (only the face rows), `mesh.extras.targetNames`, default weights
+  0. Player GLB 3.2 MB with hair (16.5 MB with dense targets).
+
+**Fur and feathers** (`growCoat`, after skinning and the blendshapes): grown in the same vertex table,
+with the body's joints, weights and blendshape offsets, so they walk and make faces with the skin.
+
+- Fur: furred faces copied `FurOptions::shells` (10) times along the normal, each an alpha-MASK cut of
+  a tapered strand texture (shell t shows strands taller than t). Tips lean along the coat flow
+  (backward on trunk and head, down limbs and tail) and sag; roots darker. Length from the coat
+  (`lengthM`), shorter on the face, belly and lower legs, at most a quarter of the local radius;
+  strand spacing from `featureM`. Hair on a lofted part buried in another part's tube does not grow
+  (the forehead under the hair cap); no hair in the mouth (`mouthMask`).
+- Feathers: feather-covered trunk, neck, head and tail get contour-feather cards (curved, double
+  sided, vane and rachis texture) rooted in the skin and lying back along the flow, area-sampled with
+  spacing 0.42 of the feather length.
+- LOD: `extras.aiverseLods` on the mesh: half the shells below 260 px, the bare painted body below
+  90 px (Renderer3D reads it; other viewers draw the full mesh).
+- Flags: `genesis_bake --faces --fur`, `genesis_export asset --faces --fur --coat c.json`,
+  `genesis_export player --hair`. Without `--coat`, fur uses the plan's cover with hair 1.2 % of the
+  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/4); fur in
+  `genesis_wild` is opt-in with `GENESIS_SCENE_FUR=1` (the shells multiply faces about tenfold and
+  their LODs replace the crowd's simplified skinned LODs). The player has hair (cache `player-4-*`).
+- Test: CTest `morph_face`. glTF Validator: no errors or warnings.
+
+Limitations: the open mouth has no teeth or tongue and shows the bag's flat-shaded walls; at a wide
+gape a sliver past the cut corners can show through; fur is shells (no strand silhouette: edges look
+fuzzy, not hairy), no fins for grazing views and no wind; feather cards do not respond to the
+plumage pattern beyond vertex colour; USD export carries neither blendshapes nor fur.
+
 ## Findings that no mesher can fix (were raised with the owner)
 
 1. Limbs on measurement rays. `tests/morphospace_detail.py` measures every
    part section along ±u/±v from each station. The plan attached limbs close to
    those rays (arthropod a4/a5: 4 mm from a0 station 2.5, limb radius 9 mm), so
    the parent surface there was covered: "missing section a0@2.5 u". Fixed for
-   legs by the 45° roots and the hip segments above; still open on biped
-   (arms along the body), fins, tentacles and plates.
+   legs by the 45° roots and the hip segments above (biped: upright layout);
+   still open on fins, tentacles and plates.
 2. Embedded sensors. Sensor roots are at 0.82 of the head radius, tips at 1.04.
    The join loop lies on the head surface, so the measured sensor length differs
    from the plan by most of its length (limit 10 %).

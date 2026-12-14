@@ -176,7 +176,9 @@ class _Plan:
             surface = _move(center, unit, reach)
             # The root sits .2 size deeper: Q1 measures a short sensor from
             # its root loop on the head to the tip of its end dome.
-            points = [_move(surface, normal, _inset(reach, size)-reach), _move(surface, normal, 1.5*size)]
+            # The root sits .1 size deeper: Q1 measures a stubby sensor from
+            # its root loop on the head to the tip of its end dome (+12 %).
+            points = [_move(surface, normal, _inset(reach, size)-reach-.1*size), _move(surface, normal, 1.5*size)]
             self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
     def appendages(self, body, head, a):
@@ -195,6 +197,19 @@ class _Plan:
                 u = max(0., min(1., u+(i-(count-1)/2)*a["spacing"]))
             parent = head if a["kind"] in ("beak", "antenna") else body
             u = self.clear_ends(parent, u, max(a["width"], a["depth"])/2)
+            # Upright bodies (bipeds): legs hang from the lower half, arms from
+            # the upper half, both crowd the narrow torso (owner decision 14 Dec).
+            upright = a["kind"] == "limb" and parent is body and abs(self.forward[1]) > .7
+            hip = upright and u < .5
+            if hip:
+                # Hip roots 1.5 radii above the free lower end: a root nearer
+                # the end wraps its join loop round the end dome.
+                pts = parent["points"]
+                length = 0.
+                for p, q in zip(pts, pts[1:]):
+                    dx, dy, dz = q[0]-p[0], q[1]-p[1], q[2]-p[2]
+                    length += sqrt(dx*dx + dy*dy + dz*dz)
+                u = max(u, min(.5, 1.5*max(a["width"], a["depth"])/2/length))
             center, (w, h) = _sample(parent, u)
             normal = None
             yaw = a["yaw"] + (tau*i/count if ring else 0)
@@ -222,6 +237,16 @@ class _Plan:
                         # bunched together (their fillets fuse the labels).
                         normal = _normal(w, h, cos(angle), sin(angle), self.up)
                 cap = None
+                if paired and hip:
+                    # The leg root narrows to half the room between the body's
+                    # side and front rays at 45 degrees, so neither is covered.
+                    room = .5*reach*sin(pi/4)
+                    if child > room:
+                        cap = room
+                        root = center.copy()
+                        out = _inset(reach, cap)
+                        root[0] += sign*cos(angle)*out
+                        root = _move(root, self.up, sin(angle)*out)
                 if ring and count > 1:
                     # Neighbours in a ring must not touch at the root.
                     gap = pi*min(w, h)/count/1.1
@@ -245,7 +270,8 @@ class _Plan:
                     # (yaw only phases the ring): a world yaw on a tilted body
                     # swirls every tentacle into its neighbour.
                     heading = atan2(normal[0], normal[2])
-                self.chain(parent, root, heading, a, cap, normal)
+                self.chain(parent, root, heading, a, cap, normal,
+                           "hip" if paired and hip else "shoulder" if paired and upright else None)
 
     def clear_ends(self, parent, u, child):
         """Keep a root clear of the parent's end-to-end children (necks,
@@ -335,7 +361,7 @@ class _Plan:
                 radii.append([a["width"]/2, a["depth"]*(1-.4*abs(s))/2])
             self.add(body, points, radii, a["color"], self.forward, role="plate")
 
-    def chain(self, parent, root, yaw, a, cap=None, normal=None):
+    def chain(self, parent, root, yaw, a, cap=None, normal=None, upright=None):
         limb = a["kind"] == "limb"
         length, n = a["length"], a["segments"]
         points, radii = [root], []
@@ -348,6 +374,8 @@ class _Plan:
             if not i:
                 continue
             pitch = a["pitch"]
+            if upright == "shoulder":
+                pitch += .3  # arms held off the torso, clear of the legs
             if limb:
                 # Alternate joint flexion, with zero net bend displacement.
                 angle = a["bend"] * cos(tau*(i-.5)/n)
@@ -363,7 +391,15 @@ class _Plan:
                 # first half-station section stands clear of the body on all
                 # four measurement rays (a leg dropping straight down from a
                 # root 45 degrees below the side buried its inner ray in the body).
-                direction = normal
+                if upright == "hip":
+                    # Halfway between the normal and the course: the normal of
+                    # an upright torso is level and the leg drops down, a full
+                    # turn at one knot squashed the next section.
+                    d = [x+y for x, y in zip(normal, direction)]
+                    k = sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2])
+                    direction = [x/k for x in d]
+                else:
+                    direction = normal
             elif i == 1 and a["kind"] == "tentacle" and normal is not None:
                 # A tentacle leaves halfway between the normal and its course:
                 # the full turn at one knot squashed the next section.

@@ -3,14 +3,84 @@
 // one material per resolved surface token, in traits.COVERS order.
 #include "MorphSurface.h"
 #include "MorphTextures.h"
+#include <map>
+#include <variant>
 
 namespace aiverse::genesis::morph {
+
+namespace glbd {
+
+// Minimal JSON value with sorted object keys (json.dumps(sort_keys=True)).
+struct J {
+    using Arr = std::vector<J>;
+    using Obj = std::map<std::string, J>;
+    std::variant<long long, double, std::string, bool, Arr, Obj> v;
+    J() : v(Obj{}) {}
+    J(int x) : v((long long)x) {}
+    J(long long x) : v(x) {}
+    J(size_t x) : v((long long)x) {}
+    J(double x) : v(x) {}
+    J(bool x) : v(x) {}
+    J(const char* x) : v(std::string(x)) {}
+    J(std::string x) : v(std::move(x)) {}
+    J(Arr x) : v(std::move(x)) {}
+    J(Obj x) : v(std::move(x)) {}
+    J& operator[](const std::string& k) { return std::get<Obj>(v)[k]; }
+    Arr& arr() { return std::get<Arr>(v); }
+    bool has(const std::string& k) const { return std::get<Obj>(v).count(k) > 0; }
+    void dump(std::string& out) const {
+        if (auto* i = std::get_if<long long>(&v)) out += std::to_string(*i);
+        else if (auto* d = std::get_if<double>(&v)) out += pyFloat(*d);
+        else if (auto* s = std::get_if<std::string>(&v)) {
+            out += '"';
+            for (char c : *s) {
+                require(c != '"' && c != '\\' && (unsigned char)c >= 0x20 && (unsigned char)c < 0x80, "JSON text");
+                out += c;
+            }
+            out += '"';
+        } else if (auto* b = std::get_if<bool>(&v)) out += *b ? "true" : "false";
+        else if (auto* a = std::get_if<Arr>(&v)) {
+            out += '[';
+            for (size_t i = 0; i < a->size(); ++i) {
+                if (i) out += ',';
+                (*a)[i].dump(out);
+            }
+            out += ']';
+        } else {
+            auto& o = std::get<Obj>(v);
+            out += '{';
+            bool first = true;
+            for (auto& [k, x] : o) {
+                if (!first) out += ',';
+                first = false;
+                J(k).dump(out);
+                out += ':';
+                x.dump(out);
+            }
+            out += '}';
+        }
+    }
+};
+
+inline J dbl(std::initializer_list<double> xs) {
+    J::Arr a;
+    for (double x : xs) a.emplace_back(x);
+    return J(a);
+}
+
+}  // namespace glbd
 
 struct Material {
     std::string token;
     double roughness = 0;
     TileMaps maps;
     bool normalMap = false;
+    // Cut-out cards and fur shells (MorphFur.h): "MASK" with the base colour's alpha against
+    // alphaCutoff. extras: glTF material extras (engine hints); empty = none.
+    std::string alphaMode = "OPAQUE";
+    double alphaCutoff = .5;
+    bool doubleSided = false;
+    glbd::J extras;
 };
 
 struct Materials {

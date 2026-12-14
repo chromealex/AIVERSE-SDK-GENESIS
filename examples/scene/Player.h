@@ -5,7 +5,8 @@
 // Clip choice: standing -> Idle (Crouch when crouched), moving -> Walk, faster than 1.6x the walk
 // speed -> Run; a crouched move plays Walk at its own slower pace. The phase advances by distance
 // over stride, so the feet keep their footfalls at any speed.
-// The face blinks every 4 s and can hold an expression (expression()).
+// The face blinks every 4 s and can hold an expression (expression()): blendshapes on one face skin
+// (MorphFace.h), the hair is fur shells (MorphFur.h).
 // Limitations: no blending between clips (a switch is a cut; the baked WalkToRun / RunToWalk
 // transitions are in the GLB for engines that want them), no turning lean, the feet do not follow
 // the terrain slope, and a mounted player just stands in Idle on the mount's back.
@@ -25,12 +26,14 @@ public:
     bool load(gfx::Device& dev,const std::filesystem::path& dir,const morph::HumanoidLook& look={}) {
         // Bump the number when the figure, the loft mesher or the clips change: old files are not reused.
         char name[96];
-        std::snprintf(name,sizeof name,"player-3-%.3f-%.3f.glb",look.height,look.build);
+        std::snprintf(name,sizeof name,"player-4-%.3f-%.3f.glb",look.height,look.build);
         const auto glb=dir/name;
         try {
             if (!std::filesystem::exists(glb) || !std::filesystem::exists(glb.string()+".json")) {
                 std::filesystem::create_directories(dir);
-                const auto r=bake::bakeHumanoid(look);
+                bake::Options o;
+                o.fur=true;   // hair shells (MorphFur.h)
+                const auto r=bake::bakeHumanoid(look,o);
                 std::ofstream(glb.string()+".part",std::ios::binary)<<r.glb;
                 std::ofstream(glb.string()+".json",std::ios::binary)<<bake::meta(r);
                 std::filesystem::rename(glb.string()+".part",glb);
@@ -95,6 +98,7 @@ public:
         render::ModelDraw d;
         d.model=&m;
         d.nodeWorld=&scratch_;
+        d.pose=&pose;   // blendshape weights: the face skin of Talk / Smile / Frown / Surprise
         // Morphospace +Z forward -> scene +X forward; feet on the ground point.
         d.world=render::mat4::translate({x,y,z})*render::mat4::rotateY(-facing)*render::mat4::rotateY(1.5707963f)*
                 render::mat4::translate({-b.centreX,-b.ground,-b.centreZ});
