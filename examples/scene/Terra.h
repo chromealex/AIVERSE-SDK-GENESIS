@@ -54,6 +54,11 @@ inline std::string envDir(const char* name) {
     return v && *v ? std::string(v) : std::string();
 }
 
+// Integer environment knob (GPU A/B measurements of the plants).
+inline int envNumber(const char* name,int fallback) {
+    const char* v=std::getenv(name);
+    return v && *v ? std::atoi(v) : fallback;
+}
 inline bool envFlag(const char* name) {
     const char* v=std::getenv(name);
     return v && *v && *v!='0';
@@ -183,9 +188,10 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
     for (const auto& p:spec.plants) if (p.layer=="canopy" || p.layer=="shrub") woody=std::max(woody,p.coverPermille);
     settings.scatter.spacingCm=1100;
     settings.scatter.densityPermille=uint32_t(std::clamp<I>(woody*55/100,0,900));
-    settings.view.highRangeCm=3500;
-    settings.view.mediumRangeCm=9000;
-    settings.view.lowRangeCm=16000;
+    // Detail ranges: trees were ~2.25 ms of a 3 ms Metal frame from above (0.76M triangles).
+    settings.view.highRangeCm=envNumber("GENESIS_WILD_TREE_HIGH_M",25)*100;
+    settings.view.mediumRangeCm=envNumber("GENESIS_WILD_TREE_MEDIUM_M",60)*100;
+    settings.view.lowRangeCm=envNumber("GENESIS_WILD_TREE_LOW_M",120)*100;
     settings.view.cullRangeCm=int32_t(viewM*100.f);
     settings.view.impostorBlendWidthCm=3000;
     settings.treeGeometry=tw::ArborTreeGeometry::Merged;
@@ -231,7 +237,7 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
     out.forest->setHeightSource(height);
 
     // Meadow from the ground plan.
-    if (const auto* g=spec.plant("ground"); g && g->coverPermille>0) {
+    if (const auto* g=spec.plant("ground"); g && g->coverPermille>0 && envNumber("GENESIS_WILD_GRASS",1)!=0) {
         tw::GrassSpecies s;
         s.name="genesis-ground";
         s.heightCm=uint32_t(std::clamp<I>(g->heightMm/10,3,150));
@@ -252,7 +258,7 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
         if (const char* v=std::getenv("GENESIS_WILD_MEADOW"); v && *v=='0') meadow.species.clear();
         out.meadow=!meadow.species.empty();
         auto q=tw::meadowGrassQuality(tw::GrassTier::Medium,meadow);
-        q.maxBladesPerPatch=3072;   // 5 m patches: ~120 blades per square metre
+        q.maxBladesPerPatch=uint32_t(std::clamp(envNumber("GENESIS_WILD_GRASS_BLADES",3072),64,8192));   // 5 m patches: ~120 blades per square metre
         q.maxGpuPatches=96;
         q.maxUploadsPerFrame=6;
         q.naturalBlades=true;
@@ -269,7 +275,9 @@ inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,fl
         pl.forest->streamAt({int64_t(eye.x*100.f),int64_t(eye.z*100.f)});
     }
     if (!pl.grass) return;
-    constexpr int kPatchCm=500, kRing=5;   // 5 m patches within ~25 m of the camera
+    constexpr int kPatchCm=500;
+    static const int kRing=std::clamp(envNumber("GENESIS_WILD_GRASS_RING",5),1,8);   // 5 m patches within ~25 m of the camera
+    static const int kInner=std::clamp(envNumber("GENESIS_WILD_GRASS_INNER",1),0,8), kMiddle=std::max(kInner,std::clamp(envNumber("GENESIS_WILD_GRASS_MIDDLE",3),0,8));
     const int cx=int(std::floor(eye.x*100.f/kPatchCm)), cz=int(std::floor(eye.z*100.f/kPatchCm));
     if (cx!=pl.grassX || cz!=pl.grassZ) {
         pl.grassX=cx; pl.grassZ=cz;
@@ -281,7 +289,10 @@ inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,fl
             if (height(x0+kPatchCm/2,z0+kPatchCm/2)<seaCm+60) continue;
             p.bounds={x0,z0,x0+kPatchCm,z0+kPatchCm};
             p.key=(uint64_t(uint32_t(cx+i))<<32)^uint64_t(uint32_t(cz+j))^0x9e37ull;
-            p.maximumBlades=pl.grass->quality().maxBladesPerPatch;
+            // Full density in the ring at the feet, half to three rings, a quarter beyond: the
+            // meadow was ~1.75 ms of a 4 ms Metal frame on foot, and far blades are a few pixels.
+            const int r2=i*i+j*j, full=int(pl.grass->quality().maxBladesPerPatch);
+            p.maximumBlades=uint32_t(r2<=kInner*kInner+1 ? full : r2<=kMiddle*kMiddle+1 ? full/2 : full/4);
             p.coveragePermille=uint32_t(std::clamp(coverPermille,0.f,1000.f));
             p.seed=p.key*0x2545f4914f6cdd1dull;
             pl.patches.push_back(p);
@@ -293,7 +304,8 @@ inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,fl
 }
 
 inline void drawPlants(const Plants& pl,render::Renderer3D& r) {
-    if (pl.forest && pl.uploaded) pl.forest->submit(r);
+    static const bool trees=envNumber("GENESIS_WILD_TREES",1)!=0;
+    if (trees && pl.forest && pl.uploaded) pl.forest->submit(r);
     if (pl.grass) pl.grass->draw(r);
 }
 
