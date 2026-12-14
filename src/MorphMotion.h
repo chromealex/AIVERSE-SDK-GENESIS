@@ -22,6 +22,8 @@
 // angle raises the part, so paired organs mirror without a sign.
 #include "MorphGlb.h"
 #include "MorphRig.h"
+#include <algorithm>
+#include <iterator>
 #include <map>
 
 namespace aiverse::genesis::morph {
@@ -344,4 +346,51 @@ inline std::vector<AnimClip> motionClips(const Plan& plan, const Skin& skin, con
     return clips;
 }
 
+
+// Legs tucked in flight (flyers): every walking leg swings back along the body, toes trailing,
+// held for the whole of each flight clip (Flap, Soar, Dive, Bank*, Glide*); Hover lets them hang
+// halfway, as a hovering bird does. Rotations are about the leg's own hip in its parent's rest frame,
+// so the body's own flight motion carries the folded legs along. `legs`: walking leg parts (bindGait).
+inline void tuckLegs(const Plan& plan, const Skin& skin, std::vector<AnimClip>& clips, const std::vector<int>& legs) {
+    using motion::cross3; using motion::norm; using motion::unit;
+    auto between = [](const Vec3& a, const Vec3& b, double k) {   // k of the rotation taking unit a to unit b
+        const Vec3 axis = cross3(a, b);
+        const double s = norm(axis), c = a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+        if (s < 1e-9) return Vec4{0, 0, 0, 1};
+        return motion::rotation({axis[0]/s, axis[1]/s, axis[2]/s}, k*std::atan2(s, c));
+    };
+    auto apply = [](const Vec4& q, const Vec3& v) {   // rotate v by unit quaternion q
+        const Vec3 u{q[0], q[1], q[2]};
+        const Vec3 t = cross3(u, v);
+        const Vec3 t2{2*t[0], 2*t[1], 2*t[2]};
+        const Vec3 w = cross3(u, t2);
+        return Vec3{v[0] + q[3]*t2[0] + w[0], v[1] + q[3]*t2[1] + w[1], v[2] + q[3]*t2[2] + w[2]};
+    };
+    const Vec3 back = unit({0, -.3, -1}), toes = unit({0, -.55, -1});   // morphospace: +Z forward
+    for (auto& c : clips) {
+        static const char* const flight[] = {"Flap", "Soar", "Dive", "BankLeft", "BankRight", "Glide", "GlideLeft", "GlideRight", "Hover"};
+        if (std::find(std::begin(flight), std::end(flight), c.name) == std::end(flight) || c.times.empty()) continue;
+        const double k = c.name == "Hover" ? .45 : 1.;
+        auto hold = [&](int bone, const Vec4& q) {
+            std::vector<Vec4> keys(c.times.size(), q);
+            for (auto& [b, ks] : c.rotations) if (b == bone) { ks = keys; return; }
+            c.rotations.push_back({bone, keys});
+        };
+        for (int leg : legs) {
+            const Part& p = plan.parts[size_t(leg)];
+            if (skin.partBones[size_t(leg)].empty()) continue;
+            const Vec3 dir = unit(sub(p.points.back(), p.points.front()));
+            const Vec4 q = between(dir, back, k);
+            hold(skin.partBones[size_t(leg)][0], q);
+            // Toes: their rest direction after the leg's turn, onto the trailing direction.
+            const Vec4 inv{-q[0], -q[1], -q[2], q[3]};
+            for (size_t d = 0; d < plan.parts.size(); ++d) {
+                const Part& toe = plan.parts[d];
+                if (toe.parent != leg || toe.role != "digit" || skin.partBones[d].empty()) continue;
+                const Vec3 td = unit(sub(toe.points.back(), toe.points.front()));
+                hold(skin.partBones[d][0], between(td, apply(inv, toes), k));
+            }
+        }
+    }
+}
 }  // namespace aiverse::genesis::morph
