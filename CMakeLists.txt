@@ -69,6 +69,7 @@ set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Quality.h Social.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
+list(APPEND files Coat.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -114,6 +115,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)
   target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
   add_test(NAME symbiosis_${mode} COMMAND symbiosis${mode} "${CMAKE_BINARY_DIR}/symbiosis-${mode}.txt")
+  # Coats, colour strategies, dimorphism and growth (src/Coat.h), method `coat`.
+  add_executable(coat${mode} tests/Coat.cpp)
+  target_link_libraries(coat${mode} PRIVATE genesis_package${mode})
+  add_test(NAME coat_${mode} COMMAND coat${mode} "${CMAKE_BINARY_DIR}/coat-${mode}.txt")
   # Plant life (src/PlantLife.h): wind sway, growth and seasons of the plant plans.
   add_executable(plantlife${mode} tests/PlantLife.cpp)
   target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
@@ -188,6 +193,9 @@ add_test(NAME sapience_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/sapience-0.txt" "${CMAKE_BINARY_DIR}/sapience-1.txt")
 set_tests_properties(sapience_parity PROPERTIES DEPENDS "sapience_0;sapience_1")
 # The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
+add_test(NAME coat_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/coat-0.txt" "${CMAKE_BINARY_DIR}/coat-1.txt")
+set_tests_properties(coat_parity PROPERTIES DEPENDS "coat_0;coat_1")
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
