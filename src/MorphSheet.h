@@ -101,7 +101,20 @@ public:
         }
         report.dcFaces = (int)mesh.faces.size();
         if (verbose) std::fprintf(stderr, "  dc %zu faces, %s\n", mesh.faces.size(), checkTopology(mesh).text().c_str());
-        if (!checkTopology(mesh).ok()) fail("sheet: contoured body is not a closed manifold");
+        if (!dcTopo.ok()) {
+            std::vector<int> bad;
+            checkTopology(mesh, &bad);
+            std::map<std::string, int> where;
+            for (int f : bad) {
+                auto t = mesh.faces[f];
+                Vec3 c = scale(add(add(mesh.positions[t[0]], mesh.positions[t[1]]), mesh.positions[t[2]]), 1./3);
+                int o = stub.probe(c).owner;
+                where[o >= 0 ? full.plan.parts[o].id : "-"]++;
+            }
+            std::string text;
+            for (auto& [k, n] : where) text += " " + k + " x" + std::to_string(n);
+            fail("sheet: contoured body is not a closed manifold (" + dcTopo.text() + "), defects at" + text);
+        }
         pos = std::move(mesh.positions);
         faces = std::move(mesh.faces);
         owners.assign(faces.size(), -1);

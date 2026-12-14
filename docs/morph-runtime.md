@@ -156,7 +156,20 @@ tips free of edges over 30°.
 
 Measured (Linux, 4 cores, defaults: DC res 0.6, remesh alpha 0.8):
 
-MEASURED_TABLE
+| Case | Faces (swept) | Edges over 30° (swept rings and tips) | Manifold | Time |
+|---|---|---|---|---|
+| fish reference, seed 42, plain `meshPlan` | 45 476 | 1 884 | yes | 111 s |
+| fish reference, seed 42, `meshSheets` (6 fins swept) | 30 658 (6 075) | 989 (0) | yes | 53 s |
+| synthetic 6:1 fin on a round body | 7 760 (840) | 579 (0) | yes | 4 s |
+| synthetic 9:1 curved blade on a stem | 16 698 (1 799) | 361 (0) | yes | 6 s |
+| Earth flyer (bodyplan seed 7) | — | — | no | DC body is not a manifold at the tail fan (a29), with or without sheets |
+| grass reference, seed 42 | — | — | no | 40 min, DC body not a manifold at the 0.3 mm leaf roots |
+
+Edges over 30° left on the fish are in the contoured body and the fin stubs
+(the plain mesher has the same ones); swept rings and tips have none.
+Clearance strips (`MORPH_SPANS=1`): grass leaves are free past their first
+two segments; the flyer's wings and tail touch feathers along their whole
+length, only the outer feathers have free tips.
 
 Limits. Zipper strips meet the contoured body at its resolution: with remesh
 alpha 0.8 the DC rim has ~46° steps, so a few zipper edges and most DC stub edges
