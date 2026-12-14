@@ -15,7 +15,7 @@ def rejected(reason,fn,*args):
     raise AssertionError("missed "+reason)
 
 
-def inputs():
+def inputs(*, curvature=False):
     primitives=field.prepare(thin())
     sample=union.prepare(primitives)
     values=tuple(sample((i&1,(i>>1)&1,i>>2))[0] for i in range(8))
@@ -24,6 +24,18 @@ def inputs():
     decide=refine.prepare(primitives,dict(samples_per_radius=4))
     require(decide((.5,)*3,1.,values)=="split","corner-only pruning")
     side=primitives[0]["radius"]/4
+    if curvature:
+        # The frozen C2 additionally bounds curvature using padded extents.
+        # Check the adjacent floats against the exact rational inequality.
+        from fractions import Fraction
+        row = primitives[0]
+        width = min(Fraction(b)-Fraction(a) for a,b in zip(row["lo"],row["hi"]))
+        bound = 2*Fraction(row["radius"])**2/width/4
+        require(0 < bound <= side,"curvature bound")
+        side = float(bound)
+        if Fraction(side)>bound:
+            side = nextafter(side,0.)
+        require(side <= bound < nextafter(side,inf),"bracket")
     for size,action in ((nextafter(side,-inf),"leaf"),(side,"leaf"),
                         (nextafter(side,inf),"split")):
         require(decide(center,size,(sample(center)[0],)*8)==action,"radius limit")
