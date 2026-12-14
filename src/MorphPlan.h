@@ -298,6 +298,18 @@ public:
             if (!ring) u = pymax(0., pymin(1., u + (i - (count - 1)/2.)*a.spacing));
             int parent = (a.kind == "beak" || a.kind == "antenna") ? head : body;
             u = clearEnds(parent, u, pymax(a.width, a.depth)/2);
+            // Upright bodies (animals.py): legs from the lower half, arms from the upper.
+            bool upright = a.kind == "limb" && parent == body && std::fabs(forward[1]) > .7;
+            bool hip = upright && u < .5;
+            if (hip) {
+                const auto& pts = parts[parent].points;
+                double length = 0.;
+                for (size_t k = 0; k + 1 < pts.size(); ++k) {
+                    double dx = pts[k+1][0] - pts[k][0], dy = pts[k+1][1] - pts[k][1], dz = pts[k+1][2] - pts[k][2];
+                    length += std::sqrt(dx*dx + dy*dy + dz*dz);
+                }
+                u = pymax(u, pymin(.5, 1.5*pymax(a.width, a.depth)/2/length));
+            }
             auto [center, wh] = sampleAxis(parts[parent], u);
             double w = wh[0], h = wh[1];
             double yaw = ring ? a.yaw + TAU*i/count : a.yaw + 0;
@@ -327,6 +339,19 @@ public:
                     if (a.kind == "tentacle") normal = sectionNormal(w, h, std::cos(angle), std::sin(angle), up);
                 }
                 double cap = NAN;  // none
+                if (paired && hip) {
+                    // Leg root narrows to half the room between side and front rays (animals.py).
+                    double angle = -PI/4;
+                    double reach = reachOf(w, h, angle);
+                    double room = .5*reach*std::sin(PI/4);
+                    if (child > room) {
+                        cap = room;
+                        root = center;
+                        double out = inset(reach, cap);
+                        root[0] += sign*std::cos(angle)*out;
+                        root = move(root, up, std::sin(angle)*out);
+                    }
+                }
                 if (ring && count > 1) {
                     // Neighbours in a ring must not touch at the root (animals.py).
                     double gap = PI*pymin(w, h)/count/1.1;
@@ -346,7 +371,7 @@ public:
                 // A ring of tentacles heads outwards from its roots (animals.py).
                 if (ring && a.kind == "tentacle" && std::abs((*normal)[0]) + std::abs((*normal)[2]) > 1e-9)
                     heading = std::atan2((*normal)[0], (*normal)[2]);
-                chain(parent, root, heading, a, cap, normal);
+                chain(parent, root, heading, a, cap, normal, paired && hip ? 1 : paired && upright ? 2 : 0);
             }
         }
     }
@@ -450,7 +475,8 @@ public:
         }
     }
 
-    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, double cap = NAN, std::optional<Vec3> normal = std::nullopt) {
+    // uprightRole: 1 hip (leg of an upright body), 2 shoulder (arm), 0 other.
+    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, double cap = NAN, std::optional<Vec3> normal = std::nullopt, int uprightRole = 0) {
         bool limb = a.kind == "limb";
         double len = a.length;
         int n = a.segments;
@@ -463,6 +489,7 @@ public:
             radii.push_back({a.width*s/2, a.depth*s/2});
             if (!i) continue;
             double pitch = a.pitch;
+            if (uprightRole == 2) pitch += .3;  // arms held off the torso (animals.py)
             Vec3 d;
             if (limb) {
                 double angle = a.bend*std::cos(TAU*(i - .5)/n);
@@ -476,7 +503,14 @@ public:
             }
             // Hip segment along the parent surface normal (animals.py chain): the
             // first half-station section stands clear of the body on every ray.
-            if (i == 1 && limb && normal) d = *normal;
+            if (i == 1 && limb && normal) {
+                if (uprightRole == 1) {
+                    // Upright torso: halfway between the level normal and the leg's course.
+                    Vec3 h{(*normal)[0] + d[0], (*normal)[1] + d[1], (*normal)[2] + d[2]};
+                    double k = std::sqrt(h[0]*h[0] + h[1]*h[1] + h[2]*h[2]);
+                    d = {h[0]/k, h[1]/k, h[2]/k};
+                } else d = *normal;
+            }
             // A tentacle leaves halfway between the normal and its course (animals.py).
             else if (i == 1 && a.kind == "tentacle" && normal) {
                 Vec3 h{(*normal)[0] + d[0], (*normal)[1] + d[1], (*normal)[2] + d[2]};
