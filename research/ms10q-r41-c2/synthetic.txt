@@ -1,0 +1,4 @@
+morphospace.r4.frozen 1100 0 0 3043 unresolved interior sign in uniform leaf
+morphospace.r4.refine 35848 28096 8584 50546 (17164, 0.000244140625, 0.015380859375)
+extreme refused R4 max_leaves exceeded 314934
+tilted 10148 short traversal 8934dde1e63f6e74bba1490f7b1d4bfe6ccbf64d41d001fef01e76eb1e7c9ee7
