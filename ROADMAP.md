@@ -34,7 +34,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 4. **Skeleton and gait.** Skeleton from the body plan, leg count from `Origins`; procedural gait for 2/4/6/8 legs with foot IK and speed from `Movement`; hook into `engine/animation`. Walk and idle first.
 5. **Plants.** Port `grow.py` to C++ on `Growth`; wind sway in the vertex shader; size follows ecosystem biomass.
 6. **Materials.** Procedural PRISMA textures from `coat`/`web` traits; palette depends on the planet.
-7. **Demo scene.** Terrain with water and vegetation zones; InputFlow panel (gravity, O₂, temperature, seed, “New world”); click a creature to see traits and ancestry; the six [biosphere](docs/biosphere.md) presets.
+7. **Demo scene.** First cut in [examples/scene](docs/scene.md): terrain, sea, grove, a breeding herd with per-individual genes and predators, presets on keys 1–6, gravity on G/H. Still to do: vegetation zones, on-screen panel, click-to-inspect. Target: terrain with water and vegetation zones; InputFlow panel (gravity, O₂, temperature, seed, “New world”); click a creature to see traits and ancestry; the six [biosphere](docs/biosphere.md) presets.
 8. **Checks.** Same seed → same world and mesh hashes in modes 0 and 1; time budget reported in CI; glTF Validator; demo builds on two platforms.
 
 **Exit:** all slice criteria met and a 60-second demo video recorded.
