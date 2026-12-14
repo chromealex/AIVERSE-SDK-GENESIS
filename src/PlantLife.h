@@ -414,7 +414,10 @@ inline Phase phase(const Plan& p,const Calendar& c,I yearPermille) {
     if (p.layer==Layer::canopy || p.layer==Layer::shrub) {
         const I hold=p.leaf==Leaf::needle ? 900 : ph.deciduous ? 250 : p.leaf==Leaf::spine ? 150 : 550;
         const I falling=detail::lerpMonth(c.fallingSnow,m0,m1,frac);
-        ph.crownSnowPermille=std::clamp<I>(std::min(ph.snowPermille,std::max<I>(falling,ph.snowPermille*6/10))*hold/1000,0,1000);
+        I crown=std::min(ph.snowPermille,std::max<I>(falling,ph.snowPermille*6/10))*hold/1000;
+        // Fresh leaves come out after the last snow: a leafing deciduous crown sheds it.
+        if (ph.deciduous) crown=crown*(1000-ph.leafPermille)/1000;
+        ph.crownSnowPermille=std::clamp<I>(crown,0,1000);
     } else if (p.layer==Layer::ground) {
         // Low plants are buried as the pack deepens.
         ph.crownSnowPermille=ph.snowPermille;

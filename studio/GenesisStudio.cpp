@@ -5,6 +5,7 @@
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
 #include "Catalog.h"
+#include "Describe.h"
 #include "FormMesh.h"
 #include "Populate.h"
 #include <cstdio>
@@ -302,6 +303,26 @@ std::string opList() {
              "code grows the same world in any project (same GENESIS version)."))
          .set("schema", std::move(shareSchema));
     list.push(std::move(share));
+
+    auto describe = Value::object();
+    auto descProps = Value::object();
+    auto text = Value::object();
+    text.set("type", Value::string("string")).set("maxLength", Value::number(4000))
+        .set("description", Value::string("The designer's description of the world, Russian or English"));
+    descProps.set("text", std::move(text));
+    descProps.set("seed", integer(0, 4294967295LL, "Optional seed for the request"));
+    auto descSchema = Value::object();
+    descSchema.set("type", Value::string("object")).set("properties", std::move(descProps))
+              .set("required", strings({"text"})).set("additionalProperties", Value::boolean_(false));
+    describe.set("name", Value::string("genesis_describe"))
+            .set("description", Value::string(
+                "GENESIS: keyword draft of a genesis_world request from a description (Russian or English): climate, water, "
+                "star, air, gravity, day length, seasons, style, creature roles, threat and size, numbers with units "
+                "(\"2.5 g\", \"-5 °C\", \"до 1,5 м\", \"сид 42\"). Returns {request, understood[{phrase, sets}]}. Only a starting "
+                "point: words it does not know are ignored. Refine with genesis_world (summary:true) and "
+                "genesis_world_options, then save with genesis_catalog so the designer can open it."))
+            .set("schema", std::move(descSchema));
+    list.push(std::move(describe));
     return plugins::json::dump(list);
 }
 
@@ -537,6 +558,28 @@ std::string stringField(const Value& params, const char* key) {
     return v->str();
 }
 
+void describeOp(const char* paramsJson, void* ctx, Reply reply) {
+    Value params;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params) || !params.isObject())
+        return reply(ctx, 1, "Expected {text, seed}");
+    for (const auto& [key, value] : params.obj)
+        if (key != "text" && key != "seed") return reply(ctx, 1, ("Unknown parameter: " + key).c_str());
+    const auto text = stringField(params, "text");
+    if (text.empty()) return reply(ctx, 1, "Expected text: the description of the world");
+    const long long seed = params.find("seed") ? field(params, "seed", 0, 4294967295LL, 0) : -1;
+    auto out = studio::describeWorld(text, seed);
+    // The draft must be a valid request: run it once (cached for the panel's next call).
+    std::lock_guard<std::mutex> lock(calls);
+    const auto result = callWorld(plugins::json::dump(out["request"]));
+    if (!result.ok) return reply(ctx, 1, ("Draft request failed: " + result.error).c_str());
+    Value world;
+    if (plugins::json::parse(result.data, world) && world.isObject()) {
+        out.set("status", world["status"]);
+        out.set("code", Value::string(studio::code::encode(out["request"])));
+    }
+    reply(ctx, 0, plugins::json::dump(out).c_str());
+}
+
 void shareOp(const char* paramsJson, void* ctx, Reply reply) {
     Value params;
     if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params) || !params.isObject())
@@ -698,6 +741,7 @@ GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* pro
         }
         if (name == "genesis_form_mesh") return formMesh(paramsJson, ctx, reply);
         if (name == "genesis_share") return shareOp(paramsJson, ctx, reply);
+        if (name == "genesis_describe") return describeOp(paramsJson, ctx, reply);
         if (name == "genesis_catalog") return catalogOp(projectDir, paramsJson, ctx, reply);
         reply(ctx, 1, ("Unknown GENESIS Studio operation: " + name).c_str());
     } catch (const std::exception& e) {
