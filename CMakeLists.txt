@@ -33,6 +33,10 @@ endforeach()
 add_executable(morph examples/Morph.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph PRIVATE -ffp-contract=off)
+# Creature baker of the demo scene (examples/scene/Bake.h): vector -> mesher -> walking GLB.
+add_executable(genesis_bake examples/scene/Bake.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(genesis_bake PRIVATE src ${AIVERSE_ROOT})
+target_compile_options(genesis_bake PRIVATE -ffp-contract=off)
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
          "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
@@ -53,7 +57,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp BodyPlan.h PlantPlan.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -90,7 +94,8 @@ foreach(mode IN ITEMS 0 1)
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
   target_link_libraries(scene${mode} PRIVATE genesis_package${mode})
-  add_test(NAME scene_${mode} COMMAND scene${mode} "${CMAKE_BINARY_DIR}/scene-behavior-${mode}.txt")
+  add_test(NAME scene_${mode} COMMAND scene${mode} "${CMAKE_BINARY_DIR}/scene-behavior-${mode}.txt"
+           "${CMAKE_BINARY_DIR}/scene-bake-${mode}.vector.json")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
 endforeach()
 
@@ -98,6 +103,10 @@ endforeach()
 add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
+# The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
+add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
+         "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
+set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.
