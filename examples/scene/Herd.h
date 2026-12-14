@@ -18,6 +18,11 @@
 //   at its patch and flees hunters in sight (the alarm spreads); hunters patrol, stalk the weakest
 //   grazer and chase while stamina lasts (pack pursuit for warm-blooded plans, ambush for cold).
 //   Catches are counted, not eaten. No collisions, no grazing.
+// - Biomes (Landscape.h, with Spec::planned replies): the planet's atlas lies on the map; plants come from
+//   the biome of their spot; with setClock() every niche keeps its atlas hours (grazers sleep in a huddle,
+//   hunters lie up at a den, flyers roost, crawlers hide) and the herd and the flock move to their
+//   lean-season biome (on the map, or off its edge, hidden) in the atlas's migration months. One herd
+//   species for every biome of the map.
 // - Flyers, swimmers and crawlers of the planet's plans are presentation populations outside the
 //   ecosystem: fixed counts, no births or deaths. Flyers circle, land on dry ground and take off;
 //   swimmers school in the nearest water at least 2 m deep (the open sea past the drawn terrain
@@ -25,6 +30,7 @@
 #pragma once
 #include "Behavior.h"
 #include "Ecosystem.h"
+#include "Landscape.h"
 #include "Gait.h"
 #include "engine/core/ECS.h"
 #include "engine/platform/PluginJson.h"
@@ -34,6 +40,8 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -294,6 +302,8 @@ struct Creature {
     eco::Genome genes{};
     float stamina=1;    // sprint left, 1 = the full endurance of the grazer plan
     float alarm=0;      // seconds of flight left: set by a hunter in sight, passed on through the herd
+    bool resting=false; // asleep: outside the grazers' active hours (Biome.h activity), lying in a huddle
+    bool away=false;    // migrated off the map: not drawn, waits at the map edge until the herd returns
 };
 // A predator of the planet's predator plan. Warm-blooded plans hunt in a pack and run prey down,
 // cold-blooded ones wait near a meadow and lunge (behavior::Tactic). Catches are counted, not eaten:
@@ -305,7 +315,9 @@ struct Hunter {
     Hunt state=Hunt::patrol;
     float stamina=1;
     I target=-1;        // ecosystem id of the stalked grazer
-    float homeX=0, homeZ=0;
+    float homeX=0, homeZ=0;   // den (pack) or cover at a meadow (ambush)
+    bool resting=false;       // outside the predators' active hours: lying at the den
+    bool away=false;          // followed the herd off the map
 };
 struct Motion {
     float x=0, y=0, z=0;
@@ -331,6 +343,7 @@ struct Critter {
     float homeX=0, homeZ=0;   // roost, school ground or foraging spot
     float landX=0, landZ=0;
     float wing=0;       // flyers: wing angle above the horizontal, radians (for the renderer)
+    bool away=false;    // flyers: migrated off the map, not drawn
 };
 
 struct Stats {
@@ -338,7 +351,36 @@ struct Stats {
     I chases=0, catches=0;   // hunts started, grazers reached
     I flushes=0;             // perched flyers put up by a walker
     I scatters=0;            // swimmers startled by a flyer overhead
+    I departures=0, returns=0;   // seasonal migrations of the herd begun and ended (Biome.h migrations)
+    I flights=0;             // the same for the flock
 };
+
+// Vegetation of one biome and layer on the map (Landscape.h): Tree.layer indexes Herd::flora().
+struct Flora { int biome=-1; Plant plant; };
+
+// Where the scene stands on the planet. latitudeTenths (if set) picks the biome there; otherwise
+// biome (an atlas id), otherwise landscape::home(): a land biome with grazers, one they migrate
+// from first. biomes=false keeps the old one-climate scene (Spec::plants everywhere, no clock).
+struct Place {
+    bool biomes=true;
+    bool hasLatitude=false;
+    I latitudeTenths=0;
+    int biome=-1;
+    I tenthsPerKm=1000;            // map metre = 0.1 degree of latitude
+    I planetMetresPerMetre=200;    // relief exaggeration: hills reach the montane biomes
+};
+
+// A plant plan of an atlas biome as the scene's Plant (same fields as a world reply's plantPlans).
+inline Plant toPlant(const plantplan::Plan& p) {
+    Plant x;
+    x.layer=plantplan::name(p.layer); x.habit=plantplan::name(p.habit); x.stem=plantplan::name(p.stem); x.leaf=plantplan::name(p.leaf);
+    x.heightMm=p.heightMm; x.crownMm=p.crownMm; x.stemMm=p.stemMm; x.stems=p.stems; x.branchAngleMrad=p.branchAngleMrad;
+    x.leafMm=p.leafMm; x.leafWidthMm=p.leafWidthMm; x.leafAngleMrad=p.leafAngleMrad; x.leaves=p.leaves;
+    x.coverPermille=p.coverPermille; x.ribs=p.ribs; x.floats=p.floats;
+    const auto f=[](const std::array<I,3>& c) { return std::array<float,3>{float(c[0])*.001f,float(c[1])*.001f,float(c[2])*.001f}; };
+    x.leafColor=f(p.leafColor); x.stemColor=f(p.stemColor); x.accent=f(p.accent);
+    return x;
+}
 
 // Gene → look. The same mapping Genome.h uses for the morphospace/1 colour, in floats.
 inline std::array<float,3> coatRgb(const eco::Genome& g) {
@@ -379,12 +421,14 @@ public:
     static constexpr float kSea=kArena+40.f;   // swimmers keep inside this square
     static constexpr float kPi=3.14159265f, kTau=6.2831853f;
 
-    explicit Herd(Spec spec,std::string seed="genesis-scene") : spec_(std::move(spec)), behave_(behaviors(spec_)) {
+    explicit Herd(Spec spec,std::string seed="genesis-scene",Place place={}) : spec_(std::move(spec)), behave_(behaviors(spec_)) {
         ground_=world_.create();
         auto& g=world_.add<Ground>(ground_);
         g.terrain=terrainSettings(spec_);
         g.seaCm=seaLevelCm(spec_,g.terrain);
         placePatches();
+        home_=patch_;
+        if (place.biomes && spec_.planned) lay(place);
         population_=world_.create();
         world_.add<eco::State>(population_,eco::opening(ecosystemConfig(spec_,seed)));
         if (spec_.trees) plantGrove();
@@ -405,6 +449,69 @@ public:
     const Stats& stats() const { return stats_; }
     std::array<std::pair<float,float>,2> patches() const { return patch_; }
     const behavior::Params& behavior(bodyplan::Niche n) const { return behave_[std::size_t(n)]; }
+
+    // ---- biomes (Landscape.h): null / -1 when the scene has one climate only.
+    const biome::Atlas* atlas() const { return atlas_.get(); }
+    const landscape::Map* map() const { return atlas_ ? &map_ : nullptr; }
+    int homeBiome() const { return homeBiome_; }
+    // The biome the herd lives in now: its home, or where it spends the lean season.
+    int hereBiome() const { return migrating_ && route_ ? route_->to : homeBiome_; }
+    const std::vector<Flora>& flora() const { return flora_; }
+    const biome::Migration* route() const { return route_ ? &*route_ : nullptr; }
+    const biome::Migration* flockRoute() const { return flockRoute_ ? &*flockRoute_ : nullptr; }
+    bool routeOffMap() const { return offMap_; }
+    bool migrating() const { return migrating_; }
+    bool flockMigrating() const { return flockMigrating_; }
+    std::array<std::pair<float,float>,2> homePatches() const { return home_; }
+    std::array<std::pair<float,float>,2> leanPatches() const { return lean_; }
+    // Biome at a map point (metres), -1 without biomes.
+    int biomeAt(float x,float z) {
+        if (!atlas_) return -1;
+        return map_.biome(mm(x),mm(z),mm(heightAt(x,z)));
+    }
+    int biomePick(float x,float z,std::uint64_t salt) {
+        if (!atlas_) return -1;
+        return map_.pick(mm(x),mm(z),mm(heightAt(x,z)),salt);
+    }
+
+    // ---- the clock: time of day and year (permille; Biome.h moment conventions). Until the
+    // first call every niche is always active and nobody migrates.
+    void setClock(I yearPermille,I dayPermille) {
+        clocked_=true;
+        year_=((yearPermille%1000)+1000)%1000;
+        day_=((dayPermille%1000)+1000)%1000;
+        if (!atlas_) return;
+        const int month=landscape::month(year_);
+        const bool go=route_ && landscape::away(*route_,month);
+        if (go!=migrating_) {
+            migrating_=go;
+            patch_=go ? lean_ : home_;
+            ++(go ? stats_.departures : stats_.returns);
+            // The young follow their mothers, the hunters follow the herd (Hunter patrols use patch_).
+        }
+        const bool fly=flockRoute_ && landscape::away(*flockRoute_,month);
+        if (fly!=flockMigrating_) {
+            flockMigrating_=fly;
+            ++stats_.flights;
+            world_.each<Critter>([&](Entity,Critter& c) {
+                if (c.niche!=bodyplan::Niche::flyer) return;
+                c.homeX=fly ? flockLean_.first : flockHome_.first;
+                c.homeZ=fly ? flockLean_.second : flockHome_.second;
+                if (c.mode==Mode::perched || c.mode==Mode::land) { c.mode=Mode::takeoff; c.timer=30.f; }
+            });
+        }
+    }
+    bool clocked() const { return clocked_; }
+    I dayPermille() const { return day_; }
+    I yearPermille() const { return year_; }
+    // Whether the niche is about now, from the atlas activity of the biome it lives in.
+    bool awake(bodyplan::Niche n) const {
+        if (!clocked_ || !atlas_) return true;
+        const int b=n==bodyplan::Niche::flyer ? (flockMigrating_ && flockRoute_ ? flockRoute_->to : homeBiome_) : hereBiome();
+        const auto& a=atlas_->biomes[std::size_t(b)].animals[std::size_t(n)];
+        if (!a.present) return true;
+        return landscape::active(a,atlas_->planet.dayHours,day_);
+    }
     I count(bodyplan::Niche n) {
         I k=0;
         world_.each<Critter>([&](Entity,Critter& c) { k+=c.niche==n; });
@@ -464,7 +571,84 @@ public:
     }
 
 private:
+    static I mm(float m) { return I(std::lround(m*1000.f)); }
     static float mps(I mmS) { return float(mmS)*.001f; }
+
+    // Lay the planet's biomes on the map (Landscape.h): the home biome under the meadows, its
+    // neighbours where latitude, relief and the rain shadow put them; the herd's and the flock's
+    // lean-season ranges where their migration leads (on the map, or off its edge).
+    void lay(const Place& place) {
+        biome::Planet planet;
+        planet.env=spec_.environment;
+        atlas_=std::make_unique<biome::Atlas>(biome::atlas(planet));
+        int home=-1;
+        if (place.hasLatitude) home=biome::biomeAt(*atlas_,place.latitudeTenths,200);
+        if (home<0 && place.biome>=0 && std::size_t(place.biome)<atlas_->biomes.size()) home=place.biome;
+        if (home<0) home=landscape::home(*atlas_);
+        if (home<0 || biome::marine(atlas_->biomes[std::size_t(home)].kind)) { atlas_.reset(); return; }
+        homeBiome_=home;
+        const float h0=(heightAt(patch_[0].first,patch_[0].second)+heightAt(patch_[1].first,patch_[1].second))*.5f;
+        auto l=landscape::around(*atlas_,home,mm(h0),I(ground().seaCm)*10);
+        l.tenthsPerKm=place.tenthsPerKm;
+        l.planetMetresPerMetre=place.planetMetresPerMetre;
+        map_=landscape::Map(*atlas_,l);
+        // The meadows lie in the home biome.
+        for (auto& pt:patch_) if (biomeAt(pt.first,pt.second)!=home) {
+            const auto near=spots(home,pt.first,pt.second);
+            if (!near.empty()) pt=near.front();
+        }
+        home_=patch_;
+        lean_=home_;
+        for (const auto& m:atlas_->migrations) {
+            if (m.from!=home) continue;
+            if (m.niche==bodyplan::Niche::grazer && !route_) route_=m;
+            if (m.niche==bodyplan::Niche::flyer && !flockRoute_) flockRoute_=m;
+            if (m.niche==bodyplan::Niche::predator) huntersFollow_=true;
+        }
+        if (route_) {
+            for (int i=0;i<2;++i) {
+                const auto near=spots(route_->to,home_[std::size_t(i)].first,home_[std::size_t(i)].second);
+                if (near.empty()) { offMap_=true; break; }
+                lean_[std::size_t(i)]=near.front();
+            }
+            if (offMap_) {
+                // Off the map toward the destination: north (-Z) when it lies poleward of north.
+                const float side=edgeSide(route_->to);
+                for (int i=0;i<2;++i) lean_[std::size_t(i)]=edgeSpot(side,home_[std::size_t(i)].first,4.f);
+            }
+        }
+    }
+    // -1: the destination lies north (-Z), +1: south.
+    float edgeSide(int to) const {
+        const auto* a=landscape::anchor(*atlas_,to);
+        const I lat=a ? a->latTenths : atlas_->biomes[std::size_t(to)].latMeanTenths;
+        return lat>map_.layout().originLatTenths ? -1.f : 1.f;
+    }
+    // Dry land closest to the map edge on one side (-1 north, +1 south), nearest to x along it.
+    std::pair<float,float> edgeSpot(float side,float x,float inset) {
+        const float sea=seaLevel();
+        for (float d=inset;d<kArena;d+=2.f) {
+            float best=1e30f, bx=0;
+            for (float px=-kArena+inset;px<=kArena-inset;px+=2.f)
+                if (heightAt(px,side*(kArena-d))>=sea+.6f && std::fabs(px-x)<best) { best=std::fabs(px-x); bx=px; }
+            if (best<1e29f) return {bx,side*(kArena-d)};
+        }
+        return {x,0.f};
+    }
+    // Dry land of a biome on the map, nearest to (x, z) first.
+    std::vector<std::pair<float,float>> spots(int biomeId,float x,float z,std::size_t most=1) {
+        const float sea=seaLevel();
+        const auto found=map_.find(biomeId,mm(kArena-6.f),4000,mm(x),mm(z),
+            [&](I xm,I zm) { return mm(heightAt(float(xm)*.001f,float(zm)*.001f)); },64);
+        std::vector<std::pair<float,float>> out;
+        for (const auto& q:found) {
+            const float px=float(q[0])*.001f, pz=float(q[1])*.001f;
+            if (heightAt(px,pz)<sea+.6f) continue;
+            out.push_back({px,pz});
+            if (out.size()>=most) break;
+        }
+        return out;
+    }
     static float metres(I mm) { return float(mm)*.001f; }
     static float turn(float heading,float want,float rate) {
         const float d=std::remainder(want-heading,kTau);
@@ -505,6 +689,7 @@ private:
             }
             return;
         }
+        if (atlas_) { plantBiomes(); return; }
         // Schema 29: every viable layer, its count from the layer's cover. Tall plants keep
         // the meadows clear (the herd grazes there); ground plants cluster around them.
         for (std::size_t li=0;li<spec_.plants.size();++li) {
@@ -539,6 +724,75 @@ private:
                 }
                 const auto e=world_.create();
                 world_.add<Tree>(e,Tree{x,y,z,.7f+.6f*unit(hash(r,2)),6.2831853f*unit(hash(r,3)),int(li)});
+                ++planted;
+            }
+        }
+    }
+
+    // Count of plants of a layer for a cover (permille), as the one-climate grove plants them.
+    static I layerCount(plantplan::Layer l,I cover) {
+        switch (l) {
+            case plantplan::Layer::canopy: return std::clamp<I>(cover/10,cover>0 ? 6 : 0,90);
+            case plantplan::Layer::shrub: return std::clamp<I>(cover/4,cover>0 ? 24 : 0,220);
+            case plantplan::Layer::ground: return std::clamp<I>(cover*7/10,cover>0 ? 80 : 0,700);
+            default: return std::clamp<I>(cover/4,0,120);
+        }
+    }
+
+    // Biome vegetation: every layer of every biome on the map, planted where its biome is (the
+    // ecotone mixes both sides of a border), as dense as that biome's own cover of the layer.
+    void plantBiomes() {
+        const float sea=seaLevel();
+        // Biomes on the map, from a 4 m grid.
+        std::vector<int> present;
+        for (float z=-kArena;z<=kArena;z+=4.f) for (float x=-kArena;x<=kArena;x+=4.f) {
+            const int b=biomeAt(x,z);
+            if (b>=0 && std::find(present.begin(),present.end(),b)==present.end()) present.push_back(b);
+        }
+        std::sort(present.begin(),present.end());
+        const plantplan::Layer layers[4]={plantplan::Layer::canopy,plantplan::Layer::shrub,plantplan::Layer::ground,plantplan::Layer::aquatic};
+        for (std::size_t li=0;li<4;++li) {
+            const auto layer=layers[li];
+            std::map<int,int> entry;    // biome -> flora index
+            I most=0;
+            for (int b:present) if (const auto* p=map_.plant(b,layer)) {
+                entry[b]=int(flora_.size());
+                flora_.push_back({b,toPlant(*p)});
+                most=std::max(most,p->coverPermille);
+            }
+            if (!most) continue;
+            const bool aquatic=layer==plantplan::Layer::aquatic, groundLayer=layer==plantplan::Layer::ground;
+            const I count=layerCount(layer,most);
+            I planted=0;
+            for (I i=0;planted<count && i<count*12;++i) {
+                const auto r=hash(0x62696f6dULL+li,std::uint64_t(i));
+                float x=(unit(r)*2.f-1.f)*kArena, z=(unit(hash(r,1))*2.f-1.f)*kArena;
+                if (groundLayer && i%3!=0) {
+                    const auto& m=patch_[std::size_t(i/3%2)];
+                    const float a=6.2831853f*unit(hash(r,4)), d=28.f*std::sqrt(unit(hash(r,5)));
+                    x=m.first+d*std::cos(a); z=m.second+d*std::sin(a);
+                    if (std::fabs(x)>kArena || std::fabs(z)>kArena) continue;
+                }
+                const float y=heightAt(x,z);
+                const int b=biomePick(x,z,r);
+                const auto it=entry.find(b);
+                if (it==entry.end()) continue;
+                const auto& p=flora_[std::size_t(it->second)].plant;
+                const float h=float(p.heightMm)*.001f;
+                // Thinner where this biome covers less than the densest one.
+                if (unit(hash(r,6))*float(most)>float(p.coverPermille)) { ++planted; continue; }
+                if (aquatic) { if (y>sea-.4f || y<sea-h*.9f) continue; }
+                else if (y<sea+.4f) continue;
+                if (!groundLayer && !aquatic) {
+                    bool clear=true;
+                    for (const auto& m:home_) {
+                        const float dx=x-m.first, dz=z-m.second;
+                        if (dx*dx+dz*dz<(layer==plantplan::Layer::canopy ? 196.f : 36.f)) clear=false;
+                    }
+                    if (!clear) continue;
+                }
+                const auto e=world_.create();
+                world_.add<Tree>(e,Tree{x,y,z,.7f+.6f*unit(hash(r,2)),6.2831853f*unit(hash(r,3)),it->second});
                 ++planted;
             }
         }
@@ -635,6 +889,10 @@ private:
         if (!spec_.planned) return float(spec_.growth.leaderMm)*.0013f;
         I top=0;
         for (const auto& p:spec_.plants) if (p.layer!="aquatic") top=std::max(top,p.heightMm);
+        if (atlas_) {
+            top=0;
+            for (const auto& f:flora_) if (f.plant.layer!="aquatic") top=std::max(top,f.plant.heightMm);
+        }
         return float(top)*.0013f;
     }
 
@@ -645,6 +903,13 @@ private:
         const I count=std::clamp<I>(4+8000/std::max<I>(spec_.plan(bodyplan::Niche::flyer).flightPermille,500),4,14);
         float rx=patch_[1].first, rz=patch_[1].second;
         world_.each<Tree>([&](Entity,Tree& t) { if (rx==patch_[1].first && rz==patch_[1].second) { rx=t.x; rz=t.z; } });
+        flockHome_=flockLean_={rx,rz};
+        if (atlas_ && flockRoute_) {
+            const auto near=spots(flockRoute_->to,rx,rz);
+            if (!near.empty()) flockLean_=near.front();
+            else { flockOffMap_=true; flockLean_={std::clamp(rx,-kArena+14.f,kArena-14.f),edgeSide(flockRoute_->to)*(kArena-14.f)}; }
+            // Flyers cross water: their exit needs no land.
+        }
         for (I i=0;i<count;++i) {
             const auto h=hash(0x666c79ULL,std::uint64_t(i));
             const float x=rx+(unit(h)-.5f)*30.f, z=rz+(unit(hash(h,1))-.5f)*30.f;
@@ -724,8 +989,8 @@ private:
         const float sea=seaLevel();
         std::vector<std::array<float,2>> hunters;
         std::vector<Seen> prey;
-        world_.each<Hunter,Motion>([&](Entity,Hunter&,Motion& m) { hunters.push_back({m.x,m.z}); });
-        world_.each<Creature,Motion>([&](Entity,Creature& c,Motion& m) { prey.push_back({c.id,m.x,m.z,m.heading,c.alarm,c.growth}); });
+        world_.each<Hunter,Motion>([&](Entity,Hunter& k,Motion& m) { if (!k.away) hunters.push_back({m.x,m.z}); });
+        world_.each<Creature,Motion>([&](Entity,Creature& c,Motion& m) { if (!c.away) prey.push_back({c.id,m.x,m.z,m.heading,c.alarm,c.growth}); });
         moveHunters(prey,sea);
         moveHerd(prey,hunters,sea);
         moveCritters(prey,hunters,sea);
@@ -743,13 +1008,35 @@ private:
         world_.each<Hunter,Motion>([&](Entity,Hunter&,Motion& m) { px+=m.x; pz+=m.z; ++pack; });
         if (pack) { px/=float(pack); pz/=float(pack); }
         const I t=stats_.ticks;
+        // Outside the predators' active hours (a diurnal herd's night is a crepuscular or nocturnal
+        // hunter's day) the pack lies up at a den near the herd's meadow.
+        const bool sleep=!awake(bodyplan::Niche::predator);
+        const bool follow=migrating_ && offMap_ && huntersFollow_;
         world_.each<Hunter,Motion,Pose>([&](Entity,Hunter& k,Motion& m,Pose& p) {
+            if (k.away) {
+                if (follow) { m.speed=0; p.walking=false; return; }
+                k.away=false;
+            }
+            if (follow && k.state==Hunt::patrol)
+                for (const auto& q:patch_) if (dist2(q.first,q.second,m.x,m.z)<900.f) { k.away=true; k.resting=false; m.speed=0; p.walking=false; return; }
+            k.resting=false;
             const Seen* target=nullptr;
             for (const auto& q:prey) if (q.id==k.target) target=&q;
             float goal=0;
             switch (k.state) {
                 case Hunt::patrol: {
                     k.stamina=std::min(1.f,k.stamina+kDt/recover);
+                    if (sleep) {
+                        const auto [dx0,dz0]=patch_[std::size_t(k.index%2)];
+                        const float a=kTau*unit(hash(0x64656eULL,std::uint64_t(k.index/2)));
+                        float denX=std::clamp(dx0+18.f*std::cos(a)+float(k.index)*1.5f,-kArena+2.f,kArena-2.f);
+                        float denZ=std::clamp(dz0+18.f*std::sin(a),-kArena+2.f,kArena-2.f);
+                        if (heightAt(denX,denZ)<sea+.3f) { denX=dx0; denZ=dz0; }
+                        const float d=std::sqrt(dist2(denX,denZ,m.x,m.z));
+                        if (d>2.f) { m.heading=turn(m.heading,std::atan2(denZ-m.z,denX-m.x),rate); goal=cruise*.6f; }
+                        else k.resting=true;
+                        break;
+                    }
                     // The weakest grazer in sight: distance, discounted for the young.
                     float best=1e30f;
                     for (const auto& q:prey) {
@@ -816,14 +1103,25 @@ private:
         const float endurance=std::max(float(b.enduranceMs)*.001f,.5f), recover=std::max(float(b.restMs)*.001f,1.f);
         const float rate=float(b.turnMilliRadS)*.001f;
         const I t=stats_.ticks;
+        // Night (or noon heat) outside the grazers' active hours: the herd lies down in a huddle at
+        // its meadow, and only a hunter close by wakes it.
+        const bool sleep=!awake(bodyplan::Niche::grazer);
+        // A huddle as wide as half the herd needs at its spacing.
+        const float huddle=3.f+1.3f*std::max(spacing,.5f)*std::sqrt(float(std::max<I>(stats_.alive,1))*.5f);
         world_.each<Creature,Motion,Pose>([&](Entity,Creature& c,Motion& m,Pose& p) {
+            if (c.away) {
+                if (migrating_ && offMap_) { m.speed=0; p.walking=false; return; }
+                c.away=false;   // the herd is back: walk home from the map edge
+            }
             // Every two seconds an individual decides whether to graze (stand) or walk.
             const auto h=hash(std::uint64_t(c.id),std::uint64_t(t/60));
-            const bool walk=unit(h)<.65f;
             float target=m.heading+(unit(hash(h,7))-.5f)*.8f*kDt;
             const auto [px,pz]=patch_[std::size_t(c.patch)];
             const float dx=px-m.x, dz=pz-m.z, dist=std::sqrt(dx*dx+dz*dz);
-            const bool away=dist>14.f;
+            // Off the map: at the edge the migrants leave the scene until the season turns.
+            if (migrating_ && offMap_ && dist<10.f && c.alarm<=0) { c.away=true; c.resting=false; m.speed=0; p.walking=false; return; }
+            const bool away=dist>(sleep ? huddle : 14.f);
+            const bool walk=sleep ? away : unit(h)<.65f;
             if (away) target=turn(m.heading,std::atan2(dz,dx),rate);   // back to the ecosystem's patch
             // Herd: the centre of the neighbours in reach, and the nearest one.
             float cx=0, cz=0, near=1e30f, nx=0, nz=0, alarm=0, alarmHeading=0;
@@ -843,9 +1141,10 @@ private:
             if (near<spacing*spacing) target=turn(m.heading,std::atan2(m.z-nz,m.x-nx),rate);
             // Danger: a hunter in sight, or a neighbour already running.
             float fleeFrom=-1, fx=0, fz=0;
+            const float wake=sleep ? sense*.5f : sense;
             for (const auto& q:hunters) {
                 const float d=dist2(q[0],q[1],m.x,m.z);
-                if (d<sense*sense && (fleeFrom<0 || d<fleeFrom)) { fleeFrom=d; fx=q[0]; fz=q[1]; }
+                if (d<wake*wake && (fleeFrom<0 || d<fleeFrom)) { fleeFrom=d; fx=q[0]; fz=q[1]; }
             }
             if (fleeFrom>=0) {
                 c.alarm=3.f;
@@ -860,7 +1159,8 @@ private:
             c.alarm=std::max(c.alarm-kDt,0.f);
             m.heading=std::remainder(target,kTau);
             const float legs=std::sqrt(c.legScale)*(.7f+.3f*c.growth);   // the young are slower
-            float goal=walk ? cruise*legs*(.7f+.6f*unit(hash(h,9)))*(away ? 1.4f : 1.f) : 0.f;
+            float goal=walk ? cruise*legs*(.7f+.6f*unit(hash(h,9)))*(away ? (sleep ? .6f : 1.4f) : 1.f) : 0.f;
+            c.resting=sleep && !flee && !away;
             if (flee) {
                 goal=(c.stamina>0 ? sprint : cruise*1.5f)*legs;
                 if (c.stamina>0) c.stamina=std::max(c.stamina-kDt/endurance,0.f);
@@ -879,7 +1179,7 @@ private:
         std::vector<std::array<float,2>> low;
         float fx=0, fz=0; I flock=0;
         world_.each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
-            if (c.niche!=bodyplan::Niche::flyer) return;
+            if (c.niche!=bodyplan::Niche::flyer || c.away) return;
             if (c.mode==Mode::cruise || c.mode==Mode::takeoff) { fx+=m.x; fz+=m.z; ++flock; }
             if (m.y-sea<metres(behavior(bodyplan::Niche::flyer).heightMm)*1.3f && c.mode!=Mode::perched) low.push_back({m.x,m.z});
         });
@@ -906,6 +1206,16 @@ private:
         const float beat=float(b.beatMilliHz)*.001f, group=metres(b.groupMm);
         const I t=stats_.ticks;
         const auto h=hash(0x77696e67ULL+std::uint64_t(c.index),std::uint64_t(t/45));
+        // Migrating off the map: the flock leaves over the edge and comes back when the season turns.
+        const bool leaving=flockMigrating_ && flockOffMap_;
+        if (c.away) {
+            if (leaving) { m.speed=0; p.walking=false; return; }
+            c.away=false; c.mode=Mode::cruise;
+        }
+        if (leaving && c.mode==Mode::cruise && dist2(c.homeX,c.homeZ,m.x,m.z)<100.f) { c.away=true; m.speed=0; p.walking=false; return; }
+        // Night (outside the flyers' hours): the flock comes down to roost and stays unless flushed.
+        // Migrants on their way keep flying.
+        const bool night=!awake(bodyplan::Niche::flyer) && !leaving;
         const float floor=std::max(heightAt(m.x,m.z),sea);
         float goalY=floor+canopy_+height*(.8f+.4f*unit(hash(std::uint64_t(c.index),5)));
         float goal=cruise;
@@ -920,11 +1230,11 @@ private:
                 else if (flock>1 && dist2(fx,fz,m.x,m.z)>group*group) want=std::atan2(fz-m.z,fx-m.x);
                 if (std::fabs(m.x)>kArena-8.f || std::fabs(m.z)>kArena-8.f) want=std::atan2(-m.z,-m.x);
                 m.heading=turn(m.heading,want,rate);
-                if (c.timer<=0) {
-                    // Pick a landing spot on dry, open ground: a meadow, clear of the crowns.
+                if (c.timer<=0 || night) {
+                    // Pick a landing spot on dry, open ground: a meadow, clear of the crowns; at night the roost.
                     const auto s=hash(0x6c616e64ULL+std::uint64_t(c.index),std::uint64_t(t));
-                    const auto [mx,mz]=patch_[std::size_t(c.index%2)];
-                    c.landX=mx+(unit(s)-.5f)*20.f; c.landZ=mz+(unit(hash(s,1))-.5f)*20.f;
+                    const auto [mx,mz]=night ? std::pair<float,float>{c.homeX,c.homeZ} : patch_[std::size_t(c.index%2)];
+                    c.landX=mx+(unit(s)-.5f)*(night ? 12.f : 20.f); c.landZ=mz+(unit(hash(s,1))-.5f)*(night ? 12.f : 20.f);
                     if (heightAt(c.landX,c.landZ)>sea+.2f) c.mode=Mode::land;
                     else c.timer=3.f;
                 }
@@ -950,7 +1260,7 @@ private:
                 bool flushed=false;
                 for (const auto& q:walkers) flushed|=dist2(q[0],q[1],m.x,m.z)<shy*shy;
                 if (flushed) ++stats_.flushes;
-                if (flushed || c.timer<=0) { c.mode=Mode::takeoff; c.timer=25.f+35.f*unit(hash(h,3)); }
+                if (flushed || (c.timer<=0 && !night)) { c.mode=Mode::takeoff; c.timer=25.f+35.f*unit(hash(h,3)); }
                 break;
             }
             case Mode::takeoff:
@@ -1044,6 +1354,9 @@ private:
         const auto h=hash(0x6275ULL+std::uint64_t(c.index),std::uint64_t(t/15));
         c.timer-=kDt;
         float want=m.heading+(unit(h)-.5f)*1.6f, goal=0;
+        // Outside their hours crawlers stay hidden and still; a walker close by still sends them off.
+        if (!awake(bodyplan::Niche::crawler) && c.mode==Mode::cruise) { c.mode=Mode::pause; c.timer=2.f; }
+        if (!awake(bodyplan::Niche::crawler) && c.mode==Mode::pause) c.timer=std::max(c.timer,1.f);
         if (c.mode!=Mode::flee) for (const auto& q:walkers) if (dist2(q[0],q[1],m.x,m.z)<sense*sense) {
             c.mode=Mode::flee; c.timer=endurance; c.landX=q[0]; c.landZ=q[1];
             break;
@@ -1082,5 +1395,17 @@ private:
     Stats stats_;
     float stride_=-1, hunterStride_=-1, speed_=-1;
     float canopy_=0;
+    // Biomes (Landscape.h).
+    std::unique_ptr<biome::Atlas> atlas_;
+    landscape::Map map_;
+    int homeBiome_=-1;
+    std::vector<Flora> flora_;
+    std::optional<biome::Migration> route_, flockRoute_;
+    bool offMap_=false, flockOffMap_=false, huntersFollow_=false;
+    std::array<std::pair<float,float>,2> home_{}, lean_{};
+    std::pair<float,float> flockHome_{}, flockLean_{};
+    bool migrating_=false, flockMigrating_=false;
+    bool clocked_=false;
+    I year_=0, day_=500;
 };
 } // namespace aiverse::genesis::scene

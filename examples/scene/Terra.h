@@ -39,6 +39,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <unordered_map>
 #include <span>
 #include <string>
 #include <vector>
@@ -122,7 +123,49 @@ struct Plants {
     int grassX=1<<30, grassZ=1<<30;
     bool uploaded=false;
     int species=0;
+    // Vegetation per 128 m cell (key -> 0..1) the forest's placement filter reads; replaced, never edited,
+    // because the forest's workers read it while chunks build.
+    std::shared_ptr<const std::unordered_map<uint64_t,float>> vegetation;
+    int vegetationFrame=0;
 };
+
+inline uint64_t vegetationKey(int64_t cx,int64_t cz) { return (uint64_t(uint32_t(int32_t(cx)))<<32)|uint32_t(int32_t(cz)); }
+
+// Thin the forest where grazers ate it down (living::World::vegetation): a tree stays while a
+// stable hash of its position is below the vegetation of its cell, so the same trees go first
+// and come back first. Sampled every `every` calls over the cells in view; the forest
+// re-streams only when some cell moved by 5 % or more.
+inline void updateVegetation(Plants& pl,float3 eye,float viewM,const std::function<float(float,float)>& vegetation,int every=120) {
+    if (!pl.forest || !vegetation) return;
+    if (pl.vegetation && ++pl.vegetationFrame<every) return;
+    pl.vegetationFrame=0;
+    constexpr float kCell=128.f;
+    auto next=std::make_shared<std::unordered_map<uint64_t,float>>();
+    bool changed=!pl.vegetation;
+    const int span=int(std::ceil(viewM/kCell));
+    const int cx0=int(std::floor(eye.x/kCell)), cz0=int(std::floor(eye.z/kCell));
+    for (int dz=-span;dz<=span;++dz) for (int dx=-span;dx<=span;++dx) {
+        const int cx=cx0+dx, cz=cz0+dz;
+        float v=std::clamp(vegetation((float(cx)+.5f)*kCell,(float(cz)+.5f)*kCell),0.f,1.f);
+        const auto key=vegetationKey(cx,cz);
+        float old=1.f;
+        if (pl.vegetation) if (auto it=pl.vegetation->find(key); it!=pl.vegetation->end()) old=it->second;
+        if (std::fabs(v-old)<.05f) v=old; else changed=true;
+        if (v<1.f) (*next)[key]=v;
+    }
+    if (!changed) return;
+    pl.vegetation=next;
+    std::shared_ptr<const std::unordered_map<uint64_t,float>> snapshot=next;
+    pl.forest->setPlacementFilter([snapshot](const tw::FoliageInstance& tree) {
+        const int64_t cx=tree.xCm>=0 ? tree.xCm/12800 : (tree.xCm-12799)/12800;
+        const int64_t cz=tree.zCm>=0 ? tree.zCm/12800 : (tree.zCm-12799)/12800;
+        const auto it=snapshot->find(vegetationKey(cx,cz));
+        if (it==snapshot->end()) return true;
+        uint64_t h=uint64_t(tree.xCm)*0x9e3779b97f4a7c15ull^uint64_t(tree.zCm)*0xc2b2ae3d27d4eb4full;
+        h^=h>>31; h*=0xbf58476d1ce4e5b9ull; h^=h>>29;
+        return float(h>>40)/float(1ull<<24)<it->second;
+    });
+}
 
 // Forest and meadow of the planet's plans. `height` is the drawn ground (cm in, cm out).
 inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,int32_t seaCm,

@@ -7,8 +7,8 @@
 //   LOD 3    a small box in the coat colour
 // Coat colour is the per-instance tint, so a herd of one species is one batch per part.
 // Terrain is cut into 128 m tiles around the camera at 1, 2, 4 or 8 m vertex spacing by distance,
-// each with a skirt that hides the cracks between spacings; trees of the planet's canopy and shrub
-// layers are scattered per tile and drawn instanced (the engine generates their LOD chain on upload).
+// each with a skirt that hides the cracks between spacings, textured with the engine's terrain-pbr
+// materials; trees, shrubs and grass of the planet's plans are the engine's TerraWeave (Terra.h).
 //
 // Real bodies: when the bake cache (Creatures.h, the C++ mesher) has a breed's GLB, that breed is drawn
 // skinned instead: LOD 0 with CPU skinning and the individual's leg scale (drawBody), LOD 1 and 2 from
@@ -16,7 +16,7 @@
 // models instance) on index-only LOD meshes that addSkinnedLods adds before upload (the engine's
 // automatic LOD skips skinned meshes), LOD 3 stays the box. Until a breed is baked, its primitives draw.
 //
-// Limitations: primitive plants are a trunk and a crown, no grass; skinned LODs simplify positions and
+// Limitations: plant shapes are limited to the engine's Arbor presets; skinned LODs simplify positions and
 // normals only, so a far LOD can pull a few vertices across a joint.
 #pragma once
 #include "Creatures.h"
@@ -30,6 +30,7 @@
 #include "Residency.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
+#include <functional>
 #include <cmath>
 #include <deque>
 #include <map>
@@ -508,6 +509,9 @@ public:
     float viewM=900.f;
     int buildPerFrame=6;
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
+    // Vegetation relative to the planet's balance at a point (living::World::vegetation): the
+    // TerraWeave forest thins out where grazers ate it down and regrows when it recovers.
+    std::function<float(float,float)> vegetation;
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
@@ -582,6 +586,7 @@ public:
             const float d=std::hypot((it->second.cx+.5f)*kTile-x,(it->second.cz+.5f)*kTile-z);
             if (d>viewM+2*kTile) { releaseTile(dev,it->second); it=tiles_.erase(it); } else ++it;
         }
+        terra::updateVegetation(plants_,{x,0,z},viewM,vegetation);
         if (heightCm_) terra::updatePlants(plants_,dev,{x,0,z},seaCm_,cover_,heightCm_);
     }
 

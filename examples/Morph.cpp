@@ -2,6 +2,7 @@
 #include "MorphRemesh.h"
 #include "MorphGait.h"
 #include "MorphMotion.h"
+#include "MorphEmotion.h"
 #include "MorphUv.h"
 #include "MorphSheet.h"
 #include <chrono>
@@ -22,7 +23,10 @@ static std::string slurp(const char* path) {
     s << f.rdbuf();
     return s.str();
 }
-// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]`
+// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--actions] [--motion] [--manoeuvres] [--emotions] [--gravity G] [--mass KG]`
+// --emotions adds Fear, Threat, Curious (face, tail and organs; walkers also hold the posture on their legs).
+// --manoeuvres adds Soar/Hover/Dive/Bank*, SwimFast/SwimLeft/SwimRight/Jet, GlideLeft/Right (implies --motion).
+// --gaits adds the faster gaits and transitions, --actions Jump/Climb/Dig/Paddle (both imply --gait).
 // mesh.json: {"positions":[[x,y,z]...], "faces":[[a,b,c]...], "owners":[part...], "colors"?:[[r,g,b,a]...]}
 // ("-" runs the C++ mesher and labels each face by the nearest part).
 static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
@@ -39,13 +43,18 @@ static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
 }
 
 static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv) {
-    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--motion] [--gravity G]");
-    bool walk = false, move = false;
-    double gravity = 1;
+    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--actions] [--motion] [--manoeuvres] [--emotions] [--gravity G] [--mass KG]");
+    bool walk = false, move = false, ladder = false, acts = false, turns = false, moods = false;
+    double gravity = 1, mass = 0;
     for (int i = 6; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--gait") walk = true;
+        else if (a == "--gaits") walk = ladder = true;
+        else if (a == "--actions") walk = acts = true;
+        else if (a == "--mass" && i + 1 < argc) mass = std::stod(argv[++i]);
         else if (a == "--motion") move = true;
+        else if (a == "--manoeuvres") move = turns = true;
+        else if (a == "--emotions") moods = true;
         else if (a == "--gravity" && i + 1 < argc) gravity = std::stod(argv[++i]);
         else fail("unknown option " + a);
     }
@@ -95,24 +104,55 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
     Materials pbr = buildMaterials(plan, surface, seed);
     std::vector<AnimClip> clips;
     std::vector<int> walking;
-    if (walk) {
-        auto binding = bindGait(plan, skin);
-        require(binding.has_value(), "no walking legs in this plan");
+    std::vector<AnimClip> postures;  // gait poses under the emotion clips
+    auto binding = (walk || moods) ? bindGait(plan, skin) : std::nullopt;
+    if (walk) require(binding.has_value(), "no walking legs in this plan");
+    if (moods && binding && !walk) {
         aiverse::genesis::gait::Options opt;
         opt.gravity = gravity;
+        opt.poses = emotionPoses();
         auto result = aiverse::genesis::gait::solve(binding->rig, opt);
-        for (auto& c : result.clips) clips.push_back(toAnim(c, *binding));
+        for (size_t i = result.clips.size() - opt.poses.size(); i < result.clips.size(); ++i)
+            postures.push_back(toAnim(result.clips[i], *binding));
+        walking = binding->legParts;
+    }
+    if (walk) {
+        aiverse::genesis::gait::Options opt;
+        opt.gravity = gravity;
+        opt.gaits = ladder;
+        opt.actions = acts;
+        opt.massKg = mass;
+        if (moods) opt.poses = emotionPoses();
+        auto result = aiverse::genesis::gait::solve(binding->rig, opt);
+        for (size_t i = 0; i < result.clips.size(); ++i)
+            (i + opt.poses.size() >= result.clips.size() ? postures : clips).push_back(toAnim(result.clips[i], *binding));
         walking = binding->legParts;
         std::cerr << "gait " << result.pattern << " legs " << binding->rig.legs.size() << " speed " << result.speed
-                  << " m/s cycle " << result.cycle << " s unreachable " << result.checks.unreachable << "\n";
+                  << " m/s cycle " << result.cycle << " s unreachable " << result.checks.unreachable
+                  << " slip " << result.checks.maxStanceSlip << "\n";
+        for (auto& g : result.gaits)
+            std::cerr << "  " << g.name << " " << g.pattern << " speed " << g.speed << " m/s cycle " << g.cycle << " s\n";
     }
     if (move) {
         // Swim, Slither, Flap, Glide, Snap, Sway: whatever organs the plan has.
-        auto extra = motionClips(plan, skin, {}, walking);
+        MotionOptions mo;
+        mo.manoeuvres = turns;
+        auto extra = motionClips(plan, skin, mo, walking);
         std::cerr << "motion";
         for (auto& c : extra) std::cerr << " " << c.name;
         std::cerr << "\n";
         clips.insert(clips.end(), extra.begin(), extra.end());
+    }
+    if (moods) {
+        auto faces = emotionClips(plan, skin, walking);
+        std::cerr << "emotions";
+        for (auto& c : faces) {
+            for (auto& p : postures)
+                if (p.name == c.name) c = mergeClips(p, c);
+            std::cerr << " " << c.name;
+            clips.push_back(c);
+        }
+        std::cerr << "\n";
     }
     std::string glb = writeGlb(surface, skin, pbr, clips);
     auto t2 = std::chrono::steady_clock::now();
@@ -126,7 +166,7 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
 
 int main(int argc, char** argv) try {
     if (argc < 4) {
-        std::cerr << "usage: morph plan|digest|motion <vector.json> <seed>\n";
+        std::cerr << "usage: morph plan|digest|motion <vector.json> <seed> [--manoeuvres]\n";
         return 2;
     }
     std::string cmd = argv[1];
@@ -153,7 +193,9 @@ int main(int argc, char** argv) try {
             return Vec3{r[0], r[1], r[2]};
         };
         std::cout << "[";
-        auto clips = motionClips(plan, skin);
+        MotionOptions mo;
+        mo.manoeuvres = argc > 4 && std::string(argv[4]) == "--manoeuvres";
+        auto clips = motionClips(plan, skin, mo);
         for (size_t c = 0; c < clips.size(); ++c) {
             auto& clip = clips[c];
             std::map<int, const std::vector<Vec4>*> rot;

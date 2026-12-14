@@ -55,7 +55,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ninja-build ccache
-          python3 -m pip install --user --break-system-packages numpy
+          python3 -m pip install --user --break-system-packages numpy usd-core
 
       - name: Compiler cache
         uses: actions/cache@v4
@@ -67,7 +67,7 @@ jobs:
       - name: Configure
         run: >
           cmake -S genesis -B "$BUILD_ROOT" -G Ninja -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DGENESIS_USD_PYTHON="$(command -v python3)"
 
       - name: Build
         run: cmake --build "$BUILD_ROOT" --parallel

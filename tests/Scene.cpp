@@ -49,12 +49,14 @@ struct Run {
 void mix(Run& r,long long x) { for (int i=0;i<8;++i) { r.hash^=(x>>(8*i))&255; r.hash*=1099511628211ULL; } }
 
 // Run 120 s of scene time and check the invariants after every ecosystem window.
-Run run(const Spec& spec,const std::string& seed) {
+// clocked: a whole year and four days pass in the run (migrations, nights).
+Run run(const Spec& spec,const std::string& seed,bool clocked=false) {
     Herd herd(spec,seed);
     Run out;
     const auto t0=std::chrono::steady_clock::now();
     constexpr I ticks=3600;
     for (I t=0;t<ticks;++t) {
+        if (clocked) herd.setClock(t*1000/ticks,t*1000/900);
         herd.tick();
         // Distance walked by the herd, per individual on average.
         double sum=0; I n=0;
@@ -76,6 +78,7 @@ Run run(const Spec& spec,const std::string& seed) {
             CHECK(c.scale>.5f && c.scale<1.5f && c.legScale>=.75f && c.legScale<=1.25f);
             CHECK(c.stamina>=0.f && c.stamina<=1.f && c.alarm>=0.f && c.alarm<=3.f);
             out.fled+=c.alarm>0;
+            CHECK(!(c.away && c.resting));
         });
         // The other niches stay in their medium.
         herd.world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
@@ -123,22 +126,45 @@ Run run(const Spec& spec,const std::string& seed) {
     CHECK(herd.stats().windows==ticks/Herd::kTicksPerWindow);
     return out;
 }
-// The grove is the planet's plant plans: every viable layer is planted where it can grow.
+// The grove is the planet's plant plans: every viable layer is planted where it can grow. With
+// biomes (Landscape.h) every plant is its own biome's plan of that layer, grown inside that biome
+// or its ecotone; without, the world reply's plans everywhere.
 void grove(const Spec& spec) {
     CHECK(!spec.plants.empty() && spec.plant("ground"));
-    Herd herd(spec,"scene-check");
-    std::vector<I> count(spec.plants.size(),0);
-    const float sea=herd.seaLevel();
-    herd.world().each<Tree>([&](Entity,Tree& t) {
-        CHECK(t.layer>=0 && std::size_t(t.layer)<spec.plants.size());
-        ++count[std::size_t(t.layer)];
-        const auto& p=spec.plants[std::size_t(t.layer)];
-        CHECK(std::fabs(t.y-herd.heightAt(t.x,t.z))<1e-4f);
-        if (p.layer=="aquatic") CHECK(t.y<sea);
-        else CHECK(t.y>=sea+.4f);
-    });
-    for (std::size_t i=0;i<spec.plants.size();++i)
-        if (spec.plants[i].layer!="aquatic") CHECK(count[i]>0);
+    Place flat;
+    flat.biomes=false;
+    for (const Place& place:{Place{},flat}) {
+        Herd herd(spec,"scene-check",place);
+        const bool biomes=herd.atlas()!=nullptr;
+        const std::size_t kinds=biomes ? herd.flora().size() : spec.plants.size();
+        std::vector<I> count(kinds,0);
+        const float sea=herd.seaLevel();
+        I far=0, total=0;
+        herd.world().each<Tree>([&](Entity,Tree& t) {
+            CHECK(t.layer>=0 && std::size_t(t.layer)<kinds);
+            ++count[std::size_t(t.layer)];
+            const auto& p=biomes ? herd.flora()[std::size_t(t.layer)].plant : spec.plants[std::size_t(t.layer)];
+            CHECK(std::fabs(t.y-herd.heightAt(t.x,t.z))<1e-4f);
+            if (p.layer=="aquatic") CHECK(t.y<sea);
+            else CHECK(t.y>=sea+.4f);
+            if (biomes) {
+                // Inside its biome, or within the ecotone of a border with it.
+                const int b=herd.flora()[std::size_t(t.layer)].biome;
+                bool near=herd.biomeAt(t.x,t.z)==b;
+                for (float dx=-4.f;dx<=4.f && !near;dx+=2.f) for (float dz=-4.f;dz<=4.f && !near;dz+=2.f) near=herd.biomeAt(t.x+dx,t.z+dz)==b;
+                far+=!near;
+                ++total;
+            }
+        });
+        if (biomes) {
+            CHECK(far*20<=total);   // the ecotone jitter is 3.5 m: almost all within 4 m of their biome
+            I trees=0;
+            for (std::size_t i=0;i<kinds;++i) if (herd.flora()[i].plant.layer=="canopy") trees+=count[i];
+            CHECK(trees>0);
+        } else
+            for (std::size_t i=0;i<spec.plants.size();++i)
+                if (spec.plants[i].layer!="aquatic") CHECK(count[i]>0);
+    }
 }
 } // namespace
 
@@ -196,6 +222,126 @@ void breedChecks(const Spec& spec,const char* preset,std::string& parity) {
     });
 }
 
+// Biomes on the map, day and night, seasons (Landscape.h on the Biome.h atlas). The map's
+// biome grid, the flora, the route and the activity hours are integers: they go to the parity file.
+void biomes(const Spec& spec,const char* preset,std::string& parity) {
+    namespace ls=aiverse::genesis::landscape;
+    Herd herd(spec,"scene-check");
+    const auto* at=herd.atlas();
+    if (!at) { parity+=std::string(preset)+" biomes none\n"; return; }
+    const int home=herd.homeBiome();
+    CHECK(home>=0 && !genesis::biome::marine(at->biomes[std::size_t(home)].kind));
+    CHECK(at->biomes[std::size_t(home)].animals[std::size_t(bodyplan::Niche::grazer)].present);
+    for (const auto& p:herd.homePatches()) CHECK(herd.biomeAt(p.first,p.second)==home);
+    // The map is a mosaic: the home biome and its neighbours, borders warped.
+    std::set<int> seen;
+    std::string grid;
+    for (float z=-Herd::kArena;z<=Herd::kArena;z+=5.f) {
+        for (float x=-Herd::kArena;x<=Herd::kArena;x+=5.f) {
+            const int b=herd.biomeAt(x,z);
+            seen.insert(b);
+            grid+=char(b<0 ? '.' : 'A'+b%26);
+        }
+        grid+='|';
+    }
+    CHECK(seen.count(home) && seen.size()>=2);
+    parity+=std::string(preset)+" biomes home="+genesis::biome::name(at->biomes[std::size_t(home)].kind)+" grid="+grid+"\n";
+    for (const auto& f:herd.flora()) parity+=std::string(preset)+" flora "+std::to_string(f.biome)+" "+f.plant.layer+" "+
+        std::to_string(f.plant.heightMm)+" "+std::to_string(f.plant.coverPermille)+"\n";
+    // Ground looks follow the season: a biome with frost months has snow then and none in its warmest.
+    const auto* map=herd.map();
+    for (int b:seen) {
+        if (b<0) continue;
+        const auto& bio=at->biomes[std::size_t(b)];
+        for (int m=0;m<12;++m) {
+            const auto g=map->ground(b,m);
+            CHECK(g.coverPermille>=0 && g.coverPermille<=1000 && g.snowPermille>=0 && g.snowPermille<=1000);
+            if (bio.tempMilliC[std::size_t(m)]>2000 && bio.kind!=genesis::biome::Kind::ice) CHECK(g.snowPermille==0);
+            parity+=std::string(preset)+" ground "+std::to_string(b)+" "+std::to_string(m)+" "+std::to_string(g.coverPermille)+" "+
+                std::to_string(g.snowPermille)+" "+std::to_string(g.dryPermille)+"\n";
+        }
+    }
+    // Active hours: the window the atlas gives, sampled over a day, adds up to its length.
+    for (auto n:bodyplan::niches) {
+        const auto& a=at->biomes[std::size_t(home)].animals[std::size_t(n)];
+        if (!a.present) continue;
+        I on=0;
+        for (I d=0;d<1000;++d) on+=ls::active(a,at->planet.dayHours,d);
+        const I want=a.activeHoursTenths*1000/std::max<I>(at->planet.dayHours*10,1);
+        CHECK(std::abs(on-std::min<I>(want,1000))<=25);
+        parity+=std::string(preset)+" active "+bodyplan::name(n)+" "+a.activity+" "+std::to_string(on)+"\n";
+    }
+    // Night: the herd lies down at its meadow; noon: it is up. Hunters keep their own hours.
+    const auto night=[&](I day,bool withHunters=true) {
+        auto sp=spec;
+        sp.predator&=withHunters;
+        Herd h(sp,"scene-check");
+        h.setClock(at->biomes[std::size_t(home)].hemisphere<0 ? 750 : 250,day);
+        for (int t=0;t<3600;++t) h.tick();
+        I rest=0, all=0, perched=0, flyers=0, lying=0, hunters=0;
+        h.world().each<Creature>([&](Entity,Creature& c) { rest+=c.resting; ++all; });
+        h.world().each<Hunter>([&](Entity,Hunter& k) { lying+=k.resting; ++hunters; });
+        h.world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) { if (c.niche==bodyplan::Niche::flyer) { ++flyers; perched+=c.mode==Mode::perched; } });
+        return std::array<I,6>{rest,all,perched,flyers,lying,hunters};
+    };
+    const auto& grazer=at->biomes[std::size_t(home)].animals[std::size_t(bodyplan::Niche::grazer)];
+    const auto& hunter=at->biomes[std::size_t(home)].animals[std::size_t(bodyplan::Niche::predator)];
+    const auto& flyer=at->biomes[std::size_t(home)].animals[std::size_t(bodyplan::Niche::flyer)];
+    const I midnight=0, noon=500;
+    if (spec.grazerLiving && !ls::active(grazer,at->planet.dayHours,midnight) && ls::active(grazer,at->planet.dayHours,noon)) {
+        const auto dark=night(midnight), day=night(noon), calm=night(midnight,false);
+        std::printf("%-10s night: %lld/%lld grazers asleep (%lld/%lld without hunters), %lld/%lld flyers roosting, %lld/%lld hunters lying up; noon: %lld asleep, %lld lying up\n",
+            preset,(long long)dark[0],(long long)dark[1],(long long)calm[0],(long long)calm[1],(long long)dark[2],(long long)dark[3],(long long)dark[4],(long long)dark[5],
+            (long long)day[0],(long long)day[4]);
+        CHECK(calm[0]*10>=calm[1]*6);      // most of the herd asleep (night hunters wake it up again and again)
+        CHECK(day[0]==0);
+        if (dark[3] && flyer.present && !ls::active(flyer,at->planet.dayHours,midnight)) CHECK(dark[2]*10>=dark[3]*7);   // the flock roosts
+        if (dark[5] && hunter.present) {
+            if (!ls::active(hunter,at->planet.dayHours,noon)) CHECK(day[4]>0);   // a nocturnal or crepuscular pack lies up by day
+            if (ls::active(hunter,at->planet.dayHours,midnight)) CHECK(dark[4]==0);
+        }
+    }
+    // Seasons: the herd leaves for its lean-season biome and comes back.
+    if (const auto* r=herd.route(); r && spec.grazerLiving) {
+        parity+=std::string(preset)+" route "+std::to_string(r->from)+" "+std::to_string(r->to)+" "+std::to_string(r->leave)+" "+
+            std::to_string(r->back)+" offmap="+std::to_string(int(herd.routeOffMap()))+"\n";
+        // Without hunters, so no chase scatters the herd while it is measured.
+        auto calm=spec;
+        calm.predator=false;
+        Herd h(calm,"scene-check");
+        const I leave=(I(r->leave)*1000+500)/12, back=(I(r->back)*1000+500)/12;
+        h.setClock(leave,noon);
+        CHECK(h.migrating() && h.stats().departures==1 && h.hereBiome()==r->to);
+        for (int t=0;t<3600;++t) { h.setClock(leave,noon); h.tick(); }
+        I there=0, away=0, all=0;
+        const auto lean=h.leanPatches();
+        h.world().each<Creature,Motion>([&](Entity,Creature& c,Motion& m) {
+            ++all; away+=c.away;
+            const auto& q=lean[std::size_t(c.patch)];
+            there+=(m.x-q.first)*(m.x-q.first)+(m.z-q.second)*(m.z-q.second)<20.f*20.f;
+            if (!h.routeOffMap()) CHECK(!c.away);
+        });
+        if (h.routeOffMap()) CHECK(away*10>=all*7);
+        else CHECK(there*10>=all*7);
+        for (const auto& q:lean) if (!h.routeOffMap()) CHECK(h.biomeAt(q.first,q.second)==r->to);
+        h.setClock(back,noon);
+        CHECK(!h.migrating() && h.stats().returns==1 && h.hereBiome()==home);
+        for (int t=0;t<3600;++t) { h.setClock(back,noon); h.tick(); }
+        I home2=0, all2=0;
+        const auto homes=h.homePatches();
+        h.world().each<Creature,Motion>([&](Entity,Creature& c,Motion& m) {
+            ++all2; CHECK(!c.away);
+            const auto& q=homes[std::size_t(c.patch)];
+            home2+=(m.x-q.first)*(m.x-q.first)+(m.z-q.second)*(m.z-q.second)<20.f*20.f;
+        });
+        CHECK(home2*10>=all2*7);
+        std::printf("%-10s migration %s -> %s (months %d..%d, %s): %lld/%lld there, %lld/%lld back home\n",preset,
+            genesis::biome::name(at->biomes[std::size_t(r->from)].kind),genesis::biome::name(at->biomes[std::size_t(r->to)].kind),
+            r->leave,r->back,h.routeOffMap() ? "off the map" : "on the map",(long long)(h.routeOffMap() ? away : there),(long long)all,
+            (long long)home2,(long long)all2);
+    }
+}
+
 int main(int argc,char** argv) try {
     std::string parity;   // behaviour parameters of every plan, compared across numeric modes
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -217,7 +363,11 @@ int main(int argc,char** argv) try {
         CHECK(spec.preset==preset);
         CHECK(spec.anatomy.legMm>0 && spec.anatomy.trunkMm>0);
         grove(spec);
+        biomes(spec,preset,parity);
         const auto a=run(spec,"scene-check"), b=run(spec,"scene-check");
+        // A clocked year keeps every invariant and repeats.
+        const auto ya=run(spec,"scene-check",true), yb=run(spec,"scene-check",true);
+        CHECK(ya.hash==yb.hash);
         CHECK(a.hash==b.hash && a.alive==b.alive);           // same seed, same scene
         // The scene's deer rig walks under this gravity: a real stride, hooves planted.
         genesis::gait::Options o;
