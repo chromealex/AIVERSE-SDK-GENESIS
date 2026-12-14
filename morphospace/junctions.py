@@ -206,6 +206,208 @@ def _trim(faces, loops, station, start):
     return keep
 
 
+def _sides(face):
+    a,b,c = face
+    return ((a,b),(b,c),(c,a))
+
+
+def _normal(pos,face):
+    a,b,c = (pos[i] for i in face)
+    return _cross(_sub(b,a),_sub(c,a))
+
+
+def _extent(pos,face):
+    return tuple((min(q),max(q)) for q in zip(*(pos[k] for k in face)))
+
+
+def _overlap(a,b):
+    return (a[0][0]<=b[0][1] and b[0][0]<=a[0][1] and
+            a[1][0]<=b[1][1] and b[1][0]<=a[1][1] and
+            a[2][0]<=b[2][1] and b[2][0]<=a[2][1])
+
+
+def _trace(host,branch,pos,colors,color):
+    """Oriented surface intersection. A crossing belongs to one source
+    edge and one opposite face. Both adjacent triangles reuse that node.
+    Only transverse cuts can define a new manifold seam.
+    """
+    from collections import defaultdict
+    splits = defaultdict(list)
+    cuts = defaultdict(list)
+    cache = {}
+    successor = {}
+    bounds = _extent(pos,{k for f in branch for k in f})
+    nearby = [(f,_extent(pos,f)) for f in host]
+    nearby = [(f,b) for f,b in nearby if _overlap(b,bounds)]
+    if not nearby:
+        raise ValueError("separate contact bounds")
+    zone = _extent(pos,{k for f,_ in nearby for k in f})
+    normals = {f:_normal(pos,f) for f,_ in nearby}
+    nodes = {}
+
+    def visit(i,k,face,n):
+        if i>k:
+            i,k = k,i
+        key = (i,k,face)
+        if key in cache:
+            return cache[key]
+        cache[key] = None
+        a,b = pos[i],pos[k]
+        anchor = pos[face[0]]
+        s,t = _dot(n,_sub(a,anchor)),_dot(n,_sub(b,anchor))
+        if (s>=0)==(t>=0):
+            return None
+        u = s/(s-t)
+        p = [x+u*(y-x) for x,y in zip(a,b)]
+        for x,y in _sides(face):
+            if _dot(n,_cross(_sub(pos[y],pos[x]),_sub(p,pos[x])))<0:
+                return None
+        key_id = nodes.setdefault(_packed(p),len(pos))
+        if key_id==len(pos):
+            pos.append(p)
+            colors.append(list(color))
+        splits[i,k].append((u,key_id))
+        cache[key] = key_id
+        return key_id
+
+    for g in branch:
+        box = _extent(pos,g)
+        if not _overlap(box,zone):
+            continue
+        ng = _normal(pos,g)
+        for f,other in nearby:
+            if not _overlap(box,other):
+                continue
+            nf = normals[f]
+            ends = [visit(i,k,g,ng) for i,k in _sides(f)]
+            ends.extend(visit(i,k,f,nf) for i,k in _sides(g))
+            hits = list(dict.fromkeys(x for x in ends if x is not None))
+            if len(hits)<2:
+                continue
+            if len(hits)!=2:
+                raise ValueError("ambiguous section crossing")
+            a,b = hits
+            # On the host, n_host x direction points out of the branch.
+            orientation = _dot(_sub(pos[b],pos[a]),_cross(ng,nf))
+            if not orientation:
+                raise ValueError("tangent section crossing")
+            if orientation<0:
+                a,b = b,a
+            if b in successor:
+                raise ValueError("forked crossing")
+            successor[b] = a
+            cuts[f].append((a,b))
+            cuts[g].append((b,a))
+    if not successor:
+        raise ValueError("no transverse contact")
+    loop = [min(successor)]
+    while loop[-1] in successor:
+        loop.append(successor.pop(loop[-1]))
+    if loop.pop()!=loop[0] or successor or len(loop)<3:
+        raise ValueError("contact requires multiple or open seams")
+    if len(nodes)!=len(loop):
+        raise ValueError("unresolved float32 crossing")
+    return loop,cuts,{k:list(dict.fromkeys(x for _,x in sorted(v))) for k,v in splits.items()}
+
+
+def _ears(poly,pos,normal):
+    """Triangulate one simple exterior polygon in its source face plane."""
+    def turn(a,b,c):
+        return _dot(normal,_cross(_sub(pos[b],pos[a]),_sub(pos[c],pos[a])))
+    while len(poly)>3:
+        for i,b in enumerate(poly):
+            a,c = poly[i-1],poly[(i+1)%len(poly)]
+            if turn(a,b,c)<=0:
+                continue
+            if any(k not in (a,b,c) and min(turn(a,b,k),turn(b,c,k),turn(c,a,k))>=0
+                   for k in poly):
+                continue
+            yield a,b,c
+            poly.pop(i)
+            break
+        else:
+            raise ValueError("non-simple contact polygon")
+    if len(poly)!=3 or turn(*poly)<=0:
+        raise ValueError("invalid contact polygon")
+    yield tuple(poly)
+
+
+def _exterior(faces,pos,cuts,splits):
+    """Keep the left side of oriented chords. Flood only across uncut
+    original edges, never through an existing interface or into a cap.
+    """
+    kept,untouched = [],[]
+    label = {}
+
+    def mark(i,outside):
+        if label.setdefault(i,outside)!=outside:
+            raise ValueError("inconsistent contact side")
+
+    for face in faces:
+        if face not in cuts:
+            untouched.append(face)
+            continue
+        nxt = dict(cuts[face])
+        ends = set(nxt.values())
+        rim = []
+        for a,b in _sides(face):
+            rim.append(a)
+            if a<b:
+                rim.extend(splits.get((a,b),()))
+            else:
+                rim.extend(reversed(splits.get((b,a),())))
+        start = next((i for i,k in enumerate(rim) if k in ends or k in nxt),None)
+        if start is None:
+            raise ValueError("closed contour inside one facet")
+        rim = rim[start:]+rim[:start]
+        outside = False
+        for a,b in zip(rim,rim[1:]+rim[:1]):
+            if a in ends:
+                outside = True
+            elif a in nxt:
+                outside = False
+            else:
+                mark(a,outside)
+            if outside:
+                nxt[a] = b
+        while nxt:
+            poly = [next(iter(nxt))]
+            while poly[-1] in nxt:
+                poly.append(nxt.pop(poly[-1]))
+            if poly.pop()!=poly[0]:
+                raise ValueError("unclosed clipped face")
+            kept.extend(_ears(poly,pos,_normal(pos,face)))
+    # Components without a boundary classification cannot be silently lost.
+    from collections import defaultdict
+    graph = defaultdict(list)
+    for a,b,c in untouched:
+        graph[a].extend((b,c))
+        graph[b].extend((a,c))
+        graph[c].extend((a,b))
+    todo = list(label)
+    while todo:
+        a = todo.pop()
+        for b in graph.get(a,()):
+            if b not in label:
+                todo.append(b)
+            mark(b,label[a])
+    for face in untouched:
+        if face[0] not in label:
+            raise ValueError("unclassified contact patch")
+        if label[face[0]]:
+            kept.append(face)
+    if not kept:
+        raise ValueError("buried part")
+    return kept
+
+
+def _partial(host,branch,pos,colors,part):
+    loop,cuts,splits = _trace(host,branch,pos,colors,part["color"])
+    return (_exterior(host,pos,cuts,splits),
+            _exterior(branch,pos,cuts,splits),loop)
+
+
+
 def _lateral(host,pos,colors,part,loops):
     # Work in the child's elliptic chart. Only the frontmost host sheet
     # crossing the footprint is eligible. Reject missing or folded sheets.
@@ -338,6 +540,11 @@ def stitch(plan, surface):
         axis = parts[parent]["points"]
         start = p["points"][0]
         try:
+            if name in surface.get("shared_ends",()):
+                faces[parent],faces[name],boundary = _partial(
+                    faces[parent],faces[name],pos,colors,p)
+                attachments.append(dict(child=name,parent=parent,boundary=boundary))
+                continue
             if start==axis[0] or start==axis[-1]:
                 first = start==axis[0]
                 end = 4 if first else len(host)-5
@@ -346,7 +553,19 @@ def stitch(plan, surface):
                 station = 5
                 rows = [_align(mouth,child[station],pos)]
             else:
-                faces[parent],rows,station = _lateral(faces[parent],pos,colors,p,child)
+                first_added = len(pos)
+                try:
+                    rest,rows,station = _lateral(faces[parent],pos,colors,p,child)
+                except ValueError:
+                    # No valid single-valued chart. Discard its trial samples,
+                    # then work directly in 3D on the unchanged input triangles.
+                    del pos[first_added:]
+                    del colors[first_added:]
+                    faces[parent],faces[name],boundary = _partial(
+                        faces[parent],faces[name],pos,colors,p)
+                    attachments.append(dict(child=name,parent=parent,boundary=boundary))
+                    continue
+                faces[parent] = rest
             faces[name] = _trim(faces[name],child,station,True)
             rows.append(child[station])
             for a,b in zip(rows,rows[1:]):

@@ -142,16 +142,101 @@ def _cap(section, neighbor, sign, length):
     return rings, [x+sign*depth*(1-sin(start))*w for x,w in zip(center,t)]
 
 
+def _contacts(plan):
+    """Distinguish a free end from a shared origin and a shallow side socket."""
+    parts = {p["id"]:p for p in plan["parts"]}
+    ends, sockets = {}, {}
+    for part in plan["parts"]:
+        parent = part["parent"]
+        if parent is None:
+            continue
+        axis = parts[parent]["points"]
+        start = part["points"][0]
+        if start == axis[0] or start == axis[-1]:
+            ends.setdefault((parent,start==axis[0]),[]).append(part["id"])
+        elif len(part["points"]) == 2:
+            delta = _sub(part["points"][1],start)
+            if hypot(*delta) <= 2*hypot(*part["radii"][0]):
+                sockets.setdefault(parent,[]).append(part)
+    shared = [k for group in ends.values() if len(group)>1 for k in group]
+    return sockets,shared
+
+
+def _sample_sockets(part, slices, sockets):
+    """Subdivide the host over each footprint in the transported basis."""
+    from . import sections
+    basis = sections.frames(part)
+    p = part["points"]
+    samples = {s["station"]:s for s in slices}
+    # Recover the common angular partition of this part from its first
+    # ring, including nonuniform steps at the tips of flat ellipses.
+    first = slices[0]
+    directions = [tuple(_dot(_sub(x,p[0]),d)/r for d,r in
+                        zip(basis[0],part["radii"][0])) for x in first["points"]]
+    for child in sockets:
+        x = child["points"][0]
+        radius = max(child["radii"][0])
+        for i,(a,b) in enumerate(zip(p,p[1:])):
+            delta = _sub(b,a)
+            length = hypot(*delta)
+            t = _dot(_sub(x,a),delta)/length**2
+            c = [u+t*v for u,v in zip(a,delta)]
+            if hypot(*_sub(x,c)) > max(*part["radii"][i],*part["radii"][i+1])+radius:
+                continue
+            for j in range(-5,6):
+                f = t + j*radius/(2*length)
+                if not 0 < f < 1 or any(abs(v-i-f)<1e-6 for v in samples):
+                    continue
+                center,r,frame = sections.sample(part,i,f,basis)
+                u,v,_ = frame
+                points = [tuple(o+r[0]*dx*s+r[1]*dy*w for o,s,w in zip(center,u,v))
+                          for dx,dy in directions]
+                samples[i+f] = dict(station=i+f,center=center,radii=r,frame=frame,points=points)
+    return [samples[k] for k in sorted(samples)]
+
+
+def _seat_socket(rows, child):
+    """Roll the near wall into the opening along the branch direction.
+
+    Only a partial emergence admits a socket. A genuinely buried tip
+    stays buried. Both the far sheet and the input stations are immutable.
+    """
+    from . import sections
+    base,end = child["points"]
+    u,v,w = sections.frames(child)[0]
+    a,b = child["radii"][0]
+    length = hypot(*_sub(end,base))
+    nearby = []
+    for row in rows:
+        for i,p in enumerate(row["points"]):
+            d = _sub(p,base)
+            h = _dot(w,d)
+            if h <= 0:
+                continue
+            r = hypot(_dot(u,d)/a,_dot(v,d)/b)
+            if r < 3:
+                nearby.append((row,i,r,h))
+    if not any(r < 1 and h < length for _,_,r,h in nearby):
+        return
+    for row,i,r,h in nearby:
+        t = min(1.,max(0.,(r-1.125)/1.875))
+        relief = h*(1-t*t*(3-2*t))
+        row["points"][i] = tuple(x-relief*y for x,y in zip(row["points"][i],w))
+
+
 def sweeps(plan):
     """C7 input only. These individually capped tools are never exported."""
     preflight(plan)
     from . import sections
     sections.validate(plan)
     positions, colors, indices, sources, rings = [], [], [], [], {}
+    sockets,shared = _contacts(plan)
     hosts = {p["parent"] for p in plan["parts"] if p["parent"] is not None}
     for part in plan["parts"]:
         name = part["id"]
         slices = sections.rings(part)
+        if name in sockets:
+            slices = _sample_sockets(part,slices,sockets[name])
         # A lateral collar changes the tangent plane across the mouth.
         # Bisect each host arc on its ellipse to resolve this curvature.
         if name in hosts:
@@ -170,6 +255,8 @@ def sweeps(plan):
         length = sum(hypot(*_sub(a,b)) for a,b in zip(part["points"],part["points"][1:]))
         bottom, start = _cap(slices[0], slices[1], -1, length)
         top, end = _cap(slices[-1], slices[-2], 1, length)
+        for child in sockets.get(name,()):
+            _seat_socket(slices,child)
         loops = rings[name] = []
         first = len(positions)
         offset = len(indices)
@@ -192,7 +279,7 @@ def sweeps(plan):
         colors.extend([list(part["color"]) for _ in range(len(positions)-first)])
         sources.extend([name]*((len(indices)-offset)//3))
     return dict(positions=positions, colors=colors, indices=indices, face_parts=sources,
-                rings=rings, attachments=[], sharp_edges=[])
+                rings=rings, shared_ends=shared, attachments=[], sharp_edges=[])
 
 
 def _check_boundaries(indices, sources, joins, parts, size):
