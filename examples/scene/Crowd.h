@@ -10,10 +10,20 @@
 // each with a skirt that hides the cracks between spacings; trees of the planet's canopy and shrub
 // layers are scattered per tile and drawn instanced (the engine generates their LOD chain on upload).
 //
-// Limitations: primitive bodies, no skinning; the skinned GLB bodies of the bake cache are the
-// next step (index-only LODs + bakeAnimations). Plants are a trunk and a crown, no grass.
+// Real bodies: when the bake cache (Creatures.h, the C++ mesher) has a breed's GLB, that breed is drawn
+// skinned instead: LOD 0 with CPU skinning and the individual's leg scale (drawBody), LOD 1 and 2 from
+// the engine's baked crowd animation (bakeAnimations: the skin is sampled from a texture, so identical
+// models instance) on index-only LOD meshes that addSkinnedLods adds before upload (the engine's
+// automatic LOD skips skinned meshes), LOD 3 stays the box. Until a breed is baked, its primitives draw.
+//
+// Limitations: primitive plants are a trunk and a crown, no grass; skinned LODs simplify positions and
+// normals only, so a far LOD can pull a few vertices across a joint.
 #pragma once
+#include "Creatures.h"
 #include "Critters.h"
+#include "Lineage.h"
+#include "engine/render/Animation.h"
+#include "meshoptimizer.h"
 #include "Herd.h"
 #include "Living.h"
 #include "engine/render/Model.h"
@@ -182,12 +192,131 @@ inline void releaseBody(gfx::Device& dev,Body& b) {
     for (auto* m:{&b.full,&b.low,&b.dot}) if (*m) { render::releaseModel(dev,**m); m->reset(); }
 }
 
+// ------------------------------------------------------------------ skinned LODs
+
+// Index-only LOD levels for skinned meshes: the coarse index streams reuse the original vertices,
+// so joints, weights, UVs and the baked animation texture stay valid. Call before uploadModel.
+// Returns the number of levels added; MeshDef::lods gets them with projected-size limits.
+inline int addSkinnedLods(render::Model& m,const std::array<float,2>& ratios={.3f,.08f}) {
+    using namespace render;
+    int levels=0;
+    const std::size_t count=m.meshes.size();
+    m.meshes.reserve(count*(ratios.size()+1));
+    std::vector<float> attrs;
+    attrs.reserve(m.vertices.size()*3);
+    for (const auto& v:m.vertices) attrs.insert(attrs.end(),{v.nrm.x,v.nrm.y,v.nrm.z});
+    const float weights[3]={.5f,.5f,.5f};
+    for (std::size_t mi=0;mi<count;++mi) {
+        if (!m.meshes[mi].lods.empty() || m.meshes[mi].primitives.empty()) continue;
+        std::size_t previous=0;
+        for (const auto& p:m.meshes[mi].primitives) previous+=p.indexCount;
+        const std::size_t source=previous;
+        if (source<384) continue;
+        float pixels=120;
+        for (float ratio:ratios) {
+            const MeshDef& src=m.meshes[mi];
+            MeshDef coarse;
+            coarse.name=src.name+"-skin-lod"+std::to_string(levels+1);
+            coarse.deformable=src.deformable;
+            coarse.boundsMin=src.boundsMin; coarse.boundsMax=src.boundsMax;
+            std::vector<uint32_t> appended;
+            std::size_t total=0;
+            for (const auto& p:src.primitives) {
+                Primitive d;
+                d.firstIndex=p.firstIndex; d.indexCount=p.indexCount; d.material=p.material;
+                d.jointPalette=p.jointPalette; d.variantMaterial=p.variantMaterial;
+                d.boundsMin=p.boundsMin; d.boundsMax=p.boundsMax;
+                d.firstVertex=p.firstVertex; d.vertexCount=p.vertexCount;
+                if (p.morphTargets==0 && p.indexCount>=384) {
+                    std::vector<uint32_t> out(p.indexCount);
+                    const std::size_t target=std::max<std::size_t>(3,std::size_t(float(p.indexCount)*ratio)/3*3);
+                    float error=0;
+                    const std::size_t n=meshopt_simplifyWithAttributes(out.data(),m.indices.data()+p.firstIndex,p.indexCount,
+                        &m.vertices[0].pos.x,m.vertices.size(),sizeof(ModelVertex),attrs.data(),3*sizeof(float),weights,3,nullptr,
+                        target,ratio<.2f ? .05f : .02f,meshopt_SimplifyLockBorder,&error);
+                    if (n>=3 && n%3==0 && n<std::size_t(double(p.indexCount)*.8)) {
+                        d.firstIndex=uint32_t(m.indices.size()+appended.size());
+                        d.indexCount=uint32_t(n);
+                        appended.insert(appended.end(),out.begin(),out.begin()+std::ptrdiff_t(n));
+                    }
+                }
+                total+=d.indexCount;
+                coarse.primitives.push_back(std::move(d));
+            }
+            if (total>=std::size_t(double(previous)*.8)) continue;
+            m.meshes[mi].lods.push_back({int(m.meshes.size()),pixels});
+            m.indices.insert(m.indices.end(),appended.begin(),appended.end());
+            m.meshes.push_back(std::move(coarse));
+            previous=total;
+            pixels*=.35f;
+            ++levels;
+        }
+        (void)source;
+    }
+    if (levels) m.finalize();
+    return levels;
+}
+
+// A copy of `m` drawn at skinned LOD `level` (1-based): every mesh takes the primitives of its level
+// (or its coarsest one) and drops its chain. The renderer keeps baked (GPU-animated) skinned draws at
+// LOD0, so crowds draw these copies, each with its own baked animation, instead of setting lodLevel.
+inline render::Model skinnedLodModel(const render::Model& m,int level) {
+    render::Model out=m;
+    for (auto& mesh:out.meshes) {
+        if (!mesh.lods.empty()) {
+            const auto& lod=mesh.lods[std::size_t(std::min<int>(level,int(mesh.lods.size()))-1)];
+            mesh.primitives=m.meshes[std::size_t(lod.mesh)].primitives;
+        }
+        mesh.lods.clear();
+    }
+    out.finalize();
+    return out;
+}
+
 // ------------------------------------------------------------------ drawing animals
 
-struct DrawStats { I submitted=0; std::array<I,4> lod{}; double us=0; };
+struct DrawStats { I submitted=0, skinned=0; std::array<I,4> lod{}; double us=0; };
 
 class Painter {
 public:
+    // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
+    // line indexes its grazer breeds; the other niches have one breed each.
+    void setBreeds(std::vector<Breed> b) { breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size()); }
+    const std::vector<Breed>& breeds() const { return breeds_; }
+
+    // Load at most one newly baked breed per call (upload, skinned LODs, baked animation).
+    void adopt(gfx::Device& dev,Bakery& bakery) {
+        for (std::size_t i=0;i<breeds_.size();++i) {
+            if (skinned_[i].tried || bakery.state(breeds_[i].key)!=Bakery::State::ready) continue;
+            skinned_[i].tried=true;
+            int levels=0;
+            std::vector<render::Model> coarse;
+            auto body=loadBody(dev,bakery.glb(breeds_[i].key),[&](render::Model& m) {
+                levels=addSkinnedLods(m);
+                for (int l=1;l<=levels;++l) coarse.push_back(skinnedLodModel(m,l));
+            });
+            if (!body) continue;
+            auto& k=skinned_[i];
+            k.baked=render::bakeAnimations(dev,*body->model,30.f);
+            for (auto& c:coarse) {
+                render::uploadModel(dev,c);
+                if (!render::bakeAnimations(dev,c,30.f)) { render::releaseModel(dev,c); break; }
+                k.lods.push_back(std::make_unique<render::Model>(std::move(c)));
+            }
+            I tris[3]={0,0,0};
+            for (std::size_t l=0;l<=k.lods.size() && l<3;++l) {
+                const auto& mm=l==0 ? *body->model : *k.lods[l-1];
+                for (const auto& node:mm.nodes) if (node.mesh>=0) for (const auto& pr:mm.meshes[std::size_t(node.mesh)].primitives) tris[l]+=pr.indexCount/3;
+            }
+            std::printf("crowd body %s line %d: %lld / %lld / %lld triangles (LOD0 / 1 / 2), baked animation %s\n",
+                bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],k.baked ? "yes" : "no");
+            std::fflush(stdout);
+            k.body=std::move(body);
+            return;
+        }
+    }
+    int skinnedReady() const { int n=0; for (const auto& s:skinned_) n+=s.body!=nullptr; return n; }
+
     void build(gfx::Device& dev,const Spec& s,const std::vector<living::Species>& species,const std::vector<eco::Genome>& lines) {
         release(dev);
         for (std::size_t i=0;i<species.size();++i) bodies_.push_back(buildBody(dev,s,species[i].niche));
@@ -200,17 +329,32 @@ public:
             coats_.push_back({(base.x*.85f+c[0]*.15f)*k,(base.y*.85f+c[1]*.15f)*k,(base.z*.85f+c[2]*.15f)*k,1});
         }
     }
-    void release(gfx::Device& dev) { for (auto& b:bodies_) releaseBody(dev,b); bodies_.clear(); coats_.clear(); }
+    void release(gfx::Device& dev) {
+        for (auto& b:bodies_) releaseBody(dev,b);
+        bodies_.clear(); coats_.clear();
+        for (auto& s:skinned_) {
+            for (auto& m:s.lods) render::releaseModel(dev,*m);
+            scene::releaseBody(dev,s.body);
+        }
+        skinned_.clear(); breeds_.clear();
+    }
 
     DrawStats draw(render::Renderer3D& r,const std::vector<living::Instance>& all,const std::vector<living::Species>& species) {
         const auto t0=std::chrono::steady_clock::now();
         DrawStats st;
         poses_.resize(std::max(poses_.size(),all.size()));
-        std::size_t used=0;
+        samples_.resize(std::max(samples_.size(),all.size()));
+        std::size_t used=0, sampled=0;
         for (const auto& in:all) {
             if (in.species>=bodies_.size()) continue;
             const auto& b=bodies_[in.species];
             const auto& sp=species[in.species];
+            if (in.lod<=2) if (const auto* k=skinnedFor(sp.niche,in.line)) {
+                drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled]);
+                ++used; ++sampled;
+                ++st.submitted; ++st.lod[in.lod]; ++st.skinned;
+                continue;
+            }
             render::ModelDraw d;
             d.world=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw)*mat4::scale({in.scale,in.scale,in.scale});
             d.tint=b.tinted && !coats_.empty() ? coats_[in.line%coats_.size()] : b.tint;
@@ -230,6 +374,51 @@ public:
     }
 
 private:
+    struct Skinned {
+        std::unique_ptr<BakedBody> body;
+        std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies, each with its baked animation
+        bool baked=false, tried=false;
+    };
+
+    const Skinned* skinnedFor(Niche n,int line) const {
+        int first=-1, count=0;
+        for (std::size_t i=0;i<breeds_.size();++i) if (breeds_[i].niche==n) { if (first<0) first=int(i); ++count; }
+        if (first<0) return nullptr;
+        const auto& s=skinned_[std::size_t(first+(n==Niche::grazer ? line%count : 0))];
+        return s.body ? &s : nullptr;
+    }
+
+    void drawSkinned(render::Renderer3D& r,const Skinned& k,const living::Instance& in,const living::Species& sp,
+                     std::vector<mat4>& scratch,render::BakedSample& sample) {
+        const auto& b=*k.body;
+        const bool walking=in.speed>.15f*std::max(float(sp.behave.cruiseMmS)*.001f,.05f);
+        const bool centred=sp.niche==Niche::flyer || sp.niche==Niche::swimmer;
+        const mat4 root=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw);
+        // A little brightness variation per animal so a herd of one line does not read as clones.
+        const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
+        if (in.lod==0 || !k.baked) {
+            Look look; look.scale=in.scale;
+            drawBody(r,b,root,in.phase,walking,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
+            return;
+        }
+        const auto& m=k.lods.empty() ? *b.model : *k.lods[std::min<std::size_t>(std::size_t(in.lod),k.lods.size())-1];
+        const int clip=walking && b.walk>=0 ? b.walk : b.idle;
+        sample=render::BakedSample{};
+        if (clip>=0) {
+            const float dur=std::max(m.clips[std::size_t(clip)].duration,1e-3f);
+            sample.clipA=clip;
+            sample.timeA=(walking ? in.phase : living::detail::unit(living::detail::mix(in.id^3)))*dur;
+        }
+        render::ModelDraw d;
+        d.model=&m;
+        d.baked=&sample;
+        d.flags=in.lod>=2 ? render::kDrawNoCastShadow : 0;
+        const float y=centred ? -b.centreY : -b.ground;
+        d.world=root*mat4::scale({in.scale,in.scale,in.scale})*mat4::rotateY(1.5707963f)*mat4::translate({-b.centreX,y,-b.centreZ});
+        d.tint={v,v,v,1};
+        r.drawModel(d);
+    }
+
     static void poseLimbs(const render::Model& m,const Body& b,const living::Instance& in,const living::Species& sp,std::vector<mat4>& out) {
         out.assign(m.nodes.size(),mat4{});
         // Node 0 is the root; every part hangs off it with its own pivot.
@@ -249,6 +438,9 @@ private:
     std::vector<Body> bodies_;
     std::vector<float4> coats_;
     std::vector<std::vector<mat4>> poses_;
+    std::vector<render::BakedSample> samples_;
+    std::vector<Breed> breeds_;
+    std::vector<Skinned> skinned_;
 };
 
 // ------------------------------------------------------------------ terrain tiles and trees

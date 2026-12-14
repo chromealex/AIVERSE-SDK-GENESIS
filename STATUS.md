@@ -10,6 +10,14 @@
 под эти условия, плагин возвращает рецепты существ и растений. Меши, скелеты и
 текстуры пока строятся офлайн в Python (`examples/bake.py`, `fauna*.py`, `grow.py`).
 
+## Версия и API
+
+SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого метода, её стабильность
+и закрепление `"schema"` в запросе описаны в [docs/api.md](docs/api.md); метод `api`
+возвращает эту таблицу, тест `api_0/1` сверяет её с ответами. Руководство разработчика —
+[docs/guide.md](docs/guide.md), пример игры — [examples/game](examples/game/README.md).
+**Меняя ответ метода, поднимите схему в методе, в `src/Api.h`, в docs/api.md и CHANGELOG.md.**
+
 ## Что работает
 
 | Метод | Ответ |
@@ -45,7 +53,13 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 дальние стада построением на пути, ближние — агентами, реакция на игрока (бегство, привыкание,
 приручение, охота, нападение хищников), LOD по экранному размеру; около 2,6 тыс. животных вокруг
 игрока на Земле при тике 55 мкс. Окно `genesis_wild` рисует его с игроком: тайлы террейна до 900 м,
-инстансинг животных и деревьев.
+инстансинг животных и деревьев; настоящие тела из общего кэша запекания с индексными LOD
+скиннинга и запечённой анимацией движка.
+
+**Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
+растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
+и самообновление древостоя, листопад, осенний цвет, сухая трава, цветение и снег по месяцам биома;
+целочисленно, для поворота узла и tint экземпляра. В сцены ещё не подключено.
 
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
 `src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
@@ -60,9 +74,9 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
-облаке сборка занимает около 5 минут на 4 ядрах.
+облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
 ## Известные проблемы
 
@@ -90,7 +104,7 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
   Оценка времени `budgetMs` откалибрована на одной облачной машине.
 - Биомы (`biomes`) зонально симметричны: нет карты материков и течений; плотности — ёмкость среды, а не
   численности `ecosystem`; в демо-сцене биом пока задаёт только солнце, а не растительность и состав видов.
-- Лицензия кода SDK не выбрана. 30 исходных моделей — CC0.
+- Код SDK под лицензией Apache-2.0 (`LICENSE`, `NOTICE`), 30 исходных моделей — CC0.
 
 ## Научный трек
 

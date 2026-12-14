@@ -299,12 +299,111 @@ void evolved() {
     CHECK(eco["plan"]["skeleton"].str()==bp::name(h0.lines[std::size_t(h0.species[std::size_t(bp::Niche::crawler)])].form.skeleton));
 }
 
+// Studio history controls: timeline frames, rewind and designer interventions.
+void historyControls() {
+    namespace ev=aiverse::genesis::evolution;
+    bp::Environment earth;
+    const auto full=ev::run(earth,{3});
+    // Frames do not change the history.
+    ev::Settings framed{3};
+    framed.frames=64;
+    const auto f=ev::run(earth,framed);
+    CHECK(f.lines.size()==full.lines.size() && f.species==full.species && f.mutants==full.mutants);
+    CHECK(f.timeline.size()==65 && f.timeline.front().epoch==0 && f.timeline.back().epoch==1024);
+    CHECK(f.timeline.back().species==full.species);
+    CHECK(f.timeline.front().species[std::size_t(bp::Niche::swimmer)]==0);
+    // Rewind: the state after epoch t is the full history cut at t, and a
+    // frame at t names the same species as the rewound run.
+    for (const auto& frame:f.timeline) {
+        ev::Settings back{3};
+        back.stopAt=frame.epoch;
+        const auto r=ev::run(earth,back);
+        CHECK(r.epoch==frame.epoch && r.species==frame.species);
+        for (const auto& l:r.lines) {
+            const auto& same=full.lines[std::size_t(l.id)];
+            CHECK(l.born==same.born && l.parent==same.parent && l.born<=frame.epoch);
+            CHECK(l.alive() ? (same.died<0 || same.died>frame.epoch) : l.died==same.died);
+        }
+    }
+    // Pin: the fish of epoch 40 keeps its niche to the end, even against cheaper bodies.
+    ev::Settings pin{3};
+    pin.interventions.push_back({40,ev::Act::pin,bp::Niche::swimmer});
+    const auto pinned=ev::run(earth,pin);
+    CHECK(pinned.events.size()==1 && std::string(pinned.events[0].result)=="applied");
+    const int fish=pinned.events[0].line;
+    CHECK(fish>=0 && pinned.species[std::size_t(bp::Niche::swimmer)]==fish && pinned.lines[std::size_t(fish)].alive());
+    // Mutate: add a leg pair to Earth's grazer at epoch 900; the mutant is
+    // repaired to an allowed body, joins the history and loses to the deer.
+    const int grazer0=full.species[std::size_t(bp::Niche::grazer)];
+    ev::Settings mutate{3};
+    mutate.interventions.push_back({900,ev::Act::mutate,bp::Niche::grazer,bp::Niche::grazer,ev::Change::legsUp});
+    const auto m=ev::run(earth,mutate);
+    CHECK(std::string(m.events[0].result)=="applied" && m.events[0].made>0);
+    const auto& made=m.lines[std::size_t(m.events[0].made)];
+    CHECK(made.born==900 && made.niche==bp::Niche::grazer && made.form.legPairs==3);
+    CHECK(made.parent==m.events[0].line);
+    CHECK(ev::topology(m.lines[std::size_t(m.species[std::size_t(bp::Niche::grazer)])].form)==
+          ev::topology(full.lines[std::size_t(grazer0)].form));
+    // Pinned once it leads, the six-legged grazer would hold its niche; here it
+    // never leads, so the pin lands on the deer line.
+    ev::Settings both{3};
+    both.interventions.push_back({900,ev::Act::mutate,bp::Niche::grazer,bp::Niche::grazer,ev::Change::legsUp});
+    both.interventions.push_back({960,ev::Act::pin,bp::Niche::grazer});
+    const auto b=ev::run(earth,both);
+    CHECK(std::string(b.events[1].result)=="applied" && b.species[std::size_t(bp::Niche::grazer)]==b.events[1].line);
+    // Move: half the fish go ashore as crawlers at epoch 5 (before any crawler exists).
+    ev::Settings move{3};
+    move.interventions.push_back({5,ev::Act::move,bp::Niche::swimmer,bp::Niche::crawler});
+    const auto mv=ev::run(earth,move);
+    CHECK(std::string(mv.events[0].result)=="applied");
+    const auto& shore=mv.lines[std::size_t(mv.events[0].made)];
+    CHECK(shore.niche==bp::Niche::crawler && shore.born==5 && shore.parent==0);
+    // Nothing to act on, a dry planet's sea, and acts after a rewind point.
+    auto dry=earth;
+    dry.ocean_permille=0;
+    ev::Settings none{0};
+    none.interventions.push_back({2,ev::Act::pin,bp::Niche::flyer});
+    none.interventions.push_back({3,ev::Act::move,bp::Niche::crawler,bp::Niche::swimmer});
+    none.interventions.push_back({600,ev::Act::pin,bp::Niche::crawler});
+    none.stopAt=500;
+    const auto n=ev::run(dry,none);
+    CHECK(std::string(n.events[0].result)=="no-species" && std::string(n.events[1].result)=="lethal");
+    CHECK(std::string(n.events[2].result)=="later" && n.epoch==500);
+    // Through `world`: rewound plans, timeline and events in the reply; same request, same reply.
+    const auto now=plugins::json::parseOr(invoke("world",R"({"seed":3})").data);
+    const char* req=R"({"seed":3,"timeline":32,"atEpoch":96,"interventions":[{"epoch":40,"act":"pin","niche":"swimmer"},)"
+                    R"({"epoch":60,"act":"mutate","niche":"swimmer","change":"cover","cover":"scales"},)"
+                    R"({"epoch":200,"act":"move","niche":"swimmer","to":"crawler"}]})";
+    const auto then=invoke("world",req).data;
+    CHECK(then==invoke("world",req).data);
+    const auto w=plugins::json::parseOr(then);
+    const auto& e=w["evolution"];
+    CHECK(e["atEpoch"].i64()==96 && e["timeline"].arr.size()==4 && e["timeline"].arr.back()["epoch"].i64()==96);
+    CHECK(e["events"].arr.size()==3 && e["events"].arr[2]["result"].str()=="later");
+    CHECK(e["events"].arr[1]["topology"].str().find("scales")!=std::string::npos);
+    CHECK(e["pinned"].arr.size()==1 && !e["timelineLines"].arr.empty());
+    CHECK(w["bodyPlans"].arr.size()==5 && w["bodyPlans"].arr[4]["line"].i64()==e["pinned"].arr[0].i64());
+    CHECK(now["evolution"].find("timeline")==nullptr && now["evolution"].find("events")==nullptr);
+    for (auto bad:{R"({"timeline":300})",R"({"atEpoch":2000})",R"({"interventions":[{"act":"pin"}]})",
+                   R"({"interventions":[{"act":"move","niche":"grazer"}]})",R"({"interventions":[{"act":"pin","niche":"grazer","to":"flyer"}]})",
+                   R"({"interventions":[{"act":"mutate","niche":"grazer","change":"tail"}]})",
+                   R"({"interventions":[{"act":"mutate","niche":"grazer","change":"legs+","cover":"fur"}]})",
+                   R"({"interventions":[{"act":"pin","niche":"grazer","epoch":0}]})"})
+        invoke("world",bad,false);
+}
+
 // Histories for the numeric-mode parity test.
 void histories(const char* path) {
     std::ofstream out(path);
     for (const char* r:{R"({"preset":"earth"})",R"({"preset":"redStar","seed":9})",R"({"preset":"superEarth","seed":2})",
                         R"({"radiationPermille":5000,"seed":1})",R"({"preset":"locked","seed":77})"})
         out << invoke("bodyplan",r).data << '\n';
+    // Rewind, timeline and interventions in both numeric modes.
+    // The world's recipes are numeric-mode simulations, so only its evolution is compared.
+    const auto w=plugins::json::parseOr(invoke("world",R"({"preset":"redStar","seed":9,"timeline":16,"atEpoch":700,)"
+        R"("interventions":[{"epoch":100,"act":"move","niche":"crawler","to":"flyer"},)"
+        R"({"epoch":300,"act":"mutate","niche":"grazer","change":"thermo"},{"epoch":350,"act":"pin","niche":"predator"}]})").data);
+    out << plugins::json::dump(w["evolution"]) << '\n';
 }
 } // namespace
 
@@ -328,6 +427,7 @@ int main(int argc,char** argv) try {
     forms();
     plugin();
     evolved();
+    historyControls();
     if (argc==2) histories(argv[1]);
     std::cout << "GENESIS body plans OK\n";
 } catch (const std::exception& e) {

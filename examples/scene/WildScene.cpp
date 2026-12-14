@@ -12,6 +12,8 @@
 // Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach (scripted player for
 //      captures), GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
+//      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
+//      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
 //      GENESIS_WILD_INSTANCING=0 turns the engine's model instancing off (A/B measurement).
 #include "Crowd.h"
 #include "Wild.h"
@@ -58,6 +60,7 @@ struct App {
     Spec spec;
     std::unique_ptr<living::World> wild;
     crowd::Painter painter;
+    std::unique_ptr<Bakery> bakery;
     crowd::Land land;
     render::Mesh sea, avatar;
     render::Camera cam;
@@ -97,18 +100,20 @@ struct App {
     void build(const std::string& data) {
         try { spec=readWorld(data); }
         catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
-        // Gene lines: the ecosystem's living grazers after a short run.
+        // Gene lines: one per grazer founder line of the ecosystem's opening, the same lines (and the
+        // same herd seed) genesis_scene bakes, so both apps share the creature cache.
+        auto all=breeds(spec,"genesis-scene-0");
         std::vector<eco::Genome> lines;
-        {
-            Herd h(spec,"genesis-wild");
-            for (int i=0;i<450;++i) h.tick();
-            h.world().each<Creature>([&](Entity,Creature& c) { lines.push_back(c.genes); });
-        }
+        for (const auto& b:all) if (b.niche==bodyplan::Niche::grazer) lines.push_back(b.genes);
+        // Flyers never bake (thin wings): they stay primitive and are not queued.
+        std::erase_if(all,[](const Breed& b) { return b.niche==bodyplan::Niche::flyer; });
+        if (bakery) { bakery->clear(); for (const auto& b:all) bakery->want(b); }
         auto species=wildSpecies(spec,lines,densityPermille);
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
         wild=std::make_unique<living::World>(living::Config{},species,ground,0x57494c44ULL);
         painter.build(*dev,spec,species,lines);
+        painter.setBreeds(all);   // after build: build releases the previous world's bodies
         land.release(*dev);
         land.setup(spec,ground);
         land.buildTrees(*dev);
@@ -259,7 +264,8 @@ struct App {
                 if (d<best) { best=d; to={a.x-player.x,0,a.z-player.z}; }
             }
             vx=to.x; vz=to.z; speed=2.2f;
-            cam.distance=22; cam.pitch=.35f; cam.yaw=facing+3.14159f+.6f;
+            if (spectator && best<12) speed=0;   // a spectator stops beside the herd instead of walking through it
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",22)); cam.pitch=.35f; cam.yaw=facing+3.14159f+.6f+(spectator ? .08f*float(scriptT) : 0.f);
         }
     }
 
@@ -314,6 +320,7 @@ struct App {
         const mat4 vp=cam.proj(float(W)/float(std::max(H,1)),false)*cam.view();
         v.viewProj=vp.m;
         wild->collect(v,visible);
+        if (bakery) painter.adopt(d,*bakery);
         const auto painted=painter.draw(renderer,visible,wild->species());
         const I trees=land.draw(renderer,player.x,player.z,320.f,eye);
         // The player: a simple figure, crouched lower.
@@ -334,11 +341,11 @@ struct App {
             const auto& s=wild->stats();
             const auto& ms=renderer.modelStats();
             std::printf("frame %d: %.1f fps, cpu %.2f ms (render %.2f), sim %.0f us/frame, collect %.0f us, submit %.0f us | "
-                "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), trees %lld, tiles %zu | "
+                "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), real bodies %lld (%d breeds), trees %lld, tiles %zu | "
                 "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | player %.0f,%.0f health %.0f tamed %zu\n",
                 frames,double(statsEvery)/std::max(frameDt,1e-6),frameCpu/statsEvery,(t2-t1)*1e3,tickUs/statsEvery,collectUs/statsEvery,
                 drawUs/statsEvery,(long long)s.animals,(long long)s.agents,(long long)s.drawn,(long long)s.lod[0],(long long)s.lod[1],
-                (long long)s.lod[2],(long long)s.lod[3],(long long)trees,land.tiles(),renderer.drawCalls(),
+                (long long)s.lod[2],(long long)s.lod[3],(long long)painted.skinned,painter.skinnedReady(),(long long)trees,land.tiles(),renderer.drawCalls(),
                 (unsigned long long)ms.instancedDraws,(unsigned long long)ms.drawnInstances,(unsigned long long)ms.triangles,
                 player.x,player.z,wild->player().health,wild->companions().size());
             std::fflush(stdout);
@@ -350,6 +357,19 @@ struct App {
         dev=&d;
         renderer.init(d);
         renderer.setShadowQuality(render::ShadowQuality::Medium);
+        if (envInt("GENESIS_SCENE_BAKE",1)) {
+            // Real bodies from genesis_scene's bake cache; animals stay primitive until their breed is ready.
+            const char* cache=std::getenv("GENESIS_SCENE_CACHE");
+            const char* home=std::getenv("HOME");
+            const std::filesystem::path dir=cache && *cache ? std::filesystem::path(cache)
+                : std::filesystem::path(home ? home : ".")/".cache"/"genesis-build"/"creatures";
+            const char* baker=std::getenv("GENESIS_SCENE_BAKER");
+            const std::string bin=baker && *baker ? baker : GENESIS_BAKER;
+            if (std::filesystem::exists(bin)) {
+                bakery=std::make_unique<Bakery>(dir,bin,2,envInt("GENESIS_SCENE_BAKE_TIMEOUT",300));
+                std::printf("creature cache %s\n",dir.string().c_str());
+            } else std::fprintf(stderr,"no creature baker at %s: primitive bodies only\n",bin.c_str());
+        }
         if (envInt("GENESIS_WILD_INSTANCING",1)==0) renderer.setModelInstancingEnabled(false);   // A/B measurement
         if (prisma.init(d)) {
             std::vector<std::string> issues;
@@ -366,6 +386,7 @@ struct App {
         densityPermille=envInt("GENESIS_WILD_DENSITY",1000);
         statsEvery=envInt("GENESIS_WILD_STATS",60);
         if (const char* s=std::getenv("GENESIS_WILD_SCRIPT")) script=s;
+        spectator=envInt("GENESIS_WILD_SPECTATOR",0)!=0;
         if (const char* dir=std::getenv("GENESIS_SCENE_RECORD"); dir && *dir) {
             recordDir=dir;
             std::filesystem::create_directories(recordDir);
@@ -377,6 +398,7 @@ struct App {
     }
 
     void shutdown() {
+        bakery.reset();
         if (dev) { painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();

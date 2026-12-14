@@ -64,9 +64,9 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
+set(files Api.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h PlantLife.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -74,8 +74,9 @@ add_custom_command(OUTPUT ${staged_files}
   COMMAND ${CMAKE_COMMAND} -E make_directory "${project_dir}/plugins/genesis"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src" "${project_dir}/plugins/genesis/src"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" "${project_dir}/plugins/genesis"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/NOTICE" "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${project_dir}/plugins/genesis"
   COMMAND pack "${AIVERSE_ROOT}" "${project_dir}" "${stage}"
-  DEPENDS pack ${files} plugin.json VERBATIM)
+  DEPENDS pack ${files} plugin.json NOTICE LICENSE VERBATIM)
 add_custom_target(package_genesis DEPENDS ${staged_files})
 foreach(mode IN ITEMS 0 1)
   add_library(genesis_package${mode} OBJECT ${staged_files})
@@ -88,6 +89,10 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(morphospace_${mode} PRIVATE genesis_package${mode})
   add_dependencies(check${mode} morphospace_${mode})
   add_test(NAME plugin_${mode} COMMAND check${mode})
+  # Public API contract: schemas in src/Api.h, the replies and docs/api.md agree.
+  add_executable(api${mode} tests/Api.cpp)
+  target_link_libraries(api${mode} PRIVATE genesis_package${mode})
+  add_test(NAME api_${mode} COMMAND api${mode} "${CMAKE_CURRENT_SOURCE_DIR}/docs/api.md")
   add_executable(ecosystem${mode} tests/Ecosystem.cpp)
   target_link_libraries(ecosystem${mode} PRIVATE genesis_package${mode})
   add_test(NAME ecosystem_${mode} COMMAND ecosystem${mode})
@@ -103,6 +108,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(biomes${mode} tests/Biome.cpp)
   target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
   add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
+  # Plant life (src/PlantLife.h): wind sway, growth and seasons of the plant plans.
+  add_executable(plantlife${mode} tests/PlantLife.cpp)
+  target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
+  add_test(NAME plantlife_${mode} COMMAND plantlife${mode} "${CMAKE_BINARY_DIR}/plantlife-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -115,6 +124,11 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(living${mode} PRIVATE genesis_package${mode})
   add_test(NAME living_${mode} COMMAND living${mode} "${CMAKE_BINARY_DIR}/living-species-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
+  # Example game on the public API only (examples/game/Expedition.h).
+  add_executable(game${mode} tests/Game.cpp)
+  target_include_directories(game${mode} PRIVATE examples/game)
+  target_link_libraries(game${mode} PRIVATE genesis_package${mode})
+  add_test(NAME game_${mode} COMMAND game${mode})
 endforeach()
 
 # Niche behaviour of the planet plans (src/Behavior.h) matches across the numeric modes.
@@ -132,6 +146,9 @@ set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
+add_test(NAME plantlife_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/plantlife-0.txt" "${CMAKE_BINARY_DIR}/plantlife-1.txt")
+set_tests_properties(plantlife_parity PROPERTIES DEPENDS "plantlife_0;plantlife_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.
