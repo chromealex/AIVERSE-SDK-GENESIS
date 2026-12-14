@@ -499,3 +499,5 @@ Stage `26a745e62bf230274b8c65e224e4262100ea5ce2` on `codex/genesis-ocean-equilib
 - `tests/check_ocean_balance.py` reproduced `docs/ocean-balance.csv` and both modes agreed on 12 schedules plus six complete legacy replays, SHA-256 `9a8613dd0b799767ea16e7660eafee31f1f21ec59bce89b4a62fd74f03e1f0cb`. The unmodified cold experiment passed `tests/check_cold_ocean.py` and nine synthetic checks passed in `tests/check_frozen_protocol.py`.
 - `research/cohort-reconciliation` matches `676d4d8719bec0e2cfb1d72e29140e3931e56d3c`. Table and discrete checks passed. The history test also checked 1024 reference rows per mode. `research/column-scaling` matches `cdabf848ebb0ea7165f171b75680eff1e0cebe2d`. Its `check.sh` passed including seven result tests. The original strict mesh criterion still fails on 103 of 132 transitions. Neither alternative adjusts the coupled model.
 - Next, verify local P and Si budgets against liquid mass, phase and independent samples before connecting either nutrient to histories. Keep P16N/2 and the geological reserve closed.
+
+R2 · 6826b483, 12/17 CTest, 2/28 и 0/182 на режим. Сдача research/ms10q-r2-c17/HANDOFF.md. Приёмки нет.
