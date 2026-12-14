@@ -40,9 +40,28 @@ using bodyplan::Skeleton;
 using bodyplan::Thermo;
 using bodyplan::Cover;
 
+// A designer's hand in the history (Studio): applied at the start of `epoch`,
+// before that epoch's mutations.
+//   pin    the niche's dominant line can no longer be outcompeted or die out
+//   mutate the niche's dominant line throws a mutant with one designer-chosen
+//          change, repaired like any mutant to the nearest body the niche allows
+//   move   the niche's dominant line sends half its population to niche `to`
+enum class Act { pin, mutate, move };
+enum class Change { legsUp, legsDown, wings, thermo, skeleton, cover };
+struct Intervention {
+    int epoch=1;
+    Act act=Act::pin;
+    Niche niche=Niche::grazer, to=Niche::grazer;
+    Change change=Change::legsUp;   // mutate
+    Cover cover=Cover::fur;         // mutate with change cover
+};
+
 struct Settings {
     std::uint64_t seed=0;
     int epochs=1024;          // 16..16384
+    int frames=0;             // timeline samples, 0..256
+    int stopAt=-1;            // rewind: the state after this epoch (0..epochs); -1 the end
+    std::vector<Intervention> interventions;
 };
 
 inline constexpr I capacity=1<<16;        // shared abundance of one niche
@@ -59,11 +78,29 @@ struct Line {
     bool alive() const { return died<0; }
 };
 
+// One sample of the timeline: who held each niche at that epoch.
+struct Frame {
+    int epoch=0, alive=0, lines=0;
+    std::array<int,5> species{{-1,-1,-1,-1,-1}};
+    std::array<I,5> abundance{};
+};
+// What an intervention did: applied, or why not (no species, lethal body, past the end).
+struct Event {
+    Intervention what;
+    int line=-1, made=-1;     // the line acted on, the line it made
+    const char* result="applied";
+};
+
 struct History {
     Settings settings;
     std::vector<Line> lines;           // every line that ever lived, by id
     std::array<int,5> species{{-1,-1,-1,-1,-1}};   // dominant line of each niche, -1 empty
     int mutants=0, lethal=0, colonisations=0, extinctions=0;
+    int epoch=0;                       // the last epoch simulated (stopAt or epochs)
+    std::vector<Frame> timeline;
+    std::vector<Event> events;
+    std::vector<int> pinned;           // line ids
+    bool isPinned(int id) const { return std::find(pinned.begin(),pinned.end(),id)!=pinned.end(); }
 };
 
 // SplitMix64: a counter-based integer stream.
@@ -122,7 +159,14 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
     History h;
     h.settings=settings;
     h.settings.epochs=std::clamp(settings.epochs,16,16384);
+    h.settings.frames=std::clamp(settings.frames,0,256);
     const int epochs=h.settings.epochs, radiation=epochs/4;
+    const int stop=settings.stopAt<0 ? epochs : std::min(settings.stopAt,epochs);
+    h.settings.stopAt=settings.stopAt<0 ? -1 : stop;
+    // Interventions in epoch order (stable: same epoch keeps request order).
+    std::vector<Intervention> acts=settings.interventions;
+    std::stable_sort(acts.begin(),acts.end(),[](const Intervention& a,const Intervention& b){ return a.epoch<b.epoch; });
+    std::size_t nextAct=0;
     std::array<std::vector<Option>,5> table;
     std::array<bool,5> viable{};
     for (auto n:bodyplan::niches) {
@@ -141,7 +185,99 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
 
     std::vector<Line> born;
     std::vector<int> living{0}, still;   // ids of the living lines, ascending
-    for (int epoch=1;epoch<=epochs;++epoch) {
+    // The dominant living line of a niche (pinned first), -1 empty.
+    auto dominant=[&](Niche n) {
+        int top=-1;
+        for (int i:living) {
+            const auto& l=h.lines[std::size_t(i)];
+            if (l.niche!=n || !l.alive()) continue;
+            if (top<0) { top=i; continue; }
+            const auto& t=h.lines[std::size_t(top)];
+            const bool pl=h.isPinned(i), pt=h.isPinned(top);
+            if (pl!=pt ? pl : l.abundance>t.abundance) top=i;
+        }
+        return top;
+    };
+    auto sample=[&](int epoch) {
+        Frame f;
+        f.epoch=epoch;
+        f.lines=int(h.lines.size());
+        f.alive=int(living.size());
+        for (auto n:bodyplan::niches) {
+            const int id=dominant(n);
+            f.species[std::size_t(n)]=id;
+            if (id>=0) f.abundance[std::size_t(n)]=h.lines[std::size_t(id)].abundance;
+        }
+        h.timeline.push_back(f);
+    };
+    const int frames=h.settings.frames;
+    int nextFrame=1;   // frame k samples epoch k*epochs/frames
+    if (frames) sample(0);
+    // A new line in a niche, or a twin of a living one; the id it ends up in.
+    auto settle=[&](Line c) {
+        for (int i:living) {
+            auto& l=h.lines[std::size_t(i)];
+            if (l.niche==c.niche && same(l.form,c.form)) { l.abundance+=c.abundance; return i; }
+        }
+        bool empty=true;
+        for (int i:living) if (h.lines[std::size_t(i)].niche==c.niche) empty=false;
+        h.colonisations+=empty;
+        c.id=int(h.lines.size());
+        c.peak=c.abundance;
+        h.lines.push_back(c);
+        living.push_back(c.id);
+        return c.id;
+    };
+    for (int epoch=1;epoch<=stop;++epoch) {
+        // The designer's interventions due now.
+        for (;nextAct<acts.size() && acts[nextAct].epoch<=epoch;++nextAct) {
+            const auto& a=acts[nextAct];
+            Event ev{a};
+            if (a.epoch<epoch) { ev.result="past"; h.events.push_back(ev); continue; }
+            const Niche at=a.act==Act::move ? a.to : a.niche;
+            ev.line=dominant(a.niche);
+            if (ev.line<0) { ev.result="no-species"; h.events.push_back(ev); continue; }
+            if (a.act==Act::pin) {
+                if (!h.isPinned(ev.line)) h.pinned.push_back(ev.line);
+                h.events.push_back(ev);
+                continue;
+            }
+            if (!viable[std::size_t(at)]) { ev.result="lethal"; h.events.push_back(ev); continue; }
+            Option wanted=h.lines[std::size_t(ev.line)].form;
+            Kept kept=Kept::none;
+            if (a.act==Act::mutate) switch (a.change) {
+                case Change::legsUp: ++wanted.legPairs; kept=Kept::legs; break;
+                case Change::legsDown: wanted.legPairs=std::max(wanted.legPairs-1,0); kept=Kept::legs; break;
+                case Change::wings: wanted.wingPairs=wanted.wingPairs ? 0 : (wanted.skeleton==Skeleton::exo ? 2 : 1); kept=Kept::wings; break;
+                case Change::thermo:
+                    wanted.thermo=wanted.thermo==Thermo::endotherm ? Thermo::ectotherm : Thermo::endotherm;
+                    kept=Kept::thermo;
+                    break;
+                case Change::skeleton:
+                    wanted.skeleton=wanted.skeleton==Skeleton::endo ? Skeleton::exo : Skeleton::endo;
+                    if (wanted.skeleton==Skeleton::exo) { wanted.thermo=Thermo::ectotherm; wanted.cover=Cover::chitin; }
+                    else wanted.cover=Cover::skin;
+                    kept=Kept::skeleton;
+                    break;
+                case Change::cover: wanted.cover=a.cover; kept=Kept::cover; break;
+            }
+            const Option* body=repair(table[std::size_t(at)],wanted,kept);
+            if (!body || (a.act==Act::mutate && same(*body,h.lines[std::size_t(ev.line)].form))) {
+                ev.result="lethal"; h.events.push_back(ev); continue;
+            }
+            Line child;
+            child.parent=ev.line;
+            child.niche=at;
+            child.form=*body;
+            child.born=epoch;
+            if (a.act==Act::move) {
+                auto& source=h.lines[std::size_t(ev.line)];
+                child.abundance=std::max<I>(source.abundance/2,founding);
+                source.abundance-=source.abundance/2;
+            } else child.abundance=4*founding;
+            ev.made=settle(child);
+            h.events.push_back(ev);
+        }
         // Mutation: a line at full capacity throws one mutant every two epochs.
         born.clear();
         for (int i:living) {
@@ -192,36 +328,25 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
             child.abundance=founding;
             born.push_back(child);
         }
-        for (auto& c:born) {
-            // A mutant that recreates a living species joins it.
-            Line* twin=nullptr;
-            bool empty=true;
-            for (int i:living) {
-                auto& l=h.lines[std::size_t(i)];
-                if (l.niche!=c.niche) continue;
-                empty=false;
-                if (same(l.form,c.form)) { twin=&l; break; }
-            }
-            if (twin) { twin->abundance+=c.abundance; continue; }
-            h.colonisations+=empty;
-            c.id=int(h.lines.size());
-            c.peak=c.abundance;
-            h.lines.push_back(c);
-            living.push_back(c.id);
-        }
+        // A mutant that recreates a living species joins it.
+        for (auto& c:born) settle(c);
         // Selection inside each niche, then the niche fills its capacity again.
         for (auto n:bodyplan::niches) {
             I best=0, sum=0;
             bool any=false;
+            int pin=-1;
             for (int i:living) {
                 const auto& l=h.lines[std::size_t(i)];
                 if (l.niche==n && (!any || l.form.cost<best)) { best=l.form.cost; any=true; }
+                if (l.niche==n && pin<0 && h.isPinned(i)) pin=i;
             }
             if (!any) continue;
+            // A pinned species sets the bar: nothing in its niche grows faster than it.
+            if (pin>=0) best=h.lines[std::size_t(pin)].form.cost;
             for (int i:living) {
                 auto& l=h.lines[std::size_t(i)];
                 if (l.niche!=n) continue;
-                const I w=std::max<I>(1024-(l.form.cost-best)*strength,0);
+                const I w=std::clamp<I>(1024-(l.form.cost-best)*strength,0,1024);
                 l.abundance=l.abundance*w/1024;
                 sum+=l.abundance;
             }
@@ -230,19 +355,24 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
                 if (l.niche!=n) continue;
                 l.abundance=sum>0 ? l.abundance*capacity/sum : 0;
                 l.peak=std::max(l.peak,l.abundance);
+                if (h.isPinned(i) && l.abundance<extinction) l.abundance=extinction;
                 if (l.abundance<extinction) { l.abundance=0; l.died=epoch; ++h.extinctions; }
             }
         }
         still.clear();
         for (int i:living) if (h.lines[std::size_t(i)].alive()) still.push_back(i);
         living.swap(still);
+        h.epoch=epoch;
+        for (;frames && nextFrame<=frames && (long long)nextFrame*epochs/frames<=epoch;++nextFrame)
+            if ((long long)nextFrame*epochs/frames==epoch && h.timeline.back().epoch!=epoch) sample(epoch);
     }
-    for (auto n:bodyplan::niches) {
-        int top=-1;
-        for (const auto& l:h.lines)
-            if (l.alive() && l.niche==n && (top<0 || l.abundance>h.lines[std::size_t(top)].abundance)) top=l.id;
-        h.species[std::size_t(n)]=top;
+    // Interventions after the rewind point did not happen (yet).
+    for (;nextAct<acts.size();++nextAct) {
+        Event ev{acts[nextAct]};
+        ev.result=acts[nextAct].epoch>epochs ? "past-end" : "later";
+        h.events.push_back(ev);
     }
+    for (auto n:bodyplan::niches) h.species[std::size_t(n)]=dominant(n);
     return h;
 }
 
@@ -289,6 +419,58 @@ inline std::string json(const Line& l) {
         "\",\"topology\":\""+topology(l.form)+"\",\"cost\":"+num(l.form.cost)+",\"born\":"+num(l.born)+
         ",\"died\":"+num(l.died)+",\"abundance\":"+num(l.abundance)+",\"peak\":"+num(l.peak)+"}";
 }
+inline const char* name(Act a) { return a==Act::pin ? "pin" : a==Act::mutate ? "mutate" : "move"; }
+inline constexpr const char* changes[]={"legs+","legs-","wings","thermo","skeleton","cover"};
+inline const char* name(Change c) { return changes[int(c)]; }
+// Timeline, rewind point and interventions; empty when none was asked for, so
+// plain replies stay as they were.
+inline std::string history(const History& h) {
+    using bodyplan::num;
+    std::string out;
+    if (h.settings.stopAt>=0) out+=",\"atEpoch\":"+num(h.epoch);
+    if (!h.timeline.empty()) {
+        out+=",\"timeline\":[";
+        for (std::size_t k=0;k<h.timeline.size();++k) {
+            const auto& f=h.timeline[k];
+            std::string species, abundance;
+            for (auto n:bodyplan::niches) {
+                const auto i=std::size_t(n);
+                if (!species.empty()) { species+=","; abundance+=","; }
+                species+="\""+std::string(bodyplan::name(n))+"\":"+num(f.species[i]);
+                abundance+="\""+std::string(bodyplan::name(n))+"\":"+num(f.abundance[i]);
+            }
+            out+=std::string(k ? "," : "")+"{\"epoch\":"+num(f.epoch)+",\"alive\":"+num(f.alive)+",\"lines\":"+num(f.lines)+
+                ",\"species\":{"+species+"},\"abundance\":{"+abundance+"}}";
+        }
+        out+="]";
+        // Every line a frame names, so the strip can draw bodies the tree of survivors lost.
+        std::vector<char> named(h.lines.size(),0);
+        for (const auto& f:h.timeline) for (int id:f.species) if (id>=0) named[std::size_t(id)]=1;
+        out+=",\"timelineLines\":[";
+        bool first=true;
+        for (const auto& l:h.lines) if (named[std::size_t(l.id)]) { out+=(first ? "" : ",")+json(l); first=false; }
+        out+="]";
+    }
+    if (!h.settings.interventions.empty()) {
+        out+=",\"events\":[";
+        for (std::size_t k=0;k<h.events.size();++k) {
+            const auto& e=h.events[k];
+            out+=std::string(k ? "," : "")+"{\"epoch\":"+num(e.what.epoch)+",\"act\":\""+name(e.what.act)+
+                "\",\"niche\":\""+bodyplan::name(e.what.niche)+"\"";
+            if (e.what.act==Act::move) out+=",\"to\":\""+std::string(bodyplan::name(e.what.to))+"\"";
+            if (e.what.act==Act::mutate) {
+                out+=",\"change\":\""+std::string(name(e.what.change))+"\"";
+                if (e.what.change==Change::cover) out+=",\"cover\":\""+std::string(bodyplan::name(e.what.cover))+"\"";
+            }
+            if (e.made>=0) out+=",\"topology\":\""+topology(h.lines[std::size_t(e.made)].form)+"\"";
+            out+=",\"line\":"+num(e.line)+",\"made\":"+num(e.made)+",\"result\":\""+e.result+"\"}";
+        }
+        out+="],\"pinned\":[";
+        for (std::size_t k=0;k<h.pinned.size();++k) out+=(k ? "," : "")+num(h.pinned[k]);
+        out+="]";
+    }
+    return out;
+}
 // The tree of the survivors: every living line and all its ancestors, by id.
 inline std::string json(const History& h) {
     using bodyplan::num;
@@ -309,6 +491,6 @@ inline std::string json(const History& h) {
     return "{\"seed\":"+std::to_string(h.settings.seed)+",\"epochs\":"+num(h.settings.epochs)+
         ",\"lines\":"+num(I(h.lines.size()))+",\"alive\":"+num(alive)+",\"mutants\":"+num(h.mutants)+
         ",\"lethal\":"+num(h.lethal)+",\"colonisations\":"+num(h.colonisations)+
-        ",\"extinctions\":"+num(h.extinctions)+",\"species\":{"+species+"},\"tree\":["+tree+"]}";
+        ",\"extinctions\":"+num(h.extinctions)+",\"species\":{"+species+"},\"tree\":["+tree+"]"+history(h)+"}";
 }
 } // namespace aiverse::genesis::evolution
