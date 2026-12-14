@@ -64,3 +64,15 @@ changed bytes between arm64 and translated x86_64 on the same host
 with the same CPython 3.12.0 and native binaries. See platform.json,
 angles.jsonl and the prior 48def5c1 regression. This comparison does
 not isolate the cause or demonstrate cross-machine portability.
+
+## CTest and replay
+
+10/15 passed. Both native plugin checks, snapshot checks, synthetic controls,
+their parity, negative checks and both E1 tests passed. Both legacy
+morphospace checks, both reference matrices and the independent replay
+failed. 14 reference cases in replay, 22 export refusals plus two more
+at valid boundary seeds. All four workers rejected those requests, no
+timeouts. Six successful outputs matched the package logs including
+embedded data. Incomplete replay remains a failure. See ctest.txt,
+counts.json and replay.json. No complete transition replay was requested
+from this reference-only CTest configuration.
