@@ -422,7 +422,10 @@ struct App {
         else if (f==1) herd->world().each<Hunter,Motion>([&](Entity,Hunter&,Motion& m) { at.push_back({m.x,m.y,m.z}); });
         else {
             const bp::Niche n=f==2 ? bp::Niche::flyer : f==3 ? bp::Niche::swimmer : bp::Niche::crawler;
-            herd->world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) { if (c.niche==n) at.push_back({m.x,m.y,m.z}); });
+            // Flyers: the ones in the air (perched ones would pull the camera into the meadow).
+            herd->world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
+                if (c.niche==n && (n!=bp::Niche::flyer || c.mode==Mode::cruise)) at.push_back({m.x,m.y,m.z});
+            });
         }
         return at;
     }
@@ -435,9 +438,9 @@ struct App {
         const float L=f==0 ? float(s.anatomy.trunkMm)*.001f : f==1 ? float(s.predatorAnatomy.trunkMm)*.001f
             : float(s.plan(f==2 ? bp::Niche::flyer : f==3 ? bp::Niche::swimmer : bp::Niche::crawler).lengthMm)*.001f;
         cam.minDistance=std::clamp(L*3.f,.04f,4.f);
-        cam.distance=f<2 ? float(envInt("GENESIS_SCENE_DISTANCE",26)) : f==2 ? 34.f : std::max(L*14.f,cam.minDistance);
+        cam.distance=f<2 ? float(envInt("GENESIS_SCENE_DISTANCE",26)) : f==2 ? 12.f : std::max(L*14.f,cam.minDistance);
         cam.zNear=std::clamp(cam.distance*.02f,.002f,.5f);
-        cam.pitch=f==3 ? .9f : f==4 ? .6f : .5f;
+        cam.pitch=f==2 ? .3f : f==3 ? .9f : f==4 ? .6f : .5f;   // flyers: level with the flock, above the canopy
         std::printf("focus=%s members=%zu distance=%.2fm\n",kFocus[f],members(f),cam.distance);
     }
 

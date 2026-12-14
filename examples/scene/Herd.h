@@ -379,6 +379,7 @@ public:
         population_=world_.create();
         world_.add<eco::State>(population_,eco::opening(ecosystemConfig(spec_,seed)));
         if (spec_.trees) plantGrove();
+        canopy_=canopy();
         if (spec_.predator && spec_.grazerLiving) release();   // no hunters without prey
         sync();
         if (spec_.grazerLiving) {   // the other niches live where the grazers do
@@ -619,6 +620,15 @@ private:
         world_.add<Pose>(e,Pose{unit(hash(h,4)),stride,true});
     }
 
+    // Top of the tallest land plant (Tree.scale goes to 1.3): flyers cruise above it.
+    float canopy() const {
+        if (!spec_.trees) return 0;
+        if (!spec_.planned) return float(spec_.growth.leaderMm)*.0013f;
+        I top=0;
+        for (const auto& p:spec_.plants) if (p.layer!="aquatic") top=std::max(top,p.heightMm);
+        return float(top)*.0013f;
+    }
+
     // Flyers: a loose flock around a roost (the first tree, else a meadow), more of them when flight is easy.
     void releaseFlyers() {
         const auto& b=behavior(bodyplan::Niche::flyer);
@@ -629,7 +639,7 @@ private:
         for (I i=0;i<count;++i) {
             const auto h=hash(0x666c79ULL,std::uint64_t(i));
             const float x=rx+(unit(h)-.5f)*30.f, z=rz+(unit(hash(h,1))-.5f)*30.f;
-            const float y=std::max(heightAt(x,z),seaLevel())+metres(b.heightMm)*(.8f+.4f*unit(hash(h,2)));
+            const float y=std::max(heightAt(x,z),seaLevel())+canopy_+metres(b.heightMm)*(.8f+.4f*unit(hash(h,2)));
             addCritter(bodyplan::Niche::flyer,i,x,y,z,rx,rz,1);
         }
     }
@@ -888,7 +898,7 @@ private:
         const I t=stats_.ticks;
         const auto h=hash(0x77696e67ULL+std::uint64_t(c.index),std::uint64_t(t/45));
         const float floor=std::max(heightAt(m.x,m.z),sea);
-        float goalY=floor+height*(.8f+.4f*unit(hash(std::uint64_t(c.index),5)));
+        float goalY=floor+canopy_+height*(.8f+.4f*unit(hash(std::uint64_t(c.index),5)));
         float goal=cruise;
         bool flap=unit(h)*1000.f>=float(b.glidePermille);
         c.timer-=kDt;
@@ -902,9 +912,10 @@ private:
                 if (std::fabs(m.x)>kArena-8.f || std::fabs(m.z)>kArena-8.f) want=std::atan2(-m.z,-m.x);
                 m.heading=turn(m.heading,want,rate);
                 if (c.timer<=0) {
-                    // Pick a landing spot on dry ground near the roost.
+                    // Pick a landing spot on dry, open ground: a meadow, clear of the crowns.
                     const auto s=hash(0x6c616e64ULL+std::uint64_t(c.index),std::uint64_t(t));
-                    c.landX=c.homeX+(unit(s)-.5f)*16.f; c.landZ=c.homeZ+(unit(hash(s,1))-.5f)*16.f;
+                    const auto [mx,mz]=patch_[std::size_t(c.index%2)];
+                    c.landX=mx+(unit(s)-.5f)*20.f; c.landZ=mz+(unit(hash(s,1))-.5f)*20.f;
                     if (heightAt(c.landX,c.landZ)>sea+.2f) c.mode=Mode::land;
                     else c.timer=3.f;
                 }
@@ -914,7 +925,7 @@ private:
                 const float d=std::sqrt(dist2(c.landX,c.landZ,m.x,m.z));
                 m.heading=turn(m.heading,std::atan2(c.landZ-m.z,c.landX-m.x),rate*1.5f);
                 goal=std::max(cruise*std::min(d/12.f,1.f),cruise*.35f);
-                goalY=heightAt(m.x,m.z)+std::min(d*.5f,height);
+                goalY=heightAt(m.x,m.z)+std::min(d*.5f,height+canopy_);
                 flap=d<4.f || flap;
                 if (d<.8f) {
                     c.mode=Mode::perched;
@@ -1061,5 +1072,6 @@ private:
     std::array<std::pair<float,float>,2> patch_{};
     Stats stats_;
     float stride_=-1, hunterStride_=-1, speed_=-1;
+    float canopy_=0;
 };
 } // namespace aiverse::genesis::scene
