@@ -1,0 +1,83 @@
+{
+  "after": {
+    "overlap": 100,
+    "unknown": 9
+  },
+  "before": {
+    "overlap": 92,
+    "unknown": 17
+  },
+  "binding": "d47d53b238290176e2ae6fd74652d0e60fce9515913677e69f2cc7ce311f11ca",
+  "candidate_binding": "e68d0c4bc64686db55087c44cfcd5410e5f0010de04ea04acc99babaaa034b7f",
+  "conditions": "44569465a2a409a2908b039d9438fdba0b7c5288b2fc2e44dd4bb5686c170bcf",
+  "control_binding": "dea77f223d85942fc6e2282c29b81600b92da639f98aae0886228e6a23c98a7a",
+  "counts": {
+    "changed": 0,
+    "exported": 0,
+    "gained": 8,
+    "grid_completed": 0,
+    "grid_entered": 0,
+    "inputs": 6,
+    "lost": 0,
+    "lost_exports": 0,
+    "lost_pass": 0,
+    "passed": 0,
+    "reached_attribution": 0,
+    "reached_contacts": 6,
+    "reached_extract": 0
+  },
+  "profiles": [
+    {
+      "end": "contacts",
+      "gained": 2,
+      "gaps": 0,
+      "inputs": 2,
+      "links": 15,
+      "start": "contacts",
+      "unknown": 1
+    },
+    {
+      "end": "contacts",
+      "gained": 2,
+      "gaps": 0,
+      "inputs": 1,
+      "links": 18,
+      "start": "contacts",
+      "unknown": 1
+    },
+    {
+      "end": "contacts",
+      "gained": 0,
+      "gaps": 0,
+      "inputs": 2,
+      "links": 20,
+      "start": "contacts",
+      "unknown": 2
+    },
+    {
+      "end": "contacts",
+      "gained": 2,
+      "gaps": 0,
+      "inputs": 1,
+      "links": 21,
+      "start": "contacts",
+      "unknown": 2
+    }
+  ],
+  "refusals": {
+    "candidate": {
+      "contact unknown": 6
+    },
+    "control": {
+      "contact unknown": 6
+    }
+  },
+  "stages": {
+    "contacts -> contacts": 6
+  },
+  "transitions": {
+    "overlap -> overlap": 92,
+    "unknown -> overlap": 8,
+    "unknown -> unknown": 9
+  }
+}

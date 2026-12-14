@@ -89,6 +89,7 @@ def compare(old,new):
     need(a.keys()==b.keys(),"input set")
     transitions,totals,progress=Counter(),Counter(),Counter()
     observations=[]
+    groups=Counter()
     for h in sorted(a):
         left,p=a[h]
         right,q=b[h]
@@ -121,12 +122,23 @@ def compare(old,new):
         totals["exported"]+=right["status"]!="rejected"
         totals["passed"]+=right["status"]=="pass"
         progress[left["stats"]["stage"]+" -> "+stage]+=1
+        profile=(left["stats"]["stage"],stage,sum(details.values()),
+                 details["unknown -> overlap"],sum(v["kind"]=="unknown" for v in q.values()),
+                 sum(v["kind"]=="gap" for v in q.values()))
+        groups[profile]+=1
         observations.append((h,sorted(p.items()),sorted(q.items()),left,right,details))
-    return dict(counts=totals,transitions=transitions,stages=progress,
+    profiles=[dict(start=a,end=b,links=n,gained=g,unknown=u,gaps=k,inputs=m)
+              for (a,b,n,g,u,k),m in sorted(groups.items())]
+    for stage in ("contacts","extract","attribution"):
+        totals["reached_"+stage]=sum(STAGES.index(r["stats"]["stage"])>=STAGES.index(stage)
+                                     for r,_ in b.values())
+    return dict(profiles=profiles,counts=totals,transitions=transitions,stages=progress,
                 before=old["counts"],after=new["counts"],binding=digest(observations))
 
 
 def registered(old,new):
+    need(digest(index(old))=="dea77f223d85942fc6e2282c29b81600b92da639f98aae0886228e6a23c98a7a",
+         "C17 control drift")
     result=compare(old,new)
     need(result["counts"]["inputs"]==6 and old["counts"]=={"overlap":92,"unknown":17}
          and sum(new["counts"].values())==109 and
