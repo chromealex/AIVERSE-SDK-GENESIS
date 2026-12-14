@@ -66,6 +66,9 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 сдвигаются линии, и они становятся пугливее.
 Верховые и рабочие животные (`src/Mount.h`, [docs/mount.md](docs/mount.md)): груз, тяга, аллюры и
 прыжок от плана тела и тяжести планеты; на Земле травоядное надо вывести крупнее, чтобы оседлать.
+Социальная жизнь `src/Social.h` ([docs/social.md](docs/social.md)): вожаки и иерархия, гон с
+поединками самцов, детёныши у матерей и защита от хищников, территории стай; сроки от массы тела и
+сезонов планеты.
 
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
@@ -85,7 +88,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
