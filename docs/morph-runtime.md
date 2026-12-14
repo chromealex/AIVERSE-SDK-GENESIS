@@ -367,9 +367,27 @@ leg back along the body with the toes trailing; Hover lets them hang halfway. Ba
 every bake, so any flyer of any planet tucks its legs. Scene caches key lofted bodies with `kLoftVersion`
 (Lineage.h): bump it when the loft mesher or flight clips change.
 
-Limitations: overlapping parts (seams show as creases where a leg enters the body), feathers use one
-accent colour, the figure's fingers do not move (no grip clip) and its face has no expressions; it
-bends its knees a little in Walk (the gait solver crouches reach-limited legs).
+The player walks upright: `bakeHumanoid` sets `gait::Options::maxCrouch` to 0.03 (default 0.08), so the
+stance knee stays at ~6° (was ~21°) and the cadence rises instead. `curlFingers` bends the fingers
+toward the palm in every clip (relaxed in Walk/Idle, half fist in Crouch, fist in Run). Face clips
+(`faceClips`, move only eyes, brows and lips, meant to be layered over the body clip): Blink (4 s
+loop), Talk (1.6 s loop), Smile, Frown, Surprise. `scene::PlayerFigure` blinks always and holds
+`expression(name)` on top.
+
+![player faces: rest, blink, smile, frown, surprise, talk](images/loft-player-expressions.jpg)
+
+Plumage: `paintCoat` (MorphCoat.h) colours feathers along their own length: one shade per feather
+(seeded; stronger with the mottle pattern), flight feathers on wings and tails darken toward the tip,
+stripes and bands become bars across the vane, spots a pale tip spot, display colour on display parts.
+The scenes bake feathered flyers with a coat (`scene::plumage`, Lineage.h): `coat::derive` of the
+planet's flyer plan against a backdrop made from the world reply (soil from rain, plants as foliage,
+snow below freezing), so an Earth forest gives green camouflaged birds and another planet its own.
+
+![bird before and after plumage](images/loft-bird-plumage.jpg)
+
+Limitations: overlapping parts (seams show as creases where a leg enters the body); the face clips
+are rigid moves of separate parts (no skin deformation around the mouth); the fist in Run still
+touches the thigh in places.
 
 ## Findings that no mesher can fix (were raised with the owner)
 

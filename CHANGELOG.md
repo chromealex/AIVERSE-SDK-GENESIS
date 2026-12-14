@@ -40,6 +40,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Coats on exported bodies (#58): `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
 - Birds and the player as real meshes: lofted bodies (`src/MorphLoft.h`) and a humanoid figure (`src/MorphHumanoid.h`) (#63).
 - Birds tuck their legs in flight; the player figure gets hands with fingers and a face (#70).
+- The player walks upright, curls its fingers and changes expression (face clips Blink/Talk/Smile/Frown/Surprise, `gait::Options::maxCrouch`); feathered flyers in the demo scenes wear their planet's plumage, coloured per feather (#74).
 - Plan: digits fan out on the hand, ring tentacles head outwards (#69).
 - Mesher: limbs leave the detail-check rays through a hip segment along the body normal (#52); shared surface finishing and sibling roots kept apart (#60); parallel dual contouring with caches across rounds, bird wing and tail tips fixed (#64).
 - `genesis_wild` open-world scene: procedural plants from plant plans and real bodies to the horizon (#53), plants and ground through TerraWeave (#61), native arm64 Metal build with a height cache, tree culling and GPU statistics (#50).
