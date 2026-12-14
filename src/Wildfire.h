@@ -155,6 +155,16 @@ public:
         return h;
     }
 
+    // Snapshot fields (src/Snapshot.h): the cells and the totals; config, fuel, height and seed come
+    // from the constructor.
+    template<class A> void io(A& a) {
+        a.map(cells_,[](A& a,Cell& c) { a(c.x); a(c.z); a(c.burning); a(c.fuel); a(c.startMs); a(c.endMs); a(c.cause); });
+        std::uint64_t n=burningCount_; a(n); burningCount_=std::size_t(n);
+        a(stepAt_); a(burntTotal_);
+        a.list(burnt_,[](A& a,Burnt& b) { a(b.xMm); a(b.zMm); a(b.areaMm2); a(b.fuel); });
+        a.list(ignitions_,[](A& a,Ignition& g) { a(g.xMm); a(g.zMm); a(g.cause); a(g.took); });
+    }
+
 private:
     I fuelAt(I cx,I cz) const { return fuel_ ? std::clamp<I>(fuel_(centre(cx),centre(cz)),0,1000) : 0; }
     I heightAt(I cx,I cz) const { return height_ ? height_(centre(cx),centre(cz)) : 0; }

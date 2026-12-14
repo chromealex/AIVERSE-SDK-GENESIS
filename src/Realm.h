@@ -217,6 +217,26 @@ public:
         return h;
     }
 
+    // Snapshot of the world and the realm (weather, fire, villages, ledger, chronicle), for a late
+    // joiner or a rollback (Sync.h RealmSim). restore() goes into a realm built the same way on a
+    // world built the same way; pending actions are kept, events are not.
+    snap::Bytes snapshot() const {
+        snap::Out a;
+        const auto world=w_.snapshot();
+        a(world);
+        const_cast<Realm*>(this)->state(a);
+        return std::move(a.b);
+    }
+    bool restore(const snap::Bytes& b) {
+        snap::In a{b};
+        snap::Bytes world;
+        a(world);
+        if (!a.ok || !w_.restore(world)) return false;
+        state(a);
+        events_.clear(); worldEvents_.clear();
+        return a.ok && a.at==b.size();
+    }
+
     const std::map<std::uint64_t,Ledger>& ledger() const { return ledger_; }
     const Ledger* ledgerAt(float x,float z) const {
         const auto it=ledger_.find(keyOf(I(x*1000.f),I(z*1000.f)));
@@ -497,6 +517,19 @@ public:
     }
 
 private:
+    template<class A> void state(A& a) {
+        sky_.io(a); fire_.io(a); folk_.io(a);
+        a(grazersKept_); a(founded_); a(droughtOn_); a(floodOn_); a(nameIndex_);
+        a(ms_); a(damage_); a(lastSurvey_); a(lastDroughtStep_);
+        a.list(actions_,[](A& a,Action& x) { a(x.kind); a(x.player); a(x.x); a(x.z); a(x.radiusM); });
+        a.map(ledger_,[](A& a,Ledger& l) {
+            for (I* v:{&l.killedGrazers,&l.killedPredators,&l.killedOther,&l.playerFires,&l.naturalFires,&l.villageFires,&l.burntM2,&l.planted,
+                       &l.tamed,&l.villageHunt,&l.droughtSteps,&l.floodSteps,&l.lastV,&l.lastG,&l.lastP}) a(*v);
+            a(l.flags);
+        });
+        a.list(chronicle_,[](A& a,Consequence& q) { a(q.change); a(q.cause); a(q.x); a(q.z); a(q.cells); a(q.levelPermille); a(q.atMs); a(q.text); });
+    }
+
     living::World& w_;
     Config cfg_{};
     std::uint64_t seed_=0;

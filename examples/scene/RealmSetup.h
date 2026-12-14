@@ -1,0 +1,46 @@
+#pragma once
+// The realm (src/Realm.h: weather, fire, villages) genesis_wild puts over its living world, built
+// the same way by the window and by the session check (tests/WildNet.cpp), so that every player
+// of a session builds the same realm from the same settings.
+#include "Wild.h"
+#include "Biome.h"
+#include "Landscape.h"
+#include "Realm.h"
+#include "Sapience.h"
+#include "Settlement.h"
+#include "Weather.h"
+#include <memory>
+#include <string>
+
+namespace aiverse::genesis::scene {
+
+struct RealmSetup {
+    std::unique_ptr<realm::Realm> realm;
+    sapience::Mind mind;
+    int biome=-1;                 // index in the planet's atlas, -1: flat climate
+    biome::Kind kind{};
+};
+
+// latitude: tenths of a degree (the biome the weather follows); minds: Sapience.h minds("auto"...).
+inline RealmSetup buildRealm(const Spec& spec,living::World& world,int latitude,const std::string& minds,std::uint64_t seed=0x5245414cULL) {
+    RealmSetup out;
+    biome::Planet planet;
+    planet.env=spec.environment;
+    const auto at=biome::atlas(planet);
+    int b=biome::biomeAt(at,latitude,200);
+    if (b>=0 && biome::marine(at.biomes[std::size_t(b)].kind)) b=-1;
+    if (b<0) b=landscape::home(at);
+    const auto climate=b>=0 ? weather::climate(at,b) : weather::climate(spec.environment);
+    // The people start as settlers (huts around a hearth) where the land allows it.
+    out.mind=settlement::awaken(spec.plans,spec.environment,0x50454f50ULL,sapience::minds(minds.c_str()),sapience::Stage::settler);
+    realm::Config cfg;
+    cfg.folk.startPeople=40;
+    cfg.villageSearchMm=300000;
+    cfg.coverPermille=spec.trees ? 1000 : 500;
+    out.realm=std::make_unique<realm::Realm>(world,climate,out.mind,spec.environment,cfg,seed);
+    out.biome=b;
+    if (b>=0) out.kind=at.biomes[std::size_t(b)].kind;
+    return out;
+}
+
+} // namespace aiverse::genesis::scene

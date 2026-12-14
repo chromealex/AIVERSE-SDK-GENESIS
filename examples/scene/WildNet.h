@@ -31,10 +31,30 @@ namespace aiverse::genesis::scene {
 class WildNet {
 public:
     enum class Role { off, host, join };
-    struct Settings { std::int32_t densityPermille=1000; std::uint8_t simTier=2, players=2; bool rollback=false; };
-
+    using Bytes=sync::Bytes;
     static constexpr std::uint64_t kSeed=0x57494c44ULL;   // the window's world seed
     static constexpr int kMaxPlayers=8;
+    // What every player's world is built from besides the ticket: density, simulation tier, slots,
+    // mode, and the realm (weather, fire, villages: on/off, latitude in tenths of a degree, minds).
+    struct Settings {
+        std::int32_t densityPermille=1000; std::uint8_t simTier=2, players=2; bool rollback=false;
+        bool realm=true; std::int32_t latitude=450; std::string minds="auto";
+        Bytes encode() const {
+            sync::detail::Writer w;
+            w.u32(std::uint32_t(densityPermille)); w.u8(simTier); w.u8(players); w.u8(rollback ? 1 : 0);
+            w.u8(realm ? 1 : 0); w.i32(latitude); w.str(minds);
+            return w.out;
+        }
+        static std::optional<Settings> decode(const Bytes& b) {
+            sync::detail::Reader r{b};
+            Settings s;
+            s.densityPermille=std::int32_t(r.u32()); s.simTier=r.u8(); s.players=r.u8(); s.rollback=r.u8()!=0;
+            s.realm=r.u8()!=0; s.latitude=r.i32(); s.minds=r.str();
+            if (!r.ok || r.at!=b.size() || s.players<2 || s.players>kMaxPlayers) return std::nullopt;
+            return s;
+        }
+    };
+
 
     // From GENESIS_WILD_NET (or the given text); off when empty.
     void configure(const char* text=std::getenv("GENESIS_WILD_NET")) {
@@ -100,11 +120,7 @@ public:
             switch (f[0]) {
             case kTicket: ticketIn_=sync::Ticket::decode(body(f)); break;
             case kSettings:
-                if (f.size()==8) {
-                    settings_.densityPermille=std::int32_t(std::uint32_t(f[1])|std::uint32_t(f[2])<<8|std::uint32_t(f[3])<<16|std::uint32_t(f[4])<<24);
-                    settings_.simTier=f[5]; settings_.players=f[6]; settings_.rollback=f[7]!=0;
-                    gotSettings_=true;
-                }
+                if (auto v=Settings::decode(body(f))) { settings_=*v; gotSettings_=true; }
                 break;
             case kSlot: if (f.size()==2) self_=f[1]; break;
             case kSnapshot: snapshot_=body(f); ready_=true; break;
@@ -127,9 +143,9 @@ public:
     }
 
     // The world is built: start the session. A client restores the host's snapshot into it.
-    // Returns false when the snapshot does not restore (the session is then off).
-    bool begin(living::World& world) {
-        sync::LivingSim sim{world};
+    // Returns false when the snapshot does not restore (the session is then off). Sim:
+    // sync::LivingSim, or sync::RealmSim when the realm runs.
+    template<class Sim> bool begin(Sim& sim) {
         if (settings_.rollback) roll_=std::make_unique<sync::Rollback>(std::uint32_t(settings_.players),std::uint32_t(self_),1,15,8);
         else lock_=std::make_unique<sync::Lockstep>(std::uint32_t(settings_.players),std::uint32_t(self_));
         if (role_==Role::host) { started_=!settings_.rollback; return true; }
@@ -143,9 +159,9 @@ public:
     }
 
     // Every frame: the host takes new clients (sending them the world) and relays messages.
-    void pump(living::World& world) {
+    template<class Sim> void pump(Sim& sim) {
         if (!lock_ && !roll_) return;
-        if (role_==Role::host) { accept(world); relay(); return; }
+        if (role_==Role::host) { accept(sim); relay(); return; }
         auto frames=link_.receive(0);
         if (!early_.empty()) { frames.insert(frames.begin(),early_.begin(),early_.end()); early_.clear(); }
         for (const auto& f:frames) {
@@ -160,12 +176,17 @@ public:
         q.kind=c.kind; q.order=c.order; q.reachMm=std::int32_t(c.reachM*1000.f+.5f); q.massG=std::int32_t(c.massKg*1000.f);
         commands_.push_back(q);
     }
+    void act(const realm::Action& a) { acts_.push_back(sync::Act::of(a)); }
     // Step the shared world once if it can (lockstep: every player's input for the tick is in;
     // rollback: within the prediction window), then send our input. False: waiting.
-    bool step(living::World& world,const living::Player& local) {
+    template<class Sim> bool step(Sim& sim,const living::Player& local) {
         if (!running()) return false;
-        sync::LivingSim sim{world};
-        auto input=[&] { auto in=sync::Input::of(local); in.commands=std::move(commands_); commands_.clear(); return in; };
+        auto input=[&] {
+            auto in=sync::Input::of(local);
+            in.commands=std::move(commands_); commands_.clear();
+            in.acts=std::move(acts_); acts_.clear();
+            return in;
+        };
         if (lock_) {
             while (lock_->owes()) broadcast(lock_->submit(input()));   // after a join: refill the delay window
             const auto d=lock_->advance(sim);
@@ -183,17 +204,15 @@ public:
 
     // Rollback: step again where predictions were wrong and confirm what can be, without a new
     // tick (a finished session settles to the confirmed world). First tick not yet confirmed.
-    void settle(living::World& world) {
+    template<class Sim> void settle(Sim& sim) {
         if (!roll_) return;
-        sync::LivingSim sim{world};
         for (const auto& d:roll_->settle(sim)) broadcast(d);
     }
     std::int64_t confirmed() const { return roll_ ? roll_->confirmed() : tick(); }
 
 private:
     enum Frame : std::uint8_t { kTicket='T', kSettings='W', kSlot='I', kSnapshot='S', kStart='G', kSync='M' };
-    using Bytes=sync::Bytes;
-    static std::string version() { return "genesis-wild-2"; }
+    static std::string version() { return "genesis-wild-3"; }
     static Bytes frame(Frame f,const Bytes& b) { Bytes o{f}; o.insert(o.end(),b.begin(),b.end()); return o; }
     static Bytes body(const Bytes& f) { return Bytes(f.begin()+1,f.end()); }
 
@@ -209,7 +228,7 @@ private:
         if (!ok) std::fprintf(stderr,"net: bad message%s\n",from>0 ? " from a client" : "");
     }
 
-    void accept(living::World& world) {
+    template<class Sim> void accept(Sim& sim) {
         if (!listener_) return;
         while (auto l=listener_->tryAccept(0)) {
             int slot=-1;
@@ -222,14 +241,10 @@ private:
             auto& c=clients_[std::size_t(slot)];
             c=std::move(*l);
             sendTo(c,frame(kTicket,ticket_.encode()));
-            Bytes s{kSettings};
-            for (int i=0;i<4;++i) s.push_back(std::uint8_t(std::uint32_t(settings_.densityPermille)>>(8*i)));
-            s.push_back(settings_.simTier); s.push_back(settings_.players); s.push_back(settings_.rollback ? 1 : 0);
-            sendTo(c,s);
+            sendTo(c,frame(kSettings,settings_.encode()));
             sendTo(c,Bytes{kSlot,std::uint8_t(slot)});
             if (lock_) {
                 // Lockstep: the world as it is now and the inputs we hold, the first time as well.
-                sync::LivingSim sim{world};
                 const auto snap=lock_->snapshot(sim);
                 sendTo(c,frame(kSnapshot,snap));
                 std::printf("net: player %d joined at tick %lld (%zu-byte snapshot)\n",slot+1,(long long)lock_->tick(),snap.size());
@@ -274,6 +289,7 @@ private:
     Bytes snapshot_;
     std::vector<Bytes> early_;
     std::vector<sync::Command> commands_;
+    std::vector<sync::Act> acts_;
     std::optional<sync::Desync> none_;
     bool started_=false, lost_=false, ready_=false, gotSettings_=false;
     std::size_t sent_=0;

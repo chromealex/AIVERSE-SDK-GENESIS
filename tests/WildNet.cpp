@@ -1,8 +1,10 @@
 // The genesis_wild session layer (examples/scene/WildNet.h) without a window: a host and two
 // clients in one process over real loopback sockets. Lockstep: three players, the third drops out
 // at tick 300 and a new process takes its slot from the host's snapshot; all worlds agree at the
-// end. Rollback: three players, a fourth is turned away, the settled worlds agree.
+// end. Rollback: three players, a fourth is turned away, the settled worlds agree. Both sessions
+// run the realm (weather, fire, villages): players set fires and plant through their inputs.
 #include "Planet.h"
+#include "RealmSetup.h"
 #include "WildNet.h"
 #include <cstdio>
 #include <iostream>
@@ -15,6 +17,7 @@ using namespace aiverse::genesis;
 using netplay::Planet;
 using netplay::Script;
 using scene::WildNet;
+using I=std::int64_t;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(std::string("line ")+std::to_string(__LINE__)+": "+#test); } while(false)
 
 namespace {
@@ -22,19 +25,21 @@ namespace {
 struct Player {
     WildNet net;
     std::unique_ptr<living::World> world;
+    std::unique_ptr<realm::Realm> realm;
     Script script;
-    bool spare=false;   // the turned-away fourth player
+    sync::RealmSim sim() { return sync::RealmSim{*realm}; }
 };
 
 sync::Ticket ticket() {
     sync::Ticket t; t.world=netplay::kWorld; t.seed=WildNet::kSeed; return t;
 }
 
-std::unique_ptr<living::World> warm(const Planet& planet,int steps) {
-    auto w=planet.build(ticket());
-    for (int i=0;i<steps;++i) w->step();
-    return w;
+void warm(const Planet& planet,Player& p,int steps) {
+    p.world=planet.build(ticket());
+    p.realm=scene::buildRealm(planet.spec,*p.world,450,"auto").realm;
+    for (int i=0;i<steps;++i) p.realm->step();
 }
+void pump(Player& p) { auto s=p.sim(); p.net.pump(s); }
 
 // Connect a client to the host and run its handshake while the host keeps pumping.
 std::unique_ptr<Player> join(const Planet& planet,Player& host,int port,int warmSteps) {
@@ -43,26 +48,36 @@ std::unique_ptr<Player> join(const Planet& planet,Player& host,int port,int warm
     p->net.configure(spec.c_str());
     CHECK(p->net.connect());
     std::optional<std::string> world;
-    for (int k=0;k<20000 && p->net.on() && !world;++k) { host.net.pump(*host.world); world=p->net.handshake(1); }
+    for (int k=0;k<20000 && p->net.on() && !world;++k) { pump(host); world=p->net.handshake(1); }
     if (!world) return p;
     CHECK(*world==netplay::kWorld);
-    p->world=warm(planet,warmSteps);   // a different warm-up on purpose: the snapshot replaces it
-    CHECK(p->net.begin(*p->world));
+    CHECK(p->net.settings().realm && p->net.settings().latitude==450);
+    warm(planet,*p,warmSteps);   // a different warm-up on purpose: the snapshot replaces it
+    { auto s=p->sim(); CHECK(p->net.begin(s)); }
     p->script.start(*p->world,std::uint32_t(p->net.self()));
     return p;
 }
 
-void stepAll(std::vector<Player*>& all,std::int64_t until,int& frames) {
+// lag: the host reads its sockets and steps only every 4th frame (a slow machine), so
+// under rollback the others step ahead on predictions and roll back when its inputs come.
+void stepAll(std::vector<Player*>& all,std::int64_t until,int& frames,bool lag=false) {
     for (bool done=false;!done;++frames) {
         CHECK(frames<200000);
         done=true;
         for (auto* p:all) {
-            p->net.pump(*p->world);
             if (p->net.tick()>=until) continue;
             done=false;
+            if (lag && p==all.front() && frames%4!=0) continue;
+            pump(*p);
             const auto in=p->script.next(*p->world);
             for (const auto& c:in.commands) { living::Command lc; lc.kind=c.kind; lc.order=c.order; lc.reachM=float(c.reachMm)*.001f; p->net.command(lc); }
-            p->net.step(*p->world,in.player());
+            // Realm actions through the inputs: player 2 sets a fire at tick 120, player 1 plants at 200.
+            const auto t=p->net.tick();
+            const auto me=in.player();
+            if (p->net.self()==1 && t==120) p->net.act({realm::ActionKind::burn,0,me.x+8,me.z,0});
+            if (p->net.self()==0 && t==200) p->net.act({realm::ActionKind::plant,0,me.x,me.z,30});
+            auto s=p->sim();
+            p->net.step(s,me);
         }
     }
 }
@@ -70,11 +85,11 @@ void stepAll(std::vector<Player*>& all,std::int64_t until,int& frames) {
 std::uint64_t session(const Planet& planet,bool rollback) {
     Player host;
     host.net.configure("host:0:3");
-    WildNet::Settings s; s.densityPermille=1000; s.simTier=1; s.rollback=rollback;
+    WildNet::Settings s; s.densityPermille=1000; s.simTier=1; s.rollback=rollback; s.realm=true; s.latitude=450;
     CHECK(host.net.openHost(netplay::kWorld,s));
     CHECK(host.net.players()==3 && host.net.rollback()==rollback);
-    host.world=warm(planet,30);
-    CHECK(host.net.begin(*host.world));
+    warm(planet,host,30);
+    { auto sm=host.sim(); CHECK(host.net.begin(sm)); }
     host.script.start(*host.world,0);
     const int port=host.net.port();
     // Rollback waits for everyone before anybody steps: the first client's handshake ends only
@@ -86,15 +101,16 @@ std::uint64_t session(const Planet& planet,bool rollback) {
         pa->net.configure(spec.c_str()); pb->net.configure(spec.c_str());
         CHECK(pa->net.connect() && pb->net.connect());
         std::optional<std::string> wa, wb;
-        for (int k=0;k<20000 && !(wa && wb);++k) { host.net.pump(*host.world); if (!wa) wa=pa->net.handshake(1); if (!wb) wb=pb->net.handshake(1); }
+        for (int k=0;k<20000 && !(wa && wb);++k) { pump(host); if (!wa) wa=pa->net.handshake(1); if (!wb) wb=pb->net.handshake(1); }
         CHECK(wa && wb);
-        for (auto* p:{pa.get(),pb.get()}) { p->world=warm(planet,30); CHECK(p->net.begin(*p->world)); p->script.start(*p->world,std::uint32_t(p->net.self())); }
+        // Rollback has no snapshot join: everyone warms up exactly like the host.
+        for (auto* p:{pa.get(),pb.get()}) { warm(planet,*p,30); auto sm=p->sim(); CHECK(p->net.begin(sm)); p->script.start(*p->world,std::uint32_t(p->net.self())); }
         a=std::move(pa); b=std::move(pb);
         // A fourth player is turned away.
         auto extra=std::make_unique<Player>();
         extra->net.configure(spec.c_str());
         CHECK(extra->net.connect());
-        for (int k=0;k<200 && extra->net.on();++k) { host.net.pump(*host.world); extra->net.handshake(1); }
+        for (int k=0;k<200 && extra->net.on();++k) { pump(host); extra->net.handshake(1); }
         CHECK(!extra->net.on());
     } else {
         a=join(planet,host,port,10);
@@ -108,28 +124,33 @@ std::uint64_t session(const Planet& planet,bool rollback) {
         stepAll(all,300,frames);
         // Player 3 drops out; a new process takes the slot from the host's snapshot.
         b.reset();
-        for (int k=0;k<50;++k) host.net.pump(*host.world);
+        for (int k=0;k<50;++k) pump(host);
         b=join(planet,host,port,70);
         CHECK(b->world && b->net.self()==2);
         all={&host,a.get(),b.get()};
     }
-    stepAll(all,600,frames);
+    stepAll(all,600,frames,rollback);
     if (rollback) {
         for (int k=0;k<20000;++k) {
             bool done=true;
-            for (auto* p:all) { p->net.pump(*p->world); p->net.settle(*p->world); done=done && p->net.confirmed()>=600; }
+            for (auto* p:all) { pump(*p); auto sm=p->sim(); p->net.settle(sm); done=done && p->net.confirmed()>=600; }
             if (done) break;
         }
         for (auto* p:all) CHECK(p->net.confirmed()>=600);
     }
-    for (int k=0;k<200;++k) for (auto* p:all) p->net.pump(*p->world);   // last digests
+    for (int k=0;k<200;++k) for (auto* p:all) pump(*p);   // last digests
     for (auto* p:all) CHECK(!p->net.desync());
-    const auto d=host.world->digest();
-    CHECK(a->world->digest()==d && b->world->digest()==d);
+    const auto d=host.realm->digest();
+    CHECK(a->realm->digest()==d && b->realm->digest()==d);
     CHECK(host.world->players()==3);
-    std::printf("  %s: 3 players over loopback, %d frames, host sent %zu bytes, rollbacks %lld/%lld/%lld, digest %016llx\n",
+    // The fire and the planting went through: the realm booked them where they were set.
+    I fires=0, planted=0;
+    for (const auto& [k,l]:host.realm->ledger()) { fires+=l.playerFires; planted+=l.planted; }
+    CHECK(fires>0 && planted>0);
+    if (rollback) CHECK(a->net.rollbacks()+b->net.rollbacks()>0);
+    std::printf("  %s: 3 players over loopback, %d frames, host sent %zu bytes, rollbacks %lld/%lld/%lld, player fires %lld, planted %lld, realm digest %016llx\n",
         rollback ? "rollback" : "lockstep (player 3 rejoined at tick 300)",frames,host.net.sentBytes(),
-        (long long)host.net.rollbacks(),(long long)a->net.rollbacks(),(long long)b->net.rollbacks(),(unsigned long long)d);
+        (long long)host.net.rollbacks(),(long long)a->net.rollbacks(),(long long)b->net.rollbacks(),(long long)fires,(long long)planted,(unsigned long long)d);
     return d;
 }
 } // namespace

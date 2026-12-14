@@ -35,6 +35,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Sky, haze, light shafts and sunlight from the planet through PRISMA's physical sky (`src/Sky.h`, #66).
 - Clips chosen by behaviour: gait, emotion, swim and flight (`src/Animate.h`, #62).
 - Lockstep multiplayer of the living world from player inputs (`src/Sync.h`, #67) with deterministic maths for every OS (`src/DetMath.h`) ([docs/multiplayer.md](docs/multiplayer.md)).
+- `genesis_wild` sessions for up to 8 players (`GENESIS_WILD_NET=host:PORT:N`): host relay, rejoin from the host's snapshot, rollback (`GENESIS_WILD_NET_ROLLBACK=1`), shared weather, fire and villages: realm actions travel as `sync::Act` (sync protocol 2) and `Realm::snapshot/restore` carries the realm; CTest `wildnet`.
 
 ### Added: bodies, export and scenes
 - Faces on one skin and grown coats (`src/MorphFace.h`, `src/MorphFur.h`): blendshapes for the player (16: jaw, smiles, frowns, brows, eyes, sneer, pucker) and any animal head (jaw, snarl, sniff, eyes), a cut mouth with a dark bag, face weights in Talk / Smile / Frown / Surprise and Fear / Threat / Curious; fur shells and feather cards from the coat with LODs; flags `--faces --fur`, `genesis_export player --hair`; sparse morph targets in the GLB; CTest `morph_face` ([docs/morph-runtime.md](docs/morph-runtime.md)).
