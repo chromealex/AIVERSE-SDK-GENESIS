@@ -191,7 +191,6 @@ public:
                 if (sn < 1e-9) continue;
                 double turning = norm(sub(P[i+1], P[i-1]))/(2*sn);
                 double need = 2.*std::max(R[i][0], R[i][1]);
-                if (std::getenv("MORPH_KNOTS") && it == 0) std::fprintf(stderr, "knot %zu z %.4f turning %.4f need %.4f\n", i, P[i][2], turning, need);
                 if (turning >= need) continue;
                 Vec3 mid = scale(add(P[i-1], P[i+1]), .5);
                 next[i] = add(P[i], sub(mid, P[i]), .3);
