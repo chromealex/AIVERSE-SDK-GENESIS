@@ -61,6 +61,16 @@ std::string quote(const std::string& s) {
     }
     return out + "\"";
 }
+// One argument for the system shell (paths, names): POSIX double quotes or a cmd.exe quoted path.
+std::string shellArg(const std::string& s) {
+#ifdef _WIN32
+    return "\"" + s + "\"";
+#else
+    std::string out = "'";
+    for (char c : s) out += c == '\'' ? std::string("'\\''") : std::string(1, c);
+    return out + "'";
+#endif
+}
 
 // Names go into glTF JSON as they are: keep them to [A-Za-z0-9_-].
 std::string ident(std::string s) {
@@ -232,10 +242,15 @@ int world(int argc, char** argv, const char* self) {
         put(vec, j.vector);
         auto run = [&](bool tubes) {
             std::ostringstream cmd;
-            cmd << quote(self) << " asset " << quote(vec.string()) << " " << quote(glb.string()) << " --name " << j.name
+            cmd << shellArg(self) << " asset " << shellArg(vec.string()) << " " << shellArg(glb.string()) << " --name " << j.name
                 << " --seed " << j.seed << " --gravity " << j.gravity << (tubes ? " --tubes" : " --budget " + std::to_string(budget))
                 << (usdz ? " --usdz" : "");
+#ifdef _WIN32
+            // cmd.exe drops the first and last quote of a line that starts with one: wrap it once more.
+            return std::system(("\"" + cmd.str() + "\"").c_str()) == 0;
+#else
             return std::system(cmd.str().c_str()) == 0;
+#endif
         };
         bool done = run(false);
         if (!done && !j.plant) {

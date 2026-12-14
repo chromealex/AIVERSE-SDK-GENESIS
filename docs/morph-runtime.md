@@ -206,7 +206,17 @@ Smoothness work (14 Dec, second pass):
 - After meshing: inward-facing triangles are edge-flipped (`untangle`) and
   folded corners relaxed and projected (`repairFolds`).
 
-Q1 on C++ output (`tests/morph_q1.py`), defaults:
+Labels and folds (14 Dec, third pass):
+- Bodies with swept sheets end in `finishSurface`: join cuts, `untangle` (flip
+  inward or corner-folded triangles), `repairFolds`, labels. A body without
+  sheets only gets `repairFolds` + labels: the cuts and flips add creases
+  (serpent 0 -> 2, quadruped 37 -> 51, medusa 444 -> 783 edges > 30°).
+- Siblings that touch give the border strip to their parent; join regions of
+  short children (necks) no longer reach the grandchild.
+- Plan (Python and C++, parity holds): roots stay clear of the parent's
+  end-to-end children (necks, tails); fins on a parent thinner than the fin
+  root narrow to a stalk on the surface; ring neighbours narrow at the root so
+  they do not touch.
 
 | Case | Faces | Result |
 |---|---|---|
@@ -214,10 +224,10 @@ Q1 on C++ output (`tests/morph_q1.py`), defaults:
 | serpent 42 | 131,358 | smooth passes (0 edges > 30°); detail: missing section a3@2.5 u |
 | quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
 | hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
-| fish 42 | 159,326 | 85 edges > 30°; detail: split part a11 |
-| biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 |
-| cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 |
-| medusa 42 | 127,984 | 444 edges > 30°; detail: ambiguous join a1@0 (UV fold fixed) |
+| fish 42 | 184,810 | labels clean (caudal lobes on a stalk); detail: missing section a0@0 u; 176 edges > 30° |
+| biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 (five digits grow from one point of the hand: plan) |
+| cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 (long curled tentacles intertwine: plan) |
+| medusa 42 | 127,984 | 444 edges > 30°; detail: ambiguous join a1@0 (UV fold fixed). With the full finishSurface the join resolves (next: missing section a1@0.5 v) but 783 edges > 30° |
 | arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
 | bird 42 | 649,108 | meshes in 7 min with `MORPH_FLAT=1` (speed pass); 26 label issues |
 | plants | — | thin organs thread |

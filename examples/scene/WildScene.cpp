@@ -27,6 +27,7 @@
 //      to the statistics (Metal pass timeline; other backends print what they support),
 //      GENESIS_WILD_QUIT_AFTER=N quits after N drawn frames (benchmarks; on a Mac with AIVERSE_BENCH_UNCAPPED=1
 //      for FPS above the display rate, and GENESIS_WILD_GOVERNOR=0 for a fixed look).
+#include "Atmosphere.h"
 #include "Crowd.h"
 #include "Player.h"
 #include "CrowdGpu.h"
@@ -77,6 +78,7 @@ struct App {
     render::Renderer3D renderer;
     render::Prisma prisma;
     bool prismaOk=false;
+    genesis::sky::Air sky;
     gfx::Device* dev=nullptr;
     ei::InputFlow input;
     std::unique_ptr<platform::InputFlowAdapter> adapter;
@@ -228,13 +230,25 @@ struct App {
         auto& l=renderer.lighting;
         l=render::Lighting{};
         l.sunDir={.5f,.9f,.3f};
-        const float red=std::clamp(float(spec.redPermille-500)/500.f,-1.f,1.f);
-        if (red>0) {
-            l.sunColor=crowd::mixc(l.sunColor,{1.f,.6f,.42f},red); l.skyColor=crowd::mixc(l.skyColor,{.42f,.3f,.3f},red);
-            l.fogColor=crowd::mixc(l.fogColor,{.55f,.38f,.33f},red);
+        if (const char* e=std::getenv("GENESIS_WILD_SUN"); e && *e) {   // "x,y,z" towards the sun
+            float x=.5f,y=.9f,z=.3f;
+            if (std::sscanf(e,"%f,%f,%f",&x,&y,&z)==3) l.sunDir=normalize(float3{x,y,z});
         }
+        // The planet's air (src/Sky.h): star colour through the air, sky / ground ambient and fog
+        // matched to PRISMA's physical sky of the same planet (Atmosphere.h).
+        sky=genesis::sky::air(spec.environment);
+        atmosphere::light(l,sky,l.sunDir,envInt("GENESIS_WILD_SKY",1)!=0);
         l.sunIntensity=1.05f*std::clamp(float(spec.lightPermille)/1000.f,.55f,1.35f);
-        l.fogDensity=.0018f;
+        if (prismaOk) prisma.setPhysicalSky(physicalSky());
+    }
+    // PRISMA's sky for the planet; GENESIS_WILD_SKY=0 keeps the plain fog-coloured background.
+    render::PhysicalSkySettings physicalSky() const {
+        // Land beyond the drawn tiles: the ground layer's leaves over bare soil, as the sky sees it.
+        float3 ground{.16f,.13f,.09f};
+        if (const auto* g=spec.plant("ground")) ground=ground*.45f+float3{g->leafColor[0],g->leafColor[1],g->leafColor[2]}*.55f;
+        auto s=atmosphere::settings(sky,spec.environment,45,ground);
+        s.enabled=envInt("GENESIS_WILD_SKY",1)!=0;
+        return s;
     }
 
     void controls() {
@@ -542,10 +556,15 @@ struct App {
         if (envInt("GENESIS_WILD_INSTANCING",1)==0) renderer.setModelInstancingEnabled(false);   // A/B measurement
         if (prisma.init(d)) {
             std::vector<std::string> issues;
+            // Soft shading: screen-space AO darkens crowns inside, grass roots and contacts (medium+).
+            // Opt-in (GENESIS_WILD_AO=1): on the faceted tile terrain it shows facet bands.
             prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12},)"
+                R"({"type":"ambientOcclusion","enabled":)"+std::string(envInt("GENESIS_WILD_AO",0) ? "true" : "false")+
+                R"(,"intensity":0.6,"radius":0.8,"bias":0.3,"power":1.2,"maxDistance":120},)"
                 R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
             for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
             prismaOk=true;
+            prisma.setPhysicalSky(physicalSky());
         }
         render::MeshBuilder a;
         a.color(render::rgba(230,230,230)).cylinder({0,0,0},.22f,1.25f,12,true,.2f).sphere({0,1.5f,0},.16f,8,12);

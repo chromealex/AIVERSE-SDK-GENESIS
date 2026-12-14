@@ -108,7 +108,29 @@ int main(int argc,char** argv) {
         check(!pinned("\"x\"").ok,std::string(m.name)+" rejects a foreign tag");
     }
 
-    // 4. docs/api.md carries one table row per method: | `name` | schema | stability |
+    // 4. Migrations: steps bring a reply below `oldest`, chained, and only without gaps.
+    {
+        using V=json::Value;
+        static constexpr api::Method fake{"fake",3,3,nullptr,api::Stability::Stable};
+        static constexpr std::array<api::Step,2> chain{{
+            {"fake",3,[](V& r){ V out=V::object(); for (auto& m : r.obj) if (m.first!="c") out.set(m.first,m.second); r=out; }},
+            {"fake",2,[](V& r){ V out=V::object(); for (auto& m : r.obj) out.set(m.first=="b2" ? "b" : m.first,m.second); r=out; }},
+        }};
+        check(api::floor(fake,chain)==1,"chained steps reach schema 1");
+        check(api::floor(fake,std::array<api::Step,1>{{chain[1]}})==3,"a step below a gap does not count");
+        const auto pinned=api::admit(fake,R"({"x":1,"schema":1})",chain);
+        check(pinned.target==1 && pinned.args==R"({"x":1})","a pin at the floor is admitted");
+        const auto down=api::migrate(fake,1,R"({"schema":3,"a":1,"b2":2,"c":3})",chain);
+        check(down==R"({"schema":1,"a":1,"b":2})","reply migrated 3 -> 1: "+down);
+        check(api::migrate(fake,3,"{\"schema\":3}",chain)=="{\"schema\":3}","a current pin passes unchanged");
+        bool threw=false;
+        try { api::admit(fake,R"({"schema":1})",std::array<api::Step,1>{{chain[0]}}); } catch (const std::invalid_argument&) { threw=true; }
+        check(threw,"a pin below the floor fails");
+        for (const auto& m : api::methods) check(api::floor(m)==m.oldest || api::floor(m)<m.oldest,std::string("floor of ")+m.name);
+        for (const auto& row : listing["methods"].arr) check(row.find("floor")!=nullptr,"api rows carry floor");
+    }
+
+    // 5. docs/api.md carries one table row per method: | `name` | schema | stability |
     if (argc>1) {
         std::ifstream in(argv[1]);
         std::stringstream text;

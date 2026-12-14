@@ -5,8 +5,10 @@ gravity, temperature, light, air, ocean and a short designer brief; it answers w
 evolved there: body plans for each animal niche, plant layers, populations with genes, and walk
 cycles. Earth parameters give recognisable Earth animals; other planets give their own fauna.
 
-This guide takes you from an empty game project to creatures on screen. The contract (versions,
-schemas, stability) is in [api.md](api.md); a complete small game is in [examples/game](../examples/game/README.md).
+This guide takes you from an empty game project to creatures on screen. Step-by-step
+[tutorials](tutorials/README.md) come with programs that the test suite runs. The contract
+(versions, schemas, stability, migrations) is in [api.md](api.md); two complete small games are
+[Field Guide](../examples/game/README.md) and [Terraformer](../examples/terraformer/README.md).
 
 ## 1. Install
 

@@ -189,6 +189,7 @@ class _Plan:
             if not ring:
                 u = max(0., min(1., u+(i-(count-1)/2)*a["spacing"]))
             parent = head if a["kind"] in ("beak", "antenna") else body
+            u = self.clear_ends(parent, u, max(a["width"], a["depth"])/2)
             center, (w, h) = _sample(parent, u)
             normal = None
             yaw = a["yaw"] + (tau*i/count if ring else 0)
@@ -210,14 +211,43 @@ class _Plan:
                     out = _inset(reach, child)
                     root[0] += cos(angle)*out
                     root = _move(root, self.up, sin(angle)*out)
-                elif a["kind"] == "fin":
+                cap = None
+                if ring and count > 1:
+                    # Neighbours in a ring must not touch at the root.
+                    gap = pi*min(w, h)/count/1.1
+                    if child > gap:
+                        cap = gap
+                if not paired and not ring and a["kind"] == "fin":
                     side = 1 if sin(a["pitch"]) >= 0 else -1
                     angle = _clear(side*pi/2, child, h)
                     reach = _reach(w, h, angle)
-                    out = _inset(reach, child)
+                    # On a parent thinner than the fin (tail tips) the root
+                    # narrows to a stalk on the surface, so fins from the same
+                    # station (caudal lobes) do not grow into each other.
+                    if reach < 2*child:
+                        cap = .45*reach
+                    out = _inset(reach, cap if cap is not None else child)
                     root[0] += cos(angle)*out
                     root = _move(root, self.up, sin(angle)*out)
-                self.chain(parent, root, sign*yaw, a, normal)
+                self.chain(parent, root, sign*yaw, a, cap, normal)
+
+    def clear_ends(self, parent, u, child):
+        """Keep a root clear of the parent's end-to-end children (necks,
+        tails): Q1 allows borders only between a child and its parent."""
+        pts = parent["points"]
+        length = 0.
+        for p, q in zip(pts, pts[1:]):
+            dx, dy, dz = q[0]-p[0], q[1]-p[1], q[2]-p[2]
+            length += sqrt(dx*dx + dy*dy + dz*dz)
+        for part in self.parts:
+            if part["parent"] != parent["id"]:
+                continue
+            r = max(part["radii"][0])
+            if part["points"][0] == pts[-1]:
+                u = min(u, 1 - (child + r)/length)
+            elif part["points"][0] == pts[0]:
+                u = max(u, (child + r)/length)
+        return max(0., min(1., u))
 
     def membrane(self, body, a):
         """Gliding membrane: a thin sheet out of each flank, `length` wide,
@@ -261,7 +291,7 @@ class _Plan:
                 radii.append([a["width"]/2, a["depth"]*(1-.4*abs(s))/2])
             self.add(body, points, radii, a["color"], self.forward, role="plate")
 
-    def chain(self, parent, root, yaw, a, normal=None):
+    def chain(self, parent, root, yaw, a, cap=None, normal=None):
         limb = a["kind"] == "limb"
         length, n = a["length"], a["segments"]
         points, radii = [root], []
@@ -291,6 +321,9 @@ class _Plan:
                 # root 45 degrees below the side buried its inner ray in the body).
                 direction = normal
             points.append(_move(points[-1], direction, length/n))
+        if cap is not None and max(radii[0]) > cap:
+            k = cap/max(radii[0])
+            radii[0] = [r*k for r in radii[0]]
         across = [cos(yaw), 0., -sin(yaw)]
         part = self.add(parent, points, radii, a["color"], None if limb else across, role=a["kind"])
         for i in range(a["digits"]):
