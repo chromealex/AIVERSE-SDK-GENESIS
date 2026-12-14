@@ -60,8 +60,20 @@ inline Plan humanoidPlan(const HumanoidLook& look = {}) {
         {{.051*H, .058*H}, {.054*H, .063*H}, {.051*H, .060*H}, {.041*H, .047*H}}, look.hair, "fur");
     for (double side : {1., -1.}) {   // eyes on the face: they show where the figure looks
         const double x = side*.018*H;
-        part("sensor", head, {{x, y(.935), .046*H}, {x, y(.935), .056*H}}, {{.0062*H, .0062*H}, {.0055*H, .0055*H}},
+        part("sensor", head, {{x, y(.935), .050*H}, {x, y(.935), .0595*H}}, {{.0062*H, .0062*H}, {.0055*H, .0055*H}},
              {.03, .03, .04, 1}, "cloth");
+    }
+    // Face: nose, lips, brows and ears (skin and hair colours; the lips a darker skin).
+    const std::array<double, 4> lips{look.skin[0]*.72, look.skin[1]*.52, look.skin[2]*.5, 1};
+    part("head", head, {{0, y(.936), .058*H}, {0, y(.921), .066*H}, {0, y(.909), .070*H}},
+         {{.0055*H, .0045*H}, {.0070*H, .0065*H}, {.0085*H, .0060*H}}, look.skin, "cloth");
+    part("head", head, {{-.0115*H, y(.893), .0565*H}, {0, y(.8925), .0595*H}, {.0115*H, y(.893), .0565*H}},
+         {{.0030*H, .0026*H}, {.0034*H, .0030*H}, {.0030*H, .0026*H}}, lips, "cloth");
+    for (double side : {1., -1.}) {
+        part("head", head, {{side*.009*H, y(.948), .0615*H}, {side*.019*H, y(.9505), .0605*H}, {side*.028*H, y(.948), .0565*H}},
+             {{.0022*H, .0022*H}, {.0024*H, .0024*H}, {.0018*H, .0018*H}}, look.hair, "fur");
+        part("head", head, {{side*.047*H, y(.948), -.004*H}, {side*.050*H, y(.935), -.006*H}, {side*.048*H, y(.918), -.004*H}},
+             {{.0050*H, .0100*H}, {.0058*H, .0115*H}, {.0045*H, .0080*H}}, look.skin, "cloth");
     }
     for (double side : {1., -1.}) {
         const double x = side*.053*H;
@@ -76,8 +88,20 @@ inline Plan humanoidPlan(const HumanoidLook& look = {}) {
             {{side*.094*H*g, y(.805), -.004*H}, {ax, y(.765), -.006*H}, {ax*1.04, y(.68), -.008*H}, {ax*1.05, y(.62), -.004*H}, {ax*1.05, y(.55), .006*H}, {ax*1.04, y(.48), .012*H}},
             {{.030*H*g, .032*H*g}, {.029*H*g, .030*H*g}, {.025*H*g, .026*H*g}, {.023*H*g, .023*H*g}, {.020*H*g, .019*H*g}, {.017*H, .015*H}},
             look.shirt, "cloth");
-        part("digit", arm, {{ax*1.04, y(.48), .012*H}, {ax*1.03, y(.45), .016*H}, {ax*1.02, y(.42), .018*H}},
-             {{.014*H, .020*H}, {.013*H, .022*H}, {.009*H, .014*H}}, look.skin, "cloth");
+        // Hand: a flat palm facing the thigh (thin across X), four fingers along its lower edge and a
+        // thumb on its front edge, all skin.
+        const double hx = ax*1.04;
+        const int palm = part("digit", arm, {{hx, y(.48), .012*H}, {hx*.995, y(.457), .015*H}, {hx*.99, y(.437), .017*H}},
+             {{.0075*H, .0150*H}, {.0068*H, .0175*H}, {.0058*H, .0165*H}}, look.skin, "cloth");
+        const double spread[4] = {-.0105, -.0035, .0035, .0105}, length[4] = {.036, .042, .040, .033};
+        for (int f = 0; f < 4; ++f) {
+            const double z = .017*H + spread[f]*H, x = hx*.99 - side*.001*H;
+            part("digit", palm, {{x, y(.439), z}, {x - side*.002*H, y(.439) - .55*length[f]*H, z + .003*H},
+                                  {x - side*.004*H, y(.439) - length[f]*H, z + .007*H}},
+                 {{.0042*H, .0045*H}, {.0037*H, .0040*H}, {.0030*H, .0032*H}}, look.skin, "cloth");
+        }
+        part("digit", palm, {{hx*.985, y(.468), .026*H}, {hx*.975 - side*.004*H, y(.452), .034*H}, {hx*.965 - side*.006*H, y(.440), .038*H}},
+             {{.0050*H, .0050*H}, {.0043*H, .0043*H}, {.0034*H, .0034*H}}, look.skin, "cloth");
     }
     return plan;
 }

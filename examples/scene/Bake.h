@@ -272,6 +272,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
             clips.push_back(std::move(c));
         }
     if (o.armSwing) mo::armSwing(plan,skin,clips);
+    mo::tuckLegs(plan,skin,clips,walking);   // flyers fold their walking legs in flight clips
     double ground=INFINITY;
     for (const auto& p:surface.positions) ground=std::min(ground,p[1]);
     r.ground=ground;
