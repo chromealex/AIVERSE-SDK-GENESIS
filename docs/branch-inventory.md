@@ -13,11 +13,13 @@
 
 - `main` + слияние `b045fa4c` (генератор `morphospace/`, `src/Morphospace.h`,
   метод `morphospace`, тесты).
-- CTest по умолчанию: 14/14 (+ `ecosystem_0/1`) в режимах 0 и 1 (`plugin`, `snapshot`, `q1_control`,
+- CTest по умолчанию: 16/16 (с `ecosystem_0/1`, `ecosystem_forms_0/1`) в режимах 0 и 1 (`plugin`, `snapshot`, `q1_control`,
   `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`).
 - Рантайм экосистемы `src/Ecosystem.h` и метод `ecosystem`: порт популяции
   Core 2.1 `6cfd16a2` без климата и химии, паритет с Core 2.1 побитно
   ([docs/ecosystem.md](ecosystem.md)). Сами `Core20*`/`Core21*` не вливались.
+  Геном из восьми генов (`src/Genome.h`) задаёт цену и риски особи и её
+  вектор `morphospace/1`; отбор по гравитации и опасности проверяется тестами.
   Ветки `core20-*`/`core21-*` на GitHub отсутствуют; коммиты Core 2.0/2.1
   доступны только как предки `codex/genesis-morphospace10-coordination`.
 - Приёмка Q1 вынесена под `-DGENESIS_MORPH_ACCEPTANCE=ON` без изменения порогов.

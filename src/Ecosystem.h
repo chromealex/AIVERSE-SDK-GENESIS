@@ -15,6 +15,7 @@
 // Invariant after every window:
 //   heat + spill + sum(energy) == light supplied + 100, and with a finite
 //   reserve also solar reserve + supplied == solar_J.
+#include "Genome.h"
 #include "engine/core/ECS.h"
 #include "engine/data/Sha256.h"
 #include <algorithm>
@@ -28,7 +29,6 @@
 
 // GPU-TWIN: exempt — bounded serial admission and one ECS transaction per window.
 namespace aiverse::genesis::ecosystem {
-using I = std::int64_t;
 
 enum class Light { flat, pulse, season, combined };
 
@@ -38,6 +38,9 @@ struct Mechanisms {
     bool competition=true;  // patch-local light, routing tariff, multi-packet demand
     bool reproduction=true; // birth price depends on bias+share, hashed priority
     bool lifecycle=true;    // damage, sleep under shortage
+    // Off by default so Core 2.1 parity holds; the plugin method turns both on.
+    bool genome=false;      // eight heritable genes set costs, intake and risks
+    bool mortality=false;   // 100 damage points kill (needs lifecycle)
 };
 
 struct Config {
@@ -49,6 +52,7 @@ struct Config {
     I peak_J=80;           // light dose of a lit pulse window
     Light light=Light::pulse;
     Mechanisms enabled{};
+    Planet planet{};       // gravity and hazard the genome is selected against
 };
 
 struct Bits { int bias=0, share=0, tag=0; };
@@ -56,11 +60,12 @@ struct Node {
     I id=-1, parent=-1, founder=-1, depth=0, born=-1, energy_J=0;
     bool sleep=false;
     Bits bits;
+    Genome genes{};
 };
 struct Life { I id=-1, age=0, damage=0, patch=0; };
 enum class Pool { free, bound, waste };
 struct Lot { I id=-1, owner=-1; Pool pool=Pool::free; };
-struct Birth { I id=-1, parent=-1, founder=-1, depth=0, born=-1; Bits bits; };
+struct Birth { I id=-1, parent=-1, founder=-1, depth=0, born=-1; Bits bits; Genome genes{}; };
 
 // The ECS component. Nodes and life are parallel and sorted by id.
 struct State {
@@ -74,12 +79,13 @@ struct State {
 
 struct Row {
     I id=-1, patch=0, damage=0, upkeep_J=4, paid_J=0;
-    bool sleep=false, dead=false;
-    I demand=0, light=0;
+    bool sleep=false, dead=false, moved=false, worn=false;
+    I demand=0, light=0, net_J=8, packets=4;
     I debit_J=0, credit_J=0, heat_J=0, close_J=0;
     I threshold_J=45, cost_J=20, child_J=14;
     I lot=-1, child=-1;
     Bits bits;
+    Genome genes{};
 };
 
 // One proposed window. Nothing here is committed until advance() succeeds.
@@ -119,6 +125,11 @@ inline int byte(const std::string& h) {
 inline bool binary(const Bits& b) {
     return (b.bias==0 || b.bias==1) && (b.share==0 || b.share==1) && (b.tag==0 || b.tag==1);
 }
+// Byte k (0..31) of a hashed key.
+inline int byteAt(const std::string& h,int k) {
+    const auto digit=[](char c) { return c<='9' ? c-'0' : c-'a'+10; };
+    return 16*digit(h[2*k])+digit(h[2*k+1]);
+}
 inline bool birthTicket(const State& s,I id) { return key(s,id,"birth")[0]<'8'; }
 
 inline void validate(const Config& c) {
@@ -129,6 +140,8 @@ inline void validate(const Config& c) {
            "ecosystem peak");
     ensure(c.solar_J>=0 && c.solar_J%packet_J==0 &&
            c.solar_J<=std::numeric_limits<I>::max()/4,"ecosystem solar reserve");
+    ensure(c.planet.gravity_mg>=100 && c.planet.gravity_mg<=5000,"ecosystem gravity");
+    ensure(c.planet.hazard>=0 && c.planet.hazard<=16,"ecosystem hazard");
 }
 
 // --- C15 forcing: light offer of one window (scaled by peak_J / 80 J).
@@ -153,8 +166,12 @@ inline State opening(const Config& c) {
     s.config=c;
     s.solar_J=c.solar_J;
     for (I i=0;i<2;++i) {
-        s.nodes.push_back({i,-1,i,0,-1,50,false,{}});
+        s.nodes.push_back({i,-1,i,0,-1,50,false,{},{}});
         s.life.push_back({i,0,0,i});
+        if (c.enabled.genome) {
+            const auto h=key(s,i,"founder");
+            s.nodes.back().genes=founder([&](int k){ return byteAt(h,k); });
+        }
     }
     for (I i=0;i<c.capacity;++i)
         s.lots.push_back({i,i<2 ? i : -1,i<2 ? Pool::bound : Pool::free});
@@ -189,7 +206,7 @@ inline void check(const State& s) {
     for (std::size_t j=0;j<s.nodes.size();++j) {
         const auto& n=s.nodes[j];
         const auto& a=s.life[j];
-        ensure(n.id>prev && owned[j]==1 && n.energy_J>=0 && n.energy_J<=cap_J && binary(n.bits) &&
+        ensure(n.id>prev && owned[j]==1 && n.energy_J>=0 && n.energy_J<=cap_J && binary(n.bits) && valid(n.genes) &&
                n.id==a.id && a.age==s.index-n.born-1 && a.damage>=0 && a.damage<=100 &&
                (a.patch==0 || a.patch==1) && n.founder>=0 && n.founder<2 &&
                n.depth<=s.maxDepth,"ecosystem node");
@@ -205,27 +222,31 @@ inline I demand(I reserve,int bias,I localLight) {
     return std::min({localLight/packet_J,maxPackets,(cap_J-reserve)/net_J,
                      budget/(packet_J-net_J)});
 }
-struct Bid { I patch, demand, room, rank, light=0; };
+struct Bid { I patch, demand, room, rank, light=0, net=net_J; };
 // C7 allocation: one packet at a time to the least served, then lowest rank.
 inline void distribute(std::vector<Bid>& bids,std::array<I,2> light) {
     for (;;) {
         Bid* chosen=nullptr;
         for (auto& b:bids) {
-            if (b.light>=b.demand || b.room<net_J || !light[b.patch]) continue;
+            if (b.light>=b.demand || b.room<b.net || !light[b.patch]) continue;
             if (!chosen || std::pair{b.light,b.rank}<std::pair{chosen->light,chosen->rank})
                 chosen=&b;
         }
         if (!chosen) return;
         --light[chosen->patch];
         ++chosen->light;
-        chosen->room-=net_J;
+        chosen->room-=chosen->net;
     }
 }
 inline std::vector<std::size_t> ranked(const State& s,const Step& t,const char* label,
-                                       const std::vector<std::size_t>& who) {
+                                       const std::vector<std::size_t>& who,
+                                       const std::vector<I>* bucket=nullptr) {
     std::vector<std::pair<std::string,std::size_t>> tickets;
     tickets.reserve(who.size());
-    for (auto i:who) tickets.emplace_back(key(s,t.rows[i].id,label),i);
+    // An optional priority bucket (keen senses) sorts ahead of the hashed ticket.
+    for (auto i:who)
+        tickets.emplace_back((bucket ? std::string(1,char('a'+(*bucket)[i])) : std::string())+
+                             key(s,t.rows[i].id,label),i);
     std::sort(tickets.begin(),tickets.end());
     std::vector<std::size_t> out;
     out.reserve(who.size());
@@ -254,6 +275,34 @@ inline Step propose(const State& s) {
     t.light_J=c.renewable ? dose(c,s.index) : std::min(s.solar_J,dose(c,s.index));
     const I second=t.light_J/packet_J/2;
     t.patches_J={t.light_J-packet_J*second,packet_J*second};
+    // Genome worlds: the bright side alternates every 128 windows (7/8 vs 1/8),
+    // so legs pay off by following the light.
+    std::vector<Traits> traitsOf;
+    std::vector<std::string> fate;
+    if (on.genome) {
+        const I packets=t.light_J/packet_J, bright=packets-packets/8;
+        const bool flip=s.index/128%2;
+        t.patches_J={packet_J*(flip ? packets-bright : bright),packet_J*(flip ? bright : packets-bright)};
+        for (std::size_t j=0;j<count;++j) {
+            traitsOf.push_back(traits(s.nodes[j].genes,c.planet));
+            fate.push_back(key(s,t.rows[j].id,"fate"));
+        }
+        std::array<I,2> occupants{};
+        for (const auto& r:t.rows) ++occupants[r.patch];
+        for (std::size_t j=0;j<count;++j) {
+            auto& r=t.rows[j];
+            if (s.nodes[j].sleep || !on.competition) continue; // pooled light: no reason to walk
+            const int here=int(r.patch), there=1-here;
+            // Walk if the other side offers more light per head, as legs allow.
+            if (t.patches_J[there]*occupants[here]>t.patches_J[here]*(occupants[there]+1) &&
+                byteAt(fate[j],2)<traitsOf[j].move) {
+                --occupants[here];
+                ++occupants[there];
+                r.patch=there;
+                r.moved=true;
+            }
+        }
+    }
     // Transport: under competition light flows to the only occupied patch at a 10 J tariff.
     if (on.competition) {
         unsigned occupied=0;
@@ -273,22 +322,42 @@ inline Step propose(const State& s) {
         auto& r=t.rows[j];
         // Damage: one point per waking window, no free repair.
         r.damage=on.lifecycle ? std::min<I>(100,r.damage+I(!n.sleep)) : 0;
+        if (on.genome && on.lifecycle && !n.sleep)
+            r.damage=std::min<I>(100,r.damage+charge(traitsOf[j].hazard_u,byteAt(fate[j],1)));
+        // Mortality: a worn-out body dies and its energy becomes heat.
+        r.worn=on.mortality && on.lifecycle && r.damage>=100;
         // Survival: sleep when no light comes and the body is weak.
         r.sleep=shortage && (n.energy_J<=8 || r.damage>=50);
+        if (on.genome) r.sleep=shortage; // genome bodies go dormant whenever it is dark
         // Metabolism and maintenance: waking or falling asleep costs 1 J extra.
         r.upkeep_J=r.sleep ? 1 : 4-(on.metabolism ? n.bits.bias : 0);
-        const I due=r.upkeep_J+I(n.sleep!=r.sleep);
-        r.paid_J=std::min(n.energy_J,due);
-        r.dead=n.energy_J<due;
+        if (on.genome) {
+            const auto& g=traitsOf[j];
+            if (!r.sleep) r.upkeep_J+=charge(g.upkeep_u,byteAt(fate[j],0));
+            r.net_J=g.net_J;
+            r.packets=g.packets;
+        }
+        const I due=r.upkeep_J+I(n.sleep!=r.sleep)+I(r.moved);
+        r.paid_J=r.worn ? n.energy_J : std::min(n.energy_J,due);
+        r.dead=r.worn || n.energy_J<due;
         // Demand.
         if (r.dead || r.sleep) r.demand=0;
         else if (!on.competition) r.demand=1;
+        else if (on.genome) // the body, not a routing budget, limits intake
+            r.demand=std::min({t.patches_J[r.patch]/packet_J,r.packets,
+                               (cap_J-n.energy_J+r.paid_J)/r.net_J});
         else r.demand=detail::demand(n.energy_J-r.paid_J,n.bits.bias,t.patches_J[r.patch]);
         // C19 price of one body lot.
         const I complexity=on.reproduction ? n.bits.bias+n.bits.share : 0;
         r.cost_J=20+complexity;
         r.threshold_J=45+complexity;
         r.child_J=14;
+        if (on.genome) {
+            const auto& g=traitsOf[j];
+            r.cost_J=g.cost_J+complexity;
+            r.threshold_J=g.threshold_J+complexity;
+            r.child_J=g.child_J;
+        }
     }
     // Allocation.
     {
@@ -299,12 +368,14 @@ inline Step propose(const State& s) {
         for (std::size_t j=0;j<count;++j) {
             const auto& r=t.rows[j];
             bids.push_back({on.competition ? r.patch : 0,r.demand,
-                            cap_J-s.nodes[j].energy_J+r.paid_J,r.id});
+                            cap_J-s.nodes[j].energy_J+r.paid_J,r.id,0,r.net_J});
         }
         if (on.competition) {
             std::vector<std::size_t> all(count);
             for (std::size_t j=0;j<count;++j) all[j]=j;
-            const auto order=detail::ranked(s,t,"allocation",all);
+            std::vector<I> keen;
+            for (const auto& g:traitsOf) keen.push_back(g.rank);
+            const auto order=detail::ranked(s,t,"allocation",all,on.genome ? &keen : nullptr);
             for (std::size_t k=0;k<order.size();++k) bids[order[k]].rank=I(k);
         }
         detail::distribute(bids,light);
@@ -341,17 +412,22 @@ inline Step propose(const State& s) {
             r.bits.share^=byte(key(s,r.id,"share"))<32;
             r.bits.tag^=byte(key(s,r.id,"tag"))<32;
         }
-        t.births.push_back({r.child,n.id,n.founder,n.depth+1,s.index,r.bits});
+        r.genes=n.genes;
+        if (on.genome && on.mutation) {
+            const auto h=key(s,r.id,"genome");
+            r.genes=mutate(n.genes,[&](int k){ return byteAt(h,k); });
+        }
+        t.births.push_back({r.child,n.id,n.founder,n.depth+1,s.index,r.bits,r.genes});
     }
     // C4 ledger.
     for (std::size_t j=0;j<count;++j) {
         auto& r=t.rows[j];
         const auto& n=s.nodes[j];
         const bool birth=r.child>=0;
-        r.credit_J=net_J*r.light;
+        r.credit_J=r.net_J*r.light;
         r.debit_J=r.paid_J+(birth ? r.cost_J : 0);
         r.close_J=n.energy_J-r.debit_J+r.credit_J;
-        r.heat_J=r.paid_J+(packet_J-net_J)*r.light+(birth ? r.cost_J-r.child_J : 0);
+        r.heat_J=r.paid_J+(packet_J-r.net_J)*r.light+(birth ? r.cost_J-r.child_J : 0);
         t.solarUsed_J+=packet_J*r.light;
         t.heat_J+=r.heat_J;
         ensure(r.close_J>=0 && r.close_J<=cap_J && (!r.dead || r.close_J==0),"ecosystem receipt");
@@ -396,7 +472,7 @@ inline State advance(const State& s,const Step& t) {
         if (r.child<0) continue;
         const auto& child=t.births[b++];
         next.nodes.push_back({child.id,child.parent,child.founder,child.depth,child.born,
-                              r.child_J,false,child.bits});
+                              r.child_J,false,child.bits,child.genes});
         next.life.push_back({child.id,0,0,r.patch});
         next.maxDepth=std::max(next.maxDepth,child.depth);
     }
