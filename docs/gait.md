@@ -175,3 +175,36 @@ sways sideways `sway` hip heights once per period, trembles `tremble` hip height
 `trembleHz` and breathes (2 % of the drop, twice per period). A rise and the pitch's hip
 travel are scaled down together to the legs' spare reach (97 % of the chain length).
 `src/MorphEmotion.h` uses these for Fear, Threat and Curious.
+
+## Choosing clips by behaviour (`src/Animate.h`, C++ only)
+
+`animate::update(Library, State, Input)` picks what one animal plays each frame from the clips of
+its baked body. It is renderer-free (floats, no engine types) and deterministic: the same inputs
+give the same samples.
+
+- `Library::from(names, durations, gaitSpeeds, cruise)` reads clip names (the `Walk`, ladder,
+  `<A>To<B>`, action, emotion and motion clips above) and the gait speeds the bake wrote
+  (`genesis-bake/3` sidecar `gaits`).
+- `Input`: `dt`, `speed` (m/s at the baked size), `turn` (rad/s, + = left), `climb` (m/s),
+  `medium` (ground / water / air), `mood` (calm / fear / threat / curious), `cruise`.
+- Ground: below 0.15 x cruise the animal stands: `Fear` / `Threat` / `Curious` for a mood, else
+  `Idle`. Moving, the rung of the gait ladder comes from speed, with 10 % hysteresis around the
+  midpoints between rungs; a change goes one rung at a time and waits for the current cycle to
+  end, then plays the baked transition whole and continues the next gait from where it ended (no
+  foot slides), else cross-fades for 0.25 s. Clip rate = speed / gait speed, clamped 0.5..2.
+- Water: `Paddle` for walkers; `SwimLeft` / `SwimRight` turning faster than 0.6 rad/s, `Jet` or
+  `SwimFast` above 1.5 x cruise, else `Swim` (`Slither` for limbless bodies).
+- Air: `Dive` sinking faster than 1 m/s, `BankLeft` / `BankRight` turning faster than 0.5 rad/s,
+  `Hover` below 0.3 x cruise, `Soar` level at cruise or faster, else `Flap`; gliders `Glide`,
+  `GlideLeft` / `GlideRight`.
+- `Sample` gives one or two clips with times and the weight of the first.
+- `moodOf(act)` maps `living::Act`: flee -> fear; alert, curious -> curious; stay, guard, stalk,
+  display, defend, charge, attack -> threat.
+
+The scenes use it through `Animator` (examples/scene/Creatures.h), which keeps one `State` per
+animal and derives turn and climb from its heading and height between frames (smoothed over
+0.2 s), with speeds divided by sqrt(scale) for animals larger or smaller than the bake. In
+`genesis_wild` (Crowd.h) mood comes from `Instance::act`; the full LOD samples on the CPU and the
+baked LODs pass the same clips and weight to the engine (`render::BakedSample`). In `genesis_scene`
+grazers show `Fear` while their alarm runs and lie still asleep, hunters `Threat` while they stalk
+or chase, fleeing crawlers `Fear`, flyers fly unless perched. CTest `animate`.

@@ -33,6 +33,7 @@ int main(int argc,char** argv) try {
         return 2;
     }
     bake::Options o;
+    o.live=true;   // every clip the scene picks from by behaviour (src/Animate.h)
     for (int i=3;i<argc;++i) {
         const std::string a=argv[i];
         if (a=="--seed" && i+1<argc) o.seed=std::uint32_t(std::stoul(argv[++i]));

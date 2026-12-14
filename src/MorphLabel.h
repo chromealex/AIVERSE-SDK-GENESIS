@@ -366,25 +366,25 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
     auto nb = detail::faceNeighbours(m);
     size_t nf = s.faces.size();
     s.faceParts.assign(nf, -1);
-    for (size_t f = 0; f < nf; ++f) {
+    parallelFor(nf, [&](size_t f) {
         auto t = s.faces[f];
         Vec3 c = scale(add(add(s.positions[t[0]], s.positions[t[1]]), s.positions[t[2]]), 1./3);
         s.faceParts[f] = body.probe(c).owner;
-    }
+    });
     // Faces of a join region take the side of the cut field (fixed below).
     std::vector<char> fixed(nf, 0);
     for (auto& j : detail::joinRegions(plan, body))
-        for (size_t f = 0; f < nf; ++f) {
+        parallelFor(nf, [&](size_t f) {
             int p = s.faceParts[f];
-            if (p != j.child && p != j.parent) continue;
+            if (p != j.child && p != j.parent) return;
             auto t = s.faces[f];
             Vec3 c = scale(add(add(s.positions[t[0]], s.positions[t[1]]), s.positions[t[2]]), 1./3);
-            if (norm(sub(c, j.center)) >= j.reach) continue;
+            if (norm(sub(c, j.center)) >= j.reach) return;
             double dc = body.partDistance(j.child, c), dp = body.partDistance(j.parent, c);
-            if (std::min(dc, dp) > .5*j.reach) continue;  // the face belongs to a third part's surface
+            if (std::min(dc, dp) > .5*j.reach) return;  // the face belongs to a third part's surface
             s.faceParts[f] = dc < dp ? j.child : j.parent;
             fixed[f] = 1;
-        }
+        }, 1024);
     int parts = (int)plan.parts.size();
     auto allowed = [&](int a, int b) {
         if (a == b) return true;

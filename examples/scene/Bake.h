@@ -11,6 +11,7 @@
 #include "MorphExport.h"
 #include "MorphGait.h"
 #include "MorphMotion.h"
+#include "MorphEmotion.h"
 #include "MorphTubes.h"
 #include "MorphUsd.h"
 #include "MorphLabel.h"
@@ -46,6 +47,9 @@ struct Options {
     std::string name;         // non-empty: named nodes, bones, materials; origin on the ground
     mo::glbd::J extras;       // scene extras of the GLB
     bool usd=false;           // also build the USD layer and textures (needs name)
+    // Everything the live scene picks from by behaviour (src/Animate.h): the gait ladder and its
+    // transitions, Jump/Climb/Dig/Paddle, the manoeuvres of swimmers and flyers, Fear/Threat/Curious.
+    bool live=false;
     std::optional<mo::CoatLook> coat;   // the `coat` reply: painted pattern and cover tiles
 };
 
@@ -62,6 +66,7 @@ struct Result {
     double meshMs=0, exportMs=0;
     std::vector<std::string> failures;   // one line per rejected rung
     std::vector<std::string> clips;      // clip names in the GLB
+    std::vector<std::pair<std::string,double>> gaits;   // ladder (name, m/s), Walk first (Options::live)
     int bones=0;
     double lift=0;                       // origin offset applied for an engine export (metres)
     mo::UsdFiles usd;                    // Options::usd
@@ -223,22 +228,37 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     mo::Materials pbr=o.coat ? mo::buildCoatMaterials(plan,surface,o.seed,*o.coat) : mo::buildMaterials(plan,surface,o.seed);
     std::vector<mo::AnimClip> clips;
     std::vector<int> walking;
+    std::vector<mo::AnimClip> postures;   // emotion poses held by the legs (Options::live)
     if (o.walk && o.skinned)
         if (auto binding=mo::bindGait(plan,skin)) {
             gait::Options g;
             g.gravity=std::clamp(o.gravity,.1,5.);
+            if (o.live) {
+                g.gaits=true;
+                g.actions=true;
+                g.poses=mo::emotionPoses();
+            }
             const auto solved=gait::solve(binding->rig,g);
-            for (const auto& c:solved.clips) clips.push_back(mo::toAnim(c,*binding));
+            for (std::size_t i=0;i<solved.clips.size();++i)
+                (i+g.poses.size()>=solved.clips.size() ? postures : clips).push_back(mo::toAnim(solved.clips[i],*binding));
+            for (const auto& gt:solved.gaits) r.gaits.push_back({gt.name,gt.speed});
             r.walking=true;
             r.stride=solved.stride; r.speed=solved.speed; r.cycle=solved.cycle; r.pattern=solved.pattern;
             r.hip=solved.hipHeight;
             for (const auto& leg:binding->rig.legs) r.legNodes.push_back(binding->bones[std::size_t(leg.front())]+1);
             walking=binding->legParts;
         }
-    if (o.motion && o.skinned) {
-        auto extra=mo::motionClips(plan,skin,{},walking);
+    if ((o.motion || o.live) && o.skinned) {
+        mo::MotionOptions mopt;
+        mopt.manoeuvres=o.live;
+        auto extra=mo::motionClips(plan,skin,mopt,walking);
         clips.insert(clips.end(),extra.begin(),extra.end());
     }
+    if (o.live && o.skinned)
+        for (auto c:mo::emotionClips(plan,skin,walking)) {
+            for (const auto& p:postures) if (p.name==c.name) c=mo::mergeClips(p,c);
+            clips.push_back(std::move(c));
+        }
     double ground=INFINITY;
     for (const auto& p:surface.positions) ground=std::min(ground,p[1]);
     r.ground=ground;
@@ -300,12 +320,18 @@ inline Result bake(const std::string& vector,const Options& o) {
 // The sidecar the scene reads next to the GLB.
 inline std::string meta(const Result& r) {
     char head[768];
-    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/2\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
+    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/3\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
         "\"repaired\":%d,\"stripped\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
         "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.stripped,r.missing,
         r.walking ? "true" : "false",r.pattern.c_str(),r.stride,r.speed,r.cycle,r.hip,r.ground,r.meshMs,r.exportMs);
     std::string s=head;
     for (std::size_t i=0;i<r.legNodes.size();++i) s+=(i ? "," : "")+std::to_string(r.legNodes[i]);
+    s+="],\"gaits\":[";
+    for (std::size_t i=0;i<r.gaits.size();++i) {
+        char g[96];
+        std::snprintf(g,sizeof g,"%s{\"name\":\"%s\",\"speed\":%.6f}",i ? "," : "",r.gaits[i].first.c_str(),r.gaits[i].second);
+        s+=g;
+    }
     s+="]}";
     return s;
 }

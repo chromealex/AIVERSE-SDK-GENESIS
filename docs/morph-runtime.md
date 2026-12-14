@@ -228,9 +228,62 @@ Labels and folds (14 Dec, third pass):
 | biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 (five digits grow from one point of the hand: plan) |
 | cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 (long curled tentacles intertwine: plan) |
 | medusa 42 | 127,984 | 444 edges > 30°; detail: ambiguous join a1@0 (UV fold fixed). With the full finishSurface the join resolves (next: missing section a1@0.5 v) but 783 edges > 30° |
-| arthropod 42 | — | over 20 min |
-| bird 42 | — | over 20 min (wings) |
+| arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
+| bird 42 | 649,108 | meshes in 7 min with `MORPH_FLAT=1` (speed pass); 26 label issues |
 | plants | — | thin organs thread |
+
+## Mesher speed and end-station organs (14 Dec, speed pass)
+
+Profile (arthropod 42, 4 cores): the octree DC ran in one thread and every
+refinement round (up to 5) rebuilt the tree, the corner distances and the
+vertices from scratch; the forced-refinement test scanned every forced box for
+every node (quadratic: the bird never left round 1).
+
+Exact speedups (output byte-identical to the previous mesher on quadruped,
+arthropod, fish, medusa):
+- `parallelFor` (`MorphCommon.h`, `std::thread`, `MORPH_THREADS=n`, 1 = serial):
+  node probes level by level, corner distances, leaf vertices, quads, balance
+  search, pinched-fan check, remesh targets and relaxation (Jacobi), labels.
+  Every result goes to its own slot, so the output does not depend on threads.
+- Node probes, corner distances and leaf vertices are cached across rounds
+  (they depend only on the cell). Forced boxes are indexed by node key.
+- `Body::distance` (no labels, features or curvature `pow`), per-part segment
+  lists for `partDistance`, sort-based twins and directed-edge checks.
+- Collapse: midpoint projections of short edges computed in parallel and reused
+  while both ends are unmoved (a projection depends only on the two ends).
+- `MORPH_TIME=1` prints stage timings.
+
+Geometry fixes (change only the cases that were broken):
+- `Body::continues`: a child rooted at its parent's end station continues the
+  parent's sweep only for neck, head and tail, or for a bend up to 45° with each
+  section radius within a factor 2. Feathers at the bird's wing and tail tips
+  (bend 30–62°, section jump), pitchers on leaf tips and trap teeth used to be
+  chained: the mitred sweep folded and DC defects grew with refinement (1 776 on
+  the bird). They are now lateral children with their own domed sweep.
+- Flat sections (major ≥ 2 minor) end in a full dome: the short dome on the
+  24 cm wide tail fan left a 0.9 mm knife rim that crossing feathers' fillets
+  could not follow (DC defects at the tail end).
+- A sheet cut that leaks or leaves no single boundary loop is undone; the part
+  is contoured with the body (`SheetLeak`, `meshSheets` retries once per set).
+- Opt-in `MORPH_FLAT=1`: refinement on flat sections follows the rim curvature
+  only near the rim and the half thickness elsewhere, graded with distance
+  (bird DC 4.0 M -> 2.3 M faces; tests pass with it, not yet the default).
+
+Measured (`morph surface`, Linux, 4 cores):
+
+| Case | Before | Now | Faces | Notes |
+|---|---|---|---|---|
+| quadruped 42, `MORPH_RES=0.8` | 9.5 s | 2.1 s | 32 864 | byte-identical |
+| arthropod 42 | over 20 min | 1 min 30 s | 244 584 | same bytes at every speed step (the old build was stopped after 7 min); over the 120 000 cap |
+| bird 42, `MORPH_FLAT=1` | over 20 min, non-manifold | 7 min | 649 108 | closed manifold; 26 label issues (join loops at feather roots); 2 sheets re-contoured |
+| armadillo 42 | 8–15 min, non-manifold | 2 min 16 s | — | still non-manifold under the plates (a0) |
+| pitcher 42 | — | DC 5.5 min | 9.2 M (DC) | manifold DC; leaf blades 0.1 mm thick need the anisotropic sheet mesh |
+
+Remaining for speed: the DC resolution is set by the thinnest feature
+(`.3·minor²/major`), so wings, leaves and plates contour at sub-millimetre cells
+and the remesher then removes 70–90 % of the faces. Next: contour flat organs
+as sheets (plants, feathered wings), and remesh targets that meet the
+120 000-triangle cap.
 
 ## Plan change (owner decision, 14 Dec)
 
@@ -289,5 +342,4 @@ surface, so their side and root rim are measurable.
   equilateral budget, then 0 edges over 30° on animals.
 - Sensor and limb join loops: smooth enough to cross each axial plane twice.
 - Run the Q1 validators on C++ output for all 28 cases (export is ported, see above).
-- Speed: OpenMP for probes, cache segment candidates per octree cell.
 - Decide items 1–3 above with the owner before claiming Q1.

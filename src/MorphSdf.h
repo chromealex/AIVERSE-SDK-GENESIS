@@ -31,6 +31,7 @@ struct Segment {
     // Radius of curvature along the sweep at this piece's joints (axis bend and
     // radius slope change), for remesh targets.
     double side = INFINITY;
+    bool flat = false;  // major >= 2 minor at both ends (wings, fins, feathers, blades)
 };
 
 struct Probe {
@@ -38,6 +39,7 @@ struct Probe {
     int owner;       // part with the least unblended distance
     double feature;  // smallest radius of curvature among nearby parts (conservative)
     double local;    // radius of curvature of the surface near q (owner section, active blends)
+    int why = -1;    // diagnostics: segment that set `feature`, -2 a blend
 };
 
 class Body {
@@ -55,9 +57,27 @@ public:
             const Part& child = plan.parts[c];
             if (child.parent < 0 || child.points.size() < 2) continue;
             const Part& parent = plan.parts[child.parent];
-            if (child.points[0] == parent.points.back()) endChild[child.parent] = endChild[child.parent] == -1 ? (int)c : -2;
-            else if (child.points[0] == parent.points.front()) startChild[child.parent] = startChild[child.parent] == -1 ? (int)c : -2;
+            bool atEnd = child.points[0] == parent.points.back(), atStart = !atEnd && child.points[0] == parent.points.front();
+            if ((atEnd || atStart) && !continues(parent, child, atEnd)) continue;  // lateral join, own sweep
+            if (atEnd) endChild[child.parent] = endChild[child.parent] == -1 ? (int)c : -2;
+            else if (atStart) startChild[child.parent] = startChild[child.parent] == -1 ? (int)c : -2;
         }
+        if (std::getenv("MORPH_CHAINS"))
+            for (size_t c = 0; c < np; ++c) {
+                const Part& child = plan.parts[c];
+                if (child.parent < 0 || child.points.size() < 2) continue;
+                const Part& parent = plan.parts[child.parent];
+                bool end = child.points[0] == parent.points.back(), start = child.points[0] == parent.points.front();
+                if (!end && !start) continue;
+                size_t n = parent.points.size();
+                Vec3 pd = end ? sub(parent.points[n-1], parent.points[n-2]) : sub(parent.points[0], parent.points[1]);
+                Vec3 cd = sub(child.points[1], child.points[0]);
+                double ang = std::acos(std::clamp(dot(pd, cd)/(norm(pd)*norm(cd)), -1., 1.))*180/PI;
+                auto rp = end ? parent.radii[n-1] : parent.radii[0];
+                std::fprintf(stderr, "chain %s -> %s (%s) %s angle %.1f parent r %.4f %.4f child r %.4f %.4f lp %.4f lc %.4f\n",
+                             parent.id.c_str(), child.id.c_str(), child.role.c_str(), end ? "end" : "start", ang, rp[0], rp[1],
+                             child.radii[0][0], child.radii[0][1], norm(pd), norm(cd));
+            }
         for (auto& c : endChild) if (c < 0) c = -1;
         for (auto& c : startChild) if (c < 0) c = -1;
         // A root part that is a parent's start child (reversed) is chained too.
@@ -80,6 +100,28 @@ public:
                 sweep({{(int)pi, false}});
             }
         buildGrid();
+    }
+
+    // Whether a child rooted at its parent's end station continues the parent's
+    // sweep. Axial parts (neck, head, tail) always do. Other organs (feathers at a
+    // wing or tail tip, digits, pitchers, teeth) only when the joint can be swept:
+    // a bend up to 45 degrees and each section radius within a factor 2. A sharper
+    // bend or a jump in section folds the mitred sweep on its inner side (the SDF
+    // then has holes no refinement closes: bird wing and tail tips, pitcher, flytrap).
+    static bool continues(const Part& parent, const Part& child, bool atEnd) {
+        if (child.role == "neck" || child.role == "head" || child.role == "tail") return true;
+        size_t n = parent.points.size();
+        if (n < 2) return true;
+        Vec3 pd = atEnd ? sub(parent.points[n-1], parent.points[n-2]) : sub(parent.points[0], parent.points[1]);
+        Vec3 cd = sub(child.points[1], child.points[0]);
+        double lp = norm(pd), lc = norm(cd);
+        if (lp <= 0 || lc <= 0) return true;
+        if (dot(pd, cd) < std::cos(PI/4)*lp*lc) return false;
+        const Vec2& rp = atEnd ? parent.radii[n-1] : parent.radii[0];
+        const Vec2& rc = child.radii[0];
+        for (int k = 0; k < 2; ++k)
+            if (rc[k] > 2*rp[k] || rp[k] > 2*rc[k]) return false;
+        return true;
     }
 
     std::vector<int> group;  // sweep group (first part of the chain) per part
@@ -246,8 +288,12 @@ public:
             double m0 = std::min(s.r0[0], s.r0[1]), m1 = std::min(s.r1[0], s.r1[1]);
             // Free ends: a dome short against the axis, never flatter than .35 of the minor radius.
             // Interior joints are flat (0) and mitred. Lateral child roots keep a full dome.
-            s.cap0 = i > 0 ? 0 : childRoot ? m0 : std::min(m0, std::max(opt.capLength*total0, .35*m0));
-            s.cap1 = i + 2 < m ? 0 : std::min(m1, std::max(opt.capLength*total1, .35*m1));
+            // A flat section (major >= 2 minor) ends in a full dome: a short dome on a wide
+            // fan leaves a knife rim (radius cap^2/major) that fillets of crossing organs
+            // cannot follow (bird tail fan).
+            auto flatEnd = [](const Vec2& r) { return std::max(r[0], r[1]) >= 2*std::min(r[0], r[1]); };
+            s.cap0 = i > 0 ? 0 : childRoot || flatEnd(s.r0) ? m0 : std::min(m0, std::max(opt.capLength*total0, .35*m0));
+            s.cap1 = i + 2 < m ? 0 : flatEnd(s.r1) ? m1 : std::min(m1, std::max(opt.capLength*total1, .35*m1));
             (void)rootStart;
             s.part = segPart[i];
             segments.push_back(s);
@@ -313,14 +359,16 @@ public:
         thread_local std::vector<Acc> acc;
         acc.clear();
         double rawBest = INFINITY;
+        int why = -1;
         forCandidates(q, radius, [&](int si) {
             const auto& s = segments[si];
             double r, f, ring;
             double d = segmentDistance(s, q, r, f, ring);
             ring = std::min(ring, s.side);
             if (d - radius < 4*f + .25*r) {
+                if (flatFeatures && s.flat) f = flatFeature(s, q, radius, f) + .5*std::max(0., d - radius);
                 if (debug && f < feature) std::fprintf(stderr, "seg %d part %d d %g f %g r %g\n", si, s.part, d, f, r);
-                feature = std::min(feature, f);
+                if (f < feature) feature = f, why = si;
             }
             if (d < rawBest) rawBest = d, owner = s.part;
             int g = group[s.part];
@@ -349,10 +397,10 @@ public:
             }
             double k = opt.outerBlend*std::min(curR, a.r);
             bool active = std::fabs(cur - a.d) < k;
-            feature = std::min(feature, std::fabs(cur - a.d) < 2*k ? k : feature);
+            if (std::fabs(cur - a.d) < 2*k && k < feature) feature = k, why = -2;
             // Inside the fillet itself the smooth min bends within about k/3.
             bool fillet = active && std::max(std::fabs(cur), std::fabs(a.d)) < .5*k;
-            if (fillet && filletRefine) feature = std::min(feature, .35*k);
+            if (fillet && filletRefine && .35*k < feature) feature = .35*k, why = -2;
             if (active) local = std::min({local, a.ring, fillet ? .35*k : .5*k});
             else if (a.d < cur) local = a.ring;
             double m = opt.roundBlend ? roundUnion(cur, a.d, opt.roundScale*k) : smin(cur, a.d, k);
@@ -360,9 +408,48 @@ public:
             cur = m;
         }
         best = std::min(cur, margin);
-        return {best, owner, feature, local};
+        return {best, owner, feature, local, why};
     }
-    double operator()(const Vec3& q) const { return probe(q).d; }
+    // probe(q).d without labels, features or curvature (identical value).
+    double distance(const Vec3& q) const {
+        struct Acc {
+            int part;
+            double d, r;
+        };
+        thread_local std::vector<Acc> acc;
+        acc.clear();
+        forCandidates(q, 0, [&](int si) {
+            const auto& s = segments[si];
+            double r, f, ring;
+            double d = segmentDistanceT<false>(s, q, r, f, ring);
+            int g = group[s.part];
+            for (auto& a : acc)
+                if (a.part == g) {
+                    double k = opt.innerBlend*std::min(a.r, r);
+                    double m = smin(a.d, d, k);
+                    if (d < a.d) a.r = r;
+                    a.d = m;
+                    return;
+                }
+            acc.push_back({g, d, r});
+        });
+        if (acc.empty()) return margin;
+        std::sort(acc.begin(), acc.end(), [](const Acc& a, const Acc& b) { return a.part < b.part; });
+        double cur = INFINITY, curR = 0;
+        for (auto& a : acc) {
+            if (cur == INFINITY) {
+                cur = a.d;
+                curR = a.r;
+                continue;
+            }
+            double k = opt.outerBlend*std::min(curR, a.r);
+            double m = opt.roundBlend ? roundUnion(cur, a.d, opt.roundScale*k) : smin(cur, a.d, k);
+            if (a.d < cur) curR = a.r;
+            cur = m;
+        }
+        return std::min(cur, margin);
+    }
+    double operator()(const Vec3& q) const { return distance(q); }
     Vec3 gradient(const Vec3& q, double h) const {
         Vec3 g;
         for (int k = 0; k < 3; ++k) {
@@ -376,11 +463,11 @@ public:
     // Unblended distance to one part only.
     double partDistance(int part, const Vec3& q) const {
         double best = INFINITY;
-        for (size_t i = 0; i < segments.size(); ++i)
-            if (segments[i].part == part) {
-                double r, f;
-                best = std::min(best, segmentDistance(segments[i], q, r, f));
-            }
+        if (part < 0 || part >= (int)byPart.size()) return best;
+        for (int i : byPart[part]) {
+            double r, f;
+            best = std::min(best, segmentDistance(segments[i], q, r, f));
+        }
         return best;
     }
     // Whether any segment's bounding sphere reaches within r of q (pruning large cells).
@@ -401,6 +488,34 @@ public:
             }
         return best;
     }
+    // Refinement feature of a flat section (major >= 2 minor) near q: the
+    // ellipse's own radius of curvature over the part of the rim a cell of
+    // half-diagonal `radius` can reach, capped by the half thickness there.
+    // The flat faces of wings, fins and feathers then contour at the scale of
+    // their thickness instead of their rim (opt-in: MORPH_FLAT=1).
+    double flatFeature(const Segment& s, const Vec3& q, double radius, double rim) const {
+        Vec3 w = sub(q, s.p0);
+        double along = dot(w, s.dir);
+        double t = along/s.length;
+        if (t < 0 || t > 1) return rim;  // domes keep their own scale
+        Vec3 u = add(scale(s.u0, 1 - t), s.u1, t);
+        u = add(u, s.dir, -dot(u, s.dir));
+        u = scale(u, 1/norm(u));
+        Vec3 v = cross(s.dir, u);
+        double a = s.r0[0] + (s.r1[0] - s.r0[0])*t, b = s.r0[1] + (s.r1[1] - s.r0[1])*t;
+        Vec3 r = add(w, s.dir, -t*s.length);
+        double x = dot(r, u), y = dot(r, v);
+        if (b > a) std::swap(a, b), std::swap(x, y);
+        if (!s.flat) return rim;
+        double X = std::min(a, std::fabs(x) + 1.25*radius + .1*b);
+        double c2 = X*X/(a*a), s2 = 1 - c2;
+        double rho = std::pow(a*a*s2 + b*b*c2, 1.5)/(a*b);
+        double half = b*std::sqrt(std::max(s2, 0.));
+        double bmin = std::min({s.r0[0], s.r0[1], s.r1[0], s.r1[1]});
+        half = std::min(half, bmin);
+        return std::max(rim, std::min(rho, half));
+    }
+    bool flatFeatures = std::getenv("MORPH_FLAT") && std::atof(std::getenv("MORPH_FLAT")) != 0;
     double margin = 0;
     bool debug = false;
     bool filletRefine = std::getenv("MORPH_FILLET") != nullptr;
@@ -461,9 +576,14 @@ private:
     // Approximate signed distance to an elliptic swept segment with domed ends.
     static double segmentDistance(const Segment& s, const Vec3& q, double& minor, double& feature) {
         double ring;
-        return segmentDistance(s, q, minor, feature, ring);
+        return segmentDistanceT<false>(s, q, minor, feature, ring);
     }
     static double segmentDistance(const Segment& s, const Vec3& q, double& minor, double& feature, double& ring) {
+        return segmentDistanceT<true>(s, q, minor, feature, ring);
+    }
+    // Ring = false skips the curvature terms (same distance and minor radius, bit for bit).
+    template <bool Ring>
+    static double segmentDistanceT(const Segment& s, const Vec3& q, double& minor, double& feature, double& ring) {
         Vec3 w = sub(q, s.p0);
         double along = dot(w, s.dir);
         double t = along/s.length;
@@ -487,7 +607,7 @@ private:
             if (s.cap1 == 0) zm = std::max(zm, dot(sub(w, scale(s.dir, s.length)), s.n1));
             double k0 = std::sqrt(x*x/(a*a) + y*y/(b*b)), k1 = std::sqrt(x*x/(a*a*a*a) + y*y/(b*b*b*b));
             double radial = k1 < 1e-300 ? -minor : k0*(k0 - 1)/k1;
-            ring = k1 < 1e-300 ? minor : std::pow(a*a*(y/b/k0)*(y/b/k0) + b*b*(x/a/k0)*(x/a/k0), 1.5)/(a*b);
+            if constexpr (Ring) ring = k1 < 1e-300 ? minor : std::pow(a*a*(y/b/k0)*(y/b/k0) + b*b*(x/a/k0)*(x/a/k0), 1.5)/(a*b);
             if (zm <= 0) return std::max(radial, zm);
             return radial > 0 ? std::sqrt(radial*radial + zm*zm) : zm;
         }
@@ -504,10 +624,12 @@ private:
             ring = minor;
             return -std::min(minor, z > 0 ? c : minor);
         }
-        double k2 = std::sqrt(x*x/(a*a) + y*y/(b*b));
-        double ct = k2 > 1e-12 ? x/a/k2 : 1, st = k2 > 1e-12 ? y/b/k2 : 0;
-        ring = std::pow(a*a*st*st + b*b*ct*ct, 1.5)/(a*b);
-        if (z > 0) ring = std::min(ring, c*c/major);
+        if constexpr (Ring) {
+            double k2 = std::sqrt(x*x/(a*a) + y*y/(b*b));
+            double ct = k2 > 1e-12 ? x/a/k2 : 1, st = k2 > 1e-12 ? y/b/k2 : 0;
+            ring = std::pow(a*a*st*st + b*b*ct*ct, 1.5)/(a*b);
+            if (z > 0) ring = std::min(ring, c*c/major);
+        }
         return k0*(k0 - 1)/k1;
     }
 
@@ -517,7 +639,14 @@ private:
     static std::uint64_t key(long x, long y, long z) {
         return ((std::uint64_t)(x & 0x1fffff) << 42) | ((std::uint64_t)(y & 0x1fffff) << 21) | (std::uint64_t)(z & 0x1fffff);
     }
+    std::vector<std::vector<int>> byPart;  // segments of each part
     void buildGrid() {
+        for (auto& s : segments)
+            s.flat = std::max(s.r0[0], s.r0[1]) >= 2*std::min(s.r0[0], s.r0[1]) &&
+                     std::max(s.r1[0], s.r1[1]) >= 2*std::min(s.r1[0], s.r1[1]);
+        byPart.assign(plan.parts.size(), {});
+        for (size_t i = 0; i < segments.size(); ++i)
+            if (segments[i].part >= 0 && segments[i].part < (int)byPart.size()) byPart[segments[i].part].push_back((int)i);
         double sum = 0;
         double extent = 0;
         for (auto& s : segments) sum += s.length + 2*std::max({s.r0[0], s.r0[1], s.r1[0], s.r1[1]});
