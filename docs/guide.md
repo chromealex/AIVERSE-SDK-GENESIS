@@ -102,7 +102,9 @@ Three ways, from quickest to richest:
 AIVERSE builds in a deterministic Fixed mode (`AIVERSE_NUMERIC_FLOAT=0`, lockstep multiplayer,
 replays) or a float mode (`=1`). GENESIS runs in both: within one mode the same request gives the
 same bytes on every machine, so a seed is a save game. The test suite runs every check in both modes.
-Do not mix replies from the two modes in one networked session.
+Do not mix replies from the two modes in one networked session. For multiplayer, `src/Sync.h` runs the living world in lockstep
+from player inputs alone ([multiplayer.md](multiplayer.md)); game-side code that must stay in step calls `dmath::`
+(`src/DetMath.h`) instead of `std::sin`, `std::exp` and friends.
 
 ## 6. Designer and agent tools
 

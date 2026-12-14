@@ -1,0 +1,268 @@
+// Multiplayer lockstep checks (src/Sync.h) on the demo planet's living world, headless, both
+// numeric modes: ticket and message wire format, three peers over a lossy-order network with
+// latency stay identical to a reference world fed the same inputs, a peer that drifts by one
+// millimetre is caught at the next digest exchange, and a fresh process catches up by replay.
+// Writes the reference world's digest trace (argv[1]) for the cross-platform comparison.
+#include "Sync.h"
+#include "DetMath.h"
+#include "Wild.h"
+#include "engine/platform/Plugins.h"
+#include <cmath>
+#include <cstdio>
+#include <deque>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+using namespace aiverse;
+using namespace aiverse::genesis;
+using namespace aiverse::genesis::scene;
+#define CHECK(test) do { if (!(test)) throw std::runtime_error(std::string("line ")+std::to_string(__LINE__)+": "+#test); } while(false)
+
+namespace {
+const char* kWorld=R"({"preset":"earth","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";
+
+std::string worldReply(const std::string& args) {
+    int calls=0;
+    plugins::Result result;
+    plugins::call("genesis","world",args,[&](const auto& r){ ++calls; result=r; });
+    plugins::pump();
+    plugins::pump();
+    CHECK(calls==1 && result.ok);
+    return result.data;
+}
+
+// What every peer builds from the ticket alone.
+struct Planet {
+    Spec spec;
+    std::vector<eco::Genome> lines;
+    explicit Planet(const sync::Ticket& t) : spec(readWorld(worldReply(t.world))) {
+        Herd h(spec,"sync-"+std::to_string(t.seed));
+        h.world().each<Creature>([&](Entity,Creature& c) { lines.push_back(c.genes); });
+    }
+    std::unique_ptr<living::World> build(const sync::Ticket& t) const {
+        return std::make_unique<living::World>(living::Config{},wildSpecies(spec,lines),wildGround(spec),t.seed);
+    }
+};
+
+std::uint64_t splitmix(std::uint64_t& s) {
+    std::uint64_t z=(s+=0x9e3779b97f4a7c15ULL);
+    z=(z^(z>>30))*0xbf58476d1ce4e5b9ULL; z=(z^(z>>27))*0x94d049bb133111ebULL; return z^(z>>31);
+}
+
+// A peer's game. Peer 0 walks to the nearest grazer, feeds it when close and strikes once;
+// peer 1 walks across the plain 1.3 m/s; peer 2 is a spectator camera.
+struct Script {
+    living::Player p;
+    std::uint32_t self=0;
+    int tick=0;
+    void start(const living::World& w,std::uint32_t peer) {
+        self=peer;
+        const float turn=peer*2.1f;
+        for (int r=peer*60;r<400+int(peer)*60;r+=4) for (int a=0;a<16;++a) {
+            const float x=r*dmath::cos(a*.39f+turn), z=r*dmath::sin(a*.39f+turn);
+            if (w.height(x,z)>w.sea()+1) { p.x=x; p.z=z; p.y=w.height(x,z); return; }
+        }
+    }
+    sync::Input next(const living::World& w) {
+        sync::Input in;
+        ++tick;
+        if (self==2) { p.active=false; p.vx=p.vz=0; return sync::Input::of(p); }
+        if (self==1) {
+            p.vx=1.3f; p.vz=.4f;
+            p.x+=p.vx*living::World::kDt; p.z+=p.vz*living::World::kDt; p.y=w.height(p.x,p.z);
+            return sync::Input::of(p);
+        }
+        float best=1e9f, tx=p.x, tz=p.z;
+        for (auto& a:w.agents()) {
+            if (w.species()[a.species].niche!=bodyplan::Niche::grazer) continue;
+            const float d=dmath::hypot(a.x-p.x,a.z-p.z);
+            if (d<best) { best=d; tx=a.x; tz=a.z; }
+        }
+        const float speed=best<6 ? .4f : 1.3f;
+        const float dx=tx-p.x, dz=tz-p.z, d=dmath::hypot(dx,dz);
+        if (d>1.5f) { p.vx=dx/d*speed; p.vz=dz/d*speed; } else p.vx=p.vz=0;
+        p.x+=p.vx*living::World::kDt; p.z+=p.vz*living::World::kDt;
+        p.y=w.height(p.x,p.z);
+        p.crouch=best<10;
+        in=sync::Input::of(p);
+        if (best<3.5f && tick%20==0) in.commands.push_back({living::CommandKind::feed,living::Order::follow,3500,0});
+        if (tick==1500) in.commands.push_back({living::CommandKind::strike,living::Order::follow,4000,0});
+        if (tick==1700) in.commands.push_back({living::CommandKind::order,living::Order::stay,2500,0});
+        return in;
+    }
+};
+
+// One peer: its own copy of the world, a lockstep scheduler and (peer 0) the player's script.
+struct Peer {
+    std::unique_ptr<living::World> world;
+    sync::Lockstep lock;
+    Script script;
+    float driftMm=0; std::int64_t driftFrom=-1;   // test hook: a peer whose input decoding drifts
+    Peer(std::unique_ptr<living::World> w,std::uint32_t peers,std::uint32_t self) : world(std::move(w)), lock(peers,self) {
+        script.start(*world,self);
+    }
+    struct Sim {
+        Peer& peer;
+        sync::LivingSim inner;
+        void apply(std::uint32_t p,const sync::Input& in) {
+            auto copy=in;
+            if (peer.driftFrom>=0 && peer.world->tick()>=peer.driftFrom) copy.xMm+=std::int32_t(peer.driftMm);
+            inner.apply(p,copy);
+        }
+        void step() { inner.step(); }
+        std::uint64_t digest() const { return inner.digest(); }
+    };
+    sync::Input input() { return script.next(*world); }
+};
+
+// Messages in flight: delivered after a seeded latency of 0..5 frames, so they reorder.
+struct Network {
+    struct Packet { int at; std::uint32_t to; sync::Bytes bytes; };
+    std::deque<Packet> flight;
+    std::uint64_t rng=99;
+    std::size_t sent=0, bytes=0;
+    void broadcast(std::uint32_t from,std::uint32_t peers,const sync::Bytes& b,int now) {
+        for (std::uint32_t to=0;to<peers;++to) if (to!=from) {
+            flight.push_back({now+int(splitmix(rng)%6),to,b});
+            ++sent; bytes+=b.size();
+            if (splitmix(rng)%10==0) flight.push_back({now+int(splitmix(rng)%8),to,b});   // duplicate
+        }
+    }
+    template<class F> void deliver(int now,F&& f) {
+        for (std::size_t i=0;i<flight.size();) {
+            if (flight[i].at<=now) { f(flight[i].to,flight[i].bytes); flight.erase(flight.begin()+std::ptrdiff_t(i)); }
+            else ++i;
+        }
+    }
+};
+
+void wire(const sync::Ticket& t) {
+    const auto back=sync::Ticket::decode(t.encode());
+    CHECK(back && back->encode()==t.encode() && back->digest()==t.digest());
+    auto cut=t.encode(); cut.pop_back();
+    CHECK(!sync::Ticket::decode(cut));
+    CHECK(sync::accept(t,t.version,t.numeric).empty());
+    CHECK(!sync::accept(t,"0.0.0",t.numeric).empty());
+    CHECK(!sync::accept(t,t.version,1-t.numeric).empty());
+    sync::Message m; m.peer=2; m.tick=1234;
+    m.input.xMm=-15; m.input.vzMm=1400; m.input.crouch=true;
+    m.input.commands.push_back({living::CommandKind::pack,living::Order::guard,2500,-12000});
+    const auto b=sync::encode(m);
+    const auto d=sync::decode(b);
+    CHECK(d && d->peer==2 && d->tick==1234 && d->input==m.input);
+    for (std::size_t n=0;n<b.size();++n) CHECK(!sync::decode(sync::Bytes(b.begin(),b.begin()+std::ptrdiff_t(n))));
+    auto bad=b; bad[0]=7;
+    CHECK(!sync::decode(bad));
+    // Quantisation: a float position becomes the same millimetres on every peer.
+    living::Player p; p.x=12.3456f; p.z=-0.0004f; p.vx=1.25f;
+    const auto q=sync::Input::of(p);
+    CHECK(q.xMm==12346 && q.zMm==0 && q.vxMm==1250);
+    std::printf("  wire: ticket %zu bytes, input message %zu bytes\n",t.encode().size(),b.size());
+}
+
+struct Run { std::vector<std::uint64_t> digests; std::optional<sync::Desync> desync[3]; std::size_t bytes=0; int frames=0; };
+
+// Three peers for `ticks` ticks; optionally peer 2 drifts by 1 mm from tick `driftFrom`.
+Run session(const Planet& planet,const sync::Ticket& t,int ticks,std::int64_t driftFrom,
+            living::World* reference,std::vector<std::map<std::uint32_t,sync::Input>>* log) {
+    std::vector<std::unique_ptr<Peer>> peers;
+    for (std::uint32_t i=0;i<t.peers;++i) peers.push_back(std::make_unique<Peer>(planet.build(t),t.peers,i));
+    if (driftFrom>=0) { peers[2]->driftMm=1; peers[2]->driftFrom=driftFrom; }
+    Network net;
+    Run run;
+    int frame=0;
+    while (true) {
+        bool done=true;
+        for (auto& p:peers) done=done && p->lock.tick()>=ticks;
+        if (done) break;
+        CHECK(frame<ticks*4);
+        net.deliver(frame,[&](std::uint32_t to,const sync::Bytes& b) { CHECK(peers[to]->lock.receive(b)); });
+        for (std::uint32_t i=0;i<t.peers;++i) {
+            auto& p=*peers[i];
+            if (p.lock.tick()>=ticks) continue;
+            Peer::Sim sim{p,{*p.world}};
+            const auto digest=p.lock.advance(sim);
+            if (!digest) continue;                       // waiting for a peer's input
+            if (!digest->empty()) net.broadcast(i,t.peers,*digest,frame);
+            net.broadcast(i,t.peers,p.lock.submit(p.input()),frame);
+        }
+        ++frame;
+    }
+    // Let the last digests arrive.
+    for (int k=0;k<10;++k,++frame) net.deliver(frame,[&](std::uint32_t to,const sync::Bytes& b) { peers[to]->lock.receive(b); });
+    for (int i=0;i<3;++i) run.desync[i]=peers[i]->lock.desync();
+    run.bytes=net.bytes; run.frames=frame;
+    for (auto& p:peers) run.digests.push_back(p->world->digest());
+    if (reference) {
+        // The reference world takes peer 0's stepped inputs directly, no network.
+        sync::LivingSim sim{*reference};
+        sync::Lockstep::replay(sim,peers[0]->lock.log());
+        if (log) *log=peers[0]->lock.log();
+    }
+    return run;
+}
+} // namespace
+
+int main(int argc,char** argv) {
+    try {
+        sync::Ticket t;
+        t.version="sync-check"; t.numeric=AIVERSE_NUMERIC_FLOAT; t.world=kWorld; t.seed=17; t.peers=3;
+        wire(t);
+        const Planet planet(*sync::Ticket::decode(t.encode()));   // a joiner builds from bytes alone
+        const int ticks=1800;
+        auto reference=planet.build(t);
+        std::vector<std::map<std::uint32_t,sync::Input>> log;
+        const auto ok=session(planet,t,ticks,-1,reference.get(),&log);
+        CHECK(ok.digests[0]==ok.digests[1] && ok.digests[1]==ok.digests[2]);
+        CHECK(ok.digests[0]==reference->digest());
+        for (int i=0;i<3;++i) CHECK(!ok.desync[i]);
+        const auto st=reference->stats();
+        std::printf("  3 peers, %d ticks in %d frames, %zu bytes sent (%.0f B/s per peer), digest %016llx\n",
+            ticks,ok.frames,ok.bytes,double(ok.bytes)/3/(ticks*living::World::kDt),(unsigned long long)ok.digests[0]);
+        std::printf("  world: %lld animals, %lld agents, %lld tamed, %lld kills\n",(long long)st.animals,(long long)st.agents,
+            (long long)st.tamed,(long long)st.kills);
+        CHECK(st.agents>0 && st.animals>100);
+        int fed=0, fled=0, rest=0;
+        for (auto& e:reference->takeEvents()) (e.kind==living::EventKind::fed ? fed : e.kind==living::EventKind::fled ? fled : rest)++;
+        std::printf("  events: %d fed, %d fled, %d other\n",fed,fled,rest);
+        CHECK(fled+rest>0);   // animals reacted to the players
+        CHECK(reference->players()==3 && !reference->player(2).active);
+        CHECK(dmath::hypot(reference->player(1).x-reference->player(0).x,reference->player(1).z-reference->player(0).z)>50);
+        // The session actually did something: the player moved and fed or struck animals.
+        CHECK(reference->player().x!=0 || reference->player().z!=0);
+        // A fresh process catches up from the input log alone.
+        auto late=planet.build(t);
+        sync::LivingSim lateSim{*late};
+        sync::Lockstep::replay(lateSim,log);
+        CHECK(late->digest()==reference->digest() && late->tick()==ticks);
+        // A different seed is a different world.
+        auto other=sync::Ticket::decode(t.encode()); other->seed=18;
+        auto o=planet.build(*other);
+        CHECK(o->digest()!=planet.build(t)->digest());
+        // A peer that drifts by one millimetre from tick 700 is caught at the next exchange (705).
+        const auto bad=session(planet,t,900,700,nullptr,nullptr);
+        CHECK(bad.desync[0] && bad.desync[1] && bad.desync[2]);
+        CHECK(bad.desync[0]->tick==705 && bad.desync[0]->peer==2);
+        CHECK(bad.desync[2]->tick==705);
+        std::printf("  drift of 1 mm at tick 700 detected at tick %lld by every peer\n",(long long)bad.desync[0]->tick);
+        // Digest trace of the reference session for the cross-platform comparison.
+        if (argc>1) {
+            auto w=planet.build(t);
+            sync::LivingSim sim{*w};
+            std::ofstream out(argv[1]);
+            for (std::size_t k=0;k<log.size();++k) {
+                for (const auto& [p,in]:log[k]) sim.apply(p,in);
+                sim.step();
+                if ((k+1)%30==0) { char line[64]; std::snprintf(line,sizeof line,"%zu %016llx\n",k+1,(unsigned long long)w->digest()); out<<line; }
+            }
+        }
+        std::cout<<"sync ok\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr<<"sync: "<<e.what()<<"\n";
+        return 1;
+    }
+}

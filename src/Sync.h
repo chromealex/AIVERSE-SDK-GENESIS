@@ -1,0 +1,330 @@
+#pragma once
+// GENESIS multiplayer sync: deterministic lockstep over any transport.
+//
+// A GENESIS world is a pure function of (build, numeric mode, world arguments, seed) and the
+// inputs applied to it tick by tick. So peers never send animals: they agree on a Ticket once,
+// then exchange only their players' inputs, and every peer steps an identical copy of the world.
+// This header is the protocol and the scheduler; the game owns the sockets.
+//
+//   Ticket     what makes two worlds the same: protocol, GENESIS version, numeric mode, the
+//              `world` method arguments (planet and creatures) and the world seed. A joiner
+//              checks the host's ticket against its own build (accept()) before it builds.
+//   Input      one peer's input for one tick: player position and velocity quantised to
+//              millimetres (so floats computed on different machines become equal integers),
+//              stance flags and commands (feed, strike, scare, order).
+//   Lockstep   the scheduler. submit() schedules the local input `delay` ticks ahead and
+//              returns the message to broadcast; receive() takes peers' messages in any order
+//              and any number of times; advance() steps the world once all peers' inputs for
+//              the next tick are in, in peer order. Every `hashEvery` ticks it emits the world
+//              digest; a peer's digest that differs from ours is a desync, reported with the
+//              first diverging tick. The input log replays the world for a late joiner.
+//   Sim        what Lockstep drives: apply(peer, Input), step(), digest(). LivingSim adapts
+//              living::World (Living.h): every peer is one player of the world (a spectator
+//              sends active=false). Feed, strike and scare act near the peer's own player;
+//              companions, breeding, riding and packs are peer 0's (Living.h keeps one owner).
+//
+// Wire format: little-endian integers, one byte message type, no padding; see encode().
+//
+// Model limitations, explicit on purpose:
+// - Lockstep, not rollback: a tick waits for the slowest peer's input; the input delay hides
+//   latency up to delay*33 ms. No prediction, no rollback, no snapshots (late join replays).
+// - Same results need the same build: protocol and version are in the ticket. Cross-platform
+//   equality is checked in CI (tests/platform_checksums.py), not proven.
+// - No authentication or cheating checks: any peer can send any input for its own slot.
+#include "Living.h"
+#include <cstdint>
+#include <cstring>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace aiverse::genesis::sync {
+
+inline constexpr std::uint32_t kProtocol=1;
+using Bytes=std::vector<std::uint8_t>;
+
+namespace detail {
+struct Writer {
+    Bytes out;
+    void u8(std::uint8_t v) { out.push_back(v); }
+    void u32(std::uint32_t v) { for (int i=0;i<4;++i) out.push_back(std::uint8_t(v>>(8*i))); }
+    void u64(std::uint64_t v) { for (int i=0;i<8;++i) out.push_back(std::uint8_t(v>>(8*i))); }
+    void i32(std::int32_t v) { u32(std::uint32_t(v)); }
+    void str(const std::string& s) { u32(std::uint32_t(s.size())); out.insert(out.end(),s.begin(),s.end()); }
+};
+struct Reader {
+    const Bytes& in;
+    std::size_t at=0;
+    bool ok=true;
+    bool need(std::size_t n) { if (at+n>in.size()) ok=false; return ok; }
+    std::uint8_t u8() { if (!need(1)) return 0; return in[at++]; }
+    std::uint32_t u32() { if (!need(4)) return 0; std::uint32_t v=0; for (int i=0;i<4;++i) v|=std::uint32_t(in[at++])<<(8*i); return v; }
+    std::uint64_t u64() { if (!need(8)) return 0; std::uint64_t v=0; for (int i=0;i<8;++i) v|=std::uint64_t(in[at++])<<(8*i); return v; }
+    std::int32_t i32() { return std::int32_t(u32()); }
+    std::string str() { const auto n=u32(); if (!need(n)) return {}; std::string s(in.begin()+std::ptrdiff_t(at),in.begin()+std::ptrdiff_t(at+n)); at+=n; return s; }
+};
+inline std::uint64_t fnv(const Bytes& b) {
+    std::uint64_t h=1469598103934665603ULL;
+    for (auto c:b) { h^=c; h*=1099511628211ULL; }
+    return h;
+}
+inline std::int32_t mm(float m) { return std::int32_t(std::lround(double(m)*1000.0)); }
+} // namespace detail
+
+// ---------------------------------------------------------------- ticket
+
+struct Ticket {
+    std::uint32_t protocol=kProtocol;
+    std::string version;        // GENESIS version (plugin.json) of the host
+    std::uint32_t numeric=0;    // AIVERSE_NUMERIC_FLOAT of the host build: 0 Fixed, 1 float
+    std::string world;          // arguments of the `world` method (JSON), byte for byte
+    std::uint64_t seed=1;       // living world seed
+    std::uint32_t peers=2;      // player slots
+
+    Bytes encode() const {
+        detail::Writer w;
+        w.u32(protocol); w.str(version); w.u32(numeric); w.str(world); w.u64(seed); w.u32(peers);
+        return w.out;
+    }
+    static std::optional<Ticket> decode(const Bytes& b) {
+        detail::Reader r{b};
+        Ticket t;
+        t.protocol=r.u32(); t.version=r.str(); t.numeric=r.u32(); t.world=r.str(); t.seed=r.u64(); t.peers=r.u32();
+        if (!r.ok || r.at!=b.size()) return std::nullopt;
+        return t;
+    }
+    std::uint64_t digest() const { return detail::fnv(encode()); }
+};
+
+// Why a joiner cannot reproduce the host's world, or empty when it can.
+inline std::string accept(const Ticket& host,const std::string& version,std::uint32_t numeric) {
+    if (host.protocol!=kProtocol) return "protocol "+std::to_string(host.protocol)+" != "+std::to_string(kProtocol);
+    if (host.version!=version) return "GENESIS version "+host.version+" != "+version;
+    if (host.numeric!=numeric) return "numeric mode "+std::to_string(host.numeric)+" != "+std::to_string(numeric);
+    if (host.peers<1 || host.peers>64) return "peer count "+std::to_string(host.peers);
+    return {};
+}
+
+// ---------------------------------------------------------------- input
+
+struct Command {
+    living::CommandKind kind=living::CommandKind::feed;
+    living::Order order=living::Order::follow;
+    std::int32_t reachMm=2500;
+    std::int32_t massG=0;     // pack: load put on (negative: taken off)
+};
+
+struct Input {
+    std::int32_t xMm=0, yMm=0, zMm=0, vxMm=0, vzMm=0;   // position mm, velocity mm/s
+    std::int32_t health=1000;
+    bool crouch=false, active=true;
+    std::vector<Command> commands;
+
+    static Input of(const living::Player& p) {
+        Input in;
+        in.xMm=detail::mm(p.x); in.yMm=detail::mm(p.y); in.zMm=detail::mm(p.z);
+        in.vxMm=detail::mm(p.vx); in.vzMm=detail::mm(p.vz);
+        in.health=std::int32_t(std::lround(p.health));
+        in.crouch=p.crouch; in.active=p.active;
+        return in;
+    }
+    living::Player player() const {
+        living::Player p;
+        p.x=float(xMm)*.001f; p.y=float(yMm)*.001f; p.z=float(zMm)*.001f;
+        p.vx=float(vxMm)*.001f; p.vz=float(vzMm)*.001f;
+        p.health=float(health); p.crouch=crouch; p.active=active;
+        return p;
+    }
+    void write(detail::Writer& w) const {
+        w.i32(xMm); w.i32(yMm); w.i32(zMm); w.i32(vxMm); w.i32(vzMm); w.i32(health);
+        w.u8(std::uint8_t(crouch)|std::uint8_t(active)<<1);
+        w.u8(std::uint8_t(commands.size()));
+        for (const auto& c:commands) { w.u8(std::uint8_t(c.kind)); w.u8(std::uint8_t(c.order)); w.i32(c.reachMm); w.i32(c.massG); }
+    }
+    static Input read(detail::Reader& r) {
+        Input in;
+        in.xMm=r.i32(); in.yMm=r.i32(); in.zMm=r.i32(); in.vxMm=r.i32(); in.vzMm=r.i32(); in.health=r.i32();
+        const auto f=r.u8(); in.crouch=f&1; in.active=(f>>1)&1;
+        const int n=r.u8();
+        for (int i=0;i<n && r.ok;++i) {
+            Command c;
+            c.kind=living::CommandKind(r.u8()); c.order=living::Order(r.u8()); c.reachMm=r.i32(); c.massG=r.i32();
+            if (int(c.kind)>int(living::CommandKind::pack) || int(c.order)>2) r.ok=false;
+            in.commands.push_back(c);
+        }
+        return in;
+    }
+    bool operator==(const Input& o) const {
+        detail::Writer a, b; write(a); o.write(b); return a.out==b.out;
+    }
+};
+
+// ---------------------------------------------------------------- messages
+
+enum class Kind : std::uint8_t { input=1, digest=2 };
+
+struct Message {
+    Kind kind=Kind::input;
+    std::uint32_t peer=0;
+    std::int64_t tick=0;
+    Input input;              // Kind::input: the peer's input for `tick`
+    std::uint64_t digest=0;   // Kind::digest: world digest after `tick` steps
+};
+
+inline Bytes encode(const Message& m) {
+    detail::Writer w;
+    w.u8(std::uint8_t(m.kind)); w.u32(m.peer); w.u64(std::uint64_t(m.tick));
+    if (m.kind==Kind::input) m.input.write(w); else w.u64(m.digest);
+    return w.out;
+}
+inline std::optional<Message> decode(const Bytes& b) {
+    detail::Reader r{b};
+    Message m;
+    const auto k=r.u8();
+    if (k!=1 && k!=2) return std::nullopt;
+    m.kind=Kind(k); m.peer=r.u32(); m.tick=std::int64_t(r.u64());
+    if (m.kind==Kind::input) m.input=Input::read(r); else m.digest=r.u64();
+    if (!r.ok || r.at!=b.size() || m.tick<0) return std::nullopt;
+    return m;
+}
+
+// ---------------------------------------------------------------- simulation adapters
+
+// living::World under lockstep: peer i is player i of the world.
+struct LivingSim {
+    living::World& world;
+    void apply(std::uint32_t peer,const Input& in) {
+        if (int(peer)>=world.players()) world.setPlayers(int(peer)+1);
+        auto p=world.player(int(peer));   // keeps what the input does not carry (rider mass, legs)
+        const auto q=in.player();
+        p.x=q.x; p.y=q.y; p.z=q.z; p.vx=q.vx; p.vz=q.vz; p.health=q.health; p.crouch=q.crouch; p.active=q.active;
+        world.setPlayer(int(peer),p);
+        for (const auto& c:in.commands) {
+            living::Command lc;
+            lc.kind=c.kind; lc.order=c.order; lc.reachM=float(c.reachMm)*.001f; lc.massKg=float(c.massG)*.001f; lc.player=int(peer);
+            world.command(lc);
+        }
+    }
+    void step() { world.step(); }
+    std::uint64_t digest() const { return world.digest(); }
+};
+
+// ---------------------------------------------------------------- lockstep
+
+struct Desync {
+    std::int64_t tick=0;          // first tick whose digests differ
+    std::uint32_t peer=0;         // the peer that disagrees with us
+    std::uint64_t ours=0, theirs=0;
+};
+
+class Lockstep {
+public:
+    // peers: slots in the session, self: our slot, delay: input delay in ticks (>=1),
+    // hashEvery: digest exchange period in ticks.
+    Lockstep(std::uint32_t peers,std::uint32_t self,int delay=3,int hashEvery=15)
+        : peers_(peers), self_(self), delay_(std::max(delay,1)), hashEvery_(std::max(hashEvery,1)) {
+        // The first `delay` ticks have no input from anybody: everyone starts idle.
+        for (std::int64_t t=0;t<delay_;++t) for (std::uint32_t p=0;p<peers_;++p) inputs_[t][p]=Input{};
+        next_=delay_;
+    }
+
+    std::int64_t tick() const { return tick_; }
+    std::uint32_t self() const { return self_; }
+    int delay() const { return delay_; }
+
+    // Our input for the next free tick (now + delay); returns the message to send to all peers.
+    Bytes submit(Input in) {
+        const std::int64_t t=next_++;
+        Message m; m.kind=Kind::input; m.peer=self_; m.tick=t; m.input=std::move(in);
+        inputs_[t][self_]=m.input;
+        return encode(m);
+    }
+    // A peer's message, in any order, possibly repeated. False: malformed or a peer that
+    // contradicts itself (two different inputs for one tick).
+    bool receive(const Bytes& b) {
+        const auto m=decode(b);
+        if (!m || m->peer>=peers_) return false;
+        if (m->kind==Kind::input) {
+            if (m->tick<tick_) {   // already stepped: only a repeat of what we used is fine
+                const auto& used=log_[std::size_t(m->tick)];
+                const auto it=used.find(m->peer);
+                return it!=used.end() && it->second==m->input;
+            }
+            auto& slot=inputs_[m->tick];
+            const auto it=slot.find(m->peer);
+            if (it!=slot.end()) return it->second==m->input;
+            slot.emplace(m->peer,m->input);
+        } else {
+            remote_[m->tick][m->peer]=m->digest;
+            check(m->tick);
+        }
+        return true;
+    }
+
+    // All peers' inputs for the next tick have arrived.
+    bool ready() const {
+        const auto it=inputs_.find(tick_);
+        return it!=inputs_.end() && it->second.size()==peers_;
+    }
+
+    // Step the simulation one tick if ready(). Returns the digest message to broadcast on
+    // hash ticks (empty otherwise or when not ready).
+    template<class Sim> std::optional<Bytes> advance(Sim& sim) {
+        if (!ready()) return std::nullopt;
+        auto node=inputs_.extract(tick_);
+        for (const auto& [p,in]:node.mapped()) sim.apply(p,in);
+        log_.push_back(std::move(node.mapped()));
+        sim.step();
+        ++tick_;
+        if (tick_%hashEvery_!=0) return Bytes{};
+        const auto d=sim.digest();
+        local_[tick_]=d;
+        check(tick_);
+        Message m; m.kind=Kind::digest; m.peer=self_; m.tick=tick_; m.digest=d;
+        return encode(m);
+    }
+
+    const std::optional<Desync>& desync() const { return desync_; }
+    // Inputs of every stepped tick, peer by peer: a late joiner replays them (replay()).
+    const std::vector<std::map<std::uint32_t,Input>>& log() const { return log_; }
+
+    // Catch a fresh simulation up to the session by replaying a log from tick 0.
+    template<class Sim> static void replay(Sim& sim,const std::vector<std::map<std::uint32_t,Input>>& log) {
+        for (const auto& tick:log) { for (const auto& [p,in]:tick) sim.apply(p,in); sim.step(); }
+    }
+
+    // A late joiner: take over a log (replay() it first), then continue in lockstep.
+    void resume(const std::vector<std::map<std::uint32_t,Input>>& log,
+                const std::map<std::int64_t,std::map<std::uint32_t,Input>>& pending) {
+        log_=log; tick_=std::int64_t(log.size());
+        inputs_.clear();
+        for (const auto& [t,slot]:pending) if (t>=tick_) inputs_[t]=slot;
+        next_=tick_;
+        for (const auto& [t,slot]:inputs_) if (slot.count(self_)) next_=std::max(next_,t+1);
+    }
+    // Inputs received but not stepped yet (what a joiner also needs besides the log).
+    const std::map<std::int64_t,std::map<std::uint32_t,Input>>& pending() const { return inputs_; }
+
+private:
+    void check(std::int64_t t) {
+        if (desync_ && desync_->tick<=t) return;
+        const auto l=local_.find(t);
+        const auto r=remote_.find(t);
+        if (l==local_.end() || r==remote_.end()) return;
+        for (const auto& [p,d]:r->second)
+            if (d!=l->second) { desync_=Desync{t,p,l->second,d}; return; }
+        if (r->second.size()+1>=peers_) { local_.erase(l); remote_.erase(r); }   // everyone agreed
+    }
+
+    std::uint32_t peers_, self_;
+    int delay_, hashEvery_;
+    std::int64_t tick_=0, next_=0;
+    std::map<std::int64_t,std::map<std::uint32_t,Input>> inputs_;
+    std::map<std::int64_t,std::uint64_t> local_;
+    std::map<std::int64_t,std::map<std::uint32_t,std::uint64_t>> remote_;
+    std::vector<std::map<std::uint32_t,Input>> log_;
+    std::optional<Desync> desync_;
+};
+
+} // namespace aiverse::genesis::sync

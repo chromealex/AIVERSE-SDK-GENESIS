@@ -83,7 +83,10 @@ Labels:
 - CI: [ci.yml](../.github/workflows/ci.yml) runs Linux with both modes. [platforms.yml](../.github/workflows/platforms.yml)
   runs Linux GCC, macOS AppleClang and Windows MSVC, and checks that the deterministic outputs are byte-identical across
   operating systems, because multiplayer peers on different OSes replay the same world.
-- Lockstep multiplayer is in progress and will get its own page when it lands.
+- Lockstep multiplayer: `src/Sync.h` keeps every peer's living world in step by exchanging only player inputs per
+  tick, never animals; the transport stays with the game ([multiplayer.md](multiplayer.md) *RU*).
+- Rule for new living-world code: call `dmath::` from `src/DetMath.h` for trigonometry, `exp` and `hypot`, not `std::`.
+  libm differs between operating systems, and one differing bit desyncs a multiplayer session.
 
 ## Research archive (legacy methods)
 
