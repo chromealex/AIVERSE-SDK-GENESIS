@@ -3,15 +3,18 @@
 //   genesis_scene [request-json]        default: earth with a producer, a grazer and a predator species
 //
 // Controls: drag / arrows orbit, wheel / +- zoom, 1..6 preset (earth, superEarth, ocean, redStar, locked,
-// alteredAir), N new herd seed, G / H gravity -/+ 200 milliG. Idle for 3 s: the camera orbits slowly.
+// alteredAir), N new herd seed, G / H gravity -/+ 200 milliG, F camera on the next niche (herd, hunters,
+// flyers, swimmers, crawlers). Idle for 3 s: the camera orbits slowly.
 // Env: GENESIS_SCENE_WARMUP=N ticks before the first frame (default 900 = 30 s), GENESIS_SCENE_DISTANCE=metres camera,
 //      GENESIS_SCENE_GLB=<file.glb> draws that static model (its own legs, no gait) instead of the primitive deer.
 //      GENESIS_SCENE_RECORD=<dir> writes frames <dir>/f00000.ppm... at fixed 1/30 s steps, then quits after
 //      GENESIS_SCENE_RECORD_FRAMES (default 300 = 10 s); run.sh --video turns them into an MP4 with ffmpeg.
+//      GENESIS_SCENE_FOCUS=herd|hunters|flyers|swimmers|crawlers: the niche the camera follows first.
 //
 // Limitations: everything model-side is listed in Herd.h. Here: bodies are primitives (Body.h), legs
 // swing rigidly from the hip, the sea is a flat translucent plane, the terrain is a static 1 m grid.
 #include "Body.h"
+#include "Critters.h"
 #include "Herd.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
@@ -36,6 +39,9 @@ namespace pj = aiverse::plugins::json;
 
 namespace {
 const char* const kPresets[6]={"earth","superEarth","ocean","redStar","locked","alteredAir"};
+const char* const kFocus[5]={"herd","hunters","flyers","swimmers","crawlers"};
+namespace bp=aiverse::genesis::bodyplan;
+namespace behavior=aiverse::genesis::behavior;
 
 float3 mix(float3 a,float3 b,float t) { return a+(b-a)*std::clamp(t,0.f,1.f); }
 uint32_t rgb(float3 c) { return render::rgbaf({c.x,c.y,c.z,1}); }
@@ -281,6 +287,8 @@ struct App {
     render::Mesh terrain, sea, tree;
     std::vector<render::Mesh> plants;   // one mesh per viable layer of the planet's plant plans
     CreatureMeshes deer, hunter;
+    CritterMeshes flyer, swimmer, crawler;   // the planet's other plans (Critters.h)
+    int focus=0;                              // kFocus: what the camera follows
     std::unique_ptr<render::Model> glb;
     float glbScale=1, glbYaw=0;   // the external model carries its own legs; it is drawn static
     render::Camera cam;
@@ -311,6 +319,7 @@ struct App {
         try { spec=readWorld(data); }
         catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
         release(*dev,terrain); release(*dev,sea); release(*dev,tree); releasePlants(); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
+        releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler);
         herd=std::make_unique<Herd>(spec,"genesis-scene-"+std::to_string(seed));
         gravity=spec.gravityMilliG;
         terrain=terrainMesh(*dev,*herd);
@@ -323,6 +332,15 @@ struct App {
                 (long long)p.coverPermille);
         deer=buildPrimitiveDeer(*dev,spec.anatomy);
         if (spec.predator) hunter=buildPrimitiveDeer(*dev,spec.predatorAnatomy);
+        flyer=buildCritter(*dev,spec.plan(bp::Niche::flyer));
+        swimmer=buildCritter(*dev,spec.plan(bp::Niche::swimmer));
+        crawler=buildCritter(*dev,spec.plan(bp::Niche::crawler));
+        for (auto n:bp::niches) {
+            const auto& b=herd->behavior(n);
+            std::printf("behavior %-8s %-6s count=%lld cruise=%.2fm/s sprint=%.2fm/s sense=%.1fm activity=%lld\n",bp::name(n),
+                behavior::name(b.tactic),(long long)(n==bp::Niche::grazer ? herdCapacity(spec) : n==bp::Niche::predator ? hunters() : herd->count(n)),
+                double(b.cruiseMmS)*.001,double(b.sprintMmS)*.001,double(b.senseMm)*.001,(long long)b.activityPermille);
+        }
         // Walk cycles under this planet's gravity; the herd advances Pose.phase by the solved stride.
         const double g=double(spec.gravityMilliG)/1000.;
         solveGait(deer,g);
@@ -347,7 +365,9 @@ struct App {
         nextReport=(herd->stats().ticks/150+1)*150;
         report();
         light(spec);
-        // Start the camera on the herd.
+        // Start the camera on the herd (or GENESIS_SCENE_FOCUS), framed for that body size.
+        if (!members(focus)) focus=0;
+        aim(focus);
         follow=centroid();
         cam.target=follow;
     }
@@ -396,22 +416,59 @@ struct App {
 
     // Centre of the larger grazing group (the two patches lie ~45 m apart, their mean is empty land).
     // Centre of the densest group: the individual with most neighbours within 12 m, averaged with them.
-    float3 centroid() {
+    std::vector<float3> positions(int f) {
         std::vector<float3> at;
-        herd->world().each<Creature,Motion>([&](Entity,Creature&,Motion& m) { at.push_back({m.x,m.y,m.z}); });
+        if (f==0) herd->world().each<Creature,Motion>([&](Entity,Creature&,Motion& m) { at.push_back({m.x,m.y,m.z}); });
+        else if (f==1) herd->world().each<Hunter,Motion>([&](Entity,Hunter&,Motion& m) { at.push_back({m.x,m.y,m.z}); });
+        else {
+            const bp::Niche n=f==2 ? bp::Niche::flyer : f==3 ? bp::Niche::swimmer : bp::Niche::crawler;
+            // Flyers: the ones in the air (perched ones would pull the camera into the meadow).
+            herd->world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
+                if (c.niche==n && (n!=bp::Niche::flyer || c.mode==Mode::cruise)) at.push_back({m.x,m.y,m.z});
+            });
+        }
+        return at;
+    }
+    I hunters() { I n=0; herd->world().each<Hunter>([&](Entity,Hunter&) { ++n; }); return n; }
+    std::size_t members(int f) { return herd ? positions(f).size() : 0; }
+
+    // Camera distance for the body size of the followed niche (a beetle needs a close-up).
+    void aim(int f) {
+        const auto& s=herd->spec();
+        const float L=f==0 ? float(s.anatomy.trunkMm)*.001f : f==1 ? float(s.predatorAnatomy.trunkMm)*.001f
+            : float(s.plan(f==2 ? bp::Niche::flyer : f==3 ? bp::Niche::swimmer : bp::Niche::crawler).lengthMm)*.001f;
+        cam.minDistance=std::clamp(L*3.f,.04f,4.f);
+        cam.distance=f<2 ? float(envInt("GENESIS_SCENE_DISTANCE",26)) : f==2 ? 12.f : std::max(L*14.f,cam.minDistance);
+        cam.zNear=std::clamp(cam.distance*.02f,.002f,.5f);
+        cam.pitch=f==2 ? .3f : f==3 ? .9f : f==4 ? .6f : .5f;   // flyers: level with the flock, above the canopy
+        std::printf("focus=%s members=%zu distance=%.2fm\n",kFocus[f],members(f),cam.distance);
+    }
+
+    float3 centroid() {
+        std::vector<float3> at=positions(focus);
         if (at.empty()) {
             const auto a=herd->patches()[0];
             return {a.first,herd->heightAt(a.first,a.second),a.second};
         }
+        // Crawlers: always the same one (their groups are metres apart, a centroid sits between them).
+        // ECS iteration order changes with births and deaths, so pick it by index.
+        if (focus==4) {
+            float3 one=at.front();
+            herd->world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
+                if (c.niche==bp::Niche::crawler && c.index==0) one={m.x,m.y,m.z};
+            });
+            return one;
+        }
+        const float r2=focus==2 ? 900.f : 144.f;
         std::size_t best=0, most=0;
         for (std::size_t i=0;i<at.size();++i) {
             std::size_t n=0;
-            for (const auto& q:at) n+=(q.x-at[i].x)*(q.x-at[i].x)+(q.z-at[i].z)*(q.z-at[i].z)<144.f;
+            for (const auto& q:at) n+=(q.x-at[i].x)*(q.x-at[i].x)+(q.z-at[i].z)*(q.z-at[i].z)<r2;
             if (n>most) { most=n; best=i; }
         }
         float3 sum{0,0,0};
         for (const auto& q:at)
-            if ((q.x-at[best].x)*(q.x-at[best].x)+(q.z-at[best].z)*(q.z-at[best].z)<144.f) sum=sum+q;
+            if ((q.x-at[best].x)*(q.x-at[best].x)+(q.z-at[best].z)*(q.z-at[best].z)<r2) sum=sum+q;
         return sum*(1.f/float(most));
     }
 
@@ -441,7 +498,7 @@ struct App {
             const auto [name,key]=press(kPresets[i],digits[i]);
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
         }
-        for (const auto& [name,key]:{press("Seed",K::N),press("Lighter",K::G),press("Heavier",K::H)})
+        for (const auto& [name,key]:{press("Seed",K::N),press("Lighter",K::G),press("Heavier",K::H),press("Focus",K::F)})
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
         input.registerContext(std::move(c));
         input.activateContext("Scene",0);
@@ -473,6 +530,11 @@ struct App {
                 ask();
             }
             if (e.action=="Seed" && herd) { ++seed; build(lastReply); }
+            if (e.action=="Focus" && herd) {
+                for (int k=1;k<=5;++k) if (members((focus+k)%5)) { focus=(focus+k)%5; break; }
+                aim(focus);
+                touched=true;
+            }
             if ((e.action=="Lighter" || e.action=="Heavier") && herd && !waiting) {
                 gravity=std::clamp<I>(gravity+(e.action=="Heavier" ? 200 : -200),200,5000);
                 ask();
@@ -491,7 +553,7 @@ struct App {
         if (herd) {
             // Lift the camera when the orbit would dip below a hill.
             const float3 eye=cam.eye();
-            if (eye.y<herd->heightAt(eye.x,eye.z)+2.f) cam.pitch=std::min(cam.pitch+1.5f*dt,1.45f);
+            if (eye.y<herd->heightAt(eye.x,eye.z)+std::min(2.f,cam.distance*.3f)) cam.pitch=std::min(cam.pitch+1.5f*dt,1.45f);
         }
         idle=touched ? 0 : idle+dt;
         if (idle>3) cam.yaw+=.06f*dt;
@@ -534,7 +596,7 @@ struct App {
             const float3 c=centroid();
             const float k=1.f-std::exp(-float(dt)*1.5f);
             follow=follow+(c-follow)*k;
-            cam.target=follow+float3{0,1,0};
+            cam.target=follow+float3{0,focus<2 ? 1.f : 0.f,0};
         }
         renderer.beginScene(cam,d.framebufferWidth(),d.framebufferHeight());
         if (herd) draw();
@@ -551,6 +613,16 @@ struct App {
             renderer.drawMesh(l.hind ? c.thighHind : c.thigh,root*l.thigh,coat);
             renderer.drawMesh(l.hind ? c.shinHind : c.shin,root*l.shin,coat);
         }
+    }
+
+    // Height of the drawn terrain: terrainMesh's 1 m grid, split along the same diagonal.
+    float surface(float x,float z) {
+        const float ext=Herd::kArena+10.f, u=x+ext, v=z+ext;
+        const float i=std::floor(u), j=std::floor(v), fu=u-i, fv=v-j;
+        const float x0=-ext+i, z0=-ext+j;
+        const float a=herd->heightAt(x0,z0), b=herd->heightAt(x0+1,z0), c=herd->heightAt(x0,z0+1), d=herd->heightAt(x0+1,z0+1);
+        // Triangles (a,c,b) and (b,c,d): the diagonal runs from b (1,0) to c (0,1).
+        return fu+fv<=1.f ? a+(b-a)*fu+(c-a)*fv : d+(c-d)*(1.f-fu)+(b-d)*(1.f-fv);
     }
 
     void draw() {
@@ -580,6 +652,17 @@ struct App {
             const float4 coat{.16f,.14f,.13f,1};
             drawCreature(hunter,poseLegs(p,hunter),mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading),coat);
         });
+        // Flyers, swimmers and crawlers in the colour of their plan.
+        const auto& s=herd->spec();
+        const float4 tints[5]={{},{},planColor(s.plan(bp::Niche::flyer).color),planColor(s.plan(bp::Niche::crawler).color),
+                               planColor(s.plan(bp::Niche::swimmer).color)};
+        herd->world().each<Critter,Motion,Pose>([&](Entity,Critter& c,Motion& m,Pose& p) {
+            // A centimetre beetle stands on the drawn 1 m terrain grid, not on the exact noise below it.
+            Motion at=m;
+            if (c.niche!=bp::Niche::flyer && c.niche!=bp::Niche::swimmer) at.y=surface(m.x,m.z);
+            const auto& mesh=c.niche==bp::Niche::flyer ? flyer : c.niche==bp::Niche::swimmer ? swimmer : crawler;
+            drawCritter(renderer,mesh,c,at,p,tints[std::size_t(c.niche)]);
+        });
         renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
     }
 
@@ -596,6 +679,8 @@ struct App {
             prismaOk=true;
         }
         std::printf("prisma=%s\n",prismaOk ? (prisma.active() ? "active" : "inactive") : "off");
+        if (const char* f=std::getenv("GENESIS_SCENE_FOCUS"))
+            for (int i=0;i<5;++i) if (std::string(f)==kFocus[i]) focus=i;
         cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",26)); cam.pitch=.5f; cam.yaw=.7f; cam.minDistance=4; cam.maxDistance=180; cam.zFar=1500;
         if (const char* path=std::getenv("GENESIS_SCENE_GLB"); path && *path) {
             try {
@@ -625,6 +710,7 @@ struct App {
     void shutdown() {
         if (dev) {
             release(*dev,terrain); release(*dev,sea); release(*dev,tree); releasePlants(); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
+            releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler);
             if (glb) render::releaseModel(*dev,*glb);
         }
         if (prismaOk) prisma.shutdown();
