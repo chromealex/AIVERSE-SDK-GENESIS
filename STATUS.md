@@ -67,6 +67,9 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 TerraWeave движка по планам растений (`examples/scene/Terra.h`). Птицы — настоящие меши с перьями-лопастями (`src/MorphLoft.h`,
 запекаются за ~0,1 с), игрок — гуманоид с Walk/Run/Idle/Crouch (`src/MorphHumanoid.h`,
 `examples/scene/Player.h`); `genesis_export player` пишет его GLB для других движков.
+Лица на общей коже: blendshapes игрока (челюсть, улыбки, брови, глаза) и морд зверей (челюсть, оскал,
+принюхивание), разрезанный рот с тёмным «мешком»; шерсть оболочками и перья карточками из окраса с LOD
+(`src/MorphFace.h`, `src/MorphFur.h`, флаги `--faces --fur`); в сцене шерсть стад включается `GENESIS_SCENE_FUR=1`.
 Охота, разведение и одомашнивание меняют отбор (`src/Husbandry.h`, [docs/husbandry.md](docs/husbandry.md)):
 у спутников есть гены, их можно разводить и вести программу отбора; на охотящихся видах
 сдвигаются линии, и они становятся пугливее.
@@ -125,7 +128,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 

@@ -441,6 +441,58 @@ Limitations: overlapping parts (seams show as creases where a leg enters the bod
 are rigid moves of separate parts (no skin deformation around the mouth); the fist in Run still
 touches the thigh in places.
 
+## Faces on one skin, fur and feathers (`MorphFace.h`, `MorphFur.h`)
+
+![player expressions, furred quadruped (rest, Threat face, Fear face), bird with feather cards](images/faces-fur.jpg)
+
+**Faces.** Blendshapes (glTF morph targets) move every face vertex by one smooth displacement field,
+whatever part it belongs to, so the skin around the mouth stretches with the jaw and the cheeks
+bunch up in a smile. Eyes stay rigid on their bones (Blink keeps scaling them).
+
+- `refineFace` (before `makeSurface`): red-green splits around the mouth until faces are finer than
+  the lip seam, then **cuts the mouth** along the seam inside its corners (the two copies of each cut
+  vertex sit at one place, so a closed mouth is closed). Past the corners the skin stretches over a
+  short ramp.
+- `addMouthBag` (after fold repair, before unwrap): every lip edge of the cut gets a roof, a floor
+  and a back wall running inward along the seam plane, flat inside the head when closed, dark
+  (`paintMouth`). Triangles are flat shaded so no corner normal can face backward.
+- `faceTargets`: humanoid `jawOpen, mouthSmile_L/R, mouthFrown_L/R, mouthPucker, browUp_L/R,
+  browDown_L/R, eyeWide_L/R, eyeSquint_L/R, noseSneer_L/R`; any animal head (plan-generic: head part,
+  its eyes, its axis) `jawOpen` (the lower jaw turns about a hinge behind the gape), `snarl`,
+  `sniff`, `eyeWide`, `eyeNarrow`. A head with a beak child gets no mouth cut, only the eye shapes.
+- Clips: `AnimClip::morphs` (target name → weight per key) become one `weights` channel. Humanoid
+  Talk / Smile / Frown / Surprise are weights only (`faceExpressionClips`), Blink stays on bones, so
+  `PlayerFigure` layers both. `emotionFaces` adds weights to Fear (wide eyes, panting), Threat (snarl,
+  half-open jaw, narrowed eyes) and Curious (sniffing).
+- GLB: targets are sparse accessors (only the face rows), `mesh.extras.targetNames`, default weights
+  0. Player GLB 3.2 MB with hair (16.5 MB with dense targets).
+
+**Fur and feathers** (`growCoat`, after skinning and the blendshapes): grown in the same vertex table,
+with the body's joints, weights and blendshape offsets, so they walk and make faces with the skin.
+
+- Fur: furred faces copied `FurOptions::shells` (10) times along the normal, each an alpha-MASK cut of
+  a tapered strand texture (shell t shows strands taller than t). Tips lean along the coat flow
+  (backward on trunk and head, down limbs and tail) and sag; roots darker. Length from the coat
+  (`lengthM`), shorter on the face, belly and lower legs, at most a quarter of the local radius;
+  strand spacing from `featureM`. Hair on a lofted part buried in another part's tube does not grow
+  (the forehead under the hair cap); no hair in the mouth (`mouthMask`).
+- Feathers: feather-covered trunk, neck, head and tail get contour-feather cards (curved, double
+  sided, vane and rachis texture) rooted in the skin and lying back along the flow, area-sampled with
+  spacing 0.42 of the feather length.
+- LOD: `extras.aiverseLods` on the mesh: half the shells below 260 px, the bare painted body below
+  90 px (Renderer3D reads it; other viewers draw the full mesh).
+- Flags: `genesis_bake --faces --fur`, `genesis_export asset --faces --fur --coat c.json`,
+  `genesis_export player --hair`. Without `--coat`, fur uses the plan's cover with hair 1.2 % of the
+  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/4); fur in
+  `genesis_wild` is opt-in with `GENESIS_SCENE_FUR=1` (the shells multiply faces about tenfold and
+  their LODs replace the crowd's simplified skinned LODs). The player has hair (cache `player-4-*`).
+- Test: CTest `morph_face`. glTF Validator: no errors or warnings.
+
+Limitations: the open mouth has no teeth or tongue and shows the bag's flat-shaded walls; at a wide
+gape a sliver past the cut corners can show through; fur is shells (no strand silhouette: edges look
+fuzzy, not hairy), no fins for grazing views and no wind; feather cards do not respond to the
+plumage pattern beyond vertex colour; USD export carries neither blendshapes nor fur.
+
 ## Findings that no mesher can fix (were raised with the owner)
 
 1. Limbs on measurement rays. `tests/morphospace_detail.py` measures every
