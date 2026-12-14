@@ -515,3 +515,5 @@ Stage `26a745e62bf230274b8c65e224e4262100ea5ce2` on `codex/genesis-ocean-equilib
 R2 · 6826b483, 12/17 CTest, 2/28 и 0/182 на режим. Сдача research/ms10q-r2-c17/HANDOFF.md. Приёмки нет.
 
 S1 · 8558f981, парная сверка 7/7, ложный допуск С13. Сдача research/ms10q-sections-c17/HANDOFF.md.
+
+R3/S1.1 · 192ee7f4, пакет 12/17, исходные 2/28, середины 0/182 на режим. Отказы сохранены, контроль С13 воспроизведён. research/ms10q-r3-c17/HANDOFF.md.
