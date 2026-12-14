@@ -28,6 +28,24 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(specimens${mode} PRIVATE src)
   target_link_libraries(specimens${mode} PRIVATE host${mode})
 endforeach()
+# Morphospace runtime (C++ plan, skeleton and mesher). Bitwise plan parity
+# with the Python reference requires no floating-point contraction.
+add_executable(morph examples/Morph.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
+target_compile_options(morph PRIVATE -ffp-contract=off)
+find_package(Python3 COMPONENTS Interpreter)
+add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
+         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
+# C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
+# with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
+# by forward kinematics. Set GLTF_VALIDATOR_DIR to a folder with
+# node_modules/gltf-validator to also run the Khronos glTF Validator.
+set(morph_validator "")
+if(DEFINED ENV{GLTF_VALIDATOR_DIR})
+  set(morph_validator --validator "$ENV{GLTF_VALIDATOR_DIR}")
+endif()
+add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_export.py"
+         "$<TARGET_FILE:morph>" --quick ${morph_validator})
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
 target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
@@ -35,7 +53,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp BodyPlan.h PlantPlan.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -64,6 +82,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(bodyplan${mode} tests/BodyPlan.cpp)
   target_link_libraries(bodyplan${mode} PRIVATE genesis_package${mode})
   add_test(NAME bodyplan_${mode} COMMAND bodyplan${mode})
+  # Planet-dependent plant plans (src/PlantPlan.h) and the `plantplan` method.
+  add_executable(plantplan${mode} tests/PlantPlan.cpp)
+  target_link_libraries(plantplan${mode} PRIVATE genesis_package${mode})
+  add_test(NAME plantplan_${mode} COMMAND plantplan${mode})
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -175,6 +197,9 @@ foreach(mode IN ITEMS 0 1)
   add_test(NAME bodyplan_forms_${mode}
     COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
       "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/bodyplan_forms.py" $<TARGET_FILE:bodyplan${mode}>)
+  add_test(NAME plantplan_forms_${mode}
+    COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/plantplan_forms.py" $<TARGET_FILE:plantplan${mode}>)
 endforeach()
 
 # Q1/1 checks use the same staged authoring files and packaged plugin binaries.

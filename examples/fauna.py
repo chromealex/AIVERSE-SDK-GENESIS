@@ -134,7 +134,6 @@ def main():
                         help="Native gait method (Walk, WalkRootMotion, Idle) or the offline reference walk")
     args=parser.parse_args()
     if args.all:
-        require(args.last_survivor,"The locked world requires --last-survivor for the full gallery")
         args.output.mkdir(parents=True)
     for planet in ([{"preset":k} for k in WORLDS] if args.all else [args.planet]):
         blob,size,recipe=develop(args.bridge,planet,args.seed,args.last_survivor,args.gait)

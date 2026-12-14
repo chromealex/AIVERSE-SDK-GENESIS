@@ -35,7 +35,7 @@
               {"role":"grazer","count":3},{"role":"producer"}]}
 ```
 
-## Ответ, схема 28
+## Ответ, схема 29
 
 | Поле | Значение |
 |---|---|
@@ -47,8 +47,9 @@
 | `design` | `seed`, `seeded`, `style`, `budget` (`budgetMs`, `estimatedMs`, `generations`, `clipped`), `requests` — по записи брифа `count`, `made`, `satisfied`, `unmet[]`, и `warnings[]` |
 | `creatures` | список существ, см. ниже |
 | `bodyPlans` | (схема 28) пять планов тела этой планеты — травоядное, хищник, летун, ползун, пловец — из [модели планов тела](bodyplan.md), с векторами `morphospace/1` |
+| `plantPlans` | (схема 29) четыре яруса растений этой планеты — деревья, кустарник, почва, водоросли — из [модели растений](plantplan.md), с векторами `morphospace/1`; на планете без живых продуцентов все `viable: false` |
 
-Каждый элемент `creatures` содержит `role` (`producer`, `grazer`, `predator`), `bodyPlan` (`tree` или `deer`), `method` — метод, чей ответ лежит в `recipe`, `species` (`predator-0`, …), сгенерированное из seed имя `name`, `variant`, `bakeSeed`, `status`, `generation` образца, `sizeMm`, у животных `scaryPermille`, итоговые черты `traits` (поля `anatomy` или `growth` рецепта после брифа), при стиле — `look` (`tintRgb`, `tintPermille`), список `adjusted` и неизменённый `recipe`. У животных (схема 28) есть `form` — план тела роли на этой планете ([bodyplan.md](bodyplan.md)); рецепт `recipe` по-прежнему тело оленя. У травоядного есть ещё `count` — численность в образце, у хищника — `derived: "grazer"`. Продуцент попадает в список, только если в биосфере есть живые линии. Травоядное после вымирания имеет `status` `last-survivor`, а `generation` указывает последнее живое поколение, как в `fauna` версии 5. Хищник на планете без хищников в сообществе получает `status` `design-only` и предупреждение.
+Каждый элемент `creatures` содержит `role` (`producer`, `grazer`, `predator`), `bodyPlan` (`tree` или `deer`), `method` — метод, чей ответ лежит в `recipe`, `species` (`predator-0`, …), сгенерированное из seed имя `name`, `variant`, `bakeSeed`, `status`, `generation` образца, `sizeMm`, у животных `scaryPermille`, итоговые черты `traits` (поля `anatomy` или `growth` рецепта после брифа), при стиле — `look` (`tintRgb`, `tintPermille`), список `adjusted` и неизменённый `recipe`. У животных (схема 28) есть `form` — план тела роли на этой планете ([bodyplan.md](bodyplan.md)); рецепт `recipe` по-прежнему тело оленя. У продуцента (схема 29) `form` — план самого высокого растущего наземного яруса ([plantplan.md](plantplan.md)); рецепт `recipe` по-прежнему `biosphere`. У травоядного есть ещё `count` — численность в образце, у хищника — `derived: "grazer"`. Продуцент попадает в список, только если в биосфере есть живые линии. Травоядное после вымирания имеет `status` `last-survivor`, а `generation` указывает последнее живое поколение, как в `fauna` версии 5. Хищник на планете без хищников в сообществе получает `status` `design-only` и предупреждение.
 
 ### Хищник «не страшный, до 1,5 м» на шести пресетах
 
@@ -60,7 +61,7 @@
 | Суперземля | living | living | 996 | 292 | глаза, размер | 503 |
 | Океан | living | living | 1003 | 286 | глаза, размер | 285 |
 | Красная звезда | living | living | 953 | 286 | глаза, размер | 153 |
-| Синхронное вращение | plants-only | design-only | 1013 | 300 | глаза | 89 |
+| Синхронное вращение | living | living | 1030 | 299 | глаза, размер | 298 |
 | Другая атмосфера | living | living | 1008 | 283 | глаза, размер | 497 |
 
 ## Шесть пресетов
@@ -71,8 +72,13 @@
 | Суперземля | living | 6 | 703 | 3017 | living | 192 | 339 | 597 |
 | Океан | living | 7 | 806 | 3620 | living | 192 | 329 | 471 |
 | Красная звезда | living | 5 | 641 | 2863 | living | 192 | 497 | 810 |
-| Синхронное вращение | plants-only | 3 | 348 | 2256 | last-survivor | 139 | 1 | 531 |
+| Синхронное вращение | living | 5 | 665 | 2527 | living | 192 | 582 | 729 |
 | Другая атмосфера | living | 6 | 672 | 3895 | living | 192 | 331 | 999 |
+
+На синхронно вращающейся сухой планете жизнь занимает кольцо дневной стороны около 15 °C
+([habitat.md](habitat.md)): растений меньше, чем на Земле (227 ‰ против 611 ‰), хищники не
+удерживаются, и травоядные без них заполняют ёмкость. Если сделать ту же планету жаркой
+(`temperatureC` 40), подходящего кольца нет и статус становится `plants-only`.
 
 Значения получены режимом с фиксированной точкой (`specimens0`). Режим с плавающей точкой даёт тот же статус и поколения, но младшие разряды чисел могут отличаться, как и у `biosphere` и `fauna`.
 
@@ -85,7 +91,7 @@
 python3 examples/world.py "$BUILD_ROOT/native/specimens0" "$BUILD_ROOT/cute-world" --planet '{"seed":7,"style":"cute","creatures":[{"role":"predator","count":2,"scary":"low","maxSizeMm":1500},{"role":"grazer"}]}'
 
 python3 examples/world.py "$BUILD_ROOT/native/specimens0" "$BUILD_ROOT/ocean-world" --planet '{"preset":"ocean"}' --cache "$BUILD_ROOT/textures"
-python3 examples/world.py "$BUILD_ROOT/native/specimens0" "$BUILD_ROOT/locked-world" --planet '{"preset":"locked"}' --last-survivor
+python3 examples/world.py "$BUILD_ROOT/native/specimens0" "$BUILD_ROOT/hot-locked-world" --planet '{"preset":"locked","temperatureC":40}' --last-survivor
 ```
 
 Скрипт создаёт новую папку с GLB на каждый вид (`producer-0.glb`, `grazer-0.glb`, `predator-0.glb`, …) и `world.json`. Перед запеканием он подставляет в рецепт `traits` и `look` и использует `bakeSeed` вида (`--seed` переопределяет его для всех). В `world.json` записаны запрос, бриф, статус, сообщество, размеры, `bakeSeed`, `adjusted` и SHA-256 каждого GLB, а также полный ответ плагина. Вымершее травоядное без `--last-survivor` не запекается и попадает в `skipped`; виды, не уложившиеся в `budgetMs` (или `--budget-ms`) по фактическому времени, попадают туда же со статусом `budget`. Первый вид запекается всегда.

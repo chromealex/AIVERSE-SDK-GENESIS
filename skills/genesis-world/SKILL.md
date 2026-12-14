@@ -139,6 +139,10 @@ their request filled in.
   (docs/bodyplan.md): they choose skeleton, legs, wings, warm blood and cover,
   but they are not yet baked. Baked recipes are still the tree and the
   deer-derived quadruped; the predator recipe is an artistic derivation of it.
+- Plant plans (`plantPlans`, the producer's `form`) come from the same kind of
+  cost model (docs/plantplan.md): growth form, height, crown, leaves and leaf
+  colour per layer (canopy, shrub, ground, aquatic). The demo scene draws them;
+  the GLB bake still grows the tree from `growth`.
 - Look, colour and coat follow artistic rules of the generators; `style` and
   `scary` steer them, they do not come from the simulation.
 - Planet parameters outside the listed ranges are rejected, not clamped.

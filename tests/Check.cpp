@@ -274,18 +274,21 @@ int main() try {
         };
         for (auto key : {"earth","superEarth","ocean","redStar","locked","alteredAir"}) {
             auto result=runFauna(std::string("{\"preset\":\"")+key+"\"}");
-            bool archived=std::string(key)=="locked";
             CHECK(result["bodyPlan"].str()=="deer" && result["experiment"].str()=="shared-ancestor");
             CHECK(result["schema"].i64()==5 && result["requestedGeneration"].i64()==192);
-            CHECK(result["status"].str()==(archived?"last-survivor":"living"));
-            CHECK(result["generation"].i64()==(archived?139:192));
+            CHECK(result["status"].str()=="living" && result["generation"].i64()==192);
             CHECK(result["habitat"]["generation"].i64()==result["generation"].i64());
             CHECK(result["habitat"]["grazerCount"].i64()>0);
-            CHECK(result["extinctAt"].i64()==(archived?140:-1));
+            CHECK(result["extinctAt"].i64()==-1);
             CHECK(result["history"].arr.back()["generation"].i64()==192);
         }
-        auto survivor=runFauna(R"({"preset":"locked","generations":139})");
-        auto extinct=runFauna(R"({"preset":"locked","generations":140})");
+        // A hot locked world: even its terminator ring is too hot for grazers.
+        auto hot=runFauna(R"({"preset":"locked","temperatureC":40})");
+        CHECK(hot["status"].str()=="last-survivor" && hot["extinctAt"].i64()>0);
+        const auto last=hot["generation"].i64();
+        CHECK(hot["extinctAt"].i64()==last+1);
+        auto survivor=runFauna(R"({"preset":"locked","temperatureC":40,"generations":)"+std::to_string(last)+"}");
+        auto extinct=runFauna(R"({"preset":"locked","temperatureC":40,"generations":)"+std::to_string(last+1)+"}");
         CHECK(survivor["status"].str()=="living" && extinct["status"].str()=="last-survivor");
         CHECK(survivor["anatomy"]["legMm"].i64()==extinct["anatomy"]["legMm"].i64());
         CHECK(extinct["history"].arr.back()["grazerCount"].i64()==0);
@@ -303,11 +306,10 @@ int main() try {
             auto world=runWorld(args);
             auto flora=plugins::json::parseOr(invoke("biosphere",args).data);
             auto fauna=plugins::json::parseOr(invoke("fauna",args).data);
-            const bool archived=std::string(key)=="locked";
-            CHECK(world["schema"].i64()==28 && world["experiment"].str()=="world");
+            CHECK(world["schema"].i64()==29 && world["experiment"].str()=="world");
             CHECK(world["bodyPlans"].arr.size()==5 && world["creatures"].arr[1]["form"]["niche"].str()=="grazer");
             CHECK(world["preset"].str()==key && world["requestedGeneration"].i64()==192);
-            CHECK(world["status"].str()==(archived?"plants-only":"living"));
+            CHECK(world["status"].str()=="living");
             CHECK(world["community"]["alive"].i64()==flora["biosphere"]["alive"].i64());
             const auto& set=world["creatures"].arr;
             CHECK(set.size()==2 && set[0]["role"].str()=="producer" && set[1]["role"].str()=="grazer");

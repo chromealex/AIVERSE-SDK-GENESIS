@@ -40,13 +40,15 @@
     auto heavyForm=examine("superEarth").first;
     auto shore=examine("ocean").first;
     auto red=examine("redStar").first;
-    auto twilight=examine("locked");
+    auto locked=examine("locked");
     auto high=examine("alteredAir").first;
     CHECK(earthForm.trunkMm>850 && earthForm.trunkMm<1000);
     CHECK(heavyForm.legMm<earthForm.legMm && heavyForm.limbPermille>earthForm.limbPermille);
     CHECK(shore.webPermille>earthForm.webPermille && shore.tailMm>earthForm.tailMm);
-    CHECK(red.earPermille>earthForm.earPermille && twilight.first.eyePermille>red.eyePermille);
-    CHECK(twilight.second>0 && twilight.second<192 && twilight.first.legMm<red.legMm);
+    CHECK(red.earPermille>earthForm.earPermille && red.eyePermille>earthForm.eyePermille);
+    // The dry locked world's grazers live in its best-lit ring: they last,
+    // with ordinary eyes and the compact legs of a dry habitat.
+    CHECK(locked.second==192 && locked.first.legMm<earthForm.legMm && locked.first.eyePermille<red.eyePermille);
     CHECK(high.neckMm>earthForm.neckMm && high.hornPermille>earthForm.hornPermille);
 
     // Vary food or competitor density on the same planet. The contrast is

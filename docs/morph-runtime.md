@@ -1,0 +1,165 @@
+# Morphospace runtime in C++ · status 14 Dec 2026
+
+Goal: build meshes and skeletons of Morphospace creatures in the C++ runtime,
+without Python, and pass the unchanged Q1 validators (`tests/morphospace_*.py`).
+Owner decision (14 Dec): a new smooth implicit mesher instead of a 1:1 port of
+the exact crossing-graph mesher in `morphospace/mesh.py` / `junctions.py`.
+
+## What is in `src/Morph*.h`
+
+| File | Content | State |
+|---|---|---|
+| `MorphTraits.h` | `morphospace/1` vector validation and defaults | done |
+| `MorphPlan.h` | animals and plants plan, canonical JSON, digest | done, byte-identical to Python |
+| `MorphSections.h` | station tangents, rotation-minimising frames, `sample` | done |
+| `MorphSdf.h` | smooth body: sweep groups (end-to-end parts chained into one spline), monotone radii, mitred elliptic cones, domed free ends, smooth union across groups | done |
+| `MorphMesher.h` | adaptive octree, 2:1 balance, dual contouring on minimal edges, defect-driven refinement | done, closed manifold |
+| `MorphRemesh.h` | collapse, flips, tangential relaxation with projection | partial: edge split is unstable |
+| `MorphTopology.h` | manifold, orientation and fan checks | done |
+| `MorphLabel.h` | mesher output contract `PartMesh`: part label per face, one patch per part, join loops | done, see below |
+| `MorphSurface.h` | export surface (labelled triangles), float32 weld, angle normals, `pyHypot` | done |
+| `MorphRig.h` | skeleton from the plan, skin by face part labels (`rig.py`) | done, GLB byte-identical |
+| `MorphUv.h` | signed box charts, seam copies, tangents (`uv.py`) | done, byte-identical |
+| `MorphTextures.h`, `MorphMaterials.h` | SHAKE256 tile maps, PNG, PBR per resolved cover (`textures.py`, `materials.py`) | done, byte-identical |
+| `MorphGlb.h` | GLB writer (`glb.py`) plus optional animation clips | done, byte-identical without clips |
+| `MorphGait.h` | walking legs of the skeleton -> `gait::solve` -> Walk, WalkRootMotion, Idle clips | done |
+
+CLI: `morph plan|digest|raw <vector.json> <seed>` (`examples/Morph.cpp`).
+Parity: `tests/morph_parity.py <morph>` compares the plan for 14 references at
+4 seeds and random vectors (CTest `morph_parity`). Build flag
+`-ffp-contract=off` is required for bitwise parity (FMA on arm64).
+
+## Export: skeleton, skin, UV, materials, GLB
+
+Input is any labelled triangle mesh: positions, faces, a plan part per face
+(`makeSurface`). Then `unwrap` (UV), `bindSkin`, `buildMaterials`, `writeGlb`.
+`morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]`
+reads `{"positions","faces","owners","colors"?}` or, with `-`, runs the C++ mesher
+and labels each face by the nearest part (stopgap until the mesher labels parts
+and join loops itself). `MORPH_DUMP=path` saves that mesh.
+
+Parity (`tests/morph_export.py`, CTest `morph_export`): the 14 references, seeds 42
+and 7, meshed by the per-part sweeps of `mesh.py`, give GLBs byte-identical to
+`uv.build` -> `rig.build` -> `materials.build` -> `glb.export` (fern: 50 MB). The
+C++ mesher surface of medusa is identical too (`--mesher`). Python `math.hypot` is
+ported (`pyHypot`), the sRGB table of `textures.py` is embedded.
+
+Gait: frames differ (Morphospace +Z forward, +X left; gait +X forward, +Z right),
+`gait = (z, y, -x)` is a rotation, so keys convert exactly. Walking legs are
+downward limbs whose tip is within 35 % of hip height of the lowest tip; a single
+end digit (foot) extends the chain; chains over 7 joints keep 7 evenly spaced
+joints and the rest stay at rest. Clips are LINEAR samplers on joint nodes.
+Walkers (quadruped, hexapod, arthropod with 10 legs, biped) pass `gltf_check.py`,
+a forward-kinematics floor check, and the Khronos glTF Validator with 0 errors and
+0 warnings (`GLTF_VALIDATOR_DIR`). Earth `bodyplan` grazer, predator and crawler
+via the C++ mesher: export 80–180 ms after meshing, validator clean, no stance slip
+in `examples/gait_preview.py`. The GLB keeps the Morphospace frame (faces +Z);
+the deer of the scene faces +X.
+
+Not done: Q1 `bind()` record (`joins`, needs join loops from the mesher); parts
+the mesher hides (sensors inside the head) get no faces and no material, Q1 would
+reject that; numeric modes 0/1 do not apply (export is plain double/float32, the
+plan parity build flag `-ffp-contract=off` applies to it too).
+
+## Measured (Linux, 4 cores, arthropod seed 42)
+
+| Pipeline | Triangles (cap 120 000) | Edges over 30° | Max | Time |
+|---|---|---|---|---|
+| Python Q1 mesher (b309ee8) | 51 832 | 2 256 | 136° | 3 s |
+| DC, piecewise-linear sweep | 75 016 | 3 462 | 176° | 12 s |
+| DC + spline sweep, res 1.0 | 90 116 | 1 313 | 68° | 72 s |
+| DC res 0.6 + collapse/flip/relax | 79 114 | 721 | 67° | 94 s |
+
+Q1 smoothness needs 0 edges over 30°. Not reached yet.
+
+Earth body plans from `bodyplan` (seed 7, DC res 0.6 + collapse/flip/relax):
+
+| Niche | Triangles | Edges over 30° | Manifold | Time |
+|---|---|---|---|---|
+| grazer | 49 420 | 159 | yes | 19 s |
+| predator | 37 336 | 148 | yes | 15 s |
+| crawler | 121 114 | 269 | yes | 45 s |
+| swimmer | 270 218 | 358 | yes | 134 s |
+| flyer | — | — | — | over 10 min: thin wing membranes need the anisotropic blade mesh |
+
+## Mesher contract (for the export and thin-organ work)
+
+Input: `Plan` (`MorphPlan.h`) -> `Body body(plan, SdfOptions)` (`MorphSdf.h`).
+`body.probe(q)` returns `{d, owner, feature, local}`: blended signed distance,
+the part whose own sweep is nearest (label), the smallest nearby radius of
+curvature (refinement) and the local one (remesh targets). `body.group[part]`
+is the sweep group: a child whose root is its parent's first or last station
+continues the parent's spline, mitred at the joint, with the mean section there.
+Lateral children (limbs, sensors, fins) are separate groups, smooth-unioned
+with `outerBlend` times the smaller radius.
+
+Output: `PartMesh meshPlan(plan, PartMeshOptions)` / `meshBody(plan, body, opt)`
+(`MorphLabel.h`):
+
+| Field | Meaning |
+|---|---|
+| `positions` | welded vertices, unique (double; export rounds to float32) |
+| `faces` | `std::array<int,3>`, counter-clockwise seen from outside, closed 2-manifold |
+| `faceParts` | `Plan::parts` index per face; every part with faces is one edge-connected patch |
+| `joins` | `{child, parent, loop}` per child part, loop = ordered vertex ring between the patches |
+| `issues` | contract violations (part without faces, join not one loop, forbidden border) |
+
+Labels: argmin of the per-part distance per face centroid, then stray
+components and faces on borders that are not child/parent go to their
+neighbours (parent preferred). On end-to-end joins the label border is the
+mitre plane, which is what the Q1 detail audit reads as both sections.
+
+To export: `makeSurface(plan, pm.positions, pm.faces, pm.faceParts)`
+(`MorphSurface.h`); `pm.joins` map to Q1 `bind()` joins by part id.
+`morph export <vector> <seed> - out.glb` meshes with this contract.
+`morph surface <vector> <seed>` prints `{positions, indices, faceParts (ids),
+joins [{child, parent, loop}]}` (morphospace mesh.finish names) and a summary
+on stderr. `tests/morph_q1.py <morph> <vector|reference> <seed>` runs the
+unchanged Q1 validators on it with the Python uv/rig/materials/glb stages.
+
+Thin organs (wings, leaves): replace a part's group in `Body` or append its
+own triangles before `labelSurface`; the contract only needs closed,
+consistently oriented output and a vertex loop per join.
+
+Earth predator (bodyplan seed 7), 14 Dec: closed manifold, 10,972 faces,
+9 joins, 0 issues; Q1 materials and geometry pass, detail fails at the sensor
+root loop (`ambiguous join a4@0`), smooth fails (edges over 30°).
+
+## Plan change (owner decision, 14 Dec)
+
+Paired organs leave the parent at 45° above (wings, antennae, horns, flaps)
+or below (legs, fins) the lateral ray; ring and single fin roots keep a margin
+from the ±X/±up rays; sensor and organ roots sit where their rim meets the
+parent surface. Python and C++ changed together, parity holds. Covered side
+rays dropped from 34 to 14 (arthropod), 132 to 100 (biped), 46 to 18
+(quadruped), 0 left on medusa; the rest are end-to-end joins (neck, tail),
+which the validator measures by the join loop. Single beaks, horns and spines
+still start at the parent axis.
+
+Necks are arched (14 Dec): the first neck segment continues the body axis,
+the middle two rise, the last one enters the head along its axis. A straight
+neck at 37° made the neck's half-station ray and the body's last half-station
+ray hit the same spot, which no labelling can satisfy. Sensor tips reach
+`reach + .3·size` beyond the head surface.
+
+## Findings that no mesher can fix (were raised with the owner)
+
+1. Limbs on measurement rays. `tests/morphospace_detail.py` measures every
+   part section along ±u/±v from each station. The plan attaches limbs close to
+   those rays (arthropod a4/a5: 4 mm from a0 station 2.5, limb radius 9 mm), so
+   the parent surface there is covered: "missing section a0@2.5 u".
+2. Embedded sensors. Sensor roots are at 0.82 of the head radius, tips at 1.04.
+   The join loop lies on the head surface, so the measured sensor length differs
+   from the plan by most of its length (limit 10 %).
+3. Thin blades. Grass, fern, shrub and tree leaves are 5:1 ellipses. An
+   isotropic mesher needs 3–29 times the triangle caps there; these references
+   need an anisotropic (swept) blade mesh joined to the implicit body.
+
+## Next steps
+
+- Fix edge split in `MorphRemesh.h` (cascades on graded DC fans) to reach the
+  equilateral budget, then 0 edges over 30° on animals.
+- Sensor and limb join loops: smooth enough to cross each axial plane twice.
+- Run the Q1 validators on C++ output for all 28 cases (export is ported, see above).
+- Speed: OpenMP for probes, cache segment candidates per octree cell.
+- Decide items 1–3 above with the owner before claiming Q1.

@@ -104,10 +104,21 @@ void otherWorlds() {
     // Flare star: radiation-proof covers instead of fur, big eyes for the dim red light.
     const auto& red=worlds["redStar"];
     CHECK(niche(red,"grazer")["cover"].str()!="fur" && niche(red,"grazer")["eyePermille"].i64()>1200);
-    // Twilight terminator: the biggest eyes, smaller and lighter flyers in the wind.
+    // Tidally locked and dry: animals live in the day-side ring with Earth-like
+    // light, so ordinary eyes; less food makes smaller grazers, the day-night
+    // wind lighter flyers.
     const auto& locked=worlds["locked"];
-    CHECK(niche(locked,"grazer")["eyePermille"].i64()>1400);
+    const auto lockedEye=niche(locked,"grazer")["eyePermille"].i64();
+    CHECK(lockedEye>900 && lockedEye<1100);
+    CHECK(niche(locked,"grazer")["massMg"].i64()<niche(e,"grazer")["massMg"].i64());
     CHECK(niche(locked,"flyer")["massMg"].i64()<niche(e,"flyer")["massMg"].i64());
+    // The ring follows the planet: hot worlds live by the terminator, cold ones
+    // under the star, and a dim star's ring sits closer to the substellar point.
+    using aiverse::genesis::bodyplan::lockedSite;
+    CHECK(lockedSite(1000,35,710,900)<lockedSite(1000,15,710,900));
+    CHECK(lockedSite(1000,-5,710,900)>lockedSite(1000,15,710,900));
+    CHECK(lockedSite(450,15,710,900)>lockedSite(1000,15,710,900));
+    CHECK(lockedSite(1000,15,710,900)>=280 && lockedSite(1000,15,710,900)<=4000);
     // Island world: dwarf grazers, bigger fish.
     const auto& ocean=worlds["ocean"];
     CHECK(niche(ocean,"grazer")["massMg"].i64()*2<niche(e,"grazer")["massMg"].i64());
@@ -170,7 +181,7 @@ void plugin() {
     for (auto bad:{R"({"preset":"mars"})",R"({"gravityMilliG":-5})",R"({"niche":"grazer"})","[]"})
         invoke("bodyplan",bad,false);
     const auto world=plugins::json::parseOr(invoke("world",R"({"preset":"superEarth"})").data);
-    CHECK(world["schema"].i64()==28 && world["bodyPlans"].arr.size()==5);
+    CHECK(world["schema"].i64()==29 && world["bodyPlans"].arr.size()==5);
     CHECK(plugins::json::dump(world["bodyPlans"])==plugins::json::dump(plans(R"({"preset":"superEarth"})")));
     const auto& grazer=world["creatures"].arr[1];
     CHECK(grazer["role"].str()=="grazer" && grazer["form"]["legPairs"].i64()==3);

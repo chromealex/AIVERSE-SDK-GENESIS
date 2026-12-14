@@ -1,0 +1,551 @@
+#pragma once
+// Morphospace plan: swept axes for animals and plants (morphospace/animals.py,
+// morphospace/plants.py). Pure function of a validated trait vector and seed.
+#include "MorphTraits.h"
+#include "engine/data/Sha256.h"
+#include <optional>
+
+namespace aiverse::genesis::morph {
+
+struct Part {
+    std::string id;
+    int parent = -1;  // index into Plan::parts, -1 for a root
+    std::vector<Vec3> points;
+    std::vector<Vec2> radii;
+    std::array<double, 4> color{};
+    std::string cover, role;
+    std::optional<Vec3> up;
+    bool plant = false;  // plant parts carry a "margins" field
+    std::vector<double> margins;
+};
+
+struct Plan {
+    std::vector<Part> parts;
+};
+
+namespace detail {
+// Python min(a, b) / max(a, b): the first argument wins ties.
+inline double pymin(double a, double b) { return b < a ? b : a; }
+inline double pymax(double a, double b) { return b > a ? b : a; }
+inline Vec3 direction(double yaw, double pitch) {
+    return {std::sin(yaw)*std::cos(pitch), std::sin(pitch), std::cos(yaw)*std::cos(pitch)};
+}
+inline Vec3 move(const Vec3& p, const Vec3& d, double length) {
+    return {p[0] + d[0]*length, p[1] + d[1]*length, p[2] + d[2]*length};
+}
+inline std::pair<Vec3, Vec2> sampleAxis(const Part& part, double fraction) {
+    const auto& pts = part.points;
+    double f = fraction * (double)(pts.size() - 1);
+    long i = std::min((long)f, (long)pts.size() - 2);
+    double k = f - (double)i;
+    Vec3 p;
+    Vec2 r;
+    for (int c = 0; c < 3; ++c) p[c] = pts[i][c] + (pts[i+1][c] - pts[i][c])*k;
+    for (int c = 0; c < 2; ++c) r[c] = part.radii[i][c] + (part.radii[i+1][c] - part.radii[i][c])*k;
+    return {p, r};
+}
+// Section radius of the ellipse (w across X, h along up) in one direction.
+inline double reachOf(double w, double h, double angle) {
+    double c = h*std::cos(angle), s = w*std::sin(angle);
+    return w*h/std::sqrt(c*c + s*s);
+}
+// Distance from the parent axis at which a child root rim lies on the parent surface.
+inline double inset(double reach, double child) { return std::sqrt(pymax(reach*reach - child*child, 0.)); }
+// Keep child roots off the parent's own section rays (+-X, +-up) sampled by Q1 detail.
+inline double clearRays(double angle, double child, double reach) {
+    double margin = pymin(1.2, 2.2*child/reach);
+    double k = std::nearbyint(angle/(PI/2));
+    double off = angle - k*(PI/2);
+    if (std::fabs(off) >= margin) return angle;
+    return k*(PI/2) + (off >= 0 ? margin : -margin);
+}
+inline double unitHash(std::uint32_t seed) {
+    std::uint64_t x = seed;
+    x = ((x ^ (x >> 16)) * 0x45d9f3bULL) & 0xffffffffULL;
+    x = ((x ^ (x >> 16)) * 0x45d9f3bULL) & 0xffffffffULL;
+    return (double)(x ^ (x >> 16)) / (double)0xffffffffULL;
+}
+inline double pyFsumUnitLength(const Vec3& a) {
+    PySum s;
+    for (double x : a) s.add(x*x);
+    return std::sqrt(s.value());
+}
+inline double pyDot(const Vec3& a, const Vec3& b) {
+    PySum s;
+    for (int i = 0; i < 3; ++i) s.add(a[i]*b[i]);
+    return s.value();
+}
+
+class Animal {
+public:
+    Animal(const Traits& v, std::uint32_t seed) : v(v) {
+        length = v.length;
+        half = {v.width/2, v.depth/2};
+        forward = direction(0, v.tilt);
+        up = direction(0, v.tilt + PI/2);
+        phase = TAU * unitHash(seed);
+    }
+    std::vector<Part> parts;
+
+    int add(int parent, std::vector<Vec3> pts, std::vector<Vec2> radii, const Vec3& color,
+            std::optional<Vec3> dir, const std::string& role) {
+        Part p;
+        p.id = "a" + std::to_string(parts.size());
+        p.parent = parent;
+        p.points = std::move(pts);
+        p.radii = std::move(radii);
+        p.color = {color[0], color[1], color[2], 1.0};
+        p.cover = v.cover;
+        p.role = role;
+        p.up = dir;
+        parts.push_back(std::move(p));
+        return (int)parts.size() - 1;
+    }
+
+    int trunk() {
+        bool radial = v.symmetry == "radial";
+        bool shell = v.cover == "shell";
+        int n = v.segments * (shell ? 2 : 1);
+        std::vector<Vec3> pts;
+        std::vector<Vec2> radii;
+        double relief = 0;
+        if (v.cover == "shell") relief = .24;
+        else if (v.cover == "cloth") relief = .055;
+        else if (v.cover == "ribs") relief = .1;
+        else if (v.cover == "fur") relief = .04;
+        else if (v.cover == "feathers") relief = .055;
+        else if (v.cover == "scales") relief = .02;
+        for (int i = 0; i <= n; ++i) {
+            double t = (double)i / n;
+            Vec3 p = move({0., 0., 0.}, forward, length*(t - .5));
+            p[0] += length*v.bend*std::sin(TAU*t)/TAU;
+            double s;
+            if (radial) {
+                s = std::sqrt(1 - t*t) + v.taper*std::pow(t, 6.0);
+                s *= 1 + .025*std::cos(TAU*t)*std::sin(PI/v.rays);
+            } else {
+                s = .43*t + v.taper*(1 - t) + .71*std::pow(std::sin(PI*t), 1.35);
+                s += .18*(std::exp(-75*std::pow(t - .2, 2.0)) + std::exp(-75*std::pow(t - .8, 2.0)));
+                s -= .15*std::exp(-48*std::pow(t - .45, 2.0));
+            }
+            s *= 1 + relief*((shell && !(i % 2)) ? -1 : 1);
+            s *= 1 + .04*v.variation*std::cos(phase + TAU*t);
+            if (v.ribs) s *= 1 - .06*std::cos(TAU*v.ribs*t);
+            pts.push_back(p);
+            radii.push_back({half[0]*s, half[1]*s});
+        }
+        return add(-1, pts, radii, v.color, std::nullopt, "body");
+    }
+
+    int axial(int body) {
+        int parent = body;
+        for (const char* key : {"neck", "head"}) {
+            bool neck = std::string(key) == "neck";
+            double len = (neck ? v.neck : v.head)*length;
+            if (!len) continue;
+            Vec3 root = parts[parent].points.back();
+            std::vector<Vec3> pts;
+            if (neck) {
+                // Arched neck (animals.py): tangential at the body and at the head.
+                double lift = .63*std::cos(v.tilt);
+                pts.push_back(root);
+                for (int k = 0; k < 4; ++k) {
+                    double t = k/3.;
+                    double pitch = t*v.tilt + 1.2*(v.tilt/2 + lift)*std::sin(PI*t);
+                    pts.push_back(move(pts.back(), direction(0, pitch), len/4));
+                }
+            } else {
+                Vec3 axis = direction(0, v.tilt);
+                for (int i = 0; i < 5; ++i) pts.push_back(move(root, axis, len*i/4));
+            }
+            static const double neckProfile[] = {.51, .42, .36, .34, .39};
+            static const double headProfile[] = {.46, .71, .76, .64, .31};
+            std::vector<Vec2> radii;
+            for (int i = 0; i < 5; ++i) {
+                double s = neck ? neckProfile[i] : headProfile[i];
+                radii.push_back({half[0]*s, half[1]*s});
+            }
+            parent = add(parent, pts, radii, v.color, std::nullopt, key);
+        }
+        if (v.tail) {
+            double len = v.tail*length;
+            std::vector<Vec3> pts;
+            std::vector<Vec2> radii;
+            Vec3 start = parts[body].points[0];
+            Vec2 r0 = parts[body].radii[0];
+            for (int i = 0; i < 9; ++i) {
+                double t = i/8.;
+                Vec3 p = move(start, forward, -len*t);
+                p[0] -= len*v.bend*std::sin(PI*t)/PI;
+                pts.push_back(move(p, up, -.16*len*t*t));
+                radii.push_back({r0[0]*(1 - .95*t)*.78, r0[1]*(1 - .95*t)*.78});
+            }
+            add(body, pts, radii, v.color, std::nullopt, "tail");
+        }
+        return v.head ? parent : body;
+    }
+
+    void sensors(int head) {
+        double size = pymin(half[0], half[1])*2*v.sensorSize;
+        if (!size) return;
+        auto [center, wh] = sampleAxis(parts[head], v.sensorPosition);
+        double w = wh[0], h = wh[1];
+        for (int i = 0; i < v.sensors; ++i) {
+            double angle = v.sensors != 2 ? TAU*i/v.sensors : PI*i;
+            angle = clearRays(angle, size, reachOf(w, h, angle));
+            double reach = reachOf(w, h, angle);
+            Vec3 dir = move({std::cos(angle), 0., 0.}, up, std::sin(angle));
+            std::vector<Vec3> pts{move(center, dir, inset(reach, size)), move(center, dir, reach + .3*size)};
+            add(head, pts, {{size, size}, {size*.88, size*.88}}, {.01, .012, .018}, std::nullopt, "sensor");
+        }
+    }
+
+    void appendages(int body, int head, const Appendage& a) {
+        bool paired = a.layout == "paired", ring = a.layout == "ring";
+        int count = a.count;
+        for (int i = 0; i < count; ++i) {
+            double u = a.position;
+            if (!ring) u = pymax(0., pymin(1., u + (i - (count - 1)/2.)*a.spacing));
+            int parent = (a.kind == "beak" || a.kind == "antenna") ? head : body;
+            auto [center, wh] = sampleAxis(parts[parent], u);
+            double w = wh[0], h = wh[1];
+            double yaw = ring ? a.yaw + TAU*i/count : a.yaw + 0;
+            double child = pymax(a.width, a.depth)/2;
+            std::vector<int> signs = paired ? std::vector<int>{-1, 1} : std::vector<int>{1};
+            for (int sign : signs) {
+                Vec3 root = center;
+                auto place = [&](double angle, double scaleX) {
+                    double reach = reachOf(w, h, angle);
+                    double out = inset(reach, child);
+                    root[0] += scaleX*std::cos(angle)*out;
+                    root = move(root, up, std::sin(angle)*out);
+                };
+                if (paired) {
+                    bool above = a.kind == "wing" || a.kind == "antenna" || a.kind == "horn" || a.kind == "flap";
+                    double angle = above ? PI/4 : -PI/4;
+                    double reach = reachOf(w, h, angle);
+                    double out = inset(reach, child);
+                    root[0] += sign*std::cos(angle)*out;
+                    root = move(root, up, std::sin(angle)*out);
+                } else if (ring) {
+                    place(clearRays(std::atan2(-std::cos(yaw), std::sin(yaw)), child, pymin(w, h)), 1);
+                } else if (a.kind == "fin") {
+                    int side = std::sin(a.pitch) >= 0 ? 1 : -1;
+                    place(clearRays(side*PI/2, child, h), 1);
+                }
+                chain(parent, root, sign*yaw, a);
+            }
+        }
+    }
+
+    void chain(int parent, const Vec3& root, double yaw, const Appendage& a) {
+        bool limb = a.kind == "limb";
+        double len = a.length;
+        int n = a.segments;
+        std::vector<Vec3> pts{root};
+        std::vector<Vec2> radii;
+        for (int i = 0; i <= n; ++i) {
+            double t = (double)i/n;
+            double s = 1 + (a.taper - 1)*t;
+            if (limb && i == n) s *= 1.24;
+            radii.push_back({a.width*s/2, a.depth*s/2});
+            if (!i) continue;
+            double pitch = a.pitch;
+            Vec3 d;
+            if (limb) {
+                double angle = a.bend*std::cos(TAU*(i - .5)/n);
+                d = direction(yaw, pitch);
+                double y = d[1], z = d[2];
+                d[1] = y*std::cos(angle) + z*std::sin(angle);
+                d[2] = z*std::cos(angle) - y*std::sin(angle);
+            } else {
+                pitch += a.bend*(2*(i - .5)/n - 1);
+                d = direction(yaw, pitch);
+            }
+            pts.push_back(move(pts.back(), d, len/n));
+        }
+        Vec3 across{std::cos(yaw), 0., -std::sin(yaw)};
+        int part = add(parent, pts, radii, a.color, limb ? std::nullopt : std::optional<Vec3>(across), a.kind);
+        for (int i = 0; i < a.digits; ++i) {
+            double spread = (i - (a.digits - 1)/2.)/std::max(1, a.digits - 1);
+            Vec3 last = pts.back();
+            Vec3 tip = move(last, direction(1.7*spread, -.1), len*.17);
+            double r = pymin(radii.back()[0], radii.back()[1])*.52;
+            add(part, {last, tip}, {{r, r}, {r*.6, r*.6}}, a.color, std::nullopt, "digit");
+        }
+        if (v.cover == "feathers" && (a.kind == "wing" || a.kind == "tail")) {
+            for (int i = 1; i <= n; ++i) {
+                auto [p, wd] = sampleAxis(parts[part], (double)i/n);
+                double width = wd[0], depth = wd[1];
+                double fan = a.kind == "tail" ? (2.*i/n - 1)*.52 : -.3*std::sin(yaw);
+                Vec3 tip = move(p, direction(PI + fan, 0), width + len*.18);
+                double r = len*.56/n;
+                add(part, {p, tip}, {{r, depth}, {r*.32, depth*.4}}, v.accent, std::nullopt, "feather");
+            }
+        }
+    }
+
+    void finish() {
+        double weight = 1 - v.plant;
+        for (auto& part : parts) {
+            for (auto& p : part.points)
+                for (auto& x : p) x = x*weight;
+            for (auto& r : part.radii)
+                for (auto& x : r) x = x*weight;
+        }
+    }
+
+private:
+    const Traits& v;
+    double length;
+    Vec2 half;
+    Vec3 forward, up;
+    double phase;
+};
+
+inline const double GOLDEN = PI*(3 - std::sqrt(5.0));
+
+inline Vec3 plantUnit(const Vec3& a) {
+    double length = pyFsumUnitLength(a);
+    require(!(length < 1e-12), "degenerate plant direction");
+    return {a[0]/length, a[1]/length, a[2]/length};
+}
+inline Vec3 radialDir(double angle) { return {std::cos(angle), 0., std::sin(angle)}; }
+inline Vec3 plantNormal(const Vec3& axis, Vec3 hint) {
+    double d = pyDot(axis, hint);
+    if (std::fabs(d) > .9999) {
+        const Vec3 options[3] = {{1., 0., 0.}, {0., 1., 0.}, {0., 0., 1.}};
+        int best = 0;
+        double key = std::fabs(pyDot(options[0], axis));
+        for (int i = 1; i < 3; ++i) {
+            double k = std::fabs(pyDot(options[i], axis));
+            if (k < key) key = k, best = i;
+        }
+        hint = options[best];
+        d = pyDot(axis, hint);
+    }
+    return plantUnit(add(hint, axis, -d));
+}
+inline std::vector<Vec3> arc(const Vec3& base, const Vec3& fwd, const Vec3& side, double length, double angle,
+                             double bend, int steps) {
+    std::vector<Vec3> pts{base};
+    for (int j = 0; j < steps; ++j) {
+        double theta = angle + bend*(j + .5)/steps;
+        Vec3 d;
+        for (int c = 0; c < 3; ++c) d[c] = std::cos(theta)*fwd[c] + std::sin(theta)*side[c];
+        pts.push_back(add(pts.back(), d, length/steps));
+    }
+    return pts;
+}
+inline std::pair<Vec3, Vec3> attach(const Part& part, double fraction) {
+    const auto& path = part.points;
+    double f = fraction*(double)(path.size() - 1);
+    long i = std::min((long)f, (long)path.size() - 2);
+    Vec3 delta = add(path[i+1], path[i], -1);
+    return {add(path[i], delta, f - (double)i), plantUnit(delta)};
+}
+inline std::vector<Vec2> taper(size_t n, double width, double depth, double end) {
+    std::vector<Vec2> out;
+    for (size_t i = 0; i < n; ++i) {
+        double r = 1 + (end - 1)*(double)i/(double)(n - 1);
+        out.push_back({width*.5*r, depth*.5*r});
+    }
+    return out;
+}
+
+inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
+    std::vector<Part> parts;
+    double weight = v.plant;
+    if (!weight) return parts;
+    auto noise = [&](const std::string& addr) {
+        std::string text = std::to_string(seed) + "/" + addr;
+        auto raw = data::sha256(text.data(), text.size());
+        std::uint32_t x = (std::uint32_t)raw[0] << 24 | (std::uint32_t)raw[1] << 16 | (std::uint32_t)raw[2] << 8 | raw[3];
+        return v.variation*((double)x/2147483648. - 1);
+    };
+    auto emit = [&](const std::string& role, int parent, std::vector<Vec3> pts, std::vector<Vec2> radii,
+                    const Vec3& color, std::optional<Vec3> dir = std::nullopt) {
+        Part p;
+        p.id = "p" + std::to_string(parts.size());
+        p.parent = parent;
+        p.points = std::move(pts);
+        p.radii = std::move(radii);
+        p.color = {color[0], color[1], color[2], 1.};
+        p.role = role;
+        p.cover = v.cover;
+        p.plant = true;
+        if (role == "leaf" || role == "leaflet") p.margins = {0., PI};
+        p.up = dir;
+        parts.push_back(std::move(p));
+        return (int)parts.size() - 1;
+    };
+    struct Bud {
+        std::string addr;
+        int part;
+        double size, phi;
+    };
+    int roots = v.axes;
+    double phase = .2 + PI*noise("phase");
+    std::vector<Bud> level;
+    const Vec3 vertical{0., 1., 0.};
+    for (int i = 0; i < roots; ++i) {
+        std::string addr = std::to_string(i);
+        double phi = phase + i*GOLDEN + .38*noise(addr + "/phi");
+        double incline = v.tilt + v.spread*(.63 + .37*std::sqrt((i + .5)/roots))*(double)(roots > 1);
+        double size = v.length*weight*(1 + .59*noise(addr + "/length"));
+        auto pts = arc({0., 0., 0.}, vertical, radialDir(phi), size, incline + .24*noise(addr + "/tilt"), v.bend,
+                       v.segments);
+        double w = v.width*weight, d = v.depth*weight;
+        auto radii = taper(pts.size(), w, d, v.taper);
+        int stem = emit("stem", -1, pts, radii, v.color);
+        level.push_back({addr, stem, size, phi});
+    }
+    std::vector<Bud> stems = level;
+    for (int order = 0; order < v.orders; ++order) {
+        if (!v.branches) break;
+        std::vector<Bud> buds;
+        int fan = std::min(v.branches, std::max(1, 96/(int)level.size()));
+        for (const auto& [addr, parent, length, phi] : level) {
+            for (int j = 0; j < fan; ++j) {
+                std::string tag = addr + "/" + std::to_string(j);
+                double f = (j + .13 + .08*noise(tag + "/level"))/fan;
+                double start = v.branchStart;
+                auto [base, tangent] = attach(parts[parent], start + .94*(1 - start)*f);
+                double angle = phi + j*GOLDEN + .25*noise(tag + "/angle");
+                if (order) angle = phi + (j % 2 ? 1 : -1)*(.57 + .41*j) + .25*noise(tag + "/angle");
+                double size = length*v.branchScale*(1 - .32*f)*(1 + .45*noise(tag + "/length"));
+                int steps = std::max(3, std::min(12, v.segments/(order + 1)));
+                double theta = v.branchAngle;
+                double turn = -theta*pymin(1., .38 + .81*v.taper);
+                auto path = arc(base, tangent, plantNormal(tangent, radialDir(angle)), size, theta, turn, steps);
+                double ratio = .34 + .45*pymin(v.taper, 1.);
+                Vec2 r0 = parts[parent].radii[0];
+                auto radii = taper(path.size(), 2*r0[0]*ratio, 2*r0[1]*ratio, v.taper);
+                int child = emit("branch", parent, path, radii, v.color);
+                buds.push_back({tag, child, size, angle});
+            }
+        }
+        level = buds;
+        stems.insert(stems.end(), buds.begin(), buds.end());
+    }
+    if (v.ribs) {
+        for (const auto& bud : stems) {
+            int n = std::min(v.ribs, std::max(1, 256/(int)stems.size()));
+            for (int j = 0; j < n; ++j) {
+                Vec3 ray = radialDir(bud.phi + TAU*j/n);
+                const Part stem = parts[bud.part];
+                std::vector<Vec3> pts{stem.points[0]};
+                std::vector<Vec2> radii{{.2*stem.radii[0][0], .2*stem.radii[0][1]}};
+                for (size_t k = 1; k < stem.points.size(); ++k) {
+                    auto axis = attach(stem, (k - .5)/(double)(stem.points.size() - 1)).second;
+                    Vec3 side = plantNormal(axis, ray);
+                    double radius = pymin(stem.radii[k][0], stem.radii[k][1]);
+                    pts.push_back(add(stem.points[k], side, .94*radius));
+                    radii.push_back({.21*radius, .21*radius});
+                }
+                emit("rib", bud.part, pts, radii, v.accent);
+            }
+        }
+    }
+    if (!v.leaves) return parts;
+    int count = std::min(v.leaves, std::max(1, 256/(int)level.size()));
+    int divisions = std::min(v.leafDivisions, std::max(1, 448/(count*(int)level.size())));
+    for (const auto& [addr, stem, unused, phi] : level) {
+        (void)unused;
+        for (int j = 0; j < count; ++j) {
+            std::string tag = addr + "/blade/" + std::to_string(j);
+            double f = (j + .45 + .19*noise(tag))/count;
+            double start = v.branchStart;
+            auto [pos, tangent] = attach(parts[stem], start + (1 - start)*f);
+            double angle, shortening;
+            if (divisions) {
+                angle = phi + (j % 2 ? 1 : -1)*PI/2;
+                shortening = 1 - .65*f*f;
+            } else {
+                angle = phi + j*GOLDEN + .4*noise(tag + "/phi");
+                shortening = 1.;
+            }
+            Vec3 out = plantNormal(tangent, radialDir(angle));
+            double length = weight*v.leafLength*shortening*(1 + .35*noise(tag + "/size"));
+            double width = weight*v.leafWidth*shortening;
+            auto path = arc(pos, tangent, out, length, v.leafAngle, v.leafBend, 5);
+            Vec3 wide = plantNormal(out, divisions ? tangent : radialDir(angle + PI/2));
+            if (divisions) width *= .34;
+            std::vector<Vec2> radii;
+            for (double r : {.19, .69, 1., .86, .50, .055}) radii.push_back({width*.5*r, width*.105*r});
+            int blade = emit("leaf", stem, path, radii, v.leafColor, wide);
+            for (int k = 0; k < divisions; ++k) {
+                double g = (k + .55)/divisions;
+                auto [base, axis] = attach(parts[blade], .08 + .83*g);
+                for (int sign : {-1, 1}) {
+                    Vec3 side = plantNormal(axis, {sign*tangent[0], sign*tangent[1], sign*tangent[2]});
+                    double span = weight*v.leafWidth*(.94 - .46*g);
+                    auto leaflet = arc(base, axis, side, span, 1.02, .16, 2);
+                    double w = pymin(.38*span, .60*length/divisions);
+                    std::vector<Vec2> lr;
+                    for (double r : {.15, .5, .055}) lr.push_back({w*r, .25*w*r});
+                    emit("leaflet", blade, leaflet, lr, v.leafColor, plantNormal(axis, side));
+                }
+            }
+        }
+    }
+    return parts;
+}
+} // namespace detail
+
+inline Plan buildPlan(const Traits& v, std::uint32_t seed) {
+    Plan plan;
+    if (v.plant < 1) {
+        detail::Animal a(v, seed);
+        int body = a.trunk();
+        int head = a.axial(body);
+        a.sensors(head);
+        for (const auto& g : v.appendages) a.appendages(body, head, g);
+        a.finish();
+        plan.parts = std::move(a.parts);
+    }
+    if (v.plant > 0) {
+        auto p = detail::plants(v, seed);
+        int offset = (int)plan.parts.size();
+        for (auto& part : p) {
+            if (part.parent >= 0) part.parent += offset;
+            plan.parts.push_back(std::move(part));
+        }
+    }
+    require(!plan.parts.empty(), "empty plan");
+    return plan;
+}
+
+// json.dumps(plan, sort_keys=True, separators=(",", ":")) of the Python plan.
+inline std::string canonicalJson(const Plan& plan) {
+    auto vec = [](auto const& row) {
+        std::string s = "[";
+        for (size_t i = 0; i < row.size(); ++i) s += (i ? "," : "") + pyFloat(row[i]);
+        return s + "]";
+    };
+    auto rows = [&](auto const& list) {
+        std::string s = "[";
+        for (size_t i = 0; i < list.size(); ++i) s += (i ? "," : "") + vec(list[i]);
+        return s + "]";
+    };
+    std::string out = "{\"parts\":[";
+    for (size_t i = 0; i < plan.parts.size(); ++i) {
+        const auto& p = plan.parts[i];
+        if (i) out += ",";
+        out += "{\"color\":" + vec(p.color) + ",\"cover\":\"" + p.cover + "\",\"id\":\"" + p.id + "\"";
+        if (p.plant) out += ",\"margins\":" + vec(p.margins);
+        out += ",\"parent\":" + (p.parent < 0 ? std::string("null") : "\"" + plan.parts[p.parent].id + "\"");
+        out += ",\"points\":" + rows(p.points) + ",\"radii\":" + rows(p.radii);
+        out += ",\"role\":\"" + p.role + "\",\"sharpEdges\":[]";
+        if (p.up) out += ",\"up\":" + vec(*p.up);
+        out += "}";
+    }
+    return out + "]}";
+}
+
+inline std::string planDigest(const Plan& plan) {
+    auto text = canonicalJson(plan);
+    return hex(data::sha256(text.data(), text.size()));
+}
+
+} // namespace aiverse::genesis::morph

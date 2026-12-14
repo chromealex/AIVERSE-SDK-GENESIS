@@ -6,6 +6,7 @@
 #include "Design.h"
 #include "Gait.h"
 #include "BodyPlan.h"
+#include "PlantPlan.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -445,6 +446,34 @@ Value bodyPlans(const std::vector<bodyplan::Plan>& plans) {
     return a;
 }
 
+// One vegetation layer's plan with its morphospace/1 plant vector.
+Value plantValue(const plantplan::Plan& p) {
+    auto v=plugins::json::parseOr(plantplan::json(p));
+    v.set("vector",plugins::json::parseOr(plantplan::vector(p)));
+    return v;
+}
+
+Value plantPlans(const std::vector<plantplan::Plan>& plans) {
+    auto a=Value::array();
+    for (const auto& p : plans) a.push(plantValue(p));
+    return a;
+}
+
+// The tallest layer that grows here stands for the producer species.
+const plantplan::Plan* tallestPlant(const std::vector<plantplan::Plan>& plans) {
+    for (const auto& p : plans) if (p.viable && p.layer!=plantplan::Layer::aquatic) return &p;
+    return nullptr;
+}
+
+Value plantplanReply(const Request& r) {
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    const auto plans=plantplan::flora(environment(r));
+    auto result=Value::object();
+    result.set("schema",Value::number(1)).set("experiment",Value::string("plantplan"))
+          .set("preset",Value::string(r.preset)).set("plans",plantPlans(plans));
+    return result;
+}
+
 Value bodyplanReply(const Request& r) {
     if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
     const auto plans=bodyplan::fauna(environment(r));
@@ -511,6 +540,10 @@ Value worldReply(Request r,const design::Brief& b) {
     const auto look=styleLook(b.style);
     // The planet's own body plans (BodyPlan.h); the recipes stay the deer baker's.
     const auto plans=bodyplan::fauna(environment(r));
+    auto vegetation=plantplan::flora(environment(r));
+    // The plans say what could grow; the simulated biosphere says whether anything does.
+    if (!plants) for (auto& p : vegetation) { p.viable=false; p.coverPermille=0; }
+    const auto* plantForm=tallestPlant(vegetation);
     auto planOf=[&](Role role) -> const bodyplan::Plan& {
         return plans[std::size_t(role==Role::Predator ? bodyplan::Niche::predator : bodyplan::Niche::grazer)];
     };
@@ -620,6 +653,7 @@ Value worldReply(Request r,const design::Brief& b) {
                 c.set("look",std::move(l));
             }
             if (!tree) c.set("form",planValue(planOf(w.role)));
+            else if (plantForm) c.set("form",plantValue(*plantForm));
             c.set("adjusted",std::move(adjusted)).set("recipe",source);
             creatures.push(std::move(c));
             ++produced;
@@ -638,14 +672,15 @@ Value worldReply(Request r,const design::Brief& b) {
          .set("style",Value::string(b.style)).set("budget",std::move(budget))
          .set("requests",std::move(requests)).set("warnings",std::move(warnings));
     auto result=Value::object();
-    result.set("schema",Value::number(28)).set("experiment",Value::string("world"))
+    result.set("schema",Value::number(29)).set("experiment",Value::string("world"))
           .set("preset",Value::string(r.preset))
           .set("requestedGeneration",Value::number(requested))
           .set("status",Value::string(animals ? "living" : plants ? "plants-only" : "barren"))
           .set("planet",std::move(planet)).set("community",std::move(community))
           .set("design",std::move(brief))
           .set("creatures",std::move(creatures))
-          .set("bodyPlans",bodyPlans(plans));
+          .set("bodyPlans",bodyPlans(plans))
+          .set("plantPlans",plantPlans(vegetation));
     return result;
 }
 
@@ -654,7 +689,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="init" || method=="lifecycle") return reply.ok();
         static const std::set<std::string> methods{
             "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace","ecosystem","gait","bodyplan"};
+            "origins","physiology","morphospace","ecosystem","gait","bodyplan","plantplan"};
         if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
         try {
             // Own parser: rig requests exceed the 1024-byte read() limit.
@@ -663,6 +698,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
             if (method=="ecosystem") return reply.ok(ecosystem::bridge::reply(args));
             // Wide planet ranges like `physiology`: body plans have no simulation limits.
             if (method=="bodyplan") return reply.ok(plugins::json::dump(bodyplanReply(read(args,true,true,true))));
+            if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
                 auto r=read(brief.planet,true,true,false);

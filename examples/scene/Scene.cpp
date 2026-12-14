@@ -22,6 +22,7 @@
 #include "engine/render/Model.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -51,6 +52,12 @@ float3 climate(const Spec& s,float3 c) {
     return t<0 ? mix(c,{.78f,.8f,.8f},-t*.6f) : mix(c,{.78f,.68f,.36f},t*.5f);
 }
 
+// Plan colours are linear; vertex colours are display values.
+float3 display(const std::array<float,3>& c,float k=1) {
+    return {std::pow(std::clamp(c[0]*k,0.f,1.f),1/2.2f),std::pow(std::clamp(c[1]*k,0.f,1.f),1/2.2f),
+            std::pow(std::clamp(c[2]*k,0.f,1.f),1/2.2f)};
+}
+
 render::Mesh terrainMesh(gfx::Device& dev,Herd& h) {
     const float ext=Herd::kArena+10.f, step=1.f, sea=h.seaLevel();
     const int n=int(2*ext/step);
@@ -59,8 +66,18 @@ render::Mesh terrainMesh(gfx::Device& dev,Herd& h) {
     auto at=[&](int i,int j) -> float& { return ys[std::size_t(j*(n+1)+i)]; };
     for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) at(i,j)=h.heightAt(-ext+float(i)*step,-ext+float(j)*step);
     render::MeshBuilder b;
-    const float3 sand=climate(s,{.76f,.7f,.52f}), grass=climate(s,{.28f,.47f,.2f}), dry=climate(s,{.5f,.52f,.3f}),
-        rock=climate(s,{.45f,.42f,.4f}), wet={.42f,.38f,.3f};
+    const float3 sand=climate(s,{.76f,.7f,.52f}), rock=climate(s,{.45f,.42f,.4f}), wet={.42f,.38f,.3f};
+    float3 grass=climate(s,{.28f,.47f,.2f}), dry=climate(s,{.5f,.52f,.3f});
+    if (s.planned) {
+        // The ground layer's own foliage over bare soil, as much as it covers; none: bare soil.
+        const float3 soil=climate(s,{.52f,.45f,.36f});
+        const auto* g=s.plant("ground");
+        const float cover=g ? std::clamp(float(g->coverPermille)/1000.f,0.f,1.f) : 0.f;
+        const float3 leaf=g ? display(g->leafColor,.9f) : soil;
+        grass=mix(soil,leaf,cover);
+        if (!g) grass=soil;
+        dry=mix(grass,soil,.6f);
+    }
     for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
         const int i0=std::max(i-1,0), i1=std::min(i+1,n), j0=std::max(j-1,0), j1=std::min(j+1,n);
         const float dx=(at(i1,j)-at(i0,j))/(float(i1-i0)*step), dz=(at(i,j1)-at(i,j0))/(float(j1-j0)*step);
@@ -89,7 +106,7 @@ render::Mesh seaMesh(gfx::Device& dev,float y) {
     return b.upload(dev);
 }
 
-// One tree at unit Tree.scale, from the biosphere growth: leader height and trunk radius.
+// One tree at unit Tree.scale, from the biosphere growth (schema 26 to 28 replies).
 render::Mesh treeMesh(gfx::Device& dev,const Spec& s) {
     const float h=std::max(float(s.growth.leaderMm)*.001f,.8f), r=std::max(float(s.growth.radiusMm)*.001f,.03f);
     render::MeshBuilder b;
@@ -99,6 +116,147 @@ render::Mesh treeMesh(gfx::Device& dev,const Spec& s) {
     b.color(rgb(leaf)).sphere({0,h*.6f,0},cr*1.15f,8,12);
     b.color(rgb(leaf*.85f)).sphere({cr*.35f,h*.78f,-cr*.2f},cr*.9f,8,12);
     b.color(rgb(leaf*1.1f)).sphere({-cr*.25f,h*.92f,cr*.15f},cr*.65f,7,10);
+    return b.upload(dev);
+}
+
+// +Y of the local frame tilted by `tilt` from vertical toward the heading `yaw`, at `at`.
+render::mat4 orient(float3 at,float yaw,float tilt) {
+    using render::mat4;
+    return mat4::translate(at)*mat4::rotateY(yaw)*mat4::rotateZ(-tilt);
+}
+float3 along(float yaw,float tilt,float len) {
+    return {std::sin(tilt)*std::cos(yaw)*len,std::cos(tilt)*len,-std::sin(tilt)*std::sin(yaw)*len};
+}
+
+// A flat leaf or blade along local +Y, both faces, under the current transform.
+void blade(render::MeshBuilder& b,float len,float width,float droop) {
+    const float w=width*.5f;
+    const float3 p0{0,0,0}, p1{-w,len*.45f,droop*.3f}, p2{0,len,droop}, p3{w,len*.45f,droop*.3f};
+    b.quad(p0,p3,p2,p1);
+    b.quad(p0,p1,p2,p3);
+}
+
+// One plant of a layer at its plan's real size (metres), drawn at Tree.scale. Built only
+// from the plan's numbers: habit, stem and leaf choose the parts, sizes and angles shape them.
+render::Mesh plantMesh(gfx::Device& dev,const Plant& p) {
+    using render::mat4;
+    render::MeshBuilder b;
+    const float H=std::max(float(p.heightMm)*.001f,.01f), crown=std::max(float(p.crownMm)*.001f,.01f);
+    const float stem=std::max(float(p.stemMm)*.001f,.002f), leaf=std::max(float(p.leafMm)*.001f,.002f);
+    const float leafW=std::max(float(p.leafWidthMm)*.001f,.001f), angle=float(p.branchAngleMrad)*.001f;
+    const float leafAngle=float(p.leafAngleMrad)*.001f;
+    const float3 green=display(p.leafColor), bark=display(p.stemColor), flower=display(p.accent);
+    const auto tone=[&](float3 c,int i) { return c*(.82f+.36f*unit(hash(std::uint64_t(i),0x6c656166ULL))); };
+    const float golden=2.39996f;
+    if (p.habit=="branched") {
+        const bool needle=p.leaf=="needle";
+        const int stems=int(std::clamp<I>(p.stems,1,8));
+        for (int s=0;s<stems;++s) {
+            const float sy=float(s)*golden, st=stems>1 ? .35f : 0.f;
+            const float trunkH=needle ? H*.95f : stems>1 ? H*.55f : H*.4f;
+            const float r=stems>1 ? stem*.5f : stem*.5f;
+            b.transform(orient({0,-.05f,0},sy,st)).color(rgb(bark)).cylinder({0,0,0},r,trunkH+.05f,8,true,r*(needle ? .15f : .55f));
+            const float3 top=float3{0,-.05f,0}+along(sy,st,trunkH);
+            if (needle) {
+                // Tiers of drooping needle whorls, widest at the bottom: a narrow cone.
+                const int tiers=6;
+                for (int t=0;t<tiers;++t) {
+                    const float f=float(t)/float(tiers), y=H*(.18f+.8f*f), rr=crown*.5f*(1-f*.85f);
+                    b.transform(mat4::translate({0,y,0})).color(rgb(tone(green,t))).cone({0,-H*.06f,0},rr,H*.2f,10);
+                }
+                continue;
+            }
+            // Branches fan out at the plan's angle from the vertical; leaf clusters at their tips.
+            const int branches=stems>1 ? 3 : 6;
+            for (int k=0;k<branches;++k) {
+                const float yaw=sy+float(k)*golden, len=stems>1 ? H*.42f : crown*.42f;
+                const float3 base=top+float3{0,-trunkH*.18f*float(k%3)/2.f,0};
+                b.transform(orient(base,yaw,angle)).color(rgb(bark)).cylinder({0,0,0},r*.45f,len,6,true,r*.2f);
+                const float3 tip=base+along(yaw,angle,len);
+                const float blob=stems>1 ? crown*.22f : crown*.3f;
+                b.transform(mat4::translate(tip)*mat4::scale({1,stems>1 ? .8f : .72f,1})).color(rgb(tone(green,k+s*7)))
+                    .sphere({0,blob*.3f,0},blob,7,10);
+            }
+            const float cap=stems>1 ? crown*.25f : crown*.36f;
+            b.transform(mat4::translate(top)*mat4::scale({1,.75f,1})).color(rgb(tone(green,s+40))).sphere({0,cap*.9f,0},cap,7,12);
+        }
+    } else if (p.habit=="columnar" && p.leaf=="frond") {
+        // A slender, slightly leaning trunk with a crown of large drooping divided leaves.
+        b.transform(orient({0,-.05f,0},0,.06f)).color(rgb(bark)).cylinder({0,0,0},stem*.5f,H,8,true,stem*.38f);
+        const float3 top=float3{0,-.05f,0}+along(0,.06f,H);
+        const int n=int(std::clamp<I>(p.leaves,4,16));
+        for (int k=0;k<n;++k) {
+            const float yaw=float(k)*golden;
+            b.transform(orient(top,yaw,leafAngle+.25f*unit(hash(std::uint64_t(k),3)))).color(rgb(tone(green,k)));
+            blade(b,leaf,leafW,leaf*.35f);
+        }
+    } else if (p.habit=="columnar") {
+        // Succulent column (or barrel) with ribs; tall columns grow a few upturned arms.
+        const float r=stem*.5f, body=p.layer=="canopy" ? H : std::max(H-r,r);
+        b.transform(mat4::translate({0,-.05f,0})).color(rgb(green)).cylinder({0,0,0},r,body,12,false);
+        b.transform(mat4::translate({0,body-.05f,0})).color(rgb(green)).sphere({0,0,0},r,6,12);
+        if (p.ribs) for (int k=0;k<10;++k) {
+            const float a=float(k)*6.2831853f/10;
+            b.transform(mat4::translate({std::cos(a)*r*.96f,-.05f,std::sin(a)*r*.96f})).color(rgb(green*.72f))
+                .cylinder({0,0,0},r*.07f,body,4,false);
+        }
+        if (p.layer=="canopy") for (int k=0;k<3;++k) {
+            const float yaw=float(k)*golden+.4f, y=H*(.38f+.12f*float(k)), out=crown*.32f;
+            const float3 base{0,y,0};
+            b.transform(orient(base,yaw,1.5708f)).color(rgb(green)).cylinder({0,0,0},r*.62f,out,10,false);
+            const float3 elbow=base+along(yaw,1.5708f,out);
+            const float up=H*(.28f-.05f*float(k));
+            b.transform(mat4::translate(elbow)).color(rgb(green)).cylinder({0,-r*.5f,0},r*.62f,up+r*.5f,10,false)
+                .sphere({0,up,0},r*.62f,5,10);
+        }
+        b.transform(mat4::translate({0,body+r*.8f,0})).color(rgb(flower)).sphere({0,0,0},r*.3f,4,8);
+    } else if (p.habit=="rosette") {
+        // Leaves from one base: thick tapering cones for a succulent, flat blades for a herb.
+        const int n=int(std::clamp<I>(p.leaves,5,24));
+        const bool fleshy=p.leaf=="fleshy";
+        for (int k=0;k<n;++k) {
+            const float yaw=float(k)*golden, f=float(k)/float(n);
+            const float tilt=fleshy ? leafAngle*(.55f+.6f*f) : leafAngle, len=leaf*(1.f-.35f*(1-f));
+            b.transform(orient({0,0,0},yaw,tilt)).color(rgb(tone(green,k)));
+            if (fleshy) b.cone({0,0,0},leafW*.5f,len,6);
+            else blade(b,len,leafW,len*.1f);
+        }
+        b.transform({}).color(rgb(flower)).sphere({0,fleshy ? leaf*.2f : leaf*.35f,0},leafW*(fleshy ? .5f : .45f),5,8);
+    } else if (p.habit=="tuft") {
+        // A clump of narrow blades leaning out at the plan's angle.
+        const int n=int(std::clamp<I>(p.leaves,6,32));
+        for (int k=0;k<n;++k) {
+            const float yaw=float(k)*golden, f=unit(hash(std::uint64_t(k),11));
+            b.transform(orient({std::cos(yaw)*crown*.12f*f,0,std::sin(yaw)*crown*.12f*f},yaw,leafAngle*(.4f+.8f*f)))
+                .color(rgb(tone(green,k)));
+            blade(b,leaf*(.6f+.4f*unit(hash(std::uint64_t(k),12))),std::max(leafW,.004f)*1.6f,leaf*.15f);
+        }
+    } else if (p.habit=="cushion") {
+        // A low dome of tiny shoots.
+        b.transform(mat4::scale({1,std::max(H*2.f/crown,.15f),1})).color(rgb(green)).sphere({0,0,0},crown*.5f,6,14);
+        for (int k=0;k<7;++k) {
+            const float a=float(k)*golden, d=crown*.28f;
+            b.transform(mat4::translate({std::cos(a)*d,0,std::sin(a)*d})*mat4::scale({1,std::max(H*2.4f/crown,.2f),1}))
+                .color(rgb(tone(green,k))).sphere({0,0,0},crown*.22f,5,10);
+        }
+    } else {
+        // Frond: flexible stalks from a holdfast, blades along them, gas floats under the blades.
+        const int stalks=int(std::clamp<I>(p.stems,1,6));
+        for (int s=0;s<stalks;++s) {
+            const float yaw=float(s)*golden;
+            float3 at{0,0,0};
+            const int segs=6;
+            for (int k=0;k<segs;++k) {
+                const float tilt=.18f*std::sin(float(k)*1.3f+float(s)), len=H/float(segs);
+                b.transform(orient(at,yaw,tilt)).color(rgb(bark)).cylinder({0,0,0},stem*.5f,len,5,false);
+                const float3 next=at+along(yaw,tilt,len);
+                b.transform(orient(next,yaw+float(k)*1.7f,leafAngle)).color(rgb(tone(green,k+s*9)));
+                blade(b,leaf*.6f,leafW,leaf*.2f);
+                if (p.floats) b.transform(mat4::translate(next)).color(rgb(green*1.2f)).sphere({0,0,0},std::max(stem*1.6f,.02f),4,6);
+                at=next;
+            }
+        }
+    }
     return b.upload(dev);
 }
 
@@ -127,6 +285,7 @@ struct App {
     std::optional<std::string> reply;
     std::unique_ptr<Herd> herd;
     render::Mesh terrain, sea, tree;
+    std::vector<render::Mesh> plants;   // one mesh per viable layer of the planet's plant plans
     CreatureMeshes deer, hunter;
     CritterMeshes flyer, swimmer, crawler;   // the planet's other plans (Critters.h)
     int focus=0;                              // kFocus: what the camera follows
@@ -159,13 +318,18 @@ struct App {
         Spec spec;
         try { spec=readWorld(data); }
         catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
-        release(*dev,terrain); release(*dev,sea); release(*dev,tree); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
+        release(*dev,terrain); release(*dev,sea); release(*dev,tree); releasePlants(); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
         releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler);
         herd=std::make_unique<Herd>(spec,"genesis-scene-"+std::to_string(seed));
         gravity=spec.gravityMilliG;
         terrain=terrainMesh(*dev,*herd);
         sea=seaMesh(*dev,herd->seaLevel());
-        if (spec.trees) tree=treeMesh(*dev,spec);
+        if (!spec.planned && spec.trees) tree=treeMesh(*dev,spec);
+        for (const auto& p:spec.plants) plants.push_back(plantMesh(*dev,p));
+        for (const auto& p:spec.plants)
+            std::printf("plant layer=%s habit=%s stem=%s leaf=%s height=%.2fm crown=%.2fm cover=%lld\n",p.layer.c_str(),
+                p.habit.c_str(),p.stem.c_str(),p.leaf.c_str(),double(p.heightMm)*.001,double(p.crownMm)*.001,
+                (long long)p.coverPermille);
         deer=buildPrimitiveDeer(*dev,spec.anatomy);
         if (spec.predator) hunter=buildPrimitiveDeer(*dev,spec.predatorAnatomy);
         flyer=buildCritter(*dev,spec.plan(bp::Niche::flyer));
@@ -208,6 +372,11 @@ struct App {
         cam.target=follow;
     }
 
+    void releasePlants() {
+        for (auto& m:plants) release(*dev,m);
+        plants.clear();
+    }
+
     void report() {
         const auto& s=herd->stats();
         const auto g=herd->meanGenes();
@@ -221,14 +390,27 @@ struct App {
         auto& l=renderer.lighting;
         l=render::Lighting{};
         l.sunDir={.5f,.9f,.3f};
-        l.sunIntensity=1.05f*std::clamp(float(s.lightPermille)/1000.f,.55f,1.35f);
-        if (s.preset=="redStar") {
-            l.sunColor={1.f,.64f,.46f}; l.skyColor={.42f,.3f,.3f}; l.groundColor={.3f,.2f,.17f}; l.fogColor={.55f,.38f,.33f};
-            l.sunDir={.7f,.45f,.2f};
-        } else if (s.preset=="locked") {
-            l.sunDir={.9f,.3f,.15f};   // tidally locked: the sun stays low over the terminator
-            l.sunColor={1.f,.82f,.62f};
+        float light=float(s.lightPermille);
+        // The star's colour from its red share (Sun 500), not from the preset's name.
+        const float red=std::clamp(float(s.redPermille-500)/500.f,-1.f,1.f);
+        if (red>0) {
+            l.sunColor=mix(l.sunColor,{1.f,.6f,.42f},red); l.skyColor=mix(l.skyColor,{.42f,.3f,.3f},red);
+            l.groundColor=mix(l.groundColor,{.3f,.2f,.17f},red); l.fogColor=mix(l.fogColor,{.55f,.38f,.33f},red);
+            l.sunDir=mix(l.sunDir,{.7f,.45f,.2f},red);
+        } else if (red<0) {
+            l.sunColor=mix(l.sunColor,{.82f,.9f,1.f},-red); l.skyColor=mix(l.skyColor,{.45f,.58f,.85f},-red);
         }
+        if (s.locked) {
+            // Tidally locked: the herd lives in the day-side ring the planet allows
+            // (BodyPlan.h lockedSite), and the sun stands still at that ring's height.
+            const auto site=genesis::bodyplan::lockedSite(s.lightPermille,s.temperatureC,s.oceanPermille,s.rainMm);
+            const float up=std::clamp(float(site-280)/3720.f,.05f,1.f), across=std::sqrt(1.f-up*up);
+            l.sunDir={across*.95f,up,across*.31f};
+            light=float(s.lightPermille*site/1000);
+            const float low=std::clamp((.4f-up)/.4f,0.f,1.f);   // a low sun shines warm
+            l.sunColor={l.sunColor.x,l.sunColor.y*(1.f-.18f*low),l.sunColor.z*(1.f-.38f*low)};
+        }
+        l.sunIntensity=1.05f*std::clamp(light/1000.f,.55f,1.35f);
         l.fogDensity=.003f;
     }
 
@@ -444,7 +626,8 @@ struct App {
         using render::mat4;
         renderer.drawMesh(terrain,{},{1,1,1,1},render::kDrawStatic);
         herd->world().each<Tree>([&](Entity,Tree& t) {
-            renderer.drawMesh(tree,mat4::translate({t.x,t.y,t.z})*mat4::rotateY(t.yaw)*mat4::scale({t.scale,t.scale,t.scale}),{1,1,1,1});
+            const auto& m=plants.empty() ? tree : plants[std::size_t(t.layer)];
+            renderer.drawMesh(m,mat4::translate({t.x,t.y,t.z})*mat4::rotateY(t.yaw)*mat4::scale({t.scale,t.scale,t.scale}),{1,1,1,1});
         });
         herd->world().each<Creature,Motion,Pose>([&](Entity,Creature& c,Motion& m,Pose& p) {
             // Coat colour and proportions come from this individual's ecosystem genes.
@@ -523,7 +706,7 @@ struct App {
 
     void shutdown() {
         if (dev) {
-            release(*dev,terrain); release(*dev,sea); release(*dev,tree); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
+            release(*dev,terrain); release(*dev,sea); release(*dev,tree); releasePlants(); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
             releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler);
             if (glb) render::releaseModel(*dev,*glb);
         }

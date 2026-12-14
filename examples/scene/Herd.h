@@ -1,6 +1,6 @@
 // Live demo scene model: a planet preset becomes terrain, a grove and a herd.
 //
-// world reply (schema 27)  ->  Spec: planet, tree growth, grazer and predator anatomy, counts
+// world reply (schema 29)  ->  Spec: planet, plant plans, grazer and predator anatomy, counts
 // Spec                     ->  TerraWeave terrain (relief and sea level from gravity and ocean)
 // Spec                     ->  ecosystem::Config (capacity from the herd, light from the star)
 // ecosystem::State         ->  one Creature entity per living individual, two grazing patches
@@ -48,8 +48,16 @@ struct Anatomy {
     I trunkMm=1200, depthMm=500, widthMm=380, legMm=800, neckMm=500, headMm=300, tailMm=200;
     I hornPermille=0, earPermille=500, eyePermille=500, coatPermille=500;
 };
-// Tree growth from the biosphere recipe.
+// Tree growth from the biosphere recipe (schema 26 to 28 replies).
 struct Growth { I leaderMm=3500, radiusMm=120, branchCount=6, leafMm=60; };
+// One vegetation layer of the planet's plant plans (PlantPlan.h, world schema 29).
+struct Plant {
+    std::string layer, habit, stem, leaf;
+    I heightMm=0, crownMm=0, stemMm=0, stems=1, branchAngleMrad=0, leafMm=0, leafWidthMm=0, leafAngleMrad=0;
+    I leaves=0, coverPermille=0;
+    bool ribs=false, floats=false;
+    std::array<float,3> leafColor{.1f,.28f,.06f}, stemColor{.33f,.25f,.18f}, accent{.9f,.8f,.3f};
+};
 
 struct Spec {
     std::string preset="earth", status="living";
@@ -67,6 +75,12 @@ struct Spec {
     std::array<bodyplan::Plan,5> plans{};
     bodyplan::Environment environment{};
     const bodyplan::Plan& plan(bodyplan::Niche n) const { return plans[std::size_t(n)]; }
+    bool planned=false;          // schema 29: vegetation comes from the plant plans
+    std::vector<Plant> plants;   // viable layers only, canopy first; empty before schema 29 or on a barren world
+    const Plant* plant(const char* layer) const {
+        for (const auto& p:plants) if (p.layer==layer) return &p;
+        return nullptr;
+    }
 };
 
 inline I num(const plugins::json::Value& v,const char* key,I def) {
@@ -110,7 +124,7 @@ inline Spec readWorld(const std::string& reply) {
     std::string error;
     if (!plugins::json::parse(reply,doc,&error) || !doc.isObject()) throw std::runtime_error("world reply: "+error);
     const I schema=num(doc,"schema",0);
-    if (schema<26 || schema>28) throw std::runtime_error("world reply: schema 26 to 28 expected");
+    if (schema<26 || schema>29) throw std::runtime_error("world reply: schema 26 to 29 expected");
     Spec s;
     s.preset=doc["preset"].str("earth");
     s.status=doc["status"].str();
@@ -165,6 +179,25 @@ inline Spec readWorld(const std::string& reply) {
         const auto p=readPlan(v);
         s.plans[std::size_t(p.niche)]=p;
     }
+
+    const auto rgb=[](const plugins::json::Value& c,std::array<float,3> def) {
+        if (c.arr.size()!=3) return def;
+        return std::array<float,3>{float(c.arr[0].num()),float(c.arr[1].num()),float(c.arr[2].num())};
+    };
+    s.planned=doc.find("plantPlans")!=nullptr;
+    for (const auto& p:doc["plantPlans"].arr) {
+        if (!p["viable"].boolean()) continue;
+        Plant x;
+        x.layer=p["layer"].str(); x.habit=p["habit"].str(); x.stem=p["stem"].str(); x.leaf=p["leaf"].str();
+        x.heightMm=num(p,"heightMm",0); x.crownMm=num(p,"crownMm",0); x.stemMm=num(p,"stemMm",0);
+        x.stems=num(p,"stems",1); x.branchAngleMrad=num(p,"branchAngleMrad",0);
+        x.leafMm=num(p,"leafMm",0); x.leafWidthMm=num(p,"leafWidthMm",0); x.leafAngleMrad=num(p,"leafAngleMrad",0);
+        x.leaves=num(p,"leaves",0); x.coverPermille=num(p,"coverPermille",0);
+        x.ribs=p["ribs"].boolean(); x.floats=p["floats"].boolean();
+        x.leafColor=rgb(p["leafColor"],x.leafColor); x.stemColor=rgb(p["stemColor"],x.stemColor); x.accent=rgb(p["accent"],x.accent);
+        s.plants.push_back(std::move(x));
+    }
+    if (s.planned) s.trees=!s.plants.empty();
     return s;
 }
 
@@ -274,7 +307,8 @@ struct Motion {
 // A skeleton/gait system reads Pose and writes bone transforms; the demo poses legs from it.
 // Flyers and swimmers advance the phase by their wing or tail beat instead.
 struct Pose { float phase=0; float stride=1; bool walking=false; };
-struct Tree { float x=0, y=0, z=0, scale=1, yaw=0; };
+// One plant of the grove; layer indexes Spec::plants (0 with the old single tree mesh).
+struct Tree { float x=0, y=0, z=0, scale=1, yaw=0; int layer=0; };
 // An animal of the flyer, swimmer or crawler plan. These niches are not in the ecosystem ledger
 // (it carries the grazer population); their numbers are fixed per planet and they do not die.
 enum class Mode : int { cruise, land, perched, takeoff, pause, flee };
@@ -445,18 +479,58 @@ private:
     }
 
     void plantGrove() {
-        // Density follows the producer share of the community.
-        const I count=std::clamp<I>(spec_.producersMilli/12,6,60);
         const float sea=seaLevel();
-        I planted=0;
-        for (I i=0;planted<count && i<count*8;++i) {
-            const auto h=hash(0x7472656573ULL,std::uint64_t(i));
-            const float x=(unit(h)*2.f-1.f)*kArena, z=(unit(hash(h,1))*2.f-1.f)*kArena;
-            const float y=heightAt(x,z);
-            if (y<sea+.4f) continue;
-            const auto e=world_.create();
-            world_.add<Tree>(e,Tree{x,y,z,.7f+.6f*unit(hash(h,2)),6.2831853f*unit(hash(h,3))});
-            ++planted;
+        if (!spec_.planned) {
+            // Schema 26 to 28: one tree form, density from the producer share of the community.
+            const I count=std::clamp<I>(spec_.producersMilli/12,6,60);
+            I planted=0;
+            for (I i=0;planted<count && i<count*8;++i) {
+                const auto h=hash(0x7472656573ULL,std::uint64_t(i));
+                const float x=(unit(h)*2.f-1.f)*kArena, z=(unit(hash(h,1))*2.f-1.f)*kArena;
+                const float y=heightAt(x,z);
+                if (y<sea+.4f) continue;
+                const auto e=world_.create();
+                world_.add<Tree>(e,Tree{x,y,z,.7f+.6f*unit(hash(h,2)),6.2831853f*unit(hash(h,3))});
+                ++planted;
+            }
+            return;
+        }
+        // Schema 29: every viable layer, its count from the layer's cover. Tall plants keep
+        // the meadows clear (the herd grazes there); ground plants cluster around them.
+        for (std::size_t li=0;li<spec_.plants.size();++li) {
+            const auto& p=spec_.plants[li];
+            const I cover=p.coverPermille;
+            const bool aquatic=p.layer=="aquatic", ground=p.layer=="ground";
+            const I count=p.layer=="canopy" ? std::clamp<I>(cover/10,cover>0 ? 6 : 0,90)
+                        : p.layer=="shrub" ? std::clamp<I>(cover/4,cover>0 ? 24 : 0,220)
+                        : ground ? std::clamp<I>(cover*7/10,cover>0 ? 80 : 0,700)
+                        : std::clamp<I>(cover/4,0,120);
+            const float h=float(p.heightMm)*.001f;
+            I planted=0;
+            for (I i=0;planted<count && i<count*12;++i) {
+                const auto r=hash(0x706c616e74ULL+li,std::uint64_t(i));
+                float x=(unit(r)*2.f-1.f)*kArena, z=(unit(hash(r,1))*2.f-1.f)*kArena;
+                if (ground && i%3!=0) {
+                    // Two thirds of the ground plants grow in the meadows, within 28 m of a patch.
+                    const auto& m=patch_[std::size_t(i/3%2)];
+                    const float a=6.2831853f*unit(hash(r,4)), d=28.f*std::sqrt(unit(hash(r,5)));
+                    x=m.first+d*std::cos(a); z=m.second+d*std::sin(a);
+                }
+                const float y=heightAt(x,z);
+                if (aquatic) { if (y>sea-.4f || y<sea-h*.9f) continue; }
+                else if (y<sea+.4f) continue;
+                if (!ground && !aquatic) {
+                    bool clear=true;
+                    for (const auto& m:patch_) {
+                        const float dx=x-m.first, dz=z-m.second;
+                        if (dx*dx+dz*dz<(p.layer=="canopy" ? 196.f : 36.f)) clear=false;
+                    }
+                    if (!clear) continue;
+                }
+                const auto e=world_.create();
+                world_.add<Tree>(e,Tree{x,y,z,.7f+.6f*unit(hash(r,2)),6.2831853f*unit(hash(r,3)),int(li)});
+                ++planted;
+            }
         }
     }
 

@@ -12,9 +12,10 @@
         }
         CHECK(sum>=Real::fromRatio(999999,1000000) && sum<=Real::fromRatio(1000001,1000000));
     };
-    auto evolve=[&](const char* key) {
+    auto evolve=[&](const char* key,int temperatureC=15) {
         World w;
         auto env=scenario(key);
+        env.planet.temperatureC=temperatureC;
         auto vegetation=foundBiosphere(w,env);
         auto id=foundOrigins(w);
         const auto& habitat=w.get<Biosphere>(vegetation);
@@ -55,10 +56,14 @@
     CHECK(normal==evolve("earth"));
     const auto a=originForm(normal), heavy=originForm(evolve("superEarth"));
     const auto sea=originForm(evolve("ocean")), dim=originForm(evolve("redStar"));
-    const auto cold=originForm(evolve("locked")), rich=originForm(evolve("alteredAir"));
+    const auto dry=originForm(evolve("locked")), rich=originForm(evolve("alteredAir"));
+    const auto cold=originForm(evolve("locked",-5));
     CHECK(a.bilateral && !heavy.bilateral && heavy.appendages>a.appendages);
     CHECK(sea.feeding==OriginFeeding::Filter && sea.limb==OriginLimb::Paddle);
     CHECK(dim.feeding==OriginFeeding::Hunt && dim.sensors>a.sensors);
+    // The dry locked world's temperate ring grows smaller bodies; a frozen one
+    // keeps only absorbers even under its star.
+    CHECK(dry.lengthMm<a.lengthMm && dry.appendages<a.appendages);
     CHECK(!cold.appendages && cold.feeding==OriginFeeding::Absorb);
     CHECK(rich.segments>a.segments && rich.reachMm>a.reachMm);
 

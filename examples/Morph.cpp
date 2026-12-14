@@ -1,0 +1,284 @@
+// Morphospace runtime CLI: `morph plan <vector.json> <seed>` prints the canonical plan.
+#include "MorphRemesh.h"
+#include "MorphGait.h"
+#include "MorphUv.h"
+#include "MorphLabel.h"
+#include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+using namespace aiverse::genesis::morph;
+static std::string slurp(const char* path) {
+    std::ifstream f(path, std::ios::binary);
+    std::stringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]`
+// mesh.json: {"positions":[[x,y,z]...], "faces":[[a,b,c]...], "owners":[part...], "colors"?:[[r,g,b,a]...]}
+// ("-" runs the C++ mesher and labels each face by the nearest part).
+static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
+    Json doc;
+    std::string error;
+    require(aiverse::plugins::json::parse(text, doc, &error), "mesh JSON");
+    Mesh mesh;
+    for (auto& p : doc["positions"].arr) mesh.positions.push_back({p.arr.at(0).num(), p.arr.at(1).num(), p.arr.at(2).num()});
+    for (auto& f : doc["faces"].arr) mesh.faces.push_back({(int)f.arr.at(0).i64(), (int)f.arr.at(1).i64(), (int)f.arr.at(2).i64()});
+    for (auto& o : doc["owners"].arr) mesh.owners.push_back((int)o.i64());
+    if (auto* c = doc.find("colors"))
+        for (auto& x : c->arr) colors->push_back({x.arr.at(0).num(), x.arr.at(1).num(), x.arr.at(2).num(), x.arr.at(3).num()});
+    return mesh;
+}
+
+static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv) {
+    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]");
+    bool walk = false;
+    double gravity = 1;
+    for (int i = 6; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--gait") walk = true;
+        else if (a == "--gravity" && i + 1 < argc) gravity = std::stod(argv[++i]);
+        else fail("unknown option " + a);
+    }
+    auto t0 = std::chrono::steady_clock::now();
+    std::vector<Vec4> colors;
+    Mesh mesh;
+    if (std::string(argv[4]) == "-") {
+        // Labelled mesher output (MorphLabel.h): faces carry their part, joins are checked.
+        PartMeshOptions po;
+        if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
+        PartMesh pm = meshPlan(plan, po);
+        for (auto& issue : pm.issues) std::cerr << "mesher issue: " << issue << "\n";
+        mesh.positions = std::move(pm.positions);
+        mesh.faces = std::move(pm.faces);
+        mesh.owners = std::move(pm.faceParts);
+        if (auto* dump = std::getenv("MORPH_DUMP")) {
+            std::ofstream out(dump);
+            out << "{\"positions\":[";
+            for (size_t i = 0; i < mesh.positions.size(); ++i) {
+                auto& p = mesh.positions[i];
+                out << (i ? "," : "") << "[" << pyFloat(p[0]) << "," << pyFloat(p[1]) << "," << pyFloat(p[2]) << "]";
+            }
+            out << "],\"faces\":[";
+            for (size_t i = 0; i < mesh.faces.size(); ++i)
+                out << (i ? "," : "") << "[" << mesh.faces[i][0] << "," << mesh.faces[i][1] << "," << mesh.faces[i][2] << "]";
+            out << "],\"owners\":[";
+            for (size_t i = 0; i < mesh.owners.size(); ++i) out << (i ? "," : "") << mesh.owners[i];
+            out << "]}\n";
+        }
+    } else mesh = readMesh(slurp(argv[4]), &colors);
+    auto t1 = std::chrono::steady_clock::now();
+    {
+        std::vector<char> used(plan.parts.size(), 0);
+        for (int o : mesh.owners) used.at(o) = 1;
+        std::string hidden;
+        for (size_t i = 0; i < used.size(); ++i)
+            if (!used[i]) hidden += " " + plan.parts[i].id;
+        if (!hidden.empty()) std::cerr << "parts without faces (not Q1):" << hidden << "\n";
+    }
+    Surface surface = makeSurface(plan, mesh.positions, mesh.faces, mesh.owners);
+    if (!colors.empty()) {
+        require(colors.size() == surface.positions.size(), "color count");
+        surface.colors = colors;
+    }
+    surface = unwrap(surface);
+    Skin skin = bindSkin(plan, surface);
+    Materials pbr = buildMaterials(plan, surface, seed);
+    std::vector<AnimClip> clips;
+    if (walk) {
+        auto binding = bindGait(plan, skin);
+        require(binding.has_value(), "no walking legs in this plan");
+        aiverse::genesis::gait::Options opt;
+        opt.gravity = gravity;
+        auto result = aiverse::genesis::gait::solve(binding->rig, opt);
+        for (auto& c : result.clips) clips.push_back(toAnim(c, *binding));
+        std::cerr << "gait " << result.pattern << " legs " << binding->rig.legs.size() << " speed " << result.speed
+                  << " m/s cycle " << result.cycle << " s unreachable " << result.checks.unreachable << "\n";
+    }
+    std::string glb = writeGlb(surface, skin, pbr, clips);
+    auto t2 = std::chrono::steady_clock::now();
+    std::ofstream(argv[5], std::ios::binary) << glb;
+    auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+    std::cerr << "export vertices " << surface.positions.size() << " faces " << surface.faces() << " bones "
+              << skin.bones.size() << " materials " << pbr.materials.size() << " bytes " << glb.size()
+              << " mesh ms " << ms(t0, t1) << " export ms " << ms(t1, t2) << "\n";
+    return 0;
+}
+
+int main(int argc, char** argv) try {
+    if (argc < 4) {
+        std::cerr << "usage: morph plan|digest <vector.json> <seed>\n";
+        return 2;
+    }
+    std::string cmd = argv[1];
+    auto traits = parseTraits(slurp(argv[2]));
+    auto seed = (std::uint32_t)std::stoul(argv[3]);
+    auto plan = buildPlan(traits, seed);
+    if (cmd == "plan") std::cout << canonicalJson(plan) << "\n";
+    else if (cmd == "digest") std::cout << planDigest(plan) << "\n";
+    else if (cmd == "surface") {
+        // Surface contract as JSON (morphospace mesh.finish field names).
+        auto t0 = std::chrono::steady_clock::now();
+        auto s = meshPlan(plan);
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        Mesh m{s.positions, s.faces, {}};
+        std::cerr << "faces " << s.faces.size() << " joins " << s.joins.size() << " issues " << s.issues.size()
+                  << " topology " << checkTopology(m).text() << " ms " << ms << "\n";
+        for (size_t i = 0; i < s.issues.size() && i < 20; ++i) std::cerr << "  issue " << s.issues[i] << "\n";
+        auto f32 = [](double x) { return pyFloat((double)(float)x); };
+        std::cout << "{\"positions\":[";
+        for (size_t i = 0; i < s.positions.size(); ++i) {
+            auto& p = s.positions[i];
+            std::cout << (i ? "," : "") << "[" << f32(p[0]) << "," << f32(p[1]) << "," << f32(p[2]) << "]";
+        }
+        std::cout << "],\"indices\":[";
+        for (size_t i = 0; i < s.faces.size(); ++i)
+            for (int k = 0; k < 3; ++k) std::cout << (i || k ? "," : "") << s.faces[i][k];
+        std::cout << "],\"faceParts\":[";
+        for (size_t i = 0; i < s.faceParts.size(); ++i)
+            std::cout << (i ? "," : "") << "\"" << plan.parts[s.faceParts[i]].id << "\"";
+        std::cout << "],\"joins\":[";
+        for (size_t i = 0; i < s.joins.size(); ++i) {
+            auto& j = s.joins[i];
+            std::cout << (i ? "," : "") << "{\"child\":\"" << plan.parts[j.child].id << "\",\"parent\":\""
+                      << plan.parts[j.parent].id << "\",\"loop\":[";
+            for (size_t k = 0; k < j.loop.size(); ++k) std::cout << (k ? "," : "") << j.loop[k];
+            std::cout << "]}";
+        }
+        std::cout << "],\"issues\":" << s.issues.size() << "}\n";
+    }
+    else if (cmd == "profile") {
+        SdfOptions so;
+        if (auto* x = std::getenv("MORPH_INNER")) so.innerBlend = std::stod(x);
+        Body body(plan, so);
+        double z0 = std::stod(argv[4]), z1 = std::stod(argv[5]);
+        double ang = std::stod(argv[6]);
+        Vec3 dir{std::cos(ang), std::sin(ang), 0};
+        double prevR = 0, prevSlope = 0;
+        for (int i = 0; i <= 80; ++i) {
+            double z = z0 + (z1 - z0)*i/80;
+            double lo = 0, hi = .5;
+            for (int it = 0; it < 60; ++it) {
+                double mid = .5*(lo + hi);
+                if (body(add(Vec3{0, 0, z}, dir, mid)) < 0) lo = mid; else hi = mid;
+            }
+            double slope = i ? std::atan2(lo - prevR, (z1 - z0)/80)*180/PI : 0;
+            std::printf("z %.4f r %.5f slope %.1f dslope %.1f\n", z, lo, slope, i > 1 ? slope - prevSlope : 0.);
+            prevR = lo;
+            prevSlope = slope;
+        }
+    }
+    else if (cmd == "probe") {
+        Body body(plan);
+        body.debug = true;
+        auto p = body.probe({std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6])}, std::stod(argv[7]));
+        std::cout << p.d << " " << p.owner << " " << p.feature << "\n";
+    }
+    else if (cmd == "raw") {
+        auto t0 = std::chrono::steady_clock::now();
+        SdfOptions so;
+        if (auto* x = std::getenv("MORPH_INNER")) so.innerBlend = std::stod(x);
+        if (auto* x = std::getenv("MORPH_OUTER")) so.outerBlend = std::stod(x);
+        Body body(plan, so);
+        MeshOptions mo;
+        if (auto* r = std::getenv("MORPH_RES")) mo.resolution = std::stod(r);
+        Mesher mesher(body, mo);
+        auto mesh = mesher.run();
+        {
+            std::map<int, int> hist;
+            for (auto& n : mesher.nodes)
+                if (n.child < 0 && n.vertex >= 0) hist[n.size]++;
+            for (auto [k, c] : hist) std::cerr << "  leaf " << k*mesher.unit << " x" << c << "\n";
+            std::map<std::string, int> own;
+            for (auto& n : mesher.nodes)
+                if (n.child < 0 && n.vertex >= 0 && n.size == 1) {
+                    auto p = body.probe(mesh.positions[n.vertex], 0);
+                    static int printed = 0;
+                    if (p.feature < 1e-4 && printed++ < 3) std::cerr << "    at " << mesh.positions[n.vertex][0] << " " << mesh.positions[n.vertex][1] << " " << mesh.positions[n.vertex][2] << "\n";
+                    own[p.owner >= 0 ? plan.parts[p.owner].id + " f=" + std::to_string(p.feature).substr(0, 7) : "-"]++;
+                }
+            int shown = 0;
+            for (auto& [k, c] : own)
+                if (c > 300 && shown++ < 25) std::cerr << "   finest " << k << " x" << c << "\n";
+        }
+        std::cerr << "dc faces " << mesh.faces.size() << " " << checkTopology(mesh).text() << "\n";
+        if (!std::getenv("MORPH_NOREMESH")) {
+            RemeshOptions ro;
+            if (auto* a = std::getenv("MORPH_ALPHA")) ro.alpha = std::stod(a);
+            Remesher rm(body, mesh, ro);
+            rm.verbose = true;
+            if (auto* st = std::getenv("MORPH_STAGES")) rm.stages = std::stoi(st);
+            mesh = rm.run();
+        }
+        auto t1 = std::chrono::steady_clock::now();
+    {
+        std::vector<char> used(plan.parts.size(), 0);
+        for (int o : mesh.owners) used.at(o) = 1;
+        std::string hidden;
+        for (size_t i = 0; i < used.size(); ++i)
+            if (!used[i]) hidden += " " + plan.parts[i].id;
+        if (!hidden.empty()) std::cerr << "parts without faces (not Q1):" << hidden << "\n";
+    }
+        std::cerr << "vertices " << mesh.positions.size() << " faces " << mesh.faces.size() << " nodes "
+                  << mesher.nodes.size() << " ms " << std::chrono::duration<double, std::milli>(t1 - t0).count() << "\n";
+        if (std::getenv("MORPH_ANALYZE")) {
+            std::unordered_map<std::uint64_t, int> edges;
+            std::map<std::string, int> causes;
+            auto nrm = [&](int f) {
+                auto t = mesh.faces[f];
+                return unit(cross(sub(mesh.positions[t[1]], mesh.positions[t[0]]), sub(mesh.positions[t[2]], mesh.positions[t[0]])));
+            };
+            for (int f = 0; f < (int)mesh.faces.size(); ++f)
+                for (int k = 0; k < 3; ++k) {
+                    int a = mesh.faces[f][k], b = mesh.faces[f][(k+1)%3];
+                    auto key = edgeKey(std::min(a, b), std::max(a, b));
+                    auto it = edges.find(key);
+                    if (it == edges.end()) { edges[key] = f; continue; }
+                    double ang = std::acos(std::clamp(dot(nrm(f), nrm(it->second)), -1., 1.))*180/PI;
+                    if (ang <= 30) continue;
+                    Vec3 mid = scale(add(mesh.positions[a], mesh.positions[b]), .5);
+                    auto p = body.probe(mid);
+                    double len = norm(sub(mesh.positions[a], mesh.positions[b]));
+                    // shortest edge among the two faces
+                    double shortest = INFINITY;
+                    for (int g : {f, it->second})
+                        for (int j = 0; j < 3; ++j)
+                            shortest = std::min(shortest, norm(sub(mesh.positions[mesh.faces[g][j]], mesh.positions[mesh.faces[g][(j+1)%3]])));
+                    std::string cause = plan.parts[p.owner].id + (len/p.local > .8 ? " coarse" : shortest < .1*len ? " sliver" : " other");
+                    causes[cause]++;
+                    static int shown = 0;
+                    if (p.owner == 0 && shown++ < 400 && std::getenv("MORPH_ANALYZE")[0] == '2')
+                        std::cout << mid[0] << " " << mid[1] << " " << mid[2] << " " << ang << " " << len << " " << p.local << "\n";
+                }
+            for (auto& [c, n] : causes) std::cerr << "  bad " << c << " x" << n << "\n";
+        }
+        std::vector<int> bad;
+        std::cerr << "topology " << checkTopology(mesh, &bad).text() << "\n";
+        for (size_t i = 0; i < bad.size() && i < 12; ++i) {
+            auto f = mesh.faces[bad[i]];
+            auto c = scale(add(add(mesh.positions[f[0]], mesh.positions[f[1]]), mesh.positions[f[2]]), 1./3);
+            auto p = body.probe(c);
+            std::cerr << "  bad face at " << c[0] << " " << c[1] << " " << c[2] << " owner "
+                      << (p.owner >= 0 ? plan.parts[p.owner].id : "-") << " feature " << p.feature << "\n";
+        }
+        if (std::getenv("MORPH_QUIET")) return 0;
+        std::cout << "{\"positions\":[";
+        for (size_t i = 0; i < mesh.positions.size(); ++i) {
+            auto& p = mesh.positions[i];
+            std::cout << (i ? "," : "") << "[" << pyFloat(p[0]) << "," << pyFloat(p[1]) << "," << pyFloat(p[2]) << "]";
+        }
+        std::cout << "],\"faces\":[";
+        for (size_t i = 0; i < mesh.faces.size(); ++i) {
+            auto& f = mesh.faces[i];
+            std::cout << (i ? "," : "") << "[" << f[0] << "," << f[1] << "," << f[2] << "]";
+        }
+        std::cout << "]}\n";
+    }
+    else if (cmd == "export") return exportGlb(plan, seed, argc, argv);
+    else return 2;
+    return 0;
+} catch (const std::exception& e) {
+    std::cerr << "morph: " << e.what() << "\n";
+    return 1;
+}
