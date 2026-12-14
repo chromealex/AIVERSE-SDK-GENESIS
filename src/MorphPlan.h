@@ -229,6 +229,7 @@ public:
             double u = a.position;
             if (!ring) u = pymax(0., pymin(1., u + (i - (count - 1)/2.)*a.spacing));
             int parent = (a.kind == "beak" || a.kind == "antenna") ? head : body;
+            u = clearEnds(parent, u, pymax(a.width, a.depth)/2);
             auto [center, wh] = sampleAxis(parts[parent], u);
             double w = wh[0], h = wh[1];
             double yaw = ring ? a.yaw + TAU*i/count : a.yaw + 0;
@@ -253,13 +254,43 @@ public:
                     normal = sectionNormal(w, h, sign*std::cos(angle), std::sin(angle), up);
                 } else if (ring) {
                     place(clearRays(std::atan2(-std::cos(yaw), std::sin(yaw)), child, pymin(w, h)), 1);
-                } else if (a.kind == "fin") {
-                    int side = std::sin(a.pitch) >= 0 ? 1 : -1;
-                    place(clearRays(side*PI/2, child, h), 1);
                 }
-                chain(parent, root, sign*yaw, a, normal);
+                double cap = NAN;  // none
+                if (ring && count > 1) {
+                    // Neighbours in a ring must not touch at the root (animals.py).
+                    double gap = PI*pymin(w, h)/count/1.1;
+                    if (child > gap) cap = gap;
+                }
+                if (!paired && !ring && a.kind == "fin") {
+                    int side = std::sin(a.pitch) >= 0 ? 1 : -1;
+                    double angle = clearRays(side*PI/2, child, h);
+                    double reach = reachOf(w, h, angle);
+                    // Thin parent (tail tip): the root narrows to a stalk (animals.py).
+                    if (reach < 2*child) cap = .45*reach;
+                    double out = inset(reach, !std::isnan(cap) ? cap : child);
+                    root[0] += std::cos(angle)*out;
+                    root = move(root, up, std::sin(angle)*out);
+                }
+                chain(parent, root, sign*yaw, a, cap, normal);
             }
         }
+    }
+
+    // Keep a root clear of the parent's end-to-end children (animals.py clear_ends).
+    double clearEnds(int parent, double u, double child) const {
+        const auto& pts = parts[parent].points;
+        double length = 0.;
+        for (size_t i = 0; i + 1 < pts.size(); ++i) {
+            double dx = pts[i+1][0] - pts[i][0], dy = pts[i+1][1] - pts[i][1], dz = pts[i+1][2] - pts[i][2];
+            length += std::sqrt(dx*dx + dy*dy + dz*dz);
+        }
+        for (const auto& part : parts) {
+            if (part.parent != parent) continue;
+            double r = pymax(part.radii[0][0], part.radii[0][1]);
+            if (part.points[0] == pts.back()) u = pymin(u, 1 - (child + r)/length);
+            else if (part.points[0] == pts.front()) u = pymax(u, (child + r)/length);
+        }
+        return pymax(0., pymin(1., u));
     }
 
     // Gliding membrane out of each flank (animals.py membrane): straight axis, chord along the body.
@@ -306,7 +337,7 @@ public:
         }
     }
 
-    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, std::optional<Vec3> normal = std::nullopt) {
+    void chain(int parent, const Vec3& root, double yaw, const Appendage& a, double cap = NAN, std::optional<Vec3> normal = std::nullopt) {
         bool limb = a.kind == "limb";
         double len = a.length;
         int n = a.segments;
@@ -334,6 +365,10 @@ public:
             // first half-station section stands clear of the body on every ray.
             if (i == 1 && limb && normal) d = *normal;
             pts.push_back(move(pts.back(), d, len/n));
+        }
+        if (!std::isnan(cap) && pymax(radii[0][0], radii[0][1]) > cap) {
+            double k = cap/pymax(radii[0][0], radii[0][1]);
+            radii[0] = {radii[0][0]*k, radii[0][1]*k};
         }
         Vec3 across{std::cos(yaw), 0., -std::sin(yaw)};
         int part = add(parent, pts, radii, a.color, limb ? std::nullopt : std::optional<Vec3>(across), a.kind);

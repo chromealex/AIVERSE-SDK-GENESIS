@@ -644,16 +644,27 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
             morphTime("sheet: cuts leaked, contouring these parts with the body", (long)leak.parts.size());
             continue;
         }
-        if (report) *report = sm.report, report->kinds = sm.kinds;
-        if (report && !skip.empty()) report->notes.push_back(std::to_string(skip.size()) + " sheet(s) contoured with the body");
         PartMesh s;
         s.positions = std::move(mesh.positions);
         s.faces = std::move(mesh.faces);
-        // Without thin organs this is the plain contoured body: relax its folded
-        // corners like meshBody does (the UV stage rejects them). The join cut and
-        // the edge flips stay off here: both add creases the smoothness check counts.
-        if (!sm.report.sheets) detail::repairFolds(body, s.positions, s.faces);
-        labelSurface(plan, body, s);
+        std::vector<int> kinds(sm.kinds.begin(), sm.kinds.end());
+        kinds.resize(s.faces.size(), 0);
+        if (!sm.report.sheets) {
+            // Without thin organs this is the plain contoured body: relax its folded
+            // corners only. The join cut and the edge flips of finishSurface add
+            // creases the smoothness check counts (serpent 0 -> 2, quadruped 37 -> 51,
+            // medusa 444 -> 783 edges > 30 deg), so they run only with sheets.
+            detail::repairFolds(body, s.positions, s.faces);
+            labelSurface(plan, body, s);
+        } else {
+            // Join cuts split faces: kinds follow them (face-aligned with s.faces).
+            finishSurface(plan, body, s, &kinds);
+        }
+        if (report) {
+            *report = sm.report;
+            report->kinds.assign(kinds.begin(), kinds.end());
+            if (!skip.empty()) report->notes.push_back(std::to_string(skip.size()) + " sheet(s) contoured with the body");
+        }
         morphTime("labelled");
         return s;
     }

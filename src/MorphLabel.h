@@ -56,7 +56,7 @@ namespace detail {
 // a join, so that the child/parent label border is a smooth curve on the
 // surface (the mitre plane on end-to-end joins), not a staircase of faces.
 template <class Field, class Near>
-inline void cutField(PartMesh& s, Field&& field, Near&& near) {
+inline void cutField(PartMesh& s, Field&& field, Near&& near, std::vector<int>* attr = nullptr) {
     std::vector<double> sd(s.positions.size(), INFINITY);
     for (size_t v = 0; v < s.positions.size(); ++v)
         if (near(s.positions[v])) sd[v] = field(s.positions[v]);
@@ -88,8 +88,11 @@ inline void cutField(PartMesh& s, Field&& field, Near&& near) {
         }
     }
     std::vector<std::array<int, 3>> out;
+    std::vector<int> outAttr;
     out.reserve(s.faces.size() + 2*made.size());
-    for (auto f : s.faces) {
+    for (size_t fi = 0; fi < s.faces.size(); ++fi) {
+        auto f = s.faces[fi];
+        size_t start = out.size();
         int mid[3], count = 0;
         for (int k = 0; k < 3; ++k) {
             auto it = made.find(ekey(f[k], f[(k+1)%3]));
@@ -116,7 +119,9 @@ inline void cutField(PartMesh& s, Field&& field, Near&& near) {
             out.push_back({mid[2], mid[1], f[2]});
             out.push_back({mid[0], mid[1], mid[2]});
         }
+        if (attr) outAttr.insert(outAttr.end(), out.size() - start, (*attr)[fi]);
     }
+    if (attr) attr->swap(outAttr);
     s.faces.swap(out);
 }
 // Split edges whose faces meet at more than `degrees` (smooth-min fillets are
@@ -280,10 +285,34 @@ inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<
         for (int f = 0; f < (int)faces.size(); ++f)
             for (int k = 0; k < 3; ++k) edges[edgeKey(faces[f][k], faces[f][(k+1)%3])] = {f, k};
         auto hasEdge = [&](int u, int v) { return edges.count(edgeKey(u, v)) || edges.count(edgeKey(v, u)); };
+        // Corner folds: a face that turns against one of its vertex normals.
+        std::vector<Vec3> vn(pos.size(), Vec3{0, 0, 0});
+        for (auto& t : faces) {
+            Vec3 n = normal(t);
+            for (int v : t) vn[v] = add(vn[v], n);
+        }
+        auto folded = [&](const std::array<int, 3>& t) {
+            Vec3 n = normal(t);
+            for (int v : t)
+                if (dot(n, vn[v]) <= .05*norm(n)*norm(vn[v])) return true;
+            return false;
+        };
+        auto minAngle = [&](const std::array<int, 3>& t) {
+            double m = PI;
+            for (int k = 0; k < 3; ++k) {
+                Vec3 a = sub(pos[t[(k+1)%3]], pos[t[k]]), b = sub(pos[t[(k+2)%3]], pos[t[k]]);
+                double la = norm(a), lb = norm(b);
+                if (la <= 0 || lb <= 0) return 0.;
+                m = std::min(m, std::acos(std::clamp(dot(a, b)/(la*lb), -1., 1.)));
+            }
+            return m;
+        };
         int changed = 0;
         std::vector<char> used(faces.size(), 0);
         for (int f = 0; f < (int)faces.size(); ++f) {
-            if (used[f] || outward(faces[f])) continue;
+            if (used[f]) continue;
+            bool inward = !outward(faces[f]);
+            if (!inward && !folded(faces[f])) continue;
             for (int k = 0; k < 3; ++k) {
                 int a = faces[f][k], b = faces[f][(k+1)%3], c = faces[f][(k+2)%3];
                 auto it = edges.find(edgeKey(b, a));
@@ -292,6 +321,8 @@ inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<
                 if (c == d || hasEdge(c, d)) continue;
                 std::array<int, 3> f1{c, a, d}, g1{d, b, c};
                 if (!outward(f1) || !outward(g1)) continue;
+                if (!inward && std::min(minAngle(f1), minAngle(g1)) <= std::min(minAngle(faces[f]), minAngle(faces[g]))) continue;
+                if (dot(unit(normal(f1)), unit(normal(g1))) < .5) continue;
                 faces[f] = f1;
                 faces[g] = g1;
                 used[f] = used[g] = 1;
@@ -317,7 +348,9 @@ inline std::vector<JoinRegion> joinRegions(const Plan& plan, const Body& body) {
         const Part& child = plan.parts[c];
         if (child.parent < 0) continue;
         double r = std::max(child.radii[0][0], child.radii[0][1]);
-        double reach = 3*r;
+        double length = 0;
+        for (size_t i = 0; i + 1 < child.points.size(); ++i) length += norm(sub(child.points[i+1], child.points[i]));
+        double reach = std::min(3*r, r + length);  // short children (necks) must not reach the grandchild
         for (auto& j : body.joints)
             if (j.child == c) reach = std::max(reach, j.reach);
         out.push_back({c, child.parent, child.points[0], reach});
@@ -347,7 +380,9 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
             auto t = s.faces[f];
             Vec3 c = scale(add(add(s.positions[t[0]], s.positions[t[1]]), s.positions[t[2]]), 1./3);
             if (norm(sub(c, j.center)) >= j.reach) return;
-            s.faceParts[f] = body.partDistance(j.child, c) < body.partDistance(j.parent, c) ? j.child : j.parent;
+            double dc = body.partDistance(j.child, c), dp = body.partDistance(j.parent, c);
+            if (std::min(dc, dp) > .5*j.reach) return;  // the face belongs to a third part's surface
+            s.faceParts[f] = dc < dp ? j.child : j.parent;
             fixed[f] = 1;
         }, 1024);
     int parts = (int)plan.parts.size();
@@ -391,6 +426,13 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
             for (int h : nb[f])
                 if (h >= 0 && !allowed(p, s.faceParts[h])) forbidden = true;
             if (!stray && !forbidden) continue;
+            // Siblings that touch (shared roots, crossing fins): the parent takes
+            // the border strip, so each child keeps one loop to its parent.
+            if (forbidden && !stray && p >= 0 && plan.parts[p].parent >= 0) {
+                next[f] = plan.parts[p].parent;
+                ++changed;
+                continue;
+            }
             // Prefer the parent of p, then the most frequent allowed neighbour.
             std::map<int, int> votes;
             for (int h : nb[f]) votes[s.faceParts[h]]++;
@@ -476,6 +518,21 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
             }
 }
 
+// Shared tail of every mesher (contoured, swept sheets): cut join borders,
+// repair folds, label faces and extract join loops.
+// `attr` (optional) is a per-face value carried through the cuts.
+inline void finishSurface(const Plan& plan, const Body& body, PartMesh& s, std::vector<int>* attr = nullptr) {
+    for (auto& j : detail::joinRegions(plan, body))
+        detail::cutField(s, [&](const Vec3& q) { return body.partDistance(j.child, q) - body.partDistance(j.parent, q); },
+                         [&](const Vec3& q) { return norm(sub(q, j.center)) < j.reach; }, attr);
+    for (int pass = 0; pass < 3; ++pass) {
+        int flips = detail::untangle(body, s.positions, s.faces);
+        int moves = detail::repairFolds(body, s.positions, s.faces);
+        if (!flips && !moves) break;
+    }
+    labelSurface(plan, body, s);
+}
+
 inline PartMesh meshBody(const Plan& plan, const Body& body, const PartMeshOptions& opt = {}) {
     Mesher mesher(body, opt.mesh);
     Mesh mesh = mesher.run();
@@ -489,12 +546,7 @@ inline PartMesh meshBody(const Plan& plan, const Body& body, const PartMeshOptio
     } else s.issues.push_back("contouring left defects: " + topo.text() + "; not remeshed");
     s.positions = std::move(mesh.positions);
     s.faces = std::move(mesh.faces);
-    for (auto& j : detail::joinRegions(plan, body))
-        detail::cutField(s, [&](const Vec3& q) { return body.partDistance(j.child, q) - body.partDistance(j.parent, q); },
-                         [&](const Vec3& q) { return norm(sub(q, j.center)) < j.reach; });
-    detail::untangle(body, s.positions, s.faces);
-    detail::repairFolds(body, s.positions, s.faces);
-    labelSurface(plan, body, s);
+    finishSurface(plan, body, s);
     return s;
 }
 
