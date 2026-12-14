@@ -1,0 +1,4 @@
+# S1 · C17 · diagnostic only
+Registered f6a96cba. Frozen C4 f08e79e0, C24 8479b95f, staged e461098a. Run sh research/ms10q-sections-c17/run.sh against the retained R2 native build. Evidence 8558f981. Initial CTest working directory and interpreter/map binding failures preserved. Final targeted checks 7/7 verify parity and coverage only.
+
+Both modes retained all 28 references and 182 midpoint records. Same bytes, plan and map per emitted input. All 12 reference and 13 midpoint seams passed boundary checks per mode. No assigned split stations on references, 36 assignments on midpoints. Both readers pass 2 reference and zero midpoint detail checks, 8 midpoint first reasons changed. C13 e12f0e42 reproduced an isolated tangency false acceptance on synthetic geometry. Do not adopt S1. Keep generator fixed for S1.1 comparison.
