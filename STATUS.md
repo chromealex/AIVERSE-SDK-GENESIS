@@ -18,10 +18,10 @@
 | `biosphere` | одна популяция деревьев в сообществе продуцентов, травоядных, хищников и редуцентов (схема 4) |
 | `fauna` | травоядное от общего предка (схема 5) |
 | `origins`, `physiology` | план тела потребителя, органы и движение (схемы 6, 7) |
-| `world` | одна планета + бриф дизайнера (`seed`, `style`, `creatures` с ролью, числом видов, ногами, «страшностью», размером, `budgetMs`) → набор видов с итоговыми чертами и невыполненными требованиями; рецепты `biosphere` и `fauna` внутри, планы тела и растений (схема 29, [docs/world.md](docs/world.md)) |
+| `world` | одна планета + бриф дизайнера (`seed`, `style`, `creatures` с ролью, числом видов, ногами, «страшностью», размером, `budgetMs`) → набор видов с итоговыми чертами и невыполненными требованиями; рецепты `biosphere` и `fauna` внутри, планы тела и растений, история эволюции (схема 30, [docs/world.md](docs/world.md)) |
 | `ecosystem` | ECS-популяция Core 2.1 без климата и химии, побайтная паритетность режимов ([docs/ecosystem.md](docs/ecosystem.md)) |
 | `morphospace` | ECS-снимок для генератора тела `morphospace/` (Python) |
-| `bodyplan` | пять планов тела планеты (травоядное, хищник, летун, ползун, пловец) из параметров планеты: на Земле олень, волк, птица, насекомое, рыба, на других — свои ([docs/bodyplan.md](docs/bodyplan.md)); `world` (схема 28) и `ecosystem` с `niche` их используют |
+| `bodyplan` | пять планов тела планеты (травоядное, хищник, летун, ползун, пловец) из параметров планеты: на Земле олень, волк, птица, насекомое, рыба, на других — свои ([docs/bodyplan.md](docs/bodyplan.md)); виды рождаются эволюцией от одного морского основателя — мутации, отбор, линии и родословная, на Земле сходятся к тем же пяти ([docs/evolution.md](docs/evolution.md)); `world` (схема 30) и `ecosystem` с `niche` их используют |
 | `plantplan` | четыре яруса растений планеты (деревья, кустарник, почва, водоросли) из её параметров: на Земле лиственные деревья, кусты, трава, ламинария; в жаре и засухе — колонны-суккуленты и розетки, в холоде — хвоя и подушки, цвет листвы от спектра звезды ([docs/plantplan.md](docs/plantplan.md)); `world` (схема 29) и демо-сцена их используют |
 
 Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
@@ -57,7 +57,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 34/34 (плюс `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 34/34 (плюс `morph_parity`, `morph_export`, `morph_sheet`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 

@@ -1,6 +1,6 @@
 // Live demo scene model: a planet preset becomes terrain, a grove and a herd.
 //
-// world reply (schema 29)  ->  Spec: planet, plant plans, grazer and predator anatomy, counts
+// world reply (schema 30)  ->  Spec: planet, plant plans, grazer and predator anatomy, counts
 // Spec                     ->  TerraWeave terrain (relief and sea level from gravity and ocean)
 // Spec                     ->  ecosystem::Config (capacity from the herd, light from the star)
 // ecosystem::State         ->  one Creature entity per living individual, two grazing patches
@@ -124,7 +124,7 @@ inline Spec readWorld(const std::string& reply) {
     std::string error;
     if (!plugins::json::parse(reply,doc,&error) || !doc.isObject()) throw std::runtime_error("world reply: "+error);
     const I schema=num(doc,"schema",0);
-    if (schema<26 || schema>29) throw std::runtime_error("world reply: schema 26 to 29 expected");
+    if (schema<26 || schema>30) throw std::runtime_error("world reply: schema 26 to 30 expected");
     Spec s;
     s.preset=doc["preset"].str("earth");
     s.status=doc["status"].str();
@@ -225,6 +225,10 @@ inline eco::Config ecosystemConfig(const Spec& s,const std::string& seed) {
     // The herd is the planet's grazer plan (BodyPlan.h); its genes vary that plan.
     c.planet.planned=true;
     c.planet.niche=bodyplan::Niche::grazer;
+    // The world's grazer evolved on this planet: the herd varies that body.
+    const auto& grazer=s.plan(bodyplan::Niche::grazer);
+    c.planet.formed=true;
+    c.planet.form={grazer.skeleton,grazer.thermo,grazer.cover,grazer.legPairs,grazer.wingPairs,0};
     auto& e=c.planet.environment;
     e.pressure_Pa=s.pressurePa; e.oxygen_permille=s.oxygenPermille; e.temperature_C=s.temperatureC;
     e.light_permille=s.lightPermille; e.red_permille=s.redPermille; e.radiation_permille=s.radiationPermille;

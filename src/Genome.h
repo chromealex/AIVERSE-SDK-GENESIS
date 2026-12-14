@@ -39,6 +39,17 @@ struct Planet {
     bodyplan::Niche niche=bodyplan::Niche::grazer;
     bodyplan::Environment environment{};
     bodyplan::Environment env() const { auto e=environment; e.gravity_mg=gravity_mg; return e; }
+    // The species' topology when it evolved on the planet (Evolution.h: the
+    // niche's dominant line); otherwise the niche's cheapest plan.
+    bool formed=false;
+    bodyplan::Option form{};
+    bodyplan::Plan plan() const {
+        auto reference=bodyplan::design(niche,env());
+        if (!formed) return reference;
+        auto p=bodyplan::develop(niche,env(),form);
+        p.options=std::move(reference.options);
+        return p;
+    }
 };
 
 inline bool valid(const Genome& g) {
@@ -166,7 +177,7 @@ inline bodyplan::Variation variation(const Genome& g) {
 // The genome as a `morphospace/1` trait vector (canonical key order).
 inline std::string vector(const Genome& g,const Planet& p) {
     using namespace plan;
-    if (p.planned) return bodyplan::vector(bodyplan::design(p.niche,p.env()),variation(g));
+    if (p.planned) return bodyplan::vector(p.plan(),variation(g));
     const I gravity=std::clamp<I>(p.gravity_mg,100,5000);
     const I length=lerp(250,1500,g[size]);                 // mm
     const I width=length*lerp(220,620,g[collector])/1000;
