@@ -1,7 +1,8 @@
 // Living world checks (src/Living.h through examples/scene/Wild.h), headless, both numeric modes:
 // species reactions from the plans (integer, compared across modes), streaming by regions with a
 // ledger, warm/hot tiers, the player's effect on animals (flight, habituation and taming, hunting),
-// predators that prey and bite, render LOD by projected size, and the time budget.
+// predators that prey and bite, render LOD by projected size, the game frame's height cache and the
+// time budget.
 #include "Wild.h"
 #include "Quality.h"
 #include "Residency.h"
@@ -311,6 +312,26 @@ void lod(const Spec& s,const std::vector<eco::Genome>& L) {
         if (i.lod==0) CHECK(d<60);
         if (i.lod==3) CHECK(d>80);
         if (i.lod==1) CHECK(d>5 && d<40);
+    }
+}
+
+// The game frame's 1 m height cache (Wild.h): exact on whole metres (negative ones and block borders
+// included), close to the terrain between them, and still right after it starts over at its block cap.
+void groundCache(const Spec& s) {
+    const auto exact=wildGround(s);
+    for (std::size_t cap:{std::size_t(2048),std::size_t(2)}) {
+        const auto cached=cachedGround(exact,cap);
+        const auto copy=cached;
+        double worst=0;
+        for (int z=-70;z<=70;z+=7) for (int x=-70;x<=70;x+=3) {
+            CHECK(cached.height(float(x),float(z))==exact.height(float(x),float(z)));
+            CHECK(copy.height(float(x)+.5f,float(z))==cached.height(float(x)+.5f,float(z)));
+            const float fx=float(x)+.37f, fz=float(z)+.81f;
+            worst=std::max(worst,double(std::fabs(cached.height(fx,fz)-exact.height(fx,fz))));
+        }
+        CHECK(cached.sea==exact.sea);
+        if (cap>2) std::printf("  ground cache: exact on whole metres, worst %.3f m between them\n",worst);
+        CHECK(worst<.25);
     }
 }
 
@@ -676,6 +697,7 @@ int main(int argc,char** argv) {
         residencyChecks();
         const std::string crowdLine=crowdChecks(earth,L);
         if (argc>1) std::ofstream(argv[1],std::ios::app)<<crowdLine;
+        groundCache(earth);
         I n=0; double c=0;
         const double base=budget(earth,L,1000,n,c);
         std::printf("  budget: %lld animals, tick %.0f us, collect %.0f us\n",(long long)n,base,c);

@@ -4,6 +4,10 @@
 #pragma once
 #include "Herd.h"
 #include "Living.h"
+#include <array>
+#include <cmath>
+#include <memory>
+#include <unordered_map>
 
 namespace aiverse::genesis::scene {
 
@@ -20,6 +24,61 @@ inline living::Config wildConfig(const Spec& s,living::Config c={}) {
     c.gravityMg=s.gravityMilliG;
     c.productivityPermille=bodyplan::factors(s.environment).productivity;
     return c;
+}
+
+namespace detail {
+struct HeightCache {
+    static constexpr int kN=32;
+    using Block=std::array<float,(kN+1)*(kN+1)>;
+    std::function<float(float,float)> h;
+    std::size_t cap;
+    std::unordered_map<std::uint64_t,std::unique_ptr<Block>> blocks;
+    std::uint64_t lastKey=~0ull;   // herd members come in runs on one block
+    const Block* last=nullptr;
+    const Block& block(int bx,int bz) {
+        const std::uint64_t k=living::detail::key(bx,bz);
+        if (k==lastKey && last) return *last;
+        auto& b=blocks[k];
+        if (!b) {
+            if (blocks.size()>cap) {   // far more than a loaded world needs: start over
+                blocks.clear();
+                last=nullptr;
+                return block(bx,bz);
+            }
+            b=std::make_unique<Block>();
+            for (int j=0;j<=kN;++j) for (int i=0;i<=kN;++i)
+                (*b)[std::size_t(j*(kN+1)+i)]=h(float(bx*kN+i),float(bz*kN+j));
+        }
+        lastKey=k; last=b.get();
+        return *b;
+    }
+    float at(float x,float z) {
+        if (!std::isfinite(x) || !std::isfinite(z) || std::fabs(x)>1e6f || std::fabs(z)>1e6f) return h(x,z);
+        const float fx=std::floor(x), fz=std::floor(z);
+        const int ix=int(fx), iz=int(fz);
+        const int bx=ix>=0 ? ix/kN : -((-ix-1)/kN)-1, bz=iz>=0 ? iz/kN : -((-iz-1)/kN)-1;
+        const auto& b=block(bx,bz);
+        const int i=ix-bx*kN, j=iz-bz*kN;
+        const float u=x-fx, v=z-fz;
+        const float* r0=&b[std::size_t(j*(kN+1)+i)];
+        const float* r1=r0+(kN+1);
+        return (r0[0]*(1-u)+r0[1]*u)*(1-v)+(r1[0]*(1-u)+r1[1]*u)*v;
+    }
+};
+} // namespace detail
+
+// The ground of a game frame: the exact terrain sampled once on a 1 m grid in lazily filled 32 m
+// blocks and read bilinearly. Equal to `exact` at whole metres (where the near terrain tiles have their
+// vertices), within the 1 m mesh's own error between them, and far cheaper than TerraWeave noise for the
+// thousands of animals placed every frame. Copies share one cache; single-threaded, like living::World.
+inline living::Ground cachedGround(living::Ground exact,std::size_t maxBlocks=2048) {
+    auto c=std::make_shared<detail::HeightCache>();
+    c->h=std::move(exact.height);
+    c->cap=maxBlocks;
+    living::Ground g;
+    g.sea=exact.sea;
+    g.height=[c](float x,float z) { return c->at(x,z); };
+    return g;
 }
 
 // densityPermille: 1000 = the default game density (src/Living.h `density`).
