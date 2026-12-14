@@ -62,8 +62,8 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 приручение, охота, нападение хищников), LOD по экранному размеру; около 2,6 тыс. животных вокруг
 игрока на Земле при тике 55 мкс. Окно `genesis_wild` рисует его с игроком: тайлы террейна до 900 м,
 инстансинг животных и деревьев; настоящие тела из общего кэша запекания с индексными LOD
-скиннинга и запечённой анимацией движка до горизонта; процедурные деревья, кусты и трава из планов
-растений (`examples/scene/Flora.h`). Птицы — настоящие меши с перьями-лопастями (`src/MorphLoft.h`,
+скиннинга и запечённой анимацией движка до горизонта; деревья, кусты, трава и PBR-почва рисуются
+TerraWeave движка по планам растений (`examples/scene/Terra.h`). Птицы — настоящие меши с перьями-лопастями (`src/MorphLoft.h`,
 запекаются за ~0,1 с), игрок — гуманоид с Walk/Run/Idle/Crouch (`src/MorphHumanoid.h`,
 `examples/scene/Player.h`); `genesis_export player` пишет его GLB для других движков.
 Охота, разведение и одомашнивание меняют отбор (`src/Husbandry.h`, [docs/husbandry.md](docs/husbandry.md)):
@@ -86,6 +86,12 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 хищники в балансе по клеткам 128 м. Выбей хищников — травоядные расплодятся и съедят лес; стада
 и деревья в `genesis_wild` следуют клеткам.
 
+**Небо и свет планеты** `src/Sky.h` ([docs/sky.md](docs/sky.md)): цвет звезды из спектра, рассеяние
+воздуха от давления, температуры и состава газа, высота атмосферы от тяжести, водяная дымка и рыжая
+пыль сухих миров. `examples/scene/Atmosphere.h` передаёт это физическому небу PRISMA (небо, облака там,
+где есть вода, лучи солнца сквозь кроны) и подгоняет под него цвет солнца, рассеянный свет и туман;
+AO PRISMA пока по `GENESIS_WILD_AO=1` (на гранёном террейне даёт полосы). Радиус планеты, высоты слоёв и цвет пыли в самом движке — AIVERSE PR 591, влит; пин движка `ccb34213` включает их в сценах.
+
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
 и самообновление древостоя, листопад, осенний цвет, сухая трава, цветение и снег по месяцам биома;
@@ -104,7 +110,7 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 
 ```sh
 git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
-git -C "$AIVERSE_ROOT" checkout c5e0fffd57dd87bfadba64f05ce50342fc02ab11
+git -C "$AIVERSE_ROOT" checkout ccb342136072f24338c8466a3d628e2ad72a599c
 cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
@@ -113,6 +119,11 @@ ctest --test-dir "$BUILD_ROOT/genesis"
 CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…03`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
+
+CI (`.github/workflows/platforms.yml`) собирает и гоняет тот же CTest на Linux (GCC), macOS
+(AppleClang, arm64) и Windows (MSVC), затем сверяет SHA-256 выходов мировых моделей всех трёх ОС
+(`tests/platform_checksums.py`): один сид должен давать один мир на любой платформе. FP-контракция
+выключена на всех компиляторах (Clang на arm64 иначе сливает `a*b+c` в FMA).
 
 ## Известные проблемы
 
@@ -127,7 +138,7 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
   GLB побайтно совпадает с Python, ходячие получают клипы `gait` (с `--gaits` ещё рысь/галоп/прыжковый галоп/иноходь/бег/скачки по массе и тяжести и переходы между ними без скольжения стоп; с `--actions` прыжок, лазание, копание, плавание лапами, [docs/gait.md](docs/gait.md)), с `--manoeuvres` парение, зависание, пике, виражи, рывок и повороты в воде, реактивный толчок, с `--emotions` позы и мимика страха, угрозы и любопытства, остальные — `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` (`--motion`), тесты `morph_export`, `morph_motion`. В сценах клип выбирается по поведению (`src/Animate.h`): аллюр по скорости с переходами, страх/угроза/любопытство на месте, плавание и полёт с поворотами (тест `animate`). Тонкие органы новых форм (пластины, кувшины, ловушки) SDF-мешер пока не замыкает.
 - Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
   закрыт прокси, поэтому GLB деревьев там не запекаются.
-- Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.
+- Пин движка поднят до `ccb34213` (main AIVERSE с физическим небом планет, PR 591).
 - Хищник в `world` — художественная производная тела оленя и пока выглядит как
   оленёнок. Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`examples/scene/Bake.h`),
   кроме летунов: их крылья мешер не строит за 5 минут. Мешер на части планов оставляет

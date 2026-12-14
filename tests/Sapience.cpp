@@ -113,7 +113,8 @@ void planets() {
     CHECK(!culture(at(R"("redPermille":950,"lightPermille":300)"))["diurnal"].boolean());
     // Light worlds sling stones.
     bool sling=false;
-    for (const auto& t:culture(at(R"("gravityMilliG":600)"))["tools"].arr) sling|=t["name"].str()=="sling";
+    const auto light=at(R"("gravityMilliG":600)");   // keep the reply alive through the loop
+    for (const auto& t:culture(light)["tools"].arr) sling|=t["name"].str()=="sling";
     CHECK(sling);
 }
 }

@@ -54,6 +54,14 @@ target_include_directories(genesis_wild PRIVATE "${genesis}/src" "${CMAKE_CURREN
 target_link_libraries(genesis_wild PRIVATE aiverse_runtime)
 add_dependencies(genesis_wild genesis_bake)
 target_compile_definitions(genesis_wild PRIVATE "GENESIS_BAKER=\"$<TARGET_FILE:genesis_bake>\"")
+# Planet-shaped physical sky (AIVERSE PR 591): radius, scale heights and dust colour of the
+# planet's air when the engine's PhysicalSkySettings has them (Atmosphere.h).
+file(STRINGS "${AIVERSE_ROOT}/engine/render/PhysicalSky.h" genesis_sky_planet REGEX "rayleighHeight")
+if(genesis_sky_planet)
+  target_compile_definitions(genesis_wild PRIVATE GENESIS_SKY_PLANET=1)
+  target_compile_definitions(genesis_scene PRIVATE GENESIS_SKY_PLANET=1)
+  message(STATUS "genesis: planet-shaped physical sky")
+endif()
 # GPU twin of the living world's crowd step (CrowdGpu.h) checked bit for bit against the CPU (exit 77: no device).
 add_executable(genesis_crowd_gpu CrowdGpuCheck.cpp ${plugin_src})
 target_include_directories(genesis_crowd_gpu PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
