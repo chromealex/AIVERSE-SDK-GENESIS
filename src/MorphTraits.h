@@ -3,7 +3,6 @@
 #include "MorphCommon.h"
 #include "engine/platform/PluginJson.h"
 #include <algorithm>
-#include <charconv>
 #include <locale>
 #include <map>
 #include <set>
@@ -43,19 +42,14 @@ namespace detail {
 inline bool isInteger(const Json& v) {
     return v.type == Json::Type::Number && v.s.find_first_of(".eE") == std::string::npos;
 }
+// Not std::from_chars for double: Apple's libc++ has it only from macOS 26, and the Mac builds target
+// older systems. A classic-locale stream reads the same correctly rounded value on every platform.
 inline double number(const Json& v) {
     double x = 0;
-#if defined(__APPLE__) && defined(_LIBCPP_VERSION)
-    // Apple libc++ before the macOS 26 SDK has no floating-point from_chars; the classic-locale
-    // stream parse is correctly rounded there too (strtod_l).
     std::istringstream in(v.s);
     in.imbue(std::locale::classic());
     in >> x;
-    require(!in.fail() && in.peek() == std::char_traits<char>::eof(), "invalid number");
-#else
-    auto [p, ec] = std::from_chars(v.s.data(), v.s.data() + v.s.size(), x);
-    require(ec == std::errc{} && p == v.s.data() + v.s.size(), "invalid number");
-#endif
+    require(!v.s.empty() && !in.fail() && in.peek() == std::char_traits<char>::eof(), "invalid number");
     return x;
 }
 struct Reader {

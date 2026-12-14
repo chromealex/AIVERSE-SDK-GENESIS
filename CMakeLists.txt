@@ -73,6 +73,9 @@ add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_S
          "$<TARGET_FILE:morph>" --quick ${morph_validator})
 # Clips for non-walking bodies and organs (MorphMotion.h): Swim, Slither, Flap,
 # Glide, Snap, Sway on the plan skeleton and in exported GLBs.
+# Coats painted on exported bodies (src/MorphCoat.h, `morph export --coat`).
+add_test(NAME morph_coat COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
+         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_coat.py" "$<TARGET_FILE:morph>" ${morph_validator})
 add_test(NAME morph_motion COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
          "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_motion.py" "$<TARGET_FILE:morph>" ${morph_validator})
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
@@ -82,7 +85,9 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h)
+# Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
+list(APPEND files History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
@@ -139,6 +144,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(plantlife${mode} tests/PlantLife.cpp)
   target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
   add_test(NAME plantlife_${mode} COMMAND plantlife${mode} "${CMAKE_BINARY_DIR}/plantlife-${mode}.txt")
+  # Planet history (src/History.h): evolution per biome, catastrophes, tree of life; method `history`.
+  add_executable(history${mode} tests/History.cpp)
+  target_link_libraries(history${mode} PRIVATE genesis_package${mode})
+  add_test(NAME history_${mode} COMMAND history${mode} "${CMAKE_BINARY_DIR}/history-${mode}.txt")
   # The sea of every marine biome by depth (src/Depths.h), method `depths`.
   add_executable(depths${mode} tests/Depths.cpp)
   target_link_libraries(depths${mode} PRIVATE genesis_package${mode})
@@ -175,6 +184,16 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(social${mode} PRIVATE examples/scene)
   target_link_libraries(social${mode} PRIVATE genesis_package${mode})
   add_test(NAME social_${mode} COMMAND social${mode} "${CMAKE_BINARY_DIR}/social-${mode}.txt")
+  # Memory and learning of the living world (src/Memory.h): fear of the player, kill sites, trust.
+  add_executable(memory${mode} tests/Memory.cpp)
+  target_include_directories(memory${mode} PRIVATE examples/scene)
+  target_link_libraries(memory${mode} PRIVATE genesis_package${mode})
+  add_test(NAME memory_${mode} COMMAND memory${mode} "${CMAKE_BINARY_DIR}/memory-${mode}.txt")
+  # Ecology as gameplay (src/Ecology.h): plants, grazers and predators in balance per cell.
+  add_executable(ecology${mode} tests/Ecology.cpp)
+  target_include_directories(ecology${mode} PRIVATE examples/scene)
+  target_link_libraries(ecology${mode} PRIVATE genesis_package${mode})
+  add_test(NAME ecology_${mode} COMMAND ecology${mode} "${CMAKE_BINARY_DIR}/ecology-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
   # Minds late in evolution (src/Sapience.h), method `sapience`.
   add_executable(sapience${mode} tests/Sapience.cpp)
@@ -195,6 +214,9 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
+add_test(NAME history_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/history-0.txt" "${CMAKE_BINARY_DIR}/history-1.txt")
+set_tests_properties(history_parity PROPERTIES DEPENDS "history_0;history_1")
 add_test(NAME symbiosis_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/symbiosis-0.txt" "${CMAKE_BINARY_DIR}/symbiosis-1.txt")
 set_tests_properties(symbiosis_parity PROPERTIES DEPENDS "symbiosis_0;symbiosis_1")
@@ -253,6 +275,12 @@ set_tests_properties(mount_parity PROPERTIES DEPENDS "mount_0;mount_1")
 add_test(NAME social_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/social-0.txt" "${CMAKE_BINARY_DIR}/social-1.txt")
 set_tests_properties(social_parity PROPERTIES DEPENDS "social_0;social_1")
+add_test(NAME memory_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/memory-0.txt" "${CMAKE_BINARY_DIR}/memory-1.txt")
+set_tests_properties(memory_parity PROPERTIES DEPENDS "memory_0;memory_1")
+add_test(NAME ecology_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/ecology-0.txt" "${CMAKE_BINARY_DIR}/ecology-1.txt")
+set_tests_properties(ecology_parity PROPERTIES DEPENDS "ecology_0;ecology_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.

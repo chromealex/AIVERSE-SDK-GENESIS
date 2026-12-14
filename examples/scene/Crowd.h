@@ -30,6 +30,7 @@
 #include "Residency.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
+#include <functional>
 #include <cmath>
 #include <deque>
 #include <map>
@@ -508,6 +509,9 @@ public:
     float viewM=900.f;
     int buildPerFrame=6;
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
+    // Vegetation relative to the planet's balance at a point (living::World::vegetation): trees
+    // thin out where grazers ate the forest down and the tile regrows them when it recovers.
+    std::function<float(float,float)> vegetation;
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
@@ -546,6 +550,7 @@ public:
             }
             t.perHa=std::clamp(float(p.coverPermille)/1000.f*10000.f/std::max(crown*crown*3.f,1.f),0.f,p.layer=="canopy" ? 120.f : 260.f);
             t.height=h;
+            tallest_=std::max(tallest_,h*1.25f+crown);
             std::printf("plant %s (%s, %s): %.1f m, %lld / %lld / %lld triangles\n",p.layer.c_str(),p.habit.c_str(),p.leaf.c_str(),h,
                 (long long)t.variants[0].triangles[0],(long long)t.variants[0].triangles[1],(long long)t.variants[0].triangles[2]);
             trees_.push_back(std::move(t));
@@ -570,12 +575,27 @@ public:
             if (v.crown[std::size_t(l)]) render::releaseModel(dev,*v.crown[std::size_t(l)]);
         }
         trees_.clear();
+        tallest_=0;
         for (auto& g:grass_models_) if (g) render::releaseModel(dev,*g);
         grass_models_.clear();
     }
 
     // Keep tiles around (x, z) at the spacing their distance asks for, a few rebuilt per frame.
+    // Re-scatter the trees of a few tiles whose vegetation changed by more than 5 %.
+    void refreshTrees(int perFrame=2) {
+        if (!vegetation) return;
+        int n=0;
+        for (auto& [k,t]:tiles_) {
+            if (n>=perFrame) break;
+            const float v=std::clamp(vegetation((float(t.cx)+.5f)*kTile,(float(t.cz)+.5f)*kTile),0.f,1.f);
+            if (std::fabs(v-t.veg)<.05f) continue;
+            t.trees.clear();
+            scatter(t);
+            ++n;
+        }
+    }
     void update(gfx::Device& dev,float x,float z) {
+        refreshTrees();
         const int span=int(std::ceil(viewM/kTile));
         const int cx0=int(std::floor(x/kTile)), cz0=int(std::floor(z/kTile));
         std::vector<std::tuple<float,int,int,int>> want;
@@ -592,7 +612,7 @@ public:
             auto [d,cx,cz,step]=want[i];
             auto& t=tiles_[living::detail::key(cx,cz)];
             releaseMesh(dev,t.mesh);
-            t.mesh=tileMesh(dev,cx,cz,step);
+            t.mesh=tileMesh(dev,cx,cz,step,t.yMin,t.yMax);
             t.step=step; t.cx=cx; t.cz=cz;
             if (t.trees.empty()) scatter(t);
             ++built_;
@@ -604,14 +624,20 @@ public:
         }
     }
 
-    I draw(render::Renderer3D& r,float x,float z,float treeM,float3 eye) {
+    // viewProj (column-major, optional): the trees of a tile outside the view are skipped, so the renderer
+    // is not handed thousands of trees behind the camera only to cull them one by one. The tile box grows
+    // by the tallest tree on every side: a tree just outside can still cast its shadow into view (the sun
+    // stands higher than 45 degrees here, so a shadow is shorter than its tree).
+    I draw(render::Renderer3D& r,float x,float z,float treeM,float3 eye,const float* viewProj=nullptr) {
         I trees=0;
         lodCount_={};
         drawGrass(r,eye);
         for (auto& [k,t]:tiles_) {
             r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
             const float d=std::hypot((t.cx+.5f)*kTile-x,(t.cz+.5f)*kTile-z);
-            if (d>treeM) continue;
+            if (d>treeM || t.trees.empty()) continue;
+            const float x0=float(t.cx)*kTile, z0=float(t.cz)*kTile, pad=tallest_;
+            if (viewProj && !boxVisible(viewProj,{x0-pad,t.yMin,z0-pad},{x0+kTile+pad,t.yMax+pad,z0+kTile+pad})) continue;
             for (const auto& p:t.trees) {
                 // Cut away trees the camera would sit inside.
                 const float reach=trees_[std::size_t(p.layer)].height*p.scale;
@@ -630,6 +656,19 @@ public:
             }
         }
         return trees;
+    }
+    // An axis-aligned box against the clip volume of viewProj (column-major): false only when all eight
+    // corners are outside one clip plane.
+    static bool boxVisible(const float* m,float3 lo,float3 hi) {
+        int out[5]={0,0,0,0,0};
+        for (int c=0;c<8;++c) {
+            const float px=c&1 ? hi.x : lo.x, py=c&2 ? hi.y : lo.y, pz=c&4 ? hi.z : lo.z;
+            const float cx=m[0]*px+m[4]*py+m[8]*pz+m[12], cy=m[1]*px+m[5]*py+m[9]*pz+m[13];
+            const float cw=m[3]*px+m[7]*py+m[11]*pz+m[15];
+            out[0]+=cx<-cw; out[1]+=cx>cw; out[2]+=cy<-cw; out[3]+=cy>cw; out[4]+=cw<=0;
+        }
+        for (int k=0;k<5;++k) if (out[k]==8) return false;
+        return true;
     }
     std::size_t tiles() const { return tiles_.size(); }
     const std::array<I,3>& treeLods() const { return lodCount_; }
@@ -672,7 +711,7 @@ private:
     int grassX_=1<<30, grassZ_=1<<30;
     I grassDrawn_=0;
     std::array<I,3> lodCount_{};
-    struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; std::vector<Placed> trees; bool scattered=false; };
+    struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; float yMin=0, yMax=0; std::vector<Placed> trees; bool scattered=false; float veg=1; };
     static constexpr int kVariants=4;
     struct Variant {
         std::array<std::unique_ptr<render::Model>,3> trunk, crown;
@@ -696,12 +735,16 @@ private:
         return c*(.93f+.14f*living::detail::unit(h));
     }
 
-    render::Mesh tileMesh(gfx::Device& dev,int cx,int cz,int step) {
+    render::Mesh tileMesh(gfx::Device& dev,int cx,int cz,int step,float& yMin,float& yMax) {
         const int n=int(kTile)/step;
         const float x0=float(cx)*kTile, z0=float(cz)*kTile, st=float(step);
         std::vector<float> ys(std::size_t((n+3)*(n+3)));
         auto at=[&](int i,int j) -> float& { return ys[std::size_t((j+1)*(n+3)+(i+1))]; };
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) at(i,j)=ground_.height(x0+float(i)*st,z0+float(j)*st);
+        // Bounds for culling: the samples plus the skirt drop below them.
+        yMin=1e9f; yMax=-1e9f;
+        for (float y:ys) { yMin=std::min(yMin,y); yMax=std::max(yMax,y); }
+        yMin-=st*1.5f+.5f;
         render::MeshBuilder b;
         for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
             const float dx=(at(i+1,j)-at(i-1,j))/(2*st), dz=(at(i,j+1)-at(i,j-1))/(2*st);
@@ -732,6 +775,7 @@ private:
 
     void scatter(Tile& t) {
         const float area=kTile*kTile/10000.f;
+        t.veg=vegetation ? std::clamp(vegetation((float(t.cx)+.5f)*kTile,(float(t.cz)+.5f)*kTile),0.f,1.f) : 1.f;
         for (int layer=0;layer<int(trees_.size());++layer) {
             std::uint64_t h=living::detail::mix(living::detail::key(t.cx,t.cz)*977+std::uint64_t(layer));
             const int n=int(trees_[std::size_t(layer)].perHa*area);
@@ -741,6 +785,8 @@ private:
                 // Groves: thin trees out where a low-frequency hash says meadow.
                 const auto g=living::detail::mix(living::detail::key(int(std::floor(x/24)),int(std::floor(z/24)))^0x51);
                 if (living::detail::unit(g)<.45f) continue;
+                // Eaten down: the same trees go first and come back first (a stable hash per tree).
+                if (living::detail::unit(living::detail::mix(h^0x76656765ULL))>=t.veg) continue;
                 const float y=ground_.height(x,z);
                 if (y<ground_.sea+.8f) continue;
                 t.trees.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^7)),.75f+.5f*living::detail::unit(living::detail::mix(h^13)),layer,int(living::detail::mix(h^17)%kVariants)});
@@ -754,6 +800,7 @@ private:
     float3 grass_, dry_, sand_, rock_;
     std::unordered_map<std::uint64_t,Tile> tiles_;
     std::vector<Tree> trees_;
+    float tallest_=0;   // highest tree top above its root (largest scale), for tile bounds
     I built_=0;
 };
 

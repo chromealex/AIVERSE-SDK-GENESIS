@@ -69,7 +69,7 @@ std::string reply(const std::string& args) {
     unique(obj,"request");
     for (const auto& [key,v] : obj.obj)
         if (key!="gravityMilliG" && key!="bones" && key!="legs" && key!="body" && key!="head" &&
-            key!="tail" && key!="frames" && key!="froudePermille")
+            key!="tail" && key!="frames" && key!="froudePermille" && key!="gaits" && key!="massGrams" && key!="actions")
             fail("unknown key "+key);
 
     Rig rig;
@@ -78,6 +78,15 @@ std::string reply(const std::string& args) {
     if (auto v=obj.find("gravityMilliG")) gravity=integer(*v,"gravityMilliG",50,20000);
     if (auto v=obj.find("froudePermille")) froude=integer(*v,"froudePermille",50,1000);
     if (auto v=obj.find("frames")) options.frames=int(integer(*v,"frames",16,240));
+    if (auto v=obj.find("gaits")) {
+        if (v->type!=Value::Type::Bool) fail("gaits must be true or false");
+        options.gaits=v->b;
+    }
+    if (auto v=obj.find("actions")) {
+        if (v->type!=Value::Type::Bool) fail("actions must be true or false");
+        options.actions=v->b;
+    }
+    if (auto v=obj.find("massGrams")) options.massKg=integer(*v,"massGrams",1,1000000000)*1e-3;
     options.gravity=gravity/1000.;
     options.froude=froude/1000.;
 
@@ -176,6 +185,28 @@ std::string reply(const std::string& args) {
           .set("minContacts",Value::number(r.checks.minContacts))
           .set("unreachable",Value::number(r.checks.unreachable));
     out.set("checks",std::move(checks));
+    if (options.gaits) {
+        auto rows=Value::array();
+        for (const auto& g : r.gaits) {
+            auto row=Value::object();
+            row.set("name",Value::string(g.name)).set("pattern",Value::string(g.pattern))
+               .set("froudePermille",Value::number(int64_t(std::llround(g.froude*1000))))
+               .set("speedUmPerSecond",us(g.speed)).set("strideUm",us(g.stride)).set("cycleUs",us(g.cycle))
+               .set("dutyPermille",Value::number(int64_t(std::llround(g.duty*1000))))
+               .set("reachLimited",Value::boolean_(g.reachLimited));
+            rows.push(std::move(row));
+        }
+        out.set("gaits",std::move(rows))
+           .set("massGrams",Value::number(int64_t(std::llround(r.mass*1000))))
+           .set("loadPermille",Value::number(int64_t(std::llround(r.load*1000))));
+    }
+    if (options.actions) {
+        auto a=Value::object();
+        a.set("jumpHeightUm",us(r.jumpHeight)).set("jumpDistanceUm",us(r.jumpDistance))
+         .set("jumpAirUs",us(r.jumpAir)).set("climbSpeedUmPerSecond",us(r.climbSpeed))
+         .set("paddleSpeedUmPerSecond",us(r.paddleSpeed));
+        out.set("actions",std::move(a));
+    }
     return plugins::json::dump(out);
 }
 

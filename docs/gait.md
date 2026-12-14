@@ -25,7 +25,10 @@ offline Python deer rig and the future C++ skeleton share it.
   "head": "head",            // optional, counter-nod
   "tail": "tail",            // optional, swing
   "frames": 48,              // optional keys per cycle, 16..240
-  "froudePermille": 250      // optional walking Froude number, 50..1000
+  "froudePermille": 250,     // optional walking Froude number, 50..1000
+  "gaits": true,             // optional: faster gaits and transitions (below)
+  "massGrams": 300000,       // optional body mass for the gait ladder, 1..1e9
+  "actions": true            // optional: Jump, Climb, Dig, Paddle (below)
 }
 ```
 
@@ -88,3 +91,87 @@ x) first. `body` defaults to the root bone; `head` and `tail` may be omitted.
 
 `timesUs` starts at 0 and the last key equals the first pose (seamless loop). Translation
 keys are absolute local translations (rest offset + motion), rotations are local XYZW.
+
+## Gait ladder (`gaits`)
+
+With `"gaits": true` (C++ `Options::gaits`) the solver also returns every faster gait
+the creature can use and the transitions between neighbouring gaits. The walk clips
+stay byte-identical.
+
+**Which gaits.** Load = `g * (M / 500 kg)^(1/3)` (peak bone stress grows about as
+`g M^(1/3)`); `M` is `massGrams`, or `500 kg/m^3 * L^3` from the hip height.
+
+| legs | load <= 1.6 | load <= 2.6 | heavier |
+|------|-------------|-------------|---------|
+| 4 | Walk, Trot, Gallop (M > 2 kg) or Bound (M <= 2 kg) | Walk, Amble | Walk |
+| 2 | Walk, Run; Hop if M <= 1 kg or g < 0.4 | same | Walk |
+| 6, 8, more | Walk, Run | same | Walk |
+
+| gait | pattern | Froude | duty | body |
+|------|---------|--------|------|------|
+| Trot | diagonal pairs (RH+LF, LH+RF) | 0.9 | 0.45 | dips at mid-stance twice a cycle |
+| Gallop | transverse: LH 0, RH .1, LF .4, RF .5 | 3.0 | 0.35 | one dip and +-0.06 rad pitch per cycle |
+| Bound | half-bound: hind 0, fore .4/.5 | 2.5 | 0.40 | as gallop |
+| Amble | walk footfall order | 0.6 | 0.50 | no flight phase |
+| Run (biped) | L/R at 0, .5 | 1.0 | 0.35 | flight phases |
+| Hop (biped) | both feet together | 1.0 | 0.40 | one dip and pitch per cycle |
+| Run (6+ legs) | the walk's pattern | 0.9 | 0.40 / 0.45 / max(.5, walk-.15) | |
+
+Speed `sqrt(Fr g L)` and stride `2.3 L Fr^0.3` as for the walk; the same reach limit
+(with the pitch's hip travel) caps the stride and raises the cadence. Gallop and bound
+pitch the body bone about the hips' centroid (its translation keys carry the offset).
+
+**Transitions** `<From>To<To>` (both ways between neighbours, e.g. `WalkToTrot`,
+`TrotToWalk`) are non-looping, in place like the other clips, `2*frames+1` keys. One pure
+cycle of the old gait, then a blend over N >= 2 cycles (footfall phases slide the short
+way round, duty, speed, swing height, bob, pitch and tail follow a smoothstep), then one
+pure cycle of the new gait. The first key equals the old gait's first key and the last key
+the new gait's first key, so a host plays old gait -> transition -> new gait at a cycle
+boundary. Over the clip the host moves the creature at `v(t)`: the old speed for the first
+cycle, the smoothstep blend, the new speed for the last cycle. Feet are planned step by step:
+a stance foot keeps its floor point while the body moves on (it lifts early if it would
+trail beyond either gait's reach); a swing foot follows the cubic Hermite curve that leaves
+and meets the ground at ground speed (the steady swing is the same curve).
+
+Reply additions: `"gaits":[{"name","pattern","froudePermille","speedUmPerSecond",
+"strideUm","cycleUs","dutyPermille","reachLimited"}...]` (Walk first), `"massGrams"`,
+`"loadPermille"`; `clips` gains one per faster gait, then the transitions. `checks` covers
+every clip: stance slip of the gaits and transitions is the drift of a stance foot's floor
+point (keyed tip plus distance travelled).
+
+`morph export ... --gaits [--mass KG]` writes all of these into the GLB.
+
+## Actions (`actions`)
+
+With `"actions": true` (`Options::actions`, `morph export --actions`) four more clips
+follow the others. All are in place; the reply gains
+`"actions":{"jumpHeightUm","jumpDistanceUm","jumpAirUs","climbSpeedUmPerSecond","paddleSpeedUmPerSecond"}`.
+
+* **Jump** (non-looping, `2*frames+1` keys): crouch 22 % of hip height, push off with
+  constant acceleration, ballistic flight with the feet tucked, land, absorb, stand. Feet
+  stay planted on the ground phases (checked). Height `H = min(0.5 m / g, 1.5 L)`: muscle
+  work scales with mass, so animals of all sizes jump about the same absolute height, less
+  on heavy planets. Air time `2 sqrt(2H/g)`; the host moves the creature `2H` forward
+  while it is airborne. The body pitches nose-up at take-off and nose-down at landing,
+  as much as the planted legs allow (front hips rise by `arm * sin(pitch)`).
+* **Climb** (loop): the walk's footfall order on a surface whose normal the host aligns
+  with the creature's up (a wall, a trunk). Body hugs the surface (15 % of hip height
+  lower), duty at least 0.8, head up, Froude `0.05/g^2` (power-limited: slower on heavy
+  planets). No foot slips (checked as for the walk).
+* **Dig** (loop, `1.2 sqrt(L/g)`): the front pair rakes alternately: lift and reach
+  forward, rake back 5 % of hip height into the soil, set the foot down where it stood.
+  A biped scratches one foot at a time, as birds do, standing on the other. Other feet
+  stay planted (checked); body lowered and pitched nose-down about the hips.
+* **Paddle** (loop, 1.3 walk cycles): no ground. Each foot traces an oval below the body
+  (power stroke back and low, recovery forward and higher), diagonal pairs for four legs,
+  the walk's order otherwise; head up, tail sculls. Swim speed 0.4 of the walk.
+
+## Poses (`Options::poses`, C++ only)
+
+Each `gait::Pose {name, drop, pitch, sway, tremble, trembleHz, period, frames}` adds a
+looping clip after everything else: every foot stays at its rest point, the body bone
+drops by `drop` hip heights (negative rises), pitches nose-down by `pitch` about the hips,
+sways sideways `sway` hip heights once per period, trembles `tremble` hip heights at
+`trembleHz` and breathes (2 % of the drop, twice per period). A rise and the pitch's hip
+travel are scaled down together to the legs' spare reach (97 % of the chain length).
+`src/MorphEmotion.h` uses these for Fear, Threat and Curious.

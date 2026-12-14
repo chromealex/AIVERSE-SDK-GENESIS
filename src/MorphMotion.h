@@ -9,6 +9,12 @@
 //   Snap     snap-trap lobes shut fast and reopen slowly
 //   Sway     plant stems, leaves and pitchers bend in the wind
 //
+// With MotionOptions::manoeuvres, after the clip of each mode:
+//   Flap   -> Soar, Hover, Dive, BankLeft, BankRight
+//   Swim   -> SwimFast, SwimLeft, SwimRight (undulating bodies), Jet (tentacles)
+//   Glide  -> GlideLeft, GlideRight
+// Banks and turns roll or bend towards the named side (+X is the creature's left).
+//
 // Clips are chosen by the organs a plan has (part roles), never by a name.
 // Rest joints have identity rotation, so a key is the joint's rotation about
 // its own pivot; a wave is one rotation shifted in phase along a part's chain.
@@ -23,6 +29,10 @@ namespace aiverse::genesis::morph {
 struct MotionOptions {
     double cycle = 1.2;  // seconds per loop
     int frames = 24;     // keys per loop (the last repeats the first)
+    // Also the manoeuvres of each mode (see manoeuvreClips): flyers soar, hover,
+    // dive and bank; undulating swimmers burst and turn; tentacled bodies jet;
+    // gliders bank.
+    bool manoeuvres = false;
 };
 
 namespace motion {
@@ -79,6 +89,11 @@ struct Builder {
             rotate(c[k].first, axis, [&](double t) { return angle((int)k, (int)c.size(), t); });
         }
     }
+    int root() const {
+        for (int j = 0; j < (int)skin.bones.size(); ++j)
+            if (skin.bones[j].parent < 0) return j;
+        return 0;
+    }
     AnimClip clip(const std::string& name) const {
         AnimClip out;
         out.name = name;
@@ -112,8 +127,11 @@ inline std::vector<AnimClip> motionClips(const Plan& plan, const Skin& skin, con
     const bool animal = has({"body"});
     const bool limbs = has({"limb"}), fins = has({"fin"}), arms = has({"tentacle"});
 
-    if (animal && (fins || arms)) {
+    // Undulating swim at amplitude `amp`, the body curving `bend` radians in all towards +X
+    // (left), cycle scaled by `pace`.
+    auto swim = [&](double amp, double bend, double pace) {
         Builder b{skin, opt, {}};
+        b.opt.cycle = opt.cycle*pace;
         // Tentacles: a travelling wave, stronger towards the tip.
         each({"tentacle"}, [&](int i) {
             b.wave(i, [&](int k, int n, double t) { return .32*(.35 + .65*k/std::max(n - 1, 1))*std::sin(TAU_*t - .7*k); });
@@ -126,12 +144,50 @@ inline std::vector<AnimClip> motionClips(const Plan& plan, const Skin& skin, con
             each({"body"}, [&](int i) {
                 // Body stations run tail (0) to head: bigger swings at the back.
                 b.wave(i, [&](int k, int n, double t) {
-                    return .09*(1. - .8*k/std::max(n - 1, 1))*std::sin(TAU_*t + .45*k);
+                    return amp*.09*(1. - .8*k/std::max(n - 1, 1))*std::sin(TAU_*t + .45*k) + bend/std::max(n, 1);
                 }, true);
             });
-            each({"tail"}, [&](int i) { b.wave(i, [&](int k, int, double t) { return .16*std::sin(TAU_*t - .45*k); }, true); });
+            // The tail chain runs backwards: the same side is the opposite angle.
+            each({"tail"}, [&](int i) { b.wave(i, [&](int k, int n, double t) { return amp*.16*std::sin(TAU_*t - .45*k) - .6*bend/std::max(n, 1); }, true); });
         }
+        return b;
+    };
+    if (animal && (fins || arms)) {
+        Builder b = swim(1., 0., 1.);
         if (!b.keys.empty()) clips.push_back(b.clip("Swim"));
+        if (opt.manoeuvres && !limbs && fins) {
+            // Burst: bigger, faster beats. Turns: the body bends into a C towards the side.
+            clips.push_back(swim(1.6, 0., 1/1.8).clip("SwimFast"));
+            clips.push_back(swim(.8, .6, 1.).clip("SwimLeft"));
+            clips.push_back(swim(.8, -.6, 1.).clip("SwimRight"));
+        }
+        if (opt.manoeuvres && arms) {
+            // Jet: every tentacle closes towards the body axis in a quarter of the
+            // loop, then opens slowly (medusae, squid).
+            Builder j{skin, opt, {}};
+            Vec3 centre{0., 0., 0.};
+            int n = 0;
+            each({"body"}, [&](int i) {
+                for (int bone : skin.partBones[i]) centre = add(centre, skin.bones[bone].pivot), ++n;
+            });
+            if (n) centre = {centre[0]/n, centre[1]/n, centre[2]/n};
+            each({"tentacle"}, [&](int i) {
+                auto c = j.chain(i);
+                if (c.empty()) return;
+                Vec3 out = sub(skin.bones[c.front().first].pivot, centre);
+                for (size_t k = 0; k < c.size(); ++k) {
+                    Vec3 d = c[k].second;
+                    Vec3 radial = sub(out, {d[0]*dot(out, d), d[1]*dot(out, d), d[2]*dot(out, d)});
+                    Vec3 axis = motion::unit(motion::cross3(d, radial));
+                    if (motion::norm(axis) == 0) axis = motion::lift(d);
+                    j.rotate(c[k].first, axis, [&](double t) {
+                        double shut = t < .25 ? std::sin(PI/2*t/.25) : std::cos(PI/2*(t - .25)/.75);
+                        return -(k ? .10 : .35)*shut;
+                    });
+                }
+            });
+            if (!j.keys.empty()) clips.push_back(j.clip("Jet"));
+        }
     }
     if (animal && !limbs && !fins && !arms) {
         Builder b{skin, opt, {}};
@@ -160,6 +216,70 @@ inline std::vector<AnimClip> motionClips(const Plan& plan, const Skin& skin, con
             b.wave(i, [&](int k, int, double t) { return (k ? .12 : .65)*std::sin(TAU_*t - .35*k); });
         });
         clips.push_back(b.clip("Flap"));
+        if (opt.manoeuvres) {
+            // Side of a wing: +1 left (tip at larger X), -1 right.
+            auto side = [&](int i) {
+                auto& pts = plan.parts[i].points;
+                return pts.back()[0] >= pts.front()[0] ? 1. : -1.;
+            };
+            const Vec3 up{0., 1., 0.}, across{1., 0., 0.}, forward{0., 0., 1.};
+            {
+                // Soar: wings held out a little above level, tips tremble, tail steers.
+                Builder s{skin, opt, {}};
+                each({"wing"}, [&](int i) {
+                    s.wave(i, [&](int k, int, double t) { return k ? .03*std::sin(2*TAU_*t - .5*k) : .08 + .02*std::sin(TAU_*t); });
+                });
+                each({"tail"}, [&](int i) { s.wave(i, [&](int, int, double t) { return .04*std::sin(TAU_*t); }, true); });
+                clips.push_back(s.clip("Soar"));
+            }
+            {
+                // Hover: body pitched up, fast shallow strokes that sweep fore and aft.
+                Builder h{skin, opt, {}};
+                h.opt.cycle = opt.cycle/5;
+                h.rotate(h.root(), across, [](double) { return -.55; });
+                each({"wing"}, [&](int i) {
+                    double sd = side(i);
+                    auto c = h.chain(i);
+                    for (size_t k = 0; k < c.size(); ++k) {
+                        Vec3 l = motion::lift(c[k].second);
+                        if (k == 0) {
+                            // Lift and sweep: a figure-of-eight stroke in the wing root.
+                            Vec3 a = motion::unit(add(l, {up[0]*sd*.8, up[1]*sd*.8, up[2]*sd*.8}));
+                            h.rotate(c[k].first, a, [&](double t) { return .45*std::sin(TAU_*t); });
+                        } else {
+                            h.rotate(c[k].first, l, [&](double t) { return .10*std::sin(TAU_*t - .35*(double)k); });
+                        }
+                    }
+                });
+                clips.push_back(h.clip("Hover"));
+            }
+            {
+                // Dive: nose down, wings swept back along the body, only the tips flutter.
+                Builder d{skin, opt, {}};
+                d.rotate(d.root(), across, [](double) { return .45; });
+                each({"wing"}, [&](int i) {
+                    double sd = side(i);
+                    auto c = d.chain(i);
+                    for (size_t k = 0; k < c.size(); ++k) {
+                        if (k == 0) d.rotate(c[k].first, up, [&](double t) { return sd*(.85 + .03*std::sin(TAU_*t)); });
+                        else d.rotate(c[k].first, motion::lift(c[k].second), [&](double t) { return .04*std::sin(2*TAU_*t - .6*(double)k); });
+                    }
+                });
+                clips.push_back(d.clip("Dive"));
+            }
+            for (double turn : {1., -1.}) {
+                // Bank: roll into the turn, the outer wing beats harder, the tail twists.
+                Builder k2{skin, opt, {}};
+                k2.opt.cycle = opt.cycle/3;
+                k2.rotate(k2.root(), forward, [&](double) { return -.35*turn; });
+                each({"wing"}, [&](int i) {
+                    double outer = side(i) != turn ? 1. : .55;
+                    k2.wave(i, [&](int k, int, double t) { return outer*(k ? .12 : .65)*std::sin(TAU_*t - .35*k); });
+                });
+                each({"tail"}, [&](int i) { k2.wave(i, [&](int, int, double) { return .12*turn; }, true); });
+                clips.push_back(k2.clip(turn > 0 ? "BankLeft" : "BankRight"));
+            }
+        }
     }
     if (has({"membrane"})) {
         Builder b{skin, opt, {}};
@@ -168,6 +288,17 @@ inline std::vector<AnimClip> motionClips(const Plan& plan, const Skin& skin, con
         });
         each({"tail"}, [&](int i) { b.wave(i, [&](int, int, double t) { return .05*std::sin(TAU_*t); }, true); });
         clips.push_back(b.clip("Glide"));
+        for (double turn : {1., -1.}) {
+            if (!opt.manoeuvres) break;
+            // Glide bank: roll into the turn, the tail steers the other way.
+            Builder g{skin, opt, {}};
+            g.rotate(g.root(), {0., 0., 1.}, [&](double t) { return -turn*(.25 + .02*std::sin(TAU_*t)); });
+            each({"membrane"}, [&](int i) {
+                g.wave(i, [&](int k, int n, double t) { return .05*(k + 1.)/n*std::sin(2*TAU_*t - .8*k); });
+            });
+            each({"tail"}, [&](int i) { g.wave(i, [&](int, int, double) { return .10*turn; }, true); });
+            clips.push_back(g.clip(turn > 0 ? "GlideLeft" : "GlideRight"));
+        }
     }
     if (has({"trap"})) {
         Builder b{skin, opt, {}};

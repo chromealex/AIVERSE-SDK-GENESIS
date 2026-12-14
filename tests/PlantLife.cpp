@@ -4,6 +4,7 @@
 // right months, conifers hold snow, the rainforest stays green. Writes the reports to a file
 // for mode parity.
 #include "PlantLife.h"
+#include "PlantLifeTerra.h"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -13,6 +14,8 @@
 namespace pl=aiverse::genesis::plantlife;
 namespace bm=aiverse::genesis::biome;
 namespace pp=aiverse::genesis::plantplan;
+namespace pt=aiverse::genesis::plantlife::terra;
+namespace tw=aiverse::terraweave;
 using pl::I;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
@@ -193,11 +196,90 @@ void seasons() {
 }
 }
 
+// The same numbers as Terra's own plain structs (ForestWindState, CanopyPhenology, GrassSpecies).
+void terra() {
+    bm::Planet earth;
+    const auto a=pl::air(earth.env);
+    const auto flora=pp::flora(earth.env);
+    const auto& tree=layer(flora,pp::Layer::canopy);
+    const auto w=pt::forestWind(a,tree,30);
+    // Earth's west wind blows east (+x) at 3.5 m/s.
+    CHECK(w.xCmPerSec==350 && w.zCmPerSec==0 && w.gustPermille==400);
+    // One sway cycle at the crown's 0.32 Hz: about 94 ticks at 30 per second.
+    CHECK(w.cycleTicks>=85 && w.cycleTicks<=100);
+    // Terra's root lean at the mean wind: the plan's steady lean, within Terra's 3 degree cap
+    // at 50 m/s (0.21 degrees at Earth's 3.5 m/s).
+    const auto s=pl::sway(tree,a);
+    const I want=std::min<I>(s.leanMrad*57296/1000,3000*350/5000);
+    const I got=I(w.maxLeanMilliDegrees)*350/5000;
+    CHECK(std::llabs(got-want)<=2);
+    // The swing goes to the GPU rig: about 0.16 m of crown tip per m/s.
+    const I rig=pt::windScaleMicroMetresPerMps(tree,a);
+    CHECK(rig>=120000 && rig<=200000);
+    CHECK(pt::windScaleMicroMetresPerMps(tree,pl::air([&]{ auto e=earth.env; e.pressure_Pa=10000; return e; }()))<rig);
+    // Terra's own sway from it stays within lean +- gust share, trees out of step.
+    I lo=1<<30, hi=-(1<<30);
+    for (std::uint64_t t=0;t<w.cycleTicks;++t) { const auto l=tw::forestTreeLean(w,t,7); lo=std::min<I>(lo,l.towardX); hi=std::max<I>(hi,l.towardX); CHECK(l.towardZ==0); }
+    CHECK(lo>0 && hi>lo && hi<=got*15/10+1);
+    CHECK(tw::forestTreeLean(w,10,1)!=tw::forestTreeLean(w,10,2));
+    // Thin air: the same tree leans less; a stiff cactus flexes little in its branches.
+    auto thin=earth.env; thin.pressure_Pa=10000;
+    const auto at=pl::air(thin);
+    CHECK(I(pt::forestWind(at,tree,30).maxLeanMilliDegrees)*at.speedMms<I(w.maxLeanMilliDegrees)*a.speedMms);   // capped Earth vs thin
+    auto dense=earth.env; dense.pressure_Pa=500000;
+    const auto& top=layer(pp::flora(dense),pp::Layer::canopy);
+    if (top.stem==pp::Stem::succulent) CHECK(pt::forestWind(pl::air(dense),top,30).branchFlexPermille<=100);
+    std::cout<<"terra wind: "<<w.xCmPerSec<<" cm/s, cycle "<<w.cycleTicks<<" ticks, maxLean "<<w.maxLeanMilliDegrees<<" mdeg, rig "<<rig<<" um per m/s\n";
+
+    // Seasons of a winter-deciduous biome as Terra phenology and meadow grass.
+    const auto atlas=bm::atlas(earth);
+    int checked=0;
+    for (const auto& b:atlas.biomes) {
+        const auto c=pl::calendar(b);
+        const pp::Plan* broad=nullptr;
+        for (const auto& p:b.plants) if (p.layer==pp::Layer::canopy && pl::deciduous(p,c) && c.winter) broad=&p;
+        if (!broad) continue;
+        CHECK(pt::canopyHabit(*broad,c)==tw::CanopyHabit::Deciduous);
+        const auto& ground=layer(b.plants,pp::Layer::ground);
+        I bareCover=1000, fullCover=0, maxRed=0, minGreen=2000;
+        bool summerExact=false, dryGrass=false;
+        for (I t=0;t<1000;t+=10) {
+            const auto ph=pl::phase(*broad,c,t);
+            const auto cp=pt::canopyPhenology(*broad,ph);
+            tw::validateCanopyPhenology(cp);
+            bareCover=std::min<I>(bareCover,cp.broadleafCoverPermille);
+            fullCover=std::max<I>(fullCover,cp.broadleafCoverPermille);
+            if (ph.leafPermille==1000 && ph.greenPermille==1000 && ph.bloomPermille==0 && ph.crownSnowPermille==0)
+                summerExact=summerExact || (cp.tintRPermille==1000 && cp.tintGPermille==1000 && cp.tintBPermille==1000);
+            if (ph.leafPermille>0 && ph.greenPermille<300) { maxRed=std::max<I>(maxRed,cp.tintRPermille); minGreen=std::min<I>(minGreen,cp.tintGPermille); }
+            tw::GrassSpecies g;
+            g.head=tw::GrassHead::Panicle; g.headPermille=260;
+            const auto gp=pl::phase(ground,c,t);
+            pt::seasonGrass(g,ground,gp,a);
+            CHECK(g.flexPermille>=900 && g.flexPermille<=1100);
+            if (gp.greenPermille<200) { dryGrass=dryGrass || g.dryPermille>=800; CHECK(g.headPermille<=60); }
+            dumped+="terra "+std::to_string(b.id)+" "+std::to_string(t)+" "+std::to_string(cp.broadleafCoverPermille)+" "+
+                std::to_string(cp.tintRPermille)+" "+std::to_string(cp.tintGPermille)+" "+std::to_string(cp.tintBPermille)+" "+
+                std::to_string(g.dryPermille)+" "+std::to_string(g.headPermille)+"\n";
+        }
+        CHECK(bareCover==0 && fullCover==1000 && summerExact);
+        CHECK(maxRed>1300 && minGreen<1000);   // autumn: redder, less green than summer
+        if (pl::dies_back(ground,c)) CHECK(dryGrass);
+        std::cout<<"terra phenology "<<bm::name(b.kind)<<" "<<b.id<<": cover 0..1000, autumn tint R "<<maxRed<<" G "<<minGreen<<"\n";
+        ++checked;
+    }
+    CHECK(checked>=1);
+    // Conifers are evergreen for Terra.
+    for (const auto& b:atlas.biomes) if (b.kind==bm::Kind::needleForest)
+        CHECK(pt::canopyHabit(layer(b.plants,pp::Layer::canopy),pl::calendar(b))==tw::CanopyHabit::Evergreen);
+}
+
 int main(int argc,char** argv) {
     try {
         wind();
         growth();
         seasons();
+        terra();
         bm::Planet earth;
         report("earth",earth);
         bm::Planet thin; thin.env.pressure_Pa=20000; thin.env.temperature_C=0;

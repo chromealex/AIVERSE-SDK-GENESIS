@@ -26,7 +26,7 @@ plugins::Result invoke(const std::string& args,bool expected=true) {
     return result;
 }
 V reply(const std::string& args) { return plugins::json::parseOr(invoke(args).data); }
-std::string transcript;
+std::string transcript;   // not "log": with <cmath> it is ambiguous with ::log on Apple libc++
 V logged(const std::string& args) {
     const auto text=invoke(args).data;
     transcript+=args+"\n"+text+"\n";
