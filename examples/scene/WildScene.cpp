@@ -558,7 +558,7 @@ struct App {
             std::vector<std::string> issues;
             // Soft shading: screen-space AO darkens crowns inside, grass roots and contacts (medium+).
             // Opt-in (GENESIS_WILD_AO=1): on the faceted tile terrain it shows facet bands.
-            prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12},)"
+            prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","enabled":)"+std::string(envInt("GENESIS_WILD_BLOOM",1) ? "true" : "false")+R"(,"intensity":0.12},)"
                 R"({"type":"ambientOcclusion","enabled":)"+std::string(envInt("GENESIS_WILD_AO",0) ? "true" : "false")+
                 R"(,"intensity":0.6,"radius":0.8,"bias":0.3,"power":1.2,"maxDistance":120},)"
                 R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
