@@ -1,0 +1,223 @@
+// genesis_export: creatures and plants as engine-ready GLB for Blender, Unity and Unreal
+// (docs/export.md).
+//
+//   genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--tubes] [--static]
+//   genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--creatures-only] [--plants-only]
+//
+// `asset` meshes one morphospace/1 vector (animal or plant) and writes out.glb plus out.glb.json
+// (gait speed, clips, bones, faces). Animals get the SDF mesher (examples/scene/Bake.h, with its
+// resolution ladder) and their Walk / Swim / Flap / ... clips; plants and --tubes get per-part
+// tubes (src/MorphTubes.h) and, with --static or for plants, a static mesh.
+//
+// `world` asks the genesis plugin for a world (method `world`, as the demo scene does), takes every
+// breed the scene would bake (examples/scene/Lineage.h: grazer lines, one predator / flyer / crawler /
+// swimmer per viable plan) and every viable plant layer, and exports each one by running `asset` in a
+// child process (a mesher crash, or a mesh slower than --budget seconds, default 120, costs one
+// asset, which is then retried with tubes). It writes
+// <out-dir>/creatures/*.glb, <out-dir>/plants/*.glb and <out-dir>/world.json, the manifest.
+#include "Bake.h"
+#include "Lineage.h"
+#include "engine/platform/Plugins.h"
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
+namespace fs = std::filesystem;
+namespace pj = aiverse::plugins::json;
+using namespace aiverse::genesis::scene;
+namespace mo = aiverse::genesis::morph;
+namespace bodyplan = aiverse::genesis::bodyplan;
+
+namespace {
+std::string slurp(const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    if (!f) throw std::runtime_error("cannot read " + p.string());
+    std::stringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+
+void put(const fs::path& path, const std::string& bytes) {
+    const fs::path tmp = path.string() + ".part";
+    {
+        std::ofstream out(tmp, std::ios::binary);
+        out << bytes;
+        if (!out) throw std::runtime_error("cannot write " + tmp.string());
+    }
+    fs::rename(tmp, path);
+}
+
+std::string quote(const std::string& s) {
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"' || c == '\\') out += '\\';
+        out += c;
+    }
+    return out + "\"";
+}
+
+// Names go into glTF JSON as they are: keep them to [A-Za-z0-9_-].
+std::string ident(std::string s) {
+    for (char& c : s)
+        if (!std::isalnum((unsigned char)c) && c != '_' && c != '-') c = '_';
+    return s.empty() ? "genesis" : s;
+}
+
+std::string sidecar(const bake::Result& r, const std::string& name, bool plant, bool tubes) {
+    std::ostringstream s;
+    s << "{\"version\":\"genesis-export/1\",\"name\":" << quote(name) << ",\"kind\":\"" << (plant ? "plant" : "animal")
+      << "\",\"mesher\":\"" << (tubes ? "tubes" : "sdf") << "\",\"faces\":" << r.faces << ",\"vertices\":" << r.vertices
+      << ",\"bones\":" << r.bones << ",\"missingParts\":" << r.missing << ",\"lift\":" << r.lift << ",\"walking\":"
+      << (r.walking ? "true" : "false");
+    if (r.walking) s << ",\"gait\":{\"pattern\":" << quote(r.pattern) << ",\"stride\":" << r.stride << ",\"speed\":" << r.speed
+                     << ",\"cycle\":" << r.cycle << "}";
+    s << ",\"clips\":[";
+    for (std::size_t i = 0; i < r.clips.size(); ++i) s << (i ? "," : "") << quote(r.clips[i]);
+    s << "]}";
+    return s.str();
+}
+
+int asset(int argc, char** argv) {
+    if (argc < 4) throw std::runtime_error("usage: genesis_export asset <vector.json> <out.glb> [options]");
+    const fs::path in = argv[2], out = argv[3];
+    bake::Options o;
+    o.motion = true;
+    std::string name = ident(out.stem().string());
+    for (int i = 4; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--seed" && i + 1 < argc) o.seed = std::uint32_t(std::stoul(argv[++i]));
+        else if (a == "--gravity" && i + 1 < argc) o.gravity = std::stod(argv[++i]);
+        else if (a == "--name" && i + 1 < argc) name = ident(argv[++i]);
+        else if (a == "--tubes") o.tubes = true;
+        else if (a == "--static") o.skinned = false;
+        else if (a == "--budget" && i + 1 < argc) {
+            // Wall-clock cap for the mesher: the process is killed (SIGALRM) and `world` falls back to tubes.
+#ifndef _WIN32
+            alarm(unsigned(std::stoul(argv[++i])));
+#else
+            ++i;
+#endif
+        }
+        else throw std::runtime_error("unknown option " + a);
+    }
+    const std::string vector = slurp(in);
+    const auto traits = mo::parseTraits(vector);
+    const bool plant = mo::buildPlan(traits, o.seed).parts.at(0).plant;
+    if (plant) o.tubes = true, o.skinned = false;   // see docs/export.md: plants are static props
+    o.name = name;
+    o.extras["generator"] = "genesis_export";
+    o.extras["kind"] = plant ? "plant" : "animal";
+    o.extras["seed"] = (long long)o.seed;
+    o.extras["mesher"] = o.tubes ? "tubes" : "sdf";
+    if (out.has_parent_path()) fs::create_directories(out.parent_path());
+    o.progress = out.string() + ".rung";
+    const auto r = bake::bake(vector, o);
+    fs::remove(o.progress);
+    for (const auto& f : r.failures) std::cerr << "genesis_export: " << f << "\n";
+    if (out.has_parent_path()) fs::create_directories(out.parent_path());
+    put(out, r.glb);
+    put(out.string() + ".json", sidecar(r, name, plant, o.tubes));
+    std::cerr << "genesis_export: " << out.string() << " faces " << r.faces << " bones " << r.bones << " clips " << r.clips.size()
+              << (o.tubes ? " (tubes)" : "") << "\n";
+    return 0;
+}
+
+std::string callWorld(const std::string& args) {
+    int calls = 0;
+    aiverse::plugins::Result result;
+    aiverse::plugins::call("genesis", "world", args, [&](const auto& r) { ++calls; result = r; });
+    aiverse::plugins::pump();
+    aiverse::plugins::pump();
+    if (calls != 1 || !result.ok) throw std::runtime_error("world method failed: " + result.data);
+    return result.data;
+}
+
+int world(int argc, char** argv, const char* self) {
+    if (argc < 4) throw std::runtime_error("usage: genesis_export world <request.json|preset> <out-dir> [options]");
+    std::string request = argv[2];
+    const fs::path dir = argv[3];
+    std::string seed = "genesis";
+    bool creatures = true, plants = true;
+    int budget = 120;
+    for (int i = 4; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--seed" && i + 1 < argc) seed = argv[++i];
+        else if (a == "--creatures-only") plants = false;
+        else if (a == "--plants-only") creatures = false;
+        else if (a == "--budget" && i + 1 < argc) budget = std::stoi(argv[++i]);
+        else throw std::runtime_error("unknown option " + a);
+    }
+    if (fs::exists(request)) request = slurp(request);
+    else request = R"({"preset":)" + quote(request) +
+                   R"(,"creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";
+    const std::string reply = callWorld(request);
+    const Spec spec = readWorld(reply);
+    pj::Value doc;
+    std::string error;
+    if (!pj::parse(reply, doc, &error)) throw std::runtime_error("world reply: " + error);
+
+    struct Job { std::string name, vector, folder; std::uint32_t seed = 7; double gravity = 1; bool plant = false; };
+    std::vector<Job> jobs;
+    if (creatures)
+        for (const auto& b : breeds(spec, seed)) {
+            std::string n = bodyplan::name(b.niche);
+            if (b.niche == bodyplan::Niche::grazer) n += "_line" + std::to_string(b.line);
+            jobs.push_back({ident(n), b.vector, "creatures", b.seed, double(b.gravityMilliG)/1000., false});
+        }
+    if (plants)
+        for (const auto& p : doc["plantPlans"].arr) {
+            if (!p["viable"].boolean() || !p.find("vector")) continue;
+            jobs.push_back({ident(p["layer"].str() + "_" + p["habit"].str()), pj::dump(p["vector"]), "plants", 7, 1, true});
+        }
+    fs::create_directories(dir / "vectors");
+    std::ostringstream manifest;
+    manifest << "{\"version\":\"genesis-export-world/1\",\"preset\":" << quote(spec.preset) << ",\"seed\":" << quote(seed)
+             << ",\"gravityMilliG\":" << spec.gravityMilliG << ",\"assets\":[";
+    int ok = 0, failed = 0;
+    for (std::size_t i = 0; i < jobs.size(); ++i) {
+        const auto& j = jobs[i];
+        fs::create_directories(dir / j.folder);
+        const fs::path vec = dir / "vectors" / (j.name + ".json"), glb = dir / j.folder / (j.name + ".glb");
+        put(vec, j.vector);
+        auto run = [&](bool tubes) {
+            std::ostringstream cmd;
+            cmd << quote(self) << " asset " << quote(vec.string()) << " " << quote(glb.string()) << " --name " << j.name
+                << " --seed " << j.seed << " --gravity " << j.gravity << (tubes ? " --tubes" : " --budget " + std::to_string(budget));
+            return std::system(cmd.str().c_str()) == 0;
+        };
+        bool done = run(false);
+        if (!done && !j.plant) {
+            std::cerr << "genesis_export: " << j.name << ": SDF mesher failed or ran over " << budget << " s, retrying with tubes\n";
+            fs::remove(glb.string() + ".rung");
+            done = run(true);
+        }
+        if (!done) { ++failed; continue; }
+        ++ok;
+        manifest << (ok > 1 ? "," : "") << "{\"file\":" << quote((fs::path(j.folder) / (j.name + ".glb")).generic_string())
+                 << ",\"vector\":" << quote((fs::path("vectors") / (j.name + ".json")).generic_string())
+                 << ",\"export\":" << slurp(glb.string() + ".json") << "}";
+    }
+    manifest << "]}";
+    put(dir / "world.json", manifest.str() + "\n");
+    std::cerr << "genesis_export: world " << spec.preset << ": " << ok << " assets, " << failed << " failed -> "
+              << (dir / "world.json").string() << "\n";
+    return failed ? 1 : 0;
+}
+}  // namespace
+
+int main(int argc, char** argv) try {
+    const std::string cmd = argc > 1 ? argv[1] : "";
+    if (cmd == "asset") return asset(argc, argv);
+    if (cmd == "world") return world(argc, argv, argv[0]);
+    std::cerr << "usage: genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--tubes] [--static]\n"
+                 "       genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--creatures-only] [--plants-only]\n";
+    return 2;
+} catch (const std::exception& e) {
+    std::cerr << "genesis_export: " << e.what() << "\n";
+    return 1;
+}

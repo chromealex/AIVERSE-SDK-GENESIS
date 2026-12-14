@@ -1,0 +1,96 @@
+# Экспорт существ и растений в Blender, Unity и Unreal
+
+`genesis_export` (`examples/Export.cpp`) превращает вектор Morphospace (животное или растение)
+или целый мир в GLB, которые открываются в Blender, Unity и Unreal без доработки. Пункт ROADMAP:
+этап 2, «Export a species as a plain asset (mesh, skeleton, animations, material)».
+
+```sh
+cmake --build "$BUILD_ROOT/genesis" --target genesis_export
+# один вид
+genesis_export asset morphospace/references/quadruped.json out/quadruped.glb
+# весь мир: все линии травоядных, хищник, летун, ползун, пловец и все ярусы растений
+genesis_export world earth out/earth            # пресет или путь к JSON-запросу `world`
+```
+
+`world` вызывает метод плагина `world` (как демо-сцена), берёт те же породы, что сцена
+запекает (`examples/scene/Lineage.h`), и растения из `plantPlans[].vector`. Каждый ассет
+строится в отдельном процессе: падение или зависание мешера (дольше `--budget`, по умолчанию
+120 с) стоит одного ассета, и он перестраивается трубками. Результат:
+
+```
+out/earth/world.json            манифест: файл, вектор и паспорт каждого ассета
+out/earth/creatures/*.glb       grazer_line0, grazer_line1, predator, flyer, crawler, swimmer
+out/earth/plants/*.glb          canopy_branched, shrub_branched, ground_tuft, aquatic_frond
+out/earth/vectors/*.json        векторы morphospace/1 (повторить экспорт или открыть в Studio)
+```
+
+Рядом с каждым `x.glb` лежит `x.glb.json`: мешер, грани, кости, клипы, походка (рисунок,
+длина шага, скорость, цикл) и подъём начала координат. Земля: 10 ассетов за 3 минуты на
+4 ядрах в облаке (летун и пловец ушли на трубки по бюджету 60 с).
+
+## Что в файле
+
+| | |
+|---|---|
+| Единицы и оси | метры, +Y вверх, +Z вперёд (родная система glTF; импортёры сами переводят в Z-up и сантиметры) |
+| Начало координат | на земле: нижняя точка позы покоя на y = 0, по оси тела |
+| Меш | один меш, один примитив на материал, имя = имя ассета |
+| Скелет (животные) | кость на станцию каждой части; имена `root`, `body_0`, `neck_1`, `limb0_L_2`, `sensor1_R_0`… (роль части, номер, сторона `_L`/`_R`, номер сустава) |
+| Анимации | ходячие: `Walk` (на месте), `WalkRootMotion` (корень едет), `Idle`; прочие органы: `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` |
+| Материалы | PBR metallic-roughness, `<ассет>_<покров>` (`predator_fur`, `shrub_branched_leaf`), текстуры цвета, шероховатости и нормалей внутри файла, цвет вершин `COLOR_0` |
+| Растения | статичный меш без скелета (ветер — шейдером движка) |
+| Метаданные | `scenes[0].extras`: `kind`, `mesher`, `seed`, `generator`; `asset.generator` = `AIVERSE GENESIS genesis_export` |
+
+Животных строит SDF-мешер (`examples/scene/Bake.h`, лестница разрешений, как в демо-сцене).
+Растения и животные с `--tubes` строит `src/MorphTubes.h`: каждая часть — своя замкнутая
+трубка с куполами на концах. Трубки перекрываются в местах соединения (это не Q1-поверхность),
+зато строятся за миллисекунды и не ломаются на сотнях листьев толщиной в доли миллиметра.
+
+## Blender
+
+File → Import → glTF 2.0. Получается арматура `<имя>_skeleton`, меш с группами вершин и
+модификатором Armature, действия по клипам (Walk, Idle…) и материалы с текстурами. Существо
+стоит на полу. Blender 4.2+ добавляет объект `Icosphere`: это форма отображения костей.
+
+## Unity
+
+Unity не читает glTF без пакета. Поставьте **glTFast** (Package Manager → Add package by name →
+`com.unity.cloud.gltfast`) и положите `.glb` в `Assets`. Для Mecanim: в инспекторе импорта
+Animation Method = Mecanim, затем Rig → Generic; клипы `Walk`, `Idle`… появятся под ассетом.
+Скорость шага для `Walk` без root motion — `gait.speed` из `x.glb.json`. Альтернатива без
+пакета — FBX из Blender (ниже).
+
+## Unreal Engine 5
+
+Перетащите `.glb` в Content Browser (импорт Interchange, UE 5.1+): создаются Skeletal Mesh,
+Skeleton, Physics Asset, Animation Sequence на каждый клип и материалы с текстурами; растения —
+Static Mesh. Масштаб переводится в сантиметры автоматически. Для `WalkRootMotion` включите
+Enable Root Motion в Animation Sequence.
+
+## FBX
+
+Если пайплайн студии требует FBX: `python tests/blender_import.py x.glb --fbx out/` (Python
+с модулем `bpy`, `pip install bpy`) импортирует GLB в Blender и пишет FBX с анимацией и
+встроенными текстурами.
+
+## Проверка
+
+CTest `export_engines` (`tests/export_engines.py`): четверолапое (SDF, клипы ходьбы), кактус и
+трава (статичные растения), морская звезда (трубки, `Swim`), ярусы растений Земли через
+`world`. Для каждого файла: структура (`examples/gltf_check.py`), имена меша, костей и
+материалов уникальны, поза покоя на y = 0, метры, растения без скина, паспорт совпадает с GLB;
+с `GLTF_VALIDATOR_DIR` — Khronos glTF Validator без ошибок и предупреждений. С
+`-DGENESIS_BLENDER_PYTHON=<python с bpy>` каждый файл импортируется в Blender 5.3 headless:
+арматура, веса у всех вершин, действия, текстуры, земля, клип двигает меш, FBX туда и обратно.
+
+Unity и Unreal в облаке не запускаются: импорт в них не проверен автоматически. Файлы проходят
+glTF Validator без замечаний, а оба импортёра следуют спецификации glTF 2.0.
+
+## Ограничения
+
+- Летуны на SDF-мешере не укладываются в бюджет (крылья, см. `docs/morph-runtime.md`) и в
+  `world` выходят трубками; пловцы — тоже.
+- Трубки перекрываются в суставах: для крупного плана нужен SDF-меш или ретопология.
+- Особи одной линии отличаются только размером, длиной ног и окраской (`Lineage.h` `look`):
+  экспорт даёт тело линии, масштаб и оттенок задаёт игра.
+- Дерево «canopy» Земли — 34 м по плану яруса: это реальный масштаб, не ошибка единиц.
