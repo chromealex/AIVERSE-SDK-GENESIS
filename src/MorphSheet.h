@@ -1,0 +1,597 @@
+#pragma once
+// Thin organs (wing membranes, leaves, fins, flat tails) as anisotropic swept
+// sheets. A sheet part is meshed parametrically wherever it is clear of every
+// other part ("free span"); wherever it touches another part (its root on the
+// parent, children, overlapping siblings) a stub of it stays in the implicit
+// body and is meshed by dual contouring together with the body. Each free span
+// is cut out of the DC mesh at a plane through a segment middle and the DC
+// boundary loop is zipped to the first swept ring, so the join is the smooth
+// blended surface of the implicit body and no crease is created.
+//
+// Section rings are uniform in the normal angle of the elliptic section, so a
+// 9:1 blade gets as many vertices on its rim as needed for the same dihedral
+// angle as its flat sides, and edges along the organ stay long.
+#include "MorphLabel.h"
+
+namespace aiverse::genesis::morph {
+
+struct SheetOptions {
+    double aspect = 2.5;     // a part with a station at least this flat is a sheet
+    int ring = 24;           // vertices per section ring (15 degree normal steps)
+    double clearance = 1.0;  // other parts stay this many local minor radii (plus the blend) off the sheet
+};
+
+struct SheetReport {
+    int sheets = 0, spans = 0, swept = 0, dcFaces = 0;
+    std::vector<std::string> notes;
+    std::vector<int> kinds;  // per face: 0 implicit body, 1 zipper strip, 2 swept ring, 3 tip
+};
+
+inline bool isSheet(const Part& part, double aspect) {
+    if (part.parent < 0) return false;
+    for (const auto& r : part.radii) {
+        double minor = std::min(r[0], r[1]), major = std::max(r[0], r[1]);
+        if (minor > 0 && major >= aspect*minor) return true;
+    }
+    return false;
+}
+
+struct DihedralStats {
+    int edges = 0, above30 = 0;
+    double maxDeg = 0;
+};
+
+inline DihedralStats dihedral(const Mesh& m) {
+    DihedralStats st;
+    std::unordered_map<std::uint64_t, int> first;
+    auto nrm = [&](int f) {
+        auto t = m.faces[f];
+        return unit(cross(sub(m.positions[t[1]], m.positions[t[0]]), sub(m.positions[t[2]], m.positions[t[0]])));
+    };
+    for (int f = 0; f < (int)m.faces.size(); ++f)
+        for (int k = 0; k < 3; ++k) {
+            int a = m.faces[f][k], b = m.faces[f][(k+1)%3];
+            auto key = edgeKey(std::min(a, b), std::max(a, b));
+            auto it = first.find(key);
+            if (it == first.end()) {
+                first[key] = f;
+                continue;
+            }
+            double ang = std::acos(std::clamp(dot(nrm(f), nrm(it->second)), -1., 1.))*180/PI;
+            ++st.edges;
+            st.above30 += ang > 30;
+            st.maxDeg = std::max(st.maxDeg, ang);
+        }
+    return st;
+}
+
+class SheetMesher {
+public:
+    SheetMesher(const Body& body, PartMeshOptions mesh = {}, SheetOptions opt = {}) : full(body), meshOpt(mesh), opt(opt) {
+        require(opt.ring >= 8 && opt.ring % 4 == 0, "sheet ring must be a multiple of 4");
+    }
+
+    SheetReport report;
+    bool verbose = false;
+    bool planOnly = false;  // stop after choosing the spans (diagnostics)
+    std::vector<int> kinds;  // per output face: 0 implicit body, 1 zipper strip, 2 swept ring
+
+    Mesh run() {
+        const Plan& plan = full.plan;
+        // Segments of each part in axial order.
+        std::vector<std::vector<int>> bySeg(plan.parts.size());
+        for (int i = 0; i < (int)full.segments.size(); ++i) bySeg[full.segments[i].part].push_back(i);
+        std::vector<char> keep(full.segments.size(), 1);
+        trim.assign(full.segments.size(), Vec2{0, 1});
+        for (int p = 0; p < (int)plan.parts.size(); ++p) {
+            if (!isSheet(plan.parts[p], opt.aspect) || bySeg[p].empty()) continue;
+            ++report.sheets;
+            planSpans(p, bySeg[p], keep);
+        }
+        if (planOnly) return {};
+        Body stub(full, keep, trim);
+        Mesher dc(stub, meshOpt.mesh);
+        Mesh mesh = dc.run();
+        auto dcTopo = checkTopology(mesh);
+        if (!dcTopo.ok()) report.notes.push_back("contoured body not a closed manifold (" + dcTopo.text() + "), remesh skipped");
+        if (meshOpt.remeshStages && dcTopo.ok()) {
+            Remesher rm(stub, mesh, meshOpt.remesh);
+            rm.stages = meshOpt.remeshStages;
+            mesh = rm.run();
+        }
+        report.dcFaces = (int)mesh.faces.size();
+        if (verbose) std::fprintf(stderr, "  dc %zu faces, %s\n", mesh.faces.size(), checkTopology(mesh).text().c_str());
+        if (!checkTopology(mesh).ok()) fail("sheet: contoured body is not a closed manifold");
+        pos = std::move(mesh.positions);
+        faces = std::move(mesh.faces);
+        owners.assign(faces.size(), -1);
+        for (auto& span : spans) {
+            if (span.start) cut(*span.start);
+            if (span.end) cut(*span.end);
+        }
+        compactFaces();
+        for (auto& span : spans) sweep(span);
+        kinds.resize(faces.size(), 0);
+        Mesh out;
+        out.positions = std::move(pos);
+        out.faces = std::move(faces);
+        out.owners = std::move(owners);
+        for (size_t f = 0; f < out.faces.size(); ++f)
+            if (out.owners[f] < 0) {
+                auto t = out.faces[f];
+                Vec3 c = scale(add(add(out.positions[t[0]], out.positions[t[1]]), out.positions[t[2]]), 1./3);
+                out.owners[f] = full.probe(c).owner;
+            }
+        return out;
+    }
+
+private:
+    const Body& full;
+    PartMeshOptions meshOpt;
+    SheetOptions opt;
+
+    struct Section {
+        Vec3 c, u, v, t;
+        double a, b;
+        Vec3 at(double phi) const {
+            double ca = std::cos(phi), sb = std::sin(phi);
+            double d = std::sqrt(a*a*ca*ca + b*b*sb*sb);
+            return add(add(c, u, a*a*ca/d), v, b*b*sb/d);
+        }
+        // Radial projection onto the section ellipse, in its plane.
+        Vec3 project(const Vec3& x) const {
+            Vec3 w = sub(x, c);
+            double X = dot(w, u), Y = dot(w, v);
+            double r = std::sqrt(X*X/(a*a) + Y*Y/(b*b));
+            if (r < 1e-300) return add(c, u, a);
+            return add(add(c, u, X/r), v, Y/r);
+        }
+        double normalAngle(const Vec3& x) const {
+            Vec3 w = sub(x, c);
+            double phi = std::atan2(dot(w, v)/(b*b), dot(w, u)/(a*a));
+            return phi < 0 ? phi + TAU : phi;
+        }
+    };
+    struct Cut {
+        int part;
+        Section sec;
+        bool ahead;     // the swept span lies on +t of the plane (start of a span)
+        double reach;   // stub extent past the plane, along +-t
+        std::vector<int> loop;  // DC boundary, ascending normal angle
+    };
+    struct Span {
+        int part;
+        std::optional<Cut> start, end;
+        std::vector<Section> rings;  // joint rings strictly between the cuts
+        bool tip = false;
+        double tipCap = 0;
+    };
+    std::vector<Span> spans;
+    std::vector<Vec2> trim;  // kept fraction of each segment in the junction stubs
+    std::vector<Vec3> pos;
+    std::vector<std::array<int, 3>> faces;
+    std::vector<int> owners;
+
+    Section sectionAt(const Segment& s, double f) const {
+        Section q;
+        q.t = s.dir;
+        q.c = add(s.p0, s.dir, f*s.length);
+        Vec3 u = add(scale(s.u0, 1 - f), s.u1, f);
+        u = unit(add(u, s.dir, -dot(u, s.dir)));
+        q.u = u;
+        q.v = cross(s.dir, u);
+        q.a = s.r0[0] + (s.r1[0] - s.r0[0])*f;
+        q.b = s.r0[1] + (s.r1[1] - s.r0[1])*f;
+        return q;
+    }
+    Section jointAt(const Segment& prev, const Segment& next) const {
+        Section q;
+        q.t = unit(add(prev.dir, next.dir));
+        q.c = next.p0;
+        Vec3 u = add(prev.u1, next.u0);
+        q.u = unit(add(u, q.t, -dot(u, q.t)));
+        q.v = cross(q.t, q.u);
+        q.a = next.r0[0];
+        q.b = next.r0[1];
+        return q;
+    }
+
+    bool clear(int part, const Section& q) const {
+        double minor = std::min(q.a, q.b);
+        double need = opt.clearance*minor + full.opt.outerBlend*minor;
+        for (int k = 0; k < 16; ++k) {
+            Vec3 x = q.at(TAU*k/16);
+            if (full.otherDistance(part, x) < need) return false;
+        }
+        return true;
+    }
+
+    void planSpans(int p, const std::vector<int>& segs, std::vector<char>& keep) {
+        // Clearance samples at quarter segments; index 4*j+2 is the middle of segment j.
+        int n = (int)segs.size();
+        std::vector<char> ok(4*n + 1);
+        for (int j = 0; j < n; ++j)
+            for (int q = 0; q < 4; ++q) ok[4*j + q] = clear(p, sectionAt(full.segments[segs[j]], q*.25));
+        ok[4*n] = clear(p, sectionAt(full.segments[segs[n-1]], 1));
+        if (verbose) {
+            std::string line;
+            for (char x : ok) line += x ? '-' : '#';
+            std::fprintf(stderr, "  sheet %s clearance %s\n", full.plan.parts[p].id.c_str(), line.c_str());
+        }
+        // Dilate the contact zones by one sample.
+        std::vector<char> free(ok.size());
+        for (size_t i = 0; i < ok.size(); ++i)
+            free[i] = ok[i] && (i == 0 || ok[i-1]) && (i + 1 == ok.size() || ok[i+1]);
+        free[0] = 0;  // the root is always in the parent
+        for (int i = 0; i < (int)free.size();) {
+            if (!free[i]) {
+                ++i;
+                continue;
+            }
+            int e = i;
+            while (e + 1 < (int)free.size() && free[e+1]) ++e;
+            // Cuts at quarter samples inside the run, never on a joint.
+            bool tip = e == (int)free.size() - 1;
+            int ia = i;
+            while (ia <= e && (ia % 4 == 0 || ia == 4*n)) ++ia;
+            int ib = e;
+            while (!tip && ib >= i && ib % 4 == 0) --ib;
+            int ja = ia/4, jb = ib/4;
+            if (ia > e || ja >= n || (!tip && (ib <= ia || jb <= ja))) {
+                i = e + 1;
+                continue;
+            }
+            Span span;
+            span.part = p;
+            const auto& sa = full.segments[segs[ja]];
+            double fa = (ia % 4)*.25, minorA = std::min(sa.r0[0] + (sa.r1[0] - sa.r0[0])*fa, sa.r0[1] + (sa.r1[1] - sa.r0[1])*fa);
+            double ea = std::min(1., fa + 1.5*minorA/sa.length);
+            trim[segs[ja]][1] = ea;
+            span.start = Cut{p, sectionAt(sa, fa), true, (ea - fa)*sa.length + minorA*1.1, {}};
+            int last = tip ? n - 1 : jb;
+            for (int j = ja + 1; j <= last; ++j)
+                span.rings.push_back(jointAt(full.segments[segs[j-1]], full.segments[segs[j]]));
+            if (tip) {
+                const auto& s = full.segments[segs[n-1]];
+                span.rings.push_back(sectionAt(s, 1));
+                span.tip = true;
+                span.tipCap = s.cap1;
+                for (int j = ja + 1; j < n; ++j) keep[segs[j]] = 0;
+            } else {
+                const auto& sb = full.segments[segs[jb]];
+                double fb = (ib % 4)*.25, minorB = std::min(sb.r0[0] + (sb.r1[0] - sb.r0[0])*fb, sb.r0[1] + (sb.r1[1] - sb.r0[1])*fb);
+                double eb = std::max(0., fb - 1.5*minorB/sb.length);
+                trim[segs[jb]][0] = eb;
+                span.end = Cut{p, sectionAt(sb, fb), false, (fb - eb)*sb.length + minorB*1.1, {}};
+                for (int j = ja + 1; j < jb; ++j) keep[segs[j]] = 0;
+            }
+            spans.push_back(span);
+            ++report.spans;
+            i = e + 1;
+        }
+    }
+
+    // Remove the stub beyond the plane and leave one boundary loop on the section ellipse.
+    void cut(Cut& c) {
+        const Section& q = c.sec;
+        double minor = std::min(q.a, q.b), major = std::max(q.a, q.b);
+        double sign = c.ahead ? 1 : -1;
+        double radius = c.reach + 2*major;
+        std::vector<double> sigma(pos.size(), NAN);  // signed offset towards the removed side
+        std::vector<double> shortest(pos.size(), INFINITY);
+        for (const auto& t : faces)
+            for (int k = 0; k < 3; ++k) {
+                int a = t[k], b = t[(k+1)%3];
+                double l = norm(sub(pos[a], pos[b]));
+                shortest[a] = std::min(shortest[a], l);
+                shortest[b] = std::min(shortest[b], l);
+            }
+        // Long remeshed edges on the flat sides may cross the plane from far away.
+        double longest = 0;
+        for (const auto& t : faces)
+            for (int k = 0; k < 3; ++k)
+                if (norm(sub(pos[t[k]], q.c)) < radius) longest = std::max(longest, shortest[t[k]] < INFINITY ? norm(sub(pos[t[k]], pos[t[(k+1)%3]])) : 0.);
+        radius += 2*longest;
+        for (size_t i = 0; i < pos.size(); ++i) {
+            if (norm(sub(pos[i], q.c)) > radius) continue;
+            double s = sign*dot(sub(pos[i], q.c), q.t);
+            if (s < -2*major - 2*longest || s > c.reach + minor + longest) continue;
+            if (std::fabs(full.partDistance(c.part, pos[i])) > .3*minor) continue;
+            if (full.otherDistance(c.part, pos[i]) < opt.clearance*minor) continue;
+            if (std::fabs(s) < .3*shortest[i]) {
+                pos[i] = q.project(add(pos[i], q.t, -dot(sub(pos[i], q.c), q.t)));
+                s = 0;
+            }
+            sigma[i] = s;
+        }
+        std::unordered_map<std::uint64_t, int> split;
+        auto crossing = [&](int a, int b) {
+            auto key = edgeKey(std::min(a, b), std::max(a, b));
+            auto it = split.find(key);
+            if (it != split.end()) return it->second;
+            double f = sigma[a]/(sigma[a] - sigma[b]);
+            Vec3 x = q.project(add(pos[a], sub(pos[b], pos[a]), f));
+            int v = (int)pos.size();
+            pos.push_back(x);
+            sigma.push_back(0);
+            split.emplace(key, v);
+            return v;
+        };
+        // Split faces that straddle the plane into pieces on either side.
+        std::vector<std::array<int, 3>> out;
+        std::vector<int> outOwners;
+        std::vector<char> seed;  // piece lies on the removed side
+        auto emit = [&](const std::vector<int>& poly, int owner, bool beyond) {
+            if (poly.size() < 3) return;
+            if (poly.size() == 3) {
+                out.push_back({poly[0], poly[1], poly[2]});
+            } else {
+                double d02 = norm(sub(pos[poly[0]], pos[poly[2]])), d13 = norm(sub(pos[poly[1]], pos[poly[3]]));
+                if (d02 <= d13) {
+                    out.push_back({poly[0], poly[1], poly[2]});
+                    out.push_back({poly[0], poly[2], poly[3]});
+                } else {
+                    out.push_back({poly[0], poly[1], poly[3]});
+                    out.push_back({poly[1], poly[2], poly[3]});
+                }
+                outOwners.push_back(owner);
+                seed.push_back(beyond);
+            }
+            outOwners.push_back(owner);
+            seed.push_back(beyond);
+        };
+        for (size_t f = 0; f < faces.size(); ++f) {
+            auto t = faces[f];
+            bool cand = !std::isnan(sigma[t[0]]) && !std::isnan(sigma[t[1]]) && !std::isnan(sigma[t[2]]);
+            int plus = 0, minus = 0;
+            if (cand)
+                for (int v : t) plus += sigma[v] > 0, minus += sigma[v] < 0;
+            if (!cand || !plus || !minus) {
+                out.push_back(t);
+                outOwners.push_back(owners[f]);
+                // Seed only next to the plane: the far side is reached by flooding.
+                bool touches = cand && (sigma[t[0]] == 0 || sigma[t[1]] == 0 || sigma[t[2]] == 0);
+                seed.push_back(cand && plus > 0 && touches);
+                continue;
+            }
+            std::vector<int> neg, posSide;
+            for (int k = 0; k < 3; ++k) {
+                int a = t[k], b = t[(k+1)%3];
+                if (sigma[a] <= 0) neg.push_back(a);
+                if (sigma[a] >= 0) posSide.push_back(a);
+                if ((sigma[a] < 0 && sigma[b] > 0) || (sigma[a] > 0 && sigma[b] < 0)) {
+                    int x = crossing(a, b);
+                    neg.push_back(x);
+                    posSide.push_back(x);
+                }
+            }
+            emit(neg, c.part, false);
+            emit(posSide, c.part, true);
+        }
+        // Remove everything reachable from the far side without crossing the plane.
+        auto onPlane = [&](int v) { return v < (int)sigma.size() && sigma[v] == 0; };
+        std::unordered_map<std::uint64_t, std::vector<int>> byEdge;
+        for (int f = 0; f < (int)out.size(); ++f)
+            for (int k = 0; k < 3; ++k) {
+                int a = out[f][k], b = out[f][(k+1)%3];
+                byEdge[edgeKey(std::min(a, b), std::max(a, b))].push_back(f);
+            }
+        std::vector<char> gone(out.size(), 0);
+        std::vector<int> stack;
+        for (int f = 0; f < (int)out.size(); ++f)
+            if (seed[f]) gone[f] = 1, stack.push_back(f);
+        while (!stack.empty()) {
+            int f = stack.back();
+            stack.pop_back();
+            for (int k = 0; k < 3; ++k) {
+                int a = out[f][k], b = out[f][(k+1)%3];
+                if (onPlane(a) && onPlane(b)) continue;
+                for (int g : byEdge[edgeKey(std::min(a, b), std::max(a, b))])
+                    if (!gone[g]) gone[g] = 1, stack.push_back(g);
+            }
+        }
+        size_t removed = 0;
+        faces.clear();
+        owners.clear();
+        for (size_t f = 0; f < out.size(); ++f)
+            if (gone[f]) ++removed;
+            else faces.push_back(out[f]), owners.push_back(outOwners[f]);
+        bool sealed = true;
+        for (size_t f = 0; f < out.size(); ++f)
+            if (gone[f])
+                for (int v : out[f]) sealed = sealed && norm(sub(pos[v], q.c)) <= radius;
+        if (verbose || !sealed)
+            std::fprintf(stderr, "  cut %s: removed %zu kept %zu split %zu\n", full.plan.parts[c.part].id.c_str(), removed,
+                         faces.size(), split.size());
+        require(sealed, "sheet cut: the plane does not separate the stub");
+        // Boundary half-edges on the plane.
+        std::unordered_map<std::uint64_t, int> directed;
+        for (const auto& t : faces)
+            for (int k = 0; k < 3; ++k) directed[edgeKey(t[k], t[(k+1)%3])] = 1;
+        std::unordered_map<int, int> nextOf;  // DC boundary a -> b
+        for (const auto& t : faces)
+            for (int k = 0; k < 3; ++k) {
+                int a = t[k], b = t[(k+1)%3];
+                if (directed.count(edgeKey(b, a))) continue;
+                if (sigma.size() <= (size_t)std::max(a, b) || sigma[a] != 0 || sigma[b] != 0) continue;
+                require(!nextOf.count(a), "sheet cut: branching boundary");
+                nextOf[a] = b;
+            }
+        require(!nextOf.empty(), "sheet cut: no boundary");
+        std::vector<int> loop{nextOf.begin()->first};
+        while (true) {
+            auto it = nextOf.find(loop.back());
+            require(it != nextOf.end(), "sheet cut: open boundary");
+            if (it->second == loop.front()) break;
+            loop.push_back(it->second);
+            require(loop.size() <= nextOf.size(), "sheet cut: boundary cycle");
+        }
+        require(loop.size() == nextOf.size(), "sheet cut: several boundary loops");
+        // Stitch faces run against the DC boundary; spans need ascending normal angle.
+        std::reverse(loop.begin(), loop.end());
+        if (!c.ahead) std::reverse(loop.begin(), loop.end());
+        // Now loop is in DC boundary direction for end cuts, reversed for start cuts.
+        rotateAscending(loop, q, c.ahead ? "start" : "end");
+        c.loop = loop;
+        if (verbose)
+            std::fprintf(stderr, "  cut %s %s: loop %zu, reach %g, minor %g\n", full.plan.parts[c.part].id.c_str(),
+                         c.ahead ? "start" : "end", loop.size(), c.reach, minor);
+    }
+
+    void rotateAscending(std::vector<int>& loop, const Section& q, const char* what) {
+        int n = (int)loop.size();
+        int start = 0;
+        for (int i = 1; i < n; ++i)
+            if (q.normalAngle(pos[loop[i]]) < q.normalAngle(pos[loop[start]])) start = i;
+        std::rotate(loop.begin(), loop.begin() + start, loop.end());
+        double prev = -1;
+        for (int v : loop) {
+            double phi = q.normalAngle(pos[v]);
+            if (phi <= prev) fail(std::string("sheet cut: ") + what + " loop is not monotone in normal angle");
+            prev = phi;
+        }
+    }
+
+    void compactFaces() {
+        std::vector<int> remap(pos.size(), -1);
+        std::vector<Vec3> p2;
+        for (auto& t : faces)
+            for (int& v : t) {
+                if (remap[v] < 0) {
+                    remap[v] = (int)p2.size();
+                    p2.push_back(pos[v]);
+                }
+                v = remap[v];
+            }
+        for (auto& span : spans)
+            for (auto* c : {span.start ? &*span.start : nullptr, span.end ? &*span.end : nullptr})
+                if (c)
+                    for (int& v : c->loop) v = remap[v];
+        pos = std::move(p2);
+    }
+
+    std::vector<int> ringVertices(const Section& q) {
+        std::vector<int> r;
+        for (int k = 0; k < opt.ring; ++k) {
+            r.push_back((int)pos.size());
+            pos.push_back(q.at(TAU*k/opt.ring));
+        }
+        return r;
+    }
+    int faceKind = 2;
+    void face(int a, int b, int c, int part) {
+        kinds.resize(faces.size(), 0);
+        kinds.push_back(faceKind);
+        faces.push_back({a, b, c});
+        owners.push_back(part);
+        ++report.swept;
+    }
+    // Zip two rings sorted by ascending normal angle; `behind` precedes `ahead` along +t.
+    void zip(const std::vector<int>& behind, const std::vector<double>& pb, const std::vector<int>& ahead,
+             const std::vector<double>& pa, int part) {
+        int nb = (int)behind.size(), na = (int)ahead.size();
+        auto at = [](const std::vector<double>& p, int i) { return i < (int)p.size() ? p[i] : p[i - p.size()] + TAU; };
+        int l = 0, r = 0;
+        while (l < nb || r < na) {
+            bool stepB = r == na || (l < nb && at(pb, l + 1) <= at(pa, r + 1));
+            if (stepB) {
+                face(behind[l % nb], behind[(l + 1) % nb], ahead[r % na], part);
+                ++l;
+            } else {
+                face(behind[l % nb], ahead[(r + 1) % na], ahead[r % na], part);
+                ++r;
+            }
+        }
+    }
+    std::vector<double> angles(const std::vector<int>& ring, const Section& q) const {
+        std::vector<double> a;
+        for (int v : ring) a.push_back(q.normalAngle(pos[v]));
+        return a;
+    }
+
+    void sweep(const Span& s) {
+        std::vector<double> uniform;
+        for (int k = 0; k < opt.ring; ++k) uniform.push_back(TAU*k/opt.ring);
+        std::vector<int> prev = s.start->loop;
+        std::vector<double> prevA = angles(prev, s.start->sec);
+        bool first = true;
+        for (const auto& q : s.rings) {
+            auto r = ringVertices(q);
+            faceKind = first ? 1 : 2;
+            first = false;
+            zip(prev, prevA, r, uniform, s.part);
+            prev = r;
+            prevA = uniform;
+        }
+        if (s.end) {
+            faceKind = 1;
+            zip(prev, prevA, s.end->loop, angles(s.end->loop, s.end->sec), s.part);
+            return;
+        }
+        faceKind = 3;
+        tip(s, prev);
+    }
+
+    // Free tip: half ellipsoid over the last ring, meshed as arcs across the
+    // short axis so the only poles sit at the two rim corners, where the two
+    // curvatures are alike. The dome is never flatter than the short radius.
+    void tip(const Span& s, const std::vector<int>& ring) {
+        const Section& e = s.rings.back();
+        int n = opt.ring, m = std::max(4, opt.ring/2);
+        int k0 = e.a >= e.b ? 0 : n/4;
+        double shortR = std::min(e.a, e.b);
+        double c = std::max(s.tipCap, shortR);
+        std::vector<std::vector<int>> arcs;
+        for (int i = 1; i < n/2; ++i) {
+            int p = ring[(k0 + i) % n], q = ring[(k0 - i + n) % n];
+            Vec3 mid = scale(add(pos[p], pos[q]), .5), h = scale(sub(pos[p], pos[q]), .5);
+            double Y = norm(h), Z = c*Y/shortR;
+            Vec3 dir = scale(h, 1/Y);
+            std::vector<int> arc{p};
+            for (int j = 1; j < m; ++j) {
+                double ps = PI*j/m, cs = std::cos(ps), sn = std::sin(ps);
+                double d = std::sqrt(Y*Y*cs*cs + Z*Z*sn*sn);
+                arc.push_back((int)pos.size());
+                pos.push_back(add(add(mid, dir, Y*Y*cs/d), e.t, Z*Z*sn/d));
+            }
+            arc.push_back(q);
+            arcs.push_back(arc);
+        }
+        auto oriented = [&](int a, int b, int d) {
+            Vec3 nrm = cross(sub(pos[b], pos[a]), sub(pos[d], pos[a]));
+            Vec3 cen = scale(add(add(pos[a], pos[b]), pos[d]), 1./3);
+            if (dot(nrm, sub(cen, e.c)) >= 0) face(a, b, d, s.part);
+            else face(a, d, b, s.part);
+        };
+        for (size_t k = 0; k + 1 < arcs.size(); ++k) {
+            const auto &A = arcs[k], &B = arcs[k+1];
+            for (int j = 0; j < m; ++j) {
+                int q0 = A[j], q1 = B[j], q2 = B[j+1], q3 = A[j+1];
+                if (norm(sub(pos[q0], pos[q2])) <= norm(sub(pos[q1], pos[q3]))) {
+                    oriented(q0, q1, q2);
+                    oriented(q0, q2, q3);
+                } else {
+                    oriented(q0, q1, q3);
+                    oriented(q1, q2, q3);
+                }
+            }
+        }
+        for (auto [corner, k] : {std::pair<int, size_t>{ring[k0], 0}, {ring[(k0 + n/2) % n], arcs.size() - 1}})
+            for (int j = 0; j < m; ++j) oriented(corner, arcs[k][j], arcs[k][j+1]);
+    }
+};
+
+// PartMesh contract (MorphLabel.h) with thin organs swept instead of contoured.
+inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOptions& opt = {},
+                           const SheetOptions& sheet = {}, SheetReport* report = nullptr) {
+    SheetMesher sm(body, opt, sheet);
+    Mesh mesh = sm.run();
+    if (report) *report = sm.report, report->kinds = sm.kinds;
+    PartMesh s;
+    s.positions = std::move(mesh.positions);
+    s.faces = std::move(mesh.faces);
+    labelSurface(plan, body, s);
+    return s;
+}
+
+} // namespace aiverse::genesis::morph

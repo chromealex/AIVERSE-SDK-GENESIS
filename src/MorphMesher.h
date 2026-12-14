@@ -125,7 +125,9 @@ private:
             Vec3 center = point(c.x + c.size*.5, c.y + c.size*.5, c.z + c.size*.5);
             double diag = half*std::sqrt(3.);
             auto p = body.probe(center, diag);
-            if (std::fabs(p.d) > 1.5*diag) continue;
+            // Probes see segments only within one grid cell: prune a larger cell by bounds.
+            bool big = diag >= body.margin;
+            if (big ? !body.touches(center, diag) : std::fabs(p.d) > 1.5*diag) continue;
             bool force = false;
             for (const auto& b : forced)
                 if (c.size > b.limit && c.x < b.x + b.size && c.x + c.size > b.x && c.y < b.y + b.size &&
@@ -133,7 +135,7 @@ private:
                     force = true;
                     break;
                 }
-            if (c.size > 1 && (force || c.size*unit > opt.resolution*p.feature)) {
+            if (c.size > 1 && (force || c.size*unit > opt.resolution*p.feature || (big && p.owner < 0))) {
                 int first = (int)nodes.size();
                 nodes[n].child = first;
                 int s = c.size/2;

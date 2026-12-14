@@ -16,6 +16,7 @@ the exact crossing-graph mesher in `morphospace/mesh.py` / `junctions.py`.
 | `MorphMesher.h` | adaptive octree, 2:1 balance, dual contouring on minimal edges, defect-driven refinement | done, closed manifold |
 | `MorphRemesh.h` | collapse, flips, tangential relaxation with projection | partial: edge split is unstable |
 | `MorphTopology.h` | manifold, orientation and fan checks | done |
+| `MorphSheet.h` | thin organs (wings, fins, leaves): swept spans in normal-angle rings, junction stubs contoured with the body, plane cut + zipper, `meshSheets` -> `PartMesh` | done, see "Thin organs" |
 | `MorphLabel.h` | mesher output contract `PartMesh`: part label per face, one patch per part, join loops | done, see below |
 | `MorphSurface.h` | export surface (labelled triangles), float32 weld, angle normals, `pyHypot` | done |
 | `MorphRig.h` | skeleton from the plan, skin by face part labels (`rig.py`) | done, GLB byte-identical |
@@ -80,7 +81,7 @@ Earth body plans from `bodyplan` (seed 7, DC res 0.6 + collapse/flip/relax):
 | predator | 37 336 | 148 | yes | 15 s |
 | crawler | 121 114 | 269 | yes | 45 s |
 | swimmer | 270 218 | 358 | yes | 134 s |
-| flyer | — | — | — | over 10 min: thin wing membranes need the anisotropic blade mesh |
+| flyer | — | — | — | over 10 min with overlapping feathers; see "Thin organs" |
 
 ## Mesher contract (for the export and thin-organ work)
 
@@ -124,6 +125,49 @@ consistently oriented output and a vertex loop per join.
 Earth predator (bodyplan seed 7), 14 Dec: closed manifold, 10,972 faces,
 9 joins, 0 issues; Q1 materials and geometry pass, detail fails at the sensor
 root loop (`ambiguous join a4@0`), smooth fails (edges over 30°).
+
+## Thin organs (`MorphSheet.h`)
+
+A part is a sheet when one of its stations is at least 2.5:1. Along each sheet
+the mesher samples clearance at quarter segments: a station is free when every
+other part (parent, children, siblings) stays `clearance + outerBlend` minor
+radii off its section. Contacts are dilated by one sample; the root is always a
+contact. Then:
+
+1. Every free run becomes a span with cuts at quarter samples, never on a joint.
+2. The implicit body keeps only the contact stubs (`Body(full, keep, trim)`):
+   the cut segment is trimmed 1.5 minor radii past the plane and domed.
+3. The stub body is contoured and remeshed as before (`PartMeshOptions`).
+4. Each cut removes everything beyond the plane (split faces, flood fill from
+   the plane) and leaves one boundary loop, projected onto the section ellipse.
+5. The span is swept: one ring per segment joint, vertices uniform in the
+   normal angle of the ellipse (24 = 15° steps), so a 9:1 rim gets the same
+   dihedral as the flat sides and edges along the organ stay long. Rings and the
+   DC loop are zipped by normal angle. A free tip is a half ellipsoid meshed as
+   arcs across the short axis, poles only at the two rim corners.
+6. `labelSurface` labels the result (argmin part distance), as for `meshPlan`.
+
+`morph export` and `morph surface` use it (`MORPH_NOSHEETS=1` for the plain
+mesher); `morph sheet <vector> <seed>` prints spans, faces, edges over 30° and
+topology; `MORPH_SPANS=1` prints the clearance strip of every sheet. CTest
+`morph_sheet` (`tests/MorphSheet.cpp`): a 6:1 fin, a 9:1 blade and the fish
+reference must be closed manifolds with every part present and swept rings and
+tips free of edges over 30°.
+
+Measured (Linux, 4 cores, defaults: DC res 0.6, remesh alpha 0.8):
+
+MEASURED_TABLE
+
+Limits. Zipper strips meet the contoured body at its resolution: with remesh
+alpha 0.8 the DC rim has ~46° steps, so a few zipper edges and most DC stub edges
+stay over 30°; alpha 0.5 removes almost all of them on the blade (388 -> 43
+edges) at twice the faces. A sheet in contact along its whole length (a wing
+carrying feathers at every station, a tail fan) stays in the implicit body.
+
+Plan change (14 Dec, chosen as the faster option while the owner was away,
+easy to revert): wing and tail feathers are 0.8 of their spacing wide
+(`r = length*.40/n`, was `.56`), so neighbours no longer overlap along their
+whole length. Python and C++ changed together; parity holds.
 
 ## Plan change (owner decision, 14 Dec)
 

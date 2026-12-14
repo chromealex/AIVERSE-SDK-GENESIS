@@ -222,7 +222,7 @@ class _Plan:
                 p, (width, depth) = _sample(part, i/n)
                 fan = (2*i/n-1)*.52 if a["kind"] == "tail" else -.3*sin(yaw)
                 tip = _move(p, _direction(pi+fan, 0), width+length*.18)
-                r = length*.56/n
+                r = length*.40/n  # 0.8 of the spacing: neighbouring feathers do not overlap
                 self.add(part, [p, tip], [[r,depth], [r*.32,depth*.4]], self.v["accent"], role="feather")
 
     def finish(self):

@@ -279,7 +279,7 @@ public:
                 double width = wd[0], depth = wd[1];
                 double fan = a.kind == "tail" ? (2.*i/n - 1)*.52 : -.3*std::sin(yaw);
                 Vec3 tip = move(p, direction(PI + fan, 0), width + len*.18);
-                double r = len*.56/n;
+                double r = len*.40/n;  // feathers 0.8 of their spacing: neighbours do not overlap
                 add(part, {p, tip}, {{r, depth}, {r*.32, depth*.4}}, v.accent, std::nullopt, "feather");
             }
         }

@@ -77,6 +77,45 @@ public:
 
     std::vector<int> group;  // sweep group (first part of the chain) per part
 
+    // The same body restricted to a subset of its segments (sheet junction stubs).
+    // `keep` flags segments; an end exposed by a dropped neighbour gets a full dome.
+    // `trim` (optional) keeps the fraction [f0, f1] of a segment, with domes at cut ends.
+    Body(const Body& full, const std::vector<char>& keep, const std::vector<Vec2>& trim = {})
+        : plan(full.plan), opt(full.opt), group(full.group) {
+        lo = {INFINITY, INFINITY, INFINITY};
+        hi = {-INFINITY, -INFINITY, -INFINITY};
+        size_t n = full.segments.size();
+        for (size_t i = 0; i < n; ++i) {
+            if (!keep[i]) continue;
+            Segment s = full.segments[i];
+            if (s.cap0 == 0 && i > 0 && !keep[i-1]) s.cap0 = std::min(s.r0[0], s.r0[1]), s.n0 = s.dir;
+            if (s.cap1 == 0 && i + 1 < n && !keep[i+1]) s.cap1 = std::min(s.r1[0], s.r1[1]), s.n1 = s.dir;
+            if (!trim.empty() && (trim[i][0] > 0 || trim[i][1] < 1)) {
+                double f0 = trim[i][0], f1 = trim[i][1];
+                auto lerp2 = [](const Vec2& a, const Vec2& b, double f) { return Vec2{a[0] + (b[0] - a[0])*f, a[1] + (b[1] - a[1])*f}; };
+                auto lerpU = [&](double f) {
+                    Vec3 u = add(scale(s.u0, 1 - f), s.u1, f);
+                    return scale(u, 1/norm(u));
+                };
+                Vec2 r0 = lerp2(s.r0, s.r1, f0), r1 = lerp2(s.r0, s.r1, f1);
+                Vec3 u0 = lerpU(f0), u1 = lerpU(f1);
+                s.p0 = add(s.p0, s.dir, f0*s.length);
+                s.length *= f1 - f0;
+                s.r0 = r0, s.r1 = r1, s.u0 = u0, s.u1 = u1;
+                if (f0 > 0) s.cap0 = std::min(r0[0], r0[1]), s.n0 = s.dir;
+                if (f1 < 1) s.cap1 = std::min(r1[0], r1[1]), s.n1 = s.dir;
+            }
+            segments.push_back(s);
+            double reach = std::max({s.r0[0], s.r0[1], s.r1[0], s.r1[1], s.cap0, s.cap1});
+            Vec3 e = add(s.p0, s.dir, s.length);
+            for (int k = 0; k < 3; ++k) {
+                lo[k] = std::min(lo[k], std::min(s.p0[k], e[k]) - reach);
+                hi[k] = std::max(hi[k], std::max(s.p0[k], e[k]) + reach);
+            }
+        }
+        buildGrid();
+    }
+
     void sweep(const std::deque<std::pair<int, bool>>& chain) {
         // Concatenate the stations of the chain; joint stations use the mean section.
         std::vector<Vec3> P, U;
@@ -253,6 +292,24 @@ public:
         double best = INFINITY;
         for (size_t i = 0; i < segments.size(); ++i)
             if (segments[i].part == part) {
+                double r, f;
+                best = std::min(best, segmentDistance(segments[i], q, r, f));
+            }
+        return best;
+    }
+    // Whether any segment's bounding sphere reaches within r of q (pruning large cells).
+    bool touches(const Vec3& q, double r) const {
+        for (const auto& s : segments) {
+            double reach = std::max({s.r0[0], s.r0[1], s.r1[0], s.r1[1], s.cap0, s.cap1});
+            if (norm(sub(q, add(s.p0, s.dir, s.length/2))) <= r + s.length/2 + reach) return true;
+        }
+        return false;
+    }
+    // Unblended distance to every part except one (clearance of a sheet).
+    double otherDistance(int part, const Vec3& q) const {
+        double best = INFINITY;
+        for (size_t i = 0; i < segments.size(); ++i)
+            if (segments[i].part != part) {
                 double r, f;
                 best = std::min(best, segmentDistance(segments[i], q, r, f));
             }
