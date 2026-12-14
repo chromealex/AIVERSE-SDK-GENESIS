@@ -42,7 +42,9 @@ class _Contact:
         self.w = _xyz(witness)
         self.sample, self.distance = sample, distance
         self.prim = tuple(prim)
-        if {s["owner"] for s in self.prim} != set(parts):
+        from collections import Counter
+        if Counter(s["owner"] for s in self.prim) != {
+                name: len(part["points"])-1 for name,part in parts.items()}:
             raise ValueError("incomplete fields")
         scales = [s["radius"] for s in self.prim if s["owner"] in pair]
         if not all(isfinite(x) and x > 0 for x in scales):
@@ -81,11 +83,12 @@ class _Contact:
             if not isfinite(v):
                 raise ValueError("invalid proxy")
             best[name] = min(v, best.get(name, v))
+        value, owner = self(p)
+        if (owner not in self.pair or value != best[owner] or
+                value != min(best.values()) or not isfinite(value)):
+            raise ValueError("foreign or inconsistent field")
         x, y = (best.pop(name) for name in self.pair)
         other = min(best.values(), default=float("inf"))
-        value, owner = self(p)
-        if value != min(x, y, other) or owner not in self.pair or not isfinite(value):
-            raise ValueError("foreign or inconsistent field")
         return x, y, other
 
     def proposal(self, p):
