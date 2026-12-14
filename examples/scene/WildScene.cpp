@@ -18,7 +18,10 @@
 //      GENESIS_QUALITY=mobile|low|medium|high|ultra overrides the profile picked for this device (src/Quality.h),
 //      GENESIS_WILD_GOVERNOR=0 keeps the profile's look fixed (no frame-time adaptation),
 //      GENESIS_WILD_COMPUTE=auto|cpu|gpu where the crowd step runs (CrowdGpu.h; default auto, GPU on a
-//      headless Vulkan or Metal device next to the window's, CPU on GL backends).
+//      headless Vulkan or Metal device next to the window's, CPU on GL backends),
+//      GENESIS_VEGETATION_DIR / GENESIS_TERRAIN_DIR textures of the engine's vegetation-pbr / terrain-pbr
+//      packages (Terra.h; without them bark, leaves and ground keep flat colours),
+//      GENESIS_WILD_MEADOW=1 plan-coloured TerraWeave meadow grass (renders black on the pinned engine).
 #include "Crowd.h"
 #include "CrowdGpu.h"
 #include "Wild.h"

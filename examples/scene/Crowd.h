@@ -20,7 +20,7 @@
 // normals only, so a far LOD can pull a few vertices across a joint.
 #pragma once
 #include "Creatures.h"
-#include "Flora.h"
+#include "Terra.h"
 #include "Critters.h"
 #include "Lineage.h"
 #include "engine/render/Animation.h"
@@ -500,7 +500,7 @@ private:
     std::deque<std::size_t> pending_;
 };
 
-// ------------------------------------------------------------------ terrain tiles and trees
+// ------------------------------------------------------------------ terrain tiles and plants (Terra.h)
 
 class Land {
 public:
@@ -512,69 +512,51 @@ public:
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
         const float3 soil=tone(s,{.52f,.45f,.36f});
+        soil_=soil;
         grass_=tone(s,{.28f,.47f,.2f}); dry_=tone(s,{.5f,.52f,.3f});
+        cover_=1000;
         if (s.planned) {
             const auto* p=s.plant("ground");
             const float cover=p ? std::clamp(float(p->coverPermille)/1000.f,0.f,1.f) : 0.f;
+            cover_=p ? float(p->coverPermille) : 0.f;
             grass_=p ? mixc(soil,shown(p->leafColor,.9f),cover) : soil;
             dry_=mixc(grass_,soil,.6f);
         }
         sand_=tone(s,{.76f,.7f,.52f}); rock_=tone(s,{.45f,.42f,.4f});
     }
-    // Plants of the canopy and shrub layers grown from their plans (Flora.h): a few seeded variants,
-    // three detail levels each, trunk and crown as separate models. Ground plants become grass patches.
+    // Plants of the planet's plans and the ground materials, through TerraWeave (Terra.h).
     void buildTrees(gfx::Device& dev) {
-        for (const auto& p:spec_.plants) {
-            if (p.layer=="ground") { buildGrass(dev,p); continue; }
-            if (p.layer!="canopy" && p.layer!="shrub") continue;
-            const float h=std::max(float(p.heightMm)*.001f,.5f), crown=std::max(float(p.crownMm)*.001f,h*.3f);
-            Tree t;
-            for (int v=0;v<kVariants;++v) {
-                const auto sk=flora::Grower(p,std::uint64_t(v)*7919+std::hash<std::string>{}(p.layer),p.layer=="canopy").grow();
-                Variant var;
-                var.crownBase=sk.crownBase;
-                for (int l=0;l<3;++l) {
-                    auto m=flora::build(sk,p,l);
-                    render::Material bark; bark.roughness=.95f;
-                    render::Material leaf; leaf.roughness=.8f;
-                    leaf.baseColor={std::clamp(p.leafColor[0],0.f,1.f),std::clamp(p.leafColor[1],0.f,1.f),std::clamp(p.leafColor[2],0.f,1.f),1};
-                    if (!m.trunk.empty()) var.trunk[std::size_t(l)]=upload(dev,render::modelFromParts("trunk-"+p.layer,{{"trunk",&m.trunk,bark,{}}}));
-                    if (!m.crown.empty()) var.crown[std::size_t(l)]=upload(dev,render::modelFromParts("crown-"+p.layer,{{"crown",&m.crown,leaf,{}}}));
-                    var.triangles[std::size_t(l)]=I((m.trunk.indices().size()+m.crown.indices().size())/3);
-                }
-                t.variants.push_back(std::move(var));
+        terrain_=terrainSettings(spec_);
+        seaCm_=seaLevelCm(spec_,terrain_);
+        const auto t=terrain_;
+        heightCm_=[t](int64_t x,int64_t z) { return tw::heightAtCm(t,x,z); };
+        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM);
+        materials_.load(dev);
+        if (materials_.textured) {
+            // The planet's colours over the textures' own: base colour = wanted / texture mean.
+            const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
+            for (int k=0;k<4;++k) {
+                auto& m=materials_.materials[std::size_t(k)];
+                const float3 w{std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
+                const auto mean=materials_.mean[std::size_t(k)];
+                m.baseColor={std::clamp(w.x/std::max(mean[0],.01f),0.f,3.f),std::clamp(w.y/std::max(mean[1],.01f),0.f,3.f),
+                             std::clamp(w.z/std::max(mean[2],.01f),0.f,3.f),1};
+                m.uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
             }
-            t.perHa=std::clamp(float(p.coverPermille)/1000.f*10000.f/std::max(crown*crown*3.f,1.f),0.f,p.layer=="canopy" ? 120.f : 260.f);
-            t.height=h;
-            std::printf("plant %s (%s, %s): %.1f m, %lld / %lld / %lld triangles\n",p.layer.c_str(),p.habit.c_str(),p.leaf.c_str(),h,
-                (long long)t.variants[0].triangles[0],(long long)t.variants[0].triangles[1],(long long)t.variants[0].triangles[2]);
-            trees_.push_back(std::move(t));
         }
-    }
-
-    void buildGrass(gfx::Device& dev,const Plant& p) {
-        grassCover_=std::clamp(float(p.coverPermille)/1000.f,0.f,1.f);
-        render::Material m; m.roughness=.85f;
-        m.baseColor={std::clamp(p.leafColor[0],0.f,1.f),std::clamp(p.leafColor[1],0.f,1.f),std::clamp(p.leafColor[2],0.f,1.f),1};
-        for (int v=0;v<2;++v) {
-            auto b=flora::grassPatch(p,std::uint64_t(v)+11,48);
-            grass_models_.push_back(upload(dev,render::modelFromParts("grass",{{"grass",&b,m,{}}})));
-        }
+        std::printf("terra ground %s, %d tree species, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
+            plants_.species,plants_.grass ? (terra::envFlag("GENESIS_WILD_MEADOW") ? "plan meadow" : "terraweave classic") : "none");
     }
 
     void release(gfx::Device& dev) {
-        for (auto& [k,t]:tiles_) releaseMesh(dev,t.mesh);
+        for (auto& [k,t]:tiles_) releaseTile(dev,t);
         tiles_.clear();
-        for (auto& t:trees_) for (auto& v:t.variants) for (int l=0;l<3;++l) {
-            if (v.trunk[std::size_t(l)]) render::releaseModel(dev,*v.trunk[std::size_t(l)]);
-            if (v.crown[std::size_t(l)]) render::releaseModel(dev,*v.crown[std::size_t(l)]);
-        }
-        trees_.clear();
-        for (auto& g:grass_models_) if (g) render::releaseModel(dev,*g);
-        grass_models_.clear();
+        terra::releasePlants(plants_,dev);
+        materials_.release(dev);
     }
 
-    // Keep tiles around (x, z) at the spacing their distance asks for, a few rebuilt per frame.
+    // Keep tiles around (x, z) at the spacing their distance asks for, a few rebuilt per frame;
+    // stream the forest and the grass around the same point.
     void update(gfx::Device& dev,float x,float z) {
         const int span=int(std::ceil(viewM/kTile));
         const int cx0=int(std::floor(x/kTile)), cz0=int(std::floor(z/kTile));
@@ -591,102 +573,46 @@ public:
         for (std::size_t i=0;i<want.size() && int(i)<buildPerFrame;++i) {
             auto [d,cx,cz,step]=want[i];
             auto& t=tiles_[living::detail::key(cx,cz)];
-            releaseMesh(dev,t.mesh);
-            t.mesh=tileMesh(dev,cx,cz,step);
+            releaseTile(dev,t);
+            buildTile(dev,t,cx,cz,step);
             t.step=step; t.cx=cx; t.cz=cz;
-            if (t.trees.empty()) scatter(t);
             ++built_;
         }
-        // Drop tiles out of range.
         for (auto it=tiles_.begin();it!=tiles_.end();) {
             const float d=std::hypot((it->second.cx+.5f)*kTile-x,(it->second.cz+.5f)*kTile-z);
-            if (d>viewM+2*kTile) { releaseMesh(dev,it->second.mesh); it=tiles_.erase(it); } else ++it;
+            if (d>viewM+2*kTile) { releaseTile(dev,it->second); it=tiles_.erase(it); } else ++it;
         }
+        if (heightCm_) terra::updatePlants(plants_,dev,{x,0,z},seaCm_,cover_,heightCm_);
     }
 
-    I draw(render::Renderer3D& r,float x,float z,float treeM,float3 eye) {
-        I trees=0;
-        lodCount_={};
-        drawGrass(r,eye);
+    I draw(render::Renderer3D& r,float /*x*/,float /*z*/,float /*treeM*/,float3 /*eye*/) {
         for (auto& [k,t]:tiles_) {
-            r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
-            const float d=std::hypot((t.cx+.5f)*kTile-x,(t.cz+.5f)*kTile-z);
-            if (d>treeM) continue;
-            for (const auto& p:t.trees) {
-                // Cut away trees the camera would sit inside.
-                const float reach=trees_[std::size_t(p.layer)].height*p.scale;
-                if (std::hypot(p.x-eye.x,p.z-eye.z)<reach*.6f && eye.y<p.y+reach*1.1f) continue;
-                const auto& tree=trees_[std::size_t(p.layer)];
-                const auto& var=tree.variants[std::size_t(p.variant)%tree.variants.size()];
-                const float dp=std::hypot(p.x-eye.x,p.z-eye.z);
-                const int level=dp<55 ? 0 : dp<170 ? 1 : 2;
-                const mat4 w=mat4::translate({p.x,p.y,p.z})*mat4::rotateY(p.yaw)*mat4::scale({p.scale,p.scale,p.scale});
+            if (t.model) {
                 render::ModelDraw m;
-                m.flags=d>250 ? render::kDrawNoCastShadow : 0;
-                if (const auto* t=var.trunk[std::size_t(level)].get()) { m.model=t; m.world=w; r.drawModel(m); }
-                if (const auto* c=var.crown[std::size_t(level)].get()) { m.model=c; m.world=w*mat4::translate({0,var.crownBase,0}); r.drawModel(m); }
-                ++lodCount_[std::size_t(level)];
-                ++trees;
-            }
+                m.model=t.model.get();
+                m.flags=render::kDrawStatic;
+                r.drawModel(m);
+            } else r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
         }
-        return trees;
+        terra::drawPlants(plants_,r);
+        return plants_.forest ? I(plants_.forest->stats().instances) : 0;
     }
     std::size_t tiles() const { return tiles_.size(); }
-    const std::array<I,3>& treeLods() const { return lodCount_; }
-    I grassPatches() const { return grassDrawn_; }
+    std::array<I,3> treeLods() const { return {plants_.forest ? I(plants_.forest->stats().instances) : 0,I(plants_.species),0}; }
+    I grassPatches() const { return I(plants_.patches.size()); }
     I built() const { return built_; }
 
 private:
-    struct Placed { float x, y, z, yaw, scale; int layer, variant; };
-
-    // Grass patches on a 1.5 m grid around the camera, cached until the camera moves a cell.
-    void drawGrass(render::Renderer3D& r,float3 eye) {
-        grassDrawn_=0;
-        if (grass_models_.empty() || grassCover_<=0) return;
-        constexpr float cell=1.5f, radius=35.f;
-        const int cx=int(std::floor(eye.x/cell)), cz=int(std::floor(eye.z/cell));
-        if (cx!=grassX_ || cz!=grassZ_ || grassSpots_.empty()) {
-            grassX_=cx; grassZ_=cz; grassSpots_.clear();
-            const int span=int(radius/cell);
-            for (int j=-span;j<=span;++j) for (int i=-span;i<=span;++i) {
-                if (float(i*i+j*j)*cell*cell>radius*radius) continue;
-                const auto h=living::detail::mix(living::detail::key(cx+i,cz+j)^0x6772617373ULL);
-                if (living::detail::unit(h)>grassCover_) continue;
-                const float x=(float(cx+i)+living::detail::unit(living::detail::mix(h^1)))*cell;
-                const float z=(float(cz+j)+living::detail::unit(living::detail::mix(h^2)))*cell;
-                const float y=ground_.height(x,z);
-                if (y<ground_.sea+.6f) continue;
-                grassSpots_.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^3)),.8f+.5f*living::detail::unit(living::detail::mix(h^4)),0,int(h%grass_models_.size())});
-            }
-        }
-        for (const auto& g:grassSpots_) {
-            render::ModelDraw m;
-            m.model=grass_models_[std::size_t(g.variant)].get();
-            m.world=mat4::translate({g.x,g.y-.02f,g.z})*mat4::rotateY(g.yaw)*mat4::scale({g.scale*1.4f,g.scale,g.scale*1.4f});
-            m.flags=render::kDrawNoCastShadow;
-            r.drawModel(m);
-            ++grassDrawn_;
-        }
-    }
-    std::vector<Placed> grassSpots_;
-    int grassX_=1<<30, grassZ_=1<<30;
-    I grassDrawn_=0;
-    std::array<I,3> lodCount_{};
-    struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; std::vector<Placed> trees; bool scattered=false; };
-    static constexpr int kVariants=4;
-    struct Variant {
-        std::array<std::unique_ptr<render::Model>,3> trunk, crown;
-        std::array<I,3> triangles{};
-        float crownBase=0;
-    };
-    struct Tree { std::vector<Variant> variants; float perHa=0, height=1; };
-    std::vector<std::unique_ptr<render::Model>> grass_models_;
-    float grassCover_=0;
+    struct Tile { render::Mesh mesh; std::unique_ptr<render::Model> model; int step=0, cx=0, cz=0; };
 
     static void releaseMesh(gfx::Device& dev,render::Mesh& m) {
         if (m.vb.valid()) dev.destroyBuffer(m.vb);
         if (m.ib.valid()) dev.destroyBuffer(m.ib);
         m={};
+    }
+    static void releaseTile(gfx::Device& dev,Tile& t) {
+        releaseMesh(dev,t.mesh);
+        if (t.model) { render::releaseModel(dev,*t.model); t.model.reset(); }
     }
 
     float3 colour(float y,float3 nrm,std::uint64_t h) const {
@@ -696,12 +622,96 @@ private:
         return c*(.93f+.14f*living::detail::unit(h));
     }
 
-    render::Mesh tileMesh(gfx::Device& dev,int cx,int cz,int step) {
+    // Smooth world noise in [0,1) for the forest-floor patches.
+    static float noise(float x,float z,float period) {
+        const float fx=x/period, fz=z/period;
+        const int ix=int(std::floor(fx)), iz=int(std::floor(fz));
+        const float tx=fx-float(ix), tz=fz-float(iz);
+        const auto at=[](int i,int j) { return living::detail::unit(living::detail::mix(living::detail::key(i,j)^0x666c6f6f72ULL)); };
+        const float sx=tx*tx*(3-2*tx), sz=tz*tz*(3-2*tz);
+        return (at(ix,iz)*(1-sx)+at(ix+1,iz)*sx)*(1-sz)+(at(ix,iz+1)*(1-sx)+at(ix+1,iz+1)*sx)*sz;
+    }
+
+    void buildTile(gfx::Device& dev,Tile& t,int cx,int cz,int step) {
         const int n=int(kTile)/step;
         const float x0=float(cx)*kTile, z0=float(cz)*kTile, st=float(step);
         std::vector<float> ys(std::size_t((n+3)*(n+3)));
         auto at=[&](int i,int j) -> float& { return ys[std::size_t((j+1)*(n+3)+(i+1))]; };
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) at(i,j)=ground_.height(x0+float(i)*st,z0+float(j)*st);
+        if (!materials_.textured) { t.mesh=tileMesh(dev,n,x0,z0,st,at); return; }
+        // Textured: one vertex grid, one primitive per surface (grass, forest floor, sand, rock).
+        auto m=std::make_unique<render::Model>();
+        m->path="genesis-ground";
+        const float uvM=3.f;
+        for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
+            const float dx=(at(i+1,j)-at(i-1,j))/(2*st), dz=(at(i,j+1)-at(i,j-1))/(2*st);
+            render::ModelVertex v;
+            v.pos={x0+float(i)*st,at(i,j),z0+float(j)*st};
+            v.nrm=render::normalize({-dx,1,-dz});
+            v.uv={v.pos.x/uvM,v.pos.z/uvM};
+            const float k=.9f+.2f*living::detail::unit(living::detail::mix(living::detail::key(int(v.pos.x),int(v.pos.z))));
+            const uint32_t g=uint32_t(std::lround(std::clamp(k,0.f,1.f)*255.f));
+            v.color=g|(g<<8)|(g<<16)|0xff000000u;
+            m->vertices.push_back(v);
+        }
+        std::array<std::vector<uint32_t>,4> tris;
+        const auto surface=[&](float3 a,float3 b,float3 c) {
+            const float3 centre=(a+b+c)*(1.f/3.f);
+            const float3 nrm=render::normalize(render::cross(b-a,c-a));
+            const float above=centre.y-ground_.sea;
+            const float jitter=.08f*(noise(centre.x,centre.z,3.f)-.5f);
+            if (above<.7f+jitter*6.f) return 2;
+            if (std::fabs(nrm.y)<.8f+jitter) return 3;
+            if (noise(centre.x,centre.z,29.f)+jitter>.7f) return 1;
+            return 0;
+        };
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const uint32_t a=uint32_t(j*(n+1)+i), bb=a+1, c=a+uint32_t(n+1), d=c+1;
+            const auto& V=m->vertices;
+            const int s1=surface(V[a].pos,V[c].pos,V[bb].pos), s2=surface(V[bb].pos,V[c].pos,V[d].pos);
+            tris[std::size_t(s1)].insert(tris[std::size_t(s1)].end(),{a,c,bb});
+            tris[std::size_t(s2)].insert(tris[std::size_t(s2)].end(),{bb,c,d});
+        }
+        // Skirt under the border (forest-floor material) hides cracks against other spacings.
+        const float drop=st*1.5f+.5f;
+        auto edge=[&](int i0,int j0,int di,int dj,bool flip) {
+            for (int k=0;k<n;++k) {
+                const int ia=i0+di*k, ja=j0+dj*k, ib=ia+di, jb=ja+dj;
+                const uint32_t ta=uint32_t(ja*(n+1)+ia), tb=uint32_t(jb*(n+1)+ib);
+                auto va=m->vertices[ta], vb=m->vertices[tb];
+                va.pos.y-=drop; vb.pos.y-=drop;
+                const uint32_t la=uint32_t(m->vertices.size()); m->vertices.push_back(va);
+                const uint32_t lb=uint32_t(m->vertices.size()); m->vertices.push_back(vb);
+                auto& o=tris[1];
+                if (flip) o.insert(o.end(),{ta,tb,la,tb,lb,la});
+                else o.insert(o.end(),{ta,la,tb,tb,la,lb});
+            }
+        };
+        edge(0,0,1,0,false); edge(0,n,1,0,true); edge(0,0,0,1,true); edge(n,0,0,1,false);
+        render::MeshDef md; md.name="ground";
+        for (int s=0;s<4;++s) {
+            if (tris[std::size_t(s)].empty()) continue;
+            render::Primitive p;
+            p.firstIndex=uint32_t(m->indices.size());
+            p.indexCount=uint32_t(tris[std::size_t(s)].size());
+            p.material=s;
+            p.firstVertex=0; p.vertexCount=uint32_t(m->vertices.size());
+            m->indices.insert(m->indices.end(),tris[std::size_t(s)].begin(),tris[std::size_t(s)].end());
+            render::generateTangents(m->vertices,m->indices,p.firstIndex,p.indexCount);
+            md.primitives.push_back(std::move(p));
+        }
+        render::Node root; root.name="root";
+        render::Node node; node.name="ground"; node.parent=0; node.mesh=0;
+        m->nodes.push_back(root); m->nodes.push_back(node);
+        m->meshes.push_back(std::move(md));
+        materials_.attach(*m);
+        m->finalize();
+        render::uploadModel(dev,*m);
+        t.model=std::move(m);
+    }
+
+    template<class At>
+    render::Mesh tileMesh(gfx::Device& dev,int n,float x0,float z0,float st,At& at) {
         render::MeshBuilder b;
         for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
             const float dx=(at(i+1,j)-at(i-1,j))/(2*st), dz=(at(i,j+1)-at(i,j-1))/(2*st);
@@ -713,7 +723,6 @@ private:
             const uint32_t a=uint32_t(j*(n+1)+i), bb=a+1, c=a+uint32_t(n+1), d=c+1;
             b.addTriangle(a,c,bb); b.addTriangle(bb,c,d);
         }
-        // Skirt: a strip hanging from the border hides cracks against coarser or finer neighbours.
         const float drop=st*1.5f+.5f;
         auto edge=[&](int i0,int j0,int di,int dj,bool flip) {
             for (int k=0;k<n;++k) {
@@ -730,30 +739,16 @@ private:
         return b.upload(dev);
     }
 
-    void scatter(Tile& t) {
-        const float area=kTile*kTile/10000.f;
-        for (int layer=0;layer<int(trees_.size());++layer) {
-            std::uint64_t h=living::detail::mix(living::detail::key(t.cx,t.cz)*977+std::uint64_t(layer));
-            const int n=int(trees_[std::size_t(layer)].perHa*area);
-            for (int i=0;i<n;++i) {
-                h=living::detail::mix(h+0x9e3779b97f4a7c15ULL);
-                const float x=(float(t.cx)+living::detail::unit(h))*kTile, z=(float(t.cz)+living::detail::unit(living::detail::mix(h^0xabcdef)))*kTile;
-                // Groves: thin trees out where a low-frequency hash says meadow.
-                const auto g=living::detail::mix(living::detail::key(int(std::floor(x/24)),int(std::floor(z/24)))^0x51);
-                if (living::detail::unit(g)<.45f) continue;
-                const float y=ground_.height(x,z);
-                if (y<ground_.sea+.8f) continue;
-                t.trees.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^7)),.75f+.5f*living::detail::unit(living::detail::mix(h^13)),layer,int(living::detail::mix(h^17)%kVariants)});
-            }
-        }
-        t.scattered=true;
-    }
-
     Spec spec_;
     living::Ground ground_;
-    float3 grass_, dry_, sand_, rock_;
+    float3 grass_, dry_, sand_, rock_, soil_;
+    float cover_=1000;
+    tw::TerrainSettings terrain_{};
+    int32_t seaCm_=0;
+    std::function<int32_t(int64_t,int64_t)> heightCm_;
+    terra::Plants plants_;
+    terra::GroundMaterials materials_;
     std::unordered_map<std::uint64_t,Tile> tiles_;
-    std::vector<Tree> trees_;
     I built_=0;
 };
 
