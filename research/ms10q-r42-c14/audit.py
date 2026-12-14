@@ -1,6 +1,7 @@
 """Offline digest join. No job identity or ordering leaves this module."""
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import subprocess
 import types
@@ -50,9 +51,21 @@ def candidate(panel):
             lookup[h,e["edge"]]=kind
             if kind=="tangent":
                 e["kind"]="unknown"
-            need(e.get("verified") is True,"missing verification")
-            sha(e["proof"])
-    need(dict(labels)==panel["counts"],"class totals")
+            need(e.get("independent") is True and e.get("verified") is True,"missing verification")
+            proof=e["proof"]
+            need(type(proof) is dict,"proof")
+            sha(proof["sha256"])
+            for name,limit in (("depth",48),("nodes",16384)):
+                need(type(proof[name]) is int and 0<=proof[name]<=limit,"proof budget")
+            allowed={"overlap":{"scan","extra","cell"},"gap":{"supports","cover"},
+                     "tangent":{"exact"},"unknown":{"budget","depth","collapse"}}
+            need(kind in allowed and proof["reason"] in allowed[kind],"proof reason")
+            margin=e["margin"]
+            if kind=="overlap":
+                need(type(margin) in (float,int) and math.isfinite(margin) and margin>0,"margin")
+            else:
+                need(margin is None,"spurious margin")
+    need(dict(labels)==panel.get("counts",dict(labels)),"class totals")
     normalized["counts"]=dict(Counter(e["kind"] for c in normalized["cases"] for e in c["links"]))
     rows=old.index(normalized)
     for h,(r,edges) in rows.items():

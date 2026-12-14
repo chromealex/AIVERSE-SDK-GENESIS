@@ -1,0 +1,72 @@
+{
+  "C17": "ec6789cf88493f4838b34c7567c43877d27d844d00c51eccd4a87c8dbc45c535",
+  "C23": [
+    "7e9513944339d141ab69dfbc15e6fb58475bc4902d645bc907a8002f49d660df",
+    "6bfe31ebaec2cb20de8d5b36a0ad25d5f7bcd0d38c4867263a90ca47fbd703cb"
+  ],
+  "binding": "3a4539ef3ba3f54e95987ea5dae012243a7f642f2f779c9872ae47be74aee31c",
+  "cells": 123812,
+  "conditions": "44569465a2a409a2908b039d9438fdba0b7c5288b2fc2e44dd4bb5686c170bcf",
+  "counts": {
+    "attribution": 0,
+    "contacts": 6,
+    "exported": 0,
+    "extract": 0,
+    "lost_export": 0,
+    "lost_pass": 0,
+    "passed": 0,
+    "tree": 1
+  },
+  "depth": 24,
+  "grid": [
+    {
+      "exported": false,
+      "leaves": null,
+      "nodes": 304571,
+      "passed": false,
+      "reason": "R4 max_leaves exceeded",
+      "sampled": 288686,
+      "stage": "tree"
+    }
+  ],
+  "groups": {
+    "added": {
+      "changed": 0,
+      "gap": 0,
+      "lost": 0,
+      "overlap": 8,
+      "tangent": 0,
+      "unknown": 0
+    },
+    "original": {
+      "changed": 0,
+      "gap": 0,
+      "lost": 0,
+      "overlap": 92,
+      "tangent": 0,
+      "unknown": 0
+    },
+    "unresolved": {
+      "changed": 0,
+      "gap": 0,
+      "lost": 0,
+      "overlap": 2,
+      "tangent": 0,
+      "unknown": 7
+    }
+  },
+  "proofs": {
+    "budget": 7,
+    "cell": 2,
+    "extra": 8,
+    "scan": 92
+  },
+  "refusals": {
+    "R4 max_leaves exceeded": 1,
+    "contact unknown": 5
+  },
+  "stages": {
+    "contacts": 5,
+    "tree": 1
+  }
+}
