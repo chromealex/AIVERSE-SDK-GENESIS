@@ -167,7 +167,7 @@ void plugin() {
         invoke("plantplan",bad,false);
     for (const char* preset:{"earth","superEarth","redStar"}) {
         const auto world=plugins::json::parseOr(invoke("world",std::string("{\"preset\":\"")+preset+"\"}").data);
-        CHECK(world["schema"].i64()==29 && world["plantPlans"].arr.size()==4);
+        CHECK(world["schema"].i64()==30 && world["plantPlans"].arr.size()==4);
         CHECK(plugins::json::dump(world["plantPlans"])==plugins::json::dump(plans(std::string("{\"preset\":\"")+preset+"\"}")));
         const auto& producer=world["creatures"].arr[0];
         CHECK(producer["role"].str()=="producer" && producer["form"]["layer"].str()=="canopy");

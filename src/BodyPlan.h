@@ -204,7 +204,6 @@ struct Option {
     int legPairs=2, wingPairs=0;
     I cost=0;
     Form form=Form::legged;
-    bool feasible=true;         // false: listed for comparison, impossible here (flight too hard)
 };
 
 struct Plan {
@@ -405,94 +404,139 @@ inline std::array<I,3> tint(Cover c,const Factors& f,const Environment& e) {
     return rgb;
 }
 
-// The cheapest body plan of a niche on this planet.
-inline Plan design(Niche n,const Environment& e) {
+// The topologies a niche allows. Wings: an endoskeleton turns its front legs
+// into one pair, an exoskeleton grows two pairs from the back. Other forms:
+// limbless hunters and crawlers (endoskeleton, no limbs), gliding flyers (four
+// climbing legs, no wings), soft swimmers (hydrostatic, cold-blooded). Evolution.h
+// uses the same rules as the developmental constraints of a mutation.
+inline bool allowed(Niche n,Skeleton s,Thermo t,Cover cover,int legs,int wings,Form form=Form::legged) {
+    if (s==Skeleton::exo && t==Thermo::endotherm) return false;
+    if (legs<0 || legs>4 || wings<0 || wings>2) return false;
+    switch (form) {
+        case Form::legged:
+            if (s==Skeleton::hydro) return false;
+            if (wings && wings!=(s==Skeleton::endo ? 1 : 2)) return false;
+            if (n==Niche::swimmer && (wings || legs!=(s==Skeleton::endo ? 0 : 4))) return false;
+            if (n!=Niche::swimmer && legs<1) return false;
+            if ((n==Niche::grazer || n==Niche::predator) && wings) return false;
+            if (n==Niche::flyer && !wings) return false;
+            if (n==Niche::crawler && wings && s==Skeleton::endo) return false;
+            break;
+        case Form::limbless:
+            if ((n!=Niche::predator && n!=Niche::crawler) || s!=Skeleton::endo || legs || wings) return false;
+            break;
+        case Form::gliding:
+            if (n!=Niche::flyer || s!=Skeleton::endo || legs!=2 || wings) return false;
+            break;
+        case Form::tentacled: case Form::radial:
+            if (n!=Niche::swimmer || s!=Skeleton::hydro || t!=Thermo::ectotherm || legs || wings) return false;
+            break;
+    }
+    for (auto c:detail::covers(s,t,n,form)) if (c==cover) return true;
+    return false;
+}
+inline bool allowed(Niche n,const Option& o) {
+    return allowed(n,o.skeleton,o.thermo,o.cover,o.legPairs,o.wingPairs,o.form);
+}
+
+// What a niche's body has to work with on this planet: its size, flight power
+// and whether the niche exists at all.
+struct Setting {
+    Niche niche=Niche::grazer;
+    Factors f;
+    I massMg=0, lengthMm=0, flightPermille=0;
+    bool viable=true;
+    bool forest=true;           // trees to climb and glide from
+};
+inline Setting setting(Niche n,const Environment& e) {
+    Setting c;
+    c.niche=n;
+    c.f=factors(e);
+    c.massMg=mass(n,c.f);
+    c.lengthMm=length(n,c.massMg);
+    c.flightPermille=flight(c.f,c.lengthMm);
+    if (n==Niche::swimmer && c.f.ocean<20) c.viable=false;
+    // Flapping fails past a power index of 4, and so does a glide (it falls too
+    // steeply to reach the next tree).
+    if (n==Niche::flyer && c.flightPermille>4000) c.viable=false;
+    c.forest=c.f.productivity>=150;
+    return c;
+}
+
+// Price of one topology in a niche (it must be allowed there).
+inline I cost(const Setting& c,Skeleton s,Thermo t,Cover cover,int legs,int wings,Form form=Form::legged) {
     using namespace detail;
-    const auto f=factors(e);
+    const Niche n=c.niche;
+    const I L=c.lengthMm;
+    Costs k;
+    k.skeleton=skeletonCost(s,n,L,c.f);
+    k.legs=legsCost(legs,n,s,L,c.f);
+    if (wings) {
+        k.wings=250*c.flightPermille/1000;
+        if (n==Niche::crawler) k.wings-=130;   // flight spreads a small crawler
+    }
+    I size=L;
+    switch (form) {
+        case Form::legged: if (n==Niche::swimmer) k.life=swimLife(form,c.f); break;
+        case Form::limbless:
+            k.legs=slitherCost(n,L,c.f);
+            size=std::max<I>(L*40/100,1);      // drawn out thin: loses heat like a smaller body
+            break;
+        case Form::gliding: k.wings=glideCost(c.f,c.flightPermille); break;
+        case Form::tentacled: case Form::radial:
+            k.skeleton=form==Form::tentacled ? 40 : 10;
+            k.life=swimLife(form,c.f);
+            break;
+    }
+    warmthCost(t,cover,n,size,c.f,k);
+    return k.total();
+}
+inline I cost(const Setting& c,const Option& o) {
+    return cost(c,o.skeleton,o.thermo,o.cover,o.legPairs,o.wingPairs,o.form);
+}
+
+// Every topology the niche allows with its price, cheapest first.
+inline std::vector<Option> options(const Setting& c) {
+    std::vector<Option> out;
+    for (auto form:{Form::legged,Form::limbless,Form::gliding,Form::tentacled,Form::radial}) {
+        if (form==Form::gliding && !c.forest) continue;
+        for (auto s:{Skeleton::endo,Skeleton::exo,Skeleton::hydro})
+            for (auto t:{Thermo::endotherm,Thermo::ectotherm})
+                for (int legs=0;legs<=4;++legs)
+                    for (int wings=0;wings<=2;++wings)
+                        for (auto cover:detail::covers(s,t,c.niche,form))
+                            if (allowed(c.niche,s,t,cover,legs,wings,form))
+                                out.push_back({s,t,cover,legs,wings,cost(c,s,t,cover,legs,wings,form),form});
+    }
+    std::stable_sort(out.begin(),out.end(),[](const Option& a,const Option& b){ return a.cost<b.cost; });
+    return out;
+}
+
+// The body of a niche grown on the given topology: every continuous trait
+// (size, proportions, eyes, horns, colour) follows from the topology and the
+// planet. `form` must be allowed in the niche.
+inline Plan develop(Niche n,const Environment& e,const Option& form);
+
+// The cheapest body plan of a niche on this planet: the reference that
+// evolution (Evolution.h) is measured against.
+inline Plan design(Niche n,const Environment& e) {
+    const auto c=setting(n,e);
+    const auto opts=options(c);
+    Plan p=develop(n,e,opts.front());
+    p.options=opts;
+    return p;
+}
+
+inline Plan develop(Niche n,const Environment& e,const Option& best) {
+    const auto c=setting(n,e);
+    const auto& f=c.f;
     Plan p;
     p.niche=n;
-    p.massMg=mass(n,f);
-    const I L=length(n,p.massMg);
+    p.massMg=c.massMg;
+    const I L=c.lengthMm;
     p.lengthMm=L;
-    p.flightPermille=flight(f,L);
-    if (n==Niche::swimmer && f.ocean<20) p.viable=false;
-    // Flapping fails past a power index of 4, and so does a glide (it falls too
-    // steeply to reach the next tree); gliding needs a forest to climb.
-    const bool canFly=p.flightPermille<=4000;
-    const bool canGlide=canFly && f.productivity>=150;
-
-    // Enumerate every topology the niche allows and price it.
-    for (auto s:{Skeleton::endo,Skeleton::exo}) {
-        for (auto t:{Thermo::endotherm,Thermo::ectotherm}) {
-            if (s==Skeleton::exo && t==Thermo::endotherm) continue;
-            for (int legs=0;legs<=4;++legs) {
-                for (int wings=0;wings<=2;++wings) {
-                    // Wings: an endoskeleton turns its front legs into one pair,
-                    // an exoskeleton grows two pairs from the back.
-                    if (wings && wings!=(s==Skeleton::endo ? 1 : 2)) continue;
-                    if (n==Niche::swimmer && (wings || legs!=(s==Skeleton::endo ? 0 : 4))) continue;
-                    if (n!=Niche::swimmer && legs<1) continue;
-                    if ((n==Niche::grazer || n==Niche::predator) && wings) continue;
-                    if (n==Niche::flyer && !wings) continue;
-                    if (n==Niche::crawler && wings && s==Skeleton::endo) continue;
-                    Costs c;
-                    c.skeleton=skeletonCost(s,n,L,f);
-                    c.legs=legsCost(legs,n,s,L,f);
-                    if (wings) {
-                        c.wings=250*p.flightPermille/1000;
-                        if (n==Niche::crawler) c.wings-=130;   // flight spreads a small crawler
-                    }
-                    if (n==Niche::swimmer) c.life=swimLife(Form::legged,f);
-                    for (auto cover:covers(s,t,n)) {
-                        Costs k=c;
-                        warmthCost(t,cover,n,L,f,k);
-                        p.options.push_back({s,t,cover,legs,wings,k.total(),Form::legged,
-                                             n!=Niche::flyer || canFly});
-                    }
-                }
-            }
-        }
-    }
-    // Other forms of the same niche, priced by the same terms.
-    auto add=[&](Form form,Skeleton s,Thermo t,int legs,Costs c,bool feasible) {
-        // A limbless body is drawn out thin, so it loses heat like a smaller one.
-        const I size=form==Form::limbless ? std::max<I>(L*40/100,1) : L;
-        for (auto cover:covers(s,t,n,form)) {
-            Costs k=c;
-            warmthCost(t,cover,n,size,f,k);
-            p.options.push_back({s,t,cover,legs,0,k.total(),form,feasible});
-        }
-    };
-    for (auto t:{Thermo::endotherm,Thermo::ectotherm}) {
-        if (n==Niche::predator || n==Niche::crawler) {
-            Costs c;
-            c.skeleton=skeletonCost(Skeleton::endo,n,L,f);
-            c.legs=slitherCost(n,L,f);
-            add(Form::limbless,Skeleton::endo,t,0,c,true);
-        }
-        if (n==Niche::flyer) {
-            Costs c;
-            c.skeleton=skeletonCost(Skeleton::endo,n,L,f);
-            c.legs=legsCost(2,n,Skeleton::endo,L,f);
-            c.wings=glideCost(f,p.flightPermille);
-            add(Form::gliding,Skeleton::endo,t,2,c,canGlide);
-        }
-    }
-    if (n==Niche::swimmer) {
-        // Soft bodies are cold-blooded: a mantle or a bell cannot hold heat in water.
-        for (auto form:{Form::tentacled,Form::radial}) {
-            Costs c;
-            c.skeleton=form==Form::tentacled ? 40 : 10;
-            c.life=swimLife(form,f);
-            add(form,Skeleton::hydro,Thermo::ectotherm,0,c,true);
-        }
-    }
-    std::stable_sort(p.options.begin(),p.options.end(),[](const Option& a,const Option& b){ return a.cost<b.cost; });
-    // The cheapest possible option; if nothing is possible, the cheapest one, not viable.
-    const Option* pick=&p.options.front();
-    for (const auto& o:p.options) if (o.feasible) { pick=&o; break; }
-    if (!pick->feasible) p.viable=false;
-    const auto& best=*pick;
+    p.flightPermille=c.flightPermille;
+    p.viable=c.viable;
     p.skeleton=best.skeleton; p.thermo=best.thermo; p.cover=best.cover;
     p.legPairs=best.legPairs; p.wingPairs=best.wingPairs; p.form=best.form;
     p.finPairs=n==Niche::swimmer && p.skeleton==Skeleton::endo ? 2 : 0;
@@ -641,7 +685,7 @@ inline std::string json(const Plan& p) {
         const auto& x=p.options[i];
         if (i) o+=",";
         o+="{\"skeleton\":\""+std::string(name(x.skeleton))+"\",\"thermo\":\""+name(x.thermo)+
-           "\",\"cover\":\""+name(x.cover)+"\",\"form\":\""+name(x.form)+"\",\"feasible\":"+(x.feasible ? "true" : "false")+
+           "\",\"cover\":\""+name(x.cover)+"\",\"form\":\""+name(x.form)+"\""+
            ",\"legPairs\":"+num(x.legPairs)+",\"wingPairs\":"+num(x.wingPairs)+
            ",\"cost\":"+num(x.cost)+"}";
     }

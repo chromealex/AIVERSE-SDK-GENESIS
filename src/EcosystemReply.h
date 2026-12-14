@@ -2,6 +2,7 @@
 // JSON bridge for the `ecosystem` plugin method. Runs one ecosystem entity
 // for the requested windows and returns a summary plus a sampled series.
 #include "Ecosystem.h"
+#include "Evolution.h"
 #include "engine/platform/PluginJson.h"
 #include <charconv>
 
@@ -14,6 +15,12 @@ struct Request {
     Config config;
     I every=64;        // sample the series every N windows (0: no series)
     bool individuals=false; // add the closing population
+    // Planned populations: the species is the niche's dominant line after the
+    // planet's radiation (Evolution.h), or with evolve false its cheapest plan.
+    bool evolve=true;
+    I evolutionSeed=0;
+    int line=-1;
+    std::vector<int> ancestry;
 };
 
 inline I integer(const V& v) {
@@ -98,6 +105,8 @@ inline Request parse(const std::string& args) {
         else if (key=="locked") c.planet.environment.locked=integer(v);
         else if (key=="every") r.every=integer(v);
         else if (key=="individuals") r.individuals=flag(v);
+        else if (key=="evolve") r.evolve=flag(v);
+        else if (key=="evolutionSeed") r.evolutionSeed=integer(v);
         else throw std::invalid_argument("ecosystem: unknown parameter "+key);
     }
     validate(c);
@@ -105,6 +114,16 @@ inline Request parse(const std::string& args) {
            "ecosystem: planet parameters need a niche");
     ensure(c.windows<=65536,"ecosystem: at most 65536 windows per call");
     ensure(r.every>=0 && (r.every==0 || c.windows/r.every<=4096),"ecosystem: at most 4096 samples");
+    ensure(r.evolutionSeed>=0 && r.evolutionSeed<=4294967295LL,"ecosystem: evolutionSeed 0..4294967295");
+    if (c.planet.planned && r.evolve) {
+        const auto h=evolution::run(c.planet.env(),{std::uint64_t(r.evolutionSeed)});
+        r.line=h.species[std::size_t(c.planet.niche)];
+        if (r.line>=0) {
+            c.planet.formed=true;
+            c.planet.form=h.lines[std::size_t(r.line)].form;
+            r.ancestry=evolution::ancestry(h,r.line);
+        }
+    }
     return r;
 }
 
@@ -196,9 +215,13 @@ inline V run(const Request& r) {
     if (c.planet.planned) {
         // The species plan this population varies (genes 128 reproduce it).
         V plan;
-        ensure(plugins::json::parse(bodyplan::json(bodyplan::design(c.planet.niche,c.planet.env())),plan),
+        ensure(plugins::json::parse(bodyplan::json(c.planet.plan()),plan),
                "ecosystem: plan");
         out.set("plan",std::move(plan));
+        V ancestry=V::array();
+        for (int k:r.ancestry) ancestry.push(val(k));
+        out.set("evolution",V::object().set("evolved",bit(c.planet.formed)).set("seed",val(r.evolutionSeed))
+                              .set("line",val(r.line)).set("ancestry",std::move(ancestry)));
     }
     if (c.enabled.genome && !s.nodes.empty()) {
         // Body plans for the mesher: the whole population and each surviving line.

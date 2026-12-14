@@ -1,0 +1,1074 @@
+#pragma once
+// GENESIS living world: the planet's animals at game scale.
+//
+// The ecosystem (Ecosystem.h) keeps a few dozen individuals with real genomes; a game wants
+// thousands of animals over kilometres, a player who walks among them and a frame budget.
+// This header is that layer. It is renderer-free and engine-free (a ground callback is the
+// only link to terrain), so a game, the demo scene and the headless check share it.
+//
+//   Species    one niche of the planet: body plan, behaviour (Behavior.h), how many per km²,
+//              group size and how it reacts to a player. Integer derivation, both numeric modes.
+//   Regions    the map is cut into square regions. A region near the focus (the player) is
+//              loaded: its herds are generated from (world seed, region) and its ledger (kills,
+//              tamed animals, regrowth), so leaving and coming back gives the same animals.
+//   Tiers      every loaded herd is simulated at one of two levels, picked by its distance
+//              to the focus with hysteresis and a per-tick promotion budget:
+//                warm  the herd is one point on a seeded wander path; members are formation
+//                      slots around it (no per-animal work, just a pose when drawn)
+//                hot   every member is an agent: steering, cohesion, flight, chase, taming
+//              Unloaded regions cost nothing; their herds are a pure function of time.
+//   Player     every hot animal reacts to the player from its own plan: flight distance from
+//              body mass and prey status (larger prey flee earlier), stance (running is
+//              alarming, crouching is not), trust from feeding (habituation, then taming:
+//              follow, stay, guard), predators that stalk and attack a lone weak player, and
+//              animals the player hunts (killed members stay dead in the region ledger until
+//              the herd regrows them).
+//   LOD        collect() returns one Instance per visible animal with a render LOD chosen
+//              by projected size (full skinned, baked crowd animation, rigid low poly,
+//              impostor), ready to be bucketed for instanced draws.
+//
+// Model limitations, explicit on purpose:
+// - Population numbers are a game density (Damuth's law shape, M^-3/4, times a density
+//   scale), not the ecosystem's ledger; genomes are sampled from the ecosystem's lines.
+// - Hot predators kill prey and the player can kill animals; deaths regrow after
+//   Config::regrowS. There is no energy budget per animal and no collisions between animals.
+// - Terrain is a height function: no obstacles, no navmesh. Swimmers stay where the
+//   water is deeper than 1.5 m, walkers on land; flyers ignore terrain except their height.
+#include "Behavior.h"
+#include "BodyPlan.h"
+#include "Genome.h"
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace aiverse::genesis::living {
+using I=std::int64_t;
+using bodyplan::Niche;
+
+// ---------------------------------------------------------------- species (integer)
+
+// How an animal of a plan reacts to a person-sized player. Integer, from the plan and
+// its behaviour only, so it is identical in both numeric modes.
+struct Reaction {
+    I flightMm=0;        // flight initiation distance from a walking player (0: ignores players)
+    I alertMm=0;         // starts watching the player from here
+    I tameTrust=0;       // trust needed to tame (0: cannot be tamed)
+    I trustPerFeed=0;    // trust one accepted feeding gives
+    I scareLoss=0;       // trust lost when the player strikes or charges
+    I attackMm=0;        // predators: attacks a player closer than this (0: never)
+    I stalkMm=0;         // predators: starts stalking a lone player within this
+    I biteDamage=0;      // predators: damage of one bite, player health 1000
+    I fleeMs=0;          // how long panic lasts after the threat is gone
+};
+
+// Fourth root of a mass ratio to 1 kg, in permille (integer).
+inline I massRoot4(I massMg) {
+    const I r2=bodyplan::isqrt(std::clamp<I>(massMg,1,I(1)<<40));     // sqrt(mg)
+    const I r4=bodyplan::isqrt(r2*1000000);                              // sqrt(sqrt(mg)) * 1000
+    return r4*1000/31623;                                                // 1 kg = 1e6 mg -> 1000
+}
+
+inline Reaction react(const bodyplan::Plan& p,const behavior::Params& b,I playerMassMg=75000000) {
+    Reaction r;
+    if (!p.viable || !b.present) return r;
+    const I m4=massRoot4(p.massMg);           // 1 kg: 1000, 70 kg: 2893, 0.4 kg: 795, 80 mg: 95
+    const bool predator=p.niche==Niche::predator;
+    const bool social=b.groupMm>0;
+    // Flight distance: 12 m per kg^(1/4) for prey (deer ~35 m, crow ~10 m, beetle ~1 m), a predator
+    // gives way at half that; never beyond what it can sense.
+    I fid=12*m4;
+    if (predator) fid/=2;
+    if (p.niche==Niche::swimmer) fid=fid*2/3;   // water muffles a walker
+    r.flightMm=std::clamp<I>(std::min(fid,std::max<I>(b.senseMm,1000)),300,150000);
+    r.alertMm=std::max<I>(r.flightMm*3/2,std::min<I>(r.flightMm*2,b.senseMm));
+    r.fleeMs=std::clamp<I>(b.enduranceMs,2000,20000);
+    // Taming: warm-blooded animals that live in groups are the easiest (dogs, horses); solitary,
+    // cold-blooded and exoskeletal ones are harder or impossible, predators need more trust.
+    const bool warm=p.thermo==bodyplan::Thermo::endotherm;
+    if (p.skeleton==bodyplan::Skeleton::exo || p.niche==Niche::swimmer) r.tameTrust=0;
+    else {
+        I t=600;
+        if (!social) t=t*13/10;
+        if (!warm) t=t*3/2;
+        if (predator) t=t*2;
+        // Big animals take longer to trust a small player.
+        t=t*std::clamp<I>(m4*1000/std::max<I>(massRoot4(playerMassMg),1),500,2500)/1000;
+        r.tameTrust=std::clamp<I>(t,300,3000);
+        r.trustPerFeed=predator ? 100 : 150;
+        r.scareLoss=r.tameTrust/2;
+    }
+    if (predator) {
+        // A predator takes on a player only if it is not much lighter than one (a pack counts
+        // together in the game layer); ambushers strike from closer.
+        const bool pursuit=b.tactic==behavior::Tactic::pursue;
+        if (p.massMg*4>=playerMassMg) {
+            r.stalkMm=std::max<I>(b.senseMm*(pursuit ? 1 : 1)/2,10000);
+            r.attackMm=std::max<I>(p.lengthMm*(pursuit ? 3 : 2),1500);
+            r.biteDamage=std::clamp<I>(m4/20,10,250);
+        }
+    }
+    return r;
+}
+
+// One niche population of the planet, as the living world uses it.
+struct Species {
+    Niche niche=Niche::grazer;
+    bool present=false;
+    behavior::Params behave{};
+    Reaction reaction{};
+    I lengthMm=1000, heightMm=1000, massMg=1000000;
+    I perKm2=0;            // animals per square kilometre of their habitat
+    I groupMin=1, groupMax=1;
+    std::vector<ecosystem::Genome> lines;  // gene lines to sample members from (may be empty)
+};
+
+// Animals per km² from body mass (Damuth: D ~ M^-3/4) times a game density scale
+// (permille, 1000 = the default world). Herbivores are the base, predators about a tenth of
+// their prey's numbers by mass, flyers and swimmers in flocks and schools, crawlers capped.
+inline I density(const bodyplan::Plan& p,I scalePermille) {
+    if (!p.viable) return 0;
+    const I m4=std::max<I>(massRoot4(p.massMg),1);       // kg^(1/4) * 1000
+    const I m34=m4*m4/1000*m4/1000;                       // kg^(3/4) * 1000
+    // A game world is far denser than nature (Damuth gives ~16 deer per km^2): 70 kg -> ~1650.
+    I d=40000*1000/std::max<I>(m34,30);
+    switch (p.niche) {
+        case Niche::grazer: break;
+        case Niche::predator: d=d/20; break;              // wolf ~150 per km^2, a tenth of the herds
+        case Niche::flyer: d=d/40; break;                 // crow ~2000 per km^2 in flocks
+        case Niche::swimmer: d=d/10; break;
+        case Niche::crawler: d=std::min<I>(d/4000,400); break;
+    }
+    return std::clamp<I>(d*scalePermille/1000,0,20000);
+}
+
+inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scalePermille=1000) {
+    Species s;
+    s.niche=p.niche;
+    s.present=p.viable && b.present;
+    s.behave=b;
+    s.reaction=react(p,b);
+    s.lengthMm=std::max<I>(p.lengthMm,10);
+    s.heightMm=std::max<I>(p.legMm+p.depthMm,10);
+    s.massMg=p.massMg;
+    s.perKm2=s.present ? density(p,scalePermille) : 0;
+    switch (p.niche) {
+        case Niche::grazer: s.groupMin=4; s.groupMax=b.groupMm>0 ? 32 : 6; break;
+        case Niche::predator: s.groupMin=1; s.groupMax=b.tactic==behavior::Tactic::pursue ? 5 : 1; break;
+        case Niche::flyer: s.groupMin=3; s.groupMax=12; break;
+        case Niche::swimmer: s.groupMin=6; s.groupMax=24; break;
+        case Niche::crawler: s.groupMin=3; s.groupMax=10; break;
+    }
+    return s;
+}
+
+// Integer summary of a species table: CTest compares it across numeric modes.
+inline std::string describe(const std::vector<Species>& all) {
+    std::string out;
+    char line[320];
+    for (const auto& s:all) {
+        const auto& r=s.reaction;
+        std::snprintf(line,sizeof line,"%s mass=%lldg present=%d perKm2=%lld group=%lld-%lld flight=%lld alert=%lld tame=%lld feed=%lld "
+            "stalk=%lld attack=%lld bite=%lld flee=%lld\n",bodyplan::name(s.niche),(long long)(s.massMg/1000),int(s.present),(long long)s.perKm2,
+            (long long)s.groupMin,(long long)s.groupMax,(long long)r.flightMm,(long long)r.alertMm,(long long)r.tameTrust,
+            (long long)r.trustPerFeed,(long long)r.stalkMm,(long long)r.attackMm,(long long)r.biteDamage,(long long)r.fleeMs);
+        out+=line;
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------- world (float presentation)
+
+struct Ground {
+    std::function<float(float,float)> height;   // metres, terrain height at x,z
+    float sea=-1e9f;                             // sea level, metres
+};
+
+struct Config {
+    float regionM=64;         // side of a region
+    float loadM=420;          // regions whose centre is within this are loaded
+    float unloadM=520;        // and unloaded beyond this (hysteresis)
+    float hotM=110;           // herds closer than this become per-animal agents
+    float coolM=140;          // and fall back to formation beyond this
+    float worldM=0;           // half-size of the world square (0: unbounded)
+    int promotePerTick=4;     // herds turned into agents per tick (streaming budget)
+    int loadPerTick=6;        // regions generated per tick
+    float regrowS=600;        // a killed or lost member is back after this
+};
+
+enum class Tier : std::uint8_t { warm, hot };
+enum class Act : std::uint8_t { calm, alert, flee, curious, follow, stay, guard, stalk, attack, dead };
+inline const char* name(Act a) {
+    static const char* n[]={"calm","alert","flee","curious","follow","stay","guard","stalk","attack","dead"};
+    return n[int(a)];
+}
+enum class Stance : std::uint8_t { still, walk, run, crouch };
+enum class Order : std::uint8_t { follow, stay, guard };
+
+struct Player {
+    float x=0, y=0, z=0;
+    float vx=0, vz=0;          // m/s, the stance follows from speed when not crouching
+    bool crouch=false;
+    float health=1000;
+    bool active=true;          // false: animals ignore the player (spectator camera)
+};
+
+enum class CommandKind : std::uint8_t { feed, strike, order, scare };
+struct Command { CommandKind kind=CommandKind::feed; Order order=Order::follow; float reachM=2.5f; };
+
+enum class EventKind : std::uint8_t { alarmed, fled, fed, tamed, ordered, killed, preyed, bitten, refused };
+struct Event { EventKind kind{}; std::uint64_t animal=0; int species=0; float x=0, z=0; };
+
+// One drawable animal.
+struct Instance {
+    std::uint64_t id=0;     // stable: herd id and member
+    std::uint16_t species=0, line=0;
+    std::uint8_t lod=0;     // 0 full, 1 crowd (baked animation), 2 rigid low poly, 3 impostor
+    Act act=Act::calm;
+    float x=0, y=0, z=0, yaw=0, scale=1;
+    float speed=0, phase=0; // m/s and the stride or beat phase in [0,1)
+};
+
+// What the camera sees: position, vertical field of view and viewport height decide the
+// projected size of an animal; optional view-projection matrix (column-major) culls.
+struct View {
+    float x=0, y=0, z=0;
+    float fovY=0.9f;
+    float heightPx=720;
+    const float* viewProj=nullptr;
+    std::array<float,4> lodPx{140,40,10,2};   // projected height for LOD 0,1,2,3; below the last: not drawn
+};
+
+struct Stats {
+    I regions=0, herds=0, hotHerds=0, agents=0, animals=0;   // loaded now
+    I generated=0, unloaded=0, promoted=0, demoted=0;          // totals
+    I kills=0, preyed=0, tamed=0, bites=0, alarms=0;
+    I drawn=0;
+    std::array<I,4> lod{};
+    double tickUs=0, collectUs=0;
+};
+
+namespace detail {
+inline std::uint64_t mix(std::uint64_t x) {
+    x^=x>>33; x*=0xff51afd7ed558ccdULL; x^=x>>33; x*=0xc4ceb9fe1a85ec53ULL; x^=x>>33; return x;
+}
+inline std::uint64_t key(int cx,int cz) { return (std::uint64_t(std::uint32_t(cx))<<32)|std::uint32_t(cz); }
+inline float unit(std::uint64_t h) { return float(h>>40)*(1.f/16777216.f); }
+inline float wrap(float a) {
+    constexpr float tau=6.2831853f;
+    a=std::fmod(a+3.14159265f,tau);
+    if (a<0) a+=tau;
+    return a-3.14159265f;
+}
+} // namespace detail
+
+class World {
+public:
+    static constexpr float kDt=1.f/30.f;
+
+    World(Config c,std::vector<Species> s,Ground g,std::uint64_t seed) : cfg_(c), sp_(std::move(s)), ground_(std::move(g)), seed_(seed) {
+        if (!ground_.height) ground_.height=[](float,float) { return 0.f; };
+    }
+
+    const Config& config() const { return cfg_; }
+    const std::vector<Species>& species() const { return sp_; }
+    const Stats& stats() const { return stats_; }
+    const Player& player() const { return player_; }
+    double time() const { return double(tick_)*kDt; }
+    std::vector<Event> takeEvents() { std::vector<Event> e; e.swap(events_); return e; }
+    float height(float x,float z) const { return ground_.height(x,z); }
+    float sea() const { return ground_.sea; }
+
+    void setPlayer(const Player& p) { player_=p; }
+    void command(const Command& c) { commands_.push_back(c); }
+
+    void step() {
+        const auto t0=clock();
+        stream();
+        tierHerds();
+        applyCommands();
+        updateAgents();
+        ++tick_;
+        stats_.tickUs=(clock()-t0)*1e6;
+        count();
+    }
+
+    // Drawable animals for a view. Hot agents give their own pose, warm herds their slots.
+    void collect(const View& v,std::vector<Instance>& out) {
+        const auto t0=clock();
+        out.clear();
+        stats_.lod={};
+        const float focal=v.heightPx*.5f/std::tan(v.fovY*.5f);
+        auto push=[&](Instance in,float h) {
+            const float dx=in.x-v.x, dy=in.y-v.y, dz=in.z-v.z;
+            const float d=std::sqrt(dx*dx+dy*dy+dz*dz)+1e-3f;
+            if (v.viewProj && !inFrustum(v.viewProj,in.x,in.y+h*.5f,in.z,h)) return;
+            const float px=h*focal/d;
+            int lod=4;
+            for (int k=0;k<4;++k) if (px>=v.lodPx[k]) { lod=k; break; }
+            if (lod>3) return;
+            in.lod=std::uint8_t(lod);
+            ++stats_.lod[lod];
+            out.push_back(in);
+        };
+        for (auto& h:herds_) {
+            if (!h.loaded) continue;
+            const auto& s=sp_[h.species];
+            const float hM=float(s.heightMm)*.001f;
+            if (h.tier==Tier::hot) {
+                for (int a:h.agents) { const auto& g=agents_[a]; if (g.act!=Act::dead) push(instance(g),hM*g.scale); }
+                continue;
+            }
+            // Whole-herd culling first: too small to see or outside the view.
+            float cx,cz;
+            pathAt(h,time(),cx,cz);
+            const auto& b=s.behave;
+            const float spread=std::max(float(b.spacingMm)*.001f,float(s.lengthMm)*.0012f)*std::sqrt(float(h.size)+.5f)*1.1f+1.f;
+            const float cy=placeY(h.species,cx,cz,h.altitude);
+            const float dc=std::max(std::hypot(cx-v.x,cz-v.z)-spread,.1f);
+            if (hM*1.4f*focal/dc<v.lodPx[3]) continue;
+            if (v.viewProj && !inFrustum(v.viewProj,cx,cy,cz,spread+hM)) continue;
+            const Frame f{cx,cz,pathHeading(h,time()),pathSpeed(h,time())};
+            for (int m=0;m<h.size;++m) {
+                if (h.gone(m,time(),cfg_.regrowS)) continue;
+                push(slotInstance(h,m,&f),hM*memberScale(h,m));
+            }
+        }
+        for (int a:companions_) push(instance(agents_[a]),float(sp_[agents_[a].species].heightMm)*.001f*agents_[a].scale);
+        stats_.drawn=I(out.size());
+        stats_.collectUs=(clock()-t0)*1e6;
+    }
+
+    // Tamed animals and their orders.
+    struct Companion { std::uint64_t id; int species; Order order; float x, z; };
+    std::vector<Companion> companions() const {
+        std::vector<Companion> out;
+        for (int a:companions_) { const auto& g=agents_[a]; out.push_back({g.id,g.species,g.order,g.x,g.z}); }
+        return out;
+    }
+    // Trust of a hot animal toward the player (0 when unknown or not hot).
+    I trust(std::uint64_t id) const {
+        for (const auto& g:agents_) if (g.live && g.id==id) return I(g.trust);
+        return 0;
+    }
+    // All hot agents (for tests and debug drawing).
+    std::vector<Instance> agents() const {
+        std::vector<Instance> out;
+        for (const auto& g:agents_) if (g.live && g.act!=Act::dead) out.push_back(instance(g));
+        return out;
+    }
+
+private:
+    struct Herd {
+        std::uint64_t id=0, region=0;
+        int species=0, line=0, size=0;
+        float homeX=0, homeZ=0, wanderM=20;
+        float fa=0, fb=0, pa=0, pb=0;     // wander path frequencies (rad/s) and phases
+        float offX=0, offZ=0;              // displacement from the path after a hot spell (decays)
+        float altitude=0;                  // flyers: height above ground; swimmers: depth (negative)
+        Tier tier=Tier::warm;
+        bool loaded=true;
+        std::vector<float> goneAt;         // per member: time it died or left (<0: present)
+        std::vector<std::uint16_t> trust;  // per member trust toward the player, kept while loaded
+        std::vector<int> agents;           // hot: agent index per member slot (-1: absent)
+        bool gone(int m,double now,float regrow) const { return goneAt[m]>=0 && now-goneAt[m]<regrow; }
+    };
+    struct Region { int cx=0, cz=0; std::vector<int> herds; };
+    // Ledger of an unloaded region: what the player and predators changed.
+    struct Ledger { std::vector<std::vector<float>> goneAt; };
+
+    struct Agent {
+        bool live=false;
+        std::uint64_t id=0;
+        int herd=-1, member=0, species=0, line=0;
+        float x=0, y=0, z=0, vx=0, vz=0, heading=0, speed=0, phase=0, scale=1;
+        float stamina=1, timer=0, panic=0;
+        float tx=0, tz=0;          // threat (flee) or target (chase) position
+        int target=-1;             // predators: agent index of the prey
+        bool hunting=false;        // predators: rushing the target (else approaching it)
+        Act act=Act::calm;
+        Order order=Order::follow;
+        float trust=0;
+        float stayX=0, stayZ=0;
+        float cooldown=0;          // feeding and biting cooldown
+    };
+
+    // ------------------------------------------------ streaming
+    static double clock() {
+        using namespace std::chrono;
+        return duration<double>(steady_clock::now().time_since_epoch()).count();
+    }
+
+    void stream() {
+        const float R=cfg_.regionM;
+        const int cx0=int(std::floor(player_.x/R)), cz0=int(std::floor(player_.z/R));
+        const int span=int(std::ceil(cfg_.loadM/R))+1;
+        // Load the nearest missing regions first, within the per-tick budget.
+        std::vector<std::pair<float,std::uint64_t>> want;
+        for (int dz=-span;dz<=span;++dz) for (int dx=-span;dx<=span;++dx) {
+            const int cx=cx0+dx, cz=cz0+dz;
+            if (cfg_.worldM>0 && (std::abs((cx+.5f)*R)>cfg_.worldM || std::abs((cz+.5f)*R)>cfg_.worldM)) continue;
+            const float d=std::hypot((cx+.5f)*R-player_.x,(cz+.5f)*R-player_.z);
+            if (d>cfg_.loadM) continue;
+            const auto k=detail::key(cx,cz);
+            if (!regions_.count(k)) want.push_back({d,k});
+        }
+        std::sort(want.begin(),want.end());
+        for (std::size_t i=0;i<want.size() && int(i)<cfg_.loadPerTick;++i) load(int(std::int32_t(want[i].second>>32)),int(std::int32_t(want[i].second&0xffffffffu)));
+        // Unload far regions (their hot herds are demoted first).
+        std::vector<std::uint64_t> drop;
+        for (auto& [k,r]:regions_) {
+            const float d=std::hypot((r.cx+.5f)*R-player_.x,(r.cz+.5f)*R-player_.z);
+            if (d>cfg_.unloadM) drop.push_back(k);
+        }
+        std::sort(drop.begin(),drop.end());
+        for (auto k:drop) unload(k);
+    }
+
+    void load(int cx,int cz) {
+        const auto k=detail::key(cx,cz);
+        Region r{cx,cz,{}};
+        const float R=cfg_.regionM, x0=cx*R, z0=cz*R;
+        const float km2=R*R*1e-6f;
+        const auto led=ledger_.find(k);
+        int ordinal=0;
+        for (int si=0;si<int(sp_.size());++si) {
+            const auto& s=sp_[si];
+            if (!s.present || s.perKm2<=0) continue;
+            // Expected animals in this region if it were all habitat; herds of the mean group size.
+            const float mean=float(s.groupMin+s.groupMax)*.5f;
+            const float herdsExpected=float(s.perKm2)*km2/mean;
+            std::uint64_t h=detail::mix(seed_^detail::mix(k*31+std::uint64_t(si)*0x9e37));
+            int n=int(herdsExpected);
+            if (detail::unit(h)<herdsExpected-float(n)) ++n;
+            for (int i=0;i<n;++i) {
+                h=detail::mix(h+0x632be59bd9b4e019ULL);
+                // Try a few spots for this herd's habitat.
+                float hx=0, hz=0;
+                bool ok=false;
+                for (int t=0;t<6 && !ok;++t) {
+                    h=detail::mix(h+t);
+                    hx=x0+detail::unit(h)*R;
+                    hz=z0+detail::unit(detail::mix(h^0x5555))*R;
+                    ok=habitat(s.niche,hx,hz);
+                }
+                if (!ok) continue;
+                Herd hd;
+                hd.region=k;
+                hd.id=detail::mix(k^(std::uint64_t(si)<<56)^std::uint64_t(i)*0x2545f4914f6cdd1dULL)|1;
+                hd.species=si;
+                hd.line=s.lines.empty() ? 0 : int(detail::mix(hd.id^7)%s.lines.size());
+                hd.size=s.groupMin+int(detail::mix(hd.id^11)%std::uint64_t(s.groupMax-s.groupMin+1));
+                hd.homeX=hx; hd.homeZ=hz;
+                const float speed=std::max(float(s.behave.cruiseMmS)*.001f,.05f);
+                hd.wanderM=std::clamp(speed*40.f,2.f,R*.6f);
+                hd.fa=speed/hd.wanderM*(.25f+.2f*detail::unit(detail::mix(hd.id^13)));
+                hd.fb=hd.fa*(.6f+.3f*detail::unit(detail::mix(hd.id^17)));
+                hd.pa=6.283f*detail::unit(detail::mix(hd.id^19));
+                hd.pb=6.283f*detail::unit(detail::mix(hd.id^23));
+                if (s.niche==Niche::flyer) hd.altitude=std::max(float(s.behave.heightMm)*.001f,2.f);
+                if (s.niche==Niche::swimmer) hd.altitude=-std::max(float(s.behave.heightMm)*.001f,.5f);
+                hd.goneAt.assign(std::size_t(hd.size),-1.f);
+                if (led!=ledger_.end() && ordinal<int(led->second.goneAt.size()) &&
+                    led->second.goneAt[ordinal].size()==hd.goneAt.size()) hd.goneAt=led->second.goneAt[ordinal];
+                hd.trust.assign(std::size_t(hd.size),0);
+                ++ordinal;
+                r.herds.push_back(addHerd(std::move(hd)));
+            }
+        }
+        regions_.emplace(k,std::move(r));
+        ++stats_.generated;
+    }
+
+    void unload(std::uint64_t k) {
+        auto it=regions_.find(k);
+        if (it==regions_.end()) return;
+        Ledger l;
+        bool changed=false;
+        for (int hi:it->second.herds) {
+            auto& h=herds_[hi];
+            if (h.tier==Tier::hot) demote(hi);
+            for (float g:h.goneAt) changed|=g>=0;
+            l.goneAt.push_back(h.goneAt);
+            h.loaded=false;
+            freeHerds_.push_back(hi);
+        }
+        if (changed) ledger_[k]=std::move(l); else ledger_.erase(k);
+        regions_.erase(it);
+        ++stats_.unloaded;
+    }
+
+    int addHerd(Herd h) {
+        if (!freeHerds_.empty()) { const int i=freeHerds_.back(); freeHerds_.pop_back(); herds_[i]=std::move(h); return i; }
+        herds_.push_back(std::move(h));
+        return int(herds_.size())-1;
+    }
+
+    bool habitat(Niche n,float x,float z) const {
+        const float y=ground_.height(x,z);
+        if (n==Niche::swimmer) return y<ground_.sea-1.5f;
+        return y>ground_.sea+.3f;
+    }
+
+    // ------------------------------------------------ warm herds: a point on a path
+    void pathAt(const Herd& h,double t,float& x,float& z) const {
+        x=h.homeX+h.offX+h.wanderM*std::sin(float(std::fmod(h.fa*t,6283.1853))+h.pa);
+        z=h.homeZ+h.offZ+h.wanderM*std::sin(float(std::fmod(h.fb*t,6283.1853))+h.pb);
+    }
+    float pathHeading(const Herd& h,double t) const {
+        const float dx=h.wanderM*h.fa*std::cos(float(std::fmod(h.fa*t,6283.1853))+h.pa);
+        const float dz=h.wanderM*h.fb*std::cos(float(std::fmod(h.fb*t,6283.1853))+h.pb);
+        return std::atan2(dz,dx);
+    }
+    float pathSpeed(const Herd& h,double t) const {
+        const float dx=h.wanderM*h.fa*std::cos(float(std::fmod(h.fa*t,6283.1853))+h.pa);
+        const float dz=h.wanderM*h.fb*std::cos(float(std::fmod(h.fb*t,6283.1853))+h.pb);
+        return std::hypot(dx,dz);
+    }
+    // Formation slot of member m: a sunflower spiral at the species' spacing, behind the leader.
+    void slot(const Herd& h,int m,float& ox,float& oz) const {
+        const auto& s=sp_[h.species];
+        const float spacing=std::max(float(s.behave.spacingMm)*.001f,float(s.lengthMm)*.0012f);
+        const float r=spacing*std::sqrt(float(m)+.5f)*1.1f;
+        const float a=float(m)*2.39996323f+detail::unit(detail::mix(h.id+std::uint64_t(m)))*.6f;
+        ox=r*std::cos(a); oz=r*std::sin(a);
+    }
+    float memberScale(const Herd& h,int m) const {
+        const auto& s=sp_[h.species];
+        float k=.85f+.3f*detail::unit(detail::mix(h.id*3+std::uint64_t(m)));
+        if (!s.lines.empty()) k*=.8f+.4f*float(s.lines[std::size_t(h.line)%s.lines.size()][ecosystem::size])/255.f;
+        return k;
+    }
+    float placeY(int species,float x,float z,float altitude) const {
+        const float g=ground_.height(x,z);
+        if (sp_[species].niche==Niche::swimmer) return std::min(ground_.sea+altitude,ground_.sea-.2f);
+        if (sp_[species].niche==Niche::flyer) return std::max(g,ground_.sea)+altitude;
+        return g;
+    }
+    struct Frame { float x, z, yaw, speed; };   // a warm herd's path point at this tick
+    Instance slotInstance(const Herd& h,int m,const Frame* f=nullptr) const {
+        const double t=time();
+        float cx,cz,ox,oz;
+        if (f) { cx=f->x; cz=f->z; } else pathAt(h,t,cx,cz);
+        slot(h,m,ox,oz);
+        const float yaw=f ? f->yaw : pathHeading(h,t);
+        Instance in;
+        in.id=h.id*64+std::uint64_t(m);
+        in.species=std::uint16_t(h.species);
+        in.line=std::uint16_t(h.line);
+        in.x=cx+ox; in.z=cz+oz;
+        in.y=placeY(h.species,in.x,in.z,h.altitude);
+        in.yaw=yaw+.2f*std::sin(float(m)*1.7f);
+        in.scale=memberScale(h,m);
+        in.speed=f ? f->speed : pathSpeed(h,t);
+        const float stride=std::max(float(sp_[h.species].lengthMm)*.0012f,.05f);
+        in.phase=float(std::fmod(double(in.speed)*t/stride+float(m)*.37,1.0));
+        in.act=Act::calm;
+        return in;
+    }
+
+    // ------------------------------------------------ tiers
+    void tierHerds() {
+        int budget=cfg_.promotePerTick;
+        std::vector<std::pair<float,int>> up;
+        const double t=time();
+        for (int i=0;i<int(herds_.size());++i) {
+            auto& h=herds_[i];
+            if (!h.loaded) continue;
+            float x,z;
+            if (h.tier==Tier::hot) centroid(h,x,z); else pathAt(h,t,x,z);
+            const float d=std::hypot(x-player_.x,z-player_.z);
+            if (h.tier==Tier::warm) {
+                // Displacement from a past hot spell fades back onto the path (about 30 s).
+                h.offX*=.999f; h.offZ*=.999f;
+                if (d<cfg_.hotM) up.push_back({d,i});
+            } else if (d>cfg_.coolM) demote(i);
+            else if (tick_%30==0) regrow(i);
+        }
+        std::sort(up.begin(),up.end());
+        for (auto& [d,i]:up) { if (budget--<=0) break; promote(i); }
+    }
+
+    void centroid(const Herd& h,float& x,float& z) const {
+        float sx=0, sz=0; int n=0;
+        for (int a:h.agents) if (a>=0 && agents_[a].act!=Act::dead) { sx+=agents_[a].x; sz+=agents_[a].z; ++n; }
+        if (!n) { pathAt(h,time(),x,z); return; }
+        x=sx/float(n); z=sz/float(n);
+    }
+
+    int newAgent() {
+        if (!freeAgents_.empty()) { const int i=freeAgents_.back(); freeAgents_.pop_back(); agents_[i]=Agent{}; return i; }
+        agents_.emplace_back();
+        return int(agents_.size())-1;
+    }
+
+    void promote(int hi) {
+        auto& h=herds_[hi];
+        h.tier=Tier::hot;
+        h.agents.assign(std::size_t(h.size),-1);
+        for (int m=0;m<h.size;++m) {
+            if (h.gone(m,time(),cfg_.regrowS)) continue;
+            if (h.goneAt[m]>=0) h.goneAt[m]=-1;        // regrown
+            const auto in=slotInstance(h,m);
+            const int a=newAgent();
+            auto& g=agents_[a];
+            g.live=true; g.id=in.id; g.herd=hi; g.member=m; g.species=h.species; g.line=h.line;
+            g.x=in.x; g.y=in.y; g.z=in.z; g.heading=in.yaw; g.speed=in.speed; g.phase=in.phase; g.scale=in.scale;
+            g.trust=float(h.trust[m]);
+            h.agents[m]=a;
+        }
+        ++stats_.promoted;
+    }
+
+    // A hot herd gets back members whose regrowth time has passed (born or joined from outside).
+    void regrow(int hi) {
+        auto& h=herds_[hi];
+        for (int m=0;m<h.size;++m) {
+            if (h.goneAt[m]<0 || h.gone(m,time(),cfg_.regrowS)) continue;
+            h.goneAt[m]=-1;
+            int a=h.agents[m];
+            if (a>=0 && agents_[a].act!=Act::dead) continue;
+            if (a<0) { a=newAgent(); h.agents[m]=a; }
+            const auto in=slotInstance(h,m);
+            float cx,cz; centroid(h,cx,cz);
+            float px,pz; pathAt(h,time(),px,pz);
+            auto& g=agents_[a];
+            g=Agent{};
+            g.live=true; g.id=in.id; g.herd=hi; g.member=m; g.species=h.species; g.line=h.line;
+            g.x=in.x+cx-px; g.z=in.z+cz-pz; g.y=placeY(h.species,g.x,g.z,h.altitude);
+            g.heading=in.yaw; g.scale=in.scale*.8f;
+        }
+    }
+
+    void demote(int hi) {
+        auto& h=herds_[hi];
+        float x,z;
+        centroid(h,x,z);
+        float px,pz;
+        const float ox=h.offX, oz=h.offZ;
+        h.offX=0; h.offZ=0;
+        pathAt(h,time(),px,pz);
+        h.offX=x-px; h.offZ=z-pz;
+        if (!std::isfinite(h.offX)) { h.offX=ox; h.offZ=oz; }
+        for (int m=0;m<int(h.agents.size());++m) {
+            const int a=h.agents[m];
+            if (a<0) continue;
+            auto& g=agents_[a];
+            h.trust[m]=std::uint16_t(std::clamp(g.trust,0.f,65535.f));
+            if (g.act==Act::dead && h.goneAt[m]<0) h.goneAt[m]=float(time());
+            g.live=false;
+            freeAgents_.push_back(a);
+        }
+        h.agents.clear();
+        h.tier=Tier::warm;
+        ++stats_.demoted;
+    }
+
+    // ------------------------------------------------ player commands
+    int nearestAgent(float reach,bool front) const {
+        int best=-1; float bd=reach;
+        const float fx=player_.vx, fz=player_.vz, fl=std::hypot(fx,fz);
+        for (int i=0;i<int(agents_.size());++i) {
+            const auto& g=agents_[i];
+            if (!g.live || g.act==Act::dead) continue;
+            const float dx=g.x-player_.x, dz=g.z-player_.z, d=std::hypot(dx,dz);
+            if (d>=bd) continue;
+            if (front && fl>.1f && (dx*fx+dz*fz)<0) continue;
+            bd=d; best=i;
+        }
+        return best;
+    }
+
+    void applyCommands() {
+        for (const auto& c:commands_) {
+            if (c.kind==CommandKind::order) {
+                for (int a:companions_) {
+                    auto& g=agents_[a];
+                    g.order=c.order; g.stayX=g.x; g.stayZ=g.z;
+                    g.act=c.order==Order::stay ? Act::stay : c.order==Order::guard ? Act::guard : Act::follow;
+                    events_.push_back({EventKind::ordered,g.id,g.species,g.x,g.z});
+                }
+                continue;
+            }
+            const int a=nearestAgent(c.reachM,c.kind==CommandKind::strike);
+            if (a<0) continue;
+            auto& g=agents_[a];
+            const auto& r=sp_[g.species].reaction;
+            if (c.kind==CommandKind::feed) {
+                // Food is taken only by an animal that is not fleeing and trusts the player a little,
+                // or is curious; a fleeing one refuses.
+                if (g.act==Act::flee || g.act==Act::attack || r.tameTrust<=0 || g.cooldown>0) {
+                    events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z});
+                    continue;
+                }
+                g.trust=std::min(g.trust+float(r.trustPerFeed),float(r.tameTrust)*1.5f);
+                g.cooldown=3;
+                events_.push_back({EventKind::fed,g.id,g.species,g.x,g.z});
+                if (g.trust>=float(r.tameTrust) && g.herd>=0) tame(a);
+            } else if (c.kind==CommandKind::strike) {
+                kill(a,false);
+                ++stats_.kills;
+            } else if (c.kind==CommandKind::scare) {
+                g.trust=std::max(0.f,g.trust-float(r.scareLoss));
+                panicHerd(g,player_.x,player_.z);
+            }
+        }
+        commands_.clear();
+    }
+
+    void tame(int a) {
+        auto& g=agents_[a];
+        auto& h=herds_[g.herd];
+        // The animal leaves its herd: its slot counts as gone until the herd regrows it.
+        h.goneAt[g.member]=float(time());
+        h.agents[g.member]=-1;
+        g.herd=-1;
+        g.act=Act::follow;
+        g.order=Order::follow;
+        companions_.push_back(a);
+        ++stats_.tamed;
+        events_.push_back({EventKind::tamed,g.id,g.species,g.x,g.z});
+    }
+
+    void kill(int a,bool byPredator) {
+        auto& g=agents_[a];
+        if (g.act==Act::dead) return;
+        g.act=Act::dead;
+        g.speed=0;
+        if (g.herd>=0) {
+            herds_[g.herd].goneAt[g.member]=float(time());
+            panicHerd(g,byPredator ? g.tx : player_.x,byPredator ? g.tz : player_.z);
+        } else {
+            companions_.erase(std::remove(companions_.begin(),companions_.end(),a),companions_.end());
+            g.live=false; freeAgents_.push_back(a);
+        }
+        events_.push_back({byPredator ? EventKind::preyed : EventKind::killed,g.id,g.species,g.x,g.z});
+    }
+
+    void panicHerd(const Agent& src,float tx,float tz) {
+        if (src.herd<0) return;
+        auto& h=herds_[src.herd];
+        const float fleeS=float(sp_[h.species].reaction.fleeMs)*.001f;
+        for (int b:h.agents) {
+            if (b<0) continue;
+            auto& o=agents_[b];
+            if (o.act==Act::dead) continue;
+            if (o.act!=Act::flee) ++stats_.alarms;
+            o.act=Act::flee; o.panic=fleeS; o.tx=tx; o.tz=tz;
+        }
+    }
+
+    // ------------------------------------------------ hot agents
+    void updateAgents() {
+        const float dt=kDt;
+        const float pv=std::hypot(player_.vx,player_.vz);
+        // Stance: still, walking, running; crouching halves how alarming the player is.
+        float threat=pv<.3f ? .7f : pv<2.5f ? 1.f : 1.6f;
+        if (player_.crouch) threat*=.55f;
+        if (!player_.active || player_.health<=0) threat=0;
+        // Per-herd centroids and the nearest predator for every prey herd.
+        const double t=time();
+        std::vector<int> hunters;
+        for (int i=0;i<int(agents_.size());++i) if (agents_[i].live && agents_[i].act!=Act::dead && sp_[agents_[i].species].niche==Niche::predator) hunters.push_back(i);
+        for (int hi=0;hi<int(herds_.size());++hi) {
+            auto& h=herds_[hi];
+            if (!h.loaded || h.tier!=Tier::hot) continue;
+            const auto& s=sp_[h.species];
+            const auto& r=s.reaction;
+            const auto& b=s.behave;
+            float cx,cz;
+            centroid(h,cx,cz);
+            float ax,az;            // where the herd wants to be: its path
+            pathAt(h,t,ax,az);
+            const float cruise=std::max(float(b.cruiseMmS)*.001f,.05f)*float(std::max<I>(b.activityPermille,150))*.001f;
+            const float sprint=std::max(float(b.sprintMmS)*.001f,cruise*1.5f);
+            const float spacing=std::max(float(b.spacingMm)*.001f,float(s.lengthMm)*.0012f);
+            for (int m=0;m<int(h.agents.size());++m) {
+                const int ai=h.agents[m];
+                if (ai<0) continue;
+                auto& g=agents_[ai];
+                if (g.act==Act::dead) continue;
+                if (g.cooldown>0) g.cooldown-=dt;
+                const float pdx=g.x-player_.x, pdz=g.z-player_.z, pd=std::hypot(pdx,pdz)+1e-3f;
+                // Trust shortens the flight distance: a habituated animal lets the player close.
+                const float trustK=r.tameTrust>0 ? std::clamp(g.trust/float(r.tameTrust),0.f,1.f) : 0.f;
+                const float fid=float(r.flightMm)*.001f*threat*(1.f-.9f*trustK);
+                const float alert=float(r.alertMm)*.001f*threat*(1.f-.8f*trustK);
+                float wantX=0, wantZ=0, want=0;
+                if (s.niche==Niche::predator) {
+                    predatorStep(g,h,s,cx,cz,ax,az,cruise,sprint,pd,threat,wantX,wantZ,want,dt);
+                } else {
+                    // Prey: predators in sight panic the herd.
+                    for (int p:hunters) {
+                        const auto& q=agents_[p];
+                        const float d=std::hypot(q.x-g.x,q.z-g.z);
+                        // A rushing predator inside the flight distance is noticed within about a second
+                        // (startle delay, seeded per animal and tick); one walking close is noticed at once.
+                        const bool rush=(q.hunting || q.act==Act::stalk || q.act==Act::attack) && d<float(r.flightMm)*.001f &&
+                            detail::unit(detail::mix(g.id^std::uint64_t(tick_)*0x9e3779b97f4a7c15ULL))<dt/.9f;
+                        if (rush || d<float(r.flightMm)*.001f*.3f) {
+                            if (g.act!=Act::flee) ++stats_.alarms;
+                            g.act=Act::flee; g.panic=float(r.fleeMs)*.001f; g.tx=q.x; g.tz=q.z;
+                        }
+                    }
+                    // A curious animal walking up to a still player does not bolt at its own approach.
+                    const bool approaching=g.act==Act::curious && pv<.5f;
+                    if (threat>0 && pd<fid && g.act!=Act::flee && !approaching) {
+                        events_.push_back({EventKind::fled,g.id,g.species,g.x,g.z});
+                        panicHerd(g,player_.x,player_.z);
+                    } else if (g.act==Act::calm && threat>0 && pd<alert) {
+                        g.act=Act::alert; g.timer=2.f;
+                        events_.push_back({EventKind::alarmed,g.id,g.species,g.x,g.z});
+                    }
+                    // Habituation: a player who stays calm within sight (still, or slow and crouched)
+                    // slowly earns up to 60 % of the trust taming needs; feeding gives the rest.
+                    if (r.tameTrust>0 && threat>0 && g.act!=Act::flee && pd<alert*1.5f && (pv<.3f || (player_.crouch && pv<1.f)))
+                        g.trust=std::max(g.trust,std::min(g.trust+float(r.tameTrust)/90.f*dt,float(r.tameTrust)*.6f));
+                    if (g.act==Act::flee) {
+                        g.panic-=dt;
+                        if (threat>0 && pd<fid*1.3f) { g.tx=player_.x; g.tz=player_.z; g.panic=std::max(g.panic,1.f); }
+                        float fx=g.x-g.tx, fz=g.z-g.tz;
+                        const float fl=std::hypot(fx,fz)+1e-3f;
+                        wantX=fx/fl; wantZ=fz/fl;
+                        // Small (young, light) members run a little slower: they are the ones caught.
+                        want=(g.stamina>0 ? sprint : cruise*1.3f)*std::clamp(.7f+.3f*g.scale,.8f,1.05f);
+                        g.stamina=std::max(0.f,g.stamina-dt/std::max(float(b.enduranceMs)*.001f,1.f));
+                        if (g.panic<=0) g.act=Act::alert, g.timer=3.f;
+                    } else {
+                        g.stamina=std::min(1.f,g.stamina+dt/std::max(float(b.restMs)*.001f,1.f));
+                        if (g.act==Act::alert) {
+                            // Stops and watches: faces the player, drifts back to calm.
+                            g.timer-=dt;
+                            g.heading=turnTo(g.heading,std::atan2(-pdz,-pdx),3.f*dt);
+                            want=0;
+                            if (g.timer<=0 && pd>alert) g.act=Act::calm;
+                            if (g.timer<=0 && trustK>.5f) g.act=Act::curious;
+                        } else if (g.act==Act::curious) {
+                            // A trusting animal walks up to a still player and waits near.
+                            if (pv<.5f && pd>2.f) { wantX=-pdx/pd; wantZ=-pdz/pd; want=cruise*.6f; }
+                            if (trustK<.4f || pd>float(r.alertMm)*.002f+5) g.act=Act::calm;
+                        } else if (trustK>.5f && threat>0 && pv<.3f && pd<float(r.alertMm)*.001f) {
+                            g.act=Act::curious;
+                        } else {
+                            // Calm: follow the path with the herd, keep spacing.
+                            float tx=ax+(g.x-cx)*.0f, tz=az+(g.z-cz)*.0f;
+                            float ox,oz; slot(h,m,ox,oz);
+                            tx+=ox; tz+=oz;
+                            const float dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
+                            // A calm animal does not walk into its own flight distance: it waits.
+                            const bool blocked=threat>0 && std::hypot(tx-player_.x,tz-player_.z)<fid*1.6f && pd<fid*2.5f;
+                            if (d>.3f && !blocked) { wantX=dx/d; wantZ=dz/d; want=std::min(cruise*std::clamp(d/3.f,.3f,1.6f),sprint); }
+                        }
+                    }
+                }
+                // Separation inside the herd.
+                for (int o:h.agents) {
+                    if (o<0 || o==ai) continue;
+                    const auto& q=agents_[o];
+                    if (q.act==Act::dead) continue;
+                    const float dx=g.x-q.x, dz=g.z-q.z, d2=dx*dx+dz*dz;
+                    if (d2<spacing*spacing && d2>1e-6f) {
+                        const float d=std::sqrt(d2), k=(spacing-d)/spacing;
+                        wantX+=dx/d*k*1.5f; wantZ+=dz/d*k*1.5f;
+                        want=std::max(want,cruise*.5f*k);
+                    }
+                }
+                move(g,s,h.altitude,wantX,wantZ,want,dt);
+            }
+        }
+        companionsStep(dt);
+    }
+
+    void predatorStep(Agent& g,Herd& h,const Species& s,float cx,float cz,float ax,float az,float cruise,float sprint,
+                      float pd,float threat,float& wantX,float& wantZ,float& want,float dt) {
+        const auto& r=s.reaction;
+        const auto& b=s.behave;
+        const float pdx=g.x-player_.x, pdz=g.z-player_.z;
+        int pack=0;
+        for (int o:h.agents) pack+=o>=0 && agents_[o].act!=Act::dead;
+        // Gives way to a player who comes too close, unless already attacking or tame enough.
+        const float trustK=r.tameTrust>0 ? std::clamp(g.trust/float(r.tameTrust),0.f,1.f) : 0.f;
+        const bool playerTarget=threat>0 && r.attackMm>0 && player_.health>0 &&
+            float(s.massMg)*float(pack)*4.f>=75e6f && trustK<.3f;
+        if (g.act!=Act::attack && g.act!=Act::stalk && threat>0 && pd<float(r.flightMm)*.001f*threat*(1-.9f*trustK) && !playerTarget) {
+            g.act=Act::flee; g.panic=float(r.fleeMs)*.001f; g.tx=player_.x; g.tz=player_.z;
+        }
+        if (g.act==Act::flee) {
+            g.panic-=dt;
+            const float fx=g.x-g.tx, fz=g.z-g.tz, fl=std::hypot(fx,fz)+1e-3f;
+            wantX=fx/fl; wantZ=fz/fl; want=sprint;
+            if (g.panic<=0) g.act=Act::calm;
+            return;
+        }
+        // Stalk the player: approach at a walk, then charge from attack range.
+        if (playerTarget && (g.act==Act::stalk || g.act==Act::attack || pd<float(r.stalkMm)*.001f)) {
+            if (g.act!=Act::stalk && g.act!=Act::attack) { g.act=Act::stalk; g.stamina=1; }
+            const float dx=-pdx/(pd+1e-3f), dz=-pdz/(pd+1e-3f);
+            wantX=dx; wantZ=dz;
+            if (g.act==Act::stalk) {
+                want=cruise*.8f;
+                if (pd<float(r.attackMm)*.001f*1.5f) g.act=Act::attack;
+                if (pd>float(r.stalkMm)*.001f*1.5f) g.act=Act::calm;
+            } else {
+                want=g.stamina>0 ? sprint : cruise;
+                g.stamina=std::max(0.f,g.stamina-dt/std::max(float(b.enduranceMs)*.001f,1.f));
+                if (pd<std::max(float(s.lengthMm)*.001f,.6f)+.5f && g.cooldown<=0) {
+                    player_.health=std::max(0.f,player_.health-float(r.biteDamage));
+                    g.cooldown=1.5f;
+                    ++stats_.bites;
+                    events_.push_back({EventKind::bitten,g.id,g.species,g.x,g.z});
+                }
+                if (g.stamina<=0 && pd>float(r.attackMm)*.001f*2) g.act=Act::calm;
+            }
+            return;
+        }
+        if (g.act==Act::stalk || g.act==Act::attack) g.act=Act::calm;
+        // Hunt prey: the nearest hot non-predator agent within sense, chased while stamina lasts.
+        if (g.target>=0) {
+            const auto& q=agents_[g.target];
+            if (!q.live || q.act==Act::dead || q.herd<0) { g.target=-1; g.hunting=false; }
+        }
+        // Hungry: pick the nearest hot grazer, walk up to it, then rush it from sensing range.
+        if (g.target<0 && g.cooldown<=0 && g.stamina>.8f) {
+            float best=150.f;
+            for (int i=0;i<int(agents_.size());++i) {
+                const auto& q=agents_[i];
+                if (!q.live || q.act==Act::dead || q.herd<0 || sp_[q.species].niche!=Niche::grazer) continue;
+                const float d=std::hypot(q.x-g.x,q.z-g.z);
+                if (d<best) { best=d; g.target=i; }
+            }
+            g.hunting=false;
+        }
+        if (g.target>=0) {
+            auto& q=agents_[g.target];
+            const float dx=q.x-g.x, dz=q.z-g.z, d=std::hypot(dx,dz)+1e-3f;
+            wantX=dx/d; wantZ=dz/d;
+            if (!g.hunting && d<float(b.senseMm)*.001f*.6f) g.hunting=true;
+            g.act=Act::calm;
+            if (!g.hunting) { want=cruise*.7f; return; }
+            // The rush: a burst faster than the sustained sprint while fresh.
+            want=sprint*(g.stamina>.5f ? 1.2f : 1.f);
+            g.stamina=std::max(0.f,g.stamina-dt/std::max(float(b.enduranceMs)*.001f,1.f));
+            if (d<std::max(float(s.lengthMm)*.001f,.5f)) {
+                q.tx=g.x; q.tz=g.z;
+                kill(g.target,true);
+                ++stats_.preyed;
+                g.target=-1; g.hunting=false; g.cooldown=30.f;
+            } else if (g.stamina<=0) { g.target=-1; g.hunting=false; g.cooldown=10.f; }
+            return;
+        }
+        g.stamina=std::min(1.f,g.stamina+dt/std::max(float(b.restMs)*.001f,1.f));
+        float ox,oz; slot(h,g.member,ox,oz);
+        const float tx=ax+ox, tz=az+oz, dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
+        (void)cx; (void)cz;
+        if (d>.3f) { wantX=dx/d; wantZ=dz/d; want=std::min(cruise*std::clamp(d/3.f,.3f,1.6f),sprint); }
+    }
+
+    void companionsStep(float dt) {
+        for (int a:companions_) {
+            auto& g=agents_[a];
+            const auto& s=sp_[g.species];
+            const float cruise=std::max(float(s.behave.cruiseMmS)*.001f,.05f);
+            const float sprint=std::max(float(s.behave.sprintMmS)*.001f,cruise*1.5f);
+            float tx=player_.x, tz=player_.z, keep=2.f+float(s.lengthMm)*.002f;
+            if (g.order==Order::stay) { tx=g.stayX; tz=g.stayZ; keep=.3f; }
+            float wantX=0, wantZ=0, want=0;
+            if (g.order==Order::guard) {
+                // Guard: run at the nearest hot predator near the player; it gives way.
+                for (auto& q:agents_) {
+                    if (!q.live || q.act==Act::dead || q.herd<0 || sp_[q.species].niche!=Niche::predator) continue;
+                    if (std::hypot(q.x-player_.x,q.z-player_.z)<15.f) {
+                        tx=q.x; tz=q.z; keep=.5f;
+                        if (std::hypot(q.x-g.x,q.z-g.z)<3.f) { q.act=Act::flee; q.panic=5; q.tx=g.x; q.tz=g.z; }
+                        break;
+                    }
+                }
+            }
+            const float dx=tx-g.x, dz=tz-g.z, d=std::hypot(dx,dz);
+            if (d>keep) { wantX=dx/d; wantZ=dz/d; want=std::min(sprint,cruise*std::clamp((d-keep)/2.f,.3f,2.5f)); }
+            float alt=0;
+            if (s.niche==Niche::flyer) alt=std::max(float(s.behave.heightMm)*.001f,2.f);
+            move(g,s,alt,wantX,wantZ,want,dt);
+        }
+    }
+
+    static float turnTo(float from,float to,float maxStep) {
+        const float d=detail::wrap(to-from);
+        return from+std::clamp(d,-maxStep,maxStep);
+    }
+
+    void move(Agent& g,const Species& s,float altitude,float wx,float wz,float want,float dt) {
+        const float wl=std::hypot(wx,wz);
+        const float turn=std::max(float(s.behave.turnMilliRadS)*.001f,1.f)*(g.act==Act::flee ? 2.f : 1.f);
+        if (wl>1e-3f && want>0) g.heading=turnTo(g.heading,std::atan2(wz,wx),turn*dt);
+        // Accelerate toward the wanted speed in about half a second.
+        g.speed+=(want-g.speed)*std::min(1.f,dt*2.5f);
+        float nx=g.x+std::cos(g.heading)*g.speed*dt, nz=g.z+std::sin(g.heading)*g.speed*dt;
+        // Keep to the habitat: walkers stop at the shore, swimmers at the shallows.
+        if (!habitat(s.niche,nx,nz) && s.niche!=Niche::flyer) { g.heading=detail::wrap(g.heading+2.4f); g.speed*=.3f; nx=g.x; nz=g.z; }
+        if (cfg_.worldM>0) { nx=std::clamp(nx,-cfg_.worldM,cfg_.worldM); nz=std::clamp(nz,-cfg_.worldM,cfg_.worldM); }
+        g.x=nx; g.z=nz;
+        float alt=altitude;
+        if (s.niche==Niche::flyer && g.act==Act::flee) alt*=2.f;
+        g.y=placeY(g.species,g.x,g.z,alt);
+        const float stride=std::max(float(s.lengthMm)*.0012f,.05f);
+        g.phase=std::fmod(g.phase+g.speed*dt/stride,1.f);
+    }
+
+    Instance instance(const Agent& g) const {
+        Instance in;
+        in.id=g.id; in.species=std::uint16_t(g.species); in.line=std::uint16_t(g.line);
+        in.x=g.x; in.y=g.y; in.z=g.z; in.yaw=g.heading; in.scale=g.scale;
+        in.speed=g.speed; in.phase=g.phase; in.act=g.act;
+        return in;
+    }
+
+    static bool inFrustum(const float* m,float x,float y,float z,float r) {
+        const float cx=m[0]*x+m[4]*y+m[8]*z+m[12];
+        const float cy=m[1]*x+m[5]*y+m[9]*z+m[13];
+        const float cw=m[3]*x+m[7]*y+m[11]*z+m[15];
+        const float pad=r*2.f;
+        return cw>-pad && std::fabs(cx)<=cw+pad && std::fabs(cy)<=cw+pad;
+    }
+
+    void count() {
+        stats_.regions=I(regions_.size());
+        I herds=0, hot=0, agents=0, animals=0;
+        for (const auto& h:herds_) {
+            if (!h.loaded) continue;
+            ++herds;
+            if (h.tier==Tier::hot) {
+                ++hot;
+                for (int a:h.agents) if (a>=0 && agents_[a].act!=Act::dead) { ++agents; ++animals; }
+            } else for (int m=0;m<h.size;++m) animals+=!h.gone(m,time(),cfg_.regrowS);
+        }
+        agents+=I(companions_.size());
+        animals+=I(companions_.size());
+        stats_.herds=herds; stats_.hotHerds=hot; stats_.agents=agents; stats_.animals=animals;
+    }
+
+    Config cfg_;
+    std::vector<Species> sp_;
+    Ground ground_;
+    std::uint64_t seed_=1;
+    I tick_=0;
+    Player player_;
+    std::vector<Command> commands_;
+    std::vector<Event> events_;
+    std::unordered_map<std::uint64_t,Region> regions_;
+    std::unordered_map<std::uint64_t,Ledger> ledger_;
+    std::vector<Herd> herds_;
+    std::vector<int> freeHerds_;
+    std::vector<Agent> agents_;
+    std::vector<int> freeAgents_;
+    std::vector<int> companions_;
+    Stats stats_;
+};
+
+} // namespace aiverse::genesis::living

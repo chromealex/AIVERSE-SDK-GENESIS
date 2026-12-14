@@ -6,6 +6,7 @@
 #include "Design.h"
 #include "Gait.h"
 #include "BodyPlan.h"
+#include "Evolution.h"
 #include "PlantPlan.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
@@ -436,17 +437,46 @@ bodyplan::Environment environment(const Request& r) {
     return e;
 }
 
-// One niche plan with its morphospace/1 vector (genes at the plan).
-Value planValue(const bodyplan::Plan& p) {
+// The planet's animals: each niche's plan grown on the body of its dominant
+// evolved line (Evolution.h), or with evolve off the cheapest-plan reference.
+struct Animals {
+    std::vector<bodyplan::Plan> plans;
+    evolution::History history;
+    bool evolved=true;
+};
+Animals evolveAnimals(const bodyplan::Environment& e,std::uint64_t seed,int epochs=1024,bool evolve=true) {
+    Animals a;
+    a.evolved=evolve;
+    if (!evolve) { a.plans=bodyplan::fauna(e); return a; }
+    a.history=evolution::run(e,{seed,epochs});
+    a.plans=evolution::fauna(e,a.history);
+    return a;
+}
+
+// One niche plan with its morphospace/1 vector (genes at the plan) and, when
+// it evolved, the line that carries it and that line's ancestors.
+Value planValue(const bodyplan::Plan& p,const Animals* a=nullptr) {
     auto v=plugins::json::parseOr(bodyplan::json(p));
     v.set("vector",plugins::json::parseOr(bodyplan::vector(p)));
+    if (a) {
+        const int id=a->evolved ? a->history.species[std::size_t(p.niche)] : -1;
+        v.set("origin",Value::string(!a->evolved ? "cheapest" : id>=0 ? "evolved" : "unoccupied"));
+        if (id>=0) {
+            auto chain=Value::array();
+            for (int k:evolution::ancestry(a->history,id)) chain.push(Value::number(k));
+            v.set("line",Value::number(id)).set("ancestry",std::move(chain));
+        }
+    }
     return v;
 }
 
-Value bodyPlans(const std::vector<bodyplan::Plan>& plans) {
-    auto a=Value::array();
-    for (const auto& p : plans) a.push(planValue(p));
-    return a;
+Value bodyPlans(const Animals& a) {
+    auto out=Value::array();
+    for (const auto& p : a.plans) out.push(planValue(p,&a));
+    return out;
+}
+Value evolutionValue(const Animals& a) {
+    return plugins::json::parseOr(a.evolved ? evolution::json(a.history) : std::string("{}"));
 }
 
 // One vegetation layer's plan with its morphospace/1 plant vector.
@@ -477,12 +507,44 @@ Value plantplanReply(const Request& r) {
     return result;
 }
 
-Value bodyplanReply(const Request& r) {
+struct EvolutionArgs { std::uint64_t seed=0; int epochs=1024; bool evolve=true; };
+
+// Splits the evolution keys (seed, epochs, evolve) off a `bodyplan` request.
+std::string evolutionArgs(const std::string& args,EvolutionArgs& out) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (key=="evolve") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected evolve true or false");
+            out.evolve=v.b;
+        } else if (key=="seed" || key=="epochs") {
+            long long n=-1;
+            auto end=v.s.data()+v.s.size();
+            auto parsed=std::from_chars(v.s.data(),end,n);
+            if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end)
+                throw std::invalid_argument("Expected integer "+key);
+            if (key=="seed") {
+                if (n<0 || n>4294967295LL) throw std::invalid_argument("Expected seed 0..4294967295");
+                out.seed=std::uint64_t(n);
+            } else {
+                if (n<16 || n>16384) throw std::invalid_argument("Expected epochs 16..16384");
+                out.epochs=int(n);
+            }
+        } else rest.set(key,v);
+    }
+    return plugins::json::dump(rest);
+}
+
+Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
-    const auto plans=bodyplan::fauna(environment(r));
+    const auto a=evolveAnimals(environment(r),x.seed,x.epochs,x.evolve);
     auto result=Value::object();
-    result.set("schema",Value::number(1)).set("experiment",Value::string("bodyplan"))
-          .set("preset",Value::string(r.preset)).set("plans",bodyPlans(plans));
+    result.set("schema",Value::number(2)).set("experiment",Value::string("bodyplan"))
+          .set("preset",Value::string(r.preset)).set("plans",bodyPlans(a));
+    if (a.evolved) result.set("evolution",evolutionValue(a));
     return result;
 }
 
@@ -541,8 +603,10 @@ Value worldReply(Request r,const design::Brief& b) {
         community.set(key,system[key]);
     const bool predators=system["predatorsMilli"].i64()>0;
     const auto look=styleLook(b.style);
-    // The planet's own body plans (BodyPlan.h); the recipes stay the deer baker's.
-    const auto plans=bodyplan::fauna(environment(r));
+    // The planet's own body plans, evolved under its seed (Evolution.h); the
+    // recipes stay the deer baker's.
+    const auto fauna=evolveAnimals(environment(r),b.seed);
+    const auto& plans=fauna.plans;
     auto vegetation=plantplan::flora(environment(r));
     // The plans say what could grow; the simulated biosphere says whether anything does.
     if (!plants) for (auto& p : vegetation) { p.viable=false; p.coverPermille=0; }
@@ -655,7 +719,7 @@ Value worldReply(Request r,const design::Brief& b) {
                 l.set("tintRgb",std::move(rgb)).set("tintPermille",Value::number(look.permille));
                 c.set("look",std::move(l));
             }
-            if (!tree) c.set("form",planValue(planOf(w.role)));
+            if (!tree) c.set("form",planValue(planOf(w.role),&fauna));
             else if (plantForm) c.set("form",plantValue(*plantForm));
             c.set("adjusted",std::move(adjusted)).set("recipe",source);
             creatures.push(std::move(c));
@@ -675,14 +739,15 @@ Value worldReply(Request r,const design::Brief& b) {
          .set("style",Value::string(b.style)).set("budget",std::move(budget))
          .set("requests",std::move(requests)).set("warnings",std::move(warnings));
     auto result=Value::object();
-    result.set("schema",Value::number(29)).set("experiment",Value::string("world"))
+    result.set("schema",Value::number(30)).set("experiment",Value::string("world"))
           .set("preset",Value::string(r.preset))
           .set("requestedGeneration",Value::number(requested))
           .set("status",Value::string(animals ? "living" : plants ? "plants-only" : "barren"))
           .set("planet",std::move(planet)).set("community",std::move(community))
           .set("design",std::move(brief))
           .set("creatures",std::move(creatures))
-          .set("bodyPlans",bodyPlans(plans))
+          .set("bodyPlans",bodyPlans(fauna))
+          .set("evolution",evolutionValue(fauna))
           .set("plantPlans",plantPlans(vegetation));
     return result;
 }
@@ -700,7 +765,11 @@ class GenesisPlugin final : public plugins::NativePlugin {
             if (method=="morphospace") return reply.ok(morphospace::reply(args));
             if (method=="ecosystem") return reply.ok(ecosystem::bridge::reply(args));
             // Wide planet ranges like `physiology`: body plans have no simulation limits.
-            if (method=="bodyplan") return reply.ok(plugins::json::dump(bodyplanReply(read(args,true,true,true))));
+            if (method=="bodyplan") {
+                EvolutionArgs x;
+                const auto rest=evolutionArgs(args,x);
+                return reply.ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
+            }
             if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);

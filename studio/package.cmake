@@ -1,7 +1,8 @@
 # Stages an installable GENESIS Studio plugin for one host target:
 #   cmake -DMANIFEST=studio/plugin.json -DMODULE=<built module> -DTARGET=linux-x86_64 -DOUT=<dir> -P studio/package.cmake
 # Writes <OUT>/genesis/plugin.json (only TARGET in entry.native, the real
-# SHA-256 in files) and the module next to it. Copy <OUT>/genesis to the
+# SHA-256 in files), the module and the panel UI files (entry.ui, entry.style,
+# taken from studio/panel/ next to the manifest) next to it. Copy <OUT>/genesis to the
 # Studio plugin folder or zip it for the AIVERSE-PACKAGES catalog.
 foreach(var MANIFEST MODULE TARGET OUT)
   if(NOT DEFINED ${var})
@@ -16,6 +17,16 @@ endif()
 file(SHA256 "${MODULE}" digest)
 string(JSON native SET "{}" "${TARGET}" "\"${file}\"")
 string(JSON files SET "{}" "${file}" "\"${digest}\"")
+get_filename_component(studio_dir "${MANIFEST}" DIRECTORY)
+set(ui_files)
+foreach(entry ui style)
+  string(JSON name ERROR_VARIABLE none GET "${manifest}" entry ${entry})
+  if(NOT none)
+    file(SHA256 "${studio_dir}/panel/${name}" ui_digest)
+    string(JSON files SET "${files}" "${name}" "\"${ui_digest}\"")
+    list(APPEND ui_files "${name}")
+  endif()
+endforeach()
 string(JSON manifest SET "${manifest}" entry native "${native}")
 string(JSON manifest SET "${manifest}" files "${files}")
 set(dir "${OUT}/genesis")
@@ -23,4 +34,7 @@ file(REMOVE_RECURSE "${dir}")
 file(MAKE_DIRECTORY "${dir}")
 file(WRITE "${dir}/plugin.json" "${manifest}\n")
 file(COPY_FILE "${MODULE}" "${dir}/${file}")
+foreach(name IN LISTS ui_files)
+  file(COPY_FILE "${studio_dir}/panel/${name}" "${dir}/${name}")
+endforeach()
 message(STATUS "GENESIS Studio plugin for ${TARGET}: ${dir}")
