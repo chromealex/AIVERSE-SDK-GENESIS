@@ -4,6 +4,7 @@
 // deterministic; it never changes the simulation models, only the request
 // (seeded planet variation, generation cap) and the art traits handed to the
 // offline bakers. Recipes stay byte-identical to `biosphere` and `fauna`.
+#include "Evolution.h"
 #include "engine/platform/PluginJson.h"
 #include <algorithm>
 #include <cstdint>
@@ -34,7 +35,12 @@ struct Brief {
     bool listed=false;  // `creatures` given explicitly
     std::vector<Want> wants;
     std::set<std::string> pinned;  // planet keys named in the request
+    // History controls (Studio timeline): evolution samples, rewind point, interventions.
+    int timeline=0, atEpoch=-1;
+    std::vector<evolution::Intervention> interventions;
 };
+
+
 
 constexpr int maxEntries=8, maxPerEntry=6, maxCreatures=12, maxRequestBytes=4096;
 // Cost model for the time budget, measured on a 4-core cloud x86 build and
@@ -69,6 +75,51 @@ inline int integer(const Value& v,const char* key,long long lo,long long hi) {
     return int(n);
 }
 
+constexpr int evolutionEpochs=1024, maxInterventions=32;
+
+// {"epoch":300,"act":"pin|mutate|move","niche":"grazer","to":"crawler","change":"legs+","cover":"scales"}
+inline evolution::Intervention intervention(const Value& e) {
+    using namespace evolution;
+    if (!e.isObject()) throw std::invalid_argument("Expected intervention objects");
+    Intervention x;
+    bool act=false, niche=false, to=false, change=false, cover=false;
+    for (const auto& [k,v] : e.obj) {
+        if (e.find(k)!=&v) throw std::invalid_argument("Duplicate intervention parameter");
+        const auto s=v.str();
+        if (k=="epoch") x.epoch=integer(v,"epoch",1,evolutionEpochs);
+        else if (k=="act") {
+            act=true;
+            if (v.type!=Value::Type::String || (s!="pin" && s!="mutate" && s!="move"))
+                throw std::invalid_argument("Expected act pin, mutate or move");
+            x.act=s=="pin" ? Act::pin : s=="mutate" ? Act::mutate : Act::move;
+        } else if (k=="niche" || k=="to") {
+            if (v.type!=Value::Type::String) throw std::invalid_argument("Expected "+k+" niche name");
+            (k=="niche" ? x.niche : x.to)=bodyplan::niche(s);
+            (k=="niche" ? niche : to)=true;
+        } else if (k=="change") {
+            change=true;
+            int i=0;
+            for (;i<6 && s!=changes[i];++i) {}
+            if (v.type!=Value::Type::String || i==6)
+                throw std::invalid_argument("Expected change legs+, legs-, wings, thermo, skeleton or cover");
+            x.change=Change(i);
+        } else if (k=="cover") {
+            cover=true;
+            int i=0;
+            for (;i<7 && s!=bodyplan::name(bodyplan::Cover(i));++i) {}
+            if (v.type!=Value::Type::String || i==7)
+                throw std::invalid_argument("Expected cover fur, feathers, scales, skin, chitin, shell or plates");
+            x.cover=bodyplan::Cover(i);
+        } else throw std::invalid_argument("Unknown intervention parameter "+k);
+    }
+    if (!act || !niche) throw std::invalid_argument("Each intervention needs act and niche");
+    if ((x.act==Act::move)!=to) throw std::invalid_argument("move needs to; only move takes it");
+    if ((x.act==Act::mutate)!=change) throw std::invalid_argument("mutate needs change; only mutate takes it");
+    if (cover!=(change && x.change==Change::cover)) throw std::invalid_argument("cover goes with change cover");
+    if (x.act==Act::move && x.to==x.niche) throw std::invalid_argument("move needs another niche");
+    return x;
+}
+
 struct Split { Brief brief; std::string planet; };
 
 // Separate designer keys from planet keys; the planet part goes to read().
@@ -92,6 +143,13 @@ inline Split split(const std::string& args) {
                 (b.style!="natural" && b.style!="cute" && b.style!="majestic" && b.style!="alien"))
                 throw std::invalid_argument("Expected style natural, cute, majestic or alien");
         } else if (key=="budgetMs") b.budgetMs=integer(v,"budgetMs",10,600000);
+        else if (key=="timeline") b.timeline=integer(v,"timeline",0,256);
+        else if (key=="atEpoch") b.atEpoch=integer(v,"atEpoch",0,evolutionEpochs);
+        else if (key=="interventions") {
+            if (!v.isArray() || v.arr.size()>std::size_t(maxInterventions))
+                throw std::invalid_argument("Expected up to 32 interventions");
+            for (const auto& e : v.arr) b.interventions.push_back(intervention(e));
+        }
         else if (key=="creatures") {
             if (!v.isArray() || v.arr.empty() || v.arr.size()>std::size_t(maxEntries))
                 throw std::invalid_argument("Expected 1 to 8 creature requests");
