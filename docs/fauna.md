@@ -15,6 +15,8 @@
 | [Синхронное вращение](fauna/locked.json) | 139 | 1 | 531 | 313 | 1,036 | [ZIP](https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/codex/genesis-samples/fauna/locked.zip) |
 | [Другая атмосфера](fauna/alteredAir.json) | 192 | 331 | 999 | 893 | 2,045 | [ZIP](https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/codex/genesis-samples/fauna/alteredAir.zip) |
 
+Строка «Синхронное вращение» и её снимок сделаны до модели обитаемого кольца, когда участок стоял у терминатора при 1 °C ([habitat.md](habitat.md)). Сейчас `locked` даёт 192 поколения, 582 особи, ногу 729 мм и шею 471 мм.
+
 **В нижнем ряду по центру изображена последняя особь.** На шаге 140 популяция исчезает. Метод `fauna` версии 5 возвращает `status=last-survivor`, `generation=139` и `extinctAt=140`. История продолжается до запрошенного поколения 192. Экспорт такого образца требует явного флага.
 
 ## Как повторить
