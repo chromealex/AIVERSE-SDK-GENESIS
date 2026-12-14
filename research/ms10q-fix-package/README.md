@@ -28,3 +28,15 @@ directory or a compatible build for this checkout, never another worktree's cach
 The quick pass defaults to three independent workers. Use --jobs 1 for
 a sequential comparison. Both paths preserve the reference order and
 write only aggregate counts. No effect on CTest or the acceptance rules.
+
+After verify.sh, run sh research/ms10q-fix-package/architecture.sh.
+It checks exact packaged sources, recounts the smooth-angle violations by
+part boundaries, replays all emitted outputs using the same interpreter
+directly and via CMake and compares bytes by hash across architectures.
+Each host also compares both numeric modes by direct byte equality.
+Exit 1 reports architecture drift, 2 means no second host or no emitted
+outputs. No architecture drift is ignored to qualify a rejected shape.
+The regression on 48def5c1 uses seed 42 and 43 and is in
+48def5c1/platform.json. A later refusal before export leaves this issue
+unresolved. Reproducible evidence requires both architectures and the
+same interpreter build. Inspect only numerical receipts. No H1.
