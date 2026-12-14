@@ -645,6 +645,8 @@
       "docs/morphospace-q1.md",
       "docs/morphospace.md",
       "docs/morphospace-contract.md",
+      "research/ms10q-repair-c17/PROTOCOL.md",
+      "research/ms10q-events-package/HANDOFF.md",
       "research/ms10q-package/PROTOCOL.md",
       "research/ms10q-package/owners.json",
       "research/ms10q-package/verify.sh"

@@ -1,5 +1,7 @@
 # GENESIS development plan
 
+R1 · Stage 1. Test owner repairs separately and together on the frozen Q1/E1 protocol before any review.
+
 ## 1. Morphospace 1.0 · active
 
 Build a shared, versioned trait vector → body plan → surface and skeleton → GLB pipeline.
