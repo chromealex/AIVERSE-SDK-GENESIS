@@ -32,6 +32,11 @@
 //      GENESIS_WILD_GPU=1 adds the GPU frame time, the costliest GPU passes (union of each label's pass
 //      intervals) and the CPU render sections to the statistics (Metal pass timeline; other backends
 //      print what they support),
+//      GENESIS_WILD_GRASS=0, GENESIS_WILD_TREES=0, GENESIS_WILD_GROUND=0 leave the grass, the forest or the
+//      ground out, GENESIS_WILD_GRASS_BLADES=N blades per 5 m patch (3072), GENESIS_WILD_GRASS_RING=N patch
+//      rings around the camera (5), GENESIS_WILD_GRASS_INNER / _MIDDLE rings at full / half density (1 / 3, a
+//      quarter beyond), GENESIS_WILD_TREE_HIGH_M / _MEDIUM_M / _LOW_M forest detail ranges (25 / 60 / 120 m)
+//      (GPU A/B measurements),
 //      GENESIS_WILD_AO=0/1 PRISMA ambient occlusion (default on from the high profile), GENESIS_WILD_BLOOM=0
 //      bloom off, AIVERSE_POSTFX=off|low|medium|high PRISMA tier (default Medium, High on ultra),
 //      GENESIS_WILD_QUIT_AFTER=N quits after N drawn frames (benchmarks; on a Mac with AIVERSE_BENCH_UNCAPPED=1
