@@ -178,3 +178,9 @@ C6 sections and C7 junctions are internal C23 dependencies. C10 uses
 tests/morphospace_materials.py. generate and export call the same Q1 path
 and return only bytes. generate_q1 also returns a detached sidecar.
 A missing stitch dependency fails closed for multi-part plans.
+
+## E1 · stage 1 only
+
+See research/ms10q-events-package/INTERFACES.md for the ms10q-events/2
+request nested in the unchanged ECS snapshot protocol. Only explicitly
+versioned intermediate plans can change. Q1 gates remain mandatory.
