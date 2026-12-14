@@ -221,6 +221,35 @@ void hunting(const Spec& s,const std::vector<eco::Genome>& L) {
     const auto regrown=w.stats().animals;
     std::printf("  hunting: %lld animals, %lld after the kill and a trip away, %lld after regrowth\n",(long long)before,(long long)missing,(long long)regrown);
     CHECK(missing==before-1 && regrown==before);
+    // The kill is recorded against the herd's gene line; the species is warier now.
+    CHECK(w.harvest(0).total==1 && husbandry::wariness(w.harvest(0))>1000);
+}
+
+// Two kept animals of opposite sex brought into the world raise a young one on command.
+void breeding(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    World w(cfg,noPredators(wildSpecies(s,L)),wildGround(s),17);
+    w.setPlayer(landing(w));
+    steps(w,60);
+    auto m=husbandry::founder(0,L[0],1001,true), f=husbandry::founder(0,L[0],1002,true);
+    m.female=false; f.female=true;
+    const auto p=w.player();
+    w.adopt(m,p.x+1,p.z);
+    w.adopt(f,p.x-1,p.z);
+    CHECK(w.companions().size()==2 && w.stock().animals().size()==2);
+    w.command({living::CommandKind::breed});
+    w.step();
+    int born=0;
+    for (auto& e:w.takeEvents()) born+=e.kind==living::EventKind::born;
+    CHECK(born==1 && w.companions().size()==3 && w.stock().animals().size()==3);
+    const auto& child=w.stock().animals().back();
+    CHECK(child.mother==1002 && child.father==1001 && child.generation==1);
+    // Parents rest before the next litter.
+    w.command({living::CommandKind::breed});
+    w.step();
+    CHECK(w.companions().size()==3);
+    std::printf("  breeding: young %llx, size gene %d (parents %d, %d), temper %d\n",(unsigned long long)child.id,
+                child.genes[eco::size],m.genes[eco::size],f.genes[eco::size],child.temper);
 }
 
 void predators(const Spec& s,const std::vector<eco::Genome>& L) {
@@ -327,6 +356,7 @@ int main(int argc,char** argv) {
         CHECK(walked>0 && crept>0 && crept<walked);
         taming(earth,L);
         hunting(earth,L);
+        breeding(earth,L);
         predators(earth,L);
         lod(earth,L);
         I n=0; double c=0;
