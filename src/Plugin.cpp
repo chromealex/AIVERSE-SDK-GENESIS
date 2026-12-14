@@ -404,6 +404,57 @@ Value faunaReply(const Request& r) {
     return result;
 }
 
+// One planet request, one ready set of creatures. Producers come from the
+// tree biosphere and grazers from the shared-ancestor fauna experiment; both
+// recipes are embedded unchanged, so the existing offline bakers accept them.
+Value worldReply(const Request& r) {
+    if (r.lineage!=Lineage::Tree || r.planet.diet!=Diet::Automatic)
+        throw std::invalid_argument("World selects its own lineages and diets");
+    auto flora=biosphereReply(r);
+    auto grazer=faunaReply(r);
+    const auto& system=flora["biosphere"];
+    const bool plants=system["alive"].i64()>0;
+    const bool animals=grazer["status"].str()=="living";
+    auto planet=Value::object();
+    planet.set("gravityMilliG",Value::number(r.planet.gravityMilliG))
+          .set("temperatureC",Value::number(r.planet.temperatureC))
+          .set("oxygenPermille",Value::number(r.planet.oxygenPermille))
+          .set("pressurePa",Value::number(r.planet.pressurePa))
+          .set("lightPermille",Value::number(r.planet.lightPermille))
+          .set("oceanPermille",Value::number(r.climate.oceanPermille))
+          .set("rainMm",Value::number(r.climate.rainMm))
+          .set("redPermille",Value::number(r.climate.redPermille))
+          .set("radiationPermille",Value::number(r.climate.radiationPermille))
+          .set("magneticPermille",Value::number(r.climate.magneticPermille))
+          .set("locked",Value::number(r.climate.locked));
+    auto community=Value::object();
+    for (auto key : {"producersMilli","grazersMilli","predatorsMilli","recyclersMilli",
+                     "diversityMilli","alive","branches","extinct"})
+        community.set(key,system[key]);
+    auto creatures=Value::array();
+    if (plants) {
+        auto tree=Value::object();
+        tree.set("role",Value::string("producer")).set("bodyPlan",Value::string("tree"))
+            .set("method",Value::string("biosphere")).set("status",Value::string("living"))
+            .set("generation",flora["generation"]).set("recipe",std::move(flora));
+        creatures.push(std::move(tree));
+    }
+    auto deer=Value::object();
+    deer.set("role",Value::string("grazer")).set("bodyPlan",Value::string("deer"))
+        .set("method",Value::string("fauna")).set("status",grazer["status"])
+        .set("generation",grazer["generation"]).set("count",grazer["habitat"]["grazerCount"])
+        .set("recipe",std::move(grazer));
+    creatures.push(std::move(deer));
+    auto result=Value::object();
+    result.set("schema",Value::number(26)).set("experiment",Value::string("world"))
+          .set("preset",Value::string(r.preset))
+          .set("requestedGeneration",Value::number(r.generations))
+          .set("status",Value::string(animals ? "living" : plants ? "plants-only" : "barren"))
+          .set("planet",std::move(planet)).set("community",std::move(community))
+          .set("creatures",std::move(creatures));
+    return result;
+}
+
 Value cycleReply(const Request& r) {
     if (r.generations<0 || r.generations>maxGenerations || r.interval<1 || r.interval>maxGenerations)
         throw std::invalid_argument("Expected 0..512 steps and sampling interval 1..512");
@@ -472,7 +523,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="init" || method=="lifecycle") return reply.ok();
         const bool diagnostic=method=="oceanAlkalinity" || method=="seaIceBrine" || method=="coldAlkalinity" || method=="openWaterCO2" ||
                               method=="atmosphericColumn" || method=="marineAlkalinity" || method=="earthSeason";
-        if (method!="morphospace" && !diagnostic && method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses" && method!="earthOcean" && method!="earthCoupled" && method!="earthColdOcean" && method!="earthOceanBalance") return reply.fail("Unknown GENESIS method");
+        if (method!="morphospace" && !diagnostic && method!="simulate" && method!="generate" && method!="anatomy" && method!="grow" && method!="biosphere" && method!="fauna" && method!="world" && method!="origins" && method!="physiology" && method!="coevolution" && method!="intelligence" && method!="elements" && method!="chemistry" && method!="geochemistry" && method!="planetHistory" && method!="earthHistory" && method!="earthSystem" && method!="earthCirculation" && method!="earthTransitions" && method!="earthComplexity" && method!="earthCarbon" && method!="earthOrigins" && method!="earthPrebiotic" && method!="earthProcesses" && method!="earthOcean" && method!="earthCoupled" && method!="earthColdOcean" && method!="earthOceanBalance") return reply.fail("Unknown GENESIS method");
         try {
             if (method=="morphospace") return reply.ok(morphospace::reply(args));
             if (diagnostic) return reply.ok(science::reply(method,args));
@@ -494,10 +545,11 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 return reply.ok(intelligenceReply(args,method=="elements",method=="geochemistry" || method=="planetHistory",method=="planetHistory"));
             const bool cycle=method=="coevolution";
             const bool coupled=method=="physiology" || cycle;
-            const bool consumer=method=="fauna" || method=="origins" || coupled;
+            const bool consumer=method=="fauna" || method=="world" || method=="origins" || coupled;
             auto r=read(args,method=="biosphere" || consumer,consumer,coupled,cycle);
             if (cycle) return reply.ok(plugins::json::dump(cycleReply(r)));
             if (method=="origins" || coupled) return reply.ok(plugins::json::dump(originsReply(r,coupled)));
+            if (method=="world") return reply.ok(plugins::json::dump(worldReply(r)));
             if (method=="fauna") return reply.ok(plugins::json::dump(faunaReply(r)));
             if (method=="biosphere") return reply.ok(plugins::json::dump(biosphereReply(r)));
             if (method=="grow") r.planet.useEcology=true;

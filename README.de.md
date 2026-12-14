@@ -17,7 +17,7 @@ Prototyp der ersten Stufe. Die Q1-Abnahme steht aus. Siehe [Qualitätskriterien]
 
 **[Planetenkatalog und Atmosphärenschichten](docs/planets.md)** · **[Innere Organe und Energieverbrauch](docs/physiology.md)**
 
-**[Entwicklung verschiedener Körperformen](docs/origins.md)** · **[Sechs Planeten, eine Ausgangspopulation](docs/biosphere.md)** · **[Kontrollversuch mit einem gemeinsamen Vorfahren](docs/fauna.md)**
+**[Entwicklung verschiedener Körperformen](docs/origins.md)** · **[Sechs Planeten, eine Ausgangspopulation](docs/biosphere.md)** · **[Kontrollversuch mit einem gemeinsamen Vorfahren](docs/fauna.md)** · **[Ein Planet, ein fertiger Satz Lebewesen](docs/world.md)**
 
 GENESIS erzeugt texturierte GLB-Modelle und PNG-Aufnahmen. Origins simuliert, wie sich Symmetrie, Ernährung und Anzahl der Gliedmaßen unter verschiedenen Umweltbedingungen ändern. Die Galerie zeigt außerdem Varianten vorhandener Pflanzen, Tiere und bekleideter Erwachsener.
 

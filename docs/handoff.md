@@ -783,3 +783,7 @@ R3/S1.1 · 192ee7f4, пакет 12/17, исходные 2/28, середины 0
 R4 · f258cd78, CTest 12/17, отдельная проверка 2/4. Экспортов на исходных, средних и событийных входах нет. Контроль С13 пройден. research/ms10q-r4-c17/HANDOFF.md.
 
 R4.1 · 7740d22f, 100/109 подтверждено, 9 неизвестны, 0/6 экспортов. С13 воспроизведён. Штатный CTest 12/17, целевой 2/3. Отдельная сдача research/ms10q-r41-c17/HANDOFF.md. H1 закрыт.
+
+## Schema 26 · World creature set
+
+Branch `claude/project-thread-6ldfqk` on top of `codex/genesis-sdk-integration` (`b309ee83`) adds the `world` method in `src/Plugin.cpp` and `--world` in `examples/Generate.cpp`. One planet request runs `biosphere` and `fauna` and returns `creatures` with both recipes unchanged, plus `status` (`living`, `plants-only`, `barren`), the resolved `planet` and the `community` summary. `examples/world.py` bakes the set through new `build()` helpers split out of `examples/biosphere.py` and `examples/fauna.py`; `docs/world.md` holds the six preset results. `check0` and `check1` pass with new assertions that both recipes match the standalone methods byte for byte. The grazer GLB from `world.py` matched `fauna.py` by SHA-256 on `locked`. Missing check: the tree GLB through `world.py` was not baked here because texture hosts were unreachable; it calls the same `biosphere.build`. Predators, recyclers and `origins` body plans are not in the set yet.

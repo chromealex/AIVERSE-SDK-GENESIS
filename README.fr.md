@@ -17,7 +17,7 @@ Prototype de l’étape 1. La validation Q1 reste incomplète. Voir les [critèr
 
 **[Catalogue des planètes et couches atmosphériques](docs/planets.md)** · **[Organes internes et dépenses énergétiques](docs/physiology.md)**
 
-**[Évolution des formes corporelles](docs/origins.md)** · **[Six planètes et une population initiale](docs/biosphere.md)** · **[Témoin avec un ancêtre commun](docs/fauna.md)**
+**[Évolution des formes corporelles](docs/origins.md)** · **[Six planètes et une population initiale](docs/biosphere.md)** · **[Témoin avec un ancêtre commun](docs/fauna.md)** · **[Une planète, un ensemble prêt de créatures](docs/world.md)**
 
 GENESIS produit des modèles GLB texturés et des images PNG. Origins simule les variations de symétrie, de régime alimentaire et du nombre d’appendices selon le milieu. La galerie propose aussi des variantes de plantes, d’animaux et d’adultes habillés.
 

@@ -57,6 +57,10 @@ strategies, a population history and a procedural tree. Use the `biosphere` meth
 or [the offline exporter](../examples/biosphere.py) for schema 4. The control
 examples below retain their original schemas.
 
+To get every creature for one planet in a single call, use [world](world.md).
+Schema 26 bundles the biosphere tree and the shared-ancestor grazer, each as an
+unchanged recipe for [the offline set exporter](../examples/world.py).
+
 ## Tree growth
 
 Use [grow](growth.md) to build a new tree mesh from the selected population.
