@@ -441,6 +441,8 @@ void qualities(const Spec& s,const std::vector<eco::Genome>& L) {
         CHECK(hashOf(a)==hashOf(b));
     }
     std::printf("  quality: governor level after slow frames %d, look lod0 %.0f px, drawn cap %d\n",slowLevel,low.lodPx[0],low.maxDrawn);
+}
+
 // Riding and packs: a grazer bred to the top of its size gene carries a light rider on Earth,
 // a wild-sized one refuses; loads past the limit are refused; the ridden animal moves with the player.
 void riding(const Spec& s,const std::vector<eco::Genome>& L) {
