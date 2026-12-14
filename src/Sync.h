@@ -241,6 +241,9 @@ public:
     std::int64_t tick() const { return tick_; }
     std::uint32_t self() const { return self_; }
     int delay() const { return delay_; }
+    // Our input is missing for a tick within the delay window: submit() before advance().
+    // Only after join() or resume(), when the inputs we had sent before are already used.
+    bool owes() const { return next_<tick_+delay_; }
 
     // Our input for the next free tick (now + delay); returns the message to send to all peers.
     Bytes submit(Input in) {
@@ -316,7 +319,7 @@ public:
         return w.out;
     }
     // Restore a snapshot into a world built from the same ticket and continue in lockstep from
-    // its tick. False (and nothing usable) on malformed bytes or a world that restores to a
+    // its tick (then submit() while owes()). False (and nothing usable) on malformed bytes or a world that restores to a
     // different digest.
     template<class Sim> bool join(Sim& sim,const Bytes& b) {
         detail::Reader r{b};
