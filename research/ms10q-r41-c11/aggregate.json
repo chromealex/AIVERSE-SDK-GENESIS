@@ -1,0 +1,29 @@
+{
+  "contact_refusals": 6,
+  "counts": {
+    "analytic": 16677,
+    "dyadic": 21959,
+    "exhausted": 9,
+    "field_calls": 128684,
+    "legacy": 25706,
+    "max_depth": 3,
+    "max_extra": 4096,
+    "overlap_overlap": 92,
+    "unknown_overlap": 8,
+    "unknown_unknown": 9
+  },
+  "jobs": 6,
+  "links": 109,
+  "measured_tree_cost": null,
+  "measurements": [
+    {
+      "max_python_peak_bytes": 164076,
+      "paired_ns": 2453697164
+    },
+    {
+      "max_python_peak_bytes": 164076,
+      "paired_ns": 3702853958
+    }
+  ],
+  "trees_started": 0
+}
