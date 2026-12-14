@@ -7,3 +7,4 @@ do
     PYTHONHASHSEED=$seed python3.11 -B "$d/verify.py" | cmp - "$d/results.json"
 done
 echo "C9 synthetic geometry and signed-field checks passed twice"
+python3.11 -B "$d/frozen.py" | cmp - "$d/frozen.json"
