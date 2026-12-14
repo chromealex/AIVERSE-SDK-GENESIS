@@ -66,7 +66,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h Landscape.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h Landscape.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
@@ -159,6 +159,11 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(social${mode} PRIVATE examples/scene)
   target_link_libraries(social${mode} PRIVATE genesis_package${mode})
   add_test(NAME social_${mode} COMMAND social${mode} "${CMAKE_BINARY_DIR}/social-${mode}.txt")
+  # Memory and learning of the living world (src/Memory.h): fear of the player, kill sites, trust.
+  add_executable(memory${mode} tests/Memory.cpp)
+  target_include_directories(memory${mode} PRIVATE examples/scene)
+  target_link_libraries(memory${mode} PRIVATE genesis_package${mode})
+  add_test(NAME memory_${mode} COMMAND memory${mode} "${CMAKE_BINARY_DIR}/memory-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
   # Minds late in evolution (src/Sapience.h), method `sapience`.
   add_executable(sapience${mode} tests/Sapience.cpp)
@@ -237,6 +242,9 @@ set_tests_properties(mount_parity PROPERTIES DEPENDS "mount_0;mount_1")
 add_test(NAME social_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/social-0.txt" "${CMAKE_BINARY_DIR}/social-1.txt")
 set_tests_properties(social_parity PROPERTIES DEPENDS "social_0;social_1")
+add_test(NAME memory_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/memory-0.txt" "${CMAKE_BINARY_DIR}/memory-1.txt")
+set_tests_properties(memory_parity PROPERTIES DEPENDS "memory_0;memory_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.

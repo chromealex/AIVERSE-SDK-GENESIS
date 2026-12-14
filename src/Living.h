@@ -39,6 +39,7 @@
 #include "Genome.h"
 #include "Husbandry.h"
 #include "Mount.h"
+#include "Memory.h"
 #include "Social.h"
 #include "LivingCrowd.h"
 #include <algorithm>
@@ -131,6 +132,7 @@ struct Species {
     I perKm2=0;            // animals per square kilometre of their habitat
     I groupMin=1, groupMax=1;
     social::Params social{};   // mating, care, hierarchy, territory (Social.h)
+    memory::Params memory{};   // how long it remembers the player and dangerous places (Memory.h)
     I yearDays=365;            // planet days per year: social periods are in days
     std::vector<ecosystem::Genome> lines;  // gene lines to sample members from (may be empty)
     mount::Body body{};    // what it carries and pulls (Mount.h), for companions
@@ -176,6 +178,7 @@ inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scale
         case Niche::crawler: s.groupMin=3; s.groupMax=10; break;
     }
     s.yearDays=std::max<I>(yearDays,1);
+    s.memory=memory::derive(p,b);
     s.social=social::derive(p,b,seasonPermille,s.yearDays,s.perKm2*2000/std::max<I>(s.groupMin+s.groupMax,1));
     return s;
 }
@@ -192,6 +195,7 @@ inline std::string describe(const std::vector<Species>& all) {
             (long long)r.trustPerFeed,(long long)r.stalkMm,(long long)r.attackMm,(long long)r.biteDamage,(long long)r.fleeMs);
         out+=line;
         out+="  social "+social::describe(s.social)+"\n";
+        out+="  memory "+memory::describe(s.memory)+"\n";
     }
     return out;
 }
@@ -459,6 +463,14 @@ public:
         for (const auto& g:agents_) if (g.live && g.id==id) return I(g.trust);
         return 0;
     }
+    // Fear of the player of the herd an animal belongs to (0..2, fades), and danger a species
+    // remembers at a place (sum of fading kill marks, 1 per fresh kill nearby).
+    float fear(std::uint64_t animal) const {
+        for (const auto& h:herds_) if (h.loaded && h.id*64==(animal&~std::uint64_t(63))) return fearOf(h,time());
+        return 0;
+    }
+    float danger(int species,float x,float z) const { return dangerAt(species,x,z,time()); }
+    std::size_t marks() const { std::size_t n=0; for (auto& [k,v]:marks_) n+=v.size(); return n; }
     // Mother of a hot young animal (0 when none or not hot).
     std::uint64_t mother(std::uint64_t id) const {
         for (const auto& g:agents_) {
@@ -495,11 +507,17 @@ private:
         I alarmTick=-1;                    // crowd alarm: start tick, path flee velocity, end time
         float alarmVx=0, alarmVz=0;
         double alarmUntil=-1;
+        float fear=0; double fearAt=0;     // fear of the player when last raised (fades, Memory.h)
         bool gone(int m,double now,float regrow) const { return goneAt[m]>=0 && now-goneAt[m]<regrow; }
     };
     struct Region { int cx=0, cz=0; std::vector<int> herds; };
     // Ledger of an unloaded region: what the player and predators changed.
-    struct Ledger { std::vector<std::vector<float>> goneAt; };
+    struct Memo { std::vector<float> goneAt; std::vector<std::uint16_t> trust; float fear=0; double fearAt=0; };
+    struct Ledger { std::vector<Memo> herds; };
+    // A remembered kill on the ground (Memory.h): where, how bad, when, and whether a predator
+    // (killed by the player) or prey died there.
+    struct Mark { float x=0, z=0, amount=0; double at=0; bool predator=false; };
+    static constexpr float kMarkCell=30;     // marks are kept in 30 m cells and felt to 30 m
 
     struct Agent {
         bool live=false;
@@ -639,6 +657,89 @@ private:
     // Adults are always there; young slots only between birth and maturity.
     bool present(const Herd& h,int m,double t) const { return m<h.size-youngSlots(h) || who(h,m,t).present; }
 
+    // ------------------------------------------------ memory (Memory.h)
+    // Memory span in game seconds: planet days on the game's year.
+    float spanS(int species) const {
+        const auto& s=sp_[std::size_t(species)];
+        return std::max(float(s.memory.spanDays)*cfg_.yearS/float(std::max<I>(s.yearDays,1)),1.f);
+    }
+    float fearOf(const Herd& h,double t) const {
+        if (h.fear<=0) return 0;
+        return h.fear*std::exp(-float(t-h.fearAt)/spanS(h.species));
+    }
+    // A fright the herd lives through: the group takes on its learning share (a lone animal all).
+    void frighten(Herd& h,I amountPermille) {
+        const auto& mo=sp_[h.species].memory;
+        if (!mo.present || amountPermille<=0) return;
+        const float share=std::max(float(mo.learnPermille)*.001f,1.f/float(std::max(h.size,1)));
+        h.fear=std::min(fearOf(h,time())+float(amountPermille)*.001f*share,2.f);
+        h.fearAt=time();
+    }
+    void markDanger(float x,float z,float amount,bool predator) {
+        auto& cell=marks_[detail::key(int(std::floor(x/kMarkCell)),int(std::floor(z/kMarkCell)))];
+        // Old marks that nobody can remember any more are dropped; a cell keeps its last 8.
+        float longest=1;
+        for (int i=0;i<int(sp_.size());++i) longest=std::max(longest,spanS(i));
+        cell.erase(std::remove_if(cell.begin(),cell.end(),[&](const Mark& m){ return time()-m.at>6*longest; }),cell.end());
+        if (cell.size()>=8) cell.erase(cell.begin());
+        cell.push_back({x,z,amount,time(),predator});
+    }
+    float dangerAt(int species,float x,float z,double t) const {
+        if (marks_.empty()) return 0;
+        const auto& s=sp_[std::size_t(species)];
+        if (!s.memory.present || s.memory.avoidPermille<=0) return 0;
+        const bool predator=s.niche==Niche::predator;
+        const float span=spanS(species);
+        const int cx=int(std::floor(x/kMarkCell)), cz=int(std::floor(z/kMarkCell));
+        float sum=0;
+        for (int dz=-1;dz<=1;++dz) for (int dx=-1;dx<=1;++dx) {
+            const auto it=marks_.find(detail::key(cx+dx,cz+dz));
+            if (it==marks_.end()) continue;
+            for (const auto& m:it->second) {
+                if (m.predator!=predator || m.at>t) continue;
+                const float d=std::hypot(m.x-x,m.z-z);
+                if (d>=kMarkCell) continue;
+                sum+=m.amount*std::exp(-float(t-m.at)/span)*(1.f-d/kMarkCell);
+            }
+        }
+        return sum*float(s.memory.avoidPermille)*.001f;
+    }
+    // Direction away from remembered danger (unit vector scaled by the danger), from 4 samples.
+    bool dangerAway(int species,float x,float z,float& ax,float& az,float& here) const {
+        here=dangerAt(species,x,z,time());
+        if (here<.02f) return false;
+        const float e=6;
+        ax=dangerAt(species,x-e,z,time())-dangerAt(species,x+e,z,time());
+        az=dangerAt(species,x,z-e,time())-dangerAt(species,x,z+e,time());
+        const float l=std::hypot(ax,az);
+        if (l<1e-4f) { ax=1; az=0; } else { ax/=l; az/=l; }
+        return true;
+    }
+    // Move a herd's home off remembered danger (keeping its current position: the offset fades).
+    // The herd's range is its home and the four extremes of its wander path.
+    float rangeDanger(const Herd& h,float hx,float hz) const {
+        float d=dangerAt(h.species,hx,hz,time());
+        const float w=h.wanderM;
+        d=std::max({d,dangerAt(h.species,hx+w,hz,time()),dangerAt(h.species,hx-w,hz,time()),
+                    dangerAt(h.species,hx,hz+w,time()),dangerAt(h.species,hx,hz-w,time())});
+        return d;
+    }
+    void avoidHome(Herd& h) {
+        if (marks_.empty()) return;
+        float best=rangeDanger(h,h.homeX,h.homeZ);
+        if (best<.1f) return;
+        const float r=h.wanderM+kMarkCell;
+        float bx=0, bz=0;
+        for (int k=0;k<8;++k) {
+            const float a=float(k)*.785398f, sx=r*std::cos(a), sz=r*std::sin(a);
+            if (!habitat(sp_[h.species].niche,h.homeX+sx,h.homeZ+sz)) continue;
+            const float d=rangeDanger(h,h.homeX+sx,h.homeZ+sz);
+            if (d<best-.02f) { best=d; bx=sx; bz=sz; }
+        }
+        h.homeX+=bx; h.homeZ+=bz;
+        h.offX-=bx; h.offZ-=bz;
+    }
+
     // ------------------------------------------------ streaming
     static double clock() {
         using namespace std::chrono;
@@ -706,9 +807,15 @@ private:
                 if (s.niche==Niche::flyer) hd.altitude=std::max(float(s.behave.heightMm)*.001f,2.f);
                 if (s.niche==Niche::swimmer) hd.altitude=-std::max(float(s.behave.heightMm)*.001f,.5f);
                 hd.goneAt.assign(std::size_t(hd.size),-1.f);
-                if (led!=ledger_.end() && ordinal<int(led->second.goneAt.size()) &&
-                    led->second.goneAt[ordinal].size()==hd.goneAt.size()) hd.goneAt=led->second.goneAt[ordinal];
                 hd.trust.assign(std::size_t(hd.size),0);
+                // What the herd lived through while the player was here: losses, trust, fear.
+                if (led!=ledger_.end() && ordinal<int(led->second.herds.size()) &&
+                    led->second.herds[std::size_t(ordinal)].goneAt.size()==hd.goneAt.size()) {
+                    const auto& mo=led->second.herds[std::size_t(ordinal)];
+                    hd.goneAt=mo.goneAt; hd.trust=mo.trust; hd.fear=mo.fear; hd.fearAt=mo.fearAt;
+                }
+                // A herd that remembers a dangerous place nearby settles away from it.
+                avoidHome(hd);
                 ++ordinal;
                 r.herds.push_back(addHerd(std::move(hd)));
             };
@@ -759,7 +866,9 @@ private:
             auto& h=herds_[hi];
             if (h.tier==Tier::hot) demote(hi);
             for (float g:h.goneAt) changed|=g>=0;
-            l.goneAt.push_back(h.goneAt);
+            for (auto tr:h.trust) changed|=tr>0;
+            changed|=fearOf(h,time())>.01f;
+            l.herds.push_back({h.goneAt,h.trust,h.fear,h.fearAt});
             h.loaded=false;
             freeHerds_.push_back(hi);
         }
@@ -869,6 +978,7 @@ private:
                     if (t<h.alarmUntil) { h.offX+=h.alarmVx*kDt; h.offZ+=h.alarmVz*kDt; }
                     else { h.alarmTick=-1; h.alarmVx=h.alarmVz=0; }
                 }
+                if (!marks_.empty() && (tick_+I(h.id%300))%300==0) avoidHome(h);
                 if (d<cfg_.hotM) up.push_back({d,i});
             } else if (d>cfg_.coolM) demote(i);
             else if (tick_%30==0) regrow(i);
@@ -1032,12 +1142,18 @@ private:
             if (c.kind==CommandKind::feed) {
                 // Food is taken only by an animal that is not fleeing and trusts the player a little,
                 // or is curious; a fleeing one refuses.
-                if (g.act==Act::flee || g.act==Act::attack || r.tameTrust<=0 || g.cooldown>0) {
+                if (g.act==Act::flee || g.act==Act::attack || r.tameTrust<=0 || g.cooldown>0 || (g.herd>=0 && fearOf(herds_[g.herd],time())>.6f)) {
                     events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z});
                     continue;
                 }
                 g.trust=std::min(g.trust+float(r.trustPerFeed),float(r.tameTrust)*1.5f);
                 g.cooldown=3;
+                // Herd mates watch: they take on a share of the trust (up to the habituation cap).
+                if (g.herd>=0) {
+                    const float share=float(sp_[g.species].memory.learnPermille)*.001f*.25f;
+                    for (int o:herds_[g.herd].agents) if (o>=0 && o!=a && agents_[o].act!=Act::dead)
+                        agents_[o].trust=std::max(agents_[o].trust,std::min(agents_[o].trust+float(r.trustPerFeed)*share,float(r.tameTrust)*.6f));
+                }
                 events_.push_back({EventKind::fed,g.id,g.species,g.x,g.z});
                 if (g.trust>=float(r.tameTrust) && g.herd>=0) tame(a);
             } else if (c.kind==CommandKind::strike) {
@@ -1045,6 +1161,7 @@ private:
                 ++stats_.kills;
             } else if (c.kind==CommandKind::scare) {
                 g.trust=std::max(0.f,g.trust-float(r.scareLoss));
+                if (g.herd>=0) frighten(herds_[g.herd],sp_[g.species].memory.fearStrike);
                 panicHerd(g,player_.x,player_.z);
             }
         }
@@ -1111,8 +1228,13 @@ private:
         if (g.act==Act::dead) return;
         g.act=Act::dead;
         g.speed=0;
+        const bool predator=sp_[g.species].niche==Niche::predator;
+        if (!byPredator || !predator) markDanger(g.x,g.z,byPredator ? .6f : 1.f,predator && !byPredator);
         if (g.herd>=0) {
-            if (!byPredator) harvest_[std::size_t(g.species)].add(herds_[g.herd].line);
+            if (!byPredator) {
+                harvest_[std::size_t(g.species)].add(herds_[g.herd].line);
+                frighten(herds_[g.herd],sp_[g.species].memory.fearKill);
+            }
             herds_[g.herd].goneAt[g.member]=float(time());
             panicHerd(g,byPredator ? g.tx : player_.x,byPredator ? g.tz : player_.z);
         } else {
@@ -1270,6 +1392,9 @@ private:
             const float spacing=std::max(float(b.spacingMm)*.001f,float(s.lengthMm)*.0012f);
             // A hunted species flees from farther away.
             const float wary=float(husbandry::wariness(harvest_[std::size_t(h.species)]))*.001f;
+            // This herd's own fear of the player (Memory.h): flight from up to 2.5 times as far.
+            const float herdFear=std::min(fearOf(h,t),1.f);
+            const float afraid=1.f+1.5f*herdFear;
             const float lengthM=float(s.lengthMm)*.001f;
             // Social order: the leader (matriarch or alpha) and the two top males (Social.h).
             const auto& so=s.social;
@@ -1313,8 +1438,10 @@ private:
                 const float pdx=g.x-player_.x, pdz=g.z-player_.z, pd=std::hypot(pdx,pdz)+1e-3f;
                 // Trust shortens the flight distance: a habituated animal lets the player close.
                 const float trustK=r.tameTrust>0 ? std::clamp(g.trust/float(r.tameTrust),0.f,1.f) : 0.f;
-                const float fid=float(r.flightMm)*.001f*wary*threat*(1.f-.9f*trustK);
-                const float alert=float(r.alertMm)*.001f*wary*threat*(1.f-.8f*trustK);
+                // Fear of the player and a remembered dangerous place widen both distances.
+                const float place=marks_.empty() ? 0.f : std::min(dangerAt(g.species,g.x,g.z,t),1.f);
+                const float fid=float(r.flightMm)*.001f*wary*afraid*threat*(1.f-.9f*trustK)*(1.f+.5f*place);
+                const float alert=float(r.alertMm)*.001f*wary*afraid*threat*(1.f-.8f*trustK)*(1.f+float(s.memory.vigilancePermille)*.001f*place);
                 float wantX=0, wantZ=0, want=0;
                 // Song in the breeding season: a calm bird sings now and then (no change of course).
                 if (rut && so.display==social::Display::song && g.act==Act::calm && !g.young &&
@@ -1324,7 +1451,7 @@ private:
                     ++stats_.displays;
                 }
                 if (s.niche==Niche::predator) {
-                    predatorStep(g,h,s,cx,cz,ax,az,cruise,sprint,pd,threat,lead,wantX,wantZ,want,dt);
+                    predatorStep(g,h,s,cx,cz,ax,az,cruise,sprint,pd,threat,lead,herdFear,wantX,wantZ,want,dt);
                 } else {
                     // Prey: predators in sight panic the herd; a mother runs at one after her young.
                     for (int p:hunters) {
@@ -1368,6 +1495,7 @@ private:
                             C.act=Act::charge; C.actT=5.f; C.struck=false;
                         } else {
                             events_.push_back({EventKind::fled,g.id,g.species,g.x,g.z});
+                            frighten(h,s.memory.fearChase);
                             panicHerd(g,player_.x,player_.z);
                         }
                     } else if (g.act==Act::calm && threat>0 && pd<alert) {
@@ -1376,7 +1504,7 @@ private:
                     }
                     // Habituation: a player who stays calm within sight (still, or slow and crouched)
                     // slowly earns up to 60 % of the trust taming needs; feeding gives the rest.
-                    if (r.tameTrust>0 && threat>0 && g.act!=Act::flee && pd<alert*1.5f && (pv<.3f || (player_.crouch && pv<1.f)))
+                    if (r.tameTrust>0 && threat>0 && herdFear<.3f && g.act!=Act::flee && pd<alert*1.5f && (pv<.3f || (player_.crouch && pv<1.f)))
                         g.trust=std::max(g.trust,std::min(g.trust+float(r.tameTrust)/90.f*dt,float(r.tameTrust)*.6f));
                     const int ma=g.young && g.mother>=0 && g.mother<int(h.agents.size()) ? h.agents[std::size_t(g.mother)] : -1;
                     const Agent* mom=ma>=0 && agents_[ma].live && agents_[ma].act!=Act::dead ? &agents_[ma] : nullptr;
@@ -1468,6 +1596,15 @@ private:
                         }
                     }
                 }
+                // A remembered dangerous place: keep off it while not running or fighting.
+                if (!marks_.empty() && g.act!=Act::flee && g.act!=Act::charge && g.act!=Act::defend && g.act!=Act::attack && g.act!=Act::stalk) {
+                    float ux,uz,here;
+                    if (dangerAway(g.species,g.x,g.z,ux,uz,here)) {
+                        const float k=std::min(here,1.f);
+                        wantX+=ux*k*3.f; wantZ+=uz*k*3.f;
+                        want=std::max(want,cruise*(.6f+.6f*k));
+                    }
+                }
                 // Separation inside the herd.
                 for (int o:h.agents) {
                     if (o<0 || o==ai) continue;
@@ -1504,7 +1641,7 @@ private:
     }
 
     void predatorStep(Agent& g,Herd& h,const Species& s,float cx,float cz,float ax,float az,float cruise,float sprint,
-                      float pd,float threat,int lead,float& wantX,float& wantZ,float& want,float dt) {
+                      float pd,float threat,int lead,float herdFear,float& wantX,float& wantZ,float& want,float dt) {
         const auto& r=s.reaction;
         const auto& b=s.behave;
         const float pdx=g.x-player_.x, pdz=g.z-player_.z;
@@ -1512,9 +1649,12 @@ private:
         for (int o:h.agents) pack+=o>=0 && agents_[o].act!=Act::dead;
         // Gives way to a player who comes too close, unless already attacking or tame enough.
         const float trustK=r.tameTrust>0 ? std::clamp(g.trust/float(r.tameTrust),0.f,1.f) : 0.f;
+        // A pack that lost one of its own to the player remembers: it stops hunting the player and
+        // keeps its distance until the fear fades.
         const bool playerTarget=threat>0 && r.attackMm>0 && player_.health>0 &&
-            float(s.massMg)*float(pack)*4.f>=75e6f && trustK<.3f;
-        if (g.act!=Act::attack && g.act!=Act::stalk && threat>0 && pd<float(r.flightMm)*.001f*threat*(1-.9f*trustK) && !playerTarget) {
+            float(s.massMg)*float(pack)*4.f>=75e6f && trustK<.3f && herdFear<.4f;
+        if (playerTarget==false && (g.act==Act::stalk || g.act==Act::attack) && herdFear>=.4f) g.act=Act::calm;
+        if (g.act!=Act::attack && g.act!=Act::stalk && threat>0 && pd<float(r.flightMm)*.001f*threat*(1-.9f*trustK)*(1.f+2.f*herdFear) && !playerTarget) {
             g.act=Act::flee; g.panic=float(r.fleeMs)*.001f; g.tx=player_.x; g.tz=player_.z;
         }
         if (g.act==Act::flee) {
@@ -1722,6 +1862,7 @@ private:
     crowd::Batch batch_;
     std::vector<crowd::State> next_;
     std::vector<int> rows_;   // crowd step: herd index per batch herd row
+    std::unordered_map<std::uint64_t,std::vector<Mark>> marks_;   // remembered kills by 30 m cell
     Stats stats_;
 };
 
