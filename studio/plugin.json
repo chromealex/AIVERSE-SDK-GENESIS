@@ -1,7 +1,7 @@
 {
   "abi": "aiverse-studio-plugin-1",
   "id": "genesis",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "title": "GENESIS",
   "studio": ">=4.0.0 <5.0.0",
   "trust": "trusted",

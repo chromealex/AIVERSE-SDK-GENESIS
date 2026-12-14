@@ -10,7 +10,7 @@
 //
 // Uses only Studio's React and UI library (no bundled React) and studio.invoke.
 
-const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'genesis_populate' };
+const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'genesis_populate', catalog: 'genesis_catalog', share: 'genesis_share' };
 
 // Planet sliders: key, min, max, step, unit, group. Values not in the world reply
 // (CO2, day, tilt) are sent only once the designer moves them.
@@ -61,6 +61,9 @@ const TEXT = {
     change: { 'legs+': 'one more leg pair', 'legs-': 'one leg pair less', wings: 'wings on/off', thermo: 'warm/cold blood',
       skeleton: 'other skeleton', cover: 'new cover' },
     cover: { fur: 'fur', feathers: 'feathers', scales: 'scales', skin: 'skin', chitin: 'chitin', shell: 'shell', plates: 'plates' },
+    catalog: 'Planet catalog', savedWorlds: 'Saved in this project', noSaved: 'No saved worlds yet.', noProject: 'Open a project to save worlds.',
+    open: 'Open', delete: 'Delete', save: 'Save world', name: 'Name', note: 'Note', code: 'World code', copy: 'Copy',
+    copied: 'Copied', openCode: 'Open code', pasteCode: 'Paste a G1-… code',
     result: { applied: 'applied', lethal: 'not viable', 'no-species': 'niche empty', later: 'after the rewind point', 'past-end': 'past the end', past: 'too early' },
   },
   ru: {
@@ -87,6 +90,9 @@ const TEXT = {
     change: { 'legs+': 'ещё пара ног', 'legs-': 'на пару ног меньше', wings: 'крылья вкл./выкл.', thermo: 'тепло-/холоднокровность',
       skeleton: 'другой скелет', cover: 'новый покров' },
     cover: { fur: 'мех', feathers: 'перья', scales: 'чешуя', skin: 'кожа', chitin: 'хитин', shell: 'панцирь', plates: 'пластины' },
+    catalog: 'Каталог планет', savedWorlds: 'Сохранено в проекте', noSaved: 'Сохранённых миров пока нет.', noProject: 'Открой проект, чтобы сохранять миры.',
+    open: 'Открыть', delete: 'Удалить', save: 'Сохранить мир', name: 'Имя', note: 'Заметка', code: 'Код мира', copy: 'Копировать',
+    copied: 'Скопировано', openCode: 'Открыть код', pasteCode: 'Вставь код G1-…',
     result: { applied: 'применено', lethal: 'нежизнеспособно', 'no-species': 'ниша пуста', later: 'после точки перемотки', 'past-end': 'после конца', past: 'слишком рано' },
   },
 };
@@ -424,6 +430,58 @@ function HistoryView({ h, React, t, world, request, setRequest, selected, ui }) 
     })) : h('p', { className: 'genesis-muted' }, t.noInterventions));
 }
 
+// ---- catalog, saved worlds and world codes -------------------------------------------------------
+function CatalogView({ h, React, studio, t, request, setRequest, ui, setError }) {
+  const Button = ui.StudioButton || 'button';
+  const ru = studio.locale() === 'ru';
+  const [catalog, setCatalog] = React.useState(null);
+  const [code, setCode] = React.useState('');
+  const [paste, setPaste] = React.useState('');
+  const [name, setName] = React.useState('world');
+  const [note, setNote] = React.useState('');
+  const [copied, setCopied] = React.useState(false);
+  const refresh = React.useCallback(async () => {
+    try { setCatalog(await op(studio, OPS.catalog, { action: 'list' })); } catch (e) { setError(String(e && e.message || e)); }
+  }, []);
+  React.useEffect(() => { refresh(); }, []);
+  const key = JSON.stringify(request);
+  React.useEffect(() => {
+    let live = true;
+    op(studio, OPS.share, { request }).then(r => { if (live) { setCode(r.code); setCopied(false); } }).catch(() => live && setCode(''));
+    return () => { live = false; };
+  }, [key]);
+  const openRequest = r => setRequest({ generations: 192, style: 'natural', ...r });
+  const guard = f => async (...a) => { try { await f(...a); setError(''); } catch (e) { setError(String(e && e.message || e)); } };
+  const save = guard(async () => { await op(studio, OPS.catalog, { action: 'save', name, note, request }); await refresh(); });
+  const load = guard(async n => { const r = await op(studio, OPS.catalog, { action: 'load', name: n }); openRequest(r.request); });
+  const drop = guard(async n => { await op(studio, OPS.catalog, { action: 'delete', name: n }); await refresh(); });
+  const openCode = guard(async () => { const r = await op(studio, OPS.share, { code: paste }); openRequest(r.request); setPaste(''); });
+  const copy = async () => { try { await navigator.clipboard.writeText(code); setCopied(true); } catch { setCopied(false); } };
+  return h('section', { className: 'genesis-catalog' },
+    h('h3', null, t.catalog),
+    h('div', { className: 'genesis-catalog-grid' }, (catalog ? catalog.builtin : []).map(p =>
+      h('button', { key: p.id, className: 'genesis-planet-chip', 'data-planet': p.id, title: p.code, onClick: () => openRequest(p.request) },
+        h('b', null, ru ? p.titleRu : p.title), h('span', null, ru ? p.aboutRu : p.about)))),
+    h('div', { className: 'genesis-toolbar genesis-code' },
+      h('label', null, t.code, ' ', h('input', { readOnly: true, value: code, className: 'genesis-code-text', 'data-key': 'code', onFocus: e => e.target.select() })),
+      h(Button, { onClick: copy, disabled: !code }, copied ? t.copied : t.copy),
+      h('input', { value: paste, placeholder: t.pasteCode, className: 'genesis-code-text', 'data-key': 'paste', onChange: e => setPaste(e.target.value) }),
+      h(Button, { 'data-action': 'open-code', disabled: !paste.trim(), onClick: openCode }, t.openCode)),
+    h('h4', null, t.savedWorlds),
+    catalog && !catalog.projectOpen ? h('p', { className: 'genesis-muted' }, t.noProject) : h('div', null,
+      h('div', { className: 'genesis-toolbar' },
+        h('label', null, t.name, ' ', h('input', { value: name, className: 'genesis-number', 'data-key': 'name',
+          onChange: e => setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 48)) })),
+        h('label', null, t.note, ' ', h('input', { value: note, maxLength: 500, 'data-key': 'note', onChange: e => setNote(e.target.value) })),
+        h(Button, { 'data-action': 'save-world', disabled: !/^[a-z0-9][a-z0-9-]*$/.test(name), onClick: save }, t.save)),
+      catalog && catalog.saved.length ? h('ul', { className: 'genesis-saved' }, catalog.saved.map(w =>
+        h('li', { key: w.name, 'data-world': w.name },
+          h('b', null, w.name), w.note ? ' — ' + w.note : '',
+          w.summary ? h('span', { className: 'genesis-muted' }, ' · ' + (t[w.summary.status] || w.summary.status)) : null,
+          ' ', h(Button, { onClick: () => load(w.name) }, t.open), ' ', h(Button, { onClick: () => drop(w.name) }, t.delete))))
+        : h('p', { className: 'genesis-muted' }, t.noSaved)));
+}
+
 // ---- the window ----------------------------------------------------------------------------------
 function PlanetWindow({ studio }) {
   const React = studio.React, h = React.createElement, ui = studio.ui || {};
@@ -593,6 +651,7 @@ function PlanetWindow({ studio }) {
         status, warnings,
         h('div', { className: 'genesis-top' }, h(MeshView, { h, React, studio, t, plan }), changeList),
         h(HistoryView, { h, React, t, world, request, setRequest, selected, ui }),
+        h(CatalogView, { h, React, studio, t, request, setRequest, ui, setError }),
         animals, plants, populationView)));
 }
 

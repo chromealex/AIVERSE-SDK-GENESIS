@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <set>
 #include <stdexcept>
@@ -63,7 +65,7 @@ int main(int argc, char** argv) try {
     auto list = call(invoke, "", "{}");
     CHECK(list.error == 0);
     auto ops = parsed(list.text);
-    CHECK(ops.isArray() && ops.arr.size() == 4);
+    CHECK(ops.isArray() && ops.arr.size() == 6);
     std::set<std::string> names;
     for (const auto& op : ops.arr) {
         const auto name = op["name"].str();
@@ -75,6 +77,7 @@ int main(int argc, char** argv) try {
     }
     CHECK(names.count("genesis_world") && names.count("genesis_world_options"));
     CHECK(names.count("genesis_form_mesh") && names.count("genesis_populate"));
+    CHECK(names.count("genesis_catalog") && names.count("genesis_share"));
     for (const auto& op : ops.arr)
         if (op["name"].str() == "genesis_world") {
             const auto& p = op["schema"]["properties"];
@@ -172,6 +175,65 @@ int main(int argc, char** argv) try {
         CHECK(a.error != 0 && !a.text.empty());
     }
     CHECK(call(invoke, "genesis_populate", R"({"preset":"earth"})").error != 0);  // save without a project
+
+    // World codes: short, round-trip, checksummed; the decoded request grows the same world.
+    const char* shared = R"({"preset":"earth","seed":3,"gravityMilliG":1800,"temperatureC":-5,"style":"cute","generations":96,)"
+        R"("creatures":[{"role":"predator","count":2,"legs":4,"scary":"low","maxSizeMm":1500},{"role":"producer"}],)"
+        R"("interventions":[{"epoch":300,"act":"mutate","niche":"grazer","change":"cover","cover":"scales"},)"
+        R"({"epoch":400,"act":"move","niche":"swimmer","to":"crawler"},{"epoch":500,"act":"pin","niche":"flyer"}],"summary":true})";
+    auto coded = parsed(call(invoke, "genesis_share", std::string(R"({"request":)") + shared + "}").text);
+    const auto codeText = coded["code"].str();
+    CHECK(codeText.rfind("G1-", 0) == 0 && codeText.size() < 120);
+    const auto simple = parsed(call(invoke, "genesis_share", R"({"request":{"preset":"earth","seed":3,"gravityMilliG":1800}})").text)["code"].str();
+    CHECK(simple.size() <= 24);  // e.g. G1-0408-0G1G-2...
+    auto back = parsed(call(invoke, "genesis_share", R"({"code":")" + codeText + R"("})").text);
+    CHECK(plugins::json::dump(back["request"]) == plugins::json::dump(coded["request"]));
+    CHECK(back["request"]["interventions"].arr.size() == 3 && back["request"]["creatures"].arr[0]["maxSizeMm"].i64() == 1500);
+    CHECK(back["request"]["temperatureC"].i64() == -5 && !back["request"].find("summary"));
+    auto direct = parsed(std::string(shared));
+    direct.obj.erase(std::remove_if(direct.obj.begin(), direct.obj.end(), [](const auto& kv) { return kv.first == "summary"; }), direct.obj.end());
+    auto viaCode = back["request"];
+    viaCode.set("summary", Value::boolean_(true));
+    direct.set("summary", Value::boolean_(true));
+    CHECK(parsed(call(invoke, "genesis_world", plugins::json::dump(viaCode)).text)["bodyPlans"].arr.size() == 5);
+    CHECK(plugins::json::dump(parsed(call(invoke, "genesis_world", plugins::json::dump(viaCode)).text)["bodyPlans"]) ==
+          plugins::json::dump(parsed(call(invoke, "genesis_world", plugins::json::dump(direct)).text)["bodyPlans"]));
+    auto lower = codeText;
+    for (auto& c : lower) c = char(std::tolower(c));
+    CHECK(call(invoke, "genesis_share", R"({"code":")" + lower + R"("})").error == 0);
+    auto typo = codeText;
+    typo[5] = typo[5] == 'A' ? 'B' : 'A';
+    CHECK(call(invoke, "genesis_share", R"({"code":")" + typo + R"("})").error != 0);
+    for (auto bad : {R"({})", R"({"request":{"preset":"venus"}})", R"({"request":{"color":1}})", R"({"code":"X1-AAAA"})"})
+        CHECK(call(invoke, "genesis_share", bad).error != 0);
+
+    // Catalog: curated planets with codes; save, list, load and delete worlds in the project.
+    auto cat = parsed(call(invoke, "genesis_catalog", R"({"action":"list"})").text);
+    CHECK(cat["builtin"].arr.size() >= 8 && cat["saved"].arr.empty() && !cat["projectOpen"].b);
+    for (const auto& p : cat["builtin"].arr) {
+        auto w = call(invoke, "genesis_world", plugins::json::dump(p["request"]));
+        if (w.error) throw std::runtime_error(p["id"].str() + ": " + w.text);
+    }
+    const auto worlds = std::filesystem::temp_directory_path() / "genesis-studio-catalog";
+    std::filesystem::remove_all(worlds);
+    std::filesystem::create_directories(worlds);
+    const auto proj = worlds.string();
+    auto keep = call(invoke, "genesis_catalog", std::string(R"({"action":"save","name":"cold-1","note":"холодный мир","request":)") + shared + "}", proj.c_str());
+    if (keep.error) throw std::runtime_error("catalog save: " + keep.text);
+    CHECK(parsed(keep.text)["code"].str() == codeText);
+    CHECK(std::filesystem::exists(worlds / "genesis" / "worlds" / "cold-1.world.json"));
+    auto listed = parsed(call(invoke, "genesis_catalog", R"({"action":"list"})", proj.c_str()).text);
+    CHECK(listed["saved"].arr.size() == 1 && listed["saved"].arr[0]["note"].str() == "холодный мир");
+    CHECK(listed["saved"].arr[0]["summary"]["plans"].arr.size() == 5);
+    auto loaded = parsed(call(invoke, "genesis_catalog", R"({"action":"load","name":"cold-1"})", proj.c_str()).text);
+    CHECK(plugins::json::dump(loaded["request"]) == plugins::json::dump(coded["request"]));
+    CHECK(call(invoke, "genesis_catalog", R"({"action":"delete","name":"cold-1"})", proj.c_str()).error == 0);
+    CHECK(parsed(call(invoke, "genesis_catalog", R"({"action":"list"})", proj.c_str()).text)["saved"].arr.empty());
+    for (auto bad : {R"({"action":"load","name":"cold-1"})", R"({"action":"save","name":"../x","request":{}})",
+                     R"({"action":"save","name":"x"})", R"({"action":"burn"})", R"({"action":"list","x":1})"})
+        CHECK(call(invoke, "genesis_catalog", bad, proj.c_str()).error != 0);
+    CHECK(call(invoke, "genesis_catalog", R"({"action":"save","name":"x","request":{}})").error != 0);  // no project
+    std::filesystem::remove_all(worlds);
 
     auto unknown = call(invoke, "genesis_other", "{}");
     CHECK(unknown.error != 0);
