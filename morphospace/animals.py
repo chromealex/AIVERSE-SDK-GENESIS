@@ -108,9 +108,18 @@ class _Plan:
             if not length:
                 continue
             root = parent["points"][-1]
-            lift = .63*cos(v["tilt"]) if key == "neck" else 0
-            axis = _direction(0, v["tilt"]+lift)
-            points = [_move(root, axis, length*i/4) for i in range(5)]
+            if key == "neck":
+                # Arched neck: leaves the body and enters the head tangentially,
+                # so end-to-end join planes are not crossed by section rays.
+                lift = .63*cos(v["tilt"])
+                points = [root]
+                for k in range(4):
+                    t = k/3
+                    pitch = t*v["tilt"] + 1.2*(v["tilt"]/2+lift)*sin(pi*t)
+                    points.append(_move(points[-1], _direction(0, pitch), length/4))
+            else:
+                axis = _direction(0, v["tilt"])
+                points = [_move(root, axis, length*i/4) for i in range(5)]
             profile = (.51, .42, .36, .34, .39) if key == "neck" else (.46, .71, .76, .64, .31)
             radii = [[r*s for r in self.half] for s in profile]
             parent = self.add(parent, points, radii, v["color"], role=key)
@@ -137,7 +146,7 @@ class _Plan:
             angle = _clear(angle, size, _reach(w, h, angle))
             reach = _reach(w, h, angle)
             unit = _move([cos(angle), 0, 0], self.up, sin(angle))
-            points = [_move(center, unit, t) for t in (_inset(reach, size), 1.04*reach)]
+            points = [_move(center, unit, t) for t in (_inset(reach, size), reach+.3*size)]
             self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
     def appendages(self, body, head, a):

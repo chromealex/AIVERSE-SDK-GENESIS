@@ -51,6 +51,10 @@ public:
             double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             std::fprintf(stderr, "  remesh %-8s faces %d  %.0f ms\n", stage, faces, ms);
         };
+        if (checkEach) {
+            std::string e = validate();
+            if (!e.empty()) { std::fprintf(stderr, "remesh input broken: %s\n", e.c_str()); std::abort(); }
+        }
         for (int it = 0; it < opt.iterations; ++it) {
             computeTargets();
             if (verbose) {
@@ -98,6 +102,7 @@ public:
 
     double alphaScale = 1;
     bool verbose = false;
+    bool checkEach = std::getenv("MORPH_CHECK") != nullptr;
     int stages = 30;  // split (1) is unstable on graded DC input; see docs/morph-runtime.md
 
 private:
@@ -288,7 +293,7 @@ private:
                 ++common;
             }
         if (common != 2) return false;
-        if (valence(c) <= 3 || valence(d) <= 3) return false;
+        if (valence(c) <= 3 || valence(d) <= 3 || valence(a) <= 3 || valence(b) <= 3) return false;
         if (na.size() + nb.size() - 4 > 12 || na.size() + nb.size() - 4 < 3) return false;
         // No flipped, sliver or overlong faces after moving a and b to p.
         double limit = 4./3*std::min(target[a], target[b]);
@@ -332,6 +337,28 @@ private:
         pos[b] = p;
         target[b] = std::min(target[a], target[b]);
     }
+public:
+    // Debug: halfedge invariants (alive faces only). Returns the first problem or "".
+    std::string validate() const {
+        for (size_t f = 0; f < faceAlive.size(); ++f) {
+            if (!faceAlive[f]) continue;
+            for (int k = 0; k < 3; ++k) {
+                int h = 3*(int)f + k, t = twin[h];
+                if (t < 0 || t >= (int)twin.size()) return "bad twin at " + std::to_string(h);
+                if (!faceAlive[t/3]) return "twin in dead face at " + std::to_string(h);
+                if (twin[t] != h) return "twin not symmetric at " + std::to_string(h);
+                if (to[t] != from(h) || from(t) != to[h]) return "twin endpoints at " + std::to_string(h);
+                if (!vertAlive[to[h]]) return "dead vertex at " + std::to_string(h);
+            }
+        }
+        for (size_t v = 0; v < pos.size(); ++v) {
+            if (!vertAlive[v]) continue;
+            int o = out[v];
+            if (o < 0 || !faceAlive[o/3] || from(o) != (int)v) return "bad out at vertex " + std::to_string(v);
+        }
+        return "";
+    }
+private:
     void collapseShort() {
         for (int round = 0; round < 4; ++round) {
             int count = 0;
@@ -344,6 +371,10 @@ private:
                     if (!collapseOk(h, p)) continue;
                     collapse(h, project(p, edgeLength(h)));
                     ++count;
+                    if (checkEach) {
+                        std::string e = validate();
+                        if (!e.empty()) { std::fprintf(stderr, "collapse broke mesh: %s (edge %d)\n", e.c_str(), h); std::abort(); }
+                    }
                 }
             }
             if (!count) break;

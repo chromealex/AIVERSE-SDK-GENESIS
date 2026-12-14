@@ -34,6 +34,17 @@ public:
             contour();
             std::vector<int> bad;
             auto report = checkMesh(bad);
+            if (std::getenv("MORPH_CHECK")) std::fprintf(stderr, "  dc round %d faces %zu defects %d\n", round, mesh.faces.size(), (int)report);
+            if (std::getenv("MORPH_CHECK") && round == 4) {
+                std::map<std::pair<int,int>, int> where;
+                for (int f : bad) {
+                    auto t = mesh.faces[f];
+                    Vec3 c = scale(add(add(mesh.positions[t[0]], mesh.positions[t[1]]), mesh.positions[t[2]]), 1./3);
+                    Probe pr = body.probe(c);
+                    where[{pr.owner, (int)std::round(std::log2(pr.feature))}]++;
+                }
+                for (auto& [k, n] : where) std::fprintf(stderr, "    defects owner %d log2(feature) %d: %d\n", k.first, k.second, n);
+            }
             if (report == 0 || round == 4) break;
             // Refine every leaf that holds a vertex of a defective face, and its neighbours.
             std::vector<int> owner(mesh.positions.size(), -1);

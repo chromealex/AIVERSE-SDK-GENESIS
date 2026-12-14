@@ -144,10 +144,20 @@ public:
             double len = (neck ? v.neck : v.head)*length;
             if (!len) continue;
             Vec3 root = parts[parent].points.back();
-            double lift = neck ? .63*std::cos(v.tilt) : 0.;
-            Vec3 axis = direction(0, neck ? v.tilt + lift : v.tilt + 0);
             std::vector<Vec3> pts;
-            for (int i = 0; i < 5; ++i) pts.push_back(move(root, axis, len*i/4));
+            if (neck) {
+                // Arched neck (animals.py): tangential at the body and at the head.
+                double lift = .63*std::cos(v.tilt);
+                pts.push_back(root);
+                for (int k = 0; k < 4; ++k) {
+                    double t = k/3.;
+                    double pitch = t*v.tilt + 1.2*(v.tilt/2 + lift)*std::sin(PI*t);
+                    pts.push_back(move(pts.back(), direction(0, pitch), len/4));
+                }
+            } else {
+                Vec3 axis = direction(0, v.tilt);
+                for (int i = 0; i < 5; ++i) pts.push_back(move(root, axis, len*i/4));
+            }
             static const double neckProfile[] = {.51, .42, .36, .34, .39};
             static const double headProfile[] = {.46, .71, .76, .64, .31};
             std::vector<Vec2> radii;
@@ -185,7 +195,7 @@ public:
             angle = clearRays(angle, size, reachOf(w, h, angle));
             double reach = reachOf(w, h, angle);
             Vec3 dir = move({std::cos(angle), 0., 0.}, up, std::sin(angle));
-            std::vector<Vec3> pts{move(center, dir, inset(reach, size)), move(center, dir, 1.04*reach)};
+            std::vector<Vec3> pts{move(center, dir, inset(reach, size)), move(center, dir, reach + .3*size)};
             add(head, pts, {{size, size}, {size*.88, size*.88}}, {.01, .012, .018}, std::nullopt, "sensor");
         }
     }

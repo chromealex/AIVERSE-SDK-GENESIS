@@ -2,6 +2,7 @@
 #include "MorphRemesh.h"
 #include "MorphGait.h"
 #include "MorphUv.h"
+#include "MorphLabel.h"
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -44,16 +45,14 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
     std::vector<Vec4> colors;
     Mesh mesh;
     if (std::string(argv[4]) == "-") {
-        Body body(plan);
-        MeshOptions mo;
-        if (auto* r = std::getenv("MORPH_RES")) mo.resolution = std::stod(r);
-        Mesher mesher(body, mo);
-        mesh = Remesher(body, mesher.run()).run();
-        mesh.owners.clear();
-        for (auto& f : mesh.faces) {
-            auto c = scale(add(add(mesh.positions[f[0]], mesh.positions[f[1]]), mesh.positions[f[2]]), 1./3);
-            mesh.owners.push_back(body.probe(c, 0).owner);
-        }
+        // Labelled mesher output (MorphLabel.h): faces carry their part, joins are checked.
+        PartMeshOptions po;
+        if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
+        PartMesh pm = meshPlan(plan, po);
+        for (auto& issue : pm.issues) std::cerr << "mesher issue: " << issue << "\n";
+        mesh.positions = std::move(pm.positions);
+        mesh.faces = std::move(pm.faces);
+        mesh.owners = std::move(pm.faceParts);
         if (auto* dump = std::getenv("MORPH_DUMP")) {
             std::ofstream out(dump);
             out << "{\"positions\":[";
@@ -118,6 +117,37 @@ int main(int argc, char** argv) try {
     auto plan = buildPlan(traits, seed);
     if (cmd == "plan") std::cout << canonicalJson(plan) << "\n";
     else if (cmd == "digest") std::cout << planDigest(plan) << "\n";
+    else if (cmd == "surface") {
+        // Surface contract as JSON (morphospace mesh.finish field names).
+        auto t0 = std::chrono::steady_clock::now();
+        auto s = meshPlan(plan);
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        Mesh m{s.positions, s.faces, {}};
+        std::cerr << "faces " << s.faces.size() << " joins " << s.joins.size() << " issues " << s.issues.size()
+                  << " topology " << checkTopology(m).text() << " ms " << ms << "\n";
+        for (size_t i = 0; i < s.issues.size() && i < 20; ++i) std::cerr << "  issue " << s.issues[i] << "\n";
+        auto f32 = [](double x) { return pyFloat((double)(float)x); };
+        std::cout << "{\"positions\":[";
+        for (size_t i = 0; i < s.positions.size(); ++i) {
+            auto& p = s.positions[i];
+            std::cout << (i ? "," : "") << "[" << f32(p[0]) << "," << f32(p[1]) << "," << f32(p[2]) << "]";
+        }
+        std::cout << "],\"indices\":[";
+        for (size_t i = 0; i < s.faces.size(); ++i)
+            for (int k = 0; k < 3; ++k) std::cout << (i || k ? "," : "") << s.faces[i][k];
+        std::cout << "],\"faceParts\":[";
+        for (size_t i = 0; i < s.faceParts.size(); ++i)
+            std::cout << (i ? "," : "") << "\"" << plan.parts[s.faceParts[i]].id << "\"";
+        std::cout << "],\"joins\":[";
+        for (size_t i = 0; i < s.joins.size(); ++i) {
+            auto& j = s.joins[i];
+            std::cout << (i ? "," : "") << "{\"child\":\"" << plan.parts[j.child].id << "\",\"parent\":\""
+                      << plan.parts[j.parent].id << "\",\"loop\":[";
+            for (size_t k = 0; k < j.loop.size(); ++k) std::cout << (k ? "," : "") << j.loop[k];
+            std::cout << "]}";
+        }
+        std::cout << "],\"issues\":" << s.issues.size() << "}\n";
+    }
     else if (cmd == "profile") {
         SdfOptions so;
         if (auto* x = std::getenv("MORPH_INNER")) so.innerBlend = std::stod(x);
