@@ -1,0 +1,18 @@
+{
+  "certificates": {
+    "max_depth": 24,
+    "min_margin_m": 3.47574914410231e-05,
+    "nodes": 123812,
+    "overlap_cell": 2,
+    "overlap_extra": 8,
+    "overlap_scan": 92,
+    "unknown_budget": 7
+  },
+  "edges": 109,
+  "jobs": 6,
+  "transitions": {
+    "overlap_to_overlap": 100,
+    "unknown_to_overlap": 2,
+    "unknown_to_unknown": 7
+  }
+}
