@@ -20,3 +20,8 @@ for key in ("lost","broken","false"):
         raise AssertionError("map corruption")
 assert validate(*sample("single"))["scheduled"]==0
 print("R4 adapter controls passed")
+from hashlib import sha256
+from morphospace_detail import digest
+assert r["sha256"]==sha256(args[0]).hexdigest()
+assert r["mapping"]==digest(args[2]) and r["plan"]==digest(args[1])
+assert not inspect(*args[:2],dict(args[2],sha256="0"*64))["accepted"]

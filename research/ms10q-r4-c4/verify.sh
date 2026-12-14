@@ -11,3 +11,6 @@ git show fba0cb80c9668d7e0b3bbe48522b1dbfec4e5257:research/ms10q-sections-c15/fi
 export PYTHONPATH="$run:$PWD/$d:$PWD/research/ms10q-sections-c17:$PWD/tests:$PWD/research/ms10q-events-package:$PWD"
 python3.11 -B "$run/check.py"
 python3.11 -B "$d/controls.py"
+if test "${1:-}" = control; then
+    python3.11 -B "$d/control_r2.py"
+fi

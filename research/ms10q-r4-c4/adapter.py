@@ -19,12 +19,16 @@ _pin(boundary, "b5c46d180ddfd080cd82702d4142fe553ea5ab31b30c2ab0ae4de7e610948b53
 def inspect(data, plan, audit):
     """Keep the original verdict even when all local plane probes pass."""
     specs = frozen.schedule(plan)
+    binding = q.digest(audit)
+    plan_digest = q.digest(plan)
+    digest = sha256(data).hexdigest()
     report = dict(version="S1.1", scheduled=len(specs), planes=[], accepted=False)
     try:
         frozen.validate(data, plan, audit)
         report["accepted"] = True
     except ValueError as exc:
         report["error"] = str(exc)
+    report.update(plan=plan_digest, sha256=digest, mapping=binding)
     if not specs:
         return report
     try:
@@ -71,6 +75,13 @@ def validate(data, plan, audit):
 def export_active(vector, seed, plan, *, slots=None, stats=None):
     from morphospace import r4
     before = q.digest(plan)
-    data,audit = r4.export_active(vector,seed,plan,slots=slots,stats=stats)
+    try:
+        data,audit = r4.export_active(vector,seed,plan,slots=slots,stats=stats)
+    finally:
+        q.need(before==q.digest(plan), "plan drift")
     q.need(before==q.digest(plan)==audit["planSha256"], "plan drift")
-    return data,audit,inspect(data,plan,audit)
+    q.need(sha256(data).hexdigest()==audit["sha256"], "byte drift")
+    mapping = q.digest(audit)
+    report = inspect(data,plan,audit)
+    q.need(before==q.digest(plan) and mapping==q.digest(audit), "input drift")
+    return data,audit,report
