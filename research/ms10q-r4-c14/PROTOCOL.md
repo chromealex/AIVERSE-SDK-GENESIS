@@ -42,3 +42,17 @@ hash seeds (0 and 1) for the frozen trial as specified. No native mode
 claim for this diagnostic. Keep both historical archive comparison and
 local same-runtime reference separate. Use C4 62a1924e for local plane
 evidence. The full matrix belongs to C17.
+
+## Supplemental contact-only audit after C23 trial
+C23 reports uncertainty on its six fixed cases. Do not select variants.
+Before evaluating the remaining inputs, pin one diagnostic of the
+unchanged mandatory union.checked gate for all 210 plans. Use both
+archived R2 mode records, one evaluation per identical digest, ARM
+3.11 for E2 plans and the reference producer x86_64 3.12 for the 12
+different archived reference plan hashes. An R2 non-export without a
+stored plan uses E2 explicitly. Preserve every mismatch or missing input.
+Report unknown contact, certified gap, other refusal or gate passed.
+A gate pass implies no GLB claim. For all 25 R2 exports, count the
+unambiguous losses at this necessary condition, former full passes
+affected, original and extra planes blocked. Keep all unmeasured stages
+unknown. This diagnostic never runs the full package or extracts a mesh.
