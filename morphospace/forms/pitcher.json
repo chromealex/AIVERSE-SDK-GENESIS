@@ -1,0 +1,11 @@
+{
+  "version": "morphospace/1", "plant": 1, "symmetry": "radial",
+  "segments": 4, "length": 0.02, "width": 0.012, "depth": 0.012, "taper": 0.6, "cover": "leaf",
+  "color": [0.25, 0.45, 0.12], "accent": [0.6, 0.12, 0.1],
+  "axes": 1, "branchStart": 0, "leaves": 5, "leafLength": 0.09, "leafWidth": 0.025,
+  "leafAngle": 1.2, "leafBend": 0.3, "leafColor": [0.3, 0.55, 0.15], "variation": 0.08,
+  "appendages": [
+    {"kind": "pitcher", "layout": "single", "count": 5, "length": 0.16, "width": 0.05, "depth": 0.004,
+     "segments": 6, "pitch": 0.15, "bend": -0.2, "color": [0.55, 0.2, 0.12]}
+  ]
+}

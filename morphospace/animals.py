@@ -168,6 +168,12 @@ class _Plan:
             self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
     def appendages(self, body, head, a):
+        if a["kind"] in ("trap", "pitcher"):
+            return  # plant organs, built by plants.py
+        if a["kind"] == "membrane":
+            return self.membrane(body, a)
+        if a["kind"] == "plate":
+            return self.plates(body, a)
         paired = a["layout"] == "paired"
         ring = a["layout"] == "ring"
         count = a["count"]
@@ -203,6 +209,48 @@ class _Plan:
                     root[0] += cos(angle)*out
                     root = _move(root, self.up, sin(angle)*out)
                 self.chain(parent, root, sign*yaw, a)
+
+    def membrane(self, body, a):
+        """Gliding membrane: a thin sheet out of each flank, `length` wide,
+        at the dihedral `pitch` above the lateral ray, `depth` thick. Its root
+        chord runs along the body from position -/+ spacing (at least 5 % of
+        the body each way) and narrows by a third to the free edge, so the
+        axis is straight and `up` (the chord) points forwards."""
+        n = a["segments"]
+        reach = max(a["spacing"], .05)
+        lo, hi = max(0., a["position"]-reach), min(1., a["position"]+reach)
+        center, (w, h) = _sample(body, (lo+hi)/2)
+        angle = a["pitch"]
+        chord = self.length*(hi-lo)/2
+        root = .8*_reach(w, h, angle)
+        for sign in (-1, 1):
+            across = _move([sign*cos(angle), 0., 0.], self.up, sin(angle))
+            points, radii = [], []
+            for i in range(n+1):
+                t = i/n
+                points.append(_move(center, across, root + a["length"]*t))
+                radii.append([chord*(1-.35*t), a["depth"]*(1-.5*t)/2])
+            self.add(body, points, radii, a["color"], self.forward, role="membrane")
+
+    def plates(self, body, a):
+        """Segmented armour: `count` bands across the back, `spacing` apart
+        around `position`, each `width` long, `depth` thick, wrapping `yaw`
+        either side of the top (at least 0.2 rad)."""
+        count, n = a["count"], a["segments"]
+        wrap = max(abs(a["yaw"]), .2)
+        for i in range(count):
+            u = max(0., min(1., a["position"]+(i-(count-1)/2)*a["spacing"]))
+            center, (w, h) = _sample(body, u)
+            points, radii = [], []
+            for k in range(n+1):
+                s = 2*k/n-1
+                angle = pi/2 + wrap*s
+                out = _reach(w, h, angle) + .25*a["depth"]
+                p = center.copy()
+                p[0] += cos(angle)*out
+                points.append(_move(p, self.up, sin(angle)*out))
+                radii.append([a["width"]/2, a["depth"]*(1-.4*abs(s))/2])
+            self.add(body, points, radii, a["color"], self.forward, role="plate")
 
     def chain(self, parent, root, yaw, a):
         limb = a["kind"] == "limb"

@@ -97,8 +97,12 @@ inline bodyplan::Plan readPlan(const plugins::json::Value& v) {
     p.viable=!viable || viable->boolean(true);
     p.skeleton=v["skeleton"].str()=="exo" ? Skeleton::exo : Skeleton::endo;
     p.thermo=v["thermo"].str()=="ectotherm" ? Thermo::ectotherm : Thermo::endotherm;
-    for (auto c:{Cover::fur,Cover::feathers,Cover::scales,Cover::skin,Cover::chitin,Cover::shell})
+    if (v["skeleton"].str()=="hydro") p.skeleton=Skeleton::hydro;
+    for (auto c:{Cover::fur,Cover::feathers,Cover::scales,Cover::skin,Cover::chitin,Cover::shell,Cover::plates})
         if (v["cover"].str()==name(c)) p.cover=c;
+    for (auto f:{Form::legged,Form::limbless,Form::radial,Form::tentacled,Form::gliding})
+        if (v["form"].str()==name(f)) p.form=f;
+    p.arms=int(num(v,"arms",0)); p.armMm=num(v,"armMm",0); p.plates=int(num(v,"plates",0));
     p.legPairs=int(num(v,"legPairs",2)); p.wingPairs=int(num(v,"wingPairs",0)); p.finPairs=int(num(v,"finPairs",0));
     p.eyes=int(num(v,"eyes",2));
     p.massMg=num(v,"massMg",1); p.lengthMm=num(v,"lengthMm",1); p.widthMm=num(v,"widthMm",1);
@@ -114,8 +118,8 @@ inline bodyplan::Plan readPlan(const plugins::json::Value& v) {
     };
     rgb("color",p.color); rgb("accent",p.accent);
     p.antennae=p.skeleton==Skeleton::exo;
-    p.beak=p.niche==Niche::flyer && p.skeleton==Skeleton::endo;
-    p.sprawl=p.thermo==Thermo::ectotherm && p.niche!=Niche::swimmer;
+    p.beak=p.niche==Niche::flyer && p.skeleton==Skeleton::endo && p.form==Form::legged;
+    p.sprawl=p.thermo==Thermo::ectotherm && p.niche!=Niche::swimmer && p.form!=Form::limbless;
     return p;
 }
 
