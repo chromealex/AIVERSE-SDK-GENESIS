@@ -39,6 +39,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 6. **Materials.** Procedural PRISMA textures from `coat`/`web` traits; palette depends on the planet.
 7. **Demo scene.** First cut in [examples/scene](docs/scene.md): terrain, sea, grove, a breeding herd with per-individual genes, the solved gait and predators, presets on keys 1–6, gravity on G/H; behaviour of all five niches from their planet plans ([docs/behavior.md](docs/behavior.md)): herding and flight, pack pursuit or ambush, soaring or flapping flyers, schooling swimmers, crawlers. Plants follow the planet's plant plans (item 2b). Creatures are the C++ mesher's bodies of their niche plans with gait clips, baked per founder line and cached on disk; individuals vary by size, legs and coat from their genes without remeshing. Still to do: vegetation zones, on-screen panel, click-to-inspect. Target: terrain with water and vegetation zones; InputFlow panel (gravity, O₂, temperature, seed, “New world”); click a creature to see traits and ancestry; the six [biosphere](docs/biosphere.md) presets.
 9. **Living world at game scale.** [~] `src/Living.h` ([docs/living.md](docs/living.md)): region streaming with a per-region ledger, warm (formation on a seeded path) and hot (per-animal agent) tiers, thousands of animals around the player in well under 1 ms per tick, reactions to the player from each plan (flight distance, habituation and taming with follow/stay/guard, hunting, predators that stalk and bite), render LOD by projected size. Drawn in `genesis_wild` (examples/scene/WildScene.cpp): 128 m terrain tiles to 900 m, instanced primitive bodies with posed limbs and instanced trees, a player with walk/crouch/feed/strike/orders; 6x fewer draw calls with instancing, 0.3 ms GENESIS CPU per frame at 2.6k animals. Still to do: skinned bodies from the bake cache with index-only LODs and engine baked crowd animation, a GPU frame measurement on hardware.
+9a. **Minds.** [x] Late in evolution the species best able to think may awaken ([docs/sapience.md](docs/sapience.md), `sapience` method): potential from hands, brain room, oxygen, food and society; an upright body with arms; culture stages from tool users to fire keepers and settlers; tools, materials and shelters from the planet; band, camp layout and attitude to the player. Game-level, not science. Still to do: draw the people and their camps in `genesis_wild`, feed back into the ecosystem.
 8. **Checks.** Same seed → same world and mesh hashes in modes 0 and 1; time budget reported in CI; glTF Validator; demo builds on two platforms.
 
 **Exit:** all slice criteria met and a 60-second demo video recorded.
@@ -68,6 +69,6 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
-intelligence, new translations of science docs. Science may return later as a thin
+intelligence (game-level minds are item 9a), new translations of science docs. Science may return later as a thin
 plausibility layer with a few invariant tests (mass and energy balance, gravity
 scaling, bone strength limits).
