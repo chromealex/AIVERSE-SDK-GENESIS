@@ -1,16 +1,22 @@
 #pragma once
-// Two players in one genesis_wild world over TCP (src/Sync.h lockstep, examples/netplay/Net.h).
+// Several players in one genesis_wild world over TCP (src/Sync.h, examples/netplay/Net.h).
+// Renderer-free: the window (WildScene.cpp) and the headless check (tests/WildNet.cpp) share it.
 //
-//   GENESIS_WILD_NET=host[:PORT]        listen on 127.0.0.1 (PORT 0 or none: a free one, printed)
-//   GENESIS_WILD_NET=join:PORT[@ADDR]   connect to a host (ADDR default 127.0.0.1)
+//   GENESIS_WILD_NET=host[:PORT[:PLAYERS]]   listen on 127.0.0.1 (PORT 0 or none: a free one,
+//                                            printed), PLAYERS 2..8 (default 2)
+//   GENESIS_WILD_NET=join:PORT[@ADDR]        connect to a host (ADDR default 127.0.0.1)
+//   GENESIS_WILD_NET_ROLLBACK=1              (host) rollback instead of lockstep for the session
 //
-// The host sends the session ticket (world request, seed) and the world settings (density,
-// simulation tier); the client builds its world from them, not from its own command line or
-// machine profile, so both worlds start identical. Each frame the local player and its commands
-// go out as quantised inputs; the world steps only when both players' inputs for the tick are in.
-// The other player is drawn where the shared world has it. Limits: two players, the GPU crowd
-// twin is off (its results are only checked on one machine), no rejoin in the window (the
-// headless demo examples/netplay has it), a lost connection freezes the shared world.
+// Star topology: every client talks only to the host, the host relays each client's inputs and
+// digests to all the others. The host sends the ticket (world request, seed, player slots) and
+// the world settings (density, simulation tier, mode); clients build their world from them, not
+// from their own command line or machine profile.
+//
+// Lockstep: a client joins from the host's snapshot (World::snapshot + pending inputs), the
+// first time as well as after it dropped out; a player that leaves holds the others until a new
+// process takes its slot. Rollback: the session starts once every slot is connected and a slot
+// cannot be taken again (Rollback has no snapshot join). Limits: the host is not replaced if it
+// leaves; no authentication; the GPU crowd twin stays off (WildScene.cpp).
 #include "Sync.h"
 #include <cstdio>
 #include <cstdlib>
@@ -25,147 +31,251 @@ namespace aiverse::genesis::scene {
 class WildNet {
 public:
     enum class Role { off, host, join };
-    struct Settings { std::int32_t densityPermille=1000; std::uint8_t simTier=2; };
+    struct Settings { std::int32_t densityPermille=1000; std::uint8_t simTier=2, players=2; bool rollback=false; };
 
     static constexpr std::uint64_t kSeed=0x57494c44ULL;   // the window's world seed
+    static constexpr int kMaxPlayers=8;
 
-    // From GENESIS_WILD_NET; off when unset.
-    void configure() {
-        const char* e=std::getenv("GENESIS_WILD_NET");
-        if (!e || !*e) return;
-        const std::string v=e;
+    // From GENESIS_WILD_NET (or the given text); off when empty.
+    void configure(const char* text=std::getenv("GENESIS_WILD_NET")) {
+        if (!text || !*text) return;
+        const std::string v=text;
         if (v.rfind("host",0)==0) {
             role_=Role::host;
-            const auto c=v.find(':');
-            port_=c==std::string::npos ? 0 : std::atoi(v.c_str()+c+1);
+            int port=0, players=2;
+            if (v.size()>4 && v[4]==':') std::sscanf(v.c_str()+5,"%d:%d",&port,&players);
+            port_=port;
+            settings_.players=std::uint8_t(std::clamp(players,2,kMaxPlayers));
         } else if (v.rfind("join:",0)==0) {
             role_=Role::join;
             std::string rest=v.substr(5);
             const auto at=rest.find('@');
             if (at!=std::string::npos) { address_=rest.substr(at+1); rest=rest.substr(0,at); }
             port_=std::atoi(rest.c_str());
-        } else std::fprintf(stderr,"GENESIS_WILD_NET=%s: expected host[:PORT] or join:PORT[@ADDR]\n",e);
+        } else std::fprintf(stderr,"GENESIS_WILD_NET=%s: expected host[:PORT[:PLAYERS]] or join:PORT[@ADDR]\n",text);
     }
     Role role() const { return role_; }
     bool on() const { return role_!=Role::off; }
-    std::uint32_t self() const { return role_==Role::join ? 1 : 0; }
-    std::uint32_t other() const { return 1-self(); }
-    bool connected() const { return link_.open() && started_; }
-    const std::optional<sync::Desync>& desync() const { return lock_ ? lock_->desync() : none_; }
-    std::int64_t tick() const { return lock_ ? lock_->tick() : 0; }
+    int self() const { return self_; }
+    int players() const { return settings_.players; }
+    bool rollback() const { return settings_.rollback; }
+    int port() const { return listener_ ? listener_->port() : port_; }
+    const Settings& settings() const { return settings_; }
+    std::int64_t tick() const { return lock_ ? lock_->tick() : roll_ ? roll_->tick() : 0; }
     std::size_t sentBytes() const { return sent_; }
+    std::int64_t rollbacks() const { return roll_ ? roll_->rollbacks() : 0; }
+    const std::optional<sync::Desync>& desync() const { return lock_ ? lock_->desync() : roll_ ? roll_->desync() : none_; }
+    // Connected clients (host) or whether the host is there (client).
+    int connected() const {
+        if (role_==Role::join) return link_.open() ? 1 : 0;
+        int n=0;
+        for (const auto& l:clients_) n+=l.open();
+        return n;
+    }
+    bool running() const { return (lock_ || roll_) && (role_==Role::host ? started_ : link_.open() && started_); }
 
-    // Host: start listening (prints the port). Client: connect and wait up to `waitS` for the
-    // host's ticket and settings; returns them (the world request replaces the local one).
-    bool openHost(const std::string& request,const Settings& s) {
+    // Host: listen and remember what to send.
+    bool openHost(const std::string& request,Settings s) {
         try { listener_=std::make_unique<netplay::Listener>(port_); }
         catch (const std::exception& ex) { std::fprintf(stderr,"net: %s\n",ex.what()); role_=Role::off; return false; }
-        ticket_.version=version(); ticket_.numeric=AIVERSE_NUMERIC_FLOAT; ticket_.world=request; ticket_.seed=kSeed; ticket_.peers=2;
+        s.players=settings_.players;
+        if (const char* r=std::getenv("GENESIS_WILD_NET_ROLLBACK"); r && *r=='1') s.rollback=true;   // or set by the caller
         settings_=s;
-        std::printf("net: hosting on 127.0.0.1:%d, waiting for the second player\n",listener_->port());
+        ticket_.version=version(); ticket_.numeric=AIVERSE_NUMERIC_FLOAT; ticket_.world=request; ticket_.seed=kSeed; ticket_.peers=s.players;
+        clients_.resize(std::size_t(s.players));
+        std::printf("net: hosting %d players (%s) on 127.0.0.1:%d\n",int(s.players),s.rollback ? "rollback" : "lockstep",listener_->port());
         std::fflush(stdout);
         return true;
     }
-    std::optional<std::pair<std::string,Settings>> join(double waitS=60) {
-        try { link_=netplay::Link::connect(address_,port_); }
-        catch (const std::exception& ex) { std::fprintf(stderr,"net: %s (%s:%d)\n",ex.what(),address_.c_str(),port_); role_=Role::off; return std::nullopt; }
-        std::optional<sync::Ticket> t;
-        std::optional<Settings> s;
-        for (int ms=0;ms<int(waitS*1000) && link_.open() && !(t && s);ms+=20) {
-            for (auto& f:link_.receive(20)) {
-                if (f.empty()) continue;
-                if (t && s) { early_.push_back(std::move(f)); continue; }
-                if (f[0]==kTicket) t=sync::Ticket::decode(body(f));
-                else if (f[0]==kSettings && f.size()==6) {
-                    Settings v;
-                    v.densityPermille=std::int32_t(std::uint32_t(f[1])|std::uint32_t(f[2])<<8|std::uint32_t(f[3])<<16|std::uint32_t(f[4])<<24);
-                    v.simTier=f[5];
-                    s=v;
-                } else early_.push_back(std::move(f));
+    // Client: connect; then call handshake() until it returns the host's world request.
+    bool connect() {
+        try { link_=netplay::Link::connect(address_,port_); return true; }
+        catch (const std::exception& ex) { std::fprintf(stderr,"net: %s (%s:%d)\n",ex.what(),address_.c_str(),port_); role_=Role::off; return false; }
+    }
+    std::optional<std::string> handshake(int waitMs=0) {
+        if (role_!=Role::join) return std::nullopt;
+        for (auto& f:link_.receive(waitMs)) {
+            if (f.empty()) continue;
+            if (ready_) { early_.push_back(std::move(f)); continue; }
+            switch (f[0]) {
+            case kTicket: ticketIn_=sync::Ticket::decode(body(f)); break;
+            case kSettings:
+                if (f.size()==8) {
+                    settings_.densityPermille=std::int32_t(std::uint32_t(f[1])|std::uint32_t(f[2])<<8|std::uint32_t(f[3])<<16|std::uint32_t(f[4])<<24);
+                    settings_.simTier=f[5]; settings_.players=f[6]; settings_.rollback=f[7]!=0;
+                    gotSettings_=true;
+                }
+                break;
+            case kSlot: if (f.size()==2) self_=f[1]; break;
+            case kSnapshot: snapshot_=body(f); ready_=true; break;
+            case kStart: ready_=true; started_=true; break;
+            default: early_.push_back(std::move(f)); break;
             }
         }
-        if (!t || !s) { std::fprintf(stderr,"net: no ticket from the host\n"); role_=Role::off; return std::nullopt; }
-        const auto why=sync::accept(*t,version(),AIVERSE_NUMERIC_FLOAT);
-        if (!why.empty() || t->seed!=kSeed || t->peers!=2) { std::fprintf(stderr,"net: %s\n",why.empty() ? "unexpected ticket" : why.c_str()); role_=Role::off; return std::nullopt; }
-        ticket_=*t; settings_=*s;
-        std::printf("net: joined the host's world as player 2\n");
+        if (!link_.open() && !ready_) { std::fprintf(stderr,"net: the host closed the connection (session full?)\n"); role_=Role::off; return std::nullopt; }
+        if (!ready_ || !ticketIn_ || !gotSettings_ || self_<1) return std::nullopt;
+        const auto why=sync::accept(*ticketIn_,version(),AIVERSE_NUMERIC_FLOAT);
+        if (!why.empty() || ticketIn_->seed!=kSeed || int(ticketIn_->peers)!=settings_.players) {
+            std::fprintf(stderr,"net: %s\n",why.empty() ? "unexpected ticket" : why.c_str());
+            role_=Role::off;
+            return std::nullopt;
+        }
+        ticket_=*ticketIn_;
+        std::printf("net: joined as player %d of %d (%s)\n",self_+1,int(settings_.players),settings_.rollback ? "rollback" : "lockstep");
         std::fflush(stdout);
-        return std::make_pair(t->world,*s);
+        return ticket_.world;
     }
 
-    // The world is built and warmed up the same way on both sides: start the lockstep.
-    void begin() {
-        lock_=std::make_unique<sync::Lockstep>(2,self());
-        if (role_==Role::join) { started_=true; send(kReady,{}); }
+    // The world is built: start the session. A client restores the host's snapshot into it.
+    // Returns false when the snapshot does not restore (the session is then off).
+    bool begin(living::World& world) {
+        sync::LivingSim sim{world};
+        if (settings_.rollback) roll_=std::make_unique<sync::Rollback>(std::uint32_t(settings_.players),std::uint32_t(self_),1,15,8);
+        else lock_=std::make_unique<sync::Lockstep>(std::uint32_t(settings_.players),std::uint32_t(self_));
+        if (role_==Role::host) { started_=!settings_.rollback; return true; }
+        if (snapshot_.empty()) return true;
+        if (!lock_ || !lock_->join(sim,snapshot_)) { std::fprintf(stderr,"net: the host's snapshot does not restore\n"); role_=Role::off; return false; }
+        std::printf("net: world restored at tick %lld from %zu bytes\n",(long long)lock_->tick(),snapshot_.size());
+        std::fflush(stdout);
+        snapshot_.clear();
+        started_=true;
+        return true;
     }
 
-    // Every frame: accept the client (host), take messages. Commands for the next input.
-    void pump() {
-        if (!lock_) return;
-        if (role_==Role::host && !link_.open() && listener_) {
-            if (auto l=listener_->tryAccept(0)) {
-                link_=std::move(*l);
-                link_.send(frame(kTicket,ticket_.encode()));
-                Bytes s{kSettings};
-                for (int i=0;i<4;++i) s.push_back(std::uint8_t(std::uint32_t(settings_.densityPermille)>>(8*i)));
-                s.push_back(settings_.simTier);
-                link_.send(s);
-                std::printf("net: second player connected\n");
-                std::fflush(stdout);
-            }
-        }
-        if (!link_.open()) {
-            if (started_ && !lost_) { lost_=true; std::printf("net: connection lost at tick %lld, the shared world stops\n",(long long)lock_->tick()); std::fflush(stdout); }
-            return;
-        }
+    // Every frame: the host takes new clients (sending them the world) and relays messages.
+    void pump(living::World& world) {
+        if (!lock_ && !roll_) return;
+        if (role_==Role::host) { accept(world); relay(); return; }
         auto frames=link_.receive(0);
         if (!early_.empty()) { frames.insert(frames.begin(),early_.begin(),early_.end()); early_.clear(); }
         for (const auto& f:frames) {
             if (f.empty()) continue;
-            if (f[0]==kReady) started_=true;
-            else if (f[0]==kSync && !lock_->receive(body(f))) std::fprintf(stderr,"net: bad message from the other player\n");
+            if (f[0]==kStart) started_=true;
+            else if (f[0]==kSync) take(body(f),-1);
         }
+        if (!link_.open() && !lost_) { lost_=true; std::printf("net: the host left at tick %lld, the shared world stops\n",(long long)tick()); std::fflush(stdout); }
     }
     void command(const living::Command& c) {
         sync::Command q;
         q.kind=c.kind; q.order=c.order; q.reachMm=std::int32_t(c.reachM*1000.f+.5f); q.massG=std::int32_t(c.massKg*1000.f);
         commands_.push_back(q);
     }
-    // Step the shared world once, if both players' inputs for the tick are in; then send ours
-    // for tick + delay. False: waiting for the other player.
+    // Step the shared world once if it can (lockstep: every player's input for the tick is in;
+    // rollback: within the prediction window), then send our input. False: waiting.
     bool step(living::World& world,const living::Player& local) {
-        if (!lock_ || !connected()) return false;
+        if (!running()) return false;
         sync::LivingSim sim{world};
-        const auto d=lock_->advance(sim);
-        if (!d) return false;
-        if (!d->empty()) send(kSync,*d);
-        auto in=sync::Input::of(local);
-        in.commands=std::move(commands_);
-        commands_.clear();
-        send(kSync,lock_->submit(std::move(in)));
+        auto input=[&] { auto in=sync::Input::of(local); in.commands=std::move(commands_); commands_.clear(); return in; };
+        if (lock_) {
+            while (lock_->owes()) broadcast(lock_->submit(input()));   // after a join: refill the delay window
+            const auto d=lock_->advance(sim);
+            if (!d) return false;
+            if (!d->empty()) broadcast(*d);
+            broadcast(lock_->submit(input()));
+            return true;
+        }
+        const auto out=roll_->advance(sim);
+        if (!out) return false;
+        for (const auto& d:*out) broadcast(d);
+        broadcast(roll_->submit(input()));
         return true;
     }
 
+    // Rollback: step again where predictions were wrong and confirm what can be, without a new
+    // tick (a finished session settles to the confirmed world). First tick not yet confirmed.
+    void settle(living::World& world) {
+        if (!roll_) return;
+        sync::LivingSim sim{world};
+        for (const auto& d:roll_->settle(sim)) broadcast(d);
+    }
+    std::int64_t confirmed() const { return roll_ ? roll_->confirmed() : tick(); }
+
 private:
-    enum Frame : std::uint8_t { kTicket='T', kSettings='W', kReady='R', kSync='M' };
+    enum Frame : std::uint8_t { kTicket='T', kSettings='W', kSlot='I', kSnapshot='S', kStart='G', kSync='M' };
     using Bytes=sync::Bytes;
-    static std::string version() { return "genesis-wild-1"; }
+    static std::string version() { return "genesis-wild-2"; }
     static Bytes frame(Frame f,const Bytes& b) { Bytes o{f}; o.insert(o.end(),b.begin(),b.end()); return o; }
     static Bytes body(const Bytes& f) { return Bytes(f.begin()+1,f.end()); }
-    void send(Frame f,const Bytes& b) { link_.send(frame(f,b)); sent_+=b.size()+5; }
+
+    void sendTo(netplay::Link& l,const Bytes& framed) { if (l.open()) { l.send(framed); sent_+=framed.size()+4; } }
+    // Our own message: to the host, or (host) to every client.
+    void broadcast(const Bytes& message) {
+        const auto f=frame(kSync,message);
+        if (role_==Role::join) sendTo(link_,f);
+        else for (auto& l:clients_) sendTo(l,f);
+    }
+    void take(const Bytes& message,int from) {
+        const bool ok=lock_ ? lock_->receive(message) : roll_->receive(message);
+        if (!ok) std::fprintf(stderr,"net: bad message%s\n",from>0 ? " from a client" : "");
+    }
+
+    void accept(living::World& world) {
+        if (!listener_) return;
+        while (auto l=listener_->tryAccept(0)) {
+            int slot=-1;
+            for (int s=1;s<int(clients_.size()) && slot<0;++s) if (!clients_[std::size_t(s)].open()) slot=s;
+            if (slot<0 || (settings_.rollback && started_)) {
+                std::printf("net: a player was turned away (%s)\n",slot<0 ? "session full" : "rollback session already running");
+                std::fflush(stdout);
+                continue;   // the link closes here
+            }
+            auto& c=clients_[std::size_t(slot)];
+            c=std::move(*l);
+            sendTo(c,frame(kTicket,ticket_.encode()));
+            Bytes s{kSettings};
+            for (int i=0;i<4;++i) s.push_back(std::uint8_t(std::uint32_t(settings_.densityPermille)>>(8*i)));
+            s.push_back(settings_.simTier); s.push_back(settings_.players); s.push_back(settings_.rollback ? 1 : 0);
+            sendTo(c,s);
+            sendTo(c,Bytes{kSlot,std::uint8_t(slot)});
+            if (lock_) {
+                // Lockstep: the world as it is now and the inputs we hold, the first time as well.
+                sync::LivingSim sim{world};
+                const auto snap=lock_->snapshot(sim);
+                sendTo(c,frame(kSnapshot,snap));
+                std::printf("net: player %d joined at tick %lld (%zu-byte snapshot)\n",slot+1,(long long)lock_->tick(),snap.size());
+            } else std::printf("net: player %d connected\n",slot+1);
+            std::fflush(stdout);
+            if (roll_ && connected()==int(clients_.size())-1) {
+                for (auto& o:clients_) sendTo(o,Bytes{kStart});
+                started_=true;
+                std::printf("net: all %d players are in, the session starts\n",int(clients_.size()));
+                std::fflush(stdout);
+            }
+        }
+    }
+    // Host: each client's messages are ours and every other client's.
+    void relay() {
+        for (int s=1;s<int(clients_.size());++s) {
+            auto& c=clients_[std::size_t(s)];
+            if (!c.open()) continue;
+            for (const auto& f:c.receive(0)) {
+                if (f.empty() || f[0]!=kSync) continue;
+                take(body(f),s);
+                for (int o=1;o<int(clients_.size());++o) if (o!=s) sendTo(clients_[std::size_t(o)],f);
+            }
+            if (!c.open()) {
+                std::printf("net: player %d left at tick %lld%s\n",s+1,(long long)tick(),lock_ ? ", waiting for a new player in that slot" : "");
+                std::fflush(stdout);
+            }
+        }
+    }
 
     Role role_=Role::off;
-    int port_=0;
+    int port_=0, self_=0;
     std::string address_="127.0.0.1";
     std::unique_ptr<netplay::Listener> listener_;
-    netplay::Link link_;
+    std::vector<netplay::Link> clients_;   // host: by slot (0 is the host itself)
+    netplay::Link link_;                    // client: to the host
     std::unique_ptr<sync::Lockstep> lock_;
+    std::unique_ptr<sync::Rollback> roll_;
     sync::Ticket ticket_;
+    std::optional<sync::Ticket> ticketIn_;
     Settings settings_;
+    Bytes snapshot_;
     std::vector<Bytes> early_;
     std::vector<sync::Command> commands_;
     std::optional<sync::Desync> none_;
-    bool started_=false, lost_=false;
+    bool started_=false, lost_=false, ready_=false, gotSettings_=false;
     std::size_t sent_=0;
 };
 

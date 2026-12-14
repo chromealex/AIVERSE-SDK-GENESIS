@@ -30,9 +30,10 @@
 //      bloom off, AIVERSE_POSTFX=off|low|medium|high PRISMA tier (default Medium, High on ultra),
 //      GENESIS_WILD_QUIT_AFTER=N quits after N drawn frames (benchmarks; on a Mac with AIVERSE_BENCH_UNCAPPED=1
 //      for FPS above the display rate, and GENESIS_WILD_GOVERNOR=0 for a fixed look),
-//      GENESIS_WILD_NET=host[:PORT] | join:PORT[@ADDR] two players in one world over TCP (WildNet.h,
-//      lockstep; the client takes the host's world request and settings), GENESIS_WILD_SCRIPT=meet walks
-//      the player to the other one.
+//      GENESIS_WILD_NET=host[:PORT[:PLAYERS]] | join:PORT[@ADDR] several players in one world over TCP
+//      (WildNet.h; the host relays, clients take its world request and settings and join from its
+//      snapshot, also after dropping out), GENESIS_WILD_NET_ROLLBACK=1 (host) rollback instead of lockstep,
+//      GENESIS_WILD_SCRIPT=meet walks the player to the host (the host to player 2).
 #include "Atmosphere.h"
 #include "Crowd.h"
 #include "Player.h"
@@ -49,6 +50,7 @@
 #include "engine/gfx/vulkan/Vulkan.h"
 #endif
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -99,9 +101,9 @@ struct App {
     crowd::Land land;
     render::Mesh sea, avatar;
     PlayerFigure figure;   // the lofted humanoid (Player.h); the capsule `avatar` stands in when it fails
-    PlayerFigure otherFigure;   // the second player of a network session
+    std::array<PlayerFigure,WildNet::kMaxPlayers> others;   // the other players of a network session
     WildNet net;
-    float otherFacing=0;
+    std::array<float,WildNet::kMaxPlayers> otherFacing{};
     std::optional<quality::Tier> netSim;   // the host's simulation tier (client)
     float playerSpeed=0;
     render::Camera cam;
@@ -240,12 +242,13 @@ struct App {
         }
         player.y=wild->height(player.x,player.z);
         wild->setPlayer(player);
-        // Stream the first rings and the first tiles before the first frame (both players of a
-        // session warm up the same way, then the second one stands a few metres off).
+        // Stream the first rings and the first tiles before the first frame. A session client then
+        // takes the host's world (snapshot): back where it was if its slot played before, else a
+        // few metres from the host.
         for (int i=0;i<120;++i) wild->step();
-        if (net.on()) {
-            net.begin();
-            if (net.self()==1) { player.x+=4; player.z+=2; player.y=wild->height(player.x,player.z); }
+        if (net.on() && net.begin(*wild) && me()>0) {
+            if (me()<wild->players() && wild->player(me()).x!=0) { player=wild->player(me()); player.active=!spectator; }
+            else { player.x+=4.f*float(me()); player.z+=2.f; player.y=wild->height(player.x,player.z); }
         }
         for (int i=0;i<200 && land.tiles()<400;++i) land.update(*dev,player.x,player.z);
         light();
@@ -410,10 +413,12 @@ struct App {
             }
             vx=to.x; vz=to.z; speed=best>30 ? 6.f : 0.f;   // run toward the nearest flock, then watch it
         } else if (script=="meet" && net.on() && wild->players()>1) {
-            // Walk up to the other player, stop beside it; the camera keeps both in view.
-            const auto& o=wild->player(int(net.other()));
+            // Walk up to the host (player 1; the host to player 2), stop beside it; the camera keeps
+            // both in view. Followers keep a few metres apart by slot.
+            const auto& o=wild->player(me()==0 ? 1 : 0);
             const float dx=o.x-player.x, dz=o.z-player.z, d=std::hypot(dx,dz);
-            vx=dx; vz=dz; speed=d>4 ? (d>20 ? 4.f : 1.6f) : 0.f;
+            const float stop=2.f+2.5f*float(me());
+            vx=dx; vz=dz; speed=d>stop ? (d>20 ? 4.f : 2.4f) : 0.f;
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",14)); cam.pitch=.3f;
             cam.yaw=std::atan2(dz,dx)+3.14159f+.7f;
         } else if (script=="approach") {
@@ -463,8 +468,9 @@ struct App {
         double tick=0;
         const int catchUp=std::max(look.maxCatchUpSteps,1);
         if (net.on()) {
-            // Shared world: a tick steps only when both players' inputs for it are in.
-            net.pump();
+            // Shared world: a tick steps only when every player's input for it is in (or, under
+            // rollback, within the prediction window).
+            net.pump(*wild);
             while (acc>=living::World::kDt && steps<catchUp && net.step(*wild,player)) { tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
             acc=std::min(acc,double(living::World::kDt)*catchUp);
             if (net.desync() && frames%300==0) std::printf("net: desync at tick %lld\n",(long long)net.desync()->tick);
@@ -500,17 +506,22 @@ struct App {
             renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
                               spectator ? float4{.6f,.6f,.7f,.5f} : float4{.85f,.3f,.2f,1});
         }
-        if (net.on() && wild->players()>1) {
-            // The other player, where the shared world has it, tinted so the two are told apart.
-            const auto& o=wild->player(int(net.other()));
+        for (int i=0;net.on() && i<std::min(wild->players(),WildNet::kMaxPlayers);++i) {
+            // The other players, where the shared world has them, each tinted its own colour.
+            if (i==me()) continue;
+            static const float4 tints[WildNet::kMaxPlayers]={{1,.8f,.6f,1},{.55f,.7f,1,1},{.6f,1,.6f,1},{1,.6f,.9f,1},{1,1,.55f,1},{.6f,1,1,1},{.8f,.65f,1,1},{1,.7f,.6f,1}};
+            const auto& o=wild->player(i);
+            if (o.x==0 && o.z==0) continue;   // a slot nobody has played yet
             const float os=std::hypot(o.vx,o.vz);
-            if (os>.1f) otherFacing=std::atan2(o.vz,o.vx);
-            const float4 tint=o.active ? float4{.55f,.7f,1.f,1} : float4{.6f,.7f,.9f,.5f};
-            if (otherFigure.ready()) {
-                otherFigure.step(float(dt),wild->riding(int(net.other())) ? 0.f : os,o.crouch);
-                otherFigure.draw(renderer,o.x,o.y,o.z,otherFacing,tint);
+            if (os>.1f) otherFacing[std::size_t(i)]=std::atan2(o.vz,o.vx);
+            float4 tint=tints[i];
+            if (!o.active) tint.w=.5f;
+            auto& fig=others[std::size_t(i)];
+            if (fig.ready()) {
+                fig.step(float(dt),wild->riding(i) ? 0.f : os,o.crouch);
+                fig.draw(renderer,o.x,o.y,o.z,otherFacing[std::size_t(i)],tint);
             } else {
-                renderer.drawMesh(avatar,mat4::translate({o.x,o.y,o.z})*mat4::rotateY(-otherFacing)*mat4::scale({1,o.crouch ? .65f : 1.f,1}),tint);
+                renderer.drawMesh(avatar,mat4::translate({o.x,o.y,o.z})*mat4::rotateY(-otherFacing[std::size_t(i)])*mat4::scale({1,o.crouch ? .65f : 1.f,1}),tint);
             }
         }
         renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
@@ -554,10 +565,11 @@ struct App {
                 (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player(me()).health,wild->companions().size());
             if (net.on()) {
-                const auto& o=wild->player(std::min(int(net.other()),wild->players()-1));
-                std::printf("net: %s, shared tick %lld, %zu bytes sent, other player at %.0f,%.0f, digest %016llx, %s\n",
-                    net.connected() ? "connected" : "waiting",(long long)net.tick(),net.sentBytes(),o.x,o.z,
-                    (unsigned long long)wild->digest(),net.desync() ? "DESYNC" : "in sync");
+                std::string where;
+                for (int i=0;i<wild->players();++i) if (i!=me()) { char b[48]; std::snprintf(b,sizeof b," p%d %.0f,%.0f",i+1,wild->player(i).x,wild->player(i).z); where+=b; }
+                std::printf("net: player %d of %d, %s, %s, shared tick %lld, %zu bytes sent, rollbacks %lld, others%s, %s\n",
+                    me()+1,net.players(),net.rollback() ? "rollback" : "lockstep",net.running() ? "running" : "waiting",
+                    (long long)net.tick(),net.sentBytes(),(long long)net.rollbacks(),where.c_str(),net.desync() ? "DESYNC" : "in sync");
             }
             if (painter.animator().count) std::printf("clips: %s\n",painter.animator().summary().c_str());
             if (gpuStats) {
@@ -654,7 +666,7 @@ struct App {
             const std::filesystem::path dir=cache && *cache ? std::filesystem::path(cache)
                 : std::filesystem::path(home ? home : ".")/".cache"/"genesis-build"/"creatures";
             if (envInt("GENESIS_WILD_FIGURE",1) && figure.load(d,dir)) std::printf("player figure ready\n");
-            if (std::getenv("GENESIS_WILD_NET") && envInt("GENESIS_WILD_FIGURE",1)) otherFigure.load(d,dir);
+            if (std::getenv("GENESIS_WILD_NET") && envInt("GENESIS_WILD_FIGURE",1)) for (auto& o:others) o.load(d,dir);
         }
         cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=2500; cam.maxDistance=600; cam.minDistance=2;
         densityPermille=envInt("GENESIS_WILD_DENSITY",int(prof.sim.densityPermille));
@@ -674,12 +686,19 @@ struct App {
             WildNet::Settings s; s.densityPermille=densityPermille; s.simTier=std::uint8_t(prof.tier);
             net.openHost(pj::dump(request),s);
         } else if (net.role()==WildNet::Role::join) {
-            if (auto host=net.join()) {
+            // Wait for the host's world (a rollback session waits for every player).
+            std::optional<std::string> world;
+            if (net.connect()) {
+                std::printf("net: connected, waiting for the host's world\n");
+                std::fflush(stdout);
+                while (net.on() && !(world=net.handshake(50))) {}
+            }
+            if (world) {
                 std::string err;
-                if (!pj::parse(host->first,request,&err)) std::fprintf(stderr,"net: bad world request from the host: %s\n",err.c_str());
-                densityPermille=host->second.densityPermille;
-                netSim=quality::Tier(std::min<int>(host->second.simTier,int(quality::Tier::ultra)));
-                std::printf("net: host's world %s, density %lld, simulation tier %s\n",host->first.c_str(),(long long)densityPermille,quality::name(*netSim));
+                if (!pj::parse(*world,request,&err)) std::fprintf(stderr,"net: bad world request from the host: %s\n",err.c_str());
+                densityPermille=net.settings().densityPermille;
+                netSim=quality::Tier(std::min<int>(net.settings().simTier,int(quality::Tier::ultra)));
+                std::printf("net: host's world %s, density %lld, simulation tier %s\n",world->c_str(),(long long)densityPermille,quality::name(*netSim));
             }
         }
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -691,7 +710,7 @@ struct App {
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { figure.release(*dev); otherFigure.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
+        if (dev) { figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }
