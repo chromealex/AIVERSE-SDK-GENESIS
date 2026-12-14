@@ -25,4 +25,6 @@ rc=0
 (cd "$root";python3 -B mid2.py mid.jsonl) || rc=$?
 cmp "$root/mid.jsonl" "$d/mid.jsonl"
 python3 -B "$d/modes.py" "$root/mid.jsonl"
+cp "$d/repeat.py" "$root/"
+(cd "$root";python3 -B repeat.py) | cmp - "$d/repeat.json"
 exit "$rc"
