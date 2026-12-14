@@ -4,7 +4,7 @@
 //
 // Controls: drag / arrows orbit, wheel / +- zoom, 1..6 preset (earth, superEarth, ocean, redStar, locked,
 // alteredAir), N new herd seed, G / H gravity -/+ 200 milliG. Idle for 3 s: the camera orbits slowly.
-// Env: GENESIS_SCENE_WARMUP=N ticks before the first frame (default 900 = 30 s),
+// Env: GENESIS_SCENE_WARMUP=N ticks before the first frame (default 900 = 30 s), GENESIS_SCENE_DISTANCE=metres camera,
 //      GENESIS_SCENE_GLB=<file.glb> draws that static model (its own legs, no gait) instead of the primitive deer.
 //
 // Limitations: everything model-side is listed in Herd.h. Here: bodies are primitives (Body.h), legs
@@ -155,6 +155,13 @@ struct App {
         if (spec.trees) tree=treeMesh(*dev,spec);
         deer=buildPrimitiveDeer(*dev,spec.anatomy);
         if (spec.predator) hunter=buildPrimitiveDeer(*dev,spec.predatorAnatomy);
+        // Walk cycles under this planet's gravity; the herd advances Pose.phase by the solved stride.
+        const double g=double(spec.gravityMilliG)/1000.;
+        solveGait(deer,g);
+        herd->setStride(float(deer.gait.stride),float(deer.gait.speed));
+        if (spec.predator) { solveGait(hunter,g); herd->setHunterStride(float(hunter.gait.stride)); }
+        std::printf("gait pattern=%s stride=%.2fm cycle=%.2fs speed=%.2fm/s reachLimited=%d\n",deer.gait.pattern.c_str(),
+            deer.gait.stride,deer.gait.cycle,deer.gait.speed,int(deer.gait.reachLimited));
         if (glb) {
             // Match the primitive deer's height; a model that is long along Z is turned to face +X.
             const float lx=glb->boundsMax.x-glb->boundsMin.x, lz=glb->boundsMax.z-glb->boundsMin.z;
@@ -202,19 +209,24 @@ struct App {
     }
 
     // Centre of the larger grazing group (the two patches lie ~45 m apart, their mean is empty land).
+    // Centre of the densest group: the individual with most neighbours within 12 m, averaged with them.
     float3 centroid() {
-        float3 c[2]{{0,0,0},{0,0,0}};
-        int n[2]{0,0};
-        herd->world().each<Creature,Motion>([&](Entity,Creature& k,Motion& m) {
-            const int p=k.patch ? 1 : 0;
-            c[p]=c[p]+float3{m.x,m.y,m.z}; ++n[p];
-        });
-        const int p=n[1]>n[0] ? 1 : 0;
-        if (!n[p]) {
+        std::vector<float3> at;
+        herd->world().each<Creature,Motion>([&](Entity,Creature&,Motion& m) { at.push_back({m.x,m.y,m.z}); });
+        if (at.empty()) {
             const auto a=herd->patches()[0];
             return {a.first,herd->heightAt(a.first,a.second),a.second};
         }
-        return c[p]*(1.f/float(n[p]));
+        std::size_t best=0, most=0;
+        for (std::size_t i=0;i<at.size();++i) {
+            std::size_t n=0;
+            for (const auto& q:at) n+=(q.x-at[i].x)*(q.x-at[i].x)+(q.z-at[i].z)*(q.z-at[i].z)<144.f;
+            if (n>most) { most=n; best=i; }
+        }
+        float3 sum{0,0,0};
+        for (const auto& q:at)
+            if ((q.x-at[best].x)*(q.x-at[best].x)+(q.z-at[best].z)*(q.z-at[best].z)<144.f) sum=sum+q;
+        return sum*(1.f/float(most));
     }
 
     void controls() {
@@ -324,6 +336,14 @@ struct App {
         else renderer.render(p);
     }
 
+    void drawCreature(const CreatureMeshes& c,const BodyPose& pose,const render::mat4& root,float4 coat) {
+        renderer.drawMesh(c.body,root*pose.body,coat);
+        for (const auto& l:pose.legs) {
+            renderer.drawMesh(l.hind ? c.thighHind : c.thigh,root*l.thigh,coat);
+            renderer.drawMesh(l.hind ? c.shinHind : c.shin,root*l.shin,coat);
+        }
+    }
+
     void draw() {
         using render::mat4;
         renderer.drawMesh(terrain,{},{1,1,1,1},render::kDrawStatic);
@@ -335,9 +355,7 @@ struct App {
             const auto rgb=coatRgb(c.genes);
             const float4 coat{rgb[0],rgb[1],rgb[2],1};
             const float k=c.scale*c.growth;
-            // Walking bodies bob twice per stride.
-            const float bob=p.walking ? .025f*deer.legLength*std::cos(12.566371f*p.phase) : 0.f;
-            const mat4 root=mat4::translate({m.x,m.y+bob*k,m.z})*mat4::rotateY(-m.heading)*mat4::scale({k,k,k});
+            const mat4 root=mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading)*mat4::scale({k,k,k});
             if (glb) {
                 render::ModelDraw d;
                 d.model=glb.get();
@@ -345,17 +363,12 @@ struct App {
                 renderer.drawModel(d);
                 return;
             }
-            // Longer or shorter legs (limbs gene) lift the body and stretch each leg.
-            const mat4 lifted=root*mat4::translate({0,(c.legScale-1.f)*deer.legLength,0});
-            renderer.drawMesh(deer.body,lifted,coat);
-            for (const auto& leg:poseLegs(p,deer)) renderer.drawMesh(deer.leg,lifted*leg*mat4::scale({1,c.legScale,1}),coat);
+            // Gait clips at Pose.phase; longer or shorter legs (limbs gene) lift the body.
+            drawCreature(deer,poseLegs(p,deer,c.legScale),root,coat);
         });
         if (herd->spec().predator) herd->world().each<Hunter,Motion,Pose>([&](Entity,Hunter&,Motion& m,Pose& p) {
             const float4 coat{.16f,.14f,.13f,1};
-            const float bob=p.walking ? .025f*hunter.legLength*std::cos(12.566371f*p.phase) : 0.f;
-            const mat4 root=mat4::translate({m.x,m.y+bob,m.z})*mat4::rotateY(-m.heading);
-            renderer.drawMesh(hunter.body,root,coat);
-            for (const auto& leg:poseLegs(p,hunter)) renderer.drawMesh(hunter.leg,root*leg,coat);
+            drawCreature(hunter,poseLegs(p,hunter),mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading),coat);
         });
         renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
     }
@@ -373,7 +386,7 @@ struct App {
             prismaOk=true;
         }
         std::printf("prisma=%s\n",prismaOk ? (prisma.active() ? "active" : "inactive") : "off");
-        cam.distance=26; cam.pitch=.5f; cam.yaw=.7f; cam.minDistance=4; cam.maxDistance=180; cam.zFar=1500;
+        cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",26)); cam.pitch=.5f; cam.yaw=.7f; cam.minDistance=4; cam.maxDistance=180; cam.zFar=1500;
         if (const char* path=std::getenv("GENESIS_SCENE_GLB"); path && *path) {
             try {
                 const std::filesystem::path f(path);

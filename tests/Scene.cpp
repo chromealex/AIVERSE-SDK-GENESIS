@@ -99,6 +99,15 @@ int main() try {
         CHECK(spec.anatomy.legMm>0 && spec.anatomy.trunkMm>0);
         const auto a=run(spec,"scene-check"), b=run(spec,"scene-check");
         CHECK(a.hash==b.hash && a.alive==b.alive);           // same seed, same scene
+        // The scene's deer rig walks under this gravity: a real stride, hooves planted.
+        genesis::gait::Options o;
+        o.gravity=double(spec.gravityMilliG)/1000.;
+        const auto g=genesis::gait::solve(deerRig(spec.anatomy),o);
+        const double leg=double(spec.anatomy.legMm)*.001;
+        CHECK(g.pattern=="lateral-walk" && g.stride>.5*leg && g.checks.minContacts>=2);
+        CHECK(g.checks.maxStanceSlip<.01*leg && g.checks.maxLengthError<1e-3);
+        std::printf("%-10s gait stride=%.2fm cycle=%.2fs reachLimited=%d unreachable=%d\n",preset,g.stride,g.cycle,
+                    int(g.reachLimited),g.checks.unreachable);
         if (spec.grazerLiving) {
             CHECK(run(spec,"scene-check-2").hash!=a.hash);   // another seed, another herd
             CHECK(a.alive>=4 && a.spawned>2);                // the herd lives and breeds

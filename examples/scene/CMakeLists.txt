@@ -24,7 +24,7 @@ add_subdirectory(${AIVERSE_ROOT} engine)
 # The plugin is compiled in as sources (same list as the root specimens targets), so its static
 # AIVERSE_PLUGIN registrar is kept. Plugins.cpp comes with aiverse_runtime.
 set(plugin_src Genesis.cpp Profile.cpp Plugin.cpp Habitat.cpp Community.cpp Biosphere.cpp Fauna.cpp
-    Origins.cpp Organs.cpp Movement.cpp)
+    Origins.cpp Organs.cpp Movement.cpp Gait.cpp GaitReply.cpp)
 list(TRANSFORM plugin_src PREPEND "${genesis}/src/")
 add_executable(genesis_scene Scene.cpp ${plugin_src})
 target_include_directories(genesis_scene PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
