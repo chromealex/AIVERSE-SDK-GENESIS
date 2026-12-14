@@ -10,7 +10,10 @@
 #include "Evolution.h"
 #include "PlantPlan.h"
 #include "Biome.h"
+#include "Voice.h"
 #include "Symbiosis.h"
+#include "Depths.h"
+#include "Microfauna.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -552,6 +555,41 @@ Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
+// Gas and sea of a request, for the voice model.
+voice::Atmosphere atmosphere(const Request& r) {
+    voice::Atmosphere a;
+    a.pressure_Pa=r.planet.pressurePa;
+    a.temperature_C=r.planet.temperatureC;
+    a.oxygen_ppm=r.planet.dryOxygen();
+    a.argon_ppm=r.planet.argonPpm;
+    a.carbon_ppm=r.planet.carbonDioxidePpm;
+    a.nitrogen_ppm=r.planet.nitrogenPpm>=0 ? r.planet.nitrogenPpm
+        : std::max(1000000-r.planet.dryOxygen()-r.planet.argonPpm-r.planet.carbonDioxidePpm,0);
+    a.ocean_permille=r.climate.oceanPermille;
+    return a;
+}
+
+// Voices, steps and wings of the planet's five animals, and an audio.json bank.
+Value voiceReply(const Request& r,const EvolutionArgs& x) {
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    const auto a=evolveAnimals(environment(r),{x.seed,x.epochs},x.evolve);
+    const auto gas=atmosphere(r);
+    std::vector<voice::Kit> kits;
+    auto list=Value::array();
+    for (const auto& p : a.plans) {
+        kits.push_back(voice::kit(p,gas,r.planet.gravityMilliG));
+        list.push(plugins::json::parseOr(voice::json(kits.back())));
+    }
+    auto media=Value::object();
+    media.set("air",plugins::json::parseOr(voice::json(voice::air(gas))))
+         .set("water",plugins::json::parseOr(voice::json(voice::water(gas))));
+    auto result=Value::object();
+    result.set("schema",Value::number(1)).set("experiment",Value::string("voice"))
+          .set("preset",Value::string(r.preset)).set("media",std::move(media)).set("kits",std::move(list))
+          .set("audio",plugins::json::parseOr(voice::bank(kits,gas)));
+    return result;
+}
+
 // The planet of a biome-level request. Keys in `own` are the method's own flags
 // (0 or 1) and are taken out before the planet is read.
 struct AtlasArgs { biome::Atlas atlas; std::string preset; std::map<std::string,std::int64_t> flags; };
@@ -597,6 +635,25 @@ std::string symbiosisReply(const std::string& args) {
     const auto a=atlasArgs(args,{});
     return "{\"schema\":1,\"experiment\":\"symbiosis\",\"preset\":\""+a.preset+"\","+
            symbiosis::json(a.atlas,symbiosis::relations(a.atlas)).substr(1);
+}
+
+// The sea of every marine biome by depth: zones, plankton, reefs, vents (src/Depths.h).
+std::string depthsReply(const std::string& args) {
+    const auto a=atlasArgs(args,{{"plans",{0,1}}});
+    const bool full=a.flags.count("plans") && a.flags.at("plans")==1;
+    return "{\"schema\":1,\"experiment\":\"depths\",\"preset\":\""+a.preset+"\","+
+           depths::json(a.atlas,depths::columns(a.atlas),full).substr(1);
+}
+
+// Background small life of every biome: swarms for particles (src/Microfauna.h).
+// With `month` (0..11) and `hourTenths` (local clock) the reply says what is about then.
+std::string microfaunaReply(const std::string& args) {
+    const auto a=atlasArgs(args,{{"month",{0,11}},{"hourTenths",{0,100000}}});
+    if (a.flags.count("hourTenths") && !a.flags.count("month")) throw std::invalid_argument("hourTenths needs month");
+    const int month=a.flags.count("month") ? int(a.flags.at("month")) : -1;
+    const std::int64_t hour=a.flags.count("hourTenths") ? a.flags.at("hourTenths") : a.atlas.planet.dayHours*5;
+    return "{\"schema\":1,\"experiment\":\"microfauna\",\"preset\":\""+a.preset+"\","+
+           micro::json(a.atlas,micro::fields(a.atlas),month,hour).substr(1);
 }
 
 Value worldReply(Request r,const design::Brief& b) {
@@ -826,8 +883,15 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 const auto rest=evolutionArgs(args,x);
                 return reply.ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
             }
+            if (method=="voice") {
+                EvolutionArgs x;
+                const auto rest=evolutionArgs(args,x);
+                return reply.ok(plugins::json::dump(voiceReply(read(rest,true,true,true),x)));
+            }
             if (method=="biomes") return reply.ok(biomesReply(args));
             if (method=="symbiosis") return reply.ok(symbiosisReply(args));
+            if (method=="depths") return reply.ok(depthsReply(args));
+            if (method=="microfauna") return reply.ok(microfaunaReply(args));
             if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
