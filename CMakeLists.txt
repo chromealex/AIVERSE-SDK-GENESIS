@@ -28,6 +28,11 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(specimens${mode} PRIVATE src)
   target_link_libraries(specimens${mode} PRIVATE host${mode})
 endforeach()
+# Morphospace runtime (C++ plan, skeleton and mesher). Bitwise plan parity
+# with the Python reference requires no floating-point contraction.
+add_executable(morph examples/Morph.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
+target_compile_options(morph PRIVATE -ffp-contract=off)
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
 target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
