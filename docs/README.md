@@ -1,0 +1,102 @@
+# GENESIS documentation map
+
+Every system of the SDK, where it is described and how you reach it. If you are new, read the
+[developer guide](guide.md) first, then the [tutorials](tutorials/README.md).
+
+Labels:
+- **Entry** is a plugin method (`world`), a C++ header to include (`src/Living.h`) or a tool (`genesis_export`).
+- **Stability** for methods comes from [api.md](api.md). Headers and tools are part of the SDK but have no schema
+  pin yet, so treat them as experimental.
+- Pages marked *RU* are written in Russian for now. English versions are on the road to 1.0 ([ROADMAP.md](../ROADMAP.md), stage 7).
+
+## Start here
+
+| Page | What it covers |
+|---|---|
+| [guide.md](guide.md) | install, first call, what to read from a planet, meshes, determinism, troubleshooting |
+| [tutorials/](tutorials/README.md) | eight runnable steps, from the first `world` call to sapient species; CTest runs every one |
+| [api.md](api.md) | versions, stability, schema pins, migrations; the contract checked by CTest |
+| [CHANGELOG.md](../CHANGELOG.md) | what changed in each release and what is coming (Unreleased) |
+| [STATUS.md](../STATUS.md) *RU* | what works today, open problems, the CTest list |
+| [Field Guide](../examples/game/README.md), [Terraformer](../examples/terraformer/README.md) | two small example games on the public API |
+
+## From a planet to its life (plugin methods)
+
+| System | Entry | Stability | Page |
+|---|---|---|---|
+| One call for a whole planet and a designer brief | `world` | stable | [world.md](world.md) *RU* |
+| Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
+| Plant plans from physics | `plantplan` | stable | [plantplan.md](plantplan.md) *RU* |
+| Biomes, food webs, seasons, migrations | `biomes` | stable | [biomes.md](biomes.md) *RU*, [tutorial 4](tutorials/04-climate-and-biomes.md) |
+| A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
+| Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |
+| Planet history, catastrophes, tree of life | `history` | experimental | [history.md](history.md) *RU*, [tutorial 5](tutorials/05-deep-time.md) |
+| Coats, colour strategy, sex and age | `coat` | experimental | [coat.md](coat.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
+| Voices, steps and wings | `voice` | experimental | [voice.md](voice.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
+| Pollinators, mutualisms, parasites | `symbiosis` | experimental | [symbiosis.md](symbiosis.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
+| The sea by depth | `depths` | experimental | [depths.md](depths.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
+| Swarms of small animals | `microfauna` | experimental | [microfauna.md](microfauna.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
+| Sapient species, culture and tools | `sapience` | experimental | [sapience.md](sapience.md) *RU*, [tutorial 8](tutorials/08-minds.md) |
+| Body vector to a draft surface | `morphospace` | experimental | [morphospace-contract.md](morphospace-contract.md) |
+| The contract itself | `api` | stable | [api.md](api.md) |
+
+## Bodies, meshes and animation (C++ runtime and tools)
+
+| System | Entry | Page |
+|---|---|---|
+| Body vector to a skinned, textured GLB (SDF mesher, rig, UV, materials) | `src/Morph*.h`, CLI `morph export` | [morph-runtime.md](morph-runtime.md) |
+| Export species and worlds to Blender, Unity, Unreal (GLB, USD, USDZ) | `genesis_export` | [export.md](export.md) *RU* |
+| Gait ladder, transitions, jumps, swimming and flight manoeuvres, emotion poses | `src/Gait.h`, `src/Animate.h`, `src/MorphMotion.h` | [gait.md](gait.md) |
+| Coats painted into exported bodies | `src/MorphCoat.h` | [coat.md](coat.md) *RU* |
+| Offline photoreal bake from CC0 sources (Python) | `examples/world.py`, `examples/bake.py` | [model.md](model.md) |
+
+## A living world in your game (C++ headers)
+
+| System | Entry | Page |
+|---|---|---|
+| Thousands of animals at game scale: herds, LOD, spawning | `src/Living.h` | [living.md](living.md) *RU* |
+| Crowds on CPU and GPU, bit-exact twins | `src/LivingCrowd.h` | [crowd.md](crowd.md) *RU* |
+| Quality profiles mobile to ultra | `src/Quality.h` | [quality.md](quality.md) *RU* |
+| Mesh residency and streaming for open worlds | `src/Residency.h` | [streaming.md](streaming.md) *RU* |
+| Behaviour per niche: herds, hunters, flyers, schools | `src/Behavior.h` | [behavior.md](behavior.md) *RU* |
+| Social life: leaders, rut, young, territories | `src/Social.h` | [social.md](social.md) *RU* |
+| Memory and learning: herds remember the player | `src/Memory.h` | [memory.md](memory.md) *RU* |
+| Ecology as gameplay: plants, grazers and predators balanced per cell | `src/Ecology.h` | [living-ecology.md](living-ecology.md) *RU* |
+| Hunting, breeding, domestication | `src/Husbandry.h` | [husbandry.md](husbandry.md) *RU* |
+| Riding, pack and draught animals under gravity | `src/Mount.h` | [mount.md](mount.md) *RU* |
+| Biomes on the game map, migrations, day and night | `src/Landscape.h`, `src/Biome.h` | [landscape.md](landscape.md) *RU* |
+| Plant wind sway, growth and seasons on TerraWeave | `src/PlantLife.h`, `src/PlantLifeTerra.h` | [plantlife.md](plantlife.md) *RU* |
+| Sky, haze and sunlight from the planet (PRISMA) | `src/Sky.h` | [sky.md](sky.md) |
+
+## Scenes, Studio and agents
+
+| What | Entry | Page |
+|---|---|---|
+| Demo scene: a whole planet alive in one window | `examples/scene/run.sh` | [scene.md](scene.md) *RU* |
+| Open-world scene with TerraWeave plants and real bodies to the horizon | `genesis_wild` (`examples/scene/WildScene.cpp`) | [landscape.md](landscape.md) *RU*, [streaming.md](streaming.md) *RU* |
+| AIVERSE Studio plugin: planet panel, catalog, world codes, agent ops | `studio/` | [studio.md](studio.md) *RU* |
+| Agent skill: plain description to a `world` request | `skills/genesis-world` | [SKILL.md](../skills/genesis-world/SKILL.md) |
+
+## Platforms, determinism and multiplayer
+
+- Both numeric modes, and what determinism buys you: [guide.md, section 5](guide.md#5-numeric-modes-and-determinism).
+- CI: [ci.yml](../.github/workflows/ci.yml) runs Linux with both modes. [platforms.yml](../.github/workflows/platforms.yml)
+  runs Linux GCC, macOS AppleClang and Windows MSVC, and checks that the deterministic outputs are byte-identical across
+  operating systems, because multiplayer peers on different OSes replay the same world.
+- Lockstep multiplayer is in progress and will get its own page when it lands.
+
+## Research archive (legacy methods)
+
+The science track that GENESIS grew out of. These methods are `legacy` in [api.md](api.md): they still answer and
+are still tested, but they will not get new features, and a decision about them is part of 1.0.
+
+| Method | Pages |
+|---|---|
+| `simulate`, `generate`, `anatomy` | [gallery.md](gallery.md), [collection.md](collection.md) *RU*, [fauna-anatomy.md](fauna-anatomy.md) *RU*, [fauna-head.md](fauna-head.md) *RU*, [fauna-legs.md](fauna-legs.md) |
+| `grow` | [growth.md](growth.md) *RU*, [morphology.md](morphology.md) *RU* |
+| `biosphere`, `fauna` | [biosphere.md](biosphere.md) *RU*, [community.md](community.md) *RU*, [fauna.md](fauna.md) *RU*, [atmosphere.md](atmosphere.md) *RU*, [habitat.md](habitat.md) *RU*, [ecology.md](ecology.md) *RU* |
+| `origins` | [origins.md](origins.md) *RU*, [origins-selection.md](origins-selection.md) *RU*, [origins-body.md](origins-body.md) *RU* |
+| `physiology` | [physiology.md](physiology.md) *RU*, [physiology-view.md](physiology-view.md) *RU*, [organs.md](organs.md) *RU*, [movement.md](movement.md) *RU*, [feedback.md](feedback.md) *RU* |
+| Python mesher quality protocol | [morphospace-q1.md](morphospace-q1.md), [morphospace.md](morphospace.md) *RU* |
+
+Project notes: [related.md](related.md) *RU* (similar projects), [branch-inventory.md](branch-inventory.md) *RU* (branch cleanup, Dec 2026).

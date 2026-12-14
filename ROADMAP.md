@@ -83,12 +83,14 @@ scaling, bone strength limits).
 
 Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
-- Documentation, tutorials and 2–3 example games. *0.1.x: [tutorials](docs/tutorials/README.md) checked by CTest, [Field Guide](examples/game/README.md), [Terraformer](examples/terraformer/README.md).*
+- Documentation, tutorials and 2–3 example games. *0.2.0: eight [tutorials](docs/tutorials/README.md) checked by CTest, a [documentation map](docs/README.md) of every system, [Field Guide](examples/game/README.md), [Terraformer](examples/terraformer/README.md).*
 - Stable API and schema migrations. *0.1.x: `api` method, pins, migration steps (`src/Api.h`).*
-- 0.2.0: everything merged since 0.1.0, changelog complete, each new method placed in a stability level.
+- 0.2.0: everything merged since 0.1.0, changelog complete, each new method placed in a stability level. *Changelog and stability levels ready; release waits for the owner's go-ahead.*
 - 1.0 when all of these hold:
   - `world`, `bodyplan`, `plantplan`, `biomes`, `ecosystem`, `gait` unchanged in a breaking way for one minor release;
   - the C++ body generator passes Q1 on the references and leaves *experimental*;
   - legacy methods removed or kept frozen by decision, announced one release ahead;
   - CI green on Linux and macOS (Metal), plus the merged-tree Mac gate;
-  - a third example game made by someone outside the project, from the docs alone.
+  - a third example game made by someone outside the project, from the docs alone;
+  - every system page in English (the [map](docs/README.md) marks the pages still in Russian);
+  - each experimental method promoted to stable or left experimental by decision, with its schema frozen.

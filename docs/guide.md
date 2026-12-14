@@ -8,7 +8,8 @@ cycles. Earth parameters give recognisable Earth animals; other planets give the
 This guide takes you from an empty game project to creatures on screen. Step-by-step
 [tutorials](tutorials/README.md) come with programs that the test suite runs. The contract
 (versions, schemas, stability, migrations) is in [api.md](api.md); two complete small games are
-[Field Guide](../examples/game/README.md) and [Terraformer](../examples/terraformer/README.md).
+[Field Guide](../examples/game/README.md) and [Terraformer](../examples/terraformer/README.md). Every
+system and the page that describes it is listed in the [documentation map](README.md).
 
 ## 1. Install
 
@@ -68,6 +69,16 @@ range contains the schema you pin; [Expedition.h](../examples/game/Expedition.h)
 | Named species for a designer brief | `world` | `creatures[]`: `role`, `name`, `sizeMm`, `scaryPermille`, `traits`, `look`, `form` |
 | A living population that breeds and evolves | `ecosystem` with `"niche"` | individuals with `genes` and the body `vector` of each lineage ([ecosystem.md](ecosystem.md)) |
 | Walk and idle animation for your rig | `gait` | clips `Walk`, `WalkRootMotion`, `Idle` as quaternion keys ([gait.md](gait.md)) |
+| Places on the planet: biomes, food webs, seasons, migrations | `biomes` | `climate`, `bands[]`, `biomes[]` with `kind`, `plants`, `animals`, `foodWeb`, `links[]` ([tutorial 4](tutorials/04-climate-and-biomes.md)) |
+| A history to tell: epochs, catastrophes, the tree of life | `history` | `events[]`, `biomes[].species`, `tree[]`, `timeline` ([tutorial 5](tutorials/05-deep-time.md)) |
+| What an animal's coat looks like here, by sex and age | `coat` | `coat.strategy`, `palette`, `markings`, `phenotype`, and a `vector` with the coat applied ([tutorial 6](tutorials/06-look-and-sound.md)) |
+| How animals sound in this air | `voice` | `kits[]` per niche and `audio` in the engine's `audio.json` format ([tutorial 6](tutorials/06-look-and-sound.md)) |
+| Partners, parasites, the deep sea, swarms | `symbiosis`, `depths`, `microfauna` | ties per biome, depth zones per sea, swarms per biome ([tutorial 7](tutorials/07-hidden-life.md)) |
+| A people of this planet | `sapience` | `candidates[]` and `mind` with `culture` and `tools` ([tutorial 8](tutorials/08-minds.md)) |
+
+Game-side systems (herds at game scale, social life, memory, hunting and domestication, mounts, quality
+profiles, streaming, sky) are C++ headers you include, not plugin calls. The
+[documentation map](README.md) lists every one with its page.
 
 Planet keys are the same for every method that takes a planet: start from a `preset` (`earth`,
 `superEarth`, `ocean`, `redStar`, `locked`, `alteredAir`) and override any key, e.g.
@@ -98,6 +109,8 @@ Do not mix replies from the two modes in one networked session.
 - **AIVERSE Studio**: the Studio plugin in `studio/` gives the Studio agent `genesis_world` and
   `genesis_world_options` ([studio.md](studio.md)); the skill [genesis-world](../skills/genesis-world/SKILL.md)
   turns a plain description into a `world` request.
+- **Export**: `genesis_export` writes species and whole worlds as GLB, USD or USDZ for Blender, Unity and
+  Unreal ([export.md](export.md)).
 - **Demo scene**: `examples/scene/run.sh` shows a whole planet with every niche alive ([scene.md](scene.md)).
 
 ## 7. Building and testing the SDK itself
@@ -110,7 +123,15 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-GitHub Actions runs the same on every pull request ([.github/workflows/ci.yml](../.github/workflows/ci.yml)).
+GitHub Actions runs the same on every pull request: [ci.yml](../.github/workflows/ci.yml) on Linux in both modes, and
+[platforms.yml](../.github/workflows/platforms.yml) on Linux, macOS and Windows, with a check that deterministic outputs
+are byte-identical across operating systems.
+
+To try any method from a shell, `specimens0` calls it and prints the reply:
+
+```sh
+"$BUILD_ROOT/genesis/specimens0" '{"preset":"locked"}' --biomes
+```
 
 ## 8. Troubleshooting
 
