@@ -10,6 +10,7 @@
 // this table, the replies and docs/api.md agree.
 #include "engine/platform/PluginJson.h"
 #include <array>
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -61,6 +62,49 @@ inline const Method* find(std::string_view method) {
     return nullptr;
 }
 
+// Schema migrations (docs/api.md#migrations). A breaking change raises `oldest`; a Step that turns a
+// reply of schema `from` into the layout of schema `from - 1` lets callers pinned below `oldest`
+// keep working. Steps chain: from the current schema down to the pin, each one applied in turn
+// (additive schemas between `oldest` and `schema` need no step and pass through unchanged).
+struct Step {
+    const char* method;
+    int from;
+    void (*down)(plugins::json::Value& reply);
+};
+
+// Register a step here in the same pull request that raises `oldest`. Keep each step for at least
+// one minor release after the change (CHANGELOG.md says until when).
+inline constexpr std::array<Step,0> steps{};
+
+// Oldest schema a caller may pin: `oldest`, or lower when steps reach below it without a gap.
+template <class Steps=decltype(steps)>
+inline int floor(const Method& m,const Steps& table=steps) {
+    int f=m.oldest;
+    for (bool found=true;found;) {
+        found=false;
+        for (const auto& s : table)
+            if (std::string_view(s.method)==m.name && s.from==f && f>1) { --f; found=true; }
+    }
+    return f;
+}
+
+// Brings a reply down to the pinned schema; replies for pins in [oldest, schema] pass unchanged.
+template <class Steps=decltype(steps)>
+inline std::string migrate(const Method& m,int target,std::string reply,const Steps& table=steps) {
+    if (target<=0 || target>=m.oldest) return reply;
+    plugins::json::Value v;
+    if (!plugins::json::parse(reply,v) || !v.isObject()) return reply;
+    for (int at=m.oldest;at>target;--at) {
+        bool applied=false;
+        for (const auto& s : table)
+            if (std::string_view(s.method)==m.name && s.from==at) { s.down(v); applied=true; break; }
+        if (!applied) return reply;   // admit() never lets such a pin through
+    }
+    if (m.tag) v.set("schema",plugins::json::Value::string(std::string(m.tag).substr(0,std::string(m.tag).rfind('/')+1)+std::to_string(target)));
+    else v.set("schema",plugins::json::Value::number(target));
+    return plugins::json::dump(v);
+}
+
 // Reply of the `api` method: what this build of the plugin offers.
 inline std::string reply() {
     using plugins::json::Value;
@@ -68,7 +112,8 @@ inline std::string reply() {
     for (const auto& m : methods) {
         auto row=Value::object();
         row.set("name",Value::string(m.name)).set("schema",Value::number(m.schema))
-           .set("oldest",Value::number(m.oldest)).set("stability",Value::string(name(m.stability)));
+           .set("oldest",Value::number(m.oldest)).set("floor",Value::number(floor(m)))
+           .set("stability",Value::string(name(m.stability)));
         if (m.tag) row.set("tag",Value::string(m.tag));
         list.push(std::move(row));
     }
@@ -80,27 +125,38 @@ inline std::string reply() {
 }
 
 // Optional schema pin: a caller adds "schema": N (or the method's string tag) to its request to
-// say which reply layout it was written against. A pin outside [oldest, schema] fails the call
-// with a message naming both versions, instead of returning a reply the caller would misread.
-// The key is removed before the method sees the request; requests without it pass unchanged.
-inline std::string admit(const Method& m,const std::string& args) {
-    if (args.find("\"schema\"")==std::string::npos) return args;
+// say which reply layout it was written against. A pin in [floor, schema] is served (below `oldest`
+// through migrate()); any other pin fails the call with a message naming both versions, instead of
+// returning a reply the caller would misread. The key is removed before the method sees the request;
+// requests without it pass unchanged.
+struct Admitted {
+    std::string args;
+    int target=0;        // pinned schema, 0 without a pin
+};
+
+template <class Steps=decltype(steps)>
+inline Admitted admit(const Method& m,const std::string& args,const Steps& table=steps) {
+    if (args.find("\"schema\"")==std::string::npos) return {args,0};
     plugins::json::Value obj;
-    if (!plugins::json::parse(args,obj) || !obj.isObject()) return args;  // the method reports it
+    if (!plugins::json::parse(args,obj) || !obj.isObject()) return {args,0};  // the method reports it
     const auto* pin=obj.find("schema");
-    if (!pin) return args;
+    if (!pin) return {args,0};
     int wanted=-1;
     if (pin->type==plugins::json::Value::Type::Number) wanted=int(pin->i64(-1));
-    else if (pin->type==plugins::json::Value::Type::String && m.tag && pin->s==m.tag) wanted=m.schema;
-    if (wanted<m.oldest || wanted>m.schema) {
+    else if (pin->type==plugins::json::Value::Type::String && m.tag) {
+        const std::string tag=m.tag, family=tag.substr(0,tag.rfind('/')+1);
+        if (pin->s.rfind(family,0)==0) wanted=std::atoi(pin->s.c_str()+family.size());
+    }
+    const int lowest=floor(m,table);
+    if (wanted<lowest || wanted>m.schema) {
         const std::string current=m.tag ? m.tag : std::to_string(m.schema);
         throw std::invalid_argument("genesis "+std::string(m.name)+": caller pinned schema "+
             (pin->type==plugins::json::Value::Type::String ? pin->s : pin->str())+", this SDK "+sdkVersion+
-            " replies with schema "+current+" (compatible from "+std::to_string(m.oldest)+"); see docs/api.md");
+            " replies with schema "+current+" (compatible from "+std::to_string(lowest)+"); see docs/api.md");
     }
     plugins::json::Value rest=plugins::json::Value::object();
     for (const auto& member : obj.obj) if (member.first!="schema") rest.set(member.first,member.second);
-    return plugins::json::dump(rest);
+    return {plugins::json::dump(rest),wanted};
 }
 
 } // namespace aiverse::genesis::api

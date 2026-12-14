@@ -3,6 +3,20 @@
 All notable changes to the GENESIS SDK. Versions follow [semantic versioning](https://semver.org);
 reply schemas and stability levels are defined in [docs/api.md](docs/api.md).
 
+## Unreleased
+
+### Added
+- Schema migrations: `Step`s in `src/Api.h` serve pins below a method's `oldest` by converting the
+  reply down; `api` rows carry `floor`, the oldest schema a caller may pin. Tagged schemas accept
+  any version of their family (`"genesis.ecosystem/1"`) within the floor.
+- Tutorials ([docs/tutorials](docs/tutorials/README.md)) with programs checked by CTest
+  (`tutorial01_first_planet_*`, `tutorial02_another_world_*`, `tutorial03_living_population_*`).
+- Second example game *Terraformer* ([examples/terraformer](examples/terraformer/README.md)),
+  CTest `terraformer_0`, `terraformer_1`.
+- `world` request keys `timeline`, `atEpoch`, `interventions` (#31): evolution timeline, rewind and
+  designer interventions; reply `evolution.timeline`, `evolution.events`. Additive, schema 30 unchanged.
+- Plant life (#34, `src/PlantLife.h`), Studio planet window, catalog and world codes (#35, #38).
+
 ## 0.1.0 · 2026-12-14
 
 First versioned release of the SDK.

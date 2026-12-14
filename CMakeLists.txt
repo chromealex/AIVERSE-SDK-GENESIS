@@ -129,6 +129,16 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(game${mode} PRIVATE examples/game)
   target_link_libraries(game${mode} PRIVATE genesis_package${mode})
   add_test(NAME game_${mode} COMMAND game${mode})
+  add_executable(terraformer${mode} tests/Terraformer.cpp)
+  target_include_directories(terraformer${mode} PRIVATE examples/terraformer)
+  target_link_libraries(terraformer${mode} PRIVATE genesis_package${mode})
+  add_test(NAME terraformer_${mode} COMMAND terraformer${mode})
+  # Tutorial programs (docs/tutorials): each checks what its page promises.
+  foreach(tutorial IN ITEMS 01_first_planet 02_another_world 03_living_population)
+    add_executable(tutorial${tutorial}_${mode} examples/tutorials/${tutorial}.cpp)
+    target_link_libraries(tutorial${tutorial}_${mode} PRIVATE genesis_package${mode})
+    add_test(NAME tutorial${tutorial}_${mode} COMMAND tutorial${tutorial}_${mode})
+  endforeach()
 endforeach()
 
 # Niche behaviour of the planet plans (src/Behavior.h) matches across the numeric modes.

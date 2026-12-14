@@ -791,31 +791,34 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (!contract) return reply.fail("Unknown GENESIS method");
         if (method=="api") return reply.ok(api::reply());
         try {
-            const std::string args=api::admit(*contract,request);
+            const auto pinned=api::admit(*contract,request);
+            const std::string& args=pinned.args;
+            // Replies for a schema pinned below `oldest` are migrated down (src/Api.h steps).
+            auto ok=[&](std::string out) { reply.ok(api::migrate(*contract,pinned.target,std::move(out))); };
             // Own parser: rig requests exceed the 1024-byte read() limit.
-            if (method=="gait") return reply.ok(gait::reply(args));
-            if (method=="morphospace") return reply.ok(morphospace::reply(args));
-            if (method=="ecosystem") return reply.ok(ecosystem::bridge::reply(args));
+            if (method=="gait") return ok(gait::reply(args));
+            if (method=="morphospace") return ok(morphospace::reply(args));
+            if (method=="ecosystem") return ok(ecosystem::bridge::reply(args));
             // Wide planet ranges like `physiology`: body plans have no simulation limits.
             if (method=="bodyplan") {
                 EvolutionArgs x;
                 const auto rest=evolutionArgs(args,x);
-                return reply.ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
+                return ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
             }
-            if (method=="biomes") return reply.ok(biomesReply(args));
-            if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
+            if (method=="biomes") return ok(biomesReply(args));
+            if (method=="plantplan") return ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
                 auto r=read(brief.planet,true,true,false);
-                return reply.ok(plugins::json::dump(worldReply(r,brief.brief)));
+                return ok(plugins::json::dump(worldReply(r,brief.brief)));
             }
             const bool coupled=method=="physiology";
             const bool consumer=method=="fauna" || method=="origins" || coupled;
             auto r=read(args,method=="biosphere" || consumer,consumer,coupled);
-            if (method=="origins" || coupled) return reply.ok(plugins::json::dump(originsReply(r,coupled)));
+            if (method=="origins" || coupled) return ok(plugins::json::dump(originsReply(r,coupled)));
 
-            if (method=="fauna") return reply.ok(plugins::json::dump(faunaReply(r)));
-            if (method=="biosphere") return reply.ok(plugins::json::dump(biosphereReply(r)));
+            if (method=="fauna") return ok(plugins::json::dump(faunaReply(r)));
+            if (method=="biosphere") return ok(plugins::json::dump(biosphereReply(r)));
             if (method=="grow") r.planet.useEcology=true;
             const auto p=simulate(r.lineage,r.planet,r.generations);
             auto result=Value::object();
@@ -885,7 +888,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
                     .set("digestionMilli",milli(p.digestion.mean()));
                 result.set("ecology",std::move(flow));
             }
-            reply.ok(plugins::json::dump(result));
+            ok(plugins::json::dump(result));
         } catch (const std::exception& e) {
             reply.fail(e.what());
         }
