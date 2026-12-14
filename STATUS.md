@@ -47,6 +47,12 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 игрока на Земле при тике 55 мкс. Окно `genesis_wild` рисует его с игроком: тайлы террейна до 900 м,
 инстансинг животных и деревьев.
 
+**Экспорт в Blender, Unity, Unreal** `genesis_export` ([docs/export.md](docs/export.md)): вид или
+целый мир (`genesis_export world earth out/`) в GLB с именованными костями и материалами, началом
+координат на земле, клипами и паспортом; растения — статичные меши из трубок (`src/MorphTubes.h`).
+Импорт проверен в Blender 5.3 headless и glTF Validator (CTest `export_engines`); Unity и Unreal — по
+инструкции, автоматически не проверены.
+
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
 `src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
 
@@ -60,7 +66,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 

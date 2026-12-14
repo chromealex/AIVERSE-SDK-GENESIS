@@ -129,6 +129,16 @@ set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
+# Engine export (docs/export.md): creatures and plants as named, grounded GLB for Blender, Unity, Unreal.
+add_executable(genesis_export examples/Export.cpp)
+target_include_directories(genesis_export PRIVATE examples/scene src)
+target_compile_options(genesis_export PRIVATE -ffp-contract=off)
+target_link_libraries(genesis_export PRIVATE genesis_package1)
+set(GENESIS_BLENDER_PYTHON "" CACHE FILEPATH "Python with the bpy module (pip install bpy): Blender import check")
+set(GENESIS_USD_PYTHON "" CACHE FILEPATH "Python with usd-core (pip install usd-core): USD check")
+add_test(NAME export_engines COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/export_engines.py"
+         "$<TARGET_FILE:genesis_export>" "${CMAKE_BINARY_DIR}/export" --blender "${GENESIS_BLENDER_PYTHON}"
+         ${morph_validator})
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")

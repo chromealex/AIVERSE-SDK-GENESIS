@@ -52,7 +52,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 - Lock a species into the project file so regeneration keeps it.
 - Edit one trait and see whether the species survives.
 - MCP tools `genesis.world`, `genesis.species`, `genesis.lock` for the AIVERSE agent, listed in the engine skill catalog.
-- Export a species as a plain AIVERSE asset (mesh, skeleton, animations, material).
+- [~] Export a species as a plain asset (mesh, skeleton, animations, material): `genesis_export` ([docs/export.md](docs/export.md)) writes engine-ready GLB for Blender, Unity and Unreal, one species or a whole world; checked in Blender headless and the glTF Validator. Still to do: USD/USDZ, import checks in Unity and Unreal.
 
 **Exit:** someone who does not code gets three species for given roles and style into their scene in 5 minutes.
 
