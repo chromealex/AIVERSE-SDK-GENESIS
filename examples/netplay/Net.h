@@ -4,11 +4,15 @@
 // encryption, no NAT traversal. A game would use its own transport (relay, Steam, WebRTC).
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -154,6 +158,13 @@ public:
     Listener& operator=(const Listener&)=delete;
     ~Listener() { if (s_!=kNoSocket) closeSocket(s_); }
     int port() const { return port_; }
+    // A client that is already waiting, or none after `ms`.
+    std::optional<Link> tryAccept(int ms=0) {
+        PollFd p{};
+        p.fd=s_; p.events=POLLIN;
+        if (pollSockets(&p,1,ms)>0 && (p.revents&POLLIN)) return accept();
+        return std::nullopt;
+    }
     Link accept() {
         const Socket c=::accept(s_,nullptr,nullptr);
         if (c==kNoSocket) throw std::runtime_error("net: accept failed");

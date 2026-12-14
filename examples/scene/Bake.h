@@ -19,6 +19,8 @@
 #include "MorphLabel.h"
 #include "MorphUv.h"
 #include "MorphCoat.h"
+#include "MorphFace.h"
+#include "MorphFur.h"
 #include <optional>
 #include <chrono>
 #include <cstdio>
@@ -60,6 +62,13 @@ struct Options {
     bool live=false;
     double maxCrouch=.08;                // gait::Options::maxCrouch (the player walks upright)
     std::optional<mo::CoatLook> coat;   // the `coat` reply: painted pattern and cover tiles
+    // Faces on one shared skin (MorphFace.h): blendshapes, a mouth that opens onto a cavity, face
+    // weights in Fear / Threat / Curious and, on a humanoid, in Talk / Smile / Frown / Surprise.
+    bool faces=false;
+    // Fur shells and feather cards grown from the coat (MorphFur.h, needs coat or hair), with LODs.
+    bool fur=false;
+    std::optional<mo::CoatLook> hair;   // the fur look when there is no coat reply (the player's hair)
+    mo::FurOptions furOptions;
 };
 
 struct Result {
@@ -77,6 +86,7 @@ struct Result {
     std::vector<std::string> clips;      // clip names in the GLB
     std::vector<std::pair<std::string,double>> gaits;   // ladder (name, m/s), Walk first (Options::live)
     int bones=0;
+    int targets=0, shellFaces=0, cards=0;   // blendshapes, fur shell faces, feather cards
     double lift=0;                       // origin offset applied for an engine export (metres)
     mo::UsdFiles usd;                    // Options::usd
 };
@@ -218,6 +228,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     int missing=0;
     for (const auto& issue:pm.issues) missing+=issue.find("has no patch")!=std::string::npos;
     const auto t1=clock::now();
+    if (o.faces && o.skinned) mo::refineFace(plan,pm.positions,pm.faces,pm.faceParts);
     if (undegenerate(pm)<0) mo::fail("zero-area faces remain after relaxing");
     mo::Surface surface=mo::makeSurface(plan,pm.positions,pm.faces,pm.faceParts);
     Result r;
@@ -235,9 +246,13 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     }
     if (r.repaired<0) mo::fail("folded faces remain after relaxing");
     if (o.coat) mo::paintCoat(plan,surface,*o.coat,o.seed);
+    if (o.faces && o.skinned) mo::addMouthBag(plan,surface);
+    if (o.faces && o.skinned) mo::paintMouth(plan,surface);
     surface=mo::unwrap(surface);
     mo::Skin skin=mo::bindSkin(plan,surface);
     mo::Materials pbr=o.coat ? mo::buildCoatMaterials(plan,surface,o.seed,*o.coat) : mo::buildMaterials(plan,surface,o.seed);
+    std::vector<mo::MorphTarget> targets;
+    if (o.faces && o.skinned) targets=mo::faceTargets(plan,surface);
     std::vector<mo::AnimClip> clips;
     std::vector<int> walking;
     std::vector<mo::AnimClip> postures;   // emotion poses held by the legs (Options::live; other poses are clips)
@@ -277,13 +292,40 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     if (o.armSwing) mo::armSwing(plan,skin,clips);
     if (o.face) {
         mo::curlFingers(plan,skin,clips);
-        for (auto& c:mo::faceClips(plan,skin)) clips.push_back(std::move(c));
+        // With blendshapes the expressions move the whole face skin; Blink stays on the eye bones.
+        const auto skinFace=mo::faceExpressionClips(targets);
+        for (auto& c:mo::faceClips(plan,skin))
+            if (skinFace.empty() || c.name=="Blink") clips.push_back(std::move(c));
+        for (auto c:skinFace) clips.push_back(std::move(c));
     }
+    mo::emotionFaces(targets,clips);
     mo::tuckLegs(plan,skin,clips,walking);   // flyers fold their walking legs in flight clips
+    mo::GlbAsset asset;
+    // Fur and feathers last: they copy the skin, the blendshape offsets and the coat colours.
+    // Without a coat reply: the plan's own cover, hair about 1.2 % of the body's length.
+    std::optional<mo::CoatLook> planLook;
+    if (o.fur && !o.coat && !o.hair) {
+        double lo[3]={INFINITY,INFINITY,INFINITY}, hi[3]={-INFINITY,-INFINITY,-INFINITY};
+        for (const auto& p:surface.positions) for (int k=0;k<3;++k) lo[k]=std::min(lo[k],p[std::size_t(k)]), hi[k]=std::max(hi[k],p[std::size_t(k)]);
+        mo::CoatLook k;
+        k.cover=plan.parts.at(0).cover;
+        k.lengthM=std::clamp(.012*std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]}),.003,.05);
+        k.featureM=k.cover=="feathers" ? .4*k.lengthM : .001;
+        planLook=k;
+    }
+    const mo::CoatLook* look=o.coat ? &*o.coat : o.hair ? &*o.hair : planLook ? &*planLook : nullptr;
+    if (o.fur && look && o.skinned && !o.usd) {
+        auto fo=o.furOptions;
+        if (o.faces) fo.bare=mo::mouthMask(plan,surface);
+        auto grown=mo::growCoat(plan,surface,skin,pbr,targets,*look,o.seed,fo);
+        r.shellFaces=grown.shellFaces; r.cards=grown.cards;
+        asset.lods=std::move(grown.lods);
+    }
+    r.targets=int(targets.size());
+    asset.targets=std::move(targets);
     double ground=INFINITY;
     for (const auto& p:surface.positions) ground=std::min(ground,p[1]);
     r.ground=ground;
-    mo::GlbAsset asset;
     if (!o.name.empty()) {
         r.lift=mo::groundOrigin(surface,skin,clips);
         r.ground=0; r.hip+=r.lift;
@@ -342,6 +384,13 @@ inline Result bake(const std::string& vector,const Options& o) {
 // held Crouch. Milliseconds: the scenes build it in process at start.
 inline Result bakeHumanoid(const mo::HumanoidLook& look,Options o={}) {
     o.loft=true; o.walk=true; o.gaits=true; o.armSwing=true; o.face=true; o.maxCrouch=.03;
+    o.faces=true;   // blendshape face on one skin (MorphFace.h)
+    if (o.fur && !o.hair) {
+        // Hair shells on the hair cap and brows (cover "fur" in humanoidPlan), about 4 cm long.
+        mo::CoatLook h;
+        h.cover="fur"; h.lengthM=.04; h.featureM=.0012;
+        o.hair=h;
+    }
     gait::Pose crouch;
     crouch.name="Crouch"; crouch.drop=.26; crouch.pitch=0; crouch.period=3;
     o.poses={crouch};
@@ -352,7 +401,7 @@ inline Result bakeHumanoid(const mo::HumanoidLook& look,Options o={}) {
 // The sidecar the scene reads next to the GLB.
 inline std::string meta(const Result& r) {
     char head[768];
-    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/3\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
+    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/4\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
         "\"repaired\":%d,\"stripped\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
         "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.stripped,r.missing,
         r.walking ? "true" : "false",r.pattern.c_str(),r.stride,r.speed,r.cycle,r.hip,r.ground,r.meshMs,r.exportMs);
