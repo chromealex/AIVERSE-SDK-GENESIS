@@ -170,7 +170,7 @@ void plugin() {
     for (auto bad:{R"({"preset":"mars"})",R"({"gravityMilliG":-5})",R"({"niche":"grazer"})","[]"})
         invoke("bodyplan",bad,false);
     const auto world=plugins::json::parseOr(invoke("world",R"({"preset":"superEarth"})").data);
-    CHECK(world["schema"].i64()==28 && world["bodyPlans"].arr.size()==5);
+    CHECK(world["schema"].i64()==29 && world["bodyPlans"].arr.size()==5);
     CHECK(plugins::json::dump(world["bodyPlans"])==plugins::json::dump(plans(R"({"preset":"superEarth"})")));
     const auto& grazer=world["creatures"].arr[1];
     CHECK(grazer["role"].str()=="grazer" && grazer["form"]["legPairs"].i64()==3);

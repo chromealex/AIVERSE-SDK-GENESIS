@@ -35,7 +35,7 @@
               {"role":"grazer","count":3},{"role":"producer"}]}
 ```
 
-## Ответ, схема 28
+## Ответ, схема 29
 
 | Поле | Значение |
 |---|---|
@@ -47,8 +47,9 @@
 | `design` | `seed`, `seeded`, `style`, `budget` (`budgetMs`, `estimatedMs`, `generations`, `clipped`), `requests` — по записи брифа `count`, `made`, `satisfied`, `unmet[]`, и `warnings[]` |
 | `creatures` | список существ, см. ниже |
 | `bodyPlans` | (схема 28) пять планов тела этой планеты — травоядное, хищник, летун, ползун, пловец — из [модели планов тела](bodyplan.md), с векторами `morphospace/1` |
+| `plantPlans` | (схема 29) четыре яруса растений этой планеты — деревья, кустарник, почва, водоросли — из [модели растений](plantplan.md), с векторами `morphospace/1`; на планете без живых продуцентов все `viable: false` |
 
-Каждый элемент `creatures` содержит `role` (`producer`, `grazer`, `predator`), `bodyPlan` (`tree` или `deer`), `method` — метод, чей ответ лежит в `recipe`, `species` (`predator-0`, …), сгенерированное из seed имя `name`, `variant`, `bakeSeed`, `status`, `generation` образца, `sizeMm`, у животных `scaryPermille`, итоговые черты `traits` (поля `anatomy` или `growth` рецепта после брифа), при стиле — `look` (`tintRgb`, `tintPermille`), список `adjusted` и неизменённый `recipe`. У животных (схема 28) есть `form` — план тела роли на этой планете ([bodyplan.md](bodyplan.md)); рецепт `recipe` по-прежнему тело оленя. У травоядного есть ещё `count` — численность в образце, у хищника — `derived: "grazer"`. Продуцент попадает в список, только если в биосфере есть живые линии. Травоядное после вымирания имеет `status` `last-survivor`, а `generation` указывает последнее живое поколение, как в `fauna` версии 5. Хищник на планете без хищников в сообществе получает `status` `design-only` и предупреждение.
+Каждый элемент `creatures` содержит `role` (`producer`, `grazer`, `predator`), `bodyPlan` (`tree` или `deer`), `method` — метод, чей ответ лежит в `recipe`, `species` (`predator-0`, …), сгенерированное из seed имя `name`, `variant`, `bakeSeed`, `status`, `generation` образца, `sizeMm`, у животных `scaryPermille`, итоговые черты `traits` (поля `anatomy` или `growth` рецепта после брифа), при стиле — `look` (`tintRgb`, `tintPermille`), список `adjusted` и неизменённый `recipe`. У животных (схема 28) есть `form` — план тела роли на этой планете ([bodyplan.md](bodyplan.md)); рецепт `recipe` по-прежнему тело оленя. У продуцента (схема 29) `form` — план самого высокого растущего наземного яруса ([plantplan.md](plantplan.md)); рецепт `recipe` по-прежнему `biosphere`. У травоядного есть ещё `count` — численность в образце, у хищника — `derived: "grazer"`. Продуцент попадает в список, только если в биосфере есть живые линии. Травоядное после вымирания имеет `status` `last-survivor`, а `generation` указывает последнее живое поколение, как в `fauna` версии 5. Хищник на планете без хищников в сообществе получает `status` `design-only` и предупреждение.
 
 ### Хищник «не страшный, до 1,5 м» на шести пресетах
 

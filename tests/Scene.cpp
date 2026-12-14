@@ -80,6 +80,23 @@ Run run(const Spec& spec,const std::string& seed) {
     CHECK(herd.stats().windows==ticks/Herd::kTicksPerWindow);
     return out;
 }
+// The grove is the planet's plant plans: every viable layer is planted where it can grow.
+void grove(const Spec& spec) {
+    CHECK(!spec.plants.empty() && spec.plant("ground"));
+    Herd herd(spec,"scene-check");
+    std::vector<I> count(spec.plants.size(),0);
+    const float sea=herd.seaLevel();
+    herd.world().each<Tree>([&](Entity,Tree& t) {
+        CHECK(t.layer>=0 && std::size_t(t.layer)<spec.plants.size());
+        ++count[std::size_t(t.layer)];
+        const auto& p=spec.plants[std::size_t(t.layer)];
+        CHECK(std::fabs(t.y-herd.heightAt(t.x,t.z))<1e-4f);
+        if (p.layer=="aquatic") CHECK(t.y<sea);
+        else CHECK(t.y>=sea+.4f);
+    });
+    for (std::size_t i=0;i<spec.plants.size();++i)
+        if (spec.plants[i].layer!="aquatic") CHECK(count[i]>0);
+}
 } // namespace
 
 int main() try {
@@ -97,6 +114,7 @@ int main() try {
         const auto spec=readWorld(world(request(preset)));
         CHECK(spec.preset==preset);
         CHECK(spec.anatomy.legMm>0 && spec.anatomy.trunkMm>0);
+        grove(spec);
         const auto a=run(spec,"scene-check"), b=run(spec,"scene-check");
         CHECK(a.hash==b.hash && a.alive==b.alive);           // same seed, same scene
         // The scene's deer rig walks under this gravity: a real stride, hooves planted.
