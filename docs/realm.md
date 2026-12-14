@@ -174,6 +174,7 @@ walks to the first village (`examples/scene/RealmDraw.h`).
   and no crown/ground distinction.
 - One people per planet; no trade or war between villages; numbers are a game density.
 - Multiplayer: the realm is deterministic and its digest covers everything, but the realm's own
-  actions (burn, plant, gift) do not travel in `Sync.h` inputs yet.
+  actions (burn, plant, gift) do not travel in `Sync.h` inputs and the realm is not in the
+  snapshots yet, so a networked `genesis_wild` session runs without weather, fire and villages.
 - Everything is integer except the world's float presentation; tests compare traces and digests in
   both numeric modes (`realm_0`, `realm_1`, `realm_parity`).
