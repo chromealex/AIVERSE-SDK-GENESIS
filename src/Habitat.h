@@ -18,5 +18,7 @@ struct Cell {
 
 // The caller owns the ECS reservoir and the tick counter. One cycle is twelve ticks.
 Habitat advanceHabitat(const Planet&, const Climate&, Real previousWater, int tick);
+// Mean irradiance of a tidally locked planet's inhabited ring, relative to an Earth day.
+Real lockedIncidence(const Planet&, const Climate&);
 Cell cellBudget(const Habitat&, const Climate&, Real membrane);
 } // namespace aiverse::genesis

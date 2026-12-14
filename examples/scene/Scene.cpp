@@ -19,6 +19,7 @@
 #include "engine/render/Model.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -201,13 +202,21 @@ struct App {
         auto& l=renderer.lighting;
         l=render::Lighting{};
         l.sunDir={.5f,.9f,.3f};
-        l.sunIntensity=1.05f*std::clamp(float(s.lightPermille)/1000.f,.55f,1.35f);
+        float light=float(s.lightPermille);
+        if (s.locked) {
+            // Tidally locked: the herd lives in the day-side ring the planet allows
+            // (BodyPlan.h lockedSite), and the sun stands still at that ring's height.
+            const auto site=genesis::bodyplan::lockedSite(s.lightPermille,s.temperatureC,s.oceanPermille,s.rainMm);
+            const float up=std::clamp(float(site-280)/3720.f,.05f,1.f), across=std::sqrt(1.f-up*up);
+            l.sunDir={across*.95f,up,across*.31f};
+            light=float(s.lightPermille*site/1000);
+            const float low=std::clamp((.4f-up)/.4f,0.f,1.f);   // a low sun shines warm
+            l.sunColor={l.sunColor.x,l.sunColor.y*(1.f-.18f*low),l.sunColor.z*(1.f-.38f*low)};
+        }
+        l.sunIntensity=1.05f*std::clamp(light/1000.f,.55f,1.35f);
         if (s.preset=="redStar") {
             l.sunColor={1.f,.64f,.46f}; l.skyColor={.42f,.3f,.3f}; l.groundColor={.3f,.2f,.17f}; l.fogColor={.55f,.38f,.33f};
             l.sunDir={.7f,.45f,.2f};
-        } else if (s.preset=="locked") {
-            l.sunDir={.9f,.3f,.15f};   // tidally locked: the sun stays low over the terminator
-            l.sunColor={1.f,.82f,.62f};
         }
         l.fogDensity=.003f;
     }

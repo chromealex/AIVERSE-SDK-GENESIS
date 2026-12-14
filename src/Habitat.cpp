@@ -1,4 +1,5 @@
 #include "Habitat.h"
+#include "BodyPlan.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -18,6 +19,43 @@ bool Climate::valid() const {
            (locked==0 || locked==1);
 }
 
+namespace {
+// Light and warmth of one site, before water. `incidence` is the site's mean
+// irradiance relative to an Earth day.
+struct Site { Real irradiance, warmth, heat, light; };
+Site site(const Planet& planet, Real incidence, Real season, Real tilt, Real ocean) {
+    const Real angle=one+season*(tilt/2+permille(planet.eccentricityPermille)/3);
+    const Real irradiance=orbitalFlux(planet)*permille(planet.lightPermille)*angle*incidence;
+    const Real warmth=irradiance/(irradiance+permille(500));
+    // A supplied wide-range temperature is already the mean at the
+    // selected level. Do not apply a second mean greenhouse or solar offset.
+    auto heat=Real::fromInt(planet.temperatureC)+season*tilt*24*(one-ocean*permille(650));
+    if (!planet.wide) heat+=(warmth-Real::fromRatio(2,3))*36;
+    heat=std::max(Real::fromRatio(-27315,100),heat);
+    const Real usable=irradiance*atmosphere(planet).productivity;
+    return {irradiance,warmth,heat,usable/(usable+permille(500))};
+}
+
+Real evaporation(const Site& s) {
+    return permille(55)+s.warmth*permille(90)+fraction(s.heat/30)*permille(50);
+}
+
+Real runoff(Real ocean) {
+    const Real ocean2=ocean*ocean, ocean4=ocean2*ocean2;
+    return permille(45)+ocean*permille(25)+ocean4*ocean4*permille(350);
+}
+} // namespace
+
+// GPU-TWIN: exempt — 125 integer candidate sites, evaluated once per habitat step.
+Real lockedIncidence(const Planet& planet, const Climate& climate) {
+    if (!planet.valid() || !climate.valid()) throw std::invalid_argument("Invalid habitat input");
+    // The same ring as the body plans (BodyPlan.h lockedSite), with the
+    // orbit's flux folded into the star's light. Each ring keeps its own heat.
+    const auto flux=orbitalFlux(planet)*permille(planet.lightPermille)*1000+Real::fromRatio(1,2);
+    const auto site=bodyplan::lockedSite(flux.toInt(),planet.temperatureC,climate.oceanPermille,climate.rainMm);
+    return permille(static_cast<int>(site));
+}
+
 // GPU-TWIN: exempt — scalar budget for one habitat in a bounded scenario query.
 Habitat advanceHabitat(const Planet& planet, const Climate& climate, Real previousWater, int tick) {
     if (!planet.valid() || !climate.valid() || !validFraction(previousWater) || tick<0)
@@ -26,29 +64,17 @@ Habitat advanceHabitat(const Planet& planet, const Climate& climate, Real previo
     const Real ocean=permille(climate.oceanPermille);
     const Real tilt=Real::fromRatio(planet.seasonalTilt(),900);
     // Triangle wave, with opposite seasons six ticks apart. A locked planet
-    // represents a site near the terminator, with constant grazing light.
+    // has no seasons; its habitat is the most productive ring of the day side.
     const int phase=tick%12;
     const Real season=climate.locked ? Real{} : Real::fromRatio(phase<=6 ? phase-3 : 9-phase,3);
-    const Real angle=one+season*(tilt/2+permille(planet.eccentricityPermille)/3);
-    const Real incidence=climate.locked ? permille(280) : Real::fromRatio(264,240+planet.dayHours);
-    const Real flux=orbitalFlux(planet);
-    const Real irradiance=flux*permille(planet.lightPermille)*angle*incidence;
-    const Real warmth=irradiance/(irradiance+permille(500));
-    // A supplied wide-range temperature is already the mean at the
-    // selected level. Do not apply a second mean greenhouse or solar offset.
-    auto heat=Real::fromInt(planet.temperatureC)+season*tilt*24*(one-ocean*permille(650));
-    if (!planet.wide) heat+=(warmth-Real::fromRatio(2,3))*36;
-    heat=std::max(Real::fromRatio(-27315,100),heat);
-    const Real usable=irradiance*atmosphere(planet).productivity;
-    const Real light=usable/(usable+permille(500));
+    const Real incidence=climate.locked ? lockedIncidence(planet,climate) : Real::fromRatio(264,240+planet.dayHours);
+    const Site here=site(planet,incidence,season,tilt,ocean);
+    const Real heat=here.heat, light=here.light;
 
     // Rain fills a 500 mm fresh store. Saline ocean area buffers the seasons
     // but increases runoff when little land is left. Excess water spills out.
     const Real rain=Real::fromRatio(climate.rainMm,6000)*(one-season/4);
-    const Real ocean2=ocean*ocean, ocean4=ocean2*ocean2;
-    const Real runoff=permille(45)+ocean*permille(25)+ocean4*ocean4*permille(350);
-    const Real evaporation=permille(55)+warmth*permille(90)+fraction(heat/30)*permille(50);
-    auto water=fraction(previousWater*(one-runoff-evaporation)+rain);
+    auto water=fraction(previousWater*(one-runoff(ocean)-evaporation(here))+rain);
     if (planet.wide) {
         // Fraction of the store usable by this water-dependent lineage.
         // This is a stress response, not an equation of state.
@@ -56,7 +82,7 @@ Habitat advanceHabitat(const Planet& planet, const Climate& climate, Real previo
         const auto thermal=fraction((heat+Real::fromInt(20))/20)*fraction((Real::fromInt(100)-heat)/40);
         water=water*retention*thermal;
     }
-    const Real incident=flux*permille(climate.radiationPermille);
+    const Real incident=orbitalFlux(planet)*permille(climate.radiationPermille);
     const Real exposure=incident/(incident+one+permille(climate.magneticPermille)*3);
     return {water,light,heat,exposure};
 }

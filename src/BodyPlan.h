@@ -15,7 +15,8 @@
 //   radiation    dose behind the magnetic field: protective covers, pigment
 //   CO2          plant growth, so productivity
 //   ocean, rain  land area (island dwarfism), productivity, swimmer size
-//   locked       twilight terminator, strong winds against flight
+//   locked       life in the day-side ring the planet allows (lockedSite),
+//                strong day-night winds against flight
 //
 // Continuous traits (sizes, proportions, eyes, colour) move smoothly with
 // each parameter. Discrete traits (skeleton, leg and wing pairs, warm blood,
@@ -50,7 +51,7 @@ struct Environment {
     I magnetic_permille=1000;   // field strength, Earth 1000
     I ocean_permille=710;
     I rain_mm=900;
-    I locked=0;                 // 1: tidally locked, life on the terminator
+    I locked=0;                 // 1: tidally locked, life in the best day-side ring
     I carbon_ppm=420;           // CO2 feeds the plants that feed the grazers
 };
 
@@ -111,6 +112,36 @@ inline I pow15(I p) { return p*sqrtP(p)/1000; }
 inline I mul(I a,I p) { return a*p/1000; }       // a times a permille ratio
 inline I divp(I a,I p) { return a*1000/std::max<I>(p,1); }
 
+// Tidally locked day side: the ring where life settles, as its mean light in
+// permille of an Earth day. Sites run from the terminator (grazing light and
+// twilight scatter, 280) to the substellar point (star overhead all the time,
+// four Earth-day means, 4000). Life takes the ring where producers fix the
+// most: enough light, little heat stress around 15 C, and water that the
+// warmth does not evaporate. A hot or bright world pushes it towards the
+// terminator, a cold or dim one towards the substellar point, a dry one to
+// the cooler, wetter side. Habitat.cpp uses the same ring for the biosphere.
+inline I lockedSite(I light_permille,I temperature_C,I ocean_permille,I rain_mm) {
+    const I light=std::clamp<I>(light_permille,0,100000);
+    const I ocean=std::clamp<I>(ocean_permille,0,1000);
+    const I o2=ocean*ocean/1000, o4=o2*o2/1000, o8=o4*o4/1000;
+    const I runoff=45+ocean*25/1000+o8*350/1000;
+    I best=280, score=0;
+    for (I k=0;k<=124;++k) {
+        const I site=280+k*30;
+        const I irr=light*site/1000;
+        const I warmth=irr*1000/(irr+500);
+        const I heat=temperature_C*1000+(warmth-667)*36;               // milli C
+        const I evaporation=55+warmth*90/1000+std::clamp<I>(heat/30,0,1000)*50/1000;
+        const I water=std::min<I>(std::clamp<I>(rain_mm,0,6000)*1000/(6*(runoff+evaporation)),1000);
+        const I stress=heat>15000 ? heat-15000 : 15000-heat;
+        // Net fixation of a producer cell (Habitat.cpp cellBudget, membrane 1),
+        // in millionths: gross yield falls with heat stress, upkeep rises with it.
+        const I value=1720*warmth*water/1000*std::max<I>(60000-stress,0)/60000-stress*1000/180;
+        if (k==0 || value>score) { score=value; best=site; }
+    }
+    return best;
+}
+
 // Derived planet factors, permille of Earth unless noted.
 struct Factors {
     I gravity=1000, density=1000, oxygen=1000, sight=1000, dose=1000;
@@ -127,10 +158,12 @@ inline Factors factors(const Environment& e) {
     // Ideal gas: Earth air at 15 C is 1000.
     f.density=P*288*1000/(101325*(273+T));
     f.oxygen=P*std::clamp<I>(e.oxygen_permille,0,1000)*1000/(101325*210);
-    const I light=std::clamp<I>(e.light_permille,0,5000);
+    // A locked world's animals live in the light of its inhabited ring.
+    const I flux=std::clamp<I>(e.light_permille,0,5000);
+    const I light=e.locked ? mul(flux,lockedSite(flux,T,e.ocean_permille,e.rain_mm)) : flux;
     const I red=std::clamp<I>(e.red_permille,0,1000);
-    // Eyes catch less of a red star's light; a locked world lives in twilight.
-    f.sight=std::max<I>(mul(mul(light,1000-std::max<I>(red-500,0)*6/10),e.locked ? 600 : 1000),10);
+    // Eyes catch less of a red star's light.
+    f.sight=std::max<I>(mul(light,1000-std::max<I>(red-500,0)*6/10),10);
     f.dose=mul(std::clamp<I>(e.radiation_permille,0,10000),2000-std::clamp<I>(e.magnetic_permille,0,2000));
     const I water=std::min<I>(isqrt(std::clamp<I>(e.rain_mm,0,10000)*1000000/900),1500);
     const I d=T-20, warm=std::max<I>(1000-d*d*10/36,0)*1000/994;   // zero at -40 and 80 C
