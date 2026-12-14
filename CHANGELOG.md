@@ -45,7 +45,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Birds tuck their legs in flight; the player figure gets hands with fingers and a face (#70).
 - The player walks upright, curls its fingers and changes expression (face clips Blink/Talk/Smile/Frown/Surprise, `gait::Options::maxCrouch`); feathered flyers in the demo scenes wear their planet's plumage, coloured per feather (#74).
 - Plan: digits fan out on the hand, ring tentacles head outwards (#69).
-- Mesher: limbs leave the detail-check rays through a hip segment along the body normal (#52); shared surface finishing and sibling roots kept apart (#60); parallel dual contouring with caches across rounds, bird wing and tail tips fixed (#64).
+- Mesher: limbs leave the detail-check rays through a hip segment along the body normal (#52); shared surface finishing and sibling roots kept apart (#60); parallel dual contouring with caches across rounds, bird wing and tail tips fixed (#64); flat rims at thickness scale, plate fillets, defect patch and a triangle budget (#78); parallel wave edge collapse, a budget measured on the remeshed count, tail feather fans and spaced trap teeth and traps: bird 55 s and flytrap 98 s, both under the 120 000 cap.
 - `genesis_wild` open-world scene: procedural plants from plant plans and real bodies to the horizon (#53), plants and ground through TerraWeave (#61), native arm64 Metal build with a height cache, tree culling and GPU statistics (#50).
 - Studio: planet window, history strip, catalog, world codes and a world from a description (#35, #38, #41); seasons of plants in the demo scene (#46).
 

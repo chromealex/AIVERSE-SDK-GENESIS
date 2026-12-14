@@ -13,7 +13,7 @@ struct RemeshOptions {
     // Triangle budget: when the curvature targets would give more faces than this,
     // every target grows by the same factor (Q1 caps assets at 120 000 triangles;
     // the remesher overshoots by up to ~20 %). 0 = no budget.
-    double budget = 95000;
+    double budget = std::getenv("MORPH_BUDGET") ? std::atof(std::getenv("MORPH_BUDGET")) : 105000;  // MORPH_BUDGET=0: off
 };
 
 class Remesher {
@@ -105,6 +105,14 @@ public:
             log("flip");
             if (stages & 8) relax(it + 1 == opt.iterations ? 3 : 1);
             log("relax");
+            // Collapses only: faces never grow back, so a target can only coarsen later.
+            // After the second iteration the count is within ~10 % of the final one;
+            // if it is over the budget, the next targets grow by the measured ratio.
+            if (opt.budget > 0 && lastExpect > 0 && it >= 1) {
+                double faces = 0;
+                for (char f : faceAlive) faces += f;
+                if (faces > opt.budget) faceRatio = std::max(faceRatio, faces/lastExpect);
+            }
         }
         if (stages & 16) flipDihedral();
         if (stages & 8) relax(2);
@@ -112,7 +120,8 @@ public:
     }
 
     double alphaScale = 1;
-    bool verbose = false;
+    double faceRatio = .8, lastExpect = 0;  // remeshed faces / expected faces (estimate, then measured)
+    bool verbose = std::getenv("MORPH_REMESH_LOG") != nullptr;
     bool checkEach = std::getenv("MORPH_CHECK") != nullptr;
     int stages = 30;  // split (1) is unstable on graded DC input; see docs/morph-runtime.md
 
@@ -212,8 +221,25 @@ private:
             auto p = body.probe(pos[v]);
             target[v] = opt.alpha*alphaScale*std::max(p.local, 1e-9);
         });
-        // Budget: expected equilateral faces over the current surface.
-        if (opt.budget > 0) {
+        // Gradation: neighbouring targets differ by at most gradation * distance.
+        auto grade = [&] {
+            for (int pass = 0; pass < 6; ++pass) {
+                for (size_t f = 0; f < faceAlive.size(); ++f) {
+                    if (!faceAlive[f]) continue;
+                    for (int k = 0; k < 3; ++k) {
+                        int h = 3*(int)f + k;
+                        int a = from(h), b = to[h];
+                        double l = edgeLength(h)*opt.gradation;
+                        target[b] = std::min(target[b], target[a] + l);
+                        target[a] = std::min(target[a], target[b] + l);
+                    }
+                }
+            }
+        };
+        // Budget: expected equilateral faces over the current surface, counted after
+        // the gradation (which shrinks targets next to small features); the curvature
+        // targets grow until the graded ones fit.
+        auto expected = [&] {
             double expect = 0;
             for (size_t f = 0; f < faceAlive.size(); ++f)
                 if (faceAlive[f]) {
@@ -222,23 +248,23 @@ private:
                     double L = (target[a] + target[b] + target[c])/3;
                     expect += A/(.433*L*L);
                 }
-            if (expect > opt.budget) {
-                double k = std::sqrt(expect/opt.budget);
-                for (size_t v = 0; v < target.size(); ++v) target[v] *= k;
+            return expect;
+        };
+        std::vector<double> raw = target;
+        grade();
+        if (opt.budget > 0) {
+            double k = 1;
+            for (int it = 0; it < 4; ++it) {
+                // The remesher lands off the estimate: .7-.8 of it on most bodies (the
+                // collapses run to .8 of the target), more where the gradation holds
+                // small cells (bird feathers); see faceRatio.
+                double expect = expected()*faceRatio;
+                if (expect <= opt.budget) break;
+                k *= std::sqrt(expect/opt.budget)*1.02;
+                for (size_t v = 0; v < target.size(); ++v) target[v] = raw[v]*k;
+                grade();
             }
-        }
-        // Gradation: neighbouring targets differ by at most gradation * distance.
-        for (int pass = 0; pass < 6; ++pass) {
-            for (size_t f = 0; f < faceAlive.size(); ++f) {
-                if (!faceAlive[f]) continue;
-                for (int k = 0; k < 3; ++k) {
-                    int h = 3*(int)f + k;
-                    int a = from(h), b = to[h];
-                    double l = edgeLength(h)*opt.gradation;
-                    target[b] = std::min(target[b], target[a] + l);
-                    target[a] = std::min(target[a], target[b] + l);
-                }
-            }
+            lastExpect = expected();
         }
     }
 
@@ -272,6 +298,7 @@ private:
             if (!count) break;
         }
     }
+    long statHit = 0, statMiss = 0;
     void split(int h) {
         int t = twin[h];
         int a = from(h), b = to[h], c = to[next(h)], d = to[next(t)];
@@ -385,7 +412,73 @@ public:
         return "";
     }
 private:
+    // Collapses in waves of edges whose closed vertex 1-rings are disjoint: their
+    // checks and surface projections read and write nothing another edge of the wave
+    // touches, so they run in parallel; collapses then apply in scan order. The
+    // result does not depend on the thread count. Each short edge is tried once a
+    // round, as in the serial scan (MORPH_SERIAL_COLLAPSE=1, the older order).
     void collapseShort() {
+        if (serialCollapse) return collapseSerial();
+        std::vector<int> claim(pos.size(), -1);
+        std::vector<char> tried(to.size(), 0);
+        int wave = 0;
+        for (int round = 0; round < 4; ++round) {
+            std::fill(tried.begin(), tried.end(), 0);
+            std::vector<int> pending;
+            for (size_t f = 0; f < faceAlive.size(); ++f)
+                if (faceAlive[f])
+                    for (int k = 0; k < 3; ++k) {
+                        int h = 3*(int)f + k;
+                        if (edgeLength(h) < .8*edgeTarget(h)) pending.push_back(h);
+                    }
+            int count = 0;
+            while (!pending.empty()) {
+                std::vector<int> picked, later;
+                for (int h : pending) {
+                    if (!faceAlive[h/3] || tried[h]) continue;
+                    if (edgeLength(h) >= .8*edgeTarget(h)) continue;
+                    int a = from(h), b = to[h];
+                    bool free = claim[a] != wave && claim[b] != wave;
+                    if (free) ring(a, [&](int e) { free = free && claim[to[e]] != wave; });
+                    if (free) ring(b, [&](int e) { free = free && claim[to[e]] != wave; });
+                    if (!free) {
+                        later.push_back(h);
+                        continue;
+                    }
+                    claim[a] = claim[b] = wave;
+                    ring(a, [&](int e) { claim[to[e]] = wave; });
+                    ring(b, [&](int e) { claim[to[e]] = wave; });
+                    picked.push_back(h);
+                }
+                ++wave;
+                std::vector<Vec3> at(picked.size());
+                std::vector<char> ok(picked.size(), 0);
+                parallelFor(picked.size(), [&](size_t i) {
+                    int h = picked[i];
+                    Vec3 p = scale(add(pos[from(h)], pos[to[h]]), .5);
+                    if (!collapseOk(h, p)) return;
+                    ok[i] = 1;
+                    at[i] = project(p, edgeLength(h));
+                }, 16);
+                for (size_t i = 0; i < picked.size(); ++i) {
+                    int h = picked[i];
+                    tried[h] = tried[twin[h]] = 1;
+                    if (!ok[i]) continue;
+                    collapse(h, at[i]);
+                    ++count;
+                    if (checkEach) {
+                        std::string e = validate();
+                        if (!e.empty()) { std::fprintf(stderr, "collapse broke mesh: %s (edge %d)\n", e.c_str(), h); std::abort(); }
+                    }
+                }
+                pending.swap(later);
+            }
+            if (!count) break;
+        }
+    }
+    bool serialCollapse = std::getenv("MORPH_SERIAL_COLLAPSE") != nullptr;
+
+    void collapseSerial() {
         for (int round = 0; round < 4; ++round) {
             int count = 0;
             // Speculative projections of the short edges' midpoints, in parallel. A
@@ -417,7 +510,9 @@ private:
                     Vec3 p = scale(add(pos[from(h)], pos[to[h]]), .5);
                     if (!collapseOk(h, p)) continue;
                     const Guess* g = slot[h] >= 0 ? &guess[slot[h]] : nullptr;
-                    collapse(h, g && g->a == pos[from(h)] && g->b == pos[to[h]] ? g->p : project(p, edgeLength(h)));
+                    bool hit = g && g->a == pos[from(h)] && g->b == pos[to[h]];
+                    statHit += hit, statMiss += !hit;
+                    collapse(h, hit ? g->p : project(p, edgeLength(h)));
                     ++count;
                     if (checkEach) {
                         std::string e = validate();
@@ -427,6 +522,8 @@ private:
             }
             if (!count) break;
         }
+        if (std::getenv("MORPH_TIME")) std::fprintf(stderr, "  collapse guesses hit %ld miss %ld\n", statHit, statMiss);
+        statHit = statMiss = 0;
     }
 
     bool hasEdge(int u, int v) const {

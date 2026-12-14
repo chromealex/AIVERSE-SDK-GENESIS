@@ -83,7 +83,9 @@ def _trap(emit, leaf, a, weight):
             f = (j+.5)/a["digits"]
             root = _add(path[-1], d, .84*(2*f-1)*radii[-1][0])
             spike = _unit(_add(end, face, .5))
-            r = depth*.45
+            # Apart by 0.8 of their spacing: overlapping teeth blend along their
+            # whole length and the contouring needs millions of cells.
+            r = min(depth*.45, .4*(1.68*radii[-1][0]/a["digits"]))
             emit("tooth", lobe, [root, _add(root, spike, length*.38)], [[r, r], [r*.2, r*.2]], a["color"])
 
 
@@ -236,8 +238,20 @@ def build(vector, seed):
     for a in v["appendages"]:
         if a["kind"] not in ("trap", "pitcher"):
             continue
+        hinges = []
         for leaf in blades[:a["count"]]:
             if a["kind"] == "trap":
+                # Only where the open lobes and teeth (1.38 trap lengths to each
+                # side) clear every trap already placed: crossing teeth blend into
+                # sub-millimetre fillets and break the leaf labels.
+                tip = leaf["points"][-1]
+                d = _unit(_add(tip, leaf["points"][-2], -1))
+                hinge = _add(tip, d, .5*(a["width"]*weight))
+                reach = 2.76*(a["length"]*weight)
+                if any((hinge[0]-h[0])*(hinge[0]-h[0]) + (hinge[1]-h[1])*(hinge[1]-h[1])
+                       + (hinge[2]-h[2])*(hinge[2]-h[2]) < reach*reach for h in hinges):
+                    continue
+                hinges.append(hinge)
                 _trap(emit, leaf, a, weight)
             else:
                 _pitcher(emit, leaf, a, weight)

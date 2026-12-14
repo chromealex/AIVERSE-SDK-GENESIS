@@ -114,6 +114,24 @@ inline double reachOf(double w, double h, double angle) {
     return w*h/std::sqrt(c*c + s*s);
 }
 // Distance from the parent axis at which a child root rim lies on the parent surface.
+// Whether x lies inside the part's tube (largest section radius, no domes).
+inline bool buried(const Part& part, const Vec3& x) {
+    const auto& pts = part.points;
+    const auto& radii = part.radii;
+    for (size_t i = 0; i + 1 < pts.size(); ++i) {
+        const Vec3& a = pts[i];
+        const Vec3& b = pts[i+1];
+        double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        double n = d[0]*d[0] + d[1]*d[1] + d[2]*d[2];
+        double t = ((x[0] - a[0])*d[0] + (x[1] - a[1])*d[1] + (x[2] - a[2])*d[2])/n;
+        t = pymin(pymax(t, 0.), 1.);
+        double e[3] = {x[0] - (a[0] + d[0]*t), x[1] - (a[1] + d[1]*t), x[2] - (a[2] + d[2]*t)};
+        double r = pymax(radii[i][0] + (radii[i+1][0] - radii[i][0])*t, radii[i][1] + (radii[i+1][1] - radii[i][1])*t);
+        if (e[0]*e[0] + e[1]*e[1] + e[2]*e[2] < r*r) return true;
+    }
+    return false;
+}
+
 inline double inset(double reach, double child) { return std::sqrt(pymax(reach*reach - child*child, 0.)); }
 // Outward unit normal of a section ellipse (w across X, h along up) at direction (cx, sy).
 inline Vec3 sectionNormal(double w, double h, double cx, double sy, const Vec3& up) {
@@ -530,9 +548,22 @@ public:
             for (int i = 1; i <= n; ++i) {
                 auto [p, wd] = sampleAxis(parts[part], (double)i/n);
                 double width = wd[0], depth = wd[1];
-                double fan = a.kind == "tail" ? (2.*i/n - 1)*.52 : -.3*std::sin(yaw);
-                Vec3 tip = move(p, direction(PI + fan, 0), width + len*.18);
                 double r = len*.40/n;  // feathers 0.8 of their spacing: neighbours do not overlap
+                double fan;
+                if (a.kind == "tail") {
+                    // A fan from the tail's end section (rooted along the flat tail they
+                    // lay inside it and over each other's roots: hidden, no patch).
+                    auto [e, ewd] = sampleAxis(parts[part], 1.);
+                    width = ewd[0], depth = ewd[1];
+                    double s = n > 1 ? 2.*(i - 1)/(n - 1) - 1 : 0.;
+                    p = move(e, across, .8*width*s);
+                    fan = s*.52;
+                    if (n > 1) r = pymin(r, .64*width/(n - 1));
+                } else {
+                    if (buried(parts[parent], p)) continue;  // inside the body: labels would interleave
+                    fan = -.3*std::sin(yaw);
+                }
+                Vec3 tip = move(p, direction(PI + fan, 0), width + len*.18);
                 add(part, {p, tip}, {{r, depth}, {r*.32, depth*.4}}, v.accent, std::nullopt, "feather");
             }
         }
@@ -754,11 +785,21 @@ inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
         if (a.kind != "trap" && a.kind != "pitcher") continue;
         int n = a.segments;
         double length = a.length*weight, width = a.width*weight, depth = a.depth*weight;
+        std::vector<Vec3> hinges;
         for (int b = 0; b < (int)blades.size() && b < a.count; ++b) {
             int leaf = blades[b];
             Vec3 tip = parts[leaf].points.back();
             Vec3 d = plantUnit(add(tip, parts[leaf].points[parts[leaf].points.size() - 2], -1));
             if (a.kind == "trap") {
+                // Only where the open lobes and teeth (1.38 trap lengths to each side)
+                // clear every trap already placed (crossing teeth: sub-mm fillets).
+                Vec3 at = add(tip, d, .5*width);
+                double reach = 2.76*length;
+                bool crowded = false;
+                for (const auto& h : hinges)
+                    crowded = crowded || (at[0] - h[0])*(at[0] - h[0]) + (at[1] - h[1])*(at[1] - h[1]) + (at[2] - h[2])*(at[2] - h[2]) < reach*reach;
+                if (crowded) continue;
+                hinges.push_back(at);
                 Vec3 side = plantNormal(d, *parts[leaf].up);
                 Vec3 face = cross(d, side);
                 if (face[1] < 0) face = {-face[0], -face[1], -face[2]};  // the trap opens towards the sky
@@ -780,7 +821,9 @@ inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
                         double f = (j + .5)/a.digits;
                         Vec3 root = add(path.back(), d, .84*(2*f - 1)*radii.back()[0]);
                         Vec3 spike = plantUnit(add(end, face, .5));
-                        double r = depth*.45;
+                        // Apart by 0.8 of their spacing: overlapping teeth blend along
+                        // their whole length (millions of contouring cells).
+                        double r = pymin(depth*.45, .4*(1.68*radii.back()[0]/a.digits));
                         emit("tooth", lobe, {root, add(root, spike, length*.38)}, {{r, r}, {r*.2, r*.2}}, a.color);
                     }
                 }
