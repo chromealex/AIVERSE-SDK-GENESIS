@@ -102,6 +102,79 @@ class _Union:
         return value, owner, index, margin
 
 
+def require_contact(self, owners):
+        """Require a C12 interior witness, never sufficient for an exterior seam."""
+        from . import contacts
+        classify = contacts.prepare([row[4] for row in self._rows], self._distance)
+        return _overlap(classify, owners)
+
+    def protect(self, plan, pair, witness, probes):
+        """C9 diagnostic only. This never changes the union or its attribution."""
+        from . import blend
+        self.require_contact(pair)
+        return blend.prepare(plan, [row[4] for row in self._rows], self, pair,
+                             witness, probes, self._distance)
+
+
+def _overlap(classify, owners):
+    result = classify(owners)
+    if result["kind"] != "overlap":
+        raise ValueError("contact "+result["kind"])
+    return result
+
+
+def checked(plan, primitives):
+    """C23 plan-level gate. Refuse gaps and unconfirmed required contacts.
+
+    Only explicit parent-child relations are mandatory. Multiple roots need
+    a connected overlap graph, not simultaneous pairwise common interiors.
+    The C18 exterior and connectivity checks are still required.
+    """
+    from . import contacts
+    sample = prepare(primitives)
+    if not isinstance(plan, dict) or not isinstance(plan.get("parts"), list):
+        raise ValueError("invalid contact plan")
+    expected = []
+    roots, edges, known = [], [], set()
+    for part in plan["parts"]:
+        if not isinstance(part, dict):
+            raise ValueError("invalid contact record")
+        key, parent, points = part.get("id"), part.get("parent"), part.get("points")
+        if (not isinstance(key, str) or not key or key in known or
+                not isinstance(points, list) or len(points)<2):
+            raise ValueError("invalid contact owner")
+        if parent is None:
+            roots.append(key)
+        elif not isinstance(parent, str) or parent not in known:
+            raise ValueError("invalid contact parent")
+        else:
+            edges.append((parent,key))
+        expected.extend([key]*(len(points)-1))
+        known.add(key)
+    if [row[3] for row in sample._rows] != expected:
+        raise ValueError("incomplete contact roster")
+    classify = contacts.prepare(primitives, sample._distance)
+    for pair in edges:
+        _overlap(classify, pair)
+    reached = {roots[0]}
+    while len(reached)<len(roots):
+        before = len(reached)
+        unknown = False
+        for a in roots:
+            if a in reached:
+                for b in roots:
+                    if b in reached:
+                        continue
+                    kind = classify((a,b))["kind"]
+                    if kind=="overlap":
+                        reached.add(b)
+                    elif kind=="unknown":
+                        unknown = True
+        if before==len(reached):
+            raise ValueError("contact unknown" if unknown else "contact gap")
+    return sample
+
+
 def prepare(primitives):
     """C23 sampling API. C6 supplies the exterior box bound (f697b01a)."""
     from . import field
