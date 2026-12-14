@@ -1,0 +1,49 @@
+{
+  "analytic": {
+    "circle_error": 0.0,
+    "major_proxy": 0.2499999999999999,
+    "major_true": 0.25,
+    "minor_error": 0.0,
+    "off_proxy": 0.05660396471443019,
+    "off_true": 0.06511528238439883,
+    "points": 168,
+    "taper_slope": 3.999999999999999,
+    "union_checks": 168
+  },
+  "roundoff": {
+    "actual_hi": 0.0,
+    "corner_min": 0.00019968101991828247,
+    "counts": {
+      "leaf": 1820,
+      "skip": 547,
+      "split": 338
+    },
+    "covered": false,
+    "decision": "skip",
+    "interior": -2.9976021664879227e-15,
+    "reconstructed_hi": -9.662409761190814e-15,
+    "support_lo": -3.996802888650564e-15
+  },
+  "subcell": {
+    "counts": {
+      "leaf": 10440,
+      "skip": 3960,
+      "split": 2057
+    },
+    "inside": -0.0078125,
+    "min_vertex": 0.0078125,
+    "mixed": 0,
+    "side": 0.03125000000000001
+  },
+  "thin": {
+    "counts": {
+      "leaf": 11088,
+      "skip": 3312,
+      "split": 2057
+    },
+    "inside": -0.015625,
+    "min_vertex": -0.015625,
+    "mixed": 896,
+    "side": 0.03125000000000001
+  }
+}
