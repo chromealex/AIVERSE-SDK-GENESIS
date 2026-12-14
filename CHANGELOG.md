@@ -30,6 +30,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - Coats on exported bodies: `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
 
 ### Changed
+- Engine pin raised to AIVERSE `e7d70775` (TerraWeave meadow blades no longer render black, AIVERSE PR 592); `genesis_wild` draws the plan-coloured meadow grass by default (`GENESIS_WILD_MEADOW=0` for the classic grass).
 - Engine pin raised to AIVERSE `ccb34213` (physical sky for other planets, AIVERSE PR 591); `api` reports it as `engine`. The demo scenes now get the planet's radius, scale heights, dust colour and ground albedo in PRISMA's physical sky, and `genesis_scene` turns the sky on by default.
 
 ## 0.1.0 · 2026-12-14

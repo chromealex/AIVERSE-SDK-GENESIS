@@ -123,6 +123,7 @@ struct Plants {
     int grassX=1<<30, grassZ=1<<30;
     bool uploaded=false;
     int species=0;
+    bool meadow=false;   // plan-coloured meadow species (false: classic TerraWeave grass)
     // Vegetation per 128 m cell (key -> 0..1) the forest's placement filter reads; replaced, never edited,
     // because the forest's workers read it while chunks build.
     std::shared_ptr<const std::unordered_map<uint64_t,float>> vegetation;
@@ -246,10 +247,10 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
         tall.head=tw::GrassHead::Panicle; tall.headPermille=180;
         tw::GrassMeadow meadow;
         meadow.species={s,tall};
-        // Meadow blades from plan species render black on the pinned engine (GLES and
-        // Vulkan alike, also with default species), so the classic TerraWeave grass
-        // is the default; GENESIS_WILD_MEADOW=1 opts into the plan-coloured meadow.
-        if (!envFlag("GENESIS_WILD_MEADOW")) meadow.species.clear();
+        // Meadow blades coloured by the plan (black before AIVERSE e7d70775, PR 592);
+        // GENESIS_WILD_MEADOW=0 falls back to the classic TerraWeave grass.
+        if (const char* v=std::getenv("GENESIS_WILD_MEADOW"); v && *v=='0') meadow.species.clear();
+        out.meadow=!meadow.species.empty();
         auto q=tw::meadowGrassQuality(tw::GrassTier::Medium,meadow);
         q.maxBladesPerPatch=3072;   // 5 m patches: ~120 blades per square metre
         q.maxGpuPatches=96;
