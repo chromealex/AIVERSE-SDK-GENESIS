@@ -612,17 +612,26 @@ struct App {
             l.sunDir={across*.95f,up,across*.31f};
             light=float(s.lightPermille*site/1000);
         }
-        atmosphere::light(l,airSky,l.sunDir,envInt("GENESIS_SCENE_SKY",1)!=0);   // a low sun shines through more air: warmer, dimmer
+        atmosphere::light(l,airSky,l.sunDir,skyOn());   // a low sun shines through more air: warmer, dimmer
         l.sunIntensity=1.05f*std::clamp(light/1000.f,.55f,1.35f);
         l.fogDensity*=1.67f*float(envInt("GENESIS_SCENE_FOG",1000))/1000.f;   // permille of the planet's haze
         skyLatitude=45;
         setSky();
     }
-    // PRISMA's physical sky of the planet (GENESIS_SCENE_SKY=0: plain fog-coloured background).
+    // PRISMA's physical sky of the planet (GENESIS_SCENE_SKY=0/1). The arena is small and seen from
+    // above, so most of the background lies below the horizon: on by default only where the engine
+    // draws the ground there (groundAlbedo, AIVERSE PR 591), else the fog-coloured background.
+    static bool skyOn() {
+#if defined(GENESIS_SKY_PLANET)
+        return envInt("GENESIS_SCENE_SKY",1)!=0;
+#else
+        return envInt("GENESIS_SCENE_SKY",0)!=0;
+#endif
+    }
     void setSky() {
         if (!prismaOk) return;
         auto ps=atmosphere::settings(airSky,skyEnv,skyLatitude);
-        ps.enabled=envInt("GENESIS_SCENE_SKY",1)!=0;
+        ps.enabled=skyOn();
         prisma.setPhysicalSky(ps);
     }
 
@@ -715,7 +724,7 @@ struct App {
         // The planet's air at this sun height (Atmosphere.h): a low sun crosses more air, so it
         // reddens and the sky and fog take the colours PRISMA's sky shows.
         render::Lighting lit=base;
-        atmosphere::light(lit,airSky,dir,envInt("GENESIS_SCENE_SKY",1)!=0);
+        atmosphere::light(lit,airSky,dir,skyOn());
         l.sunColor=lit.sunColor;
         const float3 night{.10f,.13f,.24f};   // moonlit: dark but readable in a game
         l.skyColor=mix(night,lit.skyColor,dayLight);
@@ -1136,7 +1145,6 @@ struct App {
         if (prisma.init(d)) {
             std::vector<std::string> issues;
             prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.15},)"
-                R"({"type":"ambientOcclusion","intensity":0.9,"radius":1.2,"maxDistance":120},)"
                 R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
             for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
             prismaOk=true;

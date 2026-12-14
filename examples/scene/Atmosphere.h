@@ -123,7 +123,9 @@ inline aiverse::render::PhysicalSkySettings settings(const gs::Air& a,const aive
     s.planetRadius=m.r0; s.atmosphereHeight=m.r1-m.r0;
     s.rayleighHeight=m.hr; s.mieHeight=m.hm;
     s.mieTint={m.tint.x,m.tint.y,m.tint.z};
-    s.groundAlbedo={ground.x,ground.y,ground.z};
+    // The forward-lit terrain is darker than the pass's radiance units: 40 % keeps the far land
+    // below the horizon at the brightness of the drawn hills.
+    s.groundAlbedo={ground.x*.4f,ground.y*.4f,ground.z*.4f};
 #else
     (void)ground;
     s.rayleigh=std::min(float(a.columnPermille)*1e-3f,8.f);

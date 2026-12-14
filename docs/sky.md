@@ -46,10 +46,13 @@ orange dust; a warm ocean world has four times the vapour.
   palette. The model is the CPU twin of the pass's clear sky (the engine's
   `render::physicalSkyRadiance` after PR 591).
 - **Soft shading.** PRISMA `ambientOcclusion` (medium quality and up) darkens the inside
-  of crowns, grass roots and contacts. Leaf translucency comes from the engine's
+  of crowns, grass roots and contacts; opt-in with `GENESIS_WILD_AO=1`, because on the
+  faceted tile terrain it draws bands along the facets (off until the Terra terrain). Leaf translucency comes from the engine's
   `foliage` subsurface preset on Terra (Arbor) trees built with organic branches.
 
-Environment: `GENESIS_WILD_SKY=0` / `GENESIS_SCENE_SKY=0` keep the plain background;
+Environment: `GENESIS_WILD_SKY=0` keeps the plain background in `genesis_wild`; `GENESIS_SCENE_SKY=1/0`
+turns the sky on/off in `genesis_scene` (default on only with PR 591's ground albedo, since its small
+arena is seen from above and most of its background lies below the horizon);
 `GENESIS_WILD_SUN=x,y,z` sets the sun direction in `genesis_wild`.
 
 ## Limits

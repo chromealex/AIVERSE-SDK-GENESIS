@@ -208,7 +208,6 @@ struct App {
         // Land beyond the drawn tiles: the ground layer's leaves over bare soil, as the sky sees it.
         float3 ground{.16f,.13f,.09f};
         if (const auto* g=spec.plant("ground")) ground=ground*.45f+float3{g->leafColor[0],g->leafColor[1],g->leafColor[2]}*.55f;
-        ground=ground*.4f;   // the forward-lit terrain is darker than the sky pass's radiance units
         auto s=atmosphere::settings(sky,spec.environment,45,ground);
         s.enabled=envInt("GENESIS_WILD_SKY",1)!=0;
         return s;
@@ -483,8 +482,9 @@ struct App {
         if (prisma.init(d)) {
             std::vector<std::string> issues;
             // Soft shading: screen-space AO darkens crowns inside, grass roots and contacts (medium+).
+            // Opt-in (GENESIS_WILD_AO=1): on the faceted tile terrain it shows facet bands.
             prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12},)"
-                R"({"type":"ambientOcclusion","enabled":)"+std::string(envInt("GENESIS_WILD_AO",1) ? "true" : "false")+
+                R"({"type":"ambientOcclusion","enabled":)"+std::string(envInt("GENESIS_WILD_AO",0) ? "true" : "false")+
                 R"(,"intensity":0.6,"radius":0.8,"bias":0.3,"power":1.2,"maxDistance":120},)"
                 R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
             for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
