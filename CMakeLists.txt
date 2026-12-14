@@ -53,7 +53,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Morphospace.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp BodyPlan.h PlantPlan.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -82,6 +82,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(bodyplan${mode} tests/BodyPlan.cpp)
   target_link_libraries(bodyplan${mode} PRIVATE genesis_package${mode})
   add_test(NAME bodyplan_${mode} COMMAND bodyplan${mode})
+  # Planet-dependent plant plans (src/PlantPlan.h) and the `plantplan` method.
+  add_executable(plantplan${mode} tests/PlantPlan.cpp)
+  target_link_libraries(plantplan${mode} PRIVATE genesis_package${mode})
+  add_test(NAME plantplan_${mode} COMMAND plantplan${mode})
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -188,6 +192,9 @@ foreach(mode IN ITEMS 0 1)
   add_test(NAME bodyplan_forms_${mode}
     COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
       "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/bodyplan_forms.py" $<TARGET_FILE:bodyplan${mode}>)
+  add_test(NAME plantplan_forms_${mode}
+    COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/plantplan_forms.py" $<TARGET_FILE:plantplan${mode}>)
 endforeach()
 
 # Q1/1 checks use the same staged authoring files and packaged plugin binaries.
