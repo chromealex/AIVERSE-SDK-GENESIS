@@ -66,7 +66,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Evolution.h Biome.h PlantLife.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h)
 set(staged_files ${files})
@@ -133,6 +133,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(husbandry${mode} tests/Husbandry.cpp)
   target_link_libraries(husbandry${mode} PRIVATE genesis_package${mode})
   add_test(NAME husbandry_${mode} COMMAND husbandry${mode} "${CMAKE_BINARY_DIR}/husbandry-${mode}.txt")
+  # Riding, packs and draught on the planet's gravity (src/Mount.h), integer.
+  add_executable(mount${mode} tests/Mount.cpp)
+  target_link_libraries(mount${mode} PRIVATE genesis_package${mode})
+  add_test(NAME mount_${mode} COMMAND mount${mode} "${CMAKE_BINARY_DIR}/mount-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
@@ -165,6 +169,9 @@ set_tests_properties(plantlife_parity PROPERTIES DEPENDS "plantlife_0;plantlife_
 add_test(NAME husbandry_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/husbandry-0.txt" "${CMAKE_BINARY_DIR}/husbandry-1.txt")
 set_tests_properties(husbandry_parity PROPERTIES DEPENDS "husbandry_0;husbandry_1")
+add_test(NAME mount_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/mount-0.txt" "${CMAKE_BINARY_DIR}/mount-1.txt")
+set_tests_properties(mount_parity PROPERTIES DEPENDS "mount_0;mount_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.

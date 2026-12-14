@@ -65,7 +65,7 @@ int main(int argc, char** argv) try {
     auto list = call(invoke, "", "{}");
     CHECK(list.error == 0);
     auto ops = parsed(list.text);
-    CHECK(ops.isArray() && ops.arr.size() == 6);
+    CHECK(ops.isArray() && ops.arr.size() == 7);
     std::set<std::string> names;
     for (const auto& op : ops.arr) {
         const auto name = op["name"].str();
@@ -77,7 +77,7 @@ int main(int argc, char** argv) try {
     }
     CHECK(names.count("genesis_world") && names.count("genesis_world_options"));
     CHECK(names.count("genesis_form_mesh") && names.count("genesis_populate"));
-    CHECK(names.count("genesis_catalog") && names.count("genesis_share"));
+    CHECK(names.count("genesis_catalog") && names.count("genesis_share") && names.count("genesis_describe"));
     for (const auto& op : ops.arr)
         if (op["name"].str() == "genesis_world") {
             const auto& p = op["schema"]["properties"];
@@ -234,6 +234,27 @@ int main(int argc, char** argv) try {
         CHECK(call(invoke, "genesis_catalog", bad, proj.c_str()).error != 0);
     CHECK(call(invoke, "genesis_catalog", R"({"action":"save","name":"x","request":{}})").error != 0);  // no project
     std::filesystem::remove_all(worlds);
+
+    // Description -> request draft (Russian and English), valid for world.
+    auto describe = [&](const std::string& text) {
+        auto a = call(invoke, "genesis_describe", R"({"text":")" + text + R"("})");
+        if (a.error) throw std::runtime_error("describe: " + a.text);
+        return parsed(a.text);
+    };
+    auto cold = describe("Холодная болотистая планета, хищник не страшный, до 1,5 м");
+    CHECK(cold["request"]["temperatureC"].i64() == -5 && cold["request"]["rainMm"].i64() == 2500);
+    const auto& cast = cold["request"]["creatures"].arr;
+    CHECK(cast.size() == 3 && cast[2]["role"].str() == "predator" && cast[2]["scary"].str() == "low");
+    CHECK(cast[2]["maxSizeMm"].i64() == 1500 && !cold["understood"].arr.empty() && cold["code"].str().rfind("G1-", 0) == 0);
+    auto red = describe("A hot desert world around a red dwarf, 2.5 g, seed 42");
+    CHECK(red["request"]["preset"].str() == "redStar" && red["request"]["temperatureC"].i64() == 35);
+    CHECK(red["request"]["rainMm"].i64() == 400 && red["request"]["gravityMilliG"].i64() == 2500 && red["request"]["seed"].i64() == 42);
+    auto sea = describe("Тёплый ОКЕАНСКИЙ мир с милыми существами");
+    CHECK(sea["request"]["oceanPermille"].i64() == 900 && sea["request"]["temperatureC"].i64() == 27);
+    CHECK(sea["request"]["style"].str() == "cute");
+    CHECK(describe("Season of nice photos")["request"].obj.size() == 1);  // no false hits: only the preset
+    for (auto bad : {R"({})", R"({"text":""})", R"({"text":"x","mood":1})"})
+        CHECK(call(invoke, "genesis_describe", bad).error != 0);
 
     auto unknown = call(invoke, "genesis_other", "{}");
     CHECK(unknown.error != 0);
