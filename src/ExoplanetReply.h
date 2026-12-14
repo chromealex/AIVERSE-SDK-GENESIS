@@ -55,6 +55,7 @@ inline double decimal(const std::string& s) {
 struct Options {
     bool evolve=true, biomes=true, future=true;
     evolution::Settings settings;
+    std::vector<double> timeline;       // ages to show the planet at, Gyr
 };
 
 // Request keys: a catalogue id under "planet", then any measured value.
@@ -75,7 +76,7 @@ inline Input parse(const std::string& args,Options& o) {
     }
     const std::map<std::string,double Input::*> numbers{
         {"starTemperatureK",&Input::teffK},{"starLuminositySun",&Input::luminositySun},
-        {"starRadiusSun",&Input::radiusSun},{"starMassSun",&Input::massSun},{"ageGyr",&Input::ageGyr},
+        {"starRadiusSun",&Input::radiusSun},{"starMassSun",&Input::massSun},{"ageGyr",&Input::ageGyr},{"atAgeGyr",&Input::atAgeGyr},
         {"semiMajorAU",&Input::semiMajorAU},{"periodDays",&Input::periodDays},{"eccentricity",&Input::eccentricity},
         {"massEarth",&Input::massEarth},{"minimumMassEarth",&Input::minimumMassEarth},{"radiusEarth",&Input::radiusEarth},
         {"rotationHours",&Input::rotationHours},{"tiltDeg",&Input::tiltDeg},
@@ -86,7 +87,7 @@ inline Input parse(const std::string& args,Options& o) {
     // Sane physical ranges (inclusive), so a typo fails loudly.
     const std::map<std::string,std::pair<double,double>> ranges{
         {"starTemperatureK",{2000,50000}},{"starLuminositySun",{1e-6,1e6}},{"starRadiusSun",{0.05,100}},
-        {"starMassSun",{0.07,100}},{"ageGyr",{0.01,14}},{"semiMajorAU",{0.001,1000}},{"periodDays",{0.05,1e7}},
+        {"starMassSun",{0.07,100}},{"ageGyr",{0.01,14}},{"atAgeGyr",{0.01,20}},{"semiMajorAU",{0.001,1000}},{"periodDays",{0.05,1e7}},
         {"eccentricity",{0,0.95}},{"massEarth",{0.001,5000}},{"minimumMassEarth",{0.001,5000}},
         {"radiusEarth",{0.05,25}},{"rotationHours",{1,1e5}},{"tiltDeg",{0,180}},{"pressurePa",{0,2e7}},
         {"carbonDioxidePpm",{0,1e6}},{"oxygenPpm",{0,1e6}},{"temperatureC",{-273,1500}},{"bondAlbedo",{0,0.99}},
@@ -108,6 +109,19 @@ inline Input parse(const std::string& args,Options& o) {
         } else if (key=="evolve" || key=="biomes" || key=="future") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected "+key+" true or false");
             (key=="evolve" ? o.evolve : key=="biomes" ? o.biomes : o.future)=v.b;
+        } else if (key=="timeline") {
+            // true: a standard ladder of ages; or a list of ages in Gyr.
+            if (v.type==Value::Type::Bool) {
+                o.timeline.clear();
+                if (v.b) o.timeline={0.5,1,1.5,2,3,4,4.57,5,6,8,10,12,14,16,18,20};
+            } else if (v.type==Value::Type::Array && !v.arr.empty() && v.arr.size()<=24) {
+                o.timeline.clear();
+                for (const auto& x : v.arr) {
+                    const double t=x.type==Value::Type::Number ? decimal(x.s) : -1;
+                    if (!(t>=0.01 && t<=20)) throw std::invalid_argument("Expected timeline ages in 0.01..20 Gyr");
+                    o.timeline.push_back(t);
+                }
+            } else throw std::invalid_argument("Expected timeline true, false or a list of 1..24 ages in Gyr");
         } else if (key=="seed" || key=="epochs") {
             if (v.type!=Value::Type::Number) throw std::invalid_argument("Expected integer "+key);
             const double n=decimal(v.s);
@@ -197,12 +211,27 @@ inline Value life(const Planet& p,const Options& o) {
     if (p.stage==Stage::none) return l;
     l.set("microbes",microbes(p));
     if (p.stage<Stage::plants) return l;
-    l.set("plants",plants(plantplan::flora(p.env)));
+    auto flora=plants(plantplan::flora(p.env));
+    if (!p.landPlants) {
+        auto sea=Value::array();
+        for (const auto& x : flora.arr) if (x["layer"].str()=="aquatic") sea.push(x);
+        flora=std::move(sea);
+    }
+    l.set("plants",std::move(flora));
     if (o.biomes) l.set("biomes",biomes(p));
     if (p.stage<Stage::animals) return l;
     const auto fauna=o.evolve ? evolution::fauna(p.env,o.settings) : bodyplan::fauna(p.env);
     l.set("animals",animals(fauna));
     return l;
+}
+
+inline Value verdictValue(const Planet& p) {
+    auto verdict=Value::object();
+    verdict.set("surface",Value::string(p.surface)).set("climate",Value::string(p.climate))
+           .set("liquidWater",Value::boolean_(p.liquidWater))
+           .set("habitablePermille",Value::number(int64_t(std::llround(p.habitablePermille))))
+           .set("stage",Value::string(name(p.stage)));
+    return verdict;
 }
 
 inline Value planetValue(const Planet& p,const Options& o) {
@@ -215,13 +244,25 @@ inline Value planetValue(const Planet& p,const Options& o) {
     }
     auto notes=Value::array();
     for (const auto& n : p.notes) notes.push(Value::string(n));
-    auto verdict=Value::object();
-    verdict.set("surface",Value::string(p.surface)).set("climate",Value::string(p.climate))
-           .set("liquidWater",Value::boolean_(p.liquidWater))
-           .set("habitablePermille",Value::number(int64_t(std::llround(p.habitablePermille))))
-           .set("stage",Value::string(name(p.stage)));
+    auto verdict=verdictValue(p);
+    auto why=Value::array();
+    for (const auto& r : p.why) {
+        auto sources=Value::array();
+        for (const char* s : r.sources) sources.push(Value::string(s));
+        auto x=Value::object();
+        x.set("topic",Value::string(r.topic)).set("because",Value::string(r.text)).set("sources",std::move(sources));
+        why.push(std::move(x));
+    }
+    const auto& b=p.biochemistry;
+    auto bio=Value::object();
+    bio.set("solvent",Value::string(b.solvent)).set("speculative",Value::boolean_(b.speculative))
+       .set("chemistry",Value::string(b.chemistry)).set("pigmentPeakNm",Value::number(int64_t(std::llround(b.pigmentPeakNm))));
+    if (*b.alternative) bio.set("alternativeSolvent",Value::string(b.alternative));
+    if (b.paceEarth>0) bio.set("pacePermille",Value::number(int64_t(std::llround(1000*b.paceEarth))));
+    if (*b.temperatureClass) bio.set("temperatureClass",Value::string(b.temperatureClass)).set("beltC",Value::number(number(b.beltC)));
     auto v=Value::object();
     v.set("name",Value::string(p.name)).set("derived",std::move(derived)).set("verdict",std::move(verdict))
+     .set("biochemistry",std::move(bio)).set("why",std::move(why))
      .set("notes",std::move(notes)).set("request",plugins::json::parseOr(request(p)))
      .set("life",life(p,o));
     return v;
@@ -238,16 +279,37 @@ inline std::string reply(const std::string& args) {
     // Plants but not yet animals: the same planet when its air has the oxygen
     // (older star, same light), so a game can show what is coming.
     if (o.future && p.stage==Stage::plants) {
-        for (const auto& q : p.quantities) if (std::string(q.key)=="animalsFromAgeGyr" && q.value<=14) {
+        for (const auto& q : p.quantities) if (std::string(q.key)=="animalsFromAgeGyr" && q.value<=20) {
             auto later=in;
-            later.ageGyr=std::min(14.0,q.value+0.5);
+            later.atAgeGyr=std::min(20.0,q.value+0.5);
             const auto f=derive(later);
             auto x=planetValue(f,o);
             auto summary=Value::object();
-            summary.set("ageGyr",Value::number(number(later.ageGyr)))
+            summary.set("ageGyr",Value::number(number(later.atAgeGyr)))
                    .set("verdict",x["verdict"]).set("request",x["request"]).set("life",x["life"]);
             out.set("future",std::move(summary));
         }
+    }
+    // The planet through time: the same star, orbit and body at each age (the
+    // star brightens, the air and water evolve, life arrives or ends).
+    if (!o.timeline.empty()) {
+        auto steps=Value::array();
+        auto quick=o;
+        quick.biomes=false;
+        for (double t : o.timeline) {
+            auto at=in;
+            at.atAgeGyr=t;
+            const auto f=derive(at);
+            const double lum=known(at.atAgeGyr) ? value(f,"luminosityAtAgeSun") : value(f,"starLuminositySun");
+            if (t>value(f,"mainSequenceGyr") && !steps.arr.empty() && steps.arr.back()["verdict"]["climate"].str()=="giant-star") continue;
+            auto x=Value::object();
+            x.set("ageGyr",Value::number(number(t))).set("luminositySun",Value::number(number(lum)))
+             .set("surfaceC",Value::number(number(value(f,"surfaceK")-273.15))).set("pressurePa",Value::number(number(value(f,"pressurePa"))))
+             .set("oxygenPermille",Value::number(number(value(f,"oxygenPermille"))))
+             .set("verdict",verdictValue(f)).set("life",life(f,quick));
+            steps.push(std::move(x));
+        }
+        out.set("timeline",std::move(steps));
     }
     return plugins::json::dump(out);
 }

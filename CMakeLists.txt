@@ -98,7 +98,7 @@ list(APPEND files Coat.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
 # Real planets from catalogue values (ROADMAP 2e).
-list(APPEND files Exoplanet.h ExoplanetCatalog.h ExoplanetReply.h)
+list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetCatalog.h ExoplanetReply.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
