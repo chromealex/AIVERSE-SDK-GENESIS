@@ -1,5 +1,9 @@
 # GENESIS SDK · передача работы
 
+## R3 / S1.1 · C17
+
+Compare three section validators on identical exports, separately from candidate seam geometry. See research/ms10q-r3-c17/PROTOCOL.md. H1 closed.
+
 ## S1 · С17
 
 Раздельный контроль измерений после заморозки С4. Предрегистрация research/ms10q-sections-c17/PROTOCOL.md. Генератор R2 сохраняется. H1 закрыт.

@@ -1,5 +1,9 @@
 # GENESIS development plan
 
+## R3 / S1.1 · C17
+
+Compare three section validators on identical exports, separately from candidate seam geometry. See research/ms10q-r3-c17/PROTOCOL.md. H1 closed.
+
 S1 · Separate section measurement on fixed R2 bytes after the C4 lock.
 
 R2 · Stage 1 junction repair and frozen E2 replay. No owner review.
