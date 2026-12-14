@@ -93,13 +93,25 @@ def measure(call, stats):
                      rss_peak_bytes=rss if sys.platform=="darwin" else rss*1024)
 
 
-def observe(config, object_cap, field, decide, build, extract, stats):
+def observe(config, object_cap, field, decide, build, extract, stats, *, lattice=None):
     """C1 unbalanced tree and C19 adapters. No retries. Field takes lattice i,j,k."""
     counter = Counter(config, object_cap)
     cfg = dict(config, max_triangles=counter.report()["limits"]["triangles"])
     cache = {}
+    corners = 0
+
+    def sampled(point):
+        counter.charge("samples")
+        result = field(point)
+        counter.acquire(8)
+        return result
+
+    # C23 owns the memoized lattice in the assembled path.
+    owner = lattice(cfg, sampled, {}) if lattice else None
 
     def value(i,j,k):
+        if owner is not None:
+            return owner(i,j,k)
         key = i,j,k
         if key not in cache:
             counter.charge("samples")
@@ -107,8 +119,14 @@ def observe(config, object_cap, field, decide, build, extract, stats):
             counter.acquire(8)
         return cache[key]
 
+    def corner(i,j,k):
+        nonlocal corners
+        if not corners % 8:
+            counter.charge("nodes")
+        corners += 1
+        return value(i,j,k)
+
     def decision(*args):
-        counter.charge("nodes")
         action = decide(*args)
         if action == "leaf":
             counter.charge("leaves")
@@ -116,7 +134,9 @@ def observe(config, object_cap, field, decide, build, extract, stats):
         return action
 
     def run():
-        leaves = build(cfg, value, decision)
+        leaves = build(cfg, corner, decision)
+        if corners != 8*counter.report()["nodes"]:
+            raise ValueError("unexpected C1 corner order")
         if len(leaves) != counter.report()["leaves"]:
             raise ValueError("leaf accounting mismatch")
         surface = extract(leaves, cfg, value)
@@ -131,9 +151,18 @@ def observe(config, object_cap, field, decide, build, extract, stats):
         return measure(run, stats)
     except ValueError as exc:
         # Owner guards may reject before calling the observation hook.
-        for key in LIMITS:
-            if key in str(exc):
-                counter._reject(key, cfg[key]+1 if key=="max_nodes" else None)
+        if counter.report()["failure"] is not None:
+            raise
+        if str(exc) == "triangle budget exceeded":
+            # Pinned C19 checks once before each triangle, after validation.
+            counter.charge("triangles", cfg["max_triangles"])
+            counter.acquire(12*cfg["max_triangles"])
+            counter._reject("max_triangles", cfg["max_triangles"]+1)
+        if str(exc) == "sample budget":
+            counter._reject("max_samples", cfg["max_samples"]+1)
+        if str(exc) == "R4 max_nodes exceeded":
+            counter._reject("max_nodes", cfg["max_nodes"]+1)
+        counter._reject("owner refusal")
         raise
     finally:
         stats.update(counter.report())
