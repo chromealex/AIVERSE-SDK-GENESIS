@@ -1,0 +1,5 @@
+{"calls": 4796, "exhaustive": 74445, "mismatches": 0, "primitives": 35, "queries": 2127}
+{"gap": "refused", "hard_min_unchanged": true, "tangent": "unknown"}
+{"leaves": 4896, "nodes": 6857, "samples": 7315, "triangles": 2204}
+repeat paired weld 2204
+swallowed owner refused

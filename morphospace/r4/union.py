@@ -48,8 +48,8 @@ class _Union:
             if not isinstance(owner, str) or not owner or not _finite(radius) or radius <= 0:
                 raise ValueError("invalid primitive owner or scale")
             lo, hi = _point(prim.get("lo")), _point(prim.get("hi"))
-            if any(a > b for a,b in zip(lo,hi)):
-                raise ValueError("inverted primitive bounds")
+            if any(a >= b for a,b in zip(lo,hi)):
+                raise ValueError("empty primitive bounds")
             rows.append((lo, hi, index, owner, prim))
         self._rows = tuple(rows)
         self._root = _tree(rows)
@@ -100,7 +100,6 @@ class _Union:
         value, index, owner = ordered[0]
         margin = ordered[1][0]-value if len(ordered)>1 else None
         return value, owner, index, margin
-
 
     def require_contact(self, owners):
         """Require a C12 interior witness, never sufficient for an exterior seam."""
