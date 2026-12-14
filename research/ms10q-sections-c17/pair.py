@@ -69,6 +69,7 @@ if __name__=="__main__":
     grid=list(pairs())
     with open(sys.argv[3],"w") as out:
         for scope,file in (("reference",f"references-{mode}.jsonl"),("midpoint","mid.jsonl")):
+            if len(sys.argv)>4 and scope!=sys.argv[4]: continue
             seen=set()
             for row in map(json.loads,(folder/file).read_text().splitlines()):
                 if row.get("mode",mode)!=mode:
