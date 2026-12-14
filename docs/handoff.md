@@ -1,5 +1,36 @@
 # GENESIS SDK · передача работы
 
+## 2026-12-14 · R4 control and stage delivery
+
+Control commit `8558f9816f8e20aeef382d0cc75a3305467a0c5e` on the isolated
+Morphospace line. This checkpoint preserves the R2/S1 package before R4.
+It is a failed acceptance run. The separate R3 and S1.1 investigations
+are not part of this tree.
+
+**Recorded evidence** from the integrated package, without a new rerun
+for this handoff. In `research/ms10q-r2-c17/`, see `counts.json`,
+`references-0.jsonl`, `references-1.jsonl`, `mid.jsonl` and `ctest.txt`.
+Both numeric modes exported six of fourteen references per seed and
+qualified one. Thirteen of 182 midpoints exported per mode. All thirteen
+failed smoothness. Package CTest passed 12 of 17 and replay was incomplete.
+The seven passing S1 checks in `research/ms10q-sections-c17/ctest.txt`
+verify measurement plumbing only. They do not qualify any new meshes.
+
+**Hypothesis for stage 1 only.** An adaptive signed distance field may
+improve junctions while preserving thin parts. C23 owns the isolated
+candidate and protocol. C17 owns integration. Keep R2 available. Freeze
+the candidate before real comparisons, retain the E2 plans and all Q1
+thresholds, measure actual contours with the corrected S1.1 and separate
+geometry changes from validator changes. No blind review or later stage.
+
+**Owner instruction for every stage.** Record the exact implementation SHA,
+changed paths, checks actually run, failures, open questions and next action
+in a separate handoff commit, including unsuccessful stages. Inspect all
+outgoing changes and archived evidence for private data and blind material.
+Push the stage branch without force and verify its remote tip against the
+handoff SHA. Record any blocked push explicitly. No integration into main
+without separate approval.
+
 ## S1 · С17
 
 Раздельный контроль измерений после заморозки С4. Предрегистрация research/ms10q-sections-c17/PROTOCOL.md. Генератор R2 сохраняется. H1 закрыт.
