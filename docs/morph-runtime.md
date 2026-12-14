@@ -217,6 +217,10 @@ Labels and folds (14 Dec, third pass):
   end-to-end children (necks, tails); fins on a parent thinner than the fin
   root narrow to a stalk on the surface; ring neighbours narrow at the root so
   they do not touch.
+- Plan (Python and C++): several digits root apart on the end dome along their
+  fan (0.8 end radius out, radius at most 0.45 of the root chord), and a ring of
+  tentacles leaves along the surface normal and heads outwards from its roots
+  (the world yaw on a tilted body swirled each tentacle into its neighbour).
 
 | Case | Faces | Result |
 |---|---|---|
@@ -225,9 +229,9 @@ Labels and folds (14 Dec, third pass):
 | quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
 | hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
 | fish 42 | 184,810 | labels clean (caudal lobes on a stalk); detail: missing section a0@0 u; 176 edges > 30° |
-| biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 (five digits grow from one point of the hand: plan) |
-| cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 (long curled tentacles intertwine: plan) |
-| medusa 42 | 127,984 | 444 edges > 30°; detail: ambiguous join a1@0 (UV fold fixed). With the full finishSurface the join resolves (next: missing section a1@0.5 v) but 783 edges > 30° |
+| biped 42 | 173,222 | 35 edges > 30°; detail: missing section a0@15.5 v (digits fan out on the hand: no split) |
+| cephalopod 42 | 127,108 | 223 edges > 30°; detail: missing section a0@15.5 u (tentacles head outwards: no split) |
+| medusa 42 | 120,668 | 622 edges > 30°; detail: length a0 error 0.63: the free-end dome of the flat bell (radius 0.63) reaches 0.22 past the end station |
 | arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
 | bird 42 | 649,108 | meshes in 7 min with `MORPH_FLAT=1` (speed pass); 26 label issues |
 | plants | — | thin organs thread |
