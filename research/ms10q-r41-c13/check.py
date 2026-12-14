@@ -59,10 +59,17 @@ def preflight(pin):
     rev=first[0]
     for f in ("FREEZE.md","pins.json","stage.py"):
         need(blob(rev,C+f)==blob(pin,C+f),"post-freeze edit")
+    code="ec5ac98b4d31b9bdbfe4378d46efd68fd245f6f9"
+    need(git("rev-parse",rev+"^").decode().strip()==code,"candidate pin")
+    need(git("diff","--name-only",code,rev).decode().splitlines()==[C+"FREEZE.md"],"freeze only")
+    document=blob(rev,C+"FREEZE.md").decode()
+    need(all(k in document for k in (BASE,CONTROL,ENTRY,SDK,REG,code)),"registration")
+    for f in ("probe.py","stage.py","synthetic.py","pins.json","run.sh"):
+        need(C+f+" "+sha(blob(rev,C+f)) in document,"driver")
     patches=json.loads(blob(rev,C+"pins.json"))
     need(set(patches)==PATCHES,"patch roster")
     for path,(source,h) in patches.items():
-        need(sha(blob(source,path))==h,"patch digest")
+        need(path+" "+source+" "+h in document and sha(blob(source,path))==h,"patch digest")
     return dict(out,status="pinned",freeze=rev,patches=patches)
 
 
@@ -107,6 +114,9 @@ def trace(records,owners,distance,previous,current):
     if old["kind"]!="unknown":
         need(verdict(new)==verdict(old) and not extra,"old witness lost")
     need(len(extra)<=4096*len(owners),"budget")
+    if any("_data" in r for r in records):
+        from order import verify
+        verify(records,owners,extra)
     return old,new,len(extra)
 
 

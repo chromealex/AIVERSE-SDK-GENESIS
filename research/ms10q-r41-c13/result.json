@@ -1,0 +1,23 @@
+{
+  "changes": {
+    "overlap_overlap": 92,
+    "unknown_overlap": 8,
+    "unknown_unknown": 9
+  },
+  "contactProgress": true,
+  "exports": 0,
+  "freeze": "25818cdad49175161173401d4ef7d0563a60438e",
+  "ledger": "1d91b305a701cf783d8cc41c5ed86380d258e2ce0f31b5ca3e9c28257df36085",
+  "maxExtraPoints": 4096,
+  "passed": 0,
+  "prior": "9c218657ab2251028dcdf356e149018c42e34769fda414a15b092608c4fde1ab",
+  "replay": true,
+  "stages": {
+    "contacts": 6
+  },
+  "trial": "13c4458609b4d1be36a9734ad7e677fab1b8fbb9d39e95463653c8d6ac69c192",
+  "unknownPerPlan": {
+    "1": 3,
+    "2": 3
+  }
+}
