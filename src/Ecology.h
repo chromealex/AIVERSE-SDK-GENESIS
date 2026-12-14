@@ -142,6 +142,26 @@ public:
             v=std::max<I>(v-v*std::clamp<I>(permille,0,1000)/1000,0);
         }
     }
+    // The one cell at a point: take a share of a level (permille).
+    void cullCell(I xMm,I zMm,char what,I permille) {
+        auto& c=touch(xMm,zMm);
+        I& v=what=='v' ? c.v : what=='g' ? c.g : c.p;
+        v=std::max<I>(v-v*std::clamp<I>(permille,0,1000)/1000,0);
+    }
+    // Plant: add a share (permille) of the plant capacity to the cells within a radius.
+    void grow(I xMm,I zMm,I radiusMm,I permille) {
+        const I c0x=cellOf(xMm-radiusMm), c1x=cellOf(xMm+radiusMm), c0z=cellOf(zMm-radiusMm), c1z=cellOf(zMm+radiusMm);
+        bool any=false;
+        for (I cz=c0z;cz<=c1z;++cz) for (I cx=c0x;cx<=c1x;++cx) {
+            const I mx=cx*cellMm_+cellMm_/2, mz=cz*cellMm_+cellMm_/2;
+            const I dx=mx-xMm, dz=mz-zMm;
+            if (dx*dx+dz*dz>radiusMm*radiusMm) continue;
+            auto& c=touch(mx,mz);
+            c.v=std::min<I>(c.v+kOne*std::clamp<I>(permille,0,1000)/1000,kOne);
+            any=true;
+        }
+        if (!any) { auto& c=touch(xMm,zMm); c.v=std::min<I>(c.v+kOne*std::clamp<I>(permille,0,1000)/1000,kOne); }
+    }
     // Advance all touched cells one step (deterministic order: by first touch).
     void step() {
         std::vector<Cell> next(order_.size());

@@ -353,6 +353,38 @@ public:
         census();
     }
 
+    // One ecology cell at a point (Realm.h): take a share of plants 'v', grazers 'g' or predators 'p'
+    // (permille), or plant: add a share of the plant capacity to 'v' (Ecology.h Map::cullCell / grow).
+    void cullCell(char what,float x,float z,I permille) { eco_.cullCell(I(x*1000.f),I(z*1000.f),what,permille); census(); }
+    void plant(float x,float z,float radiusM,I permille) { eco_.grow(I(x*1000.f),I(z*1000.f),I(radiusM*1000.f),permille); census(); }
+
+    // A hazard at (x, z): a fire front, a lightning strike, rising water, an eruption (Realm.h).
+    // Hot animals within the radius flee from it, warm herds there take fright, and the place is
+    // remembered as dangerous (Memory.h marks). Flyers above it are not bothered.
+    void hazard(float x,float z,float radiusM,I fearPermille=300) {
+        const float r2=radiusM*radiusM;
+        for (auto& g:agents_) {
+            if (!g.live || g.act==Act::dead || sp_[std::size_t(g.species)].niche==Niche::flyer) continue;
+            if ((g.x-x)*(g.x-x)+(g.z-z)*(g.z-z)>r2) continue;
+            if (g.act!=Act::flee) ++stats_.alarms;
+            g.act=Act::flee; g.panic=std::max(g.panic,std::max(float(sp_[std::size_t(g.species)].reaction.fleeMs)*.001f,3.f));
+            g.tx=x; g.tz=z; g.target=-1; g.hunting=false;
+        }
+        const double t=time();
+        for (auto& h:herds_) {
+            if (!h.loaded || h.tier!=Tier::warm) continue;
+            float cx,cz; pathAt(h,t,cx,cz);
+            if ((cx-x)*(cx-x)+(cz-z)*(cz-z)>r2) continue;
+            frighten(h,fearPermille);
+        }
+        alarmNear(x,z,x,z);
+        markDanger(x,z,float(std::clamp<I>(fearPermille,0,2000))*.001f,false);
+    }
+    // Water standing on the lowlands above the sea (Weather.h flood): walkers keep out of it.
+    void setFlood(float metres) { flood_=std::max(metres,0.f); }
+    float flood() const { return flood_; }
+    float water() const { return ground_.sea+flood_; }
+
     const Config& config() const { return cfg_; }
     const std::vector<Species>& species() const { return sp_; }
     const Stats& stats() const { return stats_; }
@@ -654,6 +686,7 @@ private:
         a.map(marks_,[](A& a,std::vector<Mark>& v) { a.list(v,[](A& a,Mark& m) { a(m.x); a(m.z); a(m.amount); a(m.at); a(m.predator); }); });
         eco_.io(a);
         a(ecoAcc_);
+        a(flood_);
         for (I* v:{&stats_.generated,&stats_.unloaded,&stats_.promoted,&stats_.demoted,&stats_.kills,&stats_.preyed,&stats_.tamed,
                    &stats_.bites,&stats_.alarms,&stats_.displays,&stats_.defended,&stats_.charges,&stats_.births}) a(*v);
     }
@@ -1119,7 +1152,7 @@ private:
     bool habitat(Niche n,float x,float z) const {
         const float y=ground_.height(x,z);
         if (n==Niche::swimmer) return y<ground_.sea-1.5f;
-        return y>ground_.sea+.3f;
+        return y>ground_.sea+flood_+.3f;
     }
 
     // ------------------------------------------------ warm herds: a point on a path
@@ -2126,6 +2159,7 @@ private:
     ecology::Map eco_;
     int grazers_=-1, predators_=-1;   // the species the ecology balances
     float ecoAcc_=0;
+    float flood_=0;            // metres of flood water over the sea level (setFlood)
     Stats stats_;
 };
 
