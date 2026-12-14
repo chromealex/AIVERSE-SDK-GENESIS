@@ -108,7 +108,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…03`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…03`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
@@ -117,7 +117,8 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
 - **Приёмка Morphospace Q1 не пройдена.** Она запускается с
   `-DGENESIS_MORPH_ACCEPTANCE=ON`: `q1_references` 2 из 28, `morphospace_0/1`
   падают на `arthropod` (`unmatched crossing incidence`). Причины: швы трубчатого
-  CSG-мешера и крепления конечностей на лучах проверки сечений. Идёт порт мешера
+  CSG-мешера и крепления конечностей на лучах проверки сечений (у ног исправлено:
+  бедро по нормали к телу, детали Q1 проходят у quadruped, hexapod и земного хищника). Идёт порт мешера
   на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md) и
   [docs/morph-runtime.md](docs/morph-runtime.md). Скелет, скин, UV, материалы и
   GLB уже в C++ (`src/Morph{Rig,Uv,Materials,Textures,Glb,Gait}.h`, CLI `morph export`):

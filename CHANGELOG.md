@@ -27,6 +27,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - `genesis_export` tool (#48): species and whole worlds as GLB (and USD/USDZ with `--usdz`) for Blender, Unity and Unreal, with named bones and materials, origin on the ground, clips and a manifest; plants as static meshes ([docs/export.md](docs/export.md)).
 - `coat` method (schema 1, experimental, #36): cover, camouflage/warning/display colours, pattern, sexual dimorphism and growth with age ([docs/coat.md](docs/coat.md)).
 - Hunting, breeding and domestication (#33), riding and draught animals (#45), Studio world from a description (#41), seasons of plants in the demo scene (#46); see their docs and STATUS.md.
+- Coats on exported bodies: `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
 
 ## 0.1.0 · 2026-12-14
 
