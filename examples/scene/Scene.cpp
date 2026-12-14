@@ -10,27 +10,46 @@
 //      GENESIS_SCENE_RECORD=<dir> writes frames <dir>/f00000.ppm... at fixed 1/30 s steps, then quits after
 //      GENESIS_SCENE_RECORD_FRAMES (default 300 = 10 s); run.sh --video turns them into an MP4 with ffmpeg.
 //      GENESIS_SCENE_FOCUS=herd|hunters|flyers|swimmers|crawlers: the niche the camera follows first.
+//      Day and season (src/Biome.h): the scene stands in one biome of the planet's atlas, the largest land
+//      biome with grazers or the one at GENESIS_SCENE_LATITUDE (tenths of a degree); the sun follows that
+//      latitude through GENESIS_SCENE_DAY_SECONDS per planet day (default 180) and a year of
+//      GENESIS_SCENE_YEAR_SECONDS (default 1440). GENESIS_SCENE_TIME=0..1000 start of day (500 noon,
+//      default 380), GENESIS_SCENE_SEASON=0..1000 of the year from the northern spring equinox
+//      (default: local midsummer). A tidally locked sun stands still.
+//      GENESIS_SCENE_CACHE=<dir> baked creature GLBs (default ~/.cache/genesis-build/creatures),
+//      GENESIS_SCENE_BAKE=0 primitives only, GENESIS_SCENE_BAKE_WAIT=1 wait for every bake before the first
+//      frame (run.sh --capture / --video set it), GENESIS_SCENE_BAKE_TIMEOUT=seconds per bake (300),
+//      GENESIS_SCENE_BAKER=<genesis_bake> the baker (default: next to this executable).
 //
-// Limitations: everything model-side is listed in Herd.h. Here: bodies are primitives (Body.h), legs
-// swing rigidly from the hip, the sea is a flat translucent plane, the terrain is a static 1 m grid.
+// Bodies: every niche's planet plan is meshed by the C++ mesher into a skinned GLB with its own gait
+// clips (Creatures.h), one per grazer founder line and one per other plan, cached on disk. Until a bake
+// is ready, or when it fails, the primitive bodies of Body.h and Critters.h stand in.
+// Limitations: everything model-side is listed in Herd.h. Here: baked flyers keep their wings still
+// (no flap clip yet), baked swimmers bend as a whole, the sea is a flat translucent plane, the terrain
+// is a static 1 m grid.
 #include "Body.h"
+#include "Creatures.h"
 #include "Critters.h"
 #include "Herd.h"
+#include "Biome.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
 #include "engine/render/Model.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 
 using namespace aiverse;
 using namespace aiverse::genesis::scene;
@@ -289,6 +308,12 @@ struct App {
     CreatureMeshes deer, hunter;
     CritterMeshes flyer, swimmer, crawler;   // the planet's other plans (Critters.h)
     int focus=0;                              // kFocus: what the camera follows
+    // Baked bodies (Creatures.h): breeds of this world, their GLBs once loaded, node matrices per draw.
+    std::unique_ptr<Bakery> bakery;
+    std::vector<Breed> breeds;
+    std::map<std::string,std::unique_ptr<BakedBody>> bodies;
+    std::vector<std::vector<render::mat4>> scratch;
+    std::size_t scratchUsed=0;
     std::unique_ptr<render::Model> glb;
     float glbScale=1, glbYaw=0;   // the external model carries its own legs; it is drawn static
     render::Camera cam;
@@ -298,6 +323,12 @@ struct App {
     float lastX=0, lastY=0;
     I nextReport=150;
     std::string recordDir;    // GENESIS_SCENE_RECORD: every frame to a PPM
+    // Day, night and seasons of the scene's biome (Biome.h).
+    std::optional<genesis::biome::Atlas> atlas;
+    int home=-1;
+    double dayClock=380, yearClock=250;   // permille of the day and of the year
+    render::Lighting base;                 // the star's light before the time of day
+    double lastSky=-1;
     int recordFrames=0, recorded=0, recordPending=0;
 
     void ask() {
@@ -319,8 +350,9 @@ struct App {
         try { spec=readWorld(data); }
         catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
         release(*dev,terrain); release(*dev,sea); release(*dev,tree); releasePlants(); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
-        releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler);
+        releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler); releaseBodies();
         herd=std::make_unique<Herd>(spec,"genesis-scene-"+std::to_string(seed));
+        bake(spec);
         gravity=spec.gravityMilliG;
         terrain=terrainMesh(*dev,*herd);
         sea=seaMesh(*dev,herd->seaLevel());
@@ -360,16 +392,93 @@ struct App {
             "walk=%.2f m/s seed=%d\n",spec.preset.c_str(),spec.status.c_str(),(long long)spec.grazers,
             (long long)herdCapacity(spec),(long long)trees,(long long)spec.gravityMilliG,(long long)spec.temperatureC,
             (long long)spec.lightPermille,herd->walkSpeed(),seed);
+        adopt();
         const int warm=envInt("GENESIS_SCENE_WARMUP",900);
         for (int i=0;i<warm;++i) herd->tick();
         nextReport=(herd->stats().ticks/150+1)*150;
         report();
         light(spec);
+        base=renderer.lighting;
+        place(spec);
         // Start the camera on the herd (or GENESIS_SCENE_FOCUS), framed for that body size.
         if (!members(focus)) focus=0;
         aim(focus);
         follow=centroid();
         cam.target=follow;
+    }
+
+    // Ask the bakery for every breed of this world; with GENESIS_SCENE_BAKE_WAIT, block until done.
+    void bake(const Spec& spec) {
+        if (!bakery) return;
+        bakery->clear();
+        breeds=genesis::scene::breeds(spec,"genesis-scene-"+std::to_string(seed));
+        for (const auto& b:breeds) bakery->want(b);
+        if (envInt("GENESIS_SCENE_BAKE_WAIT",0)) {
+            const auto t0=std::chrono::steady_clock::now();
+            while (bakery->busy()) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            std::printf("bakes settled in %.1f s\n",std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count());
+        }
+    }
+
+    const Breed* breed(bp::Niche n,int line=0) const {
+        for (const auto& b:breeds) if (b.niche==n && b.line==line) return &b;
+        return nullptr;
+    }
+    const BakedBody* body(bp::Niche n,int line=0) const {
+        const auto* b=breed(n,line);
+        if (!b) return nullptr;
+        const auto it=bodies.find(b->key);
+        return it==bodies.end() ? nullptr : it->second.get();
+    }
+    // A grazer line whose bake failed borrows the other line's body (its genes then vary that body),
+    // so the herd stays one kind of creature instead of mixing meshes and primitives.
+    int grazerLine(int line) const {
+        if (body(bp::Niche::grazer,line)) return line;
+        for (const auto& b:breeds) if (b.niche==bp::Niche::grazer && body(bp::Niche::grazer,b.line)) return b.line;
+        return line;
+    }
+
+    // Load breeds whose bake finished; the gait of a baked walker replaces the primitive's stride and speed.
+    void adopt() {
+        if (!bakery || !herd) return;
+        for (const auto& b:breeds) {
+            if (bodies.count(b.key) || bakery->state(b.key)!=Bakery::State::ready) continue;
+            auto loaded=loadBody(*dev,bakery->glb(b.key));
+            if (!loaded) { bodies[b.key]=nullptr; continue; }
+            std::printf("creature %s line %d: %d faces, gait %s stride %.2fm speed %.2fm/s\n",bp::name(b.niche),b.line,
+                loaded->faces,loaded->walk>=0 ? loaded->pattern.c_str() : "none",loaded->stride,loaded->speed);
+            if (b.niche==bp::Niche::grazer && (b.line==0 || !body(bp::Niche::grazer,0)) && loaded->walk>=0) herd->setStride(loaded->stride,loaded->speed);
+            if (b.niche==bp::Niche::predator && loaded->walk>=0) herd->setHunterStride(loaded->stride);
+            bodies[b.key]=std::move(loaded);
+        }
+        for (auto it=bodies.begin();it!=bodies.end();) it=it->second ? std::next(it) : bodies.erase(it);
+    }
+
+    // Each baked grazer walks with its line's stride, scaled by its own legs and size, so its feet keep
+    // their footfalls: Herd advances the phase by distance / (Pose.stride * Creature.scale * growth).
+    void strides() {
+        herd->world().each<Creature,Pose>([&](Entity,Creature& c,Pose& p) {
+            const int f=grazerLine(int(c.founder));
+            const auto* b=body(bp::Niche::grazer,f);
+            const auto* line=breed(bp::Niche::grazer,f);
+            if (!b || !line || b->walk<0) return;
+            const auto l=look(c.genes,line->genes,herd->spec().plan(bp::Niche::grazer).color);
+            p.stride=b->stride*l.legs*l.scale*jitter(c)/std::max(c.scale,1e-3f);
+        });
+        if (const auto* b=body(bp::Niche::crawler); b && b->walk>=0)
+            herd->world().each<Critter,Pose>([&](Entity,Critter& c,Pose& p) { if (c.niche==bp::Niche::crawler) p.stride=b->stride; });
+    }
+    // The individual's size jitter of Herd::sync (Creature.scale over its gene scale).
+    static float jitter(const Creature& c) { return c.scale/std::max(sizeScale(c.genes),1e-3f); }
+
+    std::vector<render::mat4>& nodes() {
+        if (scratchUsed==scratch.size()) scratch.emplace_back();
+        return scratch[scratchUsed++];
+    }
+
+    void releaseBodies() {
+        for (auto& [k,b]:bodies) releaseBody(*dev,b);
+        bodies.clear();
     }
 
     void releasePlants() {
@@ -412,6 +521,60 @@ struct App {
         }
         l.sunIntensity=1.05f*std::clamp(light/1000.f,.55f,1.35f);
         l.fogDensity=.003f;
+    }
+
+    // The scene's biome: the planet's atlas, then the biome the herd stands in.
+    void place(const Spec& s) {
+        namespace gb=genesis::biome;
+        gb::Planet p;
+        p.env=s.environment;
+        atlas=gb::atlas(p);
+        home=-1;
+        if (const char* lat=std::getenv("GENESIS_SCENE_LATITUDE"); lat && *lat) home=gb::biomeAt(*atlas,std::atoi(lat),200);
+        for (const auto& b:atlas->biomes)
+            if (home<0 && !gb::marine(b.kind) && b.animals[std::size_t(bp::Niche::grazer)].present) home=b.id;
+        if (home<0) home=gb::biomeAt(*atlas,0,200);
+        if (home<0) return;
+        const auto& b=atlas->biomes[std::size_t(home)];
+        dayClock=envInt("GENESIS_SCENE_TIME",380);
+        yearClock=envInt("GENESIS_SCENE_SEASON",b.hemisphere<0 ? 750 : 250);
+        std::printf("biome %s zone=%s lat=%.1f T=%.1fC (%.1f..%.1f) rain=%lldmm npp=%lldg/m2 day=%lldh year=%lld days\n",
+            gb::name(b.kind),b.zone,double(b.latMeanTenths)*.1,double(b.meanMilliC)*.001,double(b.coldMilliC)*.001,
+            double(b.warmMilliC)*.001,(long long)b.rainYearMm,(long long)b.nppGm2,(long long)atlas->planet.dayHours,
+            (long long)atlas->climate.yearDays);
+        for (const auto& a:b.animals)
+            if (a.present) std::printf("biome animal %-8s density=%.3f/km2 activity=%s\n",bp::name(a.niche),
+                double(a.densityMilli)*.001,a.activity);
+        sky(0);
+    }
+
+    // The sun over the biome now: direction, colour and strength; night falls to a dim blue.
+    void sky(double dt) {
+        namespace gb=genesis::biome;
+        if (!atlas || home<0 || atlas->climate.locked) return;
+        const double day=std::max(envInt("GENESIS_SCENE_DAY_SECONDS",180),1);
+        const double year=std::max(envInt("GENESIS_SCENE_YEAR_SECONDS",1440),1);
+        dayClock=std::fmod(dayClock+dt*1000./day,1000.);
+        yearClock=std::fmod(yearClock+dt*1000./year,1000.);
+        const auto m=gb::moment(*atlas,home,I(yearClock),I(dayClock));
+        auto& l=renderer.lighting;
+        l=base;
+        const float el=float(m.sunElevationTenths)*.1f*3.14159265f/180.f, az=float(m.sunAzimuthTenths)*.1f*3.14159265f/180.f;
+        const float up=std::sin(el);
+        // Scene north is -Z, east +X. Below the horizon the light comes from the moon-lit sky above.
+        const float3 dir{std::sin(az)*std::cos(el),std::max(up,.12f),-std::cos(az)*std::cos(el)};
+        l.sunDir=dir;
+        const float dayLight=std::clamp((up+.1f)/.35f,0.f,1.f);          // civil twilight to full day
+        const float low=std::clamp((.35f-up)/.35f,0.f,1.f)*dayLight;     // low sun shines warm
+        l.sunColor={base.sunColor.x,base.sunColor.y*(1.f-.22f*low),base.sunColor.z*(1.f-.45f*low)};
+        const float3 night{.10f,.13f,.24f};   // moonlit: dark but readable in a game
+        l.skyColor=mix(night,base.skyColor,dayLight);
+        l.groundColor=mix(night*.5f,base.groundColor,dayLight);
+        l.fogColor=mix(night,mix(base.fogColor,{base.fogColor.x,base.fogColor.y*.8f,base.fogColor.z*.7f},low),dayLight);
+        l.sunIntensity=base.sunIntensity*std::max(dayLight*std::clamp(up*1.6f+.25f,.25f,1.f),.16f);
+        if (dayClock<lastSky) std::printf("day ends: season month=%d temperature=%.1fC daylight=%lld permille growth=%lld permille\n",
+            m.month,double(m.temperatureMilliC)*.001,(long long)m.daylightPermille,(long long)m.growthPermille);
+        lastSky=dayClock;
     }
 
     // Centre of the larger grazing group (the two patches lie ~45 m apart, their mean is empty land).
@@ -588,11 +751,14 @@ struct App {
         if (!recordDir.empty() && herd) { if (recordPending>0) dt=0; else { dt=1./30.; record(d); } }
         update(float(dt));
         if (herd) {
+            adopt();
+            strides();
             acc+=dt;
             int steps=0;
             while (acc>=Herd::kDt && steps<8) { herd->tick(); acc-=Herd::kDt; ++steps; }
             if (steps==8) acc=0;
             if (herd->stats().ticks>=nextReport) { report(); nextReport+=150; }
+            sky(dt);
             const float3 c=centroid();
             const float k=1.f-std::exp(-float(dt)*1.5f);
             follow=follow+(c-follow)*k;
@@ -627,6 +793,7 @@ struct App {
 
     void draw() {
         using render::mat4;
+        scratchUsed=0;
         renderer.drawMesh(terrain,{},{1,1,1,1},render::kDrawStatic);
         herd->world().each<Tree>([&](Entity,Tree& t) {
             const auto& m=plants.empty() ? tree : plants[std::size_t(t.layer)];
@@ -645,12 +812,21 @@ struct App {
                 renderer.drawModel(d);
                 return;
             }
+            if (const auto* b=body(bp::Niche::grazer,grazerLine(int(c.founder)))) {
+                // The line's baked body; this individual's genes scale it, stretch its legs and tint its coat.
+                auto l=look(c.genes,breed(bp::Niche::grazer,grazerLine(int(c.founder)))->genes,herd->spec().plan(bp::Niche::grazer).color);
+                l.scale*=jitter(c)*c.growth;
+                drawBody(renderer,*b,mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading),p.phase,p.walking,l,Anchor::ground,nodes());
+                return;
+            }
             // Gait clips at Pose.phase; longer or shorter legs (limbs gene) lift the body.
             drawCreature(deer,poseLegs(p,deer,c.legScale),root,coat);
         });
         if (herd->spec().predator) herd->world().each<Hunter,Motion,Pose>([&](Entity,Hunter&,Motion& m,Pose& p) {
+            const mat4 at=mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading);
+            if (const auto* b=body(bp::Niche::predator)) { drawBody(renderer,*b,at,p.phase,p.walking,{},Anchor::ground,nodes()); return; }
             const float4 coat{.16f,.14f,.13f,1};
-            drawCreature(hunter,poseLegs(p,hunter),mat4::translate({m.x,m.y,m.z})*mat4::rotateY(-m.heading),coat);
+            drawCreature(hunter,poseLegs(p,hunter),at,coat);
         });
         // Flyers, swimmers and crawlers in the colour of their plan.
         const auto& s=herd->spec();
@@ -660,6 +836,16 @@ struct App {
             // A centimetre beetle stands on the drawn 1 m terrain grid, not on the exact noise below it.
             Motion at=m;
             if (c.niche!=bp::Niche::flyer && c.niche!=bp::Niche::swimmer) at.y=surface(m.x,m.z);
+            if (const auto* b=body(c.niche)) {
+                Look l;
+                l.scale=c.scale;
+                mat4 root=mat4::translate({at.x,at.y,at.z})*mat4::rotateY(-at.heading);
+                bool walking=p.walking;
+                if (c.niche==bp::Niche::swimmer) { root=root*mat4::rotateY(std::sin(6.2831853f*p.phase)*.12f); walking=false; }
+                if (c.niche==bp::Niche::flyer) walking=c.mode==Mode::perched && at.speed>.05f;
+                drawBody(renderer,*b,root,p.phase,walking,l,c.niche==bp::Niche::crawler ? Anchor::ground : Anchor::centre,nodes());
+                return;
+            }
             const auto& mesh=c.niche==bp::Niche::flyer ? flyer : c.niche==bp::Niche::swimmer ? swimmer : crawler;
             drawCritter(renderer,mesh,c,at,p,tints[std::size_t(c.niche)]);
         });
@@ -702,6 +888,19 @@ struct App {
             std::filesystem::create_directories(recordDir);
             recordFrames=std::max(envInt("GENESIS_SCENE_RECORD_FRAMES",300),1);
         }
+        if (envInt("GENESIS_SCENE_BAKE",1)) {
+            const char* cache=std::getenv("GENESIS_SCENE_CACHE");
+            const char* home=std::getenv("HOME");
+            const std::filesystem::path dir=cache && *cache ? std::filesystem::path(cache)
+                : std::filesystem::path(home ? home : ".")/".cache"/"genesis-build"/"creatures";
+            const char* baker=std::getenv("GENESIS_SCENE_BAKER");
+            std::string bin=baker && *baker ? baker : GENESIS_BAKER;
+            if (std::filesystem::exists(bin)) {
+                // Two bakes at a time leave cores for the window; each is single-threaded.
+                bakery=std::make_unique<Bakery>(dir,bin,2,envInt("GENESIS_SCENE_BAKE_TIMEOUT",300));
+                std::printf("creature cache %s\n",dir.string().c_str());
+            } else std::fprintf(stderr,"no creature baker at %s: primitive bodies only\n",bin.c_str());
+        }
         controls();
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
         ask();
@@ -711,6 +910,8 @@ struct App {
         if (dev) {
             release(*dev,terrain); release(*dev,sea); release(*dev,tree); releasePlants(); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
             releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler);
+            bakery.reset();
+            releaseBodies();
             if (glb) render::releaseModel(*dev,*glb);
         }
         if (prismaOk) prisma.shutdown();

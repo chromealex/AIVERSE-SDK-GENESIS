@@ -33,6 +33,10 @@ endforeach()
 add_executable(morph examples/Morph.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph PRIVATE -ffp-contract=off)
+# Creature baker of the demo scene (examples/scene/Bake.h): vector -> mesher -> walking GLB.
+add_executable(genesis_bake examples/scene/Bake.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(genesis_bake PRIVATE src ${AIVERSE_ROOT})
+target_compile_options(genesis_bake PRIVATE -ffp-contract=off)
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
          "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
@@ -51,6 +55,10 @@ if(DEFINED ENV{GLTF_VALIDATOR_DIR})
 endif()
 add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_export.py"
          "$<TARGET_FILE:morph>" --quick ${morph_validator})
+# Clips for non-walking bodies and organs (MorphMotion.h): Swim, Slither, Flap,
+# Glide, Snap, Sway on the plan skeleton and in exported GLBs.
+add_test(NAME morph_motion COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
+         "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/morph_motion.py" "$<TARGET_FILE:morph>" ${morph_validator})
 add_executable(pack tests/Package.cpp ${AIVERSE_ROOT}/tools/aiversebuild/Plugins.cpp)
 target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
@@ -58,7 +66,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -86,16 +94,21 @@ foreach(mode IN ITEMS 0 1)
   # Planet-dependent body plans (src/BodyPlan.h) and the `bodyplan` method.
   add_executable(bodyplan${mode} tests/BodyPlan.cpp)
   target_link_libraries(bodyplan${mode} PRIVATE genesis_package${mode})
-  add_test(NAME bodyplan_${mode} COMMAND bodyplan${mode})
+  add_test(NAME bodyplan_${mode} COMMAND bodyplan${mode} "${CMAKE_BINARY_DIR}/evolution-${mode}.txt")
   # Planet-dependent plant plans (src/PlantPlan.h) and the `plantplan` method.
   add_executable(plantplan${mode} tests/PlantPlan.cpp)
   target_link_libraries(plantplan${mode} PRIVATE genesis_package${mode})
   add_test(NAME plantplan_${mode} COMMAND plantplan${mode})
+  # Biomes, food webs, seasons and migrations of one planet (src/Biome.h), method `biomes`.
+  add_executable(biomes${mode} tests/Biome.cpp)
+  target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
+  add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
   target_link_libraries(scene${mode} PRIVATE genesis_package${mode})
-  add_test(NAME scene_${mode} COMMAND scene${mode} "${CMAKE_BINARY_DIR}/scene-behavior-${mode}.txt")
+  add_test(NAME scene_${mode} COMMAND scene${mode} "${CMAKE_BINARY_DIR}/scene-behavior-${mode}.txt"
+           "${CMAKE_BINARY_DIR}/scene-bake-${mode}.vector.json")
   # Game-scale living world (src/Living.h): streaming, tiers, player reactions, LOD, budget.
   add_executable(living${mode} tests/Living.cpp)
   target_include_directories(living${mode} PRIVATE examples/scene)
@@ -108,6 +121,14 @@ endforeach()
 add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
+# Biome atlases are integer models: replies match byte for byte across the modes.
+add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
+set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
+# The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
+add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
+         "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
+set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
@@ -138,9 +159,16 @@ target_compile_definitions(genesis_studio PRIVATE AIVERSE_NUMERIC_FLOAT=0)
 target_include_directories(genesis_studio PRIVATE src)
 target_include_directories(genesis_studio SYSTEM PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
 set_target_properties(genesis_studio PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+find_package(Threads REQUIRED)
+target_link_libraries(genesis_studio PRIVATE Threads::Threads)  # draft form meshes run on a worker
+# Line-oriented host for the module ({"op","params"} in, reply out): the panel harness
+# (tests/studio_panel.mjs) drives the real module through it.
+add_executable(studio_host tests/StudioHost.cpp)
+target_link_libraries(studio_host PRIVATE host0 ${CMAKE_DL_LIBS})
 add_executable(studio_check tests/Studio.cpp)
 target_link_libraries(studio_check PRIVATE host0 ${CMAKE_DL_LIBS})
 add_dependencies(studio_check genesis_studio)
+add_dependencies(studio_host genesis_studio)
 add_test(NAME studio_plugin COMMAND studio_check "$<TARGET_FILE:genesis_studio>")
 if(APPLE)
   set(studio_os darwin)
@@ -164,7 +192,7 @@ add_custom_target(package_studio
   COMMAND ${CMAKE_COMMAND} "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/studio/plugin.json"
     "-DMODULE=$<TARGET_FILE:genesis_studio>" "-DTARGET=${studio_target}" "-DOUT=${studio_stage}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/studio/package.cmake"
-  DEPENDS genesis_studio studio/plugin.json studio/package.cmake VERBATIM)
+  DEPENDS genesis_studio studio/plugin.json studio/package.cmake studio/panel/main.js studio/panel/main.css VERBATIM)
 add_dependencies(studio_check package_studio)
 # The staged package passes the engine Plugin Manager's manifest rules and digests.
 add_test(NAME studio_package COMMAND "${Python3_EXECUTABLE}" -B

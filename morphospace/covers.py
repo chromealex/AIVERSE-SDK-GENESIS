@@ -3,7 +3,7 @@ from . import traits
 
 ANIMAL_ROLES = ("body", "neck", "head", "sensor", "feather",
                 *traits.APPENDAGE["properties"]["kind"]["enum"])
-PLANT_ROLES = ("stem", "branch", "rib", "leaf", "leaflet")
+PLANT_ROLES = ("stem", "branch", "rib", "leaf", "leaflet", "trap", "tooth", "pitcher", "lid")
 
 
 def resolve(vector, plan):

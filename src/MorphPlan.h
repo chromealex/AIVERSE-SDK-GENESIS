@@ -214,6 +214,9 @@ public:
     }
 
     void appendages(int body, int head, const Appendage& a) {
+        if (a.kind == "trap" || a.kind == "pitcher") return;  // plant organs
+        if (a.kind == "membrane") return membrane(body, a);
+        if (a.kind == "plate") return plates(body, a);
         bool paired = a.layout == "paired", ring = a.layout == "ring";
         int count = a.count;
         for (int i = 0; i < count; ++i) {
@@ -248,6 +251,50 @@ public:
                 }
                 chain(parent, root, sign*yaw, a);
             }
+        }
+    }
+
+    // Gliding membrane out of each flank (animals.py membrane): straight axis, chord along the body.
+    void membrane(int body, const Appendage& a) {
+        int n = a.segments;
+        double reach = pymax(a.spacing, .05);
+        double lo = pymax(0., a.position - reach), hi = pymin(1., a.position + reach);
+        auto [center, wh] = sampleAxis(parts[body], (lo + hi)/2);
+        double angle = a.pitch;
+        double chord = length*(hi - lo)/2;
+        double root = .8*reachOf(wh[0], wh[1], angle);
+        for (int sign : {-1, 1}) {
+            Vec3 across = move({sign*std::cos(angle), 0., 0.}, up, std::sin(angle));
+            std::vector<Vec3> pts;
+            std::vector<Vec2> radii;
+            for (int i = 0; i <= n; ++i) {
+                double t = (double)i/n;
+                pts.push_back(move(center, across, root + a.length*t));
+                radii.push_back({chord*(1 - .35*t), a.depth*(1 - .5*t)/2});
+            }
+            add(body, pts, radii, a.color, forward, "membrane");
+        }
+    }
+
+    // Segmented armour bands across the back (animals.py plates).
+    void plates(int body, const Appendage& a) {
+        int count = a.count, n = a.segments;
+        double wrap = pymax(std::fabs(a.yaw), .2);
+        for (int i = 0; i < count; ++i) {
+            double u = pymax(0., pymin(1., a.position + (i - (count - 1)/2.)*a.spacing));
+            auto [center, wh] = sampleAxis(parts[body], u);
+            std::vector<Vec3> pts;
+            std::vector<Vec2> radii;
+            for (int k = 0; k <= n; ++k) {
+                double s = 2.*k/n - 1;
+                double angle = PI/2 + wrap*s;
+                double out = reachOf(wh[0], wh[1], angle) + .25*a.depth;
+                Vec3 p = center;
+                p[0] += std::cos(angle)*out;
+                pts.push_back(move(p, up, std::sin(angle)*out));
+                radii.push_back({a.width/2, a.depth*(1 - .4*std::fabs(s))/2});
+            }
+            add(body, pts, radii, a.color, forward, "plate");
         }
     }
 
@@ -364,6 +411,10 @@ inline std::vector<Vec2> taper(size_t n, double width, double depth, double end)
         out.push_back({width*.5*r, depth*.5*r});
     }
     return out;
+}
+
+inline Vec3 cross(const Vec3& a, const Vec3& b) {
+    return {a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]};
 }
 
 inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
@@ -499,6 +550,61 @@ inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
                     for (double r : {.15, .5, .055}) lr.push_back({w*r, .25*w*r});
                     emit("leaflet", blade, leaflet, lr, v.leafColor, plantNormal(axis, side));
                 }
+            }
+        }
+    }
+    // Carnivorous organs at the tips of the first `count` leaves (plants.py _trap, _pitcher).
+    std::vector<int> blades;
+    for (int i = 0; i < (int)parts.size(); ++i)
+        if (parts[i].role == "leaf") blades.push_back(i);
+    for (const auto& a : v.appendages) {
+        if (a.kind != "trap" && a.kind != "pitcher") continue;
+        int n = a.segments;
+        double length = a.length*weight, width = a.width*weight, depth = a.depth*weight;
+        for (int b = 0; b < (int)blades.size() && b < a.count; ++b) {
+            int leaf = blades[b];
+            Vec3 tip = parts[leaf].points.back();
+            Vec3 d = plantUnit(add(tip, parts[leaf].points[parts[leaf].points.size() - 2], -1));
+            if (a.kind == "trap") {
+                Vec3 side = plantNormal(d, *parts[leaf].up);
+                Vec3 face = cross(d, side);
+                if (face[1] < 0) face = {-face[0], -face[1], -face[2]};  // the trap opens towards the sky
+                Vec3 hinge = add(tip, d, .5*width);
+                for (int sign : {-1, 1}) {
+                    double c = std::cos(a.pitch), s = std::sin(a.pitch);
+                    Vec3 o;
+                    for (int k = 0; k < 3; ++k) o[k] = sign*c*side[k] + s*face[k];
+                    Vec3 out = plantUnit(o);
+                    auto path = arc(hinge, out, face, length, 0., a.bend, n);
+                    std::vector<Vec2> radii;
+                    for (int i = 0; i <= n; ++i) {
+                        double r = std::sin(PI*(.25 + .6*i/n));
+                        radii.push_back({width*.5*r, depth*.5*r});
+                    }
+                    int lobe = emit("trap", leaf, path, radii, a.color, d);
+                    Vec3 end = plantUnit(add(path.back(), path[path.size() - 2], -1));
+                    for (int j = 0; j < a.digits; ++j) {
+                        double f = (j + .5)/a.digits;
+                        Vec3 root = add(path.back(), d, .84*(2*f - 1)*radii.back()[0]);
+                        Vec3 spike = plantUnit(add(end, face, .5));
+                        double r = depth*.45;
+                        emit("tooth", lobe, {root, add(root, spike, length*.38)}, {{r, r}, {r*.2, r*.2}}, a.color);
+                    }
+                }
+            } else {
+                Vec3 side = plantNormal(vertical, d);
+                auto path = arc(tip, vertical, side, length, a.pitch, a.bend, n);
+                std::vector<Vec2> radii;
+                for (int i = 0; i <= n; ++i) {
+                    double r = .4 + .6*std::sin(PI*(.1 + .75*i/n));
+                    radii.push_back({width*.5*r, width*.46*r});
+                }
+                int tube = emit("pitcher", leaf, path, radii, a.color, side);
+                Vec3 axis = plantUnit(add(path.back(), path[path.size() - 2], -1));
+                Vec3 rim = add(path.back(), side, -radii.back()[0]);
+                Vec3 lid = plantUnit(add(side, axis, .5));
+                emit("lid", tube, {rim, add(rim, lid, width*.95)}, {{width*.42, depth*.5}, {width*.3, depth*.4}},
+                     a.color, plantNormal(lid, cross(axis, side)));
             }
         }
     }

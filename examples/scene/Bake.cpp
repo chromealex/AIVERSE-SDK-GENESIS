@@ -1,0 +1,62 @@
+// genesis_bake: one creature of the demo scene, morphospace/1 vector -> skinned, walking GLB.
+//
+//   genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk]
+//
+// Writes out.glb and out.glb.json (the sidecar of Bake.h: gait stride and speed, leg nodes, ground),
+// both through a temporary file and a rename, so a reader never sees half a file. Exit 0 on success,
+// 1 when no rung of the resolution ladder works from rung K on. The scene (Creatures.h) runs this
+// out of process and retries a crashed bake from the next rung.
+#include "Bake.h"
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+
+namespace {
+void put(const std::string& path,const std::string& bytes) {
+    const std::string tmp=path+".part";
+    {
+        std::ofstream out(tmp,std::ios::binary);
+        out<<bytes;
+        if (!out) throw std::runtime_error("cannot write "+tmp);
+    }
+    std::filesystem::rename(tmp,path);
+}
+} // namespace
+
+int main(int argc,char** argv) try {
+    using namespace aiverse::genesis::scene;
+    if (argc<3) {
+        std::cerr<<"usage: genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk]\n";
+        return 2;
+    }
+    bake::Options o;
+    for (int i=3;i<argc;++i) {
+        const std::string a=argv[i];
+        if (a=="--seed" && i+1<argc) o.seed=std::uint32_t(std::stoul(argv[++i]));
+        else if (a=="--gravity" && i+1<argc) o.gravity=std::stod(argv[++i]);
+        else if (a=="--start" && i+1<argc) o.start=std::stoi(argv[++i]);
+        else if (a=="--no-walk") o.walk=false;
+        else { std::cerr<<"genesis_bake: unknown option "<<a<<"\n"; return 2; }
+    }
+    std::ifstream in(argv[1],std::ios::binary);
+    if (!in) { std::cerr<<"genesis_bake: cannot read "<<argv[1]<<"\n"; return 2; }
+    std::stringstream text;
+    text<<in.rdbuf();
+    o.progress=std::string(argv[2])+".rung";
+    const auto r=bake::bake(text.str(),o);
+    std::filesystem::remove(o.progress);
+    for (const auto& f:r.failures) std::cerr<<"genesis_bake: "<<f<<"\n";
+    const std::string out=argv[2];
+    put(out,r.glb);
+    put(out+".json",bake::meta(r));
+    std::cerr<<"genesis_bake: "<<out<<" resolution "<<r.resolution<<" faces "<<r.faces<<" unfold passes "<<r.repaired
+             <<(r.walking ? " gait "+r.pattern : std::string(" no gait"))<<" mesh "<<int(r.meshMs)<<" ms export "
+             <<int(r.exportMs)<<" ms\n";
+    return 0;
+} catch (const std::exception& e) {
+    std::cerr<<"genesis_bake: "<<e.what()<<"\n";
+    return 1;
+}

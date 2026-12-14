@@ -167,11 +167,36 @@ void plugin() {
         invoke("plantplan",bad,false);
     for (const char* preset:{"earth","superEarth","redStar"}) {
         const auto world=plugins::json::parseOr(invoke("world",std::string("{\"preset\":\"")+preset+"\"}").data);
-        CHECK(world["schema"].i64()==29 && world["plantPlans"].arr.size()==4);
+        CHECK(world["schema"].i64()==30 && world["plantPlans"].arr.size()==4);
         CHECK(plugins::json::dump(world["plantPlans"])==plugins::json::dump(plans(std::string("{\"preset\":\"")+preset+"\"}")));
         const auto& producer=world["creatures"].arr[0];
         CHECK(producer["role"].str()=="producer" && producer["form"]["layer"].str()=="canopy");
     }
+}
+// Carnivorous plants: poor soil nitrogen (little N2 to fix, or heavy rain washing
+// it out) under good light makes catching insects pay. Mild: snap traps; hot: pitchers.
+void carnivores() {
+    pp::Environment base;
+    for (auto l:pp::layers) {
+        const auto p=pp::design(l,base);
+        CHECK(p.leaf!=pp::Leaf::trap && p.leaf!=pp::Leaf::pitcher);
+    }
+    auto poor=base; poor.nitrogen_permille=300;
+    const auto trap=pp::design(pp::Layer::ground,poor);
+    CHECK(trap.leaf==pp::Leaf::trap && trap.habit==pp::Habit::rosette && trap.viable);
+    CHECK(pp::vector(trap).find("\"kind\":\"trap\"")!=std::string::npos);
+    auto hot=poor; hot.temperature_C=30; hot.rain_mm=2000;
+    const auto pitcher=pp::design(pp::Layer::ground,hot);
+    CHECK(pitcher.leaf==pp::Leaf::pitcher && pp::vector(pitcher).find("\"kind\":\"pitcher\"")!=std::string::npos);
+    auto bog=base; bog.rain_mm=6000;
+    CHECK(pp::design(pp::Layer::ground,bog).leaf==pp::Leaf::trap);
+    // Canopy and shrubs are untouched: carnivory is a ground-layer form.
+    CHECK(pp::design(pp::Layer::canopy,poor).leaf!=pp::Leaf::trap);
+    // The plugin derives N2 from the gas mixture: an argon-rich sky starves the soil.
+    const auto argon=plans(R"({"argonPpm":600000})");
+    bool found=false;
+    for (const auto& p:argon.arr) found|=p["layer"].str()=="ground" && p["leaf"].str()=="trap";
+    CHECK(found);
 }
 } // namespace
 
@@ -185,7 +210,8 @@ int main(int argc,char** argv) try {
                             R"({"gravityMilliG":400})",R"({"gravityMilliG":3000})",R"({"temperatureC":35,"rainMm":150})",
                             R"({"temperatureC":-5})",R"({"temperatureC":-15,"rainMm":300})",
                             R"({"radiationPermille":3000,"magneticPermille":200})",R"({"redPermille":150,"lightPermille":1500})",
-                            R"({"locked":1,"temperatureC":30})"})
+                            R"({"locked":1,"temperatureC":30})",R"({"argonPpm":600000})",
+                            R"({"argonPpm":600000,"temperatureC":30,"rainMm":2000})"})
             std::cout << invoke("plantplan",r).data << '\n';
         return 0;
     }
@@ -193,6 +219,7 @@ int main(int argc,char** argv) try {
     noPresetLookup();
     otherWorlds();
     smooth();
+    carnivores();
     plugin();
     std::cout << "GENESIS plant plans OK\n";
 } catch (const std::exception& e) {

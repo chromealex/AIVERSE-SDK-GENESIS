@@ -219,10 +219,14 @@
               "beak",
               "digit",
               "horn",
-              "flap"
+              "flap",
+              "membrane",
+              "plate",
+              "trap",
+              "pitcher"
             ],
             "default": "limb",
-            "description": "Organ construction, never a reference label."
+            "description": "Organ construction, never a reference label. membrane: gliding sheet along each flank; plate: armour band across the back; trap and pitcher: plant organs at leaf tips (animals ignore them, plants ignore animal kinds)."
           },
           "layout": {
             "type": "string",

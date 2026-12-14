@@ -32,7 +32,7 @@ inline std::string resolveCover(const std::string& cover, const std::string& rol
     roughnessOf(cover);
     std::vector<std::string> animal = {"body", "neck", "head", "sensor", "feather"};
     animal.insert(animal.end(), KINDS.begin(), KINDS.end());
-    const std::vector<std::string> plant = {"stem", "branch", "rib", "leaf", "leaflet"};
+    const std::vector<std::string> plant = {"stem", "branch", "rib", "leaf", "leaflet", "trap", "tooth", "pitcher", "lid"};
     bool isAnimal = std::find(animal.begin(), animal.end(), role) != animal.end();
     require(isAnimal || std::find(plant.begin(), plant.end(), role) != plant.end(), "PBR: organ role");
     auto in = [&](std::initializer_list<const char*> set) {
@@ -40,10 +40,10 @@ inline std::string resolveCover(const std::string& cover, const std::string& rol
             if (role == s) return true;
         return false;
     };
-    if (in({"leaf", "leaflet", "blade"})) return "leaf";
+    if (in({"leaf", "leaflet", "blade", "trap", "tooth", "pitcher", "lid"})) return "leaf";
     if (role == "feather") return "feathers";
     if (in({"sensor", "tentacle", "fin"})) return "mucous";
-    if (in({"beak", "horn", "spine", "antenna"})) return "chitin";
+    if (in({"beak", "horn", "spine", "antenna", "plate"})) return "chitin";
     if (cover == "smooth" && in({"body", "neck", "head", "tail"})) return "mucous";
     if (cover == "shell" && isAnimal) return "chitin";
     if (cover == "cloth" && in({"head", "neck", "digit"})) return "skin";
