@@ -86,6 +86,11 @@ TerraWeave движка по планам растений (`examples/scene/Terr
 хищники в балансе по клеткам 128 м. Выбей хищников — травоядные расплодятся и съедят лес; стада
 и деревья в `genesis_wild` следуют клеткам.
 
+**Мультиплеер** `src/Sync.h` ([docs/multiplayer.md](docs/multiplayer.md)): lockstep на детерминизме.
+Тикет (версия, режим, аргументы `world`, сид), квантованные входы игроков, сверка хэша мира каждые
+15 тиков с номером первого расходящегося тика, догон по логу входов. В живом мире свой игрок на
+каждого пира. Транспорт — за игрой.
+
 **Небо и свет планеты** `src/Sky.h` ([docs/sky.md](docs/sky.md)): цвет звезды из спектра, рассеяние
 воздуха от давления, температуры и состава газа, высота атмосферы от тяжести, водяная дымка и рыжая
 пыль сухих миров. `examples/scene/Atmosphere.h` передаёт это физическому небу PRISMA (небо, облака там,
@@ -116,7 +121,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…03`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…03`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
