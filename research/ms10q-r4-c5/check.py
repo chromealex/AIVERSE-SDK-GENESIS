@@ -98,5 +98,23 @@ def main():
     print('Synthetic GLBs 6, negative controls',count)
 
 
+def field_probe():
+    # Same synthetic axes and roles, here extracted by the R4 field itself.
+    from morphospace.r4 import export_active
+    body,_,_ = fixture()
+    stats = {}
+    try:
+        raw,audit = export_active(dict(traits.defaults(),cover='scales'),42,body,stats=stats)
+    except ValueError:
+        print('R4 synthetic refusal at',stats.get('stage'))
+        raise
+    result = validate(raw,body,audit,expected=expectations(body,42,textures.build))
+    assert result['assignment']=='checked' and result['materials']==2
+    print('R4 synthetic triangles',result['faces'],'seam copies',result['seamCopies'])
+
+
 if __name__=='__main__':
-    main()
+    if sys.argv[1]=='field':
+        field_probe()
+    else:
+        main()
