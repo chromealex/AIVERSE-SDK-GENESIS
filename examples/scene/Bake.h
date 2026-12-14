@@ -39,6 +39,7 @@ struct Result {
     std::string glb;
     double resolution=0;
     int faces=0, vertices=0, repaired=0, rung=0;
+    int stripped=0;               // folded faces cut out (see bakeAt)
     int missing=0;                // plan parts the mesher left without faces (too thin at this resolution)
     bool walking=false;
     double stride=0, speed=0, cycle=0, hip=0, ground=0;   // gait (metres, seconds); hip and ground: Morphospace y
@@ -132,6 +133,39 @@ inline int undegenerate(mo::PartMesh& pm,int passes=12) {
     return -1;
 }
 
+// Remove the faces that are still folded on `s` (built from pm in the same vertex order) and the
+// vertices no face uses any more. Returns the number of faces removed.
+inline int strip(mo::PartMesh& pm,const mo::Surface& s) {
+    std::vector<char> drop(pm.faces.size(),0);
+    int n=0;
+    for (std::size_t f=0;f<pm.faces.size();++f) {
+        const auto& t=pm.faces[f];
+        const auto nrm=mo::cross(mo::sub(s.positions[std::size_t(t[1])],s.positions[std::size_t(t[0])]),
+                                 mo::sub(s.positions[std::size_t(t[2])],s.positions[std::size_t(t[0])]));
+        const double len=std::sqrt(mo::dot(nrm,nrm));
+        bool fold=!(len>0);
+        if (!fold) for (int v:t) fold|=mo::dot(s.normals[std::size_t(v)],nrm)/len<=0;
+        if (fold) { drop[f]=1; ++n; }
+    }
+    std::vector<int> remap(pm.positions.size(),-1);
+    mo::PartMesh out;
+    for (std::size_t f=0;f<pm.faces.size();++f) {
+        if (drop[f]) continue;
+        std::array<int,3> t{};
+        for (int k=0;k<3;++k) {
+            int& m=remap[std::size_t(pm.faces[f][std::size_t(k)])];
+            if (m<0) { m=int(out.positions.size()); out.positions.push_back(pm.positions[std::size_t(pm.faces[f][std::size_t(k)])]); }
+            t[std::size_t(k)]=m;
+        }
+        out.faces.push_back(t);
+        out.faceParts.push_back(pm.faceParts[f]);
+    }
+    pm.positions=std::move(out.positions);
+    pm.faces=std::move(out.faces);
+    pm.faceParts=std::move(out.faceParts);
+    return n;
+}
+
 inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     using clock=std::chrono::steady_clock;
     const auto t0=clock::now();
@@ -151,6 +185,15 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     r.resolution=resolution;
     r.missing=missing;
     r.repaired=unfold(surface);
+    // Last resort: a fold that relaxing cannot open is cut out (a few faces, a pinhole nobody sees
+    // from metres away), then the rest is relaxed again. More than 0.5 % of the faces: give up.
+    for (int round=0;r.repaired<0 && round<4;++round) {
+        const std::size_t before=pm.faces.size();
+        r.stripped+=strip(pm,surface);
+        if (r.stripped*200>int(before)) break;
+        surface=mo::makeSurface(plan,pm.positions,pm.faces,pm.faceParts);
+        r.repaired=unfold(surface);
+    }
     if (r.repaired<0) mo::fail("folded faces remain after relaxing");
     surface=mo::unwrap(surface);
     mo::Skin skin=mo::bindSkin(plan,surface);
@@ -212,9 +255,9 @@ inline Result bake(const std::string& vector,const Options& o) {
 // The sidecar the scene reads next to the GLB.
 inline std::string meta(const Result& r) {
     char head[768];
-    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/1\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
-        "\"repaired\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
-        "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.missing,
+    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/2\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
+        "\"repaired\":%d,\"stripped\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
+        "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.stripped,r.missing,
         r.walking ? "true" : "false",r.pattern.c_str(),r.stride,r.speed,r.cycle,r.hip,r.ground,r.meshMs,r.exportMs);
     std::string s=head;
     for (std::size_t i=0;i<r.legNodes.size();++i) s+=(i ? "," : "")+std::to_string(r.legNodes[i]);

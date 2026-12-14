@@ -35,7 +35,7 @@ def main():
     clips = sorted(a["name"] for a in doc.get("animations", []))
     assert clips == ["Idle", "Walk", "WalkRootMotion"], clips
     meta = json.load(open(glb + ".json"))
-    assert meta["version"] == "genesis-bake/1"
+    assert meta["version"] == "genesis-bake/2"
     assert meta["walking"] and meta["pattern"], meta
     assert len(meta["legNodes"]) == 4 and all(n in joints for n in meta["legNodes"]), meta["legNodes"]
     assert meta["stride"] > 0.3 and meta["speed"] > 0.3 and meta["hip"] > meta["ground"], meta

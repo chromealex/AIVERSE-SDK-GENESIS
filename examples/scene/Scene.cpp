@@ -12,7 +12,7 @@
 //      GENESIS_SCENE_FOCUS=herd|hunters|flyers|swimmers|crawlers: the niche the camera follows first.
 //      GENESIS_SCENE_CACHE=<dir> baked creature GLBs (default ~/.cache/genesis-build/creatures),
 //      GENESIS_SCENE_BAKE=0 primitives only, GENESIS_SCENE_BAKE_WAIT=1 wait for every bake before the first
-//      frame (run.sh --capture / --video set it), GENESIS_SCENE_BAKE_TIMEOUT=seconds per bake (240),
+//      frame (run.sh --capture / --video set it), GENESIS_SCENE_BAKE_TIMEOUT=seconds per bake (300),
 //      GENESIS_SCENE_BAKER=<genesis_bake> the baker (default: next to this executable).
 //
 // Bodies: every niche's planet plan is meshed by the C++ mesher into a skinned GLB with its own gait
@@ -827,7 +827,7 @@ struct App {
             std::string bin=baker && *baker ? baker : GENESIS_BAKER;
             if (std::filesystem::exists(bin)) {
                 // Two bakes at a time leave cores for the window; each is single-threaded.
-                bakery=std::make_unique<Bakery>(dir,bin,2,envInt("GENESIS_SCENE_BAKE_TIMEOUT",240));
+                bakery=std::make_unique<Bakery>(dir,bin,2,envInt("GENESIS_SCENE_BAKE_TIMEOUT",300));
                 std::printf("creature cache %s\n",dir.string().c_str());
             } else std::fprintf(stderr,"no creature baker at %s: primitive bodies only\n",bin.c_str());
         }

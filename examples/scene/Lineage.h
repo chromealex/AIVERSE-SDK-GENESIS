@@ -18,7 +18,7 @@
 
 namespace aiverse::genesis::scene {
 
-inline constexpr const char* kBakeVersion="genesis-bake/1";
+inline constexpr const char* kBakeVersion="genesis-bake/2";
 
 struct Breed {
     bodyplan::Niche niche=bodyplan::Niche::grazer;
