@@ -1,5 +1,9 @@
 # GENESIS SDK · передача работы
 
+## R4.2 · C17
+
+Verify certificates for unresolved parent contacts and retain all R4.1 controls. No admission without strict overlap. See research/ms10q-r42-c17/PROTOCOL.md. H1 closed.
+
 ## R4.1 · C17
 
 Compare frozen adaptive contact proof with R4 in a separate package on six original probes and 109 links. See research/ms10q-r41-c17/PROTOCOL.md. H1 closed.
