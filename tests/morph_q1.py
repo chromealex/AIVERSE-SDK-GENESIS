@@ -70,6 +70,8 @@ def main():
             row[name] = "pass"
         except ValueError as exc:
             row["issues"][name] = str(exc)
+    rep = smooth.measure_glb(data)
+    row["smoothStats"] = {k: rep.get(k) for k in ("above_30", "max_deg", "p95_deg", "staircase", "bad_normals", "bad_seams") if k in rep}
     row["status"] = "failed" if row["issues"] else "pass"
     print(json.dumps(row, sort_keys=True))
 

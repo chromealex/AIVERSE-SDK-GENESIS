@@ -121,9 +121,19 @@ Thin organs (wings, leaves): replace a part's group in `Body` or append its
 own triangles before `labelSurface`; the contract only needs closed,
 consistently oriented output and a vertex loop per join.
 
-Earth predator (bodyplan seed 7), 14 Dec: closed manifold, 10,972 faces,
-9 joins, 0 issues; Q1 materials and geometry pass, detail fails at the sensor
-root loop (`ambiguous join a4@0`), smooth fails (edges over 30°).
+Join borders are cut, not picked from faces: near each child root the mesh is
+split along the zero set of `partDistance(child) - partDistance(parent)`
+(`detail::cutField`), so every join loop is a smooth curve crossing each axial
+plane twice (the mitre plane on end-to-end joins). Sweeps pass through knots at
+every station and half-station with the plan's polyline radii (mean section at
+end-to-end joints), which is what the detail audit measures.
+
+Earth predator (bodyplan seed 7), defaults (`mesh .3`, `remesh alpha .35`):
+63,956 faces, ~40 s, closed manifold, 9 clean joins. Q1 materials, geometry and
+**detail pass**; smooth fails with 66 edges over 30° (max 58°, p95 15°): the
+inner side of the arched neck and the smooth-min fillets at sensor and limb
+roots. The remesher cannot split, so density comes from contouring only.
+Coarser settings (demo scene) give more sharp edges.
 
 ## Plan change (owner decision, 14 Dec)
 
@@ -139,8 +149,9 @@ still start at the parent axis.
 Necks are arched (14 Dec): the first neck segment continues the body axis,
 the middle two rise, the last one enters the head along its axis. A straight
 neck at 37° made the neck's half-station ray and the body's last half-station
-ray hit the same spot, which no labelling can satisfy. Sensor tips reach
-`reach + .3·size` beyond the head surface.
+ray hit the same spot, which no labelling can satisfy. Sensors stand on the
+head surface normal (taper included) and reach one sensor radius beyond the
+surface, so their side and root rim are measurable.
 
 ## Findings that no mesher can fix (were raised with the owner)
 
