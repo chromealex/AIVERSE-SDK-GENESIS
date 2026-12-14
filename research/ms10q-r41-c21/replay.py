@@ -168,7 +168,7 @@ def same(a,b):
     return hashlib.sha256(a).digest()==hashlib.sha256(b).digest() and a==b
 
 
-def matrix(root, src):
+def matrix(root, src, script=__file__):
     env = dict(os.environ,PYTHONPATH=os.pathsep.join(map(str,(src,src/"tests"))))
     runs = {}
     for code in itertools.product(range(2),repeat=3):
@@ -176,7 +176,7 @@ def matrix(root, src):
         arch = ("arm64","x86_64")[a]
         folder = root/str(len(runs))
         folder.mkdir()
-        subprocess.run(["arch","-"+arch,sys.executable,"-B",__file__,str(folder),arch,str(mode)],
+        subprocess.run(["arch","-"+arch,sys.executable,"-B",script,str(folder),arch,str(mode)],
                        cwd=ROOT,env=dict(env,PYTHONHASHSEED=str(rep+1)),check=True,timeout=300)
         runs[code] = folder
     for axis,name in enumerate(("architecture","mode","process")):
@@ -185,6 +185,8 @@ def matrix(root, src):
             names = {p.name for d in (left,right) for p in d.iterdir()}
             need(all(same((left/n).read_bytes(),(right/n).read_bytes()) for n in names),name)
         print(name,len(pairs))
+    if script!=__file__:
+        return
     first = runs[0,0,0]
     both,limit = json.loads((first/"contacts").read_bytes())
     print("six-tuple budget",limit)
