@@ -444,8 +444,9 @@ Result solve(const Rig& rig,const Options& o) {
         double half=1e300;
         for (int l=0;l<legs;++l) {
             const auto& c=chains[l];
-            double total=0;
-            for (const V& sg : c.seg) total+=norm(sg);
+            // Farthest target the planar IK reaches: the in-plane chain length with
+            // the fixed off-plane offset (equals the chain length for planar legs).
+            const double total=std::sqrt(c.reach*c.reach+c.offPlane*c.offPlane);
             const V tip=c.rest.back(), hip=c.rest[0];
             const double dy=hip.y-tip.y+bob-crouch, dz=std::abs(hip.z-tip.z)+sway;
             const double room=.97*.97*total*total-dy*dy-dz*dz;
