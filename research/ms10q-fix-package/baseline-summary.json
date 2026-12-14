@@ -1,0 +1,32 @@
+{
+  "calls": 56,
+  "gained": 0,
+  "lost": 0,
+  "modesAgree": true,
+  "qualifiedBothSeeds": 1,
+  "replayComplete": false,
+  "seeds": {
+    "42": {
+      "exported": 1,
+      "first": {
+        "join: branch footprint exceeds host": 7,
+        "join: branch has no exposed ring": 4,
+        "join: non-disk cut": 1,
+        "non-manifold join": 1,
+        "pass": 1
+      },
+      "sameBaselineBytes": 1
+    },
+    "43": {
+      "exported": 1,
+      "first": {
+        "join: branch footprint exceeds host": 7,
+        "join: branch has no exposed ring": 4,
+        "join: non-disk cut": 1,
+        "non-manifold join": 1,
+        "pass": 1
+      },
+      "sameBaselineBytes": 1
+    }
+  }
+}

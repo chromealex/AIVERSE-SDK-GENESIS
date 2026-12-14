@@ -12,3 +12,15 @@ refusals only. No native driver is needed. An export is not acceptance.
 With --native --seed 42 --mode 0 use MORPH_NATIVE or BUILD_ROOT/native
 and the unchanged gates.check, including the combined C24 validator.
 Exit 1 for incomplete coverage. No GLB output or review. H1 closed.
+
+For cross-checking owner snapshots use sh research/ms10q-fix-package/probe.sh
+C7_SHA C23_SHA [--native --mode 0 --seed 42]. Use at least 8 hex digits.
+Only junctions.py and mesh.py come from the specified revisions. A temporary
+copy under BUILD_ROOT is isolated from Git. No other owner tree is required.
+
+For the pinned delivery set AIVERSE_ROOT to the required engine and BUILD_ROOT
+to an external build directory. Run sh research/ms10q-fix-package/verify.sh.
+It checks both Git sources against pins.json, executes the packaged tests,
+verifies both mode logs against independent replay, checks ECS and the schedule,
+then propagates CTest status. Review counts.json even on failure. Use a fresh
+directory or a compatible build for this checkout, never another worktree's cache.
