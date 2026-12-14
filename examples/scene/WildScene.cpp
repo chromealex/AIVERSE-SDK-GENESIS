@@ -23,8 +23,11 @@
 //      packages (Terra.h; without them bark, leaves and ground keep flat colours),
 //      GENESIS_WILD_MEADOW=1 plan-coloured TerraWeave meadow grass (renders black on the pinned engine),
 //      GENESIS_WILD_EXACT_GROUND=1 places animals on TerraWeave instead of the 1 m height cache (A/B),
-//      GENESIS_WILD_GPU=1 adds the GPU frame time, the costliest GPU passes and the CPU render sections
-//      to the statistics (Metal pass timeline; other backends print what they support),
+//      GENESIS_WILD_GPU=1 adds the GPU frame time, the costliest GPU passes (union of each label's pass
+//      intervals) and the CPU render sections to the statistics (Metal pass timeline; other backends
+//      print what they support),
+//      GENESIS_WILD_AO=0/1 PRISMA ambient occlusion (default on from the high profile), GENESIS_WILD_BLOOM=0
+//      bloom off, AIVERSE_POSTFX=off|low|medium|high PRISMA tier (default Medium, High on ultra),
 //      GENESIS_WILD_QUIT_AFTER=N quits after N drawn frames (benchmarks; on a Mac with AIVERSE_BENCH_UNCAPPED=1
 //      for FPS above the display rate, and GENESIS_WILD_GOVERNOR=0 for a fixed look).
 #include "Atmosphere.h"
@@ -117,7 +120,19 @@ struct App {
         for (const auto& t:d.takeGpuTimings()) if (t.valid) { gpuMs+=t.milliseconds; gpuMax=std::max(gpuMax,t.milliseconds); ++gpuFrames; }
         for (const auto& f:d.takeGpuPassTimeline()) {
             ++passFrames; passSpanMs+=f.frameMs;
-            for (const auto& p:f.passes) gpuPass[p.label]+=p.ms;
+            // Metal overlaps neighbouring encoders: a label's time is the union of its passes'
+            // intervals, not the sum of their durations (7 bloom passes of 0.33 ms read 2.3 ms
+            // summed but take 0.4 ms of the GPU).
+            std::map<std::string,std::vector<std::pair<double,double>>> spans;
+            for (const auto& p:f.passes) spans[p.label].push_back({p.startMs,p.startMs+p.ms});
+            for (auto& [label,v]:spans) {
+                std::sort(v.begin(),v.end());
+                double total=0, a=v[0].first, b=v[0].second;
+                for (const auto& [s0,s1]:v) {
+                    if (s0>b) { total+=b-a; a=s0; b=s1; } else b=std::max(b,s1);
+                }
+                gpuPass[label]+=total+(b-a);
+            }
         }
         for (const auto& s:renderer.renderSections()) cpuSection[s.name]+=s.ms;
     }
@@ -556,10 +571,22 @@ struct App {
         if (envInt("GENESIS_WILD_INSTANCING",1)==0) renderer.setModelInstancingEnabled(false);   // A/B measurement
         if (prisma.init(d)) {
             std::vector<std::string> issues;
-            // Soft shading: screen-space AO darkens crowns inside, grass roots and contacts (medium+).
-            // Opt-in (GENESIS_WILD_AO=1): on the faceted tile terrain it shows facet bands.
+            // PRISMA tier: Medium (physical sky, AO, bloom from 1/4 size) up to the high profile,
+            // High on ultra; AIVERSE_POSTFX=off|low|medium|high overrides (the engine's own pick).
+            prisma.setQuality(std::getenv("AIVERSE_POSTFX") ? render::Prisma::defaultQualityFor(d,false)
+                : prof.tier>=quality::Tier::ultra ? render::PrismaQuality::High : render::PrismaQuality::Medium);
+            // Soft shading: screen-space AO darkens crowns inside, grass roots and contacts. On by
+            // default from the high profile (about 0.5 ms of GPU on an M3 Ultra at 720p); GL ES needs
+            // the engine's highp samplers (GlesShaderPrelude.h), else lowp depth draws bands on the
+            // ground. GENESIS_WILD_AO=0/1 overrides.
+#if __has_include("engine/gfx/GlesShaderPrelude.h")
+            const bool aoSafe=true;
+#else
+            const bool aoSafe=d.info().backend!=gfx::Backend::GLES3 && d.info().backend!=gfx::Backend::GL33;
+#endif
+            const bool ao=envInt("GENESIS_WILD_AO",aoSafe && prof.tier>=quality::Tier::high ? 1 : 0)!=0;
             prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","enabled":)"+std::string(envInt("GENESIS_WILD_BLOOM",1) ? "true" : "false")+R"(,"intensity":0.12},)"
-                R"({"type":"ambientOcclusion","enabled":)"+std::string(envInt("GENESIS_WILD_AO",0) ? "true" : "false")+
+                R"({"type":"ambientOcclusion","enabled":)"+std::string(ao ? "true" : "false")+
                 R"(,"intensity":0.6,"radius":0.8,"bias":0.3,"power":1.2,"maxDistance":120},)"
                 R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
             for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
