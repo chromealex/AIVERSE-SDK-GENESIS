@@ -50,7 +50,7 @@ orange dust; a warm ocean world has four times the vapour.
   (`GENESIS_WILD_AO=0/1` overrides); it costs about 0.5 ms of GPU on an M3 Ultra at 720p.
   The bands it drew on the ground in cloud captures were a GL ES bug, not the terrain:
   samplers defaulted to `lowp`, so depth came back terraced (AIVERSE PR 593 declares
-  `highp`); without that engine fix AO stays off by default on GL backends.
+  `highp`, in the engine pin since `7d8b7b3c`).
 - **PRISMA tier.** `genesis_wild` runs PRISMA at Medium up to the `high` profile and at
   High on `ultra`; `AIVERSE_POSTFX` overrides. Measured on Metal, all post passes together
   take about 1.1 ms of a 4-5 ms GPU frame (bloom 0.4 ms); the frame is bound by
