@@ -9,6 +9,7 @@ from fauna_head import head, _curve
 from fauna_legs import legs, gait_clip, locomotion
 from fauna_mesh import Mesh, encode, unit
 from fauna_coat import materials
+import gait as native_gait
 
 
 WORLDS=("earth","superEarth","ocean","redStar","locked","alteredAir")
@@ -80,14 +81,17 @@ def body(mesh,traits):
             ("neck","chest",[half,h+.16*d,0]),("head","neck",center),("tail","pelvis",anchor)]
 
 
-def develop(bridge,planet,seed=17,allow_history=False):
+def develop(bridge,planet,seed=17,allow_history=False,gait="legacy"):
     request=json.dumps(planet,allow_nan=False,separators=(",",":"))
     recipe=json.loads(subprocess.check_output([Path(bridge).resolve(),request,"--fauna"]))
-    return build(recipe,planet,seed,allow_history)
+    return build(recipe,planet,seed,allow_history,bridge if gait=="native" else None)
 
 
-def build(recipe,planet,seed=17,allow_history=False):
-    """Bake a grazer from a fauna recipe, also the grazer entry of a world reply."""
+def build(recipe,planet,seed=17,allow_history=False,bridge=None):
+    """Bake a grazer from a fauna recipe, also the grazer entry of a world reply.
+
+    With a bridge the native `gait` method animates Walk, WalkRootMotion and Idle and
+    its summary goes to `recipe["gait"]`; without one the offline reference walk is kept."""
     require(recipe["schema"]==5 and recipe["lineage"]=="grazer","Expected GENESIS fauna schema 5")
     require(recipe["bodyPlan"]=="deer" and recipe["experiment"]=="shared-ancestor",
             "This generator only supports the shared deer body plan")
@@ -99,13 +103,19 @@ def build(recipe,planet,seed=17,allow_history=False):
     skeleton=body(mesh,traits)
     joints=legs(mesh,traits)
     recipe.update(input=planet,seed=seed,locomotion=locomotion(traits,joints))
-    clip=gait_clip(traits,joints)
     # Centre the bind pose for comparison across very different neck and tail lengths.
     xs=[p[:,0] for group in mesh.parts.values() for p,*_ in group]
     offset=(min(x.min() for x in xs)+max(x.max() for x in xs))*.5
     for x in xs:
         x-=offset
     rig=[(name,parent,np.array(p,dtype=float)-[offset,0.,0.]) for name,parent,p in skeleton+joints]
+    if bridge is None:
+        clip=gait_clip(traits,joints)
+    else:
+        reply=native_gait.solve(bridge,native_gait.rig_request(
+            rig,native_gait.deer_legs(),traits["gravityMilliG"],head="head",tail="tail"))
+        recipe["gait"]=native_gait.summary(reply)
+        clip=native_gait.clips(reply)
     blob,size=encode(mesh,rig,clip,materials(recipe),recipe)
     return blob,size,recipe
 
@@ -120,12 +130,14 @@ def main():
     parser.add_argument("--bench",type=Path)
     parser.add_argument("--seed",type=int,default=17)
     parser.add_argument("--last-survivor",action="store_true",help="Allow a historical specimen after extinction")
+    parser.add_argument("--gait",choices=("native","legacy"),default="native",
+                        help="Native gait method (Walk, WalkRootMotion, Idle) or the offline reference walk")
     args=parser.parse_args()
     if args.all:
         require(args.last_survivor,"The locked world requires --last-survivor for the full gallery")
         args.output.mkdir(parents=True)
     for planet in ([{"preset":k} for k in WORLDS] if args.all else [args.planet]):
-        blob,size,recipe=develop(args.bridge,planet,args.seed,args.last_survivor)
+        blob,size,recipe=develop(args.bridge,planet,args.seed,args.last_survivor,args.gait)
         dest=args.output
         if args.all:
             dest/=planet["preset"]+("" if args.bench else ".glb")
