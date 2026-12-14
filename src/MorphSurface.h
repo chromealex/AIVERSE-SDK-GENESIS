@@ -18,61 +18,7 @@ inline double f32(double x) {
 }
 inline Vec3 f32(const Vec3& p) { return {f32(p[0]), f32(p[1]), f32(p[2])}; }
 
-namespace detail {
-// CPython math.hypot (vector_norm, 3.10+): lossless scaling and compensated sum.
-struct DL {
-    double hi, lo;
-};
-inline DL dlFastSum(double a, double b) {
-    double x = a + b;
-    return {x, (a - x) + b};
-}
-inline DL dlMul(double x, double y) {
-    double z = x*y;
-    return {z, std::fma(x, y, -z)};
-}
-}  // namespace detail
-
-template <size_t N>
-inline double pyHypot(const std::array<double, N>& in) {
-    std::array<double, N> vec{};
-    double max = 0;
-    bool nan = false;
-    for (size_t i = 0; i < N; ++i) {
-        vec[i] = std::fabs(in[i]);
-        nan |= std::isnan(vec[i]);
-        if (vec[i] > max) max = vec[i];
-    }
-    if (std::isinf(max)) return max;
-    if (nan) return NAN;
-    if (max == 0. || N <= 1) return max;
-    int e;
-    std::frexp(max, &e);
-    if (e < -1023) {
-        for (auto& x : vec) x /= DBL_MIN;
-        return DBL_MIN*pyHypot(vec);
-    }
-    double scale = std::ldexp(1., -e), csum = 1., frac1 = 0., frac2 = 0.;
-    for (double x : vec) {
-        x *= scale;
-        auto pr = detail::dlMul(x, x);
-        auto sm = detail::dlFastSum(csum, pr.hi);
-        csum = sm.hi;
-        frac1 += pr.lo;
-        frac2 += sm.lo;
-    }
-    double h = std::sqrt(csum - 1. + (frac1 + frac2));
-    auto pr = detail::dlMul(-h, h);
-    auto sm = detail::dlFastSum(csum, pr.hi);
-    csum = sm.hi;
-    frac1 += pr.lo;
-    frac2 += sm.lo;
-    double x = csum - 1. + (frac1 + frac2);
-    h += x/(2.*h);
-    return h/scale;
-}
-inline double pyHypot(double a, double b) { return pyHypot(std::array<double, 2>{a, b}); }
-inline double pyHypot(const Vec3& a) { return pyHypot<3>(a); }
+// pyHypot (CPython math.hypot) is in MorphPlan.h.
 
 // Python `_unit` of mesh.py and uv.py: hypot, then divide each component.
 inline Vec3 pyUnit(const Vec3& a, const char* message = "degenerate direction") {
