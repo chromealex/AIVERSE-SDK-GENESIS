@@ -40,6 +40,7 @@
 #include "Husbandry.h"
 #include "Mount.h"
 #include "Social.h"
+#include "LivingCrowd.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -211,6 +212,8 @@ struct Config {
     float worldM=0;           // half-size of the world square (0: unbounded)
     int promotePerTick=4;     // herds turned into agents per tick (streaming budget)
     int maxAgents=1<<30;      // hot agents at most (quality profiles, src/Quality.h); nearest herds first
+    float crowdM=0;           // warm herds closer than this move member by member (LivingCrowd.h); 0: rigid formations
+    float alarmM=150;         // a panic alarms warm crowd herds this close to the panicking animal (sight of a bolting herd)
     int loadPerTick=6;        // regions generated per tick
     float regrowS=600;        // a killed or lost member is back after this
     I gravityMg=1000;         // surface gravity of the world (mounts and loads)
@@ -263,6 +266,7 @@ struct Instance {
     bool male=false, young=false, leader=false;
     float x=0, y=0, z=0, yaw=0, scale=1;
     float speed=0, phase=0; // m/s and the stride or beat phase in [0,1)
+    float px=0;             // projected height in pixels (collect()), for LOD and mesh residency
 };
 
 // What the camera sees: position, vertical field of view and viewport height decide the
@@ -283,7 +287,9 @@ struct Stats {
     I young=0, displays=0, defended=0, charges=0, births=0;   // young loaded now, the rest totals
     I drawn=0;
     std::array<I,4> lod{};
-    double tickUs=0, collectUs=0;
+    I crowdHerds=0, crowdMembers=0, crowdAlarms=0;   // warm herds moving member by member, this tick
+    bool crowdGpu=false;                             // the last crowd step's answer came from the host's solver
+    double tickUs=0, collectUs=0, crowdUs=0;
 };
 
 namespace detail {
@@ -329,6 +335,10 @@ public:
         for (const auto& h:herds_) if (h.loaded && h.species==species) out.push_back({h.homeX,h.homeZ});
         return out;
     }
+    // Crowd step on another device: the host's solver gets every crowd member of the tick and returns
+    // the next states, which must equal crowd::step's (the GPU twin is bit-exact). false: CPU this tick.
+    using CrowdSolver=std::function<bool(const crowd::Batch&,std::vector<crowd::State>&)>;
+    void setCrowdSolver(CrowdSolver s) { solver_=std::move(s); }
     void command(const Command& c) { commands_.push_back(c); }
 
     void step() {
@@ -337,6 +347,7 @@ public:
         tierHerds();
         applyCommands();
         updateAgents();
+        crowdStep();
         ++tick_;
         stats_.tickUs=(clock()-t0)*1e6;
         count();
@@ -358,6 +369,7 @@ public:
             for (int k=0;k<4;++k) if (px>=v.lodPx[k]) { lod=k; break; }
             if (lod>3) return;
             in.lod=std::uint8_t(lod);
+            in.px=px;
             out.push_back(in);
             px_.push_back(px);
         };
@@ -477,6 +489,12 @@ private:
         std::vector<std::uint16_t> trust;  // per member trust toward the player, kept while loaded
         std::vector<int> agents;           // hot: agent index per member slot (-1: absent)
         float sparT=0;                     // hot: time to the next rut sparring bout
+        std::vector<crowd::State> roam;    // warm inside crowdM: member offsets from the path point (LivingCrowd.h)
+        std::vector<std::array<std::int32_t,2>> slotMm;   // formation slots in mm while roaming
+        std::vector<float> roamPhase;      // stride phase per roaming member
+        I alarmTick=-1;                    // crowd alarm: start tick, path flee velocity, end time
+        float alarmVx=0, alarmVz=0;
+        double alarmUntil=-1;
         bool gone(int m,double now,float regrow) const { return goneAt[m]>=0 && now-goneAt[m]<regrow; }
     };
     struct Region { int cx=0, cz=0; std::vector<int> herds; };
@@ -812,13 +830,22 @@ private:
         in.species=std::uint16_t(h.species);
         in.line=std::uint16_t(h.line);
         in.x=cx+ox; in.z=cz+oz;
-        in.y=placeY(h.species,in.x,in.z,h.altitude);
         in.yaw=yaw+.2f*std::sin(float(m)*1.7f);
         in.scale=w.scale;
         in.male=w.male; in.young=w.young;
         in.speed=f ? f->speed : pathSpeed(h,t);
         const float stride=std::max(float(sp_[h.species].lengthMm)*.0012f,.05f);
         in.phase=float(std::fmod(double(in.speed)*t/stride+float(m)*.37,1.0));
+        if (!h.roam.empty()) {
+            // Roaming member: its own offset and velocity on top of the path point's.
+            const auto& st=h.roam[std::size_t(m)];
+            in.x=cx+float(st.px)*.001f; in.z=cz+float(st.pz)*.001f;
+            const float vx=std::cos(yaw)*in.speed+float(st.vx)*.001f, vz=std::sin(yaw)*in.speed+float(st.vz)*.001f;
+            in.speed=std::hypot(vx,vz);
+            if (in.speed>.15f) in.yaw=std::atan2(vz,vx);
+            in.phase=h.roamPhase[std::size_t(m)];
+        }
+        in.y=placeY(h.species,in.x,in.z,h.altitude);
         in.act=Act::calm;
         return in;
     }
@@ -837,6 +864,11 @@ private:
             if (h.tier==Tier::warm) {
                 // Displacement from a past hot spell fades back onto the path (about 30 s).
                 h.offX*=.999f; h.offZ*=.999f;
+                if (h.alarmTick>=0) {
+                    // Crowd alarm: the path point flees, the members follow in a wave (LivingCrowd.h).
+                    if (t<h.alarmUntil) { h.offX+=h.alarmVx*kDt; h.offZ+=h.alarmVz*kDt; }
+                    else { h.alarmTick=-1; h.alarmVx=h.alarmVz=0; }
+                }
                 if (d<cfg_.hotM) up.push_back({d,i});
             } else if (d>cfg_.coolM) demote(i);
             else if (tick_%30==0) regrow(i);
@@ -884,6 +916,8 @@ private:
             g.trust=float(h.trust[m]);
             h.agents[m]=a;
         }
+        h.roam.clear(); h.slotMm.clear(); h.roamPhase.clear();
+        h.alarmTick=-1; h.alarmVx=h.alarmVz=0;
         ++stats_.promoted;
     }
 
@@ -943,6 +977,20 @@ private:
             if (g.act==Act::dead && h.goneAt[m]<0) h.goneAt[m]=float(time());
             g.live=false;
             freeAgents_.push_back(a);
+        }
+        // Inside the crowd radius the members keep where the agents left them.
+        if (cfg_.crowdM>0 && std::hypot(x-player_.x,z-player_.z)<cfg_.crowdM) {
+            startRoam(h);
+            float cx2,cz2; pathAt(h,time(),cx2,cz2);
+            for (int m=0;m<int(h.agents.size());++m) {
+                const int a=h.agents[m];
+                if (a<0) continue;
+                const auto& g=agents_[a];
+                auto& st=h.roam[std::size_t(m)];
+                st.px=std::int32_t(std::clamp(std::lround((g.x-cx2)*1000.f),-long(crowd::kMaxOffset),long(crowd::kMaxOffset)));
+                st.pz=std::int32_t(std::clamp(std::lround((g.z-cz2)*1000.f),-long(crowd::kMaxOffset),long(crowd::kMaxOffset)));
+                h.roamPhase[std::size_t(m)]=g.phase;
+            }
         }
         h.agents.clear();
         h.tier=Tier::warm;
@@ -1087,6 +1135,112 @@ private:
             if (o.act!=Act::flee) ++stats_.alarms;
             o.act=Act::flee; o.panic=fleeS; o.tx=tx; o.tz=tz;
         }
+        alarmNear(src.x,src.z,tx,tz);
+    }
+
+    // ------------------------------------------------ crowd: warm herds member by member
+    void startRoam(Herd& h) {
+        const std::size_t n=std::size_t(h.size);
+        h.roam.clear();
+        // Formation offsets as slotInstance places them (young ones beside their mothers).
+        float cx,cz; pathAt(h,time(),cx,cz);
+        std::vector<std::array<float,2>> off(n);
+        for (int m=0;m<h.size;++m) { const auto in=slotInstance(h,m); off[std::size_t(m)]={in.x-cx,in.z-cz}; }
+        h.roam.assign(n,{});
+        h.slotMm.resize(n);
+        h.roamPhase.resize(n);
+        for (int m=0;m<h.size;++m) {
+            const float ox=off[std::size_t(m)][0], oz=off[std::size_t(m)][1];
+            auto& sm=h.slotMm[std::size_t(m)];
+            sm[0]=std::int32_t(std::clamp(std::lround(ox*1000.f),-long(crowd::kMaxOffset),long(crowd::kMaxOffset)));
+            sm[1]=std::int32_t(std::clamp(std::lround(oz*1000.f),-long(crowd::kMaxOffset),long(crowd::kMaxOffset)));
+            h.roam[std::size_t(m)].px=sm[0]; h.roam[std::size_t(m)].pz=sm[1];
+            h.roamPhase[std::size_t(m)]=detail::unit(detail::mix(h.id+std::uint64_t(m)*7));
+        }
+    }
+
+    // A panic at (x, z) from a threat at (tx, tz) alarms the warm crowd herds around it.
+    void alarmNear(float x,float z,float tx,float tz) {
+        if (cfg_.crowdM<=0) return;
+        const double t=time();
+        for (auto& h:herds_) {
+            if (!h.loaded || h.tier!=Tier::warm || h.roam.empty() || h.alarmTick>=0) continue;
+            float cx,cz; pathAt(h,t,cx,cz);
+            if (std::hypot(cx-x,cz-z)>cfg_.alarmM) continue;
+            const auto& s=sp_[h.species];
+            float dx=cx-tx, dz=cz-tz;
+            const float dl=std::hypot(dx,dz);
+            if (dl<1e-3f) { dx=1; dz=0; } else { dx/=dl; dz/=dl; }
+            const float run=std::max(float(s.behave.sprintMmS)*.001f,.5f)*.8f;
+            h.alarmTick=tick_; h.alarmVx=dx*run; h.alarmVz=dz*run;
+            h.alarmUntil=t+std::max(float(s.reaction.fleeMs)*.001f,2.f);
+            ++stats_.crowdAlarms;
+        }
+    }
+
+    void crowdStep() {
+        const auto t0=clock();
+        stats_.crowdHerds=stats_.crowdMembers=0;
+        stats_.crowdGpu=false;
+        if (cfg_.crowdM<=0) return;
+        batch_.tick=std::uint32_t(tick_);
+        batch_.members.clear(); batch_.herds.clear(); batch_.state.clear();
+        rows_.clear();
+        const double t=time();
+        for (int i=0;i<int(herds_.size());++i) {
+            auto& h=herds_[i];
+            if (!h.loaded || h.tier!=Tier::warm) continue;
+            float cx,cz; pathAt(h,t,cx,cz);
+            const float d=std::hypot(cx-player_.x,cz-player_.z);
+            if (h.roam.empty()) { if (d>=cfg_.crowdM) continue; startRoam(h); }
+            else if (d>cfg_.crowdM*1.15f) { h.roam.clear(); h.slotMm.clear(); h.roamPhase.clear(); continue; }
+            const auto& s=sp_[h.species];
+            const auto& b=s.behave;
+            const float spacing=std::max(float(b.spacingMm)*.001f,float(s.lengthMm)*.0012f);
+            const float cruise=std::max(float(b.cruiseMmS)*.001f,.05f);
+            crowd::Herd ch;
+            ch.base=std::int32_t(batch_.members.size());
+            ch.count=std::int32_t(h.size);
+            ch.spacing=std::int32_t(std::lround(spacing*1000.f));
+            ch.cruise=std::int32_t(std::lround(std::min(cruise,30.f)*1000.f));
+            ch.sprint=std::int32_t(std::lround(std::min(std::max(float(b.sprintMmS)*.001f,cruise*1.5f),30.f)*1000.f));
+            ch.graze=std::int32_t(std::lround(std::min(spacing*.6f,8.f)*1000.f));
+            ch.seed=std::int32_t(std::uint32_t(h.id^(h.id>>32)));
+            ch.period=150+std::int32_t(h.id%150);
+            if (h.alarmTick>=0) {
+                ch.alarmX=std::int32_t(std::lround(h.alarmVx*1000.f)); ch.alarmZ=std::int32_t(std::lround(h.alarmVz*1000.f));
+                ch.alarmTick=std::int32_t(h.alarmTick);
+            }
+            batch_.herds.push_back(ch);
+            const std::int32_t row=std::int32_t(batch_.herds.size())-1;
+            for (int m=0;m<h.size;++m) {
+                const auto& sm=h.slotMm[std::size_t(m)];
+                batch_.members.push_back({sm[0],sm[1],row,m});
+                batch_.state.push_back(h.roam[std::size_t(m)]);
+            }
+            rows_.push_back(i);
+        }
+        if (rows_.empty()) { stats_.crowdUs=(clock()-t0)*1e6; return; }
+        bool gpu=solver_ && solver_(batch_,next_) && next_.size()==batch_.members.size();
+        if (!gpu) crowd::step(batch_,next_);
+        for (std::size_t r=0;r<rows_.size();++r) {
+            auto& h=herds_[std::size_t(rows_[r])];
+            const auto& ch=batch_.herds[r];
+            const auto& s=sp_[h.species];
+            const float stride=std::max(float(s.lengthMm)*.0012f,.05f);
+            const float yaw=pathHeading(h,t), spd=pathSpeed(h,t);
+            for (int m=0;m<h.size;++m) {
+                const auto& st=next_[std::size_t(ch.base+m)];
+                h.roam[std::size_t(m)]=st;
+                const float vx=std::cos(yaw)*spd+float(st.vx)*.001f, vz=std::sin(yaw)*spd+float(st.vz)*.001f;
+                auto& ph=h.roamPhase[std::size_t(m)];
+                ph=std::fmod(ph+std::hypot(vx,vz)*kDt/stride,1.f);
+            }
+        }
+        stats_.crowdHerds=I(rows_.size());
+        stats_.crowdMembers=I(batch_.members.size());
+        stats_.crowdGpu=gpu;
+        stats_.crowdUs=(clock()-t0)*1e6;
     }
 
     // ------------------------------------------------ hot agents
@@ -1564,6 +1718,10 @@ private:
     husbandry::Stock stock_;
     int riding_=-1;
     std::vector<husbandry::Harvest> harvest_;
+    CrowdSolver solver_;
+    crowd::Batch batch_;
+    std::vector<crowd::State> next_;
+    std::vector<int> rows_;   // crowd step: herd index per batch herd row
     Stats stats_;
 };
 

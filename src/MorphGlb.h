@@ -141,23 +141,40 @@ struct Writer {
 
 }  // namespace glbd
 
+// Engine-facing additions (docs/export.md). Left default, the bytes stay those of glb.py.
+//   names      node, bone, mesh, material and clip names (Blender, Unity, Unreal show them)
+//   skinned    false: a static mesh, no skin, joints or clips (plants)
+//   extras     glTF extras of the scene (metadata a game reads back)
+struct GlbAsset {
+    std::string name;                     // mesh and scene name; empty = no names at all
+    std::vector<std::string> boneNames;   // one per skin bone when name is set
+    std::string generator;                // asset.generator
+    bool skinned = true;
+    glbd::J extras;                       // empty object = none
+};
+
 // glb.export (+ animations). Surface must carry UVs (unwrap), skin must be bound
 // to the same vertex table. Clips address bones by skeleton index.
 inline std::string writeGlb(const Surface& surface, const Skin& skin, const Materials& pbr,
-                            const std::vector<AnimClip>& clips = {}) {
+                            const std::vector<AnimClip>& clips = {}, const GlbAsset& asset_ = {}) {
     using glbd::J;
     glbd::Writer w;
+    const bool named = !asset_.name.empty();
+    const bool skinned = asset_.skinned;
+    require(skinned || clips.empty(), "static mesh with clips");
+    require(!named || !skinned || asset_.boneNames.size() == skin.bones.size(), "bone names");
     const auto& bones = skin.bones;
-    require(bones.size() >= 1 && bones.size() <= 65536, "bone count");
+    require(!skinned || (bones.size() >= 1 && bones.size() <= 65536), "bone count");
     J::Arr nodes;
     {
         J n;
         n["mesh"] = 0;
-        n["skin"] = 0;
+        if (skinned) n["skin"] = 0;
+        if (named) n["name"] = asset_.name;
         nodes.push_back(n);
     }
     std::vector<double> matrices;
-    for (size_t i = 0; i < bones.size(); ++i) {
+    for (size_t i = 0; skinned && i < bones.size(); ++i) {
         int parent = bones[i].parent;
         require(i == 0 ? parent == -1 : parent >= 0 && parent < (int)i, "parent order");
         if (i) {
@@ -168,15 +185,16 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         J n;
         auto& t = bones[i].translation;
         n["translation"] = glbd::dbl({t[0], t[1], t[2]});
+        if (named) n["name"] = asset_.boneNames[i];
         nodes.push_back(n);
         auto& p = bones[i].pivot;
         double m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0], -p[1], -p[2], 1};
         matrices.insert(matrices.end(), m, m + 16);
     }
-    int bind = w.attribute(matrices, 16, "MAT4", 5126);
+    int bind = skinned ? w.attribute(matrices, 16, "MAT4", 5126) : -1;
     size_t count = surface.positions.size();
     require(count >= 3 && surface.normals.size() == count && surface.colors.size() == count &&
-                skin.joints.size() == count && skin.weights.size() == count && surface.uvs.size() == count,
+                (!skinned || (skin.joints.size() == count && skin.weights.size() == count)) && surface.uvs.size() == count,
             "attribute lengths");
     std::vector<double> pos, nor, col, jnt, wei, uv, tan;
     for (size_t i = 0; i < count; ++i) {
@@ -185,6 +203,7 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         for (int k = 0; k < 4; ++k) {
             require(surface.colors[i][k] >= 0 && surface.colors[i][k] <= 1, "opaque color");
             col.push_back(surface.colors[i][k]);
+            if (!skinned) continue;
             require(skin.joints[i][k] >= 0 && skin.joints[i][k] < (int)bones.size(), "joint index");
             jnt.push_back(skin.joints[i][k]);
             wei.push_back(skin.weights[i][k]);
@@ -198,8 +217,10 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
     attrs["POSITION"] = w.attribute(pos, 3, "VEC3", 5126, 34962, true);
     attrs["NORMAL"] = w.attribute(nor, 3, "VEC3", 5126, 34962);
     attrs["COLOR_0"] = w.attribute(col, 4, "VEC4", 5126, 34962);
-    attrs["JOINTS_0"] = w.attribute(jnt, 4, "VEC4", 5123, 34962);
-    attrs["WEIGHTS_0"] = w.attribute(wei, 4, "VEC4", 5126, 34962);
+    if (skinned) {
+        attrs["JOINTS_0"] = w.attribute(jnt, 4, "VEC4", 5123, 34962);
+        attrs["WEIGHTS_0"] = w.attribute(wei, 4, "VEC4", 5126, 34962);
+    }
     attrs["TEXCOORD_0"] = w.attribute(uv, 2, "VEC2", 5126, 34962);
     bool tangents = !surface.tangents.empty();
     if (tangents) attrs["TANGENT"] = w.attribute(tan, 4, "VEC4", 5126, 34962);
@@ -259,6 +280,7 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         p["baseColorTexture"] = texture("srgb", m.maps.baseColor);
         p["metallicRoughnessTexture"] = texture("mr", m.maps.metallicRoughness);
         J mat;
+        if (named) mat["name"] = asset_.name + "_" + m.token;
         mat["pbrMetallicRoughness"] = p;
         mat["alphaMode"] = "OPAQUE";
         if (tangents) mat["normalTexture"] = texture("normal", m.maps.normal);
@@ -307,23 +329,30 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
     J doc;
     J asset;
     asset["version"] = "2.0";
+    if (!asset_.generator.empty()) asset["generator"] = asset_.generator;
     doc["asset"] = asset;
     doc["scene"] = 0;
     J scene;
-    scene["nodes"] = J(J::Arr{J(0), J(1)});
+    scene["nodes"] = skinned ? J(J::Arr{J(0), J(1)}) : J(J::Arr{J(0)});
+    if (named) scene["name"] = asset_.name;
+    if (!std::get<J::Obj>(asset_.extras.v).empty()) scene["extras"] = asset_.extras;
     doc["scenes"] = J(J::Arr{scene});
     doc["nodes"] = J(nodes);
-    J skinJ;
-    skinJ["skeleton"] = 1;
-    J::Arr joints;
-    for (size_t i = 1; i <= bones.size(); ++i) joints.emplace_back((long long)i);
-    skinJ["joints"] = J(joints);
-    skinJ["inverseBindMatrices"] = bind;
-    doc["skins"] = J(J::Arr{skinJ});
+    if (skinned) {
+        J skinJ;
+        skinJ["skeleton"] = 1;
+        J::Arr joints;
+        for (size_t i = 1; i <= bones.size(); ++i) joints.emplace_back((long long)i);
+        skinJ["joints"] = J(joints);
+        skinJ["inverseBindMatrices"] = bind;
+        if (named) skinJ["name"] = asset_.name + "_skeleton";
+        doc["skins"] = J(J::Arr{skinJ});
+    }
     doc["materials"] = J(materials);
     doc["images"] = J(images);
     doc["textures"] = J(textures);
     J mesh;
+    if (named) mesh["name"] = asset_.name;
     mesh["primitives"] = J(primitives);
     doc["meshes"] = J(J::Arr{mesh});
     if (!animations.empty()) doc["animations"] = J(animations);
