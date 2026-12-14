@@ -66,7 +66,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Social.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 set(staged_files ${files})
@@ -149,6 +149,11 @@ foreach(mode IN ITEMS 0 1)
   add_executable(mount${mode} tests/Mount.cpp)
   target_link_libraries(mount${mode} PRIVATE genesis_package${mode})
   add_test(NAME mount_${mode} COMMAND mount${mode} "${CMAKE_BINARY_DIR}/mount-${mode}.txt")
+  # Social life of the living world (src/Social.h): mating, care, hierarchy, territories, the rut.
+  add_executable(social${mode} tests/Social.cpp)
+  target_include_directories(social${mode} PRIVATE examples/scene)
+  target_link_libraries(social${mode} PRIVATE genesis_package${mode})
+  add_test(NAME social_${mode} COMMAND social${mode} "${CMAKE_BINARY_DIR}/social-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
   # Minds late in evolution (src/Sapience.h), method `sapience`.
   add_executable(sapience${mode} tests/Sapience.cpp)
@@ -210,6 +215,9 @@ set_tests_properties(husbandry_parity PROPERTIES DEPENDS "husbandry_0;husbandry_
 add_test(NAME mount_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/mount-0.txt" "${CMAKE_BINARY_DIR}/mount-1.txt")
 set_tests_properties(mount_parity PROPERTIES DEPENDS "mount_0;mount_1")
+add_test(NAME social_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/social-0.txt" "${CMAKE_BINARY_DIR}/social-1.txt")
+set_tests_properties(social_parity PROPERTIES DEPENDS "social_0;social_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.
