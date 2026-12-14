@@ -129,3 +129,15 @@ endforeach()
 add_test(NAME q1_negative COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
          "${Python3_EXECUTABLE}" -B tests/check.py)
 set_tests_properties(q1_negative PROPERTIES WORKING_DIRECTORY "${morph_root}")
+
+# E1 admission and negative controls, separate from reference qualification.
+foreach(file IN ITEMS smoke.py audit.py schedule.py)
+  configure_file("${CMAKE_SOURCE_DIR}/research/ms10q-events-package/${file}"
+                 "${morph_root}/tests/${file}" COPYONLY)
+endforeach()
+foreach(mode IN ITEMS 0 1)
+  add_test(NAME q1_events_${mode} COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+           "MORPH_NATIVE=$<TARGET_FILE_DIR:morphospace_${mode}>"
+           "${Python3_EXECUTABLE}" -B tests/smoke.py ${mode})
+  set_tests_properties(q1_events_${mode} PROPERTIES WORKING_DIRECTORY "${morph_root}")
+endforeach()

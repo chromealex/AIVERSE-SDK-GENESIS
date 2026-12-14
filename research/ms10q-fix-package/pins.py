@@ -60,7 +60,8 @@ def main():
     require(Path("morphospace/transitions.py").read_bytes().startswith(git("show",BASE+":morphospace/transitions.py")),"V1")
     q=git("show",BASE+":morphospace/q1.py").replace(b"    preflight(body)",b"    return export_active(v,seed,body)\n\n\ndef export_active(v,seed,body):\n    preflight(body)")
     require(q==Path("morphospace/q1.py").read_bytes(),"Q1 chain drift")
-    require(set(changes)<=set(FILES)|set(owners)|{"morphospace/q1.py","morphospace/event_snapshot.py"},"unapproved drift")
+    require(Path("CMakeLists.txt").read_bytes().startswith(git("show",BASE+":CMakeLists.txt")),"CTest base")
+    require(set(changes)<=set(FILES)|set(owners)|{"CMakeLists.txt","morphospace/q1.py","morphospace/event_snapshot.py"},"unapproved drift")
     print("base and two pinned owner modules verified")
 
 
