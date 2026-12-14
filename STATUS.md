@@ -26,7 +26,12 @@
 
 Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
 `aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
+`genesis_populate` — заселить карту по описанию, `genesis_form_mesh` — черновой 3D-меш плана,
 [docs/studio.md](docs/studio.md)) и навык [skills/genesis-world](skills/genesis-world/SKILL.md).
+Тот же пакет даёт дизайнеру окно **«Планета»** (`studio/panel/`): ползунки планеты, на каждый шаг
+пересчёт планов животных и растений с подсветкой изменений, 3D-черновик выбранного животного
+(фоновый мешер, кэш по вектору плана) и кнопка «Заселить карту». Проверено headless
+(`tests/studio_panel.mjs`: Chromium + настоящий модуль), в живой Studio — нет.
 
 **Живая демо-сцена** `examples/scene/` ([docs/scene.md](docs/scene.md)): пресет планеты →
 `world` → `ecosystem` → террейн, море, растения из планов планеты, стадо с генами особей, походкой `gait`, хищниками,
@@ -77,7 +82,9 @@ CTest по умолчанию: 35/35 (плюс `morph_parity`, `morph_export`) �
   [docs/scene.md](docs/scene.md). Печь GLB `world.py` по-прежнему рисует оленя. Навык предложен в каталог движка как
   `aiverse-genesis-world` ([AIVERSE PR #578](https://github.com/chromealex/AIVERSE/pull/578)).
   Studio-плагин загружен настоящим `aiversemcp` (Linux, Dev mode): `tools/list` и
-  `tools/call` работают; не проверены dylib в живой Studio на macOS и ход модели агента.
+  `tools/call` работают; не проверены dylib в живой Studio на macOS, окно «Планета» в Studio
+  (только headless) и ход модели агента. Плотности `genesis_populate` — эвристика (правило
+  Дамута, покрытие ярусов), не симуляция.
   Оценка времени `budgetMs` откалибрована на одной облачной машине.
 - Лицензия кода SDK не выбрана. 30 исходных моделей — CC0.
 
