@@ -10,11 +10,15 @@
 #include "Evolution.h"
 #include "PlantPlan.h"
 #include "Biome.h"
+#include "Symbiosis.h"
+#include "Depths.h"
+#include "Microfauna.h"
 #include "Sapience.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
 #include <cmath>
+#include <map>
 #include <set>
 #include <stdexcept>
 
@@ -551,6 +555,10 @@ Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
+// The planet of a biome-level request. Keys in `own` are the method's own flags
+// (0 or 1) and are taken out before the planet is read.
+struct AtlasArgs { biome::Atlas atlas; std::string preset; std::map<std::string,std::int64_t> flags; };
+AtlasArgs atlasArgs(const std::string& args,const std::map<std::string,std::pair<std::int64_t,std::int64_t>>& own) {
 // Minds of one planet (Sapience.h): the evolved species most able to think,
 // whether it awakened, its body and its culture. Keys `minds` and `threshold`
 // on top of the `bodyplan` request.
@@ -599,13 +607,18 @@ std::string biomesReply(const std::string& args) {
     Value obj;
     if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
         throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
-    bool full=false;
+    AtlasArgs out;
     auto rest=Value::object();
     for (const auto& [key,v] : obj.obj) {
-        if (key=="plans") {
-            if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
-            full=v.s=="1";
-        } else rest.set(key,v);
+        const auto f=own.find(key);
+        if (f==own.end()) { rest.set(key,v); continue; }
+        std::int64_t x=0;
+        const auto [ptr,ec]=std::from_chars(v.s.data(),v.s.data()+v.s.size(),x);
+        if (v.type!=Value::Type::Number || ec!=std::errc{} || ptr!=v.s.data()+v.s.size() ||
+            x<f->second.first || x>f->second.second)
+            throw std::invalid_argument("Expected "+key+" from "+std::to_string(f->second.first)+" to "+
+                                        std::to_string(f->second.second));
+        out.flags[key]=x;
     }
     const auto r=read(plugins::json::dump(rest),true,true,true);
     if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
@@ -615,8 +628,42 @@ std::string biomesReply(const std::string& args) {
     p.dayHours=r.planet.dayHours;
     p.orbitMilliAU=r.planet.orbitMilliAU;
     p.eccentricityPermille=r.planet.eccentricityPermille;
-    const auto atlas=biome::atlas(p);
-    return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+r.preset+"\","+biome::json(atlas,full).substr(1);
+    out.atlas=biome::atlas(p);
+    out.preset=r.preset;
+    return out;
+}
+
+// Biomes of one planet: climate cells, biome kinds, their life, food webs and links.
+std::string biomesReply(const std::string& args) {
+    const auto a=atlasArgs(args,{{"plans",{0,1}}});
+    const bool full=a.flags.count("plans") && a.flags.at("plans")==1;
+    return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+a.preset+"\","+biome::json(a.atlas,full).substr(1);
+}
+
+// Pollination, mutualisms and parasites of every biome (src/Symbiosis.h).
+std::string symbiosisReply(const std::string& args) {
+    const auto a=atlasArgs(args,{});
+    return "{\"schema\":1,\"experiment\":\"symbiosis\",\"preset\":\""+a.preset+"\","+
+           symbiosis::json(a.atlas,symbiosis::relations(a.atlas)).substr(1);
+}
+
+// The sea of every marine biome by depth: zones, plankton, reefs, vents (src/Depths.h).
+std::string depthsReply(const std::string& args) {
+    const auto a=atlasArgs(args,{{"plans",{0,1}}});
+    const bool full=a.flags.count("plans") && a.flags.at("plans")==1;
+    return "{\"schema\":1,\"experiment\":\"depths\",\"preset\":\""+a.preset+"\","+
+           depths::json(a.atlas,depths::columns(a.atlas),full).substr(1);
+}
+
+// Background small life of every biome: swarms for particles (src/Microfauna.h).
+// With `month` (0..11) and `hourTenths` (local clock) the reply says what is about then.
+std::string microfaunaReply(const std::string& args) {
+    const auto a=atlasArgs(args,{{"month",{0,11}},{"hourTenths",{0,100000}}});
+    if (a.flags.count("hourTenths") && !a.flags.count("month")) throw std::invalid_argument("hourTenths needs month");
+    const int month=a.flags.count("month") ? int(a.flags.at("month")) : -1;
+    const std::int64_t hour=a.flags.count("hourTenths") ? a.flags.at("hourTenths") : a.atlas.planet.dayHours*5;
+    return "{\"schema\":1,\"experiment\":\"microfauna\",\"preset\":\""+a.preset+"\","+
+           micro::json(a.atlas,micro::fields(a.atlas),month,hour).substr(1);
 }
 
 Value worldReply(Request r,const design::Brief& b) {
@@ -847,6 +894,9 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 return reply.ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
             }
             if (method=="biomes") return reply.ok(biomesReply(args));
+            if (method=="symbiosis") return reply.ok(symbiosisReply(args));
+            if (method=="depths") return reply.ok(depthsReply(args));
+            if (method=="microfauna") return reply.ok(microfaunaReply(args));
             if (method=="sapience") return reply.ok(plugins::json::dump(sapienceReply(args)));
             if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {

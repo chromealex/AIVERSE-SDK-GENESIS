@@ -66,7 +66,9 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h Sapience.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
+# Biome ties, sea depths and microfauna (ROADMAP 2d).
+list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -108,10 +110,22 @@ foreach(mode IN ITEMS 0 1)
   add_executable(biomes${mode} tests/Biome.cpp)
   target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
   add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
+  # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
+  add_executable(symbiosis${mode} tests/Symbiosis.cpp)
+  target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
+  add_test(NAME symbiosis_${mode} COMMAND symbiosis${mode} "${CMAKE_BINARY_DIR}/symbiosis-${mode}.txt")
   # Plant life (src/PlantLife.h): wind sway, growth and seasons of the plant plans.
   add_executable(plantlife${mode} tests/PlantLife.cpp)
   target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
   add_test(NAME plantlife_${mode} COMMAND plantlife${mode} "${CMAKE_BINARY_DIR}/plantlife-${mode}.txt")
+  # The sea of every marine biome by depth (src/Depths.h), method `depths`.
+  add_executable(depths${mode} tests/Depths.cpp)
+  target_link_libraries(depths${mode} PRIVATE genesis_package${mode})
+  add_test(NAME depths_${mode} COMMAND depths${mode} "${CMAKE_BINARY_DIR}/depths-${mode}.txt")
+  # Background swarms and their particles (src/Microfauna.h), method `microfauna`.
+  add_executable(microfauna${mode} tests/Microfauna.cpp)
+  target_link_libraries(microfauna${mode} PRIVATE genesis_package${mode})
+  add_test(NAME microfauna_${mode} COMMAND microfauna${mode} "${CMAKE_BINARY_DIR}/microfauna-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -151,6 +165,15 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
+add_test(NAME symbiosis_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/symbiosis-0.txt" "${CMAKE_BINARY_DIR}/symbiosis-1.txt")
+set_tests_properties(symbiosis_parity PROPERTIES DEPENDS "symbiosis_0;symbiosis_1")
+add_test(NAME depths_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/depths-0.txt" "${CMAKE_BINARY_DIR}/depths-1.txt")
+set_tests_properties(depths_parity PROPERTIES DEPENDS "depths_0;depths_1")
+add_test(NAME microfauna_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/microfauna-0.txt" "${CMAKE_BINARY_DIR}/microfauna-1.txt")
+set_tests_properties(microfauna_parity PROPERTIES DEPENDS "microfauna_0;microfauna_1")
 # Minds are integer models too: the same replies in both numeric modes.
 add_test(NAME sapience_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/sapience-0.txt" "${CMAKE_BINARY_DIR}/sapience-1.txt")
