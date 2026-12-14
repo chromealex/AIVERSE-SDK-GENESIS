@@ -1,5 +1,9 @@
 # GENESIS SDK · передача работы
 
+## R4.1 · C17
+
+Compare frozen adaptive contact proof with R4 in a separate package on six original probes and 109 links. See research/ms10q-r41-c17/PROTOCOL.md. H1 closed.
+
 ## R4 · C17
 
 Isolate adaptive SDF after C23 freeze. At each stage including partial work commit a separate HANDOFF.md with code SHA, checks, failures and next step. Audit all outgoing history then push only the integration branch and verify origin SHA. Unsafe history blocks transfer. See research/ms10q-r4-c17/PROTOCOL.md. H1 closed.
