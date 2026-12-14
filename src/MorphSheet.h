@@ -1,4 +1,5 @@
 #pragma once
+#include <set>
 // Thin organs (wing membranes, leaves, fins, flat tails) as anisotropic swept
 // sheets. A sheet part is meshed parametrically wherever it is clear of every
 // other part ("free span"); wherever it touches another part (its root on the
@@ -65,8 +66,15 @@ inline DihedralStats dihedral(const Mesh& m) {
     return st;
 }
 
+// A sheet cut whose plane does not separate the stub (thrown by SheetMesher::cut;
+// meshSheets then contours that part with the body instead).
+struct SheetLeak {
+    int part;
+};
+
 class SheetMesher {
 public:
+    std::set<int> skip;  // parts contoured with the body (a cut leaked)
     SheetMesher(const Body& body, PartMeshOptions mesh = {}, SheetOptions opt = {}) : full(body), meshOpt(mesh), opt(opt) {
         require(opt.ring >= 8 && opt.ring % 4 == 0, "sheet ring must be a multiple of 4");
     }
@@ -84,14 +92,16 @@ public:
         std::vector<char> keep(full.segments.size(), 1);
         trim.assign(full.segments.size(), Vec2{0, 1});
         for (int p = 0; p < (int)plan.parts.size(); ++p) {
-            if (!isSheet(plan.parts[p], opt.aspect) || bySeg[p].empty()) continue;
+            if (!isSheet(plan.parts[p], opt.aspect) || bySeg[p].empty() || skip.count(p)) continue;
             ++report.sheets;
             planSpans(p, bySeg[p], keep);
         }
         if (planOnly) return {};
         Body stub(full, keep, trim);
         Mesher dc(stub, meshOpt.mesh);
+        morphTime("sheet: stub body");
         Mesh mesh = dc.run();
+        morphTime("sheet: contoured");
         auto dcTopo = checkTopology(mesh);
         if (!dcTopo.ok()) report.notes.push_back("contoured body not a closed manifold (" + dcTopo.text() + "), remesh skipped");
         if (meshOpt.remeshStages && dcTopo.ok()) {
@@ -99,6 +109,7 @@ public:
             rm.stages = meshOpt.remeshStages;
             mesh = rm.run();
         }
+        morphTime("sheet: remeshed");
         report.dcFaces = (int)mesh.faces.size();
         if (verbose) std::fprintf(stderr, "  dc %zu faces, %s\n", mesh.faces.size(), checkTopology(mesh).text().c_str());
         if (!dcTopo.ok()) {
@@ -123,7 +134,9 @@ public:
             if (span.end) cut(*span.end);
         }
         compactFaces();
+        morphTime("sheet: cut");
         for (auto& span : spans) sweep(span);
+        morphTime("sheet: swept");
         kinds.resize(faces.size(), 0);
         Mesh out;
         out.positions = std::move(pos);
@@ -259,8 +272,8 @@ private:
             const auto& sa = full.segments[segs[ja]];
             double fa = (ia % 4)*.25, minorA = std::min(sa.r0[0] + (sa.r1[0] - sa.r0[0])*fa, sa.r0[1] + (sa.r1[1] - sa.r0[1])*fa);
             double ea = std::min(1., fa + 1.5*minorA/sa.length);
-            trim[segs[ja]][1] = ea;
             span.start = Cut{p, sectionAt(sa, fa), true, (ea - fa)*sa.length + minorA*1.1, {}};
+            trim[segs[ja]][1] = ea;
             int last = tip ? n - 1 : jb;
             for (int j = ja + 1; j <= last; ++j)
                 span.rings.push_back(jointAt(full.segments[segs[j-1]], full.segments[segs[j]]));
@@ -416,7 +429,7 @@ private:
         if (verbose || !sealed)
             std::fprintf(stderr, "  cut %s: removed %zu kept %zu split %zu\n", full.plan.parts[c.part].id.c_str(), removed,
                          faces.size(), split.size());
-        require(sealed, "sheet cut: the plane does not separate the stub");
+        if (!sealed) throw SheetLeak{c.part};
         // Boundary half-edges on the plane.
         std::unordered_map<std::uint64_t, int> directed;
         for (const auto& t : faces)
@@ -597,14 +610,26 @@ private:
 // PartMesh contract (MorphLabel.h) with thin organs swept instead of contoured.
 inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOptions& opt = {},
                            const SheetOptions& sheet = {}, SheetReport* report = nullptr) {
-    SheetMesher sm(body, opt, sheet);
-    Mesh mesh = sm.run();
-    if (report) *report = sm.report, report->kinds = sm.kinds;
-    PartMesh s;
-    s.positions = std::move(mesh.positions);
-    s.faces = std::move(mesh.faces);
-    labelSurface(plan, body, s);
-    return s;
+    std::set<int> skip;
+    for (;;) {
+        SheetMesher sm(body, opt, sheet);
+        sm.skip = skip;
+        Mesh mesh;
+        try {
+            mesh = sm.run();
+        } catch (const SheetLeak& leak) {
+            require(skip.insert(leak.part).second, "sheet cut: the plane does not separate the stub");
+            morphTime("sheet: cut leaked, contouring the part with the body", leak.part);
+            continue;
+        }
+        if (report) *report = sm.report, report->kinds = sm.kinds;
+        if (report && !skip.empty()) report->notes.push_back(std::to_string(skip.size()) + " sheet(s) contoured with the body");
+        PartMesh s;
+        s.positions = std::move(mesh.positions);
+        s.faces = std::move(mesh.faces);
+        labelSurface(plan, body, s);
+        morphTime("labelled");
+        return s;
+    }
 }
-
 } // namespace aiverse::genesis::morph

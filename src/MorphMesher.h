@@ -3,7 +3,10 @@
 // quads on minimal edges, crack-free across levels, then smoothed on the
 // implicit surface.
 #include "MorphSdf.h"
+#include <climits>
 #include <map>
+#include <unordered_set>
+#include <string>
 
 namespace aiverse::genesis::morph {
 
@@ -27,13 +30,17 @@ public:
         setup();
         for (int round = 0;; ++round) {
             nodes.clear();
-            corners.clear();
             mesh = Mesh{};
             build();
+            morphTime("  dc build nodes", (long)nodes.size());
+            if (std::getenv("MORPH_LEAVES")) leafStats();
             balance();
+            morphTime("  dc balance nodes", (long)nodes.size());
             contour();
+            morphTime("  dc contour", (long)mesh.faces.size());
             std::vector<int> bad;
             auto report = checkMesh(bad);
+            morphTime("dc round faces", (long)mesh.faces.size());
             if (std::getenv("MORPH_CHECK")) std::fprintf(stderr, "  dc round %d faces %zu defects %d\n", round, mesh.faces.size(), (int)report);
             if (std::getenv("MORPH_CHECK") && round == 4) {
                 std::map<std::pair<int,int>, int> where;
@@ -82,6 +89,90 @@ private:
     Mesh mesh;
     std::unordered_map<std::uint64_t, double> corners;
 
+    // Caches kept across refinement rounds (values depend only on the cell):
+    // node probes and leaf vertices by doubled centre, corner distances by corner.
+    struct NodeProbe {
+        double d, feature;
+        int owner;
+        bool touches;
+    };
+    std::unordered_map<std::uint64_t, NodeProbe> nodeProbes;
+    std::unordered_map<std::uint64_t, Vec3> leafPoints;
+    static std::uint64_t centerKey(const Node& c) { return key(2L*c.x + c.size, 2L*c.y + c.size, 2L*c.z + c.size); }
+    NodeProbe evalNode(const Node& c) const {
+        double half = c.size*unit*.5;
+        Vec3 center = point(c.x + c.size*.5, c.y + c.size*.5, c.z + c.size*.5);
+        double diag = half*std::sqrt(3.);
+        auto p = body.probe(center, diag);
+        bool big = diag >= body.margin;
+        return {p.d, p.feature, p.owner, big && body.touches(center, diag)};
+    }
+    // Evaluate the uncached nodes in parallel.
+    void prefetchNodes(const std::vector<Node>& list) {
+        std::vector<Node> todo;
+        for (const auto& c : list)
+            if (!nodeProbes.count(centerKey(c))) todo.push_back(c);
+        std::vector<NodeProbe> out(todo.size());
+        parallelFor(todo.size(), [&](size_t i) { out[i] = evalNode(todo[i]); });
+        for (size_t i = 0; i < todo.size(); ++i) nodeProbes.emplace(centerKey(todo[i]), out[i]);
+    }
+    const NodeProbe& nodeProbe(const Node& c) {
+        auto k = centerKey(c);
+        auto it = nodeProbes.find(k);
+        if (it != nodeProbes.end()) return it->second;
+        return nodeProbes.emplace(k, evalNode(c)).first->second;
+    }
+    // Whether a node is subdivided (build rule), given its probe.
+    // Every tree node a forced box overlaps and must split (size above the box limit),
+    // by doubled centre: same rule as testing each box, without the scan.
+    std::unordered_set<std::uint64_t> forcedNodes;
+    size_t forcedIndexed = 0;
+    void indexForced() {
+        auto floorDiv = [](long a, long b) { return a >= 0 ? a/b : -((-a + b - 1)/b); };
+        for (; forcedIndexed < forced.size(); ++forcedIndexed) {
+            const Box& b = forced[forcedIndexed];
+            for (long S = span; S > b.limit && S >= 1; S /= 2) {
+                long n = span/S;
+                long lo[3] = {floorDiv(b.x, S), floorDiv(b.y, S), floorDiv(b.z, S)};
+                long hi[3] = {floorDiv(b.x + b.size - 1, S), floorDiv(b.y + b.size - 1, S), floorDiv(b.z + b.size - 1, S)};
+                for (int k = 0; k < 3; ++k) lo[k] = std::max(lo[k], 0L), hi[k] = std::min(hi[k], n - 1);
+                for (long i = lo[0]; i <= hi[0]; ++i)
+                    for (long j = lo[1]; j <= hi[1]; ++j)
+                        for (long k = lo[2]; k <= hi[2]; ++k)
+                            forcedNodes.insert(key(2*i*S + S, 2*j*S + S, 2*k*S + S));
+            }
+        }
+    }
+    bool forcedAt(const Node& c) const {
+        return !forcedNodes.empty() && forcedNodes.count(centerKey(c));
+    }
+    // 0 = pruned, 1 = leaf, 2 = split.
+    int decide(const Node& c, const NodeProbe& p) const {
+        double diag = c.size*unit*.5*std::sqrt(3.);
+        bool big = diag >= body.margin;
+        if (big ? !p.touches : std::fabs(p.d) > 1.5*diag) return 0;
+        if (c.size > 1 && (forcedAt(c) || c.size*unit > opt.resolution*p.feature || (big && p.owner < 0))) return 2;
+        return 1;
+    }
+    void corners8(const Node& c, std::vector<std::uint64_t>& keys) const {
+        for (int i = 0; i < 8; ++i)
+            keys.push_back(key(c.x + (i & 1)*c.size, c.y + ((i >> 1) & 1)*c.size, c.z + ((i >> 2) & 1)*c.size));
+    }
+    void prefetchCorners(std::vector<std::uint64_t> keys) {
+        std::sort(keys.begin(), keys.end());
+        keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+        std::vector<std::uint64_t> todo;
+        for (auto k : keys)
+            if (!corners.count(k)) todo.push_back(k);
+        std::vector<double> out(todo.size());
+        parallelFor(todo.size(), [&](size_t i) {
+            auto k = todo[i];
+            long x = (long)(k >> 42), y = (long)((k >> 21) & 0x1fffff), z = (long)(k & 0x1fffff);
+            double d = body(point(x, y, z));
+            out[i] = d == 0 ? 1e-300 : d;
+        });
+        for (size_t i = 0; i < todo.size(); ++i) corners.emplace(todo[i], out[i]);
+    }
     static std::uint64_t key(long x, long y, long z) {
         return ((std::uint64_t)x << 42) | ((std::uint64_t)y << 21) | (std::uint64_t)z;
     }
@@ -116,27 +207,33 @@ private:
     }
 
     void build() {
+        indexForced();
+        // Probes level by level in parallel, then the serial walk below (same node order).
+        {
+            std::vector<Node> level{{0, 0, 0, span}};
+            while (!level.empty()) {
+                prefetchNodes(level);
+                std::vector<Node> next;
+                for (const auto& c : level)
+                    if (decide(c, nodeProbes.at(centerKey(c))) == 2) {
+                        int s = c.size/2;
+                        for (int i = 0; i < 8; ++i)
+                            next.push_back({c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s});
+                    }
+                level.swap(next);
+            }
+        }
+        morphTime("  dc probes", (long)nodeProbes.size());
         nodes.push_back({0, 0, 0, span});
         std::vector<int> todo{0};
         while (!todo.empty()) {
             int n = todo.back();
             todo.pop_back();
             Node c = nodes[n];
-            double half = c.size*unit*.5;
-            Vec3 center = point(c.x + c.size*.5, c.y + c.size*.5, c.z + c.size*.5);
-            double diag = half*std::sqrt(3.);
-            auto p = body.probe(center, diag);
-            // Probes see segments only within one grid cell: prune a larger cell by bounds.
-            bool big = diag >= body.margin;
-            if (big ? !body.touches(center, diag) : std::fabs(p.d) > 1.5*diag) continue;
-            bool force = false;
-            for (const auto& b : forced)
-                if (c.size > b.limit && c.x < b.x + b.size && c.x + c.size > b.x && c.y < b.y + b.size &&
-                    c.y + c.size > b.y && c.z < b.z + b.size && c.z + c.size > b.z) {
-                    force = true;
-                    break;
-                }
-            if (c.size > 1 && (force || c.size*unit > opt.resolution*p.feature || (big && p.owner < 0))) {
+            // Probes see segments only within one grid cell: a larger cell is pruned by bounds.
+            int what = decide(c, nodeProbe(c));
+            if (what == 0) continue;
+            if (what == 2) {
                 int first = (int)nodes.size();
                 nodes[n].child = first;
                 int s = c.size/2;
@@ -149,6 +246,21 @@ private:
         }
     }
 
+    void leafStats() {
+        std::map<std::string, long> hist;
+        for (auto& c : nodes) {
+            if (c.child >= 0 || !c.surface) continue;
+            Vec3 center = point(c.x + c.size*.5, c.y + c.size*.5, c.z + c.size*.5);
+            auto p = body.probe(center, c.size*unit*.5*std::sqrt(3.));
+            std::string src = p.why == -2 ? "blend" : p.why < 0 ? "-" : "part " + std::to_string(body.segments[p.why].part) +
+                (body.segments[p.why].cap0 > 0 || body.segments[p.why].cap1 > 0 ? " end" : "");
+            hist["size " + std::to_string(c.size) + " " + src]++;
+        }
+        std::vector<std::pair<long, std::string>> v;
+        for (auto& [k, n] : hist) v.push_back({n, k});
+        std::sort(v.rbegin(), v.rend());
+        for (size_t i = 0; i < v.size() && i < 25; ++i) std::fprintf(stderr, "    leaves %8ld %s\n", v[i].first, v[i].second.c_str());
+    }
     void split(int n) {
         Node c = nodes[n];
         int first = (int)nodes.size();
@@ -157,32 +269,46 @@ private:
         int s = c.size/2;
         for (int i = 0; i < 8; ++i) {
             Node k{c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s};
-            Vec3 center = point(k.x + s*.5, k.y + s*.5, k.z + s*.5);
             double diag = s*unit*.5*std::sqrt(3.);
-            k.surface = std::fabs(body.probe(center, diag).d) <= 1.5*diag;
+            k.surface = std::fabs(nodeProbe(k).d) <= 1.5*diag;
             nodes.push_back(k);
         }
     }
     // 2:1 balance: a leaf next to a surface leaf is at most twice its size.
     void balance() {
         for (int pass = 0; pass < 12; ++pass) {
+            std::vector<std::vector<int>> found((nodes.size() + 4095)/4096);
+            parallelFor(found.size(), [&](size_t chunk) {
+                int end = (int)std::min(nodes.size(), (chunk + 1)*4096);
+                for (int n = (int)chunk*4096; n < end; ++n) {
+                    const Node& c = nodes[n];
+                    if (c.child >= 0 || !c.surface) continue;
+                    long s = c.size;
+                    for (int dx = -1; dx <= 1; ++dx)
+                        for (int dy = -1; dy <= 1; ++dy)
+                            for (int dz = -1; dz <= 1; ++dz) {
+                                if (!dx && !dy && !dz) continue;
+                                long x2 = 2L*c.x + s + dx*(s + 1), y2 = 2L*c.y + s + dy*(s + 1), z2 = 2L*c.z + s + dz*(s + 1);
+                                int o = locate(x2, y2, z2);
+                                if (o >= 0 && nodes[o].size > 2*c.size) found[chunk].push_back(o);
+                            }
+                }
+            }, 1);
             std::vector<int> grow;
-            for (int n = 0; n < (int)nodes.size(); ++n) {
-                const Node& c = nodes[n];
-                if (c.child >= 0 || !c.surface) continue;
-                long s = c.size;
-                for (int dx = -1; dx <= 1; ++dx)
-                    for (int dy = -1; dy <= 1; ++dy)
-                        for (int dz = -1; dz <= 1; ++dz) {
-                            if (!dx && !dy && !dz) continue;
-                            long x2 = 2L*c.x + s + dx*(s + 1), y2 = 2L*c.y + s + dy*(s + 1), z2 = 2L*c.z + s + dz*(s + 1);
-                            int o = locate(x2, y2, z2);
-                            if (o >= 0 && nodes[o].size > 2*c.size) grow.push_back(o);
-                        }
-            }
+            for (auto& f : found) grow.insert(grow.end(), f.begin(), f.end());
             if (grow.empty()) break;
             std::sort(grow.begin(), grow.end());
             grow.erase(std::unique(grow.begin(), grow.end()), grow.end());
+            {
+                std::vector<Node> kids;
+                for (int o : grow) {
+                    const Node& c = nodes[o];
+                    int s = c.size/2;
+                    for (int i = 0; i < 8; ++i)
+                        kids.push_back({c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s});
+                }
+                prefetchNodes(kids);
+            }
             for (int o : grow)
                 if (nodes[o].child < 0) split(o);
         }
@@ -201,9 +327,24 @@ private:
         return n;
     }
 
+    // Read-only corner lookup (safe from worker threads once prefetched).
+    double cornerAt(int x, int y, int z) const {
+        auto it = corners.find(key(x, y, z));
+        if (it != corners.end()) return it->second;
+        double d = body(point(x, y, z));
+        return d == 0 ? 1e-300 : d;
+    }
     int vertexOf(int n) {
         Node& c = nodes[n];
         if (c.vertex >= 0) return c.vertex;
+        auto k = centerKey(c);
+        auto it = leafPoints.find(k);
+        Vec3 p = it != leafPoints.end() ? it->second : leafPoint(c);
+        c.vertex = (int)mesh.positions.size();
+        mesh.positions.push_back(p);
+        return c.vertex;
+    }
+    Vec3 leafPoint(const Node& c) const {
         // Mass point of the leaf's own edge crossings.
         Vec3 sum{0, 0, 0};
         int count = 0;
@@ -216,7 +357,7 @@ private:
                 a[j] += (e >> 1)*s;
                 int b[3] = {a[0], a[1], a[2]};
                 b[k] += s;
-                double va = corner(a[0], a[1], a[2]), vb = corner(b[0], b[1], b[2]);
+                double va = cornerAt(a[0], a[1], a[2]), vb = cornerAt(b[0], b[1], b[2]);
                 if ((va < 0) == (vb < 0)) continue;
                 double f = va/(va - vb);
                 Vec3 pa = point(a[0], a[1], a[2]), pb = point(b[0], b[1], b[2]);
@@ -229,9 +370,7 @@ private:
         // Clamp into the cell, inset so that vertices of different cells never coincide.
         Vec3 lo = point(c.x + .05*s, c.y + .05*s, c.z + .05*s), hi = point(c.x + .95*s, c.y + .95*s, c.z + .95*s);
         for (int k = 0; k < 3; ++k) p[k] = std::clamp(p[k], lo[k], hi[k]);
-        c.vertex = (int)mesh.positions.size();
-        mesh.positions.push_back(p);
-        return c.vertex;
+        return p;
     }
 
 public:
@@ -250,32 +389,49 @@ public:
 private:
     // Count defective faces: non-manifold edges, repeated directed edges and pinched fans.
     int checkMesh(std::vector<int>& bad) const {
-        std::unordered_map<std::uint64_t, std::vector<int>> directed;
+        size_t nf = mesh.faces.size();
+        std::vector<char> flag(nf, 0);
+        // Directed edges sorted by (from, to): repeated or unpaired ones are defects.
+        std::vector<std::pair<std::uint64_t, int>> directed(3*nf);
         auto key2 = [](int a, int b) { return (std::uint64_t)(std::uint32_t)a << 32 | (std::uint32_t)b; };
-        for (int f = 0; f < (int)mesh.faces.size(); ++f) {
+        for (size_t f = 0; f < nf; ++f) {
             auto t = mesh.faces[f];
-            for (int k = 0; k < 3; ++k) directed[key2(t[k], t[(k+1)%3])].push_back(f);
+            for (int k = 0; k < 3; ++k) directed[3*f + k] = {key2(t[k], t[(k+1)%3]), (int)f};
         }
-        for (auto& [k, fs] : directed) {
+        std::sort(directed.begin(), directed.end());
+        auto count = [&](std::uint64_t k) {
+            auto lo = std::lower_bound(directed.begin(), directed.end(), std::make_pair(k, INT_MIN));
+            size_t n = 0;
+            while (lo != directed.end() && lo->first == k) ++lo, ++n;
+            return n;
+        };
+        for (size_t i = 0; i < directed.size();) {
+            size_t j = i;
+            while (j < directed.size() && directed[j].first == directed[i].first) ++j;
+            std::uint64_t k = directed[i].first;
             int a = (int)(k >> 32), b = (int)(k & 0xffffffff);
-            auto it = directed.find(key2(b, a));
-            if (fs.size() > 1 || it == directed.end() || it->second.size() != 1) bad.insert(bad.end(), fs.begin(), fs.end());
+            if (j - i > 1 || count(key2(b, a)) != 1)
+                for (size_t x = i; x < j; ++x) flag[directed[x].second] = 1;
+            i = j;
         }
-        std::vector<std::vector<std::pair<int, int>>> fan(mesh.positions.size());
-        for (int f = 0; f < (int)mesh.faces.size(); ++f) {
-            auto t = mesh.faces[f];
-            for (int k = 0; k < 3; ++k) fan[t[k]].push_back({t[(k+1)%3], f});
-        }
-        for (size_t v = 0; v < fan.size(); ++v) {
+        // Pinched fans: the faces around a vertex must form one cycle.
+        std::vector<std::vector<std::pair<int, int>>> fan(mesh.positions.size());  // (face, corner)
+        for (size_t f = 0; f < nf; ++f)
+            for (int k = 0; k < 3; ++k) fan[mesh.faces[f][k]].push_back({(int)f, k});
+        std::vector<char> pinched(fan.size(), 0);
+        parallelFor(fan.size(), [&](size_t v) {
             auto& e = fan[v];
-            if (e.empty()) continue;
+            if (e.empty()) return;
             std::unordered_map<int, int> next;
-            for (auto [a, f] : e) {
+            int start = -1;
+            for (auto [f, k0] : e) {
                 auto t = mesh.faces[f];
-                int k = t[0] == (int)v ? 0 : t[1] == (int)v ? 1 : 2;
+                int k = t[0] == (int)v ? 0 : t[1] == (int)v ? 1 : 2;  // as before: first corner of v
                 next[t[(k+1)%3]] = t[(k+2)%3];
+                (void)k0;
+                if (start < 0) start = t[(k0+1)%3];
             }
-            int start = e[0].first, cur = start;
+            int cur = start;
             size_t steps = 0;
             do {
                 auto it = next.find(cur);
@@ -283,16 +439,61 @@ private:
                 cur = it->second;
                 ++steps;
             } while (cur != start && steps <= e.size());
-            if (steps != e.size())
-                for (auto [a, f] : e) bad.push_back(f);
-        }
-        std::sort(bad.begin(), bad.end());
-        bad.erase(std::unique(bad.begin(), bad.end()), bad.end());
+            if (steps != e.size()) pinched[v] = 1;
+        }, 1024);
+        for (size_t v = 0; v < fan.size(); ++v)
+            if (pinched[v])
+                for (auto [f, k] : fan[v]) flag[f] = 1;
+        bad.clear();
+        for (size_t f = 0; f < nf; ++f)
+            if (flag[f]) bad.push_back((int)f);
         return (int)bad.size();
     }
 
     void contour() {
-        for (int n = 0; n < (int)nodes.size(); ++n) {
+        // Corner distances of every leaf, then the quads (leaf quadruples), then the
+        // leaf vertices in parallel; vertices are numbered in first-use order.
+        {
+            std::vector<std::uint64_t> keys;
+            for (const auto& c : nodes)
+                if (c.child < 0) corners8(c, keys);
+            prefetchCorners(std::move(keys));
+        }
+        morphTime("  dc corners", (long)corners.size());
+        quads.clear();
+        collectQuads();
+        morphTime("  dc quads", (long)quads.size());
+        std::vector<int> order;
+        std::vector<char> seen(nodes.size(), 0);
+        for (const auto& q : quads)
+            for (int k = 0; k < 4; ++k)
+                if (!seen[q[k]]) {
+                    seen[q[k]] = 1;
+                    if (!leafPoints.count(centerKey(nodes[q[k]]))) order.push_back(q[k]);
+                }
+        std::vector<Vec3> pts(order.size());
+        parallelFor(order.size(), [&](size_t i) { pts[i] = leafPoint(nodes[order[i]]); }, 16);
+        for (size_t i = 0; i < order.size(); ++i) leafPoints.emplace(centerKey(nodes[order[i]]), pts[i]);
+        for (const auto& q : quads) {
+            int v[4];
+            for (int k = 0; k < 4; ++k) v[k] = vertexOf(q[k]);
+            if (q[4]) std::swap(v[1], v[3]);
+            emitQuad(v);
+        }
+    }
+    std::vector<std::array<int, 5>> quads;  // four leaves and a flip flag
+    void collectQuads() {
+        // Chunks of leaves in parallel, concatenated in leaf order.
+        const int grain = 8192;
+        std::vector<std::vector<std::array<int, 5>>> parts((nodes.size() + grain - 1)/grain);
+        parallelFor(parts.size(), [&](size_t chunk) {
+            int end = (int)std::min(nodes.size(), (chunk + 1)*(size_t)grain);
+            collectQuads((int)chunk*grain, end, parts[chunk]);
+        }, 1);
+        for (auto& p : parts) quads.insert(quads.end(), p.begin(), p.end());
+    }
+    void collectQuads(int begin, int end, std::vector<std::array<int, 5>>& quads) const {
+        for (int n = begin; n < end; ++n) {
             const Node c = nodes[n];
             if (c.child >= 0) continue;
             int s = c.size;
@@ -304,7 +505,7 @@ private:
                     a[j] += (e >> 1)*s;
                     int b[3] = {a[0], a[1], a[2]};
                     b[k] += s;
-                    double va = corner(a[0], a[1], a[2]), vb = corner(b[0], b[1], b[2]);
+                    double va = cornerAt(a[0], a[1], a[2]), vb = cornerAt(b[0], b[1], b[2]);
                     if ((va < 0) == (vb < 0)) continue;
                     long m[3] = {2L*a[0], 2L*a[1], 2L*a[2]};
                     m[k] += s;
@@ -326,10 +527,7 @@ private:
                         around[q] = leaf;
                     }
                     if (skip) continue;
-                    int v[4];
-                    for (int q = 0; q < 4; ++q) v[q] = vertexOf(around[q]);
-                    if (!(va < 0)) std::swap(v[1], v[3]);
-                    emitQuad(v);
+                    quads.push_back({around[0], around[1], around[2], around[3], !(va < 0)});
                 }
             }
         }
