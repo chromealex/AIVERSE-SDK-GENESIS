@@ -1,5 +1,14 @@
 # GENESIS SDK · передача работы
 
+## 14 декабря 2026 · передача другому агенту · R4.2 остановлен
+
+[Полный handoff с результатами, командами и ограничениями](../research/ms10q-r42-c17/HANDOFF.md)
+и [ветки с точными SHA](../research/ms10q-r42-c17/branches.tsv).
+Подтверждены 102 из 109 соединений, семь неопределённы. Пять проб
+остановлены при проверке контактов, одна на лимите дерева. Экспортов
+0/6. Целевой CTest 4/5, штатный прогон прерван. Приёмка не пройдена.
+Мониторинг отключён. Этап 1 открыт, H1 закрыт, этапы 2+ не согласованы.
+
 ## R4.2 · C17
 
 Verify certificates for unresolved parent contacts and retain all R4.1 controls. No admission without strict overlap. See research/ms10q-r42-c17/PROTOCOL.md. H1 closed.
