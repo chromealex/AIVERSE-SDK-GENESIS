@@ -83,6 +83,36 @@ Earth body plans from `bodyplan` (seed 7, DC res 0.6 + collapse/flip/relax):
 | swimmer | 270 218 | 358 | yes | 134 s |
 | flyer | — | — | — | over 10 min with overlapping feathers; see "Thin organs" |
 
+## Organs and clips beyond legs (14 Dec)
+
+New appendage kinds, Python and C++ byte-identical (`morph_parity`, also on
+`morphospace/forms/*.json` and random plants with organs):
+
+| Kind | Geometry | Role |
+|---|---|---|
+| `membrane` | paired sheet out of each flank, straight axis, root chord along the body from position −/+ spacing, `length` wide, dihedral `pitch`, `depth` thick | `membrane` |
+| `plate` | `count` bands across the back, `width` long, `depth` thick, wrapping `yaw` either side of the top | `plate` (material chitin) |
+| `trap` | plants: two lobes hinged on the midrib past the tip of each of the first `count` leaves, opened `pitch`, cupped `bend`, `digits` teeth per rim, opening upwards | `trap`, `tooth` |
+| `pitcher` | plants: a vase rising from the leaf tip with a lid | `pitcher`, `lid` |
+
+Animals ignore `trap`/`pitcher`, plants ignore animal kinds. Example vectors:
+`morphospace/forms/` (glider, armadillo, starfish, flytrap, pitcher).
+
+`src/MorphMotion.h` adds clips for organs that do not walk, chosen by part roles:
+`Swim` (tentacle and fin waves; finned legless bodies undulate), `Slither`
+(limbless: 1.5 lateral waves), `Flap` (wings), `Glide` (membranes, tail),
+`Snap` (trap lobes shut and reopen), `Sway` (plants in the wind).
+`morph export ... --motion` writes them (with `--gait` walking legs keep the
+gait clips); `morph motion <vector> <seed>` checks them on the skeleton alone.
+CTest `morph_motion` (also runs the glTF Validator with `GLTF_VALIDATOR_DIR`).
+
+Meshing the new forms (Linux, 4 cores): the 2 g serpent from `bodyplan` meshes with
+the default settings in 72 s (94 000 faces). Thin organs still fail the contoured
+body: armadillo plates, pitcher, flytrap (non-manifold DC body at `MORPH_RES` 0.8,
+8–15 min), coarse runs fold in UV (`back-facing corner normal`). The per-part
+sweeps of `mesh.py` work for starfish, glider, armadillo, flytrap and pitcher,
+which is what `morph_motion` exports.
+
 ## Mesher contract (for the export and thin-organ work)
 
 Input: `Plan` (`MorphPlan.h`) -> `Body body(plan, SdfOptions)` (`MorphSdf.h`).

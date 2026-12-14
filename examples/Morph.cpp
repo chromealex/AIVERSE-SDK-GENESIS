@@ -1,6 +1,7 @@
 // Morphospace runtime CLI: `morph plan <vector.json> <seed>` prints the canonical plan.
 #include "MorphRemesh.h"
 #include "MorphGait.h"
+#include "MorphMotion.h"
 #include "MorphUv.h"
 #include "MorphSheet.h"
 #include <chrono>
@@ -38,12 +39,13 @@ static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
 }
 
 static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv) {
-    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gravity G]");
-    bool walk = false;
+    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--motion] [--gravity G]");
+    bool walk = false, move = false;
     double gravity = 1;
     for (int i = 6; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--gait") walk = true;
+        else if (a == "--motion") move = true;
         else if (a == "--gravity" && i + 1 < argc) gravity = std::stod(argv[++i]);
         else fail("unknown option " + a);
     }
@@ -92,6 +94,7 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
     Skin skin = bindSkin(plan, surface);
     Materials pbr = buildMaterials(plan, surface, seed);
     std::vector<AnimClip> clips;
+    std::vector<int> walking;
     if (walk) {
         auto binding = bindGait(plan, skin);
         require(binding.has_value(), "no walking legs in this plan");
@@ -99,8 +102,17 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
         opt.gravity = gravity;
         auto result = aiverse::genesis::gait::solve(binding->rig, opt);
         for (auto& c : result.clips) clips.push_back(toAnim(c, *binding));
+        walking = binding->legParts;
         std::cerr << "gait " << result.pattern << " legs " << binding->rig.legs.size() << " speed " << result.speed
                   << " m/s cycle " << result.cycle << " s unreachable " << result.checks.unreachable << "\n";
+    }
+    if (move) {
+        // Swim, Slither, Flap, Glide, Snap, Sway: whatever organs the plan has.
+        auto extra = motionClips(plan, skin, {}, walking);
+        std::cerr << "motion";
+        for (auto& c : extra) std::cerr << " " << c.name;
+        std::cerr << "\n";
+        clips.insert(clips.end(), extra.begin(), extra.end());
     }
     std::string glb = writeGlb(surface, skin, pbr, clips);
     auto t2 = std::chrono::steady_clock::now();
@@ -114,7 +126,7 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
 
 int main(int argc, char** argv) try {
     if (argc < 4) {
-        std::cerr << "usage: morph plan|digest <vector.json> <seed>\n";
+        std::cerr << "usage: morph plan|digest|motion <vector.json> <seed>\n";
         return 2;
     }
     std::string cmd = argv[1];
@@ -123,6 +135,53 @@ int main(int argc, char** argv) try {
     auto plan = buildPlan(traits, seed);
     if (cmd == "plan") std::cout << canonicalJson(plan) << "\n";
     else if (cmd == "digest") std::cout << planDigest(plan) << "\n";
+    else if (cmd == "motion") {
+        // Non-walking clips on the plan skeleton (no mesh): name, animated joints,
+        // largest joint travel over the loop relative to the plan size, loop closure.
+        std::vector<std::vector<rig::Seg>> byPart;
+        Skin skin = skeleton(plan, byPart);
+        Vec3 lo{INFINITY, INFINITY, INFINITY}, hi{-INFINITY, -INFINITY, -INFINITY};
+        for (auto& b : skin.bones)
+            for (int c = 0; c < 3; ++c) lo[c] = std::min(lo[c], b.pivot[c]), hi[c] = std::max(hi[c], b.pivot[c]);
+        double size = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 1e-9});
+        auto qmul = [](const Vec4& a, const Vec4& b) {
+            return Vec4{a[3]*b[0] + a[0]*b[3] + a[1]*b[2] - a[2]*b[1], a[3]*b[1] - a[0]*b[2] + a[1]*b[3] + a[2]*b[0],
+                        a[3]*b[2] + a[0]*b[1] - a[1]*b[0] + a[2]*b[3], a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2]};
+        };
+        auto qrot = [&](const Vec4& q, const Vec3& v) {
+            Vec4 r = qmul(qmul(q, {v[0], v[1], v[2], 0.}), {-q[0], -q[1], -q[2], q[3]});
+            return Vec3{r[0], r[1], r[2]};
+        };
+        std::cout << "[";
+        auto clips = motionClips(plan, skin);
+        for (size_t c = 0; c < clips.size(); ++c) {
+            auto& clip = clips[c];
+            std::map<int, const std::vector<Vec4>*> rot;
+            bool unit = true, loop = true;
+            for (auto& [bone, keys] : clip.rotations) {
+                rot[bone] = &keys;
+                for (auto& q : keys) unit &= std::fabs(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3] - 1) < 1e-9;
+                for (int k = 0; k < 4; ++k) loop &= std::fabs(keys.front()[k] - keys.back()[k]) < 1e-9;
+            }
+            double travel = 0;
+            for (size_t f = 0; f < clip.times.size(); ++f) {
+                std::vector<Vec4> wr(skin.bones.size());
+                std::vector<Vec3> wp(skin.bones.size());
+                for (size_t j = 0; j < skin.bones.size(); ++j) {
+                    auto& b = skin.bones[j];
+                    Vec4 local = rot.count((int)j) ? (*rot[(int)j])[f] : Vec4{0., 0., 0., 1.};
+                    if (b.parent < 0) wr[j] = local, wp[j] = b.translation;
+                    else wr[j] = qmul(wr[b.parent], local), wp[j] = add(wp[b.parent], qrot(wr[b.parent], b.translation));
+                    travel = std::max(travel, std::sqrt(std::pow(wp[j][0] - b.pivot[0], 2) + std::pow(wp[j][1] - b.pivot[1], 2) +
+                                                        std::pow(wp[j][2] - b.pivot[2], 2)));
+                }
+            }
+            std::cout << (c ? "," : "") << "{\"name\":\"" << clip.name << "\",\"joints\":" << clip.rotations.size()
+                      << ",\"travel\":" << travel/size << ",\"unit\":" << (unit ? "true" : "false")
+                      << ",\"loop\":" << (loop ? "true" : "false") << "}";
+        }
+        std::cout << "]\n";
+    }
     else if (cmd == "sheet") {
         // Thin-organ mesher summary: swept spans, joins, smoothness and topology.
         auto t0 = std::chrono::steady_clock::now();

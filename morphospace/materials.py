@@ -39,13 +39,13 @@ def resolve(cover, role):
     """Refine the validated surface token without reading identifiers or colours."""
     traits.validate_cover(cover)
     _require(type(role) is str and role in intent.ANIMAL_ROLES + intent.PLANT_ROLES, "organ role")
-    if role in ("leaf", "leaflet", "blade"):
+    if role in ("leaf", "leaflet", "blade", "trap", "tooth", "pitcher", "lid"):
         return "leaf"
     if role == "feather":
         return "feathers"
     if role in ("sensor", "tentacle", "fin"):
         return "mucous"
-    if role in ("beak", "horn", "spine", "antenna"):
+    if role in ("beak", "horn", "spine", "antenna", "plate"):
         return "chitin"
     if cover == "smooth" and role in ("body", "neck", "head", "tail"):
         return "mucous"

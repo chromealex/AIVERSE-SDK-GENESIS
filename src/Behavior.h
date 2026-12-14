@@ -12,7 +12,10 @@
 //             thin air and strong gravity mean fast, flapping flight; dense air and
 //             a light world mean slow soaring; tidal-lock winds keep them low
 //   swimmers  carried by water, so gravity does not matter: speed in body lengths
-//             per second, tail-beat at a Strouhal-like 0.6 L per beat
+//             per second, tail-beat at a Strouhal-like 0.6 L per beat; soft
+//             arms jet in bursts, bells drift at a fifth of a length per second
+//   limbless  body waves push like a leg a sixth of the body long
+//   gliders   climb, then glide down from the canopy, never flapping
 //   cold      ectotherms slow down below 30 C and barely move near freezing;
 //             endotherms keep their pace
 //   oxygen    aerobic endurance of a chase grows with the O2 partial pressure
@@ -89,7 +92,8 @@ inline Params derive(const bodyplan::Plan& p,const bodyplan::Environment& e,I le
     b.niche=p.niche;
     b.present=p.viable;
     const I L=std::max<I>(p.lengthMm,1);
-    const I leg=legMm>0 ? legMm : std::max<I>(p.legMm,1);
+    const bool limbless=p.form==bodyplan::Form::limbless;
+    const I leg=legMm>0 ? legMm : limbless ? std::max<I>(L*16/100,1) : std::max<I>(p.legMm,1);
     b.activityPermille=detail::activity(p.thermo,f.temperature);
     const I act=b.activityPermille;
     // What the eyes see: sight is the dimming of the light; bigger eyes make up for it
@@ -149,7 +153,16 @@ inline Params derive(const bodyplan::Plan& p,const bodyplan::Environment& e,I le
             b.turnMilliRadS=std::clamp<I>(b.cruiseMmS*1000/std::max<I>(12*L,1),300,3000);   // radius ~ 12 L
             // Wing-beat ~ 4 Hz for a crow, faster for small bodies and hard flight.
             b.beatMilliHz=std::clamp<I>(mul(mul(4000,sqrtP(index)),sqrtP(214*1000/L)),500,60000);
-            if (p.wingPairs==0) b.present=false;
+            if (p.form==bodyplan::Form::gliding) {
+                // Glides from tree to tree: no wingbeat, low over the canopy.
+                b.glidePermille=1000;
+                b.tactic=Tactic::soar;
+                b.heightMm=std::clamp<I>(L*60,2000,12000);
+                b.beatMilliHz=0;
+                b.sprintMmS=b.cruiseMmS*14/10;
+                b.groupMm=6*L;
+            }
+            else if (p.wingPairs==0) b.present=false;
             break;
         }
         case Niche::crawler: {
@@ -188,6 +201,22 @@ inline Params derive(const bodyplan::Plan& p,const bodyplan::Environment& e,I le
             b.heightMm=std::max<I>(L*2,300);   // keeps this far below the surface
             b.turnMilliRadS=1500;
             b.beatMilliHz=b.cruiseMmS*1000/std::max<I>(L*6/10,1);
+            if (p.form==bodyplan::Form::tentacled) {
+                // A jet: slow cruise, a long burst, then rest; hunts alone.
+                b.cruiseMmS=std::max<I>(b.cruiseMmS*6/10,20);
+                b.sprintMmS=b.cruiseMmS*6;
+                b.groupMm=0;
+                b.beatMilliHz=b.cruiseMmS*1000/std::max<I>(L*12/10,1);
+            }
+            if (p.form==bodyplan::Form::radial) {
+                // A bell pulses and drifts with the water in a loose swarm.
+                b.cruiseMmS=std::max<I>(mul(L,200),5);
+                b.sprintMmS=b.cruiseMmS*2;
+                b.groupMm=12*L;
+                b.spacingMm=2*L;
+                b.heightMm=std::max<I>(L,200);
+                b.beatMilliHz=std::clamp<I>(mul(400,sqrtP(divp(1000,L))),300,3000);   // 1.2 Hz at 11 cm
+            }
             break;
         }
     }

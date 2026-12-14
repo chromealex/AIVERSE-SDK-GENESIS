@@ -32,7 +32,8 @@ def record(fields, required):
 
 APPENDAGE = record({
     "kind": choice("limb", "fin", "wing", "tentacle", "antenna", "spine", "blade",
-                   "tail", "beak", "digit", "horn", "flap"),
+                   "tail", "beak", "digit", "horn", "flap",
+                   "membrane", "plate", "trap", "pitcher"),
     "layout": choice("paired", "single", "ring"),
     "count": count(1, 32, 1),
     "position": number(0, 1, .5),
@@ -130,7 +131,7 @@ for name, text in {
     FIELDS[name]["description"] = text
 
 for name, text in {
-    "kind": "Organ construction, never a reference label.",
+    "kind": "Organ construction, never a reference label. membrane: gliding sheet along each flank; plate: armour band across the back; trap and pitcher: plant organs at leaf tips (animals ignore them, plants ignore animal kinds).",
     "layout": "Paired across X, unpaired, or a ring.",
     "count": "Pairs for paired, individual axes for single and ring.",
     "position": "Attachment fraction from posterior 0 to anterior 1.",

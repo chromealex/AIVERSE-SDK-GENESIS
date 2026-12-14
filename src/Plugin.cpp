@@ -433,6 +433,9 @@ bodyplan::Environment environment(const Request& r) {
     e.ocean_permille=r.climate.oceanPermille;
     e.rain_mm=r.climate.rainMm;
     e.locked=r.climate.locked ? 1 : 0;
+    const int nitrogen=r.planet.nitrogenPpm>=0 ? r.planet.nitrogenPpm
+        : 1000000-r.planet.dryOxygen()-r.planet.argonPpm-r.planet.carbonDioxidePpm;
+    e.nitrogen_permille=std::max(nitrogen,0)/1000;
     return e;
 }
 

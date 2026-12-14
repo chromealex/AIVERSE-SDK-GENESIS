@@ -68,8 +68,23 @@ def main():
     failures = 0
     cases = [(m.read(p), seed) for p in sorted((Path(m.__file__).parent / "references").glob("*.json"))
              for seed in (42, 43, 0, 4294967295)]
+    cases += [(m.read(p), seed) for p in sorted((Path(m.__file__).parent / "forms").glob("*.json"))
+              for seed in (42, 7)]
     rng = random.Random(20261214)
     cases += [(rand_vector(rng), rng.randrange(2**32)) for _ in range(count)]
+    # Plants with carnivorous organs, and animals with membranes and plates.
+    rng = random.Random(20261215)
+    for _ in range(count // 2):
+        v = rand_vector(rng)
+        v["leaves"] = max(v.get("leaves", 0), 1) if v["plant"] > 0 else v.get("leaves", 0)
+        organs = ("trap", "pitcher") if v["plant"] > 0 else ("membrane", "plate")
+        for _ in range(rng.randint(1, 2)):
+            a = {"kind": rng.choice(organs)}
+            for name, rule in traits.APPENDAGE["properties"].items():
+                if name != "kind" and rng.random() < .6:
+                    a[name] = sample(rng, rule)
+            v.setdefault("appendages", []).append(a)
+        cases.append((v, rng.randrange(2**32)))
     for vector, seed in cases:
         expected = python(vector, seed)
         code, out, err = cxx(binary, vector, seed)

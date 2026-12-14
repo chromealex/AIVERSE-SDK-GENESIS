@@ -91,11 +91,11 @@ inline const std::array<std::vector<Niche>,5> neighbours{{
 namespace detail {
 inline bool same(const Option& a,const Option& b) {
     return a.skeleton==b.skeleton && a.thermo==b.thermo && a.cover==b.cover &&
-           a.legPairs==b.legPairs && a.wingPairs==b.wingPairs;
+           a.legPairs==b.legPairs && a.wingPairs==b.wingPairs && a.form==b.form;
 }
 inline int distance(const Option& a,const Option& b) {
     return 2*(a.thermo!=b.thermo)+(a.cover!=b.cover)+std::abs(a.legPairs-b.legPairs)+
-           std::abs(a.wingPairs-b.wingPairs)+8*(a.skeleton!=b.skeleton);
+           std::abs(a.wingPairs-b.wingPairs)+8*(a.skeleton!=b.skeleton)+4*(a.form!=b.form);
 }
 enum class Kept { none, cover, legs, wings, thermo, skeleton };
 // The nearest allowed body of the niche that keeps the skeleton and the
@@ -160,7 +160,7 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
                 const I skeletonWeight=epoch<radiation ? 2*I(radiation-epoch)*64/radiation : 0;
                 I pick=rng.below(9*64+skeletonWeight);
                 if (pick<3*64) {
-                    m.cover=Cover(rng.below(6));
+                    m.cover=Cover(rng.below(7));
                     kept=Kept::cover;
                 } else if (pick<6*64) {
                     m.legPairs+=rng.below(2) ? 1 : -1;
@@ -172,8 +172,11 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
                     m.thermo=m.thermo==Thermo::endotherm ? Thermo::ectotherm : Thermo::endotherm;
                     kept=Kept::thermo;
                 } else {
-                    m.skeleton=m.skeleton==Skeleton::endo ? Skeleton::exo : Skeleton::endo;
+                    // A soft-skinned sea line may lose its bones for a water-held body instead.
+                    const bool soft=parent.niche==Niche::swimmer && m.skeleton==Skeleton::endo && m.cover==Cover::skin;
+                    m.skeleton=soft ? Skeleton::hydro : m.skeleton==Skeleton::endo ? Skeleton::exo : Skeleton::endo;
                     if (m.skeleton==Skeleton::exo) { m.thermo=Thermo::ectotherm; m.cover=Cover::chitin; }
+                    else if (m.skeleton==Skeleton::hydro) m.thermo=Thermo::ectotherm;
                     else m.cover=Cover::skin;
                     kept=Kept::skeleton;
                 }
@@ -277,7 +280,8 @@ inline std::vector<bodyplan::Plan> fauna(const bodyplan::Environment& e,const Se
 // ---- JSON -------------------------------------------------------------------
 inline std::string topology(const Option& o) {
     return std::string(bodyplan::name(o.skeleton))+"/"+bodyplan::name(o.thermo)+"/"+bodyplan::name(o.cover)+"/"+
-        std::to_string(o.legPairs)+"/"+std::to_string(o.wingPairs);
+        std::to_string(o.legPairs)+"/"+std::to_string(o.wingPairs)+
+        (o.form==bodyplan::Form::legged ? "" : "/"+std::string(bodyplan::name(o.form)));
 }
 inline std::string json(const Line& l) {
     using bodyplan::num;
