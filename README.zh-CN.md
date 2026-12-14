@@ -41,23 +41,23 @@ git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
 
 ## 使用
 
-调用 generate 计算形变参数。宿主通过 pump() 返回 JSON。请按离线示例生成 GLB 和 PNG。
+用行星参数和设计简报调用 world；加上 "schema" 可固定代码所依赖的响应版本。宿主通过 pump() 返回 JSON。请按离线示例生成 GLB 和 PNG。
 
 ```cpp
 #include "engine/platform/Plugins.h"
 #include <iostream>
 
 void experiment() {
-    aiverse::plugins::call("genesis", "generate",
-        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+    aiverse::plugins::call("genesis", "world",
+        R"({"preset":"earth","seed":7,"schema":29,"creatures":[{"role":"grazer"}]})",
         [](const aiverse::plugins::Result& r) {
             std::cout << (r.ok ? r.data : r.error) << '\n';
         });
 }
 ```
 
-[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[开发者指南](docs/guide.md) · [API](docs/api.md) · [示例游戏](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## 限制与许可
 
-已在 macOS 和 Metal 上测试。仅支持静态姿势。写实度取决于源模型和照明。30 个源模型遵循 CC0。SDK 代码尚未指定许可证。Virtual Earth 科研方向已从 SDK 中拆分并冻结。
+已在 macOS 和 Metal 上测试。仅支持静态姿势。写实度取决于源模型和照明。30 个源模型遵循 CC0。SDK 代码采用 Apache-2.0 许可证（[LICENSE](LICENSE)）。Virtual Earth 科研方向已从 SDK 中拆分并冻结。

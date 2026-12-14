@@ -4,6 +4,8 @@
 // calls its `world` method in-process, exactly as a game would.
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
+#include "Catalog.h"
+#include "Describe.h"
 #include "FormMesh.h"
 #include "Populate.h"
 #include <cstdio>
@@ -11,7 +13,10 @@
 #include <filesystem>
 #include <fstream>
 #include <list>
+#include <algorithm>
+#include <iterator>
 #include <map>
+#include <vector>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -132,6 +137,29 @@ Value worldSchema(bool population = false) {
     creatures.set("type", Value::string("array")).set("maxItems", Value::number(8)).set("items", std::move(creature))
              .set("description", Value::string("Optional cast. At most 8 entries and 12 species in total. Omit for the default community."));
     properties.set("creatures", std::move(creatures));
+    // History controls (docs/evolution.md): timeline frames, rewind point, interventions.
+    properties.set("timeline", integer(0, 256, "Optional: evolution timeline frames in evolution.timeline (who held each niche when)"));
+    properties.set("atEpoch", integer(0, 1024,
+        "Optional rewind: bodyPlans and creature forms as of this epoch of the same 1024-epoch history"));
+    auto act = Value::object();
+    auto actFields = Value::object();
+    actFields.set("epoch", integer(1, 1024, "Epoch the act happens at, before that epoch's mutations"));
+    actFields.set("act", enumeration(strings({"pin", "mutate", "move"}),
+        "pin: the niche's species can no longer be outcompeted or die out; mutate: it throws a mutant with change; "
+        "move: half its population moves to niche to"));
+    auto nicheNames = strings({"grazer", "predator", "flyer", "crawler", "swimmer"});
+    actFields.set("niche", enumeration(nicheNames, "Niche whose dominant species is acted on"));
+    actFields.set("to", enumeration(strings({"grazer", "predator", "flyer", "crawler", "swimmer"}), "move: target niche"));
+    actFields.set("change", enumeration(strings({"legs+", "legs-", "wings", "thermo", "skeleton", "cover"}),
+        "mutate: add or drop a leg pair, toggle wings, toggle warm blood, switch skeleton, or a new cover"));
+    actFields.set("cover", enumeration(strings({"fur", "feathers", "scales", "skin", "chitin", "shell", "plates"}),
+        "mutate with change cover: the new cover"));
+    act.set("type", Value::string("object")).set("properties", std::move(actFields))
+       .set("required", strings({"act", "niche"})).set("additionalProperties", Value::boolean_(false));
+    auto acts = Value::object();
+    acts.set("type", Value::string("array")).set("maxItems", Value::number(32)).set("items", std::move(act))
+        .set("description", Value::string("Optional designer interventions in the evolution; results in evolution.events"));
+    properties.set("interventions", std::move(acts));
     if (population) {
         properties.set("areaM", integer(50, 10000, "Side of the square map area in metres; default 500"));
         properties.set("maxAgents", integer(1, 5000, "Animals the scene spawns at most; default 400"));
@@ -172,7 +200,9 @@ constexpr const char* kWorldDescription =
     "requests [{role, count, made, satisfied, unmet[]}], warnings[]} and creatures [{role, bodyPlan, species, name, "
     "variant, bakeSeed, status, generation, sizeMm, scaryPermille, traits, adjusted[], recipe}]. "
     "Always report unmet requests, warnings and adjusted fields to the user; never claim a request was met when "
-    "satisfied is false. Pass summary:true to drop recipes (keeps context small); call again without it only when "
+    "satisfied is false. History: timeline (frames), atEpoch (rewind the body plans) and interventions "
+    "[{epoch, act pin|mutate|move, niche, to, change legs+|legs-|wings|thermo|skeleton|cover, cover}] steer the "
+    "evolution; report evolution.events results (applied, lethal, no-species, later). Pass summary:true to drop recipes (keeps context small); call again without it only when "
     "recipes are needed for baking GLBs. Same request = same reply. Ranges and presets: genesis_world_options.";
 
 std::string opList() {
@@ -224,6 +254,75 @@ std::string opList() {
                 "With save (default) writes genesis/<name>.population.json in the project."))
             .set("schema", worldSchema(true));
     list.push(std::move(populate));
+
+    auto catalog = Value::object();
+    auto catProps = Value::object();
+    catProps.set("action", enumeration(strings({"list", "save", "load", "delete"}),
+        "list: curated planets and the worlds saved in this project; save: store request under name; "
+        "load: a saved world's request; delete: remove a saved world"));
+    auto catName = Value::object();
+    catName.set("type", Value::string("string")).set("pattern", Value::string("^[a-z0-9][a-z0-9-]{0,47}$"))
+           .set("description", Value::string("Saved world name (save, load, delete)"));
+    catProps.set("name", std::move(catName));
+    auto catRequest = Value::object();
+    catRequest.set("type", Value::string("object"))
+              .set("description", Value::string("save: the genesis_world request to store (same keys as genesis_world, no summary)"));
+    catProps.set("request", std::move(catRequest));
+    auto note = Value::object();
+    note.set("type", Value::string("string")).set("maxLength", Value::number(500))
+        .set("description", Value::string("save: free text, e.g. the designer's description of the world"));
+    catProps.set("note", std::move(note));
+    auto catSchema = Value::object();
+    catSchema.set("type", Value::string("object")).set("properties", std::move(catProps))
+             .set("required", strings({"action"})).set("additionalProperties", Value::boolean_(false));
+    catalog.set("name", Value::string("genesis_catalog"))
+           .set("description", Value::string(
+               "GENESIS: planet catalog. list returns curated planets {id, title, about, request, code} and the worlds "
+               "saved in this project (genesis/worlds/<name>.world.json) {name, note, code, status, request, plans}. save "
+               "runs the world, stores request, note, world code and a summary of what grew; the Planet window shows "
+               "saved worlds and can open them. load returns a saved request; pass it to genesis_world."))
+           .set("schema", std::move(catSchema));
+    list.push(std::move(catalog));
+
+    auto share = Value::object();
+    auto shareProps = Value::object();
+    auto shareRequest = Value::object();
+    shareRequest.set("type", Value::string("object")).set("description", Value::string("A genesis_world request to turn into a code"));
+    shareProps.set("request", std::move(shareRequest));
+    auto shareCode = Value::object();
+    shareCode.set("type", Value::string("string")).set("maxLength", Value::number(2000))
+             .set("description", Value::string("A world code (G1-...) to turn back into a request"));
+    shareProps.set("code", std::move(shareCode));
+    auto shareSchema = Value::object();
+    shareSchema.set("type", Value::string("object")).set("properties", std::move(shareProps))
+               .set("additionalProperties", Value::boolean_(false));
+    share.set("name", Value::string("genesis_share"))
+         .set("description", Value::string(
+             "GENESIS: world codes for sharing. {request} -> {code} (short text like G1-8M2Q-4T0V-JZ with a checksum: "
+             "planet keys, preset, style, generations, seed, creatures, history controls); {code} -> {request}. The same "
+             "code grows the same world in any project (same GENESIS version)."))
+         .set("schema", std::move(shareSchema));
+    list.push(std::move(share));
+
+    auto describe = Value::object();
+    auto descProps = Value::object();
+    auto text = Value::object();
+    text.set("type", Value::string("string")).set("maxLength", Value::number(4000))
+        .set("description", Value::string("The designer's description of the world, Russian or English"));
+    descProps.set("text", std::move(text));
+    descProps.set("seed", integer(0, 4294967295LL, "Optional seed for the request"));
+    auto descSchema = Value::object();
+    descSchema.set("type", Value::string("object")).set("properties", std::move(descProps))
+              .set("required", strings({"text"})).set("additionalProperties", Value::boolean_(false));
+    describe.set("name", Value::string("genesis_describe"))
+            .set("description", Value::string(
+                "GENESIS: keyword draft of a genesis_world request from a description (Russian or English): climate, water, "
+                "star, air, gravity, day length, seasons, style, creature roles, threat and size, numbers with units "
+                "(\"2.5 g\", \"-5 °C\", \"до 1,5 м\", \"сид 42\"). Returns {request, understood[{phrase, sets}]}. Only a starting "
+                "point: words it does not know are ignored. Refine with genesis_world (summary:true) and "
+                "genesis_world_options, then save with genesis_catalog so the designer can open it."))
+            .set("schema", std::move(descSchema));
+    list.push(std::move(describe));
     return plugins::json::dump(list);
 }
 
@@ -440,6 +539,190 @@ void populate(const char* projectDir, const char* paramsJson, void* ctx, Reply r
     reply(ctx, 0, plugins::json::dump(out).c_str());
 }
 
+// Keys of a saved or shared request: world keys only (no Studio options).
+Value worldRequest(const Value& request) {
+    if (!request.isObject()) throw std::invalid_argument("Expected request: a genesis_world request object");
+    auto out = Value::object();
+    for (const auto& [key, value] : request.obj) {
+        bool skip = false;
+        for (auto k : studio::code::skipped) skip = skip || key == k;
+        if (!skip) out.set(key, value);
+    }
+    return out;
+}
+
+std::string stringField(const Value& params, const char* key) {
+    const auto* v = params.find(key);
+    if (!v) return {};
+    if (v->type != Value::Type::String) throw std::invalid_argument(std::string("Expected ") + key + " string");
+    return v->str();
+}
+
+void describeOp(const char* paramsJson, void* ctx, Reply reply) {
+    Value params;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params) || !params.isObject())
+        return reply(ctx, 1, "Expected {text, seed}");
+    for (const auto& [key, value] : params.obj)
+        if (key != "text" && key != "seed") return reply(ctx, 1, ("Unknown parameter: " + key).c_str());
+    const auto text = stringField(params, "text");
+    if (text.empty()) return reply(ctx, 1, "Expected text: the description of the world");
+    const long long seed = params.find("seed") ? field(params, "seed", 0, 4294967295LL, 0) : -1;
+    auto out = studio::describeWorld(text, seed);
+    // The draft must be a valid request: run it once (cached for the panel's next call).
+    std::lock_guard<std::mutex> lock(calls);
+    const auto result = callWorld(plugins::json::dump(out["request"]));
+    if (!result.ok) return reply(ctx, 1, ("Draft request failed: " + result.error).c_str());
+    Value world;
+    if (plugins::json::parse(result.data, world) && world.isObject()) {
+        out.set("status", world["status"]);
+        out.set("code", Value::string(studio::code::encode(out["request"])));
+    }
+    reply(ctx, 0, plugins::json::dump(out).c_str());
+}
+
+void shareOp(const char* paramsJson, void* ctx, Reply reply) {
+    Value params;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params) || !params.isObject())
+        return reply(ctx, 1, "Expected {request} or {code}");
+    const auto* request = params.find("request");
+    const auto* code = params.find("code");
+    if (!!request == !!code) return reply(ctx, 1, "Pass either request or code");
+    for (const auto& [key, value] : params.obj)
+        if (key != "request" && key != "code") return reply(ctx, 1, ("Unknown parameter: " + key).c_str());
+    auto out = Value::object();
+    if (request) {
+        const auto clean = worldRequest(*request);
+        const auto text = studio::code::encode(clean);
+        out.set("code", Value::string(text)).set("request", studio::code::decode(text));
+    } else {
+        const auto decoded = studio::code::decode(stringField(params, "code"));
+        out.set("code", Value::string(studio::code::encode(decoded))).set("request", decoded);
+    }
+    reply(ctx, 0, plugins::json::dump(out).c_str());
+}
+
+// What grew: status and one line per niche and layer, for the catalog list.
+Value worldSummary(const Value& world) {
+    auto plans = Value::array();
+    for (const auto& p : world["bodyPlans"].arr) {
+        auto x = Value::object();
+        x.set("niche", p["niche"]).set("viable", p["viable"]).set("description", p["description"])
+         .set("legPairs", p["legPairs"]).set("lengthMm", p["lengthMm"]);
+        plans.push(std::move(x));
+    }
+    auto plants = Value::array();
+    for (const auto& p : world["plantPlans"].arr) {
+        auto x = Value::object();
+        x.set("layer", p["layer"]).set("viable", p["viable"]).set("description", p["description"]);
+        plants.push(std::move(x));
+    }
+    auto out = Value::object();
+    out.set("status", world["status"]).set("planet", world["planet"]).set("community", world["community"])
+       .set("plans", std::move(plans)).set("plants", std::move(plants));
+    return out;
+}
+
+void catalogOp(const char* projectDir, const char* paramsJson, void* ctx, Reply reply) {
+    namespace fs = std::filesystem;
+    Value params;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params) || !params.isObject())
+        return reply(ctx, 1, "Expected {action, name, request, note}");
+    for (const auto& [key, value] : params.obj)
+        if (key != "action" && key != "name" && key != "request" && key != "note")
+            return reply(ctx, 1, ("Unknown parameter: " + key).c_str());
+    const auto action = stringField(params, "action");
+    const auto name = stringField(params, "name");
+    const std::string project = projectDir ? projectDir : "";
+    const fs::path folder = fs::path(project) / "genesis" / "worlds";
+    auto fileOf = [&](const std::string& n) { return folder / (n + ".world.json"); };
+    auto needName = [&]() {
+        if (!studio::validName(name)) throw std::invalid_argument("Expected name of a-z, 0-9 and -, up to 48 characters");
+        if (project.empty()) throw std::invalid_argument("Open a project to keep saved worlds");
+    };
+    auto readFile = [](const fs::path& file) {
+        std::ifstream f(file, std::ios::binary);
+        std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        Value v;
+        if (!f.good() && !f.eof()) throw std::invalid_argument("Cannot read " + file.filename().string());
+        if (!plugins::json::parse(text, v) || !v.isObject()) throw std::invalid_argument("Not a saved world: " + file.filename().string());
+        return v;
+    };
+    if (action == "list") {
+        auto builtin = Value::array();
+        for (const auto& p : studio::catalogPlanets) {
+            Value request;
+            plugins::json::parse(p.request, request);
+            auto x = Value::object();
+            x.set("id", Value::string(p.id)).set("title", Value::string(p.title)).set("titleRu", Value::string(p.titleRu))
+             .set("about", Value::string(p.about)).set("aboutRu", Value::string(p.aboutRu))
+             .set("request", request).set("code", Value::string(studio::code::encode(request)));
+            builtin.push(std::move(x));
+        }
+        auto saved = Value::array();
+        std::error_code ec;
+        if (!project.empty() && fs::is_directory(folder, ec)) {
+            std::vector<fs::path> files;
+            for (const auto& e : fs::directory_iterator(folder, ec)) {
+                const auto n = e.path().filename().string();
+                if (n.size() > 11 && n.compare(n.size() - 11, 11, ".world.json") == 0) files.push_back(e.path());
+            }
+            std::sort(files.begin(), files.end());
+            for (const auto& file : files) {
+                try {
+                    auto v = readFile(file);
+                    auto x = Value::object();
+                    for (auto key : {"name", "note", "code", "request", "summary"})
+                        if (const auto* f = v.find(key)) x.set(key, *f);
+                    saved.push(std::move(x));
+                } catch (const std::exception&) {}  // a broken file is skipped, not fatal
+            }
+        }
+        auto out = Value::object();
+        out.set("builtin", std::move(builtin)).set("saved", std::move(saved))
+           .set("projectOpen", Value::boolean_(!project.empty()));
+        return reply(ctx, 0, plugins::json::dump(out).c_str());
+    }
+    if (action == "save") {
+        needName();
+        const auto* request = params.find("request");
+        if (!request) return reply(ctx, 1, "save needs request");
+        // Stored canonical (the code's own request), so a load and a code give the same text.
+        const auto code = studio::code::encode(worldRequest(*request));
+        const auto clean = studio::code::decode(code);
+        Value world;
+        {
+            std::lock_guard<std::mutex> lock(calls);
+            const auto result = callWorld(plugins::json::dump(clean));
+            if (!result.ok) return reply(ctx, 1, result.error.empty() ? "GENESIS world failed" : result.error.c_str());
+            if (!plugins::json::parse(result.data, world) || !world.isObject()) return reply(ctx, 1, "GENESIS world returned invalid JSON");
+        }
+        auto out = Value::object();
+        out.set("schema", Value::string("genesis.saved-world/1")).set("name", Value::string(name))
+           .set("note", Value::string(stringField(params, "note"))).set("code", Value::string(code))
+           .set("request", clean).set("summary", worldSummary(world));
+        std::error_code ec;
+        fs::create_directories(folder, ec);
+        std::ofstream f(fileOf(name), std::ios::binary);
+        if (!f || !(f << plugins::json::dump(out) << '\n'))
+            return reply(ctx, 1, ("Cannot write genesis/worlds/" + name + ".world.json").c_str());
+        out.set("saved", Value::string("genesis/worlds/" + name + ".world.json"));
+        return reply(ctx, 0, plugins::json::dump(out).c_str());
+    }
+    if (action == "load" || action == "delete") {
+        needName();
+        const auto file = fileOf(name);
+        std::error_code ec;
+        if (!fs::exists(file, ec)) return reply(ctx, 1, ("No saved world " + name).c_str());
+        if (action == "load") return reply(ctx, 0, plugins::json::dump(readFile(file)).c_str());
+        fs::remove(file, ec);
+        if (ec) return reply(ctx, 1, ("Cannot delete " + name + ": " + ec.message()).c_str());
+        auto out = Value::object();
+        out.set("deleted", Value::string("genesis/worlds/" + name + ".world.json"));
+        return reply(ctx, 0, plugins::json::dump(out).c_str());
+    }
+    reply(ctx, 1, "Expected action list, save, load or delete");
+}
+
 }  // namespace
 
 GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* projectDir, const char* paramsJson,
@@ -457,6 +740,9 @@ GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* pro
             return populate(projectDir, paramsJson, ctx, reply);
         }
         if (name == "genesis_form_mesh") return formMesh(paramsJson, ctx, reply);
+        if (name == "genesis_share") return shareOp(paramsJson, ctx, reply);
+        if (name == "genesis_describe") return describeOp(paramsJson, ctx, reply);
+        if (name == "genesis_catalog") return catalogOp(projectDir, paramsJson, ctx, reply);
         reply(ctx, 1, ("Unknown GENESIS Studio operation: " + name).c_str());
     } catch (const std::exception& e) {
         reply(ctx, 1, e.what());

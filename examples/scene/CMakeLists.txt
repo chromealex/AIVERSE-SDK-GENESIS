@@ -42,3 +42,5 @@ target_compile_definitions(genesis_scene PRIVATE "GENESIS_BAKER=\"$<TARGET_FILE:
 add_executable(genesis_wild WildScene.cpp ${plugin_src})
 target_include_directories(genesis_wild PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(genesis_wild PRIVATE aiverse_runtime)
+add_dependencies(genesis_wild genesis_bake)
+target_compile_definitions(genesis_wild PRIVATE "GENESIS_BAKER=\"$<TARGET_FILE:genesis_bake>\"")

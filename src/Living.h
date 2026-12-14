@@ -37,6 +37,8 @@
 #include "Behavior.h"
 #include "BodyPlan.h"
 #include "Genome.h"
+#include "Husbandry.h"
+#include "Mount.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -127,6 +129,7 @@ struct Species {
     I perKm2=0;            // animals per square kilometre of their habitat
     I groupMin=1, groupMax=1;
     std::vector<ecosystem::Genome> lines;  // gene lines to sample members from (may be empty)
+    mount::Body body{};    // what it carries and pulls (Mount.h), for companions
 };
 
 // Animals per km² from body mass (Damuth: D ~ M^-3/4) times a game density scale
@@ -148,8 +151,10 @@ inline I density(const bodyplan::Plan& p,I scalePermille) {
     return std::clamp<I>(d*scalePermille/1000,0,20000);
 }
 
-inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scalePermille=1000) {
+// gravityMg: the planet the plan was built for (mounts: what it carries there and elsewhere).
+inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scalePermille=1000,I gravityMg=1000) {
     Species s;
+    s.body=mount::body(p,gravityMg);
     s.niche=p.niche;
     s.present=p.viable && b.present;
     s.behave=b;
@@ -200,6 +205,7 @@ struct Config {
     int promotePerTick=4;     // herds turned into agents per tick (streaming budget)
     int loadPerTick=6;        // regions generated per tick
     float regrowS=600;        // a killed or lost member is back after this
+    I gravityMg=1000;         // surface gravity of the world (mounts and loads)
 };
 
 enum class Tier : std::uint8_t { warm, hot };
@@ -216,13 +222,18 @@ struct Player {
     float vx=0, vz=0;          // m/s, the stance follows from speed when not crouching
     bool crouch=false;
     float health=1000;
+    float massKg=75;           // a rider's mass (mounts)
+    float legM=.9f;
     bool active=true;          // false: animals ignore the player (spectator camera)
 };
 
-enum class CommandKind : std::uint8_t { feed, strike, order, scare };
-struct Command { CommandKind kind=CommandKind::feed; Order order=Order::follow; float reachM=2.5f; };
+// breed: the two nearest companions of one species and opposite sex within reach raise a young one.
+// ride: climb on the nearest companion that can carry the player; dismount: get off.
+// pack: put massKg on the nearest companion (negative takes it off).
+enum class CommandKind : std::uint8_t { feed, strike, order, scare, breed, ride, dismount, pack };
+struct Command { CommandKind kind=CommandKind::feed; Order order=Order::follow; float reachM=2.5f; float massKg=0; };
 
-enum class EventKind : std::uint8_t { alarmed, fled, fed, tamed, ordered, killed, preyed, bitten, refused };
+enum class EventKind : std::uint8_t { alarmed, fled, fed, tamed, ordered, killed, preyed, bitten, refused, born, mounted, dismounted, packed };
 struct Event { EventKind kind{}; std::uint64_t animal=0; int species=0; float x=0, z=0; };
 
 // One drawable animal.
@@ -272,7 +283,8 @@ class World {
 public:
     static constexpr float kDt=1.f/30.f;
 
-    World(Config c,std::vector<Species> s,Ground g,std::uint64_t seed) : cfg_(c), sp_(std::move(s)), ground_(std::move(g)), seed_(seed) {
+    World(Config c,std::vector<Species> s,Ground g,std::uint64_t seed) : cfg_(c), sp_(std::move(s)), ground_(std::move(g)), seed_(seed),
+        stock_(detail::mix(seed^0x6b79a38fd52c4e11ULL)), harvest_(sp_.size()) {
         if (!ground_.height) ground_.height=[](float,float) { return 0.f; };
     }
 
@@ -345,12 +357,43 @@ public:
         stats_.collectUs=(clock()-t0)*1e6;
     }
 
-    // Tamed animals and their orders.
-    struct Companion { std::uint64_t id; int species; Order order; float x, z; };
+    // Tamed and bred animals and their orders; `kept` is the animal in stock().
+    struct Companion { std::uint64_t id; int species; Order order; float x, z; std::uint64_t kept; };
     std::vector<Companion> companions() const {
         std::vector<Companion> out;
-        for (int a:companions_) { const auto& g=agents_[a]; out.push_back({g.id,g.species,g.order,g.x,g.z}); }
+        for (int a:companions_) { const auto& g=agents_[a]; out.push_back({g.id,g.species,g.order,g.x,g.z,g.kept}); }
         return out;
+    }
+    // The player's animals with their genes (Husbandry.h), and what hunting took from the wild.
+    const husbandry::Stock& stock() const { return stock_; }
+    const husbandry::Harvest& harvest(int species) const { return harvest_[std::size_t(species)]; }
+    // The companion the player rides (0: on foot), and what a companion can do with its load
+    // (and the rider, when ridden) on this world. The game moves a mounted player no faster than
+    // rideSpeed(); the mount follows the player.
+    std::uint64_t riding() const { return riding_>=0 ? agents_[riding_].id : 0; }
+    bool capacity(std::uint64_t id,mount::Capacity& out) const {
+        for (int a:companions_) if (agents_[a].id==id) { out=capacityOf(a); return true; }
+        return false;
+    }
+    float rideSpeed() const { return riding_>=0 ? float(capacityOf(riding_).topMmS)*.001f : 0.f; }
+    float packKg(std::uint64_t id) const {
+        for (int a:companions_) if (agents_[a].id==id) return agents_[a].packKg;
+        return 0;
+    }
+
+    // Bring a kept animal (bred elsewhere, bought, carried over from a save) into the world as a
+    // companion next to x,z. Its size follows its size gene. Returns the companion id.
+    std::uint64_t adopt(const husbandry::Animal& kept,float x,float z) {
+        if (kept.species<0 || kept.species>=int(sp_.size())) return 0;
+        if (!stock_.find(kept.id)) stock_.add(kept);
+        const int c=newAgent();
+        auto& g=agents_[c];
+        g.live=true; g.id=kept.id; g.species=kept.species; g.kept=kept.id;
+        g.x=x; g.z=z; g.y=placeY(kept.species,x,z,0);
+        g.scale=std::clamp(float(husbandry::lengthPermille(kept.genes[ecosystem::size]))*.001f,.3f,3.f);
+        g.act=Act::follow; g.order=Order::follow;
+        companions_.push_back(c);
+        return g.id;
     }
     // Trust of a hot animal toward the player (0 when unknown or not hot).
     I trust(std::uint64_t id) const {
@@ -397,7 +440,70 @@ private:
         float trust=0;
         float stayX=0, stayZ=0;
         float cooldown=0;          // feeding and biting cooldown
+        std::uint64_t kept=0;      // companions: the animal in the stock
+        float packKg=0;            // companions: load on the back
     };
+
+    // Capacity of a companion with its pack and, when ridden, the rider.
+    mount::Capacity capacityOf(int a) const { return capacityOf(a,a==riding_); }
+    mount::Capacity capacityOf(int a,bool ridden) const {
+        const auto& g=agents_[a];
+        mount::Use u;
+        u.gravityMg=cfg_.gravityMg;
+        if (const auto* k=stock_.find(g.kept)) {
+            u.massPermille=husbandry::massPermille(k->genes[ecosystem::size]);
+            u.lengthPermille=husbandry::lengthPermille(k->genes[ecosystem::size]);
+        }
+        u.riderMg=I(player_.massKg*1e6f);
+        u.riderLegMm=I(player_.legM*1000.f);
+        u.loadMg=I(g.packKg*1e6f)+(ridden ? u.riderMg : 0);
+        return mount::capacity(sp_[g.species].body,u);
+    }
+    int companionNear(float reach) const {
+        int best=-1; float bd=reach;
+        for (int a:companions_) {
+            const auto& g=agents_[a];
+            const float d=std::hypot(g.x-player_.x,g.z-player_.z);
+            if (d<bd) { bd=d; best=a; }
+        }
+        return best;
+    }
+    void rideCommand(const Command& c) {
+        if (c.kind==CommandKind::dismount) {
+            if (riding_<0) return;
+            auto& g=agents_[riding_];
+            events_.push_back({EventKind::dismounted,g.id,g.species,g.x,g.z});
+            g.x+=1.f;   // steps aside
+            riding_=-1;
+            return;
+        }
+        const int a=companionNear(std::max(c.reachM,3.f));
+        if (a<0) return;
+        auto& g=agents_[a];
+        if (c.kind==CommandKind::ride) {
+            if (riding_>=0) return;
+            // The rider fits on its back and it can still move with the rider and its pack.
+            const auto free=capacityOf(a,false), loaded=capacityOf(a,true);
+            if (!free.rideable || loaded.topMmS<=0 || I(g.packKg*1e6f)+I(player_.massKg*1e6f)>free.limitMg) {
+                events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z});
+                return;
+            }
+            riding_=a;
+            g.order=Order::follow; g.act=Act::follow;
+            events_.push_back({EventKind::mounted,g.id,g.species,g.x,g.z});
+            return;
+        }
+        // pack: refused past the short-term limit (with the rider, when ridden).
+        const float next=std::max(0.f,g.packKg+c.massKg);
+        const auto cap=capacityOf(a);
+        const I rider=a==riding_ ? I(player_.massKg*1e6f) : 0;
+        if (c.massKg>0 && I(next*1e6f)+rider>cap.limitMg) {
+            events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z});
+            return;
+        }
+        g.packKg=next;
+        events_.push_back({EventKind::packed,g.id,g.species,g.x,g.z});
+    }
 
     // ------------------------------------------------ streaming
     static double clock() {
@@ -464,6 +570,9 @@ private:
                 hd.id=detail::mix(k^(std::uint64_t(si)<<56)^std::uint64_t(i)*0x2545f4914f6cdd1dULL)|1;
                 hd.species=si;
                 hd.line=s.lines.empty() ? 0 : int(detail::mix(hd.id^7)%s.lines.size());
+                // Hunted lines are met less often in herds generated after the kills.
+                if (!s.lines.empty() && harvest_[std::size_t(si)].total>0)
+                    hd.line=husbandry::pickLine(husbandry::lineWeights(harvest_[std::size_t(si)],int(s.lines.size())),detail::mix(hd.id^7));
                 hd.size=s.groupMin+int(detail::mix(hd.id^11)%std::uint64_t(s.groupMax-s.groupMin+1));
                 hd.homeX=hx; hd.homeZ=hz;
                 const float speed=std::max(float(s.behave.cruiseMmS)*.001f,.05f);
@@ -696,6 +805,8 @@ private:
                 }
                 continue;
             }
+            if (c.kind==CommandKind::breed) { breedCompanions(c.reachM); continue; }
+            if (c.kind==CommandKind::ride || c.kind==CommandKind::dismount || c.kind==CommandKind::pack) { rideCommand(c); continue; }
             const int a=nearestAgent(c.reachM,c.kind==CommandKind::strike);
             if (a<0) continue;
             auto& g=agents_[a];
@@ -732,8 +843,49 @@ private:
         g.act=Act::follow;
         g.order=Order::follow;
         companions_.push_back(a);
+        // The tamed animal joins the stock with its herd's gene line.
+        const auto& s=sp_[g.species];
+        ecosystem::Genome line{};
+        line.fill(128);
+        if (!s.lines.empty()) line=s.lines[std::size_t(g.line)%s.lines.size()];
+        const auto kept=husbandry::founder(g.species,line,g.id,true);
+        stock_.add(kept);
+        g.kept=kept.id;
         ++stats_.tamed;
         events_.push_back({EventKind::tamed,g.id,g.species,g.x,g.z});
+    }
+
+    // Two companions of one species and opposite sex near the player raise their young: it is
+    // born next to the mother as a new companion, sized by its own size gene.
+    void breedCompanions(float reach) {
+        const float r=std::max(reach,6.f);
+        for (std::size_t i=0;i<companions_.size();++i) {
+            auto& ga=agents_[companions_[i]];
+            const auto* ma=stock_.find(ga.kept);
+            if (!ma || ga.cooldown>0 || std::hypot(ga.x-player_.x,ga.z-player_.z)>r) continue;
+            for (std::size_t j=i+1;j<companions_.size();++j) {
+                auto& gb=agents_[companions_[j]];
+                const auto* mb=stock_.find(gb.kept);
+                if (!mb || gb.cooldown>0 || mb->species!=ma->species || mb->female==ma->female) continue;
+                if (std::hypot(gb.x-player_.x,gb.z-player_.z)>r) continue;
+                const auto child=stock_.breed(*ma,*mb);
+                const Agent& mother=ma->female ? ga : gb;
+                const float mx=mother.x, mz=mother.z, heading=mother.heading;
+                const int line=mother.line;
+                const float base=mother.scale*1000.f/float(husbandry::lengthPermille((ma->female ? ma : mb)->genes[ecosystem::size]));
+                ga.cooldown=gb.cooldown=30.f;   // before newAgent: it may move the agents
+                stock_.add(child);
+                const int c=newAgent();
+                auto& g=agents_[c];
+                g.live=true; g.id=child.id; g.species=child.species; g.kept=child.id;
+                g.line=line; g.x=mx+1.f; g.z=mz; g.y=height(g.x,g.z); g.heading=heading;
+                g.scale=std::clamp(base*float(husbandry::lengthPermille(child.genes[ecosystem::size]))*.001f,.3f,3.f);
+                g.act=Act::follow; g.order=Order::follow; g.cooldown=30.f;
+                companions_.push_back(c);
+                events_.push_back({EventKind::born,g.id,g.species,g.x,g.z});
+                return;
+            }
+        }
     }
 
     void kill(int a,bool byPredator) {
@@ -742,10 +894,13 @@ private:
         g.act=Act::dead;
         g.speed=0;
         if (g.herd>=0) {
+            if (!byPredator) harvest_[std::size_t(g.species)].add(herds_[g.herd].line);
             herds_[g.herd].goneAt[g.member]=float(time());
             panicHerd(g,byPredator ? g.tx : player_.x,byPredator ? g.tz : player_.z);
         } else {
             companions_.erase(std::remove(companions_.begin(),companions_.end(),a),companions_.end());
+            stock_.remove(g.kept);
+            if (riding_==a) riding_=-1;
             g.live=false; freeAgents_.push_back(a);
         }
         events_.push_back({byPredator ? EventKind::preyed : EventKind::killed,g.id,g.species,g.x,g.z});
@@ -789,6 +944,8 @@ private:
             const float cruise=std::max(float(b.cruiseMmS)*.001f,.05f)*float(std::max<I>(b.activityPermille,150))*.001f;
             const float sprint=std::max(float(b.sprintMmS)*.001f,cruise*1.5f);
             const float spacing=std::max(float(b.spacingMm)*.001f,float(s.lengthMm)*.0012f);
+            // A hunted species flees from farther away.
+            const float wary=float(husbandry::wariness(harvest_[std::size_t(h.species)]))*.001f;
             for (int m=0;m<int(h.agents.size());++m) {
                 const int ai=h.agents[m];
                 if (ai<0) continue;
@@ -798,8 +955,8 @@ private:
                 const float pdx=g.x-player_.x, pdz=g.z-player_.z, pd=std::hypot(pdx,pdz)+1e-3f;
                 // Trust shortens the flight distance: a habituated animal lets the player close.
                 const float trustK=r.tameTrust>0 ? std::clamp(g.trust/float(r.tameTrust),0.f,1.f) : 0.f;
-                const float fid=float(r.flightMm)*.001f*threat*(1.f-.9f*trustK);
-                const float alert=float(r.alertMm)*.001f*threat*(1.f-.8f*trustK);
+                const float fid=float(r.flightMm)*.001f*wary*threat*(1.f-.9f*trustK);
+                const float alert=float(r.alertMm)*.001f*wary*threat*(1.f-.8f*trustK);
                 float wantX=0, wantZ=0, want=0;
                 if (s.niche==Niche::predator) {
                     predatorStep(g,h,s,cx,cz,ax,az,cruise,sprint,pd,threat,wantX,wantZ,want,dt);
@@ -974,8 +1131,23 @@ private:
         for (int a:companions_) {
             auto& g=agents_[a];
             const auto& s=sp_[g.species];
-            const float cruise=std::max(float(s.behave.cruiseMmS)*.001f,.05f);
-            const float sprint=std::max(float(s.behave.sprintMmS)*.001f,cruise*1.5f);
+            if (a==riding_) {
+                // Ridden: under the player, facing where the player goes.
+                const float pv=std::hypot(player_.vx,player_.vz);
+                g.x=player_.x; g.z=player_.z; g.y=player_.y;
+                if (pv>.1f) g.heading=std::atan2(player_.vz,player_.vx);
+                g.speed=pv;
+                const float stride=std::max(float(s.lengthMm)*.0015f*g.scale,.2f);
+                g.phase=std::fmod(g.phase+pv*dt/stride,1.f);
+                continue;
+            }
+            float cruise=std::max(float(s.behave.cruiseMmS)*.001f,.05f);
+            float sprint=std::max(float(s.behave.sprintMmS)*.001f,cruise*1.5f);
+            if (g.packKg>0) {
+                // A loaded animal goes no faster than its load allows.
+                const float top=float(capacityOf(a).topMmS)*.001f;
+                sprint=std::min(sprint,top); cruise=std::min(cruise,top);
+            }
             float tx=player_.x, tz=player_.z, keep=2.f+float(s.lengthMm)*.002f;
             if (g.order==Order::stay) { tx=g.stayX; tz=g.stayZ; keep=.3f; }
             float wantX=0, wantZ=0, want=0;
@@ -1068,6 +1240,9 @@ private:
     std::vector<Agent> agents_;
     std::vector<int> freeAgents_;
     std::vector<int> companions_;
+    husbandry::Stock stock_;
+    int riding_=-1;
+    std::vector<husbandry::Harvest> harvest_;
     Stats stats_;
 };
 
