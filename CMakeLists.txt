@@ -66,7 +66,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h Symbiosis.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -103,6 +103,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(biomes${mode} tests/Biome.cpp)
   target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
   add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
+  # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
+  add_executable(symbiosis${mode} tests/Symbiosis.cpp)
+  target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
+  add_test(NAME symbiosis_${mode} COMMAND symbiosis${mode} "${CMAKE_BINARY_DIR}/symbiosis-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -125,6 +129,9 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
+add_test(NAME symbiosis_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/symbiosis-0.txt" "${CMAKE_BINARY_DIR}/symbiosis-1.txt")
+set_tests_properties(symbiosis_parity PROPERTIES DEPENDS "symbiosis_0;symbiosis_1")
 # The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
