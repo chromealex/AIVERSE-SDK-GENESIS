@@ -207,7 +207,7 @@ def evaluate(old,records):
             reason=clean_reason(r["reason"])
             need(type(r["stage"]) is str and r["stage"].strip(),"stage")
             stage=r["stage"] if r["stage"] in (
-                "preflight","field","tree","extract","attribution","weld","surface",
+                "preflight","field","contacts","tree","extract","attribution","weld","surface",
                 "uv","rig","materials","covers","glb") else "other"
             c["rejected"]+=1
             c["stage_"+stage]+=1
@@ -262,7 +262,7 @@ def main():
     parser.add_argument("--c17",action="store_true")
     args=parser.parse_args()
     if args.candidate:
-        need(args.freeze and re.fullmatch("[a-f0-9]{40}",args.freeze),"freeze SHA")
+        need(args.freeze=="35cca8e9a265993a49dbd00c06dfd8561cc1a9f1","freeze SHA")
         need(show("research/ms10q-r4-c23/FREEZE.md",args.freeze).strip(),"freeze")
     old=baseline()
     if args.candidate:

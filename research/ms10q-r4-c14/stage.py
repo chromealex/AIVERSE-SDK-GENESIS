@@ -1,6 +1,8 @@
 """Reproduce the exact frozen C23 stage outside the checkout."""
 from compare import ROOT, show, need, BASE
 import hashlib
+import json
+from collections import Counter
 import os
 from pathlib import Path
 import subprocess
@@ -35,6 +37,20 @@ def stage():
         (package/relative).write_bytes(show(relative))
     env=dict(os.environ,PYTHONPATH=os.pathsep.join(str(p) for p in
           (package,package/"tests",package/"research/ms10q-package",root/AREA)))
+    if sys.argv[1:]==["--contacts"]:
+        contact=str(Path(__file__).with_name("contact.py").resolve())
+        summary={}
+        bindings=[]
+        for prefix in ([sys.executable],["arch","-x86_64","python3.12"]):
+            data=json.loads(subprocess.check_output([*prefix,"-B",contact],env=env,cwd=package))
+            bindings.append(data["binding"])
+            for name,counts in data["panels"].items():
+                summary.setdefault(name,Counter()).update(counts)
+        for group,n in (("reference",28),("midpoint",182)):
+            need(summary[group+"0"]==summary[group+"1"] and
+                 summary[group+"0"]["required"]==n,"coverage")
+        print(json.dumps(dict(panels=summary,bindings=bindings),sort_keys=True,indent=2))
+        return
     results=[]
     for seed in ("0","1"):
         data=subprocess.check_output([sys.executable,"-B",str(Path(__file__).with_name("probe.py").resolve())],

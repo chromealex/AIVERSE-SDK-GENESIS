@@ -1,0 +1,64 @@
+{
+  "bindings": [
+    "adecef4a329582a737ccf6a8062cc63ef83c5598dd31c431ab5a6c3c061b4727",
+    "92e9733e97e43b23268715e9b3cd81674896f5d673d3ecd1107ad0c5a8310828"
+  ],
+  "panels": {
+    "midpoint0": {
+      "E2_only": 169,
+      "blocked_contact gap_prior_export": 0,
+      "blocked_contact unknown_prior_export": 13,
+      "contact gap": 2,
+      "contact unknown": 171,
+      "extra_planes_blocked": 467,
+      "extra_planes_pending": 45,
+      "gate passed": 9,
+      "known_export_loss": 13,
+      "known_full_loss": 0,
+      "new_planes_blocked": 21,
+      "old_planes_blocked": 15,
+      "pending_prior_export": 0,
+      "required": 182
+    },
+    "midpoint1": {
+      "E2_only": 169,
+      "blocked_contact gap_prior_export": 0,
+      "blocked_contact unknown_prior_export": 13,
+      "contact gap": 2,
+      "contact unknown": 171,
+      "extra_planes_blocked": 467,
+      "extra_planes_pending": 45,
+      "gate passed": 9,
+      "known_export_loss": 13,
+      "known_full_loss": 0,
+      "new_planes_blocked": 21,
+      "old_planes_blocked": 15,
+      "pending_prior_export": 0,
+      "required": 182
+    },
+    "reference0": {
+      "E2_only": 16,
+      "blocked_contact unknown_prior_export": 10,
+      "contact unknown": 24,
+      "extra_planes_blocked": 40,
+      "extra_planes_pending": 54,
+      "gate passed": 4,
+      "known_export_loss": 10,
+      "known_full_loss": 0,
+      "pending_prior_export": 2,
+      "required": 28
+    },
+    "reference1": {
+      "E2_only": 16,
+      "blocked_contact unknown_prior_export": 10,
+      "contact unknown": 24,
+      "extra_planes_blocked": 40,
+      "extra_planes_pending": 54,
+      "gate passed": 4,
+      "known_export_loss": 10,
+      "known_full_loss": 0,
+      "pending_prior_export": 2,
+      "required": 28
+    }
+  }
+}

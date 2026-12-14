@@ -1,0 +1,31 @@
+{
+  "binding": "4b9ce91cb12a4a7561e57293ebbb7c29ea1d5f90d5a995dae931015bdbe20943",
+  "counts": {
+    "R2_all": 0,
+    "R2_archive_glb_match": 4,
+    "R2_boundary_pass": 4,
+    "R2_export": 4,
+    "R2_extra_measured": 0,
+    "R2_extra_no_export": 24,
+    "R2_extra_unobserved": 0,
+    "R2_geometry_pass": 4,
+    "R2_joint_pass": 0,
+    "R2_legacy_pass": 0,
+    "R2_materials_pass": 4,
+    "R2_old_measured": 0,
+    "R2_old_unobserved": 0,
+    "R2_s11_pass": 0,
+    "R2_smooth_pass": 0,
+    "R4_export": 0,
+    "R4_extra_no_export": 24,
+    "R4_old_no_export": 6,
+    "changed_refusal": 2,
+    "extra_required": 24,
+    "historical_plan_drift": 2,
+    "lost_export": 4,
+    "matched_inputs": 6,
+    "new_export": 0,
+    "old_required": 6,
+    "refusal_contacts": 6
+  }
+}
