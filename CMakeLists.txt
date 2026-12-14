@@ -97,6 +97,8 @@ list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
+# Real planets from catalogue values (ROADMAP 2e).
+list(APPEND files Exoplanet.h ExoplanetCatalog.h ExoplanetReply.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -138,6 +140,14 @@ foreach(mode IN ITEMS 0 1)
   add_executable(biomes${mode} tests/Biome.cpp)
   target_link_libraries(biomes${mode} PRIVATE genesis_package${mode})
   add_test(NAME biomes_${mode} COMMAND biomes${mode} "${CMAKE_BINARY_DIR}/biomes-${mode}.txt")
+  # Real planets from catalogue values (src/Exoplanet.h), method `exoplanet`.
+  add_executable(exoplanet${mode} tests/Exoplanet.cpp)
+  target_link_libraries(exoplanet${mode} PRIVATE genesis_package${mode})
+  add_test(NAME exoplanet_${mode} COMMAND exoplanet${mode} "${CMAKE_BINARY_DIR}/exoplanet-${mode}.txt")
+  if(mode EQUAL 0)
+    add_executable(genesis_exoplanet examples/Exoplanet.cpp)
+    target_link_libraries(genesis_exoplanet PRIVATE genesis_package0)
+  endif()
   # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)
   target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
@@ -219,7 +229,8 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(terraformer${mode} PRIVATE genesis_package${mode})
   add_test(NAME terraformer_${mode} COMMAND terraformer${mode})
   # Tutorial programs (docs/tutorials): each checks what its page promises.
-  foreach(tutorial IN ITEMS 01_first_planet 02_another_world 03_living_population)
+  foreach(tutorial IN ITEMS 01_first_planet 02_another_world 03_living_population
+                           04_climate_and_biomes 05_deep_time 06_look_and_sound 07_hidden_life 08_minds)
     add_executable(tutorial${tutorial}_${mode} examples/tutorials/${tutorial}.cpp)
     target_link_libraries(tutorial${tutorial}_${mode} PRIVATE genesis_package${mode})
     add_test(NAME tutorial${tutorial}_${mode} COMMAND tutorial${tutorial}_${mode})
@@ -251,6 +262,9 @@ add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 # Biome atlases are integer models: replies match byte for byte across the modes.
+add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
+set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")

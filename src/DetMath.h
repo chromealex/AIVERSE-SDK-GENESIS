@@ -8,6 +8,7 @@
 // give the same bits everywhere. Accuracy is about 1e-14 relative, far below float precision.
 // Use them for state that a multiplayer session hashes (Living.h); drawing may use libm.
 #include <cmath>
+#include <limits>
 #include <type_traits>
 
 namespace aiverse::genesis::dmath {
@@ -85,6 +86,19 @@ inline double expD(double x) {
     for (int n=12;n>=0;--n) p=p*r+inv[n];
     return std::ldexp(p,int(k));
 }
+// Natural logarithm: x = m 2^k exactly (frexp), log m = 2 atanh((m-1)/(m+1)).
+inline double logD(double x) {
+    if (std::isnan(x) || x<0) return std::numeric_limits<double>::quiet_NaN();
+    if (x==0) return -HUGE_VAL;
+    if (std::isinf(x)) return x;
+    int k=0;
+    double m=std::frexp(x,&k);                          // [0.5, 1)
+    if (m<0.70710678118654752440) { m*=2; --k; }        // [sqrt(1/2), sqrt(2))
+    const double s=(m-1)/(m+1), s2=s*s;                 // |s| < 0.1716
+    double p=1.0/29;                                    // Horner on s^(2n)/(2n+1) up to n = 14
+    for (int n=13;n>=0;--n) p=p*s2+1.0/(2*n+1);
+    return (k*kLn2Hi+2*s*p)+k*kLn2Lo;
+}
 } // namespace detail
 
 template<class T> T sin(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::sinD(double(x))); }
@@ -92,6 +106,13 @@ template<class T> T cos(T x) { static_assert(std::is_floating_point_v<T>); retur
 template<class T> T tan(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::sinD(double(x))/detail::cosD(double(x))); }
 template<class T> T atan2(T y,T x) { static_assert(std::is_floating_point_v<T>); return T(detail::atan2D(double(y),double(x))); }
 template<class T> T exp(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::expD(double(x))); }
+template<class T> T log(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::logD(double(x))); }
+// x^y for x > 0 (0 for x = 0 and y > 0).
+template<class T> T pow(T x,T y) {
+    static_assert(std::is_floating_point_v<T>);
+    if (x==0) return y>0 ? T(0) : T(HUGE_VAL);
+    return T(detail::expD(double(y)*detail::logD(double(x))));
+}
 // hypot without the scaling of libm: fine for game distances (no overflow below 1e150).
 template<class T> T hypot(T x,T y) { static_assert(std::is_floating_point_v<T>); return T(std::sqrt(double(x)*double(x)+double(y)*double(y))); }
 

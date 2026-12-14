@@ -17,6 +17,7 @@
 #include "Microfauna.h"
 #include "Sapience.h"
 #include "Coat.h"
+#include "ExoplanetReply.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -1110,6 +1111,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 const auto rest=evolutionArgs(args,x);
                 return ok(plugins::json::dump(voiceReply(read(rest,true,true,true),x)));
             }
+            if (method=="exoplanet") return ok(exoplanet::reply::reply(args));
             if (method=="biomes") return ok(biomesReply(args));
             if (method=="history") return ok(historyReply(args));
             if (method=="symbiosis") return ok(symbiosisReply(args));
