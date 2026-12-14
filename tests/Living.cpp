@@ -4,6 +4,7 @@
 // predators that prey and bite, render LOD by projected size, and the time budget.
 #include "Wild.h"
 #include "Quality.h"
+#include "Residency.h"
 #include "engine/platform/Plugins.h"
 #include <chrono>
 #include <cmath>
@@ -444,6 +445,45 @@ std::string crowdChecks(const Spec& s,const std::vector<eco::Genome>& L) {
     return line;
 }
 
+// Mesh residency (src/Residency.h): load order, budget, eviction, idle unload, failures.
+void residencyChecks() {
+    using namespace genesis::residency;
+    Config c; c.budgetBytes=3; c.loadsPerFrame=1; c.idleFrames=10; c.minPx=10;
+    Residency r(c);
+    for (std::size_t i=0;i<5;++i) r.setBytes(i,1);
+    auto frame=[&](std::initializer_list<std::pair<std::size_t,float>> w) {
+        for (auto [id,px]:w) r.want(id,px);
+        auto p=r.frame();
+        for (auto id:p.load) r.loaded(id,id!=4);   // asset 4 fails to load
+        return p;
+    };
+    // Largest on screen first, one per frame, within the budget of three.
+    auto p=frame({{0,20},{1,80},{2,50},{3,30},{4,5}});
+    CHECK(p.load.size()==1 && p.load[0]==1);
+    p=frame({{0,20},{1,80},{2,50},{3,30}});
+    CHECK(p.load.size()==1 && p.load[0]==2);
+    p=frame({{0,20},{1,80},{2,50},{3,30}});
+    CHECK(p.load.size()==1 && p.load[0]==3);
+    // Full: the smallest wanted (0 at 20 px) waits, nothing is evicted for it.
+    p=frame({{0,20},{1,80},{2,50},{3,30}});
+    CHECK(p.load.empty() && p.evict.empty() && r.stats().resident==3 && r.stats().waiting==1);
+    // A larger newcomer pushes out the smallest wanted body.
+    p=frame({{0,90},{1,80},{2,50},{3,30}});
+    CHECK(p.load.size()==1 && p.load[0]==0 && p.evict.size()==1 && p.evict[0]==3);
+    // Bodies nobody wants leave after idleFrames; wanted ones stay.
+    for (int i=0;i<12;++i) frame({{0,90}});
+    CHECK(r.state(0)==State::resident && r.state(1)==State::absent && r.state(2)==State::absent && r.stats().bytes==1);
+    // Too small to want: stand-ins only. A failed load is not retried.
+    p=frame({{3,4}});
+    CHECK(p.load.empty());
+    r.setBytes(4,1);
+    frame({{4,50}});
+    CHECK(r.state(4)==State::failed);
+    p=frame({{4,50}});
+    CHECK(p.load.empty());
+    std::printf("  residency: load by screen size, budget 3 of 5, eviction and idle unload ok\n");
+}
+
 // Quality profiles (src/Quality.h): tiers order the work, pick() reads the device, the agent cap and
 // the draw cap hold, the governor steps the look down and up, and the simulation ignores the look.
 std::string qualityTable() {
@@ -633,6 +673,7 @@ int main(int argc,char** argv) {
         predators(earth,L);
         lod(earth,L);
         qualities(earth,L);
+        residencyChecks();
         const std::string crowdLine=crowdChecks(earth,L);
         if (argc>1) std::ofstream(argv[1],std::ios::app)<<crowdLine;
         I n=0; double c=0;

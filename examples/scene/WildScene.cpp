@@ -107,6 +107,10 @@ struct App {
         land.ringM=look.terrainRingM;
         land.buildPerFrame=look.tilesPerFrame;
         painter.maxSkinned=look.maxSkinned;
+        residency::Config rc;
+        rc.budgetBytes=std::int64_t(prof.look.bodyBudgetMb)<<20;   // memory is the profile's, not the governor's
+        rc.minPx=look.lodPx[2];                                    // real bodies are drawn up to LOD 2
+        painter.configureResidency(rc);
         applyShadows(look.shadows);
     }
     void applyShadows(int tier) {
@@ -399,12 +403,14 @@ struct App {
             const auto& ms=renderer.modelStats();
             std::printf("frame %d: %.1f fps, cpu %.2f ms (render %.2f), sim %.0f us/frame, collect %.0f us, submit %.0f us | "
                 "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), real bodies %lld (%d breeds), trees %lld, tiles %zu | "
-                "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | crowd %lld members on %s (cpu %.0f us, gpu %.0f us) | "
+                "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | bodies resident %d (%.0f MB), loading %d, waiting %d, loads %d, evictions %d | crowd %lld members on %s (cpu %.0f us, gpu %.0f us) | "
                 "player %.0f,%.0f health %.0f tamed %zu\n",
                 frames,double(statsEvery)/std::max(frameDt,1e-6),frameCpu/statsEvery,(t2-t1)*1e3,tickUs/statsEvery,collectUs/statsEvery,
                 drawUs/statsEvery,(long long)s.animals,(long long)s.agents,(long long)s.drawn,(long long)s.lod[0],(long long)s.lod[1],
                 (long long)s.lod[2],(long long)s.lod[3],(long long)painted.skinned,painter.skinnedReady(),(long long)trees,land.tiles(),renderer.drawCalls(),
                 (unsigned long long)ms.instancedDraws,(unsigned long long)ms.drawnInstances,(unsigned long long)ms.triangles,
+                painter.residencyStats().resident,double(painter.residencyStats().bytes)/1048576.0,painter.residencyStats().loading,
+                painter.residencyStats().waiting,painter.residencyStats().loads,painter.residencyStats().evictions,
                 (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player().health,wild->companions().size());
             std::fflush(stdout);

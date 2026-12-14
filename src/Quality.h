@@ -47,6 +47,7 @@ struct Look {
     std::array<float,4> lodPx{140,40,10,2};   // projected height (px) for render LOD 0..3
     int maxDrawn=20000;               // animals drawn at most per view (the largest on screen win)
     int maxSkinned=64;                // real skinned bodies at LOD 0 per frame (the rest use crowd LODs)
+    int bodyBudgetMb=384;             // GPU memory for real creature bodies (src/Residency.h); the rest stand-ins
     float terrainM=900;               // terrain tiles drawn to this distance
     std::array<float,3> terrainRingM{220,420,650};   // tile vertex spacing 1, 2, 4 m inside these, 8 m beyond
     int tilesPerFrame=6;              // terrain tiles (re)built per frame
@@ -67,20 +68,20 @@ inline Profile profile(Tier t) {
     switch (t) {
         case Tier::ultra:
             s={520,620,140,170,6,8,4000,1500,420};
-            l.lodPx={100,28,6,1.5f}; l.maxDrawn=40000; l.maxSkinned=128; l.terrainM=1100; l.terrainRingM={280,520,800};
+            l.lodPx={100,28,6,1.5f}; l.maxDrawn=40000; l.maxSkinned=128; l.bodyBudgetMb=768; l.terrainM=1100; l.terrainRingM={280,520,800};
             l.tilesPerFrame=8; l.treeM=420; l.shadows=3; break;
         case Tier::high: break;   // the defaults above: the world as genesis_wild was tuned
         case Tier::medium:
             s={360,440,90,115,3,4,1200,800,180};
-            l.lodPx={180,55,14,3}; l.maxDrawn=10000; l.maxSkinned=32; l.terrainM=700; l.terrainRingM={180,340,520};
+            l.lodPx={180,55,14,3}; l.maxDrawn=10000; l.maxSkinned=32; l.bodyBudgetMb=192; l.terrainM=700; l.terrainRingM={180,340,520};
             l.tilesPerFrame=4; l.treeM=240; l.shadows=2; break;
         case Tier::low:
             s={300,370,70,90,2,3,600,600,110};
-            l.lodPx={240,80,20,4}; l.maxDrawn=5000; l.maxSkinned=12; l.terrainM=520; l.terrainRingM={140,260,400};
+            l.lodPx={240,80,20,4}; l.maxDrawn=5000; l.maxSkinned=12; l.bodyBudgetMb=96; l.terrainM=520; l.terrainRingM={140,260,400};
             l.tilesPerFrame=3; l.treeM=160; l.shadows=1; l.post=false; l.maxCatchUpSteps=2; l.frameBudgetMs=33.3f; break;
         case Tier::mobile:
             s={240,300,55,70,2,2,300,400,0};
-            l.lodPx={320,110,28,6}; l.maxDrawn=2500; l.maxSkinned=6; l.terrainM=380; l.terrainRingM={100,200,300};
+            l.lodPx={320,110,28,6}; l.maxDrawn=2500; l.maxSkinned=6; l.bodyBudgetMb=48; l.terrainM=380; l.terrainRingM={100,200,300};
             l.tilesPerFrame=2; l.treeM=110; l.shadows=0; l.post=false; l.maxCatchUpSteps=2; l.frameBudgetMs=33.3f; break;
     }
     return p;

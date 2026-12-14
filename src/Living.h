@@ -266,6 +266,7 @@ struct Instance {
     bool male=false, young=false, leader=false;
     float x=0, y=0, z=0, yaw=0, scale=1;
     float speed=0, phase=0; // m/s and the stride or beat phase in [0,1)
+    float px=0;             // projected height in pixels (collect()), for LOD and mesh residency
 };
 
 // What the camera sees: position, vertical field of view and viewport height decide the
@@ -368,6 +369,7 @@ public:
             for (int k=0;k<4;++k) if (px>=v.lodPx[k]) { lod=k; break; }
             if (lod>3) return;
             in.lod=std::uint8_t(lod);
+            in.px=px;
             out.push_back(in);
             px_.push_back(px);
         };
