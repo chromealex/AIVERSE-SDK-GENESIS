@@ -26,6 +26,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Social life: leaders, rut, young at heel, mothers defending, territories (`src/Social.h`, #39).
 - Memory and learning: herds remember the player and kill sites (`src/Memory.h`, #55).
 - Ecology as gameplay: plants, grazers and predators balanced per map cell (`src/Ecology.h`, #59).
+- The living world as a game: weather, floods, droughts and catastrophes in game time (`src/Weather.h`), wildfire (`src/Wildfire.h`), villages of the planet's people (`src/Settlement.h`), player fire, planting and gifts with a chronicle of consequences (`src/Realm.h`); `living::World` gains `hazard`, `cullCell`, `plant`, `setFlood`/`water` ([docs/realm.md](docs/realm.md)).
 - Hunting, breeding and domestication (`src/Husbandry.h`, #33); riding, pack and draught animals under gravity (`src/Mount.h`, #45).
 - Quality profiles mobile to ultra for the living world (`src/Quality.h`, #42); crowds on the GPU as a bit-exact twin and mesh residency streaming (`src/LivingCrowd.h`, `src/Residency.h`, #54).
 - Biomes on the game map, seasonal migrations, day and night in behaviour (`src/Landscape.h`, #51).

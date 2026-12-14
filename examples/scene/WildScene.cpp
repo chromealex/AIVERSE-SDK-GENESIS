@@ -8,9 +8,13 @@
 //
 // Controls: W A S D walk (camera-relative), Shift run, C crouch, E offer food, Q strike, R scare,
 // 7 / 8 / 9 order tamed animals follow / stay / guard, Tab spectator (animals ignore the player),
-// drag / arrows orbit, wheel / +- zoom.
-// Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach|flock (scripted player for
-//      captures), GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
+// G set fire ahead, H plant around, J give a gift to a village, T print the weather, villages and the
+// chronicle of consequences (src/Realm.h), drag / arrows orbit, wheel / +- zoom.
+// Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach|flock|fire|village (scripted
+//      player for captures; fire: set the land ahead alight and watch, village: walk to the first village),
+//      GENESIS_WILD_REALM=0 no weather, fire or people, GENESIS_WILD_WEATHER=clear|cloudy|fog|rain|storm|snow|blizzard
+//      starts in the next spell of that weather, GENESIS_WILD_MINDS=auto|always|never the planet's people,
+//      GENESIS_SCENE_LATITUDE=tenths of a degree (450) the biome whose climate the weather follows, GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
 //      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
@@ -28,6 +32,7 @@
 //      GENESIS_WILD_QUIT_AFTER=N quits after N drawn frames (benchmarks; on a Mac with AIVERSE_BENCH_UNCAPPED=1
 //      for FPS above the display rate, and GENESIS_WILD_GOVERNOR=0 for a fixed look).
 #include "Atmosphere.h"
+#include "RealmDraw.h"
 #include "Crowd.h"
 #include "Player.h"
 #include "CrowdGpu.h"
@@ -87,6 +92,13 @@ struct App {
     std::optional<std::string> reply;
     Spec spec;
     std::unique_ptr<living::World> wild;
+    // The world as a game (src/Realm.h): weather, fire, floods, the planet's people, consequences.
+    std::unique_ptr<realm::Realm> realm;
+    RealmView realmView;
+    render::Lighting baseLight;
+    int realmSkyFrame=0;
+    bool burned=false;
+    void tick() { if (realm) realm->step(); else wild->step(); }
     crowd::Painter painter;
     std::unique_ptr<Bakery> bakery;
     crowd::Land land;
@@ -192,6 +204,7 @@ struct App {
         // The world places thousands of animals on the ground every frame: a 1 m height cache (Wild.h).
         // Terrain tiles sample the exact ground (their vertices sit on whole metres either way).
         const bool exact=envInt("GENESIS_WILD_EXACT_GROUND",0)!=0;
+        realm.reset();   // it holds the old world
         wild=std::make_unique<living::World>(cfg,species,exact ? ground : cachedGround(ground),0x57494c44ULL);
         if (crowdCompute.gpuAvailable())
             wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
@@ -217,13 +230,40 @@ struct App {
         }
         player.y=wild->height(player.x,player.z);
         wild->setPlayer(player);
+        makeRealm();
         // Stream the first rings and the first tiles before the first frame.
-        for (int i=0;i<120;++i) wild->step();
+        for (int i=0;i<120;++i) tick();
         for (int i=0;i<200 && land.tiles()<400;++i) land.update(*dev,player.x,player.z);
         light();
         std::printf("wild ready: %lld regions, %lld herds, %lld animals, %zu tiles\n",(long long)wild->stats().regions,
             (long long)wild->stats().herds,(long long)wild->stats().animals,land.tiles());
         std::fflush(stdout);
+    }
+
+    // The realm: the biome at GENESIS_SCENE_LATITUDE (tenths of a degree, 450) for the weather, the
+    // planet's people (GENESIS_WILD_MINDS=auto|always|never), GENESIS_WILD_WEATHER=storm|rain|snow|fog|...
+    // to start in that weather; GENESIS_WILD_REALM=0 keeps the plain living world.
+    void makeRealm() {
+        realm.reset();
+        if (envInt("GENESIS_WILD_REALM",1)==0) return;
+        biome::Planet planet;
+        planet.env=spec.environment;
+        const auto at=biome::atlas(planet);
+        int b=biome::biomeAt(at,envInt("GENESIS_SCENE_LATITUDE",450),200);
+        if (b>=0 && biome::marine(at.biomes[std::size_t(b)].kind)) b=-1;
+        if (b<0) b=landscape::home(at);
+        const auto climate=b>=0 ? weather::climate(at,b) : weather::climate(spec.environment);
+        const char* m=std::getenv("GENESIS_WILD_MINDS");
+        const auto minds=sapience::minds(m && *m ? m : "auto");
+        const auto mind=settlement::awaken(spec.plans,spec.environment,0x50454f50ULL,minds);
+        realm::Config cfg;
+        cfg.coverPermille=spec.trees ? 1000 : 500;
+        realm=std::make_unique<realm::Realm>(*wild,climate,mind,spec.environment,cfg,0x5245414cULL);
+        if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && *wx)
+            for (int k=0;k<7;++k) if (std::string(wx)==weather::name(weather::Sky(k))) realm->forecast(weather::Sky(k));
+        realmView.build(*dev,mind);
+        std::printf("realm: biome %s, people %s%s\n",b>=0 ? biome::name(at.biomes[std::size_t(b)].kind) : "(flat)",
+            mind.present ? bodyplan::name(mind.body.niche) : "none",mind.present ? "" : (" ("+mind.reason+")").c_str());
     }
 
     void light() {
@@ -240,6 +280,7 @@ struct App {
         atmosphere::light(l,sky,l.sunDir,envInt("GENESIS_WILD_SKY",1)!=0);
         l.sunIntensity=1.05f*std::clamp(float(spec.lightPermille)/1000.f,.55f,1.35f);
         if (prismaOk) prisma.setPhysicalSky(physicalSky());
+        baseLight=l;
     }
     // PRISMA's sky for the planet; GENESIS_WILD_SKY=0 keeps the plain fog-coloured background.
     render::PhysicalSkySettings physicalSky() const {
@@ -277,7 +318,7 @@ struct App {
         c.bind("Run",{ei::Device::Keyboard,int(K::LeftShift)});
         const std::pair<const char*,K> presses[]={{"Crouch",K::C},{"Feed",K::E},{"Strike",K::Q},{"Scare",K::R},
             {"Follow",K::Num7},{"Stay",K::Num8},{"Guard",K::Num9},{"Spectate",K::Tab},
-            {"Breed",K::B},{"Ride",K::F},{"Pack",K::P}};
+            {"Breed",K::B},{"Ride",K::F},{"Pack",K::P},{"Burn",K::G},{"Plant",K::H},{"Gift",K::J},{"Chronicle",K::T}};
         for (const auto& [name,key]:presses) {
             input.defineAction({name,ei::ValueType::Boolean});
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
@@ -317,6 +358,10 @@ struct App {
             if (e.action=="Breed") wild->command({living::CommandKind::breed});
             if (e.action=="Ride") wild->command({wild->riding() ? living::CommandKind::dismount : living::CommandKind::ride});
             if (e.action=="Pack") { living::Command c{living::CommandKind::pack}; c.massKg=10; wild->command(c); }
+            if (realm && e.action=="Burn") realm->act({realm::ActionKind::burn,0,player.x+std::cos(facing)*6.f,player.z+std::sin(facing)*6.f,0});
+            if (realm && e.action=="Plant") realm->act({realm::ActionKind::plant,0,player.x,player.z,30});
+            if (realm && e.action=="Gift") realm->act({realm::ActionKind::gift,0,player.x,player.z,0});
+            if (realm && e.action=="Chronicle") chronicle();
         }
         if (const auto* m=input.state("Move"); m && m->active) { mx=m->value.x; mz=m->value.y; }
         if (const auto* r=input.state("Run"); r && r->active) run=true;
@@ -337,7 +382,7 @@ struct App {
         playerSpeed=std::hypot(vx,vz);
         player.x+=vx*dt; player.z+=vz*dt;
         // Stay on dry land.
-        if (wild->height(player.x,player.z)<wild->sea()+.2f) { player.x-=vx*dt; player.z-=vz*dt; player.vx=player.vz=0; }
+        if (wild->height(player.x,player.z)<wild->water()+.2f) { player.x-=vx*dt; player.z-=vz*dt; player.vx=player.vz=0; }
         player.y=wild->height(player.x,player.z);
         player.crouch=crouch;
         player.active=!spectator;
@@ -377,6 +422,22 @@ struct App {
                 if (d<best) { best=d; to={a.x-player.x,0,a.z-player.z}; }
             }
             vx=to.x; vz=to.z; speed=best>30 ? 6.f : 0.f;   // run toward the nearest flock, then watch it
+        } else if (script=="fire" && realm) {
+            // Stand still, set the meadow ahead on fire, and watch it run with the wind.
+            vx=vz=0; speed=0;
+            if (!burned && scriptT>2) {
+                burned=true;
+                for (int k=0;k<3;++k) realm->act({realm::ActionKind::burn,0,player.x+std::cos(facing)*(12.f+4.f*float(k)),player.z+std::sin(facing)*(12.f+4.f*float(k)),0});
+            }
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",45)); cam.pitch=.42f; cam.yaw=facing+3.14159f+.4f+.04f*float(scriptT);
+        } else if (script=="village" && realm && !realm->people().villages().empty()) {
+            // Walk to the first village and look around it.
+            const auto& v=realm->people().villages().front();
+            const float tx=float(v.xMm)*.001f-player.x, tz=float(v.zMm)*.001f-player.z;
+            const float d=std::hypot(tx,tz);
+            vx=tx; vz=tz; speed=d>25 ? 6.f : 0.f;
+            if (d<=25) { cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",40)); cam.pitch=.5f; cam.yaw+=.08f*dt; }
+            else { cam.distance=30; cam.pitch=.4f; cam.yaw=facing+3.14159f+.4f; }
         } else if (script=="approach") {
             float best=1e9f; float3 to{0,0,0};
             for (const auto& a:wild->agents()) {
@@ -388,6 +449,25 @@ struct App {
             if (spectator && best<12) speed=0;   // a spectator stops beside the herd instead of walking through it
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",22)); cam.pitch=.35f; cam.yaw=facing+3.14159f+.6f+(spectator ? .08f*float(scriptT) : 0.f);
         }
+    }
+
+    void realmEvents() {
+        for (const auto& e:realm->takeEvents()) {
+            using K=realm::EventKind;
+            if (e.kind==K::strike) { realmView.strike(e.x,e.z,wild->height(e.x,e.z),wild->time()); continue; }
+            if (e.kind==K::attack) { player.health=std::max(0.f,player.health-float(e.value)); }
+            if (e.kind==K::village) {
+                const auto& v=e.village;
+                std::printf("village %d %s %lld at %.0f,%.0f\n",v.village,settlement::name(v.kind),(long long)v.value,e.x,e.z);
+            } else if (e.kind==K::consequence) {
+                std::printf("chronicle: %s\n",realm->consequences()[std::size_t(e.consequence)].text.c_str());
+            } else std::printf("realm %s %lld at %.0f,%.0f\n",realm::name(e.kind),(long long)e.value,e.x,e.z);
+        }
+    }
+    void chronicle() {
+        std::printf("weather: %s\n%s",weather::describe(realm->now()).c_str(),realm->people().describe().c_str());
+        for (const auto& q:realm->consequences()) std::printf("chronicle %.0f s: %s\n",double(q.atMs)*.001,q.text.c_str());
+        std::fflush(stdout);
     }
 
     void record(gfx::Device& d) {
@@ -423,15 +503,25 @@ struct App {
         int steps=0;
         double tick=0;
         const int catchUp=std::max(look.maxCatchUpSteps,1);
-        while (acc>=living::World::kDt && steps<catchUp) { wild->step(); tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
+        while (acc>=living::World::kDt && steps<catchUp) { this->tick(); tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
         if (steps==catchUp) acc=0;
-        for (const auto& e:wild->takeEvents()) {
+        if (realm) realmEvents();
+        for (const auto& e:realm ? realm->takeWorldEvents() : wild->takeEvents()) {
             using K=living::EventKind;
             if (e.kind==K::tamed || e.kind==K::killed || e.kind==K::bitten || e.kind==K::preyed || e.kind==K::charged || e.kind==K::defended)
                 std::printf("event %s %s at %.0f,%.0f\n",living::name(e.kind),bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
         }
         land.update(d,player.x,player.z);
         const int W=d.framebufferWidth(), H=d.framebufferHeight();
+        if (realm) {
+            realmView.light(renderer.lighting,baseLight,realm->now(),realmView.flash(wild->time()));
+            if (prismaOk && ++realmSkyFrame>=30) {
+                realmSkyFrame=0;
+                render::PhysicalSkySettings s;
+                realmView.sky(s,physicalSky(),realm->now());
+                prisma.setPhysicalSky(s);
+            }
+        }
         renderer.beginScene(cam,W,H);
         // Animals for this view, culled by the camera's frustum.
         living::View v;
@@ -444,6 +534,8 @@ struct App {
         if (bakery) painter.adopt(d,*bakery);
         const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
         const I trees=land.draw(renderer,player.x,player.z,look.treeM,eye,vp.m);
+        RealmView::Stats rs;
+        if (realm) rs=realmView.draw(renderer,*realm,eye,wild->time(),&figure,float(dt));
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
         if (figure.ready()) {
             figure.step(float(dt),wild->riding() ? 0.f : playerSpeed,crouch);
@@ -453,7 +545,8 @@ struct App {
             renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
                               spectator ? float4{.6f,.6f,.7f,.5f} : float4{.85f,.3f,.2f,1});
         }
-        renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
+        // The flood raises the water over the lowlands (Realm.h, Weather.h).
+        renderer.drawMesh(sea,mat4::translate({0,wild->flood(),0}),{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
         gfx::PassDesc p;
         const auto& f=renderer.lighting.fogColor;
         p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
@@ -494,6 +587,12 @@ struct App {
                 (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player().health,wild->companions().size());
             if (painter.animator().count) std::printf("clips: %s\n",painter.animator().summary().c_str());
+            if (realm) {
+                const auto o=realm->overview(player.x,player.z);
+                std::printf("realm: %s | fires %lld burning, %lld ha burnt | villages %lld, people %lld | vegetation %.2f grazers %.2f predators %.2f | "
+                    "drawn flames %d smoke %d scorch %d huts %d villagers %d rain sheets %d\n",weather::describe(realm->now()).c_str(),(long long)o.burning,
+                    (long long)o.burntHa,(long long)o.villages,(long long)o.people,o.vegetation,o.grazers,o.predators,rs.flames,rs.smoke,rs.scorch,rs.huts,rs.folk,rs.drops);
+            }
             if (gpuStats) {
                 std::printf("frame %d gpu: %.2f ms/command buffer (max %.2f, %d samples), timeline %.2f ms/frame | gpu passes ms: %s | cpu sections ms: %s\n",frames,
                     gpuMs/std::max(gpuFrames,1),gpuMax,gpuFrames,passSpanMs/std::max(passFrames,1),passTimeline ? top(gpuPass,passFrames,8).c_str() : "n/a",
@@ -595,11 +694,12 @@ struct App {
     }
 
     void shutdown() {
+        realm.reset();
         if (wild) wild->setCrowdSolver({});
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { figure.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
+        if (dev) { realmView.release(*dev); figure.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }
