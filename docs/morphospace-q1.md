@@ -161,3 +161,12 @@ transition seams, automatic inflation, replacement meshes or retries.
 An unresolvable feature is a failure. No gate change. Preserve R2,
 all E2 plans and S1.1. GPU-TWIN: exempt — offline asset preparation,
 no simulation state. C17 owns native and full package validation.
+
+## R4.1 · stage 1 · bounded contact search
+
+Before implementation see research/ms10q-r41-c23/PROTOCOL.md for the
+binding API, search order, schedule and acceptance. Preserve R4 control
+35cca8e9. Only unresolved positive-volume boxes permit additional probes,
+at most 4096 per owner query and eight dyadic subdivisions. Require a
+strict common interior witness, no bridge, no tolerance change. Unknown
+still rejects. Exact isolated overlay frozen separately before real trials.

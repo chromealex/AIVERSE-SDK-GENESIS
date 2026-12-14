@@ -44,3 +44,16 @@ Frozen C23 35cca8e9 was staged independently of R3 using the unchanged R2 native
 | Event instants | unmeasured | 0/878 | 808 | 8 | 62 |
 
 The 12046-point admission table matched the control in both directions and modes. The original and midpoint refusal journals matched across processes. C13 independent replay passed. Both targeted synthetic checks passed, both real qualification tests failed. No real surface reached decoded validation. The synthetic single-part control reached 1932 triangles and 169932 bytes. Its result gives no evidence of preserved contacts on the real inputs. No full-grid export, runtime qualification or human session.
+
+## Stage 1 · R4.1 bounded contact search
+
+Frozen C23 25818cda replaces five modules in a separate package. Six identical inputs with 109 mandatory parent links were evaluated in each native mode, twice with independent process hash seeds. All four canonical journals agree. Each positive witness was checked against both signed field values and its original owners.
+
+| Six-probe observation | R4 | R4.1 |
+|---|---:|---:|
+| Confirmed common interiors | 92 | 100 |
+| Unresolved | 17 | 9 |
+| Certified gaps | 0 | 0 |
+| Exported | 0 | 0 |
+
+All 92 previous witnesses were preserved exactly. Eight new witnesses resolve previous uncertainty. All six inputs still contain an unresolved contact. No real lattice, decoded geometry, weld, skin, materials or S1.1 measurements were reached. The two replay checks passed and paired acceptance failed. The extension to the full matrix remains closed. Shared interior alone does not establish a valid exterior seam.
