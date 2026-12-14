@@ -66,7 +66,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h Landscape.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
@@ -217,6 +217,7 @@ set(GENESIS_BLENDER_PYTHON "" CACHE FILEPATH "Python with the bpy module (pip in
 set(GENESIS_USD_PYTHON "" CACHE FILEPATH "Python with usd-core (pip install usd-core): USD check")
 add_test(NAME export_engines COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/export_engines.py"
          "$<TARGET_FILE:genesis_export>" "${CMAKE_BINARY_DIR}/export" --blender "${GENESIS_BLENDER_PYTHON}"
+         --usd "${GENESIS_USD_PYTHON}"
          ${morph_validator})
 # WAV export of the planet's animal sounds (examples/Voice.cpp).
 add_executable(genesis_voice examples/Voice.cpp)
