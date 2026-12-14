@@ -33,7 +33,28 @@ Parity: `tests/morph_parity.py <morph>` compares the plan for 14 references at
 
 Q1 smoothness needs 0 edges over 30°. Not reached yet.
 
-## Findings that no mesher can fix (need a plan or owner decision)
+Earth body plans from `bodyplan` (seed 7, DC res 0.6 + collapse/flip/relax):
+
+| Niche | Triangles | Edges over 30° | Manifold | Time |
+|---|---|---|---|---|
+| grazer | 49 420 | 159 | yes | 19 s |
+| predator | 37 336 | 148 | yes | 15 s |
+| crawler | 121 114 | 269 | yes | 45 s |
+| swimmer | 270 218 | 358 | yes | 134 s |
+| flyer | — | — | — | over 10 min: thin wing membranes need the anisotropic blade mesh |
+
+## Plan change (owner decision, 14 Dec)
+
+Paired organs leave the parent at 45° above (wings, antennae, horns, flaps)
+or below (legs, fins) the lateral ray; ring and single fin roots keep a margin
+from the ±X/±up rays; sensor and organ roots sit where their rim meets the
+parent surface. Python and C++ changed together, parity holds. Covered side
+rays dropped from 34 to 14 (arthropod), 132 to 100 (biped), 46 to 18
+(quadruped), 0 left on medusa; the rest are end-to-end joins (neck, tail),
+which the validator measures by the join loop. Single beaks, horns and spines
+still start at the parent axis.
+
+## Findings that no mesher can fix (were raised with the owner)
 
 1. Limbs on measurement rays. `tests/morphospace_detail.py` measures every
    part section along ±u/±v from each station. The plan attaches limbs close to
