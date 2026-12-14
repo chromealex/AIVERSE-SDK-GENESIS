@@ -19,6 +19,9 @@
 //      GENESIS_WILD_GOVERNOR=0 keeps the profile's look fixed (no frame-time adaptation),
 //      GENESIS_WILD_COMPUTE=auto|cpu|gpu where the crowd step runs (CrowdGpu.h; default auto, GPU on a
 //      headless Vulkan or Metal device next to the window's, CPU on GL backends),
+//      GENESIS_VEGETATION_DIR / GENESIS_TERRAIN_DIR textures of the engine's vegetation-pbr / terrain-pbr
+//      packages (Terra.h; without them bark, leaves and ground keep flat colours),
+//      GENESIS_WILD_MEADOW=1 plan-coloured TerraWeave meadow grass (renders black on the pinned engine),
 //      GENESIS_WILD_EXACT_GROUND=1 places animals on TerraWeave instead of the 1 m height cache (A/B),
 //      GENESIS_WILD_GPU=1 adds the GPU frame time, the costliest GPU passes and the CPU render sections
 //      to the statistics (Metal pass timeline; other backends print what they support),
