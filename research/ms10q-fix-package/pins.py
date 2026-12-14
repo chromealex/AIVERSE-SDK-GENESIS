@@ -51,8 +51,9 @@ def main():
         require(hashlib.sha256(raw).hexdigest()==pin["sha256"],"owner digest")
         require(git("show",resolve(pin["sha"])+":"+name)==raw,"owner source")
     changes=git("diff","--name-only",BASE,"--","src","plugin.json","morphospace","tests",
-                "CMakeLists.txt","docs/morphospace-q1.md","research/ms10q-package",
+                "CMakeLists.txt","research/ms10q-package",
                 "research/morphospace10-integration").decode().splitlines()
+    require(Path("docs/morphospace-q1.md").read_bytes()==git("show","32832b9b:docs/morphospace-q1.md"),"E1 protocol")
     require(set(changes)<=set(FILES),"unapproved drift")
     print("base and two pinned owner modules verified")
 

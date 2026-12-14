@@ -261,6 +261,87 @@ def _bevel_root(slices,host,bottom):
     first["points"] = points
 
 
+def _bounds(points):
+    return tuple((min(axis),max(axis)) for axis in zip(*points))
+
+
+def _common(a,b):
+    if (a[0][0]>b[0][1] or a[0][1]<b[0][0] or
+            a[1][0]>b[1][1] or a[1][1]<b[1][0] or
+            a[2][0]>b[2][1] or a[2][1]<b[2][0]):
+        return None
+    return tuple((max(x,u),min(y,v)) for (x,y),(u,v) in zip(a,b))
+
+
+def plan_groups(plan,surface):
+    """Broad phase on uncut solids, never on a previously trimmed rim.
+
+    Any crossing of two holes on one support must lie in overlapping
+    sweep slabs AND on an original triangle of that support. Testing
+    that triple intersection avoids merging distant holes whose chart
+    cuts merely touch the same long facet. The exact trace is C7's.
+    """
+    rings,points = surface["rings"],surface["positions"]
+    children,order = {},{}
+    for i,part in enumerate(plan["parts"]):
+        name,parent = part["id"],part["parent"]
+        order[name] = i
+        if parent is not None:
+            children.setdefault(parent,[]).append(name)
+    hosts = {k:[] for k,v in children.items() if len(v)>1}
+    if not hosts:
+        return []
+    ids = surface["indices"]
+    for i,owner in enumerate(surface["face_parts"]):
+        if owner in hosts:
+            hosts[owner].append(_bounds(points[k] for k in ids[3*i:3*i+3]))
+    groups = []
+    for host,facets in hosts.items():
+        labels = {k:k for k in children[host]}
+
+        def root(k):
+            while labels[k]!=k:
+                labels[k] = labels[labels[k]]
+                k = labels[k]
+            return k
+
+        # Every side triangle lies in the box of two consecutive rings.
+        # Include the fan poles explicitly for offset terminal bevels.
+        slabs = []
+        ends = {}
+        for k in children[host]:
+            rows = rings[k]
+            for a,b in zip(rows,rows[1:]):
+                slabs.append((_bounds(points[j] for j in a+b),k))
+            pole = rows[-1][-1]+1
+            for row,center in ((rows[0],pole),(rows[-1],pole+1)):
+                slabs.append((_bounds(points[j] for j in [*row,center]),k))
+            p = plan["parts"][order[k]]["points"][0]
+            axis = plan["parts"][order[host]]["points"]
+            if p==axis[0] or p==axis[-1]:
+                key = p==axis[0]
+                labels[root(k)] = root(ends.setdefault(key,k))
+
+        # Sweep the widest dimension of the combined support.
+        dim = max(range(3),key=lambda j:max(s[j][1] for s,_ in slabs)-
+                                        min(s[j][0] for s,_ in slabs))
+        active = []
+        for box,k in sorted(slabs,key=lambda e:e[0][dim][0]):
+            active = [(b,t) for b,t in active if b[dim][1]>=box[dim][0]]
+            for b,t in active:
+                if k==t or root(k)==root(t):
+                    continue
+                overlap = _common(box,b)
+                if overlap and any(_common(overlap,f) for f in facets):
+                    labels[root(k)] = root(t)
+            active.append((box,k))
+        members = {}
+        for k in children[host]:
+            members.setdefault(root(k),[]).append(k)
+        groups.extend(g for g in members.values() if len(g)>1)
+    return sorted(groups,key=lambda g:order[g[0]])
+
+
 def sweeps(plan):
     """C7 input only. These individually capped tools are never exported."""
     preflight(plan)
@@ -318,8 +399,10 @@ def sweeps(plan):
                 indices.extend((center,ring[j-1],b))
         colors.extend([list(part["color"]) for _ in range(len(positions)-first)])
         sources.extend([name]*((len(indices)-offset)//3))
-    return dict(positions=positions, colors=colors, indices=indices, face_parts=sources,
+    surface = dict(positions=positions, colors=colors, indices=indices, face_parts=sources,
                 rings=rings, shared_ends=shared, attachments=[], sharp_edges=[])
+    surface["contact_groups"] = plan_groups(plan,surface)
+    return surface
 
 
 def _check_boundaries(indices, sources, joins, parts, size):

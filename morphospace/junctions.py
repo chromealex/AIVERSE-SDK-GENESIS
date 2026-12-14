@@ -414,7 +414,7 @@ def _ears(poly,pos,normal,source):
         stack.extend(((i,b),(b,k)))
 
 
-def _exterior(faces,pos,cuts,splits):
+def _exterior(faces,pos,cuts,splits,aliases=None):
     """Keep the left side of oriented chords. Flood only across uncut
     original edges, never through an existing interface or into a cap.
     """
@@ -438,6 +438,9 @@ def _exterior(faces,pos,cuts,splits):
                 rim.extend(splits.get((a,b),()))
             else:
                 rim.extend(reversed(splits.get((b,a),())))
+        if aliases:
+            rim = [aliases.get(k,k) for k in rim]
+            rim = [k for i,k in enumerate(rim) if k!=rim[i-1]]
         start = next((i for i,k in enumerate(rim) if k in ends or k in nxt),None)
         if start is None:
             # A narrow opening can fit entirely inside a coarse face.
@@ -477,7 +480,12 @@ def _exterior(faces,pos,cuts,splits):
                 poly.append(nxt.pop(poly[-1]))
             if poly.pop()!=poly[0]:
                 raise ValueError("unclosed clipped face")
-            kept.extend(_ears(poly,pos,_normal(pos,face),face))
+            # A triple point can coincide with a trace endpoint at
+            # output precision. Preserve the graph until classification.
+            reduced = poly if aliases is None else [
+                x for i,x in enumerate(poly) if _packed(pos[x])!=_packed(pos[poly[i-1]])]
+            if len(reduced)>=3:
+                kept.extend(_ears(reduced,pos,_normal(pos,face),face))
     # Components without a boundary classification cannot be silently lost.
     from collections import defaultdict
     graph = defaultdict(list)
@@ -485,6 +493,11 @@ def _exterior(faces,pos,cuts,splits):
         graph[a].extend((b,c))
         graph[b].extend((a,c))
         graph[c].extend((a,b))
+    if aliases:
+        for k in aliases:
+            graph.pop(k,None)
+        for k,row in graph.items():
+            graph[k] = [v for v in row if v not in aliases]
     todo = list(label)
     while todo:
         a = todo.pop()
@@ -493,10 +506,11 @@ def _exterior(faces,pos,cuts,splits):
                 todo.append(b)
             mark(b,label[a])
     for face in untouched:
-        if face[0] not in label:
+        key = next((k for k in face if k in label),None)
+        if key is None:
             raise ValueError("unclassified contact patch")
-        if label[face[0]]:
-            kept.append(face)
+        if label[key]:
+            kept.append(tuple(aliases.get(k,k) for k in face) if aliases else face)
     if not kept:
         raise ValueError("buried part")
     return kept
@@ -623,9 +637,276 @@ def _annulus(rim,mouth,uv):
     return out[::-1]
 
 
+def _inside(point,faces,pos):
+    """Odd ray parity, retry a different direction on an edge hit."""
+    for direction in ((1.,.317,.213),(-.131,1.,.777),(.835,-.547,1.)):
+        hits = 0
+        for f in faces:
+            n = _normal(pos,f)
+            den = _dot(n,direction)
+            if not den:
+                continue
+            t = _dot(n,_sub(pos[f[0]],point))/den
+            if t<=0:
+                continue
+            p = [x+t*v for x,v in zip(point,direction)]
+            side = [_dot(n,_cross(_sub(pos[b],pos[a]),_sub(p,pos[a]))) for a,b in _sides(f)]
+            if min(side)<0:
+                continue
+            if min(side)==0:
+                break
+            hits += 1
+        else:
+            return hits%2==1
+    raise ValueError("ambiguous inclusion")
+
+
+def _arrange(parts,faces,pos,colors):
+    """Intersect all candidates on the same closed surfaces before cutting."""
+    from collections import defaultdict
+    from itertools import combinations
+    boxes = [_extent(pos,{k for f in fs for k in f}) for fs in faces]
+    splits = defaultdict(list)
+    traces = {}
+    source = {f:i for i,fs in enumerate(faces) for f in fs}
+    facets = {}
+    chords = defaultdict(list)
+    for i,k in combinations(range(len(parts)),2):
+        if not _overlap(boxes[i],boxes[k]):
+            continue
+        try:
+            rings,cuts,points = _trace(faces[i],faces[k],pos,colors,parts[0]["color"])
+        except ValueError as exc:
+            if i and str(exc) in ("no transverse contact","separate contact bounds"):
+                continue
+            raise
+        traces[i,k] = rings
+        for edge,new in points.items():
+            splits[edge].extend(new)
+        for f,segments in cuts.items():
+            for a,b in segments:
+                facets[a,b] = f
+                chords[f].append((a,b,k if source[f]==i else i))
+    # Three surfaces meet on a crossing of two directed chords in
+    # their common source face. Insert the same node into all three
+    # pair traces and record which side of the third sheet is exterior.
+    events = defaultdict(list)
+    for f,items in chords.items():
+        i = source[f]
+        for (a,b,k),(c,d,h) in combinations(items,2):
+            if k==h or min(i,k,h)!=i:
+                continue
+            n = _normal(pos,f)
+            u,v,w = _sub(pos[b],pos[a]),_sub(pos[d],pos[c]),_sub(pos[c],pos[a])
+            den = _dot(n,_cross(u,v))
+            if not den:
+                continue
+            t = _dot(n,_cross(w,v))/den
+            r = _dot(n,_cross(w,u))/den
+            if not (0<t<1 and 0<r<1):
+                continue
+            g,l = facets[b,a],facets[d,c]
+            xyz = [x+t*y for x,y in zip(pos[a],u)]
+            third = []
+            for p,q,other in chords[g]:
+                if other==h and facets[q,p]==l:
+                    delta = _sub(pos[q],pos[p])
+                    s = _dot(_sub(xyz,pos[p]),delta)/_dot(delta,delta)
+                    if 0<s<1:
+                        third.append((p,q,s))
+            if len(third)!=1:
+                raise ValueError("unresolved triple crossing")
+            p,q,s = third[0]
+            idx = len(pos)
+            pos.append(xyz)
+            colors.append(list(parts[0]["color"]))
+            for x,y,m,other,z in ((a,b,t,h,l),(c,d,r,k,g),(p,q,s,i,f)):
+                outward = _dot(_sub(pos[y],pos[x]),_normal(pos,z))>0
+                events[x,y].append((m,idx,other,outward))
+                events[y,x].append((1-m,idx,other,not outward))
+
+    live = defaultdict(list)
+    visible = set()
+    fillets = []
+    for (i,k),rings in traces.items():
+        for ring in rings:
+            initial = {}
+            for n,x in enumerate(ring):
+                y = ring[n-1]
+                for _,_,h,outside in sorted(events[y,x]):
+                    initial[h] = outside
+            for h,box in enumerate(boxes):
+                if h in (i,k) or h in initial:
+                    continue
+                xyz = pos[ring[0]]
+                if all(lo<=x<=hi for x,(lo,hi) in zip(xyz,box)):
+                    initial[h] = not _inside(xyz,faces[h],pos)
+            state = initial.copy()
+            for n,x in enumerate(ring):
+                y = ring[n-1]
+                a = y
+                for _,b,h,outside in sorted(events[y,x])+[(1.,x,None,True)]:
+                    if all(state.values()):
+                        live[facets[y,x]].append((a,b))
+                        live[facets[x,y]].append((b,a))
+                        visible.update((a,b))
+                        if i:
+                            fillets.append((a,b))
+                    if h is not None:
+                        if state[h]==outside:
+                            raise ValueError("inconsistent triple crossing")
+                        state[h] = outside
+                    a = b
+            if state!=initial:
+                raise ValueError("open intersection cycle")
+    partition = {}
+    for edge,row in splits.items():
+        origin = pos[edge[0]]
+        partition[edge] = sorted((x for x in row if x in visible),key=lambda x:dist(pos[x],origin))
+    aliases = {k:x for edge,row in partition.items() for x in row for k in edge
+               if _packed(pos[k])==_packed(pos[x])}
+    result = [_exterior(fs,pos,live,partition,aliases) for fs in faces]
+    # Weld only identical packed seam positions, never nearby stations.
+    canonical = {}
+    def weld(k):
+        return canonical.setdefault(_packed(pos[k]),k) if k in visible else k
+    result = [[tuple(weld(k) for k in f) for f in region] for region in result]
+    fillets = [(weld(a),weld(b)) for a,b in fillets if weld(a)!=weld(b)]
+    return result,fillets
+
+
+def _fillet(parts,regions,edges,pos,colors):
+    """Replace each exposed sibling crease by a narrow host saddle.
+    Subdivide both fans, leaving the two triple points and all original
+    station vertices fixed. Never bridge a gap between separate solids.
+    """
+    from collections import Counter,defaultdict
+    degree = Counter(k for e in edges for k in e)
+    if any(n>2 for n in degree.values()):
+        raise ValueError("non-manifold crease")
+    active = set(degree)
+    if not active:
+        return
+    new = {}
+    fan = defaultdict(list)
+
+    def setback(a,b):
+        if b in degree:
+            return b
+        if (a,b) not in new:
+            # Stay within both local incident triangles.
+            new[a,b] = len(pos)
+            pos.append([x+(y-x)*.2 for x,y in zip(pos[a],pos[b])])
+            colors.append(list(parts[0]["color"]))
+            fan[a].append(new[a,b])
+        return new[a,b]
+
+    saddle = []
+    for i in range(len(regions)):
+        remain = []
+        for face in regions[i]:
+            count = sum(x in active for x in face)
+            if count==0:
+                remain.append(face)
+                continue
+            if count==3:
+                saddle.append(face)
+                continue
+            start = next(k for k,x in enumerate(face) if (x in active)==(count==1))
+            a,b,c = face[start:]+face[:start]
+            if count==1:
+                u,v = setback(a,b),setback(a,c)
+                tip,base = saddle,remain
+            else:
+                u,v = setback(b,a),setback(c,a)
+                tip,base = remain,saddle
+            tip.append((a,u,v))
+            if u!=b:
+                base.append((u,b,v))
+            if v!=c:
+                base.append((b,c,v))
+        if not remain:
+            raise ValueError("no exterior fan")
+        regions[i] = remain
+    regions[0].extend(saddle)
+    # Bound displacement by the available altitude on both sides.
+    # A long edge is not a valid proxy for clearance on a sliver.
+    clearance = {}
+    for tri in saddle:
+        for i,a in enumerate(tri):
+            if a in active:
+                b,c = pos[tri[i-1]],pos[tri[i-2]]
+                span = dist(b,c)
+                if not span:
+                    raise ValueError("collapsed saddle")
+                altitude = hypot(*_normal(pos,tri))/span
+                clearance[a] = min(clearance.get(a,altitude),altitude)
+    for a,row in fan.items():
+        if degree[a]!=2:
+            continue
+        avg = [sum(x)/len(row) for x in zip(*(pos[k] for k in row))]
+        travel = dist(pos[a],avg)
+        if travel:
+            mix = min(.5,clearance[a]/(4*travel))
+            pos[a] = [x+(y-x)*mix for x,y in zip(pos[a],avg)]
+
+
+def _joint(parts,faces,pos,colors):
+    regions,edges = _arrange(parts,faces,pos,colors)
+    _fillet(parts,regions,edges,pos,colors)
+    return regions,[_boundary(fs) for fs in regions[1:]]
+
+
+def _siblings(parts,children):
+    requested = list(children)
+    selected = set(requested)
+    if len(selected)<2 or len(selected)!=len(requested) or not selected<=parts.keys():
+        raise ValueError("invalid contact group")
+    parents = {parts[k]["parent"] for k in selected}
+    if len(parents)!=1 or None in parents:
+        raise ValueError("not siblings")
+    return [parents.pop()]+[k for k in parts if k in selected]
+
+
+def _group_patch(parts,keys,faces,pos,colors):
+    regions,loops = _joint([parts[k] for k in keys],[faces[k] for k in keys],pos,colors)
+    links = [dict(parent=keys[0],child=k,boundary=row) for k,row in zip(keys[1:],loops)]
+    return dict(zip(keys,regions)),links
+
+
+def _active(plan,surface):
+    parts = {}
+    for part in plan["parts"]:
+        name = part["id"]
+        if (not isinstance(name,str) or name in parts or
+                part["parent"] is not None and part["parent"] not in parts):
+            raise ValueError("invalid active hierarchy")
+        parts[name] = part
+    if (not parts or set(parts)!=set(surface["rings"]) or
+            set(parts)!=set(surface["face_parts"]) or
+            len(surface["indices"])!=3*len(surface["face_parts"]) or
+            len(surface["positions"])!=len(surface["colors"]) or
+            not set(surface.get("shared_ends",()))<=parts.keys()):
+        raise ValueError("stale active sweeps")
+    return parts
+
+
+def stitch_group(plan,surface,children):
+    """Diagnostic patch, built from original sweeps only. Inputs remain owned by C23."""
+    parts = _active(plan,surface)
+    keys = _siblings(parts,children)
+    faces = {k:[] for k in keys}
+    for owner,tri in zip(surface["face_parts"],_triangles(surface["indices"]),strict=True):
+        if owner in faces:
+            faces[owner].append(tri)
+    pos,colors = list(surface["positions"]),list(surface["colors"])
+    regions,links = _group_patch(parts,keys,faces,pos,colors)
+    return _pack(regions,links,pos,colors)
+
+
 def stitch(plan, surface):
     """C23 rounded sweeps. Consume closed caps only on a successful joint."""
-    parts = {p["id"]:p for p in plan["parts"]}
+    parts = _active(plan,surface)
     loops = surface["rings"]
     pos,colors = list(surface["positions"]),list(surface["colors"])
     faces = {k:[] for k in parts}
@@ -643,7 +924,18 @@ def stitch(plan, surface):
     for owner,tri in zip(surface["face_parts"],_triangles(surface["indices"]),strict=True):
         faces[owner].append(tri)
     attachments = []
+    grouped = set()
+    for children in surface.get("contact_groups",()):
+        keys = _siblings(parts,children)
+        if grouped.intersection(keys[1:]):
+            raise ValueError("duplicate contact group")
+        regions,links = _group_patch(parts,keys,faces,pos,colors)
+        faces.update(regions)
+        attachments.extend(links)
+        grouped.update(keys[1:])
     for name,p in parts.items():
+        if name in grouped:
+            continue
         parent = p["parent"]
         if parent is None:
             continue
@@ -695,6 +987,12 @@ def stitch(plan, surface):
             attachments.append(dict(child=name,parent=parent,boundary=rows[0]))
         except ValueError as exc:
             raise ValueError(f"join {parent}/{name}: {exc}") from exc
+    return _pack(faces,attachments,pos,colors)
+
+
+def _pack(faces,attachments,pos,colors):
+    if any(not region for region in faces.values()):
+        raise ValueError("missing exterior")
     # Both owners must retain the interface in opposite directions.
     owners_by_edge = {}
     for owner,tris in faces.items():
