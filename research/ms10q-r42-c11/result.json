@@ -1,0 +1,52 @@
+{
+  "blocked": 5,
+  "changedWitness": 0,
+  "jobs": 6,
+  "journals": {
+    "overlap": "a437d6e5107f4623deb4bfcfe6b846dbda1ff669b161876a9c92da7142479be1",
+    "unknown": "8aec26d10a35d68f582d98a8370c35001c6c08a48cae895f932ee15f1e8cb6fc"
+  },
+  "maxima": {
+    "bounds": 32768,
+    "cell": 16384,
+    "end": 1,
+    "exclude": 4751,
+    "extra": 4096,
+    "inside": 1,
+    "owners": 1,
+    "peakDepth": 24,
+    "peakQueue": 10650,
+    "pending": 10650,
+    "probes": 18392,
+    "root": 46,
+    "scan": 1242,
+    "source": 36,
+    "split": 13504
+  },
+  "reasons": {
+    "budget": 7,
+    "cell": 2,
+    "extra": 8,
+    "scan": 92
+  },
+  "total": {
+    "bounds": 247624,
+    "cell": 123812,
+    "end": 109,
+    "exclude": 24304,
+    "extra": 38636,
+    "inside": 2,
+    "owners": 109,
+    "pending": 75471,
+    "probes": 163850,
+    "root": 271,
+    "scan": 25706,
+    "source": 1784,
+    "split": 99506
+  },
+  "transitions": {
+    "overlap_overlap": 100,
+    "unknown_overlap": 2,
+    "unknown_unknown": 7
+  }
+}
