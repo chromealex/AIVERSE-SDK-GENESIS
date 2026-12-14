@@ -435,7 +435,7 @@ Result solve(const Rig& rig,const Options& o) {
                         h*=h;
                     }
                     const V tip=chains[l].rest.back();
-                    t[l]={centre[l]+x,tip.y+.10*L*h,tip.z};
+                    t[l]={centre[l]+x,tip.y+.14*L*h,tip.z};
                     lifts[l]=h;
                 }
             } else {
