@@ -27,6 +27,17 @@ def _reach(w, h, angle):
     return w*h/sqrt(c*c + s*s)
 
 
+def _slope(part, fraction, angle):
+    """Axis direction and d(reach)/ds of the segment that holds `fraction`."""
+    points, radii = part["points"], part["radii"]
+    f = fraction * (len(points)-1)
+    i = min(int(f), len(points)-2)
+    a = [y-x for x, y in zip(points[i], points[i+1])]
+    n = sqrt(a[0]*a[0] + a[1]*a[1] + a[2]*a[2])
+    slope = (_reach(*radii[i+1], angle) - _reach(*radii[i], angle))/n
+    return [x/n for x in a], slope
+
+
 def _inset(reach, child):
     # Distance from the parent axis at which the rim of a child root of radius
     # `child` lies on the parent surface, so the join loop is the root section.
@@ -115,7 +126,7 @@ class _Plan:
                 points = [root]
                 for k in range(4):
                     t = k/3
-                    pitch = t*v["tilt"] + 1.2*(v["tilt"]/2+lift)*sin(pi*t)
+                    pitch = t*v["tilt"] + .8*(v["tilt"]/2+lift)*sin(pi*t)
                     points.append(_move(points[-1], _direction(0, pitch), length/4))
             else:
                 axis = _direction(0, v["tilt"])
@@ -146,7 +157,14 @@ class _Plan:
             angle = _clear(angle, size, _reach(w, h, angle))
             reach = _reach(w, h, angle)
             unit = _move([cos(angle), 0, 0], self.up, sin(angle))
-            points = [_move(center, unit, t) for t in (_inset(reach, size), reach+.3*size)]
+            # Stand on the head surface normal (taper included), so the root
+            # rim is level and every side of the sensor is measurable.
+            axis, slope = _slope(head, v["sensorPosition"], angle)
+            normal = _move(unit, axis, -slope)
+            k = sqrt(normal[0]*normal[0] + normal[1]*normal[1] + normal[2]*normal[2])
+            normal = [x/k for x in normal]
+            surface = _move(center, unit, reach)
+            points = [_move(surface, normal, _inset(reach, size)-reach), _move(surface, normal, 1.5*size)]
             self.add(head, points, [[size]*2, [size*.88]*2], [.01, .012, .018], role="sensor")
 
     def appendages(self, body, head, a):
