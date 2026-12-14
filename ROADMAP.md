@@ -16,7 +16,7 @@ Every task must point at an item below. New stages start only after stage 3.
 - [ ] Back up and prune local branches (fewer than 10 left).
 - [ ] Choose a code licence (MIT or Apache-2.0).
 - [ ] Update the engine pin and run `consumer_check.py`.
-- [ ] Close Core 2.0 minimally: one reproducible ECS population run through the plugin in both numeric modes, under CTest.
+- [x] Close Core 2.0 minimally: one reproducible ECS population run through the plugin in both numeric modes, under CTest (`ecosystem`).
 
 **Exit:** a fresh clone builds from README, CTest is green in modes 0 and 1, no science results in the repository.
 

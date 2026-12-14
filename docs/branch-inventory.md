@@ -13,8 +13,13 @@
 
 - `main` + слияние `b045fa4c` (генератор `morphospace/`, `src/Morphospace.h`,
   метод `morphospace`, тесты).
-- CTest по умолчанию: 12/12 в режимах 0 и 1 (`plugin`, `snapshot`, `q1_control`,
+- CTest по умолчанию: 14/14 (+ `ecosystem_0/1`) в режимах 0 и 1 (`plugin`, `snapshot`, `q1_control`,
   `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`).
+- Рантайм экосистемы `src/Ecosystem.h` и метод `ecosystem`: порт популяции
+  Core 2.1 `6cfd16a2` без климата и химии, паритет с Core 2.1 побитно
+  ([docs/ecosystem.md](ecosystem.md)). Сами `Core20*`/`Core21*` не вливались.
+  Ветки `core20-*`/`core21-*` на GitHub отсутствуют; коммиты Core 2.0/2.1
+  доступны только как предки `codex/genesis-morphospace10-coordination`.
 - Приёмка Q1 вынесена под `-DGENESIS_MORPH_ACCEPTANCE=ON` без изменения порогов.
   Сейчас она не проходит, как и в handoff R4.2: `morphospace_0/1` падают на
   `arthropod` (`unmatched crossing incidence`), `q1_references_0/1` — 2 из 28.

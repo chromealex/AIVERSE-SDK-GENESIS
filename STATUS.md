@@ -19,10 +19,11 @@
 | `fauna` | травоядное от общего предка (схема 5) |
 | `origins`, `physiology` | план тела потребителя, органы и движение (схемы 6, 7) |
 | `world` | одна планета → готовый набор существ, рецепты `biosphere` и `fauna` внутри (схема 26) |
+| `ecosystem` | ECS-популяция Core 2.1 без климата и химии, побайтная паритетность режимов ([docs/ecosystem.md](docs/ecosystem.md)) |
 | `morphospace` | ECS-снимок для генератора тела `morphospace/` (Python) |
 
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
-`src/` — около 2,2 тыс. строк (до разделения ~12,5 тыс.).
+`src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
 
 ## Сборка и проверка
 
@@ -34,7 +35,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 12/12 в режимах 0 и 1 (`plugin`, `snapshot`, `q1_control`,
+CTest по умолчанию: 14/14 в режимах 0 и 1 (`plugin`, `ecosystem`, `snapshot`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 

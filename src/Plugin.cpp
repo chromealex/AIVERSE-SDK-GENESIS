@@ -1,4 +1,5 @@
 #include "Morphospace.h"
+#include "EcosystemReply.h"
 #include "Fauna.h"
 #include "Origins.h"
 #include "Physiology.h"
@@ -438,10 +439,11 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="init" || method=="lifecycle") return reply.ok();
         static const std::set<std::string> methods{
             "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace"};
+            "origins","physiology","morphospace","ecosystem"};
         if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
         try {
             if (method=="morphospace") return reply.ok(morphospace::reply(args));
+            if (method=="ecosystem") return reply.ok(ecosystem::bridge::reply(args));
             const bool coupled=method=="physiology";
             const bool consumer=method=="fauna" || method=="world" || method=="origins" || coupled;
             auto r=read(args,method=="biosphere" || consumer,consumer,coupled);
