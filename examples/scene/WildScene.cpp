@@ -342,10 +342,9 @@ struct App {
         while (acc>=living::World::kDt && steps<catchUp) { wild->step(); tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
         if (steps==catchUp) acc=0;
         for (const auto& e:wild->takeEvents()) {
-            if (e.kind==living::EventKind::tamed || e.kind==living::EventKind::killed || e.kind==living::EventKind::bitten ||
-                e.kind==living::EventKind::preyed)
-                std::printf("event %s %s at %.0f,%.0f\n",e.kind==living::EventKind::tamed ? "tamed" : e.kind==living::EventKind::killed ? "killed" :
-                    e.kind==living::EventKind::bitten ? "bitten" : "preyed",bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
+            using K=living::EventKind;
+            if (e.kind==K::tamed || e.kind==K::killed || e.kind==K::bitten || e.kind==K::preyed || e.kind==K::charged || e.kind==K::defended)
+                std::printf("event %s %s at %.0f,%.0f\n",living::name(e.kind),bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
         }
         land.update(d,player.x,player.z);
         const int W=d.framebufferWidth(), H=d.framebufferHeight();
