@@ -66,7 +66,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h Symbiosis.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h PlantLife.h Symbiosis.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -112,6 +112,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)
   target_link_libraries(symbiosis${mode} PRIVATE genesis_package${mode})
   add_test(NAME symbiosis_${mode} COMMAND symbiosis${mode} "${CMAKE_BINARY_DIR}/symbiosis-${mode}.txt")
+  # Plant life (src/PlantLife.h): wind sway, growth and seasons of the plant plans.
+  add_executable(plantlife${mode} tests/PlantLife.cpp)
+  target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
+  add_test(NAME plantlife_${mode} COMMAND plantlife${mode} "${CMAKE_BINARY_DIR}/plantlife-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -149,6 +153,9 @@ set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
+add_test(NAME plantlife_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/plantlife-0.txt" "${CMAKE_BINARY_DIR}/plantlife-1.txt")
+set_tests_properties(plantlife_parity PROPERTIES DEPENDS "plantlife_0;plantlife_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.
