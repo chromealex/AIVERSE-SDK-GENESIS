@@ -357,16 +357,25 @@ Hover, Dive, BankLeft, BankRight (~10k faces, ~30 ms). The scenes bake flyers th
 `humanoidPlan(HumanoidLook)` builds the player figure as a plan from human proportions (the trait
 vector's upright biped puts the shoulders on the back of a creature torso): pelvis and chest in one
 chained tube, neck, head with a hair cap and eyes, legs ending in one foot "digit" each (so
-`bindGait` finds two walking legs), arms that hang above the ground and stay out of the gait.
+`bindGait` finds two walking legs), arms that hang above the ground and stay out of the gait; hands with a flat palm, four fingers and
+a thumb; a face with eyes, nose, lips, brows and ears (~12k faces, 129 bones).
 `bake::bakeHumanoid` adds the gait ladder (Walk, Run, WalkToRun, RunToWalk), Idle, a held Crouch
 pose and `armSwing` (each arm swings opposite to its leg, phase read from the hip keys). 1.75 m,
-~6.3k faces, 67 bones, ~50 ms. `genesis_export player out.glb [--height M] [--build B]` writes it
+~50 ms. `genesis_export player out.glb [--height M] [--build B]` writes it
 for other engines. Test: `morph_loft` (every reference animal lofts without folded faces, bird
 feathers are flat vanes, clips present, bakes byte-reproducible).
 
+![player face and hands; bird with legs tucked in Flap](images/loft-player-face-hands.jpg)
+![](images/loft-bird-tucked.jpg)
+
+In flight clips (Flap, Soar, Dive, Bank*, Glide*) `tuckLegs` (MorphMotion.h) folds every walking
+leg back along the body with the toes trailing; Hover lets them hang halfway. Bake.h applies it to
+every bake, so any flyer of any planet tucks its legs. Scene caches key lofted bodies with `kLoftVersion`
+(Lineage.h): bump it when the loft mesher or flight clips change.
+
 Limitations: overlapping parts (seams show as creases where a leg enters the body), feathers use one
-accent colour, the bird keeps its legs down in flight clips, the figure has no fingers or face
-detail and bends its knees a little in Walk (the gait solver crouches reach-limited legs).
+accent colour, the figure's fingers do not move (no grip clip) and its face has no expressions; it
+bends its knees a little in Walk (the gait solver crouches reach-limited legs).
 
 ## Findings that no mesher can fix (were raised with the owner)
 

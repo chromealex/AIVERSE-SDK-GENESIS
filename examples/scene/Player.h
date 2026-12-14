@@ -24,7 +24,7 @@ public:
     bool load(gfx::Device& dev,const std::filesystem::path& dir,const morph::HumanoidLook& look={}) {
         // Bump the number when the figure, the loft mesher or the clips change: old files are not reused.
         char name[96];
-        std::snprintf(name,sizeof name,"player-1-%.3f-%.3f.glb",look.height,look.build);
+        std::snprintf(name,sizeof name,"player-2-%.3f-%.3f.glb",look.height,look.build);
         const auto glb=dir/name;
         try {
             if (!std::filesystem::exists(glb) || !std::filesystem::exists(glb.string()+".json")) {

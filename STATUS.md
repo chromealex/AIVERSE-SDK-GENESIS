@@ -15,7 +15,7 @@
 SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого метода, её стабильность
 и закрепление `"schema"` в запросе описаны в [docs/api.md](docs/api.md); метод `api`
 возвращает эту таблицу, тест `api_0/1` сверяет её с ответами. Руководство разработчика —
-[docs/guide.md](docs/guide.md), туториалы — [docs/tutorials](docs/tutorials/README.md), примеры игр — [examples/game](examples/game/README.md) и [examples/terraformer](examples/terraformer/README.md). Миграции схем — шаги `Step` в `src/Api.h`.
+[docs/guide.md](docs/guide.md), туториалы 1–8 — [docs/tutorials](docs/tutorials/README.md), карта всех систем — [docs/README.md](docs/README.md), примеры игр — [examples/game](examples/game/README.md) и [examples/terraformer](examples/terraformer/README.md). Миграции схем — шаги `Step` в `src/Api.h`.
 **Меняя ответ метода, поднимите схему в методе, в `src/Api.h`, в docs/api.md и CHANGELOG.md.**
 
 ## Что работает
@@ -95,7 +95,7 @@ TerraWeave движка по планам растений (`examples/scene/Terr
 воздуха от давления, температуры и состава газа, высота атмосферы от тяжести, водяная дымка и рыжая
 пыль сухих миров. `examples/scene/Atmosphere.h` передаёт это физическому небу PRISMA (небо, облака там,
 где есть вода, лучи солнца сквозь кроны) и подгоняет под него цвет солнца, рассеянный свет и туман;
-AO PRISMA пока по `GENESIS_WILD_AO=1` (на гранёном террейне даёт полосы). Радиус планеты, высоты слоёв и цвет пыли в самом движке — AIVERSE PR 591, влит; пин движка `ccb34213` включает их в сценах.
+AO PRISMA пока по `GENESIS_WILD_AO=1` (на гранёном террейне даёт полосы). Радиус планеты, высоты слоёв и цвет пыли в самом движке — AIVERSE PR 591, влит; пин движка (сейчас `e7d70775`) включает их в сценах.
 
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
@@ -115,13 +115,13 @@ AO PRISMA пока по `GENESIS_WILD_AO=1` (на гранёном террей�
 
 ```sh
 git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
-git -C "$AIVERSE_ROOT" checkout ccb342136072f24338c8466a3d628e2ad72a599c
+git -C "$AIVERSE_ROOT" checkout e7d7077569e641a7ae084becc303474d491f4897
 cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…03`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
@@ -143,7 +143,7 @@ CI (`.github/workflows/platforms.yml`) собирает и гоняет тот �
   GLB побайтно совпадает с Python, ходячие получают клипы `gait` (с `--gaits` ещё рысь/галоп/прыжковый галоп/иноходь/бег/скачки по массе и тяжести и переходы между ними без скольжения стоп; с `--actions` прыжок, лазание, копание, плавание лапами, [docs/gait.md](docs/gait.md)), с `--manoeuvres` парение, зависание, пике, виражи, рывок и повороты в воде, реактивный толчок, с `--emotions` позы и мимика страха, угрозы и любопытства, остальные — `Swim`, `Slither`, `Flap`, `Glide`, `Snap`, `Sway` (`--motion`), тесты `morph_export`, `morph_motion`. В сценах клип выбирается по поведению (`src/Animate.h`): аллюр по скорости с переходами, страх/угроза/любопытство на месте, плавание и полёт с поворотами (тест `animate`). Тонкие органы новых форм (пластины, кувшины, ловушки) SDF-мешер пока не замыкает.
 - Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
   закрыт прокси, поэтому GLB деревьев там не запекаются.
-- Пин движка поднят до `ccb34213` (main AIVERSE с физическим небом планет, PR 591).
+- Пин движка поднят до `e7d70775` (main AIVERSE с физическим небом планет, PR 591, и зелёной травой meadow, PR 592).
 - Хищник в `world` — художественная производная тела оленя и пока выглядит как
   оленёнок. Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`examples/scene/Bake.h`),
   кроме летунов: их крылья мешер не строит за 5 минут. Мешер на части планов оставляет
