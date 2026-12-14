@@ -254,27 +254,25 @@ public:
         }
     }
 
-    // Gliding membrane along each flank (animals.py membrane).
+    // Gliding membrane out of each flank (animals.py membrane): straight axis, chord along the body.
     void membrane(int body, const Appendage& a) {
         int n = a.segments;
         double reach = pymax(a.spacing, .05);
         double lo = pymax(0., a.position - reach), hi = pymin(1., a.position + reach);
+        auto [center, wh] = sampleAxis(parts[body], (lo + hi)/2);
         double angle = a.pitch;
+        double chord = length*(hi - lo)/2;
+        double root = .8*reachOf(wh[0], wh[1], angle);
         for (int sign : {-1, 1}) {
             Vec3 across = move({sign*std::cos(angle), 0., 0.}, up, std::sin(angle));
             std::vector<Vec3> pts;
             std::vector<Vec2> radii;
             for (int i = 0; i <= n; ++i) {
                 double t = (double)i/n;
-                auto [center, wh] = sampleAxis(parts[body], lo + (hi - lo)*t);
-                double span = a.length*(.3 + .7*std::sin(PI*t))/2;
-                double out = .8*reachOf(wh[0], wh[1], angle) + span;
-                Vec3 p = center;
-                p[0] += sign*std::cos(angle)*out;
-                pts.push_back(move(p, up, std::sin(angle)*out));
-                radii.push_back({span, a.depth*(.6 + .4*std::sin(PI*t))/2});
+                pts.push_back(move(center, across, root + a.length*t));
+                radii.push_back({chord*(1 - .35*t), a.depth*(1 - .5*t)/2});
             }
-            add(body, pts, radii, a.color, across, "membrane");
+            add(body, pts, radii, a.color, forward, "membrane");
         }
     }
 

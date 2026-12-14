@@ -24,6 +24,9 @@
 //   radiation    dose behind the magnetic field: thick, waxy, scale leaves and
 //                red protective pigment
 //   ocean        land share (cover) and the aquatic layer
+//   nitrogen     soil nitrogen: fixed from the N2 partial pressure, washed out
+//                by heavy rain. Poor, wet, sunny ground makes catching insects
+//                pay (snap traps where it is mild, pitchers where it is hot)
 //
 // Discrete traits (habit, stem, leaf) switch where the costs of two forms
 // cross; every alternative and its cost is reported in `options`. Continuous
@@ -52,7 +55,7 @@ inline constexpr std::array<Layer,4> layers{Layer::canopy,Layer::shrub,Layer::gr
 // frond: a flexible stalk with blades, carried by water.
 enum class Habit { branched, columnar, rosette, tuft, cushion, frond };
 enum class Stem { woody, succulent, herbaceous, flexible };
-enum class Leaf { broad, needle, frond, spine, fleshy, blade, scale };
+enum class Leaf { broad, needle, frond, spine, fleshy, blade, scale, trap, pitcher };
 
 inline const char* name(Layer l) {
     switch (l) {
@@ -96,6 +99,8 @@ inline const char* name(Leaf l) {
         case Leaf::fleshy: return "fleshy";
         case Leaf::blade: return "blade";
         case Leaf::scale: return "scale";
+        case Leaf::trap: return "trap";
+        case Leaf::pitcher: return "pitcher";
     }
     return "broad";
 }
@@ -114,6 +119,7 @@ inline I exp2Twelfths(I x) {
 struct Factors {
     I gravity=1000, light=1000, productivity=1000, aridity=1000, wind=1000, season=1000;
     I need=0;                  // radiation dose to block (BodyPlan units)
+    I soil=1000;               // soil nitrogen, Earth 1000
     I temperature=15, ocean=710;
     I red=500;                 // red share of the spectrum, Sun 500
 };
@@ -139,6 +145,11 @@ inline Factors factors(const Environment& e) {
     // Growing season: none at a mean of -15 C, full at 15 C and above.
     f.season=std::clamp<I>((f.temperature+15)*1000/30,0,1000);
     f.need=std::max<I>(b.dose-1000,0)/8;
+    // Fixation follows the N2 partial pressure; rain above 1200 mm leaches it.
+    const I nitrogen=P*std::clamp<I>(e.nitrogen_permille,0,1000)/101325*1000/780;
+    const I rain=std::clamp<I>(e.rain_mm,0,10000);
+    const I leach=rain>1200 ? sqrtP(1200*1000/rain) : 1000;
+    f.soil=std::clamp<I>(mul(nitrogen,leach),0,3000);
     return f;
 }
 
@@ -164,6 +175,9 @@ inline LeafInfo info(Leaf l,Layer layer) {
         case Leaf::blade: return layer==Layer::aquatic ? LeafInfo{50,0,0,0,35,20,0,400,0}
                                                        : LeafInfo{0,15,8,8,38,20,5,400,40};
         case Leaf::scale: return {200,1,0,1,35,30,0,900,0};
+        // Traps photosynthesise poorly and need wet, bright ground.
+        case Leaf::trap: return {150,60,6,15,24,30,10,100,150};
+        case Leaf::pitcher: return {170,70,14,20,36,20,15,100,120};
     }
     return {0,0,0,0,0,0,0,0,0};
 }
@@ -178,7 +192,8 @@ inline std::vector<Form> forms(Layer l) {
         case Layer::shrub: return {{Habit::branched,Stem::woody,Leaf::broad},{Habit::branched,Stem::woody,Leaf::needle},
                                    {Habit::columnar,Stem::succulent,Leaf::spine},{Habit::rosette,Stem::succulent,Leaf::fleshy}};
         case Layer::ground: return {{Habit::tuft,Stem::herbaceous,Leaf::blade},{Habit::rosette,Stem::herbaceous,Leaf::broad},
-                                    {Habit::rosette,Stem::succulent,Leaf::fleshy},{Habit::cushion,Stem::herbaceous,Leaf::scale}};
+                                    {Habit::rosette,Stem::succulent,Leaf::fleshy},{Habit::cushion,Stem::herbaceous,Leaf::scale},
+                                    {Habit::rosette,Stem::herbaceous,Leaf::trap},{Habit::rosette,Stem::herbaceous,Leaf::pitcher}};
         case Layer::aquatic: return {{Habit::frond,Stem::flexible,Leaf::frond},{Habit::tuft,Stem::herbaceous,Leaf::blade}};
     }
     return {};
@@ -208,6 +223,8 @@ inline I cost(const Form& form,Layer layer,const Factors& f) {
     if (form.habit==Habit::rosette && layer==Layer::shrub) c+=20;
     // Water stored in a stem is weight to hold up.
     if (form.stem==Stem::succulent) c+=25*f.gravity/1000;
+    // Nitrogen-poor ground starves every plant that does not catch insects.
+    if (form.leaf!=Leaf::trap && form.leaf!=Leaf::pitcher) c+=450*std::max<I>(800-f.soil,0)/1000;
     return c;
 }
 
@@ -299,6 +316,12 @@ inline std::array<I,3> pigment(Leaf leaf,Layer layer,const Factors& f) {
         case Leaf::scale: {
             const std::array<I,3> lichen{170,175,110};
             for (int k=0;k<3;++k) c[k]+=(lichen[k]-c[k])*45/100;
+            break;
+        }
+        case Leaf::trap: case Leaf::pitcher: {
+            // Red nectar guides lure the prey.
+            const std::array<I,3> lure{420,90,70};
+            for (int k=0;k<3;++k) c[k]+=(lure[k]-c[k])*30/100;
             break;
         }
         default: break;
@@ -408,6 +431,8 @@ inline Plan design(Layer l,const Environment& e) {
         case Leaf::blade: p.leafMm=mul(H,l==Layer::aquatic ? 950 : 1000); p.leafWidthMm=std::max<I>(mul(6,moist),2); p.leaves=l==Layer::aquatic ? 8 : 26;
             p.leafAngleMrad=mul(320,windLeaf)+120; break;
         case Leaf::scale: p.leafMm=std::max<I>(H*6/100,2); p.leafWidthMm=std::max<I>(p.leafMm/2,1); p.leaves=0; p.leafAngleMrad=0; break;
+        case Leaf::trap: p.leafMm=mul(60,size); p.leafWidthMm=std::max<I>(p.leafMm*22/100,1); p.leaves=6; p.leafAngleMrad=1250; break;
+        case Leaf::pitcher: p.leafMm=mul(80,size); p.leafWidthMm=std::max<I>(p.leafMm*25/100,1); p.leaves=5; p.leafAngleMrad=1200; break;
     }
     p.ribs=p.leaf==Leaf::spine;
     p.floats=l==Layer::aquatic && p.leaf==Leaf::frond;
@@ -454,6 +479,8 @@ inline std::string describe(const Plan& p) {
         case Leaf::fleshy: s+=", thick fleshy leaves"; break;
         case Leaf::blade: s+=" of narrow blades"; break;
         case Leaf::scale: s+=" of tiny scale leaves"; break;
+        case Leaf::trap: s+=", leaves ending in toothed snap traps"; break;
+        case Leaf::pitcher: s+=", leaves ending in lidded pitchers"; break;
     }
     if (p.floats) s+=", gas floats";
     if (p.waxy && p.leaf!=Leaf::spine && p.leaf!=Leaf::fleshy) s+=", waxy";
@@ -488,6 +515,23 @@ inline std::string json(const Plan& p) {
 
 // ---- morphospace/1 ----------------------------------------------------------
 // The plan as a plant trait vector (morphospace/plants.py): stems, branch orders and leaves.
+// Carnivorous organs at the leaf tips (morphospace kinds trap and pitcher).
+inline std::string organs(const Plan& p) {
+    if (p.leaf!=Leaf::trap && p.leaf!=Leaf::pitcher) return "";
+    std::array<I,3> c{};
+    for (int k=0;k<3;++k) c[k]=std::clamp<I>(p.leafColor[k]+(std::array<I,3>{700,120,90}[k]-p.leafColor[k])*55/100,5,1000);
+    const I leaf=std::max<I>(p.leafMm,1);
+    const bool trap=p.leaf==Leaf::trap;
+    // A trap is two lobes 0.4 leaf long; a pitcher a vase 1.6 leaf tall.
+    const I length=trap ? leaf*40/100 : leaf*160/100, width=trap ? leaf*52/100 : leaf*50/100;
+    const I depth=std::max<I>(trap ? leaf*6/100 : leaf*4/100,1);
+    return std::string(",\"appendages\":[{\"kind\":\"")+(trap ? "trap" : "pitcher")+"\",\"layout\":\"single\""+
+        ",\"count\":"+num(p.leaves)+",\"length\":"+milli(std::max<I>(length,1))+",\"width\":"+milli(std::max<I>(width,1))+
+        ",\"depth\":"+milli(depth)+",\"segments\":"+(trap ? "4" : "6")+
+        ",\"pitch\":"+(trap ? "0.550" : "0.150")+",\"bend\":"+(trap ? "0.900" : "-0.200")+
+        ",\"digits\":"+(trap ? "5" : "0")+",\"color\":"+rgbText(c)+"}]";
+}
+
 inline std::string vector(const Plan& p) {
     const I H=std::max<I>(p.heightMm,1);
     I axes=1, orders=0, branches=0, leaves=p.leaves, divisions=0, ribs=0, segments=8;
@@ -521,6 +565,6 @@ inline std::string vector(const Plan& p) {
         ",\"branchScale\":"+milli(branchScale)+",\"leaves\":"+num(std::min<I>(leaves,128))+
         ",\"leafLength\":"+milli(std::max<I>(leafLen,1))+",\"leafWidth\":"+milli(std::max<I>(p.leafWidthMm,1))+
         ",\"leafAngle\":"+milli(leafAngle)+",\"leafBend\":"+milli(leafBend)+",\"leafDivisions\":"+num(divisions)+
-        ",\"leafColor\":"+rgbText(p.leafColor)+",\"variation\":0.100}";
+        ",\"leafColor\":"+rgbText(p.leafColor)+",\"variation\":0.100"+organs(p)+"}";
 }
 } // namespace aiverse::genesis::plantplan

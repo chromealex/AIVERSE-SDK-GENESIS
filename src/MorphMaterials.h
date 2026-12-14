@@ -43,7 +43,7 @@ inline std::string resolveCover(const std::string& cover, const std::string& rol
     if (in({"leaf", "leaflet", "blade", "trap", "tooth", "pitcher", "lid"})) return "leaf";
     if (role == "feather") return "feathers";
     if (in({"sensor", "tentacle", "fin"})) return "mucous";
-    if (in({"beak", "horn", "spine", "antenna"})) return "chitin";
+    if (in({"beak", "horn", "spine", "antenna", "plate"})) return "chitin";
     if (cover == "smooth" && in({"body", "neck", "head", "tail"})) return "mucous";
     if (cover == "shell" && isAnimal) return "chitin";
     if (cover == "cloth" && in({"head", "neck", "digit"})) return "skin";

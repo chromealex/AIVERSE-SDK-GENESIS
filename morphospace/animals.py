@@ -211,27 +211,26 @@ class _Plan:
                 self.chain(parent, root, sign*yaw, a)
 
     def membrane(self, body, a):
-        """Gliding membrane: a thin sheet along each flank between position -/+
-        spacing (at least 5 % of the body), reaching `length` sideways at the
-        dihedral `pitch` above the lateral ray, `depth` thick. Its axis runs
-        along the body, so its width is the span and `up` points outwards."""
+        """Gliding membrane: a thin sheet out of each flank, `length` wide,
+        at the dihedral `pitch` above the lateral ray, `depth` thick. Its root
+        chord runs along the body from position -/+ spacing (at least 5 % of
+        the body each way) and narrows by a third to the free edge, so the
+        axis is straight and `up` (the chord) points forwards."""
         n = a["segments"]
         reach = max(a["spacing"], .05)
         lo, hi = max(0., a["position"]-reach), min(1., a["position"]+reach)
+        center, (w, h) = _sample(body, (lo+hi)/2)
         angle = a["pitch"]
+        chord = self.length*(hi-lo)/2
+        root = .8*_reach(w, h, angle)
         for sign in (-1, 1):
             across = _move([sign*cos(angle), 0., 0.], self.up, sin(angle))
             points, radii = [], []
             for i in range(n+1):
                 t = i/n
-                center, (w, h) = _sample(body, lo+(hi-lo)*t)
-                span = a["length"]*(.3+.7*sin(pi*t))/2
-                out = .8*_reach(w, h, angle) + span
-                p = center.copy()
-                p[0] += sign*cos(angle)*out
-                points.append(_move(p, self.up, sin(angle)*out))
-                radii.append([span, a["depth"]*(.6+.4*sin(pi*t))/2])
-            self.add(body, points, radii, a["color"], across, role="membrane")
+                points.append(_move(center, across, root + a["length"]*t))
+                radii.append([chord*(1-.35*t), a["depth"]*(1-.5*t)/2])
+            self.add(body, points, radii, a["color"], self.forward, role="membrane")
 
     def plates(self, body, a):
         """Segmented armour: `count` bands across the back, `spacing` apart

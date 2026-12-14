@@ -177,6 +177,45 @@ void smooth() {
     CHECK(bp::vector(bp::design(bp::Niche::grazer,base),big)!=bp::vector(bp::design(bp::Niche::grazer,base)));
 }
 
+// Forms beyond legs, fins and wings, each where the planet's numbers make it cheapest.
+void forms() {
+    bp::Environment base;
+    for (const auto& p:bp::fauna(base)) CHECK(p.form==bp::Form::legged && p.plates==0);
+    // Heavy world: a hunter's legs carry the square-cube load; a limbless body does not.
+    auto heavy=base; heavy.gravity_mg=2000;
+    const auto serpent=bp::design(bp::Niche::predator,heavy);
+    CHECK(serpent.form==bp::Form::limbless && serpent.legPairs==0 && serpent.lengthMm>bp::design(bp::Niche::predator,base).lengthMm);
+    CHECK(bp::vector(serpent).find("\"appendages\":[]")!=std::string::npos);
+    // Three g: flapping costs too much, gliding from the trees on flank membranes does not.
+    auto crushing=base; crushing.gravity_mg=3000;
+    const auto glider=bp::design(bp::Niche::flyer,crushing);
+    CHECK(glider.form==bp::Form::gliding && glider.viable && glider.legPairs==2 && glider.wingPairs==0 && glider.wingMm>0);
+    CHECK(bp::vector(glider).find("\"kind\":\"membrane\"")!=std::string::npos && !glider.beak);
+    // Without trees there is nothing to glide from.
+    auto barren=crushing; barren.rain_mm=0;
+    CHECK(bp::design(bp::Niche::flyer,barren).form!=bp::Form::gliding);
+    // Hard radiation: a hunter wears flexible armour bands instead of a rigid shell.
+    auto hot=base; hot.radiation_permille=3000; hot.magnetic_permille=200;
+    const auto armour=bp::design(bp::Niche::predator,hot);
+    CHECK(armour.cover==bp::Cover::plates && armour.plates>=5);
+    CHECK(bp::vector(armour).find("\"kind\":\"plate\"")!=std::string::npos);
+    // A dark sea: soft arms that feel their way beat fish that hunt by sight.
+    auto dark=base; dark.light_permille=250; dark.red_permille=900;
+    const auto octo=bp::design(bp::Niche::swimmer,dark);
+    CHECK(octo.form==bp::Form::tentacled && octo.skeleton==bp::Skeleton::hydro && octo.arms==10 && octo.finPairs==0);
+    // Thin air, little dissolved oxygen: a drifting bell with a ring of tentacles.
+    auto thin=base; thin.pressure_Pa=30000;
+    const auto bell=bp::design(bp::Niche::swimmer,thin);
+    CHECK(bell.form==bp::Form::radial && bell.arms>=4 && bell.eyes==0);
+    CHECK(bp::vector(bell).find("\"symmetry\":\"radial\"")!=std::string::npos);
+    // Every option says its form, cheapest first, and what is impossible says so.
+    for (const auto& p:{serpent,glider,armour,octo,bell}) {
+        CHECK(p.options.size()>=2);
+        for (std::size_t i=1;i<p.options.size();++i) CHECK(p.options[i-1].cost<=p.options[i].cost);
+    }
+    auto impossible=base; impossible.gravity_mg=4500;
+    CHECK(!bp::design(bp::Niche::flyer,impossible).viable);
+}
 void plugin() {
     for (auto bad:{R"({"preset":"mars"})",R"({"gravityMilliG":-5})",R"({"niche":"grazer"})","[]"})
         invoke("bodyplan",bad,false);
@@ -211,6 +250,7 @@ int main(int argc,char** argv) try {
     noPresetLookup();
     otherWorlds();
     smooth();
+    forms();
     plugin();
     std::cout << "GENESIS body plans OK\n";
 } catch (const std::exception& e) {

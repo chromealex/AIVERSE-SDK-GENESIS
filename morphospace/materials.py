@@ -45,7 +45,7 @@ def resolve(cover, role):
         return "feathers"
     if role in ("sensor", "tentacle", "fin"):
         return "mucous"
-    if role in ("beak", "horn", "spine", "antenna"):
+    if role in ("beak", "horn", "spine", "antenna", "plate"):
         return "chitin"
     if cover == "smooth" and role in ("body", "neck", "head", "tail"):
         return "mucous"
