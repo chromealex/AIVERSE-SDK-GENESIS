@@ -226,6 +226,20 @@ def _overlap(a,b):
             a[2][0]<=b[2][1] and b[2][0]<=a[2][1])
 
 
+def _orientation(pos,i,k,x,y):
+    # Sort once so that swapping endpoints is an exact sign change.
+    ids = i,k,x,y
+    parity = sum(v>u for j,v in enumerate(ids) for u in ids[j+1:])
+    a,b,c,d = [pos[z] for z in sorted(ids)]
+    p,q,r = _sub(b,a),_sub(c,a),_sub(d,a)
+    value = _dot(p,_cross(q,r))
+    if abs(value)<=2e-14*hypot(*p)*hypot(*q)*hypot(*r):
+        from fractions import Fraction
+        a,b,c,d = (tuple(map(Fraction,v)) for v in (a,b,c,d))
+        value = _dot(_sub(b,a),_cross(_sub(c,a),_sub(d,a)))
+    return -value if parity%2 else value
+
+
 def _trace(host,branch,pos,colors,color):
     """Oriented surface intersection. A crossing belongs to one source
     edge and one opposite face. Both adjacent triangles reuse that node.
@@ -280,8 +294,11 @@ def _trace(host,branch,pos,colors,color):
             return None
         u = s/(s-t)
         p = [x+u*(y-x) for x,y in zip(a,b)]
+        # Test signed tetrahedra on original edges, never an already
+        # rounded plane hit. Reciprocal edge tests share a predicate.
         for x,y in _sides(face):
-            if _dot(n,_cross(_sub(pos[y],pos[x]),_sub(p,pos[x])))<0:
+            side = _orientation(pos,i,k,x,y)
+            if (t>s and side<0) or (t<s and side>0):
                 return None
         # Symmetry planes can yield two edge hits differing only in
         # cancellation noise near zero. Reuse an existing point, never
@@ -338,26 +355,63 @@ def _trace(host,branch,pos,colors,color):
     return loops,cuts,{k:list(dict.fromkeys(x for _,x in sorted(v))) for k,v in splits.items()}
 
 
-def _ears(poly,pos,normal):
+def _ears(poly,pos,normal,source):
     """Triangulate one simple exterior polygon in its source face plane."""
     def turn(a,b,c):
         return _dot(normal,_cross(_sub(pos[b],pos[a]),_sub(pos[c],pos[a])))
-    while len(poly)>3:
-        for i,b in enumerate(poly):
-            a,c = poly[i-1],poly[(i+1)%len(poly)]
-            if turn(a,b,c)<=0:
-                continue
-            if any(k not in (a,b,c) and min(turn(a,b,k),turn(b,c,k),turn(c,a,k))>=0
-                   for k in poly):
-                continue
-            yield a,b,c
+    # Projected ears with divergent binary32 winding are unusable.
+    # A nearly collinear run is common when a long source face receives
+    # many crossings. Maximize the weakest normalized area, instead of
+    # peeling slivers from the trace in insertion order.
+    grid = {k:_packed(pos[k]) for k in poly}
+    def quality(a,b,c):
+        if turn(a,b,c)<=0:
+            return 0.
+        x,y,z = grid[a],grid[b],grid[c]
+        v = _cross(_sub(y,x),_sub(z,x))
+        if _dot(v,normal)<=0:
+            return 0.
+        q = hypot(*v)/(dist(x,y)**2+dist(y,z)**2+dist(z,x)**2)
+        return q if any(k in source for k in (a,b,c)) else q*1e-6
+    if len(poly)>96:
+        # Keep memory bounded for very large holes.
+        while len(poly)>96:
+            candidates = []
+            for i,b in enumerate(poly):
+                a,c = poly[i-1],poly[(i+1)%len(poly)]
+                q = quality(a,b,c)
+                if q and not any(k not in (a,b,c) and min(turn(a,b,k),turn(b,c,k),turn(c,a,k))>=0
+                                 for k in poly):
+                    candidates.append((q,i,(a,b,c)))
+            if not candidates:
+                raise ValueError("unresolved contact ear")
+            _,i,tri = max(candidates)
+            yield tri
             poly.pop(i)
-            break
-        else:
-            raise ValueError("non-simple contact polygon")
-    if len(poly)!=3 or turn(*poly)<=0:
-        raise ValueError("invalid contact polygon")
-    yield tuple(poly)
+    n = len(poly)
+    best = {(i,i+1):1. for i in range(n-1)}
+    split = {}
+    for span in range(2,n):
+        for i in range(n-span):
+            k = i+span
+            for b in range(i+1,k):
+                limit = min(best.get((i,b),0.),best.get((b,k),0.))
+                if limit<=best.get((i,k),0.):
+                    continue
+                q = min(limit,quality(poly[i],poly[b],poly[k]))
+                if q>best.get((i,k),0.):
+                    best[i,k] = q
+                    split[i,k] = b
+    stack = [(0,n-1)]
+    while stack:
+        i,k = stack.pop()
+        if k==i+1:
+            continue
+        if (i,k) not in split:
+            raise ValueError("no oriented float32 triangulation")
+        b = split[i,k]
+        yield poly[i],poly[b],poly[k]
+        stack.extend(((i,b),(b,k)))
 
 
 def _exterior(faces,pos,cuts,splits):
@@ -423,7 +477,7 @@ def _exterior(faces,pos,cuts,splits):
                 poly.append(nxt.pop(poly[-1]))
             if poly.pop()!=poly[0]:
                 raise ValueError("unclosed clipped face")
-            kept.extend(_ears(poly,pos,_normal(pos,face)))
+            kept.extend(_ears(poly,pos,_normal(pos,face),face))
     # Components without a boundary classification cannot be silently lost.
     from collections import defaultdict
     graph = defaultdict(list)
