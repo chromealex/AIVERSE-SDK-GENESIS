@@ -1,0 +1,14 @@
+{
+  "joins": 0,
+  "leaves": 11016,
+  "max_vertex_sdf_m": 0.06237746043597425,
+  "nodes": 18249,
+  "parts": 1,
+  "primitives": 1,
+  "samples": 18211,
+  "span": 2.0,
+  "stage": "surface",
+  "step": 3.051757812500001e-05,
+  "triangles": 2572,
+  "vertices": 1288
+}
