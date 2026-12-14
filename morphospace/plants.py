@@ -56,6 +56,53 @@ def _taper(points, width, depth, end):
             for r in [1+(end-1)*i/(len(points)-1)]]
 
 
+def _cross(a, b):
+    return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
+
+
+def _trap(emit, leaf, a, weight):
+    """Snap trap: two lobes hinged on the midrib beyond the leaf tip, opened
+    `pitch` above the blade and cupped by `bend`, `digits` teeth on each rim."""
+    tip = leaf["points"][-1]
+    d = _unit(_add(tip, leaf["points"][-2], -1))
+    side = _normal(d, leaf["up"])
+    face = _cross(d, side)
+    length, width, depth = a["length"]*weight, a["width"]*weight, a["depth"]*weight
+    hinge = _add(tip, d, .5*width)
+    n = a["segments"]
+    for sign in (-1, 1):
+        c, s = cos(a["pitch"]), sin(a["pitch"])
+        out = _unit([sign*c*x + s*y for x, y in zip(side, face)])
+        path = _arc(hinge, out, face, length, 0., a["bend"], n)
+        radii = [[width*.5*r, depth*.5*r] for i in range(n+1) for r in [sin(pi*(.25+.6*i/n))]]
+        lobe = emit("trap", leaf, path, radii, a["color"], d)
+        end = _unit(_add(path[-1], path[-2], -1))
+        for j in range(a["digits"]):
+            f = (j+.5)/a["digits"]
+            root = _add(path[-1], d, .84*(2*f-1)*radii[-1][0])
+            spike = _unit(_add(end, face, .5))
+            r = depth*.45
+            emit("tooth", lobe, [root, _add(root, spike, length*.38)], [[r, r], [r*.2, r*.2]], a["color"])
+
+
+def _pitcher(emit, leaf, a, weight):
+    """Pitcher: a vase rising from the leaf tip, `length` tall, `width` across
+    the mouth, leaning `pitch` outwards and curving by `bend`, with a lid."""
+    tip = leaf["points"][-1]
+    d = _unit(_add(tip, leaf["points"][-2], -1))
+    side = _normal(_VERTICAL, d)
+    length, width, depth = a["length"]*weight, a["width"]*weight, a["depth"]*weight
+    n = a["segments"]
+    path = _arc(tip, _VERTICAL, side, length, a["pitch"], a["bend"], n)
+    radii = [[width*.5*r, width*.46*r] for i in range(n+1) for r in [.4+.6*sin(pi*(.1+.75*i/n))]]
+    tube = emit("pitcher", leaf, path, radii, a["color"], side)
+    axis = _unit(_add(path[-1], path[-2], -1))
+    rim = _add(path[-1], side, -radii[-1][0])
+    lid = _unit(_add(side, axis, .5))
+    emit("lid", tube, [rim, _add(rim, lid, width*.95)], [[width*.42, depth*.5], [width*.3, depth*.4]],
+         a["color"], _normal(lid, _cross(axis, side)))
+
+
 # GPU-TWIN: exempt — bounded offline asset authoring from one validated snapshot.
 def build(vector, seed):
     """Return axes in parent-first order. No selection by asset name or path."""
@@ -181,4 +228,15 @@ def build(vector, seed):
                     w = min(.38*span,.60*length/divisions)
                     radii = [[w*r,.25*w*r] for r in (.15,.5,.055)]
                     emit("leaflet",blade,path,radii,v["leafColor"],_normal(axis,side))
+
+    # Carnivorous organs at the tips of the first `count` leaves.
+    blades = [p for p in parts if p["role"] == "leaf"]
+    for a in v["appendages"]:
+        if a["kind"] not in ("trap", "pitcher"):
+            continue
+        for leaf in blades[:a["count"]]:
+            if a["kind"] == "trap":
+                _trap(emit, leaf, a, weight)
+            else:
+                _pitcher(emit, leaf, a, weight)
     return {"parts":parts}

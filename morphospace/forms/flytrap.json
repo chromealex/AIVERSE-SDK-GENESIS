@@ -1,0 +1,11 @@
+{
+  "version": "morphospace/1", "plant": 1, "symmetry": "radial",
+  "segments": 4, "length": 0.01, "width": 0.008, "depth": 0.008, "taper": 0.6, "cover": "leaf",
+  "color": [0.2, 0.45, 0.1], "accent": [0.7, 0.1, 0.08],
+  "axes": 1, "branchStart": 0, "leaves": 6, "leafLength": 0.05, "leafWidth": 0.012,
+  "leafAngle": 1.25, "leafBend": 0.2, "leafColor": [0.22, 0.5, 0.12], "variation": 0.08,
+  "appendages": [
+    {"kind": "trap", "layout": "single", "count": 6, "length": 0.02, "width": 0.03, "depth": 0.003,
+     "segments": 4, "pitch": 0.55, "bend": 0.9, "digits": 7, "color": [0.72, 0.16, 0.1]}
+  ]
+}

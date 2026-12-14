@@ -13,7 +13,8 @@ inline constexpr const char* VERSION = "morphospace/1";
 inline const std::vector<std::string> COVERS = {"smooth", "scales", "fur", "feathers", "shell", "cloth",
                                                 "bark", "ribs", "skin", "leaf", "chitin", "mucous"};
 inline const std::vector<std::string> KINDS = {"limb", "fin", "wing", "tentacle", "antenna", "spine", "blade",
-                                               "tail", "beak", "digit", "horn", "flap"};
+                                               "tail", "beak", "digit", "horn", "flap",
+                                               "membrane", "plate", "trap", "pitcher"};
 
 struct Appendage {
     std::string kind, layout = "paired";
