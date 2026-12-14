@@ -35,7 +35,8 @@
 
 **Живая демо-сцена** `examples/scene/` ([docs/scene.md](docs/scene.md)): пресет планеты →
 `world` → `ecosystem` → террейн, море, растения из планов планеты, стадо с генами особей, походкой `gait`, хищниками,
-летунами, пловцами и ползунами; поведение каждой ниши выводится из её плана и планеты ([docs/behavior.md](docs/behavior.md)) в окне
+летунами, пловцами и ползунами; поведение каждой ниши выводится из её плана и планеты ([docs/behavior.md](docs/behavior.md)), тела —
+GLB из C++ мешера по плану ниши с клипами походки, запечённые по линиям и закэшированные на диске (летуны пока примитивы); в окне
 AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; собирается
 отдельно от тестов, потому что тянет весь рантайм движка (~7 мин первая сборка).
 
@@ -57,7 +58,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 34/34 (плюс `morph_parity`, `morph_export`, `morph_sheet`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 35/35 (плюс `morph_parity`, `morph_export`, `morph_sheet`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 
@@ -75,8 +76,10 @@ CTest по умолчанию: 34/34 (плюс `morph_parity`, `morph_export`, `
   закрыт прокси, поэтому GLB деревьев там не запекаются.
 - Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.
 - Хищник в `world` — художественная производная тела оленя и пока выглядит как
-  оленёнок. Планы тела от планеты (`bodyplan`) пока не запекаются в GLB и не рисуются
-  в сцене: их вектор `morphospace/1` ждёт C++ мешера. Навык предложен в каталог движка как
+  оленёнок. Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`examples/scene/Bake.h`),
+  кроме летунов: их крылья мешер не строит за 5 минут. Мешер на части планов оставляет
+  сложенные грани или теряет тонкие части; сцена обходит это лестницей разрешений, см.
+  [docs/scene.md](docs/scene.md). Печь GLB `world.py` по-прежнему рисует оленя. Навык предложен в каталог движка как
   `aiverse-genesis-world` ([AIVERSE PR #578](https://github.com/chromealex/AIVERSE/pull/578)).
   Studio-плагин загружен настоящим `aiversemcp` (Linux, Dev mode): `tools/list` и
   `tools/call` работают; не проверены dylib в живой Studio на macOS, окно «Планета» в Studio

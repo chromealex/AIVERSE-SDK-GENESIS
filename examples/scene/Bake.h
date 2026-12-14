@@ -1,0 +1,267 @@
+// Bake one creature of the demo scene: morphospace/1 vector -> C++ mesher -> skin, UV, materials,
+// gait clips -> GLB bytes, plus a small JSON sidecar the scene reads (gait stride and speed, leg
+// joints, ground height). Renderer-free; the scene runs it out of process (genesis_bake, Bake.cpp),
+// so a mesher crash or a slow plan never takes the window down.
+//
+// The mesher is not yet robust on every plan (docs/morph-runtime.md): at some resolutions the
+// remeshed surface keeps a folded sliver whose corner normal faces away from the face, and the UV
+// stage rejects it. A bake therefore walks a ladder of resolutions and, before giving up on a rung,
+// relaxes the vertices of folded faces toward their neighbours (a few microns on a deer).
+#pragma once
+#include "MorphGait.h"
+#include "MorphLabel.h"
+#include "MorphUv.h"
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <string>
+#include <vector>
+
+namespace aiverse::genesis::scene::bake {
+namespace mo = aiverse::genesis::morph;
+
+// Leaf size relative to the local feature size (MeshOptions::resolution). The scene views creatures
+// from metres away, so it starts coarser than the Q1 default (0.6): 3-4x faster, same silhouette.
+inline const std::vector<double>& ladder() {
+    static const std::vector<double> rungs{1.0,1.2,.8,1.4,.9,1.6,.7,1.1,.5};
+    return rungs;
+}
+
+struct Options {
+    std::uint32_t seed=7;     // plan seed (part jitter, texture tiles)
+    double gravity=1;         // g, for the gait solver
+    bool walk=true;           // solve and embed Walk / WalkRootMotion / Idle when the plan has walking legs
+    int start=0;              // first rung of the ladder (a retry after a crash starts further down)
+    std::string progress;     // file that gets the rung being tried (a crash leaves it behind)
+};
+
+struct Result {
+    std::string glb;
+    double resolution=0;
+    int faces=0, vertices=0, repaired=0, rung=0;
+    int stripped=0;               // folded faces cut out (see bakeAt)
+    int missing=0;                // plan parts the mesher left without faces (too thin at this resolution)
+    bool walking=false;
+    double stride=0, speed=0, cycle=0, hip=0, ground=0;   // gait (metres, seconds); hip and ground: Morphospace y
+    std::string pattern;
+    std::vector<int> legNodes;    // GLB node of the first joint of every walking leg
+    double meshMs=0, exportMs=0;
+    std::vector<std::string> failures;   // one line per rejected rung
+};
+
+// Vertices of faces whose angle-weighted corner normal points away from the face (or nearly so).
+inline std::vector<char> folded(const mo::Surface& s,double margin) {
+    std::vector<char> bad(s.positions.size(),0);
+    for (std::size_t i=0;i<s.indices.size();i+=3) {
+        const int a=s.indices[i], b=s.indices[i+1], c=s.indices[i+2];
+        const auto n=mo::cross(mo::sub(s.positions[b],s.positions[a]),mo::sub(s.positions[c],s.positions[a]));
+        const double len=std::sqrt(mo::dot(n,n));
+        bool fold=!(len>0);
+        if (!fold) for (int v:{a,b,c}) fold|=mo::dot(s.normals[v],n)/len<=margin;
+        if (fold) bad[a]=bad[b]=bad[c]=1;
+    }
+    return bad;
+}
+
+// Move the vertices of folded faces (and their ring) to the mean of their neighbours until no corner
+// normal faces backward. Returns the number of passes, or -1 when the folds do not go away.
+inline int unfold(mo::Surface& s,int passes=40) {
+    std::vector<std::vector<int>> ring(s.positions.size());
+    for (std::size_t i=0;i<s.indices.size();i+=3)
+        for (int k=0;k<3;++k) {
+            const int a=s.indices[i+k], b=s.indices[i+(k+1)%3];
+            ring[a].push_back(b); ring[b].push_back(a);
+        }
+    double step=.5;   // fraction of the way to the ring mean
+    for (int pass=0;pass<passes;++pass) {
+        auto bad=folded(s,.02);
+        bool any=false;
+        for (char x:bad) any|=x!=0;
+        if (!any) return pass;
+        // Grow the region by one ring so the fold is smoothed out, not pushed next door.
+        auto grow=bad;
+        for (std::size_t v=0;v<bad.size();++v) if (bad[v]) for (int w:ring[v]) grow[std::size_t(w)]=1;
+        auto next=s.positions;
+        for (std::size_t v=0;v<grow.size();++v) {
+            if (!grow[v] || ring[v].empty()) continue;
+            mo::Vec3 m{0,0,0};
+            for (int w:ring[v]) m=mo::add(m,s.positions[std::size_t(w)]);
+            const double k=1./double(ring[v].size());
+            const auto& p=s.positions[v];
+            next[v]=mo::f32(mo::Vec3{p[0]+(m[0]*k-p[0])*step,p[1]+(m[1]*k-p[1])*step,p[2]+(m[2]*k-p[2])*step});
+        }
+        // A step that flattens a thin fan into a zero-area face is taken back and halved.
+        try {
+            auto normals=mo::angleNormals(next,s.indices);
+            s.positions=std::move(next);
+            s.normals=std::move(normals);
+        } catch (const std::exception&) {
+            step*=.5;
+            if (step<.02) return -1;
+        }
+    }
+    for (char x:folded(s,0)) if (x) return -1;
+    return passes;
+}
+
+// Faces that collapse to zero area once positions are rounded to float32 (the export precision):
+// angleNormals rejects them. Relax their vertices toward the ring mean until every face has area.
+inline int undegenerate(mo::PartMesh& pm,int passes=12) {
+    std::vector<std::vector<int>> ring(pm.positions.size());
+    for (const auto& f:pm.faces) for (int k=0;k<3;++k) { ring[std::size_t(f[k])].push_back(f[(k+1)%3]); ring[std::size_t(f[(k+1)%3])].push_back(f[k]); }
+    for (int pass=0;pass<passes;++pass) {
+        std::vector<char> bad(pm.positions.size(),0);
+        bool any=false;
+        for (const auto& f:pm.faces) {
+            const auto a=mo::f32(pm.positions[std::size_t(f[0])]), b=mo::f32(pm.positions[std::size_t(f[1])]), c=mo::f32(pm.positions[std::size_t(f[2])]);
+            const auto n=mo::cross(mo::sub(b,a),mo::sub(c,a));
+            if (mo::dot(n,n)>0) continue;
+            for (int v:f) bad[std::size_t(v)]=1;
+            any=true;
+        }
+        if (!any) return pass;
+        auto next=pm.positions;
+        for (std::size_t v=0;v<bad.size();++v) {
+            if (!bad[v] || ring[v].empty()) continue;
+            mo::Vec3 m{0,0,0};
+            for (int w:ring[v]) m=mo::add(m,pm.positions[std::size_t(w)]);
+            const double k=1./double(ring[v].size());
+            next[v]=mo::Vec3{m[0]*k,m[1]*k,m[2]*k};
+        }
+        pm.positions=std::move(next);
+    }
+    return -1;
+}
+
+// Remove the faces that are still folded on `s` (built from pm in the same vertex order) and the
+// vertices no face uses any more. Returns the number of faces removed.
+inline int strip(mo::PartMesh& pm,const mo::Surface& s) {
+    std::vector<char> drop(pm.faces.size(),0);
+    int n=0;
+    for (std::size_t f=0;f<pm.faces.size();++f) {
+        const auto& t=pm.faces[f];
+        const auto nrm=mo::cross(mo::sub(s.positions[std::size_t(t[1])],s.positions[std::size_t(t[0])]),
+                                 mo::sub(s.positions[std::size_t(t[2])],s.positions[std::size_t(t[0])]));
+        const double len=std::sqrt(mo::dot(nrm,nrm));
+        bool fold=!(len>0);
+        if (!fold) for (int v:t) fold|=mo::dot(s.normals[std::size_t(v)],nrm)/len<=0;
+        if (fold) { drop[f]=1; ++n; }
+    }
+    std::vector<int> remap(pm.positions.size(),-1);
+    mo::PartMesh out;
+    for (std::size_t f=0;f<pm.faces.size();++f) {
+        if (drop[f]) continue;
+        std::array<int,3> t{};
+        for (int k=0;k<3;++k) {
+            int& m=remap[std::size_t(pm.faces[f][std::size_t(k)])];
+            if (m<0) { m=int(out.positions.size()); out.positions.push_back(pm.positions[std::size_t(pm.faces[f][std::size_t(k)])]); }
+            t[std::size_t(k)]=m;
+        }
+        out.faces.push_back(t);
+        out.faceParts.push_back(pm.faceParts[f]);
+    }
+    pm.positions=std::move(out.positions);
+    pm.faces=std::move(out.faces);
+    pm.faceParts=std::move(out.faceParts);
+    return n;
+}
+
+inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
+    using clock=std::chrono::steady_clock;
+    const auto t0=clock::now();
+    mo::PartMeshOptions po;
+    po.mesh.resolution=resolution;
+    // Coarser than the Q1 defaults of PartMeshOptions (mesh .3, remesh .35, ~40 s on a predator):
+    // the scene sees creatures from metres away. meshBody skips the remesher when contouring left
+    // defects (an issue, not an error), so such a body still bakes, unremeshed.
+    po.remesh.alpha=.8;
+    mo::PartMesh pm=mo::meshPlan(plan,po);
+    int missing=0;
+    for (const auto& issue:pm.issues) missing+=issue.find("has no patch")!=std::string::npos;
+    const auto t1=clock::now();
+    if (undegenerate(pm)<0) mo::fail("zero-area faces remain after relaxing");
+    mo::Surface surface=mo::makeSurface(plan,pm.positions,pm.faces,pm.faceParts);
+    Result r;
+    r.resolution=resolution;
+    r.missing=missing;
+    r.repaired=unfold(surface);
+    // Last resort: a fold that relaxing cannot open is cut out (a few faces, a pinhole nobody sees
+    // from metres away), then the rest is relaxed again. More than 0.5 % of the faces: give up.
+    for (int round=0;r.repaired<0 && round<4;++round) {
+        const std::size_t before=pm.faces.size();
+        r.stripped+=strip(pm,surface);
+        if (r.stripped*200>int(before)) break;
+        surface=mo::makeSurface(plan,pm.positions,pm.faces,pm.faceParts);
+        r.repaired=unfold(surface);
+    }
+    if (r.repaired<0) mo::fail("folded faces remain after relaxing");
+    surface=mo::unwrap(surface);
+    mo::Skin skin=mo::bindSkin(plan,surface);
+    mo::Materials pbr=mo::buildMaterials(plan,surface,o.seed);
+    std::vector<mo::AnimClip> clips;
+    if (o.walk)
+        if (auto binding=mo::bindGait(plan,skin)) {
+            gait::Options g;
+            g.gravity=std::clamp(o.gravity,.1,5.);
+            const auto solved=gait::solve(binding->rig,g);
+            for (const auto& c:solved.clips) clips.push_back(mo::toAnim(c,*binding));
+            r.walking=true;
+            r.stride=solved.stride; r.speed=solved.speed; r.cycle=solved.cycle; r.pattern=solved.pattern;
+            r.hip=solved.hipHeight;
+            for (const auto& leg:binding->rig.legs) r.legNodes.push_back(binding->bones[std::size_t(leg.front())]+1);
+        }
+    double ground=INFINITY;
+    for (const auto& p:surface.positions) ground=std::min(ground,p[1]);
+    r.ground=ground;
+    r.glb=mo::writeGlb(surface,skin,pbr,clips);
+    r.faces=int(surface.faces());
+    // A body is hundreds of faces at least; a handful means the mesher lost the plan (thin flyers).
+    if (r.faces<400) mo::fail("only "+std::to_string(r.faces)+" faces");
+    r.vertices=int(surface.positions.size());
+    r.meshMs=std::chrono::duration<double,std::milli>(t1-t0).count();
+    r.exportMs=std::chrono::duration<double,std::milli>(clock::now()-t1).count();
+    return r;
+}
+
+// Throws std::runtime_error when every rung from o.start on fails.
+inline Result bake(const std::string& vector,const Options& o) {
+    const auto plan=mo::buildPlan(mo::parseTraits(vector),o.seed);
+    std::vector<std::string> failures;
+    Result best;
+    const auto& rungs=ladder();
+    for (std::size_t k=std::size_t(std::max(o.start,0));k<rungs.size();++k) {
+        if (!o.progress.empty()) std::ofstream(o.progress)<<k<<"\n";
+        try {
+            Result r=bakeAt(plan,o,rungs[k]);
+            r.rung=int(k);
+            if (r.missing==0) { r.failures=failures; return r; }
+            // Parts lost (thin legs, horns): keep looking for a rung that keeps them, remember the best.
+            char line[96];
+            std::snprintf(line,sizeof line,"resolution %.2f: %d parts without faces",rungs[k],r.missing);
+            failures.push_back(line);
+            if (best.glb.empty() || r.missing<best.missing) best=std::move(r);
+        } catch (const std::exception& e) {
+            char line[64];
+            std::snprintf(line,sizeof line,"resolution %.2f: ",rungs[k]);
+            failures.push_back(line+std::string(e.what()));
+        }
+    }
+    if (!best.glb.empty()) { best.failures=failures; return best; }
+    std::string all="no rung of the ladder meshed this plan";
+    for (const auto& f:failures) all+="\n  "+f;
+    throw std::runtime_error(all);
+}
+
+// The sidecar the scene reads next to the GLB.
+inline std::string meta(const Result& r) {
+    char head[768];
+    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/2\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
+        "\"repaired\":%d,\"stripped\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
+        "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.stripped,r.missing,
+        r.walking ? "true" : "false",r.pattern.c_str(),r.stride,r.speed,r.cycle,r.hip,r.ground,r.meshMs,r.exportMs);
+    std::string s=head;
+    for (std::size_t i=0;i<r.legNodes.size();++i) s+=(i ? "," : "")+std::to_string(r.legNodes[i]);
+    s+="]}";
+    return s;
+}
+} // namespace aiverse::genesis::scene::bake
