@@ -113,6 +113,9 @@
         CHECK(r.clips.size()==3 && r.clips[0].name=="Walk" && r.clips[1].name=="WalkRootMotion" && r.clips[2].name=="Idle");
         CHECK(std::isfinite(r.cycle) && r.cycle>0 && r.speed>0 && r.stride>0);
         CHECK(std::abs(r.speed*r.cycle-r.stride)<1e-9);
+        // Reach never slows the walk: the Froude speed holds, crouch stays within 8 % of hip height.
+        CHECK(std::abs(r.speed-std::sqrt(.25*9.81*r.hipHeight))<1e-9);
+        CHECK(r.crouch>=0 && r.crouch<=.08*r.hipHeight+1e-12);
         // Phases: alternate groups at half a cycle, every footfall at a table value.
         int early=0;
         for (const auto& g : r.legs) {
