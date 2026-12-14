@@ -34,7 +34,7 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
+set(files Morphospace.h Ecosystem.h EcosystemReply.h Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h
     Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h
     Solvents.cpp Solvents.h Redox.cpp Redox.h Biochemistry.cpp Biochemistry.h Intelligence.cpp Intelligence.h Learning.cpp EarthReply.cpp Elements.cpp Elements.h ElementData.h ElementProperties.h
@@ -68,6 +68,9 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(morphospace_${mode} PRIVATE genesis_package${mode})
   add_dependencies(check${mode} morphospace_${mode})
   add_test(NAME plugin_${mode} COMMAND check${mode})
+  add_executable(ecosystem${mode} tests/Ecosystem.cpp)
+  target_link_libraries(ecosystem${mode} PRIVATE genesis_package${mode})
+  add_test(NAME ecosystem_${mode} COMMAND ecosystem${mode})
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
 endforeach()
 
