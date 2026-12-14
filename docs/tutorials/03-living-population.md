@@ -30,5 +30,5 @@ textured GLB with walk clips:
 or draw it your own way. With `"individuals":true` every individual carries its own form, which is
 how the [demo scene](../scene.md) gives each animal in a herd its own proportions and coat.
 
-Where to go next: [ecosystem.md](../ecosystem.md) for every key, [gait.md](../gait.md) for walk
+Next: [climate and biomes](04-climate-and-biomes.md). Also useful: [ecosystem.md](../ecosystem.md) for every key, [gait.md](../gait.md) for walk
 cycles on your own rigs, [world.md](../world.md) for designer briefs.
