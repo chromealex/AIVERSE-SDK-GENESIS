@@ -568,6 +568,7 @@ inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
             if (a.kind == "trap") {
                 Vec3 side = plantNormal(d, *parts[leaf].up);
                 Vec3 face = cross(d, side);
+                if (face[1] < 0) face = {-face[0], -face[1], -face[2]};  // the trap opens towards the sky
                 Vec3 hinge = add(tip, d, .5*width);
                 for (int sign : {-1, 1}) {
                     double c = std::cos(a.pitch), s = std::sin(a.pitch);

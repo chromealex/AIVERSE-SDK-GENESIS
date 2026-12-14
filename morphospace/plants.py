@@ -67,6 +67,8 @@ def _trap(emit, leaf, a, weight):
     d = _unit(_add(tip, leaf["points"][-2], -1))
     side = _normal(d, leaf["up"])
     face = _cross(d, side)
+    if face[1] < 0:  # the trap opens towards the sky
+        face = [-x for x in face]
     length, width, depth = a["length"]*weight, a["width"]*weight, a["depth"]*weight
     hinge = _add(tip, d, .5*width)
     n = a["segments"]

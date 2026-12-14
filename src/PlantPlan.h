@@ -522,13 +522,13 @@ inline std::string organs(const Plan& p) {
     for (int k=0;k<3;++k) c[k]=std::clamp<I>(p.leafColor[k]+(std::array<I,3>{700,120,90}[k]-p.leafColor[k])*55/100,5,1000);
     const I leaf=std::max<I>(p.leafMm,1);
     const bool trap=p.leaf==Leaf::trap;
-    // A trap is two lobes 0.4 leaf long; a pitcher a vase 1.6 leaf tall.
-    const I length=trap ? leaf*40/100 : leaf*160/100, width=trap ? leaf*52/100 : leaf*50/100;
+    // A trap is two lobes 0.3 leaf long; a pitcher a vase 1.6 leaf tall.
+    const I length=trap ? leaf*30/100 : leaf*160/100, width=trap ? leaf*38/100 : leaf*50/100;
     const I depth=std::max<I>(trap ? leaf*6/100 : leaf*4/100,1);
     return std::string(",\"appendages\":[{\"kind\":\"")+(trap ? "trap" : "pitcher")+"\",\"layout\":\"single\""+
         ",\"count\":"+num(p.leaves)+",\"length\":"+milli(std::max<I>(length,1))+",\"width\":"+milli(std::max<I>(width,1))+
         ",\"depth\":"+milli(depth)+",\"segments\":"+(trap ? "4" : "6")+
-        ",\"pitch\":"+(trap ? "0.550" : "0.150")+",\"bend\":"+(trap ? "0.900" : "-0.200")+
+        ",\"pitch\":"+(trap ? "0.950" : "0.150")+",\"bend\":"+(trap ? "0.700" : "-0.200")+
         ",\"digits\":"+(trap ? "5" : "0")+",\"color\":"+rgbText(c)+"}]";
 }
 
