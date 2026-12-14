@@ -27,12 +27,24 @@ struct Rig {
     int tail=-1;                        // optional swing
 };
 
+// A standing posture held by the legs (emotion poses, src/MorphEmotion.h): the
+// body drops (or rises, negative) by `drop` hip heights, pitches nose-down by
+// `pitch` rad about the hips, sways sideways `sway` hip heights once per period
+// and trembles `tremble` hip heights at `trembleHz`. Every foot stays planted.
+struct Pose {
+    std::string name;
+    double drop=0, pitch=0, sway=0, tremble=0, trembleHz=8, period=2;
+    int frames=96;
+};
+
 struct Options {
     double gravity=1;   // in Earth g
     int frames=48;      // keys per cycle, 16..240
     double froude=.25;  // walking Froude number, .05..1
     bool gaits=false;   // also faster gaits and the transitions between them (docs/gait.md)
     double massKg=0;    // body mass for the gait ladder; 0 = from hip height (500 kg/m^3 * L^3)
+    bool actions=false; // also Jump, Climb, Dig and Paddle (docs/gait.md)
+    std::vector<Pose> poses;  // also one looping clip per pose, last
 };
 
 using Rotation=std::array<int64_t,4>;    // local XYZW scaled by 1e6
@@ -74,12 +86,17 @@ struct Result {
     double crouch=0;          // walk-only body drop (m) that lengthens the reach
     bool reachLimited=false;  // stride capped by leg reach; cadence raised, Froude speed kept
     std::vector<Leg> legs;
-    std::vector<Clip> clips;  // Walk, WalkRootMotion, Idle; with gaits: one per faster gait, then transitions
+    std::vector<Clip> clips;  // Walk, WalkRootMotion, Idle; with gaits: one per faster gait, then transitions;
+                              // with actions: Jump, Climb, Dig, Paddle
     Checks checks;            // over every clip
     // With Options::gaits: the ladder from Walk up, the mass it assumed and the
     // load g*(M/500 kg)^(1/3) that decided how far it goes.
     std::vector<Gait> gaits;
     double mass=0, load=0;
+    // With Options::actions: the standing jump (apex above standing height, the
+    // distance the host moves the creature while it is airborne, time in the air).
+    double jumpHeight=0, jumpDistance=0, jumpAir=0;
+    double climbSpeed=0, paddleSpeed=0;
 };
 
 // Throws std::invalid_argument on a malformed rig or options. Deterministic.

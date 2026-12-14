@@ -206,6 +206,58 @@
         const auto moon=solve(deer,with(.38,0));
         CHECK(moon.gaits[1].speed<r.gaits[1].speed && moon.gaits[1].stride==r.gaits[1].stride);
     }
+    // Actions: Jump, Climb, Dig, Paddle.
+    {
+        for (const auto* rig : {&deer,&biped,&hexapod,&octopod}) {
+            for (double gr : {.3,1.,2.5}) {
+                Options o;o.gravity=gr;o.actions=true;
+                const auto r=solve(*rig,o);
+                CHECK(r.clips.size()==7 && r.clips[3].name=="Jump" && r.clips[4].name=="Climb" &&
+                      r.clips[5].name=="Dig" && r.clips[6].name=="Paddle");
+                CHECK(r.checks.maxStanceSlip<1e-4 && r.checks.unreachable==0 && r.checks.maxLengthError<1e-5);
+                const Clip& jump=r.clips[3];
+                CHECK(!jump.loop && r.clips[4].loop && r.clips[5].loop && r.clips[6].loop);
+                // The jump starts and ends standing: same keys as the first Idle key's legs at rest.
+                for (const auto& [bone,keys] : jump.rotations)
+                    for (int i=0;i<4;++i) CHECK(std::llabs(keys.front()[i]-keys.back()[i])<=3);
+                // Height ~ 0.5 m / g, capped at 1.5 hip heights; air time 2 sqrt(2H/g).
+                CHECK(std::abs(r.jumpHeight-std::min(.5/gr,1.5*r.hipHeight))<1e-12);
+                CHECK(std::abs(r.jumpAir-2*std::sqrt(2*r.jumpHeight/(9.81*gr)))<1e-9);
+                double apex=-1e9;
+                for (const auto& k : jump.translations[0].second) apex=std::max(apex,k[1]*1e-6);
+                CHECK(apex>r.jumpHeight);
+            }
+        }
+        Options earth;earth.actions=true;
+        Options heavy=earth;heavy.gravity=2;
+        CHECK(solve(deer,heavy).climbSpeed<solve(deer,earth).climbSpeed);
+        // Both ladders together: Walk, Root, Idle, gaits, transitions, actions.
+        Options both=earth;both.gaits=true;
+        const auto r=solve(deer,both);
+        CHECK(r.clips.size()==13 && r.clips.back().name=="Paddle" && r.checks.unreachable==0);
+    }
+    // Poses: held over planted feet, rise and pitch limited by the legs' reach.
+    {
+        Options o;
+        Pose low;low.name="Low";low.drop=.14;low.pitch=.04;low.tremble=.004;
+        Pose high;high.name="High";high.drop=-.5;high.pitch=-.3;high.sway=.01;high.frames=48;high.period=1.5;
+        o.poses={low,high};
+        for (const auto* rig : {&deer,&biped,&hexapod,&octopod}) {
+            const auto r=solve(*rig,o);
+            CHECK(r.clips.size()==5 && r.clips[3].name=="Low" && r.clips[4].name=="High");
+            CHECK(r.checks.maxStanceSlip<1e-4 && r.checks.unreachable==0);
+            CHECK(r.clips[3].timesUs.size()==97 && r.clips[4].timesUs.size()==49 && r.clips[4].timesUs.back()==1500000);
+            // The low pose lowers the body bone below its rest height.
+            const auto& body=r.clips[3].translations[0].second;
+            CHECK(body[24][1]<std::llround(rig->bones[rig->body].rest.y*1e6));
+        }
+        Options bad;
+        Pose p;p.frames=8;
+        bad.poses={p};
+        bool threw=false;
+        try {solve(deer,bad);} catch (const std::invalid_argument&) {threw=true;}
+        CHECK(threw);
+    }
     // Plugin method: deterministic replies, integer fields, strict rejection.
     {
         const auto deerArgs=request(deer,1000);
@@ -228,6 +280,8 @@
             CHECK(ladder["gaits"].arr.size()==3 && ladder["gaits"].arr[2]["name"].str()=="Gallop");
             CHECK(ladder["clips"].arr.size()==9 && ladder["massGrams"].i64()==300000 && ladder["loadPermille"].i64()>0);
             CHECK(!reply.find("gaits"));
+            const auto acts=plugins::json::parseOr(invoke("gait",replace0(deerArgs,"\"gravityMilliG\":1000","\"gravityMilliG\":1000,\"actions\":true")).data);
+            CHECK(acts["clips"].arr.size()==7 && acts["actions"]["jumpHeightUm"].i64()==500000 && !reply.find("actions"));
         }
         const auto mars=plugins::json::parseOr(invoke("gait",request(deer,380)).data);
         CHECK(mars["cycleUs"].i64()>reply["cycleUs"].i64() && mars["speedUmPerSecond"].i64()<reply["speedUmPerSecond"].i64());

@@ -69,7 +69,7 @@ std::string reply(const std::string& args) {
     unique(obj,"request");
     for (const auto& [key,v] : obj.obj)
         if (key!="gravityMilliG" && key!="bones" && key!="legs" && key!="body" && key!="head" &&
-            key!="tail" && key!="frames" && key!="froudePermille" && key!="gaits" && key!="massGrams")
+            key!="tail" && key!="frames" && key!="froudePermille" && key!="gaits" && key!="massGrams" && key!="actions")
             fail("unknown key "+key);
 
     Rig rig;
@@ -81,6 +81,10 @@ std::string reply(const std::string& args) {
     if (auto v=obj.find("gaits")) {
         if (v->type!=Value::Type::Bool) fail("gaits must be true or false");
         options.gaits=v->b;
+    }
+    if (auto v=obj.find("actions")) {
+        if (v->type!=Value::Type::Bool) fail("actions must be true or false");
+        options.actions=v->b;
     }
     if (auto v=obj.find("massGrams")) options.massKg=integer(*v,"massGrams",1,1000000000)*1e-3;
     options.gravity=gravity/1000.;
@@ -195,6 +199,13 @@ std::string reply(const std::string& args) {
         out.set("gaits",std::move(rows))
            .set("massGrams",Value::number(int64_t(std::llround(r.mass*1000))))
            .set("loadPermille",Value::number(int64_t(std::llround(r.load*1000))));
+    }
+    if (options.actions) {
+        auto a=Value::object();
+        a.set("jumpHeightUm",us(r.jumpHeight)).set("jumpDistanceUm",us(r.jumpDistance))
+         .set("jumpAirUs",us(r.jumpAir)).set("climbSpeedUmPerSecond",us(r.climbSpeed))
+         .set("paddleSpeedUmPerSecond",us(r.paddleSpeed));
+        out.set("actions",std::move(a));
     }
     return plugins::json::dump(out);
 }

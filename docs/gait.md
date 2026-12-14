@@ -27,7 +27,8 @@ offline Python deer rig and the future C++ skeleton share it.
   "frames": 48,              // optional keys per cycle, 16..240
   "froudePermille": 250,     // optional walking Froude number, 50..1000
   "gaits": true,             // optional: faster gaits and transitions (below)
-  "massGrams": 300000        // optional body mass for the gait ladder, 1..1e9
+  "massGrams": 300000,       // optional body mass for the gait ladder, 1..1e9
+  "actions": true            // optional: Jump, Climb, Dig, Paddle (below)
 }
 ```
 
@@ -139,3 +140,38 @@ every clip: stance slip of the gaits and transitions is the drift of a stance fo
 point (keyed tip plus distance travelled).
 
 `morph export ... --gaits [--mass KG]` writes all of these into the GLB.
+
+## Actions (`actions`)
+
+With `"actions": true` (`Options::actions`, `morph export --actions`) four more clips
+follow the others. All are in place; the reply gains
+`"actions":{"jumpHeightUm","jumpDistanceUm","jumpAirUs","climbSpeedUmPerSecond","paddleSpeedUmPerSecond"}`.
+
+* **Jump** (non-looping, `2*frames+1` keys): crouch 22 % of hip height, push off with
+  constant acceleration, ballistic flight with the feet tucked, land, absorb, stand. Feet
+  stay planted on the ground phases (checked). Height `H = min(0.5 m / g, 1.5 L)`: muscle
+  work scales with mass, so animals of all sizes jump about the same absolute height, less
+  on heavy planets. Air time `2 sqrt(2H/g)`; the host moves the creature `2H` forward
+  while it is airborne. The body pitches nose-up at take-off and nose-down at landing,
+  as much as the planted legs allow (front hips rise by `arm * sin(pitch)`).
+* **Climb** (loop): the walk's footfall order on a surface whose normal the host aligns
+  with the creature's up (a wall, a trunk). Body hugs the surface (15 % of hip height
+  lower), duty at least 0.8, head up, Froude `0.05/g^2` (power-limited: slower on heavy
+  planets). No foot slips (checked as for the walk).
+* **Dig** (loop, `1.2 sqrt(L/g)`): the front pair rakes alternately: lift and reach
+  forward, rake back 5 % of hip height into the soil, set the foot down where it stood.
+  A biped scratches one foot at a time, as birds do, standing on the other. Other feet
+  stay planted (checked); body lowered and pitched nose-down about the hips.
+* **Paddle** (loop, 1.3 walk cycles): no ground. Each foot traces an oval below the body
+  (power stroke back and low, recovery forward and higher), diagonal pairs for four legs,
+  the walk's order otherwise; head up, tail sculls. Swim speed 0.4 of the walk.
+
+## Poses (`Options::poses`, C++ only)
+
+Each `gait::Pose {name, drop, pitch, sway, tremble, trembleHz, period, frames}` adds a
+looping clip after everything else: every foot stays at its rest point, the body bone
+drops by `drop` hip heights (negative rises), pitches nose-down by `pitch` about the hips,
+sways sideways `sway` hip heights once per period, trembles `tremble` hip heights at
+`trembleHz` and breathes (2 % of the drop, twice per period). A rise and the pitch's hip
+travel are scaled down together to the legs' spare reach (97 % of the chain length).
+`src/MorphEmotion.h` uses these for Fear, Threat and Curious.

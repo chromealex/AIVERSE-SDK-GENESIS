@@ -167,16 +167,16 @@ std::vector<double> metricInverse(const Chain& c) {
     return invert(q,n);
 }
 
-struct Pose {
+struct LegPose {
     std::vector<Q> world;  // world rotation of every chain bone, tip last
     bool reached=true;
 };
 
 // Whole-chain IK: yaw about vertical at the hip, swivel the bend plane to contain
 // the target, then a weighted least-change planar solve seeded from the rest pose.
-Pose solveLeg(const Chain& c,const std::vector<double>& minv,V hip,V target,double dx,double lift,double heel=0) {
+LegPose solveLeg(const Chain& c,const std::vector<double>& minv,V hip,V target,double dx,double lift,double heel=0) {
     const int n=int(c.len.size());
-    Pose pose;
+    LegPose pose;
     const V d=target-hip;
     const V r1{d.x,0,d.z};
     double yaw=0;
@@ -567,7 +567,7 @@ Result solve(const Rig& rig,const Options& o) {
                     const int l=hipOf[b];
                     const V target=m.targets[k][l];
                     const double dx=(target.x-pos[b].x)-(chains[l].rest.back().x-chains[l].rest[0].x);
-                    Pose pose=solveLeg(chains[l],minv[l],pos[b],target,dx,m.lift[k][l],
+                    LegPose pose=solveLeg(chains[l],minv[l],pos[b],target,dx,m.lift[k][l],
                                        chains[l].plantigrade ? m.heel[k][l] : 0.);
                     if (!pose.reached) ++unreachable;
                     for (size_t j=0;j<rig.legs[l].size();++j) {
@@ -591,7 +591,7 @@ Result solve(const Rig& rig,const Options& o) {
         if (loop) {
             for (auto& v : rot) v.push_back(v.front());
             trans.push_back(trans.front());
-            for (int k=0;k<=frames;++k) clip.timesUs.push_back(std::llround(period*1e6*k/frames));
+            for (int k=0;k<=keys;++k) clip.timesUs.push_back(std::llround(period*1e6*k/keys));
         } else {
             for (int k=0;k<keys;++k) clip.timesUs.push_back(std::llround(period*1e6*k/(keys-1)));
         }
@@ -914,6 +914,250 @@ Result solve(const Rig& rig,const Options& o) {
         }
     }
 
+    // ---- Actions (Options::actions) ----
+    std::vector<Clip> actions;
+    std::vector<StanceCheck> actionChecks;
+    std::vector<int> actionChecked;  // index into actions per check
+    if (o.actions) {
+        // Highest the hips can rise with every foot planted where it stands.
+        double rise=1e300;
+        for (int l=0;l<legs;++l) {
+            const auto& c=chains[l];
+            double total=0;
+            for (const V& sg : c.seg) total+=norm(sg);
+            const V tip=c.rest.back(), hip=c.rest[0];
+            const double dx=hip.x-tip.x, dz=hip.z-tip.z;
+            const double room=.97*.97*total*total-dx*dx-dz*dz;
+            rise=std::min(rise,(room>0 ? std::sqrt(room) : 0)-(hip.y-tip.y));
+        }
+        double arm=0;
+        for (const auto& c : chains) arm=std::max(arm,std::abs(c.rest[0].x-pivot.x));
+        // Pitching the body nose-up raises the front hips by arm*sin(pitch): the
+        // pitch takes what the planted legs allow, the rest of the room is rise.
+        const double room=std::max(rise,0.);
+        rise=std::clamp(rise,0.,.08*L+arm*std::sin(.12));
+        const double jumpPitch=arm>0 ? std::asin(std::min(std::sin(.12),.5*rise/arm)) : .12;
+        rise=std::clamp(rise-arm*std::sin(jumpPitch),0.,.08*L);
+        auto planted=[&](Key& key) {
+            key.t.resize(legs);key.lift.assign(legs,0.);key.heel.assign(legs,0.);
+            for (int l=0;l<legs;++l) key.t[l]=chains[l].rest.back();
+        };
+
+        // Jump: crouch, push off, ballistic flight with the feet tucked, land,
+        // absorb, stand. Height: about the same absolute height for every animal
+        // (muscle work scales with mass), 0.5 m on Earth, scaled by 1/g, at most
+        // 1.5 hip heights; forward distance twice the height (the host moves the
+        // creature by it while airborne). Feet stay planted on the ground phases.
+        {
+            const double H=std::min(.5/o.gravity,1.5*L);
+            const double v0=std::sqrt(2*g*H), air=2*v0/g;
+            const double crouchJ=.22*L;
+            const double tPush=2*(crouchJ+rise)/v0;
+            const double tC=std::max(3*tPush,.15), tP=tPush, tA=air, tL=std::max(2*tPush,.1), tR=std::max(3*tPush,.15);
+            const double D=tC+tP+tA+tL+tR;
+            res.jumpHeight=H;res.jumpDistance=2*H;res.jumpAir=air;
+            const int keys=2*frames;
+            Motion m;
+            for (int k=0;k<=keys;++k) {
+                const double t=D*k/keys;
+                Key key;
+                planted(key);
+                double y=0, pitch=0, nod=0;
+                if (t<tC) {
+                    const double s=smooth(t/tC);
+                    y=-crouchJ*s;pitch=jumpPitch/2*s;nod=-.10*s;
+                } else if (t<tC+tP) {
+                    // Constant acceleration from rest to v0 over the push.
+                    const double s=(t-tC)/tP;
+                    y=-crouchJ+(crouchJ+rise)*s*s;pitch=jumpPitch/2*(1+s);nod=-.10+.15*s;
+                } else if (t<tC+tP+tA) {
+                    const double ta=t-tC-tP, s=ta/tA;
+                    y=rise+v0*ta-g*ta*ta/2;
+                    pitch=jumpPitch*(1-2*s);
+                    nod=.05-.12*s;
+                    const double tuck=std::sin(pi*s);
+                    for (int l=0;l<legs;++l) {
+                        const V tip=chains[l].rest.back();
+                        key.t[l]={tip.x,tip.y+(y-rise)+.30*L*tuck,tip.z};
+                        key.lift[l]=tuck;
+                    }
+                } else if (t<tC+tP+tA+tL) {
+                    const double s=(t-tC-tP-tA)/tL;
+                    // Land at v0 downward, stop over the absorb distance.
+                    y=rise-(rise+crouchJ)*(2*s-s*s);
+                    pitch=-jumpPitch*(1-smooth(s));nod=-.07-.03*s;
+                } else {
+                    const double s=smooth((t-tC-tP-tA-tL)/tR);
+                    y=-crouchJ*(1-s);nod=-.10*(1-s);
+                }
+                key.offset={0,y,0};
+                key.pitch=pitch;
+                key.nod=nod;
+                key.swing=.15*std::sin(2*pi*t/D);
+                push(m,key,true);
+            }
+            actions.push_back(bake(m,"Jump",D,false));
+            const double up=tC+tP, down=tC+tP+tA;
+            actionChecks.push_back({nullptr,[up,down](int,double t){return t<up-1e-9 ? 0 : t>down+1e-9 ? 1 : -1;},
+                                    [](double){return 0.;}});
+            actionChecked.push_back(int(actions.size())-1);
+        }
+        // Climb: the walk's footfall order on a surface the host aligns the
+        // creature's up with (a wall's normal). The body hugs the surface, at
+        // least 80 % duty keeps most feet attached, Froude 0.05/g^2.
+        {
+            Spec sp=walkSt.spec;
+            sp.name="Climb";sp.pattern=res.pattern+"-climb";sp.duty=std::max(duty,.80);
+            // Climbing lifts the body against gravity: power-limited, v ~ 1/sqrt(g).
+            sp.froude=std::clamp(.05/(o.gravity*o.gravity),.005,.25);
+            sp.lift=.10;sp.bob=0;sp.tail=.03;sp.sway=0;
+            Steady st=fit(sp);
+            const double hug=.15*L;
+            st.crouch=std::max(st.crouch,hug);
+            Motion m;
+            for (int k=0;k<frames;++k) {
+                Key key=steadyKey(st,double(k)/frames);
+                key.nod+=.08;  // head up the wall
+                push(m,key,false);
+            }
+            actions.push_back(bake(m,"Climb",st.cycle));
+            res.climbSpeed=st.speed;
+            actionChecks.push_back({nullptr,steadyStep(st),[v=st.speed](double t){return v*t;}});
+            actionChecked.push_back(int(actions.size())-1);
+        }
+        // Dig: the front pair scrapes alternately (a biped one foot at a time,
+        // as birds scratch): reach forward, rake back through the soil 5 % of the
+        // hip height deep, lift and return; every other foot stays planted. The
+        // body pitches nose down about the hips.
+        {
+            const double cycle=1.2*std::sqrt(L/g);
+            // Nose down raises the hind hips by arm*sin(pitch); the body drop pays for some.
+            const double digPitch=arm>0 ? std::asin(std::min(std::sin(.10),.8*(room+.08*L)/arm)) : .10;
+            std::vector<int> diggers;
+            for (int l=0;l<legs;++l) if (res.legs[l].order==0) diggers.push_back(l);
+            Motion m;
+            for (int k=0;k<frames;++k) {
+                const double u=double(k)/frames;
+                Key key;
+                planted(key);
+                key.offset={0,-.08*L,0};
+                key.pitch=-digPitch;
+                key.nod=-.12+.03*std::sin(4*pi*u);
+                key.swing=.08*std::sin(4*pi*u);
+                for (int l : diggers) {
+                    // Biped: one foot per half cycle; more legs: both front feet alternately, twice as fast.
+                    const double ph=res.legs[l].side>0 ? 0. : .5;
+                    double p=legs==2 ? frac(u-ph)*2 : frac(2*(u-ph/2));
+                    if (legs==2 && p>=1) continue;
+                    if (p>=1) p-=1;
+                    const V tip=chains[l].rest.back();
+                    double x, y;
+                    if (p<.3) {
+                        const double s=p/.3;          // lift and reach forward
+                        x=.30*L*smooth(s);y=.18*L*std::sin(pi*s);
+                    } else if (p<.75) {
+                        const double s=(p-.3)/.45;    // rake back through the soil
+                        x=.30*L*(1-2*smooth(s));y=-.05*L*std::sin(pi*s);
+                    } else {
+                        const double s=(p-.75)/.25;   // lift and set the foot down where it stood
+                        x=-.30*L*(1-smooth(s));y=.10*L*std::sin(pi*s);
+                    }
+                    key.t[l]={tip.x+x,tip.y+y,tip.z};
+                    key.lift[l]=std::max(0.,y)/(.18*L);
+                }
+                push(m,key,true);
+            }
+            actions.push_back(bake(m,"Dig",cycle));
+            // Planted feet: every non-digging leg all clip long; a biped's foot
+            // while the other one digs (one step per cycle).
+            std::vector<int> role(legs,0);
+            for (int l : diggers) role[l]=legs==2 ? (res.legs[l].side>0 ? 1 : 2) : -1;
+            actionChecks.push_back({nullptr,[role,cycle](int l,double t){
+                    if (role[l]==0) return 0;
+                    if (role[l]<0) return -1;
+                    const double v=t/cycle-(role[l]==1 ? 0. : .5);
+                    const double f=v-std::floor(v);
+                    return f>.5+1e-6 && f<1-1e-6 ? int(std::floor(v))+1000 : -1;},
+                [](double){return 0.;}});
+            actionChecked.push_back(int(actions.size())-1);
+        }
+        // Paddle: legs row in the water, no ground. Each foot traces an oval below
+        // the body (power stroke back and low, recovery forward and tucked) in the
+        // trot's diagonal coordination for four legs, the walk's otherwise. Head
+        // up, tail sculls. Stroke period 1.3 walk cycles; speed 0.4 of the walk.
+        {
+            const double cycle=1.3*res.cycle;
+            std::vector<double> phase;
+            for (const auto& lg : res.legs)
+                phase.push_back(legs==4 && paired ? ((lg.side>0)==(lg.order==1) ? 0. : .5) : lg.phase);
+            Motion m;
+            for (int k=0;k<frames;++k) {
+                const double u=double(k)/frames;
+                Key key;
+                planted(key);
+                key.offset={0,0,0};
+                key.nod=.15;
+                key.swing=.20*std::sin(2*pi*u);
+                for (int l=0;l<legs;++l) {
+                    const double a=2*pi*frac(u-phase[l]);
+                    const V tip=chains[l].rest.back();
+                    // cos: forward-back, sin: up-down; power stroke (a in 0..pi) low and back.
+                    const double x=.25*L*std::cos(a), y=.22*L+.10*L*(std::sin(a) > 0 ? -std::sin(a)*.6 : -std::sin(a));
+                    key.t[l]={centre[l]+x,tip.y+y,tip.z};
+                    key.lift[l]=.6;
+                }
+                push(m,key,false);
+            }
+            actions.push_back(bake(m,"Paddle",cycle));
+            res.paddleSpeed=.4*res.speed;
+        }
+    }
+
+    // ---- Poses (Options::poses): the body held low, high or pitched over planted feet ----
+    std::vector<Clip> poses;
+    {
+        double room=1e300, arm=0;
+        for (const auto& c : chains) arm=std::max(arm,std::abs(c.rest[0].x-pivot.x));
+        for (int l=0;l<legs;++l) {
+            const auto& c=chains[l];
+            double total=0;
+            for (const V& sg : c.seg) total+=norm(sg);
+            const V tip=c.rest.back(), hip=c.rest[0];
+            const double dx=hip.x-tip.x, dz=hip.z-tip.z;
+            const double r=.97*.97*total*total-dx*dx-dz*dz;
+            room=std::min(room,(r>0 ? std::sqrt(r) : 0)-(hip.y-tip.y));
+        }
+        room=std::max(room,0.);
+        for (const auto& pose : o.poses) {
+            if (pose.frames<16 || pose.frames>480 || !(pose.period>0)) throw std::invalid_argument("Pose needs 16..480 frames and a positive period");
+            // A rise (negative drop) and the pitch's hip travel share the legs' spare reach.
+            double rise=std::max(0.,-pose.drop*L), pitch=pose.pitch;
+            const double need=rise+arm*std::sin(std::abs(pitch))+(pose.tremble+pose.sway)*L;
+            if (need>room && need>0) {
+                const double k=room/need;
+                rise*=k;pitch*=k;
+            }
+            const double drop=pose.drop>0 ? pose.drop*L : -rise;
+            Motion m;
+            for (int k=0;k<pose.frames;++k) {
+                const double u=double(k)/pose.frames, t=u*pose.period;
+                Key key;
+                key.t.resize(legs);key.lift.assign(legs,0.);key.heel.assign(legs,0.);
+                for (int l=0;l<legs;++l) key.t[l]=chains[l].rest.back();
+                // Settle into the pose and breathe: a slow 2 % swell of the drop.
+                const double breathe=1+.02*std::sin(2*pi*u*2);
+                key.offset={0,-drop*breathe,pose.sway*L*std::sin(2*pi*u)};
+                key.offset.y+=pose.tremble*L*std::sin(2*pi*pose.trembleHz*t);
+                key.pitch=-pitch;
+                push(m,key,true);
+            }
+            Clip clip=bake(m,pose.name,pose.period);
+            poses.push_back(std::move(clip));
+            actionChecks.push_back({nullptr,[](int,double){return 0;},[](double){return 0.;}});
+            actionChecked.push_back(-1-int(poses.size()-1));
+        }
+    }
+
     // Checks from forward kinematics of the integer keys.
     auto fk=[&](const Clip& clip,int k,std::vector<V>& pos) {
         std::vector<Q> world(count);
@@ -987,10 +1231,16 @@ Result solve(const Rig& rig,const Options& o) {
         stanceSlip(e.clip,{nullptr,steadyStep(e.st),[v](double t){return v*t;}});
     }
     for (size_t i=0;i<transitions.size();++i) stanceSlip(transitions[i],moving[i]);
+    for (size_t i=0;i<actionChecks.size();++i) {
+        const int at=actionChecked[i];
+        stanceSlip(at>=0 ? actions[at] : poses[-1-at],actionChecks[i]);
+    }
     ck.unreachable=unreachable;
     res.clips={std::move(walkClip),std::move(rootClip),std::move(idleClip)};
     for (auto& e : extras) res.clips.push_back(std::move(e.clip));
     for (auto& c : transitions) res.clips.push_back(std::move(c));
+    for (auto& c : actions) res.clips.push_back(std::move(c));
+    for (auto& c : poses) res.clips.push_back(std::move(c));
     return res;
 }
 
