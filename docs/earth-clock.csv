@@ -1,4 +1,0 @@
-stepDays,peakHeatMilliK,peakDimmingPermille,meanHeatMilliK,meanDimmingPermille,heatMilliKDays,dimmingPermilleDays,sampledHeatMilliKDays,sampledDimmingPermilleDays,dryDays,resolvedDays,substeps,dryMortalityPermille,shadeMortalityPermille,population,nextHeat
-1,160000,800,0,0,4800000,292000,4799778,292000,21,9490,9490,411,444,924,0
-7,160000,800,0,0,4800000,292000,4789128,291996,21,9490,1356,411,444,924,0
-30,160000,800,0,0,4800000,292000,4605683,291918,30,9490,317,500,444,809,0

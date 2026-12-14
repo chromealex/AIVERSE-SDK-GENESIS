@@ -1,6 +1,6 @@
 {
   "name": "genesis",
-  "description": "AIVERSE GENESIS SDK. Compare evolving populations across planets and generate textured GLBs from inherited traits.",
+  "description": "AIVERSE GENESIS SDK. Worlds that grow their own creatures: evolve populations under planet conditions and get recipes for textured, rigged GLB creatures and plants.",
   "provides": ["genesis"],
   "cpp": { "sources": ["src/*.cpp"] }
 }

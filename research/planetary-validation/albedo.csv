@@ -1,4 +1,0 @@
-name,bond,bond_err,olr_Wm2,olr_err_Wm2,asr_Wm2,asr_err_Wm2,sources
-Mercury,0.088,0.003,,,,,MB
-Venus,0.80,0.02,153,13,132,13,VB
-Mars,0.241,0.016,111.7,2.4,,,MBal

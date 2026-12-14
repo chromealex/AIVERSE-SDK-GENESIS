@@ -7,17 +7,15 @@
 
 # AIVERSE GENESIS SDK
 
+Définissez les paramètres d’une planète et le monde fait pousser ses propres créatures : les populations évoluent selon la gravité, l’air, la lumière et le climat, et GENESIS renvoie des recettes de plantes et d’animaux.
+
 **[Morphospace 1.0 · Plans corporels procéduraux et export GLB avec squelette](docs/morphospace-contract.md)**
 
 Prototype de l’étape 1. La validation Q1 reste incomplète. Voir les [critères de qualité](docs/morphospace-q1.md).
 
-**[Validation du modèle sur Terre et éléments chimiques](docs/earth.md)** · **[Évolution planétaire et expériences de contrôle sur Terre](docs/planet-history.md)**
+[État](STATUS.md) · [Feuille de route](ROADMAP.md)
 
-**[Évolution conjointe de la planète et de la vie · départ sans O₂](docs/coevolution.md)**
-
-**[Catalogue des planètes et couches atmosphériques](docs/planets.md)** · **[Organes internes et dépenses énergétiques](docs/physiology.md)**
-
-**[Évolution des formes corporelles](docs/origins.md)** · **[Six planètes et une population initiale](docs/biosphere.md)** · **[Témoin avec un ancêtre commun](docs/fauna.md)** · **[Une planète, un ensemble prêt de créatures](docs/world.md)**
+**[Évolution des formes corporelles](docs/origins.md)** · **[Six planètes et une population initiale](docs/biosphere.md)** · **[Témoin avec un ancêtre commun](docs/fauna.md)** · **[Une planète, un ensemble prêt de créatures](docs/world.md)** · **[Organes internes et dépenses énergétiques](docs/physiology.md)**
 
 GENESIS produit des modèles GLB texturés et des images PNG. Origins simule les variations de symétrie, de régime alimentaire et du nombre d’appendices selon le milieu. La galerie propose aussi des variantes de plantes, d’animaux et d’adultes habillés.
 
@@ -62,4 +60,4 @@ void experiment() {
 
 ## Limites et licences
 
-Testé sur macOS avec Metal. Poses statiques uniquement. Le photoréalisme dépend du modèle source et de l’éclairage. Les 30 modèles sources sont sous CC0. La licence du code du SDK reste à définir.
+Testé sur macOS avec Metal. Poses statiques uniquement. Le photoréalisme dépend du modèle source et de l’éclairage. Les 30 modèles sources sont sous CC0. La licence du code du SDK reste à définir. Le volet de recherche Virtual Earth a été séparé du SDK et gelé.

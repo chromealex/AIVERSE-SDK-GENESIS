@@ -1,4 +1,0 @@
-target,escape_m_s,mass_kg,speed_m_s,kinetic_J,available_kg,loss_ceiling_kg
-Venus,10400,1000000,20000,2e14,1e9,3698224.8521
-Earth,11200,1000000,20000,2e14,1e9,3188775.5102
-Mars,5000,1000000,20000,2e14,1e9,16000000

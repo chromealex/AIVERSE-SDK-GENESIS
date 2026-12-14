@@ -7,17 +7,15 @@
 
 # AIVERSE GENESIS SDK
 
+Lege die Parameter eines Planeten fest, und die Welt lässt ihre eigenen Lebewesen wachsen: Populationen entwickeln sich unter Schwerkraft, Luft, Licht und Klima, und GENESIS liefert Rezepte für Pflanzen und Tiere.
+
 **[Morphospace 1.0 · Prozedurale Körperbaupläne und GLB-Export mit Skelett](docs/morphospace-contract.md)**
 
 Prototyp der ersten Stufe. Die Q1-Abnahme steht aus. Siehe [Qualitätskriterien](docs/morphospace-q1.md).
 
-**[Modellprüfung auf der Erde und chemische Elemente](docs/earth.md)** · **[Planetenentwicklung und Kontrollversuche zur Erde](docs/planet-history.md)**
+[Status](STATUS.md) · [Roadmap](ROADMAP.md)
 
-**[Gemeinsame Entwicklung von Planet und Leben · Start ohne O₂](docs/coevolution.md)**
-
-**[Planetenkatalog und Atmosphärenschichten](docs/planets.md)** · **[Innere Organe und Energieverbrauch](docs/physiology.md)**
-
-**[Entwicklung verschiedener Körperformen](docs/origins.md)** · **[Sechs Planeten, eine Ausgangspopulation](docs/biosphere.md)** · **[Kontrollversuch mit einem gemeinsamen Vorfahren](docs/fauna.md)** · **[Ein Planet, ein fertiger Satz Lebewesen](docs/world.md)**
+**[Entwicklung verschiedener Körperformen](docs/origins.md)** · **[Sechs Planeten, eine Ausgangspopulation](docs/biosphere.md)** · **[Kontrollversuch mit einem gemeinsamen Vorfahren](docs/fauna.md)** · **[Ein Planet, ein fertiger Satz Lebewesen](docs/world.md)** · **[Innere Organe und Energieverbrauch](docs/physiology.md)**
 
 GENESIS erzeugt texturierte GLB-Modelle und PNG-Aufnahmen. Origins simuliert, wie sich Symmetrie, Ernährung und Anzahl der Gliedmaßen unter verschiedenen Umweltbedingungen ändern. Die Galerie zeigt außerdem Varianten vorhandener Pflanzen, Tiere und bekleideter Erwachsener.
 
@@ -62,4 +60,4 @@ void experiment() {
 
 ## Grenzen und Lizenzen
 
-Unter macOS mit Metal getestet. Nur statische Posen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die 30 Ausgangsmodelle stehen unter CC0. Für den SDK-Code ist noch keine Lizenz festgelegt.
+Unter macOS mit Metal getestet. Nur statische Posen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die 30 Ausgangsmodelle stehen unter CC0. Für den SDK-Code ist noch keine Lizenz festgelegt. Der Forschungszweig Virtual Earth wurde aus dem SDK ausgelagert und eingefroren.

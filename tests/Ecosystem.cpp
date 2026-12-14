@@ -1,9 +1,11 @@
 // Ecosystem runtime checks: Core 2.1 parity, ledger invariants, ECS ticking
 // and the packaged plugin method. Runs in both numeric modes.
 #include "Ecosystem.h"
+#include "EcosystemReply.h"
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
 #include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <stdexcept>
 
@@ -177,23 +179,113 @@ void checkPlugin() {
     const auto text=invoke("ecosystem",args).data;
     CHECK(invoke("ecosystem",args).data==text);
     auto doc=plugins::json::parseOr(text);
-    CHECK(doc["schema"].str()=="genesis.ecosystem/1");
+    CHECK(doc["schema"].str()=="genesis.ecosystem/2");
+    CHECK(doc["config"]["genome"].b && doc["config"]["mortality"].b);
+    CHECK(doc["form"]["vector"]["version"].str()=="morphospace/1" && !doc["lines"].arr.empty());
+    CHECK(doc["individuals"].arr[0]["form"]["vector"]["length"].num()>0);
     CHECK(doc["windows"].num()==4096 && doc["energyResidual_J"].num()==0);
     CHECK(doc["series"].arr.size()==16 && doc["alive"].num()>0);
     CHECK(doc["individuals"].arr.size()==std::size_t(doc["alive"].num()));
-    auto summary=plugins::json::parseOr(invoke("ecosystem",R"({"seed":"C21/v19p00","capacity":16,"windows":4096,"metabolism":false,"mutation":false,"competition":false,"reproduction":false,"lifecycle":true,"every":0})").data);
+    auto summary=plugins::json::parseOr(invoke("ecosystem",R"({"seed":"C21/v19p00","capacity":16,"windows":4096,"metabolism":false,"mutation":false,"competition":false,"reproduction":false,"lifecycle":true,"genome":false,"mortality":false,"every":0})").data);
     CHECK(summary["births"].num()==1043 && summary["deaths"].num()==1045 && summary["extinct"].num()>0);
     for (const char* bad:{R"({"capacity":1})",R"({"light":"dark"})",R"({"windows":70000})",
                           R"({"chemical_J":960})",R"({"climate":true})",R"({"renewable":1})",
-                          R"({"every":1,"windows":8192})","[]"})
+                          R"({"every":1,"windows":8192})","[]",
+                          R"({"hazard":17})",R"({"gravity_mg":50})",R"({"genome":1})"})
         invoke("ecosystem",bad,false);
+}
+eco::Config planet(const char* seed,long gravity,long hazard,long windows=12288) {
+    eco::Config c;
+    c.seed=seed;
+    c.capacity=64;
+    c.windows=windows;
+    c.renewable=true;
+    c.peak_J=320;
+    c.enabled.genome=true;
+    c.enabled.mortality=true;
+    c.planet={gravity,hazard};
+    return c;
+}
+
+eco::State evolve(const eco::Config& c) {
+    World w;
+    auto e=w.create();
+    w.add<eco::State>(e,eco::opening(c));
+    for (long i=0;i<c.windows;++i) {
+        const auto before=w.get<eco::State>(e);
+        const auto t=eco::commit(w,e);
+        const auto& s=w.get<eco::State>(e);
+        CHECK(eco::total(s)==s.supplied_J+100 && t.light_J==t.solarUsed_J+t.spill_J);
+        for (const auto& r:t.rows) {
+            CHECK(r.light<=r.demand && r.demand<=r.packets && r.net_J>=6 && r.net_J<=9);
+            // A worn-out body (100 damage) dies whatever its energy.
+            if (c.enabled.mortality && r.damage>=100) CHECK(r.dead && r.close_J==0);
+        }
+        for (const auto& b:t.births) {
+            const auto& p=*std::find_if(before.nodes.begin(),before.nodes.end(),
+                                        [&](const eco::Node& n){ return n.id==b.parent; });
+            for (int k=0;k<eco::geneCount;++k) CHECK(std::abs(b.genes[k]-p.genes[k])<=16);
+        }
+    }
+    return w.get<eco::State>(e);
+}
+
+void checkGenome() {
+    // Genes change the outcome of a run; with the genome off the run is Core 2.1.
+    auto plain=planet("north",1000,0,2048);
+    plain.enabled.genome=plain.enabled.mortality=false;
+    const auto a=evolve(plain), b=evolve(planet("north",1000,0,2048));
+    CHECK(a.births!=b.births || a.heat_J!=b.heat_J);
+    for (const auto& n:a.nodes) for (int g:n.genes) CHECK(g==0);
+    // Selection, averaged over three seeds: hazard grows shells, gravity shrinks bodies.
+    long safe=0,harsh=0,light=0,heavy=0,deaths=0;
+    for (const char* seed:{"a","b","c"}) {
+        const auto s0=evolve(planet(seed,1000,0)), s8=evolve(planet(seed,1000,8));
+        const auto low=evolve(planet(seed,300,0)), high=evolve(planet(seed,3000,0));
+        for (const auto* s:{&s0,&s8,&low,&high}) {
+            CHECK(!s->nodes.empty() && s->deaths>0 && s->maxDepth>50);
+            deaths+=s->deaths;
+        }
+        safe+=eco::bridge::mean(s0)[eco::armor];
+        harsh+=eco::bridge::mean(s8)[eco::armor];
+        light+=eco::bridge::mean(low)[eco::size];
+        heavy+=eco::bridge::mean(high)[eco::size];
+    }
+    std::cout<<"armor "<<safe/3<<" -> "<<harsh/3<<" with hazard 8; size "<<light/3<<" at 0.3 g, "
+             <<heavy/3<<" at 3 g\n";
+    CHECK(harsh>safe+3*100 && light>heavy+3*40 && deaths>0);
+    // Trait vectors stay inside the morphospace/1 ranges.
+    for (int x:{0,64,128,192,255}) {
+        eco::Genome g;
+        g.fill(x);
+        const auto text=eco::vector(g,{3000,8});
+        plugins::json::Value v;
+        CHECK(plugins::json::parse(text,v) && v["version"].str()=="morphospace/1");
+        CHECK(v["length"].num()>=0.25 && v["length"].num()<=1.5 && v["appendages"].arr.size()<=4);
+    }
+}
+
+// --forms: print one JSON line per evolved body plan for tests/ecosystem_forms.py.
+void printForms() {
+    for (auto [gravity,hazard]:{std::pair{1000L,0L},{1000L,8L},{300L,0L},{3000L,0L}}) {
+        const auto s=evolve(planet("forms",gravity,hazard));
+        const auto f=eco::bridge::form(s,eco::bridge::mean(s),-3,long(s.nodes.size()));
+        auto line=plugins::json::Value::object().set("gravity_mg",plugins::json::Value::number(gravity))
+            .set("hazard",plugins::json::Value::number(hazard)).set("form",f);
+        std::cout<<plugins::json::dump(line)<<'\n';
+    }
 }
 } // namespace
 
-int main() try {
+int main(int argc,char** argv) try {
+    if (argc==2 && !std::strcmp(argv[1],"--forms")) {
+        printForms();
+        return 0;
+    }
     checkParity();
     checkLedger();
     checkWorld();
+    checkGenome();
     checkPlugin();
     std::cout<<"ecosystem ok\n";
     return 0;
