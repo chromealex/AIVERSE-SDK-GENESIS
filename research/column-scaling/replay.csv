@@ -1,3 +1,0 @@
-factor,area_m2,CO2_mmol,other_mmol,pressure_Pa,CO2_ppm,emission_K,greenhouse_K,T_K,residual_K,expected_delta_K,corrected_K
-1,0.001,10000,90000,29600.95,100000,255,7.518,247.668,0,0,247.668
-10,0.01,100000,900000,29600.95,100000,255,14.913,255.063,7.395,0,247.668

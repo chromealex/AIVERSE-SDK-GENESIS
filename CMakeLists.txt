@@ -22,10 +22,9 @@ foreach(mode IN ITEMS 0 1)
     ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
 endforeach()
 foreach(mode IN ITEMS 0 1)
-  add_executable(specimens${mode} examples/Generate.cpp src/Genesis.cpp src/Profile.cpp src/Plugin.cpp src/Habitat.cpp src/Community.cpp src/Biosphere.cpp src/Fauna.cpp src/Origins.cpp src/Organs.cpp src/Movement.cpp
-    src/Coevolution.cpp src/PlanetCycle.cpp src/Alternatives.cpp src/Emergence.cpp
-    src/Solvents.cpp src/Redox.cpp src/Biochemistry.cpp src/Intelligence.cpp src/Learning.cpp src/EarthReply.cpp src/Elements.cpp src/Minerals.cpp src/Cofactors.cpp src/Chemistry.cpp
-    src/OxygenSinks.cpp src/Geochemistry.cpp src/ElementCycle.cpp)
+  add_executable(specimens${mode} examples/Generate.cpp src/Genesis.cpp src/Profile.cpp src/Plugin.cpp
+    src/Habitat.cpp src/Community.cpp src/Biosphere.cpp src/Fauna.cpp src/Origins.cpp src/Organs.cpp
+    src/Movement.cpp)
   target_include_directories(specimens${mode} PRIVATE src)
   target_link_libraries(specimens${mode} PRIVATE host${mode})
 endforeach()
@@ -34,19 +33,9 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h
-    Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h
-    Solvents.cpp Solvents.h Redox.cpp Redox.h Biochemistry.cpp Biochemistry.h Intelligence.cpp Intelligence.h Learning.cpp EarthReply.cpp Elements.cpp Elements.h ElementData.h ElementProperties.h
-    Minerals.cpp Minerals.h Cofactors.cpp Cofactors.h Chemistry.cpp Ionization.h Equilibrium.h SpeciationData.h
-    OxygenSinks.cpp OxygenSinks.h Geochemistry.cpp Geochemistry.h ElementCycle.cpp ElementCycle.h
-    Interior.h Stellar.h Glaciation.h Disturbances.h Crises.h PlanetHistory.h Continents.h EventClock.h RegionalClimate.h Atmosphere.h Ocean.h
-    Isolation.h SpatialChemistry.h Oxygenation.h Multicellularity.h Inheritance.h Organization.h FoodWeb.h
-    Biomass.h Respiration.h VolcanicFlux.h
-    Hydrothermal.h Membranes.h OceanOxygen.h NutrientCycles.h Replicators.h
-    EarthProcesses.h ProcessClock.h Carbonate.h ChemicalWork.h
-    MarineLedger.h MarineCarbonate.h AirSeaCarbon.h SourceBank.h
-    ScienceReply.h AtmosphericColumn.h MarineAlkalinity.h SeasonalClimate.h Radiation.h Seawater.h ZonalHeat.h Refugia.h)
+set(files Morphospace.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Habitat.cpp Habitat.h
+    Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")

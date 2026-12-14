@@ -1,5 +1,0 @@
-edition,sky,SWdown,SWup,LWup,netDown,CRE_SW,CRE_LW,CRE_net,source
-4.0,raw,340.0,97.1,238.6,4.3,,,,Loeb2018_T5
-4.0,all,340.0,99.1,240.1,0.71,-45.8,27.9,-17.9,Loeb2018_T5
-4.0,clear_sample,340.0,53.3,268.1,18.6,,,,Loeb2018_T5
-4.1,all,340.0,99.1,240.1,0.71,-45.3,25.8,-19.6,DQS_V3_T4-1
