@@ -309,9 +309,12 @@ inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<
         };
         int changed = 0;
         std::vector<char> used(faces.size(), 0);
+        // Orientation of every face, in parallel (a face is only rewritten once used).
+        std::vector<char> out(faces.size(), 0);
+        parallelFor(faces.size(), [&](size_t f) { out[f] = outward(faces[f]); }, 256);
         for (int f = 0; f < (int)faces.size(); ++f) {
             if (used[f]) continue;
-            bool inward = !outward(faces[f]);
+            bool inward = !out[f];
             if (!inward && !folded(faces[f])) continue;
             for (int k = 0; k < 3; ++k) {
                 int a = faces[f][k], b = faces[f][(k+1)%3], c = faces[f][(k+2)%3];

@@ -99,6 +99,11 @@ public:
         }
         if (planOnly) return {};
         Body stub(full, keep, trim);
+        if (std::getenv("MORPH_STUB"))
+            for (auto& g : stub.segments)
+                if (isSheet(plan.parts[g.part], opt.aspect))
+                    std::fprintf(stderr, "  stub %s len %.5f r0 %.5f %.5f r1 %.5f %.5f caps %.5f %.5f\n", plan.parts[g.part].id.c_str(),
+                                 g.length, g.r0[0], g.r0[1], g.r1[0], g.r1[1], g.cap0, g.cap1);
         Mesher dc(stub, meshOpt.mesh);
         morphTime("sheet: stub body");
         Mesh mesh = dc.run();
@@ -106,7 +111,14 @@ public:
         auto dcTopo = checkTopology(mesh);
         if (!dcTopo.ok()) report.notes.push_back("contoured body not a closed manifold (" + dcTopo.text() + "), remesh skipped");
         if (meshOpt.remeshStages && dcTopo.ok()) {
-            Remesher rm(stub, mesh, meshOpt.remesh);
+            // The triangle budget covers the swept spans too (ring x rings x 2 each).
+            RemeshOptions ro = meshOpt.remesh;
+            if (ro.budget > 0) {
+                double swept = 0;
+                for (auto& span : spans) swept += 2.*opt.ring*(span.rings.size() + (span.tip ? opt.ring/4 : 0));
+                ro.budget = std::max(.5*ro.budget, ro.budget - swept);
+            }
+            Remesher rm(stub, mesh, ro);
             rm.stages = meshOpt.remeshStages;
             mesh = rm.run();
         }

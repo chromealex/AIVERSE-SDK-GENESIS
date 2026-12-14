@@ -32,6 +32,10 @@ struct Segment {
     // radius slope change), for remesh targets.
     double side = INFINITY;
     bool flat = false;  // major >= 2 minor at both ends (wings, fins, feathers, blades)
+    // Blend radius scale: 1 (the minor radius). Plates lying on their parent use
+    // their width, so the fillet closes the wedge where the plate lifts off a
+    // parent that is not round (armadillo bands).
+    double blend = 1;
 };
 
 struct Probe {
@@ -296,6 +300,10 @@ public:
             s.cap1 = i + 2 < m ? 0 : flatEnd(s.r1) ? m1 : std::min(m1, std::max(opt.capLength*total1, .35*m1));
             (void)rootStart;
             s.part = segPart[i];
+            if (plan.parts[s.part].role == "plate") {
+                double mn = std::min({s.r0[0], s.r0[1], s.r1[0], s.r1[1]}), mx = std::max({s.r0[0], s.r0[1], s.r1[0], s.r1[1]});
+                if (mn > 0) s.blend = mx/mn;
+            }
             segments.push_back(s);
             double reach = std::max({s.r0[0], s.r0[1], s.r1[0], s.r1[1], s.cap0, s.cap1});
             for (int k = 0; k < 3; ++k) {
@@ -371,6 +379,7 @@ public:
                 if (f < feature) feature = f, why = si;
             }
             if (d < rawBest) rawBest = d, owner = s.part;
+            r *= s.blend;  // blend radius from here on
             int g = group[s.part];
             for (auto& a : acc)
                 if (a.part == g) {
@@ -422,6 +431,7 @@ public:
             const auto& s = segments[si];
             double r, f, ring;
             double d = segmentDistanceT<false>(s, q, r, f, ring);
+            r *= s.blend;
             int g = group[s.part];
             for (auto& a : acc)
                 if (a.part == g) {
@@ -492,12 +502,19 @@ public:
     // ellipse's own radius of curvature over the part of the rim a cell of
     // half-diagonal `radius` can reach, capped by the half thickness there.
     // The flat faces of wings, fins and feathers then contour at the scale of
-    // their thickness instead of their rim (opt-in: MORPH_FLAT=1).
+    // their thickness instead of their rim.
     double flatFeature(const Segment& s, const Vec3& q, double radius, double rim) const {
+        if (!s.flat) return rim;
+        // The rim of a flat ellipse bends at minor^2/major (a 10:1 lid: 1/100 of its
+        // width). Contouring it at that scale costs millions of cells and adds nothing
+        // the remesher keeps; cells of rimScale x the thickness keep one sheet per cell
+        // and round the rim by at most that much (MORPH_RIM sets the scale).
+        double bmin = std::min({s.r0[0], s.r0[1], s.r1[0], s.r1[1]});
+        double floor = rimScale*bmin;
         Vec3 w = sub(q, s.p0);
         double along = dot(w, s.dir);
         double t = along/s.length;
-        if (t < 0 || t > 1) return rim;  // domes keep their own scale
+        if (t < 0 || t > 1) return std::max(rim, floor);  // domes
         Vec3 u = add(scale(s.u0, 1 - t), s.u1, t);
         u = add(u, s.dir, -dot(u, s.dir));
         u = scale(u, 1/norm(u));
@@ -506,16 +523,15 @@ public:
         Vec3 r = add(w, s.dir, -t*s.length);
         double x = dot(r, u), y = dot(r, v);
         if (b > a) std::swap(a, b), std::swap(x, y);
-        if (!s.flat) return rim;
         double X = std::min(a, std::fabs(x) + 1.25*radius + .1*b);
         double c2 = X*X/(a*a), s2 = 1 - c2;
         double rho = std::pow(a*a*s2 + b*b*c2, 1.5)/(a*b);
-        double half = b*std::sqrt(std::max(s2, 0.));
-        double bmin = std::min({s.r0[0], s.r0[1], s.r1[0], s.r1[1]});
-        half = std::min(half, bmin);
-        return std::max(rim, std::min(rho, half));
+        double half = std::min(b*std::sqrt(std::max(s2, 0.)), bmin);
+        return std::max({rim, std::min(rho, half), floor});
     }
-    bool flatFeatures = std::getenv("MORPH_FLAT") && std::atof(std::getenv("MORPH_FLAT")) != 0;
+    // Flat-section refinement (above) is on unless MORPH_FLAT=0.
+    bool flatFeatures = !std::getenv("MORPH_FLAT") || std::atof(std::getenv("MORPH_FLAT")) != 0;
+    double rimScale = std::getenv("MORPH_RIM") ? std::atof(std::getenv("MORPH_RIM")) : .5;
     double margin = 0;
     bool debug = false;
     bool filletRefine = std::getenv("MORPH_FILLET") != nullptr;
