@@ -43,6 +43,8 @@ inline Request parse(const std::string& args) {
            "ecosystem: expected a JSON object up to 1024 bytes");
     Request r;
     auto& c=r.config;
+    c.enabled.genome=true;    // the method evolves bodies by default
+    c.enabled.mortality=true;
     for (const auto& [key,v]:obj.obj) {
         ensure(obj.find(key)==&v,"ecosystem: duplicate parameter");
         if (key=="seed") { ensure(v.type==V::Type::String,"ecosystem: seed is a string"); c.seed=v.s; }
@@ -64,6 +66,10 @@ inline Request parse(const std::string& args) {
         else if (key=="competition") c.enabled.competition=flag(v);
         else if (key=="reproduction") c.enabled.reproduction=flag(v);
         else if (key=="lifecycle") c.enabled.lifecycle=flag(v);
+        else if (key=="genome") c.enabled.genome=flag(v);
+        else if (key=="mortality") c.enabled.mortality=flag(v);
+        else if (key=="gravity_mg") c.planet.gravity_mg=integer(v);
+        else if (key=="hazard") c.planet.hazard=integer(v);
         else if (key=="every") r.every=integer(v);
         else if (key=="individuals") r.individuals=flag(v);
         else throw std::invalid_argument("ecosystem: unknown parameter "+key);
@@ -72,6 +78,35 @@ inline Request parse(const std::string& args) {
     ensure(c.windows<=65536,"ecosystem: at most 65536 windows per call");
     ensure(r.every>=0 && (r.every==0 || c.windows/r.every<=4096),"ecosystem: at most 4096 samples");
     return r;
+}
+
+inline V genes(const Genome& g) {
+    V a=V::object();
+    for (int k=0;k<geneCount;++k) a.set(geneNames[k],val(g[k]));
+    return a;
+}
+// Integer mean genome of the given individuals (all when founder < 0).
+inline Genome mean(const State& s,I founder=-1) {
+    std::array<I,geneCount> sum{};
+    I n=0;
+    for (const auto& x:s.nodes) {
+        if (founder>=0 && x.founder!=founder) continue;
+        for (int k=0;k<geneCount;++k) sum[k]+=x.genes[k];
+        ++n;
+    }
+    Genome g{};
+    for (int k=0;k<geneCount;++k) g[k]=n ? int((sum[k]+n/2)/n) : 0;
+    return g;
+}
+// A body plan for Morphospace: trait vector plus its uint32 seed.
+inline V form(const State& s,const Genome& g,I id,I count) {
+    const auto h=key(s,id,"form");
+    std::uint32_t seed=0;
+    for (int k=0;k<4;++k) seed=seed*256+std::uint32_t(byteAt(h,k));
+    V vec;
+    ensure(plugins::json::parse(vector(g,s.config.planet),vec),"ecosystem: form vector");
+    return V::object().set("count",val(count)).set("genes",genes(g))
+        .set("seed",V::number(std::to_string(seed))).set("vector",std::move(vec));
 }
 
 inline V sample(const State& s) {
@@ -106,7 +141,10 @@ inline V run(const Request& r) {
         const auto& s=w.get<State>(e);
         if (!t.births.empty()) lastBirth=s.index;
         if (s.nodes.empty() && !extinct) extinct=s.index;
-        if (r.every && s.index%r.every==0) series.push(sample(s));
+        if (r.every && s.index%r.every==0) {
+            series.push(sample(s));
+            if (r.config.enabled.genome) series.arr.back().set("genes",genes(mean(s)));
+        }
     }
     const auto& s=w.get<State>(e);
     const auto& c=s.config;
@@ -115,8 +153,10 @@ inline V run(const Request& r) {
         .set("renewable",bit(c.renewable)).set("light",V::string(name(c.light)))
         .set("metabolism",bit(c.enabled.metabolism)).set("mutation",bit(c.enabled.mutation))
         .set("competition",bit(c.enabled.competition)).set("reproduction",bit(c.enabled.reproduction))
-        .set("lifecycle",bit(c.enabled.lifecycle));
-    V out=V::object().set("schema",V::string("genesis.ecosystem/1")).set("config",std::move(config))
+        .set("lifecycle",bit(c.enabled.lifecycle)).set("genome",bit(c.enabled.genome))
+        .set("mortality",bit(c.enabled.mortality)).set("gravity_mg",val(c.planet.gravity_mg))
+        .set("hazard",val(c.planet.hazard));
+    V out=V::object().set("schema",V::string("genesis.ecosystem/2")).set("config",std::move(config))
         .set("windows",val(s.index)).set("alive",val(I(s.nodes.size())))
         .set("births",val(s.births)).set("deaths",val(s.deaths)).set("maxDepth",val(s.maxDepth))
         .set("coexist",val(s.coexist)).set("lastBirth",val(lastBirth)).set("extinct",val(extinct))
@@ -124,6 +164,16 @@ inline V run(const Request& r) {
         .set("heat_J",val(s.heat_J)).set("spill_J",val(s.spill_J))
         .set("energyResidual_J",val(total(s)-s.supplied_J-100))
         .set("final",sample(s)).set("series",std::move(series));
+    if (c.enabled.genome && !s.nodes.empty()) {
+        // Body plans for the mesher: the whole population and each surviving line.
+        V lines=V::array();
+        for (I f=0;f<2;++f) {
+            I n=0;
+            for (const auto& x:s.nodes) n+=x.founder==f;
+            if (n) lines.push(form(s,mean(s,f),-1-f,n).set("founder",val(f)));
+        }
+        out.set("form",form(s,mean(s),-3,I(s.nodes.size()))).set("lines",std::move(lines));
+    }
     if (r.individuals) {
         V a=V::array();
         for (std::size_t j=0;j<s.nodes.size();++j) {
@@ -135,6 +185,7 @@ inline V run(const Request& r) {
                 .set("age",val(l.age)).set("damage",val(l.damage)).set("patch",val(l.patch))
                 .set("bits",V::object().set("bias",val(n.bits.bias)).set("share",val(n.bits.share))
                     .set("tag",val(n.bits.tag))));
+            if (c.enabled.genome) a.arr.back().set("form",form(s,n.genes,n.id,1));
         }
         out.set("individuals",std::move(a));
     }

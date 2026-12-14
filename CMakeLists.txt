@@ -34,7 +34,7 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h Ecosystem.h EcosystemReply.h Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
+set(files Morphospace.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h
     Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h
     Solvents.cpp Solvents.h Redox.cpp Redox.h Biochemistry.cpp Biochemistry.h Intelligence.cpp Intelligence.h Learning.cpp EarthReply.cpp Elements.cpp Elements.h ElementData.h ElementProperties.h
@@ -114,6 +114,13 @@ add_test(NAME morphospace_replay
 set_tests_properties(morphospace_replay PROPERTIES WORKING_DIRECTORY "${morph_root}"
                      RUN_SERIAL TRUE TIMEOUT 14400)
 endif()
+
+# Evolved ecosystem bodies must be valid Morphospace plans (no mesher needed).
+foreach(mode IN ITEMS 0 1)
+  add_test(NAME ecosystem_forms_${mode}
+    COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/ecosystem_forms.py" $<TARGET_FILE:ecosystem${mode}>)
+endforeach()
 
 # Q1/1 checks use the same staged authoring files and packaged plugin binaries.
 foreach(file IN ITEMS tests/morphospace_detail.py tests/morphospace_smooth.py
