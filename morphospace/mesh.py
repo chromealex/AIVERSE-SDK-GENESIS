@@ -156,7 +156,9 @@ def _contacts(plan):
             ends.setdefault((parent,start==axis[0]),[]).append(part["id"])
         elif len(part["points"]) == 2:
             delta = _sub(part["points"][1],start)
-            if hypot(*delta) <= 2*hypot(*part["radii"][0]):
+            clearance = min(hypot(*_cross(_sub(x,start),_unit(delta))) for x in (axis[0],axis[-1]))
+            if (hypot(*delta) <= 2*hypot(*part["radii"][0])
+                    and clearance > max(part["radii"][0])):
                 sockets.setdefault(parent,[]).append(part)
     shared = [k for group in ends.values() if len(group)>1 for k in group]
     return sockets,shared
@@ -199,7 +201,7 @@ def _seat_socket(rows, child):
     """Roll the near wall into the opening along the branch direction.
 
     Only a partial emergence admits a socket. A genuinely buried tip
-    stays buried. Both the far sheet and the input stations are immutable.
+    stays buried. The far sheet and the source plan stay unchanged.
     """
     from . import sections
     base,end = child["points"]
@@ -224,6 +226,41 @@ def _seat_socket(rows, child):
         row["points"][i] = tuple(x-relief*y for x,y in zip(row["points"][i],w))
 
 
+def _bevel_root(slices,host,bottom):
+    """Stop the buried tool at the host end plane, not beyond its disk.
+
+    A slant ring at a shared base otherwise punches the rear surface as
+    well as the side. Intersect each generator with the same host plane.
+    Only bevel when every new point lies inside the parent end disk.
+    """
+    from . import sections
+    first = slices[0]
+    start = first["center"]
+    index = 0 if tuple(host["points"][0]) == tuple(start) else -1
+    u,v,t = sections.frames(host)[index]
+    if index == -1:
+        t = tuple(-x for x in t)
+    a,b = host["radii"][index]
+    w = first["frame"][2]
+    cosine = _dot(t,w)
+    if cosine <= 0:
+        return
+    points = []
+    for p in first["points"]:
+        distance = _dot(_sub(start,p),t)/cosine
+        q = tuple(x+distance*y for x,y in zip(p,w))
+        d = _sub(q,start)
+        if hypot(_dot(d,u)/a,_dot(d,v)/b) >= 1:
+            return
+        points.append(q)
+    # Move the corresponding fillet columns together. The central
+    # cap pole already lies on the generator through the axis.
+    for row in bottom:
+        row[:] = [tuple(x+(y-z) for x,y,z in zip(p,q,o))
+                  for p,q,o in zip(row,points,first["points"])]
+    first["points"] = points
+
+
 def sweeps(plan):
     """C7 input only. These individually capped tools are never exported."""
     preflight(plan)
@@ -231,6 +268,7 @@ def sweeps(plan):
     sections.validate(plan)
     positions, colors, indices, sources, rings = [], [], [], [], {}
     sockets,shared = _contacts(plan)
+    by_id = {p['id']:p for p in plan['parts']}
     hosts = {p["parent"] for p in plan["parts"] if p["parent"] is not None}
     for part in plan["parts"]:
         name = part["id"]
@@ -255,6 +293,8 @@ def sweeps(plan):
         length = sum(hypot(*_sub(a,b)) for a,b in zip(part["points"],part["points"][1:]))
         bottom, start = _cap(slices[0], slices[1], -1, length)
         top, end = _cap(slices[-1], slices[-2], 1, length)
+        if name in shared:
+            _bevel_root(slices,by_id[part["parent"]],bottom)
         for child in sockets.get(name,()):
             _seat_socket(slices,child)
         loops = rings[name] = []
@@ -343,6 +383,73 @@ def _check_boundaries(indices, sources, joins, parts, size):
         raise ValueError("detached root")
 
 
+def _condition(surface):
+    """Retriangulate near-collinear ears before the float32 conversion.
+
+    Clipping a long facet can leave three virtually collinear hits on
+    one source. Flip an internal diagonal only within that source and
+    only if the new pair has positive projected areas and better shape.
+    The indexed seam and every vertex remain fixed.
+    """
+    ids, owners = surface["indices"],surface["face_parts"]
+    pos = surface["positions"]
+    packed = [_XYZ.unpack(_XYZ.pack(*p)) for p in pos]
+
+    def normal(points,a,b,c):
+        return _cross(_sub(points[b],points[a]),_sub(points[c],points[a]))
+
+    def quality(a,b,c):
+        x,y,z = packed[a],packed[b],packed[c]
+        d,e,f = _sub(y,x),_sub(z,x),_sub(z,y)
+        return hypot(*_cross(d,e))/max(_dot(d,d),_dot(e,e),_dot(f,f),1e-300)
+
+    candidates = []
+    inverted = False
+    for i in range(0,len(ids),3):
+        tri = ids[i:i+3]
+        changed = _dot(normal(pos,*tri),normal(packed,*tri)) <= 0
+        if changed or quality(*tri)<1e-3:
+            candidates.append(i)
+        inverted |= changed
+    if not inverted:
+        return
+
+    def edges(i):
+        a,b,c = ids[i:i+3]
+        return ((a,b,c),(b,c,a),(c,a,b))
+
+    adj = {(x,y):(i,z) for i in range(0,len(ids),3) for x,y,z in edges(i)}
+    for i in candidates:
+        best = None
+        for a,b,c in edges(i):
+            if (b,a) not in adj:
+                continue
+            j,d = adj[b,a]
+            if owners[i//3]!=owners[j//3] or (c,d) in adj or (d,c) in adj:
+                continue
+            n = normal(pos,a,b,c)
+            m = normal(pos,b,a,d)
+            ref = [x+y for x,y in zip(n,m)]
+            left,right = (c,d,b),(d,c,a)
+            if min(_dot(ref,normal(packed,*t)) for t in (left,right)) <= 0:
+                continue
+            score = min(quality(*left),quality(*right))
+            if score <= min(quality(a,b,c),quality(b,a,d)):
+                continue
+            if best is None or score>best[0]:
+                best = score,j,left,right
+        if best:
+            _,j,left,right = best
+            for k in (i,j):
+                for x,y,_ in edges(k):
+                    del adj[x,y]
+            ids[i:i+3],ids[j:j+3] = left,right
+            for k in (i,j):
+                for x,y,z in edges(k):
+                    adj[x,y] = k,z
+    return True
+
+
 def finish(plan, surface):
     """Finalize a stitched indexed solid before material and UV splitting."""
     ids = surface["indices"]
@@ -374,4 +481,7 @@ def build(plan):
         if not callable(getattr(junctions,"stitch",None)):
             raise ValueError("C7 stitch unavailable")
         surface = junctions.stitch(plan, surface)
+        for _ in range(3):
+            if not _condition(surface):
+                break
     return finish(plan, surface)

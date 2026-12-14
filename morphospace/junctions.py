@@ -237,12 +237,33 @@ def _trace(host,branch,pos,colors,color):
     cache = {}
     successor = {}
     bounds = _extent(pos,{k for f in branch for k in f})
-    nearby = [(f,_extent(pos,f)) for f in host]
-    nearby = [(f,b) for f,b in nearby if _overlap(b,bounds)]
+    from math import ulp
+    epsilon = 64*ulp(max(abs(x) for interval in bounds for x in interval))
+    nearby = [(f,b) for f in host if _overlap(b:=_extent(pos,f),bounds)]
     if not nearby:
         raise ValueError("separate contact bounds")
     zone = _extent(pos,{k for f,_ in nearby for k in f})
     normals = {f:_normal(pos,f) for f,_ in nearby}
+    # Long, thin sweeps span many disjoint boxes. Bisect on the
+    # longest chart extent; triangle order is stable inside each leaf.
+    def tree(items):
+        box = tuple((min(b[d][0] for _,b in items),max(b[d][1] for _,b in items))
+                    for d in range(3))
+        if len(items)<=12:
+            return box,items,()
+        axis = max(range(3),key=lambda d:box[d][1]-box[d][0])
+        items.sort(key=lambda pair:sum(pair[1][axis]))
+        half = len(items)//2
+        return box,(),(tree(items[:half]),tree(items[half:]))
+
+    index = tree(nearby)
+
+    def candidates(node,box):
+        bounds,items,children = node
+        if _overlap(bounds,box):
+            yield from items
+            for child in children:
+                yield from candidates(child,box)
     nodes = {}
 
     def visit(i,k,face,n):
@@ -262,7 +283,11 @@ def _trace(host,branch,pos,colors,color):
         for x,y in _sides(face):
             if _dot(n,_cross(_sub(pos[y],pos[x]),_sub(p,pos[x])))<0:
                 return None
-        key_id = nodes.setdefault(_packed(p),len(pos))
+        # Symmetry planes can yield two edge hits differing only in
+        # cancellation noise near zero. Reuse an existing point, never
+        # shift a station or insert a second coincident seam.
+        quantized = tuple(0. if abs(x)<=epsilon else x for x in _packed(p))
+        key_id = nodes.setdefault(quantized,len(pos))
         if key_id==len(pos):
             pos.append(p)
             colors.append(list(color))
@@ -275,7 +300,7 @@ def _trace(host,branch,pos,colors,color):
         if not _overlap(box,zone):
             continue
         ng = _normal(pos,g)
-        for f,other in nearby:
+        for f,other in candidates(index,box):
             if not _overlap(box,other):
                 continue
             nf = normals[f]
@@ -300,14 +325,17 @@ def _trace(host,branch,pos,colors,color):
             cuts[g].append((b,a))
     if not successor:
         raise ValueError("no transverse contact")
-    loop = [min(successor)]
-    while loop[-1] in successor:
-        loop.append(successor.pop(loop[-1]))
-    if loop.pop()!=loop[0] or successor or len(loop)<3:
-        raise ValueError("contact requires multiple or open seams")
-    if len(nodes)!=len(loop):
+    loops = []
+    while successor:
+        loop = [min(successor)]
+        while loop[-1] in successor:
+            loop.append(successor.pop(loop[-1]))
+        if loop.pop()!=loop[0] or len(loop)<3:
+            raise ValueError("open seam at previous contact")
+        loops.append(loop)
+    if len(nodes)!=sum(map(len,loops)):
         raise ValueError("unresolved float32 crossing")
-    return loop,cuts,{k:list(dict.fromkeys(x for _,x in sorted(v))) for k,v in splits.items()}
+    return loops,cuts,{k:list(dict.fromkeys(x for _,x in sorted(v))) for k,v in splits.items()}
 
 
 def _ears(poly,pos,normal):
@@ -358,7 +386,26 @@ def _exterior(faces,pos,cuts,splits):
                 rim.extend(reversed(splits.get((b,a),())))
         start = next((i for i,k in enumerate(rim) if k in ends or k in nxt),None)
         if start is None:
-            raise ValueError("closed contour inside one facet")
+            # A narrow opening can fit entirely inside a coarse face.
+            # Triangulate the punctured face in its oriented plane. All
+            # original edges survive for a possible second nearby cut.
+            loop = [next(iter(nxt))]
+            while loop[-1] in nxt:
+                loop.append(nxt.pop(loop[-1]))
+            if loop.pop()!=loop[0] or nxt:
+                raise ValueError("nested contours inside one facet")
+            normal = _normal(pos,face)
+            drop = max(range(3),key=lambda q:abs(normal[q]))
+            i,k = (drop+1)%3,(drop+2)%3
+            if normal[drop]<0:
+                i,k = k,i
+            uv = {x:(pos[x][i],pos[x][k]) for x in rim+loop}
+            center = tuple(sum(uv[x][d] for x in loop)/len(loop) for d in (0,1))
+            uv = {x:_sub(y,center) for x,y in uv.items()}
+            kept.extend(_annulus(rim,loop[::-1],uv))
+            for a in rim:
+                mark(a,True)
+            continue
         rim = rim[start:]+rim[:start]
         outside = False
         for a,b in zip(rim,rim[1:]+rim[:1]):
@@ -402,9 +449,9 @@ def _exterior(faces,pos,cuts,splits):
 
 
 def _partial(host,branch,pos,colors,part):
-    loop,cuts,splits = _trace(host,branch,pos,colors,part["color"])
+    loops,cuts,splits = _trace(host,branch,pos,colors,part["color"])
     return (_exterior(host,pos,cuts,splits),
-            _exterior(branch,pos,cuts,splits),loop)
+            _exterior(branch,pos,cuts,splits),loops)
 
 
 
@@ -528,6 +575,17 @@ def stitch(plan, surface):
     loops = surface["rings"]
     pos,colors = list(surface["positions"]),list(surface["colors"])
     faces = {k:[] for k in parts}
+    shared = set(surface.get("shared_ends",()))
+    end_children = {}
+    for key,p in parts.items():
+        parent = p["parent"]
+        if parent is not None:
+            axis = parts[parent]["points"]
+            if p["points"][0] in (axis[0],axis[-1]):
+                end_children.setdefault((parent,p["points"][0]==axis[0]),[]).append(key)
+    for group in end_children.values():
+        if len(group)>1:
+            shared.update(group)
     for owner,tri in zip(surface["face_parts"],_triangles(surface["indices"]),strict=True):
         faces[owner].append(tri)
     attachments = []
@@ -540,10 +598,10 @@ def stitch(plan, surface):
         axis = parts[parent]["points"]
         start = p["points"][0]
         try:
-            if name in surface.get("shared_ends",()):
-                faces[parent],faces[name],boundary = _partial(
+            if name in shared:
+                faces[parent],faces[name],boundaries = _partial(
                     faces[parent],faces[name],pos,colors,p)
-                attachments.append(dict(child=name,parent=parent,boundary=boundary))
+                attachments.extend(dict(child=name,parent=parent,boundary=row) for row in boundaries)
                 continue
             if start==axis[0] or start==axis[-1]:
                 first = start==axis[0]
@@ -556,14 +614,23 @@ def stitch(plan, surface):
                 first_added = len(pos)
                 try:
                     rest,rows,station = _lateral(faces[parent],pos,colors,p,child)
+                    # Large host faces can span two disjoint holes. A disk
+                    # cut must not remove a previous opening's incident edge.
+                    protected = [a["boundary"] for a in attachments
+                                 if parent in (a["child"],a["parent"])]
+                    if protected:
+                        edges = {tuple(sorted(e)) for f in rest for e in _sides(f)}
+                        if any(tuple(sorted((i,row[k-1]))) not in edges
+                               for row in protected for k,i in enumerate(row)):
+                            raise ValueError("competing chart cuts")
                 except ValueError:
                     # No valid single-valued chart. Discard its trial samples,
                     # then work directly in 3D on the unchanged input triangles.
                     del pos[first_added:]
                     del colors[first_added:]
-                    faces[parent],faces[name],boundary = _partial(
+                    faces[parent],faces[name],boundaries = _partial(
                         faces[parent],faces[name],pos,colors,p)
-                    attachments.append(dict(child=name,parent=parent,boundary=boundary))
+                    attachments.extend(dict(child=name,parent=parent,boundary=row) for row in boundaries)
                     continue
                 faces[parent] = rest
             faces[name] = _trim(faces[name],child,station,True)
