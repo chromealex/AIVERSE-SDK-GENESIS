@@ -58,8 +58,10 @@ or [the offline exporter](../examples/biosphere.py) for schema 4. The control
 examples below retain their original schemas.
 
 To get every creature for one planet in a single call, use [world](world.md).
-Schema 26 bundles the biosphere tree and the shared-ancestor grazer, each as an
-unchanged recipe for [the offline set exporter](../examples/world.py).
+Schema 27 bundles the biosphere tree, the shared-ancestor grazer and derived
+predators, each with an unchanged recipe, and adds designer controls: seed, style,
+creature constraints and a time budget. [world.py](../examples/world.py) bakes the
+set; [the Studio plugin](studio.md) lets the AIVERSE agent call it.
 
 ## Tree growth
 

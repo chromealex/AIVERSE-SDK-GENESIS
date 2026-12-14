@@ -22,10 +22,9 @@ foreach(mode IN ITEMS 0 1)
     ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
 endforeach()
 foreach(mode IN ITEMS 0 1)
-  add_executable(specimens${mode} examples/Generate.cpp src/Genesis.cpp src/Profile.cpp src/Plugin.cpp src/Habitat.cpp src/Community.cpp src/Biosphere.cpp src/Fauna.cpp src/Origins.cpp src/Organs.cpp src/Movement.cpp
-    src/Coevolution.cpp src/PlanetCycle.cpp src/Alternatives.cpp src/Emergence.cpp
-    src/Solvents.cpp src/Redox.cpp src/Biochemistry.cpp src/Intelligence.cpp src/Learning.cpp src/EarthReply.cpp src/Elements.cpp src/Minerals.cpp src/Cofactors.cpp src/Chemistry.cpp
-    src/OxygenSinks.cpp src/Geochemistry.cpp src/ElementCycle.cpp src/Gait.cpp src/GaitReply.cpp)
+  add_executable(specimens${mode} examples/Generate.cpp src/Genesis.cpp src/Profile.cpp src/Plugin.cpp
+    src/Habitat.cpp src/Community.cpp src/Biosphere.cpp src/Fauna.cpp src/Origins.cpp src/Organs.cpp
+    src/Movement.cpp src/Gait.cpp src/GaitReply.cpp)
   target_include_directories(specimens${mode} PRIVATE src)
   target_link_libraries(specimens${mode} PRIVATE host${mode})
 endforeach()
@@ -34,20 +33,9 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h Genesis.cpp Profile.cpp Plugin.cpp Genesis.h Habitat.cpp Habitat.h Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h
-    Epoch.h Coevolution.cpp Coevolution.h PlanetCycle.cpp PlanetCycle.h Alternatives.cpp Alternatives.h Emergence.cpp Emergence.h
-    Solvents.cpp Solvents.h Redox.cpp Redox.h Biochemistry.cpp Biochemistry.h Intelligence.cpp Intelligence.h Learning.cpp EarthReply.cpp Elements.cpp Elements.h ElementData.h ElementProperties.h
-    Minerals.cpp Minerals.h Cofactors.cpp Cofactors.h Chemistry.cpp Ionization.h Equilibrium.h SpeciationData.h
-    OxygenSinks.cpp OxygenSinks.h Geochemistry.cpp Geochemistry.h ElementCycle.cpp ElementCycle.h
-    Gait.cpp Gait.h GaitReply.cpp
-    Interior.h Stellar.h Glaciation.h Disturbances.h Crises.h PlanetHistory.h Continents.h EventClock.h RegionalClimate.h Atmosphere.h Ocean.h
-    Isolation.h SpatialChemistry.h Oxygenation.h Multicellularity.h Inheritance.h Organization.h FoodWeb.h
-    Biomass.h Respiration.h VolcanicFlux.h
-    Hydrothermal.h Membranes.h OceanOxygen.h NutrientCycles.h Replicators.h
-    EarthProcesses.h ProcessClock.h Carbonate.h ChemicalWork.h
-    MarineLedger.h MarineCarbonate.h AirSeaCarbon.h SourceBank.h
-    ScienceReply.h AtmosphericColumn.h MarineAlkalinity.h SeasonalClimate.h Radiation.h Seawater.h ZonalHeat.h Refugia.h)
+set(files Morphospace.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
+    Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -69,6 +57,9 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(morphospace_${mode} PRIVATE genesis_package${mode})
   add_dependencies(check${mode} morphospace_${mode})
   add_test(NAME plugin_${mode} COMMAND check${mode})
+  add_executable(ecosystem${mode} tests/Ecosystem.cpp)
+  target_link_libraries(ecosystem${mode} PRIVATE genesis_package${mode})
+  add_test(NAME ecosystem_${mode} COMMAND ecosystem${mode})
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
 endforeach()
 
@@ -85,6 +76,51 @@ foreach(file IN ITEMS tests/morphospace_replay.py tests/morphospace_geometry.py
                        research/morphospace10-integration/packaged.py)
   configure_file("${CMAKE_SOURCE_DIR}/${file}" "${morph_root}/${file}" COPYONLY)
 endforeach()
+# AIVERSE Studio plugin (aiverse-studio-plugin-1, see docs/studio.md): one
+# native module with the GENESIS runtime and its own copy of the engine's
+# plugin bridge, all symbols hidden except aiverseStudioPluginV1.
+get_target_property(genesis_sources specimens0 SOURCES)
+list(FILTER genesis_sources EXCLUDE REGEX "examples/")
+add_library(genesis_studio SHARED studio/GenesisStudio.cpp ${genesis_sources}
+  ${AIVERSE_ROOT}/engine/core/Fixed.cpp
+  ${AIVERSE_ROOT}/engine/platform/Plugins.cpp
+  ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_compile_definitions(genesis_studio PRIVATE AIVERSE_NUMERIC_FLOAT=0)
+target_include_directories(genesis_studio PRIVATE src)
+target_include_directories(genesis_studio SYSTEM PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+set_target_properties(genesis_studio PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+add_executable(studio_check tests/Studio.cpp)
+target_link_libraries(studio_check PRIVATE host0 ${CMAKE_DL_LIBS})
+add_dependencies(studio_check genesis_studio)
+add_test(NAME studio_plugin COMMAND studio_check "$<TARGET_FILE:genesis_studio>")
+if(APPLE)
+  set(studio_os darwin)
+elseif(WIN32)
+  set(studio_os windows)
+else()
+  set(studio_os linux)
+endif()
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+  set(studio_target ${studio_os}-arm64)
+  if(studio_os STREQUAL "linux")
+    set(studio_target linux-aarch64)
+  endif()
+elseif(WIN32)
+  set(studio_target windows-amd64)
+else()
+  set(studio_target ${studio_os}-x86_64)
+endif()
+set(studio_stage "${CMAKE_BINARY_DIR}/studio-package")
+add_custom_target(package_studio
+  COMMAND ${CMAKE_COMMAND} "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/studio/plugin.json"
+    "-DMODULE=$<TARGET_FILE:genesis_studio>" "-DTARGET=${studio_target}" "-DOUT=${studio_stage}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/studio/package.cmake"
+  DEPENDS genesis_studio studio/plugin.json studio/package.cmake VERBATIM)
+add_dependencies(studio_check package_studio)
+# The staged package passes the engine Plugin Manager's manifest rules and digests.
+add_test(NAME studio_package COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_package.py" "${AIVERSE_ROOT}" "${studio_stage}/genesis" ${studio_target})
+
 # Morphospace Q1 acceptance (full packaged export, replay, all 28 references)
 # is not passed yet: see research/ms10q-r42-c17/HANDOFF.md. Keep it runnable
 # with -DGENESIS_MORPH_ACCEPTANCE=ON and its thresholds unchanged, out of the
@@ -112,6 +148,13 @@ add_test(NAME morphospace_replay
 set_tests_properties(morphospace_replay PROPERTIES WORKING_DIRECTORY "${morph_root}"
                      RUN_SERIAL TRUE TIMEOUT 14400)
 endif()
+
+# Evolved ecosystem bodies must be valid Morphospace plans (no mesher needed).
+foreach(mode IN ITEMS 0 1)
+  add_test(NAME ecosystem_forms_${mode}
+    COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${morph_root}"
+      "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/ecosystem_forms.py" $<TARGET_FILE:ecosystem${mode}>)
+endforeach()
 
 # Q1/1 checks use the same staged authoring files and packaged plugin binaries.
 foreach(file IN ITEMS tests/morphospace_detail.py tests/morphospace_smooth.py

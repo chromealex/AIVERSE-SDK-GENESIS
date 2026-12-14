@@ -7,17 +7,15 @@
 
 # AIVERSE GENESIS SDK
 
+Defina os parâmetros de um planeta e o mundo faz crescer as próprias criaturas: as populações evoluem sob gravidade, ar, luz e clima, e o GENESIS devolve receitas de plantas e animais.
+
 **[Morphospace 1.0 · Planos corporais procedurais e exportação GLB com esqueleto](docs/morphospace-contract.md)**
 
 Protótipo da etapa 1. A aprovação Q1 continua pendente. Consulte os [critérios de qualidade](docs/morphospace-q1.md).
 
-**[Validação do modelo na Terra e elementos químicos](docs/earth.md)** · **[Evolução planetária e experimentos de controle na Terra](docs/planet-history.md)**
+[Status](STATUS.md) · [Roteiro](ROADMAP.md)
 
-**[Evolução conjunta do planeta e da vida · início sem O₂](docs/coevolution.md)**
-
-**[Catálogo de planetas e camadas atmosféricas](docs/planets.md)** · **[Órgãos internos e gasto de energia](docs/physiology.md)**
-
-**[Evolução dos planos corporais](docs/origins.md)** · **[Uma população inicial em seis planetas](docs/biosphere.md)** · **[Controle com ancestral comum](docs/fauna.md)** · **[Um planeta, um conjunto pronto de criaturas](docs/world.md)**
+**[Evolução dos planos corporais](docs/origins.md)** · **[Uma população inicial em seis planetas](docs/biosphere.md)** · **[Controle com ancestral comum](docs/fauna.md)** · **[Um planeta, um conjunto pronto de criaturas](docs/world.md)** · **[Órgãos internos e gasto de energia](docs/physiology.md)**
 
 O GENESIS gera modelos GLB com texturas e imagens PNG. O experimento Origins simula como a simetria, a alimentação e o número de apêndices variam conforme o ambiente. A galeria também inclui variantes de modelos de plantas, animais e adultos vestidos.
 
@@ -62,4 +60,4 @@ void experiment() {
 
 ## Limites e licenças
 
-Testado no macOS com Metal. Somente poses estáticas. O fotorrealismo depende do modelo original e da iluminação. Os 30 modelos de origem são CC0. A licença do código do SDK ainda não foi definida.
+Testado no macOS com Metal. Somente poses estáticas. O fotorrealismo depende do modelo original e da iluminação. Os 30 modelos de origem são CC0. A licença do código do SDK ainda não foi definida. A linha de pesquisa Virtual Earth foi separada do SDK e congelada.

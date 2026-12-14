@@ -1,0 +1,74 @@
+# GENESIS SDK · состояние
+
+Обновлено 14 декабря 2026. Этот файл заменяет `docs/handoff.md` (81 КБ, журнал
+координаторов C1…C25). Журнал и весь научный трек перенесены в репозиторий
+исследований, см. «Научный трек» ниже. План работ — [ROADMAP.md](ROADMAP.md).
+
+## Что это
+
+Плагин `genesis` для AIVERSE: задаёшь параметры планеты, популяции эволюционируют
+под эти условия, плагин возвращает рецепты существ и растений. Меши, скелеты и
+текстуры пока строятся офлайн в Python (`examples/bake.py`, `fauna*.py`, `grow.py`).
+
+## Что работает
+
+| Метод | Ответ |
+|---|---|
+| `simulate`, `generate`, `anatomy`, `grow` | распределения признаков, морфы и станции профиля, рецепт роста дерева |
+| `biosphere` | одна популяция деревьев в сообществе продуцентов, травоядных, хищников и редуцентов (схема 4) |
+| `fauna` | травоядное от общего предка (схема 5) |
+| `origins`, `physiology` | план тела потребителя, органы и движение (схемы 6, 7) |
+| `world` | одна планета + бриф дизайнера (`seed`, `style`, `creatures` с ролью, числом видов, ногами, «страшностью», размером, `budgetMs`) → набор видов с итоговыми чертами и невыполненными требованиями; рецепты `biosphere` и `fauna` внутри (схема 27, [docs/world.md](docs/world.md)) |
+| `ecosystem` | ECS-популяция Core 2.1 без климата и химии, побайтная паритетность режимов ([docs/ecosystem.md](docs/ecosystem.md)) |
+| `morphospace` | ECS-снимок для генератора тела `morphospace/` (Python) |
+
+Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
+`aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
+[docs/studio.md](docs/studio.md)) и навык [skills/genesis-world](skills/genesis-world/SKILL.md).
+
+Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
+`src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).
+
+## Сборка и проверка
+
+```sh
+git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
+git -C "$AIVERSE_ROOT" checkout c5e0fffd57dd87bfadba64f05ce50342fc02ab11
+cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_ROOT/genesis" -j
+ctest --test-dir "$BUILD_ROOT/genesis"
+```
+
+CTest по умолчанию: 18/18 в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+`q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
+облаке сборка занимает около 5 минут на 4 ядрах.
+
+## Известные проблемы
+
+- **Приёмка Morphospace Q1 не пройдена.** Она запускается с
+  `-DGENESIS_MORPH_ACCEPTANCE=ON`: `q1_references` 2 из 28, `morphospace_0/1`
+  падают на `arthropod` (`unmatched crossing incidence`). Причины: швы трубчатого
+  CSG-мешера и крепления конечностей на лучах проверки сечений. Идёт порт мешера
+  на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md).
+- Текстуры деревьев качаются с `dl.polyhaven.org`; в облачном окружении хост
+  закрыт прокси, поэтому GLB деревьев там не запекаются.
+- Пин движка `c5e0fffd` отстаёт от текущего AIVERSE; обновление — этап 0 ROADMAP.
+- Хищник в `world` — художественная производная тела оленя и пока выглядит как
+  оленёнок; доступны только 4 ноги. Навык `genesis-world` ещё не внесён в каталог
+  движка; Studio-плагин проверен загрузчиком движка в стенде, не в живой Studio.
+  Оценка времени `budgetMs` откалибрована на одной облачной машине.
+- Лицензия кода SDK не выбрана. 30 исходных моделей — CC0.
+
+## Научный трек
+
+Virtual Earth (геохимия, океан, атмосфера, история планеты), молекулярный трек
+и опыты `coevolution`/`intelligence` удалены из SDK 14 декабря 2026 (790 файлов)
+и заморожены. Они готовы к отдельному репозиторию `AIVERSE-GENESIS-research`:
+git bundle с историей (58 коммитов, `git filter-repo` от `b16b160`), который
+собирается и проходит свои тесты. Последнее состояние со всем треком в этом
+репозитории — коммит `b16b160` ветки `codex/genesis-sdk-integration`.
+
+## Ветки
+
+Инвентаризация и решения по ~635 ссылкам — [docs/branch-inventory.md](docs/branch-inventory.md).
+Работа идёт в `codex/genesis-sdk-integration`, PR вливаются туда.

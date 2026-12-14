@@ -1,0 +1,23 @@
+{
+  "abi": "aiverse-studio-plugin-1",
+  "id": "genesis",
+  "version": "0.1.0",
+  "title": "GENESIS",
+  "studio": ">=4.0.0 <5.0.0",
+  "trust": "trusted",
+  "permissions": ["ops:genesis_*"],
+  "entry": {
+    "native": {
+      "linux-x86_64": "genesis_studio.so",
+      "linux-aarch64": "genesis_studio.so",
+      "darwin-arm64": "genesis_studio.dylib",
+      "darwin-x86_64": "genesis_studio.dylib",
+      "windows-amd64": "genesis_studio.dll"
+    }
+  },
+  "files": {
+    "genesis_studio.so": "0000000000000000000000000000000000000000000000000000000000000000",
+    "genesis_studio.dylib": "0000000000000000000000000000000000000000000000000000000000000000",
+    "genesis_studio.dll": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}
