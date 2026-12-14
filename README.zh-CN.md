@@ -17,7 +17,7 @@
 
 **[行星目录和大气分层](docs/planets.md)** · **[内部器官与能量消耗](docs/physiology.md)**
 
-**[身体结构的演化](docs/origins.md)** · **[同一起始种群在六颗行星上的演化](docs/biosphere.md)** · **[共同祖先对照实验](docs/fauna.md)**
+**[身体结构的演化](docs/origins.md)** · **[同一起始种群在六颗行星上的演化](docs/biosphere.md)** · **[共同祖先对照实验](docs/fauna.md)** · **[一组行星参数，一套现成生物](docs/world.md)**
 
 GENESIS 生成带纹理的 GLB 模型和 PNG 渲染图。Origins 模拟身体对称性、摄食方式和附肢数量如何随环境而变化。图库还展示了基于现有植物、动物和穿着衣服的成年人模型生成的变体。
 
