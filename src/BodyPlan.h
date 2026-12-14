@@ -1,0 +1,576 @@
+#pragma once
+// GENESIS body plans: the planet decides what its animals look like.
+//
+// Every planet parameter enters a small physical cost model, and the body plan
+// of each ecological niche is the cheapest one on that planet. Nothing is
+// keyed by a preset name: Earth-like animals appear because Earth's numbers
+// make them the cheapest, and every other planet gets the plans its own
+// numbers make cheapest.
+//
+//   gravity      square-cube load on legs and on an exoskeleton, flight power
+//   air          density (pressure, temperature) for flight, O2 partial
+//                pressure for tracheal size limits and aerobic body size
+//   temperature  endotherm vs ectotherm, insulation, overheating, stockiness
+//   light        eye size, productivity (body size, antlers), red spectrum
+//   radiation    dose behind the magnetic field: protective covers, pigment
+//   CO2          plant growth, so productivity
+//   ocean, rain  land area (island dwarfism), productivity, swimmer size
+//   locked       twilight terminator, strong winds against flight
+//
+// Continuous traits (sizes, proportions, eyes, colour) move smoothly with
+// each parameter. Discrete traits (skeleton, leg and wing pairs, warm blood,
+// cover) switch where the costs of two alternatives cross, so they change
+// only when a parameter moves far enough to make another plan cheaper.
+// Every alternative and its cost is reported in `options`.
+//
+// Integer arithmetic only (permille ratios, millimetres, milligrams), so a
+// plan is identical in both numeric modes. The plan renders as a
+// `morphospace/1` trait vector; an individual's ecosystem genome varies it
+// (Genome.h genes, value 128 is the plan itself).
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace aiverse::genesis::bodyplan {
+using I=std::int64_t;
+
+// Planet parameters, in the units of the `world` request.
+struct Environment {
+    I gravity_mg=1000;          // 1/1000 g
+    I pressure_Pa=101325;
+    I oxygen_permille=210;      // dry O2 fraction
+    I temperature_C=15;
+    I light_permille=1000;      // stellar flux, Earth 1000
+    I red_permille=500;         // red share of the spectrum, Sun 500
+    I radiation_permille=1000;  // surface dose before shielding, Earth 1000
+    I magnetic_permille=1000;   // field strength, Earth 1000
+    I ocean_permille=710;
+    I rain_mm=900;
+    I locked=0;                 // 1: tidally locked, life on the terminator
+    I carbon_ppm=420;           // CO2 feeds the plants that feed the grazers
+};
+
+enum class Niche { grazer, predator, flyer, crawler, swimmer };
+inline constexpr std::array<Niche,5> niches{Niche::grazer,Niche::predator,Niche::flyer,
+                                            Niche::crawler,Niche::swimmer};
+enum class Skeleton { endo, exo };
+enum class Thermo { endotherm, ectotherm };
+enum class Cover { fur, feathers, scales, skin, chitin, shell };
+
+inline const char* name(Niche n) {
+    switch (n) {
+        case Niche::grazer: return "grazer";
+        case Niche::predator: return "predator";
+        case Niche::flyer: return "flyer";
+        case Niche::crawler: return "crawler";
+        case Niche::swimmer: return "swimmer";
+    }
+    return "grazer";
+}
+inline Niche niche(const std::string& s) {
+    for (auto n:niches) if (s==name(n)) return n;
+    throw std::invalid_argument("Expected niche grazer, predator, flyer, crawler or swimmer");
+}
+inline const char* name(Skeleton s) { return s==Skeleton::endo ? "endo" : "exo"; }
+inline const char* name(Thermo t) { return t==Thermo::endotherm ? "endotherm" : "ectotherm"; }
+inline const char* name(Cover c) {
+    switch (c) {
+        case Cover::fur: return "fur";
+        case Cover::feathers: return "feathers";
+        case Cover::scales: return "scales";
+        case Cover::skin: return "skin";
+        case Cover::chitin: return "chitin";
+        case Cover::shell: return "shell";
+    }
+    return "skin";
+}
+
+// ---- integer helpers (permille: 1000 is 1) ---------------------------------
+inline I isqrt(I x) {
+    if (x<=0) return 0;
+    I r=x, y=(r+1)/2;
+    while (y<r) { r=y; y=(r+x/r)/2; }
+    return r;
+}
+inline I icbrt(I x) {
+    if (x<=0) return 0;
+    I lo=0, hi=2000000;
+    while (lo<hi) {
+        const I m=(lo+hi+1)/2;
+        if (m*m*m<=x) lo=m; else hi=m-1;
+    }
+    return lo;
+}
+inline I sqrtP(I p) { return isqrt(std::clamp<I>(p,0,1000000000)*1000); }
+inline I cbrtP(I p) { return icbrt(std::clamp<I>(p,0,1000000000)*1000000); }
+inline I pow15(I p) { return p*sqrtP(p)/1000; }
+inline I mul(I a,I p) { return a*p/1000; }       // a times a permille ratio
+inline I divp(I a,I p) { return a*1000/std::max<I>(p,1); }
+
+// Derived planet factors, permille of Earth unless noted.
+struct Factors {
+    I gravity=1000, density=1000, oxygen=1000, sight=1000, dose=1000;
+    I productivity=1000, land=1000, ocean=1000, wind=1000;
+    I temperature=15;           // degrees C, clamped to -60..60
+};
+
+inline Factors factors(const Environment& e) {
+    Factors f;
+    f.gravity=std::clamp<I>(e.gravity_mg,100,5000);
+    const I T=std::clamp<I>(e.temperature_C,-60,60);
+    const I P=std::clamp<I>(e.pressure_Pa,1000,2000000);
+    f.temperature=T;
+    // Ideal gas: Earth air at 15 C is 1000.
+    f.density=P*288*1000/(101325*(273+T));
+    f.oxygen=P*std::clamp<I>(e.oxygen_permille,0,1000)*1000/(101325*210);
+    const I light=std::clamp<I>(e.light_permille,0,5000);
+    const I red=std::clamp<I>(e.red_permille,0,1000);
+    // Eyes catch less of a red star's light; a locked world lives in twilight.
+    f.sight=std::max<I>(mul(mul(light,1000-std::max<I>(red-500,0)*6/10),e.locked ? 600 : 1000),10);
+    f.dose=mul(std::clamp<I>(e.radiation_permille,0,10000),2000-std::clamp<I>(e.magnetic_permille,0,2000));
+    const I water=std::min<I>(isqrt(std::clamp<I>(e.rain_mm,0,10000)*1000000/900),1500);
+    const I d=T-20, warm=std::max<I>(1000-d*d*10/36,0)*1000/994;   // zero at -40 and 80 C
+    // CO2 fertilisation, about +23 % at 1000 ppm, saturating.
+    const I co2=std::clamp<I>(e.carbon_ppm,50,20000);
+    const I fert=1000+(std::min<I>(cbrtP(co2*1000/420),1600)-1000)*7/10;
+    f.productivity=std::max<I>(mul(mul(mul(light,water),warm),fert),1);
+    f.ocean=std::clamp<I>(e.ocean_permille,0,1000);
+    f.land=(1000-f.ocean)*1000/290;
+    f.wind=e.locked ? 1600 : 1000;
+    return f;
+}
+
+// ---- the plan ----------------------------------------------------------------
+struct Option {
+    Skeleton skeleton=Skeleton::endo;
+    Thermo thermo=Thermo::endotherm;
+    Cover cover=Cover::fur;
+    int legPairs=2, wingPairs=0;
+    I cost=0;
+};
+
+struct Plan {
+    Niche niche=Niche::grazer;
+    bool viable=true;           // false: the niche cannot exist (flight impossible, no water)
+    Skeleton skeleton=Skeleton::endo;
+    Thermo thermo=Thermo::endotherm;
+    Cover cover=Cover::fur;
+    int legPairs=2, wingPairs=0, finPairs=0, eyes=2;
+    bool sprawl=false, antennae=false, beak=false, forwardEyes=false;
+    I massMg=0, lengthMm=0, widthMm=0, depthMm=0;
+    I legMm=0, legWidthMm=0, neckMm=0, headMm=0, tailMm=0, wingMm=0, hornMm=0, antennaMm=0;
+    I eyePermille=1000;         // eye size relative to the Earth plan of the niche
+    I earPermille=500;          // ear size for furred or naked endotherms
+    I flightPermille=0;         // power index of flight, Earth bird 1000
+    std::array<I,3> color{}, accent{};   // linear RGB, thousandths
+    std::vector<Option> options;          // every alternative, cheapest first
+};
+
+// Body mass of the niche on this planet (mg). Earth: deer 70 kg, wolf 31 kg,
+// crow 400 g, beetle 80 mg, fish 2 kg.
+inline I mass(Niche n,const Factors& f) {
+    const I G=f.gravity;
+    const I g3=mul(mul(G,G),G);
+    I m=0;
+    switch (n) {
+        case Niche::grazer: case Niche::predator: {
+            // Food, the square-cube load of the bones, the land area and aerobic power.
+            m=mul(mul(mul(70000000,std::min<I>(f.productivity,3000)),divp(1000,pow15(G))),
+                  sqrtP(std::clamp<I>(f.land,10,1500)));
+            m=mul(m,sqrtP(std::clamp<I>(f.oxygen,50,3000)));
+            if (n==Niche::predator) m=m*45/100;
+            break;
+        }
+        case Niche::flyer:
+            // Flight power: denser air carries more, gravity and wind cost more.
+            m=mul(mul(mul(400000,pow15(std::min<I>(f.density,5000))),divp(1000,g3)),std::clamp<I>(f.oxygen,50,3000));
+            m=mul(m,divp(1000,pow15(f.wind)));
+            break;
+        case Niche::crawler: {
+            // Tracheae: body length follows the O2 partial pressure.
+            const I o=std::clamp<I>(f.oxygen,50,2500);
+            m=mul(mul(mul(mul(80,o),o),o),divp(1000,G));
+            break;
+        }
+        case Niche::swimmer:
+            m=mul(mul(mul(2000000,std::min<I>(f.productivity,3000)),f.ocean*1000/710),
+                  sqrtP(std::clamp<I>(f.oxygen,50,3000)));
+            break;
+    }
+    return std::clamp<I>(m,1,2000000000000);
+}
+
+// Trunk length (mm) of a body of this mass.
+inline I length(Niche n,I massMg) {
+    const I shape=n==Niche::swimmer ? 3300 : 2900;
+    return std::max<I>(icbrt(massMg)*shape/1000,1);
+}
+
+struct Costs { I skeleton=0, legs=0, wings=0, warmth=0, cover=0; I total() const { return skeleton+legs+wings+warmth+cover; } };
+
+// Flight power index, Earth crow 1000: gravity^1.5, thin air, wind, size^0.5.
+inline I flight(const Factors& f,I lengthMm) {
+    return mul(mul(divp(pow15(f.gravity),sqrtP(f.density)),f.wind),sqrtP(lengthMm*1000/214));
+}
+
+namespace detail {
+inline I skeletonCost(Skeleton s,Niche n,I L,const Factors& f) {
+    if (s==Skeleton::endo) return 100;
+    // Swimmers are carried by water, so their shells bear half the load.
+    const I G=n==Niche::swimmer ? f.gravity/2 : f.gravity;
+    I c=100*L*G/60000;
+    if (n!=Niche::swimmer) {
+        // Tracheae: past 150 mm at Earth's O2 an insect suffocates.
+        const I limit=std::max<I>(150*f.oxygen/1000,1);
+        const I over=std::max<I>(L*1000/limit-1000,0);
+        c+=over*over/1000;
+    }
+    return c;
+}
+inline I legsCost(int pairs,Niche n,Skeleton s,I L,const Factors& f) {
+    if (pairs<=0) return 0;
+    const I overhead=n==Niche::flyer ? 200 : 100;   // every leg is weight in flight
+    const I load=L*f.gravity/1000;
+    // Dynamic balance needs a big brain; small or simple bodies stand on tripods.
+    const I neural=s==Skeleton::endo ? L : L/8;
+    const I b1=300*100/(100+neural), b2=150*100/(100+neural);
+    return overhead*pairs+load*35/100/pairs+(pairs==1 ? b1 : pairs==2 ? b2 : 0);
+}
+struct CoverInfo { I insulation, protection, mass; };   // tenths, permille, cost per g
+inline CoverInfo info(Cover c) {
+    switch (c) {
+        case Cover::fur: return {30,300,5};
+        case Cover::feathers: return {30,300,3};
+        case Cover::scales: return {12,600,8};
+        case Cover::skin: return {10,100,0};
+        case Cover::chitin: return {10,600,0};
+        case Cover::shell: return {14,900,45};
+    }
+    return {10,100,0};
+}
+// Warm blood and its cover, together: they trade heat loss against food and protection.
+inline void warmthCost(Thermo t,Cover c,Niche n,I L,const Factors& f,Costs& out) {
+    const I T=f.temperature;
+    const auto k=info(c);
+    I insulation=k.insulation;
+    if (n==Niche::swimmer && c==Cover::fur) insulation=12;   // wet fur
+    if (t==Thermo::ectotherm) out.warmth=12*std::max<I>(34-T,0);   // sluggish in the cold
+    else {
+        // Metabolism costs food; heat leaks through the surface (water 8x faster).
+        const I food=60*1000/std::max<I>(f.productivity,50);
+        const I water=n==Niche::swimmer ? 8 : 1;
+        // Surface over volume: a 1.2 m body at 15 C leaks 20, a shrew-sized one 600.
+        const I leak=std::max<I>(37-T,0)*water*1100/std::max<I>(L,1);
+        const I overheat=std::max<I>(T-28,0)*(insulation-10)*5/10;
+        out.warmth=food+leak*10/insulation+overheat;
+    }
+    // Radiation behind the magnetic field, minus what the cover blocks.
+    const I need=std::max<I>(f.dose-1000,0)/8;
+    I massCost=k.mass*(n==Niche::swimmer ? f.gravity/10 : f.gravity)/1000;   // water carries swimmers
+    if (n==Niche::flyer) massCost*=4;
+    if (n==Niche::predator && c==Cover::shell) massCost*=2;   // plates slow the chase
+    out.cover=need*(1000-k.protection)/1000+massCost;
+    if (n==Niche::flyer && c==Cover::feathers) out.cover-=20;    // feathers are the airfoil
+    if (n==Niche::swimmer && c==Cover::fur) out.cover+=20;       // drag
+    if (n==Niche::swimmer && c==Cover::scales) out.cover-=20;    // smooth, overlapping armour in water
+    if (n!=Niche::swimmer && c==Cover::skin) out.cover+=12+std::max<I>(T-10,0)/2;   // bare skin dries out
+}
+inline std::vector<Cover> covers(Skeleton s,Thermo t,Niche n) {
+    if (s==Skeleton::exo) return {Cover::chitin,Cover::shell};
+    if (t==Thermo::ectotherm) return {Cover::scales,Cover::skin,Cover::shell};
+    if (n==Niche::flyer) return {Cover::feathers,Cover::fur,Cover::skin};
+    return {Cover::fur,Cover::skin,Cover::scales,Cover::shell};
+}
+} // namespace detail
+
+// Colour of a body on this planet: base by cover, darker under radiation
+// (pigment), shifted toward the star's colour (camouflage in its foliage).
+inline std::array<I,3> tint(Cover c,const Factors& f,const Environment& e) {
+    std::array<I,3> rgb{};
+    switch (c) {
+        case Cover::fur: rgb={410,240,120}; break;
+        case Cover::feathers: rgb={260,240,210}; break;
+        case Cover::scales: rgb={230,300,150}; break;
+        case Cover::skin: rgb={400,330,300}; break;
+        case Cover::chitin: rgb={150,110,60}; break;
+        case Cover::shell: rgb={330,270,190}; break;
+    }
+    const I dark=divp(1000,sqrtP(std::max<I>(f.dose,250)));
+    const I red=std::clamp<I>(e.red_permille,0,1000)-500;
+    const I sun=divp(1000,sqrtP(std::clamp<I>(e.light_permille,100,5000)));   // dim star: darker coats
+    rgb[0]=mul(rgb[0],1000+red*6/10);
+    rgb[2]=mul(rgb[2],1000-red*8/10);
+    const I dim=std::max<I>(1500-sun/2,300);
+    for (auto& x:rgb) x=std::clamp<I>(mul(mul(x,dark),dim),5,1000);
+    return rgb;
+}
+
+// The cheapest body plan of a niche on this planet.
+inline Plan design(Niche n,const Environment& e) {
+    using namespace detail;
+    const auto f=factors(e);
+    Plan p;
+    p.niche=n;
+    p.massMg=mass(n,f);
+    const I L=length(n,p.massMg);
+    p.lengthMm=L;
+    p.flightPermille=flight(f,L);
+    if (n==Niche::swimmer && f.ocean<20) p.viable=false;
+    if (n==Niche::flyer && p.flightPermille>4000) p.viable=false;
+
+    // Enumerate every topology the niche allows and price it.
+    for (auto s:{Skeleton::endo,Skeleton::exo}) {
+        for (auto t:{Thermo::endotherm,Thermo::ectotherm}) {
+            if (s==Skeleton::exo && t==Thermo::endotherm) continue;
+            for (int legs=0;legs<=4;++legs) {
+                for (int wings=0;wings<=2;++wings) {
+                    // Wings: an endoskeleton turns its front legs into one pair,
+                    // an exoskeleton grows two pairs from the back.
+                    if (wings && wings!=(s==Skeleton::endo ? 1 : 2)) continue;
+                    if (n==Niche::swimmer && (wings || legs!=(s==Skeleton::endo ? 0 : 4))) continue;
+                    if (n!=Niche::swimmer && legs<1) continue;
+                    if ((n==Niche::grazer || n==Niche::predator) && wings) continue;
+                    if (n==Niche::flyer && !wings) continue;
+                    if (n==Niche::crawler && wings && s==Skeleton::endo) continue;
+                    Costs c;
+                    c.skeleton=skeletonCost(s,n,L,f);
+                    c.legs=legsCost(legs,n,s,L,f);
+                    if (wings) {
+                        c.wings=250*p.flightPermille/1000;
+                        if (n==Niche::crawler) c.wings-=130;   // flight spreads a small crawler
+                    }
+                    for (auto cover:covers(s,t,n)) {
+                        Costs k=c;
+                        warmthCost(t,cover,n,L,f,k);
+                        p.options.push_back({s,t,cover,legs,wings,k.total()});
+                    }
+                }
+            }
+        }
+    }
+    std::stable_sort(p.options.begin(),p.options.end(),[](const Option& a,const Option& b){ return a.cost<b.cost; });
+    const auto& best=p.options.front();
+    p.skeleton=best.skeleton; p.thermo=best.thermo; p.cover=best.cover;
+    p.legPairs=best.legPairs; p.wingPairs=best.wingPairs;
+    p.finPairs=n==Niche::swimmer && p.skeleton==Skeleton::endo ? 2 : 0;
+    p.sprawl=p.thermo==Thermo::ectotherm && n!=Niche::swimmer;
+    p.antennae=p.skeleton==Skeleton::exo;
+    p.beak=n==Niche::flyer && p.skeleton==Skeleton::endo;
+    p.forwardEyes=n==Niche::predator;
+
+    // Continuous proportions.
+    const I G=f.gravity, T=f.temperature;
+    const I lowG=divp(1000,sqrtP(G));                      // G^-0.5
+    I legRatio=0;
+    switch (n) {
+        case Niche::grazer: legRatio=680; break;
+        case Niche::predator: legRatio=600; break;
+        case Niche::flyer: legRatio=450; break;
+        case Niche::crawler: legRatio=650; break;
+        case Niche::swimmer: legRatio=p.skeleton==Skeleton::exo ? 500 : 0; break;
+    }
+    if (n!=Niche::crawler && n!=Niche::swimmer) legRatio=mul(legRatio,lowG);
+    if (p.sprawl && p.skeleton==Skeleton::endo) legRatio=legRatio*75/100;
+    p.legMm=mul(L,legRatio);
+    // Bone cross-section carries mass*g over the legs in stance (Galileo).
+    p.legWidthMm=std::max<I>(mul(mul(mul(L,70),sqrtP(G*2/std::max(p.legPairs,1))),sqrtP(L*1000/1200)),L*20/1000);
+    if (p.skeleton==Skeleton::exo) p.legWidthMm=std::max<I>(L*30/1000,1);
+    // Colder bodies are stockier (Bergmann), heavier worlds lower and wider.
+    const I stocky=std::clamp<I>(1000+(15-T)*6,800,1300);
+    p.depthMm=mul(mul(mul(L,n==Niche::swimmer ? 340 : n==Niche::crawler ? 300 : 380),stocky),divp(1000,cbrtP(G)));
+    p.widthMm=mul(mul(mul(L,n==Niche::swimmer ? 200 : n==Niche::crawler ? 450 : 320),stocky),cbrtP(G));
+    p.headMm=mul(L,n==Niche::predator ? 270 : n==Niche::flyer ? 280 : 235);
+    switch (n) {
+        case Niche::grazer: p.neckMm=mul(p.legMm,700); p.tailMm=mul(L,180); break;
+        case Niche::predator: p.neckMm=mul(p.legMm,400); p.tailMm=mul(L,500); break;
+        case Niche::flyer: p.neckMm=mul(L,170); p.tailMm=mul(L,500); break;
+        case Niche::crawler: p.neckMm=0; p.tailMm=0; break;
+        case Niche::swimmer: p.neckMm=0; p.tailMm=0; break;
+    }
+    if (p.skeleton==Skeleton::exo) { p.neckMm=0; p.tailMm=0; }
+    if (p.wingPairs) {
+        // Longer wings when flight is harder.
+        p.wingMm=mul(mul(L,p.skeleton==Skeleton::endo ? 1200 : 1100),
+                     std::clamp<I>(sqrtP(p.flightPermille),600,2200));
+    }
+    // Antlers for grazers: fed by productivity, a burden on heavy worlds.
+    if (n==Niche::grazer && p.skeleton==Skeleton::endo && f.productivity>300)
+        p.hornMm=mul(mul(p.headMm*16/10,std::min<I>(f.productivity,2000)),divp(1000,G));
+    p.eyePermille=std::clamp<I>(divp(1000,sqrtP(f.sight)),300,4000);
+    p.eyes=f.sight<60 ? 0 : 2;
+    if (p.antennae) p.antennaMm=mul(mul(L,450),std::clamp<I>(p.eyePermille,500,2500));
+    // Allen's rule: warm worlds grow big ears; dark worlds listen more.
+    p.earPermille=p.thermo==Thermo::endotherm && p.cover!=Cover::feathers
+        ? std::clamp<I>(mul(500*(T+40)/55,std::clamp<I>(p.eyePermille,800,2000)),100,1000) : 0;
+    p.color=tint(p.cover,f,e);
+    for (int k=0;k<3;++k) p.accent[k]=std::min<I>(p.color[k]*18/10+60,1000);
+    return p;
+}
+
+inline std::vector<Plan> fauna(const Environment& e) {
+    std::vector<Plan> out;
+    for (auto n:niches) out.push_back(design(n,e));
+    return out;
+}
+
+// A short description built from the features, never from a reference label.
+inline std::string describe(const Plan& p) {
+    std::string s=name(p.cover);
+    const int legs=2*p.legPairs;
+    if (p.niche==Niche::swimmer) s+=p.skeleton==Skeleton::exo ? " ten-legged swimmer" : " finned swimmer";
+    else {
+        s+=legs==2 ? " biped" : legs==4 ? " quadruped" : legs==6 ? " hexapod" : legs==8 ? " octopod" : " walker";
+        if (p.wingPairs) s+=p.wingPairs==1 ? " with one pair of wings" : " with two pairs of wings";
+    }
+    s+=std::string(", ")+name(p.thermo)+(p.skeleton==Skeleton::exo ? ", exoskeleton" : ", endoskeleton");
+    if (p.hornMm) s+=p.thermo==Thermo::endotherm ? ", antlers" : ", horns";
+    if (p.sprawl) s+=", sprawling";
+    return s;
+}
+
+// ---- JSON -------------------------------------------------------------------
+inline std::string milli(I v) {
+    char buf[32];
+    const char* sign=v<0 ? "-" : "";
+    const I a=v<0 ? -v : v;
+    std::snprintf(buf,sizeof buf,"%s%lld.%03lld",sign,(long long)(a/1000),(long long)(a%1000));
+    return buf;
+}
+inline std::string num(I v) { return std::to_string(v); }
+inline std::string rgbText(const std::array<I,3>& c) {
+    return "["+milli(c[0])+","+milli(c[1])+","+milli(c[2])+"]";
+}
+
+inline std::string json(const Plan& p) {
+    std::string o="{\"niche\":\""+std::string(name(p.niche))+"\",\"viable\":"+(p.viable ? "true" : "false")+
+        ",\"description\":\""+describe(p)+"\""+
+        ",\"skeleton\":\""+name(p.skeleton)+"\",\"thermo\":\""+name(p.thermo)+"\",\"cover\":\""+name(p.cover)+"\""+
+        ",\"legPairs\":"+num(p.legPairs)+",\"wingPairs\":"+num(p.wingPairs)+",\"finPairs\":"+num(p.finPairs)+
+        ",\"eyes\":"+num(p.eyes)+",\"sprawl\":"+(p.sprawl ? "true" : "false")+
+        ",\"antennae\":"+(p.antennae ? "true" : "false")+",\"beak\":"+(p.beak ? "true" : "false")+
+        ",\"forwardEyes\":"+(p.forwardEyes ? "true" : "false")+
+        ",\"massMg\":"+num(p.massMg)+",\"lengthMm\":"+num(p.lengthMm)+",\"widthMm\":"+num(p.widthMm)+
+        ",\"depthMm\":"+num(p.depthMm)+",\"legMm\":"+num(p.legMm)+",\"legWidthMm\":"+num(p.legWidthMm)+
+        ",\"neckMm\":"+num(p.neckMm)+",\"headMm\":"+num(p.headMm)+",\"tailMm\":"+num(p.tailMm)+
+        ",\"wingMm\":"+num(p.wingMm)+",\"hornMm\":"+num(p.hornMm)+",\"antennaMm\":"+num(p.antennaMm)+
+        ",\"eyePermille\":"+num(p.eyePermille)+",\"earPermille\":"+num(p.earPermille)+
+        ",\"flightPermille\":"+num(p.flightPermille)+
+        ",\"color\":"+rgbText(p.color)+",\"accent\":"+rgbText(p.accent)+",\"options\":[";
+    const std::size_t shown=std::min<std::size_t>(p.options.size(),6);
+    for (std::size_t i=0;i<shown;++i) {
+        const auto& x=p.options[i];
+        if (i) o+=",";
+        o+="{\"skeleton\":\""+std::string(name(x.skeleton))+"\",\"thermo\":\""+name(x.thermo)+
+           "\",\"cover\":\""+name(x.cover)+"\",\"legPairs\":"+num(x.legPairs)+",\"wingPairs\":"+num(x.wingPairs)+
+           ",\"cost\":"+num(x.cost)+"}";
+    }
+    return o+"]}";
+}
+
+// ---- morphospace/1 ----------------------------------------------------------
+// Gene g (0..255) scales a value between lo and hi permille; 128 keeps the plan.
+inline I around(int g,I lo,I hi) { return g<=128 ? lo+(1000-lo)*g/128 : 1000+(hi-1000)*(g-128)/127; }
+
+struct Variation { int size=128, armor=128, limbs=128, sensors=128, collector=128, hue=128, pattern=128; };
+
+inline std::string vector(const Plan& p,const Variation& v={}) {
+    const I L=mul(p.lengthMm,around(v.size,750,1300));
+    const I scale=p.lengthMm>0 ? L*1000/p.lengthMm : 1000;
+    const I width=mul(mul(p.widthMm,scale),around(v.collector,880,1150));
+    const I depth=mul(mul(p.depthMm,scale),around(v.armor,900,1120));
+    const I leg=mul(mul(p.legMm,scale),around(v.limbs,800,1200));
+    const I legW=mul(p.legWidthMm,scale);
+    I eye=0;
+    switch (p.niche) {
+        case Niche::grazer: eye=75; break;
+        case Niche::predator: eye=70; break;
+        case Niche::flyer: eye=52; break;
+        case Niche::crawler: eye=120; break;
+        case Niche::swimmer: eye=83; break;
+    }
+    eye=std::clamp<I>(mul(mul(eye,p.eyePermille),around(v.sensors,700,1300)),0,400);
+    // Individual colour: brightness from pattern, a slight hue drift.
+    std::array<I,3> col=p.color, acc=p.accent;
+    const I bright=around(v.pattern,800,1200), drift=(v.hue-128)/4;
+    col[0]=std::clamp<I>(mul(col[0],bright)+drift,5,1000);
+    col[2]=std::clamp<I>(mul(col[2],bright)-drift,5,1000);
+    col[1]=std::clamp<I>(mul(col[1],bright),5,1000);
+    std::array<I,3> limbCol{col[0]*8/10,col[1]*8/10,col[2]*8/10};
+    const auto ratio=[&](I mm){ return milli(L>0 ? mm*scale/L : 0); };   // part / body length
+    std::vector<std::string> a;
+    auto add=[&](const std::string& kind,const std::string& layout,int count,I position,I spacing,I len,
+                 I w,I d,int segments,const char* yaw,const char* pitch,const char* bend,const char* taper,
+                 int digits,const std::array<I,3>& c) {
+        std::string s="{\"kind\":\""+kind+"\",\"layout\":\""+layout+"\",\"count\":"+num(count)+
+            ",\"position\":"+milli(position)+",\"spacing\":"+milli(spacing)+
+            ",\"length\":"+milli(std::max<I>(len,1)/1)+",\"width\":"+milli(std::max<I>(w,1))+
+            ",\"depth\":"+milli(std::max<I>(d,1))+",\"segments\":"+num(segments)+",\"yaw\":"+yaw+
+            ",\"pitch\":"+pitch+",\"bend\":"+bend+",\"taper\":"+taper+",\"digits\":"+num(digits)+
+            ",\"color\":"+rgbText(c)+"}";
+        a.push_back(s);
+    };
+    // Lengths below are in mm; milli() prints metres. Clamp to 0.1 mm.
+    const auto mm=[](I x){ return std::max<I>(x,1); };
+    (void)mm;
+    const int pairs=p.legPairs;
+    for (int k=0;k<pairs;++k) {
+        // Hind legs at 0.19, front legs at 0.81 (posterior 0 .. anterior 1).
+        I position=pairs==1 ? (p.niche==Niche::flyer ? 380 : 420) : 190+620*k/(pairs-1);
+        if (p.skeleton==Skeleton::exo) position=pairs==1 ? 500 : 280+440*k/(pairs-1);
+        const bool front=position>500;
+        const char* bend=p.skeleton==Skeleton::exo ? "1.100" : pairs==1 ? "0.500" : front ? "-0.520" : position<500 ? "0.520" : "0.000";
+        const char* pitch=p.sprawl || p.skeleton==Skeleton::exo ? "-0.700" : "-1.430";
+        add("limb","paired",1,position,0,leg,legW,legW*115/100,p.skeleton==Skeleton::exo ? 3 : 4,
+            p.niche==Niche::flyer ? "2.750" : "1.571",pitch,bend,p.skeleton==Skeleton::exo ? "0.300" : "0.480",
+            p.niche==Niche::flyer ? 3 : 0,limbCol);
+    }
+    if (p.wingPairs) {
+        const I wing=mul(p.wingMm,scale);
+        if (p.skeleton==Skeleton::endo)
+            add("wing","paired",1,650,0,wing,wing*37/100,L*10/100,7,"1.770","0.190","-0.230","0.210",0,limbCol);
+        else
+            add("wing","paired",2,560,180,wing,wing*45/100,std::max<I>(L*8/1000,1),3,"1.900","0.150","0.000","0.400",0,
+                {std::min<I>(acc[0],900),std::min<I>(acc[1],900),std::min<I>(acc[2],900)});
+    }
+    if (p.finPairs) {
+        add("fin","paired",1,715,0,mul(L,219),mul(L,88),mul(L,26),4,"2.430","-0.290","0.090","0.280",0,acc);
+        add("fin","paired",1,467,0,mul(L,174),mul(L,65),mul(L,23),4,"2.570","-0.940","0.060","0.210",0,acc);
+        add("fin","single",1,540,0,mul(L,235),mul(L,33),mul(L,169),5,"3.141","1.010","-0.120","0.160",0,limbCol);
+    }
+    if (p.niche==Niche::swimmer) {
+        // Caudal fin, or a tail fan for a shelled swimmer.
+        add("fin","single",1,18,0,mul(L,279),mul(L,40),mul(L,94),5,"3.141","0.575","0.130","0.420",0,acc);
+        add("fin","single",1,18,0,mul(L,279),mul(L,40),mul(L,94),5,"3.141","-0.575","-0.130","0.420",0,acc);
+    }
+    if (p.niche==Niche::flyer && p.tailMm)
+        add("tail","single",1,0,0,mul(p.tailMm,scale)*47/100,mul(L,315),mul(L,70),5,"3.141","-0.120","0.080","1.650",0,limbCol);
+    if (p.beak) add("beak","single",1,1000,0,mul(L,230),mul(L,125),mul(L,100),3,"0.000","-0.060","-0.120","0.060",0,{840,600,200});
+    if (p.antennae)
+        add("antenna","paired",1,1000,0,mul(p.antennaMm,scale),std::max<I>(L*15/1000,1),std::max<I>(L*15/1000,1),6,
+            "0.470","0.190","0.280","0.320",0,limbCol);
+    if (p.hornMm)
+        // Antlers grow from the head; an antenna-like branch of horn.
+        add("antenna","paired",1,1000,0,mul(p.hornMm,scale),mul(p.headMm,scale)*12/100,mul(p.headMm,scale)*12/100,5,
+            "0.600","1.000","0.500","0.300",0,{560,480,360});
+    std::string apps="[";
+    for (std::size_t i=0;i<a.size();++i) apps+=(i ? "," : "")+a[i];
+    apps+="]";
+    const I head=p.headMm, neck=p.neckMm, tail=p.niche==Niche::flyer ? 0 : p.tailMm;
+    const char* tilt=p.niche==Niche::flyer ? "0.240" : "0";
+    const I taper=p.niche==Niche::swimmer ? 190 : p.skeleton==Skeleton::exo ? 440 : p.niche==Niche::flyer ? 280 : 780;
+    return std::string("{\"version\":\"morphospace/1\",\"plant\":0,\"symmetry\":\"bilateral\",")+
+        "\"segments\":"+num(p.niche==Niche::swimmer ? 16 : p.skeleton==Skeleton::exo ? 8 : 14)+
+        ",\"length\":"+milli(L)+",\"width\":"+milli(std::max<I>(width,1))+",\"depth\":"+milli(std::max<I>(depth,1))+
+        ",\"tilt\":"+tilt+",\"bend\":0,\"taper\":"+milli(taper)+
+        ",\"head\":"+ratio(head)+",\"neck\":"+ratio(neck)+",\"tail\":"+ratio(tail)+
+        ",\"cover\":\""+name(p.cover)+"\""+(p.cover==Cover::shell || p.skeleton==Skeleton::exo ? ",\"ribs\":8" : "")+
+        ",\"color\":"+rgbText(col)+",\"accent\":"+rgbText(acc)+
+        ",\"sensors\":"+num(p.eyes)+",\"sensorSize\":"+milli(eye)+
+        ",\"sensorPosition\":"+(p.skeleton==Skeleton::exo ? "0.680" : "0.910")+
+        ",\"variation\":0.050,\"appendages\":"+apps+"}";
+}
+} // namespace aiverse::genesis::bodyplan

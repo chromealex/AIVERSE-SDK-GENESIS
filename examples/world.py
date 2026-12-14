@@ -24,7 +24,7 @@ def request(bridge,planet):
     raw=subprocess.check_output([Path(bridge).resolve(),
                                  json.dumps(planet,allow_nan=False,separators=(",",":")),"--world"])
     world=json.loads(raw)
-    require(world["schema"]==27 and world["experiment"]=="world","Expected GENESIS world schema 27")
+    require(world["schema"] in (27,28) and world["experiment"]=="world","Expected GENESIS world schema 27 or 28")
     return world
 
 

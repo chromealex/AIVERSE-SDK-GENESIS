@@ -5,6 +5,7 @@
 #include "Physiology.h"
 #include "Design.h"
 #include "Gait.h"
+#include "BodyPlan.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -413,6 +414,46 @@ void seedPlanet(Request& r,const design::Brief& b,Value& warnings) {
     }
 }
 
+// Planet parameters of a request, for the body-plan model.
+bodyplan::Environment environment(const Request& r) {
+    bodyplan::Environment e;
+    e.gravity_mg=r.planet.gravityMilliG;
+    e.pressure_Pa=r.planet.pressurePa;
+    e.oxygen_permille=r.planet.dryOxygen()/1000;
+    e.temperature_C=r.planet.temperatureC;
+    e.light_permille=r.planet.lightPermille;
+    e.carbon_ppm=r.planet.carbonDioxidePpm;
+    e.red_permille=r.climate.redPermille;
+    e.radiation_permille=r.climate.radiationPermille;
+    e.magnetic_permille=r.climate.magneticPermille;
+    e.ocean_permille=r.climate.oceanPermille;
+    e.rain_mm=r.climate.rainMm;
+    e.locked=r.climate.locked ? 1 : 0;
+    return e;
+}
+
+// One niche plan with its morphospace/1 vector (genes at the plan).
+Value planValue(const bodyplan::Plan& p) {
+    auto v=plugins::json::parseOr(bodyplan::json(p));
+    v.set("vector",plugins::json::parseOr(bodyplan::vector(p)));
+    return v;
+}
+
+Value bodyPlans(const std::vector<bodyplan::Plan>& plans) {
+    auto a=Value::array();
+    for (const auto& p : plans) a.push(planValue(p));
+    return a;
+}
+
+Value bodyplanReply(const Request& r) {
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    const auto plans=bodyplan::fauna(environment(r));
+    auto result=Value::object();
+    result.set("schema",Value::number(1)).set("experiment",Value::string("bodyplan"))
+          .set("preset",Value::string(r.preset)).set("plans",bodyPlans(plans));
+    return result;
+}
+
 Value worldReply(Request r,const design::Brief& b) {
     using namespace design;
     if (r.lineage!=Lineage::Tree || r.planet.diet!=Diet::Automatic)
@@ -468,6 +509,11 @@ Value worldReply(Request r,const design::Brief& b) {
         community.set(key,system[key]);
     const bool predators=system["predatorsMilli"].i64()>0;
     const auto look=styleLook(b.style);
+    // The planet's own body plans (BodyPlan.h); the recipes stay the deer baker's.
+    const auto plans=bodyplan::fauna(environment(r));
+    auto planOf=[&](Role role) -> const bodyplan::Plan& {
+        return plans[std::size_t(role==Role::Predator ? bodyplan::Niche::predator : bodyplan::Niche::grazer)];
+    };
     auto creatures=Value::array();
     auto requests=Value::array();
     int serial[3]={0,0,0};
@@ -477,8 +523,10 @@ Value worldReply(Request r,const design::Brief& b) {
         auto unmet=Value::array();
         int produced=0;
         if (made[e]<w.count) unmet.push(Value::string("budget allowed "+std::to_string(made[e])+" of "+std::to_string(w.count)));
-        if (w.legs>=0 && (tree ? w.legs!=0 : w.legs!=4))
-            unmet.push(Value::string(tree ? "producers have no legs" : "only 4-legged bodies are available"));
+        if (w.legs>=0 && tree && w.legs!=0) unmet.push(Value::string("producers have no legs"));
+        if (w.legs>=0 && !tree && w.legs!=2*planOf(w.role).legPairs)
+            unmet.push(Value::string("this planet's "+std::string(roleName(w.role))+" has "+
+                                     std::to_string(2*planOf(w.role).legPairs)+" legs"));
         if (tree && !plants) unmet.push(Value::string("no living producers on this planet"));
         if (w.role==Role::Predator && !predators)
             warnings.push(Value::string("the community has no predators; predator bodies are design-only"));
@@ -571,6 +619,7 @@ Value worldReply(Request r,const design::Brief& b) {
                 l.set("tintRgb",std::move(rgb)).set("tintPermille",Value::number(look.permille));
                 c.set("look",std::move(l));
             }
+            if (!tree) c.set("form",planValue(planOf(w.role)));
             c.set("adjusted",std::move(adjusted)).set("recipe",source);
             creatures.push(std::move(c));
             ++produced;
@@ -589,13 +638,14 @@ Value worldReply(Request r,const design::Brief& b) {
          .set("style",Value::string(b.style)).set("budget",std::move(budget))
          .set("requests",std::move(requests)).set("warnings",std::move(warnings));
     auto result=Value::object();
-    result.set("schema",Value::number(27)).set("experiment",Value::string("world"))
+    result.set("schema",Value::number(28)).set("experiment",Value::string("world"))
           .set("preset",Value::string(r.preset))
           .set("requestedGeneration",Value::number(requested))
           .set("status",Value::string(animals ? "living" : plants ? "plants-only" : "barren"))
           .set("planet",std::move(planet)).set("community",std::move(community))
           .set("design",std::move(brief))
-          .set("creatures",std::move(creatures));
+          .set("creatures",std::move(creatures))
+          .set("bodyPlans",bodyPlans(plans));
     return result;
 }
 
@@ -604,13 +654,15 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="init" || method=="lifecycle") return reply.ok();
         static const std::set<std::string> methods{
             "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace","ecosystem","gait"};
+            "origins","physiology","morphospace","ecosystem","gait","bodyplan"};
         if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
         try {
             // Own parser: rig requests exceed the 1024-byte read() limit.
             if (method=="gait") return reply.ok(gait::reply(args));
             if (method=="morphospace") return reply.ok(morphospace::reply(args));
             if (method=="ecosystem") return reply.ok(ecosystem::bridge::reply(args));
+            // Wide planet ranges like `physiology`: body plans have no simulation limits.
+            if (method=="bodyplan") return reply.ok(plugins::json::dump(bodyplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
                 auto r=read(brief.planet,true,true,false);

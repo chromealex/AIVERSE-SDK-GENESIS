@@ -304,7 +304,8 @@ int main() try {
             auto flora=plugins::json::parseOr(invoke("biosphere",args).data);
             auto fauna=plugins::json::parseOr(invoke("fauna",args).data);
             const bool archived=std::string(key)=="locked";
-            CHECK(world["schema"].i64()==27 && world["experiment"].str()=="world");
+            CHECK(world["schema"].i64()==28 && world["experiment"].str()=="world");
+            CHECK(world["bodyPlans"].arr.size()==5 && world["creatures"].arr[1]["form"]["niche"].str()=="grazer");
             CHECK(world["preset"].str()==key && world["requestedGeneration"].i64()==192);
             CHECK(world["status"].str()==(archived?"plants-only":"living"));
             CHECK(world["community"]["alive"].i64()==flora["biosphere"]["alive"].i64());

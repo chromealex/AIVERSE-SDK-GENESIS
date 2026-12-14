@@ -37,6 +37,16 @@ inline const char* name(Light l) {
     return "pulse";
 }
 
+// True when no planet parameter beyond gravity and hazard was given.
+inline bool plannedDefaults(const bodyplan::Environment& e) {
+    const bodyplan::Environment d{};
+    return e.temperature_C==d.temperature_C && e.pressure_Pa==d.pressure_Pa &&
+        e.oxygen_permille==d.oxygen_permille && e.light_permille==d.light_permille &&
+        e.red_permille==d.red_permille && e.radiation_permille==d.radiation_permille &&
+        e.magnetic_permille==d.magnetic_permille && e.ocean_permille==d.ocean_permille &&
+        e.rain_mm==d.rain_mm && e.carbon_ppm==d.carbon_ppm && e.locked==d.locked;
+}
+
 inline Request parse(const std::string& args) {
     V obj;
     ensure(args.size()<=1024 && plugins::json::parse(args,obj) && obj.isObject(),
@@ -70,11 +80,29 @@ inline Request parse(const std::string& args) {
         else if (key=="mortality") c.enabled.mortality=flag(v);
         else if (key=="gravity_mg") c.planet.gravity_mg=integer(v);
         else if (key=="hazard") c.planet.hazard=integer(v);
+        else if (key=="niche") {
+            ensure(v.type==V::Type::String,"ecosystem: niche is a string");
+            c.planet.planned=true;
+            c.planet.niche=bodyplan::niche(v.s);
+        }
+        else if (key=="temperatureC") c.planet.environment.temperature_C=integer(v);
+        else if (key=="pressurePa") c.planet.environment.pressure_Pa=integer(v);
+        else if (key=="oxygenPermille") c.planet.environment.oxygen_permille=integer(v);
+        else if (key=="lightPermille") c.planet.environment.light_permille=integer(v);
+        else if (key=="redPermille") c.planet.environment.red_permille=integer(v);
+        else if (key=="radiationPermille") c.planet.environment.radiation_permille=integer(v);
+        else if (key=="magneticPermille") c.planet.environment.magnetic_permille=integer(v);
+        else if (key=="oceanPermille") c.planet.environment.ocean_permille=integer(v);
+        else if (key=="rainMm") c.planet.environment.rain_mm=integer(v);
+        else if (key=="carbonDioxidePpm") c.planet.environment.carbon_ppm=integer(v);
+        else if (key=="locked") c.planet.environment.locked=integer(v);
         else if (key=="every") r.every=integer(v);
         else if (key=="individuals") r.individuals=flag(v);
         else throw std::invalid_argument("ecosystem: unknown parameter "+key);
     }
     validate(c);
+    ensure(c.planet.planned || plannedDefaults(c.planet.environment),
+           "ecosystem: planet parameters need a niche");
     ensure(c.windows<=65536,"ecosystem: at most 65536 windows per call");
     ensure(r.every>=0 && (r.every==0 || c.windows/r.every<=4096),"ecosystem: at most 4096 samples");
     return r;
@@ -156,6 +184,7 @@ inline V run(const Request& r) {
         .set("lifecycle",bit(c.enabled.lifecycle)).set("genome",bit(c.enabled.genome))
         .set("mortality",bit(c.enabled.mortality)).set("gravity_mg",val(c.planet.gravity_mg))
         .set("hazard",val(c.planet.hazard));
+    if (c.planet.planned) config.set("niche",V::string(bodyplan::name(c.planet.niche)));
     V out=V::object().set("schema",V::string("genesis.ecosystem/2")).set("config",std::move(config))
         .set("windows",val(s.index)).set("alive",val(I(s.nodes.size())))
         .set("births",val(s.births)).set("deaths",val(s.deaths)).set("maxDepth",val(s.maxDepth))
@@ -164,6 +193,13 @@ inline V run(const Request& r) {
         .set("heat_J",val(s.heat_J)).set("spill_J",val(s.spill_J))
         .set("energyResidual_J",val(total(s)-s.supplied_J-100))
         .set("final",sample(s)).set("series",std::move(series));
+    if (c.planet.planned) {
+        // The species plan this population varies (genes 128 reproduce it).
+        V plan;
+        ensure(plugins::json::parse(bodyplan::json(bodyplan::design(c.planet.niche,c.planet.env())),plan),
+               "ecosystem: plan");
+        out.set("plan",std::move(plan));
+    }
     if (c.enabled.genome && !s.nodes.empty()) {
         // Body plans for the mesher: the whole population and each surviving line.
         V lines=V::array();

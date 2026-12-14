@@ -1,0 +1,208 @@
+// Body plans follow the planet: Earth's numbers give Earth's animals, other
+// numbers give other plans, and every trait moves with the parameters, not
+// with a preset name.
+#include "BodyPlan.h"
+#include "engine/platform/PluginJson.h"
+#include "engine/platform/Plugins.h"
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <string>
+
+using namespace aiverse;
+namespace bp=aiverse::genesis::bodyplan;
+using bp::I;
+#define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
+
+namespace {
+plugins::Result invoke(const std::string& method,const std::string& args,bool expected=true) {
+    plugins::Result result;
+    int calls=0;
+    plugins::call("genesis",method,args,[&](const plugins::Result& r) { result=r; ++calls; });
+    plugins::pump();
+    CHECK(calls==1 && result.ok==expected);
+    return result;
+}
+using V=plugins::json::Value;
+V plans(const std::string& args) { return plugins::json::parseOr(invoke("bodyplan",args).data)["plans"]; }
+const V& niche(const V& plans,const char* n) {
+    for (const auto& p:plans.arr) if (p["niche"].str()==n) return p;
+    throw std::runtime_error(std::string("no niche ")+n);
+}
+std::string topology(const V& p) {
+    return p["skeleton"].str()+"/"+p["thermo"].str()+"/"+p["cover"].str()+"/"+
+        std::to_string(p["legPairs"].i64())+"/"+std::to_string(p["wingPairs"].i64());
+}
+bool differs(I a,I b,I permille) { return std::llabs(a-b)*1000>permille*std::max<I>(std::llabs(b),1); }
+
+void earth() {
+    const auto e=plans(R"({"preset":"earth"})");
+    CHECK(e.arr.size()==5);
+    // A deer: furred warm-blooded quadruped with antlers, about 1.2 m.
+    const auto& g=niche(e,"grazer");
+    CHECK(topology(g)=="endo/endotherm/fur/2/0" && g["hornMm"].i64()>0 && !g["forwardEyes"].boolean());
+    CHECK(g["lengthMm"].i64()>900 && g["lengthMm"].i64()<1600 && g["legMm"].i64()*2>g["lengthMm"].i64());
+    // A wolf: furred quadruped hunter, smaller, forward eyes, long tail, no antlers.
+    const auto& w=niche(e,"predator");
+    CHECK(topology(w)=="endo/endotherm/fur/2/0" && w["forwardEyes"].boolean() && w["hornMm"].i64()==0);
+    CHECK(w["lengthMm"].i64()<g["lengthMm"].i64() && w["tailMm"].i64()>g["tailMm"].i64());
+    // A bird: feathered biped whose front limbs are wings, with a beak.
+    const auto& b=niche(e,"flyer");
+    CHECK(topology(b)=="endo/endotherm/feathers/1/1" && b["beak"].boolean() && b["viable"].boolean());
+    CHECK(b["lengthMm"].i64()>100 && b["lengthMm"].i64()<400 && b["wingMm"].i64()>b["lengthMm"].i64());
+    // An insect: six legs, two pairs of wings, chitin, antennae, about a centimetre.
+    const auto& i=niche(e,"crawler");
+    CHECK(topology(i)=="exo/ectotherm/chitin/3/2" && i["antennae"].boolean() && i["lengthMm"].i64()<40);
+    // A fish: cold-blooded, scaled, two pairs of fins and no legs.
+    const auto& f=niche(e,"swimmer");
+    CHECK(topology(f)=="endo/ectotherm/scales/0/0" && f["finPairs"].i64()==2);
+    // Each answer lists the alternatives it beat, cheapest first.
+    for (const auto& p:e.arr) {
+        const auto& o=p["options"].arr;
+        CHECK(o.size()>=2 && o[0]["cost"].i64()<=o[1]["cost"].i64());
+        CHECK(p["vector"]["version"].str()=="morphospace/1");
+    }
+}
+
+// Presets are only parameter sets: the same numbers without a preset give the same plans.
+void noPresetLookup() {
+    const std::pair<const char*,const char*> same[]={
+        {R"({"preset":"superEarth"})",R"({"gravityMilliG":2000})"},
+        {R"({"preset":"redStar"})",R"({"redPermille":880,"radiationPermille":1700,"lightPermille":800})"},
+        {R"({"preset":"alteredAir"})",R"({"carbonDioxidePpm":1000,"oxygenPermille":175,"pressurePa":113000})"}};
+    for (const auto& [a,b]:same)
+        CHECK(plugins::json::dump(plans(a))==plugins::json::dump(plans(b)));
+}
+
+void otherWorlds() {
+    const auto e=plans(R"({"preset":"earth"})");
+    std::map<std::string,V> worlds;
+    for (auto key:{"superEarth","ocean","redStar","locked","alteredAir"})
+        worlds[key]=plans(std::string("{\"preset\":\"")+key+"\"}");
+    // Every other preset changes at least two niches visibly: a new topology or
+    // cover, or a size, leg or eye change above 15 %.
+    for (const auto& [key,w]:worlds) {
+        int changed=0;
+        for (std::size_t k=0;k<5;++k) {
+            const auto& a=w.arr[k];
+            const auto& b=e.arr[k];
+            changed+=topology(a)!=topology(b) || differs(a["lengthMm"].i64(),b["lengthMm"].i64(),150) ||
+                     differs(a["legMm"].i64(),b["legMm"].i64(),150) ||
+                     differs(a["eyePermille"].i64(),b["eyePermille"].i64(),150) ||
+                     differs(a["hornMm"].i64(),b["hornMm"].i64(),150);
+        }
+        if (changed<2) throw std::runtime_error("too close to Earth: "+key);
+    }
+    // Two g: grazers carry their weight on six thick legs, insects stay on the ground.
+    const auto& heavy=worlds["superEarth"];
+    CHECK(niche(heavy,"grazer")["legPairs"].i64()==3);
+    CHECK(niche(heavy,"grazer")["legMm"].i64()*1000/niche(heavy,"grazer")["lengthMm"].i64() <
+          niche(e,"grazer")["legMm"].i64()*1000/niche(e,"grazer")["lengthMm"].i64());
+    CHECK(niche(heavy,"crawler")["wingPairs"].i64()==0);
+    CHECK(niche(heavy,"flyer")["lengthMm"].i64()*2<niche(e,"flyer")["lengthMm"].i64());
+    // Flare star: radiation-proof covers instead of fur, big eyes for the dim red light.
+    const auto& red=worlds["redStar"];
+    CHECK(niche(red,"grazer")["cover"].str()!="fur" && niche(red,"grazer")["eyePermille"].i64()>1200);
+    // Twilight terminator: the biggest eyes, smaller and lighter flyers in the wind.
+    const auto& locked=worlds["locked"];
+    CHECK(niche(locked,"grazer")["eyePermille"].i64()>1400);
+    CHECK(niche(locked,"flyer")["massMg"].i64()<niche(e,"flyer")["massMg"].i64());
+    // Island world: dwarf grazers, bigger fish.
+    const auto& ocean=worlds["ocean"];
+    CHECK(niche(ocean,"grazer")["massMg"].i64()*2<niche(e,"grazer")["massMg"].i64());
+    CHECK(niche(ocean,"swimmer")["lengthMm"].i64()>niche(e,"swimmer")["lengthMm"].i64());
+    // More CO2 feeds bigger grazers with bigger antlers; less O2 makes smaller insects.
+    const auto& air=worlds["alteredAir"];
+    CHECK(niche(air,"grazer")["hornMm"].i64()>niche(e,"grazer")["hornMm"].i64());
+    CHECK(niche(air,"crawler")["lengthMm"].i64()<niche(e,"crawler")["lengthMm"].i64());
+}
+
+// Continuous traits move monotonically and smoothly with each parameter; the
+// topology changes only at a crossing of two costs.
+void smooth() {
+    bp::Environment base;
+    I lastLength=1<<30, lastRatio=1<<30;
+    std::string lastTopology;
+    for (I g=400;g<=3000;g+=50) {
+        auto e=base;
+        e.gravity_mg=g;
+        const auto p=bp::design(bp::Niche::grazer,e);
+        const I ratio=p.legMm*1000/p.lengthMm;
+        CHECK(p.lengthMm<lastLength && ratio<lastRatio);
+        if (lastLength<(1<<30)) CHECK(!differs(p.lengthMm,lastLength,60));
+        lastLength=p.lengthMm; lastRatio=ratio;
+    }
+    // Earth's neighbourhood keeps Earth's plans: +-20 % gravity, +-8 C, +-20 % light.
+    const auto earth=bp::fauna(base);
+    for (int k=0;k<6;++k) {
+        auto e=base;
+        if (k==0) e.gravity_mg=800;
+        if (k==1) e.gravity_mg=1200;
+        if (k==2) e.temperature_C=7;
+        if (k==3) e.temperature_C=23;
+        if (k==4) e.light_permille=800;
+        if (k==5) e.light_permille=1200;
+        const auto near=bp::fauna(e);
+        for (std::size_t n=0;n<near.size();++n) {
+            CHECK(near[n].legPairs==earth[n].legPairs && near[n].wingPairs==earth[n].wingPairs);
+            CHECK(near[n].skeleton==earth[n].skeleton && near[n].cover==earth[n].cover);
+        }
+    }
+    // Far from Earth the plans change for reasons the options explain.
+    auto hot=base; hot.temperature_C=35;
+    CHECK(bp::design(bp::Niche::grazer,hot).thermo==bp::Thermo::ectotherm);
+    auto airy=base; airy.oxygen_permille=350;
+    CHECK(bp::design(bp::Niche::crawler,airy).lengthMm>bp::design(bp::Niche::crawler,base).lengthMm*3/2);
+    auto light=base; light.gravity_mg=300;
+    CHECK(bp::design(bp::Niche::grazer,light).legMm>bp::design(bp::Niche::grazer,base).legMm*2);
+    auto crushing=base; crushing.gravity_mg=4500;
+    CHECK(!bp::design(bp::Niche::flyer,crushing).viable);
+    auto dry=base; dry.ocean_permille=0;
+    CHECK(!bp::design(bp::Niche::swimmer,dry).viable);
+    // Same planet, same plan; individuals vary it through their genes.
+    CHECK(bp::vector(bp::design(bp::Niche::grazer,base))==bp::vector(bp::design(bp::Niche::grazer,base)));
+    bp::Variation big; big.size=255;
+    CHECK(bp::vector(bp::design(bp::Niche::grazer,base),big)!=bp::vector(bp::design(bp::Niche::grazer,base)));
+}
+
+void plugin() {
+    for (auto bad:{R"({"preset":"mars"})",R"({"gravityMilliG":-5})",R"({"niche":"grazer"})","[]"})
+        invoke("bodyplan",bad,false);
+    const auto world=plugins::json::parseOr(invoke("world",R"({"preset":"superEarth"})").data);
+    CHECK(world["schema"].i64()==28 && world["bodyPlans"].arr.size()==5);
+    CHECK(plugins::json::dump(world["bodyPlans"])==plugins::json::dump(plans(R"({"preset":"superEarth"})")));
+    const auto& grazer=world["creatures"].arr[1];
+    CHECK(grazer["role"].str()=="grazer" && grazer["form"]["legPairs"].i64()==3);
+    // A designer asking for six-legged grazers gets them where the planet grows them.
+    auto ask=[&](const char* preset) {
+        return plugins::json::parseOr(invoke("world",std::string("{\"preset\":\"")+preset+
+            "\",\"creatures\":[{\"role\":\"grazer\",\"legs\":6}]}").data)["design"]["requests"].arr[0]["satisfied"].boolean();
+    };
+    CHECK(ask("superEarth") && !ask("earth"));
+}
+} // namespace
+
+int main(int argc,char** argv) try {
+    plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+    CHECK(plugins::available("genesis"));
+    if (argc==2 && std::string(argv[1])=="--vectors") {
+        // One `bodyplan` reply per line, for tests/bodyplan_forms.py.
+        for (const char* r:{R"({"preset":"earth"})",R"({"preset":"superEarth"})",R"({"preset":"ocean"})",
+                            R"({"preset":"redStar"})",R"({"preset":"locked"})",R"({"preset":"alteredAir"})",
+                            R"({"gravityMilliG":400})",R"({"gravityMilliG":3000})",R"({"temperatureC":34})",
+                            R"({"temperatureC":-25})",R"({"oxygenPermille":350,"pressurePa":250000})",
+                            R"({"radiationPermille":3000,"magneticPermille":200})",R"({"lightPermille":250,"redPermille":900})"})
+            std::cout << invoke("bodyplan",r).data << '\n';
+        return 0;
+    }
+    earth();
+    noPresetLookup();
+    otherWorlds();
+    smooth();
+    plugin();
+    std::cout << "GENESIS body plans OK\n";
+} catch (const std::exception& e) {
+    std::cerr << "Failed: " << e.what() << '\n';
+    return 1;
+}

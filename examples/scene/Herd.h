@@ -50,6 +50,7 @@ struct Spec {
     std::string preset="earth", status="living";
     I gravityMilliG=1000, temperatureC=15, lightPermille=1000, oceanPermille=710, rainMm=1000;
     I radiationPermille=1000;
+    I oxygenPermille=210, pressurePa=101325, redPermille=500, magneticPermille=1000, locked=0;
     I grazers=0;             // population count of the world reply
     bool grazerLiving=false; // false: last survivor or extinct
     bool trees=false, predator=false;
@@ -70,7 +71,7 @@ inline Spec readWorld(const std::string& reply) {
     std::string error;
     if (!plugins::json::parse(reply,doc,&error) || !doc.isObject()) throw std::runtime_error("world reply: "+error);
     const I schema=num(doc,"schema",0);
-    if (schema<26 || schema>27) throw std::runtime_error("world reply: schema 26 or 27 expected");
+    if (schema<26 || schema>28) throw std::runtime_error("world reply: schema 26 to 28 expected");
     Spec s;
     s.preset=doc["preset"].str("earth");
     s.status=doc["status"].str();
@@ -81,6 +82,11 @@ inline Spec readWorld(const std::string& reply) {
     s.oceanPermille=num(p,"oceanPermille",710);
     s.rainMm=num(p,"rainMm",1000);
     s.radiationPermille=num(p,"radiationPermille",1000);
+    s.oxygenPermille=num(p,"oxygenPermille",210);
+    s.pressurePa=num(p,"pressurePa",101325);
+    s.redPermille=num(p,"redPermille",500);
+    s.magneticPermille=num(p,"magneticPermille",1000);
+    s.locked=num(p,"locked",0);
     const auto& c=doc["community"];
     s.producersMilli=num(c,"producersMilli",0);
     s.grazersMilli=num(c,"grazersMilli",0);
@@ -134,6 +140,14 @@ inline eco::Config ecosystemConfig(const Spec& s,const std::string& seed) {
     // Hazard: radiation above Earth's and temperatures far from 15 C wear bodies down.
     c.planet.hazard=std::clamp<I>(std::max<I>(s.radiationPermille-1000,0)/200+
                                   std::abs(s.temperatureC-15)/12,0,16);
+    // The herd is the planet's grazer plan (BodyPlan.h); its genes vary that plan.
+    c.planet.planned=true;
+    c.planet.niche=bodyplan::Niche::grazer;
+    auto& e=c.planet.environment;
+    e.pressure_Pa=s.pressurePa; e.oxygen_permille=s.oxygenPermille; e.temperature_C=s.temperatureC;
+    e.light_permille=s.lightPermille; e.red_permille=s.redPermille; e.radiation_permille=s.radiationPermille;
+    e.magnetic_permille=s.magneticPermille; e.ocean_permille=s.oceanPermille; e.rain_mm=s.rainMm;
+    e.locked=s.locked ? 1 : 0;
     // Enough light at the season peak for about 4 packets per lot, scaled by the star.
     const I peak=std::clamp<I>(s.lightPermille*c.capacity*6/1000/10*10,10,eco::packet_J*eco::maxPackets*c.capacity);
     c.peak_J=peak;

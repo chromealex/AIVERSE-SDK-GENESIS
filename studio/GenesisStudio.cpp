@@ -106,7 +106,7 @@ Value worldSchema() {
     for (const auto& r : kRoles) roles.push(Value::string(r[0]));
     fields.set("role", enumeration(std::move(roles), "producer = tree, grazer = herbivore, predator = carnivore"));
     fields.set("count", integer(1, 6, "Distinct species wanted for this role"));
-    fields.set("legs", integer(4, 4, "Only 4 is supported (animals only)"));
+    fields.set("legs", integer(0, 12, "Legs wanted; satisfied only when this planet's body plan for the role has that many (Earth 4, heavy worlds grow 6-legged grazers)"));
     fields.set("scary", enumeration(strings({"low", "medium", "high"}), "How threatening the animal should look"));
     auto size = [](const char* about) {
         auto v = Value::object();
@@ -133,11 +133,13 @@ Value worldSchema() {
 
 constexpr const char* kWorldDescription =
     "GENESIS: evolve a creature set for one planet and return it as JSON (experiment \"world\"). "
-    "Bodies: producer = tree, grazer = 4-legged deer-like herbivore, predator = 4-legged carnivore derived artistically "
-    "from the grazer; nothing else (no birds, fish, insects, other leg counts). "
+    "Bodies: the planet decides them. bodyPlans lists the cheapest plan of five niches (grazer, predator, flyer, crawler, "
+    "swimmer) for these planet numbers: Earth gives deer-, wolf-, bird-, insect- and fish-like plans, other numbers "
+    "give other plans (6-legged grazers at high gravity, scaled cold-blooded ones when hot...). Each animal creature "
+    "carries its plan in form; baked recipes are still the deer baker's, so producer = tree, grazer and predator only. "
     "Request: preset (earth, superEarth, ocean, redStar, locked, alteredAir) plus optional integer planet keys, "
     "generations 0..512, seed, style (natural, cute, majestic, alien), budgetMs and creatures "
-    "[{role, count 1..6, legs 4, scary low|medium|high, minSizeMm, maxSizeMm}] (max 8 entries, 12 species). "
+    "[{role, count 1..6, legs (as the planet grows them), scary low|medium|high, minSizeMm, maxSizeMm}] (max 8 entries, 12 species). "
     "Example for 'two non-scary 4-legged predators up to 1.5 m on Earth': "
     "{\"preset\":\"earth\",\"style\":\"natural\",\"creatures\":[{\"role\":\"predator\",\"count\":2,\"legs\":4,"
     "\"scary\":\"low\",\"maxSizeMm\":1500}],\"summary\":true}. "
@@ -198,7 +200,7 @@ std::string worldOptions() {
     auto generations = range(0, 512);
     generations.set("default", Value::number(192));
     auto legs = Value::array();
-    legs.push(Value::number(4));
+    for (int n : {2, 4, 6, 8}) legs.push(Value::number(n));
     auto creatures = Value::object();
     creatures.set("maxEntries", Value::number(8)).set("maxTotalCount", Value::number(12))
              .set("count", range(1, 6)).set("legs", std::move(legs));

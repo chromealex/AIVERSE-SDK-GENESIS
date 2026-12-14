@@ -87,6 +87,16 @@
 четырёх планет и проверяет, что опасный мир даёт панцирь, а все четыре облика
 различны. Схема ответа теперь `genesis.ecosystem/2`.
 
+## Плановая популяция
+
+Ключ `niche` (`grazer`, `predator`, `flyer`, `crawler`, `swimmer`) и параметры планеты
+(`temperatureC`, `pressurePa`, `oxygenPermille`, `lightPermille`, `redPermille`,
+`radiationPermille`, `magneticPermille`, `oceanPermille`, `rainMm`, `carbonDioxidePpm`, `locked`)
+делают вид планом тела этой ниши на этой планете ([bodyplan.md](bodyplan.md)): основатели
+стартуют у плана, гены тела под стабилизирующим отбором вокруг 128, `form.vector` — план,
+изменённый генами. В ответе есть `plan` и `config.niche`. Параметры планеты без `niche`
+отклоняются. Без `niche` поведение прежнее.
+
 ## Ограничения
 
 - Без `genome`/`mortality` повреждения не убивают, а только усыпляют:
