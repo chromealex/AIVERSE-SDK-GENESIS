@@ -84,7 +84,7 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
 и самообновление древостоя, листопад, осенний цвет, сухая трава, цветение и снег по месяцам биома;
-целочисленно, для поворота узла и tint экземпляра. Подключено к демо-сцене; к `genesis_wild` — следующим шагом.
+целочисленно, для поворота узла и tint экземпляра. Подключено к демо-сцене; для Terra движка — мост `src/PlantLifeTerra.h` (ветер `ForestWindState`, фенология `CanopyPhenology`, `GrassSpecies`), в `genesis_wild` — вместе с переводом мира на Terra.
 
 **Экспорт в Blender, Unity, Unreal** `genesis_export` ([docs/export.md](docs/export.md)): вид или
 целый мир (`genesis_export world earth out/`) в GLB и USD/USDZ (`--usdz`) с именованными костями и материалами, началом
