@@ -1,0 +1,4 @@
+verified R4 files 17 overlays 5
+R4.2 replacement count 3
+uncertified depth 375
+{"forgeries": 23, "later_records": 23, "mixed": ["gap", "tangent", "overlap"], "owner_checks": 5, "sign_guards": 5}
