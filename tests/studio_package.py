@@ -17,6 +17,15 @@ assert info["trust"] == "trusted" and "ops:genesis_*" in info["permissions"], in
 files = manager.plugin_files(info)
 assert list(info["entry"]["native"]) == [target], info["entry"]
 module = info["entry"]["native"][target]
-assert set(files) == {module}, files
-assert hashlib.sha256((folder / module).read_bytes()).hexdigest() == files[module]
-print(f"studio package: {target} {module} {files[module][:12]}")
+ui, style = info["entry"]["ui"], info["entry"]["style"]
+assert set(files) == {module, ui, style}, files
+for name in files:
+    assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == files[name], name
+windows = info["contributes"]["windows"]
+assert [w["id"] for w in windows] == ["planet"] and windows[0]["titles"]["ru"], windows
+# The UI module registers exactly the windows the manifest contributes.
+source = (folder / ui).read_text()
+assert "export function activate" in source and "windows.register('planet'" in source
+kind, _, _ = manager.verify(folder)  # what the loader and Plugin Manager check on disk
+assert kind == "plugin", kind
+print(f"studio package: {target} {module} {files[module][:12]}, ui {ui} {files[ui][:12]}")
