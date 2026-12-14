@@ -217,6 +217,10 @@ Labels and folds (14 Dec, third pass):
   end-to-end children (necks, tails); fins on a parent thinner than the fin
   root narrow to a stalk on the surface; ring neighbours narrow at the root so
   they do not touch.
+- Plan (Python and C++): several digits root apart on the end dome along their
+  fan (0.8 end radius out, radius at most 0.45 of the root chord), and a ring of
+  tentacles leaves along the surface normal and heads outwards from its roots
+  (the world yaw on a tilted body swirled each tentacle into its neighbour).
 
 | Case | Faces | Result |
 |---|---|---|
@@ -225,9 +229,9 @@ Labels and folds (14 Dec, third pass):
 | quadruped 42 / 7 | 52,842 / 52,888 | materials, geometry, detail pass; 58 / 38 edges > 30° (head, sensor roots) |
 | hexapod 42 / 7 | 87,636 / 87,724 | materials, geometry, detail pass; 98 / 92 edges > 30° |
 | fish 42 | 184,810 | labels clean (caudal lobes on a stalk); detail: missing section a0@0 u; 176 edges > 30° |
-| biped 42 | 152,534 | 372 edges > 30°; detail: split part a15 (five digits grow from one point of the hand: plan) |
-| cephalopod 42 | 153,472 | 341 edges > 30°; detail: split part a1 (long curled tentacles intertwine: plan) |
-| medusa 42 | 127,984 | 444 edges > 30°; detail: ambiguous join a1@0 (UV fold fixed). With the full finishSurface the join resolves (next: missing section a1@0.5 v) but 783 edges > 30° |
+| biped 42 | 173,222 | 35 edges > 30°; detail: missing section a0@15.5 v (digits fan out on the hand: no split) |
+| cephalopod 42 | 127,108 | 223 edges > 30°; detail: missing section a0@15.5 u (tentacles head outwards: no split) |
+| medusa 42 | 120,668 | 622 edges > 30°; detail: length a0 error 0.63: the free-end dome of the flat bell (radius 0.63) reaches 0.22 past the end station |
 | arthropod 42 | 244,584 | meshes in 1.5 min (speed pass); over the 120,000 cap, Q1 not run |
 | bird 42 | 649,108 | meshes in 7 min with `MORPH_FLAT=1` (speed pass); 26 label issues |
 | plants | — | thin organs thread |
@@ -383,16 +387,25 @@ Hover, Dive, BankLeft, BankRight (~10k faces, ~30 ms). The scenes bake flyers th
 `humanoidPlan(HumanoidLook)` builds the player figure as a plan from human proportions (the trait
 vector's upright biped puts the shoulders on the back of a creature torso): pelvis and chest in one
 chained tube, neck, head with a hair cap and eyes, legs ending in one foot "digit" each (so
-`bindGait` finds two walking legs), arms that hang above the ground and stay out of the gait.
+`bindGait` finds two walking legs), arms that hang above the ground and stay out of the gait; hands with a flat palm, four fingers and
+a thumb; a face with eyes, nose, lips, brows and ears (~12k faces, 129 bones).
 `bake::bakeHumanoid` adds the gait ladder (Walk, Run, WalkToRun, RunToWalk), Idle, a held Crouch
 pose and `armSwing` (each arm swings opposite to its leg, phase read from the hip keys). 1.75 m,
-~6.3k faces, 67 bones, ~50 ms. `genesis_export player out.glb [--height M] [--build B]` writes it
+~50 ms. `genesis_export player out.glb [--height M] [--build B]` writes it
 for other engines. Test: `morph_loft` (every reference animal lofts without folded faces, bird
 feathers are flat vanes, clips present, bakes byte-reproducible).
 
+![player face and hands; bird with legs tucked in Flap](images/loft-player-face-hands.jpg)
+![](images/loft-bird-tucked.jpg)
+
+In flight clips (Flap, Soar, Dive, Bank*, Glide*) `tuckLegs` (MorphMotion.h) folds every walking
+leg back along the body with the toes trailing; Hover lets them hang halfway. Bake.h applies it to
+every bake, so any flyer of any planet tucks its legs. Scene caches key lofted bodies with `kLoftVersion`
+(Lineage.h): bump it when the loft mesher or flight clips change.
+
 Limitations: overlapping parts (seams show as creases where a leg enters the body), feathers use one
-accent colour, the bird keeps its legs down in flight clips, the figure has no fingers or face
-detail and bends its knees a little in Walk (the gait solver crouches reach-limited legs).
+accent colour, the figure's fingers do not move (no grip clip) and its face has no expressions; it
+bends its knees a little in Walk (the gait solver crouches reach-limited legs).
 
 ## Findings that no mesher can fix (were raised with the owner)
 

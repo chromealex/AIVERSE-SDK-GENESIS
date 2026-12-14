@@ -18,6 +18,8 @@
 
 namespace aiverse::genesis::scene {
 
+// Lofted bodies (flyers) carry their own version: bump it when MorphLoft.h or the flight clips change.
+inline constexpr const char* kLoftVersion="loft/2";
 inline constexpr const char* kBakeVersion="genesis-bake/3";
 
 struct Breed {
@@ -35,7 +37,7 @@ struct Breed {
 inline std::string bakeKey(const std::string& vector,std::uint32_t seed,I gravityMilliG,bool walk,bool loft=false) {
     std::uint64_t h=0xcbf29ce484222325ULL;
     const auto feed=[&](const std::string& s) { for (unsigned char c:s) { h^=c; h*=0x100000001b3ULL; } h^=0xff; h*=0x100000001b3ULL; };
-    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); if (loft) feed("loft"); feed(vector);
+    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); if (loft) feed(kLoftVersion); feed(vector);
     char out[17];
     std::snprintf(out,sizeof out,"%016llx",(unsigned long long)h);
     return out;

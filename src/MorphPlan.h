@@ -253,7 +253,10 @@ public:
                     root = move(root, up, std::sin(angle)*out);
                     normal = sectionNormal(w, h, sign*std::cos(angle), std::sin(angle), up);
                 } else if (ring) {
-                    place(clearRays(std::atan2(-std::cos(yaw), std::sin(yaw)), child, pymin(w, h)), 1);
+                    double angle = clearRays(std::atan2(-std::cos(yaw), std::sin(yaw)), child, pymin(w, h));
+                    place(angle, 1);
+                    // Tentacles leave along the surface normal for two segments (animals.py).
+                    if (a.kind == "tentacle") normal = sectionNormal(w, h, std::cos(angle), std::sin(angle), up);
                 }
                 double cap = NAN;  // none
                 if (ring && count > 1) {
@@ -271,7 +274,11 @@ public:
                     root[0] += std::cos(angle)*out;
                     root = move(root, up, std::sin(angle)*out);
                 }
-                chain(parent, root, sign*yaw, a, cap, normal);
+                double heading = sign*yaw;
+                // A ring of tentacles heads outwards from its roots (animals.py).
+                if (ring && a.kind == "tentacle" && std::abs((*normal)[0]) + std::abs((*normal)[2]) > 1e-9)
+                    heading = std::atan2((*normal)[0], (*normal)[2]);
+                chain(parent, root, heading, a, cap, normal);
             }
         }
     }
@@ -363,7 +370,7 @@ public:
             }
             // Hip segment along the parent surface normal (animals.py chain): the
             // first half-station section stands clear of the body on every ray.
-            if (i == 1 && limb && normal) d = *normal;
+            if (i == 1 && (limb || a.kind == "tentacle") && normal) d = *normal;
             pts.push_back(move(pts.back(), d, len/n));
         }
         if (!std::isnan(cap) && pymax(radii[0][0], radii[0][1]) > cap) {
@@ -374,10 +381,18 @@ public:
         int part = add(parent, pts, radii, a.color, limb ? std::nullopt : std::optional<Vec3>(across), a.kind);
         for (int i = 0; i < a.digits; ++i) {
             double spread = (i - (a.digits - 1)/2.)/std::max(1, a.digits - 1);
-            Vec3 last = pts.back();
-            Vec3 tip = move(last, direction(1.7*spread, -.1), len*.17);
-            double r = pymin(radii.back()[0], radii.back()[1])*.52;
-            add(part, {last, tip}, {{r, r}, {r*.6, r*.6}}, a.color, std::nullopt, "digit");
+            Vec3 out = direction(1.7*spread, -.1);
+            double end = pymin(radii.back()[0], radii.back()[1]);
+            Vec3 root = pts.back();
+            double r = end*.52;
+            if (a.digits > 1) {
+                // Digits root apart on the end dome along their fan (animals.py).
+                double gap = 2*std::sin(.85/(a.digits - 1))*.8*end;
+                root = move(pts.back(), out, .8*end);
+                r = pymin(r, .45*gap);
+            }
+            Vec3 tip = move(root, out, len*.17);
+            add(part, {root, tip}, {{r, r}, {r*.6, r*.6}}, a.color, std::nullopt, "digit");
         }
         if (v.cover == "feathers" && (a.kind == "wing" || a.kind == "tail")) {
             for (int i = 1; i <= n; ++i) {
