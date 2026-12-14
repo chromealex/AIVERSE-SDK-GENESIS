@@ -1,5 +1,7 @@
 // Morphospace runtime CLI: `morph plan <vector.json> <seed>` prints the canonical plan.
-#include "morph/Plan.h"
+#include "morph/Remesh.h"
+#include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -21,6 +23,125 @@ int main(int argc, char** argv) try {
     auto plan = buildPlan(traits, seed);
     if (cmd == "plan") std::cout << canonicalJson(plan) << "\n";
     else if (cmd == "digest") std::cout << planDigest(plan) << "\n";
+    else if (cmd == "profile") {
+        SdfOptions so;
+        if (auto* x = std::getenv("MORPH_INNER")) so.innerBlend = std::stod(x);
+        Body body(plan, so);
+        double z0 = std::stod(argv[4]), z1 = std::stod(argv[5]);
+        double ang = std::stod(argv[6]);
+        Vec3 dir{std::cos(ang), std::sin(ang), 0};
+        double prevR = 0, prevSlope = 0;
+        for (int i = 0; i <= 80; ++i) {
+            double z = z0 + (z1 - z0)*i/80;
+            double lo = 0, hi = .5;
+            for (int it = 0; it < 60; ++it) {
+                double mid = .5*(lo + hi);
+                if (body(add(Vec3{0, 0, z}, dir, mid)) < 0) lo = mid; else hi = mid;
+            }
+            double slope = i ? std::atan2(lo - prevR, (z1 - z0)/80)*180/PI : 0;
+            std::printf("z %.4f r %.5f slope %.1f dslope %.1f\n", z, lo, slope, i > 1 ? slope - prevSlope : 0.);
+            prevR = lo;
+            prevSlope = slope;
+        }
+    }
+    else if (cmd == "probe") {
+        Body body(plan);
+        body.debug = true;
+        auto p = body.probe({std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6])}, std::stod(argv[7]));
+        std::cout << p.d << " " << p.owner << " " << p.feature << "\n";
+    }
+    else if (cmd == "raw") {
+        auto t0 = std::chrono::steady_clock::now();
+        SdfOptions so;
+        if (auto* x = std::getenv("MORPH_INNER")) so.innerBlend = std::stod(x);
+        if (auto* x = std::getenv("MORPH_OUTER")) so.outerBlend = std::stod(x);
+        Body body(plan, so);
+        MeshOptions mo;
+        if (auto* r = std::getenv("MORPH_RES")) mo.resolution = std::stod(r);
+        Mesher mesher(body, mo);
+        auto mesh = mesher.run();
+        {
+            std::map<int, int> hist;
+            for (auto& n : mesher.nodes)
+                if (n.child < 0 && n.vertex >= 0) hist[n.size]++;
+            for (auto [k, c] : hist) std::cerr << "  leaf " << k*mesher.unit << " x" << c << "\n";
+            std::map<std::string, int> own;
+            for (auto& n : mesher.nodes)
+                if (n.child < 0 && n.vertex >= 0 && n.size == 1) {
+                    auto p = body.probe(mesh.positions[n.vertex], 0);
+                    static int printed = 0;
+                    if (p.feature < 1e-4 && printed++ < 3) std::cerr << "    at " << mesh.positions[n.vertex][0] << " " << mesh.positions[n.vertex][1] << " " << mesh.positions[n.vertex][2] << "\n";
+                    own[p.owner >= 0 ? plan.parts[p.owner].id + " f=" + std::to_string(p.feature).substr(0, 7) : "-"]++;
+                }
+            int shown = 0;
+            for (auto& [k, c] : own)
+                if (c > 300 && shown++ < 25) std::cerr << "   finest " << k << " x" << c << "\n";
+        }
+        std::cerr << "dc faces " << mesh.faces.size() << " " << checkTopology(mesh).text() << "\n";
+        if (!std::getenv("MORPH_NOREMESH")) {
+            RemeshOptions ro;
+            if (auto* a = std::getenv("MORPH_ALPHA")) ro.alpha = std::stod(a);
+            Remesher rm(body, mesh, ro);
+            rm.verbose = true;
+            if (auto* st = std::getenv("MORPH_STAGES")) rm.stages = std::stoi(st);
+            mesh = rm.run();
+        }
+        auto t1 = std::chrono::steady_clock::now();
+        std::cerr << "vertices " << mesh.positions.size() << " faces " << mesh.faces.size() << " nodes "
+                  << mesher.nodes.size() << " ms " << std::chrono::duration<double, std::milli>(t1 - t0).count() << "\n";
+        if (std::getenv("MORPH_ANALYZE")) {
+            std::unordered_map<std::uint64_t, int> edges;
+            std::map<std::string, int> causes;
+            auto nrm = [&](int f) {
+                auto t = mesh.faces[f];
+                return unit(cross(sub(mesh.positions[t[1]], mesh.positions[t[0]]), sub(mesh.positions[t[2]], mesh.positions[t[0]])));
+            };
+            for (int f = 0; f < (int)mesh.faces.size(); ++f)
+                for (int k = 0; k < 3; ++k) {
+                    int a = mesh.faces[f][k], b = mesh.faces[f][(k+1)%3];
+                    auto key = edgeKey(std::min(a, b), std::max(a, b));
+                    auto it = edges.find(key);
+                    if (it == edges.end()) { edges[key] = f; continue; }
+                    double ang = std::acos(std::clamp(dot(nrm(f), nrm(it->second)), -1., 1.))*180/PI;
+                    if (ang <= 30) continue;
+                    Vec3 mid = scale(add(mesh.positions[a], mesh.positions[b]), .5);
+                    auto p = body.probe(mid);
+                    double len = norm(sub(mesh.positions[a], mesh.positions[b]));
+                    // shortest edge among the two faces
+                    double shortest = INFINITY;
+                    for (int g : {f, it->second})
+                        for (int j = 0; j < 3; ++j)
+                            shortest = std::min(shortest, norm(sub(mesh.positions[mesh.faces[g][j]], mesh.positions[mesh.faces[g][(j+1)%3]])));
+                    std::string cause = plan.parts[p.owner].id + (len/p.local > .8 ? " coarse" : shortest < .1*len ? " sliver" : " other");
+                    causes[cause]++;
+                    static int shown = 0;
+                    if (p.owner == 0 && shown++ < 400 && std::getenv("MORPH_ANALYZE")[0] == '2')
+                        std::cout << mid[0] << " " << mid[1] << " " << mid[2] << " " << ang << " " << len << " " << p.local << "\n";
+                }
+            for (auto& [c, n] : causes) std::cerr << "  bad " << c << " x" << n << "\n";
+        }
+        std::vector<int> bad;
+        std::cerr << "topology " << checkTopology(mesh, &bad).text() << "\n";
+        for (size_t i = 0; i < bad.size() && i < 12; ++i) {
+            auto f = mesh.faces[bad[i]];
+            auto c = scale(add(add(mesh.positions[f[0]], mesh.positions[f[1]]), mesh.positions[f[2]]), 1./3);
+            auto p = body.probe(c);
+            std::cerr << "  bad face at " << c[0] << " " << c[1] << " " << c[2] << " owner "
+                      << (p.owner >= 0 ? plan.parts[p.owner].id : "-") << " feature " << p.feature << "\n";
+        }
+        if (std::getenv("MORPH_QUIET")) return 0;
+        std::cout << "{\"positions\":[";
+        for (size_t i = 0; i < mesh.positions.size(); ++i) {
+            auto& p = mesh.positions[i];
+            std::cout << (i ? "," : "") << "[" << pyFloat(p[0]) << "," << pyFloat(p[1]) << "," << pyFloat(p[2]) << "]";
+        }
+        std::cout << "],\"faces\":[";
+        for (size_t i = 0; i < mesh.faces.size(); ++i) {
+            auto& f = mesh.faces[i];
+            std::cout << (i ? "," : "") << "[" << f[0] << "," << f[1] << "," << f[2] << "]";
+        }
+        std::cout << "]}\n";
+    }
     else return 2;
     return 0;
 } catch (const std::exception& e) {
