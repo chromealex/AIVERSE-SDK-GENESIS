@@ -473,11 +473,11 @@ struct App {
         const float dayLight=std::clamp((up+.1f)/.35f,0.f,1.f);          // civil twilight to full day
         const float low=std::clamp((.35f-up)/.35f,0.f,1.f)*dayLight;     // low sun shines warm
         l.sunColor={base.sunColor.x,base.sunColor.y*(1.f-.22f*low),base.sunColor.z*(1.f-.45f*low)};
-        const float3 night{.05f,.07f,.13f};
+        const float3 night{.10f,.13f,.24f};   // moonlit: dark but readable in a game
         l.skyColor=mix(night,base.skyColor,dayLight);
         l.groundColor=mix(night*.5f,base.groundColor,dayLight);
         l.fogColor=mix(night,mix(base.fogColor,{base.fogColor.x,base.fogColor.y*.8f,base.fogColor.z*.7f},low),dayLight);
-        l.sunIntensity=base.sunIntensity*std::max(dayLight*std::clamp(up*1.6f+.25f,.25f,1.f),.06f);
+        l.sunIntensity=base.sunIntensity*std::max(dayLight*std::clamp(up*1.6f+.25f,.25f,1.f),.16f);
         if (dayClock<lastSky) std::printf("day ends: season month=%d temperature=%.1fC daylight=%lld permille growth=%lld permille\n",
             m.month,double(m.temperatureMilliC)*.001,(long long)m.daylightPermille,(long long)m.growthPermille);
         lastSky=dayClock;
