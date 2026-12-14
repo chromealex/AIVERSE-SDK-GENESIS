@@ -7,17 +7,15 @@
 
 # AIVERSE GENESIS SDK
 
+행성 매개변수를 정하면 세계가 스스로 생물을 키웁니다. 개체군은 중력, 대기, 빛, 기후 속에서 진화하고 GENESIS는 식물과 동물의 레시피를 돌려줍니다.
+
 **[Morphospace 1.0 · 절차적 신체 구조와 골격이 포함된 GLB 내보내기](docs/morphospace-contract.md)**
 
 1단계 시제품입니다. Q1 검수는 아직 완료되지 않았습니다. [품질 기준](docs/morphospace-q1.md)을 참조하세요.
 
-**[지구 환경에서의 모델 검증과 화학 원소](docs/earth.md)** · **[행성의 진화와 지구 대조 실험](docs/planet-history.md)**
+[현황](STATUS.md) · [로드맵](ROADMAP.md)
 
-**[행성과 생명의 공진화 · 초기 O₂ 없음](docs/coevolution.md)**
-
-**[행성 목록과 대기층](docs/planets.md)** · **[내부 기관과 에너지 소비](docs/physiology.md)**
-
-**[몸 구조의 진화](docs/origins.md)** · **[같은 초기 개체군을 여섯 행성에서 비교](docs/biosphere.md)** · **[공통 조상 대조 실험](docs/fauna.md)** · **[행성 조건에서 생물 한 세트로](docs/world.md)**
+**[몸 구조의 진화](docs/origins.md)** · **[같은 초기 개체군을 여섯 행성에서 비교](docs/biosphere.md)** · **[공통 조상 대조 실험](docs/fauna.md)** · **[행성 조건에서 생물 한 세트로](docs/world.md)** · **[내부 기관과 에너지 소비](docs/physiology.md)**
 
 GENESIS는 텍스처가 있는 GLB 모델과 PNG 이미지를 생성합니다. Origins는 환경에 따라 몸의 대칭성, 섭식 방식, 부속지 수가 어떻게 달라지는지 모의합니다. 갤러리에는 기존 식물, 동물, 옷을 입은 성인 모델의 변형도 있습니다.
 
@@ -62,4 +60,4 @@ void experiment() {
 
 ## 제한 사항 및 라이선스
 
-macOS와 Metal에서 테스트했습니다. 정적 자세만 지원합니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK 코드 라이선스는 아직 정해지지 않았습니다.
+macOS와 Metal에서 테스트했습니다. 정적 자세만 지원합니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK 코드 라이선스는 아직 정해지지 않았습니다. Virtual Earth 연구 트랙은 SDK에서 분리되어 동결되었습니다.

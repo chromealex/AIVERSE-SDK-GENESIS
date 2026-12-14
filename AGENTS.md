@@ -16,12 +16,10 @@ its rules. Never record private machine paths. Build outside the checkout in
 `BUILD_ROOT` on the designated build volume. Verify the packaged plugin in both
 numeric modes. Keep examples explicit about assumptions and model limitations.
 
-## Version handoff
+## Status
 
-Read [docs/handoff.md](docs/handoff.md) before resuming work. At the start
-and close of every SDK, Virtual Earth or Molecular version, the coordinator
-updates this same document. Refresh the current state and next steps, keep
-parallel tracks intact and retain prior results in the history. Record
-owner and validation revisions, reproduction commands, measured results,
-negative findings, missing checks and what actually reached the SDK.
-Link to local research branches by ref and repository-relative file.
+Read [STATUS.md](STATUS.md) and [ROADMAP.md](ROADMAP.md) before resuming work.
+Every task must point at a ROADMAP item. Keep STATUS.md short: what works, how
+to build and test, known problems. Update it in the same PR as the change it
+describes. The Virtual Earth and Molecular research tracks are frozen and live
+outside this repository; do not add `earth*` or chemistry methods here.

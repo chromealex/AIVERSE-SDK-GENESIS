@@ -7,17 +7,15 @@
 
 # AIVERSE GENESIS SDK
 
+Define los parámetros de un planeta y el mundo hace crecer sus propias criaturas: las poblaciones evolucionan con la gravedad, el aire, la luz y el clima, y GENESIS devuelve recetas de plantas y animales.
+
 **[Morphospace 1.0 · Planes corporales procedurales y exportación GLB con esqueleto](docs/morphospace-contract.md)**
 
 Prototipo de la etapa 1. La aceptación Q1 sigue pendiente. Consulta los [criterios de calidad](docs/morphospace-q1.md).
 
-**[Validación del modelo en la Tierra y elementos químicos](docs/earth.md)** · **[Evolución planetaria y experimentos de control en la Tierra](docs/planet-history.md)**
+[Estado](STATUS.md) · [Hoja de ruta](ROADMAP.md)
 
-**[Evolución conjunta del planeta y la vida · inicio sin O₂](docs/coevolution.md)**
-
-**[Catálogo de planetas y capas atmosféricas](docs/planets.md)** · **[Órganos internos y gasto energético](docs/physiology.md)**
-
-**[Evolución de planes corporales](docs/origins.md)** · **[Seis planetas y una población inicial](docs/biosphere.md)** · **[Control con un antepasado común](docs/fauna.md)** · **[Un planeta, un conjunto listo de criaturas](docs/world.md)**
+**[Evolución de planes corporales](docs/origins.md)** · **[Seis planetas y una población inicial](docs/biosphere.md)** · **[Control con un antepasado común](docs/fauna.md)** · **[Un planeta, un conjunto listo de criaturas](docs/world.md)** · **[Órganos internos y gasto energético](docs/physiology.md)**
 
 GENESIS genera modelos GLB con texturas e imágenes PNG. Origins simula cómo varían la simetría, la alimentación y el número de apéndices según el entorno. La galería también incluye variantes de modelos de plantas, animales y adultos vestidos.
 
@@ -62,4 +60,4 @@ void experiment() {
 
 ## Límites y licencias
 
-Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK aún no tiene licencia asignada.
+Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK aún no tiene licencia asignada. La línea de investigación Virtual Earth se separó del SDK y está congelada.

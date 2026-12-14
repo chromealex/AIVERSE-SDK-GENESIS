@@ -1,9 +1,0 @@
-perturbed,background,background_value,rf_Wm2,published_lbl_Wm2,fit_minus_lbl_Wm2,within_0_015
-co2_ppm,n2o_ppb,200.000000,14.046568,,,
-ch4_ppb,n2o_ppb,200.000000,1.582608,,,
-co2_ppm,n2o_ppb,525.000000,13.882225,,,
-ch4_ppb,n2o_ppb,525.000000,1.474085,,,
-n2o_ppb,co2_ppm,180.000000,0.949543,0.970000,-0.020457,0
-n2o_ppb,co2_ppm,2000.000000,0.821841,0.830000,-0.008159,1
-n2o_ppb,ch4_ppb,340.000000,0.997624,1.020000,-0.022376,0
-n2o_ppb,ch4_ppb,3500.000000,0.861818,0.890000,-0.028182,0

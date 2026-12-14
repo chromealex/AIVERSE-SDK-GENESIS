@@ -1,8 +1,0 @@
-name,triple_K,triple_Pa,critical_K,critical_Pa,fluid,source,version,uncertainty
-H2O,273.160000,611.657000,647.096000,22064000.000,Water,https://doi.org/10.1063/1.1461829,CoolProp 7.2.0 + IAPWS R14-08(2011),"EOS constants, no per-point error supplied by API"
-CO2,216.592000,517964.343448,304.128200,7377298.373,CarbonDioxide,https://doi.org/10.1063/1.555991,CoolProp 7.2.0,"EOS constants, no per-point error supplied by API"
-CH4,90.694100,11696.064115,190.564003,4599200.474,Methane,https://doi.org/10.1063/1.555898,CoolProp 7.2.0,"EOS constants, no per-point error supplied by API"
-NH3,195.495000,6055.813575,405.560000,11363391.157,Ammonia,https://doi.org/10.1063/5.0128269,CoolProp 7.2.0,"EOS constants, no per-point error supplied by API"
-N2,63.151000,12519.783484,126.192000,3395800.445,Nitrogen,https://doi.org/10.1063/1.1349047,CoolProp 7.2.0,"EOS constants, no per-point error supplied by API"
-H2,13.957000,7357.828142,33.144333,1296357.606,Hydrogen,https://doi.org/10.1063/1.3160306,CoolProp 7.2.0,"EOS constants, no per-point error supplied by API"
-C2H6,90.368000,1.142108,305.322000,4872199.978,Ethane,https://doi.org/10.1063/1.1859286,CoolProp 7.2.0,"EOS constants, no per-point error supplied by API"

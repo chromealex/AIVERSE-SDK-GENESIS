@@ -1,4 +1,0 @@
-name,period_d,solar_day_h,mean_K,P_Pa,P_low_Pa,P_high_Pa,CO2_fraction,source
-Mercury,87.969,4222.6,,,,,,ME
-Venus,,,737,9200000,,,0.965,VE
-Mars,,,214,636,400,870,0.951,MA
