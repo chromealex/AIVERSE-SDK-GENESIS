@@ -38,6 +38,13 @@ def write(build, out):
             lines.append(f"{kind} {name} {digest(path, not name.endswith('.glb'))}")
     pathlib.Path(out).write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
+    # Small text outputs go to the log as well, so a divergence can be read from CI alone.
+    for name in REQUIRED:
+        path = build / name
+        if path.is_file() and path.stat().st_size < 32768 and name.endswith(".txt"):
+            print(f"::group::{name}")
+            print(path.read_text(encoding="utf-8", errors="replace"), end="")
+            print("::endgroup::")
     return 1 if any(n in REQUIRED for n in missing) else 0
 
 
