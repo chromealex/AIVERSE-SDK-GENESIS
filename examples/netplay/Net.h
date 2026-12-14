@@ -14,6 +14,10 @@
 #endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
+// windows.h macros that clash with ordinary names in the GENESIS headers.
+#undef near
+#undef far
+#undef small
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>

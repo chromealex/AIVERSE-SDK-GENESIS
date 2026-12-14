@@ -10,9 +10,9 @@
 // Headless on purpose: the window (genesis_wild) would take the same loop. Assumptions: two
 // peers, one connection, loopback; the host is peer 0, the client peer 1; no reconnect for
 // the host; rejoin only under lockstep.
-#include "Net.h"
 #include "Planet.h"
 #include "Api.h"
+#include "Net.h"   // after the GENESIS headers: winsock pulls in windows.h macros
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
