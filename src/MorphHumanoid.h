@@ -10,7 +10,10 @@
 #include "MorphGlb.h"
 #include "MorphPlan.h"
 #include "MorphRig.h"
+#include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace aiverse::genesis::morph {
 
@@ -154,6 +157,150 @@ inline void armSwing(const Plan& plan, const Skin& skin, std::vector<AnimClip>& 
             if (!replaced) c.rotations.push_back({arm, keys});
         }
     }
+}
+
+// The face and hand parts of a humanoidPlan, found by their place in the plan (any height or build).
+struct HumanoidParts {
+    int head = -1, nose = -1, lips = -1;
+    std::vector<int> eyes, brows, ears;
+    std::vector<int> fingers;   // four fingers and the thumb of each hand (the thumb: its palm's last digit)
+};
+
+inline HumanoidParts humanoidParts(const Plan& plan) {
+    HumanoidParts h;
+    for (size_t i = 0; i < plan.parts.size(); ++i) {
+        const Part& p = plan.parts[i];
+        if (p.role == "head" && p.parent >= 0 && plan.parts[size_t(p.parent)].role == "neck") h.head = int(i);
+    }
+    for (size_t i = 0; i < plan.parts.size(); ++i) {
+        const Part& p = plan.parts[i];
+        if (p.parent < 0) continue;
+        const Part& up = plan.parts[size_t(p.parent)];
+        if (p.parent == h.head && p.role == "sensor") h.eyes.push_back(int(i));
+        if (p.parent == h.head && p.role == "head" && p.points.size() == 3) {
+            const double x0 = p.points.front()[0], x1 = p.points.back()[0];
+            if (x0 == 0 && x1 == 0) h.nose = int(i);
+            else if (x0 < 0 && x1 > 0) h.lips = int(i);
+            else if (p.cover == "fur") h.brows.push_back(int(i));
+            else h.ears.push_back(int(i));
+        }
+        if (p.role == "digit" && up.role == "digit" && up.parent >= 0 && plan.parts[size_t(up.parent)].role == "limb")
+            h.fingers.push_back(int(i));
+    }
+    return h;
+}
+
+namespace humanoid {
+inline Vec4 aboutZ(double a) { return {0, 0, std::sin(a/2), std::cos(a/2)}; }
+// Keys that move each station of a part by its own offset (metres, rest frame): a part's joints are
+// chained root to tip, so each joint carries the difference to the joint before it.
+inline void stations(AnimClip& c, const Skin& skin, int part, const std::vector<std::vector<Vec3>>& perKey) {
+    const auto& bones = skin.partBones[size_t(part)];
+    for (size_t j = 0; j < bones.size(); ++j) {
+        std::vector<Vec3> keys;
+        for (const auto& d : perKey) {
+            const size_t a = std::min(j, d.size() - 1), b = j ? std::min(j - 1, d.size() - 1) : a;
+            const Vec3 o = j ? Vec3{d[a][0] - d[b][0], d[a][1] - d[b][1], d[a][2] - d[b][2]} : d[a];
+            const Vec3& t = skin.bones[size_t(bones[j])].translation;
+            keys.push_back({t[0] + o[0], t[1] + o[1], t[2] + o[2]});
+        }
+        c.translations.push_back({bones[j], keys});
+    }
+}
+}  // namespace humanoid
+
+// Relaxed hands: every finger bends at its first two joints toward the palm (which faces the thigh),
+// in every clip; a fist in Run, a half fist in Crouch.
+inline void curlFingers(const Plan& plan, const Skin& skin, std::vector<AnimClip>& clips) {
+    const auto h = humanoidParts(plan);
+    const double pi = 3.14159265358979323846;
+    for (auto& c : clips) {
+        if (c.times.empty()) continue;
+        const double deg = c.name.rfind("Run", 0) == 0 ? 62 : c.name == "Crouch" ? 38 : c.name.find("ToRun") != std::string::npos ? 40 : 24;
+        for (size_t f = 0; f < h.fingers.size(); ++f) {
+            const int part = h.fingers[f];
+            const auto& bones = skin.partBones[size_t(part)];
+            const Part& p = plan.parts[size_t(part)];
+            const double side = p.points.front()[0] > 0 ? 1 : -1;
+            const bool thumb = (f % 5) == 4;
+            for (size_t j = 0; j + 1 < bones.size() && j < 2; ++j) {
+                const double a = -side*deg*pi/180*(thumb ? .45 : j ? 1.1 : .9);
+                bool done = false;
+                for (auto& [b, k] : c.rotations) if (b == bones[j]) { k.assign(c.times.size(), humanoid::aboutZ(a)); done = true; }
+                if (!done) c.rotations.push_back({bones[j], std::vector<Vec4>(c.times.size(), humanoid::aboutZ(a))});
+            }
+        }
+    }
+}
+
+// Face clips that move only the face (eyes, brows, lips), to layer over any body clip:
+//   Blink     4 s loop, one blink (the eyes close for a tenth of a second)
+//   Talk      1.6 s loop, the mouth opens and closes at a speech rhythm
+//   Smile     lip corners up, a slight squint, brows lifted
+//   Frown     brows down and drawn in, lip corners down
+//   Surprise  brows high, eyes wide, the mouth open
+inline std::vector<std::string> faceNames() { return {"Blink", "Talk", "Smile", "Frown", "Surprise"}; }
+
+inline std::vector<AnimClip> faceClips(const Plan& plan, const Skin& skin) {
+    const auto h = humanoidParts(plan);
+    std::vector<AnimClip> out;
+    if (h.head < 0 || h.lips < 0 || h.eyes.size() != 2 || h.brows.size() != 2) return out;
+    const auto& hp = plan.parts[size_t(h.head)];
+    double H = 0;   // head height stands in for the figure's scale
+    for (const auto& r : hp.radii) H = std::max(H, r[1]);
+    H /= .058;      // the head's largest half height is .058 of the figure
+    struct Face { double eye = 1, brow = 0, browIn = 0, corner = 0, open = 0; };
+    auto make = [&](const char* name, std::vector<double> times, std::vector<Face> f) {
+        AnimClip c;
+        c.name = name;
+        c.times = std::move(times);
+        for (int e : h.eyes) {
+            if (skin.partBones[size_t(e)].empty()) continue;
+            std::vector<Vec3> keys;
+            for (const auto& k : f) keys.push_back({1 + (k.eye - 1)*.3, k.eye, 1});
+            c.scales.push_back({skin.partBones[size_t(e)].front(), keys});
+        }
+        for (int b : h.brows) {
+            // Stations inner, middle, outer: drawn in lowers the inner end most.
+            const double side = plan.parts[size_t(b)].points.front()[0] > 0 ? 1 : -1;
+            std::vector<std::vector<Vec3>> keys;
+            for (const auto& k : f)
+                keys.push_back({{-side*.0018*H*k.browIn, (k.brow - .0048*k.browIn)*H, 0}, {-side*.0009*H*k.browIn, (k.brow - .0020*k.browIn)*H, 0},
+                                {0, (k.brow + .0005*k.browIn)*H, 0}});
+            humanoid::stations(c, skin, b, keys);
+        }
+        {   // Lips: corner, centre, corner (left to right).
+            std::vector<std::vector<Vec3>> keys;
+            for (const auto& k : f)
+                keys.push_back({{-.0012*H*k.corner, .0030*H*k.corner - .0008*H*k.open, 0}, {0, -.0045*H*k.open, -.001*H*k.open},
+                                {.0012*H*k.corner, .0030*H*k.corner - .0008*H*k.open, 0}});
+            humanoid::stations(c, skin, h.lips, keys);
+        }
+        out.push_back(std::move(c));
+    };
+    Face rest;
+    Face shut = rest; shut.eye = .08;
+    make("Blink", {0, 1.6, 1.66, 1.72, 1.82, 4}, {rest, rest, shut, shut, rest, rest});
+    {
+        std::vector<double> t;
+        std::vector<Face> f;
+        const double pi = 3.14159265358979323846;
+        for (int k = 0; k <= 32; ++k) {
+            const double s = 1.6*k/32;
+            Face x = rest;
+            x.open = std::clamp(.55*std::sin(2*pi*s*2.5) + .35*std::sin(2*pi*s*3.75 + 1) + .2, 0., 1.);
+            if (k == 0 || k == 32) x.open = 0;
+            t.push_back(s); f.push_back(x);
+        }
+        make("Talk", t, f);
+    }
+    Face smile = rest; smile.eye = .82; smile.brow = .0012; smile.corner = 1;
+    Face frown = rest; frown.browIn = 1; frown.corner = -.8; frown.eye = .9;
+    Face wow = rest; wow.eye = 1.22; wow.brow = .0045; wow.open = .8;
+    make("Smile", {0, 2}, {smile, smile});
+    make("Frown", {0, 2}, {frown, frown});
+    make("Surprise", {0, 2}, {wow, wow});
+    return out;
 }
 
 }  // namespace aiverse::genesis::morph

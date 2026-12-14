@@ -5,6 +5,7 @@
 #include "MorphSdf.h"
 #include <climits>
 #include <map>
+#include <set>
 #include <unordered_set>
 #include <string>
 
@@ -14,6 +15,7 @@ struct MeshOptions {
     double resolution = .35;  // leaf size relative to local feature size
     int maxDepth = 20;
     int smoothing = 4;
+    int rounds = 8;  // refinement rounds at most (a closed body needs no further round)
 };
 
 struct Mesh {
@@ -42,7 +44,7 @@ public:
             auto report = checkMesh(bad);
             morphTime("dc round faces", (long)mesh.faces.size());
             if (std::getenv("MORPH_CHECK")) std::fprintf(stderr, "  dc round %d faces %zu defects %d\n", round, mesh.faces.size(), (int)report);
-            if (std::getenv("MORPH_CHECK") && round == 4) {
+            if (std::getenv("MORPH_CHECK") && round == opt.rounds - 1) {
                 std::map<std::pair<int,int>, int> where;
                 for (int f : bad) {
                     auto t = mesh.faces[f];
@@ -53,19 +55,92 @@ public:
                 }
                 for (auto& [k, n] : where) std::fprintf(stderr, "    defects owner %d log2(feature) %d: %d\n", k.first, k.second, n);
             }
-            if (report == 0 || round == 4) break;
+            if (report == 0) break;
             // Refine every leaf that holds a vertex of a defective face, and its neighbours.
             std::vector<int> owner(mesh.positions.size(), -1);
             for (int n = 0; n < (int)nodes.size(); ++n)
                 if (nodes[n].vertex >= 0) owner[nodes[n].vertex] = n;
-            for (int f : bad)
-                for (int v : mesh.faces[f]) {
-                    const Node& c = nodes[owner[v]];
-                    if (c.size <= 1) continue;
-                    forced.push_back({c.x - c.size, c.y - c.size, c.z - c.size, 3*c.size, c.size/2});
-                }
+            size_t before = forced.size();
+            if (round < opt.rounds - 1)
+                for (int f : bad)
+                    for (int v : mesh.faces[f]) {
+                        const Node& c = nodes[owner[v]];
+                        if (c.size <= 1) continue;
+                        forced.push_back({c.x - c.size, c.y - c.size, c.z - c.size, 3*c.size, c.size/2});
+                    }
+            if (forced.size() == before) {
+                // Defects at the finest cells (a field singularity, e.g. where three
+                // fillets meet): cut the few faces out and close the holes on the surface.
+                if (patch()) morphTime("dc patched defects", report);
+                break;
+            }
         }
         return mesh;
+    }
+    // Remove defective faces (and a growing ring around them) and fan-fill the holes
+    // with a vertex projected on the body. Keeps the mesh if that does not close it.
+    bool patch() {
+        Mesh saved = mesh;
+        for (int attempt = 0; attempt < 5; ++attempt) {
+            std::vector<int> bad;
+            if (checkMesh(bad) == 0) return true;
+            if (bad.size() > std::max<size_t>(64, mesh.faces.size()/2000)) break;
+            std::vector<char> drop(mesh.faces.size(), 0);
+            std::vector<char> hot(mesh.positions.size(), 0);
+            for (int f : bad) drop[f] = 1;
+            for (int ring = 0; ring <= attempt; ++ring) {
+                for (size_t f = 0; f < drop.size(); ++f)
+                    if (drop[f])
+                        for (int v : mesh.faces[f]) hot[v] = 1;
+                for (size_t f = 0; f < drop.size(); ++f)
+                    for (int v : mesh.faces[f])
+                        if (hot[v]) drop[f] = 1;
+            }
+            std::vector<std::array<int, 3>> kept;
+            for (size_t f = 0; f < drop.size(); ++f)
+                if (!drop[f]) kept.push_back(mesh.faces[f]);
+            mesh.faces.swap(kept);
+            // Boundary: directed edges without a reverse.
+            std::set<std::pair<int, int>> dir;
+            for (auto& t : mesh.faces)
+                for (int k = 0; k < 3; ++k) dir.insert({t[k], t[(k+1)%3]});
+            std::map<int, std::vector<int>> next;  // boundary loops run opposite to the faces
+            for (auto [a, b] : dir)
+                if (!dir.count({b, a})) next[b].push_back(a);
+            bool simple = true;
+            for (auto& [v, n] : next) simple = simple && n.size() == 1;
+            if (!simple) continue;  // pinched hole: drop a wider ring
+            std::set<int> done;
+            for (auto& [start, n] : next) {
+                if (done.count(start)) continue;
+                std::vector<int> loop;
+                int v = start;
+                while (!done.count(v)) {
+                    done.insert(v);
+                    loop.push_back(v);
+                    v = next[v][0];
+                }
+                if (v != start || loop.size() < 3) {
+                    simple = false;
+                    break;
+                }
+                Vec3 c{0, 0, 0};
+                double len = 0;
+                for (size_t i = 0; i < loop.size(); ++i) {
+                    c = add(c, mesh.positions[loop[i]]);
+                    len += norm(sub(mesh.positions[loop[i]], mesh.positions[loop[(i+1)%loop.size()]]));
+                }
+                c = project(scale(c, 1./loop.size()), len/loop.size());
+                int m = (int)mesh.positions.size();
+                mesh.positions.push_back(c);
+                for (size_t i = 0; i < loop.size(); ++i) mesh.faces.push_back({loop[i], loop[(i+1)%loop.size()], m});
+            }
+            if (!simple) continue;
+        }
+        std::vector<int> bad;
+        if (checkMesh(bad) == 0) return true;
+        mesh = std::move(saved);
+        return false;
     }
     struct Box {
         int x, y, z, size, limit;

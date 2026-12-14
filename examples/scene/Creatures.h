@@ -152,6 +152,12 @@ private:
                                           "--start",std::to_string(start)};
             if (!b.walk) args.push_back("--no-walk");
             if (b.loft) args.push_back("--loft");
+            if (!b.coat.empty()) {
+                const auto coat=dir_/(b.key+".coat.json");
+                std::ofstream(coat)<<b.coat;
+                args.push_back("--coat");
+                args.push_back(coat.string());
+            }
             const int rc=run(args,log);
             if (rc==0 && std::filesystem::exists(out)) {
                 std::lock_guard<std::mutex> l(m_);

@@ -121,6 +121,41 @@ int main(int argc, char** argv) try {
         }
     }
     CHECK(bake::bake(bird, o).glb == b.glb);
+    {
+        // Plumage: with a barred coat every feather darkens toward its tip and wears bars along its
+        // length, and the feathers differ from each other (one shade each).
+        const auto plan = mo::buildPlan(mo::parseTraits(bird), 42);
+        const auto m = mo::meshLoft(plan);
+        auto s = mo::makeSurface(plan, m.positions, m.faces, m.owners);
+        mo::CoatLook k;
+        k.cover = "feathers"; k.pattern = "stripes"; k.contrast = .8;
+        k.base = {.5, .4, .3}; k.belly = {.8, .7, .6}; k.marking = {.1, .08, .06};
+        mo::paintCoat(plan, s, k, 7);
+        std::vector<int> owner(s.positions.size(), -1);
+        for (size_t f = 0; f < s.faceParts.size(); ++f)
+            for (int c = 0; c < 3; ++c) owner[s.indices[3*f + c]] = s.faceParts[f];
+        std::set<int> shades;
+        int darkTips = 0, feathers = 0;
+        for (size_t p = 0; p < plan.parts.size(); ++p) {
+            const auto& part = plan.parts[p];
+            if (part.role != "feather") continue;
+            ++feathers;
+            const mo::Vec3 a = part.points.front(), d = mo::sub(part.points.back(), a);
+            const double ll = d[0]*d[0] + d[1]*d[1] + d[2]*d[2];
+            double root = 0, tip = 0;
+            int nr = 0, nt = 0;
+            for (size_t v = 0; v < owner.size(); ++v) {
+                if (owner[v] != int(p)) continue;
+                const mo::Vec3 q = mo::sub(s.positions[v], a);
+                const double t = (q[0]*d[0] + q[1]*d[1] + q[2]*d[2])/ll, lum = s.colors[v][0] + s.colors[v][1] + s.colors[v][2];
+                if (t < .1) root += lum, ++nr;
+                if (t > .9) tip += lum, ++nt;
+                if (t < .1) shades.insert(int(lum*200));
+            }
+            darkTips += nr && nt && tip/nt < root/nr;
+        }
+        CHECK(feathers > 10 && darkTips == feathers && shades.size() > 5);
+    }
     std::printf("morph_loft: bird %d faces, %zu clips, %.0f ms\n", b.faces, b.clips.size(), birdMs);
 
     // Player: 1.75 m humanoid, two walking legs, Walk / Run / Idle / Crouch, arm swing in Walk.
@@ -128,7 +163,8 @@ int main(int argc, char** argv) try {
     const auto h = bake::bakeHumanoid({});
     const double humanMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
     const auto hc = clips(h);
-    for (const char* c : {"Walk", "WalkRootMotion", "Idle", "Run", "WalkToRun", "RunToWalk", "Crouch"}) CHECK(hc.count(c));
+    for (const char* c : {"Walk", "WalkRootMotion", "Idle", "Run", "WalkToRun", "RunToWalk", "Crouch", "Blink", "Talk", "Smile", "Frown", "Surprise"})
+        CHECK(hc.count(c));
     CHECK(h.walking && h.legNodes.size() == 2 && h.pattern == "biped-walk");
     CHECK(h.speed > .9 && h.speed < 2.);   // a person walks at 1-2 m/s
     {
@@ -164,6 +200,31 @@ int main(int argc, char** argv) try {
                         }
         }
         CHECK(arms == 2);
+        // Upright walk: with the player's shallow crouch the hips stay higher than with the default.
+        gait::Options up = g;
+        up.maxCrouch = .03;
+        CHECK(gait::solve(binding->rig, up).crouch < gait::solve(binding->rig, g).crouch);
+        // Curled fingers in every clip; face clips move only eyes, brows and lips.
+        const auto parts = mo::humanoidParts(plan);
+        CHECK(parts.fingers.size() == 10 && parts.eyes.size() == 2 && parts.brows.size() == 2 && parts.ears.size() == 2 && parts.lips >= 0 && parts.nose >= 0);
+        mo::curlFingers(plan, skin, walk);
+        for (const auto& c : walk) {
+            int curled = 0;
+            for (int f : parts.fingers)
+                for (const auto& [bone, keys] : c.rotations) curled += bone == skin.partBones[size_t(f)][0] && keys.size() == c.times.size();
+            CHECK(curled == 10);
+        }
+        std::set<int> face;
+        for (int e : parts.eyes) face.insert(skin.partBones[size_t(e)].begin(), skin.partBones[size_t(e)].end());
+        for (int b : parts.brows) face.insert(skin.partBones[size_t(b)].begin(), skin.partBones[size_t(b)].end());
+        face.insert(skin.partBones[size_t(parts.lips)].begin(), skin.partBones[size_t(parts.lips)].end());
+        const auto faces = mo::faceClips(plan, skin);
+        CHECK(faces.size() == mo::faceNames().size());
+        for (const auto& c : faces) {
+            CHECK(c.rotations.empty() && !c.translations.empty());
+            for (const auto& [bone, keys] : c.translations) CHECK(face.count(bone) && keys.size() == c.times.size());
+            for (const auto& [bone, keys] : c.scales) CHECK(face.count(bone) && keys.size() == c.times.size());
+        }
     }
     CHECK(bake::bakeHumanoid({}).glb == h.glb);
     std::printf("morph_loft: player %d faces, %zu clips, walk %.2f m/s, %.0f ms\n", h.faces, h.clips.size(), h.speed, humanMs);

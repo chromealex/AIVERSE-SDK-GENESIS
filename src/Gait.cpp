@@ -285,6 +285,7 @@ void validate(const Rig& rig,const Options& o) {
             throw std::invalid_argument("Non-finite bone position");
     }
     if (rig.legs.size()<2 || rig.legs.size()>16) throw std::invalid_argument("Expected 2..16 legs");
+    if (!(o.maxCrouch>=0 && o.maxCrouch<=.25)) throw std::invalid_argument("Expected maxCrouch 0..0.25");
     std::vector<int> owner(count,-1);
     for (size_t l=0;l<rig.legs.size();++l) {
         const auto& chain=rig.legs[l];
@@ -436,7 +437,7 @@ Result solve(const Rig& rig,const Options& o) {
     const double sway=legs==2 ? .02*L : 0;
     // Keep every stance target within 97 % of the chain length from the hip,
     // with the hip raised by the bob and shifted by the sway. Long-legged walkers
-    // first lower the body (up to 8 % of hip height) to lengthen the reach; if the
+    // first lower the body (up to Options::maxCrouch, 8 % of hip height) to lengthen the reach; if the
     // stride is still too long it is capped and the cadence rises, so the walking
     // speed stays the Froude speed of the creature's size and gravity.
     const double wanted=res.stride;
@@ -455,8 +456,8 @@ Result solve(const Rig& rig,const Options& o) {
         return half;
     };
     double crouch=0;
-    for (int it=0;it<40 && 2*halfTravel(crouch,bob,sway)<wanted*duty && crouch<.08*L;++it)
-        crouch=std::min(crouch+.002*L,.08*L);
+    for (int it=0;it<40 && 2*halfTravel(crouch,bob,sway)<wanted*duty && crouch<o.maxCrouch*L;++it)
+        crouch=std::min(crouch+.002*L,o.maxCrouch*L);
     res.crouch=crouch;
     const double limit=std::max(2*halfTravel(crouch,bob,sway),.02*L)/duty;
     if (res.stride>limit) {
@@ -694,8 +695,8 @@ Result solve(const Rig& rig,const Options& o) {
         for (const auto& c : chains) arm=std::max(arm,std::abs(c.rest[0].x-pivot.x));
         const double rise=st.bob+arm*std::sin(sp.pitch);
         double cr=0;
-        for (int it=0;it<40 && 2*halfTravel(cr,rise,st.sway)<st.stride*sp.duty && cr<.08*L;++it)
-            cr=std::min(cr+.002*L,.08*L);
+        for (int it=0;it<40 && 2*halfTravel(cr,rise,st.sway)<st.stride*sp.duty && cr<o.maxCrouch*L;++it)
+            cr=std::min(cr+.002*L,o.maxCrouch*L);
         st.crouch=cr;
         const double lim=std::max(2*halfTravel(cr,rise,st.sway),.02*L)/sp.duty;
         if (st.stride>lim) {st.stride=lim;st.reachLimited=true;}

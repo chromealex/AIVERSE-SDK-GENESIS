@@ -166,6 +166,12 @@ follow the others. All are in place; the reply gains
   (power stroke back and low, recovery forward and higher), diagonal pairs for four legs,
   the walk's order otherwise; head up, tail sculls. Swim speed 0.4 of the walk.
 
+## Crouch budget (`Options::maxCrouch`, C++ only)
+
+A reach-limited walker first lowers its body up to `maxCrouch` hip heights (default 0.08) to
+lengthen the stride, then raises the cadence. Upright walkers set less: the player figure uses 0.03,
+which keeps the stance knee nearly straight. Allowed 0..0.25.
+
 ## Poses (`Options::poses`, C++ only)
 
 Each `gait::Pose {name, drop, pitch, sway, tremble, trembleHz, period, frames}` adds a
