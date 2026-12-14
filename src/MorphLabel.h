@@ -119,6 +119,176 @@ inline void cutField(PartMesh& s, Field&& field, Near&& near) {
     }
     s.faces.swap(out);
 }
+// Split edges whose faces meet at more than `degrees` (smooth-min fillets are
+// tighter than the contouring cells), projecting each new vertex on the body.
+inline void refineSharp(const Body& body, std::vector<Vec3>& pos, std::vector<std::array<int, 3>>& faces,
+                        double degrees = 24, int rounds = 4) {
+    double limit = std::cos(degrees*PI/180);
+    auto normal = [&](const std::array<int, 3>& f) {
+        return unit(cross(sub(pos[f[1]], pos[f[0]]), sub(pos[f[2]], pos[f[0]])));
+    };
+    for (int round = 0; round < rounds; ++round) {
+        std::unordered_map<std::uint64_t, std::pair<int, int>> edges;  // directed edge -> face, corner
+        for (int f = 0; f < (int)faces.size(); ++f)
+            for (int k = 0; k < 3; ++k) edges[edgeKey(faces[f][k], faces[f][(k+1)%3])] = {f, k};
+        std::vector<char> used(faces.size(), 0), touched(pos.size() + faces.size(), 0);
+        size_t before = faces.size();
+        for (int f = 0; f < (int)before; ++f) {
+            if (used[f]) continue;
+            // Longest sharp edge of f whose other face is also untouched.
+            int best = -1;
+            double bestLen = 0;
+            int other = -1;
+            Vec3 nf = normal(faces[f]);
+            for (int k = 0; k < 3; ++k) {
+                int a = faces[f][k], b = faces[f][(k+1)%3];
+                auto it = edges.find(edgeKey(b, a));
+                if (it == edges.end() || used[it->second.first]) continue;
+                if (dot(nf, normal(faces[it->second.first])) >= limit) continue;
+                double l = norm(sub(pos[a], pos[b]));
+                if (l > bestLen) bestLen = l, best = k, other = it->second.first;
+            }
+            if (best < 0) continue;
+            int a = faces[f][best], b = faces[f][(best+1)%3], c = faces[f][(best+2)%3];
+            int g = other, kg = edges[edgeKey(b, a)].second;
+            int d = faces[g][(kg+2)%3];
+            // One split per vertex and round: repeated splits at a vertex make needle fans.
+            if (touched[a] || touched[b] || touched[c] || touched[d]) continue;
+            // Split only edges that are the longest of both faces (keeps shapes).
+            auto longest = [&](const std::array<int, 3>& t) {
+                double l = 0;
+                for (int k = 0; k < 3; ++k) l = std::max(l, norm(sub(pos[t[k]], pos[t[(k+1)%3]])));
+                return l;
+            };
+            if (bestLen < .99*longest(faces[f]) || bestLen < .99*longest(faces[g])) continue;
+            Vec3 m = scale(add(pos[a], pos[b]), .5);
+            // Bounded Newton projection onto the body.
+            double size = bestLen;
+            Vec3 q = m;
+            for (int it = 0; it < 8; ++it) {
+                double dist = body(q);
+                if (std::fabs(dist) < size*1e-5) break;
+                Vec3 gr = body.gradient(q, std::max(size*.01, 1e-10));
+                double g2 = dot(gr, gr);
+                if (g2 < 1e-6) break;
+                Vec3 step = scale(gr, -dist/g2);
+                double sl = norm(step);
+                if (sl > .3*size) step = scale(step, .3*size/sl);
+                q = add(q, step);
+            }
+            if (norm(sub(q, m)) > .5*size) q = m;
+            int v = (int)pos.size();
+            pos.push_back(q);
+            std::array<int, 3> f1{a, v, c}, f2{v, b, c}, g1{b, v, d}, g2{v, a, d};
+            // Keep orientation: reject if any new face turns against the old ones.
+            Vec3 ng = normal(faces[g]);
+            if (dot(normal(f1), nf) < .5 || dot(normal(f2), nf) < .5 || dot(normal(g1), ng) < .5 || dot(normal(g2), ng) < .5) {
+                pos.pop_back();
+                continue;
+            }
+            faces[f] = f1;
+            faces[g] = g1;
+            faces.push_back(f2);
+            faces.push_back(g2);
+            used[f] = used[g] = 1;
+            touched[a] = touched[b] = touched[c] = touched[d] = 1;
+        }
+        if (faces.size() == before) break;
+    }
+}
+
+// Folds (a corner whose face turns against its vertex normal) break the
+// UV/tangent stage. Relax such vertices to their ring centroid and project.
+inline int repairFolds(const Body& body, std::vector<Vec3>& pos, const std::vector<std::array<int, 3>>& faces, int rounds = 6) {
+    std::vector<std::vector<int>> ring(pos.size()), incident(pos.size());
+    for (int f = 0; f < (int)faces.size(); ++f)
+        for (int k = 0; k < 3; ++k) {
+            ring[faces[f][k]].push_back(faces[f][(k+1)%3]);
+            incident[faces[f][k]].push_back(f);
+        }
+    auto fn = [&](int f) { auto& t = faces[f]; return cross(sub(pos[t[1]], pos[t[0]]), sub(pos[t[2]], pos[t[0]])); };
+    int fixedCount = 0;
+    for (int round = 0; round < rounds; ++round) {
+        std::vector<Vec3> vn(pos.size(), Vec3{0, 0, 0});
+        for (int f = 0; f < (int)faces.size(); ++f) {
+            Vec3 n = fn(f);
+            for (int v : faces[f]) vn[v] = add(vn[v], n);
+        }
+        std::vector<int> bad;
+        for (size_t v = 0; v < pos.size(); ++v)
+            for (int f : incident[v])
+                if (dot(fn(f), vn[v]) <= .05*norm(fn(f))*norm(vn[v])) { bad.push_back((int)v); break; }
+        if (bad.empty()) break;
+        std::vector<char> mark(pos.size(), 0);
+        for (int v : bad) {
+            mark[v] = 1;
+            for (int u : ring[v]) mark[u] = 1;
+        }
+        for (size_t v = 0; v < pos.size(); ++v) {
+            if (!mark[v] || ring[v].empty()) continue;
+            Vec3 c{0, 0, 0};
+            double len = 0;
+            for (int u : ring[v]) c = add(c, pos[u]), len += norm(sub(pos[u], pos[v]));
+            c = scale(c, 1./ring[v].size());
+            len /= ring[v].size();
+            for (int it = 0; it < 6; ++it) {
+                double d = body(c);
+                Vec3 g = body.gradient(c, std::max(len*.01, 1e-10));
+                double g2 = dot(g, g);
+                if (g2 < 1e-9 || std::fabs(d) < len*1e-5) break;
+                Vec3 step = scale(g, -d/g2);
+                double sl = norm(step);
+                if (sl > .3*len) step = scale(step, .3*len/sl);
+                c = add(c, step);
+            }
+            pos[v] = c;
+            ++fixedCount;
+        }
+    }
+    return fixedCount;
+}
+
+// A triangle that faces into the body (remesher fold) is flipped with the
+// neighbour across one of its edges when both new triangles face outwards.
+inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<std::array<int, 3>>& faces) {
+    auto normal = [&](const std::array<int, 3>& t) { return cross(sub(pos[t[1]], pos[t[0]]), sub(pos[t[2]], pos[t[0]])); };
+    auto outward = [&](const std::array<int, 3>& t) {
+        Vec3 c = scale(add(add(pos[t[0]], pos[t[1]]), pos[t[2]]), 1./3);
+        Vec3 n = normal(t);
+        double l = std::sqrt(norm(n));
+        return dot(n, body.gradient(c, std::max(l*.05, 1e-9))) > 0;
+    };
+    int count = 0;
+    for (int round = 0; round < 3; ++round) {
+        std::unordered_map<std::uint64_t, std::pair<int, int>> edges;
+        for (int f = 0; f < (int)faces.size(); ++f)
+            for (int k = 0; k < 3; ++k) edges[edgeKey(faces[f][k], faces[f][(k+1)%3])] = {f, k};
+        auto hasEdge = [&](int u, int v) { return edges.count(edgeKey(u, v)) || edges.count(edgeKey(v, u)); };
+        int changed = 0;
+        std::vector<char> used(faces.size(), 0);
+        for (int f = 0; f < (int)faces.size(); ++f) {
+            if (used[f] || outward(faces[f])) continue;
+            for (int k = 0; k < 3; ++k) {
+                int a = faces[f][k], b = faces[f][(k+1)%3], c = faces[f][(k+2)%3];
+                auto it = edges.find(edgeKey(b, a));
+                if (it == edges.end() || used[it->second.first]) continue;
+                int g = it->second.first, d = faces[g][(it->second.second + 2)%3];
+                if (c == d || hasEdge(c, d)) continue;
+                std::array<int, 3> f1{c, a, d}, g1{d, b, c};
+                if (!outward(f1) || !outward(g1)) continue;
+                faces[f] = f1;
+                faces[g] = g1;
+                used[f] = used[g] = 1;
+                ++changed;
+                break;
+            }
+        }
+        count += changed;
+        if (!changed) break;
+    }
+    return count;
+}
+
 struct JoinRegion {
     int child, parent;
     Vec3 center;
@@ -306,6 +476,8 @@ inline PartMesh meshBody(const Plan& plan, const Body& body, const PartMeshOptio
     for (auto& j : detail::joinRegions(plan, body))
         detail::cutField(s, [&](const Vec3& q) { return body.partDistance(j.child, q) - body.partDistance(j.parent, q); },
                          [&](const Vec3& q) { return norm(sub(q, j.center)) < j.reach; });
+    detail::untangle(body, s.positions, s.faces);
+    detail::repairFolds(body, s.positions, s.faces);
     labelSurface(plan, body, s);
     return s;
 }
