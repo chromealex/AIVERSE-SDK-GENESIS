@@ -2,6 +2,7 @@
 
 All notable changes to the GENESIS SDK. Versions follow [semantic versioning](https://semver.org);
 reply schemas and stability levels are defined in [docs/api.md](docs/api.md).
+Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag `v0.1.0`, commit `0591828`).
 
 ## Unreleased
 
@@ -19,6 +20,8 @@ reply schemas and stability levels are defined in [docs/api.md](docs/api.md).
 - `symbiosis` method (schema 1, experimental, #32): pollination, mutualisms and parasites of every biome ([docs/symbiosis.md](docs/symbiosis.md)).
 - `depths` method (schema 1, experimental): the sea of every marine biome by depth, with plankton, reefs and vents ([docs/depths.md](docs/depths.md)).
 - `microfauna` method (schema 1, experimental): background swarms of every biome with a C++ particle sampler ([docs/microfauna.md](docs/microfauna.md)).
+- `voice` method (schema 1, experimental): calls, alarms, threats, steps and wingbeats of the five animals from body size, anatomy, gravity and the medium; an `audio.json` bank for the AIVERSE synth and WAV export with `genesis_voice` ([docs/voice.md](docs/voice.md)).
+- `sapience` method (schema 1, experimental): a sapient species late in evolution, with an upright body, tools, fire, shelters and camps from the planet ([docs/sapience.md](docs/sapience.md)).
 - Hunting, breeding and domestication (#33), riding and draught animals (#45), Studio world from a description (#41), seasons of plants in the demo scene (#46); see their docs and STATUS.md.
 
 ## 0.1.0 · 2026-12-14

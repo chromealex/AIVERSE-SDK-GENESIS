@@ -64,11 +64,11 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Api.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
+set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
-list(APPEND files Symbiosis.h Depths.h Microfauna.h)
+list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -137,6 +137,10 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(living${mode} PRIVATE examples/scene)
   target_link_libraries(living${mode} PRIVATE genesis_package${mode})
   add_test(NAME living_${mode} COMMAND living${mode} "${CMAKE_BINARY_DIR}/living-species-${mode}.txt")
+  # Voices, steps and wings from body and air (src/Voice.h), method `voice`.
+  add_executable(voice${mode} tests/Voice.cpp)
+  target_link_libraries(voice${mode} PRIVATE genesis_package${mode})
+  add_test(NAME voice_${mode} COMMAND voice${mode} "${CMAKE_BINARY_DIR}/voice-${mode}.txt")
   # Hunting, breeding and domestication (src/Husbandry.h): artificial selection, integer.
   add_executable(husbandry${mode} tests/Husbandry.cpp)
   target_link_libraries(husbandry${mode} PRIVATE genesis_package${mode})
@@ -146,6 +150,10 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(mount${mode} PRIVATE genesis_package${mode})
   add_test(NAME mount_${mode} COMMAND mount${mode} "${CMAKE_BINARY_DIR}/mount-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
+  # Minds late in evolution (src/Sapience.h), method `sapience`.
+  add_executable(sapience${mode} tests/Sapience.cpp)
+  target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
+  add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
   target_include_directories(game${mode} PRIVATE examples/game)
@@ -180,10 +188,26 @@ set_tests_properties(depths_parity PROPERTIES DEPENDS "depths_0;depths_1")
 add_test(NAME microfauna_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/microfauna-0.txt" "${CMAKE_BINARY_DIR}/microfauna-1.txt")
 set_tests_properties(microfauna_parity PROPERTIES DEPENDS "microfauna_0;microfauna_1")
+# Minds are integer models too: the same replies in both numeric modes.
+add_test(NAME sapience_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/sapience-0.txt" "${CMAKE_BINARY_DIR}/sapience-1.txt")
+set_tests_properties(sapience_parity PROPERTIES DEPENDS "sapience_0;sapience_1")
 # The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
+# WAV export of the planet's animal sounds (examples/Voice.cpp).
+add_executable(genesis_voice examples/Voice.cpp)
+target_link_libraries(genesis_voice PRIVATE genesis_package0)
+# The engine's synth parser and renderer play the voice layers like voice::render.
+add_executable(voice_engine tests/VoiceEngine.cpp ${AIVERSE_ROOT}/engine/audio/Synth.cpp
+    ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(voice_engine PRIVATE src ${AIVERSE_ROOT})
+add_test(NAME voice_engine COMMAND voice_engine)
+# Voice kits and their PCM are integer models: replies and WAV hashes match across the modes.
+add_test(NAME voice_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/voice-0.txt" "${CMAKE_BINARY_DIR}/voice-1.txt")
+set_tests_properties(voice_parity PROPERTIES DEPENDS "voice_0;voice_1")
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
