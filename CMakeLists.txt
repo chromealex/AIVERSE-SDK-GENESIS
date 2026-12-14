@@ -68,7 +68,7 @@ set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
-list(APPEND files Symbiosis.h Depths.h Microfauna.h)
+list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -154,6 +154,10 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(mount${mode} PRIVATE genesis_package${mode})
   add_test(NAME mount_${mode} COMMAND mount${mode} "${CMAKE_BINARY_DIR}/mount-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
+  # Minds late in evolution (src/Sapience.h), method `sapience`.
+  add_executable(sapience${mode} tests/Sapience.cpp)
+  target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
+  add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
   target_include_directories(game${mode} PRIVATE examples/game)
@@ -181,6 +185,10 @@ set_tests_properties(depths_parity PROPERTIES DEPENDS "depths_0;depths_1")
 add_test(NAME microfauna_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/microfauna-0.txt" "${CMAKE_BINARY_DIR}/microfauna-1.txt")
 set_tests_properties(microfauna_parity PROPERTIES DEPENDS "microfauna_0;microfauna_1")
+# Minds are integer models too: the same replies in both numeric modes.
+add_test(NAME sapience_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/sapience-0.txt" "${CMAKE_BINARY_DIR}/sapience-1.txt")
+set_tests_properties(sapience_parity PROPERTIES DEPENDS "sapience_0;sapience_1")
 # The scene's baker meshes the Earth predator into a skinned GLB with gait clips (about 5 s).
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
