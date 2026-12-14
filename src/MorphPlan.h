@@ -151,7 +151,7 @@ public:
                 pts.push_back(root);
                 for (int k = 0; k < 4; ++k) {
                     double t = k/3.;
-                    double pitch = t*v.tilt + 1.2*(v.tilt/2 + lift)*std::sin(PI*t);
+                    double pitch = t*v.tilt + .8*(v.tilt/2 + lift)*std::sin(PI*t);
                     pts.push_back(move(pts.back(), direction(0, pitch), len/4));
                 }
             } else {
@@ -195,7 +195,20 @@ public:
             angle = clearRays(angle, size, reachOf(w, h, angle));
             double reach = reachOf(w, h, angle);
             Vec3 dir = move({std::cos(angle), 0., 0.}, up, std::sin(angle));
-            std::vector<Vec3> pts{move(center, dir, inset(reach, size)), move(center, dir, reach + .3*size)};
+            // Stand on the head surface normal, taper included (animals.py _slope).
+            const Part& hp = parts[head];
+            double f = v.sensorPosition * (double)(hp.points.size() - 1);
+            long si = std::min((long)f, (long)hp.points.size() - 2);
+            Vec3 a;
+            for (int c = 0; c < 3; ++c) a[c] = hp.points[si+1][c] - hp.points[si][c];
+            double n = std::sqrt(a[0]*a[0] + a[1]*a[1] + a[2]*a[2]);
+            double slope = (reachOf(hp.radii[si+1][0], hp.radii[si+1][1], angle) - reachOf(hp.radii[si][0], hp.radii[si][1], angle))/n;
+            Vec3 axis{a[0]/n, a[1]/n, a[2]/n};
+            Vec3 normal = move(dir, axis, -slope);
+            double k = std::sqrt(normal[0]*normal[0] + normal[1]*normal[1] + normal[2]*normal[2]);
+            normal = {normal[0]/k, normal[1]/k, normal[2]/k};
+            Vec3 surface = move(center, dir, reach);
+            std::vector<Vec3> pts{move(surface, normal, inset(reach, size) - reach), move(surface, normal, 1.5*size)};
             add(head, pts, {{size, size}, {size*.88, size*.88}}, {.01, .012, .018}, std::nullopt, "sensor");
         }
     }

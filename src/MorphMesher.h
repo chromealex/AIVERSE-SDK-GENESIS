@@ -42,6 +42,7 @@ public:
                     Vec3 c = scale(add(add(mesh.positions[t[0]], mesh.positions[t[1]]), mesh.positions[t[2]]), 1./3);
                     Probe pr = body.probe(c);
                     where[{pr.owner, (int)std::round(std::log2(pr.feature))}]++;
+                    if (std::getenv("MORPH_WHERE")) std::fprintf(stderr, "    at %.4f %.4f %.4f d %.5f\n", c[0], c[1], c[2], pr.d);
                 }
                 for (auto& [k, n] : where) std::fprintf(stderr, "    defects owner %d log2(feature) %d: %d\n", k.first, k.second, n);
             }

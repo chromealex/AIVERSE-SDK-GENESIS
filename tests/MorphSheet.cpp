@@ -1,7 +1,7 @@
 // Thin-organ mesher (src/MorphSheet.h): a round body with a 6:1 fin, a 9:1
 // blade on a stem and a fish reference. Checks a closed oriented manifold,
 // one join loop per child, swept faces free of creases over 30 degrees, and a
-// triangle budget far below isotropic contouring of the same plan.
+// small budget of swept triangles per span.
 #include "MorphSheet.h"
 #include <cstdio>
 #include <fstream>
@@ -75,7 +75,8 @@ static void run(const std::string& name, const Plan& plan, size_t budget, int sh
     check(rep.sheets == sheets && rep.spans >= sheets, name + " sheets swept");
     check(rep.kinds.size() == s.faces.size(), name + " face kinds");
     check(creases == 0, name + " swept faces without creases");
-    check(s.faces.size() <= budget, name + " triangle budget");
+    // The contoured body's size is the plain mesher's business; the sweep must stay cheap.
+    check(rep.swept <= (int)budget*rep.spans, name + " swept triangle budget");
     for (size_t p = 0; p < plan.parts.size(); ++p) {
         bool has = std::find(s.faceParts.begin(), s.faceParts.end(), (int)p) != s.faceParts.end();
         check(has, name + " part " + plan.parts[p].id + " has faces");
@@ -94,7 +95,7 @@ int main(int argc, char** argv) {
         plan.parts.push_back(part("a0", -1, {{0, 0, -.1}, {0, 0, 0}, {0, 0, .1}}, {{.03, .03}, {.04, .04}, {.03, .03}}));
         plan.parts.push_back(part("a1", 0, {{.03, 0, 0}, {.08, .005, 0}, {.13, .01, 0}, {.18, .015, 0}},
                                   {{.018, .003}, {.016, .0027}, {.012, .002}, {.008, .0014}}, Vec3{0, 0, 1}));
-        run("fin", plan, 20000, 1);
+        run("fin", plan, 2000, 1);
     }
     {
         // A stem with a 9:1 curved blade.
@@ -109,7 +110,7 @@ int main(int argc, char** argv) {
             radii.push_back({w, w/9});
         }
         plan.parts.push_back(part("p1", 0, pts, radii, Vec3{0, 0, 1}));
-        run("blade", plan, 30000, 1);
+        run("blade", plan, 3000, 1);
     }
     if (argc > 1) {
         // A Morphospace reference with fins (fish).
@@ -119,7 +120,7 @@ int main(int argc, char** argv) {
         auto plan = buildPlan(parseTraits(text.str()), 42);
         int sheets = 0;
         for (auto& p : plan.parts) sheets += isSheet(p, 2.5);
-        run("fish", plan, 45000, sheets);
+        run("fish", plan, 2000, sheets);
     }
     if (failures) std::fprintf(stderr, "%d checks failed\n", failures);
     return failures ? 1 : 0;

@@ -24,6 +24,9 @@ struct Segment {
     // Flat (cap 0) interior joints are mitred: the piece ends on the plane that
     // bisects the bend, so neighbouring pieces meet without notch or overlap crease.
     Vec3 n0{0, 0, 0}, n1{0, 0, 0};
+    // Radius of curvature along the sweep at this piece's joints (axis bend and
+    // radius slope change), for remesh targets.
+    double side = INFINITY;
 };
 
 struct Probe {
@@ -76,12 +79,19 @@ public:
     }
 
     std::vector<int> group;  // sweep group (first part of the chain) per part
+    // End-to-end joints: mitre plane through `point`, `normal` pointing into the child.
+    struct Joint {
+        int child, parent;
+        Vec3 point, normal;
+        double reach;
+    };
+    std::vector<Joint> joints;
 
     // The same body restricted to a subset of its segments (sheet junction stubs).
     // `keep` flags segments; an end exposed by a dropped neighbour gets a full dome.
     // `trim` (optional) keeps the fraction [f0, f1] of a segment, with domes at cut ends.
     Body(const Body& full, const std::vector<char>& keep, const std::vector<Vec2>& trim = {})
-        : plan(full.plan), opt(full.opt), group(full.group) {
+        : plan(full.plan), opt(full.opt), group(full.group), joints(full.joints) {
         lo = {INFINITY, INFINITY, INFINITY};
         hi = {-INFINITY, -INFINITY, -INFINITY};
         size_t n = full.segments.size();
@@ -118,9 +128,11 @@ public:
 
     void sweep(const std::deque<std::pair<int, bool>>& chain) {
         // Concatenate the stations of the chain; joint stations use the mean section.
+        // Knots at every station and half-station: the Q1 detail audit measures
+        // the plan's polyline radii at both, so the sweep passes through them.
         std::vector<Vec3> P, U;
         std::vector<Vec2> R;
-        std::vector<int> owner;       // part of the station interval [i, i+1]
+        std::vector<int> owner;       // part of the knot interval [i, i+1]
         std::vector<double> totals;   // per interval: length of its part
         for (size_t e = 0; e < chain.size(); ++e) {
             auto [q, rev] = chain[e];
@@ -131,17 +143,25 @@ public:
             for (size_t i = 0; i + 1 < n; ++i) total += norm(sub(part.points[i+1], part.points[i]));
             for (size_t k = 0; k < n; ++k) {
                 size_t i = rev ? n - 1 - k : k;
+                if (k > 0) {
+                    size_t j = rev ? i + 1 : i - 1;  // previous station of this part
+                    P.push_back(scale(add(part.points[i], part.points[j]), .5));
+                    R.push_back({(part.radii[i][0] + part.radii[j][0])/2, (part.radii[i][1] + part.radii[j][1])/2});
+                    U.push_back(scale(add(fr[i].u, fr[j].u), .5));
+                    owner.push_back(q), totals.push_back(total);
+                    owner.push_back(q), totals.push_back(total);
+                }
                 if (k == 0 && e > 0) {
                     R.back() = {(R.back()[0] + part.radii[i][0])/2, (R.back()[1] + part.radii[i][1])/2};
-                    owner.push_back(q), totals.push_back(total);
                     continue;
                 }
                 P.push_back(part.points[i]);
                 R.push_back(part.radii[i]);
                 U.push_back(fr[i].u);
-                if (k + 1 < n) owner.push_back(q), totals.push_back(total);
             }
         }
+        owner.resize(P.size() - 1);
+        totals.resize(P.size() - 1);
         size_t n = P.size();
         // Smooth sweep: centripetal Catmull-Rom axis and monotone cubic radii
         // through the stations, so ridges and bends are rounded, not creased.
@@ -199,12 +219,35 @@ public:
                 hi[k] = std::max(hi[k], std::max(a, b) + reach);
             }
         }
+        for (size_t i = first + 1; i < segments.size(); ++i) {
+            Segment &a = segments[i-1], &b = segments[i];
+            double bend = std::acos(std::clamp(dot(a.dir, b.dir), -1., 1.));
+            double slope = 0;
+            for (int k = 0; k < 2; ++k)
+                slope = std::max(slope, std::fabs(std::atan((b.r1[k] - b.r0[k])/b.length) - std::atan((a.r1[k] - a.r0[k])/a.length)));
+            double span = .5*(a.length + b.length);
+            double r = INFINITY;
+            if (slope > 1e-9) r = span/slope;
+            if (bend > 1e-9) {
+                // Inner side of a bend: axis radius minus the section radius.
+                double big = std::max({a.r1[0], a.r1[1], b.r0[0], b.r0[1]});
+                r = std::min(r, std::max(span/bend - big, .1*big));
+            }
+            a.side = std::min(a.side, r);
+            b.side = std::min(b.side, r);
+        }
         for (size_t i = first; i < segments.size(); ++i) {
             Segment& s = segments[i];
             s.n0 = s.n1 = s.dir;
             if (i > first && s.cap0 == 0) {
                 Vec3 b = add(segments[i-1].dir, s.dir);
                 if (norm(b) > 1e-9) s.n0 = unit(b);
+                int a = segments[i-1].part, c = s.part;
+                if (a != c) {
+                    bool forward = plan.parts[c].parent == a;
+                    double reach = 2*std::max({s.r0[0], s.r0[1], segments[i-1].r1[0], segments[i-1].r1[1]});
+                    joints.push_back({forward ? c : a, forward ? a : c, s.p0, forward ? s.n0 : scale(s.n0, -1), reach});
+                }
             }
             if (i + 1 < segments.size() && s.cap1 == 0) {
                 Vec3 b = add(s.dir, segments[i+1].dir);
@@ -235,6 +278,7 @@ public:
             const auto& s = segments[si];
             double r, f, ring;
             double d = segmentDistance(s, q, r, f, ring);
+            ring = std::min(ring, s.side);
             if (d - radius < 4*f + .25*r) {
                 if (debug && f < feature) std::fprintf(stderr, "seg %d part %d d %g f %g r %g\n", si, s.part, d, f, r);
                 feature = std::min(feature, f);
@@ -267,7 +311,7 @@ public:
             double k = opt.outerBlend*std::min(curR, a.r);
             bool active = std::fabs(cur - a.d) < k;
             feature = std::min(feature, std::fabs(cur - a.d) < 2*k ? k : feature);
-            if (active) local = std::min({local, a.ring, k});
+            if (active) local = std::min({local, a.ring, .5*k});
             else if (a.d < cur) local = a.ring;
             double m = smin(cur, a.d, k);
             if (a.d < cur) curR = a.r;
