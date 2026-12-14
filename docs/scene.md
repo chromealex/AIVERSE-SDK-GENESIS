@@ -8,6 +8,11 @@
 Кадры выше сняты в облаке (Linux, Mesa llvmpipe, GLES и Vulkan дают один кадр):
 earth, superEarth, redStar после 30 с симуляции и earth вблизи. Тёмные — хищники.
 
+![earth, superEarth, ocean / redStar, locked, alteredAir на Metal](images/scene-metal.jpg)
+
+Те же шесть пресетов на macOS (Metal, Apple M3 Ultra, кадр 90): картинка совпадает с облачной.
+На `locked` статус `plants-only`: живы две особи, поэтому в кадре почти пусто.
+
 ## Запуск
 
 Нужен закреплённый в [AGENTS.md](../AGENTS.md) чекаут движка в `AIVERSE_ROOT`. Сборка идёт
@@ -19,11 +24,16 @@ export AIVERSE_ROOT=…            # чекаут AIVERSE на пине
 examples/scene/run.sh            # окно: earth с деревом, травоядным и хищником
 examples/scene/run.sh '{"preset":"redStar","seed":7,"style":"cute","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator","scary":"low"}]}'
 examples/scene/run.sh --capture earth.png --frames 60      # снять кадр и выйти
+examples/scene/run.sh --video earth.mp4 --frames 300       # 10 с видео 30 fps (нужен ffmpeg)
 ```
 
 Аргумент — запрос метода `world` целиком ([docs/world.md](world.md)): пресет, параметры
 планеты и бриф дизайнера. На Linux без дисплея `--capture` запускает сцену под `xvfb-run`
-(пакеты `xvfb libegl-dev libgles-dev mesa-vulkan-drivers`). На macOS сцена идёт через Metal.
+(пакеты `xvfb libegl-dev libgles-dev mesa-vulkan-drivers`). На macOS сцена идёт через Metal;
+`--capture` и `--video` там запускают окно с `AIVERSE_BACKGROUND=1`: оно рисуется за пределами
+экранов, не появляется в Dock и не забирает фокус. Первый запуск на Mac компилирует шейдеры Metal
+(около 20 с до первого кадра), следующие стартуют за 5 с. Кадр на M3 Ultra занимает около 0,4 мс CPU
+и 0,4 мс GPU.
 
 Управление (InputFlow): перетаскивание мышью или стрелки — вращение камеры, колесо или `+`/`−`
 — приближение, `1`…`6` — пресет (earth, superEarth, ocean, redStar, locked, alteredAir; бриф
@@ -33,6 +43,8 @@ examples/scene/run.sh --capture earth.png --frames 60      # снять кадр
 Переменные окружения: `GENESIS_SCENE_WARMUP=N` — тиков симуляции до первого кадра (900 = 30 с),
 `GENESIS_SCENE_DISTANCE=метры` — начальное расстояние камеры (26),
 `GENESIS_SCENE_GLB=файл.glb` — рисовать этот GLB вместо примитивного тела (статично),
+`GENESIS_SCENE_RECORD=папка` — писать каждый кадр в `папка/f00000.ppm…` с шагом 1/30 с и выйти после
+`GENESIS_SCENE_RECORD_FRAMES` кадров (300),
 `AIVERSE_GFX=vulkan` — бэкенд Vulkan на Linux.
 
 ## Что откуда берётся
@@ -78,4 +90,5 @@ examples/scene/run.sh --capture earth.png --frames 60      # снять кадр
   на ровный пол, на склоне копыто может чуть уйти в землю или зависнуть.
 - У всех ног шаг ограничен досягаемостью (`reachLimited`), поэтому олень ходит медленнее
   оценки по Фруду (на earth 0,81 м/с вместо 1,41).
-- Предварительного видео нет; кадр в облаке рендерится программно (llvmpipe), FPS там не показателен.
+- Кадр в облаке рендерится программно (llvmpipe), FPS там не показателен; на Mac см. выше.
+- Управление мышью и клавиатурой на Mac проверено только сборкой: скриптовые прогоны идут в фоне без ввода.

@@ -6,6 +6,8 @@
 // alteredAir), N new herd seed, G / H gravity -/+ 200 milliG. Idle for 3 s: the camera orbits slowly.
 // Env: GENESIS_SCENE_WARMUP=N ticks before the first frame (default 900 = 30 s), GENESIS_SCENE_DISTANCE=metres camera,
 //      GENESIS_SCENE_GLB=<file.glb> draws that static model (its own legs, no gait) instead of the primitive deer.
+//      GENESIS_SCENE_RECORD=<dir> writes frames <dir>/f00000.ppm... at fixed 1/30 s steps, then quits after
+//      GENESIS_SCENE_RECORD_FRAMES (default 300 = 10 s); run.sh --video turns them into an MP4 with ffmpeg.
 //
 // Limitations: everything model-side is listed in Herd.h. Here: bodies are primitives (Body.h), legs
 // swing rigidly from the hip, the sea is a flat translucent plane, the terrain is a static 1 m grid.
@@ -128,6 +130,8 @@ struct App {
     bool dragging=false;
     float lastX=0, lastY=0;
     I nextReport=150;
+    std::string recordDir;    // GENESIS_SCENE_RECORD: every frame to a PPM
+    int recordFrames=0, recorded=0, recordPending=0;
 
     void ask() {
         pj::Value r=request;
@@ -313,8 +317,31 @@ struct App {
 
     std::string lastReply;
 
+    void record(gfx::Device& d) {
+        if (recorded>=recordFrames) { platform::requestQuit(); return; }
+        char name[32];
+        std::snprintf(name,sizeof name,"/f%05d.ppm",recorded++);
+        ++recordPending;
+        d.captureNextFrame([this,path=recordDir+name](int w,int h,std::vector<uint8_t> px) {
+            --recordPending;
+            if (w<=0 || px.size()<std::size_t(w)*std::size_t(h)*4) return;
+            // The capture is top-down RGBA; a binary PPM is top-down RGB.
+            std::ofstream out(path,std::ios::binary);
+            out<<"P6\n"<<w<<" "<<h<<"\n255\n";
+            std::vector<char> row(std::size_t(w)*3);
+            for (int y=0;y<h;++y) {
+                const uint8_t* src=&px[std::size_t(y)*std::size_t(w)*4];
+                for (int x=0;x<w;++x) for (int k=0;k<3;++k) row[std::size_t(x)*3+std::size_t(k)]=char(src[x*4+k]);
+                out.write(row.data(),std::streamsize(row.size()));
+            }
+        });
+    }
+
     void frame(gfx::Device& d,double dt) {
         if (reply) { lastReply=*reply; reply.reset(); build(lastReply); }
+        // Recording: one capture in flight at a time (the device keeps one request); the world holds
+        // still until it lands, so every written frame is exactly 1/30 s after the previous one.
+        if (!recordDir.empty() && herd) { if (recordPending>0) dt=0; else { dt=1./30.; record(d); } }
         update(float(dt));
         if (herd) {
             acc+=dt;
@@ -401,6 +428,11 @@ struct App {
                 glb=render::loadModel(f.filename().string(),reader);
                 render::uploadModel(d,*glb);
             } catch (const std::exception& e) { std::fprintf(stderr,"GENESIS_SCENE_GLB: %s\n",e.what()); glb.reset(); }
+        }
+        if (const char* dir=std::getenv("GENESIS_SCENE_RECORD"); dir && *dir) {
+            recordDir=dir;
+            std::filesystem::create_directories(recordDir);
+            recordFrames=std::max(envInt("GENESIS_SCENE_RECORD_FRAMES",300),1);
         }
         controls();
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
