@@ -445,11 +445,11 @@ struct Animals {
     evolution::History history;
     bool evolved=true;
 };
-Animals evolveAnimals(const bodyplan::Environment& e,std::uint64_t seed,int epochs=1024,bool evolve=true) {
+Animals evolveAnimals(const bodyplan::Environment& e,const evolution::Settings& s,bool evolve=true) {
     Animals a;
     a.evolved=evolve;
     if (!evolve) { a.plans=bodyplan::fauna(e); return a; }
-    a.history=evolution::run(e,{seed,epochs});
+    a.history=evolution::run(e,s);
     a.plans=evolution::fauna(e,a.history);
     return a;
 }
@@ -541,7 +541,7 @@ std::string evolutionArgs(const std::string& args,EvolutionArgs& out) {
 
 Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
-    const auto a=evolveAnimals(environment(r),x.seed,x.epochs,x.evolve);
+    const auto a=evolveAnimals(environment(r),{x.seed,x.epochs},x.evolve);
     auto result=Value::object();
     result.set("schema",Value::number(2)).set("experiment",Value::string("bodyplan"))
           .set("preset",Value::string(r.preset)).set("plans",bodyPlans(a));
@@ -631,7 +631,11 @@ Value worldReply(Request r,const design::Brief& b) {
     const auto look=styleLook(b.style);
     // The planet's own body plans, evolved under its seed (Evolution.h); the
     // recipes stay the deer baker's.
-    const auto fauna=evolveAnimals(environment(r),b.seed);
+    evolution::Settings history{b.seed,design::evolutionEpochs};
+    history.frames=b.timeline;
+    history.stopAt=b.atEpoch;
+    history.interventions=b.interventions;
+    const auto fauna=evolveAnimals(environment(r),history);
     const auto& plans=fauna.plans;
     auto vegetation=plantplan::flora(environment(r));
     // The plans say what could grow; the simulated biosphere says whether anything does.
