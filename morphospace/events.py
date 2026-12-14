@@ -157,14 +157,15 @@ class Path:
                 anchors[s] = origin,_station(other[parent]["points"],f)
         return shared,anchors
 
-    def _interior(self,k):
+    def _interior(self,k,*,cohort=None,preserve_offsets=False):
+        active_tick = k if cohort is None else cohort
         u = k/TICKS
         v = transitions.interpolate(self.left,self.right,u)
         left,right = self._a[2],self._b[2]
         mixed = self.left["plant"] != self.right["plant"]
         slots,parts = {},[]
         for s,(low,high) in self._windows.items():
-            if not low<=k<high:
+            if not low<=active_tick<high:
                 continue
             source = left[s] if s in left else right[s]
             parent = self._parents[s]
@@ -182,7 +183,7 @@ class Path:
                 origin,other = self._anchors[s]
                 anchor = _mix(origin,other,u if s in left else 1-u)
                 scale = 1.
-                if mixed:
+                if mixed and not preserve_offsets:
                     scale = v["plant"] if source["id"].startswith("p") else 1-v["plant"]
                 _require(scale>0,"inactive architecture")
                 part["points"] = [[a+(x-y)*scale for a,x,y in zip(anchor,p,origin)]

@@ -610,6 +610,110 @@ def _align_terminals(plan,surface):
             ids[3*i:3*i+3] = triangles[3*j:3*j+3]
 
 
+def _fair_diagonals(plan,surface):
+    """Retile interior hinge pairs without moving section or seam vertices."""
+    ids = surface["indices"]
+    owners = surface["face_parts"]
+    pos = [_XYZ.unpack(_XYZ.pack(*x)) for x in surface["positions"]]
+    from . import sections
+    parts = {p["id"]:p for p in plan["parts"]}
+    planes = {}
+    def safe(owner,quad):
+        # Both triangulations fit inside the four-corner convex hull.
+        # Reject if it can meet any actual design section ray or endpoint
+        # axis. Keep the existing witnesses fixed, including missing hits.
+        if owner not in planes:
+            p = parts[owner]
+            basis = sections.frames(p)
+            last = 2*(len(basis)-1)
+            rows = []
+            for k in range(last+1):
+                i = min(k//2,last//2-1)
+                center,radii,frame = sections.sample(p,i,k*.5-i,basis)
+                rows.append((center,frame,k in (0,last),2**-20*max(map(abs,(*center,*radii)))))
+            planes[owner] = rows
+        for center,frame,end,eps in planes[owner]:
+            rel = [_sub(pos[x],center) for x in quad]
+            def spans(n):
+                dots = [_dot(n,r) for r in rel]
+                return min(dots)<=eps and max(dots)>=-eps
+            u,v,t = frame
+            if spans(t) and (spans(u) or spans(v)) or end and spans(u) and spans(v):
+                return False
+        return True
+    limits = {p["id"]:.05*min(min(r) for r in p["radii"]) for p in plan["parts"]}
+    faces = list(zip(*[iter(ids)]*3))
+
+    def normal(t):
+        a,b,c = (pos[v] for v in t)
+        return _cross(_sub(b,a),_sub(c,a))
+
+    def sides(t):
+        a,b,c = t
+        return ((a,b,c),(b,c,a),(c,a,b))
+
+    def shape(t,n):
+        return hypot(*n)/max(hypot(*_sub(pos[x],pos[y]))**2 for x,y,_ in sides(t))
+
+    area = [normal(t) for t in faces]
+    unit = [_unit(n) for n in area]
+    adj = {}
+    cutoff = cos(pi/6)
+    for i,t in enumerate(faces):
+        for x,y,z in sides(t):
+            if (x,y) in adj:
+                raise ValueError("duplicate directed hinge")
+            adj[x,y] = i,z
+    if any((y,x) not in adj for x,y in adj):
+        raise ValueError("open hinge")
+    changed = 0
+    for i in range(len(faces)):
+        for a,b,c in sides(faces[i]):
+            j,d = adj[b,a]
+            if j<=i or owners[i]!=owners[j] or (c,d) in adj or c==d:
+                continue
+            if _dot(unit[i],unit[j])>=cutoff and all(
+                    _dot(unit[k],unit[adj[x,y][0]])>=cutoff
+                    for k,x,y in ((i,c,b),(i,a,c),(j,d,a),(j,b,d))):
+                continue
+            # The replacement stays within a thin slab of both old
+            # planes, even at the opposite corners. No new sample is
+            # introduced on the original or replacement diagonal.
+            if max(abs(_dot(unit[i],_sub(pos[d],pos[a]))),
+                   abs(_dot(unit[j],_sub(pos[c],pos[a]))))>limits[owners[i]]:
+                continue
+            left,right = (c,d,b),(d,c,a)
+            u,v = normal(left),normal(right)
+            if min(_dot(n,unit[k]) for n in (u,v) for k in (i,j))<=0:
+                continue
+            if min(shape(left,u),shape(right,v))<min(.15,*(shape(faces[k],area[k]) for k in (i,j))):
+                continue
+            # Compare all five dihedrals, including neighbours across
+            # owner boundaries. The outside edge order is b-c,c-a,a-d,d-b.
+            outside = [unit[adj[x,y][0]] for x,y in ((c,b),(a,c),(d,a),(b,d))]
+            old,new = (unit[i],unit[j]),(_unit(u),_unit(v))
+            def cost(pair,order):
+                dots = [_dot(*pair)]+[_dot(n,pair[k]) for n,k in zip(outside,order)]
+                return min(dots),sum(t<cutoff for t in dots),sum(max(0.,cutoff-t)**2 for t in dots)
+            before = cost(old,(0,0,1,1))
+            after = cost(new,(0,1,1,0))
+            if after[0]<before[0] or after[1]>before[1] or after[2]>=before[2]:
+                continue
+            if not safe(owners[i],(a,b,c,d)):
+                continue
+            for k in (i,j):
+                for x,y,_ in sides(faces[k]):
+                    del adj[x,y]
+            for k,t,n,w in ((i,left,u,new[0]),(j,right,v,new[1])):
+                faces[k],area[k],unit[k] = t,n,w
+                ids[3*k:3*k+3] = t
+                for x,y,z in sides(t):
+                    adj[x,y] = k,z
+            changed += 1
+            break
+    return changed
+
+
 def repair_orientation(plan,surface):
     """Repair sharp folds in a small welded neighbourhood, before UVs.
 
@@ -727,6 +831,38 @@ def repair_orientation(plan,surface):
     surface["positions"] = pos
 
 
+def _round_seams(plan,surface):
+    """Round creased welds only. Measure before any UV duplication."""
+    from . import fillets
+    edges = {}
+    for link in surface["attachments"]:
+        ring = link["boundary"]
+        for i,x in enumerate(ring):
+            y = ring[i-1]
+            key = min(x,y),max(x,y)
+            if key in edges:
+                raise ValueError("duplicate collar edge")
+            edges[key] = []
+    pos = surface["positions"]
+    for tri in zip(*[iter(surface["indices"])]*3,strict=True):
+        for i,x in enumerate(tri):
+            y = tri[i-1]
+            key = min(x,y),max(x,y)
+            if key in edges:
+                a,b,c = (pos[j] for j in tri)
+                edges[key].append(_unit(_cross(_sub(b,a),_sub(c,a))))
+    if any(len(pair)!=2 for pair in edges.values()):
+        raise ValueError("unpaired collar edge")
+    if any(_dot(a,b)<cos(pi/6) for a,b in edges.values()):
+        refined = fillets.round_joins(plan,surface)
+        # New spokes can introduce a back-facing corner even if each
+        # individual strip keeps its original projected orientation.
+        # Repair packed geometry, never alter normals in isolation.
+        repair_orientation(plan,refined)
+        return refined
+    return surface
+
+
 def finish(plan, surface):
     """Finalize a stitched indexed solid before material and UV splitting."""
     ids = surface["indices"]
@@ -768,5 +904,7 @@ def build(plan, *, slots=None):
         for _ in range(3):
             if not _condition(surface):
                 break
+        _fair_diagonals(plan,surface)
         repair_orientation(plan,surface)
+        surface = _round_seams(plan,surface)
     return finish(plan, surface)

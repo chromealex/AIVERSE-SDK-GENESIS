@@ -1,7 +1,7 @@
 """Rotation-minimising sections of an open polyline. No surface or cap generation.
 GPU-TWIN: exempt — offline asset preparation from one immutable plan.
 """
-from math import atan2, ceil, cos, hypot, isfinite, log2, pi, sin, tau, ulp
+from math import fsum, atan2, ceil, cos, hypot, isfinite, log2, pi, sin, tau, ulp
 from sys import float_info
 
 _AXES = ((1., 0., 0.), (0., 1., 0.), (0., 0., 1.))
@@ -72,6 +72,10 @@ def validate(plan):
 
 def _basis(t, hint):
     v = _cross(t, hint)
+    if 0 < hypot(*v) < 1e-6:
+        # Products of nearly parallel components can cancel before normalization.
+        from fractions import Fraction
+        v = tuple(map(float, _cross(tuple(map(Fraction, t)), tuple(map(Fraction, hint)))))
     if hypot(*v) <= 1e-12:
         v = _cross(t, min(_AXES, key=lambda a: abs(_dot(a, t))))
     v = _unit(v)
@@ -170,7 +174,11 @@ def _directions(radii, count):
     if count is not None:
         if type(count) is not int or not 3 <= count <= 65536:
             raise ValueError("invalid ring count")
-        return [(cos(tau*i/count),sin(tau*i/count)) for i in range(count)]
+        if count % 2:
+            return [(cos(tau*i/count),sin(tau*i/count)) for i in range(count)]
+        half = [(0.,1.) if 4*i == count else (cos(tau*i/count),sin(tau*i/count))
+                for i in range(count//2)]
+        return half + [(-x,-y) for x,y in half]
     # Parameter and normal angle each need coverage. Refine the extrema
     # of aspect ratio once per part, so corresponding rays share indices.
     ratios = [a/b for a,b in radii]
@@ -202,7 +210,7 @@ def _directions(radii, count):
 def _points(center,radii,frame,directions):
     u,v,_ = frame
     a,b = radii
-    return [tuple(o+(a*x)*s+(b*y)*t for o,s,t in zip(center,u,v)) for x,y in directions]
+    return [tuple(fsum((o,(a*x)*s,(b*y)*t)) for o,s,t in zip(center,u,v)) for x,y in directions]
 
 
 def ring(center, radii, frame, count=None):
@@ -212,7 +220,9 @@ def ring(center, radii, frame, count=None):
     if not isinstance(frame,(tuple,list)) or len(frame)!=3:
         raise ValueError("invalid frame")
     u,v,t = (_vec(x,3) for x in frame)
-    if max(abs(hypot(*x)-1) for x in frame)>1e-10 or _dot(_cross(u,v),t)<1-1e-10:
+    if (max(abs(hypot(*x)-1) for x in frame)>1e-10 or
+            max(abs(_dot(x,y)) for x,y in ((u,v),(v,t),(t,u)))>1e-10 or
+            _dot(_cross(u,v),t)<1-1e-10):
         raise ValueError("invalid basis")
     return _points(center,radii,frame,_directions([radii],count))
 
@@ -245,3 +255,11 @@ def build(part):
     basis = frames(part)
     return [dict(center=list(p), radii=list(r), u=list(u), v=list(v), t=list(t))
             for p,r,(u,v,t) in zip(part["points"],part["radii"],basis)]
+
+
+def terminal(part, end, basis=None):
+    """Return center, semiaxes, (u,v,t) at an original end, t along the axis."""
+    if type(end) is not int or end not in (0, 1):
+        raise ValueError("invalid terminal")
+    points, _ = _stations(part)
+    return sample(part, len(points)-2 if end else 0, end, basis)

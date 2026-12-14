@@ -324,7 +324,7 @@ def _trace(host,branch,pos,colors,color):
     splits = defaultdict(list)
     cuts = defaultdict(list)
     cache = {}
-    successor = {}
+    segments = []
     bounds = _extent(pos,{k for f in branch for k in f})
     from math import ulp
     epsilon = 64*ulp(max(abs(x) for interval in bounds for x in interval))
@@ -410,23 +410,11 @@ def _trace(host,branch,pos,colors,color):
                 raise ValueError("tangent section crossing")
             if orientation<0:
                 a,b = b,a
-            if b in successor:
-                raise ValueError("forked crossing")
-            successor[b] = a
+            segments.append((b,a,f,g))
             cuts[f].append((a,b))
             cuts[g].append((b,a))
-    if not successor:
-        raise ValueError("no transverse contact")
-    loops = []
-    while successor:
-        loop = [min(successor)]
-        while loop[-1] in successor:
-            loop.append(successor.pop(loop[-1]))
-        if loop.pop()!=loop[0] or len(loop)<3:
-            raise ValueError("open seam at previous contact")
-        loops.append(loop)
-    if len(nodes)!=sum(map(len,loops)):
-        raise ValueError("unresolved float32 crossing")
+    from .crossing_graph import trace
+    loops = trace(segments,cache,nodes.values())
     return loops,cuts,{k:list(dict.fromkeys(x for _,x in sorted(v))) for k,v in splits.items()}
 
 
@@ -1017,7 +1005,15 @@ def stitch_group(plan,surface,children,*,contact_guard=None):
         if owner in faces:
             faces[owner].append(tri)
     pos,colors = list(surface["positions"]),list(surface["colors"])
-    regions,links = _group_patch(parts,keys,faces,pos,colors,contact_guard=contact_guard)
+    from . import branch_contacts, contact_regions
+
+    def certify(owners,sheets,xyz):
+        proof = contact_regions.classify(owners,sheets,xyz)
+        for child in owners[1:]:
+            proof.require_direct(owners[0]["id"],child["id"])
+        if contact_guard is not None:
+            contact_guard(owners,sheets,xyz)
+    regions,links = branch_contacts.apply(parts,faces,pos,colors,keys[1:],contact_guard=certify)
     return _pack(regions,links,pos,colors)
 
 
@@ -1053,6 +1049,8 @@ def stitch(plan, surface, *, contact_guard=None):
         regions,links = _group_patch(parts,keys,faces,pos,colors,True,contact_guard=contact_guard)
         if not links:
             continue
+        from . import branch_contacts
+        branch_contacts._check_rims({k:faces[k] for k in keys},regions,links)
         faces.update(regions)
         attachments.extend(links)
         grouped.update(keys[1:])
@@ -1110,7 +1108,190 @@ def stitch(plan, surface, *, contact_guard=None):
             attachments.append(dict(child=name,parent=parent,boundary=rows[0]))
         except ValueError as exc:
             raise ValueError(f"join {parent}/{name}: {exc}") from exc
-    return _pack(faces,attachments,pos,colors)
+    assembled,links = assemble_exterior(parts,faces,pos,colors)
+    if len(links)!=len(attachments) or any(assembled[k] is not faces[k] for k in parts):
+        attachments = links
+    return _pack(assembled,attachments,pos,colors)
+
+
+def face_components(triangles):
+    """Shared-edge patches, with the same incidence test as assembly."""
+    from .source_components import face_components as components
+    return components(triangles)
+
+
+def _interfaces(parts,components):
+    rims = {}
+    for owner,sheets in components.items():
+        for sheet in sheets:
+            for e in sheet.boundary:
+                if e.other is None:
+                    raise ValueError("open exterior")
+                if parts[owner]["parent"] == e.other:
+                    child = owner
+                elif parts[e.other]["parent"] == owner:
+                    continue
+                elif parts[owner]["parent"] is parts[e.other]["parent"] is None:
+                    if owner < e.other:
+                        continue
+                    child = owner
+                else:
+                    raise ValueError("unrelated source boundary")
+                nxt = rims.setdefault((child,e.other),{})
+                if e.a in nxt:
+                    raise ValueError("forked attachment")
+                nxt[e.a] = e.b
+    result = []
+    for (child,parent),nxt in rims.items():
+        if set(nxt) != set(nxt.values()):
+            raise ValueError("open attachment")
+        while nxt:
+            start = a = min(nxt)
+            loop = []
+            while a in nxt:
+                loop.append(a)
+                a = nxt.pop(a)
+            if a != start or len(loop)<3:
+                raise ValueError("invalid exterior loop")
+            result.append(dict(child=child,parent=parent,boundary=loop))
+    if any((k,p["parent"]) not in rims for k,p in parts.items() if p["parent"] is not None):
+        raise ValueError("missing exterior join")
+    return result
+
+
+def _route(key,components,faces,pos):
+    """Shortest dual path on a single neighbour between two real contact rims."""
+    from heapq import heappop, heappush
+    from collections import defaultdict
+    by_support = defaultdict(list)
+    for i,comp in enumerate(components[key]):
+        for edge in comp.boundary:
+            if edge.other is not None:
+                by_support[edge.other].append((i,edge))
+    best = None
+    for other,entries in by_support.items():
+        if len({i for i,e in entries})<2:
+            continue
+        donor = faces[other]
+        incidence = {side:i for i,f in enumerate(donor) for side in _sides(f)}
+        centres = [tuple(sum(x)/3 for x in zip(*(pos[k] for k in f))) for f in donor]
+        # Multi-source Voronoi on the dual. A contact front reaching
+        # another component defines a real sheet corridor, never a chord.
+        heap,seen = [],{}
+        for i,e in entries:
+            centre = tuple((x+y)/2 for x,y in zip(pos[e.a],pos[e.b]))
+            heappush(heap,(dist(centre,centres[e.opposite]),e.opposite,i,e,-1))
+        while heap:
+            length,f,i,e,prev = heappop(heap)
+            if best is not None and length>best[0]:
+                break
+            if f in seen:
+                cost,side,end,_ = seen[f]
+                if side==i or best is not None and cost+length>=best[0]:
+                    continue
+                def walk(k):
+                    path = []
+                    while k!=-1:
+                        path.append(k)
+                        k = seen[k][3]
+                    return path
+                path = walk(prev)[::-1]+walk(f)
+                best = (cost+length,other,path,e,end)
+                continue
+            seen[f] = length,i,e,prev
+            for a,b in _sides(donor[f]):
+                g = incidence.get((b,a))
+                if g is not None and g not in seen:
+                    heappush(heap,(length+dist(centres[f],centres[g]),g,i,e,f))
+    return best
+
+
+def _collar(parts,faces,pos,colors,key,route):
+    """Cut a finite-width intrinsic saddle on existing exterior triangles.
+
+    Both sides keep real area in every traversed triangle. New vertex
+    positions and attributes use the same affine interpolation. No triangle
+    spans a void, even when the underlying support is nonconvex.
+    """
+    from math import pi
+    _,other,path,left,right = route
+    donor = faces[other]
+    sides = [(left.b,left.a)]
+    for i,k in zip(path,path[1:]):
+        edge, = [(a,b) for a,b in _sides(donor[i]) if a in donor[k] and b in donor[k]]
+        sides.append(edge)
+    sides.append((right.b,right.a))
+    # Limit the collar to the contact neighbourhood. Do not follow a
+    # distant sheet around a whole body just because the dual is connected.
+    def radius(owner,x):
+        p = parts[owner]
+        return max(p["radii"][min(range(len(p["points"])),
+                   key=lambda i:dist(x,p["points"][i]))])
+    centres = [tuple((x+y)/2 for x,y in zip(pos[a],pos[b])) for a,b in sides]
+    limit = max(radius(key,x)+radius(other,x) for x in (centres[0],centres[-1]))
+    if sum(map(dist,centres,centres[1:])) > pi*limit:
+        raise ValueError("nonlocal exterior collar")
+    samples = {}
+    for a,b in sides:
+        for i,k in ((a,b),(b,a)):
+            samples[i,k] = len(pos)
+            for data in (pos,colors):
+                data.append([(2*x+y)/3 for x,y in zip(data[i],data[k])])
+    keep,strip = [],[]
+    def emit(target,tri,original):
+        normal = _normal(pos,original)
+        xyz = [_packed(pos[x]) for x in tri]
+        if _dot(normal,_normal(xyz,(0,1,2)))<=0:
+            raise ValueError("unrepresentable exterior collar")
+        target.append(tri)
+    for i,k in enumerate(path):
+        original = donor[k]
+        tip, = set(sides[i]).intersection(sides[i+1])
+        b = original.index(tip)
+        a,c = original[b-1],original[(b+1)%3]
+        u,v,w,x = samples[a,tip],samples[tip,a],samples[tip,c],samples[c,tip]
+        for tri in ((a,u,x),(a,x,c),(v,tip,w)):
+            emit(keep,tri,original)
+        for tri in ((u,v,w),(u,w,x)):
+            emit(strip,tri,original)
+    for e in (left,right):
+        f = faces[key][e.face]
+        c = f[f.index(e.a)-1]
+        a,b = e.a,e.b
+        u,v = samples[a,b],samples[b,a]
+        for tri in ((a,u,c),(u,v,c),(v,b,c)):
+            emit(strip,tri,f)
+    removed = set(path)
+    faces[other] = [f for i,f in enumerate(donor) if i not in removed]+keep
+    faces[key] = [f for i,f in enumerate(faces[key]) if i not in (left.face,right.face)]+strip
+
+
+
+def assemble_exterior(parts,faces,pos,colors):
+    """Reconstruct attachment cycles only from paired exterior half-edges."""
+    from .source_components import partition, require_single
+    if faces.keys() != parts.keys():
+        raise ValueError("source roster mismatch")
+    from . import root_contacts
+    faces = root_contacts.join(parts,faces,pos,colors)
+    components = partition(faces)
+    faces = faces.copy()
+    while any(len(cs)>1 for cs in components.values()):
+        count = sum(map(len,components.values()))
+        for key in parts:
+            if len(components[key])>1:
+                route = _route(key,components,faces,pos)
+                if route is not None:
+                    _collar(parts,faces,pos,colors,key,route)
+                    break
+        else:
+            raise ValueError("no shared contact sheet")
+        components = partition(faces)
+        if sum(map(len,components.values())) != count-1:
+            raise ValueError("invalid collar topology")
+    require_single(components)
+    return faces,_interfaces(parts,components)
+
 
 
 def _pack(faces,attachments,pos,colors):

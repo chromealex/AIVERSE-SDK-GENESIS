@@ -1,0 +1,37 @@
+{
+  "code": {
+    "events": "67a39705a8795f3243a5a9284307bfc82e54fb41f6ef941e20559e0dcc3136f5",
+    "identity": "49b1b3971cec2f6b664d99b162554e9ff3b5308ccee52784b37194ad405627aa",
+    "q1": "5d47c9edbe13a5322303314d0de613c3ec7995494e56c82b7b83f11ef49e0a37",
+    "relative": "2b3dbaca24817a38617117a8d08e0ad4033b478ae1b9d8dfeeb603adb14db093",
+    "transitions": "cc999f41f17f7b2a3bc46c995d9d7c2d079a6e735d658496fb69410e485de578"
+  },
+  "series": [
+    {
+      "endpoint_set": "af96d7a0ccb3b6a050473254820911d1fa6dea875f82fcd6ab637e3c68e5cdfd",
+      "schedule": {
+        "added": 568,
+        "clocks": 7,
+        "events": 439,
+        "original": 5455,
+        "pairs": 91,
+        "sha256": "117c00748c5bc63bedf9d648caa875c6e33a13940efc84cf1d18653bfaec09e7",
+        "total": 6023
+      },
+      "seed": 42
+    },
+    {
+      "endpoint_set": "14f7a3f1cf076ff6f1edfc499012232ef1f1ed6f3414e0d4c60516dcdd3ae4b4",
+      "schedule": {
+        "added": 568,
+        "clocks": 7,
+        "events": 439,
+        "original": 5455,
+        "pairs": 91,
+        "sha256": "117c00748c5bc63bedf9d648caa875c6e33a13940efc84cf1d18653bfaec09e7",
+        "total": 6023
+      },
+      "seed": 43
+    }
+  ]
+}
