@@ -33,7 +33,7 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Morphospace.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
+set(files Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp)
 set(staged_files ${files})
@@ -68,9 +68,14 @@ foreach(mode IN ITEMS 0 1)
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
   target_link_libraries(scene${mode} PRIVATE genesis_package${mode})
-  add_test(NAME scene_${mode} COMMAND scene${mode})
+  add_test(NAME scene_${mode} COMMAND scene${mode} "${CMAKE_BINARY_DIR}/scene-behavior-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
 endforeach()
+
+# Niche behaviour of the planet plans (src/Behavior.h) matches across the numeric modes.
+add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
+set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 
 # The Python authoring layer consumes the exact native plugin snapshots.
 # Keep the headless package runnable from an empty working directory.

@@ -28,7 +28,8 @@
 [docs/studio.md](docs/studio.md)) и навык [skills/genesis-world](skills/genesis-world/SKILL.md).
 
 **Живая демо-сцена** `examples/scene/` ([docs/scene.md](docs/scene.md)): пресет планеты →
-`world` → `ecosystem` → террейн, море, деревья, стадо с генами особей, походкой `gait` и хищниками в окне
+`world` → `ecosystem` → террейн, море, деревья, стадо с генами особей, походкой `gait`, хищниками, летунами,
+пловцами и ползунами; поведение каждой ниши выводится из её плана и планеты ([docs/behavior.md](docs/behavior.md)) в окне
 AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; собирается
 отдельно от тестов, потому что тянет весь рантайм движка (~7 мин первая сборка).
 
@@ -45,7 +46,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 24/24 в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `scene`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 25/25 в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `scene`, `scene_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах.
 

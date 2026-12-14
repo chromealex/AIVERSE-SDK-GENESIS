@@ -14,11 +14,16 @@
 // - The deer anatomy of the world reply is the species template. Each individual's
 //   ecosystem genome (size, limbs, hue, pattern, armor) scales and colours it, so the
 //   herd's look drifts as selection runs. Body plans beyond the deer wait for the mesher.
-// - Predators are the world's derived predator species: a few hunters that stalk the herd
-//   and make it flee. They do not kill; deaths come only from the ecosystem ledger.
-// - Movement is presentation: a deterministic wander between the two ecosystem patches,
-//   speed from leg length and gravity (Froude number 0.25). No collisions, no grazing.
+// - Movement is presentation, from each niche's plan through Behavior.h: the herd keeps together
+//   at its patch and flees hunters in sight (the alarm spreads); hunters patrol, stalk the weakest
+//   grazer and chase while stamina lasts (pack pursuit for warm-blooded plans, ambush for cold).
+//   Catches are counted, not eaten. No collisions, no grazing.
+// - Flyers, swimmers and crawlers of the planet's plans are presentation populations outside the
+//   ecosystem: fixed counts, no births or deaths. Flyers circle, land on dry ground and take off;
+//   swimmers school in the nearest water at least 2 m deep (the open sea past the drawn terrain
+//   counts); crawlers forage around trees and scurry from walkers.
 #pragma once
+#include "Behavior.h"
 #include "Ecosystem.h"
 #include "Gait.h"
 #include "engine/core/ECS.h"
@@ -58,11 +63,45 @@ struct Spec {
     Anatomy anatomy;         // grazer species template (after the designer brief)
     Anatomy predatorAnatomy;
     Growth growth;
+    // The planet's body plan of every niche (world `bodyPlans`, schema 28; designed here for older replies).
+    std::array<bodyplan::Plan,5> plans{};
+    bodyplan::Environment environment{};
+    const bodyplan::Plan& plan(bodyplan::Niche n) const { return plans[std::size_t(n)]; }
 };
 
 inline I num(const plugins::json::Value& v,const char* key,I def) {
     const auto* f=v.find(key);
     return f ? f->i64(def) : def;
+}
+
+// One plan of `bodyPlans`: the fields the scene draws and moves with.
+inline bodyplan::Plan readPlan(const plugins::json::Value& v) {
+    using namespace bodyplan;
+    Plan p;
+    p.niche=niche(v["niche"].str("grazer"));
+    const auto* viable=v.find("viable");
+    p.viable=!viable || viable->boolean(true);
+    p.skeleton=v["skeleton"].str()=="exo" ? Skeleton::exo : Skeleton::endo;
+    p.thermo=v["thermo"].str()=="ectotherm" ? Thermo::ectotherm : Thermo::endotherm;
+    for (auto c:{Cover::fur,Cover::feathers,Cover::scales,Cover::skin,Cover::chitin,Cover::shell})
+        if (v["cover"].str()==name(c)) p.cover=c;
+    p.legPairs=int(num(v,"legPairs",2)); p.wingPairs=int(num(v,"wingPairs",0)); p.finPairs=int(num(v,"finPairs",0));
+    p.eyes=int(num(v,"eyes",2));
+    p.massMg=num(v,"massMg",1); p.lengthMm=num(v,"lengthMm",1); p.widthMm=num(v,"widthMm",1);
+    p.depthMm=num(v,"depthMm",1); p.legMm=num(v,"legMm",0); p.legWidthMm=num(v,"legWidthMm",0);
+    p.neckMm=num(v,"neckMm",0); p.headMm=num(v,"headMm",0); p.tailMm=num(v,"tailMm",0);
+    p.wingMm=num(v,"wingMm",0); p.hornMm=num(v,"hornMm",0); p.antennaMm=num(v,"antennaMm",0);
+    p.eyePermille=num(v,"eyePermille",1000); p.earPermille=num(v,"earPermille",500);
+    p.flightPermille=num(v,"flightPermille",0);
+    const auto rgb=[&](const char* key,std::array<I,3>& out) {
+        const auto& a=v[key].arr;
+        for (std::size_t k=0;k<3 && k<a.size();++k) out[k]=a[k].i64(500);
+    };
+    rgb("color",p.color); rgb("accent",p.accent);
+    p.antennae=p.skeleton==Skeleton::exo;
+    p.beak=p.niche==Niche::flyer && p.skeleton==Skeleton::endo;
+    p.sprawl=p.thermo==Thermo::ectotherm && p.niche!=Niche::swimmer;
+    return p;
 }
 
 // Parse the reply of the `world` method. Throws on anything that is not schema 26.
@@ -115,6 +154,16 @@ inline Spec readWorld(const std::string& reply) {
             s.predator=creature["status"].str()!="extinct";
             s.predatorAnatomy=anatomy(designed ? *designed : recipe["anatomy"]);
         }
+    }
+    auto& e=s.environment;
+    e.gravity_mg=s.gravityMilliG; e.pressure_Pa=s.pressurePa; e.oxygen_permille=s.oxygenPermille;
+    e.temperature_C=s.temperatureC; e.light_permille=s.lightPermille; e.red_permille=s.redPermille;
+    e.radiation_permille=s.radiationPermille; e.magnetic_permille=s.magneticPermille;
+    e.ocean_permille=s.oceanPermille; e.rain_mm=s.rainMm; e.locked=s.locked ? 1 : 0;
+    for (auto n:bodyplan::niches) s.plans[std::size_t(n)]=bodyplan::design(n,e);
+    for (const auto& v:doc["bodyPlans"].arr) {
+        const auto p=readPlan(v);
+        s.plans[std::size_t(p.niche)]=p;
     }
     return s;
 }
@@ -201,9 +250,21 @@ struct Creature {
     float legScale=1;   // leg length factor (limbs gene)
     float growth=1;     // 0.6 at birth, grows to 1
     eco::Genome genes{};
+    float stamina=1;    // sprint left, 1 = the full endurance of the grazer plan
+    float alarm=0;      // seconds of flight left: set by a hunter in sight, passed on through the herd
 };
-// A predator of the world's derived predator species. Presentation only, see the header.
-struct Hunter { I index=0; float rest=0; };
+// A predator of the planet's predator plan. Warm-blooded plans hunt in a pack and run prey down,
+// cold-blooded ones wait near a meadow and lunge (behavior::Tactic). Catches are counted, not eaten:
+// deaths come only from the ecosystem ledger.
+enum class Hunt : int { patrol, stalk, chase, feed, rest };
+struct Hunter {
+    I index=0;
+    float rest=0;       // seconds left of feed or rest
+    Hunt state=Hunt::patrol;
+    float stamina=1;
+    I target=-1;        // ecosystem id of the stalked grazer
+    float homeX=0, homeZ=0;
+};
 struct Motion {
     float x=0, y=0, z=0;
     float heading=0;    // radians around +Y, 0 looks along +X
@@ -211,10 +272,30 @@ struct Motion {
 };
 // Hook for the gait thread: the walk cycle phase in [0,1) and how far into a stride we are.
 // A skeleton/gait system reads Pose and writes bone transforms; the demo poses legs from it.
+// Flyers and swimmers advance the phase by their wing or tail beat instead.
 struct Pose { float phase=0; float stride=1; bool walking=false; };
 struct Tree { float x=0, y=0, z=0, scale=1, yaw=0; };
+// An animal of the flyer, swimmer or crawler plan. These niches are not in the ecosystem ledger
+// (it carries the grazer population); their numbers are fixed per planet and they do not die.
+enum class Mode : int { cruise, land, perched, takeoff, pause, flee };
+struct Critter {
+    bodyplan::Niche niche=bodyplan::Niche::flyer;
+    I index=0;
+    Mode mode=Mode::cruise;
+    float timer=0;      // seconds left in the current mode
+    float stamina=1;
+    float scale=1;      // individual size around the plan
+    float homeX=0, homeZ=0;   // roost, school ground or foraging spot
+    float landX=0, landZ=0;
+    float wing=0;       // flyers: wing angle above the horizontal, radians (for the renderer)
+};
 
-struct Stats { I ticks=0, windows=0, alive=0, spawned=0, removed=0; };
+struct Stats {
+    I ticks=0, windows=0, alive=0, spawned=0, removed=0;
+    I chases=0, catches=0;   // hunts started, grazers reached
+    I flushes=0;             // perched flyers put up by a walker
+    I scatters=0;            // swimmers startled by a flyer overhead
+};
 
 // Gene → look. The same mapping Genome.h uses for the morphospace/1 colour, in floats.
 inline std::array<float,3> coatRgb(const eco::Genome& g) {
@@ -235,13 +316,27 @@ inline float legScale(const eco::Genome& g) { return .75f+.5f*float(g[eco::limbs
 inline std::uint64_t hash(std::uint64_t a,std::uint64_t b) { return tw::detail::mix64(a*0x9e3779b97f4a7c15ULL^tw::detail::mix64(b)); }
 inline float unit(std::uint64_t h) { return float(h>>40)/float(1ull<<24); }
 
+// Behaviour of every niche on this planet (src/Behavior.h). Grazer and predator keep the gait of the
+// body the scene draws for them (the deer anatomy), so their speeds use its legs.
+inline std::array<behavior::Params,5> behaviors(const Spec& s) {
+    std::array<behavior::Params,5> out{};
+    for (auto n:bodyplan::niches) {
+        const I leg=n==bodyplan::Niche::grazer ? s.anatomy.legMm : n==bodyplan::Niche::predator ? s.predatorAnatomy.legMm : -1;
+        out[std::size_t(n)]=behavior::derive(s.plan(n),s.environment,leg);
+    }
+    return out;
+}
+
 class Herd {
 public:
     static constexpr float kDt=1.f/30.f;      // fixed simulation step
     static constexpr I kTicksPerWindow=45;     // one ecosystem window per 1.5 s
     static constexpr float kArena=70.f;        // half-size of the walkable square, metres
+    static constexpr float kLand=kArena+10.f;  // half-size of the drawn terrain
+    static constexpr float kSea=kArena+40.f;   // swimmers keep inside this square
+    static constexpr float kPi=3.14159265f, kTau=6.2831853f;
 
-    explicit Herd(Spec spec,std::string seed="genesis-scene") : spec_(std::move(spec)) {
+    explicit Herd(Spec spec,std::string seed="genesis-scene") : spec_(std::move(spec)), behave_(behaviors(spec_)) {
         ground_=world_.create();
         auto& g=world_.add<Ground>(ground_);
         g.terrain=terrainSettings(spec_);
@@ -252,6 +347,11 @@ public:
         if (spec_.trees) plantGrove();
         if (spec_.predator && spec_.grazerLiving) release();   // no hunters without prey
         sync();
+        if (spec_.grazerLiving) {   // the other niches live where the grazers do
+            releaseFlyers();
+            releaseSwimmers();
+            releaseCrawlers();
+        }
     }
 
     const Spec& spec() const { return spec_; }
@@ -260,6 +360,12 @@ public:
     const Ground& ground() { return world_.get<Ground>(ground_); }
     const Stats& stats() const { return stats_; }
     std::array<std::pair<float,float>,2> patches() const { return patch_; }
+    const behavior::Params& behavior(bodyplan::Niche n) const { return behave_[std::size_t(n)]; }
+    I count(bodyplan::Niche n) {
+        I k=0;
+        world_.each<Critter>([&](Entity,Critter& c) { k+=c.niche==n; });
+        return k;
+    }
 
     // Mean genome of the visible herd (zeros when empty).
     eco::Genome meanGenes() {
@@ -275,12 +381,19 @@ public:
         return float(tw::heightAtCm(g.terrain,std::lround(x*100.f),std::lround(z*100.f)))*.01f;
     }
     float seaLevel() { return float(ground().seaCm)*.01f; }
+    // Sea floor for swimmers. The window draws terrain only out to kLand; past it the sea plane is
+    // open ocean, so the floor there lies at least 8 m down whatever the noise says.
+    float floorAt(float x,float z) {
+        const float y=heightAt(x,z);
+        return std::fabs(x)>kLand || std::fabs(z)>kLand ? std::min(y,seaLevel()-8.f) : y;
+    }
 
-    // Walk speed from leg length and gravity: v = sqrt(Fr * g * L), Fr = 0.25.
+    // Walk speed from leg length and gravity: v = sqrt(Fr * g * L), Fr = 0.25 (Behavior.h), slower
+    // for a cold-blooded plan in the cold.
     float walkSpeed() const {
-        if (speed_>0) return speed_;
-        const float g=9.81f*float(spec_.gravityMilliG)/1000.f, leg=float(spec_.anatomy.legMm)/1000.f;
-        return std::sqrt(.25f*g*std::max(leg,.05f));
+        const auto& b=behavior(bodyplan::Niche::grazer);
+        if (speed_>0) return speed_*float(b.activityPermille)/1000.f;
+        return std::max(mps(b.cruiseMmS),.05f);
     }
 
     // Stride per walk cycle from the gait solver (gait::Result::stride, metres at scale 1).
@@ -307,6 +420,14 @@ public:
     }
 
 private:
+    static float mps(I mmS) { return float(mmS)*.001f; }
+    static float metres(I mm) { return float(mm)*.001f; }
+    static float turn(float heading,float want,float rate) {
+        const float d=std::remainder(want-heading,kTau);
+        return std::remainder(heading+std::clamp(d,-rate*kDt,rate*kDt),kTau);
+    }
+    static float dist2(float ax,float az,float bx,float bz) { return (ax-bx)*(ax-bx)+(az-bz)*(az-bz); }
+
     void placePatches() {
         // Pick the land point nearest to each meadow anchor, so a wet planet keeps its herd dry.
         const std::pair<float,float> anchor[2]={{-22.f,-6.f},{24.f,10.f}};
@@ -373,6 +494,8 @@ private:
                 m.z=patch_[patch].second+(unit(hash(h,2))-.5f)*12.f;
             }
             m.heading=6.2831853f*unit(hash(h,3));
+            m.x=std::clamp(m.x,-kArena,kArena); m.z=std::clamp(m.z,-kArena,kArena);
+            if (heightAt(m.x,m.z)<seaLevel()-.4f) { m.x=patch_[patch].first; m.z=patch_[patch].second; }   // born on dry land
             m.y=heightAt(m.x,m.z);
             const auto e=world_.create();
             world_.add<Creature>(e,c);
@@ -386,24 +509,109 @@ private:
     }
 
     // Predators: one per ~80 permille of the community, at least one when the species exists.
+    // A pack starts together between the meadows; ambushers each take the edge of a meadow.
     void release() {
         const I count=std::clamp<I>(spec_.predatorsMilli/80,1,4);
+        const bool ambush=behavior(bodyplan::Niche::predator).tactic==behavior::Tactic::ambush;
         for (I i=0;i<count;++i) {
             const auto h=hash(0x68756e74ULL,std::uint64_t(i));
             Motion m;
             const auto [px,pz]=patch_[std::size_t(i%2)];
             m.x=px+(unit(h)-.5f)*40.f; m.z=pz+(unit(hash(h,1))-.5f)*40.f;
+            m.x=std::clamp(m.x,-kArena,kArena); m.z=std::clamp(m.z,-kArena,kArena);
+            if (heightAt(m.x,m.z)<seaLevel()+.2f) { m.x=px; m.z=pz; }
             m.y=heightAt(m.x,m.z); m.heading=6.2831853f*unit(hash(h,2));
+            Hunter k{i};
+            k.homeX=ambush ? px+(unit(hash(h,4))-.5f)*16.f : m.x;
+            k.homeZ=ambush ? pz+(unit(hash(h,5))-.5f)*16.f : m.z;
+            if (heightAt(k.homeX,k.homeZ)<seaLevel()+.2f) { k.homeX=px; k.homeZ=pz; }
             const auto e=world_.create();
-            world_.add<Hunter>(e,Hunter{i,0});
+            world_.add<Hunter>(e,k);
             world_.add<Motion>(e,m);
             world_.add<Pose>(e,Pose{unit(hash(h,3)),1.2f*float(spec_.predatorAnatomy.legMm)/1000.f,false});
         }
     }
 
-    float speedFor(I legMm) const {
-        const float g=9.81f*float(spec_.gravityMilliG)/1000.f;
-        return std::sqrt(.25f*g*std::max(float(legMm)/1000.f,.05f));
+    void addCritter(bodyplan::Niche n,I i,float x,float y,float z,float hx,float hz,float stride) {
+        const auto h=hash(0x63726974ULL+std::uint64_t(n),std::uint64_t(i));
+        Critter c;
+        c.niche=n; c.index=i; c.homeX=hx; c.homeZ=hz;
+        c.scale=.9f+.2f*unit(hash(h,1));
+        c.timer=4.f+20.f*unit(hash(h,2));
+        Motion m{x,y,z,kTau*unit(hash(h,3)),0};
+        const auto e=world_.create();
+        world_.add<Critter>(e,c);
+        world_.add<Motion>(e,m);
+        world_.add<Pose>(e,Pose{unit(hash(h,4)),stride,true});
+    }
+
+    // Flyers: a loose flock around a roost (the first tree, else a meadow), more of them when flight is easy.
+    void releaseFlyers() {
+        const auto& b=behavior(bodyplan::Niche::flyer);
+        if (!b.present) return;
+        const I count=std::clamp<I>(4+8000/std::max<I>(spec_.plan(bodyplan::Niche::flyer).flightPermille,500),4,14);
+        float rx=patch_[1].first, rz=patch_[1].second;
+        world_.each<Tree>([&](Entity,Tree& t) { if (rx==patch_[1].first && rz==patch_[1].second) { rx=t.x; rz=t.z; } });
+        for (I i=0;i<count;++i) {
+            const auto h=hash(0x666c79ULL,std::uint64_t(i));
+            const float x=rx+(unit(h)-.5f)*30.f, z=rz+(unit(hash(h,1))-.5f)*30.f;
+            const float y=std::max(heightAt(x,z),seaLevel())+metres(b.heightMm)*(.8f+.4f*unit(hash(h,2)));
+            addCritter(bodyplan::Niche::flyer,i,x,y,z,rx,rz,1);
+        }
+    }
+
+    // Water deep enough to swim in (at least 1 m), on a 2.5 m grid out to the swimmers' square.
+    std::vector<std::array<float,3>> water() {
+        std::vector<std::array<float,3>> out;
+        const float sea=seaLevel();
+        const int n=int(kSea/2.5f)-2;
+        for (int iz=-n;iz<=n;++iz) for (int ix=-n;ix<=n;++ix) {
+            const float x=float(ix)*2.5f, z=float(iz)*2.5f, d=sea-floorAt(x,z);
+            if (d>=1.f) out.push_back({x,z,d});
+        }
+        return out;
+    }
+
+    // Swimmers: one school in the water closest to the middle of the map that is at least 2 m deep
+    // (a lake on the land, else the open sea off its coast); none when the plan is not viable.
+    void releaseSwimmers() {
+        const auto& b=behavior(bodyplan::Niche::swimmer);
+        if (!b.present) return;
+        const auto pools=water();
+        std::array<float,3> home{0,0,-1};
+        for (const auto& p:pools)
+            if (p[2]>=2.f && (home[2]<0 || p[0]*p[0]+p[1]*p[1]<home[0]*home[0]+home[1]*home[1])) home=p;
+        if (home[2]<0) return;
+        const I count=std::clamp<I>(spec_.oceanPermille/40,6,24);
+        const float sea=seaLevel();
+        I made=0;
+        for (I i=0;made<count && i<count*20;++i) {
+            const auto h=hash(0x7377696dULL,std::uint64_t(i));
+            const float x=home[0]+(unit(h)-.5f)*10.f, z=home[1]+(unit(hash(h,1))-.5f)*10.f, floor=floorAt(x,z);
+            if (sea-floor<.6f || std::fabs(x)>kSea || std::fabs(z)>kSea) continue;
+            const float y=std::clamp(sea-metres(b.heightMm),floor+.15f,sea-.1f);
+            addCritter(bodyplan::Niche::swimmer,made++,x,y,z,home[0],home[1],1);
+        }
+    }
+
+    // Crawlers: a few at each of the first trees (litter under the crown), else at the meadows.
+    void releaseCrawlers() {
+        const auto& b=behavior(bodyplan::Niche::crawler);
+        if (!b.present) return;
+        std::vector<std::pair<float,float>> spots;
+        world_.each<Tree>([&](Entity,Tree& t) { if (spots.size()<6) spots.push_back({t.x,t.z}); });
+        if (spots.empty()) spots={patch_[0],patch_[1]};
+        const auto& p=spec_.plan(bodyplan::Niche::crawler);
+        const float stride=std::max(metres(std::max<I>(p.legMm,1))*1.2f,.002f);
+        const float sea=seaLevel();
+        I made=0;
+        for (I i=0;made<24 && i<200;++i) {
+            const auto h=hash(0x637261776cULL,std::uint64_t(i));
+            const auto [sx,sz]=spots[std::size_t(i)%spots.size()];
+            const float x=sx+(unit(h)-.5f)*4.f, z=sz+(unit(hash(h,1))-.5f)*4.f, y=heightAt(x,z);
+            if (y<sea+.1f) continue;
+            addCritter(bodyplan::Niche::crawler,made++,x,y,z,sx,sz,stride);
+        }
     }
 
     // Step a body along its heading on the terrain; turn back at deep water and at the arena edge.
@@ -411,37 +619,110 @@ private:
         float nx=m.x+std::cos(m.heading)*m.speed*kDt, nz=m.z+std::sin(m.heading)*m.speed*kDt;
         nx=std::clamp(nx,-kArena,kArena); nz=std::clamp(nz,-kArena,kArena);
         const float ny=heightAt(nx,nz);
-        if (ny<sea-.4f) { m.heading+=3.14159265f; m.speed*=.5f; }
+        if (ny<sea-.4f) { m.heading+=kPi; m.speed*=.5f; }
         else { m.x=nx; m.z=nz; m.y=ny; }
         p.walking=m.speed>.05f;
         p.phase=std::fmod(p.phase+m.speed*kDt/std::max(p.stride*scale,.05f),1.f);
     }
 
+    struct Seen { I id; float x,z,heading,alarm,growth; };
+
     void move() {
-        const float cruise=walkSpeed(), sea=seaLevel();
-        const I t=stats_.ticks;
-        std::vector<std::array<float,2>> hunters, prey;
+        const float sea=seaLevel();
+        std::vector<std::array<float,2>> hunters;
+        std::vector<Seen> prey;
         world_.each<Hunter,Motion>([&](Entity,Hunter&,Motion& m) { hunters.push_back({m.x,m.z}); });
-        world_.each<Creature,Motion>([&](Entity,Creature&,Motion& m) { prey.push_back({m.x,m.z}); });
+        world_.each<Creature,Motion>([&](Entity,Creature& c,Motion& m) { prey.push_back({c.id,m.x,m.z,m.heading,c.alarm,c.growth}); });
+        moveHunters(prey,sea);
+        moveHerd(prey,hunters,sea);
+        moveCritters(prey,hunters,sea);
+    }
+
+    // Predators: patrol, stalk the weakest grazer in sight, chase while stamina lasts, then feed or rest.
+    void moveHunters(const std::vector<Seen>& prey,float sea) {
+        const auto& b=behavior(bodyplan::Niche::predator);
+        const bool ambush=b.tactic==behavior::Tactic::ambush;
+        const float cruise=std::max(mps(b.cruiseMmS),.05f), sprint=std::max(mps(b.sprintMmS),cruise);
+        const float sense=metres(b.senseMm), group=metres(b.groupMm);
+        const float endurance=std::max(float(b.enduranceMs)*.001f,.5f), recover=std::max(float(b.restMs)*.001f,1.f);
+        const float rate=float(b.turnMilliRadS)*.001f;
+        float px=0, pz=0; I pack=0;
+        world_.each<Hunter,Motion>([&](Entity,Hunter&,Motion& m) { px+=m.x; pz+=m.z; ++pack; });
+        if (pack) { px/=float(pack); pz/=float(pack); }
+        const I t=stats_.ticks;
         world_.each<Hunter,Motion,Pose>([&](Entity,Hunter& k,Motion& m,Pose& p) {
-            // Stalk the nearest grazer, rest a while after each rush.
-            float best=1e30f, tx=m.x, tz=m.z;
-            for (const auto& q:prey) {
-                const float d=(q[0]-m.x)*(q[0]-m.x)+(q[1]-m.z)*(q[1]-m.z);
-                if (d<best) { best=d; tx=q[0]; tz=q[1]; }
-            }
-            const float run=speedFor(spec_.predatorAnatomy.legMm);
+            const Seen* target=nullptr;
+            for (const auto& q:prey) if (q.id==k.target) target=&q;
             float goal=0;
-            if (k.rest>0) k.rest-=kDt;
-            else if (best<1e29f) {
-                const float delta=std::remainder(std::atan2(tz-m.z,tx-m.x)-m.heading,6.2831853f);
-                m.heading=std::remainder(m.heading+std::clamp(delta,-1.5f*kDt,1.5f*kDt),6.2831853f);
-                goal=best<36.f ? run*1.6f : run*.6f;
-                if (best<1.5f) k.rest=6.f;   // caught up: give up and rest
+            switch (k.state) {
+                case Hunt::patrol: {
+                    k.stamina=std::min(1.f,k.stamina+kDt/recover);
+                    // The weakest grazer in sight: distance, discounted for the young.
+                    float best=1e30f;
+                    for (const auto& q:prey) {
+                        const float d=std::sqrt(dist2(q.x,q.z,m.x,m.z));
+                        if (d>sense) continue;
+                        const float score=d*(.4f+.6f*q.growth);
+                        if (score<best) { best=score; k.target=q.id; }
+                    }
+                    if (best<1e29f) { k.state=ambush ? Hunt::chase : Hunt::stalk; if (ambush) ++stats_.chases; break; }
+                    if (ambush) {
+                        // Wait in cover at home; walk back to it when displaced.
+                        const float d=std::sqrt(dist2(k.homeX,k.homeZ,m.x,m.z));
+                        if (d>1.5f) { m.heading=turn(m.heading,std::atan2(k.homeZ-m.z,k.homeX-m.x),rate); goal=cruise; }
+                        break;
+                    }
+                    // Roam between the meadows, keeping with the pack.
+                    const auto h=hash(0x70617472ULL+std::uint64_t(k.index),std::uint64_t(t/90));
+                    float want=m.heading+(unit(h)-.5f)*1.2f;
+                    const auto [mx,mz]=patch_[std::size_t((t/900+k.index)%2)];
+                    if (dist2(mx,mz,m.x,m.z)>900.f) want=std::atan2(mz-m.z,mx-m.x);
+                    if (group>0 && pack>1 && dist2(px,pz,m.x,m.z)>group*group) want=std::atan2(pz-m.z,px-m.x);
+                    m.heading=turn(m.heading,want,rate*.5f);
+                    goal=cruise*.8f;
+                    break;
+                }
+                case Hunt::stalk: {
+                    if (!target) { k.state=Hunt::patrol; break; }
+                    const float d=std::sqrt(dist2(target->x,target->z,m.x,m.z));
+                    if (d>sense*1.5f) { k.state=Hunt::patrol; k.target=-1; break; }
+                    m.heading=turn(m.heading,std::atan2(target->z-m.z,target->x-m.x),rate);
+                    goal=cruise*.6f;   // slow approach, low to the ground
+                    // Rush once close or once the prey has noticed.
+                    if (d<sense*.45f || target->alarm>0) { k.state=Hunt::chase; ++stats_.chases; }
+                    break;
+                }
+                case Hunt::chase: {
+                    if (!target) { k.state=Hunt::rest; k.rest=recover; break; }
+                    const float d=std::sqrt(dist2(target->x,target->z,m.x,m.z));
+                    m.heading=turn(m.heading,std::atan2(target->z-m.z,target->x-m.x),rate*2.f);
+                    k.stamina-=kDt/endurance;
+                    goal=sprint;
+                    if (d<1.2f) { ++stats_.catches; k.state=Hunt::feed; k.rest=recover*1.5f; k.target=-1; }
+                    else if (k.stamina<=0 || d>sense*2.f) { k.stamina=std::max(k.stamina,0.f); k.state=Hunt::rest; k.rest=recover; k.target=-1; }
+                    break;
+                }
+                case Hunt::feed: case Hunt::rest:
+                    k.rest-=kDt;
+                    k.stamina=std::min(1.f,k.stamina+kDt/recover);
+                    if (k.rest<=0) k.state=Hunt::patrol;
+                    break;
             }
-            m.speed+=std::clamp(goal-m.speed,-3.f*kDt,3.f*kDt);
+            k.rest=std::max(k.rest,0.f);
+            m.speed+=std::clamp(goal-m.speed,-4.f*kDt,4.f*kDt);
             stride(m,p,1.f,sea);
         });
+    }
+
+    // Grazers: graze or walk at their meadow, keep with the herd, keep personal distance, and flee
+    // a hunter in sight; the alarm spreads through the herd.
+    void moveHerd(const std::vector<Seen>& prey,const std::vector<std::array<float,2>>& hunters,float sea) {
+        const auto& b=behavior(bodyplan::Niche::grazer);
+        const float cruise=walkSpeed(), sprint=std::max(mps(b.sprintMmS),cruise*1.5f);
+        const float sense=metres(b.senseMm), group=metres(b.groupMm), spacing=metres(b.spacingMm);
+        const float endurance=std::max(float(b.enduranceMs)*.001f,.5f), recover=std::max(float(b.restMs)*.001f,1.f);
+        const float rate=float(b.turnMilliRadS)*.001f;
+        const I t=stats_.ticks;
         world_.each<Creature,Motion,Pose>([&](Entity,Creature& c,Motion& m,Pose& p) {
             // Every two seconds an individual decides whether to graze (stand) or walk.
             const auto h=hash(std::uint64_t(c.id),std::uint64_t(t/60));
@@ -449,32 +730,258 @@ private:
             float target=m.heading+(unit(hash(h,7))-.5f)*.8f*kDt;
             const auto [px,pz]=patch_[std::size_t(c.patch)];
             const float dx=px-m.x, dz=pz-m.z, dist=std::sqrt(dx*dx+dz*dz);
-            if (dist>14.f) {
-                // Steer back to the patch the ecosystem assigned this individual to.
-                const float want=std::atan2(dz,dx);
-                float delta=std::remainder(want-m.heading,6.2831853f);
-                target=m.heading+std::clamp(delta,-1.2f*kDt,1.2f*kDt);
+            const bool away=dist>14.f;
+            if (away) target=turn(m.heading,std::atan2(dz,dx),rate);   // back to the ecosystem's patch
+            // Herd: the centre of the neighbours in reach, and the nearest one.
+            float cx=0, cz=0, near=1e30f, nx=0, nz=0, alarm=0, alarmHeading=0;
+            I n=0;
+            for (const auto& q:prey) {
+                if (q.id==c.id) continue;
+                const float d=dist2(q.x,q.z,m.x,m.z);
+                if (d>group*group) continue;
+                cx+=q.x; cz+=q.z; ++n;
+                if (d<near) { near=d; nx=q.x; nz=q.z; }
+                if (q.alarm>alarm) { alarm=q.alarm; alarmHeading=q.heading; }
             }
-            // A hunter within 10 m makes the grazer bolt away from it.
-            bool flee=false;
+            if (!away && n) {
+                cx/=float(n); cz/=float(n);
+                if (dist2(cx,cz,m.x,m.z)>group*group*.25f) target=turn(m.heading,std::atan2(cz-m.z,cx-m.x),rate*.6f);
+            }
+            if (near<spacing*spacing) target=turn(m.heading,std::atan2(m.z-nz,m.x-nx),rate);
+            // Danger: a hunter in sight, or a neighbour already running.
+            float fleeFrom=-1, fx=0, fz=0;
             for (const auto& q:hunters) {
-                const float hx=m.x-q[0], hz=m.z-q[1];
-                if (hx*hx+hz*hz<100.f) {
-                    const float delta=std::remainder(std::atan2(hz,hx)-m.heading,6.2831853f);
-                    target=m.heading+std::clamp(delta,-3.f*kDt,3.f*kDt);
-                    flee=true;
-                }
+                const float d=dist2(q[0],q[1],m.x,m.z);
+                if (d<sense*sense && (fleeFrom<0 || d<fleeFrom)) { fleeFrom=d; fx=q[0]; fz=q[1]; }
             }
-            m.heading=std::remainder(target,6.2831853f);
-            const float legs=cruise*std::sqrt(c.legScale);
-            const float goal=flee ? legs*2.2f : walk ? legs*(.7f+.6f*unit(hash(h,9)))*(dist>14.f ? 1.4f : 1.f) : 0.f;
-            m.speed+=std::clamp(goal-m.speed,-(flee ? 5.f : 2.f)*kDt,(flee ? 5.f : 2.f)*kDt);
+            if (fleeFrom>=0) {
+                c.alarm=3.f;
+                target=turn(m.heading,std::atan2(m.z-fz,m.x-fx),rate*2.5f);
+            } else if (alarm>c.alarm+.5f) {
+                c.alarm=alarm-.5f;   // each hop of the alarm is half a second shorter, so it fades
+                target=turn(m.heading,alarmHeading,rate*2.f);
+            } else if (c.alarm>0) {
+                target=turn(m.heading,m.heading,rate);
+            }
+            const bool flee=c.alarm>0;
+            c.alarm=std::max(c.alarm-kDt,0.f);
+            m.heading=std::remainder(target,kTau);
+            const float legs=std::sqrt(c.legScale)*(.7f+.3f*c.growth);   // the young are slower
+            float goal=walk ? cruise*legs*(.7f+.6f*unit(hash(h,9)))*(away ? 1.4f : 1.f) : 0.f;
+            if (flee) {
+                goal=(c.stamina>0 ? sprint : cruise*1.5f)*legs;
+                if (c.stamina>0) c.stamina=std::max(c.stamina-kDt/endurance,0.f);
+            } else c.stamina=std::min(1.f,c.stamina+kDt/recover);
+            m.speed+=std::clamp(goal-m.speed,-(flee ? 6.f : 2.f)*kDt,(flee ? 6.f : 2.f)*kDt);
             stride(m,p,c.scale*c.growth,sea);
             if (c.growth<1.f) c.growth=std::min(1.f,c.growth+.02f*kDt);   // growth of the young
         });
     }
 
+    void moveCritters(const std::vector<Seen>& prey,const std::vector<std::array<float,2>>& hunters,float sea) {
+        // Walkers anything small must get out of the way of.
+        std::vector<std::array<float,2>> walkers=hunters;
+        for (const auto& q:prey) walkers.push_back({q.x,q.z});
+        // Flyers low over water (startle swimmers) and the flock centre.
+        std::vector<std::array<float,2>> low;
+        float fx=0, fz=0; I flock=0;
+        world_.each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
+            if (c.niche!=bodyplan::Niche::flyer) return;
+            if (c.mode==Mode::cruise || c.mode==Mode::takeoff) { fx+=m.x; fz+=m.z; ++flock; }
+            if (m.y-sea<metres(behavior(bodyplan::Niche::flyer).heightMm)*1.3f && c.mode!=Mode::perched) low.push_back({m.x,m.z});
+        });
+        if (flock) { fx/=float(flock); fz/=float(flock); }
+        // Schoolmates: position and heading of every swimmer.
+        std::vector<std::array<float,3>> school;
+        world_.each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
+            if (c.niche==bodyplan::Niche::swimmer) school.push_back({m.x,m.z,m.heading});
+        });
+        world_.each<Critter,Motion,Pose>([&](Entity,Critter& c,Motion& m,Pose& p) {
+            switch (c.niche) {
+                case bodyplan::Niche::flyer: fly(c,m,p,walkers,fx,fz,flock,sea); break;
+                case bodyplan::Niche::swimmer: swim(c,m,p,low,school,sea); break;
+                default: crawl(c,m,p,walkers,sea); break;
+            }
+        });
+    }
+
+    // Flyers: circle over the roost (soaring or flapping as the plan's flight allows), keep with the
+    // flock, land for a while and take off again when a walker comes close.
+    void fly(Critter& c,Motion& m,Pose& p,const std::vector<std::array<float,2>>& walkers,float fx,float fz,I flock,float sea) {
+        const auto& b=behavior(bodyplan::Niche::flyer);
+        const float cruise=std::max(mps(b.cruiseMmS),.5f), height=metres(b.heightMm), rate=float(b.turnMilliRadS)*.001f;
+        const float beat=float(b.beatMilliHz)*.001f, group=metres(b.groupMm);
+        const I t=stats_.ticks;
+        const auto h=hash(0x77696e67ULL+std::uint64_t(c.index),std::uint64_t(t/45));
+        const float floor=std::max(heightAt(m.x,m.z),sea);
+        float goalY=floor+height*(.8f+.4f*unit(hash(std::uint64_t(c.index),5)));
+        float goal=cruise;
+        bool flap=unit(h)*1000.f>=float(b.glidePermille);
+        c.timer-=kDt;
+        switch (c.mode) {
+            case Mode::cruise: {
+                // Wide circles: a steady bank, the circle drifting with each individual's sense of turn.
+                const float bank=(c.index%2 ? 1.f : -1.f)*rate*.35f;
+                float want=m.heading+bank;
+                if (dist2(c.homeX,c.homeZ,m.x,m.z)>35.f*35.f) want=std::atan2(c.homeZ-m.z,c.homeX-m.x);
+                else if (flock>1 && dist2(fx,fz,m.x,m.z)>group*group) want=std::atan2(fz-m.z,fx-m.x);
+                if (std::fabs(m.x)>kArena-8.f || std::fabs(m.z)>kArena-8.f) want=std::atan2(-m.z,-m.x);
+                m.heading=turn(m.heading,want,rate);
+                if (c.timer<=0) {
+                    // Pick a landing spot on dry ground near the roost.
+                    const auto s=hash(0x6c616e64ULL+std::uint64_t(c.index),std::uint64_t(t));
+                    c.landX=c.homeX+(unit(s)-.5f)*16.f; c.landZ=c.homeZ+(unit(hash(s,1))-.5f)*16.f;
+                    if (heightAt(c.landX,c.landZ)>sea+.2f) c.mode=Mode::land;
+                    else c.timer=3.f;
+                }
+                break;
+            }
+            case Mode::land: {
+                const float d=std::sqrt(dist2(c.landX,c.landZ,m.x,m.z));
+                m.heading=turn(m.heading,std::atan2(c.landZ-m.z,c.landX-m.x),rate*1.5f);
+                goal=std::max(cruise*std::min(d/12.f,1.f),cruise*.35f);
+                goalY=heightAt(m.x,m.z)+std::min(d*.5f,height);
+                flap=d<4.f || flap;
+                if (d<.8f) {
+                    c.mode=Mode::perched;
+                    c.timer=5.f+10.f*unit(hash(h,2));
+                    m.x=c.landX; m.z=c.landZ; m.y=heightAt(m.x,m.z); m.speed=0;
+                }
+                break;
+            }
+            case Mode::perched: {
+                goal=0; flap=false;
+                m.y=heightAt(m.x,m.z);
+                const float shy=std::max(metres(b.senseMm)*.25f,4.f);
+                bool flushed=false;
+                for (const auto& q:walkers) flushed|=dist2(q[0],q[1],m.x,m.z)<shy*shy;
+                if (flushed) ++stats_.flushes;
+                if (flushed || c.timer<=0) { c.mode=Mode::takeoff; c.timer=25.f+35.f*unit(hash(h,3)); }
+                break;
+            }
+            case Mode::takeoff:
+                flap=true;
+                if (m.y>=goalY-.5f) c.mode=Mode::cruise;
+                break;
+            default: c.mode=Mode::cruise; break;
+        }
+        m.speed+=std::clamp(goal-m.speed,-cruise*kDt,cruise*kDt);
+        if (c.mode!=Mode::perched) {
+            m.x=std::clamp(m.x+std::cos(m.heading)*m.speed*kDt,-kArena-10.f,kArena+10.f);
+            m.z=std::clamp(m.z+std::sin(m.heading)*m.speed*kDt,-kArena-10.f,kArena+10.f);
+            const float climb=cruise*(c.mode==Mode::takeoff ? .45f : .25f);
+            m.y+=std::clamp(goalY-m.y,-climb*kDt,climb*kDt);
+            m.y=std::max(m.y,heightAt(m.x,m.z));
+        }
+        // Wing: a flap cycle at the plan's beat frequency (faster on take-off), held level in a glide.
+        p.walking=flap;
+        if (flap) p.phase=std::fmod(p.phase+beat*(c.mode==Mode::takeoff ? 1.4f : 1.f)*kDt,1.f);
+        c.wing=c.mode==Mode::perched ? -1.f : flap ? .65f*std::sin(kTau*p.phase) : .08f;
+    }
+
+    // Swimmers: school (align, close up, keep distance) at the plan's depth, turn away from the
+    // shallows, scatter when a flyer passes low overhead.
+    void swim(Critter& c,Motion& m,Pose& p,const std::vector<std::array<float,2>>& low,
+              const std::vector<std::array<float,3>>& school,float sea) {
+        const auto& b=behavior(bodyplan::Niche::swimmer);
+        const float cruise=std::max(mps(b.cruiseMmS),.02f), sprint=std::max(mps(b.sprintMmS),cruise);
+        const float group=metres(b.groupMm), spacing=metres(b.spacingMm), sense=metres(b.senseMm);
+        const float rate=float(b.turnMilliRadS)*.001f, beat=float(b.beatMilliHz)*.001f;
+        const float endurance=std::max(float(b.enduranceMs)*.001f,.5f);
+        const I t=stats_.ticks;
+        const auto h=hash(0x66696eULL+std::uint64_t(c.index),std::uint64_t(t/30));
+        float want=m.heading+(unit(h)-.5f)*.6f;
+        float sx=0, sz=0, ax=0, az=0, near=1e30f, nx=0, nz=0; I n=0;
+        for (const auto& q:school) {
+            const float d=dist2(q[0],q[1],m.x,m.z);
+            if (d<1e-6f || d>group*group) continue;
+            sx+=q[0]; sz+=q[1]; ax+=std::cos(q[2]); az+=std::sin(q[2]); ++n;
+            if (d<near) { near=d; nx=q[0]; nz=q[1]; }
+        }
+        if (n) {
+            sx/=float(n); sz/=float(n);
+            // Mean heading of the school, pulled toward its centre.
+            const float tx=ax/float(n)+(sx-m.x)/std::max(group,.1f), tz=az/float(n)+(sz-m.z)/std::max(group,.1f);
+            want=std::atan2(tz,tx);
+        } else if (dist2(c.homeX,c.homeZ,m.x,m.z)>100.f) want=std::atan2(c.homeZ-m.z,c.homeX-m.x);
+        if (near<spacing*spacing) want=std::atan2(m.z-nz,m.x-nx);
+        // A flyer low overhead scatters the school.
+        if (c.mode!=Mode::flee) for (const auto& q:low) if (dist2(q[0],q[1],m.x,m.z)<sense*sense) {
+            c.mode=Mode::flee; c.timer=endurance; ++stats_.scatters;
+            c.landX=q[0]; c.landZ=q[1];
+            break;
+        }
+        float goal=cruise*(.8f+.4f*unit(hash(h,1)));
+        if (c.mode==Mode::flee) {
+            want=std::atan2(m.z-c.landZ,m.x-c.landX);
+            goal=sprint;
+            c.timer-=kDt;
+            if (c.timer<=0) c.mode=Mode::cruise;
+        }
+        // Look ahead: steer to the deeper side when the water gets shallow.
+        const float look=std::max(cruise*1.5f,.6f);
+        const auto depthAt=[&](float a) { return sea-floorAt(m.x+std::cos(a)*look,m.z+std::sin(a)*look); };
+        if (depthAt(want)<.6f) {
+            const float l=depthAt(m.heading+.9f), r=depthAt(m.heading-.9f);
+            want=l>r ? m.heading+.9f : m.heading-.9f;
+            if (std::max(l,r)<.6f) want=m.heading+kPi;
+        }
+        m.heading=turn(m.heading,want,rate*(c.mode==Mode::flee ? 3.f : 1.f));
+        m.speed+=std::clamp(goal-m.speed,-sprint*kDt,sprint*kDt);
+        const float nxp=m.x+std::cos(m.heading)*m.speed*kDt, nzp=m.z+std::sin(m.heading)*m.speed*kDt;
+        const float floor=floorAt(nxp,nzp);
+        if (sea-floor>=.3f && std::fabs(nxp)<=kSea && std::fabs(nzp)<=kSea) { m.x=nxp; m.z=nzp; }
+        else { m.heading=std::remainder(m.heading+kPi*.5f,kTau); m.speed*=.5f; }
+        const float goalY=std::clamp(sea-metres(b.heightMm),floorAt(m.x,m.z)+.15f,sea-.1f);
+        m.y+=std::clamp(goalY-m.y,-.3f*kDt,.3f*kDt);
+        m.y=std::clamp(m.y,floorAt(m.x,m.z)+.05f,sea-.05f);
+        p.walking=true;
+        p.phase=std::fmod(p.phase+beat*std::max(m.speed/cruise,.3f)*kDt,1.f);
+    }
+
+    // Crawlers: short runs and pauses around their spot under a tree; a hoof or paw nearby sends them
+    // scurrying away at their sprint.
+    void crawl(Critter& c,Motion& m,Pose& p,const std::vector<std::array<float,2>>& walkers,float sea) {
+        const auto& b=behavior(bodyplan::Niche::crawler);
+        const float cruise=std::max(mps(b.cruiseMmS),.001f), sprint=std::max(mps(b.sprintMmS),cruise);
+        const float sense=std::max(metres(b.senseMm),.3f), rate=float(b.turnMilliRadS)*.001f;
+        const float endurance=std::max(float(b.enduranceMs)*.001f,.3f), activity=float(b.activityPermille)/1000.f;
+        const I t=stats_.ticks;
+        const auto h=hash(0x6275ULL+std::uint64_t(c.index),std::uint64_t(t/15));
+        c.timer-=kDt;
+        float want=m.heading+(unit(h)-.5f)*1.6f, goal=0;
+        if (c.mode!=Mode::flee) for (const auto& q:walkers) if (dist2(q[0],q[1],m.x,m.z)<sense*sense) {
+            c.mode=Mode::flee; c.timer=endurance; c.landX=q[0]; c.landZ=q[1];
+            break;
+        }
+        switch (c.mode) {
+            case Mode::flee:
+                want=std::atan2(m.z-c.landZ,m.x-c.landX); goal=sprint;
+                if (c.timer<=0) { c.mode=Mode::pause; c.timer=1.f+2.f*unit(hash(h,2)); }
+                break;
+            case Mode::pause:
+                if (c.timer<=0) { c.mode=Mode::cruise; c.timer=(1.f+2.f*unit(hash(h,3)))*activity+.3f; }
+                break;
+            default:
+                if (dist2(c.homeX,c.homeZ,m.x,m.z)>16.f) want=std::atan2(c.homeZ-m.z,c.homeX-m.x);
+                goal=cruise;
+                // The cold keeps an ectotherm still for longer.
+                if (c.timer<=0) { c.mode=Mode::pause; c.timer=(.5f+1.5f*unit(hash(h,4)))/std::max(activity,.15f); }
+                break;
+        }
+        m.heading=turn(m.heading,want,rate);
+        m.speed=goal;   // small bodies start and stop at once
+        const float nx=std::clamp(m.x+std::cos(m.heading)*m.speed*kDt,-kArena,kArena);
+        const float nz=std::clamp(m.z+std::sin(m.heading)*m.speed*kDt,-kArena,kArena);
+        const float ny=heightAt(nx,nz);
+        if (ny<sea+.02f) m.heading=std::remainder(m.heading+kPi,kTau);
+        else { m.x=nx; m.z=nz; m.y=ny; }
+        p.walking=m.speed>0;
+        p.phase=std::fmod(p.phase+m.speed*kDt/std::max(p.stride*c.scale,1e-4f),1.f);
+    }
+
     Spec spec_;
+    std::array<behavior::Params,5> behave_;
     World world_;
     Entity ground_{}, population_{};
     std::array<std::pair<float,float>,2> patch_{};

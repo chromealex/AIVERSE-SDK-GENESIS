@@ -1,11 +1,16 @@
 // Demo scene model checks (examples/scene/Herd.h), headless, in both numeric modes:
 // the packaged plugin's `world` reply drives terrain, grove, herd and hunters; the herd
 // mirrors the ecosystem's living individuals; everything stays on the ground; a run repeats.
+// Every niche behaves from its planet plan (src/Behavior.h): grazers herd and flee, predators
+// stalk and chase, flyers stay in the air and land on dry ground, swimmers stay in water,
+// crawlers on land. With a path argument the planet's behaviour parameters are written there,
+// and CTest compares the files of the two numeric modes.
 #include "Herd.h"
 #include "engine/platform/Plugins.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <set>
 #include <stdexcept>
@@ -13,6 +18,8 @@
 
 using namespace aiverse;
 using namespace aiverse::genesis::scene;
+namespace bodyplan=aiverse::genesis::bodyplan;
+namespace behavior=aiverse::genesis::behavior;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
@@ -31,7 +38,12 @@ std::string request(const char* preset) {
         R"(","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";
 }
 
-struct Run { unsigned long long hash=1469598103934665603ULL; I alive=0, spawned=0, removed=0, hunters=0; double moved=0, tickUs=0; };
+struct Run {
+    unsigned long long hash=1469598103934665603ULL;
+    I alive=0, spawned=0, removed=0, hunters=0, flyers=0, swimmers=0, crawlers=0;
+    I chases=0, catches=0, flushes=0, scatters=0, flights=0, landings=0;
+    double moved=0, tickUs=0, fled=0;
+};
 
 void mix(Run& r,long long x) { for (int i=0;i<8;++i) { r.hash^=(x>>(8*i))&255; r.hash*=1099511628211ULL; } }
 
@@ -61,6 +73,27 @@ Run run(const Spec& spec,const std::string& seed) {
             CHECK(std::fabs(m.x)<=Herd::kArena && std::fabs(m.z)<=Herd::kArena);
             CHECK(m.y>=herd.seaLevel()-.4f);
             CHECK(c.scale>.5f && c.scale<1.5f && c.legScale>=.75f && c.legScale<=1.25f);
+            CHECK(c.stamina>=0.f && c.stamina<=1.f && c.alarm>=0.f && c.alarm<=3.f);
+            out.fled+=c.alarm>0;
+        });
+        // The other niches stay in their medium.
+        herd.world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
+            const float ground=herd.heightAt(m.x,m.z), sea=herd.seaLevel();
+            CHECK(std::isfinite(m.x) && std::isfinite(m.y) && std::isfinite(m.z));
+            switch (c.niche) {
+                case bodyplan::Niche::flyer:
+                    CHECK(m.y>=ground-1e-4f);
+                    if (c.mode==Mode::perched) { CHECK(std::fabs(m.y-ground)<1e-4f && ground>sea); ++out.landings; }
+                    if (c.mode==Mode::cruise) out.flights+=m.y>std::max(ground,sea)+1.f;
+                    break;
+                case bodyplan::Niche::swimmer:
+                    CHECK(m.y<sea && m.y>herd.floorAt(m.x,m.z) && sea-herd.floorAt(m.x,m.z)>=.3f);
+                    CHECK(std::fabs(m.x)<=Herd::kSea && std::fabs(m.z)<=Herd::kSea);
+                    break;
+                default:
+                    CHECK(std::fabs(m.y-ground)<1e-4f && ground>=sea);
+                    break;
+            }
         });
         CHECK(shown==living);
         CHECK(I(shown.size())<=s.config.capacity);
@@ -69,11 +102,20 @@ Run run(const Spec& spec,const std::string& seed) {
     herd.world().each<Creature,Motion>([&](Entity,Creature& c,Motion& m) {
         mix(out,c.id); mix(out,std::lround(m.x*1000)); mix(out,std::lround(m.z*1000));
     });
-    herd.world().each<Hunter,Motion>([&](Entity,Hunter&,Motion& m) {
+    herd.world().each<Hunter,Motion>([&](Entity,Hunter& k,Motion& m) {
         ++out.hunters;
         CHECK(std::fabs(m.y-herd.heightAt(m.x,m.z))<1e-4f);
+        CHECK(k.stamina>=0.f && k.stamina<=1.f);
         mix(out,std::lround(m.x*1000));
     });
+    herd.world().each<Critter,Motion>([&](Entity,Critter& c,Motion& m) {
+        out.flyers+=c.niche==bodyplan::Niche::flyer;
+        out.swimmers+=c.niche==bodyplan::Niche::swimmer;
+        out.crawlers+=c.niche==bodyplan::Niche::crawler;
+        mix(out,std::lround(m.x*1000)); mix(out,std::lround(m.y*1000)); mix(out,std::lround(m.z*1000));
+    });
+    const auto& st=herd.stats();
+    out.chases=st.chases; out.catches=st.catches; out.flushes=st.flushes; out.scatters=st.scatters;
     out.alive=herd.stats().alive;
     out.spawned=herd.stats().spawned;
     out.removed=herd.stats().removed;
@@ -82,7 +124,8 @@ Run run(const Spec& spec,const std::string& seed) {
 }
 } // namespace
 
-int main() try {
+int main(int argc,char** argv) try {
+    std::string parity;   // behaviour parameters of every plan, compared across numeric modes
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
     // Older replies without a brief still read: schema 26 shape (no traits, no predator).
     {
@@ -114,6 +157,30 @@ int main() try {
             CHECK(a.moved>20.0);                             // and walks (metres per individual)
         }
         CHECK((a.hunters>0)==(spec.predator && spec.grazerLiving));
+        // Behaviour of every niche comes from its plan: integers, identical in both modes.
+        Herd probe(spec,"scene-check");
+        for (auto n:bodyplan::niches) {
+            const auto& b=probe.behavior(n);
+            const auto& plan=spec.plan(n);
+            CHECK(b.niche==n && b.cruiseMmS>0 && b.sprintMmS>=b.cruiseMmS && b.activityPermille>0);
+            CHECK(b.present==(plan.viable && (n!=bodyplan::Niche::flyer || plan.wingPairs>0)));
+            // The planet's own mapping (plan legs, no deer anatomy) is integer-only, so it must match
+            // across modes. The scene runs themselves are not compared: the deer anatomy of the
+            // fauna recipe is not bit-identical across modes on every preset (redStar).
+            parity+=std::string(preset)+" "+behavior::json(behavior::derive(plan,spec.environment))+"\n";
+        }
+        if (spec.grazerLiving) {
+            const auto& fly=probe.behavior(bodyplan::Niche::flyer);
+            CHECK((a.flyers>0)==fly.present);
+            if (fly.present) CHECK(a.flights>0 && a.landings>0);   // they fly and come down
+            CHECK((a.crawlers>0)==probe.behavior(bodyplan::Niche::crawler).present);
+            CHECK((a.swimmers>0)==probe.behavior(bodyplan::Niche::swimmer).present);   // every map has a sea
+            if (spec.predator) CHECK(a.chases>0 && a.fled>0);      // hunts happen, the herd runs
+        }
+        std::printf("%-10s niches flyers=%lld (%s) swimmers=%lld crawlers=%lld chases=%lld catches=%lld flushes=%lld "
+                    "scatters=%lld\n",preset,(long long)a.flyers,behavior::name(probe.behavior(bodyplan::Niche::flyer).tactic),
+                    (long long)a.swimmers,(long long)a.crawlers,(long long)a.chases,(long long)a.catches,(long long)a.flushes,
+                    (long long)a.scatters);
         std::printf("%-10s status=%-11s capacity=%2lld alive=%2lld spawned=%3lld removed=%3lld hunters=%lld "
                     "walked=%.0fm walk=%.2fm/s tick=%.1fus\n",preset,spec.status.c_str(),(long long)herdCapacity(spec),
                     (long long)a.alive,(long long)a.spawned,(long long)a.removed,(long long)a.hunters,a.moved,
@@ -125,6 +192,38 @@ int main() try {
     auto light=readWorld(world(R"({"preset":"earth","gravityMilliG":600})"));
     CHECK(ecosystemConfig(heavy,"x").planet.gravity_mg==2000);
     CHECK(terrainSettings(heavy).reliefCm<terrainSettings(light).reliefCm);
+    // Planet numbers move behaviour, never a preset name: heavy gravity flies fast and flaps,
+    // light gravity soars; cold slows cold-blooded crawlers; less oxygen shortens the herd's sprint.
+    {
+        const auto at=[](const char* args,bodyplan::Niche n) { return behaviors(readWorld(world(args)))[std::size_t(n)]; };
+        const auto fly2=at(R"({"preset":"earth","gravityMilliG":2000})",bodyplan::Niche::flyer);
+        const auto fly06=at(R"({"preset":"earth","gravityMilliG":600})",bodyplan::Niche::flyer);
+        CHECK(fly2.glidePermille<fly06.glidePermille && fly2.beatMilliHz>fly06.beatMilliHz);
+        const auto warm=at(R"({"preset":"earth","temperatureC":28})",bodyplan::Niche::crawler);
+        const auto cold=at(R"({"preset":"earth","temperatureC":2})",bodyplan::Niche::crawler);
+        CHECK(cold.activityPermille<warm.activityPermille);
+        const auto dense=at(R"({"preset":"earth"})",bodyplan::Niche::grazer);
+        const auto thin=at(R"({"preset":"earth","oxygenPermille":150})",bodyplan::Niche::grazer);
+        CHECK(thin.enduranceMs<dense.enduranceMs);
+    }
+    // A hot world makes the predator cold-blooded: it waits at a meadow and lunges instead of
+    // running prey down with a pack. The scene keeps every invariant with that tactic too.
+    {
+        const auto hot=readWorld(world(R"({"preset":"earth","temperatureC":34,"creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})"));
+        const auto earth=readWorld(world(request("earth")));
+        CHECK(behaviors(earth)[std::size_t(bodyplan::Niche::predator)].tactic==behavior::Tactic::pursue);
+        CHECK(behaviors(hot)[std::size_t(bodyplan::Niche::predator)].tactic==behavior::Tactic::ambush);
+        if (hot.grazerLiving && hot.predator) {
+            const auto r=run(hot,"scene-check");
+            CHECK(r.hunters>0);
+            std::printf("hot (34 C) ambush: chases=%lld catches=%lld\n",(long long)r.chases,(long long)r.catches);
+        }
+    }
+    if (argc>1) {
+        std::ofstream out(argv[1],std::ios::binary);
+        out<<parity;
+        CHECK(bool(out));
+    }
     std::cout<<"scene ok\n";
     return 0;
 } catch (const std::exception& e) {
