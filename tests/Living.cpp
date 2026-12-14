@@ -329,6 +329,51 @@ double budget(const Spec& s,const std::vector<eco::Genome>& L,I density,I& anima
     collect=csum/300;
     return sum/300;
 }
+// Riding and packs: a grazer bred to the top of its size gene carries a light rider on Earth,
+// a wild-sized one refuses; loads past the limit are refused; the ridden animal moves with the player.
+void riding(const Spec& s,const std::vector<eco::Genome>& L) {
+    living::Config cfg;
+    cfg.gravityMg=s.gravityMilliG;
+    World w(cfg,noPredators(wildSpecies(s,L)),wildGround(s),19);
+    auto p=landing(w);
+    p.massKg=60;
+    w.setPlayer(p);
+    steps(w,30);
+    auto small=husbandry::founder(0,L[0],2001,true);
+    auto big=husbandry::founder(0,L[0],2002,true);
+    big.genes[eco::size]=255;
+    auto count=[&](living::EventKind k) { int n=0; for (auto& e:w.takeEvents()) n+=e.kind==k; return n; };
+    w.adopt(small,p.x+1,p.z);
+    w.command({living::CommandKind::ride});
+    w.step();
+    CHECK(count(living::EventKind::refused)==1 && w.riding()==0);
+    w.adopt(big,p.x+.5f,p.z);
+    w.command({living::CommandKind::ride});
+    w.step();
+    CHECK(count(living::EventKind::mounted)==1 && w.riding()==big.id);
+    mount::Capacity c{};
+    CHECK(w.capacity(big.id,c) && c.rideable && c.gallopMmS>0);
+    const float top=w.rideSpeed();
+    // Ride 40 m at the mount's top speed: it stays under the player.
+    for (int t=0;t<30*60 && std::hypot(w.player().x-p.x,w.player().z-p.z)<40;++t) walk(w,p.x+50,p.z,top);
+    living::Instance m{};
+    bool found=false;
+    for (auto& a:w.companions()) if (a.id==big.id) { m.x=a.x; m.z=a.z; found=true; }
+    CHECK(found && std::hypot(m.x-w.player().x,m.z-w.player().z)<.01f);
+    // 60 kg rider plus 60 kg pack is past its short-term limit; 20 kg is not.
+    living::Command pack{living::CommandKind::pack};
+    pack.reachM=1; pack.massKg=60;
+    w.command(pack); w.step();
+    CHECK(count(living::EventKind::refused)==1 && w.packKg(big.id)==0);
+    pack.massKg=20;
+    w.command(pack); w.step();
+    CHECK(count(living::EventKind::packed)==1 && w.packKg(big.id)==20);
+    CHECK(w.rideSpeed()<top);
+    std::printf("  riding: bred grazer %.0f kg carries %.0f kg, top %.1f m/s with the rider, %.1f m/s with a 20 kg pack too\n",
+                c.massMg*1e-6,c.comfortMg*1e-6,top,w.rideSpeed());
+    w.command({living::CommandKind::dismount}); w.step();
+    CHECK(count(living::EventKind::dismounted)==1 && w.riding()==0);
+}
 } // namespace
 
 int main(int argc,char** argv) {
@@ -357,6 +402,7 @@ int main(int argc,char** argv) {
         taming(earth,L);
         hunting(earth,L);
         breeding(earth,L);
+        riding(earth,L);
         predators(earth,L);
         lod(earth,L);
         I n=0; double c=0;
