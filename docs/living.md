@@ -148,7 +148,7 @@ GENESIS_WILD_DENSITY=3000 GENESIS_WILD_SCRIPT=overview GENESIS_SCENE_RECORD=out 
 ```
 
 Переменные: `GENESIS_WILD_DENSITY` (промилле игровой плотности, 1000), `GENESIS_WILD_STATS=N`
-(статистика кадра каждые N кадров), `GENESIS_WILD_INSTANCING=0` (выключить инстансинг движка для
+(статистика кадра каждые N кадров), `GENESIS_QUALITY=mobile|low|medium|high|ultra` (уровень вместо автовыбора, [quality.md](quality.md)), `GENESIS_WILD_GOVERNOR=0` (без подстройки под кадр), `GENESIS_WILD_INSTANCING=0` (выключить инстансинг движка для
 сравнения), `GENESIS_SCENE_DISTANCE` (дистанция камеры), `GENESIS_WILD_SPECTATOR=1` (начать
 наблюдателем: сценарий `approach` останавливается в 12 м от стада), `GENESIS_SCENE_BAKE=0` (только
 примитивы), `GENESIS_SCENE_CACHE` и `GENESIS_SCENE_BAKER` как у `genesis_scene`.
@@ -199,6 +199,12 @@ GENESIS (симуляция, отбор и отправка моделей) за
 деревья среднего уровня (55–170 м). Вызовов отрисовки 567 на ×1 и 624 на ×3, без инстансинга
 4 745. Кадр llvmpipe вырос с 0,3 до 0,8–0,9 с, но это программная растеризация; FPS на
 видеокарте меряет отдельная задача.
+
+## Профили качества
+
+Сколько мира симулировать и рисовать на данной машине, решает `src/Quality.h`
+([quality.md](quality.md)): `Config::maxAgents` ограничивает агентов (ближние стада первыми),
+`View::maxDrawn` — отрисовку (остаются самые крупные на экране).
 
 ## Ограничения
 

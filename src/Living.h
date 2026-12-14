@@ -210,6 +210,7 @@ struct Config {
     float coolM=140;          // and fall back to formation beyond this
     float worldM=0;           // half-size of the world square (0: unbounded)
     int promotePerTick=4;     // herds turned into agents per tick (streaming budget)
+    int maxAgents=1<<30;      // hot agents at most (quality profiles, src/Quality.h); nearest herds first
     int loadPerTick=6;        // regions generated per tick
     float regrowS=600;        // a killed or lost member is back after this
     I gravityMg=1000;         // surface gravity of the world (mounts and loads)
@@ -272,6 +273,7 @@ struct View {
     float heightPx=720;
     const float* viewProj=nullptr;
     std::array<float,4> lodPx{140,40,10,2};   // projected height for LOD 0,1,2,3; below the last: not drawn
+    int maxDrawn=0;                            // > 0: keep only the animals largest on screen
 };
 
 struct Stats {
@@ -344,6 +346,7 @@ public:
     void collect(const View& v,std::vector<Instance>& out) {
         const auto t0=clock();
         out.clear();
+        px_.clear();
         stats_.lod={};
         const float focal=v.heightPx*.5f/std::tan(v.fovY*.5f);
         auto push=[&](Instance in,float h) {
@@ -355,8 +358,8 @@ public:
             for (int k=0;k<4;++k) if (px>=v.lodPx[k]) { lod=k; break; }
             if (lod>3) return;
             in.lod=std::uint8_t(lod);
-            ++stats_.lod[lod];
             out.push_back(in);
+            px_.push_back(px);
         };
         for (auto& h:herds_) {
             if (!h.loaded) continue;
@@ -385,6 +388,18 @@ public:
             }
         }
         for (int a:companions_) push(instance(agents_[a]),float(sp_[agents_[a].species].heightMm)*.001f*agents_[a].scale);
+        if (v.maxDrawn>0 && int(out.size())>v.maxDrawn) {
+            // Over the budget: the animals largest on screen stay, in their collected order.
+            std::vector<float> cut(px_);
+            std::nth_element(cut.begin(),cut.begin()+(v.maxDrawn-1),cut.end(),std::greater<float>());
+            const float edge=cut[std::size_t(v.maxDrawn-1)];
+            int keepAtEdge=v.maxDrawn-int(std::count_if(px_.begin(),px_.end(),[&](float p) { return p>edge; }));
+            std::size_t w=0;
+            for (std::size_t i=0;i<out.size();++i)
+                if (px_[i]>edge || (px_[i]==edge && keepAtEdge-->0)) out[w++]=out[i];
+            out.resize(w);
+        }
+        for (const auto& in:out) ++stats_.lod[in.lod];
         stats_.drawn=I(out.size());
         stats_.collectUs=(clock()-t0)*1e6;
     }
@@ -827,7 +842,14 @@ private:
             else if (tick_%30==0) regrow(i);
         }
         std::sort(up.begin(),up.end());
-        for (auto& [d,i]:up) { if (budget--<=0) break; promote(i); }
+        I agents=I(companions_.size());
+        for (const auto& h:herds_) if (h.loaded && h.tier==Tier::hot) for (int a:h.agents) agents+=a>=0;
+        for (auto& [d,i]:up) {
+            if (budget--<=0) break;
+            if (agents+herds_[i].size>I(cfg_.maxAgents)) break;   // the agent cap: farther herds stay formations
+            promote(i);
+            agents+=herds_[i].size;
+        }
     }
 
     void centroid(const Herd& h,float& x,float& z) const {
@@ -1538,6 +1560,7 @@ private:
     std::vector<Agent> agents_;
     std::vector<int> freeAgents_;
     std::vector<int> companions_;
+    std::vector<float> px_;   // collect(): projected height per collected instance
     husbandry::Stock stock_;
     int riding_=-1;
     std::vector<husbandry::Harvest> harvest_;

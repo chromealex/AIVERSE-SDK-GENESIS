@@ -3,9 +3,11 @@
 // ledger, warm/hot tiers, the player's effect on animals (flight, habituation and taming, hunting),
 // predators that prey and bite, render LOD by projected size, and the time budget.
 #include "Wild.h"
+#include "Quality.h"
 #include "engine/platform/Plugins.h"
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -327,8 +329,120 @@ double budget(const Spec& s,const std::vector<eco::Genome>& L,I density,I& anima
     }
     animals=w.stats().animals;
     collect=csum/300;
+    if (std::getenv("GENESIS_LIVING_BENCH")) std::printf("    herds %lld hot %lld agents %lld drawn %lld\n",(long long)w.stats().herds,(long long)w.stats().hotHerds,(long long)w.stats().agents,(long long)w.stats().drawn);
     return sum/300;
 }
+// Quality profiles (src/Quality.h): tiers order the work, pick() reads the device, the agent cap and
+// the draw cap hold, the governor steps the look down and up, and the simulation ignores the look.
+std::string qualityTable() {
+    std::string out="# quality\n";
+    char line[400];
+    for (int t=0;t<5;++t) {
+        const auto p=quality::profile(quality::Tier(t));
+        std::snprintf(line,sizeof line,"%s load=%d hot=%d agents=%d density=%lld lod=%d/%d/%d/%d drawn=%d skinned=%d terrain=%d trees=%d shadows=%d post=%d\n",
+            quality::name(p.tier),int(p.sim.loadM),int(p.sim.hotM),p.sim.maxAgents,(long long)p.sim.densityPermille,
+            int(p.look.lodPx[0]),int(p.look.lodPx[1]),int(p.look.lodPx[2]),int(p.look.lodPx[3]*10),p.look.maxDrawn,p.look.maxSkinned,
+            int(p.look.terrainM),int(p.look.treeM),p.look.shadows,int(p.look.post));
+        out+=line;
+    }
+    return out;
+}
+
+void qualities(const Spec& s,const std::vector<eco::Genome>& L) {
+    using quality::Tier;
+    // Tiers are ordered: each one simulates and draws no more than the next.
+    for (int t=0;t<4;++t) {
+        const auto a=quality::profile(Tier(t)), b=quality::profile(Tier(t+1));
+        CHECK(a.sim.loadM<b.sim.loadM && a.sim.hotM<b.sim.hotM && a.sim.maxAgents<b.sim.maxAgents && a.sim.densityPermille<b.sim.densityPermille);
+        CHECK(a.look.lodPx[0]>b.look.lodPx[0] && a.look.maxDrawn<b.look.maxDrawn && a.look.terrainM<b.look.terrainM && a.look.shadows<=b.look.shadows);
+    }
+    // Device -> tier.
+    quality::Device d;
+    CHECK(quality::pick(d)==Tier::high);
+    d.gpu="Mali-G52"; d.weakGpu=true; d.mobileGpu=true; CHECK(quality::pick(d)==Tier::mobile);
+    d={}; d.gpu="Adreno (TM) 740"; d.mobileGpu=true; d.cores=8; d.memoryMb=12000; CHECK(quality::pick(d)==Tier::medium);
+    d.memoryMb=4000; CHECK(quality::pick(d)==Tier::low);
+    d={}; d.gpu="llvmpipe (LLVM 17.0.6, 256 bits)"; d.cores=16; CHECK(quality::pick(d)==Tier::low);
+    d={}; d.gpu="Intel(R) UHD Graphics 620"; d.cores=8; d.memoryMb=16000; CHECK(quality::pick(d)==Tier::medium);
+    d={}; d.gpu="Apple M2"; d.cores=8; d.memoryMb=16000; CHECK(quality::pick(d)==Tier::high);
+    d={}; d.gpu="Apple M3 Max"; d.cores=16; d.memoryMb=64000; CHECK(quality::pick(d)==Tier::ultra);
+    d={}; d.gpu="NVIDIA GeForce RTX 4080"; d.cores=4; d.memoryMb=32000; CHECK(quality::pick(d)==Tier::medium);
+    // Every tier runs the Earth world within its caps; lower tiers carry fewer animals and agents.
+    I prevAnimals=0;
+    for (int t=0;t<5;++t) {
+        const auto p=quality::profile(Tier(t));
+        World w(quality::config(p.sim),wildSpecies(s,L,p.sim.densityPermille),wildGround(s),5);
+        w.setPlayer(landing(w));
+        steps(w,240);
+        double tick=0;
+        for (int i=0;i<60;++i) { w.step(); tick+=w.stats().tickUs; }
+        living::View v; v.x=w.player().x; v.y=w.player().y+2; v.z=w.player().z;
+        quality::apply(p.look,v);
+        std::vector<living::Instance> out;
+        w.collect(v,out);
+        const auto& st=w.stats();
+        std::printf("  quality %-6s %6lld animals, %4lld agents (cap %d), drawn %5lld (cap %d), tick %.0f us, collect %.0f us\n",quality::name(p.tier),
+            (long long)st.animals,(long long)st.agents,p.sim.maxAgents,(long long)st.drawn,p.look.maxDrawn,tick/60,st.collectUs);
+        CHECK(st.agents<=p.sim.maxAgents && st.drawn<=p.look.maxDrawn);
+        CHECK(st.animals>prevAnimals);
+        prevAnimals=st.animals;
+    }
+    // A tight agent cap: the nearest herds still become agents, the rest stay formations.
+    {
+        living::Config c; c.maxAgents=60;
+        World w(c,wildSpecies(s,L,3000),wildGround(s),5);
+        w.setPlayer(landing(w));
+        steps(w,240);
+        CHECK(w.stats().agents<=60 && w.stats().agents>0 && w.stats().hotHerds>0);
+    }
+    // The draw cap keeps the animals largest on screen: nearer ones survive a tight cap.
+    {
+        World w(living::Config{},wildSpecies(s,L,3000),wildGround(s),5);
+        w.setPlayer(landing(w));
+        steps(w,240);
+        living::View v; v.x=w.player().x; v.y=w.player().y+2; v.z=w.player().z;
+        std::vector<living::Instance> all, few;
+        w.collect(v,all);
+        v.maxDrawn=200;
+        w.collect(v,few);
+        CHECK(int(few.size())==200 && all.size()>few.size());
+        // Projected size ~ height / distance: every kept animal is at least as large as every dropped one.
+        auto size=[&](const living::Instance& i) {
+            const float dx=i.x-v.x, dy=i.y-v.y, dz=i.z-v.z;
+            return float(w.species()[i.species].heightMm)*.001f*i.scale/(std::sqrt(dx*dx+dy*dy+dz*dz)+1e-3f);
+        };
+        std::set<std::uint64_t> kept; float minKept=1e9f;
+        for (const auto& i:few) { kept.insert(i.id); minKept=std::min(minKept,size(i)); }
+        float maxDropped=0;
+        for (const auto& i:all) if (!kept.count(i.id)) maxDropped=std::max(maxDropped,size(i));
+        CHECK(maxDropped<=minKept*1.001f);
+        I lodSum=0; for (auto n:w.stats().lod) lodSum+=n;
+        CHECK(lodSum==200);
+    }
+    // The governor: sustained slow frames step the look down, fast frames bring it back; Sim untouched.
+    quality::Governor g(quality::profile(Tier::high).look);
+    for (int i=0;i<200;++i) g.frame(30);
+    CHECK(g.level()>=2);
+    const int slowLevel=g.level();
+    const auto low=g.look();
+    CHECK(low.lodPx[0]>140 && low.maxDrawn<20000 && low.treeM<320 && low.shadows==2);
+    for (int i=0;i<2000;++i) g.frame(5);
+    CHECK(g.level()==0 && g.look().maxDrawn==20000);
+    // Same seed and inputs, different look: the simulation does not change.
+    {
+        World a(living::Config{},wildSpecies(s,L),wildGround(s),9), b(living::Config{},wildSpecies(s,L),wildGround(s),9);
+        a.setPlayer(landing(a)); b.setPlayer(landing(b));
+        std::vector<living::Instance> scratch;
+        for (int i=0;i<300;++i) {
+            a.step(); b.step();
+            living::View v; v.x=a.player().x; v.z=a.player().z; v.maxDrawn=i%2 ? 50 : 0; v.lodPx={300,100,30,8};
+            b.collect(v,scratch);
+        }
+        CHECK(hashOf(a)==hashOf(b));
+    }
+    std::printf("  quality: governor level after slow frames %d, look lod0 %.0f px, drawn cap %d\n",slowLevel,low.lodPx[0],low.maxDrawn);
+}
+
 // Riding and packs: a grazer bred to the top of its size gene carries a light rider on Earth,
 // a wild-sized one refuses; loads past the limit are refused; the ridden animal moves with the player.
 void riding(const Spec& s,const std::vector<eco::Genome>& L) {
@@ -383,6 +497,7 @@ int main(int argc,char** argv) {
             const auto s=spec(preset);
             table+=std::string("# ")+preset+"\n"+living::describe(wildSpecies(s,{}));
         }
+        table+=qualityTable();
         std::cout<<table;
         if (argc>1) std::ofstream(argv[1])<<table;
         const auto earth=spec("earth");
@@ -405,6 +520,7 @@ int main(int argc,char** argv) {
         riding(earth,L);
         predators(earth,L);
         lod(earth,L);
+        qualities(earth,L);
         I n=0; double c=0;
         const double base=budget(earth,L,1000,n,c);
         std::printf("  budget: %lld animals, tick %.0f us, collect %.0f us\n",(long long)n,base,c);
@@ -412,6 +528,10 @@ int main(int argc,char** argv) {
         const double dense=budget(earth,L,5000,n,c);
         std::printf("  budget x5 density: %lld animals, tick %.0f us, collect %.0f us\n",(long long)n,dense,c);
         CHECK(n>5000);
+        if (std::getenv("GENESIS_LIVING_BENCH")) for (I k:{20000,50000}) {
+            const double t=budget(earth,L,k,n,c);
+            std::printf("  bench x%lld density: %lld animals, tick %.0f us, collect %.0f us\n",(long long)(k/1000),(long long)n,t,c);
+        }
         std::cout<<"living ok\n";
         return 0;
     } catch (const std::exception& e) {
