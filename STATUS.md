@@ -10,6 +10,14 @@
 под эти условия, плагин возвращает рецепты существ и растений. Меши, скелеты и
 текстуры пока строятся офлайн в Python (`examples/bake.py`, `fauna*.py`, `grow.py`).
 
+## Версия и API
+
+SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого метода, её стабильность
+и закрепление `"schema"` в запросе описаны в [docs/api.md](docs/api.md); метод `api`
+возвращает эту таблицу, тест `api_0/1` сверяет её с ответами. Руководство разработчика —
+[docs/guide.md](docs/guide.md), пример игры — [examples/game](examples/game/README.md).
+**Меняя ответ метода, поднимите схему в методе, в `src/Api.h`, в docs/api.md и CHANGELOG.md.**
+
 ## Что работает
 
 | Метод | Ответ |
@@ -47,9 +55,9 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: 31/31 (плюс `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: 35/35 (плюс `morph_parity`, `morph_export`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `plantplan`, `plantplan_forms`, `scene`, `scene_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
-облаке сборка занимает около 5 минут на 4 ядрах.
+облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
 ## Известные проблемы
 
@@ -71,7 +79,7 @@ CTest по умолчанию: 31/31 (плюс `morph_parity`, `morph_export`) �
   Studio-плагин загружен настоящим `aiversemcp` (Linux, Dev mode): `tools/list` и
   `tools/call` работают; не проверены dylib в живой Studio на macOS и ход модели агента.
   Оценка времени `budgetMs` откалибрована на одной облачной машине.
-- Лицензия кода SDK не выбрана. 30 исходных моделей — CC0.
+- Код SDK под лицензией Apache-2.0 (`LICENSE`, `NOTICE`), 30 исходных моделей — CC0.
 
 ## Научный трек
 

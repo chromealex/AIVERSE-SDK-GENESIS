@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to the GENESIS SDK. Versions follow [semantic versioning](https://semver.org);
+reply schemas and stability levels are defined in [docs/api.md](docs/api.md).
+
+## 0.1.0 · 2026-12-14
+
+First versioned release of the SDK.
+
+### Added
+- `api` method (schema 1): SDK version, licence, engine pin and every method with its schema,
+  oldest compatible schema and stability.
+- Schema pins: any request may carry `"schema"`; a pin outside the method's compatible range fails
+  with a message naming both versions.
+- Licence: Apache-2.0 (`LICENSE`, `NOTICE`); the packaged plugin adds both to the app's notices.
+- Developer guide ([docs/guide.md](docs/guide.md)) and API contract ([docs/api.md](docs/api.md)).
+- Example game *Field Guide* ([examples/game](examples/game/README.md)) with CTest `game_0`, `game_1`.
+- GitHub Actions CI: build and the default CTest suite in both numeric modes.
+
+### Schemas at this release
+Stable: `world` 29, `bodyplan` 1, `plantplan` 1, `ecosystem` `genesis.ecosystem/2`, `gait` 1.
+Experimental: `morphospace` `morphospace/1`. Legacy: `simulate` 1, `generate` 1, `anatomy` 2,
+`grow` 3, `biosphere` 4, `fauna` 5, `origins` 6, `physiology` 7.
