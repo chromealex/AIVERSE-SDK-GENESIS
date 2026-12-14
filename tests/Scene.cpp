@@ -179,7 +179,8 @@ void breedChecks(const Spec& spec,const char* preset,std::string& parity) {
     for (std::size_t i=0;i<list.size();++i) {
         const auto& b=list[i];
         CHECK(b.key==again[i].key && b.key.size()==16);
-        CHECK(b.key==bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk));
+        CHECK(b.key==bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft));
+        CHECK(b.loft==(b.niche==bodyplan::Niche::flyer));
         CHECK(keys.insert(b.key).second);   // no two breeds share a body
         CHECK(b.walk==(b.niche!=bodyplan::Niche::swimmer));
         CHECK(b.vector.rfind("{\"version\":\"morphospace/1\"",0)==0);   // bodyplan_forms checks these plans

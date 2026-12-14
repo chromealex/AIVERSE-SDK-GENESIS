@@ -151,6 +151,7 @@ private:
             std::vector<std::string> args{baker_,vec.string(),out.string(),"--seed",std::to_string(b.seed),"--gravity",gravity,
                                           "--start",std::to_string(start)};
             if (!b.walk) args.push_back("--no-walk");
+            if (b.loft) args.push_back("--loft");
             const int rc=run(args,log);
             if (rc==0 && std::filesystem::exists(out)) {
                 std::lock_guard<std::mutex> l(m_);
