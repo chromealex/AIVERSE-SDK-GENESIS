@@ -1,0 +1,5 @@
+support,mode,visited,samples,leaves,sizes,vertices,triangles,status
+uniform,build,2313,2583,1000,16384,272,540,closed
+uniform,build_balanced,2313,2583,1000,16384,272,540,closed
+local,build,5897,6377,3816,4096 8192 16384,,,collapsed or folded dual triangle
+local,build_balanced,6409,6925,4200,4096 8192 16384,756,1508,closed
