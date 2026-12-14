@@ -5,6 +5,7 @@
 // Clip choice: standing -> Idle (Crouch when crouched), moving -> Walk, faster than 1.6x the walk
 // speed -> Run; a crouched move plays Walk at its own slower pace. The phase advances by distance
 // over stride, so the feet keep their footfalls at any speed.
+// The face blinks every 4 s and can hold an expression (expression()).
 // Limitations: no blending between clips (a switch is a cut; the baked WalkToRun / RunToWalk
 // transitions are in the GLB for engines that want them), no turning lean, the feet do not follow
 // the terrain slope, and a mounted player just stands in Idle on the mount's back.
@@ -24,7 +25,7 @@ public:
     bool load(gfx::Device& dev,const std::filesystem::path& dir,const morph::HumanoidLook& look={}) {
         // Bump the number when the figure, the loft mesher or the clips change: old files are not reused.
         char name[96];
-        std::snprintf(name,sizeof name,"player-2-%.3f-%.3f.glb",look.height,look.build);
+        std::snprintf(name,sizeof name,"player-3-%.3f-%.3f.glb",look.height,look.build);
         const auto glb=dir/name;
         try {
             if (!std::filesystem::exists(glb) || !std::filesystem::exists(glb.string()+".json")) {
@@ -42,9 +43,16 @@ public:
         if (!body_) return false;
         const auto& m=*body_->model;
         run_=m.findClip("Run"); crouch_=m.findClip("Crouch");
+        blink_=m.findClip("Blink");
         return true;
     }
     void release(gfx::Device& dev) { releaseBody(dev,body_); }
+
+    // A facial expression layered over the body clip: "Smile", "Frown", "Surprise", "Talk", or "" for
+    // none (the eyes still blink). Face clips move only the eyes, brows and lips (MorphHumanoid.h).
+    void expression(const char* name) {
+        face_=body_ && name && *name ? body_->model->findClip(name) : -1;
+    }
     bool ready() const { return body_!=nullptr; }
 
     // Advance by one frame of movement at `speed` m/s.
@@ -63,6 +71,7 @@ public:
         }
         if (clip!=clip_) { clip_=clip; phase_=0; }
         phase_=std::fmod(phase_+dt*rate,1.f);
+        faceTime_+=dt;
     }
 
     // Draw at the ground point (x, y, z), facing `facing` (radians, scene convention: 0 = +X).
@@ -76,6 +85,12 @@ public:
             const auto& c=m.clips[std::size_t(clip_)];
             sampleClip(c,phase_*c.duration,pose);
         }
+        // Face layer: blinking always, an expression on top (it owns the eyes while it plays).
+        for (int f:{blink_,face_})
+            if (f>=0) {
+                const auto& c=m.clips[std::size_t(f)];
+                sampleClip(c,std::fmod(faceTime_,std::max(c.duration,.01f)),pose);
+            }
         render::worldMatrices(m,pose,scratch_);
         render::ModelDraw d;
         d.model=&m;
@@ -89,8 +104,8 @@ public:
 
 private:
     std::unique_ptr<BakedBody> body_;
-    int run_=-1, crouch_=-1, clip_=-1;
-    float phase_=0;
+    int run_=-1, crouch_=-1, clip_=-1, blink_=-1, face_=-1;
+    float phase_=0, faceTime_=0;
     std::vector<render::mat4> scratch_;
 };
 

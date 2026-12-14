@@ -49,6 +49,7 @@ struct Options {
     bool gaits=false;         // also the gait ladder (Run, Trot...) and its transitions
     std::vector<gait::Pose> poses;   // also one held-posture clip per pose (gait::Options::poses)
     bool armSwing=false;      // humanoid plans: swing the arms in the walking clips (MorphHumanoid.h)
+    bool face=false;          // humanoid plans: curled fingers in every clip, face clips Blink/Talk/Smile/Frown/Surprise
     bool motion=false;        // also Swim / Slither / Flap / Glide / Snap / Sway (MorphMotion.h)
     bool skinned=true;        // false: static mesh, no skeleton or clips
     std::string name;         // non-empty: named nodes, bones, materials; origin on the ground
@@ -57,6 +58,7 @@ struct Options {
     // Everything the live scene picks from by behaviour (src/Animate.h): the gait ladder and its
     // transitions, Jump/Climb/Dig/Paddle, the manoeuvres of swimmers and flyers, Fear/Threat/Curious.
     bool live=false;
+    double maxCrouch=.08;                // gait::Options::maxCrouch (the player walks upright)
     std::optional<mo::CoatLook> coat;   // the `coat` reply: painted pattern and cover tiles
 };
 
@@ -245,6 +247,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
             g.gravity=std::clamp(o.gravity,.1,5.);
             g.gaits=o.gaits;
             g.poses=o.poses;
+            g.maxCrouch=o.maxCrouch;
             if (o.live) {
                 g.gaits=true;
                 g.actions=true;
@@ -272,6 +275,10 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
             clips.push_back(std::move(c));
         }
     if (o.armSwing) mo::armSwing(plan,skin,clips);
+    if (o.face) {
+        mo::curlFingers(plan,skin,clips);
+        for (auto& c:mo::faceClips(plan,skin)) clips.push_back(std::move(c));
+    }
     mo::tuckLegs(plan,skin,clips,walking);   // flyers fold their walking legs in flight clips
     double ground=INFINITY;
     for (const auto& p:surface.positions) ground=std::min(ground,p[1]);
@@ -334,7 +341,7 @@ inline Result bake(const std::string& vector,const Options& o) {
 // The player figure (MorphHumanoid.h): lofted, Walk / Run / Idle with the transitions, arm swing, a
 // held Crouch. Milliseconds: the scenes build it in process at start.
 inline Result bakeHumanoid(const mo::HumanoidLook& look,Options o={}) {
-    o.loft=true; o.walk=true; o.gaits=true; o.armSwing=true;
+    o.loft=true; o.walk=true; o.gaits=true; o.armSwing=true; o.face=true; o.maxCrouch=.03;
     gait::Pose crouch;
     crouch.name="Crouch"; crouch.drop=.26; crouch.pitch=0; crouch.period=3;
     o.poses={crouch};
