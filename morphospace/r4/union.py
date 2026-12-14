@@ -102,7 +102,7 @@ class _Union:
         return value, owner, index, margin
 
 
-def require_contact(self, owners):
+    def require_contact(self, owners):
         """Require a C12 interior witness, never sufficient for an exterior seam."""
         from . import contacts
         classify = contacts.prepare([row[4] for row in self._rows], self._distance)
