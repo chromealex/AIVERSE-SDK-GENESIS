@@ -102,8 +102,9 @@ TerraWeave движка по планам растений (`examples/scene/Terr
 15 тиков с номером первого расходящегося тика, поздний вход по снимку состояния (`World::snapshot`,
 `Lockstep::join`, 153 КБ на Земле) или по логу входов; `Rollback` с предсказанием входа и
 пересчётом при опоздавшем входе (задержка 1 тик вместо 3). Демо двух процессов через TCP:
-`examples/netplay` (`netplay host`, `netplay join PORT`, CTest `netplay`); два игрока в окне
-`genesis_wild` (`GENESIS_WILD_NET=host:PORT` и `join:PORT`). В живом мире свой игрок и свои спутники на
+`examples/netplay` (`netplay host`, `netplay join PORT`, CTest `netplay`); до 8 игроков в окне
+`genesis_wild` (`GENESIS_WILD_NET=host:PORT:N` и `join:PORT`, хост-ретранслятор, повторный вход по
+снимку, откат, общие погода, пожары и деревни; CTest `wildnet`). В живом мире свой игрок и свои спутники на
 каждого пира. Транспорт — за игрой.
 
 **Небо и свет планеты** `src/Sky.h` ([docs/sky.md](docs/sky.md)): цвет звезды из спектра, рассеяние
@@ -136,7 +137,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `history`, `history_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 

@@ -340,6 +340,18 @@ public:
         return out;
     }
 
+    // Snapshot fields (src/Snapshot.h): the villages and the clocks; mind, environment, config and
+    // seed come from the constructor.
+    template<class A> void io(A& a) {
+        a(productivity_); a(land_); a(burns_); a(settles_); a(totem_); a(festivalMonth_); a(lastFestivalMonth_); a(stepAt_); a(lastAttack_);
+        a.list(villages_,[](A& a,Village& v) {
+            a(v.id); a(v.parent); a(v.xMm); a(v.zMm); a(v.peopleMilli); a(v.knowledge); a(v.era); a(v.trust); a(v.foodPermille);
+            a(v.foundedMs); a(v.movedMs); a(v.abandoned); a(v.threatened);
+            a.list(v.built,[](A& a,Structure& b) { a(b.kind); a(b.xMm); a(b.zMm); a(b.yawMilliRad); a(b.widthMm); a(b.heightMm); a(b.builtMs); a(b.burnt); });
+        });
+        a.list(events_,[](A& a,Event& e) { a(e.kind); a(e.village); a(e.xMm); a(e.zMm); a(e.value); });
+    }
+
 private:
     I hutRing(int k) const {
         const I w=std::max<I>(mind_.culture.shelterWidthMm,1500);

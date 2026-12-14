@@ -37,6 +37,7 @@
 //   equality is checked in CI (tests/platform_checksums.py), not proven.
 // - No authentication or cheating checks: any peer can send any input for its own slot.
 #include "Living.h"
+#include "Realm.h"
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -48,7 +49,7 @@
 
 namespace aiverse::genesis::sync {
 
-inline constexpr std::uint32_t kProtocol=1;
+inline constexpr std::uint32_t kProtocol=2;   // 2: realm actions in the input
 using Bytes=std::vector<std::uint8_t>;
 
 namespace detail {
@@ -122,11 +123,20 @@ struct Command {
     std::int32_t massG=0;     // pack: load put on (negative: taken off)
 };
 
+// A realm action (Realm.h): set fire, plant, give a gift, at a point.
+struct Act {
+    realm::ActionKind kind=realm::ActionKind::burn;
+    std::int32_t xMm=0, zMm=0, radiusMm=20000;
+    bool operator==(const Act& o) const { return kind==o.kind && xMm==o.xMm && zMm==o.zMm && radiusMm==o.radiusMm; }
+    static Act of(const realm::Action& a) { Act x; x.kind=a.kind; x.xMm=detail::mm(a.x); x.zMm=detail::mm(a.z); x.radiusMm=detail::mm(a.radiusM); return x; }
+};
+
 struct Input {
     std::int32_t xMm=0, yMm=0, zMm=0, vxMm=0, vzMm=0;   // position mm, velocity mm/s
     std::int32_t health=1000;
     bool crouch=false, active=true;
     std::vector<Command> commands;
+    std::vector<Act> acts;                             // realm actions (RealmSim)
 
     static Input of(const living::Player& p) {
         Input in;
@@ -148,6 +158,8 @@ struct Input {
         w.u8(std::uint8_t(crouch)|std::uint8_t(active)<<1);
         w.u8(std::uint8_t(commands.size()));
         for (const auto& c:commands) { w.u8(std::uint8_t(c.kind)); w.u8(std::uint8_t(c.order)); w.i32(c.reachMm); w.i32(c.massG); }
+        w.u8(std::uint8_t(acts.size()));
+        for (const auto& a:acts) { w.u8(std::uint8_t(a.kind)); w.i32(a.xMm); w.i32(a.zMm); w.i32(a.radiusMm); }
     }
     static Input read(detail::Reader& r) {
         Input in;
@@ -159,6 +171,13 @@ struct Input {
             c.kind=living::CommandKind(r.u8()); c.order=living::Order(r.u8()); c.reachMm=r.i32(); c.massG=r.i32();
             if (int(c.kind)>int(living::CommandKind::pack) || int(c.order)>2) r.ok=false;
             in.commands.push_back(c);
+        }
+        const int k=r.u8();
+        for (int i=0;i<k && r.ok;++i) {
+            Act a;
+            a.kind=realm::ActionKind(r.u8()); a.xMm=r.i32(); a.zMm=r.i32(); a.radiusMm=r.i32();
+            if (int(a.kind)>int(realm::ActionKind::gift)) r.ok=false;
+            in.acts.push_back(a);
         }
         return in;
     }
@@ -217,6 +236,21 @@ struct LivingSim {
     std::uint64_t digest() const { return world.digest(); }
     Bytes snapshot() const { return world.snapshot(); }
     bool restore(const Bytes& b) { return world.restore(b); }
+};
+
+// realm::Realm (weather, fire, villages) under lockstep or rollback: the living world as in
+// LivingSim, plus each peer's realm actions; the digest and snapshots cover the whole realm.
+struct RealmSim {
+    realm::Realm& realm;
+    void apply(std::uint32_t peer,const Input& in) {
+        LivingSim{realm.world()}.apply(peer,in);
+        for (const auto& a:in.acts)
+            realm.act({a.kind,int(peer),float(a.xMm)*.001f,float(a.zMm)*.001f,float(a.radiusMm)*.001f});
+    }
+    void step() { realm.step(); }
+    std::uint64_t digest() const { return realm.digest(); }
+    Bytes snapshot() const { return realm.snapshot(); }
+    bool restore(const Bytes& b) { return realm.restore(b); }
 };
 
 // ---------------------------------------------------------------- lockstep
@@ -491,7 +525,7 @@ private:
         return Input{};
     }
     Input predict(Input in,std::int64_t ahead) const {
-        in.commands.clear();
+        in.commands.clear(); in.acts.clear();
         const double s=double(ahead)*double(tickS_);
         in.xMm+=std::int32_t(std::lround(double(in.vxMm)*s));
         in.zMm+=std::int32_t(std::lround(double(in.vzMm)*s));

@@ -5,7 +5,8 @@
 // A type lists its fields once in `template<class A> void io(A& a)` (or a static io(A&, T&)):
 //   a(x);                 arithmetic, enum, bool, std::array / std::vector of those
 //   a.list(v, fn);        vector of structs, fn(a, element) per element
-//   a.map(m, fn);         unordered_map<uint64_t, V>, keys sorted, fn(a, value)
+//   a.map(m, fn);         (unordered_)map<uint64_t, V>, keys sorted, fn(a, value)
+//   a(text);              std::string
 // Out appends little-endian bytes; In reads them back and turns ok off on any mismatch
 // (short input, absurd length). Floats are stored bit for bit. The bytes are only meant
 // for the same build on any OS (the session ticket carries the version).
@@ -13,6 +14,8 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <map>
+#include <string>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -48,6 +51,7 @@ struct Out {
     template<class T,std::size_t N> void operator()(const std::array<T,N>& v) { for (const auto& x:v) (*this)(x); }
     template<class T> void operator()(const std::vector<T>& v) { size(v.size()); for (const auto& x:v) (*this)(x); }
     void operator()(const std::vector<bool>& v) { size(v.size()); for (bool x:v) raw(x); }
+    void operator()(const std::string& v) { size(v.size()); for (char c:v) raw(c); }
 
     template<class T,class F> void list(const std::vector<T>& v,F&& fn) {
         size(v.size());
@@ -60,6 +64,10 @@ struct Out {
         std::sort(keys.begin(),keys.end());
         size(keys.size());
         for (auto k:keys) { raw(k); fn(*this,const_cast<V&>(m.at(k))); }
+    }
+    template<class V,class F> void map(const std::map<std::uint64_t,V>& m,F&& fn) {
+        size(m.size());
+        for (const auto& [k,v]:m) { raw(k); fn(*this,const_cast<V&>(v)); }
     }
 };
 
@@ -104,12 +112,24 @@ struct In {
         v.assign(size(),false);
         for (std::size_t i=0;i<v.size() && ok;++i) { bool x; raw(x); v[i]=x; }
     }
+    void operator()(std::string& v) {
+        v.assign(size(),'\0');
+        for (auto& c:v) { raw(c); if (!ok) return; }
+    }
 
     template<class T,class F> void list(std::vector<T>& v,F&& fn) {
         v.assign(size(),T{});
         for (auto& x:v) { fn(*this,x); if (!ok) return; }
     }
     template<class V,class F> void map(std::unordered_map<std::uint64_t,V>& m,F&& fn) {
+        m.clear();
+        const auto n=size();
+        for (std::size_t i=0;i<n && ok;++i) {
+            std::uint64_t k=0; raw(k);
+            fn(*this,m[k]);
+        }
+    }
+    template<class V,class F> void map(std::map<std::uint64_t,V>& m,F&& fn) {
         m.clear();
         const auto n=size();
         for (std::size_t i=0;i<n && ok;++i) {

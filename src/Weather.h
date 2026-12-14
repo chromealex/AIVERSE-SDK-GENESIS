@@ -307,6 +307,17 @@ public:
     // three quarters of a year after the spring equinox).
     void setYearStart(I fromMidwinterPermille) { yearStart_=((fromMidwinterPermille+750)%1000+1000)%1000; }
 
+    // Snapshot fields (src/Snapshot.h): what changes while the weather runs; the climate, config,
+    // seed and the catastrophe weights come from the constructor.
+    template<class A> void io(A& a) {
+        a(yearStart_); a(offset_); a(ms_); a(moisture_); a(drought_); a(flood_);
+        auto& n=now_;
+        a(n.sky); a(n.cloud); a(n.rainMmDay); a(n.rainPermille); a(n.windMmS); a(n.windTenths); a(n.temperatureMilliC);
+        a(n.strikesPerMin); a(n.visibilityM); a(n.lightPermille); a(n.moistureMm); a(n.dryness); a(n.drought); a(n.floodMm); a(n.month);
+        auto& c=n.catastrophe;
+        a(c.active); a(c.kind); a(c.index); a(c.startMs); a(c.lengthMs); a(c.strengthPermille); a(c.ventXMm); a(c.ventZMm);
+    }
+
 private:
     I yearPermilleAtSpell(I index) const { return yearPermilleAt(index*cfg_.spellMs+cfg_.spellMs/2); }
     static I wetShare(I rainMm) { return std::clamp<I>(rainMm*1000/(rainMm+200),30,800); }

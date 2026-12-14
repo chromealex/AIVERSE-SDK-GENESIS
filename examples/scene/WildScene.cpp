@@ -41,11 +41,13 @@
 //      bloom off, AIVERSE_POSTFX=off|low|medium|high PRISMA tier (default Medium, High on ultra),
 //      GENESIS_WILD_QUIT_AFTER=N quits after N drawn frames (benchmarks; on a Mac with AIVERSE_BENCH_UNCAPPED=1
 //      for FPS above the display rate, and GENESIS_WILD_GOVERNOR=0 for a fixed look),
-//      GENESIS_WILD_NET=host[:PORT] | join:PORT[@ADDR] two players in one world over TCP (WildNet.h,
-//      lockstep; the client takes the host's world request and settings), GENESIS_WILD_SCRIPT=meet walks
-//      the player to the other one.
+//      GENESIS_WILD_NET=host[:PORT[:PLAYERS]] | join:PORT[@ADDR] several players in one world over TCP
+//      (WildNet.h; the host relays, clients take its world request and settings and join from its
+//      snapshot, also after dropping out), GENESIS_WILD_NET_ROLLBACK=1 (host) rollback instead of lockstep,
+//      GENESIS_WILD_SCRIPT=meet walks the player to the host (the host to player 2).
 #include "Atmosphere.h"
 #include "RealmDraw.h"
+#include "RealmSetup.h"
 #include "Crowd.h"
 #include "Player.h"
 #include "CrowdGpu.h"
@@ -61,6 +63,7 @@
 #include "engine/gfx/vulkan/Vulkan.h"
 #endif
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -113,14 +116,17 @@ struct App {
     int realmSkyFrame=0;
     bool burned=false;
     void tick() { if (realm) realm->step(); else wild->step(); }
+    bool realmOn=true;                  // GENESIS_WILD_REALM (a session client: the host's)
+    int realmLatitude=450;              // GENESIS_SCENE_LATITUDE, tenths of a degree
+    std::string realmMinds="auto";      // GENESIS_WILD_MINDS
     crowd::Painter painter;
     std::unique_ptr<Bakery> bakery;
     crowd::Land land;
     render::Mesh sea, avatar;
     PlayerFigure figure;   // the lofted humanoid (Player.h); the capsule `avatar` stands in when it fails
-    PlayerFigure otherFigure;   // the second player of a network session
+    std::array<PlayerFigure,WildNet::kMaxPlayers> others;   // the other players of a network session
     WildNet net;
-    float otherFacing=0;
+    std::array<float,WildNet::kMaxPlayers> otherFacing{};
     std::optional<quality::Tier> netSim;   // the host's simulation tier (client)
     float playerSpeed=0;
     render::Camera cam;
@@ -218,6 +224,15 @@ struct App {
         m={};
     }
 
+    // The session's simulation: the realm when it runs (weather, fire and villages travel too), else
+    // the living world.
+    template<class F> auto withSim(F&& f) {
+        if (realm) { sync::RealmSim sim{*realm}; return f(sim); }
+        sync::LivingSim sim{*wild};
+        return f(sim);
+    }
+    void realmAct(const realm::Action& a) { if (net.on()) net.act(a); else realm->act(a); }
+
     void build(const std::string& data) {
         try { spec=readWorld(data); }
         catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
@@ -263,12 +278,13 @@ struct App {
         player.y=wild->height(player.x,player.z);
         wild->setPlayer(player);
         makeRealm();
-        // Stream the first rings and the first tiles before the first frame (both players of a
-        // session warm up the same way, then the second one stands a few metres off).
+        // Stream the first rings and the first tiles before the first frame. A session client then
+        // takes the host's world (snapshot): back where it was if its slot played before, else a
+        // few metres from the host.
         for (int i=0;i<120;++i) tick();
-        if (net.on()) {
-            net.begin();
-            if (net.self()==1) { player.x+=4; player.z+=2; player.y=wild->height(player.x,player.z); }
+        if (net.on() && withSim([&](auto& sim) { return net.begin(sim); }) && me()>0) {
+            if (me()<wild->players() && wild->player(me()).x!=0) { player=wild->player(me()); player.active=!spectator; }
+            else { player.x+=4.f*float(me()); player.z+=2.f; player.y=wild->height(player.x,player.z); }
         }
         for (int i=0;i<200 && land.tiles()<400;++i) land.update(*dev,player.x,player.z);
         light();
@@ -282,32 +298,15 @@ struct App {
     // to start in that weather; GENESIS_WILD_REALM=0 keeps the plain living world.
     void makeRealm() {
         realm.reset();
-        // A networked session keeps the plain living world: the realm's own actions (fire, planting,
-        // gifts) do not travel in the lockstep inputs yet.
-        if (envInt("GENESIS_WILD_REALM",1)==0 || net.on()) return;
-        biome::Planet planet;
-        planet.env=spec.environment;
-        const auto at=biome::atlas(planet);
-        int b=biome::biomeAt(at,envInt("GENESIS_SCENE_LATITUDE",450),200);
-        if (b>=0 && biome::marine(at.biomes[std::size_t(b)].kind)) b=-1;
-        if (b<0) b=landscape::home(at);
-        const auto climate=b>=0 ? weather::climate(at,b) : weather::climate(spec.environment);
-        const char* m=std::getenv("GENESIS_WILD_MINDS");
-        const auto minds=sapience::minds(m && *m ? m : "auto");
-        // The people start as settlers (huts around a hearth) where the land allows it.
-        const auto mind=settlement::awaken(spec.plans,spec.environment,0x50454f50ULL,minds,sapience::Stage::settler);
-        realm::Config cfg;
-        cfg.folk.startPeople=40;
-        cfg.villageSearchMm=300000;
-        cfg.coverPermille=spec.trees ? 1000 : 500;
-        realm=std::make_unique<realm::Realm>(*wild,climate,mind,spec.environment,cfg,0x5245414cULL);
+        if (!realmOn) return;
+        auto r=buildRealm(spec,*wild,realmLatitude,realmMinds);
+        realm=std::move(r.realm);
         if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && *wx)
             for (int k=0;k<7;++k) if (std::string(wx)==weather::name(weather::Sky(k))) realm->forecast(weather::Sky(k));
-        realmView.build(*dev,mind);
-        std::printf("realm: biome %s, people %s%s\n",b>=0 ? biome::name(at.biomes[std::size_t(b)].kind) : "(flat)",
-            mind.present ? bodyplan::name(mind.body.niche) : "none",mind.present ? "" : (" ("+mind.reason+")").c_str());
+        realmView.build(*dev,r.mind);
+        std::printf("realm: biome %s, people %s%s\n",r.biome>=0 ? biome::name(r.kind) : "(flat)",
+            r.mind.present ? bodyplan::name(r.mind.body.niche) : "none",r.mind.present ? "" : (" ("+r.mind.reason+")").c_str());
     }
-
     void light() {
         auto& l=renderer.lighting;
         l=render::Lighting{};
@@ -404,9 +403,9 @@ struct App {
             if (e.action=="Breed") order({living::CommandKind::breed});
             if (e.action=="Ride") order({wild->riding(me()) ? living::CommandKind::dismount : living::CommandKind::ride});
             if (e.action=="Pack") { living::Command c{living::CommandKind::pack}; c.massKg=10; order(c); }
-            if (realm && e.action=="Burn") realm->act({realm::ActionKind::burn,0,player.x+std::cos(facing)*6.f,player.z+std::sin(facing)*6.f,0});
-            if (realm && e.action=="Plant") realm->act({realm::ActionKind::plant,0,player.x,player.z,30});
-            if (realm && e.action=="Gift") realm->act({realm::ActionKind::gift,0,player.x,player.z,0});
+            if (realm && e.action=="Burn") realmAct({realm::ActionKind::burn,0,player.x+std::cos(facing)*6.f,player.z+std::sin(facing)*6.f,0});
+            if (realm && e.action=="Plant") realmAct({realm::ActionKind::plant,0,player.x,player.z,30});
+            if (realm && e.action=="Gift") realmAct({realm::ActionKind::gift,0,player.x,player.z,0});
             if (realm && e.action=="Chronicle") chronicle();
         }
         if (const auto* m=input.state("Move"); m && m->active) { mx=m->value.x; mz=m->value.y; }
@@ -478,7 +477,7 @@ struct App {
             vx=vz=0; speed=0;
             if (!burned && scriptT>2) {
                 burned=true;
-                for (int k=0;k<3;++k) realm->act({realm::ActionKind::burn,0,player.x+std::cos(facing)*(12.f+4.f*float(k)),player.z+std::sin(facing)*(12.f+4.f*float(k)),0});
+                for (int k=0;k<3;++k) realmAct({realm::ActionKind::burn,0,player.x+std::cos(facing)*(12.f+4.f*float(k)),player.z+std::sin(facing)*(12.f+4.f*float(k)),0});
             }
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",45)); cam.pitch=.42f; cam.yaw=facing+3.14159f+.4f+.04f*float(scriptT);
         } else if (script=="village" && realm && !realm->people().villages().empty()) {
@@ -494,10 +493,12 @@ struct App {
             vx=tx; vz=tz; speed=d>25 ? 6.f : 0.f;
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",38)); cam.pitch=.45f; cam.yaw+=.1f*dt;
         } else if (script=="meet" && net.on() && wild->players()>1) {
-            // Walk up to the other player, stop beside it; the camera keeps both in view.
-            const auto& o=wild->player(int(net.other()));
+            // Walk up to the host (player 1; the host to player 2), stop beside it; the camera keeps
+            // both in view. Followers keep a few metres apart by slot.
+            const auto& o=wild->player(me()==0 ? 1 : 0);
             const float dx=o.x-player.x, dz=o.z-player.z, d=std::hypot(dx,dz);
-            vx=dx; vz=dz; speed=d>4 ? (d>20 ? 4.f : 1.6f) : 0.f;
+            const float stop=2.f+2.5f*float(me());
+            vx=dx; vz=dz; speed=d>stop ? (d>20 ? 4.f : 2.4f) : 0.f;
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",14)); cam.pitch=.3f;
             cam.yaw=std::atan2(dz,dx)+3.14159f+.7f;
         } else if (script=="approach") {
@@ -566,9 +567,10 @@ struct App {
         double tick=0;
         const int catchUp=std::max(look.maxCatchUpSteps,1);
         if (net.on()) {
-            // Shared world: a tick steps only when both players' inputs for it are in.
-            net.pump();
-            while (acc>=living::World::kDt && steps<catchUp && net.step(*wild,player)) { tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
+            // Shared world: a tick steps only when every player's input for it is in (or, under
+            // rollback, within the prediction window).
+            withSim([&](auto& sim) { net.pump(sim); return 0; });
+            while (acc>=living::World::kDt && steps<catchUp && withSim([&](auto& sim) { return net.step(sim,player); })) { tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
             acc=std::min(acc,double(living::World::kDt)*catchUp);
             if (net.desync() && frames%300==0) std::printf("net: desync at tick %lld\n",(long long)net.desync()->tick);
         } else {
@@ -615,17 +617,22 @@ struct App {
             renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
                               spectator ? float4{.6f,.6f,.7f,.5f} : float4{.85f,.3f,.2f,1});
         }
-        if (net.on() && wild->players()>1) {
-            // The other player, where the shared world has it, tinted so the two are told apart.
-            const auto& o=wild->player(int(net.other()));
+        for (int i=0;net.on() && i<std::min(wild->players(),WildNet::kMaxPlayers);++i) {
+            // The other players, where the shared world has them, each tinted its own colour.
+            if (i==me()) continue;
+            static const float4 tints[WildNet::kMaxPlayers]={{1,.8f,.6f,1},{.55f,.7f,1,1},{.6f,1,.6f,1},{1,.6f,.9f,1},{1,1,.55f,1},{.6f,1,1,1},{.8f,.65f,1,1},{1,.7f,.6f,1}};
+            const auto& o=wild->player(i);
+            if (o.x==0 && o.z==0) continue;   // a slot nobody has played yet
             const float os=std::hypot(o.vx,o.vz);
-            if (os>.1f) otherFacing=std::atan2(o.vz,o.vx);
-            const float4 tint=o.active ? float4{.55f,.7f,1.f,1} : float4{.6f,.7f,.9f,.5f};
-            if (otherFigure.ready()) {
-                otherFigure.step(float(dt),wild->riding(int(net.other())) ? 0.f : os,o.crouch);
-                otherFigure.draw(renderer,o.x,o.y,o.z,otherFacing,tint);
+            if (os>.1f) otherFacing[std::size_t(i)]=std::atan2(o.vz,o.vx);
+            float4 tint=tints[i];
+            if (!o.active) tint.w=.5f;
+            auto& fig=others[std::size_t(i)];
+            if (fig.ready()) {
+                fig.step(float(dt),wild->riding(i) ? 0.f : os,o.crouch);
+                fig.draw(renderer,o.x,o.y,o.z,otherFacing[std::size_t(i)],tint);
             } else {
-                renderer.drawMesh(avatar,mat4::translate({o.x,o.y,o.z})*mat4::rotateY(-otherFacing)*mat4::scale({1,o.crouch ? .65f : 1.f,1}),tint);
+                renderer.drawMesh(avatar,mat4::translate({o.x,o.y,o.z})*mat4::rotateY(-otherFacing[std::size_t(i)])*mat4::scale({1,o.crouch ? .65f : 1.f,1}),tint);
             }
         }
         // The flood raises the water over the lowlands (Realm.h, Weather.h).
@@ -670,10 +677,11 @@ struct App {
                 (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player(me()).health,wild->companions().size());
             if (net.on()) {
-                const auto& o=wild->player(std::min(int(net.other()),wild->players()-1));
-                std::printf("net: %s, shared tick %lld, %zu bytes sent, other player at %.0f,%.0f, digest %016llx, %s\n",
-                    net.connected() ? "connected" : "waiting",(long long)net.tick(),net.sentBytes(),o.x,o.z,
-                    (unsigned long long)wild->digest(),net.desync() ? "DESYNC" : "in sync");
+                std::string where;
+                for (int i=0;i<wild->players();++i) if (i!=me()) { char b[48]; std::snprintf(b,sizeof b," p%d %.0f,%.0f",i+1,wild->player(i).x,wild->player(i).z); where+=b; }
+                std::printf("net: player %d of %d, %s, %s, shared tick %lld, %zu bytes sent, rollbacks %lld, others%s, %s\n",
+                    me()+1,net.players(),net.rollback() ? "rollback" : "lockstep",net.running() ? "running" : "waiting",
+                    (long long)net.tick(),net.sentBytes(),(long long)net.rollbacks(),where.c_str(),net.desync() ? "DESYNC" : "in sync");
             }
             if (painter.animator().count) std::printf("clips: %s\n",painter.animator().summary().c_str());
             if (realm) {
@@ -776,7 +784,7 @@ struct App {
             const std::filesystem::path dir=cache && *cache ? std::filesystem::path(cache)
                 : std::filesystem::path(home ? home : ".")/".cache"/"genesis-build"/"creatures";
             if (envInt("GENESIS_WILD_FIGURE",1) && figure.load(d,dir)) std::printf("player figure ready\n");
-            if (std::getenv("GENESIS_WILD_NET") && envInt("GENESIS_WILD_FIGURE",1)) otherFigure.load(d,dir);
+            if (std::getenv("GENESIS_WILD_NET") && envInt("GENESIS_WILD_FIGURE",1)) for (auto& o:others) o.load(d,dir);
         }
         cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=2500; cam.maxDistance=600; cam.minDistance=2;
         densityPermille=envInt("GENESIS_WILD_DENSITY",int(prof.sim.densityPermille));
@@ -791,17 +799,29 @@ struct App {
             recordFrames=std::max(envInt("GENESIS_SCENE_RECORD_FRAMES",300),1);
         }
         controls();
+        realmOn=envInt("GENESIS_WILD_REALM",1)!=0;
+        realmLatitude=envInt("GENESIS_SCENE_LATITUDE",450);
+        if (const char* m=std::getenv("GENESIS_WILD_MINDS"); m && *m) realmMinds=m;
         net.configure();
         if (net.role()==WildNet::Role::host) {
             WildNet::Settings s; s.densityPermille=densityPermille; s.simTier=std::uint8_t(prof.tier);
+            s.realm=realmOn; s.latitude=realmLatitude; s.minds=realmMinds;
             net.openHost(pj::dump(request),s);
         } else if (net.role()==WildNet::Role::join) {
-            if (auto host=net.join()) {
+            // Wait for the host's world (a rollback session waits for every player).
+            std::optional<std::string> world;
+            if (net.connect()) {
+                std::printf("net: connected, waiting for the host's world\n");
+                std::fflush(stdout);
+                while (net.on() && !(world=net.handshake(50))) {}
+            }
+            if (world) {
                 std::string err;
-                if (!pj::parse(host->first,request,&err)) std::fprintf(stderr,"net: bad world request from the host: %s\n",err.c_str());
-                densityPermille=host->second.densityPermille;
-                netSim=quality::Tier(std::min<int>(host->second.simTier,int(quality::Tier::ultra)));
-                std::printf("net: host's world %s, density %lld, simulation tier %s\n",host->first.c_str(),(long long)densityPermille,quality::name(*netSim));
+                if (!pj::parse(*world,request,&err)) std::fprintf(stderr,"net: bad world request from the host: %s\n",err.c_str());
+                densityPermille=net.settings().densityPermille;
+                realmOn=net.settings().realm; realmLatitude=net.settings().latitude; realmMinds=net.settings().minds;
+                netSim=quality::Tier(std::min<int>(net.settings().simTier,int(quality::Tier::ultra)));
+                std::printf("net: host's world %s, density %lld, simulation tier %s\n",world->c_str(),(long long)densityPermille,quality::name(*netSim));
             }
         }
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -814,7 +834,7 @@ struct App {
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { realmView.release(*dev); figure.release(*dev); otherFigure.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
+        if (dev) { realmView.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }
