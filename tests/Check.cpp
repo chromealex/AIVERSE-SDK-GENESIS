@@ -306,7 +306,7 @@ int main() try {
             auto world=runWorld(args);
             auto flora=plugins::json::parseOr(invoke("biosphere",args).data);
             auto fauna=plugins::json::parseOr(invoke("fauna",args).data);
-            CHECK(world["schema"].i64()==28 && world["experiment"].str()=="world");
+            CHECK(world["schema"].i64()==29 && world["experiment"].str()=="world");
             CHECK(world["bodyPlans"].arr.size()==5 && world["creatures"].arr[1]["form"]["niche"].str()=="grazer");
             CHECK(world["preset"].str()==key && world["requestedGeneration"].i64()==192);
             CHECK(world["status"].str()=="living");
