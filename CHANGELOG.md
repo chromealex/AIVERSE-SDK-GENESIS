@@ -7,6 +7,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 ### Added
+- `exoplanet` method (experimental, schema 1, [docs/exoplanet.md](docs/exoplanet.md)): a real planet from
+  catalogue values (star, orbit, mass, radius) gets its air, climate, water, oxygen and spin from
+  planetary physics, each number marked observed/derived/assumed, then its stage of life, plant and
+  animal plans and biomes; catalogue of 15 measured planets (`src/ExoplanetCatalog.h`); CLI
+  `genesis_exoplanet`. `DetMath.h` gains portable `log` and `pow`.
 - Schema migrations: `Step`s in `src/Api.h` serve pins below a method's `oldest` by converting the
   reply down; `api` rows carry `floor`, the oldest schema a caller may pin. Tagged schemas accept
   any version of their family (`"genesis.ecosystem/1"`) within the floor.
