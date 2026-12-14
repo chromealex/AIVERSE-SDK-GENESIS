@@ -12,7 +12,7 @@ cp "$root/morphospace/r4/contacts.py" "$root/control_contacts.py"
 cp "$d/replay.py" "$d/proof.py" "$root/"
 mkdir -p "$root/research/ms10q-r2-c17"
 cp research/ms10q-r2-c17/audit.jsonl.gz research/ms10q-r2-c17/mid.jsonl "$root/research/ms10q-r2-c17/"
-python3.11 -B - "$root" <<'PY'
+python3 -B - "$root" <<'PY'
 import sys,json,hashlib,subprocess
 from pathlib import Path
 root=Path(sys.argv[1])
@@ -28,7 +28,7 @@ for file in ("contacts","union"):
 PY
 cd "$root"
 for run in 1 2;do
-    PYTHONPATH=. PYTHONHASHSEED=$run python3.11 -B replay.py > "run$run.json"
+    PYTHONPATH=. PYTHONHASHSEED=$run python3 -B replay.py > "run$run.json"
 done
 cmp run1.json run2.json
 cat run1.json

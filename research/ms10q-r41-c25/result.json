@@ -1,0 +1,23 @@
+{
+  "batch": "740776757cb2388acbd70216f310510fd652fb2707844fdbc493659c65aaed31",
+  "counts": {
+    "changed_witness": 0,
+    "edges": 109,
+    "gained": 8,
+    "lost": 0,
+    "new_gap": 0,
+    "new_overlap": 100,
+    "new_unknown": 9,
+    "new_unverified": 0,
+    "old_gap": 0,
+    "old_overlap": 92,
+    "old_unknown": 17,
+    "old_unverified": 0,
+    "plan_refused": 6,
+    "plan_unknown": 6,
+    "plans": 6,
+    "retained": 92
+  },
+  "peer": "ddc93d53660c82a1d3d76eb5f97001b3d33788ad73ba6fc7a3674ff931ff7252",
+  "replay": "f1e3515f0bf571054826858f23a388feec72c4d0036c860060c98f5a70ba629b"
+}

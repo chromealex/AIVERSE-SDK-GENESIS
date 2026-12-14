@@ -40,6 +40,7 @@ def run():
     counts=Counter()
     records=[]
     per_plan=[]
+    peer_rows=[]
     for plan in cases():
         original=digest(plan)
         primitives=field.prepare(plan)
@@ -49,6 +50,7 @@ def run():
         R4=old.prepare(primitives,field.distance)
         R41=contacts.prepare(primitives,field.distance)
         per_plan.append(digest(c7))
+        peer_rows.append(c7)
         unresolved=False
         for owners,peer in zip(edges,c7,strict=True):
             baseline=R4(owners)
@@ -74,7 +76,9 @@ def run():
         report=[]
         try:
             union.checked(plan,primitives,report=report)
-        except ValueError:
+        except ValueError as exc:
+            need(str(exc) in ("contact gap","contact unknown"),"unexpected refusal")
+            counts["plan_"+str(exc).split()[-1]]+=1
             counts["plan_refused"]+=1
         else:
             need(not unresolved,"false admission")
@@ -87,7 +91,7 @@ def run():
         for suffix in ("gap","unknown","overlap","unverified"):
             counts[group+"_"+suffix]+=0
     # Compare complete evidence locally without publishing the contact roster.
-    print(json.dumps(dict(counts=counts,replay=digest(records),batch=digest(sorted(per_plan))),indent=2,sort_keys=True))
+    print(json.dumps(dict(counts=counts,replay=digest(records),batch=digest(sorted(per_plan)),peer=digest(peer_rows)),indent=2,sort_keys=True))
 
 
 if __name__=="__main__":
