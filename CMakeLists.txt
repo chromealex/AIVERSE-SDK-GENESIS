@@ -67,6 +67,8 @@ set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Quality.h Residency.h Social.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h)
+# Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
+list(APPEND files History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
@@ -123,6 +125,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(plantlife${mode} tests/PlantLife.cpp)
   target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
   add_test(NAME plantlife_${mode} COMMAND plantlife${mode} "${CMAKE_BINARY_DIR}/plantlife-${mode}.txt")
+  # Planet history (src/History.h): evolution per biome, catastrophes, tree of life; method `history`.
+  add_executable(history${mode} tests/History.cpp)
+  target_link_libraries(history${mode} PRIVATE genesis_package${mode})
+  add_test(NAME history_${mode} COMMAND history${mode} "${CMAKE_BINARY_DIR}/history-${mode}.txt")
   # The sea of every marine biome by depth (src/Depths.h), method `depths`.
   add_executable(depths${mode} tests/Depths.cpp)
   target_link_libraries(depths${mode} PRIVATE genesis_package${mode})
@@ -184,6 +190,9 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
+add_test(NAME history_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/history-0.txt" "${CMAKE_BINARY_DIR}/history-1.txt")
+set_tests_properties(history_parity PROPERTIES DEPENDS "history_0;history_1")
 add_test(NAME symbiosis_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/symbiosis-0.txt" "${CMAKE_BINARY_DIR}/symbiosis-1.txt")
 set_tests_properties(symbiosis_parity PROPERTIES DEPENDS "symbiosis_0;symbiosis_1")
