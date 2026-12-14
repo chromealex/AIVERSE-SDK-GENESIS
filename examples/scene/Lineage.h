@@ -12,6 +12,7 @@
 // Renderer-free, so the headless check (tests/Scene.cpp) covers it in both numeric modes.
 #pragma once
 #include "Herd.h"
+#include "Coat.h"
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -19,7 +20,7 @@
 namespace aiverse::genesis::scene {
 
 // Lofted bodies (flyers) carry their own version: bump it when MorphLoft.h or the flight clips change.
-inline constexpr const char* kLoftVersion="loft/2";
+inline constexpr const char* kLoftVersion="loft/3";
 inline constexpr const char* kBakeVersion="genesis-bake/3";
 
 struct Breed {
@@ -31,13 +32,14 @@ struct Breed {
     I gravityMilliG=1000;       // gait solved under this gravity
     bool walk=true;             // bake gait clips (swimmers have no walking legs)
     bool loft=false;            // lofted body (MorphLoft.h) with flight clips: flyers, whose feathers the SDF mesher cannot finish
+    std::string coat;           // `coat` JSON (src/Coat.h) painted on the body (flyers: plumage), empty = plan colour
     std::string key;            // cache file stem: version, seed, gravity, walk and vector hashed
 };
 
-inline std::string bakeKey(const std::string& vector,std::uint32_t seed,I gravityMilliG,bool walk,bool loft=false) {
+inline std::string bakeKey(const std::string& vector,std::uint32_t seed,I gravityMilliG,bool walk,bool loft=false,const std::string& coat="") {
     std::uint64_t h=0xcbf29ce484222325ULL;
     const auto feed=[&](const std::string& s) { for (unsigned char c:s) { h^=c; h*=0x100000001b3ULL; } h^=0xff; h*=0x100000001b3ULL; };
-    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); if (loft) feed(kLoftVersion); feed(vector);
+    feed(kBakeVersion); feed(std::to_string(seed)); feed(std::to_string(gravityMilliG)); feed(walk ? "walk" : "still"); if (loft) feed(kLoftVersion); if (!coat.empty()) feed(coat); feed(vector);
     char out[17];
     std::snprintf(out,sizeof out,"%016llx",(unsigned long long)h);
     return out;
@@ -67,6 +69,40 @@ inline std::vector<Breed> grazerBreeds(const Spec& s,const eco::State& opening) 
 }
 
 // Every breed of the scene: grazer lines first, then one per other viable plan.
+// What a hunter sees behind an animal of this planet (coat::backdrop without a biome atlas): soil from
+// the rain, the plants of the world reply as foliage, snow below freezing.
+inline coat::Backdrop backdrop(const Spec& s) {
+    coat::Backdrop d;
+    const I dry=std::clamp<I>(1000-s.rainMm*1000/1200,0,1000);
+    d.ground=coat::mix(coat::RGB{170,120,80},coat::RGB{600,480,320},dry);
+    d.snow=s.temperatureC<-1;
+    if (d.snow) d.ground={880,900,920};
+    I weight=0;
+    coat::RGB sum{};
+    for (const auto& p:s.plants) {
+        if (p.layer=="aquatic") continue;
+        const I w=std::max<I>(p.coverPermille,1);
+        for (int k=0;k<3;++k) sum[std::size_t(k)]+=I(p.leafColor[std::size_t(k)]*1000.f+.5f)*w;
+        weight+=w;
+        if (p.layer=="canopy") d.canopyPermille=p.coverPermille;
+        if (p.layer=="shrub") d.shrubPermille=p.coverPermille;
+        if (p.layer=="ground") d.groundPermille=p.coverPermille;
+    }
+    d.foliage=weight ? coat::RGB{sum[0]/weight,sum[1]/weight,sum[2]/weight} : d.ground;
+    if (d.snow) d.foliage=coat::mix(d.foliage,d.ground,700);
+    d.water={20,80,150};
+    d.lightPermille=std::clamp<I>(s.lightPermille,50,5000);
+    d.predators=s.predator;
+    return d;
+}
+
+// The plumage of a flyer: the `coat` of an adult of the planet's plan in this backdrop.
+inline std::string plumage(const Spec& s,const bodyplan::Plan& plan,const eco::Genome& genes) {
+    coat::Individual who;
+    who.genes=genes;
+    return coat::json(coat::derive(plan,backdrop(s),who,s.temperatureC*1000));
+}
+
 inline std::vector<Breed> breeds(const Spec& s,const std::string& herdSeed) {
     auto out=grazerBreeds(s,eco::opening(ecosystemConfig(s,herdSeed)));
     for (auto n:{bodyplan::Niche::predator,bodyplan::Niche::flyer,bodyplan::Niche::crawler,bodyplan::Niche::swimmer}) {
@@ -74,6 +110,11 @@ inline std::vector<Breed> breeds(const Spec& s,const std::string& herdSeed) {
         const auto plan=bodyplan::design(n,s.environment);
         if (!plan.viable) continue;
         out.push_back(makeBreed(n,0,planGenes(),bodyplan::vector(plan),s.gravityMilliG));
+        if (n==bodyplan::Niche::flyer && plan.cover==bodyplan::Cover::feathers) {
+            auto& b=out.back();
+            b.coat=plumage(s,plan,b.genes);
+            b.key=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft,b.coat);
+        }
     }
     return out;
 }
