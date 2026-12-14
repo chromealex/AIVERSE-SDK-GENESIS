@@ -3,8 +3,10 @@
 #include "MorphCommon.h"
 #include "engine/platform/PluginJson.h"
 #include <algorithm>
+#include <locale>
 #include <map>
 #include <set>
+#include <sstream>
 
 namespace aiverse::genesis::morph {
 
@@ -40,10 +42,14 @@ namespace detail {
 inline bool isInteger(const Json& v) {
     return v.type == Json::Type::Number && v.s.find_first_of(".eE") == std::string::npos;
 }
+// Not std::from_chars for double: Apple's libc++ has it only from macOS 26, and the Mac builds target
+// older systems. A classic-locale stream reads the same correctly rounded value on every platform.
 inline double number(const Json& v) {
     double x = 0;
-    auto [p, ec] = std::from_chars(v.s.data(), v.s.data() + v.s.size(), x);
-    require(ec == std::errc{} && p == v.s.data() + v.s.size(), "invalid number");
+    std::istringstream in(v.s);
+    in.imbue(std::locale::classic());
+    in >> x;
+    require(!v.s.empty() && !in.fail() && in.peek() == std::char_traits<char>::eof(), "invalid number");
     return x;
 }
 struct Reader {
