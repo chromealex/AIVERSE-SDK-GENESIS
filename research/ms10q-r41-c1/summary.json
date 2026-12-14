@@ -1,0 +1,19 @@
+{
+  "links": {
+    "overlap_overlap": 92,
+    "unknown_overlap": 8,
+    "unknown_unknown": 9
+  },
+  "stages": [
+    [
+      "contacts",
+      "contact unknown",
+      0,
+      0,
+      0,
+      0,
+      0,
+      6
+    ]
+  ]
+}
