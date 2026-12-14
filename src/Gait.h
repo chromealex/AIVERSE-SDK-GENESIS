@@ -45,6 +45,7 @@ struct Options {
     double massKg=0;    // body mass for the gait ladder; 0 = from hip height (500 kg/m^3 * L^3)
     bool actions=false; // also Jump, Climb, Dig and Paddle (docs/gait.md)
     std::vector<Pose> poses;  // also one looping clip per pose, last
+    double maxCrouch=.08;     // deepest walking crouch, of hip height, that buys reach before the cadence rises (upright walkers: less)
 };
 
 using Rotation=std::array<int64_t,4>;    // local XYZW scaled by 1e6

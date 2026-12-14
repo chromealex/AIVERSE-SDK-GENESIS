@@ -89,7 +89,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
@@ -240,9 +240,19 @@ endforeach()
 # Multiplayer lockstep (src/Sync.h): peers over a reordering network stay identical.
 foreach(mode IN ITEMS 0 1)
   add_executable(sync${mode} tests/Sync.cpp)
-  target_include_directories(sync${mode} PRIVATE examples/scene)
+  target_include_directories(sync${mode} PRIVATE examples/scene examples/netplay)
   target_link_libraries(sync${mode} PRIVATE genesis_package${mode})
   add_test(NAME sync_${mode} COMMAND sync${mode} "${CMAKE_BINARY_DIR}/sync-trace-${mode}.txt")
+endforeach()
+# Socket demo (examples/netplay): two processes, one world over TCP on 127.0.0.1.
+foreach(mode IN ITEMS 0 1)
+  add_executable(netplay${mode} examples/netplay/NetPlay.cpp)
+  target_include_directories(netplay${mode} PRIVATE examples/scene examples/netplay)
+  target_link_libraries(netplay${mode} PRIVATE genesis_package${mode})
+  if(WIN32)
+    target_link_libraries(netplay${mode} PRIVATE ws2_32)
+  endif()
+  add_test(NAME netplay_${mode} COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/netplay.py" "$<TARGET_FILE:netplay${mode}>")
 endforeach()
 add_test(NAME sync_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/sync-trace-0.txt" "${CMAKE_BINARY_DIR}/sync-trace-1.txt")

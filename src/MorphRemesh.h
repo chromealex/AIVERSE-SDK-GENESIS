@@ -10,6 +10,10 @@ struct RemeshOptions {
     double alpha = .6;       // target edge length times the local radius of curvature
     double gradation = .3;   // max growth of the target per unit distance
     int iterations = 6;
+    // Triangle budget: when the curvature targets would give more faces than this,
+    // every target grows by the same factor (Q1 caps assets at 120 000 triangles;
+    // the remesher overshoots by up to ~20 %). 0 = no budget.
+    double budget = 95000;
 };
 
 class Remesher {
@@ -208,6 +212,21 @@ private:
             auto p = body.probe(pos[v]);
             target[v] = opt.alpha*alphaScale*std::max(p.local, 1e-9);
         });
+        // Budget: expected equilateral faces over the current surface.
+        if (opt.budget > 0) {
+            double expect = 0;
+            for (size_t f = 0; f < faceAlive.size(); ++f)
+                if (faceAlive[f]) {
+                    int a = to[3*f + 2], b = to[3*f], c = to[3*f + 1];
+                    double A = .5*norm(faceNormal(a, b, c));
+                    double L = (target[a] + target[b] + target[c])/3;
+                    expect += A/(.433*L*L);
+                }
+            if (expect > opt.budget) {
+                double k = std::sqrt(expect/opt.budget);
+                for (size_t v = 0; v < target.size(); ++v) target[v] *= k;
+            }
+        }
         // Gradation: neighbouring targets differ by at most gradation * distance.
         for (int pass = 0; pass < 6; ++pass) {
             for (size_t f = 0; f < faceAlive.size(); ++f) {

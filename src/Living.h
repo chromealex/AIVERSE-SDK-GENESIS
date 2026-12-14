@@ -44,6 +44,7 @@
 #include "Social.h"
 #include "LivingCrowd.h"
 #include "DetMath.h"
+#include "Snapshot.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -595,6 +596,25 @@ public:
     }
     std::int64_t tick() const { return tick_; }
 
+    // Snapshot of the whole simulation state, for a late joiner or a rollback (Sync.h). It holds
+    // what changes while the world runs (tick, players, regions, ledger, herds, hot animals,
+    // companions, stock, harvest, marks, ecology), not what the world is built from (config,
+    // species, ground, seed): restore() into a world built the same way. Pending commands are
+    // kept, events and timing stats are not. After restore(), digest() and every later step
+    // match the world the snapshot was taken from. restore() returns false on bytes it cannot
+    // read; the world is then in an unknown state and must be restored again or rebuilt.
+    snap::Bytes snapshot() const {
+        snap::Out a;
+        const_cast<World*>(this)->state(a);
+        return std::move(a.b);
+    }
+    bool restore(const snap::Bytes& b) {
+        snap::In a{b};
+        state(a);
+        events_.clear();
+        return a.ok && a.at==b.size();
+    }
+
     // All hot agents (for tests and debug drawing).
     std::vector<Instance> agents() const {
         std::vector<Instance> out;
@@ -603,6 +623,41 @@ public:
     }
 
 private:
+    // Every field that changes while the world runs, for snapshot() and restore(). New state
+    // goes here and into digest().
+    template<class A> void state(A& a) {
+        a(tick_);
+        a.list(players_,[](A& a,Player& p) { a(p.x); a(p.y); a(p.z); a(p.vx); a(p.vz); a(p.crouch); a(p.health); a(p.massKg); a(p.legM); a(p.active); });
+        a.list(commands_,[](A& a,Command& c) { a(c.kind); a(c.order); a(c.reachM); a(c.massKg); a(c.player); });
+        a.map(regions_,[](A& a,Region& r) { a(r.cx); a(r.cz); a(r.herds); });
+        a.map(ledger_,[](A& a,Ledger& l) { a.list(l.herds,[](A& a,Memo& m) { a(m.goneAt); a(m.trust); a(m.fear); a(m.fearAt); }); });
+        a.list(herds_,[](A& a,Herd& h) {
+            a(h.id); a(h.region); a(h.species); a(h.line); a(h.size);
+            a(h.homeX); a(h.homeZ); a(h.wanderM); a(h.fa); a(h.fb); a(h.pa); a(h.pb); a(h.offX); a(h.offZ); a(h.altitude);
+            a(h.tier); a(h.loaded); a(h.goneAt); a(h.trust); a(h.agents); a(h.sparT);
+            a.list(h.roam,[](A& a,crowd::State& st) { a(st.px); a(st.pz); a(st.vx); a(st.vz); });
+            a(h.slotMm); a(h.roamPhase); a(h.alarmTick); a(h.alarmVx); a(h.alarmVz); a(h.alarmUntil);
+            a(h.fear); a(h.fearAt); a(h.ecoOff);
+        });
+        a(freeHerds_);
+        a.list(agents_,[](A& a,Agent& g) {
+            a(g.live); a(g.id); a(g.herd); a(g.member); a(g.species); a(g.line);
+            a(g.x); a(g.y); a(g.z); a(g.vx); a(g.vz); a(g.heading); a(g.speed); a(g.phase); a(g.scale);
+            a(g.stamina); a(g.timer); a(g.panic); a(g.tx); a(g.tz); a(g.target); a(g.hunting); a(g.act); a(g.order);
+            a(g.trust); a(g.stayX); a(g.stayZ); a(g.cooldown); a(g.kept); a(g.packKg); a(g.owner); a(g.rider);
+            a(g.male); a(g.young); a(g.leader); a(g.struck); a(g.heel); a(g.mother); a(g.foe); a(g.actT);
+        });
+        a(freeAgents_);
+        a(companions_);
+        stock_.io(a);
+        a.list(harvest_,[](A& a,husbandry::Harvest& h) { a(h.kills); a(h.total); });
+        a.map(marks_,[](A& a,std::vector<Mark>& v) { a.list(v,[](A& a,Mark& m) { a(m.x); a(m.z); a(m.amount); a(m.at); a(m.predator); }); });
+        eco_.io(a);
+        a(ecoAcc_);
+        for (I* v:{&stats_.generated,&stats_.unloaded,&stats_.promoted,&stats_.demoted,&stats_.kills,&stats_.preyed,&stats_.tamed,
+                   &stats_.bites,&stats_.alarms,&stats_.displays,&stats_.defended,&stats_.charges,&stats_.births}) a(*v);
+    }
+
     struct Herd {
         std::uint64_t id=0, region=0;
         int species=0, line=0, size=0;
