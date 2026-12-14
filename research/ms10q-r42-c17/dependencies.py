@@ -11,7 +11,7 @@ def git(*args):
 
 
 def audit(remote):
-    controls=("8558f981","c0f62cec","2fd36ebd","34d7d4ff","76d310e6")
+    controls=("8558f981","c0f62cec","2fd36ebd","34d7d4ff","76d310e6","94b6acf7","817a032a","94af10aa")
     files=[]
     commits=set()
     for short in controls:
@@ -33,11 +33,14 @@ def audit(remote):
                 raise ValueError("file digest")
             commits.add(commit)
             files.append(dict(path=filename,commit=commit,sha256=expected))
+    e2={}
     for module in ("events","relative"):
         name=f":morphospace/{module}.py"
-        if git("show","641b3118"+name)!=git("show","8558f981"+name):
+        content=git("show","8558f981"+name)
+        e2[module]=hashlib.sha256(content).hexdigest()
+        if git("show","641b3118"+name)!=content:
             raise ValueError("E2 identity")
-    report=dict(files=files,commits=sorted(commits),E2ModulesEqual=True)
+    report=dict(files=files,commits=sorted(commits),E2ModulesEqual=True,E2Packaged=e2)
     if remote:
         heads={l.split()[0].decode() for l in git("ls-remote","--heads","origin").splitlines()}
         reachable=set()

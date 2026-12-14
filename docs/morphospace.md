@@ -57,3 +57,19 @@ Frozen C23 25818cda replaces five modules in a separate package. Six identical i
 | Exported | 0 | 0 |
 
 All 92 previous witnesses were preserved exactly. Eight new witnesses resolve previous uncertainty. All six inputs still contain an unresolved contact. No real lattice, decoded geometry, weld, skin, materials or S1.1 measurements were reached. The two replay checks passed and paired acceptance failed. The extension to the full matrix remains closed. Shared interior alone does not establish a valid exterior seam.
+
+## Stage 1 · R4.2 certified contacts
+
+Independent package replay of C23 freeze a671a602 used unchanged E2 plans and the six R4.1 controls. Both numeric modes and two process hash seeds gave four equal journals. The C17 checker reconstructed all 109 C12 transcript hashes using the original R4.1 probe schedule and C6 bounds. C25 also checked the mathematical interior of every positive witness. All 100 previous witnesses retained their indices, coordinates and signed values. Two newly confirmed overlaps took 394 and 8730 boxes. Seven queries exhausted 16384 boxes each. No gap or tangency was established for those seven.
+
+| Stage | Reached | Completed |
+|---|---:|---:|
+| Input, cover and field preparation | 6 | 6 |
+| Certified contact | 6 | 1 |
+| Adaptive tree | 1 | 0 |
+| Extraction and export | 0 | 0 |
+| Decoded Q1 and S1.1 | 0 | 0 |
+
+One tree reached the fixed limit of 250000 leaves after 304571 node decisions and 288686 field samples. No mesh was available. No complete acceptance, runtime or cross-architecture claim. Targeted CTest passed four checks and failed qualification.
+
+Synthetic C15 controls exposed a tradeoff at a one-step binary64 radial overlap. Two previously recognized orientations now return unknown. A deliberately injected false witness at exact tangency was rejected. This injection had passed the older gate but was never emitted by its ordinary search. Keep boundary regressions separate from the unchanged real controls.
