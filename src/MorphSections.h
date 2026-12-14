@@ -4,12 +4,10 @@
 
 namespace aiverse::genesis::morph {
 
-struct Frame {
-    Vec3 u, v, t;
-};
+// struct Frame is in MorphPlan.h (plan digits use the frames).
 
 namespace detail {
-inline double len3(const Vec3& a) { return std::hypot(a[0], a[1], a[2]); }
+inline double len3(const Vec3& a) { return pyHypot(a); }  // CPython hypot(*a), bit for bit
 inline Vec3 unit3(const Vec3& a) {
     double d = len3(a);
     require(d > 0 && std::isfinite(d), "undefined axis");
