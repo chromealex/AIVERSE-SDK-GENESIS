@@ -94,6 +94,10 @@ public:
         trim.assign(full.segments.size(), Vec2{0, 1});
         for (int p = 0; p < (int)plan.parts.size(); ++p) {
             if (!isSheet(plan.parts[p], opt.aspect) || bySeg[p].empty() || skip.count(p)) continue;
+            if (endRooted(p)) {  // its stub merges into the parent's end dome: no plane separates it
+                skip.insert(p);
+                continue;
+            }
             ++report.sheets;
             planSpans(p, bySeg[p], keep);
         }
@@ -184,6 +188,17 @@ public:
     }
 
 private:
+    // A part rooted at its parent's first or last station without continuing the
+    // parent's sweep (bird wing-tip feathers): the stub sits inside the parent's end
+    // dome, every cut leaks and the retry would contour the whole body twice.
+    bool endRooted(int p) const {
+        const Part& child = full.plan.parts[p];
+        if (child.parent < 0 || child.points.size() < 2) return false;
+        const Part& parent = full.plan.parts[child.parent];
+        bool atEnd = child.points[0] == parent.points.back(), atStart = !atEnd && child.points[0] == parent.points.front();
+        return (atEnd || atStart) && !Body::continues(parent, child, atEnd);
+    }
+
     const Body& full;
     PartMeshOptions meshOpt;
     SheetOptions opt;

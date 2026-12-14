@@ -331,6 +331,47 @@ roots), the flytrap (1.4 mm teeth on the lobe rims set the DC scale), and every
 time above seconds: the serial collapse pass of the remesher and the shared
 finish (`repairFolds`) dominate after DC.
 
+## Seconds per creature: wave collapse, measured budget, plan fixes (14 Dec, third speed pass)
+
+- Edge collapse runs in waves (`Remesher::collapseShort`): each wave takes short
+  edges in scan order whose closed vertex 1-rings are disjoint, checks and
+  projects them in parallel and applies them in order, so the result does not
+  depend on the thread count. Not byte-identical to the serial scan
+  (`MORPH_SERIAL_COLLAPSE=1`); Q1 rows of quadruped, hexapod, cephalopod and
+  serpent 42 are unchanged or better (serpent: smooth now passes).
+- Triangle budget (`RemeshOptions::budget`, 105 000, `MORPH_BUDGET`): counted
+  after the gradation pass (it had shrunk the targets again, so bodies landed at
+  102 000 to 152 000). The estimate starts at 0.8 of the expected faces; after the
+  second iteration, a count over the budget sets the measured ratio, and the next
+  targets grow (collapses only: faces never come back).
+- Sheets rooted at a parent's end station without continuing its sweep (bird
+  wing-tip feathers) are contoured with the body from the start: their cut always
+  leaked, and the retry contoured the whole bird twice (byte-identical, 165 s to 81 s).
+- DC stops a round that changed nothing (same faces, same defects).
+- Plan (Python and C++, parity test): a wing feather whose root lies inside the
+  wing's parent tube is skipped (its labels interleaved body, wing and feather);
+  tail feathers fan out from the tail's end section (rooted along the flat tail
+  they lay inside it and over each other's roots); trap teeth are at most 0.4 of
+  their spacing; a snap trap is placed only where its lobes and teeth (1.38 trap
+  lengths to each side) clear every trap already placed (crossing teeth of
+  neighbouring leaves made sub-millimetre fillets: 3.5 M DC faces).
+- `MORPH_REMESH_LOG=1` prints remesh targets and face counts per stage.
+
+| Case (`morph surface`, 4 cores) | Before this pass | Now |
+|---|---|---|
+| bird 42 | 4 min 23 s, 151 692 faces, 46 label issues | 55 s, 89 564 faces, 0 issues |
+| flytrap 42 | 12 min, 1.17 M faces, 3 179 label issues | 1 min 38 s, 69 102 faces, closed, 24 issues (lobe join loops) |
+| armadillo 42 | 3 min 19 s, 111 642 faces | 2 min 6 s, 87 914 faces, 0 issues |
+| arthropod 42 | 1 min 30 s, 119 748 faces | 46 s, 95 740 faces, 0 issues |
+| pitcher 42 | 56 s, 116 334 faces | 42 s, 72 346 faces, 0 issues |
+| quadruped / hexapod 42 | 11 s / 16 s | 6 s / 11 s |
+| fish / starfish / glider 42 | | 27 s / 8 s / 17 s |
+
+Still not seconds for the large bodies: the octree DC (bird 1.5 M, flytrap 2.4 M
+faces before the remesh) and labelling with fold repair dominate. Thin wide plates
+(trap lobes, plates, wings) need anisotropic cells or swept sheets where they
+touch other parts; today any contact keeps them in DC.
+
 ## Plan change (owner decision, 14 Dec)
 
 Paired organs leave the parent at 45° above (wings, antennae, horns, flaps)

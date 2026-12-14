@@ -56,6 +56,22 @@ def _clear(angle, child, reach):
     return k*(pi/2) + (margin if off >= 0 else -margin)
 
 
+def _buried(part, x):
+    """Whether x lies inside the part's tube (largest section radius, no domes)."""
+    points, radii = part["points"], part["radii"]
+    for i in range(len(points)-1):
+        a, b = points[i], points[i+1]
+        d = [b[0]-a[0], b[1]-a[1], b[2]-a[2]]
+        n = d[0]*d[0] + d[1]*d[1] + d[2]*d[2]
+        t = ((x[0]-a[0])*d[0] + (x[1]-a[1])*d[1] + (x[2]-a[2])*d[2])/n
+        t = min(max(t, 0.), 1.)
+        e = [x[0]-(a[0]+d[0]*t), x[1]-(a[1]+d[1]*t), x[2]-(a[2]+d[2]*t)]
+        r = max(radii[i][0]+(radii[i+1][0]-radii[i][0])*t, radii[i][1]+(radii[i+1][1]-radii[i][1])*t)
+        if e[0]*e[0] + e[1]*e[1] + e[2]*e[2] < r*r:
+            return True
+    return False
+
+
 def _normal(w, h, cx, sy, up):
     """Outward unit normal of the parent section ellipse at direction (cx, sy)."""
     x, y = cx/(w*w), sy/(h*h)
@@ -381,9 +397,21 @@ class _Plan:
         if self.v["cover"] == "feathers" and a["kind"] in ("wing", "tail"):
             for i in range(1, n+1):
                 p, (width, depth) = _sample(part, i/n)
-                fan = (2*i/n-1)*.52 if a["kind"] == "tail" else -.3*sin(yaw)
-                tip = _move(p, _direction(pi+fan, 0), width+length*.18)
                 r = length*.40/n  # 0.8 of the spacing: neighbouring feathers do not overlap
+                if a["kind"] == "tail":
+                    # A fan from the tail's end section: feathers rooted along the flat
+                    # tail lay inside it and over each other's roots (hidden, no patch).
+                    p, (width, depth) = _sample(part, 1.)
+                    s = 2*(i-1)/(n-1)-1 if n > 1 else 0.
+                    p = _move(p, across, .8*width*s)
+                    fan = s*.52
+                    if n > 1:
+                        r = min(r, .64*width/(n-1))
+                else:
+                    if _buried(parent, p):
+                        continue  # inside the body: its root would interleave body, wing and feather labels
+                    fan = -.3*sin(yaw)
+                tip = _move(p, _direction(pi+fan, 0), width+length*.18)
                 self.add(part, [p, tip], [[r,depth], [r*.32,depth*.4]], self.v["accent"], role="feather")
 
     def finish(self):

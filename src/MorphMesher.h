@@ -28,6 +28,8 @@ class Mesher {
 public:
     Mesher(const Body& body, MeshOptions opt = {}) : body(body), opt(opt) {}
 
+    size_t lastFaces = 0;
+    long lastReport = -1;
     Mesh run() {
         setup();
         for (int round = 0;; ++round) {
@@ -68,7 +70,11 @@ public:
                         if (c.size <= 1) continue;
                         forced.push_back({c.x - c.size, c.y - c.size, c.z - c.size, 3*c.size, c.size/2});
                     }
-            if (forced.size() == before) {
+            // A round that changed nothing (same faces, same defects) will not change
+            // either: the forced boxes only cover cells that are already split.
+            bool stalled = round > 0 && mesh.faces.size() == lastFaces && report == lastReport;
+            lastFaces = mesh.faces.size(), lastReport = report;
+            if (forced.size() == before || stalled) {
                 // Defects at the finest cells (a field singularity, e.g. where three
                 // fillets meet): cut the few faces out and close the holes on the surface.
                 if (patch()) morphTime("dc patched defects", report);
