@@ -279,6 +279,7 @@ struct DrawStats { I submitted=0, skinned=0; std::array<I,4> lod{}; double us=0;
 
 class Painter {
 public:
+    int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
     void setBreeds(std::vector<Breed> b) { breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size()); }
@@ -345,12 +346,16 @@ public:
         poses_.resize(std::max(poses_.size(),all.size()));
         samples_.resize(std::max(samples_.size(),all.size()));
         std::size_t used=0, sampled=0;
+        int full=0;
         for (const auto& in:all) {
             if (in.species>=bodies_.size()) continue;
             const auto& b=bodies_[in.species];
             const auto& sp=species[in.species];
             if (in.lod<=2) if (const auto* k=skinnedFor(sp.niche,in.line)) {
-                drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled]);
+                // CPU-skinned full bodies are the costly ones: past the quality cap, baked crowd animation.
+                const bool allowFull=full<maxSkinned || !k->baked;
+                if (in.lod==0 && allowFull) ++full;
+                drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled],allowFull);
                 ++used; ++sampled;
                 ++st.submitted; ++st.lod[in.lod]; ++st.skinned;
                 continue;
@@ -389,19 +394,20 @@ private:
     }
 
     void drawSkinned(render::Renderer3D& r,const Skinned& k,const living::Instance& in,const living::Species& sp,
-                     std::vector<mat4>& scratch,render::BakedSample& sample) {
+                     std::vector<mat4>& scratch,render::BakedSample& sample,bool allowFull=true) {
         const auto& b=*k.body;
         const bool walking=in.speed>.15f*std::max(float(sp.behave.cruiseMmS)*.001f,.05f);
         const bool centred=sp.niche==Niche::flyer || sp.niche==Niche::swimmer;
         const mat4 root=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw);
         // A little brightness variation per animal so a herd of one line does not read as clones.
         const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
-        if (in.lod==0 || !k.baked) {
+        if ((in.lod==0 && allowFull) || !k.baked) {
             Look look; look.scale=in.scale;
             drawBody(r,b,root,in.phase,walking,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
             return;
         }
-        const auto& m=k.lods.empty() ? *b.model : *k.lods[std::min<std::size_t>(std::size_t(in.lod),k.lods.size())-1];
+        const std::size_t level=std::max<std::size_t>(std::size_t(in.lod),allowFull ? 0 : 1);
+        const auto& m=k.lods.empty() || level==0 ? *b.model : *k.lods[std::min(level,k.lods.size())-1];
         const int clip=walking && b.walk>=0 ? b.walk : b.idle;
         sample=render::BakedSample{};
         if (clip>=0) {
@@ -450,6 +456,7 @@ public:
     static constexpr float kTile=128.f;
     float viewM=900.f;
     int buildPerFrame=6;
+    std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
@@ -498,7 +505,7 @@ public:
             const int cx=cx0+dx, cz=cz0+dz;
             const float d=std::hypot((cx+.5f)*kTile-x,(cz+.5f)*kTile-z);
             if (d>viewM+kTile) continue;
-            const int step=d<220 ? 1 : d<420 ? 2 : d<650 ? 4 : 8;
+            const int step=d<ringM[0] ? 1 : d<ringM[1] ? 2 : d<ringM[2] ? 4 : 8;
             auto it=tiles_.find(living::detail::key(cx,cz));
             if (it==tiles_.end() || it->second.step!=step) want.push_back({d,cx,cz,step});
         }
