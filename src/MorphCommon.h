@@ -2,10 +2,17 @@
 // Morphospace runtime: shared math and canonical JSON helpers.
 // Arithmetic mirrors the Python reference (morphospace/*.py) operation by
 // operation so that plans match bit for bit. Build with -ffp-contract=off.
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
 #include <cstdint>
+#include <cstdlib>
+#include <exception>
+#include <thread>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -16,6 +23,56 @@ using Vec3 = std::array<double, 3>;
 using Vec2 = std::array<double, 2>;
 constexpr double PI = 3.141592653589793;
 constexpr double TAU = 6.283185307179586;
+
+// Worker threads for mesher probes (MORPH_THREADS overrides; 1 = serial).
+// Work is split by index and every result is written to its own slot, so the
+// output does not depend on the number of threads.
+inline int morphThreads() {
+    static const int n = [] {
+        if (const char* e = std::getenv("MORPH_THREADS")) return std::max(1, std::atoi(e));
+        unsigned h = std::thread::hardware_concurrency();
+        return h ? (int)h : 1;
+    }();
+    return n;
+}
+template <class F>
+void parallelFor(size_t n, F&& f, size_t grain = 64) {
+    size_t threads = std::min<size_t>((size_t)morphThreads(), (n + grain - 1)/grain);
+    if (threads <= 1) {
+        for (size_t i = 0; i < n; ++i) f(i);
+        return;
+    }
+    std::atomic<size_t> next{0};
+    std::exception_ptr error;
+    std::atomic<bool> failed{false};
+    auto work = [&] {
+        try {
+            for (;;) {
+                size_t a = next.fetch_add(grain);
+                if (a >= n || failed) return;
+                size_t b = std::min(n, a + grain);
+                for (size_t i = a; i < b; ++i) f(i);
+            }
+        } catch (...) {
+            if (!failed.exchange(true)) error = std::current_exception();
+        }
+    };
+    std::vector<std::thread> pool;
+    for (size_t t = 1; t < threads; ++t) pool.emplace_back(work);
+    work();
+    for (auto& t : pool) t.join();
+    if (error) std::rethrow_exception(error);
+}
+
+// Stage timing on stderr when MORPH_TIME is set (seconds since the first call).
+inline void morphTime(const char* stage, long count = -1) {
+    static const bool on = std::getenv("MORPH_TIME") != nullptr;
+    if (!on) return;
+    static const auto t0 = std::chrono::steady_clock::now();
+    double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (count >= 0) std::fprintf(stderr, "  [%7.2f s] %s %ld\n", s, stage, count);
+    else std::fprintf(stderr, "  [%7.2f s] %s\n", s, stage);
+}
 
 [[noreturn]] inline void fail(const std::string& message) { throw std::invalid_argument(message); }
 inline void require(bool ok, const char* message) {

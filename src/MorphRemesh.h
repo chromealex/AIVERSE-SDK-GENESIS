@@ -22,20 +22,26 @@ public:
         faceAlive.assign(nf, 1);
         out.assign(pos.size(), -1);
         vertAlive.assign(pos.size(), 1);
-        std::unordered_map<std::uint64_t, int> half;
+        // Twins by sorting undirected edge keys (a closed manifold pairs every edge once).
+        std::vector<std::pair<std::uint64_t, int>> half(3*(size_t)nf);
         for (int f = 0; f < nf; ++f) {
             for (int k = 0; k < 3; ++k) {
                 int a = m.faces[f][k], b = m.faces[f][(k+1)%3];
                 to[3*f + k] = b;
                 out[a] = 3*f + k;
-                half[edgeKey(a, b)] = 3*f + k;
+                half[3*f + k] = {edgeKey(std::min(a, b), std::max(a, b)), 3*f + k};
             }
         }
-        for (auto& [k, h] : half) {
-            int a = (int)(k >> 32), b = (int)(k & 0xffffffff);
-            auto it = half.find(edgeKey(b, a));
-            require(it != half.end(), "remesh requires a closed manifold");
-            twin[h] = it->second;
+        std::sort(half.begin(), half.end());
+        for (size_t i = 0; i < half.size();) {
+            size_t j = i;
+            while (j < half.size() && half[j].first == half[i].first) ++j;
+            require(j - i == 2, "remesh requires a closed manifold");
+            int h0 = half[i].second, h1 = half[i + 1].second;
+            require(to[h0] != to[h1], "remesh requires a closed manifold");
+            twin[h0] = h1;
+            twin[h1] = h0;
+            i = j;
         }
         for (size_t v = 0; v < pos.size(); ++v)
             if (out[v] < 0) vertAlive[v] = 0;
@@ -45,6 +51,7 @@ public:
     Mesh run() {
         auto t0 = std::chrono::steady_clock::now();
         auto log = [&](const char* stage) {
+            morphTime(stage);
             if (!verbose) return;
             int faces = 0;
             for (char f : faceAlive) faces += f;
@@ -196,11 +203,11 @@ private:
                 local[to[h]] = std::min(local[to[h]], l);
             }
         }
-        for (size_t v = 0; v < pos.size(); ++v) {
-            if (!vertAlive[v]) continue;
+        parallelFor(pos.size(), [&](size_t v) {
+            if (!vertAlive[v]) return;
             auto p = body.probe(pos[v]);
             target[v] = opt.alpha*alphaScale*std::max(p.local, 1e-9);
-        }
+        });
         // Gradation: neighbouring targets differ by at most gradation * distance.
         for (int pass = 0; pass < 6; ++pass) {
             for (size_t f = 0; f < faceAlive.size(); ++f) {
@@ -362,6 +369,27 @@ private:
     void collapseShort() {
         for (int round = 0; round < 4; ++round) {
             int count = 0;
+            // Speculative projections of the short edges' midpoints, in parallel. A
+            // projection depends only on the two end positions, so it is reused
+            // when both ends are still where they were (else computed again).
+            struct Guess {
+                Vec3 a, b, p;
+            };
+            std::vector<int> slot(to.size(), -1);
+            std::vector<int> shortEdges;
+            for (size_t f = 0; f < faceAlive.size(); ++f)
+                if (faceAlive[f])
+                    for (int k = 0; k < 3; ++k) {
+                        int h = 3*(int)f + k;
+                        if (edgeLength(h) < .8*edgeTarget(h)) slot[h] = (int)shortEdges.size(), shortEdges.push_back(h);
+                    }
+            std::vector<Guess> guess(shortEdges.size());
+            parallelFor(shortEdges.size(), [&](size_t i) {
+                int h = shortEdges[i];
+                Guess& g = guess[i];
+                g.a = pos[from(h)], g.b = pos[to[h]];
+                g.p = project(scale(add(g.a, g.b), .5), norm(sub(g.b, g.a)));
+            }, 16);
             for (size_t f = 0; f < faceAlive.size(); ++f) {
                 for (int k = 0; k < 3; ++k) {
                     if (!faceAlive[f]) break;
@@ -369,7 +397,8 @@ private:
                     if (edgeLength(h) >= .8*edgeTarget(h)) continue;
                     Vec3 p = scale(add(pos[from(h)], pos[to[h]]), .5);
                     if (!collapseOk(h, p)) continue;
-                    collapse(h, project(p, edgeLength(h)));
+                    const Guess* g = slot[h] >= 0 ? &guess[slot[h]] : nullptr;
+                    collapse(h, g && g->a == pos[from(h)] && g->b == pos[to[h]] ? g->p : project(p, edgeLength(h)));
                     ++count;
                     if (checkEach) {
                         std::string e = validate();
@@ -460,8 +489,9 @@ private:
     void relax(int passes) {
         for (int pass = 0; pass < passes; ++pass) {
             std::vector<Vec3> moved(pos);
-            for (size_t v = 0; v < pos.size(); ++v) {
-                if (!vertAlive[v]) continue;
+            // Jacobi sweep: every vertex reads the old positions only.
+            parallelFor(pos.size(), [&](size_t v) {
+                if (!vertAlive[v]) return;
                 Vec3 c{0, 0, 0};
                 double w = 0;
                 ring((int)v, [&](int e) {
@@ -485,7 +515,7 @@ private:
                     if (dot(before, after) <= .866*norm(before)*norm(after)) ok = false;
                 });
                 moved[v] = ok ? q : pos[v];
-            }
+            });
             pos.swap(moved);
         }
     }

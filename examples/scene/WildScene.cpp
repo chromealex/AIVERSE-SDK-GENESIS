@@ -9,7 +9,7 @@
 // Controls: W A S D walk (camera-relative), Shift run, C crouch, E offer food, Q strike, R scare,
 // 7 / 8 / 9 order tamed animals follow / stay / guard, Tab spectator (animals ignore the player),
 // drag / arrows orbit, wheel / +- zoom.
-// Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach (scripted player for
+// Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach|flock (scripted player for
 //      captures), GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
@@ -28,6 +28,7 @@
 //      GENESIS_WILD_QUIT_AFTER=N quits after N drawn frames (benchmarks; on a Mac with AIVERSE_BENCH_UNCAPPED=1
 //      for FPS above the display rate, and GENESIS_WILD_GOVERNOR=0 for a fixed look).
 #include "Crowd.h"
+#include "Player.h"
 #include "CrowdGpu.h"
 #include "Wild.h"
 #include "Quality.h"
@@ -88,6 +89,8 @@ struct App {
     std::unique_ptr<Bakery> bakery;
     crowd::Land land;
     render::Mesh sea, avatar;
+    PlayerFigure figure;   // the lofted humanoid (Player.h); the capsule `avatar` stands in when it fails
+    float playerSpeed=0;
     render::Camera cam;
     living::Player player;
     float facing=0;
@@ -179,8 +182,6 @@ struct App {
         auto all=breeds(spec,"genesis-scene-0");
         std::vector<eco::Genome> lines;
         for (const auto& b:all) if (b.niche==bodyplan::Niche::grazer) lines.push_back(b.genes);
-        // Flyers never bake (thin wings): they stay primitive and are not queued.
-        std::erase_if(all,[](const Breed& b) { return b.niche==bodyplan::Niche::flyer; });
         if (bakery) { bakery->clear(); for (const auto& b:all) bakery->want(b); }
         auto species=wildSpecies(spec,lines,densityPermille);
         std::printf("%s",living::describe(species).c_str());
@@ -319,6 +320,7 @@ struct App {
         const float l=std::hypot(vx,vz);
         if (l>1e-3f) { vx=vx/l*speed; vz=vz/l*speed; facing=std::atan2(vz,vx); } else vx=vz=0;
         player.vx=vx; player.vz=vz;
+        playerSpeed=std::hypot(vx,vz);
         player.x+=vx*dt; player.z+=vz*dt;
         // Stay on dry land.
         if (wild->height(player.x,player.z)<wild->sea()+.2f) { player.x-=vx*dt; player.z-=vz*dt; player.vx=player.vz=0; }
@@ -329,6 +331,16 @@ struct App {
         cam.pitch=std::clamp(cam.pitch,.05f,1.5f);
         cam.distance=std::clamp(cam.distance,2.f,600.f);
         cam.target={player.x,player.y+1.4f,player.z};
+        if (script=="flock") {   // the camera follows the nearest flying bird, a few body lengths away
+            float best=1e9f;
+            for (const auto& a:wild->agents()) {
+                if (wild->species()[a.species].niche!=bodyplan::Niche::flyer) continue;
+                const float d=std::hypot(a.x-player.x,a.z-player.z);
+                if (d<best) { best=d; cam.target={a.x,a.y,a.z}; }
+            }
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",4)); cam.pitch=.25f; cam.yaw+=.15f*dt;
+            return;
+        }
         const float3 eye=cam.eye();
         if (eye.y<wild->height(eye.x,eye.z)+1.f) cam.pitch=std::min(cam.pitch+1.5f*dt,1.5f);
     }
@@ -343,6 +355,14 @@ struct App {
         } else if (script=="walk") {
             vx=std::cos(float(scriptT)*.05f); vz=std::sin(float(scriptT)*.05f); speed=1.8f;
             cam.distance=14; cam.pitch=.3f; cam.yaw=facing+3.14159f+.5f;
+        } else if (script=="flock") {
+            float best=1e9f; float3 to{0,0,0};
+            for (const auto& a:wild->agents()) {
+                if (wild->species()[a.species].niche!=bodyplan::Niche::flyer) continue;
+                const float d=std::hypot(a.x-player.x,a.z-player.z);
+                if (d<best) { best=d; to={a.x-player.x,0,a.z-player.z}; }
+            }
+            vx=to.x; vz=to.z; speed=best>30 ? 6.f : 0.f;   // run toward the nearest flock, then watch it
         } else if (script=="approach") {
             float best=1e9f; float3 to{0,0,0};
             for (const auto& a:wild->agents()) {
@@ -408,12 +428,17 @@ struct App {
         quality::apply(look,v);
         wild->collect(v,visible);
         if (bakery) painter.adopt(d,*bakery);
-        const auto painted=painter.draw(renderer,visible,wild->species());
+        const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
         const I trees=land.draw(renderer,player.x,player.z,look.treeM,eye,vp.m);
-        // The player: a simple figure, crouched lower.
-        const float k=crouch ? .65f : 1.f;
-        renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
-                          spectator ? float4{.6f,.6f,.7f,.5f} : float4{.85f,.3f,.2f,1});
+        // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
+        if (figure.ready()) {
+            figure.step(float(dt),wild->riding() ? 0.f : playerSpeed,crouch);
+            figure.draw(renderer,player.x,player.y,player.z,facing,spectator ? float4{.75f,.75f,.85f,.5f} : float4{1,1,1,1});
+        } else {
+            const float k=crouch ? .65f : 1.f;
+            renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
+                              spectator ? float4{.6f,.6f,.7f,.5f} : float4{.85f,.3f,.2f,1});
+        }
         renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
         gfx::PassDesc p;
         const auto& f=renderer.lighting.fogColor;
@@ -454,6 +479,7 @@ struct App {
                 painter.residencyStats().waiting,painter.residencyStats().loads,painter.residencyStats().evictions,
                 (long long)s.crowdMembers,crowdCompute.lastGpu() ? "gpu" : "cpu",crowdCompute.cpuUs(),crowdCompute.gpuUs(),
                 player.x,player.z,wild->player().health,wild->companions().size());
+            if (painter.animator().count) std::printf("clips: %s\n",painter.animator().summary().c_str());
             if (gpuStats) {
                 std::printf("frame %d gpu: %.2f ms/command buffer (max %.2f, %d samples), timeline %.2f ms/frame | gpu passes ms: %s | cpu sections ms: %s\n",frames,
                     gpuMs/std::max(gpuFrames,1),gpuMax,gpuFrames,passSpanMs/std::max(passFrames,1),passTimeline ? top(gpuPass,passFrames,8).c_str() : "n/a",
@@ -525,9 +551,17 @@ struct App {
         a.color(render::rgba(230,230,230)).cylinder({0,0,0},.22f,1.25f,12,true,.2f).sphere({0,1.5f,0},.16f,8,12);
         a.box({.18f,1.32f,0},{.18f,.06f,.06f});   // a nose: which way the player faces
         avatar=a.upload(d);
+        {
+            const char* cache=std::getenv("GENESIS_SCENE_CACHE");
+            const char* home=std::getenv("HOME");
+            const std::filesystem::path dir=cache && *cache ? std::filesystem::path(cache)
+                : std::filesystem::path(home ? home : ".")/".cache"/"genesis-build"/"creatures";
+            if (envInt("GENESIS_WILD_FIGURE",1) && figure.load(d,dir)) std::printf("player figure ready\n");
+        }
         cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=2500; cam.maxDistance=600; cam.minDistance=2;
         densityPermille=envInt("GENESIS_WILD_DENSITY",int(prof.sim.densityPermille));
         statsEvery=envInt("GENESIS_WILD_STATS",60);
+        painter.animator().count=envInt("GENESIS_ANIM_LOG",0)!=0;   // print the clips drawn with each stats line
         quitAfter=envInt("GENESIS_WILD_QUIT_AFTER",0);
         if (const char* s=std::getenv("GENESIS_WILD_SCRIPT")) script=s;
         spectator=envInt("GENESIS_WILD_SPECTATOR",0)!=0;
@@ -546,7 +580,7 @@ struct App {
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
+        if (dev) { figure.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }
