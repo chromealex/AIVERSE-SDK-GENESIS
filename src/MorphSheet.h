@@ -66,10 +66,11 @@ inline DihedralStats dihedral(const Mesh& m) {
     return st;
 }
 
-// A sheet cut whose plane does not separate the stub (thrown by SheetMesher::cut;
+// A sheet cut whose plane does not separate the stub or leaves no single boundary loop (SheetMesher::cutAll;
 // meshSheets then contours that part with the body instead).
 struct SheetLeak {
     int part;
+    std::set<int> parts = {};
 };
 
 class SheetMesher {
@@ -129,10 +130,7 @@ public:
         pos = std::move(mesh.positions);
         faces = std::move(mesh.faces);
         owners.assign(faces.size(), -1);
-        for (auto& span : spans) {
-            if (span.start) cut(*span.start);
-            if (span.end) cut(*span.end);
-        }
+        cutAll();
         compactFaces();
         morphTime("sheet: cut");
         for (auto& span : spans) sweep(span);
@@ -149,6 +147,28 @@ public:
                 out.owners[f] = full.probe(c).owner;
             }
         return out;
+    }
+
+    // Cut every span; a cut that leaks is undone and every leaking part is reported at once.
+    void cutAll() {
+        std::set<int> leaked;
+        for (auto& span : spans) {
+            auto savedPos = pos;
+            auto savedFaces = faces;
+            auto savedOwners = owners;
+            try {
+                if (span.start) cut(*span.start);
+                if (span.end) cut(*span.end);
+            } catch (const SheetLeak& leak) {
+                leaked.insert(leak.part);
+                pos.swap(savedPos), faces.swap(savedFaces), owners.swap(savedOwners);
+            } catch (const std::invalid_argument& e) {  // the cut's boundary is not one loop
+                if (std::getenv("MORPH_VERBOSE")) std::fprintf(stderr, "  cut %s: %s\n", full.plan.parts[span.part].id.c_str(), e.what());
+                leaked.insert(span.part);
+                pos.swap(savedPos), faces.swap(savedFaces), owners.swap(savedOwners);
+            }
+        }
+        if (!leaked.empty()) throw SheetLeak{*leaked.begin(), leaked};
     }
 
 private:
@@ -618,8 +638,10 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
         try {
             mesh = sm.run();
         } catch (const SheetLeak& leak) {
-            require(skip.insert(leak.part).second, "sheet cut: the plane does not separate the stub");
-            morphTime("sheet: cut leaked, contouring the part with the body", leak.part);
+            bool grew = false;
+            for (int p : leak.parts.empty() ? std::set<int>{leak.part} : leak.parts) grew |= skip.insert(p).second;
+            require(grew, "sheet cut: the plane does not separate the stub");
+            morphTime("sheet: cuts leaked, contouring these parts with the body", (long)leak.parts.size());
             continue;
         }
         if (report) *report = sm.report, report->kinds = sm.kinds;
