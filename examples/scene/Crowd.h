@@ -381,9 +381,12 @@ public:
         skinned_.clear(); breeds_.clear();
     }
 
-    DrawStats draw(render::Renderer3D& r,const std::vector<living::Instance>& all,const std::vector<living::Species>& species) {
+    // `dt`: seconds since the last draw, for the clip each real body plays (src/Animate.h).
+    DrawStats draw(render::Renderer3D& r,const std::vector<living::Instance>& all,const std::vector<living::Species>& species,
+                   float dt=1.f/60) {
         const auto t0=std::chrono::steady_clock::now();
         DrawStats st;
+        anim_.tick(std::clamp(dt,0.f,.25f));
         poses_.resize(std::max(poses_.size(),all.size()));
         samples_.resize(std::max(samples_.size(),all.size()));
         std::size_t used=0, sampled=0;
@@ -422,8 +425,19 @@ public:
         st.us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-t0).count();
         return st;
     }
+    std::size_t tracked() const { return anim_.tracked(); }
+    Animator& animator() { return anim_; }
 
 private:
+    Animator anim_;
+
+    // The clip a real body plays now, from the animal's speed, turn, climb, medium and act.
+    animate::Sample choose(const BakedBody& b,const living::Instance& in,const living::Species& sp) {
+        const auto medium=sp.niche==Niche::swimmer ? animate::Medium::water
+                        : sp.niche==Niche::flyer && in.speed>.05f ? animate::Medium::air : animate::Medium::ground;
+        return anim_.choose(b,in.id,in.speed,in.yaw,in.y,medium,animate::moodOf(int(in.act)),
+                            float(sp.behave.cruiseMmS)*.001f*in.scale,in.scale);
+    }
     struct Skinned {
         std::unique_ptr<BakedBody> body;
         std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies, each with its baked animation
@@ -446,25 +460,24 @@ private:
     void drawSkinned(render::Renderer3D& r,const Skinned& k,const living::Instance& in,const living::Species& sp,
                      std::vector<mat4>& scratch,render::BakedSample& sample,bool allowFull=true) {
         const auto& b=*k.body;
-        const bool walking=in.speed>.15f*std::max(float(sp.behave.cruiseMmS)*.001f,.05f);
         const bool centred=sp.niche==Niche::flyer || sp.niche==Niche::swimmer;
+        const animate::Sample a=choose(b,in,sp);
         const mat4 root=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw);
         // A little brightness variation per animal so a herd of one line does not read as clones.
         const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
         if ((in.lod==0 && allowFull) || !k.baked) {
             Look look; look.scale=in.scale;
-            drawBody(r,b,root,in.phase,walking,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
+            drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
             return;
         }
         const std::size_t level=std::max<std::size_t>(std::size_t(in.lod),allowFull ? 0 : 1);
         const auto& m=k.lods.empty() || level==0 ? *b.model : *k.lods[std::min(level,k.lods.size())-1];
-        const int clip=walking && b.walk>=0 ? b.walk : b.idle;
+        // The engine blends row A into row B by `mix` (the shader's mix(A, B, mix)); a lone clip
+        // goes in both slots so no bind-pose row leaks in.
         sample=render::BakedSample{};
-        if (clip>=0) {
-            const float dur=std::max(m.clips[std::size_t(clip)].duration,1e-3f);
-            sample.clipA=clip;
-            sample.timeA=(walking ? in.phase : living::detail::unit(living::detail::mix(in.id^3)))*dur;
-        }
+        sample.clipB=a.clipA; sample.timeB=a.timeA; sample.loopB=a.loopA;
+        if (a.clipB>=0 && a.mix<1) { sample.clipA=a.clipB; sample.timeA=a.timeB; sample.loopA=a.loopB; sample.mix=a.mix; }
+        else { sample.clipA=a.clipA; sample.timeA=a.timeA; sample.loopA=a.loopA; sample.mix=1; }
         render::ModelDraw d;
         d.model=&m;
         d.baked=&sample;

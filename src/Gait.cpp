@@ -656,6 +656,8 @@ Result solve(const Rig& rig,const Options& o) {
                 const double s=(p-d)/(1-d);
                 key.heel[l]=roll*(1-smooth(std::clamp(s/.6,0.,1.)));
                 x=st.travel*(-.5+smooth(s)-(1-d)/d*s*(1-s)*(1-2*s));
+                // A reach-limited stride has no room behind the lift-off point: no overshoot.
+                if (st.reachLimited) x=std::max(x,-.5*st.travel);
                 h=std::sin(pi*s);
                 h*=h;
             }
@@ -680,7 +682,7 @@ Result solve(const Rig& rig,const Options& o) {
         m.lift.push_back(key.lift);
         m.heel.push_back(key.heel);
     };
-    auto fit=[&](const Spec& sp) {
+    auto fitAt=[&](const Spec& sp) {
         Steady st;
         st.spec=sp;
         st.speed=std::sqrt(sp.froude*g*L);
@@ -702,6 +704,17 @@ Result solve(const Rig& rig,const Options& o) {
         st.mid=sp.duty/2;
         st.lead=0;
         while (st.lead<legs-1 && sp.phase[st.lead]!=0) ++st.lead;
+        return st;
+    };
+    // A pitching gait whose hips lose their reach to the pitch pitches less (down to level)
+    // before it gives up stride: a nearly straight leg (rigid coxa above the knee) has little room.
+    auto fit=[&](const Spec& sp) {
+        Steady st=fitAt(sp);
+        for (int k=9;k>=0 && st.reachLimited && sp.pitch!=0;--k) {
+            Spec less=sp;
+            less.pitch=sp.pitch*k/10.;
+            st=fitAt(less);
+        }
         return st;
     };
     auto steadyStep=[](const Steady& st) {
@@ -771,7 +784,7 @@ Result solve(const Rig& rig,const Options& o) {
             Extra e;
             e.st=fit(sp);
             Motion m;
-            for (int k=0;k<frames;++k) push(m,steadyKey(e.st,double(k)/frames),sp.pitch!=0);
+            for (int k=0;k<frames;++k) push(m,steadyKey(e.st,double(k)/frames),e.st.spec.pitch!=0);
             e.clip=bake(m,sp.name,e.st.cycle);
             res.gaits.push_back({sp.name,sp.pattern,sp.froude,e.st.speed,e.st.stride,e.st.cycle,sp.duty,e.st.reachLimited});
             rungs.push_back(e.st);
@@ -820,7 +833,12 @@ Result solve(const Rig& rig,const Options& o) {
             };
             struct Phase {bool stance; double t0, t1, x0, x1, v0, v1; int step;};
             std::vector<std::vector<Phase>> plan(legs);
-            const double dt=D/4000, back=std::max(A.travel,B.travel)/2;
+            // A reach-limited gait (nearly straight legs) lets no foot trail past its own lift-off
+            // point, and no swing swings back behind where it left the ground.
+            const bool tight=A.reachLimited || B.reachLimited;
+            const double dt=D/4000, wide=std::max(A.travel,B.travel)/2;
+            auto back=[&](double tt) {return tight ? lerp(A.travel,B.travel,tt)/2 : wide;};
+            auto tightSwing=[&](double t0) {return B.reachLimited || (A.reachLimited && t0<t2);};
             for (int l=0;l<legs;++l) {
                 auto& P=plan[l];
                 const double p0=frac(-phA[l]);
@@ -836,7 +854,7 @@ Result solve(const Rig& rig,const Options& o) {
                         // earlier if the foot would trail beyond either gait's reach.
                         auto g2=[&](double tt){
                             const double x=xStart-(travelAt(tt)-travelAt(tStart));
-                            return std::max(psi(l,tt)-n-dutyAt(tt),-(x+back));};
+                            return std::max(psi(l,tt)-n-dutyAt(tt),-(x+back(tt)));};
                         double a=std::max(t,tStart), b=a;
                         while (b<D+A.cycle+B.cycle && g2(b)<0) b+=dt;
                         const double tl=g2(a)>=0 ? a : root(g2,b-dt>a ? b-dt : a,b);
@@ -882,6 +900,7 @@ Result solve(const Rig& rig,const Options& o) {
                         key.heel[l]=.60*smooth(std::clamp((p/dutyAt(t)-.55)/.45,0.,1.));
                     } else {
                         x=hermite(ph->x0,-ph->v0*span,ph->x1,-ph->v1*span,sp2);
+                        if (tightSwing(ph->t0)) x=std::max(x,std::min(ph->x0,ph->x1));
                         h=std::sin(pi*sp2);
                         h*=h;
                         key.heel[l]=.60*(1-smooth(std::clamp(sp2/.6,0.,1.)));
