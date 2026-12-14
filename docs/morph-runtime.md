@@ -16,6 +16,7 @@ the exact crossing-graph mesher in `morphospace/mesh.py` / `junctions.py`.
 | `MorphMesher.h` | adaptive octree, 2:1 balance, dual contouring on minimal edges, defect-driven refinement | done, closed manifold |
 | `MorphRemesh.h` | collapse, flips, tangential relaxation with projection | partial: edge split is unstable |
 | `MorphTopology.h` | manifold, orientation and fan checks | done |
+| `MorphSheet.h` | thin organs (wings, fins, leaves): swept spans in normal-angle rings, junction stubs contoured with the body, plane cut + zipper, `meshSheets` -> `PartMesh` | done, see "Thin organs" |
 | `MorphLabel.h` | mesher output contract `PartMesh`: part label per face, one patch per part, join loops | done, see below |
 | `MorphSurface.h` | export surface (labelled triangles), float32 weld, angle normals, `pyHypot` | done |
 | `MorphRig.h` | skeleton from the plan, skin by face part labels (`rig.py`) | done, GLB byte-identical |
@@ -80,7 +81,7 @@ Earth body plans from `bodyplan` (seed 7, DC res 0.6 + collapse/flip/relax):
 | predator | 37 336 | 148 | yes | 15 s |
 | crawler | 121 114 | 269 | yes | 45 s |
 | swimmer | 270 218 | 358 | yes | 134 s |
-| flyer | — | — | — | over 10 min: thin wing membranes need the anisotropic blade mesh |
+| flyer | — | — | — | over 10 min with overlapping feathers; see "Thin organs" |
 
 ## Mesher contract (for the export and thin-organ work)
 
@@ -134,6 +135,64 @@ Earth predator (bodyplan seed 7), defaults (`mesh .3`, `remesh alpha .35`):
 inner side of the arched neck and the smooth-min fillets at sensor and limb
 roots. The remesher cannot split, so density comes from contouring only.
 Coarser settings (demo scene) give more sharp edges.
+
+## Thin organs (`MorphSheet.h`)
+
+A part is a sheet when one of its stations is at least 2.5:1. Along each sheet
+the mesher samples clearance at quarter segments: a station is free when every
+other part (parent, children, siblings) stays `clearance + outerBlend` minor
+radii off its section. Contacts are dilated by one sample; the root is always a
+contact. Then:
+
+1. Every free run becomes a span with cuts at quarter samples, never on a joint.
+2. The implicit body keeps only the contact stubs (`Body(full, keep, trim)`):
+   the cut segment is trimmed 1.5 minor radii past the plane and domed.
+3. The stub body is contoured and remeshed as before (`PartMeshOptions`).
+4. Each cut removes everything beyond the plane (split faces, flood fill from
+   the plane) and leaves one boundary loop, projected onto the section ellipse.
+5. The span is swept: one ring per segment joint, vertices uniform in the
+   normal angle of the ellipse (24 = 15° steps), so a 9:1 rim gets the same
+   dihedral as the flat sides and edges along the organ stay long. Rings and the
+   DC loop are zipped by normal angle. A free tip is a half ellipsoid meshed as
+   arcs across the short axis, poles only at the two rim corners.
+6. `labelSurface` labels the result (argmin part distance), as for `meshPlan`.
+
+`morph export` and `morph surface` use it (`MORPH_NOSHEETS=1` for the plain
+mesher); `morph sheet <vector> <seed>` prints spans, faces, edges over 30° and
+topology; `MORPH_SPANS=1` prints the clearance strip of every sheet. CTest
+`morph_sheet` (`tests/MorphSheet.cpp`): a 6:1 fin, a 9:1 blade and the fish
+reference must be closed manifolds with every part present and swept rings and
+tips free of edges over 30°.
+
+Measured (Linux, 4 cores, DC res 0.6, remesh alpha 0.8, before #18):
+
+| Case | Faces (swept) | Edges over 30° (swept rings and tips) | Manifold | Time |
+|---|---|---|---|---|
+| fish reference, seed 42, plain `meshPlan` | 45 476 | 1 884 | yes | 111 s |
+| fish reference, seed 42, `meshSheets` (6 fins swept) | 30 658 (6 075) | 989 (0) | yes | 53 s |
+| synthetic 6:1 fin on a round body | 7 760 (840) | 579 (0) | yes | 4 s |
+| synthetic 9:1 curved blade on a stem | 16 698 (1 799) | 361 (0) | yes | 6 s |
+| Earth flyer (bodyplan seed 7) | — | — | no | DC body is not a manifold at the tail fan (a29), with or without sheets |
+| grass reference, seed 42 | — | — | no | 40 min, DC body not a manifold at the 0.3 mm leaf roots |
+
+After #18 (half-station knots, finer remesh) the fish is 146 234 faces
+(6 370 swept) with 140 edges over 30°, all in the contoured body; the blade
+68 360 faces with 6. Edges over 30° left on the fish are in the contoured body and the fin stubs
+(the plain mesher has the same ones); swept rings and tips have none.
+Clearance strips (`MORPH_SPANS=1`): grass leaves are free past their first
+two segments; the flyer's wings and tail touch feathers along their whole
+length, only the outer feathers have free tips.
+
+Limits. Zipper strips meet the contoured body at its resolution: with remesh
+alpha 0.8 the DC rim has ~46° steps, so a few zipper edges and most DC stub edges
+stay over 30°; alpha 0.5 removes almost all of them on the blade (388 -> 43
+edges) at twice the faces. A sheet in contact along its whole length (a wing
+carrying feathers at every station, a tail fan) stays in the implicit body.
+
+Plan change (14 Dec, chosen as the faster option while the owner was away,
+easy to revert): wing and tail feathers are 0.8 of their spacing wide
+(`r = length*.40/n`, was `.56`), so neighbours no longer overlap along their
+whole length. Python and C++ changed together; parity holds.
 
 ## Plan change (owner decision, 14 Dec)
 
