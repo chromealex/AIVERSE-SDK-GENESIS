@@ -30,6 +30,7 @@
 #include "Residency.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
+#include <functional>
 #include <cmath>
 #include <deque>
 #include <map>
@@ -521,6 +522,9 @@ public:
     float viewM=900.f;
     int buildPerFrame=6;
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
+    // Vegetation relative to the planet's balance at a point (living::World::vegetation): trees
+    // thin out where grazers ate the forest down and the tile regrows them when it recovers.
+    std::function<float(float,float)> vegetation;
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
@@ -588,7 +592,21 @@ public:
     }
 
     // Keep tiles around (x, z) at the spacing their distance asks for, a few rebuilt per frame.
+    // Re-scatter the trees of a few tiles whose vegetation changed by more than 5 %.
+    void refreshTrees(int perFrame=2) {
+        if (!vegetation) return;
+        int n=0;
+        for (auto& [k,t]:tiles_) {
+            if (n>=perFrame) break;
+            const float v=std::clamp(vegetation((float(t.cx)+.5f)*kTile,(float(t.cz)+.5f)*kTile),0.f,1.f);
+            if (std::fabs(v-t.veg)<.05f) continue;
+            t.trees.clear();
+            scatter(t);
+            ++n;
+        }
+    }
     void update(gfx::Device& dev,float x,float z) {
+        refreshTrees();
         const int span=int(std::ceil(viewM/kTile));
         const int cx0=int(std::floor(x/kTile)), cz0=int(std::floor(z/kTile));
         std::vector<std::tuple<float,int,int,int>> want;
@@ -685,7 +703,7 @@ private:
     int grassX_=1<<30, grassZ_=1<<30;
     I grassDrawn_=0;
     std::array<I,3> lodCount_{};
-    struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; std::vector<Placed> trees; bool scattered=false; };
+    struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; std::vector<Placed> trees; bool scattered=false; float veg=1; };
     static constexpr int kVariants=4;
     struct Variant {
         std::array<std::unique_ptr<render::Model>,3> trunk, crown;
@@ -745,6 +763,7 @@ private:
 
     void scatter(Tile& t) {
         const float area=kTile*kTile/10000.f;
+        t.veg=vegetation ? std::clamp(vegetation((float(t.cx)+.5f)*kTile,(float(t.cz)+.5f)*kTile),0.f,1.f) : 1.f;
         for (int layer=0;layer<int(trees_.size());++layer) {
             std::uint64_t h=living::detail::mix(living::detail::key(t.cx,t.cz)*977+std::uint64_t(layer));
             const int n=int(trees_[std::size_t(layer)].perHa*area);
@@ -754,6 +773,8 @@ private:
                 // Groves: thin trees out where a low-frequency hash says meadow.
                 const auto g=living::detail::mix(living::detail::key(int(std::floor(x/24)),int(std::floor(z/24)))^0x51);
                 if (living::detail::unit(g)<.45f) continue;
+                // Eaten down: the same trees go first and come back first (a stable hash per tree).
+                if (living::detail::unit(living::detail::mix(h^0x76656765ULL))>=t.veg) continue;
                 const float y=ground_.height(x,z);
                 if (y<ground_.sea+.8f) continue;
                 t.trees.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^7)),.75f+.5f*living::detail::unit(living::detail::mix(h^13)),layer,int(living::detail::mix(h^17)%kVariants)});

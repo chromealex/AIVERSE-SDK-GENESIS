@@ -10,6 +10,7 @@
 #include "Evolution.h"
 #include "PlantPlan.h"
 #include "Biome.h"
+#include "History.h"
 #include "Voice.h"
 #include "Symbiosis.h"
 #include "Depths.h"
@@ -557,6 +558,101 @@ Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
+// An integer key of a request, in [lo, hi].
+long long integerKey(const Value& v,const std::string& key,long long lo,long long hi) {
+    long long n=-1;
+    auto end=v.s.data()+v.s.size();
+    auto parsed=std::from_chars(v.s.data(),end,n);
+    if (v.type!=Value::Type::Number || parsed.ec!=std::errc{} || parsed.ptr!=end || n<lo || n>hi)
+        throw std::invalid_argument("Expected integer "+key+" "+std::to_string(lo)+".."+std::to_string(hi));
+    return n;
+}
+
+// The planet history keys (History.h): seed, epochs, events.
+struct HistoryArgs { history::Settings settings; bool evolve=false; bool full=false; };
+history::Event eventArg(const Value& v) {
+    if (!v.isObject()) throw std::invalid_argument("Expected an event object");
+    history::Event ev;
+    bool typed=false, timed=false;
+    for (const auto& [key,x] : v.obj) {
+        if (v.find(key)!=&x) throw std::invalid_argument("Duplicate event key");
+        if (key=="type") {
+            if (x.type!=Value::Type::String || !history::kind(x.s,ev.kind))
+                throw std::invalid_argument("Expected event type drought, eruption or glaciation");
+            typed=true;
+        } else if (key=="epoch") { ev.epoch=int(integerKey(x,"event epoch",1,16384)); timed=true; }
+        else if (key=="length") ev.length=int(integerKey(x,"event length",1,4096));
+        else if (key=="strengthPermille") ev.strengthPermille=integerKey(x,"event strengthPermille",0,2000);
+        else throw std::invalid_argument("Unknown event key "+key);
+    }
+    if (!typed || !timed) throw std::invalid_argument("An event needs type and epoch");
+    return ev;
+}
+// Splits the history keys off a planet request; the rest goes to read().
+std::string historyArgs(const std::string& args,HistoryArgs& out,bool biomes) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (key=="plans") {
+            if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
+            out.full=v.s=="1";
+        } else if (biomes && key=="evolve") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected evolve true or false");
+            out.evolve=v.b;
+        } else if (key=="seed") out.settings.seed=std::uint64_t(integerKey(v,"seed",0,4294967295LL));
+        else if (key=="epochs") out.settings.epochs=int(integerKey(v,"epochs",64,16384));
+        else if (key=="events") {
+            if (v.type==Value::Type::String && (v.s=="auto" || v.s=="none")) {
+                out.settings.autoEvents=v.s=="auto";
+                out.settings.events.clear();
+            } else if (v.isArray()) {
+                if (v.arr.size()>32) throw std::invalid_argument("Expected at most 32 events");
+                out.settings.autoEvents=false;
+                for (const auto& e : v.arr) out.settings.events.push_back(eventArg(e));
+            } else throw std::invalid_argument("Expected events \"auto\", \"none\" or an array");
+        } else rest.set(key,v);
+    }
+    if (biomes && !out.evolve && (obj.find("seed") || obj.find("epochs") || obj.find("events")))
+        throw std::invalid_argument("seed, epochs and events need evolve true");
+    return plugins::json::dump(rest);
+}
+biome::Planet biomePlanet(const std::string& rest,std::string& preset) {
+    const auto r=read(rest,true,true,true);
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    biome::Planet p;
+    p.env=environment(r);
+    p.tiltTenths=r.planet.tiltTenths;
+    p.dayHours=r.planet.dayHours;
+    p.orbitMilliAU=r.planet.orbitMilliAU;
+    p.eccentricityPermille=r.planet.eccentricityPermille;
+    preset=r.preset;
+    return p;
+}
+
+// Biomes of one planet: climate cells, biome kinds, their life, food webs and
+// links. With evolve, every biome's animals are its own evolved lines.
+std::string biomesReply(const std::string& args) {
+    HistoryArgs x;
+    std::string preset;
+    const auto p=biomePlanet(historyArgs(args,x,true),preset);
+    auto atlas=biome::atlas(p);
+    if (x.evolve) atlas=history::atlas(p,history::run(p,atlas,x.settings));
+    return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+preset+"\","+biome::json(atlas,x.full).substr(1);
+}
+
+// The planet's history: evolution in every biome, catastrophes, the tree of life.
+std::string historyReply(const std::string& args) {
+    HistoryArgs x;
+    std::string preset;
+    const auto p=biomePlanet(historyArgs(args,x,false),preset);
+    const auto atlas=biome::atlas(p);
+    const auto h=history::run(p,atlas,x.settings);
+    return "{\"schema\":1,\"experiment\":\"history\",\"preset\":\""+preset+"\","+history::json(h,atlas,p,x.full).substr(1);
+}
+
 // Gas and sea of a request, for the voice model.
 voice::Atmosphere atmosphere(const Request& r) {
     voice::Atmosphere a;
@@ -666,13 +762,6 @@ AtlasArgs atlasArgs(const std::string& args,const std::map<std::string,std::pair
     out.atlas=biome::atlas(p);
     out.preset=r.preset;
     return out;
-}
-
-// Biomes of one planet: climate cells, biome kinds, their life, food webs and links.
-std::string biomesReply(const std::string& args) {
-    const auto a=atlasArgs(args,{{"plans",{0,1}}});
-    const bool full=a.flags.count("plans") && a.flags.at("plans")==1;
-    return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+a.preset+"\","+biome::json(a.atlas,full).substr(1);
 }
 
 // Pollination, mutualisms and parasites of every biome (src/Symbiosis.h).
@@ -1019,6 +1108,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 return reply.ok(plugins::json::dump(voiceReply(read(rest,true,true,true),x)));
             }
             if (method=="biomes") return reply.ok(biomesReply(args));
+            if (method=="history") return reply.ok(historyReply(args));
             if (method=="symbiosis") return reply.ok(symbiosisReply(args));
             if (method=="depths") return reply.ok(depthsReply(args));
             if (method=="microfauna") return reply.ok(microfaunaReply(args));

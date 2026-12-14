@@ -5,6 +5,7 @@
 #include "MorphEmotion.h"
 #include "MorphUv.h"
 #include "MorphSheet.h"
+#include "MorphCoat.h"
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -23,7 +24,7 @@ static std::string slurp(const char* path) {
     s << f.rdbuf();
     return s.str();
 }
-// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--actions] [--motion] [--manoeuvres] [--emotions] [--gravity G] [--mass KG]`
+// `morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--actions] [--motion] [--manoeuvres] [--emotions] [--gravity G] [--mass KG] [--coat coat.json]`
 // --emotions adds Fear, Threat, Curious (face, tail and organs; walkers also hold the posture on their legs).
 // --manoeuvres adds Soar/Hover/Dive/Bank*, SwimFast/SwimLeft/SwimRight/Jet, GlideLeft/Right (implies --motion).
 // --gaits adds the faster gaits and transitions, --actions Jump/Climb/Dig/Paddle (both imply --gait).
@@ -43,9 +44,10 @@ static Mesh readMesh(const std::string& text, std::vector<Vec4>* colors) {
 }
 
 static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv) {
-    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--actions] [--motion] [--manoeuvres] [--emotions] [--gravity G] [--mass KG]");
+    require(argc >= 6, "usage: morph export <vector.json> <seed> <mesh.json|-> <out.glb> [--gait] [--gaits] [--actions] [--motion] [--manoeuvres] [--emotions] [--gravity G] [--mass KG] [--coat coat.json]");
     bool walk = false, move = false, ladder = false, acts = false, turns = false, moods = false;
     double gravity = 1, mass = 0;
+    std::optional<CoatLook> coat;
     for (int i = 6; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--gait") walk = true;
@@ -56,7 +58,12 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
         else if (a == "--manoeuvres") move = turns = true;
         else if (a == "--emotions") moods = true;
         else if (a == "--gravity" && i + 1 < argc) gravity = std::stod(argv[++i]);
-        else fail("unknown option " + a);
+        else if (a == "--coat" && i + 1 < argc) {
+            // The `coat` method's reply (or its "coat" object): painted pattern and cover tiles.
+            Json doc;
+            require(aiverse::plugins::json::parse(slurp(argv[++i]), doc), "coat JSON");
+            coat = parseCoat(doc);
+        } else fail("unknown option " + a);
     }
     auto t0 = std::chrono::steady_clock::now();
     std::vector<Vec4> colors;
@@ -99,9 +106,10 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
         require(colors.size() == surface.positions.size(), "color count");
         surface.colors = colors;
     }
+    if (coat) paintCoat(plan, surface, *coat, seed);
     surface = unwrap(surface);
     Skin skin = bindSkin(plan, surface);
-    Materials pbr = buildMaterials(plan, surface, seed);
+    Materials pbr = coat ? buildCoatMaterials(plan, surface, seed, *coat) : buildMaterials(plan, surface, seed);
     std::vector<AnimClip> clips;
     std::vector<int> walking;
     std::vector<AnimClip> postures;  // gait poses under the emotion clips

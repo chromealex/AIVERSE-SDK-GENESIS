@@ -1,6 +1,6 @@
 // genesis_bake: one creature of the demo scene, morphospace/1 vector -> skinned, walking GLB.
 //
-//   genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk]
+//   genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json]
 //
 // Writes out.glb and out.glb.json (the sidecar of Bake.h: gait stride and speed, leg nodes, ground),
 // both through a temporary file and a rename, so a reader never sees half a file. Exit 0 on success,
@@ -29,7 +29,7 @@ void put(const std::string& path,const std::string& bytes) {
 int main(int argc,char** argv) try {
     using namespace aiverse::genesis::scene;
     if (argc<3) {
-        std::cerr<<"usage: genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk]\n";
+        std::cerr<<"usage: genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json]\n";
         return 2;
     }
     bake::Options o;
@@ -40,6 +40,15 @@ int main(int argc,char** argv) try {
         else if (a=="--gravity" && i+1<argc) o.gravity=std::stod(argv[++i]);
         else if (a=="--start" && i+1<argc) o.start=std::stoi(argv[++i]);
         else if (a=="--no-walk") o.walk=false;
+        else if (a=="--coat" && i+1<argc) {
+            // The `coat` method's reply: painted pattern and cover tiles (MorphCoat.h).
+            std::ifstream f(argv[++i],std::ios::binary);
+            std::stringstream t;
+            t<<f.rdbuf();
+            aiverse::plugins::json::Value doc;
+            if (!aiverse::plugins::json::parse(t.str(),doc)) { std::cerr<<"genesis_bake: coat JSON\n"; return 2; }
+            o.coat=aiverse::genesis::morph::parseCoat(doc);
+        }
         else { std::cerr<<"genesis_bake: unknown option "<<a<<"\n"; return 2; }
     }
     std::ifstream in(argv[1],std::ios::binary);
