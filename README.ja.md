@@ -41,23 +41,23 @@ git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
 
 ## 使い方
 
-generate で変形パラメータを計算します。ホストは pump() を通して JSON を返します。GLB と PNG の生成にはオフラインの例を参照してください。
+惑星パラメータとデザイナーのブリーフを渡して world を呼び出します。"schema" を付けると、コードが前提とする応答バージョンを固定できます。ホストは pump() を通して JSON を返します。GLB と PNG の生成にはオフラインの例を参照してください。
 
 ```cpp
 #include "engine/platform/Plugins.h"
 #include <iostream>
 
 void experiment() {
-    aiverse::plugins::call("genesis", "generate",
-        R"({"lineage":"deer","gravityMilliG":1000,"generations":192})",
+    aiverse::plugins::call("genesis", "world",
+        R"({"preset":"earth","seed":7,"schema":29,"creatures":[{"role":"grazer"}]})",
         [](const aiverse::plugins::Result& r) {
             std::cout << (r.ok ? r.data : r.error) << '\n';
         });
 }
 ```
 
-[GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[開発者ガイド](docs/guide.md) · [API](docs/api.md) · [サンプルゲーム](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## 制限とライセンス
 
-macOS と Metal で検証済みです。静止ポーズのみ対応します。写実性は元のモデルと照明に依存します。元のモデル 30 点は CC0 です。SDK コードのライセンスは未定です。Virtual Earth の研究トラックは SDK から分離され、凍結されました。
+macOS と Metal で検証済みです。静止ポーズのみ対応します。写実性は元のモデルと照明に依存します。元のモデル 30 点は CC0 です。SDK コードは Apache-2.0 ライセンスで提供されます（[LICENSE](LICENSE)）。Virtual Earth の研究トラックは SDK から分離され、凍結されました。
