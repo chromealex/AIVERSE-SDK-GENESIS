@@ -208,6 +208,7 @@ set(GENESIS_BLENDER_PYTHON "" CACHE FILEPATH "Python with the bpy module (pip in
 set(GENESIS_USD_PYTHON "" CACHE FILEPATH "Python with usd-core (pip install usd-core): USD check")
 add_test(NAME export_engines COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/export_engines.py"
          "$<TARGET_FILE:genesis_export>" "${CMAKE_BINARY_DIR}/export" --blender "${GENESIS_BLENDER_PYTHON}"
+         --usd "${GENESIS_USD_PYTHON}"
          ${morph_validator})
 # WAV export of the planet's animal sounds (examples/Voice.cpp).
 add_executable(genesis_voice examples/Voice.cpp)

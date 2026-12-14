@@ -1,6 +1,6 @@
 """genesis_export (examples/Export.cpp, docs/export.md): engine-ready GLB for Blender, Unity, Unreal.
 
-usage: export_engines.py <genesis_export> <work-dir> [--blender PYTHON] [--validator DIR]
+usage: export_engines.py <genesis_export> <work-dir> [--blender PYTHON] [--usd PYTHON] [--validator DIR]
 
 Exports, from morphospace/references and morphospace/forms:
   quadruped   SDF mesher, walking clips          cactus, grass   plant: tubes, static
@@ -12,6 +12,8 @@ rest pose on y = 0, metres (body size within a sane range), static plants withou
 the JSON sidecar matching the GLB. With --validator: Khronos glTF Validator, no errors.
 With --blender (a Python that imports bpy): tests/blender_import.py imports every file,
 checks armature, weights, actions, textures, ground, and round-trips them through FBX.
+With --usd (a Python with usd-core): quadruped, starfish and cactus are also exported with
+--usdz and --usda and checked by tests/usd_check.py (OpenUSD validators, UsdSkel skinning).
 """
 import argparse
 import json
@@ -87,6 +89,7 @@ def main():
     ap.add_argument("export", type=Path)
     ap.add_argument("work", type=Path)
     ap.add_argument("--blender", default="")
+    ap.add_argument("--usd", default="")
     ap.add_argument("--validator", type=Path)
     a = ap.parse_args()
     a.export = a.export.resolve()
@@ -98,10 +101,13 @@ def main():
         (refs/"grass.json", [], True, []),
         (forms/"starfish.json", ["--tubes"], False, ["Swim"]),
     ]
-    files = []
+    files, usd = [], []
     for vector, extra, plant, clips in cases:
         out = a.work/(vector.stem + ".glb")
-        run(a.export, "asset", vector, out, *extra)
+        with_usd = bool(a.usd) and vector.stem in ("quadruped", "starfish", "cactus")
+        run(a.export, "asset", vector, out, *extra, *(["--usdz", "--usda"] if with_usd else []))
+        if with_usd:
+            usd += [out.with_suffix(".usdz"), out.with_suffix(".usda")]
         doc = inspect(out, plant, clips)
         files.append(out)
         print(f"{out.name}: {len(doc['meshes'][0]['primitives'])} materials, "
@@ -122,6 +128,12 @@ def main():
             r = subprocess.run(["node", "-e", VALIDATE, str(f)], cwd=a.validator, capture_output=True, text=True)
             require(r.returncode == 0, f"{f.name}: glTF Validator: {r.stdout}{r.stderr}")
             print(f"  validator {f.name}: {r.stdout.strip().splitlines()[0]}")
+    if a.usd:
+        r = subprocess.run([a.usd, str(ROOT/"tests"/"usd_check.py"), *map(str, usd)], capture_output=True, text=True)
+        print("\n".join(l for l in r.stdout.splitlines() if l.startswith(("{", "FAIL", "usd "))))
+        require(r.returncode == 0, "USD check:\n" + r.stdout[-3000:] + r.stderr[-3000:])
+    else:
+        print("USD check skipped (configure with -DGENESIS_USD_PYTHON=<python with usd-core>)")
     if a.blender:
         r = subprocess.run([a.blender, str(ROOT/"tests"/"blender_import.py"), *map(str, files), "--fbx", str(a.work/"fbx")],
                            capture_output=True, text=True)

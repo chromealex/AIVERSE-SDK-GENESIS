@@ -82,9 +82,9 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 целочисленно, для поворота узла и tint экземпляра. Подключено к демо-сцене; к `genesis_wild` — следующим шагом.
 
 **Экспорт в Blender, Unity, Unreal** `genesis_export` ([docs/export.md](docs/export.md)): вид или
-целый мир (`genesis_export world earth out/`) в GLB с именованными костями и материалами, началом
+целый мир (`genesis_export world earth out/`) в GLB и USD/USDZ (`--usdz`) с именованными костями и материалами, началом
 координат на земле, клипами и паспортом; растения — статичные меши из трубок (`src/MorphTubes.h`).
-Импорт проверен в Blender 5.3 headless и glTF Validator (CTest `export_engines`); Unity и Unreal — по
+Импорт проверен в Blender 5.3 headless, glTF Validator и валидаторами OpenUSD (CTest `export_engines`); Unity и Unreal — по
 инструкции, автоматически не проверены.
 
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
