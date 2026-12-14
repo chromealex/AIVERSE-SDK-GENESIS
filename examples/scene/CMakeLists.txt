@@ -2,6 +2,16 @@
 # Standalone on purpose: the root CMakeLists builds only the headless harness and never the full engine.
 #   cmake -S examples/scene -B "$BUILD_ROOT/scene" -DAIVERSE_ROOT=... && cmake --build "$BUILD_ROOT/scene" --target genesis_scene
 cmake_minimum_required(VERSION 3.22)
+# An Intel CMake on Apple silicon (/usr/local Homebrew) targets x86_64 by default, and the scene then runs
+# under Rosetta, about 1.4x slower on the CPU: build for the machine's own CPU unless the caller chose
+# architectures. Only here: the root checks keep the default, their Python parity is exact on x86_64.
+if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
+  execute_process(COMMAND sysctl -n hw.optional.arm64 OUTPUT_VARIABLE genesis_arm64
+                  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(genesis_arm64 STREQUAL "1")
+    set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "Target architecture (Apple silicon)" FORCE)
+  endif()
+endif()
 project(GenesisScene LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
