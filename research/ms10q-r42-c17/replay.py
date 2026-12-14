@@ -70,6 +70,7 @@ def replay(field,schedule,records,owners):
     for ids,lo,hi in roots:
         event("root",ids,lo,hi)
         queue.append((ids,lo,hi,0))
+    tangent=False
     unresolved=None
     while queue and nodes<16384:
         ids,lo,hi,h=queue.popleft()
@@ -86,7 +87,13 @@ def replay(field,schedule,records,owners):
         if ok:
             cell("inside",(p,values))
             return end("overlap","cell",(ids,p,values))
-        axis=max(range(3),key=lambda j:hi[j]-lo[j])
+        if h==0:
+            point=touch([records[i]["_data"] for i in ids])
+            if point is not None:
+                cell("tangent",point)
+                tangent=True
+                continue
+        axis=max(range(3),key=lambda j:Fraction(hi[j])-Fraction(lo[j]))
         mid=p[axis]
         if h>=48 or not lo[axis]<mid<hi[axis]:
             reason="depth" if h>=48 else "collapse"
@@ -98,10 +105,38 @@ def replay(field,schedule,records,owners):
         queue.append((ids,lo[:axis]+(mid,)+lo[axis+1:],hi,h+1))
     if queue or unresolved:
         return end("unknown","budget" if queue else unresolved)
-    return end("gap","cover")
+    return end("tangent","exact") if tangent else end("gap","cover")
 
 
 def match(actual,expected):
     need(actual["proof"]==expected["proof"],"transcript mismatch")
     for k in ("kind","point","indices","values"):
         need(encode(actual[k])==encode(expected[k]),"decision mismatch")
+
+
+def touch(data):
+    """Exact common boundary for two coordinate-aligned flat circular products."""
+    items=[]
+    for a,b,t,u,v,twist,r,s,length,left,right in data:
+        if twist or (left,right)!=(None,None) or not (r[0]==r[1]==s[0]==s[1]>0):
+            return None
+        axes=[]
+        for direction in (t,u,v):
+            nonzero=[i for i,x in enumerate(direction) if x]
+            if len(nonzero)!=1 or abs(direction[nonzero[0]])!=1:
+                return None
+            axes.extend(nonzero)
+        j=axes[0]
+        if len(set(axes))!=3 or any(a[i]!=b[i] for i in axes[1:]) or (b[j]-a[j])*t[j]<=0:
+            return None
+        items.append((j,list(map(Fraction,a)),Fraction(r[0]),sorted(map(Fraction,(a[j],b[j])))))
+    (j,a,r,(l,h)),(k,b,s,(m,n))=items
+    if j!=k:
+        return None
+    low,high=max(l,m),min(h,n)
+    distance2=sum((x-y)**2 for i,(x,y) in enumerate(zip(a,b)) if i!=j)
+    if low>high or distance2>(r+s)**2 or (low!=high and distance2!=(r+s)**2):
+        return None
+    point=[x+(y-x)*r/(r+s) for x,y in zip(a,b)]
+    point[j]=(low+high)/2
+    return tuple(map(str,point))
