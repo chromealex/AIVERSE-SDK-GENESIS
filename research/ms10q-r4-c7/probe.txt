@@ -1,0 +1,1 @@
+{"contact unknown": 6, "pair overlap": 92, "pair unknown": 17, "points": 563}
