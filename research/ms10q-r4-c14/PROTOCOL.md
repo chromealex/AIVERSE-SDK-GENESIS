@@ -1,0 +1,34 @@
+# C14 · R4 · paired audit before implementation
+
+Base 8558f9816f8e20aeef382d0cc75a3305467a0c5e. C17 7ed92254,
+C23 462913bb, E2 641b3118, S1.1 c447e308. No real R4 evaluation
+before the C23 freeze. Before that use archived R2, analytic and synthetic
+controls only. The previous R3 overlay is not an R2 or R4 result.
+
+Hypothesis: R4 can repair surface defects without losing any prior export,
+prior full pass or individual successful gate. Count matched improvements,
+losses, changed first errors, missing inputs and known refusals separately.
+One observation per (mode,scope,seed,index), 28 references and 182 midpoints
+per mode. Match exact input plan, never the output digest. R2 reference
+plans may differ by architecture from E2. Reject substitution. No
+cross-architecture fallback. Require identical outcomes and GLB/map digests
+between numeric modes, check independent replay separately. E2 audit must
+retain all 12046 records, both directions per producer, both seeds.
+No change to the original 14 vectors or any thresholds. Thickness in metres
+at least max(0.00002,0.00002 D), length error at most 10%, radii 15%,
+smooth angles 30 degrees. Keep all other Q1 checks including physical
+boundary, coverage, materials, skin, caps and S1.1. No guessed stations.
+An R2 detail pass is not a full pass. Preserve the two prior full passes.
+
+Track 15 planes from earlier exports and 21 additional R2 planes by
+original plan assignments. New R4 planes count separately. A failed
+object need not have all failed planes. Measure all fixed planes separately
+or mark them unknown. A missing GLB cannot be measured. No acceptance
+for missing evidence. Strict failure on omission, duplicates, unknown
+checks, altered plans or any refusal. Preserve failure categories without
+publishing labels. Test synthetic identity, disjoint losses and gains,
+changed errors, lost prior pass, duplicate, altered binding, missing
+measurements and mode drift. Only C17 runs the full package. After freeze,
+check available journals or reproduce C23's preregistered small probe
+with exactly frozen inputs. No retry by result or selection of geometry.
+GPU-TWIN: exempt — offline read-only journal comparison.
