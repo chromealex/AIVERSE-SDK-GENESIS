@@ -11,10 +11,10 @@ for f in stage.py pins.json; do
 done
 git show 27cd1c1801bdb2437ca95818cca703b05f906601:research/ms10q-r41-c25/proof.py > "$out/proof.py"
 export PYTHONPATH="$out:$out/r41:$out/r41/tests"
-python3.11 -B "$out/stage.py"
+python3 -B "$out/stage.py"
 cmp morphospace/r4/contacts.py "$out/r41/morphospace/r4/contacts.py"
 for seed in 1 2; do
-  PYTHONHASHSEED=$seed python3.11 -B research/ms10q-r41-c12/replay.py > "$out/$seed.txt"
+  PYTHONHASHSEED=$seed python3 -B research/ms10q-r41-c12/replay.py > "$out/$seed.txt"
 done
 cmp "$out/1.txt" "$out/2.txt"
 cat "$out/1.txt"
