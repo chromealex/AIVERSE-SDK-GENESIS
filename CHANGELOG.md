@@ -29,6 +29,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - Hunting, breeding and domestication (#33), riding and draught animals (#45), Studio world from a description (#41), seasons of plants in the demo scene (#46); see their docs and STATUS.md.
 - Coats on exported bodies: `morph export --coat` and `genesis_bake --coat` paint the `coat` reply as vertex colours and add 128x128 cover tiles (fur, feathers, scales, chitin, plates, shell, skin, down); CTest `morph_coat`. `coat` fur colours now use linear melanin albedos and pattern spacing follows the pattern kind (values only, schema 1).
 
+### Changed
+- Engine pin raised to AIVERSE `ccb34213` (physical sky for other planets, AIVERSE PR 591); `api` reports it as `engine`. The demo scenes now get the planet's radius, scale heights, dust colour and ground albedo in PRISMA's physical sky, and `genesis_scene` turns the sky on by default.
+
 ## 0.1.0 · 2026-12-14
 
 First versioned release of the SDK.
