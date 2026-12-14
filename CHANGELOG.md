@@ -58,6 +58,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - CI on Linux, macOS and Windows with a cross-OS determinism check of the Fixed-mode outputs (`.github/workflows/platforms.yml`, #30).
 
 ### Changed
+- Engine pin raised to AIVERSE `7d8b7b3c` (GL ES samplers read at full precision, AIVERSE PR 593): PRISMA ambient occlusion no longer draws bands on GL backends and is on by default from the high profile everywhere.
 - Engine pin raised to AIVERSE `e7d70775` (TerraWeave meadow blades no longer render black, AIVERSE PR 592, #72); `genesis_wild` draws the plan-coloured meadow grass by default (`GENESIS_WILD_MEADOW=0` for the classic grass).
 - Engine pin raised to AIVERSE `ccb34213` (physical sky for other planets, AIVERSE PR 591, #68); `api` reports it as `engine`. The demo scenes now get the planet's radius, scale heights, dust colour and ground albedo in PRISMA's physical sky, and `genesis_scene` turns the sky on by default.
 

@@ -15,7 +15,7 @@ Every task must point at an item below. New stages start only after stage 3.
 - [x] Replace the 81 KB handoff with [STATUS.md](STATUS.md); rewrite this roadmap; simplify README in all nine languages.
 - [ ] Back up and prune local branches (fewer than 10 left).
 - [ ] Choose a code licence (MIT or Apache-2.0).
-- [x] Update the engine pin (`e7d70775`, Dec 14) and run `consumer_check.py`.
+- [x] Update the engine pin (`7d8b7b3c`, Dec 14) and run `consumer_check.py`.
 - [x] Close Core 2.0 minimally: one reproducible ECS population run through the plugin in both numeric modes, under CTest (`ecosystem`).
 
 **Exit:** a fresh clone builds from README, CTest is green in modes 0 and 1, no science results in the repository.
