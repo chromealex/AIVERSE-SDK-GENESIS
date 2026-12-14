@@ -10,12 +10,19 @@
 //      GENESIS_SCENE_RECORD=<dir> writes frames <dir>/f00000.ppm... at fixed 1/30 s steps, then quits after
 //      GENESIS_SCENE_RECORD_FRAMES (default 300 = 10 s); run.sh --video turns them into an MP4 with ffmpeg.
 //      GENESIS_SCENE_FOCUS=herd|hunters|flyers|swimmers|crawlers: the niche the camera follows first.
+//      Day and season (src/Biome.h): the scene stands in one biome of the planet's atlas, the largest land
+//      biome with grazers or the one at GENESIS_SCENE_LATITUDE (tenths of a degree); the sun follows that
+//      latitude through GENESIS_SCENE_DAY_SECONDS per planet day (default 180) and a year of
+//      GENESIS_SCENE_YEAR_SECONDS (default 1440). GENESIS_SCENE_TIME=0..1000 start of day (500 noon,
+//      default 380), GENESIS_SCENE_SEASON=0..1000 of the year from the northern spring equinox
+//      (default: local midsummer). A tidally locked sun stands still.
 //
 // Limitations: everything model-side is listed in Herd.h. Here: bodies are primitives (Body.h), legs
 // swing rigidly from the hip, the sea is a flat translucent plane, the terrain is a static 1 m grid.
 #include "Body.h"
 #include "Critters.h"
 #include "Herd.h"
+#include "Biome.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
@@ -298,6 +305,12 @@ struct App {
     float lastX=0, lastY=0;
     I nextReport=150;
     std::string recordDir;    // GENESIS_SCENE_RECORD: every frame to a PPM
+    // Day, night and seasons of the scene's biome (Biome.h).
+    std::optional<genesis::biome::Atlas> atlas;
+    int home=-1;
+    double dayClock=380, yearClock=250;   // permille of the day and of the year
+    render::Lighting base;                 // the star's light before the time of day
+    double lastSky=-1;
     int recordFrames=0, recorded=0, recordPending=0;
 
     void ask() {
@@ -365,6 +378,8 @@ struct App {
         nextReport=(herd->stats().ticks/150+1)*150;
         report();
         light(spec);
+        base=renderer.lighting;
+        place(spec);
         // Start the camera on the herd (or GENESIS_SCENE_FOCUS), framed for that body size.
         if (!members(focus)) focus=0;
         aim(focus);
@@ -412,6 +427,60 @@ struct App {
         }
         l.sunIntensity=1.05f*std::clamp(light/1000.f,.55f,1.35f);
         l.fogDensity=.003f;
+    }
+
+    // The scene's biome: the planet's atlas, then the biome the herd stands in.
+    void place(const Spec& s) {
+        namespace gb=genesis::biome;
+        gb::Planet p;
+        p.env=s.environment;
+        atlas=gb::atlas(p);
+        home=-1;
+        if (const char* lat=std::getenv("GENESIS_SCENE_LATITUDE"); lat && *lat) home=gb::biomeAt(*atlas,std::atoi(lat),200);
+        for (const auto& b:atlas->biomes)
+            if (home<0 && !gb::marine(b.kind) && b.animals[std::size_t(bp::Niche::grazer)].present) home=b.id;
+        if (home<0) home=gb::biomeAt(*atlas,0,200);
+        if (home<0) return;
+        const auto& b=atlas->biomes[std::size_t(home)];
+        dayClock=envInt("GENESIS_SCENE_TIME",380);
+        yearClock=envInt("GENESIS_SCENE_SEASON",b.hemisphere<0 ? 750 : 250);
+        std::printf("biome %s zone=%s lat=%.1f T=%.1fC (%.1f..%.1f) rain=%lldmm npp=%lldg/m2 day=%lldh year=%lld days\n",
+            gb::name(b.kind),b.zone,double(b.latMeanTenths)*.1,double(b.meanMilliC)*.001,double(b.coldMilliC)*.001,
+            double(b.warmMilliC)*.001,(long long)b.rainYearMm,(long long)b.nppGm2,(long long)atlas->planet.dayHours,
+            (long long)atlas->climate.yearDays);
+        for (const auto& a:b.animals)
+            if (a.present) std::printf("biome animal %-8s density=%.3f/km2 activity=%s\n",bp::name(a.niche),
+                double(a.densityMilli)*.001,a.activity);
+        sky(0);
+    }
+
+    // The sun over the biome now: direction, colour and strength; night falls to a dim blue.
+    void sky(double dt) {
+        namespace gb=genesis::biome;
+        if (!atlas || home<0 || atlas->climate.locked) return;
+        const double day=std::max(envInt("GENESIS_SCENE_DAY_SECONDS",180),1);
+        const double year=std::max(envInt("GENESIS_SCENE_YEAR_SECONDS",1440),1);
+        dayClock=std::fmod(dayClock+dt*1000./day,1000.);
+        yearClock=std::fmod(yearClock+dt*1000./year,1000.);
+        const auto m=gb::moment(*atlas,home,I(yearClock),I(dayClock));
+        auto& l=renderer.lighting;
+        l=base;
+        const float el=float(m.sunElevationTenths)*.1f*3.14159265f/180.f, az=float(m.sunAzimuthTenths)*.1f*3.14159265f/180.f;
+        const float up=std::sin(el);
+        // Scene north is -Z, east +X. Below the horizon the light comes from the moon-lit sky above.
+        const float3 dir{std::sin(az)*std::cos(el),std::max(up,.12f),-std::cos(az)*std::cos(el)};
+        l.sunDir=dir;
+        const float dayLight=std::clamp((up+.1f)/.35f,0.f,1.f);          // civil twilight to full day
+        const float low=std::clamp((.35f-up)/.35f,0.f,1.f)*dayLight;     // low sun shines warm
+        l.sunColor={base.sunColor.x,base.sunColor.y*(1.f-.22f*low),base.sunColor.z*(1.f-.45f*low)};
+        const float3 night{.05f,.07f,.13f};
+        l.skyColor=mix(night,base.skyColor,dayLight);
+        l.groundColor=mix(night*.5f,base.groundColor,dayLight);
+        l.fogColor=mix(night,mix(base.fogColor,{base.fogColor.x,base.fogColor.y*.8f,base.fogColor.z*.7f},low),dayLight);
+        l.sunIntensity=base.sunIntensity*std::max(dayLight*std::clamp(up*1.6f+.25f,.25f,1.f),.06f);
+        if (dayClock<lastSky) std::printf("day ends: season month=%d temperature=%.1fC daylight=%lld permille growth=%lld permille\n",
+            m.month,double(m.temperatureMilliC)*.001,(long long)m.daylightPermille,(long long)m.growthPermille);
+        lastSky=dayClock;
     }
 
     // Centre of the larger grazing group (the two patches lie ~45 m apart, their mean is empty land).
@@ -593,6 +662,7 @@ struct App {
             while (acc>=Herd::kDt && steps<8) { herd->tick(); acc-=Herd::kDt; ++steps; }
             if (steps==8) acc=0;
             if (herd->stats().ticks>=nextReport) { report(); nextReport+=150; }
+            sky(dt);
             const float3 c=centroid();
             const float k=1.f-std::exp(-float(dt)*1.5f);
             follow=follow+(c-follow)*k;
