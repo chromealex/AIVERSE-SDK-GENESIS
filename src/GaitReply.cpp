@@ -149,7 +149,7 @@ std::string reply(const std::string& args) {
        .set("cycleUs",us(r.cycle)).set("strideUm",us(r.stride)).set("speedUmPerSecond",us(r.speed))
        .set("froudePermille",Value::number(froude))
        .set("dutyPermille",Value::number(int64_t(std::llround(r.duty*1000))))
-       .set("reachLimited",Value::boolean_(r.reachLimited));
+       .set("crouchUm",us(r.crouch)).set("reachLimited",Value::boolean_(r.reachLimited));
     auto legRows=Value::array();
     for (const auto& g : r.legs) {
         auto row=Value::object();

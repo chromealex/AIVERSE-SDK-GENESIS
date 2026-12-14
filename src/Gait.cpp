@@ -69,6 +69,8 @@ struct Chain {
     double upright=0;           // normal . z: sagittal legs carry distal tilts
     V reachRest;                // horizontal hip -> tip at rest
     std::vector<double> weight; // regulariser weights
+    bool plantigrade=false;     // sagittal leg ending in a flat foot: heel rises before toe-off
+    double heelSign=0;          // in-plane rotation sign of the foot that lifts the heel
 };
 
 Chain prepare(const Rig& rig,const std::vector<int>& bones) {
@@ -105,6 +107,16 @@ Chain prepare(const Rig& rig,const std::vector<int>& bones) {
     c.yawWeight=span.z*span.z/(span.x*span.x+span.z*span.z+eps*eps);
     c.upright=c.normal.z;
     for (int j=0;j<n;++j) c.weight.push_back(j<2 ? 1. : j==n-1 ? 12. : 6.);
+    // A foot segment closer to horizontal than 45 degrees on a sagittal chain of
+    // three or more segments walks heel-toe; hooves and insect tarsi do not.
+    const V foot=c.seg.back();
+    c.plantigrade=n>=3 && c.yawWeight<.25 && std::abs(foot.y)<std::sqrt(.5)*norm(foot);
+    if (c.plantigrade) {
+        // d(ankle height above the toe)/d(foot angle): the sign that lifts the heel.
+        const double a=c.alpha.back();
+        const double rise=c.u.y*std::sin(a)-c.v.y*std::cos(a);
+        c.heelSign=rise>0 ? 1. : -1.;
+    }
     return c;
 }
 
@@ -159,7 +171,7 @@ struct Pose {
 
 // Whole-chain IK: yaw about vertical at the hip, swivel the bend plane to contain
 // the target, then a weighted least-change planar solve seeded from the rest pose.
-Pose solveLeg(const Chain& c,const std::vector<double>& minv,V hip,V target,double dx,double lift) {
+Pose solveLeg(const Chain& c,const std::vector<double>& minv,V hip,V target,double dx,double lift,double heel=0) {
     const int n=int(c.len.size());
     Pose pose;
     const V d=target-hip;
@@ -199,7 +211,7 @@ Pose solveLeg(const Chain& c,const std::vector<double>& minv,V hip,V target,doub
     for (int j=0;j<n;++j) {
         if (j<2) pref[j]=c.alpha[j]+aim;
         else if (j<n-1) pref[j]=c.alpha[j]+tilt-.25*lift;
-        else pref[j]=c.alpha[j];
+        else pref[j]=c.alpha[j]+c.heelSign*heel;
     }
     theta=pref;
     std::vector<double> jx(n), jy(n), step(n);
@@ -304,6 +316,7 @@ struct Motion {
     std::vector<double> headPitch, tailYaw; // per key, radians
     std::vector<std::vector<V>> targets;    // per key, per leg
     std::vector<std::vector<double>> lift;
+    std::vector<std::vector<double>> heel;  // per key, per leg: foot roll about the toe (rad)
 };
 
 } // namespace
@@ -387,24 +400,35 @@ Result solve(const Rig& rig,const Options& o) {
     const double bob=.015*L*2/legs;
     const double sway=legs==2 ? .02*L : 0;
     // Keep every stance target within 97 % of the chain length from the hip,
-    // with the hip raised by the bob and shifted by the sway. A capped stride
-    // keeps the Froude cadence, so the creature walks slower instead of faster.
-    double halfTravel=1e300;
-    for (int l=0;l<legs;++l) {
-        const auto& c=chains[l];
-        double total=0;
-        for (const V& s : c.seg) total+=norm(s);
-        const V tip=c.rest.back(), hip=c.rest[0];
-        const double dy=hip.y-tip.y+bob, dz=std::abs(hip.z-tip.z)+sway;
-        const double room=.97*.97*total*total-dy*dy-dz*dz;
-        halfTravel=std::min(halfTravel,(room>0 ? std::sqrt(room) : 0)-std::abs(centre[l]-hip.x));
-    }
-    const double limit=std::max(2*halfTravel,.02*L)/duty;
+    // with the hip raised by the bob and shifted by the sway. Long-legged walkers
+    // first lower the body (up to 8 % of hip height) to lengthen the reach; if the
+    // stride is still too long it is capped and the cadence rises, so the walking
+    // speed stays the Froude speed of the creature's size and gravity.
+    const double wanted=res.stride;
+    auto halfTravel=[&](double crouch) {
+        double half=1e300;
+        for (int l=0;l<legs;++l) {
+            const auto& c=chains[l];
+            double total=0;
+            for (const V& sg : c.seg) total+=norm(sg);
+            const V tip=c.rest.back(), hip=c.rest[0];
+            const double dy=hip.y-tip.y+bob-crouch, dz=std::abs(hip.z-tip.z)+sway;
+            const double room=.97*.97*total*total-dy*dy-dz*dz;
+            half=std::min(half,(room>0 ? std::sqrt(room) : 0)-std::abs(centre[l]-hip.x));
+        }
+        return half;
+    };
+    double crouch=0;
+    for (int it=0;it<40 && 2*halfTravel(crouch)<wanted*duty && crouch<.08*L;++it)
+        crouch=std::min(crouch+.002*L,.08*L);
+    res.crouch=crouch;
+    const double limit=std::max(2*halfTravel(crouch),.02*L)/duty;
     if (res.stride>limit) {
         res.stride=limit;
         res.reachLimited=true;
     }
-    res.speed=res.stride/res.cycle;
+    res.speed=speed;
+    res.cycle=res.stride/speed;
     const double travel=res.stride*duty;
     int lead=0;
     while (lead<legs-1 && res.legs[lead].phase!=0) ++lead;
@@ -417,19 +441,25 @@ Result solve(const Rig& rig,const Options& o) {
             V offset{};
             double nod=0, swing=0;
             std::vector<V> t(legs);
-            std::vector<double> lifts(legs,0.);
+            std::vector<double> lifts(legs,0.), heels(legs,0.);
             if (walk) {
                 const double c2=std::cos(4*pi*(u-mid));
-                offset.y=bob*c2;
+                offset.y=bob*c2-crouch;
                 offset.z=sway*res.legs[lead].side*std::cos(2*pi*(u-mid));
                 nod=-.03*c2;
                 swing=.10*std::sin(2*pi*(u-mid));
                 for (int l=0;l<legs;++l) {
                     const double p=frac(u-res.legs[l].phase);
                     double x, h=0;
-                    if (p<=duty) x=travel*(.5-p/duty);
-                    else {
+                    // Plantigrade feet: the heel peels off over the last 45 % of
+                    // stance (toe planted) and the foot flattens again mid-swing.
+                    const double roll=.60;
+                    if (p<=duty) {
+                        x=travel*(.5-p/duty);
+                        heels[l]=roll*smooth(std::clamp((p/duty-.55)/.45,0.,1.));
+                    } else {
                         const double s=(p-duty)/(1-duty);
+                        heels[l]=roll*(1-smooth(std::clamp(s/.6,0.,1.)));
                         x=travel*(-.5+smooth(s)-(1-duty)/duty*s*(1-s)*(1-2*s));
                         h=std::sin(pi*s);
                         h*=h;
@@ -450,6 +480,7 @@ Result solve(const Rig& rig,const Options& o) {
             m.tailYaw.push_back(swing);
             m.targets.push_back(t);
             m.lift.push_back(lifts);
+            m.heel.push_back(heels);
         }
         return m;
     };
@@ -493,7 +524,8 @@ Result solve(const Rig& rig,const Options& o) {
                     const int l=hipOf[b];
                     const V target=m.targets[k][l];
                     const double dx=(target.x-pos[b].x)-(chains[l].rest.back().x-chains[l].rest[0].x);
-                    Pose pose=solveLeg(chains[l],minv[l],pos[b],target,dx,m.lift[k][l]);
+                    Pose pose=solveLeg(chains[l],minv[l],pos[b],target,dx,m.lift[k][l],
+                                       chains[l].plantigrade ? m.heel[k][l] : 0.);
                     if (!pose.reached) ++unreachable;
                     for (size_t j=0;j<rig.legs[l].size();++j) {
                         world[rig.legs[l][j]]=pose.world[j];

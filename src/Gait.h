@@ -61,7 +61,8 @@ struct Checks {
 struct Result {
     std::string pattern;
     double duty=0, cycle=0, stride=0, speed=0, froude=0, hipHeight=0;
-    bool reachLimited=false;  // stride capped by leg reach; cadence kept, speed lowered
+    double crouch=0;          // walk-only body drop (m) that lengthens the reach
+    bool reachLimited=false;  // stride capped by leg reach; cadence raised, Froude speed kept
     std::vector<Leg> legs;
     std::vector<Clip> clips;  // Walk, WalkRootMotion, Idle
     Checks checks;

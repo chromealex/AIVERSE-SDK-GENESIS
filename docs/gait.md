@@ -53,11 +53,17 @@ similarity: `v = sqrt(Fr * g * L)` with `Fr = froudePermille/1000` (default 0.25
 longer cycles; big animals walk faster with longer periods. `L` is measured above the
 lowest leg tip.
 
-Reach limit: the stride is capped so every stance target stays within 97 % of its
-chain length from the hip (hip raised by the bob, shifted by the sway). The period `T`
-keeps the Froude value, so a capped creature walks slower (`speed = stride / T`) and the
-reply sets `"reachLimited": true`. The earth deer is capped (its front legs stand at
-94 % extension at rest).
+Reach limit: every stance target must stay within 97 % of its chain length from the
+hip (hip raised by the bob, shifted by the sway). The walk first lowers the body by up to
+8 % of `L` (`crouchUm`) to lengthen the reach. If the stride is still too long it is
+capped, `"reachLimited": true` is set and the cadence rises instead: the speed always
+stays the Froude speed `v`, and `T = stride / v`. The earth deer crouches about 7 % and
+steps faster (its front legs stand at 94 % extension at rest).
+
+Plantigrade feet: on a sagittal chain of three or more segments whose last segment is
+closer to horizontal than 45 degrees, the heel peels off over the last 45 % of stance
+(the toe stays planted, the foot rolls up to 0.6 rad) and flattens again in mid-swing.
+Hooves and splayed insect or spider tarsi are not affected.
 
 `side` is +1 for a tip with z >= 0. `order` is the rank on its side, front (largest hip
 x) first. `body` defaults to the root bone; `head` and `tail` may be omitted.
@@ -68,7 +74,7 @@ x) first. `body` defaults to the root bone; `head` and `tail` may be omitted.
 {
   "schema": 1, "method": "gait", "pattern": "lateral-walk", "legCount": 4,
   "cycleUs": 1234567, "strideUm": 123456, "speedUmPerSecond": 123456,
-  "froudePermille": 250, "dutyPermille": 750, "reachLimited": false,
+  "froudePermille": 250, "dutyPermille": 750, "crouchUm": 0, "reachLimited": false,
   "legs": [{"chain":0,"side":1,"order":0,"phasePermille":0}, ...],
   "clips": [
     {"name":"Walk", "loop":true, "timesUs":[...],
