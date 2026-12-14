@@ -5,6 +5,7 @@
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
 #include <exception>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -42,6 +43,7 @@ constexpr Key kPlanet[] = {
     {"carbonDioxidePpm", "ppm", 1, 10000, "Dry CO2 fraction; Earth 420"},
     {"waterVaporPpm", "ppm", 0, 40000, "Water vapour; Earth 10000"},
     {"argonPpm", "ppm", 0, 1000000, "Dry argon fraction; Earth 9340"},
+    {"nitrogenPpm", "ppm", 0, 1000000, "Dry nitrogen fraction; default: the rest of the dry air"},
     {"membranePermille", "permille", 400, 1600, "Initial membrane trait scale; default 1000"},
     {"digestionPermille", "permille", 100, 1000, "Initial digestion efficiency; default 750"},
     {"transferPermille", "permille", 50, 800, "Trophic transfer efficiency; default 200"},
@@ -218,12 +220,14 @@ std::string worldOptions() {
 plugins::Result callWorld(const std::string& args) {
     static std::once_flag configured;
     std::call_once(configured, [] { plugins::configureGame(R"({"plugins":{"genesis":{}}})"); });
-    bool done = false;
-    plugins::Result result;
-    plugins::call("genesis", "world", args, [&](const plugins::Result& r) { done = true; result = r; });
-    for (int i = 0; i < 8 && !done; ++i) plugins::pump();
-    if (!done) result.error = "GENESIS world did not answer";
-    return result;
+    // Shared state: a late reply after the timeout must not write into a dead stack frame.
+    auto state = std::make_shared<std::pair<bool, plugins::Result>>();
+    plugins::call("genesis", "world", args, [state](const plugins::Result& r) { state->first = true; state->second = r; });
+    for (int i = 0; i < 8 && !state->first; ++i) plugins::pump();
+    if (state->first) return state->second;
+    plugins::Result timeout;
+    timeout.error = "GENESIS world did not answer";
+    return timeout;
 }
 
 void world(const char* paramsJson, void* ctx, Reply reply) {
