@@ -44,3 +44,7 @@ target_include_directories(genesis_wild PRIVATE "${genesis}/src" "${CMAKE_CURREN
 target_link_libraries(genesis_wild PRIVATE aiverse_runtime)
 add_dependencies(genesis_wild genesis_bake)
 target_compile_definitions(genesis_wild PRIVATE "GENESIS_BAKER=\"$<TARGET_FILE:genesis_bake>\"")
+# GPU twin of the living world's crowd step (CrowdGpu.h) checked bit for bit against the CPU (exit 77: no device).
+add_executable(genesis_crowd_gpu CrowdGpuCheck.cpp ${plugin_src})
+target_include_directories(genesis_crowd_gpu PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(genesis_crowd_gpu PRIVATE aiverse_runtime)

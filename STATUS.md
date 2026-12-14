@@ -37,6 +37,7 @@ SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого
 | `depths` | море каждого морского биома по глубинам: солнечная, сумеречная, тёмная зоны и дно по свету звезды и мутности, температура, давление, морской снег; пловец каждой зоны, свечение, глаза, студенистость, ночные миграции; планктон, рифы, гидротермальные источники ([docs/depths.md](docs/depths.md)) |
 | `microfauna` | фон мелкой жизни каждого биома для частиц: муравьи, мошка, опылители, бабочки, мотыльки, светлячки (или светляки на земле, если ползуны не летают), свечение моря, криль; месяцы и часы, `active` на момент; C++ `micro::particles` ставит частицы в плитку из зерна без хранения ([docs/microfauna.md](docs/microfauna.md)) |
 | `sapience` | разумный вид поздней эволюции: кандидаты по рукам, мозгу, кислороду, пище и обществу; при удаче (или `minds: always`) лучший пробуждается — прямоходящее тело с руками (вектор `morphospace/1`), стадия культуры от орудий до огня и деревень, материалы, орудия и убежища по планете (шалаши, снежные купола, норы, рифовые логова), группа, стоянка, отношение к игроку; на Земле на 2/3 сидов — потомки волка ([docs/sapience.md](docs/sapience.md)) |
+| `coat` | покров, окраска, пол и возраст одной особи: камуфляж под почву и листву своего биома (мех только меланиновый, зимняя линька на снегу), предупреждающие цвета защищённых медленных животных, брачный наряд самцов в сезон, узор от строения биома и гена `pattern`, противотень от яркости звезды; диморфизм по системе спаривания, рост с возрастом (размер, голова, ноги, рога, пятна оленят, пух птенцов); `vector` — `morphospace/1` выросшей особи ([docs/coat.md](docs/coat.md)) |
 
 Агент AIVERSE Studio вызывает `world` сам: Studio-плагин `studio/` (ABI
 `aiverse-studio-plugin-1`, MCP-операции `genesis_world`, `genesis_world_options`,
@@ -72,7 +73,8 @@ AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; 
 сезонов планеты.
 Профили качества `mobile`…`ultra` ([docs/quality.md](docs/quality.md))
 выбираются по GPU, потокам и памяти: что симулируется — фиксировано для мира, что рисуется —
-подстраивается под время кадра.
+подстраивается под время кадра. Ближние тёплые стада двигаются по особям, и этот шаг считается на GPU
+побитно так же, как на CPU ([docs/crowd.md](docs/crowd.md)).
 
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
@@ -92,7 +94,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`) в режимах 0 и 1 (`plugin`, `api`, `game`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `social`, `social_parity`, `snapshot`, `studio_plugin`, `studio_package`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 

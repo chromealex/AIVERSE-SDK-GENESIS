@@ -27,6 +27,7 @@
 #include "meshoptimizer.h"
 #include "Herd.h"
 #include "Living.h"
+#include "Residency.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
 #include <cmath>
@@ -283,28 +284,65 @@ public:
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
-    void setBreeds(std::vector<Breed> b) { breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size()); }
+    void setBreeds(std::vector<Breed> b) {
+        breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size());
+        residency_=residency::Residency(residency_.config());
+        residency_.resize(breeds_.size());
+    }
+    // Mesh residency (src/Residency.h): real bodies load when wanted on screen, within a memory budget.
+    void configureResidency(residency::Config c) { residency_.configure(c); }
+    const residency::Stats& residencyStats() const { return residency_.stats(); }
     const std::vector<Breed>& breeds() const { return breeds_; }
 
-    // Load at most one newly baked breed per call (upload, skinned LODs, baked animation).
+    // Residency step, once per frame before draw(): release bodies nobody needs, then load at most one
+    // wanted breed (upload, skinned LODs, baked animation) whose bake is ready.
     void adopt(gfx::Device& dev,Bakery& bakery) {
         for (std::size_t i=0;i<breeds_.size();++i) {
-            if (skinned_[i].tried || bakery.state(breeds_[i].key)!=Bakery::State::ready) continue;
-            skinned_[i].tried=true;
-            int levels=0;
-            std::vector<render::Model> coarse;
-            auto body=loadBody(dev,bakery.glb(breeds_[i].key),[&](render::Model& m) {
-                levels=addSkinnedLods(m);
-                for (int l=1;l<=levels;++l) coarse.push_back(skinnedLodModel(m,l));
-            });
-            if (!body) continue;
             auto& k=skinned_[i];
-            k.baked=render::bakeAnimations(dev,*body->model,30.f);
-            for (auto& c:coarse) {
-                render::uploadModel(dev,c);
-                if (!render::bakeAnimations(dev,c,30.f)) { render::releaseModel(dev,c); break; }
-                k.lods.push_back(std::make_unique<render::Model>(std::move(c)));
+            if (k.ready) continue;
+            const auto st=bakery.state(breeds_[i].key);
+            if (st==Bakery::State::ready) {
+                k.ready=true;
+                // Expected memory: the GLB with its textures, the 30 % and 8 % copies and baked animation.
+                std::error_code ec;
+                const auto bytes=std::filesystem::file_size(bakery.glb(breeds_[i].key),ec);
+                residency_.setBytes(i,ec ? (8ll<<20) : std::int64_t(bytes)*3);
             }
+        }
+        const auto plan=residency_.frame();
+        for (std::size_t id:plan.evict) unloadBreed(dev,id);
+        for (std::size_t id:plan.load) pending_.push_back(id);
+        while (!pending_.empty()) {
+            const std::size_t i=pending_.front();
+            pending_.pop_front();
+            if (residency_.state(i)!=residency::State::loading) continue;   // evicted while waiting
+            residency_.loaded(i,loadBreed(dev,bakery,i));
+            return;
+        }
+    }
+    void unloadBreed(gfx::Device& dev,std::size_t i) {
+        auto& k=skinned_[i];
+        for (auto& m:k.lods) render::releaseModel(dev,*m);
+        k.lods.clear();
+        if (k.body) scene::releaseBody(dev,k.body);
+        k.baked=false;
+    }
+    bool loadBreed(gfx::Device& dev,Bakery& bakery,std::size_t i) {
+        int levels=0;
+        std::vector<render::Model> coarse;
+        auto body=loadBody(dev,bakery.glb(breeds_[i].key),[&](render::Model& m) {
+            levels=addSkinnedLods(m);
+            for (int l=1;l<=levels;++l) coarse.push_back(skinnedLodModel(m,l));
+        });
+        if (!body) return false;
+        auto& k=skinned_[i];
+        k.baked=render::bakeAnimations(dev,*body->model,30.f);
+        for (auto& c:coarse) {
+            render::uploadModel(dev,c);
+            if (!render::bakeAnimations(dev,c,30.f)) { render::releaseModel(dev,c); break; }
+            k.lods.push_back(std::make_unique<render::Model>(std::move(c)));
+        }
+        if (!k.loggedOnce) {
             I tris[4]={0,0,0,0};
             for (std::size_t l=0;l<=k.lods.size() && l<4;++l) {
                 const auto& mm=l==0 ? *body->model : *k.lods[l-1];
@@ -313,9 +351,10 @@ public:
             std::printf("crowd body %s line %d: %lld / %lld / %lld / %lld triangles (LOD0 / 1 / 2 / 3), baked animation %s\n",
                 bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],(long long)tris[3],k.baked ? "yes" : "no");
             std::fflush(stdout);
-            k.body=std::move(body);
-            return;
+            k.loggedOnce=true;
         }
+        k.body=std::move(body);
+        return true;
     }
     int skinnedReady() const { int n=0; for (const auto& s:skinned_) n+=s.body!=nullptr; return n; }
 
@@ -352,6 +391,10 @@ public:
             if (in.species>=bodies_.size()) continue;
             const auto& b=bodies_[in.species];
             const auto& sp=species[in.species];
+            if (in.lod<=3) {
+                const int bi=breedFor(sp.niche,in.line);
+                if (bi>=0 && skinned_[std::size_t(bi)].ready) residency_.want(std::size_t(bi),in.px);
+            }
             if (in.lod<=3) if (const auto* k=skinnedFor(sp.niche,in.line)) {
                 // CPU-skinned full bodies are the costly ones: past the quality cap, baked crowd animation.
                 const bool allowFull=full<maxSkinned || !k->baked;
@@ -383,14 +426,19 @@ private:
     struct Skinned {
         std::unique_ptr<BakedBody> body;
         std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies, each with its baked animation
-        bool baked=false, tried=false;
+        bool baked=false, ready=false, loggedOnce=false;   // ready: the bake is in the cache
     };
 
-    const Skinned* skinnedFor(Niche n,int line) const {
+    int breedFor(Niche n,int line) const {
         int first=-1, count=0;
         for (std::size_t i=0;i<breeds_.size();++i) if (breeds_[i].niche==n) { if (first<0) first=int(i); ++count; }
-        if (first<0) return nullptr;
-        const auto& s=skinned_[std::size_t(first+(n==Niche::grazer ? line%count : 0))];
+        if (first<0) return -1;
+        return first+(n==Niche::grazer ? line%count : 0);
+    }
+    const Skinned* skinnedFor(Niche n,int line) const {
+        const int i=breedFor(n,line);
+        if (i<0) return nullptr;
+        const auto& s=skinned_[std::size_t(i)];
         return s.body ? &s : nullptr;
     }
 
@@ -448,6 +496,8 @@ private:
     std::vector<render::BakedSample> samples_;
     std::vector<Breed> breeds_;
     std::vector<Skinned> skinned_;
+    residency::Residency residency_;
+    std::deque<std::size_t> pending_;
 };
 
 // ------------------------------------------------------------------ terrain tiles and trees
