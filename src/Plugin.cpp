@@ -1,3 +1,4 @@
+#include "Api.h"
 #include "Morphospace.h"
 #include "EcosystemReply.h"
 #include "Fauna.h"
@@ -446,11 +447,11 @@ struct Animals {
     evolution::History history;
     bool evolved=true;
 };
-Animals evolveAnimals(const bodyplan::Environment& e,std::uint64_t seed,int epochs=1024,bool evolve=true) {
+Animals evolveAnimals(const bodyplan::Environment& e,const evolution::Settings& s,bool evolve=true) {
     Animals a;
     a.evolved=evolve;
     if (!evolve) { a.plans=bodyplan::fauna(e); return a; }
-    a.history=evolution::run(e,{seed,epochs});
+    a.history=evolution::run(e,s);
     a.plans=evolution::fauna(e,a.history);
     return a;
 }
@@ -542,7 +543,7 @@ std::string evolutionArgs(const std::string& args,EvolutionArgs& out) {
 
 Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
-    const auto a=evolveAnimals(environment(r),x.seed,x.epochs,x.evolve);
+    const auto a=evolveAnimals(environment(r),{x.seed,x.epochs},x.evolve);
     auto result=Value::object();
     result.set("schema",Value::number(2)).set("experiment",Value::string("bodyplan"))
           .set("preset",Value::string(r.preset)).set("plans",bodyPlans(a));
@@ -579,7 +580,7 @@ Value sapienceReply(const std::string& args) {
     const auto r=read(planet,true,true,true);
     if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
     const auto e=environment(r);
-    const auto a=evolveAnimals(e,x.seed,x.epochs,true);
+    const auto a=evolveAnimals(e,{x.seed,x.epochs},true);
     const auto report=sapience::think(e,a.history,a.plans,s);
     auto result=plugins::json::parseOr(sapience::json(report));
     if (report.mind.present) {
@@ -675,7 +676,11 @@ Value worldReply(Request r,const design::Brief& b) {
     const auto look=styleLook(b.style);
     // The planet's own body plans, evolved under its seed (Evolution.h); the
     // recipes stay the deer baker's.
-    const auto fauna=evolveAnimals(environment(r),b.seed);
+    evolution::Settings history{b.seed,design::evolutionEpochs};
+    history.frames=b.timeline;
+    history.stopAt=b.atEpoch;
+    history.interventions=b.interventions;
+    const auto fauna=evolveAnimals(environment(r),history);
     const auto& plans=fauna.plans;
     auto vegetation=plantplan::flora(environment(r));
     // The plans say what could grow; the simulated biosphere says whether anything does.
@@ -823,13 +828,14 @@ Value worldReply(Request r,const design::Brief& b) {
 }
 
 class GenesisPlugin final : public plugins::NativePlugin {
-    void call(const std::string& method,const std::string& args,plugins::Reply reply) override {
+    void call(const std::string& method,const std::string& request,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
-        static const std::set<std::string> methods{
-            "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace","ecosystem","gait","bodyplan","plantplan","biomes","sapience"};
-        if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
+        // Every public method is listed in src/Api.h with its schema (docs/api.md).
+        const auto* contract=api::find(method);
+        if (!contract) return reply.fail("Unknown GENESIS method");
+        if (method=="api") return reply.ok(api::reply());
         try {
+            const std::string args=api::admit(*contract,request);
             // Own parser: rig requests exceed the 1024-byte read() limit.
             if (method=="gait") return reply.ok(gait::reply(args));
             if (method=="morphospace") return reply.ok(morphospace::reply(args));

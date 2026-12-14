@@ -24,6 +24,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -195,7 +196,9 @@ private:
 };
 
 // Load a ready breed onto the device (main thread). Null when the files do not load.
-inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesystem::path& glb) {
+// `prepare` may change the CPU model before upload (Crowd.h adds skinned LOD index streams).
+inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesystem::path& glb,
+                                           const std::function<void(render::Model&)>& prepare={}) {
     auto out=std::make_unique<BakedBody>();
     const auto dir=glb.parent_path();
     auto reader=[dir](const std::string& name,std::string& bytes) {
@@ -223,6 +226,7 @@ inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesyste
     const auto& lo=out->model->boundsMin; const auto& hi=out->model->boundsMax;
     out->centreX=(lo.x+hi.x)*.5f; out->centreY=(lo.y+hi.y)*.5f; out->centreZ=(lo.z+hi.z)*.5f;
     out->length=std::max(hi.z-lo.z,1e-3f);
+    if (prepare) prepare(*out->model);
     render::uploadModel(dev,*out->model);
     return out;
 }
@@ -239,7 +243,7 @@ enum class Anchor { ground, centre };
 // `look` is the individual's difference from its line; `root` is the scene's body frame (+X forward,
 // origin on the ground or at the body centre). `scratch` keeps the node matrices for this draw.
 inline void drawBody(render::Renderer3D& r,const BakedBody& b,const render::mat4& root,float phase,bool walking,
-                     const Look& look,Anchor anchor,std::vector<render::mat4>& scratch,float4 extraTint={1,1,1,1}) {
+                     const Look& look,Anchor anchor,std::vector<render::mat4>& scratch,render::float4 extraTint={1,1,1,1}) {
     using render::mat4;
     const auto& m=*b.model;
     render::Pose pose;

@@ -78,7 +78,8 @@ int main(int argc, char** argv) try {
     for (const auto& op : ops.arr)
         if (op["name"].str() == "genesis_world") {
             const auto& p = op["schema"]["properties"];
-            for (auto key : {"preset", "generations", "seed", "style", "budgetMs", "creatures", "summary", "gravityMilliG"})
+            for (auto key : {"preset", "generations", "seed", "style", "budgetMs", "creatures", "summary", "gravityMilliG",
+                             "timeline", "atEpoch", "interventions"})
                 CHECK(p.find(key));
         }
 
@@ -104,6 +105,11 @@ int main(int argc, char** argv) try {
     // Same request, same reply.
     CHECK(call(invoke, "genesis_world", R"({"summary":true,"preset":"earth"})").text == brief.text);
 
+    // History: timeline, rewind and interventions pass through to `world`.
+    auto past = parsed(call(invoke, "genesis_world", R"({"summary":true,"timeline":8,"atEpoch":128,)"
+        R"("interventions":[{"epoch":50,"act":"pin","niche":"swimmer"}]})").text);
+    CHECK(past["evolution"]["atEpoch"].i64() == 128 && past["evolution"]["timeline"].arr.size() == 2);
+    CHECK(past["evolution"]["events"].arr[0]["result"].str() == "applied");
     for (auto bad : {R"({"preset":"venus"})", R"({"lineage":"human"})", R"({"gravityMilliG":"high"})",
                      R"({"summary":1})", "[]", "{"}) {
         auto a = call(invoke, "genesis_world", bad);

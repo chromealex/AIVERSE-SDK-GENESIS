@@ -502,7 +502,10 @@ inline Report think(const bodyplan::Environment& e,const evolution::History& h,
     const int earliest=std::max(epochs*5/8,line.born+epochs/16);
     const int window=std::max(epochs-earliest,1);
     m.awakened=earliest+int(rng.below(window));
-    m.age=epochs-m.awakened;
+    // A rewound history (Evolution.h stopAt) may stop before the awakening.
+    const int now=h.epoch>0 ? h.epoch : epochs;
+    if (now<m.awakened) { m.reason="not yet awakened"; m.awakened=-1; return r; }
+    m.age=now-m.awakened;
     m.present=true;
     m.hands=best.hands;
     m.ancestor=plans[std::size_t(best.niche)];

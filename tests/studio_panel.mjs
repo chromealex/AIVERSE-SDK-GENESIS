@@ -9,7 +9,8 @@
 // gravity slider to 2.5 g turns the grazer into a six-legged animal and lists the change;
 // the grazer's draft mesh arrives from the background worker and draws on the canvas;
 // returning to an earlier slider value is answered from the cache; "Populate map" writes
-// genesis/world.population.json into the project. Screenshots go to the out dir.
+// genesis/world.population.json into the project; the history strip draws, rewinding shows
+// early plans, pin and move report their results. Screenshots go to the out dir.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -119,6 +120,23 @@ try {
   await page.screenshot({ path: path.join(outDir, 'panel-hot-red.png') });
 
   // Populate a living world: the heavy preset (choosing a preset drops the pinned keys).
+  // History: the timeline strip draws, rewinding shows early plans, interventions report results.
+  await page.waitForSelector('.genesis-timeline rect[data-line]', { timeout: 15000 });
+  if (await count('.genesis-timeline rect[data-line]') < 20) fail('timeline should draw the niche lanes');
+  await page.locator('input[data-key="atEpoch"]').fill('32');
+  await page.waitForFunction(() => document.querySelector('[data-epoch]')?.dataset.epoch === '32', null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('.genesis-card.is-off[data-niche]').length >= 2, null, { timeout: 15000 });
+  await page.locator('.genesis-card[data-niche="swimmer"]').click();
+  await page.locator('[data-action="pin"]').click();
+  await page.waitForFunction(() => document.querySelector('.genesis-act-list li')?.dataset.result === 'applied', null, { timeout: 15000 });
+  await page.locator('select[data-key="to"]').selectOption('crawler');
+  await page.locator('[data-action="move"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.genesis-act-list li[data-result]').length === 2, null, { timeout: 15000 });
+  await page.locator('.genesis-history').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(outDir, 'panel-history.png') });
+  await page.locator('.genesis-history button', { hasText: 'Сейчас' }).last().click();
+  await page.waitForFunction(() => document.querySelector('[data-epoch]')?.dataset.epoch === '1024', null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('.genesis-card[data-niche="swimmer"] .genesis-pin'), null, { timeout: 15000 });
   await page.locator('select[data-key="preset"]').selectOption('superEarth');
   await page.waitForFunction(() => document.querySelector('.genesis-badge')?.dataset.status === 'living', null, { timeout: 15000 });
   await page.locator('[data-action="populate"]').click();
