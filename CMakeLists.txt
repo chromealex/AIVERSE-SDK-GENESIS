@@ -24,7 +24,7 @@ endforeach()
 foreach(mode IN ITEMS 0 1)
   add_executable(specimens${mode} examples/Generate.cpp src/Genesis.cpp src/Profile.cpp src/Plugin.cpp
     src/Habitat.cpp src/Community.cpp src/Biosphere.cpp src/Fauna.cpp src/Origins.cpp src/Organs.cpp
-    src/Movement.cpp)
+    src/Movement.cpp src/Gait.cpp src/GaitReply.cpp)
   target_include_directories(specimens${mode} PRIVATE src)
   target_link_libraries(specimens${mode} PRIVATE host${mode})
 endforeach()
@@ -35,7 +35,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Morphospace.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")

@@ -40,7 +40,7 @@ def styled(creature):
     return recipe
 
 
-def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None):
+def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None,gait="native"):
     """Yield (species, GLB bytes, size in metres, recipe) for each creature that can be baked.
 
     `seed` overrides every creature's bakeSeed. `budget_ms` (default: the
@@ -64,7 +64,8 @@ def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=Non
         if creature["method"]=="biosphere":
             blob,size,recipe=biosphere.build(recipe,planet,bake_seed,cache)
         elif creature["method"]=="fauna":
-            blob,size,recipe=fauna.build(recipe,planet,bake_seed,True)
+            blob,size,recipe=fauna.build(recipe,planet,bake_seed,True,
+                                             bridge if gait=="native" else None)
         else:
             raise SystemExit(f'Unknown creature method {creature["method"]}')
         baked.append((creature,blob,size,recipe))
@@ -79,11 +80,13 @@ def main():
     parser.add_argument("--seed",type=int,help="Override every creature's bakeSeed")
     parser.add_argument("--cache",type=Path,help="Texture cache for the tree generator")
     parser.add_argument("--budget-ms",type=int,help="Wall-clock bake budget; default is the request's budgetMs")
+    parser.add_argument("--gait",choices=("native","legacy"),default="native",
+                        help="Walk/Idle clips from the native gait method, or the legacy deer walk")
     parser.add_argument("--last-survivor",action="store_true",
                         help="Also bake a grazer that died out before the requested generation")
     args=parser.parse_args()
     require(not args.output.exists(),"Choose a new destination")
-    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms)
+    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait)
     args.output.mkdir(parents=True)
     files=[]
     for creature,blob,size,recipe in baked:

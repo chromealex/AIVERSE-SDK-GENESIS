@@ -4,6 +4,7 @@
 #include "Origins.h"
 #include "Physiology.h"
 #include "Design.h"
+#include "Gait.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -603,9 +604,11 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="init" || method=="lifecycle") return reply.ok();
         static const std::set<std::string> methods{
             "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace","ecosystem"};
+            "origins","physiology","morphospace","ecosystem","gait"};
         if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
         try {
+            // Own parser: rig requests exceed the 1024-byte read() limit.
+            if (method=="gait") return reply.ok(gait::reply(args));
             if (method=="morphospace") return reply.ok(morphospace::reply(args));
             if (method=="ecosystem") return reply.ok(ecosystem::bridge::reply(args));
             if (method=="world") {
