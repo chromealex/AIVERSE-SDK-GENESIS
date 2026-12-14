@@ -95,6 +95,8 @@ list(APPEND files History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
+# The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
+list(APPEND files Sky.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -148,6 +150,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(plantlife${mode} tests/PlantLife.cpp)
   target_link_libraries(plantlife${mode} PRIVATE genesis_package${mode})
   add_test(NAME plantlife_${mode} COMMAND plantlife${mode} "${CMAKE_BINARY_DIR}/plantlife-${mode}.txt")
+  # The planet's air as PRISMA's atmosphere sees it (src/Sky.h): star colour, Rayleigh, aerosols, haze.
+  add_executable(sky${mode} tests/Sky.cpp)
+  target_link_libraries(sky${mode} PRIVATE genesis_package${mode})
+  add_test(NAME sky_${mode} COMMAND sky${mode} "${CMAKE_BINARY_DIR}/sky-${mode}.txt")
   # Planet history (src/History.h): evolution per biome, catastrophes, tree of life; method `history`.
   add_executable(history${mode} tests/History.cpp)
   target_link_libraries(history${mode} PRIVATE genesis_package${mode})
@@ -294,6 +300,9 @@ set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
 add_test(NAME plantlife_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/plantlife-0.txt" "${CMAKE_BINARY_DIR}/plantlife-1.txt")
 set_tests_properties(plantlife_parity PROPERTIES DEPENDS "plantlife_0;plantlife_1")
+add_test(NAME sky_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/sky-0.txt" "${CMAKE_BINARY_DIR}/sky-1.txt")
+set_tests_properties(sky_parity PROPERTIES DEPENDS "sky_0;sky_1")
 add_test(NAME husbandry_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/husbandry-0.txt" "${CMAKE_BINARY_DIR}/husbandry-1.txt")
 set_tests_properties(husbandry_parity PROPERTIES DEPENDS "husbandry_0;husbandry_1")
