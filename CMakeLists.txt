@@ -60,6 +60,11 @@ foreach(mode IN ITEMS 0 1)
   add_executable(ecosystem${mode} tests/Ecosystem.cpp)
   target_link_libraries(ecosystem${mode} PRIVATE genesis_package${mode})
   add_test(NAME ecosystem_${mode} COMMAND ecosystem${mode})
+  # Demo scene model (examples/scene/Herd.h) without a renderer.
+  add_executable(scene${mode} tests/Scene.cpp)
+  target_include_directories(scene${mode} PRIVATE examples/scene)
+  target_link_libraries(scene${mode} PRIVATE genesis_package${mode})
+  add_test(NAME scene_${mode} COMMAND scene${mode})
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
 endforeach()
 

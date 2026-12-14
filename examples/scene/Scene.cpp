@@ -1,0 +1,426 @@
+// GENESIS live scene: the `world` reply of the plugin drawn as terrain, sea, grove and a walking herd.
+//
+//   genesis_scene [request-json]        default: earth with a producer, a grazer and a predator species
+//
+// Controls: drag / arrows orbit, wheel / +- zoom, 1..6 preset (earth, superEarth, ocean, redStar, locked,
+// alteredAir), N new herd seed, G / H gravity -/+ 200 milliG. Idle for 3 s: the camera orbits slowly.
+// Env: GENESIS_SCENE_WARMUP=N ticks before the first frame (default 900 = 30 s),
+//      GENESIS_SCENE_GLB=<file.glb> draws that static model (its own legs, no gait) instead of the primitive deer.
+//
+// Limitations: everything model-side is listed in Herd.h. Here: bodies are primitives (Body.h), legs
+// swing rigidly from the hip, the sea is a flat translucent plane, the terrain is a static 1 m grid.
+#include "Body.h"
+#include "Herd.h"
+#include "engine/platform/InputFlow.h"
+#include "engine/platform/Platform.h"
+#include "engine/platform/Plugins.h"
+#include "engine/render/Model.h"
+#include "engine/render/Prisma.h"
+#include "engine/render/Renderer3D.h"
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string>
+
+using namespace aiverse;
+using namespace aiverse::genesis::scene;
+namespace ei = aiverse::lib::gameplay::inputflow;
+namespace pj = aiverse::plugins::json;
+
+namespace {
+const char* const kPresets[6]={"earth","superEarth","ocean","redStar","locked","alteredAir"};
+
+float3 mix(float3 a,float3 b,float t) { return a+(b-a)*std::clamp(t,0.f,1.f); }
+uint32_t rgb(float3 c) { return render::rgbaf({c.x,c.y,c.z,1}); }
+
+// Cold planets bleach the palette, hot ones yellow it.
+float3 climate(const Spec& s,float3 c) {
+    const float t=std::clamp(float(s.temperatureC-15)/30.f,-1.f,1.f);
+    return t<0 ? mix(c,{.78f,.8f,.8f},-t*.6f) : mix(c,{.78f,.68f,.36f},t*.5f);
+}
+
+render::Mesh terrainMesh(gfx::Device& dev,Herd& h) {
+    const float ext=Herd::kArena+10.f, step=1.f, sea=h.seaLevel();
+    const int n=int(2*ext/step);
+    const auto& s=h.spec();
+    std::vector<float> ys(std::size_t((n+1)*(n+1)));
+    auto at=[&](int i,int j) -> float& { return ys[std::size_t(j*(n+1)+i)]; };
+    for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) at(i,j)=h.heightAt(-ext+float(i)*step,-ext+float(j)*step);
+    render::MeshBuilder b;
+    const float3 sand=climate(s,{.76f,.7f,.52f}), grass=climate(s,{.28f,.47f,.2f}), dry=climate(s,{.5f,.52f,.3f}),
+        rock=climate(s,{.45f,.42f,.4f}), wet={.42f,.38f,.3f};
+    for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
+        const int i0=std::max(i-1,0), i1=std::min(i+1,n), j0=std::max(j-1,0), j1=std::min(j+1,n);
+        const float dx=(at(i1,j)-at(i0,j))/(float(i1-i0)*step), dz=(at(i,j1)-at(i,j0))/(float(j1-j0)*step);
+        const float3 nrm=render::normalize({-dx,1,-dz});
+        const float y=at(i,j), above=y-sea;
+        float3 c=above<0 ? wet : above<.7f ? sand : mix(grass,dry,(above-.7f)/40.f);
+        if (above>=0) c=mix(c,rock,(.86f-nrm.y)/.12f);
+        // Cheap per-vertex variation so the grid does not read as a flat colour.
+        const float v=.92f+.16f*unit(hash(std::uint64_t(i),std::uint64_t(j)));
+        b.addVertex({-ext+float(i)*step,y,-ext+float(j)*step},nrm,rgb(c*v));
+    }
+    for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+        const uint32_t a=uint32_t(j*(n+1)+i), bb=a+1, c=a+uint32_t(n+1), d=c+1;
+        b.addTriangle(a,c,bb); b.addTriangle(bb,c,d);
+    }
+    return b.upload(dev);
+}
+
+render::Mesh seaMesh(gfx::Device& dev,float y) {
+    render::MeshBuilder b;
+    const float e=400.f;
+    const uint32_t c=render::rgba(255,255,255);
+    const uint32_t v0=b.addVertex({-e,y,-e},{0,1,0},c), v1=b.addVertex({e,y,-e},{0,1,0},c),
+        v2=b.addVertex({e,y,e},{0,1,0},c), v3=b.addVertex({-e,y,e},{0,1,0},c);
+    b.addTriangle(v0,v3,v1); b.addTriangle(v1,v3,v2);
+    return b.upload(dev);
+}
+
+// One tree at unit Tree.scale, from the biosphere growth: leader height and trunk radius.
+render::Mesh treeMesh(gfx::Device& dev,const Spec& s) {
+    const float h=std::max(float(s.growth.leaderMm)*.001f,.8f), r=std::max(float(s.growth.radiusMm)*.001f,.03f);
+    render::MeshBuilder b;
+    b.color(rgb({.4f,.29f,.2f})).cylinder({0,-.3f,0},r,h*.62f+.3f,10,true,r*.6f);
+    const float3 leaf=climate(s,{.2f,.42f,.17f});
+    const float cr=std::max(h*.22f,.4f);
+    b.color(rgb(leaf)).sphere({0,h*.6f,0},cr*1.15f,8,12);
+    b.color(rgb(leaf*.85f)).sphere({cr*.35f,h*.78f,-cr*.2f},cr*.9f,8,12);
+    b.color(rgb(leaf*1.1f)).sphere({-cr*.25f,h*.92f,cr*.15f},cr*.65f,7,10);
+    return b.upload(dev);
+}
+
+void release(gfx::Device& dev,render::Mesh& m) {
+    if (m.vb.valid()) dev.destroyBuffer(m.vb);
+    if (m.ib.valid()) dev.destroyBuffer(m.ib);
+    m={};
+}
+
+int envInt(const char* name,int def) {
+    const char* v=std::getenv(name);
+    return v && *v ? std::atoi(v) : def;
+}
+
+struct App {
+    render::Renderer3D renderer;
+    render::Prisma prisma;
+    bool prismaOk=false;
+    gfx::Device* dev=nullptr;
+    ei::InputFlow input;
+    std::unique_ptr<platform::InputFlowAdapter> adapter;
+    pj::Value request;
+    I gravity=0;              // 0: the preset's own gravity
+    int seed=0;
+    bool waiting=false;
+    std::optional<std::string> reply;
+    std::unique_ptr<Herd> herd;
+    render::Mesh terrain, sea, tree;
+    CreatureMeshes deer, hunter;
+    std::unique_ptr<render::Model> glb;
+    float glbScale=1, glbYaw=0;   // the external model carries its own legs; it is drawn static
+    render::Camera cam;
+    float3 follow{0,0,0};
+    double acc=0, idle=0, drag=0;
+    bool dragging=false;
+    float lastX=0, lastY=0;
+    I nextReport=150;
+
+    void ask() {
+        pj::Value r=request;
+        if (gravity>0) r.set("gravityMilliG",pj::Value::number(gravity));
+        const std::string args=pj::dump(r);
+        std::printf("genesis.world %s\n",args.c_str());
+        waiting=true;
+        plugins::call("genesis","world",args,[this](const plugins::Result& res) {
+            waiting=false;
+            if (!res.ok) { std::fprintf(stderr,"genesis.world failed: %s\n",res.error.c_str()); return; }
+            reply=res.data;
+        });
+        plugins::pump();
+    }
+
+    void build(const std::string& data) {
+        Spec spec;
+        try { spec=readWorld(data); }
+        catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
+        release(*dev,terrain); release(*dev,sea); release(*dev,tree); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
+        herd=std::make_unique<Herd>(spec,"genesis-scene-"+std::to_string(seed));
+        gravity=spec.gravityMilliG;
+        terrain=terrainMesh(*dev,*herd);
+        sea=seaMesh(*dev,herd->seaLevel());
+        if (spec.trees) tree=treeMesh(*dev,spec);
+        deer=buildPrimitiveDeer(*dev,spec.anatomy);
+        if (spec.predator) hunter=buildPrimitiveDeer(*dev,spec.predatorAnatomy);
+        if (glb) {
+            // Match the primitive deer's height; a model that is long along Z is turned to face +X.
+            const float lx=glb->boundsMax.x-glb->boundsMin.x, lz=glb->boundsMax.z-glb->boundsMin.z;
+            glbScale=deer.height/std::max(glb->boundsMax.y-glb->boundsMin.y,1e-3f);
+            glbYaw=lz>lx ? 1.5707963f : 0.f;
+        }
+        I trees=0;
+        herd->world().each<Tree>([&](Entity,Tree&) { ++trees; });
+        std::printf("world preset=%s status=%s grazers=%lld herd=%lld trees=%lld gravity=%lld temp=%lldC light=%lld "
+            "walk=%.2f m/s seed=%d\n",spec.preset.c_str(),spec.status.c_str(),(long long)spec.grazers,
+            (long long)herdCapacity(spec),(long long)trees,(long long)spec.gravityMilliG,(long long)spec.temperatureC,
+            (long long)spec.lightPermille,herd->walkSpeed(),seed);
+        const int warm=envInt("GENESIS_SCENE_WARMUP",900);
+        for (int i=0;i<warm;++i) herd->tick();
+        nextReport=(herd->stats().ticks/150+1)*150;
+        report();
+        light(spec);
+        // Start the camera on the herd.
+        follow=centroid();
+        cam.target=follow;
+    }
+
+    void report() {
+        const auto& s=herd->stats();
+        const auto g=herd->meanGenes();
+        std::printf("t=%.0fs windows=%lld alive=%lld spawned=%lld removed=%lld genes size=%d limbs=%d armor=%d hue=%d\n",
+            double(s.ticks)*Herd::kDt,(long long)s.windows,(long long)s.alive,(long long)s.spawned,(long long)s.removed,
+            g[eco::size],g[eco::limbs],g[eco::armor],g[eco::hue]);
+        std::fflush(stdout);
+    }
+
+    void light(const Spec& s) {
+        auto& l=renderer.lighting;
+        l=render::Lighting{};
+        l.sunDir={.5f,.9f,.3f};
+        l.sunIntensity=1.05f*std::clamp(float(s.lightPermille)/1000.f,.55f,1.35f);
+        if (s.preset=="redStar") {
+            l.sunColor={1.f,.64f,.46f}; l.skyColor={.42f,.3f,.3f}; l.groundColor={.3f,.2f,.17f}; l.fogColor={.55f,.38f,.33f};
+            l.sunDir={.7f,.45f,.2f};
+        } else if (s.preset=="locked") {
+            l.sunDir={.9f,.3f,.15f};   // tidally locked: the sun stays low over the terminator
+            l.sunColor={1.f,.82f,.62f};
+        }
+        l.fogDensity=.003f;
+    }
+
+    // Centre of the larger grazing group (the two patches lie ~45 m apart, their mean is empty land).
+    float3 centroid() {
+        float3 c[2]{{0,0,0},{0,0,0}};
+        int n[2]{0,0};
+        herd->world().each<Creature,Motion>([&](Entity,Creature& k,Motion& m) {
+            const int p=k.patch ? 1 : 0;
+            c[p]=c[p]+float3{m.x,m.y,m.z}; ++n[p];
+        });
+        const int p=n[1]>n[0] ? 1 : 0;
+        if (!n[p]) {
+            const auto a=herd->patches()[0];
+            return {a.first,herd->heightAt(a.first,a.second),a.second};
+        }
+        return c[p]*(1.f/float(n[p]));
+    }
+
+    void controls() {
+        auto press=[&](const char* name,platform::Key k) {
+            input.defineAction({name,ei::ValueType::Boolean});
+            return std::pair<std::string,platform::Key>{name,k};
+        };
+        input.defineAction({"Orbit",ei::ValueType::Axis2D});
+        input.defineAction({"Look",ei::ValueType::Axis2D});
+        input.defineAction({"Drag",ei::ValueType::Boolean});
+        input.defineAction({"Zoom",ei::ValueType::Axis1D});
+        ei::MappingContext c{"Scene"};
+        using K=platform::Key;
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Right)});
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Left)},{ei::Modifier::negate()});
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Up)},{ei::Modifier::swapXY()});
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Down)},{ei::Modifier::swapXY(),ei::Modifier::negate()});
+        c.bind("Look",{ei::Device::MouseAxis,0});
+        c.bind("Look",{ei::Device::MouseAxis,1},{ei::Modifier::swapXY()});
+        c.bind("Drag",{ei::Device::MouseButton,0});
+        c.bind("Zoom",{ei::Device::MouseWheel,1});
+        c.bind("Zoom",{ei::Device::Keyboard,int(K::Equal)},{ei::Modifier::scale(.15f)});
+        c.bind("Zoom",{ei::Device::Keyboard,int(K::Minus)},{ei::Modifier::scale(-.15f)});
+        const K digits[6]={K::Num1,K::Num2,K::Num3,K::Num4,K::Num5,K::Num6};
+        for (int i=0;i<6;++i) {
+            const auto [name,key]=press(kPresets[i],digits[i]);
+            c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
+        }
+        for (const auto& [name,key]:{press("Seed",K::N),press("Lighter",K::G),press("Heavier",K::H)})
+            c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
+        input.registerContext(std::move(c));
+        input.activateContext("Scene",0);
+        adapter=std::make_unique<platform::InputFlowAdapter>(input);
+    }
+
+    void event(const platform::Event& e) {
+        // Without pointer lock the platform reports positions only; feed the drag as mouse-axis deltas.
+        if (e.type==platform::EventType::MouseMove && e.deltaX==0 && e.deltaY==0) {
+            if (dragging) {
+                input.addDelta({ei::Device::MouseAxis,0},e.x-lastX);
+                input.addDelta({ei::Device::MouseAxis,1},e.y-lastY);
+            }
+            lastX=e.x; lastY=e.y;
+        }
+        if (e.type==platform::EventType::MouseDown && e.button==0) { dragging=true; lastX=e.x; lastY=e.y; }
+        if (e.type==platform::EventType::MouseUp && e.button==0) dragging=false;
+        adapter->onEvent(e);
+    }
+
+    void update(float dt) {
+        bool touched=false;
+        for (const auto& e:input.update(dt)) {
+            if (e.phase!=ei::Phase::Triggered) continue;
+            for (int i=0;i<6;++i) if (e.action==kPresets[i] && !waiting) {
+                // Keep the designer brief (creatures, style, seed), swap only the planet.
+                request.set("preset",pj::Value::string(kPresets[i]));
+                gravity=0;
+                ask();
+            }
+            if (e.action=="Seed" && herd) { ++seed; build(lastReply); }
+            if ((e.action=="Lighter" || e.action=="Heavier") && herd && !waiting) {
+                gravity=std::clamp<I>(gravity+(e.action=="Heavier" ? 200 : -200),200,5000);
+                ask();
+            }
+        }
+        if (const auto* o=input.state("Orbit"); o && o->active) {
+            cam.yaw+=o->value.x*1.4f*dt; cam.pitch+=o->value.y*.9f*dt; touched=true;
+        }
+        if (const auto* d=input.state("Drag"); d && d->active)
+            if (const auto* l=input.state("Look"); l && l->active) {
+                cam.yaw-=l->value.x*.006f; cam.pitch+=l->value.y*.004f; touched=true;
+            }
+        if (const auto* z=input.state("Zoom"); z && z->active) { cam.distance*=std::pow(.9f,z->value.x); touched=true; }
+        cam.pitch=std::clamp(cam.pitch,.08f,1.45f);
+        cam.distance=std::clamp(cam.distance,cam.minDistance,cam.maxDistance);
+        if (herd) {
+            // Lift the camera when the orbit would dip below a hill.
+            const float3 eye=cam.eye();
+            if (eye.y<herd->heightAt(eye.x,eye.z)+2.f) cam.pitch=std::min(cam.pitch+1.5f*dt,1.45f);
+        }
+        idle=touched ? 0 : idle+dt;
+        if (idle>3) cam.yaw+=.06f*dt;
+    }
+
+    std::string lastReply;
+
+    void frame(gfx::Device& d,double dt) {
+        if (reply) { lastReply=*reply; reply.reset(); build(lastReply); }
+        update(float(dt));
+        if (herd) {
+            acc+=dt;
+            int steps=0;
+            while (acc>=Herd::kDt && steps<8) { herd->tick(); acc-=Herd::kDt; ++steps; }
+            if (steps==8) acc=0;
+            if (herd->stats().ticks>=nextReport) { report(); nextReport+=150; }
+            const float3 c=centroid();
+            const float k=1.f-std::exp(-float(dt)*1.5f);
+            follow=follow+(c-follow)*k;
+            cam.target=follow+float3{0,1,0};
+        }
+        renderer.beginScene(cam,d.framebufferWidth(),d.framebufferHeight());
+        if (herd) draw();
+        gfx::PassDesc p;
+        const auto& f=renderer.lighting.fogColor;
+        p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
+        if (prismaOk) { renderer.render(p,&prisma); renderer.resolvePrisma(); }
+        else renderer.render(p);
+    }
+
+    void draw() {
+        using render::mat4;
+        renderer.drawMesh(terrain,{},{1,1,1,1},render::kDrawStatic);
+        herd->world().each<Tree>([&](Entity,Tree& t) {
+            renderer.drawMesh(tree,mat4::translate({t.x,t.y,t.z})*mat4::rotateY(t.yaw)*mat4::scale({t.scale,t.scale,t.scale}),{1,1,1,1});
+        });
+        herd->world().each<Creature,Motion,Pose>([&](Entity,Creature& c,Motion& m,Pose& p) {
+            // Coat colour and proportions come from this individual's ecosystem genes.
+            const auto rgb=coatRgb(c.genes);
+            const float4 coat{rgb[0],rgb[1],rgb[2],1};
+            const float k=c.scale*c.growth;
+            // Walking bodies bob twice per stride.
+            const float bob=p.walking ? .025f*deer.legLength*std::cos(12.566371f*p.phase) : 0.f;
+            const mat4 root=mat4::translate({m.x,m.y+bob*k,m.z})*mat4::rotateY(-m.heading)*mat4::scale({k,k,k});
+            if (glb) {
+                render::ModelDraw d;
+                d.model=glb.get();
+                d.world=root*mat4::rotateY(glbYaw)*mat4::translate({0,-glb->boundsMin.y*glbScale,0})*mat4::scale({glbScale,glbScale,glbScale});
+                renderer.drawModel(d);
+                return;
+            }
+            // Longer or shorter legs (limbs gene) lift the body and stretch each leg.
+            const mat4 lifted=root*mat4::translate({0,(c.legScale-1.f)*deer.legLength,0});
+            renderer.drawMesh(deer.body,lifted,coat);
+            for (const auto& leg:poseLegs(p,deer)) renderer.drawMesh(deer.leg,lifted*leg*mat4::scale({1,c.legScale,1}),coat);
+        });
+        if (herd->spec().predator) herd->world().each<Hunter,Motion,Pose>([&](Entity,Hunter&,Motion& m,Pose& p) {
+            const float4 coat{.16f,.14f,.13f,1};
+            const float bob=p.walking ? .025f*hunter.legLength*std::cos(12.566371f*p.phase) : 0.f;
+            const mat4 root=mat4::translate({m.x,m.y+bob,m.z})*mat4::rotateY(-m.heading);
+            renderer.drawMesh(hunter.body,root,coat);
+            for (const auto& leg:poseLegs(p,hunter)) renderer.drawMesh(hunter.leg,root*leg,coat);
+        });
+        renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
+    }
+
+    void init(gfx::Device& d) {
+        dev=&d;
+        renderer.init(d);
+        renderer.setShadowQuality(render::ShadowQuality::Medium);
+        // PRISMA: HDR resolve with a light bloom and grade; plain render() if it does not come up.
+        if (prisma.init(d)) {
+            std::vector<std::string> issues;
+            prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.15},)"
+                R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
+            for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
+            prismaOk=true;
+        }
+        std::printf("prisma=%s\n",prismaOk ? (prisma.active() ? "active" : "inactive") : "off");
+        cam.distance=26; cam.pitch=.5f; cam.yaw=.7f; cam.minDistance=4; cam.maxDistance=180; cam.zFar=1500;
+        if (const char* path=std::getenv("GENESIS_SCENE_GLB"); path && *path) {
+            try {
+                const std::filesystem::path f(path);
+                // Plain file reader relative to the model's folder (no project content root here).
+                const auto dir=f.parent_path();
+                auto reader=[dir](const std::string& name,std::string& out) {
+                    std::ifstream in(dir/name,std::ios::binary);
+                    if (!in) return false;
+                    out.assign(std::istreambuf_iterator<char>(in),{});
+                    return true;
+                };
+                glb=render::loadModel(f.filename().string(),reader);
+                render::uploadModel(d,*glb);
+            } catch (const std::exception& e) { std::fprintf(stderr,"GENESIS_SCENE_GLB: %s\n",e.what()); glb.reset(); }
+        }
+        controls();
+        plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+        ask();
+    }
+
+    void shutdown() {
+        if (dev) {
+            release(*dev,terrain); release(*dev,sea); release(*dev,tree); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
+            if (glb) render::releaseModel(*dev,*glb);
+        }
+        if (prismaOk) prisma.shutdown();
+        renderer.shutdown();
+    }
+};
+} // namespace
+
+int aiverseMain(int argc,char** argv) {
+    static App app;
+    const std::string text=argc>1 ? argv[1] :
+        R"({"preset":"earth","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";
+    std::string error;
+    if (!pj::parse(text,app.request,&error) || !app.request.isObject()) {
+        std::fprintf(stderr,"usage: genesis_scene [request-json]   (%s)\n",error.c_str());
+        return 2;
+    }
+    platform::AppConfig config;
+    config.title="GENESIS — living world";
+    config.width=1280; config.height=720;
+    platform::AppCallbacks cb;
+    cb.init=[](gfx::Device& d) { app.init(d); };
+    cb.frame=[](gfx::Device& d,double dt) { app.frame(d,dt); };
+    cb.event=[](const platform::Event& e) { if (app.adapter) app.event(e); };
+    cb.shutdown=[] { app.shutdown(); };
+    return platform::run(config,cb);
+}
