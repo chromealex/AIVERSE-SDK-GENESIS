@@ -35,6 +35,7 @@ For a first integration read the [developer guide](guide.md); per-method details
 | `bodyplan` | 2 | 1 | stable | five animal body plans derived from the planet ([bodyplan.md](bodyplan.md)) |
 | `plantplan` | 1 | 1 | stable | four plant layers derived from the planet ([plantplan.md](plantplan.md)) |
 | `biomes` | 1 | 1 | stable | biomes by latitude, food webs, seasons and day/night ([biomes.md](biomes.md)) |
+| `voice` | 1 | 1 | experimental | calls, steps and wingbeats of the five animals from body and air, with an `audio.json` bank ([voice.md](voice.md)) |
 | `symbiosis` | 1 | 1 | experimental | pollination, mutualisms and parasites of every biome ([symbiosis.md](symbiosis.md)) |
 | `depths` | 1 | 1 | experimental | the sea of every marine biome by depth: zones, plankton, reefs, vents ([depths.md](depths.md)) |
 | `microfauna` | 1 | 1 | experimental | background swarms of every biome for particles: insects, fireflies, sea sparkle, krill ([microfauna.md](microfauna.md)) |
