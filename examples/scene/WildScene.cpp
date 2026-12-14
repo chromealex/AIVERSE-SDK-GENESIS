@@ -1,0 +1,405 @@
+// GENESIS wild: the planet's living world at game scale (src/Living.h) with a player in it.
+//
+//   genesis_wild [request-json]        default: earth with a producer, a grazer and a predator species
+//
+// Thousands of animals of the five niche plans live in regions streamed around the player; near
+// herds are agents that react to the player, far ones move as formations. Animals, trees and
+// terrain tiles are drawn with engine instancing and per-distance LOD (examples/scene/Crowd.h).
+//
+// Controls: W A S D walk (camera-relative), Shift run, C crouch, E offer food, Q strike, R scare,
+// 7 / 8 / 9 order tamed animals follow / stay / guard, Tab spectator (animals ignore the player),
+// drag / arrows orbit, wheel / +- zoom.
+// Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach (scripted player for
+//      captures), GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
+//      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
+//      GENESIS_WILD_INSTANCING=0 turns the engine's model instancing off (A/B measurement).
+#include "Crowd.h"
+#include "Wild.h"
+#include "engine/platform/InputFlow.h"
+#include "engine/platform/Platform.h"
+#include "engine/platform/Plugins.h"
+#include "engine/render/Prisma.h"
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <string>
+
+using namespace aiverse;
+using namespace aiverse::genesis;
+using namespace aiverse::genesis::scene;
+namespace ei = aiverse::lib::gameplay::inputflow;
+namespace pj = aiverse::plugins::json;
+using render::float3;
+using render::float4;
+using render::mat4;
+
+namespace {
+int envInt(const char* name,int def) {
+    const char* v=std::getenv(name);
+    return v && *v ? std::atoi(v) : def;
+}
+double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+struct App {
+    render::Renderer3D renderer;
+    render::Prisma prisma;
+    bool prismaOk=false;
+    gfx::Device* dev=nullptr;
+    ei::InputFlow input;
+    std::unique_ptr<platform::InputFlowAdapter> adapter;
+    pj::Value request;
+    bool waiting=false;
+    std::optional<std::string> reply;
+    Spec spec;
+    std::unique_ptr<living::World> wild;
+    crowd::Painter painter;
+    crowd::Land land;
+    render::Mesh sea, avatar;
+    render::Camera cam;
+    living::Player player;
+    float facing=0;
+    bool crouch=false, spectator=false;
+    double acc=0;
+    bool dragging=false;
+    float lastX=0, lastY=0;
+    std::vector<living::Instance> visible;
+    std::string script;
+    double scriptT=0;
+    std::string recordDir;
+    int recordFrames=0, recorded=0, recordPending=0;
+    int statsEvery=60, frames=0;
+    double frameCpu=0, tickUs=0, collectUs=0, drawUs=0, frameDt=0;
+    I densityPermille=1000;
+
+    void ask() {
+        const std::string args=pj::dump(request);
+        std::printf("genesis.world %s\n",args.c_str());
+        waiting=true;
+        plugins::call("genesis","world",args,[this](const plugins::Result& res) {
+            waiting=false;
+            if (!res.ok) { std::fprintf(stderr,"genesis.world failed: %s\n",res.error.c_str()); return; }
+            reply=res.data;
+        });
+        plugins::pump();
+    }
+
+    static void releaseMesh(gfx::Device& d,render::Mesh& m) {
+        if (m.vb.valid()) d.destroyBuffer(m.vb);
+        if (m.ib.valid()) d.destroyBuffer(m.ib);
+        m={};
+    }
+
+    void build(const std::string& data) {
+        try { spec=readWorld(data); }
+        catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
+        // Gene lines: the ecosystem's living grazers after a short run.
+        std::vector<eco::Genome> lines;
+        {
+            Herd h(spec,"genesis-wild");
+            for (int i=0;i<450;++i) h.tick();
+            h.world().each<Creature>([&](Entity,Creature& c) { lines.push_back(c.genes); });
+        }
+        auto species=wildSpecies(spec,lines,densityPermille);
+        std::printf("%s",living::describe(species).c_str());
+        const auto ground=wildGround(spec);
+        wild=std::make_unique<living::World>(living::Config{},species,ground,0x57494c44ULL);
+        painter.build(*dev,spec,species,lines);
+        land.release(*dev);
+        land.setup(spec,ground);
+        land.buildTrees(*dev);
+        releaseMesh(*dev,sea);
+        render::MeshBuilder s;
+        const float e=4000.f;
+        const uint32_t c=render::rgba(255,255,255);
+        const uint32_t v0=s.addVertex({-e,ground.sea,-e},{0,1,0},c), v1=s.addVertex({e,ground.sea,-e},{0,1,0},c),
+            v2=s.addVertex({e,ground.sea,e},{0,1,0},c), v3=s.addVertex({-e,ground.sea,e},{0,1,0},c);
+        s.addTriangle(v0,v3,v1); s.addTriangle(v1,v3,v2);
+        sea=s.upload(*dev);
+        // Start on dry land near the origin.
+        player=living::Player{};
+        for (int r=0;r<600 && player.x==0;r+=4) for (int a=0;a<16;++a) {
+            const float x=float(r)*std::cos(float(a)*.39f), z=float(r)*std::sin(float(a)*.39f);
+            if (wild->height(x,z)>wild->sea()+1.5f) { player.x=x; player.z=z; break; }
+        }
+        player.y=wild->height(player.x,player.z);
+        wild->setPlayer(player);
+        // Stream the first rings and the first tiles before the first frame.
+        for (int i=0;i<120;++i) wild->step();
+        for (int i=0;i<200 && land.tiles()<400;++i) land.update(*dev,player.x,player.z);
+        light();
+        std::printf("wild ready: %lld regions, %lld herds, %lld animals, %zu tiles\n",(long long)wild->stats().regions,
+            (long long)wild->stats().herds,(long long)wild->stats().animals,land.tiles());
+        std::fflush(stdout);
+    }
+
+    void light() {
+        auto& l=renderer.lighting;
+        l=render::Lighting{};
+        l.sunDir={.5f,.9f,.3f};
+        const float red=std::clamp(float(spec.redPermille-500)/500.f,-1.f,1.f);
+        if (red>0) {
+            l.sunColor=crowd::mixc(l.sunColor,{1.f,.6f,.42f},red); l.skyColor=crowd::mixc(l.skyColor,{.42f,.3f,.3f},red);
+            l.fogColor=crowd::mixc(l.fogColor,{.55f,.38f,.33f},red);
+        }
+        l.sunIntensity=1.05f*std::clamp(float(spec.lightPermille)/1000.f,.55f,1.35f);
+        l.fogDensity=.0018f;
+    }
+
+    void controls() {
+        input.defineAction({"Move",ei::ValueType::Axis2D});
+        input.defineAction({"Orbit",ei::ValueType::Axis2D});
+        input.defineAction({"Look",ei::ValueType::Axis2D});
+        input.defineAction({"Drag",ei::ValueType::Boolean});
+        input.defineAction({"Zoom",ei::ValueType::Axis1D});
+        input.defineAction({"Run",ei::ValueType::Boolean});
+        ei::MappingContext c{"Wild"};
+        using K=platform::Key;
+        c.bind("Move",{ei::Device::Keyboard,int(K::W)},{ei::Modifier::swapXY()});
+        c.bind("Move",{ei::Device::Keyboard,int(K::S)},{ei::Modifier::swapXY(),ei::Modifier::negate()});
+        c.bind("Move",{ei::Device::Keyboard,int(K::D)});
+        c.bind("Move",{ei::Device::Keyboard,int(K::A)},{ei::Modifier::negate()});
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Right)});
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Left)},{ei::Modifier::negate()});
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Up)},{ei::Modifier::swapXY()});
+        c.bind("Orbit",{ei::Device::Keyboard,int(K::Down)},{ei::Modifier::swapXY(),ei::Modifier::negate()});
+        c.bind("Look",{ei::Device::MouseAxis,0});
+        c.bind("Look",{ei::Device::MouseAxis,1},{ei::Modifier::swapXY()});
+        c.bind("Drag",{ei::Device::MouseButton,0});
+        c.bind("Zoom",{ei::Device::MouseWheel,1});
+        c.bind("Zoom",{ei::Device::Keyboard,int(K::Equal)},{ei::Modifier::scale(.15f)});
+        c.bind("Zoom",{ei::Device::Keyboard,int(K::Minus)},{ei::Modifier::scale(-.15f)});
+        c.bind("Run",{ei::Device::Keyboard,int(K::LeftShift)});
+        const std::pair<const char*,K> presses[]={{"Crouch",K::C},{"Feed",K::E},{"Strike",K::Q},{"Scare",K::R},
+            {"Follow",K::Num7},{"Stay",K::Num8},{"Guard",K::Num9},{"Spectate",K::Tab}};
+        for (const auto& [name,key]:presses) {
+            input.defineAction({name,ei::ValueType::Boolean});
+            c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
+        }
+        input.registerContext(std::move(c));
+        input.activateContext("Wild",0);
+        adapter=std::make_unique<platform::InputFlowAdapter>(input);
+    }
+
+    void event(const platform::Event& e) {
+        if (e.type==platform::EventType::MouseMove && e.deltaX==0 && e.deltaY==0) {
+            if (dragging) {
+                input.addDelta({ei::Device::MouseAxis,0},e.x-lastX);
+                input.addDelta({ei::Device::MouseAxis,1},e.y-lastY);
+            }
+            lastX=e.x; lastY=e.y;
+        }
+        if (e.type==platform::EventType::MouseDown && e.button==0) { dragging=true; lastX=e.x; lastY=e.y; }
+        if (e.type==platform::EventType::MouseUp && e.button==0) dragging=false;
+        adapter->onEvent(e);
+    }
+
+    // Player input (or the capture script) -> velocity, stance, commands.
+    void steer(float dt) {
+        float mx=0, mz=0;
+        bool run=false;
+        for (const auto& e:input.update(dt)) {
+            if (e.phase!=ei::Phase::Triggered || !wild) continue;
+            if (e.action=="Crouch") crouch=!crouch;
+            if (e.action=="Feed") wild->command({living::CommandKind::feed});
+            if (e.action=="Strike") wild->command({living::CommandKind::strike});
+            if (e.action=="Scare") wild->command({living::CommandKind::scare});
+            if (e.action=="Follow") wild->command({living::CommandKind::order,living::Order::follow});
+            if (e.action=="Stay") wild->command({living::CommandKind::order,living::Order::stay});
+            if (e.action=="Guard") wild->command({living::CommandKind::order,living::Order::guard});
+            if (e.action=="Spectate") spectator=!spectator;
+        }
+        if (const auto* m=input.state("Move"); m && m->active) { mx=m->value.x; mz=m->value.y; }
+        if (const auto* r=input.state("Run"); r && r->active) run=true;
+        if (const auto* o=input.state("Orbit"); o && o->active) { cam.yaw+=o->value.x*1.4f*dt; cam.pitch+=o->value.y*.9f*dt; }
+        if (const auto* d=input.state("Drag"); d && d->active)
+            if (const auto* l=input.state("Look"); l && l->active) { cam.yaw-=l->value.x*.006f; cam.pitch+=l->value.y*.004f; }
+        if (const auto* z=input.state("Zoom"); z && z->active) cam.distance*=std::pow(.9f,z->value.x);
+        // Camera-relative walking: forward is away from the camera.
+        const float fx=-std::cos(cam.yaw), fz=-std::sin(cam.yaw);
+        float vx=fx*mz-fz*mx, vz=fz*mz+fx*mx;
+        float speed=crouch ? .8f : run ? 6.f : 1.6f;
+        if (!script.empty()) scripted(dt,vx,vz,speed);
+        const float l=std::hypot(vx,vz);
+        if (l>1e-3f) { vx=vx/l*speed; vz=vz/l*speed; facing=std::atan2(vz,vx); } else vx=vz=0;
+        player.vx=vx; player.vz=vz;
+        player.x+=vx*dt; player.z+=vz*dt;
+        // Stay on dry land.
+        if (wild->height(player.x,player.z)<wild->sea()+.2f) { player.x-=vx*dt; player.z-=vz*dt; player.vx=player.vz=0; }
+        player.y=wild->height(player.x,player.z);
+        player.crouch=crouch;
+        player.active=!spectator;
+        wild->setPlayer(player);
+        cam.pitch=std::clamp(cam.pitch,.05f,1.5f);
+        cam.distance=std::clamp(cam.distance,2.f,600.f);
+        cam.target={player.x,player.y+1.4f,player.z};
+        const float3 eye=cam.eye();
+        if (eye.y<wild->height(eye.x,eye.z)+1.f) cam.pitch=std::min(cam.pitch+1.5f*dt,1.5f);
+    }
+
+    // Capture scripts: overview (high orbit over a walking player), walk (behind the player through
+    // the herds), approach (walk at the nearest herd until it flees).
+    void scripted(float dt,float& vx,float& vz,float& speed) {
+        scriptT+=dt;
+        if (script=="overview") {
+            vx=1; vz=.3f; speed=2.5f;
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",110)); cam.pitch=.45f; cam.yaw+=.05f*dt;
+        } else if (script=="walk") {
+            vx=std::cos(float(scriptT)*.05f); vz=std::sin(float(scriptT)*.05f); speed=1.8f;
+            cam.distance=14; cam.pitch=.3f; cam.yaw=facing+3.14159f+.5f;
+        } else if (script=="approach") {
+            float best=1e9f; float3 to{0,0,0};
+            for (const auto& a:wild->agents()) {
+                if (wild->species()[a.species].niche!=bodyplan::Niche::grazer) continue;
+                const float d=std::hypot(a.x-player.x,a.z-player.z);
+                if (d<best) { best=d; to={a.x-player.x,0,a.z-player.z}; }
+            }
+            vx=to.x; vz=to.z; speed=2.2f;
+            cam.distance=22; cam.pitch=.35f; cam.yaw=facing+3.14159f+.6f;
+        }
+    }
+
+    void record(gfx::Device& d) {
+        if (recorded>=recordFrames) { platform::requestQuit(); return; }
+        char name[32];
+        std::snprintf(name,sizeof name,"/f%05d.ppm",recorded++);
+        ++recordPending;
+        d.captureNextFrame([this,path=recordDir+name](int w,int h,std::vector<uint8_t> px) {
+            --recordPending;
+            if (w<=0 || px.size()<std::size_t(w)*std::size_t(h)*4) return;
+            std::ofstream out(path,std::ios::binary);
+            out<<"P6\n"<<w<<" "<<h<<"\n255\n";
+            std::vector<char> row(std::size_t(w)*3);
+            for (int y=0;y<h;++y) {
+                const uint8_t* src=&px[std::size_t(y)*std::size_t(w)*4];
+                for (int x=0;x<w;++x) for (int k=0;k<3;++k) row[std::size_t(x)*3+std::size_t(k)]=char(src[x*4+k]);
+                out.write(row.data(),std::streamsize(row.size()));
+            }
+        });
+    }
+
+    void frame(gfx::Device& d,double dt) {
+        const double t0=now();
+        if (reply) { const std::string r=*reply; reply.reset(); build(r); }
+        if (!recordDir.empty() && wild) { if (recordPending>0) dt=0; else { dt=1./30.; record(d); } }
+        frameDt+=dt;
+        if (!wild) {
+            renderer.beginScene(cam,d.framebufferWidth(),d.framebufferHeight());
+            renderer.render(gfx::PassDesc{});
+            return;
+        }
+        steer(float(dt));
+        acc+=dt;
+        int steps=0;
+        double tick=0;
+        while (acc>=living::World::kDt && steps<4) { wild->step(); tick+=wild->stats().tickUs; acc-=living::World::kDt; ++steps; }
+        if (steps==4) acc=0;
+        for (const auto& e:wild->takeEvents()) {
+            if (e.kind==living::EventKind::tamed || e.kind==living::EventKind::killed || e.kind==living::EventKind::bitten ||
+                e.kind==living::EventKind::preyed)
+                std::printf("event %s %s at %.0f,%.0f\n",e.kind==living::EventKind::tamed ? "tamed" : e.kind==living::EventKind::killed ? "killed" :
+                    e.kind==living::EventKind::bitten ? "bitten" : "preyed",bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
+        }
+        land.update(d,player.x,player.z);
+        const int W=d.framebufferWidth(), H=d.framebufferHeight();
+        renderer.beginScene(cam,W,H);
+        // Animals for this view, culled by the camera's frustum.
+        living::View v;
+        const float3 eye=cam.eye();
+        v.x=eye.x; v.y=eye.y; v.z=eye.z; v.fovY=cam.fovY; v.heightPx=float(H);
+        const mat4 vp=cam.proj(float(W)/float(std::max(H,1)),false)*cam.view();
+        v.viewProj=vp.m;
+        wild->collect(v,visible);
+        const auto painted=painter.draw(renderer,visible,wild->species());
+        const I trees=land.draw(renderer,player.x,player.z,320.f,eye);
+        // The player: a simple figure, crouched lower.
+        const float k=crouch ? .65f : 1.f;
+        renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
+                          spectator ? float4{.6f,.6f,.7f,.5f} : float4{.85f,.3f,.2f,1});
+        renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
+        gfx::PassDesc p;
+        const auto& f=renderer.lighting.fogColor;
+        p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
+        const double t1=now();
+        if (prismaOk) { renderer.render(p,&prisma); renderer.resolvePrisma(); }
+        else renderer.render(p);
+        const double t2=now();
+        ++frames;
+        frameCpu+=(t2-t0)*1e3; tickUs+=tick; collectUs+=wild->stats().collectUs; drawUs+=painted.us;
+        if (statsEvery>0 && frames%statsEvery==0) {
+            const auto& s=wild->stats();
+            const auto& ms=renderer.modelStats();
+            std::printf("frame %d: %.1f fps, cpu %.2f ms (render %.2f), sim %.0f us/frame, collect %.0f us, submit %.0f us | "
+                "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), trees %lld, tiles %zu | "
+                "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | player %.0f,%.0f health %.0f tamed %zu\n",
+                frames,double(statsEvery)/std::max(frameDt,1e-6),frameCpu/statsEvery,(t2-t1)*1e3,tickUs/statsEvery,collectUs/statsEvery,
+                drawUs/statsEvery,(long long)s.animals,(long long)s.agents,(long long)s.drawn,(long long)s.lod[0],(long long)s.lod[1],
+                (long long)s.lod[2],(long long)s.lod[3],(long long)trees,land.tiles(),renderer.drawCalls(),
+                (unsigned long long)ms.instancedDraws,(unsigned long long)ms.drawnInstances,(unsigned long long)ms.triangles,
+                player.x,player.z,wild->player().health,wild->companions().size());
+            std::fflush(stdout);
+            frameCpu=tickUs=collectUs=drawUs=frameDt=0;
+        }
+    }
+
+    void init(gfx::Device& d) {
+        dev=&d;
+        renderer.init(d);
+        renderer.setShadowQuality(render::ShadowQuality::Medium);
+        if (envInt("GENESIS_WILD_INSTANCING",1)==0) renderer.setModelInstancingEnabled(false);   // A/B measurement
+        if (prisma.init(d)) {
+            std::vector<std::string> issues;
+            prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12},)"
+                R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
+            for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
+            prismaOk=true;
+        }
+        render::MeshBuilder a;
+        a.color(render::rgba(230,230,230)).cylinder({0,0,0},.22f,1.25f,12,true,.2f).sphere({0,1.5f,0},.16f,8,12);
+        a.box({.18f,1.32f,0},{.18f,.06f,.06f});   // a nose: which way the player faces
+        avatar=a.upload(d);
+        cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=2500; cam.maxDistance=600; cam.minDistance=2;
+        densityPermille=envInt("GENESIS_WILD_DENSITY",1000);
+        statsEvery=envInt("GENESIS_WILD_STATS",60);
+        if (const char* s=std::getenv("GENESIS_WILD_SCRIPT")) script=s;
+        if (const char* dir=std::getenv("GENESIS_SCENE_RECORD"); dir && *dir) {
+            recordDir=dir;
+            std::filesystem::create_directories(recordDir);
+            recordFrames=std::max(envInt("GENESIS_SCENE_RECORD_FRAMES",300),1);
+        }
+        controls();
+        plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+        ask();
+    }
+
+    void shutdown() {
+        if (dev) { painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
+        if (prismaOk) prisma.shutdown();
+        renderer.shutdown();
+    }
+};
+} // namespace
+
+int aiverseMain(int argc,char** argv) {
+    static App app;
+    const std::string text=argc>1 ? argv[1] :
+        R"({"preset":"earth","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";
+    std::string error;
+    if (!pj::parse(text,app.request,&error) || !app.request.isObject()) {
+        std::fprintf(stderr,"usage: genesis_wild [request-json]   (%s)\n",error.c_str());
+        return 2;
+    }
+    platform::AppConfig config;
+    config.title="GENESIS — wild";
+    config.width=1280; config.height=720;
+    platform::AppCallbacks cb;
+    cb.init=[](gfx::Device& d) { app.init(d); };
+    cb.frame=[](gfx::Device& d,double dt) { app.frame(d,dt); };
+    cb.event=[](const platform::Event& e) { if (app.adapter) app.event(e); };
+    cb.shutdown=[] { app.shutdown(); };
+    return platform::run(config,cb);
+}

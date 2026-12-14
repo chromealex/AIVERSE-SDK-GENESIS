@@ -8,6 +8,7 @@
 #include "BodyPlan.h"
 #include "Evolution.h"
 #include "PlantPlan.h"
+#include "Biome.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -548,6 +549,31 @@ Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
+// Biomes of one planet: climate cells, biome kinds, their life, food webs and links.
+std::string biomesReply(const std::string& args) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    bool full=false;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (key=="plans") {
+            if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
+            full=v.s=="1";
+        } else rest.set(key,v);
+    }
+    const auto r=read(plugins::json::dump(rest),true,true,true);
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    biome::Planet p;
+    p.env=environment(r);
+    p.tiltTenths=r.planet.tiltTenths;
+    p.dayHours=r.planet.dayHours;
+    p.orbitMilliAU=r.planet.orbitMilliAU;
+    p.eccentricityPermille=r.planet.eccentricityPermille;
+    const auto atlas=biome::atlas(p);
+    return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+r.preset+"\","+biome::json(atlas,full).substr(1);
+}
+
 Value worldReply(Request r,const design::Brief& b) {
     using namespace design;
     if (r.lineage!=Lineage::Tree || r.planet.diet!=Diet::Automatic)
@@ -757,7 +783,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="init" || method=="lifecycle") return reply.ok();
         static const std::set<std::string> methods{
             "simulate","generate","anatomy","grow","biosphere","fauna","world",
-            "origins","physiology","morphospace","ecosystem","gait","bodyplan","plantplan"};
+            "origins","physiology","morphospace","ecosystem","gait","bodyplan","plantplan","biomes"};
         if (!methods.count(method)) return reply.fail("Unknown GENESIS method");
         try {
             // Own parser: rig requests exceed the 1024-byte read() limit.
@@ -770,6 +796,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 const auto rest=evolutionArgs(args,x);
                 return reply.ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
             }
+            if (method=="biomes") return reply.ok(biomesReply(args));
             if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
