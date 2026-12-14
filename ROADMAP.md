@@ -43,6 +43,8 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 ## Stage 2 · Designer control and MCP (≈2 weeks)
 
+- [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
+- [x] Agent populates a world from a text description: skill section + `genesis_populate` (population plan per niche and layer for a map area, saved into the project).
 - Constraints: role, size range, leg count, “not scary”; report when the planet rules them out.
 - Style presets (realistic, cartoon, alien) over the same genes.
 - Lock a species into the project file so regeneration keeps it.

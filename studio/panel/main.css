@@ -1,0 +1,49 @@
+/* GENESIS planet panel. Colours follow Studio's CSS variables. */
+.genesis-planet { font: 12px/1.4 system-ui, sans-serif; color: var(--aiverse-text, #ddd); padding: 10px 12px; box-sizing: border-box; height: 100%; overflow: auto; }
+.genesis-planet header h2 { margin: 0; font-size: 15px; }
+.genesis-planet h3 { margin: 10px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--aiverse-muted, #999); }
+.genesis-muted { color: var(--aiverse-muted, #999); margin: 2px 0; }
+.genesis-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
+.genesis-toolbar select, .genesis-number { background: var(--aiverse-surface, #222); color: inherit; border: 1px solid var(--aiverse-border, #444); border-radius: 4px; padding: 2px 4px; }
+.genesis-number { width: 84px; }
+.genesis-planet button { background: var(--aiverse-surface, #2a2a2a); color: inherit; border: 1px solid var(--aiverse-border, #444); border-radius: 4px; padding: 3px 9px; cursor: pointer; font: inherit; }
+.genesis-planet button[disabled] { opacity: .45; cursor: default; }
+.genesis-columns { display: grid; grid-template-columns: minmax(230px, 280px) 1fr; gap: 14px; }
+.genesis-group { border-top: 1px solid var(--aiverse-border, #333); }
+.genesis-slider { display: grid; grid-template-columns: 92px 1fr 62px 20px; gap: 6px; align-items: center; margin: 3px 0; }
+.genesis-slider input { width: 100%; accent-color: var(--aiverse-accent, #6aa7ff); }
+.genesis-slider.is-pinned label { font-weight: 600; color: var(--aiverse-accent, #6aa7ff); }
+.genesis-value { text-align: right; font-variant-numeric: tabular-nums; }
+.genesis-planet .genesis-reset { padding: 0 3px; border: none; background: none; }
+.genesis-check { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.genesis-status { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.genesis-badge { padding: 1px 8px; border-radius: 10px; background: #555; font-weight: 600; }
+.genesis-badge[data-status=living] { background: #2e7d4f; }
+.genesis-badge[data-status=plants-only] { background: #8a6d1d; }
+.genesis-badge[data-status=barren] { background: #8a2d2d; }
+.genesis-bar { position: relative; display: inline-block; width: 92px; padding: 0 4px; border: 1px solid var(--aiverse-border, #444); border-radius: 3px; overflow: hidden; font-size: 11px; }
+.genesis-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--aiverse-accent, #6aa7ff); opacity: .3; }
+.genesis-timing { color: var(--aiverse-muted, #999); font-variant-numeric: tabular-nums; }
+.genesis-top { display: grid; grid-template-columns: 362px 1fr; gap: 12px; margin-top: 8px; }
+.genesis-mesh { border: 1px solid var(--aiverse-border, #444); border-radius: 6px; min-height: 120px; padding: 0; position: relative; }
+.genesis-mesh canvas { display: block; cursor: grab; touch-action: none; }
+.genesis-mesh-label { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--aiverse-muted, #999); }
+.genesis-mesh.genesis-muted { display: flex; align-items: center; justify-content: center; padding: 12px; }
+.genesis-changes ul { margin: 0; padding-left: 16px; }
+.genesis-changes li { margin: 2px 0; }
+.genesis-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.genesis-planet .genesis-card { display: flex; flex-direction: column; gap: 3px; width: 192px; padding: 6px; border: 1px solid var(--aiverse-border, #444); border-radius: 6px; background: var(--aiverse-surface, #232323); text-align: left; transition: box-shadow .4s; }
+.genesis-card.is-off { opacity: .45; }
+.genesis-card.is-selected { border-color: var(--aiverse-accent, #6aa7ff); }
+.genesis-card.is-changed { box-shadow: 0 0 0 2px #e0a23a; }
+.genesis-card-title { font-weight: 600; }
+.genesis-card-text { min-height: 30px; font-size: 11px; color: var(--aiverse-muted, #aaa); }
+.genesis-card-facts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; }
+.genesis-fact.is-changed, .genesis-card-text.is-changed { color: #e0a23a; font-weight: 600; }
+.genesis-swatch { display: inline-block; vertical-align: middle; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--aiverse-border, #444); }
+.genesis-swatch.is-changed { outline: 2px solid #e0a23a; }
+.genesis-sketch { display: block; }
+.genesis-error, .genesis-warning { padding: 6px 8px; border-radius: 4px; margin: 6px 0; }
+.genesis-error { background: rgba(200, 60, 60, .2); }
+.genesis-warning { background: rgba(200, 160, 40, .18); }
+.genesis-population ul { columns: 2; margin: 4px 0; padding-left: 16px; }
