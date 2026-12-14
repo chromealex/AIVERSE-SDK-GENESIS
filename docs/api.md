@@ -35,6 +35,7 @@ For a first integration read the [developer guide](guide.md); per-method details
 | `bodyplan` | 2 | 1 | stable | five animal body plans derived from the planet ([bodyplan.md](bodyplan.md)) |
 | `plantplan` | 1 | 1 | stable | four plant layers derived from the planet ([plantplan.md](plantplan.md)) |
 | `biomes` | 1 | 1 | stable | biomes by latitude, food webs, seasons and day/night ([biomes.md](biomes.md)) |
+| `voice` | 1 | 1 | experimental | calls, steps and wingbeats of the five animals from body and air, with an `audio.json` bank ([voice.md](voice.md)) |
 | `ecosystem` | `genesis.ecosystem/2` | 2 | stable | an evolving ECS population with per-individual genes ([ecosystem.md](ecosystem.md)) |
 | `gait` | 1 | 1 | stable | procedural walk and idle clips for any legged rig ([gait.md](gait.md)) |
 | `morphospace` | `morphospace/1` | 1 | experimental | the snapshot the body generator reads ([morphospace.md](morphospace.md)) |

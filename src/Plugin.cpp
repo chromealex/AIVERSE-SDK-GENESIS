@@ -10,6 +10,7 @@
 #include "Evolution.h"
 #include "PlantPlan.h"
 #include "Biome.h"
+#include "Voice.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <charconv>
@@ -550,6 +551,41 @@ Value bodyplanReply(const Request& r,const EvolutionArgs& x) {
     return result;
 }
 
+// Gas and sea of a request, for the voice model.
+voice::Atmosphere atmosphere(const Request& r) {
+    voice::Atmosphere a;
+    a.pressure_Pa=r.planet.pressurePa;
+    a.temperature_C=r.planet.temperatureC;
+    a.oxygen_ppm=r.planet.dryOxygen();
+    a.argon_ppm=r.planet.argonPpm;
+    a.carbon_ppm=r.planet.carbonDioxidePpm;
+    a.nitrogen_ppm=r.planet.nitrogenPpm>=0 ? r.planet.nitrogenPpm
+        : std::max(1000000-r.planet.dryOxygen()-r.planet.argonPpm-r.planet.carbonDioxidePpm,0);
+    a.ocean_permille=r.climate.oceanPermille;
+    return a;
+}
+
+// Voices, steps and wings of the planet's five animals, and an audio.json bank.
+Value voiceReply(const Request& r,const EvolutionArgs& x) {
+    if (!r.planet.valid() || !r.climate.valid()) throw std::invalid_argument("Invalid planet");
+    const auto a=evolveAnimals(environment(r),{x.seed,x.epochs},x.evolve);
+    const auto gas=atmosphere(r);
+    std::vector<voice::Kit> kits;
+    auto list=Value::array();
+    for (const auto& p : a.plans) {
+        kits.push_back(voice::kit(p,gas,r.planet.gravityMilliG));
+        list.push(plugins::json::parseOr(voice::json(kits.back())));
+    }
+    auto media=Value::object();
+    media.set("air",plugins::json::parseOr(voice::json(voice::air(gas))))
+         .set("water",plugins::json::parseOr(voice::json(voice::water(gas))));
+    auto result=Value::object();
+    result.set("schema",Value::number(1)).set("experiment",Value::string("voice"))
+          .set("preset",Value::string(r.preset)).set("media",std::move(media)).set("kits",std::move(list))
+          .set("audio",plugins::json::parseOr(voice::bank(kits,gas)));
+    return result;
+}
+
 // Biomes of one planet: climate cells, biome kinds, their life, food webs and links.
 std::string biomesReply(const std::string& args) {
     Value obj;
@@ -801,6 +837,11 @@ class GenesisPlugin final : public plugins::NativePlugin {
                 EvolutionArgs x;
                 const auto rest=evolutionArgs(args,x);
                 return reply.ok(plugins::json::dump(bodyplanReply(read(rest,true,true,true),x)));
+            }
+            if (method=="voice") {
+                EvolutionArgs x;
+                const auto rest=evolutionArgs(args,x);
+                return reply.ok(plugins::json::dump(voiceReply(read(rest,true,true,true),x)));
             }
             if (method=="biomes") return reply.ok(biomesReply(args));
             if (method=="plantplan") return reply.ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));

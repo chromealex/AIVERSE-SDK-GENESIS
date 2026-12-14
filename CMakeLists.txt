@@ -64,7 +64,7 @@ target_link_libraries(pack PRIVATE host0)
 set(project_dir "${CMAKE_BINARY_DIR}/consumer")
 set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
-set(files Api.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
+set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h Evolution.h Biome.h PlantLife.h)
 set(staged_files ${files})
@@ -123,6 +123,10 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(living${mode} PRIVATE examples/scene)
   target_link_libraries(living${mode} PRIVATE genesis_package${mode})
   add_test(NAME living_${mode} COMMAND living${mode} "${CMAKE_BINARY_DIR}/living-species-${mode}.txt")
+  # Voices, steps and wings from body and air (src/Voice.h), method `voice`.
+  add_executable(voice${mode} tests/Voice.cpp)
+  target_link_libraries(voice${mode} PRIVATE genesis_package${mode})
+  add_test(NAME voice_${mode} COMMAND voice${mode} "${CMAKE_BINARY_DIR}/voice-${mode}.txt")
   add_test(NAME snapshot_${mode} COMMAND morphospace_${mode} --test)
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
@@ -143,6 +147,18 @@ set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
+# WAV export of the planet's animal sounds (examples/Voice.cpp).
+add_executable(genesis_voice examples/Voice.cpp)
+target_link_libraries(genesis_voice PRIVATE genesis_package0)
+# The engine's synth parser and renderer play the voice layers like voice::render.
+add_executable(voice_engine tests/VoiceEngine.cpp ${AIVERSE_ROOT}/engine/audio/Synth.cpp
+    ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(voice_engine PRIVATE src ${AIVERSE_ROOT})
+add_test(NAME voice_engine COMMAND voice_engine)
+# Voice kits and their PCM are integer models: replies and WAV hashes match across the modes.
+add_test(NAME voice_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/voice-0.txt" "${CMAKE_BINARY_DIR}/voice-1.txt")
+set_tests_properties(voice_parity PROPERTIES DEPENDS "voice_0;voice_1")
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")
