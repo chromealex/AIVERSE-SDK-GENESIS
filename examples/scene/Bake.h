@@ -12,6 +12,7 @@
 #include "MorphGait.h"
 #include "MorphMotion.h"
 #include "MorphTubes.h"
+#include "MorphUsd.h"
 #include "MorphLabel.h"
 #include "MorphUv.h"
 #include <chrono>
@@ -42,6 +43,7 @@ struct Options {
     bool skinned=true;        // false: static mesh, no skeleton or clips
     std::string name;         // non-empty: named nodes, bones, materials; origin on the ground
     mo::glbd::J extras;       // scene extras of the GLB
+    bool usd=false;           // also build the USD layer and textures (needs name)
 };
 
 struct Result {
@@ -59,6 +61,7 @@ struct Result {
     std::vector<std::string> clips;      // clip names in the GLB
     int bones=0;
     double lift=0;                       // origin offset applied for an engine export (metres)
+    mo::UsdFiles usd;                    // Options::usd
 };
 
 // Vertices of faces whose angle-weighted corner normal points away from the face (or nearly so).
@@ -249,6 +252,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     for (const auto& c:clips) r.clips.push_back(c.name);
     r.bones=o.skinned ? int(skin.bones.size()) : 0;
     r.glb=mo::writeGlb(surface,skin,pbr,clips,asset);
+    if (o.usd && !o.name.empty()) r.usd=mo::writeUsda(o.name,surface,skin,pbr,clips,asset.boneNames,plan,o.skinned);
     r.faces=int(surface.faces());
     // A body is hundreds of faces at least; a handful means the mesher lost the plan (thin flyers).
     if (r.faces<400) mo::fail("only "+std::to_string(r.faces)+" faces");
