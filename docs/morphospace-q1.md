@@ -5,6 +5,39 @@ isolated package. Freeze these rules before changing geometry or materials.
 They are engineering targets, not evidence of performance. Any later revision
 requires a dated rationale and separate results against the original thresholds.
 
+## Amendment E1 · 2026-12-14 · approved before implementation
+
+Only the intermediate path may change. The owner approved discrete appearance
+and disappearance of parts. Continuous traits of persistent parts remain
+continuous. A positive lower bound on thickness excludes shrinking every
+active part continuously to zero. This amendment supersedes the requirement
+to hold intermediate plans fixed only for the separately versioned V2 path.
+Keep the original path, failures and reference inputs unchanged for replay.
+
+- Pin baseline 8666103b, all 14 original vectors and endpoints, seeds 42 and
+  43 and the 91 unordered pairs. Before V2 trials commit the canonical event
+  algorithm and its tie rule, stable semantic slot/role/parent mapping and
+  the new event schedule. No fitted event times, reference-name dispatch,
+  post-failure retries or selection by mesh success.
+- A part is absent or present with finite measurable dimensions. Absent parts
+  have no geometry, skin, cuts or zero radii. Apply dependency changes
+  atomically, maintain valid parents and reject ambiguous matches. Changing
+  sampling density alone is not a birth. No whole-form swaps. Keep opposite
+  traversal equivalent including exact ties. Preserve endpoint plans exactly.
+- Evaluate the union of the original 5,455 pair/parameter samples per seed
+  and all new event times and their in-domain neighbours at ±1e-6.
+  Check both directions. Report original and added samples separately.
+  Recompute D over the full active plan at every sample. Every present station
+  including persistent parts must meet max(20 micrometres, 0.00002 D). Reject
+  below the limit, allow equality. Never inflate, hide or prune to pass.
+- Report continuity of persistent traits and jumps in extent and part counts.
+  Test undeclared removal, missing children, wrong parents, unstable ties,
+  hidden geometry, substituted measurements, clamping, skipped failures and
+  values immediately on either side of each threshold.
+  Report preflight, export, geometry, material and replay results separately.
+  All existing Q1 gates still apply, including independent human review only
+  after technical acceptance. No owner previews. No stage 2+ work.
+
 ## Shape and sampling
 
 Use the original 14 vectors, seed 42, then 43 as a separate replay/control.

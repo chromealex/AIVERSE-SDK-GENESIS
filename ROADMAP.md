@@ -32,6 +32,9 @@ per-reference geometry. Old gallery assets remain available separately.
   outcomes separately. Count a class only when both C13 and the owner recognize
   it correctly. Require 14/14, with no omission of unknowns or substitutions.
   Missing evaluations remain open. One reviewer is a usability check only.
+- Under [E1](docs/morphospace-q1.md), allow only declared, reversible
+  part births and removals. Preserve continuous traits of surviving parts.
+  Keep all original samples and test additional event boundaries.
 - Exercise all 91 unordered pairs. Test endpoints, interior samples and both sides of
   topology changes. Check continuity, finite attributes, winding, normals, positive
   triangle area, self-intersections across all primitives, valid joints, inverse bind

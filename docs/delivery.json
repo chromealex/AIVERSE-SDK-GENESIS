@@ -636,6 +636,7 @@
       "Packaged builds tested independently of the Core research branches",
       "Q1 geometry and detail thresholds, negative fixtures and per-class triangle limits",
       "Trait-driven glTF PBR and deterministic embedded procedural textures",
+      "E1 reversible part events, fixed endpoints, all original and added boundary samples",
       "One owner exposure after Q1 acceptance and final Renderer3D/PRISMA capture"
     ],
     "evidence": [
