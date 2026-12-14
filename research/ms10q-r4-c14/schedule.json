@@ -1,0 +1,11 @@
+{
+  "extra_slots": 606,
+  "midpoint_cross_runtime_plan_difference": 0,
+  "midpoint_inputs": 182,
+  "midpoint_slots": 548,
+  "new_slots": 21,
+  "old_slots": 15,
+  "reference_cross_runtime_plan_difference": 12,
+  "reference_inputs": 28,
+  "reference_slots": 94
+}

@@ -128,7 +128,7 @@ def baseline():
                     if not ref:
                         record["group"]="old" if origin[k]["status"]=="exported" else "new"
                 out[k]=record
-    need(len(logs)==len(out)==420 and all(out[0,*k]==out[1,*k] for k in grid),"archive modes")
+    need(len(logs)==len(out)==420 and all(out[(0,)+k]==out[(1,)+k] for k in grid),"archive modes")
     for mode in (0,1):
         mode_rows=[r for k,r in out.items() if k[0]==mode]
         need(sum(r["export"] for r in mode_rows)==25 and
@@ -142,6 +142,34 @@ def clean_reason(x):
     need(type(x) is str and x.strip() and x!="pass","reason")
     # Keep only a non-reversible grouping label in the report.
     return hashlib.sha256(x.encode()).hexdigest()[:16]
+
+
+def ingest_c17(records,old):
+    # C17 945800ad. Never infer section outcomes from a whole-object result.
+    from schedule import assigned
+    fixed=assigned(old,plans())
+    result=[]
+    for src in records:
+        r=dict(src)
+        k=identity(r["mode"],r["scope"],r["seed"],r["index"])
+        need(r["tick"]==(None if k[1]=="reference" else T//2),"wrong epoch")
+        stage=r["stats"]["stage"]
+        need(r["stats"].get("planSha256",r["plan"])==r["plan"],"plan changed")
+        r["stage"]=stage
+        r["slots"]=len(fixed[k[1:]])
+        if r["status"]!="rejected":
+            need(r["status"] in ("pass","failed") and stage=="exported","export stage")
+            gates=r["checks"]
+            need(set(gates)=={"legacy","s11","geometry","materials","smooth","joint","boundary"}
+                 and all(type(v) is str and v.strip() for v in gates.values()),"gate roster")
+            need((set(gates.values())=={"pass"})==(r["status"]=="pass"),"inconsistent status")
+            r["status"]="exported"
+            # _start completed. The unchanged joint gate includes cap and skin.
+            r["checks"]=dict(gates,preflight="pass")
+            if gates["joint"]=="pass":
+                r["checks"].update(cap="pass",skin="pass")
+        result.append(r)
+    return result
 
 
 def evaluate(old,records):
@@ -168,6 +196,7 @@ def evaluate(old,records):
         other=current.get((1-mode,scope,seed,i))
         if mode==0 and other is not None:
             drift+=dict(other,mode=0)!=r
+        need(r["status"] in ("rejected","exported"),"status")
         if sha(r["plan"])!=b["plan"]:
             c["plan_mismatch"]+=1
             c[cat+"_unknown"]+=count
@@ -210,7 +239,7 @@ def evaluate(old,records):
             elif g in b["checks"] and b["checks"][g]!="pass":
                 c["fixed_"+g]+=1
         n=integer(r["slots"])
-        need(n>=0 and (not b["export"] or n==count),"slot drift")
+        need(n>=0 and n==count,"slot drift")
         planes=r.get("planes",["unknown"]*n)
         need(type(planes) is list and len(planes)==n,"planes")
         for outcome in planes:
@@ -230,11 +259,21 @@ def main():
     group.add_argument("--baseline",action="store_true")
     group.add_argument("--candidate",type=Path)
     parser.add_argument("--freeze")
+    parser.add_argument("--c17",action="store_true")
     args=parser.parse_args()
     if args.candidate:
         need(args.freeze and re.fullmatch("[a-f0-9]{40}",args.freeze),"freeze SHA")
         need(show("research/ms10q-r4-c23/FREEZE.md",args.freeze).strip(),"freeze")
-    result=evaluate(baseline(),[] if args.baseline else rows(args.candidate.read_bytes()))
+    old=baseline()
+    if args.candidate:
+        from schedule import assigned
+        fixed=assigned(old,plans())
+        for k,r in old.items():
+            r["slots"]=len(fixed[k[1:]])
+    records=[] if args.baseline else rows(args.candidate.read_bytes())
+    if args.c17:
+        records=ingest_c17(records,old)
+    result=evaluate(old,records)
     print(json.dumps(result,sort_keys=True,indent=2))
     return int(not args.baseline and not result["complete"])
 

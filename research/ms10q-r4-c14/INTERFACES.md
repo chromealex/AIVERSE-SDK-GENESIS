@@ -13,3 +13,12 @@ sorted schedule order. Only compare identical plan hashes. Output
 aggregates only. Exit 2 invalid, 1 incomplete or failed, 0 clean journal
 comparison, never a package release. C17 retains authority over replay,
 native checks, combined validation, architecture and full acceptance.
+
+Use --c17 for matrix.py at 945800ad. Input is both scopes concatenated.
+It has pass/failed and stats.stage instead of exported and stage.
+Require both numeric modes. Treat missing per-slot evidence as unknown
+even on an object that passed S1.1. A successful joint gate includes
+skin and cap; do not infer their individual results on joint refusal.
+An endpoint with a plan differing from its R2 producer is unpaired.
+The remaining non-exported endpoints are identified by E2 hashes.
+The archived S1 results are not silently relabelled as S1.1.

@@ -32,3 +32,13 @@ measurements and mode drift. Only C17 runs the full package. After freeze,
 check available journals or reproduce C23's preregistered small probe
 with exactly frozen inputs. No retry by result or selection of geometry.
 GPU-TWIN: exempt — offline read-only journal comparison.
+
+## C23 freeze before local R4 trial
+35cca8e9a265993a49dbd00c06dfd8561cc1a9f1. Use unmodified pinned
+stage.py, pins.json and trial.cases. Re-export R2 and R4 on the identical
+in-memory inputs and record aggregate transitions, assigned versus
+measured planes, hash agreement and refusals. Use two independent Python
+hash seeds (0 and 1) for the frozen trial as specified. No native mode
+claim for this diagnostic. Keep both historical archive comparison and
+local same-runtime reference separate. Use C4 62a1924e for local plane
+evidence. The full matrix belongs to C17.
