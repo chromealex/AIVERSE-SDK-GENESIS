@@ -1,5 +1,9 @@
 # GENESIS SDK · передача работы
 
+## R4 · C17
+
+Isolate adaptive SDF after C23 freeze. At each stage including partial work commit a separate HANDOFF.md with code SHA, checks, failures and next step. Audit all outgoing history then push only the integration branch and verify origin SHA. Unsafe history blocks transfer. See research/ms10q-r4-c17/PROTOCOL.md. H1 closed.
+
 ## R3 / S1.1 · C17
 
 Compare three section validators on identical exports, separately from candidate seam geometry. See research/ms10q-r3-c17/PROTOCOL.md. H1 closed.
