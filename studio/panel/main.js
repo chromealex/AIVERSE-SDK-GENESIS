@@ -29,6 +29,10 @@ const KEYS = [
   ['oceanPermille', 0, 1000, 10, '%', 'water', v => (v / 10).toFixed(0) + ' %'],
   ['rainMm', 0, 6000, 25, 'mm', 'water', v => v + ' mm'],
 ];
+const NICHES = ['grazer', 'predator', 'flyer', 'crawler', 'swimmer'];
+const CHANGES = ['legs+', 'legs-', 'wings', 'thermo', 'skeleton', 'cover'];
+const COVERS = ['fur', 'feathers', 'scales', 'skin', 'chitin', 'shell', 'plates'];
+const EPOCHS = 1024, FRAMES = 64;
 const PRESETS = ['earth', 'superEarth', 'ocean', 'redStar', 'locked', 'alteredAir'];
 const STYLES = ['natural', 'cute', 'majestic', 'alien'];
 
@@ -51,6 +55,13 @@ const TEXT = {
     mass: 'mass', height: 'height', crown: 'crown', cover: 'cover', error: 'Error',
     niche: { grazer: 'Grazer', predator: 'Predator', flyer: 'Flyer', crawler: 'Crawler', swimmer: 'Swimmer' },
     layer: { canopy: 'Trees', shrub: 'Shrubs', ground: 'Ground cover', aquatic: 'Water plants' },
+    history: 'Evolution history', epoch: 'Epoch', now: 'Now', play: 'Play', pause: 'Pause', rewound: 'Body plans as of epoch',
+    empty: 'empty', interventions: 'Interventions', noInterventions: 'None yet: pick an animal and act on its line.',
+    pin: 'Pin species', mutate: 'Mutate', move: 'Move to', add: 'Add', remove: 'Remove', at: 'at epoch', pinned: 'pinned',
+    change: { 'legs+': 'one more leg pair', 'legs-': 'one leg pair less', wings: 'wings on/off', thermo: 'warm/cold blood',
+      skeleton: 'other skeleton', cover: 'new cover' },
+    cover: { fur: 'fur', feathers: 'feathers', scales: 'scales', skin: 'skin', chitin: 'chitin', shell: 'shell', plates: 'plates' },
+    result: { applied: 'applied', lethal: 'not viable', 'no-species': 'niche empty', later: 'after the rewind point', 'past-end': 'past the end', past: 'too early' },
   },
   ru: {
     title: 'Планета', subtitle: 'GENESIS: меняй планету и смотри, как меняется жизнь',
@@ -70,6 +81,13 @@ const TEXT = {
     mass: 'масса', height: 'высота', crown: 'крона', cover: 'покрытие', error: 'Ошибка',
     niche: { grazer: 'Травоядное', predator: 'Хищник', flyer: 'Летун', crawler: 'Ползун', swimmer: 'Пловец' },
     layer: { canopy: 'Деревья', shrub: 'Кустарник', ground: 'Почвенный ярус', aquatic: 'Водоросли' },
+    history: 'История эволюции', epoch: 'Эпоха', now: 'Сейчас', play: 'Пуск', pause: 'Пауза', rewound: 'Планы тела на эпоху',
+    empty: 'пусто', interventions: 'Вмешательства', noInterventions: 'Пока нет: выбери животное и вмешайся в его линию.',
+    pin: 'Зафиксировать вид', mutate: 'Мутация', move: 'Переселить в', add: 'Добавить', remove: 'Убрать', at: 'на эпохе', pinned: 'зафиксирован',
+    change: { 'legs+': 'ещё пара ног', 'legs-': 'на пару ног меньше', wings: 'крылья вкл./выкл.', thermo: 'тепло-/холоднокровность',
+      skeleton: 'другой скелет', cover: 'новый покров' },
+    cover: { fur: 'мех', feathers: 'перья', scales: 'чешуя', skin: 'кожа', chitin: 'хитин', shell: 'панцирь', plates: 'пластины' },
+    result: { applied: 'применено', lethal: 'нежизнеспособно', 'no-species': 'ниша пуста', later: 'после точки перемотки', 'past-end': 'после конца', past: 'слишком рано' },
   },
 };
 
@@ -295,6 +313,117 @@ function MeshView({ h, React, studio, t, plan }) {
     h('div', { className: 'genesis-mesh-label', 'data-status': state.status }, label));
 }
 
+// ---- evolution history: timeline strip, rewind, interventions ----------------------------------
+const lineHue = id => (id * 137.508) % 360;
+
+// Interventions in epoch order (stable), the order the runtime reports their events in.
+export function sortActs(acts) {
+  return acts.map((a, i) => [a, i]).sort((x, y) => (x[0].epoch - y[0].epoch) || (x[1] - y[1])).map(x => x[0]);
+}
+
+// Five lanes (one per niche) of frames coloured by the line that held the niche.
+function Timeline({ h, t, timeline, lines, atEpoch, events, onSeek }) {
+  const W = 640, lane = 16, top = 14, H = top + lane * NICHES.length + 18;
+  const byId = new Map((lines || []).map(l => [l.id, l]));
+  const x = e => 70 + (e / EPOCHS) * (W - 80);
+  const parts = [];
+  NICHES.forEach((n, row) => {
+    const y = top + row * lane;
+    parts.push(h('text', { key: 'n' + n, x: 0, y: y + 11, fontSize: 10, fill: 'var(--aiverse-muted, #888)' }, t.niche[n]));
+    for (let k = 0; k < timeline.length; k++) {
+      const f = timeline[k], next = timeline[k + 1];
+      const id = f.species[n], end = next ? next.epoch : f.epoch + EPOCHS / FRAMES;
+      if (id < 0 || end <= f.epoch) continue;
+      const line = byId.get(id);
+      const a = Math.max(0.25, (f.abundance[n] || 0) / 65536);
+      parts.push(h('rect', { key: n + k, x: x(f.epoch), y: y + 1, width: Math.max(1, x(Math.min(end, EPOCHS)) - x(f.epoch)), height: lane - 3,
+        fill: `hsl(${lineHue(id)},55%,${35 + 20 * a}%)`, 'data-line': id },
+        h('title', null, `${t.niche[n]} · ${t.epoch} ${f.epoch} · #${id}${line ? ' ' + line.topology : ''}`)));
+    }
+  });
+  for (const e of events || []) {
+    if (e.result !== 'applied') continue;
+    const row = NICHES.indexOf(e.act === 'move' ? e.to : e.niche);
+    parts.push(h('text', { key: 'e' + e.epoch + e.act + e.niche, x: x(e.epoch) - 4, y: top + row * lane + 11, fontSize: 10, fill: '#fff' },
+      e.act === 'pin' ? '📌' : e.act === 'mutate' ? '✱' : '➜'));
+  }
+  const cursor = atEpoch ?? EPOCHS;
+  parts.push(h('line', { key: 'c', x1: x(cursor), x2: x(cursor), y1: 2, y2: H - 14, stroke: 'var(--aiverse-accent, #6aa7ff)', strokeWidth: 2 }));
+  for (const e of [0, 256, 512, 768, 1024])
+    parts.push(h('text', { key: 'a' + e, x: x(e) - 8, y: H - 2, fontSize: 9, fill: 'var(--aiverse-muted, #888)' }, String(e)));
+  const click = ev => {
+    const r = ev.currentTarget.getBoundingClientRect();
+    const e = Math.round(((ev.clientX - r.left) * W / r.width - 70) / (W - 80) * EPOCHS);
+    if (e >= 0 && e <= EPOCHS) onSeek(e >= EPOCHS ? null : e);
+  };
+  return h('svg', { className: 'genesis-timeline', viewBox: `0 0 ${W} ${H}`, width: '100%', height: H, onClick: click, role: 'img' }, parts);
+}
+
+function HistoryView({ h, React, t, world, request, setRequest, selected, ui }) {
+  const Button = ui.StudioButton || 'button', Select = ui.StudioSelect || 'select';
+  const evo = world && world.evolution;
+  const atEpoch = request.atEpoch ?? null;
+  const acts = request.interventions || [];
+  const [playing, setPlaying] = React.useState(false);
+  const [change, setChange] = React.useState('legs+');
+  const [cover, setCover] = React.useState('scales');
+  const [target, setTarget] = React.useState('crawler');
+  const seek = e => setRequest(r => { const n = { ...r }; if (e === null || e >= EPOCHS) delete n.atEpoch; else n.atEpoch = e; return n; });
+  React.useEffect(() => {
+    if (!playing) return undefined;
+    const timer = setInterval(() => setRequest(r => {
+      const next = (r.atEpoch ?? 0) + 32;
+      const n = { ...r };
+      if (next >= EPOCHS) { delete n.atEpoch; setPlaying(false); } else n.atEpoch = next;
+      return n;
+    }), 180);
+    return () => clearInterval(timer);
+  }, [playing]);
+  const actEpoch = Math.max(1, atEpoch ?? 512);
+  const add = act => setRequest(r => {
+    const a = { epoch: actEpoch, act, niche: selected };
+    if (act === 'mutate') { a.change = change; if (change === 'cover') a.cover = cover; }
+    if (act === 'move') a.to = target === selected ? NICHES.find(n => n !== selected) : target;
+    return { ...r, interventions: sortActs([...(r.interventions || []), a]).slice(0, 32) };
+  });
+  const drop = i => setRequest(r => {
+    const list = (r.interventions || []).filter((_, k) => k !== i);
+    const n = { ...r, interventions: list };
+    if (!list.length) delete n.interventions;
+    return n;
+  });
+  const events = (evo && evo.events) || [];
+  const describe = a => (a.act === 'pin' ? t.pin : a.act === 'mutate' ? t.mutate + ': ' + t.change[a.change] + (a.cover ? ' (' + t.cover[a.cover] + ')' : '')
+    : t.move + ' ' + t.niche[a.to]);
+  return h('section', { className: 'genesis-history' },
+    h('h3', null, t.history),
+    h('div', { className: 'genesis-toolbar' },
+      h(Button, { 'data-action': 'play', onClick: () => { if (!playing && atEpoch === null) seek(0); setPlaying(!playing); } }, playing ? t.pause : t.play),
+      h('label', null, t.epoch, ' ', h('input', { type: 'range', min: 0, max: EPOCHS, step: 16, value: atEpoch ?? EPOCHS, 'data-key': 'atEpoch',
+        onChange: e => seek(Number(e.target.value)) })),
+      h('span', { className: 'genesis-value', 'data-epoch': atEpoch ?? EPOCHS }, atEpoch === null ? t.now + ' (' + EPOCHS + ')' : t.rewound + ' ' + atEpoch),
+      h(Button, { disabled: atEpoch === null, onClick: () => { setPlaying(false); seek(null); } }, t.now)),
+    evo && evo.timeline ? h(Timeline, { h, t, timeline: evo.timeline, lines: evo.timelineLines, atEpoch, events, onSeek: e => { setPlaying(false); seek(e); } }) : null,
+    h('div', { className: 'genesis-acts' },
+      h('b', null, t.niche[selected] + ' · ' + t.at + ' ' + actEpoch),
+      h(Button, { 'data-action': 'pin', onClick: () => add('pin') }, '📌 ' + t.pin),
+      h('span', { className: 'genesis-act' },
+        h(Select, { value: change, 'data-key': 'change', onChange: e => setChange(e.target.value) }, CHANGES.map(c => h('option', { key: c, value: c }, t.change[c]))),
+        change === 'cover' ? h(Select, { value: cover, onChange: e => setCover(e.target.value) }, COVERS.map(c => h('option', { key: c, value: c }, t.cover[c]))) : null,
+        h(Button, { 'data-action': 'mutate', onClick: () => add('mutate') }, '✱ ' + t.mutate)),
+      h('span', { className: 'genesis-act' },
+        h(Select, { value: target, 'data-key': 'to', onChange: e => setTarget(e.target.value) }, NICHES.filter(n => n !== selected).map(n => h('option', { key: n, value: n }, t.niche[n]))),
+        h(Button, { 'data-action': 'move', onClick: () => add('move') }, '➜ ' + t.move))),
+    h('h4', null, t.interventions),
+    acts.length ? h('ol', { className: 'genesis-act-list' }, acts.map((a, i) => {
+      const ev = events[i];
+      return h('li', { key: i, 'data-result': ev ? ev.result : '' },
+        `${t.epoch} ${a.epoch} · ${t.niche[a.niche]}: ${describe(a)}`,
+        ev ? h('span', { className: 'genesis-muted' }, ' — ' + (t.result[ev.result] || ev.result) + (ev.topology ? ' · ' + ev.topology : '')) : null,
+        h('button', { className: 'genesis-reset', title: t.remove, onClick: () => drop(i) }, '×'));
+    })) : h('p', { className: 'genesis-muted' }, t.noInterventions));
+}
+
 // ---- the window ----------------------------------------------------------------------------------
 function PlanetWindow({ studio }) {
   const React = studio.React, h = React.createElement, ui = studio.ui || {};
@@ -324,7 +453,15 @@ function PlanetWindow({ studio }) {
         const key = JSON.stringify(p);
         const t0 = performance.now();
         try {
-          const w = await op(studio, OPS.world, { ...p, summary: true });
+          const w = await op(studio, OPS.world, { ...p, timeline: FRAMES, summary: true });
+          if (p.atEpoch !== undefined) {
+            // A rewound run stops at atEpoch; the strip shows the whole history (cached natively).
+            const full = { ...p, timeline: FRAMES, summary: true };
+            delete full.atEpoch;
+            const whole = await op(studio, OPS.world, full);
+            w.evolution.timeline = whole.evolution.timeline;
+            w.evolution.timelineLines = whole.evolution.timelineLines;
+          }
           const ms = Math.round(performance.now() - t0);
           setTiming({ ms, cached: f.seen.has(key) });
           f.seen.add(key);
@@ -396,7 +533,8 @@ function PlanetWindow({ studio }) {
       const changed = changedFields(changes, 'niche', p.niche);
       return h('button', { key: p.niche, className: 'genesis-card' + (p.viable ? '' : ' is-off') + (changed.size ? ' is-changed' : '') + (selected === p.niche ? ' is-selected' : ''),
         'data-niche': p.niche, onClick: () => setSelected(p.niche) },
-        h('div', { className: 'genesis-card-title' }, t.niche[p.niche]),
+        h('div', { className: 'genesis-card-title' }, t.niche[p.niche],
+          world.evolution && (world.evolution.pinned || []).includes(p.line) ? h('span', { className: 'genesis-pin', title: t.pinned }, ' 📌') : null),
         h(AnimalSketch, { h, plan: p }),
         h('div', { className: 'genesis-card-text' + (changed.has('description') ? ' is-changed' : '') }, p.viable ? p.description : t.notViable),
         h('div', { className: 'genesis-card-facts' },
@@ -454,6 +592,7 @@ function PlanetWindow({ studio }) {
         error ? h('div', { className: 'genesis-error' }, t.error + ': ' + error) : null,
         status, warnings,
         h('div', { className: 'genesis-top' }, h(MeshView, { h, React, studio, t, plan }), changeList),
+        h(HistoryView, { h, React, t, world, request, setRequest, selected, ui }),
         animals, plants, populationView)));
 }
 

@@ -132,6 +132,29 @@ Value worldSchema(bool population = false) {
     creatures.set("type", Value::string("array")).set("maxItems", Value::number(8)).set("items", std::move(creature))
              .set("description", Value::string("Optional cast. At most 8 entries and 12 species in total. Omit for the default community."));
     properties.set("creatures", std::move(creatures));
+    // History controls (docs/evolution.md): timeline frames, rewind point, interventions.
+    properties.set("timeline", integer(0, 256, "Optional: evolution timeline frames in evolution.timeline (who held each niche when)"));
+    properties.set("atEpoch", integer(0, 1024,
+        "Optional rewind: bodyPlans and creature forms as of this epoch of the same 1024-epoch history"));
+    auto act = Value::object();
+    auto actFields = Value::object();
+    actFields.set("epoch", integer(1, 1024, "Epoch the act happens at, before that epoch's mutations"));
+    actFields.set("act", enumeration(strings({"pin", "mutate", "move"}),
+        "pin: the niche's species can no longer be outcompeted or die out; mutate: it throws a mutant with change; "
+        "move: half its population moves to niche to"));
+    auto nicheNames = strings({"grazer", "predator", "flyer", "crawler", "swimmer"});
+    actFields.set("niche", enumeration(nicheNames, "Niche whose dominant species is acted on"));
+    actFields.set("to", enumeration(strings({"grazer", "predator", "flyer", "crawler", "swimmer"}), "move: target niche"));
+    actFields.set("change", enumeration(strings({"legs+", "legs-", "wings", "thermo", "skeleton", "cover"}),
+        "mutate: add or drop a leg pair, toggle wings, toggle warm blood, switch skeleton, or a new cover"));
+    actFields.set("cover", enumeration(strings({"fur", "feathers", "scales", "skin", "chitin", "shell", "plates"}),
+        "mutate with change cover: the new cover"));
+    act.set("type", Value::string("object")).set("properties", std::move(actFields))
+       .set("required", strings({"act", "niche"})).set("additionalProperties", Value::boolean_(false));
+    auto acts = Value::object();
+    acts.set("type", Value::string("array")).set("maxItems", Value::number(32)).set("items", std::move(act))
+        .set("description", Value::string("Optional designer interventions in the evolution; results in evolution.events"));
+    properties.set("interventions", std::move(acts));
     if (population) {
         properties.set("areaM", integer(50, 10000, "Side of the square map area in metres; default 500"));
         properties.set("maxAgents", integer(1, 5000, "Animals the scene spawns at most; default 400"));
@@ -172,7 +195,9 @@ constexpr const char* kWorldDescription =
     "requests [{role, count, made, satisfied, unmet[]}], warnings[]} and creatures [{role, bodyPlan, species, name, "
     "variant, bakeSeed, status, generation, sizeMm, scaryPermille, traits, adjusted[], recipe}]. "
     "Always report unmet requests, warnings and adjusted fields to the user; never claim a request was met when "
-    "satisfied is false. Pass summary:true to drop recipes (keeps context small); call again without it only when "
+    "satisfied is false. History: timeline (frames), atEpoch (rewind the body plans) and interventions "
+    "[{epoch, act pin|mutate|move, niche, to, change legs+|legs-|wings|thermo|skeleton|cover, cover}] steer the "
+    "evolution; report evolution.events results (applied, lethal, no-species, later). Pass summary:true to drop recipes (keeps context small); call again without it only when "
     "recipes are needed for baking GLBs. Same request = same reply. Ranges and presets: genesis_world_options.";
 
 std::string opList() {
