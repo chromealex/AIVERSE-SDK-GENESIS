@@ -20,6 +20,7 @@
 // normals only, so a far LOD can pull a few vertices across a joint.
 #pragma once
 #include "Creatures.h"
+#include "Flora.h"
 #include "Critters.h"
 #include "Lineage.h"
 #include "engine/render/Animation.h"
@@ -197,7 +198,7 @@ inline void releaseBody(gfx::Device& dev,Body& b) {
 // Index-only LOD levels for skinned meshes: the coarse index streams reuse the original vertices,
 // so joints, weights, UVs and the baked animation texture stay valid. Call before uploadModel.
 // Returns the number of levels added; MeshDef::lods gets them with projected-size limits.
-inline int addSkinnedLods(render::Model& m,const std::array<float,2>& ratios={.3f,.08f}) {
+inline int addSkinnedLods(render::Model& m,const std::array<float,3>& ratios={.3f,.08f,.025f}) {
     using namespace render;
     int levels=0;
     const std::size_t count=m.meshes.size();
@@ -233,7 +234,7 @@ inline int addSkinnedLods(render::Model& m,const std::array<float,2>& ratios={.3
                     float error=0;
                     const std::size_t n=meshopt_simplifyWithAttributes(out.data(),m.indices.data()+p.firstIndex,p.indexCount,
                         &m.vertices[0].pos.x,m.vertices.size(),sizeof(ModelVertex),attrs.data(),3*sizeof(float),weights,3,nullptr,
-                        target,ratio<.2f ? .05f : .02f,meshopt_SimplifyLockBorder,&error);
+                        target,ratio<.05f ? .12f : ratio<.2f ? .05f : .02f,meshopt_SimplifyLockBorder,&error);
                     if (n>=3 && n%3==0 && n<std::size_t(double(p.indexCount)*.8)) {
                         d.firstIndex=uint32_t(m.indices.size()+appended.size());
                         d.indexCount=uint32_t(n);
@@ -303,13 +304,13 @@ public:
                 if (!render::bakeAnimations(dev,c,30.f)) { render::releaseModel(dev,c); break; }
                 k.lods.push_back(std::make_unique<render::Model>(std::move(c)));
             }
-            I tris[3]={0,0,0};
-            for (std::size_t l=0;l<=k.lods.size() && l<3;++l) {
+            I tris[4]={0,0,0,0};
+            for (std::size_t l=0;l<=k.lods.size() && l<4;++l) {
                 const auto& mm=l==0 ? *body->model : *k.lods[l-1];
                 for (const auto& node:mm.nodes) if (node.mesh>=0) for (const auto& pr:mm.meshes[std::size_t(node.mesh)].primitives) tris[l]+=pr.indexCount/3;
             }
-            std::printf("crowd body %s line %d: %lld / %lld / %lld triangles (LOD0 / 1 / 2), baked animation %s\n",
-                bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],k.baked ? "yes" : "no");
+            std::printf("crowd body %s line %d: %lld / %lld / %lld / %lld triangles (LOD0 / 1 / 2 / 3), baked animation %s\n",
+                bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],(long long)tris[3],k.baked ? "yes" : "no");
             std::fflush(stdout);
             k.body=std::move(body);
             return;
@@ -349,7 +350,7 @@ public:
             if (in.species>=bodies_.size()) continue;
             const auto& b=bodies_[in.species];
             const auto& sp=species[in.species];
-            if (in.lod<=2) if (const auto* k=skinnedFor(sp.niche,in.line)) {
+            if (in.lod<=3) if (const auto* k=skinnedFor(sp.niche,in.line)) {
                 drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled]);
                 ++used; ++sampled;
                 ++st.submitted; ++st.lod[in.lod]; ++st.skinned;
@@ -463,30 +464,57 @@ public:
         }
         sand_=tone(s,{.76f,.7f,.52f}); rock_=tone(s,{.45f,.42f,.4f});
     }
+    // Plants of the canopy and shrub layers grown from their plans (Flora.h): a few seeded variants,
+    // three detail levels each, trunk and crown as separate models. Ground plants become grass patches.
     void buildTrees(gfx::Device& dev) {
         for (const auto& p:spec_.plants) {
+            if (p.layer=="ground") { buildGrass(dev,p); continue; }
             if (p.layer!="canopy" && p.layer!="shrub") continue;
             const float h=std::max(float(p.heightMm)*.001f,.5f), crown=std::max(float(p.crownMm)*.001f,h*.3f);
-            const float stem=std::max(float(p.stemMm)*.001f,.03f);
-            render::MeshBuilder b;
-            b.color(rgbOf(shown(p.stemColor))).cylinder({0,-.2f,0},stem*.5f,h*.6f+.2f,8,true,stem*.35f);
-            const float3 leaf=shown(p.leafColor,.95f);
-            b.color(rgbOf(leaf)).transform(mat4::translate({0,h*.62f,0})*mat4::scale({crown*.5f,std::max(h*.42f,crown*.35f),crown*.5f})).sphere({0,0,0},1,8,12);
-            b.color(rgbOf(leaf*.85f)).transform(mat4::translate({crown*.18f,h*.8f,-crown*.1f})*mat4::scale({crown*.32f,h*.25f,crown*.32f})).sphere({0,0,0},1,7,10);
-            render::Material mat; mat.roughness=.9f;
             Tree t;
-            t.model=upload(dev,render::modelFromParts("tree-"+p.layer,{{"tree",&b,mat,{}}}));
+            for (int v=0;v<kVariants;++v) {
+                const auto sk=flora::Grower(p,std::uint64_t(v)*7919+std::hash<std::string>{}(p.layer),p.layer=="canopy").grow();
+                Variant var;
+                var.crownBase=sk.crownBase;
+                for (int l=0;l<3;++l) {
+                    auto m=flora::build(sk,p,l);
+                    render::Material bark; bark.roughness=.95f;
+                    render::Material leaf; leaf.roughness=.8f;
+                    leaf.baseColor={std::clamp(p.leafColor[0],0.f,1.f),std::clamp(p.leafColor[1],0.f,1.f),std::clamp(p.leafColor[2],0.f,1.f),1};
+                    if (!m.trunk.empty()) var.trunk[std::size_t(l)]=upload(dev,render::modelFromParts("trunk-"+p.layer,{{"trunk",&m.trunk,bark,{}}}));
+                    if (!m.crown.empty()) var.crown[std::size_t(l)]=upload(dev,render::modelFromParts("crown-"+p.layer,{{"crown",&m.crown,leaf,{}}}));
+                    var.triangles[std::size_t(l)]=I((m.trunk.indices().size()+m.crown.indices().size())/3);
+                }
+                t.variants.push_back(std::move(var));
+            }
             t.perHa=std::clamp(float(p.coverPermille)/1000.f*10000.f/std::max(crown*crown*3.f,1.f),0.f,p.layer=="canopy" ? 120.f : 260.f);
             t.height=h;
+            std::printf("plant %s (%s, %s): %.1f m, %lld / %lld / %lld triangles\n",p.layer.c_str(),p.habit.c_str(),p.leaf.c_str(),h,
+                (long long)t.variants[0].triangles[0],(long long)t.variants[0].triangles[1],(long long)t.variants[0].triangles[2]);
             trees_.push_back(std::move(t));
+        }
+    }
+
+    void buildGrass(gfx::Device& dev,const Plant& p) {
+        grassCover_=std::clamp(float(p.coverPermille)/1000.f,0.f,1.f);
+        render::Material m; m.roughness=.85f;
+        m.baseColor={std::clamp(p.leafColor[0],0.f,1.f),std::clamp(p.leafColor[1],0.f,1.f),std::clamp(p.leafColor[2],0.f,1.f),1};
+        for (int v=0;v<2;++v) {
+            auto b=flora::grassPatch(p,std::uint64_t(v)+11,48);
+            grass_models_.push_back(upload(dev,render::modelFromParts("grass",{{"grass",&b,m,{}}})));
         }
     }
 
     void release(gfx::Device& dev) {
         for (auto& [k,t]:tiles_) releaseMesh(dev,t.mesh);
         tiles_.clear();
-        for (auto& t:trees_) if (t.model) render::releaseModel(dev,*t.model);
+        for (auto& t:trees_) for (auto& v:t.variants) for (int l=0;l<3;++l) {
+            if (v.trunk[std::size_t(l)]) render::releaseModel(dev,*v.trunk[std::size_t(l)]);
+            if (v.crown[std::size_t(l)]) render::releaseModel(dev,*v.crown[std::size_t(l)]);
+        }
         trees_.clear();
+        for (auto& g:grass_models_) if (g) render::releaseModel(dev,*g);
+        grass_models_.clear();
     }
 
     // Keep tiles around (x, z) at the spacing their distance asks for, a few rebuilt per frame.
@@ -521,6 +549,8 @@ public:
 
     I draw(render::Renderer3D& r,float x,float z,float treeM,float3 eye) {
         I trees=0;
+        lodCount_={};
+        drawGrass(r,eye);
         for (auto& [k,t]:tiles_) {
             r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
             const float d=std::hypot((t.cx+.5f)*kTile-x,(t.cz+.5f)*kTile-z);
@@ -529,23 +559,72 @@ public:
                 // Cut away trees the camera would sit inside.
                 const float reach=trees_[std::size_t(p.layer)].height*p.scale;
                 if (std::hypot(p.x-eye.x,p.z-eye.z)<reach*.6f && eye.y<p.y+reach*1.1f) continue;
+                const auto& tree=trees_[std::size_t(p.layer)];
+                const auto& var=tree.variants[std::size_t(p.variant)%tree.variants.size()];
+                const float dp=std::hypot(p.x-eye.x,p.z-eye.z);
+                const int level=dp<55 ? 0 : dp<170 ? 1 : 2;
+                const mat4 w=mat4::translate({p.x,p.y,p.z})*mat4::rotateY(p.yaw)*mat4::scale({p.scale,p.scale,p.scale});
                 render::ModelDraw m;
-                m.model=trees_[std::size_t(p.layer)].model.get();
-                m.world=mat4::translate({p.x,p.y,p.z})*mat4::rotateY(p.yaw)*mat4::scale({p.scale,p.scale,p.scale});
                 m.flags=d>250 ? render::kDrawNoCastShadow : 0;
-                r.drawModel(m);
+                if (const auto* t=var.trunk[std::size_t(level)].get()) { m.model=t; m.world=w; r.drawModel(m); }
+                if (const auto* c=var.crown[std::size_t(level)].get()) { m.model=c; m.world=w*mat4::translate({0,var.crownBase,0}); r.drawModel(m); }
+                ++lodCount_[std::size_t(level)];
                 ++trees;
             }
         }
         return trees;
     }
     std::size_t tiles() const { return tiles_.size(); }
+    const std::array<I,3>& treeLods() const { return lodCount_; }
+    I grassPatches() const { return grassDrawn_; }
     I built() const { return built_; }
 
 private:
-    struct Placed { float x, y, z, yaw, scale; int layer; };
+    struct Placed { float x, y, z, yaw, scale; int layer, variant; };
+
+    // Grass patches on a 1.5 m grid around the camera, cached until the camera moves a cell.
+    void drawGrass(render::Renderer3D& r,float3 eye) {
+        grassDrawn_=0;
+        if (grass_models_.empty() || grassCover_<=0) return;
+        constexpr float cell=1.5f, radius=35.f;
+        const int cx=int(std::floor(eye.x/cell)), cz=int(std::floor(eye.z/cell));
+        if (cx!=grassX_ || cz!=grassZ_ || grassSpots_.empty()) {
+            grassX_=cx; grassZ_=cz; grassSpots_.clear();
+            const int span=int(radius/cell);
+            for (int j=-span;j<=span;++j) for (int i=-span;i<=span;++i) {
+                if (float(i*i+j*j)*cell*cell>radius*radius) continue;
+                const auto h=living::detail::mix(living::detail::key(cx+i,cz+j)^0x6772617373ULL);
+                if (living::detail::unit(h)>grassCover_) continue;
+                const float x=(float(cx+i)+living::detail::unit(living::detail::mix(h^1)))*cell;
+                const float z=(float(cz+j)+living::detail::unit(living::detail::mix(h^2)))*cell;
+                const float y=ground_.height(x,z);
+                if (y<ground_.sea+.6f) continue;
+                grassSpots_.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^3)),.8f+.5f*living::detail::unit(living::detail::mix(h^4)),0,int(h%grass_models_.size())});
+            }
+        }
+        for (const auto& g:grassSpots_) {
+            render::ModelDraw m;
+            m.model=grass_models_[std::size_t(g.variant)].get();
+            m.world=mat4::translate({g.x,g.y-.02f,g.z})*mat4::rotateY(g.yaw)*mat4::scale({g.scale*1.4f,g.scale,g.scale*1.4f});
+            m.flags=render::kDrawNoCastShadow;
+            r.drawModel(m);
+            ++grassDrawn_;
+        }
+    }
+    std::vector<Placed> grassSpots_;
+    int grassX_=1<<30, grassZ_=1<<30;
+    I grassDrawn_=0;
+    std::array<I,3> lodCount_{};
     struct Tile { render::Mesh mesh; int step=0, cx=0, cz=0; std::vector<Placed> trees; bool scattered=false; };
-    struct Tree { std::unique_ptr<render::Model> model; float perHa=0, height=1; };
+    static constexpr int kVariants=4;
+    struct Variant {
+        std::array<std::unique_ptr<render::Model>,3> trunk, crown;
+        std::array<I,3> triangles{};
+        float crownBase=0;
+    };
+    struct Tree { std::vector<Variant> variants; float perHa=0, height=1; };
+    std::vector<std::unique_ptr<render::Model>> grass_models_;
+    float grassCover_=0;
 
     static void releaseMesh(gfx::Device& dev,render::Mesh& m) {
         if (m.vb.valid()) dev.destroyBuffer(m.vb);
@@ -607,7 +686,7 @@ private:
                 if (living::detail::unit(g)<.45f) continue;
                 const float y=ground_.height(x,z);
                 if (y<ground_.sea+.8f) continue;
-                t.trees.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^7)),.75f+.5f*living::detail::unit(living::detail::mix(h^13)),layer});
+                t.trees.push_back({x,y,z,6.283f*living::detail::unit(living::detail::mix(h^7)),.75f+.5f*living::detail::unit(living::detail::mix(h^13)),layer,int(living::detail::mix(h^17)%kVariants)});
             }
         }
         t.scattered=true;
