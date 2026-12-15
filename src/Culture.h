@@ -80,14 +80,16 @@ struct Event {
     I value=0;                        // by kind: tech, work, good, relation, raid won (1) or lost (0), people lost
 };
 
+// A point of a route on the ground.
+struct Point { I xMm=0, zMm=0; };
+
 // One building of the culture (the huts, fields and hearth stay in Settlement.h).
 struct Site {
     Work kind=Work::workshop;
     I xMm=0, zMm=0, yawMilliRad=0;
     I widthMm=0, heightMm=0;
     I toXMm=0, toZMm=0;               // road: the far end
-    I wayXMm=0, wayZMm=0;             // road: a bend around water (when `way`)
-    bool way=false;
+    std::vector<Point> path;          // road: the way from here to the far end, around water
     int other=-1;                     // road: the village at the far end
     I builtMs=0;
 };
@@ -114,6 +116,9 @@ struct Tie {
     I relation=0;                     // -1000..1000
     I trades=0, raids=0;
     I lastTradeMs=-1;
+    std::vector<Point> path;          // the land route from a to b (Culture::route), for the ends below
+    I pathFrom[2]={0,0}, pathTo[2]={0,0};
+    bool pathSet=false;
     I warSinceMs=0, truceUntilMs=0;
     I peopleAtWar[2]={0,0};           // people of a and b when the war began
     int lastWinner=-1;
@@ -127,8 +132,7 @@ struct Trip {
     I startMs=0, endMs=0;             // there and (traders) back
     int people=1;
     Good goods=Good::food;
-    I wayXMm=0, wayZMm=0;             // a bend around water on the way (when `way`)
-    bool way=false;
+    std::vector<Point> path;          // from `from` to `to` on land, around water (empty: no land way)
 };
 // A traveller now, for a renderer.
 struct Traveller {
@@ -251,21 +255,25 @@ public:
             I along=out_ ? u : 2000-u;
             if (t.kind==TripKind::warband) along=std::min<I>(along*12/10,1000);
             const float fa=float(along)*.001f;
-            // The path: straight, or bent once around water.
-            const float px[3]={float(a.xMm)*.001f,t.way ? float(t.wayXMm)*.001f : float(a.xMm+b.xMm)*.0005f,float(b.xMm)*.001f};
-            const float pz[3]={float(a.zMm)*.001f,t.way ? float(t.wayZMm)*.001f : float(a.zMm+b.zMm)*.0005f,float(b.zMm)*.001f};
-            const float l0=std::max(std::sqrt((px[1]-px[0])*(px[1]-px[0])+(pz[1]-pz[0])*(pz[1]-pz[0])),.01f);
-            const float l1=std::max(std::sqrt((px[2]-px[1])*(px[2]-px[1])+(pz[2]-pz[1])*(pz[2]-pz[1])),.01f);
-            const float len=std::max(l0+l1,1.f);
+            if (t.path.size()<2) continue;     // no way on land
+            // Where along the route: its length, then the segment at that distance.
+            float len=0;
+            for (std::size_t q=1;q<t.path.size();++q)
+                len+=std::sqrt(float(t.path[q].xMm-t.path[q-1].xMm)*float(t.path[q].xMm-t.path[q-1].xMm)+
+                               float(t.path[q].zMm-t.path[q-1].zMm)*float(t.path[q].zMm-t.path[q-1].zMm))*.001f;
+            len=std::max(len,1.f);
             // Stop short of the huts at both ends.
             const float edge=std::min(.45f,20.f/len);
-            const float f=edge+(1-2*edge)*fa;
-            const float at=f*len;
-            const int seg=at<l0 ? 0 : 1;
-            const float u0=seg==0 ? at/l0 : (at-l0)/l1;
-            const float ax=px[seg]+(px[seg+1]-px[seg])*u0, az=pz[seg]+(pz[seg+1]-pz[seg])*u0;
-            const float sl=seg==0 ? l0 : l1;
-            const float dx=(px[seg+1]-px[seg])/sl, dz=(pz[seg+1]-pz[seg])/sl;
+            float at=(edge+(1-2*edge)*fa)*len;
+            float ax=float(t.path[0].xMm)*.001f, az=float(t.path[0].zMm)*.001f, dx=1, dz=0;
+            for (std::size_t q=1;q<t.path.size();++q) {
+                const float x0=float(t.path[q-1].xMm)*.001f, z0=float(t.path[q-1].zMm)*.001f;
+                const float x1=float(t.path[q].xMm)*.001f, z1=float(t.path[q].zMm)*.001f;
+                const float sl=std::max(std::sqrt((x1-x0)*(x1-x0)+(z1-z0)*(z1-z0)),.01f);
+                dx=(x1-x0)/sl; dz=(z1-z0)/sl;
+                if (at<=sl || q+1==t.path.size()) { const float u=std::min(at,sl); ax=x0+dx*u; az=z0+dz*u; break; }
+                at-=sl;
+            }
             const float nx=-dz, nz=dx;
             for (int i=0;i<t.people && n<max;++i) {
                 Traveller r;
@@ -291,10 +299,11 @@ public:
         u(std::uint64_t(stepAt_));
         for (const auto& f:folk_) {
             for (I x:{I(f.techs),I(f.speciality),f.importMilli,f.toolsPermille,f.tradeMilli,I(f.overlord),f.surplusSteps,f.warLosses}) u(std::uint64_t(x));
-            for (const auto& s:f.sites) for (I x:{I(s.kind),s.xMm,s.zMm,s.toXMm,s.toZMm,s.wayXMm,s.wayZMm,s.builtMs}) u(std::uint64_t(x));
+            for (const auto& s:f.sites) for (I x:{I(s.kind),s.xMm,s.zMm,s.toXMm,s.toZMm,s.builtMs}) u(std::uint64_t(x));
+            for (const auto& s:f.sites) for (const auto& p:s.path) { u(std::uint64_t(p.xMm)); u(std::uint64_t(p.zMm)); }
         }
         for (const auto& t:ties_) for (I x:{I(t.a),I(t.b),I(t.met),I(t.war),I(t.road),t.relation,t.trades,t.raids,t.warSinceMs,t.truceUntilMs}) u(std::uint64_t(x));
-        for (const auto& t:trips_) for (I x:{I(t.kind),I(t.from),I(t.to),t.startMs,t.endMs,I(t.people),t.wayXMm,t.wayZMm}) u(std::uint64_t(x));
+        for (const auto& t:trips_) for (I x:{I(t.kind),I(t.from),I(t.to),t.startMs,t.endMs,I(t.people),I(t.path.size())}) u(std::uint64_t(x));
         return h;
     }
 
@@ -345,13 +354,14 @@ public:
         a(stepAt_);
         a.list(folk_,[](A& a,Folk& f) {
             a(f.techs); a(f.speciality); a(f.importMilli); a(f.toolsPermille); a(f.tradeMilli); a(f.overlord); a(f.surplusSteps); a(f.warLosses);
-            a.list(f.sites,[](A& a,Site& s) { a(s.kind); a(s.xMm); a(s.zMm); a(s.yawMilliRad); a(s.widthMm); a(s.heightMm); a(s.toXMm); a(s.toZMm); a(s.wayXMm); a(s.wayZMm); a(s.way); a(s.other); a(s.builtMs); });
+            a.list(f.sites,[](A& a,Site& s) { a(s.kind); a(s.xMm); a(s.zMm); a(s.yawMilliRad); a(s.widthMm); a(s.heightMm); a(s.toXMm); a(s.toZMm); a.list(s.path,[](A& a,Point& p) { a(p.xMm); a(p.zMm); }); a(s.other); a(s.builtMs); });
         });
         a.list(ties_,[](A& a,Tie& t) {
             a(t.a); a(t.b); a(t.met); a(t.war); a(t.road); a(t.relation); a(t.trades); a(t.raids); a(t.lastTradeMs); a(t.warSinceMs); a(t.truceUntilMs);
             a(t.peopleAtWar[0]); a(t.peopleAtWar[1]); a(t.lastWinner);
+            a.list(t.path,[](A& a,Point& p) { a(p.xMm); a(p.zMm); }); a(t.pathFrom[0]); a(t.pathFrom[1]); a(t.pathTo[0]); a(t.pathTo[1]); a(t.pathSet);
         });
-        a.list(trips_,[](A& a,Trip& t) { a(t.kind); a(t.from); a(t.to); a(t.startMs); a(t.endMs); a(t.people); a(t.goods); a(t.wayXMm); a(t.wayZMm); a(t.way); });
+        a.list(trips_,[](A& a,Trip& t) { a(t.kind); a(t.from); a(t.to); a(t.startMs); a(t.endMs); a(t.people); a(t.goods); a.list(t.path,[](A& a,Point& p) { a(p.xMm); a(p.zMm); }); });
         a.list(events_,[](A& a,Event& e) { a(e.kind); a(e.village); a(e.other); a(e.xMm); a(e.zMm); a(e.value); });
     }
 
@@ -545,25 +555,81 @@ private:
         }
     }
 
-    // A land route between two villages: straight when it stays dry, else bent once around the water
-    // (the first dry bend of a few tried on both sides); false: straight (dry, or no way round).
-    bool route(const settlement::Context& c,const Village& a,const Village& b,I& wx,I& wz) const {
-        if (!c.heightMm || mind_.body.niche==Niche::swimmer) return false;
+    // The land route between the two villages of a tie, from a to b: straight when it stays dry,
+    // else the shortest way on a coarse grid around the water (A*, 8 neighbours, integer costs),
+    // straightened where the ground allows; empty when there is no way on land. Kept until a
+    // village moves.
+    const std::vector<Point>& route(const settlement::Context& c,Tie& t,const Village& a,const Village& b) const {
+        if (t.pathSet && t.pathFrom[0]==a.xMm && t.pathFrom[1]==a.zMm && t.pathTo[0]==b.xMm && t.pathTo[1]==b.zMm) return t.path;
+        t.pathSet=true; t.pathFrom[0]=a.xMm; t.pathFrom[1]=a.zMm; t.pathTo[0]=b.xMm; t.pathTo[1]=b.zMm;
+        t.path.clear();
+        if (!c.heightMm || mind_.body.niche==Niche::swimmer) { t.path={{a.xMm,a.zMm},{b.xMm,b.zMm}}; return t.path; }
+        auto wet=[&](I x,I z) { return c.heightMm(x,z)<c.waterMm+300; };
         auto dry=[&](I x0,I z0,I x1,I z1) {
-            for (int k=1;k<24;++k) {
-                const I x=x0+(x1-x0)*k/24, z=z0+(z1-z0)*k/24;
-                if (c.heightMm(x,z)<c.waterMm+300) return false;
-            }
+            const I n=std::clamp<I>(sdetail::isqrt((x1-x0)*(x1-x0)+(z1-z0)*(z1-z0))/10000,2,200);   // every 10 m
+            for (I k=1;k<n;++k) if (wet(x0+(x1-x0)*k/n,z0+(z1-z0)*k/n)) return false;
             return true;
         };
-        if (dry(a.xMm,a.zMm,b.xMm,b.zMm)) return false;
-        const I mx=(a.xMm+b.xMm)/2, mz=(a.zMm+b.zMm)/2, dx=b.xMm-a.xMm, dz=b.zMm-a.zMm;
-        for (int k=1;k<=8;++k) for (int side=-1;side<=1;side+=2) {
-            const I x=mx-dz*side*k/8, z=mz+dx*side*k/8;
-            if (c.heightMm(x,z)<c.waterMm+300) continue;
-            if (dry(a.xMm,a.zMm,x,z) && dry(x,z,b.xMm,b.zMm)) { wx=x; wz=z; return true; }
+        if (dry(a.xMm,a.zMm,b.xMm,b.zMm)) { t.path={{a.xMm,a.zMm},{b.xMm,b.zMm}}; return t.path; }
+        const I d=std::max<I>(sdetail::isqrt((b.xMm-a.xMm)*(b.xMm-a.xMm)+(b.zMm-a.zMm)*(b.zMm-a.zMm)),1000);
+        const I cell=std::max<I>(d/40,15000);
+        const I x0=std::min(a.xMm,b.xMm)-d/2-cell, z0=std::min(a.zMm,b.zMm)-d/2-cell;
+        const int W=int((std::abs(b.xMm-a.xMm)+d+2*cell)/cell)+1, H=int((std::abs(b.zMm-a.zMm)+d+2*cell)/cell)+1;
+        auto cx=[&](int i) { return x0+I(i)*cell; };
+        auto cz=[&](int j) { return z0+I(j)*cell; };
+        const int si=int((a.xMm-x0+cell/2)/cell), sj=int((a.zMm-z0+cell/2)/cell);
+        const int ei=int((b.xMm-x0+cell/2)/cell), ej=int((b.zMm-z0+cell/2)/cell);
+        std::vector<std::int8_t> open(std::size_t(W*H),-1);       // -1 unknown, 0 water, 1 land
+        auto land=[&](int i,int j) {
+            auto& o=open[std::size_t(j*W+i)];
+            if (o<0) o=((i==si && j==sj) || (i==ei && j==ej) || !wet(cx(i),cz(j))) ? 1 : 0;
+            return o==1;
+        };
+        std::vector<I> g(std::size_t(W*H),-1);
+        std::vector<int> from(std::size_t(W*H),-1);
+        std::vector<std::pair<I,int>> heap;                         // (cost + estimate, node), smallest first
+        auto est=[&](int i,int j) { const I di=std::abs(i-ei), dj=std::abs(j-ej); return 10*std::max(di,dj)+4*std::min(di,dj); };
+        auto cmp=[](const std::pair<I,int>& p,const std::pair<I,int>& q) { return p.first!=q.first ? p.first>q.first : p.second>q.second; };
+        const int s0=sj*W+si, e0=ej*W+ei;
+        g[std::size_t(s0)]=0; heap.push_back({est(si,sj),s0});
+        bool found=false;
+        while (!heap.empty()) {
+            std::pop_heap(heap.begin(),heap.end(),cmp);
+            const auto [f,n]=heap.back(); heap.pop_back();
+            if (n==e0) { found=true; break; }
+            const int i=n%W, j=n/W;
+            if (f-est(i,j)>g[std::size_t(n)]) continue;
+            for (int dj=-1;dj<=1;++dj) for (int di=-1;di<=1;++di) {
+                if (!di && !dj) continue;
+                const int ni=i+di, nj=j+dj;
+                if (ni<0 || nj<0 || ni>=W || nj>=H || !land(ni,nj)) continue;
+                const I ng=g[std::size_t(n)]+(di && dj ? 14 : 10);
+                const int m=nj*W+ni;
+                if (g[std::size_t(m)]>=0 && g[std::size_t(m)]<=ng) continue;
+                g[std::size_t(m)]=ng; from[std::size_t(m)]=n;
+                heap.push_back({ng+est(ni,nj),m}); std::push_heap(heap.begin(),heap.end(),cmp);
+            }
         }
-        return false;
+        if (!found) return t.path;                                  // no way on land
+        std::vector<Point> raw;
+        for (int n=e0;n>=0;n=from[std::size_t(n)]) raw.push_back({cx(n%W),cz(n/W)});
+        std::reverse(raw.begin(),raw.end());
+        raw.front()={a.xMm,a.zMm}; raw.back()={b.xMm,b.zMm};
+        // Straighten: from each kept point, jump to the farthest one in dry line of sight.
+        t.path.push_back(raw.front());
+        for (std::size_t k=0;k+1<raw.size();) {
+            std::size_t far=k+1;
+            for (std::size_t q=raw.size()-1;q>k+1;--q) if (dry(raw[k].xMm,raw[k].zMm,raw[q].xMm,raw[q].zMm)) { far=q; break; }
+            t.path.push_back(raw[far]);
+            k=far;
+        }
+        return t.path;
+    }
+    // The route of a tie oriented from one of its villages.
+    std::vector<Point> routeFrom(const settlement::Context& c,Tie& t,const settlement::Settlements& s,int from) const {
+        auto p=route(c,t,s.villages()[std::size_t(t.a)],s.villages()[std::size_t(t.b)]);
+        if (from!=t.a) std::reverse(p.begin(),p.end());
+        return p;
     }
 
     void trade(settlement::Settlements& s,const settlement::Context& c,Tie& t,int from,int to,I d,I ms) {
@@ -600,7 +666,7 @@ private:
         const I speed=cart ? cfg_.travelMmS*16/10 : cfg_.travelMmS;
         const I span=std::max<I>(d*2*1000/std::max<I>(speed,1),20000);
         Trip trip{cart ? TripKind::cart : TripKind::trader,from,to,ms,ms+span,cart ? 2 : int(1+t.trades%3),g};
-        trip.way=route(c,a,b,trip.wayXMm,trip.wayZMm);
+        trip.path=routeFrom(c,t,s,from);
         trips_.push_back(trip);
         if (!t.road && t.trades>=6 && a.era>=Era::villager && b.era>=Era::villager) {
             t.road=true;
@@ -608,7 +674,7 @@ private:
             const auto& l=*s.village(lo);
             const auto& r=*s.village(hi);
             Site st; st.kind=Work::road; st.builtMs=ms; st.xMm=l.xMm; st.zMm=l.zMm; st.toXMm=r.xMm; st.toZMm=r.zMm; st.other=hi;
-            st.way=route(c,l,r,st.wayXMm,st.wayZMm);
+            st.path=routeFrom(c,t,s,lo);
             st.widthMm=cart ? 3000 : 1800;
             folk_[std::size_t(lo)].sites.push_back(st);
             push(EventKind::road,lo,hi,(l.xMm+r.xMm)/2,(l.zMm+r.zMm)/2,d/1000);
@@ -645,7 +711,7 @@ private:
         push(EventKind::raid,ai,di,def.xMm,def.zMm,won ? 1 : 0);
         const int fighters=int(std::clamp<I>(att.people()/6,3,16));
         Trip trip{TripKind::warband,ai,di,ms,ms+std::max<I>(d*2*1000/std::max<I>(cfg_.travelMmS*2,1),15000),fighters,Good::food};
-        trip.way=route(c,att,def,trip.wayXMm,trip.wayZMm);
+        trip.path=routeFrom(c,t,s,ai);
         trips_.push_back(trip);
         // ---- the end of a war: conquest of a crushed village, or peace from weariness
         const I pa=std::max<I>(t.peopleAtWar[0],1), pb=std::max<I>(t.peopleAtWar[1],1);
