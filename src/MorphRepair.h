@@ -91,20 +91,8 @@ inline int undegenerate(PartMesh& pm,int passes=12) {
     return -1;
 }
 
-// Remove the faces that are still folded on `s` (built from pm in the same vertex order) and the
-// vertices no face uses any more. Returns the number of faces removed.
-inline int strip(PartMesh& pm,const Surface& s) {
-    std::vector<char> drop(pm.faces.size(),0);
-    int n=0;
-    for (std::size_t f=0;f<pm.faces.size();++f) {
-        const auto& t=pm.faces[f];
-        const auto nrm=cross(sub(s.positions[std::size_t(t[1])],s.positions[std::size_t(t[0])]),
-                                 sub(s.positions[std::size_t(t[2])],s.positions[std::size_t(t[0])]));
-        const double len=std::sqrt(dot(nrm,nrm));
-        bool fold=!(len>0);
-        if (!fold) for (int v:t) fold|=dot(s.normals[std::size_t(v)],nrm)/len<=0;
-        if (fold) { drop[f]=1; ++n; }
-    }
+// Remove the marked faces and the vertices no face uses any more.
+inline void dropFaces(PartMesh& pm,const std::vector<char>& drop) {
     std::vector<int> remap(pm.positions.size(),-1);
     PartMesh out;
     for (std::size_t f=0;f<pm.faces.size();++f) {
@@ -121,6 +109,23 @@ inline int strip(PartMesh& pm,const Surface& s) {
     pm.positions=std::move(out.positions);
     pm.faces=std::move(out.faces);
     pm.faceParts=std::move(out.faceParts);
+}
+
+// Remove the faces that are still folded on `s` (built from pm in the same vertex order) and the
+// vertices no face uses any more. Returns the number of faces removed.
+inline int strip(PartMesh& pm,const Surface& s) {
+    std::vector<char> drop(pm.faces.size(),0);
+    int n=0;
+    for (std::size_t f=0;f<pm.faces.size();++f) {
+        const auto& t=pm.faces[f];
+        const auto nrm=cross(sub(s.positions[std::size_t(t[1])],s.positions[std::size_t(t[0])]),
+                                 sub(s.positions[std::size_t(t[2])],s.positions[std::size_t(t[0])]));
+        const double len=std::sqrt(dot(nrm,nrm));
+        bool fold=!(len>0);
+        if (!fold) for (int v:t) fold|=dot(s.normals[std::size_t(v)],nrm)/len<=0;
+        if (fold) { drop[f]=1; ++n; }
+    }
+    dropFaces(pm,drop);
     return n;
 }
 
@@ -172,13 +177,30 @@ struct Repair {
     Surface surface;
     int repaired = 0;  // unfold passes
     int hardened = 0;  // corners given their own normal (harden)
+    int dropped = 0;   // zero-area faces removed
 };
 // undegenerate, unfold, then hard edges at the corners that stay folded.
 inline Repair repairForExport(const Plan& plan, PartMesh& pm) {
-    if (undegenerate(pm) < 0) fail("zero-area faces remain after relaxing");
+    int r0dropped = 0;
+    if (undegenerate(pm) < 0) {
+        // Coarse game cells can pinch a sub-cell part flat: drop the few faces that
+        // stay zero-area at float32 (at most 0.1 %), with the vertices left unused.
+        std::vector<char> drop(pm.faces.size(), 0);
+        std::size_t n = 0;
+        for (std::size_t f = 0; f < pm.faces.size(); ++f) {
+            const auto a = f32(pm.positions[std::size_t(pm.faces[f][0])]), b = f32(pm.positions[std::size_t(pm.faces[f][1])]),
+                       c = f32(pm.positions[std::size_t(pm.faces[f][2])]);
+            const auto nrm = cross(sub(b, a), sub(c, a));
+            if (!(dot(nrm, nrm) > 0)) drop[f] = 1, ++n;
+        }
+        if (n*1000 > pm.faces.size()) fail("zero-area faces remain after relaxing");
+        dropFaces(pm, drop);
+        r0dropped = int(n);
+    }
     // tolerant: a vertex whose faces cancel (a plate pressed flat onto its own back) takes
     // its first face's normal; harden() splits the rest.
     Repair r{makeSurface(plan, pm.positions, pm.faces, pm.faceParts, true)};
+    r.dropped = r0dropped;
     r.repaired = unfold(r.surface);
     if (r.repaired < 0) r.hardened = harden(r.surface);
     for (char x : folded(r.surface, 0)) if (x) fail("folded faces remain after relaxing");

@@ -38,15 +38,45 @@ struct PartMeshOptions {
     bool cutBeforeRemesh = false;
     // In-game profile: creatures meshed at run time in seconds (docs/morph-runtime.md):
     // contouring cells 2.3x coarser, 30 000 triangles. Not tuned for the Q1 validators.
+    // Thinnest round section the mesher draws, as a fraction of the plan's largest
+    // extent (0 = as planned): thinner round parts (trap teeth, claws, toes) are
+    // thickened to it, see coarsenPlan. Flat sections (blades, leaves) keep their
+    // thickness: they are swept or floored as rims.
+    double minRadius = 0;
     static PartMeshOptions game() {
         PartMeshOptions o;
         o.mesh.resolution = .7;
         o.remesh.budget = 30000;
-        o.sheetRetries = 1;
+        o.sheetRetries = 0;
         o.cutBeforeRemesh = true;
+        o.minRadius = std::getenv("MORPH_MIN_RADIUS") ? std::atof(std::getenv("MORPH_MIN_RADIUS")) : .0025;
+        if (!std::getenv("MORPH_MIN_FEATURE")) o.mesh.minFeature = .01;
         return o;
     }
 };
+
+// The plan as the mesher draws it under `opt`: round sections (major < 2 minor)
+// thinner than opt.minRadius times the largest extent are scaled up to it.
+// Part order, points and labels are unchanged.
+inline Plan coarsenPlan(const Plan& plan, const PartMeshOptions& opt) {
+    if (!(opt.minRadius > 0)) return plan;
+    Vec3 lo{INFINITY, INFINITY, INFINITY}, hi{-INFINITY, -INFINITY, -INFINITY};
+    for (auto& part : plan.parts)
+        for (auto& p : part.points)
+            for (int k = 0; k < 3; ++k) lo[k] = std::min(lo[k], p[k]), hi[k] = std::max(hi[k], p[k]);
+    double extent = 0;
+    for (int k = 0; k < 3; ++k) extent = std::max(extent, hi[k] - lo[k]);
+    const double floor = opt.minRadius*extent;
+    Plan out = plan;
+    for (auto& part : out.parts)
+        for (auto& r : part.radii) {
+            double minor = std::min(r[0], r[1]), major = std::max(r[0], r[1]);
+            if (major >= 2*minor || !(minor > 0) || minor >= floor) continue;
+            double k = floor/minor;
+            r = {r[0]*k, r[1]*k};
+        }
+    return out;
+}
 
 namespace detail {
 inline std::vector<std::array<int, 3>> faceNeighbours(const Mesh& m) {

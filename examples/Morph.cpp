@@ -23,7 +23,8 @@ static PartMeshOptions profile() {
     return {};
 }
 
-static PartMesh meshForExport(const Plan& plan, const PartMeshOptions& po) {
+static PartMesh meshForExport(const Plan& planned, const PartMeshOptions& po) {
+    Plan plan = coarsenPlan(planned, po);  // game profile: thin round parts thickened
     if (std::getenv("MORPH_NOSHEETS")) return meshPlan(plan, po);
     Body body(plan, po.sdf);
     return meshSheets(plan, body, po);
@@ -89,8 +90,9 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
         // Coarse (game) meshes can carry slivers whose float32 corner normals face back;
         // the same repair the scene bake runs (MorphRepair.h). Clean meshes pass unchanged.
         Repair fix = repairForExport(plan, pm);
-        if (fix.repaired != 0 || fix.hardened > 0)
-            std::cerr << "export repair: " << fix.repaired << " unfold passes, " << fix.hardened << " hard corners\n";
+        if (fix.repaired != 0 || fix.hardened > 0 || fix.dropped > 0)
+            std::cerr << "export repair: " << fix.repaired << " unfold passes, " << fix.hardened << " hard corners, "
+                      << fix.dropped << " zero-area faces dropped\n";
         repaired = std::move(fix.surface);
         mesh.positions = std::move(pm.positions);
         mesh.faces = std::move(pm.faces);
