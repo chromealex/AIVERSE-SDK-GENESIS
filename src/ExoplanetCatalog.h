@@ -5,6 +5,11 @@
 // Unmeasured values stay NaN and are derived or assumed (the reply says which).
 // Exoplanets: NASA Exoplanet Archive parameter sets, cited per planet; Solar
 // System: NASA planetary fact sheets. docs/exoplanet.md lists the sources.
+// Each exoplanet carries the published one-sigma errors of the same parameter
+// set (minus, plus; log L errors turned into L): the `uncertainty` option
+// samples them. Solar System values are known far better than the model and
+// carry none. A luminosity without a published error gets it from the radius
+// and temperature errors (L = R^2 T^4) when sampled.
 #include "Exoplanet.h"
 #include <array>
 #include <string_view>
@@ -18,6 +23,8 @@ struct Entry {
 };
 
 namespace catalog {
+inline void err(Input& p,const char* key,double minus,double plus) { p.errors[key]={minus,plus}; }
+inline void err(Input& p,const char* key,double sigma) { p.errors[key]={sigma,sigma}; }
 inline Input sun(Input p) {
     p.teffK=5772; p.luminositySun=1; p.massSun=1; p.radiusSun=1; p.ageGyr=4.57;
     return p;
@@ -56,18 +63,29 @@ inline Input trappist(const char* name,double a,double days,double m,double r) {
     p.name=name;
     p.teffK=2566; p.luminositySun=5.50e-4; p.massSun=0.0898; p.radiusSun=0.1192; p.ageGyr=7.6;
     p.semiMajorAU=a; p.periodDays=days; p.massEarth=m; p.radiusEarth=r;
+    // log L = -3.26 +0.01 -0.02.
+    err(p,"starTemperatureK",26); err(p,"starLuminositySun",2.48e-5,1.27e-5); err(p,"starMassSun",0.0023);
+    err(p,"starRadiusSun",0.0013); err(p,"ageGyr",2.2);
     return p;
 }
-inline Input trappist1d() { return trappist("TRAPPIST-1 d",0.02227,4.049219,0.388,0.788); }
-inline Input trappist1e() { return trappist("TRAPPIST-1 e",0.02925,6.101013,0.692,0.920); }
-inline Input trappist1f() { return trappist("TRAPPIST-1 f",0.03849,9.207540,1.039,1.045); }
-inline Input trappist1g() { return trappist("TRAPPIST-1 g",0.04683,12.352446,1.321,1.129); }
+inline Input trappist(const char* name,double a,double days,double m,double r,double sa,double sm,double rm,double rp) {
+    Input p=trappist(name,a,days,m,r);
+    err(p,"semiMajorAU",sa); err(p,"massEarth",sm); err(p,"radiusEarth",rm,rp);
+    return p;
+}
+// The archive lists e's semi-major axis as +-0.00250, a typo for 0.00025 (the others are 0.85 %).
+inline Input trappist1d() { return trappist("TRAPPIST-1 d",0.02227,4.049219,0.388,0.788,0.00019,0.012,0.010,0.011); }
+inline Input trappist1e() { return trappist("TRAPPIST-1 e",0.02925,6.101013,0.692,0.920,0.00025,0.022,0.012,0.013); }
+inline Input trappist1f() { return trappist("TRAPPIST-1 f",0.03849,9.207540,1.039,1.045,0.00033,0.031,0.012,0.013); }
+inline Input trappist1g() { return trappist("TRAPPIST-1 g",0.04683,12.352446,1.321,1.129,0.00040,0.038,0.013,0.015); }
 // Proxima Centauri b: Suarez Mascareno et al. 2025 (A&A); system age 4.85 Gyr (Thevenin et al. 2002).
 inline Input proximab() {
     Input p;
     p.name="Proxima Centauri b";
     p.teffK=2900; p.luminositySun=1.51e-3; p.massSun=0.1221; p.radiusSun=0.141; p.ageGyr=4.85;
     p.semiMajorAU=0.04848; p.periodDays=11.18465; p.eccentricity=0; p.minimumMassEarth=1.055;
+    err(p,"starTemperatureK",100); err(p,"starLuminositySun",0.068e-3,0.071e-3); err(p,"starMassSun",0.0022);
+    err(p,"starRadiusSun",0.021); err(p,"ageGyr",0.5); err(p,"semiMajorAU",0.00029); err(p,"minimumMassEarth",0.055);
     return p;
 }
 // Kepler-442 b: Torres et al. 2015 (ApJ 800, 99). Radius only; age 2.9 (+8.1 -0.2) Gyr.
@@ -76,6 +94,8 @@ inline Input kepler442b() {
     p.name="Kepler-442 b";
     p.teffK=4402; p.luminositySun=0.117; p.massSun=0.609; p.radiusSun=0.598; p.ageGyr=2.9;
     p.semiMajorAU=0.409; p.periodDays=112.3053; p.radiusEarth=1.34;
+    err(p,"starTemperatureK",100); err(p,"starLuminositySun",0.0161,0.0242); err(p,"starMassSun",0.026,0.030);
+    err(p,"starRadiusSun",0.024,0.023); err(p,"ageGyr",0.2,8.1); err(p,"semiMajorAU",0.060,0.209); err(p,"radiusEarth",0.18,0.11);
     return p;
 }
 // Kepler-186 f: Torres et al. 2015 (radius), Souto et al. 2017 (star); age ~4 Gyr (Quintana et al. 2014).
@@ -84,6 +104,9 @@ inline Input kepler186f() {
     p.name="Kepler-186 f";
     p.teffK=3755; p.luminositySun=0.055; p.massSun=0.544; p.radiusSun=0.523; p.ageGyr=4.0;
     p.semiMajorAU=0.432; p.periodDays=129.9444; p.radiusEarth=1.17;
+    // Star: Torres et al. 2015 (log L -1.260 +0.079 -0.050); orbit +0.171 -0.053 AU and radius +-0.08 (Quintana et al. 2014).
+    err(p,"starTemperatureK",90); err(p,"starLuminositySun",0.0061,0.0110); err(p,"starMassSun",0.021,0.024);
+    err(p,"starRadiusSun",0.021,0.023); err(p,"ageGyr",0.6); err(p,"semiMajorAU",0.053,0.171); err(p,"radiusEarth",0.08);
     return p;
 }
 // Kepler-452 b: Jenkins et al. 2015 (AJ 150, 56).
@@ -92,6 +115,8 @@ inline Input kepler452b() {
     p.name="Kepler-452 b";
     p.teffK=5757; p.luminositySun=1.2; p.massSun=1.037; p.radiusSun=1.11; p.ageGyr=6.0;
     p.semiMajorAU=1.046; p.periodDays=384.843; p.radiusEarth=1.63;
+    err(p,"starTemperatureK",85); err(p,"starMassSun",0.047,0.054); err(p,"starRadiusSun",0.09,0.15); err(p,"ageGyr",2);
+    err(p,"semiMajorAU",0.015,0.019); err(p,"radiusEarth",0.20,0.23);
     return p;
 }
 // TOI-700 d: Gilbert et al. 2023 (ApJL 944, L35); age > 1.5 Gyr (Gilbert et al. 2020), left unknown.
@@ -100,6 +125,9 @@ inline Input toi700d() {
     p.name="TOI-700 d";
     p.teffK=3459; p.luminositySun=0.0229; p.massSun=0.415; p.radiusSun=0.42;
     p.semiMajorAU=0.1633; p.periodDays=37.4260; p.eccentricity=0.042; p.radiusEarth=1.073;
+    // log L -1.64 +-0.05.
+    err(p,"starTemperatureK",65); err(p,"starLuminositySun",0.00251,0.00282); err(p,"starMassSun",0.020,0.021);
+    err(p,"starRadiusSun",0.015,0.017); err(p,"semiMajorAU",0.0027); err(p,"eccentricity",0.030,0.045); err(p,"radiusEarth",0.054,0.059);
     return p;
 }
 // LHS 1140 b: Cadieux et al. 2024 (ApJL 960, L3); age > 5 Gyr.
@@ -108,6 +136,9 @@ inline Input lhs1140b() {
     p.name="LHS 1140 b";
     p.teffK=3096; p.luminositySun=0.00398; p.massSun=0.1844; p.radiusSun=0.2159; p.ageGyr=5;
     p.semiMajorAU=0.0946; p.periodDays=24.73723; p.eccentricity=0; p.massEarth=5.60; p.radiusEarth=1.730;
+    // Age is a lower limit: held, not sampled.
+    err(p,"starTemperatureK",48); err(p,"starMassSun",0.0045); err(p,"starRadiusSun",0.0030);
+    err(p,"semiMajorAU",0.0017); err(p,"massEarth",0.19); err(p,"radiusEarth",0.025);
     return p;
 }
 // Teegarden's Star b: Dreizler et al. 2024 (A&A 684, A117); age ~8 Gyr.
@@ -116,6 +147,9 @@ inline Input teegardenb() {
     p.name="Teegarden's Star b";
     p.teffK=2904; p.luminositySun=7.3e-4; p.massSun=0.097; p.radiusSun=0.107; p.ageGyr=8;
     p.semiMajorAU=0.0259; p.periodDays=4.906; p.minimumMassEarth=1.16;
+    // Dreizler et al. 2024 errors (their Teff 3034 +-45 K; the 2904 K kept here is Schweitzer et al. 2019).
+    err(p,"starTemperatureK",45); err(p,"starMassSun",0.010); err(p,"starRadiusSun",0.012);
+    err(p,"semiMajorAU",0.0009,0.0008); err(p,"minimumMassEarth",0.11,0.12);
     return p;
 }
 // K2-18 b: Benneke et al. 2019, Cloutier et al. 2019 (mass 8.63, radius 2.61).
@@ -124,6 +158,9 @@ inline Input k218b() {
     p.name="K2-18 b";
     p.teffK=3457; p.luminositySun=0.0253; p.massSun=0.4951; p.radiusSun=0.4445;
     p.semiMajorAU=0.1591; p.periodDays=32.940; p.massEarth=8.63; p.radiusEarth=2.61;
+    // Benneke et al. 2019 errors (log L -1.60 +0.03 -0.04).
+    err(p,"starTemperatureK",39); err(p,"starLuminositySun",0.00222,0.00177); err(p,"starMassSun",0.0043);
+    err(p,"starRadiusSun",0.0148); err(p,"semiMajorAU",0.00047,0.00046); err(p,"massEarth",1.35); err(p,"radiusEarth",0.087);
     return p;
 }
 } // namespace catalog
