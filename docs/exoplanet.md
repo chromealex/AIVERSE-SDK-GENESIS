@@ -50,6 +50,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `massEarth`, `minimumMassEarth`, `radiusEarth` | M⊕, R⊕ | the planet (`pl_bmasse`, `pl_msinie`, `pl_rade`) |
 | `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
+| `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
 | `photosynthesisEdgeNm` | 600..1100 | red edge of oxygenic photosynthesis, Earth 750 (chlorophyll f) |
@@ -127,9 +128,9 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 % | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
 | CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |
 | Frozen worlds | carbonates stay locked (~1 % free) if the planet had water; snowball edge cycles | Menou 2015 |
-| Climate | radiative-convective column: 40 layers, moist adiabat (steam branch above 50 % vapour), RH 0.77(p/p_s)^¼, H2O/CO2/CH4 in 8 bands × 4-term k-distribution, pressure broadening, CO2–CO2 CIA; skin stratosphere. Clear-sky Earth 250 W/m² at 288 K, +2.1 W/m² per K, 2×CO2 4.0 W/m² (climate sensitivity 2.2 K), 1.8 ppm CH4 0.5 W/m². The warm stable state is kept (a young planet starts hot) | Manabe & Wetherald 1967; Pierrehumbert 2010; Koll & Cronin 2018; IPCC AR6 ch. 7 |
-| Albedo | Rayleigh τ = 0.0088 λ^−4.05 per Earth column (CO2 × 2.45) averaged over the star's Planck spectrum, two-stream layer over clouds + ground calibrated on Earth (0.27; the clear-sky column stands in for cloud longwave); ice darker under red light | Hansen & Travis 1974; Shields et al. 2013 |
-| Locked | t_lock = ω a⁶ I Q / (3 G M*² k₂ R⁵), Q = 100, k₂ = 0.3; day-night redistribution f = 2/3 − 5/12 X/(2+X), X = τ^⅓ (p/1 bar)^⅔ (T_eq/600 K)^−4/3: day side (4f)^¼, night (2−4f)^¼ of the mean, substellar ~10 % more | Gladman et al. 1996; Koll 2022 |
+| Climate | radiative-convective column: 40 layers, moist adiabat (steam branch above 50 % vapour), RH 0.77(p/p_s)^¼; H2O and CO2 as correlated-k tables made from HITRAN 2016 lines (19 bands × 7 g-points, `src/ExoplanetOpacity.h`), MT_CKD 3.2 water self and foreign continuum, HITRAN CO2–CO2 collision-induced absorption, CH4 scaled to its AR6 forcing; skin stratosphere; Earth's cloud longwave share (CERES). Against line by line on the same profiles: 4 W/m² rms, 2.0 W/m² per K near 290 K, 2×CO2 3.6 W/m² (line by line 3.85); fixed-cloud climate sensitivity 2.0 K. Nothing tuned to a planet's temperature: see [validation.md](validation.md). The warm stable state is kept (a young planet starts hot) | Manabe & Wetherald 1967; Gordon et al. 2017; Mlawer et al. 2012; Karman et al. 2019; Koll & Cronin 2018; Loeb et al. 2018 |
+| Albedo | Rayleigh τ = 0.0088 λ^−4.05 per Earth column (CO2 × 2.45) averaged over the star's Planck spectrum, two-stream layer over the ground (from Earth's measured clear-sky albedo 0.157, or `surfaceAlbedo`), plus Earth's cloud reflection 45.8 W/m² × wetness (CERES EBAF); ice darker under red light | Hansen & Travis 1974; Loeb et al. 2018; Shields et al. 2013 |
+| Locked | t_lock = ω a⁶ I Q / (3 G M*² k₂ R⁵), Q = 100, k₂ = 0.3; day-night redistribution f = 2/3 − 5/12 X/(2+X), X = τ^⅓ (p/1 bar)^⅔ (T_eq/600 K)^−4/3: day side (4f)^¼, night (2−4f)^¼ of the mean, substellar ~10 % more; `areaMeanK` = mean × ((4f)^¼ + (2−4f)^¼)/2, the sphere's average to compare with 3D models | Gladman et al. 1996; Koll 2022 |
 | Methane | biogenic CH4 = productivity × 1000/(1 + 554 O2/O2⊕) ppm (Earth 1.8, anoxic ~10³), at most 0.1 × CO2 (haze), solved with the climate by bisection | Kharecha et al. 2005; Arney et al. 2016 |
 | Oxygen | productivity = photons × warmth × water × thawed area; O2 rises as a steep logistic of age/τ_ox, Earth on its plateau | Lehmer et al. 2018; Covone et al. 2021 (photon limits) |
 | Life timing | life from 0.7 Gyr, oxygenic photosynthesis from 1.5 Gyr (Earth's record) | Dodd et al. 2017; Planavsky et al. 2014 |
@@ -170,9 +171,10 @@ through so thick an air.
 
 ![The 15 catalogue planets in the live scene](images/exoplanet-scene.jpg)
 
-Checks in `tests/Exoplanet.cpp`: Earth derived (15 °C, 1 atm, 21 % O2,
-1.8 ppm CH4, its plans), 2×CO2 warms Earth 1.5–4.5 K, Mars derived (~670 Pa,
-about −62 °C; measured 610 Pa, −63 °C), Venus derived (~690 K, tens of bar),
+Checks in `tests/Exoplanet.cpp`: Earth derived (within 5 K of 15 °C with nothing
+tuned to it, 1 atm, 21 % O2, 1.8 ppm CH4, its plans), 2×CO2 warms Earth 1.5–4.5 K,
+Mars derived (~670 Pa, cold), Venus derived (hot, tens of bar; ~550 K, too cool,
+see [validation.md](validation.md)),
 K2-18 b has an envelope, LHS 1140 b is a water world, a locked planet's night
 side is colder than its mean, an anoxic biosphere keeps >100 ppm CH4, Mars has
 water under the ice, a Titan-like world adds speculative methane lakes,
@@ -215,7 +217,10 @@ exoplanets; the reply flags every assumption, and `atmosphere: "retained"`
 shows the optimistic case. Not modelled: the pre-main-sequence superluminous
 phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
 hydrogen greenhouse warming (so early Mars stays frozen), hycean surfaces under
-envelopes, cloud feedbacks, the change of star temperature with age, CO2
+envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),
+shortwave absorption by the air (vapour and CO2 take a red star's near
+infrared), Venus's acid-cloud and SO2 opacity, N2–N2 and H2 collision
+absorption (Titan), the change of star temperature with age, CO2
 starvation of plants as the Sun brightens, tidal heating of the ice shell,
 the sulfur chemistry itself (the acid clouds are inferred from a Venus-like
 state), and any life chemistry beyond water and carbon: the other solvents
