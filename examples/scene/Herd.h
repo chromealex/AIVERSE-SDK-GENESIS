@@ -276,6 +276,7 @@ inline Spec readWorld(const std::string& reply) {
         sp.stage=v["stage"].str("animals");
         if (const auto* w=v.find("liquidWater")) sp.liquidWater=w->boolean(true);
         sp.cloudDeckPa=num(v,"cloudDeckPa",0);
+        surface::read(v,sp);
         e.carbon_ppm=num(v,"carbonDioxidePpm",e.carbon_ppm);
         e.nitrogen_permille=std::max<I>(0,1000-e.oxygen_permille-9-e.carbon_ppm/1000);
         // A simulated planet keeps the animals it evolved, whatever stage the estimate gives.
