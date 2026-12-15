@@ -259,6 +259,13 @@ struct App {
         std::printf("planet %s: ground %s, sea %s, life %s, %s%s\n",spec.name.empty() ? spec.preset.c_str() : spec.name.c_str(),
             surface::name(spec.look.ground),surface::name(spec.look.sea),surface::name(spec.look.life),
             spec.look.breathable ? "breathable air" : "suit needed: ",spec.look.suit.c_str());
+        // The atlas species that live here (AtlasPick.h): the same ids and meshes as the atlas tree.
+        if (spec.fromAtlas) {
+            std::printf("atlas: land biome %d, sea biome %d;",spec.atlasLand,spec.atlasSea);
+            for (auto n:bodyplan::niches) if (!spec.atlasId[std::size_t(n)].empty())
+                std::printf(" %s %s/%s",bodyplan::name(n),spec.atlasId[std::size_t(n)].c_str(),spec.atlasMesh[std::size_t(n)].c_str());
+            std::printf("; %zu plant layers\n",spec.plants.size());
+        }
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
         living::Config cfg=wildConfig(spec,quality::config(netSim ? quality::profile(*netSim).sim : prof.sim));

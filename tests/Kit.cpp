@@ -85,6 +85,38 @@ int main() {
             std::printf("kit: %s %s g=%.2f, %zu KB of animal GLB, %lld animals near the player\n",p.name.c_str(),p.status.c_str(),
                         p.gravity(),bytes/1024,(long long)w.stats().animals);
         }
+        // The planet's atlas rides along with a catalogue planet: the kit's animals and plants are atlas
+        // species (ids, meshes, plans and vectors of the `atlas` method's tree), with no second call.
+        {
+            const auto p=planet(R"({"planet":"kepler-452b")"+pin);
+            CHECK(p.atlas && p.landBiome>=0 && !p.animals.empty() && !p.atlasAnimals.empty() && !p.plants.empty());
+            plugins::Result a;
+            bool done=false;
+            plugins::call("genesis","atlas",R"({"planet":"kepler-452b","extinct":0})",[&](const plugins::Result& r) { a=r; done=true; });
+            for (int i=0;i<100 && !done;++i) plugins::pump();
+            CHECK(done && a.ok);
+            plugins::json::Value doc;
+            CHECK(plugins::json::parse(a.data,doc));
+            for (const auto& x:p.animals) {
+                CHECK(!x.id.empty() && !x.mesh.empty() && !x.biomes.empty());
+                bool same=false;
+                for (const auto& sp:doc["species"].arr)
+                    if (sp["id"].str()==x.id) same=sp["mesh"].str()==x.mesh && plugins::json::dump(sp["vector"])==x.vector &&
+                                                  sp["massMg"].i64(0)==x.plan.massMg;
+                CHECK(same);
+            }
+            std::size_t atlasAnimals=0;
+            for (const auto& sp:doc["species"].arr) atlasAnimals+=sp["kingdom"].str()=="animal";
+            CHECK(p.atlasAnimals.size()==atlasAnimals);
+            // Another latitude, maybe other species; never none.
+            kit::Planet polar;
+            CHECK(kit::read(call(R"({"planet":"kepler-452b")"+pin).data,polar,nullptr,800) && !polar.animals.empty());
+            // Off on request, and on request for a preset.
+            CHECK(!planet(R"({"planet":"kepler-452b","atlas":0)"+pin).atlas);
+            CHECK(!planet(R"({"preset":"earth")"+pin).atlas && planet(R"({"preset":"earth","atlas":1)"+pin).atlas);
+            std::printf("kit: kepler-452b atlas, %zu of %zu atlas animals live at 45 N, biome %d\n",p.animals.size(),
+                        p.atlasAnimals.size(),p.landBiome);
+        }
         // A planet that only has plants, and the age that gives it animals.
         CHECK(planet(R"({"planet":"kepler-442b")"+pin).animals.empty());
         CHECK(planet(R"({"planet":"kepler-442b","atAgeGyr":8)"+pin).animals.size()==5);

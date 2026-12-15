@@ -343,7 +343,8 @@ inline Value build(const Input& in,const Settings& s) {
         for (const auto& b : atl.biomes) {
             auto v=Value::object();
             v.set("id",Value::number(I(b.id))).set("kind",Value::string(biome::name(b.kind))).set("zone",Value::string(b.zone))
-             .set("hemisphere",Value::number(I(b.hemisphere))).set("areaPpm",Value::number(b.areaPpm))
+             .set("hemisphere",Value::number(I(b.hemisphere))).set("latMeanTenths",Value::number(b.latMeanTenths))
+             .set("areaPpm",Value::number(b.areaPpm))
              .set("meanTenthsC",Value::number(b.meanMilliC/100)).set("rainMm",Value::number(b.rainYearMm))
              .set("nppGm2",Value::number(b.nppGm2)).set("marine",Value::boolean_(biome::marine(b.kind)));
             biomesOut.push(std::move(v));

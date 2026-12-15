@@ -8,7 +8,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Added: the atlas in the living world and in games
+- `world` takes `atlas` (0/1, default on for `planet`/`exoplanet` requests) and adds the planet's `atlas` (the `atlas` method's reply, no extinct lines) to the reply; additive, schema stays 30. `src/AtlasPick.h` picks the atlas species of a place (biome nearest its latitude, seas for swimmers). `genesis_scene`, `genesis_wild` and `kit::read` use them instead of `bodyPlans`/`plantPlans`: the same species ids, plans, colours and mesh vectors as the atlas tree. `kit::Animal`/`kit::Plant` gain `id`, `mesh`, `biomes`; `kit::Planet` gains `atlas`, `landBiome`, `seaBiome`, `atlasAnimals`, `atlasPlants`; `kit::read` takes the latitude. `atlas` biomes gain `latMeanTenths`.
+
 ### Fixed
+- `atlas` with a catalogue id passes the exoplanet keys next to it (`atAgeGyr`, `atmosphere`, ...) to the exoplanet verdict; before, the stage of life ignored them.
 - `world` with a catalogue planet no longer hides a mistyped key as "outside the world simulation's conditions": it fails with `Unknown or invalid parameter: <key>`.
 - Exoplanet keys next to a catalogue id (`{"planet":"trappist-1e","atmosphere":"retained"}`, `"atAgeGyr"`, star and orbit values) reach the exoplanet model in every method; before they were dropped or rejected.
 - Bodies whose foot digit starts on a tiny last leg segment (red-star flyers) bake again: the gait skips the zero-length joint instead of failing with "Leg segment shorter than 1 um".

@@ -181,6 +181,9 @@ struct App {
         status.clear();
         std::printf("planet_game: %s (%s), %zu animals, %zu plant layers\n",planet.name.c_str(),planet.status.c_str(),
                     planet.animals.size(),planet.plants.size());
+        // A real planet's reply carries its atlas: these are the atlas tree's species (id, mesh form).
+        if (planet.atlas)
+            for (const auto& a:planet.animals) std::printf("  atlas %s: %s, mesh %s\n",a.id.c_str(),a.niche(),a.mesh.c_str());
         std::fflush(stdout);
     }
 

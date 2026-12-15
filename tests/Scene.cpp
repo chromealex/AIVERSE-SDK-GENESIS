@@ -358,6 +358,38 @@ int main(int argc,char** argv) try {
     bool rejected=false;
     try { readWorld(R"({"schema":5})"); } catch (const std::runtime_error&) { rejected=true; }
     CHECK(rejected);
+    // The planet's atlas rides along with a catalogue planet (AtlasPick.h): the scene's species, plants
+    // and baked bodies are the atlas species of its place, with their atlas ids and mesh vectors.
+    {
+        plugins::json::Value doc;
+        const std::string reply=world(R"({"planet":"kepler-452b"})");
+        CHECK(plugins::json::parse(reply,doc) && doc.find("atlas") && doc["atlas"]["species"].isArray());
+        const auto spec=readWorld(reply);
+        CHECK(spec.fromAtlas && spec.atlasLand>=0 && spec.grazerLiving && !spec.plants.empty());
+        const auto list=breeds(spec,"genesis-scene-0");
+        int matched=0;
+        for (const auto& sp:doc["atlas"]["species"].arr) {
+            if (sp["kingdom"].str()!="animal") continue;
+            const auto n=bodyplan::niche(sp["group"].str());
+            if (spec.atlasId[std::size_t(n)]!=sp["id"].str()) continue;
+            CHECK(spec.atlasVector[std::size_t(n)]==plugins::json::dump(sp["vector"]));
+            CHECK(spec.plan(n).massMg==sp["massMg"].i64(0) && spec.plan(n).legPairs==int(sp["legPairs"].i64(-1)));
+            bool baked=false;
+            for (const auto& b:list) if (b.niche==n && b.vector==spec.atlasVector[std::size_t(n)]) baked=true;
+            CHECK(baked);
+            ++matched;
+            parity+="atlas "+sp["id"].str()+" "+sp["mesh"].str()+" "+std::to_string(spec.plan(n).massMg)+"\n";
+        }
+        CHECK(matched>=3);
+        // Off by request; presets only on request.
+        CHECK(!readWorld(world(R"({"planet":"kepler-452b","atlas":0})")).fromAtlas);
+        CHECK(!readWorld(world(R"({"preset":"earth"})")).fromAtlas);
+        CHECK(readWorld(world(R"({"preset":"earth","atlas":true})")).fromAtlas);
+        // A plants-only planet: atlas plants, no animals.
+        const auto plants=readWorld(world(R"({"planet":"kepler-442b"})"));
+        CHECK(plants.fromAtlas && plants.noAnimals && !plants.plants.empty());
+        std::printf("scene: atlas of kepler-452b in the scene, %d animal species of the atlas baked\n",matched);
+    }
 
     std::string bakeVector;   // the Earth predator, for the scene_bake check (fast to mesh)
     for (const char* preset:{"earth","superEarth","ocean","redStar","locked","alteredAir"}) {
