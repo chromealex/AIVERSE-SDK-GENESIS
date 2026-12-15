@@ -376,9 +376,9 @@ touch other parts; today any contact keeps them in DC.
 
 `PartMeshOptions::game()` (`MORPH_PROFILE=game` in the `morph` CLI; `bake` is the
 default) meshes a creature at run time: contouring cells 2.3x coarser
-(resolution .7 instead of .3), a 30 000-triangle budget, and sheet cut leaks
-not retried part by part (`sheetRetries` 0: after a leak every thin organ is
-contoured with the body). It is not tuned for the Q1 validators. Their detail
+(resolution .7 instead of .3), a 30 000-triangle budget, sheets cut before
+the remesh (`cutBeforeRemesh`) and one sheet cut leak retried part by part
+(`sheetRetries` 1; after that every thin organ is contoured with the body). It is not tuned for the Q1 validators. Their detail
 row flips both ways between resolutions (quadruped, hexapod, cephalopod 42 at
 .3/.5/.7), and smoothness degrades with coarser cells.
 
@@ -405,12 +405,50 @@ Same pass, both profiles:
 | pitcher | 34 s, 72 644 | 25 s, 24 054 |
 | flytrap | 91 s, 68 858, 17 issues | 59 s, 22 076, 11 issues |
 
-Why plants stay slow: their sheet cuts leak on the budget-coarsened remesh (on
-the contoured mesh they do not). The fallback contours every leaf, and thin
-leaves at the contouring cell cost tens of seconds. Keeping the contoured cells
-around the cuts during the remesh stops the leaks but leaves 200 000 faces
-(pitcher). A cut before the remesh (a boundary the remesher keeps) is the next
-step.
+### Cut before the remesh (15 Dec, game profile)
+
+Plants were slow because their sheet cuts leaked on the budget-coarsened remesh
+(on the contoured mesh they do not), and the fallback contoured every leaf.
+With `cutBeforeRemesh` the sheet cuts run on the contoured mesh; each cut loop
+is closed by a temporary fan cap, the remesher keeps the loops and caps where
+they are (`Remesher::frozen`: no collapse, flip or relaxation touches them;
+`Remesher::remap` maps the loops to the output), and the caps are dropped
+before the swept sheets are zipped on. A body whose sheets all fell back to the
+contour (no swept spans) takes the plain finish (`repairFolds` + labels).
+
+`cut()` now works only on the faces within three cut radii of the plane (the
+rest are copied), with sorted edge tables instead of hash maps; the bake
+profile's output is byte-identical (fish, pitcher).
+
+### Export of game meshes
+
+The 30 000-triangle budget stretches edges across toes and feathers thinner than
+an edge (bird toes 1.5 mm): the coarse surface becomes a knife ridge whose
+smooth corner normals face away from some faces, and the UV stage rejected it
+("back-facing corner normal"; armadillo: a plate pressed onto its own back left
+a vertex with no normal at all). Capping the budget growth at the local radius
+keeps them but gives 100 000 faces; a dihedral guard on collapses did not
+help. `morph export` now runs `repairForExport` (`src/MorphRepair.h`, the scene
+bake's relaxation moved into the library) and then `harden`: corners that stay
+folded get their own vertex with the normal of the faces they serve (a hard
+edge). Bake meshes need no repair and export byte-identically.
+
+| Case (game, `morph export ... -`, 4 cores, 42) | before | now |
+|---|---|---|
+| pitcher | 25 s, GLB failed | 9 s, 29 794 faces, 0 issues, 9 hard corners |
+| armadillo | 22 s, GLB failed | 15 s, 26 356 faces, 14 label issues, 73 hard corners |
+| flytrap | 59 s, GLB failed | 50 s, 38 274 faces, 14 issues, 1 607 hard corners |
+| bird | 10.6 s, GLB failed | 11 s, 28 618 faces, 637 hard corners |
+| fish | 5.3 s | 4 s, 30 150 faces |
+
+All five GLBs pass the glTF Validator with 0 errors and 0 warnings.
+
+Flytrap stays slow for another reason: its 0.65 mm trap teeth need 1.3 M
+contouring cells at the game resolution (49 s even with no sheets at all), and
+one lobe (p47) cannot be cut at its hinge on any mesh ("loop is not monotone in
+normal angle"), which costs one full re-contour. Seconds for it need coarser
+teeth in the game profile (a minimum feature size per profile), not a faster
+mesher.
 
 ## Plan change (owner decision, 14 Dec)
 

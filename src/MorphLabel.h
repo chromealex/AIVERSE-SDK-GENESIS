@@ -33,13 +33,17 @@ struct PartMeshOptions {
     // Sheet cut leaks retried with only the leaked parts contoured; after that,
     // every thin organ is contoured with the body (each retry contours it again).
     int sheetRetries = 1;
+    // Cut thin organs on the contoured mesh, then remesh with the cut loops frozen
+    // (the remesh budget can coarsen a stub until its cut leaks).
+    bool cutBeforeRemesh = false;
     // In-game profile: creatures meshed at run time in seconds (docs/morph-runtime.md):
     // contouring cells 2.3x coarser, 30 000 triangles. Not tuned for the Q1 validators.
     static PartMeshOptions game() {
         PartMeshOptions o;
         o.mesh.resolution = .7;
         o.remesh.budget = 30000;
-        o.sheetRetries = 0;
+        o.sheetRetries = 1;
+        o.cutBeforeRemesh = true;
         return o;
     }
 };

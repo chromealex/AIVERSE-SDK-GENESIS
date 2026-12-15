@@ -60,7 +60,7 @@ public:
             int faces = 0;
             for (char f : faceAlive) faces += f;
             double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-            std::fprintf(stderr, "  remesh %-8s faces %d  %.0f ms\n", stage, faces, ms);
+            std::fprintf(stderr, "  remesh %-8s faces %d  %.0f ms folds %d\n", stage, faces, ms, countFolds());
         };
         if (checkEach) {
             std::string e = validate();
@@ -119,6 +119,11 @@ public:
         return compact();
     }
 
+    // Vertices kept where they are (no collapse, relaxation or flip touching them):
+    // sheet cut loops and their temporary caps (SheetMesher cuts before the remesh).
+    std::vector<char> frozen;
+    mutable std::vector<int> remap;  // input vertex -> output vertex (-1: collapsed), after run()
+    bool isFrozen(int v) const { return v < (int)frozen.size() && frozen[v]; }
     double alphaScale = 1;
     double faceRatio = .8, lastExpect = 0;  // remeshed faces / expected faces (estimate, then measured)
     bool verbose = std::getenv("MORPH_REMESH_LOG") != nullptr;
@@ -167,6 +172,29 @@ private:
     }
     double edgeLength(int h) const { return norm(sub(pos[to[h]], pos[from(h)])); }
     double edgeTarget(int h) const { return std::min(target[to[h]], target[from(h)]); }
+    // Faces with a corner whose angle-weighted vertex normal faces away (UV export test).
+    int countFolds() const {
+        std::vector<Vec3> vn(pos.size(), Vec3{0, 0, 0});
+        for (size_t f = 0; f < faceAlive.size(); ++f) {
+            if (!faceAlive[f]) continue;
+            int t[3] = {to[3*f + 2], to[3*f], to[3*f + 1]};
+            Vec3 n = faceNormal(t[0], t[1], t[2]);
+            double A = norm(n);
+            if (!(A > 0)) continue;
+            for (int k = 0; k < 3; ++k) {
+                Vec3 e1 = sub(pos[t[(k+1)%3]], pos[t[k]]), e2 = sub(pos[t[(k+2)%3]], pos[t[k]]);
+                vn[t[k]] = add(vn[t[k]], scale(n, std::atan2(A, dot(e1, e2))/A));
+            }
+        }
+        int bad = 0;
+        for (size_t f = 0; f < faceAlive.size(); ++f) {
+            if (!faceAlive[f]) continue;
+            int t[3] = {to[3*f + 2], to[3*f], to[3*f + 1]};
+            Vec3 n = faceNormal(t[0], t[1], t[2]);
+            for (int k = 0; k < 3; ++k) if (dot(vn[t[k]], n) <= 0) { ++bad; break; }
+        }
+        return bad;
+    }
     Vec3 faceNormal(int a, int b, int c) const {
         return cross(sub(pos[b], pos[a]), sub(pos[c], pos[a]));
     }
@@ -334,7 +362,7 @@ private:
     bool collapseOk(int h, const Vec3& p) const {
         int t = twin[h];
         int a = from(h), b = to[h], c = to[next(h)], d = to[next(t)];
-        if (c == d) return false;
+        if (c == d || isFrozen(a) || isFrozen(b)) return false;
         // Link condition: common neighbours of a and b are exactly c and d.
         std::vector<int> na, nb;
         ring(a, [&](int e) { na.push_back(to[e]); });
@@ -535,6 +563,7 @@ private:
         int t = twin[h];
         int a = from(h), b = to[h], c = to[next(h)], d = to[next(t)];
         if (c == d || hasEdge(c, d)) return false;
+        if (isFrozen(a) || isFrozen(b) || isFrozen(c) || isFrozen(d)) return false;
         if (valence(a) <= 3 || valence(b) <= 3) return false;
         Vec3 n0 = faceNormal(d, c, a), n1 = faceNormal(c, d, b);
         Vec3 o0 = faceNormal(a, b, c), o1 = faceNormal(b, a, d);
@@ -607,7 +636,7 @@ private:
             std::vector<Vec3> moved(pos);
             // Jacobi sweep: every vertex reads the old positions only.
             parallelFor(pos.size(), [&](size_t v) {
-                if (!vertAlive[v]) return;
+                if (!vertAlive[v] || isFrozen((int)v)) return;
                 Vec3 c{0, 0, 0};
                 double w = 0;
                 ring((int)v, [&](int e) {
@@ -638,7 +667,7 @@ private:
 
     Mesh compact() const {
         Mesh m;
-        std::vector<int> remap(pos.size(), -1);
+        remap.assign(pos.size(), -1);
         for (size_t v = 0; v < pos.size(); ++v)
             if (vertAlive[v]) {
                 remap[v] = (int)m.positions.size();
