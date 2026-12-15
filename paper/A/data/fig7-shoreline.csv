@@ -15,7 +15,7 @@ body,group,vesc_kms,xuv_rel,pressure_bar,band_low_bar,band_high_bar,loo_pressure
 "Mercury",solar,4.25048,6.6735,6.95703e-06,0,0.01,4.06155e-06,1,"NASA fact sheet"
 "Moon",solar,2.37436,1,7.82388e-06,0,0.01,2.55152e-06,1,"NASA fact sheet"
 "Mars",solar,5.02598,0.430726,0.039467,0.001,0.1,0.184462,0,"610 Pa (NASA fact sheet)"
-"Earth",solar,11.186,1,1.013,0.3,3,1.013,1,"NASA fact sheet; 1 atm by construction (the kept share is normalised to Earth)"
+"Earth",solar,11.186,1,1.01299,0.3,3,1.01299,1,"NASA fact sheet; 1 atm by construction (the kept share is normalised to Earth)"
 "Venus",solar,10.3613,1.91145,28.2317,10,1000,3.25443,0,"9.2 MPa (NASA fact sheet)"
 "55 Cnc e",lava,24.2335,2603.16,4.80742e-07,0.1,,,-1,"Hu et al. 2024"
 "TOI-561 b",lava,13.4509,7700.99,2.97891e-12,0.1,,,-1,"Teske et al. 2025"
