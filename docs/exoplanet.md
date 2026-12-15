@@ -17,7 +17,7 @@ plant, animal and biome models.
 {"planet":"trappist-1e","levers":true}
 ```
 
-Any other method takes a real planet too: `{"planet":"trappist-1f"}` or
+Any other method takes a real planet too: `{"planet":"toi-700d"}` or
 `{"exoplanet":{<exoplanet request>}}` in a `world`, `bodyplan`, `plantplan`,
 `biomes`, `history`, `voice`, `sapience` (and the rest) request stands for the
 planet's derived conditions; keys given explicitly win. `world` simulates the
@@ -123,7 +123,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Body | Earth-like rock R = M^0.27; radius above it: up to 50 % water at +25 %, an envelope beyond +30 % | Zeng, Sasselov & Jacobsen 2016 |
 | Zone edges | S_eff(T_eff) polynomials, runaway × M^0.044, × 1.1 for 3D clouds and dry subtropics | Kopparapu et al. 2013 (erratum values), 2014; Leconte et al. 2013; Wolf & Toon 2015 |
 | XUV history | saturated 10⁻³ L_bol until t_sat = 0.1 Gyr · M⁻² (≤ 7 Gyr), then t^−1.23 | Ribas et al. 2005; Jackson et al. 2012; West et al. 2008 |
-| Air kept | cosmic shoreline: retention r = 4.2 (v_esc/v⊕)⁴ / XUV, kept share r⁴/(1+r⁴), Mars on the line | Zahnle & Catling 2017 |
+| Air kept | cosmic shoreline: retention r = 2.0 (v_esc/v⊕)^2.5 / XUV, kept share r⁴/(1+r⁴) normalised to Earth; fitted on 13 JWST rocky planets and the Solar System with leave-one-out ([validation.md](validation.md#calibrating-the-cosmic-shoreline)) | Zahnle & Catling 2017 |
 | Air amount | Earth's inventory per unit mass: background pressure ∝ g² | |
 | Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 % | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
 | CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |
@@ -159,7 +159,7 @@ a dry Titan has lakes of methane and ethane (speculative).
 
 ## In the live scene
 
-`examples/scene/run.sh '{"planet":"trappist-1f"}'` (or `GENESIS_SCENE_PLANET=id`)
+`examples/scene/run.sh '{"planet":"toi-700d"}'` (or `GENESIS_SCENE_PLANET=id`)
 starts the scene on a real planet; `P` steps through the catalogue. The scene
 prints the planet's verdict and habitats, and draws its terrain, sea, light
 and air, its plants (only water plants until it has ozone, unless the star

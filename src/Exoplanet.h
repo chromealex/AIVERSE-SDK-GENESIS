@@ -86,6 +86,13 @@ struct Input {
     // derived: the planet keeps what the shoreline and water loss leave;
     // retained: assume it kept an Earth-like atmosphere and ocean (a what-if).
     bool retained=false;
+    // The cosmic shoreline r = scale (v_esc / v_earth)^exponent / XUV dose
+    // (Earth's r = scale). Not request keys: fitted by
+    // tools/validation/Shoreline.cpp on 13 JWST/Spitzer bare rocks, Mercury,
+    // the Moon, Mars, Earth and Venus (docs/validation.md); was 4.2 and 4.
+    double shorelineScale=2.0, shorelineExponent=2.5;
+    double saturationExponent=2;        // XUV saturation lasts 0.1 Gyr M^-exponent
+    double keptShare=unknown;           // calibration only: impose the kept share of the air
 };
 
 enum class Source { observed, derived, assumed };
@@ -206,7 +213,7 @@ inline double seff(const Edge& e,double teff) {
 // (Ribas et al. 2005). Saturation lasts ~0.1 Gyr for the Sun and longer for
 // small stars (Jackson et al. 2012; West et al. 2008 activity lifetimes of
 // late M dwarfs of several Gyr): t_sat = 0.1 Gyr M^-2, at most 7 Gyr.
-inline double saturation(double massSun) { return clampd(0.1/(massSun*massSun),0.03,7); }
+inline double saturation(double massSun,double exponent=2) { return clampd(0.1*pow(massSun,-exponent),0.03,7); }
 inline double xuvTotal(double age,double tsat) {      // Gyr of saturated output
     if (age<=tsat) return age;
     return tsat+tsat/0.23*(1-pow(age/tsat,-0.23));
@@ -430,16 +437,18 @@ inline Planet derive(const Input& measured,double methanePpm) {
     if (teff<2600 || teff>7200) notes.push_back("Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end.");
 
     // ---- XUV history and the cosmic shoreline -----------------------------------
-    const double tsat=saturation(mstar);
+    const double tsat=saturation(mstar,in.saturationExponent);
     const double earthXuv=xuvTotal(earthAgeGyr,saturation(1));
     const double xuv=q.add("xuvTotalEarth",lum/(a*a)*xuvTotal(age,tsat)/earthXuv,Source::derived,"x_earth");
     const double xuvNowRel=q.add("xuvNowEarth",lum/(a*a)*xuvNow(age,tsat)/xuvNow(earthAgeGyr,saturation(1)),Source::derived,"x_earth");
-    // Shoreline: I_xuv ~ v_esc^4. 4.2 puts Mars on the line (r = 0.4: a ~600 Pa
-    // air), Earth well inside (r = 4.2). Kept share r^4 / (1 + r^4), Earth 1.
-    const double v4=pow(vesc/11.186,4.0);
-    const double shore=q.add("shorelinePermille",1000*4.2*v4/xuv,Source::derived,"permille");
+    // Shoreline: r = 2.0 (v_esc / v_earth)^2.5 / XUV dose, fitted on the bodies
+    // whose air is known (ExoplanetShoreline.h): the JWST bare rocks below it,
+    // Mars just on it (~6 mbar), Earth and Venus inside. Zahnle & Catling's
+    // v^4 was fitted on the Solar System alone. Kept share r^4 / (1 + r^4), Earth 1.
+    const double vp=pow(vesc/11.186,in.shorelineExponent);
+    const double shore=q.add("shorelinePermille",1000*in.shorelineScale*vp/xuv,Source::derived,"permille");
     auto keep=[](double r) { const double r4=r*r*r*r; return r4/(1+r4); };
-    const double kept=in.retained ? 1 : keep(shore/1000)/keep(4.2);
+    const double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shore/1000)/keep(in.shorelineScale);
 
     // ---- spin ----------------------------------------------------------------
     // Gladman et al. (1996): t = w a^6 I Q / (3 G M*^2 k2 R^5), I = 0.33 m R^2,
@@ -814,7 +823,7 @@ inline Planet derive(const Input& measured,double methanePpm) {
                                      fmt("%.2f",g)+" g.",{ref::zeng16}});
     why.push_back({"air",in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
         "The star's lifetime X-ray and ultraviolet dose is "+fmt("%.3g",xuv)+" times Earth's; against escape velocity "+fmt("%.1f",11.186*std::sqrt(mass/radius))+
-        " km/s that keeps "+fmt("%.0f",100*kept)+" % of an Earth-like air (shoreline index "+fmt("%.2f",shore/1000)+", Earth 4.2). Surface pressure "+
+        " km/s that keeps "+fmt("%.0f",100*kept)+" % of an Earth-like air (shoreline index "+fmt("%.2f",shore/1000)+", Earth "+fmt("%.1f",in.shorelineScale)+"). Surface pressure "+
         fmt("%.0f",pressure)+" Pa.",{ref::zahnle17,ref::ribas05,ref::jackson12}});
     why.push_back({"water","Water left: "+fmt("%.3g",water)+" Earth oceans (escape index "+fmt("%.2f",lossIndex)+", Earth 1); "+
         fmt("%.0f",100*ocean)+" % of the surface is open water.",{ref::watson81}});

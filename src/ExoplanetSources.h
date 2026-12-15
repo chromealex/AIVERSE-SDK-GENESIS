@@ -108,7 +108,7 @@ inline const std::vector<How>& table() {
         {"zonePermille","(S_inner - S) / (S_inner - S_outer): 0 at the runaway edge, 1000 at the outer edge",{r::kopparapu13}},
         {"xuvTotalEarth","lifetime X-ray + EUV dose: 1e-3 L saturated for t_sat = 0.1 Gyr M^-2, then t^-1.23, at a^-2, vs Earth's",{r::ribas05,r::jackson12}},
         {"xuvNowEarth","present XUV flux: (t / t_sat)^-1.23 after saturation, at a^-2, vs Earth's",{r::ribas05,r::jackson12}},
-        {"shorelinePermille","r = 4.2 (v_esc / v_earth)^4 / XUV dose; kept air r^4 / (1 + r^4) (Mars on the line)",{r::zahnle17}},
+        {"shorelinePermille","r = 2.0 (v_esc / v_earth)^2.5 / XUV dose, fitted on JWST bare rocks, Mercury, Moon, Mars, Earth, Venus; kept air r^4 / (1 + r^4)",{r::zahnle17}},
         {"lockingGyr","t = w a^6 I Q / (3 G M*^2 k2 R^5), Q = 100, k2 = 0.3, I = 0.33 m R^2, 12 h start",{r::gladman96}},
         {"locked","tidally locked when the despinning time is shorter than the age",{r::gladman96}},
         {"dayHours","a locked planet's day is its year",{r::gladman96}},

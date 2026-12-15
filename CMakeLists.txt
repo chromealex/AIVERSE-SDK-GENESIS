@@ -99,7 +99,7 @@ list(APPEND files Coat.h)
 list(APPEND files Sky.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h
-  ExoplanetReference.h ExoplanetValidation.h)
+  ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -155,6 +155,9 @@ foreach(mode IN ITEMS 0 1)
     # The column's profile as JSON for the line-by-line reference (tools/validation).
     add_executable(genesis_column tools/validation/ColumnDump.cpp)
     target_include_directories(genesis_column PRIVATE src)
+    # Shoreline calibration and leave-one-out check (docs/validation.md).
+    add_executable(genesis_shoreline tools/validation/Shoreline.cpp)
+    target_link_libraries(genesis_shoreline PRIVATE genesis_package0)
   endif()
   # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)
