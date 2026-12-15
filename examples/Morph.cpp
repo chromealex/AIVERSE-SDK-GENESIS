@@ -13,6 +13,14 @@
 #include <sstream>
 using namespace aiverse::genesis::morph;
 // Thin organs are swept (MorphSheet.h) unless MORPH_NOSHEETS is set.
+// MORPH_PROFILE=game: the in-game mesher profile (PartMeshOptions::game).
+static PartMeshOptions profile() {
+    const char* p = std::getenv("MORPH_PROFILE");
+    if (p && std::string(p) == "game") return PartMeshOptions::game();
+    require(!p || std::string(p) == "bake", "MORPH_PROFILE is game or bake");
+    return {};
+}
+
 static PartMesh meshForExport(const Plan& plan, const PartMeshOptions& po) {
     if (std::getenv("MORPH_NOSHEETS")) return meshPlan(plan, po);
     Body body(plan, po.sdf);
@@ -70,7 +78,7 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
     Mesh mesh;
     if (std::string(argv[4]) == "-") {
         // Labelled mesher output (MorphLabel.h): faces carry their part, joins are checked.
-        PartMeshOptions po;
+        PartMeshOptions po = profile();
         if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
         PartMesh pm = meshForExport(plan, po);
         for (auto& issue : pm.issues) std::cerr << "mesher issue: " << issue << "\n";
@@ -235,7 +243,7 @@ int main(int argc, char** argv) try {
     else if (cmd == "sheet") {
         // Thin-organ mesher summary: swept spans, joins, smoothness and topology.
         auto t0 = std::chrono::steady_clock::now();
-        PartMeshOptions po;
+        PartMeshOptions po = profile();
         if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
         if (std::getenv("MORPH_NOREMESH")) po.remeshStages = 0;
         SheetOptions so;
@@ -289,7 +297,7 @@ int main(int argc, char** argv) try {
     else if (cmd == "surface") {
         // Surface contract as JSON (morphospace mesh.finish field names).
         auto t0 = std::chrono::steady_clock::now();
-        PartMeshOptions po;
+        PartMeshOptions po = profile();
         if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
         if (auto* a = std::getenv("MORPH_ALPHA")) po.remesh.alpha = std::stod(a);
         if (auto* x = std::getenv("MORPH_OUTER")) po.sdf.outerBlend = std::stod(x);

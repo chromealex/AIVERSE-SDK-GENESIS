@@ -372,6 +372,46 @@ faces before the remesh) and labelling with fold repair dominate. Thin wide plat
 (trap lobes, plates, wings) need anisotropic cells or swept sheets where they
 touch other parts; today any contact keeps them in DC.
 
+## In-game profile (15 Dec)
+
+`PartMeshOptions::game()` (`MORPH_PROFILE=game` in the `morph` CLI; `bake` is the
+default) meshes a creature at run time: contouring cells 2.3x coarser
+(resolution .7 instead of .3), a 30 000-triangle budget, and sheet cut leaks
+not retried part by part (`sheetRetries` 0: after a leak every thin organ is
+contoured with the body). It is not tuned for the Q1 validators. Their detail
+row flips both ways between resolutions (quadruped, hexapod, cephalopod 42 at
+.3/.5/.7), and smoothness degrades with coarser cells.
+
+Same pass, both profiles:
+- DC refinement rounds keep the balanced tree and refine only where new forced
+  boxes reach (`MORPH_DC_REBUILD=1` rebuilds from the root, the older order).
+  The tree is the same; the node order differs. Armadillo rounds: 5 s to 2 s.
+- Balancing after the first pass scans only the leaves that found a too-large
+  neighbour and the new children. Same splits.
+- `untangle` evaluates the candidate flips' orientations in parallel and keeps
+  face orientations across rounds (same flips). Sheet owner probes run in parallel.
+- `meshSheets`: after `sheetRetries` leaks (1 by default), all sheets are contoured
+  with the body (each retry contours the whole body again).
+
+| Case (`morph surface`, 4 cores, 42) | bake | game |
+|---|---|---|
+| quadruped | 6.7 s, 52 756 faces | 1.7 s, 27 500 |
+| hexapod | 11 s, 87 710 | 2.1 s, 28 000 |
+| cephalopod | 21 s, 95 990 | 3.9 s, 28 066 |
+| fish | 23 s, 86 634 | 5.3 s, 27 820 |
+| arthropod | 52 s, 95 696 | 10.5 s, 28 004 |
+| bird | 55 s, 89 704, 0 issues | 10.6 s, 28 448, 0 issues |
+| armadillo | 85 s, 87 774, 0 issues | 22 s, 27 358, 10 label issues (plate joins) |
+| pitcher | 34 s, 72 644 | 25 s, 24 054 |
+| flytrap | 91 s, 68 858, 17 issues | 59 s, 22 076, 11 issues |
+
+Why plants stay slow: their sheet cuts leak on the budget-coarsened remesh (on
+the contoured mesh they do not). The fallback contours every leaf, and thin
+leaves at the contouring cell cost tens of seconds. Keeping the contoured cells
+around the cuts during the remesh stops the leaks but leaves 200 000 faces
+(pitcher). A cut before the remesh (a boundary the remesher keeps) is the next
+step.
+
 ## Plan change (owner decision, 14 Dec)
 
 Paired organs leave the parent at 45° above (wings, antennae, horns, flaps)

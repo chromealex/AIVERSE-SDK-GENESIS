@@ -33,18 +33,29 @@ public:
     Mesh run() {
         setup();
         for (int round = 0;; ++round) {
-            nodes.clear();
             mesh = Mesh{};
-            build();
+            // Later rounds keep the balanced tree and refine only where the new forced
+            // boxes reach (MORPH_DC_REBUILD=1: rebuild from the root, the older order).
+            // The tree is the same (balance is a closure, refinement monotone); the
+            // node order, and so the mesh order, differs.
+            size_t from = 0;
+            if (round == 0 || rebuild) {
+                nodes.clear();
+                build();
+            } else {
+                from = nodes.size();
+                refineForced();
+            }
             morphTime("  dc build nodes", (long)nodes.size());
             if (std::getenv("MORPH_LEAVES")) leafStats();
-            balance();
+            balance(from);
             morphTime("  dc balance nodes", (long)nodes.size());
             contour();
             morphTime("  dc contour", (long)mesh.faces.size());
             std::vector<int> bad;
             auto report = checkMesh(bad);
             morphTime("dc round faces", (long)mesh.faces.size());
+            morphTime("dc round defects", (long)report);
             if (std::getenv("MORPH_CHECK")) std::fprintf(stderr, "  dc round %d faces %zu defects %d\n", round, mesh.faces.size(), (int)report);
             if (std::getenv("MORPH_CHECK") && round == opt.rounds - 1) {
                 std::map<std::pair<int,int>, int> where;
@@ -356,23 +367,65 @@ private:
         }
     }
     // 2:1 balance: a leaf next to a surface leaf is at most twice its size.
-    void balance() {
+    bool rebuild = std::getenv("MORPH_DC_REBUILD") != nullptr;
+    // Split every leaf a forced box reaches, deciding its new subtree as build() does.
+    void refineForced() {
+        indexForced();
+        for (auto& c : nodes) c.vertex = -1;
+        std::vector<int> todo;
+        for (int n = 0; n < (int)nodes.size(); ++n)
+            if (nodes[n].child < 0 && nodes[n].surface && forcedAt(nodes[n])) todo.push_back(n);
+        while (!todo.empty()) {
+            std::vector<Node> level;
+            for (int n : todo) level.push_back(nodes[n]);
+            prefetchNodes(level);
+            std::vector<int> next;
+            for (int n : todo) {
+                Node c = nodes[n];
+                int what = decide(c, nodeProbe(c));
+                if (what == 2) {
+                    int first = (int)nodes.size();
+                    nodes[n].child = first;
+                    nodes[n].surface = false;
+                    int s = c.size/2;
+                    for (int i = 0; i < 8; ++i)
+                        nodes.push_back({c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s});
+                    for (int i = 0; i < 8; ++i) next.push_back(first + i);
+                } else {
+                    nodes[n].surface = what == 1;
+                }
+            }
+            todo.swap(next);
+        }
+    }
+    void balance(size_t from = 0) {
+        // Pass 1 scans every surface leaf; later passes only the leaves that found a
+        // too-large neighbour (it may still be too large after one split) and the new
+        // children (the only leaves whose neighbourhood got finer). Same splits as
+        // rescanning everything.
+        std::vector<int> scan;
+        for (size_t n = from; n < nodes.size(); ++n) scan.push_back((int)n);
         for (int pass = 0; pass < 12; ++pass) {
-            std::vector<std::vector<int>> found((nodes.size() + 4095)/4096);
+            const size_t chunkSize = 4096;
+            std::vector<std::vector<int>> found((scan.size() + chunkSize - 1)/chunkSize);
+            std::vector<std::vector<int>> asked(found.size());
             parallelFor(found.size(), [&](size_t chunk) {
-                int end = (int)std::min(nodes.size(), (chunk + 1)*4096);
-                for (int n = (int)chunk*4096; n < end; ++n) {
+                size_t end = std::min(scan.size(), (chunk + 1)*chunkSize);
+                for (size_t i = chunk*chunkSize; i < end; ++i) {
+                    int n = scan[i];
                     const Node& c = nodes[n];
                     if (c.child >= 0 || !c.surface) continue;
                     long s = c.size;
+                    bool any = false;
                     for (int dx = -1; dx <= 1; ++dx)
                         for (int dy = -1; dy <= 1; ++dy)
                             for (int dz = -1; dz <= 1; ++dz) {
                                 if (!dx && !dy && !dz) continue;
                                 long x2 = 2L*c.x + s + dx*(s + 1), y2 = 2L*c.y + s + dy*(s + 1), z2 = 2L*c.z + s + dz*(s + 1);
                                 int o = locate(x2, y2, z2);
-                                if (o >= 0 && nodes[o].size > 2*c.size) found[chunk].push_back(o);
+                                if (o >= 0 && nodes[o].size > 2*c.size) found[chunk].push_back(o), any = true;
                             }
+                    if (any) asked[chunk].push_back(n);
                 }
             }, 1);
             std::vector<int> grow;
@@ -390,8 +443,14 @@ private:
                 }
                 prefetchNodes(kids);
             }
+            scan.clear();
+            for (auto& a : asked) scan.insert(scan.end(), a.begin(), a.end());
             for (int o : grow)
-                if (nodes[o].child < 0) split(o);
+                if (nodes[o].child < 0) {
+                    int first = (int)nodes.size();
+                    split(o);
+                    for (int k = 0; k < 8; ++k) scan.push_back(first + k);
+                }
         }
     }
 
