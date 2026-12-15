@@ -22,6 +22,7 @@
 //      villages and follows the traders and warbands between them,
 //      GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
+//      GENESIS_WILD_POST=0/1 post-processing (PRISMA) off/on whatever the quality profile says,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
 //      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
 //      GENESIS_WILD_INSTANCING=0 turns the engine's model instancing off (A/B measurement),
@@ -69,6 +70,7 @@
 #include "Wild.h"
 #include "Quality.h"
 #include "FrameReport.h"
+#include "AndroidEnv.h"
 #include "engine/platform/DeviceVitals.h"
 #include "engine/gfx/GpuTier.h"
 #include "engine/platform/InputFlow.h"
@@ -780,7 +782,8 @@ struct App {
         const auto& f=renderer.lighting.fogColor;
         p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
         const double t1=now();
-        if (prismaOk && look.post) { renderer.render(p,&prisma); renderer.resolvePrisma(); }
+        static const int postEnv=envInt("GENESIS_WILD_POST",-1);   // 0/1: post-processing off/on whatever the look says (A/B)
+        if (prismaOk && (postEnv<0 ? look.post : postEnv!=0)) { renderer.render(p,&prisma); renderer.resolvePrisma(); }
         else renderer.render(p);
         const double t2=now();
         if (gpuStats) { d.timeGpuFrame(std::uint64_t(frames)); sampleGpu(d); }
@@ -906,7 +909,11 @@ struct App {
             if (std::filesystem::exists(bin)) {
                 bakery=std::make_unique<Bakery>(dir,bin,2,envInt("GENESIS_SCENE_BAKE_TIMEOUT",300));
                 std::printf("creature cache %s\n",dir.string().c_str());
-            } else std::fprintf(stderr,"no creature baker at %s: primitive bodies only\n",bin.c_str());
+            } else {
+                // No baker (an Android app, a copied binary): breeds already in the cache still get real bodies.
+                bakery=std::make_unique<Bakery>(dir,std::string(),0,0);
+                std::printf("creature cache %s, read only (no baker at %s)\n",dir.string().c_str(),bin.c_str());
+            }
         }
         gpuStats=envInt("GENESIS_WILD_GPU",0)!=0;
         if (gpuStats) passTimeline=d.enableGpuPassTimeline(true);
@@ -1044,6 +1051,7 @@ struct App {
 } // namespace
 
 int aiverseMain(int argc,char** argv) {
+    argc=android_env::apply(argc);   // Android: settings from a file (no shell environment there)
     static App app;
     const std::string text=argc>1 ? argv[1] :
         R"({"preset":"earth","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})";

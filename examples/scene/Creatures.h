@@ -3,6 +3,9 @@
 // own gait clips. Until a breed's GLB is ready (or when its bake fails) the scene keeps drawing the
 // primitive body of Body.h / Critters.h, so the window never waits for the mesher.
 //
+// Without a baker (empty path: Android, where an app cannot spawn one) the Bakery only reads the
+// cache: breeds baked on a desktop and copied over are ready, the rest keep primitive bodies.
+//
 // Cache: <dir>/<key>.glb and <key>.glb.json (Bake.h sidecar); <key>.failed holds the log of a bake
 // that failed on every rung, so it is not retried on every launch (delete it to retry). The key
 // includes the bake version, seed, gravity and the full vector: a changed plan bakes anew.
@@ -70,7 +73,7 @@ public:
         : dir_(std::move(dir)), baker_(std::move(baker)), timeout_(timeoutS) {
         std::error_code ec;
         std::filesystem::create_directories(dir_,ec);
-        for (int i=0;i<std::max(workers,1);++i) threads_.emplace_back([this] { work(); });
+        if (!baker_.empty()) for (int i=0;i<std::max(workers,1);++i) threads_.emplace_back([this] { work(); });
     }
     ~Bakery() {
         { std::lock_guard<std::mutex> l(m_); stop_=true; }
@@ -86,7 +89,7 @@ public:
         std::lock_guard<std::mutex> l(m_);
         if (state_.count(b.key)) return;
         if (std::filesystem::exists(glb(b.key)) && std::filesystem::exists(glb(b.key).string()+".json")) { state_[b.key]=State::ready; return; }
-        if (std::filesystem::exists(dir_/(b.key+".failed"))) { state_[b.key]=State::failed; return; }
+        if (baker_.empty() || std::filesystem::exists(dir_/(b.key+".failed"))) { state_[b.key]=State::failed; return; }
         state_[b.key]=State::queued;
         jobs_.push_back(b);
         cv_.notify_one();
@@ -111,6 +114,10 @@ public:
 private:
     // Run the baker with a wall-clock limit. Returns the exit status (-1: timeout or no process).
     int run(const std::vector<std::string>& args,const std::filesystem::path& log) {
+#if defined(__ANDROID__)
+        (void)args; (void)log;
+        return -1;   // no child processes in an app (posix_spawn needs API 28; minSdk is 26)
+#else
         std::vector<char*> argv;
         for (const auto& a:args) argv.push_back(const_cast<char*>(a.c_str()));
         argv.push_back(nullptr);
@@ -135,6 +142,7 @@ private:
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
+#endif
     }
 
     void bake(const Breed& b) {
