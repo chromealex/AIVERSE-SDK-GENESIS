@@ -32,6 +32,7 @@
 #include "Ecosystem.h"
 #include "Landscape.h"
 #include "Gait.h"
+#include "Surface.h"
 #include "engine/core/ECS.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/world/TerraWeave.h"
@@ -77,6 +78,12 @@ struct Spec {
     bool trees=false, predator=false;
     // A real planet built from its plans (`world` with "planet", not simulated): no animals unless it has them.
     bool noAnimals=false;
+    // The planet's ground, sea, life and air for a person (src/Surface.h), from the reply's
+    // `exoplanet` summary when it has one (a real planet), else the simulated living planet.
+    surface::Planet surfacePlanet;
+    surface::Look look;
+    std::string name;            // the real planet's name ("" for a plain world)
+    I cloudDeckPa=0;             // an overcast deck over the whole sky (Venus), 0: open sky
     I producersMilli=0, grazersMilli=0, predatorsMilli=0;
     Anatomy anatomy;         // grazer species template (after the designer brief)
     Anatomy predatorAnatomy;
@@ -214,6 +221,27 @@ inline Spec readWorld(const std::string& reply) {
     }
     if (s.planned) s.trees=!s.plants.empty();
     s.noAnimals=doc.find("simulated") && !doc["simulated"].boolean() && !grazer;
+    // A real planet: what the exoplanet method derived (Surface.h). Its air's CO2 colours the sky.
+    auto& sp=s.surfacePlanet;
+    if (const auto* x=doc.find("exoplanet"); x && x->isObject()) {
+        const auto& v=*x;
+        s.name=v["name"].str();
+        sp.surface=v["surface"].str("rocky"); sp.climate=v["climate"].str("temperate");
+        sp.stage=v["stage"].str("animals");
+        if (const auto* w=v.find("liquidWater")) sp.liquidWater=w->boolean(true);
+        sp.cloudDeckPa=num(v,"cloudDeckPa",0);
+        e.carbon_ppm=num(v,"carbonDioxidePpm",e.carbon_ppm);
+        e.nitrogen_permille=std::max<I>(0,1000-e.oxygen_permille-9-e.carbon_ppm/1000);
+        // A simulated planet keeps the animals it evolved, whatever stage the estimate gives.
+        if (doc["simulated"].boolean() && grazer) sp.stage="animals";
+    }
+    sp.env=e;
+    s.look=surface::look(sp);
+    s.cloudDeckPa=s.look.overcast ? sp.cloudDeckPa : 0;   // the sky's overcast glow (Sky.h)
+    // No animals on a planet whose life has none: the plans of every niche stay unused.
+    if (s.noAnimals || s.look.life<surface::Life::animals)
+        for (auto& p:s.plans) p.viable=false;
+    if (s.look.life<surface::Life::animals) { s.noAnimals=true; s.grazerLiving=false; s.predator=false; }
     return s;
 }
 

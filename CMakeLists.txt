@@ -97,6 +97,8 @@ list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
+# Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
+list(APPEND files Surface.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h)
@@ -177,6 +179,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(sky${mode} tests/Sky.cpp)
   target_link_libraries(sky${mode} PRIVATE genesis_package${mode})
   add_test(NAME sky_${mode} COMMAND sky${mode} "${CMAKE_BINARY_DIR}/sky-${mode}.txt")
+  # Any catalogue planet as a place to stand (src/Surface.h): ground, sea, life, suit, fire.
+  add_executable(surface${mode} tests/Surface.cpp)
+  target_link_libraries(surface${mode} PRIVATE genesis_package${mode})
+  add_test(NAME surface_${mode} COMMAND surface${mode} "${CMAKE_BINARY_DIR}/surface-${mode}.txt")
   # Planet history (src/History.h): evolution per biome, catastrophes, tree of life; method `history`.
   add_executable(history${mode} tests/History.cpp)
   target_link_libraries(history${mode} PRIVATE genesis_package${mode})
@@ -372,6 +378,9 @@ set_tests_properties(plantlife_parity PROPERTIES DEPENDS "plantlife_0;plantlife_
 add_test(NAME sky_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/sky-0.txt" "${CMAKE_BINARY_DIR}/sky-1.txt")
 set_tests_properties(sky_parity PROPERTIES DEPENDS "sky_0;sky_1")
+add_test(NAME surface_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/surface-0.txt" "${CMAKE_BINARY_DIR}/surface-1.txt")
+set_tests_properties(surface_parity PROPERTIES DEPENDS "surface_0;surface_1")
 add_test(NAME husbandry_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/husbandry-0.txt" "${CMAKE_BINARY_DIR}/husbandry-1.txt")
 set_tests_properties(husbandry_parity PROPERTIES DEPENDS "husbandry_0;husbandry_1")

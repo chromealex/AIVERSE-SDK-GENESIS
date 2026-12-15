@@ -15,7 +15,9 @@
 //             their product is the optical depth of the whole column (Earth 1000)
 //   aerosols  water haze from evaporation (ocean, rain, warmth: vapour doubles every 10 K) and
 //             mineral dust from dry land that thin gravity keeps aloft; dust tints the haze
-//             orange; both thin out in air too rare to carry them
+//             orange and mixes high into the column; both thin out in air too rare to carry them
+//   ground    light reaching the ground through thick air and cloud decks (Venus): no star disk,
+//             a few percent of its light as a reddened glow
 //   haze      extinction per metre near the ground (light shafts and aerial perspective)
 //   planet    radius from gravity at Earth's density
 //
@@ -49,6 +51,12 @@ struct Air {
     std::array<I,3> mieTint{1000,1000,1000};   // aerosol albedo per channel: grey water haze, orange dust
     I hazeMicroPerM=120;         // ground extinction (Rayleigh + aerosols), 1e-6 per metre
     I planetRadiusKm=6360;
+    // Thick air and cloud decks (Venus): light reaching the ground at a high star, permille of the
+    // light at the top, per channel. direct: the star's disk (Rayleigh e^-tau, a deck hides it);
+    // ground: direct plus diffuse after many scatterings (conservative two-stream,
+    // T = 1 / (1 + 3/4 tau (1-g)), Rayleigh g = 0, a sulfuric-acid deck tau ~30, g ~0.75).
+    I deckPermille=0;            // 1000: a deck over the whole sky
+    std::array<I,3> direct{955,897,767}, ground{966,925,834};
 };
 
 namespace detail {
@@ -96,7 +104,8 @@ inline std::array<I,3> starColor(I kelvin) {
     return {1000,1000,1000};
 }
 
-inline Air air(const Environment& e) {
+// deckPa: pressure level of a planet-wide cloud deck (exoplanet `cloudDeckPa`), 0 for none.
+inline Air air(const Environment& e,I deckPa=0) {
     using namespace detail;
     Air a;
     a.starK=starKelvin(e.red_permille);
@@ -121,18 +130,36 @@ inline Air air(const Environment& e) {
     const I dry=clampP((600-std::min<I>(e.rain_mm,600))*1000/600);
     const I land=clampP(1000-e.ocean_permille);
     a.dustPermille=clampP(mul(mul(dry,land),std::clamp<I>(divp(1000,isqrt(gravity*1000)),300,2500)));
-    // Aerosols need air to carry them: thin as sqrt(density) below Earth, not below 30 %.
+    // Water haze needs air to carry it: thin as sqrt(density) below Earth, not below 30 %. Fine dust
+    // does not: Mars keeps an optical depth of ~0.5 aloft in 6 mbar (Lemmon et al. 2015).
     const I carry=std::clamp<I>(isqrt(std::min<I>(a.densityPermille,1000)*1000),300,1000);
     const I water=400+mul(600,std::min<I>(a.vapourPermille,4000));
     const I dust=mul(1500,a.dustPermille);
-    a.miePermille=mul(water+dust,carry);
+    a.miePermille=mul(water,carry)+dust;
     // Dust absorbs blue: the haze turns orange with the dust share.
     const I share=divp(dust,std::max<I>(water+dust,1));
     a.mieTint={1000,1000-mul(300,share),1000-mul(560,share)};
+    // Water haze stays in the lowest air; wind-lifted dust mixes through most of the gas column
+    // (Mars: dust scale height ~11 km, close to the gas's; optical depth ~0.5 on a clear day).
+    a.mieHeightM=std::clamp<I>(a.rayleighHeightM*(150+mul(700,share))/1000,100,30000);
     // Ground extinction: Rayleigh ~13 per Mm at 550 nm on Earth plus aerosols; scaled up for a
     // game's visible depth (Earth 120 per Mm: visibility ~25 km, shafts visible near the trees).
     a.hazeMicroPerM=std::clamp<I>(mul(30,a.rayleighPermille)+mul(90,a.miePermille),2,2000);
     a.planetRadiusKm=std::clamp<I>(mul(6360,gravity),1500,30000);
+    // Rayleigh optical depth of the column at the R, G, B of the sky model (Earth 46, 108, 265
+    // thousandths: betaR x 8 km), then what reaches the ground.
+    static constexpr std::array<I,3> earthTau{46,108,265};
+    a.deckPermille=deckPa>=10000 ? 1000 : 0;
+    for (int c=0;c<3;++c) {
+        const I tau=earthTau[std::size_t(c)]*a.columnPermille/1000;   // thousandths
+        // e^-tau by halving: e^-x = 2^(-x / ln 2), x in thousandths -> tenths of a halving.
+        const I direct=tau>20000 ? 0 : pow2Tenths(-(tau*10/693));
+        a.direct[std::size_t(c)]=a.deckPermille>0 ? 0 : std::min<I>(direct,1000);
+        // Diffuse plus direct (two-stream, conservative); the deck in series: tau 30, 1-g = 0.25.
+        I ground=1000*1000/(1000+tau*3/4);
+        if (a.deckPermille>0) ground=ground*1000/(1000+30*1000*3/4/4);
+        a.ground[std::size_t(c)]=std::clamp<I>(ground,0,1000);
+    }
     return a;
 }
 
@@ -147,6 +174,7 @@ inline std::string json(const Air& a) {
         ",\"columnPermille\":"+std::to_string(a.columnPermille)+",\"vapourPermille\":"+std::to_string(a.vapourPermille)+
         ",\"dustPermille\":"+std::to_string(a.dustPermille)+",\"miePermille\":"+std::to_string(a.miePermille)+
         ",\"mieTint\":"+rgb(a.mieTint)+",\"hazeMicroPerM\":"+std::to_string(a.hazeMicroPerM)+
-        ",\"planetRadiusKm\":"+std::to_string(a.planetRadiusKm)+"}";
+        ",\"planetRadiusKm\":"+std::to_string(a.planetRadiusKm)+",\"deckPermille\":"+std::to_string(a.deckPermille)+
+        ",\"direct\":"+rgb(a.direct)+",\"ground\":"+rgb(a.ground)+"}";
 }
 } // namespace aiverse::genesis::sky

@@ -48,8 +48,13 @@
 //      GENESIS_WILD_NET=host[:PORT[:PLAYERS]] | join:PORT[@ADDR] several players in one world over TCP
 //      (WildNet.h; the host relays, clients take its world request and settings and join from its
 //      snapshot, also after dropping out), GENESIS_WILD_NET_ROLLBACK=1 (host) rollback instead of lockstep,
-//      GENESIS_WILD_SCRIPT=meet walks the player to the host (the host to player 2).
+//      GENESIS_WILD_SCRIPT=meet walks the player to the host (the host to player 2),
+//      GENESIS_WILD_SCRIPT=planet a low camera past the player to the horizon (planet captures).
+//      Any planet: GENESIS_SCENE_PLANET=<catalogue id> or GENESIS_SCENE_EXOPLANET=<exoplanet request json
+//      or file> (PlanetRequest.h), or a request {"planet":"mars"}; the ground, sea, sky, life and the
+//      player's suit follow the planet (src/Surface.h).
 #include "Atmosphere.h"
+#include "PlanetRequest.h"
 #include "RealmDraw.h"
 #include "RealmSetup.h"
 #include "Quest.h"
@@ -128,7 +133,7 @@ struct App {
     crowd::Painter painter;
     std::unique_ptr<Bakery> bakery;
     crowd::Land land;
-    render::Mesh sea, avatar;
+    render::Mesh sea, avatar, helmet;   // helmet: a suit's glass dome where the air is not breathable
     PlayerFigure figure;   // the lofted humanoid (Player.h); the capsule `avatar` stands in when it fails
     std::array<PlayerFigure,WildNet::kMaxPlayers> others;   // the other players of a network session
     WildNet net;
@@ -250,6 +255,10 @@ struct App {
         for (const auto& b:all) if (b.niche==bodyplan::Niche::grazer) lines.push_back(b.genes);
         if (bakery) { bakery->clear(); for (const auto& b:all) bakery->want(b); }
         auto species=wildSpecies(spec,lines,densityPermille);
+        // The planet as one stands on it (src/Surface.h).
+        std::printf("planet %s: ground %s, sea %s, life %s, %s%s\n",spec.name.empty() ? spec.preset.c_str() : spec.name.c_str(),
+            surface::name(spec.look.ground),surface::name(spec.look.sea),surface::name(spec.look.life),
+            spec.look.breathable ? "breathable air" : "suit needed: ",spec.look.suit.c_str());
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
         living::Config cfg=wildConfig(spec,quality::config(netSim ? quality::profile(*netSim).sim : prof.sim));
@@ -325,7 +334,7 @@ struct App {
         }
         // The planet's air (src/Sky.h): star colour through the air, sky / ground ambient and fog
         // matched to PRISMA's physical sky of the same planet (Atmosphere.h).
-        sky=genesis::sky::air(spec.environment);
+        sky=genesis::sky::air(spec.environment,spec.cloudDeckPa);
         atmosphere::light(l,sky,l.sunDir,envInt("GENESIS_WILD_SKY",1)!=0);
         l.sunIntensity=1.05f*std::clamp(float(spec.lightPermille)/1000.f,.55f,1.35f);
         if (prismaOk) prisma.setPhysicalSky(physicalSky());
@@ -334,10 +343,12 @@ struct App {
     // PRISMA's sky for the planet; GENESIS_WILD_SKY=0 keeps the plain fog-coloured background.
     render::PhysicalSkySettings physicalSky() const {
         // Land beyond the drawn tiles: the ground layer's leaves over bare soil, as the sky sees it.
-        float3 ground{.16f,.13f,.09f};
+        // The planet's bare land (Surface.h, display colour -> linear, Earth soil ~0.16 0.13 0.09).
+        const auto& sl=spec.look.soil;
+        float3 ground{std::pow(float(sl[0])*1e-3f,2.2f)*.7f,std::pow(float(sl[1])*1e-3f,2.2f)*.7f,std::pow(float(sl[2])*1e-3f,2.2f)*.7f};
         if (const auto* g=spec.plant("ground")) ground=ground*.45f+float3{g->leafColor[0],g->leafColor[1],g->leafColor[2]}*.55f;
         auto s=atmosphere::settings(sky,spec.environment,45,ground);
-        s.enabled=envInt("GENESIS_WILD_SKY",1)!=0;
+        s.enabled=s.enabled && envInt("GENESIS_WILD_SKY",1)!=0;   // off under an overcast glow (Atmosphere.h)
         return s;
     }
 
@@ -453,6 +464,9 @@ struct App {
             }
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",4)); cam.pitch=.25f; cam.yaw+=.15f*dt;
             return;
+        }
+        if (script=="planet") {   // a low view past the player to the horizon and the sky of the planet
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",8)); cam.pitch=.07f; cam.yaw+=.04f*dt;
         }
         if (script=="culture" && realm && cultureTarget(cam.target)) {}
         else if (script=="village" && realm && !realm->people().villages().empty()) {   // look at the village, not the player
@@ -671,7 +685,13 @@ struct App {
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
         if (figure.ready()) {
             figure.step(float(dt),wild->riding(me()) ? 0.f : playerSpeed,crouch);
-            figure.draw(renderer,player.x,player.y,player.z,facing,spectator ? float4{.75f,.75f,.85f,.5f} : float4{1,1,1,1});
+            // A suit where a person cannot breathe or bear the planet (Surface.h): pale cloth, a glass helmet.
+            const bool suit=!spec.look.breathable && !spectator;
+            figure.draw(renderer,player.x,player.y,player.z,facing,spectator ? float4{.75f,.75f,.85f,.5f} : suit ? float4{1.35f,1.35f,1.4f,1} : float4{1,1,1,1});
+            if (suit) {
+                const float3 hd=figure.head();
+                renderer.drawMesh(helmet,mat4::translate({hd.x,hd.y+.07f,hd.z}),{.75f,.85f,.95f,.35f},render::kDrawTransparent|render::kDrawNoCastShadow);
+            }
         } else {
             const float k=crouch ? .65f : 1.f;
             renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
@@ -696,7 +716,11 @@ struct App {
             }
         }
         // The flood raises the water over the lowlands (Realm.h, Weather.h).
-        renderer.drawMesh(sea,mat4::translate({0,wild->flood(),0}),{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
+        if (spec.look.sea==surface::Sea::water) {   // frozen seas are ice ground, dry planets have none (Surface.h)
+            const auto& w=spec.look.water;
+            renderer.drawMesh(sea,mat4::translate({0,wild->flood(),0}),{float(w[0])*1e-3f,float(w[1])*1e-3f,float(w[2])*1e-3f,.72f},
+                render::kDrawTransparent|render::kDrawNoCastShadow);
+        }
         gfx::PassDesc p;
         const auto& f=renderer.lighting.fogColor;
         p.clearColor[0]=f.x; p.clearColor[1]=f.y; p.clearColor[2]=f.z;
@@ -838,6 +862,9 @@ struct App {
         a.color(render::rgba(230,230,230)).cylinder({0,0,0},.22f,1.25f,12,true,.2f).sphere({0,1.5f,0},.16f,8,12);
         a.box({.18f,1.32f,0},{.18f,.06f,.06f});   // a nose: which way the player faces
         avatar=a.upload(d);
+        render::MeshBuilder h;
+        h.color(render::rgba(255,255,255)).sphere({0,0,0},.2f,12,16);
+        helmet=h.upload(d);
         {
             const char* cache=std::getenv("GENESIS_SCENE_CACHE");
             const char* home=std::getenv("HOME");
@@ -894,7 +921,7 @@ struct App {
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { realmView.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); }
+        if (dev) { realmView.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); releaseMesh(*dev,helmet); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }
@@ -910,6 +937,8 @@ int aiverseMain(int argc,char** argv) {
         std::fprintf(stderr,"usage: genesis_wild [request-json]   (%s)\n",error.c_str());
         return 2;
     }
+    // Any planet of the catalogue or of an exoplanet request (PlanetRequest.h).
+    if (!planetFromEnv(app.request)) return 2;
     platform::AppConfig config;
     config.title="GENESIS — wild";
     config.width=1280; config.height=720;

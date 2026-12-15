@@ -117,7 +117,7 @@ public:
     // `mind` the planet's people (Sapience.h think, or settlement::awaken).
     Realm(living::World& world,const weather::Climate& climate,const sapience::Mind& mind,const bodyplan::Environment& env,
           Config cfg,std::uint64_t seed)
-        : w_(world), cfg_(cfg), seed_(seed) {
+        : w_(world), cfg_(cfg), seed_(seed), oxygen_(env.oxygen_permille) {
         const auto& wc=world.config();
         const I yearMs=std::max<I>(I(wc.yearS*1000.f+.5f),1000);
         cfg_.sky.yearMs=yearMs;
@@ -315,6 +315,7 @@ private:
         const I fair=weather::wet(n.sky) ? 0 : n.sky==weather::Sky::clear ? 300 : n.sky==weather::Sky::fog ? 0 : 150;
         a.dryness=std::clamp<I>(n.dryness+fair*std::clamp<I>(n.temperatureMilliC,0,30000)/20000,0,1000);
         a.rainPermille=n.rainPermille; a.windMmS=n.windMmS; a.windTenths=n.windTenths;
+        a.oxygenPermille=oxygen_;
         if (!cfg_.weather) a.dryness=600;
         return a;
     }
@@ -579,6 +580,7 @@ private:
     living::World& w_;
     Config cfg_{};
     std::uint64_t seed_=0;
+    I oxygen_=210;   // the air's O2, dry permille: fires need it (Wildfire.h)
     weather::Weather sky_;
     wildfire::Fire fire_;
     settlement::Settlements folk_;
