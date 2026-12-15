@@ -71,7 +71,8 @@ void wind() {
     auto dense=earth.env; dense.pressure_Pa=500000;
     const auto at=pl::air(thin), ad=pl::air(dense);
     CHECK(at.loadPermille<a.loadPermille/2);
-    CHECK(ad.loadPermille>a.loadPermille*2);
+    // Dense air blows slower ((flux/density)^1/3), so the load grows as density^1/3.
+    CHECK(ad.loadPermille>a.loadPermille*3/2);
     const auto& tp=layer(flora,pp::Layer::canopy);
     CHECK(pl::sway(tp,at).swingMrad<tree.swingMrad && pl::sway(tp,ad).swingMrad>tree.swingMrad);
     // Their own plans too: the dense planet's grass still bends more; its canopy is a stiff
@@ -225,7 +226,8 @@ void terra() {
     // Thin air: the same tree leans less; a stiff cactus flexes little in its branches.
     auto thin=earth.env; thin.pressure_Pa=10000;
     const auto at=pl::air(thin);
-    CHECK(I(pt::forestWind(at,tree,30).maxLeanMilliDegrees)*at.speedMms<I(w.maxLeanMilliDegrees)*a.speedMms);   // capped Earth vs thin
+    // Thin air blows faster but loads less (density^1/3): the steady lean is smaller.
+    CHECK(pl::sway(tree,at).leanMrad<pl::sway(tree,a).leanMrad);
     auto dense=earth.env; dense.pressure_Pa=500000;
     const auto& top=layer(pp::flora(dense),pp::Layer::canopy);
     if (top.stem==pp::Stem::succulent) CHECK(pt::forestWind(pl::air(dense),top,30).branchFlexPermille<=100);

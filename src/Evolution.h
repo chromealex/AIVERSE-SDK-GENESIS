@@ -134,7 +134,7 @@ inline int distance(const Option& a,const Option& b) {
     return 2*(a.thermo!=b.thermo)+(a.cover!=b.cover)+std::abs(a.legPairs-b.legPairs)+
            std::abs(a.wingPairs-b.wingPairs)+8*(a.skeleton!=b.skeleton)+4*(a.form!=b.form);
 }
-enum class Kept { none, cover, legs, wings, thermo, skeleton };
+enum class Kept { none, cover, legs, wings, thermo, skeleton, form };
 // The nearest allowed body of the niche that keeps the skeleton and the
 // trait that just mutated; ties go to the cheaper body (table order).
 inline const Option* repair(const std::vector<Option>& table,const Option& m,Kept kept) {
@@ -146,6 +146,7 @@ inline const Option* repair(const std::vector<Option>& table,const Option& m,Kep
         if (kept==Kept::legs && o.legPairs!=m.legPairs) continue;
         if (kept==Kept::wings && o.wingPairs!=m.wingPairs) continue;
         if (kept==Kept::thermo && o.thermo!=m.thermo) continue;
+        if (kept==Kept::form && o.form!=m.form) continue;
         const int d=distance(o,m);
         if (d<bestD) { bestD=d; best=&o; }
     }
@@ -294,7 +295,7 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
             } else {
                 // One heritable trait. The skeleton is open only in the early radiation.
                 const I skeletonWeight=epoch<radiation ? 2*I(radiation-epoch)*64/radiation : 0;
-                I pick=rng.below(9*64+skeletonWeight);
+                I pick=rng.below(9*64+16+skeletonWeight);
                 if (pick<3*64) {
                     m.cover=Cover(rng.below(7));
                     kept=Kept::cover;
@@ -307,6 +308,11 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
                 } else if (pick<9*64) {
                     m.thermo=m.thermo==Thermo::endotherm ? Thermo::ectotherm : Thermo::endotherm;
                     kept=Kept::thermo;
+                } else if (pick<9*64+16) {
+                    // A walker takes to digging or to paddling, or a digger or paddler walks again.
+                    m.form=m.form!=bodyplan::Form::legged ? bodyplan::Form::legged
+                          : rng.below(2) ? bodyplan::Form::burrowing : bodyplan::Form::flippered;
+                    kept=Kept::form;
                 } else {
                     // A soft-skinned sea line may lose its bones for a water-held body instead.
                     const bool soft=parent.niche==Niche::swimmer && m.skeleton==Skeleton::endo && m.cover==Cover::skin;

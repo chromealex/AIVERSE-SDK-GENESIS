@@ -32,7 +32,7 @@ Three stars at par, two up to twice par, one after that.
 | Serpent | a limbless predator |
 | Gliders | flyers on skin membranes |
 | Giant birds | flyers at least half a metre long |
-| Dark sea | no grazers on land, swimmers with arms |
+| Dark sea | cold-blooded grazers, swimmers with arms |
 
 ## How it uses the SDK
 

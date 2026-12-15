@@ -123,7 +123,7 @@ inline I warmth(I milliC) { return plantplan::exp2Twelfths(clampI(milliC,-20000,
 inline std::vector<Pollination> pollination(const biome::Atlas& at,const biome::Biome& b) {
     using namespace detail;
     std::vector<Pollination> out;
-    const auto env=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean);
+    const auto env=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean,(b.warmMilliC-b.coldMilliC)/2);
     const auto bf=bodyplan::factors(env);
     const auto pf=plantplan::factors(env);
     // How far wind carries a grain: wind speed times the time it stays aloft
@@ -262,7 +262,7 @@ inline std::vector<Mutualism> mutualisms(const biome::Atlas& at,const biome::Bio
     using namespace detail;
     std::vector<Mutualism> out;
     const bool sea=biome::marine(b.kind);
-    const auto env=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean);
+    const auto env=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean,(b.warmMilliC-b.coldMilliC)/2);
     const auto pf=plantplan::factors(env);
     auto add=[&](const char* kind,std::string a,std::string c,I s,const char* why){
         Mutualism m;

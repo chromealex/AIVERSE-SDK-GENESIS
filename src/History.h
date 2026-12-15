@@ -153,7 +153,7 @@ using evolution::detail::Kept;
 inline int code(const Option& o) {
     return ((((int(o.form)*3+int(o.skeleton))*2+int(o.thermo))*7+int(o.cover))*5+o.legPairs)*3+o.wingPairs;
 }
-inline constexpr int codes=5*3*2*7*5*3;
+inline constexpr int codes=bodyplan::formCount*3*2*7*5*3;
 
 // One biome niche's prices at a climate.
 struct Table {
@@ -193,7 +193,7 @@ inline Climate climate(const biome::Planet& p,const biome::Biome& b,const Shift&
     const bool sea=biome::marine(b.kind);
     const I rain=sea ? b.rainYearMm : b.rainYearMm*d.rain/1000;
     Climate c;
-    c.env=biome::detail::local(p,b.meanMilliC+d.milliC,rain,std::max<I>(b.fluxMean*d.light/1000,1));
+    c.env=biome::detail::local(p,b.meanMilliC+d.milliC,rain,std::max<I>(b.fluxMean*d.light/1000,1),(b.warmMilliC-b.coldMilliC)/2);
     c.npp=sea ? biome::detail::seaNpp(b.kind,b.meanMilliC+d.milliC,b.fluxMean*d.light/1000)
               : biome::detail::landNpp(c.env,plantplan::flora(c.env));
     return c;
@@ -446,11 +446,17 @@ inline History run(const biome::Planet& p,const biome::Atlas& at,const Settings&
             } else {
                 I skeletonWeight=epoch<radiation ? 2*I(radiation-epoch)*64/radiation : 0;
                 if (recovering) skeletonWeight=std::max<I>(skeletonWeight,I(recoveryFrom+recoveryLen-epoch)*64/recoveryLen);
-                const I pick=rng.below(9*64+skeletonWeight);
+                const I pick=rng.below(9*64+16+skeletonWeight);
                 if (pick<3*64) { m.cover=Cover(rng.below(7)); kept=Kept::cover; }
                 else if (pick<6*64) { m.legPairs+=rng.below(2) ? 1 : -1; kept=Kept::legs; }
                 else if (pick<8*64) { m.wingPairs=m.wingPairs ? 0 : (m.skeleton==Skeleton::endo ? 1 : 2); kept=Kept::wings; }
                 else if (pick<9*64) { m.thermo=m.thermo==Thermo::endotherm ? Thermo::ectotherm : Thermo::endotherm; kept=Kept::thermo; }
+                else if (pick<9*64+16) {
+                    // A walker takes to digging or to paddling, or a digger or paddler walks again.
+                    m.form=m.form!=bodyplan::Form::legged ? bodyplan::Form::legged
+                          : rng.below(2) ? bodyplan::Form::burrowing : bodyplan::Form::flippered;
+                    kept=Kept::form;
+                }
                 else {
                     const bool soft=parent.niche==Niche::swimmer && m.skeleton==Skeleton::endo && m.cover==Cover::skin;
                     m.skeleton=soft ? Skeleton::hydro : m.skeleton==Skeleton::endo ? Skeleton::exo : Skeleton::endo;
@@ -565,7 +571,7 @@ inline std::vector<int> ancestry(const History& h,int id) {
 
 // The climate a biome's species grew at (the planet's, without the events).
 inline Environment environment(const biome::Planet& p,const biome::Biome& b) {
-    return biome::detail::local(p,b.meanMilliC,b.rainYearMm,b.fluxMean);
+    return biome::detail::local(p,b.meanMilliC,b.rainYearMm,b.fluxMean,(b.warmMilliC-b.coldMilliC)/2);
 }
 
 // The plan the dominant line of a biome niche grows there, or nullptr-like

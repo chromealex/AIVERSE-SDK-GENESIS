@@ -29,10 +29,10 @@ int main() {
             {{"gravityMilliG",2500}},
             {{"temperatureC",30}},
             {{"gravityMilliG",2500},{"radiationPermille",3000}},
-            {{"gravityMilliG",3000},{"temperatureC",40}},
+            {{"gravityMilliG",3000},{"temperatureC",30}},
             {{"gravityMilliG",2500}},
             {{"pressurePa",300000}},
-            {{"lightPermille",300}},
+            {{"lightPermille",200}},
         };
         tf::Game game;
         CHECK(game.levelCount()==int(solutions.size()));

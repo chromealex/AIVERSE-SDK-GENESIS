@@ -97,7 +97,7 @@ inline bodyplan::Plan readPlan(const plugins::json::Value& v) {
     p.thermo=v["thermo"].str()=="ectotherm" ? Thermo::ectotherm : Thermo::endotherm;
     for (auto c:{Cover::fur,Cover::feathers,Cover::scales,Cover::skin,Cover::chitin,Cover::shell,Cover::plates})
         if (v["cover"].str()==name(c)) p.cover=c;
-    for (auto f:{Form::legged,Form::limbless,Form::radial,Form::tentacled,Form::gliding})
+    for (auto f:{Form::legged,Form::limbless,Form::radial,Form::tentacled,Form::gliding,Form::burrowing,Form::flippered})
         if (v["form"].str()==name(f)) p.form=f;
     p.arms=int(num(v,"arms",0)); p.armMm=num(v,"armMm",0); p.plates=int(num(v,"plates",0));
     p.legPairs=int(num(v,"legPairs",2)); p.wingPairs=int(num(v,"wingPairs",0)); p.finPairs=int(num(v,"finPairs",0));
