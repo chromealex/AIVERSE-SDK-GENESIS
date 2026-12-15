@@ -8,6 +8,7 @@
 #include "Exoplanet.h"
 #include "ExoplanetBiosphere.h"
 #include "ExoplanetCatalog.h"
+#include "ExoplanetMinds.h"
 #include "ExoplanetSources.h"
 #include "ExoplanetUncertainty.h"
 #include "PlantPlan.h"
@@ -63,6 +64,7 @@ struct Options {
     int uncertainty=0;                  // samples of the catalogue errors (0: off)
     bool biosphere=false, biosphereCurves=false;   // probabilistic timelines (ExoplanetBiosphere.h)
     long long biosphereDraw=-1;         // seed of one sampled history (-1: none)
+    bool minds=false;                   // thinking species: odds, habitat, technology ceiling (ExoplanetMinds.h)
 };
 
 // Request keys: a catalogue id under "planet", then any measured value.
@@ -171,6 +173,9 @@ inline Input parse(const std::string& args,Options& o) {
                     } else throw std::invalid_argument("Expected biosphere {curves: bool, draw: seed}");
                 }
             } else throw std::invalid_argument("Expected biosphere true, false or {curves, draw}");
+        } else if (key=="minds") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected minds true or false");
+            o.minds=v.b;
         } else if (key=="errors") {
             // One-sigma errors of the request's values: {"massEarth": 0.1} or {"massEarth": [minus, plus]};
             // null drops a catalogue error (the value is then held fixed).
@@ -623,6 +628,7 @@ inline std::string reply(const std::string& args) {
         main.set("uncertainty",uncertaintyValue(u));
     }
     if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
+    if (o.minds) main.set("minds",minds::json(minds::assess(in)));
     for (const auto& [k,v] : main.obj) out.set(k,v);
     if (o.levers) out.set("levers",levers(in,p));
     // Plants but not yet animals: the same planet when its air has the oxygen
