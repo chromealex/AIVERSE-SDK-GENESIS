@@ -61,6 +61,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
 | `biosphere` | `true` or `{"curves": bool, "draw": seed}` | when life would reach each stage, as probabilities under two readings of Earth's record (`src/ExoplanetBiosphere.h`, paper B); 2-7 s |
+| `minds` | `true` / `false` | thinking species: odds under both readings (default `hard`), land or sea, and the technology ceiling with the gate that stops it (`src/ExoplanetMinds.h`); 2-7 s |
 | `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
 | `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
@@ -107,6 +108,26 @@ A request needs a star temperature (or luminosity and radius), an orbit
   that moves the planet to another climate or stage of life, both up and down,
   and whether keeping an Earth-like air would. `baseline` is the planet from
   physics alone (measured surface values set aside).
+* `minds` (with `"minds": true`): a thinking species from the planet's data.
+  `hard` and `gated` give the intelligence step of the biosphere chain (below):
+  `byAge`, `ever` (before the window closes), `vsEarth` (ever against Earth's
+  own, the part that does not depend on the prior) and when (`medianGyr`,
+  16-84 %). `reading` is `hard`, the default (Carter 1983; Snyder-Beattie et
+  al. 2021); `gated` (Mills et al. 2025) stands beside it. `habitat`: `land`
+  (dry ground under an ozone shield), `sea` (a global ocean or no ozone),
+  `under-ice` or `none`, with `habitatWhy`. The planet is re-derived at the
+  age the minds would come (`atGyr`, the default reading's median) and the
+  `ladder` is climbed there: tools; fire (land, O2 >= 16 % of the air, sure
+  from 18 %, Balbi & Frank 2024); metal (O2 >= 18 %, rock); industry (land
+  plants >= 0.3 Gyr before the minds, game-level); astronomy (air <= 10 bar,
+  no haze or cloud deck); spaceflight (escape velocity <= 27 km/s, about 10
+  Earth masses, Hippke 2019; `rocket.fuelVsEarth` = chemical fuel per
+  kilogram in orbit against Earth's). Each rung has `because`, `basis`
+  (physics, evidence, hypothesis, game) and `sources`; `ceiling` is the last
+  rung reached and `stoppedBy` the reason the next one fails. Sea minds stop
+  at tools: no fire or metal under water. `body` (game-level): size against an
+  Earth mind (~1/g), support legs (4 above 1.5 g), the light the eyes take
+  (0.8-1.4 of the star's Wien peak), the leading sense and days.
 * `biosphere` (with `"biosphere": true`): when life would reach each stage,
   as probabilities instead of Earth's dates (the `stage` above keeps Earth's
   0.7 and 1.5 Gyr). The planet is run at 112 ages to get its clocks: years of

@@ -210,6 +210,13 @@ function renderTree(){
     let row;
     if(n.kind==='species'){const s=sp(n.species);const im=s&&img(s);
       row=`<div class="row" data-s="${esc(n.species)}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<span class="dot"></span>'}<span>${esc(label(n))}</span>${inno(n)}</div>`;}
+    else if(n.kind==='minds'){const m=n.minds||{};const h=m.hard||{};const g=m.gated||{};
+      const CEIL={none:'нет',tools:'орудия',fire:'огонь',metal:'металл',industry:'промышленность',astronomy:'астрономия',spaceflight:'космос'};
+      const HAB={land:'суша',sea:'море','under-ice':'подо льдом',none:'—'};
+      const pct=x=>x==null?'—':(x<0.001?'<0.1':fmt(100*x,1))+' %';
+      row=`<div class="row clade" title="${esc((n.because||[]).join(' '))}"><b>${m.ceiling==='none'?'Разумных нет':'Разумные: '+esc(HAB[m.habitat]||m.habitat)}</b>`+
+        (m.ceiling!=='none'?`<span class="tag">потолок: ${esc(CEIL[m.ceiling]||m.ceiling)}</span><span class="tag">шанс (трудные шаги) ${pct(h.ever)}, ×${fmt(h.vsEarth,2)} Земли</span><span class="tag">gated ${pct(g.ever)}</span>${h.medianGyr!=null?`<span class="tag">~${fmt(h.medianGyr,1)} млрд лет</span>`:''}`:'')+
+        (m.stoppedBy?`<span class="tag">${esc(m.stoppedBy)}</span>`:'')+`</div>`;}
     else if(n.kind==='extinct'){row=`<div class="row extinct" title="Вымерла: ${esc(n.cause)}">✝ <span>${esc(label(n))}</span><span class="tag">${n.cause==='catastrophe'?'катастрофа':n.cause==='habitat lost'?'потеря среды':'вытеснена'}, эпоха ${n.died}</span>${inno(n)}</div>`;}
     else row=`<div class="row clade">${ch.length?`<button class="tw" aria-expanded="true" aria-label="Свернуть">▾</button>`:''}<b>${esc(label(n))}</b>${n.born!=null&&n.kind==='clade'&&n.line!=null?`<span class="tag">эпоха ${n.born}</span>`:''}${inno(n)}</div>`;
     return `<li>${row}${ch.length?`<ul>${ch.map(c=>node(c,depth+1)).join('')}</ul>`:''}</li>`;
