@@ -7,8 +7,14 @@
 #include "Catalog.h"
 #include "Describe.h"
 #include "FormMesh.h"
+#include "Jobs.h"
+#include "ExoplanetCatalog.h"
+#include "ExoplanetReply.h"
 #include "Populate.h"
+#include <cmath>
 #include <cstdio>
+#include <functional>
+#include <regex>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -105,6 +111,12 @@ Value enumeration(Value values, std::string description) {
     return v;
 }
 
+Value catalogueIds() {
+    auto ids = Value::array();
+    for (const auto& e : genesis::exoplanet::entries) ids.push(Value::string(e.id));
+    return ids;
+}
+
 Value worldSchema(bool population = false) {
     auto properties = Value::object();
     properties.set("preset", enumeration(column(kPresets), "Base planet; individual planet keys override it. Default earth."));
@@ -116,6 +128,12 @@ Value worldSchema(bool population = false) {
         "Optional time budget in ms for simulation plus baking (estimate). Drops extra species first, then caps generations; see design.budget."));
     for (const auto& k : kPlanet)
         properties.set(k.name, integer(k.min, k.max, std::string(k.about) + " (" + k.unit + ")"));
+    properties.set("planet", enumeration(catalogueIds(),
+        "A real planet from the exoplanet catalogue: its derived surface conditions stand for the planet keys (keys given win)"));
+    auto exo = Value::object();
+    exo.set("type", Value::string("object"))
+       .set("description", Value::string("An exoplanet request (genesis_exoplanet keys): its derived conditions stand for the planet keys"));
+    properties.set("exoplanet", std::move(exo));
     auto creature = Value::object();
     auto fields = Value::object();
     auto roles = Value::array();
@@ -323,6 +341,63 @@ std::string opList() {
                 "genesis_world_options, then save with genesis_catalog so the designer can open it."))
             .set("schema", std::move(descSchema));
     list.push(std::move(describe));
+    auto exoplanet = Value::object();
+    auto exoProps = Value::object();
+    exoProps.set("planet", enumeration(catalogueIds(), "Start from a catalogue planet; other keys override its values, null forgets one"));
+    for (const char* k : {"starTemperatureK", "starLuminositySun", "starRadiusSun", "starMassSun", "ageGyr", "atAgeGyr", "semiMajorAU",
+                          "periodDays", "eccentricity", "massEarth", "minimumMassEarth", "radiusEarth", "rotationHours", "tiltDeg",
+                          "pressurePa", "carbonDioxidePpm", "oxygenPpm", "temperatureC", "bondAlbedo", "surfaceAlbedo", "oceanPermille",
+                          "magneticPermille", "waterOceans", "volatilesPermille", "photosynthesisEdgeNm", "waterVapourPpm", "acidClouds"}) {
+        auto n = Value::object();
+        auto types = Value::array();
+        types.push(Value::string("number")).push(Value::string("null"));
+        n.set("type", std::move(types));
+        exoProps.set(k, std::move(n));
+    }
+    exoProps.set("atmosphere", enumeration(strings({"derived", "retained"}), "retained: assume an Earth-like air and ocean were kept (a what-if)"));
+    for (const char* k : {"locked", "levers", "evolve", "biomes", "future", "summary", "background", "catalogue"}) {
+        auto b = Value::object();
+        b.set("type", Value::string("boolean"));
+        exoProps.set(k, std::move(b));
+    }
+    auto timeline = Value::object();
+    timeline.set("description", Value::string("true or a list of up to 24 ages in Gyr: the planet at each age"));
+    exoProps.set("timeline", std::move(timeline));
+    auto spread = Value::object();
+    spread.set("description", Value::string("true or 16..4096 samples: spread of every number from the catalogue errors (when this GENESIS has it)"));
+    exoProps.set("uncertainty", std::move(spread));
+    exoProps.set("wait", integer(0, 120000, "background: block up to this many ms; default 0"));
+    auto saveAs = Value::object();
+    saveAs.set("type", Value::string("string")).set("pattern", Value::string("^[a-z0-9][a-z0-9-]{0,47}$"))
+          .set("description", Value::string("Write the request to genesis/exoplanet/<saveAs>.json in the project instead of running it (for the live scene: GENESIS_SCENE_EXOPLANET=<file>)"));
+    exoProps.set("saveAs", std::move(saveAs));
+    auto exoSchema = Value::object();
+    exoSchema.set("type", Value::string("object")).set("properties", std::move(exoProps));
+    exoplanet.set("name", Value::string("genesis_exoplanet"))
+             .set("description", Value::string(
+                 "GENESIS: a real or imagined planet from astronomy (star, orbit, mass, radius, age) -> air, climate, verdict "
+                 "(surface, climate, liquidWater, stage none/subsurface/microbial/plants/animals), why (each conclusion with its "
+                 "numbers and papers), biochemistry and habitats, life (microbes, plant and animal plans) and request (world keys). "
+                 "{catalogue:true} lists the measured planets. Options: levers (what would change the verdict, ~1-6 s), timeline "
+                 "(the planet at each age), uncertainty (spread from catalogue errors, seconds). Slow ones: pass background:true "
+                 "and call again with the same request until status is ready (reply inside). summary:true drops citations. "
+                 "Pass the reply's request, or {exoplanet:<request>}, to genesis_world and genesis_populate."))
+             .set("schema", std::move(exoSchema));
+    list.push(std::move(exoplanet));
+
+    auto atlas = Value::object();
+    auto atlasSchema = Value::object();
+    auto atlasProps = Value::object();
+    atlasProps.set("wait", integer(0, 120000, "Block up to this many ms; default 0"));
+    atlasSchema.set("type", Value::string("object")).set("properties", std::move(atlasProps));
+    atlas.set("name", Value::string("genesis_atlas"))
+         .set("description", Value::string(
+             "GENESIS: the atlas of a planet's life (method atlas): tree of species, each species with its biomes and the "
+             "reasons for its traits, forms with morphospace vectors (draft 3D via genesis_form_mesh). Takes the same planet "
+             "keys as genesis_world ({planet:id} or {exoplanet:{...}}) plus seed/epochs. Runs on a background worker: the "
+             "first call answers {status:pending}; repeat until {status:ready, reply} or failed."))
+         .set("schema", std::move(atlasSchema));
+    list.push(std::move(atlas));
     return plugins::json::dump(list);
 }
 
@@ -374,7 +449,7 @@ std::string worldOptions() {
 }
 
 // Calls the GENESIS runtime plugin in this module, as a game would.
-plugins::Result callRuntime(const std::string& args);
+plugins::Result callRuntime(const std::string& args, const char* method = "world");
 
 // Replies by exact request text, most recent first. `world` is deterministic, so a
 // hit is the same reply; the panel moves sliders back and forth and pays once.
@@ -396,6 +471,24 @@ public:
         while (map_.size() > size) { map_.erase(order_.back()); order_.pop_back(); }
         return r;
     }
+    // Lookup without computing (ok false on a miss) and storing a reply computed elsewhere.
+    plugins::Result find(const std::string& args) {
+        auto it = map_.find(args);
+        if (it == map_.end()) return {};
+        order_.splice(order_.begin(), order_, it->second.second);
+        ++hits_;
+        return it->second.first;
+    }
+    void store(const std::string& args, const std::string& data) {
+        if (map_.count(args)) return;
+        plugins::Result r;
+        r.ok = true;
+        r.data = data;
+        ++misses_;
+        order_.push_front(args);
+        map_[args] = {r, order_.begin()};
+        while (map_.size() > size) { map_.erase(order_.back()); order_.pop_back(); }
+    }
     long long hits() const { return hits_; }
     long long misses() const { return misses_; }
 private:
@@ -406,16 +499,16 @@ private:
 WorldCache worldCache;
 plugins::Result callWorld(const std::string& args) { return worldCache.get(args); }
 
-plugins::Result callRuntime(const std::string& args) {
+plugins::Result callRuntime(const std::string& args, const char* method) {
     static std::once_flag configured;
     std::call_once(configured, [] { plugins::configureGame(R"({"plugins":{"genesis":{}}})"); });
     // Shared state: a late reply after the timeout must not write into a dead stack frame.
     auto state = std::make_shared<std::pair<bool, plugins::Result>>();
-    plugins::call("genesis", "world", args, [state](const plugins::Result& r) { state->first = true; state->second = r; });
+    plugins::call("genesis", method, args, [state](const plugins::Result& r) { state->first = true; state->second = r; });
     for (int i = 0; i < 8 && !state->first; ++i) plugins::pump();
     if (state->first) return state->second;
     plugins::Result timeout;
-    timeout.error = "GENESIS world did not answer";
+    timeout.error = std::string("GENESIS ") + method + " did not answer";
     return timeout;
 }
 
@@ -723,6 +816,152 @@ void catalogOp(const char* projectDir, const char* paramsJson, void* ctx, Reply 
     reply(ctx, 1, "Expected action list, save, load or delete");
 }
 
+
+// ---- real planets: genesis_exoplanet, genesis_atlas ---------------------------------------------
+namespace exo = genesis::exoplanet;
+
+// Catalogue values as request keys (the measured numbers the panel's sliders start from).
+Value catalogueList() {
+    const std::pair<const char*, double exo::Input::*> keys[] = {
+        {"starTemperatureK", &exo::Input::teffK}, {"starLuminositySun", &exo::Input::luminositySun},
+        {"starRadiusSun", &exo::Input::radiusSun}, {"starMassSun", &exo::Input::massSun}, {"ageGyr", &exo::Input::ageGyr},
+        {"semiMajorAU", &exo::Input::semiMajorAU}, {"periodDays", &exo::Input::periodDays}, {"eccentricity", &exo::Input::eccentricity},
+        {"massEarth", &exo::Input::massEarth}, {"minimumMassEarth", &exo::Input::minimumMassEarth}, {"radiusEarth", &exo::Input::radiusEarth},
+        {"rotationHours", &exo::Input::rotationHours}, {"tiltDeg", &exo::Input::tiltDeg},
+        {"pressurePa", &exo::Input::pressurePa}, {"carbonDioxidePpm", &exo::Input::carbonDioxidePpm}, {"oxygenPpm", &exo::Input::oxygenPpm},
+        {"temperatureC", &exo::Input::temperatureC}, {"bondAlbedo", &exo::Input::bondAlbedo}, {"oceanPermille", &exo::Input::oceanPermille},
+        {"magneticPermille", &exo::Input::magneticPermille}, {"waterVapourPpm", &exo::Input::waterVapourPpm}, {"acidClouds", &exo::Input::acidClouds}};
+    auto list = Value::array();
+    for (const auto& e : exo::entries) {
+        const exo::Input in = e.make();
+        auto measured = Value::object();
+        for (const auto& [key, member] : keys) {
+            const double v = in.*member;
+            if (std::isfinite(v)) measured.set(key, Value::number(exo::number(v)));
+        }
+        auto item = Value::object();
+        item.set("id", Value::string(e.id)).set("name", Value::string(e.name)).set("reference", Value::string(e.reference))
+            .set("measured", std::move(measured));
+        list.push(std::move(item));
+    }
+    auto out = Value::object();
+    out.set("planets", std::move(list));
+    return out;
+}
+
+// Exoplanet replies by request text; derive() is pure, so it runs on any thread.
+WorldCache exoplanetCache;
+std::mutex exoplanetMutex;
+studio::Jobs& jobs() {
+    static studio::Jobs j;
+    return j;
+}
+
+// Studio keys of genesis_exoplanet / genesis_atlas, taken off before the runtime sees the request.
+struct StudioKeys { bool summary = false, background = false, catalogue = false; long long wait = 0; std::string saveAs; };
+StudioKeys takeStudioKeys(Value& params) {
+    StudioKeys k;
+    for (auto it = params.obj.begin(); it != params.obj.end();) {
+        const auto& key = it->first;
+        const auto& v = it->second;
+        if (key == "summary" || key == "background" || key == "catalogue") {
+            if (v.type != Value::Type::Bool) throw std::invalid_argument("Expected " + key + " true or false");
+            (key == "summary" ? k.summary : key == "background" ? k.background : k.catalogue) = v.b;
+        } else if (key == "wait") {
+            k.wait = field(params, "wait", 0, 120000, 0);
+        } else if (key == "saveAs") {
+            if (v.type != Value::Type::String) throw std::invalid_argument("Expected saveAs as a name");
+            k.saveAs = v.str();
+            static const std::regex ok("^[a-z0-9][a-z0-9-]{0,47}$");
+            if (!std::regex_match(k.saveAs, ok)) throw std::invalid_argument("Expected saveAs: a-z, 0-9 and -, up to 48");
+        } else { ++it; continue; }
+        it = params.obj.erase(it);
+    }
+    return k;
+}
+
+// summary: drop the long citations (how, links, references) an agent rarely needs.
+std::string summarize(const std::string& reply) {
+    Value data;
+    if (!plugins::json::parse(reply, data) || !data.isObject()) return reply;
+    std::function<void(Value&)> strip = [&](Value& v) {
+        if (v.isObject()) {
+            for (auto it = v.obj.begin(); it != v.obj.end();)
+                if (it->first == "how" || it->first == "link" || it->first == "links" || it->first == "sources") it = v.obj.erase(it);
+                else { strip(it->second); ++it; }
+        } else if (v.isArray()) for (auto& x : v.arr) strip(x);
+    };
+    for (auto it = data.obj.begin(); it != data.obj.end();)
+        it = it->first == "references" ? data.obj.erase(it) : it + 1;
+    strip(data);
+    return plugins::json::dump(data);
+}
+
+void exoplanetOp(const char* projectDir, const char* paramsJson, void* ctx, Reply reply) {
+    Value params;
+    std::string error;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params, &error) || !params.isObject())
+        return reply(ctx, 1, ("Expected a JSON object: an exoplanet request" + (error.empty() ? "" : ": " + error)).c_str());
+    const auto keys = takeStudioKeys(params);
+    if (keys.catalogue) return reply(ctx, 0, plugins::json::dump(catalogueList()).c_str());
+    const std::string args = plugins::json::dump(params);
+    if (!keys.saveAs.empty()) {
+        namespace fs = std::filesystem;
+        const std::string project = projectDir ? projectDir : "";
+        if (project.empty()) return reply(ctx, 1, "Open a project to save a planet");
+        exo::reply::Options o;
+        exo::reply::parse(args, o);                // fail on a bad request before writing it
+        const fs::path folder = fs::path(project) / "genesis" / "exoplanet";
+        std::error_code ec;
+        fs::create_directories(folder, ec);
+        std::ofstream f(folder / (keys.saveAs + ".json"), std::ios::binary);
+        if (!f || !(f << args << '\n')) return reply(ctx, 1, ("Cannot write genesis/exoplanet/" + keys.saveAs + ".json").c_str());
+        auto out = Value::object();
+        out.set("saved", Value::string("genesis/exoplanet/" + keys.saveAs + ".json")).set("request", params);
+        return reply(ctx, 0, plugins::json::dump(out).c_str());
+    }
+    auto build = [args, summary = keys.summary] {
+        const std::string r = exo::reply::reply(args);
+        return summary ? summarize(r) : r;
+    };
+    if (keys.background) {
+        const std::string key = std::string("exoplanet") + (keys.summary ? "/summary " : " ") + args;
+        return reply(ctx, 0, jobs().request(key, build, int(keys.wait)).c_str());
+    }
+    std::string out;
+    {
+        std::lock_guard<std::mutex> lock(exoplanetMutex);
+        auto r = exoplanetCache.find(args);
+        if (r.ok) out = r.data;
+    }
+    if (out.empty()) {
+        out = exo::reply::reply(args);   // throws with the request's error
+        std::lock_guard<std::mutex> lock(exoplanetMutex);
+        exoplanetCache.store(args, out);
+    }
+    reply(ctx, 0, (keys.summary ? summarize(out) : out).c_str());
+}
+
+// The planet atlas (method `atlas`): slow, so always on the worker. Runs through the
+// runtime bridge like `world`, under the same lock.
+void atlasOp(const char* paramsJson, void* ctx, Reply reply) {
+    Value params;
+    std::string error;
+    if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params, &error) || !params.isObject())
+        return reply(ctx, 1, ("Expected a JSON object: an atlas request" + (error.empty() ? "" : ": " + error)).c_str());
+    const auto keys = takeStudioKeys(params);
+    const std::string args = plugins::json::dump(params);
+    auto build = [args] {
+        plugins::Result r;
+        {
+            std::lock_guard<std::mutex> lock(calls);
+            r = callRuntime(args, "atlas");
+        }
+        if (!r.ok) throw std::runtime_error(r.error.empty() ? "GENESIS atlas failed" : r.error);
+        return r.data;
+    };
+    reply(ctx, 0, jobs().request("atlas " + args, build, int(keys.wait)).c_str());
+}
 }  // namespace
 
 GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* projectDir, const char* paramsJson,
@@ -743,6 +982,8 @@ GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* pro
         if (name == "genesis_share") return shareOp(paramsJson, ctx, reply);
         if (name == "genesis_describe") return describeOp(paramsJson, ctx, reply);
         if (name == "genesis_catalog") return catalogOp(projectDir, paramsJson, ctx, reply);
+        if (name == "genesis_exoplanet") return exoplanetOp(projectDir, paramsJson, ctx, reply);
+        if (name == "genesis_atlas") return atlasOp(paramsJson, ctx, reply);
         reply(ctx, 1, ("Unknown GENESIS Studio operation: " + name).c_str());
     } catch (const std::exception& e) {
         reply(ctx, 1, e.what());

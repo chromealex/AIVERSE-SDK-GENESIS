@@ -22,10 +22,10 @@ assert set(files) == {module, ui, style}, files
 for name in files:
     assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == files[name], name
 windows = info["contributes"]["windows"]
-assert [w["id"] for w in windows] == ["planet"] and windows[0]["titles"]["ru"], windows
+assert [w["id"] for w in windows] == ["planet", "exoplanet"] and all(w["titles"]["ru"] for w in windows), windows
 # The UI module registers exactly the windows the manifest contributes.
 source = (folder / ui).read_text()
-assert "export function activate" in source and "windows.register('planet'" in source
+assert "export function activate" in source and all(f"windows.register('{w['id']}'" in source for w in windows)
 kind, _, _ = manager.verify(folder)  # what the loader and Plugin Manager check on disk
 assert kind == "plugin", kind
 print(f"studio package: {target} {module} {files[module][:12]}, ui {ui} {files[ui][:12]}")
