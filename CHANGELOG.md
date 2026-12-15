@@ -8,6 +8,12 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Forage, animal exports and paper B (ROADMAP 2c, 2e, 3, 4, 6, 9)
+
+- Wild herds can move toward seasonal food on the biome map and leave depleted vegetation.
+- The offline world baker accepts schema 30, gives predators a distinct head, paws, coat and slower walk and exports three animal mesh resolutions with shared animation.
+- Recomputed paper B after the climate update. Added catalogue sensitivity runs for atmospheric retention, incident flux and marginal thaws.
+
 ### Changed: the exoplanet model's remaining known misses (paper A)
 - CO2 in a CO2 air: a second correlated-k table of self-broadened CO2 lines with Perrin & Hartmann (1989) far wings to 500 cm-1 (`tools/validation/co2_wings.py`, `write_co2self.py`), mixed with the N2-broadened table by the CO2 share; CO2 follows its frost point aloft where it is half the air or more. The column's maximum-greenhouse edge for the Sun is 0.386 S_earth (Kopparapu 0.356; was 0.464).
 - Frozen planets with plate tectonics build up the CO2 of their volcanoes until they thaw; Mars-size stagnant lids keep 1 % (ramp 0.3-0.6 M_earth). The Earth twin freezes over below 0.358 S_earth (was 0.484). TRAPPIST-1 g now thaws (~4.6 bar CO2, open water, microbes).

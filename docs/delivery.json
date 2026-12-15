@@ -4,9 +4,9 @@
   "type": "native-plugin",
   "status": "prototype",
   "december16": [
-    {"roadmap":"2e","scope":"Paper B catalogue replay and sensitivity","status":"in progress"},
-    {"roadmap":"2c, 9","scope":"Forage-driven migration across biomes","status":"in progress"},
-    {"roadmap":"3, 4, 6","scope":"Offline predator silhouette and animated mesh detail","status":"in progress"}
+    {"roadmap":"2e","scope":"Paper B catalogue replay and sensitivity","status":"verified","evidence":["paper/B/data/provenance.txt","paper/B/data/sensitivity.csv","paper/B/figures.md"]},
+    {"roadmap":"2c, 9","scope":"Forage-driven migration across biomes","status":"verified in simulation","evidence":["tests/Ecology.cpp","docs/living-ecology.md"]},
+    {"roadmap":"3, 4, 6","scope":"Offline predator silhouette, gait and animated mesh detail","status":"verified offline","evidence":["tests/world_lod.py","docs/fauna/animal-lods.png","docs/world.md"]}
   ],
   "acceptance": [
     "Project plugin included only when selected",

@@ -123,7 +123,9 @@ def build(recipe,planet,seed=17,allow_history=False,bridge=None,lod=0):
         clip=gait_clip(traits,joints)
     else:
         reply=native_gait.solve(bridge,native_gait.rig_request(
-            rig,native_gait.deer_legs(),traits["gravityMilliG"],head="head",tail="tail"))
+            rig,native_gait.deer_legs(),traits["gravityMilliG"],head="head",tail="tail",
+            # A slower stalking walk. The native solver still sets reach and contact.
+            froude=160 if traits["predator"] else None))
         recipe["gait"]=native_gait.summary(reply)
         clip=native_gait.clips(reply)
     # Reduce only after centring so every LOD keeps exactly the same bind pose.

@@ -26,7 +26,12 @@ def run(bridge):
             doc,data=unpack(blob)
             assert doc["nodes"][0]["name"]==role.capitalize()
             assert doc["nodes"]==rigs.setdefault(role,doc["nodes"])
-            assert recipe["gait"]["legCount"]==4
+            gait=recipe["gait"]
+            assert gait["legCount"]==4
+            assert gait["froudePermille"]==(160 if role=="predator" else 250)
+            assert gait["checks"]["minContacts"]>=2
+            assert gait["checks"]["unreachable"]==0
+            print(role,gait["speedUmPerSecond"],gait["checks"])
             keys=[]
             for anim in doc["animations"]:
                 for sampler in anim["samplers"]:

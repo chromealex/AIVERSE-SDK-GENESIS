@@ -28,11 +28,11 @@ plants). A demo scene shows creatures that walk, eat and reproduce in real time 
 macOS and one more platform. World generation ≤ 2 s for 10 creatures on an
 M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
-In progress (Dec 16, 2026)
+Delivered scope (Dec 16, 2026)
 
 - 2e. Refresh paper B and test the sensitivity of its catalogue predictions to paper A's climate and retention uncertainties.
 - 2c, 9. Use the local food web and seasonal growth when herds move between depleted and productive ground.
-- 3, 4, 6. Distinguish the offline predator from the grazer and check the animated assets at three mesh resolutions.
+- 3, 4, 6. Distinguish the offline predator from the grazer by silhouette and walking speed and check the animated assets at three mesh resolutions.
 
 1. **`world` API.** Seed, planet, species counts in; species with traits, food-web role, count and parent out. Versioned schema in [docs/world.md](docs/world.md). Old methods stay as thin wrappers for one release.
 2. **Ecosystem runtime.** Individuals in ECS (traits sampled from the species, energy, age, position); feeding, movement, `Physiology` costs, reproduction with mutation, death. Population cap and a fixed tick separate from the frame.
