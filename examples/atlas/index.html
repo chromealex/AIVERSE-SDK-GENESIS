@@ -273,22 +273,33 @@ function renderReasons(){
   $('#reasons').innerHTML=h;
 }
 
-function show(slug){
+// Links: #<planet>/<species id>. Species ids are stable (id scheme 2, src/AtlasId.h); an id that is
+// gone opens the closest species of the same kingdom and niche or layer, an old a17-style id its legacyId.
+function find(id){
+  if(!id)return null;const S=A.species;let x=S.find(s=>s.id===id)||S.find(s=>s.legacyId===id);if(x)return x;
+  const parts=i=>i.length>2&&i[1]==='.'?[i[0],...i.slice(2).replace(/~\d+$/,'').split('.')]:null;const w=parts(id);if(!w)return null;
+  let best=-1;for(const s of S){const h=parts(s.id);if(!h||h[0]!==w[0])continue;if(w[0]!=='m'&&h[1]!==w[1])continue;
+    let sc=0;for(let i=2;i<w.length&&i<h.length;i++)sc+=h[i]===w[i]?100*(w.length-i):h[i].split('-').filter(t=>w[i].split('-').includes(t)).length;
+    if(sc>best){best=sc;x=s;}}
+  return x;
+}
+function link(){try{history.replaceState(null,'','#'+P.slug+(sel?'/'+sel:''));}catch(e){}}
+function show(hash){
+  const [slug,want]=(hash||'').split('/');
   P=planets.find(p=>p.slug===slug)||planets[0];if(!P){$('#verdict').textContent='Нет данных: запустите examples/atlas.py.';return;}
   const go=()=>{A=window.ATLAS[P.slug];
-    const first=A.species.find(s=>s.kingdom==='animal'&&s.group==='grazer')||A.species.find(s=>s.kingdom==='animal')||A.species.find(s=>s.kingdom==='plant')||A.species[0];
-    sel=first?first.id:null;renderHeader();renderTree();renderCard();renderGallery();renderReasons();
-    try{history.replaceState(null,'','#'+P.slug);}catch(e){}};
+    const first=find(want)||A.species.find(s=>s.kingdom==='animal'&&s.group==='grazer')||A.species.find(s=>s.kingdom==='animal')||A.species.find(s=>s.kingdom==='plant')||A.species[0];
+    sel=first?first.id:null;renderHeader();renderTree();renderCard();renderGallery();renderReasons();link();};
   if(window.ATLAS&&window.ATLAS[P.slug])return go();
   const s=document.createElement('script');s.src=P.slug+'/atlas.js';s.onload=go;s.onerror=()=>{$('#verdict').textContent='Не загрузились данные '+P.slug;};document.body.appendChild(s);
 }
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-p]');if(p)return show(p.dataset.p);
   const tw=e.target.closest('.tw');if(tw){const ul=tw.closest('li').querySelector(':scope>ul');const open=tw.getAttribute('aria-expanded')==='true';ul.style.display=open?'none':'';tw.setAttribute('aria-expanded',String(!open));tw.textContent=open?'▸':'▾';return;}
-  const s=e.target.closest('[data-s]');if(s){sel=s.dataset.s;renderCard();if(s.classList.contains('tile'))$('#card').scrollIntoView({behavior:'smooth'});}
+  const s=e.target.closest('[data-s]');if(s){sel=s.dataset.s;renderCard();link();if(s.classList.contains('tile'))$('#card').scrollIntoView({behavior:'smooth'});}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.tile')){sel=e.target.dataset.s;renderCard();}});
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&(!P||h!==P.slug))show(h);});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.tile')){sel=e.target.dataset.s;renderCard();link();}});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&(!P||h!==P.slug+(sel?'/'+sel:'')))show(h);});
 show(location.hash.slice(1));
 }
 </script>
