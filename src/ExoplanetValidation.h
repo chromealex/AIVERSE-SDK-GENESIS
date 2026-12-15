@@ -10,7 +10,8 @@
 //            0.3-3 bar, wet and dry (ExoplanetReference.h)
 //   Earth    from astronomy alone, nothing tuned to its temperature: surface
 //            temperature, the warming of doubled CO2 (IPCC AR6)
-//   planets  Mars, Venus with their measured air and albedo; Titan, outside
+//   planets  Mars, Venus with their measured air and albedo (Venus also its
+//            water vapour and sulfuric-acid deck); Titan, outside
 //            the model (no N2-N2 / H2 collision absorption, no haze)
 //   THAI     TRAPPIST-1e in the four GCMs of THAI I (dry) and II (ocean)
 //   zone     habitable-zone edges: the column's own runaway (Simpson-Nakajima)
@@ -183,11 +184,13 @@ inline std::vector<Row> rows() {
     add({"planets","Mars surface temperature (measured air and albedo)",solveT(mars),210,200,225,"K","observed global mean ~210 K"});
     Input venus=catalog::venus();
     venus.temperatureC=unknown;
+    add({"planets","Venus surface temperature (measured air, albedo, 30 ppm H2O, acid deck)",solveT(venus),737,690,780,"K",
+         "observed 737 K; deck of Haus et al. 2016 in 19 bands (Mie, Palmer & Williams 1975), sunlight absorbed in it as measured"});
     {
-        Row r{"planets","Venus surface temperature (measured air and albedo)",solveT(venus),737,690,780,"K",
-              "observed 737 K; no sulfuric-acid cloud opacity, SO2, H2O or far-wing CO2 continuum in the column"};
-        r.known=true;
-        add(r);
+        Input bare=venus;
+        bare.acidClouds=0;
+        add({"planets","Venus greenhouse of the acid deck",solveT(venus)-solveT(bare),140,90,200,"K",
+             "Bullock & Grinspoon 2001 model, clouds removed: -140 K (ISSI Sci. Rep. 11, 2013, Table 3.2)"});
     }
     Input titan;
     titan.name="Titan"; titan.teffK=5772; titan.luminositySun=1; titan.massSun=1; titan.ageGyr=4.57;
