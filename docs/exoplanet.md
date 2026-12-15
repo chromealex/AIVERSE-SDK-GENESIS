@@ -62,6 +62,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
+| `biosphere` | `true` or `{"curves": bool, "draw": seed}` | when life would reach each stage, as probabilities under two readings of Earth's record (`src/ExoplanetBiosphere.h`, paper B); 2-7 s |
 | `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
 | `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
@@ -108,6 +109,28 @@ A request needs a star temperature (or luminosity and radius), an orbit
   that moves the planet to another climate or stage of life, both up and down,
   and whether keeping an Earth-like air would. `baseline` is the planet from
   physics alone (measured surface values set aside).
+* `biosphere` (with `"biosphere": true`): when life would reach each stage,
+  as probabilities instead of Earth's dates (the `stage` above keeps Earth's
+  0.7 and 1.5 Gyr). The planet is run at 112 ages to get its clocks: years of
+  liquid water, years with light enough for oxygenic photosynthesis, and an
+  oxygen clock (productivity / sqrt(outgassing), 1 for Earth today). Life,
+  oxygenic photosynthesis, complex cells, animals and intelligence are
+  exponential waits on those clocks from their gates; the Great Oxidation and
+  animal-grade oxygen are delays on the oxygen clock measured between Earth's
+  recorded events. The window opens when the ocean has condensed and a
+  contracting red dwarf has faded below the runaway flux, and closes at a
+  runaway, loss of air or a giant star. Rates are learnt from Earth's record
+  twice: `gated` (Earth's waits typical once the environment allows each step,
+  Mills et al. 2025) and `hard` (conditioned on our own existence, Snyder-Beattie
+  et al. 2021). The block: `atGyr`, `window` (`onsetGyr`, `endGyr`, `closedBy`,
+  `liquidGyr`, `lightGyr`, `preMainSequenceGyr`), and per hypothesis `steps`
+  (`step`, `byAge` with `byAgeLow`/`byAgeHigh` over the rate posterior, `ever`
+  before the window closes or 20 Gyr, `medianGyr`/`lowGyr`/`highGyr` given it
+  happens); `curves` adds `[ageGyr, life, oxygenic, oxygen, complexCells,
+  animalAir, animals, intelligence]` rows; `draw` gives one sampled history
+  (gated) for a game, the same on every platform. Earth: gated recovers its
+  Great Oxidation, eukaryotes and animals from its own clocks, P(intelligence
+  by now) 0.28 gated, 0.014 hard. Paper: [paper/B](../paper/B/README.md).
 * `uncertainty` (with `"uncertainty": true` or a number of samples): how sure
   the answer is given how well the planet is measured. Every value with a
   one-sigma error (the catalogue's, or `errors`) is sampled, the whole model

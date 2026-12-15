@@ -6,6 +6,7 @@
 #include "BodyPlan.h"
 #include "Evolution.h"
 #include "Exoplanet.h"
+#include "ExoplanetBiosphere.h"
 #include "ExoplanetCatalog.h"
 #include "ExoplanetSources.h"
 #include "ExoplanetUncertainty.h"
@@ -60,6 +61,8 @@ struct Options {
     evolution::Settings settings;
     std::vector<double> timeline;       // ages to show the planet at, Gyr
     int uncertainty=0;                  // samples of the catalogue errors (0: off)
+    bool biosphere=false, biosphereCurves=false;   // probabilistic timelines (ExoplanetBiosphere.h)
+    long long biosphereDraw=-1;         // seed of one sampled history (-1: none)
 };
 
 // Request keys: a catalogue id under "planet", then any measured value.
@@ -153,6 +156,21 @@ inline Input parse(const std::string& args,Options& o) {
                 if (n!=double((long long)n) || n<16 || n>4096) throw std::invalid_argument("Expected uncertainty true, false or 16..4096 samples");
                 o.uncertainty=int(n);
             } else throw std::invalid_argument("Expected uncertainty true, false or 16..4096 samples");
+        } else if (key=="biosphere") {
+            // true: when life would reach each stage, as probabilities; or
+            // {"curves": true, "draw": seed} for the curves by age and one sampled history.
+            if (v.type==Value::Type::Bool) o.biosphere=v.b;
+            else if (v.isObject()) {
+                o.biosphere=true;
+                for (const auto& [k,x] : v.obj) {
+                    if (k=="curves" && x.type==Value::Type::Bool) o.biosphereCurves=x.b;
+                    else if (k=="draw" && x.type==Value::Type::Number) {
+                        const double n=decimal(x.s);
+                        if (n!=double((long long)n) || n<0 || n>4294967295.0) throw std::invalid_argument("Expected biosphere draw 0..4294967295");
+                        o.biosphereDraw=(long long)n;
+                    } else throw std::invalid_argument("Expected biosphere {curves: bool, draw: seed}");
+                }
+            } else throw std::invalid_argument("Expected biosphere true, false or {curves, draw}");
         } else if (key=="errors") {
             // One-sigma errors of the request's values: {"massEarth": 0.1} or {"massEarth": [minus, plus]};
             // null drops a catalogue error (the value is then held fixed).
@@ -425,6 +443,61 @@ inline Value levers(const Input& measured,const Planet& base) {
 }
 
 // The spread of every number from the catalogue errors (ExoplanetUncertainty.h).
+// When life would reach each stage, under the two readings of Earth's record
+// (ExoplanetBiosphere.h): the window, and per step the chance by the planet's
+// age, the chance before the window closes, and when (given it happens).
+inline Value biosphereValue(const Input& in,const Options& o) {
+    namespace bio=biosphere;
+    const auto t=bio::track(in);
+    const double at=known(in.atAgeGyr) ? in.atAgeGyr : t.nowGyr;
+    const bio::Settings s;
+    auto num=[](double x) { return Value::number(number(x)); };
+    auto b=Value::object();
+    auto w=Value::object();
+    w.set("onsetGyr",num(t.onsetGyr)).set("endGyr",std::isfinite(t.endGyr) ? num(t.endGyr) : Value{})
+     .set("closedBy",Value::string(std::isfinite(t.endGyr) ? t.endWhy : "none before 20 Gyr"))
+     .set("liquidGyr",num(t.liquidGyr)).set("lightGyr",num(t.lightGyr)).set("preMainSequenceGyr",num(t.preMainSequenceGyr));
+    b.set("atGyr",num(at)).set("window",std::move(w));
+    auto hs=Value::array();
+    for (auto h : {bio::Hypothesis::gated,bio::Hypothesis::hard}) {
+        const auto& post=bio::defaultPosterior(h);
+        const auto r=bio::predict(t,post,s,at,o.biosphereCurves);
+        auto x=Value::object();
+        x.set("name",Value::string(bio::name(h)));
+        auto steps=Value::array();
+        for (const auto& st : r.steps) {
+            auto y=Value::object();
+            y.set("step",Value::string(bio::stepKeys[st.step])).set("byAge",num(st.byNow)).set("byAgeLow",num(st.byNowLow)).set("byAgeHigh",num(st.byNowHigh))
+             .set("ever",num(st.ever)).set("medianGyr",num(st.median)).set("lowGyr",num(st.low)).set("highGyr",num(st.high));
+            steps.push(std::move(y));
+        }
+        x.set("steps",std::move(steps));
+        if (o.biosphereCurves) {
+            auto c=Value::array();
+            for (std::size_t i=0;i<r.curveAge.size();++i) {
+                auto y=Value::array();
+                y.push(num(r.curveAge[i]));
+                for (double p : r.curve[i]) y.push(num(p));
+                c.push(std::move(y));
+            }
+            x.set("curves",std::move(c));
+        }
+        if (o.biosphereDraw>=0 && h==bio::Hypothesis::gated) {
+            const auto d=bio::sample(t,post,s,std::uint64_t(o.biosphereDraw));
+            auto y=Value::object();
+            for (int k=0;k<bio::stepCount;++k) y.set(bio::stepKeys[k],std::isfinite(d[std::size_t(k)]) ? num(d[std::size_t(k)]) : Value{});
+            x.set("draw",std::move(y));
+        }
+        hs.push(std::move(x));
+    }
+    b.set("columns",Value::string("curves: [ageGyr, life, oxygenic, oxygen, complexCells, animalAir, animals, intelligence]"));
+    b.set("hypotheses",std::move(hs));
+    b.set("note",Value::string("gated: Earth's waits are typical once the environment allows each step (Mills et al. 2025); "
+                               "hard: conditioned on our own existence, slow steps stay possible (Snyder-Beattie et al. 2021). "
+                               "The derived stage of life uses Earth's dates (0.7 and 1.5 Gyr) instead."));
+    return b;
+}
+
 inline Value uncertaintyValue(const uncertainty::Result& r) {
     auto stat=[](const uncertainty::Stats& s,int samples) {
         auto y=Value::object();
@@ -549,6 +622,7 @@ inline std::string reply(const std::string& args) {
             }
         main.set("uncertainty",uncertaintyValue(u));
     }
+    if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
     for (const auto& [k,v] : main.obj) out.set(k,v);
     if (o.levers) out.set("levers",levers(in,p));
     // Plants but not yet animals: the same planet when its air has the oxygen

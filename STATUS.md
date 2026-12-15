@@ -153,14 +153,16 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `exoplanet_validation`, `exoplanet_validation_parity`, `surface`, `surface_parity`, `history`, `history_parity`, `atlas`, `atlas_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `exoplanet_validation`, `exoplanet_validation_parity`, `exoplanet_biosphere`, `exoplanet_biosphere_parity`, `surface`, `surface_parity`, `history`, `history_parity`, `atlas`, `atlas_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
 Статья A воспроизводится одной командой `tools/reproduce/reproduce.sh` (ROADMAP 2e,
 [docs/reproduce.md](docs/reproduce.md)): AIVERSE на пине, сборка, CTest в обоих режимах, данные
 рисунков из `genesis_paper0/1` (сверяются побайтно) и рисунки в `paper/A/figures`; то же в
-контейнере `tools/reproduce/Dockerfile`. Цитирование — `CITATION.cff` (вместе с AIVERSE),
+контейнере `tools/reproduce/Dockerfile`. Статья B (вероятностные ленты жизни биосферы,
+`src/ExoplanetBiosphere.h`, ключ `biosphere` метода `exoplanet`) — `reproduce.sh --paper B`:
+`genesis_paperb0/1`, `figures_b.py`, `paper/B`. Цитирование — `CITATION.cff` (вместе с AIVERSE),
 метаданные Zenodo — `.zenodo.json` (DOI появится с первым релизом).
 
 CI (`.github/workflows/platforms.yml`) собирает и гоняет тот же CTest на Linux (GCC), macOS

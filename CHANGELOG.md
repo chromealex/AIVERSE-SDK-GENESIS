@@ -15,6 +15,9 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Titan: N2-CH4 pairs (HITRAN, Borysow & Tang 1993), methane cold trap, new inputs `methanePpm` and `hazeAbsorbedShare` (anti-greenhouse): 94.9 K (observed 93.7).
 - Still known: THAI Ben2 267 K against 239-245 K, the outer edge under a 3400 K star 10-21 % inside, LTT 1445 A b in the shoreline's leave-one-out.
 
+### Added: probabilistic biosphere timelines (paper B)
+- `exoplanet` takes `biosphere` (`true` or `{"curves", "draw"}`): when life, oxygenic photosynthesis, the Great Oxidation, complex cells, animal-grade oxygen, animals and intelligence would happen on the planet, as probabilities under two readings of Earth's record (gated, hard steps), on clocks computed for the planet at every age (liquid water, light, oxygen source vs sinks; pre-main-sequence runaway of red dwarfs). Additive; the `stage` keeps Earth's dates. Model `src/ExoplanetBiosphere.h`, test `exoplanet_biosphere_0/1` (+ parity), paper draft `paper/B`, data and figures through `tools/reproduce/reproduce.sh --paper B` (`genesis_paperb0/1`, `figures_b.py`).
+
 ### Added: smooth animal bodies and trees that read from afar
 - `src/MorphBlend.h` `meshBlend`: animals as one closed skin with filleted joins in 0.05-1 s (SDF body contoured by surface nets on a narrow-band uniform grid, one vertex per patch so the skin is manifold, thin organs lofted). `kit::bakeAnimal` uses it by default (`smooth=false` or a failure: the lofted tubes as before); `Bake.h` `Options::blend`, `genesis_bake --blend`.
 - `src/MorphCrown.h` `addCrown`: leaf clumps on branched plants whose true-size leaves leave the crown bare; `kit::bakePlant` always adds them, `Options::crown`, `genesis_bake --plant`. The template no longer draws its own sphere crowns; `PLANET_GAME_DISTANCE` sets its far camera.
