@@ -20,6 +20,7 @@
 //
 // Integers only after the exoplanet reply (which is itself byte-identical across numeric
 // modes), so the atlas is too (test atlas_parity).
+#include "AtlasId.h"
 #include "Biome.h"
 #include "BodyPlan.h"
 #include "Evolution.h"
@@ -41,6 +42,7 @@ struct Settings {
     history::Settings history;
     int extinct=24;            // extinct niche holders kept on the tree (most epochs held first), 0..256
     bool plans=true;           // full plan + vector of every species
+    std::vector<std::string> resolve;   // saved species ids to find in this atlas (AtlasId.h), up to 64
 };
 
 // What the atlas starts from, prepared by the plugin (Plugin.cpp atlasReply).
@@ -296,6 +298,10 @@ struct Species {
     std::string formKey;
     I weight=0;                       // representative choice: abundance or area
     std::string vector;
+    std::vector<std::string> idParts;    // scheme-2 id parts after the kingdom (AtlasId.h)
+    std::vector<std::string> formParts;  // mesh form id parts
+    std::string legacy;                  // scheme-1 id: a<line>, p<n>, m<n>
+    I homeLat=0, homeArea=0;             // home biome, orders species that share an id
 };
 
 inline std::string place(const biome::Biome& b) {
@@ -366,6 +372,7 @@ inline Value build(const Input& in,const Settings& s) {
             sp.kingdom="microbe";
             sp.group=where;
             sp.place=where;
+            sp.idParts={where};
             auto v=Value::object();
             v.set("description",Value::string(text));
             auto r=Value::array();
@@ -410,6 +417,8 @@ inline Value build(const Input& in,const Settings& s) {
                 sp.kingdom="plant";
                 sp.group=plantplan::name(p.layer);
                 sp.formKey=key;
+                sp.idParts={plantplan::name(p.layer),plantplan::name(p.habit),plantplan::name(p.stem),plantplan::name(p.leaf)};
+                sp.formParts=sp.idParts;
                 it=plantIndex.emplace(key,species.size()).first;
                 species.push_back(std::move(sp));
             }
@@ -478,6 +487,8 @@ inline Value build(const Input& in,const Settings& s) {
                     v.set("options",Value::array());
                     if (s.plans) sp.vector=bodyplan::vector(plan);
                     sp.formKey=std::string(bodyplan::name(n))+"/"+evolution::topology(l.form)+"/"+std::to_string(massBin(plan.massMg));
+                    sp.idParts={bodyplan::name(n),evolution::topology(l.form)};   // + home biome, after all biomes are seen
+                    sp.formParts={bodyplan::name(n),evolution::topology(l.form),std::to_string(massBin(plan.massMg))};
                     sp.value=std::move(v);
                     byLine.emplace(id,species.size());
                     species.push_back(std::move(sp));
@@ -562,6 +573,8 @@ inline Value build(const Input& in,const Settings& s) {
                  .set("reasons",animalReasons(plan,l.form,in.env,sp.place)).set("options",Value::array());
                 if (s.plans) sp.vector=bodyplan::vector(plan);
                 sp.formKey=std::string(bodyplan::name(plan.niche))+"/"+evolution::topology(l.form);
+                sp.idParts={bodyplan::name(plan.niche),evolution::topology(l.form),"planet"};
+                sp.formParts={bodyplan::name(plan.niche),evolution::topology(l.form)};
                 sp.value=std::move(v);
                 auto e=Value::object();
                 e.set("species",Value::string(sp.id)).set("niche",Value::string(sp.group)).set("topology",Value::string(evolution::topology(l.form)));
@@ -570,21 +583,62 @@ inline Value build(const Input& in,const Settings& s) {
             }
         }
     }
+    // Stable ids (scheme 2, AtlasId.h): from what the species is, not from its line number or
+    // position. Animals of the biome model add their home biome: the largest one their line holds.
+    for (auto& sp : species) {
+        if (sp.kingdom!="animal" || sp.idParts.size()!=2) continue;
+        const biome::Biome* home=nullptr;
+        for (int b : sp.biomes) {
+            const auto& x=atl.biomes[std::size_t(b)];
+            if (!home || x.areaPpm>home->areaPpm || (x.areaPpm==home->areaPpm && x.id<home->id)) home=&x;
+        }
+        if (!home) { sp.idParts.push_back("planet"); continue; }
+        sp.idParts.push_back(atlasid::biomeToken(biome::name(home->kind),home->zone,home->hemisphere));
+        sp.homeLat=home->latMeanTenths;
+        sp.homeArea=home->areaPpm;
+    }
+    {
+        std::map<std::string,std::vector<std::size_t>> byId;
+        for (std::size_t k=0;k<species.size();++k) {
+            auto& sp=species[k];
+            sp.legacy=sp.id;
+            const char letter=sp.kingdom=="animal" ? 'a' : sp.kingdom=="plant" ? 'p' : 'm';
+            byId[atlasid::join(letter,sp.idParts)].push_back(k);
+        }
+        for (auto& [base,members] : byId) {
+            std::stable_sort(members.begin(),members.end(),[&](std::size_t a,std::size_t b) {
+                if (species[a].homeLat!=species[b].homeLat) return species[a].homeLat<species[b].homeLat;
+                return species[a].homeArea>species[b].homeArea;
+            });
+            for (std::size_t i=0;i<members.size();++i) species[members[i]].id=i ? base+"~"+std::to_string(i+1) : base;
+        }
+        std::map<std::string,std::string> rename;
+        for (const auto& sp : species) rename[sp.legacy]=sp.id;
+        for (auto& n : tree.arr) for (auto& m : n.obj) {
+            if ((m.first!="id" && m.first!="parent" && m.first!="species") || m.second.type!=Value::Type::String) continue;
+            const auto it=rename.find(m.second.s);
+            if (it!=rename.end()) m.second.s=it->second;
+        }
+    }
     // Forms: species that share a niche, topology and size class share one mesh.
     std::map<std::string,std::vector<std::size_t>> forms;
     for (std::size_t k=0;k<species.size();++k) if (!species[k].formKey.empty()) forms[species[k].formKey].push_back(k);
     auto formsOut=Value::array();
     std::map<std::size_t,std::string> formOf;
     int fk=0;
+    std::set<std::string> usedForms;
     for (const auto& [key,members] : forms) {
         std::size_t rep=members.front();
         for (auto m : members) if (species[m].weight>species[rep].weight) rep=m;
-        const std::string id="f"+std::to_string(fk++);
+        const std::string legacy="f"+std::to_string(fk++);
+        std::string id=atlasid::form(species[rep].formParts);
+        for (int dup=2;usedForms.count(id);++dup) id=atlasid::form(species[rep].formParts)+"~"+std::to_string(dup);
+        usedForms.insert(id);
         auto f=Value::object();
         auto list=Value::array();
         for (auto m : members) { list.push(Value::string(species[m].id)); formOf[m]=id; }
         f.set("id",Value::string(id)).set("kingdom",Value::string(species[rep].kingdom)).set("key",Value::string(key))
-         .set("representative",Value::string(species[rep].id)).set("species",std::move(list));
+         .set("representative",Value::string(species[rep].id)).set("species",std::move(list)).set("legacyId",Value::string(legacy));
         if (s.plans && !species[rep].vector.empty()) f.set("vector",plugins::json::parseOr(species[rep].vector));
         formsOut.push(std::move(f));
     }
@@ -592,8 +646,8 @@ inline Value build(const Input& in,const Settings& s) {
     for (std::size_t k=0;k<species.size();++k) {
         auto& sp=species[k];
         auto v=Value::object();
-        v.set("id",Value::string(sp.id)).set("kingdom",Value::string(sp.kingdom)).set("group",Value::string(sp.group))
-         .set("place",Value::string(sp.place));
+        v.set("id",Value::string(sp.id)).set("legacyId",Value::string(sp.legacy)).set("kingdom",Value::string(sp.kingdom))
+         .set("group",Value::string(sp.group)).set("place",Value::string(sp.place));
         auto b=Value::array();
         for (int id : sp.biomes) b.push(Value::number(I(id)));
         v.set("biomes",std::move(b));
@@ -610,7 +664,8 @@ inline Value build(const Input& in,const Settings& s) {
     }
     auto out=Value::object();
     out.set("schema",Value::number(I(1))).set("experiment",Value::string("atlas")).set("name",Value::string(in.name))
-       .set("stage",Value::string(stage)).set("mode",Value::string(in.biomes ? "biomes" : "planet"));
+       .set("stage",Value::string(stage)).set("mode",Value::string(in.biomes ? "biomes" : "planet"))
+       .set("idScheme",Value::number(I(atlasid::kScheme)));
     auto env=Value::object();
     const auto& e=in.env;
     env.set("gravityMilliG",Value::number(e.gravity_mg)).set("pressurePa",Value::number(e.pressure_Pa))
@@ -643,6 +698,19 @@ inline Value build(const Input& in,const Settings& s) {
     }
     out.set("biomes",std::move(biomesOut)).set("tree",std::move(tree)).set("species",std::move(speciesOut))
        .set("forms",std::move(formsOut)).set("sources",std::move(src));
+    if (!s.resolve.empty()) {
+        std::vector<std::string> ids, legacyIds;
+        for (const auto& sp : species) { ids.push_back(sp.id); legacyIds.push_back(sp.legacy); }
+        auto res=Value::array();
+        for (const auto& want : s.resolve) {
+            const auto r=atlasid::resolve(want,ids,legacyIds);
+            auto v=Value::object();
+            v.set("id",Value::string(want)).set("species",r.index>=0 ? Value::string(ids[std::size_t(r.index)]) : Value())
+             .set("match",Value::string(atlasid::name(r.match)));
+            res.push(std::move(v));
+        }
+        out.set("resolved",std::move(res));
+    }
     return out;
 }
 } // namespace aiverse::genesis::atlas

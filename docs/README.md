@@ -18,6 +18,7 @@ Labels:
 | [api.md](api.md) | versions, stability, schema pins, migrations; the contract checked by CTest |
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each release and what is coming (Unreleased) |
 | [STATUS.md](../STATUS.md) *RU* | what works today, open problems, the CTest list |
+| [handoff.md](handoff.md) *RU* | handoff for the next session or person: what is in `main`, work in progress, weak spots, how to build, working rules |
 | [Game template](../templates/planet-game/README.md) | start your own game: a planet's plants and animals as animated bodies, living around the player (`src/Kit.h`) |
 | [Field Guide](../examples/game/README.md), [Terraformer](../examples/terraformer/README.md) | two small example games on the public API |
 
