@@ -286,7 +286,7 @@ std::string full(const char* preset,const Spec& s) {
     const auto mind=settlement::awaken(s.plans,s.environment,51);
     realm::Config cfg; cfg.sky.catastropheYears=1;
     auto rp=makeRealm(w,s,mind,cfg,51); auto& r=*rp;
-    int counts[14]={};
+    int counts[16]={};
     for (int i=0;i<30*360;++i) { r.step(); for (const auto& e:r.takeEvents()) ++counts[int(e.kind)]; }
     const auto o=r.overview(w.player().x,w.player().z);
     char line[400];

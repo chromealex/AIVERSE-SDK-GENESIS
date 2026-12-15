@@ -22,7 +22,7 @@ struct RealmSetup {
 };
 
 // latitude: tenths of a degree (the biome the weather follows); minds: Sapience.h minds("auto"...).
-inline RealmSetup buildRealm(const Spec& spec,living::World& world,int latitude,const std::string& minds,std::uint64_t seed=0x5245414cULL) {
+inline RealmSetup buildRealm(const Spec& spec,living::World& world,int latitude,const std::string& minds,std::uint64_t seed=0x5245414cULL,int history=3) {
     RealmSetup out;
     biome::Planet planet;
     planet.env=spec.environment;
@@ -36,6 +36,10 @@ inline RealmSetup buildRealm(const Spec& spec,living::World& world,int latitude,
     realm::Config cfg;
     cfg.folk.startPeople=40;
     cfg.villageSearchMm=300000;
+    // Three clans of the people, with GENESIS_WILD_HISTORY years (3) of their past behind them: tools,
+    // workshops, roads and old quarrels are there when the game starts.
+    cfg.startVillages=3;
+    cfg.historyYears=history;
     cfg.coverPermille=spec.trees ? 1000 : 500;
     out.realm=std::make_unique<realm::Realm>(world,climate,out.mind,spec.environment,cfg,seed);
     out.biome=b;

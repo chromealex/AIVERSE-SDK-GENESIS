@@ -89,7 +89,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Weather.h Wildfire.h Settlement.h Realm.h Quest.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
@@ -214,6 +214,11 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(realm${mode} PRIVATE examples/scene)
   target_link_libraries(realm${mode} PRIVATE genesis_package${mode})
   add_test(NAME realm_${mode} COMMAND realm${mode} "${CMAKE_BINARY_DIR}/realm-${mode}.txt")
+  # Culture of the people (src/Culture.h): techniques, workshops, trade, roads, wars between villages.
+  add_executable(culture${mode} tests/Culture.cpp)
+  target_include_directories(culture${mode} PRIVATE examples/scene)
+  target_link_libraries(culture${mode} PRIVATE genesis_package${mode})
+  add_test(NAME culture_${mode} COMMAND culture${mode} "${CMAKE_BINARY_DIR}/culture-${mode}.txt")
   # Quests in the living world (src/Quest.h): field journal, village tasks, goals.
   add_executable(quest${mode} tests/Quest.cpp)
   target_include_directories(quest${mode} PRIVATE examples/scene)
@@ -369,6 +374,9 @@ set_tests_properties(quest_parity PROPERTIES DEPENDS "quest_0;quest_1")
 add_test(NAME realm_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/realm-0.txt" "${CMAKE_BINARY_DIR}/realm-1.txt")
 set_tests_properties(realm_parity PROPERTIES DEPENDS "realm_0;realm_1")
+add_test(NAME culture_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/culture-0.txt" "${CMAKE_BINARY_DIR}/culture-1.txt")
+set_tests_properties(culture_parity PROPERTIES DEPENDS "culture_0;culture_1")
 add_test(NAME ecology_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/ecology-0.txt" "${CMAKE_BINARY_DIR}/ecology-1.txt")
 set_tests_properties(ecology_parity PROPERTIES DEPENDS "ecology_0;ecology_1")

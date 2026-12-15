@@ -15,6 +15,7 @@
 //   eruption      a vent within reach throws fire around itself and ash over the land
 //   people        Settlement.h: villages of the planet's people (Sapience.h) feed on the cells
 //                 around them, grow, learn, build, burn clearings and move away from floods
+//   culture       Culture.h: the villages' tools, workshops, markets, roads, trade and wars
 //   player        burn (put fire to a point), plant (regrow plants), gift (to a village), plus the
 //                 world's own commands (hunt, feed, tame, ride: Living.h); each deed is booked in
 //                 the cell's ledger and the villages around react to it
@@ -27,6 +28,7 @@
 // Deterministic: integer weather, fire, people and ledger, stepped on the world's tick, so a
 // realm is the same in both numeric modes and on every OS, and digest() covers it all.
 #include "Living.h"
+#include "Culture.h"
 #include "Settlement.h"
 #include "Weather.h"
 #include "Wildfire.h"
@@ -42,13 +44,17 @@ using I=std::int64_t;
 using bodyplan::Niche;
 
 struct Config {
-    bool weather=true, fire=true, people=true;
+    bool weather=true, fire=true, people=true, culture=true;
     weather::Config sky{};              // yearMs is taken from the world
     wildfire::Config burn{};
     settlement::Config folk{};          // yearMs and cellMm are taken from the world
+    culture::Config lore{};
     I coverPermille=1000;               // plant cover as fuel (forest 1000, grassland about 500, desert 100)
     I strikeRadiusMm=600000;            // lightning around the players
     I villageSearchMm=500000;           // the first village is founded this close to the first player
+    int startVillages=1;                // villages founded at the start (clans of one people), up to folk.maxVillages
+    I historyYears=0;                   // years the people lived before the game starts (huts, tools, roads, old wars);
+                                        // the land is taken as in balance then (no culls, no fires)
     I surveyParts=4;                    // chronicle surveys per game year
     I droughtSteps=100;                 // drought withers plants this many times a year
     I floodScalePermille=1000;          // flood water to metres of lowland water level
@@ -59,10 +65,10 @@ inline const char* name(ActionKind k) { static const char* n[]={"burn","plant","
 struct Action { ActionKind kind=ActionKind::burn; int player=0; float x=0, z=0; float radiusM=20; };
 
 enum class EventKind : std::uint8_t { strike, fireStarted, fireOut, storm, stormOver, flood, floodOver, drought, droughtOver,
-                                      catastrophe, catastropheOver, village, consequence, attack };
+                                      catastrophe, catastropheOver, village, consequence, attack, culture };
 inline const char* name(EventKind k) {
     static const char* n[]={"strike","fireStarted","fireOut","storm","stormOver","flood","floodOver","drought","droughtOver",
-                            "catastrophe","catastropheOver","village","consequence","attack"};
+                            "catastrophe","catastropheOver","village","consequence","attack","culture"};
     return n[int(k)];
 }
 struct Event {
@@ -71,6 +77,7 @@ struct Event {
     I value=0;                          // by kind: fire cause, flood mm, drought permille, catastrophe kind, damage
     settlement::Event village{};        // kind == village
     int consequence=-1;                 // kind == consequence: index into consequences()
+    culture::Event culture{};           // kind == culture
 };
 
 // What the player and the world did to one ecology cell.
@@ -121,6 +128,7 @@ public:
         cfg_.folk.cellMm=I(wc.ecoCellM*1000.f+.5f);
         cfg_.folk.peoplePerCell=std::max<I>(cfg_.folk.peoplePerCell,1);
         folk_=settlement::Settlements(mind,env,cfg_.folk,seed^0x464f4c4bULL);
+        lore_=culture::Culture(mind,env,cfg_.folk,cfg_.lore,seed^0x4c4f5245ULL);
         grazersKept_=false;
         for (const auto& s:w_.species()) if (s.present && s.niche==Niche::grazer && s.reaction.tameTrust>0) grazersKept_=true;
         nameIndex_=0;
@@ -134,9 +142,12 @@ public:
     const weather::Now& now() const { return sky_.now(); }
     const wildfire::Fire& fire() const { return fire_; }
     const settlement::Settlements& people() const { return folk_; }
+    const culture::Culture& culture() const { return lore_; }
     const std::vector<Consequence>& consequences() const { return chronicle_; }
     const Config& config() const { return cfg_; }
     I ms() const { return ms_; }
+    // The people's clock: game time plus the years they lived before the game (Config::historyYears).
+    I peopleMs() const { return ms_+historyMs_; }
     std::vector<Event> takeEvents() { std::vector<Event> e; e.swap(events_); return e; }
     // The world's own events (Living.h), which the realm reads every tick and passes on.
     std::vector<living::Event> takeWorldEvents() { std::vector<living::Event> e; e.swap(worldEvents_); return e; }
@@ -209,7 +220,7 @@ public:
     std::uint64_t digest() const {
         std::uint64_t h=w_.digest();
         auto u=[&](std::uint64_t v) { h=settlement::detail::mix(h^v)+0x9e3779b97f4a7c15ULL; };
-        u(w_.ecology().digest()); u(sky_.digest()); u(fire_.digest()); u(folk_.digest());
+        u(w_.ecology().digest()); u(sky_.digest()); u(fire_.digest()); u(folk_.digest()); if (cfg_.culture) u(lore_.digest());
         u(std::uint64_t(ms_));
         for (const auto& [k,l]:ledger_)
             for (I v:{I(k),l.killedGrazers,l.killedPredators,l.playerFires,l.naturalFires,l.burntM2,l.planted,l.villageHunt,l.lastV,l.lastG,l.lastP,I(l.flags)}) u(std::uint64_t(v));
@@ -286,7 +297,10 @@ private:
                     folk_.deed(settlement::Settlements::Deed::plant,x,z);
                     break;
                 }
-                case ActionKind::gift: folk_.deed(settlement::Settlements::Deed::gift,x,z); break;
+                case ActionKind::gift:
+                    folk_.deed(settlement::Settlements::Deed::gift,x,z);
+                    if (cfg_.culture) lore_.gift(folk_,x,z);
+                    break;
             }
         }
         actions_.clear();
@@ -434,6 +448,7 @@ private:
         c.eruption=n.catastrophe.active && n.catastrophe.kind==history::Kind::eruption;
         c.month=n.month;
         c.grazersKept=grazersKept_;
+        if (cfg_.culture) c.imports=[this](const settlement::Village& v){ return lore_.imports(v); };
         return c;
     }
 
@@ -441,11 +456,42 @@ private:
         auto c=context(n);
         if (!founded_ && w_.tick()>=30) {
             founded_=true;
-            folk_.found(c,fx,fz,cfg_.villageSearchMm,ms_);
+            historyMs_=std::max<I>(cfg_.historyYears,0)*cfg_.folk.yearMs;
+            const int first=folk_.found(c,fx,fz,cfg_.villageSearchMm,ms_);
+            // Further clans around the first village, a few territories away.
+            for (int k=1;first>=0 && k<std::min(cfg_.startVillages,cfg_.folk.maxVillages);++k) {
+                const auto& v0=folk_.villages()[std::size_t(first)];
+                // The nearest clan shares a little of the first one's hunting grounds (they will quarrel),
+                // the next ones live further out.
+                const I d=k==1 ? folk_.territoryMm()*I(11+(seed_>>8)%9)/10 : folk_.territoryMm()*(5+3*k)/5;
+                I dx,dz; settlement::detail::polar(d,I(k)*6283/std::max(cfg_.startVillages-1,1)+I(seed_%1000),dx,dz);
+                folk_.found(c,v0.xMm+dx,v0.zMm+dz,folk_.territoryMm(),ms_);
+            }
+            if (historyMs_>0) {
+                // The years before: the same land without the culls and fires of the people.
+                auto past=c;
+                past.cull=nullptr; past.ignite=nullptr; past.burning=nullptr;
+                if (cfg_.culture) past.imports=[this](const settlement::Village& v){ return lore_.imports(v); };
+                const I stepMs=std::max<I>(cfg_.folk.yearMs/std::max<I>(cfg_.folk.stepsPerYear,1),1);
+                for (I t=ms_+stepMs;t<ms_+historyMs_+stepMs;t+=stepMs) {
+                    const I at=std::min(t,ms_+historyMs_);
+                    folk_.advance(at,past);
+                    if (cfg_.culture) lore_.advance(folk_,past,at);
+                }
+                folk_.takeEvents();
+                if (cfg_.culture) lore_.takeEvents();
+            }
         }
-        folk_.advance(ms_,c);
+        folk_.advance(ms_+historyMs_,c);
+        if (cfg_.culture) {
+            lore_.advance(folk_,c,ms_+historyMs_);
+            for (const auto& e:lore_.takeEvents()) {
+                Event r; r.kind=EventKind::culture; r.x=float(e.xMm)*.001f; r.z=float(e.zMm)*.001f; r.value=e.value; r.culture=e;
+                events_.push_back(r);
+            }
+        }
         const auto& p=w_.player(0);
-        if (p.active) damage_=folk_.threat(I(p.x*1000.f),I(p.z*1000.f),ms_);
+        if (p.active) damage_=folk_.threat(I(p.x*1000.f),I(p.z*1000.f),ms_+historyMs_);
         for (const auto& e:folk_.takeEvents()) {
             Event r; r.kind=e.kind==settlement::EventKind::attack ? EventKind::attack : EventKind::village;
             r.x=float(e.xMm)*.001f; r.z=float(e.zMm)*.001f; r.value=e.value; r.village=e;
@@ -518,9 +564,9 @@ public:
 
 private:
     template<class A> void state(A& a) {
-        sky_.io(a); fire_.io(a); folk_.io(a);
+        sky_.io(a); fire_.io(a); folk_.io(a); lore_.io(a);
         a(grazersKept_); a(founded_); a(droughtOn_); a(floodOn_); a(nameIndex_);
-        a(ms_); a(damage_); a(lastSurvey_); a(lastDroughtStep_);
+        a(ms_); a(historyMs_); a(damage_); a(lastSurvey_); a(lastDroughtStep_);
         a.list(actions_,[](A& a,Action& x) { a(x.kind); a(x.player); a(x.x); a(x.z); a(x.radiusM); });
         a.map(ledger_,[](A& a,Ledger& l) {
             for (I* v:{&l.killedGrazers,&l.killedPredators,&l.killedOther,&l.playerFires,&l.naturalFires,&l.villageFires,&l.burntM2,&l.planted,
@@ -536,9 +582,10 @@ private:
     weather::Weather sky_;
     wildfire::Fire fire_;
     settlement::Settlements folk_;
+    culture::Culture lore_;
     bool grazersKept_=false, founded_=false, droughtOn_=false, floodOn_=false;
     int nameIndex_=0;
-    I ms_=0, damage_=0, lastSurvey_=0, lastDroughtStep_=-1;
+    I ms_=0, historyMs_=0, damage_=0, lastSurvey_=0, lastDroughtStep_=-1;
     std::vector<Action> actions_;
     std::vector<Event> events_;
     std::vector<living::Event> worldEvents_;
