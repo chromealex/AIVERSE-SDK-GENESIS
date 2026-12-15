@@ -343,10 +343,12 @@ inline std::array<I,3> pigment(Leaf leaf,Layer layer,const Factors& f,const pigm
             const std::array<I,3> straw{380,330,140};
             for (int k=0;k<3;++k) c[k]+=(straw[k]-c[k])*dry/1000;
         }
-        // Anthocyanin against radiation.
+        // Anthocyanin against radiation: it absorbs green and blue (a screen), so it
+        // reddens a leaf by taking light away; it cannot add red a dark leaf does not reflect.
         const I uv=std::clamp<I>(f.need*4,0,500);
-        c[0]+=(260-c[0])*uv/1000;
-        c[1]=c[1]*(1000-uv/2)/1000;
+        c[0]=c[0]*(1000+uv/2)/1000;
+        c[1]=c[1]*(1000-uv*6/10)/1000;
+        c[2]=c[2]*(1000-uv*4/10)/1000;
     }
     for (auto& x:c) x=std::clamp<I>(x,5,1000);
     return c;
