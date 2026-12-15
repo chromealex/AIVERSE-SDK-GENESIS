@@ -333,10 +333,13 @@ struct GroundMaterials {
     std::array<float,4> repeatM{3.f,3.f,2.5f,4.f};
     std::array<std::array<float,3>,4> mean{};   // linear mean colour of each base-colour map
     bool textured=false;
+    bool bare=false;   // no plants on the land (Mars, Venus): sand and rock maps, no grass or leaf litter
 
     void load(gfx::Device& dev) {
         const std::string dir=envDir("GENESIS_TERRAIN_DIR");
         const char* stems[4]={"grass","forest_floor","river_sand","granite_rock"};
+        // A green grass map tinted red turns yellow-green: bare land uses the mineral maps only.
+        if (bare) { stems[0]="river_sand"; stems[1]="granite_rock"; }
         render::MeshBuilder dot;
         dot.addTriangle(dot.addVertex({0,0,0},{0,1,0},0xffffffffu),dot.addVertex({.01f,0,0},{0,1,0},0xffffffffu),dot.addVertex({0,0,.01f},{0,1,0},0xffffffffu));
         palette=render::modelFromParts("genesis-ground-palette",{{"dot",&dot,render::Material{},{}}});

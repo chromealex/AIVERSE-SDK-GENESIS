@@ -760,6 +760,7 @@ public:
         const auto t=terrain_;
         heightCm_=[t](int64_t x,int64_t z) { return tw::heightAtCm(t,x,z); };
         plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM);
+        materials_.bare=cover_<=0 && !spec_.trees;
         materials_.load(dev);
         if (materials_.textured) {
             // The planet's colours over the textures' own: base colour = wanted / texture mean.
@@ -780,11 +781,14 @@ public:
     // ground materials in place (plants and the vertex-colour fallback keep their colours).
     void frost(I permille,bool carbonDioxide) {
         if (!materials_.textured) return;
-        const float f=std::clamp(float(permille)*.001f,0.f,1.f)*.85f;   // patchy: hollows and stones stay dark
-        if (std::fabs(f-frostShown_)<.02f && carbonDioxide==frostCo2_) return;
+        // Patchy (hollows and stones stay dark), in tenths: tile materials are uploaded with the
+        // tile, so a change re-builds the tiles a few per frame (Land::update).
+        // A thin frost on grain tops brightens the ground far more than its share of the area
+        // (Viking Lander 2's frost was microns thick yet plainly white): square root of the cover.
+        const float f=std::round(std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*.85f*10.f)/10.f;
+        if (std::fabs(f-frostShown_)<.05f && carbonDioxide==frostCo2_) return;
         applyFrost(f,carbonDioxide);
-        for (auto& [k,t]:tiles_) if (t.model) for (std::size_t i=0;i<t.model->materials.size() && i<4;++i)
-            t.model->materials[i].baseColor=materials_.materials[i].baseColor;
+        for (auto& [k,t]:tiles_) t.step=0;
     }
 
     void release(gfx::Device& dev) {

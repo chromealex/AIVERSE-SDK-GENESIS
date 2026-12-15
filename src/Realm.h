@@ -172,12 +172,13 @@ public:
         sky_.setOffset(g.startMs+g.lengthMs/8-at);
         return true;
     }
-    // Start the weather in the next spell whose ground is under at least this much frost.
+    // Start the weather in the next clear-aired spell whose ground is under at least this much frost.
     bool forecastFrost(I permille) {
         const I spell=sky_.config().spellMs, at=w_.tick()*1000/30;
         for (I k=at/spell+1;k<at/spell+2001;++k) {
             const I ms=k*spell+spell/2;
-            if (sky_.peek(ms).frostPermille>=permille) { sky_.setOffset(ms-at); return true; }
+            const auto n=sky_.peek(ms);
+            if (n.frostPermille>=permille && n.sky!=weather::Sky::dust) { sky_.setOffset(ms-at); return true; }
         }
         return false;
     }

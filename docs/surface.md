@@ -70,6 +70,12 @@ e^−0,3τ, суточный размах сжимается, видимость
 al. 1992); иней, который день не растопил, лежит весь день. В `genesis_wild` буря красит небо, туман
 и солнце в цвет пыли самой планеты (её почвы из минералов) и гонит позёмку, иней белит грунт.
 
+![Грунт из минералов, бури и иней](images/surface-minerals.jpg)
+
+Кадры сняты в облаке через Vulkan (lavapipe); на GLES/llvmpipe небо PRISMA не рисуется. Верхний ряд —
+текстурированный грунт (`GENESIS_TERRAIN_DIR`, у голых планет берутся карты песка и скалы вместо
+травы), он светлее плоского цвета: текстура делит цвет на своё среднее.
+
 ```sh
 GENESIS_SCENE_PLANET=mars GENESIS_WILD_WEATHER=global-dust genesis_wild   # пик глобальной бури
 GENESIS_SCENE_PLANET=mars GENESIS_WILD_WEATHER=frost genesis_wild         # утренний CO2-иней

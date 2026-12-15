@@ -48,13 +48,13 @@ public:
             for (int i=0;i<n;++i) {
                 h=settlement::detail::mix(h+std::uint64_t(i));
                 const float x=(float(h&0xffff)/65535.f-.5f)*size.x, y=float((h>>16)&0xffff)/65535.f*size.y, z=(float((h>>32)&0xffff)/65535.f-.5f)*size.z;
-                if (snow) b.box({x,y,z},{.05f,.05f,.05f});
+                if (snow) b.box({x,y,z},size.y<20 ? float3{.02f,.02f,.02f} : float3{.05f,.05f,.05f});
                 else b.box({x,y,z},{.03f,.7f,.03f});
             }
             return b.upload(dev);
         };
         rain_=sheet(900,{40,24,40},false);
-        dustSheet_=sheet(1400,{40,10,40},true);
+        dustSheet_=sheet(2400,{40,10,40},true);   // grains of 2 cm
         snow_=sheet(700,{40,24,40},true);
         render::MeshBuilder f; f.color(render::rgba(255,255,255)).cone({0,0,0},.5f,1.f,8);
         flame_=f.upload(dev);
@@ -120,11 +120,16 @@ public:
             l.fogColor=l.fogColor*.4f+ash*.6f; l.skyColor=l.skyColor*.5f+ash*.5f; l.sunColor={l.sunColor.x,l.sunColor.y*.8f,l.sunColor.z*.6f};
         }
         if (const float d=storm(n); d>0) {
-            // Dust scatters the sun into a red-brown glow: the sky and fog take the dust's colour,
-            // the light at the ground follows the weather's own e^-0.3 tau, blue goes first.
+            // Dust scatters the sun into a red-brown glow: the direct beam fades (e^-tau) while the
+            // scattered light (the weather's e^-0.3 tau in all) comes from the whole sky, which
+            // takes the dust's colour, blue going first. The eye adapts: the frame dims as the
+            // square root of the light, so a dark day reads as dim, not black.
             const float k=std::sqrt(d);
-            const float3 glow=dust_*1.6f;
-            l.fogColor=l.fogColor*(1-k)+glow*k; l.skyColor=l.skyColor*(1-k)+glow*k*1.1f;
+            const float adapted=.4f+.6f*std::sqrt(std::max(light,.02f));
+            const float3 glow=dust_*1.8f*adapted;
+            l.sunIntensity=base.sunIntensity*adapted*(1-.7f*k);
+            l.fogColor=l.fogColor*(1-k)+glow*k; l.skyColor=l.skyColor*(1-k)+glow*k*1.4f;
+            l.groundColor=l.groundColor*(1-k)+dust_*k*adapted;
             l.sunColor={l.sunColor.x,l.sunColor.y*(1-.35f*k),l.sunColor.z*(1-.6f*k)};
             l.shadowSoftness=base.shadowSoftness*(1+d*8.f);
         }
@@ -140,9 +145,12 @@ public:
         s.haze=base.haze+std::max(0.f,3.f/std::max(float(n.visibilityM),30.f)-.0002f)*.02f;
         if (n.catastrophe.active && n.catastrophe.kind==history::Kind::eruption) s.mieTint={.9f,.75f,.6f};
         if (const float d=storm(n); d>0) {
+            // More dust in the air, lifted lower and thicker; no stars through it.
             const float m=std::max({dust_.x,dust_.y,dust_.z,.01f});
             s.mieTint={dust_.x/m,dust_.y/m,dust_.z/m};
+            s.mie=base.mie*(1+float(n.dustTauMilli)/2500.f);
             s.coverage=std::max(s.coverage*(1-d),.0f);
+            s.starBrightness=base.starBrightness*(1-d); s.milkyWay=base.milkyWay*(1-d);
         }
     }
 
