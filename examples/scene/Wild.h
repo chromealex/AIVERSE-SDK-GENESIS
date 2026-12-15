@@ -102,14 +102,17 @@ inline std::vector<living::Species> wildSpecies(const Spec& s,const std::vector<
         auto sp=living::species(s.plan(n),b[std::size_t(n)],densityPermille,s.gravityMilliG,s.environment.locked ? 0 : 1000);
         if (n==bodyplan::Niche::grazer) {
             sp.lines=grazerLines;
-            // The scene draws the deer template for the herd: keep its size for LOD and spacing.
-            sp.lengthMm=std::max<I>(s.anatomy.trunkMm,100);
-            sp.heightMm=std::max<I>(s.anatomy.legMm+s.anatomy.depthMm+s.anatomy.neckMm/2,100);
+            // The scene draws the deer template for the herd: keep its size for LOD and spacing
+            // (an atlas species is drawn with its own plan's body).
+            if (!s.fromAtlas) sp.lengthMm=std::max<I>(s.anatomy.trunkMm,100);
+            if (!s.fromAtlas) sp.heightMm=std::max<I>(s.anatomy.legMm+s.anatomy.depthMm+s.anatomy.neckMm/2,100);
             if (!s.grazerLiving) sp.present=false;
         }
         if (n==bodyplan::Niche::predator) {
-            sp.lengthMm=std::max<I>(s.predatorAnatomy.trunkMm,100);
-            sp.heightMm=std::max<I>(s.predatorAnatomy.legMm+s.predatorAnatomy.depthMm,100);
+            if (!s.fromAtlas) {
+                sp.lengthMm=std::max<I>(s.predatorAnatomy.trunkMm,100);
+                sp.heightMm=std::max<I>(s.predatorAnatomy.legMm+s.predatorAnatomy.depthMm,100);
+            }
             if (!s.grazerLiving) sp.present=false;   // no hunters without prey
         }
         out.push_back(std::move(sp));

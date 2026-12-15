@@ -40,7 +40,7 @@
 | `environment` | планета в ключах `world` |
 | `exoplanet` | `name`, `verdict`, `biochemistry`, `why`, `notes`, `derived`, `references`, `future` из ответа `exoplanet` |
 | `history` | сид, эпохи, число линий, вымираний, захватов ниш и катастрофы |
-| `biomes` | `id`, `kind`, `zone`, `areaPpm`, `meanTenthsC`, `rainMm`, `nppGm2`, `marine` |
+| `biomes` | `id`, `kind`, `zone`, `latMeanTenths` (средняя широта, десятые градуса), `areaPpm`, `meanTenthsC`, `rainMm`, `nppGm2`, `marine` |
 | `tree` | узлы `{id, parent, kind: root/clade/species/extinct, label, species?, line?, niche?, topology?, innovation?, born, died, cause}`: корень «первая жизнь» → микробы; фотосинтез → водные растения → наземные ярусы; линии животных из `history`, сжатые до ветвлений, новшеств (сменился признак, ниша или биом — `innovation`) и листьев |
 | `species` | `id` (`a<линия>`, `p<n>`, `m<n>`), `kingdom` (animal/plant/microbe), `group` (ниша или ярус), `place`, `biomes`, `mesh` (id формы), поля плана (`bodyplan`/`plantplan`), `vector`, `reasons` |
 | `forms` | меши: виды одной ниши, одного строения тела и одного класса массы (×1,6) делят модель; `representative` — самый многочисленный, его `vector` |
@@ -58,6 +58,21 @@
 * `eyes`, `colour`, `place`; у растений — `height`, `form`, `colour`, `place`; у микробов — `habitat`.
 
 C++: `atlas::build(Input, Settings)` в `src/Atlas.h`.
+
+### Атлас в живом мире и в игре
+
+`world` для каталожной планеты или запроса `exoplanet` несёт атлас в поле `atlas` (ключ `atlas`,
+[world.md](world.md)). `src/AtlasPick.h` выбирает виды места: для каждой ниши — вид биома, ближайшего
+к широте места (моря — для пловцов), иначе самый многочисленный вид ниши на планете; для каждого
+яруса — растение того же биома. По этим видам:
+
+* `genesis_wild` и `genesis_scene` строят животных и растения (план, размер, окраска, поведение
+  из плана), а тела запекают из `vector` вида атласа, то есть те же меши, что `examples/atlas.py`
+  экспортирует для его формы `mesh`; в консоли — строка `atlas: land biome …` с id видов и форм.
+  Место — `GENESIS_SCENE_LATITUDE` (десятые градуса, 450);
+* `kit::read(reply, planet, &error, latitudeTenths)` кладёт их в `planet.animals`/`planet.plants`
+  с `id`, `mesh` и `biomes`; все виды атласа — в `planet.atlasAnimals`/`atlasPlants` (например,
+  чтобы заселить другие биомы своей карты).
 
 ## Инструмент `examples/atlas.py`
 

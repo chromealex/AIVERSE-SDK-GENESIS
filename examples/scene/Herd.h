@@ -28,6 +28,7 @@
 //   swimmers school in the nearest water at least 2 m deep (the open sea past the drawn terrain
 //   counts); crawlers forage around trees and scurry from walkers.
 #pragma once
+#include "AtlasPick.h"
 #include "Behavior.h"
 #include "Ecosystem.h"
 #include "Landscape.h"
@@ -92,6 +93,11 @@ struct Spec {
     std::array<bodyplan::Plan,5> plans{};
     bodyplan::Environment environment{};
     const bodyplan::Plan& plan(bodyplan::Niche n) const { return plans[std::size_t(n)]; }
+    // The planet's atlas (world key `atlas`, src/AtlasPick.h): the species of the atlas tree that live
+    // where the scene stands replace the world's plans, one per niche and vegetation layer.
+    bool fromAtlas=false;
+    int atlasLand=-1, atlasSea=-1;                       // atlas biome ids of the place
+    std::array<std::string,5> atlasId, atlasMesh, atlasVector;   // by niche; empty: no atlas species
     bool planned=false;          // schema 29: vegetation comes from the plant plans
     std::vector<Plant> plants;   // viable layers only, canopy first; empty before schema 29 or on a barren world
     const Plant* plant(const char* layer) const {
@@ -207,8 +213,7 @@ inline Spec readWorld(const std::string& reply) {
         return std::array<float,3>{float(c.arr[0].num()),float(c.arr[1].num()),float(c.arr[2].num())};
     };
     s.planned=doc.find("plantPlans")!=nullptr;
-    for (const auto& p:doc["plantPlans"].arr) {
-        if (!p["viable"].boolean()) continue;
+    const auto readPlant=[&](const plugins::json::Value& p) {
         Plant x;
         x.layer=p["layer"].str(); x.habit=p["habit"].str(); x.stem=p["stem"].str(); x.leaf=p["leaf"].str();
         x.heightMm=num(p,"heightMm",0); x.crownMm=num(p,"crownMm",0); x.stemMm=num(p,"stemMm",0);
@@ -217,10 +222,51 @@ inline Spec readWorld(const std::string& reply) {
         x.leaves=num(p,"leaves",0); x.coverPermille=num(p,"coverPermille",0);
         x.ribs=p["ribs"].boolean(); x.floats=p["floats"].boolean();
         x.leafColor=rgb(p["leafColor"],x.leafColor); x.stemColor=rgb(p["stemColor"],x.stemColor); x.accent=rgb(p["accent"],x.accent);
-        s.plants.push_back(std::move(x));
+        return x;
+    };
+    for (const auto& p:doc["plantPlans"].arr) if (p["viable"].boolean()) s.plants.push_back(readPlant(p));
+    bool atlasAnimals=false;
+    // The atlas's species of this place replace the world's plans (AtlasPick.h).
+    if (const auto* atlas=atlaspick::atlasOf(doc)) {
+        const auto pick=atlaspick::pick(*atlas,atlaspick::latitudeFromEnv());
+        s.fromAtlas=true;
+        s.atlasLand=pick.land; s.atlasSea=pick.sea;
+        s.planned=true;
+        s.plants.clear();
+        for (const auto* p:pick.plants) if (p) s.plants.push_back(readPlant(*p));
+        const auto anatomyOf=[](const bodyplan::Plan& p) {
+            Anatomy a;
+            a.trunkMm=std::max<I>(p.lengthMm-p.neckMm-p.headMm-p.tailMm,p.lengthMm/2);
+            a.depthMm=p.depthMm; a.widthMm=p.widthMm; a.legMm=p.legMm; a.neckMm=p.neckMm; a.headMm=p.headMm;
+            a.tailMm=p.tailMm; a.hornPermille=std::clamp<I>(p.hornMm*1000/std::max<I>(p.headMm,1),0,1000);
+            a.earPermille=p.earPermille; a.eyePermille=std::clamp<I>(p.eyePermille/2,0,1000);
+            return a;
+        };
+        bool any=false;
+        for (auto n:bodyplan::niches) {
+            const auto* v=pick.animals[std::size_t(n)];
+            auto& plan=s.plans[std::size_t(n)];
+            if (!v) { plan.viable=false; continue; }
+            plan=readPlan(*v);
+            plan.viable=true;
+            any=true;
+            s.atlasId[std::size_t(n)]=(*v)["id"].str();
+            s.atlasMesh[std::size_t(n)]=(*v)["mesh"].str();
+            if (const auto* vec=v->find("vector")) s.atlasVector[std::size_t(n)]=plugins::json::dump(*vec);
+        }
+        const auto& gz=s.plans[std::size_t(bodyplan::Niche::grazer)];
+        const auto& pr=s.plans[std::size_t(bodyplan::Niche::predator)];
+        grazer=gz.viable;
+        s.grazerLiving=gz.viable;
+        if (gz.viable) { s.anatomy=anatomyOf(gz); s.grazers=std::max<I>(s.grazers,16); }
+        s.predator=gz.viable && pr.viable;
+        if (pr.viable) s.predatorAnatomy=anatomyOf(pr);
+        if (!any) { s.grazerLiving=false; s.predator=false; }
+        atlasAnimals=any;
     }
     if (s.planned) s.trees=!s.plants.empty();
     s.noAnimals=doc.find("simulated") && !doc["simulated"].boolean() && !grazer;
+    if (s.fromAtlas) s.noAnimals=!atlasAnimals;
     // A real planet: what the exoplanet method derived (Surface.h). Its air's CO2 colours the sky.
     auto& sp=s.surfacePlanet;
     if (const auto* x=doc.find("exoplanet"); x && x->isObject()) {

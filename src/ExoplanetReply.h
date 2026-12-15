@@ -468,6 +468,16 @@ inline Value uncertaintyValue(const uncertainty::Result& r) {
 // derived conditions as `world` keys (the `request` of the exoplanet reply);
 // keys given explicitly win. `summary` receives the planet's name and verdict.
 struct Expanded { std::string args; bool planet=false; Value summary; Planet derived; std::string id; };
+// Keys only the exoplanet model takes ("planet":"trappist-1e","atmosphere":"retained"): they go
+// with a catalogue id into the exoplanet request.
+inline bool astroKey(const std::string& k) {
+    static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
+        "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","volatilesPermille","photosynthesisEdgeNm","atmosphere"};
+    for (const char* a : astro) if (k==a) return true;
+    return false;
+}
+
 inline Expanded expand(const std::string& args) {
     Expanded e;
     e.args=args;
@@ -481,12 +491,9 @@ inline Expanded expand(const std::string& args) {
     if (ex && !ex->isObject()) throw std::invalid_argument("Expected exoplanet as an exoplanet request object");
     Options o;
     auto inner=Value::object();
-    // Keys only the exoplanet model takes ("planet":"trappist-1e","atmosphere":"retained") go with the
-    // catalogue id; before, a method rejected them and `world` hid that as "outside the simulation".
-    static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
-        "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
-        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","volatilesPermille","photosynthesisEdgeNm","atmosphere"};
-    auto isAstro=[&](const std::string& k) { for (const char* a : astro) if (k==a) return true; return false; };
+    // Exoplanet keys next to a catalogue id (astroKey); before, a method rejected them and `world`
+    // hid that as "outside the simulation".
+    auto isAstro=[](const std::string& k) { return astroKey(k); };
     if (id) {
         inner.set("planet",*id);
         for (const auto& [k,v] : obj.obj) if (isAstro(k)) inner.set(k,v);
