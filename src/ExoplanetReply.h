@@ -8,6 +8,7 @@
 #include "Exoplanet.h"
 #include "ExoplanetCatalog.h"
 #include "ExoplanetSources.h"
+#include "ExoplanetUncertainty.h"
 #include "PlantPlan.h"
 #include "engine/platform/PluginJson.h"
 #include <map>
@@ -58,6 +59,7 @@ struct Options {
     std::string catalogue;              // the catalogue id the request started from
     evolution::Settings settings;
     std::vector<double> timeline;       // ages to show the planet at, Gyr
+    int uncertainty=0;                  // samples of the catalogue errors (0: off)
 };
 
 // Request keys: a catalogue id under "planet", then any measured value.
@@ -139,6 +141,32 @@ inline Input parse(const std::string& args,Options& o) {
             if (!(x>=r.first && x<=r.second))
                 throw std::invalid_argument("Expected "+key+" in "+number(r.first)+".."+number(r.second));
             in.*(it->second)=x;
+            // A new value: the catalogue's error no longer applies, unless the request gives one.
+            if (const auto* er=obj.find("errors"); !(er && er->isObject() && er->find(key))) in.errors.erase(key);
+        } else if (key=="uncertainty") {
+            // true: 256 samples; or a number of samples.
+            if (v.type==Value::Type::Bool) o.uncertainty=v.b ? 256 : 0;
+            else if (v.type==Value::Type::Number) {
+                const double n=decimal(v.s);
+                if (n!=double((long long)n) || n<16 || n>4096) throw std::invalid_argument("Expected uncertainty true, false or 16..4096 samples");
+                o.uncertainty=int(n);
+            } else throw std::invalid_argument("Expected uncertainty true, false or 16..4096 samples");
+        } else if (key=="errors") {
+            // One-sigma errors of the request's values: {"massEarth": 0.1} or {"massEarth": [minus, plus]};
+            // null drops a catalogue error (the value is then held fixed).
+            if (!v.isObject()) throw std::invalid_argument("Expected errors as an object of one-sigma errors");
+            for (const auto& [k,e] : v.obj) {
+                if (!uncertainty::param(k)) throw std::invalid_argument("No error can be given for "+k);
+                if (e.type==Value::Type::Null) { in.errors.erase(k); continue; }
+                auto one=[&](const Value& x) {
+                    const double d=x.type==Value::Type::Number ? decimal(x.s) : -1;
+                    if (!(d>=0 && d<=1e6)) throw std::invalid_argument("Expected a non-negative error for "+k);
+                    return d;
+                };
+                if (e.type==Value::Type::Array && e.arr.size()==2) in.errors[k]={one(e.arr[0]),one(e.arr[1])};
+                else if (e.type==Value::Type::Number) { const double d=one(e); in.errors[k]={d,d}; }
+                else throw std::invalid_argument("Expected an error for "+k+" as a number or [minus, plus]");
+            }
         } else throw std::invalid_argument("Unknown exoplanet key "+key);
     }
     if (!known(in.semiMajorAU) && !known(in.periodDays)) throw std::invalid_argument("An orbit needs semiMajorAU or periodDays");
@@ -393,6 +421,45 @@ inline Value levers(const Input& measured,const Planet& base) {
     return r;
 }
 
+// The spread of every number from the catalogue errors (ExoplanetUncertainty.h).
+inline Value uncertaintyValue(const uncertainty::Result& r) {
+    auto stat=[](const uncertainty::Stats& s,int samples) {
+        auto y=Value::object();
+        y.set("median",Value::number(number(s.median))).set("low",Value::number(number(s.low))).set("high",Value::number(number(s.high)))
+         .set("low95",Value::number(number(s.low95))).set("high95",Value::number(number(s.high95)));
+        if (s.count!=samples) y.set("samples",Value::number(int64_t(s.count)));
+        return y;
+    };
+    auto shares=[&](const std::vector<std::pair<std::string,int>>& v) {
+        auto y=Value::object();
+        for (const auto& [k,n] : v) y.set(k,Value::number(int64_t(std::llround(1000.0*n/r.samples))));
+        return y;
+    };
+    auto inputs=Value::array();
+    for (const auto& v : r.varied) {
+        auto y=Value::object();
+        y.set("key",Value::string(v.key));
+        if (v.key!="inclination") y.set("value",Value::number(number(v.value))).set("minus",Value::number(number(v.error.minus)))
+                                     .set("plus",Value::number(number(v.error.plus)));
+        y.set("how",Value::string(v.how));
+        inputs.push(std::move(y));
+    }
+    auto fixed=Value::array();
+    for (const auto& k : r.fixed) fixed.push(Value::string(k));
+    auto quantities=Value::object();
+    for (const auto& [k,st] : r.quantities) quantities.set(k,stat(st,r.samples));
+    auto out=Value::object();
+    out.set("samples",Value::number(int64_t(r.samples)))
+       .set("method",Value::string("Latin hypercube over split-normal one-sigma catalogue errors, inputs independent; "
+                                   "low/high = 16th/84th percentile, low95/high95 = 2.5th/97.5th"))
+       .set("inputs",std::move(inputs)).set("fixed",std::move(fixed))
+       .set("climatePermille",shares(r.climate)).set("stagePermille",shares(r.stage))
+       .set("liquidWaterPermille",Value::number(int64_t(std::llround(1000.0*r.liquidWater/r.samples))))
+       .set("habitablePermille",stat(r.habitablePermille,r.samples))
+       .set("quantities",std::move(quantities));
+    return out;
+}
+
 // A request of any other method may name a real planet: `"planet": "<id>"`
 // or `"exoplanet": {<exoplanet request>}`. It is replaced by the planet's
 // derived conditions as `world` keys (the `request` of the exoplanet reply);
@@ -441,6 +508,16 @@ inline std::string reply(const std::string& args) {
     auto out=Value::object();
     out.set("schema",Value::number(int64_t(1))).set("experiment",Value::string("exoplanet"));
     auto main=planetValue(p,o);
+    if (o.uncertainty>0) {
+        // Model and model-family limits are not in this spread: only the measurement errors.
+        const auto u=uncertainty::run(in,o.uncertainty,0x9E3779B97F4A7C15ull);
+        for (auto& [k,v] : main.obj) if (k=="derived") for (auto& [key,x] : v.obj)
+            for (const auto& [qk,st] : u.quantities) if (qk==key && st.count>0) {
+                x.set("low",Value::number(number(st.low))).set("high",Value::number(number(st.high)));
+                break;
+            }
+        main.set("uncertainty",uncertaintyValue(u));
+    }
     for (const auto& [k,v] : main.obj) out.set(k,v);
     if (o.levers) out.set("levers",levers(in,p));
     // Plants but not yet animals: the same planet when its air has the oxygen
