@@ -13,6 +13,9 @@
 //   planets  Mars, Venus, Titan with their measured air and albedo; early
 //            Mars with 2 bar CO2 + 6 % H2 against Turbet et al. (2020)
 //   THAI     TRAPPIST-1e in the four GCMs of THAI I (dry) and II (ocean)
+//   zone     habitable-zone edges: the column's own runaway (Simpson-Nakajima)
+//            and maximum-greenhouse limits and the model's freezing edge
+//            against Kopparapu et al. (2014); locked planets against Yang et al. (2014a)
 //   JWST     rocky planets whose thermal emission shows no thick air: the
 //            model's cosmic shoreline should leave them thin or bare
 //
@@ -84,6 +87,50 @@ inline Input yang14(double flux) {
     e.teffK=3400; e.luminositySun=0.0204; e.massSun=0.416; e.radiusSun=0.416; e.locked=1; e.retained=true;
     e.semiMajorAU=std::sqrt(e.luminositySun/flux);
     return e;
+}
+// Habitable-zone edges the way the 1D models of Kopparapu et al. (2013, 2014)
+// find them, but with this column: 1 bar N2, 330 ppm CO2, saturated water,
+// ground 0.32 (their surface albedo), no clouds.
+// Steam limit: the emission of a saturated column whose surface is far past
+// the runaway (600 K), where it no longer depends on the surface.
+inline double steamLimit() {
+    column::Air a; a.surfaceK=600; a.backgroundPa=1e5; a.co2Pa=33; a.wet=1/0.77; a.g=9.81;
+    return column::olr(a,200).olr;
+}
+// Runaway edge: the flux whose absorbed share equals the steam limit, albedo
+// of a hot (330 K, the shortwave table's warm end) wet column.
+inline double columnInner(double teff) {
+    column::Air h; h.surfaceK=330; h.backgroundPa=1e5; h.co2Pa=33; h.wet=1/0.77; h.g=9.81;
+    const double A=column::reflect(h,0,0.32,teff,column::starBands(teff)).clear;
+    return steamLimit()/((1-A)*1361/4);
+}
+// Maximum greenhouse: a 273 K surface under 8 bar of CO2 (where the model caps
+// CO2; Kopparapu's minimum lies at ~8 bar), stratosphere at the skin of what it absorbs.
+inline double columnOuter(double teff) {
+    column::Air a; a.surfaceK=273.15; a.backgroundPa=1e5; a.co2Pa=8e5; a.wet=1/0.77; a.g=9.81;
+    const double A=column::reflect(a,0,0.32,teff,column::starBands(teff)).clear;
+    double s=0.5;
+    for (int i=0;i<40;++i) {
+        const double asr=s*(1-A)*1361/4;
+        s=column::olr(a,std::sqrt(std::sqrt(asr/(2*5.670374419e-8)))).olr/((1-A)*1361/4);
+    }
+    return s;
+}
+// An Earth twin (1 M_earth, 24 h day, Earth's water and carbon, air kept) of a
+// star of `teff` at `flux` S_earth.
+inline Input twin(double teff,double flux) {
+    Input p=catalog::sun({});
+    p.name="twin"; p.teffK=teff;
+    p.semiMajorAU=std::sqrt(1/flux); p.eccentricity=0; p.massEarth=1; p.radiusEarth=1;
+    p.rotationHours=24; p.tiltDeg=23.44; p.locked=0; p.retained=true;
+    return p;
+}
+// The model's own outer edge: the lowest flux where the twin is not frozen over
+// (carbonate-silicate thermostat, snowball-edge state included).
+inline double modelOuter(double teff) {
+    double lo=0.1, hi=1;
+    for (int i=0;i<14;++i) { const double m=std::sqrt(lo*hi); (std::string(derive(twin(teff,m)).climate)=="frozen" ? lo : hi)=m; }
+    return std::sqrt(lo*hi);
 }
 }
 
@@ -198,6 +245,33 @@ inline std::vector<Row> rows() {
     }
     add({"THAI","Hab2 planetary albedo",value(derive(thai(true,true)),"bondAlbedo"),0.18,0.12,0.24,"","THAI II GCMs 0.15-0.21"});
 
+    // ---- Habitable-zone edges ------------------------------------------------------------
+    // Kopparapu et al. (2014) for 1 M_earth. The model takes their runaway edge as
+    // published; these rows ask whether its own column would put the edges there.
+    add({"zone","steam-atmosphere emission limit",steamLimit(),280,260,300,"W/m2",
+         "1D models ~280 (Kopparapu et al. 2014), 282 (Goldblatt et al. 2013); the column overshoots to ~340 W/m2 near 350 K before it"});
+    for (double teff : {2600.0,3400.0,5780.0,7200.0}) {
+        const double k=exoplanet::detail::seff(exoplanet::detail::runaway,teff);
+        Row r{"zone","runaway edge from the column, "+std::to_string(int(teff))+" K star",columnInner(teff),k,0.9*k,1.1*k,"S_earth",
+              "Kopparapu et al. 2014, 1 M_earth, +-10 %; albedo of a 330 K column (the shortwave table's end)"};
+        if (teff>7000) { r.source="Kopparapu et al. 2014: the hot star's light meets a steam air whose Rayleigh albedo the table (<= 330 K) lacks, so the edge comes out low"; r.known=true; }
+        add(r);
+    }
+    for (double teff : {3400.0,5780.0}) {
+        const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
+        Row r{"zone","maximum-greenhouse edge from the column (8 bar CO2), "+std::to_string(int(teff))+" K star",columnOuter(teff),k,0.9*k,1.1*k,"S_earth",
+              "Kopparapu et al. 2014; the column's 8 bar CO2 air at 273 K emits ~86 W/m2, ~20 more than theirs: weaker CO2 continuum and far wings than Kasting-type models, no CO2 condensation"};
+        r.known=true;
+        add(r);
+    }
+    for (double teff : {3400.0,5780.0}) {
+        const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
+        Row r{"zone","Earth twin freezes over below, "+std::to_string(int(teff))+" K star",modelOuter(teff),k,0.9*k,1.1*k,"S_earth",
+              "Kopparapu et al. 2014 maximum greenhouse; a frozen water planet keeps 1 % of its carbon in the air (~0.9 bar), far short of the 8 bar of the edge, and the edge is the warmest belt at 276 K"};
+        r.known=true;
+        add(r);
+    }
+
     // ---- Locked water planets: day-side clouds ------------------------------------------
     // The deck's cover is fitted on the two cloud-permitting SAM planets (calibration
     // rows); the flux sweep and the inner edge are checks.
@@ -209,7 +283,7 @@ inline std::vector<Row> rows() {
          0.08,0.04,0.12,"","SAM flux sweep, Yang et al. 2023: ~0.08 per 400 W/m2 (a small-domain run, Lefevre et al. 2021: ~0.03)"});
     {
         Row r{"locked","inner edge, 3400 K star",value(derive(yang14(1)),"lockedRunawayFluxEarth"),1.626,1.46,1.79,"S_earth",
-              "Yang et al. 2014a (CAM3) 1.626; the deck moves the edge from the 1D 0.94 but the absorbed-flux threshold stays the 1D one"};
+              "Yang et al. 2014a (CAM3) 1.626; the deck moves the edge from the 1D 0.93 but the absorbed-flux threshold stays the 1D one"};
         r.known=true;
         add(r);
     }

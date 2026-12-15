@@ -122,7 +122,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Orbit | Kepler III; orbit-mean flux L/a²/√(1−e²) | |
 | Mass from m sin i | median orientation sin i = √3/2 | |
 | Body | Earth-like rock R = M^0.27; radius above it: up to 50 % water at +25 %, an envelope beyond +30 % | Zeng, Sasselov & Jacobsen 2016 |
-| Zone edges | S_eff(T_eff) polynomials, runaway × M^0.044, × 1.1 for 3D clouds and dry subtropics | Kopparapu et al. 2013 (erratum values), 2014; Leconte et al. 2013; Wolf & Toon 2015 |
+| Zone edges | S_eff(T_eff) polynomials as published, runaway edge for 0.1, 1 and 5 M⊕ (linear in log mass); checked against the column (docs/validation.md) | Kopparapu et al. 2014 |
 | XUV history | saturated 10⁻³ L_bol until t_sat = 0.1 Gyr · M⁻² (≤ 7 Gyr), then t^−1.23 | Ribas et al. 2005; Jackson et al. 2012; West et al. 2008 |
 | Air kept | cosmic shoreline: retention r = 2.0 (v_esc/v⊕)^2.5 / XUV, kept share r⁴/(1+r⁴) normalised to Earth; fitted on 13 JWST rocky planets and the Solar System with leave-one-out ([validation.md](validation.md#calibrating-the-cosmic-shoreline)) | Zahnle & Catling 2017 |
 | Air amount | Earth's inventory per unit mass: background pressure ∝ g² | |
