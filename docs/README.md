@@ -74,6 +74,7 @@ Labels:
 | Riding, pack and draught animals under gravity | `src/Mount.h` | [mount.md](mount.md) *RU* |
 | Biomes on the game map, migrations, day and night | `src/Landscape.h`, `src/Biome.h` | [landscape.md](landscape.md) *RU* |
 | Plant wind sway, growth and seasons on TerraWeave | `src/PlantLife.h`, `src/PlantLifeTerra.h` | [plantlife.md](plantlife.md) *RU* |
+| Leaf pigments from the light at the leaf (star, air, water, photosynthesis edge) | `src/Pigment.h` | [pigments.md](pigments.md) *RU* |
 | Sky, haze and sunlight from the planet (PRISMA) | `src/Sky.h` | [sky.md](sky.md) |
 
 ## Scenes, Studio and agents

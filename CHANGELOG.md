@@ -8,6 +8,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Changed: plant colours from the light at the leaf
+- Leaf colour is computed from the surface photon spectrum (`src/Pigment.h`, [docs/pigments.md](docs/pigments.md)): Planck star, Rayleigh, ozone (column from O2 and the star's UV), water vapour bands, water above aquatic fronds; Kiang et al. 2007 rules place the antenna, reaction centre and accessory pigments; reflectance through the CIE observer. Sun green, F stars red-orange, red dwarfs near black with the oxygenic 750 nm edge, teal with near-infrared photosynthesis; kelp dark red. Earth's leaves are darker than before (physical albedo, linear G 0.086 instead of 0.28).
+- New planet key `photosynthesisEdgeNm` (600-1100, default 750) in every method; `exoplanet` passes its own through. Plant plans gain `autumnColor`, `chillColor`, `pigments` (additive). `exoplanet` `biochemistry.leaf` (additive). Autumn colours in `PlantLife` come from the plan; `coat` camouflage follows the month's foliage; `bodyplan` tint follows the planet's foliage against Earth's instead of the red share.
+- Atlas plant cards show the leaf spectrum, pigments and season colours; Studio's exoplanet window shows leaf pigments; the living world colours untextured Terra leaves with the plan.
+
 ### Changed: stable atlas species ids (id scheme 2)
 - `atlas` species and form ids no longer come from line numbers or positions (`a17`, `p0`, `m1`, `f3`), which changed with every model edit and broke game saves and links. They are built from what the species is (`src/AtlasId.h`): `a.<niche>.<topology>.<home biome>`, `p.<layer>.<habit>.<stem>.<leaf>`, `m.<habitat>`, forms `f.<niche>.<topology>.<size class>`; collisions get `~2`, `~3` by latitude. Replies carry `idScheme: 2`; every species and form keeps its old id as `legacyId`. New key `resolve` (up to 64 saved ids) answers `resolved: [{id, species, match: exact/nearest/legacy/none}]`; C++ `atlasid::resolve`, `kit::find(planet, id)`; `kit::Animal`/`kit::Plant` gain `legacyId`. `atlas` is experimental; reply schema stays 1, `world` schema stays 30. Migration in [docs/atlas.md](docs/atlas.md#стабильные-id-видов-схема-2-srcatlasidh).
 

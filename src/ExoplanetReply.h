@@ -315,6 +315,21 @@ inline Value planetValue(const Planet& p,const Options& o) {
     auto bio=Value::object();
     bio.set("solvent",Value::string(b.solvent)).set("speculative",Value::boolean_(b.speculative))
        .set("chemistry",Value::string(b.chemistry)).set("pigmentPeakNm",Value::number(int64_t(std::llround(b.pigmentPeakNm))));
+    if (b.leaf.peakNm>0) {
+        // Land leaves under this star and air (Pigment.h): where the pigments sit and the colours they leave.
+        const auto& g=b.leaf;
+        auto rgbValue=[](const std::array<pigment::I,3>& c) { auto a=Value::array(); for (auto x:c) a.push(Value::number(number(double(x)/1000))); return a; };
+        auto refl=Value::array();
+        for (auto r:g.reflectance) refl.push(Value::number(int64_t(r)));
+        auto leaf=Value::object();
+        leaf.set("peakNm",Value::number(int64_t(g.peakNm))).set("coreNm",Value::number(int64_t(g.coreNm)))
+            .set("accessoryNm",Value::number(int64_t(g.accessoryNm))).set("redEdgeNm",Value::number(int64_t(g.redEdgeNm)))
+            .set("ozoneDu",Value::number(int64_t(g.ozoneDu))).set("usablePermille",Value::number(int64_t(g.usablePermille)))
+            .set("broadPermille",Value::number(int64_t(g.broadPermille)))
+            .set("leafColor",rgbValue(g.leaf)).set("autumnColor",rgbValue(g.autumn)).set("chillColor",rgbValue(g.chill))
+            .set("look",Value::string(pigment::words(g.leaf))).set("reflectance",std::move(refl));
+        bio.set("leaf",std::move(leaf));
+    }
     if (*b.alternative) bio.set("alternativeSolvent",Value::string(b.alternative));
     if (b.paceEarth>0) bio.set("pacePermille",Value::number(int64_t(std::llround(1000*b.paceEarth))));
     if (*b.temperatureClass) bio.set("temperatureClass",Value::string(b.temperatureClass)).set("beltC",Value::number(number(b.beltC)));
