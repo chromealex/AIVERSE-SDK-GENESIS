@@ -56,8 +56,8 @@ void experiment() {
 }
 ```
 
-[开发者指南](docs/guide.md) · [API](docs/api.md) · [示例游戏](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[开发者指南](docs/guide.md) · [API](docs/api.md) · [游戏模板](templates/planet-game/README.md) · [示例游戏](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## 限制与许可
 
-已在 macOS 和 Metal 上测试。仅支持静态姿势。写实度取决于源模型和照明。30 个源模型遵循 CC0。SDK 代码采用 Apache-2.0 许可证（[LICENSE](LICENSE)）。Virtual Earth 科研方向已从 SDK 中拆分并冻结。
+已在 Linux、macOS 和 Windows 上测试。身体带有行走、奔跑、游泳和飞行动画。写实度取决于源模型和照明。30 个源模型遵循 CC0。SDK 代码采用 Apache-2.0 许可证（[LICENSE](LICENSE)）。Virtual Earth 科研方向已从 SDK 中拆分并冻结。

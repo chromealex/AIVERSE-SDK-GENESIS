@@ -49,7 +49,7 @@ endforeach()
 add_executable(morph examples/Morph.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph PRIVATE ${genesis_no_contract})
-# Creature baker of the demo scene (examples/scene/Bake.h): vector -> mesher -> walking GLB.
+# Creature baker of the demo scene (src/Bake.h): vector -> mesher -> walking GLB.
 add_executable(genesis_bake examples/scene/Bake.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(genesis_bake PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(genesis_bake PRIVATE ${genesis_no_contract})
@@ -89,7 +89,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
@@ -259,6 +259,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(sapience${mode} tests/Sapience.cpp)
   target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
   add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
+  # Game kit (src/Kit.h) behind templates/planet-game: reply -> plans -> baked bodies -> living world.
+  add_executable(kit${mode} tests/Kit.cpp)
+  target_link_libraries(kit${mode} PRIVATE genesis_package${mode})
+  add_test(NAME kit_${mode} COMMAND kit${mode})
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
   target_include_directories(game${mode} PRIVATE examples/game)

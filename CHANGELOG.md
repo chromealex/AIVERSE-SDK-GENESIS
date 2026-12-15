@@ -8,6 +8,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Fixed
+- `world` with a catalogue planet no longer hides a mistyped key as "outside the world simulation's conditions": it fails with `Unknown or invalid parameter: <key>`.
+- Exoplanet keys next to a catalogue id (`{"planet":"trappist-1e","atmosphere":"retained"}`, `"atAgeGyr"`, star and orbit values) reach the exoplanet model in every method; before they were dropped or rejected.
+- Bodies whose foot digit starts on a tiny last leg segment (red-star flyers) bake again: the gait skips the zero-length joint instead of failing with "Leg segment shorter than 1 um".
+
 ### Added: paper A reproduces through the engine
 - `tools/reproduce/reproduce.sh` fetches AIVERSE at the pinned revision, builds GENESIS, runs CTest in both numeric modes, writes the data of every paper-A figure with `genesis_paper0`/`genesis_paper1` (`tools/reproduce/PaperData.cpp`, byte-identical in both modes) and draws them (`tools/reproduce/figures.py`) into `paper/A/data` and `paper/A/figures`; `tools/reproduce/Dockerfile` does the same in a container ([docs/reproduce.md](docs/reproduce.md)).
 - `CITATION.cff` (cites the AIVERSE engine at the pin) and `.zenodo.json` (archive metadata; no release or DOI yet).
@@ -45,6 +50,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - `gait` gait ladder with transitions, jumps, climbing, digging, paddling, flight and swim manoeuvres, and emotion poses (#37); stride budget from the planar IK reach (#65). Schema stays 1 ([docs/gait.md](docs/gait.md)).
 
 ### Added: game-side C++ headers
+- Game kit and game template: `src/Kit.h` (`kit::read` a `world` reply into C++ plans, `kit::bakeAnimal` / `kit::bakePlant` skinned GLBs with clips in milliseconds, `kit::species` / `kit::config` for `living::World`, `kit::Animator`) and `templates/planet-game`, a standalone game to copy; CTest `kit_0/1`. `examples/scene/Bake.h` moved to `src/Bake.h` (same namespace).
 - Social life: leaders, rut, young at heel, mothers defending, territories (`src/Social.h`, #39).
 - Memory and learning: herds remember the player and kill sites (`src/Memory.h`, #55).
 - Ecology as gameplay: plants, grazers and predators balanced per map cell (`src/Ecology.h`, #59).

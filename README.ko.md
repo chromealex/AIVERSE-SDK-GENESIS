@@ -56,8 +56,8 @@ void experiment() {
 }
 ```
 
-[개발자 가이드](docs/guide.md) · [API](docs/api.md) · [예제 게임](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[개발자 가이드](docs/guide.md) · [API](docs/api.md) · [게임 템플릿](templates/planet-game/README.md) · [예제 게임](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## 제한 사항 및 라이선스
 
-macOS와 Metal에서 테스트했습니다. 정적 자세만 지원합니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK 코드는 Apache-2.0 라이선스로 배포됩니다([LICENSE](LICENSE)). Virtual Earth 연구 트랙은 SDK에서 분리되어 동결되었습니다.
+Linux, macOS, Windows에서 테스트했습니다. 몸체에는 걷기, 달리기, 수영, 비행 클립이 있습니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK 코드는 Apache-2.0 라이선스로 배포됩니다([LICENSE](LICENSE)). Virtual Earth 연구 트랙은 SDK에서 분리되어 동결되었습니다.

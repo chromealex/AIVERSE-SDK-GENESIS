@@ -1226,6 +1226,8 @@ class GenesisPlugin final : public plugins::NativePlugin {
                         out.set("simulated",Value::boolean_(true)).set("exoplanet",expanded.summary);
                         return ok(plugins::json::dump(out));
                     } catch (const std::invalid_argument& e) {
+                        // A typo in the request is the caller's error, not a planet outside the simulation.
+                        if (std::string(e.what()).rfind("Unknown or invalid parameter",0)==0) throw;
                         return ok(plugins::json::dump(planetWorld(expanded.derived,brief.brief,expanded.id,expanded.summary,e.what())));
                     }
                 }

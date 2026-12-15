@@ -20,7 +20,8 @@ plant, animal and biome models.
 Any other method takes a real planet too: `{"planet":"toi-700d"}` or
 `{"exoplanet":{<exoplanet request>}}` in a `world`, `bodyplan`, `plantplan`,
 `biomes`, `history`, `voice`, `sapience` (and the rest) request stands for the
-planet's derived conditions; keys given explicitly win. `world` simulates the
+planet's derived conditions; keys given explicitly win. Exoplanet keys written next to the id go
+with it: `{"planet":"trappist-1e","atmosphere":"retained"}`, `{"planet":"kepler-442b","atAgeGyr":8}`. `world` simulates the
 planet when it lies inside the world simulation's conditions (0.6–2 AU,
 12–30 % O2, 0.65–1.5 atm, −10..40 °C: Earth) and otherwise builds the same
 reply from the planet's own plans (`"simulated": false`, the community scaled
