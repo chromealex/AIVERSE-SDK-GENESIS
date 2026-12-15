@@ -18,7 +18,7 @@ numeric modes. Keep examples explicit about assumptions and model limitations.
 
 ## Status
 
-Read [STATUS.md](STATUS.md) and [ROADMAP.md](ROADMAP.md) before resuming work.
+Read [docs/handoff.md](docs/handoff.md), [STATUS.md](STATUS.md) and [ROADMAP.md](ROADMAP.md) before resuming work.
 Every task must point at a ROADMAP item. Keep STATUS.md short: what works, how
 to build and test, known problems. Update it in the same PR as the change it
 describes. The Virtual Earth and Molecular research tracks are frozen and live
