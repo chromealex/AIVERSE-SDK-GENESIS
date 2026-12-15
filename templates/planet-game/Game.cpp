@@ -6,12 +6,13 @@
 //
 // Keys: WASD walk, 1..5 planets (Earth, Kepler-452b, your heavy hot world, Kepler-442b at 9 Gyr, red star),
 // N new seed, C camera close / far. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures), PLANET_GAME_CLOSE=1 near camera,
+// PLANET_GAME_DISTANCE=metres far camera distance (default 26),
 // AIVERSE_SCREENSHOT / AIVERSE_EXIT_AFTER_FRAMES as for any AIVERSE app.
 //
 // Everything GENESIS-specific is in src/Kit.h: kit::read (reply -> plans), kit::bakeAnimal / bakePlant
 // (plan -> GLB with clips), kit::species + kit::config (living::World), kit::Animator (behaviour -> clip).
 // Assumptions: rolling ground with a lake from a sine field (replace with your terrain: the living world
-// only needs a height function and a sea level); plants are static tubes scattered by layer cover.
+// only needs a height function and a sea level); plants are static tubes (trees with leaf clumps) scattered by layer cover.
 #include "Kit.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
@@ -66,7 +67,6 @@ uint32_t rgb(std::array<float,3> c,float k=1) {
 
 struct Body {            // one baked species or plant layer on the GPU
     std::unique_ptr<render::Model> model;
-    render::Mesh crown;  // woody plants: leaf mass (see foliage())
     animate::Library lib;
     kit::Body baked;
     float ground=0, centreX=0, centreZ=0;
@@ -88,23 +88,6 @@ std::unique_ptr<Body> upload(gfx::Device& dev,kit::Body baked,const std::string&
     return b;
 }
 
-// The plan's leaves are true to size (centimetres) and a few hundred per plant, so a 20 m tree reads as
-// bare branches from a game camera. Until the SDK bakes leaf cards, a woody layer gets a leaf mass of its
-// crown size and leaf colour; for photoreal forests map the plans to TerraWeave Arbor presets as
-// examples/scene/Terra.h does.
-render::Mesh foliage(gfx::Device& dev,const kit::Plant& p,const render::Model& m,float ground) {
-    render::MeshBuilder b;
-    if (p.layer!="canopy" && p.layer!="shrub") return {};
-    const float top=m.boundsMax.y-ground, r=std::max(float(p.crownMm)*.0005f,.2f);
-    const float y=std::max(top-r*.9f,r*.6f);
-    b.color(rgb(p.leafColor,1.1f)).sphere({0,y,0},r*.75f,8,12);
-    for (int k=0;k<5;++k) {
-        const float a=float(k)*1.2566f, d=r*.55f;
-        b.color(rgb(p.leafColor,.8f+.1f*float(k%3))).sphere({d*std::cos(a),y-r*.15f+r*.1f*float(k%2),d*std::sin(a)},r*.5f,6,10);
-    }
-    return b.upload(dev);
-}
-
 struct App {
     render::Renderer3D renderer;
     render::Prisma prisma;
@@ -118,6 +101,7 @@ struct App {
     std::string request=kPlanets[0], status="asking GENESIS...", pending;
     int seed=7;
     bool waiting=false, autopilot=false, close=false;
+    float far=26;
 
     kit::Planet planet;
     std::vector<std::unique_ptr<Body>> animals, plants;   // animals[i] draws planet.animals[i]
@@ -144,7 +128,6 @@ struct App {
         for (auto* list:{&animals,&plants}) {
             for (auto& b:*list) if (b) {
                 render::releaseModel(*dev,*b->model);
-                if (b->crown.vb.valid()) { dev->destroyBuffer(b->crown.vb); dev->destroyBuffer(b->crown.ib); }
             }
             list->clear();
         }
@@ -164,7 +147,6 @@ struct App {
         for (const auto& p:planet.plants) {
             try {
                 plants.push_back(upload(*dev,kit::bakePlant(p,std::uint32_t(seed),false),p.layer));
-                plants.back()->crown=foliage(*dev,p,*plants.back()->model,plants.back()->ground);
             }
             catch (const std::exception& e) { std::fprintf(stderr,"%s: %s\n",p.layer.c_str(),e.what()); plants.push_back(nullptr); }
         }
@@ -312,7 +294,6 @@ struct App {
             const mat4 at=mat4::translate({f.x,height(f.x,f.z),f.z})*mat4::rotateY(f.yaw)*mat4::scale({f.scale,f.scale,f.scale});
             d.world=at*mat4::translate({-b.centreX,-b.ground,-b.centreZ});
             renderer.drawModel(d);
-            if (b.crown.vb.valid()) renderer.drawMesh(b.crown,at,{1,1,1,1});
         }
         living::View v;
         v.x=cam.target.x; v.y=cam.target.y; v.z=cam.target.z;
@@ -365,7 +346,7 @@ struct App {
         float3 at{player.x,player.y+1,player.z};
         if (focus) { at=at*.35f+*focus*.65f; focus.reset(); }
         cam.target=cam.target+(at-cam.target)*(1-std::exp(-float(dt)*3));
-        cam.distance=close ? 9 : 26;
+        cam.distance=close ? 9 : far;
         cam.yaw+=float(dt)*.04f;
         renderer.lighting=render::Lighting{};
         renderer.lighting.sunDir={.45f,.8f,.35f};
@@ -397,6 +378,7 @@ struct App {
         you=b.upload(d);
         if (const char* a=std::getenv("PLANET_GAME_AUTOPILOT")) autopilot=std::string(a)=="1";
         if (const char* a=std::getenv("PLANET_GAME_CLOSE")) close=std::string(a)=="1";
+        if (const char* a=std::getenv("PLANET_GAME_DISTANCE")) far=std::clamp(float(std::atof(a)),9.f,120.f);
         controls();
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
         ask();

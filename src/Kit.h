@@ -2,8 +2,8 @@
 //
 //   1. ask the plugin for a planet: `world` with your keys, a preset or a catalogue planet;
 //   2. kit::read turns the reply into C++ plans (bodyplan::Plan, behaviour, plant layers);
-//   3. kit::bakeAnimal / kit::bakePlant build a skinned GLB with its clips in milliseconds
-//      (lofted mesher, src/MorphLoft.h; plants as tubes), ready for render::loadModel;
+//   3. kit::bakeAnimal / kit::bakePlant build a skinned GLB with its clips in a fraction of a second
+//      (one smooth skin, src/MorphBlend.h; plants as tubes with leaf clumps), ready for render::loadModel;
 //   4. kit::species + kit::config start a living::World (src/Living.h): herds, flocks, hunters,
 //      reactions to the player, LOD; kit::library maps behaviour to the GLB's clips (src/Animate.h).
 //
@@ -241,22 +241,33 @@ inline Body body(scene::bake::Result&& r) {
 } // namespace detail
 
 // An animal's body with every clip its behaviour picks from (gait ladder, swim and flight
-// manoeuvres, Fear / Threat / Curious). Lofted mesher: tens of milliseconds, safe on the game thread
-// for a handful of species; throws std::runtime_error on a plan the mesher cannot build.
-inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7) {
+// manoeuvres, Fear / Threat / Curious). Blended mesher (src/MorphBlend.h): one smooth skin with
+// filleted joins, thin organs (feathers, fin rays, whiskers) as lofted shells; 0.05-1 s per body, so
+// bake species at load or on a worker thread. `smooth` false: the lofted mesher (src/MorphLoft.h),
+// a few tens of milliseconds, parts as overlapping tubes. A plan the blended mesher cannot finish
+// falls back to the loft; throws std::runtime_error when neither can build it.
+inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool smooth=true) {
     scene::bake::Options o;
     o.seed=seed;
     o.gravity=std::max(p.gravity(),.05f);
-    o.loft=true;
     o.live=true;
+    if (smooth) {
+        o.blend=true;
+        try { return detail::body(scene::bake::bake(a.vector,o)); }
+        catch (const std::exception&) { o.blend=false; }
+    }
+    o.loft=true;
     return detail::body(scene::bake::bake(a.vector,o));
 }
 
-// A plant layer as tubes with a wind Sway clip. Static if `sway` is false.
+// A plant layer as tubes with a wind Sway clip. Static if `sway` is false. Leaves stay true to size;
+// a branched woody plant whose leaves leave its crown bare also gets leaf clumps (src/MorphCrown.h),
+// so a tree reads as a tree from a game camera.
 inline Body bakePlant(const Plant& plant,std::uint32_t seed=7,bool sway=true) {
     scene::bake::Options o;
     o.seed=seed;
     o.tubes=true;
+    o.crown=true;
     o.walk=false;
     o.motion=sway;
     o.skinned=sway;

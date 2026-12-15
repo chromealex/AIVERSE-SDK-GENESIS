@@ -28,7 +28,10 @@ struct LoftOptions {
     double vaneWidth = 1.5;    // vane half width / the feather's larger root radius (overlap with neighbours)
     double vaneThickness = .08;   // vane half thickness / its half width
     double continueDegrees = 50;
-    double minSpacing = .35;      // chain stations closer than this x the section radius are merged  // largest bend between parent end and child start that still chains
+    double minSpacing = .35;      // chain stations closer than this x the section radius are merged
+    // Parts to loft (1 per plan part); empty = all. A chain stops at a part left out and starts again
+    // with a dome after it (MorphBlend.h lofts only the parts too thin for its grid).
+    std::vector<char> only;
 };
 
 namespace loft {
@@ -127,13 +130,14 @@ inline TubeMesh meshLoft(const Plan& plan, const LoftOptions& o = {}) {
 
     // ---- tubes along chains
     for (size_t start = 0; start < n; ++start) {
-        if (prev[start] >= 0 || vane[start]) continue;
+        auto kept = [&](int k) { return o.only.empty() || o.only[size_t(k)]; };
+        if ((prev[start] >= 0 && kept(prev[start])) || vane[start] || !kept(int(start))) continue;
         Part chain;
         chain.up = plan.parts[start].up;
         std::vector<int> segOwner;   // owner of the interval ending at each station
         std::vector<char> keep;      // station is a part's last one
         bool isFlat = false;
-        for (int k = int(start); k >= 0; k = next[size_t(k)]) {
+        for (int k = int(start); k >= 0 && kept(k); k = next[size_t(k)]) {
             const auto& part = plan.parts[size_t(k)];
             isFlat |= flat(part, o.flatRatio);
             for (size_t i = chain.points.empty() ? 0 : 1; i < part.points.size(); ++i) {
@@ -218,7 +222,7 @@ inline TubeMesh meshLoft(const Plan& plan, const LoftOptions& o = {}) {
 
     // ---- vanes, stacked per parent in the order they sit along it
     std::vector<std::vector<int>> byParent(n);
-    for (size_t c = 0; c < n; ++c) if (vane[c]) byParent[size_t(plan.parts[c].parent)].push_back(int(c));
+    for (size_t c = 0; c < n; ++c) if (vane[c] && (o.only.empty() || o.only[c])) byParent[size_t(plan.parts[c].parent)].push_back(int(c));
     for (size_t p = 0; p < n; ++p) {
         auto& list = byParent[p];
         if (list.empty()) continue;
