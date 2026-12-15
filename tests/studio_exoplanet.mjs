@@ -138,6 +138,8 @@ try {
   const savedPlanet = JSON.parse(fs.readFileSync(path.join(project, 'genesis', 'exoplanet', 'k442.json'), 'utf8'));
   if (savedPlanet.planet !== 'kepler-442b') fail('saved planet request wrong');
   if (!fs.existsSync(path.join(project, 'genesis', 'k442.population.json'))) fail('population file missing');
+  await page.waitForTimeout(800);   // slow jobs start once the request has rested 0.6 s
+  await page.waitForSelector('[data-lever]', { timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector('[data-job="pending"]'), null, { timeout: 180000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(outDir, 'exoplanet-kepler-442b.png'), fullPage: true });

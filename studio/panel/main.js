@@ -828,7 +828,7 @@ const EXO_TEXT = {
     atlas: 'Atlas of life', atlasNone: 'The atlas is not in this GENESIS build yet.', tree: 'Tree of species', reasons: 'Why it looks so',
     pending: 'Computing in the background…', failed: 'Failed', scene: 'Scene', saveFor: 'Save for the live scene', sceneCmd: 'Run the live scene',
     open: 'Open in the Planet window', fauna: 'Animals', flora: 'Plants', noAnimals: 'No animals at this stage.', future: 'Animals from',
-    waterLeft: 'Water left', gyr: 'Gyr', ms: 'ms', cached: 'from cache', error: 'Error', notes: 'Notes', copy: 'Copy', copied: 'Copied', name: 'Name', saved: 'Saved',
+    samples: 'samples; ranges under the tiles are 16-84 %', waterLeft: 'Water left', gyr: 'Gyr', ms: 'ms', cached: 'from cache', error: 'Error', notes: 'Notes', copy: 'Copy', copied: 'Copied', name: 'Name', saved: 'Saved',
   },
   ru: {
     title: 'Экзопланета', subtitle: 'GENESIS: настоящая планета по измерениям: воздух, климат, жизнь',
@@ -850,7 +850,7 @@ const EXO_TEXT = {
     atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой',
     pending: 'Считаю в фоне…', failed: 'Не вышло', scene: 'Сцена', saveFor: 'Сохранить для живой сцены', sceneCmd: 'Запуск живой сцены',
     open: 'Открыть в окне «Планета»', fauna: 'Животные', flora: 'Растения', noAnimals: 'На этой стадии животных нет.', future: 'Животные с',
-    waterLeft: 'Воды осталось', gyr: 'млрд лет', ms: 'мс', cached: 'из кэша', error: 'Ошибка', notes: 'Заметки', copy: 'Копировать', copied: 'Скопировано', name: 'Имя', saved: 'Сохранено',
+    samples: 'выборок; диапазоны под плитками — 16–84 %', waterLeft: 'Воды осталось', gyr: 'млрд лет', ms: 'мс', cached: 'из кэша', error: 'Ошибка', notes: 'Заметки', copy: 'Копировать', copied: 'Скопировано', name: 'Имя', saved: 'Сохранено',
   },
 };
 
@@ -942,12 +942,10 @@ function SpreadView({ h, t, job }) {
   const bar = (shares, names, colors) => h('div', { className: 'genesis-share' }, Object.entries(shares || {}).filter(([, v]) => v > 0).map(([k, v]) =>
     h('span', { key: k, style: { flexGrow: v, background: colors[k] || '#666' }, title: `${names[k] || k}: ${Math.round(v / 10)} %` }, v >= 120 ? (names[k] || k) + ' ' + Math.round(v / 10) + '%' : '')));
   const climateColor = { temperate: '#3f8a4f', frozen: '#4a7ab0', dry: '#a08040', airless: '#666', runaway: '#b04a3a', envelope: '#7a5aa0' };
-  const q = u.quantities || {};
+  // The 16-84 % range of each number sits under its climate tile; here the shares of verdicts.
   return h('div', { 'data-job': 'ready' },
     bar(u.climatePermille, t.climates, climateColor), bar(u.stagePermille, t.stage, STAGE_COLOR),
-    h('table', { className: 'genesis-spread' }, h('tbody', null, CLIMATE.filter(([k]) => q[k]).map(([k, fmt]) =>
-      h('tr', { key: k }, h('td', null, t[k] || k), h('td', null, fmt(q[k].median ?? q[k].value)),
-        h('td', { className: 'genesis-muted' }, fmt(q[k].low) + ' … ' + fmt(q[k].high)))))));
+    u.samples ? h('p', { className: 'genesis-muted' }, u.samples + ' ' + t.samples) : null);
 }
 
 // The atlas (method `atlas`, another GENESIS thread): tree of species and the reasons for each trait.
