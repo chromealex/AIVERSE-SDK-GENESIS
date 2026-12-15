@@ -15,6 +15,8 @@ operations appear among the `aiverse` MCP tools:
 | `genesis_world_options` | No parameters. Presets, styles, roles, scary levels, planet parameter ranges, request limits. Call it once when unsure of a value. |
 | `genesis_world` | Run the world. Parameters are the world request below; `summary: true` drops each creature's large `recipe`. |
 | `genesis_populate` | The same request plus `areaM`, `maxAgents`, `maxPlants`, `save`, `name`: who lives on a square map area, how many, in which groups and where. Writes `genesis/<name>.population.json` into the project. |
+| `genesis_exoplanet` | A real planet from astronomy (`planet` catalogue id or star/orbit/mass/radius/age keys): air, climate, verdict, `why`, life. `{"catalogue":true}` lists measured planets; `levers`/`timeline`/`uncertainty` are slow: add `background:true` and repeat the call until `status` is `ready`. Pass `{"exoplanet": <request>}` (or `{"planet": id}`) to `genesis_world` and `genesis_populate` for that planet's life. |
+| `genesis_atlas` | The planet's atlas of life (tree of species, reasons per trait, forms with vectors) on a background worker: repeat until `ready`. |
 | `genesis_describe` | `{text}`: a keyword draft request from a description (Russian or English) with `understood` phrases. A starting point only: refine with `genesis_world`. |
 | `genesis_catalog` | `list` curated planets and the project's saved worlds; `save` `{name, note, request}` into `genesis/worlds/<name>.world.json`; `load`; `delete`. |
 | `genesis_share` | `{request}` → short world code `G1-…`; `{code}` → request. Give users the code when they want to share or bookmark a world. |
