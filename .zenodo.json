@@ -1,0 +1,15 @@
+{
+  "title": "AIVERSE GENESIS SDK",
+  "upload_type": "software",
+  "description": "GENESIS is a plugin (SDK) of the AIVERSE engine. It derives a planet's air, climate and stage of life from catalogue values of a star and planet, validated against line-by-line radiative transfer, the THAI TRAPPIST-1e intercomparison, Solar System bodies and JWST rocky planets, and evolves the creatures and plants of that planet for games. It is built and run through AIVERSE at the engine revision pinned in AGENTS.md; tools/reproduce/reproduce.sh rebuilds it and redraws the figures of the papers.",
+  "creators": [
+    {"name": "Silaev, Alex"}
+  ],
+  "license": "Apache-2.0",
+  "keywords": ["exoplanets", "habitability", "radiative transfer", "cosmic shoreline", "procedural generation", "AIVERSE"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/chromealex/AIVERSE", "relation": "requires", "resource_type": "software"},
+    {"identifier": "https://github.com/chromealex/aiverse-sdk-genesis", "relation": "isSupplementTo", "resource_type": "software"}
+  ],
+  "access_right": "open"
+}
