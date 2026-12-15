@@ -19,7 +19,7 @@ below. This is the evidence base of paper A of the science plan (ROADMAP 2e).
 | Clouds | Earth's measured radiation budget: a cover that reflects 45.8 W/m² more than the clear sky under the Sun, −27.9 W/m² of the 268.1 W/m² clear-sky emission (CERES EBAF Ed4.0, Loeb et al. 2018), in proportion to wetness | no: radiative fluxes, not the surface temperature |
 | Ground albedo | Earth's measured clear-sky albedo 0.157 (same source) under the shortwave tables: 0.147 | no |
 | Cosmic shoreline | fitted on 18 bodies (13 JWST rocky planets, Mercury, Moon, Mars, Earth, Venus), checked by leave-one-out, below | yes, to surface pressures, not temperatures |
-| Habitable-zone edges | Kopparapu et al. (2013, 2014), runaway edge ×1.1 (Leconte et al. 2013) | taken as given; **not validated here** |
+| Habitable-zone edges | Kopparapu et al. (2014) as published, runaway edge for 0.1, 1 and 5 M⊕ (the ×1.1 for 3D clouds is gone) | taken as given; checked against the column below |
 | Weathering thermostat | normalised so that Earth's 288 K needs 420 ppm | yes, by construction (one rate constant) |
 
 Before this change the column was calibrated so that Earth sat at 288.15 K, which made
@@ -129,11 +129,56 @@ model).
 
 A locked water planet runs away where, under its deck, it absorbs what a planet with Earth's
 clouds absorbs at the 1D edge (reply `lockedRunawayFluxEarth`). Around a 3400 K star that
-moves the edge from 0.94 to 1.21 S⊕; with the cover fitted the same way on CAM3's albedos it is
-1.31 S⊕, against 1.63 S⊕ that Yang et al. (2014a) found with CAM3 (known miss): the threshold
+moves the edge from 0.93 to 1.13 S⊕ (1.21 before the ×1.1 went); with the cover fitted the same way on CAM3's albedos it is
+higher, against 1.63 S⊕ that Yang et al. (2014a) found with CAM3 (known miss): the threshold
 of absorbed flux is still the 1D one, while a GCM also moves heat to the night side and dries
 the upper air. Proxima b, TOI-700 d and LHS 1140 b keep their verdicts; TOI-700 d's albedo
 rises from 0.19 to 0.25.
+
+## Habitable-zone edges
+
+The model takes the edges of Kopparapu et al. (2014) as published: the runaway edge for 0.1, 1
+and 5 Earth masses (linear in log mass between them) and the maximum greenhouse. The factor 1.1
+that moved the runaway edge outwards for 3D clouds and dry subtropics (Leconte et al. 2013) is
+gone: it was a hand-set number, and the column's own runaway lands near the 1D edge, not 10 %
+beyond it. An Earth twin now runs away at 1.107 S⊕ (was 1.142), so the brightening Sun boils
+Earth's oceans in ~1 Gyr rather than ~1.5 Gyr.
+
+The rows of group `zone` ask where the model's own column would put the edges, set up as in the
+1D models (1 bar N2, 330 ppm CO2, saturated water, ground albedo 0.32, no clouds):
+
+| Edge, 1 M⊕ | 2600 K | 3400 K | 5780 K | 7200 K |
+|---|---|---|---|---|
+| Kopparapu 2014 runaway | 0.913 | 0.930 | 1.107 | 1.296 |
+| column: steam limit / absorbed share | 0.866 | 0.902 | 1.035 | 1.112 (known miss) |
+| Kopparapu 2014 maximum greenhouse | | 0.244 | 0.356 | |
+| column: 273 K under 8 bar CO2 | | 0.356 (known miss) | 0.465 (known miss) | |
+| model: Earth twin freezes over below | | 0.371 (known miss) | 0.484 (known miss) | |
+
+**Runaway.** A saturated column far past the runaway emits 272.7 W/m², against ~280 W/m² of the
+1D models (Kopparapu et al. 2014; Goldblatt et al. 2013 282). Divided by what a hot wet column
+absorbs, that gives the runaway flux within 5–7 % of Kopparapu from 2600 to 5780 K, a little
+inside it. At 7200 K it is 14 % low: the shortwave tables end at 330 K, so the steam air's
+Rayleigh reflection, which grows with the blue light of a hot star, is missing. On its way to
+the limit the column overshoots to ~340–360 W/m² near 350 K, where its relative humidity
+profile still dries the upper air; that bump is why the column does not set the runaway itself.
+
+**Maximum greenhouse.** With the CO2 the model allows at most (8 bar, Kopparapu's minimum lies
+at ~8 bar too) a 273 K surface emits ~86 W/m², about 20 W/m² more than the 1D models need for
+their edge, so the column's outer edge is 30–45 % further in: 0.46 S⊕ for the Sun (1.47 AU)
+against 0.36 (1.68 AU). Candidates: the CO2 far wings and continuum (the column has HITRAN
+lines and HITRAN CO2–CO2 pairs; the Kasting-type models used stronger sub-Lorentzian wings
+and pair absorption, Wordsworth et al. 2010), and no CO2 condensation aloft. The model's
+Earth twin freezes over still sooner (0.48 S⊕) because a frozen water planet keeps only 1 %
+of its carbon in the air (~0.9 bar) and the edge is set by its warmest belt reaching 276 K. The
+polynomial edge is used only for `zonePermille` and the note; the climate itself follows the
+column, so the cold side of the zone is narrower in the model than in the literature.
+
+**Locked planets.** Yang et al. (2014a, CAM3) put the edge around a 3400 K star at 1.63 S⊕;
+Kopparapu et al. (2016, 2017), with ExoCAM and the star's own orbit, find it up to 20 % higher
+above 3700 K and a moist (not runaway) inner edge. The model's 1.13 S⊕ (row `locked`) is
+still the 1D threshold of absorbed light under a thicker deck: heat carried to the night side
+and the dried upper air of a GCM are next.
 
 ## Shortwave under red stars
 
@@ -265,6 +310,6 @@ pure-Python routines.
 ## Still to do for the paper
 
 The shoreline with the catalogue errors and each star's XUV measured rather than scaled; outgassing (lava worlds, volcanic resupply); the runaway threshold of locked
-planets (heat transport, upper-air drying: inner edge 1.21 vs 1.63 S⊕); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); Venus's acid clouds and the far-wing CO2 continuum; N2–N2 and H2
-pairs (Titan, early Mars); an independent check of the habitable-zone edges with the column
-in a saturated runaway configuration; uncertainty bands from the catalogue errors.
+planets (heat transport, upper-air drying: inner edge 1.13 vs 1.63 S⊕); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); Venus's acid clouds and the far-wing CO2 continuum; N2–N2 and H2
+pairs (Titan, early Mars); the column's maximum greenhouse (CO2 wings, condensation) and
+steam albedo above 330 K; uncertainty bands from the catalogue errors.
