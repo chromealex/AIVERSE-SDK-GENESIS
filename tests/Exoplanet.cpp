@@ -160,6 +160,11 @@ void science() {
     const auto dryTitan=planet(R"({"name":"dry Titan","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
                                R"("radiusEarth":0.36,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
     CHECK(dryTitan["biochemistry"]["solvent"].str()=="methane-ethane" && dryTitan["biochemistry"]["speculative"].boolean());
+    // Hydrogen in a thick CO2 air (early Mars, faint Sun): CO2-H2 pairs warm it by tens of kelvin.
+    const char* young=R"({"name":"young Mars","starTemperatureK":5772,"starLuminositySun":0.75,"semiMajorAU":1.5237,"massEarth":0.1074,)"
+                      R"("radiusEarth":0.532,"pressurePa":200000,"carbonDioxidePpm":940000,"oceanPermille":0,"surfaceAlbedo":0.2,"biomes":false,"evolve":false)";
+    const auto noH2=planet(std::string(young)+"}"), withH2=planet(std::string(young)+R"(,"hydrogenPpm":60000})");
+    CHECK(value(withH2,"surfaceK")-value(noH2,"surfaceK")>30 && value(withH2,"hydrogenPpm")==60000);
 }
 
 // The planet through time: the young Sun is faint, life needs time, land waits
@@ -250,6 +255,51 @@ void phase2() {
     call("world",R"({"planet":"earth","exoplanet":{"planet":"mars"}})",false);
 }
 
+// Catalogue errors: every number gets a spread, the verdicts a share of the samples.
+void spread() {
+    const std::string req=R"({"planet":"trappist-1e","biomes":false,"evolve":false,"future":false,"uncertainty":32})";
+    const auto v=planet(req);
+    const auto& u=v["uncertainty"];
+    CHECK(u["samples"].i64()==32 && u["inputs"].arr.size()==8 && u["fixed"].arr.empty());
+    // Deterministic: the same request, the same bytes (threads only change the order of work).
+    CHECK(invoke(req).data==plugins::json::dump(v));
+    const auto& t=v["derived"]["surfaceK"];
+    CHECK(t["low"].num()<t["high"].num() && t["low"].num()<=u["quantities"]["surfaceK"]["median"].num());
+    CHECK(u["quantities"]["surfaceK"]["low95"].num()<=t["low"].num() && t["high"].num()<=u["quantities"]["surfaceK"]["high95"].num());
+    // The flux spread follows the luminosity and orbit errors (~3 %).
+    const auto& f=u["quantities"]["fluxEarth"];
+    CHECK(f["high"].num()/f["low"].num()>1.02 && f["high"].num()/f["low"].num()<1.15);
+    int64_t climates=0;
+    for (const auto& [k,n] : u["climatePermille"].obj) climates+=n.i64();
+    CHECK(std::abs(climates-1000)<=3);
+    // Earth's values carry no error: no spread at all.
+    const auto e=planet(R"({"planet":"earth","biomes":false,"evolve":false,"future":false,"uncertainty":16})");
+    CHECK(e["uncertainty"]["inputs"].arr.empty());
+    CHECK(e["derived"]["surfaceK"]["low"].num()==e["derived"]["surfaceK"]["high"].num());
+    CHECK(e["uncertainty"]["stagePermille"]["animals"].i64()==1000);
+    // Only m sin i measured: the inclination is sampled, the true mass spreads upward.
+    const auto p=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false,"future":false,"uncertainty":32})");
+    CHECK(p["uncertainty"]["inputs"].arr.back()["key"].str()=="inclination");
+    const auto& m=p["uncertainty"]["quantities"]["massEarth"];
+    CHECK(m["median"].num()>1.1 && m["high95"].num()>2);
+    // A request value replaces the catalogue's and drops its error; errors can be given.
+    const auto r=planet(R"({"planet":"trappist-1e","biomes":false,"evolve":false,"future":false,"uncertainty":16,"massEarth":0.7,)"
+                        R"("errors":{"ageGyr":null,"radiusEarth":[0.02,0.05]}})");
+    std::string keys;
+    for (const auto& x : r["uncertainty"]["inputs"].arr) keys+=x["key"].str()+",";
+    CHECK(keys.find("massEarth")==std::string::npos && keys.find("ageGyr")==std::string::npos);
+    CHECK(r["uncertainty"]["fixed"].arr.size()==2 && r["uncertainty"]["inputs"].arr.back()["plus"].num()==0.05);
+    // A luminosity without a published error takes it from the radius and temperature.
+    const auto k=planet(R"({"planet":"kepler-452b","biomes":false,"evolve":false,"future":false,"uncertainty":16})");
+    bool propagated=false;
+    for (const auto& x : k["uncertainty"]["inputs"].arr)
+        if (x["key"].str()=="starLuminositySun") propagated=x["how"].str().rfind("propagated",0)==0 && x["plus"].num()>0.2;
+    CHECK(propagated);
+    invoke(R"({"planet":"earth","uncertainty":8})",false);
+    invoke(R"({"planet":"earth","errors":{"pressurePa":1}})",false);
+    invoke(R"({"planet":"earth","errors":{"massEarth":-1}})",false);
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
@@ -271,6 +321,7 @@ int main(int argc,char** argv) try {
     science();
     ages();
     phase2();
+    spread();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;
     std::cout<<"exoplanet ok\n";

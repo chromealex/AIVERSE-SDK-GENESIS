@@ -73,3 +73,44 @@
 .genesis-chip { padding: 1px 6px; border-radius: 8px; background: var(--aiverse-surface, #24272c); border: 1px solid var(--aiverse-border, #3a3f46); }
 .genesis-agent { font-size: 12px; color: var(--aiverse-muted, #9aa0a6); }
 .genesis-agent[data-state="done"] { color: var(--aiverse-accent, #6aa7ff); }
+/* Exoplanet window */
+.genesis-exo-name { font-size: 14px; }
+.genesis-badge[data-stage=animals] { background: #8a6420; }
+.genesis-badge[data-stage=plants] { background: #2e7d4f; }
+.genesis-badge[data-stage=microbial] { background: #5a4d86; }
+.genesis-badge[data-stage=subsurface] { background: #3a5a78; }
+.genesis-badge[data-climate=temperate] { background: #2e6d5a; }
+.genesis-badge[data-climate=frozen] { background: #3a5f8c; }
+.genesis-badge[data-climate=runaway], .genesis-badge[data-climate=envelope] { background: #8a3a2d; }
+.genesis-src { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 4px; vertical-align: middle; background: #777; }
+.genesis-src[data-source=observed] { background: #4caf6e; }
+.genesis-src[data-source=derived] { background: var(--aiverse-accent, #6aa7ff); }
+.genesis-src[data-source=assumed] { background: #c9a24a; }
+.genesis-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+.genesis-factbox { display: flex; flex-direction: column; padding: 5px 7px; border: 1px solid var(--aiverse-border, #3a3f46); border-radius: 5px; background: var(--aiverse-surface, #24272c); }
+.genesis-factbox b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.genesis-range { font-size: 10px; }
+.genesis-legend { display: flex; gap: 12px; font-size: 11px; margin-top: 4px; }
+.genesis-ages { display: flex; gap: 3px; overflow-x: auto; }
+.genesis-planet .genesis-age { display: flex; flex-direction: column; align-items: center; min-width: 52px; padding: 3px 4px; border-bottom-width: 5px; font-size: 11px; }
+.genesis-age.is-selected { outline: 2px solid var(--aiverse-accent, #6aa7ff); }
+.genesis-age i { font-style: normal; font-size: 9px; color: var(--aiverse-muted, #999); }
+.genesis-share { display: flex; height: 16px; border-radius: 3px; overflow: hidden; margin: 4px 0; font-size: 10px; }
+.genesis-share span { display: flex; align-items: center; padding: 0 4px; white-space: nowrap; overflow: hidden; color: #fff; }
+.genesis-spread { font-size: 11px; border-collapse: collapse; margin-top: 4px; }
+.genesis-spread td { padding: 1px 10px 1px 0; font-variant-numeric: tabular-nums; }
+.genesis-levers { margin: 0; padding-left: 16px; }
+.genesis-levers li { margin: 4px 0; }
+.genesis-levers li div { font-size: 11px; }
+.genesis-why { margin: 0; padding-left: 16px; }
+.genesis-why li { margin: 3px 0; }
+.genesis-atlas-cols { display: grid; grid-template-columns: minmax(200px, 1fr) 1.4fr; gap: 12px; }
+.genesis-tree { margin: 0; padding-left: 14px; font-size: 11px; max-height: 320px; overflow: auto; }
+.genesis-tree ul { padding-left: 14px; }
+.genesis-tree-node { cursor: pointer; }
+.genesis-tree-node.is-selected { color: var(--aiverse-accent, #6aa7ff); font-weight: 600; }
+.genesis-tree li[data-kind=extinct] > .genesis-tree-node { opacity: .6; }
+.genesis-reasons { margin: 0; padding-left: 16px; font-size: 11px; }
+.genesis-command { width: 100%; min-width: 24em; flex: 1; }
+.genesis-exoplanet .genesis-columns { grid-template-columns: minmax(290px, 320px) 1fr; }
+.genesis-exoplanet .genesis-slider { grid-template-columns: 96px 1fr 80px 20px; }

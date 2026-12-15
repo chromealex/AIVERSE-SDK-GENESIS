@@ -1,7 +1,7 @@
 {
   "abi": "aiverse-studio-plugin-1",
   "id": "genesis",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "title": "GENESIS",
   "studio": ">=4.0.0 <5.0.0",
   "trust": "trusted",
@@ -26,6 +26,13 @@
         "title": "Planet",
         "titles": {
           "ru": "Планета"
+        }
+      },
+      {
+        "id": "exoplanet",
+        "title": "Exoplanet",
+        "titles": {
+          "ru": "Экзопланета"
         }
       }
     ]
