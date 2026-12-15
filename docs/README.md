@@ -95,6 +95,14 @@ Labels:
 - Rule for new living-world code: call `dmath::` from `src/DetMath.h` for trigonometry, `exp` and `hypot`, not `std::`.
   libm differs between operating systems, and one differing bit desyncs a multiplayer session.
 
+## Science and papers
+
+| What | Entry | Page |
+|---|---|---|
+| Paper A (exoplanet climate and life model): manuscript, figures, data provenance | `paper/A` | [paper/A/README.md](../paper/A/README.md) |
+| Reproduce the papers from an empty machine: pinned engine, CTest, figures, container, citation | `tools/reproduce/reproduce.sh` | [reproduce.md](reproduce.md) |
+| Validation of the exoplanet column against line-by-line, Earth, Mars, Venus, THAI, JWST | CTest `exoplanet_validation` | [validation.md](validation.md) |
+
 ## Research archive (legacy methods)
 
 The science track that GENESIS grew out of. These methods are `legacy` in [api.md](api.md): they still answer and

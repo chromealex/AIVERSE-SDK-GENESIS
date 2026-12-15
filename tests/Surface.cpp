@@ -77,7 +77,11 @@ int main(int argc,char** argv) {
         const auto& t1e=all.at("trappist-1e").look;
         CHECK(t1e.ground==sf::Ground::regolith && t1e.sea==sf::Sea::none && t1e.life==sf::Life::none);
         const auto& t1f=all.at("trappist-1f").look;
-        CHECK(t1f.ground==sf::Ground::ice && t1f.sea==sf::Sea::water && t1f.life==sf::Life::microbial);
+        // TRAPPIST-1 f keeps ~1 bar under the measured X-ray of its star: plants on soil by open water.
+        CHECK(t1f.ground==sf::Ground::soil && t1f.sea==sf::Sea::water && t1f.life==sf::Life::plants);
+        // TRAPPIST-1 g is frozen over; its life is under the ice, unseen from the ground.
+        const auto& t1g=all.at("trappist-1g").look;
+        CHECK(t1g.ground==sf::Ground::ice && t1g.sea==sf::Sea::ice && t1g.life==sf::Life::none);
         CHECK(all.at("k2-18b").look.ground==sf::Ground::notional);
         // Only Venus is overcast: water clouds of temperate planets are weather, not a deck.
         for (const auto& [id,s]:all) CHECK(s.look.overcast==(id=="venus"));

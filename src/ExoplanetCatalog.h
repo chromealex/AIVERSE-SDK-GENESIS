@@ -25,8 +25,12 @@ struct Entry {
 namespace catalog {
 inline void err(Input& p,const char* key,double minus,double plus) { p.errors[key]={minus,plus}; }
 inline void err(Input& p,const char* key,double sigma) { p.errors[key]={sigma,sigma}; }
+// Measured X-ray luminosities of the host stars (log10 erg/s, ~0.1-2.4 keV,
+// quiescent where flares were separated): Input::logXrayErgS. The Sun's is the
+// middle of its cycle (Judge et al. 2003).
 inline Input sun(Input p) {
     p.teffK=5772; p.luminositySun=1; p.massSun=1; p.radiusSun=1; p.ageGyr=4.57;
+    p.logXrayErgS=detail::sunLogXray;
     return p;
 }
 inline Input earth() {
@@ -62,6 +66,7 @@ inline Input trappist(const char* name,double a,double days,double m,double r) {
     Input p;
     p.name=name;
     p.teffK=2566; p.luminositySun=5.50e-4; p.massSun=0.0898; p.radiusSun=0.1192; p.ageGyr=7.6;
+    p.logXrayErgS=26.80;    // XMM: L_X / L_bol 2-4e-4 (Wheatley et al. 2017), the middle
     p.semiMajorAU=a; p.periodDays=days; p.massEarth=m; p.radiusEarth=r;
     // log L = -3.26 +0.01 -0.02.
     err(p,"starTemperatureK",26); err(p,"starLuminositySun",2.48e-5,1.27e-5); err(p,"starMassSun",0.0023);
@@ -83,6 +88,7 @@ inline Input proximab() {
     Input p;
     p.name="Proxima Centauri b";
     p.teffK=2900; p.luminositySun=1.51e-3; p.massSun=0.1221; p.radiusSun=0.141; p.ageGyr=4.85;
+    p.logXrayErgS=26.93;    // L_X / L_bol 10^-3.83, flares averaged in (Ribas et al. 2017)
     p.semiMajorAU=0.04848; p.periodDays=11.18465; p.eccentricity=0; p.minimumMassEarth=1.055;
     err(p,"starTemperatureK",100); err(p,"starLuminositySun",0.068e-3,0.071e-3); err(p,"starMassSun",0.0022);
     err(p,"starRadiusSun",0.021); err(p,"ageGyr",0.5); err(p,"semiMajorAU",0.00029); err(p,"minimumMassEarth",0.055);
@@ -135,6 +141,7 @@ inline Input lhs1140b() {
     Input p;
     p.name="LHS 1140 b";
     p.teffK=3096; p.luminositySun=0.00398; p.massSun=0.1844; p.radiusSun=0.2159; p.ageGyr=5;
+    p.logXrayErgS=26.13;    // XMM 1.34e26 erg/s (Foster et al. 2022)
     p.semiMajorAU=0.0946; p.periodDays=24.73723; p.eccentricity=0; p.massEarth=5.60; p.radiusEarth=1.730;
     // Age is a lower limit: held, not sampled.
     err(p,"starTemperatureK",48); err(p,"starMassSun",0.0045); err(p,"starRadiusSun",0.0030);
@@ -146,6 +153,7 @@ inline Input teegardenb() {
     Input p;
     p.name="Teegarden's Star b";
     p.teffK=2904; p.luminositySun=7.3e-4; p.massSun=0.097; p.radiusSun=0.107; p.ageGyr=8;
+    p.logXrayErgS=25.62;    // Chandra + XMM quiescent 3.6-4.2e25 erg/s (Fuhrmeister et al. 2024)
     p.semiMajorAU=0.0259; p.periodDays=4.906; p.minimumMassEarth=1.16;
     // Dreizler et al. 2024 errors (their Teff 3034 +-45 K; the 2904 K kept here is Schweitzer et al. 2019).
     err(p,"starTemperatureK",45); err(p,"starMassSun",0.010); err(p,"starRadiusSun",0.012);
@@ -157,6 +165,7 @@ inline Input k218b() {
     Input p;
     p.name="K2-18 b";
     p.teffK=3457; p.luminositySun=0.0253; p.massSun=0.4951; p.radiusSun=0.4445;
+    p.logXrayErgS=26.85;    // XMM MOS1, 0.2-2 keV (Rukdee et al. 2026)
     p.semiMajorAU=0.1591; p.periodDays=32.940; p.massEarth=8.63; p.radiusEarth=2.61;
     // Benneke et al. 2019 errors (log L -1.60 +0.03 -0.04).
     err(p,"starTemperatureK",39); err(p,"starLuminositySun",0.00222,0.00177); err(p,"starMassSun",0.0043);
