@@ -105,7 +105,7 @@ list(APPEND files Surface.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
-  ExoplanetUncertainty.h ExoplanetBiosphere.h)
+  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetMinds.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -160,6 +160,10 @@ foreach(mode IN ITEMS 0 1)
   find_package(Threads REQUIRED)
   target_link_libraries(exoplanet_biosphere${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_biosphere_${mode} COMMAND exoplanet_biosphere${mode} "${CMAKE_BINARY_DIR}/exoplanet-biosphere-${mode}.txt")
+  # Minds from a planet's data: odds, habitat, technology ceiling (src/ExoplanetMinds.h).
+  add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
+  target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_minds_${mode} COMMAND exoplanet_minds${mode} "${CMAKE_BINARY_DIR}/exoplanet-minds-${mode}.txt")
   # The data behind the figures of paper A (tools/reproduce, docs/reproduce.md).
   add_executable(genesis_paper${mode} tools/reproduce/PaperData.cpp)
   find_package(Threads REQUIRED)
@@ -340,6 +344,9 @@ set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_
 add_test(NAME exoplanet_biosphere_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-biosphere-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-biosphere-1.txt")
 set_tests_properties(exoplanet_biosphere_parity PROPERTIES DEPENDS "exoplanet_biosphere_0;exoplanet_biosphere_1")
+add_test(NAME exoplanet_minds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-minds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-minds-1.txt")
+set_tests_properties(exoplanet_minds_parity PROPERTIES DEPENDS "exoplanet_minds_0;exoplanet_minds_1")
 add_test(NAME exoplanet_validation_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-validation-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-validation-1.txt")
 set_tests_properties(exoplanet_validation_parity PROPERTIES DEPENDS "exoplanet_validation_0;exoplanet_validation_1")
