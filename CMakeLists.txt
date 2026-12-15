@@ -98,7 +98,8 @@ list(APPEND files Coat.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
 # Real planets from catalogue values (ROADMAP 2e).
-list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h)
+list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h
+  ExoplanetReference.h ExoplanetValidation.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -144,9 +145,16 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet${mode} tests/Exoplanet.cpp)
   target_link_libraries(exoplanet${mode} PRIVATE genesis_package${mode})
   add_test(NAME exoplanet_${mode} COMMAND exoplanet${mode} "${CMAKE_BINARY_DIR}/exoplanet-${mode}.txt")
+  # The model against line by line, Earth, Mars, Venus, THAI and JWST (docs/validation.md).
+  add_executable(exoplanet_validation${mode} tests/ExoplanetValidation.cpp)
+  target_link_libraries(exoplanet_validation${mode} PRIVATE genesis_package${mode})
+  add_test(NAME exoplanet_validation_${mode} COMMAND exoplanet_validation${mode} "${CMAKE_BINARY_DIR}/exoplanet-validation-${mode}.txt")
   if(mode EQUAL 0)
     add_executable(genesis_exoplanet examples/Exoplanet.cpp)
     target_link_libraries(genesis_exoplanet PRIVATE genesis_package0)
+    # The column's profile as JSON for the line-by-line reference (tools/validation).
+    add_executable(genesis_column tools/validation/ColumnDump.cpp)
+    target_include_directories(genesis_column PRIVATE src)
   endif()
   # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)
@@ -290,6 +298,9 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
 set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")
+add_test(NAME exoplanet_validation_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-validation-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-validation-1.txt")
+set_tests_properties(exoplanet_validation_parity PROPERTIES DEPENDS "exoplanet_validation_0;exoplanet_validation_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")

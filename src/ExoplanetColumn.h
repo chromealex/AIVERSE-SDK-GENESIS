@@ -9,25 +9,29 @@
 //             Kasting 1988; Goldblatt et al. 2013); stratosphere isothermal
 //             at the skin temperature (ASR / sigma / 2)^1/4
 //   humidity  relative humidity 0.77 (p/ps)^0.25 (Manabe & Wetherald 1967)
-//   gases     H2O, CO2, CH4 in 8 longwave bands with a 4-term k-distribution
-//             (strengths 0.01..10), pressure broadening (p / 1 bar)^n and
-//             CO2-CO2 collision-induced absorption ~ p_CO2 (Pierrehumbert
-//             2010, ch. 4-5). The water self continuum is left out: in this
-//             coarse grid it closed the window too fast and made the clear-sky
-//             emission almost flat in temperature.
+//   gases     H2O and CO2 lines as correlated-k tables made from HITRAN 2016
+//             line by line (ExoplanetOpacity.h, tools/validation/ck_tables.py):
+//             19 bands (8 across the 15 um CO2 band) x 7 g-points on a grid
+//             of pressure and temperature;
+//             H2O self broadening as an effective pressure p + 4 e; MT_CKD 3.2
+//             water self and foreign continuum; HITRAN CO2-CO2 collision-induced
+//             absorption (Karman et al. 2019); CO2 self broadening p + 0.3 p_CO2;
+//             CH4 (scaled to its AR6 forcing) as a grey
+//             equivalent extinction in its 7.7 and 3.3 um bands
 //   transfer  two-stream, no scattering, diffusivity 1.66
 //
-// Calibrated on clear-sky Earth: 250 W/m2 at 288 K and 280 ppm (measured
-// clear-sky ~265, all-sky 240; the albedo calibration in Exoplanet.h absorbs
-// the cloud part), emission rising ~2.1 W/m2 per K near 290 K as observed
-// (Koll & Cronin 2018: ~2.2), doubling CO2 4.0 W/m2 of forcing (IPCC AR6
-// 3.9 +- 0.5), 1.8 ppm of methane ~0.5 W/m2 (AR6 0.54); with their observed
-// albedos Mars balances at ~215 K and Venus at ~730 K. The runaway greenhouse
-// is not taken from this column (its emission plateau needs line-by-line
-// spectra): Exoplanet.h uses the Kopparapu et al. (2013) flux edge.
+// Nothing here is tuned to Earth's climate. The tables come from the lines;
+// the column is checked against the line-by-line emission of the same profiles
+// (tests/ExoplanetValidation.cpp, docs/validation.md): clear-sky Earth ~276 W/m2
+// at 288 K (CERES clear-sky 268 for the real, uneven planet), ~2.2 W/m2 per K
+// near 290 K (Koll & Cronin 2018). Clouds are added in Exoplanet.h from CERES.
+// The runaway greenhouse is not taken from this column (its emission plateau
+// needs a saturated column and 3D subsaturation): Exoplanet.h uses the
+// Kopparapu et al. (2013) flux edge.
 //
 // Doubles with dmath exp/log/pow only, so every platform gives the same bits.
 #include "DetMath.h"
+#include "ExoplanetOpacity.h"
 #include <algorithm>
 #include <array>
 
@@ -35,17 +39,36 @@ namespace aiverse::genesis::exoplanet::column {
 namespace detail {
 inline constexpr double sigma=5.670374419e-8, h=6.62607015e-34, c=2.99792458e8, kB=1.380649e-23;
 inline constexpr double latent=2.5e6, rv=461.5, eps=18.015/28.96, rgas=8.314462618;
-inline constexpr int bands=8, layers=40, quad=16;
-inline constexpr double lo[bands]={10,350,550,800,1250,1500,2000,2500};
-inline constexpr double hi[bands]={350,550,800,1250,1500,2000,2500,4000};
-// Mass absorption at 1 bar, m2/kg, per band.
-inline constexpr double kH2o[bands]={40,5.0,1.0,0.1,3.0,8,1.0,2.0};
-inline constexpr double kCo2[bands]={0,0,3.0,0,0,0,15.0,0.05};
-inline constexpr double kCh4[bands]={0,0,0,0,220,0,0,55};
-inline constexpr double cont[bands]={0,0,0,0,0,0,0,0};   // self continuum off: see the header note
-inline constexpr double cia[bands]={0.004,0.01,0.004,0.001,0.0002,0.0001,0.0004,0.0002};
+inline constexpr int layers=40, quad=16;
+inline constexpr int bands=opacity::bands, gpts=opacity::gpts;
+inline const double* lo=opacity::edges;
+inline const double* hi=opacity::edges+1;
+// CH4 (no line tables here): per band, a 4-term distribution, scaled so that
+// 0.72 -> 1.87 ppm gives the AR6 forcing of 0.54 W/m2 (the one gas calibrated).
+inline constexpr double kCh4[bands]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,35.2,0,0,0,8.8};
 inline constexpr double sub[4]={0.01,0.1,1,10};
-inline constexpr double nH2o=0.8, nCo2=0.7, nCh4=0.8;
+inline constexpr double nCh4=0.8, selfBroadening=4, co2SelfBroadening=0.3;
+
+// Bilinear interpolation of a log table in log p and T (clamped to the grid).
+struct Cell { int i=0, j=0; double fx=0, fy=0; };
+inline Cell cell(double p,double T) {
+    using namespace opacity;
+    Cell c;
+    const double x=std::clamp(dmath::log(std::max(p,1e-6)),logP[0],logP[np-1]);
+    while (c.i<np-2 && x>logP[c.i+1]) ++c.i;
+    c.fx=(x-logP[c.i])/(logP[c.i+1]-logP[c.i]);
+    const double y=std::clamp(T,temps[0],temps[nt-1]);
+    while (c.j<nt-2 && y>temps[c.j+1]) ++c.j;
+    c.fy=(y-temps[c.j])/(temps[c.j+1]-temps[c.j]);
+    return c;
+}
+inline double look(const double (&t)[opacity::np][opacity::nt][opacity::bands][opacity::gpts],const Cell& c,int b,int g) {
+    return dmath::exp((1-c.fx)*(1-c.fy)*t[c.i][c.j][b][g]+c.fx*(1-c.fy)*t[c.i+1][c.j][b][g]+
+                      (1-c.fx)*c.fy*t[c.i][c.j+1][b][g]+c.fx*c.fy*t[c.i+1][c.j+1][b][g]);
+}
+inline double inT(const double (&t)[opacity::nt][opacity::bands],const Cell& c,int b) {
+    return (1-c.fy)*t[c.j][b]+c.fy*t[c.j+1][b];
+}
 
 inline double es(double T) {        // saturation vapour pressure over liquid, Pa
     return 611*dmath::exp(latent/rv*(1/273.16-1/std::min(T,647.0)));
@@ -77,16 +100,28 @@ struct Result {
     double tau=0;         // broadband optical depth sigma Ts^4 / OLR - 1, for heat transport
 };
 
-inline Result olr(const Air& a,double skinK) {
+// The column's temperature and vapour profile: levels from the surface up,
+// and per layer its mean pressure and temperature, vapour pressure and the
+// masses of vapour, CO2 and CH4 above a square metre (kg/m2).
+struct Layer { double pm=0, tm=0, ev=0, dm=0, uv=0, uc=0, um=0, xc=0; };
+struct Profile {
+    std::array<double,detail::layers+1> lev{}, T{};
+    std::array<Layer,detail::layers> layer{};
+    double md=28.96;
+};
+inline Profile profile(const Air& a,double skinK) {
     using namespace detail;
+    Profile out;
+    auto& lev=out.lev;
+    auto& T=out.T;
     const double ts=a.surfaceK, dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa,1e-3);
     const double xc=a.co2Pa/dry, xm=a.ch4Pa/dry;
     const double md=28.96*(1-xc-xm)+44.01*xc+16.04*xm;
+    out.md=md;
     const double cp=1000*(29.1*(1-xc)+37.1*xc)/md, rd=rgas*1000/md;
     const double rh0=0.77*a.wet;
     const double ps=dry+(a.wet>0 ? std::min(rh0*es(ts),2.2e7) : 0);
     const double top=std::min(ps*1e-4,10.0);
-    std::array<double,layers+1> lev{}, T{};
     const double step=dmath::log(top/ps)/layers;
     for (int i=0;i<=layers;++i) lev[i]=ps*dmath::exp(step*i);
     T[0]=ts;
@@ -100,43 +135,58 @@ inline Result olr(const Air& a,double skinK) {
         }
     }
     for (auto& t : T) t=std::max(t,skinK);
-    // Layer optical depths per band before the k-distribution scale.
-    std::array<std::array<double,bands>,layers> line{}, grey{};
-    std::array<std::array<double,bands>,layers> source{};
     for (int i=0;i<layers;++i) {
-        const double p1=lev[i], p2=lev[i+1], pm=std::sqrt(p1*p2), tm=0.5*(T[i]+T[i+1]);
-        const double dm=(p1-p2)/a.g;
-        double ev=0;
+        auto& L=out.layer[i];
+        const double p1=lev[i], p2=lev[i+1];
+        L.pm=std::sqrt(p1*p2); L.tm=0.5*(T[i]+T[i+1]);
+        L.dm=(p1-p2)/a.g;
         if (a.wet>0) {
-            const double e=es(tm);
-            const double rh=e/pm<0.5 ? rh0*std::min(1.0,std::sqrt(std::sqrt(pm/ps))) : 1.0;
-            ev=std::min(rh*e,pm);
+            const double e=es(L.tm);
+            const double rh=e/L.pm<0.5 ? rh0*std::min(1.0,std::sqrt(std::sqrt(L.pm/ps))) : 1.0;
+            L.ev=std::min(rh*e,L.pm);
         }
-        const double xv=ev/pm, mv=xv*18.015/(xv*18.015+(1-xv)*md);
-        const double uv=dm*mv, uc=dm*(1-mv)*xc*44.01/md, um=dm*(1-mv)*xm*16.04/md;
-        const double pb=pm/1e5;
-        const double fv=uv>0 ? uv*dmath::pow(pb,nH2o) : 0, fc=uc>0 ? uc*dmath::pow(pb,nCo2) : 0;
-        const double fm=um>0 ? um*dmath::pow(pb,nCh4) : 0;
-        const double r=296/tm, r2=r*r;
-        const double selfc=uv*(ev/1e3)*r2*r2, pco2=pm*(1-xv)*xc;
+        const double xv=L.ev/L.pm, mv=xv*18.015/(xv*18.015+(1-xv)*md);
+        L.uv=L.dm*mv; L.uc=L.dm*(1-mv)*xc*44.01/md; L.um=L.dm*(1-mv)*xm*16.04/md;
+        L.xc=(1-xv)*xc;
+    }
+    return out;
+}
+
+inline Result olr(const Air& a,double skinK) {
+    using namespace detail;
+    const Profile pr=profile(a,skinK);
+    const double ts=a.surfaceK;
+    std::array<std::array<double,gpts>,bands> up{};
+    for (int b=0;b<bands;++b) up[b].fill(planckBand(ts,b));
+    for (int i=0;i<layers;++i) {
+        const Layer& L=pr.layer[i];
+        const double pco2=L.pm*L.xc;
+        const Cell wet=cell(L.pm+selfBroadening*L.ev,L.tm), dry=cell(L.pm,L.tm), carbon=cell(L.pm+co2SelfBroadening*pco2,L.tm);
+        const double fc=296/L.tm/1.013e5;
+        // CO2 pairs per cm2 of column: n^2 dz with n in cm^-3 and dz in cm.
+        const double nco2=pco2/(kB*L.tm)*1e-6, dz=L.dm*rgas*1000/pr.md*L.tm/L.pm*100, pairs=nco2*nco2*dz;
+        const double fm=L.um>0 ? L.um*dmath::pow(L.pm/1e5,nCh4) : 0;
         for (int b=0;b<bands;++b) {
-            line[i][b]=kH2o[b]*fv+kCo2[b]*fc+kCh4[b]*fm;
-            grey[i][b]=cont[b]*selfc+0.3*cia[b]*uc*(pco2/1e5);
-            source[i][b]=planckBand(tm,b);
+            double grey=pairs>0 ? inT(opacity::co2cia,dry,b)*pairs : 0;
+            if (L.uv>0) grey+=L.uv*fc*(inT(opacity::self,dry,b)*L.ev+inT(opacity::foreign,dry,b)*(L.pm-L.ev));
+            if (fm>0 && kCh4[b]>0) {
+                double t=0;
+                for (double s : sub) t+=0.25*dmath::exp(-1.66*s*kCh4[b]*fm);
+                grey-=dmath::log(t)/1.66;
+            }
+            const double source=planckBand(L.tm,b);
+            for (int g=0;g<gpts;++g) {
+                double tau=grey;
+                if (L.uv>0) tau+=look(opacity::h2o,wet,b,g)*L.uv;
+                if (L.uc>0) tau+=look(opacity::co2,carbon,b,g)*L.uc;
+                const double t=dmath::exp(-1.66*tau);
+                up[b][g]=up[b][g]*t+source*(1-t);
+            }
         }
     }
     Result out;
-    for (int b=0;b<bands;++b) {
-        const double bs=planckBand(ts,b);
-        for (double s : sub) {
-            double up=bs;
-            for (int i=0;i<layers;++i) {
-                const double t=dmath::exp(-1.66*(s*line[i][b]+grey[i][b]));
-                up=up*t+source[i][b]*(1-t);
-            }
-            out.olr+=0.25*up;
-        }
-    }
+    for (int b=0;b<bands;++b)
+        for (int g=0;g<gpts;++g) out.olr+=opacity::weight[g]*up[b][g];
     const double t2=ts*ts;
     out.tau=std::max(sigma*t2*t2/out.olr-1,0.0);
     return out;
