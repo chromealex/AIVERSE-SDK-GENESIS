@@ -1,7 +1,7 @@
 #pragma once
 // A one-dimensional radiative-convective column for Exoplanet.h: the outgoing
 // longwave radiation (OLR) of a planet with a given surface temperature, air
-// and water, and the Rayleigh albedo of its air under its own star.
+// and water, and the shortwave albedo of its air (14 RRTMG-SW bands) under its own star.
 //
 //   profile   dry adiabat with the water-vapour (moist) lapse rate where the
 //             air is wet; where vapour would be half the air or more the
@@ -32,6 +32,7 @@
 // Doubles with dmath exp/log/pow only, so every platform gives the same bits.
 #include "DetMath.h"
 #include "ExoplanetOpacity.h"
+#include "ExoplanetShortwave.h"
 #include <algorithm>
 #include <array>
 
@@ -210,4 +211,72 @@ inline double rayleigh(double columnEarth,double co2Share,double teffK) {
     return s/w;
 }
 inline double stack(double r,double ground) { return r+(1-r)*(1-r)*ground/(1-r*ground); }
+// ---- Shortwave -----------------------------------------------------------------
+// The star's light in the 14 RRTMG-SW bands: the Kurucz solar spectrum reshaped
+// by the ratio of Planck at the star's temperature to Planck at the Sun's, so
+// that the Sun gets exactly the solar spectrum (ExoplanetShortwave.h).
+struct StarBands { std::array<double,shortwave::bands> w{}; };
+inline StarBands starBands(double teffK) {
+    using namespace shortwave;
+    auto band=[](double T,int b) {
+        double s=0;
+        for (int i=0;i<64;++i) {
+            const double nu=lo[b]+(hi[b]-lo[b])*(i+0.5)/64, x=1.4387769*nu/T;
+            s+=x<700 ? nu*nu*nu/(dmath::exp(x)-1) : 0;
+        }
+        return s;
+    };
+    StarBands out;
+    double t=0;
+    for (int b=0;b<bands;++b) { out.w[b]=sun[b]*band(teffK,b)/band(5772,b); t+=out.w[b]; }
+    for (auto& v : out.w) v/=t;
+    return out;
+}
+struct Shortwave { double clear=0, overcast=0; };
+// Planetary albedo of this air over a ground of albedo `ground`, clear and
+// under a full liquid cloud deck, for this star: the table interpolated in
+// surface temperature, wetness, CO2 share, dry column and oxygen (0..1, Earth's
+// O2 and ozone), each band as R0 + T a / (1 - Rs a). Columns past the table
+// (3 Earth columns) and CO2's stronger scattering add a Rayleigh layer on top;
+// columns below 0.3 fade linearly to the bare ground.
+inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const StarBands& star) {
+    using namespace shortwave;
+    constexpr double ln10=2.302585092994046;
+    const double dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa,0.0);
+    const double col=dry/(a.g/9.80665)/101325, share=dry>0 ? a.co2Pa/dry : 0;
+    auto at=[](const double* x,int n,double v,int& i,double& f) {
+        v=std::clamp(v,x[0],x[n-1]);
+        i=0; while (i<n-2 && v>x[i+1]) ++i;
+        f=(v-x[i])/(x[i+1]-x[i]);
+    };
+    int it,iw,ic,il,io; double ft,fw,fc,fl,fo;
+    at(temps,nt,a.surfaceK,it,ft); at(wets,nw,a.wet,iw,fw);
+    at(co2,nc,dmath::log(share+1e-4)/ln10,ic,fc);
+    at(shortwave::column,nl,dmath::log(std::max(col,1e-9))/ln10,il,fl);
+    at(shortwave::oxygen,no,ox,io,fo);
+    double v[bands][6]={};
+    for (int k=0;k<32;++k) {
+        const int dt=k&1, dw=(k>>1)&1, dc=(k>>2)&1, dl=(k>>3)&1, dox=(k>>4)&1;
+        const double wgt=(dt?ft:1-ft)*(dw?fw:1-fw)*(dc?fc:1-fc)*(dl?fl:1-fl)*(dox?fo:1-fo);
+        if (wgt==0) continue;
+        const auto& t=table[it+dt][iw+dw][ic+dc][il+dl][io+dox];
+        for (int b=0;b<bands;++b) for (int j=0;j<6;++j) v[b][j]+=wgt*t[b][j]*1e-4;
+    }
+    // Thinner than the table (RRTMG needs a troposphere): optically thin, so
+    // reflection and absorption scale with the column towards the bare ground.
+    const double thin=std::clamp(col/0.3,0.0,1.0);
+    for (int b=0;b<bands;++b) {
+        v[b][0]*=thin; v[b][3]*=thin; v[b][2]*=thin; v[b][5]*=thin;
+        v[b][1]=1-thin*(1-v[b][1]); v[b][4]=1-thin*(1-v[b][4]);
+    }
+    Shortwave out;
+    for (int b=0;b<bands;++b) {
+        out.clear+=star.w[b]*(v[b][0]+ground*v[b][1]/(1-ground*v[b][2]));
+        out.overcast+=star.w[b]*(v[b][3]+ground*v[b][4]/(1-ground*v[b][5]));
+    }
+    const double top=3;    // the table's last column
+    const double extra=std::max(0.0,rayleigh(col,share,teffK)-rayleigh(std::min(col,top),0,teffK));
+    if (extra>0) { out.clear=stack(extra,out.clear); out.overcast=stack(extra,out.overcast); }
+    return out;
+}
 }
