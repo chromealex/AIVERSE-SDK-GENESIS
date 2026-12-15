@@ -38,7 +38,7 @@
 
 ## Ветки на GitHub · 15 декабря 2026
 
-База: `main` `501c24b0` (= `codex/genesis-sdk-integration`). На GitHub 152 ветки.
+База: `main` `501c24b0` (= `codex/genesis-sdk-integration`). На GitHub 152 ветки. После этого влит PR 115.
 Ветка считается влитой, если её вершина — предок `main` или предок head-коммита
 влитого PR (PR вливаются сквошем, поэтому сами коммиты в `main` не попадают).
 Все 114 закрытых PR влиты. SHA каждой ветки сохранены до удаления, восстановить
@@ -46,9 +46,9 @@
 
 | Группа | Веток | Решение |
 |---|---|---|
-| `claude/*` и `codex/genesis-morphospace10-package`, `codex/genesis-ms10q-fix-package`, работа которых уже в `main` (53 по влитым PR, 6 — предки `main`) | 59 | Удалить |
+| `claude/*` и `codex/genesis-morphospace10-package`, `codex/genesis-ms10q-fix-package`, работа которых уже в `main` (54 по влитым PR, включая PR 115, 6 — предки `main`) | 60 | Удалить |
 | `codex/genesis-sdk-integration` | 1 | Оставить: интеграционная ветка, подтягивается до `main` |
-| `claude/project-thread-f64ida` (PR 111), `claude/project-thread-zvb0km` (PR 115) | 2 | Оставить: открытые PR |
+| `claude/project-thread-f64ida` (PR 111) | 1 | Оставить: открытый PR |
 | `claude/genesis-engine-pin-0b01ff9f` | 1 | Оставить: невлитая попытка поднять пин движка до `0b01ff9f` (без PR) |
 | `codex/genesis-*` научного трека (атмосфера, океан, геохимия, происхождение жизни…) и Morphospace (`ms10q-r3/r4/r41/r42-c*`, `morphospace10-coordination`) | 88 | Оставить: не влиты в `main`. `codex/genesis-morphospace10-coordination` хранит коммиты Core 2.0/2.1 как предков. Удалять только после переноса в репозиторий исследований |
 

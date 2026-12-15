@@ -13,7 +13,7 @@ Every task must point at an item below. New stages start only after stage 3.
 - [x] Move science out of the SDK: `research/`, Earth/ocean/chemistry docs, examples, data.
 - [x] Remove `earth*`, `chemistry`, `geochemistry`, `elements`, `intelligence`, `planetHistory`, `coevolution` and diagnostic methods from the plugin.
 - [x] Replace the 81 KB handoff with [STATUS.md](STATUS.md); rewrite this roadmap; simplify README in all nine languages.
-- [~] Back up and prune branches. GitHub, Dec 15: 152 branches; 59 whose work is in `main` (merged PRs and ancestors) are listed for deletion, 91 kept (two open PRs, the integration branch, an unmerged engine-pin attempt, 88 Codex branches of the frozen science and Morphospace tracks that were never merged). See the [inventory](docs/branch-inventory.md).
+- [~] Back up and prune branches. GitHub, Dec 15: 152 branches; 60 whose work is in `main` (merged PRs and ancestors) are listed for deletion, 90 kept (one open PR, the integration branch, an unmerged engine-pin attempt, 88 Codex branches of the frozen science and Morphospace tracks that were never merged). See the [inventory](docs/branch-inventory.md).
 - [x] Choose a code licence: Apache-2.0 (Dec 14).
 - [x] Update the engine pin (`7d8b7b3c`, Dec 14) and run `consumer_check.py`.
 - [x] Close Core 2.0 minimally: one reproducible ECS population run through the plugin in both numeric modes, under CTest (`ecosystem`).
