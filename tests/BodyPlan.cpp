@@ -182,6 +182,72 @@ void smooth() {
 }
 
 // Forms beyond legs, fins and wings, each where the planet's numbers make it cheapest.
+// Air composition, wind, winter, burrows, flippers and depth (docs/bodyplan.md).
+void planetDrivers() {
+    bp::Environment base;
+    CHECK(bp::factors(base).density==1000 && bp::factors(base).wind==1000 && bp::factors(base).winter==15);
+    // A CO2 air is half again as dense at the same pressure: flight gets easier.
+    auto co2=base; co2.molar_mg=44010;
+    CHECK(bp::factors(co2).density>1450 && bp::factors(co2).density<1600);
+    CHECK(bp::design(bp::Niche::flyer,co2).flightPermille<bp::design(bp::Niche::flyer,base).flightPermille);
+    auto h2=base; h2.molar_mg=2016;
+    CHECK(bp::factors(h2).density<100);
+    // Wind: thin air and a fast spin blow harder, thick air and a slow spin calmer.
+    auto fast=base; fast.day_hours=6;
+    auto slow=base; slow.day_hours=2400;
+    auto thick=base; thick.pressure_Pa=500000;
+    auto thin=base; thin.pressure_Pa=30000;
+    CHECK(bp::factors(fast).wind>1100 && bp::factors(slow).wind<900);
+    CHECK(bp::factors(thick).wind<700 && bp::factors(thin).wind>1300);
+    auto set=base; set.wind_permille=2500;
+    CHECK(bp::factors(set).wind==2500);
+    // Winter: Earth's representative swing (10 C under a 15 C mean) changes nothing.
+    auto earthSeasons=base; earthSeasons.swing_C=10;
+    for (auto n:bp::niches) CHECK(bp::json(bp::design(n,earthSeasons))==bp::json(bp::design(n,base)));
+    // A hard continental winter: fat, stockier bodies, dormant cold-blooded walkers.
+    auto cont=base; cont.temperature_C=2; cont.swing_C=25;
+    const auto deer=bp::design(bp::Niche::grazer,cont);
+    auto mild=cont; mild.swing_C=0;
+    CHECK(deer.fatPermille>0 && deer.widthMm>bp::design(bp::Niche::grazer,mild).widthMm);
+    CHECK(bp::design(bp::Niche::grazer,mild).fatPermille==0);
+    // ... and insects that overwinter in the soil: a winged digger.
+    const auto beetle=bp::design(bp::Niche::crawler,cont);
+    CHECK(beetle.form==bp::Form::burrowing && beetle.skeleton==bp::Skeleton::exo && beetle.wingPairs==2);
+    CHECK(bp::design(bp::Niche::crawler,mild).form==bp::Form::legged);
+    auto tundra=base; tundra.temperature_C=-8; tundra.swing_C=20;
+    CHECK(bp::design(bp::Niche::crawler,tundra).form==bp::Form::burrowing);
+    // A burrower: short thick legs, small eyes, a round body, digging claws on the fore legs.
+    bp::Plan digger;
+    for (const auto& o:bp::options(bp::setting(bp::Niche::grazer,cont)))
+        if (o.form==bp::Form::burrowing) { digger=bp::develop(bp::Niche::grazer,cont,o); break; }
+    CHECK(digger.form==bp::Form::burrowing && digger.legMm<deer.legMm/2 && digger.legWidthMm>deer.legWidthMm);
+    CHECK(digger.eyePermille<deer.eyePermille && digger.hornMm==0 && digger.widthMm==digger.depthMm);
+    CHECK(bp::vector(digger).find("\"digits\":3")!=std::string::npos);
+    // Little oxygen in a cold sea: gills lose to lungs; a flippered swimmer hauls out on shore.
+    auto stale=base; stale.oxygen_permille=70; stale.temperature_C=5;
+    const auto seal=bp::design(bp::Niche::swimmer,stale);
+    CHECK(seal.form==bp::Form::flippered && seal.thermo==bp::Thermo::endotherm && seal.legPairs==2 && seal.finPairs==0);
+    const auto sv=bp::vector(seal);
+    CHECK(sv.find("\"kind\":\"limb\"")==std::string::npos && sv.find("\"kind\":\"fin\"")!=std::string::npos);
+    // Without a shore there is nowhere to haul out.
+    auto ocean=stale; ocean.ocean_permille=1000;
+    CHECK(bp::design(bp::Niche::swimmer,ocean).form!=bp::Form::flippered);
+    // Depth: a bony fish with a gas bladder pays for the water above it, a soft body does not.
+    const auto deepCost=[&](bp::Form form,bp::Skeleton s,I kPa) {
+        auto d=base; d.depth_kPa=kPa;
+        for (const auto& o:bp::options(bp::setting(bp::Niche::swimmer,d)))
+            if (o.form==form && o.skeleton==s && o.thermo==bp::Thermo::ectotherm) return o.cost;
+        return I(-1);
+    };
+    CHECK(deepCost(bp::Form::legged,bp::Skeleton::endo,30000)>deepCost(bp::Form::legged,bp::Skeleton::endo,0)+50);
+    CHECK(deepCost(bp::Form::radial,bp::Skeleton::hydro,30000)==deepCost(bp::Form::radial,bp::Skeleton::hydro,0));
+    const I fishLead=deepCost(bp::Form::tentacled,bp::Skeleton::hydro,0)-deepCost(bp::Form::legged,bp::Skeleton::endo,0);
+    const I deepLead=deepCost(bp::Form::tentacled,bp::Skeleton::hydro,40000)-deepCost(bp::Form::legged,bp::Skeleton::endo,40000);
+    CHECK(deepLead<fishLead-50);
+    // In a dim deep zone soft arms win outright (Depths.h passes each zone its pressure).
+    auto abyss=base; abyss.depth_kPa=40000; abyss.light_permille=400;
+    CHECK(bp::design(bp::Niche::swimmer,abyss).skeleton==bp::Skeleton::hydro);
+}
 void forms() {
     bp::Environment base;
     for (const auto& p:bp::fauna(base)) CHECK(p.form==bp::Form::legged && p.plates==0);
@@ -219,6 +285,7 @@ void forms() {
     }
     auto impossible=base; impossible.gravity_mg=4500;
     CHECK(!bp::design(bp::Niche::flyer,impossible).viable);
+    planetDrivers();
 }
 void plugin() {
     for (auto bad:{R"({"preset":"mars"})",R"({"gravityMilliG":-5})",R"({"niche":"grazer"})","[]"})
@@ -372,7 +439,7 @@ void historyControls() {
     // Through `world`: rewound plans, timeline and events in the reply; same request, same reply.
     const auto now=plugins::json::parseOr(invoke("world",R"({"seed":3})").data);
     const char* req=R"({"seed":3,"timeline":32,"atEpoch":96,"interventions":[{"epoch":40,"act":"pin","niche":"swimmer"},)"
-                    R"({"epoch":60,"act":"mutate","niche":"swimmer","change":"cover","cover":"scales"},)"
+                    R"({"epoch":60,"act":"mutate","niche":"swimmer","change":"cover","cover":"shell"},)"
                     R"({"epoch":200,"act":"move","niche":"swimmer","to":"crawler"}]})";
     const auto then=invoke("world",req).data;
     CHECK(then==invoke("world",req).data);
@@ -380,7 +447,7 @@ void historyControls() {
     const auto& e=w["evolution"];
     CHECK(e["atEpoch"].i64()==96 && e["timeline"].arr.size()==4 && e["timeline"].arr.back()["epoch"].i64()==96);
     CHECK(e["events"].arr.size()==3 && e["events"].arr[2]["result"].str()=="later");
-    CHECK(e["events"].arr[1]["topology"].str().find("scales")!=std::string::npos);
+    CHECK(e["events"].arr[1]["topology"].str().find("shell")!=std::string::npos);
     CHECK(e["pinned"].arr.size()==1 && !e["timelineLines"].arr.empty());
     CHECK(w["bodyPlans"].arr.size()==5 && w["bodyPlans"].arr[4]["line"].i64()==e["pinned"].arr[0].i64());
     CHECK(now["evolution"].find("timeline")==nullptr && now["evolution"].find("events")==nullptr);

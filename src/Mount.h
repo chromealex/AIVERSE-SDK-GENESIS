@@ -56,7 +56,7 @@ inline Body body(const bodyplan::Plan& p,I homeGravityMg) {
     Body b;
     b.niche=p.niche; b.form=p.form;
     b.massMg=p.massMg; b.legMm=p.legMm;
-    b.legs=p.form==bodyplan::Form::legged ? p.legPairs*2 : 0;
+    b.legs=p.form==bodyplan::Form::legged || p.form==bodyplan::Form::burrowing ? p.legPairs*2 : 0;
     b.flightPermille=p.flightPermille;
     b.homeGravityMg=std::clamp<I>(homeGravityMg,100,5000);
     return b;

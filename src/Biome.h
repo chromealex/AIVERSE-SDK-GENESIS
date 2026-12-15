@@ -288,10 +288,16 @@ struct Atlas {
 };
 
 namespace detail {
-inline Environment local(const Planet& p,I milliC,I rainMm,I fluxMean) {
+// swingMilliC: half the annual range of the place's monthly means (its winter).
+inline Environment local(const Planet& p,I milliC,I rainMm,I fluxMean,I swingMilliC=0) {
     Environment e=p.env;
     e.temperature_C=(milliC>=0 ? milliC+500 : milliC-500)/1000;
     e.rain_mm=rainMm;
+    e.swing_C=std::max<I>(swingMilliC+500,0)/1000;
+    e.day_hours=p.dayHours;
+    // The planet's own wind: a locked planet keeps its day-night flow although
+    // the cell below is no longer treated as the inhabited ring.
+    if (p.env.locked && e.wind_permille<=0) e.wind_permille=bodyplan::surfaceWind(p.env,bodyplan::factors(p.env).density);
     // The cell's own light; the locked planet's ring choice is already the geometry here.
     e.light_permille=std::max<I>(p.env.light_permille*fluxMean/1000,1);
     e.locked=0;
@@ -700,7 +706,7 @@ inline Atlas atlas(const Planet& p,const Species& species={}) {
             }
             cell.meanMilliC=sum/months; cell.rainYearMm=r; cell.fluxMean=q/months;
             if (land) {
-                const auto env=local(p,cell.meanMilliC,cell.rainYearMm,cell.fluxMean);
+                const auto env=local(p,cell.meanMilliC,cell.rainYearMm,cell.fluxMean,(cell.warmMilliC-cell.coldMilliC)/2);
                 const auto f=plantplan::flora(env);
                 cell.kind=classify(cell,f,plantplan::factors(env).aridity);
                 cell.nppGm2=cell.kind==Kind::ice ? 0 : landNpp(env,f);
@@ -780,7 +786,7 @@ inline Atlas atlas(const Planet& p,const Species& species={}) {
         for (auto& v:bm.growth) v=gs>0 ? v*months*1000/gs : 1000;
         bm.diurnalMilliC=marine(bm.kind) ? c.diurnalMilliC/10 :
             c.diurnalMilliC*clampI(1500-bm.rainYearMm*1000/2000,500,1500)/1000;
-        const auto env=local(p,bm.meanMilliC,bm.rainYearMm,bm.fluxMean);
+        const auto env=local(p,bm.meanMilliC,bm.rainYearMm,bm.fluxMean,(bm.warmMilliC-bm.coldMilliC)/2);
         bm.plants=plantplan::flora(env);
         if (marine(bm.kind)) for (auto& pl:bm.plants) if (pl.layer!=plantplan::Layer::aquatic) { pl.viable=false; pl.coverPermille=0; }
         if (!marine(bm.kind)) { auto& aq=bm.plants[std::size_t(plantplan::Layer::aquatic)]; aq.viable=false; aq.coverPermille=0; }
