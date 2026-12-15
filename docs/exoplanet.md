@@ -165,10 +165,14 @@ starts the scene on a real planet; `P` steps through the catalogue. The scene
 prints the planet's verdict and habitats, and draws its terrain, sea, light
 and air, its plants (only water plants until it has ozone, unless the star
 is weak in UV-B) and, where it has animals, its evolved animals. A planet
-without animals has no herd. A planet with no surface (K2-18 b) still gets
-a notional ground: the scene cannot draw an envelope. Under 92 bar (Venus)
-the sky is black, because the scene's sky does not model how much light gets
-through so thick an air.
+without animals has no herd. The living world (`genesis_wild`) runs on every
+catalogue planet too (`GENESIS_SCENE_PLANET=mars`, or
+`GENESIS_SCENE_EXOPLANET=<exoplanet request or file>`): its ground, seas,
+life, the player's suit, fire and sky follow the planet ([surface.md](surface.md)):
+Mars is rust over polar ice under a dusty sky, Venus dark basalt under an
+orange overcast glow (no longer a black sky), Proxima b and TOI-700 d grow
+plants but have no animals. A planet with no surface (K2-18 b) still gets
+a notional ground: the scene cannot draw an envelope.
 
 ![The 15 catalogue planets in the live scene](images/exoplanet-scene.jpg)
 
