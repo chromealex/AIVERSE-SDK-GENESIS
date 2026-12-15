@@ -1,4 +1,4 @@
-# GENESIS on Linux, macOS and Windows with the same CTest suite, then a cross-platform
+# GENESIS on Linux (x64 and arm64), macOS and Windows with the same CTest suite, then a cross-platform
 # determinism check: the deterministic (Fixed, *_0) outputs of every platform must be
 # byte-identical, because multiplayer peers on different OSes replay the same world.
 name: Platforms
@@ -26,6 +26,8 @@ jobs:
       matrix:
         include:
           - { name: Linux GCC, os: ubuntu-24.04, id: linux-x64-gcc }
+          # arm64 like phones and tablets (Android, iOS): the same world bit for bit on their CPU
+          - { name: Linux arm64 GCC, os: ubuntu-24.04-arm, id: linux-arm64-gcc }
           - { name: macOS AppleClang, os: macos-15, id: macos-arm64-clang }
           - { name: Windows MSVC, os: windows-2022, id: windows-x64-msvc }
     defaults:
