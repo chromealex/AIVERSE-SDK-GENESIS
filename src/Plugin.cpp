@@ -1084,6 +1084,53 @@ Value worldReply(Request r,const design::Brief& b) {
     return result;
 }
 
+// A real planet outside the conditions the world simulation runs in (orbits of
+// 0.6-2 AU, 12-30 % O2, 0.65-1.5 atm, -10..40 C): the same reply shape built from
+// the planet's own plans instead of a simulated biosphere, so scenes can show
+// it. Status follows the exoplanet stage; the community is Earth's scaled by
+// the planet's photosynthesis (an estimate, marked as such).
+Value planetWorld(const exoplanet::Planet& p,const design::Brief& b,const std::string& id,Value summary,const std::string& limit) {
+    const auto& e=p.env;
+    const bool plants=p.stage>=exoplanet::Stage::plants, animals=p.stage==exoplanet::Stage::animals;
+    auto planet=Value::object();
+    planet.set("gravityMilliG",Value::number(e.gravity_mg)).set("temperatureC",Value::number(e.temperature_C))
+          .set("oxygenPermille",Value::number(e.oxygen_permille)).set("pressurePa",Value::number(e.pressure_Pa))
+          .set("lightPermille",Value::number(e.light_permille)).set("oceanPermille",Value::number(e.ocean_permille))
+          .set("rainMm",Value::number(e.rain_mm)).set("redPermille",Value::number(e.red_permille))
+          .set("radiationPermille",Value::number(e.radiation_permille)).set("magneticPermille",Value::number(e.magnetic_permille))
+          .set("locked",Value::number(e.locked));
+    const double prod=std::min(p.photosynthesisPermille/1000,2.0);
+    auto community=Value::object();
+    community.set("producersMilli",Value::number(int64_t(plants ? std::llround(472*prod) : 0)))
+             .set("grazersMilli",Value::number(int64_t(animals ? std::llround(252*prod) : 0)))
+             .set("predatorsMilli",Value::number(int64_t(animals ? std::llround(652*std::min(prod,1.0)) : 0)))
+             .set("estimated",Value::boolean_(true));
+    evolution::Settings history{b.seed,design::evolutionEpochs};
+    const auto fauna=animals ? evolveAnimals(e,history) : Animals{};
+    auto vegetation=plants ? plantplan::flora(e) : std::vector<plantplan::Plan>{};
+    if (!p.landPlants) for (auto& v : vegetation) if (v.layer!=plantplan::Layer::aquatic) { v.viable=false; v.coverPermille=0; }
+    auto creatures=Value::array();
+    if (animals) {
+        for (const char* role : {"grazer","predator"}) {
+            auto c=Value::object();
+            c.set("role",Value::string(role)).set("status",Value::string("living")).set("method",Value::string("bodyplan"));
+            if (std::string(role)=="grazer") c.set("count",Value::number(int64_t(std::max<long long>(16,std::llround(631*prod)))));
+            creatures.push(std::move(c));
+        }
+    }
+    auto result=Value::object();
+    result.set("schema",Value::number(30)).set("experiment",Value::string("world"))
+          .set("preset",Value::string(id.empty() ? "exoplanet" : id)).set("simulated",Value::boolean_(false))
+          .set("limits",Value::string(limit))
+          .set("status",Value::string(animals ? "living" : plants ? "plants-only" : "barren"))
+          .set("planet",std::move(planet)).set("community",std::move(community))
+          .set("creatures",std::move(creatures))
+          .set("bodyPlans",animals ? bodyPlans(fauna) : Value::array())
+          .set("plantPlans",plantPlans(vegetation))
+          .set("exoplanet",std::move(summary));
+    return result;
+}
+
 class GenesisPlugin final : public plugins::NativePlugin {
     void call(const std::string& method,const std::string& request,plugins::Reply reply) override {
         if (method=="init" || method=="lifecycle") return reply.ok();
@@ -1093,7 +1140,11 @@ class GenesisPlugin final : public plugins::NativePlugin {
         if (method=="api") return reply.ok(api::reply());
         try {
             const auto pinned=api::admit(*contract,request);
-            const std::string& args=pinned.args;
+            // A real planet by name (`"planet": "trappist-1e"`) or by its catalogue values
+            // (`"exoplanet": {...}`) stands for its derived conditions (ExoplanetReply.h).
+            const bool planetKeys=method!="exoplanet" && method!="morphospace" && method!="gait" && method!="ecosystem";
+            const auto expanded=planetKeys ? exoplanet::reply::expand(pinned.args) : exoplanet::reply::Expanded{pinned.args};
+            const std::string& args=expanded.args;
             // Replies for a schema pinned below `oldest` are migrated down (src/Api.h steps).
             auto ok=[&](std::string out) { reply.ok(api::migrate(*contract,pinned.target,std::move(out))); };
             // Own parser: rig requests exceed the 1024-byte read() limit.
@@ -1122,8 +1173,22 @@ class GenesisPlugin final : public plugins::NativePlugin {
             if (method=="plantplan") return ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
                 auto brief=design::split(args);
+                if (expanded.planet) {
+                    // Inside the simulation's conditions the world is simulated as always.
+                    try {
+                        auto r=read(brief.planet,true,true,false);
+                        if (!r.planet.valid()) throw std::invalid_argument("outside the world simulation's conditions");
+                        auto out=worldReply(r,brief.brief);
+                        out.set("simulated",Value::boolean_(true)).set("exoplanet",expanded.summary);
+                        return ok(plugins::json::dump(out));
+                    } catch (const std::invalid_argument& e) {
+                        return ok(plugins::json::dump(planetWorld(expanded.derived,brief.brief,expanded.id,expanded.summary,e.what())));
+                    }
+                }
                 auto r=read(brief.planet,true,true,false);
-                return ok(plugins::json::dump(worldReply(r,brief.brief)));
+                auto out=worldReply(r,brief.brief);
+                if (expanded.planet) out.set("exoplanet",expanded.summary);
+                return ok(plugins::json::dump(out));
             }
             const bool coupled=method=="physiology";
             const bool consumer=method=="fauna" || method=="origins" || coupled;

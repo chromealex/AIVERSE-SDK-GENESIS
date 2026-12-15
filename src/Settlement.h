@@ -28,8 +28,11 @@
 //   folk       individual villagers for a renderer: a pure function of the village and the time
 //              (who forages, crafts, builds or sits at the fire, asleep at night)
 //
-// Model limitations, explicit on purpose: one people per planet, no trade or war between
-// villages, no individual genomes; numbers are a game density, not demography.
+// Trade, tools, workshops and war between villages are in Culture.h (fed back here through
+// Context::imports and village()).
+//
+// Model limitations, explicit on purpose: one people per planet, no individual genomes; numbers
+// are a game density, not demography.
 //
 // Integer arithmetic with a seeded hash, so every village is the same in both numeric modes.
 #include "BodyPlan.h"
@@ -133,6 +136,7 @@ struct Context {
     I dayPermille=500;                                      // 0 midnight, 500 noon
     int month=0;
     bool grazersKept=false;                                 // the planet has grazers that can be kept (Husbandry.h)
+    std::function<I(const Village&)> imports;               // food from outside this step, people x 1000 (Culture.h: trade, tools, tribute; may be negative)
 };
 
 // ---------------------------------------------------------------- the people
@@ -202,6 +206,9 @@ public:
     const sapience::Mind& mind() const { return mind_; }
     const Config& config() const { return cfg_; }
     const std::vector<Village>& villages() const { return villages_; }
+    // One village to change from outside (Culture.h: knowledge spread by trade, losses in a raid,
+    // huts burnt by raiders); nullptr when there is none.
+    Village* village(int id) { return id>=0 && id<int(villages_.size()) ? &villages_[std::size_t(id)] : nullptr; }
     Niche totem() const { return totem_; }
     int festivalMonth() const { return festivalMonth_; }
     bool land() const { return land_; }
@@ -521,7 +528,8 @@ private:
         wild=wild*droughtCut/1000;
         const I fieldFood=I(v.count(Build::field))*14000*(1000-c.drought*7/10)/1000;
         const I penFood=I(v.count(Build::pen))*30000;
-        const I capacity=std::max<I>(wild+fieldFood+penFood,1000);
+        const I imported=c.imports ? c.imports(v) : 0;
+        const I capacity=std::max<I>(wild+fieldFood+penFood+imported,1000);
         // Harvest: the share of the wild food the people take, taken from the grazers of the
         // cells around (hunting) and the plants (gathering, wood).
         const I fromWild=std::min<I>(need,wild);
