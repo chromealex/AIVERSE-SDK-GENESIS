@@ -12,8 +12,10 @@ ORDER = ["mobile", "low", "medium", "high", "ultra"]
 def row(path):
     r = json.loads(pathlib.Path(path).read_text())
     cpu, iv, tri, dc = r["cpuMs"], r["intervalMs"], r["triangles"], r["drawCalls"]
+    # A run with the governor off is labelled so (wild_tiers.sh GOVERNOR=0, Android runs of both kinds).
+    label = r.get("tier", "?") + (" (governor off)" if r.get("governor", 1) == 0 else "")
     return r.get("tier", pathlib.Path(path).stem), [
-        r.get("tier", "?"),
+        label,
         f'{cpu["p50"]:.1f} / {cpu["p95"]:.1f} / {cpu["max"]:.0f}',
         f'{iv["p50"]:.1f} / {iv["p95"]:.1f}',
         str(r["hitches"]),
@@ -28,7 +30,7 @@ def row(path):
 
 
 def main(paths):
-    rows = sorted((row(p) for p in paths), key=lambda x: ORDER.index(x[0]) if x[0] in ORDER else 99)
+    rows = sorted((row(p) for p in paths), key=lambda x: (ORDER.index(x[0]) if x[0] in ORDER else 99, x[1][0]))
     head = ["tier", "CPU ms p50/p95/max", "interval ms p50/p95", "hitches", "triangles mean / cap", "draw calls",
             "sim / collect / submit us", "bodies (GPU)", "body read / upload ms max", "RSS MiB", "governor max"]
     print("| " + " | ".join(head) + " |")

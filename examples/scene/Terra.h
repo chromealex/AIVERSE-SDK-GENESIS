@@ -275,7 +275,7 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
         out.meadow=!meadow.species.empty();
         auto q=tw::meadowGrassQuality(tw::GrassTier::Medium,meadow);
         q.maxBladesPerPatch=uint32_t(std::clamp(envNumber("GENESIS_WILD_GRASS_BLADES",3072),64,8192));   // 5 m patches: ~120 blades per square metre
-        q.maxGpuPatches=96;
+        q.maxGpuPatches=213;   // every patch of the widest ring (8: 213 patches; ultra draws ring 6 = 121)
         q.maxUploadsPerFrame=6;
         q.naturalBlades=true;
         out.grass=std::make_unique<tw::GrassPatchRenderer>(q);
