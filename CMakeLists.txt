@@ -105,7 +105,7 @@ list(APPEND files Surface.h Mineral.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
-  ExoplanetUncertainty.h)
+  ExoplanetUncertainty.h ExoplanetBiosphere.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -155,6 +155,11 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_validation${mode} tests/ExoplanetValidation.cpp)
   target_link_libraries(exoplanet_validation${mode} PRIVATE genesis_package${mode})
   add_test(NAME exoplanet_validation_${mode} COMMAND exoplanet_validation${mode} "${CMAKE_BINARY_DIR}/exoplanet-validation-${mode}.txt")
+  # Probabilistic biosphere timelines (src/ExoplanetBiosphere.h, paper B).
+  add_executable(exoplanet_biosphere${mode} tests/ExoplanetBiosphere.cpp)
+  find_package(Threads REQUIRED)
+  target_link_libraries(exoplanet_biosphere${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_biosphere_${mode} COMMAND exoplanet_biosphere${mode} "${CMAKE_BINARY_DIR}/exoplanet-biosphere-${mode}.txt")
   # The data behind the figures of paper A (tools/reproduce, docs/reproduce.md).
   add_executable(genesis_paper${mode} tools/reproduce/PaperData.cpp)
   find_package(Threads REQUIRED)
@@ -162,6 +167,9 @@ foreach(mode IN ITEMS 0 1)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/ExoplanetUncertainty.h")
     target_compile_definitions(genesis_paper${mode} PRIVATE GENESIS_PAPER_UNCERTAINTY=1)
   endif()
+  # The data behind the figures of paper B (probabilistic biosphere timelines).
+  add_executable(genesis_paperb${mode} tools/reproduce/PaperB.cpp)
+  target_link_libraries(genesis_paperb${mode} PRIVATE genesis_package${mode} Threads::Threads)
   if(mode EQUAL 0)
     add_executable(genesis_exoplanet examples/Exoplanet.cpp)
     target_link_libraries(genesis_exoplanet PRIVATE genesis_package0)
@@ -329,6 +337,9 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
 set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")
+add_test(NAME exoplanet_biosphere_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-biosphere-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-biosphere-1.txt")
+set_tests_properties(exoplanet_biosphere_parity PROPERTIES DEPENDS "exoplanet_biosphere_0;exoplanet_biosphere_1")
 add_test(NAME exoplanet_validation_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-validation-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-validation-1.txt")
 set_tests_properties(exoplanet_validation_parity PROPERTIES DEPENDS "exoplanet_validation_0;exoplanet_validation_1")
