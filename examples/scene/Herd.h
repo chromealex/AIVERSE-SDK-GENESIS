@@ -75,6 +75,8 @@ struct Spec {
     I grazers=0;             // population count of the world reply
     bool grazerLiving=false; // false: last survivor or extinct
     bool trees=false, predator=false;
+    // A real planet built from its plans (`world` with "planet", not simulated): no animals unless it has them.
+    bool noAnimals=false;
     I producersMilli=0, grazersMilli=0, predatorsMilli=0;
     Anatomy anatomy;         // grazer species template (after the designer brief)
     Anatomy predatorAnatomy;
@@ -211,6 +213,7 @@ inline Spec readWorld(const std::string& reply) {
         s.plants.push_back(std::move(x));
     }
     if (s.planned) s.trees=!s.plants.empty();
+    s.noAnimals=doc.find("simulated") && !doc["simulated"].boolean() && !grazer;
     return s;
 }
 
@@ -247,6 +250,11 @@ inline eco::Config ecosystemConfig(const Spec& s,const std::string& seed) {
     e.light_permille=s.lightPermille; e.red_permille=s.redPermille; e.radiation_permille=s.radiationPermille;
     e.magnetic_permille=s.magneticPermille; e.ocean_permille=s.oceanPermille; e.rain_mm=s.rainMm;
     e.locked=s.locked ? 1 : 0;
+    // A real planet can lie outside the ecosystem's ranges (Venus at 464 C, a field over 2x Earth's):
+    // the herd's simulation sees the nearest values it accepts.
+    e.temperature_C=std::clamp<I>(e.temperature_C,-100,150); e.pressure_Pa=std::clamp<I>(e.pressure_Pa,0,10000000);
+    e.light_permille=std::clamp<I>(e.light_permille,0,5000); e.radiation_permille=std::clamp<I>(e.radiation_permille,0,10000);
+    e.magnetic_permille=std::clamp<I>(e.magnetic_permille,0,2000); e.rain_mm=std::clamp<I>(e.rain_mm,0,10000);
     // Enough light at the season peak for about 4 packets per lot, scaled by the star.
     const I peak=std::clamp<I>(s.lightPermille*c.capacity*6/1000/10*10,10,eco::packet_J*eco::maxPackets*c.capacity);
     c.peak_J=peak;
@@ -814,7 +822,7 @@ private:
         });
         for (auto e:gone) { world_.destroy(e); ++stats_.removed; }
         for (const auto& [id,patch]:living) {
-            if (present.count(id)) continue;
+            if (present.count(id) || spec_.noAnimals) continue;
             const auto* n=nodes.count(id) ? nodes[id] : nullptr;
             Creature c{id,n ? n->founder : 0,n ? n->parent : -1,patch};
             const auto h=hash(0x68657264ULL,std::uint64_t(id));

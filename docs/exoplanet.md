@@ -14,12 +14,24 @@ plant, animal and biome models.
 {"name":"My world","starTemperatureK":4800,"starLuminositySun":0.3,"semiMajorAU":0.55,"radiusEarth":1.2}
 {"planet":"earth","atAgeGyr":2}
 {"planet":"kepler-442b","timeline":true}
+{"planet":"trappist-1e","levers":true}
 ```
 
-Model: `src/Exoplanet.h`, radiation column `src/ExoplanetColumn.h`. Measured planets: `src/ExoplanetCatalog.h`. Reply:
+Any other method takes a real planet too: `{"planet":"trappist-1f"}` or
+`{"exoplanet":{<exoplanet request>}}` in a `world`, `bodyplan`, `plantplan`,
+`biomes`, `history`, `voice`, `sapience` (and the rest) request stands for the
+planet's derived conditions; keys given explicitly win. `world` simulates the
+planet when it lies inside the world simulation's conditions (0.6–2 AU,
+12–30 % O2, 0.65–1.5 atm, −10..40 °C: Earth) and otherwise builds the same
+reply from the planet's own plans (`"simulated": false`, the community scaled
+from Earth's by the planet's photosynthesis, `"estimated": true`). Both carry
+`exoplanet`: the planet's name, verdict and habitats. The live scene draws
+every catalogue planet that way ([below](#in-the-live-scene)).
+
+Model: `src/Exoplanet.h`, radiation column `src/ExoplanetColumn.h`, solvents and habitats `src/ExoplanetSolvent.h`, formulas and links `src/ExoplanetSources.h`. Measured planets: `src/ExoplanetCatalog.h`. Reply:
 `src/ExoplanetReply.h`. Test: `tests/Exoplanet.cpp` (both numeric modes,
 byte-identical replies). Command line: `genesis_exoplanet '<request>'`,
-`genesis_exoplanet --list`.
+`genesis_exoplanet --list`, `genesis_exoplanet --method world '{"planet":"k2-18b"}'` (any method).
 
 Nothing is looked up by planet name. Every output moves smoothly with every
 input, except where nature itself has an edge (runaway greenhouse, maximum
@@ -63,6 +75,31 @@ A request needs a star temperature (or luminosity and radius), an orbit
   `temperatureClass` (psychrophile .. hyperthermophile), `beltC`,
   `pacePermille` (metabolic pace vs Earth's producers), `pigmentPeakNm` (the
   star's photon peak, which pigments tune to), `chemistry` in words.
+* `biochemistry.solvents`: every liquid astrobiology discusses for life (water,
+  ammonia-water, ammonia, sulfuric acid, CO2, ethane, methane, nitrogen) with
+  its `phase` here (liquid, solid, gas, supercritical), its boiling point at
+  this pressure, `marginK` to the nearest phase edge, `dielectric`, whether
+  the planet would have it (`present`, `presence`, `presenceAssumed` when it
+  depends on something the model does not track) and a heuristic
+  `rankPermille`, sorted best first. `warmestBeltOnly`: liquid only in the
+  tropics or on the day side.
+* `biochemistry.habitats`: where life could be: `surface`, `subsurface`
+  (water under `depthKm` of ice kept liquid by internal heat), `clouds` (the
+  temperate layer above a hot dense air), `under-envelope` (a hycean ocean
+  under hydrogen), each with solvent, temperature, pressure, energy source,
+  `knownLife` (conditions Earth's life tolerates), `speculative`, `because`
+  and `sources`.
+* every `derived` number has `how`: the formula with its `sources` and
+  `links` (DOIs), or for an observed value the catalogue reference and a
+  `link` to the NASA Exoplanet Archive or fact-sheet page; `why[].links` give
+  the DOIs of each conclusion; `references` lists every source cited in the
+  reply with its link.
+* `levers` (with `"levers": true`): what would change the verdict. For the
+  distance to the star, the starting water and air, the age and the red edge
+  of photosynthesis, the smallest step (×1.05 … ×100, within physical bounds)
+  that moves the planet to another climate or stage of life, both up and down,
+  and whether keeping an Earth-like air would. `baseline` is the planet from
+  physics alone (measured surface values set aside).
 * `notes`: the reasoning in sentences.
 * `request`: the planet as `world` keys; pass it to `bodyplan`, `plantplan`,
   `biomes`, `history`, `voice`, `sapience` and the rest.
@@ -102,6 +139,37 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Shielding | surface dose ∝ XUV_now^¼ / (column + 0.05) | |
 | Dynamo | field ∝ √M × min(1, (24 h / day)^0.2) | rough |
 
+### Solvents and habitats (`src/ExoplanetSolvent.h`)
+
+| Step | Model | Source |
+|---|---|---|
+| Phases | melting point fixed; boiling point by Clausius–Clapeyron through the normal boiling point (CO2: its triple point), capped at the critical point; supercritical above T_c and p_c up to 1.2 T_c (denser than a gas), a gas beyond; CO2 and N2 at their partial pressures | NIST Chemistry WebBook |
+| Presence | water: seas or ice that did not boil off; ammonia: only in ice (UV destroys it in air within decades); sulfuric acid: clouds over a dry hot CO2 air; methane/ethane: only if the carbon stayed reduced (flagged: this model outgasses CO2); nitrogen: the air | Kuhn & Atreya 1979; McKay & Smith 2005 |
+| Rank | liquid range (/100 K) × polarity (dielectric ≥ 15: 1, else 0.35) × temperature for chemistry × 0.6 if no known life uses it × 0.7 if its presence is assumed: a heuristic of the criteria in the literature, not a probability | Bains 2004; NRC 2007; Schulze-Makuch & Irwin 2008; Budisa & Schulze-Makuch 2014 |
+| Ice shell | conduction, d = 2.5 W/m/K (273 K − T_s) / q, q = 87 mW/m² × M/R² × (t/4.57 Gyr)^−0.5 (Mars ~5 km) | Davies & Davies 2010; Petrenko & Whitworth 1999 |
+| Clouds | dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) … 0.286 (N2): the 300 K level (Venus ~0.9 bar, measured ~0.5–1 bar at 50–55 km); over a dry planet the droplets are concentrated H2SO4 with water activity ~0.004, below life's 0.585 | Hallsworth et al. 2021; Stevenson et al. 2017; Seager et al. 2021, 2023 |
+| Hycean | under an envelope with T_eq < 500 K, an ocean under hydrogen is listed as a hypothesis, with the papers that explain the same spectra without one | Madhusudhan et al. 2021; Shorttle et al. 2024; Wogan et al. 2024 |
+
+What it gives for the catalogue: Earth and the temperate planets have water
+at the surface (Proxima b and Kepler-186 f only in their warmest belt); Mars
+has water under ~5 km of ice; Venus has a 27 °C layer at ~0.9 bar but of
+sulfuric acid; K2-18 b has no surface and only a hypothetical hycean ocean;
+a dry Titan has lakes of methane and ethane (speculative).
+
+## In the live scene
+
+`examples/scene/run.sh '{"planet":"trappist-1f"}'` (or `GENESIS_SCENE_PLANET=id`)
+starts the scene on a real planet; `P` steps through the catalogue. The scene
+prints the planet's verdict and habitats, and draws its terrain, sea, light
+and air, its plants (only water plants until it has ozone, unless the star
+is weak in UV-B) and, where it has animals, its evolved animals. A planet
+without animals has no herd. A planet with no surface (K2-18 b) still gets
+a notional ground: the scene cannot draw an envelope. Under 92 bar (Venus)
+the sky is black, because the scene's sky does not model how much light gets
+through so thick an air.
+
+![The 15 catalogue planets in the live scene](images/exoplanet-scene.jpg)
+
 Checks in `tests/Exoplanet.cpp`: Earth derived (15 °C, 1 atm, 21 % O2,
 1.8 ppm CH4, its plans), 2×CO2 warms Earth 1.5–4.5 K, Mars derived (~670 Pa,
 about −62 °C; measured 610 Pa, −63 °C), Venus derived (~690 K, tens of bar),
@@ -111,7 +179,13 @@ water under the ice, a Titan-like world adds speculative methane lakes,
 temperature falls smoothly from 0.99 to 1.29 AU, gravity rises with mass.
 Earth through time: no life at 0.5 Gyr, sea algae only at 2 Gyr (no ozone),
 animals today, oceans boiled away by 7 Gyr (~1.2 Gyr from now); a red dwarf
-barely brightens; Kepler-452 b's star is a giant at 12 Gyr.
+barely brightens; Kepler-452 b's star is a giant at 12 Gyr. Phase 2: water
+ranks first on Earth, every derived number has a formula and observed ones a
+catalogue link, Mars has water under 1–20 km of ice, Venus a sulfuric-acid
+cloud layer at 0.2–3 bar and no surface habitat, K2-18 b a speculative hycean
+ocean with three sources, a dry Titan methane or ethane lakes, TRAPPIST-1 e's
+levers include more water and a kept air, every catalogue planet goes through
+`world`, and `plantplan`/`bodyplan` take `planet` and `exoplanet`.
 
 ## Catalogue
 
@@ -142,5 +216,7 @@ shows the optimistic case. Not modelled: the pre-main-sequence superluminous
 phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
 hydrogen greenhouse warming (so early Mars stays frozen), hycean surfaces under
 envelopes, cloud feedbacks, the change of star temperature with age, CO2
-starvation of plants as the Sun brightens, and any life chemistry beyond
-water and carbon (other solvents are named as speculative only).
+starvation of plants as the Sun brightens, tidal heating of the ice shell,
+the sulfur chemistry itself (the acid clouds are inferred from a Venus-like
+state), and any life chemistry beyond water and carbon: the other solvents
+are ranked and their habitats listed, but no life is built for them.
