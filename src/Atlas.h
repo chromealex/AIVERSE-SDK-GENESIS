@@ -66,6 +66,11 @@ inline constexpr Source sources[]{
     {"metabolism","Gillooly et al. 2001, Science 293, 2248: metabolic rate from body size and temperature","https://doi.org/10.1126/science.1061967"},
     {"flight","Pennycuick 2008, Modelling the Flying Bird (Academic Press): flight power with gravity, air density and size",""},
     {"pigments","Kiang et al. 2007, Astrobiology 7, 252: pigments of photosynthesis under other stars","https://doi.org/10.1089/ast.2006.0108"},
+    {"pigmentrules","Kiang et al. 2007, Astrobiology 7, 222: antenna at the photon peak, reaction centre at the long end, accessory pigments at the short end","https://doi.org/10.1089/ast.2006.0105"},
+    {"pigmentpeak","Lehmer et al. 2021, Front. Astron. Space Sci. 8, 689441: optimal peak absorbance from F to late M stars","https://doi.org/10.3389/fspas.2021.689441"},
+    {"antenna","Arp et al. 2020, Science 368, 1490: light-harvesting antennae absorb on the steep slopes of the light they get","https://doi.org/10.1126/science.aba6630"},
+    {"ozone","Segura et al. 2003, Astrobiology 3, 689: ozone of Earth-like planets around F, G and K stars and at low O2","https://doi.org/10.1089/153110703322736024"},
+    {"water","Pope & Fry 1997, Applied Optics 36, 8710: absorption of pure water 380-700 nm (Kou et al. 1993 beyond)","https://doi.org/10.1364/AO.36.008710"},
     {"bodyplan","GENESIS body-plan cost model (src/BodyPlan.h, docs/bodyplan.md): Earth numbers give deer, wolf, bird, beetle and fish",""},
     {"plantplan","GENESIS plant cost model (src/PlantPlan.h, docs/plantplan.md): Earth numbers give broadleaf tree, bush, grass and kelp",""},
     {"history","GENESIS planet history (src/History.h, docs/history.md): mutation, selection on body cost, dispersal and catastrophes inside every biome",""},
@@ -277,11 +282,25 @@ inline Value plantReasons(const plantplan::Plan& p,const bodyplan::Environment& 
                         std::move(d),strings({"plantplan"})));
     }
     {
+        const auto& g=p.pigments;
+        const bool water=p.layer==plantplan::Layer::aquatic;
         auto d=Value::array();
-        d.push(driver("red share of starlight",fixed(f.red),"0.50"));
-        out.push(reason("colour","rgb "+fixed(p.leafColor[0])+" "+fixed(p.leafColor[1])+" "+fixed(p.leafColor[2]),
-            "Leaf pigment tunes to the star's photons: green-yellow under the Sun, darker red-brown to black under a red dwarf.",
-            std::move(d),strings({"pigments","plantplan"})));
+        d.push(driver("star",std::to_string(std::llround(pigment::starKelvin(e.red_permille)))+" K","5772 K"))
+         .push(driver("photon peak at the leaf",std::to_string(g.peakNm)+" nm",water ? "540 nm" : "685 nm"))
+         .push(driver("reaction centre",std::to_string(g.coreNm)+" nm",water ? "645 nm" : "700 nm"))
+         .push(driver("red edge",std::to_string(g.redEdgeNm)+" nm",water ? "665 nm" : "720 nm"))
+         .push(driver("photosynthesis edge",std::to_string(f.edge)+" nm","750 nm"))
+         .push(driver("ozone",std::to_string(g.ozoneDu)+" DU","300 DU"))
+         .push(driver("water vapour",fixed(g.vapourMm*100,1)+" cm","2.0 cm"))
+         .push(driver("usable photons",fixed(g.usablePermille),"1.00"));
+        std::string because=std::string("Pigments sit where the light at the ")+(water ? "frond (through the sea above it)" : "leaf (through this air)")+
+            " is: the antenna absorbs at its photon peak, the reaction centre at the long end of the usable light, accessory pigments at the short end."+
+            " What they leave is the leaf's colour: "+pigment::words(p.leafColor)+".";
+        if (g.broadPermille>500) because+=" Usable photons are scarce ("+fixed(g.usablePermille)+" of Earth's), so the antenna spreads over all the light and the leaf darkens.";
+        if (f.edge>760) because+=" Photosynthesis here reaches "+std::to_string(f.edge)+" nm, so the main pigment sits in the near infrared and visible light is partly reflected.";
+        because+=" In autumn the accessory pigment stays ("+pigment::words(p.autumnColor)+"), after cold nights a screening pigment adds "+pigment::words(p.chillColor)+".";
+        out.push(reason("colour","rgb "+fixed(p.leafColor[0])+" "+fixed(p.leafColor[1])+" "+fixed(p.leafColor[2]),because,
+            std::move(d),strings({"pigments","pigmentrules","pigmentpeak","antenna","ozone","water","plantplan"})));
     }
     auto where=Value::array();
     where.push(driver("grows in",place,""));

@@ -104,7 +104,8 @@ const TEXT = {
   },
 };
 
-const rgb = c => 'rgb(' + c.map(x => Math.round(Math.max(0, Math.min(1, x)) * 255)).join(',') + ')';
+// Plan colours are linear RGB (src/PlantPlan.h, Pigment.h): encode to sRGB for the screen.
+const rgb = c => 'rgb(' + c.map(x => Math.round(Math.pow(Math.max(0, Math.min(1, x)), 1 / 2.2) * 255)).join(',') + ')';
 const metres = mm => (mm >= 1000 ? (mm / 1000).toFixed(mm >= 10000 ? 0 : 1) + ' m' : mm >= 10 ? Math.round(mm / 10) + ' cm' : mm + ' mm');
 const mass = mg => (mg >= 1e6 ? (mg / 1e6).toFixed(mg >= 1e7 ? 0 : 1) + ' kg' : mg >= 1000 ? Math.round(mg / 1000) + ' g' : mg + ' mg');
 
@@ -825,6 +826,7 @@ const EXO_TEXT = {
     liquid: 'liquid water', noLiquid: 'no liquid water', habitable: 'habitable',
     ages: 'Through the ages', agesHint: 'Click an age to model the planet then.', levers: 'What would change the verdict', apply: 'Apply',
     spread: 'Spread from catalogue errors', spreadNone: 'No spread: this GENESIS build or this planet has no catalogue errors.',
+    pigments: 'Leaf pigments', leafNow: 'summer', leafAutumn: 'autumn', leafFrost: 'after frost', antenna: 'antenna', redEdge: 'red edge',
     atlas: 'Atlas of life', atlasNone: 'The atlas is not in this GENESIS build yet.', tree: 'Tree of species', reasons: 'Why it looks so',
     pending: 'Computing in the background…', failed: 'Failed', scene: 'Scene', saveFor: 'Save for the live scene', sceneCmd: 'Run the live scene',
     open: 'Open in the Planet window', fauna: 'Animals', flora: 'Plants', noAnimals: 'No animals at this stage.', future: 'Animals from',
@@ -847,6 +849,7 @@ const EXO_TEXT = {
     liquid: 'жидкая вода', noLiquid: 'нет жидкой воды', habitable: 'обитаемо',
     ages: 'По возрастам', agesHint: 'Клик по возрасту — смоделировать планету в нём.', levers: 'Что изменит вердикт', apply: 'Применить',
     spread: 'Разброс из погрешностей каталога', spreadNone: 'Разброса нет: в этой сборке GENESIS или у этой планеты нет погрешностей каталога.',
+    pigments: 'Пигменты листа', leafNow: 'лето', leafAutumn: 'осень', leafFrost: 'после заморозков', antenna: 'антенна', redEdge: 'красный край',
     atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой',
     pending: 'Считаю в фоне…', failed: 'Не вышло', scene: 'Сцена', saveFor: 'Сохранить для живой сцены', sceneCmd: 'Запуск живой сцены',
     open: 'Открыть в окне «Планета»', fauna: 'Животные', flora: 'Растения', noAnimals: 'На этой стадии животных нет.', future: 'Животные с',
@@ -972,6 +975,25 @@ function AtlasView({ h, React, studio, t, job }) {
         h('h4', null, t.reasons),
         h('ul', { className: 'genesis-reasons' }, (sp.reasons || []).map((r, i) => h('li', { key: i },
           h('b', null, r.trait + (r.value !== undefined ? ': ' + r.value : '')), ' — ', r.because)))) : null));
+}
+
+// Leaf pigments under this star and air (biochemistry.leaf, src/Pigment.h): reflectance 400-1150 nm,
+// the antenna, reaction centre and red edge, and the summer, autumn and frost colours.
+function LeafPigments({ h, t, leaf }) {
+  const W = 300, H = 90, x = nm => 10 + (nm - 400) / 750 * (W - 20), y = r => H - 14 - r / 600 * (H - 24);
+  const pts = (leaf.reflectance || []).map((r, i) => x(400 + 50 * i).toFixed(1) + ',' + y(r).toFixed(1)).join(' ');
+  const mark = (nm, c) => h('line', { x1: x(nm), x2: x(nm), y1: 4, y2: H - 14, stroke: c, strokeDasharray: '3 3' });
+  const sw = (c, label) => h('span', { className: 'genesis-chip' }, h('span', { className: 'genesis-swatch', style: { background: rgb(c) } }), ' ' + label);
+  return h('div', { className: 'genesis-pigments', 'data-look': leaf.look },
+    h('h4', null, t.pigments + ': ' + leaf.look),
+    h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', style: { maxWidth: 420 } },
+      h('rect', { x: x(400), y: H - 12, width: x(700) - x(400), height: 5, fill: 'url(#genesis-visible)' }),
+      h('defs', null, h('linearGradient', { id: 'genesis-visible' }, ['#7a2cff', '#2c5cff', '#22c8c8', '#3fd13f', '#f2e02a', '#ff8a1f', '#e3261b'].map((c, i) => h('stop', { key: i, offset: (i / 6 * 100) + '%', stopColor: c })))),
+      h('polyline', { points: pts, fill: 'none', stroke: 'currentColor', strokeWidth: 2 }),
+      mark(leaf.peakNm, '#c0392b'), mark(leaf.coreNm, '#8e44ad'), mark(leaf.redEdgeNm, '#7f8c8d')),
+    h('div', { className: 'genesis-understood' },
+      sw(leaf.leafColor, t.leafNow), sw(leaf.autumnColor, t.leafAutumn), sw(leaf.chillColor, t.leafFrost),
+      h('span', { className: 'genesis-chip' }, t.antenna + ' ' + leaf.peakNm + ' nm · ' + t.redEdge + ' ' + leaf.redEdgeNm + ' nm · O₃ ' + leaf.ozoneDu + ' DU')));
 }
 
 function meshText(studio, group) {
@@ -1110,7 +1132,8 @@ function ExoplanetWindow({ studio }) {
   const biochemistry = bio ? h('section', null, h('h3', null, t.biochemistry),
     h('p', null, h('b', null, bio.solvent), bio.speculative ? ' ?' : '', ' · ', bio.chemistry || ''),
     h('div', { className: 'genesis-understood' }, t.habitats + ': ', (bio.habitats || []).map((x, i) => h('span', { key: i, className: 'genesis-chip', title: x.because },
-      x.where + ' · ' + x.solvent + (x.speculative ? ' ?' : '') + (x.temperatureC !== undefined ? ' · ' + sig(x.temperatureC, 2) + ' °C' : ''))))) : null;
+      x.where + ' · ' + x.solvent + (x.speculative ? ' ?' : '') + (x.temperatureC !== undefined ? ' · ' + sig(x.temperatureC, 2) + ' °C' : '')))),
+    bio.leaf ? h(LeafPigments, { h, t, leaf: bio.leaf }) : null) : null;
 
   const life = reply && reply.life;
   const plantCards = life && life.plants ? life.plants.map(p => h('div', { key: p.layer, className: 'genesis-card' + (p.viable ? '' : ' is-off'), 'data-layer': p.layer },

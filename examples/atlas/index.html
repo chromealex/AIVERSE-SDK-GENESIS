@@ -110,7 +110,10 @@ const STEM={woody:'деревянистый ствол',succulent:'сочный 
 const LEAF={broad:'широкие листья',needle:'хвоя',frond:'крупные рассечённые листья',spine:'листья стали колючками',fleshy:'толстые мясистые листья',blade:'узкие листья-лезвия',scale:'мелкие чешуевидные листья',trap:'листья-ловушки',pitcher:'листья-кувшины'};
 const STAGE={none:'жизни нет',subsurface:'только микробы под поверхностью',microbial:'только микробы',plants:'растения, животных ещё нет',animals:'растения и животные'};
 const TRAIT={size:'Размер',form:'Форма тела',skeleton:'Скелет',blood:'Кровь',cover:'Покров',legs:'Ноги',wings:'Крылья',eyes:'Глаза',colour:'Окраска',place:'Где живёт',history:'История',height:'Высота',habitat:'Среда'};
-const DRV={gravity:'тяжесть',productivity:'продуктивность',land:'доля суши',oxygen:'кислород (pO₂)','air density':'плотность воздуха',wind:'ветер',ocean:'доля океана','body length':'длина тела',temperature:'температура','radiation dose':'доза радиации','flight index':'индекс полёта','light at the eye':'свет у глаза','red share of starlight':'доля красного в свете','lives in':'живёт','grows in':'растёт','wind load':'ветровая нагрузка',aridity:'сухость','growing season':'вегетационный сезон','radiation to block':'радиация, которую надо блокировать',habitat:'среда','cost of this body':'цена этого тела','cheapest body':'самое дешёвое тело'};
+const DRV={gravity:'тяжесть',productivity:'продуктивность',land:'доля суши',oxygen:'кислород (pO₂)','air density':'плотность воздуха',wind:'ветер',ocean:'доля океана','body length':'длина тела',temperature:'температура','radiation dose':'доза радиации','flight index':'индекс полёта','light at the eye':'свет у глаза','red share of starlight':'доля красного в свете','lives in':'живёт','grows in':'растёт','wind load':'ветровая нагрузка',aridity:'сухость','growing season':'вегетационный сезон','radiation to block':'радиация, которую надо блокировать',habitat:'среда','cost of this body':'цена этого тела','cheapest body':'самое дешёвое тело','star':'звезда','photon peak at the leaf':'пик фотонов у листа','reaction centre':'реакционный центр','red edge':'красный край','photosynthesis edge':'край фотосинтеза','ozone':'озон','water vapour':'водяной пар','usable photons':'полезные фотоны'};
+// Colour words of src/Pigment.h words().
+const COLW={'near-black':'почти чёрный','dark':'тёмно-','pale':'бледно-','grey':'серый','red':'красный','orange-red':'оранжево-красный','orange':'оранжевый','yellow':'жёлтый','yellow-green':'жёлто-зелёный','green':'зелёный','teal':'сине-зелёный','blue':'синий','violet':'фиолетовый','purple':'пурпурный','brown':'бурый'};
+const colw=w=>{w=String(w);if(COLW[w])return COLW[w];const m=/^(near-black|dark|pale) (.+)$/.exec(w);return m?(m[1]=='near-black'?'почти чёрный, '+(COLW[m[2]]||m[2]):COLW[m[1]]+(COLW[m[2]]||m[2])):w;};
 const VAL={legged:'ноги',limbless:'без ног',radial:'радиальное',tentacled:'щупальца',gliding:'планер',endo:'внутренний',exo:'наружный',hydro:'гидроскелет',endotherm:'теплокровное',ectotherm:'холоднокровное',fur:'шерсть',feathers:'перья',scales:'чешуя',skin:'голая кожа',chitin:'хитин',shell:'панцирь',plates:'пластины'};
 const tv=v=>String(v).replace(/(\d+) legs/,(m,n)=>pl(+n,'нога','ноги','ног')).replace(/(\d+) wings/,(m,n)=>pl(+n,'крыло','крыла','крыльев')).replace(/\b[a-z]+\b/g,w=>VAL[w]||w);
 const unitsRu=s=>s.replace(/(\d\.\d\d) g\b/g,'$1\u00a0g').replace(/ long$/,'').replace(/(\d) (t|kg|g|mg|m|cm|mm)\b/g,(m,d,u)=>d+' '+({t:'т',kg:'кг',g:'г',mg:'мг',m:'м',cm:'см',mm:'мм'}[u])).replace(/(\d)\.(\d)/g,'$1,$2').replace(/ C\b/g,' °C');
@@ -142,8 +145,12 @@ const RU=[
 [/A stem holds its own weight and the wind: taller under weak gravity and in still, thin air, shorter under heavy gravity, strong wind or little light\./,'Стебель держит свой вес и ветер: выше при слабой тяжести и тихом разреженном воздухе, ниже при сильной тяжести, ветре или нехватке света.'],
 [/The leaf, stem and habit with the lowest cost here: water loss \(aridity\), cold, wind, light and the radiation dose decide it\./,'Лист, стебель и облик с наименьшей ценой здесь: решают потеря воды (сухость), холод, ветер, свет и доза радиации.'],
 [/ Next best: (.+?), (\d+) more\./,' Следующий вариант: $1, дороже на $2.'],
-[/Leaf pigment tunes to the star's photons: green-yellow under the Sun, darker red-brown to black under a red dwarf\./,'Пигмент листа подстраивается под фотоны звезды: зелёно-жёлтый у Солнца, тёмный красно-бурый до чёрного у красного карлика.'],
 [/Grows where its layer is viable: (.+?), (\d+) mm of rain\./,'Растёт там, где выживает его ярус: $1, $2 мм осадков.'],
+[/Pigments sit where the light at the (leaf \(through this air\)|frond \(through the sea above it\)) is: the antenna absorbs at its photon peak, the reaction centre at the long end of the usable light, accessory pigments at the short end\. What they leave is the leaf's colour: ([a-z -]+)\./,(m,w,c)=>'Пигменты стоят там, где свет '+(w.startsWith('leaf')?'у листа (после этой атмосферы)':'у слоевища (под толщей воды над ним)')+': антенна поглощает на пике фотонов, реакционный центр — на длинном краю полезного света, вспомогательные пигменты — на коротком. Что они оставляют, и есть цвет листа: '+colw(c)+'.'],
+[/ Usable photons are scarce \((\S+) of Earth's\), so the antenna spreads over all the light and the leaf darkens\./,' Полезных фотонов мало ($1 от земных), поэтому антенна расползается на весь свет и лист темнеет.'],
+[/ Photosynthesis here reaches (\d+) nm, so the main pigment sits in the near infrared and visible light is partly reflected\./,' Фотосинтез здесь доходит до $1 нм, поэтому главный пигмент сидит в ближнем ИК, а видимый свет частично отражается.'],
+[/ In autumn the accessory pigment stays \(([a-z -]+)\), after cold nights a screening pigment adds ([a-z -]+)\./,(m,a,b)=>' Осенью остаётся вспомогательный пигмент ('+colw(a)+'), после холодных ночей экранирующий пигмент добавляет '+colw(b)+'.'],
+[/ The star's photons peak near (\d+) nm \(the Sun's: 636 nm\); through this air the light at the ground peaks at (\d+) nm \(Earth: ~685 nm\), where a light-harvesting pigment would absorb, with its reaction centre near (\d+) nm and a red edge at (\d+) nm \(photosynthesis edge (\d+) nm\)\. Leaves would look ([a-z -]+?)(: usable photons are scarce, so the antenna would spread over all the light there is)?\./,(m,a,b,c,d,e,w,x)=>' Фотоны звезды на пике около '+a+' нм (у Солнца 636 нм); после этой атмосферы свет у земли пикует на '+b+' нм (Земля ~685 нм) — там поглощал бы светособирающий пигмент, реакционный центр около '+c+' нм, красный край на '+d+' нм (край фотосинтеза '+e+' нм). Листья были бы '+colw(w)+(x?': полезных фотонов мало, и антенна расползлась бы на весь свет':'')+'.'],
 ];
 const ru=s=>{let t=String(s||'');for(const [a,b] of RU)t=t.replace(a,b);return unitsRu(t);};
 const PLACE=p=>{if(p==='subsurface')return 'под поверхностью';if(p==='surface')return 'поверхность';const m=/^([a-z-]+) \(([a-z]+)(?:, (north|south))?\)$/.exec(p||'');return m?name(m[1])+' ('+(ZONE[m[2]]||m[2])+(m[3]?', '+(m[3]=='north'?'север':'юг'):'')+')':p=='the whole planet'?'вся планета':p;};
@@ -217,6 +224,23 @@ function renderTree(){
   $('#tree').innerHTML=`<ul>${(kids['']||[]).map(n=>node(n,0)).join('')}</ul><p class="note">✝ — вымершие линии, дольше всех державшие нишу. Оранжевые метки — что изменилось в линии (новый признак, ниша или биом).</p>`;
 }
 
+// Leaf reflectance 400-1150 nm with its pigments (plan.pigments, src/Pigment.h) and the leaf, autumn and frost colours.
+function rgbCss(c){const k=Math.max(...c)>1?1000:1;return 'rgb('+c.map(x=>Math.round(255*Math.pow(Math.min(1,Math.max(0,x/k)),1/2.2))).join(',')+')';}
+function spectrum(s){
+  const g=s.pigments;if(!g||!g.reflectance)return '';
+  const W=320,H=110,x=nm=>14+(nm-400)/750*(W-24),y=r=>H-18-r/600*(H-30);
+  const pts=g.reflectance.map((r,i)=>x(400+50*i).toFixed(1)+','+y(r).toFixed(1)).join(' ');
+  const mark=(nm,t,c,ty=16,left=false)=>nm?`<line x1="${x(nm)}" x2="${x(nm)}" y1="8" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/><text x="${left?x(nm)-3:x(nm)+3}" y="${ty}" font-size="9" fill="${c}" text-anchor="${left?'end':'start'}">${t}</text>`:'';
+  const vis=[];for(let nm=400;nm<=700;nm+=20){const h=nm<440?270:nm<490?240-(nm-440)*1.2:nm<580?180-(nm-490)*1.6:nm<620?36-(nm-580)*.6:12-(nm-620)*.15;vis.push(`<rect x="${x(nm)}" y="${H-14}" width="${x(nm+20)-x(nm)+.5}" height="6" fill="hsl(${h},85%,50%)"/>`);}
+  const sw=(c,t)=>c?`<span class="chip"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;background:${rgbCss(c)}"></span>${t}</span>`:'';
+  return `<h3 style="font-size:16px;margin-top:6px">Пигменты и спектр листа</h3>
+  <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:420px" role="img" aria-label="Отражение листа по длинам волн">
+  ${vis.join('')}<polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2"/>
+  ${mark(g.peakNm,'антенна','#c0392b',16,true)}${mark(g.coreNm,'','#8e44ad')}${mark(g.redEdgeNm,'красный край','#7f8c8d',28)}
+  <text x="${x(400)}" y="${H-1}" font-size="9" fill="currentColor">400</text><text x="${x(700)-8}" y="${H-1}" font-size="9" fill="currentColor">700</text><text x="${x(1100)-12}" y="${H-1}" font-size="9" fill="currentColor">1100 нм</text></svg>
+  <div class="chips">${sw(s.leafColor,'лист')}${sw(s.autumnColor,'осень')}${sw(s.chillColor,'после заморозков')}${s.accent?sw(s.accent,'цветки'):''}<span class="chip">озон ${g.ozoneDu} DU</span><span class="chip">полезные фотоны ×${(g.usablePermille/1000).toFixed(2).replace('.',',')}</span></div>`;
+}
+
 function renderCard(){
   const s=sel&&sp(sel);
   if(viewer){viewer.dispose();viewer=null;}
@@ -234,6 +258,7 @@ function renderCard(){
   <p>${esc(describe(s))}</p>
   ${same>1?`<p class="note">Одна 3D-модель на ${same} близких вида (та же ниша и строение тела, масса в пределах ×1,6).</p>`:''}
   <div class="facts">${facts.map(([k,v])=>`<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
+  ${s.kingdom==='plant'?spectrum(s):''}
   <h3 style="font-size:18px;margin-top:6px">Почему он такой</h3><p class="note">Цены — условные единицы модели тела: отбор и эволюция предпочитают более дешёвое тело в данном климате.</p><div class="why">${reasons}</div>`;
   const b=$('#v3d');if(b)b.onclick=()=>open3d((window.GLBURL||{})[base()+f.glb]||base()+f.glb);
   for(const r of document.querySelectorAll('.row.on'))r.classList.remove('on');

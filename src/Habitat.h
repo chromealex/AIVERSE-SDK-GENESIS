@@ -5,6 +5,7 @@ namespace aiverse::genesis {
 struct Climate {
     int oceanPermille=710, rainMm=900, redPermille=500;
     int radiationPermille=1000, magneticPermille=1000, locked=0;
+    int edgeNm=750;   // photosynthesisEdgeNm: longest wavelength plants use (Pigment.h)
     bool valid() const;
 };
 

@@ -51,7 +51,7 @@ inline bool plannedDefaults(const bodyplan::Environment& e) {
         e.oxygen_permille==d.oxygen_permille && e.light_permille==d.light_permille &&
         e.red_permille==d.red_permille && e.radiation_permille==d.radiation_permille &&
         e.magnetic_permille==d.magnetic_permille && e.ocean_permille==d.ocean_permille &&
-        e.rain_mm==d.rain_mm && e.carbon_ppm==d.carbon_ppm && e.locked==d.locked;
+        e.rain_mm==d.rain_mm && e.carbon_ppm==d.carbon_ppm && e.locked==d.locked && e.edge_nm==d.edge_nm;
 }
 
 inline Request parse(const std::string& args) {
@@ -103,6 +103,7 @@ inline Request parse(const std::string& args) {
         else if (key=="rainMm") c.planet.environment.rain_mm=integer(v);
         else if (key=="carbonDioxidePpm") c.planet.environment.carbon_ppm=integer(v);
         else if (key=="locked") c.planet.environment.locked=integer(v);
+        else if (key=="photosynthesisEdgeNm") c.planet.environment.edge_nm=integer(v);
         else if (key=="every") r.every=integer(v);
         else if (key=="individuals") r.individuals=flag(v);
         else if (key=="evolve") r.evolve=flag(v);
