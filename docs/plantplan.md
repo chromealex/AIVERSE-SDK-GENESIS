@@ -74,8 +74,8 @@
  "description":"branched woody plant, broad leaves","habit":"branched","stem":"woody","leaf":"broad",
  "heightMm":24000,"crownMm":14880,"stemMm":450,"stems":1,"branchAngleMrad":750,"leafMm":95,"leafWidthMm":52,
  "leafAngleMrad":700,"leaves":10,"coverPermille":600,"ribs":false,"floats":false,"waxy":false,
- "leafColor":[0.022,0.086,0.007],"stemColor":[0.330,0.250,0.180],"accent":[0.866,0.120,0.968],
- "autumnColor":[…],"chillColor":[…],"pigments":{"peakNm":675,"coreNm":700,"redEdgeNm":720,…},
+ "leafColor":[0.022,0.086,0.007],"stemColor":[0.330,0.250,0.180],"accent":[0.752,0.120,0.900],
+ "autumnColor":[0.351,0.351,0.140],"chillColor":[0.363,0.017,0.048],"pigments":{"peakNm":675,"coreNm":700,"redEdgeNm":720,…},
  "options":[…],"vector":{"version":"morphospace/1","plant":1,…}}, …]}
 ```
 
