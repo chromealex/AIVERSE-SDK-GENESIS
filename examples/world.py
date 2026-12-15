@@ -24,13 +24,17 @@ def request(bridge,planet):
     raw=subprocess.check_output([Path(bridge).resolve(),
                                  json.dumps(planet,allow_nan=False,separators=(",",":")),"--world"])
     world=json.loads(raw)
-    require(world["schema"] in (27,28,29) and world["experiment"]=="world","Expected GENESIS world schema 27 to 29")
+    require(world["schema"] in (27,28,29,30) and world["experiment"]=="world","Expected GENESIS world schema 27 to 30")
     return world
 
 
 def styled(creature):
     """The creature's recipe with the designer traits and look applied for the bakers."""
+    require(creature["method"] in ("fauna","biosphere") and "recipe" in creature,
+            "This offline baker needs a fauna or biosphere recipe. Use genesis_export for atlas plans.")
     recipe=copy.deepcopy(creature["recipe"])
+    if creature["role"]=="predator":
+        recipe["role"]="predator"
     if creature["method"]=="biosphere":
         recipe["growth"]=dict(recipe["growth"],**creature["traits"])
     else:
@@ -40,7 +44,7 @@ def styled(creature):
     return recipe
 
 
-def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None,gait="native"):
+def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None,gait="native",lod=0):
     """Yield (species, GLB bytes, size in metres, recipe) for each creature that can be baked.
 
     `seed` overrides every creature's bakeSeed. `budget_ms` (default: the
@@ -65,7 +69,7 @@ def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=Non
             blob,size,recipe=biosphere.build(recipe,planet,bake_seed,cache)
         elif creature["method"]=="fauna":
             blob,size,recipe=fauna.build(recipe,planet,bake_seed,True,
-                                             bridge if gait=="native" else None)
+                                             bridge if gait=="native" else None,lod=lod)
         else:
             raise SystemExit(f'Unknown creature method {creature["method"]}')
         baked.append((creature,blob,size,recipe))
@@ -84,9 +88,11 @@ def main():
                         help="Walk/Idle clips from the native gait method, or the legacy deer walk")
     parser.add_argument("--last-survivor",action="store_true",
                         help="Also bake a grazer that died out before the requested generation")
+    parser.add_argument("--lod",type=int,choices=(0,1,2),default=0,
+                        help="Animal mesh resolution: 0 full, 1 medium, 2 distant. Rig and gait are shared.")
     args=parser.parse_args()
     require(not args.output.exists(),"Choose a new destination")
-    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait)
+    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait,args.lod)
     args.output.mkdir(parents=True)
     files=[]
     for creature,blob,size,recipe in baked:

@@ -91,6 +91,73 @@ std::string trace(const ecology::Params& p) {
     return out;
 }
 
+std::string migrations(const Spec& s) {
+    auto sp=wildSpecies(s,{});
+    sp.resize(1);
+    sp[0].social.territoryMm=0;
+    sp[0].perKm2=8000;
+    auto cfg=wildConfig(s);
+    cfg.hotM=0;
+    cfg.loadM=150;
+    cfg.yearS=10;
+    cfg.loadPerTick=128;
+    living::Ground g;
+    g.height=[](float,float) { return 1.f; };
+    g.sea=0;
+    g.forage=[](float x,float,I phase) { return (x>=0)==(phase<500) ? 10000 : 100; };
+    World w(cfg,sp,g,7);
+    steps(w,1);
+    auto before=w.homes(0);
+    steps(w,125);
+    auto rich=w.homes(0);
+    CHECK(before.size()==rich.size());
+    int east=0,west=0;
+    for (std::size_t i=0;i<rich.size();++i) {
+        east+=before[i][0]<0 && rich[i][0]>=0;
+        CHECK(rich[i][0]>=before[i][0]);
+    }
+    CHECK(east>0);
+    World replay(cfg,sp,g,7);
+    CHECK(replay.restore(w.snapshot()));
+    steps(w,165); steps(replay,165);
+    CHECK(w.digest()==replay.digest() && w.homes(0)==replay.homes(0));
+    const auto winter=w.homes(0);
+    for (std::size_t i=0;i<rich.size();++i) west+=rich[i][0]>=0 && winter[i][0]<0;
+    CHECK(west>0);
+    // A flooded strip between otherwise attractive ranges blocks crossing.
+    g.height=[](float x,float) { return std::abs(x)<10 ? -1.f : 1.f; };
+    World blocked(cfg,sp,g,7);
+    steps(blocked,1);
+    const auto bank=blocked.homes(0);
+    steps(blocked,125);
+    CHECK(bank==blocked.homes(0));
+    // A vegetation loss alone, on otherwise equal food-web inputs.
+    g.height=[](float,float) { return 1.f; };
+    g.forage=[](float,float,I) { return 10000; };
+    World dry(cfg,sp,g,7);
+    steps(dry,1);
+    const auto prior=dry.homes(0);
+    dry.cullCell('v',1,1,1000);
+    steps(dry,32);
+    const auto after=dry.homes(0);
+    int left=0;
+    for (std::size_t i=0;i<prior.size();++i) if (prior[i]!=after[i]) {
+        CHECK(dry.vegetation(after[i][0],after[i][1])>dry.vegetation(prior[i][0],prior[i][1]));
+        ++left;
+    }
+    CHECK(left>0);
+    // The real atlas survives copying the ground into the scene height cache.
+    auto ground=cachedGround(forageGround(s));
+    CHECK(bool(ground.forage));
+    I lo=1000000000,hi=0;
+    for (int z=-400;z<=400;z+=50) for (int x=-400;x<=400;x+=50) {
+        const auto food=ground.forage(x,z,500);
+        lo=std::min<I>(lo,food); hi=std::max<I>(hi,food);
+    }
+    CHECK(hi>lo);
+    return "forage east="+std::to_string(east)+" west="+std::to_string(west)+" depleted="+std::to_string(left)+" peak="+std::to_string(hi)+"\n";
+}
+
 void balance(const Spec& s) {
     auto wp=make(s,3); auto& w=*wp;
     const auto p0=w.player();
@@ -185,6 +252,7 @@ int main(int argc,char** argv) {
             const auto p=ecology::derive(bodyplan::factors(s.environment).productivity,sp[0].massMg,sp[1].massMg,sp[0].present,sp[1].present);
             out+=std::string("# ")+preset+"\n"+ecology::describe(p)+"\n"+trace(p);
         }
+        out+=migrations(spec("earth"));
         std::cout<<out;
         if (argc>1) std::ofstream(argv[1])<<out;
         const auto earth=spec("earth");

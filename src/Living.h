@@ -210,6 +210,9 @@ inline std::string describe(const std::vector<Species>& all) {
 struct Ground {
     std::function<float(float,float)> height;   // metres, terrain height at x,z
     float sea=-1e9f;                             // sea level, metres
+    // Optional food-web intake at a site (mg dry matter/m²/year scaled by season).
+    // Same immutable landscape on all peers. Empty preserves single-climate games.
+    std::function<I(float,float,I)> forage;      // x, z, year phase in thousandths
 };
 
 struct Config {
@@ -597,6 +600,7 @@ public:
         u(herds_.size());
         for (const auto& hd:herds_) {
             u(hd.id); u(std::uint64_t(hd.loaded)|std::uint64_t(hd.tier)<<1); u(std::uint64_t(hd.size));
+            if (ground_.forage) { f(hd.homeX); f(hd.homeZ); }
             f(hd.offX); f(hd.offZ); f(hd.sparT); f(hd.fear); f(hd.alarmVx); f(hd.alarmVz);
             u(std::uint64_t(hd.alarmTick)); u(std::uint64_t(std::int64_t(hd.alarmUntil*1000))); u(std::uint64_t(std::int64_t(hd.fearAt*1000))); u(hd.ecoOff);
             for (const auto& st:hd.roam) { u(std::uint32_t(st.px)); u(std::uint32_t(st.pz)); u(std::uint32_t(st.vx)); u(std::uint32_t(st.vz)); }
@@ -898,12 +902,51 @@ private:
         for (int m=h.size-1;m>=0 && drop>0;--m) if (!h.gone(m,time(),cfg_.regrowS)) { h.ecoOff|=std::uint64_t(1)<<m; --drop; }
     }
     void census() { for (auto& h:herds_) if (h.loaded) ecoMask(h); }
+    // GPU-TWIN: exempt — infrequent route choice, four candidate sites per herd.
+    // Keep the original streaming region and ledger. Offset the new path so a
+    // warm herd walks there as its displacement decays. Hot agents steer to it.
+    void seekForage(Herd& h,I phase) {
+        if (h.species!=grazers_ || h.alarmTick>=0 || sp_[h.species].social.territoryMm>0) return;
+        const auto& origin=regions_.at(h.region);
+        const float reach=cfg_.ecoCellM, stride=reach*.5f;
+        const float x0=(origin.cx+.5f)*cfg_.regionM, z0=(origin.cz+.5f)*cfg_.regionM;
+        auto food=[&](float x,float z) {
+            const auto v=eco_.at(I(x*1000.f),I(z*1000.f)).v;
+            return std::clamp<I>(ground_.forage(x,z,phase),0,1000000000)*v/ecology::kV0;
+        };
+        const I here=food(h.homeX,h.homeZ);
+        I best=here+here/4;   // avoid shuttling over small differences
+        float bx=0,bz=0;
+        for (int i=0;i<4;++i) {
+            const int d=(i+int(h.id%4))%4;
+            const float dx=d==0 ? stride : d==1 ? -stride : 0;
+            const float dz=d==2 ? stride : d==3 ? -stride : 0;
+            const float x=h.homeX+dx,z=h.homeZ+dz;
+            if (std::abs(x-x0)>reach || std::abs(z-z0)>reach ||
+                (cfg_.worldM>0 && (std::abs(x)>cfg_.worldM || std::abs(z)>cfg_.worldM))) continue;
+            const I score=food(x,z);
+            if (score<=best || (!marks_.empty() && rangeDanger(h,x,z)>.1f)) continue;
+            bool dry=true;
+            for (int j=1;j<=4;++j)
+                if (!habitat(Niche::grazer,h.homeX+dx*(j*.25f),h.homeZ+dz*(j*.25f))) { dry=false; break; }
+            if (dry) { best=score; bx=dx; bz=dz; }
+        }
+        h.homeX+=bx; h.homeZ+=bz;
+        if (h.tier==Tier::warm) { h.offX-=bx; h.offZ-=bz; }
+    }
     void ecoTick() {
         if (!eco_.params().present) return;
         ecoAcc_+=kDt;
         const float stepS=std::max(cfg_.yearS,1.f)/float(ecology::kSteps);
         bool stepped=false;
-        while (ecoAcc_>=stepS) { ecoAcc_-=stepS; eco_.step(); stepped=true; }
+        while (ecoAcc_>=stepS) {
+            ecoAcc_-=stepS;
+            eco_.step();
+            stepped=true;
+            // Stagger the decisions over ten ecological steps.
+            if (ground_.forage) for (auto& h:herds_)
+                if (h.loaded && h.id%10==std::uint64_t(eco_.steps()%10)) seekForage(h,I(yearPhase()*1000));
+        }
         if (stepped || tick_%30==0) census();
     }
 

@@ -59,12 +59,19 @@ def body(mesh,traits):
 
     t=np.linspace(0,1,65)
     angle=np.radians(53+np.clip((n/d-1)*12,-2,12)-24*web)
+    hunter=traits.get("predator",False)
+    if hunter:
+        # A low, muscular neck projects the jaw ahead of the chest.
+        angle=np.radians(24-10*web)
     # Inclination gradually flattens under the jaw.
     path=np.column_stack((half+n*(np.cos(angle)*t-.061*np.sin(np.pi*t)),
                           h+n*(np.sin(angle)*t+.038*np.sin(np.pi*t)),t*0))
     path[:,1]+=.15*d*compact*t
     scale=_curve(np.array([[0,.21*d,.22*w],[.29,.336*d,.322*w],
                            [.67,.323*f,.229*f],[.88,.246*f,.192*f],[1,.15*f,.131*f]]),t)
+    if hunter:
+        scale=_curve(np.array([[0,.37*d,.32*w],[.29,.40*d,.38*w],
+                               [.67,.33*f,.26*f],[.88,.27*f,.21*f],[1,.19*f,.16*f]]),t)
     sweep("neck",path,*scale.T,[blend("chest","neck",v*2) if v<.5 else
                                 blend("neck","head",(v-.63)/.37) for v in t])
     center=path[-1].copy()
@@ -72,7 +79,9 @@ def body(mesh,traits):
     anchor=np.array([-half-.29*d,h+.281*d,0])
     path=anchor+tail*np.column_stack((-(.49+.46*web)*t-.085*np.sin(t*np.pi),
                                       -(.85-.62*web)*t+.066*np.sin(t*2*np.pi),t*0))
-    tuft=(.065+.087*fur+.07*web)*d
+    if hunter:
+        path=anchor+tail*np.column_stack((-.92*t,-.28*t-.16*t*t+.06*np.sin(t*np.pi),t*0))
+    tuft=(.065+.087*fur+.07*web)*d*(1.55 if hunter else 1)
     width=_curve(np.array([[0,.076*d],[.28,tuft*.62],[.68,tuft],[.9,tuft*.61],[1,.0005]]),t)[:,0]
     sweep("tail",path,width*(1-.54*web),width*(1+1.65*web),
           [blend("pelvis","tail",u*5) for u in t])
@@ -87,7 +96,7 @@ def develop(bridge,planet,seed=17,allow_history=False,gait="legacy"):
     return build(recipe,planet,seed,allow_history,bridge if gait=="native" else None)
 
 
-def build(recipe,planet,seed=17,allow_history=False,bridge=None):
+def build(recipe,planet,seed=17,allow_history=False,bridge=None,lod=0):
     """Bake a grazer from a fauna recipe, also the grazer entry of a world reply.
 
     With a bridge the native `gait` method animates Walk, WalkRootMotion and Idle and
@@ -99,6 +108,7 @@ def build(recipe,planet,seed=17,allow_history=False,bridge=None):
             f'Grazer extinct at {recipe["extinctAt"]}. Use --last-survivor for generation {recipe["generation"]}.')
     require(0<=seed<2**32,"Expected an unsigned 32-bit pattern seed")
     traits=dict(recipe["anatomy"],gravityMilliG=recipe["habitat"]["gravityMilliG"])
+    traits["predator"]=recipe.get("role")=="predator"
     mesh=Mesh()
     skeleton=body(mesh,traits)
     joints=legs(mesh,traits)
@@ -116,6 +126,10 @@ def build(recipe,planet,seed=17,allow_history=False,bridge=None):
             rig,native_gait.deer_legs(),traits["gravityMilliG"],head="head",tail="tail"))
         recipe["gait"]=native_gait.summary(reply)
         clip=native_gait.clips(reply)
+    # Reduce only after centring so every LOD keeps exactly the same bind pose.
+    if lod:
+        mesh=mesh.reduced(lod)
+        recipe["lod"]=lod
     blob,size=encode(mesh,rig,clip,materials(recipe),recipe)
     return blob,size,recipe
 

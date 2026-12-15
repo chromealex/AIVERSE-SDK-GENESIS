@@ -26,6 +26,27 @@ inline living::Ground wildGround(const Spec& s) {
     if (s.look.sea!=surface::Sea::water) g.sea=kNoSea;
     return g;
 }
+// Build the atlas once. Capture its owner with the non-owning Landscape map.
+inline living::Ground forageGround(const Spec& s) {
+    auto g=wildGround(s);
+    if (!s.planned || !s.grazerLiving) return g;
+    biome::Planet p;
+    p.env=s.environment;
+    auto at=std::make_shared<biome::Atlas>(biome::atlas(p));
+    const int home=landscape::home(*at);
+    if (home<0) return g;
+    const auto layout=landscape::around(*at,home,I(std::lround(g.height(0,0)*1000)),I(std::lround(g.sea*1000)));
+    const landscape::Map map(*at,layout);
+    g.forage=[at,map,height=g.height](float x,float z,I phase)->I {
+        const int id=map.biome(std::lround(x*1000),std::lround(z*1000),std::lround(height(x,z)*1000));
+        if (id<0) return 0;
+        const auto& b=at->biomes[std::size_t(id)];
+        const auto& herd=b.animals[std::size_t(bodyplan::Niche::grazer)];
+        if (!herd.present || biome::marine(b.kind)) return 0;
+        return herd.intakeMgM2*b.growth[std::size_t(landscape::month(phase))]/1000;
+    };
+    return g;
+}
 // The level of a frozen sea's ice (NaN when the sea is liquid or absent).
 inline float iceLevel(const Spec& s) {
     return s.look.sea==surface::Sea::ice ? float(seaLevelCm(s,terrainSettings(s)))*.01f : std::nanf("");
@@ -89,6 +110,7 @@ inline living::Ground cachedGround(living::Ground exact,std::size_t maxBlocks=20
     c->cap=maxBlocks;
     living::Ground g;
     g.sea=exact.sea;
+    g.forage=std::move(exact.forage);
     g.height=[c](float x,float z) { return c->at(x,z); };
     return g;
 }

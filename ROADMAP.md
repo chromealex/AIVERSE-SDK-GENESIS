@@ -28,6 +28,12 @@ plants). A demo scene shows creatures that walk, eat and reproduce in real time 
 macOS and one more platform. World generation ≤ 2 s for 10 creatures on an
 M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
+In progress (Dec 16, 2026)
+
+- 2e. Refresh paper B and test the sensitivity of its catalogue predictions to paper A's climate and retention uncertainties.
+- 2c, 9. Use the local food web and seasonal growth when herds move between depleted and productive ground.
+- 3, 4, 6. Distinguish the offline predator from the grazer and check the animated assets at three mesh resolutions.
+
 1. **`world` API.** Seed, planet, species counts in; species with traits, food-web role, count and parent out. Versioned schema in [docs/world.md](docs/world.md). Old methods stay as thin wrappers for one release.
 2. **Ecosystem runtime.** Individuals in ECS (traits sampled from the species, energy, age, position); feeding, movement, `Physiology` costs, reproduction with mutation, death. Population cap and a fixed tick separate from the frame.
 2a. **Body plans from the planet.** [x] Cost model in [docs/bodyplan.md](docs/bodyplan.md): every planet parameter sets the plan of five niches; Earth's numbers give deer, wolf, bird, insect and fish plans. `bodyplan` method, `world` schema 28, planned `ecosystem` populations. Species evolve from one sea-dwelling founder by mutation and selection on the same costs ([docs/evolution.md](docs/evolution.md)): lines, niche shifts, extinction, ancestry; Earth converges on the same five plans. The demo scene bakes and draws the plans through the C++ mesher; flyers through the lofted mesher (src/MorphLoft.h: chained axes, feathers as vanes, flight clips). Planet drivers extended (Dec 15): air molar mass, wind from flux/density/day/lock, winter swing (fat, dormancy), water depth, `burrowing` and `flippered` forms. Still to do: food-web coupling between niches.

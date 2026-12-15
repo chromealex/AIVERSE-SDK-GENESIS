@@ -53,8 +53,10 @@ echo "engine: $AIVERSE_ROOT"
 
 step "Build GENESIS (numeric modes 0 and 1)"
 build="${BUILD_ROOT:-$work/build}"
-gen=(); command -v ninja >/dev/null && gen=(-G Ninja)
-cmake -S "$here" -B "$build" "${gen[@]}" -DCMAKE_BUILD_TYPE=Release >/dev/null
+# macOS Bash 3 treats an empty array as unset under set -u.
+gen=(-DCMAKE_BUILD_TYPE=Release)
+if [ ! -f "$build/CMakeCache.txt" ] && command -v ninja >/dev/null; then gen+=(-G Ninja); fi
+cmake -S "$here" -B "$build" "${gen[@]}" >/dev/null
 if [ "$tests" = none ]; then
   cmake --build "$build" --parallel "$jobs" --target genesis_paper0 genesis_paper1 genesis_paperb0 genesis_paperb1
 else
@@ -64,9 +66,9 @@ fi
 summary="not run"
 if [ "$tests" != none ]; then
   step "CTest ($tests)"
-  filter=()
-  [ "$tests" = science ] && filter=(-R '^exoplanet')
-  ctest --test-dir "$build" --parallel "$jobs" --output-on-failure --timeout 1200 "${filter[@]}" | tee "$work/ctest.log"
+  opts=(--output-on-failure --timeout 1200)
+  if [ "$tests" = science ]; then opts+=(-R '^exoplanet'); fi
+  ctest --test-dir "$build" --parallel "$jobs" "${opts[@]}" | tee "$work/ctest.log"
   summary="$(grep -E 'tests passed' "$work/ctest.log" | tail -1)"
 fi
 

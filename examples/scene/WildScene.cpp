@@ -280,7 +280,7 @@ struct App {
             std::printf("; %zu plant layers\n",spec.plants.size());
         }
         std::printf("%s",living::describe(species).c_str());
-        const auto ground=wildGround(spec);
+        const auto ground=forageGround(spec);
         living::Config cfg=wildConfig(spec,quality::config(netSim ? quality::profile(*netSim).sim : prof.sim));
         // GENESIS_WILD_YEAR=0..1: the year's phase at the start, from midwinter (0.5: midsummer).
         if (const char* y=std::getenv("GENESIS_WILD_YEAR"); y && *y) cfg.yearStart=float(std::atof(y));

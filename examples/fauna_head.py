@@ -47,9 +47,11 @@ def _skull(web, coat):
     return profile
 
 
-def _ear(grid, side, scale, web):
+def _ear(grid, side, scale, web, hunter=False):
     base = np.array([-.121,.158,side*.138])
     direction = _unit(np.array([-.57,.79-.40*web,side*.64]))
+    if hunter:
+        direction = _unit(np.array([-.12,.98-.24*web,side*.26]))
     facing = np.array([.78,.04,side*.75])
     front = _unit(facing-direction*(facing@direction))
     cross = np.cross(front,direction)
@@ -58,6 +60,8 @@ def _ear(grid, side, scale, web):
     # The curled rim is raised on the concave face of the pinna.
     shape = np.array([[0,.046,.039],[.16,.077,.050],[.43,.120,.042],
                       [.73,.090,.032],[.92,.036,.014],[1,.003,.003]])
+    if hunter:
+        shape[:,1] = [.089,.126,.101,.060,.019,.003]
     w, d = _curve(shape,s[:,0]).T
     w *= np.sqrt(scale)*(1-.30*web)
     d *= np.sqrt(scale)*(1-.30*web)
@@ -105,7 +109,12 @@ def head(mesh, traits, center):
     horn = traits["hornPermille"]/1000
     web = traits["webPermille"]/1000
     coat = traits["coatPermille"]/1000
-    profile = _skull(web,coat)
+    hunter = traits.get("predator",False)
+    # Keep muzzle, lip, nostrils and eye sockets on the same reshaped surface.
+    web_lift = web
+    if hunter:
+        web_lift = 1+.18*web
+    profile = _skull(web_lift,coat)
 
     def grid(material, points):
         mesh.grid(material,origin+length*points,"head")
@@ -132,10 +141,10 @@ def head(mesh, traits, center):
     nose = np.array([[.573,-.169,-.194,.036],[.600,-.156,-.236,.088],
                      [.642,-.164,-.278,.113],[.685,-.184,-.292,.110],
                      [.711,-.215,-.285,.074],[.720,-.247,-.254,.006]])
-    nose[:,1:3] += .153*web*np.clip((nose[:,0]-.14)/.52,0,1)[:,None]
-    nose[:,3] *= 1+.08*coat+.25*web
+    nose[:,1:3] += .153*web_lift*np.clip((nose[:,0]-.14)/.52,0,1)[:,None]
+    nose[:,3] *= 1+.08*coat+.25*web_lift
     grid("nose",sections(nose,4))
-    oval("cream",[.578,-.338+.127*web,0],[.091,.056,.099+.023*web])
+    oval("cream",[.578,-.338+.127*web_lift,0],[.091,.056,.099+.023*web_lift])
 
     def skin(x,y,side,pad=0):
         top,bottom,width = np.moveaxis(_curve(profile,x),-1,0)
@@ -144,22 +153,22 @@ def head(mesh, traits, center):
         return np.stack((x,y,side*z),axis=-1)
 
     for side in (-1,1):
-        _ear(grid,side,ear,web)
+        _ear(grid,side,ear,web,hunter)
         _horn(tube,side,horn,coat)
         # Recessed nostril on the sloping flank of the nasal pad.
         normal = _unit(np.array([.53,.39,side*.82]))
         long = _unit(np.cross(normal,[.2,-1.,0.]))
         axes = np.stack([long,np.cross(normal,long),normal],axis=1)
-        pad = np.array([.679,-.213+.153*web,side*.103*(1+.08*coat+.25*web)])
+        pad = np.array([.679,-.213+.153*web_lift,side*.103*(1+.08*coat+.25*web_lift)])
         oval("dark",pad,[.035,.020,.011],axes)
         oval("eye",pad+.008*normal,[.028,.013,.006],axes)
         x = np.linspace(.466,.668,19)
-        y = -.267-.061*(x-.466)/.202+.153*web*(x-.14)/.52
+        y = -.267-.061*(x-.466)/.202+.153*web_lift*(x-.14)/.52
         y -= .012*np.sin(np.linspace(0,np.pi,len(x)))
         tube("dark",skin(x,y,side,.001),.0025+.0045*np.sin(np.linspace(0,np.pi,len(x))))
         # The eyelids and markings are sampled directly on the skull.
         radius = .058*eye
-        cx,cy = .121,.047
+        cx,cy = (.199,.048) if hunter else (.121,.047)
         def orbital(u,v,lift=0):
             x = cx+u*radius
             y = cy+radius*(v-.19*u)
@@ -184,7 +193,10 @@ def head(mesh, traits, center):
             grid(material,orbital(x,y,lift+offset+.002*np.sin(t)))
         lens("eye",0,0,1,.68,.002)
         lens("iris",.08,0,.62,.56,.004)
-        lens("eye",.10,0,.49,.21,.006)
+        if hunter:
+            lens("eye",.20,0,.31,.40,.006)
+        else:
+            lens("eye",.10,0,.49,.21,.006)
         width = .003+.002*eye
         for direction in (1,-1):
             u = np.linspace(-1.12,1.12,21)
@@ -194,7 +206,7 @@ def head(mesh, traits, center):
         # Lacrimal stripe and pale brow fade into the adjoining fur.
         t = np.linspace(0,1,19)
         x = cx+radius*.97+.163*t
-        y = cy-.25*radius-.119*t+.028*t*t+.052*t*web
+        y = cy-.25*radius-.119*t+.028*t*t+.052*t*web_lift
         tube("dark",skin(x,y,side,.001),.002+.012*(1-t)**1.4)
         u = np.linspace(-1.05,1.04,len(t))
         tube("cream",orbital(u,1.04+.15*np.sin(np.pi*t),.001),

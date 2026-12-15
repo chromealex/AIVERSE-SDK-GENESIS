@@ -3,6 +3,11 @@
   "owner": "genesis",
   "type": "native-plugin",
   "status": "prototype",
+  "december16": [
+    {"roadmap":"2e","scope":"Paper B catalogue replay and sensitivity","status":"in progress"},
+    {"roadmap":"2c, 9","scope":"Forage-driven migration across biomes","status":"in progress"},
+    {"roadmap":"3, 4, 6","scope":"Offline predator silhouette and animated mesh detail","status":"in progress"}
+  ],
   "acceptance": [
     "Project plugin included only when selected",
     "Identical founders and common planetary inputs",
