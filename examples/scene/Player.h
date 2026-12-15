@@ -15,6 +15,7 @@
 #include "Creatures.h"
 #include <cmath>
 #include <cstdio>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 
@@ -104,13 +105,30 @@ public:
                 render::mat4::translate({-b.centreX,-b.ground,-b.centreZ});
         d.tint=tint;
         r.drawModel(d);
+        // Where the head is now (a suit's helmet goes around it): the first node named head.
+        if (headNode_==-2) {
+            headNode_=-1;
+            for (std::size_t i=0;i<m.nodes.size();++i) {
+                std::string n=m.nodes[i].name;
+                for (auto& ch:n) ch=char(std::tolower(static_cast<unsigned char>(ch)));
+                if (n.find("head")!=std::string::npos) { headNode_=int(i); break; }
+            }
+        }
+        if (headNode_>=0 && std::size_t(headNode_)<scratch_.size()) {
+            const auto w=d.world*scratch_[std::size_t(headNode_)];
+            head_={w.m[12],w.m[13],w.m[14]};
+        } else head_={x,y+1.55f,z};
     }
+    // The head's world position after the last draw.
+    render::float3 head() const { return head_; }
 
 private:
     std::unique_ptr<BakedBody> body_;
     int run_=-1, crouch_=-1, clip_=-1, blink_=-1, face_=-1;
     float phase_=0, faceTime_=0;
     std::vector<render::mat4> scratch_;
+    int headNode_=-2;   // -2: not looked up yet, -1: none
+    render::float3 head_{};
 };
 
 } // namespace aiverse::genesis::scene

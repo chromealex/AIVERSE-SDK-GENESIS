@@ -29,7 +29,7 @@ Labels:
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
 | Plant plans from physics | `plantplan` | stable | [plantplan.md](plantplan.md) *RU* |
 | Biomes, food webs, seasons, migrations | `biomes` | stable | [biomes.md](biomes.md) *RU*, [tutorial 4](tutorials/04-climate-and-biomes.md) |
-| Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md) |
+| Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [surface.md](surface.md) |
 | Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |

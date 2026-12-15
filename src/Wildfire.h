@@ -49,7 +49,11 @@ struct Air {
     I dryness=500;             // permille, Weather.h
     I rainPermille=0;
     I windMmS=0, windTenths=2700;   // speed and direction the wind blows FROM
+    // Oxygen of the air, dry permille. Plant fuel does not keep burning below about 16 % O2
+    // (Belcher & McElwain 2008, Science 321, 1197): on such a planet nothing takes.
+    I oxygenPermille=210;
 };
+inline constexpr I kFireOxygenPermille=160;
 
 struct Cell {
     I x=0, z=0;                // cell index
@@ -98,7 +102,7 @@ public:
         const I f=fuelAt(cx,cz);
         // A player's torch or a camp fire is held to the fuel; lightning needs drier ground.
         const I needDry=cause==Cause::lightning ? 450 : cause==Cause::eruption ? 100 : 250;
-        if (f<150 || air.dryness<needDry || air.rainPermille>=400) return r;
+        if (f<150 || air.dryness<needDry || air.rainPermille>=400 || air.oxygenPermille<kFireOxygenPermille) return r;
         if (int(burningCount_)>=cfg_.maxBurning) return r;
         light(cx,cz,f,cause,ms);
         r.took=true;

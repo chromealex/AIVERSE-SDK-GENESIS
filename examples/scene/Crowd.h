@@ -26,6 +26,7 @@
 #include "engine/render/Animation.h"
 #include "meshoptimizer.h"
 #include "Herd.h"
+#include "Wild.h"
 #include "Living.h"
 #include "Residency.h"
 #include "engine/render/Model.h"
@@ -528,7 +529,14 @@ public:
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
-        const float3 soil=tone(s,{.52f,.45f,.36f});
+        ice_=iceLevel(s);
+        // The planet's bare land (src/Surface.h): soil where life made it, else rust, regolith,
+        // basalt, ice. Only living soil takes the climate's tone (frost, dry heat).
+        const auto& lk=s.look;
+        const auto c=[](const std::array<I,3>& v) { return float3{float(v[0])*1e-3f,float(v[1])*1e-3f,float(v[2])*1e-3f}; };
+        const bool living=lk.ground==surface::Ground::soil;
+        const auto shade=[&](float3 v) { return living ? tone(s,v) : v; };
+        const float3 soil=shade(c(lk.soil));
         soil_=soil;
         grass_=tone(s,{.28f,.47f,.2f}); dry_=tone(s,{.5f,.52f,.3f});
         cover_=1000;
@@ -539,7 +547,10 @@ public:
             grass_=p ? mixc(soil,shown(p->leafColor,.9f),cover) : soil;
             dry_=mixc(grass_,soil,.6f);
         }
-        sand_=tone(s,{.76f,.7f,.52f}); rock_=tone(s,{.45f,.42f,.4f});
+        sand_=shade(c(lk.sand)); rock_=shade(c(lk.rock));
+        if (!s.trees && !s.planned) { grass_=soil; dry_=mixc(soil,rock_,.3f); }
+        // A frozen sea: its flat ice reads as the shore surface (sand material) in the ice's colour.
+        if (lk.sea==surface::Sea::ice) sand_=c(lk.water);
     }
     // Plants of the planet's plans and the ground materials, through TerraWeave (Terra.h).
     void buildTrees(gfx::Device& dev) {
@@ -638,7 +649,7 @@ private:
 
     float3 colour(float y,float3 nrm,std::uint64_t h) const {
         const float above=y-ground_.sea;
-        float3 c=above<0 ? float3{.42f,.38f,.3f} : above<.7f ? sand_ : mixc(grass_,dry_,(above-.7f)/40.f);
+        float3 c=above<0 ? float3{.42f,.38f,.3f} : above<.7f || y<ice_+.05f ? sand_ : mixc(grass_,dry_,(above-.7f)/40.f);
         if (above>=0) c=mixc(c,rock_,(.86f-nrm.y)/.12f);
         return c*(.93f+.14f*living::detail::unit(h));
     }
@@ -681,7 +692,7 @@ private:
             const float3 nrm=render::normalize(render::cross(b-a,c-a));
             const float above=centre.y-ground_.sea;
             const float jitter=.08f*(noise(centre.x,centre.z,3.f)-.5f);
-            if (above<.7f+jitter*6.f) return 2;
+            if (above<.7f+jitter*6.f || centre.y<ice_+.05f) return 2;
             if (std::fabs(nrm.y)<.8f+jitter) return 3;
             if (noise(centre.x,centre.z,29.f)+jitter>.7f) return 1;
             return 0;
@@ -763,6 +774,7 @@ private:
     Spec spec_;
     living::Ground ground_;
     float3 grass_, dry_, sand_, rock_, soil_;
+    float ice_=std::nanf("");   // level of a frozen sea's flat ice (Wild.h iceLevel), NaN: none
     float cover_=1000;
     tw::TerrainSettings terrain_{};
     int32_t seaCm_=0;

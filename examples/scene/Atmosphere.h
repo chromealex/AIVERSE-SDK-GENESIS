@@ -108,6 +108,17 @@ inline float3 adaptedStar(const gs::Air& a) {
     return c*(1.f/std::max(y,1e-3f));
 }
 
+// Air the scene draws as an overcast glow rather than PRISMA's single-scattering sky: a cloud deck,
+// or a Rayleigh column over 30x Earth's (single scattering of it is black at the ground).
+inline bool thick(const gs::Air& a) { return a.deckPermille>0 || a.columnPermille>30000; }
+// The colour of that glow, luminance 1: Sky.h `ground`, its hue softened a little by adaptation.
+inline float3 glow(const gs::Air& a) {
+    float3 c{std::pow(std::max(float(a.ground[0])*1e-3f,1e-4f),.6f),std::pow(std::max(float(a.ground[1])*1e-3f,1e-4f),.6f),
+             std::pow(std::max(float(a.ground[2])*1e-3f,1e-4f),.6f)};
+    const float y=.2126f*c.x+.7152f*c.y+.0722f*c.z;
+    return c*(1.f/std::max(y,1e-4f));
+}
+
 // PRISMA's physical sky for the planet. Clouds need water: none on a dry world, more on a wet one.
 // `ground`: linear albedo of the land beyond the drawn terrain (rays below the horizon).
 inline aiverse::render::PhysicalSkySettings settings(const gs::Air& a,const aiverse::genesis::bodyplan::Environment& e,float latitude=45,
@@ -139,8 +150,13 @@ inline aiverse::render::PhysicalSkySettings settings(const gs::Air& a,const aive
     const float rain=std::clamp(float(e.rain_mm)/1500.f,0.f,1.2f);
     s.coverage=water<.05f ? 0.f : std::clamp(.12f+.28f*rain+.08f*water,0.f,.75f);
     s.clouds=s.coverage>0;
+    // The pass lights clouds by single scattering: a dense, wide deck turns black underneath where a
+    // real one is grey from light scattered many times inside it. Wetter skies get more, thinner clouds.
+    if (s.coverage>.45f) s.extinction*=std::clamp(1.f-(s.coverage-.45f)*2.2f,.4f,1.f);
     // Clouds form where the air cools to its dew point: lower in humid air, scaled by the column.
     s.cloudBase=std::clamp(1500.f*float(a.rayleighHeightM)/8000.f*(1.2f-.3f*std::min(water,1.5f)),300.f,8000.f);
+    // An overcast glow is drawn by the forward fog (light()), not by single scattering.
+    if (thick(a)) s.enabled=false;
     return s;
 }
 
@@ -182,5 +198,18 @@ inline void light(aiverse::render::Lighting& l,const gs::Air& a,float3 sunDir,bo
     // Fog thickens with the haze (Earth 120 per Mm -> the scene's 0.0018 per metre).
     // With PRISMA's sky on, that pass does most of the haze and the forward fog only a third.
     l.fogDensity=(skyPass ? .0006f : .0018f)*std::clamp(float(a.hazeMicroPerM)/120.f,.35f,5.f);
+    if (thick(a)) {
+        // Under a cloud deck or a column tens of times Earth's (Venus) the star's disk is gone and
+        // single scattering goes black: the light is the multiply scattered glow that reaches the
+        // ground (Sky.h `ground`), reddened by the deep Rayleigh column. The eye adapts to its
+        // brightness (a few percent of the star's) but not to its colour.
+        const float3 g=glow(a);
+        const float3 tint=cmul(g,star);
+        l.sunColor=tint*(.25f+.75f*float(a.direct[1])*1e-3f);
+        l.skyColor=cap(tint*1.05f,1.2f);
+        l.fogColor=cap(tint*.85f,1.1f);
+        l.groundColor=clampc(cmul(def.groundColor,tint),1.f);
+        l.fogDensity=.0025f;
+    }
 }
 } // namespace aiverse::genesis::scene::atmosphere

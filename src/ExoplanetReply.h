@@ -504,7 +504,10 @@ inline Expanded expand(const std::string& args) {
     sum.set("name",Value::string(p.name));
     if (!o.catalogue.empty()) sum.set("id",Value::string(o.catalogue));
     sum.set("surfaceC",Value::number(number(value(p,"surfaceK")-273.15))).set("pressurePa",Value::number(number(value(p,"pressurePa"))))
-       .set("starTemperatureK",Value::number(number(value(p,"starTemperatureK"))));
+       .set("starTemperatureK",Value::number(number(value(p,"starTemperatureK"))))
+       .set("carbonDioxidePpm",Value::number(int64_t(p.env.carbon_ppm)));
+    // A cloud deck over the whole planet (Venus): scenes draw its overcast glow.
+    if (const double deck=value(p,"cloudDeckPa"); deck>0) sum.set("cloudDeckPa",Value::number(int64_t(deck+.5)));
     auto habitats=Value::array();
     for (const auto& h : p.habitats) habitats.push(Value::string(std::string(h.where)+":"+h.solvent+(h.speculative ? "?" : "")));
     sum.set("habitats",std::move(habitats));

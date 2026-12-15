@@ -42,6 +42,7 @@
 #include "Critters.h"
 #include "Herd.h"
 #include "Atmosphere.h"
+#include "PlanetRequest.h"
 #include "ExoplanetCatalog.h"
 #include "Biome.h"
 #include "PlantLife.h"
@@ -621,7 +622,7 @@ struct App {
         l.sunDir={.5f,.9f,.3f};
         float light=float(s.lightPermille);
         // The star's colour and the planet's air (src/Sky.h, Atmosphere.h), not the preset's name.
-        airSky=genesis::sky::air(s.environment);
+        airSky=genesis::sky::air(s.environment,s.cloudDeckPa);
         skyEnv=s.environment;
         const float red=std::clamp(float(s.redPermille-500)/500.f,-1.f,1.f);
         if (red>0) l.sunDir=mix(l.sunDir,{.7f,.45f,.2f},red);
@@ -652,7 +653,7 @@ struct App {
     void setSky() {
         if (!prismaOk) return;
         auto ps=atmosphere::settings(airSky,skyEnv,skyLatitude);
-        ps.enabled=skyOn();
+        ps.enabled=ps.enabled && skyOn();   // off under an overcast glow (Atmosphere.h)
         prisma.setPhysicalSky(ps);
     }
 
@@ -1268,10 +1269,8 @@ int aiverseMain(int argc,char** argv) {
         std::fprintf(stderr,"usage: genesis_scene [request-json]   (%s)\n",error.c_str());
         return 2;
     }
-    if (const char* id=std::getenv("GENESIS_SCENE_PLANET"); id && *id) {
-        app.forget("preset");
-        app.request.set("planet",pj::Value::string(id));
-    }
+    // GENESIS_SCENE_PLANET=id or GENESIS_SCENE_EXOPLANET=<json or file> (PlanetRequest.h).
+    if (!planetFromEnv(app.request)) return 2;
     platform::AppConfig config;
     config.title="GENESIS — living world";
     config.width=1280; config.height=720;
