@@ -14,6 +14,8 @@
 #include "MorphEmotion.h"
 #include "MorphHumanoid.h"
 #include "MorphLoft.h"
+#include "MorphBlend.h"
+#include "MorphCrown.h"
 #include "MorphTubes.h"
 #include "MorphUsd.h"
 #include "MorphLabel.h"
@@ -48,6 +50,8 @@ struct Options {
     // Engine export (genesis_export, docs/export.md); the scene leaves these at their defaults.
     bool tubes=false;         // per-part tubes (MorphTubes.h) instead of the SDF mesher: plants, fallback
     bool loft=false;          // lofted body (MorphLoft.h): chained axes, feather vanes; flyers and the player
+    bool crown=false;         // with tubes, plants: leaf clumps where true-size leaves leave the crown bare (MorphCrown.h)
+    bool blend=false;         // blended body (MorphBlend.h): one filleted skin in a fraction of a second, thin organs lofted
     bool manoeuvres=false;    // with motion: also Soar / Hover / Dive / Bank... (MorphMotion.h)
     bool gaits=false;         // also the gait ladder (Run, Trot...) and its transitions
     std::vector<gait::Pose> poses;   // also one held-posture clip per pose (gait::Options::poses)
@@ -107,11 +111,15 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     // defects (an issue, not an error), so such a body still bakes, unremeshed.
     po.remesh.alpha=.8;
     mo::PartMesh pm;
-    if (o.loft) {
+    if (o.blend) {
+        auto t=mo::meshBlend(plan);
+        pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
+    } else if (o.loft) {
         auto t=mo::meshLoft(plan);
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
     } else if (o.tubes) {
         auto t=mo::meshTubes(plan,plan.parts.at(0).plant ? mo::plantTubes() : mo::TubeOptions{});
+        if (o.crown && plan.parts.at(0).plant) mo::addCrown(plan,t,o.seed);
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
     } else pm=mo::meshPlan(plan,po);
     int missing=0;
@@ -245,7 +253,7 @@ inline Result bake(const std::string& vector,const Options& o) {
     Result best;
     const auto& rungs=ladder();
     // Tubes do not depend on the resolution: one rung.
-    const std::size_t end=o.tubes || o.loft ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+1) : rungs.size();
+    const std::size_t end=o.tubes || o.loft || o.blend ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+1) : rungs.size();
     for (std::size_t k=std::size_t(std::max(o.start,0));k<end;++k) {
         if (!o.progress.empty()) std::ofstream(o.progress)<<k<<"\n";
         try {

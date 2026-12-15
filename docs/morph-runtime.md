@@ -525,6 +525,45 @@ ray hit the same spot, which no labelling can satisfy. Sensors stand on the
 head surface normal (taper included) and reach one sensor radius beyond the
 surface, so their side and root rim are measurable.
 
+## Blended bodies for games (`MorphBlend.h`)
+
+![Earth grazer, predator, Kepler-452b grazer and arthropod: lofted (top) and blended (bottom)](images/blend-bodies.jpg)
+
+The lofted mesher below is milliseconds, but every part is its own tube, so legs, necks and horns
+stick into the body and their seams show as creases and intersecting shells. The SDF mesher fuses the
+parts with fillets, but adaptive dual contouring and the remesher cost 2-11 s per body even in the game
+profile. `meshBlend(plan)` is the game middle ground, 0.05-1 s per body:
+
+- it contours the same SDF body (`MorphSdf.h`: sweeps, mitred chains, round fillets) on a **uniform grid**
+  of 84 cells along the body's largest extent (finer for long thin bodies: at least 5 cells across the
+  root's radius), evaluating only blocks of 4³ cells whose centre is near the surface (about 1 query in 10);
+- **surface nets with one vertex per patch**: a cell crossed by two sheets gets two vertices, told apart on
+  each cube face as marching cubes does (four crossings: the face centre decides, the same in both cells),
+  so the skin is closed and every edge joins exactly two faces; vertices are pulled onto the zero set by
+  Newton steps and relaxed tangentially 4 rounds (no flips across creases);
+- sections thinner than one cell are thickened to it; parts that never reach 1.2 cells (whiskers, thin
+  digits) and feathers or fin rays on a flat parent are **lofted** with `LoftOptions::only` and stay thin
+  shells (vanes as in the loft);
+- faces take the label of the nearest part, so skin, UVs, materials and every clip work as before.
+
+`Bake.h` `Options::blend` (`genesis_bake --blend`), and `kit::bakeAnimal` uses it by default with the
+loft as fallback. Not a Q1 surface (no remesher, no detail cuts). Test `morph_blend`: every reference
+animal, two seeds, closed manifold skin, bakes without cutting folds, same bytes twice.
+
+## Crowns: trees that read from afar (`MorphCrown.h`)
+
+![Earth forest at game distance: true-size leaves only (top), with leaf clumps (bottom)](images/crown-forest.jpg)
+
+Plant plans keep leaves true to size: the Earth canopy tree is 24 m tall with a few hundred 10-20 cm
+leaves, bare twigs from 30 m. `addCrown(plan, mesh, seed)` groups the leaves of a branched plant (3+
+branches) on a grid of a fifth of the crown and gives each group of 2+ leaves a lumpy closed clump
+(icosphere with random bumps, flatter underneath, leaning away from the crown centre), owned by one of
+its leaves: leaf material, sways with that leaf. The real leaves stay and stick out. Only crowns whose
+leaves cover less than half their footprint get clumps; grass, fronds, rosettes, palms and cacti do not.
+`Bake.h` `Options::crown` with `tubes` (`genesis_bake --plant`); `kit::bakePlant` always. For
+photoreal forests the engine's Terra (TerraWeave Arbor presets, `examples/scene/Terra.h`) stays the path;
+this is the SDK's own mesh for games that draw the GLB.
+
 ## Lofted bodies: birds and the player (`MorphLoft.h`, `MorphHumanoid.h`)
 
 ![lofted player (Walk) and Earth bird (Flap)](images/loft-bird-player.jpg)
