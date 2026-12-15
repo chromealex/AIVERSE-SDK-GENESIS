@@ -132,23 +132,28 @@ inline std::vector<Row> rows() {
 
     // ---- THAI TRAPPIST-1e ------------------------------------------------------------
     // Area means of the sphere (areaMeanK) against the GCMs' global means, +-10 K.
+    add({"THAI","Ben1 dry, N2 + 400 ppm CO2",areaMean(thai(false,false)),216.5,203,230,"K",
+         "THAI I GCMs 213-220 K (Turbet et al. 2022); at the cold edge: Koll's scaling moves little heat to the night of a thin dry air"});
     {
-        Row r{"THAI","Ben1 dry, N2 + 400 ppm CO2",areaMean(thai(false,false)),216.5,203,230,"K",
-              "THAI I GCMs 213-220 K (Turbet et al. 2022); Koll's scaling moves too little heat to the night of a thin dry air"};
+        Row r{"THAI","Ben2 dry, 1 bar CO2",areaMean(thai(true,false)),242,229,255,"K",
+              "THAI I GCMs 239-245 K; too warm although its albedo agrees: the longwave or the day-night transport of a thick CO2 air"};
         r.known=true;
         add(r);
     }
-    add({"THAI","Ben2 dry, 1 bar CO2",areaMean(thai(true,false)),242,229,255,"K","THAI I GCMs 239-245 K"});
     add({"THAI","Hab1 ocean, N2 + 400 ppm CO2",areaMean(thai(false,true)),240.9,221.6,255.6,"K","THAI II GCMs 231.6-245.6 K (Sergeev et al. 2022)"});
     add({"THAI","Hab2 ocean, 1 bar CO2",areaMean(thai(true,true)),282.6,260.9,305.2,"K","THAI II GCMs 270.9-295.2 K"});
+    // Planetary albedo, +-0.03 around the GCMs. The dry cases have no clouds: a
+    // clean check of the shortwave (Rayleigh, CO2 and the M-dwarf spectrum).
+    add({"THAI","Ben1 planetary albedo",value(derive(thai(false,false)),"bondAlbedo"),0.285,0.24,0.33,"","THAI I GCMs 0.27-0.30"});
+    add({"THAI","Ben2 planetary albedo",value(derive(thai(true,false)),"bondAlbedo"),0.20,0.15,0.25,"",
+         "THAI I GCMs 0.18-0.22: 1 bar of CO2 absorbs the star's near infrared"});
     {
         Row r{"THAI","Hab1 planetary albedo",value(derive(thai(false,true)),"bondAlbedo"),0.25,0.19,0.31,"",
-              "THAI II GCMs 0.22-0.28; Earth's cloud reflection is kept under a red star whose near infrared vapour and clouds absorb"};
+              "THAI II GCMs 0.22-0.28; Earth's cloud cover, where the GCMs build a thick cloud deck under the star of a locked planet (Yang et al. 2013)"};
         r.known=true;
         add(r);
     }
     add({"THAI","Hab2 planetary albedo",value(derive(thai(true,true)),"bondAlbedo"),0.18,0.12,0.24,"","THAI II GCMs 0.15-0.21"});
-
     // ---- Cosmic shoreline: the calibration sample (tools/validation/Shoreline.cpp) ----
     // JWST rocky planets, airless and thin-aired Solar System bodies; the shoreline
     // was fitted on all but the lava worlds, whose air is likely outgassed (known).

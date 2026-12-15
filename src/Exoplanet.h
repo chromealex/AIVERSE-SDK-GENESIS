@@ -24,7 +24,8 @@
 //   CO2        carbonate-silicate weathering balances outgassing (Walker et al.
 //              1981; Abbot et al. 2012 temperature and runoff terms)
 //   climate    radiative-convective column (ExoplanetColumn.h): H2O, CO2,
-//              CH4 bands on a moist adiabat, Rayleigh albedo under the star's
+//              CH4 bands on a moist adiabat; shortwave in 14 bands (RRTMG-SW
+//              tables: Rayleigh, vapour, CO2, ozone, clouds) under the star.s
 //              own spectrum; the warm stable state is kept (a young planet
 //              starts hot); lines from HITRAN, clouds from Earth's measured
 //              radiation budget (CERES), not tuned to any planet's temperature;
@@ -252,19 +253,39 @@ inline double lockedNight(double tau,double pPa,double asr) {
 // (CERES EBAF Ed4.0, Loeb et al. 2018, 2005-2015 means of 340.0 W/m2 incoming):
 // clouds reflect 45.8 W/m2 more sunlight than the clear sky and cut the
 // clear-sky emission of 268.1 W/m2 by 27.9 W/m2. A water planet carries them in
-// proportion to its wetness; a dry one has none. No cloud feedback: the
-// fractions stay Earth's at every temperature and under every star.
+// proportion to its wetness; a dry one has none. No cloud feedback: cover and
+// cloud reflection stay Earth's at every temperature. What a cloud reflects depends on the
+// star: the shortwave tables (ExoplanetColumn.h, RRTMG-SW) hold a liquid deck,
+// whose drops and the vapour above them absorb the near infrared of a red star.
 inline constexpr double cloudShortwave=45.8/340.0;
 inline constexpr double cloudLongwave=27.9/268.1;
-// Ground reflectance under the Rayleigh layer from Earth's measured clear-sky
-// albedo (53.3 / 340 W/m2, same source): ~0.10 (ocean 0.06, land 0.2-0.3).
-inline double groundAlbedo() {
-    static const double value=[] {
-        const double A=53.3/340.0, R=column::rayleigh(1,420e-6,solarK);
-        return (A-R)/((1-R)*(1-R)+R*(A-R))-iceAlbedo(0.5)*ice(288.15);
+// Ozone column vs Earth's from the O2 share (Segura et al. 2003: ~40 % at 1 %
+// of today's O2, ~60 % at 10 %), the oxygen axis of the shortwave tables.
+inline double ozone(double o2Share) { return o2Share>0 ? clampd(pow(o2Share/0.2095,0.2),0,1) : 0; }
+struct Shortwave { double ground=0, cover=0; };
+// Ground reflectance from Earth's measured clear-sky albedo (53.3 / 340 W/m2,
+// same source) and the cloud cover that gives Earth's 45.8 W/m2 of cloud
+// reflection, both on today's Earth column under the Sun (~0.15 and ~0.5).
+inline const Shortwave& earthShortwave() {
+    static const Shortwave value=[] {
+        column::Air a;
+        a.surfaceK=288.15; a.backgroundPa=earthPa-earthCo2Pa; a.co2Pa=earthCo2Pa; a.g=9.80665; a.wet=1;
+        const auto star=column::starBands(solarK);
+        const double iceNow=iceAlbedo(0.5)*ice(288.15);
+        double lo=0, hi=1;
+        for (int i=0;i<50;++i) {
+            const double m=(lo+hi)/2;
+            (column::reflect(a,1,m+iceNow,solarK,star).clear<53.3/340.0 ? lo : hi)=m;
+        }
+        Shortwave s;
+        s.ground=(lo+hi)/2;
+        const auto r=column::reflect(a,1,s.ground+iceNow,solarK,star);
+        s.cover=cloudShortwave/(r.overcast-r.clear);
+        return s;
     }();
     return value;
 }
+inline double groundAlbedo() { return earthShortwave().ground; }
 // Silicate weathering vs Earth at the same CO2: temperature (activation) and runoff.
 inline double weathering(double T,double land) {
     const double dT=T-288.15;
@@ -302,6 +323,8 @@ inline constexpr const char* koll18="Koll & Cronin 2018, PNAS 115, 10293: PyRADS
 inline constexpr const char* loeb18="Loeb et al. 2018, J. Climate 31, 895: CERES EBAF Ed4.0, clear-sky albedo and cloud radiative effects";
 inline constexpr const char* turbet22="Turbet et al. 2022, PSJ 3, 211: THAI I, dry TRAPPIST-1e in four GCMs";
 inline constexpr const char* sergeev22="Sergeev et al. 2022, PSJ 3, 212: THAI II, ocean TRAPPIST-1e in four GCMs";
+inline constexpr const char* iacono08="Iacono et al. 2008, JGR 113, D13103: RRTMG, the AER shortwave k-distributions (shortwave tables)";
+inline constexpr const char* yang13="Yang, Cowan & Abbot 2013, ApJL 771, L45: thick day-side clouds of locked planets";
 inline constexpr const char* hansen74="Hansen & Travis 1974, Space Sci. Rev. 16, 527: Rayleigh optical depth";
 inline constexpr const char* goldblatt13="Goldblatt et al. 2013, Nature Geoscience 6, 661: runaway greenhouse and steam atmospheres";
 inline constexpr const char* menou15="Menou 2015, EPSL 429, 20: limit cycles at the snowball edge";
@@ -334,7 +357,7 @@ struct Recorder {
 inline std::string fmt(const char* f,double v) { char b[96]; std::snprintf(b,sizeof b,f,v); return b; }
 } // namespace detail
 
-inline Planet derive(const Input& measured,double methanePpm) {
+inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=0) {
     // Surface measurements hold at the age they were made: at any other age the
     // air, sea, temperature and albedo are derived like an exoplanet's.
     Input in=measured;
@@ -499,10 +522,21 @@ inline Planet derive(const Input& measured,double methanePpm) {
     // on Earth in proportion to the water, and the outgoing longwave radiation
     // of the radiative-convective profile under those clouds.
     const double rest=known(in.surfaceAlbedo) ? in.surfaceAlbedo : groundAlbedo();
+    const auto star=column::starBands(teff);
+    // Oxygen shapes the ozone of the shortwave: measured, or this model's own
+    // from the previous pass (derive() below).
+    const double oxygenShare=known(in.oxygenPpm) ? in.oxygenPpm/1e6 : oxygenGuess;
     auto albedoAt=[&](double t,double c,double w,double bg) {
         if (fixedAlbedo) return in.bondAlbedo;
-        const double pp=std::max(bg+c+ch4,0.0);
-        return column::stack(column::rayleigh(pp/std::max(g,0.05)/earthPa,pp>0 ? c/pp : 0,teff),rest+iceGain*w*ice(t))+cloudShortwave*w;
+        column::Air air;
+        air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
+        const double ground=rest+iceGain*w*ice(t), ox=ozone(oxygenShare);
+        const auto r=column::reflect(air,ox,ground,teff,star);
+        // No cloud feedback: what the cloud adds is taken at Earth's 288 K, so
+        // only the star, the air and the ground change it, not the warming.
+        air.surfaceK=288.15;
+        const auto k=column::reflect(air,ox,ground,teff,star);
+        return r.clear+earthShortwave().cover*w*(k.overcast-k.clear);
     };
     auto asrAt=[&](double t,double c,double w,double bg) { return flux*earthFlux/4*(1-albedoAt(t,c,w,bg)); };
     // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
@@ -830,7 +864,7 @@ inline Planet derive(const Input& measured,double methanePpm) {
     {
         std::string t="Mean surface "+fmt("%.0f",T-273.15)+" C: absorbed sunlight gives "+fmt("%.0f",teq)+" K, the greenhouse adds "+
             fmt("%.0f",T-teq)+" K ("+(envelope ? std::string("at a notional surface; ") : std::string())+"CO2 "+fmt(pressure>0 && co2/pressure>1e-4 ? "%.0f" : "%.2g",pressure>0 ? co2/pressure*1e6 : 0)+" ppm"+(wet>0 ? ", water vapour" : "")+", longwave optical depth "+fmt("%.2f",tauLw)+").";
-        std::vector<const char*> s{ref::manabe67,ref::pierrehumbert10,ref::forster21,ref::hansen74};
+        std::vector<const char*> s{ref::manabe67,ref::pierrehumbert10,ref::forster21,ref::hansen74,ref::iacono08};
         if (envelope) t+=" There is no surface: the real ground, if any, lies under a deep hydrogen envelope.";
         else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu13); }
         else if (std::string(regime)=="measured") t+=" The air's pressure or CO2 is measured; only the temperature is solved.";
@@ -918,19 +952,23 @@ inline double biogenicMethanePpm(const Planet& p) {
 // bisection between the planet without methane (upper bound) and with that
 // much (lower bound), in log steps, to 2 %.
 inline Planet derive(const Input& in) {
+    // Oxygen comes after the climate, yet its ozone absorbs sunlight: one
+    // pass without it gives the oxygen the climate is then solved with.
     Planet p=derive(in,0);
+    const double ox=known(in.oxygenPpm) ? 0 : value(p,"oxygenPermille")/1000;
+    if (ox>0) p=derive(in,0,ox);
     const double top=biogenicMethanePpm(p);
     if (top<=0) return p;
-    p=derive(in,top);
+    p=derive(in,top,ox);
     const double bottom=biogenicMethanePpm(p);
     if (bottom>=top*0.98) return p;
     double lo=detail::log(std::max(bottom,1e-6)), hi=detail::log(top);
     for (int i=0;i<12 && hi-lo>0.02;++i) {
         const double mid=(lo+hi)/2;
-        p=derive(in,detail::exp(mid));
+        p=derive(in,detail::exp(mid),ox);
         (biogenicMethanePpm(p)>detail::exp(mid) ? lo : hi)=mid;
     }
-    return derive(in,detail::exp((lo+hi)/2));
+    return derive(in,detail::exp((lo+hi)/2),ox);
 }
 
 // The planet's conditions as the keys of a `world` request (other methods take them too).
