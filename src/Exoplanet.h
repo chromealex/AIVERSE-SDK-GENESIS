@@ -26,7 +26,9 @@
 //   climate    radiative-convective column (ExoplanetColumn.h): H2O, CO2,
 //              CH4 bands on a moist adiabat, Rayleigh albedo under the star's
 //              own spectrum; the warm stable state is kept (a young planet
-//              starts hot); calibrated on Earth, checked on Mars and Venus
+//              starts hot); lines from HITRAN, clouds from Earth's measured
+//              radiation budget (CERES), not tuned to any planet's temperature;
+//              checked on Earth, Mars, Venus, THAI TRAPPIST-1e (docs/validation.md)
 //   locked     day-night heat redistribution (Koll 2022)
 //   CH4        biogenic methane against oxygen, solved with the climate
 //   O2         oxygenic photosynthesis: photons of 400-750 nm (chlorophyll a
@@ -71,6 +73,10 @@ struct Input {
     // Surface, when measured (Solar System planets).
     double pressurePa=unknown, carbonDioxidePpm=unknown, oxygenPpm=unknown;
     double temperatureC=unknown, bondAlbedo=unknown, oceanPermille=unknown, magneticPermille=unknown;
+    // Reflectance of the bare ground under the air (not the planet's Bond
+    // albedo): clouds, ice and the Rayleigh layer still come on top. For model
+    // intercomparisons with a prescribed surface (THAI: 0.3 rock, 0.06 sea).
+    double surfaceAlbedo=unknown;
     // Volatiles: Earth oceans of water before losses; atmosphere inventory vs Earth.
     double waterOceans=unknown, volatilesPermille=unknown;
     // Biology. The red edge of oxygenic photosynthesis: 750 nm is Earth's
@@ -235,18 +241,19 @@ inline double lockedNight(double tau,double pPa,double asr) {
     const double f=redistribution(tau,pPa,asr);
     return std::sqrt(std::sqrt(std::max(2-4*f,0.0)));
 }
-// Clouds + ground reflectance under the Rayleigh layer, calibrated so that Earth
-// (420 ppm CO2, 1.8 ppm CH4, wet, 1 g) sits at 288.15 K in this column: the
-// whole-planet albedo comes out ~0.27 (measured 0.29-0.31): the clear-sky
-// column emits ~10 W/m2 more than Earth does, which is the clouds' longwave part.
+// Clouds from Earth's measured radiation budget, not from its temperature
+// (CERES EBAF Ed4.0, Loeb et al. 2018, 2005-2015 means of 340.0 W/m2 incoming):
+// clouds reflect 45.8 W/m2 more sunlight than the clear sky and cut the
+// clear-sky emission of 268.1 W/m2 by 27.9 W/m2. A water planet carries them in
+// proportion to its wetness; a dry one has none. No cloud feedback: the
+// fractions stay Earth's at every temperature and under every star.
+inline constexpr double cloudShortwave=45.8/340.0;
+inline constexpr double cloudLongwave=27.9/268.1;
+// Ground reflectance under the Rayleigh layer from Earth's measured clear-sky
+// albedo (53.3 / 340 W/m2, same source): ~0.10 (ocean 0.06, land 0.2-0.3).
 inline double groundAlbedo() {
     static const double value=[] {
-        column::Air air;
-        air.surfaceK=288.15; air.co2Pa=earthCo2Pa; air.ch4Pa=1.8e-6*earthPa; air.backgroundPa=earthPa-air.co2Pa-air.ch4Pa;
-        air.g=9.80665; air.wet=1;
-        double asr=238;
-        for (int i=0;i<6;++i) asr=column::olr(air,skin(asr)).olr;
-        const double A=1-asr/(earthFlux/4), R=column::rayleigh(1,420e-6,solarK);
+        const double A=53.3/340.0, R=column::rayleigh(1,420e-6,solarK);
         return (A-R)/((1-R)*(1-R)+R*(A-R))-iceAlbedo(0.5)*ice(288.15);
     }();
     return value;
@@ -281,6 +288,13 @@ inline constexpr const char* abbot12="Abbot, Cowan & Ciesla 2012, ApJ 756, 178: 
 inline constexpr const char* manabe67="Manabe & Wetherald 1967, J. Atmos. Sci. 24, 241: radiative-convective column, fixed relative humidity";
 inline constexpr const char* pierrehumbert10="Pierrehumbert 2010, Principles of Planetary Climate (CUP), ch. 4-5: band and continuum absorption";
 inline constexpr const char* forster21="Forster et al. 2021, IPCC AR6 WG1 ch. 7: CO2 and CH4 forcing used for calibration";
+inline constexpr const char* karman19="Karman et al. 2019, Icarus 328, 160: HITRAN collision-induced absorption update (CO2-CO2)";
+inline constexpr const char* gordon17="Gordon et al. 2017, JQSRT 203, 3: the HITRAN 2016 line list (H2O, CO2 correlated-k tables)";
+inline constexpr const char* mlawer12="Mlawer et al. 2012, Phil. Trans. R. Soc. A 370, 2520: MT_CKD water vapour continuum";
+inline constexpr const char* koll18="Koll & Cronin 2018, PNAS 115, 10293: PyRADS line by line, clear-sky emission ~2.2 W/m2/K";
+inline constexpr const char* loeb18="Loeb et al. 2018, J. Climate 31, 895: CERES EBAF Ed4.0, clear-sky albedo and cloud radiative effects";
+inline constexpr const char* turbet22="Turbet et al. 2022, PSJ 3, 211: THAI I, dry TRAPPIST-1e in four GCMs";
+inline constexpr const char* sergeev22="Sergeev et al. 2022, PSJ 3, 212: THAI II, ocean TRAPPIST-1e in four GCMs";
 inline constexpr const char* hansen74="Hansen & Travis 1974, Space Sci. Rev. 16, 527: Rayleigh optical depth";
 inline constexpr const char* goldblatt13="Goldblatt et al. 2013, Nature Geoscience 6, 661: runaway greenhouse and steam atmospheres";
 inline constexpr const char* menou15="Menou 2015, EPSL 429, 20: limit cycles at the snowball edge";
@@ -472,13 +486,14 @@ inline Planet derive(const Input& measured,double methanePpm) {
     const double iceGain=iceAlbedo(red/1000);
     const double ch4=methanePpm*1e-6*(background+earthCo2Pa);
     // The column (ExoplanetColumn.h): Rayleigh albedo of this air under this
-    // star stacked on clouds + ground (calibrated on Earth), and the outgoing
-    // longwave radiation of the radiative-convective profile.
-    const double rest=groundAlbedo();
+    // star stacked on the ground (Earth's clear-sky albedo), clouds on top as
+    // on Earth in proportion to the water, and the outgoing longwave radiation
+    // of the radiative-convective profile under those clouds.
+    const double rest=known(in.surfaceAlbedo) ? in.surfaceAlbedo : groundAlbedo();
     auto albedoAt=[&](double t,double c,double w,double bg) {
         if (fixedAlbedo) return in.bondAlbedo;
         const double pp=std::max(bg+c+ch4,0.0);
-        return column::stack(column::rayleigh(pp/std::max(g,0.05)/earthPa,pp>0 ? c/pp : 0,teff),rest+iceGain*w*ice(t));
+        return column::stack(column::rayleigh(pp/std::max(g,0.05)/earthPa,pp>0 ? c/pp : 0,teff),rest+iceGain*w*ice(t))+cloudShortwave*w;
     };
     auto asrAt=[&](double t,double c,double w,double bg) { return flux*earthFlux/4*(1-albedoAt(t,c,w,bg)); };
     // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
@@ -488,7 +503,7 @@ inline Planet derive(const Input& measured,double methanePpm) {
         air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
         const auto r=column::olr(air,skin(asr));
         if (tau) *tau=r.tau;
-        return asr-r.olr;
+        return asr-r.olr*(1-cloudLongwave*w);
     };
     // The warmest stable balance below `hi`, found cooling down from `hi` in 4 %
     // steps: a young planet starts hot, so of the two states that ice makes
@@ -620,7 +635,13 @@ inline Planet derive(const Input& measured,double methanePpm) {
     q.add("longwaveTau",tauLw,Source::derived,"");
     const double asrNow=asrAt(T,co2,wet,bg);
     const double hottest=q.add("warmestK",T+offset(T,tauLw,asrNow,pressure),Source::derived,"K");
-    if (locked) q.add("nightK",T*lockedNight(tauLw,pressure,asrNow),Source::derived,"K");
+    if (locked) {
+        q.add("nightK",T*lockedNight(tauLw,pressure,asrNow),Source::derived,"K");
+        // What a 3D model or a thermometer network would average over the
+        // sphere: half the planet at the day-side mean, half at the night side.
+        const double f=redistribution(tauLw,pressure,asrNow);
+        q.add("areaMeanK",T*0.5*(std::sqrt(std::sqrt(4*f))+lockedNight(tauLw,pressure,asrNow)),Source::derived,"K");
+    }
     const double thaw=clampd((hottest-273)/30,0,1)*clampd((boil-T)/15,0,1);
     const bool liquid=!envelope && !runaway && pressure>611 && ocean>0.002 && thaw>0;
     p.liquidWater=liquid;
