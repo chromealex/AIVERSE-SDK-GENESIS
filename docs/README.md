@@ -18,6 +18,7 @@ Labels:
 | [api.md](api.md) | versions, stability, schema pins, migrations; the contract checked by CTest |
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each release and what is coming (Unreleased) |
 | [STATUS.md](../STATUS.md) *RU* | what works today, open problems, the CTest list |
+| [Game template](../templates/planet-game/README.md) | start your own game: a planet's plants and animals as animated bodies, living around the player (`src/Kit.h`) |
 | [Field Guide](../examples/game/README.md), [Terraformer](../examples/terraformer/README.md) | two small example games on the public API |
 
 ## From a planet to its life (plugin methods)
@@ -45,6 +46,7 @@ Labels:
 
 | System | Entry | Page |
 |---|---|---|
+| Game kit: `world` reply to C++ plans, bodies with clips in milliseconds, living species | `src/Kit.h` | [template](../templates/planet-game/README.md) |
 | Body vector to a skinned, textured GLB (SDF mesher, rig, UV, materials) | `src/Morph*.h`, CLI `morph export` | [morph-runtime.md](morph-runtime.md) |
 | Export species and worlds to Blender, Unity, Unreal (GLB, USD, USDZ) | `genesis_export` | [export.md](export.md) *RU* |
 | Gait ladder, transitions, jumps, swimming and flight manoeuvres, emotion poses | `src/Gait.h`, `src/Animate.h`, `src/MorphMotion.h` | [gait.md](gait.md) |

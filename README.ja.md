@@ -56,8 +56,8 @@ void experiment() {
 }
 ```
 
-[開発者ガイド](docs/guide.md) · [API](docs/api.md) · [サンプルゲーム](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[開発者ガイド](docs/guide.md) · [API](docs/api.md) · [ゲームテンプレート](templates/planet-game/README.md) · [サンプルゲーム](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## 制限とライセンス
 
-macOS と Metal で検証済みです。静止ポーズのみ対応します。写実性は元のモデルと照明に依存します。元のモデル 30 点は CC0 です。SDK コードは Apache-2.0 ライセンスで提供されます（[LICENSE](LICENSE)）。Virtual Earth の研究トラックは SDK から分離され、凍結されました。
+Linux、macOS、Windows で検証済みです。体には歩行・走行・遊泳・飛行のクリップが付きます。写実性は元のモデルと照明に依存します。元のモデル 30 点は CC0 です。SDK コードは Apache-2.0 ライセンスで提供されます（[LICENSE](LICENSE)）。Virtual Earth の研究トラックは SDK から分離され、凍結されました。

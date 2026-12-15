@@ -56,8 +56,8 @@ void experiment() {
 }
 ```
 
-[Guía para desarrolladores](docs/guide.md) · [API](docs/api.md) · [Juego de ejemplo](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[Guía para desarrolladores](docs/guide.md) · [API](docs/api.md) · [Plantilla de juego](templates/planet-game/README.md) · [Juego de ejemplo](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## Límites y licencias
 
-Probado en macOS con Metal. Solo poses estáticas. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK se distribuye bajo la licencia Apache-2.0 ([LICENSE](LICENSE)). La línea de investigación Virtual Earth se separó del SDK y está congelada.
+Probado en Linux, macOS y Windows. Los cuerpos incluyen clips de caminar, correr, nadar y volar. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK se distribuye bajo la licencia Apache-2.0 ([LICENSE](LICENSE)). La línea de investigación Virtual Earth se separó del SDK y está congelada.

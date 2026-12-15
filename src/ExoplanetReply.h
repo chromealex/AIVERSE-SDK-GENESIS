@@ -414,11 +414,20 @@ inline Expanded expand(const std::string& args) {
     if (ex && !ex->isObject()) throw std::invalid_argument("Expected exoplanet as an exoplanet request object");
     Options o;
     auto inner=Value::object();
-    if (id) inner.set("planet",*id); else inner=*ex;
+    // Keys only the exoplanet model takes ("planet":"trappist-1e","atmosphere":"retained") go with the
+    // catalogue id; before, a method rejected them and `world` hid that as "outside the simulation".
+    static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
+        "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","volatilesPermille","photosynthesisEdgeNm","atmosphere"};
+    auto isAstro=[&](const std::string& k) { for (const char* a : astro) if (k==a) return true; return false; };
+    if (id) {
+        inner.set("planet",*id);
+        for (const auto& [k,v] : obj.obj) if (isAstro(k)) inner.set(k,v);
+    } else inner=*ex;
     const auto in=parse(plugins::json::dump(inner),o);
     const auto p=derive(in);
     auto out=Value::object();
-    for (const auto& [k,v] : obj.obj) if (k!="planet" && k!="exoplanet") out.set(k,v);
+    for (const auto& [k,v] : obj.obj) if (k!="planet" && k!="exoplanet" && !(id && isAstro(k))) out.set(k,v);
     const auto keys=plugins::json::parseOr(request(p));
     for (const auto& [k,v] : keys.obj) if (!out.find(k)) out.set(k,v);
     e.args=plugins::json::dump(out);

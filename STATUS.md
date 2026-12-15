@@ -15,7 +15,7 @@
 SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого метода, её стабильность
 и закрепление `"schema"` в запросе описаны в [docs/api.md](docs/api.md); метод `api`
 возвращает эту таблицу, тест `api_0/1` сверяет её с ответами. Руководство разработчика —
-[docs/guide.md](docs/guide.md), туториалы 1–8 — [docs/tutorials](docs/tutorials/README.md), карта всех систем — [docs/README.md](docs/README.md), примеры игр — [examples/game](examples/game/README.md) и [examples/terraformer](examples/terraformer/README.md). Миграции схем — шаги `Step` в `src/Api.h`.
+[docs/guide.md](docs/guide.md), туториалы 1–8 — [docs/tutorials](docs/tutorials/README.md), карта всех систем — [docs/README.md](docs/README.md), примеры игр — [examples/game](examples/game/README.md) и [examples/terraformer](examples/terraformer/README.md), шаблон своей игры — [templates/planet-game](templates/planet-game/README.md) на `src/Kit.h` (ответ `world` → C++-планы → тела с клипами за миллисекунды → `living::World`; CTest `kit_0/1`). Миграции схем — шаги `Step` в `src/Api.h`.
 **Меняя ответ метода, поднимите схему в методе, в `src/Api.h`, в docs/api.md и CHANGELOG.md.**
 
 ## Что работает
@@ -171,7 +171,7 @@ CI (`.github/workflows/platforms.yml`) собирает и гоняет тот �
   закрыт прокси, поэтому GLB деревьев там не запекаются.
 - Пин движка поднят до `7d8b7b3c` (main AIVERSE с физическим небом планет, PR 591, зелёной травой meadow, PR 592, и точной глубиной для AO на GL ES, PR 593).
 - Хищник в `world` — художественная производная тела оленя и пока выглядит как
-  оленёнок. Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`examples/scene/Bake.h`),
+  оленёнок. Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`src/Bake.h`),
   кроме летунов: их крылья мешер не строит за 5 минут. Мешер на части планов оставляет
   сложенные грани или теряет тонкие части; сцена обходит это лестницей разрешений, см.
   [docs/scene.md](docs/scene.md). Печь GLB `world.py` по-прежнему рисует оленя. Навык предложен в каталог движка как

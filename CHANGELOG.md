@@ -8,6 +8,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Fixed
+- `world` with a catalogue planet no longer hides a mistyped key as "outside the world simulation's conditions": it fails with `Unknown or invalid parameter: <key>`.
+- Exoplanet keys next to a catalogue id (`{"planet":"trappist-1e","atmosphere":"retained"}`, `"atAgeGyr"`, star and orbit values) reach the exoplanet model in every method; before they were dropped or rejected.
+- Bodies whose foot digit starts on a tiny last leg segment (red-star flyers) bake again: the gait skips the zero-length joint instead of failing with "Leg segment shorter than 1 um".
+
 ### Changed: the exoplanet climate is validated, not tuned to Earth
 - Habitable-zone edges are Kopparapu et al. (2014) as published: runaway edge for 0.1, 1 and 5 Earth masses (linear in log mass) instead of the 2013 fit x M^0.044 x 1.1. An Earth twin runs away at 1.107 S_earth (was 1.142); the locked edge around a 3400 K star is 1.13 S_earth (was 1.21). New `zone` rows in `exoplanet_validation` check the edges against the column (runaway within 7 % at 2600-5780 K; maximum greenhouse and the model's freezing edge are recorded misses).
 - The column (`src/ExoplanetColumn.h`) now takes H2O and CO2 from correlated-k tables made from HITRAN 2016 lines (19 bands x 7 g-points, generated `src/ExoplanetOpacity.h`), switches the MT_CKD water continuum on, uses HITRAN CO2-CO2 collision absorption and Earth's measured cloud and clear-sky budget (CERES) instead of an albedo tuned to put Earth at 288 K. Derived Earth is now ~292 K, derived Venus ~550 K (both documented misses). `exoplanet` request key `surfaceAlbedo` and reply quantity `areaMeanK` (locked planets) are additive; schema stays 1.
@@ -34,6 +39,7 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - `gait` gait ladder with transitions, jumps, climbing, digging, paddling, flight and swim manoeuvres, and emotion poses (#37); stride budget from the planar IK reach (#65). Schema stays 1 ([docs/gait.md](docs/gait.md)).
 
 ### Added: game-side C++ headers
+- Game kit and game template: `src/Kit.h` (`kit::read` a `world` reply into C++ plans, `kit::bakeAnimal` / `kit::bakePlant` skinned GLBs with clips in milliseconds, `kit::species` / `kit::config` for `living::World`, `kit::Animator`) and `templates/planet-game`, a standalone game to copy; CTest `kit_0/1`. `examples/scene/Bake.h` moved to `src/Bake.h` (same namespace).
 - Social life: leaders, rut, young at heel, mothers defending, territories (`src/Social.h`, #39).
 - Memory and learning: herds remember the player and kill sites (`src/Memory.h`, #55).
 - Ecology as gameplay: plants, grazers and predators balanced per map cell (`src/Ecology.h`, #59).

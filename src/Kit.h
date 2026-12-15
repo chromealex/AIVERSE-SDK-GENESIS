@@ -1,0 +1,271 @@
+// GENESIS game kit: the few steps every game repeats between a planet and animals on screen.
+//
+//   1. ask the plugin for a planet: `world` with your keys, a preset or a catalogue planet;
+//   2. kit::read turns the reply into C++ plans (bodyplan::Plan, behaviour, plant layers);
+//   3. kit::bakeAnimal / kit::bakePlant build a skinned GLB with its clips in milliseconds
+//      (lofted mesher, src/MorphLoft.h; plants as tubes), ready for render::loadModel;
+//   4. kit::species + kit::config start a living::World (src/Living.h): herds, flocks, hunters,
+//      reactions to the player, LOD; kit::library maps behaviour to the GLB's clips (src/Animate.h).
+//
+// Renderer-free and engine-free apart from the plugin JSON reader, so a game, a server or a test can
+// include it. The template game in templates/planet-game shows the whole loop with Renderer3D.
+// Reply layout: `world` schema 29..30 (docs/api.md); read() refuses anything else with a reason.
+#pragma once
+#include "engine/platform/PluginJson.h"
+#include "Animate.h"
+#include "Bake.h"
+#include "Behavior.h"
+#include "BodyPlan.h"
+#include "Living.h"
+#include <array>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace aiverse::genesis::kit {
+
+using I = std::int64_t;
+inline constexpr I kOldestSchema=29, kSchema=30;   // `world` layouts read() understands
+
+// One animal species of the planet: its plan (anatomy, size, colours), how it behaves there and the
+// morphospace/1 vector the body generator takes.
+struct Animal {
+    bodyplan::Plan plan;
+    behavior::Params behavior;
+    std::string vector;        // JSON object, input of bakeAnimal / src/Morph*.h
+    std::string description;   // "fur quadruped, endotherm, endoskeleton, antlers"
+    const char* niche() const { return bodyplan::name(plan.niche); }
+};
+
+// One vegetation layer (canopy, shrub, ground, aquatic).
+struct Plant {
+    std::string layer, description, vector;
+    I heightMm=0, crownMm=0, coverPermille=0;
+    std::array<float,3> leafColor{.2f,.4f,.15f}, stemColor{.35f,.27f,.18f};   // linear RGB
+};
+
+struct Planet {
+    std::string name;          // preset or catalogue id of the request
+    std::string status;        // world status: living, barren, ...
+    bool simulated=true;       // false: a real planet outside the world simulation, built from its plans
+    I schema=0;
+    bodyplan::Environment env;
+    std::vector<Animal> animals;   // viable niches only, in reply order
+    std::vector<Plant> plants;     // viable layers only, canopy first
+    float gravity() const { return float(env.gravity_mg)*.001f; }   // in g
+};
+
+namespace detail {
+inline I num(const plugins::json::Value& v,const char* key,I def) {
+    const auto* f=v.find(key);
+    return f ? f->i64(def) : def;
+}
+inline std::array<float,3> rgb(const plugins::json::Value& c,std::array<float,3> def) {
+    if (c.arr.size()!=3) return def;
+    return {float(c.arr[0].num()),float(c.arr[1].num()),float(c.arr[2].num())};
+}
+} // namespace detail
+
+// One entry of `bodyPlans` as the C++ plan the living-world headers take.
+inline bodyplan::Plan readPlan(const plugins::json::Value& v) {
+    using namespace bodyplan;
+    using detail::num;
+    Plan p;
+    p.niche=niche(v["niche"].str("grazer"));
+    const auto* viable=v.find("viable");
+    p.viable=!viable || viable->boolean(true);
+    const std::string sk=v["skeleton"].str();
+    p.skeleton=sk=="exo" ? Skeleton::exo : sk=="hydro" ? Skeleton::hydro : Skeleton::endo;
+    p.thermo=v["thermo"].str()=="ectotherm" ? Thermo::ectotherm : Thermo::endotherm;
+    for (auto c:{Cover::fur,Cover::feathers,Cover::scales,Cover::skin,Cover::chitin,Cover::shell,Cover::plates})
+        if (v["cover"].str()==name(c)) p.cover=c;
+    for (auto f:{Form::legged,Form::limbless,Form::radial,Form::tentacled,Form::gliding})
+        if (v["form"].str()==name(f)) p.form=f;
+    p.arms=int(num(v,"arms",0)); p.armMm=num(v,"armMm",0); p.plates=int(num(v,"plates",0));
+    p.legPairs=int(num(v,"legPairs",2)); p.wingPairs=int(num(v,"wingPairs",0)); p.finPairs=int(num(v,"finPairs",0));
+    p.eyes=int(num(v,"eyes",2));
+    p.massMg=num(v,"massMg",1); p.lengthMm=num(v,"lengthMm",1); p.widthMm=num(v,"widthMm",1);
+    p.depthMm=num(v,"depthMm",1); p.legMm=num(v,"legMm",0); p.legWidthMm=num(v,"legWidthMm",0);
+    p.neckMm=num(v,"neckMm",0); p.headMm=num(v,"headMm",0); p.tailMm=num(v,"tailMm",0);
+    p.wingMm=num(v,"wingMm",0); p.hornMm=num(v,"hornMm",0); p.antennaMm=num(v,"antennaMm",0);
+    p.eyePermille=num(v,"eyePermille",1000); p.earPermille=num(v,"earPermille",500);
+    p.flightPermille=num(v,"flightPermille",0);
+    const auto colour=[&](const char* key,std::array<I,3>& out) {
+        const auto& a=v[key].arr;   // linear 0..1 in the reply, thousandths in the plan
+        for (std::size_t k=0;k<3 && k<a.size();++k) out[k]=I(std::lround(a[k].num(.5)*1000));
+    };
+    colour("color",p.color); colour("accent",p.accent);
+    p.sprawl=v["sprawl"].boolean(p.thermo==Thermo::ectotherm && p.niche!=Niche::swimmer && p.form!=Form::limbless);
+    p.antennae=v["antennae"].boolean(p.skeleton==Skeleton::exo);
+    p.beak=v["beak"].boolean(p.niche==Niche::flyer && p.skeleton==Skeleton::endo && p.form==Form::legged);
+    p.forwardEyes=v["forwardEyes"].boolean(p.niche==Niche::predator);
+    return p;
+}
+
+// The surface conditions of the reply's `planet` block.
+inline bodyplan::Environment readEnvironment(const plugins::json::Value& planet) {
+    using detail::num;
+    bodyplan::Environment e;
+    e.gravity_mg=num(planet,"gravityMilliG",1000); e.pressure_Pa=num(planet,"pressurePa",101325);
+    e.oxygen_permille=num(planet,"oxygenPermille",210); e.temperature_C=num(planet,"temperatureC",15);
+    e.light_permille=num(planet,"lightPermille",1000); e.red_permille=num(planet,"redPermille",500);
+    e.radiation_permille=num(planet,"radiationPermille",1000); e.magnetic_permille=num(planet,"magneticPermille",1000);
+    e.ocean_permille=num(planet,"oceanPermille",710); e.rain_mm=num(planet,"rainMm",900);
+    e.locked=num(planet,"locked",0) ? 1 : 0;
+    e.carbon_ppm=num(planet,"carbonDioxidePpm",e.carbon_ppm);
+    return e;
+}
+
+// Parse a `world` reply. False with a reason in `error` when it is not a world reply this kit reads.
+inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr) {
+    plugins::json::Value doc;
+    std::string why;
+    auto fail=[&](std::string m) { if (error) *error=std::move(m); return false; };
+    if (!plugins::json::parse(reply,doc,&why) || !doc.isObject()) return fail("world reply: "+why);
+    if (doc.find("error")) return fail("world: "+doc["error"].str());
+    out=Planet{};
+    out.schema=detail::num(doc,"schema",0);
+    if (out.schema<kOldestSchema || out.schema>kSchema)
+        return fail("world reply schema "+std::to_string(out.schema)+", this kit reads "+std::to_string(kOldestSchema)+".."+
+                    std::to_string(kSchema)+": pin \"schema\" in the request");
+    out.name=doc["preset"].str();
+    out.status=doc["status"].str();
+    out.simulated=!doc.find("simulated") || doc["simulated"].boolean(true);
+    out.env=readEnvironment(doc["planet"]);
+    for (const auto& v:doc["bodyPlans"].arr) {
+        Animal a;
+        a.plan=readPlan(v);
+        if (!a.plan.viable) continue;
+        a.behavior=behavior::derive(a.plan,out.env);
+        if (const auto* vec=v.find("vector")) a.vector=plugins::json::dump(*vec);
+        a.description=v["description"].str();
+        out.animals.push_back(std::move(a));
+    }
+    for (const auto& v:doc["plantPlans"].arr) {
+        if (!v["viable"].boolean()) continue;
+        Plant p;
+        p.layer=v["layer"].str(); p.description=v["description"].str();
+        p.heightMm=detail::num(v,"heightMm",0); p.crownMm=detail::num(v,"crownMm",0);
+        p.coverPermille=detail::num(v,"coverPermille",0);
+        p.leafColor=detail::rgb(v["leafColor"],p.leafColor); p.stemColor=detail::rgb(v["stemColor"],p.stemColor);
+        if (const auto* vec=v.find("vector")) p.vector=plugins::json::dump(*vec);
+        out.plants.push_back(std::move(p));
+    }
+    return true;
+}
+
+// ------------------------------------------------------------------------------- living world
+
+// One living::Species per entry of planet.animals (same index). densityPermille 1000 = default game density.
+inline std::vector<living::Species> species(const Planet& p,I densityPermille=1000) {
+    std::vector<living::Species> out;
+    for (const auto& a:p.animals)
+        out.push_back(living::species(a.plan,a.behavior,densityPermille,p.env.gravity_mg,p.env.locked ? 0 : 1000));
+    return out;
+}
+
+inline living::Config config(const Planet& p,living::Config c={}) {
+    c.gravityMg=p.env.gravity_mg;
+    c.productivityPermille=bodyplan::factors(p.env).productivity;
+    return c;
+}
+
+// ------------------------------------------------------------------------------------- bodies
+
+// A baked body: GLB bytes (skinned, UV-mapped, textured, with animation clips) and what a game needs
+// to place and animate it. Morphospace frame: the body faces +Z, y up, metres.
+struct Body {
+    std::string glb;
+    std::vector<std::string> clips;                       // Walk, Idle, Run, Flap, Swim, Sway, Fear, ...
+    std::vector<std::pair<std::string,double>> gaits;     // gait ladder (name, m/s), Walk first
+    float speed=0;    // walking speed, m/s
+    float ground=0;   // y of the feet: subtract to stand the body on the ground
+    int faces=0;
+    double ms=0;      // time to build
+};
+
+namespace detail {
+inline Body body(scene::bake::Result&& r) {
+    Body b;
+    b.glb=std::move(r.glb); b.clips=std::move(r.clips); b.gaits=std::move(r.gaits);
+    b.speed=float(r.speed); b.ground=float(r.ground); b.faces=r.faces; b.ms=r.meshMs+r.exportMs;
+    return b;
+}
+} // namespace detail
+
+// An animal's body with every clip its behaviour picks from (gait ladder, swim and flight
+// manoeuvres, Fear / Threat / Curious). Lofted mesher: tens of milliseconds, safe on the game thread
+// for a handful of species; throws std::runtime_error on a plan the mesher cannot build.
+inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7) {
+    scene::bake::Options o;
+    o.seed=seed;
+    o.gravity=std::max(p.gravity(),.05f);
+    o.loft=true;
+    o.live=true;
+    return detail::body(scene::bake::bake(a.vector,o));
+}
+
+// A plant layer as tubes with a wind Sway clip. Static if `sway` is false.
+inline Body bakePlant(const Plant& plant,std::uint32_t seed=7,bool sway=true) {
+    scene::bake::Options o;
+    o.seed=seed;
+    o.tubes=true;
+    o.walk=false;
+    o.motion=sway;
+    o.skinned=sway;
+    return detail::body(scene::bake::bake(plant.vector,o));
+}
+
+// Behaviour -> clip choice (src/Animate.h) for a body: names and lengths of the loaded model's clips.
+inline animate::Library library(const Body& b,const std::vector<std::string>& clipNames,const std::vector<float>& durations) {
+    std::vector<std::pair<std::string,float>> g;
+    for (const auto& [n,v]:b.gaits) g.push_back({n,float(v)});
+    if (g.empty()) g.push_back({"Walk",b.speed});
+    return animate::Library::from(clipNames,durations,g,std::max(b.speed,.05f));
+}
+
+// Clip state of many animals between frames: each one's gait, crossfade, and the heading and height
+// it had last frame, so turn and climb rates come from its motion. Call tick() once per frame and
+// choose() for each animal drawn with a body. `yaw` is living::Instance::yaw.
+class Animator {
+public:
+    void tick(float dt) {
+        dt_=std::max(dt,0.f);
+        if (++frame_%120==0)   // forget animals not drawn for two seconds
+            for (auto it=tracks_.begin();it!=tracks_.end();) it=frame_-it->second.frame>120 ? tracks_.erase(it) : std::next(it);
+    }
+    animate::Sample choose(const animate::Library& lib,std::uint64_t id,float speed,float yaw,float y,animate::Medium medium,
+                           animate::Mood mood,float cruise) {
+        auto& t=tracks_[id];
+        animate::Input a;
+        a.dt=t.frame+1==frame_ || !t.seen ? dt_ : 0.f;
+        a.speed=speed;
+        if (t.seen && dt_>0) {
+            float dy=yaw-t.yaw;
+            while (dy>3.14159265f) dy-=6.2831853f;
+            while (dy<-3.14159265f) dy+=6.2831853f;
+            const float w=1.f-std::exp(-dt_/.2f);
+            t.turn+=(-dy/dt_-t.turn)*w;
+            t.climb+=((y-t.y)/dt_-t.climb)*w;
+            a.turn=t.turn; a.climb=t.climb;
+        }
+        a.medium=medium; a.mood=mood; a.cruise=std::max(cruise,.05f);
+        t.yaw=yaw; t.y=y; t.frame=frame_; t.seen=true;
+        return animate::update(lib,t.state,a);
+    }
+
+private:
+    struct Track { animate::State state; float yaw=0, y=0, turn=0, climb=0; std::uint64_t frame=0; bool seen=false; };
+    std::unordered_map<std::uint64_t,Track> tracks_;
+    std::uint64_t frame_=0;
+    float dt_=1.f/60;
+};
+
+// Where an animal of this niche moves: swimmers in water, flyers in the air.
+inline animate::Medium medium(const Animal& a,bool airborne) {
+    if (a.plan.niche==bodyplan::Niche::swimmer) return animate::Medium::water;
+    return airborne ? animate::Medium::air : animate::Medium::ground;
+}
+
+} // namespace aiverse::genesis::kit

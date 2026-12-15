@@ -13,8 +13,14 @@ system and the page that describes it is listed in the [documentation map](READM
 
 ## 1. Install
 
-The plugin lives in your game project as a folder and is built by `aiversebuild` with the rest of
-your game. It is tested against one AIVERSE engine commit, pinned in [AGENTS.md](../AGENTS.md).
+**Fastest start: copy the [game template](../templates/planet-game/README.md).** It is a small
+standalone C++ game (one CMake file, one source file) that asks for a planet, bakes its plants and
+animals into animated bodies and lets them live around the player. Every step below is in it.
+
+The plugin lives in your game project as a folder. A C++ game compiles its sources (`src/*.cpp`, as
+`plugin.json` lists) into the executable, as the template's CMakeLists.txt does; a data-driven
+project built by `aiversebuild` lists it in `game.json`. It is tested against one AIVERSE engine
+commit, pinned in [AGENTS.md](../AGENTS.md): check the engine out at that commit.
 
 ```sh
 git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
@@ -87,14 +93,19 @@ smoothly; there is no lookup by preset name. The full key list is in [world.md](
 
 ## 4. From plans to meshes
 
-Three ways, from quickest to richest:
+Four ways, from quickest to richest:
 
 1. **Primitives** sized and coloured from the plan, as the [example game](../examples/game/README.md)
    and the [demo scene](scene.md) do. Good for prototyping and for distant LODs.
-2. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
+2. **Game kit** ([`src/Kit.h`](../src/Kit.h), used by the [template](../templates/planet-game/README.md)):
+   `kit::read` turns a `world` reply into C++ plans, `kit::bakeAnimal` / `kit::bakePlant` build a
+   skinned GLB with every clip the behaviour uses in 10-100 ms (lofted mesher), `kit::species` and
+   `kit::config` start a `living::World`, `kit::Animator` picks the clip for each animal. Fast enough to
+   run at load time on the game thread.
+3. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
    plan vector to skinned, UV-mapped, textured GLB with gait clips. Runtime-ready but still
    experimental: see [morph-runtime.md](morph-runtime.md) for what passes quality checks.
-3. **Offline bake** in Python (`examples/world.py`, `examples/bake.py`): photoreal GLB and PNG from
+4. **Offline bake** in Python (`examples/world.py`, `examples/bake.py`): photoreal GLB and PNG from
    the 30 CC0 source models ([model.md](model.md)). Run at build time, ship the assets.
 
 ## 5. Numeric modes and determinism
@@ -145,6 +156,8 @@ To try any method from a shell, `specimens0` calls it and prints the reply:
 | `Expected a JSON object up to 1024 bytes` | planet keys too long, or not a JSON object |
 | `Expected integer parameter` | every planet value is an integer in the unit of its name |
 | a niche with `viable: false` | nothing can live in that niche on this planet; that is a result, not an error |
+| a catalogue planet with no animals | many real planets are `barren` or `plants-only` at their measured age; try `"atAgeGyr"` or `"atmosphere":"retained"` next to `"planet"` |
+| `kit::read`: `world reply schema N` | pin `"schema":30` (or 29) in the `world` request the kit reads |
 
 ## Limits
 

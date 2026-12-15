@@ -56,8 +56,8 @@ void experiment() {
 }
 ```
 
-[Entwicklerhandbuch](docs/guide.md) · [API](docs/api.md) · [Beispielspiel](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[Entwicklerhandbuch](docs/guide.md) · [API](docs/api.md) · [Spielvorlage](templates/planet-game/README.md) · [Beispielspiel](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## Grenzen und Lizenzen
 
-Unter macOS mit Metal getestet. Nur statische Posen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die 30 Ausgangsmodelle stehen unter CC0. Der SDK-Code steht unter der Lizenz Apache-2.0 ([LICENSE](LICENSE)). Der Forschungszweig Virtual Earth wurde aus dem SDK ausgelagert und eingefroren.
+Unter Linux, macOS und Windows getestet. Körper kommen mit Clips zum Gehen, Laufen, Schwimmen und Fliegen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die 30 Ausgangsmodelle stehen unter CC0. Der SDK-Code steht unter der Lizenz Apache-2.0 ([LICENSE](LICENSE)). Der Forschungszweig Virtual Earth wurde aus dem SDK ausgelagert und eingefroren.
