@@ -543,7 +543,7 @@ Q1 surface: parts may overlap):
   like shingles, stacked a little apart along the plane normal so they never z-fight;
 - **flat parts** get 16 vertices around (smooth leading edge), round parts 14.
 
-`examples/scene/Bake.h` `Options::loft` uses it (one rung, no resolution ladder); `genesis_bake
+`src/Bake.h` `Options::loft` uses it (one rung, no resolution ladder); `genesis_bake
 --loft` adds the motion clips with manoeuvres, so an Earth bird GLB carries Walk, Idle, Flap, Soar,
 Hover, Dive, BankLeft, BankRight (~10k faces, ~30 ms). The scenes bake flyers this way
 (`Breed::loft`, cache key + "loft").

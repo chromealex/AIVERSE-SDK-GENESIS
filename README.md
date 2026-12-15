@@ -56,8 +56,8 @@ void experiment() {
 }
 ```
 
-[Developer guide](docs/guide.md) · [API](docs/api.md) · [Example game](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[Developer guide](docs/guide.md) · [API](docs/api.md) · [Game template](templates/planet-game/README.md) · [Example game](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## Limits and licensing
 
-Tested on macOS with Metal. Static poses only. Photorealism depends on the source and lighting. The 30 source assets are CC0. The SDK code is licensed under Apache-2.0 ([LICENSE](LICENSE)). The Virtual Earth research track was split out of the SDK and frozen.
+Tested on Linux, macOS and Windows. Bodies come with walk, run, swim and flight clips. Photorealism depends on the source and lighting. The 30 source assets are CC0. The SDK code is licensed under Apache-2.0 ([LICENSE](LICENSE)). The Virtual Earth research track was split out of the SDK and frozen.

@@ -11,12 +11,24 @@
 
 namespace aiverse::genesis::scene {
 
+// The sea level of a planet with frozen or no seas: far below any ground.
+inline constexpr float kNoSea=-100000.f;
 inline living::Ground wildGround(const Spec& s) {
     const auto t=terrainSettings(s);
     living::Ground g;
     g.height=[t](float x,float z) { return float(tw::heightAtCm(t,std::lround(x*100.f),std::lround(z*100.f)))*.01f; };
     g.sea=float(seaLevelCm(s,t))*.01f;
+    // A frozen sea is ground to walk on, flat at the old sea level; a planet with no liquid has no sea.
+    if (s.look.sea==surface::Sea::ice) {
+        const float ice=g.sea;
+        g.height=[t,ice](float x,float z) { return std::max(float(tw::heightAtCm(t,std::lround(x*100.f),std::lround(z*100.f)))*.01f,ice); };
+    }
+    if (s.look.sea!=surface::Sea::water) g.sea=kNoSea;
     return g;
+}
+// The level of a frozen sea's ice (NaN when the sea is liquid or absent).
+inline float iceLevel(const Spec& s) {
+    return s.look.sea==surface::Sea::ice ? float(seaLevelCm(s,terrainSettings(s)))*.01f : std::nanf("");
 }
 
 // World settings from the planet: gravity (mounts) and plant productivity (ecology, Ecology.h).

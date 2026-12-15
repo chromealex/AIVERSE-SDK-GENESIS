@@ -56,8 +56,8 @@ void experiment() {
 }
 ```
 
-[Руководство разработчика](docs/guide.md) · [API](docs/api.md) · [Пример игры](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
+[Руководство разработчика](docs/guide.md) · [API](docs/api.md) · [Шаблон игры](templates/planet-game/README.md) · [Пример игры](examples/game/README.md) · [GLB + PNG](docs/model.md) · [plugin.json](plugin.json)
 
 ## Ограничения и лицензирование
 
-Проверено на macOS с Metal. Только статичные позы. Фотореализм зависит от исходника и освещения. Все 30 исходных моделей доступны по CC0. Код SDK распространяется по лицензии Apache-2.0 ([LICENSE](LICENSE)). Научный трек Virtual Earth выделен из SDK и заморожен.
+Проверено на Linux, macOS и Windows. У тел есть клипы ходьбы, бега, плавания и полёта. Фотореализм зависит от исходника и освещения. Все 30 исходных моделей доступны по CC0. Код SDK распространяется по лицензии Apache-2.0 ([LICENSE](LICENSE)). Научный трек Virtual Earth выделен из SDK и заморожен.

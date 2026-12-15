@@ -20,7 +20,8 @@ plant, animal and biome models.
 Any other method takes a real planet too: `{"planet":"toi-700d"}` or
 `{"exoplanet":{<exoplanet request>}}` in a `world`, `bodyplan`, `plantplan`,
 `biomes`, `history`, `voice`, `sapience` (and the rest) request stands for the
-planet's derived conditions; keys given explicitly win. `world` simulates the
+planet's derived conditions; keys given explicitly win. Exoplanet keys written next to the id go
+with it: `{"planet":"trappist-1e","atmosphere":"retained"}`, `{"planet":"kepler-442b","atAgeGyr":9}`. `world` simulates the
 planet when it lies inside the world simulation's conditions (0.6–2 AU,
 12–30 % O2, 0.65–1.5 atm, −10..40 °C: Earth) and otherwise builds the same
 reply from the planet's own plans (`"simulated": false`, the community scaled
@@ -59,6 +60,8 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
+| `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
+| `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
 A request needs a star temperature (or luminosity and radius), an orbit
 (semi-major axis or period) and a mass, minimum mass or radius.
@@ -103,6 +106,23 @@ A request needs a star temperature (or luminosity and radius), an orbit
   that moves the planet to another climate or stage of life, both up and down,
   and whether keeping an Earth-like air would. `baseline` is the planet from
   physics alone (measured surface values set aside).
+* `uncertainty` (with `"uncertainty": true` or a number of samples): how sure
+  the answer is given how well the planet is measured. Every value with a
+  one-sigma error (the catalogue's, or `errors`) is sampled, the whole model
+  runs once per sample, and every `derived` number gains `low` and `high`
+  (16th and 84th percentiles). The block itself lists the sampled `inputs`
+  (with `minus`, `plus`, `how`: published, propagated from the star's radius
+  and temperature for a luminosity without error, or the isotropic
+  `inclination` when only m sin i is measured), the measured values held
+  `fixed`, `climatePermille` and `stagePermille` (share of samples per
+  verdict), `liquidWaterPermille`, and `quantities` with `median`, `low`,
+  `high`, `low95`, `high95` for every number. Sampling is a Latin hypercube
+  over split normals (asymmetric errors as published), inputs independent
+  (archives give no covariances), values clipped to the request ranges (age
+  to 13.8 Gyr), a fixed seed: the same bytes on every platform and thread
+  count. The spread is the measurement error only, not the model's own error
+  (`src/ExoplanetUncertainty.h`; table for the catalogue in
+  [validation.md](validation.md#spread-from-the-catalogue-errors)).
 * `notes`: the reasoning in sentences.
 * `request`: the planet as `world` keys; pass it to `bodyplan`, `plantplan`,
   `biomes`, `history`, `voice`, `sapience` and the rest.
@@ -168,10 +188,14 @@ starts the scene on a real planet; `P` steps through the catalogue. The scene
 prints the planet's verdict and habitats, and draws its terrain, sea, light
 and air, its plants (only water plants until it has ozone, unless the star
 is weak in UV-B) and, where it has animals, its evolved animals. A planet
-without animals has no herd. A planet with no surface (K2-18 b) still gets
-a notional ground: the scene cannot draw an envelope. Under 92 bar (Venus)
-the sky is black, because the scene's sky does not model how much light gets
-through so thick an air.
+without animals has no herd. The living world (`genesis_wild`) runs on every
+catalogue planet too (`GENESIS_SCENE_PLANET=mars`, or
+`GENESIS_SCENE_EXOPLANET=<exoplanet request or file>`): its ground, seas,
+life, the player's suit, fire and sky follow the planet ([surface.md](surface.md)):
+Mars is rust over polar ice under a dusty sky, Venus dark basalt under an
+orange overcast glow (no longer a black sky), Proxima b and TOI-700 d grow
+plants but have no animals. A planet with no surface (K2-18 b) still gets
+a notional ground: the scene cannot draw an envelope.
 
 ![The 15 catalogue planets in the live scene](images/exoplanet-scene.jpg)
 
@@ -209,7 +233,13 @@ levers include more water and a kept air, every catalogue planet goes through
 | `k2-18b` | K2-18 b | Benneke et al. 2019; Cloutier et al. 2019 |
 
 Exoplanet values are NASA Exoplanet Archive parameter sets
-(https://exoplanetarchive.ipac.caltech.edu). Any other planet: copy its
+(https://exoplanetarchive.ipac.caltech.edu), each with the one-sigma errors
+of the same set (log L errors turned into L; TRAPPIST-1 e's semi-major axis
+error, listed as 0.00250 AU, is taken as the 0.00025 AU it must be). Kepler-186 f's
+orbit and radius errors are Quintana et al. 2014's; Proxima's age error
+(0.5 Gyr) Thévenin et al. 2002's; Teegarden's Star errors Dreizler et al. 2024's
+around the 2904 K of Schweitzer et al. 2019. Lower limits (LHS 1140 age, TOI-700
+age) are not sampled; Solar System values carry no error. Any other planet: copy its
 archive values into a request.
 
 ## Limits

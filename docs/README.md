@@ -18,6 +18,7 @@ Labels:
 | [api.md](api.md) | versions, stability, schema pins, migrations; the contract checked by CTest |
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each release and what is coming (Unreleased) |
 | [STATUS.md](../STATUS.md) *RU* | what works today, open problems, the CTest list |
+| [Game template](../templates/planet-game/README.md) | start your own game: a planet's plants and animals as animated bodies, living around the player (`src/Kit.h`) |
 | [Field Guide](../examples/game/README.md), [Terraformer](../examples/terraformer/README.md) | two small example games on the public API |
 
 ## From a planet to its life (plugin methods)
@@ -28,7 +29,8 @@ Labels:
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
 | Plant plans from physics | `plantplan` | stable | [plantplan.md](plantplan.md) *RU* |
 | Biomes, food webs, seasons, migrations | `biomes` | stable | [biomes.md](biomes.md) *RU*, [tutorial 4](tutorials/04-climate-and-biomes.md) |
-| Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md) |
+| Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [surface.md](surface.md) |
+| Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |
 | Planet history, catastrophes, tree of life | `history` | experimental | [history.md](history.md) *RU*, [tutorial 5](tutorials/05-deep-time.md) |
@@ -45,6 +47,7 @@ Labels:
 
 | System | Entry | Page |
 |---|---|---|
+| Game kit: `world` reply to C++ plans, bodies with clips in milliseconds, living species | `src/Kit.h` | [template](../templates/planet-game/README.md) |
 | Body vector to a skinned, textured GLB (SDF mesher, rig, UV, materials) | `src/Morph*.h`, CLI `morph export` | [morph-runtime.md](morph-runtime.md) |
 | Export species and worlds to Blender, Unity, Unreal (GLB, USD, USDZ) | `genesis_export` | [export.md](export.md) *RU* |
 | Gait ladder, transitions, jumps, swimming and flight manoeuvres, emotion poses | `src/Gait.h`, `src/Animate.h`, `src/MorphMotion.h` | [gait.md](gait.md) |

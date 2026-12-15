@@ -11,6 +11,7 @@
 #include "PlantPlan.h"
 #include "Biome.h"
 #include "History.h"
+#include "Atlas.h"
 #include "Voice.h"
 #include "Symbiosis.h"
 #include "Depths.h"
@@ -654,6 +655,48 @@ std::string historyReply(const std::string& args) {
     return "{\"schema\":1,\"experiment\":\"history\",\"preset\":\""+preset+"\","+history::json(h,atlas,p,x.full).substr(1);
 }
 
+// The atlas of a planet's life (Atlas.h): exoplanet verdict + biomes + history joined into one
+// tree of species with their plans, vectors and reasons.
+std::string atlasReply(const std::string& args) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    atlas::Settings s;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (key=="extinct") s.extinct=int(integerKey(v,"extinct",0,256));
+        else if (key=="plans") {
+            if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
+            s.plans=v.s=="1";
+        } else rest.set(key,v);
+    }
+    HistoryArgs x;
+    const auto planetArgs=historyArgs(plugins::json::dump(rest),x,false);
+    s.history=x.settings;
+    atlas::Input in;
+    // A real planet: its exoplanet reply (verdict, why, sources) and its derived conditions.
+    Value planetObj=plugins::json::parseOr(planetArgs);
+    const auto* id=planetObj.find("planet");
+    const auto* ex=planetObj.find("exoplanet");
+    if (id || ex) {
+        auto inner=Value::object();
+        if (id) inner.set("planet",*id); else inner=*ex;
+        in.exoplanet=plugins::json::parseOr(exoplanet::reply::reply(plugins::json::dump(inner)));
+        in.name=in.exoplanet["name"].type==Value::Type::String ? in.exoplanet["name"].s : std::string("planet");
+    }
+    const auto expanded=exoplanet::reply::expand(planetArgs);
+    const auto r=read(expanded.args,true,true,true);
+    in.env=environment(r);
+    if (!id && !ex) in.name=r.preset.empty() ? std::string("planet") : r.preset;
+    if (r.planet.valid() && r.climate.valid()) {
+        std::string preset;
+        in.planet=biomePlanet(expanded.args,preset);
+        in.biomes=true;
+    }
+    return plugins::json::dump(atlas::build(in,s));
+}
+
 // Gas and sea of a request, for the voice model.
 voice::Atmosphere atmosphere(const Request& r) {
     voice::Atmosphere a;
@@ -1142,7 +1185,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
             const auto pinned=api::admit(*contract,request);
             // A real planet by name (`"planet": "trappist-1e"`) or by its catalogue values
             // (`"exoplanet": {...}`) stands for its derived conditions (ExoplanetReply.h).
-            const bool planetKeys=method!="exoplanet" && method!="morphospace" && method!="gait" && method!="ecosystem";
+            const bool planetKeys=method!="exoplanet" && method!="atlas" && method!="morphospace" && method!="gait" && method!="ecosystem";
             const auto expanded=planetKeys ? exoplanet::reply::expand(pinned.args) : exoplanet::reply::Expanded{pinned.args};
             const std::string& args=expanded.args;
             // Replies for a schema pinned below `oldest` are migrated down (src/Api.h steps).
@@ -1165,6 +1208,7 @@ class GenesisPlugin final : public plugins::NativePlugin {
             if (method=="exoplanet") return ok(exoplanet::reply::reply(args));
             if (method=="biomes") return ok(biomesReply(args));
             if (method=="history") return ok(historyReply(args));
+            if (method=="atlas") return ok(atlasReply(args));
             if (method=="symbiosis") return ok(symbiosisReply(args));
             if (method=="depths") return ok(depthsReply(args));
             if (method=="microfauna") return ok(microfaunaReply(args));
@@ -1182,6 +1226,8 @@ class GenesisPlugin final : public plugins::NativePlugin {
                         out.set("simulated",Value::boolean_(true)).set("exoplanet",expanded.summary);
                         return ok(plugins::json::dump(out));
                     } catch (const std::invalid_argument& e) {
+                        // A typo in the request is the caller's error, not a planet outside the simulation.
+                        if (std::string(e.what()).rfind("Unknown or invalid parameter",0)==0) throw;
                         return ok(plugins::json::dump(planetWorld(expanded.derived,brief.brief,expanded.id,expanded.summary,e.what())));
                     }
                 }

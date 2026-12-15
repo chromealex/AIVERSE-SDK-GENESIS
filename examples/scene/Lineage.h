@@ -1,6 +1,6 @@
 // Which creatures the demo scene bakes, and how individuals vary a baked body without remeshing.
 //
-// Meshing a plan takes seconds to a minute (examples/scene/Bake.h), far too slow for one mesh per
+// Meshing a plan takes seconds to a minute (src/Bake.h), far too slow for one mesh per
 // individual. The scene bakes one GLB per breed instead:
 //   grazer    one per ecosystem founder line (the line's founder genome -> ecosystem::vector),
 //   predator, flyer, crawler, swimmer   one per planet plan (bodyplan::vector, genes 128).

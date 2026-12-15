@@ -57,7 +57,12 @@ inline std::optional<GaitBinding> bindGait(const Plan& plan, const Skin& skin) {
         for (int q = plan.parts[limb.part].parent; q >= 0; q = plan.parts[q].parent)
             nested |= std::find(b.legParts.begin(), b.legParts.end(), q) != b.legParts.end();
         if (nested) continue;
-        std::vector<int> all = limb.bones;
+        std::vector<int> all;
+        // Two joints at one point (a foot digit rooted on a tiny last leg segment, red-star flyers)
+        // would give the gait solver a zero-length segment: keep the first, the other stays at rest.
+        for (int j : limb.bones)
+            if (all.empty() || norm(sub(skin.bones[j].pivot, skin.bones[all.back()].pivot)) > 2e-6) all.push_back(j);
+        if (all.size() < 3) continue;
         // A hip segment out of the leg's bend plane (the plan sends it along the
         // body normal, off the detail rays) is a rigid coxa: the IK chain starts
         // at the next joint, so its bend plane is the leg's own.

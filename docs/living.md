@@ -92,6 +92,10 @@ hot-стаде появляются в своём слоте.
 
 ## Окно genesis_wild
 
+Любая планета каталога: `genesis_wild '{"planet":"mars"}'`, `GENESIS_SCENE_PLANET=venus` или
+`GENESIS_SCENE_EXOPLANET=<запрос exoplanet или файл>`; грунт, моря, жизнь, скафандр игрока, огонь и
+небо берутся из планеты ([surface.md](surface.md)).
+
 ![обзор с высоты 110 м и игрок у стада, плотность ×3](images/wild.jpg)
 
 ![процедурные деревья, кусты и трава из планов растений Земли](images/wild-flora.jpg)

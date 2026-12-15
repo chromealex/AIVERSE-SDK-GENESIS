@@ -5,7 +5,7 @@
 //   genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--usdz] [--creatures-only] [--plants-only]
 //
 // `asset` meshes one morphospace/1 vector (animal or plant) and writes out.glb plus out.glb.json
-// (gait speed, clips, bones, faces). Animals get the SDF mesher (examples/scene/Bake.h, with its
+// (gait speed, clips, bones, faces). Animals get the SDF mesher (src/Bake.h, with its
 // resolution ladder) and their Walk / Swim / Flap / ... clips; plants and --tubes get per-part
 // tubes (src/MorphTubes.h) and, with --static or for plants, a static mesh. --usdz also writes
 // out.usdz (one package), --usda out.usda with its textures in textures/ (src/MorphUsd.h).

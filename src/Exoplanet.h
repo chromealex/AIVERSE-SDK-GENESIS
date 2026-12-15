@@ -52,12 +52,16 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace aiverse::genesis::exoplanet {
 inline constexpr double unknown=std::numeric_limits<double>::quiet_NaN();
 inline bool known(double x) { return !std::isnan(x); }
+
+// A catalogue value's one-sigma error, minus and plus (asymmetric as published).
+struct Spread { double minus=0, plus=0; };
 
 // Catalogue values. NaN: not measured. Units are those of the NASA Exoplanet
 // Archive (st_teff, st_lum as a ratio, pl_orbsmax, pl_bmasse, pl_rade...).
@@ -119,6 +123,10 @@ struct Input {
     double meltShield=400;
     double keptShare=unknown;           // calibration only
     double cloudCover=unknown;          // calibration only: overcast share of a wet planet (Earth ~0.49): impose the kept share of the air
+    // Published one-sigma errors by request key (starTemperatureK, massEarth...):
+    // the `uncertainty` option samples them (ExoplanetUncertainty.h). The model
+    // itself reads only the values above.
+    std::map<std::string,Spread> errors;
 };
 
 enum class Source { observed, derived, assumed };
