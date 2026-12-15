@@ -16,6 +16,10 @@ struct MeshOptions {
     int maxDepth = 20;
     int smoothing = 4;
     int rounds = 8;  // refinement rounds at most (a closed body needs no further round)
+    // Smallest feature the cells follow, as a fraction of the body's largest extent
+    // (0 = none): finer fillets and thin sections are contoured at this size.
+    // Defect boxes still refine below it (the tree depth follows the real parts).
+    double minFeature = std::getenv("MORPH_MIN_FEATURE") ? std::atof(std::getenv("MORPH_MIN_FEATURE")) : 0;
 };
 
 struct Mesh {
@@ -243,7 +247,7 @@ private:
         double diag = c.size*unit*.5*std::sqrt(3.);
         bool big = diag >= body.margin;
         if (big ? !p.touches : std::fabs(p.d) > 1.5*diag) return 0;
-        if (c.size > 1 && (forcedAt(c) || c.size*unit > opt.resolution*p.feature || (big && p.owner < 0))) return 2;
+        if (c.size > 1 && (forcedAt(c) || c.size*unit > opt.resolution*std::max(p.feature, featureFloor) || (big && p.owner < 0))) return 2;
         return 1;
     }
     void corners8(const Node& c, std::vector<std::uint64_t>& keys) const {
@@ -281,6 +285,7 @@ private:
         return d;
     }
 
+    double featureFloor = 0;
     void setup() {
         double extent = 0;
         for (int k = 0; k < 3; ++k) extent = std::max(extent, body.hi[k] - body.lo[k]);
@@ -291,6 +296,7 @@ private:
                 double minor = std::min(r[0], r[1]), major = std::max(r[0], r[1]);
                 fmin = std::min(fmin, minor*minor/major);
             }
+        featureFloor = opt.minFeature*extent/1.1;
         double h = opt.resolution*fmin*.5;
         int depth = std::min(opt.maxDepth, (int)std::ceil(std::log2(extent/h)));
         span = 1 << depth;

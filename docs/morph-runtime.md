@@ -443,12 +443,41 @@ edge). Bake meshes need no repair and export byte-identically.
 
 All five GLBs pass the glTF Validator with 0 errors and 0 warnings.
 
-Flytrap stays slow for another reason: its 0.65 mm trap teeth need 1.3 M
-contouring cells at the game resolution (49 s even with no sheets at all), and
-one lobe (p47) cannot be cut at its hinge on any mesh ("loop is not monotone in
-normal angle"), which costs one full re-contour. Seconds for it need coarser
-teeth in the game profile (a minimum feature size per profile), not a faster
-mesher.
+Flytrap was slow for another reason: its 0.65 mm trap teeth and the fillets at
+their roots needed 1.3 M contouring cells at the game resolution (49 s even with
+no sheets at all), and its lobe cuts leak at the hinges.
+
+### Minimum feature size (15 Dec, game profile)
+
+Two floors, both fractions of the body's largest extent and both off in the bake
+profile (its output is byte-identical):
+- `PartMeshOptions::minRadius` (.0025, `MORPH_MIN_RADIUS`): `coarsenPlan` scales
+  round sections (major < 2 minor) thinner than it up to it before the body is
+  built. Teeth, claws and toe tips get thicker; flat blades and leaves keep their
+  thickness. The plan given to the export (rig, labels) is unchanged.
+- `MeshOptions::minFeature` (.01, `MORPH_MIN_FEATURE`): cells stop following
+  features (fillets, thin sections) finer than it. The tree depth still follows
+  the real parts, so defect boxes refine below it.
+- `sheetRetries` 0: on flytrap a retry ends in the same all-contoured body.
+- Export drops the few faces a coarse cell pinches to zero area (at most 0.1 %).
+
+Cells floored alone leave sub-cell teeth that DC breaks (defects, more cut
+leaks); thickening alone did not help (the fillets set the cells). Label issues
+on coarse meshes vary with the floors in no order (bird 0-7, biped 0-10 between
+.002 and .004); .0025 was the lowest total.
+
+| Case (game, `morph export ... -`, 4 cores, 42) | before | floors |
+|---|---|---|
+| flytrap | 50 s, 38 274 faces, 14 issues | 11 s, 26 840, 8 issues |
+| armadillo | 15 s, 26 356, 14 issues | 9 s, 26 468, 13 issues |
+| pitcher | 9 s, 29 794 | 8 s, 26 016 |
+| bird | 10 s, 28 618, 0 issues | 4 s, 29 324, 6 issues |
+| arthropod | 12 s, 28 004 | 6 s, 28 562 |
+| biped | 4 s, 27 638 | 2 s, 19 156 |
+| fish | 4 s, 30 150 | 2 s, 21 882 |
+| quadruped, hexapod, serpent, medusa, glider, starfish, cephalopod | 1-3 s | 0-3 s |
+
+All 14 GLBs pass the glTF Validator with 0 errors.
 
 ## Plan change (owner decision, 14 Dec)
 
