@@ -16,6 +16,10 @@
 //             H2O self broadening as an effective pressure p + 4 e; MT_CKD 3.2
 //             water self and foreign continuum; HITRAN CO2-CO2 collision-induced
 //             absorption (Karman et al. 2019); CO2 self broadening p + 0.3 p_CO2;
+//             N2-N2, N2-H2, H2-H2, CO2-H2 and CO2-CH4 collision-induced
+//             absorption from HITRAN (ExoplanetPairs.h) in sub-bands at most
+//             50 cm-1 wide with their own Planck source, the lines' g-points
+//             the same in each (random overlap); the background gas is N2;
 //             CH4 (scaled to its AR6 forcing) as a grey
 //             equivalent extinction in its 7.7 and 3.3 um bands
 //   transfer  two-stream, no scattering, diffusivity 1.66
@@ -32,6 +36,7 @@
 // Doubles with dmath exp/log/pow only, so every platform gives the same bits.
 #include "DetMath.h"
 #include "ExoplanetOpacity.h"
+#include "ExoplanetPairs.h"
 #include "ExoplanetShortwave.h"
 #include <algorithm>
 #include <array>
@@ -71,6 +76,19 @@ inline double inT(const double (&t)[opacity::nt][opacity::bands],const Cell& c,i
     return (1-c.fy)*t[c.j][b]+c.fy*t[c.j+1][b];
 }
 
+// Linear interpolation of the pair tables in temperature (clamped to 40-700 K).
+struct PairCell { int j=0; double f=0; };
+inline PairCell pairCell(double T) {
+    PairCell c;
+    const double y=std::clamp(T,pairs::temps[0],pairs::temps[pairs::nt-1]);
+    while (c.j<pairs::nt-2 && y>pairs::temps[c.j+1]) ++c.j;
+    c.f=(y-pairs::temps[c.j])/(pairs::temps[c.j+1]-pairs::temps[c.j]);
+    return c;
+}
+inline double pairK(int pair,const PairCell& c,int s) {
+    return (1-c.f)*pairs::k[pair][c.j][s]+c.f*pairs::k[pair][c.j+1][s];
+}
+
 inline double es(double T) {        // saturation vapour pressure over liquid, Pa
     return 611*dmath::exp(latent/rv*(1/273.16-1/std::min(T,647.0)));
 }
@@ -88,12 +106,25 @@ inline double planckBand(double T,int b) {
     }
     return 3.14159265358979323846*s*dk*100;
 }
+// The same over a pair sub-band (8 points).
+inline double planckSub(double T,int sub) {
+    const double a=pairs::lo[sub], dk=(pairs::hi[sub]-a)/8;
+    double s=0;
+    for (int i=0;i<8;++i) {
+        const double k=(a+(i+0.5)*dk)*100, x=h*c*k/(kB*T);
+        if (x>700) continue;
+        s+=2*h*c*c*k*k*k/(dmath::exp(x)-1);
+    }
+    return 3.14159265358979323846*s*dk*100;
+}
 }
 
 // The air of one column. Pressures in Pa; wet = 0..1 scales the humidity
 // (1 = an ocean planet, 0 = dry).
 struct Air {
     double surfaceK=288, backgroundPa=101325, co2Pa=28, ch4Pa=0, g=9.81, wet=1;
+    double h2Pa=0;        // hydrogen; backgroundPa is the rest of the air, taken as N2
+    bool pairs=true;      // collision-induced absorption of N2/H2/CO2-H2/CO2-CH4 (off: the PyRADS reference)
 };
 
 struct Result {
@@ -104,7 +135,8 @@ struct Result {
 // The column's temperature and vapour profile: levels from the surface up,
 // and per layer its mean pressure and temperature, vapour pressure and the
 // masses of vapour, CO2 and CH4 above a square metre (kg/m2).
-struct Layer { double pm=0, tm=0, ev=0, dm=0, uv=0, uc=0, um=0, xc=0; };
+// xc, xm, xh, xn: CO2, CH4, H2 and N2 shares of the layer's air with its vapour.
+struct Layer { double pm=0, tm=0, ev=0, dm=0, uv=0, uc=0, um=0, xc=0, xm=0, xh=0, xn=0; };
 struct Profile {
     std::array<double,detail::layers+1> lev{}, T{};
     std::array<Layer,detail::layers> layer{};
@@ -115,9 +147,9 @@ inline Profile profile(const Air& a,double skinK) {
     Profile out;
     auto& lev=out.lev;
     auto& T=out.T;
-    const double ts=a.surfaceK, dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa,1e-3);
-    const double xc=a.co2Pa/dry, xm=a.ch4Pa/dry;
-    const double md=28.96*(1-xc-xm)+44.01*xc+16.04*xm;
+    const double ts=a.surfaceK, dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa+a.h2Pa,1e-3);
+    const double xc=a.co2Pa/dry, xm=a.ch4Pa/dry, xh=a.h2Pa/dry;
+    const double md=28.96*(1-xc-xm-xh)+44.01*xc+16.04*xm+2.016*xh;
     out.md=md;
     const double cp=1000*(29.1*(1-xc)+37.1*xc)/md, rd=rgas*1000/md;
     const double rh0=0.77*a.wet;
@@ -148,7 +180,7 @@ inline Profile profile(const Air& a,double skinK) {
         }
         const double xv=L.ev/L.pm, mv=xv*18.015/(xv*18.015+(1-xv)*md);
         L.uv=L.dm*mv; L.uc=L.dm*(1-mv)*xc*44.01/md; L.um=L.dm*(1-mv)*xm*16.04/md;
-        L.xc=(1-xv)*xc;
+        L.xc=(1-xv)*xc; L.xm=(1-xv)*xm; L.xh=(1-xv)*xh; L.xn=(1-xv)*(1-xc-xm-xh);
     }
     return out;
 }
@@ -157,37 +189,84 @@ inline Result olr(const Air& a,double skinK) {
     using namespace detail;
     const Profile pr=profile(a,skinK);
     const double ts=a.surfaceK;
+    // Collision-induced absorption of the pairs per layer and sub-band. A band
+    // whose pairs stay optically thin over the whole column takes their mean
+    // as a grey term; otherwise each sub-band carries its own Planck source
+    // and every line g-point meets every sub-band (random overlap).
+    constexpr int subs=pairs::subs;
+    std::array<std::array<double,subs>,layers> cia{};
+    std::array<double,bands> column{};
+    for (int i=0;i<layers && a.pairs;++i) {
+        const Layer& L=pr.layer[i];
+        const double n=L.pm/(kB*L.tm)*1e-6, dz=L.dm*rgas*1000/pr.md*L.tm/L.pm*100;
+        const double nn=n*L.xn, nh=n*L.xh, nc=n*L.xc, nm=n*L.xm;
+        const double w[pairs::count]={nn*nn*dz,nn*nh*dz,nh*nh*dz,nc*nh*dz,nc*nm*dz};
+        const PairCell c=pairCell(L.tm);
+        for (int b=0;b<bands;++b)
+            for (int s=pairs::first[b];s<pairs::first[b+1];++s) {
+                double t=0;
+                for (int q=0;q<pairs::count;++q) if (w[q]>0) t+=w[q]*pairK(q,c,s);
+                cia[i][s]=t;
+                column[b]+=t*(pairs::hi[s]-pairs::lo[s])/(hi[b]-lo[b]);
+            }
+    }
+    std::array<bool,bands> split{};
+    for (int b=0;b<bands;++b) split[b]=column[b]>1e-3 && pairs::first[b+1]-pairs::first[b]>1;
+    // up[b][g] for unsplit bands, subUp[s][g] for the sub-bands of split ones.
     std::array<std::array<double,gpts>,bands> up{};
-    for (int b=0;b<bands;++b) up[b].fill(planckBand(ts,b));
+    std::array<std::array<double,gpts>,subs> subUp{};
+    for (int b=0;b<bands;++b) {
+        up[b].fill(planckBand(ts,b));
+        if (split[b]) for (int s=pairs::first[b];s<pairs::first[b+1];++s) subUp[s].fill(planckSub(ts,s));
+    }
     for (int i=0;i<layers;++i) {
         const Layer& L=pr.layer[i];
         const double pco2=L.pm*L.xc;
         const Cell wet=cell(L.pm+selfBroadening*L.ev,L.tm), dry=cell(L.pm,L.tm), carbon=cell(L.pm+co2SelfBroadening*pco2,L.tm);
         const double fc=296/L.tm/1.013e5;
         // CO2 pairs per cm2 of column: n^2 dz with n in cm^-3 and dz in cm.
-        const double nco2=pco2/(kB*L.tm)*1e-6, dz=L.dm*rgas*1000/pr.md*L.tm/L.pm*100, pairs=nco2*nco2*dz;
+        const double nco2=pco2/(kB*L.tm)*1e-6, dz=L.dm*rgas*1000/pr.md*L.tm/L.pm*100, co2pairs=nco2*nco2*dz;
         const double fm=L.um>0 ? L.um*dmath::pow(L.pm/1e5,nCh4) : 0;
         for (int b=0;b<bands;++b) {
-            double grey=pairs>0 ? inT(opacity::co2cia,dry,b)*pairs : 0;
+            double grey=co2pairs>0 ? inT(opacity::co2cia,dry,b)*co2pairs : 0;
             if (L.uv>0) grey+=L.uv*fc*(inT(opacity::self,dry,b)*L.ev+inT(opacity::foreign,dry,b)*(L.pm-L.ev));
             if (fm>0 && kCh4[b]>0) {
                 double t=0;
                 for (double s : sub) t+=0.25*dmath::exp(-1.66*s*kCh4[b]*fm);
                 grey-=dmath::log(t)/1.66;
             }
-            const double source=planckBand(L.tm,b);
+            if (!split[b] && a.pairs)
+                for (int s=pairs::first[b];s<pairs::first[b+1];++s) grey+=cia[i][s]*(pairs::hi[s]-pairs::lo[s])/(hi[b]-lo[b]);
+            double lines[gpts];
             for (int g=0;g<gpts;++g) {
-                double tau=grey;
+                double tau=0;
                 if (L.uv>0) tau+=look(opacity::h2o,wet,b,g)*L.uv;
                 if (L.uc>0) tau+=look(opacity::co2,carbon,b,g)*L.uc;
-                const double t=dmath::exp(-1.66*tau);
-                up[b][g]=up[b][g]*t+source*(1-t);
+                lines[g]=tau+grey;
+            }
+            if (!split[b]) {
+                const double source=planckBand(L.tm,b);
+                for (int g=0;g<gpts;++g) {
+                    const double t=dmath::exp(-1.66*lines[g]);
+                    up[b][g]=up[b][g]*t+source*(1-t);
+                }
+                continue;
+            }
+            for (int s=pairs::first[b];s<pairs::first[b+1];++s) {
+                const double source=planckSub(L.tm,s);
+                for (int g=0;g<gpts;++g) {
+                    const double t=dmath::exp(-1.66*(lines[g]+cia[i][s]));
+                    subUp[s][g]=subUp[s][g]*t+source*(1-t);
+                }
             }
         }
     }
     Result out;
     for (int b=0;b<bands;++b)
-        for (int g=0;g<gpts;++g) out.olr+=opacity::weight[g]*up[b][g];
+        for (int g=0;g<gpts;++g) {
+            if (!split[b]) { out.olr+=opacity::weight[g]*up[b][g]; continue; }
+            for (int s=pairs::first[b];s<pairs::first[b+1];++s) out.olr+=opacity::weight[g]*subUp[s][g];
+        }
     const double t2=ts*ts;
     out.tau=std::max(sigma*t2*t2/out.olr-1,0.0);
     return out;
@@ -197,14 +276,16 @@ inline Result olr(const Air& a,double skinK) {
 // over the star's spectrum (Planck at its temperature, 300-2500 nm). Optical
 // depth 0.0088 lambda^-4.05 (um) per Earth column (Hansen & Travis 1974), CO2
 // scatters 2.45 times more per molecule than air (Sneep & Ubachs 2005).
+// H2 scatters 0.21 times as much per molecule as N2 ((n-1)^2: 1.39e-4 vs
+// 2.98e-4) but a pascal of it holds 14 times the molecules: 2.9 times air.
 // Conservative two-stream layer R = 3/4 tau / (1 + 3/4 tau), stacked on the
 // ground: A = R + (1-R)^2 ground / (1 - R ground).
-inline double rayleigh(double columnEarth,double co2Share,double teffK) {
+inline double rayleigh(double columnEarth,double co2Share,double teffK,double h2Share=0) {
     double s=0, w=0;
     for (int i=0;i<23;++i) {
         const double um=0.3+0.1*i, l=um*1e-6;
         const double planck=1/(l*l*l*l*l)/(dmath::exp(0.014387769/(l*teffK))-1);
-        const double tau=0.0088*dmath::pow(um,-4.05)*columnEarth*(1+1.45*co2Share);
+        const double tau=0.0088*dmath::pow(um,-4.05)*columnEarth*(1+1.45*co2Share+1.9*h2Share);
         s+=planck*0.75*tau/(1+0.75*tau);
         w+=planck;
     }
@@ -238,12 +319,13 @@ struct Shortwave { double clear=0, overcast=0, thick=0; };
 // surface temperature, wetness, CO2 share, dry column and oxygen (0..1, Earth's
 // O2 and ozone), each band as R0 + T a / (1 - Rs a). Columns past the table
 // (3 Earth columns) and CO2's stronger scattering add a Rayleigh layer on top;
-// columns below 0.3 fade linearly to the bare ground.
+// columns below 0.3 fade linearly to the bare ground. Hydrogen counts in the
+// column as air, its stronger scattering per pascal in the Rayleigh layer.
 inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const StarBands& star) {
     using namespace shortwave;
     constexpr double ln10=2.302585092994046;
-    const double dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa,0.0);
-    const double col=dry/(a.g/9.80665)/101325, share=dry>0 ? a.co2Pa/dry : 0;
+    const double dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa+a.h2Pa,0.0);
+    const double col=dry/(a.g/9.80665)/101325, share=dry>0 ? a.co2Pa/dry : 0, h2=dry>0 ? a.h2Pa/dry : 0;
     auto at=[](const double* x,int n,double v,int& i,double& f) {
         v=std::clamp(v,x[0],x[n-1]);
         i=0; while (i<n-2 && v>x[i+1]) ++i;
@@ -275,7 +357,7 @@ inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const
         out.thick+=star.w[b]*(v[b][6]+ground*v[b][7]/(1-ground*v[b][8]));
     }
     const double top=3;    // the table's last column
-    const double extra=std::max(0.0,rayleigh(col,share,teffK)-rayleigh(std::min(col,top),0,teffK));
+    const double extra=std::max(0.0,rayleigh(col,share,teffK,h2)-rayleigh(std::min(col,top),0,teffK));
     if (extra>0) { out.clear=stack(extra,out.clear); out.overcast=stack(extra,out.overcast); out.thick=stack(extra,out.thick); }
     return out;
 }

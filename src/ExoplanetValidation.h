@@ -10,8 +10,8 @@
 //            0.3-3 bar, wet and dry (ExoplanetReference.h)
 //   Earth    from astronomy alone, nothing tuned to its temperature: surface
 //            temperature, the warming of doubled CO2 (IPCC AR6)
-//   planets  Mars, Venus with their measured air and albedo; Titan, outside
-//            the model (no N2-N2 / H2 collision absorption, no haze)
+//   planets  Mars, Venus, Titan with their measured air and albedo; early
+//            Mars with 2 bar CO2 + 6 % H2 against Turbet et al. (2020)
 //   THAI     TRAPPIST-1e in the four GCMs of THAI I (dry) and II (ocean)
 //   JWST     rocky planets whose thermal emission shows no thick air: the
 //            model's cosmic shoreline should leave them thin or bare
@@ -97,12 +97,25 @@ inline std::vector<Row> rows() {
     for (const auto& c : reference::cases) {
         column::Air a;
         a.surfaceK=c.surfaceK; a.co2Pa=c.co2Pa; a.backgroundPa=c.backgroundPa; a.wet=c.wet; a.g=9.81;
+        a.pairs=false;    // PyRADS has no N2-N2 pairs
         const double d=column::olr(a,200).olr-c.olr;
         sum2+=d*d; worst=std::max(worst,std::fabs(d)/c.olr);
     }
     const double n=sizeof(reference::cases)/sizeof(reference::cases[0]);
     add({"column","OLR rms error, 85 airs",std::sqrt(sum2/n),0,0,5,"W/m2","PyRADS line by line (Koll & Cronin 2018), HITRAN 2016, MT_CKD 3.2"});
     add({"column","largest relative OLR error",100*worst,0,0,5,"%","same"});
+    // The pairs' k-distribution against their own line-by-line emission (HITRAN CIA
+    // at 0.5 cm-1, tools/validation/cia_pairs.py) on dry N2/H2 columns.
+    double pairWorst=0;
+    for (const auto& c : pairs::cases) {
+        column::Air a;
+        a.surfaceK=c.surfaceK; a.co2Pa=0; a.wet=0; a.g=c.g;
+        a.h2Pa=c.h2Share*c.surfacePa; a.backgroundPa=c.surfacePa-a.h2Pa;
+        const double m=column::olr(a,c.skinK).olr;
+        pairWorst=std::max(pairWorst,std::fabs(m/c.olr-1));
+    }
+    add({"column","N2/H2 pairs: largest relative OLR error, 5 dry airs",100*pairWorst,0,0,5,"%",
+         "line by line on the same profiles with HITRAN CIA (Richard et al. 2012): Titan, 3-10 bar N2, N2+H2, 5 bar H2"});
     auto olrAt=[](double T,double co2Pa) {
         column::Air a; a.surfaceK=T; a.co2Pa=co2Pa; a.backgroundPa=1e5; a.wet=1; a.g=9.81;
         return column::olr(a,200).olr;
@@ -145,13 +158,20 @@ inline std::vector<Row> rows() {
     Input titan;
     titan.name="Titan"; titan.teffK=5772; titan.luminositySun=1; titan.massSun=1; titan.ageGyr=4.57;
     titan.semiMajorAU=9.54; titan.massEarth=0.0225; titan.radiusEarth=0.404; titan.rotationHours=382.7;
-    titan.pressurePa=146700; titan.carbonDioxidePpm=1; titan.bondAlbedo=0.27; titan.waterOceans=0;
-    {
-        Row r{"planets","Titan surface temperature (outside the model)",solveT(titan),93.7,88,100,"K",
-              "observed 93.7 K; no N2-N2/H2 collision absorption, no haze anti-greenhouse, CH4 not prescribed"};
-        r.known=true;
-        add(r);
-    }
+    titan.pressurePa=146700; titan.carbonDioxidePpm=1; titan.hydrogenPpm=1000; titan.bondAlbedo=0.27; titan.waterOceans=0;
+    add({"planets","Titan surface temperature (measured air and albedo)",solveT(titan),93.7,88,100,"K",
+         "observed 93.7 K (Huygens); N2-N2 and N2-H2 pairs (H2 0.1 %, Niemann et al. 2010) carry the greenhouse. "
+         "Two missing terms partly cancel: N2-CH4 pairs (warming) and the haze anti-greenhouse (~9 K cooling, McKay et al. 1991)"});
+    // Early Mars under the faint young Sun (75 % of today's light), 2 bar of CO2
+    // with 6 % H2 over a 0.2 ground: Turbet et al. (2020) reach 273 K with the
+    // same CO2-H2 pairs. Dry here (they hold 80 % humidity without clouds).
+    Input early=catalog::mars();
+    early.name="early Mars";
+    early.luminositySun=0.75; early.pressurePa=2e5; early.carbonDioxidePpm=940000; early.hydrogenPpm=60000;
+    early.temperatureC=unknown; early.bondAlbedo=unknown; early.oxygenPpm=0; early.surfaceAlbedo=0.2;
+    early.oceanPermille=0; early.waterOceans=1; early.retained=true;
+    add({"planets","early Mars, 2 bar CO2 + 6 % H2 at 75 % sunlight",solveT(early),273,263,283,"K",
+         "Turbet et al. 2020 (Icarus 346, 113762) 1D: 6 % H2 brings 2 bar CO2 to 273 K; their CO2-H2 pairs; dry here, no clouds"});
 
     // ---- THAI TRAPPIST-1e ------------------------------------------------------------
     // Area means of the sphere (areaMeanK) against the GCMs' global means, +-10 K.

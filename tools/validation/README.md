@@ -1,7 +1,7 @@
 # Validation tools
 
 Scripts that made the generated headers `src/ExoplanetOpacity.h` (correlated-k and CIA
-tables) and `src/ExoplanetReference.h` (line-by-line emission), and the profile dump
+tables), `src/ExoplanetPairs.h` (N2/H2/CO2-H2/CO2-CH4 pairs, `cia_pairs.py`) and `src/ExoplanetReference.h` (line-by-line emission), and the profile dump
 `genesis_column` (`ColumnDump.cpp`), and the cosmic-shoreline fit with leave-one-out
 `genesis_shoreline` (`Shoreline.cpp`, sample in `src/ExoplanetShoreline.h`). See [docs/validation.md](../../docs/validation.md)
 for what they check and how to run them.

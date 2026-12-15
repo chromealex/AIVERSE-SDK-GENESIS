@@ -83,7 +83,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"semiMajorAU",&Input::semiMajorAU},{"periodDays",&Input::periodDays},{"eccentricity",&Input::eccentricity},
         {"massEarth",&Input::massEarth},{"minimumMassEarth",&Input::minimumMassEarth},{"radiusEarth",&Input::radiusEarth},
         {"rotationHours",&Input::rotationHours},{"tiltDeg",&Input::tiltDeg},
-        {"pressurePa",&Input::pressurePa},{"carbonDioxidePpm",&Input::carbonDioxidePpm},{"oxygenPpm",&Input::oxygenPpm},
+        {"pressurePa",&Input::pressurePa},{"carbonDioxidePpm",&Input::carbonDioxidePpm},{"hydrogenPpm",&Input::hydrogenPpm},{"oxygenPpm",&Input::oxygenPpm},
         {"temperatureC",&Input::temperatureC},{"bondAlbedo",&Input::bondAlbedo},{"surfaceAlbedo",&Input::surfaceAlbedo},{"oceanPermille",&Input::oceanPermille},
         {"magneticPermille",&Input::magneticPermille},{"waterOceans",&Input::waterOceans},
         {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm}};
@@ -93,7 +93,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"starMassSun",{0.07,100}},{"ageGyr",{0.01,14}},{"atAgeGyr",{0.01,20}},{"semiMajorAU",{0.001,1000}},{"periodDays",{0.05,1e7}},
         {"eccentricity",{0,0.95}},{"massEarth",{0.001,5000}},{"minimumMassEarth",{0.001,5000}},
         {"radiusEarth",{0.05,25}},{"rotationHours",{1,1e5}},{"tiltDeg",{0,180}},{"pressurePa",{0,2e7}},
-        {"carbonDioxidePpm",{0,1e6}},{"oxygenPpm",{0,1e6}},{"temperatureC",{-273,1500}},{"bondAlbedo",{0,0.99}},{"surfaceAlbedo",{0,0.99}},
+        {"carbonDioxidePpm",{0,1e6}},{"hydrogenPpm",{0,1e6}},{"oxygenPpm",{0,1e6}},{"temperatureC",{-273,1500}},{"bondAlbedo",{0,0.99}},{"surfaceAlbedo",{0,0.99}},
         {"oceanPermille",{0,1000}},{"magneticPermille",{0,5000}},{"waterOceans",{0,1e5}},
         {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}}};
     for (const auto& [key,v] : obj.obj) {
@@ -334,7 +334,7 @@ inline Value planetValue(const Planet& p,const Options& o) {
 inline Value levers(const Input& measured,const Planet& base) {
     Input in=measured;
     // Measured surface values would pin the answer: levers vary the physics.
-    in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=unknown;
+    in.pressurePa=in.carbonDioxidePpm=in.hydrogenPpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=unknown;
     const auto start=derive(in);
     struct Knob { const char* key; const char* what; double base; double lo, hi; };   // lo, hi absolute
     const double a=value(start,"semiMajorAU"), age=known(in.atAgeGyr) ? in.atAgeGyr : value(start,"ageGyr");
