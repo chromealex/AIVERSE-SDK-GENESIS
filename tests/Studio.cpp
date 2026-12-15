@@ -68,7 +68,7 @@ int main(int argc, char** argv) try {
     auto list = call(invoke, "", "{}");
     CHECK(list.error == 0);
     auto ops = parsed(list.text);
-    CHECK(ops.isArray() && ops.arr.size() == 7);
+    CHECK(ops.isArray() && ops.arr.size() == 9);
     std::set<std::string> names;
     for (const auto& op : ops.arr) {
         const auto name = op["name"].str();
@@ -81,6 +81,7 @@ int main(int argc, char** argv) try {
     CHECK(names.count("genesis_world") && names.count("genesis_world_options"));
     CHECK(names.count("genesis_form_mesh") && names.count("genesis_populate"));
     CHECK(names.count("genesis_catalog") && names.count("genesis_share") && names.count("genesis_describe"));
+    CHECK(names.count("genesis_exoplanet") && names.count("genesis_atlas"));
     for (const auto& op : ops.arr)
         if (op["name"].str() == "genesis_world") {
             const auto& p = op["schema"]["properties"];
@@ -259,6 +260,44 @@ int main(int argc, char** argv) try {
     for (auto bad : {R"({})", R"({"text":""})", R"({"text":"x","mood":1})"})
         CHECK(call(invoke, "genesis_describe", bad).error != 0);
 
+
+    // Real planets: catalogue, a quick reply (cached), summary, background jobs, world from a planet, saving.
+    auto catalogue = parsed(call(invoke, "genesis_exoplanet", R"({"catalogue":true})").text);
+    CHECK(catalogue["planets"].arr.size() >= 15 && catalogue["planets"].arr[0]["id"].str() == "earth");
+    CHECK(catalogue["planets"].arr[0]["measured"]["semiMajorAU"].num() == 1);
+    auto e0 = std::chrono::steady_clock::now();
+    auto t1e = call(invoke, "genesis_exoplanet", R"({"planet":"trappist-1e","massEarth":0.8})");
+    auto e1 = std::chrono::steady_clock::now();
+    CHECK(t1e.error == 0);
+    auto t1eAgain = call(invoke, "genesis_exoplanet", R"({"planet":"trappist-1e","massEarth":0.8})");
+    auto e2 = std::chrono::steady_clock::now();
+    CHECK(t1eAgain.text == t1e.text && e2 - e1 <= e1 - e0);
+    auto exoReply = parsed(t1e.text);
+    CHECK(exoReply["experiment"].str() == "exoplanet" && exoReply["derived"]["massEarth"]["value"].num() == 0.8);
+    CHECK(!exoReply["verdict"]["climate"].str().empty() && exoReply["request"].isObject());
+    auto exoBrief = call(invoke, "genesis_exoplanet", R"({"planet":"trappist-1e","massEarth":0.8,"summary":true})");
+    CHECK(exoBrief.error == 0 && exoBrief.text.size() < t1e.text.size() && exoBrief.text.find("\"how\"") == std::string::npos);
+    CHECK(parsed(exoBrief.text)["verdict"]["climate"].str() == exoReply["verdict"]["climate"].str());
+    auto job = parsed(call(invoke, "genesis_exoplanet", R"({"planet":"mars","timeline":[1,4.57],"background":true})").text);
+    CHECK(job["status"].str() == "pending" || job["status"].str() == "ready");
+    auto done = parsed(call(invoke, "genesis_exoplanet", R"({"planet":"mars","timeline":[1,4.57],"background":true,"wait":60000})").text);
+    CHECK(done["status"].str() == "ready" && done["reply"]["timeline"].arr.size() == 2);
+    auto badJob = parsed(call(invoke, "genesis_exoplanet", R"({"planet":"mars","mood":1,"background":true,"wait":60000})").text);
+    CHECK(badJob["status"].str() == "failed" && !badJob["error"].str().empty());
+    for (auto bad : {R"({"planet":"nowhere"})", R"({"planet":"mars","massEarth":"x"})", R"({"planet":"mars","wait":-1})",
+                     R"({"planet":"mars","saveAs":"../x"})"})
+        CHECK(call(invoke, "genesis_exoplanet", bad, proj.c_str()).error != 0);
+    auto fromPlanet = parsed(call(invoke, "genesis_world", R"({"planet":"kepler-442b","summary":true})").text);
+    CHECK(fromPlanet["exoplanet"]["id"].str() == "kepler-442b" && !fromPlanet["plantPlans"].arr.empty());
+    auto savedPlanet = parsed(call(invoke, "genesis_exoplanet", R"({"planet":"toi-700d","atAgeGyr":9,"saveAs":"toi-old"})", proj.c_str()).text);
+    CHECK(savedPlanet["saved"].str() == "genesis/exoplanet/toi-old.json");
+    CHECK(std::filesystem::exists(std::filesystem::path(proj) / "genesis" / "exoplanet" / "toi-old.json"));
+    CHECK(call(invoke, "genesis_exoplanet", R"({"planet":"toi-700d","saveAs":"x"})").error != 0);  // no project
+    std::filesystem::remove_all(worlds);
+    // The atlas answers from the worker: ready with the atlas, or failed when this GENESIS has no atlas method.
+    auto atlas = parsed(call(invoke, "genesis_atlas", R"({"planet":"earth","wait":120000})").text);
+    CHECK(atlas["status"].str() == "ready" || (atlas["status"].str() == "failed" && !atlas["error"].str().empty()));
+    if (atlas["status"].str() == "ready") CHECK(atlas["reply"]["experiment"].str() == "atlas");
     auto unknown = call(invoke, "genesis_other", "{}");
     CHECK(unknown.error != 0);
     std::cout << "studio plugin: " << ops.arr.size() << " operations, " << world["creatures"].arr.size()
