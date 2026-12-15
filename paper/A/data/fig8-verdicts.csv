@@ -8,30 +8,28 @@ planet,kind,verdict,share,samples
 "TRAPPIST-1 d",climate,"airless",0.570312,256
 "TRAPPIST-1 d",climate,"runaway",0.429688,256
 "TRAPPIST-1 d",stage,"none",1,256
-"TRAPPIST-1 e",climate,"temperate",0.332031,256
-"TRAPPIST-1 e",climate,"airless",0.433594,256
-"TRAPPIST-1 e",climate,"frozen",0.234375,256
-"TRAPPIST-1 e",stage,"microbial",0.117188,256
-"TRAPPIST-1 e",stage,"plants",0.214844,256
-"TRAPPIST-1 e",stage,"subsurface",0.210938,256
+"TRAPPIST-1 e",climate,"temperate",0.460938,256
+"TRAPPIST-1 e",climate,"frozen",0.441406,256
+"TRAPPIST-1 e",climate,"airless",0.0976562,256
+"TRAPPIST-1 e",stage,"microbial",0.101562,256
+"TRAPPIST-1 e",stage,"plants",0.359375,256
 "TRAPPIST-1 e",stage,"none",0.457031,256
-"TRAPPIST-1 f",climate,"temperate",0.972656,256
-"TRAPPIST-1 f",climate,"airless",0.0273438,256
-"TRAPPIST-1 f",stage,"microbial",0.554688,256
-"TRAPPIST-1 f",stage,"plants",0.417969,256
-"TRAPPIST-1 f",stage,"subsurface",0.0273438,256
-"TRAPPIST-1 g",climate,"frozen",0.273438,256
-"TRAPPIST-1 g",climate,"temperate",0.726562,256
-"TRAPPIST-1 g",stage,"subsurface",0.273438,256
-"TRAPPIST-1 g",stage,"microbial",0.726562,256
+"TRAPPIST-1 e",stage,"subsurface",0.0820312,256
+"TRAPPIST-1 f",climate,"temperate",1,256
+"TRAPPIST-1 f",stage,"microbial",0.488281,256
+"TRAPPIST-1 f",stage,"plants",0.511719,256
+"TRAPPIST-1 g",climate,"frozen",0.683594,256
+"TRAPPIST-1 g",climate,"temperate",0.316406,256
+"TRAPPIST-1 g",stage,"subsurface",0.683594,256
+"TRAPPIST-1 g",stage,"microbial",0.316406,256
 "Proxima Centauri b",climate,"temperate",1,256
 "Proxima Centauri b",stage,"plants",1,256
 "Kepler-442 b",climate,"frozen",0.234375,256
 "Kepler-442 b",climate,"temperate",0.738281,256
 "Kepler-442 b",climate,"runaway",0.0273438,256
 "Kepler-442 b",stage,"subsurface",0.234375,256
-"Kepler-442 b",stage,"plants",0.511719,256
-"Kepler-442 b",stage,"animals",0.226562,256
+"Kepler-442 b",stage,"plants",0.515625,256
+"Kepler-442 b",stage,"animals",0.222656,256
 "Kepler-442 b",stage,"none",0.0273438,256
 "Kepler-186 f",climate,"frozen",0.605469,256
 "Kepler-186 f",climate,"temperate",0.394531,256
@@ -45,23 +43,23 @@ planet,kind,verdict,share,samples
 "Kepler-452 b",stage,"none",0.441406,256
 "Kepler-452 b",stage,"animals",0.339844,256
 "Kepler-452 b",stage,"microbial",0.00390625,256
-"TOI-700 d",climate,"temperate",0.867188,256
-"TOI-700 d",climate,"dry",0.015625,256
-"TOI-700 d",climate,"runaway",0.117188,256
-"TOI-700 d",stage,"plants",0.867188,256
-"TOI-700 d",stage,"subsurface",0.015625,256
-"TOI-700 d",stage,"none",0.117188,256
+"TOI-700 d",climate,"temperate",0.882812,256
+"TOI-700 d",climate,"runaway",0.113281,256
+"TOI-700 d",climate,"dry",0.00390625,256
+"TOI-700 d",stage,"plants",0.882812,256
+"TOI-700 d",stage,"none",0.113281,256
+"TOI-700 d",stage,"subsurface",0.00390625,256
 "LHS 1140 b",climate,"temperate",1,256
 "LHS 1140 b",stage,"plants",1,256
-"Teegarden's Star b",climate,"temperate",0.246094,256
-"Teegarden's Star b",climate,"runaway",0.328125,256
-"Teegarden's Star b",climate,"airless",0.375,256
-"Teegarden's Star b",climate,"dry",0.0429688,256
+"Teegarden's Star b",climate,"temperate",0.265625,256
+"Teegarden's Star b",climate,"runaway",0.324219,256
+"Teegarden's Star b",climate,"airless",0.371094,256
+"Teegarden's Star b",climate,"dry",0.03125,256
 "Teegarden's Star b",climate,"frozen",0.0078125,256
-"Teegarden's Star b",stage,"plants",0.234375,256
+"Teegarden's Star b",stage,"plants",0.257812,256
 "Teegarden's Star b",stage,"none",0.730469,256
-"Teegarden's Star b",stage,"subsurface",0.0234375,256
-"Teegarden's Star b",stage,"microbial",0.0117188,256
+"Teegarden's Star b",stage,"microbial",0.0078125,256
+"Teegarden's Star b",stage,"subsurface",0.00390625,256
 "K2-18 b",climate,"envelope",0.984375,256
 "K2-18 b",climate,"temperate",0.015625,256
 "K2-18 b",stage,"none",0.984375,256

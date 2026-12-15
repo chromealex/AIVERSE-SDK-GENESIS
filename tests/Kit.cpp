@@ -87,7 +87,7 @@ int main() {
         }
         // A planet that only has plants, and the age that gives it animals.
         CHECK(planet(R"({"planet":"kepler-442b")"+pin).animals.empty());
-        CHECK(planet(R"({"planet":"kepler-442b","atAgeGyr":8)"+pin).animals.size()==5);
+        CHECK(planet(R"({"planet":"kepler-442b","atAgeGyr":9)"+pin).animals.size()==5);
         // Exoplanet keys next to a catalogue id reach the exoplanet model.
         CHECK(planet(R"({"planet":"trappist-1e")"+pin).plants.empty());
         CHECK(!planet(R"({"planet":"trappist-1e","atmosphere":"retained")"+pin).plants.empty());

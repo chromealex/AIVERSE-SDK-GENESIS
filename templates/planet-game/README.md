@@ -40,7 +40,7 @@ The argument is a `world` request ([world.md](../../docs/world.md)); `seed` and 
 | `{"preset":"earth"}` | presets: `earth`, `superEarth`, `ocean`, `redStar`, `locked`, `alteredAir` |
 | `{"preset":"earth","gravityMilliG":1800,"temperatureC":30}` | a preset with your own values for any key |
 | `{"planet":"kepler-452b"}` | a catalogue planet: `genesis_exoplanet --list` ([exoplanet.md](../../docs/exoplanet.md)) |
-| `{"planet":"kepler-442b","atAgeGyr":8}` | the same planet at another age; any exoplanet key goes next to `planet` |
+| `{"planet":"kepler-442b","atAgeGyr":9}` | the same planet at another age; any exoplanet key goes next to `planet` |
 | `{"planet":"trappist-1e","atmosphere":"retained"}` | what if it kept an Earth-like air |
 | `{"exoplanet":{"name":"Mine","starTemperatureK":4800,"semiMajorAU":0.55,"radiusEarth":1.2}}` | a planet from star and orbit values |
 

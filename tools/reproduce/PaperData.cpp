@@ -138,7 +138,7 @@ void hzEdges(const std::string& dir) {
 
 // fig7-shoreline: the calibration sample of the cosmic shoreline, each body's
 // derived pressure, whether a fit without it still puts it in its band
-// (leave-one-out, as genesis_shoreline --no-lava; -1 for the lava worlds), and the fitted line
+// (leave-one-out, as genesis_shoreline: the lava worlds are in the fit), and the fitted line
 // r = scale (v/v_earth)^exponent / XUV = 1, where half the air is kept.
 void shoreline(const std::string& dir) {
     namespace s=ex::shoreline;
@@ -148,15 +148,14 @@ void shoreline(const std::string& dir) {
         Csv c(dir,"fig7-shoreline.csv","body,group,vesc_kms,xuv_rel,pressure_bar,band_low_bar,band_high_bar,loo_pressure_bar,loo_right,reference");
         for (size_t k=0;k<b.size();++k) {
             const ex::Planet p=ex::derive(b[k].input);
-            // The shipped fit leaves the lava worlds out (their air is likely outgassed),
-            // so they have no held-out prediction.
-            const auto f=s::best(g,b,int(k),false);
-            const double loo=b[k].lava ? NAN : g.pa(f.i,f.j,f.l,k);
+            // The shipped fit includes the lava worlds (their magma ocean shelters the air).
+            const auto f=s::best(g,b,int(k),true);
+            const double loo=g.pa(f.i,f.j,f.l,k);
             const std::string& nm=b[k].name;
             const bool solar=nm=="Mercury" || nm=="Moon" || nm=="Mars" || nm=="Earth" || nm=="Venus";
             std::fprintf(c.f,"%s,%s,%s,%s,%s,%s,%s,%s,%d,%s\n",q(nm).c_str(),b[k].lava ? "lava" : solar ? "solar" : "jwst",
                          n(ex::value(p,"escapeKmS")).c_str(),n(ex::value(p,"xuvTotalEarth")).c_str(),n(ex::value(p,"pressurePa")/1e5).c_str(),
-                         n(b[k].lo/1e5).c_str(),n(b[k].hi>=s::open ? NAN : b[k].hi/1e5).c_str(),n(loo/1e5).c_str(),b[k].lava ? -1 : int(s::inside(b[k],loo)),q(b[k].ref).c_str());
+                         n(b[k].lo/1e5).c_str(),n(b[k].hi>=s::open ? NAN : b[k].hi/1e5).c_str(),n(loo/1e5).c_str(),int(s::inside(b[k],loo)),q(b[k].ref).c_str());
         }
     }
     const double scale=ex::Input{}.shorelineScale, exponent=ex::Input{}.shorelineExponent;

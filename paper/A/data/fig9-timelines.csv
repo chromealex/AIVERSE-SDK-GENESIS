@@ -1,241 +1,241 @@
 planet,age_gyr,luminosity_sun,surface_c,pressure_pa,oxygen_permille,climate,stage,measured_age_gyr
-"Earth",0.5,0.737419,1.3993,122641,0,"temperate",none,4.57
-"Earth",1,0.762,2.71086,111854,3.02557e-10,"temperate",microbial,4.57
-"Earth",1.5,0.788276,3.48508,108974,3.31406e-06,"temperate",plants,4.57
-"Earth",2,0.816429,4.77734,107158,0.000681112,"temperate",plants,4.57
-"Earth",3,0.879231,8.49067,104805,1.14578,"temperate",plants,4.57
-"Earth",4,0.9525,12.1245,102756,112.636,"temperate",animals,4.57
+"Earth",0.5,0.737419,1.32736,118573,0,"temperate",none,4.57
+"Earth",1,0.762,2.66334,107852,2.95546e-10,"temperate",microbial,4.57
+"Earth",1.5,0.788276,3.44874,105291,3.25784e-06,"temperate",plants,4.57
+"Earth",2,0.816429,4.75393,103848,0.000674187,"temperate",plants,4.57
+"Earth",3,0.879231,8.48021,102451,1.14154,"temperate",plants,4.57
+"Earth",4,0.9525,12.1108,101741,112.411,"temperate",animals,4.57
 "Earth",4.57,1,15,101325,209.5,"temperate",animals,4.57
-"Earth",5,1.03909,18.8366,100032,220.709,"temperate",animals,4.57
-"Earth",6,1.143,218.576,8.63021e+06,0,"runaway",none,4.57
-"Earth",8,1.42875,251.032,7.26669e+06,0,"runaway",none,4.57
-"Earth",10,1.905,265.997,4.52632e+06,0,"runaway",none,4.57
-"Earth",12,1.905,263.767,4.37266e+06,0,"giant-star",none,4.57
-"Earth",14,1.905,261.935,4.25013e+06,0,"giant-star",none,4.57
-"Earth",16,1.905,260.365,4.14921e+06,0,"giant-star",none,4.57
-"Earth",18,1.905,259.009,4.06404e+06,0,"giant-star",none,4.57
-"Earth",20,1.905,257.822,3.9908e+06,0,"giant-star",none,4.57
-"Mars",0.5,0.737419,-73.7197,21452.4,0,"frozen",none,4.57
-"Mars",1,0.762,-71.8274,16000.2,0,"frozen",subsurface,4.57
-"Mars",1.5,0.788276,-69.572,12722.5,0,"frozen",subsurface,4.57
-"Mars",2,0.816429,-67.0313,10395,0,"frozen",subsurface,4.57
-"Mars",3,0.879231,-61.803,7139.48,0,"frozen",subsurface,4.57
-"Mars",4,0.9525,-56.6653,4915.71,0,"frozen",subsurface,4.57
+"Earth",5,1.03909,18.8692,100960,220.71,"temperate",animals,4.57
+"Earth",6,1.143,220.235,8.97169e+06,0,"runaway",none,4.57
+"Earth",8,1.42875,259.815,8.53131e+06,0,"runaway",none,4.57
+"Earth",10,1.905,295.808,7.18065e+06,0,"runaway",none,4.57
+"Earth",12,1.905,294.859,7.07625e+06,0,"giant-star",none,4.57
+"Earth",14,1.905,294.064,6.98995e+06,0,"giant-star",none,4.57
+"Earth",16,1.905,293.382,6.91673e+06,0,"giant-star",none,4.57
+"Earth",18,1.905,292.787,6.85338e+06,0,"giant-star",none,4.57
+"Earth",20,1.905,292.259,6.79771e+06,0,"giant-star",none,4.57
+"Mars",0.5,0.737419,-74.9938,13879.4,0,"frozen",none,4.57
+"Mars",1,0.762,-71.9573,8446.61,0,"frozen",subsurface,4.57
+"Mars",1.5,0.788276,-69.1339,6047.22,0,"frozen",subsurface,4.57
+"Mars",2,0.816429,-66.7103,4614.46,0,"frozen",subsurface,4.57
+"Mars",3,0.879231,-62.2084,2901.19,0,"frozen",subsurface,4.57
+"Mars",4,0.9525,-57.6932,1888.42,0,"frozen",subsurface,4.57
 "Mars",4.57,1,-63,610,1.6,"airless",subsurface,4.57
-"Mars",5,1.03909,-51.4561,3327.3,0,"frozen",subsurface,4.57
-"Mars",6,1.143,-46.0401,2189.2,0,"frozen",subsurface,4.57
-"Mars",8,1.42875,-33.8479,837.382,0,"frozen",subsurface,4.57
-"Mars",10,1.905,-10.0867,611.004,0.0333151,"temperate",plants,4.57
-"Mars",12,1.905,-11.1926,611,0.0456607,"giant-star",none,4.57
-"Mars",14,1.905,-12.1185,611,0,"giant-star",none,4.57
-"Mars",16,1.905,-15.2928,212.722,0,"giant-star",none,4.57
-"Mars",18,1.905,-15.3353,205.243,0,"giant-star",none,4.57
-"Mars",20,1.905,-15.3719,198.988,0,"giant-star",none,4.57
-"Venus",0.5,0.737419,249.341,7.15978e+06,0,"runaway",none,4.57
-"Venus",1,0.762,248.656,6.40405e+06,0,"runaway",none,4.57
-"Venus",1.5,0.788276,248.342,5.78508e+06,0,"runaway",none,4.57
-"Venus",2,0.816429,247.956,5.23231e+06,0,"runaway",none,4.57
-"Venus",3,0.879231,246.004,4.22588e+06,0,"runaway",none,4.57
-"Venus",4,0.9525,241.674,3.30705e+06,0,"runaway",none,4.57
+"Mars",5,1.03909,-52.9298,1230.21,0,"frozen",subsurface,4.57
+"Mars",6,1.143,-47.7718,788.21,0,"frozen",subsurface,4.57
+"Mars",8,1.42875,-32.8636,292.394,0,"airless",subsurface,4.57
+"Mars",10,1.905,-11.0067,611,0,"airless",subsurface,4.57
+"Mars",12,1.905,-12.047,611,0,"giant-star",none,4.57
+"Mars",14,1.905,-16.2162,76.4261,0,"giant-star",none,4.57
+"Mars",16,1.905,-16.2468,73.2558,0,"giant-star",none,4.57
+"Mars",18,1.905,-16.2726,70.6686,0,"giant-star",none,4.57
+"Mars",20,1.905,-16.2949,68.5055,0,"giant-star",none,4.57
+"Venus",0.5,0.737419,250.432,7.30563e+06,0,"runaway",none,4.57
+"Venus",1,0.762,253.809,7.024e+06,0,"runaway",none,4.57
+"Venus",1.5,0.788276,257.225,6.75985e+06,0,"runaway",none,4.57
+"Venus",2,0.816429,260.565,6.49296e+06,0,"runaway",none,4.57
+"Venus",3,0.879231,266.602,5.91124e+06,0,"runaway",none,4.57
+"Venus",4,0.9525,270.93,5.2339e+06,0,"runaway",none,4.57
 "Venus",4.57,1,464,9.2e+06,0,"runaway",none,4.57
-"Venus",5,1.03909,234.466,2.48044e+06,0,"runaway",none,4.57
-"Venus",6,1.143,223.847,1.76904e+06,0,"runaway",none,4.57
-"Venus",8,1.42875,194.295,751632,0,"runaway",none,4.57
-"Venus",10,1.905,177.26,234602,0,"runaway",none,4.57
-"Venus",12,1.905,175.275,220471,0,"giant-star",none,4.57
-"Venus",14,1.905,173.724,209741,0,"giant-star",none,4.57
-"Venus",16,1.905,172.464,201240,0,"giant-star",none,4.57
-"Venus",18,1.905,171.412,194291,0,"giant-star",none,4.57
-"Venus",20,1.905,170.514,188471,0,"giant-star",none,4.57
-"TRAPPIST-1 d",0.5,0.00054941,92.5896,271572,0,"runaway",none,7.6
-"TRAPPIST-1 d",1,0.000549452,22.3124,18195.1,0,"runaway",none,7.6
-"TRAPPIST-1 d",1.5,0.000549493,10.9563,3606.95,0,"runaway",none,7.6
-"TRAPPIST-1 d",2,0.000549535,4.03986,133.845,0,"airless",none,7.6
-"TRAPPIST-1 d",3,0.000549618,3.72837,91.0978,0,"airless",none,7.6
-"TRAPPIST-1 d",4,0.000549701,3.54529,70.9828,0,"airless",none,7.6
-"TRAPPIST-1 d",4.57,0.000549748,3.157,41.8259,0,"airless",none,7.6
-"TRAPPIST-1 d",5,0.000549784,2.91891,29.1822,0,"airless",none,7.6
-"TRAPPIST-1 d",6,0.000549867,2.51507,14.0648,0,"airless",none,7.6
-"TRAPPIST-1 d",8,0.000550033,2.09462,4.62594,0,"airless",none,7.6
-"TRAPPIST-1 d",10,0.0005502,1.92809,2.33196,0,"airless",none,7.6
-"TRAPPIST-1 d",12,0.000550366,1.85277,1.46691,0,"airless",none,7.6
-"TRAPPIST-1 d",14,0.000550533,1.81568,1.04258,0,"airless",none,7.6
-"TRAPPIST-1 d",16,0.000550699,1.79731,0.799372,0,"airless",none,7.6
-"TRAPPIST-1 d",18,0.000550866,1.78944,0.644939,0,"airless",none,7.6
-"TRAPPIST-1 d",20,0.000551033,1.78813,0.539531,0,"airless",none,7.6
-"TRAPPIST-1 e",0.5,0.00054941,-0.646821,68491.9,0,"temperate",none,7.6
-"TRAPPIST-1 e",1,0.000549452,-3.96587,35255.5,9.5939e-17,"temperate",microbial,7.6
-"TRAPPIST-1 e",1.5,0.000549493,-5.36669,33855.3,2.00154e-13,"temperate",plants,7.6
-"TRAPPIST-1 e",2,0.000549535,-5.79642,34803,6.25192e-12,"temperate",plants,7.6
-"TRAPPIST-1 e",3,0.000549618,-10.0838,28310.5,1.07563e-10,"temperate",plants,7.6
-"TRAPPIST-1 e",4,0.000549701,-21.701,8979.09,1.12164e-10,"temperate",plants,7.6
-"TRAPPIST-1 e",4.57,0.000549748,-24.6899,5271.17,1.03415e-10,"temperate",microbial,7.6
-"TRAPPIST-1 e",5,0.000549784,-26.2605,3678.63,9.08746e-11,"temperate",microbial,7.6
-"TRAPPIST-1 e",6,0.000549867,-28.7573,1773.48,0,"frozen",none,7.6
-"TRAPPIST-1 e",8,0.000550033,-29.5619,583.409,0,"airless",none,7.6
-"TRAPPIST-1 e",10,0.0005502,-30.505,294.112,0,"airless",none,7.6
-"TRAPPIST-1 e",12,0.000550366,-31.0598,185.013,0,"airless",none,7.6
-"TRAPPIST-1 e",14,0.000550533,-31.3904,131.496,0,"airless",none,7.6
-"TRAPPIST-1 e",16,0.000550699,-31.5925,100.822,0,"airless",none,7.6
-"TRAPPIST-1 e",18,0.000550866,-31.729,81.3438,0,"airless",none,7.6
-"TRAPPIST-1 e",20,0.000551033,-31.8297,68.0492,0,"airless",none,7.6
-"TRAPPIST-1 f",0.5,0.00054941,8.36493,316761,0,"temperate",none,7.6
-"TRAPPIST-1 f",1,0.000549452,6.01118,298139,1.11793e-17,"temperate",microbial,7.6
-"TRAPPIST-1 f",1.5,0.000549493,4.55504,279437,5.33641e-14,"temperate",plants,7.6
-"TRAPPIST-1 f",2,0.000549535,3.44975,261376,4.26562e-12,"temperate",plants,7.6
-"TRAPPIST-1 f",3,0.000549618,1.99832,241450,8.10126e-10,"temperate",plants,7.6
-"TRAPPIST-1 f",4,0.000549701,1.1158,233169,2.27392e-08,"temperate",plants,7.6
-"TRAPPIST-1 f",4.57,0.000549748,0.737375,230214,9.95636e-08,"temperate",plants,7.6
-"TRAPPIST-1 f",5,0.000549784,-8.57769,177190,4.41753e-08,"temperate",plants,7.6
-"TRAPPIST-1 f",6,0.000549867,-32.8083,86303.6,1.84004e-10,"temperate",microbial,7.6
-"TRAPPIST-1 f",8,0.000550033,-49.9624,28574.5,1.43554e-08,"temperate",microbial,7.6
-"TRAPPIST-1 f",10,0.0005502,-56.5467,14427.9,8.28453e-07,"temperate",plants,7.6
-"TRAPPIST-1 f",12,0.000550366,-58.9163,9081.34,2.21895e-05,"temperate",plants,7.6
-"TRAPPIST-1 f",14,0.000550533,-60.1163,6456.34,0.000250786,"temperate",plants,7.6
-"TRAPPIST-1 f",16,0.000550699,-60.8783,4951.09,0.00165224,"temperate",plants,7.6
-"TRAPPIST-1 f",18,0.000550866,-61.4264,3995.01,0.00769997,"temperate",plants,7.6
-"TRAPPIST-1 f",20,0.000551033,-61.8462,3342.32,0.0283619,"temperate",plants,7.6
-"TRAPPIST-1 g",0.5,0.00054941,-56.6824,218193,0,"frozen",none,7.6
-"TRAPPIST-1 g",1,0.000549452,-56.7465,216745,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",1.5,0.000549493,-57.0338,210685,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",2,0.000549535,-57.7736,195930,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",3,0.000549618,-61.198,138325,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",4,0.000549701,-67.25,77184.1,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",4.57,0.000549748,-71.0708,53035,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",5,0.000549784,-73.4658,39935.9,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",6,0.000549867,-77.7643,21262.7,0,"frozen",subsurface,7.6
-"TRAPPIST-1 g",8,0.000550033,-73.0301,3980.71,9.89934e-15,"temperate",microbial,7.6
-"TRAPPIST-1 g",10,0.0005502,-75.0586,2045.21,1.07591e-13,"temperate",microbial,7.6
-"TRAPPIST-1 g",12,0.000550366,-75.9826,1297.16,7.37843e-13,"temperate",microbial,7.6
-"TRAPPIST-1 g",14,0.000550533,-76.4855,926.314,3.70766e-12,"temperate",microbial,7.6
-"TRAPPIST-1 g",16,0.000550699,-76.7929,712.523,1.48887e-11,"temperate",microbial,7.6
-"TRAPPIST-1 g",18,0.000550866,-77.1153,576.26,0,"airless",subsurface,7.6
-"TRAPPIST-1 g",20,0.000551033,-77.2446,483.019,0,"airless",subsurface,7.6
-"Proxima Centauri b",0.5,0.00150786,4.06384,138768,0,"temperate",none,4.85
-"Proxima Centauri b",1,0.00150811,2.06296,104965,3.03111e-14,"temperate",microbial,4.85
-"Proxima Centauri b",1.5,0.00150835,-1.73667,60556.4,4.1737e-11,"temperate",plants,4.85
-"Proxima Centauri b",2,0.0015086,-3.85995,44502.2,7.02199e-10,"temperate",plants,4.85
-"Proxima Centauri b",3,0.00150909,-5.17177,42942.9,4.66393e-08,"temperate",plants,4.85
-"Proxima Centauri b",4,0.00150958,-5.61948,44363.4,5.77582e-07,"temperate",plants,4.85
-"Proxima Centauri b",4.57,0.00150986,-5.75985,44223.2,1.53779e-06,"temperate",plants,4.85
-"Proxima Centauri b",5,0.00151007,-5.85054,44373.1,2.76189e-06,"temperate",plants,4.85
-"Proxima Centauri b",6,0.00151057,-12.8679,27101.4,3.91434e-06,"temperate",plants,4.85
-"Proxima Centauri b",8,0.00151155,-22.3761,9165.39,4.45758e-06,"temperate",plants,4.85
-"Proxima Centauri b",10,0.00151254,-25.6504,4747.07,7.17285e-06,"temperate",plants,4.85
-"Proxima Centauri b",12,0.00151353,-27.3287,3032.11,1.21503e-05,"temperate",plants,4.85
-"Proxima Centauri b",14,0.00151452,-28.3906,2176.05,2.02052e-05,"temperate",plants,4.85
-"Proxima Centauri b",16,0.00151551,-29.0964,1679.5,3.26133e-05,"temperate",plants,4.85
-"Proxima Centauri b",18,0.0015165,-29.566,1361.41,0,"frozen",none,4.85
-"Proxima Centauri b",20,0.0015175,-29.8874,1142.81,0,"frozen",none,4.85
-"Kepler-442 b",0.5,0.111874,11.3336,324277,0,"temperate",none,2.9
-"Kepler-442 b",1,0.112905,10.7236,310400,4.18609e-12,"temperate",microbial,2.9
-"Kepler-442 b",1.5,0.113954,9.90225,306634,1.98767e-08,"temperate",plants,2.9
-"Kepler-442 b",2,0.115024,9.4537,303811,1.59324e-06,"temperate",plants,2.9
-"Kepler-442 b",3,0.117224,6.22173,310819,0.00199669,"temperate",plants,2.9
-"Kepler-442 b",4,0.11951,6.03768,305783,0.0743561,"temperate",plants,2.9
-"Kepler-442 b",4.57,0.120853,6.05328,303260,0.378973,"temperate",plants,2.9
-"Kepler-442 b",5,0.121887,6.11084,301506,1.12358,"temperate",plants,2.9
-"Kepler-442 b",6,0.12436,6.33577,298016,9.70305,"temperate",animals,2.9
-"Kepler-442 b",8,0.12962,6.59562,293509,132.168,"temperate",animals,2.9
-"Kepler-442 b",10,0.135345,7.13753,289607,213.906,"temperate",animals,2.9
-"Kepler-442 b",12,0.1416,7.86209,285992,222.638,"temperate",animals,2.9
-"Kepler-442 b",14,0.14846,8.75091,282334,223.546,"temperate",animals,2.9
-"Kepler-442 b",16,0.156019,9.77862,278350,223.67,"temperate",animals,2.9
-"Kepler-442 b",18,0.164389,10.9323,273734,223.69,"temperate",animals,2.9
-"Kepler-442 b",20,0.173707,12.2099,268145,223.695,"temperate",animals,2.9
-"Kepler-186 f",0.5,0.0523559,-61.8262,346962,0,"frozen",none,4
-"Kepler-186 f",1,0.0527179,-61.3661,346807,0,"frozen",subsurface,4
-"Kepler-186 f",1.5,0.053085,-60.9002,346641,0,"frozen",subsurface,4
-"Kepler-186 f",2,0.0534573,-60.4281,346481,0,"frozen",subsurface,4
-"Kepler-186 f",3,0.0542177,-59.4643,346177,0,"frozen",subsurface,4
-"Kepler-186 f",4,0.055,-58.4735,345890,0,"frozen",subsurface,4
-"Kepler-186 f",4.57,0.0554561,-53.0881,345729,0,"frozen",subsurface,4
-"Kepler-186 f",5,0.0558052,-52.6529,345608,0,"frozen",subsurface,4
-"Kepler-186 f",6,0.0566344,-9.89265,982851,2.16689e-09,"temperate",plants,4
-"Kepler-186 f",8,0.0583689,-9.59987,807588,9.92088e-08,"temperate",plants,4
-"Kepler-186 f",10,0.060213,-9.53984,676863,1.50726e-06,"temperate",plants,4
-"Kepler-186 f",12,0.0621774,-9.37014,581632,1.704e-05,"temperate",plants,4
-"Kepler-186 f",14,0.0642744,-9.1444,510425,0.000160892,"temperate",plants,4
-"Kepler-186 f",16,0.0665177,-8.86469,454638,0.00705818,"temperate",plants,4
-"Kepler-186 f",18,0.0689233,-8.53871,409734,0.181843,"temperate",plants,4
-"Kepler-186 f",20,0.0715093,-8.18065,373155,3.12363,"temperate",plants,4
-"Kepler-452 b",0.5,0.732272,17.641,667935,0,"temperate",none,6
-"Kepler-452 b",1,0.759173,16.614,632143,7.69695e-12,"temperate",microbial,6
-"Kepler-452 b",1.5,0.788125,16.5767,611504,5.97838e-08,"temperate",plants,6
-"Kepler-452 b",2,0.819373,17.1893,596667,6.969e-06,"temperate",plants,6
-"Kepler-452 b",3,0.889943,19.5834,579703,0.00273647,"temperate",plants,6
-"Kepler-452 b",4,0.973815,23.2854,572418,0.27082,"temperate",plants,6
-"Kepler-452 b",4.57,1.0291,26.5242,570203,2.75129,"temperate",plants,6
-"Kepler-452 b",5,1.07514,30.1064,569288,13.2243,"temperate",animals,6
-"Kepler-452 b",6,1.2,44.1538,568656,33.6684,"temperate",animals,6
-"Kepler-452 b",8,1.56304,342.314,5.10848e+07,0,"runaway",none,6
-"Kepler-452 b",10,1.8859,385.215,5.1062e+07,0,"giant-star",none,6
-"Kepler-452 b",12,1.8859,385.212,5.10594e+07,0,"giant-star",none,6
-"Kepler-452 b",14,1.8859,385.21,5.10572e+07,0,"giant-star",none,6
-"Kepler-452 b",16,1.8859,385.207,5.10552e+07,0,"giant-star",none,6
-"Kepler-452 b",18,1.8859,385.206,5.10536e+07,0,"giant-star",none,6
-"Kepler-452 b",20,1.8859,385.204,5.1052e+07,0,"giant-star",none,6
-"TOI-700 d",0.5,0.0222515,10.2088,133573,0,"temperate",none,
-"TOI-700 d",1,0.0223291,8.58767,96001.2,1.28082e-11,"temperate",microbial,
-"TOI-700 d",1.5,0.0224074,6.48275,68893.3,3.60705e-08,"temperate",plants,
-"TOI-700 d",2,0.0224862,5.03038,53086,1.83457e-06,"temperate",plants,
-"TOI-700 d",3,0.0226454,3.1658,36783.5,0.000196129,"temperate",plants,
-"TOI-700 d",4,0.0228069,3.58944,28209.1,0.0050054,"temperate",plants,
-"TOI-700 d",4.57,0.0229,3.86829,24999.4,0.0208283,"temperate",plants,
-"TOI-700 d",5,0.0229707,3.97324,23077,0.0535534,"temperate",plants,
-"TOI-700 d",6,0.0231369,3.91811,19688.7,0.355159,"temperate",plants,
-"TOI-700 d",8,0.0234767,3.82832,15352.4,6.41018,"temperate",plants,
-"TOI-700 d",10,0.0238265,4.28215,12590.8,46.0894,"temperate",plants,
-"TOI-700 d",12,0.0241869,4.78062,10658.3,133.209,"temperate",plants,
-"TOI-700 d",14,0.0245584,5.33289,9207.08,192.436,"temperate",plants,
-"TOI-700 d",16,0.0249415,5.972,8063.42,213.215,"temperate",plants,
-"TOI-700 d",18,0.0253368,6.71501,7131.13,219.72,"temperate",plants,
-"TOI-700 d",20,0.0257447,87.2903,566283,0,"runaway",none,
-"LHS 1140 b",0.5,0.00396365,22.1083,613289,0,"temperate",none,5
-"LHS 1140 b",1,0.00396546,19.4473,592715,3.22527e-17,"temperate",microbial,5
-"LHS 1140 b",1.5,0.00396727,17.8985,581745,1.94667e-13,"temperate",plants,5
-"LHS 1140 b",2,0.00396908,16.8074,573190,1.73202e-11,"temperate",plants,5
-"LHS 1140 b",3,0.00397272,15.2557,555322,3.87253e-09,"temperate",plants,5
-"LHS 1140 b",4,0.00397635,14.1276,532967,1.26217e-07,"temperate",plants,5
-"LHS 1140 b",4.57,0.00397843,13.5953,519853,5.94643e-07,"temperate",plants,5
-"LHS 1140 b",5,0.00398,13.2334,510083,1.66323e-06,"temperate",plants,5
-"LHS 1140 b",6,0.00398365,12.4954,488417,1.29074e-05,"temperate",plants,5
-"LHS 1140 b",8,0.00399098,11.325,451294,0.000302938,"temperate",plants,5
-"LHS 1140 b",10,0.00399833,10.4225,422110,0.00333868,"temperate",plants,5
-"LHS 1140 b",12,0.00400571,9.69633,399028,0.0231899,"temperate",plants,5
-"LHS 1140 b",14,0.00401311,9.09338,380420,0.117924,"temperate",plants,5
-"LHS 1140 b",16,0.00402055,8.5798,365138,0.478519,"temperate",plants,5
-"LHS 1140 b",18,0.00402801,8.13224,352439,1.63316,"temperate",plants,5
-"LHS 1140 b",20,0.0040355,7.73798,341631,4.83662,"temperate",plants,5
-"Teegarden's Star b",0.5,0.000728997,28.5897,125876,0,"temperate",none,8
-"Teegarden's Star b",1,0.000729064,235.706,4.35574e+06,0,"runaway",none,8
-"Teegarden's Star b",1.5,0.000729131,145.192,1.18839e+06,0,"runaway",none,8
-"Teegarden's Star b",2,0.000729198,91.391,401668,0,"runaway",none,8
-"Teegarden's Star b",3,0.000729331,42.7121,81356.6,0,"runaway",none,8
-"Teegarden's Star b",4,0.000729465,20.2009,25836.5,0,"runaway",none,8
-"Teegarden's Star b",4.57,0.000729541,14.7883,15170.3,0,"runaway",none,8
-"Teegarden's Star b",5,0.000729599,12.4932,10587.6,0,"runaway",none,8
-"Teegarden's Star b",6,0.000729732,9.51939,5104.39,0,"runaway",none,8
-"Teegarden's Star b",8,0.00073,6.58895,1678.87,0,"runaway",none,8
-"Teegarden's Star b",10,0.000730268,3.57926,340.616,0,"airless",none,8
-"Teegarden's Star b",12,0.000730536,3.39859,297.366,0,"airless",none,8
-"Teegarden's Star b",14,0.000730804,3.25414,265.202,0,"airless",none,8
-"Teegarden's Star b",16,0.000731073,3.13713,239.887,0,"airless",none,8
-"Teegarden's Star b",18,0.000731341,3.03847,219.418,0,"airless",none,8
-"Teegarden's Star b",20,0.00073161,2.91504,195.528,0,"airless",none,8
-"K2-18 b",0.5,0.024184,51.581,326029,0,"envelope",none,
-"K2-18 b",1,0.0243157,52.0468,325358,0,"envelope",none,
-"K2-18 b",1.5,0.024449,52.5064,324583,0,"envelope",none,
-"K2-18 b",2,0.0245836,52.9699,323818,0,"envelope",none,
-"K2-18 b",3,0.0248575,53.9141,322375,0,"envelope",none,
-"K2-18 b",4,0.0251375,54.8796,321029,0,"envelope",none,
-"K2-18 b",4.57,0.0253,55.4385,320291,0,"envelope",none,
-"K2-18 b",5,0.025424,55.8638,319744,0,"envelope",none,
-"K2-18 b",6,0.025717,56.8645,318491,0,"envelope",none,
-"K2-18 b",8,0.0263238,58.8772,316003,0,"envelope",none,
-"K2-18 b",10,0.0269599,60.9419,313445,0,"envelope",none,
-"K2-18 b",12,0.0276275,63.0247,310738,0,"envelope",none,
-"K2-18 b",14,0.028329,65.1437,307820,0,"envelope",none,
-"K2-18 b",16,0.029067,67.3018,304631,0,"envelope",none,
-"K2-18 b",18,0.0298446,69.4955,301116,0,"envelope",none,
-"K2-18 b",20,0.0306649,71.721,297219,0,"envelope",none,
+"Venus",5,1.03909,272.927,4.45204e+06,0,"runaway",none,4.57
+"Venus",6,1.143,271.703,3.58937e+06,0,"runaway",none,4.57
+"Venus",8,1.42875,255.336,1.87482e+06,0,"runaway",none,4.57
+"Venus",10,1.905,220.012,662376,0,"runaway",none,4.57
+"Venus",12,1.905,216.796,624730,0,"giant-star",none,4.57
+"Venus",14,1.905,214.305,595964,0,"giant-star",none,4.57
+"Venus",16,1.905,212.299,573060,0,"giant-star",none,4.57
+"Venus",18,1.905,210.639,554262,0,"giant-star",none,4.57
+"Venus",20,1.905,209.236,538468,0,"giant-star",none,4.57
+"TRAPPIST-1 d",0.5,0.00054941,101.595,345486,0,"runaway",none,7.6
+"TRAPPIST-1 d",1,0.000549452,25.9535,23714.2,0,"runaway",none,7.6
+"TRAPPIST-1 d",1.5,0.000549493,11.9294,4707.69,0,"runaway",none,7.6
+"TRAPPIST-1 d",2,0.000549535,4.05015,137.358,0,"airless",none,7.6
+"TRAPPIST-1 d",3,0.000549618,3.73078,91.8007,0,"airless",none,7.6
+"TRAPPIST-1 d",4,0.000549701,3.54617,71.2067,0,"airless",none,7.6
+"TRAPPIST-1 d",4.57,0.000549748,3.35059,54.6088,0,"airless",none,7.6
+"TRAPPIST-1 d",5,0.000549784,3.09647,38.101,0,"airless",none,7.6
+"TRAPPIST-1 d",6,0.000549867,2.65368,18.3633,0,"airless",none,7.6
+"TRAPPIST-1 d",8,0.000550033,2.18348,6.03976,0,"airless",none,7.6
+"TRAPPIST-1 d",10,0.0005502,1.99426,3.04467,0,"airless",none,7.6
+"TRAPPIST-1 d",12,0.000550366,1.90532,1.91524,0,"airless",none,7.6
+"TRAPPIST-1 d",14,0.000550533,1.86007,1.36122,0,"airless",none,7.6
+"TRAPPIST-1 d",16,0.000550699,1.83666,1.04368,0,"airless",none,7.6
+"TRAPPIST-1 d",18,0.000550866,1.82546,0.84205,0,"airless",none,7.6
+"TRAPPIST-1 d",20,0.000551033,1.82177,0.704426,0,"airless",none,7.6
+"TRAPPIST-1 e",0.5,0.00054941,-0.515112,71326,0,"temperate",none,7.6
+"TRAPPIST-1 e",1,0.000549452,-2.97549,42633.2,1.10303e-16,"temperate",microbial,7.6
+"TRAPPIST-1 e",1.5,0.000549493,-5.13755,34591.3,2.04238e-13,"temperate",plants,7.6
+"TRAPPIST-1 e",2,0.000549535,-5.73754,34936,6.28016e-12,"temperate",plants,7.6
+"TRAPPIST-1 e",3,0.000549618,-6.7044,36852,1.47205e-10,"temperate",plants,7.6
+"TRAPPIST-1 e",4,0.000549701,-14.4402,22086.1,2.38644e-10,"temperate",plants,7.6
+"TRAPPIST-1 e",4.57,0.000549748,-19.8394,12977.4,1.73722e-10,"temperate",microbial,7.6
+"TRAPPIST-1 e",5,0.000549784,-22.3377,9060.13,1.36737e-10,"temperate",microbial,7.6
+"TRAPPIST-1 e",6,0.000549867,-25.8481,4369.95,0,"frozen",none,7.6
+"TRAPPIST-1 e",8,0.000550033,-29.3535,1437.97,0,"frozen",none,7.6
+"TRAPPIST-1 e",10,0.0005502,-30.5928,724.969,0,"frozen",none,7.6
+"TRAPPIST-1 e",12,0.000550366,-29.8852,456.059,0,"airless",none,7.6
+"TRAPPIST-1 e",14,0.000550533,-30.3386,324.143,0,"airless",none,7.6
+"TRAPPIST-1 e",16,0.000550699,-30.6678,248.531,0,"airless",none,7.6
+"TRAPPIST-1 e",18,0.000550866,-30.9119,200.518,0,"airless",none,7.6
+"TRAPPIST-1 e",20,0.000551033,-31.0947,167.747,0,"airless",none,7.6
+"TRAPPIST-1 f",0.5,0.00054941,8.33394,314636,0,"temperate",none,7.6
+"TRAPPIST-1 f",1,0.000549452,6.01823,298637,1.11374e-17,"temperate",microbial,7.6
+"TRAPPIST-1 f",1.5,0.000549493,4.6733,287041,5.01788e-14,"temperate",plants,7.6
+"TRAPPIST-1 f",2,0.000549535,3.67386,274429,3.80527e-12,"temperate",plants,7.6
+"TRAPPIST-1 f",3,0.000549618,2.1878,250480,7.4401e-10,"temperate",plants,7.6
+"TRAPPIST-1 f",4,0.000549701,1.2073,236969,2.19354e-08,"temperate",plants,7.6
+"TRAPPIST-1 f",4.57,0.000549748,0.79663,232524,9.74672e-08,"temperate",plants,7.6
+"TRAPPIST-1 f",5,0.000549784,0.533427,230003,2.61266e-07,"temperate",plants,7.6
+"TRAPPIST-1 f",6,0.000549867,0.0271813,225758,1.84868e-06,"temperate",plants,7.6
+"TRAPPIST-1 f",8,0.000550033,-26.3952,106040,5.81118e-08,"temperate",plants,7.6
+"TRAPPIST-1 f",10,0.0005502,-41.9921,53793.3,1.35005e-08,"temperate",microbial,7.6
+"TRAPPIST-1 f",12,0.000550366,-48.0024,33919.3,5.58182e-07,"temperate",microbial,7.6
+"TRAPPIST-1 f",14,0.000550533,-52.0165,24135.9,7.18527e-06,"temperate",microbial,7.6
+"TRAPPIST-1 f",16,0.000550699,-54.6306,18518,5.65625e-05,"temperate",plants,7.6
+"TRAPPIST-1 f",18,0.000550866,-56.242,14946.9,0.000372097,"temperate",plants,7.6
+"TRAPPIST-1 f",20,0.000551033,-57.3198,12507.6,0.00193177,"temperate",plants,7.6
+"TRAPPIST-1 g",0.5,0.00054941,-57.1419,208680,0,"frozen",none,7.6
+"TRAPPIST-1 g",1,0.000549452,-57.1508,208401,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",1.5,0.000549493,-57.2057,207203,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",2,0.000549535,-57.3593,204043,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",3,0.000549618,-58.2295,187079,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",4,0.000549701,-60.2097,152842,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",4.57,0.000549748,-61.8986,128598,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",5,0.000549784,-63.4355,110262,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",6,0.000549867,-67.8066,73167.7,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",8,0.000550033,-75.0289,31469.1,0,"frozen",subsurface,7.6
+"TRAPPIST-1 g",10,0.0005502,-68.881,9106.9,1.07578e-13,"temperate",microbial,7.6
+"TRAPPIST-1 g",12,0.000550366,-71.3179,5913.26,7.37769e-13,"temperate",microbial,7.6
+"TRAPPIST-1 g",14,0.000550533,-72.7583,4271.49,3.70735e-12,"temperate",microbial,7.6
+"TRAPPIST-1 g",16,0.000550699,-73.6936,3306.78,1.48877e-11,"temperate",microbial,7.6
+"TRAPPIST-1 g",18,0.000550866,-74.342,2684.89,5.04693e-11,"temperate",microbial,7.6
+"TRAPPIST-1 g",20,0.000551033,-74.8173,2256.16,1.49861e-10,"temperate",microbial,7.6
+"Proxima Centauri b",0.5,0.00150786,3.97875,135484,0,"temperate",none,4.85
+"Proxima Centauri b",1,0.00150811,2.54042,122316,3.1133e-14,"temperate",microbial,4.85
+"Proxima Centauri b",1.5,0.00150835,-0.149438,98704.5,4.73561e-11,"temperate",plants,4.85
+"Proxima Centauri b",2,0.0015086,-2.01573,69331.2,8.113e-10,"temperate",plants,4.85
+"Proxima Centauri b",3,0.00150909,-4.6535,45232.2,4.88226e-08,"temperate",plants,4.85
+"Proxima Centauri b",4,0.00150958,-5.4902,44646.4,5.82931e-07,"temperate",plants,4.85
+"Proxima Centauri b",4.57,0.00150986,-5.68963,44336,1.5456e-06,"temperate",plants,4.85
+"Proxima Centauri b",5,0.00151007,-5.80449,44439.8,2.77164e-06,"temperate",plants,4.85
+"Proxima Centauri b",6,0.00151057,-6.01322,45637.9,7.40951e-06,"temperate",plants,4.85
+"Proxima Centauri b",8,0.00151155,-8.71422,41692.3,1.66825e-05,"temperate",plants,4.85
+"Proxima Centauri b",10,0.00151254,-17.4248,21027,1.51245e-05,"temperate",plants,4.85
+"Proxima Centauri b",12,0.00151353,-21.2088,13217.7,1.89129e-05,"temperate",plants,4.85
+"Proxima Centauri b",14,0.00151452,-23.1742,9384.34,2.62709e-05,"temperate",plants,4.85
+"Proxima Centauri b",16,0.00151551,-24.3979,7186.52,0,"frozen",none,4.85
+"Proxima Centauri b",18,0.0015165,-25.2449,5790.7,0,"frozen",none,4.85
+"Proxima Centauri b",20,0.0015175,-25.8849,4837.87,0,"frozen",none,4.85
+"Kepler-442 b",0.5,0.111874,11.2348,312405,0,"temperate",none,2.9
+"Kepler-442 b",1,0.112905,10.6213,298506,4.05215e-12,"temperate",microbial,2.9
+"Kepler-442 b",1.5,0.113954,9.80655,294930,1.92556e-08,"temperate",plants,2.9
+"Kepler-442 b",2,0.115024,9.36213,292317,1.54447e-06,"temperate",plants,2.9
+"Kepler-442 b",3,0.117224,6.14079,300016,0.00199581,"temperate",plants,2.9
+"Kepler-442 b",4,0.11951,5.95766,295397,0.0743165,"temperate",plants,2.9
+"Kepler-442 b",4.57,0.120853,5.97305,293125,0.378719,"temperate",plants,2.9
+"Kepler-442 b",5,0.121887,6.02989,291569,1.12268,"temperate",plants,2.9
+"Kepler-442 b",6,0.12436,6.24149,288596,9.69327,"temperate",animals,2.9
+"Kepler-442 b",8,0.12962,6.48367,285235,132.104,"temperate",animals,2.9
+"Kepler-442 b",10,0.135345,7.03882,282646,213.892,"temperate",animals,2.9
+"Kepler-442 b",12,0.1416,7.78496,280664,222.636,"temperate",animals,2.9
+"Kepler-442 b",14,0.14846,8.70179,279055,223.546,"temperate",animals,2.9
+"Kepler-442 b",16,0.156019,9.76763,277652,223.67,"temperate",animals,2.9
+"Kepler-442 b",18,0.164389,10.9784,276305,223.69,"temperate",animals,2.9
+"Kepler-442 b",20,0.173707,12.3034,274864,223.695,"temperate",animals,2.9
+"Kepler-186 f",0.5,0.0523559,-62.1655,331753,0,"frozen",none,4
+"Kepler-186 f",1,0.0527179,-61.7079,331710,0,"frozen",subsurface,4
+"Kepler-186 f",1.5,0.053085,-61.2445,331656,0,"frozen",subsurface,4
+"Kepler-186 f",2,0.0534573,-60.7752,331601,0,"frozen",subsurface,4
+"Kepler-186 f",3,0.0542177,-59.8176,331492,0,"frozen",subsurface,4
+"Kepler-186 f",4,0.055,-58.8336,331386,0,"frozen",subsurface,4
+"Kepler-186 f",4.57,0.0554561,-53.5152,331325,0,"frozen",subsurface,4
+"Kepler-186 f",5,0.0558052,-53.0843,331280,0,"frozen",subsurface,4
+"Kepler-186 f",6,0.0566344,-10.0932,975357,1.57393e-09,"temperate",plants,4
+"Kepler-186 f",8,0.0583689,-9.63233,803949,9.4533e-08,"temperate",plants,4
+"Kepler-186 f",10,0.060213,-9.57526,672935,1.43067e-06,"temperate",plants,4
+"Kepler-186 f",12,0.0621774,-9.40832,577534,1.61343e-05,"temperate",plants,4
+"Kepler-186 f",14,0.0642744,-9.18225,506090,0.000169405,"temperate",plants,4
+"Kepler-186 f",16,0.0665177,-8.90162,450196,0.00750597,"temperate",plants,4
+"Kepler-186 f",18,0.0689233,-8.57368,405287,0.194675,"temperate",plants,4
+"Kepler-186 f",20,0.0715093,-8.21896,369041,3.31464,"temperate",plants,4
+"Kepler-452 b",0.5,0.732272,17.5926,644070,0,"temperate",none,6
+"Kepler-452 b",1,0.759173,16.5636,607890,7.70404e-12,"temperate",microbial,6
+"Kepler-452 b",1.5,0.788125,16.5291,586979,5.98354e-08,"temperate",plants,6
+"Kepler-452 b",2,0.819373,17.1395,571989,6.97624e-06,"temperate",plants,6
+"Kepler-452 b",3,0.889943,19.534,554827,0.00274078,"temperate",plants,6
+"Kepler-452 b",4,0.973815,23.2437,547468,0.272937,"temperate",plants,6
+"Kepler-452 b",4.57,1.0291,26.4785,545254,2.77129,"temperate",plants,6
+"Kepler-452 b",5,1.07514,30.0363,544343,13.3158,"temperate",animals,6
+"Kepler-452 b",6,1.2,43.9086,543727,35.0488,"temperate",animals,6
+"Kepler-452 b",8,1.56304,340.239,4.88563e+07,0,"runaway",none,6
+"Kepler-452 b",10,1.8859,382.707,4.88556e+07,0,"giant-star",none,6
+"Kepler-452 b",12,1.8859,382.707,4.88555e+07,0,"giant-star",none,6
+"Kepler-452 b",14,1.8859,382.707,4.88555e+07,0,"giant-star",none,6
+"Kepler-452 b",16,1.8859,382.707,4.88554e+07,0,"giant-star",none,6
+"Kepler-452 b",18,1.8859,382.707,4.88554e+07,0,"giant-star",none,6
+"Kepler-452 b",20,1.8859,382.707,4.88553e+07,0,"giant-star",none,6
+"TOI-700 d",0.5,0.0222515,10.178,132504,0,"temperate",none,
+"TOI-700 d",1,0.0223291,8.86858,115882,9.99227e-12,"temperate",microbial,
+"TOI-700 d",1.5,0.0224074,6.93408,90405.9,1.96293e-08,"temperate",plants,
+"TOI-700 d",2,0.0224862,5.98111,70889,1.23292e-06,"temperate",plants,
+"TOI-700 d",3,0.0226454,4.48095,48102.6,0.000162269,"temperate",plants,
+"TOI-700 d",4,0.0228069,3.35369,36305.8,0.00364864,"temperate",plants,
+"TOI-700 d",4.57,0.0229,3.35212,31798.2,0.0146335,"temperate",plants,
+"TOI-700 d",5,0.0229707,3.54514,29053.7,0.0366129,"temperate",plants,
+"TOI-700 d",6,0.0231369,3.59181,24283.6,0.226478,"temperate",plants,
+"TOI-700 d",8,0.0234767,3.15506,18406.6,3.76047,"temperate",plants,
+"TOI-700 d",10,0.0238265,3.36667,14780.2,27.6353,"temperate",plants,
+"TOI-700 d",12,0.0241869,91.6541,12052.6,0,"dry",subsurface,
+"TOI-700 d",14,0.0245584,4.07992,10483.8,168.761,"temperate",plants,
+"TOI-700 d",16,0.0249415,4.49914,9079.11,203.458,"temperate",plants,
+"TOI-700 d",18,0.0253368,4.99463,7952.5,215.903,"temperate",plants,
+"TOI-700 d",20,0.0257447,91.1085,623373,0,"runaway",none,
+"LHS 1140 b",0.5,0.00396365,22.0421,600285,0,"temperate",none,5
+"LHS 1140 b",1,0.00396546,19.3829,579521,3.2203e-17,"temperate",microbial,5
+"LHS 1140 b",1.5,0.00396727,17.8385,568855,1.94398e-13,"temperate",plants,5
+"LHS 1140 b",2,0.00396908,16.7528,561670,1.73022e-11,"temperate",plants,5
+"LHS 1140 b",3,0.00397272,15.2391,551744,3.87153e-09,"temperate",plants,5
+"LHS 1140 b",4,0.00397635,14.1771,544223,1.26306e-07,"temperate",plants,5
+"LHS 1140 b",4.57,0.00397843,13.6876,540233,5.95299e-07,"temperate",plants,5
+"LHS 1140 b",5,0.00398,13.3583,537142,1.66544e-06,"temperate",plants,5
+"LHS 1140 b",6,0.00398365,12.69,529261,1.29279e-05,"temperate",plants,5
+"LHS 1140 b",8,0.00399098,11.6209,508832,0.000291835,"temperate",plants,5
+"LHS 1140 b",10,0.00399833,10.7778,485718,0.00296498,"temperate",plants,5
+"LHS 1140 b",12,0.00400571,10.0825,462813,0.0199034,"temperate",plants,5
+"LHS 1140 b",14,0.00401311,9.49302,441439,0.100675,"temperate",plants,5
+"LHS 1140 b",16,0.00402055,8.98281,422101,0.413474,"temperate",plants,5
+"LHS 1140 b",18,0.00402801,8.53349,404899,1.44259,"temperate",plants,5
+"LHS 1140 b",20,0.0040355,8.13134,389751,4.38945,"temperate",plants,5
+"Teegarden's Star b",0.5,0.000728997,28.9255,131781,0,"temperate",none,8
+"Teegarden's Star b",1,0.000729064,25.5022,99742.1,1.55048e-13,"temperate",microbial,8
+"Teegarden's Star b",1.5,0.000729131,235.841,4.36355e+06,0,"runaway",none,8
+"Teegarden's Star b",2,0.000729198,175.165,1.83193e+06,0,"runaway",none,8
+"Teegarden's Star b",3,0.000729331,92.2935,411629,0,"runaway",none,8
+"Teegarden's Star b",4,0.000729465,55.7716,133247,0,"runaway",none,8
+"Teegarden's Star b",4.57,0.000729541,41.8464,78529.4,0,"runaway",none,8
+"Teegarden's Star b",5,0.000729599,33.4015,54895.1,0,"runaway",none,8
+"Teegarden's Star b",6,0.000729732,20.5795,26516.3,0,"runaway",none,8
+"Teegarden's Star b",8,0.00073,11.5792,8731.86,0,"runaway",none,8
+"Teegarden's Star b",10,0.000730268,3.65076,373.161,0,"airless",none,8
+"Teegarden's Star b",12,0.000730536,3.4485,317.895,0,"airless",none,8
+"Teegarden's Star b",14,0.000730804,3.29198,279.906,0,"airless",none,8
+"Teegarden's Star b",16,0.000731073,3.16828,251.206,0,"airless",none,8
+"Teegarden's Star b",18,0.000731341,3.06531,228.578,0,"airless",none,8
+"Teegarden's Star b",20,0.00073161,2.98029,209.975,0,"airless",none,8
+"K2-18 b",0.5,0.024184,50.3157,311845,0,"envelope",none,
+"K2-18 b",1,0.0243157,50.8319,311786,0,"envelope",none,
+"K2-18 b",1.5,0.024449,51.349,311699,0,"envelope",none,
+"K2-18 b",2,0.0245836,51.8689,311605,0,"envelope",none,
+"K2-18 b",3,0.0248575,52.9191,311417,0,"envelope",none,
+"K2-18 b",4,0.0251375,53.9839,311232,0,"envelope",none,
+"K2-18 b",4.57,0.0253,54.5974,311128,0,"envelope",none,
+"K2-18 b",5,0.025424,55.0635,311050,0,"envelope",none,
+"K2-18 b",6,0.025717,56.1579,310869,0,"envelope",none,
+"K2-18 b",8,0.0263238,58.3674,310502,0,"envelope",none,
+"K2-18 b",10,0.0269599,60.629,310117,0,"envelope",none,
+"K2-18 b",12,0.0276275,62.9269,309701,0,"envelope",none,
+"K2-18 b",14,0.028329,65.2798,309244,0,"envelope",none,
+"K2-18 b",16,0.029067,67.6994,308736,0,"envelope",none,
+"K2-18 b",18,0.0298446,70.188,308164,0,"envelope",none,
+"K2-18 b",20,0.0306649,72.748,307516,0,"envelope",none,
