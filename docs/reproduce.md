@@ -4,13 +4,15 @@ GENESIS is an SDK of the AIVERSE engine, and its science is reproduced the same
 way it is used: by building the plugin against the engine. There is no separate
 build without AIVERSE. One script does everything, from an empty machine to the
 figures of paper A (the exoplanet model and its validation, ROADMAP 2e,
-[docs/validation.md](validation.md)).
+[docs/validation.md](validation.md)) and paper B (probabilistic biosphere
+timelines, `src/ExoplanetBiosphere.h`, [paper/B](../paper/B/README.md)).
 
 ```sh
 pip install -r tools/reproduce/requirements.txt
 tools/reproduce/reproduce.sh                  # whole CTest, both numeric modes, then figures
 tools/reproduce/reproduce.sh --tests science  # only the exoplanet tests (faster)
 tools/reproduce/reproduce.sh --tests none     # figures only
+tools/reproduce/reproduce.sh --paper B        # only paper B (A, B or all; default all)
 ```
 
 What it does:
@@ -47,6 +49,19 @@ Output, in the checkout:
 | fig9-timelines | stage of life of each catalogue planet from 0.5 to 20 Gyr, measured age | `derive` with `atAgeGyr` |
 
 fig1 (the pipeline diagram) is drawn by hand for the manuscript.
+
+Paper B (`genesis_paperb0/1`, `tools/reproduce/PaperB.cpp`, drawn by
+`tools/reproduce/figures_b.py`) writes `paper/B/data` and `paper/B/figures`
+the same way, also checked byte for byte between the modes (~2 min per mode):
+
+| Figure | Data | From |
+|---|---|---|
+| fig1-waits | posterior expected waits per chance step, gated vs hard | `biosphere::defaultPosterior` |
+| fig2-earth | Earth: P(step by age), with the record and the window | `biosphere::predict` on `earthTrack()` |
+| fig3-holdout | each chance step predicted from the other four | `biosphere::leaveOneOut` |
+| fig4-planets | catalogue planets at their measured age | `biosphere::track`, `predict` |
+| fig5-stars | Earth twin around 0.1-1.2 M_sun stars | `biosphere::track` of a twin |
+| tab1-prior | Earth vs the prior's slowest wait | `biosphere::posterior` with `slowestGyr` |
 
 ## In a container
 

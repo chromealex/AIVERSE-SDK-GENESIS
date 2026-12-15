@@ -8,6 +8,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Added: probabilistic biosphere timelines (paper B)
+- `exoplanet` takes `biosphere` (`true` or `{"curves", "draw"}`): when life, oxygenic photosynthesis, the Great Oxidation, complex cells, animal-grade oxygen, animals and intelligence would happen on the planet, as probabilities under two readings of Earth's record (gated, hard steps), on clocks computed for the planet at every age (liquid water, light, oxygen source vs sinks; pre-main-sequence runaway of red dwarfs). Additive; the `stage` keeps Earth's dates. Model `src/ExoplanetBiosphere.h`, test `exoplanet_biosphere_0/1` (+ parity), paper draft `paper/B`, data and figures through `tools/reproduce/reproduce.sh --paper B` (`genesis_paperb0/1`, `figures_b.py`).
+
 ### Added: the atlas in the living world and in games
 - `world` takes `atlas` (0/1, default on for `planet`/`exoplanet` requests) and adds the planet's `atlas` (the `atlas` method's reply, no extinct lines) to the reply; additive, schema stays 30. `src/AtlasPick.h` picks the atlas species of a place (biome nearest its latitude, seas for swimmers). `genesis_scene`, `genesis_wild` and `kit::read` use them instead of `bodyPlans`/`plantPlans`: the same species ids, plans, colours and mesh vectors as the atlas tree. `kit::Animal`/`kit::Plant` gain `id`, `mesh`, `biomes`; `kit::Planet` gains `atlas`, `landBiome`, `seaBiome`, `atlasAnimals`, `atlasPlants`; `kit::read` takes the latitude. `atlas` biomes gain `latMeanTenths`.
 
