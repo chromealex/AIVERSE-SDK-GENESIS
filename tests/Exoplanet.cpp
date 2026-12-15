@@ -177,6 +177,73 @@ void ages() {
     CHECK(planet(R"({"planet":"kepler-452b","atAgeGyr":12,"biomes":false})")["verdict"]["climate"].str()=="giant-star");
 }
 
+// Phase 2: the liquids and habitats of each planet, a formula and a link
+// behind every number, the levers that would change the verdict, and real
+// planets in every other method.
+plugins::Result call(const char* method,const std::string& args,bool expected=true) {
+    plugins::Result result;
+    plugins::call("genesis",method,args,[&](const plugins::Result& r) { result=r; });
+    plugins::pump();
+    if (result.ok!=expected) std::cerr<<method<<" "<<args<<" -> "<<result.error<<"\n";
+    CHECK(result.ok==expected);
+    return result;
+}
+const V* habitat(const V& v,const std::string& where) {
+    for (const auto& h : v["biochemistry"]["habitats"].arr) if (h["where"].str()==where) return &h;
+    return nullptr;
+}
+void phase2() {
+    // Earth: water first among the liquids, its surface the habitat.
+    const auto e=planet(R"({"planet":"earth","biomes":false,"evolve":false})");
+    CHECK(e["biochemistry"]["solvents"].arr[0]["id"].str()=="water" && e["biochemistry"]["solvents"].arr[0]["rankPermille"].i64()==1000);
+    CHECK(habitat(e,"surface") && (*habitat(e,"surface"))["knownLife"].boolean());
+    // Every derived number says how; observed ones link to the catalogue page; sources have DOIs.
+    CHECK(e["derived"]["greenhouseK"]["how"].str().find("T_surface")!=std::string::npos);
+    CHECK(e["derived"]["starTemperatureK"]["link"].str().find("nssdc.gsfc.nasa.gov")!=std::string::npos);
+    CHECK(e["derived"]["fluxEarth"]["how"].str().find("L / a^2")!=std::string::npos);
+    CHECK(!e["references"].arr.empty() && e["references"].arr[0]["link"].str().rfind("https://",0)==0);
+    for (const auto& w : e["why"].arr) CHECK(w["links"].arr.size()<=w["sources"].arr.size());
+    // Mars: liquid water only under kilometres of ice, kept liquid by internal heat.
+    const auto m=planet(R"({"planet":"mars","biomes":false,"evolve":false})");
+    const auto* under=habitat(m,"subsurface");
+    CHECK(under && (*under)["depthKm"].num()>1 && (*under)["depthKm"].num()<20 && value(m,"heatFluxMilliW")<87);
+    // Venus: a temperate layer in the clouds near 1 bar, but sulfuric acid with no free water.
+    const auto v=planet(R"({"planet":"venus","biomes":false,"evolve":false})");
+    const auto* clouds=habitat(v,"clouds");
+    CHECK(clouds && (*clouds)["solvent"].str()=="sulfuric-acid" && (*clouds)["speculative"].boolean());
+    CHECK(value(v,"cloudDeckPa")>2e4 && value(v,"cloudDeckPa")<3e5 && !habitat(v,"surface"));
+    // K2-18 b: no surface; a hycean ocean is a hypothesis with its rebuttals cited.
+    const auto k=planet(R"({"planet":"k2-18b","biomes":false,"evolve":false})");
+    const auto* hy=habitat(k,"under-envelope");
+    CHECK(hy && (*hy)["speculative"].boolean() && (*hy)["sources"].arr.size()==3);
+    // A dry Titan: liquid methane-ethane at the surface, ranked below water would be.
+    const auto t=planet(R"({"name":"dry Titan","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
+                        R"("radiusEarth":0.36,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
+    const auto* lake=habitat(t,"surface");
+    CHECK(lake && ((*lake)["solvent"].str()=="methane" || (*lake)["solvent"].str()=="ethane") && (*lake)["speculative"].boolean());
+    // Levers: TRAPPIST-1 e is frozen and dry; more water or a kept air would change that.
+    const auto l=planet(R"({"planet":"trappist-1e","biomes":false,"evolve":false,"levers":true})");
+    bool water=false, air=false;
+    for (const auto& c : l["levers"]["changes"].arr) {
+        if (c["key"].str()=="waterOceans" && c["to"].num()>1) water=true;
+        if (c["key"].str()=="atmosphere" && c["stage"].str()!="none") air=true;
+    }
+    CHECK(water && air);
+    // Real planets in other methods: every catalogue planet goes through `world`.
+    for (const auto& entry : ex::entries) {
+        const auto r=plugins::json::parseOr(call("world",std::string(R"({"planet":")")+entry.id+R"(","generations":32})").data);
+        CHECK(r["exoplanet"]["name"].str()==entry.name);
+        dumped+=std::string(entry.id)+" world "+r["status"].str()+" "+r["exoplanet"]["climate"].str()+"\n";
+    }
+    const auto f=plugins::json::parseOr(call("world",R"({"planet":"trappist-1f","generations":32})").data);
+    CHECK(f["exoplanet"]["stage"].str()=="plants" && f["status"].str()!="living");
+    // An explicit key wins over the planet's; catalogue values can be given inline.
+    call("plantplan",R"({"planet":"kepler-442b","temperatureC":20})");
+    call("bodyplan",R"({"exoplanet":{"planet":"earth","semiMajorAU":1.05}})");
+    call("world",R"({"planet":"pandora"})",false);
+    call("world",R"({"planet":"earth","exoplanet":{"planet":"mars"}})",false);
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
@@ -197,6 +264,7 @@ int main(int argc,char** argv) try {
     smooth();
     science();
     ages();
+    phase2();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;
     std::cout<<"exoplanet ok\n";

@@ -41,6 +41,7 @@
 #include "BodyPlan.h"
 #include "DetMath.h"
 #include "ExoplanetColumn.h"
+#include "ExoplanetSolvent.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -128,6 +129,9 @@ struct Planet {
     std::vector<std::string> notes;       // the reasoning, for people
     std::vector<Reason> why;              // every conclusion with its numbers and sources
     Biochemistry biochemistry;
+    // Every liquid life could use, ranked, and the places life could be (ExoplanetSolvent.h).
+    std::vector<SolventState> solvents;
+    std::vector<Habitat> habitats;
     // Values for the life models.
     bodyplan::Environment env;
     double tiltTenths=234, dayHours=24, orbitMilliAU=1000, eccentricityPermille=17;
@@ -837,6 +841,25 @@ inline Planet derive(const Input& measured,double methanePpm) {
             " Pigments would tune to the star's photon peak near "+fmt("%.0f",bio.pigmentPeakNm)+" nm (the Sun's: 636 nm; at most ~1100 nm).",s});
     }
     q.add("rainMm",rain,Source::derived,"mm/yr");
+    // ---- solvents and habitats (ExoplanetSolvent.h) ------------------------------------
+    {
+        Facts f{T,hottest,pressure,co2,std::max(pressure-co2-ch4,0.0),water,mass,radius,age,flux,teq,envelope,runaway,liquid,T<273.15};
+        auto r=solvent::assess(f);
+        q.add("heatFluxMilliW",r.heatFluxMilliW,Source::derived,"mW/m2");
+        if (r.iceShellKm>0) q.add("iceShellKm",r.iceShellKm,Source::derived,"km");
+        if (r.cloudDeckPa>0) q.add("cloudDeckPa",r.cloudDeckPa,Source::derived,"Pa");
+        p.solvents=std::move(r.solvents);
+        p.habitats=std::move(r.habitats);
+        std::string t;
+        std::vector<const char*> s{solvent::ref::nist,solvent::ref::schulze08};
+        for (const auto& h : p.habitats) {
+            t+=(t.empty() ? "" : " ")+std::string(h.where)+" ("+h.solvent+(h.speculative ? ", speculative" : "")+"): "+h.because;
+            for (const char* x : h.sources) if (std::find(s.begin(),s.end(),x)==s.end()) s.push_back(x);
+        }
+        if (t.empty()) t="No liquid that life could use anywhere this model can see: "+
+            (p.solvents.empty() ? std::string() : std::string(p.solvents.front().liquid->formula)+" is "+p.solvents.front().phase+" here.");
+        why.push_back({"habitats",t,s});
+    }
     p.orbitMilliAU=1000*a;
     p.eccentricityPermille=1000*e;
     return p;

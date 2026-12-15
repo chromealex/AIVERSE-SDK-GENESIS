@@ -3,8 +3,10 @@
 //   genesis_scene [request-json]        default: earth with a producer, a grazer and a predator species
 //
 // Controls: drag / arrows orbit, wheel / +- zoom, 1..6 preset (earth, superEarth, ocean, redStar, locked,
-// alteredAir), N new herd seed, G / H gravity -/+ 200 milliG, F camera on the next niche (herd, hunters,
-// flyers, swimmers, crawlers). Idle for 3 s: the camera orbits slowly.
+// alteredAir), P next real planet of the exoplanet catalogue (src/ExoplanetCatalog.h), N new herd seed,
+// G / H gravity -/+ 200 milliG, F camera on the next niche (herd, hunters, flyers, swimmers, crawlers).
+// Idle for 3 s: the camera orbits slowly. A request {"planet":"trappist-1f"} (or GENESIS_SCENE_PLANET=id)
+// starts on a real planet: the world reply then carries its derived conditions and its plans.
 // Env: GENESIS_SCENE_WARMUP=N ticks before the first frame (default 900 = 30 s), GENESIS_SCENE_DISTANCE=metres camera,
 //      GENESIS_SCENE_GLB=<file.glb> draws that static model (its own legs, no gait) instead of the primitive deer.
 //      GENESIS_SCENE_RECORD=<dir> writes frames <dir>/f00000.ppm... at fixed 1/30 s steps, then quits after
@@ -40,6 +42,7 @@
 #include "Critters.h"
 #include "Herd.h"
 #include "Atmosphere.h"
+#include "ExoplanetCatalog.h"
 #include "Biome.h"
 #include "PlantLife.h"
 #include "engine/platform/InputFlow.h"
@@ -48,6 +51,7 @@
 #include "engine/render/Model.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -365,6 +369,7 @@ struct App {
     std::unique_ptr<platform::InputFlowAdapter> adapter;
     pj::Value request;
     I gravity=0;              // 0: the preset's own gravity
+    int planet=-1;            // P: index in the exoplanet catalogue
     int seed=0;
     bool waiting=false;
     std::optional<std::string> reply;
@@ -408,6 +413,11 @@ struct App {
     float skyLatitude=45;
     double lastSky=-1;
     int recordFrames=0, recorded=0, recordPending=0;
+
+    void forget(const char* key) {
+        auto& o=request.obj;
+        o.erase(std::remove_if(o.begin(),o.end(),[&](const pj::Member& m) { return m.first==key; }),o.end());
+    }
 
     void ask() {
         pj::Value r=request;
@@ -486,6 +496,15 @@ struct App {
             "walk=%.2f m/s seed=%d\n",spec.preset.c_str(),spec.status.c_str(),(long long)spec.grazers,
             (long long)herdCapacity(spec),(long long)trees,(long long)spec.gravityMilliG,(long long)spec.temperatureC,
             (long long)spec.lightPermille,herd->walkSpeed(),seed);
+        if (pj::Value doc; pj::parse(data,doc) && doc.find("exoplanet")) {
+            const auto& x=doc["exoplanet"];
+            std::string where;
+            for (const auto& h:x["habitats"].arr) where+=(where.empty() ? "" : ",")+h.str();
+            std::printf("planet %s: %s, %s, life %s, %.0f C, %.0f Pa, star %.0f K, habitats %s, %s\n",x["name"].str().c_str(),
+                x["surface"].str().c_str(),x["climate"].str().c_str(),x["stage"].str().c_str(),x["surfaceC"].num(),
+                x["pressurePa"].num(),x["starTemperatureK"].num(),where.empty() ? "none" : where.c_str(),
+                doc["simulated"].boolean() ? "simulated" : "from plans");
+        }
         adopt();
         const int warm=envInt("GENESIS_SCENE_WARMUP",900);
         for (int i=0;i<warm;++i) herd->tick();
@@ -823,7 +842,7 @@ struct App {
             const auto [name,key]=press(kPresets[i],digits[i]);
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
         }
-        for (const auto& [name,key]:{press("Seed",K::N),press("Lighter",K::G),press("Heavier",K::H),press("Focus",K::F)})
+        for (const auto& [name,key]:{press("Planet",K::P),press("Seed",K::N),press("Lighter",K::G),press("Heavier",K::H),press("Focus",K::F)})
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
         input.registerContext(std::move(c));
         input.activateContext("Scene",0);
@@ -851,6 +870,17 @@ struct App {
             for (int i=0;i<6;++i) if (e.action==kPresets[i] && !waiting) {
                 // Keep the designer brief (creatures, style, seed), swap only the planet.
                 request.set("preset",pj::Value::string(kPresets[i]));
+                forget("planet");
+                gravity=0;
+                ask();
+            }
+            if (e.action=="Planet" && !waiting) {
+                // The next real planet: its catalogue values through the exoplanet model.
+                const auto& list=genesis::exoplanet::entries;
+                planet=(planet+1)%int(list.size());
+                forget("preset");
+                forget("exoplanet");
+                request.set("planet",pj::Value::string(list[std::size_t(planet)].id));
                 gravity=0;
                 ask();
             }
@@ -1237,6 +1267,10 @@ int aiverseMain(int argc,char** argv) {
     if (!pj::parse(text,app.request,&error) || !app.request.isObject()) {
         std::fprintf(stderr,"usage: genesis_scene [request-json]   (%s)\n",error.c_str());
         return 2;
+    }
+    if (const char* id=std::getenv("GENESIS_SCENE_PLANET"); id && *id) {
+        app.forget("preset");
+        app.request.set("planet",pj::Value::string(id));
     }
     platform::AppConfig config;
     config.title="GENESIS — living world";

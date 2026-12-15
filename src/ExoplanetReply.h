@@ -7,6 +7,7 @@
 #include "Evolution.h"
 #include "Exoplanet.h"
 #include "ExoplanetCatalog.h"
+#include "ExoplanetSources.h"
 #include "PlantPlan.h"
 #include "engine/platform/PluginJson.h"
 #include <map>
@@ -53,7 +54,8 @@ inline double decimal(const std::string& s) {
 }
 
 struct Options {
-    bool evolve=true, biomes=true, future=true;
+    bool evolve=true, biomes=true, future=true, levers=false;
+    std::string catalogue;              // the catalogue id the request started from
     evolution::Settings settings;
     std::vector<double> timeline;       // ages to show the planet at, Gyr
 };
@@ -73,6 +75,7 @@ inline Input parse(const std::string& args,Options& o) {
             throw std::invalid_argument("Unknown planet "+id->str()+"; catalogue: "+list);
         }
         in=e->make();
+        o.catalogue=e->id;
     }
     const std::map<std::string,double Input::*> numbers{
         {"starTemperatureK",&Input::teffK},{"starLuminositySun",&Input::luminositySun},
@@ -106,9 +109,9 @@ inline Input parse(const std::string& args,Options& o) {
         } else if (key=="locked") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected locked true or false");
             in.locked=v.b ? 1 : 0;
-        } else if (key=="evolve" || key=="biomes" || key=="future") {
+        } else if (key=="evolve" || key=="biomes" || key=="future" || key=="levers") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected "+key+" true or false");
-            (key=="evolve" ? o.evolve : key=="biomes" ? o.biomes : o.future)=v.b;
+            (key=="evolve" ? o.evolve : key=="biomes" ? o.biomes : key=="future" ? o.future : o.levers)=v.b;
         } else if (key=="timeline") {
             // true: a standard ladder of ages; or a list of ages in Gyr.
             if (v.type==Value::Type::Bool) {
@@ -235,11 +238,35 @@ inline Value verdictValue(const Planet& p) {
 }
 
 inline Value planetValue(const Planet& p,const Options& o) {
+    // Every number with how it was obtained: the catalogue (with its page),
+    // an assumption, or a formula with its papers and their links.
+    std::vector<const char*> cited;
+    auto cite=[&](const char* c) {
+        if (std::find(cited.begin(),cited.end(),c)==cited.end()) cited.push_back(c);
+        return Value::string(c);
+    };
+    auto linksOf=[&](const std::vector<const char*>& v) {
+        auto a=Value::array();
+        for (const char* c : v) if (*sources::url(c)) a.push(Value::string(sources::url(c)));
+        return a;
+    };
+    const auto* entry=o.catalogue.empty() ? nullptr : find(o.catalogue);
     auto derived=Value::object();
     for (const auto& q : p.quantities) {
         auto x=Value::object();
         x.set("value",Value::number(number(q.value))).set("source",Value::string(name(q.source)));
         if (*q.unit) x.set("unit",Value::string(q.unit));
+        if (q.source==Source::observed && entry) {
+            x.set("how",Value::string(std::string("measured: ")+entry->reference)).set("link",Value::string(sources::archive(entry->id,entry->name)));
+        } else if (q.source==Source::observed) {
+            x.set("how",Value::string("given in the request"));
+        } else if (q.source==Source::assumed) {
+            x.set("how",Value::string("assumed: not measured, Earth's or the default value"));
+        } else if (const auto* h=sources::how(q.key)) {
+            auto s=Value::array();
+            for (const char* c : h->sources) s.push(cite(c));
+            x.set("how",Value::string(h->formula)).set("sources",std::move(s)).set("links",linksOf(h->sources));
+        }
         derived.set(q.key,std::move(x));
     }
     auto notes=Value::array();
@@ -248,9 +275,10 @@ inline Value planetValue(const Planet& p,const Options& o) {
     auto why=Value::array();
     for (const auto& r : p.why) {
         auto sources=Value::array();
-        for (const char* s : r.sources) sources.push(Value::string(s));
+        for (const char* s : r.sources) sources.push(cite(s));
         auto x=Value::object();
-        x.set("topic",Value::string(r.topic)).set("because",Value::string(r.text)).set("sources",std::move(sources));
+        x.set("topic",Value::string(r.topic)).set("because",Value::string(r.text)).set("sources",std::move(sources))
+         .set("links",linksOf(r.sources));
         why.push(std::move(x));
     }
     const auto& b=p.biochemistry;
@@ -260,12 +288,150 @@ inline Value planetValue(const Planet& p,const Options& o) {
     if (*b.alternative) bio.set("alternativeSolvent",Value::string(b.alternative));
     if (b.paceEarth>0) bio.set("pacePermille",Value::number(int64_t(std::llround(1000*b.paceEarth))));
     if (*b.temperatureClass) bio.set("temperatureClass",Value::string(b.temperatureClass)).set("beltC",Value::number(number(b.beltC)));
+    auto solvents=Value::array();
+    for (const auto& x : p.solvents) {
+        auto y=Value::object();
+        y.set("id",Value::string(x.liquid->id)).set("formula",Value::string(x.liquid->formula)).set("phase",Value::string(x.phase))
+         .set("meltK",Value::number(number(x.liquid->meltK))).set("boilK",Value::number(number(x.boilK)))
+         .set("marginK",Value::number(number(x.marginK))).set("dielectric",Value::number(number(x.liquid->dielectric)))
+         .set("knownLife",Value::boolean_(x.liquid->knownLife)).set("present",Value::boolean_(x.present))
+         .set("presence",Value::string(x.presence)).set("rankPermille",Value::number(int64_t(std::llround(x.rankPermille))));
+        if (x.presenceAssumed) y.set("presenceAssumed",Value::boolean_(true));
+        if (x.beltOnly) y.set("warmestBeltOnly",Value::boolean_(true));
+        solvents.push(std::move(y));
+    }
+    auto habitats=Value::array();
+    for (const auto& h : p.habitats) {
+        auto y=Value::object(), s=Value::array();
+        for (const char* c : h.sources) s.push(cite(c));
+        y.set("where",Value::string(h.where)).set("solvent",Value::string(h.solvent))
+         .set("temperatureC",Value::number(number(h.temperatureC))).set("pressurePa",Value::number(number(h.pressurePa)));
+        if (h.depthKm>0) y.set("depthKm",Value::number(number(h.depthKm)));
+        y.set("energy",Value::string(h.energy)).set("knownLife",Value::boolean_(h.knownLife)).set("speculative",Value::boolean_(h.speculative))
+         .set("because",Value::string(h.because)).set("sources",std::move(s)).set("links",linksOf(h.sources));
+        habitats.push(std::move(y));
+    }
+    bio.set("solvents",std::move(solvents)).set("habitats",std::move(habitats));
+    auto references=Value::array();
+    for (const char* c : cited) {
+        auto y=Value::object();
+        y.set("cite",Value::string(c));
+        if (*sources::url(c)) y.set("link",Value::string(sources::url(c)));
+        references.push(std::move(y));
+    }
     auto v=Value::object();
     v.set("name",Value::string(p.name)).set("derived",std::move(derived)).set("verdict",std::move(verdict))
      .set("biochemistry",std::move(bio)).set("why",std::move(why))
      .set("notes",std::move(notes)).set("request",plugins::json::parseOr(request(p)))
-     .set("life",life(p,o));
+     .set("life",life(p,o)).set("references",std::move(references));
     return v;
+}
+
+// What would change the verdict: for each input this model is least sure of,
+// the smallest change (searched in steps) that moves the planet to another
+// stage of life or climate. A contrastive "why": TRAPPIST-1 e is frozen
+// because it lost its water; with 3 Earth oceans it would have seas.
+inline Value levers(const Input& measured,const Planet& base) {
+    Input in=measured;
+    // Measured surface values would pin the answer: levers vary the physics.
+    in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=unknown;
+    const auto start=derive(in);
+    struct Knob { const char* key; const char* what; double base; double lo, hi; };   // lo, hi absolute
+    const double a=value(start,"semiMajorAU"), age=known(in.atAgeGyr) ? in.atAgeGyr : value(start,"ageGyr");
+    const Knob knobs[]={
+        {"semiMajorAU","distance from the star",a,a/2,a*2},
+        {"waterOceans","starting water",known(in.waterOceans) ? in.waterOceans : 1,0.01,100},
+        {"volatilesPermille","starting air and carbon",known(in.volatilesPermille) ? in.volatilesPermille : 1000,10,100000},
+        {"atAgeGyr","age",age,0.05,20},
+        {"photosynthesisEdgeNm","red edge of photosynthesis",in.photosynthesisEdgeNm,600,1100},
+    };
+    static constexpr double steps[]={1.05,1.1,1.2,1.35,1.5,2,3,5,10,30,100};
+    auto out=Value::array();
+    auto set=[&](Input& x,const char* key,double v) {
+        const std::string k=key;
+        if (k=="semiMajorAU") { x.semiMajorAU=v; x.periodDays=unknown; }
+        else if (k=="waterOceans") x.waterOceans=v;
+        else if (k=="volatilesPermille") x.volatilesPermille=v;
+        else if (k=="atAgeGyr") x.atAgeGyr=v;
+        else x.photosynthesisEdgeNm=v;
+    };
+    auto add=[&](const char* key,const char* what,double from,double to,const Planet& f) {
+        auto y=Value::object();
+        y.set("key",Value::string(key)).set("from",Value::number(number(from))).set("to",Value::number(number(to)))
+         .set("factor",Value::number(number(to/from))).set("stage",Value::string(name(f.stage))).set("climate",Value::string(f.climate))
+         .set("because",Value::string(std::string(what)+" "+number(from)+" -> "+number(to)+": "+f.climate+", life "+name(f.stage)+
+              (f.why.empty() ? std::string() : ". "+f.why[std::min<std::size_t>(5,f.why.size()-1)].text)));
+        out.push(std::move(y));
+    };
+    for (const auto& k : knobs) for (int dir : {1,-1}) {
+        for (double m : steps) {
+            const double v=dir>0 ? k.base*m : k.base/m;
+            if (v<k.lo || v>k.hi) break;
+            auto x=in;
+            set(x,k.key,v);
+            const auto f=derive(x);
+            if (f.stage!=start.stage || std::string(f.climate)!=start.climate) { add(k.key,k.what,k.base,v,f); break; }
+        }
+    }
+    if (!in.retained) {
+        auto x=in;
+        x.retained=true;
+        const auto f=derive(x);
+        if (f.stage!=start.stage || std::string(f.climate)!=start.climate) {
+            auto y=Value::object();
+            y.set("key",Value::string("atmosphere")).set("to",Value::string("retained")).set("stage",Value::string(name(f.stage)))
+             .set("climate",Value::string(f.climate))
+             .set("because",Value::string(std::string("If the planet had kept an Earth-like air and ocean: ")+f.climate+", life "+name(f.stage)+"."));
+            out.push(std::move(y));
+        }
+    }
+    (void)base;
+    auto r=Value::object();
+    r.set("baseline",Value::string(std::string(start.climate)+", life "+name(start.stage)+
+          (known(measured.pressurePa) || known(measured.temperatureC) || known(measured.carbonDioxidePpm) ? " (measured surface values set aside: the physics alone)" : "")))
+     .set("changes",std::move(out));
+    return r;
+}
+
+// A request of any other method may name a real planet: `"planet": "<id>"`
+// or `"exoplanet": {<exoplanet request>}`. It is replaced by the planet's
+// derived conditions as `world` keys (the `request` of the exoplanet reply);
+// keys given explicitly win. `summary` receives the planet's name and verdict.
+struct Expanded { std::string args; bool planet=false; Value summary; Planet derived; std::string id; };
+inline Expanded expand(const std::string& args) {
+    Expanded e;
+    e.args=args;
+    Value obj;
+    if (!plugins::json::parse(args,obj) || !obj.isObject()) return e;
+    const auto* id=obj.find("planet");
+    const auto* ex=obj.find("exoplanet");
+    if (!id && !ex) return e;
+    if (id && ex) throw std::invalid_argument("Give planet or exoplanet, not both");
+    if (id && id->type!=Value::Type::String) return e;        // not a catalogue id: leave it to the method
+    if (ex && !ex->isObject()) throw std::invalid_argument("Expected exoplanet as an exoplanet request object");
+    Options o;
+    auto inner=Value::object();
+    if (id) inner.set("planet",*id); else inner=*ex;
+    const auto in=parse(plugins::json::dump(inner),o);
+    const auto p=derive(in);
+    auto out=Value::object();
+    for (const auto& [k,v] : obj.obj) if (k!="planet" && k!="exoplanet") out.set(k,v);
+    const auto keys=plugins::json::parseOr(request(p));
+    for (const auto& [k,v] : keys.obj) if (!out.find(k)) out.set(k,v);
+    e.args=plugins::json::dump(out);
+    e.planet=true;
+    e.id=o.catalogue;
+    auto sum=verdictValue(p);
+    sum.set("name",Value::string(p.name));
+    if (!o.catalogue.empty()) sum.set("id",Value::string(o.catalogue));
+    sum.set("surfaceC",Value::number(number(value(p,"surfaceK")-273.15))).set("pressurePa",Value::number(number(value(p,"pressurePa"))))
+       .set("starTemperatureK",Value::number(number(value(p,"starTemperatureK"))));
+    auto habitats=Value::array();
+    for (const auto& h : p.habitats) habitats.push(Value::string(std::string(h.where)+":"+h.solvent+(h.speculative ? "?" : "")));
+    sum.set("habitats",std::move(habitats));
+    e.summary=std::move(sum);
+    e.derived=p;
+    return e;
 }
 
 inline std::string reply(const std::string& args) {
@@ -276,6 +442,7 @@ inline std::string reply(const std::string& args) {
     out.set("schema",Value::number(int64_t(1))).set("experiment",Value::string("exoplanet"));
     auto main=planetValue(p,o);
     for (const auto& [k,v] : main.obj) out.set(k,v);
+    if (o.levers) out.set("levers",levers(in,p));
     // Plants but not yet animals: the same planet when its air has the oxygen
     // (older star, same light), so a game can show what is coming.
     if (o.future && p.stage==Stage::plants) {

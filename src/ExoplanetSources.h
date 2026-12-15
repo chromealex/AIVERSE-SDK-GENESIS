@@ -1,0 +1,151 @@
+#pragma once
+// Why every number of the `exoplanet` reply is what it is: the formula behind
+// each derived quantity, the papers it comes from, and a link (DOI or page)
+// for every source. Model: Exoplanet.h; docs: docs/exoplanet.md.
+#include "Exoplanet.h"
+#include "ExoplanetCatalog.h"
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace aiverse::genesis::exoplanet::sources {
+namespace r=detail::ref;
+namespace s=solvent::ref;
+
+// DOI (or page) of every source cited by the model.
+struct Link { const char* cite; const char* url; };
+inline const std::vector<Link>& links() {
+    static const std::vector<Link> v{
+        {r::kippenhahn,"https://doi.org/10.1007/978-3-642-30304-3"},
+        {r::gough81,"https://doi.org/10.1007/BF00151270"},
+        {r::dodd17,"https://doi.org/10.1038/nature21377"},
+        {r::planavsky14,"https://doi.org/10.1038/ngeo2122"},
+        {r::kopparapu13,"https://doi.org/10.1088/0004-637X/765/2/131"},
+        {r::leconte13,"https://doi.org/10.1038/nature12827"},
+        {r::segura03,"https://doi.org/10.1089/153110703322736024"},
+        {r::rugheimer15,"https://doi.org/10.1088/0004-637X/809/1/57"},
+        {r::kopparapu14,"https://doi.org/10.1088/2041-8205/787/2/L29"},
+        {r::zeng16,"https://doi.org/10.3847/0004-637X/819/2/127"},
+        {r::zahnle17,"https://doi.org/10.3847/1538-4357/aa7846"},
+        {r::ribas05,"https://doi.org/10.1086/427977"},
+        {r::jackson12,"https://doi.org/10.1111/j.1365-2966.2012.20657.x"},
+        {r::watson81,"https://doi.org/10.1016/0019-1035(81)90101-9"},
+        {r::walker81,"https://doi.org/10.1029/JC086iC10p09776"},
+        {r::abbot12,"https://doi.org/10.1088/0004-637X/756/2/178"},
+        {r::manabe67,"https://doi.org/10.1175/1520-0469(1967)024%3C0241:TEOTAW%3E2.0.CO;2"},
+        {r::pierrehumbert10,"https://doi.org/10.1017/CBO9780511780783"},
+        {r::forster21,"https://doi.org/10.1017/9781009157896.009"},
+        {r::hansen74,"https://doi.org/10.1007/BF00168069"},
+        {r::goldblatt13,"https://doi.org/10.1038/ngeo1892"},
+        {r::menou15,"https://doi.org/10.1016/j.epsl.2015.07.046"},
+        {r::shields13,"https://doi.org/10.1089/ast.2012.0961"},
+        {r::gladman96,"https://doi.org/10.1006/icar.1996.0117"},
+        {r::koll22,"https://doi.org/10.3847/1538-4357/ac3b48"},
+        {r::kharecha05,"https://doi.org/10.1111/j.1472-4669.2005.00049.x"},
+        {r::arney16,"https://doi.org/10.1089/ast.2015.1422"},
+        {r::lehmer18,"https://doi.org/10.3847/1538-4357/aac104"},
+        {r::lyons14,"https://doi.org/10.1038/nature13068"},
+        {r::catling05,"https://doi.org/10.1089/ast.2005.5.415"},
+        {r::kiang07,"https://doi.org/10.1089/ast.2006.0108"},
+        {r::takai08,"https://doi.org/10.1073/pnas.0712334105"},
+        {r::mykytczuk13,"https://doi.org/10.1038/ismej.2013.8"},
+        {r::gillooly01,"https://doi.org/10.1126/science.1061967"},
+        {r::nrc07,"https://doi.org/10.17226/11919"},
+        {r::bains04,"https://doi.org/10.1089/153110704773600203"},
+        {r::stevenson15,"https://doi.org/10.1126/sciadv.1400067"},
+        {r::sandstrom20,"https://doi.org/10.1126/sciadv.aax0272"},
+        {r::mccollom13,"https://doi.org/10.2113/gselements.9.2.129"},
+        {s::nist,"https://webbook.nist.gov/chemistry/"},
+        {s::schulze08,"https://doi.org/10.1007/978-3-540-76817-3"},
+        {s::kuhn79,"https://doi.org/10.1016/0019-1035(79)90126-X"},
+        {s::mckay05,"https://doi.org/10.1016/j.icarus.2005.05.018"},
+        {s::budisa14,"https://doi.org/10.3390/life4030331"},
+        {s::hallsworth21,"https://doi.org/10.1038/s41550-021-01391-3"},
+        {s::stevenson17,"https://doi.org/10.1111/1462-2920.13597"},
+        {s::seager21,"https://doi.org/10.1089/ast.2020.2244"},
+        {s::seager23,"https://doi.org/10.1073/pnas.2220007120"},
+        {s::madhusudhan21,"https://doi.org/10.3847/1538-4357/abfd9c"},
+        {s::shorttle24,"https://doi.org/10.3847/2041-8213/ad206e"},
+        {s::wogan24,"https://doi.org/10.3847/2041-8213/ad2616"},
+        {s::davies10,"https://doi.org/10.5194/se-1-5-2010"},
+        {s::petrenko99,""},
+    };
+    return v;
+}
+inline const char* url(const char* cite) {
+    for (const auto& l : links()) if (l.cite==cite || std::string_view(l.cite)==cite) return l.url;
+    return "";
+}
+
+// How a derived quantity is computed, and from which papers.
+struct How { const char* key; const char* formula; std::vector<const char*> sources; };
+inline const std::vector<How>& table() {
+    static const std::vector<How> v{
+        {"starTemperatureK","T = 5772 K (L / R^2)^(1/4) from luminosity and radius (Stefan-Boltzmann)",{r::kippenhahn}},
+        {"starLuminositySun","L = R^2 (T / 5772 K)^4, or main sequence L = M^4 (M > 0.43), 0.23 M^2.3 below",{r::kippenhahn}},
+        {"starMassSun","main-sequence mass-luminosity relation inverted: M = L^(1/4), or (L / 0.23)^(1/2.3) for L < 0.033",{r::kippenhahn}},
+        {"mainSequenceGyr","t_ms = 10 Gyr M^-2.5",{r::kippenhahn}},
+        {"luminosityAtAgeSun","L(t) = L_now (1 - 0.625 t_now / t_ms) / (1 - 0.625 t / t_ms): the Sun's brightening (70 % at birth) scaled to the star's lifetime",{r::gough81}},
+        {"redPermille","share of 565-780 nm in 380-780 nm of a Planck spectrum at T_eff, Sun = 500",{r::kiang07}},
+        {"semiMajorAU","Kepler III: a^3 = M P^2 (AU, M_sun, years)",{}},
+        {"periodDays","Kepler III: P = 365.25 d sqrt(a^3 / M)",{}},
+        {"fluxEarth","S = L / a^2 / sqrt(1 - e^2): orbit-mean starlight vs Earth's",{}},
+        {"massEarth","m = m sin i / 0.866 (median random orientation), or Earth-like rock m = R^(1/0.27)",{r::zeng16}},
+        {"radiusEarth","Earth-like rock R = M^0.27",{r::zeng16}},
+        {"gravityG","g = M / R^2 (Earth units)",{}},
+        {"escapeKmS","v_esc = 11.19 km/s sqrt(M / R)",{}},
+        {"densityEarth","rho = M / R^3 (Earth units)",{}},
+        {"waterMassPermille","radius above the rock line: 50 % water at +25 % (2 % tolerance), envelope beyond +30 %",{r::zeng16}},
+        {"runawayFluxEarth","1.1 S_eff,runaway(T_eff) M^0.044: Kopparapu polynomial, mass term, 10 % for 3D clouds",{r::kopparapu13,r::kopparapu14,r::leconte13}},
+        {"maxGreenhouseFluxEarth","S_eff,max-greenhouse(T_eff) polynomial",{r::kopparapu13}},
+        {"zonePermille","(S_inner - S) / (S_inner - S_outer): 0 at the runaway edge, 1000 at the outer edge",{r::kopparapu13}},
+        {"xuvTotalEarth","lifetime X-ray + EUV dose: 1e-3 L saturated for t_sat = 0.1 Gyr M^-2, then t^-1.23, at a^-2, vs Earth's",{r::ribas05,r::jackson12}},
+        {"xuvNowEarth","present XUV flux: (t / t_sat)^-1.23 after saturation, at a^-2, vs Earth's",{r::ribas05,r::jackson12}},
+        {"shorelinePermille","r = 4.2 (v_esc / v_earth)^4 / XUV dose; kept air r^4 / (1 + r^4) (Mars on the line)",{r::zahnle17}},
+        {"lockingGyr","t = w a^6 I Q / (3 G M*^2 k2 R^5), Q = 100, k2 = 0.3, I = 0.33 m R^2, 12 h start",{r::gladman96}},
+        {"locked","tidally locked when the despinning time is shorter than the age",{r::gladman96}},
+        {"dayHours","a locked planet's day is its year",{r::gladman96}},
+        {"tiltDeg","tides erase a locked planet's tilt",{r::gladman96}},
+        {"waterOceans","energy-limited escape: W = W0 exp(-0.4 (XUV R^3 / M^2 - 1)), Mars keeps ~15 %",{r::watson81}},
+        {"pressurePa","Earth's inventory per mass: p = 1 atm g^2 x kept share, plus the CO2 of the carbonate-silicate balance",{r::zahnle17,r::walker81}},
+        {"carbonDioxidePpm","CO2 where weathering (p/p_e)^0.5 e^(0.09 dT) (1 + 0.045 dT)^0.65 x land balances outgassing M (t/4.57)^-0.5",{r::walker81,r::abbot12,r::menou15}},
+        {"methanePpm","biogenic CH4 = productivity x 1000 / (1 + 554 O2/O2_e) ppm, <= 0.1 CO2 (haze), solved with the climate",{r::kharecha05,r::arney16}},
+        {"bondAlbedo","Rayleigh layer (tau = 0.0088 lambda^-4.05 per Earth column, star's spectrum) over clouds + ground calibrated on Earth, plus ice",{r::hansen74,r::shields13}},
+        {"equilibriumK","T_eq = (S 1361 W/m2 (1 - A) / 4 sigma)^(1/4)",{}},
+        {"surfaceK","radiative-convective column: absorbed = emitted, H2O/CO2/CH4 bands on a moist adiabat; warm stable root",{r::manabe67,r::pierrehumbert10,r::forster21}},
+        {"greenhouseK","T_surface - T_eq",{r::pierrehumbert10}},
+        {"longwaveTau","grey-equivalent infrared optical depth of the column",{r::pierrehumbert10}},
+        {"warmestK","spinning: mean + 15 K tropics; locked: day side (4 f)^(1/4) x mean with Koll's redistribution f",{r::koll22}},
+        {"nightK","locked night side: (2 - 4 f)^(1/4) x mean",{r::koll22}},
+        {"oceanPermille","1 - exp(-1.238 W g): Earth's oceans cover 71 %",{}},
+        {"photonsEarth","S x photons of 400 nm..edge per watt of a Planck spectrum vs the Sun's 400-750 nm",{r::lehmer18,r::kiang07}},
+        {"photosynthesisPermille","photons x warmth of the producer belt x water x thawed area",{r::lehmer18}},
+        {"oxygenPermille","O2 = 21 % x logistic((t - 0.7 Gyr) / tau_ox) / Earth's, tau_ox ~ 1 / productivity",{r::lyons14,r::lehmer18}},
+        {"animalsFromAgeGyr","the age when O2 passes 2.1 kPa on the same logistic",{r::catling05}},
+        {"radiationPermille","surface dose ~ XUV_now^(1/4) / (air column + 0.05)",{}},
+        {"magneticPermille","field ~ sqrt(M) min(1, (24 h / day)^0.2), rough",{}},
+        {"uvbEarthTop","S x Planck share of 280-315 nm vs the Sun's: UV-B at the top of the air",{r::rugheimer15,r::segura03}},
+        {"rainMm","900 mm S (1 - A) / 0.70 e^(0.02 dT) sqrt(ocean / 0.71)",{}},
+        {"heatFluxMilliW","Earth's 87 mW/m2 x M / R^2 x (age / 4.57 Gyr)^-0.5 (radiogenic heat per mass, decaying)",{s::davies10}},
+        {"iceShellKm","conductive ice: d = 2.5 W/m/K (273 K - T_surface) / heat flux",{s::petrenko99,s::davies10}},
+        {"cloudDeckPa","dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) .. 0.286 (N2): the level at 300 K",{r::pierrehumbert10}},
+    };
+    return v;
+}
+inline const How* how(std::string_view key) {
+    for (const auto& h : table()) if (key==h.key) return &h;
+    return nullptr;
+}
+
+// Where an observed catalogue value comes from.
+inline std::string archive(std::string_view id,const char* name) {
+    if (id=="earth" || id=="mars" || id=="venus") return "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"+std::string(id)+"fact.html";
+    std::string u="https://exoplanetarchive.ipac.caltech.edu/overview/";
+    for (const char* c=name; *c; ++c) {
+        if (*c==' ') u+="%20";
+        else if (*c=='\'') u+="%27";
+        else u+=*c;
+    }
+    return u;
+}
+} // namespace aiverse::genesis::exoplanet::sources
