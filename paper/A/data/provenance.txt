@@ -1,0 +1,8 @@
+GENESIS commit:  b587b0f35c71e31c52cbcf1b3e55c88c9eb882b7
+AIVERSE commit:  7d8b7b3cddb3cf5cc38aeb39a9b1908793ff3091
+compiler:        c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake:           cmake version 3.28.3
+python:          Python 3.13.18, matplotlib 3.11.2
+CTest (all):  100% tests passed, 0 tests failed out of 132
+samples/planet:  256 (catalogue errors, fig8)
+numeric modes:   figure data byte-identical in modes 0 and 1

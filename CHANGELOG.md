@@ -8,6 +8,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Added: paper A reproduces through the engine
+- `tools/reproduce/reproduce.sh` fetches AIVERSE at the pinned revision, builds GENESIS, runs CTest in both numeric modes, writes the data of every paper-A figure with `genesis_paper0`/`genesis_paper1` (`tools/reproduce/PaperData.cpp`, byte-identical in both modes) and draws them (`tools/reproduce/figures.py`) into `paper/A/data` and `paper/A/figures`; `tools/reproduce/Dockerfile` does the same in a container ([docs/reproduce.md](docs/reproduce.md)).
+- `CITATION.cff` (cites the AIVERSE engine at the pin) and `.zenodo.json` (archive metadata; no release or DOI yet).
+
 ### Changed: the exoplanet climate is validated, not tuned to Earth
 - Habitable-zone edges are Kopparapu et al. (2014) as published: runaway edge for 0.1, 1 and 5 Earth masses (linear in log mass) instead of the 2013 fit x M^0.044 x 1.1. An Earth twin runs away at 1.107 S_earth (was 1.142); the locked edge around a 3400 K star is 1.13 S_earth (was 1.21). New `zone` rows in `exoplanet_validation` check the edges against the column (runaway within 7 % at 2600-5780 K; maximum greenhouse and the model's freezing edge are recorded misses).
 - The column (`src/ExoplanetColumn.h`) now takes H2O and CO2 from correlated-k tables made from HITRAN 2016 lines (19 bands x 7 g-points, generated `src/ExoplanetOpacity.h`), switches the MT_CKD water continuum on, uses HITRAN CO2-CO2 collision absorption and Earth's measured cloud and clear-sky budget (CERES) instead of an albedo tuned to put Earth at 288 K. Derived Earth is now ~292 K, derived Venus ~550 K (both documented misses). `exoplanet` request key `surfaceAlbedo` and reply quantity `areaMeanK` (locked planets) are additive; schema stays 1.
