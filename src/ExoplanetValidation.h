@@ -22,6 +22,7 @@
 #include "Exoplanet.h"
 #include "ExoplanetCatalog.h"
 #include "ExoplanetReference.h"
+#include "ExoplanetShoreline.h"
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -60,20 +61,6 @@ inline Input thai(bool co2World,bool ocean) {
     p.waterOceans=ocean ? 1 : 0;
     p.retained=true;
     return p;
-}
-struct Rocky { const char* name; double teff, logL, mstar, rstar, age, a, days, mass, radius; const char* ref; };
-// Default parameter sets of the NASA Exoplanet Archive (age NaN: unknown).
-inline const std::vector<Rocky>& rocky() {
-    static const std::vector<Rocky> v={
-        {"TRAPPIST-1 b",2566,-3.26,0.0898,0.1192,7.6,0.01154,1.510826,1.374,1.116,"Greene et al. 2023; Ducrot et al. 2025; Gillon et al. 2025"},
-        {"TRAPPIST-1 c",2566,-3.26,0.0898,0.1192,7.6,0.01580,2.421937,1.308,1.097,"Zieba et al. 2023; Gillon et al. 2025"},
-        {"LHS 3844 b",3080,-2.57,0.151,0.189,7.8,0.00624,0.4629297,2.37,1.286,"Kreidberg et al. 2019"},
-        {"GJ 1132 b",3270,-2.36,0.181,0.207,unknown,0.0153,1.62893,1.62,1.16,"Xue et al. 2024"},
-        {"GJ 486 b",3317,-1.939,0.312,0.3243,unknown,0.01714,1.46712127,2.77,1.289,"Weiner Mansfield et al. 2024"},
-        {"LTT 1445 A b",3340,-2.046,0.257,0.265,unknown,0.03813,5.3587657,2.87,1.305,"Wachiraphan et al. 2025"},
-        {"GJ 367 b",3522,-1.54,0.455,0.458,unknown,0.00709,0.3219225,0.633,0.699,"Zhang et al. 2024"},
-        {"LHS 1140 c",3096,-2.4,0.1844,0.2159,unknown,0.0270,3.77794,1.91,1.272,"Fortune et al. 2025"}};
-    return v;
 }
 }
 
@@ -162,14 +149,14 @@ inline std::vector<Row> rows() {
     }
     add({"THAI","Hab2 planetary albedo",value(derive(thai(true,true)),"bondAlbedo"),0.18,0.12,0.24,"","THAI II GCMs 0.15-0.21"});
 
-    // ---- JWST: no thick air on hot rocky planets -------------------------------------
-    for (const auto& r : rocky()) {
-        Input p;
-        p.name=r.name; p.teffK=r.teff; p.luminositySun=std::pow(10.0,r.logL); p.massSun=r.mstar; p.radiusSun=r.rstar;
-        p.ageGyr=r.age; p.semiMajorAU=r.a; p.periodDays=r.days; p.massEarth=r.mass; p.radiusEarth=r.radius;
-        const double bar=value(derive(p),"pressurePa")/1e5;
-        Row row{"JWST",std::string(r.name)+" surface pressure",bar,0,0,0.1,"bar",r.ref};
-        row.known=std::string(r.name)=="LTT 1445 A b";
+    // ---- Cosmic shoreline: the calibration sample (tools/validation/Shoreline.cpp) ----
+    // JWST rocky planets, airless and thin-aired Solar System bodies; the shoreline
+    // was fitted on all but the lava worlds, whose air is likely outgassed (known).
+    for (const auto& b : shoreline::bodies()) {
+        const double bar=value(derive(b.input),"pressurePa")/1e5;
+        const bool solar=b.name=="Mercury" || b.name=="Moon" || b.name=="Mars" || b.name=="Earth" || b.name=="Venus";
+        Row row{solar ? "shoreline" : "JWST",b.name+" surface pressure",bar,0,b.lo/1e5,b.hi/1e5,"bar",b.ref};
+        row.known=b.lava;
         add(row);
     }
     return out;

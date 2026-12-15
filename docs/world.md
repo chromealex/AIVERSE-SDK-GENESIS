@@ -10,7 +10,7 @@
 
 Параметры планеты — те же ключи, что и у `fauna`: `preset` (`earth`, `superEarth`, `ocean`, `redStar`, `locked`, `alteredAir`), `generations` от 0 до 512 (по умолчанию 192), параметры планеты (`gravityMilliG`, `temperatureC`, `oxygenPermille`, `pressurePa`, `lightPermille`), климата (`oceanPermille`, `rainMm`, `redPermille`, `radiationPermille`, `magneticPermille`, `locked`), орбиты и газов. Пресет применяется первым, отдельные ключи переопределяют его. Ключи `lineage` и `diet` отклоняются: `world` сам выбирает линии и рационы.
 
-Реальная планета: `{"planet":"trappist-1f"}` или `{"exoplanet":{…запрос exoplanet…}}` подставляет её выведенные условия ([exoplanet.md](exoplanet.md)); явные ключи важнее. Если планета внутри условий симуляции (0,6–2 а. е., 12–30 % O2, 0,65–1,5 атм, −10…40 °C), мир симулируется как обычно (`"simulated": true`); иначе тот же ответ собирается из планов самой планеты (`"simulated": false`, `limits` — почему, сообщество — земное, умноженное на фотосинтез планеты, с пометкой `estimated`). В обоих случаях в ответе есть `exoplanet`: имя, вердикт и места обитания.
+Реальная планета: `{"planet":"toi-700d"}` или `{"exoplanet":{…запрос exoplanet…}}` подставляет её выведенные условия ([exoplanet.md](exoplanet.md)); явные ключи важнее. Если планета внутри условий симуляции (0,6–2 а. е., 12–30 % O2, 0,65–1,5 атм, −10…40 °C), мир симулируется как обычно (`"simulated": true`); иначе тот же ответ собирается из планов самой планеты (`"simulated": false`, `limits` — почему, сообщество — земное, умноженное на фотосинтез планеты, с пометкой `estimated`). В обоих случаях в ответе есть `exoplanet`: имя, вердикт и места обитания.
 
 ```json
 {"preset":"ocean","gravityMilliG":1400,"generations":96}
