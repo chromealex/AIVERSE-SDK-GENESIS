@@ -89,7 +89,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
@@ -362,6 +362,10 @@ set_tests_properties(coat_parity PROPERTIES DEPENDS "coat_0;coat_1")
 add_executable(morph_loft tests/MorphLoft.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_loft PRIVATE src examples/scene ${AIVERSE_ROOT})
 add_test(NAME morph_loft COMMAND morph_loft "${CMAKE_SOURCE_DIR}/morphospace/references")
+# Blended game bodies and plant crowns (src/MorphBlend.h, src/MorphCrown.h): one manifold skin per reference animal, leaf clumps.
+add_executable(morph_blend tests/MorphBlend.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph_blend PRIVATE src examples/scene ${AIVERSE_ROOT})
+add_test(NAME morph_blend COMMAND morph_blend "${CMAKE_SOURCE_DIR}/morphospace/references")
 # Faces on one skin and grown coats (src/MorphFace.h, src/MorphFur.h): blendshapes, mouth bag, fur shells, feather cards.
 add_executable(morph_face tests/MorphFace.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_face PRIVATE src examples/scene ${AIVERSE_ROOT})

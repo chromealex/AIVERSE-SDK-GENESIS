@@ -5,6 +5,7 @@
 // time budget.
 #include "Wild.h"
 #include "Quality.h"
+#include "FrameReport.h"
 #include "Residency.h"
 #include "engine/platform/Plugins.h"
 #include <chrono>
@@ -601,6 +602,38 @@ void qualities(const Spec& s,const std::vector<eco::Genome>& L) {
     CHECK(low.lodPx[0]>140 && low.maxDrawn<20000 && low.treeM<320 && low.shadows==2);
     for (int i=0;i<2000;++i) g.frame(5);
     CHECK(g.level()==0 && g.look().maxDrawn==20000);
+    // Triangles over the profile's cap step the look down even when frames are fast (vsync hides the
+    // GPU), and it comes back only when there is room for a quarter more.
+    {
+        const auto mob=quality::profile(Tier::mobile).look;
+        CHECK(mob.maxTriangles>0 && mob.maxTriangles<quality::profile(Tier::low).look.maxTriangles &&
+              quality::profile(Tier::high).look.maxTriangles<quality::profile(Tier::ultra).look.maxTriangles);
+        quality::Governor t(mob);
+        for (int i=0;i<200;++i) t.frame(10,mob.maxTriangles*2);
+        CHECK(t.level()>=1);
+        const int heavy=t.level();
+        for (int i=0;i<2000;++i) t.frame(10,mob.maxTriangles*9/10);
+        CHECK(t.level()==heavy);   // 90 % of the cap: no room to step up
+        for (int i=0;i<2000;++i) t.frame(10,mob.maxTriangles/2);
+        CHECK(t.level()==0);
+        // A hot phone: serious holds two levels down, critical the bottom, nominal releases it.
+        CHECK(t.thermal(2) && t.level()==2 && t.look().treeM<mob.treeM);
+        CHECK(t.thermal(3) && t.level()==quality::Governor::kLevels);
+        for (int i=0;i<2000;++i) t.frame(5,0);
+        CHECK(t.level()==quality::Governor::kLevels);
+        CHECK(t.thermal(0) && t.level()==0);
+    }
+    // The frame report: percentiles past the warm-up, hitches over twice the budget.
+    {
+        report::FrameReport r;
+        r.warmup=10;
+        for (int i=0;i<110;++i) { report::Frame f; f.cpuMs=i<10 ? 500 : double(i-10); f.intervalMs=i==60 ? 100 : 33; f.triangles=1000; r.add(f); }
+        r.set("tier","mobile");
+        const auto j=r.json(33.3);
+        CHECK(report::FrameReport::percentile({1,2,3,4,5},.5)==3 && report::FrameReport::percentile({0,10},.95)==9.5);
+        CHECK(j.find("\"measuredFrames\": 100")!=std::string::npos && j.find("\"hitches\": 1,")!=std::string::npos);
+        CHECK(j.find("\"max\": 99}")!=std::string::npos && j.find("\"tier\": \"mobile\"")!=std::string::npos);
+    }
     // Same seed and inputs, different look: the simulation does not change.
     {
         World a(living::Config{},wildSpecies(s,L),wildGround(s),9), b(living::Config{},wildSpecies(s,L),wildGround(s),9);

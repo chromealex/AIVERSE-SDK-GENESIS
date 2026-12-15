@@ -30,8 +30,14 @@
 #include "Living.h"
 #include "Residency.h"
 #include "engine/render/Model.h"
+#include "engine/render/GpuOwnedMemory.h"
 #include "engine/render/Renderer3D.h"
 #include <functional>
+#include <chrono>
+#include <condition_variable>
+#include <filesystem>
+#include <mutex>
+#include <thread>
 #include <cmath>
 #include <deque>
 #include <map>
@@ -210,6 +216,15 @@ inline int addSkinnedLods(render::Model& m,const std::array<float,3>& ratios={.3
     attrs.reserve(m.vertices.size()*3);
     for (const auto& v:m.vertices) attrs.insert(attrs.end(),{v.nrm.x,v.nrm.y,v.nrm.z});
     const float weights[3]={.5f,.5f,.5f};
+    // The baked GLBs split vertices along UV seams and hard edges, so with the border locked almost
+    // nothing could collapse (no LOD level at all). Simplify a copy of the indices welded by position:
+    // seams become interior edges, while open borders and the borders between primitives (materials)
+    // stay locked. A coarse triangle takes the welded vertex's UV and normal; at LOD distances that is
+    // not visible, and its joints are the same (same position, same skin).
+    std::vector<uint32_t> welded(m.indices.size());
+    if (!m.indices.empty())
+        meshopt_generateShadowIndexBuffer(welded.data(),m.indices.data(),m.indices.size(),&m.vertices[0].pos.x,m.vertices.size(),
+                                          sizeof(float)*3,sizeof(ModelVertex));
     for (std::size_t mi=0;mi<count;++mi) {
         if (!m.meshes[mi].lods.empty() || m.meshes[mi].primitives.empty()) continue;
         std::size_t previous=0;
@@ -231,13 +246,28 @@ inline int addSkinnedLods(render::Model& m,const std::array<float,3>& ratios={.3
                 d.jointPalette=p.jointPalette; d.variantMaterial=p.variantMaterial;
                 d.boundsMin=p.boundsMin; d.boundsMax=p.boundsMax;
                 d.firstVertex=p.firstVertex; d.vertexCount=p.vertexCount;
-                if (p.morphTargets==0 && p.indexCount>=384) {
+                // Faces have blendshapes (MorphFace.h); a coarse level drops them (d.morphTargets stays 0):
+                // at LOD distances an expression is a few pixels. Skipping morph primitives left the
+                // bodies without any LOD since faces came in.
+                if (p.indexCount>=384) {
                     std::vector<uint32_t> out(p.indexCount);
                     const std::size_t target=std::max<std::size_t>(3,std::size_t(float(p.indexCount)*ratio)/3*3);
                     float error=0;
-                    const std::size_t n=meshopt_simplifyWithAttributes(out.data(),m.indices.data()+p.firstIndex,p.indexCount,
+                    std::size_t n=meshopt_simplifyWithAttributes(out.data(),welded.data()+p.firstIndex,p.indexCount,
                         &m.vertices[0].pos.x,m.vertices.size(),sizeof(ModelVertex),attrs.data(),3*sizeof(float),weights,3,nullptr,
-                        target,ratio<.05f ? .12f : ratio<.2f ? .05f : .02f,meshopt_SimplifyLockBorder,&error);
+                        target,ratio<.05f ? .3f : ratio<.2f ? .1f : .03f,ratio<.2f ? 0u : unsigned(meshopt_SimplifyLockBorder),&error);
+                    // Small closed pieces (fur cards, feathers, teeth) cannot collapse and keep the far
+                    // levels at ~40 %; there vertex clustering (sloppy) reaches the target.
+                    std::size_t n2=n;
+                    if (ratio<.2f && n>target*2) {
+                        float e2=0;
+                        n2=meshopt_simplifySloppy(out.data(),welded.data()+p.firstIndex,p.indexCount,&m.vertices[0].pos.x,m.vertices.size(),
+                            sizeof(ModelVertex),nullptr,target,ratio<.05f ? .3f : .1f,&e2);
+                        if (n2<3) { n2=meshopt_simplifyWithAttributes(out.data(),welded.data()+p.firstIndex,p.indexCount,
+                            &m.vertices[0].pos.x,m.vertices.size(),sizeof(ModelVertex),attrs.data(),3*sizeof(float),weights,3,nullptr,
+                            target,ratio<.05f ? .3f : .1f,0,&error); }
+                    }
+                    n=n2;
                     if (n>=3 && n%3==0 && n<std::size_t(double(p.indexCount)*.8)) {
                         d.firstIndex=uint32_t(m.indices.size()+appended.size());
                         d.indexCount=uint32_t(n);
@@ -264,6 +294,41 @@ inline int addSkinnedLods(render::Model& m,const std::array<float,3>& ratios={.3
 // A copy of `m` drawn at skinned LOD `level` (1-based): every mesh takes the primitives of its level
 // (or its coarsest one) and drops its chain. The renderer keeps baked (GPU-animated) skinned draws at
 // LOD0, so crowds draw these copies, each with its own baked animation, instead of setting lodLevel.
+// Index-only LODs share the full model's vertices; a copy that keeps them all costs nearly the full
+// model's memory however few triangles it draws. compactVertices() keeps only the vertices the drawn
+// primitives use (each primitive stays one contiguous span, as the renderer needs) and drops the
+// primitives of meshes no node draws. Models with morph targets are left as they are (their deltas
+// are laid out per source vertex). Returns false when it left the model unchanged.
+inline bool compactVertices(render::Model& m) {
+    std::vector<char> drawn(m.meshes.size(),0);
+    for (const auto& n:m.nodes) if (n.mesh>=0 && std::size_t(n.mesh)<m.meshes.size()) drawn[std::size_t(n.mesh)]=1;
+    for (std::size_t mi=0;mi<m.meshes.size();++mi) if (drawn[mi])
+        for (const auto& p:m.meshes[mi].primitives) if (p.morphTargets>0 || p.morphAliasMesh>=0) return false;
+    std::vector<render::ModelVertex> vertices;
+    std::vector<uint32_t> indices;
+    std::vector<uint32_t> remap(m.vertices.size(),UINT32_MAX);
+    for (std::size_t mi=0;mi<m.meshes.size();++mi) {
+        auto& mesh=m.meshes[mi];
+        mesh.shadowBatch={};
+        if (!drawn[mi]) { mesh.primitives.clear(); continue; }
+        for (auto& p:mesh.primitives) {
+            const uint32_t base=uint32_t(vertices.size()), first=uint32_t(indices.size());
+            for (uint32_t k=0;k<p.indexCount;++k) {
+                const uint32_t v=m.indices[std::size_t(p.firstIndex+k)];
+                if (remap[v]==UINT32_MAX || remap[v]<base) { remap[v]=uint32_t(vertices.size()); vertices.push_back(m.vertices[v]); }
+                indices.push_back(remap[v]);
+            }
+            p.firstIndex=first;
+            p.firstVertex=base;
+            p.vertexCount=uint32_t(vertices.size())-base;
+            p.shadowBatched=false;
+        }
+    }
+    m.vertices=std::move(vertices);
+    m.indices=std::move(indices);
+    return true;
+}
+
 inline render::Model skinnedLodModel(const render::Model& m,int level) {
     render::Model out=m;
     for (auto& mesh:out.meshes) {
@@ -273,9 +338,111 @@ inline render::Model skinnedLodModel(const render::Model& m,int level) {
         }
         mesh.lods.clear();
     }
+    compactVertices(out);
     out.finalize();
     return out;
 }
+
+// ------------------------------------------------------------------ loading bodies off the frame
+
+// Reads breeds on a loading thread: GLB parse, skinned LODs, the LOD copies and the animation bake
+// are CPU work (tens to hundreds of milliseconds per breed on a phone), so the frame only uploads
+// what is ready (Painter::adopt). One thread: loads are rare, and the frame owns the other cores.
+// async=false reads in the calling thread (A/B: GENESIS_WILD_ASYNC_LOAD=0).
+class BodyLoader {
+public:
+    struct Job { std::size_t id=0; std::filesystem::path glb; };
+    struct Done {
+        std::size_t id=0;
+        std::unique_ptr<BakedBody> body;     // CPU model, animation bake prepared
+        std::vector<render::Model> lods;     // skinnedLodModel copies, textures left to the full model
+        double ms=0;                         // reading time on the loading thread
+    };
+    bool async=true;
+
+    BodyLoader()=default;
+    BodyLoader(const BodyLoader&)=delete;
+    BodyLoader& operator=(const BodyLoader&)=delete;
+    ~BodyLoader() { stop(); }
+
+    static Done read(const Job& j) {
+        const auto t0=std::chrono::steady_clock::now();
+        Done d;
+        d.id=j.id;
+        int levels=0;
+        d.body=readBody(j.glb,[&](render::Model& m) {
+            levels=addSkinnedLods(m);
+            render::prepareAnimationBake(m,30.f);
+            for (int l=1;l<=levels;++l) {
+                auto c=skinnedLodModel(m,l);
+                c.baked=render::Model::Baked{};   // the copies sample the full model's baked texture
+                for (auto& img:c.images) { std::vector<uint8_t>{}.swap(img.rgba); img.compressed.reset(); img.sharedRgba.reset(); }
+                render::prepareModelUpload(c);
+                d.lods.push_back(std::move(c));
+            }
+        });
+        d.ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
+        return d;
+    }
+    void push(Job j) {
+        if (!async) { std::lock_guard l(m_); done_.push_back(read(j)); return; }
+        {
+            std::lock_guard l(m_);
+            jobs_.push_back(std::move(j));
+            if (!thread_.joinable()) { stop_=false; thread_=std::thread([this] { run(); }); }
+        }
+        cv_.notify_one();
+    }
+    bool poll(Done& out) {
+        std::lock_guard l(m_);
+        if (done_.empty()) return false;
+        out=std::move(done_.front());
+        done_.pop_front();
+        return true;
+    }
+    int queued() const { std::lock_guard l(m_); return int(jobs_.size())+busy_; }
+    // Joins the thread and drops pending work (CPU only: nothing on the GPU yet).
+    void stop() {
+        { std::lock_guard l(m_); stop_=true; jobs_.clear(); }
+        cv_.notify_all();
+        if (thread_.joinable()) thread_.join();
+        std::lock_guard l(m_);
+        done_.clear();
+    }
+
+private:
+    void run() {
+        for (;;) {
+            Job j;
+            {
+                std::unique_lock l(m_);
+                cv_.wait(l,[&] { return stop_ || !jobs_.empty(); });
+                if (stop_) return;
+                j=std::move(jobs_.front());
+                jobs_.pop_front();
+                busy_=1;
+            }
+            Done d=read(j);
+            std::lock_guard l(m_);
+            busy_=0;
+            if (!stop_) done_.push_back(std::move(d));
+        }
+    }
+    mutable std::mutex m_;
+    std::condition_variable cv_;
+    std::deque<Job> jobs_;
+    std::deque<Done> done_;
+    std::thread thread_;
+    bool stop_=false;
+    int busy_=0;
+};
+
+// What loading real bodies cost: reading on the loading thread, uploading in the frame.
+struct LoadStats {
+    int uploads=0, queued=0;
+    double readMsMax=0, readMsTotal=0, uploadMsMax=0, uploadMsTotal=0;
+    std::int64_t gpuBytes=0;             // measured GPU memory of the resident bodies (textures, buffers, baked animation)
+};
 
 // ------------------------------------------------------------------ drawing animals
 
@@ -296,8 +463,8 @@ public:
     const residency::Stats& residencyStats() const { return residency_.stats(); }
     const std::vector<Breed>& breeds() const { return breeds_; }
 
-    // Residency step, once per frame before draw(): release bodies nobody needs, then load at most one
-    // wanted breed (upload, skinned LODs, baked animation) whose bake is ready.
+    // Residency step, once per frame before draw(): release bodies nobody needs, send wanted breeds whose
+    // bake is ready to the loading thread, and upload at most one breed it has finished.
     void adopt(gfx::Device& dev,Bakery& bakery) {
         for (std::size_t i=0;i<breeds_.size();++i) {
             auto& k=skinned_[i];
@@ -305,58 +472,82 @@ public:
             const auto st=bakery.state(breeds_[i].key);
             if (st==Bakery::State::ready) {
                 k.ready=true;
-                // Expected memory: the GLB with its textures, the 30 % and 8 % copies and baked animation.
+                // Expected memory until the first load measures it: the GLB with its textures, the
+                // compacted 30 % and 8 % copies and the baked animation.
                 std::error_code ec;
                 const auto bytes=std::filesystem::file_size(bakery.glb(breeds_[i].key),ec);
-                residency_.setBytes(i,ec ? (8ll<<20) : std::int64_t(bytes)*3);
+                residency_.setBytes(i,ec ? (8ll<<20) : std::int64_t(bytes)*2);
             }
         }
         const auto plan=residency_.frame();
         for (std::size_t id:plan.evict) unloadBreed(dev,id);
-        for (std::size_t id:plan.load) pending_.push_back(id);
-        while (!pending_.empty()) {
-            const std::size_t i=pending_.front();
-            pending_.pop_front();
-            if (residency_.state(i)!=residency::State::loading) continue;   // evicted while waiting
-            residency_.loaded(i,loadBreed(dev,bakery,i));
-            return;
+        for (std::size_t id:plan.load) loader_.push({id,bakery.glb(breeds_[id].key)});
+        BodyLoader::Done d;
+        while (loader_.poll(d)) {
+            const std::size_t i=d.id;
+            // Evicted while it was read, or read twice: the CPU copy just goes.
+            if (i>=skinned_.size() || residency_.state(i)!=residency::State::loading || skinned_[i].body) continue;
+            load_.readMsMax=std::max(load_.readMsMax,d.ms); load_.readMsTotal+=d.ms;
+            const auto t0=std::chrono::steady_clock::now();
+            const std::int64_t bytes=uploadBreed(dev,d);
+            const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
+            load_.uploadMsMax=std::max(load_.uploadMsMax,ms); load_.uploadMsTotal+=ms; ++load_.uploads;
+            residency_.loaded(i,bytes>=0,std::max<std::int64_t>(bytes,0));
+            break;   // one upload per frame
         }
+        load_.queued=loader_.queued();
+        load_.gpuBytes=0;
+        for (std::size_t i=0;i<skinned_.size();++i) if (skinned_[i].body) load_.gpuBytes+=skinned_[i].bytes;
     }
+    const LoadStats& loadStats() const { return load_; }
+    void setAsyncLoading(bool on) { loader_.async=on; }
+
     void unloadBreed(gfx::Device& dev,std::size_t i) {
         auto& k=skinned_[i];
-        for (auto& m:k.lods) render::releaseModel(dev,*m);
-        k.lods.clear();
+        releaseCopies(dev,k);
         if (k.body) scene::releaseBody(dev,k.body);
         k.baked=false;
+        k.bytes=0;
     }
-    bool loadBreed(gfx::Device& dev,Bakery& bakery,std::size_t i) {
-        int levels=0;
-        std::vector<render::Model> coarse;
-        auto body=loadBody(dev,bakery.glb(breeds_[i].key),[&](render::Model& m) {
-            levels=addSkinnedLods(m);
-            for (int l=1;l<=levels;++l) coarse.push_back(skinnedLodModel(m,l));
-        });
-        if (!body) return false;
+    // Uploads a breed the loading thread read: the full model with its textures and baked animation,
+    // then the LOD copies, which borrow both. Returns the measured GPU bytes, or -1 when it failed.
+    std::int64_t uploadBreed(gfx::Device& dev,BodyLoader::Done& d) {
+        const std::size_t i=d.id;
+        if (!d.body || !uploadBody(dev,*d.body)) {
+            if (d.body && d.body->model) render::releaseModel(dev,*d.body->model);
+            return -1;
+        }
         auto& k=skinned_[i];
-        k.baked=render::bakeAnimations(dev,*body->model,30.f);
-        for (auto& c:coarse) {
-            render::uploadModel(dev,c);
-            if (!render::bakeAnimations(dev,c,30.f)) { render::releaseModel(dev,c); break; }
+        auto& full=*d.body->model;
+        k.baked=render::bakeAnimations(dev,full,30.f);
+        for (auto& c:d.lods) {
+            for (std::size_t j=0;j<c.images.size() && j<full.images.size();++j) {
+                c.images[j].tex=full.images[j].tex;
+                c.images[j].borrowedTexture=true;
+            }
+            if (!render::uploadModel(dev,c) || !k.baked) { render::releaseModel(dev,c); break; }
+            c.baked=full.baked;   // the same texture: released with the full model only
             k.lods.push_back(std::make_unique<render::Model>(std::move(c)));
         }
+        render::GpuOwnedMemoryCounter counter(dev);
+        render::appendModelOwnedGpuMemory(full,counter);
+        for (const auto& m:k.lods) render::appendModelOwnedGpuMemory(*m,counter);
+        k.bytes=std::int64_t(counter.stats().knownBytes());
         if (!k.loggedOnce) {
             I tris[4]={0,0,0,0};
             for (std::size_t l=0;l<=k.lods.size() && l<4;++l) {
-                const auto& mm=l==0 ? *body->model : *k.lods[l-1];
+                const auto& mm=l==0 ? full : *k.lods[l-1];
                 for (const auto& node:mm.nodes) if (node.mesh>=0) for (const auto& pr:mm.meshes[std::size_t(node.mesh)].primitives) tris[l]+=pr.indexCount/3;
             }
-            std::printf("crowd body %s line %d: %lld / %lld / %lld / %lld triangles (LOD0 / 1 / 2 / 3), baked animation %s\n",
-                bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],(long long)tris[3],k.baked ? "yes" : "no");
+            std::printf("crowd body %s line %d: %lld / %lld / %lld / %lld triangles (LOD0 / 1 / 2 / 3), baked animation %s, "
+                "%.1f MB on the GPU, read %.0f ms in the background\n",
+                bodyplan::name(breeds_[i].niche),breeds_[i].line,(long long)tris[0],(long long)tris[1],(long long)tris[2],(long long)tris[3],
+                k.baked ? "yes" : "no",double(k.bytes)/1048576.0,d.ms);
             std::fflush(stdout);
             k.loggedOnce=true;
         }
-        k.body=std::move(body);
-        return true;
+        k.body=std::move(d.body);
+        return k.bytes;
     }
     int skinnedReady() const { int n=0; for (const auto& s:skinned_) n+=s.body!=nullptr; return n; }
 
@@ -375,8 +566,9 @@ public:
     void release(gfx::Device& dev) {
         for (auto& b:bodies_) releaseBody(dev,b);
         bodies_.clear(); coats_.clear();
+        loader_.stop();
         for (auto& s:skinned_) {
-            for (auto& m:s.lods) render::releaseModel(dev,*m);
+            releaseCopies(dev,s);
             scene::releaseBody(dev,s.body);
         }
         skinned_.clear(); breeds_.clear();
@@ -441,9 +633,15 @@ private:
     }
     struct Skinned {
         std::unique_ptr<BakedBody> body;
-        std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies, each with its baked animation
+        std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies; textures and baked animation are the full model's
         bool baked=false, ready=false, loggedOnce=false;   // ready: the bake is in the cache
+        std::int64_t bytes=0;                               // measured GPU memory, full model and copies
     };
+    // The copies borrow the full model's textures and baked animation: release only what is theirs.
+    static void releaseCopies(gfx::Device& dev,Skinned& k) {
+        for (auto& m:k.lods) { m->baked.tex={}; render::releaseModel(dev,*m); }
+        k.lods.clear();
+    }
 
     int breedFor(Niche n,int line) const {
         int first=-1, count=0;
@@ -512,7 +710,8 @@ private:
     std::vector<Breed> breeds_;
     std::vector<Skinned> skinned_;
     residency::Residency residency_;
-    std::deque<std::size_t> pending_;
+    BodyLoader loader_;
+    LoadStats load_;
 };
 
 // ------------------------------------------------------------------ terrain tiles and plants (Terra.h)
@@ -523,6 +722,8 @@ public:
     float viewM=900.f;
     int buildPerFrame=6;
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
+    float treeM=320.f;                         // forest detail scale (quality::Look::treeM), read when the world is built
+    int grassRing=5, grassPermille=1000;       // meadow ring and density (quality::Look), applied every frame
     // Vegetation relative to the planet's balance at a point (living::World::vegetation): the
     // TerraWeave forest thins out where grazers ate it down and regrows when it recovers.
     std::function<float(float,float)> vegetation;
@@ -558,7 +759,7 @@ public:
         seaCm_=seaLevelCm(spec_,terrain_);
         const auto t=terrain_;
         heightCm_=[t](int64_t x,int64_t z) { return tw::heightAtCm(t,x,z); };
-        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM);
+        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM);
         materials_.load(dev);
         if (materials_.textured) {
             // The planet's colours over the textures' own: base colour = wanted / texture mean.
@@ -611,6 +812,7 @@ public:
             if (d>viewM+2*kTile) { releaseTile(dev,it->second); it=tiles_.erase(it); } else ++it;
         }
         terra::updateVegetation(plants_,{x,0,z},viewM,vegetation);
+        plants_.grassRing=grassRing; plants_.grassPermille=grassPermille;
         if (heightCm_) terra::updatePlants(plants_,dev,{x,0,z},seaCm_,cover_,heightCm_);
     }
 

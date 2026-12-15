@@ -16,7 +16,7 @@
 SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого метода, её стабильность
 и закрепление `"schema"` в запросе описаны в [docs/api.md](docs/api.md); метод `api`
 возвращает эту таблицу, тест `api_0/1` сверяет её с ответами. Руководство разработчика —
-[docs/guide.md](docs/guide.md), туториалы 1–8 — [docs/tutorials](docs/tutorials/README.md), карта всех систем — [docs/README.md](docs/README.md), примеры игр — [examples/game](examples/game/README.md) и [examples/terraformer](examples/terraformer/README.md), шаблон своей игры — [templates/planet-game](templates/planet-game/README.md) на `src/Kit.h` (ответ `world` → C++-планы → тела с клипами за миллисекунды → `living::World`; CTest `kit_0/1`). Миграции схем — шаги `Step` в `src/Api.h`.
+[docs/guide.md](docs/guide.md), туториалы 1–8 — [docs/tutorials](docs/tutorials/README.md), карта всех систем — [docs/README.md](docs/README.md), примеры игр — [examples/game](examples/game/README.md) и [examples/terraformer](examples/terraformer/README.md), шаблон своей игры — [templates/planet-game](templates/planet-game/README.md) на `src/Kit.h` (ответ `world` → C++-планы → тела с клипами за доли секунды: животные одной гладкой кожей со скруглёнными стыками, `src/MorphBlend.h`, деревья и кусты с листовыми купами, `src/MorphCrown.h` → `living::World`; CTest `kit_0/1`, `morph_blend`). Миграции схем — шаги `Step` в `src/Api.h`.
 **Меняя ответ метода, поднимите схему в методе, в `src/Api.h`, в docs/api.md и CHANGELOG.md.**
 
 ## Что работает
@@ -84,8 +84,11 @@ TerraWeave движка по планам растений (`examples/scene/Terr
 Профили качества `mobile`…`ultra` ([docs/quality.md](docs/quality.md))
 выбираются по GPU, потокам и памяти: что симулируется — фиксировано для мира, что рисуется —
 подстраивается под время кадра. Ближние тёплые стада двигаются по особям, и этот шаг считается на GPU
-побитно так же, как на CPU ([docs/crowd.md](docs/crowd.md)).
-подстраивается под время кадра.
+побитно так же, как на CPU ([docs/crowd.md](docs/crowd.md)). Для телефонов регулятор смотрит ещё на
+треугольники в кадре (потолок по профилю) и нагрев устройства; тела существ читаются в фоновом потоке,
+копии LOD делят текстуры и анимацию с полной моделью ([docs/streaming.md](docs/streaming.md));
+`GENESIS_WILD_REPORT` пишет отчёт о прогоне, `tools/bench/wild_tiers.sh` гоняет все профили. На arm64
+мир совпадает с x86 бит в бит (CI). На настоящем телефоне не запускалось.
 Память и обучение `src/Memory.h` ([docs/memory.md](docs/memory.md)): стадо помнит игрока, который
 убил одного из стада, и после ухода игрока из региона, забывает за срок от массы тела, обходит места
 убийств; стая, потерявшая волка, перестаёт охотиться на игрока.
