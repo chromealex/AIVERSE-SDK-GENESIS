@@ -1,4 +1,4 @@
-GENESIS commit:  merge of origin/main daecedd into PR 111 (see git log)
+GENESIS commit:  bd499b49b11d3acc6bf12762282438c34e2b75cb
 AIVERSE commit:  7d8b7b3cddb3cf5cc38aeb39a9b1908793ff3091
 compiler:        c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
 cmake:           cmake version 3.28.3

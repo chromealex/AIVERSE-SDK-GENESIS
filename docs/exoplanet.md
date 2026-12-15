@@ -52,6 +52,8 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
 | `hydrogenPpm` | | H2 share of the air, measured or posed (never derived): its collision-induced absorption with N2, CO2 and itself (Titan, early Mars) |
+| `methanePpm` | | abiotic CH4 share at the ground, measured (Titan 57000): N2-CH4 pairs, cold-trapped aloft; biogenic methane comes on top. As a reply value it is the total |
+| `hazeAbsorbedShare` | 0..1 | measured share of the absorbed sunlight a high haze takes up, clear in the infrared (Titan 0.5, Tomasko et al. 2008): half of it goes back to space (anti-greenhouse); not derived for other planets |
 | `waterVapourPpm`, `acidClouds` | ppm, 0/1 | measured Venus-type air: water vapour of a dry air and Venus's sulfuric-acid deck in the longwave (`venus` has 30 and 1; [validation](validation.md#venuss-acid-deck)); not derived for other planets |
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |

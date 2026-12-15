@@ -146,6 +146,7 @@ inline std::vector<Row> rows() {
         column::Air a;
         a.surfaceK=c.surfaceK; a.co2Pa=c.co2Pa; a.backgroundPa=c.backgroundPa; a.wet=c.wet; a.g=9.81;
         a.pairs=false;    // PyRADS has no N2-N2 pairs
+        a.co2Self=false;  // nor CO2 self broadening or far wings
         const double d=column::olr(a,200).olr-c.olr;
         sum2+=d*d; worst=std::max(worst,std::fabs(d)/c.olr);
     }
@@ -158,12 +159,12 @@ inline std::vector<Row> rows() {
     for (const auto& c : pairs::cases) {
         column::Air a;
         a.surfaceK=c.surfaceK; a.co2Pa=0; a.wet=0; a.g=c.g;
-        a.h2Pa=c.h2Share*c.surfacePa; a.backgroundPa=c.surfacePa-a.h2Pa;
+        a.h2Pa=c.h2Share*c.surfacePa; a.ch4Pa=c.ch4Share*c.surfacePa; a.backgroundPa=c.surfacePa-a.h2Pa-a.ch4Pa;
         const double m=column::olr(a,c.skinK).olr;
         pairWorst=std::max(pairWorst,std::fabs(m/c.olr-1));
     }
-    add({"column","N2/H2 pairs: largest relative OLR error, 5 dry airs",100*pairWorst,0,0,5,"%",
-         "line by line on the same profiles with HITRAN CIA (Richard et al. 2012): Titan, 3-10 bar N2, N2+H2, 5 bar H2"});
+    add({"column","N2/H2/CH4 pairs: largest relative OLR error, 6 dry airs",100*pairWorst,0,0,5,"%",
+         "line by line on the same profiles with HITRAN CIA (Richard et al. 2012): Titan with and without its CH4, 3-10 bar N2, N2+H2, 5 bar H2"});
     auto olrAt=[](double T,double co2Pa) {
         column::Air a; a.surfaceK=T; a.co2Pa=co2Pa; a.backgroundPa=1e5; a.wet=1; a.g=9.81;
         return column::olr(a,200).olr;
@@ -208,10 +209,11 @@ inline std::vector<Row> rows() {
     Input titan;
     titan.name="Titan"; titan.teffK=5772; titan.luminositySun=1; titan.massSun=1; titan.ageGyr=4.57;
     titan.semiMajorAU=9.54; titan.massEarth=0.0225; titan.radiusEarth=0.404; titan.rotationHours=382.7;
-    titan.pressurePa=146700; titan.carbonDioxidePpm=1; titan.hydrogenPpm=1000; titan.bondAlbedo=0.27; titan.waterOceans=0;
+    titan.pressurePa=146700; titan.carbonDioxidePpm=1; titan.hydrogenPpm=1000; titan.methanePpm=57000; titan.hazeAbsorbedShare=0.5;
+    titan.bondAlbedo=0.27; titan.waterOceans=0;
     add({"planets","Titan surface temperature (measured air and albedo)",solveT(titan),93.7,88,100,"K",
-         "observed 93.7 K (Huygens); N2-N2 and N2-H2 pairs (H2 0.1 %, Niemann et al. 2010) carry the greenhouse. "
-         "Two missing terms partly cancel: N2-CH4 pairs (warming) and the haze anti-greenhouse (~9 K cooling, McKay et al. 1991)"});
+         "observed 93.7 K (Huygens); N2-N2, N2-H2 and N2-CH4 pairs (H2 0.1 %, CH4 5.7 % at the ground and cold-trapped above, "
+         "Niemann et al. 2010) carry the greenhouse; the haze takes half the absorbed light high up (Tomasko et al. 2008): the anti-greenhouse"});
     // Early Mars under the faint young Sun (75 % of today's light), 2 bar of CO2
     // with 6 % H2 over a 0.2 ground: Turbet et al. (2020) reach 273 K with the
     // same CO2-H2 pairs. Dry here (they hold 80 % humidity without clouds).
@@ -229,7 +231,9 @@ inline std::vector<Row> rows() {
          "THAI I GCMs 213-220 K (Turbet et al. 2022); at the cold edge: Koll's scaling moves little heat to the night of a thin dry air"});
     {
         Row r{"THAI","Ben2 dry, 1 bar CO2",areaMean(thai(true,false)),242,229,255,"K",
-              "THAI I GCMs 239-245 K; too warm although its albedo agrees: the longwave or the day-night transport of a thick CO2 air"};
+              "THAI I GCMs 239-245 K; too warm although its albedo agrees. The column's CO2 now has self broadening and far wings, which the "
+              "maximum-greenhouse rows need and which warm this air; the GCMs share that physics, so the excess is three-dimensional: "
+              "a one-column mean with Koll's day-night scaling, no night-side inversion"};
         r.known=true;
         add(r);
     }
@@ -263,15 +267,15 @@ inline std::vector<Row> rows() {
     for (double teff : {3400.0,5780.0}) {
         const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
         Row r{"zone","maximum-greenhouse edge from the column (8 bar CO2), "+std::to_string(int(teff))+" K star",columnOuter(teff),k,0.9*k,1.1*k,"S_earth",
-              "Kopparapu et al. 2014; the column's 8 bar CO2 air at 273 K emits ~86 W/m2, ~20 more than theirs: weaker CO2 continuum and far wings than Kasting-type models, no CO2 condensation"};
-        r.known=true;
+              "Kopparapu et al. 2014, +-10 %; CO2 self-broadened with sub-Lorentzian far wings (Perrin & Hartmann 1989), condensing aloft"};
+        if (teff<4000) { r.source="Kopparapu et al. 2014; 21 % inside under the M dwarf: the 8 bar air's albedo under a red star (RRTMG tables on a Planck-shaped star) is lower than theirs"; r.known=true; }
         add(r);
     }
     for (double teff : {3400.0,5780.0}) {
         const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
         Row r{"zone","Earth twin freezes over below, "+std::to_string(int(teff))+" K star",modelOuter(teff),k,0.9*k,1.1*k,"S_earth",
-              "Kopparapu et al. 2014 maximum greenhouse; a frozen water planet keeps 1 % of its carbon in the air (~0.9 bar), far short of the 8 bar of the edge, and the edge is the warmest belt at 276 K"};
-        r.known=true;
+              "Kopparapu et al. 2014 maximum greenhouse, +-10 %; frozen, the planet's volcanoes build up CO2 until its warmest belt thaws (8 bar at most)"};
+        if (teff<4000) { r.source="Kopparapu et al. 2014 maximum greenhouse; just outside +-10 % under the M dwarf, for the same red-star albedo as the column's edge"; r.known=true; }
         add(r);
     }
 
@@ -285,9 +289,12 @@ inline std::vector<Row> rows() {
     add({"locked","albedo rise 1000 -> 1400 W/m2, 3300 K star",value(derive(sweepSam(1400,22.12)),"bondAlbedo")-value(derive(sweepSam(1000,28.47)),"bondAlbedo"),
          0.08,0.04,0.12,"","SAM flux sweep, Yang et al. 2023: ~0.08 per 400 W/m2 (a small-domain run, Lefevre et al. 2021: ~0.03)"});
     {
-        Row r{"locked","inner edge, 3400 K star",value(derive(yang14(1)),"lockedRunawayFluxEarth"),1.626,1.46,1.79,"S_earth",
-              "Yang et al. 2014a (CAM3) 1.626; the deck moves the edge from the 1D 0.93 but the absorbed-flux threshold stays the 1D one"};
-        r.known=true;
+        // Where the planet's own climate runs away (the night-side radiator in
+        // the edge; just inside it the one-column climate has no wet balance).
+        double lo=1, hi=2.5;
+        for (int i=0;i<14;++i) { const double m=std::sqrt(lo*hi); (std::string(derive(yang14(m)).climate)=="runaway" ? hi : lo)=m; }
+        Row r{"locked","inner edge, 3400 K star",std::sqrt(lo*hi),1.626,1.46,1.79,"S_earth",
+              "Yang et al. 2014a (CAM3) 1.626; the deck shields the day side and the dry night side radiates (Yang & Abbot 2014, 30 % humidity)"};
         add(r);
     }
 

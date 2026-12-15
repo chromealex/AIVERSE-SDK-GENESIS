@@ -85,6 +85,15 @@ struct Input {
     // posed: H2 pairs with N2, CO2 and itself absorb the far infrared
     // (ExoplanetPairs.h; early Mars, Titan, hydrogen greenhouses).
     double hydrogenPpm=unknown;
+    // Abiotic methane (ppm of the surface pressure), when measured (Titan 5.7 %
+    // at the ground; Niemann et al. 2010): it condenses where the air is cold
+    // and pairs with N2 in the far infrared. Biogenic methane comes on top.
+    double methanePpm=unknown;
+    // Share of the absorbed sunlight taken up by a high haze that is clear in
+    // the infrared, when measured (Titan ~0.5: 80 % of the light absorbed, 40 %
+    // of it below 80 km; Tomasko et al. 2008). It heats the upper air, which
+    // sends half of it back to space: the anti-greenhouse (McKay et al. 1991).
+    double hazeAbsorbedShare=unknown;
     double temperatureC=unknown, bondAlbedo=unknown, oceanPermille=unknown, magneticPermille=unknown;
     // Reflectance of the bare ground under the air (not the planet's Bond
     // albedo): clouds, ice and the Rayleigh layer still come on top. For model
@@ -386,6 +395,9 @@ inline double groundAlbedo() { return earthShortwave().ground; }
 // K2-72e (1510 W/m2, 0.37), not on the GCMs with parameterised clouds (THAI,
 // CAM3, ExoCAM), which reflect more and are the check (tools/validation/Clouds.cpp).
 inline constexpr double lockedCoverAt900=0.419, lockedCoverPerKw=0.577;
+// Free-tropospheric relative humidity of a locked planet's night side (Yang &
+// Abbot 2014, Table 1, from CAM3): it dries the radiator fin.
+inline constexpr double nightHumidity=0.30;
 inline double lockedCover(double fluxWm2) {
     return clampd(lockedCoverAt900+lockedCoverPerKw*(fluxWm2-900)/1000,0,1);
 }
@@ -436,6 +448,11 @@ inline constexpr const char* pierrehumbert10="Pierrehumbert 2010, Principles of 
 inline constexpr const char* forster21="Forster et al. 2021, IPCC AR6 WG1 ch. 7: CO2 and CH4 forcing used for calibration";
 inline constexpr const char* karman19="Karman et al. 2019, Icarus 328, 160: HITRAN collision-induced absorption update (CO2-CO2)";
 inline constexpr const char* richard12="Richard et al. 2012, JQSRT 113, 1276: HITRAN collision-induced absorption (N2-N2, N2-H2, H2-H2 pairs)";
+inline constexpr const char* borysow93="Borysow & Tang 1993, Icarus 105, 175: far-infrared collision-induced absorption of N2-CH4 pairs (HITRAN CIA)";
+inline constexpr const char* perrin89="Perrin & Hartmann 1989, JQSRT 42, 311: sub-Lorentzian far wings of CO2 lines";
+inline constexpr const char* niemann10="Niemann et al. 2010, JGR 115, E12006: Titan's lower atmosphere from the Huygens GCMS (CH4 5.7 %, H2 0.1 %)";
+inline constexpr const char* tomasko08="Tomasko et al. 2008, PSS 56, 648: heat balance in Titan's atmosphere (sunlight absorbed by height)";
+inline constexpr const char* mckay91="McKay, Pollack & Courtin 1991, Science 253, 1118: the greenhouse and antigreenhouse effects on Titan";
 inline constexpr const char* turbet20="Turbet, Boulet & Karman 2020, Icarus 346, 113762: CO2-H2 and CO2-CH4 collision-induced absorption, early Mars";
 inline constexpr const char* gordon17="Gordon et al. 2017, JQSRT 203, 3: the HITRAN 2016 line list (H2O, CO2 correlated-k tables)";
 inline constexpr const char* mlawer12="Mlawer et al. 2012, Phil. Trans. R. Soc. A 370, 2520: MT_CKD water vapour continuum";
@@ -449,9 +466,13 @@ inline constexpr const char* yang23="Yang et al. 2023, Nature Astronomy 7, 1070:
 inline constexpr const char* yang14="Yang, Boue, Fabrycky & Abbot 2014, ApJL 787, L2: inner edge of locked and slowly rotating planets";
 inline constexpr const char* hansen74="Hansen & Travis 1974, Space Sci. Rev. 16, 527: Rayleigh optical depth";
 inline constexpr const char* goldblatt13="Goldblatt et al. 2013, Nature Geoscience 6, 661: runaway greenhouse and steam atmospheres";
+inline constexpr const char* hoffman98="Hoffman et al. 1998, Science 281, 1342: a Neoproterozoic snowball Earth, CO2 builds up under the ice";
+inline constexpr const char* kite09="Kite, Manga & Gaidos 2009, ApJ 700, 1732: plate tectonics and volcanism on massive and small planets";
+inline constexpr const char* marty98="Marty & Tolstikhin 1998, Chem. Geol. 145, 233: CO2 fluxes from mid-ocean ridges, arcs and plumes";
 inline constexpr const char* menou15="Menou 2015, EPSL 429, 20: limit cycles at the snowball edge";
 inline constexpr const char* shields13="Shields et al. 2013, Astrobiology 13, 715: ice-albedo feedback under M-dwarf light";
 inline constexpr const char* gladman96="Gladman et al. 1996, Icarus 122, 166: tidal despinning time";
+inline constexpr const char* yang14b="Yang & Abbot 2014, ApJ 784, 155: two-column model of locked planets, the dry night side as a radiator fin";
 inline constexpr const char* koll22="Koll 2022, ApJ 924, 134: day-night heat redistribution on locked rocky planets";
 inline constexpr const char* kharecha05="Kharecha, Kasting & Siefert 2005, Geobiology 3, 53: methane of an anoxic biosphere";
 inline constexpr const char* arney16="Arney et al. 2016, Astrobiology 16, 873: organic haze above CH4/CO2 ~ 0.1";
@@ -486,10 +507,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // air, sea, temperature and albedo are derived like an exoplanet's.
     Input in=measured;
     const bool otherAge=known(in.atAgeGyr) && (!known(in.ageGyr) ? in.atAgeGyr!=4.57 : in.atAgeGyr!=in.ageGyr);
-    const bool hadSurface=known(in.pressurePa) || known(in.carbonDioxidePpm) || known(in.hydrogenPpm) || known(in.oxygenPpm) || known(in.temperatureC) ||
+    const bool hadSurface=known(in.pressurePa) || known(in.carbonDioxidePpm) || known(in.hydrogenPpm) || known(in.methanePpm) || known(in.oxygenPpm) || known(in.temperatureC) ||
                           known(in.bondAlbedo) || known(in.oceanPermille);
-    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.hydrogenPpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
-                  in.waterVapourPpm=in.acidClouds=unknown;
+    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.hydrogenPpm=in.methanePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
+                  in.waterVapourPpm=in.acidClouds=in.hazeAbsorbedShare=unknown;
     using namespace detail;
     Planet p;
     p.name=in.name;
@@ -664,7 +685,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double outgassing=mass*pow(age/earthAgeGyr,-0.5);   // radiogenic heat fades
     const double carbonMax=90e5*g*g*volatiles*kept;           // Earth's crustal carbon as CO2, ~90 bar
     const double iceGain=iceAlbedo(red/1000);
-    const double ch4=methanePpm*1e-6*(background+earthCo2Pa);
+    const double ch4=methanePpm*1e-6*(background+earthCo2Pa)+
+                     (known(in.methanePpm) ? clampd(in.methanePpm*1e-6,0,0.999)*(known(in.pressurePa) ? in.pressurePa : background+earthCo2Pa) : 0);
+    const double haze=known(in.hazeAbsorbedShare) ? clampd(in.hazeAbsorbedShare,0,1) : 0;
     // The column (ExoplanetColumn.h): Rayleigh albedo of this air under this
     // star stacked on the ground (Earth's clear-sky albedo), clouds on top as
     // on Earth in proportion to the water, and the outgoing longwave radiation
@@ -706,9 +729,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         const double asr=asrAt(t,c,w,bg);
         column::Air air=airAt(t,c,w,bg);
         air.acidDeck=acidDeck; air.vapourPpm=vapourPpm;
+        // A haze clear in the infrared re-emits half of what it absorbs to space.
         const auto r=column::olr(air,skin(asr));
         if (tau) *tau=r.tau;
-        return asr-r.olr*(1-cloudLongwave*w);
+        return asr*(1-haze/2)-r.olr*(1-cloudLongwave*w);
     };
     // The warmest stable balance below `hi`, found cooling down from `hi` in 4 %
     // steps: a young planet starts hot, so of the two states that ice makes
@@ -747,14 +771,22 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     double T=288.15, pressure=background+co2, bg=background;
     bool runaway=false;
     const bool wetPlanet=water>1e-3 && !envelope;
-    // The day-side deck of a locked planet shields it: it runs away where it
-    // absorbs what a planet with Earth's clouds absorbs at the 1D edge, which
-    // moves the edge to higher flux (Yang et al. 2013, 2014).
+    // The day-side deck of a locked planet shields it, and its night side is a
+    // radiator fin (Yang & Abbot 2014): the saturated day side emits at most
+    // what a planet with Earth's clouds emits at the 1D edge, while the clear,
+    // dry night side (free-tropospheric relative humidity 30 %, their GCM-based
+    // two-column model; the same temperatures aloft as the day side, which a
+    // weak-gradient air carries round) keeps emitting more as the day side heats
+    // towards it (taken at 330 K, the end of the shortwave tables). The planet
+    // runs away where it absorbs more than the two halves can emit.
     double runawayEdge=inner;
     if (locked && wetPlanet && !fixedAlbedo) {
         const double wm=std::max(wetMax,0.05), earthCover=earthShortwave().cover;
         auto absorbed=[&](double s,double cov,bool deck) { return s*(1-albedoWith(300,earthCo2Pa,wm,background,cov,deck)); };
-        const double limit=absorbed(inner,earthCover,false);
+        column::Air night=airAt(330,earthCo2Pa,wm*nightHumidity/0.77,background);
+        const double nightOlr=column::olr(night,skin(absorbed(inner,earthCover,false)*earthFlux/4)).olr;
+        const double limit=0.5*absorbed(inner,earthCover,false)+0.5*nightOlr/(earthFlux/4);
+        q.add("nightRadiatorWm2",nightOlr,Source::derived,"W/m2");
         double s=inner;
         auto coverAt=[&](double f) { return known(in.cloudCover) ? in.cloudCover : lockedCover(f*1361); };
         while (s<10*inner && absorbed(s*1.01,coverAt(s*1.01),true)<=limit) s*=1.01;
@@ -763,14 +795,18 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (wetPlanet && flux>runawayEdge) runaway=true;
     double wet=0;
     const char* regime="thermostat";
-    if (runaway) {
+    auto boilOff=[&] {
         regime="runaway";
         // The ocean boils off, hydrogen escapes, carbon stays in the air (Venus).
         ocean=0;
         co2=known(in.carbonDioxidePpm) ? co2 : carbonMax;
         pressure=known(in.pressurePa) ? in.pressurePa : background+co2;
         bg=std::max(pressure-co2-ch4,0.0);
+        wet=0;
         T=surfaceT(co2,0,bg);
+    };
+    if (runaway) {
+        boilOff();
         notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",runawayEdge)+
                         ": the oceans boil away and the carbon stays in the air, as on Venus.");
     } else if (known(in.pressurePa)) {
@@ -784,7 +820,19 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         // Weathering needs liquid water: solve CO2 and temperature together.
         // Without it (frozen or airless) outgassed CO2 stays in the air.
         const double land=1-ocean;
-        const double frozen=carbonMax/(1+99*clampd(water/0.01,0,1));
+        // A frozen planet stops weathering but not its volcanoes: on a planet
+        // whose plates recycle carbonate into the mantle, CO2 builds up in the
+        // air (snowball Earth: ~0.1 bar in ~10 Myr, Hoffman et al. 1998). Earth
+        // degasses ~6e12 mol CO2 a year (Marty & Tolstikhin 1998), 0.05 bar per
+        // Myr, fading as t^-1/2 like the outgassing above: integrated over the
+        // age, 2 sqrt(4.57 Gyr x age) x 50 bar/Gyr, scaled like the inventory.
+        // Mars-size planets keep a stagnant lid (Kite et al. 2009): their
+        // carbonates stay buried and only 1 % of the carbon is in the air. The
+        // ramp between them (0.3-0.6 Earth masses) is an assumption.
+        // Without water nothing weathered it in the first place: all of it.
+        const double recycling=clampd((mass-0.3)/0.3,0,1);
+        const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept;
+        const double frozen=std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax));
         const double cap=std::min(carbonMax,8e5);   // ~8 bar: beyond it CO2 condenses (max greenhouse)
         auto wetAt=[&](double c) { return background+c>611 ? wetMax : 0; };
         auto weathered=[&](double t) { return clampd(earthCo2Pa*pow(outgassing/weathering(t,land),2.0),1e-3,cap); };
@@ -834,12 +882,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         pressure=background+co2;
         bg=background;
     }
+    // Just inside a locked planet's edge the one-column climate, which has no
+    // dry night side, finds no wet balance below the steam branch: it runs away.
+    if (!runaway && locked && wetPlanet && wet>0 && T>=419 && !known(in.temperatureC)) {
+        runaway=true;
+        boilOff();
+        notes.push_back("The day side's air holds no stable wet balance this close to the runaway edge: the oceans boil away.");
+    }
     if (!known(in.pressurePa)) pressure+=ch4;
     if (known(in.temperatureC)) T=in.temperatureC+273.15;
     q.add("pressurePa",pressure,known(in.pressurePa) ? Source::observed : in.retained ? Source::assumed : Source::derived,"Pa");
     q.add("carbonDioxidePpm",pressure>0 ? co2/pressure*1e6 : 0,known(in.carbonDioxidePpm) ? Source::observed : Source::derived,"ppm");
-    q.add("methanePpm",pressure>0 ? ch4/pressure*1e6 : 0,Source::derived,"ppm");
+    q.add("methanePpm",pressure>0 ? ch4/pressure*1e6 : 0,known(in.methanePpm) ? Source::observed : Source::derived,"ppm");
     if (h2Share>0) q.add("hydrogenPpm",h2Share*1e6,Source::observed,"ppm");
+    if (haze>0) q.add("hazeAbsorbedShare",haze,Source::observed,"");
     const double A=albedoAt(T,co2,wet,bg);
     q.add("bondAlbedo",A,fixedAlbedo ? Source::observed : Source::derived,"");
     const double teq=q.add("equilibriumK",std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma)),Source::derived,"K");
@@ -1079,7 +1135,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
         else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }
         else if (std::string(regime)=="snowball-edge") { t+=" Too little light for weathering to stop: CO2 builds up under ice until the warmest belt thaws, so the planet hovers at the snowball edge."; s.push_back(ref::menou15); s.push_back(ref::shields13); }
-        else { t+=" Without liquid water nothing weathers the CO2, yet even so the surface stays frozen."; s.push_back(ref::walker81); s.push_back(ref::shields13); }
+        else { t+=" Without liquid water nothing weathers the CO2: volcanoes fill the air with it, yet even so the surface stays frozen."; s.push_back(ref::walker81); s.push_back(ref::hoffman98); s.push_back(ref::shields13); }
         why.push_back({"climate",t,s});
     }
     if (locked) why.push_back({"spin","Tides stopped the spin ("+(known(in.rotationHours) || in.locked>=0 ? std::string("observed") :
