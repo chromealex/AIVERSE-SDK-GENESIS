@@ -1,0 +1,356 @@
+% Paper B draft: probabilistic biosphere timelines for rocky exoplanets.
+% Target: Astrobiology or the International Journal of Astrobiology (AASTeX
+% layout kept for now so paper A and B share tooling). Build: paper/B/README.md.
+% Figures and data come from tools/reproduce/reproduce.sh --paper B
+% (paper/B/figures/figN-slug.pdf, paper/B/data/figN-slug.csv); the manuscript
+% compiles without them and shows a placeholder box instead.
+% Every number in the text is read from paper/B/data (state of the PR that adds
+% src/ExoplanetBiosphere.h); re-read them before submission.
+
+\documentclass[twocolumn,linenumbers]{aastex631}
+
+\usepackage{amsmath}
+\usepackage{xcolor}
+
+\newcommand{\genesis}{\textsc{genesis}}
+\newcommand{\aiverse}{\textsc{aiverse}}
+\newcommand{\Searth}{S_\oplus}
+\newcommand{\Msun}{M_\odot}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\paperfig}[3]{%
+  \begin{figure*}[t]\centering
+  \IfFileExists{figures/#1.pdf}{\includegraphics[width=0.95\textwidth]{figures/#1.pdf}}%
+  {\fbox{\parbox{0.9\textwidth}{\centering\vspace{2em}figures/#1.pdf is built by tools/reproduce/reproduce.sh --paper B\vspace{2em}}}}
+  \caption{#3}\label{#2}\end{figure*}}
+\newcommand{\colfig}[3]{%
+  \begin{figure}[t]\centering
+  \IfFileExists{figures/#1.pdf}{\includegraphics[width=\columnwidth]{figures/#1.pdf}}%
+  {\fbox{\parbox{0.9\columnwidth}{\centering\vspace{2em}figures/#1.pdf\vspace{2em}}}}
+  \caption{#3}\label{#2}\end{figure}}
+
+\shorttitle{Probabilistic biosphere timelines}
+\shortauthors{\todo{authors}}
+
+\begin{document}
+
+\title{When would life get there? Probabilistic biosphere timelines for rocky exoplanets\\
+from Earth's record, planetary clocks and two readings of observer selection}
+
+\author{\todo{Author names, ORCIDs and affiliations; an Earth-history / astrobiology co-author is sought}}
+
+\begin{abstract}
+Habitability assessments usually stop at liquid water; when they go further, they place life,
+oxygenic photosynthesis, oxygen and animals at Earth's dates on every world. We replace those
+constants with a probabilistic chain whose waiting times are learnt from Earth's geological record
+and whose clocks are supplied by each planet: the years it keeps liquid water, the years it also
+has photons enough for oxygenic photosynthesis, and an oxygen clock that runs with photosynthetic
+productivity against volcanic sinks. Five steps are chance events (life, oxygenic photosynthesis,
+complex cells, animals, intelligence); two are geochemical delays (the Great Oxidation and the rise
+to animal-grade oxygen). The planetary clocks come from a deterministic catalogue-to-climate pipeline
+(paper~A) run at every age of the star, including its pre-main-sequence contraction. Because Earth
+is a single history seen by its own inhabitants, the rates are learnt twice: as typical once the
+environment allows each step (``gated'', after \citealt{mills25}) and conditioned on our existence
+(``hard steps'', after \citealt{carter83} and \citealt{snyderbeattie21}). Gated, the model recovers
+the dates of Earth's Great Oxidation, eukaryotes and animals from its own clocks, and each step's
+recorded wait falls inside the prediction made from the other four; Earth's chance of having
+intelligence by now is 0.28. Under hard steps 82\,\% of the posterior makes Earth's outcome a
+less-than-1\,\% event, as \citet{snyderbeattie21} found. For an Earth twin the two readings differ by
+a factor of 4--20 in the chance of animals and intelligence, but agree on where it is largest:
+stars of 0.3--0.6\,$\Msun$, whose habitable windows last three times longer than the Sun's.
+Red dwarfs below 0.3\,$\Msun$ and photon-poor planets such as TRAPPIST-1\,e and Proxima\,b reach
+oxygenic photosynthesis but not animal-grade oxygen within 20\,Gyr. Everything is reproducible from
+a pinned engine commit and runs in seconds per planet.
+\end{abstract}
+
+\keywords{Astrobiology (74) --- Habitable planets (695) --- Biosignatures (2018) --- Exoplanet evolution (491)}
+
+%======================================================================
+\section{Introduction}\label{sec:intro}
+
+A rocky planet in the habitable zone is a place where water could be liquid; whether anything lives
+there, and how far that life has come, depends on time. The usual shortcut, also taken by paper~A
+\citep{genesisA}, is to assume Earth's chronology everywhere: life about 0.7\,Gyr after formation
+\citep{dodd17}, oxygenic photosynthesis by 1.5\,Gyr \citep{planavsky14}, and animals once the air
+holds roughly a tenth of today's oxygen \citep{catling05}. Two things are wrong with constants.
+First, they ignore that each planet runs its own clock: a red dwarf's planet may sit in a runaway
+greenhouse for hundreds of millions of years while its star contracts \citep{luger15}, may never
+collect enough photons for oxygenic photosynthesis to oxygenate its air \citep{lehmer18}, and may
+keep water for tens of billions of years; an F-star planet runs out of time in a few. Second,
+Earth's dates are one draw from an unknown distribution, and that draw was made by a process that
+had to produce us before Earth's window closes \citep{carter83,watson08}.
+
+The second point has produced two readings of the same record. In the hard-steps reading
+\citep{carter83,watson08,snyderbeattie21}, several transitions are intrinsically improbable; their
+expected waits may far exceed Earth's lifetime, and we see them completed only because we would not
+exist otherwise. Bayesian treatments with observer selection find that Earth's record cannot exclude
+very slow rates, so intelligent life may be rare \citep{snyderbeattie21}; analyses of the early start
+of life alone come to the opposite conclusion for abiogenesis \citep{spiegel12,kipping20}. In the
+gated reading \citep{mills25}, Earth's surface was not ready for some steps---respiring complex cells,
+large animals---until oxygenation opened successive windows, after which the steps followed quickly;
+Earth's humans are then on time, not early.
+
+We build both readings into one model that any planet can be run through, so that the consequences
+of each can be compared star by star. The contribution is threefold: (i) a chain of transitions whose
+clocks are computed from the planet and star at every age (Section~\ref{sec:model}); (ii) the rates
+learnt from Earth's record with and without observer selection, checked on Earth by leaving each step
+out (Section~\ref{sec:earth}); (iii) the resulting bands for catalogue planets and for an Earth twin
+around stars of 0.1--1.2\,$\Msun$ (Section~\ref{sec:planets}).
+
+%======================================================================
+\section{Model}\label{sec:model}
+
+\subsection{Planetary clocks}\label{sec:clocks}
+
+For a planet given by catalogue values (star, orbit, mass or radius), the pipeline of paper~A is
+evaluated at 112 ages from 0.05 to 20\,Gyr (0.05\,Gyr steps to 2\,Gyr, then 0.25\,Gyr) with the star
+brightened along its main sequence \citep{gough81}. Each age yields whether surface water is liquid,
+the oxygenic productivity relative to Earth (photons of 400--750\,nm, warmth and water,
+\citealt{lehmer18}), the planet's climate verdict and its outgassing (mass times
+$(t/4.57\,\mathrm{Gyr})^{-1/2}$, as in paper~A). Three cumulative clocks follow:
+\begin{align}
+L(t) &= \int_{t_0}^{t} \mathbb{1}[\text{liquid}]\,dt',\qquad
+P(t) = \int_{t_0}^{t} \mathbb{1}[\text{liquid} \wedge p>0.02]\,dt',\nonumber\\
+X(t) &= \int_{t_0}^{t} \mathbb{1}[\text{liquid}]\;\frac{p(t')}{\sqrt{\max(g(t'),0.05)}}\,dt',
+\end{align}
+where $p$ is productivity, $g$ outgassing (both 1 for Earth today) and $t_0$ the onset of
+habitability. The oxygen clock $X$ uses the source-over-sink scaling of paper~A's oxygen model; on
+Earth it reads 2.42\,Gyr at 4.57\,Gyr because the young Sun was fainter and the young mantle
+outgassed more.
+
+The window opens at $t_0=\max(0.17\,\mathrm{Gyr},\ t_\mathrm{pms}(S_0/S_\mathrm{run})^2)$: the oceans
+had condensed on Earth by 4.4\,Ga \citep{wilde01}, and a contracting star of mass $M$ shines
+$L\approx L_\mathrm{ms}(t/t_\mathrm{pms})^{-1/2}$ until $t_\mathrm{pms}\approx 0.045\,(M/\Msun)^{-1.4}$\,Gyr
+(a rough fit to \citealt{baraffe15}), keeping a planet of flux $S_0$ above its runaway flux
+$S_\mathrm{run}$ \citep{kopparapu14} for that long \citep{luger15}. Water lost during that phase is not
+counted here. The window closes at the first age the planet runs away, loses its air, or its star
+leaves the main sequence; a frozen spell stops the clocks but does not end the chain.
+
+\subsection{The chain}\label{sec:chain}
+
+Seven events happen in order (Table~\ref{tab:chain}). Five are chance events with exponential waits
+on a clock, measured from a gate:
+life on $L$ from $t_0$; oxygenic photosynthesis on $P$ from life; complex (eukaryotic) cells on $L$
+from the Great Oxidation; animals on $L$ from the later of complex cells and animal-grade oxygen;
+intelligence on $L$ from animals. The other two are geochemical delays on the oxygen clock: the Great
+Oxidation follows oxygenic photosynthesis after $X$ has advanced by $D_1$, and animal-grade oxygen
+follows the Great Oxidation after a further $D_2$. Atmospheric oxygen is bistable
+\citep{goldblatt06}, so a delay with a threshold describes it better than a smooth curve; $D_1$ and
+$D_2$ are lognormal with medians measured on Earth's own oxygen clock between its recorded events
+(first oxygen 3.2\,Ga, Great Oxidation 2.33\,Ga, Neoproterozoic rise 0.85\,Ga;
+\citealt{planavsky14,poulton21,lyons14}): 0.36 and 0.95 Earth-oxygen-clock Gyr, with
+$\sigma_{\ln}=0.5$ and 0.25. A planet with a weaker oxygen source than Earth's (fewer usable photons,
+more outgassing) thus needs more years for the same step.
+
+\begin{deluxetable}{lll}
+\tablecaption{The chain and Earth's record used to learn it. Ages are Gyr after the Solar System
+formed (4.567\,Ga); each event is uniform in its interval.\label{tab:chain}}
+\tablehead{\colhead{Step} & \colhead{Clock, gate} & \colhead{Earth's record}}
+\startdata
+life & $L$, onset & 0.17--0.87 \citep{rosing99,ohtomo14,dodd17}\\
+oxygenic photosynthesis & $P$, life & 1.07--1.62 \citep{crowe13,planavsky14}\\
+Great Oxidation & $X$ delay $D_1$ & 2.14--2.35 \citep{poulton21}\\
+complex cells & $L$, Great Oxidation & 2.67--2.97 \citep{javaux18}\\
+animal-grade oxygen & $X$ delay $D_2$ & 3.57--3.87 \citep{lyons14}\\
+animals & $L$, max(cells, O$_2$) & 3.77--4.00 \citep{lyons14}\\
+intelligence & $L$, animals & 4.567\\
+\enddata
+\end{deluxetable}
+
+\subsection{Learning the rates from Earth}\label{sec:learn}
+
+Each chance step $k$ has a rate $\lambda_k$ per Gyr of its clock, with a log-uniform prior on the
+expected wait $1/\lambda_k$ between $10^{-3}$ and $10^{3}$\,Gyr. Earth's record enters through 256
+histories drawn uniformly within the intervals of Table~\ref{tab:chain} and consistent with the
+order of the chain; the likelihood of $\lambda_k$ is the mean, over histories, of the exponential
+density of Earth's wait $w_k$ from its gate, $\lambda_k e^{-\lambda_k w_k}$.
+
+\emph{Gated.} Earth's waits are taken as typical: the posterior is the prior times these
+likelihoods. \emph{Hard steps.} The record was produced by a chain that had to finish before Earth's
+window closed, or nobody would be reading it; the likelihood is divided by the probability $C(\lambda)$
+that the whole chain, including the geochemical delays, finishes on Earth's clocks before the window
+ends \citep{snyderbeattie21}. Because $C$ can be as small as $10^{-20}$ for slow rates, it is computed
+by sequential importance sampling: each wait is drawn conditioned on ending within the remaining
+window and the path is weighted by that chance, with 32 delay draws per rate set.
+
+Both posteriors are sampled by importance sampling from the prior (a Latin hypercube of 65\,536 rate
+sets) and resampled to 512 equally weighted sets; the effective sample sizes are 534 (gated) and
+11\,604 (hard). Predictions for a planet average 16 histories per rate set and use the same
+conditional sampling, so a probability of $10^{-6}$ is resolved rather than returned as zero.
+Everything is deterministic: integer seeds, a platform-independent \texttt{exp}/\texttt{log}, and
+fixed summation order, so the data of every figure are byte-identical in the engine's fixed- and
+floating-point modes.
+
+%======================================================================
+\section{Earth}\label{sec:earth}
+
+The model's Earth (paper~A) opens its window at 0.17\,Gyr and runs away at 5.75\,Gyr, 1.2\,Gyr from
+now, within the 0.8--1.3\,Gyr assumed by \citet{snyderbeattie21}. The learnt expected waits are in
+Figure~\ref{fig:waits}. Gated, life (0.05\,Gyr, 16--84\,\% 0.005--0.46) and animals (0.02\,Gyr) are
+fast; oxygenic photosynthesis (0.9\,Gyr), complex cells (0.8\,Gyr) and intelligence (0.9\,Gyr) take
+about a billion years. With observer selection the same record allows expected waits of tens to
+hundreds of Gyr for oxygenic photosynthesis (median 17\,Gyr), complex cells (7\,Gyr) and intelligence
+(22\,Gyr), while abiogenesis and animals stay fast in the median: the record pins steps that came
+quickly, not ones that took long \citep{spiegel12,snyderbeattie21}. For 82\,\% of the hard-steps
+rate sets the chance that Earth's chain finishes inside Earth's window is below 1\,\%, against 3\,\%
+of the gated sets; \citet{snyderbeattie21} report over 90\,\% for comparable models with a much
+wider prior (Section~\ref{sec:prior}).
+
+\colfig{fig1-waits}{fig:waits}{Expected wait (1/rate) of each chance step learnt from Earth's
+record: median, 16--84\,\% (thick) and 2.5--97.5\,\% (thin) of the posterior, gated (blue) and with
+observer selection (orange). Dashed: length of Earth's habitable window.}
+
+Run forward on Earth's own clocks, the gated posterior recovers the dates it was not given as
+such (Figure~\ref{fig:earth}): the Great Oxidation at 2.04\,Gyr (16--84\,\%: 1.37--3.15; record
+2.14--2.35), complex cells at 2.68 (1.62--3.93; record 2.67--2.97), animal-grade oxygen at 3.67
+(3.23--4.45; record 3.57--3.87) and animals at 3.79 (3.28--4.70; record 3.77--4.00). These dates come
+out of the oxygen clock and the waits together; only the delay medians were measured between
+recorded events. Earth's chance of intelligence by today is 0.28 (0.44 before the window closes)
+gated, and 0.014 (0.026) with observer selection.
+
+\paperfig{fig2-earth}{fig:earth}{Earth: probability that each step has happened by each age, gated
+(left) and with observer selection (right), on the model's own clocks. Bars at the top: Earth's
+record (Table~\ref{tab:chain}). Dotted: today; dashed: runaway greenhouse in the model.}
+
+\subsection{Leaving each step out}\label{sec:loo}
+
+A single history allows no independent test, but it allows a partial one: treat the chance steps as
+exchangeable, learn the rates from four of them, predict the fifth step's wait from the pooled
+posterior of the other four, and see where Earth's recorded wait falls in that prediction
+(Figure~\ref{fig:holdout}). Gated, the probability-integral transform of every recorded wait overlaps
+5--95\,\%: life 0.07--0.63, oxygenic photosynthesis 0.54--0.82, complex cells 0.60--0.74, animals
+0.01--0.51, intelligence 0.70--0.75. With observer selection the predictions are much wider and the
+record sits in their lower half (0.04--0.31 for life, 0.44--0.47 for intelligence). The test passes
+for both readings, so it cannot tell them apart; it does show that no step of Earth's history is an
+outlier relative to the others under either.
+
+\colfig{fig3-holdout}{fig:holdout}{Each chance step's wait after its gate, predicted from the other
+four steps (16--84\,\% bar, median circle), against Earth's record (black).}
+
+\subsection{Dependence on the prior}\label{sec:prior}
+
+Table~\ref{tab:prior} varies the slowest expected wait the prior allows. Gated, Earth's chance of
+intelligence by today stays at 0.25--0.33 from 10 to $10^5$\,Gyr: the record dominates. With observer
+selection it falls from 0.18 to 0.002 and the share of rate sets that make Earth's outcome rare
+rises from 1 to 97\,\%: the hard-steps conclusion is, as \citet{snyderbeattie21} discuss, a statement
+about the prior's slow end that Earth's record cannot constrain.
+
+\begin{deluxetable}{rlccc}
+\tablecaption{Earth under each reading as the prior's slowest expected wait changes: share of rate
+sets with $<$1\,\% chance of intelligence in Earth's window, and Earth's chance of animals and of
+intelligence by today (from \texttt{data/tab1-prior.csv}).\label{tab:prior}}
+\tablehead{\colhead{Slowest (Gyr)} & \colhead{Reading} & \colhead{Rare share} & \colhead{Animals} & \colhead{Intelligence}}
+\startdata
+10 & gated & 0.00 & 0.60 & 0.33\\
+10 & hard & 0.01 & 0.43 & 0.18\\
+100 & gated & 0.02 & 0.53 & 0.27\\
+100 & hard & 0.50 & 0.15 & 0.043\\
+1000 & gated & 0.03 & 0.53 & 0.28\\
+1000 & hard & 0.82 & 0.070 & 0.014\\
+$10^4$ & gated & 0.04 & 0.51 & 0.25\\
+$10^4$ & hard & 0.94 & 0.036 & 0.007\\
+$10^5$ & gated & 0.04 & 0.51 & 0.26\\
+$10^5$ & hard & 0.97 & 0.021 & 0.002\\
+\enddata
+\end{deluxetable}
+
+%======================================================================
+\section{Planets and stars}\label{sec:planets}
+
+\subsection{Catalogue planets}
+
+Figure~\ref{fig:planets} gives the chance of each step by the measured age of the catalogue planets
+of paper~A that ever hold liquid water. Life is likely on all of them once water is liquid (0.98
+gated, 0.8 hard); what separates them is oxygen. Kepler-452\,b (6.0\,Gyr) is the only one besides
+Earth with a fair chance of animals today (0.48 gated, 0.065 hard), where paper~A's constant dates
+simply give ``animals''. TOI-700\,d and Kepler-442\,b have probably oxidised or will soon, and reach
+animals within their windows with probability 0.87 and 0.91 gated (0.21 and 0.24 hard), but not by
+today. Proxima\,b and TRAPPIST-1\,f have oxygenic photosynthesis (0.83 and 0.89 gated) but their
+oxygen clocks run several times slower than Earth's: the Great Oxidation has 30--37\,\% chance by now
+and animal-grade oxygen none within 20\,Gyr. TRAPPIST-1\,e holds liquid water for 4.8\,Gyr in all and loses its air at 10.75\,Gyr before
+oxidising. Kepler-186\,f thaws only at about 5.5\,Gyr, after its measured age, and TRAPPIST-1\,g's
+water is liquid only from 9.5\,Gyr and never in enough light for oxygenic photosynthesis.
+
+\paperfig{fig4-planets}{fig:planets}{Catalogue planets that ever hold liquid water: probability of
+each step by the planet's measured age (16--84\,\% over the rate posterior as a bar), and of animals
+before the window closes or 20\,Gyr, gated (blue) and with observer selection (orange).}
+
+\subsection{An Earth twin around different stars}
+
+To separate the star from the planet, we place an Earth-mass planet at 0.78\,$\Searth$ at 1\,Gyr
+(Earth's flux then) around main-sequence stars of 0.1--1.2\,$\Msun$ (Figure~\ref{fig:stars}).
+The habitable window shrinks with mass above 0.6\,$\Msun$ as the star brightens faster: 16\,Gyr at
+0.6, 5.1\,Gyr at 1.0 and 3.8\,Gyr at 1.2\,$\Msun$. Below 0.3\,$\Msun$ the pre-main-sequence runaway
+lasts 0.3--0.8\,Gyr and the planet holds liquid water for only about 7--8\,Gyr of 20, and its photon-limited
+oxygen clock never reaches the Great Oxidation plus animal-grade oxygen. Between 0.3 and 0.6\,$\Msun$
+the window exceeds our 20\,Gyr horizon or nearly so and the oxygen clock still runs: the chance of
+animals before the window closes is 0.77--0.89 gated and 0.17--0.22 hard, against 0.65 and 0.10 for
+the Sun; for intelligence 0.66--0.82 and 0.07--0.10 against 0.43 and 0.025. The readings differ by a
+factor of 4--8 for animals and 8--21 for intelligence, but both place the best odds around
+0.4--0.6\,$\Msun$, and both are lower for F stars, whose windows close in 4\,Gyr. The hard-steps
+penalty grows with each step because each slow step costs time the short windows do not have.
+
+\colfig{fig5-stars}{fig:stars}{An Earth twin at 0.78\,$\Searth$ (at 1\,Gyr) around main-sequence
+stars. Top: years with liquid water (and with light for oxygenic photosynthesis) within 20\,Gyr.
+Bottom: probability of animals (solid) and intelligence (dotted) before the window closes, gated
+(blue) and hard steps (orange).}
+
+%======================================================================
+\section{Limitations}\label{sec:limits}
+
+The chain is Earth's: other biospheres may order or merge the steps differently, and a planet could
+reach animals without an oxygen atmosphere only by a route the model does not have. Rates are taken
+per unit time, not per unit biomass or habitable area; scaling them with either would favour large,
+productive planets. The oxygen clock inherits paper~A's crude source-over-sink scaling, and its two
+delays were measured on Earth, so a planet whose sinks differ in kind (reduced crust, no plate
+tectonics) is outside what was calibrated. The pre-main-sequence fit is rough and water lost in that
+phase is not removed. Earth's record intervals are uniform with hard edges; older claims of life
+(4.1\,Ga) and oxygenic photosynthesis (3.7\,Ga) would make the gated steps faster. The leave-one-out
+check assumes the chance steps are exchangeable. Finally, the clocks come from a one-column climate
+model with the known misses listed in paper~A.
+
+%======================================================================
+\section{Use in the engine}\label{sec:use}
+
+The model is the \texttt{biosphere} option of the \texttt{exoplanet} method of \genesis: a request with
+\texttt{"biosphere": true} returns the window and, per reading and step, the chance by the planet's
+age, the chance before the window closes and the date given it happens; \texttt{"curves": true} adds
+the curves of Figure~\ref{fig:earth}; \texttt{"draw": seed} returns one sampled history, which a game
+can use to give each world its own past. A planet takes 2--7\,s on four cores, dominated by running
+the climate pipeline at 112 ages.
+
+%======================================================================
+\section{Reproducibility}\label{sec:repro}
+
+\genesis\ depends on the \aiverse\ engine \citep{aiverse} and is built against a pinned commit.
+\texttt{tools/reproduce/reproduce.sh --paper B} clones \aiverse\ at the pin, builds the SDK, runs the
+test suite in both numeric modes (including \texttt{exoplanet\_biosphere}, which asserts the Earth
+recovery and leave-one-out results above), writes the data of every figure with
+\texttt{genesis\_paperb} in both modes, checks that they are byte-identical, and draws the figures
+(\texttt{tools/reproduce/figures\_b.py}). \texttt{paper/B/figures.md} maps each figure to its data.
+
+%======================================================================
+\section{Conclusions}\label{sec:conclusions}
+
+Replacing Earth's dates by a chain whose clocks come from each planet changes the answer most where
+it matters for target selection: planets around 0.3--0.6\,$\Msun$ stars gain, F-star planets and the
+photon-poor planets of late M dwarfs lose. The two readings of Earth's record agree on the ranking and
+disagree by an order of magnitude on the level, and Earth's own record, even taken step by step,
+cannot decide between them. Quoting biosphere stages as probabilities under both readings, rather
+than as Earth's dates, keeps that disagreement visible. \todo{one sentence on observational tests:
+oxygen statistics of rocky planets with ages, e.g. from HWO-class surveys.}
+
+\begin{acknowledgments}
+\todo{Funding; NASA Exoplanet Archive.}
+\end{acknowledgments}
+
+\section*{Use of AI tools}
+\todo{Disclosure required by the journal: the code, the figure scripts and this draft were written
+with the help of an AI coding assistant (Claude, Anthropic) under the authors' direction; the authors
+checked and take responsibility for the results.}
+
+\software{\aiverse\ \citep{aiverse}, Matplotlib.}
+
+\bibliography{refs}{}
+\bibliographystyle{aasjournal}
+
+\end{document}

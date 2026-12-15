@@ -286,7 +286,7 @@ inline bool refineFace(const Plan& plan, std::vector<Vec3>& positions, std::vect
     // walls are joined at the back, so an open mouth always shows its dark lining.
     {
         std::map<int, int> lowerCopy;
-        std::vector<char> side(faces.size(), 0);   // 1 above, -1 below, 0 not cut
+        std::vector<signed char> side(faces.size(), 0);   // 1 above, -1 below, 0 not cut (signed: plain char is unsigned on arm64)
         std::vector<int> touchesUp(positions.size(), 0), touchesDown(positions.size(), 0);
         for (size_t t = 0; t < faces.size(); ++t) {
             if (!movable(plan, f, parts[t])) continue;
