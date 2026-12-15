@@ -9,7 +9,8 @@
 // Controls: W A S D walk (camera-relative), Shift run, C crouch, E offer food, Q strike, R scare,
 // 7 / 8 / 9 order tamed animals follow / stay / guard, Tab spectator (animals ignore the player),
 // G set fire ahead, H plant around, J give a gift to a village, T print the weather, villages and the
-// chronicle of consequences (src/Realm.h), drag / arrows orbit, wheel / +- zoom.
+// chronicle of consequences (src/Realm.h), Y print the field journal, village tasks and goals
+// (src/Quest.h), drag / arrows orbit, wheel / +- zoom.
 // Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach|flock|fire|village (scripted
 //      player for captures; fire: set the land ahead alight and watch, village: walk to the first village),
 //      GENESIS_WILD_REALM=0 no weather, fire or people, GENESIS_WILD_WEATHER=clear|cloudy|fog|rain|storm|snow|blizzard
@@ -48,6 +49,7 @@
 #include "Atmosphere.h"
 #include "RealmDraw.h"
 #include "RealmSetup.h"
+#include "Quest.h"
 #include "Crowd.h"
 #include "Player.h"
 #include "CrowdGpu.h"
@@ -111,11 +113,12 @@ struct App {
     std::unique_ptr<living::World> wild;
     // The world as a game (src/Realm.h): weather, fire, floods, the planet's people, consequences.
     std::unique_ptr<realm::Realm> realm;
+    std::unique_ptr<quest::Quests> quests;   // field journal, village tasks, goals (src/Quest.h)
     RealmView realmView;
     render::Lighting baseLight;
     int realmSkyFrame=0;
     bool burned=false;
-    void tick() { if (realm) realm->step(); else wild->step(); }
+    void tick() { if (realm && quests) quest::Play{*realm,*quests}.step(); else if (realm) realm->step(); else wild->step(); }
     bool realmOn=true;                  // GENESIS_WILD_REALM (a session client: the host's)
     int realmLatitude=450;              // GENESIS_SCENE_LATITUDE, tenths of a degree
     std::string realmMinds="auto";      // GENESIS_WILD_MINDS
@@ -227,6 +230,7 @@ struct App {
     // The session's simulation: the realm when it runs (weather, fire and villages travel too), else
     // the living world.
     template<class F> auto withSim(F&& f) {
+        if (realm && quests) { sync::QuestSim sim{*realm,*quests}; return f(sim); }
         if (realm) { sync::RealmSim sim{*realm}; return f(sim); }
         sync::LivingSim sim{*wild};
         return f(sim);
@@ -251,7 +255,7 @@ struct App {
         // The world places thousands of animals on the ground every frame: a 1 m height cache (Wild.h).
         // Terrain tiles sample the exact ground (their vertices sit on whole metres either way).
         const bool exact=envInt("GENESIS_WILD_EXACT_GROUND",0)!=0;
-        realm.reset();   // it holds the old world
+        quests.reset(); realm.reset();   // it holds the old world
         wild=std::make_unique<living::World>(cfg,species,exact ? ground : cachedGround(ground),WildNet::kSeed);
         if (crowdCompute.gpuAvailable() && !net.on())
             wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
@@ -297,10 +301,11 @@ struct App {
     // planet's people (GENESIS_WILD_MINDS=auto|always|never), GENESIS_WILD_WEATHER=storm|rain|snow|fog|...
     // to start in that weather; GENESIS_WILD_REALM=0 keeps the plain living world.
     void makeRealm() {
-        realm.reset();
+        quests.reset(); realm.reset();
         if (!realmOn) return;
         auto r=buildRealm(spec,*wild,realmLatitude,realmMinds);
         realm=std::move(r.realm);
+        quests=std::make_unique<quest::Quests>(*realm,quest::Config{},0x51554553ULL);
         if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && *wx)
             for (int k=0;k<7;++k) if (std::string(wx)==weather::name(weather::Sky(k))) realm->forecast(weather::Sky(k));
         realmView.build(*dev,r.mind);
@@ -359,7 +364,7 @@ struct App {
         c.bind("Run",{ei::Device::Keyboard,int(K::LeftShift)});
         const std::pair<const char*,K> presses[]={{"Crouch",K::C},{"Feed",K::E},{"Strike",K::Q},{"Scare",K::R},
             {"Follow",K::Num7},{"Stay",K::Num8},{"Guard",K::Num9},{"Spectate",K::Tab},
-            {"Breed",K::B},{"Ride",K::F},{"Pack",K::P},{"Burn",K::G},{"Plant",K::H},{"Gift",K::J},{"Chronicle",K::T}};
+            {"Breed",K::B},{"Ride",K::F},{"Pack",K::P},{"Burn",K::G},{"Plant",K::H},{"Gift",K::J},{"Chronicle",K::T},{"Journal",K::Y}};
         for (const auto& [name,key]:presses) {
             input.defineAction({name,ei::ValueType::Boolean});
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
@@ -407,6 +412,7 @@ struct App {
             if (realm && e.action=="Plant") realmAct({realm::ActionKind::plant,0,player.x,player.z,30});
             if (realm && e.action=="Gift") realmAct({realm::ActionKind::gift,0,player.x,player.z,0});
             if (realm && e.action=="Chronicle") chronicle();
+            if (quests && e.action=="Journal") journal();
         }
         if (const auto* m=input.state("Move"); m && m->active) { mx=m->value.x; mz=m->value.y; }
         if (const auto* r=input.state("Run"); r && r->active) run=true;
@@ -527,6 +533,17 @@ struct App {
             } else std::printf("realm %s %lld at %.0f,%.0f\n",realm::name(e.kind),(long long)e.value,e.x,e.z);
         }
     }
+    void questEvents() {
+        for (const auto& e:quests->takeEvents()) std::printf("%s\n",e.text.c_str());
+    }
+    void journal() {
+        std::printf("journal: %d of %zu species studied, renown %lld\n",quests->studied(),quests->journal().size(),(long long)quests->renown());
+        for (const auto& e:quests->journal()) if (e.facts()>0) std::printf("%s",quests->page(*realm,e.species).c_str());
+        std::printf("%s",quests->board(*realm).c_str());
+        for (int k=0;k<quest::kGoals;++k)
+            std::printf("goal [%c] %s\n",quests->reached(quest::Goal(k)) ? 'x' : ' ',quest::describe(quest::Goal(k)));
+        std::fflush(stdout);
+    }
     void chronicle() {
         std::printf("weather: %s\n%s",weather::describe(realm->now()).c_str(),realm->people().describe().c_str());
         for (const auto& q:realm->consequences()) std::printf("chronicle %.0f s: %s\n",double(q.atMs)*.001,q.text.c_str());
@@ -578,6 +595,7 @@ struct App {
             if (steps==catchUp) acc=0;
         }
         if (realm) realmEvents();
+        if (quests) questEvents();
         for (const auto& e:realm ? realm->takeWorldEvents() : wild->takeEvents()) {
             using K=living::EventKind;
             if (e.kind==K::tamed || e.kind==K::killed || e.kind==K::bitten || e.kind==K::preyed || e.kind==K::charged || e.kind==K::defended)

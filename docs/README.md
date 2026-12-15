@@ -64,6 +64,7 @@ Labels:
 | Memory and learning: herds remember the player | `src/Memory.h` | [memory.md](memory.md) *RU* |
 | Ecology as gameplay: plants, grazers and predators balanced per cell | `src/Ecology.h` | [living-ecology.md](living-ecology.md) *RU* |
 | Living world as a game: weather, fire, floods, catastrophes, villages, consequences | `src/Realm.h`, `src/Weather.h`, `src/Wildfire.h`, `src/Settlement.h` | [realm.md](realm.md) |
+| Quests: field journal of species, village tasks, goals | `src/Quest.h` | [quest.md](quest.md) |
 | Hunting, breeding, domestication | `src/Husbandry.h` | [husbandry.md](husbandry.md) *RU* |
 | Riding, pack and draught animals under gravity | `src/Mount.h` | [mount.md](mount.md) *RU* |
 | Biomes on the game map, migrations, day and night | `src/Landscape.h`, `src/Biome.h` | [landscape.md](landscape.md) *RU* |
