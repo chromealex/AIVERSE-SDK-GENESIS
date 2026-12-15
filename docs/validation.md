@@ -43,12 +43,16 @@ the 8-band grid made the emission flat in temperature. Both are gone.
 | planets | Titan surface temperature (outside the model) | 85.67 | 93.7 | 88..100 | K | known miss | observed 93.7 K; no N2-N2/H2 collision absorption, no haze anti-greenhouse, CH4 not prescribed |
 | THAI | Ben1 dry, N2 + 400 ppm CO2 | 203.2 | 216.5 | 203..230 | K | pass | THAI I GCMs 213-220 K (Turbet et al. 2022); at the cold edge: Koll's scaling moves little heat to the night of a thin dry air |
 | THAI | Ben2 dry, 1 bar CO2 | 260.3 | 242 | 229..255 | K | known miss | THAI I GCMs 239-245 K; too warm although its albedo agrees: the longwave or the day-night transport of a thick CO2 air |
-| THAI | Hab1 ocean, N2 + 400 ppm CO2 | 251.7 | 240.9 | 221.6..255.6 | K | pass | THAI II GCMs 231.6-245.6 K (Sergeev et al. 2022) |
-| THAI | Hab2 ocean, 1 bar CO2 | 281.6 | 282.6 | 260.9..305.2 | K | pass | THAI II GCMs 270.9-295.2 K |
+| THAI | Hab1 ocean, N2 + 400 ppm CO2 | 250.4 | 240.9 | 221.6..255.6 | K | pass | THAI II GCMs 231.6-245.6 K (Sergeev et al. 2022) |
+| THAI | Hab2 ocean, 1 bar CO2 | 280.6 | 282.6 | 260.9..305.2 | K | pass | THAI II GCMs 270.9-295.2 K |
 | THAI | Ben1 planetary albedo | 0.2813 | 0.285 | 0.24..0.33 |  | pass | THAI I GCMs 0.27-0.30 |
 | THAI | Ben2 planetary albedo | 0.2305 | 0.2 | 0.15..0.25 |  | pass | THAI I GCMs 0.18-0.22: 1 bar of CO2 absorbs the star's near infrared |
-| THAI | Hab1 planetary albedo | 0.1688 | 0.25 | 0.19..0.31 |  | known miss | THAI II GCMs 0.22-0.28; Earth's cloud cover, where the GCMs build a thick cloud deck under the star of a locked planet (Yang et al. 2013) |
-| THAI | Hab2 planetary albedo | 0.1271 | 0.18 | 0.12..0.24 |  | pass | THAI II GCMs 0.15-0.21 |
+| THAI | Hab1 planetary albedo | 0.1802 | 0.25 | 0.19..0.31 |  | known miss | THAI II GCMs 0.22-0.28, parameterised clouds; the day-side deck here follows the cloud-permitting SAM, which gives this planet 0.18 (Yang et al. 2023) |
+| THAI | Hab2 planetary albedo | 0.1462 | 0.18 | 0.12..0.24 |  | pass | THAI II GCMs 0.15-0.21 |
+| locked | TRAPPIST-1e aqua planet albedo (calibration) | 0.1799 | 0.18 | 0.15..0.21 |  | pass | SAM 4 km, Yang et al. 2023 (CAM3 0.29, ExoCAM 0.22): fitted |
+| locked | K2-72e aqua planet albedo (calibration) | 0.3698 | 0.37 | 0.34..0.4 |  | pass | SAM 4 km, Yang et al. 2023 (CAM3 0.47, ExoCAM 0.39): fitted |
+| locked | albedo rise 1000 -> 1400 W/m2, 3300 K star | 0.06104 | 0.08 | 0.04..0.12 |  | pass | SAM flux sweep, Yang et al. 2023: ~0.08 per 400 W/m2 (a small-domain run, Lefevre et al. 2021: ~0.03) |
+| locked | inner edge, 3400 K star | 1.21 | 1.626 | 1.46..1.79 | S_earth | known miss | Yang et al. 2014a (CAM3) 1.626; the deck moves the edge from the 1D 0.94 but the absorbed-flux threshold stays the 1D one |
 | JWST | TRAPPIST-1 b surface pressure | 8.812e-05 | 0 | 0..0.1 | bar | pass | Greene et al. 2023; Ducrot et al. 2025; Gillon et al. 2025 |
 | JWST | TRAPPIST-1 c surface pressure | 1.008e-05 | 0 | 0..0.1 | bar | pass | Zieba et al. 2023; Gillon et al. 2025 |
 | JWST | LHS 3844 b surface pressure | 2.244e-08 | 0 | 0..0.1 | bar | pass | Kreidberg et al. 2019 |
@@ -105,9 +109,31 @@ cases have no clouds, so their Bond albedo checks the shortwave alone: 0.28 for 
 0.27–0.30) and 0.23 for 1 bar of CO2 (GCMs 0.18–0.22), whose near-infrared absorption the
 tables now carry. Yet the CO2 case is 260 K against 239–245 K: with its albedo right, the
 excess is in the longwave or the day-night transport of a thick CO2 air (known miss). The
-ocean case Hab1 now reflects 0.17 of the light against the GCMs' 0.22–0.28 (it was 0.33 with
-Earth's cloud reflection): the column keeps Earth's cloud cover, while the GCMs build a thick
-deck under the star of a locked planet (Yang et al. 2013), which this 1D model does not.
+ocean case Hab1 reflects 0.18 of the light against the GCMs' 0.22–0.28: its day-side deck
+follows the cloud-permitting model, which gives the same planet 0.18 (below).
+
+## Day-side clouds of locked planets
+
+Convection under the star of a tidally locked water planet builds a thick cloud deck that
+grows with the stellar flux and shields the day side (Yang, Cowan & Abbot 2013). Here a locked
+planet carries a thick liquid deck (200 g/m² in the shortwave tables) over a share of its day
+side that rises linearly with the flux, and its sea ice counts only from 15 K below the day
+side's freezing (the ice lies on the dark side). The share is fitted on the cloud-permitting
+simulations of Yang et al. (2023, SAM at 4 km), not on GCMs with parameterised clouds, which
+reflect more: TRAPPIST-1e as an aqua planet (900 W/m², albedo 0.18; CAM3 0.29, ExoCAM 0.22) and
+K2-72e (1510 W/m², 0.37; CAM3 0.47, ExoCAM 0.39) give a cover of 0.42 at 900 W/m² plus 0.58 per
+kW/m² (`genesis_clouds`). Checks it was not fitted on: SAM's own flux sweep around a 3300 K
+star rises ~0.08 per 400 W/m², the model 0.06; THAI Hab1 sits at SAM's 0.18, under the four
+GCMs (0.22–0.28, known miss in the table, kept as the difference between the two kinds of
+model).
+
+A locked water planet runs away where, under its deck, it absorbs what a planet with Earth's
+clouds absorbs at the 1D edge (reply `lockedRunawayFluxEarth`). Around a 3400 K star that
+moves the edge from 0.94 to 1.21 S⊕; with the cover fitted the same way on CAM3's albedos it is
+1.31 S⊕, against 1.63 S⊕ that Yang et al. (2014a) found with CAM3 (known miss): the threshold
+of absorbed flux is still the 1D one, while a GCM also moves heat to the night side and dries
+the upper air. Proxima b, TOI-700 d and LHS 1140 b keep their verdicts; TOI-700 d's albedo
+rises from 0.19 to 0.25.
 
 ## Shortwave under red stars
 
@@ -116,7 +142,7 @@ k-distributions fitted to line by line; Iacono et al. 2008), run once on the col
 temperature and vapour profiles for 8 surface temperatures (200–330 K), 3 wetnesses, 6 CO2
 shares (0–97 %), 3 dry columns (0.3–3 Earth's) and with or without Earth's O2 and ozone. Each
 band keeps the planetary albedo over a ground of albedo a as R0 + T a / (1 − Rs a), clear and
-under a full liquid deck, averaged over the sunlit hemisphere. A star's light enters as the
+under a full liquid deck (and under the thick deck of a locked planet, below), averaged over the sunlit hemisphere. A star's light enters as the
 Kurucz solar spectrum per band reshaped by the ratio of Planck at the star's temperature to
 Planck at the Sun's, so the Sun keeps the solar spectrum exactly. Thinner airs fade linearly
 to the bare ground; thicker ones add a Rayleigh layer on top, as does CO2's stronger
@@ -224,7 +250,11 @@ python3 tools/validation/write_header.py ck.json src/ExoplanetOpacity.h cia.json
 gfortran -O2 -ffree-line-length-none -I"$RRTMG_BUILD" tools/validation/sw_driver.f90 "$RRTMG_BUILD"/*.o -o sw_driver
 python3 tools/validation/rrtmg_shortwave.py "$BUILD_ROOT/genesis_column" ./sw_driver grid.json
 python3 tools/validation/sw_clean.py grid.json clean.json
-python3 tools/validation/write_shortwave.py clean.json src/ExoplanetShortwave.h
+SW_LWP=200 python3 tools/validation/rrtmg_shortwave.py "$BUILD_ROOT/genesis_column" ./sw_driver thick-grid.json
+python3 tools/validation/sw_clean.py thick-grid.json thick.json
+python3 tools/validation/write_shortwave.py clean.json thick.json src/ExoplanetShortwave.h
+# day-side cloud cover of locked planets (prints the constants of Exoplanet.h lockedCover)
+cmake --build "$BUILD_ROOT" --target genesis_clouds && "$BUILD_ROOT/genesis_clouds"
 ```
 
 PyRADS as published needs three small compatibility shims on current NumPy/SciPy (the
@@ -234,7 +264,7 @@ pure-Python routines.
 
 ## Still to do for the paper
 
-The shoreline with the catalogue errors and each star's XUV measured rather than scaled; outgassing (lava worlds, volcanic resupply); the thick day-side clouds of locked planets
-(Hab1); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); Venus's acid clouds and the far-wing CO2 continuum; N2–N2 and H2
+The shoreline with the catalogue errors and each star's XUV measured rather than scaled; outgassing (lava worlds, volcanic resupply); the runaway threshold of locked
+planets (heat transport, upper-air drying: inner edge 1.21 vs 1.63 S⊕); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); Venus's acid clouds and the far-wing CO2 continuum; N2–N2 and H2
 pairs (Titan, early Mars); an independent check of the habitable-zone edges with the column
 in a saturated runaway configuration; uncertainty bands from the catalogue errors.

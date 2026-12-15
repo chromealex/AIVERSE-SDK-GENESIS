@@ -93,7 +93,8 @@ struct Input {
     // the Moon, Mars, Earth and Venus (docs/validation.md); was 4.2 and 4.
     double shorelineScale=2.0, shorelineExponent=2.5;
     double saturationExponent=2;        // XUV saturation lasts 0.1 Gyr M^-exponent
-    double keptShare=unknown;           // calibration only: impose the kept share of the air
+    double keptShare=unknown;           // calibration only
+    double cloudCover=unknown;          // calibration only: overcast share of a wet planet (Earth ~0.49): impose the kept share of the air
 };
 
 enum class Source { observed, derived, assumed };
@@ -286,6 +287,16 @@ inline const Shortwave& earthShortwave() {
     return value;
 }
 inline double groundAlbedo() { return earthShortwave().ground; }
+// Day-side clouds of a tidally locked water planet: convection under the star
+// builds a cloud deck that thickens with the stellar flux and shields the day
+// side (Yang, Cowan & Abbot 2013). Its cover is fitted on the cloud-permitting
+// simulations of Yang et al. (2023): TRAPPIST-1e (900 W/m2, albedo 0.18) and
+// K2-72e (1510 W/m2, 0.37), not on the GCMs with parameterised clouds (THAI,
+// CAM3, ExoCAM), which reflect more and are the check (tools/validation/Clouds.cpp).
+inline constexpr double lockedCoverAt900=0.419, lockedCoverPerKw=0.577;
+inline double lockedCover(double fluxWm2) {
+    return clampd(lockedCoverAt900+lockedCoverPerKw*(fluxWm2-900)/1000,0,1);
+}
 // Silicate weathering vs Earth at the same CO2: temperature (activation) and runoff.
 inline double weathering(double T,double land) {
     const double dT=T-288.15;
@@ -325,6 +336,8 @@ inline constexpr const char* turbet22="Turbet et al. 2022, PSJ 3, 211: THAI I, d
 inline constexpr const char* sergeev22="Sergeev et al. 2022, PSJ 3, 212: THAI II, ocean TRAPPIST-1e in four GCMs";
 inline constexpr const char* iacono08="Iacono et al. 2008, JGR 113, D13103: RRTMG, the AER shortwave k-distributions (shortwave tables)";
 inline constexpr const char* yang13="Yang, Cowan & Abbot 2013, ApJL 771, L45: thick day-side clouds of locked planets";
+inline constexpr const char* yang23="Yang et al. 2023, Nature Astronomy 7, 1070: cloud-permitting simulations of locked rocky planets";
+inline constexpr const char* yang14="Yang, Boue, Fabrycky & Abbot 2014, ApJL 787, L2: inner edge of locked and slowly rotating planets";
 inline constexpr const char* hansen74="Hansen & Travis 1974, Space Sci. Rev. 16, 527: Rayleigh optical depth";
 inline constexpr const char* goldblatt13="Goldblatt et al. 2013, Nature Geoscience 6, 661: runaway greenhouse and steam atmospheres";
 inline constexpr const char* menou15="Menou 2015, EPSL 429, 20: limit cycles at the snowball edge";
@@ -523,21 +536,24 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // of the radiative-convective profile under those clouds.
     const double rest=known(in.surfaceAlbedo) ? in.surfaceAlbedo : groundAlbedo();
     const auto star=column::starBands(teff);
+    const double cover=known(in.cloudCover) ? in.cloudCover : locked ? lockedCover(flux*1361) : earthShortwave().cover;
     // Oxygen shapes the ozone of the shortwave: measured, or this model's own
     // from the previous pass (derive() below).
     const double oxygenShare=known(in.oxygenPpm) ? in.oxygenPpm/1e6 : oxygenGuess;
-    auto albedoAt=[&](double t,double c,double w,double bg) {
+    // `deck`: the thick day-side clouds of a locked planet instead of Earth's.
+    auto albedoWith=[&](double t,double c,double w,double bg,double cover,bool deck) {
         if (fixedAlbedo) return in.bondAlbedo;
         column::Air air;
         air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
-        const double ground=rest+iceGain*w*ice(t), ox=ozone(oxygenShare);
+        const double ground=rest+iceGain*w*ice(locked ? t+15 : t), ox=ozone(oxygenShare);
         const auto r=column::reflect(air,ox,ground,teff,star);
         // No cloud feedback: what the cloud adds is taken at Earth's 288 K, so
         // only the star, the air and the ground change it, not the warming.
         air.surfaceK=288.15;
         const auto k=column::reflect(air,ox,ground,teff,star);
-        return r.clear+earthShortwave().cover*w*(k.overcast-k.clear);
+        return r.clear+std::min(cover*w,1.0)*((deck ? k.thick : k.overcast)-k.clear);
     };
+    auto albedoAt=[&](double t,double c,double w,double bg) { return albedoWith(t,c,w,bg,cover,locked); };
     auto asrAt=[&](double t,double c,double w,double bg) { return flux*earthFlux/4*(1-albedoAt(t,c,w,bg)); };
     // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
     auto net=[&](double t,double c,double w,double bg,double* tau=nullptr) {
@@ -585,7 +601,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     double T=288.15, pressure=background+co2, bg=background;
     bool runaway=false;
     const bool wetPlanet=water>1e-3 && !envelope;
-    if (wetPlanet && flux>inner) runaway=true;
+    // The day-side deck of a locked planet shields it: it runs away where it
+    // absorbs what a planet with Earth's clouds absorbs at the 1D edge, which
+    // moves the edge to higher flux (Yang et al. 2013, 2014).
+    double runawayEdge=inner;
+    if (locked && wetPlanet && !fixedAlbedo) {
+        const double wm=std::max(wetMax,0.05), earthCover=earthShortwave().cover;
+        auto absorbed=[&](double s,double cov,bool deck) { return s*(1-albedoWith(300,earthCo2Pa,wm,background,cov,deck)); };
+        const double limit=absorbed(inner,earthCover,false);
+        double s=inner;
+        auto coverAt=[&](double f) { return known(in.cloudCover) ? in.cloudCover : lockedCover(f*1361); };
+        while (s<10*inner && absorbed(s*1.01,coverAt(s*1.01),true)<=limit) s*=1.01;
+        runawayEdge=q.add("lockedRunawayFluxEarth",s,Source::derived,"S_earth");
+    }
+    if (wetPlanet && flux>runawayEdge) runaway=true;
     double wet=0;
     const char* regime="thermostat";
     if (runaway) {
@@ -596,7 +625,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         pressure=known(in.pressurePa) ? in.pressurePa : background+co2;
         bg=std::max(pressure-co2-ch4,0.0);
         T=surfaceT(co2,0,bg);
-        notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",inner)+
+        notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",runawayEdge)+
                         ": the oceans boil away and the carbon stays in the air, as on Venus.");
     } else if (known(in.pressurePa)) {
         regime="measured";
