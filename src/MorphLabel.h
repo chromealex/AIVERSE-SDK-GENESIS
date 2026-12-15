@@ -30,6 +30,18 @@ struct PartMeshOptions {
     MeshOptions mesh{.3};    // Q1 settings (earth predator: ~64k faces, ~40 s); demos may pass coarser
     RemeshOptions remesh{.35};
     int remeshStages = 30;  // collapse, flip, relax, dihedral flips (no split)
+    // Sheet cut leaks retried with only the leaked parts contoured; after that,
+    // every thin organ is contoured with the body (each retry contours it again).
+    int sheetRetries = 1;
+    // In-game profile: creatures meshed at run time in seconds (docs/morph-runtime.md):
+    // contouring cells 2.3x coarser, 30 000 triangles. Not tuned for the Q1 validators.
+    static PartMeshOptions game() {
+        PartMeshOptions o;
+        o.mesh.resolution = .7;
+        o.remesh.budget = 30000;
+        o.sheetRetries = 0;
+        return o;
+    }
 };
 
 namespace detail {
@@ -280,6 +292,8 @@ inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<
         return dot(n, body.gradient(c, std::max(l*.05, 1e-9))) > 0;
     };
     int count = 0;
+    std::vector<char> out;
+    std::vector<int> rewritten;
     for (int round = 0; round < 3; ++round) {
         std::unordered_map<std::uint64_t, std::pair<int, int>> edges;
         for (int f = 0; f < (int)faces.size(); ++f)
@@ -309,13 +323,39 @@ inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<
         };
         int changed = 0;
         std::vector<char> used(faces.size(), 0);
-        // Orientation of every face, in parallel (a face is only rewritten once used).
-        std::vector<char> out(faces.size(), 0);
-        parallelFor(faces.size(), [&](size_t f) { out[f] = outward(faces[f]); }, 256);
+        // Orientation of every face, in parallel (a face is only rewritten once used;
+        // later rounds recompute only the faces the previous round rewrote).
+        if (round == 0) {
+            out.assign(faces.size(), 0);
+            parallelFor(faces.size(), [&](size_t f) { out[f] = outward(faces[f]); }, 256);
+        } else {
+            parallelFor(rewritten.size(), [&](size_t i) { out[rewritten[i]] = outward(faces[rewritten[i]]); }, 64);
+        }
+        rewritten.clear();
+        // Orientation of each candidate flip of a bad face, also in parallel: it reads
+        // the faces as they are now, and the loop below only takes a flip whose two
+        // faces are still unchanged (so the answer is the one it would compute).
+        std::vector<int> bad;
+        for (int f = 0; f < (int)faces.size(); ++f)
+            if (!out[f] || folded(faces[f])) bad.push_back(f);
+        std::vector<int> slot(faces.size(), -1);
+        for (size_t i = 0; i < bad.size(); ++i) slot[bad[i]] = (int)i;
+        std::vector<std::array<char, 3>> flipOut(bad.size(), {0, 0, 0});
+        parallelFor(bad.size(), [&](size_t i) {
+            int f = bad[i];
+            for (int k = 0; k < 3; ++k) {
+                int a = faces[f][k], b = faces[f][(k+1)%3], c = faces[f][(k+2)%3];
+                auto it = edges.find(edgeKey(b, a));
+                if (it == edges.end()) continue;
+                int g = it->second.first, d = faces[g][(it->second.second + 2)%3];
+                if (c == d) continue;
+                flipOut[i][k] = outward({c, a, d}) && outward({d, b, c});
+            }
+        }, 16);
         for (int f = 0; f < (int)faces.size(); ++f) {
             if (used[f]) continue;
             bool inward = !out[f];
-            if (!inward && !folded(faces[f])) continue;
+            if (slot[f] < 0) continue;
             for (int k = 0; k < 3; ++k) {
                 int a = faces[f][k], b = faces[f][(k+1)%3], c = faces[f][(k+2)%3];
                 auto it = edges.find(edgeKey(b, a));
@@ -323,12 +363,13 @@ inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<
                 int g = it->second.first, d = faces[g][(it->second.second + 2)%3];
                 if (c == d || hasEdge(c, d)) continue;
                 std::array<int, 3> f1{c, a, d}, g1{d, b, c};
-                if (!outward(f1) || !outward(g1)) continue;
+                if (!flipOut[slot[f]][k]) continue;
                 if (!inward && std::min(minAngle(f1), minAngle(g1)) <= std::min(minAngle(faces[f]), minAngle(faces[g]))) continue;
                 if (dot(unit(normal(f1)), unit(normal(g1))) < .5) continue;
                 faces[f] = f1;
                 faces[g] = g1;
                 used[f] = used[g] = 1;
+                rewritten.push_back(f), rewritten.push_back(g);
                 ++changed;
                 break;
             }
@@ -528,9 +569,12 @@ inline void finishSurface(const Plan& plan, const Body& body, PartMesh& s, std::
     for (auto& j : detail::joinRegions(plan, body))
         detail::cutField(s, [&](const Vec3& q) { return body.partDistance(j.child, q) - body.partDistance(j.parent, q); },
                          [&](const Vec3& q) { return norm(sub(q, j.center)) < j.reach; }, attr);
+    morphTime("finish: join cuts");
     for (int pass = 0; pass < 3; ++pass) {
         int flips = detail::untangle(body, s.positions, s.faces);
+        morphTime("finish: untangle", flips);
         int moves = detail::repairFolds(body, s.positions, s.faces);
+        morphTime("finish: repair folds", moves);
         if (!flips && !moves) break;
     }
     labelSurface(plan, body, s);

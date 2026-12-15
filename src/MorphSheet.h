@@ -156,12 +156,13 @@ public:
         out.positions = std::move(pos);
         out.faces = std::move(faces);
         out.owners = std::move(owners);
-        for (size_t f = 0; f < out.faces.size(); ++f)
+        parallelFor(out.faces.size(), [&](size_t f) {
             if (out.owners[f] < 0) {
                 auto t = out.faces[f];
                 Vec3 c = scale(add(add(out.positions[t[0]], out.positions[t[1]]), out.positions[t[2]]), 1./3);
                 out.owners[f] = full.probe(c).owner;
             }
+        }, 256);
         return out;
     }
 
@@ -658,6 +659,7 @@ private:
 inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOptions& opt = {},
                            const SheetOptions& sheet = {}, SheetReport* report = nullptr) {
     std::set<int> skip;
+    int leaks = 0;
     for (;;) {
         SheetMesher sm(body, opt, sheet);
         sm.skip = skip;
@@ -669,6 +671,11 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
             for (int p : leak.parts.empty() ? std::set<int>{leak.part} : leak.parts) grew |= skip.insert(p).second;
             require(grew, "sheet cut: the plane does not separate the stub");
             morphTime("sheet: cuts leaked, contouring these parts with the body", (long)leak.parts.size());
+            // Past the retries (each one contours the whole body again): contour all
+            // thin organs with the body.
+            if (++leaks > opt.sheetRetries)
+                for (int p = 0; p < (int)plan.parts.size(); ++p)
+                    if (isSheet(plan.parts[p], sheet.aspect)) skip.insert(p);
             continue;
         }
         PartMesh s;
