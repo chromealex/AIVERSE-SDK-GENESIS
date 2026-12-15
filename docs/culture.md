@@ -69,7 +69,8 @@ At most one building a step per village, on a ring just outside its huts:
 - **watchtower** during a war (posts, platform, roof, banner); **stone wall** with masonry when at
   war or threatened (a ring with a gate);
 - **stone circle** (a shrine) with masonry after half a year of food to spare;
-- **road** to a partner after six trades (packed earth, stone with masonry);
+- **road** to a partner after six trades (packed earth, stone with masonry), along the pair's land
+  route;
 - huts are rebuilt in stone with a thatched roof once the village knows masonry.
 
 ## Trade
@@ -111,6 +112,15 @@ by `Settlement.h` once the fire is out); a beaten raid costs the attacker 8 %. T
 
 A gift from the player to a village at war cools its enemies towards the player (trust -120).
 
+## Routes
+
+Every pair keeps a land route (`Tie::path`): straight when the line stays dry, else the shortest way
+around the water on a coarse grid (A*, 8 neighbours, integer costs, cells of a fortieth of the
+distance and at least 15 m), straightened where the ground allows. It is kept until a village
+moves. Traders, carts, warbands and roads follow it; with no way on land the trade still happens but
+nobody is seen on the road. In the trade test a lake lies between the villages: the route has four
+points and every leg stays dry.
+
 ## Travellers
 
 `Culture::travellers` places the trips now: traders with a staff and a pack of goods on the way
@@ -130,7 +140,7 @@ happens.
 
 CTest `culture_0`, `culture_1`, `culture_parity` (`tests/Culture.cpp`): the Earth ladder (all
 eight techniques in order, workshop, kiln and forge, stone huts), what each world allows, a fed
-village feeding a hungry one (a road, travellers, knowledge spread), two crowded villages that
+village feeding a hungry one across a lake (a road around it, travellers, knowledge spread), two crowded villages that
 quarrel, raid, make peace and part, and a full realm with three villages over six game years with
 a snapshot taken at year three that replays to the same digest. The digests match across modes.
 

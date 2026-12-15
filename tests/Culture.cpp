@@ -41,9 +41,10 @@ Spec spec(const char* preset) {
 // A flat dry land; the cells are rich except where `poor` says.
 struct Land {
     std::function<bool(I,I)> poor=[](I,I){ return false; };
+    std::function<bool(I,I)> lake=[](I,I){ return false; };
     settlement::Context context() const {
         settlement::Context c;
-        c.heightMm=[](I,I){ return I(20000); };
+        c.heightMm=[this](I x,I z){ return lake(x,z) ? I(-4000) : I(20000); };
         c.waterMm=0;
         c.cell=[this](I x,I z){ ecology::Cell k; if (poor(x,z)) { k.v=ecology::kV0/10; k.g=ecology::kOne/10; } return k; };
         c.dryness=200; c.temperatureMilliC=15000; c.month=3;
@@ -128,8 +129,9 @@ void trade(const Spec& s,std::string& out) {
     const auto mind=settlement::awaken(s.plans,s.environment,63,sapience::Minds::always,sapience::Stage::settler);
     const I T=std::clamp<I>(mind.culture.territoryM*1000/4,60000,400000);
     const I far=T*3;
-    // The second village sits on poor land: alone it starves down.
+    // The second village sits on poor land: alone it starves down. A lake lies between them.
     Land land; land.poor=[far](I x,I){ return x>far/2; };
+    land.lake=[far](I x,I z){ const I dx=x-far/2; return dx*dx+z*z<(far/4)*(far/4); };
     auto alone=[&](bool lore) {
         auto p=std::make_unique<People>(mind,s.environment,63);
         auto c=land.context();
@@ -149,6 +151,14 @@ void trade(const Spec& s,std::string& out) {
         with->count(EventKind::trade),with->count(EventKind::road),(long long)vw[1].people(),(long long)vo[1].people(),
         (long long)vw[0].knowledge,(long long)vw[1].knowledge,(long long)vo[0].knowledge,(long long)vo[1].knowledge);
     CHECK(t->trades>=6 && t->road && !t->war);
+    // The traders walk around the lake: the route bends and every leg of it stays dry.
+    std::printf("  trade: route around the lake has %zu points\n",t->path.size());
+    CHECK(t->path.size()>=3);
+    for (std::size_t q=1;q<t->path.size();++q)
+        for (int k=0;k<=20;++k) {
+            const I x=t->path[q-1].xMm+(t->path[q].xMm-t->path[q-1].xMm)*k/20, z=t->path[q-1].zMm+(t->path[q].zMm-t->path[q-1].zMm)*k/20;
+            CHECK(!land.lake(x,z));
+        }
     CHECK(vw[1].people()>vo[1].people());
     CHECK(vw[1].knowledge>vo[1].knowledge);
     std::printf("  trade: travellers seen: %d traders, %d carts\n",with->seen[0],with->seen[1]);
