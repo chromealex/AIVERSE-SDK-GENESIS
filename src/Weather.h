@@ -21,6 +21,23 @@
 //                rain on saturated ground runs off into the lowlands as a flood that drains
 //                over a couple of planet days
 //   lightning    thunderstorms strike a few times a game minute (Realm.h places the strikes)
+//   dust         on a dry planet with thin air and loose fines (Mars: no rain, 100 Pa to 0.5 bar)
+//                the wind lifts dust instead of clouds: local and regional storms of optical depth
+//                1.5-4 in a fifth of the spells of the dusty season (Ls 180-360, southern spring and
+//                summer around perihelion) and a twentieth outside it, and a planet-encircling storm
+//                in about one year in three (Zurek & Martin 1993; Kass et al. 2016), rising within days
+//                to optical depth 5-9 (2018: 8-11 over Opportunity, Guzewich et al. 2019) and settling
+//                over months. Under optical depth tau the ground gets about e^-0.3 tau of the clear
+//                sky's sunlight (direct beam lost, much of it scattered down: Lemmon et al. 2015), the
+//                day's swing shrinks as 1 / (1 + tau/2) (Viking: Ryan & Henry 1979) and the view is
+//                3.9 H / tau (Koschmieder, dust lifted into the lowest ~2 km). Clear Mars keeps tau 0.5.
+//   frost        when the night's low (mean minus half the day's swing) falls below the frost point:
+//                water frost at 0 C on a wet planet, at the vapour's -75 C on a dry one with ice (Viking
+//                Lander 2 frost, Svitek & Murray 1990), CO2 frost at T = 3148 / (23.102 - ln p_mbar)
+//                K of the CO2 partial pressure (James et al. 1992; 148 K at Mars's 6 mbar). A frost that
+//                the day's high cannot burn off stays all day (seasonal cap), else it is a morning frost
+//                (Mars's mid-latitude diurnal CO2 frost: Piqueux et al. 2016); a dry air's nightly water
+//                frost is too thin to see; clouds keep nights warm
 //   catastrophes the planet's own kinds (History.h: drought, eruption, glaciation as a cold
 //                snap), weighted the way the planet's history weights them, about one per
 //                Config::catastropheYears game years at a seeded time; their climate shift is
@@ -43,9 +60,10 @@
 namespace aiverse::genesis::weather {
 using I=std::int64_t;
 
-enum class Sky : std::uint8_t { clear, cloudy, fog, rain, storm, snow, blizzard };
+enum class Sky : std::uint8_t { clear, cloudy, fog, rain, storm, snow, blizzard, dust };
+inline constexpr int skies=8;
 inline const char* name(Sky s) {
-    static const char* n[]={"clear","cloudy","fog","rain","storm","snow","blizzard"};
+    static const char* n[]={"clear","cloudy","fog","rain","storm","snow","blizzard","dust"};
     return n[int(s)];
 }
 inline bool wet(Sky s) { return s==Sky::rain || s==Sky::storm || s==Sky::snow || s==Sky::blizzard; }
@@ -60,7 +78,21 @@ struct Climate {
     I tiltTenths=234, eccentricityPermille=17;
     I yearDays=365;
     bool locked=false;
+    // Dust and frost (all Earth's by default: no dust storms, water frost at 0 C, CO2 never freezes).
+    I carbonDioxidePa=42;      // CO2 partial pressure: its frost point
+    bool waterFrost=true;      // the air holds water that can frost out
+    I waterFrostMilliC=0;      // the frost point of that water
+    bool dustStorms=false;     // loose dry fines under thin air: the wind lifts dust (Mars)
 };
+
+// Dust, frost and the air's CO2 from the planet (Weather.h header): Mars-like planets get dust storms.
+inline void dustAndFrost(Climate& c,const bodyplan::Environment& e) {
+    c.carbonDioxidePa=e.pressure_Pa/1000*e.carbon_ppm/1000+e.pressure_Pa%1000*e.carbon_ppm/1000000;
+    const bool rain=e.rain_mm>0;
+    c.waterFrost=rain || e.ocean_permille>0;
+    c.waterFrostMilliC=rain ? 0 : -75000;
+    c.dustStorms=!rain && e.pressure_Pa>=100 && e.pressure_Pa<50000 && e.ocean_permille<300;
+}
 
 // The climate of an atlas biome.
 inline Climate climate(const biome::Atlas& at,int biomeId) {
@@ -74,6 +106,7 @@ inline Climate climate(const biome::Atlas& at,int biomeId) {
     c.tiltTenths=at.planet.tiltTenths; c.eccentricityPermille=at.planet.eccentricityPermille;
     c.yearDays=std::max<I>(at.climate.yearDays,1);
     c.locked=at.climate.locked;
+    dustAndFrost(c,e);
     return c;
 }
 
@@ -89,6 +122,7 @@ inline Climate climate(const bodyplan::Environment& e,I yearDays=365) {
     c.pressurePa=e.pressure_Pa; c.oxygenPermille=e.oxygen_permille; c.gravityMg=e.gravity_mg;
     c.oceanPermille=e.ocean_permille; c.rainYearMm=e.rain_mm; c.meanMilliC=e.temperature_C*1000;
     c.yearDays=std::max<I>(yearDays,1); c.locked=e.locked;
+    dustAndFrost(c,e);
     return c;
 }
 
@@ -109,6 +143,13 @@ struct Spell {
     I windMmS=0, windTenths=2700;   // speed, direction it blows from (tenths of a degree from north)
     I anomalyMilliC=0;         // temperature off the month's mean
     I strikesPerMin=0;         // lightning, per game minute
+    I dustTauMilli=0;          // a dust storm's optical depth (x1000), 0: none
+};
+
+// A planet-encircling dust storm (Mars: about one year in three).
+struct GlobalDust {
+    bool active=false;
+    I startMs=0, lengthMs=0, peakTauMilli=0, tauMilli=0;
 };
 
 struct Catastrophe {
@@ -134,6 +175,10 @@ struct Now {
     I floodMm=0;                                 // water standing on the lowlands
     int month=0;
     Catastrophe catastrophe;
+    I dustTauMilli=0;                            // dust in the air (optical depth x1000; clear Mars 500)
+    I diurnalMilliC=0;                           // the day's swing now (dust shrinks it)
+    I frostPermille=0;                           // ground under frost (0: none, 1000: white all day)
+    bool frostCarbonDioxide=false;               // the frost is CO2 ice, not water ice
 };
 
 namespace detail {
@@ -142,6 +187,34 @@ inline std::uint64_t mix(std::uint64_t x) {
 }
 inline I below(std::uint64_t h,I n) { return n<=0 ? 0 : I(h%std::uint64_t(n)); }
 inline I floorDiv(I a,I b) { return a>=0 ? a/b : -((-a+b-1)/b); }
+// e^-x, x and result in thousandths: (Taylor at x/16)^16.
+inline I expNeg(I xMilli) {
+    if (xMilli<=0) return 1000;
+    if (xMilli>=20000) return 0;
+    const I y=xMilli*1000/16;                                  // millionths
+    I v=1000000-y+y*y/2000000-y/1000*(y/1000)*(y/1000)/6;      // millionths
+    v=std::clamp<I>(v,0,1000000);
+    for (int k=0;k<4;++k) v=v*v/1000000;
+    return (v+500)/1000;
+}
+// ln of a ratio, thousandths (n, d > 0).
+inline I lnRatio(I n,I d) {
+    if (n<=0 || d<=0) return 0;
+    I k=0;
+    while (n>=2*d) { if (d>(I(1)<<40)) n/=2; else d*=2; ++k; }
+    while (n<d) { if (n>(I(1)<<40)) d/=2; else n*=2; --k; }
+    // n/d in [1, 2): ln = 2 atanh(z), z = (n-d)/(n+d).
+    const I z=(n-d)*1000000/(n+d), z2=z*z/1000000;
+    I term=z, sum=0;
+    for (int i=1;i<16;i+=2) { sum+=term/i; term=term*z2/1000000; }
+    return k*693147/1000+2*sum/1000;
+}
+// The CO2 frost point (milli-C) at a CO2 partial pressure (James et al. 1992).
+inline I carbonDioxideFrostMilliC(I pa) {
+    if (pa<1) return -1000000;
+    const I den=23102-lnRatio(pa,100);                         // 23.102 - ln(p / 1 mbar)
+    return den<=0 ? 1000000 : 3148000000/den-273150;
+}
 inline I lerp(I a,I b,I t) { return a+(b-a)*t/1000; }
 // Cube root of a ratio (permille in, permille out), integer bisection.
 inline I cbrtP(I permille) {
@@ -206,6 +279,15 @@ public:
                     s.strikesPerMin=2+detail::below(h(10),7);
                 } else s.sky=Sky::rain;
             }
+        } else if (c_.dustStorms) {
+            // A dry planet: no water clouds; in the dusty season (Ls 180-360) the wind lifts dust.
+            s.cloud=detail::below(h(7),120);
+            const I chance=month>=6 ? 200 : 50;
+            if (detail::below(h(12),1000)<chance) {
+                s.sky=Sky::dust;
+                s.dustTauMilli=1500+detail::below(h(13),2501);
+                s.windMmS=std::max<I>(s.windMmS*2,15000);
+            } else s.sky=Sky::clear;
         } else {
             s.cloud=detail::below(h(7),700);
             s.anomalyMilliC+=s.cloud<300 ? 1500 : 0;
@@ -218,6 +300,7 @@ public:
     // Wet or dry: a Markov chain with persistence whose state is redrawn from scratch every 16
     // spells (a pure function of the index, at most 16 draws back).
     bool wetAt(I index) const {
+        if (c_.rainYearMm<=0 && c_.dustStorms) return false;    // a planet without rain never has a wet spell
         const I start=detail::floorDiv(index,16)*16;
         bool w=false;
         for (I k=start;k<=index;++k) {
@@ -262,6 +345,39 @@ public:
         return {};
     }
 
+    // The planet-encircling dust storm at a time, if any (pure function of time): one year in three,
+    // starting in the dusty season (Ls 180-270), rising over a tenth of its length, settling after.
+    GlobalDust globalDustAt(I ms) const {
+        GlobalDust g;
+        if (!c_.dustStorms) return g;
+        for (I k=std::max<I>(detail::floorDiv(ms,cfg_.yearMs)-1,1);k<=detail::floorDiv(ms,cfg_.yearMs);++k) {
+            const auto h=[&](std::uint64_t salt) { return detail::mix(seed_^0x44555354ULL^detail::mix(std::uint64_t(k)*0x9e37ULL+salt)); };
+            if (detail::below(h(1),1000)>=333) continue;
+            // The year position of the start: 500..750 permille from the spring equinox.
+            const I startPos=500+detail::below(h(2),251);
+            const I yearBase=k*cfg_.yearMs;
+            const I posAtBase=yearPermilleAt(yearBase);
+            const I startMs=yearBase+((startPos-posAtBase+1000)%1000)*cfg_.yearMs/1000;
+            const I len=cfg_.yearMs*15/100;
+            if (ms<startMs || ms>=startMs+len) continue;
+            g.active=true; g.startMs=startMs; g.lengthMs=len;
+            g.peakTauMilli=5000+detail::below(h(3),4001);
+            const I at=ms-startMs, rise=std::max<I>(len/10,1);
+            g.tauMilli=at<rise ? g.peakTauMilli*at/rise : g.peakTauMilli*(len-at)/(len-rise);
+            return g;
+        }
+        return g;
+    }
+    // The next planet-encircling dust storm from a time on (a game's forecast, a capture).
+    GlobalDust nextGlobalDust(I ms) const {
+        if (!c_.dustStorms) return {};
+        for (I t=std::max<I>(ms,0);t<ms+6*cfg_.yearMs;t+=cfg_.spellMs/4) {
+            const auto g=globalDustAt(t);
+            if (g.active && g.startMs>=ms) return g;
+        }
+        return {};
+    }
+
     // The first spell of a kind from an index on (within `within` spells; -1: none).
     I find(Sky sky,I from,I within=2000) const {
         for (I k=from;k<from+within;++k) if (spell(k).sky==sky) return k;
@@ -270,6 +386,8 @@ public:
     // Shift the weather's clock (a game that starts in a storm, a capture): the sky at game time t
     // is the sky at t + offset. Set before the first advance.
     void setOffset(I ms) { offset_=ms; }
+    // The sky at a weather time without advancing the ground's water (a forecast, a capture).
+    Now peek(I ms) const { return skyAt(ms); }
     I offset() const { return offset_; }
 
     // Advance the ground's water to a game time (milliseconds, monotonic) and report the sky.
@@ -297,7 +415,7 @@ public:
 
     std::uint64_t digest() const {
         std::uint64_t h=0xcbf29ce484222325ULL^seed_;
-        for (I v:{ms_,offset_,moisture_,drought_,flood_,I(now_.sky),now_.cloud,now_.rainMmDay,now_.windMmS,now_.temperatureMilliC}) { h^=std::uint64_t(v); h*=0x100000001b3ULL; }
+        for (I v:{ms_,offset_,moisture_,drought_,flood_,I(now_.sky),now_.cloud,now_.rainMmDay,now_.windMmS,now_.temperatureMilliC,now_.dustTauMilli,now_.frostPermille}) { h^=std::uint64_t(v); h*=0x100000001b3ULL; }
         return h;
     }
 
@@ -316,6 +434,7 @@ public:
         a(n.strikesPerMin); a(n.visibilityM); a(n.lightPermille); a(n.moistureMm); a(n.dryness); a(n.drought); a(n.floodMm); a(n.month);
         auto& c=n.catastrophe;
         a(c.active); a(c.kind); a(c.index); a(c.startMs); a(c.lengthMs); a(c.strengthPermille); a(c.ventXMm); a(c.ventZMm);
+        a(n.dustTauMilli); a(n.diurnalMilliC); a(n.frostPermille); a(n.frostCarbonDioxide);
     }
 
 private:
@@ -362,12 +481,46 @@ private:
             if (n.catastrophe.kind==history::Kind::glaciation && (sky==Sky::rain || sky==Sky::storm) && temp<500) sky=Sky::snow;
         }
         if (temp<500 && (sky==Sky::rain || sky==Sky::storm)) sky=Sky::snow;
+        // Dust: the spell's storm, a planet-encircling one, and the clear sky's haze of a dusty planet.
+        I swing=c_.diurnalMilliC;
+        if (c_.dustStorms) {
+            I tau=sky==Sky::dust ? std::max<I>(s.dustTauMilli,kDustBackground) : kDustBackground;
+            if (sky!=Sky::dust && into<cfg_.blendMs && cfg_.blendMs>0) {
+                const Spell p=spell(index-1);
+                if (p.sky==Sky::dust) tau=std::max<I>(tau,p.dustTauMilli*(cfg_.blendMs-into)/cfg_.blendMs);
+            }
+            const auto g=globalDustAt(ms);
+            if (g.active) tau=std::max(tau,g.tauMilli);
+            if (tau>=1500) { sky=Sky::dust; wind=std::max<I>(wind,15000); }
+            const I storm=std::max<I>(tau-kDustBackground,0);
+            light=light*detail::expNeg(storm*3/10)/1000;
+            temp-=std::min<I>(storm,6000);
+            swing=swing*1000/(1000+storm/2);
+            n.dustTauMilli=tau;
+            n.visibilityM=std::min<I>(20000,7800000/std::max<I>(tau,1));
+        }
+        n.diurnalMilliC=swing;
+        // Frost: the night's low against the frost points of water and of CO2.
+        if (!wet(sky)) {
+            const I low=temp-swing/2, high=temp+swing/2;
+            const auto cover=[&](I point,bool thin) {
+                I f=std::clamp<I>((point-low)*1000/8000,0,1000);
+                // Burnt off by day: a morning frost; from a dry air's trace of vapour too thin to see
+                // (Viking Lander 2 saw frost only once winter kept it all day).
+                if (high>=point) f=thin ? 0 : f*4/10;
+                return f*(1000-cloud/2)/1000;                    // clouds keep the night warm
+            };
+            const I water=c_.waterFrost ? cover(c_.waterFrostMilliC,c_.waterFrostMilliC<0) : 0;
+            const I co2=cover(detail::carbonDioxideFrostMilliC(c_.carbonDioxidePa),false);
+            n.frostPermille=std::max(water,co2);
+            n.frostCarbonDioxide=co2>0 && co2>=water;
+        }
         n.sky=sky; n.cloud=cloud; n.rainMmDay=wet(sky) ? rain : 0; n.windMmS=wind;
         n.temperatureMilliC=temp;
         n.strikesPerMin=sky==Sky::storm ? s.strikesPerMin : 0;
         n.rainPermille=wet(sky) ? std::clamp<I>(rain/60,80,1000) : 0;
         n.lightPermille=std::clamp<I>(light,50,1000);
-        n.visibilityM=sky==Sky::fog ? 150 : sky==Sky::blizzard ? 60 : sky==Sky::snow ? 900 : sky==Sky::storm ? 1500 : sky==Sky::rain ? 4000 : 20000;
+        if (!c_.dustStorms) n.visibilityM=sky==Sky::fog ? 150 : sky==Sky::blizzard ? 60 : sky==Sky::snow ? 900 : sky==Sky::storm ? 1500 : sky==Sky::rain ? 4000 : 20000;
         if (n.catastrophe.active && n.catastrophe.kind==history::Kind::eruption) n.visibilityM=std::min<I>(n.visibilityM,2500);
         return n;
     }
@@ -396,6 +549,7 @@ private:
         drought_=std::clamp<I>(drought_,0,1000000);
     }
 
+    static constexpr I kDustBackground=500;   // clear Mars's dust haze, optical depth 0.5 (Smith 2004)
     Climate c_{};
     Config cfg_{};
     std::uint64_t seed_=0;
@@ -410,14 +564,15 @@ private:
 };
 
 inline std::string describe(const Now& n) {
-    char line[320];
+    char line[420];
     std::snprintf(line,sizeof line,"sky=%s cloud=%lld rain=%lld.%03lldmm/d wind=%lld.%01lldm/s from %lld T=%lld.%01lldC light=%lld vis=%lldm "
-                  "moisture=%lldmm dryness=%lld drought=%lld flood=%lldmm strikes=%lld/min month=%d%s%s",
+                  "moisture=%lldmm dryness=%lld drought=%lld flood=%lldmm strikes=%lld/min month=%d%s%s dust=%lld frost=%lld%s",
         name(n.sky),(long long)n.cloud,(long long)(n.rainMmDay/1000),(long long)(n.rainMmDay%1000),
         (long long)(n.windMmS/1000),(long long)(n.windMmS%1000/100),(long long)(n.windTenths/10),
         (long long)(n.temperatureMilliC/1000),(long long)(std::abs(n.temperatureMilliC)%1000/100),(long long)n.lightPermille,(long long)n.visibilityM,
         (long long)n.moistureMm,(long long)n.dryness,(long long)n.drought,(long long)n.floodMm,(long long)n.strikesPerMin,n.month,
-        n.catastrophe.active ? " catastrophe=" : "",n.catastrophe.active ? history::name(n.catastrophe.kind) : "");
+        n.catastrophe.active ? " catastrophe=" : "",n.catastrophe.active ? history::name(n.catastrophe.kind) : "",
+        (long long)n.dustTauMilli,(long long)n.frostPermille,n.frostPermille>0 ? (n.frostCarbonDioxide ? " co2" : " water") : "");
     return line;
 }
 
