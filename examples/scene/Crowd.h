@@ -565,15 +565,25 @@ public:
             const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
             for (int k=0;k<4;++k) {
                 auto& m=materials_.materials[std::size_t(k)];
-                const float3 w{std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
-                const auto mean=materials_.mean[std::size_t(k)];
-                m.baseColor={std::clamp(w.x/std::max(mean[0],.01f),0.f,3.f),std::clamp(w.y/std::max(mean[1],.01f),0.f,3.f),
-                             std::clamp(w.z/std::max(mean[2],.01f),0.f,3.f),1};
+                wantLinear_[std::size_t(k)]={std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
                 m.uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
             }
+            frostShown_=-1;
+            applyFrost(0,false);
         }
         std::printf("terra ground %s, %d tree species, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
             plants_.species,plants_.grass ? (plants_.meadow ? "plan meadow" : "terraweave classic") : "none");
+    }
+
+    // Frost on the bare ground (Weather.h `frostPermille`): water or CO2 ice whitens the textured
+    // ground materials in place (plants and the vertex-colour fallback keep their colours).
+    void frost(I permille,bool carbonDioxide) {
+        if (!materials_.textured) return;
+        const float f=std::clamp(float(permille)*.001f,0.f,1.f)*.85f;   // patchy: hollows and stones stay dark
+        if (std::fabs(f-frostShown_)<.02f && carbonDioxide==frostCo2_) return;
+        applyFrost(f,carbonDioxide);
+        for (auto& [k,t]:tiles_) if (t.model) for (std::size_t i=0;i<t.model->materials.size() && i<4;++i)
+            t.model->materials[i].baseColor=materials_.materials[i].baseColor;
     }
 
     void release(gfx::Device& dev) {
@@ -635,6 +645,23 @@ public:
     I built() const { return built_; }
 
 private:
+    std::array<float3,4> wantLinear_{};
+    float frostShown_=-1;
+    bool frostCo2_=false;
+    void applyFrost(float f,bool carbonDioxide) {
+        frostShown_=f; frostCo2_=carbonDioxide;
+        const auto ice=mineral::frostReflect(carbonDioxide);
+        const float3 frost{float(ice[0])*1e-3f,float(ice[1])*1e-3f,float(ice[2])*1e-3f};
+        for (int k=0;k<4;++k) {
+            auto& m=materials_.materials[std::size_t(k)];
+            // Rock faces hold less frost than flat ground.
+            const float fk=k==3 ? f*.4f : f;
+            const float3 w=wantLinear_[std::size_t(k)]*(1-fk)+frost*fk;
+            const auto mean=materials_.mean[std::size_t(k)];
+            m.baseColor={std::clamp(w.x/std::max(mean[0],.01f),0.f,3.f),std::clamp(w.y/std::max(mean[1],.01f),0.f,3.f),
+                         std::clamp(w.z/std::max(mean[2],.01f),0.f,3.f),1};
+        }
+    }
     struct Tile { render::Mesh mesh; std::unique_ptr<render::Model> model; int step=0, cx=0, cz=0; };
 
     static void releaseMesh(gfx::Device& dev,render::Mesh& m) {

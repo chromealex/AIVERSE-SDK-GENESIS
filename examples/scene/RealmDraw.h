@@ -3,6 +3,9 @@
 // Presentation only: what it draws is read from the realm each frame; nothing here feeds back.
 //   sky       cloud cover, wind and haze into PRISMA's physical sky; sunlight, ambient and fog
 //             follow the cloud, the visibility and the ash of an eruption
+//   dust      a dust storm (Weather.h, Mars) dims and reddens the sun, closes the view with fog of
+//             the planet's own dust colour (its soil, Mineral.h) and drives grains across the ground
+//   frost     (drawn by Land::frost in Crowd.h: the ground whitens under water or CO2 frost)
 //   rain/snow streaks (rain) or flakes (snow) in a box that travels with the camera, drawn as a
 //             few pre-built sheets scrolled with time and tilted by the wind
 //   lightning a bright jagged bolt and a flash of light for a moment after each strike
@@ -51,6 +54,7 @@ public:
             return b.upload(dev);
         };
         rain_=sheet(900,{40,24,40},false);
+        dustSheet_=sheet(1400,{40,10,40},true);
         snow_=sheet(700,{40,24,40},true);
         render::MeshBuilder f; f.color(render::rgba(255,255,255)).cone({0,0,0},.5f,1.f,8);
         flame_=f.upload(dev);
@@ -83,13 +87,18 @@ public:
         built_=true;
     }
     void release(gfx::Device& dev) {
-        for (auto* m:{&rain_,&snow_,&flame_,&puff_,&disc_,&box_,&cylinder_,&bolt_,&folkMesh_}) {
+        for (auto* m:{&rain_,&snow_,&dustSheet_,&flame_,&puff_,&disc_,&box_,&cylinder_,&bolt_,&folkMesh_}) {
             if (m->vb.valid()) dev.destroyBuffer(m->vb);
             if (m->ib.valid()) dev.destroyBuffer(m->ib);
             *m={};
         }
         built_=false;
     }
+
+    // The planet's airborne dust, as display colour (its fine soil: Surface.h / Mineral.h).
+    void setDust(float3 shown) { dust_={std::pow(shown.x,2.2f),std::pow(shown.y,2.2f),std::pow(shown.z,2.2f)}; }
+    // How much of a dust storm is in the air now: 0 clear, 1 the thickest (optical depth 8+ over the background).
+    static float storm(const weather::Now& n) { return std::clamp(float(n.dustTauMilli-500)/7500.f,0.f,1.f); }
 
     // The base lighting (as the scene set it) bent by the weather; call every frame.
     void light(render::Lighting& l,const render::Lighting& base,const weather::Now& n,float flash) const {
@@ -110,6 +119,15 @@ public:
             const float3 ash{.42f,.36f,.32f};
             l.fogColor=l.fogColor*.4f+ash*.6f; l.skyColor=l.skyColor*.5f+ash*.5f; l.sunColor={l.sunColor.x,l.sunColor.y*.8f,l.sunColor.z*.6f};
         }
+        if (const float d=storm(n); d>0) {
+            // Dust scatters the sun into a red-brown glow: the sky and fog take the dust's colour,
+            // the light at the ground follows the weather's own e^-0.3 tau, blue goes first.
+            const float k=std::sqrt(d);
+            const float3 glow=dust_*1.6f;
+            l.fogColor=l.fogColor*(1-k)+glow*k; l.skyColor=l.skyColor*(1-k)+glow*k*1.1f;
+            l.sunColor={l.sunColor.x,l.sunColor.y*(1-.35f*k),l.sunColor.z*(1-.6f*k)};
+            l.shadowSoftness=base.shadowSoftness*(1+d*8.f);
+        }
         if (flash>0) { l.sunIntensity+=flash*2.5f; l.skyColor=l.skyColor+float3{.6f,.6f,.7f}*flash; }
     }
     // The physical sky's clouds and haze from the weather.
@@ -121,6 +139,11 @@ public:
         s.windX=-std::sin(a)*v*3.f; s.windZ=-std::cos(a)*v*3.f;
         s.haze=base.haze+std::max(0.f,3.f/std::max(float(n.visibilityM),30.f)-.0002f)*.02f;
         if (n.catastrophe.active && n.catastrophe.kind==history::Kind::eruption) s.mieTint={.9f,.75f,.6f};
+        if (const float d=storm(n); d>0) {
+            const float m=std::max({dust_.x,dust_.y,dust_.z,.01f});
+            s.mieTint={dust_.x/m,dust_.y/m,dust_.z/m};
+            s.coverage=std::max(s.coverage*(1-d),.0f);
+        }
     }
 
     // Lightning: remember strikes for a flash.
@@ -155,6 +178,24 @@ public:
                     if (!snow && tilt>.01f) m=m*mat4::rotateY(-std::atan2(wz,wx))*mat4::rotateZ(-tilt*.6f);
                     r.drawMesh(snow ? snow_ : rain_,m,snow ? float4{.95f,.96f,1,.85f} : float4{.78f,.82f,.9f,.55f},
                                render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow,0,snow ? .2f : 0.f);
+                    ++st.drops;
+                }
+            }
+        }
+        // ---- a dust storm: grains driven along the ground by the wind
+        if (const float d=storm(n); d>0) {
+            const float a=float(n.windTenths)*.1f*3.14159265f/180.f, v=float(n.windMmS)*.001f;
+            const float wx=-std::sin(a), wz=-std::cos(a);
+            const float run=float(std::fmod(t*double(v),40.0));
+            const int sheets=1+int(d*3.f);
+            for (int k=0;k<sheets;++k) {
+                const float ox=float(k%2)*13.f-6.f, oz=float(k/2)*13.f-6.f;
+                for (int layer=0;layer<2;++layer) {
+                    const float along=run-20.f+float(layer)*40.f;
+                    const float wobble=std::sin(float(t)*1.7f+float(k))*.6f;
+                    mat4 m=mat4::translate({eye.x+ox+wx*along,eye.y-4.f+wobble,eye.z+oz+wz*along});
+                    r.drawMesh(dustSheet_,m,{dust_.x*1.8f,dust_.y*1.8f,dust_.z*1.8f,.35f+.4f*d},
+                               render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow,0,0);
                     ++st.drops;
                 }
             }
@@ -464,6 +505,8 @@ private:
     float4 skin_{.55f,.42f,.32f,1};
     sapience::Shelter shelter_=sapience::Shelter::branchHut;
     sapience::Material material_=sapience::Material::wood;
+    render::Mesh dustSheet_;
+    float3 dust_{.35f,.2f,.11f};
     bool built_=false;
     std::vector<Bolt> bolts_;
     std::vector<settlement::Villager> folkBuf_;

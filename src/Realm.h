@@ -164,6 +164,23 @@ public:
         sky_.setOffset(k*spell+sky_.config().blendMs-at);
         return true;
     }
+    // Start the weather near the peak of the next planet-encircling dust storm (Weather.h; Mars).
+    bool forecastGlobalDust() {
+        const I at=w_.tick()*1000/30;
+        const auto g=sky_.nextGlobalDust(at+sky_.offset());
+        if (!g.active) return false;
+        sky_.setOffset(g.startMs+g.lengthMs/8-at);
+        return true;
+    }
+    // Start the weather in the next spell whose ground is under at least this much frost.
+    bool forecastFrost(I permille) {
+        const I spell=sky_.config().spellMs, at=w_.tick()*1000/30;
+        for (I k=at/spell+1;k<at/spell+2001;++k) {
+            const I ms=k*spell+spell/2;
+            if (sky_.peek(ms).frostPermille>=permille) { sky_.setOffset(ms-at); return true; }
+        }
+        return false;
+    }
     // An animal the game killed by its own means (a cull, a poison, a trap): booked like a kill of
     // the player's in the ledger, and seen by the villages around.
     void killed(Niche n,float x,float z) {
