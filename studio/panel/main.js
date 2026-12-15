@@ -10,7 +10,8 @@
 //
 // Uses only Studio's React and UI library (no bundled React) and studio.invoke.
 
-const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'genesis_populate', catalog: 'genesis_catalog', share: 'genesis_share', describe: 'genesis_describe' };
+const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'genesis_populate', catalog: 'genesis_catalog', share: 'genesis_share', describe: 'genesis_describe',
+  exoplanet: 'genesis_exoplanet', atlas: 'genesis_atlas' };
 
 // Planet sliders: key, min, max, step, unit, group. Values not in the world reply
 // (CO2, day, tilt) are sent only once the designer moves them.
@@ -753,9 +754,435 @@ function describeChange(h, t, c) {
   return h('span', null, fmt(c.from), ' → ', fmt(c.to));
 }
 
+// ---- window "exoplanet": a real planet from astronomy ------------------------------------------
+//
+// The designer picks a measured planet (genesis_exoplanet catalogue) or moves the astronomy:
+// star, orbit, mass, radius, the age to model it at, the starting water and air. Every change
+// runs `exoplanet` (40-200 ms, cached natively) and shows the air, climate and verdict with
+// where each number comes from and why. The slow parts run on the module's background worker
+// and fill in when ready: the planet at every age, what would change the verdict (levers), the
+// spread from the catalogue errors and the atlas of its life. "Scene" populates a map from the
+// planet and saves the request for the live scene (GENESIS_SCENE_EXOPLANET).
+
+// key, min, max, step, scale, group, format. Log sliders run 0..1000 over log10(min..max).
+const EXO_KEYS = [
+  ['starTemperatureK', 2300, 7500, 10, 'lin', 'star', v => Math.round(v) + ' K'],
+  ['starLuminositySun', 1e-4, 10, 0, 'log', 'star', v => sig(v) + ' L☉'],
+  ['starMassSun', 0.08, 1.5, 0.01, 'lin', 'star', v => sig(v) + ' M☉'],
+  ['semiMajorAU', 0.01, 5, 0, 'log', 'orbit', v => sig(v) + ' AU'],
+  ['eccentricity', 0, 0.6, 0.01, 'lin', 'orbit', v => sig(v)],
+  ['massEarth', 0.05, 20, 0, 'log', 'body', v => sig(v) + ' M⊕'],
+  ['radiusEarth', 0.3, 3, 0.01, 'lin', 'body', v => sig(v) + ' R⊕'],
+  ['atAgeGyr', 0.1, 14, 0.1, 'lin', 'body', v => sig(v) + ' Gyr'],
+  ['waterOceans', 0.01, 100, 0, 'log', 'volatiles', v => sig(v) + '×'],
+  ['volatilesPermille', 10, 100000, 0, 'log', 'volatiles', v => sig(v / 1000) + '×'],
+  ['photosynthesisEdgeNm', 600, 1100, 10, 'lin', 'volatiles', v => Math.round(v) + ' nm'],
+];
+// Defaults when the reply has no value for a slider (starting inventories are inputs only).
+const EXO_DEFAULTS = { waterOceans: 1, volatilesPermille: 1000, photosynthesisEdgeNm: 750, eccentricity: 0 };
+// Moving one of these makes another catalogue value stale: forget that one.
+const EXO_STALE = { semiMajorAU: ['periodDays'], massEarth: ['minimumMassEarth'] };
+// Surface values measured on Solar System planets; "physics only" forgets them.
+const SURFACE_KEYS = ['pressurePa', 'carbonDioxidePpm', 'oxygenPpm', 'temperatureC', 'bondAlbedo', 'oceanPermille',
+  'magneticPermille', 'waterVapourPpm', 'acidClouds'];
+const STAGES = ['none', 'subsurface', 'microbial', 'plants', 'animals'];
+const STAGE_COLOR = { none: '#5a5f66', subsurface: '#4a6d8c', microbial: '#7a6aa8', plants: '#3f8a4f', animals: '#c08a2e' };
+// Climate facts: derived key, how to show it.
+const CLIMATE = [
+  ['surfaceK', v => sig(v - 273.15, 3) + ' °C'],
+  ['pressurePa', v => v >= 1e5 ? sig(v / 1e5) + ' bar' : sig(v / 1000) + ' kPa'],
+  ['carbonDioxidePpm', v => v >= 10000 ? sig(v / 10000) + ' %' : sig(v) + ' ppm'],
+  ['oxygenPermille', v => sig(v / 10) + ' %'],
+  ['oceanPermille', v => sig(v / 10) + ' %'],
+  ['rainMm', v => Math.round(v) + ' mm'],
+  ['gravityG', v => sig(v) + ' g'],
+  ['fluxEarth', v => sig(v) + ' S⊕'],
+  ['equilibriumK', v => Math.round(v) + ' K'],
+  ['greenhouseK', v => '+' + sig(v) + ' K'],
+  ['dayHours', v => sig(v) + ' h'],
+  ['locked', v => (v ? '✓' : '—')],
+  ['photosynthesisPermille', v => sig(v / 10) + ' %'],
+  ['radiationPermille', v => sig(v / 1000) + '×'],
+  ['magneticPermille', v => sig(v / 1000) + '×'],
+  ['waterOceans', v => sig(v) + '×'],
+];
+
+const EXO_TEXT = {
+  en: {
+    title: 'Exoplanet', subtitle: 'GENESIS: a real planet from its measurements: air, climate, life',
+    planet: 'Planet', custom: 'Custom planet', retained: 'Assume it kept an Earth-like air (what-if)', physicsOnly: 'Physics only (forget measured surface values)',
+    star: 'Star', orbit: 'Orbit', body: 'Planet and age', volatiles: 'Water, air, life',
+    starTemperatureK: 'Temperature', starLuminositySun: 'Luminosity', starMassSun: 'Mass', semiMajorAU: 'Distance', eccentricity: 'Eccentricity',
+    massEarth: 'Mass', radiusEarth: 'Radius', atAgeGyr: 'Age', waterOceans: 'Starting water', volatilesPermille: 'Starting air',
+    photosynthesisEdgeNm: 'Photosynthesis edge',
+    surfaceK: 'Surface', pressurePa: 'Pressure', carbonDioxidePpm: 'CO₂', oxygenPermille: 'O₂', oceanPermille: 'Ocean', rainMm: 'Rain',
+    gravityG: 'Gravity', fluxEarth: 'Starlight', equilibriumK: 'Equilibrium', greenhouseK: 'Greenhouse', dayHours: 'Day', locked: 'Locked',
+    photosynthesisPermille: 'Photosynthesis', radiationPermille: 'Radiation', magneticPermille: 'Magnetic shield',
+    climate: 'Air and climate', why: 'Why', biochemistry: 'Biochemistry', habitats: 'Habitats', life: 'Life', microbes: 'Microbes',
+    observed: 'observed', derived: 'derived', assumed: 'assumed',
+    stage: { none: 'no life', subsurface: 'life under ice', microbial: 'microbes', plants: 'plants', animals: 'animals' },
+    climates: { temperate: 'temperate', frozen: 'frozen', dry: 'dry', airless: 'airless', runaway: 'runaway greenhouse', envelope: 'gas envelope', 'giant-star': 'red giant star' },
+    liquid: 'liquid water', noLiquid: 'no liquid water', habitable: 'habitable',
+    ages: 'Through the ages', agesHint: 'Click an age to model the planet then.', levers: 'What would change the verdict', apply: 'Apply',
+    spread: 'Spread from catalogue errors', spreadNone: 'No spread: this GENESIS build or this planet has no catalogue errors.',
+    atlas: 'Atlas of life', atlasNone: 'The atlas is not in this GENESIS build yet.', tree: 'Tree of species', reasons: 'Why it looks so',
+    pending: 'Computing in the background…', failed: 'Failed', scene: 'Scene', saveFor: 'Save for the live scene', sceneCmd: 'Run the live scene',
+    open: 'Open in the Planet window', fauna: 'Animals', flora: 'Plants', noAnimals: 'No animals at this stage.', future: 'Animals from',
+    samples: 'samples; ranges under the tiles are 16-84 %', waterLeft: 'Water left', gyr: 'Gyr', ms: 'ms', cached: 'from cache', error: 'Error', notes: 'Notes', copy: 'Copy', copied: 'Copied', name: 'Name', saved: 'Saved',
+  },
+  ru: {
+    title: 'Экзопланета', subtitle: 'GENESIS: настоящая планета по измерениям: воздух, климат, жизнь',
+    planet: 'Планета', custom: 'Своя планета', retained: 'Считать, что земной воздух сохранился (что если)', physicsOnly: 'Только физика (забыть измерения поверхности)',
+    star: 'Звезда', orbit: 'Орбита', body: 'Планета и возраст', volatiles: 'Вода, воздух, жизнь',
+    starTemperatureK: 'Температура', starLuminositySun: 'Светимость', starMassSun: 'Масса', semiMajorAU: 'Расстояние', eccentricity: 'Эксцентриситет',
+    massEarth: 'Масса', radiusEarth: 'Радиус', atAgeGyr: 'Возраст', waterOceans: 'Вода вначале', volatilesPermille: 'Воздух вначале',
+    photosynthesisEdgeNm: 'Край фотосинтеза',
+    surfaceK: 'Поверхность', pressurePa: 'Давление', carbonDioxidePpm: 'CO₂', oxygenPermille: 'O₂', oceanPermille: 'Океан', rainMm: 'Осадки',
+    gravityG: 'Тяжесть', fluxEarth: 'Свет звезды', equilibriumK: 'Равновесная', greenhouseK: 'Парниковый', dayHours: 'Сутки', locked: 'Захват',
+    photosynthesisPermille: 'Фотосинтез', radiationPermille: 'Радиация', magneticPermille: 'Магнитный щит',
+    climate: 'Воздух и климат', why: 'Почему', biochemistry: 'Биохимия', habitats: 'Где жить', life: 'Жизнь', microbes: 'Микробы',
+    observed: 'измерено', derived: 'выведено', assumed: 'допущение',
+    stage: { none: 'жизни нет', subsurface: 'жизнь подо льдом', microbial: 'микробы', plants: 'растения', animals: 'животные' },
+    climates: { temperate: 'умеренный', frozen: 'замёрзший', dry: 'сухой', airless: 'без воздуха', runaway: 'парниковый разгон', envelope: 'газовая оболочка', 'giant-star': 'звезда-гигант' },
+    liquid: 'жидкая вода', noLiquid: 'нет жидкой воды', habitable: 'обитаемо',
+    ages: 'По возрастам', agesHint: 'Клик по возрасту — смоделировать планету в нём.', levers: 'Что изменит вердикт', apply: 'Применить',
+    spread: 'Разброс из погрешностей каталога', spreadNone: 'Разброса нет: в этой сборке GENESIS или у этой планеты нет погрешностей каталога.',
+    atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой',
+    pending: 'Считаю в фоне…', failed: 'Не вышло', scene: 'Сцена', saveFor: 'Сохранить для живой сцены', sceneCmd: 'Запуск живой сцены',
+    open: 'Открыть в окне «Планета»', fauna: 'Животные', flora: 'Растения', noAnimals: 'На этой стадии животных нет.', future: 'Животные с',
+    samples: 'выборок; диапазоны под плитками — 16–84 %', waterLeft: 'Воды осталось', gyr: 'млрд лет', ms: 'мс', cached: 'из кэша', error: 'Ошибка', notes: 'Заметки', copy: 'Копировать', copied: 'Скопировано', name: 'Имя', saved: 'Сохранено',
+  },
+};
+
+function sig(v, digits = 3) {
+  if (v === undefined || v === null || !isFinite(v)) return '—';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  if (a >= 1e5 || a < 1e-3) return v.toExponential(1);
+  return String(Number(v.toPrecision(digits)));
+}
+const toSlider = (v, min, max) => Math.round(1000 * (Math.log10(v) - Math.log10(min)) / (Math.log10(max) - Math.log10(min)));
+const fromSlider = (x, min, max) => Number(Math.pow(10, Math.log10(min) + x / 1000 * (Math.log10(max) - Math.log10(min))).toPrecision(3));
+
+// Keys only the panel uses (never sent to the runtime as part of the planet).
+export function exoplanetJobs(request) {
+  return {
+    timeline: { ...request, timeline: true, background: true },
+    spread: { ...request, uncertainty: 64, background: true },
+    levers: { ...request, levers: true, background: true },
+    atlas: { exoplanet: request },
+  };
+}
+
+// Polls a background job while `params` stays the same: {status, reply, error, ms}.
+function useJob(React, studio, opName, params, delayMs) {
+  const [state, setState] = React.useState({ status: 'idle' });
+  const key = params ? JSON.stringify(params) : '';
+  React.useEffect(() => {
+    if (!params) { setState({ status: 'idle' }); return undefined; }
+    let live = true, timer = 0;
+    setState(s => ({ status: 'pending', stale: s.reply }));
+    const poll = async () => {
+      try {
+        const r = await op(studio, opName, params);
+        if (!live) return;
+        if (r.status === 'ready' || r.status === 'failed') setState(r);
+        else timer = setTimeout(poll, 500);
+      } catch (e) { if (live) setState({ status: 'failed', error: String(e && e.message || e) }); }
+    };
+    timer = setTimeout(poll, delayMs || 0);
+    return () => { live = false; clearTimeout(timer); };
+  }, [key]);
+  return state;
+}
+
+function JobNote({ h, t, job, none }) {
+  if (job.status === 'pending') return h('p', { className: 'genesis-muted', 'data-job': 'pending' }, t.pending);
+  if (job.status === 'failed') return h('p', { className: 'genesis-muted', 'data-job': 'failed', title: job.error }, none || (t.failed + ': ' + job.error));
+  return null;
+}
+
+function Badge({ h, kind, value, text }) {
+  return h('span', { className: 'genesis-badge', ['data-' + kind]: value }, text);
+}
+
+// The planet at every age: one cell per age, coloured by stage of life, the current age marked.
+function AgesStrip({ h, t, job, current, onSeek }) {
+  const steps = job.status === 'ready' ? job.reply.timeline || [] : [];
+  if (!steps.length) return h(JobNote, { h, t, job });
+  return h('div', null,
+    h('div', { className: 'genesis-ages' }, steps.map(s => {
+      const on = current !== undefined && Math.abs(s.ageGyr - current) < 0.05;
+      return h('button', { key: s.ageGyr, className: 'genesis-age' + (on ? ' is-selected' : ''), 'data-age': s.ageGyr,
+        style: { borderBottomColor: STAGE_COLOR[s.verdict.stage] || '#555' }, onClick: () => onSeek(s.ageGyr),
+        title: `${s.ageGyr} ${t.gyr}: ${t.climates[s.verdict.climate] || s.verdict.climate}, ${t.stage[s.verdict.stage] || s.verdict.stage}, ${sig(s.surfaceC)} °C` },
+        h('b', null, sig(s.ageGyr)), h('span', null, sig(s.surfaceC, 2) + '°'), h('i', null, t.stage[s.verdict.stage] || s.verdict.stage));
+    })),
+    h('p', { className: 'genesis-muted' }, t.agesHint));
+}
+
+function LeversView({ h, t, job, apply, ui }) {
+  const Button = ui.StudioButton || 'button';
+  const levers = job.status === 'ready' ? job.reply.levers : null;
+  if (!levers) return h(JobNote, { h, t, job });
+  return h('div', null,
+    levers.baseline ? h('p', { className: 'genesis-muted' }, levers.baseline) : null,
+    h('ul', { className: 'genesis-levers' }, (levers.changes || []).map((c, i) => h('li', { key: i, 'data-lever': c.key },
+      h('b', null, c.key === 'atmosphere' ? t.retained : (t[c.key] || c.key) + ' ' + sig(c.from) + ' → ' + sig(c.to)), ' ',
+      h(Badge, { h, kind: 'stage', value: c.stage, text: (t.climates[c.climate] || c.climate) + ' · ' + (t.stage[c.stage] || c.stage) }), ' ',
+      EXO_KEYS.some(k => k[0] === c.key) || c.key === 'atmosphere'
+        ? h(Button, { onClick: () => apply(c.key, c.key === 'atmosphere' ? 'retained' : c.to) }, t.apply) : null,
+      h('div', { className: 'genesis-muted' }, c.because)))));
+}
+
+function SpreadView({ h, t, job }) {
+  const u = job.status === 'ready' ? job.reply.uncertainty : null;
+  if (job.status === 'failed' || (job.status === 'ready' && !u)) return h('p', { className: 'genesis-muted', 'data-job': 'none', title: job.error || '' }, t.spreadNone);
+  if (!u) return h(JobNote, { h, t, job });
+  const bar = (shares, names, colors) => h('div', { className: 'genesis-share' }, Object.entries(shares || {}).filter(([, v]) => v > 0).map(([k, v]) =>
+    h('span', { key: k, style: { flexGrow: v, background: colors[k] || '#666' }, title: `${names[k] || k}: ${Math.round(v / 10)} %` }, v >= 120 ? (names[k] || k) + ' ' + Math.round(v / 10) + '%' : '')));
+  const climateColor = { temperate: '#3f8a4f', frozen: '#4a7ab0', dry: '#a08040', airless: '#666', runaway: '#b04a3a', envelope: '#7a5aa0' };
+  // The 16-84 % range of each number sits under its climate tile; here the shares of verdicts.
+  return h('div', { 'data-job': 'ready' },
+    bar(u.climatePermille, t.climates, climateColor), bar(u.stagePermille, t.stage, STAGE_COLOR),
+    u.samples ? h('p', { className: 'genesis-muted' }, u.samples + ' ' + t.samples) : null);
+}
+
+// The atlas (method `atlas`, another GENESIS thread): tree of species and the reasons for each trait.
+function AtlasView({ h, React, studio, t, job }) {
+  const [pick, setPick] = React.useState(null);
+  const a = job.status === 'ready' ? job.reply : null;
+  if (!a) return h(JobNote, { h, t, job, none: job.status === 'failed' ? t.atlasNone : null });
+  const tree = a.tree || [], species = a.species || [], forms = a.forms || [];
+  const kids = new Map();
+  for (const n of tree) { const p = n.parent ?? null; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(n); }
+  const node = n => h('li', { key: n.id, 'data-kind': n.kind },
+    h('span', { className: 'genesis-tree-node' + (n.species && pick === n.species ? ' is-selected' : ''), onClick: () => n.species && setPick(n.species) },
+      n.label || n.id, n.kind === 'extinct' ? ' †' : '', n.cause ? h('i', { className: 'genesis-muted' }, ' · ' + n.cause) : null),
+    kids.has(n.id) ? h('ul', null, kids.get(n.id).map(node)) : null);
+  const roots = tree.filter(n => n.parent === undefined || n.parent === null || !tree.some(m => m.id === n.parent));
+  const sp = species.find(s => s.id === pick) || species.find(s => s.kingdom === 'animal') || species[0];
+  const form = sp && forms.find(f => f.id === (sp.mesh || sp.form));
+  return h('div', { className: 'genesis-atlas', 'data-job': 'ready' },
+    h('div', { className: 'genesis-atlas-cols' },
+      h('div', null, h('h4', null, t.tree), h('ul', { className: 'genesis-tree' }, roots.map(node))),
+      sp ? h('div', null,
+        h('h4', null, (sp.group || '') + ' · ' + (sp.description || sp.id)),
+        sp.kingdom === 'animal' && form && form.vector ? h(MeshView, { h, React, studio, t: meshText(studio, sp.group), plan: { niche: sp.group, vector: form.vector } }) : null,
+        h('h4', null, t.reasons),
+        h('ul', { className: 'genesis-reasons' }, (sp.reasons || []).map((r, i) => h('li', { key: i },
+          h('b', null, r.trait + (r.value !== undefined ? ': ' + r.value : '')), ' — ', r.because)))) : null));
+}
+
+function meshText(studio, group) {
+  const tw = TEXT[studio.locale() === 'ru' ? 'ru' : 'en'];
+  return { ...tw, niche: { ...tw.niche, [group]: tw.niche[group] || group || '' } };
+}
+
+function ExoplanetWindow({ studio }) {
+  const React = studio.React, h = React.createElement, ui = studio.ui || {};
+  const lang = studio.locale() === 'ru' ? 'ru' : 'en';
+  const t = EXO_TEXT[lang], tw = TEXT[lang];
+  const Button = ui.StudioButton || 'button', Select = ui.StudioSelect || 'select';
+  const saved = (() => { try { return JSON.parse(studio.storage.get('exoplanet') || 'null'); } catch { return null; } })();
+  const [request, setRequest] = React.useState(saved || { planet: 'trappist-1e' });
+  const [catalogue, setCatalogue] = React.useState([]);
+  const [reply, setReply] = React.useState(null);
+  const [world, setWorld] = React.useState(null);
+  const [timing, setTiming] = React.useState(null);
+  const [error, setError] = React.useState('');
+  const [selected, setSelected] = React.useState('grazer');
+  const [areaM, setAreaM] = React.useState(500);
+  const [population, setPopulation] = React.useState(null);
+  const [name, setName] = React.useState('planet');
+  const [savedAs, setSavedAs] = React.useState('');
+  const [copied, setCopied] = React.useState(false);
+  const [settled, setSettled] = React.useState(null);
+  const flight = React.useRef({ running: false, next: null, seen: new Set() });
+
+  React.useEffect(() => {
+    op(studio, OPS.exoplanet, { catalogue: true }).then(c => setCatalogue(c.planets || [])).catch(e => setError(String(e && e.message || e)));
+  }, []);
+
+  const run = React.useCallback(params => {
+    const f = flight.current;
+    f.next = params;
+    if (f.running) return;
+    (async () => {
+      f.running = true;
+      while (f.next) {
+        const p = f.next;
+        f.next = null;
+        const key = JSON.stringify(p);
+        const t0 = performance.now();
+        try {
+          const r = await op(studio, OPS.exoplanet, p);
+          // Animal plans with morphospace vectors for the 3D drafts (world reads the same planet).
+          const w = r.verdict && r.verdict.stage === 'animals' ? await op(studio, OPS.world, { exoplanet: p, summary: true }).catch(() => null) : null;
+          setTiming({ ms: Math.round(performance.now() - t0), cached: f.seen.has(key) });
+          f.seen.add(key);
+          setReply(r);
+          setWorld(w);
+          setError('');
+        } catch (e) { setError(String(e && e.message || e)); }
+      }
+      f.running = false;
+    })();
+  }, []);
+  const key = JSON.stringify(request);
+  React.useEffect(() => {
+    run(request);
+    studio.storage.set('exoplanet', key);
+    const timer = setTimeout(() => setSettled(request), 600);   // slow jobs wait until the sliders rest
+    return () => clearTimeout(timer);
+  }, [key]);
+
+  const jobs = settled ? exoplanetJobs(settled) : null;
+  const ages = useJob(React, studio, OPS.exoplanet, jobs && jobs.timeline);
+  const spread = useJob(React, studio, OPS.exoplanet, jobs && jobs.spread);
+  const levers = useJob(React, studio, OPS.exoplanet, jobs && jobs.levers);
+  const atlas = useJob(React, studio, OPS.atlas, jobs && jobs.atlas);
+
+  const entry = catalogue.find(c => c.id === request.planet);
+  const derived = (reply && reply.derived) || {};
+  const set = (k, v) => setRequest(r => {
+    const n = { ...r, [k]: v };
+    for (const s of EXO_STALE[k] || []) if (entry && entry.measured[s] !== undefined) n[s] = null;
+    return n;
+  });
+  const unset = k => setRequest(r => { const n = { ...r }; delete n[k]; for (const s of EXO_STALE[k] || []) delete n[s]; return n; });
+  const valueOf = k => request[k] !== undefined && request[k] !== null ? request[k]
+    : k === 'atAgeGyr' ? (derived.atAgeGyr || derived.ageGyr || { value: 4.6 }).value
+    : derived[k] && k !== 'waterOceans' ? derived[k].value : EXO_DEFAULTS[k];
+
+  const slider = ([k, min, max, step, scale, , format]) => {
+    const v = valueOf(k);
+    const pinned = request[k] !== undefined;
+    const src = derived[k] && derived[k].source;
+    const pos = scale === 'log' ? toSlider(Math.max(min, Math.min(max, v ?? min)), min, max) : Math.max(min, Math.min(max, v ?? min));
+    return h('div', { key: k, className: 'genesis-slider' + (pinned ? ' is-pinned' : '') },
+      h('label', { htmlFor: 'exo-' + k, title: derived[k] && derived[k].how }, t[k], !pinned && src ? h('i', { className: 'genesis-src', 'data-source': src, title: t[src] }) : null),
+      h('input', { id: 'exo-' + k, type: 'range', min: scale === 'log' ? 0 : min, max: scale === 'log' ? 1000 : max, step: scale === 'log' ? 1 : step, value: pos, 'data-key': k,
+        onChange: e => set(k, scale === 'log' ? fromSlider(Number(e.target.value), min, max) : Number(Number(e.target.value).toFixed(3))) }),
+      h('span', { className: 'genesis-value' }, format(v)),
+      h('button', { className: 'genesis-reset', title: tw.reset, disabled: !pinned, onClick: () => unset(k) }, '↺'));
+  };
+  const group = g => h('section', { key: g, className: 'genesis-group' }, h('h3', null, t[g]), EXO_KEYS.filter(k => k[5] === g).map(slider));
+
+  const measuredSurface = entry && SURFACE_KEYS.some(k => entry.measured[k] !== undefined);
+  const physicsOnly = measuredSurface && SURFACE_KEYS.every(k => entry.measured[k] === undefined || request[k] === null);
+  const header = h('div', { className: 'genesis-toolbar' },
+    h('label', null, t.planet, ' ', h(Select, { value: request.planet || '', 'data-key': 'planet',
+      onChange: e => setRequest(e.target.value ? { planet: e.target.value } : customFrom(reply)) },
+      h('option', { value: '' }, t.custom), catalogue.map(c => h('option', { key: c.id, value: c.id }, c.name)))),
+    entry ? h('span', { className: 'genesis-muted' }, entry.reference) : null,
+    h('label', { className: 'genesis-check' }, h('input', { type: 'checkbox', checked: request.atmosphere === 'retained', 'data-key': 'atmosphere',
+      onChange: e => e.target.checked ? set('atmosphere', 'retained') : unset('atmosphere') }), t.retained),
+    measuredSurface ? h('label', { className: 'genesis-check' }, h('input', { type: 'checkbox', checked: physicsOnly, 'data-key': 'physics-only',
+      onChange: e => setRequest(r => { const n = { ...r }; for (const k of SURFACE_KEYS) if (entry.measured[k] !== undefined) { if (e.target.checked) n[k] = null; else delete n[k]; } return n; }) }),
+      t.physicsOnly) : null);
+
+  const v = reply && reply.verdict;
+  const verdict = v ? h('div', { className: 'genesis-status' },
+    h('b', { className: 'genesis-exo-name' }, reply.name),
+    h(Badge, { h, kind: 'stage', value: v.stage, text: t.stage[v.stage] || v.stage }),
+    h(Badge, { h, kind: 'climate', value: v.climate, text: t.climates[v.climate] || v.climate }),
+    h('span', { className: 'genesis-chip' }, v.surface),
+    h('span', { className: 'genesis-chip' }, v.liquidWater ? t.liquid : t.noLiquid),
+    h('span', { className: 'genesis-chip' }, t.habitable + ' ' + Math.round(v.habitablePermille / 10) + ' %'),
+    timing ? h('span', { className: 'genesis-timing' }, timing.ms + ' ' + t.ms + (timing.cached ? ' · ' + t.cached : '')) : null) : null;
+
+  const spreadQ = spread.status === 'ready' && spread.reply.uncertainty ? spread.reply.uncertainty.quantities || {} : {};
+  const climate = reply ? h('section', null, h('h3', null, t.climate),
+    h('div', { className: 'genesis-facts' }, CLIMATE.filter(([k]) => derived[k]).map(([k, fmt]) => h('div', { key: k, className: 'genesis-factbox', 'data-fact': k, title: derived[k].how || '' },
+      h('span', { className: 'genesis-muted' }, k === 'waterOceans' ? t.waterLeft : t[k] || k, h('i', { className: 'genesis-src', 'data-source': derived[k].source, title: t[derived[k].source] })),
+      h('b', null, fmt(derived[k].value)),
+      spreadQ[k] ? h('span', { className: 'genesis-muted genesis-range' }, fmt(spreadQ[k].low) + ' … ' + fmt(spreadQ[k].high)) : null))),
+    h('div', { className: 'genesis-legend genesis-muted' }, ['observed', 'derived', 'assumed'].map(s => h('span', { key: s }, h('i', { className: 'genesis-src', 'data-source': s }), t[s])))) : null;
+
+  const why = reply ? h('section', null, h('h3', null, t.why),
+    h('ul', { className: 'genesis-why' }, (reply.why || []).map((w, i) => h('li', { key: i, 'data-topic': w.topic },
+      h('b', null, w.topic), ' ', w.because,
+      (w.links || []).length ? h('span', { className: 'genesis-muted' }, ' [' + (w.sources || []).length + ']') : null))),
+    (reply.notes || []).length ? h('ul', { className: 'genesis-muted' }, reply.notes.map((n, i) => h('li', { key: i }, n))) : null) : null;
+
+  const bio = reply && reply.biochemistry;
+  const biochemistry = bio ? h('section', null, h('h3', null, t.biochemistry),
+    h('p', null, h('b', null, bio.solvent), bio.speculative ? ' ?' : '', ' · ', bio.chemistry || ''),
+    h('div', { className: 'genesis-understood' }, t.habitats + ': ', (bio.habitats || []).map((x, i) => h('span', { key: i, className: 'genesis-chip', title: x.because },
+      x.where + ' · ' + x.solvent + (x.speculative ? ' ?' : '') + (x.temperatureC !== undefined ? ' · ' + sig(x.temperatureC, 2) + ' °C' : ''))))) : null;
+
+  const life = reply && reply.life;
+  const plantCards = life && life.plants ? life.plants.map(p => h('div', { key: p.layer, className: 'genesis-card' + (p.viable ? '' : ' is-off'), 'data-layer': p.layer },
+    h('div', { className: 'genesis-card-title' }, tw.layer[p.layer] || p.layer), h(PlantSketch, { h, plan: p }),
+    h('div', { className: 'genesis-card-text' }, p.viable ? p.description : tw.notViable),
+    h('div', { className: 'genesis-card-facts' }, fact(h, false, tw.height + ' ' + metres(p.heightMm)), h('span', { className: 'genesis-swatch', style: { background: rgb(p.leafColor) } })))) : [];
+  const animalCards = life && life.animals ? life.animals.map(p => h('button', { key: p.niche, className: 'genesis-card' + (p.viable ? '' : ' is-off') + (selected === p.niche ? ' is-selected' : ''),
+    'data-niche': p.niche, onClick: () => setSelected(p.niche) },
+    h('div', { className: 'genesis-card-title' }, tw.niche[p.niche] || p.niche), h(AnimalSketch, { h, plan: p }),
+    h('div', { className: 'genesis-card-text' }, p.viable ? p.description : tw.notViable),
+    h('div', { className: 'genesis-card-facts' }, fact(h, false, 2 * p.legPairs + ' ' + tw.legs), fact(h, false, metres(p.lengthMm)), fact(h, false, mass(p.massMg))))) : [];
+  const meshPlan = world && (world.bodyPlans || []).find(p => p.niche === selected && p.viable);
+  const futureAge = derived.animalsFromAgeGyr && derived.animalsFromAgeGyr.value <= 20 ? derived.animalsFromAgeGyr.value : null;
+  const lifeView = life ? h('section', { className: 'genesis-cards' }, h('h3', null, t.life),
+    life.microbes ? h('p', null, h('b', null, t.microbes + ': '), [life.microbes.where, life.microbes.energy, life.microbes.look].filter(Boolean).join(' · ')) : null,
+    (life.biomes || []).length ? h('div', { className: 'genesis-share' }, life.biomes.map(b => h('span', { key: b.kind, style: { flexGrow: b.areaPpm, background: `hsl(${(b.kind.length * 47) % 360},35%,38%)` },
+      title: `${b.kind}: ${sig(b.areaPpm / 1e4, 2)} %` }, b.areaPpm > 120000 ? b.kind : ''))) : null,
+    plantCards.length ? h('div', null, h('h4', null, t.flora), h('div', { className: 'genesis-grid' }, plantCards)) : null,
+    h('h4', null, t.fauna),
+    animalCards.length ? h('div', { className: 'genesis-top' }, h(MeshView, { h, React, studio, t: tw, plan: meshPlan }), h('div', { className: 'genesis-grid' }, animalCards))
+      : h('p', { className: 'genesis-muted' }, t.noAnimals, futureAge ? ' ' + t.future + ' ' + sig(futureAge) + ' ' + t.gyr + '.' : '',
+        futureAge ? [' ', h(Button, { key: 'f', 'data-action': 'future', onClick: () => set('atAgeGyr', Number(Math.min(14, futureAge + 0.5).toFixed(1))) }, '→ ' + sig(Math.min(14, futureAge + 0.5)) + ' ' + t.gyr)] : null)) : null;
+
+  const guard = f => async () => { try { await f(); setError(''); } catch (e) { setError(String(e && e.message || e)); } };
+  const populate = guard(async () => setPopulation(await op(studio, OPS.populate, { exoplanet: request, areaM, save: true, name })));
+  const save = guard(async () => { const r = await op(studio, OPS.exoplanet, { ...request, saveAs: name }); setSavedAs(r.saved); });
+  const command = savedAs ? `GENESIS_SCENE_EXOPLANET=${savedAs} genesis_wild` : `genesis_wild '${JSON.stringify({ exoplanet: request })}'`;
+  const copy = async () => { try { await navigator.clipboard.writeText(command); setCopied(true); } catch { setCopied(false); } };
+  const scene = h('section', { className: 'genesis-populate' }, h('h3', null, t.scene),
+    h('div', { className: 'genesis-toolbar' },
+      h('label', null, t.name, ' ', h('input', { value: name, className: 'genesis-number', 'data-key': 'name',
+        onChange: e => setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 48) || 'planet') })),
+      h('label', null, tw.area, ' ', h('input', { type: 'number', min: 50, max: 10000, step: 50, value: areaM, className: 'genesis-number',
+        onChange: e => setAreaM(Math.max(50, Math.min(10000, Math.round(Number(e.target.value) || 500)))) }), ' m'),
+      h(Button, { variant: 'primary', 'data-action': 'populate', onClick: populate }, tw.populate),
+      h(Button, { 'data-action': 'save-planet', onClick: save }, t.saveFor)),
+    population ? h('p', null, population.spawn.agents + ' ' + tw.agents + ', ' + population.spawn.plants + ' ' + tw.plants +
+      (population.saved ? ' · ' + t.saved + ' ' + population.saved : '')) : null,
+    h('div', { className: 'genesis-toolbar genesis-code' }, h('span', null, t.sceneCmd),
+      h('input', { readOnly: true, value: command, className: 'genesis-code-text genesis-command', 'data-key': 'command', onFocus: e => e.target.select() }),
+      h(Button, { onClick: copy }, copied ? t.copied : t.copy)));
+
+  return h('div', { className: 'genesis-planet genesis-exoplanet' },
+    h('header', null, h('h2', null, t.title), h('p', { className: 'genesis-muted' }, t.subtitle)),
+    header,
+    h('div', { className: 'genesis-columns' },
+      h('div', { className: 'genesis-controls' }, ['star', 'orbit', 'body', 'volatiles'].map(group)),
+      h('div', { className: 'genesis-results' },
+        error ? h('div', { className: 'genesis-error' }, t.error + ': ' + error) : null,
+        verdict, climate,
+        h('section', null, h('h3', null, t.ages), h(AgesStrip, { h, t, job: ages, current: request.atAgeGyr, onSeek: a => set('atAgeGyr', a) })),
+        h('section', null, h('h3', null, t.spread), h(SpreadView, { h, t, job: spread })),
+        lifeView,
+        h('section', null, h('h3', null, t.atlas), h(AtlasView, { h, React, studio, t, job: atlas })),
+        h('section', null, h('h3', null, t.levers), h(LeversView, { h, t, job: levers, ui, apply: set })),
+        why, biochemistry, scene)));
+}
+
+// "Custom planet" starts from the numbers on screen, without the catalogue id.
+export function customFrom(reply) {
+  const out = { name: 'Custom' };
+  const d = (reply && reply.derived) || {};
+  for (const k of ['starTemperatureK', 'starLuminositySun', 'starMassSun', 'semiMajorAU', 'massEarth', 'radiusEarth'])
+    if (d[k]) out[k] = Number(d[k].value.toPrecision(4));
+  if (!out.starTemperatureK) Object.assign(out, { starTemperatureK: 5772, starLuminositySun: 1, starMassSun: 1, semiMajorAU: 1, massEarth: 1, radiusEarth: 1 });
+  return out;
+}
+
 export function activate(studio) {
   studio.windows.register('planet', () => studio.React.createElement(PlanetWindow, { studio }));
-  studio.log.info('planet panel ready');
+  studio.windows.register('exoplanet', () => studio.React.createElement(ExoplanetWindow, { studio }));
+  studio.log.info('planet and exoplanet panels ready');
 }
 
 export function deactivate() {}

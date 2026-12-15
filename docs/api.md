@@ -39,6 +39,7 @@ For a first integration read the [developer guide](guide.md); per-method details
 | `biomes` | 1 | 1 | stable | biomes by latitude, food webs, seasons and day/night ([biomes.md](biomes.md)) |
 | `exoplanet` | 1 | 1 | experimental | a real planet from catalogue values: derived air, climate, water and what lives there, at any age, with reasons and sources ([exoplanet.md](exoplanet.md)) |
 | `history` | 1 | 1 | experimental | evolution inside every biome, catastrophes and the planet's tree of life ([history.md](history.md)) |
+| `atlas` | 1 | 1 | experimental | the planet's possible flora and fauna as one tree of life: every species with its plan, mesh vector and the reasons for each trait, from the planet's numbers and sources ([atlas.md](atlas.md)) |
 | `voice` | 1 | 1 | experimental | calls, steps and wingbeats of the five animals from body and air, with an `audio.json` bank ([voice.md](voice.md)) |
 | `symbiosis` | 1 | 1 | experimental | pollination, mutualisms and parasites of every biome ([symbiosis.md](symbiosis.md)) |
 | `depths` | 1 | 1 | experimental | the sea of every marine biome by depth: zones, plankton, reefs, vents ([depths.md](depths.md)) |

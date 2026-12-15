@@ -50,6 +50,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `massEarth`, `minimumMassEarth`, `radiusEarth` | M⊕, R⊕ | the planet (`pl_bmasse`, `pl_msinie`, `pl_rade`) |
 | `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
+| `hydrogenPpm` | | H2 share of the air, measured or posed (never derived): its collision-induced absorption with N2, CO2 and itself (Titan, early Mars) |
 | `waterVapourPpm`, `acidClouds` | ppm, 0/1 | measured Venus-type air: water vapour of a dry air and Venus's sulfuric-acid deck in the longwave (`venus` has 30 and 1; [validation](validation.md#venuss-acid-deck)); not derived for other planets |
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
@@ -58,6 +59,8 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
+| `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
+| `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
 A request needs a star temperature (or luminosity and radius), an orbit
 (semi-major axis or period) and a mass, minimum mass or radius.
@@ -102,6 +105,23 @@ A request needs a star temperature (or luminosity and radius), an orbit
   that moves the planet to another climate or stage of life, both up and down,
   and whether keeping an Earth-like air would. `baseline` is the planet from
   physics alone (measured surface values set aside).
+* `uncertainty` (with `"uncertainty": true` or a number of samples): how sure
+  the answer is given how well the planet is measured. Every value with a
+  one-sigma error (the catalogue's, or `errors`) is sampled, the whole model
+  runs once per sample, and every `derived` number gains `low` and `high`
+  (16th and 84th percentiles). The block itself lists the sampled `inputs`
+  (with `minus`, `plus`, `how`: published, propagated from the star's radius
+  and temperature for a luminosity without error, or the isotropic
+  `inclination` when only m sin i is measured), the measured values held
+  `fixed`, `climatePermille` and `stagePermille` (share of samples per
+  verdict), `liquidWaterPermille`, and `quantities` with `median`, `low`,
+  `high`, `low95`, `high95` for every number. Sampling is a Latin hypercube
+  over split normals (asymmetric errors as published), inputs independent
+  (archives give no covariances), values clipped to the request ranges (age
+  to 13.8 Gyr), a fixed seed: the same bytes on every platform and thread
+  count. The spread is the measurement error only, not the model's own error
+  (`src/ExoplanetUncertainty.h`; table for the catalogue in
+  [validation.md](validation.md#spread-from-the-catalogue-errors)).
 * `notes`: the reasoning in sentences.
 * `request`: the planet as `world` keys; pass it to `bodyplan`, `plantplan`,
   `biomes`, `history`, `voice`, `sapience` and the rest.
@@ -210,7 +230,13 @@ levers include more water and a kept air, every catalogue planet goes through
 | `k2-18b` | K2-18 b | Benneke et al. 2019; Cloutier et al. 2019 |
 
 Exoplanet values are NASA Exoplanet Archive parameter sets
-(https://exoplanetarchive.ipac.caltech.edu). Any other planet: copy its
+(https://exoplanetarchive.ipac.caltech.edu), each with the one-sigma errors
+of the same set (log L errors turned into L; TRAPPIST-1 e's semi-major axis
+error, listed as 0.00250 AU, is taken as the 0.00025 AU it must be). Kepler-186 f's
+orbit and radius errors are Quintana et al. 2014's; Proxima's age error
+(0.5 Gyr) Thévenin et al. 2002's; Teegarden's Star errors Dreizler et al. 2024's
+around the 2904 K of Schweitzer et al. 2019. Lower limits (LHS 1140 age, TOI-700
+age) are not sampled; Solar System values carry no error. Any other planet: copy its
 archive values into a request.
 
 ## Limits
@@ -221,11 +247,12 @@ locked planets, a night side), not a 3D climate model. Unknown quantities
 exoplanets; the reply flags every assumption, and `atmosphere: "retained"`
 shows the optimistic case. Not modelled: the pre-main-sequence superluminous
 phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
-hydrogen greenhouse warming (so early Mars stays frozen), hycean surfaces under
+hydrogen made by the planet itself (a measured or posed `hydrogenPpm` warms
+through its N2, CO2 and H2 pairs; without one early Mars stays frozen), hycean surfaces under
 envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),
 shortwave absorption by the air (vapour and CO2 take a red star's near
-infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–N2 and H2 collision
-absorption (Titan), the change of star temperature with age, CO2
+infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–CH4 pairs and the haze
+anti-greenhouse (Titan), the change of star temperature with age, CO2
 starvation of plants as the Sun brightens, tidal heating of the ice shell,
 the sulfur chemistry itself (the acid clouds are inferred from a Venus-like
 state), and any life chemistry beyond water and carbon: the other solvents

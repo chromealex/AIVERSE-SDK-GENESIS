@@ -2,9 +2,12 @@
 //   genesis_exoplanet '{"planet":"trappist-1e","atmosphere":"retained"}'
 //   genesis_exoplanet --list
 //   genesis_exoplanet --validate     (the checks of docs/validation.md as a Markdown table)
+//   genesis_exoplanet --uncertainty [samples]   (every catalogue planet's spread from its catalogue errors, Markdown)
 //   genesis_exoplanet --method world '{"planet":"trappist-1f"}'   (any method; "planet" works in all of them)
 #include "ExoplanetCatalog.h"
+#include "ExoplanetUncertainty.h"
 #include "ExoplanetValidation.h"
+#include <cstdio>
 #include "engine/platform/Plugins.h"
 #include <iostream>
 #include <string>
@@ -13,7 +16,38 @@ int main(int argc,char** argv) {
     using namespace aiverse;
     std::string method="exoplanet";
     if (argc==4 && std::string(argv[1])=="--method") { method=argv[2]; argv+=2; argc-=2; }
-    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate\n"; return 2; }
+    if (argc>=2 && argc<=3 && std::string(argv[1])=="--uncertainty") {
+        using namespace genesis::exoplanet;
+        const int samples=argc==3 ? std::stoi(argv[2]) : 256;
+        auto range=[](const uncertainty::Result& r,const char* key,const char* f,double add=0) {
+            for (const auto& [k,s] : r.quantities) if (k==key) {
+                char b[160];
+                const std::string fmt=std::string(f)+" ("+f+"-"+f+")";
+                std::snprintf(b,sizeof b,fmt.c_str(),s.median+add,s.low+add,s.high+add);
+                return std::string(b);
+            }
+            return std::string("-");
+        };
+        auto shares=[&](const std::vector<std::pair<std::string,int>>& v) {
+            std::string out;
+            for (const auto& [k,n] : v) {
+                char b[64];
+                std::snprintf(b,sizeof b,"%s%s %.0f%%",out.empty() ? "" : ", ",k.c_str(),100.0*n/samples);
+                out+=b;
+            }
+            return out;
+        };
+        std::cout<<"| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | life |\n|---|---|---|---|---|---|---|\n";
+        for (const auto& e : entries) {
+            const auto r=uncertainty::run(e.make(),samples,0x9E3779B97F4A7C15ull);
+            std::cout<<"| "<<e.name<<" | "<<range(r,"fluxEarth","%.3g")<<" | "<<range(r,"surfaceK","%.0f",-273.15)<<" | "
+                     <<range(r,"pressurePa","%.3g")<<" | "<<range(r,"oxygenPermille","%.3g")<<" | "<<shares(r.climate)<<" | "
+                     <<shares(r.stage)<<" |\n";
+        }
+        std::cout<<"\nMedian (16th-84th percentile) of "<<samples<<" samples of the catalogue errors; shares of the samples.\n";
+        return 0;
+    }
+    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --uncertainty [samples]\n"; return 2; }
     if (std::string(argv[1])=="--validate") {
         std::cout<<genesis::exoplanet::validation::markdown(genesis::exoplanet::validation::rows());
         return 0;
