@@ -129,6 +129,10 @@ struct Plants {
     bool uploaded=false;
     int species=0;
     bool meadow=false;   // plan-coloured meadow species (false: classic TerraWeave grass)
+    // Meadow look (quality::Look::grassRing / grassPermille); a change rebuilds the patch ring.
+    int grassRing=std::clamp(envNumber("GENESIS_WILD_GRASS_RING",5),1,8);
+    int grassPermille=1000;
+    int builtRing=0, builtPermille=0;
     // Vegetation per 128 m cell (key -> 0..1) the forest's placement filter reads; replaced, never edited,
     // because the forest's workers read it while chunks build.
     std::shared_ptr<const std::unordered_map<uint64_t,float>> vegetation;
@@ -174,8 +178,9 @@ inline void updateVegetation(Plants& pl,float3 eye,float viewM,const std::functi
 }
 
 // Forest and meadow of the planet's plans. `height` is the drawn ground (cm in, cm out).
+// `treeM` scales the forest's detail ranges (quality::Look::treeM, 320 m = the ranges below).
 inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,int32_t seaCm,
-                          std::function<int32_t(int64_t,int64_t)> height,float viewM) {
+                          std::function<int32_t(int64_t,int64_t)> height,float viewM,float treeM=320.f) {
     Plants out;
     tw::ForestSceneSettings settings;
     settings.terrain=terrain;
@@ -189,9 +194,11 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
     settings.scatter.spacingCm=1100;
     settings.scatter.densityPermille=uint32_t(std::clamp<I>(woody*55/100,0,900));
     // Detail ranges: trees were ~2.25 ms of a 3 ms Metal frame from above (0.76M triangles).
-    settings.view.highRangeCm=envNumber("GENESIS_WILD_TREE_HIGH_M",25)*100;
-    settings.view.mediumRangeCm=envNumber("GENESIS_WILD_TREE_MEDIUM_M",60)*100;
-    settings.view.lowRangeCm=envNumber("GENESIS_WILD_TREE_LOW_M",120)*100;
+    // Weaker profiles shorten them with their tree distance (mobile 110 m: 9/21/41 m).
+    const float treeK=std::clamp(treeM/320.f,.2f,2.f);
+    settings.view.highRangeCm=int32_t(float(envNumber("GENESIS_WILD_TREE_HIGH_M",25))*treeK*100.f);
+    settings.view.mediumRangeCm=int32_t(float(envNumber("GENESIS_WILD_TREE_MEDIUM_M",60))*treeK*100.f);
+    settings.view.lowRangeCm=int32_t(float(envNumber("GENESIS_WILD_TREE_LOW_M",120))*treeK*100.f);
     settings.view.cullRangeCm=int32_t(viewM*100.f);
     settings.view.impostorBlendWidthCm=3000;
     settings.treeGeometry=tw::ArborTreeGeometry::Merged;
@@ -276,11 +283,11 @@ inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,fl
     }
     if (!pl.grass) return;
     constexpr int kPatchCm=500;
-    static const int kRing=std::clamp(envNumber("GENESIS_WILD_GRASS_RING",5),1,8);   // 5 m patches within ~25 m of the camera
+    const int kRing=std::clamp(pl.grassRing,1,8);   // 5 m patches within ~25 m of the camera
     static const int kInner=std::clamp(envNumber("GENESIS_WILD_GRASS_INNER",1),0,8), kMiddle=std::max(kInner,std::clamp(envNumber("GENESIS_WILD_GRASS_MIDDLE",3),0,8));
     const int cx=int(std::floor(eye.x*100.f/kPatchCm)), cz=int(std::floor(eye.z*100.f/kPatchCm));
-    if (cx!=pl.grassX || cz!=pl.grassZ) {
-        pl.grassX=cx; pl.grassZ=cz;
+    if (cx!=pl.grassX || cz!=pl.grassZ || kRing!=pl.builtRing || pl.grassPermille!=pl.builtPermille) {
+        pl.grassX=cx; pl.grassZ=cz; pl.builtRing=kRing; pl.builtPermille=pl.grassPermille;
         pl.patches.clear();
         for (int j=-kRing;j<=kRing;++j) for (int i=-kRing;i<=kRing;++i) {
             if (i*i+j*j>kRing*kRing+1) continue;
@@ -291,7 +298,7 @@ inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,fl
             p.key=(uint64_t(uint32_t(cx+i))<<32)^uint64_t(uint32_t(cz+j))^0x9e37ull;
             // Full density in the ring at the feet, half to three rings, a quarter beyond: the
             // meadow was ~1.75 ms of a 4 ms Metal frame on foot, and far blades are a few pixels.
-            const int r2=i*i+j*j, full=int(pl.grass->quality().maxBladesPerPatch);
+            const int r2=i*i+j*j, full=std::max(int(std::int64_t(pl.grass->quality().maxBladesPerPatch)*std::clamp(pl.grassPermille,50,1000)/1000),64);
             p.maximumBlades=uint32_t(r2<=kInner*kInner+1 ? full : r2<=kMiddle*kMiddle+1 ? full/2 : full/4);
             p.coveragePermille=uint32_t(std::clamp(coverPermille,0.f,1000.f));
             p.seed=p.key*0x2545f4914f6cdd1dull;

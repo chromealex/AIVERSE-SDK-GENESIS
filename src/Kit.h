@@ -2,8 +2,8 @@
 //
 //   1. ask the plugin for a planet: `world` with your keys, a preset or a catalogue planet;
 //   2. kit::read turns the reply into C++ plans (bodyplan::Plan, behaviour, plant layers);
-//   3. kit::bakeAnimal / kit::bakePlant build a skinned GLB with its clips in milliseconds
-//      (lofted mesher, src/MorphLoft.h; plants as tubes), ready for render::loadModel;
+//   3. kit::bakeAnimal / kit::bakePlant build a skinned GLB with its clips in a fraction of a second
+//      (one smooth skin, src/MorphBlend.h; plants as tubes with leaf clumps), ready for render::loadModel;
 //   4. kit::species + kit::config start a living::World (src/Living.h): herds, flocks, hunters,
 //      reactions to the player, LOD; kit::library maps behaviour to the GLB's clips (src/Animate.h).
 //
@@ -13,6 +13,7 @@
 #pragma once
 #include "engine/platform/PluginJson.h"
 #include "Animate.h"
+#include "AtlasId.h"
 #include "AtlasPick.h"
 #include "Bake.h"
 #include "Behavior.h"
@@ -36,9 +37,11 @@ struct Animal {
     behavior::Params behavior;
     std::string vector;        // JSON object, input of bakeAnimal / src/Morph*.h
     std::string description;   // "fur quadruped, endotherm, endoskeleton, antlers"
-    // From the planet's atlas (src/AtlasPick.h), empty without one: the species id on the atlas tree
-    // ("a17"), its shared mesh form ("f3", the GLB examples/atlas.py exports) and the biomes it lives in.
-    std::string id, mesh;
+    // From the planet's atlas (src/AtlasPick.h), empty without one: the stable species id on the atlas
+    // tree ("a.grazer.endo-endotherm-fur-2-0.broadleaf-forest-temperate-n", src/AtlasId.h: safe to keep
+    // in saves), its shared mesh form (the GLB examples/atlas.py exports) and the biomes it lives in.
+    // legacyId: the scheme-1 id of the same reply ("a17"), only to migrate old saves.
+    std::string id, mesh, legacyId;
     std::vector<int> biomes;
     const char* niche() const { return bodyplan::name(plan.niche); }
 };
@@ -46,7 +49,7 @@ struct Animal {
 // One vegetation layer (canopy, shrub, ground, aquatic).
 struct Plant {
     std::string layer, description, vector;
-    std::string id, mesh;      // atlas species and mesh form (empty without an atlas)
+    std::string id, mesh, legacyId;   // atlas species (stable, AtlasId.h) and mesh form (empty without an atlas)
     std::vector<int> biomes;
     I heightMm=0, crownMm=0, coverPermille=0;
     std::array<float,3> leafColor{.2f,.4f,.15f}, stemColor{.35f,.27f,.18f};   // linear RGB
@@ -138,7 +141,7 @@ inline Animal atlasAnimal(const plugins::json::Value& v,const bodyplan::Environm
     a.behavior=behavior::derive(a.plan,env);
     if (const auto* vec=v.find("vector")) a.vector=plugins::json::dump(*vec);
     a.description=v["description"].str();
-    a.id=v["id"].str(); a.mesh=v["mesh"].str();
+    a.id=v["id"].str(); a.mesh=v["mesh"].str(); a.legacyId=v["legacyId"].str();
     for (const auto& b:v["biomes"].arr) a.biomes.push_back(int(b.i64(-1)));
     return a;
 }
@@ -149,7 +152,7 @@ inline Plant plant(const plugins::json::Value& v) {
     p.coverPermille=num(v,"coverPermille",0);
     p.leafColor=rgb(v["leafColor"],p.leafColor); p.stemColor=rgb(v["stemColor"],p.stemColor);
     if (const auto* vec=v.find("vector")) p.vector=plugins::json::dump(*vec);
-    p.id=v["id"].str(); p.mesh=v["mesh"].str();
+    p.id=v["id"].str(); p.mesh=v["mesh"].str(); p.legacyId=v["legacyId"].str();
     for (const auto& b:v["biomes"].arr) p.biomes.push_back(int(b.i64(-1)));
     return p;
 }
@@ -201,6 +204,22 @@ inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr
     return true;
 }
 
+// A species id a game saved (an atlas id, src/AtlasId.h), found again in this planet's atlas after
+// the model or the plugin changed: index into atlasAnimals (kingdom 'a') or atlasPlants ('p'), -1 when
+// the atlas has nothing close. match: exact, legacy (an old "a17" id of this same reply) or nearest
+// (the species is now another body plan or lives mostly in another biome; same niche or layer).
+struct Found { int index=-1; atlasid::Match match=atlasid::Match::none; bool plant=false; };
+inline Found find(const Planet& p,const std::string& id) {
+    Found f;
+    const bool plant=!id.empty() && id[0]=='p';
+    std::vector<std::string> ids, legacy;
+    if (plant) for (const auto& x:p.atlasPlants) { ids.push_back(x.id); legacy.push_back(x.legacyId); }
+    else for (const auto& x:p.atlasAnimals) { ids.push_back(x.id); legacy.push_back(x.legacyId); }
+    const auto r=atlasid::resolve(id,ids,legacy);
+    f.index=r.index; f.match=r.match; f.plant=plant;
+    return f;
+}
+
 // ------------------------------------------------------------------------------- living world
 
 // One living::Species per entry of planet.animals (same index). densityPermille 1000 = default game density.
@@ -241,22 +260,33 @@ inline Body body(scene::bake::Result&& r) {
 } // namespace detail
 
 // An animal's body with every clip its behaviour picks from (gait ladder, swim and flight
-// manoeuvres, Fear / Threat / Curious). Lofted mesher: tens of milliseconds, safe on the game thread
-// for a handful of species; throws std::runtime_error on a plan the mesher cannot build.
-inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7) {
+// manoeuvres, Fear / Threat / Curious). Blended mesher (src/MorphBlend.h): one smooth skin with
+// filleted joins, thin organs (feathers, fin rays, whiskers) as lofted shells; 0.05-1 s per body, so
+// bake species at load or on a worker thread. `smooth` false: the lofted mesher (src/MorphLoft.h),
+// a few tens of milliseconds, parts as overlapping tubes. A plan the blended mesher cannot finish
+// falls back to the loft; throws std::runtime_error when neither can build it.
+inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool smooth=true) {
     scene::bake::Options o;
     o.seed=seed;
     o.gravity=std::max(p.gravity(),.05f);
-    o.loft=true;
     o.live=true;
+    if (smooth) {
+        o.blend=true;
+        try { return detail::body(scene::bake::bake(a.vector,o)); }
+        catch (const std::exception&) { o.blend=false; }
+    }
+    o.loft=true;
     return detail::body(scene::bake::bake(a.vector,o));
 }
 
-// A plant layer as tubes with a wind Sway clip. Static if `sway` is false.
+// A plant layer as tubes with a wind Sway clip. Static if `sway` is false. Leaves stay true to size;
+// a branched woody plant whose leaves leave its crown bare also gets leaf clumps (src/MorphCrown.h),
+// so a tree reads as a tree from a game camera.
 inline Body bakePlant(const Plant& plant,std::uint32_t seed=7,bool sway=true) {
     scene::bake::Options o;
     o.seed=seed;
     o.tubes=true;
+    o.crown=true;
     o.walk=false;
     o.motion=sway;
     o.skinned=sway;

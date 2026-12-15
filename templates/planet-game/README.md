@@ -79,12 +79,13 @@ plugins::call("genesis","world",R"({"planet":"kepler-452b","schema":30})",[&](co
 
 - The ground is a sine field with a lake; the living world needs only a height function and a sea
   level, so swap in your terrain (TerraWeave: `examples/scene/Terra.h`).
-- Bodies come from the lofted mesher (`src/MorphLoft.h`): fast and always valid, but parts overlap
-  where a leg enters the body and the shapes are simple. The SDF mesher (`src/Morph*.h`) gives smooth
-  single-skin bodies in seconds to minutes, so run it offline or on a worker thread.
-- Plant leaves are true to size, so a 20 m tree is bare branches from a game camera. The template adds
-  a leaf mass of the plan's crown size and colour to canopy and shrub layers. For realistic forests,
-  map plans to TerraWeave Arbor presets as the demo scene does (`examples/scene/Terra.h`).
+- Bodies come from the blended mesher (`src/MorphBlend.h`): one smooth skin with filleted joins,
+  0.05-1 s per species at load; thin organs (feathers, fin rays, whiskers) stay separate thin shells.
+  `kit::bakeAnimal(...,false)` gives the older lofted tubes in milliseconds (parts overlap at joins).
+  The SDF mesher's Q1 surfaces take seconds to minutes: run it offline.
+- Plant leaves are true to size; trees and bushes whose leaves leave the crown bare get leaf clumps
+  (`src/MorphCrown.h`), so a 24 m tree reads as a tree from a game camera. For photoreal forests, map
+  plans to TerraWeave Arbor presets as the demo scene does (`examples/scene/Terra.h`).
 - Bodies are drawn one by one with CPU skinning: a few hundred near animals is fine; for thousands see
   the crowd path of `genesis_wild` (`examples/scene/Crowd.h`, [crowd.md](../../docs/crowd.md)).
 - Crawlers (about 1 cm) are drawn three times larger so they can be seen.
