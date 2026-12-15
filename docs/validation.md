@@ -347,6 +347,45 @@ plateau e stays below 0.03 bar), so the TRAPPIST-1 habitable zone becomes thin-a
 cold; Proxima b, TOI-700 d (0.25 bar), Kepler-442 b, Kepler-186 f, LHS 1140 b and Earth keep
 thick air. Mars from astronomy alone is 3.9 kPa (real 0.61), inside its band.
 
+## Spread from the catalogue errors
+
+`genesis_exoplanet --uncertainty [samples]` runs every catalogue planet 256
+times over its published one-sigma errors (the `uncertainty` option of the
+method, [exoplanet.md](exoplanet.md)) and prints the median and 16th-84th
+percentile of the key numbers and the share of samples per verdict:
+
+| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | life |
+|---|---|---|---|---|---|---|
+| Earth | 1 (1-1) | 15 (15-15) | 1.01e+05 (1.01e+05-1.01e+05) | 210 (210-210) | temperate 100% | animals 100% |
+| Mars | 0.433 (0.433-0.433) | -63 (-63--63) | 610 (610-610) | 1.6 (1.6-1.6) | airless 100% | subsurface 100% |
+| Venus | 1.91 (1.91-1.91) | 464 (464-464) | 9.2e+06 (9.2e+06-9.2e+06) | 0 (0-0) | runaway 100% | none 100% |
+| TRAPPIST-1 d | 1.1 (1.06-1.14) | 2 (-1-4) | 5.77 (2.5-23) | 0 (0-0) | airless 57%, runaway 43% | none 100% |
+| TRAPPIST-1 e | 0.64 (0.615-0.661) | -30 (-33--26) | 725 (315-2.93e+03) | 0 (0-1.64e-05) | temperate 33%, airless 43%, frozen 23% | microbial 12%, plants 21%, subsurface 21%, none 46% |
+| TRAPPIST-1 f | 0.37 (0.355-0.382) | -49 (-58--18) | 3.04e+04 (1.19e+04-1.35e+05) | 2.85e-09 (1.69e-13-3.84e-07) | temperate 97%, airless 3% | microbial 55%, plants 42%, subsurface 3% |
+| TRAPPIST-1 g | 0.25 (0.24-0.258) | -74 (-76--70) | 4.96e+03 (2.19e+03-3.75e+04) | 4.53e-15 (0-6.92e-14) | frozen 27%, temperate 73% | subsurface 27%, microbial 73% |
+| Proxima Centauri b | 0.642 (0.615-0.675) | -6 (-11--5) | 4.27e+04 (2.83e+04-5.58e+04) | 1.8e-06 (5.36e-07-7.47e-06) | temperate 100% | plants 100% |
+| Kepler-442 b | 0.673 (0.314-1.02) | 3 (-56-15) | 3.58e+05 (2.09e+05-6.58e+05) | 0.00166 (0-136) | frozen 23%, temperate 74%, runaway 3% | subsurface 23%, plants 51%, animals 23%, none 3% |
+| Kepler-186 f | 0.291 (0.156-0.403) | -59 (-93--5) | 3.62e+05 (2.59e+05-5.19e+05) | 0 (0-2.05e-06) | frozen 61%, temperate 39% | subsurface 61%, plants 39%, microbial 0% |
+| Kepler-452 b | 1.1 (0.917-1.41) | 43 (26-333) | 9.18e+05 (4.61e+05-4.92e+07) | 0.104 (0-116) | temperate 56%, runaway 36%, giant-star 8% | plants 21%, none 44%, animals 34%, microbial 0% |
+| TOI-700 d | 0.861 (0.766-0.964) | 4 (-1-11) | 3.57e+04 (1.24e+04-9.65e+04) | 0.0178 (0.00536-0.0443) | temperate 87%, dry 2%, runaway 12% | plants 87%, subsurface 2%, none 12% |
+| LHS 1140 b | 0.443 (0.413-0.48) | 13 (12-14) | 5.09e+05 (4.57e+05-5.81e+05) | 1.48e-06 (6.02e-07-3.17e-06) | temperate 100% | plants 100% |
+| Teegarden's Star b | 1.09 (0.835-1.35) | 7 (-3-23) | 1.86e+03 (34.4-1.54e+04) | 0 (0-7.06e-06) | temperate 25%, runaway 33%, airless 38%, dry 4%, frozen 1% | plants 23%, none 73%, subsurface 2%, microbial 1% |
+| K2-18 b | 0.998 (0.912-1.07) | 55 (41-64) | 3.23e+05 (2.16e+05-4.29e+05) | 0 (0-0) | envelope 98%, temperate 2% | none 98%, plants 2% |
+
+Median (16th-84th percentile) of 256 samples of the catalogue errors; shares of the samples.
+
+What it shows: the measured errors alone decide the verdict for several
+planets. TRAPPIST-1 e sits on the cosmic shoreline (its escape speed and XUV
+dose put it airless in 43 % of samples and temperate in 33 %); Kepler-442 b
+and Kepler-452 b span frozen to runaway because their orbit, radius and
+star are known to 20-30 %; Teegarden's Star b is anything from airless to
+runaway; Proxima b, LHS 1140 b and K2-18 b are robust. Surface temperature
+ranges of a few kelvin (LHS 1140 b) to 100 K (Kepler-186 f, Kepler-452 b) are
+what the paper should quote with each number. Not included: the model's own
+error (see the misses above) and correlated errors between star and orbit
+(archives publish none; independent sampling over-states the flux error where
+the semi-major axis was derived from the star's mass).
+
 ## Reproducing the references
 
 `tools/validation/` holds everything that made the generated headers, with PyRADS
@@ -387,7 +426,7 @@ pure-Python routines.
 
 ## Still to do for the paper
 
-The shoreline with the catalogue errors and each star's XUV measured rather than scaled; outgassing (lava worlds, volcanic resupply); the runaway threshold of locked
+Each star's XUV measured rather than scaled; outgassing (lava worlds, volcanic resupply); the runaway threshold of locked
 planets (heat transport, upper-air drying: inner edge 1.13 vs 1.63 S⊕); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); a solved radiative equilibrium for Venus's deck, the deck derived on hot dry planets, SO2 and the far-wing CO2 continuum; N2–CH4 pairs and the
 haze anti-greenhouse (Titan); the column's maximum greenhouse (CO2 wings, condensation) and
-steam albedo above 330 K; uncertainty bands from the catalogue errors.
+steam albedo above 330 K. Done: uncertainty bands from the catalogue errors (above).
