@@ -48,6 +48,7 @@
 #include "DetMath.h"
 #include "ExoplanetColumn.h"
 #include "ExoplanetSolvent.h"
+#include "Pigment.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -166,7 +167,8 @@ struct Biochemistry {
     const char* alternative="";          // a speculative surface liquid besides water under the ice
     double beltC=0;                      // where producers would live
     double paceEarth=0;                  // metabolic rate vs Earth's producer belt, 22.5 C (Arrhenius, 0.65 eV)
-    double pigmentPeakNm=0;              // the star's photon peak, which pigments tune to
+    double pigmentPeakNm=0;              // the star's photon peak (top of the air, Wien)
+    pigment::Result leaf;                // pigments placed by the light at the ground (Pigment.h)
     std::string chemistry;
 };
 
@@ -457,6 +459,8 @@ inline constexpr const char* lehmer18="Lehmer et al. 2018, ApJ 859, 171: photon-
 inline constexpr const char* lyons14="Lyons, Reinhard & Planavsky 2014, Nature 506, 307: the slow rise of oxygen on Earth";
 inline constexpr const char* catling05="Catling et al. 2005, Astrobiology 5, 415: oxygen needed by large animals";
 inline constexpr const char* kiang07="Kiang et al. 2007, Astrobiology 7, 222: pigments tuned to the star's photon peak";
+inline constexpr const char* kiang07b="Kiang et al. 2007, Astrobiology 7, 252: pigments under F, K and M stars through their planets' air, doi:10.1089/ast.2006.0108";
+inline constexpr const char* lehmer21="Lehmer et al. 2021, Front. Astron. Space Sci. 8, 689441: peak absorbance of pigments around other stars, doi:10.3389/fspas.2021.689441";
 inline constexpr const char* takai08="Takai et al. 2008, PNAS 105, 10949: growth at 122 C, the upper limit known";
 inline constexpr const char* mykytczuk13="Mykytczuk et al. 2013, ISME J 7, 1211: growth at -15 C, the lower limit known";
 inline constexpr const char* gillooly01="Gillooly et al. 2001, Science 293, 2248: metabolic rate vs temperature (0.65 eV)";
@@ -961,6 +965,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     env.rain_mm=I(rain);
     env.carbon_ppm=pressure>0 ? I(co2/pressure*1e6) : 0;
     env.nitrogen_permille=std::max<bodyplan::I>(0,I(1000*(1-o2))-9-env.carbon_ppm/1000);
+    env.edge_nm=I(edge);
     // Mean molar mass of the dry air for its density: O2, CO2, H2, up to Earth's
     // 0.93 % argon, the rest N2 (Earth 28.97 g/mol, Mars and Venus 43-44).
     {
@@ -977,6 +982,14 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // Photon-count Wien peak (3670 um K); past ~1100 nm water vapour absorbs and
     // photons are too weak to drive water splitting (Kiang et al. 2007).
     bio.pigmentPeakNm=clampd(3.6697e6/teff,350,1100);
+    {
+        // The light at the ground: the star through this air (ozone from its oxygen,
+        // water vapour from its warmth and seas), as land plants would get it.
+        pigment::Light l;
+        l.starK=teff; l.pressurePa=pressure; l.gravityG=g; l.oxygen=o2; l.temperatureC=T-273.15;
+        l.ocean=ocean; l.flux=flux; l.edgeNm=edge;
+        bio.leaf=pigment::of(l);
+    }
     bio.beltC=tc;
     // Boltzmann-Arrhenius pace, E = 0.65 eV: about twice as fast every 10 K near 15 C.
     auto pace=[&](double c) { return exp(0.65/8.617333e-5*(1/288.15-1/(c+273.15))); };
@@ -1090,14 +1103,17 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                                               : std::string(" Producers stay in the water: the star's UV-B is "+fmt("%.2g",uvb)+" of Earth's and there is no ozone yet.")) : std::string()),
         {ref::catling05,ref::dodd17,ref::planavsky14,ref::segura03,ref::rugheimer15}});
     {
-        std::vector<const char*> s{ref::gillooly01,ref::kiang07};
+        std::vector<const char*> s{ref::gillooly01,ref::kiang07,ref::kiang07b,ref::lehmer21};
         if (bio.solvent==std::string("water")) { s.push_back(ref::takai08); s.push_back(ref::mykytczuk13); }
         if (bio.solvent==std::string("water-under-ice")) s.push_back(ref::mccollom13);
         if (bio.speculative || *bio.alternative) { s.push_back(ref::nrc07); s.push_back(ref::bains04); }
         if (bio.solvent==std::string("methane-ethane") || bio.alternative==std::string("methane-ethane")) { s.push_back(ref::stevenson15); s.push_back(ref::sandstrom20); }
         why.push_back({"biochemistry",std::string("Solvent: ")+bio.solvent+". "+bio.chemistry+
             (bio.paceEarth>0 ? " Metabolism runs at "+fmt("%.2g",bio.paceEarth)+" times the pace of Earth's life (at "+fmt("%.0f",bio.beltC)+" C where producers live)." : std::string())+
-            " Pigments would tune to the star's photon peak near "+fmt("%.0f",bio.pigmentPeakNm)+" nm (the Sun's: 636 nm; at most ~1100 nm).",s});
+            " The star's photons peak near "+fmt("%.0f",bio.pigmentPeakNm)+" nm (the Sun's: 636 nm); through this air the light at the ground peaks at "+
+            std::to_string(bio.leaf.peakNm)+" nm (Earth: ~685 nm), where a light-harvesting pigment would absorb, with its reaction centre near "+
+            std::to_string(bio.leaf.coreNm)+" nm and a red edge at "+std::to_string(bio.leaf.redEdgeNm)+" nm (photosynthesis edge "+fmt("%.0f",edge)+
+            " nm). Leaves would look "+pigment::words(bio.leaf.leaf)+(bio.leaf.broadPermille>500 ? ": usable photons are scarce, so the antenna would spread over all the light there is" : "")+".",s});
     }
     q.add("rainMm",rain,Source::derived,"mm/yr");
     // ---- solvents and habitats (ExoplanetSolvent.h) ------------------------------------
@@ -1177,7 +1193,8 @@ inline std::string request(const Planet& p) {
         ",\"oceanPermille\":"+n(double(e.ocean_permille))+",\"rainMm\":"+n(double(e.rain_mm))+
         ",\"locked\":"+n(double(e.locked))+",\"carbonDioxidePpm\":"+n(double(e.carbon_ppm))+
         ",\"orbitMilliAU\":"+n(p.orbitMilliAU)+",\"eccentricityPermille\":"+n(p.eccentricityPermille)+
-        ",\"dayHours\":"+n(p.dayHours)+",\"tiltTenths\":"+n(p.tiltTenths)+"}";
+        ",\"dayHours\":"+n(p.dayHours)+",\"tiltTenths\":"+n(p.tiltTenths)+
+        (e.edge_nm!=750 ? ",\"photosynthesisEdgeNm\":"+n(double(e.edge_nm)) : std::string())+"}";
 }
 
 // Shortest round-trip-safe decimal with 4 significant digits, fixed for every platform.

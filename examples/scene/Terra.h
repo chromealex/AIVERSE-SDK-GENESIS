@@ -208,10 +208,19 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
     const std::string vegetation=envDir("GENESIS_VEGETATION_DIR");
     struct Look { std::string bark, leaf; std::array<float,3> colour; };
     auto looks=std::make_shared<std::map<uint32_t,Look>>();
-    if (!vegetation.empty()) {
+    {
         out.forest->setPrototypeDecorator([vegetation,looks](uint32_t id,render::Model& model) {
             const auto it=looks->find(id);
             if (it==looks->end()) return;
+            if (vegetation.empty()) {
+                // No botanical textures: the leaf material takes the plan's pigment colour as is
+                // (Pigment.h: green under the Sun, near black under a red dwarf, orange under an F star).
+                if (model.materials.size()>=2) {
+                    const auto& c=it->second.colour;
+                    model.materials[1].baseColor={c[0],c[1],c[2],model.materials[1].baseColor.w};
+                }
+                return;
+            }
             tw::applyBotanicalTexture(model,0,vegetation,it->second.bark,readFile);
             if (!tw::applyBotanicalTexture(model,1,vegetation,it->second.leaf,readFile) || model.materials.size()<2) return;
             auto& leaf=model.materials[1];

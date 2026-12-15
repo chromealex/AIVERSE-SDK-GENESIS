@@ -26,6 +26,7 @@
 #include "Biome.h"
 #include "BodyPlan.h"
 #include "Genome.h"
+#include "PlantLife.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -117,10 +118,16 @@ inline Backdrop backdrop(const biome::Biome& b,int month,const bodyplan::Environ
     if (d.snow) d.ground={880,900,920};
     I weight=0;
     RGB sum{};
+    // The foliage of this month (PlantLife.h): the pigment of this star's light,
+    // autumn colours, bare branches over the ground in winter.
+    const auto cal=plantlife::calendar(b);
+    const I year=I(m)*1000/biome::months+500/biome::months;
     for (const auto& p:b.plants) {
         if (!p.viable || p.layer==Layer::aquatic) continue;
         const I w=std::max<I>(p.coverPermille,1);
-        for (int k=0;k<3;++k) sum[std::size_t(k)]+=p.leafColor[std::size_t(k)]*w;
+        const auto ph=plantlife::phase(p,cal,year);
+        const RGB leaf=mix(d.ground,RGB{ph.color[0],ph.color[1],ph.color[2]},ph.deciduous ? ph.leafPermille : 1000);
+        for (int k=0;k<3;++k) sum[std::size_t(k)]+=leaf[std::size_t(k)]*w;
         weight+=w;
         if (p.layer==Layer::canopy) d.canopyPermille=p.coverPermille;
         if (p.layer==Layer::shrub) d.shrubPermille=p.coverPermille;

@@ -16,7 +16,7 @@ bool Climate::valid() const {
     return oceanPermille>=0 && oceanPermille<=1000 && rainMm>=0 && rainMm<=6000 &&
            redPermille>=0 && redPermille<=1000 && radiationPermille>=0 &&
            radiationPermille<=5000 && magneticPermille>=0 && magneticPermille<=5000 &&
-           (locked==0 || locked==1);
+           (locked==0 || locked==1) && edgeNm>=600 && edgeNm<=1100;
 }
 
 namespace {

@@ -149,7 +149,7 @@ inline void validate(const Config& c) {
                e.red_permille>=0 && e.red_permille<=1000 && e.radiation_permille>=0 && e.radiation_permille<=10000 &&
                e.magnetic_permille>=0 && e.magnetic_permille<=2000 && e.ocean_permille>=0 && e.ocean_permille<=1000 &&
                e.rain_mm>=0 && e.rain_mm<=10000 && e.carbon_ppm>=0 && e.carbon_ppm<=1000000 &&
-               (e.locked==0 || e.locked==1),"ecosystem planet");
+               (e.locked==0 || e.locked==1) && e.edge_nm>=600 && e.edge_nm<=1100,"ecosystem planet");
     }
 }
 
