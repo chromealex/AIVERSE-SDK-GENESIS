@@ -53,8 +53,8 @@ syllables (`quest::fieldName`), stable for a world seed.
 
 ## Village tasks
 
-Every `1/postParts` of a game year (24 a year), each living village without an open task posts
-one from its state, in this order:
+A living village without an open task posts one from its state as soon as it is founded, then at
+most every `1/postParts` of a game year (24 a year) after its last task, in this order:
 
 | Task | When | Done when |
 | --- | --- | --- |

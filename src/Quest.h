@@ -50,7 +50,7 @@ struct Config {
     I watchScans=20;            // scans in sight that show what it eats, calm or not (10 s)
     int studyFacts=5;           // facts that make a species studied
     float talkM=35;             // a player this close to a village hears and hands in its tasks
-    I postParts=24;             // villages look at their needs this many times a game year
+    I postParts=24;             // a village posts at most this many tasks a game year
     I deadlinePermille=500;     // a task lasts this share of a game year
     I rewardGifts=2;            // gifts the village receives for a task (Settlement.h: +150 trust each)
     I huntNeed=3, cullNeed=2, plantNeed=3;
@@ -173,9 +173,7 @@ public:
         ms_=r.ms();
         if (w.tick()%cfg_.scanTicks==0) observe(r);
         if (r.people().present()) {
-            const I every=std::max<I>(r.config().sky.yearMs/cfg_.postParts,1);
-            if (ms_/every!=lastPost_) { lastPost_=ms_/every; post(r); }
-            if (w.tick()%cfg_.scanTicks==0) progress(r);
+            if (w.tick()%cfg_.scanTicks==0) { post(r); progress(r); }
         }
         if (w.tick()%cfg_.scanTicks==0) goals(r);
     }
@@ -226,13 +224,13 @@ public:
         for (const auto& e:journal_) for (I v:{I(e.species),I(e.known),e.firstMs,e.closeMs,I(e.mostSeen),e.sightings}) u(std::uint64_t(v));
         for (const auto& t:tasks_) for (I v:{I(t.id),I(t.village),I(t.kind),I(t.state),I(t.species),t.need,t.base,t.have,t.xMm,t.zMm,t.postedMs,t.deadlineMs,t.doneMs}) u(std::uint64_t(v));
         for (I g:goalMs_) u(std::uint64_t(g));
-        u(std::uint64_t(renown_)); u(std::uint64_t(lastPost_)); u(seen_);
+        u(std::uint64_t(renown_)); u(seen_);
         return h;
     }
 
     // Snapshot fields (Snapshot.h); config, seed and the species come from the constructor.
     template<class A> void io(A& a) {
-        a(ms_); a(lastPost_); a(renown_); a(nextTask_); a(seen_); a(goalMs_); a(chronicleRead_);
+        a(ms_); a(renown_); a(nextTask_); a(seen_); a(goalMs_); a(chronicleRead_);
         a.list(journal_,[](A& a,Entry& e) { a(e.species); a(e.niche); a(e.name); a(e.known); a(e.firstMs); a(e.closeMs); a(e.mostSeen); a(e.sightings); });
         a.list(tasks_,[](A& a,Task& t) {
             a(t.id); a(t.village); a(t.kind); a(t.state); a(t.species); a(t.need); a(t.base); a(t.have); a(t.xMm); a(t.zMm);
@@ -356,8 +354,10 @@ private:
         const I terr=folk.territoryMm();
         for (const auto& v:folk.villages()) {
             if (v.abandoned) continue;
+            // A village asks at once when it has never asked, then at most every 1/postParts of a year.
+            const I every=std::max<I>(r.config().sky.yearMs/cfg_.postParts,1);
             bool busy=false;
-            for (const auto& t:tasks_) busy|=t.village==v.id && t.open();
+            for (const auto& t:tasks_) busy|=t.village==v.id && (t.open() || ms_-t.postedMs<every);
             if (busy) continue;
             Task t; t.village=v.id; t.xMm=v.xMm; t.zMm=v.zMm; t.postedMs=ms_;
             t.deadlineMs=ms_+r.config().sky.yearMs*cfg_.deadlinePermille/1000;
@@ -518,7 +518,7 @@ private:
 
     Config cfg_{};
     std::uint64_t seed_=0;
-    I ms_=0, lastPost_=-1, renown_=0;
+    I ms_=0, renown_=0;
     int nextTask_=0;
     std::uint64_t seen_=0;
     std::size_t chronicleRead_=0;
