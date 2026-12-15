@@ -8,6 +8,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Added: minds from a planet's data
+- `exoplanet` takes `minds` (`true`/`false`): a thinking species from the planet's data. Odds of the intelligence step of the biosphere chain under both readings (`hard`, the default, and `gated`) with `vsEarth`; `habitat` (land, sea, under-ice, none) and why; a technology `ladder` checked in the air of the age the minds would come (tools, fire from 16-18 % O2, metal from 18 %, industry, astronomy, chemical spaceflight up to ~27 km/s escape) with the reason it stops (`ceiling`, `stoppedBy`), each rung tagged physics/evidence/hypothesis/game with sources; game-level `body` hints. Sea minds stop at tools. `atlas` takes `minds` (0/1, default 0): a `minds` node on the tree with the same block. Additive. Model `src/ExoplanetMinds.h`, test `exoplanet_minds_0/1` (+ parity), section in `paper/B`.
+
 ### Added: probabilistic biosphere timelines (paper B)
 - `exoplanet` takes `biosphere` (`true` or `{"curves", "draw"}`): when life, oxygenic photosynthesis, the Great Oxidation, complex cells, animal-grade oxygen, animals and intelligence would happen on the planet, as probabilities under two readings of Earth's record (gated, hard steps), on clocks computed for the planet at every age (liquid water, light, oxygen source vs sinks; pre-main-sequence runaway of red dwarfs). Additive; the `stage` keeps Earth's dates. Model `src/ExoplanetBiosphere.h`, test `exoplanet_biosphere_0/1` (+ parity), paper draft `paper/B`, data and figures through `tools/reproduce/reproduce.sh --paper B` (`genesis_paperb0/1`, `figures_b.py`).
 
