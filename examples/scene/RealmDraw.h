@@ -384,19 +384,17 @@ private:
                 }
                 r.drawMesh(box_,at*mat4::scale({1.6f,.5f,1.f}),stone);
                 break;
-            case culture::Work::road: {       // packed earth (stone with masonry) along the ground, bent around water
+            case culture::Work::road: {       // packed earth (stone with masonry) along the land route
                 const float4 c=masonry ? float4{.52f,.5f,.46f,1} : float4{.42f,.36f,.27f,1};
-                const float x1=float(s.toXMm)*.001f, z1=float(s.toZMm)*.001f;
-                const float mx=s.way ? float(s.wayXMm)*.001f : (x+x1)*.5f, mz=s.way ? float(s.wayZMm)*.001f : (z+z1)*.5f;
-                const float px[3]={x,mx,x1}, pz[3]={z,mz,z1};
-                for (int seg=0;seg<2;++seg) {
-                    const float dx=px[seg+1]-px[seg], dz=pz[seg+1]-pz[seg], len=std::hypot(dx,dz);
+                for (std::size_t q=1;q<s.path.size();++q) {
+                    const float x0=float(s.path[q-1].xMm)*.001f, z0=float(s.path[q-1].zMm)*.001f;
+                    const float dx=float(s.path[q].xMm)*.001f-x0, dz=float(s.path[q].zMm)*.001f-z0, len=std::hypot(dx,dz);
                     if (len<1) continue;
                     const float a=std::atan2(dx,dz);
                     const int n=int(len/3.f);
                     for (int k=0;k<n;++k) {
                         const float f=(float(k)+.5f)/float(n);
-                        const float qx=px[seg]+dx*f, qz=pz[seg]+dz*f;
+                        const float qx=x0+dx*f, qz=z0+dz*f;
                         if ((qx-eye.x)*(qx-eye.x)+(qz-eye.z)*(qz-eye.z)>300.f*300.f) continue;
                         r.drawMesh(box_,mat4::translate({qx,w.height(qx,qz)-.12f,qz})*mat4::rotateY(a)*mat4::scale({wd,.2f,3.2f}),c,render::kDrawNoCastShadow);
                     }
