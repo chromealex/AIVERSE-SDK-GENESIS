@@ -3,6 +3,7 @@
 // a planet outside the biome model's range (Proxima b) falls back to planet-wide plans and
 // keeps its land plants only where the exoplanet model lets them grow. Writes the replies to
 // a file for mode parity.
+#include "AtlasId.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <fstream>
@@ -119,6 +120,86 @@ void others() {
     invoke(R"({"planet":"earth","extinct":999})",false);
     invoke(R"({"planet":"earth","plans":2})",false);
 }
+std::set<std::string> ids(const V& a,const std::string& kingdom) {
+    std::set<std::string> out;
+    for (const auto& s:a["species"].arr) if (s["kingdom"].str()==kingdom) out.insert(s["id"].str());
+    return out;
+}
+int common(const std::set<std::string>& a,const std::set<std::string>& b) {
+    int n=0;
+    for (const auto& x:a) n+=b.count(x);
+    return n;
+}
+
+// Id scheme 2 (src/AtlasId.h): ids say what the species is, are unique, and survive model changes
+// that leave the species the same; saved ids are found again with `resolve`.
+void stableIds() {
+    namespace id=aiverse::genesis::atlasid;
+    CHECK(id::slug(" Broadleaf  forest/2 ")=="broadleaf-forest-2" && id::slug("endo/endotherm/fur/2/0")=="endo-endotherm-fur-2-0");
+    CHECK(id::animal("grazer","endo/endotherm/fur/2/0",id::biomeToken("broadleaf-forest","temperate",1))==
+          "a.grazer.endo-endotherm-fur-2-0.broadleaf-forest-temperate-n");
+    CHECK(id::legacy("a17") && id::legacy("f3") && !id::legacy("a.grazer") && !id::legacy("a") && !id::legacy("x3"));
+    const auto p=id::parse("a.grazer.exo-x.tundra-polar-n~2");
+    CHECK(p.kingdom=='a' && p.p.size()==3 && p.p[2]=="tundra-polar-n");
+    {
+        const std::vector<std::string> have{"a.grazer.x.tundra-polar-n","a.grazer.y.desert-tropical-n","a.predator.x.tundra-polar-n"};
+        auto r=id::resolve("a.grazer.x.tundra-polar-s",have);
+        CHECK(r.index==0 && r.match==id::Match::nearest);
+        r=id::resolve("a.grazer.y.tundra-polar-n",have);   // body plan outweighs the biome
+        CHECK(r.index==1 && r.match==id::Match::nearest);
+        r=id::resolve("a.swimmer.x.sea-polar-n",have);
+        CHECK(r.index<0 && r.match==id::Match::none);
+        r=id::resolve("a5",have,{"a1","a5","a9"});
+        CHECK(r.index==1 && r.match==id::Match::legacy);
+        CHECK(id::resolve("a6",have,{"a1","a5","a9"}).index<0);
+    }
+    const auto a=atlas(R"({"planet":"earth","epochs":1024})");
+    CHECK(a["idScheme"].i64()==2);
+    std::set<std::string> all, forms;
+    for (const auto& s:a["species"].arr) {
+        const auto x=s["id"].str();
+        CHECK(all.insert(x).second);
+        CHECK(x.size()>2 && x[1]=='.' && x[0]==s["kingdom"].str()[0] && !s["legacyId"].str().empty());
+        if (s["kingdom"].str()=="animal") CHECK(id::parse(x).p.size()==3 && id::parse(x).p[0]==s["group"].str());
+    }
+    for (const auto& f:a["forms"].arr) CHECK(forms.insert(f["id"].str()).second && f["id"].str().rfind("f.",0)==0);
+    // Other seeds and longer histories renumber every line; the ids mostly stay.
+    for (const char* other : {R"({"planet":"earth","epochs":1024,"seed":7})",R"({"planet":"earth","epochs":2048})"}) {
+        const auto b=atlas(other);
+        CHECK(ids(b,"plant")==ids(a,"plant") && ids(b,"microbe")==ids(a,"microbe"));
+        const auto x=ids(a,"animal"), y=ids(b,"animal");
+        std::cout<<other<<": animal ids kept "<<common(x,y)<<"/"<<x.size()<<"\n";
+        CHECK(common(x,y)*2>=int(x.size()));
+        // Every id of the first atlas is found in the second: exactly or the nearest of its niche.
+        std::string req=std::string(other).substr(0,std::string(other).size()-1)+",\"plans\":0,\"resolve\":[";
+        int n=0;
+        for (const auto& s:x) {
+            if (n==64) break;
+            req+=(n++ ? ",\"" : "\"")+s+"\"";
+        }
+        req+="]}";
+        CHECK(n>=8 && req.size()<16384);
+        const auto r=atlas(req);
+        CHECK(r["resolved"].arr.size()==std::size_t(n));
+        for (const auto& v:r["resolved"].arr) {
+            CHECK(v["match"].str()=="exact" || v["match"].str()=="nearest");
+            CHECK(id::parse(v["species"].str()).p[0]==id::parse(v["id"].str()).p[0]);
+            if (y.count(v["id"].str())) CHECK(v["match"].str()=="exact" && v["species"].str()==v["id"].str());
+        }
+    }
+    // A planet of the same kind with other numbers (heavier) keeps its plants' and microbes' ids.
+    const auto g1=atlas(R"({"gravityMilliG":2500,"epochs":512})"), g2=atlas(R"({"gravityMilliG":2600,"epochs":512})");
+    std::cout<<"gravity 2.5 -> 2.6 g: animal ids kept "<<common(ids(g1,"animal"),ids(g2,"animal"))<<"/"<<ids(g1,"animal").size()<<"\n";
+    CHECK(common(ids(g1,"animal"),ids(g2,"animal"))*2>=int(ids(g1,"animal").size()));
+    // Legacy ids of the same reply still resolve; old ids from another reply do not pretend to.
+    const auto first=a["species"].arr.front();
+    const auto r=atlas(R"({"planet":"earth","epochs":1024,"plans":0,"resolve":[")"+first["legacyId"].str()+R"(","a999999","nonsense"]})");
+    CHECK(r["resolved"].arr[0]["match"].str()=="legacy" && r["resolved"].arr[0]["species"].str()==first["id"].str());
+    CHECK(r["resolved"].arr[1]["match"].str()=="none" && r["resolved"].arr[1]["species"].type==V::Type::Null);
+    CHECK(r["resolved"].arr[2]["match"].str()=="none");
+    invoke(R"({"planet":"earth","resolve":"a1"})",false);
+    invoke(R"({"planet":"earth","resolve":[1]})",false);
+}
 } // namespace
 
 int main(int argc,char** argv) {
@@ -126,6 +207,7 @@ int main(int argc,char** argv) {
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
         earth();
         others();
+        stableIds();
         if (argc>1) std::ofstream(argv[1])<<dumped;
         std::cout<<"atlas ok\n";
         return 0;

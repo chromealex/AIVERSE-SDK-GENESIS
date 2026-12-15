@@ -8,6 +8,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Changed: stable atlas species ids (id scheme 2)
+- `atlas` species and form ids no longer come from line numbers or positions (`a17`, `p0`, `m1`, `f3`), which changed with every model edit and broke game saves and links. They are built from what the species is (`src/AtlasId.h`): `a.<niche>.<topology>.<home biome>`, `p.<layer>.<habit>.<stem>.<leaf>`, `m.<habitat>`, forms `f.<niche>.<topology>.<size class>`; collisions get `~2`, `~3` by latitude. Replies carry `idScheme: 2`; every species and form keeps its old id as `legacyId`. New key `resolve` (up to 64 saved ids) answers `resolved: [{id, species, match: exact/nearest/legacy/none}]`; C++ `atlasid::resolve`, `kit::find(planet, id)`; `kit::Animal`/`kit::Plant` gain `legacyId`. `atlas` is experimental; reply schema stays 1, `world` schema stays 30. Migration in [docs/atlas.md](docs/atlas.md#стабильные-id-видов-схема-2-srcatlasidh).
+
 ### Added: the atlas in the living world and in games
 - `world` takes `atlas` (0/1, default on for `planet`/`exoplanet` requests) and adds the planet's `atlas` (the `atlas` method's reply, no extinct lines) to the reply; additive, schema stays 30. `src/AtlasPick.h` picks the atlas species of a place (biome nearest its latitude, seas for swimmers). `genesis_scene`, `genesis_wild` and `kit::read` use them instead of `bodyPlans`/`plantPlans`: the same species ids, plans, colours and mesh vectors as the atlas tree. `kit::Animal`/`kit::Plant` gain `id`, `mesh`, `biomes`; `kit::Planet` gains `atlas`, `landBiome`, `seaBiome`, `atlasAnimals`, `atlasPlants`; `kit::read` takes the latitude. `atlas` biomes gain `latMeanTenths`.
 
