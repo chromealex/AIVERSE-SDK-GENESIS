@@ -82,6 +82,11 @@ struct Input {
     // albedo): clouds, ice and the Rayleigh layer still come on top. For model
     // intercomparisons with a prescribed surface (THAI: 0.3 rock, 0.06 sea).
     double surfaceAlbedo=unknown;
+    // Venus-type air, when measured: water vapour of a dry air (ppm, Venus ~30,
+    // Bezard & de Bergh 2007) and a sulfuric-acid cloud deck (1 = Venus's,
+    // ExoplanetCloud.h; only 0 or 1: the deck's temperature floor in the column
+    // is for an optically thick deck). Not derived on other planets yet.
+    double waterVapourPpm=unknown, acidClouds=unknown;
     // Volatiles: Earth oceans of water before losses; atmosphere inventory vs Earth.
     double waterOceans=unknown, volatilesPermille=unknown;
     // Biology. The red edge of oxygenic photosynthesis: 750 nm is Earth's
@@ -394,7 +399,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const bool otherAge=known(in.atAgeGyr) && (!known(in.ageGyr) ? in.atAgeGyr!=4.57 : in.atAgeGyr!=in.ageGyr);
     const bool hadSurface=known(in.pressurePa) || known(in.carbonDioxidePpm) || known(in.hydrogenPpm) || known(in.oxygenPpm) || known(in.temperatureC) ||
                           known(in.bondAlbedo) || known(in.oceanPermille);
-    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.hydrogenPpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=unknown;
+    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.hydrogenPpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
+                  in.waterVapourPpm=in.acidClouds=unknown;
     using namespace detail;
     Planet p;
     p.name=in.name;
@@ -579,12 +585,16 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         const auto k=column::reflect(air,ox,ground,teff,star);
         return r.clear+std::min(cover*w,1.0)*((deck ? k.thick : k.overcast)-k.clear);
     };
+    const double acidDeck=known(in.acidClouds) && in.acidClouds>=0.5 ? 1 : 0;
+    const double vapourPpm=known(in.waterVapourPpm) ? std::max(in.waterVapourPpm,0.0) : 0;
     auto albedoAt=[&](double t,double c,double w,double bg) { return albedoWith(t,c,w,bg,cover,locked); };
     auto asrAt=[&](double t,double c,double w,double bg) { return flux*earthFlux/4*(1-albedoAt(t,c,w,bg)); };
     // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
     auto net=[&](double t,double c,double w,double bg,double* tau=nullptr) {
         const double asr=asrAt(t,c,w,bg);
-        const auto r=column::olr(airAt(t,c,w,bg),skin(asr));
+        column::Air air=airAt(t,c,w,bg);
+        air.acidDeck=acidDeck; air.vapourPpm=vapourPpm;
+        const auto r=column::olr(air,skin(asr));
         if (tau) *tau=r.tau;
         return asr-r.olr*(1-cloudLongwave*w);
     };

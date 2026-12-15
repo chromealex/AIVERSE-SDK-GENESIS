@@ -22,6 +22,9 @@
 //             the same in each (random overlap); the background gas is N2;
 //             CH4 (scaled to its AR6 forcing) as a grey
 //             equivalent extinction in its 7.7 and 3.3 um bands
+//   clouds    optionally Venus's sulfuric-acid deck (ExoplanetCloud.h) as a
+//             grey absorber per band, with a radiative-equilibrium temperature
+//             floor inside it (profile() below); water vapour of a dry air
 //   transfer  two-stream, no scattering, diffusivity 1.66
 //
 // Nothing here is tuned to Earth's climate. The tables come from the lines;
@@ -35,6 +38,7 @@
 //
 // Doubles with dmath exp/log/pow only, so every platform gives the same bits.
 #include "DetMath.h"
+#include "ExoplanetCloud.h"
 #include "ExoplanetOpacity.h"
 #include "ExoplanetPairs.h"
 #include "ExoplanetShortwave.h"
@@ -125,6 +129,8 @@ struct Air {
     double surfaceK=288, backgroundPa=101325, co2Pa=28, ch4Pa=0, g=9.81, wet=1;
     double h2Pa=0;        // hydrogen; backgroundPa is the rest of the air, taken as N2
     bool pairs=true;      // collision-induced absorption of N2/H2/CO2-H2/CO2-CH4 (off: the PyRADS reference)
+    double acidDeck=0;    // sulfuric-acid cloud deck, 1 = Venus's (ExoplanetCloud.h)
+    double vapourPpm=0;   // water vapour of a dry air (wet = 0), well mixed (Venus ~30)
 };
 
 struct Result {
@@ -151,7 +157,11 @@ inline Profile profile(const Air& a,double skinK) {
     const double xc=a.co2Pa/dry, xm=a.ch4Pa/dry, xh=a.h2Pa/dry;
     const double md=28.96*(1-xc-xm-xh)+44.01*xc+16.04*xm+2.016*xh;
     out.md=md;
-    const double cp=1000*(29.1*(1-xc)+37.1*xc)/md, rd=rgas*1000/md;
+    // Heat capacity per mole: N2-like 29.1; CO2 1000 (T/460)^0.35 J/kg/K
+    // (Lebonnois et al. 2010, within 1 % of Venus's VIRA above 200 K), so that
+    // a hot, deep CO2 adiabat is not too steep.
+    auto cpAt=[&](double t) { return 1000*(29.1*(1-xc)+44.01*dmath::pow(std::max(t,100.0)/460,0.35)*xc)/md; };
+    const double rd=rgas*1000/md;
     const double rh0=0.77*a.wet;
     const double ps=dry+(a.wet>0 ? std::min(rh0*es(ts),2.2e7) : 0);
     const double top=std::min(ps*1e-4,10.0);
@@ -162,17 +172,53 @@ inline Profile profile(const Air& a,double skinK) {
         const double p=lev[i], t=T[i], xs=es(t)/p;
         if (a.wet>0 && xs>=0.5) T[i+1]=tsat(lev[i+1]);
         else {
-            const double q=a.wet>0 ? eps*xs/(1-xs) : 0;
+            const double q=a.wet>0 ? eps*xs/(1-xs) : 0, cp=cpAt(t);
             const double lapse=(rd/cp)*(1+latent*q/(rd*t))/(1+latent*latent*q*eps/(cp*rd*t*t));
             T[i+1]=t*dmath::exp(lapse*step);
         }
     }
-    for (auto& t : T) t=std::max(t,skinK);
+    // Above the convective air the temperature is at least the skin. Inside an
+    // acid deck, which carries most of the longwave opacity there and absorbs
+    // the sunlight, it is at least the grey radiative equilibrium with the
+    // sunlight absorbed inside the air (Robinson & Catling 2012, eq. 18, one
+    // shortwave channel): T^4 = skin^4 [1 + D/k + (k/D - D/k) exp(-k tau)],
+    // tau the deck's Rosseland-mean longwave optical depth above the level,
+    // D = 3/2. k puts half of the absorbed sunlight above 63 km (0.135 bar),
+    // as on Venus (Haus et al. 2016).
+    std::array<double,bands> dB{};
+    auto deckTau=[&](double lnp) {
+        double share[cloud::modes], inv=0;
+        for (int m=0;m<cloud::modes;++m) share[m]=cloud::shareAbove(m,lnp);
+        for (int b=0;b<bands;++b) {
+            double t=0;
+            for (int m=0;m<cloud::modes;++m) t+=cloud::tau[m][b]*share[m];
+            inv+=dB[b]/std::max(a.acidDeck*t,1e-9);
+        }
+        return 1/inv;
+    };
+    double k=1;
+    if (a.acidDeck>0) {
+        const double te=skinK*dmath::pow(2.0,0.25);
+        double all=0;
+        for (int b=0;b<bands;++b) { dB[b]=planckBand(te*1.01,b)-planckBand(te*0.99,b); all+=dB[b]; }
+        for (auto& w : dB) w/=all;
+        k=0.69314718055994531/std::max(deckTau(dmath::log(cloud::halfSunPa)),1e-6);
+    }
+    constexpr double D=1.5;
+    for (int i=0;i<=layers;++i) {
+        double floor=skinK;
+        if (a.acidDeck>0) {
+            const double tau=deckTau(dmath::log(lev[i]));
+            floor=skinK*dmath::pow(1+D/k+(k/D-D/k)*dmath::exp(-k*tau),0.25);
+        }
+        T[i]=std::max(T[i],floor);
+    }
     for (int i=0;i<layers;++i) {
         auto& L=out.layer[i];
         const double p1=lev[i], p2=lev[i+1];
         L.pm=std::sqrt(p1*p2); L.tm=0.5*(T[i]+T[i+1]);
         L.dm=(p1-p2)/a.g;
+        if (a.wet<=0 && a.vapourPpm>0) L.ev=a.vapourPpm*1e-6*L.pm;
         if (a.wet>0) {
             const double e=es(L.tm);
             const double rh=e/L.pm<0.5 ? rh0*std::min(1.0,std::sqrt(std::sqrt(L.pm/ps))) : 1.0;
@@ -229,6 +275,7 @@ inline Result olr(const Air& a,double skinK) {
         const double fm=L.um>0 ? L.um*dmath::pow(L.pm/1e5,nCh4) : 0;
         for (int b=0;b<bands;++b) {
             double grey=co2pairs>0 ? inT(opacity::co2cia,dry,b)*co2pairs : 0;
+            if (a.acidDeck>0) grey+=a.acidDeck*cloud::layerTau(dmath::log(pr.lev[i]),dmath::log(pr.lev[i+1]),b);
             if (L.uv>0) grey+=L.uv*fc*(inT(opacity::self,dry,b)*L.ev+inT(opacity::foreign,dry,b)*(L.pm-L.ev));
             if (fm>0 && kCh4[b]>0) {
                 double t=0;
