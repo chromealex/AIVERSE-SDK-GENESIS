@@ -54,6 +54,7 @@ inline Input venus() {
     p.massEarth=0.815; p.radiusEarth=0.9499; p.rotationHours=2802; p.tiltDeg=177.4;
     p.pressurePa=9200000; p.carbonDioxidePpm=965000; p.oxygenPpm=0; p.temperatureC=464;
     p.bondAlbedo=0.76; p.oceanPermille=0; p.magneticPermille=0;
+    p.waterVapourPpm=30; p.acidClouds=1;    // Bezard & de Bergh 2007; Haus et al. 2016
     return p;
 }
 // TRAPPIST-1: Agol et al. 2021 (PSJ 2, 1); age 7.6 +- 2.2 Gyr, Burgasser & Mamajek 2017.
