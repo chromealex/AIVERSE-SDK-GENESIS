@@ -15,12 +15,16 @@
 //             of pressure and temperature;
 //             H2O self broadening as an effective pressure p + 4 e; MT_CKD 3.2
 //             water self and foreign continuum; HITRAN CO2-CO2 collision-induced
-//             absorption (Karman et al. 2019); CO2 self broadening p + 0.3 p_CO2;
-//             N2-N2, N2-H2, H2-H2, CO2-H2 and CO2-CH4 collision-induced
+//             absorption (Karman et al. 2019); CO2 lines broadened by N2 (Lorentz
+//             cut at 25 cm-1, as PyRADS) and by CO2 itself (HITRAN gamma_self,
+//             sub-Lorentzian far wings to 500 cm-1, Perrin & Hartmann 1989)
+//             mixed in proportion to the CO2 share;
+//             N2-N2, N2-H2, H2-H2, CO2-H2, CO2-CH4 and N2-CH4 collision-induced
 //             absorption from HITRAN (ExoplanetPairs.h) in sub-bands at most
 //             50 cm-1 wide with their own Planck source, the lines' g-points
 //             the same in each (random overlap); the background gas is N2;
-//             CH4 (scaled to its AR6 forcing) as a grey
+//             CH4 condensing where the air is cold (cold trap at the surface's
+//             relative humidity); CH4 lines (scaled to its AR6 forcing) as a grey
 //             equivalent extinction in its 7.7 and 3.3 um bands
 //   clouds    optionally Venus's sulfuric-acid deck (ExoplanetCloud.h) as a
 //             grey absorber per band, with a radiative-equilibrium temperature
@@ -96,6 +100,17 @@ inline double pairK(int pair,const PairCell& c,int s) {
 inline double es(double T) {        // saturation vapour pressure over liquid, Pa
     return 611*dmath::exp(latent/rv*(1/273.16-1/std::min(T,647.0)));
 }
+// Methane: over its liquid above the triple point (90.69 K, 11.696 kPa) and over
+// its ice below, Clausius-Clapeyron with 8.19 and 9.13 kJ/mol (CRC Handbook).
+inline double esMethane(double T) {
+    const double x=1/90.69-1/std::max(T,20.0);
+    return 11696*dmath::exp((T>=90.69 ? 8190 : 9130)/8.314462618*x);
+}
+// Frost point of CO2 at partial pressure p: Clausius-Clapeyron from the triple
+// point (216.58 K, 518 kPa) with 26.1 kJ/mol (sublimation; 194.7 K at 1 atm).
+inline double frostCo2(double p) {
+    return 1/(1/216.58-dmath::log(std::max(p,1e-6)/5.18e5)*8.314462618/26100);
+}
 inline double tsat(double p) {      // its inverse
     return 1/(1/273.16-dmath::log(std::max(std::min(p,2.2e7),1e-3)/611)*rv/latent);
 }
@@ -129,6 +144,7 @@ struct Air {
     double surfaceK=288, backgroundPa=101325, co2Pa=28, ch4Pa=0, g=9.81, wet=1;
     double h2Pa=0;        // hydrogen; backgroundPa is the rest of the air, taken as N2
     bool pairs=true;      // collision-induced absorption of N2/H2/CO2-H2/CO2-CH4 (off: the PyRADS reference)
+    bool co2Self=true;    // CO2 lines broadened by CO2 with far wings in proportion to its share (off: the PyRADS reference)
     double acidDeck=0;    // sulfuric-acid cloud deck, 1 = Venus's (ExoplanetCloud.h)
     double vapourPpm=0;   // water vapour of a dry air (wet = 0), well mixed (Venus ~30)
 };
@@ -176,6 +192,11 @@ inline Profile profile(const Air& a,double skinK) {
             const double lapse=(rd/cp)*(1+latent*q/(rd*t))/(1+latent*latent*q*eps/(cp*rd*t*t));
             T[i+1]=t*dmath::exp(lapse*step);
         }
+        // In an air that is mostly CO2 (half or more, like the steam rule above),
+        // CO2 condenses where the adiabat would cool below its frost point and the
+        // air follows the saturation curve (Kasting 1991; Kopparapu et al. 2013).
+        // A trace of CO2 would just snow out without warming the air.
+        if (xc>=0.5) T[i+1]=std::max(T[i+1],frostCo2(lev[i+1]*xc));
     }
     // Above the convective air the temperature is at least the skin. Inside an
     // acid deck, which carries most of the longwave opacity there and absorbs
@@ -213,6 +234,8 @@ inline Profile profile(const Air& a,double skinK) {
         }
         T[i]=std::max(T[i],floor);
     }
+    const double rhMethane=xm>0 ? std::min(1.0,xm*ps/esMethane(ts)) : 0;
+    double xmTrap=xm;
     for (int i=0;i<layers;++i) {
         auto& L=out.layer[i];
         const double p1=lev[i], p2=lev[i+1];
@@ -224,9 +247,13 @@ inline Profile profile(const Air& a,double skinK) {
             const double rh=e/L.pm<0.5 ? rh0*std::min(1.0,std::sqrt(std::sqrt(L.pm/ps))) : 1.0;
             L.ev=std::min(rh*e,L.pm);
         }
+        // Methane condenses where the air is cold (Titan): its share keeps the
+        // surface's relative humidity up to the cold trap and stays there above
+        // (Huygens: 5.7 % at the ground, 1.5 % above the tropopause; Niemann et al. 2010).
+        const double xmL=std::min(xm,xmTrap=std::min(xmTrap,rhMethane*esMethane(L.tm)/L.pm));
         const double xv=L.ev/L.pm, mv=xv*18.015/(xv*18.015+(1-xv)*md);
-        L.uv=L.dm*mv; L.uc=L.dm*(1-mv)*xc*44.01/md; L.um=L.dm*(1-mv)*xm*16.04/md;
-        L.xc=(1-xv)*xc; L.xm=(1-xv)*xm; L.xh=(1-xv)*xh; L.xn=(1-xv)*(1-xc-xm-xh);
+        L.uv=L.dm*mv; L.uc=L.dm*(1-mv)*xc*44.01/md; L.um=L.dm*(1-mv)*xmL*16.04/md;
+        L.xc=(1-xv)*xc; L.xm=(1-xv)*xmL; L.xh=(1-xv)*xh; L.xn=(1-xv)*(1-xc-xmL-xh);
     }
     return out;
 }
@@ -246,7 +273,7 @@ inline Result olr(const Air& a,double skinK) {
         const Layer& L=pr.layer[i];
         const double n=L.pm/(kB*L.tm)*1e-6, dz=L.dm*rgas*1000/pr.md*L.tm/L.pm*100;
         const double nn=n*L.xn, nh=n*L.xh, nc=n*L.xc, nm=n*L.xm;
-        const double w[pairs::count]={nn*nn*dz,nn*nh*dz,nh*nh*dz,nc*nh*dz,nc*nm*dz};
+        const double w[pairs::count]={nn*nn*dz,nn*nh*dz,nh*nh*dz,nc*nh*dz,nc*nm*dz,nn*nm*dz};
         const PairCell c=pairCell(L.tm);
         for (int b=0;b<bands;++b)
             for (int s=pairs::first[b];s<pairs::first[b+1];++s) {
@@ -270,6 +297,9 @@ inline Result olr(const Air& a,double skinK) {
         const double pco2=L.pm*L.xc;
         const Cell wet=cell(L.pm+selfBroadening*L.ev,L.tm), dry=cell(L.pm,L.tm), carbon=cell(L.pm+co2SelfBroadening*pco2,L.tm);
         const double fc=296/L.tm/1.013e5;
+        // CO2's own share of the air without vapour broadens its lines (the
+        // broadening is linear in the partners' shares).
+        const double shareC=L.xc+L.xm+L.xh+L.xn>0 ? L.xc/(L.xc+L.xm+L.xh+L.xn) : 0;
         // CO2 pairs per cm2 of column: n^2 dz with n in cm^-3 and dz in cm.
         const double nco2=pco2/(kB*L.tm)*1e-6, dz=L.dm*rgas*1000/pr.md*L.tm/L.pm*100, co2pairs=nco2*nco2*dz;
         const double fm=L.um>0 ? L.um*dmath::pow(L.pm/1e5,nCh4) : 0;
@@ -288,7 +318,8 @@ inline Result olr(const Air& a,double skinK) {
             for (int g=0;g<gpts;++g) {
                 double tau=0;
                 if (L.uv>0) tau+=look(opacity::h2o,wet,b,g)*L.uv;
-                if (L.uc>0) tau+=look(opacity::co2,carbon,b,g)*L.uc;
+                if (L.uc>0) tau+=(a.co2Self ? (1-shareC)*look(opacity::co2,dry,b,g)+shareC*look(opacity::co2self,dry,b,g)
+                                            : look(opacity::co2,carbon,b,g))*L.uc;
                 lines[g]=tau+grey;
             }
             if (!split[b]) {
