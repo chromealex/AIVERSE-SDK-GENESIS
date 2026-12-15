@@ -6,8 +6,9 @@ Target: The Planetary Science Journal (AASTeX 6.31), submission ~June 2027
 
 - `main.tex` — manuscript (English). Red `[TODO: ...]` marks open items; a blue
   R marks numbers that a pending change (measured XUV, outgassing) will move.
-- `refs.bib` — bibliography; entries marked `VERIFY` need their DOI and
-  details checked, every entry still needs its title.
+- `refs.bib` — bibliography; `% net` entries were checked online (title,
+  journal, DOI), `% src` DOIs are the ones the model cites; cross-check the
+  `src` titles against an ADS/Crossref export before submission.
 - `figures.md` — what each figure shows and which command makes its data.
 - `figures/`, `data/` — written by `tools/reproduce/reproduce.sh`; the
   manuscript compiles without them (placeholder boxes).
