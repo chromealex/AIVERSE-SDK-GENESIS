@@ -94,6 +94,7 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 list(APPEND files AtlasPick.h)
+list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)

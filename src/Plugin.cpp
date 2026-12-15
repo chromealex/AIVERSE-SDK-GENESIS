@@ -659,8 +659,9 @@ std::string historyReply(const std::string& args) {
 // tree of species with their plans, vectors and reasons.
 Value atlasValue(const std::string& args) {
     Value obj;
-    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
-        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    // 16 KiB: room for `resolve` (64 ids); the planet keys are held to 1 KiB like every method (read()).
+    if (args.size()>16384 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 16384 bytes");
     atlas::Settings s;
     auto rest=Value::object();
     for (const auto& [key,v] : obj.obj) {
@@ -669,6 +670,12 @@ Value atlasValue(const std::string& args) {
         else if (key=="plans") {
             if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
             s.plans=v.s=="1";
+        } else if (key=="resolve") {
+            if (!v.isArray() || v.arr.size()>64) throw std::invalid_argument("Expected resolve: up to 64 species ids");
+            for (const auto& x : v.arr) {
+                if (x.type!=Value::Type::String || x.s.empty() || x.s.size()>200) throw std::invalid_argument("Expected resolve: species id strings");
+                s.resolve.push_back(x.s);
+            }
         } else rest.set(key,v);
     }
     HistoryArgs x;
