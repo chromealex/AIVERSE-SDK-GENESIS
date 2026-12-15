@@ -9,9 +9,17 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
 ### Fixed
+- Real creature bodies in `genesis_wild` have LODs again: since blendshape faces (PR 84) the skinned LOD builder skipped every primitive with morph targets, so far animals drew all 15–18 thousand triangles. Coarse levels now drop the face shapes, simplify on position-welded indices (the baked GLBs split vertices at UV seams) and fall back to vertex clustering for small closed pieces: Earth deer 18 232 / 7 180 / 1 428 / 423 triangles.
 - `world` with a catalogue planet no longer hides a mistyped key as "outside the world simulation's conditions": it fails with `Unknown or invalid parameter: <key>`.
 - Exoplanet keys next to a catalogue id (`{"planet":"trappist-1e","atmosphere":"retained"}`, `"atAgeGyr"`, star and orbit values) reach the exoplanet model in every method; before they were dropped or rejected.
 - Bodies whose foot digit starts on a tiny last leg segment (red-star flyers) bake again: the gait skips the zero-length joint instead of failing with "Leg segment shorter than 1 um".
+
+### Added: phones and weak machines
+- Real bodies load on a background thread in `genesis_wild` (GLB parse, skinned LODs, LOD copies, animation bake); the frame only uploads one finished breed. `GENESIS_WILD_ASYNC_LOAD=0` keeps the old in-frame read.
+- LOD copies of a body share the full model's textures and baked animation and keep only the vertices they draw; the GPU memory of every body is measured (`GpuOwnedMemoryCounter`) and replaces the residency estimate.
+- `quality::Look::maxTriangles` per tier (mobile 350k … ultra 6M) and `quality::Governor::frame(ms, triangles)`, `Governor::thermal(state)`: the look steps down when a frame's triangles exceed the cap or the device runs hot (engine `platform::thermalState()`).
+- `src/FrameReport.h` and `GENESIS_WILD_REPORT=<file.json>`: CPU and frame-interval percentiles, hitches, triangles, draw calls, memory, thermal state and body loading of a run; `tools/bench/wild_tiers.sh` runs every tier and prints a table.
+- CI: Linux arm64 (the CPU of phones) in the platform matrix; its world outputs must match the other platforms bit for bit.
 
 ### Added: paper A reproduces through the engine
 - `tools/reproduce/reproduce.sh` fetches AIVERSE at the pinned revision, builds GENESIS, runs CTest in both numeric modes, writes the data of every paper-A figure with `genesis_paper0`/`genesis_paper1` (`tools/reproduce/PaperData.cpp`, byte-identical in both modes) and draws them (`tools/reproduce/figures.py`) into `paper/A/data` and `paper/A/figures`; `tools/reproduce/Dockerfile` does the same in a container ([docs/reproduce.md](docs/reproduce.md)).
