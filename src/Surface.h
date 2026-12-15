@@ -4,10 +4,12 @@
 //
 // The planet decides; a game draws and plays it. This header turns the planet into:
 //
-//   ground    the bare land under any plants: brown soil where life has made it, iron-oxide dust on
-//             a dry, thin-aired planet that once had water (Mars), grey impact regolith on an airless
-//             dry one, dark basalt under a hot runaway greenhouse (Venus), snow and ice on a frozen
-//             water planet, and a notional ground under a deep gas envelope (K2-18 b has no surface)
+//   ground    the bare land under any plants, computed from its minerals (src/Mineral.h): brown
+//             soil where water and plants weathered it, ferric dust on a dry, thin-aired planet
+//             that once had water (Mars), dark space-weathered regolith on an airless one, basalt
+//             where no water ever worked it (Venus, under a hematite rind), snow and ice on a frozen
+//             water planet, organics on a cold methane one, glowing lava on a molten one, and a
+//             notional ground under a deep gas envelope (K2-18 b has no surface)
 //   sea       liquid water, ice (below about -2 C, except the open water of a tidally locked
 //             planet's day side) or none (no water, or too hot to stay liquid)
 //   life      what grows and moves: nothing, microbial mats, plants only, plants and animals
@@ -19,6 +21,7 @@
 // Integer arithmetic only, so both numeric modes agree. Presentation and game rules only: nothing
 // here feeds the evolution or the climate.
 #include "BodyPlan.h"
+#include "Mineral.h"
 #include <algorithm>
 #include <array>
 #include <string>
@@ -27,13 +30,13 @@ namespace aiverse::genesis::surface {
 using I=bodyplan::I;
 using bodyplan::Environment;
 
-enum class Ground { soil, rust, regolith, basalt, ice, notional };
+enum class Ground { soil, rust, regolith, basalt, ice, notional, lava, organics };
 enum class Sea { water, ice, none };
 // The exoplanet stages (Exoplanet.h Stage): subsurface life is invisible from the ground.
 enum class Life { none, microbial, plants, animals };
 
 inline const char* name(Ground g) {
-    static const char* n[]={"soil","rust","regolith","basalt","ice","notional"};
+    static const char* n[]={"soil","rust","regolith","basalt","ice","notional","lava","organics"};
     return n[int(g)];
 }
 inline const char* name(Sea s) { static const char* n[]={"water","ice","none"}; return n[int(s)]; }
@@ -48,14 +51,19 @@ struct Planet {
     std::string stage="animals";    // none, subsurface, microbial, plants, animals
     bool liquidWater=true;
     I cloudDeckPa=0;                // pressure of the planet's cloud layer (exoplanet `cloudDeckPa`), 0: none
+    // What the minerals depend on beyond env (exoplanet summary `ageGyr`, `waterOceans`,
+    // `methanePpm`, `magmaOcean`); the defaults are Earth's.
+    I ageMyr=4570, waterMilliOceans=1000, methanePpm=2;
+    bool magma=false;
 };
 
 struct Look {
     Ground ground=Ground::soil;
     Sea sea=Sea::water;
     Life life=Life::animals;
-    // Display colours (sRGB, permille) of the bare land, its rock and its sand, and of the sea.
+    // Display colours (gamma 2.2, permille) of the bare land, its rock and its sand, and of the sea.
     std::array<I,3> soil{520,450,360}, rock{450,420,400}, sand{760,700,520}, water{160,340,500};
+    mineral::Ground minerals;       // what the land is made of, its reflectance and albedo
     bool overcast=false;            // a cloud deck hides the star
     bool breathable=true;
     std::string suit;               // why a person needs a suit ("" when breathable)
@@ -74,30 +82,19 @@ inline Look look(const Planet& p) {
     Look l;
     l.life=life(p.stage);
     const I t=e.temperature_C, pa=e.pressure_Pa;
-    const bool dry=e.rain_mm<50 && e.ocean_permille<300;
     const bool frozenWater=t< -20 && (e.ocean_permille>=300 || p.surface=="water-world");
-    if (p.surface=="envelope") l.ground=Ground::notional;
-    else if (t>=150) l.ground=Ground::basalt;
-    else if (l.life>=Life::plants) l.ground=Ground::soil;
-    else if (frozenWater) l.ground=Ground::ice;
-    else if (pa<20000 && dry) l.ground=e.ocean_permille>0 ? Ground::rust : Ground::regolith;
-    else l.ground=Ground::soil;
-    switch (l.ground) {
-        case Ground::soil:
-            // Without plants and burrowers there is no humus: bare mineral soil, greyer.
-            if (l.life<Life::plants) { l.soil={500,460,410}; l.rock={430,410,395}; l.sand={720,670,560}; }
-            break;
-        case Ground::rust:   // Mars: ferric oxide dust over dark basalt (Bell et al. 2000)
-            l.soil={650,440,310}; l.rock={430,320,250}; l.sand={740,550,380}; break;
-        case Ground::regolith:   // an airless rocky planet: grey, impact-gardened
-            l.soil={500,490,470}; l.rock={380,375,370}; l.sand={600,590,570}; break;
-        case Ground::basalt:   // Venus: dark basaltic plains (Venera 13/14)
-            l.soil={380,350,320}; l.rock={290,275,260}; l.sand={480,440,390}; break;
-        case Ground::ice:
-            l.soil={860,890,930}; l.rock={520,530,550}; l.sand={780,820,870}; break;
-        case Ground::notional:   // no solid ground under the envelope: a neutral stand-in
-            l.soil={420,420,430}; l.rock={360,360,370}; l.sand={520,520,530}; break;
-    }
+    mineral::Input in;
+    in.temperatureC=t; in.pressurePa=pa; in.oxygenPermille=e.oxygen_permille; in.carbonPpm=e.carbon_ppm;
+    in.methanePpm=p.methanePpm; in.oceanPermille=e.ocean_permille; in.rainMm=e.rain_mm;
+    in.ageMyr=p.ageMyr; in.waterMilliOceans=p.waterMilliOceans;
+    in.liquidWater=p.liquidWater || (l.life>=Life::plants && e.rain_mm>0);
+    in.frozenWater=frozenWater && l.life<Life::plants;
+    in.envelope=p.surface=="envelope";
+    in.plants=l.life>=Life::plants;
+    in.magma=p.magma;
+    l.minerals=mineral::ground(in);
+    l.ground=Ground(int(l.minerals.kind));
+    l.soil=mineral::display(l.minerals.soilR); l.rock=mineral::display(l.minerals.rockR); l.sand=mineral::display(l.minerals.sandR);
     // Sea: liquid water, ice, or none at all.
     if (e.ocean_permille<=0 || t>=100) l.sea=Sea::none;
     else if (p.surface=="envelope") l.sea=Sea::water;
@@ -123,6 +120,22 @@ inline Look look(const Planet& p) {
     return l;
 }
 
+// The mineral inputs from an exoplanet summary (ExoplanetReply.h `expand`); missing keys keep Earth's.
+// Numbers are read as decimal text and rounded once, the same on every platform and numeric mode.
+template<class Value>
+inline void read(const Value& v,Planet& p) {
+    const auto milli=[&](const char* key,I def) {
+        const auto* f=v.find(key);
+        if (!f) return def;
+        const double x=f->num(double(def)/1000);
+        return I(x*1000+(x<0 ? -.5 : .5));
+    };
+    p.ageMyr=std::max<I>(milli("ageGyr",p.ageMyr),0);
+    p.waterMilliOceans=std::max<I>(milli("waterOceans",p.waterMilliOceans),0);
+    p.methanePpm=std::max<I>(milli("methanePpm",p.methanePpm*1000)/1000,0);
+    if (const auto* m=v.find("magmaOcean")) p.magma=m->boolean(false);
+}
+
 inline std::string json(const Look& l) {
     auto rgb=[](const std::array<I,3>& c) {
         return "["+std::to_string(c[0])+","+std::to_string(c[1])+","+std::to_string(c[2])+"]";
@@ -130,6 +143,9 @@ inline std::string json(const Look& l) {
     return std::string("{\"ground\":\"")+name(l.ground)+"\",\"sea\":\""+name(l.sea)+"\",\"life\":\""+name(l.life)+
         "\",\"soil\":"+rgb(l.soil)+",\"rock\":"+rgb(l.rock)+",\"sand\":"+rgb(l.sand)+",\"seaColor\":"+rgb(l.water)+
         ",\"overcast\":"+(l.overcast ? "true" : "false")+",\"breathable\":"+(l.breathable ? "true" : "false")+
-        ",\"suit\":\""+l.suit+"\",\"fire\":"+(l.fire ? "true" : "false")+"}";
+        ",\"suit\":\""+l.suit+"\",\"fire\":"+(l.fire ? "true" : "false")+
+        ",\"albedoPermille\":"+std::to_string(l.minerals.albedoPermille)+",\"reflectance\":"+rgb(l.minerals.soilR)+
+        ",\"minerals\":"+mineral::json(l.minerals.soil)+(l.minerals.glowK>0 ? ",\"glowK\":"+std::to_string(l.minerals.glowK) : "")+
+        ",\"why\":\""+l.minerals.why+"\"}";
 }
 } // namespace aiverse::genesis::surface

@@ -56,18 +56,38 @@ and a spell can be looked up without running the ones before it.
   showers (a spell spans many planet days). Dryness is what fires burn on; dryness averaged over
   40 planet days is the drought index; rain on full soil runs off into the lowlands as a flood
   that drains over about two planet days.
+- **Dust** (a dry planet under thin air with loose fines: no rain, 100 Pa to 0.5 bar; Mars): no
+  water clouds; local and regional dust storms (optical depth 1.5-4) in a fifth of the spells of the
+  dusty season (Ls 180-360) and a twentieth outside it; a planet-encircling storm in about one year
+  in three (Zurek & Martin 1993, Kass et al. 2016), rising over a tenth of its 0.15-year length to
+  optical depth 5-9 (2018: 8-11, Guzewich et al. 2019) and settling after. Under optical depth tau
+  the ground gets about e^-0.3 tau of the clear sky's light, the day's swing shrinks as
+  1/(1 + tau/2) (Viking, Ryan & Henry 1979), the view is 3.9 H / tau with H = 2 km. Clear Mars keeps
+  tau 0.5. `Weather::globalDustAt`, `nextGlobalDust`, `Now::dustTauMilli`.
+- **Frost**: the night's low (mean minus half the day's swing, `Now::diurnalMilliC`) against the
+  frost points: water at 0 C on a wet planet, at -75 C on a dry one with ice (its trace vapour;
+  Viking Lander 2 saw frost only once winter kept it all day), CO2 at T = 3148/(23.102 - ln p_mbar)
+  K of its partial pressure (James et al. 1992: 148 K on Mars). A frost the day's high cannot burn
+  off stays all day; otherwise it is a morning frost (Mars's mid-latitude diurnal CO2 frost,
+  Piqueux et al. 2016); a dry air's nightly water frost is too thin to see; clouds keep nights warm.
+  `Now::frostPermille`, `frostCarbonDioxide`.
 - **Catastrophes**: the planet's own kinds from `History.h` (drought, eruption, glaciation as a
   cold snap), weighted as the history weights them, one per `catastropheYears` game years at a
   seeded time (never in the first period), shifting temperature, rain and light with History's
   `effect`. An eruption has a vent 1.5 to 4 km from the map origin.
 
 `Weather::forecast`-style start: `Realm::forecast(weather::Sky::storm)` shifts the weather clock so
-the game opens in the next storm (captures, a scripted opening).
+the game opens in the next storm (captures, a scripted opening); `Realm::forecastGlobalDust()`
+opens near the peak of the next planet-encircling dust storm, `Realm::forecastFrost(permille)` in the
+next spell with that much frost.
 
 Measured (tests/Realm.cpp, 4 game years per preset): Earth at 45 N (broadleaf forest) is wet 37 %
 of the time, storms 3 % (three quarters in the warm half), floods up to 0.35 m, droughts 17 % of
 the time; a super-Earth woodland snows 4 months a year; a locked planet's ice side is never in
-drought (frozen ground is not dry).
+drought (frozen ground is not dry). Mars at 45 N (tests/Surface.cpp, 9 game years): dust in 19
+of 135 spells, 15 of them in the dusty season, one planet-encircling storm (light down to 16 %,
+view to 2 km), CO2 morning frost in 46 spells (winter), no visible water frost; Earth never has
+dust or CO2 frost.
 
 ## Fire (`Wildfire.h`)
 
@@ -156,13 +176,17 @@ after you hunted here".
 
 The window steps a realm on its world (`GENESIS_WILD_REALM=0` turns it off). The weather follows
 the biome at `GENESIS_SCENE_LATITUDE` (45 N); cloud, wind and haze go into PRISMA's physical sky,
-sunlight, ambient and fog follow the cloud, the visibility and eruption ash; rain and snow fall
+sunlight, ambient and fog follow the cloud, the visibility and eruption ash; a dust storm turns
+the sky, fog and sun to the colour of the planet's own dust (its fine soil, `src/Mineral.h`) and
+drives grains along the ground; frost whitens the bare ground (water or CO2 ice); rain and snow fall
 around the camera, strikes flash; flames and smoke rise from burning cells, scorch darkens burnt
 ground, the forest thins with the ecology; the sea rises by the flood. Villages are drawn from their
 structures (the people start as settlers: cone, dome or windbreak huts by the people's shelter, hearth fire, fields, granary,
 pen, totem, palisade) and their villagers as the humanoid figure near the camera and capsules
 farther away. Keys: G set fire 6 m ahead, H plant 30 m around, J give a gift, T print the weather,
-the villages and the chronicle. `GENESIS_WILD_WEATHER=storm` starts in the next storm,
+the villages and the chronicle. `GENESIS_WILD_WEATHER=storm` starts in the next storm (`dust` in
+the next dust spell, `global-dust` at the peak of the next planet-encircling dust storm, `frost` in a
+frosty spell),
 `GENESIS_WILD_SCRIPT=fire` sets the land ahead alight and watches, `GENESIS_WILD_YEAR=0.55` starts in summer, `GENESIS_WILD_SCRIPT=village`
 walks to the first village (`examples/scene/RealmDraw.h`).
 

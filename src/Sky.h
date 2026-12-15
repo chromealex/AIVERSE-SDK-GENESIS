@@ -130,6 +130,8 @@ inline Air air(const Environment& e,I deckPa=0) {
     const I dry=clampP((600-std::min<I>(e.rain_mm,600))*1000/600);
     const I land=clampP(1000-e.ocean_permille);
     a.dustPermille=clampP(mul(mul(dry,land),std::clamp<I>(divp(1000,isqrt(gravity*1000)),300,2500)));
+    // No air to lift it below ~100 Pa: an airless planet's sky stays black (Mineral.h, Weather.h use the same line).
+    if (e.pressure_Pa<100) a.dustPermille=0;
     // Water haze needs air to carry it: thin as sqrt(density) below Earth, not below 30 %. Fine dust
     // does not: Mars keeps an optical depth of ~0.5 aloft in 6 mbar (Lemmon et al. 2015).
     const I carry=std::clamp<I>(isqrt(std::min<I>(a.densityPermille,1000)*1000),300,1000);
