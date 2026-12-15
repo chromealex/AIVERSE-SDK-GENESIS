@@ -1,0 +1,8 @@
+step,lo_gyr,hi_gyr,source
+life,0.17,0.87,"Rosing 1999; Ohtomo et al. 2014; Dodd et al. 2017: life by 3.7 Ga"
+oxygenic,1.067,1.617,"Crowe et al. 2013; Planavsky et al. 2014: oxygenic photosynthesis by 3.0-2.95 Ga"
+oxygen,2.137,2.347,"Poulton et al. 2021: Great Oxidation 2.43-2.22 Ga"
+complexCells,2.667,2.967,"Javaux & Lepot 2018: eukaryotes by 1.9-1.6 Ga"
+animalAir,3.567,3.867,"Lyons et al. 2014: Neoproterozoic oxygenation ~1.0-0.7 Ga"
+animals,3.767,3.997,"Lyons et al. 2014: animals 0.8-0.57 Ga"
+intelligence,4.5668,4.5668,"Homo sapiens ~0.2 Ma"
