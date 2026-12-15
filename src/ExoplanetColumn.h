@@ -232,9 +232,9 @@ inline StarBands starBands(double teffK) {
     for (auto& v : out.w) v/=t;
     return out;
 }
-struct Shortwave { double clear=0, overcast=0; };
-// Planetary albedo of this air over a ground of albedo `ground`, clear and
-// under a full liquid cloud deck, for this star: the table interpolated in
+struct Shortwave { double clear=0, overcast=0, thick=0; };
+// Planetary albedo of this air over a ground of albedo `ground`, clear, under
+// a full liquid cloud deck and under a thick one (a locked planet's day side), for this star: the table interpolated in
 // surface temperature, wetness, CO2 share, dry column and oxygen (0..1, Earth's
 // O2 and ozone), each band as R0 + T a / (1 - Rs a). Columns past the table
 // (3 Earth columns) and CO2's stronger scattering add a Rayleigh layer on top;
@@ -254,29 +254,29 @@ inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const
     at(co2,nc,dmath::log(share+1e-4)/ln10,ic,fc);
     at(shortwave::column,nl,dmath::log(std::max(col,1e-9))/ln10,il,fl);
     at(shortwave::oxygen,no,ox,io,fo);
-    double v[bands][6]={};
+    double v[bands][9]={};
     for (int k=0;k<32;++k) {
         const int dt=k&1, dw=(k>>1)&1, dc=(k>>2)&1, dl=(k>>3)&1, dox=(k>>4)&1;
         const double wgt=(dt?ft:1-ft)*(dw?fw:1-fw)*(dc?fc:1-fc)*(dl?fl:1-fl)*(dox?fo:1-fo);
         if (wgt==0) continue;
         const auto& t=table[it+dt][iw+dw][ic+dc][il+dl][io+dox];
-        for (int b=0;b<bands;++b) for (int j=0;j<6;++j) v[b][j]+=wgt*t[b][j]*1e-4;
+        for (int b=0;b<bands;++b) for (int j=0;j<9;++j) v[b][j]+=wgt*t[b][j]*1e-4;
     }
     // Thinner than the table (RRTMG needs a troposphere): optically thin, so
     // reflection and absorption scale with the column towards the bare ground.
     const double thin=std::clamp(col/0.3,0.0,1.0);
     for (int b=0;b<bands;++b) {
-        v[b][0]*=thin; v[b][3]*=thin; v[b][2]*=thin; v[b][5]*=thin;
-        v[b][1]=1-thin*(1-v[b][1]); v[b][4]=1-thin*(1-v[b][4]);
+        for (int j=0;j<9;j+=3) { v[b][j]*=thin; v[b][j+2]*=thin; v[b][j+1]=1-thin*(1-v[b][j+1]); }
     }
     Shortwave out;
     for (int b=0;b<bands;++b) {
         out.clear+=star.w[b]*(v[b][0]+ground*v[b][1]/(1-ground*v[b][2]));
         out.overcast+=star.w[b]*(v[b][3]+ground*v[b][4]/(1-ground*v[b][5]));
+        out.thick+=star.w[b]*(v[b][6]+ground*v[b][7]/(1-ground*v[b][8]));
     }
     const double top=3;    // the table's last column
     const double extra=std::max(0.0,rayleigh(col,share,teffK)-rayleigh(std::min(col,top),0,teffK));
-    if (extra>0) { out.clear=stack(extra,out.clear); out.overcast=stack(extra,out.overcast); }
+    if (extra>0) { out.clear=stack(extra,out.clear); out.overcast=stack(extra,out.overcast); out.thick=stack(extra,out.thick); }
     return out;
 }
 }

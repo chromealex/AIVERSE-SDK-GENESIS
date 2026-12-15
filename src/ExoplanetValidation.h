@@ -62,6 +62,29 @@ inline Input thai(bool co2World,bool ocean) {
     p.retained=true;
     return p;
 }
+
+// Yang et al. (2023) aqua planets: N2 1e4 kg/m2, 355 ppm CO2, ocean, locked.
+inline Input aqua(double teff,double wm2,double radius,double gravity,double days) {
+    Input p=catalog::trappist1e();
+    p.name="aqua"; p.teffK=teff;
+    p.semiMajorAU=std::sqrt(p.luminositySun/(wm2/1361.0));
+    p.eccentricity=0; p.locked=1; p.periodDays=days;
+    p.radiusEarth=radius; p.massEarth=gravity*radius*radius;
+    p.pressurePa=1e4*9.81*gravity; p.carbonDioxidePpm=355; p.oxygenPpm=0;
+    p.surfaceAlbedo=0.06; p.oceanPermille=1000; p.waterOceans=1; p.retained=true;
+    return p;
+}
+inline Input trappistSam() { return aqua(2566,900,0.91,0.93,6.1); }
+inline Input k2_72Sam() { return aqua(3400,1510,1.29,1.29,24.2); }
+// The flux sweep of Yang et al. (2023): 3300 K star, Earth size, no CO2.
+inline Input sweepSam(double wm2,double days) { Input p=aqua(3300,wm2,1,1,days); p.carbonDioxidePpm=1e-3; return p; }
+// Yang et al. (2014a): Earth-like locked planet of a 3400 K star at `flux` S_earth.
+inline Input yang14(double flux) {
+    Input e=catalog::trappist1e();
+    e.teffK=3400; e.luminositySun=0.0204; e.massSun=0.416; e.radiusSun=0.416; e.locked=1; e.retained=true;
+    e.semiMajorAU=std::sqrt(e.luminositySun/flux);
+    return e;
+}
 }
 
 inline std::vector<Row> rows() {
@@ -149,11 +172,28 @@ inline std::vector<Row> rows() {
          "THAI I GCMs 0.18-0.22: 1 bar of CO2 absorbs the star's near infrared"});
     {
         Row r{"THAI","Hab1 planetary albedo",value(derive(thai(false,true)),"bondAlbedo"),0.25,0.19,0.31,"",
-              "THAI II GCMs 0.22-0.28; Earth's cloud cover, where the GCMs build a thick cloud deck under the star of a locked planet (Yang et al. 2013)"};
+              "THAI II GCMs 0.22-0.28, parameterised clouds; the day-side deck here follows the cloud-permitting SAM, which gives this planet 0.18 (Yang et al. 2023)"};
         r.known=true;
         add(r);
     }
     add({"THAI","Hab2 planetary albedo",value(derive(thai(true,true)),"bondAlbedo"),0.18,0.12,0.24,"","THAI II GCMs 0.15-0.21"});
+
+    // ---- Locked water planets: day-side clouds ------------------------------------------
+    // The deck's cover is fitted on the two cloud-permitting SAM planets (calibration
+    // rows); the flux sweep and the inner edge are checks.
+    add({"locked","TRAPPIST-1e aqua planet albedo (calibration)",value(derive(trappistSam()),"bondAlbedo"),0.18,0.15,0.21,"",
+         "SAM 4 km, Yang et al. 2023 (CAM3 0.29, ExoCAM 0.22): fitted"});
+    add({"locked","K2-72e aqua planet albedo (calibration)",value(derive(k2_72Sam()),"bondAlbedo"),0.37,0.34,0.40,"",
+         "SAM 4 km, Yang et al. 2023 (CAM3 0.47, ExoCAM 0.39): fitted"});
+    add({"locked","albedo rise 1000 -> 1400 W/m2, 3300 K star",value(derive(sweepSam(1400,22.12)),"bondAlbedo")-value(derive(sweepSam(1000,28.47)),"bondAlbedo"),
+         0.08,0.04,0.12,"","SAM flux sweep, Yang et al. 2023: ~0.08 per 400 W/m2 (a small-domain run, Lefevre et al. 2021: ~0.03)"});
+    {
+        Row r{"locked","inner edge, 3400 K star",value(derive(yang14(1)),"lockedRunawayFluxEarth"),1.626,1.46,1.79,"S_earth",
+              "Yang et al. 2014a (CAM3) 1.626; the deck moves the edge from the 1D 0.94 but the absorbed-flux threshold stays the 1D one"};
+        r.known=true;
+        add(r);
+    }
+
     // ---- Cosmic shoreline: the calibration sample (tools/validation/Shoreline.cpp) ----
     // JWST rocky planets, airless and thin-aired Solar System bodies; the shoreline
     // was fitted on all but the lava worlds, whose air is likely outgassed (known).
