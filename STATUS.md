@@ -152,6 +152,12 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
 
+Статья A воспроизводится одной командой `tools/reproduce/reproduce.sh` (ROADMAP 2e,
+[docs/reproduce.md](docs/reproduce.md)): AIVERSE на пине, сборка, CTest в обоих режимах, данные
+рисунков из `genesis_paper0/1` (сверяются побайтно) и рисунки в `paper/A/figures`; то же в
+контейнере `tools/reproduce/Dockerfile`. Цитирование — `CITATION.cff` (вместе с AIVERSE),
+метаданные Zenodo — `.zenodo.json` (DOI появится с первым релизом).
+
 CI (`.github/workflows/platforms.yml`) собирает и гоняет тот же CTest на Linux (GCC), macOS
 (AppleClang, arm64) и Windows (MSVC), затем сверяет SHA-256 выходов мировых моделей всех трёх ОС
 (`tests/platform_checksums.py`): один сид должен давать один мир на любой платформе. FP-контракция

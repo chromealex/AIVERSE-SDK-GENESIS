@@ -50,7 +50,7 @@ line-by-line radiative transfer (outgoing longwave within 4~W\,m$^{-2}$ rms over
 Earth from astronomy alone (292~K, Bond albedo 0.289), Mars (214~K), Venus (744~K), Titan (95.6~K),
 the THAI TRAPPIST-1e intercomparison, published habitable-zone edges, cloud-permitting
 simulations of tidally locked planets and JWST thermal-emission constraints on 13 rocky planets
-(16 of 18 bodies recovered in leave-one-out). We list where it fails: thick CO$_2$ atmospheres
+(15 of 18 bodies recovered in leave-one-out). We list where it fails: thick CO$_2$ atmospheres
 of locked planets, the outer habitable-zone edge, the locked inner edge and lava worlds.
 Propagating the catalogue's one-sigma errors shows that measurement uncertainty alone decides the
 verdict for TRAPPIST-1~e, Kepler-186~f, Kepler-452~b and Teegarden's Star~b, while Proxima~b,
@@ -116,9 +116,12 @@ Figure~\ref{fig:pipeline} shows the chain. A request needs a stellar temperature
 radius), an orbit (semi-major axis or period) and a mass, minimum mass or radius; anything else
 is derived and flagged as such.
 
-\paperfig{fig1-pipeline}{fig:pipeline}{The \texttt{exoplanet} pipeline from catalogue values to
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/fig1-pipeline.pdf}
+\caption{The \texttt{exoplanet} pipeline from catalogue values to
 biosphere stage. Boxes are model steps (\S\ref{sec:model}); grey labels give the references each
-step is checked against (\S\ref{sec:results}).}
+step is checked against (\S\ref{sec:results}). Made by \texttt{paper/A/fig1\_pipeline.py}.}\label{fig:pipeline}
+\end{figure}
 
 \subsection{Star and orbit}
 Luminosity follows $L=R^2(T/5772\,\mathrm{K})^4$ when absent; mass follows the main-sequence
@@ -356,8 +359,10 @@ $s$, $n$ (and optionally $q$) to minimise the bodies outside their band, then th
 then to maximise the smallest margin. With $q=2$ and lava worlds left out, $s=2.0$, $n=2.5$ places
 all 18 bodies inside, with 0.41~dex of room at the tightest; the plateau spans $s=1.26$--2.51,
 $n=1.75$--3.5 (Figure~\ref{fig:shoreline}). Refitting without each body predicts it correctly for
-16 of 18, all thirteen JWST planets included; the misses are the edges of the sample (without Mars
-nothing bounds the line from below, without Venus nothing from above). The lava worlds 55~Cnc~e and
+15 of 18\regen. Mars and Venus are the edges of the sample (without Mars nothing bounds the line from
+below, without Venus nothing from above); LTT~1445~A~b, the JWST planet closest to keeping air, is the
+third. \todo{the shoreline PR alone gave 16 of 18 with LTT~1445~A~b right; the collision pairs and
+uncertainty changes moved it to 15. Re-read from fig7-shoreline.csv after the XUV change.} The lava worlds 55~Cnc~e and
 TOI-561~b, which do show atmospheres \citep{hu24,teske25}, are not recovered by any escape law that
 strips the others, consistent with outgassed rather than retained air. The fit leaves
 TRAPPIST-1~e, f and g with 0.007, 0.004 and 0.05~bar.\regen
