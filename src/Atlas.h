@@ -43,6 +43,7 @@ struct Settings {
     int extinct=24;            // extinct niche holders kept on the tree (most epochs held first), 0..256
     bool plans=true;           // full plan + vector of every species
     std::vector<std::string> resolve;   // saved species ids to find in this atlas (AtlasId.h), up to 64
+    bool minds=false;          // a node for thinking species (ExoplanetMinds.h); real planets only, adds 2-7 s
 };
 
 // What the atlas starts from, prepared by the plugin (Plugin.cpp atlasReply).
@@ -695,6 +696,24 @@ inline Value build(const Input& in,const Settings& s) {
         }
         h.set("events",std::move(ev));
         out.set("history",std::move(h));
+    }
+    // Minds: one node on the tree with their odds, habitat and technology ceiling,
+    // or why there are none (the exoplanet reply's `minds` block, ExoplanetMinds.h).
+    if (const auto* m=in.exoplanet.isObject() ? in.exoplanet.find("minds") : nullptr; m && m->isObject()) {
+        bool animals=false;
+        for (const auto& n : tree.arr) if (const auto* id=n.find("id"); id && id->type==Value::Type::String && id->s=="animals") animals=true;
+        const std::string parent=animals ? "animals" : stage=="none" ? "planet" : root;
+        const auto& mm=*m;
+        const std::string habitat=mm["habitat"].type==Value::Type::String ? mm["habitat"].s : "none";
+        const std::string ceiling=mm["ceiling"].type==Value::Type::String ? mm["ceiling"].s : "none";
+        auto extra=Value::object();
+        extra.set("minds",mm).set("state",Value::string(ceiling=="none" ? "absent" : "possible"));
+        auto because=Value::array();
+        if (mm["habitatWhy"].type==Value::Type::String) because.push(mm["habitatWhy"]);
+        if (mm["stoppedBy"].type==Value::Type::String) because.push(mm["stoppedBy"]);
+        extra.set("because",std::move(because));
+        node("minds",parent,"minds",ceiling=="none" ? "minds: none" : "minds ("+habitat+", up to "+ceiling+")",std::move(extra));
+        out.set("minds",mm);
     }
     out.set("biomes",std::move(biomesOut)).set("tree",std::move(tree)).set("species",std::move(speciesOut))
        .set("forms",std::move(formsOut)).set("sources",std::move(src));
