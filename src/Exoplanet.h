@@ -77,6 +77,10 @@ struct Input {
     int locked=-1;                      // -1 derive, 0 spinning, 1 tidally locked
     // Surface, when measured (Solar System planets).
     double pressurePa=unknown, carbonDioxidePpm=unknown, oxygenPpm=unknown;
+    // Hydrogen in the air (ppm of the surface pressure), when measured or
+    // posed: H2 pairs with N2, CO2 and itself absorb the far infrared
+    // (ExoplanetPairs.h; early Mars, Titan, hydrogen greenhouses).
+    double hydrogenPpm=unknown;
     double temperatureC=unknown, bondAlbedo=unknown, oceanPermille=unknown, magneticPermille=unknown;
     // Reflectance of the bare ground under the air (not the planet's Bond
     // albedo): clouds, ice and the Rayleigh layer still come on top. For model
@@ -352,6 +356,8 @@ inline constexpr const char* manabe67="Manabe & Wetherald 1967, J. Atmos. Sci. 2
 inline constexpr const char* pierrehumbert10="Pierrehumbert 2010, Principles of Planetary Climate (CUP), ch. 4-5: band and continuum absorption";
 inline constexpr const char* forster21="Forster et al. 2021, IPCC AR6 WG1 ch. 7: CO2 and CH4 forcing used for calibration";
 inline constexpr const char* karman19="Karman et al. 2019, Icarus 328, 160: HITRAN collision-induced absorption update (CO2-CO2)";
+inline constexpr const char* richard12="Richard et al. 2012, JQSRT 113, 1276: HITRAN collision-induced absorption (N2-N2, N2-H2, H2-H2 pairs)";
+inline constexpr const char* turbet20="Turbet, Boulet & Karman 2020, Icarus 346, 113762: CO2-H2 and CO2-CH4 collision-induced absorption, early Mars";
 inline constexpr const char* gordon17="Gordon et al. 2017, JQSRT 203, 3: the HITRAN 2016 line list (H2O, CO2 correlated-k tables)";
 inline constexpr const char* mlawer12="Mlawer et al. 2012, Phil. Trans. R. Soc. A 370, 2520: MT_CKD water vapour continuum";
 inline constexpr const char* koll18="Koll & Cronin 2018, PNAS 115, 10293: PyRADS line by line, clear-sky emission ~2.2 W/m2/K";
@@ -399,9 +405,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // air, sea, temperature and albedo are derived like an exoplanet's.
     Input in=measured;
     const bool otherAge=known(in.atAgeGyr) && (!known(in.ageGyr) ? in.atAgeGyr!=4.57 : in.atAgeGyr!=in.ageGyr);
-    const bool hadSurface=known(in.pressurePa) || known(in.carbonDioxidePpm) || known(in.oxygenPpm) || known(in.temperatureC) ||
+    const bool hadSurface=known(in.pressurePa) || known(in.carbonDioxidePpm) || known(in.hydrogenPpm) || known(in.oxygenPpm) || known(in.temperatureC) ||
                           known(in.bondAlbedo) || known(in.oceanPermille);
-    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
+    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.hydrogenPpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
                   in.waterVapourPpm=in.acidClouds=unknown;
     using namespace detail;
     Planet p;
@@ -565,11 +571,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // Oxygen shapes the ozone of the shortwave: measured, or this model's own
     // from the previous pass (derive() below).
     const double oxygenShare=known(in.oxygenPpm) ? in.oxygenPpm/1e6 : oxygenGuess;
+    // Hydrogen takes its share of the air out of the background (N2).
+    const double h2Share=known(in.hydrogenPpm) ? clampd(in.hydrogenPpm*1e-6,0,0.999) : 0;
+    auto airAt=[&](double t,double c,double w,double bg) {
+        column::Air air;
+        air.surfaceK=t; air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
+        bg=std::max(bg,0.0);
+        air.h2Pa=std::min(h2Share*(bg+c+ch4),bg);
+        air.backgroundPa=bg-air.h2Pa;
+        return air;
+    };
     // `deck`: the thick day-side clouds of a locked planet instead of Earth's.
     auto albedoWith=[&](double t,double c,double w,double bg,double cover,bool deck) {
         if (fixedAlbedo) return in.bondAlbedo;
-        column::Air air;
-        air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
+        column::Air air=airAt(t,c,w,bg);
         const double ground=rest+iceGain*w*ice(locked ? t+15 : t), ox=ozone(oxygenShare);
         const auto r=column::reflect(air,ox,ground,teff,star);
         // No cloud feedback: what the cloud adds is taken at Earth's 288 K, so
@@ -585,8 +600,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
     auto net=[&](double t,double c,double w,double bg,double* tau=nullptr) {
         const double asr=asrAt(t,c,w,bg);
-        column::Air air;
-        air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
+        column::Air air=airAt(t,c,w,bg);
         air.acidDeck=acidDeck; air.vapourPpm=vapourPpm;
         const auto r=column::olr(air,skin(asr));
         if (tau) *tau=r.tau;
@@ -721,6 +735,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     q.add("pressurePa",pressure,known(in.pressurePa) ? Source::observed : in.retained ? Source::assumed : Source::derived,"Pa");
     q.add("carbonDioxidePpm",pressure>0 ? co2/pressure*1e6 : 0,known(in.carbonDioxidePpm) ? Source::observed : Source::derived,"ppm");
     q.add("methanePpm",pressure>0 ? ch4/pressure*1e6 : 0,Source::derived,"ppm");
+    if (h2Share>0) q.add("hydrogenPpm",h2Share*1e6,Source::observed,"ppm");
     const double A=albedoAt(T,co2,wet,bg);
     q.add("bondAlbedo",A,fixedAlbedo ? Source::observed : Source::derived,"");
     const double teq=q.add("equilibriumK",std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma)),Source::derived,"K");

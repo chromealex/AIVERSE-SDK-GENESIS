@@ -50,7 +50,7 @@ inline Input solar(const char* name,double a,double mass,double radius,double ho
 }
 // Everything measured about the surface removed: the model derives the air.
 inline Input derived(Input p) {
-    p.pressurePa=p.carbonDioxidePpm=p.oxygenPpm=p.temperatureC=p.bondAlbedo=p.oceanPermille=unknown;
+    p.pressurePa=p.carbonDioxidePpm=p.hydrogenPpm=p.oxygenPpm=p.temperatureC=p.bondAlbedo=p.oceanPermille=unknown;
     return p;
 }
 }
