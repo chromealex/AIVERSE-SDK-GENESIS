@@ -19,7 +19,10 @@
 //              erratum values), runaway edge x M^0.044 (Kopparapu et al. 2014)
 //   air kept   cumulative XUV against escape velocity^4: the cosmic shoreline
 //              (Zahnle & Catling 2017); XUV saturated at 1e-3 L_bol, then
-//              t^-1.23 (Ribas et al. 2005), saturation longer for small stars
+//              t^-1.23 (Ribas et al. 2005), saturation longer for small stars;
+//              measured X-ray (King et al. 2018 EUV) sets today's output;
+//              a global magma ocean hides its volatiles in the melt (Nguyen
+//              et al. 2026)
 //   water      energy-limited loss ~ XUV R^3 / M^2, Mars calibrated (~85 % lost)
 //   CO2        carbonate-silicate weathering balances outgassing (Walker et al.
 //              1981; Abbot et al. 2012 temperature and runoff terms)
@@ -90,9 +93,21 @@ struct Input {
     // The cosmic shoreline r = scale (v_esc / v_earth)^exponent / XUV dose
     // (Earth's r = scale). Not request keys: fitted by
     // tools/validation/Shoreline.cpp on 13 JWST/Spitzer bare rocks, Mercury,
-    // the Moon, Mars, Earth and Venus (docs/validation.md); was 4.2 and 4.
-    double shorelineScale=2.0, shorelineExponent=2.5;
-    double saturationExponent=2;        // XUV saturation lasts 0.1 Gyr M^-exponent
+    // the Moon, Mars, Earth, Venus and the lava worlds 55 Cnc e and TOI-561 b:
+    // 19 of 20 right held out (docs/validation.md); was 4.2 and 4, then 2.0,
+    // 2.5 and 2 before magma oceans.
+    double shorelineScale=2.82, shorelineExponent=3.25;
+    double saturationExponent=2.5;      // XUV saturation lasts 0.1 Gyr M^-exponent
+    // The star's measured X-ray luminosity today (erg/s, ~0.1-2.4 keV, log10),
+    // when an X-ray telescope has seen it; xrayLimit: only an upper limit. The
+    // EUV, which no telescope sees for other stars, is scaled from it (King et
+    // al. 2018), and the activity history is anchored on it (ExoplanetXuv.h).
+    double logXrayErgS=unknown;
+    bool xrayLimit=false;
+    bool xrayHistory=false;             // also anchor the lifetime dose on it (scores worse)
+    // Air dissolved in a global magma ocean per unit in the air: escape reaches
+    // only the air, the melt gives back what is lost (Nguyen et al. 2026).
+    double meltShield=400;
     double keptShare=unknown;           // calibration only: impose the kept share of the air
 };
 
@@ -213,13 +228,60 @@ inline double seff(const Edge& e,double teff) {
 // XUV: saturated at 1e-3 of the bolometric light until t_sat, then t^-1.23
 // (Ribas et al. 2005). Saturation lasts ~0.1 Gyr for the Sun and longer for
 // small stars (Jackson et al. 2012; West et al. 2008 activity lifetimes of
-// late M dwarfs of several Gyr): t_sat = 0.1 Gyr M^-2, at most 7 Gyr.
+// late M dwarfs of several Gyr): t_sat = 0.1 Gyr M^-q, at most 7 Gyr, q = 2.5
+// fitted with the shoreline (docs/validation.md).
 inline double saturation(double massSun,double exponent=2) { return clampd(0.1*pow(massSun,-exponent),0.03,7); }
-inline double xuvTotal(double age,double tsat) {      // Gyr of saturated output
+// After saturation the output falls as t^-beta (1.23 for the Sun).
+inline double xuvTotal(double age,double tsat,double beta=1.23) {      // Gyr of saturated output
     if (age<=tsat) return age;
-    return tsat+tsat/0.23*(1-pow(age/tsat,-0.23));
+    if (std::fabs(beta-1)<1e-6) return tsat*(1+log(age/tsat));
+    return tsat+tsat/(beta-1)*(1-pow(age/tsat,1-beta));
 }
-inline double xuvNow(double age,double tsat) { return age<=tsat ? 1 : pow(age/tsat,-1.23); }
+inline double xuvNow(double age,double tsat,double beta=1.23) { return age<=tsat ? 1 : pow(age/tsat,-beta); }
+
+// Measured X-ray luminosity -> X-ray + EUV over the bolometric light. The EUV
+// (0.0136-0.1 keV) from the X-ray (0.1-2.4 keV) surface flux, King et al.
+// (2018) table 4: F_EUV / F_X = 460 F_X^-0.425 (erg/s/cm2); it gives the
+// Sun 3.7e-6 and TRAPPIST-1 7.4e-4 (Wheatley et al. 2017: 6-9e-4).
+inline double xuvPerBol(double logLx,double lumSun,double radSun) {
+    const double lx=pow(10.0,logLx), r=radSun*6.957e10, fx=lx/(4*pi*r*r);
+    return lx*(1+460*pow(fx,-0.425))/(lumSun*3.828e33);
+}
+// The Sun over its cycle: 10^26.8..10^27.9 erg/s in the ROSAT band (Judge,
+// Solomon & Ayres 2003); the middle in log.
+inline constexpr double sunLogXray=27.35;
+// The star's XUV track in the model's units (1 = saturated, then t^-beta).
+// Measured X-ray gives today's output: the Sun's present output sits at
+// xuvNow(4.57, 0.1), so a star at n times the Sun's XUV / L_bol is at
+// n xuvNow(4.57, 0.1) (`today`). An upper limit counts only when it is below
+// the estimate. The lifetime dose stays on the mass scaling: it is set by the
+// saturated youth, which today's quiet does not date (fully convective M
+// dwarfs stay active for Gyr, then spin down fast, Pass et al. 2022), and one
+// X-ray epoch varies up to ~8 times (LTT 1445 A). With Input::xrayHistory the
+// track is anchored on today instead: still saturated (n >= 1) the level is
+// n; past saturation the decline is the power law from saturation down to
+// n; saturated by the scaling but measured below it, t_sat = age n^(1/1.23).
+// That scores worse in leave-one-out (docs/validation.md).
+struct Track { double tsat=0.1, level=1, beta=1.23, today=-1, perBol=0; bool measured=false, limit=false; };
+inline Track activity(const Input& in,double teff,double lum,double mstar,double now) {
+    Track t;
+    t.tsat=saturation(mstar,in.saturationExponent);
+    if (!known(in.logXrayErgS)) return t;
+    const double rad=known(in.radiusSun) ? in.radiusSun : std::sqrt(lum)*(solarK/teff)*(solarK/teff);
+    t.perBol=xuvPerBol(in.logXrayErgS,lum,rad);
+    const double n=t.perBol/xuvPerBol(sunLogXray,1,1)*xuvNow(earthAgeGyr,saturation(1));
+    t.limit=in.xrayLimit;
+    if (in.xrayLimit && n>=xuvNow(now,t.tsat)) return t;
+    t.measured=!in.xrayLimit;
+    t.today=n;
+    if (!in.xrayHistory) return t;
+    if (n>=1) { t.level=n; t.tsat=std::max(now,t.tsat); }
+    else if (now>t.tsat) t.beta=clampd(log(1/n)/log(now/t.tsat),0.3,5);
+    else t.tsat=now*pow(n,1/1.23);
+    return t;
+}
+// Dry peridotite solidus at 1 bar, 1120 C (Hirschmann 2000).
+inline constexpr double solidusK=1393;
 
 // Boiling point of water at pressure p (same relation, 373 K at 1 atm).
 inline double boiling(double p) { return 1/(1/373.15-log(std::max(p,612.0)/earthPa)/5420); }
@@ -309,6 +371,21 @@ inline constexpr const char* kopparapu14="Kopparapu et al. 2014, ApJL 787, L29: 
 inline constexpr const char* zeng16="Zeng, Sasselov & Jacobsen 2016, ApJ 819, 127: mass-radius of rock and water";
 inline constexpr const char* zahnle17="Zahnle & Catling 2017, ApJ 843, 122: the cosmic shoreline";
 inline constexpr const char* ribas05="Ribas et al. 2005, ApJ 622, 680: XUV history of Sun-like stars";
+inline constexpr const char* king18="King et al. 2018, MNRAS 478, 1193: EUV from X-ray surface flux, F_EUV / F_X = 460 F_X^-0.425";
+inline constexpr const char* judge03="Judge, Solomon & Ayres 2003, ApJ 593, 534: the Sun's X-ray luminosity over its cycle, 10^26.8-27.9 erg/s";
+inline constexpr const char* pass22="Pass et al. 2022, ApJ 936, 109: fully convective M dwarfs spin fast for Gyr, then spin down quickly";
+inline constexpr const char* nguyen26="Nguyen et al. 2026, ApJL (doi:10.3847/2041-8213/ae9743): magma oceans hide volatiles from escape, the cosmic sandbar";
+inline constexpr const char* hirschmann00="Hirschmann 2000, G-cubed 1, 1042: peridotite solidus, 1120 C at 1 bar";
+inline constexpr const char* wheatley17="Wheatley et al. 2017, MNRAS 465, L74: TRAPPIST-1 X-ray, L_X / L_bol 2-4e-4";
+inline constexpr const char* ribas17="Ribas et al. 2017, A&A 603, A58: Proxima Centauri X-ray to infrared";
+inline constexpr const char* foster22="Foster et al. 2022, A&A 661, A23: X-ray of planet hosts (LHS 1140, 55 Cnc)";
+inline constexpr const char* fuhrmeister24="Fuhrmeister et al. 2024, A&A 691, A208: Teegarden's Star X-ray";
+inline constexpr const char* rukdee26="Rukdee et al. 2026, A&A 707, A219: K2-18 X-ray";
+inline constexpr const char* diamondlowe21="Diamond-Lowe et al. 2021, AJ 162, 10: LHS 3844 X-ray upper limit";
+inline constexpr const char* diamondlowe24="Diamond-Lowe et al. 2024, A&A: LTT 1445 A and GJ 486 X-ray";
+inline constexpr const char* moralescalderon24="Morales-Calderon et al. 2024, A&A 688, A45: GJ 1132 X-ray";
+inline constexpr const char* poppenhaeger24="Poppenhaeger et al. 2024, A&A 689, A188: GJ 367 X-ray";
+inline constexpr const char* sanzforcada11="Sanz-Forcada et al. 2011, A&A 532, A6: 55 Cnc X-ray";
 inline constexpr const char* jackson12="Jackson, Davis & Wheatley 2012, MNRAS 422, 2024: X-ray saturation time vs stellar mass";
 inline constexpr const char* watson81="Watson, Donahue & Walker 1981, Icarus 48, 150: energy-limited hydrodynamic escape";
 inline constexpr const char* walker81="Walker, Hays & Kasting 1981, JGR 86, 9776: carbonate-silicate thermostat";
@@ -387,6 +464,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (!known(lum) && known(mstar)) lum=mstar>0.43 ? pow(mstar,4.0) : 0.23*pow(mstar,2.3);
     lum=pick("starLuminositySun",in.luminositySun,lum,known(lum),1,"L_sun");
     mstar=pick("starMassSun",in.massSun,mstar,known(mstar),1,"M_sun");
+    const double lumNow=lum;
     const double now=pick("ageGyr",in.ageGyr,0,false,earthAgeGyr,"Gyr");
     if (!known(in.ageGyr)) notes.push_back("Star age unknown: assumed 4.57 Gyr, the Sun's.");
     // Main-sequence life ~10 Gyr M^-2.5; on it a star brightens as hydrogen turns
@@ -460,18 +538,40 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (teff<2600 || teff>7200) notes.push_back("Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end.");
 
     // ---- XUV history and the cosmic shoreline -----------------------------------
-    const double tsat=saturation(mstar,in.saturationExponent);
+    // Measured X-ray: the star's own activity track (its saturation time, or
+    // its saturated level if it is still saturated), else the mass scaling.
+    const Track track=activity(in,teff,lumNow,mstar,now);
+    if (track.measured) q.add("xuvTodayPerBolPpm",1e6*track.perBol,Source::observed,"ppm");
+    if (track.limit) notes.push_back("The star's X-ray luminosity is only an upper limit: today's XUV is the lower of the mass scaling and the limit.");
+    const double tsat=track.tsat;
     const double earthXuv=xuvTotal(earthAgeGyr,saturation(1));
-    const double xuv=q.add("xuvTotalEarth",lum/(a*a)*xuvTotal(age,tsat)/earthXuv,Source::derived,"x_earth");
-    const double xuvNowRel=q.add("xuvNowEarth",lum/(a*a)*xuvNow(age,tsat)/xuvNow(earthAgeGyr,saturation(1)),Source::derived,"x_earth");
-    // Shoreline: r = 2.0 (v_esc / v_earth)^2.5 / XUV dose, fitted on the bodies
+    const Source xuvSource=track.measured ? Source::observed : Source::derived;
+    q.add("saturationGyr",tsat,Source::derived,"Gyr");
+    q.add("xuvDeclineIndex",track.beta,in.xrayHistory ? xuvSource : Source::derived,"");
+    const double xuv=q.add("xuvTotalEarth",lum/(a*a)*track.level*xuvTotal(age,tsat,track.beta)/earthXuv,Source::derived,"x_earth");
+    // Today's output is measured only at the star's present age.
+    const double nowLevel=track.today>=0 && age==now ? track.today : track.level*xuvNow(age,tsat,track.beta);
+    const double xuvNowRel=q.add("xuvNowEarth",lum/(a*a)*nowLevel/xuvNow(earthAgeGyr,saturation(1)),
+                                 track.measured && age==now ? Source::observed : Source::derived,"x_earth");
+    // Shoreline: r = 2.82 (v_esc / v_earth)^3.25 / XUV dose, fitted on the bodies
     // whose air is known (ExoplanetShoreline.h): the JWST bare rocks below it,
-    // Mars just on it (~6 mbar), Earth and Venus inside. Zahnle & Catling's
+    // Mars just on it (~6 mbar), Earth, Venus and the lava worlds inside. Zahnle & Catling's
     // v^4 was fitted on the Solar System alone. Kept share r^4 / (1 + r^4), Earth 1.
     const double vp=pow(vesc/11.186,in.shorelineExponent);
     const double shore=q.add("shorelinePermille",1000*in.shorelineScale*vp/xuv,Source::derived,"permille");
     auto keep=[](double r) { const double r4=r*r*r*r; return r4/(1+r4); };
-    const double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shore/1000)/keep(in.shorelineScale);
+    // A global magma ocean (the whole surface above the peridotite solidus even
+    // when the heat is spread round the planet) keeps most of its volatiles
+    // dissolved: escape only reaches the thin share in the air, so the same
+    // XUV dose strips (1 + meltShield) times less of the inventory: the cosmic
+    // "sandbar" of Nguyen et al. (2026), where 55 Cnc e and TOI-561 b have air.
+    const double meltK=q.add("meltEquilibriumK",std::sqrt(std::sqrt(flux*earthFlux/(4*sigma))),Source::derived,"K");
+    const bool magma=meltK>=solidusK;
+    q.add("magmaOcean",magma,Source::derived,"");
+    const double shield=magma ? 1+in.meltShield : 1;
+    const double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shield*shore/1000)/keep(in.shorelineScale);
+    if (magma && !in.retained) notes.push_back("Hot enough for a global magma ocean ("+fmt("%.0f",meltK)+" K with the heat spread round the planet): "
+        "the melt holds most of the volatiles and gives back what escapes, so air survives a dose that strips a solid rock.");
 
     // ---- spin ----------------------------------------------------------------
     // Gladman et al. (1996): t = w a^6 I Q / (3 G M*^2 k2 R^5), I = 0.33 m R^2,
@@ -855,10 +955,22 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                                      fmt("%.0f",waterFraction/10)+" % of the mass is water, a deep global ocean." :
                                      "Mass "+fmt("%.2f",mass)+" M_earth and radius "+fmt("%.2f",radius)+" R_earth fit Earth-like rock: surface gravity "+
                                      fmt("%.2f",g)+" g.",{ref::zeng16}});
-    why.push_back({"air",in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
-        "The star's lifetime X-ray and ultraviolet dose is "+fmt("%.3g",xuv)+" times Earth's; against escape velocity "+fmt("%.1f",11.186*std::sqrt(mass/radius))+
-        " km/s that keeps "+fmt("%.0f",100*kept)+" % of an Earth-like air (shoreline index "+fmt("%.2f",shore/1000)+", Earth "+fmt("%.1f",in.shorelineScale)+"). Surface pressure "+
-        fmt("%.0f",pressure)+" Pa.",{ref::zahnle17,ref::ribas05,ref::jackson12}});
+    {
+        std::vector<const char*> s{ref::zahnle17,ref::ribas05,ref::jackson12};
+        std::string t=in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
+            "The star's lifetime X-ray and ultraviolet dose is "+fmt("%.3g",xuv)+" times Earth's; against escape velocity "+fmt("%.1f",11.186*std::sqrt(mass/radius))+
+            " km/s that keeps "+fmt("%.0f",100*kept)+" % of an Earth-like air (shoreline index "+fmt("%.2f",shore/1000)+", Earth "+fmt("%.1f",in.shorelineScale)+"). Surface pressure "+
+            fmt("%.0f",pressure)+" Pa.";
+        if (track.measured) {
+            t+=" Today's output is measured: X-ray plus the EUV it implies is "+fmt("%.2g",track.perBol)+" of the starlight ("+fmt("%.2g",track.perBol/xuvPerBol(sunLogXray,1,1))+" times the Sun's share).";
+            s.push_back(ref::king18);
+        } else if (track.limit) t+=" Only an X-ray upper limit is known for the star.";
+        if (magma && !in.retained) {
+            t+=" A global magma ocean ("+fmt("%.0f",meltK)+" K above the 1393 K solidus) keeps most volatiles dissolved and gives back what escapes.";
+            s.push_back(ref::nguyen26); s.push_back(ref::hirschmann00);
+        }
+        why.push_back({"air",t,s});
+    }
     why.push_back({"water","Water left: "+fmt("%.3g",water)+" Earth oceans (escape index "+fmt("%.2f",lossIndex)+", Earth 1); "+
         fmt("%.0f",100*ocean)+" % of the surface is open water.",{ref::watson81}});
     {

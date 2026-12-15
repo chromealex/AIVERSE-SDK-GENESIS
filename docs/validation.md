@@ -18,7 +18,9 @@ below. This is the evidence base of paper A of the science plan (ROADMAP 2e).
 | Shortwave | RRTMG-SW 4.0 (AER; Iacono et al. 2008) run on the column's own profiles: 14 bands, Rayleigh, H2O, CO2, O2 and O3 absorption, a liquid cloud deck (60 g/m², 10 µm), tabulated in `src/ExoplanetShortwave.h` and weighted by the star's spectrum | no |
 | Clouds | Earth's measured radiation budget: a cover that reflects 45.8 W/m² more than the clear sky under the Sun, −27.9 W/m² of the 268.1 W/m² clear-sky emission (CERES EBAF Ed4.0, Loeb et al. 2018), in proportion to wetness | no: radiative fluxes, not the surface temperature |
 | Ground albedo | Earth's measured clear-sky albedo 0.157 (same source) under the shortwave tables: 0.147 | no |
-| Cosmic shoreline | fitted on 18 bodies (13 JWST rocky planets, Mercury, Moon, Mars, Earth, Venus), checked by leave-one-out, below | yes, to surface pressures, not temperatures |
+| Cosmic shoreline | fitted on 20 bodies (13 JWST bare rocks, the JWST lava worlds 55 Cnc e and TOI-561 b, Mercury, Moon, Mars, Earth, Venus), checked by leave-one-out, below | yes, to surface pressures, not temperatures |
+| Host-star X-ray | measured luminosities of 12 hosts and the Sun (below); EUV scaled from them (King et al. 2018) | no |
+| Magma-ocean shelter | 400 parts dissolved per part in the air (Nguyen et al. 2026), solidus 1393 K (Hirschmann 2000) | no: taken from the literature, its sensitivity below |
 | Habitable-zone edges | Kopparapu et al. (2013, 2014), runaway edge ×1.1 (Leconte et al. 2013) | taken as given; **not validated here** |
 | Weathering thermostat | normalised so that Earth's 288 K needs 420 ppm | yes, by construction (one rate constant) |
 
@@ -49,26 +51,26 @@ the 8-band grid made the emission flat in temperature. Both are gone.
 | THAI | Ben2 planetary albedo | 0.2305 | 0.2 | 0.15..0.25 |  | pass | THAI I GCMs 0.18-0.22: 1 bar of CO2 absorbs the star's near infrared |
 | THAI | Hab1 planetary albedo | 0.1688 | 0.25 | 0.19..0.31 |  | known miss | THAI II GCMs 0.22-0.28; Earth's cloud cover, where the GCMs build a thick cloud deck under the star of a locked planet (Yang et al. 2013) |
 | THAI | Hab2 planetary albedo | 0.1271 | 0.18 | 0.12..0.24 |  | pass | THAI II GCMs 0.15-0.21 |
-| JWST | TRAPPIST-1 b surface pressure | 8.812e-05 | 0 | 0..0.1 | bar | pass | Greene et al. 2023; Ducrot et al. 2025; Gillon et al. 2025 |
-| JWST | TRAPPIST-1 c surface pressure | 1.008e-05 | 0 | 0..0.1 | bar | pass | Zieba et al. 2023; Gillon et al. 2025 |
-| JWST | LHS 3844 b surface pressure | 2.244e-08 | 0 | 0..0.1 | bar | pass | Kreidberg et al. 2019 |
-| JWST | GJ 1132 b surface pressure | 4.853e-06 | 0 | 0..0.1 | bar | pass | Xue et al. 2024 |
-| JWST | GJ 486 b surface pressure | 5.12e-07 | 0 | 0..0.1 | bar | pass | Weiner Mansfield et al. 2024 |
-| JWST | LTT 1445 A b surface pressure | 0.03037 | 0 | 0..0.1 | bar | pass | Wachiraphan et al. 2025 |
-| JWST | GJ 367 b surface pressure | 7.334e-11 | 0 | 0..0.1 | bar | pass | Zhang et al. 2024 |
-| JWST | LHS 1140 c surface pressure | 0.0009607 | 0 | 0..0.1 | bar | pass | Fortune et al. 2025 |
-| JWST | GJ 1252 b surface pressure | 4.531e-09 | 0 | 0..0.1 | bar | pass | Crossfield et al. 2022 |
-| JWST | GJ 3929 b surface pressure | 1.514e-06 | 0 | 0..0.1 | bar | pass | Xue et al. 2025 |
-| JWST | LTT 3780 b surface pressure | 5.791e-07 | 0 | 0..0.1 | bar | pass | Allen et al. 2025 |
-| JWST | TOI-1468 b surface pressure | 0.00011 | 0 | 0..0.1 | bar | pass | Meier Valdes et al. 2025 |
-| JWST | TOI-1685 b surface pressure | 1.481e-06 | 0 | 0..0.1 | bar | pass | Luque et al. 2025 |
-| shoreline | Mercury surface pressure | 6.957e-06 | 0 | 0..0.01 | bar | pass | NASA fact sheet |
-| shoreline | Moon surface pressure | 7.824e-06 | 0 | 0..0.01 | bar | pass | NASA fact sheet |
-| shoreline | Mars surface pressure | 0.03947 | 0 | 0.001..0.1 | bar | pass | 610 Pa (NASA fact sheet) |
+| JWST | TRAPPIST-1 b surface pressure | 0.0004549 | 0 | 0..0.1 | bar | pass | Greene et al. 2023; Ducrot et al. 2025; Gillon et al. 2025 |
+| JWST | TRAPPIST-1 c surface pressure | 4.933e-05 | 0 | 0..0.1 | bar | pass | Zieba et al. 2023; Gillon et al. 2025 |
+| JWST | LHS 3844 b surface pressure | 1.223e-07 | 0 | 0..0.1 | bar | pass | Kreidberg et al. 2019 |
+| JWST | GJ 1132 b surface pressure | 2.219e-05 | 0 | 0..0.1 | bar | pass | Xue et al. 2024 |
+| JWST | GJ 486 b surface pressure | 0.0001247 | 0 | 0..0.1 | bar | pass | Weiner Mansfield et al. 2024 |
+| JWST | LTT 1445 A b surface pressure | 0.001074 | 0 | 0..0.1 | bar | pass | Wachiraphan et al. 2025 |
+| JWST | GJ 367 b surface pressure | 7.186e-11 | 0 | 0..0.1 | bar | pass | Zhang et al. 2024 |
+| JWST | LHS 1140 c surface pressure | 0.004647 | 0 | 0..0.1 | bar | pass | Fortune et al. 2025 |
+| JWST | GJ 1252 b surface pressure | 6.719e-09 | 0 | 0..0.1 | bar | pass | Crossfield et al. 2022 |
+| JWST | GJ 3929 b surface pressure | 2.232e-06 | 0 | 0..0.1 | bar | pass | Xue et al. 2025 |
+| JWST | LTT 3780 b surface pressure | 1.497e-06 | 0 | 0..0.1 | bar | pass | Allen et al. 2025 |
+| JWST | TOI-1468 b surface pressure | 0.0003205 | 0 | 0..0.1 | bar | pass | Meier Valdes et al. 2025 |
+| JWST | TOI-1685 b surface pressure | 7.606e-06 | 0 | 0..0.1 | bar | pass | Luque et al. 2025 |
+| shoreline | Mercury surface pressure | 1.442e-06 | 0 | 0..0.01 | bar | pass | NASA fact sheet |
+| shoreline | Moon surface pressure | 2.827e-07 | 0 | 0..0.01 | bar | pass | NASA fact sheet |
+| shoreline | Mars surface pressure | 0.01481 | 0 | 0.001..0.1 | bar | pass | 610 Pa (NASA fact sheet) |
 | shoreline | Earth surface pressure | 1.013 | 0 | 0.3..3 | bar | pass | NASA fact sheet; 1 atm by construction (the kept share is normalised to Earth) |
-| shoreline | Venus surface pressure | 28.23 | 0 | 10..1000 | bar | pass | 9.2 MPa (NASA fact sheet) |
-| JWST | 55 Cnc e surface pressure | 4.807e-07 | 0 | 0.1..1e+07 | bar | known miss | Hu et al. 2024 |
-| JWST | TOI-561 b surface pressure | 2.979e-12 | 0 | 0.1..1e+07 | bar | known miss | Teske et al. 2025 |
+| shoreline | Venus surface pressure | 48 | 0 | 10..1000 | bar | pass | 9.2 MPa (NASA fact sheet) |
+| JWST | 55 Cnc e surface pressure | 578.6 | 0 | 0.1..1e+07 | bar | pass | Hu et al. 2024 |
+| JWST | TOI-561 b surface pressure | 0.3425 | 0 | 0.1..1e+07 | bar | pass | Teske et al. 2025 |
 
 ## Reading the table
 
@@ -135,12 +137,67 @@ pressure broadening uses Earth's gravity at the same column.
 
 
 **JWST rocky planets** without a thick atmosphere (thermal emission close to a bare rock)
-are the calibration sample of the cosmic shoreline, below. With the fitted shoreline all
-thirteen keep less than 0.1 bar, LTT 1445 A b included (0.03 bar; the old Mars-set line
-kept 5.8 bar on it). The two lava worlds that do show an atmosphere, 55 Cnc e (Hu et al.
-2024) and TOI-561 b (Teske et al. 2025), are recorded misses: no escape law that strips
-the others leaves them air, which fits the reading that their air is outgassed from a
-magma ocean rather than kept.
+are the calibration sample of the cosmic shoreline, below, with the two lava worlds that do
+show an atmosphere, 55 Cnc e (Hu et al. 2024) and TOI-561 b (Teske et al. 2025). With the
+fitted shoreline all thirteen bare rocks keep less than 0.1 bar (LTT 1445 A b 1 mbar, the
+closest LHS 1140 c 5 mbar) and both lava worlds keep air (580 and 0.34 bar), because their
+magma ocean shelters it (below).
+
+## Measured X-ray of the host stars
+
+The model's XUV is a mass scaling: 10⁻³ of the starlight saturated for 0.1·M★^-q Gyr,
+then t^−1.23. Where an X-ray telescope has measured the star, `logXrayErgS` holds its X-ray
+luminosity (`xrayLimit` for an upper limit). The EUV, which no telescope sees for other
+stars, follows from the X-ray surface flux by King et al. (2018, table 4, 0.1–2.4 keV):
+F_EUV/F_X = 460·F_X^−0.425. Both together over the bolometric light, relative to the Sun
+done the same way (L_X 10^27.35 erg/s, the middle of its cycle, Judge et al. 2003: 3.7 ppm),
+give today's XUV (`xuvNowEarth`, observed) and `xuvTodayPerBolPpm`. The recipe gives
+TRAPPIST-1 7.4·10⁻⁴ (Wheatley et al. 2017: 6–9·10⁻⁴).
+
+| host (planet) | log L_X, erg/s | X-ray from | XUV / L_bol | XUV today vs Earth | scaled estimate |
+|---|---|---|---|---|---|
+| TRAPPIST-1 (b) | 26.80 | XMM, L_X/L_bol 2–4·10⁻⁴ (Wheatley et al. 2017) | 7.4·10⁻⁴ | 837 | 411 |
+| LHS 3844 (b) | < 26.46 | Swift upper limit (Diamond-Lowe et al. 2021) | limit | 2140 | 6660 |
+| GJ 1132 (b) | 26.00 | XMM (Morales-Calderón et al. 2024) | 3.7·10⁻⁵ | 188 | 2050 |
+| GJ 486 (b) | 25.98 | XMM 25.80, Chandra 26.17 (Diamond-Lowe et al. 2024) | 1.9·10⁻⁵ | 202 | 1410 |
+| LTT 1445 A (b) | 26.02 | Chandra 25.57 (2021) and 26.46 (2023) (Diamond-Lowe et al. 2024) | 2.2·10⁻⁵ | 37 | 404 |
+| GJ 367 (b) | 26.70 | XMM (Poppenhaeger et al. 2024) | 2.8·10⁻⁵ | 4350 | 6460 |
+| LHS 1140 (b, c) | 26.13 | XMM (Foster et al. 2022) | 5.1·10⁻⁵ | 6.2, 76 | 49, 601 |
+| 55 Cnc (e) | 26.65 | XMM/Chandra (Sanz-Forcada et al. 2011; Foster et al. 2022: 10^25.6–27.2) | 2.1·10⁻⁶ | 1400 | 900 |
+| Proxima Cen (b) | 26.93 | flares averaged in (Ribas et al. 2017) | 3.7·10⁻⁴ | 65 | 71 |
+| Teegarden's Star (b) | 25.62 | Chandra + XMM quiescent (Fuhrmeister et al. 2024) | 7.9·10⁻⁵ | 23 | 102 |
+| K2-18 (b) | 26.85 | XMM MOS1 (Rukdee et al. 2026) | 3.9·10⁻⁵ | 11 | 8.7 |
+
+No X-ray measurement was found for GJ 1252, GJ 3929, LTT 3780, TOI-1468, TOI-1685, TOI-561,
+TOI-700 or the Kepler hosts; they keep the scaling. Measured, most quiet M dwarfs emit 3–10
+times less XUV today than the scaling says. Two caveats: one X-ray epoch varies up to ~8
+times (LTT 1445 A, 55 Cnc), and M-dwarf EUV reconstructions disagree by up to ~10 times
+(Diamond-Lowe et al. 2024 reconstruct 3.5·10⁻⁴ for LTT 1445 A from a DEM and call it an
+upper estimate; the X-ray scaling here gives 2.2·10⁻⁵).
+
+**Today's output does not date the past.** The lifetime dose that strips air is set by the
+saturated youth. Anchoring the whole track on today's X-ray (`xrayHistory`: a star still
+saturated keeps its measured level, a quieter one declines from saturation to today's value)
+scores 16 of 20 held out instead of 19 (LTT 1445 A b, LHS 1140 c, Mars and TOI-561 b
+wrong): fully convective M dwarfs stay active for Gyr and then spin down fast (Pass et al.
+2022), so a quiet star today says little about how long it was saturated. The default keeps
+the dose on the mass scaling and uses the measurement for today's flux (surface radiation).
+
+## Lava worlds: air sheltered by the magma ocean
+
+A planet whose ground, black and with the heat spread round it, is above the dry peridotite
+solidus (1393 K, Hirschmann 2000) has a global magma ocean (`meltEquilibriumK`,
+`magmaOcean`). The melt holds most of the volatiles and gives back what escapes, so escape
+reaches only the share in the air: the shoreline index is multiplied by 1 + 400, the
+dissolved-to-air ratio of Nguyen et al. (2026, the "cosmic sandbar"; their worked case,
+0.01 bar of water on an Earth-mass planet). Of the sample only 55 Cnc e (1962 K) and
+TOI-561 b (2312 K) qualify; the hottest bare rock, GJ 367 b, is at 1362 K, 2 % below the
+solidus. Their air is then the carbon of an Earth-like inventory as CO2 (no water, no
+weathering): 580 bar on 55 Cnc e, 0.34 bar on TOI-561 b. Sensitivity at the fitted line:
+55 Cnc e keeps > 0.1 bar for any shelter above ~10 (17 bar at 30), TOI-561 b needs ~300
+or more (0.02 bar at 200, 0.11 at 300, 12 bar at 1000). TOI-561 b is the tight one (its star has no X-ray
+measurement and is 11 Gyr old); thick-atmosphere evolution models for it need inventories
+and low escape efficiencies of the same kind (arXiv:2609.03144).
 
 ## Calibrating the cosmic shoreline
 
@@ -156,52 +213,67 @@ Xue et al. 2025, Allen et al. 2025, Meier Valdes et al. 2025, Luque et al. 2025)
 for Mercury and the Moon, 1–100 mbar for Mars, 0.3–3 bar for Earth and 10–1000 bar for
 Venus, the last three derived from astronomy alone (`src/ExoplanetShoreline.h`). Earth is
 the normalisation (its kept share is 1 by construction), so it does not constrain the fit.
-The fit searches s (0.1–1000, log), n (1–11) and, optionally, q (1–5): fewest bodies
-outside their bands, then fewest decades outside, then the largest smallest room inside a
-band. Every body's pressure depends only on its kept share, so the climate is solved once
-per body on 41 shares and the grid interpolates (`genesis_shoreline`, ~50 s):
+Above the solidus the index is multiplied by 401 (magma-ocean shelter, above); 55 Cnc e and
+TOI-561 b must keep at least 0.1 bar, the air their emission needs.
+The fit searches s (0.1–1000, log), n (1–11) and q (1–5): fewest bodies outside their bands,
+then fewest decades outside, then the largest smallest room inside a band. Every body's
+pressure depends only on its kept share and on q (q also sets the water lost to escape,
+which shapes the climate), so the climate is solved per body and q on 41 shares, on all
+cores, and the grid interpolates (`genesis_shoreline`, ~4 min on 4 cores; before, the water
+loss was held at the default q, which made the fit depend on its own starting point):
 
 ```sh
 cmake --build "$BUILD_ROOT" --target genesis_shoreline
-"$BUILD_ROOT/genesis_shoreline" --no-lava --no-saturation
+"$BUILD_ROOT/genesis_shoreline"            # options: --no-lava --no-saturation --xray-history --melt-shield N
 ```
 
-Result, q fixed at 2 and lava worlds left out: **s = 2.0, n = 2.5**, all 18 bodies inside,
-0.41 dex of room at the tightest; the same score holds for s 1.26–2.51 and n 1.75–3.5. The
-old line (s 4.2, n 4, set on Mars) left LTT 1445 A b with 5.8 bar. Leave-one-out refits
-without each body and predicts it:
+Result: **s = 2.82, n = 3.25, q = 2.5**, all 20 bodies inside, 0.47 dex of room at the
+tightest; the same score holds for s 1.78–5.62, n 2.5–4.5, q 2–5. Leave-one-out refits
+without each body and predicts it ("old" is the Mars-set line s 4.2, n 4, q 2):
 
 | body | known, bar | fitted without it | there, bar | old, bar | held out |
 |---|---|---|---|---|---|
-| TRAPPIST-1 b | 0..0.1 | 2, 2.5, 2 | 8.73e-05 | 0.00302 | right |
-| TRAPPIST-1 c | 0..0.1 | 2, 2.5, 2 | 9.95e-06 | 0.000312 | right |
-| LHS 3844 b | 0..0.1 | 2, 2.5, 2 | 2.22e-08 | 2.58e-06 | right |
-| GJ 1132 b | 0..0.1 | 2, 2.5, 2 | 4.81e-06 | 0.000243 | right |
-| GJ 486 b | 0..0.1 | 2, 2.5, 2 | 5.08e-07 | 9.15e-05 | right |
-| LTT 1445 A b | 0..0.1 | 2.24, 2.75, 2 | 0.0692 | 5.8 | right |
-| GJ 367 b | 0..0.1 | 2, 2.5, 2 | 1.53e-08 | 1.53e-08 | right |
-| LHS 1140 c | 0..0.1 | 2, 2.5, 2 | 0.000952 | 0.0597 | right |
-| GJ 1252 b | 0..0.1 | 2, 2.5, 2 | 1.08e-08 | 1.8e-07 | right |
-| GJ 3929 b | 0..0.1 | 2, 2.5, 2 | 1.5e-06 | 0.000114 | right |
-| LTT 3780 b | 0..0.1 | 2, 2.5, 2 | 5.74e-07 | 6.06e-05 | right |
-| TOI-1468 b | 0..0.1 | 2, 2.5, 2 | 0.000109 | 0.0206 | right |
-| TOI-1685 b | 0..0.1 | 2, 2.5, 2 | 1.47e-06 | 0.000274 | right |
-| Mercury | 0..0.01 | 2, 2.5, 2 | 6.9e-06 | 3.85e-07 | right |
-| Moon | 0..0.01 | 2, 2.5, 2 | 7.75e-06 | 1.31e-08 | right |
-| Mars | 0.001..0.1 | 2, 1.75, 2 | 0.184 | 0.00672 | WRONG |
-| Earth | 0.3..3 | 2, 2.5, 2 | 1.01 | 1.01 | right |
-| Venus | 10..1e+03 | 0.1, 1.75, 2 | 3.25 | 65 | WRONG |
+| TRAPPIST-1 b | 0..0.1 | 2.82, 3.25, 2.5 | 0.000454 | 0.00244 | right |
+| TRAPPIST-1 c | 0..0.1 | 2.82, 3.25, 2.5 | 4.92e-05 | 0.000252 | right |
+| LHS 3844 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.22e-07 | 2.08e-06 | right |
+| GJ 1132 b | 0..0.1 | 2.82, 3.25, 2.5 | 2.21e-05 | 0.000196 | right |
+| GJ 486 b | 0..0.1 | 2.82, 3.25, 2.5 | 0.000124 | 7.39e-05 | right |
+| LTT 1445 A b | 0..0.1 | 2.24, 3.25, 1.5 | 0.95 | 4.71 | WRONG |
+| GJ 367 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.53e-08 | 1.53e-08 | right |
+| LHS 1140 c | 0..0.1 | 2.82, 3.25, 2.5 | 0.00464 | 0.0482 | right |
+| GJ 1252 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.08e-08 | 1.46e-07 | right |
+| GJ 3929 b | 0..0.1 | 2.82, 3.25, 2.5 | 2.23e-06 | 9.23e-05 | right |
+| LTT 3780 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.49e-06 | 4.9e-05 | right |
+| TOI-1468 b | 0..0.1 | 2.82, 3.25, 2.5 | 0.00032 | 0.0167 | right |
+| TOI-1685 b | 0..0.1 | 2.82, 3.25, 2.5 | 7.59e-06 | 0.000222 | right |
+| Mercury | 0..0.01 | 2.82, 3.25, 2.5 | 1.44e-06 | 3.11e-07 | right |
+| Moon | 0..0.01 | 2.82, 3.25, 2.5 | 2.82e-07 | 1.06e-08 | right |
+| Mars | 0.001..0.1 | 2.51, 3.75, 2.5 | 0.00199 | 0.00546 | right |
+| Earth | 0.3..3 | 3.55, 3.5, 2.5 | 1.01 | 1.01 | right |
+| Venus | 10..1e+03 | 2.82, 3.25, 2.5 | 48 | 63.1 | right |
+| 55 Cnc e | 0.1..1e+07 | 2.82, 3.25, 2.5 | 570 | 570 | right |
+| TOI-561 b | 0.1..1e+07 | 2.24, 2.75, 2.25 | 0.117 | 3.34 | right |
 
-16 of 18 held-out bodies are right, all thirteen JWST planets among them. The two misses
-are the edges of the sample: without Mars nothing bounds the line from below (Mars comes
-out 0.18 bar), without Venus nothing bounds it from above (3 bar). Letting q free gives
-15 of 18 (it trades LTT 1445 A b against the saturation length); with the lava worlds in
-the fit 16 of 20, both of them wrong. The default model uses s 2.0, n 2.5, q 2.
+leave-one-out: 19 of 20 right
 
-What it changes: TRAPPIST-1 e, f and g keep 0.007, 0.004 and 0.05 bar (anywhere on the
-plateau e stays below 0.03 bar), so the TRAPPIST-1 habitable zone becomes thin-aired and
-cold; Proxima b, TOI-700 d (0.25 bar), Kepler-442 b, Kepler-186 f, LHS 1140 b and Earth keep
-thick air. Mars from astronomy alone is 3.9 kPa (real 0.61), inside its band.
+19 of 20 held-out bodies are right; the miss is LTT 1445 A b, which without itself in the
+fit gets 0.95 bar (q drops to 1.5). The lava worlds now bound the line from above, as
+Venus does, so Mars and Venus are right when held out (both were wrong before). Variants,
+same data:
+
+| variant | leave-one-out |
+|---|---|
+| this model (shelter 400, dose from the mass scaling) | 19 of 20 |
+| lava worlds left out | 15 of 18 (LTT 1445 A b, Mars, Venus) |
+| no magma shelter (main before this change) | 15 of 20 (both lava worlds, LTT 1445 A b, LHS 1140 c, Mars) |
+| dose anchored on the measured X-ray (`--xray-history`) | 16 of 20 (LTT 1445 A b, LHS 1140 c, Mars, TOI-561 b) |
+
+What it changes in the catalogue (pressure, bar, before → after): TRAPPIST-1 e 0.007 → 0.017,
+f 0.34 → 1.3, g 0.05 → 0.37 (g now frozen with life under the ice, f microbial); Teegarden's
+Star b 0.017 → 0.087; TOI-700 d 0.25 → 0.31; Proxima b, Kepler-442 b, Kepler-186 f,
+Kepler-452 b, LHS 1140 b and K2-18 b within 5 %. Today's XUV falls with the measured X-ray:
+LHS 1140 b 25 → 6 times Earth's, Teegarden's Star b 102 → 23; TRAPPIST-1 doubles (it is
+still saturated). Mars from astronomy alone is 1.5 kPa (real 0.61), inside its band.
 
 ## Reproducing the references
 
@@ -234,7 +306,7 @@ pure-Python routines.
 
 ## Still to do for the paper
 
-The shoreline with the catalogue errors and each star's XUV measured rather than scaled; outgassing (lava worlds, volcanic resupply); the thick day-side clouds of locked planets
+The shoreline with the catalogue errors; X-ray for the hosts still without it (GJ 1252, GJ 3929, LTT 3780, TOI-1468, TOI-1685, TOI-561, TOI-700), several epochs per star and an EUV recipe checked on M dwarfs; volcanic resupply on solid planets (only magma oceans shelter air now); the thick day-side clouds of locked planets
 (Hab1); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); Venus's acid clouds and the far-wing CO2 continuum; N2–N2 and H2
 pairs (Titan, early Mars); an independent check of the habitable-zone edges with the column
 in a saturated runaway configuration; uncertainty bands from the catalogue errors.

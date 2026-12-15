@@ -155,13 +155,12 @@ inline std::vector<Row> rows() {
     }
     add({"THAI","Hab2 planetary albedo",value(derive(thai(true,true)),"bondAlbedo"),0.18,0.12,0.24,"","THAI II GCMs 0.15-0.21"});
     // ---- Cosmic shoreline: the calibration sample (tools/validation/Shoreline.cpp) ----
-    // JWST rocky planets, airless and thin-aired Solar System bodies; the shoreline
-    // was fitted on all but the lava worlds, whose air is likely outgassed (known).
+    // JWST rocky planets, airless and thin-aired Solar System bodies, and the
+    // lava worlds, whose air the magma ocean shelters (Nguyen et al. 2026).
     for (const auto& b : shoreline::bodies()) {
         const double bar=value(derive(b.input),"pressurePa")/1e5;
         const bool solar=b.name=="Mercury" || b.name=="Moon" || b.name=="Mars" || b.name=="Earth" || b.name=="Venus";
         Row row{solar ? "shoreline" : "JWST",b.name+" surface pressure",bar,0,b.lo/1e5,b.hi/1e5,"bar",b.ref};
-        row.known=b.lava;
         add(row);
     }
     return out;

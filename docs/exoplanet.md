@@ -122,8 +122,10 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Mass from m sin i | median orientation sin i = √3/2 | |
 | Body | Earth-like rock R = M^0.27; radius above it: up to 50 % water at +25 %, an envelope beyond +30 % | Zeng, Sasselov & Jacobsen 2016 |
 | Zone edges | S_eff(T_eff) polynomials, runaway × M^0.044, × 1.1 for 3D clouds and dry subtropics | Kopparapu et al. 2013 (erratum values), 2014; Leconte et al. 2013; Wolf & Toon 2015 |
-| XUV history | saturated 10⁻³ L_bol until t_sat = 0.1 Gyr · M⁻² (≤ 7 Gyr), then t^−1.23 | Ribas et al. 2005; Jackson et al. 2012; West et al. 2008 |
-| Air kept | cosmic shoreline: retention r = 2.0 (v_esc/v⊕)^2.5 / XUV, kept share r⁴/(1+r⁴) normalised to Earth; fitted on 13 JWST rocky planets and the Solar System with leave-one-out ([validation.md](validation.md#calibrating-the-cosmic-shoreline)) | Zahnle & Catling 2017 |
+| XUV history | saturated 10⁻³ L_bol until t_sat = 0.1 Gyr · M^−2.5 (≤ 7 Gyr, exponent fitted with the shoreline), then t^−1.23 | Ribas et al. 2005; Jackson et al. 2012; West et al. 2008 |
+| XUV today | where measured (`logXrayErgS`, 12 hosts and the Sun): X-ray + EUV = L_X (1 + 460 F_X^−0.425) over L_bol, relative to the Sun's; else the history above ([validation.md](validation.md#measured-x-ray-of-the-host-stars)) | King et al. 2018; Judge et al. 2003 |
+| Air kept | cosmic shoreline: retention r = 2.82 (v_esc/v⊕)^3.25 / XUV, kept share r⁴/(1+r⁴) normalised to Earth; fitted on 15 JWST rocky planets and the Solar System with leave-one-out, 19 of 20 right ([validation.md](validation.md#calibrating-the-cosmic-shoreline)) | Zahnle & Catling 2017 |
+| Magma ocean | ground above the 1393 K peridotite solidus (black, heat spread round): the melt holds 400 times the air's volatiles, so r × 401 (55 Cnc e, TOI-561 b keep air) | Hirschmann 2000; Nguyen et al. 2026 |
 | Air amount | Earth's inventory per unit mass: background pressure ∝ g² | |
 | Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 % | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
 | CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |

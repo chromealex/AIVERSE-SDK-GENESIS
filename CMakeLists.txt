@@ -157,7 +157,8 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(genesis_column PRIVATE src)
     # Shoreline calibration and leave-one-out check (docs/validation.md).
     add_executable(genesis_shoreline tools/validation/Shoreline.cpp)
-    target_link_libraries(genesis_shoreline PRIVATE genesis_package0)
+    find_package(Threads REQUIRED)
+    target_link_libraries(genesis_shoreline PRIVATE genesis_package0 Threads::Threads)
   endif()
   # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)
