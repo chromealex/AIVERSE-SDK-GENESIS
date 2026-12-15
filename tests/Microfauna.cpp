@@ -87,14 +87,12 @@ void earth() {
 
 void planets() {
     const auto e=reply(R"({"preset":"earth"})");
-    // Heavy world: crawlers lose their wings, glowing beetles stay on the ground.
+    // Heavy world: warm-land crawlers lose their wings, glowing beetles stay on the
+    // ground. (Cold, dense, calm air can still carry small wings: bodyplan winds.)
     const auto heavy=reply(R"({"gravityMilliG":2000})");
-    bool glowworms=false, fireflies=false;
-    for (const auto& b:heavy["biomes"].arr) {
-        glowworms=glowworms || swarm(b,"glow-worms");
-        fireflies=fireflies || swarm(b,"fireflies");
-    }
-    CHECK(glowworms && !fireflies);
+    bool glowworms=false;
+    for (const auto& b:heavy["biomes"].arr) glowworms=glowworms || swarm(b,"glow-worms");
+    CHECK(glowworms && !swarm(*biome(heavy,"rainforest"),"fireflies"));
     CHECK(!swarm(*biome(heavy,"rainforest"),"midges") && !swarm(*biome(heavy,"rainforest"),"pollinators"));
     // A red star: the glow shifts towards orange.
     const auto red=reply(R"({"redPermille":900})");

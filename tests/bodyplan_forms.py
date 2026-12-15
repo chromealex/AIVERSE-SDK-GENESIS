@@ -22,7 +22,9 @@ def main(binary):
             vector = traits.validate(plan["vector"])
             parts = morphospace.plan(vector, 7)["parts"]
             limbs = sum(1 for p in parts if p["role"] == "limb")
-            assert limbs == 2 * plan["legPairs"], (plan["niche"], limbs, plan["legPairs"])
+            # A flippered swimmer's limbs are paddles: drawn as fins, not walking limbs.
+            walking = 0 if plan.get("form") == "flippered" else 2 * plan["legPairs"]
+            assert limbs == walking, (plan["niche"], plan.get("form"), limbs, plan["legPairs"])
             seen.add(traits.canonical(plan["vector"]))
     assert len(seen) > 40, len(seen)
     print("body plan forms ok:", len(seen), "distinct vectors")

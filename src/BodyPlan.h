@@ -8,15 +8,25 @@
 // numbers make cheapest.
 //
 //   gravity      square-cube load on legs and on an exoskeleton, flight power
-//   air          density (pressure, temperature) for flight, O2 partial
-//                pressure for tracheal size limits and aerobic body size
+//   air          density (pressure, temperature, mean molar mass of the gas)
+//                for flight, O2 partial pressure for tracheal size limits and
+//                aerobic body size
+//   wind         surface wind from the convective velocity scale (flux /
+//                density)^1/3, stronger on fast rotators (day length), and
+//                the day-night flow of a locked planet
 //   temperature  endotherm vs ectotherm, insulation, overheating, stockiness
+//   winter       the coldest month (mean minus the annual swing): frozen
+//                months cost heat and food, ectotherms go dormant, endotherms
+//                store fat, small bodies hibernate, burrows shelter
+//   depth        water pressure above a swimmer: gas bladders and shells cost
+//                more at depth, soft and gelatinous bodies do not
 //   light        eye size, productivity (body size, antlers), red spectrum
 //   radiation    dose behind the magnetic field: protective covers, pigment
 //   CO2          plant growth, so productivity
 //   ocean, rain  land area (island dwarfism), productivity, swimmer size
 //   locked       life in the day-side ring the planet allows (lockedSite),
 //                strong day-night winds against flight
+//   shore        land to haul out on, for air-breathing flippered swimmers
 //
 // Continuous traits (sizes, proportions, eyes, colour) move smoothly with
 // each parameter. Discrete traits (skeleton, leg and wing pairs, warm blood,
@@ -56,6 +66,11 @@ struct Environment {
     I carbon_ppm=420;           // CO2 feeds the plants that feed the grazers
     I nitrogen_permille=780;    // dry N2 fraction: what soil microbes can fix (PlantPlan.h)
     I edge_nm=750;              // longest wavelength photosynthesis uses (Pigment.h): 750 oxygenic, up to 1100
+    I molar_mg=28968;           // mean molar mass of the dry air, mg/mol (Earth 28 968, CO2 44 010, H2 2 016)
+    I day_hours=24;             // solar day; sets the rotation part of the surface wind
+    I swing_C=0;                // half the annual range of monthly means: winter = temperature - swing
+    I wind_permille=0;          // surface wind speed, Earth 1000; 0 derives it from flux, density, day and lock
+    I depth_kPa=0;              // water pressure above a swimmer (Depths.h zones); 0 at the surface
 };
 
 enum class Niche { grazer, predator, flyer, crawler, swimmer };
@@ -69,8 +84,12 @@ enum class Cover { fur, feathers, scales, skin, chitin, shell, plates };
 // Body form. legged: walks or flies on legs and wings, or swims with fins;
 // limbless: crawls by waves of the body; radial: a drifting bell with a ring
 // of tentacles; tentacled: a soft mantle with a ring of arms; gliding: climbs
-// on four legs and glides on skin membranes along the flanks.
-enum class Form { legged, limbless, radial, tentacled, gliding };
+// on four legs and glides on skin membranes along the flanks; burrowing: a
+// legged walker with short digging forelimbs that shelters underground;
+// flippered: an air-breathing swimmer whose limbs are paddles and that hauls
+// out on shore. New forms are appended, so older indices keep their meaning.
+enum class Form { legged, limbless, radial, tentacled, gliding, burrowing, flippered };
+inline constexpr int formCount=7;
 
 inline const char* name(Niche n) {
     switch (n) {
@@ -94,6 +113,8 @@ inline const char* name(Form f) {
         case Form::radial: return "radial";
         case Form::tentacled: return "tentacled";
         case Form::gliding: return "gliding";
+        case Form::burrowing: return "burrowing";
+        case Form::flippered: return "flippered";
     }
     return "legged";
 }
@@ -166,9 +187,31 @@ inline I lockedSite(I light_permille,I temperature_C,I ocean_permille,I rain_mm)
 // Derived planet factors, permille of Earth unless noted.
 struct Factors {
     I gravity=1000, density=1000, oxygen=1000, sight=1000, dose=1000;
-    I productivity=1000, land=1000, ocean=1000, wind=1000;
+    I productivity=1000, land=1000, ocean=1000, wind=1000;   // wind: surface wind speed
     I temperature=15;           // degrees C, clamped to -60..60
+    I winter=15;                // mean of the coldest month, degrees C
+    I depth=0;                  // water pressure above a swimmer, tenths of a MPa (1 km of Earth sea: 100)
 };
+
+// Mean molar mass of the air of Earth (mg/mol), the reference of `density`.
+inline constexpr I earthMolarMg=28968;
+// Surface wind speed, Earth 1000. Convective turbulence carries the absorbed
+// flux: its velocity scale is (flux / density)^1/3 (Deardorff), so thin air
+// blows harder and thick air barely moves (Venus, Titan: ~1 m/s). Fast
+// rotators drive stronger eddies, slow ones weaker, gently, as (24 h /
+// day)^1/6. A locked planet's day-night flow runs 1.8 times the convective
+// scale instead (1.6 at the 0.7 Earth flux of a typical locked world).
+inline I surfaceWind(const Environment& e,I density) {
+    if (e.wind_permille>0) return std::clamp<I>(e.wind_permille,100,6000);
+    const I flux=std::clamp<I>(e.light_permille,1,5000);
+    I w=cbrtP(divp(flux,std::clamp<I>(density,5,100000)));
+    if (e.locked) w=mul(w,1800);
+    else {
+        const I day=std::clamp<I>(e.day_hours<=0 ? 24 : e.day_hours,1,10000);
+        w=mul(w,std::clamp<I>(isqrt(cbrtP(24000/day)*1000),700,1400));   // (24/day)^1/6
+    }
+    return std::clamp<I>(w,100,6000);
+}
 
 inline Factors factors(const Environment& e) {
     Factors f;
@@ -176,8 +219,10 @@ inline Factors factors(const Environment& e) {
     const I T=std::clamp<I>(e.temperature_C,-60,60);
     const I P=std::clamp<I>(e.pressure_Pa,1000,2000000);
     f.temperature=T;
-    // Ideal gas: Earth air at 15 C is 1000.
-    f.density=P*288*1000/(101325*(273+T));
+    // Ideal gas: Earth air at 15 C is 1000. A CO2 air is half again as dense at
+    // the same pressure, a hydrogen one fourteen times thinner.
+    const I molar=std::clamp<I>(e.molar_mg,2000,100000);
+    f.density=P*288*1000/(101325*(273+T))*molar/earthMolarMg;
     f.oxygen=P*std::clamp<I>(e.oxygen_permille,0,1000)*1000/(101325*210);
     // A locked world's animals live in the light of its inhabited ring.
     const I flux=std::clamp<I>(e.light_permille,0,5000);
@@ -194,7 +239,9 @@ inline Factors factors(const Environment& e) {
     f.productivity=std::max<I>(mul(mul(mul(light,water),warm),fert),1);
     f.ocean=std::clamp<I>(e.ocean_permille,0,1000);
     f.land=(1000-f.ocean)*1000/290;
-    f.wind=e.locked ? 1600 : 1000;
+    f.wind=surfaceWind(e,f.density);
+    f.winter=std::clamp<I>(T-std::clamp<I>(e.swing_C,0,60),-80,60);
+    f.depth=std::clamp<I>(e.depth_kPa,0,2000000)/100;
     return f;
 }
 
@@ -225,6 +272,8 @@ struct Plan {
     I eyePermille=1000;         // eye size relative to the Earth plan of the niche
     I earPermille=500;          // ear size for furred or naked endotherms
     I flightPermille=0;         // power index of flight, Earth bird 1000
+    I fatPermille=0;            // winter fat reserve, share of the lean body width
+    bool hibernates=false;      // dormant through the frozen months
     std::array<I,3> color{}, accent{};   // linear RGB, thousandths
     std::vector<Option> options;          // every alternative, cheapest first
 };
@@ -315,14 +364,30 @@ inline CoverInfo info(Cover c) {
     }
     return {10,100,0};
 }
+// The climate a body lives in. A burrow keeps out the midday heat and the
+// frost: underground it is the annual mean all year, never above 25 C. The
+// sea never freezes the swimmers, so their winter is the mean.
+inline I shelteredTemperature(Niche n,Form form,const Factors& f) {
+    (void)n;
+    return form==Form::burrowing ? std::min<I>(f.temperature,25) : f.temperature;
+}
+inline I frozenMonths(Niche n,Form form,const Factors& f) {
+    if (n==Niche::swimmer) return 0;
+    const I winter=form==Form::burrowing ? std::min<I>(f.temperature,25) : f.winter;
+    return std::max<I>(-winter,0);   // degrees below freezing in the coldest month
+}
 // Warm blood and its cover, together: they trade heat loss against food and protection.
-inline void warmthCost(Thermo t,Cover c,Niche n,I L,const Factors& f,Costs& out) {
-    const I T=f.temperature;
+inline void warmthCost(Thermo t,Cover c,Niche n,I L,const Factors& f,Costs& out,Form form=Form::legged) {
+    const I T=shelteredTemperature(n,form,f);
+    const I frost=frozenMonths(n,form,f);
     const auto k=info(c);
     I insulation=k.insulation;
     if (n==Niche::swimmer && c==Cover::fur) insulation=12;   // wet fur
-    if (t==Thermo::ectotherm) out.warmth=12*std::max<I>(34-T,0);   // sluggish in the cold
-    else {
+    if (form==Form::flippered) insulation=45;                // blubber under any cover
+    if (t==Thermo::ectotherm) {
+        out.warmth=12*std::max<I>(34-T,0);   // sluggish in the cold
+        out.warmth+=6*frost;                 // dormant through the frozen months
+    } else {
         // Metabolism costs food; heat leaks through the surface (water 8x faster).
         const I food=60*1000/std::max<I>(f.productivity,50);
         const I water=n==Niche::swimmer ? 8 : 1;
@@ -330,9 +395,12 @@ inline void warmthCost(Thermo t,Cover c,Niche n,I L,const Factors& f,Costs& out)
         const I leak=std::max<I>(37-T,0)*water*1100/std::max<I>(L,1);
         const I overheat=std::max<I>(T-28,0)*(insulation-10)*5/10;
         out.warmth=food+leak*10/insulation+overheat;
+        // Frozen months: more heat lost, food dug from under the snow.
+        out.warmth+=frost*1100/std::max<I>(L,1)*10/insulation/2+2*frost;
     }
-    // Radiation behind the magnetic field, minus what the cover blocks.
-    const I need=std::max<I>(f.dose-1000,0)/8;
+    // Radiation behind the magnetic field, minus what the cover blocks; soil
+    // over a burrow blocks three quarters of it.
+    const I need=std::max<I>(f.dose-1000,0)/8/(form==Form::burrowing ? 4 : 1);
     I massCost=k.mass*(n==Niche::swimmer ? f.gravity/10 : f.gravity)/1000;   // water carries swimmers
     if (n==Niche::flyer) massCost*=4;
     if (n==Niche::predator && c==Cover::shell) massCost*=2;   // plates slow the chase
@@ -344,6 +412,7 @@ inline void warmthCost(Thermo t,Cover c,Niche n,I L,const Factors& f,Costs& out)
 }
 inline std::vector<Cover> covers(Skeleton s,Thermo t,Niche n,Form form=Form::legged) {
     if (s==Skeleton::hydro) return {Cover::skin};
+    if (form==Form::flippered) return {Cover::fur,Cover::feathers,Cover::skin};
     if (s==Skeleton::exo) return {Cover::chitin,Cover::shell};
     // Armour bands need room to flex: walkers and limbless bodies, not flyers or fish.
     const bool banded=n!=Niche::flyer && n!=Niche::swimmer;
@@ -364,6 +433,14 @@ inline I slitherCost(Niche n,I L,const Factors& f) {
     const I base=n==Niche::predator ? 400 : 330;
     return base+20*L/1000*f.gravity/1000;
 }
+// Digging a burrow: soil moved for a body of this size, heavier on heavy worlds.
+inline I digCost(I L,const Factors& f) {
+    return 90+40*L/1000*f.gravity/1000;
+}
+// Paddling limbs that still carry the body ashore, heavier on heavy worlds.
+inline I flipperCost(const Factors& f) {
+    return 60+40*f.gravity/1000;
+}
 // Gliding from the trees instead of flapping: no flight muscles, so it pays
 // less as flight gets harder, but it needs a forest to climb and covers less ground.
 inline I glideCost(const Factors& f,I index) {
@@ -371,13 +448,25 @@ inline I glideCost(const Factors& f,I index) {
 }
 // Breathing, sight and food that differ between swimmer forms. Fins and shells
 // swim actively by sight; soft arms feel their way; bells drift on the plankton.
-inline I swimLife(Form form,const Factors& f) {
+// Water holds less oxygen as it warms (about a quarter less from 15 to 30 C),
+// so gills work harder in a warm sea; lungs breathe the air itself.
+// Depth: a gas-filled swim bladder must be pumped against the water above
+// it, and a shell of carbonate dissolves below the compensation depth
+// (~4 km on Earth); soft arms and water-filled bells feel neither, and an
+// air-breather must come back up for every breath.
+inline I swimLife(Form form,Skeleton s,const Factors& f) {
     const I oxygen=std::clamp<I>(f.oxygen,50,3000);
+    const I dissolved=std::max<I>(mul(oxygen,std::clamp<I>(1000-(f.temperature-15)*16,400,1300)),20);
     const I dark=std::max<I>(1000-std::min<I>(f.sight,1000),0);
+    const I deep=f.depth;
     switch (form) {
-        case Form::legged: return 80*1000/oxygen+150*dark/1000;          // gills, eyes
-        case Form::tentacled: return 70+130*1000/oxygen;                  // jet and arms, blue blood
+        case Form::legged:                                                // gills, eyes
+            return 80*1000/dissolved+150*dark/1000+
+                   (s==Skeleton::exo ? 15*std::max<I>(deep-400,0)/100 : 25*deep/100);
+        case Form::tentacled: return 70+130*1000/dissolved+8*deep/100;     // jet and arms, blue blood
         case Form::radial: return 30+280*1000/std::max<I>(std::min<I>(f.productivity,3000),50);   // pulsing bell, plankton
+        case Form::flippered:                                             // lungs, a shore to haul out on
+            return 40+20*1000/oxygen+100*dark/1000+60*1000/std::max<I>(f.land,50)+60*deep/100;
         default: return 0;
     }
 }
@@ -440,6 +529,15 @@ inline bool allowed(Niche n,Skeleton s,Thermo t,Cover cover,int legs,int wings,F
         case Form::tentacled: case Form::radial:
             if (n!=Niche::swimmer || s!=Skeleton::hydro || t!=Thermo::ectotherm || legs || wings) return false;
             break;
+        case Form::burrowing:
+            // Small foragers and grazers dig; a hunter must run its prey down.
+            // Winged insects still dig (they overwinter in the soil and fly in summer).
+            if ((n!=Niche::grazer && n!=Niche::crawler) || (wings && !(s==Skeleton::exo && wings==2))) return false;
+            if (legs!=(s==Skeleton::endo ? 2 : s==Skeleton::exo ? 3 : -1)) return false;
+            break;
+        case Form::flippered:
+            if (n!=Niche::swimmer || s!=Skeleton::endo || t!=Thermo::endotherm || legs!=2 || wings) return false;
+            break;
     }
     for (auto c:detail::covers(s,t,n,form)) if (c==cover) return true;
     return false;
@@ -486,7 +584,7 @@ inline I cost(const Setting& c,Skeleton s,Thermo t,Cover cover,int legs,int wing
     }
     I size=L;
     switch (form) {
-        case Form::legged: if (n==Niche::swimmer) k.life=swimLife(form,c.f); break;
+        case Form::legged: if (n==Niche::swimmer) k.life=swimLife(form,s,c.f); break;
         case Form::limbless:
             k.legs=slitherCost(n,L,c.f);
             size=std::max<I>(L*40/100,1);      // drawn out thin: loses heat like a smaller body
@@ -494,10 +592,15 @@ inline I cost(const Setting& c,Skeleton s,Thermo t,Cover cover,int legs,int wing
         case Form::gliding: k.wings=glideCost(c.f,c.flightPermille); break;
         case Form::tentacled: case Form::radial:
             k.skeleton=form==Form::tentacled ? 40 : 10;
-            k.life=swimLife(form,c.f);
+            k.life=swimLife(form,s,c.f);
+            break;
+        case Form::burrowing: k.legs+=digCost(L,c.f); break;
+        case Form::flippered:
+            k.legs=flipperCost(c.f);
+            k.life=swimLife(form,s,c.f);
             break;
     }
-    warmthCost(t,cover,n,size,c.f,k);
+    warmthCost(t,cover,n,size,c.f,k,form);
     return k.total();
 }
 inline I cost(const Setting& c,const Option& o) {
@@ -507,7 +610,7 @@ inline I cost(const Setting& c,const Option& o) {
 // Every topology the niche allows with its price, cheapest first.
 inline std::vector<Option> options(const Setting& c) {
     std::vector<Option> out;
-    for (auto form:{Form::legged,Form::limbless,Form::gliding,Form::tentacled,Form::radial}) {
+    for (auto form:{Form::legged,Form::limbless,Form::gliding,Form::tentacled,Form::radial,Form::burrowing,Form::flippered}) {
         if (form==Form::gliding && !c.forest) continue;
         for (auto s:{Skeleton::endo,Skeleton::exo,Skeleton::hydro})
             for (auto t:{Thermo::endotherm,Thermo::ectotherm})
@@ -571,8 +674,9 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     // Bone cross-section carries mass*g over the legs in stance (Galileo).
     p.legWidthMm=std::max<I>(mul(mul(mul(L,70),sqrtP(G*2/std::max(p.legPairs,1))),sqrtP(L*1000/1200)),L*20/1000);
     if (p.skeleton==Skeleton::exo) p.legWidthMm=std::max<I>(L*30/1000,1);
-    // Colder bodies are stockier (Bergmann), heavier worlds lower and wider.
-    const I stocky=std::clamp<I>(1000+(15-T)*6,800,1300);
+    // Colder bodies are stockier (Bergmann), heavier worlds lower and wider. A
+    // winter more than 10 C below the mean counts as the cold.
+    const I stocky=std::clamp<I>(1000+(15-std::min<I>(T,f.winter+10))*6,800,1300);
     p.depthMm=mul(mul(mul(L,n==Niche::swimmer ? 340 : n==Niche::crawler ? 300 : 380),stocky),divp(1000,cbrtP(G)));
     p.widthMm=mul(mul(mul(L,n==Niche::swimmer ? 200 : n==Niche::crawler ? 450 : 320),stocky),cbrtP(G));
     p.headMm=mul(L,n==Niche::predator ? 270 : n==Niche::flyer ? 280 : 235);
@@ -626,6 +730,32 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
             p.armMm=mul(L,2600);
             p.eyes=0;
             break;
+        case Form::burrowing: {
+            // Short, thick digging legs, small eyes and ears, a short tail, a round body.
+            p.legMm=mul(p.legMm,450); p.legWidthMm=mul(p.legWidthMm,1600);
+            p.neckMm=mul(p.neckMm,300); p.tailMm=mul(p.tailMm,350); p.hornMm=0;
+            p.eyePermille=std::max<I>(mul(p.eyePermille,450),150); p.earPermille=mul(p.earPermille,300);
+            if (p.antennae) p.antennaMm=mul(p.antennaMm,700);
+            const I round=(p.widthMm+p.depthMm)/2;
+            p.widthMm=round; p.depthMm=round;
+            break;
+        }
+        case Form::flippered:
+            // Limbs turned into paddles on a streamlined, blubbered body that hauls out on shore.
+            p.finPairs=0; p.legMm=mul(L,420); p.legWidthMm=std::max<I>(mul(L,90),1);
+            p.neckMm=mul(L,120); p.headMm=mul(L,200); p.tailMm=mul(L,80);
+            p.widthMm=mul(L,300); p.depthMm=mul(L,300);
+            break;
+    }
+    // Frozen months: warm-blooded bodies store fat; cold-blooded walkers and
+    // small warm-blooded ones (flyers migrate instead) sleep through them.
+    if (const I frost=detail::frozenMonths(n,p.form,f); frost>0) {
+        if (p.thermo==Thermo::endotherm) {
+            p.fatPermille=std::clamp<I>(frost*12,0,350);
+            p.widthMm=mul(p.widthMm,1000+p.fatPermille/2);
+            p.depthMm=mul(p.depthMm,1000+p.fatPermille/4);
+        }
+        p.hibernates=p.thermo==Thermo::ectotherm || (frost>=5 && L<600 && n!=Niche::flyer);
     }
     if (p.cover==Cover::plates) p.plates=static_cast<int>(std::clamp<I>(5+isqrt(p.lengthMm)/10,5,12));
     p.color=tint(p.cover,f,e);
@@ -647,6 +777,11 @@ inline std::string describe(const Plan& p) {
     else if (p.form==Form::radial) s+=" radial drifter with "+std::to_string(p.arms)+" tentacles";
     else if (p.form==Form::tentacled) s+=" soft swimmer with "+std::to_string(p.arms)+" arms";
     else if (p.form==Form::gliding) s+=" quadruped gliding on flank membranes";
+    else if (p.form==Form::flippered) s+=" air-breathing swimmer with four flippers";
+    else if (p.form==Form::burrowing) {
+        s+=std::string(legs==4 ? " quadruped" : legs==6 ? " hexapod" : " walker")+" burrowing on short digging legs";
+        if (p.wingPairs) s+=", two pairs of wings";
+    }
     else if (p.niche==Niche::swimmer) s+=p.skeleton==Skeleton::exo ? " ten-legged swimmer" : " finned swimmer";
     else {
         s+=legs==2 ? " biped" : legs==4 ? " quadruped" : legs==6 ? " hexapod" : legs==8 ? " octopod" : " walker";
@@ -657,6 +792,8 @@ inline std::string describe(const Plan& p) {
     if (p.plates) s+=", "+std::to_string(p.plates)+" armour bands";
     if (p.hornMm) s+=p.thermo==Thermo::endotherm ? ", antlers" : ", horns";
     if (p.sprawl) s+=", sprawling";
+    if (p.fatPermille) s+=", winter fat";
+    if (p.hibernates) s+=", dormant in winter";
     return s;
 }
 
@@ -688,6 +825,7 @@ inline std::string json(const Plan& p) {
         ",\"wingMm\":"+num(p.wingMm)+",\"hornMm\":"+num(p.hornMm)+",\"antennaMm\":"+num(p.antennaMm)+
         ",\"eyePermille\":"+num(p.eyePermille)+",\"earPermille\":"+num(p.earPermille)+
         ",\"flightPermille\":"+num(p.flightPermille)+
+        ",\"fatPermille\":"+num(p.fatPermille)+",\"hibernates\":"+(p.hibernates ? "true" : "false")+
         ",\"color\":"+rgbText(p.color)+",\"accent\":"+rgbText(p.accent)+",\"options\":[";
     const std::size_t shown=std::min<std::size_t>(p.options.size(),6);
     for (std::size_t i=0;i<shown;++i) {
@@ -746,7 +884,12 @@ inline std::string vector(const Plan& p,const Variation& v={}) {
     // Lengths below are in mm; milli() prints metres. Clamp to 0.1 mm.
     const auto mm=[](I x){ return std::max<I>(x,1); };
     (void)mm;
-    const int pairs=p.legPairs;
+    const int pairs=p.form==Form::flippered ? 0 : p.legPairs;
+    if (p.form==Form::flippered) {
+        // Long, broad fore flippers; hind flippers trail backwards past the body.
+        add("fin","paired",1,715,0,leg,mul(L,110),mul(L,25),4,"2.430","-0.290","0.090","0.280",0,limbCol);
+        add("fin","paired",1,60,0,leg*6/10,mul(L,100),mul(L,22),4,"2.900","-0.100","0.060","0.300",0,limbCol);
+    }
     for (int k=0;k<pairs;++k) {
         // Hind legs at 0.19, front legs at 0.81 (posterior 0 .. anterior 1).
         I position=pairs==1 ? (p.niche==Niche::flyer ? 380 : 420) : 190+620*k/(pairs-1);
@@ -756,7 +899,7 @@ inline std::string vector(const Plan& p,const Variation& v={}) {
         const char* pitch=p.sprawl || p.skeleton==Skeleton::exo ? "-0.700" : "-1.430";
         add("limb","paired",1,position,0,leg,legW,legW*115/100,p.skeleton==Skeleton::exo ? 3 : 4,
             p.niche==Niche::flyer ? "2.750" : "1.571",pitch,bend,p.skeleton==Skeleton::exo ? "0.300" : "0.480",
-            p.niche==Niche::flyer ? 3 : 0,limbCol);
+            p.niche==Niche::flyer || (p.form==Form::burrowing && front) ? 3 : 0,limbCol);   // claws: perch or dig
     }
     if (p.wingPairs) {
         const I wing=mul(p.wingMm,scale);
@@ -825,6 +968,8 @@ inline std::string vector(const Plan& p,const Variation& v={}) {
         case Form::gliding: taper=500; break;
         case Form::tentacled: tilt="-1.571"; segments=16; taper=480; sensorAt="0.880"; break;
         case Form::radial: tilt="1.571"; segments=10; taper=120; symmetry="radial"; rays=",\"rays\":"+num(p.arms); break;
+        case Form::burrowing: taper=std::min<I>(taper,600); break;
+        case Form::flippered: taper=300; break;
     }
     // Morphospace covers: armour bands sit on bare skin, soft bodies are wet.
     const char* cover=p.cover==Cover::plates ? "skin" : p.skeleton==Skeleton::hydro ? "smooth" : name(p.cover);
