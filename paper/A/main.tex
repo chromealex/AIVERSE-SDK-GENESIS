@@ -49,9 +49,9 @@ arithmetic on Linux, macOS and Windows. We validate it against references it was
 line-by-line radiative transfer (outgoing longwave within 4~W\,m$^{-2}$ rms over 85 atmospheres),
 Earth from astronomy alone (292~K, Bond albedo 0.289), Mars (214~K), Venus (744~K), Titan (95.6~K),
 the THAI TRAPPIST-1e intercomparison, published habitable-zone edges, cloud-permitting
-simulations of tidally locked planets and JWST thermal-emission constraints on 13 rocky planets
-(16 of 18 bodies recovered in leave-one-out). We list where it fails: thick CO$_2$ atmospheres
-of locked planets, the outer habitable-zone edge, the locked inner edge and lava worlds.
+simulations of tidally locked planets and JWST thermal-emission constraints on 15 rocky planets
+(19 of 20 bodies recovered in leave-one-out, the lava worlds included). We list where it fails: thick CO$_2$ atmospheres
+of locked planets, the outer habitable-zone edge and the locked inner edge.
 Propagating the catalogue's one-sigma errors shows that measurement uncertainty alone decides the
 verdict for TRAPPIST-1~e, Kepler-186~f, Kepler-452~b and Teegarden's Star~b, while Proxima~b,
 LHS~1140~b and K2-18~b are robust. The model, its tests and every figure are reproducible
@@ -116,9 +116,12 @@ Figure~\ref{fig:pipeline} shows the chain. A request needs a stellar temperature
 radius), an orbit (semi-major axis or period) and a mass, minimum mass or radius; anything else
 is derived and flagged as such.
 
-\paperfig{fig1-pipeline}{fig:pipeline}{The \texttt{exoplanet} pipeline from catalogue values to
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/fig1-pipeline.pdf}
+\caption{The \texttt{exoplanet} pipeline from catalogue values to
 biosphere stage. Boxes are model steps (\S\ref{sec:model}); grey labels give the references each
-step is checked against (\S\ref{sec:results}).}
+step is checked against (\S\ref{sec:results}). Made by \texttt{paper/A/fig1\_pipeline.py}.}\label{fig:pipeline}
+\end{figure}
 
 \subsection{Star and orbit}
 Luminosity follows $L=R^2(T/5772\,\mathrm{K})^4$ when absent; mass follows the main-sequence
@@ -142,10 +145,19 @@ $\kappa(r)/\kappa(s)$ with $\kappa(r)=r^4/(1+r^4)$ and
 r = s\,\left(\frac{v_\mathrm{esc}}{11.19\ \mathrm{km\,s^{-1}}}\right)^{n}
 \Big/ \frac{\int L_\mathrm{XUV}\,dt/a^2}{(\int L_\mathrm{XUV}\,dt/a^2)_\oplus},
 \end{equation}
-the form of the cosmic shoreline \citep{zahnle17}. The constants $s=2.0$, $n=2.5$, $q=2$ are fitted
-to JWST and Solar System bodies (\S\ref{sec:shoreline}).
-\todo{measured XUV luminosities per star replace the scaling once the XUV/outgassing PR lands;
-update this paragraph and the shoreline constants.}\regen
+the form of the cosmic shoreline \citep{zahnle17}. The constants $s=2.82$, $n=3.25$, $q=2.5$ are
+fitted to JWST and Solar System bodies (\S\ref{sec:shoreline}).\regen
+Where the host's X-ray luminosity has been measured (12 hosts and the Sun), today's XUV comes from it:
+the EUV is scaled from the X-ray surface flux, $F_\mathrm{EUV}/F_\mathrm{X}=460\,F_\mathrm{X}^{-0.425}$
+\citep{king18}, relative to the Sun treated the same way ($L_\mathrm{X}=10^{27.35}$~erg\,s$^{-1}$,
+\citealt{judge03}); this gives TRAPPIST-1 $7.4\times10^{-4}L_\mathrm{bol}$ (\citealt{wheatley17}:
+6--9$\times10^{-4}$). The lifetime dose stays on the mass scaling: anchoring it on today's activity
+recovers fewer bodies in leave-one-out (16 instead of 19 of 20), as fully convective M dwarfs stay
+active for Gyr and then spin down fast \citep{pass22}, so a quiet star today does not date its youth.
+A planet whose ground, black and with the heat spread round it, is above the dry peridotite solidus
+(1393~K, \citealt{hirschmann00}) has a global magma ocean. The melt holds most of the volatiles and
+returns what escapes, so escape reaches only the airborne share: $r$ is multiplied by $1+400$, the
+dissolved-to-air ratio of \citet{nguyen26}.
 
 \subsection{Volatiles}
 The background pressure scales with Earth's inventory per unit mass as $g^2$. Water is lost at the
@@ -156,7 +168,9 @@ equals an outgassing rate proportional to mass and fading with age. Its single r
 normalised so that Earth at 288~K needs 420~ppm---the only place where Earth's temperature enters,
 and it enters the carbon cycle, not the radiation. A frozen planet that had water keeps 1\,\% of its
 carbon in the air \citep{menou15}.
-\todo{volcanic outgassing and magma-ocean atmospheres (in progress) to be described here.}\regen
+On a magma-ocean planet (\S\ref{sec:retention}) there is no liquid water and no weathering, so the
+kept carbon stays in the air as CO$_2$: 55~Cnc~e carries 580~bar, TOI-561~b 0.34~bar. Volcanic
+resupply of solid planets beyond the steady outgassing rate is not modelled.\regen
 
 \subsection{Radiative--convective column}\label{sec:column}
 The climate is a single 40-layer column: a moist adiabat (a steam branch above 50\,\% vapour),
@@ -229,7 +243,9 @@ CH$_4$ & scaled to AR6 forcing 0.54 W\,m$^{-2}$ & forcing (its row is a calibrat
 Shortwave & RRTMG-SW 4.0 on the column's profiles & no \\
 Clouds, ground albedo & CERES EBAF Ed4.0 fluxes & no (fluxes, not $T_s$) \\
 Locked day-side deck & SAM cloud-permitting, 2 planets & albedo (2 rows are calibrations) \\
-Cosmic shoreline & 18 bodies, leave-one-out & surface pressure, not $T_s$ \\
+Cosmic shoreline & 20 bodies, leave-one-out & surface pressure, not $T_s$ \\
+Host X-ray & 12 stars, EUV from \citet{king18} & no \\
+Magma shelter & \citet{nguyen26} ratio 400 & no (taken as given) \\
 HZ edges & \citet{kopparapu14} & taken as given \\
 Weathering rate & Earth 288 K needs 420 ppm & yes, one rate constant \\
 Venus deck & \citet{haus16} profiles & no (optical depth 34.7 vs 35.0) \\
@@ -350,20 +366,23 @@ Model twin freezes & & 0.371$^a$ & 0.484$^a$ & \\
 \subsection{The cosmic shoreline and JWST}\label{sec:shoreline}
 Thirteen rocky planets observed in thermal emission by JWST show no thick atmosphere
 (\citealt{greene23,zieba23,kreidberg19,xue24,weinermansfield24,wachiraphan25,zhang24,fortune25,crossfield22,xue25,allen25,meiervaldes25,luque25});
-together with Mercury, the Moon, Mars, Earth and Venus they bound the shoreline. Each body's band of
-surface pressure is what is known of it ($<0.1$~bar for the JWST planets). The fit searches
-$s$, $n$ (and optionally $q$) to minimise the bodies outside their band, then the decades outside,
-then to maximise the smallest margin. With $q=2$ and lava worlds left out, $s=2.0$, $n=2.5$ places
-all 18 bodies inside, with 0.41~dex of room at the tightest; the plateau spans $s=1.26$--2.51,
-$n=1.75$--3.5 (Figure~\ref{fig:shoreline}). Refitting without each body predicts it correctly for
-16 of 18, all thirteen JWST planets included; the misses are the edges of the sample (without Mars
-nothing bounds the line from below, without Venus nothing from above). The lava worlds 55~Cnc~e and
-TOI-561~b, which do show atmospheres \citep{hu24,teske25}, are not recovered by any escape law that
-strips the others, consistent with outgassed rather than retained air. The fit leaves
-TRAPPIST-1~e, f and g with 0.007, 0.004 and 0.05~bar.\regen
+together with Mercury, the Moon, Mars, Earth, Venus and the two lava worlds that do show
+atmospheres, 55~Cnc~e and TOI-561~b \citep{hu24,teske25}, they bound the shoreline. Each body's band
+of surface pressure is what is known of it ($<0.1$~bar for the bare JWST planets, $>0.1$~bar for the
+lava worlds). The fit searches $s$, $n$ and $q$ to minimise the bodies outside their band, then the
+decades outside, then to maximise the smallest margin; since $q$ also sets the water lost to escape,
+the climate is solved at each $q$. $s=2.82$, $n=3.25$, $q=2.5$ places all 20 bodies inside, with
+0.47~dex of room at the tightest; the plateau spans $s=1.78$--5.62, $n=2.5$--4.5, $q=2$--5
+(Figure~\ref{fig:shoreline}). Refitting without each body predicts it correctly for 19 of 20\regen;
+the miss is LTT~1445~A~b (0.95~bar when held out). Without the magma-ocean shelter no escape law
+that strips the bare rocks leaves the lava worlds air (15 of 20); with the lava worlds left out the
+sample has no upper bound but Venus, and Mars and Venus fail when held out (15 of 18). 55~Cnc~e keeps
+580~bar for any shelter above $\sim$10; TOI-561~b, whose star has no X-ray measurement, keeps
+0.34~bar and needs a shelter of $\gtrsim300$. The hottest bare rock, GJ~367~b, sits 2\,\% below the
+solidus. The fit leaves TRAPPIST-1~e, f and g with 0.017, 1.3 and 0.37~bar.\regen
 
 \paperfig{fig7-shoreline}{fig:shoreline}{Escape velocity against cumulative XUV dose relative to Earth, with
-the fitted shoreline ($s=2.0$, $n=2.5$). Symbols: JWST rocky planets, Solar System bodies, lava worlds;
+the fitted shoreline ($s=2.82$, $n=3.25$). Symbols: JWST rocky planets, Solar System bodies, lava worlds;
 leave-one-out misses circled.}
 
 \subsection{Catalogue planets and their uncertainty}\label{sec:catalogue}
@@ -423,10 +442,12 @@ threshold is the 1D one, while a GCM also moves heat to the night and dries the 
 planets. SO$_2$, sub-Lorentzian CO$_2$ wings and the deck's shortwave are missing.
 \item \textbf{Titan} passes through cancelling omissions (N$_2$--CH$_4$ pairs, haze).
 \item \textbf{Stellar spectra} of M dwarfs are Planck curves reshaping the solar spectrum, not model
-atmospheres with molecular bands. The pre-main-sequence phase, flares and \todo{measured XUV}
-are not yet included.
+atmospheres with molecular bands. The pre-main-sequence phase and flares are not included; today's XUV is measured for 12 hosts
+only, from one or two X-ray epochs, and M-dwarf EUV reconstructions disagree by up to ten times
+(\citealt{diamondlowe24} give $3.5\times10^{-4}$ for LTT~1445~A where the X-ray scaling gives
+$2.2\times10^{-5}$).
 \item \textbf{Escape.} The shoreline is an empirical boundary with three constants; the misses at
-the edges of the leave-one-out and the lava worlds show its range. Correlations between stellar and
+LTT~1445~A~b and the shelter TOI-561~b needs show its range. Correlations between stellar and
 orbital errors are not sampled (archives publish none), which over-states the flux error where $a$
 was derived from $M_\star$.
 \item \textbf{Biosphere timings} are Earth's (life at 0.7~Gyr, oxygenic photosynthesis at 1.5~Gyr) and
