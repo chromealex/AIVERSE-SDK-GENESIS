@@ -41,17 +41,19 @@ atmosphere, a solvent inventory and the furthest stage a biosphere could plausib
 Each step is a published, low-order physical model: stellar ageing, bulk composition, an
 escape-velocity versus cumulative-XUV ``cosmic shoreline'', a carbonate--silicate thermostat,
 and a 40-layer radiative--convective column with HITRAN~2016 correlated-$k$ opacities,
-MT\_CKD~3.2 water continuum, six collision-induced absorption pairs and RRTMG-SW shortwave
+MT\_CKD~3.2 water continuum, seven collision-induced absorption pairs and RRTMG-SW shortwave
 tables weighted by the star's spectrum. Nothing is tuned to the temperature of any planet.
 Every output carries its provenance (observed, derived or assumed, with the formula and its
 DOI), and the whole method runs bit-for-bit identically in fixed-point and floating-point
 arithmetic on Linux, macOS and Windows. We validate it against references it was not fitted to:
 line-by-line radiative transfer (outgoing longwave within 4~W\,m$^{-2}$ rms over 85 atmospheres),
-Earth from astronomy alone (292~K, Bond albedo 0.289), Mars (214~K), Venus (744~K), Titan (95.6~K),
+Earth from astronomy alone (292~K, Bond albedo 0.289), Mars (214~K), Venus (746~K), Titan (94.9~K),
 the THAI TRAPPIST-1e intercomparison, published habitable-zone edges, cloud-permitting
 simulations of tidally locked planets and JWST thermal-emission constraints on 15 rocky planets
-(19 of 20 bodies recovered in leave-one-out, the lava worlds included). We list where it fails: thick CO$_2$ atmospheres
-of locked planets, the outer habitable-zone edge and the locked inner edge.
+(19 of 20 bodies recovered in leave-one-out, the lava worlds included). Its own column puts the outer
+habitable-zone edge within 8\,\% of \citet{kopparapu14} around a Sun-like star and the runaway edge of a locked
+planet at 1.59~$\Searth$ (1.63 in CAM3). We list where it fails: a dry thick CO$_2$ atmosphere of a locked
+planet (THAI Ben2) and the outer edge under M dwarfs.
 Propagating the catalogue's one-sigma errors shows that measurement uncertainty alone decides the
 verdict for TRAPPIST-1~e, Kepler-186~f, Kepler-452~b and Teegarden's Star~b, while Proxima~b,
 LHS~1140~b and K2-18~b are robust. The model, its tests and every figure are reproducible
@@ -166,20 +168,27 @@ carbonate--silicate balance of \citet{walker81} with the land and pressure depen
 \citet{abbot12}: weathering $\propto (p/p_\oplus)^{0.5}e^{0.09\Delta T}(1+0.045\Delta T)^{0.65}$
 equals an outgassing rate proportional to mass and fading with age. Its single rate constant is
 normalised so that Earth at 288~K needs 420~ppm---the only place where Earth's temperature enters,
-and it enters the carbon cycle, not the radiation. A frozen planet that had water keeps 1\,\% of its
-carbon in the air \citep{menou15}.
+and it enters the carbon cycle, not the radiation. A frozen planet stops weathering but not
+outgassing: with plate tectonics it builds up CO$_2$ at Earth's degassing rate, $\sim6\times10^{12}$~mol\,yr$^{-1}$
+\citep{marty98} fading as $t^{-1/2}$, until its warmest belt thaws (the snowball edge, \citealt{hoffman98,menou15})
+or the 8~bar cap; a Mars-size stagnant lid \citep{kite09} keeps 1\,\% of its carbon in the air, with a
+linear ramp between 0.3 and 0.6~M$_\oplus$ (an assumption).
 On a magma-ocean planet (\S\ref{sec:retention}) there is no liquid water and no weathering, so the
 kept carbon stays in the air as CO$_2$: 55~Cnc~e carries 580~bar, TOI-561~b 0.34~bar. Volcanic
 resupply of solid planets beyond the steady outgassing rate is not modelled.\regen
 
 \subsection{Radiative--convective column}\label{sec:column}
 The climate is a single 40-layer column: a moist adiabat (a steam branch above 50\,\% vapour),
-relative humidity $0.77(p/p_s)^{1/4}$ \citep{manabe67}, and a skin stratosphere.
+relative humidity $0.77(p/p_s)^{1/4}$ \citep{manabe67}, a skin stratosphere, CO$_2$ following its
+frost point aloft where it is half the air or more \citep{kasting91}, and methane cold-trapped at the
+ground's relative humidity.
 \textbf{Longwave:} H$_2$O and CO$_2$ in 19 bands $\times$ 7 $g$-points of correlated-$k$ tables built
-from HITRAN~2016 lines \citep{gordon17} with Lorentz shapes cut at 25~cm$^{-1}$; the MT\_CKD~3.2
+from HITRAN~2016 lines \citep{gordon17}: CO$_2$ in N$_2$ with Lorentz shapes cut at 25~cm$^{-1}$, as in the
+line-by-line reference, and CO$_2$ broadened by itself with the sub-Lorentzian far wings of
+\citet{perrin89} to 500~cm$^{-1}$, mixed in proportion to the CO$_2$ share; the MT\_CKD~3.2
 self and foreign water continuum \citep{mlawer12}; collision-induced absorption of CO$_2$--CO$_2$
 \citep{karman19}, N$_2$--N$_2$, N$_2$--H$_2$, H$_2$--H$_2$ \citep{richard12} and CO$_2$--H$_2$,
-CO$_2$--CH$_4$ \citep{turbet20} on 60 sub-bands of at most 50~cm$^{-1}$ with their own Planck source;
+CO$_2$--CH$_4$ \citep{turbet20}, N$_2$--CH$_4$ \citep{borysow93} on 60 sub-bands of at most 50~cm$^{-1}$ with their own Planck source;
 CH$_4$ as band absorption scaled to its AR6 forcing \citep{forster21}. \textbf{Shortwave:} RRTMG-SW~4.0
 \citep{iacono08} run once on the column's own profiles (8 surface temperatures 200--330~K, 3
 wetnesses, CO$_2$ 0--97\,\%, 0.3--3 Earth columns, with and without O$_2$/O$_3$) and stored per band
@@ -191,7 +200,10 @@ longwave and shortwave effects are set by Earth's measured radiation budget \cit
 scaled by wetness and held fixed with temperature (no cloud feedback). \textbf{Locked planets:}
 day--night redistribution follows \citet{koll22}; a tidally locked water planet carries a thick
 day-side deck whose cover rises linearly with the flux, fitted on the cloud-permitting simulations
-of \citet{yang23} (\S\ref{sec:locked}). \textbf{Venus-type airs:} an observed sulfuric-acid deck
+of \citet{yang23} (\S\ref{sec:locked}), and runs away where it absorbs more than its saturated day
+side and its dry night side (30\,\% free-tropospheric humidity, \citealt{yangabbot14}) emit together.
+\textbf{Hazes:} a measured share of absorbed sunlight taken up by a high haze clear in the infrared
+returns half of it to space (Titan, \citealt{tomasko08}). \textbf{Venus-type airs:} an observed sulfuric-acid deck
 (four modes of \citealt{haus16}, Mie optics of 75\,\% H$_2$SO$_4$) enters as a grey absorber per band,
 with a temperature floor from the grey radiative equilibrium of \citet{robinson12}; it is used
 only where observed (\S\ref{sec:solar}).
@@ -238,7 +250,9 @@ Rows that fail are kept and labelled \emph{known miss} rather than removed.
 \startdata
 H$_2$O, CO$_2$ lines & HITRAN 2016 as correlated-$k$ & no \\
 Water continuum & MT\_CKD 3.2 & no \\
+CO$_2$ in CO$_2$ & self broadening, far wings \citep{perrin89} & no \\
 Collision pairs & HITRAN CIA; \citet{turbet20} & no \\
+Locked night side & 30\,\% humidity \citep{yangabbot14} & no (a GCM's value) \\
 CH$_4$ & scaled to AR6 forcing 0.54 W\,m$^{-2}$ & forcing (its row is a calibration) \\
 Shortwave & RRTMG-SW 4.0 on the column's profiles & no \\
 Clouds, ground albedo & CERES EBAF Ed4.0 fluxes & no (fluxes, not $T_s$) \\
@@ -292,13 +306,17 @@ which includes cloud and ice feedbacks the model lacks. The air absorbs 76~W\,m$
 (observed $\sim$79; \citealt{wild13}). An Earth twin reflects 0.29 of sunlight, 0.21 of a 3300~K
 star's light and 0.17 of TRAPPIST-1's (Figure~\ref{fig:sw}).
 \textbf{Mars} with its measured 610~Pa and albedo is 213.8~K (observed $\sim$210~K).
-\textbf{Venus} with 92~bar, 30~ppm water and its acid deck is 744~K (observed 737~K); the deck's
-greenhouse is 153~K against 140~K in \citet{bullock01}. This depends on where sunlight is
+\textbf{Venus} with 92~bar, 30~ppm water and its acid deck is 746~K (observed 737~K); the deck's
+greenhouse is 134~K against 140~K in \citet{bullock01}. This depends on where sunlight is
 absorbed: moving the half-absorption level between $1.2\times10^4$ and $1.75\times10^4$~Pa gives
-725--771~K (\S\ref{sec:limits}). \textbf{Titan}, outside the model's design range, is 95.6~K
-(observed 93.7~K) with N$_2$--N$_2$ and 0.1\,\% H$_2$; two missing terms (N$_2$--CH$_4$ pairs and the
-haze anti-greenhouse, $\sim$9~K) partly cancel. \textbf{Early Mars} at 75\,\% of today's Sun with 2~bar
-CO$_2$ and 6\,\% H$_2$ is 266~K against 273~K in \citet{turbet20} (218~K without H$_2$).
+725--771~K (\S\ref{sec:limits}). \textbf{Titan}, outside the model's design range, is 94.9~K
+(observed 93.7~K) with its measured 0.1\,\% H$_2$ and 5.7\,\% CH$_4$ \citep{niemann10}: N$_2$--N$_2$,
+N$_2$--H$_2$ and N$_2$--CH$_4$ pairs \citep{borysow93} carry the greenhouse (N$_2$--CH$_4$ adds 6.8~K;
+methane condenses aloft at the ground's relative humidity), and the haze, which takes up half of the
+absorbed sunlight above 80~km \citep{tomasko08} and returns half of that to space, cools the surface by
+7.4~K, the anti-greenhouse of \citet{mckay91} ($\sim$9~K). \textbf{Early Mars} at 75\,\% of today's Sun with 2~bar
+CO$_2$ and 6\,\% H$_2$ is 266.5~K against 273~K in \citet{turbet20} (218~K without H$_2$), dry where theirs
+holds 80\,\% humidity.
 
 \paperfig{fig4-shortwave-teff}{fig:sw}{Bond albedo of an Earth twin at 288~K against the star's effective
 temperature: clear sky, Earth clouds, and the locked day-side deck.}
@@ -308,8 +326,9 @@ For the four THAI cases \citep{turbet22,sergeev22} the model's sphere-average te
 within the spread of the GCMs widened by 10~K for both ocean cases and for the thin dry N$_2$ case
 (Table~\ref{tab:thai}). The dry cases have no clouds, so their albedo tests the shortwave alone:
 0.28 for N$_2$ (GCMs 0.27--0.30) and 0.23 for 1~bar CO$_2$ (0.18--0.22). Ben2 nevertheless comes out
-260~K against 239--245~K: with its albedo right, the excess lies in the longwave of a thick CO$_2$ air
-or its day--night transport (known miss). Hab1 reflects 0.18 against the GCMs' 0.22--0.28 because its
+267~K against 239--245~K (known miss). The self-broadened CO$_2$ lines with far wings that the outer edge
+needs (\S\ref{sec:hz}) warm it by 7~K over N$_2$-broadened lines; the THAI GCMs carry such wings too, so we
+attribute the gap to three dimensions: one column with a day--night scaling and no night-side inversion. Hab1 reflects 0.18 against the GCMs' 0.22--0.28 because its
 deck follows the cloud-permitting model, which gives this planet 0.18.
 
 \begin{deluxetable}{lrrl}
@@ -317,9 +336,9 @@ deck follows the cloud-permitting model, which gives this planet 0.18.
 \tablehead{\colhead{Case} & \colhead{Model} & \colhead{GCMs} & \colhead{Result}}
 \startdata
 Ben1 $T$ (K) & 207.5 & 213--220 & pass \\
-Ben2 $T$ (K) & 260.7 & 239--245 & known miss \\
+Ben2 $T$ (K) & 267.4 & 239--245 & known miss \\
 Hab1 $T$ (K) & 250.4 & 231.6--245.6 & pass \\
-Hab2 $T$ (K) & 280.6 & 270.9--295.2 & pass \\
+Hab2 $T$ (K) & 281.2 & 270.9--295.2 & pass \\
 Ben1 albedo & 0.28 & 0.27--0.30 & pass \\
 Ben2 albedo & 0.23 & 0.18--0.22 & pass \\
 Hab1 albedo & 0.18 & 0.22--0.28 & known miss \\
@@ -342,10 +361,19 @@ Set up as the 1D models are (1~bar N$_2$, 330~ppm CO$_2$, saturated, ground 0.32
 column's steam emission limit is 272.7~W\,m$^{-2}$ (1D models $\sim$280; \citealt{goldblatt13}), and the
 runaway flux it implies is within 5--7\,\% of \citet{kopparapu14} from 2600 to 5780~K
 (Table~\ref{tab:hz}, Figure~\ref{fig:hz}). It is 14\,\% low at 7200~K, where the shortwave tables end
-before the steam air's Rayleigh reflection matters. At the outer edge the column is 30--45\,\% further
-in: under 8~bar CO$_2$ a 273~K surface emits $\sim$86~W\,m$^{-2}$, about 20 more than the 1D models
-need, which points to the CO$_2$ far wings and continuum and to missing CO$_2$ condensation. An Earth
-twin locked around a 3400~K star runs away at 1.13~$\Searth$ against 1.63 in CAM3 \citep{yang14}.
+before the steam air's Rayleigh reflection matters. At the outer edge, 8~bar of CO$_2$ over a 273~K
+surface puts the column's edge at 0.386~$\Searth$ for the Sun (0.356 in \citealt{kopparapu14}) and the
+model's Earth twin freezes over below 0.358~$\Searth$. Three pieces of the physics of the 1D models carry
+this: CO$_2$ lines broadened by CO$_2$ itself with the sub-Lorentzian far wings of \citet{perrin89} to
+500~cm$^{-1}$, mixed with the N$_2$-broadened table in proportion to the CO$_2$ share; CO$_2$ condensing
+aloft in an air that is mostly CO$_2$ \citep{kasting91}; and a frozen planet with plate tectonics
+building up the CO$_2$ of its volcanoes \citep{hoffman98,marty98} until its warmest belt thaws (Mars-size
+stagnant lids keep 1\,\% of their carbon; \citealt{kite09}). Without them the edges were 30--45\,\%
+further in. Under a 3400~K star they remain 10--21\,\% inside (known misses): the 8~bar air reflects less
+of a Planck-shaped red star's light in our tables. A locked Earth twin around a 3400~K star runs away
+at 1.59~$\Searth$ against 1.63 in CAM3 \citep{yang14}: its day side under the deck is saturated, while the
+clear night side, with the 30\,\% free-tropospheric humidity of the two-column model of
+\citet{yangabbot14}, radiates $\sim$390~W\,m$^{-2}$ as a fin (1.13~$\Searth$ with the deck alone).
 
 \begin{deluxetable}{lrrrr}
 \tablecaption{Edges for 1 M$_\oplus$, in $\Searth$.\label{tab:hz}}
@@ -354,8 +382,8 @@ twin locked around a 3400~K star runs away at 1.13~$\Searth$ against 1.63 in CAM
 K14 runaway & 0.913 & 0.930 & 1.107 & 1.296 \\
 Column runaway & 0.866 & 0.902 & 1.035 & 1.112$^a$ \\
 K14 max.\ greenhouse & & 0.244 & 0.356 & \\
-Column, 8 bar CO$_2$ & & 0.356$^a$ & 0.465$^a$ & \\
-Model twin freezes & & 0.371$^a$ & 0.484$^a$ & \\
+Column, 8 bar CO$_2$ & & 0.296$^a$ & 0.386 & \\
+Model twin freezes & & 0.270$^a$ & 0.358 & \\
 \enddata
 \tablecomments{$^a$ Known miss. K14: \citet{kopparapu14}.}
 \end{deluxetable}
@@ -389,7 +417,8 @@ leave-one-out misses circled.}
 Table~\ref{tab:catalogue} gives the 15 catalogue bodies with the spread from their published errors
 (256 samples). Errors alone decide the verdict for several planets: TRAPPIST-1~e sits between frozen and
 temperate (44 and 46\,\% of samples) and loses its air in 10\,\%; TRAPPIST-1~f keeps its air in every sample,
-with plants in half; Kepler-442~b and Kepler-452~b span frozen
+with plants in three quarters; TRAPPIST-1~g, whose plate tectonics lets degassed CO$_2$ build up under
+ice, thaws at $\sim$4.7~bar in 99\,\%; Kepler-186~f splits frozen and temperate; Kepler-442~b and Kepler-452~b span frozen
 to runaway because orbit, radius and star are known to 20--30\,\%; Teegarden's Star~b ranges from
 airless to runaway. Proxima~b, LHS~1140~b and K2-18~b keep their verdict in every sample.
 Figure~\ref{fig:verdicts} shows the shares; Figure~\ref{fig:timelines} follows each planet through
@@ -402,16 +431,16 @@ its star's life.\regen
 \startdata
 TRAPPIST-1 d & 1.10 (1.06--1.14) & 2 ($-1$--4) & 7.6 (3.2--31) & airless 57, runaway 43 & none 100 \\
 TRAPPIST-1 e & 0.64 (0.61--0.66) & $-28$ ($-32$--$-21$) & 1810 (760--7510) & temperate 46, frozen 44, airless 10 & none 46, plants 36, microbial 10 \\
-TRAPPIST-1 f & 0.37 (0.35--0.38) & $-22$ ($-43$--0) & $1.3\times10^{5}$ & temperate 100 & plants 51, microbial 49 \\
-TRAPPIST-1 g & 0.25 (0.24--0.26) & $-71$ ($-77$--$-33$) & $4.6\times10^{4}$ & frozen 68, temperate 32 & subsurf.\ 68, microbial 32 \\
-Proxima Cen b & 0.64 (0.61--0.68) & $-6$ ($-6$--$-3$) & $4.8\times10^{4}$ & temperate 100 & plants 100 \\
-Kepler-442 b & 0.67 (0.31--1.02) & 3 ($-57$--15) & $3.5\times10^{5}$ & temperate 74, frozen 23, runaway 3 & plants 52, subsurf.\ 23, animals 22 \\
-Kepler-186 f & 0.29 (0.16--0.40) & $-59$ ($-93$--$-5$) & $3.5\times10^{5}$ & frozen 61, temperate 39 & subsurf.\ 61, plants 39 \\
-Kepler-452 b & 1.10 (0.92--1.41) & 43 (26--331) & $8.8\times10^{5}$ & temperate 56, runaway 36, giant-star 8 & none 44, animals 34, plants 21 \\
-TOI-700 d & 0.86 (0.77--0.96) & 4 ($-1$--10) & $4.6\times10^{4}$ & temperate 88, runaway 11 & plants 88, none 11 \\
-LHS 1140 b & 0.44 (0.41--0.48) & 13 (12--15) & $5.4\times10^{5}$ & temperate 100 & plants 100 \\
-Teegarden b & 1.09 (0.83--1.35) & 11 ($-3$--29) & 9290 (72--$6.3\times10^{4}$) & airless 37, runaway 32, temp.\ 27 & none 73, plants 26 \\
-K2-18 b & 1.00 (0.91--1.07) & 54 (42--64) & $3.1\times10^{5}$ & envelope 98, temp.\ 2 & none 98, plants 2 \\
+TRAPPIST-1 f & 0.37 (0.35--0.38) & $-13$ ($-35$--1) & $1.3\times10^{5}$ & temperate 100 & plants 73, microbial 27 \\
+TRAPPIST-1 g & 0.25 (0.24--0.26) & $-1$ ($-2$--0) & $4.7\times10^{5}$ & temperate 99, frozen 1 & microbial 92, plants 7 \\
+Proxima Cen b & 0.64 (0.62--0.68) & $-6$ ($-6$--$-3$) & $4.5\times10^{4}$ & temperate 100 & plants 100 \\
+Kepler-442 b & 0.67 (0.31--1.02) & 3 ($-132$--15) & $3.4\times10^{5}$ & temperate 82, frozen 16, runaway 2 & plants 58, animals 23, subsurf.\ 16 \\
+Kepler-186 f & 0.29 (0.16--0.40) & $-8$ ($-233$--$-4$) & $7.3\times10^{5}$ & temperate 52, frozen 48 & plants 52, subsurf.\ 48 \\
+Kepler-452 b & 1.10 (0.92--1.41) & 43 (26--401) & $8.8\times10^{5}$ & temperate 56, runaway 36, giant-star 8 & none 44, animals 34, plants 21 \\
+TOI-700 d & 0.86 (0.77--0.96) & 4 ($-1$--10) & $4.6\times10^{4}$ & temperate 89, runaway 11 & plants 89, none 11 \\
+LHS 1140 b & 0.44 (0.41--0.48) & 14 (14--15) & $5.0\times10^{5}$ & temperate 100 & plants 100 \\
+Teegarden b & 1.09 (0.84--1.35) & 8 ($-3$--29) & 611 (72--$5.9\times10^{4}$) & airless 42, temp.\ 29, runaway 20, dry 9 & none 69, plants 27 \\
+K2-18 b & 1.00 (0.91--1.07) & 123 (115--129) & $9.7\times10^{5}$ & envelope 98, temp.\ 2 & none 98, plants 2 \\
 \enddata
 \tablecomments{Shares in percent of samples. Earth, Mars and Venus use measured surface values and
 have no spread. Model error is not included.}
@@ -432,16 +461,18 @@ verdicts above.
 \item \textbf{One column.} The model is a global mean with a warmest belt and, for locked planets, a
 day and night side from a scaling. Heat transport, sea-ice dynamics and cloud feedbacks are absent;
 clouds are Earth's at every temperature (with the locked deck the exception).
-\item \textbf{Thick CO$_2$ airs.} THAI Ben2 is 15--20~K too warm with the right albedo, and the
-maximum-greenhouse edge sits 30--45\,\% too far in; both point to CO$_2$ far wings, CO$_2$ pairs and
-missing CO$_2$ condensation. The cold edge of the habitable zone is therefore narrower than in the
-literature.
-\item \textbf{Inner edge of locked planets.} 1.13~$\Searth$ against 1.63 in CAM3: the absorbed-flux
-threshold is the 1D one, while a GCM also moves heat to the night and dries the upper air.
+\item \textbf{Thick CO$_2$ airs.} THAI Ben2, dry under 1~bar of CO$_2$, is 25~K too warm with the right
+albedo, which we attribute to three-dimensional effects a single column lacks. Under M dwarfs the
+outer edge is still 10--21\,\% inside the 1D models'. Frozen planets build up CO$_2$ only with plate
+tectonics, and the switch between 0.3 and 0.6~M$_\oplus$ is an assumption.
+\item \textbf{Inner edge of locked planets.} The night side is a radiator fin at the runaway edge
+(1.59 against 1.63~$\Searth$ in CAM3), with the GCM's night-side humidity; inside the edge the climate
+is still one column without it.
 \item \textbf{Venus} rests on a temperature floor rather than a solved radiative equilibrium, so its
 744~K moves by $\pm25$~K with the assumed absorption level and the deck is not derived for other
-planets. SO$_2$, sub-Lorentzian CO$_2$ wings and the deck's shortwave are missing.
-\item \textbf{Titan} passes through cancelling omissions (N$_2$--CH$_4$ pairs, haze).
+planets. SO$_2$ and the deck's shortwave are missing.
+\item \textbf{Titan}'s haze enters as a measured share of absorbed sunlight, not from its optical
+properties, and its methane as a measured surface share; neither is derived for other planets.
 \item \textbf{Stellar spectra} of M dwarfs are Planck curves reshaping the solar spectrum, not model
 atmospheres with molecular bands. The pre-main-sequence phase and flares are not included; today's XUV is measured for 12 hosts
 only, from one or two X-ray epochs, and M-dwarf EUV reconstructions disagree by up to ten times
@@ -472,10 +503,11 @@ Zenodo with DOIs \todo{DOIs for GENESIS and AIVERSE releases; CITATION.cff}.
 \section{Conclusions}\label{sec:conclusions}
 
 A deterministic one-column pipeline with published physics at each step reproduces Earth from its
-astronomy within 4~K, Mars, Venus and Titan within 8~K, three of four THAI cases, the runaway edge
-within 7\,\% for most stars and the atmospheric non-detections of 13 JWST rocky planets, with nothing
-tuned to the temperature of any of them. Its misses are concentrated in thick CO$_2$ atmospheres and
-in three-dimensional effects on tidally locked planets. For several of the best-known temperate
+astronomy within 4~K, Mars, Venus and Titan within 9~K, three of four THAI cases, the runaway edge
+within 7\,\% for most stars, the outer edge within 8\,\% around a Sun-like star, the runaway edge of a
+locked planet within 3\,\% of CAM3 and the atmospheric non-detections of 13 JWST rocky planets, with
+nothing tuned to the temperature of any of them. Its misses are concentrated in a dry thick CO$_2$ air
+on a locked planet and in the outer edge under red stars. For several of the best-known temperate
 exoplanets the measurement errors alone are enough to change the answer, which argues for quoting
 habitability verdicts with their spread. \todo{one sentence on what the model is for: screening and
 exploring, not replacing GCMs.}

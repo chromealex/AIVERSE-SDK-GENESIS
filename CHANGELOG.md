@@ -8,6 +8,13 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Changed: the exoplanet model's remaining known misses (paper A)
+- CO2 in a CO2 air: a second correlated-k table of self-broadened CO2 lines with Perrin & Hartmann (1989) far wings to 500 cm-1 (`tools/validation/co2_wings.py`, `write_co2self.py`), mixed with the N2-broadened table by the CO2 share; CO2 follows its frost point aloft where it is half the air or more. The column's maximum-greenhouse edge for the Sun is 0.386 S_earth (Kopparapu 0.356; was 0.464).
+- Frozen planets with plate tectonics build up the CO2 of their volcanoes until they thaw; Mars-size stagnant lids keep 1 % (ramp 0.3-0.6 M_earth). The Earth twin freezes over below 0.358 S_earth (was 0.484). TRAPPIST-1 g now thaws (~4.6 bar CO2, open water, microbes).
+- Locked water planets run away where the saturated day side under its deck and the dry night side (30 % humidity, Yang & Abbot 2014) cannot emit what they absorb; reply `nightRadiatorWm2`. Inner edge around a 3400 K star 1.59 S_earth (CAM3 1.63; was 1.13).
+- Titan: N2-CH4 pairs (HITRAN, Borysow & Tang 1993), methane cold trap, new inputs `methanePpm` and `hazeAbsorbedShare` (anti-greenhouse): 94.9 K (observed 93.7).
+- Still known: THAI Ben2 267 K against 239-245 K, the outer edge under a 3400 K star 10-21 % inside, LTT 1445 A b in the shoreline's leave-one-out.
+
 ### Added: the atlas in the living world and in games
 - `world` takes `atlas` (0/1, default on for `planet`/`exoplanet` requests) and adds the planet's `atlas` (the `atlas` method's reply, no extinct lines) to the reply; additive, schema stays 30. `src/AtlasPick.h` picks the atlas species of a place (biome nearest its latitude, seas for swimmers). `genesis_scene`, `genesis_wild` and `kit::read` use them instead of `bodyPlans`/`plantPlans`: the same species ids, plans, colours and mesh vectors as the atlas tree. `kit::Animal`/`kit::Plant` gain `id`, `mesh`, `biomes`; `kit::Planet` gains `atlas`, `landBiome`, `seaBiome`, `atlasAnimals`, `atlasPlants`; `kit::read` takes the latitude. `atlas` biomes gain `latMeanTenths`.
 
