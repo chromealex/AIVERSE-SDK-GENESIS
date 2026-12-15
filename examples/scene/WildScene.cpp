@@ -13,7 +13,7 @@
 // (src/Quest.h), drag / arrows orbit, wheel / +- zoom.
 // Env: GENESIS_WILD_DENSITY=permille (1000), GENESIS_WILD_SCRIPT=overview|walk|approach|flock|fire|village (scripted
 //      player for captures; fire: set the land ahead alight and watch, village: walk to the first village),
-//      GENESIS_WILD_REALM=0 no weather, fire or people, GENESIS_WILD_WEATHER=clear|cloudy|fog|rain|storm|snow|blizzard
+//      GENESIS_WILD_REALM=0 no weather, fire or people, GENESIS_WILD_WEATHER=clear|cloudy|fog|rain|storm|snow|blizzard|dust|global-dust|frost
 //      starts in the next spell of that weather, GENESIS_WILD_MINDS=auto|always|never the planet's people,
 //      GENESIS_SCENE_LATITUDE=tenths of a degree (450) the biome whose climate the weather follows,
 //      GENESIS_WILD_YEAR=0..1 the year's phase at the start (0 midwinter, 0.5 midsummer),
@@ -339,8 +339,15 @@ struct App {
         realm=std::move(r.realm);
         quests=std::make_unique<quest::Quests>(*realm,quest::Config{},0x51554553ULL);
         if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && *wx)
-            for (int k=0;k<7;++k) if (std::string(wx)==weather::name(weather::Sky(k))) realm->forecast(weather::Sky(k));
+            for (int k=0;k<weather::skies;++k) if (std::string(wx)==weather::name(weather::Sky(k))) realm->forecast(weather::Sky(k));
+        // GENESIS_WILD_WEATHER=global-dust: the peak of the next planet-encircling dust storm; =frost: a frosty spell.
+        if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && std::string(wx)=="global-dust") realm->forecastGlobalDust();
+        if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && std::string(wx)=="frost") realm->forecastFrost(600);
         realmView.build(*dev,r.mind);
+        {
+            const auto& sl=spec.look.soil;   // the planet's airborne dust is its fine soil (Mineral.h)
+            realmView.setDust({float(sl[0])*1e-3f,float(sl[1])*1e-3f,float(sl[2])*1e-3f});
+        }
         std::printf("realm: biome %s, people %s%s\n",r.biome>=0 ? biome::name(r.kind) : "(flat)",
             r.mind.present ? bodyplan::name(r.mind.body.niche) : "none",r.mind.present ? "" : (" ("+r.mind.reason+")").c_str());
     }
@@ -716,6 +723,7 @@ struct App {
         const int W=d.framebufferWidth(), H=d.framebufferHeight();
         if (realm) {
             realmView.light(renderer.lighting,baseLight,realm->now(),realmView.flash(wild->time()));
+            land.frost(realm->now().frostPermille,realm->now().frostCarbonDioxide);
             if (prismaOk && ++realmSkyFrame>=30) {
                 realmSkyFrame=0;
                 render::PhysicalSkySettings s;

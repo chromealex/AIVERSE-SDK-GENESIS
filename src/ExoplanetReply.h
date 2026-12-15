@@ -513,6 +513,15 @@ inline Expanded expand(const std::string& args) {
     sum.set("surfaceC",Value::number(number(value(p,"surfaceK")-273.15))).set("pressurePa",Value::number(number(value(p,"pressurePa"))))
        .set("starTemperatureK",Value::number(number(value(p,"starTemperatureK"))))
        .set("carbonDioxidePpm",Value::number(int64_t(p.env.carbon_ppm)));
+    // What the ground's minerals depend on (Mineral.h): the age the planet is seen at, its water,
+    // methane and whether it is molten.
+    {
+        const double at=value(p,"atAgeGyr");
+        sum.set("ageGyr",Value::number(number(at>0 ? at : value(p,"ageGyr"))))
+           .set("waterOceans",Value::number(number(value(p,"waterOceans"))))
+           .set("methanePpm",Value::number(number(value(p,"methanePpm"))))
+           .set("magmaOcean",Value::boolean_(value(p,"magmaOcean")>0));
+    }
     // A cloud deck over the whole planet (Venus): scenes draw its overcast glow.
     if (const double deck=value(p,"cloudDeckPa"); deck>0) sum.set("cloudDeckPa",Value::number(int64_t(deck+.5)));
     auto habitats=Value::array();

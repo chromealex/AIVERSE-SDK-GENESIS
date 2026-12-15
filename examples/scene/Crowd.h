@@ -760,21 +760,35 @@ public:
         const auto t=terrain_;
         heightCm_=[t](int64_t x,int64_t z) { return tw::heightAtCm(t,x,z); };
         plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM);
+        materials_.bare=cover_<=0 && !spec_.trees;
         materials_.load(dev);
         if (materials_.textured) {
             // The planet's colours over the textures' own: base colour = wanted / texture mean.
             const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
             for (int k=0;k<4;++k) {
                 auto& m=materials_.materials[std::size_t(k)];
-                const float3 w{std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
-                const auto mean=materials_.mean[std::size_t(k)];
-                m.baseColor={std::clamp(w.x/std::max(mean[0],.01f),0.f,3.f),std::clamp(w.y/std::max(mean[1],.01f),0.f,3.f),
-                             std::clamp(w.z/std::max(mean[2],.01f),0.f,3.f),1};
+                wantLinear_[std::size_t(k)]={std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
                 m.uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
             }
+            frostShown_=-1;
+            applyFrost(0,false);
         }
         std::printf("terra ground %s, %d tree species, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
             plants_.species,plants_.grass ? (plants_.meadow ? "plan meadow" : "terraweave classic") : "none");
+    }
+
+    // Frost on the bare ground (Weather.h `frostPermille`): water or CO2 ice whitens the textured
+    // ground materials in place (plants and the vertex-colour fallback keep their colours).
+    void frost(I permille,bool carbonDioxide) {
+        if (!materials_.textured) return;
+        // Patchy (hollows and stones stay dark), in tenths: tile materials are uploaded with the
+        // tile, so a change re-builds the tiles a few per frame (Land::update).
+        // A thin frost on grain tops brightens the ground far more than its share of the area
+        // (Viking Lander 2's frost was microns thick yet plainly white): square root of the cover.
+        const float f=std::round(std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*.85f*10.f)/10.f;
+        if (std::fabs(f-frostShown_)<.05f && carbonDioxide==frostCo2_) return;
+        applyFrost(f,carbonDioxide);
+        for (auto& [k,t]:tiles_) t.step=0;
     }
 
     void release(gfx::Device& dev) {
@@ -837,6 +851,23 @@ public:
     I built() const { return built_; }
 
 private:
+    std::array<float3,4> wantLinear_{};
+    float frostShown_=-1;
+    bool frostCo2_=false;
+    void applyFrost(float f,bool carbonDioxide) {
+        frostShown_=f; frostCo2_=carbonDioxide;
+        const auto ice=mineral::frostReflect(carbonDioxide);
+        const float3 frost{float(ice[0])*1e-3f,float(ice[1])*1e-3f,float(ice[2])*1e-3f};
+        for (int k=0;k<4;++k) {
+            auto& m=materials_.materials[std::size_t(k)];
+            // Rock faces hold less frost than flat ground.
+            const float fk=k==3 ? f*.4f : f;
+            const float3 w=wantLinear_[std::size_t(k)]*(1-fk)+frost*fk;
+            const auto mean=materials_.mean[std::size_t(k)];
+            m.baseColor={std::clamp(w.x/std::max(mean[0],.01f),0.f,3.f),std::clamp(w.y/std::max(mean[1],.01f),0.f,3.f),
+                         std::clamp(w.z/std::max(mean[2],.01f),0.f,3.f),1};
+        }
+    }
     struct Tile { render::Mesh mesh; std::unique_ptr<render::Model> model; int step=0, cx=0, cz=0; };
 
     static void releaseMesh(gfx::Device& dev,render::Mesh& m) {
