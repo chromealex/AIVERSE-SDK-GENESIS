@@ -160,6 +160,11 @@ void science() {
     const auto dryTitan=planet(R"({"name":"dry Titan","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
                                R"("radiusEarth":0.36,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
     CHECK(dryTitan["biochemistry"]["solvent"].str()=="methane-ethane" && dryTitan["biochemistry"]["speculative"].boolean());
+    // Hydrogen in a thick CO2 air (early Mars, faint Sun): CO2-H2 pairs warm it by tens of kelvin.
+    const char* young=R"({"name":"young Mars","starTemperatureK":5772,"starLuminositySun":0.75,"semiMajorAU":1.5237,"massEarth":0.1074,)"
+                      R"("radiusEarth":0.532,"pressurePa":200000,"carbonDioxidePpm":940000,"oceanPermille":0,"surfaceAlbedo":0.2,"biomes":false,"evolve":false)";
+    const auto noH2=planet(std::string(young)+"}"), withH2=planet(std::string(young)+R"(,"hydrogenPpm":60000})");
+    CHECK(value(withH2,"surfaceK")-value(noH2,"surfaceK")>30 && value(withH2,"hydrogenPpm")==60000);
 }
 
 // The planet through time: the young Sun is faint, life needs time, land waits

@@ -50,6 +50,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `massEarth`, `minimumMassEarth`, `radiusEarth` | M⊕, R⊕ | the planet (`pl_bmasse`, `pl_msinie`, `pl_rade`) |
 | `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
+| `hydrogenPpm` | | H2 share of the air, measured or posed (never derived): its collision-induced absorption with N2, CO2 and itself (Titan, early Mars) |
 | `waterVapourPpm`, `acidClouds` | ppm, 0/1 | measured Venus-type air: water vapour of a dry air and Venus's sulfuric-acid deck in the longwave (`venus` has 30 and 1; [validation](validation.md#venuss-acid-deck)); not derived for other planets |
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
@@ -219,11 +220,12 @@ locked planets, a night side), not a 3D climate model. Unknown quantities
 exoplanets; the reply flags every assumption, and `atmosphere: "retained"`
 shows the optimistic case. Not modelled: the pre-main-sequence superluminous
 phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
-hydrogen greenhouse warming (so early Mars stays frozen), hycean surfaces under
+hydrogen made by the planet itself (a measured or posed `hydrogenPpm` warms
+through its N2, CO2 and H2 pairs; without one early Mars stays frozen), hycean surfaces under
 envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),
 shortwave absorption by the air (vapour and CO2 take a red star's near
-infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–N2 and H2 collision
-absorption (Titan), the change of star temperature with age, CO2
+infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–CH4 pairs and the haze
+anti-greenhouse (Titan), the change of star temperature with age, CO2
 starvation of plants as the Sun brightens, tidal heating of the ice shell,
 the sulfur chemistry itself (the acid clouds are inferred from a Venus-like
 state), and any life chemistry beyond water and carbon: the other solvents
