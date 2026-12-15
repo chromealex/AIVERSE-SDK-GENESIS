@@ -10,9 +10,13 @@
 //            0.3-3 bar, wet and dry (ExoplanetReference.h)
 //   Earth    from astronomy alone, nothing tuned to its temperature: surface
 //            temperature, the warming of doubled CO2 (IPCC AR6)
-//   planets  Mars, Venus with their measured air and albedo; Titan, outside
+//   planets  Mars, Venus with their measured air and albedo (Venus also its
+//            water vapour and sulfuric-acid deck); Titan, outside
 //            the model (no N2-N2 / H2 collision absorption, no haze)
 //   THAI     TRAPPIST-1e in the four GCMs of THAI I (dry) and II (ocean)
+//   zone     habitable-zone edges: the column's own runaway (Simpson-Nakajima)
+//            and maximum-greenhouse limits and the model's freezing edge
+//            against Kopparapu et al. (2014); locked planets against Yang et al. (2014a)
 //   JWST     rocky planets whose thermal emission shows no thick air: the
 //            model's cosmic shoreline should leave them thin or bare
 //
@@ -61,6 +65,73 @@ inline Input thai(bool co2World,bool ocean) {
     p.waterOceans=ocean ? 1 : 0;
     p.retained=true;
     return p;
+}
+
+// Yang et al. (2023) aqua planets: N2 1e4 kg/m2, 355 ppm CO2, ocean, locked.
+inline Input aqua(double teff,double wm2,double radius,double gravity,double days) {
+    Input p=catalog::trappist1e();
+    p.name="aqua"; p.teffK=teff;
+    p.semiMajorAU=std::sqrt(p.luminositySun/(wm2/1361.0));
+    p.eccentricity=0; p.locked=1; p.periodDays=days;
+    p.radiusEarth=radius; p.massEarth=gravity*radius*radius;
+    p.pressurePa=1e4*9.81*gravity; p.carbonDioxidePpm=355; p.oxygenPpm=0;
+    p.surfaceAlbedo=0.06; p.oceanPermille=1000; p.waterOceans=1; p.retained=true;
+    return p;
+}
+inline Input trappistSam() { return aqua(2566,900,0.91,0.93,6.1); }
+inline Input k2_72Sam() { return aqua(3400,1510,1.29,1.29,24.2); }
+// The flux sweep of Yang et al. (2023): 3300 K star, Earth size, no CO2.
+inline Input sweepSam(double wm2,double days) { Input p=aqua(3300,wm2,1,1,days); p.carbonDioxidePpm=1e-3; return p; }
+// Yang et al. (2014a): Earth-like locked planet of a 3400 K star at `flux` S_earth.
+inline Input yang14(double flux) {
+    Input e=catalog::trappist1e();
+    e.teffK=3400; e.luminositySun=0.0204; e.massSun=0.416; e.radiusSun=0.416; e.locked=1; e.retained=true;
+    e.semiMajorAU=std::sqrt(e.luminositySun/flux);
+    return e;
+}
+// Habitable-zone edges the way the 1D models of Kopparapu et al. (2013, 2014)
+// find them, but with this column: 1 bar N2, 330 ppm CO2, saturated water,
+// ground 0.32 (their surface albedo), no clouds.
+// Steam limit: the emission of a saturated column whose surface is far past
+// the runaway (600 K), where it no longer depends on the surface.
+inline double steamLimit() {
+    column::Air a; a.surfaceK=600; a.backgroundPa=1e5; a.co2Pa=33; a.wet=1/0.77; a.g=9.81;
+    return column::olr(a,200).olr;
+}
+// Runaway edge: the flux whose absorbed share equals the steam limit, albedo
+// of a hot (330 K, the shortwave table's warm end) wet column.
+inline double columnInner(double teff) {
+    column::Air h; h.surfaceK=330; h.backgroundPa=1e5; h.co2Pa=33; h.wet=1/0.77; h.g=9.81;
+    const double A=column::reflect(h,0,0.32,teff,column::starBands(teff)).clear;
+    return steamLimit()/((1-A)*1361/4);
+}
+// Maximum greenhouse: a 273 K surface under 8 bar of CO2 (where the model caps
+// CO2; Kopparapu's minimum lies at ~8 bar), stratosphere at the skin of what it absorbs.
+inline double columnOuter(double teff) {
+    column::Air a; a.surfaceK=273.15; a.backgroundPa=1e5; a.co2Pa=8e5; a.wet=1/0.77; a.g=9.81;
+    const double A=column::reflect(a,0,0.32,teff,column::starBands(teff)).clear;
+    double s=0.5;
+    for (int i=0;i<40;++i) {
+        const double asr=s*(1-A)*1361/4;
+        s=column::olr(a,std::sqrt(std::sqrt(asr/(2*5.670374419e-8)))).olr/((1-A)*1361/4);
+    }
+    return s;
+}
+// An Earth twin (1 M_earth, 24 h day, Earth's water and carbon, air kept) of a
+// star of `teff` at `flux` S_earth.
+inline Input twin(double teff,double flux) {
+    Input p=catalog::sun({});
+    p.name="twin"; p.teffK=teff;
+    p.semiMajorAU=std::sqrt(1/flux); p.eccentricity=0; p.massEarth=1; p.radiusEarth=1;
+    p.rotationHours=24; p.tiltDeg=23.44; p.locked=0; p.retained=true;
+    return p;
+}
+// The model's own outer edge: the lowest flux where the twin is not frozen over
+// (carbonate-silicate thermostat, snowball-edge state included).
+inline double modelOuter(double teff) {
+    double lo=0.1, hi=1;
+    for (int i=0;i<14;++i) { const double m=std::sqrt(lo*hi); (std::string(derive(twin(teff,m)).climate)=="frozen" ? lo : hi)=m; }
+    return std::sqrt(lo*hi);
 }
 }
 
@@ -113,11 +184,13 @@ inline std::vector<Row> rows() {
     add({"planets","Mars surface temperature (measured air and albedo)",solveT(mars),210,200,225,"K","observed global mean ~210 K"});
     Input venus=catalog::venus();
     venus.temperatureC=unknown;
+    add({"planets","Venus surface temperature (measured air, albedo, 30 ppm H2O, acid deck)",solveT(venus),737,690,780,"K",
+         "observed 737 K; deck of Haus et al. 2016 in 19 bands (Mie, Palmer & Williams 1975), sunlight absorbed in it as measured"});
     {
-        Row r{"planets","Venus surface temperature (measured air and albedo)",solveT(venus),737,690,780,"K",
-              "observed 737 K; no sulfuric-acid cloud opacity, SO2, H2O or far-wing CO2 continuum in the column"};
-        r.known=true;
-        add(r);
+        Input bare=venus;
+        bare.acidClouds=0;
+        add({"planets","Venus greenhouse of the acid deck",solveT(venus)-solveT(bare),140,90,200,"K",
+             "Bullock & Grinspoon 2001 model, clouds removed: -140 K (ISSI Sci. Rep. 11, 2013, Table 3.2)"});
     }
     Input titan;
     titan.name="Titan"; titan.teffK=5772; titan.luminositySun=1; titan.massSun=1; titan.ageGyr=4.57;
@@ -149,11 +222,55 @@ inline std::vector<Row> rows() {
          "THAI I GCMs 0.18-0.22: 1 bar of CO2 absorbs the star's near infrared"});
     {
         Row r{"THAI","Hab1 planetary albedo",value(derive(thai(false,true)),"bondAlbedo"),0.25,0.19,0.31,"",
-              "THAI II GCMs 0.22-0.28; Earth's cloud cover, where the GCMs build a thick cloud deck under the star of a locked planet (Yang et al. 2013)"};
+              "THAI II GCMs 0.22-0.28, parameterised clouds; the day-side deck here follows the cloud-permitting SAM, which gives this planet 0.18 (Yang et al. 2023)"};
         r.known=true;
         add(r);
     }
     add({"THAI","Hab2 planetary albedo",value(derive(thai(true,true)),"bondAlbedo"),0.18,0.12,0.24,"","THAI II GCMs 0.15-0.21"});
+
+    // ---- Habitable-zone edges ------------------------------------------------------------
+    // Kopparapu et al. (2014) for 1 M_earth. The model takes their runaway edge as
+    // published; these rows ask whether its own column would put the edges there.
+    add({"zone","steam-atmosphere emission limit",steamLimit(),280,260,300,"W/m2",
+         "1D models ~280 (Kopparapu et al. 2014), 282 (Goldblatt et al. 2013); the column overshoots to ~340 W/m2 near 350 K before it"});
+    for (double teff : {2600.0,3400.0,5780.0,7200.0}) {
+        const double k=exoplanet::detail::seff(exoplanet::detail::runaway,teff);
+        Row r{"zone","runaway edge from the column, "+std::to_string(int(teff))+" K star",columnInner(teff),k,0.9*k,1.1*k,"S_earth",
+              "Kopparapu et al. 2014, 1 M_earth, +-10 %; albedo of a 330 K column (the shortwave table's end)"};
+        if (teff>7000) { r.source="Kopparapu et al. 2014: the hot star's light meets a steam air whose Rayleigh albedo the table (<= 330 K) lacks, so the edge comes out low"; r.known=true; }
+        add(r);
+    }
+    for (double teff : {3400.0,5780.0}) {
+        const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
+        Row r{"zone","maximum-greenhouse edge from the column (8 bar CO2), "+std::to_string(int(teff))+" K star",columnOuter(teff),k,0.9*k,1.1*k,"S_earth",
+              "Kopparapu et al. 2014; the column's 8 bar CO2 air at 273 K emits ~86 W/m2, ~20 more than theirs: weaker CO2 continuum and far wings than Kasting-type models, no CO2 condensation"};
+        r.known=true;
+        add(r);
+    }
+    for (double teff : {3400.0,5780.0}) {
+        const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
+        Row r{"zone","Earth twin freezes over below, "+std::to_string(int(teff))+" K star",modelOuter(teff),k,0.9*k,1.1*k,"S_earth",
+              "Kopparapu et al. 2014 maximum greenhouse; a frozen water planet keeps 1 % of its carbon in the air (~0.9 bar), far short of the 8 bar of the edge, and the edge is the warmest belt at 276 K"};
+        r.known=true;
+        add(r);
+    }
+
+    // ---- Locked water planets: day-side clouds ------------------------------------------
+    // The deck's cover is fitted on the two cloud-permitting SAM planets (calibration
+    // rows); the flux sweep and the inner edge are checks.
+    add({"locked","TRAPPIST-1e aqua planet albedo (calibration)",value(derive(trappistSam()),"bondAlbedo"),0.18,0.15,0.21,"",
+         "SAM 4 km, Yang et al. 2023 (CAM3 0.29, ExoCAM 0.22): fitted"});
+    add({"locked","K2-72e aqua planet albedo (calibration)",value(derive(k2_72Sam()),"bondAlbedo"),0.37,0.34,0.40,"",
+         "SAM 4 km, Yang et al. 2023 (CAM3 0.47, ExoCAM 0.39): fitted"});
+    add({"locked","albedo rise 1000 -> 1400 W/m2, 3300 K star",value(derive(sweepSam(1400,22.12)),"bondAlbedo")-value(derive(sweepSam(1000,28.47)),"bondAlbedo"),
+         0.08,0.04,0.12,"","SAM flux sweep, Yang et al. 2023: ~0.08 per 400 W/m2 (a small-domain run, Lefevre et al. 2021: ~0.03)"});
+    {
+        Row r{"locked","inner edge, 3400 K star",value(derive(yang14(1)),"lockedRunawayFluxEarth"),1.626,1.46,1.79,"S_earth",
+              "Yang et al. 2014a (CAM3) 1.626; the deck moves the edge from the 1D 0.93 but the absorbed-flux threshold stays the 1D one"};
+        r.known=true;
+        add(r);
+    }
+
     // ---- Cosmic shoreline: the calibration sample (tools/validation/Shoreline.cpp) ----
     // JWST rocky planets, airless and thin-aired Solar System bodies, and the
     // lava worlds, whose air the magma ocean shelters (Nguyen et al. 2026).

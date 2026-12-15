@@ -159,6 +159,8 @@ foreach(mode IN ITEMS 0 1)
     add_executable(genesis_shoreline tools/validation/Shoreline.cpp)
     find_package(Threads REQUIRED)
     target_link_libraries(genesis_shoreline PRIVATE genesis_package0 Threads::Threads)
+    add_executable(genesis_clouds tools/validation/Clouds.cpp)
+    target_link_libraries(genesis_clouds PRIVATE genesis_package0)
   endif()
   # Pollination, mutualisms and parasites of every biome (src/Symbiosis.h), method `symbiosis`.
   add_executable(symbiosis${mode} tests/Symbiosis.cpp)

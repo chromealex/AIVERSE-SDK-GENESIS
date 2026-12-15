@@ -86,6 +86,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"pressurePa",&Input::pressurePa},{"carbonDioxidePpm",&Input::carbonDioxidePpm},{"oxygenPpm",&Input::oxygenPpm},
         {"temperatureC",&Input::temperatureC},{"bondAlbedo",&Input::bondAlbedo},{"surfaceAlbedo",&Input::surfaceAlbedo},{"oceanPermille",&Input::oceanPermille},
         {"magneticPermille",&Input::magneticPermille},{"waterOceans",&Input::waterOceans},
+        {"waterVapourPpm",&Input::waterVapourPpm},{"acidClouds",&Input::acidClouds},
         {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm}};
     // Sane physical ranges (inclusive), so a typo fails loudly.
     const std::map<std::string,std::pair<double,double>> ranges{
@@ -95,6 +96,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"radiusEarth",{0.05,25}},{"rotationHours",{1,1e5}},{"tiltDeg",{0,180}},{"pressurePa",{0,2e7}},
         {"carbonDioxidePpm",{0,1e6}},{"oxygenPpm",{0,1e6}},{"temperatureC",{-273,1500}},{"bondAlbedo",{0,0.99}},{"surfaceAlbedo",{0,0.99}},
         {"oceanPermille",{0,1000}},{"magneticPermille",{0,5000}},{"waterOceans",{0,1e5}},
+        {"waterVapourPpm",{0,1e5}},{"acidClouds",{0,1}},
         {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}}};
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter "+key);
@@ -334,7 +336,8 @@ inline Value planetValue(const Planet& p,const Options& o) {
 inline Value levers(const Input& measured,const Planet& base) {
     Input in=measured;
     // Measured surface values would pin the answer: levers vary the physics.
-    in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=unknown;
+    in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
+        in.waterVapourPpm=in.acidClouds=unknown;
     const auto start=derive(in);
     struct Knob { const char* key; const char* what; double base; double lo, hi; };   // lo, hi absolute
     const double a=value(start,"semiMajorAU"), age=known(in.atAgeGyr) ? in.atAgeGyr : value(start,"ageGyr");

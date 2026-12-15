@@ -18,6 +18,9 @@
 //             absorption (Karman et al. 2019); CO2 self broadening p + 0.3 p_CO2;
 //             CH4 (scaled to its AR6 forcing) as a grey
 //             equivalent extinction in its 7.7 and 3.3 um bands
+//   clouds    optionally Venus's sulfuric-acid deck (ExoplanetCloud.h) as a
+//             grey absorber per band, with a radiative-equilibrium temperature
+//             floor inside it (profile() below); water vapour of a dry air
 //   transfer  two-stream, no scattering, diffusivity 1.66
 //
 // Nothing here is tuned to Earth's climate. The tables come from the lines;
@@ -31,6 +34,7 @@
 //
 // Doubles with dmath exp/log/pow only, so every platform gives the same bits.
 #include "DetMath.h"
+#include "ExoplanetCloud.h"
 #include "ExoplanetOpacity.h"
 #include "ExoplanetShortwave.h"
 #include <algorithm>
@@ -94,6 +98,8 @@ inline double planckBand(double T,int b) {
 // (1 = an ocean planet, 0 = dry).
 struct Air {
     double surfaceK=288, backgroundPa=101325, co2Pa=28, ch4Pa=0, g=9.81, wet=1;
+    double acidDeck=0;    // sulfuric-acid cloud deck, 1 = Venus's (ExoplanetCloud.h)
+    double vapourPpm=0;   // water vapour of a dry air (wet = 0), well mixed (Venus ~30)
 };
 
 struct Result {
@@ -119,7 +125,11 @@ inline Profile profile(const Air& a,double skinK) {
     const double xc=a.co2Pa/dry, xm=a.ch4Pa/dry;
     const double md=28.96*(1-xc-xm)+44.01*xc+16.04*xm;
     out.md=md;
-    const double cp=1000*(29.1*(1-xc)+37.1*xc)/md, rd=rgas*1000/md;
+    // Heat capacity per mole: N2-like 29.1; CO2 1000 (T/460)^0.35 J/kg/K
+    // (Lebonnois et al. 2010, within 1 % of Venus's VIRA above 200 K), so that
+    // a hot, deep CO2 adiabat is not too steep.
+    auto cpAt=[&](double t) { return 1000*(29.1*(1-xc)+44.01*dmath::pow(std::max(t,100.0)/460,0.35)*xc)/md; };
+    const double rd=rgas*1000/md;
     const double rh0=0.77*a.wet;
     const double ps=dry+(a.wet>0 ? std::min(rh0*es(ts),2.2e7) : 0);
     const double top=std::min(ps*1e-4,10.0);
@@ -130,17 +140,53 @@ inline Profile profile(const Air& a,double skinK) {
         const double p=lev[i], t=T[i], xs=es(t)/p;
         if (a.wet>0 && xs>=0.5) T[i+1]=tsat(lev[i+1]);
         else {
-            const double q=a.wet>0 ? eps*xs/(1-xs) : 0;
+            const double q=a.wet>0 ? eps*xs/(1-xs) : 0, cp=cpAt(t);
             const double lapse=(rd/cp)*(1+latent*q/(rd*t))/(1+latent*latent*q*eps/(cp*rd*t*t));
             T[i+1]=t*dmath::exp(lapse*step);
         }
     }
-    for (auto& t : T) t=std::max(t,skinK);
+    // Above the convective air the temperature is at least the skin. Inside an
+    // acid deck, which carries most of the longwave opacity there and absorbs
+    // the sunlight, it is at least the grey radiative equilibrium with the
+    // sunlight absorbed inside the air (Robinson & Catling 2012, eq. 18, one
+    // shortwave channel): T^4 = skin^4 [1 + D/k + (k/D - D/k) exp(-k tau)],
+    // tau the deck's Rosseland-mean longwave optical depth above the level,
+    // D = 3/2. k puts half of the absorbed sunlight above 63 km (0.135 bar),
+    // as on Venus (Haus et al. 2016).
+    std::array<double,bands> dB{};
+    auto deckTau=[&](double lnp) {
+        double share[cloud::modes], inv=0;
+        for (int m=0;m<cloud::modes;++m) share[m]=cloud::shareAbove(m,lnp);
+        for (int b=0;b<bands;++b) {
+            double t=0;
+            for (int m=0;m<cloud::modes;++m) t+=cloud::tau[m][b]*share[m];
+            inv+=dB[b]/std::max(a.acidDeck*t,1e-9);
+        }
+        return 1/inv;
+    };
+    double k=1;
+    if (a.acidDeck>0) {
+        const double te=skinK*dmath::pow(2.0,0.25);
+        double all=0;
+        for (int b=0;b<bands;++b) { dB[b]=planckBand(te*1.01,b)-planckBand(te*0.99,b); all+=dB[b]; }
+        for (auto& w : dB) w/=all;
+        k=0.69314718055994531/std::max(deckTau(dmath::log(cloud::halfSunPa)),1e-6);
+    }
+    constexpr double D=1.5;
+    for (int i=0;i<=layers;++i) {
+        double floor=skinK;
+        if (a.acidDeck>0) {
+            const double tau=deckTau(dmath::log(lev[i]));
+            floor=skinK*dmath::pow(1+D/k+(k/D-D/k)*dmath::exp(-k*tau),0.25);
+        }
+        T[i]=std::max(T[i],floor);
+    }
     for (int i=0;i<layers;++i) {
         auto& L=out.layer[i];
         const double p1=lev[i], p2=lev[i+1];
         L.pm=std::sqrt(p1*p2); L.tm=0.5*(T[i]+T[i+1]);
         L.dm=(p1-p2)/a.g;
+        if (a.wet<=0 && a.vapourPpm>0) L.ev=a.vapourPpm*1e-6*L.pm;
         if (a.wet>0) {
             const double e=es(L.tm);
             const double rh=e/L.pm<0.5 ? rh0*std::min(1.0,std::sqrt(std::sqrt(L.pm/ps))) : 1.0;
@@ -169,6 +215,7 @@ inline Result olr(const Air& a,double skinK) {
         const double fm=L.um>0 ? L.um*dmath::pow(L.pm/1e5,nCh4) : 0;
         for (int b=0;b<bands;++b) {
             double grey=pairs>0 ? inT(opacity::co2cia,dry,b)*pairs : 0;
+            if (a.acidDeck>0) grey+=a.acidDeck*cloud::layerTau(dmath::log(pr.lev[i]),dmath::log(pr.lev[i+1]),b);
             if (L.uv>0) grey+=L.uv*fc*(inT(opacity::self,dry,b)*L.ev+inT(opacity::foreign,dry,b)*(L.pm-L.ev));
             if (fm>0 && kCh4[b]>0) {
                 double t=0;
@@ -232,9 +279,9 @@ inline StarBands starBands(double teffK) {
     for (auto& v : out.w) v/=t;
     return out;
 }
-struct Shortwave { double clear=0, overcast=0; };
-// Planetary albedo of this air over a ground of albedo `ground`, clear and
-// under a full liquid cloud deck, for this star: the table interpolated in
+struct Shortwave { double clear=0, overcast=0, thick=0; };
+// Planetary albedo of this air over a ground of albedo `ground`, clear, under
+// a full liquid cloud deck and under a thick one (a locked planet's day side), for this star: the table interpolated in
 // surface temperature, wetness, CO2 share, dry column and oxygen (0..1, Earth's
 // O2 and ozone), each band as R0 + T a / (1 - Rs a). Columns past the table
 // (3 Earth columns) and CO2's stronger scattering add a Rayleigh layer on top;
@@ -254,29 +301,29 @@ inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const
     at(co2,nc,dmath::log(share+1e-4)/ln10,ic,fc);
     at(shortwave::column,nl,dmath::log(std::max(col,1e-9))/ln10,il,fl);
     at(shortwave::oxygen,no,ox,io,fo);
-    double v[bands][6]={};
+    double v[bands][9]={};
     for (int k=0;k<32;++k) {
         const int dt=k&1, dw=(k>>1)&1, dc=(k>>2)&1, dl=(k>>3)&1, dox=(k>>4)&1;
         const double wgt=(dt?ft:1-ft)*(dw?fw:1-fw)*(dc?fc:1-fc)*(dl?fl:1-fl)*(dox?fo:1-fo);
         if (wgt==0) continue;
         const auto& t=table[it+dt][iw+dw][ic+dc][il+dl][io+dox];
-        for (int b=0;b<bands;++b) for (int j=0;j<6;++j) v[b][j]+=wgt*t[b][j]*1e-4;
+        for (int b=0;b<bands;++b) for (int j=0;j<9;++j) v[b][j]+=wgt*t[b][j]*1e-4;
     }
     // Thinner than the table (RRTMG needs a troposphere): optically thin, so
     // reflection and absorption scale with the column towards the bare ground.
     const double thin=std::clamp(col/0.3,0.0,1.0);
     for (int b=0;b<bands;++b) {
-        v[b][0]*=thin; v[b][3]*=thin; v[b][2]*=thin; v[b][5]*=thin;
-        v[b][1]=1-thin*(1-v[b][1]); v[b][4]=1-thin*(1-v[b][4]);
+        for (int j=0;j<9;j+=3) { v[b][j]*=thin; v[b][j+2]*=thin; v[b][j+1]=1-thin*(1-v[b][j+1]); }
     }
     Shortwave out;
     for (int b=0;b<bands;++b) {
         out.clear+=star.w[b]*(v[b][0]+ground*v[b][1]/(1-ground*v[b][2]));
         out.overcast+=star.w[b]*(v[b][3]+ground*v[b][4]/(1-ground*v[b][5]));
+        out.thick+=star.w[b]*(v[b][6]+ground*v[b][7]/(1-ground*v[b][8]));
     }
     const double top=3;    // the table's last column
     const double extra=std::max(0.0,rayleigh(col,share,teffK)-rayleigh(std::min(col,top),0,teffK));
-    if (extra>0) { out.clear=stack(extra,out.clear); out.overcast=stack(extra,out.overcast); }
+    if (extra>0) { out.clear=stack(extra,out.clear); out.overcast=stack(extra,out.overcast); out.thick=stack(extra,out.thick); }
     return out;
 }
 }

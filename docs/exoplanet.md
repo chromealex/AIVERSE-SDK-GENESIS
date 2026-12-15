@@ -50,6 +50,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `massEarth`, `minimumMassEarth`, `radiusEarth` | M⊕, R⊕ | the planet (`pl_bmasse`, `pl_msinie`, `pl_rade`) |
 | `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
+| `waterVapourPpm`, `acidClouds` | ppm, 0/1 | measured Venus-type air: water vapour of a dry air and Venus's sulfuric-acid deck in the longwave (`venus` has 30 and 1; [validation](validation.md#venuss-acid-deck)); not derived for other planets |
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
@@ -121,7 +122,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Orbit | Kepler III; orbit-mean flux L/a²/√(1−e²) | |
 | Mass from m sin i | median orientation sin i = √3/2 | |
 | Body | Earth-like rock R = M^0.27; radius above it: up to 50 % water at +25 %, an envelope beyond +30 % | Zeng, Sasselov & Jacobsen 2016 |
-| Zone edges | S_eff(T_eff) polynomials, runaway × M^0.044, × 1.1 for 3D clouds and dry subtropics | Kopparapu et al. 2013 (erratum values), 2014; Leconte et al. 2013; Wolf & Toon 2015 |
+| Zone edges | S_eff(T_eff) polynomials as published, runaway edge for 0.1, 1 and 5 M⊕ (linear in log mass); checked against the column (docs/validation.md) | Kopparapu et al. 2014 |
 | XUV history | saturated 10⁻³ L_bol until t_sat = 0.1 Gyr · M^−2.5 (≤ 7 Gyr, exponent fitted with the shoreline), then t^−1.23 | Ribas et al. 2005; Jackson et al. 2012; West et al. 2008 |
 | XUV today | where measured (`logXrayErgS`, 12 hosts and the Sun): X-ray + EUV = L_X (1 + 460 F_X^−0.425) over L_bol, relative to the Sun's; else the history above ([validation.md](validation.md#measured-x-ray-of-the-host-stars)) | King et al. 2018; Judge et al. 2003 |
 | Air kept | cosmic shoreline: retention r = 2.82 (v_esc/v⊕)^3.25 / XUV, kept share r⁴/(1+r⁴) normalised to Earth; fitted on 15 JWST rocky planets and the Solar System with leave-one-out, 19 of 20 right ([validation.md](validation.md#calibrating-the-cosmic-shoreline)) | Zahnle & Catling 2017 |
@@ -131,7 +132,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |
 | Frozen worlds | carbonates stay locked (~1 % free) if the planet had water; snowball edge cycles | Menou 2015 |
 | Climate | radiative-convective column: 40 layers, moist adiabat (steam branch above 50 % vapour), RH 0.77(p/p_s)^¼; H2O and CO2 as correlated-k tables made from HITRAN 2016 lines (19 bands × 7 g-points, `src/ExoplanetOpacity.h`), MT_CKD 3.2 water self and foreign continuum, HITRAN CO2–CO2 collision-induced absorption, CH4 scaled to its AR6 forcing; skin stratosphere; Earth's cloud longwave share (CERES). Against line by line on the same profiles: 4 W/m² rms, 2.0 W/m² per K near 290 K, 2×CO2 3.6 W/m² (line by line 3.85); fixed-cloud climate sensitivity 2.36 K. Nothing tuned to a planet's temperature: see [validation.md](validation.md). The warm stable state is kept (a young planet starts hot) | Manabe & Wetherald 1967; Gordon et al. 2017; Mlawer et al. 2012; Karman et al. 2019; Koll & Cronin 2018; Loeb et al. 2018 |
-| Albedo | 14 shortwave bands from RRTMG-SW run on the column's profiles (`src/ExoplanetShortwave.h`): Rayleigh, H2O, CO2, O2/O3 absorption and a liquid cloud deck, weighted by the star's spectrum (Kurucz Sun reshaped by Planck); ground from Earth's measured clear-sky albedo (or `surfaceAlbedo`), Earth's cloud cover × wetness (CERES), no cloud feedback; ice darker under red light. An Earth twin reflects 0.29 of sunlight, 0.17 under TRAPPIST-1 | Iacono et al. 2008; Loeb et al. 2018; Shields et al. 2013 |
+| Albedo | 14 shortwave bands from RRTMG-SW run on the column's profiles (`src/ExoplanetShortwave.h`): Rayleigh, H2O, CO2, O2/O3 absorption and a liquid cloud deck, weighted by the star's spectrum (Kurucz Sun reshaped by Planck); ground from Earth's measured clear-sky albedo (or `surfaceAlbedo`), Earth's cloud cover × wetness (CERES), no cloud feedback; ice darker under red light. An Earth twin reflects 0.29 of sunlight, 0.17 under TRAPPIST-1. A locked water planet carries a thick day-side deck whose cover grows with the flux (fitted on cloud-permitting runs), its night-side ice stays dark, and its runaway edge moves out (`lockedRunawayFluxEarth`) | Iacono et al. 2008; Loeb et al. 2018; Shields et al. 2013; Yang et al. 2013, 2023 |
 | Locked | t_lock = ω a⁶ I Q / (3 G M*² k₂ R⁵), Q = 100, k₂ = 0.3; day-night redistribution f = 2/3 − 5/12 X/(2+X), X = τ^⅓ (p/1 bar)^⅔ (T_eq/600 K)^−4/3: day side (4f)^¼, night (2−4f)^¼ of the mean, substellar ~10 % more; `areaMeanK` = mean × ((4f)^¼ + (2−4f)^¼)/2, the sphere's average to compare with 3D models | Gladman et al. 1996; Koll 2022 |
 | Methane | biogenic CH4 = productivity × 1000/(1 + 554 O2/O2⊕) ppm (Earth 1.8, anoxic ~10³), at most 0.1 × CO2 (haze), solved with the climate by bisection | Kharecha et al. 2005; Arney et al. 2016 |
 | Oxygen | productivity = photons × warmth × water × thawed area; O2 rises as a steep logistic of age/τ_ox, Earth on its plateau | Lehmer et al. 2018; Covone et al. 2021 (photon limits) |
@@ -221,7 +222,7 @@ phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
 hydrogen greenhouse warming (so early Mars stays frozen), hycean surfaces under
 envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),
 shortwave absorption by the air (vapour and CO2 take a red star's near
-infrared), Venus's acid-cloud and SO2 opacity, N2–N2 and H2 collision
+infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–N2 and H2 collision
 absorption (Titan), the change of star temperature with age, CO2
 starvation of plants as the Sun brightens, tidal heating of the ice shell,
 the sulfur chemistry itself (the acid clouds are inferred from a Venus-like

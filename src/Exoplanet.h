@@ -15,8 +15,8 @@
 //   orbit      Kepler's third law; orbit-mean flux S = L / a^2 / sqrt(1-e^2)
 //   body       Earth-like rock R = M^0.27 (Zeng et al. 2016); a radius above
 //              that line is water, then a gas envelope (no surface)
-//   zone       habitable-zone edges S_eff(T_eff) (Kopparapu et al. 2013,
-//              erratum values), runaway edge x M^0.044 (Kopparapu et al. 2014)
+//   zone       habitable-zone edges S_eff(T_eff) and the runaway edge for
+//              0.1-5 Earth masses as published (Kopparapu et al. 2014)
 //   air kept   cumulative XUV against escape velocity^4: the cosmic shoreline
 //              (Zahnle & Catling 2017); XUV saturated at 1e-3 L_bol, then
 //              t^-1.23 (Ribas et al. 2005), saturation longer for small stars;
@@ -81,6 +81,11 @@ struct Input {
     // albedo): clouds, ice and the Rayleigh layer still come on top. For model
     // intercomparisons with a prescribed surface (THAI: 0.3 rock, 0.06 sea).
     double surfaceAlbedo=unknown;
+    // Venus-type air, when measured: water vapour of a dry air (ppm, Venus ~30,
+    // Bezard & de Bergh 2007) and a sulfuric-acid cloud deck (1 = Venus's,
+    // ExoplanetCloud.h; only 0 or 1: the deck's temperature floor in the column
+    // is for an optically thick deck). Not derived on other planets yet.
+    double waterVapourPpm=unknown, acidClouds=unknown;
     // Volatiles: Earth oceans of water before losses; atmosphere inventory vs Earth.
     double waterOceans=unknown, volatilesPermille=unknown;
     // Biology. The red edge of oxygenic photosynthesis: 750 nm is Earth's
@@ -101,14 +106,15 @@ struct Input {
     // The star's measured X-ray luminosity today (erg/s, ~0.1-2.4 keV, log10),
     // when an X-ray telescope has seen it; xrayLimit: only an upper limit. The
     // EUV, which no telescope sees for other stars, is scaled from it (King et
-    // al. 2018), and the activity history is anchored on it (ExoplanetXuv.h).
+    // al. 2018); it sets today's XUV (Exoplanet.h, activity()).
     double logXrayErgS=unknown;
     bool xrayLimit=false;
     bool xrayHistory=false;             // also anchor the lifetime dose on it (scores worse)
     // Air dissolved in a global magma ocean per unit in the air: escape reaches
     // only the air, the melt gives back what is lost (Nguyen et al. 2026).
     double meltShield=400;
-    double keptShare=unknown;           // calibration only: impose the kept share of the air
+    double keptShare=unknown;           // calibration only
+    double cloudCover=unknown;          // calibration only: overcast share of a wet planet (Earth ~0.49): impose the kept share of the air
 };
 
 enum class Source { observed, derived, assumed };
@@ -212,17 +218,28 @@ inline double parPhotons(double T,double edge) {
     return band(400,edge,T,true)/bolometric(T)/sun;
 }
 
-// Kopparapu et al. (2013) eq. 2, Table 3 as corrected in the 2013 erratum
-// (the values of the HZ calculator): S_eff = S0 + a T + b T^2 + c T^3 + d T^4,
-// T = T_eff - 5780 K, fitted for 2600..7200 K.
+// Kopparapu et al. (2014) eq. 4, Table 1 (the values of the HZ calculator):
+// S_eff = S0 + a T + b T^2 + c T^3 + d T^4, T = T_eff - 5780 K, fitted for
+// 2600..7200 K. The runaway edge for 0.1, 1 and 5 Earth masses; the outer
+// edges do not depend on the mass. Taken as published: no 3D factor
+// (docs/validation.md, "habitable zone", checks this edge against the column).
 struct Edge { double s0,a,b,c,d; };
-inline constexpr Edge recentVenus{1.7763,1.4335e-4,3.3954e-9,-7.6364e-12,-1.1950e-15};
-inline constexpr Edge runaway{1.0385,1.2456e-4,1.4612e-8,-7.6345e-12,-1.7511e-15};
-inline constexpr Edge maxGreenhouse{0.3507,5.9578e-5,1.6707e-9,-3.0058e-12,-5.1925e-16};
-inline constexpr Edge earlyMars{0.3207,5.4471e-5,1.5275e-9,-2.1709e-12,-3.8282e-16};
+inline constexpr Edge recentVenus{1.776,2.136e-4,2.533e-8,-1.332e-11,-3.097e-15};
+inline constexpr Edge runawayLight{0.99,1.209e-4,1.404e-8,-7.418e-12,-1.713e-15};     // 0.1 M_earth
+inline constexpr Edge runaway{1.107,1.332e-4,1.58e-8,-8.308e-12,-1.931e-15};            // 1 M_earth
+inline constexpr Edge runawayHeavy{1.188,1.433e-4,1.707e-8,-8.968e-12,-2.084e-15};    // 5 M_earth
+inline constexpr Edge maxGreenhouse{0.356,6.171e-5,1.698e-9,-3.198e-12,-5.575e-16};
+inline constexpr Edge earlyMars{0.32,5.547e-5,1.526e-9,-2.874e-12,-5.011e-16};
 inline double seff(const Edge& e,double teff) {
     const double t=clampd(teff,2600,7200)-5780;
     return e.s0+t*(e.a+t*(e.b+t*(e.c+t*e.d)));
+}
+// The runaway edge of a planet of `mass` Earth masses: the three published
+// fits, linear in log mass between them, the end fits held outside 0.1..5.
+inline double runawayEdge(double mass,double teff) {
+    const double x=log(clampd(mass,0.1,5));
+    if (x<=0) return seff(runaway,teff)+x/log(10.0)*(seff(runaway,teff)-seff(runawayLight,teff));
+    return seff(runaway,teff)+x/log(5.0)*(seff(runawayHeavy,teff)-seff(runaway,teff));
 }
 
 // XUV: saturated at 1e-3 of the bolometric light until t_sat, then t^-1.23
@@ -348,6 +365,16 @@ inline const Shortwave& earthShortwave() {
     return value;
 }
 inline double groundAlbedo() { return earthShortwave().ground; }
+// Day-side clouds of a tidally locked water planet: convection under the star
+// builds a cloud deck that thickens with the stellar flux and shields the day
+// side (Yang, Cowan & Abbot 2013). Its cover is fitted on the cloud-permitting
+// simulations of Yang et al. (2023): TRAPPIST-1e (900 W/m2, albedo 0.18) and
+// K2-72e (1510 W/m2, 0.37), not on the GCMs with parameterised clouds (THAI,
+// CAM3, ExoCAM), which reflect more and are the check (tools/validation/Clouds.cpp).
+inline constexpr double lockedCoverAt900=0.419, lockedCoverPerKw=0.577;
+inline double lockedCover(double fluxWm2) {
+    return clampd(lockedCoverAt900+lockedCoverPerKw*(fluxWm2-900)/1000,0,1);
+}
 // Silicate weathering vs Earth at the same CO2: temperature (activation) and runoff.
 inline double weathering(double T,double land) {
     const double dT=T-288.15;
@@ -402,6 +429,8 @@ inline constexpr const char* turbet22="Turbet et al. 2022, PSJ 3, 211: THAI I, d
 inline constexpr const char* sergeev22="Sergeev et al. 2022, PSJ 3, 212: THAI II, ocean TRAPPIST-1e in four GCMs";
 inline constexpr const char* iacono08="Iacono et al. 2008, JGR 113, D13103: RRTMG, the AER shortwave k-distributions (shortwave tables)";
 inline constexpr const char* yang13="Yang, Cowan & Abbot 2013, ApJL 771, L45: thick day-side clouds of locked planets";
+inline constexpr const char* yang23="Yang et al. 2023, Nature Astronomy 7, 1070: cloud-permitting simulations of locked rocky planets";
+inline constexpr const char* yang14="Yang, Boue, Fabrycky & Abbot 2014, ApJL 787, L2: inner edge of locked and slowly rotating planets";
 inline constexpr const char* hansen74="Hansen & Travis 1974, Space Sci. Rev. 16, 527: Rayleigh optical depth";
 inline constexpr const char* goldblatt13="Goldblatt et al. 2013, Nature Geoscience 6, 661: runaway greenhouse and steam atmospheres";
 inline constexpr const char* menou15="Menou 2015, EPSL 429, 20: limit cycles at the snowball edge";
@@ -441,7 +470,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const bool otherAge=known(in.atAgeGyr) && (!known(in.ageGyr) ? in.atAgeGyr!=4.57 : in.atAgeGyr!=in.ageGyr);
     const bool hadSurface=known(in.pressurePa) || known(in.carbonDioxidePpm) || known(in.oxygenPpm) || known(in.temperatureC) ||
                           known(in.bondAlbedo) || known(in.oceanPermille);
-    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=unknown;
+    if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
+                  in.waterVapourPpm=in.acidClouds=unknown;
     using namespace detail;
     Planet p;
     p.name=in.name;
@@ -527,12 +557,12 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         " % above an Earth-like rock: about "+fmt("%.0f",waterFraction/10)+" % water by mass, a global ocean over high-pressure ice.");
 
     // ---- habitable zone ------------------------------------------------------
-    const double massRunaway=pow(clampd(mass,0.1,5),0.044);
-    // The 1D edge puts Earth itself at the brink (1.04 S); 3D climate models
-    // with unsaturated subtropics and clouds hold oceans to ~10 % more light
-    // (Leconte et al. 2013; Wolf & Toon 2015), so the Sun boils Earth's oceans
-    // in ~1.5 Gyr, not tomorrow.
-    const double inner=q.add("runawayFluxEarth",1.1*seff(runaway,teff)*massRunaway,Source::derived,"S_earth");
+    // Runaway and maximum-greenhouse edges of one-dimensional cloud-free models
+    // (Kopparapu et al. 2014), as published. 3D models with unsaturated
+    // subtropics put the runaway ~10 % further in (Leconte et al. 2013; Wolf &
+    // Toon 2015); the column's own Simpson-Nakajima limit lands within 7 % of
+    // the 1D edge (docs/validation.md), so no factor is added here.
+    const double inner=q.add("runawayFluxEarth",runawayEdge(mass,teff),Source::derived,"S_earth");
     const double outer=q.add("maxGreenhouseFluxEarth",seff(maxGreenhouse,teff),Source::derived,"S_earth");
     q.add("zonePermille",1000*(inner-flux)/(inner-outer),Source::derived,"permille");
     if (teff<2600 || teff>7200) notes.push_back("Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end.");
@@ -623,27 +653,33 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // of the radiative-convective profile under those clouds.
     const double rest=known(in.surfaceAlbedo) ? in.surfaceAlbedo : groundAlbedo();
     const auto star=column::starBands(teff);
+    const double cover=known(in.cloudCover) ? in.cloudCover : locked ? lockedCover(flux*1361) : earthShortwave().cover;
     // Oxygen shapes the ozone of the shortwave: measured, or this model's own
     // from the previous pass (derive() below).
     const double oxygenShare=known(in.oxygenPpm) ? in.oxygenPpm/1e6 : oxygenGuess;
-    auto albedoAt=[&](double t,double c,double w,double bg) {
+    // `deck`: the thick day-side clouds of a locked planet instead of Earth's.
+    auto albedoWith=[&](double t,double c,double w,double bg,double cover,bool deck) {
         if (fixedAlbedo) return in.bondAlbedo;
         column::Air air;
         air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
-        const double ground=rest+iceGain*w*ice(t), ox=ozone(oxygenShare);
+        const double ground=rest+iceGain*w*ice(locked ? t+15 : t), ox=ozone(oxygenShare);
         const auto r=column::reflect(air,ox,ground,teff,star);
         // No cloud feedback: what the cloud adds is taken at Earth's 288 K, so
         // only the star, the air and the ground change it, not the warming.
         air.surfaceK=288.15;
         const auto k=column::reflect(air,ox,ground,teff,star);
-        return r.clear+earthShortwave().cover*w*(k.overcast-k.clear);
+        return r.clear+std::min(cover*w,1.0)*((deck ? k.thick : k.overcast)-k.clear);
     };
+    const double acidDeck=known(in.acidClouds) && in.acidClouds>=0.5 ? 1 : 0;
+    const double vapourPpm=known(in.waterVapourPpm) ? std::max(in.waterVapourPpm,0.0) : 0;
+    auto albedoAt=[&](double t,double c,double w,double bg) { return albedoWith(t,c,w,bg,cover,locked); };
     auto asrAt=[&](double t,double c,double w,double bg) { return flux*earthFlux/4*(1-albedoAt(t,c,w,bg)); };
     // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
     auto net=[&](double t,double c,double w,double bg,double* tau=nullptr) {
         const double asr=asrAt(t,c,w,bg);
         column::Air air;
         air.surfaceK=t; air.backgroundPa=std::max(bg,0.0); air.co2Pa=c; air.ch4Pa=ch4; air.g=9.80665*g; air.wet=w;
+        air.acidDeck=acidDeck; air.vapourPpm=vapourPpm;
         const auto r=column::olr(air,skin(asr));
         if (tau) *tau=r.tau;
         return asr-r.olr*(1-cloudLongwave*w);
@@ -685,7 +721,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     double T=288.15, pressure=background+co2, bg=background;
     bool runaway=false;
     const bool wetPlanet=water>1e-3 && !envelope;
-    if (wetPlanet && flux>inner) runaway=true;
+    // The day-side deck of a locked planet shields it: it runs away where it
+    // absorbs what a planet with Earth's clouds absorbs at the 1D edge, which
+    // moves the edge to higher flux (Yang et al. 2013, 2014).
+    double runawayEdge=inner;
+    if (locked && wetPlanet && !fixedAlbedo) {
+        const double wm=std::max(wetMax,0.05), earthCover=earthShortwave().cover;
+        auto absorbed=[&](double s,double cov,bool deck) { return s*(1-albedoWith(300,earthCo2Pa,wm,background,cov,deck)); };
+        const double limit=absorbed(inner,earthCover,false);
+        double s=inner;
+        auto coverAt=[&](double f) { return known(in.cloudCover) ? in.cloudCover : lockedCover(f*1361); };
+        while (s<10*inner && absorbed(s*1.01,coverAt(s*1.01),true)<=limit) s*=1.01;
+        runawayEdge=q.add("lockedRunawayFluxEarth",s,Source::derived,"S_earth");
+    }
+    if (wetPlanet && flux>runawayEdge) runaway=true;
     double wet=0;
     const char* regime="thermostat";
     if (runaway) {
@@ -696,7 +745,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         pressure=known(in.pressurePa) ? in.pressurePa : background+co2;
         bg=std::max(pressure-co2-ch4,0.0);
         T=surfaceT(co2,0,bg);
-        notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",inner)+
+        notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",runawayEdge)+
                         ": the oceans boil away and the carbon stays in the air, as on Venus.");
     } else if (known(in.pressurePa)) {
         regime="measured";
@@ -948,7 +997,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         " L_sun (it brightens over its "+fmt("%.3g",lifetime)+" Gyr on the main sequence); "+
         fmt("%.0f",red/10)+" % of its visible light is red (the Sun gives 50 %).",{ref::kippenhahn,ref::gough81}});
     why.push_back({"zone","The planet gets "+fmt("%.3g",flux)+" times Earth's sunlight. Liquid water needs it between "+
-        fmt("%.2f",outer)+" (maximum CO2 greenhouse) and "+fmt("%.2f",inner)+" (runaway greenhouse) for this star.",{ref::kopparapu13,ref::kopparapu14,ref::leconte13}});
+        fmt("%.2f",outer)+" (maximum CO2 greenhouse) and "+fmt("%.2f",inner)+" (runaway greenhouse) for this star.",{ref::kopparapu14}});
     why.push_back({"body",envelope ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % larger than rock of "+fmt("%.2f",mass)+
                                      " M_earth can be: a hydrogen-helium envelope, no surface." :
                          waterFraction>2 ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % above rock of this mass: about "+
@@ -978,7 +1027,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
             fmt("%.0f",T-teq)+" K ("+(envelope ? std::string("at a notional surface; ") : std::string())+"CO2 "+fmt(pressure>0 && co2/pressure>1e-4 ? "%.0f" : "%.2g",pressure>0 ? co2/pressure*1e6 : 0)+" ppm"+(wet>0 ? ", water vapour" : "")+", longwave optical depth "+fmt("%.2f",tauLw)+").";
         std::vector<const char*> s{ref::manabe67,ref::pierrehumbert10,ref::forster21,ref::hansen74,ref::iacono08};
         if (envelope) t+=" There is no surface: the real ground, if any, lies under a deep hydrogen envelope.";
-        else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu13); }
+        else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu14); }
         else if (std::string(regime)=="measured") t+=" The air's pressure or CO2 is measured; only the temperature is solved.";
         else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
         else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }
