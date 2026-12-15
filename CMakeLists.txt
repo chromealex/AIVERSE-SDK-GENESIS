@@ -362,6 +362,10 @@ set_tests_properties(coat_parity PROPERTIES DEPENDS "coat_0;coat_1")
 add_executable(morph_loft tests/MorphLoft.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_loft PRIVATE src examples/scene ${AIVERSE_ROOT})
 add_test(NAME morph_loft COMMAND morph_loft "${CMAKE_SOURCE_DIR}/morphospace/references")
+# Blended game bodies and plant crowns (src/MorphBlend.h, src/MorphCrown.h): one manifold skin per reference animal, leaf clumps.
+add_executable(morph_blend tests/MorphBlend.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
+target_include_directories(morph_blend PRIVATE src examples/scene ${AIVERSE_ROOT})
+add_test(NAME morph_blend COMMAND morph_blend "${CMAKE_SOURCE_DIR}/morphospace/references")
 # Faces on one skin and grown coats (src/MorphFace.h, src/MorphFur.h): blendshapes, mouth bag, fur shells, feather cards.
 add_executable(morph_face tests/MorphFace.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_face PRIVATE src examples/scene ${AIVERSE_ROOT})

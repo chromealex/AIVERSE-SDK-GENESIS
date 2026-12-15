@@ -8,6 +8,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Added: smooth animal bodies and trees that read from afar
+- `src/MorphBlend.h` `meshBlend`: animals as one closed skin with filleted joins in 0.05-1 s (SDF body contoured by surface nets on a narrow-band uniform grid, one vertex per patch so the skin is manifold, thin organs lofted). `kit::bakeAnimal` uses it by default (`smooth=false` or a failure: the lofted tubes as before); `Bake.h` `Options::blend`, `genesis_bake --blend`.
+- `src/MorphCrown.h` `addCrown`: leaf clumps on branched plants whose true-size leaves leave the crown bare; `kit::bakePlant` always adds them, `Options::crown`, `genesis_bake --plant`. The template no longer draws its own sphere crowns; `PLANET_GAME_DISTANCE` sets its far camera.
+- `LoftOptions::only` lofts a subset of parts. CTest `morph_blend`.
+
 ### Changed: stable atlas species ids (id scheme 2)
 - `atlas` species and form ids no longer come from line numbers or positions (`a17`, `p0`, `m1`, `f3`), which changed with every model edit and broke game saves and links. They are built from what the species is (`src/AtlasId.h`): `a.<niche>.<topology>.<home biome>`, `p.<layer>.<habit>.<stem>.<leaf>`, `m.<habitat>`, forms `f.<niche>.<topology>.<size class>`; collisions get `~2`, `~3` by latitude. Replies carry `idScheme: 2`; every species and form keeps its old id as `legacyId`. New key `resolve` (up to 64 saved ids) answers `resolved: [{id, species, match: exact/nearest/legacy/none}]`; C++ `atlasid::resolve`, `kit::find(planet, id)`; `kit::Animal`/`kit::Plant` gain `legacyId`. `atlas` is experimental; reply schema stays 1, `world` schema stays 30. Migration in [docs/atlas.md](docs/atlas.md#стабильные-id-видов-схема-2-srcatlasidh).
 
