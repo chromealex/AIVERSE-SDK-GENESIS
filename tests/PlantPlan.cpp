@@ -34,7 +34,8 @@ std::string form(const V& p) { return p["habit"].str()+"/"+p["stem"].str()+"/"+p
 std::string form(const pp::Plan& p) { return std::string(pp::name(p.habit))+"/"+pp::name(p.stem)+"/"+pp::name(p.leaf); }
 bool differs(I a,I b,I permille) { return std::llabs(a-b)*1000>permille*std::max<I>(std::llabs(b),1); }
 // Green leaves: the green channel clearly above red and blue.
-bool green(const V& c) { return c.arr[1].num()>c.arr[0].num()*1.4 && c.arr[1].num()>c.arr[2].num()*1.4; }
+// Visibly green: green dominates and the leaf is not near black (a red dwarf's leaves are).
+bool green(const V& c) { return c.arr[1].num()>c.arr[0].num()*1.4 && c.arr[1].num()>c.arr[2].num()*1.4 && c.arr[1].num()>0.03; }
 pp::Plan at(pp::Layer l,pp::Environment e) { return pp::design(l,e); }
 
 void earth() {
