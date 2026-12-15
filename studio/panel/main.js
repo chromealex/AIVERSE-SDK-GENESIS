@@ -962,7 +962,7 @@ function AtlasView({ h, React, studio, t, job }) {
     kids.has(n.id) ? h('ul', null, kids.get(n.id).map(node)) : null);
   const roots = tree.filter(n => n.parent === undefined || n.parent === null || !tree.some(m => m.id === n.parent));
   const sp = species.find(s => s.id === pick) || species.find(s => s.kingdom === 'animal') || species[0];
-  const form = sp && forms.find(f => f.id === sp.form);
+  const form = sp && forms.find(f => f.id === (sp.mesh || sp.form));
   return h('div', { className: 'genesis-atlas', 'data-job': 'ready' },
     h('div', { className: 'genesis-atlas-cols' },
       h('div', null, h('h4', null, t.tree), h('ul', { className: 'genesis-tree' }, roots.map(node))),

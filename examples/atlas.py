@@ -1,0 +1,256 @@
+"""genesis_atlas: a planet's possible flora and fauna as an interactive tree of life, with a 3D
+model (GLB), a picture (PNG), a description and the reasons behind every species.
+
+    python3 examples/atlas.py --bin BUILD --out atlas earth mars toi-700d kepler-452b
+    python3 examples/atlas.py --bin BUILD --out atlas '{"exoplanet":{"planet":"trappist-1e","atmosphere":"retained"}}'
+    python3 examples/atlas.py --bin BUILD --out atlas my-planet.json      # any exoplanet/world request
+
+Every planet argument is a catalogue id (`genesis_exoplanet --list`), a JSON request or a file
+holding one. For each planet the script
+
+1. asks the plugin for its atlas (method `atlas`, src/Atlas.h, docs/atlas.md) through
+   `genesis_exoplanet --method atlas`: stage of life, tree, species, mesh forms and reasons;
+2. meshes every form into a GLB with `genesis_export asset` (animals: the SDF mesher with gait
+   clips, then without clips, then tubes, each under --budget seconds; plants: tubes, static);
+3. renders every GLB to a PNG in headless Chromium with three.js (Node Playwright, like
+   examples/gait_preview.py; pass --three DIR with an unpacked `three` package, or the page
+   loads three from a CDN);
+4. writes `<out>/<planet>/atlas.json`, `atlas.js` (the same data for file:// pages),
+   `forms/<form>.glb`, `forms/<form>.png`, and `<out>/index.html`: the tree, a card per species
+   (picture, 3D viewer, description, reasons with the planet's numbers and sources).
+
+Open `<out>/index.html` through any local web server (python3 -m http.server) for the 3D viewer;
+the tree, pictures and reasons also work from file://.
+
+Assumptions and limits: everything comes from the plugin's models (docs/atlas.md lists them);
+species that share a niche, body topology and size class (x1.6) share one mesh; microbes have
+no mesh. The page text is Russian; the reasons the plugin writes in English are translated by
+patterns in the page, so a new reason sentence shows in English until a pattern is added.
+"""
+import argparse
+import concurrent.futures as cf
+import functools
+import http.server
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+EXE = ".exe" if os.name == "nt" else ""
+
+
+STAR_KEYS = {"starTemperatureK", "starLuminositySun", "starRadiusSun", "starMassSun", "semiMajorAU", "periodDays",
+             "massEarth", "minimumMassEarth", "radiusEarth"}
+
+
+def request_of(arg):
+    """A catalogue id, a JSON request or a file. Catalogue values without "exoplanet" are wrapped in it."""
+    p = Path(arg)
+    if p.is_file():
+        req = json.loads(p.read_text(encoding="utf-8"))
+    elif arg.lstrip().startswith("{"):
+        req = json.loads(arg)
+    else:
+        return {"planet": arg}
+    if "planet" not in req and "exoplanet" not in req and STAR_KEYS & req.keys():
+        req = {"exoplanet": req}
+    return req
+
+
+def slug_of(req, data):
+    ex = req.get("exoplanet") or {}
+    base = req.get("planet") or ex.get("planet") or data.get("name") or "planet"
+    extra = [] if not ex.get("planet") else [f"{k}-{v}" for k, v in sorted(ex.items()) if k != "planet"]
+    extra += [f"{k}-{v}" for k, v in sorted(req.items()) if k not in ("planet", "exoplanet")]
+    s = "-".join([str(base)] + extra).lower()
+    return re.sub(r"[^a-z0-9._-]+", "-", s).strip("-")[:80]
+
+
+def atlas(bin_dir, req):
+    out = subprocess.run([str(bin_dir / f"genesis_exoplanet{EXE}"), "--method", "atlas", json.dumps(req)],
+                         capture_output=True, text=True, encoding="utf-8")
+    if out.returncode:
+        raise SystemExit(f"atlas {json.dumps(req)}: {out.stderr.strip()}")
+    return json.loads(out.stdout)
+
+
+def mesh(bin_dir, form, folder, budget, log):
+    """One form -> forms/<id>.glb. Returns the mesher used or None."""
+    vec = folder / f"{form['id']}.vector.json"
+    vec.write_text(json.dumps(form["vector"]), encoding="utf-8")
+    glb = folder / f"{form['id']}.glb"
+    exe = str(bin_dir / f"genesis_export{EXE}")
+    ladder = [("tubes", ["--tubes", "--static"])] if form["kingdom"] == "plant" else \
+        [("sdf+gait", []), ("sdf", ["--static"]), ("tubes", ["--tubes", "--static"])]
+    for name, flags in ladder:
+        try:
+            r = subprocess.run([exe, "asset", str(vec), str(glb), "--name", form["id"], *flags],
+                               capture_output=True, text=True, timeout=budget)
+            if r.returncode == 0 and glb.exists():
+                said = (r.stdout + r.stderr).strip().splitlines()
+                log(f"  {form['id']} {form['key']}: {name} ({said[-1] if said else ''})")
+                return name
+            log(f"  {form['id']} {name} failed: {(r.stderr or r.stdout).strip().splitlines()[-1:]}")
+        except subprocess.TimeoutExpired:
+            log(f"  {form['id']} {name} over {budget} s")
+    return None
+
+
+RENDER = r"""<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"THREE/build/three.module.js","three/addons/":"THREE/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const W=640,H=480;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+window.shoot=async(url,sky)=>{
+  const scene=new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(sky||0xdfe8ff,0x6b5a45,1.6));
+  const sun=new THREE.DirectionalLight(0xffffff,2.4);sun.position.set(3,6,4);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+  const g=await new GLTFLoader().loadAsync(url);
+  const root=g.scene;scene.add(root);
+  if(g.animations.length){const m=new THREE.AnimationMixer(root);
+    const c=g.animations.find(a=>a.name==='Idle')||g.animations.find(a=>/^(Swim|Walk|Flap|Slither|Glide)/.test(a.name))||g.animations[0];
+    m.clipAction(c).play();m.setTime(c.name==='Idle'?0:c.duration*0.3);}
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+  root.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
+  const r=Math.max(size.x,size.y,size.z);
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(r*1.2,64),new THREE.ShadowMaterial({opacity:.28}));
+  ground.rotation.x=-Math.PI/2;ground.position.y=box.min.y;ground.receiveShadow=true;scene.add(ground);
+  sun.shadow.camera.left=sun.shadow.camera.bottom=-r*2;sun.shadow.camera.right=sun.shadow.camera.top=r*2;
+  sun.position.set(c.x+r*2,c.y+r*4,c.z+r*3);sun.target.position.copy(c);scene.add(sun.target);
+  sun.shadow.camera.near=r*.1;sun.shadow.camera.far=r*12;sun.shadow.camera.updateProjectionMatrix();
+  const cam=new THREE.PerspectiveCamera(30,W/H,r/100,r*100);
+  const dir=new THREE.Vector3(1,.55,1.25).normalize();
+  const dist=r/(2*Math.tan(Math.PI*30/360))*1.25;
+  cam.position.copy(c).addScaledVector(dir,dist);cam.lookAt(c);
+  renderer.setClearColor(0x000000,0);renderer.render(scene,cam);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.ready=true;
+</script></body></html>"""
+
+NODE = r"""
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const [url,list]=process.argv.slice(2);const jobs=JSON.parse(fs.readFileSync(list,'utf8'));
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const p=await b.newPage({viewport:{width:640,height:480}});p.on('pageerror',e=>console.error(e.message));
+await p.goto(url);await p.waitForFunction('window.ready===true');
+for(const j of jobs){try{const d=await p.evaluate(([u,s])=>window.shoot(u,s),[j.url,j.sky]);
+fs.writeFileSync(j.png,Buffer.from(d.split(',')[1],'base64'));console.log('png',j.png);}catch(e){console.error('fail',j.url,e.message);}}
+await b.close();})();
+"""
+
+
+def render(out_dir, jobs, three):
+    """Renders [(glb, png, sky)] with three.js in headless Chromium."""
+    if not jobs:
+        return
+    page = RENDER.replace("THREE/", "/three/" if three else "https://unpkg.com/three@0.160.0/")
+    tmp = Path(tempfile.mkdtemp(prefix="atlas-render-"))
+    (tmp / "render.html").write_text(page, encoding="utf-8")
+    (tmp / "render.js").write_text(NODE, encoding="utf-8")
+    root = out_dir.resolve()
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def translate_path(self, path):
+            path = path.split("?")[0]
+            if path == "/render.html":
+                return str(tmp / "render.html")
+            if three and path.startswith("/three/"):
+                return str(Path(three) / path[len("/three/"):])
+            return str(root / path.lstrip("/"))
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    lst = [{"url": base + "/" + g.resolve().relative_to(root).as_posix(), "png": str(p), "sky": s} for g, p, s in jobs]
+    (tmp / "jobs.json").write_text(json.dumps(lst), encoding="utf-8")
+    env = dict(os.environ)
+    subprocess.run(["node", str(tmp / "render.js"), base + "/render.html", str(tmp / "jobs.json")], env=env, check=False)
+    srv.shutdown()
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def sky_of(data):
+    """Sky light tint from the star's red share: bluish under the Sun, amber under a red dwarf."""
+    red = data.get("environment", {}).get("redPermille", 500)
+    t = max(0.0, min(1.0, (red - 500) / 400))
+    c = [round(0xdf + (0xff - 0xdf) * t), round(0xe8 + (0xc0 - 0xe8) * t), round(0xff + (0x90 - 0xff) * t)]
+    return (c[0] << 16) | (c[1] << 8) | c[2]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("planets", nargs="+")
+    ap.add_argument("--bin", type=Path, required=True, help="build directory with genesis_exoplanet and genesis_export")
+    ap.add_argument("--out", type=Path, default=Path("atlas"))
+    ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
+    ap.add_argument("--budget", type=int, default=120, help="seconds per mesher attempt")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--no-mesh", action="store_true", help="atlas data and page only")
+    a = ap.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    index = []
+    lock = threading.Lock()
+
+    def log(s):
+        with lock:
+            print(s, flush=True)
+
+    for arg in a.planets:
+        req = request_of(arg)
+        data = atlas(a.bin, req)
+        slug = slug_of(req, data)
+        folder = a.out / slug
+        forms_dir = folder / "forms"
+        forms_dir.mkdir(parents=True, exist_ok=True)
+        log(f"{slug}: stage {data['stage']}, {len(data['species'])} species, {len(data['forms'])} forms")
+        meshed = {}
+        if not a.no_mesh:
+            with cf.ThreadPoolExecutor(max(1, a.jobs)) as pool:
+                futs = {pool.submit(mesh, a.bin, f, forms_dir, a.budget, log): f["id"] for f in data["forms"] if f.get("vector")}
+                for fut in cf.as_completed(futs):
+                    meshed[futs[fut]] = fut.result()
+            jobs = [(forms_dir / f"{fid}.glb", forms_dir / f"{fid}.png", sky_of(data)) for fid, m in sorted(meshed.items()) if m]
+            render(a.out, jobs, a.three)
+        for f in data["forms"]:
+            m = meshed.get(f["id"])
+            f["mesher"] = m
+            f["glb"] = f"forms/{f['id']}.glb" if m else None
+            f["png"] = f"forms/{f['id']}.png" if m and (forms_dir / f"{f['id']}.png").exists() else None
+            sidecar = forms_dir / f"{f['id']}.glb.json"
+            if m and sidecar.exists():
+                f["export"] = json.loads(sidecar.read_text(encoding="utf-8"))
+        data["request"] = req
+        (folder / "atlas.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        (folder / "atlas.js").write_text("(window.ATLAS=window.ATLAS||{})[" + json.dumps(slug) + "]=" +
+                                         json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
+        index.append({"slug": slug, "name": data["name"], "stage": data["stage"], "request": req})
+    # Planets already in the output folder stay in the index.
+    known = {p["slug"] for p in index}
+    old = a.out / "planets.js"
+    if old.exists():
+        m = re.search(r"=(\[.*\]);", old.read_text(encoding="utf-8"), re.S)
+        if m:
+            index = [p for p in json.loads(m.group(1)) if p["slug"] not in known and (a.out / p["slug"] / "atlas.js").exists()] + index
+    (a.out / "planets.js").write_text("window.PLANETS=" + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
+    shutil.copy(HERE / "atlas" / "index.html", a.out / "index.html")
+    log(f"wrote {a.out / 'index.html'}")
+
+
+if __name__ == "__main__":
+    main()
