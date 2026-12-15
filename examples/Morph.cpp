@@ -6,10 +6,12 @@
 #include "MorphUv.h"
 #include "MorphSheet.h"
 #include "MorphCoat.h"
+#include "MorphRepair.h"
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 using namespace aiverse::genesis::morph;
 // Thin organs are swept (MorphSheet.h) unless MORPH_NOSHEETS is set.
@@ -76,12 +78,20 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
     auto t0 = std::chrono::steady_clock::now();
     std::vector<Vec4> colors;
     Mesh mesh;
+    std::optional<Surface> repaired;  // labelled mesher: folds relaxed before export
     if (std::string(argv[4]) == "-") {
         // Labelled mesher output (MorphLabel.h): faces carry their part, joins are checked.
         PartMeshOptions po = profile();
         if (auto* r = std::getenv("MORPH_RES")) po.mesh.resolution = std::stod(r);
+        if (auto* b = std::getenv("MORPH_BUDGET")) po.remesh.budget = std::stod(b);
         PartMesh pm = meshForExport(plan, po);
         for (auto& issue : pm.issues) std::cerr << "mesher issue: " << issue << "\n";
+        // Coarse (game) meshes can carry slivers whose float32 corner normals face back;
+        // the same repair the scene bake runs (MorphRepair.h). Clean meshes pass unchanged.
+        Repair fix = repairForExport(plan, pm);
+        if (fix.repaired != 0 || fix.hardened > 0)
+            std::cerr << "export repair: " << fix.repaired << " unfold passes, " << fix.hardened << " hard corners\n";
+        repaired = std::move(fix.surface);
         mesh.positions = std::move(pm.positions);
         mesh.faces = std::move(pm.faces);
         mesh.owners = std::move(pm.faceParts);
@@ -109,7 +119,7 @@ static int exportGlb(const Plan& plan, std::uint32_t seed, int argc, char** argv
             if (!used[i]) hidden += " " + plan.parts[i].id;
         if (!hidden.empty()) std::cerr << "parts without faces (not Q1):" << hidden << "\n";
     }
-    Surface surface = makeSurface(plan, mesh.positions, mesh.faces, mesh.owners);
+    Surface surface = repaired ? std::move(*repaired) : makeSurface(plan, mesh.positions, mesh.faces, mesh.owners);
     if (!colors.empty()) {
         require(colors.size() == surface.positions.size(), "color count");
         surface.colors = colors;

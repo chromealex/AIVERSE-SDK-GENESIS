@@ -1,4 +1,5 @@
 #pragma once
+#include <climits>
 #include <set>
 // Thin organs (wing membranes, leaves, fins, flat tails) as anisotropic swept
 // sheets. A sheet part is meshed parametrically wherever it is clear of every
@@ -114,6 +115,63 @@ public:
         morphTime("sheet: contoured");
         auto dcTopo = checkTopology(mesh);
         if (!dcTopo.ok()) report.notes.push_back("contoured body not a closed manifold (" + dcTopo.text() + "), remesh skipped");
+        if (meshOpt.cutBeforeRemesh && meshOpt.remeshStages && dcTopo.ok() && !spans.empty()) {
+            // Cut on the contoured mesh (a budget-coarsened stub leaks the cut), close
+            // each loop with a temporary fan, remesh with loops and fans frozen, drop the fans.
+            pos = std::move(mesh.positions);
+            faces = std::move(mesh.faces);
+            owners.assign(faces.size(), -1);
+            cutAll();
+            compactFaces();
+            morphTime("sheet: cut");
+            std::set<std::pair<int, int>> directed;
+            for (const auto& t : faces)
+                for (int k = 0; k < 3; ++k) directed.insert({t[k], t[(k+1)%3]});
+            std::vector<char> frozen(pos.size(), 0);
+            size_t firstCap = pos.size();
+            for (auto& span : spans)
+                for (auto* c : {span.start ? &*span.start : nullptr, span.end ? &*span.end : nullptr}) {
+                    if (!c) continue;
+                    Vec3 centre{0, 0, 0};
+                    for (int v : c->loop) centre = add(centre, pos[v]), frozen[v] = 1;
+                    int cap = (int)pos.size();
+                    pos.push_back(scale(centre, 1./c->loop.size()));
+                    frozen.push_back(1);
+                    for (size_t i = 0; i < c->loop.size(); ++i) {
+                        int u = c->loop[i], v = c->loop[(i + 1) % c->loop.size()];
+                        faces.push_back(directed.count({u, v}) ? std::array<int, 3>{v, u, cap} : std::array<int, 3>{u, v, cap});
+                    }
+                }
+            RemeshOptions ro = meshOpt.remesh;
+            if (ro.budget > 0) {
+                double swept = 0;
+                for (auto& span : spans) swept += 2.*opt.ring*(span.rings.size() + (span.tip ? opt.ring/4 : 0));
+                ro.budget = std::max(.5*ro.budget, ro.budget - swept);
+            }
+            Remesher rm(stub, Mesh{std::move(pos), std::move(faces), {}}, ro);
+            rm.stages = meshOpt.remeshStages;
+            rm.frozen = std::move(frozen);
+            Mesh m = rm.run();
+            morphTime("sheet: remeshed");
+            for (auto& span : spans)
+                for (auto* c : {span.start ? &*span.start : nullptr, span.end ? &*span.end : nullptr})
+                    if (c)
+                        for (int& v : c->loop) {
+                            v = rm.remap[v];
+                            require(v >= 0, "sheet cut: a loop vertex was collapsed");
+                        }
+            std::vector<char> isCap(m.positions.size(), 0);
+            for (size_t v = firstCap; v < rm.remap.size(); ++v)
+                if (rm.remap[v] >= 0) isCap[rm.remap[v]] = 1;
+            pos = std::move(m.positions);
+            faces.clear();
+            for (const auto& t : m.faces)
+                if (!isCap[t[0]] && !isCap[t[1]] && !isCap[t[2]]) faces.push_back(t);
+            owners.assign(faces.size(), -1);
+            compactFaces();
+            report.dcFaces = (int)faces.size();
+            return finish();
+        }
         if (meshOpt.remeshStages && dcTopo.ok()) {
             // The triangle budget covers the swept spans too (ring x rings x 2 each).
             RemeshOptions ro = meshOpt.remesh;
@@ -149,6 +207,10 @@ public:
         cutAll();
         compactFaces();
         morphTime("sheet: cut");
+        return finish();
+    }
+
+    Mesh finish() {
         for (auto& span : spans) sweep(span);
         morphTime("sheet: swept");
         kinds.resize(faces.size(), 0);
@@ -351,33 +413,50 @@ private:
         double minor = std::min(q.a, q.b), major = std::max(q.a, q.b);
         double sign = c.ahead ? 1 : -1;
         double radius = c.reach + 2*major;
+        // Only faces near the cut take part (a face away from it is kept as it is; a
+        // flood that reaches one leaves the radius and is reported as a leak below).
+        double broad = 3*radius;
+        std::vector<char> near(faces.size(), 0);
+        auto within = [&](int v, double r) { return norm(sub(pos[v], q.c)) < r; };
+        parallelFor(faces.size(), [&](size_t f) {
+            const auto& t = faces[f];
+            near[f] = within(t[0], broad) || within(t[1], broad) || within(t[2], broad);
+        }, 4096);
         std::vector<double> sigma(pos.size(), NAN);  // signed offset towards the removed side
         std::vector<double> shortest(pos.size(), INFINITY);
-        for (const auto& t : faces)
+        for (size_t f = 0; f < faces.size(); ++f) {
+            if (!near[f]) continue;
+            const auto& t = faces[f];
             for (int k = 0; k < 3; ++k) {
                 int a = t[k], b = t[(k+1)%3];
                 double l = norm(sub(pos[a], pos[b]));
                 shortest[a] = std::min(shortest[a], l);
                 shortest[b] = std::min(shortest[b], l);
             }
+        }
         // Long remeshed edges on the flat sides may cross the plane from far away.
         double longest = 0;
-        for (const auto& t : faces)
+        for (size_t f = 0; f < faces.size(); ++f) {
+            if (!near[f]) continue;
+            const auto& t = faces[f];
             for (int k = 0; k < 3; ++k)
                 if (norm(sub(pos[t[k]], q.c)) < radius) longest = std::max(longest, shortest[t[k]] < INFINITY ? norm(sub(pos[t[k]], pos[t[(k+1)%3]])) : 0.);
+        }
         radius += 2*longest;
-        for (size_t i = 0; i < pos.size(); ++i) {
-            if (norm(sub(pos[i], q.c)) > radius) continue;
+        if (radius >= broad) std::fill(near.begin(), near.end(), 1);
+        // Each vertex reads and writes only itself: in parallel.
+        parallelFor(pos.size(), [&](size_t i) {
+            if (norm(sub(pos[i], q.c)) > radius) return;
             double s = sign*dot(sub(pos[i], q.c), q.t);
-            if (s < -2*major - 2*longest || s > c.reach + minor + longest) continue;
-            if (std::fabs(full.partDistance(c.part, pos[i])) > .3*minor) continue;
-            if (full.otherDistance(c.part, pos[i]) < opt.clearance*minor) continue;
+            if (s < -2*major - 2*longest || s > c.reach + minor + longest) return;
+            if (std::fabs(full.partDistance(c.part, pos[i])) > .3*minor) return;
+            if (full.otherDistance(c.part, pos[i]) < opt.clearance*minor) return;
             if (std::fabs(s) < .3*shortest[i]) {
                 pos[i] = q.project(add(pos[i], q.t, -dot(sub(pos[i], q.c), q.t)));
                 s = 0;
             }
             sigma[i] = s;
-        }
+        }, 1024);
         std::unordered_map<std::uint64_t, int> split;
         auto crossing = [&](int a, int b) {
             auto key = edgeKey(std::min(a, b), std::max(a, b));
@@ -395,6 +474,7 @@ private:
         std::vector<std::array<int, 3>> out;
         std::vector<int> outOwners;
         std::vector<char> seed;  // piece lies on the removed side
+        std::vector<char> outNear;
         auto emit = [&](const std::vector<int>& poly, int owner, bool beyond) {
             if (poly.size() < 3) return;
             if (poly.size() == 3) {
@@ -415,6 +495,14 @@ private:
             seed.push_back(beyond);
         };
         for (size_t f = 0; f < faces.size(); ++f) {
+            outNear.resize(out.size(), 1);
+            if (!near[f]) {
+                out.push_back(faces[f]);
+                outOwners.push_back(owners[f]);
+                seed.push_back(0);
+                outNear.push_back(0);
+                continue;
+            }
             auto t = faces[f];
             bool cand = !std::isnan(sigma[t[0]]) && !std::isnan(sigma[t[1]]) && !std::isnan(sigma[t[2]]);
             int plus = 0, minus = 0;
@@ -444,12 +532,17 @@ private:
         }
         // Remove everything reachable from the far side without crossing the plane.
         auto onPlane = [&](int v) { return v < (int)sigma.size() && sigma[v] == 0; };
-        std::unordered_map<std::uint64_t, std::vector<int>> byEdge;
+        outNear.resize(out.size(), 1);
+        // Faces by undirected edge: sorted (key, face) pairs (a hash map of vectors
+        // spent most of the cut in malloc on large contoured meshes).
+        std::vector<std::pair<std::uint64_t, int>> byEdge;
         for (int f = 0; f < (int)out.size(); ++f)
-            for (int k = 0; k < 3; ++k) {
-                int a = out[f][k], b = out[f][(k+1)%3];
-                byEdge[edgeKey(std::min(a, b), std::max(a, b))].push_back(f);
-            }
+            if (outNear[f])
+                for (int k = 0; k < 3; ++k) {
+                    int a = out[f][k], b = out[f][(k+1)%3];
+                    byEdge.push_back({edgeKey(std::min(a, b), std::max(a, b)), f});
+                }
+        std::sort(byEdge.begin(), byEdge.end());
         std::vector<char> gone(out.size(), 0);
         std::vector<int> stack;
         for (int f = 0; f < (int)out.size(); ++f)
@@ -460,16 +553,19 @@ private:
             for (int k = 0; k < 3; ++k) {
                 int a = out[f][k], b = out[f][(k+1)%3];
                 if (onPlane(a) && onPlane(b)) continue;
-                for (int g : byEdge[edgeKey(std::min(a, b), std::max(a, b))])
-                    if (!gone[g]) gone[g] = 1, stack.push_back(g);
+                auto key = edgeKey(std::min(a, b), std::max(a, b));
+                for (auto it = std::lower_bound(byEdge.begin(), byEdge.end(), std::make_pair(key, INT_MIN));
+                     it != byEdge.end() && it->first == key; ++it)
+                    if (!gone[it->second]) gone[it->second] = 1, stack.push_back(it->second);
             }
         }
         size_t removed = 0;
         faces.clear();
         owners.clear();
+        std::vector<char> keptNear;
         for (size_t f = 0; f < out.size(); ++f)
             if (gone[f]) ++removed;
-            else faces.push_back(out[f]), owners.push_back(outOwners[f]);
+            else faces.push_back(out[f]), owners.push_back(outOwners[f]), keptNear.push_back(outNear[f]);
         bool sealed = true;
         for (size_t f = 0; f < out.size(); ++f)
             if (gone[f])
@@ -479,12 +575,20 @@ private:
                          faces.size(), split.size());
         if (!sealed) throw SheetLeak{c.part};
         // Boundary half-edges on the plane.
-        std::unordered_map<std::uint64_t, int> directed;
-        for (const auto& t : faces)
-            for (int k = 0; k < 3; ++k) directed[edgeKey(t[k], t[(k+1)%3])] = 1;
+        std::vector<std::uint64_t> directedKeys;
+        for (size_t f = 0; f < faces.size(); ++f)
+            if (keptNear[f])
+                for (int k = 0; k < 3; ++k) directedKeys.push_back(edgeKey(faces[f][k], faces[f][(k+1)%3]));
+        std::sort(directedKeys.begin(), directedKeys.end());
+        struct {
+            const std::vector<std::uint64_t>& keys;
+            size_t count(std::uint64_t k) const { return std::binary_search(keys.begin(), keys.end(), k); }
+        } directed{directedKeys};
         std::unordered_map<int, int> nextOf;  // DC boundary a -> b
-        for (const auto& t : faces)
+        for (size_t f = 0; f < faces.size(); ++f)
+            if (keptNear[f])
             for (int k = 0; k < 3; ++k) {
+                const auto& t = faces[f];
                 int a = t[k], b = t[(k+1)%3];
                 if (directed.count(edgeKey(b, a))) continue;
                 if (sigma.size() <= (size_t)std::max(a, b) || sigma[a] != 0 || sigma[b] != 0) continue;
@@ -683,7 +787,7 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
         s.faces = std::move(mesh.faces);
         std::vector<int> kinds(sm.kinds.begin(), sm.kinds.end());
         kinds.resize(s.faces.size(), 0);
-        if (!sm.report.sheets) {
+        if (!sm.report.sheets || (opt.cutBeforeRemesh && !sm.report.spans)) {
             // Without thin organs this is the plain contoured body: relax its folded
             // corners only. The join cut and the edge flips of finishSurface add
             // creases the smoothness check counts (serpent 0 -> 2, quadruped 37 -> 51,

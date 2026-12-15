@@ -17,6 +17,7 @@
 #include "MorphTubes.h"
 #include "MorphUsd.h"
 #include "MorphLabel.h"
+#include "MorphRepair.h"
 #include "MorphUv.h"
 #include "MorphCoat.h"
 #include "MorphFace.h"
@@ -91,122 +92,10 @@ struct Result {
     mo::UsdFiles usd;                    // Options::usd
 };
 
-// Vertices of faces whose angle-weighted corner normal points away from the face (or nearly so).
-inline std::vector<char> folded(const mo::Surface& s,double margin) {
-    std::vector<char> bad(s.positions.size(),0);
-    for (std::size_t i=0;i<s.indices.size();i+=3) {
-        const int a=s.indices[i], b=s.indices[i+1], c=s.indices[i+2];
-        const auto n=mo::cross(mo::sub(s.positions[b],s.positions[a]),mo::sub(s.positions[c],s.positions[a]));
-        const double len=std::sqrt(mo::dot(n,n));
-        bool fold=!(len>0);
-        if (!fold) for (int v:{a,b,c}) fold|=mo::dot(s.normals[v],n)/len<=margin;
-        if (fold) bad[a]=bad[b]=bad[c]=1;
-    }
-    return bad;
-}
-
-// Move the vertices of folded faces (and their ring) to the mean of their neighbours until no corner
-// normal faces backward. Returns the number of passes, or -1 when the folds do not go away.
-inline int unfold(mo::Surface& s,int passes=40) {
-    std::vector<std::vector<int>> ring(s.positions.size());
-    for (std::size_t i=0;i<s.indices.size();i+=3)
-        for (int k=0;k<3;++k) {
-            const int a=s.indices[i+k], b=s.indices[i+(k+1)%3];
-            ring[a].push_back(b); ring[b].push_back(a);
-        }
-    double step=.5;   // fraction of the way to the ring mean
-    for (int pass=0;pass<passes;++pass) {
-        auto bad=folded(s,.02);
-        bool any=false;
-        for (char x:bad) any|=x!=0;
-        if (!any) return pass;
-        // Grow the region by one ring so the fold is smoothed out, not pushed next door.
-        auto grow=bad;
-        for (std::size_t v=0;v<bad.size();++v) if (bad[v]) for (int w:ring[v]) grow[std::size_t(w)]=1;
-        auto next=s.positions;
-        for (std::size_t v=0;v<grow.size();++v) {
-            if (!grow[v] || ring[v].empty()) continue;
-            mo::Vec3 m{0,0,0};
-            for (int w:ring[v]) m=mo::add(m,s.positions[std::size_t(w)]);
-            const double k=1./double(ring[v].size());
-            const auto& p=s.positions[v];
-            next[v]=mo::f32(mo::Vec3{p[0]+(m[0]*k-p[0])*step,p[1]+(m[1]*k-p[1])*step,p[2]+(m[2]*k-p[2])*step});
-        }
-        // A step that flattens a thin fan into a zero-area face is taken back and halved.
-        try {
-            auto normals=mo::angleNormals(next,s.indices);
-            s.positions=std::move(next);
-            s.normals=std::move(normals);
-        } catch (const std::exception&) {
-            step*=.5;
-            if (step<.02) return -1;
-        }
-    }
-    for (char x:folded(s,0)) if (x) return -1;
-    return passes;
-}
-
-// Faces that collapse to zero area once positions are rounded to float32 (the export precision):
-// angleNormals rejects them. Relax their vertices toward the ring mean until every face has area.
-inline int undegenerate(mo::PartMesh& pm,int passes=12) {
-    std::vector<std::vector<int>> ring(pm.positions.size());
-    for (const auto& f:pm.faces) for (int k=0;k<3;++k) { ring[std::size_t(f[k])].push_back(f[(k+1)%3]); ring[std::size_t(f[(k+1)%3])].push_back(f[k]); }
-    for (int pass=0;pass<passes;++pass) {
-        std::vector<char> bad(pm.positions.size(),0);
-        bool any=false;
-        for (const auto& f:pm.faces) {
-            const auto a=mo::f32(pm.positions[std::size_t(f[0])]), b=mo::f32(pm.positions[std::size_t(f[1])]), c=mo::f32(pm.positions[std::size_t(f[2])]);
-            const auto n=mo::cross(mo::sub(b,a),mo::sub(c,a));
-            if (mo::dot(n,n)>0) continue;
-            for (int v:f) bad[std::size_t(v)]=1;
-            any=true;
-        }
-        if (!any) return pass;
-        auto next=pm.positions;
-        for (std::size_t v=0;v<bad.size();++v) {
-            if (!bad[v] || ring[v].empty()) continue;
-            mo::Vec3 m{0,0,0};
-            for (int w:ring[v]) m=mo::add(m,pm.positions[std::size_t(w)]);
-            const double k=1./double(ring[v].size());
-            next[v]=mo::Vec3{m[0]*k,m[1]*k,m[2]*k};
-        }
-        pm.positions=std::move(next);
-    }
-    return -1;
-}
-
-// Remove the faces that are still folded on `s` (built from pm in the same vertex order) and the
-// vertices no face uses any more. Returns the number of faces removed.
-inline int strip(mo::PartMesh& pm,const mo::Surface& s) {
-    std::vector<char> drop(pm.faces.size(),0);
-    int n=0;
-    for (std::size_t f=0;f<pm.faces.size();++f) {
-        const auto& t=pm.faces[f];
-        const auto nrm=mo::cross(mo::sub(s.positions[std::size_t(t[1])],s.positions[std::size_t(t[0])]),
-                                 mo::sub(s.positions[std::size_t(t[2])],s.positions[std::size_t(t[0])]));
-        const double len=std::sqrt(mo::dot(nrm,nrm));
-        bool fold=!(len>0);
-        if (!fold) for (int v:t) fold|=mo::dot(s.normals[std::size_t(v)],nrm)/len<=0;
-        if (fold) { drop[f]=1; ++n; }
-    }
-    std::vector<int> remap(pm.positions.size(),-1);
-    mo::PartMesh out;
-    for (std::size_t f=0;f<pm.faces.size();++f) {
-        if (drop[f]) continue;
-        std::array<int,3> t{};
-        for (int k=0;k<3;++k) {
-            int& m=remap[std::size_t(pm.faces[f][std::size_t(k)])];
-            if (m<0) { m=int(out.positions.size()); out.positions.push_back(pm.positions[std::size_t(pm.faces[f][std::size_t(k)])]); }
-            t[std::size_t(k)]=m;
-        }
-        out.faces.push_back(t);
-        out.faceParts.push_back(pm.faceParts[f]);
-    }
-    pm.positions=std::move(out.positions);
-    pm.faces=std::move(out.faces);
-    pm.faceParts=std::move(out.faceParts);
-    return n;
-}
+using mo::folded;
+using mo::unfold;
+using mo::undegenerate;
+using mo::strip;
 
 inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     using clock=std::chrono::steady_clock;

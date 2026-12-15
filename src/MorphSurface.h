@@ -41,7 +41,9 @@ struct Surface {
 };
 
 // mesh.angle_normals: angle-weighted face normals per welded vertex.
-inline std::vector<Vec3> angleNormals(const std::vector<Vec3>& positions, const std::vector<int>& indices) {
+// tolerant: a vertex whose face normals cancel takes the normal of its first face
+// (export repair, MorphRepair.h) instead of failing.
+inline std::vector<Vec3> angleNormals(const std::vector<Vec3>& positions, const std::vector<int>& indices, bool tolerant = false) {
     require(!indices.empty() && indices.size() % 3 == 0, "triangle indices");
     std::vector<Vec3> acc(positions.size(), Vec3{0., 0., 0.});
     for (size_t i = 0; i < indices.size(); i += 3) {
@@ -63,6 +65,19 @@ inline std::vector<Vec3> angleNormals(const std::vector<Vec3>& positions, const 
     }
     std::vector<Vec3> out;
     out.reserve(acc.size());
+    if (tolerant) {
+        std::vector<Vec3> first(positions.size(), Vec3{0., 0., 0.});
+        for (size_t i = indices.size(); i >= 3; i -= 3) {
+            const Vec3& x = positions[indices[i-3]];
+            Vec3 n = cross(sub(positions[indices[i-2]], x), sub(positions[indices[i-1]], x));
+            for (size_t k = i - 3; k < i; ++k) first[indices[k]] = n;
+        }
+        for (size_t v = 0; v < acc.size(); ++v) {
+            double s = pyHypot(acc[v]);
+            out.push_back(s != 0. && std::isfinite(s) && s > 1e-9 ? pyUnit(acc[v]) : pyUnit(first[v]));
+        }
+        return out;
+    }
     for (auto& v : acc) out.push_back(pyUnit(v));
     return out;
 }
@@ -72,7 +87,8 @@ inline std::vector<Vec3> angleNormals(const std::vector<Vec3>& positions, const 
 // coincident vertices still share one skin binding); a vertex takes the colour of the
 // lowest plan part among its faces (the parent side of a join loop).
 inline Surface makeSurface(const Plan& plan, const std::vector<Vec3>& positions,
-                           const std::vector<std::array<int, 3>>& faces, const std::vector<int>& owners) {
+                           const std::vector<std::array<int, 3>>& faces, const std::vector<int>& owners,
+                           bool tolerant = false) {
     require(!faces.empty() && faces.size() == owners.size(), "face labels");
     Surface s;
     s.positions.reserve(positions.size());
@@ -91,7 +107,7 @@ inline Surface makeSurface(const Plan& plan, const std::vector<Vec3>& positions,
         require(part != INT32_MAX, "unused vertex");
         s.colors.push_back(plan.parts[part].color);
     }
-    s.normals = angleNormals(s.positions, s.indices);
+    s.normals = angleNormals(s.positions, s.indices, tolerant);
     return s;
 }
 
