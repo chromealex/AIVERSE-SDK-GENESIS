@@ -37,6 +37,7 @@
 //   equality is checked in CI (tests/platform_checksums.py), not proven.
 // - No authentication or cheating checks: any peer can send any input for its own slot.
 #include "Living.h"
+#include "Quest.h"
 #include "Realm.h"
 #include <cstdint>
 #include <cstring>
@@ -251,6 +252,17 @@ struct RealmSim {
     std::uint64_t digest() const { return realm.digest(); }
     Bytes snapshot() const { return realm.snapshot(); }
     bool restore(const Bytes& b) { return realm.restore(b); }
+};
+
+// The realm with its quests (Quest.h): journal, village tasks and goals travel with the session.
+struct QuestSim {
+    realm::Realm& realm;
+    quest::Quests& quests;
+    void apply(std::uint32_t peer,const Input& in) { RealmSim{realm}.apply(peer,in); }
+    void step() { quest::Play{realm,quests}.step(); }
+    std::uint64_t digest() const { return quest::Play{realm,quests}.digest(); }
+    Bytes snapshot() const { return quest::Play{realm,quests}.snapshot(); }
+    bool restore(const Bytes& b) { return quest::Play{realm,quests}.restore(b); }
 };
 
 // ---------------------------------------------------------------- lockstep

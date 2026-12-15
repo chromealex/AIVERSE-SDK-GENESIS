@@ -103,6 +103,9 @@ TerraWeave движка по планам растений (`examples/scene/Terr
 мир с уходом проигравшего, завоевание и дань. В `genesis_wild` три клана с тремя годами истории
 (`GENESIS_WILD_HISTORY`), торговцы, повозки и отряды на дорогах, `GENESIS_WILD_SCRIPT=culture`.
 CTest culture_0/1/parity.
+Квесты `src/Quest.h` ([docs/quest.md](docs/quest.md)): полевой дневник видов (9 фактов из наблюдения),
+задачи деревень из их нужд (мир, хищники, охота, посадки, изучение, приручение, разведка) с наградой
+доверием, цели прохождения; `sync::QuestSim`, клавиша Y в `genesis_wild`. CTest quest_0/1/parity.
 
 **Мультиплеер** `src/Sync.h` ([docs/multiplayer.md](docs/multiplayer.md)): lockstep на детерминизме.
 Тикет (версия, режим, аргументы `world`, сид), квантованные входы игроков, сверка хэша мира каждые
