@@ -64,8 +64,8 @@ inline Air air(const Environment& e) {
     a.densityPermille=std::clamp<I>(f.density,1,50000);
     a.loadPermille=plantplan::factors(e).wind;
     a.speedMms=std::clamp<I>(mul(3500,sqrtP(divp(a.loadPermille,a.densityPermille))),300,40000);
-    // A locked planet blows steadily (fewer gusts); a fast spin (Coriolis) would add eddies,
-    // but the plan environment carries no day length, so gusts depend on the flow alone.
+    // A locked planet blows steadily (fewer gusts). The day length already sets the mean
+    // wind (bodyplan::surfaceWind); gusts depend on the flow alone.
     a.gustPermille=e.locked ? 200 : 400;
     a.gustPeriodMs=std::clamp<I>(7000*3500/std::max<I>(a.speedMms,1),2500,20000);
     // Prevailing westerlies on Earth-like spinners blow toward the east (azimuth 90 deg);

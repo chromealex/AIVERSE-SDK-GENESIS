@@ -1017,6 +1017,17 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     env.rain_mm=I(rain);
     env.carbon_ppm=pressure>0 ? I(co2/pressure*1e6) : 0;
     env.nitrogen_permille=std::max<bodyplan::I>(0,I(1000*(1-o2))-9-env.carbon_ppm/1000);
+    // Mean molar mass of the dry air for its density: O2, CO2, H2, up to Earth's
+    // 0.93 % argon, the rest N2 (Earth 28.97 g/mol, Mars and Venus 43-44).
+    {
+        const double xc=pressure>0 ? clampd(co2/pressure,0,1) : 0, xh=std::min(h2Share,std::max(0.0,1-xc));
+        const double xo=std::min(clampd(o2,0,1),std::max(0.0,1-xc-xh));
+        const double rest=std::max(0.0,1-xc-xh-xo), xa=std::min(0.0093,rest);
+        env.molar_mg=I(1000*(xo*31.999+xc*44.010+xh*2.016+xa*39.948+(rest-xa)*28.013));
+    }
+    env.day_hours=I(std::max(p.dayHours,1.0));
+    // A representative place's annual swing: tilt drives it, the sea damps it (Earth 10 C).
+    env.swing_C=locked ? 0 : I(p.tiltTenths/234.0*10*(1-0.5*ocean)/0.645);
     // ---- biochemistry -----------------------------------------------------------------
     auto& bio=p.biochemistry;
     // Photon-count Wien peak (3670 um K); past ~1100 nm water vapour absorbs and

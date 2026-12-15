@@ -446,6 +446,15 @@ bodyplan::Environment environment(const Request& r) {
     const int nitrogen=r.planet.nitrogenPpm>=0 ? r.planet.nitrogenPpm
         : 1000000-r.planet.dryOxygen()-r.planet.argonPpm-r.planet.carbonDioxidePpm;
     e.nitrogen_permille=std::max(nitrogen,0)/1000;
+    // Mean molar mass of the dry air (mg/mol); Earth's request gives 28 968.
+    const std::int64_t o2=r.planet.dryOxygen(), co2=r.planet.carbonDioxidePpm, ar=r.planet.argonPpm;
+    const std::int64_t n2=std::max<std::int64_t>(nitrogen,0), total=std::max<std::int64_t>(o2+co2+ar+n2,1);
+    e.molar_mg=(o2*31999+co2*44010+ar*39948+n2*28013)/total;
+    e.day_hours=r.planet.dayHours;
+    // Annual swing of a representative place: tilt drives it, the sea damps it.
+    // Earth's 23.4 degrees and 71 % ocean give 10 C (winter 5 C under a 15 C mean).
+    e.swing_C=r.climate.locked ? 0
+        : std::int64_t(r.planet.seasonalTilt())*10*(1000-std::int64_t(r.climate.oceanPermille)/2)/(234*645);
     return e;
 }
 

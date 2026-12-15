@@ -95,7 +95,7 @@ inline Field field(const biome::Atlas& at,const biome::Biome& b) {
     Field f;
     f.biome=b.id;
     const auto& e=at.planet.env;
-    const auto env=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean);
+    const auto env=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean,(b.warmMilliC-b.coldMilliC)/2);
     const auto bf=bodyplan::factors(env);
     const auto pf=plantplan::factors(env);
     const I g=bf.gravity;

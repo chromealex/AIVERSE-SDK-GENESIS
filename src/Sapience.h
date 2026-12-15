@@ -200,8 +200,8 @@ inline Hands hands(const bodyplan::Plan& p) {
     switch (p.form) {
         case Form::tentacled: return Hands::arms;
         case Form::gliding: return Hands::climbing;
-        case Form::limbless: case Form::radial: return Hands::none;
-        case Form::legged: break;
+        case Form::limbless: case Form::radial: case Form::flippered: return Hands::none;
+        case Form::legged: case Form::burrowing: break;   // digging claws still hold
     }
     if (p.niche==Niche::swimmer) return Hands::none;
     if (p.niche==Niche::flyer) return p.skeleton==Skeleton::endo ? Hands::beak : Hands::none;

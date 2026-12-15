@@ -18,7 +18,9 @@
 //                the deep water, which sinks from the coldest winter sea of the
 //                planet and never freezes below -1.9 C.
 //   pressure     the air on top plus the weight of the water (density times
-//                gravity times depth): 400 bar at Earth's floor.
+//                gravity times depth): 400 bar at Earth's floor. The zone's
+//                swimmer pays for it: a gas bladder and a carbonate shell
+//                cost more with depth, soft arms and bells do not.
 //   food         sunlit production; below the sunlit zone the sinking "marine
 //                snow" (a share of production, larger in cold water) thins with
 //                depth as z^-0.86 (Martin's curve); deep life lives on it, and
@@ -181,7 +183,7 @@ inline Column column(const biome::Atlas& at,const biome::Biome& b) {
     if (b.kind==biome::Kind::reef) c.kPerKm=40+(c.kPerKm-30)/10;     // reef water is clear: production sits in the builders
     if (b.kind==biome::Kind::seaIce) c.kPerKm=c.kPerKm*3;            // ice cover darkens the water below
     const I kBlue=std::max<I>(c.kPerKm/2,10);
-    const auto pf=plantplan::factors(biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean));
+    const auto pf=plantplan::factors(biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean,(b.warmMilliC-b.coldMilliC)/2));
     c.mixedM=clampI(50*bodyplan::sqrtP(pf.wind)/1000,10,300);
     const I z1=std::min<I>(4605/std::max<I>(c.kPerKm,1)*1000/1000,c.floorM);
     const I z2=std::min<I>(std::max<I>((23026+lnPermille(c.surfaceLightPermille))*1000/kBlue/1000,z1),c.floorM);
@@ -191,7 +193,7 @@ inline Column column(const biome::Atlas& at,const biome::Biome& b) {
     const I snow=npp*exportShare/1000;
     auto snowAt=[&](I z){ return z<=std::max<I>(z1,1) ? snow : snow*martin(z,std::max<I>(z1,1))/1000; };
     // The swimmer of the sunlit zone is the reference for eyes and size.
-    const auto surfaceEnv=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean);
+    const auto surfaceEnv=biome::detail::local(at.planet,b.meanMilliC,b.rainYearMm,b.fluxMean,(b.warmMilliC-b.coldMilliC)/2);
     const auto top=bodyplan::fauna(surfaceEnv)[std::size_t(Niche::swimmer)];
     const I seaLevelKPa=clampI(e.pressure_Pa,0,100000000)/1000;
     auto add=[&](Zone zone,I from,I to) {
@@ -214,6 +216,7 @@ inline Column column(const biome::Atlas& at,const biome::Biome& b) {
         auto env=surfaceEnv;
         env.temperature_C=clampI(l.temperatureMilliC/1000,-2,60);
         env.light_permille=std::max<I>(surfaceEnv.light_permille*clampI(1000-decades*7,150,1000)/1000,1);
+        env.depth_kPa=std::max<I>(l.pressureKPa-seaLevelKPa,0);   // bladders and shells feel the water above
         l.plan=zone==Zone::sunlit ? top : bodyplan::fauna(env)[std::size_t(Niche::swimmer)];
         switch (zone) {
             case Zone::sunlit:
