@@ -218,18 +218,18 @@ function renderTree(){
 }
 
 // Leaf reflectance 400-1150 nm with its pigments (plan.pigments, src/Pigment.h) and the leaf, autumn and frost colours.
-function rgbCss(c){return 'rgb('+c.map(x=>Math.round(255*Math.pow(Math.min(1,Math.max(0,x/1000)),1/2.2))).join(',')+')';}
+function rgbCss(c){const k=Math.max(...c)>1?1000:1;return 'rgb('+c.map(x=>Math.round(255*Math.pow(Math.min(1,Math.max(0,x/k)),1/2.2))).join(',')+')';}
 function spectrum(s){
   const g=s.pigments;if(!g||!g.reflectance)return '';
   const W=320,H=110,x=nm=>14+(nm-400)/750*(W-24),y=r=>H-18-r/600*(H-30);
   const pts=g.reflectance.map((r,i)=>x(400+50*i).toFixed(1)+','+y(r).toFixed(1)).join(' ');
-  const mark=(nm,t,c)=>nm?`<line x1="${x(nm)}" x2="${x(nm)}" y1="8" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/><text x="${x(nm)+3}" y="16" font-size="9" fill="${c}">${t}</text>`:'';
+  const mark=(nm,t,c,ty=16,left=false)=>nm?`<line x1="${x(nm)}" x2="${x(nm)}" y1="8" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/><text x="${left?x(nm)-3:x(nm)+3}" y="${ty}" font-size="9" fill="${c}" text-anchor="${left?'end':'start'}">${t}</text>`:'';
   const vis=[];for(let nm=400;nm<=700;nm+=20){const h=nm<440?270:nm<490?240-(nm-440)*1.2:nm<580?180-(nm-490)*1.6:nm<620?36-(nm-580)*.6:12-(nm-620)*.15;vis.push(`<rect x="${x(nm)}" y="${H-14}" width="${x(nm+20)-x(nm)+.5}" height="6" fill="hsl(${h},85%,50%)"/>`);}
   const sw=(c,t)=>c?`<span class="chip"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;background:${rgbCss(c)}"></span>${t}</span>`:'';
   return `<h3 style="font-size:16px;margin-top:6px">Пигменты и спектр листа</h3>
   <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:420px" role="img" aria-label="Отражение листа по длинам волн">
   ${vis.join('')}<polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2"/>
-  ${mark(g.peakNm,'антенна','#c0392b')}${mark(g.coreNm,'',  '#8e44ad')}${mark(g.redEdgeNm,'красный край','#7f8c8d')}
+  ${mark(g.peakNm,'антенна','#c0392b',16,true)}${mark(g.coreNm,'','#8e44ad')}${mark(g.redEdgeNm,'красный край','#7f8c8d',28)}
   <text x="${x(400)}" y="${H-1}" font-size="9" fill="currentColor">400</text><text x="${x(700)-8}" y="${H-1}" font-size="9" fill="currentColor">700</text><text x="${x(1100)-12}" y="${H-1}" font-size="9" fill="currentColor">1100 нм</text></svg>
   <div class="chips">${sw(s.leafColor,'лист')}${sw(s.autumnColor,'осень')}${sw(s.chillColor,'после заморозков')}${s.accent?sw(s.accent,'цветки'):''}<span class="chip">озон ${g.ozoneDu} DU</span><span class="chip">полезные фотоны ×${(g.usablePermille/1000).toFixed(2).replace('.',',')}</span></div>`;
 }
