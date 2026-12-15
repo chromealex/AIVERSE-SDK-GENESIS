@@ -15,8 +15,8 @@
 //   orbit      Kepler's third law; orbit-mean flux S = L / a^2 / sqrt(1-e^2)
 //   body       Earth-like rock R = M^0.27 (Zeng et al. 2016); a radius above
 //              that line is water, then a gas envelope (no surface)
-//   zone       habitable-zone edges S_eff(T_eff) (Kopparapu et al. 2013,
-//              erratum values), runaway edge x M^0.044 (Kopparapu et al. 2014)
+//   zone       habitable-zone edges S_eff(T_eff) and the runaway edge for
+//              0.1-5 Earth masses as published (Kopparapu et al. 2014)
 //   air kept   cumulative XUV against escape velocity^4: the cosmic shoreline
 //              (Zahnle & Catling 2017); XUV saturated at 1e-3 L_bol, then
 //              t^-1.23 (Ribas et al. 2005), saturation longer for small stars
@@ -206,17 +206,28 @@ inline double parPhotons(double T,double edge) {
     return band(400,edge,T,true)/bolometric(T)/sun;
 }
 
-// Kopparapu et al. (2013) eq. 2, Table 3 as corrected in the 2013 erratum
-// (the values of the HZ calculator): S_eff = S0 + a T + b T^2 + c T^3 + d T^4,
-// T = T_eff - 5780 K, fitted for 2600..7200 K.
+// Kopparapu et al. (2014) eq. 4, Table 1 (the values of the HZ calculator):
+// S_eff = S0 + a T + b T^2 + c T^3 + d T^4, T = T_eff - 5780 K, fitted for
+// 2600..7200 K. The runaway edge for 0.1, 1 and 5 Earth masses; the outer
+// edges do not depend on the mass. Taken as published: no 3D factor
+// (docs/validation.md, "habitable zone", checks this edge against the column).
 struct Edge { double s0,a,b,c,d; };
-inline constexpr Edge recentVenus{1.7763,1.4335e-4,3.3954e-9,-7.6364e-12,-1.1950e-15};
-inline constexpr Edge runaway{1.0385,1.2456e-4,1.4612e-8,-7.6345e-12,-1.7511e-15};
-inline constexpr Edge maxGreenhouse{0.3507,5.9578e-5,1.6707e-9,-3.0058e-12,-5.1925e-16};
-inline constexpr Edge earlyMars{0.3207,5.4471e-5,1.5275e-9,-2.1709e-12,-3.8282e-16};
+inline constexpr Edge recentVenus{1.776,2.136e-4,2.533e-8,-1.332e-11,-3.097e-15};
+inline constexpr Edge runawayLight{0.99,1.209e-4,1.404e-8,-7.418e-12,-1.713e-15};     // 0.1 M_earth
+inline constexpr Edge runaway{1.107,1.332e-4,1.58e-8,-8.308e-12,-1.931e-15};            // 1 M_earth
+inline constexpr Edge runawayHeavy{1.188,1.433e-4,1.707e-8,-8.968e-12,-2.084e-15};    // 5 M_earth
+inline constexpr Edge maxGreenhouse{0.356,6.171e-5,1.698e-9,-3.198e-12,-5.575e-16};
+inline constexpr Edge earlyMars{0.32,5.547e-5,1.526e-9,-2.874e-12,-5.011e-16};
 inline double seff(const Edge& e,double teff) {
     const double t=clampd(teff,2600,7200)-5780;
     return e.s0+t*(e.a+t*(e.b+t*(e.c+t*e.d)));
+}
+// The runaway edge of a planet of `mass` Earth masses: the three published
+// fits, linear in log mass between them, the end fits held outside 0.1..5.
+inline double runawayEdge(double mass,double teff) {
+    const double x=log(clampd(mass,0.1,5));
+    if (x<=0) return seff(runaway,teff)+x/log(10.0)*(seff(runaway,teff)-seff(runawayLight,teff));
+    return seff(runaway,teff)+x/log(5.0)*(seff(runawayHeavy,teff)-seff(runaway,teff));
 }
 
 // XUV: saturated at 1e-3 of the bolometric light until t_sat, then t^-1.23
@@ -470,12 +481,12 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         " % above an Earth-like rock: about "+fmt("%.0f",waterFraction/10)+" % water by mass, a global ocean over high-pressure ice.");
 
     // ---- habitable zone ------------------------------------------------------
-    const double massRunaway=pow(clampd(mass,0.1,5),0.044);
-    // The 1D edge puts Earth itself at the brink (1.04 S); 3D climate models
-    // with unsaturated subtropics and clouds hold oceans to ~10 % more light
-    // (Leconte et al. 2013; Wolf & Toon 2015), so the Sun boils Earth's oceans
-    // in ~1.5 Gyr, not tomorrow.
-    const double inner=q.add("runawayFluxEarth",1.1*seff(runaway,teff)*massRunaway,Source::derived,"S_earth");
+    // Runaway and maximum-greenhouse edges of one-dimensional cloud-free models
+    // (Kopparapu et al. 2014), as published. 3D models with unsaturated
+    // subtropics put the runaway ~10 % further in (Leconte et al. 2013; Wolf &
+    // Toon 2015); the column's own Simpson-Nakajima limit lands within 7 % of
+    // the 1D edge (docs/validation.md), so no factor is added here.
+    const double inner=q.add("runawayFluxEarth",runawayEdge(mass,teff),Source::derived,"S_earth");
     const double outer=q.add("maxGreenhouseFluxEarth",seff(maxGreenhouse,teff),Source::derived,"S_earth");
     q.add("zonePermille",1000*(inner-flux)/(inner-outer),Source::derived,"permille");
     if (teff<2600 || teff>7200) notes.push_back("Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end.");
@@ -885,7 +896,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         " L_sun (it brightens over its "+fmt("%.3g",lifetime)+" Gyr on the main sequence); "+
         fmt("%.0f",red/10)+" % of its visible light is red (the Sun gives 50 %).",{ref::kippenhahn,ref::gough81}});
     why.push_back({"zone","The planet gets "+fmt("%.3g",flux)+" times Earth's sunlight. Liquid water needs it between "+
-        fmt("%.2f",outer)+" (maximum CO2 greenhouse) and "+fmt("%.2f",inner)+" (runaway greenhouse) for this star.",{ref::kopparapu13,ref::kopparapu14,ref::leconte13}});
+        fmt("%.2f",outer)+" (maximum CO2 greenhouse) and "+fmt("%.2f",inner)+" (runaway greenhouse) for this star.",{ref::kopparapu14}});
     why.push_back({"body",envelope ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % larger than rock of "+fmt("%.2f",mass)+
                                      " M_earth can be: a hydrogen-helium envelope, no surface." :
                          waterFraction>2 ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % above rock of this mass: about "+
@@ -903,7 +914,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
             fmt("%.0f",T-teq)+" K ("+(envelope ? std::string("at a notional surface; ") : std::string())+"CO2 "+fmt(pressure>0 && co2/pressure>1e-4 ? "%.0f" : "%.2g",pressure>0 ? co2/pressure*1e6 : 0)+" ppm"+(wet>0 ? ", water vapour" : "")+", longwave optical depth "+fmt("%.2f",tauLw)+").";
         std::vector<const char*> s{ref::manabe67,ref::pierrehumbert10,ref::forster21,ref::hansen74,ref::iacono08};
         if (envelope) t+=" There is no surface: the real ground, if any, lies under a deep hydrogen envelope.";
-        else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu13); }
+        else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu14); }
         else if (std::string(regime)=="measured") t+=" The air's pressure or CO2 is measured; only the temperature is solved.";
         else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
         else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }

@@ -19,7 +19,7 @@ below. This is the evidence base of paper A of the science plan (ROADMAP 2e).
 | Clouds | Earth's measured radiation budget: a cover that reflects 45.8 W/m² more than the clear sky under the Sun, −27.9 W/m² of the 268.1 W/m² clear-sky emission (CERES EBAF Ed4.0, Loeb et al. 2018), in proportion to wetness | no: radiative fluxes, not the surface temperature |
 | Ground albedo | Earth's measured clear-sky albedo 0.157 (same source) under the shortwave tables: 0.147 | no |
 | Cosmic shoreline | fitted on 18 bodies (13 JWST rocky planets, Mercury, Moon, Mars, Earth, Venus), checked by leave-one-out, below | yes, to surface pressures, not temperatures |
-| Habitable-zone edges | Kopparapu et al. (2013, 2014), runaway edge ×1.1 (Leconte et al. 2013) | taken as given; **not validated here** |
+| Habitable-zone edges | Kopparapu et al. (2014) as published, runaway edge for 0.1, 1 and 5 M⊕ (the ×1.1 for 3D clouds is gone) | taken as given; checked against the column below |
 | Weathering thermostat | normalised so that Earth's 288 K needs 420 ppm | yes, by construction (one rate constant) |
 
 Before this change the column was calibrated so that Earth sat at 288.15 K, which made
@@ -129,11 +129,56 @@ model).
 
 A locked water planet runs away where, under its deck, it absorbs what a planet with Earth's
 clouds absorbs at the 1D edge (reply `lockedRunawayFluxEarth`). Around a 3400 K star that
-moves the edge from 0.94 to 1.21 S⊕; with the cover fitted the same way on CAM3's albedos it is
-1.31 S⊕, against 1.63 S⊕ that Yang et al. (2014a) found with CAM3 (known miss): the threshold
+moves the edge from 0.93 to 1.13 S⊕ (1.21 before the ×1.1 went); with the cover fitted the same way on CAM3's albedos it is
+higher, against 1.63 S⊕ that Yang et al. (2014a) found with CAM3 (known miss): the threshold
 of absorbed flux is still the 1D one, while a GCM also moves heat to the night side and dries
 the upper air. Proxima b, TOI-700 d and LHS 1140 b keep their verdicts; TOI-700 d's albedo
 rises from 0.19 to 0.25.
+
+## Habitable-zone edges
+
+The model takes the edges of Kopparapu et al. (2014) as published: the runaway edge for 0.1, 1
+and 5 Earth masses (linear in log mass between them) and the maximum greenhouse. The factor 1.1
+that moved the runaway edge outwards for 3D clouds and dry subtropics (Leconte et al. 2013) is
+gone: it was a hand-set number, and the column's own runaway lands near the 1D edge, not 10 %
+beyond it. An Earth twin now runs away at 1.107 S⊕ (was 1.142), so the brightening Sun boils
+Earth's oceans in ~1 Gyr rather than ~1.5 Gyr.
+
+The rows of group `zone` ask where the model's own column would put the edges, set up as in the
+1D models (1 bar N2, 330 ppm CO2, saturated water, ground albedo 0.32, no clouds):
+
+| Edge, 1 M⊕ | 2600 K | 3400 K | 5780 K | 7200 K |
+|---|---|---|---|---|
+| Kopparapu 2014 runaway | 0.913 | 0.930 | 1.107 | 1.296 |
+| column: steam limit / absorbed share | 0.866 | 0.902 | 1.035 | 1.112 (known miss) |
+| Kopparapu 2014 maximum greenhouse | | 0.244 | 0.356 | |
+| column: 273 K under 8 bar CO2 | | 0.356 (known miss) | 0.465 (known miss) | |
+| model: Earth twin freezes over below | | 0.371 (known miss) | 0.484 (known miss) | |
+
+**Runaway.** A saturated column far past the runaway emits 272.7 W/m², against ~280 W/m² of the
+1D models (Kopparapu et al. 2014; Goldblatt et al. 2013 282). Divided by what a hot wet column
+absorbs, that gives the runaway flux within 5–7 % of Kopparapu from 2600 to 5780 K, a little
+inside it. At 7200 K it is 14 % low: the shortwave tables end at 330 K, so the steam air's
+Rayleigh reflection, which grows with the blue light of a hot star, is missing. On its way to
+the limit the column overshoots to ~340–360 W/m² near 350 K, where its relative humidity
+profile still dries the upper air; that bump is why the column does not set the runaway itself.
+
+**Maximum greenhouse.** With the CO2 the model allows at most (8 bar, Kopparapu's minimum lies
+at ~8 bar too) a 273 K surface emits ~86 W/m², about 20 W/m² more than the 1D models need for
+their edge, so the column's outer edge is 30–45 % further in: 0.46 S⊕ for the Sun (1.47 AU)
+against 0.36 (1.68 AU). Candidates: the CO2 far wings and continuum (the column has HITRAN
+lines and HITRAN CO2–CO2 pairs; the Kasting-type models used stronger sub-Lorentzian wings
+and pair absorption, Wordsworth et al. 2010), and no CO2 condensation aloft. The model's
+Earth twin freezes over still sooner (0.48 S⊕) because a frozen water planet keeps only 1 %
+of its carbon in the air (~0.9 bar) and the edge is set by its warmest belt reaching 276 K. The
+polynomial edge is used only for `zonePermille` and the note; the climate itself follows the
+column, so the cold side of the zone is narrower in the model than in the literature.
+
+**Locked planets.** Yang et al. (2014a, CAM3) put the edge around a 3400 K star at 1.63 S⊕;
+Kopparapu et al. (2016, 2017), with ExoCAM and the star's own orbit, find it up to 20 % higher
+above 3700 K and a moist (not runaway) inner edge. The model's 1.13 S⊕ (row `locked`) is
+still the 1D threshold of absorbed light under a thicker deck: heat carried to the night side
+and the dried upper air of a GCM are next.
 
 ## Shortwave under red stars
 
@@ -248,10 +293,10 @@ percentile of the key numbers and the share of samples per verdict:
 | Proxima Centauri b | 0.642 (0.615-0.675) | -6 (-11--5) | 4.29e+04 (2.83e+04-5.62e+04) | 1.79e-06 (5.38e-07-7.47e-06) | temperate 100% | plants 100% |
 | Kepler-442 b | 0.673 (0.314-1.02) | 3 (-56-15) | 3.59e+05 (2.1e+05-6.61e+05) | 0.00162 (0-136) | frozen 23%, temperate 74%, runaway 3% | subsurface 23%, plants 52%, animals 22%, none 3% |
 | Kepler-186 f | 0.291 (0.156-0.403) | -59 (-93--5) | 3.63e+05 (2.61e+05-5.23e+05) | 0 (0-1.93e-06) | frozen 61%, temperate 39% | subsurface 61%, plants 39%, microbial 0% |
-| Kepler-452 b | 1.1 (0.917-1.41) | 42 (25-410) | 8.37e+05 (4.32e+05-4.78e+07) | 0.548 (0-131) | temperate 61%, runaway 31%, giant-star 8% | plants 23%, none 39%, animals 38%, microbial 0% |
-| TOI-700 d | 0.861 (0.766-0.964) | 4 (-1-10) | 3.43e+04 (1.18e+04-8.38e+04) | 0.0182 (0.00593-0.0444) | temperate 89%, dry 2%, runaway 9% | plants 89%, subsurface 2%, none 9% |
+| Kepler-452 b | 1.1 (0.917-1.41) | 42 (25-410) | 9.18e+05 (4.61e+05-4.92e+07) | 0.0988 (0-119) | temperate 56%, runaway 36%, giant-star 8% | plants 21%, none 44%, animals 34%, microbial 0% |
+| TOI-700 d | 0.861 (0.766-0.964) | 4 (-1-11) | 3.57e+04 (1.24e+04-9.67e+04) | 0.0178 (0.00536-0.0444) | temperate 87%, dry 2%, runaway 12% | plants 87%, subsurface 2%, none 12% |
 | LHS 1140 b | 0.443 (0.413-0.48) | 13 (12-14) | 5.11e+05 (4.58e+05-5.83e+05) | 1.48e-06 (5.95e-07-3.17e-06) | temperate 100% | plants 100% |
-| Teegarden's Star b | 1.09 (0.835-1.35) | 7 (-3-23) | 1.71e+03 (34.4-1.51e+04) | 0 (0-7.06e-06) | temperate 25%, runaway 30%, airless 38%, dry 6%, frozen 1% | plants 23%, none 71%, subsurface 4%, microbial 1% |
+| Teegarden's Star b | 1.09 (0.835-1.35) | 7 (-3-23) | 1.86e+03 (34.4-1.54e+04) | 0 (0-7.06e-06) | temperate 25%, runaway 33%, airless 38%, dry 4%, frozen 1% | plants 23%, none 73%, subsurface 2%, microbial 1% |
 | K2-18 b | 0.998 (0.912-1.07) | 55 (41-65) | 3.23e+05 (2.16e+05-4.29e+05) | 0 (0-0) | envelope 98%, temperate 2% | none 98%, plants 2% |
 
 Median (16th-84th percentile) of 256 samples of the catalogue errors; shares of the samples.
@@ -304,6 +349,6 @@ pure-Python routines.
 ## Still to do for the paper
 
 Each star's XUV measured rather than scaled; outgassing (lava worlds, volcanic resupply); the runaway threshold of locked
-planets (heat transport, upper-air drying: inner edge 1.21 vs 1.63 S⊕); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); Venus's acid clouds and the far-wing CO2 continuum; N2–N2 and H2
-pairs (Titan, early Mars); an independent check of the habitable-zone edges with the column
-in a saturated runaway configuration. Done: uncertainty bands from the catalogue errors (above).
+planets (heat transport, upper-air drying: inner edge 1.13 vs 1.63 S⊕); M-dwarf model spectra instead of Planck curves; the longwave of thick CO2 airs (Ben2); Venus's acid clouds and the far-wing CO2 continuum; N2–N2 and H2
+pairs (Titan, early Mars); the column's maximum greenhouse (CO2 wings, condensation) and
+steam albedo above 330 K. Done: uncertainty bands from the catalogue errors (above).
