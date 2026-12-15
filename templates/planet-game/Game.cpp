@@ -4,7 +4,7 @@
 //   planet_game                              Earth, seed 7
 //   planet_game '{"planet":"kepler-452b"}'   any `world` request: a catalogue planet, a preset, your own keys
 //
-// Keys: WASD walk, 1..5 planets (Earth, Kepler-452b, your heavy hot world, Kepler-442b at 8 Gyr, red star),
+// Keys: WASD walk, 1..5 planets (Earth, Kepler-452b, your heavy hot world, Kepler-442b at 9 Gyr, red star),
 // N new seed, C camera close / far. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures), PLANET_GAME_CLOSE=1 near camera,
 // AIVERSE_SCREENSHOT / AIVERSE_EXIT_AFTER_FRAMES as for any AIVERSE app.
 //
@@ -44,7 +44,7 @@ const char* const kPlanets[]={
     R"({"preset":"earth"})",
     R"({"planet":"kepler-452b"})",
     R"({"preset":"earth","gravityMilliG":1700,"temperatureC":31,"oxygenPermille":250,"oceanPermille":500})",
-    R"({"planet":"kepler-442b","atAgeGyr":8})",
+    R"({"planet":"kepler-442b","atAgeGyr":9})",
     R"({"preset":"redStar"})"};
 
 std::string withSeed(std::string request,int seed) {
@@ -181,6 +181,9 @@ struct App {
         status.clear();
         std::printf("planet_game: %s (%s), %zu animals, %zu plant layers\n",planet.name.c_str(),planet.status.c_str(),
                     planet.animals.size(),planet.plants.size());
+        // A real planet's reply carries its atlas: these are the atlas tree's species (id, mesh form).
+        if (planet.atlas)
+            for (const auto& a:planet.animals) std::printf("  atlas %s: %s, mesh %s\n",a.id.c_str(),a.niche(),a.mesh.c_str());
         std::fflush(stdout);
     }
 

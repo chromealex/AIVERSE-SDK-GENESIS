@@ -4,6 +4,8 @@
 // individual. The scene bakes one GLB per breed instead:
 //   grazer    one per ecosystem founder line (the line's founder genome -> ecosystem::vector),
 //   predator, flyer, crawler, swimmer   one per planet plan (bodyplan::vector, genes 128).
+// A world with the planet's atlas (Spec::fromAtlas) bakes the atlas species' own vectors instead,
+// so the scene's bodies are the meshes of the atlas tree.
 // Each individual then differs from its line's GLB by its own genes, exactly as the morphospace/1
 // vector would change them (BodyPlan.h `vector`): size scales the whole body, limbs scale the legs,
 // hue and pattern tint the coat. Topology (number of legs, horns) does not mutate inside a population
@@ -69,7 +71,11 @@ inline std::vector<Breed> grazerBreeds(const Spec& s,const eco::State& opening) 
     std::vector<Breed> out;
     for (const auto& n:opening.nodes) {
         if (n.parent>=0 || n.founder<0) continue;
-        out.push_back(makeBreed(bodyplan::Niche::grazer,int(n.founder),n.genes,eco::vector(n.genes,opening.config.planet),s.gravityMilliG));
+        // The atlas's grazer (Herd.h Spec::fromAtlas): every line wears the atlas body; individuals
+        // still differ from it by their genes (look()).
+        const auto& atlasBody=s.atlasVector[std::size_t(bodyplan::Niche::grazer)];
+        out.push_back(makeBreed(bodyplan::Niche::grazer,int(n.founder),n.genes,
+                                atlasBody.empty() ? eco::vector(n.genes,opening.config.planet) : atlasBody,s.gravityMilliG));
     }
     return out;
 }
@@ -113,9 +119,11 @@ inline std::vector<Breed> breeds(const Spec& s,const std::string& herdSeed) {
     auto out=grazerBreeds(s,eco::opening(ecosystemConfig(s,herdSeed)));
     for (auto n:{bodyplan::Niche::predator,bodyplan::Niche::flyer,bodyplan::Niche::crawler,bodyplan::Niche::swimmer}) {
         if (n==bodyplan::Niche::predator && !s.predator) continue;
-        const auto plan=bodyplan::design(n,s.environment);
+        // The atlas species of the place when the world carries an atlas, else the planet's design.
+        const bool atlas=!s.atlasVector[std::size_t(n)].empty();
+        const auto plan=atlas ? s.plan(n) : bodyplan::design(n,s.environment);
         if (!plan.viable) continue;
-        out.push_back(makeBreed(n,0,planGenes(),bodyplan::vector(plan),s.gravityMilliG));
+        out.push_back(makeBreed(n,0,planGenes(),atlas ? s.atlasVector[std::size_t(n)] : bodyplan::vector(plan),s.gravityMilliG));
         if (n==bodyplan::Niche::flyer && plan.cover==bodyplan::Cover::feathers) {
             auto& b=out.back();
             b.coat=plumage(s,plan,b.genes);

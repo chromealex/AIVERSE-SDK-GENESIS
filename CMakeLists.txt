@@ -93,6 +93,8 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
+list(APPEND files AtlasPick.h)
+list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
@@ -155,7 +157,8 @@ foreach(mode IN ITEMS 0 1)
   add_test(NAME exoplanet_validation_${mode} COMMAND exoplanet_validation${mode} "${CMAKE_BINARY_DIR}/exoplanet-validation-${mode}.txt")
   # The data behind the figures of paper A (tools/reproduce, docs/reproduce.md).
   add_executable(genesis_paper${mode} tools/reproduce/PaperData.cpp)
-  target_link_libraries(genesis_paper${mode} PRIVATE genesis_package${mode})
+  find_package(Threads REQUIRED)
+  target_link_libraries(genesis_paper${mode} PRIVATE genesis_package${mode} Threads::Threads)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/ExoplanetUncertainty.h")
     target_compile_definitions(genesis_paper${mode} PRIVATE GENESIS_PAPER_UNCERTAINTY=1)
   endif()
@@ -167,7 +170,8 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(genesis_column PRIVATE src)
     # Shoreline calibration and leave-one-out check (docs/validation.md).
     add_executable(genesis_shoreline tools/validation/Shoreline.cpp)
-    target_link_libraries(genesis_shoreline PRIVATE genesis_package0)
+    find_package(Threads REQUIRED)
+    target_link_libraries(genesis_shoreline PRIVATE genesis_package0 Threads::Threads)
     add_executable(genesis_clouds tools/validation/Clouds.cpp)
     target_link_libraries(genesis_clouds PRIVATE genesis_package0)
   endif()

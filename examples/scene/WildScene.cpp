@@ -53,7 +53,8 @@
 //      (WildNet.h; the host relays, clients take its world request and settings and join from its
 //      snapshot, also after dropping out), GENESIS_WILD_NET_ROLLBACK=1 (host) rollback instead of lockstep,
 //      GENESIS_WILD_SCRIPT=meet walks the player to the host (the host to player 2),
-//      GENESIS_WILD_SCRIPT=planet a low camera past the player to the horizon (planet captures).
+//      GENESIS_WILD_SCRIPT=planet a low camera past the player to the horizon (planet captures),
+//      GENESIS_WILD_SCRIPT=atlas the nearest animal of each niche in turn, 6 s each (the atlas species).
 //      Any planet: GENESIS_SCENE_PLANET=<catalogue id> or GENESIS_SCENE_EXOPLANET=<exoplanet request json
 //      or file> (PlanetRequest.h), or a request {"planet":"mars"}; the ground, sea, sky, life and the
 //      player's suit follow the planet (src/Surface.h).
@@ -271,6 +272,13 @@ struct App {
         std::printf("planet %s: ground %s, sea %s, life %s, %s%s\n",spec.name.empty() ? spec.preset.c_str() : spec.name.c_str(),
             surface::name(spec.look.ground),surface::name(spec.look.sea),surface::name(spec.look.life),
             spec.look.breathable ? "breathable air" : "suit needed: ",spec.look.suit.c_str());
+        // The atlas species that live here (AtlasPick.h): the same ids and meshes as the atlas tree.
+        if (spec.fromAtlas) {
+            std::printf("atlas: land biome %d, sea biome %d;",spec.atlasLand,spec.atlasSea);
+            for (auto n:bodyplan::niches) if (!spec.atlasId[std::size_t(n)].empty())
+                std::printf(" %s %s/%s",bodyplan::name(n),spec.atlasId[std::size_t(n)].c_str(),spec.atlasMesh[std::size_t(n)].c_str());
+            std::printf("; %zu plant layers\n",spec.plants.size());
+        }
         std::printf("%s",living::describe(species).c_str());
         const auto ground=wildGround(spec);
         living::Config cfg=wildConfig(spec,quality::config(netSim ? quality::profile(*netSim).sim : prof.sim));
@@ -477,6 +485,16 @@ struct App {
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",4)); cam.pitch=.25f; cam.yaw+=.15f*dt;
             return;
         }
+        if (script=="atlas") {   // the planet's species one after another (6 s each), a few body lengths away
+            if (const auto a=atlasSubject()) {
+                const float len=float(wild->species()[a->species].lengthMm)*.001f;
+                cam.target={a->x,a->y+std::max(len*.3f,.1f),a->z};
+                cam.distance=std::clamp(len*3.5f,1.2f,40.f); cam.pitch=.22f; cam.yaw+=.12f*dt;
+                const float3 eye=cam.eye();
+                if (eye.y<wild->height(eye.x,eye.z)+.5f) cam.pitch=std::min(cam.pitch+1.5f*dt,1.5f);
+                return;
+            }
+        }
         if (script=="planet") {   // a low view past the player to the horizon and the sky of the planet
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",8)); cam.pitch=.07f; cam.yaw+=.04f*dt;
         }
@@ -488,6 +506,23 @@ struct App {
         }
         const float3 eye=cam.eye();
         if (eye.y<wild->height(eye.x,eye.z)+1.f) cam.pitch=std::min(cam.pitch+1.5f*dt,1.5f);
+    }
+
+    // GENESIS_WILD_SCRIPT=atlas: the nearest animal of each niche in turn (the atlas species of the place).
+    std::optional<living::Instance> atlasSubject() const {
+        const int want=int(scriptT/6.0)%5;
+        for (int k=0;k<5;++k) {
+            const auto n=bodyplan::niches[std::size_t((want+k)%5)];
+            std::optional<living::Instance> best;
+            float bd=1e9f;
+            for (const auto& a:wild->agents()) {
+                if (wild->species()[a.species].niche!=n) continue;
+                const float d=std::hypot(a.x-player.x,a.z-player.z);
+                if (d<bd) { bd=d; best=a; }
+            }
+            if (best) return best;
+        }
+        return std::nullopt;
     }
 
     // Capture scripts: overview (high orbit over a walking player), walk (behind the player through
@@ -543,6 +578,14 @@ struct App {
             vx=dx; vz=dz; speed=d>stop ? (d>20 ? 4.f : 2.4f) : 0.f;
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",14)); cam.pitch=.3f;
             cam.yaw=std::atan2(dz,dx)+3.14159f+.7f;
+        } else if (script=="atlas") {
+            // A spectator walks toward the animal on screen (it does not flee) and stops near it.
+            spectator=true;
+            vx=vz=0; speed=0;
+            if (const auto a=atlasSubject()) {
+                vx=a->x-player.x; vz=a->z-player.z;
+                speed=std::hypot(vx,vz)>30 ? 12.f : 0.f;
+            }
         } else if (script=="approach") {
             float best=1e9f; float3 to{0,0,0};
             for (const auto& a:wild->agents()) {

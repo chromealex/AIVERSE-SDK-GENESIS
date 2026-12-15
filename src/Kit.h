@@ -13,6 +13,8 @@
 #pragma once
 #include "engine/platform/PluginJson.h"
 #include "Animate.h"
+#include "AtlasId.h"
+#include "AtlasPick.h"
 #include "Bake.h"
 #include "Behavior.h"
 #include "BodyPlan.h"
@@ -35,12 +37,20 @@ struct Animal {
     behavior::Params behavior;
     std::string vector;        // JSON object, input of bakeAnimal / src/Morph*.h
     std::string description;   // "fur quadruped, endotherm, endoskeleton, antlers"
+    // From the planet's atlas (src/AtlasPick.h), empty without one: the stable species id on the atlas
+    // tree ("a.grazer.endo-endotherm-fur-2-0.broadleaf-forest-temperate-n", src/AtlasId.h: safe to keep
+    // in saves), its shared mesh form (the GLB examples/atlas.py exports) and the biomes it lives in.
+    // legacyId: the scheme-1 id of the same reply ("a17"), only to migrate old saves.
+    std::string id, mesh, legacyId;
+    std::vector<int> biomes;
     const char* niche() const { return bodyplan::name(plan.niche); }
 };
 
 // One vegetation layer (canopy, shrub, ground, aquatic).
 struct Plant {
     std::string layer, description, vector;
+    std::string id, mesh, legacyId;   // atlas species (stable, AtlasId.h) and mesh form (empty without an atlas)
+    std::vector<int> biomes;
     I heightMm=0, crownMm=0, coverPermille=0;
     std::array<float,3> leafColor{.2f,.4f,.15f}, stemColor{.35f,.27f,.18f};   // linear RGB
 };
@@ -51,8 +61,15 @@ struct Planet {
     bool simulated=true;       // false: a real planet outside the world simulation, built from its plans
     I schema=0;
     bodyplan::Environment env;
-    std::vector<Animal> animals;   // viable niches only, in reply order
+    std::vector<Animal> animals;   // viable niches only, in reply order (with an atlas: the place's species, niche order)
     std::vector<Plant> plants;     // viable layers only, canopy first
+    // With the planet's atlas (`world` key `atlas`, default for catalogue planets and exoplanet
+    // requests): `animals` and `plants` are the atlas species of the place (one per niche and
+    // layer, src/AtlasPick.h), and these lists hold every atlas species of the planet.
+    bool atlas=false;
+    int landBiome=-1, seaBiome=-1;          // atlas biome ids of the place
+    std::vector<Animal> atlasAnimals;
+    std::vector<Plant> atlasPlants;
     float gravity() const { return float(env.gravity_mg)*.001f; }   // in g
 };
 
@@ -117,8 +134,33 @@ inline bodyplan::Environment readEnvironment(const plugins::json::Value& planet)
     return e;
 }
 
+namespace detail {
+inline Animal atlasAnimal(const plugins::json::Value& v,const bodyplan::Environment& env) {
+    Animal a;
+    a.plan=readPlan(v);
+    a.behavior=behavior::derive(a.plan,env);
+    if (const auto* vec=v.find("vector")) a.vector=plugins::json::dump(*vec);
+    a.description=v["description"].str();
+    a.id=v["id"].str(); a.mesh=v["mesh"].str(); a.legacyId=v["legacyId"].str();
+    for (const auto& b:v["biomes"].arr) a.biomes.push_back(int(b.i64(-1)));
+    return a;
+}
+inline Plant plant(const plugins::json::Value& v) {
+    Plant p;
+    p.layer=v["layer"].str(); p.description=v["description"].str();
+    p.heightMm=num(v,"heightMm",0); p.crownMm=num(v,"crownMm",0);
+    p.coverPermille=num(v,"coverPermille",0);
+    p.leafColor=rgb(v["leafColor"],p.leafColor); p.stemColor=rgb(v["stemColor"],p.stemColor);
+    if (const auto* vec=v.find("vector")) p.vector=plugins::json::dump(*vec);
+    p.id=v["id"].str(); p.mesh=v["mesh"].str(); p.legacyId=v["legacyId"].str();
+    for (const auto& b:v["biomes"].arr) p.biomes.push_back(int(b.i64(-1)));
+    return p;
+}
+} // namespace detail
+
 // Parse a `world` reply. False with a reason in `error` when it is not a world reply this kit reads.
-inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr) {
+// latitudeTenths: where the game stands (450 = 45 degrees north), which picks the atlas species.
+inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr,I latitudeTenths=450) {
     plugins::json::Value doc;
     std::string why;
     auto fail=[&](std::string m) { if (error) *error=std::move(m); return false; };
@@ -133,6 +175,19 @@ inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr
     out.status=doc["status"].str();
     out.simulated=!doc.find("simulated") || doc["simulated"].boolean(true);
     out.env=readEnvironment(doc["planet"]);
+    if (const auto* atlas=atlaspick::atlasOf(doc)) {
+        const auto pick=atlaspick::pick(*atlas,latitudeTenths);
+        out.landBiome=pick.land; out.seaBiome=pick.sea;
+        for (const auto& v:(*atlas)["species"].arr) {
+            if (v["kingdom"].str()=="animal") out.atlasAnimals.push_back(detail::atlasAnimal(v,out.env));
+            else if (v["kingdom"].str()=="plant") out.atlasPlants.push_back(detail::plant(v));
+        }
+        // The atlas decides which life the planet has: the world reply's own plans are not used.
+        out.atlas=true;
+        for (const auto* v:pick.animals) if (v) out.animals.push_back(detail::atlasAnimal(*v,out.env));
+        for (const auto* v:pick.plants) if (v) out.plants.push_back(detail::plant(*v));
+        return true;
+    }
     for (const auto& v:doc["bodyPlans"].arr) {
         Animal a;
         a.plan=readPlan(v);
@@ -144,15 +199,25 @@ inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr
     }
     for (const auto& v:doc["plantPlans"].arr) {
         if (!v["viable"].boolean()) continue;
-        Plant p;
-        p.layer=v["layer"].str(); p.description=v["description"].str();
-        p.heightMm=detail::num(v,"heightMm",0); p.crownMm=detail::num(v,"crownMm",0);
-        p.coverPermille=detail::num(v,"coverPermille",0);
-        p.leafColor=detail::rgb(v["leafColor"],p.leafColor); p.stemColor=detail::rgb(v["stemColor"],p.stemColor);
-        if (const auto* vec=v.find("vector")) p.vector=plugins::json::dump(*vec);
-        out.plants.push_back(std::move(p));
+        out.plants.push_back(detail::plant(v));
     }
     return true;
+}
+
+// A species id a game saved (an atlas id, src/AtlasId.h), found again in this planet's atlas after
+// the model or the plugin changed: index into atlasAnimals (kingdom 'a') or atlasPlants ('p'), -1 when
+// the atlas has nothing close. match: exact, legacy (an old "a17" id of this same reply) or nearest
+// (the species is now another body plan or lives mostly in another biome; same niche or layer).
+struct Found { int index=-1; atlasid::Match match=atlasid::Match::none; bool plant=false; };
+inline Found find(const Planet& p,const std::string& id) {
+    Found f;
+    const bool plant=!id.empty() && id[0]=='p';
+    std::vector<std::string> ids, legacy;
+    if (plant) for (const auto& x:p.atlasPlants) { ids.push_back(x.id); legacy.push_back(x.legacyId); }
+    else for (const auto& x:p.atlasAnimals) { ids.push_back(x.id); legacy.push_back(x.legacyId); }
+    const auto r=atlasid::resolve(id,ids,legacy);
+    f.index=r.index; f.match=r.match; f.plant=plant;
+    return f;
 }
 
 // ------------------------------------------------------------------------------- living world

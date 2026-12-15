@@ -657,10 +657,11 @@ std::string historyReply(const std::string& args) {
 
 // The atlas of a planet's life (Atlas.h): exoplanet verdict + biomes + history joined into one
 // tree of species with their plans, vectors and reasons.
-std::string atlasReply(const std::string& args) {
+Value atlasValue(const std::string& args) {
     Value obj;
-    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
-        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    // 16 KiB: room for `resolve` (64 ids); the planet keys are held to 1 KiB like every method (read()).
+    if (args.size()>16384 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 16384 bytes");
     atlas::Settings s;
     auto rest=Value::object();
     for (const auto& [key,v] : obj.obj) {
@@ -669,6 +670,12 @@ std::string atlasReply(const std::string& args) {
         else if (key=="plans") {
             if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
             s.plans=v.s=="1";
+        } else if (key=="resolve") {
+            if (!v.isArray() || v.arr.size()>64) throw std::invalid_argument("Expected resolve: up to 64 species ids");
+            for (const auto& x : v.arr) {
+                if (x.type!=Value::Type::String || x.s.empty() || x.s.size()>200) throw std::invalid_argument("Expected resolve: species id strings");
+                s.resolve.push_back(x.s);
+            }
         } else rest.set(key,v);
     }
     HistoryArgs x;
@@ -681,7 +688,10 @@ std::string atlasReply(const std::string& args) {
     const auto* ex=planetObj.find("exoplanet");
     if (id || ex) {
         auto inner=Value::object();
-        if (id) inner.set("planet",*id); else inner=*ex;
+        if (id) {
+            inner.set("planet",*id);
+            for (const auto& [k,v] : planetObj.obj) if (exoplanet::reply::astroKey(k)) inner.set(k,v);
+        } else inner=*ex;
         in.exoplanet=plugins::json::parseOr(exoplanet::reply::reply(plugins::json::dump(inner)));
         in.name=in.exoplanet["name"].type==Value::Type::String ? in.exoplanet["name"].s : std::string("planet");
     }
@@ -694,7 +704,40 @@ std::string atlasReply(const std::string& args) {
         in.planet=biomePlanet(expanded.args,preset);
         in.biomes=true;
     }
-    return plugins::json::dump(atlas::build(in,s));
+    return atlas::build(in,s);
+}
+std::string atlasReply(const std::string& args) { return plugins::json::dump(atlasValue(args)); }
+
+// The `atlas` key of `world` (0/1 or true/false): embed the planet's atlas (AtlasPick.h) so scenes
+// and games show the atlas species without a second call. Default: on for a catalogue planet or an
+// exoplanet request. Returns the request without the key.
+std::string takeAtlasKey(const std::string& args,int& wanted) {
+    wanted=-1;
+    if (args.find("\"atlas\"")==std::string::npos) return args;
+    Value obj;
+    if (!plugins::json::parse(args,obj) || !obj.isObject() || !obj.find("atlas")) return args;
+    const auto& v=obj["atlas"];
+    if (v.type==Value::Type::Bool) wanted=v.b ? 1 : 0;
+    else if (v.type==Value::Type::Number && (v.s=="0" || v.s=="1")) wanted=v.s=="1";
+    else throw std::invalid_argument("Expected atlas 0 or 1");
+    auto rest=Value::object();
+    for (const auto& m : obj.obj) if (m.first!="atlas") rest.set(m.first,m.second);
+    return plugins::json::dump(rest);
+}
+// The atlas of a world request: its planet keys (unexpanded: the catalogue id or exoplanet request),
+// the atlas defaults (the same tree the `atlas` method and GENESIS Studio show), no extinct lines.
+Value worldAtlas(const std::string& args) {
+    try {
+        auto planet=plugins::json::parseOr(design::split(args).planet);
+        auto rest=Value::object();
+        for (const auto& m : planet.obj) if (m.first!="generations" && m.first!="schema") rest.set(m.first,m.second);
+        rest.set("extinct",Value::number(std::int64_t(0)));
+        return atlasValue(plugins::json::dump(rest));
+    } catch (const std::exception& e) {
+        auto out=Value::object();
+        out.set("error",Value::string(e.what()));
+        return out;
+    }
 }
 
 // Gas and sea of a request, for the voice model.
@@ -1186,7 +1229,9 @@ class GenesisPlugin final : public plugins::NativePlugin {
             // A real planet by name (`"planet": "trappist-1e"`) or by its catalogue values
             // (`"exoplanet": {...}`) stands for its derived conditions (ExoplanetReply.h).
             const bool planetKeys=method!="exoplanet" && method!="atlas" && method!="morphospace" && method!="gait" && method!="ecosystem";
-            const auto expanded=planetKeys ? exoplanet::reply::expand(pinned.args) : exoplanet::reply::Expanded{pinned.args};
+            int atlasWanted=-1;
+            const std::string callArgs=method=="world" ? takeAtlasKey(pinned.args,atlasWanted) : pinned.args;
+            const auto expanded=planetKeys ? exoplanet::reply::expand(callArgs) : exoplanet::reply::Expanded{callArgs};
             const std::string& args=expanded.args;
             // Replies for a schema pinned below `oldest` are migrated down (src/Api.h steps).
             auto ok=[&](std::string out) { reply.ok(api::migrate(*contract,pinned.target,std::move(out))); };
@@ -1216,6 +1261,12 @@ class GenesisPlugin final : public plugins::NativePlugin {
             if (method=="coat") return ok(coatReply(args));
             if (method=="plantplan") return ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
+                // The planet's atlas rides along (AtlasPick.h): on by default for a real planet.
+                const bool withAtlas=atlasWanted<0 ? expanded.planet : atlasWanted==1;
+                auto okWorld=[&](Value out) {
+                    if (withAtlas) out.set("atlas",worldAtlas(callArgs));
+                    reply.ok(api::migrate(*contract,pinned.target,plugins::json::dump(out)));
+                };
                 auto brief=design::split(args);
                 if (expanded.planet) {
                     // Inside the simulation's conditions the world is simulated as always.
@@ -1224,17 +1275,17 @@ class GenesisPlugin final : public plugins::NativePlugin {
                         if (!r.planet.valid()) throw std::invalid_argument("outside the world simulation's conditions");
                         auto out=worldReply(r,brief.brief);
                         out.set("simulated",Value::boolean_(true)).set("exoplanet",expanded.summary);
-                        return ok(plugins::json::dump(out));
+                        return okWorld(std::move(out));
                     } catch (const std::invalid_argument& e) {
                         // A typo in the request is the caller's error, not a planet outside the simulation.
                         if (std::string(e.what()).rfind("Unknown or invalid parameter",0)==0) throw;
-                        return ok(plugins::json::dump(planetWorld(expanded.derived,brief.brief,expanded.id,expanded.summary,e.what())));
+                        return okWorld(planetWorld(expanded.derived,brief.brief,expanded.id,expanded.summary,e.what()));
                     }
                 }
                 auto r=read(brief.planet,true,true,false);
                 auto out=worldReply(r,brief.brief);
                 if (expanded.planet) out.set("exoplanet",expanded.summary);
-                return ok(plugins::json::dump(out));
+                return okWorld(std::move(out));
             }
             const bool coupled=method=="physiology";
             const bool consumer=method=="fauna" || method=="origins" || coupled;
