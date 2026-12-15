@@ -92,6 +92,7 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
+list(APPEND files Atlas.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
 list(APPEND files Coat.h)
@@ -188,6 +189,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(history${mode} tests/History.cpp)
   target_link_libraries(history${mode} PRIVATE genesis_package${mode})
   add_test(NAME history_${mode} COMMAND history${mode} "${CMAKE_BINARY_DIR}/history-${mode}.txt")
+  # Atlas of a planet's life (src/Atlas.h): tree, species, forms and reasons; method `atlas`.
+  add_executable(atlas${mode} tests/Atlas.cpp)
+  target_link_libraries(atlas${mode} PRIVATE genesis_package${mode})
+  add_test(NAME atlas_${mode} COMMAND atlas${mode} "${CMAKE_BINARY_DIR}/atlas-${mode}.txt")
   # The sea of every marine biome by depth (src/Depths.h), method `depths`.
   add_executable(depths${mode} tests/Depths.cpp)
   target_link_libraries(depths${mode} PRIVATE genesis_package${mode})
@@ -319,6 +324,9 @@ set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
 add_test(NAME history_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/history-0.txt" "${CMAKE_BINARY_DIR}/history-1.txt")
 set_tests_properties(history_parity PROPERTIES DEPENDS "history_0;history_1")
+add_test(NAME atlas_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/atlas-0.txt" "${CMAKE_BINARY_DIR}/atlas-1.txt")
+set_tests_properties(atlas_parity PROPERTIES DEPENDS "atlas_0;atlas_1")
 add_test(NAME symbiosis_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/symbiosis-0.txt" "${CMAKE_BINARY_DIR}/symbiosis-1.txt")
 set_tests_properties(symbiosis_parity PROPERTIES DEPENDS "symbiosis_0;symbiosis_1")
