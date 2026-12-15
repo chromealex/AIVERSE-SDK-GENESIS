@@ -386,9 +386,12 @@ inline Phase phase(const Plan& p,const Calendar& c,I yearPermille) {
             // Autumn: colour turns before the leaves go.
             ph.greenPermille=std::clamp<I>((fav-400)*1000/400,0,1000);
         } else ph.greenPermille=1000;
-        // Carotenoid yellow to anthocyanin red, redder after cold nights.
-        const I chill=c.winter ? 700 : 300;
-        const std::array<I,3> autumn=detail::mixRgb({820,520,60},{620,110,50},chill);
+        // The antenna and core pigments break down first; the accessory pigment stays
+        // (carotenoid yellow under the Sun) and cold nights add a screening pigment
+        // (anthocyanin red). Both come from the star's light (Pigment.h), so autumn
+        // differs between planets as the green does.
+        const I chill=c.winter ? 850 : 300;
+        const std::array<I,3> autumn=detail::mixRgb(p.autumnColor,p.chillColor,chill);
         ph.color=detail::mixRgb(p.leafColor,autumn,1000-ph.greenPermille);
     } else if (ph.diesBack) {
         ph.greenPermille=std::clamp<I>((fav-150)*1000/400,0,1000);

@@ -90,7 +90,8 @@ namespace detail {
 // Display-space ratio of two linear colour channels, (now / base)^(1/2.2), taken as the square
 // root (exponent 0.5 for 0.45: within 6 % over Terra's 0..2 range).
 inline I ratioPermille(I nowLinear,I baseLinear) {
-    return std::clamp<I>(sqrtP(std::clamp<I>(nowLinear,0,1000)*1000/std::max<I>(baseLinear,10)),0,2000);
+    if (nowLinear==baseLinear) return 1000;   // dark pigments (red dwarfs) have channels below 10
+    return std::clamp<I>(sqrtP(std::clamp<I>(nowLinear,0,1000)*1000/std::max<I>(baseLinear,5)),0,2000);
 }
 inline std::array<I,3> blend(const std::array<I,3>& a,const std::array<I,3>& b,I t) {
     t=std::clamp<I>(t,0,1000);

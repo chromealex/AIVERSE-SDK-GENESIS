@@ -18,9 +18,11 @@
 //   CO2          plants close their pores at high CO2, so lose less water
 //   light        productivity and height; dim light favours broad leaves,
 //                flatter crowns and darker foliage
-//   spectrum     leaf pigment absorbs where the star is bright: green under a
-//                Sun-like star, dark purple under a red star, orange under a
-//                blue one
+//   spectrum     leaf pigments are placed by the light at the leaf (Pigment.h:
+//                star, ozone, water vapour, water above aquatic fronds; Kiang
+//                et al. 2007): green under a Sun-like star, orange-red under an
+//                F star, near black under a red dwarf with an oxygenic edge,
+//                pale teal with near-infrared photosynthesis
 //   radiation    dose behind the magnetic field: thick, waxy, scale leaves and
 //                red protective pigment
 //   ocean        land share (cover) and the aquatic layer
@@ -33,6 +35,7 @@
 // traits (heights, widths, leaf sizes, angles, colours, cover) move smoothly.
 // Integer arithmetic only, so a plan is identical in both numeric modes.
 #include "BodyPlan.h"
+#include "Pigment.h"
 #include <algorithm>
 #include <array>
 #include <stdexcept>
@@ -122,6 +125,7 @@ struct Factors {
     I soil=1000;               // soil nitrogen, Earth 1000
     I temperature=15, ocean=710;
     I red=500;                 // red share of the spectrum, Sun 500
+    I edge=750;                // photosynthesis edge, nm
 };
 
 inline Factors factors(const Environment& e) {
@@ -133,6 +137,7 @@ inline Factors factors(const Environment& e) {
     f.productivity=b.productivity;
     f.ocean=b.ocean;
     f.red=std::clamp<I>(e.red_permille,0,1000);
+    f.edge=std::clamp<I>(e.edge_nm,600,1100);
     // Evaporative demand doubles every 12 C, grows as thin air speeds diffusion,
     // falls when CO2 lets the pores close. Earth (15 C, 1 atm, 420 ppm, 900 mm) is 1000.
     const I P=std::clamp<I>(e.pressure_Pa,1000,2000000);
@@ -247,6 +252,8 @@ struct Plan {
     I coverPermille=0;         // share of the land this layer covers
     bool ribs=false, floats=false, waxy=false;
     std::array<I,3> leafColor{}, stemColor{}, accent{};   // linear RGB, thousandths
+    std::array<I,3> autumnColor{}, chillColor{};         // leaves losing their pigment; after cold nights
+    pigment::Result pigments;                            // where the pigments sit and why (Pigment.h)
     std::vector<Option> options;   // every alternative, cheapest first
 };
 
@@ -293,23 +300,26 @@ inline I height(Layer l,const Form& form,const Factors& f) {
     return std::max<I>(h,1);
 }
 
-// Leaf pigment. The light-harvesting pigment absorbs where the star is bright and
-// reflects the rest: green under the Sun (red share 500), dark purple as the
-// spectrum reddens, orange-gold as it turns blue. Dim light darkens leaves, radiation
-// adds red protective pigment, drought and dryness add wax and straw.
-inline std::array<I,3> pigment(Leaf leaf,Layer layer,const Factors& f) {
-    std::array<I,3> c{100,280,60};
-    if (layer==Layer::aquatic && leaf==Leaf::frond) c={260,180,50};   // a second pigment for blue-green water light
-    const I s=f.red-500;
-    const std::array<I,3> red{70,35,85}, blue{330,210,40};
-    const auto& to=s>=0 ? red : blue;
-    const I t=std::min<I>(std::llabs(s)*2,1000);
-    for (int k=0;k<3;++k) c[k]+= (to[k]-c[k])*t/1000;
+// The light at the leaf: the planet's star, air and, for aquatic plants, the
+// water above the fronds (kelp floats its blades near the surface, seagrass
+// grows a little deeper).
+inline pigment::Light light(Leaf leaf,Layer layer,const Environment& e) {
+    return pigment::light(e.red_permille,e.pressure_Pa,e.gravity_mg,e.oxygen_permille,e.temperature_C,e.ocean_permille,
+                          e.light_permille,e.edge_nm,layer==Layer::aquatic ? (leaf==Leaf::frond ? 1.5 : 2.0) : 0.0);
+}
+
+// Leaf pigment: the reflectance the pigments of this light leave (Pigment.h),
+// then what the leaf adds: needles are darker, succulents waxy, scales lichen-
+// grey, traps carry red nectar guides; drought straws grass, radiation adds red
+// protective pigment.
+inline std::array<I,3> pigment(Leaf leaf,Layer layer,const Factors& f,const pigment::Result& r) {
+    std::array<I,3> c=r.leaf;
     switch (leaf) {
         case Leaf::needle: c={c[0]*70/100,c[1]*75/100,c[2]*90/100}; break;
-        case Leaf::blade: if (layer!=Layer::aquatic) c[0]+=30; break;
+        case Leaf::blade: if (layer!=Layer::aquatic) c[0]=c[0]*130/100; break;
         case Leaf::spine: case Leaf::fleshy: {
-            const std::array<I,3> wax{170,210,175};
+            // Wax reflects every colour alike: a grey bloom over the pigment.
+            const std::array<I,3> wax{170,175,170};
             for (int k=0;k<3;++k) c[k]+=(wax[k]-c[k])*35/100;
             break;
         }
@@ -338,9 +348,11 @@ inline std::array<I,3> pigment(Leaf leaf,Layer layer,const Factors& f) {
         c[0]+=(260-c[0])*uv/1000;
         c[1]=c[1]*(1000-uv/2)/1000;
     }
-    const I dim=std::clamp<I>(sqrtP(std::clamp<I>(f.light,10,5000)),550,1100);
-    for (auto& x:c) x=std::clamp<I>(mul(x,dim),5,1000);
+    for (auto& x:c) x=std::clamp<I>(x,5,1000);
     return c;
+}
+inline std::array<I,3> pigment(Leaf leaf,Layer layer,const Factors& f,const Environment& e) {
+    return pigment(leaf,layer,f,pigment::of(light(leaf,layer,e)));
 }
 
 inline Plan design(Layer l,const Environment& e) {
@@ -438,7 +450,10 @@ inline Plan design(Layer l,const Environment& e) {
     p.floats=l==Layer::aquatic && p.leaf==Leaf::frond;
     p.waxy=p.leaf==Leaf::spine || p.leaf==Leaf::fleshy || f.need>60;
 
-    p.leafColor=pigment(p.leaf,l,f);
+    p.pigments=pigment::of(light(p.leaf,l,e));
+    p.leafColor=pigment(p.leaf,l,f,p.pigments);
+    p.autumnColor=p.pigments.autumn;
+    p.chillColor=p.pigments.chill;
     const I dark=std::clamp<I>(1000-f.need*2,500,1000);
     switch (p.stem) {
         case Stem::woody: p.stemColor={mul(330,dark),mul(250,dark),mul(180,dark)}; break;
@@ -491,6 +506,17 @@ inline std::string describe(const Plan& p) {
 using bodyplan::milli;
 using bodyplan::num;
 using bodyplan::rgbText;
+// Where the pigments sit: antenna at the photon peak, core at the long end of
+// the window, accessory at the short end, screen (autumn red), red edge; the
+// air and usable light that placed them; the leaf's reflectance 400-1150 nm.
+inline std::string pigmentText(const pigment::Result& r) {
+    std::string o="{\"peakNm\":"+num(r.peakNm)+",\"coreNm\":"+num(r.coreNm)+",\"accessoryNm\":"+num(r.accessoryNm)+
+        ",\"screenNm\":"+num(r.screenNm)+",\"redEdgeNm\":"+num(r.redEdgeNm)+",\"ozoneDu\":"+num(r.ozoneDu)+
+        ",\"vapourMm\":"+num(r.vapourMm)+",\"usablePermille\":"+num(r.usablePermille)+",\"absorbPermille\":"+num(r.absorbPermille)+
+        ",\"broadPermille\":"+num(r.broadPermille)+",\"reflectance\":[";
+    for (std::size_t i=0;i<r.reflectance.size();++i) o+=(i ? "," : "")+num(r.reflectance[i]);
+    return o+"]}";
+}
 
 inline std::string json(const Plan& p) {
     std::string o="{\"layer\":\""+std::string(name(p.layer))+"\",\"viable\":"+(p.viable ? "true" : "false")+
@@ -503,6 +529,8 @@ inline std::string json(const Plan& p) {
         ",\"ribs\":"+(p.ribs ? "true" : "false")+",\"floats\":"+(p.floats ? "true" : "false")+
         ",\"waxy\":"+(p.waxy ? "true" : "false")+
         ",\"leafColor\":"+rgbText(p.leafColor)+",\"stemColor\":"+rgbText(p.stemColor)+",\"accent\":"+rgbText(p.accent)+
+        ",\"autumnColor\":"+rgbText(p.autumnColor)+",\"chillColor\":"+rgbText(p.chillColor)+
+        ",\"pigments\":"+pigmentText(p.pigments)+
         ",\"options\":[";
     for (std::size_t i=0;i<p.options.size();++i) {
         const auto& x=p.options[i];

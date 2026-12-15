@@ -28,6 +28,7 @@
 // plan is identical in both numeric modes. The plan renders as a
 // `morphospace/1` trait vector; an individual's ecosystem genome varies it
 // (Genome.h genes, value 128 is the plan itself).
+#include "Pigment.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -54,6 +55,7 @@ struct Environment {
     I locked=0;                 // 1: tidally locked, life in the best day-side ring
     I carbon_ppm=420;           // CO2 feeds the plants that feed the grazers
     I nitrogen_permille=780;    // dry N2 fraction: what soil microbes can fix (PlantPlan.h)
+    I edge_nm=750;              // longest wavelength photosynthesis uses (Pigment.h): 750 oxygenic, up to 1100
 };
 
 enum class Niche { grazer, predator, flyer, crawler, swimmer };
@@ -382,7 +384,7 @@ inline I swimLife(Form form,const Factors& f) {
 } // namespace detail
 
 // Colour of a body on this planet: base by cover, darker under radiation
-// (pigment), shifted toward the star's colour (camouflage in its foliage).
+// (pigment), shifted toward the planet's foliage colour (camouflage).
 inline std::array<I,3> tint(Cover c,const Factors& f,const Environment& e) {
     std::array<I,3> rgb{};
     switch (c) {
@@ -395,10 +397,17 @@ inline std::array<I,3> tint(Cover c,const Factors& f,const Environment& e) {
         case Cover::plates: rgb={360,300,230}; break;
     }
     const I dark=divp(1000,sqrtP(std::max<I>(f.dose,250)));
-    const I red=std::clamp<I>(e.red_permille,0,1000)-500;
+    // Camouflage: each channel follows the planet's foliage against Earth's, as
+    // the cube root of the ratio (Pigment.h places the foliage colour by the
+    // star, the air and the photosynthesis edge; Earth keeps its colours).
+    {
+        static const auto earth=pigment::of(pigment::light(500,101325,1000,210,15,710,1000,750)).leaf;
+        const auto here=pigment::of(pigment::light(e.red_permille,e.pressure_Pa,e.gravity_mg,e.oxygen_permille,e.temperature_C,
+                                                   e.ocean_permille,e.light_permille,e.edge_nm)).leaf;
+        for (std::size_t k=0;k<3;++k)
+            rgb[k]=mul(rgb[k],cbrtP(std::clamp<I>(std::max<I>(here[k],5)*1000/std::max<I>(earth[k],5),100,8000)));
+    }
     const I sun=divp(1000,sqrtP(std::clamp<I>(e.light_permille,100,5000)));   // dim star: darker coats
-    rgb[0]=mul(rgb[0],1000+red*6/10);
-    rgb[2]=mul(rgb[2],1000-red*8/10);
     const I dim=std::max<I>(1500-sun/2,300);
     for (auto& x:rgb) x=std::clamp<I>(mul(mul(x,dark),dim),5,1000);
     return rgb;

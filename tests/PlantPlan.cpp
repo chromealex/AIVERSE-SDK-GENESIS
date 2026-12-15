@@ -118,15 +118,24 @@ void smooth() {
         CHECK(p.heightMm<=last);
         last=p.heightMm;
     }
-    // Leaf colour follows the spectrum continuously: red share up, green down.
-    I lastGreen=1<<30;
-    for (I red=100;red<=950;red+=50) {
-        auto e=base; e.red_permille=red;
-        const auto p=at(pp::Layer::canopy,e);
-        const I g=p.leafColor[1]*1000/std::max<I>(p.leafColor[0]+p.leafColor[1]+p.leafColor[2],1);
-        if (red>500) CHECK(g<lastGreen);
-        lastGreen=g;
-    }
+    // Leaf colour follows the light at the leaf (Pigment.h, Kiang et al. 2007): G and K
+    // stars green, F stars orange-red, red dwarfs near black with the oxygenic 750 nm
+    // edge; near-infrared photosynthesis moves the antenna past 1000 nm.
+    const auto canopyAt=[&](I red,I edge) { auto e=base; e.red_permille=red; e.edge_nm=edge; return at(pp::Layer::canopy,e); };
+    const auto luma=[](const std::array<I,3>& c) { return (2126*c[0]+7152*c[1]+722*c[2])/10000; };
+    const auto greenLeaf=[](const std::array<I,3>& c) { return c[1]>c[0]*14/10 && c[1]>c[2]*14/10; };
+    for (I red:{500,550,600}) CHECK(greenLeaf(canopyAt(red,750).leafColor));
+    const auto sun=canopyAt(500,750), fStar=canopyAt(430,750), mDwarf=canopyAt(780,750), infrared=canopyAt(780,1100);
+    CHECK(sun.pigments.peakNm>=640 && sun.pigments.peakNm<=700 && sun.pigments.redEdgeNm>=700 && sun.pigments.redEdgeNm<=740);
+    CHECK(fStar.pigments.peakNm<600 && fStar.leafColor[0]>fStar.leafColor[1] && !greenLeaf(fStar.leafColor));
+    CHECK(luma(mDwarf.leafColor)*3<luma(sun.leafColor) && mDwarf.pigments.broadPermille>1000);
+    CHECK(infrared.pigments.peakNm>950 && luma(infrared.leafColor)>luma(mDwarf.leafColor)*3);
+    // Under water the fronds see blue-green light: their antenna moves short of the land's.
+    CHECK(at(pp::Layer::aquatic,base).pigments.peakNm<sun.pigments.peakNm-60);
+    // Autumn on Earth: accessory yellow, chilled red.
+    CHECK(sun.autumnColor[0]>sun.leafColor[0]*3 && sun.autumnColor[1]>sun.autumnColor[2]*2 && sun.chillColor[0]>sun.chillColor[1]*5);
+    // The same light gives bit-identical pigments.
+    CHECK(canopyAt(640,750).leafColor==canopyAt(640,750).leafColor);
     // Earth's neighbourhood keeps Earth's forms: +-20 % gravity, +-8 C, +-20 % light.
     const auto earth=pp::flora(base);
     for (int k=0;k<6;++k) {
@@ -151,7 +160,7 @@ void smooth() {
     CHECK(at(pp::Layer::canopy,desert).coverPermille*5<at(pp::Layer::canopy,base).coverPermille);
     auto windy=base; windy.locked=1; windy.temperature_C=30;
     CHECK(at(pp::Layer::canopy,windy).habit==pp::Habit::columnar);
-    auto blue=base; blue.red_permille=150;
+    auto blue=base; blue.red_permille=400;   // an F star, ~8000 K
     const auto b=at(pp::Layer::canopy,blue);
     CHECK(b.leafColor[0]>b.leafColor[2]*3 && b.leafColor[0]*10>b.leafColor[1]*9);   // orange-gold
     auto hot=base; hot.temperature_C=30;

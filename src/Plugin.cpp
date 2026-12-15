@@ -95,6 +95,7 @@ Request read(const std::string& args,bool system,bool animal,bool physiology) {
         else if (system && key=="radiationPermille") r.climate.radiationPermille=n;
         else if (system && key=="magneticPermille") r.climate.magneticPermille=n;
         else if (system && key=="locked") r.climate.locked=n;
+        else if (key=="photosynthesisEdgeNm") r.climate.edgeNm=n;
         else if (key=="gravityMilliG") r.planet.gravityMilliG=n;
         else if (key=="temperatureC") r.planet.temperatureC=n;
         else if (key=="oxygenPermille") r.planet.oxygenPermille=n;
@@ -443,6 +444,7 @@ bodyplan::Environment environment(const Request& r) {
     e.ocean_permille=r.climate.oceanPermille;
     e.rain_mm=r.climate.rainMm;
     e.locked=r.climate.locked ? 1 : 0;
+    e.edge_nm=r.climate.edgeNm;
     const int nitrogen=r.planet.nitrogenPpm>=0 ? r.planet.nitrogenPpm
         : 1000000-r.planet.dryOxygen()-r.planet.argonPpm-r.planet.carbonDioxidePpm;
     e.nitrogen_permille=std::max(nitrogen,0)/1000;
@@ -1011,6 +1013,7 @@ Value worldReply(Request r,const design::Brief& b) {
           .set("radiationPermille",Value::number(r.climate.radiationPermille))
           .set("magneticPermille",Value::number(r.climate.magneticPermille))
           .set("locked",Value::number(r.climate.locked));
+    if (r.climate.edgeNm!=750) planet.set("photosynthesisEdgeNm",Value::number(r.climate.edgeNm));
     auto community=Value::object();
     for (auto key : {"producersMilli","grazersMilli","predatorsMilli","recyclersMilli",
                      "diversityMilli","alive","branches","extinct"})
@@ -1185,6 +1188,7 @@ Value planetWorld(const exoplanet::Planet& p,const design::Brief& b,const std::s
           .set("rainMm",Value::number(e.rain_mm)).set("redPermille",Value::number(e.red_permille))
           .set("radiationPermille",Value::number(e.radiation_permille)).set("magneticPermille",Value::number(e.magnetic_permille))
           .set("locked",Value::number(e.locked));
+    if (e.edge_nm!=750) planet.set("photosynthesisEdgeNm",Value::number(e.edge_nm));
     const double prod=std::min(p.photosynthesisPermille/1000,2.0);
     auto community=Value::object();
     community.set("producersMilli",Value::number(int64_t(plants ? std::llround(472*prod) : 0)))

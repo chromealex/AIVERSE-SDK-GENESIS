@@ -131,6 +131,7 @@ inline bodyplan::Environment readEnvironment(const plugins::json::Value& planet)
     e.ocean_permille=num(planet,"oceanPermille",710); e.rain_mm=num(planet,"rainMm",900);
     e.locked=num(planet,"locked",0) ? 1 : 0;
     e.carbon_ppm=num(planet,"carbonDioxidePpm",e.carbon_ppm);
+    e.edge_nm=num(planet,"photosynthesisEdgeNm",750);
     return e;
 }
 
