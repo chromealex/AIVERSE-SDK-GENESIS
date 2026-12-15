@@ -10,6 +10,7 @@ named cause. C++ headers only (no plugin method), renderer-free, deterministic.
 | `src/Weather.h` | Weather spells from a biome's climate; soil water, drought, floods; the planet's catastrophes in game time |
 | `src/Wildfire.h` | Fire on a 10 m grid: ignition, spread by fuel, dryness, wind and slope, burn-out, scorch |
 | `src/Settlement.h` | Villages of the planet's people: food from the ecology, growth, eras, buildings, fire, floods, trust in the player |
+| `src/Culture.h` | The villages' techniques, workshops, markets, walls, roads, trade and wars ([culture.md](culture.md)) |
 | `src/Realm.h` | Puts them on a `living::World`; player actions; ledger and chronicle of consequences |
 
 ## Using it

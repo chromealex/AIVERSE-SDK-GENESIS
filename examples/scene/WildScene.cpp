@@ -16,6 +16,9 @@
 //      starts in the next spell of that weather, GENESIS_WILD_MINDS=auto|always|never the planet's people,
 //      GENESIS_SCENE_LATITUDE=tenths of a degree (450) the biome whose climate the weather follows,
 //      GENESIS_WILD_YEAR=0..1 the year's phase at the start (0 midwinter, 0.5 midsummer),
+//      GENESIS_WILD_HISTORY=N years the three clans of the people lived before the game (3): their tools,
+//      workshops, markets, roads and old wars (src/Culture.h); GENESIS_WILD_SCRIPT=culture tours the
+//      villages and follows the traders and warbands between them,
 //      GENESIS_SCENE_RECORD=<dir> + GENESIS_SCENE_RECORD_FRAMES as in genesis_scene,
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
@@ -299,7 +302,7 @@ struct App {
     void makeRealm() {
         realm.reset();
         if (!realmOn) return;
-        auto r=buildRealm(spec,*wild,realmLatitude,realmMinds);
+        auto r=buildRealm(spec,*wild,realmLatitude,realmMinds,0x5245414cULL,envInt("GENESIS_WILD_HISTORY",3));
         realm=std::move(r.realm);
         if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && *wx)
             for (int k=0;k<7;++k) if (std::string(wx)==weather::name(weather::Sky(k))) realm->forecast(weather::Sky(k));
@@ -445,7 +448,8 @@ struct App {
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",4)); cam.pitch=.25f; cam.yaw+=.15f*dt;
             return;
         }
-        if (script=="village" && realm && !realm->people().villages().empty()) {   // look at the village, not the player
+        if (script=="culture" && realm && cultureTarget(cam.target)) {}
+        else if (script=="village" && realm && !realm->people().villages().empty()) {   // look at the village, not the player
             const auto& v=realm->people().villages().front();
             const float x=float(v.xMm)*.001f, z=float(v.zMm)*.001f;
             cam.target={x,wild->height(x,z)+2.f,z};
@@ -480,6 +484,12 @@ struct App {
                 for (int k=0;k<3;++k) realmAct({realm::ActionKind::burn,0,player.x+std::cos(facing)*(12.f+4.f*float(k)),player.z+std::sin(facing)*(12.f+4.f*float(k)),0});
             }
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",45)); cam.pitch=.42f; cam.yaw=facing+3.14159f+.4f+.04f*float(scriptT);
+        } else if (script=="culture" && realm) {
+            // Stand beside what the camera looks at (cultureTarget): the land streams around the player.
+            float3 at{player.x,player.y,player.z};
+            if (cultureTarget(at)) { player.x=at.x-6.f; player.z=at.z-6.f; player.y=wild->height(player.x,player.z); }
+            vx=vz=0; speed=0;
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",cultureFollow ? 16 : 55)); cam.pitch=cultureFollow ? .3f : .5f; cam.yaw+=.08f*dt;
         } else if (script=="village" && realm && !realm->people().villages().empty()) {
             // Walk to the first village and look around it.
             const auto& v=realm->people().villages().front();
@@ -514,12 +524,44 @@ struct App {
         }
     }
 
+    // The culture tour: 14 s on each live village in turn, then 10 s behind the nearest traveller
+    // (trader, cart or warband) when one is on the road.
+    bool cultureFollow=false;
+    bool cultureTarget(float3& target) {
+        const auto& vs=realm->people().villages();
+        std::vector<int> live;
+        for (const auto& v:vs) if (!v.abandoned) live.push_back(v.id);
+        if (live.empty()) return false;
+        const int slot=int(scriptT/12.0);
+        cultureFollow=false;
+        if (slot%2==1) {
+            std::vector<culture::Traveller> tr;
+            realm->culture().travellers(realm->people(),realm->peopleMs(),64,tr);
+            if (!tr.empty()) {
+                // Keep following the same trip while it lasts.
+                const culture::Traveller* pick=&tr.front();
+                for (const auto& t:tr) if ((t.id>>20)==followTrip) pick=&t;
+                followTrip=pick->id>>20;
+                target={pick->x,wild->height(pick->x,pick->z)+1.f,pick->z};
+                cultureFollow=true;
+                return true;
+            }
+        }
+        const auto& v=vs[std::size_t(live[std::size_t(slot/2)%live.size()])];
+        const float x=float(v.xMm)*.001f, z=float(v.zMm)*.001f;
+        target={x,wild->height(x,z)+2.f,z};
+        return true;
+    }
+    std::uint64_t followTrip=0;
+
     void realmEvents() {
         for (const auto& e:realm->takeEvents()) {
             using K=realm::EventKind;
             if (e.kind==K::strike) { realmView.strike(e.x,e.z,wild->height(e.x,e.z),wild->time()); continue; }
             if (e.kind==K::attack) { player.health=std::max(0.f,player.health-float(e.value)); }
-            if (e.kind==K::village) {
+            if (e.kind==K::culture) {
+                std::printf("culture: %s\n",culture::Culture::describe(e.culture).c_str());
+            } else if (e.kind==K::village) {
                 const auto& v=e.village;
                 std::printf("village %d %s %lld at %.0f,%.0f\n",v.village,settlement::name(v.kind),(long long)v.value,e.x,e.z);
             } else if (e.kind==K::consequence) {
@@ -528,7 +570,7 @@ struct App {
         }
     }
     void chronicle() {
-        std::printf("weather: %s\n%s",weather::describe(realm->now()).c_str(),realm->people().describe().c_str());
+        std::printf("weather: %s\n%s%s",weather::describe(realm->now()).c_str(),realm->people().describe().c_str(),realm->culture().describe(realm->people()).c_str());
         for (const auto& q:realm->consequences()) std::printf("chronicle %.0f s: %s\n",double(q.atMs)*.001,q.text.c_str());
         std::fflush(stdout);
     }
