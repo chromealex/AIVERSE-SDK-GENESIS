@@ -209,7 +209,10 @@ private:
 
 // Load a ready breed onto the device (main thread). Null when the files do not load.
 // `prepare` may change the CPU model before upload (Crowd.h adds skinned LOD index streams).
-inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesystem::path& glb,
+// CPU half of loading a breed: reads and parses the GLB and its sidecar and runs `prepare` on the CPU
+// model (skinned LODs, animation bake). Touches no GPU device, so a loading thread may run it
+// (Crowd.h BodyLoader); uploadBody() finishes on the render thread.
+inline std::unique_ptr<BakedBody> readBody(const std::filesystem::path& glb,
                                            const std::function<void(render::Model&)>& prepare={}) {
     auto out=std::make_unique<BakedBody>();
     const auto dir=glb.parent_path();
@@ -249,7 +252,19 @@ inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesyste
     out->centreX=(lo.x+hi.x)*.5f; out->centreY=(lo.y+hi.y)*.5f; out->centreZ=(lo.z+hi.z)*.5f;
     out->length=std::max(hi.z-lo.z,1e-3f);
     if (prepare) prepare(*out->model);
-    render::uploadModel(dev,*out->model);
+    render::prepareModelUpload(*out->model);
+    return out;
+}
+
+// GPU half: uploads a body readBody() prepared (render thread only).
+inline bool uploadBody(gfx::Device& dev,BakedBody& b) {
+    return b.model && render::uploadModel(dev,*b.model);
+}
+
+inline std::unique_ptr<BakedBody> loadBody(gfx::Device& dev,const std::filesystem::path& glb,
+                                           const std::function<void(render::Model&)>& prepare={}) {
+    auto out=readBody(glb,prepare);
+    if (out) uploadBody(dev,*out);
     return out;
 }
 
