@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Connect archived underwater light to [algal production and animal maintenance](docs/production.md).
+  The [scenario tables](docs/production/README.md) distinguish missing light
+  coverage from oxygen shortfalls, with separate food and oxygen ceilings.
+
 - Add a [spectral absorption study](docs/absorption.md) with static oxygen and
   ozone columns, refraction and pure water. The [tables](docs/absorption/README.md)
   separate known absorption from unresolved radiation at each depth.

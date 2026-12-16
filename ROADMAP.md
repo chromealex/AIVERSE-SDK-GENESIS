@@ -129,6 +129,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Transfer the S5 spectrum and a solar control](docs/absorption.md) through static O₂ and O₃ columns and pure water. Track absorbed, reflected, transmitted and unresolved energy and PAR photons. Test angular and spectral convergence in both SDK modes.
 
+## Science S7 · From aquatic light to maintenance ceilings
+
+- [x] [Connect the S6 irradiance archive](docs/production.md) to primary production, available biomass and independent food and oxygen limits for aquatic animals. Compare independent depth scenarios, light schedules, nutrient supply, body mass and oxygen sinks in both SDK modes.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
