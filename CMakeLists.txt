@@ -75,6 +75,8 @@ set(morph_validator "")
 if(DEFINED ENV{GLTF_VALIDATOR_DIR})
   set(morph_validator --validator "$ENV{GLTF_VALIDATOR_DIR}")
 endif()
+add_test(NAME morph_q1_matrix_checks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+         "${CMAKE_SOURCE_DIR}/tests/morph_q1_matrix_checks.py")
 add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_export.py"
          "$<TARGET_FILE:morph>" --quick ${morph_validator})
 # Clips for non-walking bodies and organs (MorphMotion.h): Swim, Slither, Flap,

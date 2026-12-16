@@ -204,8 +204,11 @@ GitHub Actions (`.github/workflows/ci.yml`) автоматически запу�
 ## Известные проблемы
 
 - **Приёмка Morphospace Q1 не пройдена.** Она запускается с
-  `-DGENESIS_MORPH_ACCEPTANCE=ON`: `q1_references` 2 из 28, `morphospace_0/1`
-  падают на `arthropod` (`unmatched crossing incidence`). Причины: швы трубчатого
+  `-DGENESIS_MORPH_ACCEPTANCE=ON`. Исторический результат `q1_references` 2 из 28 относится к прежней сборке.
+  Для текущего C++-экспорта есть отдельная [диагностика](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).
+  Декодированы 20 из 28 GLB. Для 16 соблюдён лимит треугольников, у всех 20 есть рёбра с углами выше 30°.
+  Восемь проверок растений остались незавершёнными.
+  В предыдущей проверке `morphospace_0/1` падали на `arthropod` (`unmatched crossing incidence`). Причины: швы трубчатого
   CSG-мешера и крепления конечностей на лучах проверки сечений (у ног исправлено:
   бедро по нормали к телу, детали Q1 проходят у quadruped, hexapod и земного хищника). Идёт порт мешера
   на C++ (SDF), см. [критерии Q1](docs/morphospace-q1.md) и

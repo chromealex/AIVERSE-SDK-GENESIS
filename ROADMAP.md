@@ -30,7 +30,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 Current checks (Dec 16, 2026)
 
-- [~] 3, 4. Recheck the C++ body generator against the Q1 references and record the remaining failures.
+- [~] 3, 4. Measured 20 of 28 C++ exports. Finish the eight plant cases, then check the remaining Q1 criteria. See [measurements](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).
 - [x] 2c, 9. Populate neighbouring regions with existing species by biome and verify region boundaries and population totals.
 
 Delivered scope (Dec 16, 2026)

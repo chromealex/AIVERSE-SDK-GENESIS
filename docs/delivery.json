@@ -3,7 +3,7 @@
   "owner": "genesis",
   "type": "native-plugin",
   "status": "prototype",
-  "referenceQ1": {"roadmap":"3, 4","scope":"C++ generator against the Q1 reference set","status":"in progress"},
+  "referenceQ1": {"roadmap":"3, 4","scope":"C++ generator against the Q1 reference set","status":"20 of 28 exports measured, Q1 not accepted","evidence":["tests/morph_q1_matrix.py","tests/morph_q1_matrix_checks.py","docs/morph-runtime.md"]},
   "regionalBiomes": {"roadmap":"2c, 9","scope":"Regional species composition, boundaries and population totals","status":"verified in both numeric modes and on Metal","evidence":["src/Living.h","examples/scene/Wild.h","examples/scene/WildNet.h","tests/Ecology.cpp","tests/WildNet.cpp","docs/living-ecology.md","docs/multiplayer.md"]},
   "designerRoles": {"roadmap":"Stage 2","scope":"Three species by role, Studio and export acceptance","status":"native Studio module and Unity verified, Unreal pending","evidence":["studio/GenesisStudio.cpp","examples/world.py","tests/studio_species.py","tests/GenesisImport.cs","docs/studio.md","docs/export.md"]},
   "wildTrotTerrain": {"roadmap":"4, 7, 9","scope":"Foot contact across gait changes and uneven terrain","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","examples/scene/Slalom.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","tests/wild_footing.py","docs/fauna/wild-turn-trot.mp4","docs/living.md"]},

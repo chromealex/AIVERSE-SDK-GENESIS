@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A [native export diagnostic](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026)
+  reports missing parts, triangle counts and optional smoothness across 14 models and two seeds.
+
 - Regional herd settlement follows local biome densities in `genesis_wild`.
   Multiplayer peers need matching `genesis-wild-4` tickets for the new herd layout.
   Existing snapshot and public method schemas are unchanged.
