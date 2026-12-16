@@ -358,6 +358,15 @@ public:
         if (count && out.clipA>=0 && std::size_t(out.clipA)<b.model->clips.size()) ++counts_[b.model->clips[std::size_t(out.clipA)].name];
         return out;
     }
+    // Clip indices and transition clocks are local to the active skeleton.
+    bool selectRig(std::uint64_t id,int slot) {
+        auto& t=tracks_[id];
+        if (t.slot==slot) return false;
+        t={};
+        t.slot=slot;
+        return true;
+    }
+    void clearTracks() { tracks_.clear(); }
     std::size_t tracked() const { return tracks_.size(); }
     // With `count` set, how many draws played each clip since the last call ("Walk 120, Fear 4").
     bool count=false;
@@ -369,7 +378,7 @@ public:
     }
 
 private:
-    struct Track { animate::State state; float yaw=0, y=0, turn=0, climb=0; std::uint64_t frame=0; bool seen=false; };
+    struct Track { animate::State state; float yaw=0, y=0, turn=0, climb=0; std::uint64_t frame=0; bool seen=false; int slot=-1; };
     std::unordered_map<std::uint64_t,Track> tracks_;
     std::map<std::string,int> counts_;
     std::uint64_t frame_=0;

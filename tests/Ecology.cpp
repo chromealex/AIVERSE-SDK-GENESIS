@@ -6,6 +6,8 @@
 #include "Wild.h"
 #include "engine/platform/Plugins.h"
 #include <algorithm>
+#include <chrono>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -195,6 +197,105 @@ std::string settlement(const Spec& s) {
            ", Earth "+std::to_string(old.size())+" -> "+std::to_string(now.size())+" ids="+std::to_string(ids)+"\n";
 }
 
+using Origins=std::map<std::uint64_t,int>;
+Origins origins(World& w) {
+    std::vector<living::Instance> members;
+    living::View view;
+    view.lodPx={0,0,0,0};
+    w.collect(view,members);
+    Origins result;
+    for (const auto& a:members) CHECK(result.emplace(a.id,a.biome).second);
+    return result;
+}
+
+std::string localForms(const Spec& s) {
+    // One region straddles the boundary. All four members share the exact
+    // settlement site even if some are now standing on the other side.
+    auto sp=wildSpecies(s,{});
+    sp.resize(1);
+    sp[0].perKm2=20000;
+    sp[0].groupMin=sp[0].groupMax=4;
+    sp[0].social={};
+    living::Config cfg;
+    cfg.ecology=false; cfg.hotM=0; cfg.loadM=8; cfg.unloadM=42;
+    living::Ground g;
+    g.height=[](float,float) { return 1.f; };
+    World control(cfg,sp,g,7);
+    int calls=0;
+    g.biome=[&](float x,float) { ++calls; return x<32 ? 1 : 2; };
+    living::Player p;
+    p.active=false; p.x=p.z=32;
+    World w(cfg,sp,g,7);
+    for (auto* a:{&control,&w}) { a->setPlayer(p); a->step(); }
+    const auto homes=w.homes(0);
+    CHECK(w.stats().regions==1 && calls==int(homes.size()));
+    const auto original=origins(w);
+    CHECK(w.digest()==control.digest() && w.snapshot()==control.snapshot());
+    for (auto [id,biome]:origins(control)) CHECK(biome==-1 && original.count(id));
+    std::vector<living::Instance> members;
+    living::View view;
+    view.lodPx={0,0,0,0};
+    w.collect(view,members);
+    CHECK(members.size()==4*homes.size());
+    std::size_t left=0;
+    for (std::size_t i=0;i<homes.size();++i) {
+        const int expected=homes[i][0]<32 ? 1 : 2;
+        left+=expected==1;
+        for (int j=0;j<4;++j) CHECK(members[4*i+j].biome==expected);
+    }
+    CHECK(left && left<homes.size());
+    for (int i=0;i<5;++i) { w.step(); CHECK(origins(w)==original); }
+    CHECK(calls==int(homes.size()));
+    calls=0;
+    World replay(cfg,sp,g,7);
+    CHECK(replay.restore(w.snapshot()) && origins(replay)==original && calls==int(homes.size()));
+    auto far=p;
+    far.x=3000;
+    w.setPlayer(far); w.step();
+    CHECK(w.stats().unloaded==1);
+    w.setPlayer(p); w.step();
+    CHECK(origins(w)==original);
+    return "regional herds "+std::to_string(left)+" + "+std::to_string(homes.size()-left)+"\n";
+}
+
+// Informational timings only. Interleave both configurations after warming
+// the same terrain cache. The numeric parity report contains no clock values.
+void localCost(const Spec& s) {
+    std::shared_ptr<const biome::Atlas> atlas;
+    auto regional=cachedGround(forageGround(s,&atlas));
+    CHECK(atlas && regional.biome);
+    auto plain=regional;
+    plain.biome={};
+    auto cfg=wildConfig(s);
+    cfg.hotM=0; cfg.loadM=450; cfg.loadPerTick=512;
+    const auto species=wildSpecies(s,{});
+    using Clock=std::chrono::steady_clock;
+    std::array<std::array<double,9>,4> timings;
+    std::size_t herds=0;
+    for (int trial=-1;trial<9;++trial) for (int j=0;j<2;++j) {
+        const int mode=(trial+1+j)%2;
+        World w(cfg,species,mode ? regional : plain,0x57494c44ULL);
+        const auto start=Clock::now();
+        w.step();
+        const auto settled=Clock::now();
+        const auto before=origins(w);
+        const auto state=w.snapshot();
+        const auto resume=Clock::now();
+        CHECK(w.restore(state));
+        const auto restored=Clock::now();
+        CHECK(origins(w)==before);
+        if (trial<0) {
+            for (int i=0;i<int(species.size());++i) if (mode) herds+=w.homes(i).size();
+            continue;
+        }
+        timings[mode][trial]=std::chrono::duration<double,std::micro>(settled-start).count();
+        timings[2+mode][trial]=std::chrono::duration<double,std::micro>(restored-resume).count();
+    }
+    for (auto& t:timings) std::sort(t.begin(),t.end());
+    std::printf("regional %zu herds median us, load %.0f -> %.0f, restore %.0f -> %.0f\n",
+                herds,timings[0][4],timings[1][4],timings[2][4],timings[3][4]);
+}
+
 std::string migrations(const Spec& s) {
     auto sp=wildSpecies(s,{});
     sp.resize(1);
@@ -209,8 +310,10 @@ std::string migrations(const Spec& s) {
     g.height=[](float,float) { return 1.f; };
     g.sea=0;
     g.forage=[](float x,float,I phase) { return (x>=0)==(phase<500) ? 10000 : 100; };
+    g.biome=[](float x,float){return x<0 ? 1 : 2;};
     World w(cfg,sp,g,7);
     steps(w,1);
+    const auto natal=origins(w);
     auto before=w.homes(0);
     steps(w,125);
     auto rich=w.homes(0);
@@ -225,6 +328,8 @@ std::string migrations(const Spec& s) {
     CHECK(replay.restore(w.snapshot()));
     steps(w,165); steps(replay,165);
     CHECK(w.digest()==replay.digest() && w.homes(0)==replay.homes(0));
+    CHECK(origins(w)==origins(replay));
+    for (auto [id,biome]:origins(w)) if (natal.count(id)) CHECK(biome==natal.at(id));
     const auto winter=w.homes(0);
     for (std::size_t i=0;i<rich.size();++i) west+=rich[i][0]>=0 && winter[i][0]<0;
     CHECK(west>0);
@@ -386,6 +491,8 @@ int main(int argc,char** argv) {
             out+=std::string("# ")+preset+"\n"+ecology::describe(p)+"\n"+trace(p);
         }
         out+=settlement(spec("earth"));
+        out+=localForms(spec("earth"));
+        localCost(spec("earth"));
         out+=migrations(spec("earth"));
         std::cout<<out;
         if (argc>1) std::ofstream(argv[1])<<out;

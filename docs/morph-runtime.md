@@ -138,7 +138,42 @@ the segment list in `Body::otherDistance`. Grass and shrub reached
 8 GiB respectively. The follow-up stopped the costly plant jobs before
 completion. The profiling samples showed active computation. These are
 observations from concurrent jobs. Q1 timing requires a separate sequential
-run. Recheck plant exports before reporting complete coverage.
+run. Recheck plant exports before reporting complete coverage. See the
+[subsequent memory measurements](plant-memory.md) for controlled replays.
+
+### Bounded joint and crease correction (macOS arm64, 16 Dec 2026)
+
+The matrix above records the baseline before this correction. Already
+smooth animals retain the original geometry. A joint correction alone
+can remove the last excessive angle before projection. On a labelled
+animal mesh, `MorphLabel.h` balances relative section errors at continuous
+sweep joins and projects signed dihedral constraints in stable face order.
+Each vertex stays within a quarter of its shortest original incident edge.
+A triangle losing half its area, excessive rotation or failure to converge
+within 40 passes discards the candidate. Connectivity, part labels, join
+loops and the 30° validation limit stay unchanged. Plants skip the pass.
+GPU-TWIN: exempt — bounded offline cleanup of an individual export.
+
+Run after building the release `morph` target with the build volume mounted.
+
+```sh
+TMPDIR="$BUILD_ROOT" python3 -B tests/morph_q1_smooth.py "$BUILD_ROOT/morph"
+```
+
+| Quadruped seed | Triangles / budget | Edges >30° before → after | Peak after |
+|---|---:|---:|---:|
+| 42 | 52,756 / 100,000 | 30 → 0 | 29.491° |
+| 43 | 52,750 / 100,000 | 54 → 0 | 29.861° |
+
+Both native GLBs passed the existing `geometry.validate_q1` checks with
+the native face owners and attachment loops, no registered sharp edges,
+and identical bytes from separate one-thread and two-thread exports.
+The test constructs the audit in Python. Native audit serialization, timing
+and the rest of the 28-case Q1 matrix remain open.
+
+Additional diagnostics at seed 42 found that biped and serpent reached zero edges
+over 30°. Serpent remains over budget. Hexapod and fish retained the original
+GLB hashes with 103 and 385 excessive angles respectively.
 
 ## Measured (Linux, 4 cores, arthropod seed 42)
 

@@ -6,6 +6,28 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A [live Studio MCP check](docs/studio.md#три-вида-в-открытом-проекте-studio)
+  locks three role recipes and verifies their saved contents. The
+  [Unreal procedure](docs/export.md#проверка-трёх-ролей) adds an offline
+  GLB preflight and scripts for import and inspection in a test project.
+  Manual Studio interaction and in-editor Unreal import remain open.
+
+- A [six-planet film and replay](docs/evolution.md#один-предок-шесть-миров)
+  compare grazer lineages with the same founder across six environments.
+  A focused test checks the recorded ancestry and body plans in both numeric modes.
+
+- Herds in `genesis_wild` can use [different body models by biome](docs/living.md#местные-формы-животных).
+  The visual choice follows the herd through migration and snapshot
+  restore. Explicit assets take priority. The snapshot format is unchanged.
+
+- Smooth excessive angles on labelled animal meshes when a bounded
+  correction succeeds. Both quadruped references pass the original Q1
+  geometry checks. Other animals still have open seam or budget issues.
+
+- Lower [peak memory for native plant contours](docs/plant-memory.md)
+  with bounded corner sampling, separate topology passes and faster
+  clearance checks. Existing profiles and validation limits are unchanged.
+
 - A [native export diagnostic](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026)
   reports missing parts, triangle counts and optional smoothness across 14 models and two seeds.
 

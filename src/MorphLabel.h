@@ -414,6 +414,124 @@ inline int untangle(const Body& body, const std::vector<Vec3>& pos, std::vector<
     return count;
 }
 
+// GPU-TWIN: exempt — bounded offline cleanup of an individual export.
+// Reduce the signed angle between adjacent triangles without splitting
+// edges, changing the face owners or manufacturing a hard normal seam.
+// Only commit the result if the entire mesh satisfies the crease bound.
+inline void smoothCreases(const Plan& plan, PartMesh& mesh, std::vector<Vec3>& p,
+                          const std::vector<std::array<int, 3>>& nb) {
+    constexpr double target = 29*PI/180;  // leave room for float32 rounding
+    const auto& faces = mesh.faces;
+    const auto& base = mesh.positions;
+    std::vector<Vec3> delta(p.size()), normal(faces.size());
+    std::vector<double> area(faces.size()), radius(p.size(), INFINITY);
+    // Check the original mesh before shifting any join. A join adjustment
+    // alone may fix the only crease, and a smooth mesh must stay untouched.
+    bool needsCorrection = false;
+    for (int f = 0; f < (int)faces.size(); ++f) {
+        auto t = faces[f];
+        if (!needsCorrection) {
+            Vec3 n = cross(sub(base[t[1]], base[t[0]]), sub(base[t[2]], base[t[0]]));
+            double len = norm(n);
+            if (!(len > 0)) return;
+            normal[f] = scale(n, 1/len);
+            for (int g : nb[f])
+                if (g >= 0 && g < f && dot(normal[f], normal[g]) < std::cos(30*PI/180))
+                    needsCorrection = true;
+        }
+        for (int k = 0; k < 3; ++k) {
+            int a = t[k], b = t[(k+1)%3];
+            double bound = .25*norm(sub(base[b], base[a]));
+            radius[a] = std::min(radius[a], bound);
+            radius[b] = std::min(radius[b], bound);
+        }
+    }
+    if (!needsCorrection) return;
+
+    // A continuous sweep uses the arithmetic mean at a shared end.
+    // Balance relative radius errors at the actual join: the harmonic
+    // mean differs by ((a-b)/(a+b))^2 of that mean. Use one scale for
+    // the ring so a correction cannot change its aspect ratio.
+    for (const auto& join : mesh.joins) {
+        const auto& child = plan.parts[join.child];
+        const auto& parent = plan.parts[join.parent];
+        auto root = child.points.front();
+        bool end = root == parent.points.back();
+        if ((!end && root != parent.points.front()) || !Body::continues(parent, child, end)) continue;
+        auto a = end ? parent.radii.back() : parent.radii.front();
+        auto b = child.radii.front();
+        double change = 0;
+        for (int k = 0; k < 2; ++k) {
+            double ratio = (a[k]-b[k])/(a[k]+b[k]);
+            change += .5*ratio*ratio;
+        }
+        for (int v : join.loop) {
+            Vec3 offset = sub(root, base[v]);
+            if (change*norm(offset) > radius[v]) return;
+            p[v] = add(base[v], offset, change);
+        }
+    }
+
+    constexpr int passes = 40;
+    for (int pass = 0; pass <= passes; ++pass) {
+        for (size_t f = 0; f < faces.size(); ++f) {
+            auto [a,b,c] = faces[f];
+            Vec3 n = cross(sub(p[b], p[a]), sub(p[c], p[a]));
+            double len = norm(n);
+            if (!(len > 0)) return;
+            Vec3 initial = cross(sub(base[b], base[a]), sub(base[c], base[a]));
+            // Guard against flipping or collapsing a triangle in a narrow fan.
+            if (dot(n, initial) < .75*len*norm(initial) || len < .5*norm(initial)) return;
+            normal[f] = scale(n, 1/len);
+            area[f] = len;
+        }
+        std::fill(delta.begin(), delta.end(), Vec3{});
+        double worst = 1;
+        for (int f = 0; f < (int)faces.size(); ++f)
+            for (int k = 0; k < 3; ++k) {
+                int g = nb[f][k];
+                if (g < f) continue;
+                double cosine = dot(normal[f], normal[g]);
+                worst = std::min(worst, cosine);
+                if (cosine >= std::cos(target)) continue;
+
+                // a--b is the hinge, c and d the opposite vertices. The angle
+                // gradient at c and d is the face normal divided by altitude.
+                // Distribute the opposite reaction along the hinge by projection.
+                int a = faces[f][k], b = faces[f][(k+1)%3], c = faces[f][(k+2)%3];
+                int d = -1;
+                for (int v : faces[g]) if (v != a && v != b) d = v;
+                if (d < 0) return;
+                Vec3 e = sub(p[b], p[a]);
+                double l2 = dot(e, e);
+                Vec3 gc = scale(normal[f], std::sqrt(l2)/area[f]);
+                Vec3 gd = scale(normal[g], std::sqrt(l2)/area[g]);
+                Vec3 gb = add(scale(gc, -dot(sub(p[c], p[a]), e)/l2),
+                              gd, -dot(sub(p[d], p[a]), e)/l2);
+                Vec3 ga = scale(add(gb, add(gc, gd)), -1);
+                double excess = std::acos(std::max(-1., cosine)) - target;
+                double step = .65*std::copysign(excess, dot(cross(normal[f], normal[g]), e)) /
+                              (dot(ga,ga) + dot(gb,gb) + dot(gc,gc) + dot(gd,gd));
+                delta[a] = add(delta[a], ga, step);
+                delta[b] = add(delta[b], gb, step);
+                delta[c] = add(delta[c], gc, step);
+                delta[d] = add(delta[d], gd, step);
+            }
+        if (worst >= std::cos(29.95*PI/180)) {
+            mesh.positions.swap(p);
+            return;
+        }
+        if (pass == passes) return;
+        // Simultaneous corrections in stable face order. Limit total travel
+        // from the original mesh to a quarter of the shortest incident edge.
+        for (size_t v = 0; v < p.size(); ++v) {
+            Vec3 move = add(sub(p[v], base[v]), delta[v]);
+            double len = norm(move);
+            p[v] = add(base[v], move, len > radius[v] ? radius[v]/len : 1.);
+        }
+    }
+}
+
 struct JoinRegion {
     int child, parent;
     Vec3 center;
@@ -594,6 +712,10 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
                 f = nf;
                 break;
             }
+    // Keep plant sheet construction unchanged. Reuse the adjacency
+    // scratch mesh as a candidate, so a failed solve leaves the input intact.
+    if (!plan.parts.empty() && !plan.parts.front().plant && s.issues.empty())
+        detail::smoothCreases(plan, s, m.positions, nb);
 }
 
 // Shared tail of every mesher (contoured, swept sheets): cut join borders,

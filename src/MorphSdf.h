@@ -498,6 +498,44 @@ public:
             }
         return best;
     }
+    // Batch the sheet clearance samples. Each bound encloses *all* points
+    // with segmentDistance < need, including beyond a mitred flat end.
+    struct ClearanceBound {
+        Vec3 centre;
+        double base, slope;
+        explicit ClearanceBound(const Segment& s) : centre(add(s.p0, s.dir, .5*s.length)) {
+            double lo = std::min({s.r0[0], s.r0[1], s.r1[0], s.r1[1]});
+            double hi = std::max({s.r0[0], s.r0[1], s.r1[0], s.r1[1], s.cap0, s.cap1});
+            double cosine = 1;
+            if (s.cap0 > 0) lo = std::min(lo, s.cap0);
+            else cosine = std::min(cosine, dot(s.dir, s.n0));
+            if (s.cap1 > 0) lo = std::min(lo, s.cap1);
+            else cosine = std::min(cosine, dot(s.dir, s.n1));
+            if (!(lo > 0 && cosine > 0)) { base = INFINITY; slope = 0; return; }
+            // In segmentDistanceT, k1 <= k0/lo, so a close sample has
+            // k0 <= 1 + need/lo. The radial offset (or full dome offset)
+            // is at most R = hi*(1 + need/lo). A flat end permits an
+            // extra axial offset of at most (R + need)/cosine.
+            base = .5*s.length + hi*(1 + 1/cosine);
+            slope = (hi/lo)*(1 + 1/cosine) + 1/cosine;
+        }
+    };
+    bool sheetClear(int part, const Vec3& centre, const std::array<Vec3, 16>& samples,
+                    double need, const std::vector<ClearanceBound>& bounds) const {
+        double radius = 0;
+        for (auto& q : samples) radius = std::max(radius, norm(sub(q, centre)));
+        for (size_t i = 0; i < segments.size(); ++i) {
+            const auto& b = bounds[i];
+            const Vec3 offset = sub(b.centre, centre);
+            const double reach = (radius + b.base + b.slope*std::max(0., need))*(1 + 1e-10);
+            if (dot(offset, offset) > reach*reach || segments[i].part == part) continue;
+            for (auto& q : samples) {
+                double r, f;
+                if (segmentDistance(segments[i], q, r, f) < need) return false;
+            }
+        }
+        return true;
+    }
     // Refinement feature of a flat section (major >= 2 minor) near q: the
     // ellipse's own radius of curvature over the part of the rim a cell of
     // half-diagonal `radius` can reach, capped by the half thickness there.

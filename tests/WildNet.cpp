@@ -34,9 +34,14 @@ sync::Ticket ticket() {
     sync::Ticket t; t.world=netplay::kWorld; t.seed=WildNet::kSeed; return t;
 }
 
-void warm(const Planet& planet,Player& p,int steps) {
+void warm(const Planet& planet,Player& p,int steps,bool visual=true) {
+    // Only the joining client asks for natal biomes. Joining mid-game and
+    // rolling back must be compatible with a headless host.
+    std::shared_ptr<const biome::Atlas> atlas;
+    const auto ground=scene::forageGround(planet.spec,visual ? &atlas : nullptr);
+    CHECK(bool(ground.biome)==visual);
     p.world=std::make_unique<living::World>(scene::wildConfig(planet.spec),
-        scene::wildSpecies(planet.spec,planet.lines),scene::cachedGround(scene::forageGround(planet.spec)),WildNet::kSeed);
+        scene::wildSpecies(planet.spec,planet.lines),scene::cachedGround(ground),WildNet::kSeed);
     p.realm=scene::buildRealm(planet.spec,*p.world,450,"auto").realm;
     for (int i=0;i<steps;++i) p.realm->step();
 }
@@ -89,7 +94,7 @@ std::uint64_t session(const Planet& planet,bool rollback) {
     WildNet::Settings s; s.densityPermille=1000; s.simTier=1; s.rollback=rollback; s.realm=true; s.latitude=450;
     CHECK(host.net.openHost(netplay::kWorld,s));
     CHECK(host.net.players()==3 && host.net.rollback()==rollback);
-    warm(planet,host,30);
+    warm(planet,host,30,false);
     { auto sm=host.sim(); CHECK(host.net.begin(sm)); }
     host.script.start(*host.world,0);
     const int port=host.net.port();

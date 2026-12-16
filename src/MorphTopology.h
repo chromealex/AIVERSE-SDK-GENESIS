@@ -18,35 +18,63 @@ inline std::uint64_t edgeKey(int a, int b) { return (std::uint64_t)(std::uint32_
 
 inline TopologyReport checkTopology(const Mesh& m, std::vector<int>* badFaces = nullptr) {
     TopologyReport r;
-    std::unordered_map<std::uint64_t, std::vector<int>> directed;
-    std::set<std::array<int, 3>> seen;
-    for (int f = 0; f < (int)m.faces.size(); ++f) {
-        auto t = m.faces[f];
-        if (t[0] == t[1] || t[1] == t[2] || t[0] == t[2]) {
-            ++r.degenerate;
-            if (badFaces) badFaces->push_back(f);
-            continue;
+    auto degenerate = [](auto t) { return t[0] == t[1] || t[1] == t[2] || t[0] == t[2]; };
+    // These passes are independent. Keep one flat table at a time instead of
+    // retaining a set of triangles and a vector per directed edge through the fan pass.
+    {
+        std::vector<std::pair<std::array<int, 3>, int>> seen;
+        seen.reserve(m.faces.size());
+        for (int f = 0; f < (int)m.faces.size(); ++f) {
+            auto t = m.faces[f];
+            if (degenerate(t)) {
+                ++r.degenerate;
+                if (badFaces) badFaces->push_back(f);
+                continue;
+            }
+            std::sort(t.begin(), t.end());
+            seen.emplace_back(t, f);  // original index breaks ties, first face wins
         }
-        auto s = t;
-        std::sort(s.begin(), s.end());
-        if (!seen.insert(s).second) {
-            ++r.duplicates;
-            if (badFaces) badFaces->push_back(f);
-        }
-        for (int k = 0; k < 3; ++k) directed[edgeKey(t[k], t[(k+1)%3])].push_back(f);
+        std::sort(seen.begin(), seen.end());
+        for (size_t i = 1; i < seen.size(); ++i)
+            if (seen[i].first == seen[i-1].first) {
+                ++r.duplicates;
+                if (badFaces) badFaces->push_back(seen[i].second);
+            }
     }
-    for (auto& [k, fs] : directed) {
-        int a = (int)(k >> 32), b = (int)(k & 0xffffffff);
-        if (fs.size() > 1) {
-            ++r.flipped;
-            if (badFaces) badFaces->insert(badFaces->end(), fs.begin(), fs.end());
+    {
+        // Group opposite directions together. Negative indices encode the
+        // reverse direction with bitwise complement, including face zero.
+        std::vector<std::array<int, 3>> edges;
+        edges.reserve(m.faces.size()*3);
+        for (int f = 0; f < (int)m.faces.size(); ++f) {
+            const auto t = m.faces[f];
+            if (degenerate(t)) continue;
+            for (int k = 0; k < 3; ++k) {
+                int a = t[k], b = t[(k+1)%3];
+                edges.push_back({std::min(a,b), std::max(a,b), a < b ? f : ~f});
+            }
         }
-        auto it = directed.find(edgeKey(b, a));
-        if (it == directed.end()) {
-            ++r.open;
-            if (badFaces) badFaces->insert(badFaces->end(), fs.begin(), fs.end());
-        } else if (it->second.size() != 1 || fs.size() != 1) {
-            ++r.nonmanifold;
+        std::sort(edges.begin(), edges.end());
+        auto inspect = [&](size_t begin, size_t end, size_t opposite) {
+            if (begin == end) return;
+            auto mark = [&] {
+                if (badFaces) for (size_t i = begin; i < end; ++i) {
+                    int f = edges[i][2];
+                    badFaces->push_back(f < 0 ? ~f : f);
+                }
+            };
+            if (end - begin > 1) { ++r.flipped; mark(); }
+            if (!opposite) { ++r.open; mark(); }
+            else if (opposite != 1 || end - begin != 1) ++r.nonmanifold;
+        };
+        for (size_t i = 0; i < edges.size();) {
+            size_t end = i + 1;
+            while (end < edges.size() && edges[end][0] == edges[i][0] && edges[end][1] == edges[i][1]) ++end;
+            size_t mid = i;
+            while (mid < end && edges[mid][2] < 0) ++mid;
+            inspect(i, mid, end - mid);
+            inspect(mid, end, mid - i);
+            i = end;
         }
     }
     // Vertex fans must be single disks.
@@ -68,11 +96,7 @@ inline TopologyReport checkTopology(const Mesh& m, std::vector<int>* badFaces = 
             cur = it->second;
             ++steps;
         } while (cur != start && steps <= e.size());
-        if (steps != e.size()) {
-            ++r.pinched;
-            if (badFaces)
-                for (int f = 0; f < (int)m.faces.size(); ++f) (void)f;
-        }
+        if (steps != e.size()) ++r.pinched;
     }
     return r;
 }

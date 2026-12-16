@@ -28,6 +28,14 @@ plants). A demo scene shows creatures that walk, eat and reproduce in real time 
 macOS and one more platform. World generation ≤ 2 s for 10 creatures on an
 M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
+Integration results and follow-up (Dec 16, 2026)
+
+- [~] 3, 4. [Both quadrupeds pass the original Q1 geometry checks](docs/morph-runtime.md#bounded-joint-and-crease-correction-macos-arm64-16-dec-2026). Resolve remaining animal seams and triangle budgets.
+- [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
+- [x] 2c, 7, 9. [Render distinct body models](docs/living.md#местные-формы-животных) for the same animal niche across biomes.
+- [~] Stage 2. [Live Studio MCP](docs/studio.md#три-вида-в-открытом-проекте-studio) verified. Check the manual designer workflow and [Unreal Editor import](docs/export.md#проверка-трёх-ролей).
+- [x] Stage 3. [One lineage on six planets](docs/evolution.md#один-предок-шесть-миров) with recorded inputs, a 63-second film and a parity check.
+
 Current checks (Dec 16, 2026)
 
 - [~] 3, 4. Measured 20 of 28 C++ exports. Finish the eight plant cases, then check the remaining Q1 criteria. See [measurements](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).
@@ -72,7 +80,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Stage 2 · Designer control and MCP (≈2 weeks)
 
-- [x] Check three roles through the native Studio module and five exported assets in Unity. Live Studio and Unreal remain open.
+- [x] Check three roles through the native Studio module and five exported assets in Unity. Live Studio MCP also verified. Manual panel and Unreal import remain open.
 
 - [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
 - [x] Exoplanet window in Studio ([docs/studio.md](docs/studio.md#окно-экзопланета)): pick a catalogue planet or move star, orbit, mass, radius, age, water and air; verdict and climate with the source of every number, the planet through the ages, levers, spread from catalogue errors and the atlas on a background worker (`genesis_exoplanet`, `genesis_atlas`), life with draft 3D, map population and a request file for the live scene. Checked headless.

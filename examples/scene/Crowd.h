@@ -24,6 +24,7 @@
 #include "Terra.h"
 #include "Critters.h"
 #include "Lineage.h"
+#include "RegionalForms.h"
 #include "engine/render/Animation.h"
 #include "meshoptimizer.h"
 #include "Herd.h"
@@ -457,13 +458,17 @@ public:
     std::optional<std::uint64_t> watch;   // capture script only
     footing::Height footGround;
     float footLodPx=0;
+    bool logForms=false;
     bool logFeet=false, turnStride=true, outerStride=true, bankTurns=true;
     bool walkRecovery=true,terrainSupport=true;
     float gravityG=1;
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
-    void setBreeds(std::vector<Breed> b) {
+    void setBreeds(std::vector<Breed> b,const Spec& spec,const biome::Atlas* atlas) {
+        baseCount_=b.size();
+        forms_={};
+        if (atlas) forms_.append(b,spec,*atlas);
         breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size());
         residency_=residency::Residency(residency_.config());
         residency_.resize(breeds_.size());
@@ -472,6 +477,7 @@ public:
     void configureResidency(residency::Config c) { residency_.configure(c); }
     const residency::Stats& residencyStats() const { return residency_.stats(); }
     const std::vector<Breed>& breeds() const { return breeds_; }
+    int regional(Niche n,int biome) const { return forms_.slot(n,biome); }
 
     // Residency step, once per frame before draw(): release bodies nobody needs, send wanted breeds whose
     // bake is ready to the loading thread, and upload at most one breed it has finished.
@@ -482,8 +488,13 @@ public:
         };
         for (std::size_t i=0;i<breeds_.size();++i) {
             auto& k=skinned_[i];
-            if (k.ready) continue;
+            if (k.ready || k.failed) continue;
+            if (i>=baseCount_) {
+                if (!k.wanted) continue;  // never bake a palette entry nobody has seen
+                if (!k.requested) { bakery.want(breeds_[i]); k.requested=true; }
+            }
             const auto st=breeds_[i].worldGlb.empty() ? bakery.state(breeds_[i].key) : Bakery::State::ready;
+            if (st==Bakery::State::failed) k.failed=true;
             if (st==Bakery::State::ready) {
                 k.ready=true;
                 // Expected memory until the first load measures it: the GLB with its textures, the
@@ -587,7 +598,7 @@ public:
             releaseCopies(dev,s);
             scene::releaseBody(dev,s.body);
         }
-        skinned_.clear(); breeds_.clear(); strides_.clear();
+        skinned_.clear(); breeds_.clear(); strides_.clear(); anim_.clearTracks();
     }
 
     // `dt`: seconds since the last draw, for the clip each real body plays (src/Animate.h).
@@ -606,11 +617,23 @@ public:
             if (in.species>=bodies_.size()) continue;
             const auto& b=bodies_[in.species];
             const auto& sp=species[in.species];
-            if (in.lod<=3) {
-                const int bi=breedFor(sp.niche,in.line);
-                if (bi>=0 && skinned_[std::size_t(bi)].ready) residency_.want(std::size_t(bi),in.px);
+            int bi=regional(sp.niche,in.biome);
+            if (bi>=0 && in.px>=residency_.config().minPx) skinned_[bi].wanted=true;
+            if (bi>=0 && in.lod<=3 && skinned_[bi].ready)
+                residency_.want(std::size_t(bi),in.px);
+            if (bi<0 || !skinned_[bi].body) {
+                // Keep an already resident base while a local bake is pending.
+                // Don't compete for a new upload until the local bake has failed.
+                const bool fallback=bi<0 || skinned_[bi].failed || residency_.state(bi)==residency::State::failed;
+                bi=breedFor(sp.niche,in.line);
+                if (bi>=0 && in.lod<=3 && skinned_[bi].ready && (fallback || skinned_[bi].body))
+                    residency_.want(std::size_t(bi),in.px);
             }
-            if (in.lod<=3) if (const auto* k=skinnedFor(sp.niche,in.line)) {
+            if (in.lod<=3 && bi>=0 && skinned_[bi].body) {
+                const auto* k=&skinned_[bi];
+                if (anim_.selectRig(in.id,bi)) strides_.erase(in.id);
+                if (logForms) std::printf("wild-form %llu %d %s %lld %d\n",(unsigned long long)in.id,
+                    in.biome,breeds_[bi].key.c_str(),(long long)breeds_[bi].regionalLengthMm,k->body->faces);
                 // CPU-skinned full bodies are the costly ones: past the quality cap, baked crowd animation.
                 const bool allowFull=full<maxSkinned || !k->baked;
                 if (in.lod==0 && allowFull) ++full;
@@ -656,6 +679,7 @@ private:
         footing::Rig rig;
         std::unique_ptr<BakedBody> body;
         std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies; textures and baked animation are the full model's
+        bool wanted=false,requested=false,failed=false;
         bool baked=false, ready=false, loggedOnce=false;   // ready: the bake is in the cache
         std::int64_t bytes=0;                               // measured GPU memory, full model and copies
     };
@@ -667,15 +691,9 @@ private:
 
     int breedFor(Niche n,int line) const {
         int first=-1, count=0;
-        for (std::size_t i=0;i<breeds_.size();++i) if (breeds_[i].niche==n) { if (first<0) first=int(i); ++count; }
+        for (std::size_t i=0;i<baseCount_;++i) if (breeds_[i].niche==n) { if (first<0) first=int(i); ++count; }
         if (first<0) return -1;
         return first+(n==Niche::grazer ? line%count : 0);
-    }
-    const Skinned* skinnedFor(Niche n,int line) const {
-        const int i=breedFor(n,line);
-        if (i<0) return nullptr;
-        const auto& s=skinned_[std::size_t(i)];
-        return s.body ? &s : nullptr;
     }
 
     void drawSkinned(render::Renderer3D& r,const Skinned& k,const living::Instance& in,const living::Species& sp,
@@ -778,6 +796,8 @@ private:
     std::vector<float4> coats_;
     std::vector<std::vector<mat4>> poses_;
     std::vector<render::BakedSample> samples_;
+    RegionalForms forms_;
+    std::size_t baseCount_=0;
     std::vector<Breed> breeds_;
     std::vector<Skinned> skinned_;
     residency::Residency residency_;
