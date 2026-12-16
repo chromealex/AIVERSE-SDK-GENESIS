@@ -28,8 +28,14 @@ plants). A demo scene shows creatures that walk, eat and reproduce in real time 
 macOS and one more platform. World generation ≤ 2 s for 10 creatures on an
 M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
+Current checks (Dec 16, 2026)
+
+- [~] 3, 4. Measured 20 of 28 C++ exports. Finish the eight plant cases, then check the remaining Q1 criteria. See [measurements](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).
+- [x] 2c, 9. Populate neighbouring regions with existing species by biome and verify region boundaries and population totals.
+
 Delivered scope (Dec 16, 2026)
 
+- [x] 4, 7, 9. Maintain foot support through turning walk-to-trot links and uneven ground.
 - [x] 4, 7, 9. Stabilize outside foot contact on walking turns and mirrored S-curves.
 - [x] 8. Run both numeric modes in one CI job per push to `main`. Keep cross-platform checks manual.
 - [x] 4, 7, 9. Extend outside steps and bank close-up quadrupeds into turns under local gravity.
@@ -66,16 +72,18 @@ Delivered scope (Dec 16, 2026)
 
 ## Stage 2 · Designer control and MCP (≈2 weeks)
 
+- [x] Check three roles through the native Studio module and five exported assets in Unity. Live Studio and Unreal remain open.
+
 - [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
 - [x] Exoplanet window in Studio ([docs/studio.md](docs/studio.md#окно-экзопланета)): pick a catalogue planet or move star, orbit, mass, radius, age, water and air; verdict and climate with the source of every number, the planet through the ages, levers, spread from catalogue errors and the atlas on a background worker (`genesis_exoplanet`, `genesis_atlas`), life with draft 3D, map population and a request file for the live scene. Checked headless.
 - [x] Studio tools: evolution timeline with rewind, designer interventions (pin a species, introduce a mutation, move a population), planet catalog, saved worlds, shareable world codes and a world from a description (keyword draft + the Studio agent) ([docs/studio.md](docs/studio.md), [docs/evolution.md](docs/evolution.md)). Checked headless.
 - [x] Agent populates a world from a text description: skill section + `genesis_populate` (population plan per niche and layer for a map area, saved into the project).
 - Constraints: role, size range, leg count, “not scary”; report when the planet rules them out.
 - Style presets (realistic, cartoon, alien) over the same genes.
-- Lock a species into the project file so regeneration keeps it.
+- [x] Lock species recipes in the project with `genesis_catalog` and replay selected ids with `world.py --locked` ([example](docs/studio.md#закрепить-три-вида-для-экспорта)).
 - Edit one trait and see whether the species survives.
 - MCP tools `genesis.world`, `genesis.species`, `genesis.lock` for the AIVERSE agent, listed in the engine skill catalog.
-- [~] Export a species as a plain asset (mesh, skeleton, animations, material): `genesis_export` ([docs/export.md](docs/export.md)) writes engine-ready GLB for Blender, Unity and Unreal, one species or a whole world; checked in Blender headless and the glTF Validator. USD/USDZ (`--usdz`, UsdSkel) checked by the OpenUSD validators. Still to do: import checks in Unity and Unreal.
+- [~] Export a species as a plain asset (mesh, skeleton, animations, material): `genesis_export` ([docs/export.md](docs/export.md)) writes engine-ready GLB for Blender, Unity and Unreal, one species or a whole world; checked in Blender headless and the glTF Validator. USD/USDZ (`--usdz`, UsdSkel) checked by the OpenUSD validators. Unity 6 with glTFast passed the five-file GLB check. Unreal import remains open.
 
 **Exit:** someone who does not code gets three species for given roles and style into their scene in 5 minutes.
 

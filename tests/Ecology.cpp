@@ -5,6 +5,7 @@
 // share one kill by the player takes.
 #include "Wild.h"
 #include "engine/platform/Plugins.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -89,6 +90,109 @@ std::string trace(const ecology::Params& p) {
         for (int i=0;i<ecology::kSteps/2;++i) m.step();
     }
     return out;
+}
+
+// Compare species and member ids independent of the order of reused herd slots.
+using Census=std::vector<std::pair<int,std::uint64_t>>;
+Census population(World& w) {
+    std::vector<living::Instance> members;
+    living::View view;
+    view.lodPx={0,0,0,0};
+    w.collect(view,members);
+    Census ids;
+    for (const auto& a:members) ids.emplace_back(a.species,a.id);
+    std::sort(ids.begin(),ids.end());
+    CHECK(std::adjacent_find(ids.begin(),ids.end())==ids.end());
+    return ids;
+}
+
+std::string settlement(const Spec& s) {
+    auto sp=wildSpecies(s,{});
+    sp.resize(2);
+    for (auto& a:sp) {
+        a.perKm2=8000;
+        a.groupMin=a.groupMax=1;
+        a.social={};
+    }
+    sp[1].social.territoryMm=7000;
+    living::Config cfg;
+    cfg.ecology=false;
+    cfg.hotM=0;
+    cfg.loadM=35;
+    cfg.unloadM=42;
+    living::Ground plain;
+    plain.height=[](float,float) { return 1.f; };
+    living::Player p;
+    p.active=false;
+    p.z=32;  // two adjacent 64 m regions, one on each side of x=0
+    auto full=plain;
+    full.settlement=[](Niche,float,float) { return 1000; };
+    auto split=plain;
+    split.settlement=[](Niche n,float x,float) { return (n==Niche::grazer)==(x<0) ? 1000 : 0; };
+    World control(cfg,sp,plain,13), all(cfg,sp,full,13), w(cfg,sp,split,13);
+    for (auto* a:{&control,&all,&w}) { a->setPlayer(p); a->step(); }
+    const auto original=population(control), selected=population(w);
+    CHECK(control.digest()==all.digest() && population(all)==original);
+    CHECK(control.digest()!=w.digest() && selected.size()<original.size());
+    CHECK(std::includes(original.begin(),original.end(),selected.begin(),selected.end()));
+    CHECK(w.stats().regions==2);
+    for (int i:{0,1}) {
+        const auto homes=w.homes(i);
+        CHECK(!homes.empty() && homes.size()<control.homes(i).size());
+        for (auto h:homes) CHECK((h[0]<0)==(i==0));
+    }
+    auto far=p;
+    far.x=3000;
+    w.setPlayer(far); w.step();
+    CHECK(w.stats().unloaded==2);
+    World restored(cfg,sp,split,13);
+    CHECK(restored.restore(w.snapshot()));
+    for (auto* a:{&w,&restored}) {
+        a->setPlayer(p); a->step();
+        CHECK(population(*a)==selected);
+    }
+    CHECK(w.digest()==restored.digest());
+
+    // Real atlas: compare the very same candidates before seasonal movement.
+    auto absent=s;
+    absent.planned=false;
+    CHECK(!forageGround(absent).settlement);
+    const auto ground=cachedGround(forageGround(s));
+    CHECK(bool(ground.settlement));
+    auto unfiltered=ground;
+    unfiltered.settlement={};
+    auto field=wildConfig(s);
+    field.hotM=0;
+    field.loadM=450;
+    field.loadPerTick=512;
+    field.yearS=1e7f;  // hold the season fixed across the reload
+    const auto species=wildSpecies(s,{});
+    World before(field,species,unfiltered,0x57494c44ULL), after(field,species,ground,0x57494c44ULL);
+    before.step(); after.step();
+    const auto old=population(before), now=population(after);
+    CHECK(!now.empty() && now.size()<old.size() && before.digest()!=after.digest());
+    CHECK(std::includes(old.begin(),old.end(),now.begin(),now.end()));
+    int partial=0;
+    for (int i=0;i<int(species.size());++i) {
+        const auto n=species[i].niche;
+        const auto homes=after.homes(i);
+        CHECK(!homes.empty() && homes.size()<=before.homes(i).size());
+        std::printf("Earth %s homes %zu -> %zu\n",bodyplan::name(n),before.homes(i).size(),homes.size());
+        for (const auto h:homes) {
+            const auto share=ground.settlement(n,h[0],h[1]);
+            CHECK(share>0 && share<=1000);
+            partial+=share<1000;
+        }
+    }
+    CHECK(partial>0);
+    const auto start=after.player();
+    after.setPlayer(far); after.step();
+    after.setPlayer(start); after.step();
+    CHECK(population(after)==now);
+    std::uint64_t ids=0;
+    for (auto [role,id]:now) ids=living::detail::mix(ids^id^std::uint64_t(role));
+    return "settlement "+std::to_string(original.size())+" -> "+std::to_string(selected.size())+
+           ", Earth "+std::to_string(old.size())+" -> "+std::to_string(now.size())+" ids="+std::to_string(ids)+"\n";
 }
 
 std::string migrations(const Spec& s) {
@@ -281,6 +385,7 @@ int main(int argc,char** argv) {
             const auto p=ecology::derive(bodyplan::factors(s.environment).productivity,sp[0].massMg,sp[1].massMg,sp[0].present,sp[1].present);
             out+=std::string("# ")+preset+"\n"+ecology::describe(p)+"\n"+trace(p);
         }
+        out+=settlement(spec("earth"));
         out+=migrations(spec("earth"));
         std::cout<<out;
         if (argc>1) std::ofstream(argv[1])<<out;

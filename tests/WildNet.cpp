@@ -35,7 +35,8 @@ sync::Ticket ticket() {
 }
 
 void warm(const Planet& planet,Player& p,int steps) {
-    p.world=planet.build(ticket());
+    p.world=std::make_unique<living::World>(scene::wildConfig(planet.spec),
+        scene::wildSpecies(planet.spec,planet.lines),scene::cachedGround(scene::forageGround(planet.spec)),WildNet::kSeed);
     p.realm=scene::buildRealm(planet.spec,*p.world,450,"auto").realm;
     for (int i=0;i<steps;++i) p.realm->step();
 }
@@ -158,7 +159,13 @@ std::uint64_t session(const Planet& planet,bool rollback) {
 int main() {
     try {
         netplay::NetInit init;
-        const Planet planet(ticket());
+        auto host=ticket();
+        host.numeric=AIVERSE_NUMERIC_FLOAT;
+        host.version="genesis-wild-3";   // before regional herd selection
+        CHECK(!sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
+        host.version=WildNet::version();
+        CHECK(sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
+        const Planet planet(host);
         session(planet,false);
         session(planet,true);
         std::cout<<"wildnet ok\n";

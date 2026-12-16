@@ -11,6 +11,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import time
 
@@ -26,6 +27,32 @@ def request(bridge,planet):
     world=json.loads(raw)
     require(world["schema"] in (27,28,29,30) and world["experiment"]=="world","Expected GENESIS world schema 27 to 30")
     return world
+
+
+def locked(path,selected=()):
+    """Read a Studio recipe set without asking the current generator for a replacement."""
+    record=json.loads(path.read_text(encoding="utf-8"))
+    require(record.get("schema")=="genesis.species-lock/1","Unknown species lock format")
+    payload=record["payload"]
+    require(hashlib.sha256(payload.encode()).hexdigest()==record["sha256"],"Damaged species lock")
+    snapshot=json.loads(payload)
+    world=snapshot["world"]
+    require(world["experiment"]=="world" and world["schema"]==30,"Unsupported locked world schema")
+    ids=set()
+    for c in world["creatures"]:
+        role=c["role"]
+        require(role in ("producer","grazer","predator"),"Unknown locked role")
+        name=c["species"]
+        require(re.fullmatch(role+r"-[0-9]+",name) and name not in ids,"Invalid locked species id")
+        ids.add(name)
+        producer=role=="producer"
+        require(c["method"]==("biosphere" if producer else "fauna") and
+                c["recipe"]["schema"]==(4 if producer else 5) and
+                c["recipe"]["lineage"]==("tree" if producer else "grazer"),"Wrong locked recipe")
+    require(ids and set(selected)<=ids,"No such locked species")
+    if selected:
+        world["creatures"]=[c for c in world["creatures"] if c["species"] in selected]
+    return snapshot["request"],world
 
 
 def styled(creature):
@@ -44,7 +71,7 @@ def styled(creature):
     return recipe
 
 
-def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None,gait="native",lod=0,gaits=False):
+def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None,gait="native",lod=0,gaits=False,*,snapshot=None):
     """Yield (species, GLB bytes, size in metres, recipe) for each creature that can be baked.
 
     `seed` overrides every creature's bakeSeed. `budget_ms` (default: the
@@ -52,7 +79,7 @@ def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=Non
     """
     require(seed is None or 0<=seed<2**32,"Expected an unsigned 32-bit seed")
     start=time.monotonic()
-    world=request(bridge,planet)
+    world=request(bridge,planet) if snapshot is None else snapshot
     budget=budget_ms if budget_ms is not None else world["design"]["budget"]["budgetMs"] or None
     baked,skipped=[],[]
     for creature in world["creatures"]:
@@ -90,7 +117,10 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("bridge",type=Path,help="Native specimens0 or specimens1 harness")
     parser.add_argument("output",type=Path,help="New directory for the creature set")
-    parser.add_argument("--planet",type=json.loads,default={"preset":"earth"})
+    source=parser.add_mutually_exclusive_group()
+    source.add_argument("--planet",type=json.loads,default={"preset":"earth"})
+    source.add_argument("--locked",type=Path,help="Bake recipes saved by genesis_catalog action lock")
+    parser.add_argument("--species",action="append",default=[],help="Choose a locked species id (repeatable)")
     parser.add_argument("--seed",type=int,help="Override every creature's bakeSeed")
     parser.add_argument("--cache",type=Path,help="Texture cache for the tree generator")
     parser.add_argument("--budget-ms",type=int,help="Wall-clock bake budget; default is the request's budgetMs")
@@ -105,7 +135,21 @@ def main():
     args=parser.parse_args()
     require(not args.wild or args.gait=="native","--wild needs --gait native")
     require(not args.output.exists(),"Choose a new destination")
-    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait,args.lod,gaits=args.wild)
+    snapshot=None
+    if args.locked:
+        if args.seed is not None:
+            parser.error("--locked keeps each saved bakeSeed")
+        try:
+            args.planet,snapshot=locked(args.locked,args.species)
+        except OSError:
+            parser.error("Cannot read species lock")
+        except (ValueError,TypeError,KeyError,AttributeError):
+            parser.error("Invalid lock, incompatible recipe or unknown species id")
+    elif args.species:
+        parser.error("--species needs --locked")
+    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait,args.lod,gaits=args.wild,snapshot=snapshot)
+    if args.locked and skipped:
+        parser.error("A locked species was skipped. Check the budget and --last-survivor")
     args.output.mkdir(parents=True)
     files=[]
     for creature,blob,size,recipe in baked:

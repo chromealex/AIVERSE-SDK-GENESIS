@@ -275,16 +275,16 @@ std::string opList() {
 
     auto catalog = Value::object();
     auto catProps = Value::object();
-    catProps.set("action", enumeration(strings({"list", "save", "load", "delete"}),
+    catProps.set("action", enumeration(strings({"list", "save", "load", "delete", "lock"}),
         "list: curated planets and the worlds saved in this project; save: store request under name; "
-        "load: a saved world's request; delete: remove a saved world"));
+        "load: a saved world's request; delete: remove a saved world; lock: freeze the requested species for offline baking"));
     auto catName = Value::object();
     catName.set("type", Value::string("string")).set("pattern", Value::string("^[a-z0-9][a-z0-9-]{0,47}$"))
-           .set("description", Value::string("Saved world name (save, load, delete)"));
+           .set("description", Value::string("Saved world or new recipe set name (save, load, delete, lock)"));
     catProps.set("name", std::move(catName));
     auto catRequest = Value::object();
     catRequest.set("type", Value::string("object"))
-              .set("description", Value::string("save: the genesis_world request to store (same keys as genesis_world, no summary)"));
+              .set("description", Value::string("save or lock: the genesis_world request to store (same keys as genesis_world, no summary)"));
     catProps.set("request", std::move(catRequest));
     auto note = Value::object();
     note.set("type", Value::string("string")).set("maxLength", Value::number(500))
@@ -298,7 +298,8 @@ std::string opList() {
                "GENESIS: planet catalog. list returns curated planets {id, title, about, request, code} and the worlds "
                "saved in this project (genesis/worlds/<name>.world.json) {name, note, code, status, request, plans}. save "
                "runs the world, stores request, note, world code and a summary of what grew; the Planet window shows "
-               "saved worlds and can open them. load returns a saved request; pass it to genesis_world."))
+               "saved worlds and can open them. load returns a saved request; pass it to genesis_world. "
+               "lock writes all satisfied species recipes under genesis/species/<name> for world.py --locked. Use a new name."))
            .set("schema", std::move(catSchema));
     list.push(std::move(catalog));
 
@@ -715,6 +716,55 @@ Value worldSummary(const Value& world) {
     return out;
 }
 
+// A saved world is a brief for regeneration. A lock contains the actual
+// recipes, so changing a preset or opening a new world cannot replace them.
+Value lockSpecies(const std::filesystem::path& project, const std::string& name,
+                  const Value& request, const Value& world) {
+    namespace fs = std::filesystem;
+    const auto& cast = world["creatures"].arr;
+    if (cast.empty()) throw std::invalid_argument("No species to lock");
+    for (const auto& r : world["design"]["requests"].arr)
+        if (!r["satisfied"].boolean()) throw std::invalid_argument("Resolve unmet species constraints before locking");
+    auto ids = Value::array();
+    for (const auto& c : cast) {
+        if (!c["recipe"].isObject() || (c["method"].str() != "fauna" && c["method"].str() != "biosphere"))
+            throw std::invalid_argument("This species has no offline recipe");
+        ids.push(c["species"]);
+    }
+    const auto payload = plugins::json::dump(Value::object().set("request", request).set("world", world));
+    const auto digest = morph::hex(data::sha256(payload.data(), payload.size()));
+    auto record = Value::object();
+    record.set("schema", Value::string("genesis.species-lock/1"))
+          .set("sha256", Value::string(digest)).set("payload", Value::string(payload));
+    // Reserve a fresh directory atomically. Never replace an earlier lock or
+    // follow a link from a project into a different output tree.
+    std::error_code ec;
+    auto folder = project;
+    if (!fs::is_directory(folder, ec)) throw std::invalid_argument("Open an existing project to lock species");
+    for (const auto* part : {"genesis", "species"}) {
+        folder /= part;
+        fs::create_directory(folder, ec);
+        if (ec || fs::is_symlink(folder, ec) || !fs::is_directory(folder, ec))
+            throw std::invalid_argument("Cannot create the project species directory");
+    }
+    folder /= name;
+    if (!fs::create_directory(folder, ec))
+        throw std::invalid_argument("Cannot create recipe set. Choose a new name in a writable project");
+    const auto file = folder / "recipes.json";
+    std::ofstream out(file, std::ios::binary);
+    out << plugins::json::dump(record) << '\n';
+    out.close();
+    if (!out) {
+        fs::remove(file, ec);
+        fs::remove(folder, ec);
+        throw std::invalid_argument("Cannot write recipe set");
+    }
+    auto result = Value::object();
+    result.set("saved", Value::string("genesis/species/" + name + "/recipes.json"))
+          .set("sha256", Value::string(digest)).set("species", std::move(ids));
+    return result;
+}
+
 void catalogOp(const char* projectDir, const char* paramsJson, void* ctx, Reply reply) {
     namespace fs = std::filesystem;
     Value params;
@@ -775,10 +825,10 @@ void catalogOp(const char* projectDir, const char* paramsJson, void* ctx, Reply 
            .set("projectOpen", Value::boolean_(!project.empty()));
         return reply(ctx, 0, plugins::json::dump(out).c_str());
     }
-    if (action == "save") {
+    if (action == "save" || action == "lock") {
         needName();
         const auto* request = params.find("request");
-        if (!request) return reply(ctx, 1, "save needs request");
+        if (!request) return reply(ctx, 1, "save or lock needs request");
         // Stored canonical (the code's own request), so a load and a code give the same text.
         const auto code = studio::code::encode(worldRequest(*request));
         const auto clean = studio::code::decode(code);
@@ -789,6 +839,8 @@ void catalogOp(const char* projectDir, const char* paramsJson, void* ctx, Reply 
             if (!result.ok) return reply(ctx, 1, result.error.empty() ? "GENESIS world failed" : result.error.c_str());
             if (!plugins::json::parse(result.data, world) || !world.isObject()) return reply(ctx, 1, "GENESIS world returned invalid JSON");
         }
+        if (action == "lock")
+            return reply(ctx, 0, plugins::json::dump(lockSpecies(project, name, clean, world)).c_str());
         auto out = Value::object();
         out.set("schema", Value::string("genesis.saved-world/1")).set("name", Value::string(name))
            .set("note", Value::string(stringField(params, "note"))).set("code", Value::string(code))
@@ -813,7 +865,7 @@ void catalogOp(const char* projectDir, const char* paramsJson, void* ctx, Reply 
         out.set("deleted", Value::string("genesis/worlds/" + name + ".world.json"));
         return reply(ctx, 0, plugins::json::dump(out).c_str());
     }
-    reply(ctx, 1, "Expected action list, save, load or delete");
+    reply(ctx, 1, "Expected action list, save, load, delete or lock");
 }
 
 

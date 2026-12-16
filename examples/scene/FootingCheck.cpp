@@ -351,6 +351,21 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
     return gap[1]/contacts<.001 && depth<.003f && slip[1]<.7*slip[0];
 }
 
+// Redrawing the same frame must preserve contact and the swing arc.
+bool repeatPose(const BakedBody& b,const Rig& rig,Stride frozen,const Height& ground,const mat4& root,
+                render::Pose pose,footing::Motion motion,const mat4& model,const Matrices& w) {
+    motion.dt=0;
+    Matrices again;
+    const auto held=plant(b,rig,frozen,ground,root,1,1,pose,again,true,motion);
+    render::worldMatrices(*b.model,pose,again);
+    const auto same=placement(b,held,1);
+    for (const auto& leg:rig.legs)
+        if (length(contactPoint(leg,same*again[leg.tip],ground)-
+                   contactPoint(leg,model*w[leg.tip],ground))>1.e-6f)
+            return false;
+    return true;
+}
+
 // Compare actual skinned soles with and without the extra walking step.
 bool walkTurn(const BakedBody& b,const Rig& rig,Soles soles,int direction,bool reverse,int hz) {
     const auto& m=*b.model;
@@ -380,7 +395,9 @@ bool walkTurn(const BakedBody& b,const Rig& rig,Soles soles,int direction,bool r
         for (int pass=0;pass<2;++pass) {
             auto adjusted=pose;
             auto& track=tracks[pass];
-            const auto body=plant(b,rig,track,ground,root,1,1,adjusted,w,true,{b.speed,dt,1,true,true,pass!=0});
+            footing::Motion motion{b.speed,dt};
+            motion.support(b,rig,a,pass!=0,true);
+            const auto body=plant(b,rig,track,ground,root,1,1,adjusted,w,true,motion);
             render::worldMatrices(m,adjusted,w);
             for (std::size_t j=0;j<palette.size();++j)
                 palette[j]=render::modelSkinJointMatrix(skin,j,w);
@@ -422,17 +439,7 @@ bool walkTurn(const BakedBody& b,const Rig& rig,Soles soles,int direction,bool r
             }
             if (pass) {
                 if (transfers>1) return false;
-                auto duplicate=pose;
-                Matrices again;
-                auto frozen=track;
-                const auto held=plant(b,rig,frozen,ground,root,1,1,duplicate,again,true,
-                                      {b.speed,0,1,true,true,true});
-                render::worldMatrices(m,duplicate,again);
-                const auto same=placement(b,held,1);
-                for (const auto& leg:rig.legs)
-                    if (length(contactPoint(leg,same*again[leg.tip],ground)-
-                               contactPoint(leg,model*w[leg.tip],ground))>1.e-6f)
-                        return false;
+                if (!repeatPose(b,rig,track,ground,root,pose,motion,model,w)) return false;
                 minFeet=std::min(minFeet,feet);
                 peak=std::max(peak,direction*track.turn.applied);
                 back=std::max(back,-direction*track.turn.applied);
@@ -455,10 +462,126 @@ bool walkTurn(const BakedBody& b,const Rig& rig,Soles soles,int direction,bool r
     return true;
 }
 
+struct Passage {
+    int pairs=0,contacts=0,air=0;
+    double slip=0,gap=0;
+    float high=0,depth=0,spike=0;
+    Samples soles[4];
+    void report() const {
+        std::printf(" %d %.5f %d %.5f %.3f %.3f %.3f %d",pairs,slip/std::max(1,pairs),
+            contacts,gap/std::max(1,contacts),high,depth,spike,air);
+    }
+};
+
+// Align the change of heading with either the entry into the link or
+// the middle of its speed change, using the scene's own animation clock.
+bool passage(const BakedBody& b,const Rig& rig,Soles soles,int direction,int hz,int route) {
+    using namespace genesis::animate;
+    const auto& g=b.anim.gaits;
+    if (g.size()<2 || g[0].clip!=b.walk || g[1].name!="Trot") return true;
+    const int link=b.model->findClip("WalkToTrot");
+    if (link<0 || link!=rig.walkToTrot) return false;
+    const auto& m=*b.model;
+    const auto& skin=m.skins.front();
+    const float dt=1.f/hz;
+    const float middle=.5f*(b.anim.duration(link)+g[0].duration-g[1].duration);
+    auto speedAt=[&](float t) {
+        return g[0].speed+(g[1].speed-g[0].speed)*smooth((t-.55f)/.48f);
+    };
+    float centre=-1;
+    Animator clock;
+    for (int k=0;k<4*hz;++k) {
+        clock.tick(k ? dt : 0);
+        const auto a=clock.choose(b,7,speedAt(k*dt),0,0,Medium::ground,Mood::calm,b.speed);
+        if (a.clipA==link && (route==0 || a.timeA>=middle)) { centre=k*dt; break; }
+    }
+    if (centre<0) return false;
+    const Height ground=[=](float x,float z) {
+        return surface([=](float u,float v) {
+            v*=direction;
+            const float grade=.13f*u-.08f*v;
+            return route==0 ? grade : grade+.09f*std::sin(2.2f*u+.7f*v)+.06f*std::cos(2.8f*v-.6f*u);
+        },x,z);
+    };
+    Animator animator;
+    Stride tracks[2];
+    Passage stats[2];
+    float x=.31f,z=.52f*direction;
+    Matrices w,palette(skin.joints.size());
+    int last=b.walk;
+    for (int k=0;k<5*hz;++k) {
+        const float t=k*dt, local=t-centre;
+        const float yaw=direction*(route==0 ? 1.57079633f*smooth(local/.65f+.5f) :
+                                   route==1 ? slalomYaw(local) : 0.f);
+        const float speed=speedAt(t);
+        if (k) { x+=speed*dt*std::cos(yaw); z+=speed*dt*std::sin(yaw); }
+        const float y=ground(x,z);
+        animator.tick(k ? dt : 0);
+        const auto a=animator.choose(b,7,speed,yaw,y,Medium::ground,Mood::calm,b.speed);
+        if (a.clipA!=last) {
+            if (a.clipA!=(last==b.walk ? link : g[1].clip)) return false;
+            last=a.clipA;
+        }
+        const auto root=mat4::translate({x,y,z})*mat4::rotateY(-yaw);
+        render::Pose pose;
+        poseBody(b,a,pose);
+        for (int j=0;j<2;++j) {
+            auto adjusted=pose;
+            auto& track=tracks[j];
+            auto& s=stats[j];
+            footing::Motion motion{speed,dt};
+            motion.support(b,rig,a,true,j!=0);
+            const auto body=plant(b,rig,track,ground,root,1,1,adjusted,w,true,motion);
+            render::worldMatrices(m,adjusted,w);
+            for (std::size_t n=0;n<palette.size();++n)
+                palette[n]=render::modelSkinJointMatrix(skin,n,w);
+            const auto model=placement(b,body,1);
+            if (j && !repeatPose(b,rig,track,ground,root,pose,motion,model,w)) return false;
+            int feet=0,transfers=0;
+            for (int i=0;i<4;++i) {
+                transfers+=track.feet[i].transfer>0;
+                const float gap=1000*soles[i].measure(j,palette,model,ground,false);
+                const auto p=soles[i].stats[j].last;
+                if (!std::isfinite(gap) || !std::isfinite(length(p))) return false;
+                const bool stance=gap<=1;
+                feet+=stance;
+                s.depth=std::max(s.depth,-gap);
+                if (track.feet[i].planted) {
+                    s.high=std::max(s.high,gap);
+                    s.gap+=std::abs(gap);
+                    ++s.contacts;
+                }
+                auto& prior=s.soles[i];
+                if (stance && prior.planted && std::abs(local-.5f*dt)<=.4f) {
+                    const float travel=1000*std::hypot(p.x-prior.last.x,p.z-prior.last.z);
+                    s.slip+=travel;
+                    s.spike=std::max(s.spike,travel);
+                    ++s.pairs;
+                }
+                prior.add(stance,p,gap);
+            }
+            if (transfers>1) return false;
+            if (!feet) ++s.air;
+        }
+        if (last==g[1].clip && local>.8f) break;
+    }
+    std::printf("passage %d %d %d",route,direction,hz);
+    for (const auto& s:stats) s.report();
+    std::puts("");
+    const auto& old=stats[0];
+    const auto& s=stats[1];
+    // Test each rig and direction independently. Count contacts from
+    // rendered geometry so that lifting every foot cannot mask sliding.
+    return last==g[1].clip && old.pairs>0 && s.pairs>=.75*old.pairs &&
+           s.slip<=.55*s.pairs && s.spike<5 && !s.air &&
+           s.contacts>0 && s.gap<.25*s.contacts && s.high<3 && s.depth<2.5f;
+}
+
 bool corners(const BakedBody& b,const Rig& rig) {
     const auto soles=collect(*b.model,rig);
     bool ok=true;
     for (int direction:{-1,1}) {
+        for (int hz:{30,60}) for (int route:{0,1,2}) ok&=passage(b,rig,soles,direction,hz,route);
         for (int hz:{30,60}) for (bool reverse:{false,true})
             ok&=walkTurn(b,rig,soles,direction,reverse,hz);
         for (const auto& g:b.anim.gaits)

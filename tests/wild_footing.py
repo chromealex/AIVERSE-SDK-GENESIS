@@ -62,7 +62,7 @@ def check_bank(log, baseline):
     print(f"peak bank {degrees(peak):.2f} degrees across {len(angles)} poses")
 
 
-def check_slalom(log, baseline):
+def check_route(log, baseline, turntrot):
     """Measure actual contact even when a short recovery step changes its timing."""
     active, control = (frames(p, "wild-sole ") for p in (log, baseline))
     banks = frames(log, "wild-bank ")
@@ -72,42 +72,63 @@ def check_slalom(log, baseline):
     last = [{}, {}]
     changed = 0
     signs = []
+    link_signs = []
+    peak_gap = [0., 0.]
+    clips = [clip for clip, _ in groupby(track[4] for track, _ in active)]
+    assert clips == (["Walk", "WalkToTrot", "Trot"] if turntrot else ["Walk"]), clips
     for (track, feet), (old_track, old), (heading, ((angle, curvature, speed),)) in zip(active, control, banks):
-        assert track == old_track == heading and track[4] == "Walk"
+        assert track == old_track == heading
         assert isfinite(angle) and isfinite(curvature) and speed > 0
         turning = abs(curvature) > .01
         if turning:
             signs.append(1 if curvature > 0 else -1)
+            if track[4] == "WalkToTrot":
+                link_signs.append(signs[-1])
         assert len(feet) == len(old) == 4
         for i, (new, before) in enumerate(zip(feet, old)):
             assert new[0] == before[0] == i and new[2:6] == before[2:6]
             changed += int(before[1] and not new[1] and new[-1] > .01)
         for j, samples in enumerate((old, feet)):
             contacts = {}
-            for foot, _, weight, *coords in samples:
+            for foot, planted, weight, *coords in samples:
                 assert weight == 1 and all(map(isfinite, coords))
                 x, z, gap = coords[3:]
-                assert gap > -.003
+                if planted:
+                    peak_gap[j] = max(peak_gap[j], abs(gap))
+                if j or not turntrot:
+                    assert gap > -.003
                 if gap <= .001:
                     contacts[foot] = x, z
-                    if turning and foot in last[j]:
+                    if turning and (not turntrot or track[4] == "WalkToTrot") and foot in last[j]:
                         px, pz = last[j][foot]
                         pairs[j] += 1
                         slip[j] += 1000*hypot(x-px, z-pz)
-            assert len(contacts) >= 2
+            if turntrot:
+                if j:
+                    assert contacts
+            else:
+                assert len(contacts) >= 2
             last[j] = contacts
-    assert [s for s, _ in groupby(signs)] == [1, -1, 1]
-    assert changed and pairs[1] >= .6*pairs[0] > 0
+    if turntrot:
+        assert [s for s, _ in groupby(signs)] == [1, -1]
+        assert len(link_signs) >= 6 and set(link_signs) == {1, -1}
+        print(f"Turning link {len(link_signs)} poses, max planted error "
+              f"{1000*peak_gap[0]:.3f} -> {1000*peak_gap[1]:.3f} mm")
+        assert peak_gap[1] < .003
+    else:
+        assert [s for s, _ in groupby(signs)] == [1, -1, 1] and changed
+    assert pairs[1] >= .6*pairs[0] > 0
     before, after = (s/n for s, n in zip(slip, pairs))
-    print(f"Slalom {len(active)} poses, {pairs[0]} -> {pairs[1]} stance pairs, "
+    label = "WalkToTrot" if turntrot else "Slalom"
+    print(f"{label} in {len(active)} poses, {pairs[0]} -> {pairs[1]} stance pairs, "
           f"slip {before:.3f} -> {after:.3f} mm/frame")
     assert after < .1*before and after < .5
 
 
-def check(log, baseline=None, alarm=False, sole=False, turn_control=False, bank=False, slalom=False):
-    if slalom:
-        assert baseline and not (alarm or sole or turn_control or bank), 'use --slalom with a control capture'
-        return check_slalom(log, baseline)
+def check(log, baseline=None, alarm=False, sole=False, turn_control=False, bank=False, slalom=False, turntrot=False):
+    if slalom or turntrot:
+        assert baseline and not (alarm or sole or turn_control or bank or (slalom and turntrot))
+        return check_route(log, baseline, turntrot)
     if bank:
         assert baseline and alarm and turn_control, 'use --bank with --alarm --turn-control'
         check_bank(log, baseline)
@@ -161,6 +182,7 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("log")
     parser.add_argument("baseline", nargs="?")
+    parser.add_argument("--turntrot", action="store_true", help="compare a turning walk-to-trot link with its control")
     parser.add_argument("--slalom", action="store_true", help="compare two mirrored walking turns with recovery enabled and disabled")
     parser.add_argument("--alarm", action="store_true", help="check the grazer escape and sole probes")
     parser.add_argument("--turn-control", action="store_true", help="compare two planted runs, adaptive first")

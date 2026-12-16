@@ -34,6 +34,8 @@ public:
     using Bytes=sync::Bytes;
     static constexpr std::uint64_t kSeed=0x57494c44ULL;   // the window's world seed
     static constexpr int kMaxPlayers=8;
+    // Earlier hosts regenerate different herds when a region streams in.
+    static std::string version() { return "genesis-wild-4"; }
     // What every player's world is built from besides the ticket: density, simulation tier, slots,
     // mode, and the realm (weather, fire, villages: on/off, latitude in tenths of a degree, minds).
     struct Settings {
@@ -212,7 +214,6 @@ public:
 
 private:
     enum Frame : std::uint8_t { kTicket='T', kSettings='W', kSlot='I', kSnapshot='S', kStart='G', kSync='M' };
-    static std::string version() { return "genesis-wild-3"; }
     static Bytes frame(Frame f,const Bytes& b) { Bytes o{f}; o.insert(o.end(),b.begin(),b.end()); return o; }
     static Bytes body(const Bytes& f) { return Bytes(f.begin()+1,f.end()); }
 

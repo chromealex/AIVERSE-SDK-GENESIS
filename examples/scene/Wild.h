@@ -37,8 +37,31 @@ inline living::Ground forageGround(const Spec& s) {
     if (home<0) return g;
     const auto layout=landscape::around(*at,home,I(std::lround(g.height(0,0)*1000)),I(std::lround(g.sea*1000)));
     const landscape::Map map(*at,layout);
-    g.forage=[at,map,height=g.height](float x,float z,I phase)->I {
-        const int id=map.biome(std::lround(x*1000),std::lround(z*1000),std::lround(height(x,z)*1000));
+    const auto site=[map,height=g.height](float x,float z) {
+        return map.biome(std::lround(x*1000),std::lround(z*1000),std::lround(height(x,z)*1000));
+    };
+    // Use annual carrying density relative to the home biome. For niches
+    // absent there (notably swimmers), use their richest biome. These are
+    // ratios only: game density and territory spacing stay upper bounds.
+    std::array<I,bodyplan::niches.size()> reference{};
+    for (auto n:bodyplan::niches) {
+        const auto i=std::size_t(n);
+        const auto& local=at->biomes[std::size_t(home)].animals[i];
+        if (local.present && local.densityMilli>0) reference[i]=local.densityMilli;
+        else for (const auto& b:at->biomes)
+            if (b.animals[i].present) reference[i]=std::max(reference[i],b.animals[i].densityMilli);
+    }
+    g.settlement=[at,site,reference](bodyplan::Niche n,float x,float z)->I {
+        const int id=site(x,z);
+        if (id<0) return 1000;   // no biome data: keep the original habitat test
+        const auto i=std::size_t(n);
+        const auto& a=at->biomes[std::size_t(id)].animals[i];
+        if (!a.present || a.densityMilli<=0) return 0;
+        if (a.densityMilli>=reference[i]) return 1000;
+        return std::max<I>(1,a.densityMilli*1000/reference[i]);
+    };
+    g.forage=[at,site](float x,float z,I phase)->I {
+        const int id=site(x,z);
         if (id<0) return 0;
         const auto& b=at->biomes[std::size_t(id)];
         const auto& herd=b.animals[std::size_t(bodyplan::Niche::grazer)];
@@ -108,11 +131,8 @@ inline living::Ground cachedGround(living::Ground exact,std::size_t maxBlocks=20
     auto c=std::make_shared<detail::HeightCache>();
     c->h=std::move(exact.height);
     c->cap=maxBlocks;
-    living::Ground g;
-    g.sea=exact.sea;
-    g.forage=std::move(exact.forage);
-    g.height=[c](float x,float z) { return c->at(x,z); };
-    return g;
+    exact.height=[c](float x,float z) { return c->at(x,z); };
+    return exact;
 }
 
 // densityPermille: 1000 = the default game density (src/Living.h `density`).

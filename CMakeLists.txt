@@ -75,6 +75,8 @@ set(morph_validator "")
 if(DEFINED ENV{GLTF_VALIDATOR_DIR})
   set(morph_validator --validator "$ENV{GLTF_VALIDATOR_DIR}")
 endif()
+add_test(NAME morph_q1_matrix_checks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+         "${CMAKE_SOURCE_DIR}/tests/morph_q1_matrix_checks.py")
 add_test(NAME morph_export COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_export.py"
          "$<TARGET_FILE:morph>" --quick ${morph_validator})
 # Clips for non-walking bodies and organs (MorphMotion.h): Swim, Slither, Flap,
@@ -489,6 +491,9 @@ add_executable(studio_check tests/Studio.cpp)
 target_link_libraries(studio_check PRIVATE host0 ${CMAKE_DL_LIBS})
 add_dependencies(studio_check genesis_studio)
 add_dependencies(studio_host genesis_studio)
+add_test(NAME studio_species COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/studio_species.py"
+         "$<TARGET_FILE:studio_host>" "$<TARGET_FILE:genesis_studio>" "$<TARGET_FILE:specimens0>"
+         "$<TARGET_FILE:genesis_export>" "${CMAKE_BINARY_DIR}")
 add_test(NAME studio_plugin COMMAND studio_check "$<TARGET_FILE:genesis_studio>")
 if(APPLE)
   set(studio_os darwin)

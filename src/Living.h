@@ -213,6 +213,9 @@ struct Ground {
     // Optional food-web intake at a site (mg dry matter/m²/year scaled by season).
     // Same immutable landscape on all peers. Empty preserves single-climate games.
     std::function<I(float,float,I)> forage;      // x, z, year phase in thousandths
+    // Static share of eligible herds that settle here (permille). Like
+    // height, this must be the same on every load and on every peer.
+    std::function<I(Niche,float,float)> settlement;
 };
 
 struct Config {
@@ -1094,6 +1097,12 @@ private:
                 Herd hd;
                 hd.region=k;
                 hd.id=detail::mix(k^(std::uint64_t(si)<<56)^std::uint64_t(i)*0x2545f4914f6cdd1dULL)|1;
+                // Filter an already placed candidate, including territorial groups.
+                // Neither reroll a rejected home nor renumber subsequent herds.
+                if (ground_.settlement) {
+                    const I share=ground_.settlement(s.niche,hx,hz);
+                    if (I(detail::mix(seed_^hd.id)%1000)>=share) return;
+                }
                 hd.species=si;
                 hd.line=s.lines.empty() ? 0 : int(detail::mix(hd.id^7)%s.lines.size());
                 // Hunting pressure on a line makes it rarer in the herds generated from now on.

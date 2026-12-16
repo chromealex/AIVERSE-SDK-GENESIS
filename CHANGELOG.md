@@ -6,6 +6,21 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A [native export diagnostic](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026)
+  reports missing parts, triangle counts and optional smoothness across 14 models and two seeds.
+
+- Regional herd settlement follows local biome densities in `genesis_wild`.
+  Multiplayer peers need matching `genesis-wild-4` tickets for the new herd layout.
+  Existing snapshot and public method schemas are unchanged.
+
+- Studio can lock the actual species recipes and seeds in a new project folder with
+  `genesis_catalog` action `lock`. Bake selected ids with `world.py --locked`.
+  [Five GLBs were imported in Unity 6](docs/export.md#проверка-трёх-ролей).
+
+- Close-up quadrupeds keep their footing through the walk-to-trot link on
+  bends. Body tilt follows the ground under all four feet. See the
+  [uneven terrain tests and Metal comparison](docs/living.md#переход-на-рысь-в-повороте).
+
 - Walking quadrupeds take a short recovery step before a tight turn can
   drag a planted foot. The offline `slalom` capture and native checks cover
   [mirrored S-turns and measured contact](docs/living.md#переступ-на-s-образных-поворотах).
