@@ -43,8 +43,32 @@ helps mobile by about a third (128 -> 89 ms).
 | medium, PRISMA off (`ab-medium-post0`) | 26.1 / 54.9 / 80 | 250.0 / 250.0 | 840 | 259k / 1500k | 905 | 255 | 4 |
 
 Turning PRISMA on makes any tier "fast" (nothing is presented: 29 frames reached the screen in the
-governor-off run); turning it off makes medium a 4 fps tier. Until the engine presents PRISMA frames on
-GLES, a report's interval on Android is only valid with post-processing off.
+governor-off run); turning it off makes medium a 4 fps tier. These runs predate the engine fix below;
+without it a report's interval on Android is only valid with post-processing off.
+
+## PRISMA frames with the engine fix (AIVERSE PR 616)
+
+Root cause of the frozen medium/high screens: the PRISMA physical sky pass with god rays took 1.8 s per
+frame at Medium on the Adreno 610 (0.9 s at Low). A frame that long trips the GPU fault timer (logcat:
+`Adreno-GSL: IOCTL_KGSL_GPU_COMMAND failed: errno 35`); the driver drops the GL context, every later
+draw and `eglSwapBuffers` does nothing, and the frame timer measures only the CPU. The fix
+(chromealex/AIVERSE#616, not in the pin yet) draws the sky on mobile GPUs without god rays and with at
+most the Low budget. Built locally: engine pin 7d8b7b3c plus that change, GENESIS 627daa45 (PR 131).
+Same runs as above (walk, 900 frames), the phone on USB power at 100 %, 32-33 °C, thermal status 0.
+
+| run | presented / rendered (SurfaceFlinger) | GPU faults | mean frame ms (frames 150-900) | CPU ms p50/p95 | triangles mean | draw calls | RSS MiB | governor max |
+|---|---|---|---|---|---|---|---|---|
+| medium (`prisma-medium`) | 898 / 900 | 0 | 573 (1.7 fps) | 26.3 / 55.8 | 258k | 905 | 269 | 4 |
+| high (`prisma-high`) | 898 / 900 | 0 | 639 (1.6 fps) | 37.3 / 70.0 | 339k | 1029 | 297 | 4 |
+| high, governor off (`prisma-high-gov0`) | 898 / 900 | 0 | 1127 (0.9 fps) | 45.0 / 99.1 | 567k | 1222 | 309 | 0 |
+| mobile, PRISMA on (`prisma-mobile-post1`) | 898 / 900 | 0 | 169 (5.9 fps) | 11.1 / 30.7 | 85k | 482 | 229 | 4 |
+
+Every frame now reaches the screen and logcat has no GPU faults. The report's `intervalMs` histogram
+stops at 250 ms, so its p50/p95 read 250.0 for medium and high; the mean frame time here is from the
+logcat timestamps of the `frame N` lines (150 frames apart). Medium and high are about 0.5-0.6 s per
+frame on this GPU: in diagnostic runs (glFinish per pass) the PRISMA HDR scene pass into RGBA16F took
+up to about 1 s, a separate cost the fix does not touch. Before the fix, without PRISMA, medium
+ran at 250 ms per frame (`ab-medium-post0`). With PRISMA on, mobile goes from an 89 ms p50 (table above) to a 169 ms mean.
 
 ## Other notes
 
