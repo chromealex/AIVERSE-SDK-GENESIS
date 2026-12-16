@@ -696,6 +696,21 @@ private:
         return first+(n==Niche::grazer ? line%count : 0);
     }
 
+    // Record the actual FK tips submitted to the renderer, including
+    // non-quadrupeds and long chains without live terrain IK.
+    static void traceLimbs(const BakedBody& b,const std::vector<mat4>& pose,const mat4& root,float scale) {
+        const auto& nodes=b.model->nodes;
+        const auto model=footing::placement(b,root,scale);
+        for (std::size_t i=0;i<b.legNodes.size();++i) {
+            int n=b.legNodes[i];
+            for (std::size_t j=0;j<nodes.size() && std::size_t(n)<nodes.size() && nodes[n].children.size()==1;++j)
+                n=nodes[n].children.front();
+            if (std::size_t(n)>=pose.size()) continue;
+            const auto p=footing::point(pose,n), w=model.transformPoint(p);
+            std::printf("wild-limb %zu %.6f %.6f %.6f %.6f %.6f %.6f\n",i,p.x,p.y,p.z,w.x,w.y,w.z);
+        }
+    }
+
     void drawSkinned(render::Renderer3D& r,const Skinned& k,const living::Instance& in,const living::Species& sp,
                      std::vector<mat4>& scratch,render::BakedSample& sample,float dt,bool allowFull) {
         const auto& b=*k.body;
@@ -756,7 +771,11 @@ private:
                         }
                     }
                 }
-            } else drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
+                if (trace) traceLimbs(b,scratch,adjusted,in.scale);
+            } else {
+                drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
+                if (walking && logFeet && watch==in.id) traceLimbs(b,scratch,root,in.scale);
+            }
             return;
         }
         const auto& m=level==0 ? *b.model : *k.lods[level-1];

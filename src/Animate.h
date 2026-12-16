@@ -10,7 +10,8 @@
 //           moving: the gait of the ladder whose speed is nearest, switching with 10 %
 //           hysteresis around the midpoint of two neighbours, through the baked transition
 //           clip (WalkToTrot ...) when there is one, else a 0.25 s cross-fade. The gait
-//           plays at speed / gait speed (0.5..2x) so feet keep up with the ground.
+//           plays at speed / gait speed (0.5..2x). A supplied trackSpeed uses the
+//           actual unscaled ground speed instead, without a lower cadence limit.
 //   water   swimmers: Swim, SwimFast above 1.5x cruise, SwimLeft/SwimRight turning faster
 //           than 0.6 rad/s, Jet bursts for tentacled bodies; walkers in water: Paddle.
 //   air     Flap; BankLeft/BankRight turning; Dive sinking faster than 1 m/s; Hover
@@ -90,6 +91,7 @@ struct Input {
     Medium medium=Medium::ground;
     Mood mood=Mood::calm;
     float cruise=0;      // > 0: this animal's everyday speed instead of Library::cruise
+    float trackSpeed=-1; // optional metres/s in the unscaled rig for plant speed matching
 };
 
 // What to sample: clip A at timeA, cross-faded into clip B with weight `mix` (1 = only A).
@@ -150,6 +152,10 @@ inline Sample update(const Library& L,State& s,const Input& in) {
         } else {
             // Rung by speed with hysteresis around the midpoints between neighbours.
             const int n=int(L.gaits.size());
+            auto clockRate=[&](float speed) {
+                const float v=std::max(speed,1e-3f);
+                return in.trackSpeed>=0 ? std::min(in.trackSpeed/v,2.f) : std::clamp(in.speed/v,.5f,2.f);
+            };
             int g=s.gait<0 ? 0 : s.gait;
             if (s.gait<0) {
                 while (g+1<n && in.speed>.5f*(L.gaits[std::size_t(g)].speed+L.gaits[std::size_t(g+1)].speed)) ++g;
@@ -177,7 +183,7 @@ inline Sample update(const Library& L,State& s,const Input& in) {
             }
             if (s.gait<0) s.gait=g;
             const auto& G0=L.gaits[std::size_t(s.gait)];
-            rate=std::clamp(in.speed/std::max(G0.speed,1e-3f),.5f,2.f);
+            rate=clockRate(G0.speed);
             if (g!=s.gait) {
                 // One rung at a time. With a baked transition clip, wait for the current gait's
                 // cycle to end (the transition starts on its first key), else cross-fade now.
@@ -200,7 +206,7 @@ inline Sample update(const Library& L,State& s,const Input& in) {
             }
             const auto& G=L.gaits[std::size_t(s.gait)];
             want=G.clip;
-            rate=std::clamp(in.speed/std::max(G.speed,1e-3f),.5f,2.f);
+            rate=clockRate(G.speed);
         }
     } else if (in.medium==Medium::water) {
         const float turnFast=.6f;

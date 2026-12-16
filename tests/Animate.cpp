@@ -66,6 +66,27 @@ int main() {
         CHECK(path=="Gallop GallopToTrot Trot TrotToWalk Walk ");
         if (path!="Gallop GallopToTrot Trot TrotToWalk Walk ") std::printf("path %s\n",path.c_str());
     }
+    // Default playback retains the original half-rate floor.
+    {
+        State traditional, scaled;
+        Input in; in.dt=.1f; in.speed=.25f;
+        CHECK(std::abs(update(L,traditional,in).timeA-.05f)<1e-6f);
+        in.trackSpeed=.25f;
+        CHECK(std::abs(update(L,scaled,in).timeA-.025f)<1e-6f);
+    }
+
+    // A wide-striding native walker can stroll slower than half the clip speed.
+    // Model scale changes the foot travel but not which rung was selected.
+    for (float scale:{.8f,1.f,1.2f}) {
+        State s;
+        Input in;
+        in.dt=1.f/30; in.speed=.35f/std::sqrt(scale); in.trackSpeed=.35f/scale;
+        for (int i=1;i<=12;++i) {
+            const auto pose=update(L,s,in);
+            CHECK(pose.clipA==0 && std::abs(pose.timeA*scale-.35f*i*in.dt)<1.e-6f);
+        }
+    }
+
     // Hysteresis: speed wobbling 5 % around the Walk/Trot midpoint does not switch.
     {
         State s;

@@ -321,6 +321,9 @@ public:
         animate::Input a;
         a.dt=t.frame+1==frame_ || !t.seen ? dt_ : 0.f;
         a.speed=speed*k;
+        // Rung selection uses dynamic similarity, but a planted native
+        // foot must move one scaled stride per cycle, even at a slow walk.
+        if (b.heading!=0) a.trackSpeed=speed/std::max(scale,1e-3f);
         if (t.seen && dt_>0) {
             float dy=yaw-t.yaw;
             while (dy>3.14159265f) dy-=6.2831853f;
