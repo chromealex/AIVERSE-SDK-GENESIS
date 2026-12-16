@@ -137,9 +137,12 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-GitHub Actions runs the same on every pull request: [ci.yml](../.github/workflows/ci.yml) on Linux in both modes, and
-[platforms.yml](../.github/workflows/platforms.yml) on Linux, macOS and Windows, with a check that deterministic outputs
-are byte-identical across operating systems.
+Finish the changes in one branch and squash the PR into `main`. Each push to `main` starts
+[one Linux CI job](../.github/workflows/ci.yml) covering both numeric modes. A newer push cancels
+the previous run if it is still active. PR updates and integration branch pushes run no automatic tests.
+
+For the cross-platform comparison, select [Platforms](../.github/workflows/platforms.yml) in GitHub Actions
+and choose **Run workflow**. It checks Linux, macOS and Windows and compares deterministic outputs byte for byte.
 
 To try any method from a shell, `specimens0` calls it and prints the reply:
 

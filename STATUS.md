@@ -177,7 +177,10 @@ ctest --test-dir "$BUILD_ROOT/genesis"
 
 CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `exoplanet_validation`, `exoplanet_validation_parity`, `exoplanet_biosphere`, `exoplanet_biosphere_parity`, `exoplanet_minds`, `exoplanet_minds_parity`, `surface`, `surface_parity`, `history`, `history_parity`, `atlas`, `atlas_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
-облаке сборка занимает около 5 минут на 4 ядрах. GitHub Actions (`.github/workflows/ci.yml`) запускает ту же сборку и CTest на каждый PR.
+облаке сборка занимает около 5 минут на 4 ядрах. После всех правок ветка вливается одним коммитом в `main`.
+GitHub Actions (`.github/workflows/ci.yml`) автоматически запускает одну сборку и один CTest
+в обоих числовых режимах на каждый push в `main`. Новый push отменяет незавершённый
+прогон. PR и синхронизация интеграционной ветки тесты не запускают.
 
 Статья A воспроизводится одной командой `tools/reproduce/reproduce.sh` (ROADMAP 2e,
 [docs/reproduce.md](docs/reproduce.md)): AIVERSE на пине, сборка, CTest в обоих режимах, данные
@@ -190,7 +193,7 @@ CTest по умолчанию: все тесты (вместе с `morph_parity`
 от границы оттаивания и удержания атмосферы. Цитирование — `CITATION.cff` (вместе с AIVERSE),
 метаданные Zenodo — `.zenodo.json` (DOI появится с первым релизом).
 
-CI (`.github/workflows/platforms.yml`) собирает и гоняет тот же CTest на Linux (GCC), macOS
+По ручному запуску `Platforms` (`.github/workflows/platforms.yml`) проверяет тот же набор на Linux (GCC), macOS
 (AppleClang, arm64) и Windows (MSVC), затем сверяет SHA-256 выходов мировых моделей всех трёх ОС
 (`tests/platform_checksums.py`): один сид должен давать один мир на любой платформе. FP-контракция
 выключена на всех компиляторах (Clang на arm64 иначе сливает `a*b+c` в FMA).
@@ -237,4 +240,4 @@ git bundle с историей (58 коммитов, `git filter-repo` от `b16
 ## Ветки
 
 Инвентаризация и решения по ~635 ссылкам — [docs/branch-inventory.md](docs/branch-inventory.md).
-Работа идёт в `codex/genesis-sdk-integration`, PR вливаются туда.
+PR вливаются в `main`. Ветка `codex/genesis-sdk-integration` повторяет его состояние.
