@@ -3,6 +3,7 @@
   "owner": "genesis",
   "type": "native-plugin",
   "status": "prototype",
+  "wildFooting": {"roadmap":"4, 7, 9","scope":"Terrain contact and stance slip in close-up quadrupeds","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","tests/wild_footing.py","tests/wild_track.py","docs/fauna/wild-footing.mp4","docs/living.md"]},
   "wildFauna": {"roadmap":"4, 7, 9","scope":"Opt-in world GLBs and single-animal camera in genesis_wild","status":"verified on Metal","evidence":["tests/Scene.cpp","tests/world_lod.py","tests/wild_track.py","tests/wild_retry.sh","docs/fauna/wild-tracking.mp4","tests/Ecology.cpp","docs/living.md"]},
   "december16": [
     {"roadmap":"2e","scope":"Paper B catalogue replay and sensitivity","status":"verified","evidence":["paper/B/data/provenance.txt","paper/B/data/sensitivity.csv","paper/B/figures.md"]},

@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `genesis_wild` plants the feet of close-up grazing and hunting quadrupeds
+  on the terrain during Walk and Idle. Includes a [recorded comparison](docs/fauna/wild-footing.mp4)
+  and [stance measurements](docs/living.md#опора-лап-на-рельеф). The simulation and baked crowd poses are unchanged.
+
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
 ### Animated world exports in genesis_wild (ROADMAP 4, 7, 9)

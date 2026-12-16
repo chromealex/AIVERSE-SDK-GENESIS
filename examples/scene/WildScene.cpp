@@ -223,6 +223,7 @@ struct App {
         land.grassPermille=look.grassPermille;
         land.treeM=prof.look.treeM;   // the forest's ranges are the profile's (TerraWeave sets them once)
         painter.maxSkinned=look.maxSkinned;
+        painter.footLodPx=look.lodPx[0];
         residency::Config rc;
         rc.budgetBytes=std::int64_t(prof.look.bodyBudgetMb)<<20;   // memory is the profile's, not the governor's
         rc.minPx=look.lodPx[2];                                    // real bodies are drawn up to LOD 2
@@ -316,6 +317,11 @@ struct App {
         if (crowdCompute.gpuAvailable() && !net.on())
             wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
         painter.build(*dev,spec,species,lines);
+        painter.logFeet=envInt("GENESIS_WILD_FOOT_LOG",0)!=0;
+        painter.footGround=[this](float x,float z) {
+            return footing::surface([this](float u,float v) { return wild->height(u,v); },x,z);
+        };
+        if (!envInt("GENESIS_WILD_FOOTING",1)) painter.footGround={};
         painter.setBreeds(all);   // after build: build releases the previous world's bodies
         land.release(*dev);
         land.setup(spec,ground);
@@ -586,7 +592,7 @@ struct App {
         const float distantPx=std::max(1.f,.7f*look.lodPx[1]);
         const float farM=std::clamp(h*focal/distantPx,nearM,600.f);
         const float t=std::clamp((float(std::fmod(scriptT,6.0))-1.f)/4.f,0.f,1.f);
-        const float w=.5f-.5f*std::cos(t*6.2831853f);
+        const float w=envInt("GENESIS_WILD_CLOSE",0) ? 0.f : .5f-.5f*std::cos(t*6.2831853f);
         cam.target={a.x,a.y+h*.56f,a.z};
         cam.distance=nearM*std::pow(farM/nearM,w);
         cam.pitch=.15f+.32f*w;
