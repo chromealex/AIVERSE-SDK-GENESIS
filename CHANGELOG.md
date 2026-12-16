@@ -6,6 +6,12 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A [live Studio MCP check](docs/studio.md#три-вида-в-открытом-проекте-studio)
+  locks three role recipes and verifies their saved contents. The
+  [Unreal procedure](docs/export.md#проверка-трёх-ролей) adds an offline
+  GLB preflight and scripts for import and inspection in a test project.
+  Manual Studio interaction and in-editor Unreal import remain open.
+
 - A [six-planet film and replay](docs/evolution.md#один-предок-шесть-миров)
   compare grazer lineages with the same founder across six environments.
   A focused test checks the recorded ancestry and body plans in both numeric modes.
