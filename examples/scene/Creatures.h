@@ -11,7 +11,8 @@
 // includes the bake version, seed, gravity and the full vector: a changed plan bakes anew.
 //
 // GLB frame: Morphospace, +Z forward, +Y up, +X left, metres at the plan's real size. Scene body
-// frame: +X forward. rotateY(+90 degrees) maps one onto the other.
+// frame: +X forward. rotateY(+90 degrees) maps one onto the other. The world.py
+// sidecar declares +X, so those bodies already face the correct direction.
 #pragma once
 #include "Lineage.h"
 #include "Animate.h"
@@ -53,7 +54,8 @@ struct BakedBody {
     float ground=0, hip=0;          // Morphospace y of the lowest vertex and of the hips
     float stride=0, speed=0, cycle=0;
     float centreX=0, centreY=0, centreZ=0;   // bind-pose bounds centre
-    float length=1;                  // extent along +Z
+    float length=1;                  // extent along the model's forward axis
+    float heading=1.5707963f;         // rotate Morphospace +Z or world.py +X into scene +X
     std::string pattern;
     int faces=0;
     animate::Library anim;           // clips by role for the behaviour-driven choice (src/Animate.h)
@@ -112,6 +114,7 @@ public:
     }
 
 private:
+    static constexpr int kCancelled=-2;   // shutdown must not poison the on-disk cache
     // Run the baker with a wall-clock limit. Returns the exit status (-1: timeout or no process).
     int run(const std::vector<std::string>& args,const std::filesystem::path& log) {
 #if defined(__ANDROID__)
@@ -138,7 +141,7 @@ private:
             if (quit || std::chrono::steady_clock::now()-start>std::chrono::seconds(timeout_)) {
                 kill(pid,SIGKILL);
                 waitpid(pid,&status,0);
-                return -1;
+                return quit ? kCancelled : -1;
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
@@ -169,6 +172,7 @@ private:
                 args.push_back(coat.string());
             }
             const int rc=run(args,log);
+            if (rc==kCancelled) return;
             if (rc==0 && std::filesystem::exists(out)) {
                 std::lock_guard<std::mutex> l(m_);
                 state_[b.key]=State::ready;
@@ -198,7 +202,9 @@ private:
             std::printf("bake start %s line %d key %s\n",bodyplan::name(b.niche),b.line,b.key.c_str());
             std::fflush(stdout);
             bake(b);
-            std::printf("bake %s %s line %d in %.1f s\n",state(b.key)==State::ready ? "done" : "FAILED",bodyplan::name(b.niche),b.line,
+            const auto outcome=state(b.key);
+            const auto* label=outcome==State::ready ? "done" : outcome==State::failed ? "FAILED" : "cancelled";
+            std::printf("bake %s %s line %d in %.1f s\n",label,bodyplan::name(b.niche),b.line,
                 std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count());
             std::fflush(stdout);
         }
@@ -231,7 +237,7 @@ inline std::unique_ptr<BakedBody> readBody(const std::filesystem::path& glb,
     try {
         out->model=render::loadModel(glb.filename().string(),reader);
     } catch (const std::exception& e) {
-        std::fprintf(stderr,"creature %s: %s\n",glb.string().c_str(),e.what());
+        std::fprintf(stderr,"creature %s: %s\n",glb.filename().string().c_str(),e.what());
         return nullptr;
     }
     plugins::json::Value meta;
@@ -258,7 +264,12 @@ inline std::unique_ptr<BakedBody> readBody(const std::filesystem::path& glb,
     }
     const auto& lo=out->model->boundsMin; const auto& hi=out->model->boundsMax;
     out->centreX=(lo.x+hi.x)*.5f; out->centreY=(lo.y+hi.y)*.5f; out->centreZ=(lo.z+hi.z)*.5f;
-    out->length=std::max(hi.z-lo.z,1e-3f);
+    const bool forwardX=meta["forward"].str()=="+X";
+    if (forwardX) {
+        if (out->walk<0 || out->idle<0 || !(out->speed>0 && out->cycle>0)) return nullptr;
+        out->heading=0;
+    }
+    out->length=std::max(forwardX ? hi.x-lo.x : hi.z-lo.z,1e-3f);
     if (prepare) prepare(*out->model);
     render::prepareModelUpload(*out->model);
     return out;
@@ -390,7 +401,7 @@ inline void drawPosed(render::Renderer3D& r,const BakedBody& b,const render::mat
     d.model=&m;
     d.nodeWorld=&scratch;
     d.pose=&pose;   // blendshape weights of the face clips
-    d.world=root*mat4::scale({look.scale,look.scale,look.scale})*mat4::rotateY(1.5707963f)*
+    d.world=root*mat4::scale({look.scale,look.scale,look.scale})*mat4::rotateY(b.heading)*
             mat4::translate({-b.centreX,y,-b.centreZ});
     d.tint={look.tint[0]*extraTint.x,look.tint[1]*extraTint.y,look.tint[2]*extraTint.z,extraTint.w};
     r.drawModel(d);

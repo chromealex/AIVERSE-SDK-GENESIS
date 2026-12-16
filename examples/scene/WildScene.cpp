@@ -24,6 +24,9 @@
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_POST=0/1 post-processing (PRISMA) off/on whatever the quality profile says,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
+//      GENESIS_WILD_SCRIPT=grazer|predator follows one individual through a six-second LOD sweep,
+//      GENESIS_WILD_ANGLE=<degrees> offsets the tracking camera from the initial heading (-70),
+//      GENESIS_WILD_FAUNA=<world.py --wild directory> substitutes grazer-0 and predator-0 visuals,
 //      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
 //      GENESIS_WILD_INSTANCING=0 turns the engine's model instancing off (A/B measurement),
 //      GENESIS_QUALITY=mobile|low|medium|high|ultra overrides the profile picked for this device (src/Quality.h),
@@ -265,10 +268,29 @@ struct App {
         catch (const std::exception& e) { std::fprintf(stderr,"%s\n",e.what()); return; }
         // Gene lines: one per grazer founder line of the ecosystem's opening, the same lines (and the
         // same herd seed) genesis_scene bakes, so both apps share the creature cache.
+        painter.watch.reset();
+        if (followAnimal()) scriptT=0;
         auto all=breeds(spec,"genesis-scene-0");
         std::vector<eco::Genome> lines;
         for (const auto& b:all) if (b.niche==bodyplan::Niche::grazer) lines.push_back(b.genes);
-        if (bakery) { bakery->clear(); for (const auto& b:all) bakery->want(b); }
+        // Founder genomes belong to the simulation. Only the renderer shares a role's
+        // first exported body across lines, and never writes to the export directory.
+        if (bakery) {
+            bakery->clear();
+            if (const char* path=std::getenv("GENESIS_WILD_FAUNA"); path && *path) {
+                for (auto role:{bodyplan::Niche::grazer,bodyplan::Niche::predator}) {
+                    const auto file=std::filesystem::path(path)/(std::string(bodyplan::name(role))+"-0.glb");
+                    std::error_code ec;
+                    if (!std::filesystem::is_regular_file(file,ec) ||
+                        !std::filesystem::is_regular_file(file.string()+".json",ec)) {
+                        std::printf("wild fauna: no %s pair, keeping native breeds\n",bodyplan::name(role));
+                        continue;
+                    }
+                    useWorldBody(all,role,file.string());
+                }
+            }
+            for (const auto& b:all) if (b.worldGlb.empty()) bakery->want(b);
+        }
         auto species=wildSpecies(spec,lines,densityPermille);
         // The planet as one stands on it (src/Surface.h).
         std::printf("planet %s: ground %s, sea %s, life %s, %s%s\n",spec.name.empty() ? spec.preset.c_str() : spec.name.c_str(),
@@ -314,6 +336,7 @@ struct App {
             if (wild->height(x,z)>wild->sea()+1.5f) { player.x=x; player.z=z; break; }
         }
         player.y=wild->height(player.x,player.z);
+        if (followAnimal()) player.active=false;
         wild->setPlayer(player);
         makeRealm();
         // Stream the first rings and the first tiles before the first frame. A session client then
@@ -534,11 +557,54 @@ struct App {
         return std::nullopt;
     }
 
+    bool followAnimal() const { return script=="grazer" || script=="predator"; }
+
+    // Frame the same hot agent after the simulation has stepped. The camera moves,
+    // the animal keeps its own trajectory and the profile still chooses the LOD.
+    void animalCamera(int heightPx) {
+        const auto role=script=="predator" ? bodyplan::Niche::predator : bodyplan::Niche::grazer;
+        std::optional<living::Instance> best;
+        float score=1e9f;
+        for (const auto& a:wild->agents()) {
+            if (wild->species()[a.species].niche!=role) continue;
+            if (painter.watch==a.id) { best=a; break; }
+            const float distance=std::hypot(a.x-player.x,a.z-player.z);
+            const float cost=distance+(a.speed<.1f ? 60.f : 0.f);
+            if (cost<score) { score=cost; best=a; }
+        }
+        if (!best) { painter.watch.reset(); return; }
+        const auto& a=*best;
+        if (painter.watch!=a.id) {
+            painter.watch=a.id;
+            cam.yaw=a.yaw+float(envInt("GENESIS_WILD_ANGLE",-70)%360)*.017453293f;
+            scriptT=0;
+            std::printf("following %s %llu\n",bodyplan::name(role),(unsigned long long)a.id);
+        }
+        const float h=std::max(.1f,float(wild->species()[a.species].heightMm)*.001f*a.scale);
+        const float focal=float(heightPx)*.5f/std::tan(cam.fovY*.5f);
+        const float nearM=std::clamp(h*2.7f,2.f,600.f);
+        const float distantPx=std::max(1.f,.7f*look.lodPx[1]);
+        const float farM=std::clamp(h*focal/distantPx,nearM,600.f);
+        const float t=std::clamp((float(std::fmod(scriptT,6.0))-1.f)/4.f,0.f,1.f);
+        const float w=.5f-.5f*std::cos(t*6.2831853f);
+        cam.target={a.x,a.y+h*.56f,a.z};
+        cam.distance=nearM*std::pow(farM/nearM,w);
+        cam.pitch=.15f+.32f*w;
+        for (int i=0;i<12;++i) {
+            const float3 eye=cam.eye();
+            if (eye.y>=wild->height(eye.x,eye.z)+.4f) break;
+            cam.pitch+=.07f;
+        }
+    }
+
     // Capture scripts: overview (high orbit over a walking player), walk (behind the player through
     // the herds), approach (walk at the nearest herd until it flees).
     void scripted(float dt,float& vx,float& vz,float& speed) {
         scriptT+=dt;
-        if (script=="overview") {
+        if (followAnimal()) {
+            spectator=true;
+            vx=vz=speed=0;
+        } else if (script=="overview") {
             vx=1; vz=.3f; speed=2.5f;
             cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",110)); cam.pitch=.45f; cam.yaw+=.05f*dt;
         } else if (script=="walk") {
@@ -721,8 +787,13 @@ struct App {
             if (e.kind==K::tamed || e.kind==K::killed || e.kind==K::bitten || e.kind==K::preyed || e.kind==K::charged || e.kind==K::defended)
                 std::printf("event %s %s at %.0f,%.0f\n",living::name(e.kind),bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
         }
-        land.update(d,player.x,player.z);
         const int W=d.framebufferWidth(), H=d.framebufferHeight();
+        if (followAnimal()) animalCamera(H);
+        // Keep the visual streaming rings under the subject, without moving the
+        // player's simulation interest or changing the population ledger.
+        const float focusX=painter.watch ? cam.target.x : player.x;
+        const float focusZ=painter.watch ? cam.target.z : player.z;
+        land.update(d,focusX,focusZ);
         if (realm) {
             realmView.light(renderer.lighting,baseLight,realm->now(),realmView.flash(wild->time()));
             land.frost(realm->now().frostPermille,realm->now().frostCarbonDioxide);
@@ -744,7 +815,7 @@ struct App {
         wild->collect(v,visible);
         if (bakery) painter.adopt(d,*bakery);
         const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
-        const I trees=land.draw(renderer,player.x,player.z,look.treeM,eye,vp.m);
+        const I trees=land.draw(renderer,focusX,focusZ,look.treeM,eye,vp.m);
         RealmView::Stats rs;
         if (realm) rs=realmView.draw(renderer,*realm,eye,wild->time(),&figure,float(dt));
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
@@ -987,7 +1058,7 @@ struct App {
             if (const char* sc=std::getenv("GENESIS_WILD_SCRIPT")) frameReport.set("script",sc);
         }
         if (const char* s=std::getenv("GENESIS_WILD_SCRIPT")) script=s;
-        spectator=envInt("GENESIS_WILD_SPECTATOR",0)!=0;
+        spectator=followAnimal() || envInt("GENESIS_WILD_SPECTATOR",0)!=0;
         if (const char* dir=std::getenv("GENESIS_SCENE_RECORD"); dir && *dir) {
             recordDir=dir;
             std::filesystem::create_directories(recordDir);

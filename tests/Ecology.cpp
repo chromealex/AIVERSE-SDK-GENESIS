@@ -155,7 +155,36 @@ std::string migrations(const Spec& s) {
         lo=std::min<I>(lo,food); hi=std::max<I>(hi,food);
     }
     CHECK(hi>lo);
-    return "forage east="+std::to_string(east)+" west="+std::to_string(west)+" depleted="+std::to_string(left)+" peak="+std::to_string(hi)+"\n";
+    // Keep Earth species and terrain intact, compress only the year and use the
+    // warm tier. Forage is constant within one biome at any given season. A
+    // higher intake at the same phase proves a move across a map boundary.
+    auto field=wildConfig(s);
+    field.hotM=0;
+    field.loadM=450;
+    field.loadPerTick=512;
+    field.yearS=10;
+    World earth(field,wildSpecies(s,{}),ground,7);
+    auto observer=landing(earth);
+    observer.active=false;
+    earth.setPlayer(observer);
+    steps(earth,12);
+    auto homes=earth.homes(0);
+    int crossings=0;
+    for (int tick=0;tick<300;++tick) {
+        earth.step();
+        auto next=earth.homes(0);
+        CHECK(next.size()==homes.size());
+        const I phase=I(earth.yearPhase()*1000);
+        for (std::size_t i=0;i<std::min(next.size(),homes.size());++i) if (homes[i]!=next[i]) {
+            const auto oldFood=ground.forage(homes[i][0],homes[i][1],phase);
+            const auto newFood=ground.forage(next[i][0],next[i][1],phase);
+            if (newFood>oldFood) ++crossings;
+        }
+        homes=std::move(next);
+    }
+    std::printf("Earth biome crossings to better forage %d\n",crossings);
+    CHECK(crossings>0);
+    return "forage east="+std::to_string(east)+" west="+std::to_string(west)+" depleted="+std::to_string(left)+" peak="+std::to_string(hi)+" crossings="+std::to_string(crossings)+"\n";
 }
 
 void balance(const Spec& s) {

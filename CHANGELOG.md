@@ -8,6 +8,12 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+### Animated world exports in genesis_wild (ROADMAP 4, 7, 9)
+
+- Export a gait sidecar with `examples/world.py --wild`. Set `GENESIS_WILD_FAUNA` to the output directory to load the first grazer or predator visual on the existing population.
+- Closing a scene during baking leaves the unfinished breed available to retry on the next launch.
+- Follow one animal through a six-second camera sweep. The grass streams around the subject, and the draw log records the selected mesh and clip time.
+
 ### Forage, animal exports and paper B (ROADMAP 2c, 2e, 3, 4, 6, 9)
 
 - Wild herds can move toward seasonal food on the biome map and leave depleted vegetation.

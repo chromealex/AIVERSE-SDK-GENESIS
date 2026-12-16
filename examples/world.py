@@ -76,6 +76,13 @@ def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=Non
     return world,baked,skipped
 
 
+def wild_metadata(recipe):
+    """Sidecar for the scene loader. Geometry is already in metres, facing +X."""
+    gait=recipe["gait"]
+    return dict(forward="+X",ground=0,pattern=gait["pattern"],speed=gait["speedUmPerSecond"]/1e6,
+                stride=gait["strideUm"]/1e6,cycle=gait["cycleUs"]/1e6)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("bridge",type=Path,help="Native specimens0 or specimens1 harness")
@@ -90,7 +97,10 @@ def main():
                         help="Also bake a grazer that died out before the requested generation")
     parser.add_argument("--lod",type=int,choices=(0,1,2),default=0,
                         help="Animal mesh resolution: 0 full, 1 medium, 2 distant. Rig and gait are shared.")
+    parser.add_argument("--wild",action="store_true",
+                        help="Include native walk metadata for genesis_wild (animal GLBs only)")
     args=parser.parse_args()
+    require(not args.wild or args.gait=="native","--wild needs --gait native")
     require(not args.output.exists(),"Choose a new destination")
     world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait,args.lod)
     args.output.mkdir(parents=True)
@@ -99,6 +109,9 @@ def main():
         path=args.output/f'{creature["species"]}.glb'
         with path.open("xb") as stream:
             stream.write(blob)
+        if args.wild and creature["method"]=="fauna":
+            with path.with_suffix(".glb.json").open("x") as stream:
+                json.dump(wild_metadata(recipe),stream,indent=2)
         files.append(dict(species=creature["species"],name=creature["name"],role=creature["role"],file=path.name,
                           status=creature["status"],generation=creature["generation"],
                           bakeSeed=recipe["seed"],sizeMetres=size,

@@ -30,6 +30,8 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 Delivered scope (Dec 16, 2026)
 
+- 4, 7, 9. Play native-gait world exports in the wild scene and track the same animal through moving LOD changes.
+
 - 2e. Refresh paper B and test the sensitivity of its catalogue predictions to paper A's climate and retention uncertainties.
 - 2c, 9. Use the local food web and seasonal growth when herds move between depleted and productive ground.
 - 3, 4, 6. Distinguish the offline predator from the grazer by silhouette and walking speed and check the animated assets at three mesh resolutions.
