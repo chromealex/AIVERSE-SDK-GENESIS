@@ -30,7 +30,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 Integration results and follow-up (Dec 16, 2026)
 
-- [~] Stage 3, items 4 and 7. Diagnose and fix motion in the hot and 3 g chapters of the six-planet film. Check visible gait, body deformation and travel across all six original plans.
+- [x] Stage 3, items 4 and 7. Restore the [stride of wide-legged grazers](docs/gait.md#speed-from-gravity-and-size) in the hot and 3 g chapters. Check each leg, body travel and playback cadence across the six original plans.
 
 - [~] 3, 4. [Both quadrupeds pass the original Q1 geometry checks](docs/morph-runtime.md#bounded-joint-and-crease-correction-macos-arm64-16-dec-2026). Resolve remaining animal seams and triangle budgets.
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
