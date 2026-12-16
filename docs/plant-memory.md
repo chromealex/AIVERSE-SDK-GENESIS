@@ -60,7 +60,14 @@ queries at the exact threshold and one representable step above it.
 It also checks repeated, reversed and degenerate faces and their
 attribution. It passed with incremental refinement and with
 `MORPH_DC_REBUILD=1`. Rebuilding the game cactus exported the same
-GLB with peak RSS falling from 213.3 to 102.1 MiB.
+GLB with peak RSS falling from 213.3 to 102.1 MiB. On the game shrub
+with full rebuilds, all 16 rounds and GLB bytes matched. RSS fell from
+1105.5 to 822.3 MiB and elapsed time rose from 90.08 to 114.70 s.
+
+A separate supervised bake shrub reached 28,361,169 nodes and 8,990,674
+contour triangles before the safety stop at 160.7 s. The last RSS sample
+was 3762.5 MiB. This is a partial measurement. The process did not finish
+topology checks and produced no GLB.
 
 The diagnostic `MORPH_SPANS=1` stops after choosing the swept sections.
 In the bake profile, the full clearance logs matched for grass (36

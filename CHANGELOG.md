@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Smooth excessive angles on labelled animal meshes when a bounded
+  correction succeeds. Both quadruped references pass the original Q1
+  geometry checks. Other animals still have open seam or budget issues.
+
 - Lower [peak memory for native plant contours](docs/plant-memory.md)
   with bounded corner sampling, separate topology passes and faster
   clearance checks. Existing profiles and validation limits are unchanged.

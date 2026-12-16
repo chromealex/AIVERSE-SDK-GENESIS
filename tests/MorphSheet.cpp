@@ -133,7 +133,42 @@ static void clearanceBounds(const Plan& plan) {
     }
 }
 
+// Two triangles sharing a hinge. Keep winding and ownership even if
+// the fold is too severe for a bounded positional correction.
+static void crease(double degrees, bool fixable, bool joined = false) {
+    double angle = degrees*PI/180;
+    PartMesh s;
+    s.positions = {{0,0,0}, {1,0,0}, {.5,1,0}, {.5,-std::cos(angle),std::sin(angle)}};
+    s.faces = {{0,1,2}, {1,0,3}};
+    s.faceParts = {0,1};
+    Mesh before{s.positions, s.faces, {}};
+    auto scratch = before.positions;
+    Plan plan;
+    if (joined) {
+        // This hinge represents one edge of a continuous join. Scaling the
+        // ring alone removes a 30.5 degree crease before iterative projection.
+        plan.parts.push_back(part("p", -1, {{.5,0,0}, {.5,0,.4}}, {{1,1}, {1,1}}));
+        plan.parts.push_back(part("c", 0, {{.5,0,.4}, {.5,0,.8}}, {{.5,.5}, {.5,.5}}));
+        s.joins.push_back({1, 0, {0, 1}});
+    }
+    detail::smoothCreases(plan, s, scratch, detail::faceNeighbours(before));
+    check(s.faces == before.faces && s.faceParts == std::vector<int>{0,1}, "unchanged hinge connectivity");
+    if (fixable) {
+        check(dihedral(before).above30 == 1, "hinge test begins above the limit");
+        check(dihedral({s.positions, s.faces, {}}).above30 == 0, "smooth hinge geometry");
+        if (joined)
+            check(s.positions[2] == before.positions[2] && s.positions[3] == before.positions[3],
+                  "only the join edge moved");
+    } else {
+        check(s.positions == before.positions, "preserve a smooth or uncorrectable hinge");
+    }
+}
+
 int main(int argc, char** argv) {
+    crease(46, true);
+    crease(165, false);
+    crease(30.5, true, true);
+    crease(20, false, true);
     topologyDiagnostics();
     {
         // Round body along +z with a flat 6:1 fin leaving sideways.
