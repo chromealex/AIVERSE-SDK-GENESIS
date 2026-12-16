@@ -6,6 +6,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Add [coupled histories](docs/coupled-history.md) with early solar and
+  M-star radiation, atmospheric limits on escape, resonant orbital exchange,
+  thermal cores and convecting ice. [All scenarios](docs/coupled-history/README.md)
+  retain the mismatches with present-day observations.
+
 - Add [six Solar System histories](docs/system-history.md) as a separate
   research tool. The [data and tables](docs/system-history/README.md)
   include the original runs, follow-up sensitivities and disagreements
