@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Kerr orbits, clocks, tides and microwave background heating | `tools/reproduce/kerr/report.py` | [Methods](kerr.md), [results and comparisons](kerr/README.md) |
 | Early stars, atmospheric transport, resonant orbits and thermal interiors | `tools/reproduce/coupled/report.py` | [Methods](coupled-history.md), [data and comparisons](coupled-history/README.md) |
 | Solar System histories, water inventories, ice and heat budgets | `tools/reproduce/history/report.py` | [Methods](system-history.md), [data and comparisons](system-history/README.md) |
 | Paper A (exoplanet climate and life model): manuscript, figures, data provenance | `paper/A` | [paper/A/README.md](../paper/A/README.md) |
