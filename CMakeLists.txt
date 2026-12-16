@@ -56,6 +56,8 @@ target_compile_options(genesis_bake PRIVATE ${genesis_no_contract})
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
+add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+         "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
          "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.

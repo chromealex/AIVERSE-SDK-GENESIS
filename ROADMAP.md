@@ -34,7 +34,7 @@ Next integration (Dec 16, 2026)
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
 - [x] 2c, 7, 9. [Render distinct body models](docs/living.md#местные-формы-животных) for the same animal niche across biomes.
 - [~] Stage 2. Check interactive Studio and Unreal imports where installed and record outstanding steps.
-- [~] Stage 3. Show one lineage on six planets with reproducible inputs and captures.
+- [x] Stage 3. [One lineage on six planets](docs/evolution.md#один-предок-шесть-миров) with recorded inputs, a 63-second film and a parity check.
 
 Current checks (Dec 16, 2026)
 

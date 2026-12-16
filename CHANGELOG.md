@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A [six-planet film and replay](docs/evolution.md#один-предок-шесть-миров)
+  compare grazer lineages with the same founder across six environments.
+  A focused test checks the recorded ancestry and body plans in both numeric modes.
+
 - Herds in `genesis_wild` can use [different body models by biome](docs/living.md#местные-формы-животных).
   The visual choice follows the herd through migration and snapshot
   restore. Explicit assets take priority. The snapshot format is unchanged.

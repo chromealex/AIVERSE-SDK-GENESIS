@@ -31,7 +31,11 @@ SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого
 биом при миграции и восстановлении снимка. В мире до трёх новых моделей на нишу,
 до 15 на мир. Явно загруженные модели имеют приоритет.
 
-В работе — проверка Studio и Unreal и демонстрация одной линии на шести планетах.
+[Один предок, шесть миров](docs/evolution.md#один-предок-шесть-миров) — 63 секунды на Metal.
+Запросы и планы из ролика сверяются в обоих числовых режимах. У всех шести
+историй одна начальная ветвь. После 1024 эпох образуются разные линии травоядных.
+
+В работе — проверка Studio и Unreal.
 
 ## Что работает
 
@@ -192,7 +196,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `exoplanet_validation`, `exoplanet_validation_parity`, `exoplanet_biosphere`, `exoplanet_biosphere_parity`, `exoplanet_minds`, `exoplanet_minds_parity`, `surface`, `surface_parity`, `history`, `history_parity`, `atlas`, `atlas_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `six_planets`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `exoplanet_validation`, `exoplanet_validation_parity`, `exoplanet_biosphere`, `exoplanet_biosphere_parity`, `exoplanet_minds`, `exoplanet_minds_parity`, `surface`, `surface_parity`, `history`, `history_parity`, `atlas`, `atlas_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. После всех правок ветка вливается одним коммитом в `main`.
 GitHub Actions (`.github/workflows/ci.yml`) автоматически запускает одну сборку и один CTest
