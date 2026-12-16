@@ -1,0 +1,76 @@
+body,scenario,series,age_myr,field,unit,value,min,max,above,reference,result,meaning,source
+earth,slow,original,4570.0,water_kg,kg,0,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,median,original,4570.0,water_kg,kg,0,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,fast,original,4570.0,water_kg,kg,0,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,sealed,original,4570.0,water_kg,kg,5.972e+21,1.332e+21,,,,at least,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,steam,original,4570.0,water_kg,kg,0,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,poor,original,4570.0,water_kg,kg,0,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,rich,original,4570.0,water_kg,kg,5.29376708583e+22,1.332e+21,,,,at least,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,trace,follow-up,4570.0,water_kg,kg,5.95123238351e+21,1.332e+21,,,,at least,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,slow_norm,follow-up,4570.0,water_kg,kg,7.90499691532e+20,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,median_norm,follow-up,4570.0,water_kg,kg,0,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+earth,fast_norm,follow-up,4570.0,water_kg,kg,0,1.332e+21,,,,below,"Ocean volume converted at 1000 kg/m3, approximate floor for total water",https://tos.org/oceanography/assets/docs/23-2_charette.pdf
+mars,slow,original,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,median,original,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,fast,original,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,sealed,original,4570.0,water_gel_m,m,4442.99415231,11,,,,at least,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,steam,original,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,poor,original,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,rich,original,4570.0,water_gel_m,m,31499.1301709,11,,,,at least,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,trace,follow-up,4570.0,water_gel_m,m,4427.54365019,11,,,,at least,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,slow_norm,follow-up,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,median_norm,follow-up,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+mars,fast_norm,follow-up,4570.0,water_gel_m,m,0,11,,,,below,"South polar radar inventory only, approximate floor",https://pubmed.ncbi.nlm.nih.gov/17363628/
+venus,slow,original,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,median,original,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,fast,original,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,sealed,original,4570.0,water_kg,kg,4.86718e+21,,,0,,positive,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,steam,original,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,poor,original,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,rich,original,4570.0,water_kg,kg,3.91129408412e+22,,,0,,positive,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,trace,follow-up,4570.0,water_kg,kg,4.85025439256e+21,,,0,,positive,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,slow_norm,follow-up,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,median_norm,follow-up,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+venus,fast_norm,follow-up,4570.0,water_kg,kg,0,,,0,,depleted,VIRTIS detects vapour at 30–40 km. Only complete depletion is tested,https://doi.org/10.1029/2009GL041770
+europa,maintained,original,4500.0,ice_km,km,3.93049093019,19,39,,,below,"Juno flyby footprint, pure conductive ice with no convection. Regional comparison only",https://www.nature.com/articles/s41550-025-02718-0
+europa,damped,original,4500.0,ice_km,km,67.8546126939,19,39,,,above,"Juno flyby footprint, pure conductive ice with no convection. Regional comparison only",https://www.nature.com/articles/s41550-025-02718-0
+europa,no_tides,original,4500.0,ice_km,km,67.8546126939,19,39,,,above,"Juno flyby footprint, pure conductive ice with no convection. Regional comparison only",https://www.nature.com/articles/s41550-025-02718-0
+enceladus,maintained,original,4500.0,ice_km,km,30.5197373433,18,22,,,above,"Cassini gravity, shape and libration inversion, mean shell",https://doi.org/10.1002/2016GL068634
+enceladus,damped,original,4500.0,ice_km,km,90.1545562224,18,22,,,above,"Cassini gravity, shape and libration inversion, mean shell",https://doi.org/10.1002/2016GL068634
+enceladus,no_tides,original,4500.0,ice_km,km,90.1545562224,18,22,,,above,"Cassini gravity, shape and libration inversion, mean shell",https://doi.org/10.1002/2016GL068634
+titan,maintained,original,4500.0,tidal_gw,GW,295.294872364,3000,4000,,,below,Cassini dissipation inversion. Melt equivalent does not determine ocean connectivity,https://www.nature.com/articles/s41586-025-09818-x
+titan,damped,original,4500.0,tidal_gw,GW,2.41964991195e-37,3000,4000,,,below,Cassini dissipation inversion. Melt equivalent does not determine ocean connectivity,https://www.nature.com/articles/s41586-025-09818-x
+titan,no_tides,original,4500.0,tidal_gw,GW,0,3000,4000,,,below,Cassini dissipation inversion. Melt equivalent does not determine ocean connectivity,https://www.nature.com/articles/s41586-025-09818-x
+mars,slow,original,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,median,original,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,fast,original,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,sealed,original,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,steam,original,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,poor,original,100.0,initial_water_gel_m,m,444.299415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,rich,original,100.0,initial_water_gel_m,m,44429.9415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,trace,follow-up,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,slow_norm,follow-up,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,median_norm,follow-up,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,fast_norm,follow-up,100.0,initial_water_gel_m,m,4442.99415231,,,,137,context,"D/H lower bound on early reservoir, different start epoch",https://pubmed.ncbi.nlm.nih.gov/25745065/
+mars,slow,original,4570.0,lost_water_gel_m,m,4442.99415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,median,original,4570.0,lost_water_gel_m,m,4442.99415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,fast,original,4570.0,lost_water_gel_m,m,4442.99415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,sealed,original,4570.0,lost_water_gel_m,m,0,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,steam,original,4570.0,lost_water_gel_m,m,4442.99415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,poor,original,4570.0,lost_water_gel_m,m,444.299415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,rich,original,4570.0,lost_water_gel_m,m,12930.8113522,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,trace,follow-up,4570.0,lost_water_gel_m,m,15.4505021195,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,slow_norm,follow-up,4570.0,lost_water_gel_m,m,4442.99415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,median_norm,follow-up,4570.0,lost_water_gel_m,m,4442.99415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+mars,fast_norm,follow-up,4570.0,lost_water_gel_m,m,4442.99415231,,,,23,context,"MAVEN extrapolation, different escape channels and time span",https://doi.org/10.1016/j.icarus.2018.05.030
+venus,slow,original,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,median,original,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,fast,original,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,sealed,original,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,steam,original,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,poor,original,100.0,initial_water_kg,kg,4.86718e+20,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,rich,original,100.0,initial_water_kg,kg,4.86718e+22,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,trace,follow-up,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,slow_norm,follow-up,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,median_norm,follow-up,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630
+venus,fast_norm,follow-up,100.0,initial_water_kg,kg,4.86718e+21,,,,3.996e+18,context,"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape",https://doi.org/10.1126/science.216.4546.630

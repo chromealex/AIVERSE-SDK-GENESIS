@@ -170,6 +170,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
   target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_minds_${mode} COMMAND exoplanet_minds${mode} "${CMAKE_BINARY_DIR}/exoplanet-minds-${mode}.txt")
+  # Optional Solar System experiment, independent of the two paper exports.
+  add_executable(genesis_system_history${mode} tools/reproduce/history/History.cpp)
+  target_link_libraries(genesis_system_history${mode} PRIVATE genesis_package${mode})
+  add_test(NAME system_history_${mode} COMMAND genesis_system_history${mode} --verify)
   # The data behind the figures of paper A (tools/reproduce, docs/reproduce.md).
   add_executable(genesis_paper${mode} tools/reproduce/PaperData.cpp)
   find_package(Threads REQUIRED)
@@ -343,7 +347,10 @@ set_tests_properties(sync_parity PROPERTIES DEPENDS "sync_0;sync_1")
 add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
-# Biome atlases are integer models: replies match byte for byte across the modes.
+# Compare the six histories and all observational screens across the numeric modes.
+add_test(NAME system_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/system_history.py"
+    "$<TARGET_FILE:genesis_system_history0>" "$<TARGET_FILE:genesis_system_history1>")
 add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
 set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")
