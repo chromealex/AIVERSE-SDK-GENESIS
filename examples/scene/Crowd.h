@@ -458,6 +458,7 @@ public:
     footing::Height footGround;
     float footLodPx=0;
     bool logFeet=false, turnStride=true, outerStride=true, bankTurns=true;
+    bool walkRecovery=true;
     float gravityG=1;
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
@@ -715,7 +716,8 @@ private:
                         if (leg.hasSole) soleBefore[i]=footing::contactPoint(leg,model*scratch[leg.tip],footGround);
                     }
                 }
-                const footing::Motion motion{in.speed,dt,gravityG,outerStride,bankTurns};
+                const bool recover=walkRecovery && turnStride && a.clipA==b.walk && a.clipB<0;
+                const footing::Motion motion{in.speed,dt,gravityG,outerStride,bankTurns,recover};
                 const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch,
                                                    turnStride,motion);
                 drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});

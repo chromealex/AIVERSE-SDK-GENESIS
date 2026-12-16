@@ -62,7 +62,52 @@ def check_bank(log, baseline):
     print(f"peak bank {degrees(peak):.2f} degrees across {len(angles)} poses")
 
 
-def check(log, baseline=None, alarm=False, sole=False, turn_control=False, bank=False):
+def check_slalom(log, baseline):
+    """Measure actual contact even when a short recovery step changes its timing."""
+    active, control = (frames(p, "wild-sole ") for p in (log, baseline))
+    banks = frames(log, "wild-bank ")
+    assert banks == frames(baseline, "wild-bank "), "changed curvature, speed or roll"
+    assert len(active) == len(control) == len(banks)
+    pairs, slip = [0, 0], [0., 0.]
+    last = [{}, {}]
+    changed = 0
+    signs = []
+    for (track, feet), (old_track, old), (heading, ((angle, curvature, speed),)) in zip(active, control, banks):
+        assert track == old_track == heading and track[4] == "Walk"
+        assert isfinite(angle) and isfinite(curvature) and speed > 0
+        turning = abs(curvature) > .01
+        if turning:
+            signs.append(1 if curvature > 0 else -1)
+        assert len(feet) == len(old) == 4
+        for i, (new, before) in enumerate(zip(feet, old)):
+            assert new[0] == before[0] == i and new[2:6] == before[2:6]
+            changed += int(before[1] and not new[1] and new[-1] > .01)
+        for j, samples in enumerate((old, feet)):
+            contacts = {}
+            for foot, _, weight, *coords in samples:
+                assert weight == 1 and all(map(isfinite, coords))
+                x, z, gap = coords[3:]
+                assert gap > -.003
+                if gap <= .001:
+                    contacts[foot] = x, z
+                    if turning and foot in last[j]:
+                        px, pz = last[j][foot]
+                        pairs[j] += 1
+                        slip[j] += 1000*hypot(x-px, z-pz)
+            assert len(contacts) >= 2
+            last[j] = contacts
+    assert [s for s, _ in groupby(signs)] == [1, -1, 1]
+    assert changed and pairs[1] >= .6*pairs[0] > 0
+    before, after = (s/n for s, n in zip(slip, pairs))
+    print(f"Slalom {len(active)} poses, {pairs[0]} -> {pairs[1]} stance pairs, "
+          f"slip {before:.3f} -> {after:.3f} mm/frame")
+    assert after < .1*before and after < .5
+
+
+def check(log, baseline=None, alarm=False, sole=False, turn_control=False, bank=False, slalom=False):
+    if slalom:
+        assert baseline and not (alarm or sole or turn_control or bank), 'use --slalom with a control capture'
+        return check_slalom(log, baseline)
     if bank:
         assert baseline and alarm and turn_control, 'use --bank with --alarm --turn-control'
         check_bank(log, baseline)
@@ -116,6 +161,7 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("log")
     parser.add_argument("baseline", nargs="?")
+    parser.add_argument("--slalom", action="store_true", help="compare two mirrored walking turns with recovery enabled and disabled")
     parser.add_argument("--alarm", action="store_true", help="check the grazer escape and sole probes")
     parser.add_argument("--turn-control", action="store_true", help="compare two planted runs, adaptive first")
     parser.add_argument("--bank", action="store_true", help="compare against a run with banking disabled")
