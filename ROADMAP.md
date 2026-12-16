@@ -121,6 +121,10 @@ Delivered scope (Dec 16, 2026)
 - [x] S4e. Add pre-main-sequence forcing and an illustrative planet around a young M dwarf.
   [S4 scenario tables and observational comparisons](docs/coupled-history.md) retain the original S1–S3 data.
 
+## Science S5 · Kerr orbits and CMB heating
+
+- [~] Reproduce the Bakala et al. (2020) and Miller controls on a fixed grid of masses, spins and radii. Separate stability, tides, clocks and spectral exposure. Publish both SDK modes, raw results and discrepancies without changing the engine or articles A/B.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
