@@ -6,6 +6,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Add [six Solar System histories](docs/system-history.md) as a separate
+  research tool. The [data and tables](docs/system-history/README.md)
+  include the original runs, follow-up sensitivities and disagreements
+  with observational constraints.
+
 - Restore visible strides for wide-legged grazers in the hot and 3 g
   chapters of the [six-planet film](docs/evolution.md#один-предок-шесть-миров).
   Native gait playback follows scaled ground speed. The new

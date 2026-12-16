@@ -108,6 +108,15 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Science · Solar System histories (optional research tools)
+
+- [x] S1. Reproduce [solar forcing, XUV dose and water loss](docs/stellar-history.md) on Earth, Mars and Venus.
+- [x] S2. Integrate [thermal budgets, ice and melt](docs/moon-history.md) on Europa, Enceladus and Titan.
+- [x] S3. Run [all scenarios](docs/system-history.md) in both builds. Separate conservation checks from
+  comparisons to withheld observations. Publish the entire spread and misses.
+- [ ] S4. Test alternate escape channels, interior heat transport and holdouts
+  against competing physical descriptions before extending beyond these six bodies.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to

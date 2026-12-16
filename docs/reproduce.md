@@ -1,5 +1,9 @@
 # Reproducing the papers
 
+For the optional [Solar System histories](system-history.md), run
+`tools/reproduce/history/report.py` separately. The paper commands below
+use their original data paths.
+
 GENESIS is an SDK of the AIVERSE engine, and its science is reproduced the same
 way it is used: by building the plugin against the engine. There is no separate
 build without AIVERSE. One script does everything, from an empty machine to the
