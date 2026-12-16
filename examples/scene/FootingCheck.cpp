@@ -46,8 +46,12 @@ bool run(const BakedBody& b,const Rig& rig,float grade,float crossSlope,float sc
             const auto final=placement(b,adjusted,scale).transformPoint(point(solved,l.tip));
             const float sole=(l.restY-b.ground)*scale;
             const bool contact=tip.y-l.restY<=.004f*l.height;
-            before[i].add(contact,raw,raw.y-surfaceY(raw.x,raw.z)-sole);
-            after[i].add(contact,final,final.y-surfaceY(final.x,final.z)-sole);
+            auto clearance=[&](const mat4& model,const Matrices& w,float3 p) {
+                if (!l.hasSole) return p.y-surfaceY(p.x,p.z)-sole;
+                return contactPoint(l,model*w[l.tip],surfaceY).y;
+            };
+            before[i].add(contact,raw,clearance(placement(b,root,scale),original,raw));
+            after[i].add(contact,final,clearance(placement(b,adjusted,scale),solved,final));
             if (!std::isfinite(length(final))) return false;
             if (tip.y-l.restY>.08f*l.height && final.y-surfaceY(final.x,final.z)-sole>.04f*l.height*scale) ++lifts;
             for (int n : {l.b,l.c}) {
@@ -102,6 +106,174 @@ bool boundaries(BakedBody& b,const Rig& rig) {
         if (!(length(once[i]-twice[i])<1.e-5f && length(moved[i]-clean[i])<1.e-5f)) return false;
     return true;
 }
+
+// Rebuild skinning from indexed LOD0 vertices, including mixed weights.
+// Track the same piece of sole across frames, not whichever vertex is lowest now.
+struct Sole {
+    struct Vertex {
+        render::float3 bind;
+        std::array<int,4> joint{};
+        std::array<float,4> weight{};
+    };
+    std::vector<Vertex> vertices;
+    int marker=0;
+    Samples stats[2];
+    float penetration=0;
+
+    void measure(int pass,const Matrices& palette,const mat4& model,const Height& ground,bool stance) {
+        float gap=1.e6f;
+        float3 tracked{};
+        for (int i=0;i<int(vertices.size());++i) {
+            const auto& v=vertices[i];
+            float3 p{};
+            for (int k=0;k<4;++k) if (v.weight[k])
+                p=p+palette[v.joint[k]].transformPoint(v.bind)*v.weight[k];
+            const auto q=model.transformPoint(p);
+            if (i==marker) tracked=q;
+            gap=std::min(gap,q.y-ground(q.x,q.z));
+        }
+        if (pass) penetration=std::max(penetration,-gap);
+        stats[pass].add(stance,tracked,gap);
+    }
+};
+
+using Soles=std::array<Sole,4>;
+Soles collect(const render::Model& m,const Rig& rig) {
+    Soles soles;
+    if (m.skins.size()!=1) return {};
+    const auto& skin=m.skins.front();
+    std::vector<bool> used(m.vertices.size());
+    for (const auto& node:m.nodes) if (node.skin==0 && node.mesh>=0)
+        for (const auto& prim:m.meshes[node.mesh].primitives) {
+            for (unsigned j=0;j<prim.indexCount;++j) {
+                const auto ix=m.indices[prim.firstIndex+j];
+                if (used[ix]) continue;
+                used[ix]=true;
+                const auto& v=m.vertices[ix];
+                Sole::Vertex point{v.pos};
+                int best=0;
+                for (int k=0;k<4;++k) if (v.weights[k]) {
+                    point.joint[k]=prim.jointPalette.at(v.joints[k]);
+                    point.weight[k]=v.weights[k]/255.f;
+                    if (v.weights[k]>v.weights[best]) best=k;
+                }
+                for (int i=0;i<4;++i) {
+                    const auto& leg=rig.legs[i];
+                    const int driver=skin.joints.at(point.joint[best]);
+                    if ((driver!=leg.tip && driver!=m.nodes[leg.tip].parent) ||
+                        v.pos.y>leg.restY+.10f*leg.height) continue;
+                    auto& s=soles[i];
+                    if (s.vertices.empty() || point.bind.y<s.vertices[s.marker].bind.y) s.marker=int(s.vertices.size());
+                    s.vertices.push_back(point);
+                }
+            }
+        }
+    return soles;
+}
+
+bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,float to,bool transition) {
+    for (const auto& s:soles) if (s.vertices.empty()) { std::puts("no sole vertices"); return false; }
+    const auto& m=*b.model;
+    const auto& skin=m.skins.front();
+    const float duration=b.anim.duration(clip);
+    const int frames=int(std::ceil((transition ? duration : 4*duration)*60));
+    const float dt=(transition ? duration : 4*duration)/frames;
+    const Height ground=[](float x,float z) { return .19f*x-.12f*z; };
+    float x=0,z=0;
+    Stride state;
+    int air=0;
+    for (int k=0;k<=frames;++k) {
+        const float u=float(k)/frames;
+        const float yaw=1.57079633f*smooth((k*dt-frames*dt*.5f)/.65f+.5f);
+        const float speed=from+(to-from)*smooth((u-.25f)*2);
+        if (k) { x+=speed*dt*std::cos(yaw); z+=speed*dt*std::sin(yaw); }
+        const auto root=mat4::translate({x,ground(x,z),z})*mat4::rotateY(-yaw);
+        render::Pose pose;
+        genesis::animate::Sample a;
+        a.clipA=clip;
+        a.timeA=transition ? std::min(duration,k*dt) : std::fmod(k*dt,duration);
+        poseBody(b,a,pose);
+        Matrices raw,w,palette(skin.joints.size());
+        render::worldMatrices(m,pose,raw);
+        const auto result=plant(b,rig,state,ground,root,1,1,pose,w);
+        render::worldMatrices(m,pose,w);
+        bool support=false;
+        for (int pass=0;pass<2;++pass) {
+            for (std::size_t j=0;j<palette.size();++j)
+                palette[j]=render::modelSkinJointMatrix(skin,j,pass?w:raw);
+            const auto placementM=placement(b,pass?result:root,1);
+            for (int i=0;i<4;++i) {
+                const auto& leg=rig.legs[i];
+                const bool stance=point(raw,leg.tip).y<=leg.restY+.004f*leg.height;
+                support|=stance;
+                soles[i].measure(pass,palette,placementM,ground,stance);
+            }
+        }
+        if (!support) ++air;
+    }
+    int pairs=0, contacts=0;
+    double slip[2]{},gap[2]{};
+    float depth=0;
+    for (const auto& s:soles) {
+        pairs+=s.stats[0].pairs;
+        contacts+=s.stats[0].frames;
+        depth=std::max(depth,s.penetration);
+        for (int p=0;p<2;++p) { slip[p]+=s.stats[p].travel; gap[p]+=s.stats[p].gap; }
+    }
+    if (pairs<10 || !supported(b,clip)) return false;
+    if (m.clips[clip].name=="Gallop" && !air) return false;
+    std::printf("%s pairs %d air %d slip %.3f -> %.3f gap %.3f -> %.3f maxDepth %.3f mm\n",
+        m.clips[clip].name.c_str(),pairs,air,1000*slip[0]/pairs,1000*slip[1]/pairs,
+        1000*gap[0]/contacts,1000*gap[1]/contacts,1000*depth);
+    return gap[1]/contacts<.001 && depth<.003f && slip[1]<.7*slip[0];
+}
+
+bool corners(const BakedBody& b,const Rig& rig) {
+    const auto soles=collect(*b.model,rig);
+    bool ok=true;
+    for (const auto& g:b.anim.gaits)
+        ok&=corner(b,rig,soles,g.clip,g.speed,g.speed,false);
+    for (const auto& link:b.anim.links)
+        ok&=corner(b,rig,soles,link.clip,b.anim.gaits[link.from].speed,b.anim.gaits[link.to].speed,true);
+    return ok;
+}
+
+// The normal scene clock should cover the distance baked into a link, even
+// during a sudden sprint. Test both directions, including duplicate draws.
+bool timing(const BakedBody& b) {
+    using namespace genesis::animate;
+    for (const auto& link:b.anim.links) {
+        const auto& from=b.anim.gaits[link.from];
+        const auto& to=b.anim.gaits[link.to];
+        const float speed=link.from<link.to ? to.speed*1.25f : from.speed*.55f;
+        const float expected=from.duration*from.speed+to.duration*to.speed+
+            (link.duration-from.duration-to.duration)*(from.speed+to.speed)*.5f;
+        constexpr float dt=1.f/120;
+        Animator animator;
+        auto sample=[&](float t,float v) {
+            animator.tick(t);
+            return animator.choose(b,7,v,0,0,Medium::ground,Mood::calm,b.speed);
+        };
+        if (sample(0,from.speed).clipA!=from.clip) return false;
+        int frames=0;
+        for (int k=0;k<2000;++k) {
+            const auto pose=sample(dt,speed);
+            const auto duplicate=sample(0,speed);
+            if (duplicate.clipA!=pose.clipA || duplicate.timeA!=pose.timeA) return false;
+            if (pose.clipA==link.clip) ++frames;
+            else if (frames) {
+                if (pose.clipA!=to.clip) return false;
+                break;
+            }
+        }
+        const float error=std::abs(frames*dt*speed-expected);
+        if (!frames || error>speed*dt*2) {
+            std::printf("link %d distance %.4f expected %.4f\n",link.clip,frames*dt*speed,expected);
+            return false;
+        }
+    }
+    return true;
+}
 }
 
 int aiverseMain(int argc,char** argv) {
@@ -113,6 +285,13 @@ int aiverseMain(int argc,char** argv) {
         const auto rig=inspect(*body);
         std::printf("body %d %s ready %d\n",i,body->heading==0?"world":"native",int(rig.ready));
         if (!rig.ready || body->idle<0 || !(body->cycle>0)) return 2;
+        for (auto& l:rig.legs) if (!l.hasSole) { std::puts("no rigid sole"); return 2; }
+        if (supported(*body,body->anim.jump) || supported(*body,body->model->findClip("WalkRootMotion"))) return 2;
+        if (!timing(*body)) { std::puts("timing failed"); ok=false; }
+        ok&=corners(*body,rig);
+        auto fallback=rig;
+        for (auto& l:fallback.legs) l.hasSole=false;
+        ok&=run(*body,fallback,.25f,-.12f,1,false);
         if (!boundaries(*body,rig)) { std::puts("boundary check failed"); ok=false; }
         ok&=run(*body,rig,0,0,1,false);
         ok&=run(*body,rig,.25f,-.12f,1,false);

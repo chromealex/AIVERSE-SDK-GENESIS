@@ -44,7 +44,7 @@ def styled(creature):
     return recipe
 
 
-def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None,gait="native",lod=0):
+def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=None,gait="native",lod=0,gaits=False):
     """Yield (species, GLB bytes, size in metres, recipe) for each creature that can be baked.
 
     `seed` overrides every creature's bakeSeed. `budget_ms` (default: the
@@ -69,7 +69,7 @@ def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=Non
             blob,size,recipe=biosphere.build(recipe,planet,bake_seed,cache)
         elif creature["method"]=="fauna":
             blob,size,recipe=fauna.build(recipe,planet,bake_seed,True,
-                                             bridge if gait=="native" else None,lod=lod)
+                                             bridge if gait=="native" else None,lod=lod,gaits=gaits)
         else:
             raise SystemExit(f'Unknown creature method {creature["method"]}')
         baked.append((creature,blob,size,recipe))
@@ -79,8 +79,11 @@ def develop(bridge,planet,seed=None,cache=None,allow_history=False,budget_ms=Non
 def wild_metadata(recipe):
     """Sidecar for the scene loader. Geometry is already in metres, facing +X."""
     gait=recipe["gait"]
-    return dict(forward="+X",ground=0,pattern=gait["pattern"],speed=gait["speedUmPerSecond"]/1e6,
+    meta=dict(forward="+X",ground=0,pattern=gait["pattern"],speed=gait["speedUmPerSecond"]/1e6,
                 stride=gait["strideUm"]/1e6,cycle=gait["cycleUs"]/1e6)
+    if gait.get("gaits"):
+        meta["gaits"]=[dict(name=g["name"],speed=g["speedUmPerSecond"]/1e6) for g in gait["gaits"]]
+    return meta
 
 
 def main():
@@ -98,11 +101,11 @@ def main():
     parser.add_argument("--lod",type=int,choices=(0,1,2),default=0,
                         help="Animal mesh resolution: 0 full, 1 medium, 2 distant. Rig and gait are shared.")
     parser.add_argument("--wild",action="store_true",
-                        help="Include native walk metadata for genesis_wild (animal GLBs only)")
+                        help="Include native gait ladder, transitions and playback metadata for genesis_wild (animal GLBs only)")
     args=parser.parse_args()
     require(not args.wild or args.gait=="native","--wild needs --gait native")
     require(not args.output.exists(),"Choose a new destination")
-    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait,args.lod)
+    world,baked,skipped=develop(args.bridge,args.planet,args.seed,args.cache,args.last_survivor,args.budget_ms,args.gait,args.lod,gaits=args.wild)
     args.output.mkdir(parents=True)
     files=[]
     for creature,blob,size,recipe in baked:
