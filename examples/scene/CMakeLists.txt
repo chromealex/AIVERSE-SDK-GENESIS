@@ -84,3 +84,8 @@ endif()
 add_executable(genesis_crowd_gpu CrowdGpuCheck.cpp ${plugin_src})
 target_include_directories(genesis_crowd_gpu PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(genesis_crowd_gpu PRIVATE aiverse_runtime)
+
+# Headless terrain-contact regression on real skinned GLBs.
+add_executable(genesis_footing FootingCheck.cpp)
+target_include_directories(genesis_footing PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(genesis_footing PRIVATE aiverse_runtime)

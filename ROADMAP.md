@@ -30,6 +30,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 Delivered scope (Dec 16, 2026)
 
+- [x] 4, 7, 9. Plant close-up quadruped feet on uneven terrain and measure stance slip in genesis_wild.
 - 4, 7, 9. Play native-gait world exports in the wild scene and track the same animal through moving LOD changes.
 
 - 2e. Refresh paper B and test the sensitivity of its catalogue predictions to paper A's climate and retention uncertainties.

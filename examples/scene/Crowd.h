@@ -20,6 +20,7 @@
 // normals only, so a far LOD can pull a few vertices across a joint.
 #pragma once
 #include "Creatures.h"
+#include "Footing.h"
 #include "Terra.h"
 #include "Critters.h"
 #include "Lineage.h"
@@ -452,6 +453,9 @@ struct DrawStats { I submitted=0, skinned=0; std::array<I,4> lod{}; double us=0;
 class Painter {
 public:
     std::optional<std::uint64_t> watch;   // capture script only
+    footing::Height footGround;
+    float footLodPx=0;
+    bool logFeet=false;
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
@@ -552,6 +556,7 @@ public:
             std::fflush(stdout);
             k.loggedOnce=true;
         }
+        k.rig=footing::inspect(*d.body);
         k.body=std::move(d.body);
         return k.bytes;
     }
@@ -577,7 +582,7 @@ public:
             releaseCopies(dev,s);
             scene::releaseBody(dev,s.body);
         }
-        skinned_.clear(); breeds_.clear();
+        skinned_.clear(); breeds_.clear(); strides_.clear();
     }
 
     // `dt`: seconds since the last draw, for the clip each real body plays (src/Animate.h).
@@ -586,6 +591,7 @@ public:
         const auto t0=std::chrono::steady_clock::now();
         DrawStats st;
         anim_.tick(std::clamp(dt,0.f,.25f));
+        ++drawFrame_;
         poses_.resize(std::max(poses_.size(),all.size()));
         samples_.resize(std::max(samples_.size(),all.size()));
         std::size_t used=0, sampled=0;
@@ -621,6 +627,7 @@ public:
             ++st.submitted;
             ++st.lod[in.lod];
         }
+        std::erase_if(strides_,[this](const auto& entry) { return entry.second.frame!=drawFrame_; });
         st.us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-t0).count();
         return st;
     }
@@ -629,6 +636,8 @@ public:
 
 private:
     Animator anim_;
+    std::uint64_t drawFrame_=0;
+    std::unordered_map<std::uint64_t,footing::Stride> strides_;
 
     // The clip a real body plays now, from the animal's speed, turn, climb, medium and act.
     animate::Sample choose(const BakedBody& b,const living::Instance& in,const living::Species& sp) {
@@ -638,6 +647,7 @@ private:
                             float(sp.behave.cruiseMmS)*.001f*in.scale,in.scale);
     }
     struct Skinned {
+        footing::Rig rig;
         std::unique_ptr<BakedBody> body;
         std::vector<std::unique_ptr<render::Model>> lods;   // skinnedLodModel copies; textures and baked animation are the full model's
         bool baked=false, ready=false, loggedOnce=false;   // ready: the bake is in the cache
@@ -680,7 +690,38 @@ private:
         }
         if (cpu) {
             Look look; look.scale=in.scale;
-            drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
+            const auto supported=[&](int clip) { return clip>=0 && (clip==b.walk || clip==b.idle); };
+            const bool walking=sp.niche==Niche::grazer || sp.niche==Niche::predator;
+            if (walking && in.lod==0 && allowFull && k.rig.ready && footGround && in.px>footLodPx &&
+                supported(a.clipA) && (a.clipB<0 || supported(a.clipB))) {
+                auto& stride=strides_[in.id];
+                if (stride.clip!=a.clipA) stride={};
+                stride.clip=a.clipA;
+                stride.frame=drawFrame_;
+                const float weight=footing::smooth((in.px-footLodPx)/std::max(1.f,.25f*footLodPx));
+                render::Pose pose;
+                poseBody(b,a,pose);
+                const bool trace=logFeet && watch==in.id;
+                std::array<float3,4> before;
+                if (trace) {
+                    render::worldMatrices(*b.model,pose,scratch);
+                    const auto model=footing::placement(b,root,in.scale);
+                    for (int i=0;i<4;++i) before[i]=model.transformPoint(footing::point(scratch,k.rig.legs[i].tip));
+                }
+                const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch);
+                drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});
+                if (trace) {
+                    const auto model=footing::placement(b,adjusted,in.scale);
+                    for (int i=0;i<4;++i) {
+                        const auto& leg=k.rig.legs[i];
+                        const auto p=before[i], q=model.transformPoint(footing::point(scratch,leg.tip));
+                        const float sole=(leg.restY-b.ground)*in.scale;
+                        std::printf("wild-foot %d %d %.5f %.6f %.6f %.6f %.6f %.6f %.6f\n",
+                            i,int(stride.feet[i].planted),weight,p.x,p.z,p.y-footGround(p.x,p.z)-sole,
+                            q.x,q.z,q.y-footGround(q.x,q.z)-sole);
+                    }
+                }
+            } else drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
             return;
         }
         const auto& m=level==0 ? *b.model : *k.lods[level-1];
