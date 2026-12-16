@@ -88,7 +88,53 @@ static void run(const std::string& name, const Plan& plan, size_t budget, int sh
                     check(false, name + " sheet join: " + issue);
 }
 
+static void topologyDiagnostics() {
+    // The compressed passes must still identify all defective faces. A repeated
+    // directed edge that is also open is reported once for each condition.
+    Mesh m;
+    m.positions.resize(4);
+    m.faces = {{0, 1, 2}, {0, 1, 2}};
+    std::vector<int> bad;
+    auto r = checkTopology(m, &bad);
+    check(r.open == 3 && r.flipped == 3 && !r.nonmanifold && r.duplicates == 1, "repeated open face");
+    check(std::count(bad.begin(), bad.end(), 0) == 6 &&
+          std::count(bad.begin(), bad.end(), 1) == 7, "open and flipped face occurrences");
+    m.faces.push_back({2, 1, 0});
+    m.faces.push_back({3, 3, 3});
+    bad.clear();
+    r = checkTopology(m, &bad);
+    check(!r.open && r.nonmanifold == 6 && r.flipped == 3 && r.degenerate == 1 &&
+          r.duplicates == 2 && r.pinched == 4, "nonmanifold, degenerate and duplicate diagnostics");
+    std::sort(bad.begin(), bad.end());
+    check(bad == std::vector<int>({0, 0, 0, 1, 1, 1, 1, 2, 3}), "defective face attribution");
+}
+
+static void clearanceBounds(const Plan& plan) {
+    Body body(plan);
+    std::vector<Body::ClearanceBound> bounds;
+    for (auto& s : body.segments) bounds.emplace_back(s);
+    // Compare the broad phase with an exhaustive sweep on both sides of
+    // each strict clearance threshold, including eccentric sections and mitres.
+    for (auto& s : body.segments) {
+        for (double t : {-.5, 0., .5, 1., 1.5}) {
+            Vec3 centre = add(s.p0, s.dir, t*s.length);
+            std::array<Vec3, 16> samples;
+            double need = INFINITY;
+            for (int k = 0; k < 16; ++k) {
+                double phi = TAU*k/16;
+                samples[k] = add(add(centre, s.u0, s.r0[0]*std::cos(phi)),
+                                 cross(s.dir, s.u0), s.r0[1]*std::sin(phi));
+                need = std::min(need, body.otherDistance(s.part, samples[k]));
+            }
+            check(body.sheetClear(s.part, centre, samples, need, bounds), "clearance equality");
+            check(!body.sheetClear(s.part, centre, samples, std::nextafter(need, INFINITY), bounds),
+                  "nearest segment survives broad phase");
+        }
+    }
+}
+
 int main(int argc, char** argv) {
+    topologyDiagnostics();
     {
         // Round body along +z with a flat 6:1 fin leaving sideways.
         Plan plan;
@@ -110,6 +156,7 @@ int main(int argc, char** argv) {
             radii.push_back({w, w/9});
         }
         plan.parts.push_back(part("p1", 0, pts, radii, Vec3{0, 0, 1}));
+        clearanceBounds(plan);
         run("blade", plan, 3000, 1);
     }
     if (argc > 1) {

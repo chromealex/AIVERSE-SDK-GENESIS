@@ -37,6 +37,7 @@ public:
     Mesh run() {
         setup();
         for (int round = 0;; ++round) {
+            auto previous = std::move(mesh.positions);
             mesh = Mesh{};
             // Later rounds keep the balanced tree and refine only where the new forced
             // boxes reach (MORPH_DC_REBUILD=1: rebuild from the root, the older order).
@@ -54,7 +55,7 @@ public:
             if (std::getenv("MORPH_LEAVES")) leafStats();
             balance(from);
             morphTime("  dc balance nodes", (long)nodes.size());
-            contour();
+            contour(from, std::move(previous));
             morphTime("  dc contour", (long)mesh.faces.size());
             std::vector<int> bad;
             auto report = checkMesh(bad);
@@ -96,7 +97,7 @@ public:
                 break;
             }
         }
-        return mesh;
+        return std::move(mesh);
     }
     // Remove defective faces (and a growing ring around them) and fan-fill the holes
     // with a vertex projected on the body. Keeps the mesh if that does not close it.
@@ -172,6 +173,7 @@ public:
         int x, y, z, size;
         int child = -1;
         bool surface = false;
+        std::uint8_t inside = 0;  // corner signs, one bit per corner
         int vertex = -1;
     };
     std::vector<Node> nodes;
@@ -183,17 +185,12 @@ private:
     const Body& body;
     MeshOptions opt;
     Mesh mesh;
-    std::unordered_map<std::uint64_t, double> corners;
 
-    // Caches kept across refinement rounds (values depend only on the cell):
-    // node probes and leaf vertices by doubled centre, corner distances by corner.
     struct NodeProbe {
         double d, feature;
         int owner;
         bool touches;
     };
-    std::unordered_map<std::uint64_t, NodeProbe> nodeProbes;
-    std::unordered_map<std::uint64_t, Vec3> leafPoints;
     static std::uint64_t centerKey(const Node& c) { return key(2L*c.x + c.size, 2L*c.y + c.size, 2L*c.z + c.size); }
     NodeProbe evalNode(const Node& c) const {
         double half = c.size*unit*.5;
@@ -203,22 +200,6 @@ private:
         bool big = diag >= body.margin;
         return {p.d, p.feature, p.owner, big && body.touches(center, diag)};
     }
-    // Evaluate the uncached nodes in parallel.
-    void prefetchNodes(const std::vector<Node>& list) {
-        std::vector<Node> todo;
-        for (const auto& c : list)
-            if (!nodeProbes.count(centerKey(c))) todo.push_back(c);
-        std::vector<NodeProbe> out(todo.size());
-        parallelFor(todo.size(), [&](size_t i) { out[i] = evalNode(todo[i]); });
-        for (size_t i = 0; i < todo.size(); ++i) nodeProbes.emplace(centerKey(todo[i]), out[i]);
-    }
-    const NodeProbe& nodeProbe(const Node& c) {
-        auto k = centerKey(c);
-        auto it = nodeProbes.find(k);
-        if (it != nodeProbes.end()) return it->second;
-        return nodeProbes.emplace(k, evalNode(c)).first->second;
-    }
-    // Whether a node is subdivided (build rule), given its probe.
     // Every tree node a forced box overlaps and must split (size above the box limit),
     // by doubled centre: same rule as testing each box, without the scan.
     std::unordered_set<std::uint64_t> forcedNodes;
@@ -250,41 +231,12 @@ private:
         if (c.size > 1 && (forcedAt(c) || c.size*unit > opt.resolution*std::max(p.feature, featureFloor) || (big && p.owner < 0))) return 2;
         return 1;
     }
-    void corners8(const Node& c, std::vector<std::uint64_t>& keys) const {
-        for (int i = 0; i < 8; ++i)
-            keys.push_back(key(c.x + (i & 1)*c.size, c.y + ((i >> 1) & 1)*c.size, c.z + ((i >> 2) & 1)*c.size));
-    }
-    void prefetchCorners(std::vector<std::uint64_t> keys) {
-        std::sort(keys.begin(), keys.end());
-        keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
-        std::vector<std::uint64_t> todo;
-        for (auto k : keys)
-            if (!corners.count(k)) todo.push_back(k);
-        std::vector<double> out(todo.size());
-        parallelFor(todo.size(), [&](size_t i) {
-            auto k = todo[i];
-            long x = (long)(k >> 42), y = (long)((k >> 21) & 0x1fffff), z = (long)(k & 0x1fffff);
-            double d = body(point(x, y, z));
-            out[i] = d == 0 ? 1e-300 : d;
-        });
-        for (size_t i = 0; i < todo.size(); ++i) corners.emplace(todo[i], out[i]);
-    }
     static std::uint64_t key(long x, long y, long z) {
         return ((std::uint64_t)x << 42) | ((std::uint64_t)y << 21) | (std::uint64_t)z;
     }
     Vec3 point(double x, double y, double z) const {
         return {origin[0] + x*unit, origin[1] + y*unit, origin[2] + z*unit};
     }
-    double corner(int x, int y, int z) {
-        auto k = key(x, y, z);
-        auto it = corners.find(k);
-        if (it != corners.end()) return it->second;
-        double d = body(point(x, y, z));
-        if (d == 0) d = 1e-300;  // never exactly on the surface
-        corners.emplace(k, d);
-        return d;
-    }
-
     double featureFloor = 0;
     void setup() {
         double extent = 0;
@@ -304,42 +256,59 @@ private:
         for (int k = 0; k < 3; ++k) origin[k] = (body.lo[k] + body.hi[k])/2 - extent/2;
     }
 
+    static Node child(const Node& c, int i) {
+        const int s = c.size/2;
+        return {c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s};
+    }
     void build() {
         indexForced();
-        // Probes level by level in parallel, then the serial walk below (same node order).
+        // Keep only the decision for each cell, not a hash entry with its
+        // centre, feature, distance and owner. 0/1 = empty/leaf. A larger
+        // value is the first child index plus two in breadth-first order.
+        std::vector<unsigned> decisions;
         {
-            std::vector<Node> level{{0, 0, 0, span}};
-            while (!level.empty()) {
-                prefetchNodes(level);
-                std::vector<Node> next;
-                for (const auto& c : level)
-                    if (decide(c, nodeProbes.at(centerKey(c))) == 2) {
-                        int s = c.size/2;
-                        for (int i = 0; i < 8; ++i)
-                            next.push_back({c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s});
+            std::vector<std::array<int, 3>> level{{0, 0, 0}};
+            for (int size = span; !level.empty(); size /= 2) {
+                size_t base = decisions.size();
+                decisions.resize(base + level.size());
+                parallelFor(level.size(), [&](size_t i) {
+                    const auto& p = level[i];
+                    Node c{p[0], p[1], p[2], size};
+                    decisions[base+i] = decide(c, evalNode(c));
+                });
+                std::vector<std::array<int, 3>> next;
+                for (size_t i = 0; i < level.size(); ++i) {
+                    if (decisions[base+i] != 2) continue;
+                    require(decisions.size() + next.size() + 8 <= INT_MAX, "Too many octree cells");
+                    decisions[base+i] = unsigned(decisions.size() + next.size() + 2);
+                    const auto& p = level[i];
+                    for (int j = 0; j < 8; ++j) {
+                        auto c = child({p[0], p[1], p[2], size}, j);
+                        next.push_back({c.x, c.y, c.z});
                     }
+                }
                 level.swap(next);
             }
         }
-        morphTime("  dc probes", (long)nodeProbes.size());
+        // Materialise the same depth-first order as the original serial
+        // walk. Equal-size neighbours use this order to elect a quad owner.
+        morphTime("  dc probes", (long)decisions.size());
+        nodes.reserve(decisions.size() + decisions.size()/16);
         nodes.push_back({0, 0, 0, span});
-        std::vector<int> todo{0};
+        std::vector<std::pair<int, unsigned>> todo{{0, 0}};
         while (!todo.empty()) {
-            int n = todo.back();
+            auto [n, index] = todo.back();
             todo.pop_back();
-            Node c = nodes[n];
-            // Probes see segments only within one grid cell: a larger cell is pruned by bounds.
-            int what = decide(c, nodeProbe(c));
-            if (what == 0) continue;
-            if (what == 2) {
-                int first = (int)nodes.size();
-                nodes[n].child = first;
-                int s = c.size/2;
-                for (int i = 0; i < 8; ++i)
-                    nodes.push_back({c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s});
-                for (int i = 0; i < 8; ++i) todo.push_back(first + i);
-            } else {
-                nodes[n].surface = true;
+            const unsigned what = decisions[index];
+            if (what < 2) {
+                nodes[n].surface = what == 1;
+                continue;
+            }
+            const Node c = nodes[n];
+            nodes[n].child = (int)nodes.size();
+            for (int i = 0; i < 8; ++i) {
+                todo.emplace_back((int)nodes.size(), what - 2 + i);
+                nodes.push_back(child(c, i));
             }
         }
     }
@@ -359,46 +328,33 @@ private:
         std::sort(v.rbegin(), v.rend());
         for (size_t i = 0; i < v.size() && i < 25; ++i) std::fprintf(stderr, "    leaves %8ld %s\n", v[i].first, v[i].second.c_str());
     }
-    void split(int n) {
-        Node c = nodes[n];
-        int first = (int)nodes.size();
-        nodes[n].child = first;
-        nodes[n].surface = false;
-        int s = c.size/2;
-        for (int i = 0; i < 8; ++i) {
-            Node k{c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s};
-            double diag = s*unit*.5*std::sqrt(3.);
-            k.surface = std::fabs(nodeProbe(k).d) <= 1.5*diag;
-            nodes.push_back(k);
-        }
-    }
     // 2:1 balance: a leaf next to a surface leaf is at most twice its size.
     bool rebuild = std::getenv("MORPH_DC_REBUILD") != nullptr;
     // Split every leaf a forced box reaches, deciding its new subtree as build() does.
     void refineForced() {
         indexForced();
-        for (auto& c : nodes) c.vertex = -1;
         std::vector<int> todo;
         for (int n = 0; n < (int)nodes.size(); ++n)
             if (nodes[n].child < 0 && nodes[n].surface && forcedAt(nodes[n])) todo.push_back(n);
         while (!todo.empty()) {
-            std::vector<Node> level;
-            for (int n : todo) level.push_back(nodes[n]);
-            prefetchNodes(level);
+            std::vector<std::uint8_t> choices(todo.size());
+            parallelFor(todo.size(), [&](size_t i) {
+                const auto& c = nodes[todo[i]];
+                choices[i] = std::uint8_t(decide(c, evalNode(c)));
+            });
             std::vector<int> next;
-            for (int n : todo) {
-                Node c = nodes[n];
-                int what = decide(c, nodeProbe(c));
-                if (what == 2) {
-                    int first = (int)nodes.size();
-                    nodes[n].child = first;
+            for (size_t j = 0; j < todo.size(); ++j) {
+                int n = todo[j];
+                if (choices[j] == 2) {
+                    Node c = nodes[n];
+                    nodes[n].child = (int)nodes.size();
                     nodes[n].surface = false;
-                    int s = c.size/2;
-                    for (int i = 0; i < 8; ++i)
-                        nodes.push_back({c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s});
-                    for (int i = 0; i < 8; ++i) next.push_back(first + i);
+                    for (int i = 0; i < 8; ++i) {
+                        next.push_back((int)nodes.size());
+                        nodes.push_back(child(c, i));
+                    }
                 } else {
-                    nodes[n].surface = what == 1;
+                    nodes[n].surface = choices[j] == 1;
                 }
             }
             todo.swap(next);
@@ -439,24 +395,23 @@ private:
             if (grow.empty()) break;
             std::sort(grow.begin(), grow.end());
             grow.erase(std::unique(grow.begin(), grow.end()), grow.end());
-            {
-                std::vector<Node> kids;
-                for (int o : grow) {
-                    const Node& c = nodes[o];
-                    int s = c.size/2;
-                    for (int i = 0; i < 8; ++i)
-                        kids.push_back({c.x + (i & 1)*s, c.y + ((i >> 1) & 1)*s, c.z + ((i >> 2) & 1)*s, s});
-                }
-                prefetchNodes(kids);
-            }
             scan.clear();
             for (auto& a : asked) scan.insert(scan.end(), a.begin(), a.end());
-            for (int o : grow)
-                if (nodes[o].child < 0) {
-                    int first = (int)nodes.size();
-                    split(o);
-                    for (int k = 0; k < 8; ++k) scan.push_back(first + k);
+            const size_t first = nodes.size();
+            for (int o : grow) {
+                const Node c = nodes[o];
+                nodes[o].child = (int)nodes.size();
+                nodes[o].surface = false;
+                for (int k = 0; k < 8; ++k) {
+                    scan.push_back((int)nodes.size());
+                    nodes.push_back(child(c, k));
                 }
+            }
+            parallelFor(nodes.size() - first, [&](size_t i) {
+                auto& c = nodes[first+i];
+                const double diag = c.size*unit*.5*std::sqrt(3.);
+                c.surface = std::fabs(evalNode(c).d) <= 1.5*diag;
+            });
         }
     }
 
@@ -473,24 +428,39 @@ private:
         return n;
     }
 
-    // Read-only corner lookup (safe from worker threads once prefetched).
-    double cornerAt(int x, int y, int z) const {
-        auto it = corners.find(key(x, y, z));
-        if (it != corners.end()) return it->second;
-        double d = body(point(x, y, z));
+    double distanceAt(int x, int y, int z) const {
+        const double d = body(point(x, y, z));
         return d == 0 ? 1e-300 : d;
     }
-    int vertexOf(int n) {
-        Node& c = nodes[n];
-        if (c.vertex >= 0) return c.vertex;
-        auto k = centerKey(c);
-        auto it = leafPoints.find(k);
-        Vec3 p = it != leafPoints.end() ? it->second : leafPoint(c);
-        c.vertex = (int)mesh.positions.size();
-        mesh.positions.push_back(p);
-        return c.vertex;
+    // Quads depend only on signs. A bounded, block-local cache reuses
+    // shared corners during sampling. Eviction just recomputes a value.
+    void sampleSigns(size_t from) {
+        constexpr size_t grain = 16384, bits = 13, slots = 1u << bits;
+        parallelFor((nodes.size() - from + grain - 1)/grain, [&](size_t part) {
+            struct Entry { std::uint64_t key = UINT64_MAX; bool inside = false; };
+            std::vector<Entry> cache(slots);
+            const size_t begin = from + part*grain;
+            for (size_t n = begin; n < std::min(nodes.size(), begin + grain); ++n) {
+                auto& c = nodes[n];
+                if (c.child >= 0) continue;
+                for (int i = 0; i < 8; ++i) {
+                    const int x = c.x + (i & 1)*c.size;
+                    const int y = c.y + ((i >> 1) & 1)*c.size;
+                    const int z = c.z + ((i >> 2) & 1)*c.size;
+                    const auto k = key(x,y,z);
+                    auto& slot = cache[(k * 11400714819323198485ull) >> (64 - bits)];
+                    if (slot.key != k) slot = {k, distanceAt(x,y,z) < 0};
+                    if (slot.inside) c.inside |= std::uint8_t(1u << i);
+                }
+            }
+        }, 1);
     }
     Vec3 leafPoint(const Node& c) const {
+        // Full distances are only needed for leaves that own a vertex.
+        double values[8];
+        for (int i = 0; i < 8; ++i)
+            values[i] = distanceAt(c.x + (i & 1)*c.size, c.y + ((i >> 1) & 1)*c.size,
+                                   c.z + ((i >> 2) & 1)*c.size);
         // Mass point of the leaf's own edge crossings.
         Vec3 sum{0, 0, 0};
         int count = 0;
@@ -503,7 +473,8 @@ private:
                 a[j] += (e >> 1)*s;
                 int b[3] = {a[0], a[1], a[2]};
                 b[k] += s;
-                double va = cornerAt(a[0], a[1], a[2]), vb = cornerAt(b[0], b[1], b[2]);
+                const int start = ((e & 1) << i) | ((e >> 1) << j);
+                double va = values[start], vb = values[start | (1 << k)];
                 if ((va < 0) == (vb < 0)) continue;
                 double f = va/(va - vb);
                 Vec3 pa = point(a[0], a[1], a[2]), pb = point(b[0], b[1], b[2]);
@@ -560,6 +531,7 @@ private:
                 for (size_t x = i; x < j; ++x) flag[directed[x].second] = 1;
             i = j;
         }
+        decltype(directed){}.swap(directed);
         // Pinched fans: the faces around a vertex must form one cycle.
         std::vector<std::vector<std::pair<int, int>>> fan(mesh.positions.size());  // (face, corner)
         for (size_t f = 0; f < nf; ++f)
@@ -596,33 +568,34 @@ private:
         return (int)bad.size();
     }
 
-    void contour() {
-        // Corner distances of every leaf, then the quads (leaf quadruples), then the
-        // leaf vertices in parallel; vertices are numbered in first-use order.
-        {
-            std::vector<std::uint64_t> keys;
-            for (const auto& c : nodes)
-                if (c.child < 0) corners8(c, keys);
-            prefetchCorners(std::move(keys));
-        }
-        morphTime("  dc corners", (long)corners.size());
+    void contour(size_t from, std::vector<Vec3> previous) {
+        sampleSigns(from);
+        morphTime("  dc signed cells", (long)(nodes.size() - from));
         quads.clear();
         collectQuads();
         morphTime("  dc quads", (long)quads.size());
         std::vector<int> order;
-        std::vector<char> seen(nodes.size(), 0);
-        for (const auto& q : quads)
-            for (int k = 0; k < 4; ++k)
-                if (!seen[q[k]]) {
-                    seen[q[k]] = 1;
-                    if (!leafPoints.count(centerKey(nodes[q[k]]))) order.push_back(q[k]);
-                }
-        std::vector<Vec3> pts(order.size());
-        parallelFor(order.size(), [&](size_t i) { pts[i] = leafPoint(nodes[order[i]]); }, 16);
-        for (size_t i = 0; i < order.size(); ++i) leafPoints.emplace(centerKey(nodes[order[i]]), pts[i]);
+        {
+            std::vector<char> seen(nodes.size(), 0);
+            for (const auto& q : quads)
+                for (int k = 0; k < 4; ++k)
+                    if (!seen[q[k]]) {
+                        seen[q[k]] = 1;
+                        order.push_back(q[k]);
+                    }
+        }
+        // A retained leaf keeps its old vertex index until we have copied
+        // its position. New leaves have no vertex yet, even after a rebuild.
+        mesh.positions.resize(order.size());
+        parallelFor(order.size(), [&](size_t i) {
+            const auto& c = nodes[order[i]];
+            mesh.positions[i] = c.vertex >= 0 ? previous[c.vertex] : leafPoint(c);
+        }, 16);
+        for (auto& c : nodes) c.vertex = -1;
+        for (size_t i = 0; i < order.size(); ++i) nodes[order[i]].vertex = (int)i;
         for (const auto& q : quads) {
             int v[4];
-            for (int k = 0; k < 4; ++k) v[k] = vertexOf(q[k]);
+            for (int k = 0; k < 4; ++k) v[k] = nodes[q[k]].vertex;
             if (q[4]) std::swap(v[1], v[3]);
             emitQuad(v);
         }
@@ -641,7 +614,7 @@ private:
     void collectQuads(int begin, int end, std::vector<std::array<int, 5>>& quads) const {
         for (int n = begin; n < end; ++n) {
             const Node c = nodes[n];
-            if (c.child >= 0) continue;
+            if (c.child >= 0 || !c.inside || c.inside == 255) continue;
             int s = c.size;
             for (int k = 0; k < 3; ++k) {
                 int i = (k + 1)%3, j = (k + 2)%3;
@@ -649,10 +622,10 @@ private:
                     int a[3] = {c.x, c.y, c.z};
                     a[i] += (e & 1)*s;
                     a[j] += (e >> 1)*s;
-                    int b[3] = {a[0], a[1], a[2]};
-                    b[k] += s;
-                    double va = cornerAt(a[0], a[1], a[2]), vb = cornerAt(b[0], b[1], b[2]);
-                    if ((va < 0) == (vb < 0)) continue;
+                    const int start = ((e & 1) << i) | ((e >> 1) << j);
+                    const bool va = (c.inside >> start) & 1;
+                    const bool vb = (c.inside >> (start | (1 << k))) & 1;
+                    if (va == vb) continue;
                     long m[3] = {2L*a[0], 2L*a[1], 2L*a[2]};
                     m[k] += s;
                     int around[4];
@@ -673,7 +646,7 @@ private:
                         around[q] = leaf;
                     }
                     if (skip) continue;
-                    quads.push_back({around[0], around[1], around[2], around[3], !(va < 0)});
+                    quads.push_back({around[0], around[1], around[2], around[3], !va});
                 }
             }
         }

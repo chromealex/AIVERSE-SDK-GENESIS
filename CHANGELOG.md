@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Lower [peak memory for native plant contours](docs/plant-memory.md)
+  with bounded corner sampling, separate topology passes and faster
+  clearance checks. Existing profiles and validation limits are unchanged.
+
 - A [native export diagnostic](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026)
   reports missing parts, triangle counts and optional smoothness across 14 models and two seeds.
 

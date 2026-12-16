@@ -31,7 +31,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 Next integration (Dec 16, 2026)
 
 - [~] 3, 4. Correct sharp seams on generated animals and measure the original Q1 smoothness criteria.
-- [~] 3, 5. Reduce peak memory in the C++ plant mesher with comparable builds and geometry checks.
+- [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
 - [~] 2c, 7, 9. Render distinct body models for the same animal niche across biomes.
 - [~] Stage 2. Check interactive Studio and Unreal imports where installed and record outstanding steps.
 - [~] Stage 3. Show one lineage on six planets with reproducible inputs and captures.

@@ -92,6 +92,9 @@ public:
         std::vector<std::vector<int>> bySeg(plan.parts.size());
         for (int i = 0; i < (int)full.segments.size(); ++i) bySeg[full.segments[i].part].push_back(i);
         std::vector<char> keep(full.segments.size(), 1);
+        bounds.clear();
+        bounds.reserve(full.segments.size());
+        for (auto& s : full.segments) bounds.emplace_back(s);
         trim.assign(full.segments.size(), Vec2{0, 1});
         for (int p = 0; p < (int)plan.parts.size(); ++p) {
             if (!isSheet(plan.parts[p], opt.aspect) || bySeg[p].empty() || skip.count(p)) continue;
@@ -109,11 +112,11 @@ public:
                 if (isSheet(plan.parts[g.part], opt.aspect))
                     std::fprintf(stderr, "  stub %s len %.5f r0 %.5f %.5f r1 %.5f %.5f caps %.5f %.5f\n", plan.parts[g.part].id.c_str(),
                                  g.length, g.r0[0], g.r0[1], g.r1[0], g.r1[1], g.cap0, g.cap1);
-        Mesher dc(stub, meshOpt.mesh);
         morphTime("sheet: stub body");
-        Mesh mesh = dc.run();
+        Mesh mesh = Mesher(stub, meshOpt.mesh).run();  // release octree before topology
         morphTime("sheet: contoured");
-        auto dcTopo = checkTopology(mesh);
+        std::vector<int> bad;
+        auto dcTopo = checkTopology(mesh, &bad);
         if (!dcTopo.ok()) report.notes.push_back("contoured body not a closed manifold (" + dcTopo.text() + "), remesh skipped");
         if (meshOpt.cutBeforeRemesh && meshOpt.remeshStages && dcTopo.ok() && !spans.empty()) {
             // Cut on the contoured mesh (a budget-coarsened stub leaks the cut), close
@@ -188,8 +191,6 @@ public:
         report.dcFaces = (int)mesh.faces.size();
         if (verbose) std::fprintf(stderr, "  dc %zu faces, %s\n", mesh.faces.size(), checkTopology(mesh).text().c_str());
         if (!dcTopo.ok()) {
-            std::vector<int> bad;
-            checkTopology(mesh, &bad);
             std::map<std::string, int> where;
             for (int f : bad) {
                 auto t = mesh.faces[f];
@@ -263,6 +264,7 @@ private:
     }
 
     const Body& full;
+    std::vector<Body::ClearanceBound> bounds;
     PartMeshOptions meshOpt;
     SheetOptions opt;
 
@@ -335,11 +337,9 @@ private:
     bool clear(int part, const Section& q) const {
         double minor = std::min(q.a, q.b);
         double need = opt.clearance*minor + full.opt.outerBlend*minor;
-        for (int k = 0; k < 16; ++k) {
-            Vec3 x = q.at(TAU*k/16);
-            if (full.otherDistance(part, x) < need) return false;
-        }
-        return true;
+        std::array<Vec3, 16> samples;
+        for (int k = 0; k < 16; ++k) samples[k] = q.at(TAU*k/16);
+        return full.sheetClear(part, q.c, samples, need, bounds);
     }
 
     void planSpans(int p, const std::vector<int>& segs, std::vector<char>& keep) {
