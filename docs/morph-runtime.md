@@ -62,6 +62,84 @@ the mesher hides (sensors inside the head) get no faces and no material, Q1 woul
 reject that; numeric modes 0/1 do not apply (export is plain double/float32, the
 plan parity build flag `-ffp-contract=off` applies to it too).
 
+## C++ reference diagnostics (16 Dec 2026)
+
+Use the native `morph` executable with the default `bake` profile. The check
+uses `morph plan` and `morph export` for each of the 14 reference vectors at
+seed 42 and again at 43. It reuses the triangle caps in
+`research/ms10q-package/gates.py` and the final GLB decoder in
+`tests/morphospace_geometry.py`. The two seeds exercise the same C++ build.
+Packaged numeric modes 0 and 1 are a separate check.
+
+```sh
+cmake -S . -B "$BUILD_ROOT" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_ROOT" --target morph
+python3 -B tests/morph_q1_matrix_checks.py
+python3 -B tests/morph_q1_matrix.py "$BUILD_ROOT/morph" --report "$BUILD_ROOT/q1.jsonl"
+```
+
+Choose a new report name for each run. Temporary mesh and GLB files go beside
+the report. Each row gives the reference, seed, triangle cap and status.
+For decoded exports the report records the GLB hash, face count across all
+primitives, missing part IDs in the mesh dump and any mesher warnings.
+The check compares the number of face labels with the number of exported
+triangles. Labels alone cannot prove exterior visibility, patch connectivity
+or correct attachment geometry.
+
+The default run is sequential with two mesher threads and no timeout.
+`--jobs N` permits parallel diagnostics. `--timeout N` limits each native
+process to N seconds. Timeouts count as incomplete, with no change to the
+[Q1 criteria](morphospace-q1.md). `--smooth` adds the existing edge, normal
+and staircase checks on decoded triangles. The command exits zero only when
+all 28 cases complete without issues in the selected checks.
+
+A `checked` row covers only these diagnostics. Q1 still requires independent
+section and ownership measurements, topology and material audits, packaged
+replays and the rest of the registered protocol. The historical 2/28 in
+the packaged reports does not measure this C++ export path.
+
+### Measured coverage on macOS arm64 (16 Dec 2026)
+
+SDK base `f16af587`, Release, native `bake` profile, two mesher threads per
+export. An initial run with `--jobs 5 --timeout 75` attempted all 28 cases.
+Fourteen exported, including four over budget. The other fourteen timed out.
+A follow-up without the per-process timeout checked smoothness on the 14
+finished cases and recovered six more exports. All 14 repeated GLB hashes
+matched. For a fresh measurement use the command above with `--smooth`.
+
+Of **20 decoded exports**, all had labels for every planned part. Sixteen
+met the triangle budget. Both seeds of fish and serpent exceeded it. All 20
+had smooth edges above 30°. The last two columns count these edges on the
+decoded surface. The columns group results by seed.
+
+| Reference | Cap | Triangles 42 | Triangles 43 | Edges >30° 42 | Edges >30° 43 |
+|---|---:|---:|---:|---:|---:|
+| arthropod | 120,000 | 95,696 | 95,614 | 11,732 | 11,665 |
+| biped | 140,000 | 94,726 | 94,972 | 269 | 260 |
+| bird | 160,000 | 90,204 | 90,080 | 4,460 | 4,466 |
+| cactus | 150,000 | 88,818 | 88,750 | 206 | 225 |
+| cephalopod | 160,000 | 95,938 | 95,960 | 249 | 204 |
+| fish | 80,000 | 86,634 | 86,564 | 385 | 436 |
+| hexapod | 120,000 | 87,710 | 87,670 | 103 | 135 |
+| medusa | 160,000 | 97,406 | 97,510 | 607 | 485 |
+| quadruped | 100,000 | 52,756 | 52,750 | 30 | 54 |
+| serpent | 80,000 | 93,222 | 92,932 | 6 | 2 |
+
+Bird at seed 42 also failed fan and seam normal checks. Cactus reported
+93 and 109 mesher warnings at seeds 42 and 43 respectively.
+Label coverage alone would have missed both defects.
+
+**Eight open cases** are fern, grass, shrub and tree at both seeds. The
+first three were profiled further at seed 42. On the 777-part fern,
+`SheetMesher::planSpans` was checking clearance against other segments
+after six minutes. Each cross-section can sample 16 points, each scanning
+the segment list in `Body::otherDistance`. Grass and shrub reached
+`Mesher::contour` and `prefetchCorners` with resident memory above 12 and
+8 GiB respectively. The follow-up stopped the costly plant jobs before
+completion. The profiling samples showed active computation. These are
+observations from concurrent jobs. Q1 timing requires a separate sequential
+run. Recheck plant exports before reporting complete coverage.
+
 ## Measured (Linux, 4 cores, arthropod seed 42)
 
 | Pipeline | Triangles (cap 120 000) | Edges over 30° | Max | Time |
