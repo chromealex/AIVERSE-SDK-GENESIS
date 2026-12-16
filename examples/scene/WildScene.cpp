@@ -30,6 +30,8 @@
 //      GENESIS_WILD_TERRAIN_SUPPORT=0 selects the previous terrain and walk-to-trot controls,
 //      GENESIS_WILD_SCRIPT=slalom isolates a presentation copy on mirrored walking turns (offline),
 //      GENESIS_WILD_WALK_RECOVERY=0 disables the corrective step for comparison,
+//      GENESIS_SCENE_GRAZER_DETAIL=1 enables the native close-up treatment on supported grazers,
+//      GENESIS_WILD_SCRIPT=portrait single-animal capture, distance and focus as percentages of height,
 //      GENESIS_WILD_SCRIPT=grazer|predator follows one individual through a six-second LOD sweep,
 //      GENESIS_WILD_ALARM=1 raises one local hazard beside the followed animal (offline only),
 //      GENESIS_WILD_ANGLE=<degrees> offsets the tracking camera from the initial heading (-70),
@@ -625,7 +627,8 @@ struct App {
     }
 
     bool trial() const { return (script=="slalom" || script=="turntrot") && !net.on(); }
-    bool followAnimal() const { return script=="grazer" || script=="predator" || trial() || compareForms(); }
+    bool portrait() const { return script=="portrait" && !net.on(); }
+    bool followAnimal() const { return portrait() || script=="grazer" || script=="predator" || trial() || compareForms(); }
 
     // Frame the same hot agent after the simulation has stepped. The camera moves,
     // the animal keeps its own trajectory and the profile still chooses the LOD.
@@ -640,6 +643,7 @@ struct App {
             const float cost=distance+(a.speed<.1f ? 60.f : 0.f);
             if (cost<score) { score=cost; best=a; }
         }
+        if (portrait()) comparison.clear();
         if (!best) { painter.watch.reset(); return; }
         auto& a=*best;
         if (painter.watch!=a.id) {
@@ -686,6 +690,16 @@ struct App {
             *specimen=a;
         }
         cam.pitch=.15f+.32f*w;
+        if (portrait()) {
+            const float lead=.01f*h*float(envInt("GENESIS_WILD_FOCUS",55));
+            cam.target={a.x+lead*std::cos(a.yaw),a.y+.01f*h*float(envInt("GENESIS_WILD_HEIGHT",78)),
+                        a.z+lead*std::sin(a.yaw)};
+            cam.distance=.01f*h*float(std::clamp(envInt("GENESIS_WILD_DISTANCE",85),20,500));
+            cam.pitch=.01f*float(envInt("GENESIS_WILD_PITCH",8));
+            a.lod=0;
+            a.px=h*focal/cam.distance;
+            comparison.push_back(a);
+        }
         for (int i=0;i<12;++i) {
             const float3 eye=cam.eye();
             if (eye.y>=wild->height(eye.x,eye.z)+.4f) break;

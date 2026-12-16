@@ -20,13 +20,28 @@ def check(blob):
 
     def read(index):
         a = doc["accessors"][index]
-        view = doc["bufferViews"][a["bufferView"]]
-        dtype = np.dtype(_TYPES[a["componentType"]])
-        width = _WIDTH[a["type"]]
-        start = view.get("byteOffset", 0)+a.get("byteOffset", 0)
-        require("byteStride" not in view and start+a["count"]*width*dtype.itemsize
-                <= view.get("byteOffset", 0)+view["byteLength"] <= len(data), f"Accessor {index} out of range")
-        out = np.frombuffer(data, dtype=dtype, count=a["count"]*width, offset=start).reshape(a["count"], width)
+        def values(source, count, width, component):
+            view = doc["bufferViews"][source["bufferView"]]
+            dtype = np.dtype(_TYPES[component])
+            start = view.get("byteOffset", 0) + source.get("byteOffset", 0)
+            require("byteStride" not in view and start + count*width*dtype.itemsize
+                    <= view.get("byteOffset", 0) + view["byteLength"] <= len(data), f"Accessor {index} out of range")
+            return np.frombuffer(data, dtype=dtype, count=count*width, offset=start).reshape(count, width)
+
+        count, width, component = a["count"], _WIDTH[a["type"]], a["componentType"]
+        if "bufferView" in a:
+            out = values(a, count, width, component)
+        else:
+            require("sparse" in a, "Missing buffer view")
+            out = np.zeros((count, width), dtype=_TYPES[component])
+        if "sparse" in a:
+            sparse = a["sparse"]
+            n, indices = sparse["count"], sparse["indices"]
+            require(0 < n <= count and indices["componentType"] in (5121, 5123, 5125), "Bad sparse count or type")
+            rows = values(indices, n, 1, indices["componentType"])[:, 0]
+            require(np.all(rows[1:] > rows[:-1]) and rows[-1] < count, "Bad sparse indices")
+            out = out.copy()
+            out[rows] = values(sparse["values"], n, width, component)
         require(np.isfinite(out).all(), f"Accessor {index} is not finite")
         if "min" in a:
             require(np.allclose(out.min(axis=0), a["min"]) and np.allclose(out.max(axis=0), a["max"]),
@@ -56,6 +71,9 @@ def check(blob):
                 require(count and fields["JOINTS_0"].max()<count, "Skin joint index out of range")
                 w = fields["WEIGHTS_0"]
                 require((w>=0).all() and np.allclose(w.sum(axis=1), 1, atol=1e-5), "Weights do not sum to 1")
+            for shape in primitive.get("targets", []):
+                for i in shape.values():
+                    require(len(read(i)) == n, "Morph target count differs from vertices")
             report["vertices"] += n
     for anim in doc.get("animations", []):
         require(anim["channels"], f'Empty animation {anim.get("name")}')
@@ -67,8 +85,16 @@ def check(blob):
             t = read(sampler["input"])[:, 0]
             v = read(sampler["output"])
             require(len(t)>=2 and t[0]>=0 and np.all(np.diff(t)>0), f'Times of {anim["name"]} not increasing')
-            require(len(v)==len(t), f'Key count of {anim["name"]} differs from its times')
-            require(v.shape[1]=={"translation": 3, "rotation": 4, "scale": 3}[target["path"]], "Key width")
+            # glTF stores one scalar per morph target for each weight key.
+            outputs = 1
+            if target["path"] == "weights":
+                mesh = nodes[target["node"]].get("mesh")
+                require(mesh is not None, "Weight channel has no mesh")
+                sizes = {len(p.get("targets", [])) for p in doc["meshes"][mesh]["primitives"]}
+                require(len(sizes) == 1 and 0 not in sizes, "Inconsistent morph targets")
+                outputs = sizes.pop()
+            require(len(v)==len(t)*outputs, f'Key count of {anim["name"]} differs from its times')
+            require(v.shape[1]=={"translation": 3, "rotation": 4, "scale": 3, "weights": 1}[target["path"]], "Key width")
             if target["path"]=="rotation":
                 require(np.allclose(np.linalg.norm(v, axis=1), 1, atol=1e-5), f'Rotations of {anim["name"]} not unit')
             duration = max(duration, float(t[-1]))

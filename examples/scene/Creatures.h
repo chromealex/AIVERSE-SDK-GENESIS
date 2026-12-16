@@ -162,6 +162,7 @@ private:
             std::vector<std::string> args{baker_,vec.string(),out.string(),"--seed",std::to_string(b.seed),"--gravity",gravity,
                                           "--start",std::to_string(start)};
             if (!b.walk) args.push_back("--no-walk");
+            if (b.naturalGrazer) args.push_back("--grazer-detail");
             if (b.loft) args.push_back("--loft");
             args.push_back("--faces");                  // blendshape faces in Fear / Threat / Curious
             if (sceneFur()) args.push_back("--fur");    // fur shells / feather cards (opt-in)

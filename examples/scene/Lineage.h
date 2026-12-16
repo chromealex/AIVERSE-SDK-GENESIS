@@ -39,6 +39,7 @@ struct Breed {
     std::string coat;           // `coat` JSON (src/Coat.h) painted on the body (flyers: plumage), empty = plan colour
     std::string key;            // cache file stem: version, seed, gravity, walk and vector hashed
     I regionalLengthMm=0;       // nominal length of a regional representative for comparison
+    bool naturalGrazer=false;  // opt-in anatomy and short coat for terrestrial grazers
     std::string worldGlb;       // optional read-only world.py visual, never a cache destination
 };
 
@@ -76,6 +77,10 @@ inline Breed makeBreed(bodyplan::Niche n,int line,const eco::Genome& genes,std::
     b.loft=n==bodyplan::Niche::flyer;
     b.seed=std::uint32_t(7+line);
     b.key=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft);
+    if (const char* enabled=std::getenv("GENESIS_SCENE_GRAZER_DETAIL"); enabled && *enabled=='1' && n==bodyplan::Niche::grazer) {
+        b.naturalGrazer=true;
+        b.key+="-grazer1";
+    }
     return b;
 }
 

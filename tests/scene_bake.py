@@ -59,6 +59,52 @@ def wide_walk(baker, out, slug, g, legs):
         assert min(support) >= (len(poses)-1) * (.5 if gait["name"] == "Walk" else .18)
 
 
+def grazer_detail(baker, out):
+    """Earth founder 1, same seed and gait on the original and close-up skins."""
+    from morph_export import clip_poses, unpack
+    from gltf_check import check
+
+    def bake(slug, detail):
+        source = Path(__file__).with_name("gait_" + slug + ".vector.json")
+        target = Path(out) / f"{slug}-profile-{int(detail)}.glb"
+        args = [baker, source, target, "--seed", "8", "--gravity", ".994", "--faces"]
+        subprocess.run(args + (["--grazer-detail"] if detail else []), check=True)
+        return target.read_bytes(), json.loads(target.with_suffix(".glb.json").read_bytes())
+
+    plain, base = bake("earth", False)
+    close, high = bake("earth", True)
+    assert 2*base["faces"] < high["faces"] < 90000 and not high["missing"]
+    for field in ("gaits", "stride", "speed", "cycle", "hip", "pattern"):
+        assert high[field] == base[field], field
+    def clips(blob):
+        return [(a["name"], a["seconds"]) for a in check(blob)["animations"]]
+    assert clips(plain) == clips(close)
+    assert close == bake("earth", True)[0], "non-deterministic detail"
+    assert bake("dense", False)[0] == bake("dense", True)[0], "six-legged fallback"
+
+    def feet(blob, meta):
+        doc, data = unpack(blob)
+        tips = []
+        for n in meta["legNodes"]:
+            while doc["nodes"][n].get("children"):
+                n, = doc["nodes"][n]["children"]
+            tips.append(n)
+        assert len(set(tips)) == 4
+        poses = {}
+        for gait in meta["gaits"]:
+            for time, world in clip_poses(doc, data, gait["name"]):
+                for leg, tip in enumerate(tips):
+                    poses[gait["name"], time, leg] = world[tip][1]
+        return poses
+
+    before, after = feet(plain, base), feet(close, high)
+    assert before.keys() == after.keys()
+    drift = max(math.dist(v, after[k]) for k, v in before.items())
+    print(f'Earth close-up {base["faces"]} -> {high["faces"]} triangles, '
+          f'{len(plain)} -> {len(close)} bytes, max toe displacement over {len(before)} samples {drift:.8f} m')
+    assert drift <= 1e-5
+
+
 def main():
     baker, vector, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
@@ -68,6 +114,7 @@ def main():
             os.remove(path)
     wide_walk(baker, out, "sun", .9, 4)
     wide_walk(baker, out, "dense", 3, 6)
+    grazer_detail(baker, out)
     t0 = time.time()
     subprocess.run([baker, vector, glb, "--gravity", "1"], check=True)
     seconds = time.time() - t0

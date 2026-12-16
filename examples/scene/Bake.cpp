@@ -1,6 +1,6 @@
 // genesis_bake: one creature of the demo scene, morphospace/1 vector -> skinned, walking GLB.
 //
-//   genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json] [--loft] [--blend] [--plant] [--faces] [--fur]
+//   genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json] [--loft] [--blend] [--plant] [--faces] [--fur] [--grazer-detail]
 //
 // Writes out.glb and out.glb.json (the sidecar of Bake.h: gait stride and speed, leg nodes, ground),
 // both through a temporary file and a rename, so a reader never sees half a file. Exit 0 on success,
@@ -29,7 +29,7 @@ void put(const std::string& path,const std::string& bytes) {
 int main(int argc,char** argv) try {
     using namespace aiverse::genesis::scene;
     if (argc<3) {
-        std::cerr<<"usage: genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json] [--loft] [--blend] [--plant] [--faces] [--fur]\n";
+        std::cerr<<"usage: genesis_bake <vector.json> <out.glb> [--seed N] [--gravity G] [--start K] [--no-walk] [--coat coat.json] [--loft] [--blend] [--plant] [--faces] [--fur] [--grazer-detail]\n";
         return 2;
     }
     bake::Options o;
@@ -52,6 +52,7 @@ int main(int argc,char** argv) try {
         else if (a=="--loft") { o.loft=true; o.motion=true; o.manoeuvres=true; }
         else if (a=="--blend") { o.blend=true; o.motion=true; o.manoeuvres=true; }
         else if (a=="--plant") { o.tubes=true; o.walk=false; o.motion=true; o.crown=true; }
+        else if (a=="--grazer-detail") { o.grazerDetail=true; o.faces=true; }
         else if (a=="--faces") o.faces=true;   // blendshape face on one skin (MorphFace.h)
         else if (a=="--fur") o.fur=true;       // fur shells / feather cards from --coat (MorphFur.h)
         else { std::cerr<<"genesis_bake: unknown option "<<a<<"\n"; return 2; }

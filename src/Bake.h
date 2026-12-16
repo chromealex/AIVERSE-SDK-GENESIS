@@ -24,6 +24,7 @@
 #include "MorphCoat.h"
 #include "MorphFace.h"
 #include "MorphFur.h"
+#include "MorphGrazer.h"
 #include <optional>
 #include <chrono>
 #include <cstdio>
@@ -74,6 +75,7 @@ struct Options {
     bool fur=false;
     std::optional<mo::CoatLook> hair;   // the fur look when there is no coat reply (the player's hair)
     mo::FurOptions furOptions;
+    bool grazerDetail=false;  // eligible bilateral furred grazer plans only
 };
 
 struct Result {
@@ -101,7 +103,8 @@ using mo::unfold;
 using mo::undegenerate;
 using mo::strip;
 
-inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
+inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution,
+                     const mo::grazer::Profile* detail=nullptr) {
     using clock=std::chrono::steady_clock;
     const auto t0=clock::now();
     mo::PartMeshOptions po;
@@ -148,6 +151,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     surface=mo::unwrap(surface);
     mo::Skin skin=mo::bindSkin(plan,surface);
     mo::Materials pbr=o.coat ? mo::buildCoatMaterials(plan,surface,o.seed,*o.coat) : mo::buildMaterials(plan,surface,o.seed);
+    if (detail) mo::grazer::paint(*detail,plan,surface,pbr,o.seed);
     std::vector<mo::MorphTarget> targets;
     if (o.faces && o.skinned) targets=mo::faceTargets(plan,surface);
     std::vector<mo::AnimClip> clips;
@@ -201,19 +205,30 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     // Fur and feathers last: they copy the skin, the blendshape offsets and the coat colours.
     // Without a coat reply: the plan's own cover, hair about 1.2 % of the body's length.
     std::optional<mo::CoatLook> planLook;
-    if (o.fur && !o.coat && !o.hair) {
+    if ((o.fur || detail) && !o.coat && !o.hair) {
         double lo[3]={INFINITY,INFINITY,INFINITY}, hi[3]={-INFINITY,-INFINITY,-INFINITY};
         for (const auto& p:surface.positions) for (int k=0;k<3;++k) lo[k]=std::min(lo[k],p[std::size_t(k)]), hi[k]=std::max(hi[k],p[std::size_t(k)]);
         mo::CoatLook k;
         k.cover=plan.parts.at(0).cover;
         k.lengthM=std::clamp(.012*std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]}),.003,.05);
         k.featureM=k.cover=="feathers" ? .4*k.lengthM : .001;
+        if (detail) {
+            k.lengthM=.006*detail->trunk;
+            k.featureM=.00075*detail->trunk;
+        }
         planLook=k;
     }
     const mo::CoatLook* look=o.coat ? &*o.coat : o.hair ? &*o.hair : planLook ? &*planLook : nullptr;
-    if (o.fur && look && o.skinned && !o.usd) {
+    const std::size_t baseCount=surface.positions.size();
+    if (detail) mo::grazer::Details{surface,skin,pbr,targets}.apply(*detail,plan);
+    if ((o.fur || detail) && look && o.skinned && !o.usd) {
         auto fo=o.furOptions;
         if (o.faces) fo.bare=mo::mouthMask(plan,surface);
+        if (detail) {
+            fo.shells=2;
+            fo.bare.resize(baseCount);
+            fo.bare.resize(surface.positions.size(),1);
+        }
         auto grown=mo::growCoat(plan,surface,skin,pbr,targets,*look,o.seed,fo);
         r.shellFaces=grown.shellFaces; r.cards=grown.cards;
         asset.lods=std::move(grown.lods);
@@ -248,7 +263,8 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
 
 // Throws std::runtime_error when every rung from o.start on fails.
 inline Result bake(const std::string& vector,const Options& o) {
-    const auto plan=mo::buildPlan(mo::parseTraits(vector),o.seed);
+    auto plan=mo::buildPlan(mo::parseTraits(vector),o.seed);
+    const auto detail=o.grazerDetail && o.skinned && !o.usd ? mo::grazer::refine(plan) : std::nullopt;
     std::vector<std::string> failures;
     Result best;
     const auto& rungs=ladder();
@@ -257,7 +273,7 @@ inline Result bake(const std::string& vector,const Options& o) {
     for (std::size_t k=std::size_t(std::max(o.start,0));k<end;++k) {
         if (!o.progress.empty()) std::ofstream(o.progress)<<k<<"\n";
         try {
-            Result r=bakeAt(plan,o,rungs[k]);
+            Result r=bakeAt(plan,o,rungs[k],detail ? &*detail : nullptr);
             r.rung=int(k);
             if (r.missing==0) { r.failures=failures; return r; }
             // Parts lost (thin legs, horns): keep looking for a rung that keeps them, remember the best.
@@ -272,6 +288,11 @@ inline Result bake(const std::string& vector,const Options& o) {
         }
     }
     if (!best.glb.empty()) { best.failures=failures; return best; }
+    if (detail) {
+        Options fallback=o;
+        fallback.grazerDetail=false;
+        return bake(vector,fallback);
+    }
     std::string all="no rung of the ladder meshed this plan";
     for (const auto& f:failures) all+="\n  "+f;
     throw std::runtime_error(all);
