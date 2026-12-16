@@ -38,6 +38,7 @@ struct Breed {
     bool loft=false;            // lofted body (MorphLoft.h) with flight clips: flyers, whose feathers the SDF mesher cannot finish
     std::string coat;           // `coat` JSON (src/Coat.h) painted on the body (flyers: plumage), empty = plan colour
     std::string key;            // cache file stem: version, seed, gravity, walk and vector hashed
+    I regionalLengthMm=0;       // nominal length of a regional representative for comparison
     std::string worldGlb;       // optional read-only world.py visual, never a cache destination
 };
 

@@ -32,7 +32,7 @@ Next integration (Dec 16, 2026)
 
 - [~] 3, 4. [Both quadrupeds pass the original Q1 geometry checks](docs/morph-runtime.md#bounded-joint-and-crease-correction-macos-arm64-16-dec-2026). Resolve remaining animal seams and triangle budgets.
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
-- [~] 2c, 7, 9. Render distinct body models for the same animal niche across biomes.
+- [x] 2c, 7, 9. [Render distinct body models](docs/living.md#местные-формы-животных) for the same animal niche across biomes.
 - [~] Stage 2. Check interactive Studio and Unreal imports where installed and record outstanding steps.
 - [~] Stage 3. Show one lineage on six planets with reproducible inputs and captures.
 

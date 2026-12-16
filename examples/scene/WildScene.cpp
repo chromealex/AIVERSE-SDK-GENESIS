@@ -24,6 +24,8 @@
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_POST=0/1 post-processing (PRISMA) off/on whatever the quality profile says,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
+//      GENESIS_WILD_REGIONAL=0 keeps planet-level bodies without changing settlement,
+//      GENESIS_WILD_SCRIPT=biomes compares two local grazer models at the same scale (offline),
 //      GENESIS_WILD_SCRIPT=turntrot accelerates a presentation copy into a winding turn (offline),
 //      GENESIS_WILD_TERRAIN_SUPPORT=0 selects the previous terrain and walk-to-trot controls,
 //      GENESIS_WILD_SCRIPT=slalom isolates a presentation copy on mirrored walking turns (offline),
@@ -170,6 +172,7 @@ struct App {
     double scriptT=0,slalomTime=0;
     float startYaw=0;
     std::optional<living::Instance> specimen;
+    std::vector<living::Instance> comparison;
     bool alarmPending=false;
     std::string recordDir;
     int recordFrames=0, recorded=0, recordPending=0;
@@ -279,6 +282,9 @@ struct App {
         // Gene lines: one per grazer founder line of the ecosystem's opening, the same lines (and the
         // same herd seed) genesis_scene bakes, so both apps share the creature cache.
         painter.watch.reset();
+        comparison.clear();
+        specimen.reset();
+        painter.logForms=compareForms();
         if (followAnimal()) scriptT=0;
         alarmPending=followAnimal() && envInt("GENESIS_WILD_ALARM",0)!=0;
         auto all=breeds(spec,"genesis-scene-0");
@@ -315,7 +321,10 @@ struct App {
             std::printf("; %zu plant layers\n",spec.plants.size());
         }
         std::printf("%s",living::describe(species).c_str());
-        const auto ground=forageGround(spec);
+        std::shared_ptr<const biome::Atlas> visualAtlas;
+        const bool regional=envInt("GENESIS_WILD_REGIONAL",1)!=0;
+        if (!regional) std::puts("wild bodies: planetary plans");
+        const auto ground=forageGround(spec,regional ? &visualAtlas : nullptr);
         living::Config cfg=wildConfig(spec,quality::config(netSim ? quality::profile(*netSim).sim : prof.sim));
         // GENESIS_WILD_YEAR=0..1: the year's phase at the start, from midwinter (0.5: midsummer).
         if (const char* y=std::getenv("GENESIS_WILD_YEAR"); y && *y) cfg.yearStart=float(std::atof(y));
@@ -337,7 +346,7 @@ struct App {
             return footing::surface([this](float u,float v) { return wild->height(u,v); },x,z);
         };
         if (!envInt("GENESIS_WILD_FOOTING",1)) painter.footGround={};
-        painter.setBreeds(all);   // after build: build releases the previous world's bodies
+        painter.setBreeds(std::move(all),spec,visualAtlas.get());   // after build: build releases the previous world's bodies
         land.release(*dev);
         land.setup(spec,ground);
         land.vegetation=[this](float x,float z) { return wild ? wild->vegetation(x,z) : 1.f; };
@@ -578,8 +587,45 @@ struct App {
         return std::nullopt;
     }
 
+    bool compareForms() const { return script=="biomes" && !net.on(); }
+    // A matched view of two actual loaded population members. Only their
+    // presentation copies stand together. The simulator retains all poses.
+    void formCamera() {
+        if (comparison.empty()) {
+            living::View all;
+            all.lodPx={0,0,0,0};
+            wild->collect(all,visible);
+            I small=0,large=0;
+            living::Instance left{},right{};
+            for (const auto& a:visible) {
+                const auto n=wild->species()[a.species].niche;
+                if (n!=bodyplan::Niche::grazer || a.young) continue;
+                const int slot=painter.regional(n,a.biome);
+                if (slot<0) continue;
+                const I length=painter.breeds()[slot].regionalLengthMm;
+                if (length>large) { right=a; large=length; }
+                if (!small || length<small) { left=a; small=length; }
+            }
+            if (!small || large==small) return;
+            comparison={left,right};
+            const float length=float(large)*.001f;
+            for (int i=0;i<2;++i) {
+                auto& a=comparison[i];
+                a.x=player.x+(i ? .90f : -.90f)*length;
+                a.z=player.z;
+                a.y=wild->height(a.x,a.z);
+                a.yaw=.38f;
+                a.scale=1; a.speed=0; a.lod=0; a.px=320; a.act=living::Act::calm;
+            }
+        }
+        const float span=comparison[1].x-comparison[0].x;
+        cam.target={player.x,(comparison[0].y+comparison[1].y)*.5f+.27f*span,player.z};
+        cam.distance=span*1.83f;
+        cam.pitch=.18f; cam.yaw=0;
+    }
+
     bool trial() const { return (script=="slalom" || script=="turntrot") && !net.on(); }
-    bool followAnimal() const { return script=="grazer" || script=="predator" || trial(); }
+    bool followAnimal() const { return script=="grazer" || script=="predator" || trial() || compareForms(); }
 
     // Frame the same hot agent after the simulation has stepped. The camera moves,
     // the animal keeps its own trajectory and the profile still chooses the LOD.
@@ -848,7 +894,8 @@ struct App {
                 std::printf("event %s %s at %.0f,%.0f\n",living::name(e.kind),bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
         }
         const int W=d.framebufferWidth(), H=d.framebufferHeight();
-        if (followAnimal()) animalCamera(H);
+        if (compareForms()) formCamera();
+        else if (followAnimal()) animalCamera(H);
         // Keep the visual streaming rings under the subject, without moving the
         // player's simulation interest or changing the population ledger.
         const float focusX=painter.watch ? cam.target.x : player.x;
@@ -872,7 +919,8 @@ struct App {
         const mat4 vp=cam.proj(float(W)/float(std::max(H,1)),false)*cam.view();
         v.viewProj=vp.m;
         quality::apply(look,v);
-        if (specimen) visible.assign(1,*specimen);
+        if (!comparison.empty()) visible=comparison;
+        else if (specimen) visible.assign(1,*specimen);
         else wild->collect(v,visible);
         if (bakery) painter.adopt(d,*bakery);
         const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
@@ -880,7 +928,7 @@ struct App {
         RealmView::Stats rs;
         if (realm) rs=realmView.draw(renderer,*realm,eye,wild->time(),&figure,float(dt));
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
-        if (figure.ready()) {
+        if (comparison.empty() && figure.ready()) {
             figure.step(float(dt),wild->riding(me()) ? 0.f : playerSpeed,crouch);
             // A suit where a person cannot breathe or bear the planet (Surface.h): pale cloth, a glass helmet.
             const bool suit=!spec.look.breathable && !spectator;
@@ -889,7 +937,7 @@ struct App {
                 const float3 hd=figure.head();
                 renderer.drawMesh(helmet,mat4::translate({hd.x,hd.y+.07f,hd.z}),{.75f,.85f,.95f,.35f},render::kDrawTransparent|render::kDrawNoCastShadow);
             }
-        } else {
+        } else if (comparison.empty()) {
             const float k=crouch ? .65f : 1.f;
             renderer.drawMesh(avatar,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing)*mat4::scale({1,k,1}),
                               spectator ? float4{.6f,.6f,.7f,.5f} : float4{.85f,.3f,.2f,1});

@@ -27,7 +27,8 @@ inline living::Ground wildGround(const Spec& s) {
     return g;
 }
 // Build the atlas once. Capture its owner with the non-owning Landscape map.
-inline living::Ground forageGround(const Spec& s) {
+inline living::Ground forageGround(const Spec& s,std::shared_ptr<const biome::Atlas>* visual=nullptr) {
+    if (visual) visual->reset();
     auto g=wildGround(s);
     if (!s.planned || !s.grazerLiving) return g;
     biome::Planet p;
@@ -40,6 +41,10 @@ inline living::Ground forageGround(const Spec& s) {
     const auto site=[map,height=g.height](float x,float z) {
         return map.biome(std::lround(x*1000),std::lround(z*1000),std::lround(height(x,z)*1000));
     };
+    if (visual) {
+        *visual=at;
+        g.biome=[at,site](float x,float z) { return site(x,z); };
+    }
     // Use annual carrying density relative to the home biome. For niches
     // absent there (notably swimmers), use their richest biome. These are
     // ratios only: game density and territory spacing stay upper bounds.

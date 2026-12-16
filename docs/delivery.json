@@ -5,7 +5,7 @@
   "status": "prototype",
   "animalSeams": {"roadmap":"3, 4","scope":"Sharp seams on Q1 animals","status":"quadruped seeds 42 and 43 passed native geometry validation, other cases open","evidence":["src/MorphLabel.h","tests/MorphSheet.cpp","tests/morph_q1_smooth.py","docs/morph-runtime.md"]},
   "plantMemory": {"roadmap":"3, 5","scope":"Peak memory for native plant meshing","status":"peak RSS reduced on matched workloads, full Q1 plant coverage pending","evidence":["src/MorphMesher.h","src/MorphSdf.h","src/MorphSheet.h","src/MorphTopology.h","tests/MorphSheet.cpp","tests/morph_plant_memory.py","docs/plant-memory.md"]},
-  "regionalBodies": {"roadmap":"2c, 7, 9","scope":"Distinct animal bodies by biome","status":"in progress"},
+  "regionalBodies": {"roadmap":"2c, 7, 9","scope":"Distinct animal bodies by biome","status":"verified in both numeric modes and on Metal","evidence":["src/Living.h","examples/scene/RegionalForms.h","examples/scene/WildScene.cpp","tests/Ecology.cpp","tests/Kit.cpp","tests/WildNet.cpp","docs/living-ecology.md","docs/living.md","docs/fauna/wild-biomes.png"]},
   "liveEditors": {"roadmap":"Stage 2","scope":"Interactive Studio and Unreal import checks","status":"in progress"},
   "sixPlanets": {"roadmap":"Stage 3","scope":"One lineage across six planets","status":"in progress"},
   "referenceQ1": {"roadmap":"3, 4","scope":"C++ generator against the Q1 reference set","status":"20 of 28 exports measured, Q1 not accepted","evidence":["tests/morph_q1_matrix.py","tests/morph_q1_matrix_checks.py","docs/morph-runtime.md"]},

@@ -216,6 +216,8 @@ struct Ground {
     // Static share of eligible herds that settle here (permille). Like
     // height, this must be the same on every load and on every peer.
     std::function<I(Niche,float,float)> settlement;
+    // Optional visual identity of the original site, independent of migration.
+    std::function<int(float,float)> biome;
 };
 
 struct Config {
@@ -286,6 +288,7 @@ struct Instance {
     float x=0, y=0, z=0, yaw=0, scale=1;
     float speed=0, phase=0; // m/s and the stride or beat phase in [0,1)
     float px=0;             // projected height in pixels (collect()), for LOD and mesh residency
+    int biome=-1;           // natal biome, presentation only (-1: no local model)
 };
 
 // What the camera sees: position, vertical field of view and viewport height decide the
@@ -651,7 +654,12 @@ public:
         snap::In a{b};
         state(a);
         events_.clear();
-        return a.ok && a.at==b.size();
+        if (!a.ok || a.at!=b.size()) return false;
+        if (ground_.biome) for (const auto& [key,r]:regions_) {
+            for (int i:r.herds) if (std::size_t(i)>=herds_.size()) return false;
+            restoreBiomes(r);
+        }
+        return true;
     }
 
     // All hot agents (for tests and debug drawing).
@@ -701,6 +709,7 @@ private:
     struct Herd {
         std::uint64_t id=0, region=0;
         int species=0, line=0, size=0;
+        int biome=-1;  // derived from immutable sites, outside snapshot and digest
         float homeX=0, homeZ=0, wanderM=20;
         float fa=0, fb=0, pa=0, pb=0;     // wander path frequencies (rad/s) and phases
         float offX=0, offZ=0;              // displacement from the path after a hot spell (decays)
@@ -1078,6 +1087,76 @@ private:
         for (auto k:drop) unload(k);
     }
 
+    static std::uint64_t herdId(std::uint64_t k,int si,int i) {
+        return detail::mix(k^(std::uint64_t(si)<<56)^std::uint64_t(i)*0x2545f4914f6cdd1dULL)|1;
+    }
+
+    // One deterministic sequence for spawning and for recovering a visual
+    // birthplace after a network snapshot. Site numbers include rejected herds.
+    template<class F>
+    void sites(int cx,int cz,int si,float herdsExpected,float flood,F make) const {
+        const auto& s=sp_[si];
+        const auto k=detail::key(cx,cz);
+        const float R=cfg_.regionM, x0=cx*R, z0=cz*R;
+        if (s.social.territoryMm>0) {
+            // Territories tile the land: one group per lattice cell of its share of area (the
+            // cell is the square of the territory's circle), home jittered inside the cell.
+            // A pure function of the cell, so every region agrees on who lives where.
+            const float S=float(s.social.territoryMm)*.001f*1.7725f;
+            const int ix0=int(std::floor(x0/S)), ix1=int(std::floor((x0+R)/S));
+            const int iz0=int(std::floor(z0/S)), iz1=int(std::floor((z0+R)/S));
+            int i=0;
+            for (int iz=iz0;iz<=iz1;++iz) for (int ix=ix0;ix<=ix1;++ix) {
+                const std::uint64_t hc=detail::mix(seed_^detail::mix(detail::key(ix,iz)*131+std::uint64_t(si)*0x9e37+0x7e11));
+                const float hx=(float(ix)+.25f+.5f*detail::unit(hc))*S, hz=(float(iz)+.25f+.5f*detail::unit(detail::mix(hc^0x5555)))*S;
+                if (hx<x0 || hx>=x0+R || hz<z0 || hz>=z0+R || !habitat(s.niche,hx,hz,flood)) continue;
+                make(hx,hz,i++);
+            }
+            return;
+        }
+        std::uint64_t h=detail::mix(seed_^detail::mix(k*31+std::uint64_t(si)*0x9e37));
+        int n=int(herdsExpected);
+        if (detail::unit(h)<herdsExpected-float(n)) ++n;
+        for (int i=0;i<n;++i) {
+            h=detail::mix(h+0x632be59bd9b4e019ULL);
+            // Try a few spots for this herd's habitat.
+            float hx=0, hz=0;
+            bool ok=false;
+            for (int t=0;t<6 && !ok;++t) {
+                h=detail::mix(h+t);
+                hx=x0+detail::unit(h)*R;
+                hz=z0+detail::unit(detail::mix(h^0x5555))*R;
+                ok=habitat(s.niche,hx,hz,flood);
+            }
+            if (!ok) continue;
+            make(hx,hz,i);
+        }
+    }
+
+    // Reconstruct only the visual field. A receding flood or a change in
+    // food supply must not change an existing id's shape. Enumerate the dry
+    // sites up to the maximum possible grazer density; do not settle again.
+    void restoreBiomes(const Region& r) {
+        const auto k=detail::key(r.cx,r.cz);
+        const float km2=cfg_.regionM*cfg_.regionM*1e-6f;
+        // The region ledger is in species and site order, even after filtering.
+        auto member=r.herds.begin();
+        while (member!=r.herds.end()) {
+            const int si=herds_[*member].species;
+            if (std::size_t(si)>=sp_.size()) return;
+            const auto& s=sp_[si];
+            auto end=member;
+            while (end!=r.herds.end() && herds_[*end].species==si) herds_[*end++].biome=-1;
+            const float mean=float(s.groupMin+s.groupMax)*.5f;
+            const float limit=float(s.perKm2)*km2/mean*(si==grazers_ ? 3.f : 1.f);
+            sites(r.cx,r.cz,si,limit,0,[&](float x,float z,int i) {
+                if (member!=end && herds_[*member].id==herdId(k,si,i))
+                    herds_[*member++].biome=ground_.biome(x,z);
+            });
+            member=end;
+        }
+    }
+
     void load(int cx,int cz) {
         const auto k=detail::key(cx,cz);
         Region r{cx,cz,{}};
@@ -1096,13 +1175,14 @@ private:
             const auto make=[&](float hx,float hz,int i) {
                 Herd hd;
                 hd.region=k;
-                hd.id=detail::mix(k^(std::uint64_t(si)<<56)^std::uint64_t(i)*0x2545f4914f6cdd1dULL)|1;
+                hd.id=herdId(k,si,i);
                 // Filter an already placed candidate, including territorial groups.
                 // Neither reroll a rejected home nor renumber subsequent herds.
                 if (ground_.settlement) {
                     const I share=ground_.settlement(s.niche,hx,hz);
                     if (I(detail::mix(seed_^hd.id)%1000)>=share) return;
                 }
+                if (ground_.biome && flood_==0) hd.biome=ground_.biome(hx,hz);
                 hd.species=si;
                 hd.line=s.lines.empty() ? 0 : int(detail::mix(hd.id^7)%s.lines.size());
                 // Hunting pressure on a line makes it rarer in the herds generated from now on.
@@ -1133,44 +1213,13 @@ private:
                 ++ordinal;
                 r.herds.push_back(addHerd(std::move(hd)));
             };
-            if (s.social.territoryMm>0) {
-                // Territories tile the land: one group per lattice cell of its share of area (the
-                // cell is the square of the territory's circle), home jittered inside the cell.
-                // A pure function of the cell, so every region agrees on who lives where.
-                const float S=float(s.social.territoryMm)*.001f*1.7725f;
-                const int ix0=int(std::floor(x0/S)), ix1=int(std::floor((x0+R)/S));
-                const int iz0=int(std::floor(z0/S)), iz1=int(std::floor((z0+R)/S));
-                int i=0;
-                for (int iz=iz0;iz<=iz1;++iz) for (int ix=ix0;ix<=ix1;++ix) {
-                    const std::uint64_t hc=detail::mix(seed_^detail::mix(detail::key(ix,iz)*131+std::uint64_t(si)*0x9e37+0x7e11));
-                    const float hx=(float(ix)+.25f+.5f*detail::unit(hc))*S, hz=(float(iz)+.25f+.5f*detail::unit(detail::mix(hc^0x5555)))*S;
-                    if (hx<x0 || hx>=x0+R || hz<z0 || hz>=z0+R || !habitat(s.niche,hx,hz)) continue;
-                    make(hx,hz,i++);
-                }
-                continue;
-            }
-            std::uint64_t h=detail::mix(seed_^detail::mix(k*31+std::uint64_t(si)*0x9e37));
-            int n=int(herdsExpected);
-            if (detail::unit(h)<herdsExpected-float(n)) ++n;
-            for (int i=0;i<n;++i) {
-                h=detail::mix(h+0x632be59bd9b4e019ULL);
-                // Try a few spots for this herd's habitat.
-                float hx=0, hz=0;
-                bool ok=false;
-                for (int t=0;t<6 && !ok;++t) {
-                    h=detail::mix(h+t);
-                    hx=x0+detail::unit(h)*R;
-                    hz=z0+detail::unit(detail::mix(h^0x5555))*R;
-                    ok=habitat(s.niche,hx,hz);
-                }
-                if (!ok) continue;
-                make(hx,hz,i);
-            }
+            sites(cx,cz,si,herdsExpected,flood_,make);
         }
         if (eco_.params().present) {
             eco_.touch(I((x0+R*.5f)*1000.f),I((z0+R*.5f)*1000.f));
             for (int hi:r.herds) ecoMask(herds_[hi]);
         }
+        if (ground_.biome && flood_>0) restoreBiomes(r);
         regions_.emplace(k,std::move(r));
         ++stats_.generated;
     }
@@ -1201,10 +1250,11 @@ private:
         return int(herds_.size())-1;
     }
 
-    bool habitat(Niche n,float x,float z) const {
+    bool habitat(Niche n,float x,float z) const { return habitat(n,x,z,flood_); }
+    bool habitat(Niche n,float x,float z,float flood) const {
         const float y=ground_.height(x,z);
         if (n==Niche::swimmer) return y<ground_.sea-1.5f;
-        return y>ground_.sea+flood_+.3f;
+        return y>ground_.sea+flood+.3f;
     }
 
     // ------------------------------------------------ warm herds: a point on a path
@@ -1253,6 +1303,7 @@ private:
         } else slot(h,m,ox,oz);
         const float yaw=f ? f->yaw : pathHeading(h,t);
         Instance in;
+        in.biome=h.biome;
         in.id=h.id*64+std::uint64_t(m);
         in.species=std::uint16_t(h.species);
         in.line=std::uint16_t(h.line);
@@ -2149,6 +2200,7 @@ private:
 
     Instance instance(const Agent& g) const {
         Instance in;
+        if (g.herd>=0) in.biome=herds_[g.herd].biome;
         in.id=g.id; in.species=std::uint16_t(g.species); in.line=std::uint16_t(g.line);
         in.x=g.x; in.y=g.y; in.z=g.z; in.yaw=g.heading; in.scale=g.scale;
         in.speed=g.speed; in.phase=g.phase; in.act=g.act;

@@ -4,6 +4,8 @@
 // with every species; replies the kit cannot read are refused with a reason; a typo next to a
 // catalogue planet is an error, not a silent fallback; exoplanet keys go with the catalogue id.
 #include "Kit.h"
+#include "../examples/scene/RegionalForms.h"
+#include "../examples/scene/Wild.h"
 #include "engine/platform/Plugins.h"
 #include <cstdio>
 #include <stdexcept>
@@ -55,12 +57,44 @@ std::size_t bakeAll(const kit::Planet& p) {
     }
     return bytes;
 }
+// Check actual skinned meshes from local plans, independent of texture or filename.
+void localMeshes() {
+    namespace scene=genesis::scene;
+    using Niche=genesis::bodyplan::Niche;
+    const auto world=call(R"({"preset":"earth","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]})");
+    CHECK(world.ok);
+    const auto spec=scene::readWorld(world.data);
+    std::shared_ptr<const genesis::biome::Atlas> atlas;
+    auto ground=scene::forageGround(spec,&atlas);
+    CHECK(atlas && ground.biome);
+    auto breeds=scene::breeds(spec,"genesis-scene-0");
+    const auto count=breeds.size();
+    scene::RegionalForms palette;
+    palette.append(breeds,spec,*atlas);
+    CHECK(breeds.size()<=count+scene::RegionalForms::perNiche*genesis::bodyplan::niches.size());
+    std::vector<std::pair<int,int>> mesh;
+    for (std::size_t i=count;i<breeds.size();++i) if (breeds[i].niche==Niche::grazer) {
+        scene::bake::Options options;
+        options.blend=true;
+        options.live=true;
+        options.seed=breeds[i].seed;
+        const auto result=scene::bake::bake(breeds[i].vector,options);
+        CHECK(result.walking && result.bones>0 && result.faces>500);
+        mesh.emplace_back(result.vertices,result.faces);
+    }
+    CHECK(mesh.size()>=2 && mesh.size()<=scene::RegionalForms::perNiche);
+    CHECK(std::any_of(mesh.begin(),mesh.end(),[&](auto m){return m!=mesh.front();}));
+    std::printf("regional grazer meshes");
+    for (const auto& m:mesh) std::printf(" %d/%d",m.first,m.second);
+    std::puts("");
+}
 } // namespace
 
 int main() {
     try {
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
         const std::string pin=",\"schema\":"+std::to_string(kit::kSchema)+"}";
+        localMeshes();
         // Earth, a real exoplanet, a red star, and a world of the designer's own keys.
         for (const std::string r : {std::string(R"({"preset":"earth","seed":7)"),std::string(R"({"planet":"kepler-452b")"),
                                     std::string(R"({"preset":"redStar")"),
