@@ -6,6 +6,11 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Restore visible strides for wide-legged grazers in the hot and 3 g
+  chapters of the [six-planet film](docs/evolution.md#один-предок-шесть-миров).
+  Native gait playback follows scaled ground speed. The new
+  `genesis-bake/5` cache key regenerates old walking clips.
+
 - A [live Studio MCP check](docs/studio.md#три-вида-в-открытом-проекте-studio)
   locks three role recipes and verifies their saved contents. The
   [Unreal procedure](docs/export.md#проверка-трёх-ролей) adds an offline

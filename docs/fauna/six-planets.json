@@ -365,7 +365,7 @@
   {
     "slug": "sun",
     "title": "Жаркий мир",
-    "angle": -96,
+    "angle": -88,
     "request": {
       "preset": "earth",
       "seed": 0,
@@ -485,7 +485,7 @@
   {
     "slug": "dense",
     "title": "Гравитация 3 g",
-    "angle": -103,
+    "angle": 86,
     "request": {
       "preset": "earth",
       "seed": 0,

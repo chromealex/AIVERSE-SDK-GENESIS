@@ -56,11 +56,18 @@ similarity: `v = sqrt(Fr * g * L)` with `Fr = froudePermille/1000` (default 0.25
 longer cycles; big animals walk faster with longer periods. `L` is measured above the
 lowest leg tip.
 
-Reach limit: every stance target must stay within 97 % of its chain length from the
-hip (hip raised by the bob, shifted by the sway). The walk first lowers the body by up to
+For legs splayed outward by at least half the hip height, the solver reserves
+room for the fore-aft part of stance before capping the stride. It brings
+the foot toward its hip only when the desired stride needs more reach, by
+at most 20 % of the lateral hip-to-tip offset. The foot stays on its side
+of the hip. The walk, faster gaits and their transition clips all use the
+same lateral track. The original skeleton and rest posture remain unchanged.
+
+Stance targets use 97 % of chain length as the reach limit, including
+the vertical and sideways movement of the hip. The walk lowers the body by up to
 8 % of `L` (`crouchUm`) to lengthen the reach. If the stride is still too long it is
-capped, `"reachLimited": true` is set and the cadence rises instead: the speed always
-stays the Froude speed `v`, and `T = stride / v`. The earth deer crouches about 7 % and
+capped, `"reachLimited": true` is set and the cadence rises. Speed remains at the
+Froude speed `v`, and `T = stride / v`. The earth deer crouches about 7 % and
 steps faster (its front legs stand at 94 % extension at rest).
 
 Plantigrade feet: on a sagittal chain of three or more segments whose last segment is
@@ -190,14 +197,21 @@ give the same samples.
 
 - `Library::from(names, durations, gaitSpeeds, cruise)` reads clip names (the `Walk`, ladder,
   `<A>To<B>`, action, emotion and motion clips above) and the gait speeds the bake wrote
-  (`genesis-bake/3` sidecar `gaits`).
+  (`genesis-bake/5` sidecar `gaits`). The version also enters the cache key
+  to avoid replaying earlier clips after the reach correction.
 - `Input`: `dt`, `speed` (m/s at the baked size), `turn` (rad/s, + = left), `climb` (m/s),
-  `medium` (ground / water / air), `mood` (calm / fear / threat / curious), `cruise`.
+  `medium` (ground / water / air), `mood` (calm / fear / threat / curious), `cruise`,
+  and optional `trackSpeed` (m/s in the unscaled rig, negative by default).
 - Ground: below 0.15 x cruise the animal stands: `Fear` / `Threat` / `Curious` for a mood, else
   `Idle`. Moving, the rung of the gait ladder comes from speed, with 10 % hysteresis around the
   midpoints between rungs; a change goes one rung at a time and waits for the current cycle to
-  end, then plays the baked transition whole and continues the next gait from where it ended (no
-  foot slides), else cross-fades for 0.25 s. Clip rate = speed / gait speed, clamped 0.5..2.
+  end, then plays the baked transition whole and continues the next gait from where it ended.
+  A missing transition falls back to a 0.25 s cross-fade. The default clip rate is
+  speed / gait speed, clamped to 0.5–2. Native scene bodies select the gait
+  using speed divided by the square root of the instance scale. They set
+  `Input::trackSpeed` to ground speed divided by scale for steady clip playback.
+  This rate can fall below 0.5 so a slowly moving animal covers one scaled
+  stride per cycle. The 2× playback cap still applies.
 - Water: `Paddle` for walkers; `SwimLeft` / `SwimRight` turning faster than 0.6 rad/s, `Jet` or
   `SwimFast` above 1.5 x cruise, else `Swim` (`Slither` for limbless bodies).
 - Air: `Dive` sinking faster than 1 m/s, `BankLeft` / `BankRight` turning faster than 0.5 rad/s,

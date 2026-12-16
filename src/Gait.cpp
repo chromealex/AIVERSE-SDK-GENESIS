@@ -441,6 +441,24 @@ Result solve(const Rig& rig,const Options& o) {
     // stride is still too long it is capped and the cadence rises, so the walking
     // speed stays the Froude speed of the creature's size and gravity.
     const double wanted=res.stride;
+    // A wide, nearly straight leg can exhaust its reach sideways before
+    // it takes a step. Keep its track on the same side of the hip, but
+    // draw it in just enough to reserve a fore-aft stance at full crouch.
+    // The width stays fixed through all gaits and links so a planted foot
+    // never slides sideways when the animal changes speed.
+    std::vector<double> track(legs);
+    for (int l=0;l<legs;++l) {
+        const auto& c=chains[l];
+        const V hip=c.rest.front(), tip=c.rest.back();
+        track[l]=tip.z;
+        const double lateral=std::abs(tip.z-hip.z);
+        if (lateral<.5*L || (tip.z-hip.z)*tip.z<=0) continue;
+        const double dx=std::abs(centre[l]-hip.x)+.5*wanted*duty;
+        const double dy=hip.y-tip.y+std::max(bob,.03*L)-o.maxCrouch*L;
+        const double budget=.97*.97*(c.reach*c.reach+c.offPlane*c.offPlane)-dx*dx-dy*dy;
+        const double width=std::max(.8*lateral,std::sqrt(std::max(0.,budget))-sway);
+        if (width<lateral) track[l]=hip.z+std::copysign(width,tip.z-hip.z);
+    }
     auto halfTravel=[&](double crouch,double bob,double sway) {
         double half=1e300;
         for (int l=0;l<legs;++l) {
@@ -449,7 +467,7 @@ Result solve(const Rig& rig,const Options& o) {
             // the fixed off-plane offset (equals the chain length for planar legs).
             const double total=std::sqrt(c.reach*c.reach+c.offPlane*c.offPlane);
             const V tip=c.rest.back(), hip=c.rest[0];
-            const double dy=hip.y-tip.y+bob-crouch, dz=std::abs(hip.z-tip.z)+sway;
+            const double dy=hip.y-tip.y+bob-crouch, dz=std::abs(hip.z-track[l])+sway;
             const double room=.97*.97*total*total-dy*dy-dz*dz;
             half=std::min(half,(room>0 ? std::sqrt(room) : 0)-std::abs(centre[l]-hip.x));
         }
@@ -502,7 +520,7 @@ Result solve(const Rig& rig,const Options& o) {
                         h*=h;
                     }
                     const V tip=chains[l].rest.back();
-                    t[l]={centre[l]+x,tip.y+.14*L*h,tip.z};
+                    t[l]={centre[l]+x,tip.y+.14*L*h,track[l]};
                     lifts[l]=h;
                 }
             } else {
@@ -663,7 +681,7 @@ Result solve(const Rig& rig,const Options& o) {
                 h*=h;
             }
             const V tip=chains[l].rest.back();
-            key.t[l]={centre[l]+x,tip.y+sp.lift*L*h,tip.z};
+            key.t[l]={centre[l]+x,tip.y+sp.lift*L*h,track[l]};
             key.lift[l]=h;
         }
         return key;
@@ -907,7 +925,7 @@ Result solve(const Rig& rig,const Options& o) {
                         key.heel[l]=.60*(1-smooth(std::clamp(sp2/.6,0.,1.)));
                     }
                     const V tip=chains[l].rest.back();
-                    key.t[l]={centre[l]+x,tip.y+liftH*h,tip.z};
+                    key.t[l]={centre[l]+x,tip.y+liftH*h,track[l]};
                     key.lift[l]=h;
                 }
                 push(m,key,pitched);
@@ -1219,6 +1237,7 @@ Result solve(const Rig& rig,const Options& o) {
                     ++contacts;
                     floor.x+=travel*p/duty;
                     expected.x=centre[l]+travel/2;
+                    expected.z=track[l];
                 }
                 ck.maxStanceSlip=std::max(ck.maxStanceSlip,norm(floor-expected));
             }
