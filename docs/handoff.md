@@ -45,6 +45,12 @@ GENESIS — плагин `genesis` для движка AIVERSE. Задаёшь �
 
 Полный список изменений — `CHANGELOG.md`, раздел Unreleased.
 
+## Итоговая проверка в main, 16 декабря
+
+Ветка `claude/genesis-main-only-ci` от `27c4c97a` (PR 138). Коммит `52f74446976be4ae01f0895b5ef19662ed2d39e6`, ROADMAP 8.
+
+В `.github/workflows/ci.yml` остался один автоматический запуск при push в `main`, в `.github/workflows/platforms.yml` — только ручной. Локально проверены YAML обоих файлов, фильтр ветки, один вызов CTest и отмена предыдущего запуска. Задания совпадают с исходными. После слияния проверить один успешный CI для итогового SHA в `main` и отсутствие повторного прогона при синхронизации.
+
 ## Внешний шаг и наклон в поворотах, 16 декабря
 
 Ветка `claude/wild-outer-bank` от `7ec287aa` (PR 137). Коммит `eaf59b58bf93664d4996f3c35b346089aca52b6e`, ROADMAP 4, 7 и 9.
@@ -151,8 +157,8 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-- **Числовые режимы.** Суффикс `_0` означает детерминированный режим, `_1` — float. Тесты `*_parity` сверяют режимы. «Зелёный» для слияния = CTest в обоих режимах.
-- **CI на GitHub.** `ci.yml` — Linux, оба режима; `platforms.yml` — Linux GCC, macOS AppleClang, Windows MSVC и сверка SHA-256 выходов между ОС. Из облака CI читается через `commits/<sha>/check-runs` (API `actions/*` закрыт прокси).
+- **Числовые режимы.** Суффикс `_0` означает детерминированный режим, `_1` — float. Тесты `*_parity` сверяют режимы. Итоговый CI проверяет оба режима одним запуском CTest после слияния.
+- **CI на GitHub.** `ci.yml` запускается автоматически только на push в `main`. Для проверки Linux GCC, macOS AppleClang, Windows MSVC и сверки SHA-256 между ОС вручную запустите `Platforms`. Из облака CI читается через `commits/<sha>/check-runs` (API `actions/*` закрыт прокси).
 - **Живые сцены.** `examples/scene/run.sh` (демо-сцена), `genesis_wild` (открытый мир; `GENESIS_SCENE_PLANET`, `GENESIS_SCENE_EXOPLANET`, `GENESIS_QUALITY`, `GENESIS_WILD_NET`). Первая сборка сцены около 8 минут; кадры в облаке снимаются через xvfb.
 - **Статьи A и B.** `tools/reproduce/reproduce.sh`: движок на пине, сборка, CTest, данные рисунков из `genesis_paper0/1` (сверяются побайтно), рисунки в `paper/A/figures` и `paper/B/figures` (ключ `--paper A|B|all`); то же в контейнере `tools/reproduce/Dockerfile`. PDF собирается через apt texlive (`texlive-latex-extra texlive-publishers texlive-science`), для статьи B также проверена сборка Tectonic на Mac.
 - **Studio headless.** Цель `studio_host` и `tests/studio_panel.mjs`, `tests/studio_exoplanet.mjs`; нужен `npm i react@18 react-dom@18`.
@@ -160,12 +166,12 @@ ctest --test-dir "$BUILD_ROOT/genesis"
 
 ## Правила работы
 
-PR GENESIS вливаются сразу в `main`, когда CTest зелёный в обоих числовых режимах; в движок AIVERSE — только с явного согласия владельца.
+После всех правок PR GENESIS вливаются сразу в `main`. Изменения в движке AIVERSE требуют явного согласия владельца.
 
 1. **Ветка и PR.** Работа идёт в своей ветке `claude/...`, PR открывается в `main`. Каждая задача ссылается на пункт `ROADMAP.md`; `STATUS.md` обновляется в том же PR.
-2. **Слияние.** Сквошем в `main` при зелёном CTest в режимах 0 и 1. Затем интеграционная ветка подтягивается до `main`: `git push origin origin/main:refs/heads/codex/genesis-sdk-integration` (из облака работает).
+2. **Слияние.** Соберите все правки в один PR и влейте сквошем в `main`. Проверьте результат единственного автоматического CI на итоговом коммите. Синхронизируйте интеграционную ветку командой `git push origin origin/main:refs/heads/codex/genesis-sdk-integration` (из облака работает).
 3. **Меняя ответ метода,** поднимите схему в методе, в `src/Api.h`, в `docs/api.md` и в `CHANGELOG.md` (раздел Unreleased; секция 0.1.0 заморожена).
-4. **Релизов и тегов пока нет** по решению владельца (14 декабря): `main` идёт за интеграционной веткой.
+4. **Релизов и тегов пока нет** по решению владельца (14 декабря).
 5. **Движок AIVERSE.** Правки движка — в его репозитории по его правилам, отдельными PR; визуальный реализм (текстуры, свет, листва) делается в Terra/TerraWeave движка, а не в GENESIS.
 6. **Ветки.** Удаляйте только ветки, чья работа уже в `main` (вершина — предок `main` или head влитого PR в `main`). 88 веток `codex/genesis-*` не влиты и хранят научный трек и Morphospace, а `codex/genesis-morphospace10-coordination` — единственное место коммитов Core 2.0/2.1. Удаление идёт только с Mac.
 7. **Научный трек** Virtual Earth и химия заморожены и вынесены из SDK: методов `earth*` и химии в репо не добавлять. Репозиторий исследований на GitHub ещё не создан.
