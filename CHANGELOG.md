@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Regional herd settlement follows local biome densities in `genesis_wild`.
+  Multiplayer peers need matching `genesis-wild-4` tickets for the new herd layout.
+  Existing snapshot and public method schemas are unchanged.
+
 - Studio can lock the actual species recipes and seeds in a new project folder with
   `genesis_catalog` action `lock`. Bake selected ids with `world.py --locked`.
   [Five GLBs were imported in Unity 6](docs/export.md#проверка-трёх-ролей).

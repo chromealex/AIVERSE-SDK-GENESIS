@@ -31,7 +31,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 Current checks (Dec 16, 2026)
 
 - [~] 3, 4. Recheck the C++ body generator against the Q1 references and record the remaining failures.
-- [~] 2c, 9. Populate neighbouring regions with existing species by biome and verify region boundaries and population totals.
+- [x] 2c, 9. Populate neighbouring regions with existing species by biome and verify region boundaries and population totals.
 
 Delivered scope (Dec 16, 2026)
 
