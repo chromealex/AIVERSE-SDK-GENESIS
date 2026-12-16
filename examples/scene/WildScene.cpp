@@ -321,6 +321,7 @@ struct App {
             wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
         painter.build(*dev,spec,species,lines);
         painter.logFeet=envInt("GENESIS_WILD_FOOT_LOG",0)!=0;
+        painter.turnStride=envInt("GENESIS_WILD_TURN_STRIDE",1)!=0;
         painter.footGround=[this](float x,float z) {
             return footing::surface([this](float u,float v) { return wild->height(u,v); },x,z);
         };

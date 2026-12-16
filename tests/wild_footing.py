@@ -47,13 +47,35 @@ def measure(rows, prev):
     return pairs, contacts, slip, error
 
 
-def check(log, baseline=None, alarm=False, sole=False):
+def check(log, baseline=None, alarm=False, sole=False, turn_control=False):
+    if turn_control:
+        assert baseline and alarm, 'use --turn-control with --alarm and the fixed-stride log'
     channel = "wild-sole " if alarm or sole else "wild-foot "
     rows = frames(log, channel)
     if baseline:
         reference = frames(baseline, channel)
         assert [r[0] for r in reference] == [r[0] for r in rows], "different trajectory or clip"
-        assert not any(feet for _, feet in reference)
+        if turn_control:
+            # Both runs plant feet. Keep the same stance pairs and compare
+            # submitted soles, with only the landing adjustment toggled.
+            planted = set()
+            shifts = []
+            for (_, feet), (_, control) in zip(rows, reference):
+                assert len(feet) == len(control) == 4
+                for i, (new, old) in enumerate(zip(feet, control)):
+                    assert old[:6] == new[:6], "different clip samples or contacts"
+                    if new[1]:
+                        if i not in planted:
+                            shifts.append(hypot(new[6]-old[6], new[7]-old[7]))
+                        planted.add(i)
+                    else:
+                        planted.discard(i)
+                    feet[i] = new[:3] + old[6:] + new[6:]
+            changed = [d for d in shifts if d > .001]
+            assert changed, "no landing moved by more than 1 mm"
+            print(f"{len(changed)} of {len(shifts)} contacts shifted, max {1000*max(changed):.1f} mm")
+        else:
+            assert not any(feet for _, feet in reference)
     prev = {}
     sequence = []
     for clip, group in groupby(rows, lambda row: row[0][4]):
@@ -61,7 +83,11 @@ def check(log, baseline=None, alarm=False, sole=False):
         pairs, contacts, slip, error = measure(list(group), prev)
         # At 30 Hz a sprint may leave fewer than two feet on the ground.
         assert pairs >= (6 if alarm else 2*len(rows))
-        assert slip[1] < .25*slip[0] and error[1]/contacts < .005
+        assert error[1]/contacts < .005
+        if turn_control:
+            assert (slip[1]-slip[0])/pairs < .0001
+        else:
+            assert slip[1] < .25*slip[0]
     if alarm:
         assert sequence == ["Walk", "WalkToTrot", "Trot", "TrotToGallop", "Gallop"], sequence
     else:
@@ -73,5 +99,6 @@ if __name__ == "__main__":
     parser.add_argument("log")
     parser.add_argument("baseline", nargs="?")
     parser.add_argument("--alarm", action="store_true", help="check the grazer escape and sole probes")
+    parser.add_argument("--turn-control", action="store_true", help="compare two planted runs, adaptive first")
     parser.add_argument("--sole", action="store_true", help="measure sole probes during a calm walk")
     check(**vars(parser.parse_args()))

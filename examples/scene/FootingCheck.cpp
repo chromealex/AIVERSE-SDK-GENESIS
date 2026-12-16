@@ -117,7 +117,7 @@ struct Sole {
     };
     std::vector<Vertex> vertices;
     int marker=0;
-    Samples stats[2];
+    Samples stats[3];
     float penetration=0;
 
     void measure(int pass,const Matrices& palette,const mat4& model,const Height& ground,bool stance) {
@@ -132,7 +132,7 @@ struct Sole {
             if (i==marker) tracked=q;
             gap=std::min(gap,q.y-ground(q.x,q.z));
         }
-        if (pass) penetration=std::max(penetration,-gap);
+        if (pass==1) penetration=std::max(penetration,-gap);
         stats[pass].add(stance,tracked,gap);
     }
 };
@@ -171,20 +171,62 @@ Soles collect(const render::Model& m,const Rig& rig) {
     return soles;
 }
 
-bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,float to,bool transition) {
+// Both forward axes and a range of body scales. Use an arc that crosses
+// the yaw wrap, then pause, reverse the turn, pivot and teleport.
+bool arcChecks(const Rig& rig) {
+    for (float scale:{.4f,1.f,2.f}) {
+        Turn turn;
+        auto move=[&](float x,float yaw) {
+            return turn.update(mat4::translate({x*scale,0,0})*mat4::rotateY(-yaw),scale)*scale;
+        };
+        if (move(0,3.10f)!=0) return false;
+        const float k=move(-.1f,3.20f);
+        if (std::abs(k-1)>.001f || move(-.1f,3.20f)!=k) return false;
+        if (std::abs(move(-.2f,3.10f)+1)>.001f) return false;
+        if (move(-.2f,3.2f)!=0 || move(-5,3.3f)!=0 || move(-5.1f,3.3f)!=0) return false;
+    }
+    for (const auto& leg:rig.legs) {
+        const float sign=leg.rest.z>0 ? 1.f : -1.f;
+        for (float fraction:{-.3f,.3f}) {
+            const float s=fraction*leg.height;
+            const auto tip=leg.rest+float3{s,0,0};
+            const auto offset=landing(leg,tip,sign);
+            if (!(offset.x*s<0 && std::abs(offset.x)<std::abs(s) && offset.y==0)) return false;
+            if (length(landing(leg,tip,-sign))!=0 || length(landing(leg,tip,0))!=0) return false;
+            const auto tight=landing(leg,tip,sign*100.f);
+            if (!(length(tight)<=.301f*leg.height && (tip.z+tight.z)*sign>0)) return false;
+        }
+    }
+    return true;
+}
+
+struct Side {
+    int pairs=0;
+    double travel[2]{};
+    double mean(int pass) const { return 1000*travel[pass]/std::max(1,pairs); }
+};
+
+bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,float to,bool transition,int direction) {
     for (const auto& s:soles) if (s.vertices.empty()) { std::puts("no sole vertices"); return false; }
     const auto& m=*b.model;
     const auto& skin=m.skins.front();
     const float duration=b.anim.duration(clip);
     const int frames=int(std::ceil((transition ? duration : 4*duration)*60));
     const float dt=(transition ? duration : 4*duration)/frames;
-    const Height ground=[](float x,float z) { return .19f*x-.12f*z; };
+    const Height ground=[direction](float x,float z) { return .19f*x-.12f*direction*z; };
+    Side inside,outside;
+    render::Pose bind;
+    Matrices rest;
+    render::bindPose(m,bind);
+    render::worldMatrices(m,bind,rest);
+    const auto model=placement(b,mat4{},1);
     float x=0,z=0;
-    Stride state;
+    Stride state,reference;
     int air=0;
     for (int k=0;k<=frames;++k) {
         const float u=float(k)/frames;
-        const float yaw=1.57079633f*smooth((k*dt-frames*dt*.5f)/.65f+.5f);
+        const float t=k*dt-frames*dt*.5f;
+        const float yaw=direction*1.57079633f*smooth(t/.65f+.5f);
         const float speed=from+(to-from)*smooth((u-.25f)*2);
         if (k) { x+=speed*dt*std::cos(yaw); z+=speed*dt*std::sin(yaw); }
         const auto root=mat4::translate({x,ground(x,z),z})*mat4::rotateY(-yaw);
@@ -195,18 +237,33 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
         poseBody(b,a,pose);
         Matrices raw,w,palette(skin.joints.size());
         render::worldMatrices(m,pose,raw);
+        // Keep the existing IK, sole and reach limits in the control run.
+        auto controlPose=pose;
+        Matrices control;
+        const auto oldRoot=plant(b,rig,reference,ground,root,1,1,controlPose,control,false);
+        render::worldMatrices(m,controlPose,control);
         const auto result=plant(b,rig,state,ground,root,1,1,pose,w);
         render::worldMatrices(m,pose,w);
         bool support=false;
-        for (int pass=0;pass<2;++pass) {
+        for (int pass=0;pass<3;++pass) {
+            const auto& matrices=pass==0 ? raw : pass==1 ? w : control;
             for (std::size_t j=0;j<palette.size();++j)
-                palette[j]=render::modelSkinJointMatrix(skin,j,pass?w:raw);
-            const auto placementM=placement(b,pass?result:root,1);
+                palette[j]=render::modelSkinJointMatrix(skin,j,matrices);
+            const auto placementM=placement(b,pass==0 ? root : pass==1 ? result : oldRoot,1);
             for (int i=0;i<4;++i) {
                 const auto& leg=rig.legs[i];
                 const bool stance=point(raw,leg.tip).y<=leg.restY+.004f*leg.height;
                 support|=stance;
+                auto& stats=soles[i].stats[pass];
+                const auto prior=stats.travel;
+                const bool pair=stats.planted && stance && std::abs(t-.5f*dt)<=.325f;
                 soles[i].measure(pass,palette,placementM,ground,stance);
+                if (pair && pass!=0) {
+                    const auto restTip=model.transformPoint(point(rest,leg.tip));
+                    auto& side=direction*restTip.z>0 ? inside : outside;
+                    side.travel[pass==1?1:0]+=stats.travel-prior;
+                    if (pass==1) ++side.pairs;
+                }
             }
         }
         if (!support) ++air;
@@ -220,7 +277,14 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
         depth=std::max(depth,s.penetration);
         for (int p=0;p<2;++p) { slip[p]+=s.stats[p].travel; gap[p]+=s.stats[p].gap; }
     }
-    if (pairs<10 || !supported(b,clip)) return false;
+    std::printf("turn %s %+d inner %d %.3f %.3f outer %d %.3f %.3f\n",
+        m.clips[clip].name.c_str(),direction,inside.pairs,inside.mean(0),inside.mean(1),
+        outside.pairs,outside.mean(0),outside.mean(1));
+    if (!inside.pairs || !outside.pairs || pairs<10 || !supported(b,clip)) return false;
+    // Some strides finish before the turn begins. Require improvement for
+    // trot and bound both sides for all other phases, in mm per sample.
+    if (inside.mean(1)>inside.mean(0)+.01 || outside.mean(1)>outside.mean(0)+.01) return false;
+    if (m.clips[clip].name=="Trot" && inside.mean(1)>.85*inside.mean(0)) return false;
     if (m.clips[clip].name=="Gallop" && !air) return false;
     std::printf("%s pairs %d air %d slip %.3f -> %.3f gap %.3f -> %.3f maxDepth %.3f mm\n",
         m.clips[clip].name.c_str(),pairs,air,1000*slip[0]/pairs,1000*slip[1]/pairs,
@@ -231,10 +295,12 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
 bool corners(const BakedBody& b,const Rig& rig) {
     const auto soles=collect(*b.model,rig);
     bool ok=true;
-    for (const auto& g:b.anim.gaits)
-        ok&=corner(b,rig,soles,g.clip,g.speed,g.speed,false);
-    for (const auto& link:b.anim.links)
-        ok&=corner(b,rig,soles,link.clip,b.anim.gaits[link.from].speed,b.anim.gaits[link.to].speed,true);
+    for (int direction:{-1,1}) {
+        for (const auto& g:b.anim.gaits)
+            ok&=corner(b,rig,soles,g.clip,g.speed,g.speed,false,direction);
+        for (const auto& link:b.anim.links)
+            ok&=corner(b,rig,soles,link.clip,b.anim.gaits[link.from].speed,b.anim.gaits[link.to].speed,true,direction);
+    }
     return ok;
 }
 
@@ -288,6 +354,7 @@ int aiverseMain(int argc,char** argv) {
         for (auto& l:rig.legs) if (!l.hasSole) { std::puts("no rigid sole"); return 2; }
         if (supported(*body,body->anim.jump) || supported(*body,body->model->findClip("WalkRootMotion"))) return 2;
         if (!timing(*body)) { std::puts("timing failed"); ok=false; }
+        if (!arcChecks(rig)) { std::puts("arc check failed"); ok=false; }
         ok&=corners(*body,rig);
         auto fallback=rig;
         for (auto& l:fallback.legs) l.hasSole=false;
