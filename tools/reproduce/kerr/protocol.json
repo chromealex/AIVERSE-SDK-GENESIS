@@ -1,0 +1,87 @@
+{
+  "stage": "Science S5",
+  "scope": "Offline experiment. No calibration to the reference points, no habitability verdict.",
+  "sources": [
+    "https://doi.org/10.3847/1538-4357/ab5dab",
+    "https://arxiv.org/abs/2001.10991"
+  ],
+  "geometry": "Prograde, circular, equatorial. Boyer-Lindquist r in GM/c^2. One Earth mass and mean radius. Empty environment except the CMB at infinity.",
+  "mass_solar": [
+    1000000,
+    100000000,
+    163000000,
+    1000000000
+  ],
+  "spin_deficit": [
+    1,
+    0.1,
+    0.002,
+    0.000001,
+    1.64e-10,
+    4.5e-11,
+    1.75e-11,
+    1e-12,
+    1.3e-14
+  ],
+  "radii": {
+    "grid": "1+9*10^(-i/16) for i=0..96, 1+j*1e-5 for j=40..95",
+    "extra": [
+      "ISCO",
+      1.0000379,
+      5
+    ],
+    "unstable": "Keep rows below ISCO with unsupported fields empty. ISCO itself is marginal."
+  },
+  "cmb_k": 2.726,
+  "comparisons": {
+    "bakala_at_isco": [
+      {
+        "deficit": 1.64e-10,
+        "r": 1.0009,
+        "incident_w_m2": 589
+      },
+      {
+        "deficit": 4.5e-11,
+        "r": 1.00057,
+        "incident_w_m2": 1366
+      },
+      {
+        "deficit": 1.75e-11,
+        "r": 1.00042,
+        "incident_w_m2": 2611
+      }
+    ],
+    "radius_minus_one_rtol": 0.05,
+    "miller": {
+      "deficit": 1.3e-14,
+      "r": 1.0000379,
+      "incident_w_m2": 420000,
+      "far_julian_years_per_local_hour": 7
+    },
+    "ship": {
+      "deficit": 1.3e-14,
+      "r": 5
+    },
+    "flux_rtol": 0.1,
+    "miller_clock_rtol": 0.02,
+    "tidal_mass_solar": 163000000,
+    "tidal_mass_rtol": 0.05,
+    "interpretation": "Compare four times the surface mean to incident flux. Tidal mass scale uses the paper estimate at r=1. Controls compare models, not observations. Report misses without changing inputs."
+  },
+  "screens": [
+    "r strictly above ISCO",
+    "local tidal stretching below surface gravity",
+    "incident CMB between 589 and 2611 W/m^2 inclusive"
+  ],
+  "diagnostics": [
+    "Equilibrium temperature at Bond albedos 0 and 0.3",
+    "Surface-mean UV 100–400 nm and photon number 400–700 nm above any atmosphere. No biological threshold.",
+    "One local hour in far Julian years and local years per billion far years. Constant parameters. No transit or survival model."
+  ],
+  "invariants": [
+    "mode outputs identical on the same host",
+    "flux independent of mass at fixed r and spin",
+    "coordinate periods scale with mass, tides with inverse mass squared",
+    "Stefan-Boltzmann balance and bounded spectral fractions"
+  ]
+}

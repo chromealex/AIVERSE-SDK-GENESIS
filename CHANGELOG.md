@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Add an optional [Kerr survey](docs/kerr.md) covering orbital stability,
+  clocks, tidal stretching and microwave background heating. The [archive](docs/kerr/README.md)
+  includes all 5616 samples and the unresolved flux discrepancy at Miller.
+
 - Add [coupled histories](docs/coupled-history.md) with early solar and
   M-star radiation, atmospheric limits on escape, resonant orbital exchange,
   thermal cores and convecting ice. [All scenarios](docs/coupled-history/README.md)

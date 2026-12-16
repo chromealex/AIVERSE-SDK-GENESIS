@@ -170,6 +170,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
   target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_minds_${mode} COMMAND exoplanet_minds${mode} "${CMAKE_BINARY_DIR}/exoplanet-minds-${mode}.txt")
+  # S5 is an offline Kerr survey with its own CMB and tide checks.
+  add_executable(genesis_kerr${mode} tools/reproduce/kerr/Kerr.cpp)
+  target_link_libraries(genesis_kerr${mode} PRIVATE genesis_package${mode})
+  add_test(NAME kerr_${mode} COMMAND genesis_kerr${mode} --verify)
   # S4 adds coupled histories without changing the original S1-S3 experiment.
   add_executable(genesis_coupled${mode} tools/reproduce/coupled/Coupled.cpp)
   target_link_libraries(genesis_coupled${mode} PRIVATE genesis_package${mode})
@@ -351,6 +355,9 @@ set_tests_properties(sync_parity PROPERTIES DEPENDS "sync_0;sync_1")
 add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
+add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/kerr.py"
+    "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")
 add_test(NAME coupled_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/coupled_history.py"
     "$<TARGET_FILE:genesis_coupled0>" "$<TARGET_FILE:genesis_coupled1>")
