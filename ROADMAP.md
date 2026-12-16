@@ -28,6 +28,14 @@ plants). A demo scene shows creatures that walk, eat and reproduce in real time 
 macOS and one more platform. World generation ≤ 2 s for 10 creatures on an
 M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
+Next integration (Dec 16, 2026)
+
+- [~] 3, 4. Correct sharp seams on generated animals and measure the original Q1 smoothness criteria.
+- [~] 3, 5. Reduce peak memory in the C++ plant mesher with comparable builds and geometry checks.
+- [~] 2c, 7, 9. Render distinct body models for the same animal niche across biomes.
+- [~] Stage 2. Check interactive Studio and Unreal imports where installed and record outstanding steps.
+- [~] Stage 3. Show one lineage on six planets with reproducible inputs and captures.
+
 Current checks (Dec 16, 2026)
 
 - [~] 3, 4. Measured 20 of 28 C++ exports. Finish the eight plant cases, then check the remaining Q1 criteria. See [measurements](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).

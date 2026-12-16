@@ -19,6 +19,9 @@ SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого
 [docs/guide.md](docs/guide.md), туториалы 1–8 — [docs/tutorials](docs/tutorials/README.md), карта всех систем — [docs/README.md](docs/README.md), примеры игр — [examples/game](examples/game/README.md) и [examples/terraformer](examples/terraformer/README.md), шаблон своей игры — [templates/planet-game](templates/planet-game/README.md) на `src/Kit.h` (ответ `world` → C++-планы → тела с клипами за доли секунды: животные одной гладкой кожей со скруглёнными стыками, `src/MorphBlend.h`, деревья и кусты с листовыми купами, `src/MorphCrown.h` → `living::World`; CTest `kit_0/1`, `morph_blend`). Миграции схем — шаги `Step` в `src/Api.h`.
 **Меняя ответ метода, поднимите схему в методе, в `src/Api.h`, в docs/api.md и CHANGELOG.md.**
 
+В работе — сглаживание швов у животных по критериям Q1, память при генерации растений,
+модели животных по биому, проверка Studio и Unreal и демонстрация одной линии на шести планетах.
+
 ## Что работает
 
 | Метод | Ответ |
