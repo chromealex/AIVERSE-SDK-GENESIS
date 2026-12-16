@@ -27,6 +27,10 @@ def run(bridge):
             assert doc["nodes"][0]["name"]==role.capitalize()
             assert doc["nodes"]==rigs.setdefault(role,doc["nodes"])
             gait=recipe["gait"]
+            info=world.wild_metadata(recipe)
+            assert info["forward"]=="+X" and info["ground"]==0
+            assert np.isclose(info["cycle"],gait["clips"][0]["durationUs"]/1e6)
+            assert abs(info["stride"]-info["cycle"]*info["speed"])<1e-5
             assert gait["legCount"]==4
             assert gait["froudePermille"]==(160 if role=="predator" else 250)
             assert gait["checks"]["minContacts"]>=2

@@ -199,6 +199,20 @@ void breedChecks(const Spec& spec,const char* preset,std::string& parity) {
     bool hunter=false;
     for (const auto& b:list) hunter|=b.niche==bodyplan::Niche::predator;
     CHECK(hunter==spec.predator);
+    auto visual=list;
+    useWorldBody(visual,bodyplan::Niche::grazer,"grazer-0.glb");
+    useWorldBody(visual,bodyplan::Niche::predator,"predator-0.glb");
+    CHECK(visual.size()+1==list.size());
+    CHECK(visual.front().worldGlb=="grazer-0.glb");
+    CHECK(visual.front().key==list.front().key && list.front().worldGlb.empty());
+    for (const auto& b:visual) {
+        if (b.niche==bodyplan::Niche::grazer) CHECK(b.line==0);
+        else if (b.niche==bodyplan::Niche::predator) CHECK(hunter && b.worldGlb=="predator-0.glb");
+        else CHECK(b.worldGlb.empty());
+    }
+    std::vector<Breed> absent;
+    useWorldBody(absent,bodyplan::Niche::grazer,"grazer-0.glb");
+    CHECK(absent.empty());
     // Another gravity is another gait, so another bake.
     auto heavier=spec;
     heavier.gravityMilliG+=200;

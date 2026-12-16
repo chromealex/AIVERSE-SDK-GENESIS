@@ -16,6 +16,7 @@
 #include "Herd.h"
 #include "Coat.h"
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -37,7 +38,18 @@ struct Breed {
     bool loft=false;            // lofted body (MorphLoft.h) with flight clips: flyers, whose feathers the SDF mesher cannot finish
     std::string coat;           // `coat` JSON (src/Coat.h) painted on the body (flyers: plumage), empty = plan colour
     std::string key;            // cache file stem: version, seed, gravity, walk and vector hashed
+    std::string worldGlb;       // optional read-only world.py visual, never a cache destination
 };
+
+// Called on the renderer's copy, after extracting the simulation's founder lines.
+// Share one residency slot across the role without creating species on barren worlds.
+inline void useWorldBody(std::vector<Breed>& visual,bodyplan::Niche role,const std::string& glb) {
+    auto same=[role](const Breed& b) { return b.niche==role; };
+    const auto first=std::find_if(visual.begin(),visual.end(),same);
+    if (first==visual.end()) return;
+    first->worldGlb=glb;
+    visual.erase(std::remove_if(first+1,visual.end(),same),visual.end());
+}
 
 // GENESIS_SCENE_FUR=1: scene creatures grow fur shells and feather cards (MorphFur.h). Off by
 // default: the shells multiply a body's faces about tenfold and their own LODs replace the crowd's

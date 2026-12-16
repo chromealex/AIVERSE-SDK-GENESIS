@@ -33,6 +33,7 @@
 #include "engine/render/GpuOwnedMemory.h"
 #include "engine/render/Renderer3D.h"
 #include <functional>
+#include <optional>
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
@@ -450,6 +451,7 @@ struct DrawStats { I submitted=0, skinned=0; std::array<I,4> lod{}; double us=0;
 
 class Painter {
 public:
+    std::optional<std::uint64_t> watch;   // capture script only
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
@@ -466,22 +468,26 @@ public:
     // Residency step, once per frame before draw(): release bodies nobody needs, send wanted breeds whose
     // bake is ready to the loading thread, and upload at most one breed it has finished.
     void adopt(gfx::Device& dev,Bakery& bakery) {
+        auto source=[&](std::size_t i) {
+            const auto& b=breeds_[i];
+            return b.worldGlb.empty() ? bakery.glb(b.key) : std::filesystem::path(b.worldGlb);
+        };
         for (std::size_t i=0;i<breeds_.size();++i) {
             auto& k=skinned_[i];
             if (k.ready) continue;
-            const auto st=bakery.state(breeds_[i].key);
+            const auto st=breeds_[i].worldGlb.empty() ? bakery.state(breeds_[i].key) : Bakery::State::ready;
             if (st==Bakery::State::ready) {
                 k.ready=true;
                 // Expected memory until the first load measures it: the GLB with its textures, the
                 // compacted 30 % and 8 % copies and the baked animation.
                 std::error_code ec;
-                const auto bytes=std::filesystem::file_size(bakery.glb(breeds_[i].key),ec);
+                const auto bytes=std::filesystem::file_size(source(i),ec);
                 residency_.setBytes(i,ec ? (8ll<<20) : std::int64_t(bytes)*2);
             }
         }
         const auto plan=residency_.frame();
         for (std::size_t id:plan.evict) unloadBreed(dev,id);
-        for (std::size_t id:plan.load) loader_.push({id,bakery.glb(breeds_[id].key)});
+        for (std::size_t id:plan.load) loader_.push({id,source(id)});
         BodyLoader::Done d;
         while (loader_.poll(d)) {
             const std::size_t i=d.id;
@@ -664,13 +670,20 @@ private:
         const mat4 root=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw);
         // A little brightness variation per animal so a herd of one line does not read as clones.
         const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
-        if ((in.lod==0 && allowFull) || !k.baked) {
+        const bool cpu=(in.lod==0 && allowFull) || !k.baked;
+        const std::size_t level=cpu ? 0 : std::min(k.lods.size(),std::max<std::size_t>(in.lod,1));
+        if (watch==in.id) {
+            const auto* clip=a.clipA<0 ? "none" : b.model->clips[std::size_t(a.clipA)].name.c_str();
+            std::printf("wild-track %llu %s %zu %s %s %.5f %.3f %.3f %.3f %.1f\n",
+                        (unsigned long long)in.id,b.heading==0 ? "world" : "native",level,cpu ? "cpu" : "gpu",
+                        clip,a.timeA,in.x,in.z,in.speed,in.px);
+        }
+        if (cpu) {
             Look look; look.scale=in.scale;
             drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
             return;
         }
-        const std::size_t level=std::max<std::size_t>(std::size_t(in.lod),allowFull ? 0 : 1);
-        const auto& m=k.lods.empty() || level==0 ? *b.model : *k.lods[std::min(level,k.lods.size())-1];
+        const auto& m=level==0 ? *b.model : *k.lods[level-1];
         // The engine blends row A into row B by `mix` (the shader's mix(A, B, mix)); a lone clip
         // goes in both slots so no bind-pose row leaks in.
         sample=render::BakedSample{};
@@ -682,7 +695,7 @@ private:
         d.baked=&sample;
         d.flags=in.lod>=2 ? render::kDrawNoCastShadow : 0;
         const float y=centred ? -b.centreY : -b.ground;
-        d.world=root*mat4::scale({in.scale,in.scale,in.scale})*mat4::rotateY(1.5707963f)*mat4::translate({-b.centreX,y,-b.centreZ});
+        d.world=root*mat4::scale({in.scale,in.scale,in.scale})*mat4::rotateY(b.heading)*mat4::translate({-b.centreX,y,-b.centreZ});
         d.tint={v,v,v,1};
         r.drawModel(d);
     }
