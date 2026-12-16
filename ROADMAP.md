@@ -125,6 +125,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Reproduce the Bakala et al. (2020) and Miller controls](docs/kerr.md) on a fixed grid of masses, spins and radii. Separate stability, tides, clocks and spectral exposure. Publish both SDK modes, raw results and discrepancies without changing the engine or articles A/B.
 
+## Science S6 · Atmospheric and underwater absorption
+
+- [x] [Transfer the S5 spectrum and a solar control](docs/absorption.md) through static O₂ and O₃ columns and pure water. Track absorbed, reflected, transmitted and unresolved energy and PAR photons. Test angular and spectral convergence in both SDK modes.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to

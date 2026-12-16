@@ -77,12 +77,12 @@ struct Integral {
         par+=input*(tail<2>(x*4/7)-tail<2>(x))/(kB*temperature*planckNorm);
     }
 };
-} // namespace detail
 
 // r in GM/c², 1-a* supplied directly. The caller screens for orbital stability.
 // order is an even number of Simpson subintervals on the critical photon curve.
-inline Result evaluate(double spinDeficit,double r,int order=1024) {
-    using detail::check;
+// Consumers share the same shadow, angle measure and quadrature nodes.
+template<class Accumulator> inline double integrateSky(double spinDeficit,double r,int order,
+                                                       Accumulator& integral) {
     check(spinDeficit>=0 && spinDeficit<=1 && r>1 && std::isfinite(r) && order>=4 && order%2==0,
           "radiation: invalid orbit or quadrature");
     const double a=1-spinDeficit, gap=spinDeficit*(2-spinDeficit);
@@ -106,7 +106,6 @@ inline Result evaluate(double spinDeficit,double r,int order=1024) {
     const double pro=(r-1-lo)*(r+sqrtR*std::sqrt(1+lo)+1+lo)/(sqrtR+std::sqrt(1+lo));
     const double gLo=inv*pro, gHi=inv*(r32+(1+hi)*std::sqrt(1+hi));
     check(gLo>0 && B>0,"radiation: orbit inside photon region");
-    detail::Integral integral;
     integral.cap(1/(A+B),gLo,B);
     double gMax=gHi;
     if (r-1>hi) {
@@ -148,6 +147,13 @@ inline Result evaluate(double spinDeficit,double r,int order=1024) {
         const double simpson=(i%2 ? 4. : 2.)/(3.*order);
         integral.beam(g,simpson*.5*std::sin(psi)*dg*angle/(2*B));
     }
+    return gMax;
+}
+} // namespace detail
+
+inline Result evaluate(double spinDeficit,double r,int order=1024) {
+    detail::Integral integral;
+    const double gMax=detail::integrateSky(spinDeficit,r,order,integral);
     const double base=sigma*cmbK*cmbK*cmbK*cmbK;
     return {base*integral.total,cmbK*std::sqrt(std::sqrt(integral.total)),
             base*integral.uv,cmbK*gMax,integral.sky,base*integral.par,base*integral.shortwave};

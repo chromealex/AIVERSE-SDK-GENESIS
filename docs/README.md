@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Atmospheric absorption and illumination by depth | `tools/reproduce/absorption/report.py` | [Methods](absorption.md), [results and bounds](absorption/README.md) |
 | Kerr orbits, clocks, tides and microwave background heating | `tools/reproduce/kerr/report.py` | [Methods](kerr.md), [results and comparisons](kerr/README.md) |
 | Early stars, atmospheric transport, resonant orbits and thermal interiors | `tools/reproduce/coupled/report.py` | [Methods](coupled-history.md), [data and comparisons](coupled-history/README.md) |
 | Solar System histories, water inventories, ice and heat budgets | `tools/reproduce/history/report.py` | [Methods](system-history.md), [data and comparisons](system-history/README.md) |
