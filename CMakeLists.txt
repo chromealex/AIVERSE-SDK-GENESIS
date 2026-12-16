@@ -174,6 +174,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(genesis_kerr${mode} tools/reproduce/kerr/Kerr.cpp)
   target_link_libraries(genesis_kerr${mode} PRIVATE genesis_package${mode})
   add_test(NAME kerr_${mode} COMMAND genesis_kerr${mode} --verify)
+  # S6 reuses the archived S5 illumination and adds wavelength-dependent absorption.
+  add_executable(genesis_absorption${mode} tools/reproduce/absorption/Absorption.cpp)
+  target_link_libraries(genesis_absorption${mode} PRIVATE genesis_package${mode})
+  add_test(NAME absorption_${mode} COMMAND genesis_absorption${mode} --verify)
   # S4 adds coupled histories without changing the original S1-S3 experiment.
   add_executable(genesis_coupled${mode} tools/reproduce/coupled/Coupled.cpp)
   target_link_libraries(genesis_coupled${mode} PRIVATE genesis_package${mode})
@@ -358,6 +362,9 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/kerr.py"
     "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")
+add_test(NAME absorption_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/absorption.py"
+    "$<TARGET_FILE:genesis_absorption0>" "$<TARGET_FILE:genesis_absorption1>")
 add_test(NAME coupled_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/coupled_history.py"
     "$<TARGET_FILE:genesis_coupled0>" "$<TARGET_FILE:genesis_coupled1>")

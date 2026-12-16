@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Add a [spectral absorption study](docs/absorption.md) with static oxygen and
+  ozone columns, refraction and pure water. The [tables](docs/absorption/README.md)
+  separate known absorption from unresolved radiation at each depth.
+
 - Add an optional [Kerr survey](docs/kerr.md) covering orbital stability,
   clocks, tidal stretching and microwave background heating. The [archive](docs/kerr/README.md)
   includes all 5616 samples and the unresolved flux discrepancy at Miller.

@@ -127,7 +127,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S6 · Atmospheric and underwater absorption
 
-- [~] Transfer the S5 spectrum and a solar control through static O₂ and O₃ columns and pure water. Track absorbed, reflected, transmitted and unresolved energy and PAR photons. Test angular and spectral convergence in both SDK modes.
+- [x] [Transfer the S5 spectrum and a solar control](docs/absorption.md) through static O₂ and O₃ columns and pure water. Track absorbed, reflected, transmitted and unresolved energy and PAR photons. Test angular and spectral convergence in both SDK modes.
 
 ## Not doing before stage 3 ends
 
