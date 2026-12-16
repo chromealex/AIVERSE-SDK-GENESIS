@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Walking quadrupeds take a short recovery step before a tight turn can
+  drag a planted foot. The offline `slalom` capture and native checks cover
+  [mirrored S-turns and measured contact](docs/living.md#переступ-на-s-образных-поворотах).
+
 - Close-up quadrupeds in `genesis_wild` extend the outside step and lean
   into turns according to speed, curvature and planetary gravity.
   See [turn measurements](docs/living.md#внешняя-дуга-и-наклон-корпуса).

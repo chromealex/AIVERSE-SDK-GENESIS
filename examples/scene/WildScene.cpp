@@ -24,6 +24,8 @@
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_POST=0/1 post-processing (PRISMA) off/on whatever the quality profile says,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
+//      GENESIS_WILD_SCRIPT=slalom isolates a presentation copy on mirrored walking turns (offline),
+//      GENESIS_WILD_WALK_RECOVERY=0 disables the corrective step for comparison,
 //      GENESIS_WILD_SCRIPT=grazer|predator follows one individual through a six-second LOD sweep,
 //      GENESIS_WILD_ALARM=1 raises one local hazard beside the followed animal (offline only),
 //      GENESIS_WILD_ANGLE=<degrees> offsets the tracking camera from the initial heading (-70),
@@ -69,6 +71,7 @@
 #include "RealmSetup.h"
 #include "Quest.h"
 #include "Crowd.h"
+#include "Slalom.h"
 #include "Player.h"
 #include "CrowdGpu.h"
 #include "Wild.h"
@@ -162,7 +165,9 @@ struct App {
     float lastX=0, lastY=0;
     std::vector<living::Instance> visible;
     std::string script;
-    double scriptT=0;
+    double scriptT=0,slalomTime=0;
+    float startYaw=0;
+    std::optional<living::Instance> specimen;
     bool alarmPending=false;
     std::string recordDir;
     int recordFrames=0, recorded=0, recordPending=0;
@@ -324,6 +329,7 @@ struct App {
         painter.turnStride=envInt("GENESIS_WILD_TURN_STRIDE",1)!=0;
         painter.outerStride=envInt("GENESIS_WILD_OUTER_STRIDE",1)!=0;
         painter.bankTurns=envInt("GENESIS_WILD_BANK",1)!=0;
+        painter.walkRecovery=envInt("GENESIS_WILD_WALK_RECOVERY",1)!=0;
         painter.footGround=[this](float x,float z) {
             return footing::surface([this](float u,float v) { return wild->height(u,v); },x,z);
         };
@@ -569,7 +575,7 @@ struct App {
         return std::nullopt;
     }
 
-    bool followAnimal() const { return script=="grazer" || script=="predator"; }
+    bool followAnimal() const { return script=="grazer" || script=="predator" || (script=="slalom" && !net.on()); }
 
     // Frame the same hot agent after the simulation has stepped. The camera moves,
     // the animal keeps its own trajectory and the profile still chooses the LOD.
@@ -585,12 +591,29 @@ struct App {
             if (cost<score) { score=cost; best=a; }
         }
         if (!best) { painter.watch.reset(); return; }
-        const auto& a=*best;
+        auto& a=*best;
         if (painter.watch!=a.id) {
             painter.watch=a.id;
+            if (script=="slalom" && !net.on()) {
+                specimen=a;
+                startYaw=a.yaw;
+                slalomTime=0;
+            }
             cam.yaw=a.yaw+float(envInt("GENESIS_WILD_ANGLE",-70)%360)*.017453293f;
             scriptT=0;
             std::printf("following %s %llu\n",bodyplan::name(role),(unsigned long long)a.id);
+        }
+        // This fixture moves only a render instance. The tracked animal
+        // keeps its simulated path, behaviour and population membership.
+        if (specimen) {
+            a=*specimen;
+            const float dt=float(scriptT-slalomTime);
+            slalomTime=scriptT;
+            a.yaw=startYaw+slalomYaw(float(scriptT)-1.4f)-slalomYaw(float(scriptT)-3.8f);
+            a.speed=1.15f;
+            a.x+=a.speed*dt*std::cos(a.yaw);
+            a.z+=a.speed*dt*std::sin(a.yaw);
+            a.y=wild->height(a.x,a.z);
         }
         const float h=std::max(.1f,float(wild->species()[a.species].heightMm)*.001f*a.scale);
         const float focal=float(heightPx)*.5f/std::tan(cam.fovY*.5f);
@@ -598,9 +621,14 @@ struct App {
         const float distantPx=std::max(1.f,.7f*look.lodPx[1]);
         const float farM=std::clamp(h*focal/distantPx,nearM,600.f);
         const float t=std::clamp((float(std::fmod(scriptT,6.0))-1.f)/4.f,0.f,1.f);
-        const float w=envInt("GENESIS_WILD_CLOSE",0) ? 0.f : .5f-.5f*std::cos(t*6.2831853f);
+        const float w=specimen || envInt("GENESIS_WILD_CLOSE",0) ? 0.f : .5f-.5f*std::cos(t*6.2831853f);
         cam.target={a.x,a.y+h*.56f,a.z};
         cam.distance=nearM*std::pow(farM/nearM,w);
+        if (specimen) {
+            a.lod=0;
+            a.px=h*focal/nearM;
+            *specimen=a;
+        }
         cam.pitch=.15f+.32f*w;
         for (int i=0;i<12;++i) {
             const float3 eye=cam.eye();
@@ -834,7 +862,8 @@ struct App {
         const mat4 vp=cam.proj(float(W)/float(std::max(H,1)),false)*cam.view();
         v.viewProj=vp.m;
         quality::apply(look,v);
-        wild->collect(v,visible);
+        if (specimen) visible.assign(1,*specimen);
+        else wild->collect(v,visible);
         if (bakery) painter.adopt(d,*bakery);
         const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
         const I trees=land.draw(renderer,focusX,focusZ,look.treeM,eye,vp.m);

@@ -3,6 +3,7 @@
   "owner": "genesis",
   "type": "native-plugin",
   "status": "prototype",
+  "wildSwitchback": {"roadmap":"4, 7, 9","scope":"Walking support through S-turns","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","examples/scene/Slalom.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","tests/wild_footing.py","docs/fauna/wild-slalom.mp4","docs/living.md"]},
   "wildCornering": {"roadmap":"4, 7, 9","scope":"Outside foot placement and body lean","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","examples/scene/FootingCheck.cpp","tests/wild_footing.py","docs/fauna/wild-bank.mp4","docs/living.md"]},
   "wildInsideStride": {"roadmap":"4, 7, 9","scope":"Inside stride on mirrored turns","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","tests/wild_footing.py","docs/fauna/wild-turn.mp4","docs/living.md"]},
   "wildGaitContact": {"roadmap":"4, 7, 9","scope":"Skinned soles, turns and fast gaits","status":"verified on Metal","evidence":["examples/scene/FootingCheck.cpp","tests/world_lod.py","tests/wild_footing.py","tests/wild_track.py","docs/fauna/wild-gaits.mp4","docs/living.md"]},

@@ -135,11 +135,13 @@ struct Contact {
     float3 anchor{},offset{};
     render::quat rotation{};
     bool planted=false, releasing=false;
+    float transfer=0;
+    float3 last{},lead{};
 };
 
 struct Motion {
     float speed=0,dt=0,gravityG=1;
-    bool outer=true,lean=true;
+    bool outer=true,lean=true,walk=false;
 };
 
 // Signed curvature from successive scene transforms. A paused redraw must
@@ -219,6 +221,34 @@ template<class H> float surface(const H& h,float x,float z) {
     return (u+v-1)*h(i+1,j+1)+(1-u)*h(i,j+1)+(1-v)*h(i+1,j);
 }
 
+// A slow walk keeps a foot down for most of a cycle. On a sharp turn,
+// estimate which anchor will hit the travel limit first. Only one extra
+// step at a time, with two other feet still in the support phase.
+inline int recoveryLeg(const Rig& rig,Stride& state,const mat4& model,const Matrices& w,
+                       Motion motion,float scale,float duration) {
+    int supports=0,next=-1;
+    bool busy=false;
+    float urgency=0;
+    if (!motion.walk || motion.dt<=0 || motion.dt>=duration*.95f) return -1;
+    for (int i=0;i<4;++i) {
+        const auto& l=rig.legs[i];
+        const float h=l.height*scale;
+        const auto tip=point(w,l.tip), raw=model.transformPoint(tip);
+        auto& foot=state.feet[i];
+        const auto drift=raw-foot.last;
+        if (foot.transfer>0 && foot.transfer+motion.dt/duration<.95f) { busy=true; continue; }
+        if (tip.y>l.restY+.004f*l.height) continue;
+        ++supports;
+        const auto d=raw-foot.anchor;
+        const float dist=std::hypot(d.x,d.z);
+        if (!foot.planted || dist>=h || dist<.10f*h || d.x*drift.x+d.z*drift.z<=0) continue;
+        const float rate=(d.x*drift.x+d.z*drift.z)/(dist*motion.dt);
+        const float risk=(dist+rate*duration*.7f)/h;
+        if (risk>.30f && risk>urgency) { urgency=risk; next=i; }
+    }
+    return supports>=3 && !busy ? next : -1;
+}
+
 // Measure in the world frame. Fade the correction, including pitch and roll,
 // over the last quarter of the LOD threshold before the switch to baked poses.
 inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& ground,
@@ -253,6 +283,8 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
     std::array<float3,4> targets;
     std::array<render::quat,4> turns{};
     float drop=0;
+    const float duration=std::clamp(.10f*b.cycle*std::sqrt(scale),.05f,.085f);
+    const int next=recoveryLeg(rig,state,model,w,motion,scale,duration);
     for (int i=0;i<4;++i) {
         const auto& l=rig.legs[i];
         auto& foot=state.feet[i];
@@ -263,11 +295,36 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         if (curvature*l.rest.z<0) step=step*extension;
         auto shift=tilted.transformDir(step*scale);
         shift.y=0;
-        const float lift=std::max(0.f,tip.y-l.restY)*scale;
+        float lift=std::max(0.f,tip.y-l.restY)*scale;
         // Only a supported foot owns an anchor. Bound the reach on a turn or
         // teleport. Release the last correction through the rising swing.
         const auto sampled=render::rotationOf(model*w[l.tip]);
-        if (lift<=.004f*h) {
+        if (foot.transfer>0 && length(raw-foot.anchor)>h) foot.transfer=0;
+        // Carry the foot ahead of its old anchor. The next frame may
+        // already be turning the other way, so keep the launch direction.
+        if (i==next && std::abs(curvature)*l.height>.01f) {
+            foot.transfer=motion.dt/duration;
+            foot.lead=raw-foot.anchor;
+            foot.lead.y=0;
+            foot.lead=normalize(foot.lead)*(.14f*h);
+        } else if (foot.transfer>0 && motion.dt>0) {
+            foot.transfer+=motion.dt/duration;
+            if (foot.transfer>=.95f) {
+                foot.transfer=0;
+                // The walk clip may already be in swing. In that case
+                // resume its arc, including on paused redraws.
+                if (lift<=.004f*h) shift=foot.lead;
+            }
+        }
+        if (foot.transfer>0) {
+            foot.planted=false;
+            foot.releasing=false;
+            const float u=foot.transfer;
+            const auto prior=foot.anchor-raw;
+            shift=prior+(foot.lead-prior)*smooth(u);
+            shift.y=0;
+            lift=std::max(lift,.08f*h*4*u*(1-u));
+        } else if (lift<=.004f*h) {
             if (!foot.planted || length(raw-foot.anchor)>h) {
                 foot.anchor=raw+shift;
                 foot.rotation=sampled;
@@ -277,7 +334,10 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
             foot.offset=foot.anchor-raw;
             foot.offset.y=0;
             const float distance=length(foot.offset);
-            if (distance>.32f*h) {
+            // Re-clamping a rounded world anchor on paused redraws can
+            // walk it by a few ULPs even when the input pose is identical.
+            const bool repeat=motion.dt<=0 && raw.x==foot.last.x && raw.z==foot.last.z;
+            if (distance>.32f*h && !repeat) {
                 foot.offset=foot.offset*(.32f*h/distance);
                 foot.anchor=raw+foot.offset;
                 foot.offset=foot.anchor-raw;   // identical rounding when the same frame is drawn again
@@ -286,14 +346,16 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
             foot.planted=false;
             if (lift>=.06f*h) { foot.offset={}; foot.releasing=false; }
         }
+        foot.last=raw;
         const float lock=foot.releasing ? weight*(1-smooth((lift/h-.004f)/.056f)) : 0.f;
         auto goal=raw+foot.offset*lock+shift*(weight-lock);
         float y=ground(goal.x,goal.z)+(l.restY-b.ground)*scale+lift;
         if (l.hasSole) {
-            // Hold the foot's world orientation through stance. Limit twist to
-            // 30 degrees on a tight turn and blend it out during toe-off.
+            // A walking foot can wait for its turn to lift. Let it retain
+            // its heading up to 60 degrees then, 30 in other gaits.
             const float twist=2*std::acos(std::min(1.f,std::abs(dot(sampled,foot.rotation))));
-            const auto rotation=slerp(sampled,foot.rotation,lock*std::min(1.f,.524f/std::max(twist,1.e-6f)));
+            const float twistLimit=motion.walk ? 1.05f : .524f;
+            const auto rotation=slerp(sampled,foot.rotation,lock*std::min(1.f,twistLimit/std::max(twist,1.e-6f)));
             const auto rolled=roll==0 ? sampled : render::rotationOf(body*w[l.tip]);
             turns[i]=render::quat{-rolled.x,-rolled.y,-rolled.z,rolled.w}*rotation;
             y=-1e30f;

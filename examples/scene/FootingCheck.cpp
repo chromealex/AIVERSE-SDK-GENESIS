@@ -1,5 +1,5 @@
 // Sample the exported clips and measure the final joint matrices, never IK targets.
-#include "Footing.h"
+#include "Slalom.h"
 using namespace aiverse;
 using namespace genesis::scene;
 using namespace footing;
@@ -120,7 +120,7 @@ struct Sole {
     Samples stats[4];
     float penetration=0;
 
-    void measure(int pass,const Matrices& palette,const mat4& model,const Height& ground,bool stance) {
+    float measure(int pass,const Matrices& palette,const mat4& model,const Height& ground,bool stance) {
         float gap=1.e6f;
         float3 tracked{};
         for (int i=0;i<int(vertices.size());++i) {
@@ -134,6 +134,7 @@ struct Sole {
         }
         if (pass==1) penetration=std::max(penetration,-gap);
         stats[pass].add(stance,tracked,gap);
+        return gap;
     }
 };
 
@@ -350,10 +351,116 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
     return gap[1]/contacts<.001 && depth<.003f && slip[1]<.7*slip[0];
 }
 
+// Compare actual skinned soles with and without the extra walking step.
+bool walkTurn(const BakedBody& b,const Rig& rig,Soles soles,int direction,bool reverse,int hz) {
+    const auto& m=*b.model;
+    const auto& skin=m.skins.front();
+    const float duration=b.anim.duration(b.walk);
+    const int frames=int(std::ceil(4*duration*hz));
+    const float dt=4*duration/frames;
+    const Height ground=[direction](float x,float z) { return .19f*x-.12f*direction*z; };
+    Stride tracks[2];
+    Samples contacts[2][4];
+    int pairs[2][2]{}, minFeet=4,lifts=0;
+    double slip[2][2]{};
+    float x=0,z=0,peak=0,back=0,depth=0,high=0;
+    float maxOutside=0;
+    Matrices w,palette(skin.joints.size());
+    for (int k=0;k<=frames;++k) {
+        const float t=k*dt-frames*dt*.5f;
+        const float yaw=direction*(reverse ? slalomYaw(t)
+                                           : 1.57079633f*smooth(t/.65f+.5f));
+        if (k) { x+=b.speed*dt*std::cos(yaw); z+=b.speed*dt*std::sin(yaw); }
+        const auto root=mat4::translate({x,ground(x,z),z})*mat4::rotateY(-yaw);
+        render::Pose pose;
+        genesis::animate::Sample a;
+        a.clipA=b.walk;
+        a.timeA=std::fmod(k*dt,duration);
+        poseBody(b,a,pose);
+        for (int pass=0;pass<2;++pass) {
+            auto adjusted=pose;
+            auto& track=tracks[pass];
+            const auto body=plant(b,rig,track,ground,root,1,1,adjusted,w,true,{b.speed,dt,1,true,true,pass!=0});
+            render::worldMatrices(m,adjusted,w);
+            for (std::size_t j=0;j<palette.size();++j)
+                palette[j]=render::modelSkinJointMatrix(skin,j,w);
+            const auto model=placement(b,body,1);
+            int feet=0,transfers=0;
+            const float mid=t-.5f*dt;
+            for (int i=0;i<4;++i) {
+                auto& s=soles[i];
+                // Contact timing changes, so measure clearance from vertices
+                // for both passes, independently of the solver's stance flag.
+                const float gap=s.measure(pass,palette,model,ground,false);
+                if (!std::isfinite(gap) || !std::isfinite(length(s.stats[pass].last))) return false;
+                const auto& leg=rig.legs[i];
+                const bool stance=gap<=.001f;
+                feet+=stance;
+                if (pass) {
+                    if (track.feet[i].transfer>0) {
+                        ++transfers;
+                        ++lifts;
+                    }
+                    depth=std::max(depth,-gap);
+                    if (track.feet[i].planted) high=std::max(high,gap);
+                }
+                auto& sample=contacts[pass][i];
+                if (std::abs(mid)<=(reverse ? .4f : .325f) && stance && sample.planted) {
+                    // A foot can switch sides during a single contact.
+                    const int outside=leg.rest.z*direction*(reverse && mid>0 ? -1 : 1)<0;
+                    const auto d=s.stats[pass].last-sample.last;
+                    const float travel=1000*std::hypot(d.x,d.z);
+                    if (pass && outside) maxOutside=std::max(maxOutside,travel);
+                    if (pass && travel>3.f) {
+                        std::printf("sliding foot %d at %d Hz, frame %d: %.3f mm\n",i,hz,k,travel);
+                        return false;
+                    }
+                    slip[pass][outside]+=travel;
+                    ++pairs[pass][outside];
+                }
+                sample.add(stance,s.stats[pass].last,gap);
+            }
+            if (pass) {
+                if (transfers>1) return false;
+                auto duplicate=pose;
+                Matrices again;
+                auto frozen=track;
+                const auto held=plant(b,rig,frozen,ground,root,1,1,duplicate,again,true,
+                                      {b.speed,0,1,true,true,true});
+                render::worldMatrices(m,duplicate,again);
+                const auto same=placement(b,held,1);
+                for (const auto& leg:rig.legs)
+                    if (length(contactPoint(leg,same*again[leg.tip],ground)-
+                               contactPoint(leg,model*w[leg.tip],ground))>1.e-6f)
+                        return false;
+                minFeet=std::min(minFeet,feet);
+                peak=std::max(peak,direction*track.turn.applied);
+                back=std::max(back,-direction*track.turn.applied);
+            }
+        }
+    }
+    std::printf("curve %d %d %d feet %d liftFrames %d depth %.3f gap %.3f",hz,reverse,direction,minFeet,lifts,1000*depth,1000*high);
+    for (int side:{0,1}) for (int j:{0,1})
+        std::printf(" %d %.6f",pairs[j][side],slip[j][side]/std::max(1,pairs[j][side]));
+    std::printf(" maxOutside %.4f\n",maxOutside);
+    if (!lifts || minFeet<2 || depth>.001f || high>.01f || peak<.01f || (reverse && back<.01f)) return false;
+    if (maxOutside>2.f) return false;
+    for (int side:{0,1}) {
+        // Keep at least 60% of the control's pairs on each side and limit
+        // motion of the marker to half a millimetre per grounded sample.
+        if (!pairs[0][side] || pairs[1][side]<.60*pairs[0][side] ||
+            slip[1][side]>.50*pairs[1][side] ||
+            slip[1][side]*pairs[0][side]>slip[0][side]*pairs[1][side]) return false;
+    }
+    return true;
+}
+
 bool corners(const BakedBody& b,const Rig& rig) {
     const auto soles=collect(*b.model,rig);
     bool ok=true;
     for (int direction:{-1,1}) {
+        for (int hz:{30,60}) for (bool reverse:{false,true})
+            ok&=walkTurn(b,rig,soles,direction,reverse,hz);
         for (const auto& g:b.anim.gaits)
             ok&=corner(b,rig,soles,g.clip,g.speed,g.speed,false,direction);
         for (const auto& link:b.anim.links)
