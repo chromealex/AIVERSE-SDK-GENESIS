@@ -163,8 +163,9 @@ AO PRISMA включён по умолчанию с профиля high (пол�
 **Экспорт в Blender, Unity, Unreal** `genesis_export` ([docs/export.md](docs/export.md)): вид или
 целый мир (`genesis_export world earth out/`) в GLB и USD/USDZ (`--usdz`) с именованными костями и материалами, началом
 координат на земле, клипами и паспортом; растения — статичные меши из трубок (`src/MorphTubes.h`).
-Импорт проверен в Blender 5.3 headless, glTF Validator и валидаторами OpenUSD (CTest `export_engines`); Unity и Unreal — по
-инструкции, автоматически не проверены.
+Импорт проверен в Blender 5.3 headless, glTF Validator и валидаторами OpenUSD (CTest `export_engines`).
+[Пять GLB](docs/export.md#проверка-трёх-ролей) проверены в Unity 6 с glTFast, включая два животных
+из [закреплённых рецептов](docs/studio.md#закрепить-три-вида-для-экспорта). Импорт в Unreal пока не проверен.
 
 Ответы детерминированы и совпадают побайтно в каждом числовом режиме.
 `src/` — около 2,8 тыс. строк (до разделения ~12,5 тыс.).

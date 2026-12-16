@@ -1,7 +1,7 @@
 # Экспорт существ и растений в Blender, Unity и Unreal
 
 `genesis_export` (`examples/Export.cpp`) превращает вектор Morphospace (животное или растение)
-или целый мир в GLB, которые открываются в Blender, Unity и Unreal без доработки. Пункт ROADMAP:
+или целый мир в GLB для импорта в другие редакторы. Пункт ROADMAP —
 этап 2, «Export a species as a plain asset (mesh, skeleton, animations, material)».
 
 ```sh
@@ -108,8 +108,48 @@ CTest `export_engines` (`tests/export_engines.py`): четвероногое (SD
 `-DGENESIS_BLENDER_PYTHON=<python с bpy>` каждый файл импортируется в Blender 5.3 headless:
 арматура, веса у всех вершин, действия, текстуры, земля, клип двигает меш, FBX туда и обратно.
 
-Unity и Unreal в облаке не запускаются: импорт в них не проверен автоматически. Файлы проходят
-glTF Validator без замечаний, а оба импортёра следуют спецификации glTF 2.0.
+### Проверка трёх ролей
+
+Для повторения возьмите нативную сборку SDK и новый каталог результата.
+На Linux замените расширение модуля на `.so`, на Windows на `.dll`.
+
+```sh
+cmake --build "$BUILD_ROOT/native" --target studio_host specimens0 genesis_export
+python3 -B tests/studio_species.py "$BUILD_ROOT/native/studio_host" \
+  "$BUILD_ROOT/native/genesis_studio.dylib" "$BUILD_ROOT/native/specimens0" \
+  "$BUILD_ROOT/native/genesis_export" "$BUILD_ROOT/native" "$BUILD_ROOT/import-check"
+```
+
+[Запрос в Studio](studio.md#закрепить-три-вида-для-экспорта) даёт три роли.
+В результате пять файлов. `producer-0.glb`, `grazer-0.glb` и `predator-0.glb`
+получены из `form.vector` через `genesis_export asset --tubes`.
+`locked-grazer-0.glb` и `locked-predator-0.glb` получены из сохранённых рецептов
+через `world.py --locked --lod 2`. У этих двух способов различаются сетки
+и скелеты. Текстуры дерева из внешнего кэша здесь не нужны.
+
+**Unity.** В пустом проекте с `com.unity.cloud.gltfast` поместите эти пять
+файлов в `Assets`, а [GenesisImport.cs](../tests/GenesisImport.cs) в
+`Assets/Editor`. Закройте редактор и запустите
+
+```sh
+"$UNITY_EDITOR" -batchmode -nographics -quit -projectPath "$UNITY_PROJECT" \
+  -executeMethod GenesisImport.Check -logFile "$BUILD_ROOT/import.log"
+```
+
+В Unity 6000.0.71f1 с glTFast 6.22.0 на macOS получено `GENESIS import OK`.
+У всех пяти моделей есть компоненты отрисовки и материалы. Дерево статично.
+У четырёх животных проверены скелет, привязанные кости, ненулевые длины
+`Idle`, `Walk`, `WalkRootMotion` и изменение поворота костей между началом
+и 40% цикла `Walk`. Проверка выполняется отдельно от CTest.
+Цвет текстур и качество движений в окне редактора она не оценивает.
+
+**Unreal.** Импорт в редактор пока не проверен. В новом проекте импортируйте
+каждый файл в отдельную папку, без повторного использования скелета.
+У дерева должен появиться статический меш, у животных — скелетные меши
+с материалами и теми же тремя клипами. В просмотре анимации убедитесь, что
+на `Walk` двигаются кости ног, на `Idle` животное остаётся на месте, а
+`WalkRootMotion` продвигает корень. Запишите версию редактора и импортёра,
+имя файла, полученные клипы, предупреждения и снимок позы при отклонении.
 
 ## Ограничения
 

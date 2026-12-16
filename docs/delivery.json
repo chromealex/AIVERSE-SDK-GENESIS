@@ -5,7 +5,7 @@
   "status": "prototype",
   "referenceQ1": {"roadmap":"3, 4","scope":"C++ generator against the Q1 reference set","status":"in progress"},
   "regionalBiomes": {"roadmap":"2c, 9","scope":"Regional species composition, boundaries and population totals","status":"in progress"},
-  "designerRoles": {"roadmap":"Stage 2","scope":"Three species by role, Studio and export acceptance","status":"in progress"},
+  "designerRoles": {"roadmap":"Stage 2","scope":"Three species by role, Studio and export acceptance","status":"native Studio module and Unity verified, Unreal pending","evidence":["studio/GenesisStudio.cpp","examples/world.py","tests/studio_species.py","tests/GenesisImport.cs","docs/studio.md","docs/export.md"]},
   "wildTrotTerrain": {"roadmap":"4, 7, 9","scope":"Foot contact across gait changes and uneven terrain","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","examples/scene/Slalom.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","tests/wild_footing.py","docs/fauna/wild-turn-trot.mp4","docs/living.md"]},
   "wildSwitchback": {"roadmap":"4, 7, 9","scope":"Walking support through S-turns","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","examples/scene/Slalom.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","tests/wild_footing.py","docs/fauna/wild-slalom.mp4","docs/living.md"]},
   "wildCornering": {"roadmap":"4, 7, 9","scope":"Outside foot placement and body lean","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","examples/scene/FootingCheck.cpp","tests/wild_footing.py","docs/fauna/wild-bank.mp4","docs/living.md"]},

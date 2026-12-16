@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Studio can lock the actual species recipes and seeds in a new project folder with
+  `genesis_catalog` action `lock`. Bake selected ids with `world.py --locked`.
+  [Five GLBs were imported in Unity 6](docs/export.md#проверка-трёх-ролей).
+
 - Close-up quadrupeds keep their footing through the walk-to-trot link on
   bends. Body tilt follows the ground under all four feet. See the
   [uneven terrain tests and Metal comparison](docs/living.md#переход-на-рысь-в-повороте).

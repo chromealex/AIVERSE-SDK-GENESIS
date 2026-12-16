@@ -72,7 +72,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Stage 2 · Designer control and MCP (≈2 weeks)
 
-- [~] Check a designer's three-role workflow through Studio and exported assets. Record which importers have been exercised.
+- [x] Check three roles through the native Studio module and five exported assets in Unity. Live Studio and Unreal remain open.
 
 - [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
 - [x] Exoplanet window in Studio ([docs/studio.md](docs/studio.md#окно-экзопланета)): pick a catalogue planet or move star, orbit, mass, radius, age, water and air; verdict and climate with the source of every number, the planet through the ages, levers, spread from catalogue errors and the atlas on a background worker (`genesis_exoplanet`, `genesis_atlas`), life with draft 3D, map population and a request file for the live scene. Checked headless.
@@ -80,10 +80,10 @@ Delivered scope (Dec 16, 2026)
 - [x] Agent populates a world from a text description: skill section + `genesis_populate` (population plan per niche and layer for a map area, saved into the project).
 - Constraints: role, size range, leg count, “not scary”; report when the planet rules them out.
 - Style presets (realistic, cartoon, alien) over the same genes.
-- Lock a species into the project file so regeneration keeps it.
+- [x] Lock species recipes in the project with `genesis_catalog` and replay selected ids with `world.py --locked` ([example](docs/studio.md#закрепить-три-вида-для-экспорта)).
 - Edit one trait and see whether the species survives.
 - MCP tools `genesis.world`, `genesis.species`, `genesis.lock` for the AIVERSE agent, listed in the engine skill catalog.
-- [~] Export a species as a plain asset (mesh, skeleton, animations, material): `genesis_export` ([docs/export.md](docs/export.md)) writes engine-ready GLB for Blender, Unity and Unreal, one species or a whole world; checked in Blender headless and the glTF Validator. USD/USDZ (`--usdz`, UsdSkel) checked by the OpenUSD validators. Still to do: import checks in Unity and Unreal.
+- [~] Export a species as a plain asset (mesh, skeleton, animations, material): `genesis_export` ([docs/export.md](docs/export.md)) writes engine-ready GLB for Blender, Unity and Unreal, one species or a whole world; checked in Blender headless and the glTF Validator. USD/USDZ (`--usdz`, UsdSkel) checked by the OpenUSD validators. Unity 6 with glTFast passed the five-file GLB check. Unreal import remains open.
 
 **Exit:** someone who does not code gets three species for given roles and style into their scene in 5 minutes.
 

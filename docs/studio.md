@@ -11,7 +11,7 @@
 | `genesis_world` | запрос `world`: `preset`, ключи планеты, `generations`, `seed`, `style`, `budgetMs`, `creatures`, `timeline`, `atEpoch`, `interventions`; плюс `summary` | ответ `world` как есть; с `"summary":true` у каждого существа удалено поле `recipe`, остальные поля сохранены |
 | `genesis_world_options` | нет | пресеты, стили, роли и планы тела, уровни `scary`, диапазоны параметров планеты и лимиты запроса |
 | `genesis_form_mesh` | `vector` (morphospace/1 из `bodyPlans[i].vector`), `seed` (7), `wait` (мс, 0) | черновой меш плана тела: `status` `pending`/`ready`/`failed`, `key`, `positions` (целые, делить на `scale`), `faces`, `faceParts`, `parts[{id, role, colorPermille}]`, `triangles`, `ms` |
-| `genesis_catalog` | `action` (`list`, `save`, `load`, `delete`), `name`, `request`, `note` | `list`: `builtin` (курируемые планеты `{id, title, titleRu, about, aboutRu, request, code}`) и `saved` (миры проекта `{name, note, code, request, summary}`), `projectOpen`; `save` прогоняет мир и пишет `genesis/worlds/<name>.world.json` (`genesis.saved-world/1`); `load` — сохранённый мир; `delete` удаляет файл |
+| `genesis_catalog` | `action` (`list`, `save`, `load`, `delete`, `lock`), `name`, `request`, `note` | `list`: `builtin` (курируемые планеты `{id, title, titleRu, about, aboutRu, request, code}`) и `saved` (миры проекта `{name, note, code, request, summary}`), `projectOpen`; `save` прогоняет мир и пишет `genesis/worlds/<name>.world.json` (`genesis.saved-world/1`); `load` — сохранённый мир; `delete` удаляет файл. `lock` сохраняет набор рецептов в проекте |
 | `genesis_share` | `request` или `code` | `{code, request}`: код мира `G1-…` и канонический запрос |
 | `genesis_describe` | `text` (до 4000 байт), `seed` | черновик запроса `world` по описанию: `request`, `understood[{phrase, sets}]`, `status` и `code` (черновик сразу прогоняется через `world`) |
 | `genesis_exoplanet` | запрос [`exoplanet`](exoplanet.md) (`planet`, звезда, орбита, масса, радиус, `atAgeGyr`, `levers`, `timeline`, `uncertainty`…) плюс `summary`, `background`, `wait`, `saveAs`; `{"catalogue":true}` | ответ `exoplanet`; с `summary` без цитат (`how`, `links`, `sources`, `references`); с `background` — `pending`, потом `{status:"ready", ms, reply}` или `failed`; `catalogue` — измеренные планеты `{id, name, reference, measured}`; `saveAs` пишет запрос в `genesis/exoplanet/<имя>.json` |
@@ -61,6 +61,61 @@ GLB модуль не запекает: это по-прежнему делае�
 Код мира (`studio/Catalog.h`) — запрос `world`, упакованный в короткий текст: теги и varint-числа (пресет, стиль, поколения, сид, ключи планеты, бриф существ, `timeline`/`atEpoch`, вмешательства), 16-битная контрольная сумма, base32 Crockford группами по четыре: Земля с сидом и тяжестью — `G1-` и около 16 знаков, мир с составом существ и тремя вмешательствами — около 90. Регистр, пробелы, `O`/`0` и `I`/`L`/`1` не важны; опечатка ловится контрольной суммой. Таблицы ключей только дописываются, так что старые коды читаются всегда. Один код — один мир в любом проекте при той же версии GENESIS (модель может меняться между версиями). Ключи Studio (`summary`, `save`, `name`, `areaM`, `maxAgents`, `maxPlants`) в код не входят.
 
 Каталог — десять курируемых планет (Земля, тяжёлый и лёгкий мир, мир-океан, красный карлик, приливный захват, холодная тайга, жаркая пустыня, вспышечная звезда, плотный воздух) и миры, сохранённые в проект: `genesis/worlds/<name>.world.json` с запросом (канонический, как из кода), заметкой, кодом и сводкой (статус, планета, сообщество, пять планов тела и четыре яруса растений). Эти файлы можно коммитить вместе с проектом.
+
+### Закрепить три вида для экспорта
+
+Обычное сохранение мира сохраняет запрос. Для выбранного состава используйте
+`genesis_catalog` с действием `lock`. Оно проверяет запрос, получает полный
+ответ `world` и записывает рецепты в открытый проект. Например, чтобы получить
+дерево, травоядное и небольшого хищника, сначала передайте внутренний объект
+`request` в `genesis_world`. Проверьте `design.requests`, `unmet` и предупреждения.
+Затем вызовите `genesis_catalog` со всем объектом.
+
+```json
+{
+  "action": "lock", "name": "forest",
+  "request": {
+    "preset": "earth", "seed": 7, "style": "cute",
+    "creatures": [
+      {"role": "producer"},
+      {"role": "grazer", "legs": 4},
+      {"role": "predator", "legs": 4, "scary": "low", "maxSizeMm": 1500}
+    ]
+  }
+}
+```
+
+Ответ содержит `saved`, `sha256` и три идентификатора из `species`. В проекте
+появляется `genesis/species/forest/recipes.json` формата `genesis.species-lock/1`.
+Строка `payload` содержит JSON с исходным запросом и результатом генерации.
+SHA-256 проверяет целостность байтов UTF-8 этой строки. Сохраните файл в проекте
+вместе с версией SDK. Снимок фиксирует рецепты, черты, стиль и значения
+`bakeSeed`. Геометрия после изменения генератора может измениться.
+
+Имя подчиняется тем же правилам, что у `save`. Повторное закрепление с тем же
+именем, неизвестная роль и невыполнимые ограничения завершаются ошибкой.
+Изменение или удаление записи `forest` в каталоге миров сохраняет этот снимок.
+Для новой версии набора выберите другое имя.
+
+Из корня SDK при заданных `PROJECT` и `BUILD_ROOT` соберите только животных.
+
+```sh
+python3 examples/world.py "$BUILD_ROOT/native/specimens0" "$BUILD_ROOT/forest-animals" \
+  --locked "$PROJECT/genesis/species/forest/recipes.json" \
+  --species grazer-0 --species predator-0
+```
+
+Без `--species` собираются все виды. Для текстур дерева нужен [кэш ресурсов](world.md).
+Команда использует сохранённый ответ без пересчёта мира. `--locked` несовместим
+с `--planet` и `--seed`. Для результата нужен новый каталог. Ошибка чтения,
+несовпадение контрольной суммы и неизвестный идентификатор останавливают сборку.
+Для исторических образцов требуется `--last-survivor`.
+
+Тест `studio_species` вызывает настоящий модуль через `studio_host`, повторно
+открывает проект, меняет запрос и проверяет восстановление двух животных.
+Отдельно он экспортирует три вектора формы через `genesis_export`.
+[Проверка импорта](export.md#проверка-трёх-ролей). Интерактивный запуск
+Studio и получение трёх видов дизайнером за пять минут пока не проверялись.
 
 ## Окно «Планета»
 

@@ -18,7 +18,7 @@ operations appear among the `aiverse` MCP tools:
 | `genesis_exoplanet` | A real planet from astronomy (`planet` catalogue id or star/orbit/mass/radius/age keys): air, climate, verdict, `why`, life. `{"catalogue":true}` lists measured planets; `levers`/`timeline`/`uncertainty` are slow: add `background:true` and repeat the call until `status` is `ready`. Pass `{"exoplanet": <request>}` (or `{"planet": id}`) to `genesis_world` and `genesis_populate` for that planet's life. |
 | `genesis_atlas` | The planet's atlas of life (tree of species, reasons per trait, forms with vectors) on a background worker: repeat until `ready`. |
 | `genesis_describe` | `{text}`: a keyword draft request from a description (Russian or English) with `understood` phrases. A starting point only: refine with `genesis_world`. |
-| `genesis_catalog` | `list` curated planets and the project's saved worlds; `save` `{name, note, request}` into `genesis/worlds/<name>.world.json`; `load`; `delete`. |
+| `genesis_catalog` | `list` curated planets and the project's saved worlds; `save` `{name, note, request}` into `genesis/worlds/<name>.world.json`; `load`; `delete`. Use `lock` with `{name, request}` to freeze the recipes of a satisfied brief in a new project folder. Report the returned `saved` path and species ids. Run `world.py --locked <file> --species <id>` to bake one of them with its saved seed. |
 | `genesis_share` | `{request}` → short world code `G1-…`; `{code}` → request. Give users the code when they want to share or bookmark a world. |
 | `genesis_form_mesh` | `{vector}` from `bodyPlans[i].vector`: a draft 3D mesh of one body plan. Built in the background (2-9 s); the first call answers `pending`, call again (or pass `wait`) for `ready`. Preview only. |
 
