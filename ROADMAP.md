@@ -114,8 +114,12 @@ Delivered scope (Dec 16, 2026)
 - [x] S2. Integrate [thermal budgets, ice and melt](docs/moon-history.md) on Europa, Enceladus and Titan.
 - [x] S3. Run [all scenarios](docs/system-history.md) in both builds. Separate conservation checks from
   comparisons to withheld observations. Publish the entire spread and misses.
-- [ ] S4. Test alternate escape channels, interior heat transport and holdouts
-  against competing physical descriptions before extending beyond these six bodies.
+- [~] S4a. Resolve the water cold trap and a photon-limited escape ceiling.
+- [~] S4b. Transfer orbital work from the Enceladus–Dione 2:1 resonance to a thermal calculation.
+- [~] S4c. Test composition and layering in the three moon interiors.
+- [~] S4d. Compare ice transport and phase response to the original conductive case.
+- [~] S4e. Add pre-main-sequence forcing and an illustrative planet around a young M dwarf.
+  Preserve the S1–S3 data. Report every mismatch, control and conservation check.
 
 ## Not doing before stage 3 ends
 

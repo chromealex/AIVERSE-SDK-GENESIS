@@ -3,6 +3,7 @@
   "owner": "genesis",
   "type": "native-plugin",
   "status": "prototype",
+  "coupledHistory": {"roadmap":"Science S4a–e","scope":"Early stellar forcing, atmospheric transport, 2:1 moon resonance, interiors and ice transport","status":"planned","protocol":"tools/reproduce/coupled/protocol.json"},
   "systemHistory": {"roadmap":"Science S1–S3","scope":"Solar forcing, planetary water and icy moon heat histories","status":"reproduced in both builds, observational discrepancies recorded","protocol":"tools/reproduce/history/protocol.json","evidence":["tools/reproduce/history/History.cpp","tools/reproduce/history/Ice.h","tools/reproduce/history/Solar.h","tools/reproduce/history/report.py","tools/reproduce/history/first-run.md","tests/system_history.py","docs/system-history.md","docs/system-history/README.md","docs/system-history/solar.csv","docs/system-history/ice.csv","docs/system-history/comparisons.csv","docs/stellar-history.md","docs/moon-history.md"]},
   "animalSeams": {"roadmap":"3, 4","scope":"Sharp seams on Q1 animals","status":"quadruped seeds 42 and 43 passed native geometry validation, other cases open","evidence":["src/MorphLabel.h","tests/MorphSheet.cpp","tests/morph_q1_smooth.py","docs/morph-runtime.md"]},
   "plantMemory": {"roadmap":"3, 5","scope":"Peak memory for native plant meshing","status":"peak RSS reduced on matched workloads, full Q1 plant coverage pending","evidence":["src/MorphMesher.h","src/MorphSdf.h","src/MorphSheet.h","src/MorphTopology.h","tests/MorphSheet.cpp","tests/morph_plant_memory.py","docs/plant-memory.md"]},
