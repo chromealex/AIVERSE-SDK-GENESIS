@@ -1,7 +1,7 @@
 """Measure planted joints or rigid sole probes in a tracked Metal capture."""
 from argparse import ArgumentParser
 from itertools import groupby
-from math import hypot, isfinite
+from math import degrees, hypot, isfinite
 from pathlib import Path
 
 
@@ -47,9 +47,27 @@ def measure(rows, prev):
     return pairs, contacts, slip, error
 
 
-def check(log, baseline=None, alarm=False, sole=False, turn_control=False):
+def check_bank(log, baseline):
+    active = frames(log, "wild-bank ")
+    control = frames(baseline, "wild-bank ")
+    assert [r[0] for r in active] == [r[0] for r in control]
+    angles = []
+    for (_, (sample,)), (_, (old,)) in zip(active, control):
+        angle, curvature, speed = sample
+        assert old == (0., curvature, speed)
+        assert all(map(isfinite, sample)) and abs(angle) <= .230001
+        angles.append(angle)
+    peak = max(map(abs, angles))
+    assert angles[0] == 0 and peak > .01
+    print(f"peak bank {degrees(peak):.2f} degrees across {len(angles)} poses")
+
+
+def check(log, baseline=None, alarm=False, sole=False, turn_control=False, bank=False):
+    if bank:
+        assert baseline and alarm and turn_control, 'use --bank with --alarm --turn-control'
+        check_bank(log, baseline)
     if turn_control:
-        assert baseline and alarm, 'use --turn-control with --alarm and the fixed-stride log'
+        assert baseline and alarm, 'use --turn-control with --alarm and the control log'
     channel = "wild-sole " if alarm or sole else "wild-foot "
     rows = frames(log, channel)
     if baseline:
@@ -57,7 +75,7 @@ def check(log, baseline=None, alarm=False, sole=False, turn_control=False):
         assert [r[0] for r in reference] == [r[0] for r in rows], "different trajectory or clip"
         if turn_control:
             # Both runs plant feet. Keep the same stance pairs and compare
-            # submitted soles, with only the landing adjustment toggled.
+            # submitted soles, with the selected turning adjustments toggled.
             planted = set()
             shifts = []
             for (_, feet), (_, control) in zip(rows, reference):
@@ -100,5 +118,6 @@ if __name__ == "__main__":
     parser.add_argument("baseline", nargs="?")
     parser.add_argument("--alarm", action="store_true", help="check the grazer escape and sole probes")
     parser.add_argument("--turn-control", action="store_true", help="compare two planted runs, adaptive first")
+    parser.add_argument("--bank", action="store_true", help="compare against a run with banking disabled")
     parser.add_argument("--sole", action="store_true", help="measure sole probes during a calm walk")
     check(**vars(parser.parse_args()))

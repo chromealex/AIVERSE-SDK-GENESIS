@@ -457,7 +457,8 @@ public:
     std::optional<std::uint64_t> watch;   // capture script only
     footing::Height footGround;
     float footLodPx=0;
-    bool logFeet=false, turnStride=true;
+    bool logFeet=false, turnStride=true, outerStride=true, bankTurns=true;
+    float gravityG=1;
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
@@ -566,6 +567,7 @@ public:
 
     void build(gfx::Device& dev,const Spec& s,const std::vector<living::Species>& species,const std::vector<eco::Genome>& lines) {
         release(dev);
+        gravityG=.001f*float(s.gravityMilliG);
         for (std::size_t i=0;i<species.size();++i) bodies_.push_back(buildBody(dev,s,species[i].niche));
         // Grazer coat: the plan's colour for this planet, shifted toward each line's gene colour.
         const auto lin=linearOf(coatOf(s,Niche::grazer));
@@ -592,7 +594,8 @@ public:
                    float dt=1.f/60) {
         const auto t0=std::chrono::steady_clock::now();
         DrawStats st;
-        anim_.tick(std::clamp(dt,0.f,.25f));
+        dt=std::clamp(dt,0.f,.25f);
+        anim_.tick(dt);
         ++drawFrame_;
         poses_.resize(std::max(poses_.size(),all.size()));
         samples_.resize(std::max(samples_.size(),all.size()));
@@ -610,7 +613,7 @@ public:
                 // CPU-skinned full bodies are the costly ones: past the quality cap, baked crowd animation.
                 const bool allowFull=full<maxSkinned || !k->baked;
                 if (in.lod==0 && allowFull) ++full;
-                drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled],allowFull);
+                drawSkinned(r,*k,in,sp,poses_[used],samples_[sampled],dt,allowFull);
                 ++used; ++sampled;
                 ++st.submitted; ++st.lod[in.lod]; ++st.skinned;
                 continue;
@@ -675,7 +678,7 @@ private:
     }
 
     void drawSkinned(render::Renderer3D& r,const Skinned& k,const living::Instance& in,const living::Species& sp,
-                     std::vector<mat4>& scratch,render::BakedSample& sample,bool allowFull=true) {
+                     std::vector<mat4>& scratch,render::BakedSample& sample,float dt,bool allowFull) {
         const auto& b=*k.body;
         const bool centred=sp.niche==Niche::flyer || sp.niche==Niche::swimmer;
         const animate::Sample a=choose(b,in,sp);
@@ -712,9 +715,12 @@ private:
                         if (leg.hasSole) soleBefore[i]=footing::contactPoint(leg,model*scratch[leg.tip],footGround);
                     }
                 }
-                const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch,turnStride);
+                const footing::Motion motion{in.speed,dt,gravityG,outerStride,bankTurns};
+                const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch,
+                                                   turnStride,motion);
                 drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});
                 if (trace) {
+                    std::printf("wild-bank %.6f %.6f %.6f\n",stride.turn.applied,stride.turn.curvature,in.speed);
                     const auto model=footing::placement(b,adjusted,in.scale);
                     for (int i=0;i<4;++i) {
                         const auto& leg=k.rig.legs[i];

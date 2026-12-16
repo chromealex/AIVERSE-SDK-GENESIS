@@ -117,7 +117,7 @@ struct Sole {
     };
     std::vector<Vertex> vertices;
     int marker=0;
-    Samples stats[3];
+    Samples stats[4];
     float penetration=0;
 
     void measure(int pass,const Matrices& palette,const mat4& model,const Height& ground,bool stance) {
@@ -173,6 +173,34 @@ Soles collect(const render::Model& m,const Rig& rig) {
 
 // Both forward axes and a range of body scales. Use an arc that crosses
 // the yaw wrap, then pause, reverse the turn, pivot and teleport.
+bool bankChecks() {
+    auto angle=[](float curvature,float speed,float gravity,int hz) {
+        Turn turn;
+        turn.curvature=curvature;
+        for (int i=0;i<hz/2;++i) turn.roll({speed,1.f/hz,gravity},.23f);
+        return turn.bank;
+    };
+    const float a=angle(1,2,1,60);
+    if (!(a>angle(1,1,1,60) && a>angle(.5f,2,1,60) && a>angle(1,2,2,60))) return false;
+    if (std::abs(a+angle(-1,2,1,60))>1.e-6f || std::abs(angle(1,2,1,30)-angle(1,2,1,120))>1.e-5f)
+        return false;
+    for (bool stop:{false,true}) {
+        Turn turn;
+        turn.curvature=1;
+        const float peak=turn.roll({4,.2f},.12f);
+        if (!(peak>0 && peak<=.12f) || turn.roll({4,0},.12f)!=peak) return false;
+        if (!stop) turn.curvature=0;
+        for (int i=0;i<60;++i) turn.roll({stop ? 0.f : 4.f,1.f/60},.12f);
+        if (std::abs(turn.bank)>.0001f) return false;
+    }
+    Turn jump;
+    jump.update(mat4{},1);
+    jump.curvature=1;
+    jump.roll({4,.1f},.23f);
+    jump.update(mat4::translate({10,0,0}),1);
+    return jump.bank==0 && jump.curvature==0;
+}
+
 bool arcChecks(const Rig& rig) {
     for (float scale:{.4f,1.f,2.f}) {
         Turn turn;
@@ -192,7 +220,9 @@ bool arcChecks(const Rig& rig) {
             const auto tip=leg.rest+float3{s,0,0};
             const auto offset=landing(leg,tip,sign);
             if (!(offset.x*s<0 && std::abs(offset.x)<std::abs(s) && offset.y==0)) return false;
-            if (length(landing(leg,tip,-sign))!=0 || length(landing(leg,tip,0))!=0) return false;
+            const auto longer=landing(leg,tip,-sign);
+            if (!(longer.x*s>0 && longer.y==0 && length(longer)<=.141f*leg.height && (tip.z+longer.z)*sign>0)) return false;
+            if (length(landing(leg,tip,-sign,false))!=0 || length(landing(leg,tip,0))!=0) return false;
             const auto tight=landing(leg,tip,sign*100.f);
             if (!(length(tight)<=.301f*leg.height && (tip.z+tight.z)*sign>0)) return false;
         }
@@ -202,7 +232,7 @@ bool arcChecks(const Rig& rig) {
 
 struct Side {
     int pairs=0;
-    double travel[2]{};
+    double travel[3]{};
     double mean(int pass) const { return 1000*travel[pass]/std::max(1,pairs); }
 };
 
@@ -221,7 +251,8 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
     render::worldMatrices(m,bind,rest);
     const auto model=placement(b,mat4{},1);
     float x=0,z=0;
-    Stride state,reference;
+    Stride state,reference,fixed;
+    float peak=0,prev=0,jump=0;
     int air=0;
     for (int k=0;k<=frames;++k) {
         const float u=float(k)/frames;
@@ -238,18 +269,37 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
         Matrices raw,w,palette(skin.joints.size());
         render::worldMatrices(m,pose,raw);
         // Keep the existing IK, sole and reach limits in the control run.
+        auto fixedPose=pose;
+        Matrices straight;
+        const auto fixedRoot=plant(b,rig,fixed,ground,root,1,1,fixedPose,straight,false);
+        render::worldMatrices(m,fixedPose,straight);
         auto controlPose=pose;
         Matrices control;
-        const auto oldRoot=plant(b,rig,reference,ground,root,1,1,controlPose,control,false);
+        const auto oldRoot=plant(b,rig,reference,ground,root,1,1,controlPose,control,true,{speed,dt,1,false,false});
         render::worldMatrices(m,controlPose,control);
-        const auto result=plant(b,rig,state,ground,root,1,1,pose,w);
+        const auto result=plant(b,rig,state,ground,root,1,1,pose,w,true,{speed,dt});
+        const float lean=state.turn.applied;
+        const float side=dot(normalize(result.transformDir({0,1,0})),normalize(oldRoot.transformDir({0,0,1})));
+        if (std::abs(std::sin(lean)-side)>.0001f || lean*direction<-.0001f) return false;
+        jump=std::max(jump,std::abs(lean-prev));
+        prev=lean;
+        peak=std::max(peak,lean*direction);
         render::worldMatrices(m,pose,w);
         bool support=false;
-        for (int pass=0;pass<3;++pass) {
-            const auto& matrices=pass==0 ? raw : pass==1 ? w : control;
+        for (const auto& leg:rig.legs) {
+            for (int node:{leg.b,leg.c}) {
+                const int parent=m.nodes[node].parent;
+                auto bone=[&](const Matrices& s){ return length(point(s,node)-point(s,parent)); };
+                if (std::abs(bone(raw)-bone(w))>1.e-4f) return false;
+            }
+        }
+        const Matrices* samples[]={&raw,&w,&control,&straight};
+        const mat4 roots[]={root,result,oldRoot,fixedRoot};
+        for (int pass=0;pass<4;++pass) {
+            const auto& matrices=*samples[pass];
             for (std::size_t j=0;j<palette.size();++j)
                 palette[j]=render::modelSkinJointMatrix(skin,j,matrices);
-            const auto placementM=placement(b,pass==0 ? root : pass==1 ? result : oldRoot,1);
+            const auto placementM=placement(b,roots[pass],1);
             for (int i=0;i<4;++i) {
                 const auto& leg=rig.legs[i];
                 const bool stance=point(raw,leg.tip).y<=leg.restY+.004f*leg.height;
@@ -261,7 +311,8 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
                 if (pair && pass!=0) {
                     const auto restTip=model.transformPoint(point(rest,leg.tip));
                     auto& side=direction*restTip.z>0 ? inside : outside;
-                    side.travel[pass==1?1:0]+=stats.travel-prior;
+                    // Fixed stride, inside only, then both arcs with bank.
+                    side.travel[3-pass]+=stats.travel-prior;
                     if (pass==1) ++side.pairs;
                 }
             }
@@ -277,14 +328,21 @@ bool corner(const BakedBody& b,const Rig& rig,Soles soles,int clip,float from,fl
         depth=std::max(depth,s.penetration);
         for (int p=0;p<2;++p) { slip[p]+=s.stats[p].travel; gap[p]+=s.stats[p].gap; }
     }
+    std::printf("lean %.3f end %.3f jump %.3f\n",peak*57.29578f,state.turn.applied*57.29578f,jump*57.29578f);
+    if (!(peak>.001f && peak<=rig.maxRoll+.0001f && jump<.035f)) return false;
+    std::printf("fixed %s %+d inner %.3f outer %.3f\n",m.clips[clip].name.c_str(),direction,
+                inside.mean(0),outside.mean(0));
     std::printf("turn %s %+d inner %d %.3f %.3f outer %d %.3f %.3f\n",
-        m.clips[clip].name.c_str(),direction,inside.pairs,inside.mean(0),inside.mean(1),
-        outside.pairs,outside.mean(0),outside.mean(1));
+        m.clips[clip].name.c_str(),direction,inside.pairs,inside.mean(1),inside.mean(2),
+        outside.pairs,outside.mean(1),outside.mean(2));
     if (!inside.pairs || !outside.pairs || pairs<10 || !supported(b,clip)) return false;
     // Some strides finish before the turn begins. Require improvement for
     // trot and bound both sides for all other phases, in mm per sample.
-    if (inside.mean(1)>inside.mean(0)+.01 || outside.mean(1)>outside.mean(0)+.01) return false;
-    if (m.clips[clip].name=="Trot" && inside.mean(1)>.85*inside.mean(0)) return false;
+    for (int stage:{1,2})
+        if (inside.mean(stage)>inside.mean(stage-1)+.01 || outside.mean(stage)>outside.mean(stage-1)+.01)
+            return false;
+    if (m.clips[clip].name=="Trot" &&
+        (inside.mean(1)>.85*inside.mean(0) || outside.mean(2)>.85*outside.mean(1))) return false;
     if (m.clips[clip].name=="Gallop" && !air) return false;
     std::printf("%s pairs %d air %d slip %.3f -> %.3f gap %.3f -> %.3f maxDepth %.3f mm\n",
         m.clips[clip].name.c_str(),pairs,air,1000*slip[0]/pairs,1000*slip[1]/pairs,
@@ -344,6 +402,7 @@ bool timing(const BakedBody& b) {
 
 int aiverseMain(int argc,char** argv) {
     if (argc<2) return 2;
+    if (!bankChecks()) { std::puts("bank check failed"); return 1; }
     bool ok=true;
     for (int i=1;i<argc;++i) {
         auto body=readBody(argv[i]);

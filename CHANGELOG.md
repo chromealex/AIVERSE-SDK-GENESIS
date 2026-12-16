@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Close-up quadrupeds in `genesis_wild` extend the outside step and lean
+  into turns according to speed, curvature and planetary gravity.
+  See [turn measurements](docs/living.md#внешняя-дуга-и-наклон-корпуса).
+
 - Close-up quadrupeds in `genesis_wild` take shorter inside steps around
   turns. See [measurements on mirrored routes](docs/living.md#длина-шага-на-внутренней-дуге).
 

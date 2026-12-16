@@ -322,6 +322,8 @@ struct App {
         painter.build(*dev,spec,species,lines);
         painter.logFeet=envInt("GENESIS_WILD_FOOT_LOG",0)!=0;
         painter.turnStride=envInt("GENESIS_WILD_TURN_STRIDE",1)!=0;
+        painter.outerStride=envInt("GENESIS_WILD_OUTER_STRIDE",1)!=0;
+        painter.bankTurns=envInt("GENESIS_WILD_BANK",1)!=0;
         painter.footGround=[this](float x,float z) {
             return footing::surface([this](float u,float v) { return wild->height(u,v); },x,z);
         };

@@ -23,6 +23,7 @@ struct Leg {
 };
 struct Rig {
     std::array<Leg,4> legs{};
+    float maxRoll=.23f;
     bool ready=false;
 };
 
@@ -116,6 +117,9 @@ inline Rig inspect(const BakedBody& body) {
         l.restY=point(w,l.tip).y;
         l.rest=mat4::rotateY(body.heading).transformPoint(point(w,l.tip)-float3{body.centreX,body.ground,body.centreZ});
         l.height=point(w,chain[0]).y-l.restY;
+        // A wide stance raises the outside hip faster. Keep the extra
+        // vertical travel below 7% of leg height even on a tight turn.
+        rig.maxRoll=std::min(rig.maxRoll,.07f*l.height/std::max(.001f,std::abs(l.rest.z)));
         const auto axis=normalize(point(w,l.c)-point(w,l.a));
         const auto upper=point(w,l.b)-point(w,l.a);
         const auto bend=upper-axis*dot(upper,axis);
@@ -133,11 +137,16 @@ struct Contact {
     bool planted=false, releasing=false;
 };
 
+struct Motion {
+    float speed=0,dt=0,gravityG=1;
+    bool outer=true,lean=true;
+};
+
 // Signed curvature from successive scene transforms. A paused redraw must
 // preserve the same arc. A stationary pivot or teleport has no usable stride.
 struct Turn {
     float3 last{},forward{};
-    float curvature=0;
+    float curvature=0,bank=0,applied=0;
     float update(const mat4& root,float height) {
         const auto p=root.transformPoint({});
         const float3 f{root.at(0,0),0,root.at(2,0)};
@@ -146,33 +155,45 @@ struct Turn {
         if (distance==0 && straight) return curvature;
         const float sine=forward.x*f.z-forward.z*f.x;
         const float cosine=dot(forward,f);
+        if (distance>=height || cosine<=.7f) bank=0;
         curvature=!straight && distance>.0001f*height && distance<height && cosine>.7f
             ? std::atan2(sine,cosine)/distance : 0.f;
         forward=f;
         last=p;
         return curvature;
     }
+    // Lateral acceleration is v² / radius. Blend the gravity-relative
+    // balance angle so a change of heading does not snap the torso upright.
+    float roll(const Motion& motion,float limit) {
+        if (!motion.lean) return bank=0;
+        if (motion.dt<=0) return bank;
+        const float lateral=curvature*motion.speed*motion.speed;
+        const float target=std::clamp(.45f*std::atan2(lateral,9.81f*std::max(.1f,motion.gravityG)),-limit,limit);
+        bank+=(target-bank)*(1.f-std::exp(-motion.dt/.11f));
+        return bank;
+    }
 };
 
-// The inner foot follows a smaller radius. Project its forward excursion
+// The outer foot follows a larger radius. Project each foot's forward excursion
 // about mid-stance onto that arc, including the lateral motion of a long body.
 // Shape the swing and where the foot lands, never drag a planted foot.
-inline float3 landing(const Leg& leg,float3 tip,float bend) {
+inline float3 landing(const Leg& leg,float3 tip,float bend,bool outer=true) {
     const auto centre=leg.rest;
-    if (bend*centre.z<=0) return {};
+    if (bend==0 || (!outer && bend*centre.z<0)) return {};
     const float s=tip.x-centre.x;
     const float theta=std::clamp(s*bend,-.55f,.55f);
-    // The inside track travels (radius - half width) / radius of the
-    // centre distance. Leave at least 35% for very tight turns.
+    // Scale by (radius +/- half width) / radius. Leave at least 35%
+    // inside and limit extension outside to reserve reach for the slope.
     const float sn=std::sin(theta), half=std::sin(.5f*theta);
-    const float arc=s*(1-std::min(.65f,bend*centre.z));
+    const float arc=s*(1-std::clamp(bend*centre.z,-.45f,.65f));
     const float sinc=std::abs(theta)<1e-4f ? 1.f : sn/theta;
     const float dx=arc*sinc-s;
     const float dz=centre.x*sn+(std::abs(theta)<1e-4f ? 0.f : arc*2*half*half/theta);
     // Keep the foot on its side and reserve reach for terrain correction.
     const float width=std::abs(centre.z);
     const float3 offset{dx,0,std::clamp(dz,-.8f*width,.8f*width)};
-    return offset*std::min(1.f,.30f*leg.height/std::max(length(offset),1.e-6f));
+    const float reserve=centre.z*bend<0 ? .14f : .30f;
+    return offset*std::min(1.f,reserve*leg.height/std::max(length(offset),1.e-6f));
 }
 
 struct Stride {
@@ -201,7 +222,7 @@ template<class H> float surface(const H& h,float x,float z) {
 // Measure in the world frame. Fade the correction, including pitch and roll,
 // over the last quarter of the LOD threshold before the switch to baked poses.
 inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& ground,
-                  const mat4& root,float scale,float weight,render::Pose& pose,Matrices& w,bool adaptive=true) {
+                  const mat4& root,float scale,float weight,render::Pose& pose,Matrices& w,bool adaptive=true,Motion motion={}) {
     if (!rig.ready || !ground || weight<=0 || !(scale>0)) return root;
     render::worldMatrices(*b.model,pose,w);
     const auto p=root.transformPoint({});
@@ -212,8 +233,22 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
     const float angle=std::min(.55f,std::atan2(slope,2*span))*weight;
     const mat4 tilted=mat4::translate(p)*mat4::rotate(render::quat::axisAngle({-dz,0,dx},angle))*
                       mat4::translate(p*(-1.f))*root;
+    const float height=rig.legs[0].height*scale;
+    const float curvature=state.turn.update(root,height)*scale;
+    const float roll=weight*state.turn.roll(motion,rig.maxRoll);
+    // Keep the track on the terrain independent of the roll. Rotate the
+    // body around its local forward axis, then solve back to the same soles.
+    state.turn.applied=roll;
+    const auto banked=roll==0 ? tilted : tilted*mat4::translate({0,height,0})*
+                      mat4::rotateX(roll)*mat4::translate({0,-height,0});
     const auto model=placement(b,tilted,scale);
-    const float curvature=adaptive ? state.turn.update(root,rig.legs[0].height*scale)*scale : 0.f;
+    const auto body=roll==0 ? model : placement(b,banked,scale);
+    const float sinRoll=std::sin(roll);
+    // At a shuffle the clip runs at least at half rate. Reserve anchor
+    // travel for a change of heading during the long stance. Match the
+    // size-dependent gait speed used by Animator::choose.
+    const float walk=b.speed*std::sqrt(std::max(scale,.001f));
+    const float extension=smooth(motion.speed/std::max(.001f,walk));
     const auto local=placement(b,mat4{},1);
     std::array<float3,4> targets;
     std::array<render::quat,4> turns{};
@@ -224,7 +259,8 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         const auto tip=point(w,l.tip);
         const auto raw=model.transformPoint(tip);
         const float h=l.height*scale;
-        const auto step=landing(l,local.transformPoint(tip),curvature);
+        auto step=adaptive ? landing(l,local.transformPoint(tip),curvature,motion.outer) : float3{};
+        if (curvature*l.rest.z<0) step=step*extension;
         auto shift=tilted.transformDir(step*scale);
         shift.y=0;
         const float lift=std::max(0.f,tip.y-l.restY)*scale;
@@ -258,7 +294,8 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
             // 30 degrees on a tight turn and blend it out during toe-off.
             const float twist=2*std::acos(std::min(1.f,std::abs(dot(sampled,foot.rotation))));
             const auto rotation=slerp(sampled,foot.rotation,lock*std::min(1.f,.524f/std::max(twist,1.e-6f)));
-            turns[i]=render::quat{-sampled.x,-sampled.y,-sampled.z,sampled.w}*rotation;
+            const auto rolled=roll==0 ? sampled : render::rotationOf(body*w[l.tip]);
+            turns[i]=render::quat{-rolled.x,-rolled.y,-rolled.z,rolled.w}*rotation;
             y=-1e30f;
             for (auto local:l.sole) {
                 const auto r=rotation.rotate(local)*scale;
@@ -270,11 +307,14 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         // Lower the shared root just enough to avoid stretching a planted leg.
         const auto a=point(w,l.a), knee=point(w,l.b), c=point(w,l.c);
         const float reach=(length(a-knee)+length(c-knee))*scale;
-        const auto d=model.transformPoint(a)-model.transformPoint(c)+raw-goal;
+        const auto d=body.transformPoint(a)-body.transformPoint(c)+body.transformPoint(tip)-goal;
         const float down=std::sqrt(std::max(0.f,reach*reach-d.x*d.x-d.z*d.z));
-        drop=std::max(drop,std::min(d.y-down,.12f*h*weight));
+        // Allow the outside hip to rise by at most 7% of leg height.
+        // Settle the torso only if a leg needs this extra clearance.
+        const float rise=std::max(0.f,-sinRoll*l.rest.z*scale);
+        drop=std::max(drop,std::min(d.y-down,.12f*h*weight+rise));
     }
-    const auto result=mat4::translate({0,-drop,0})*tilted;
+    const auto result=mat4::translate({0,-drop,0})*banked;
     const auto toLocal=placement(b,result,scale).inverse();
     for (int i=0;i<4;++i) {
         const auto& l=rig.legs[i];
