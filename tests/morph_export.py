@@ -98,12 +98,11 @@ def qrot(q, v):
     return (x, y, z)
 
 
-def check_walk(blob, name):
-    """Forward kinematics of the Walk clip: lowest skinned point per frame touches the floor."""
-    doc, data = unpack(blob)
+def clip_poses(doc, data, clip_name):
+    """World-space joint transforms at every keyed sample of a baked clip."""
     nodes = doc["nodes"]
     parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
-    walk = next(a for a in doc["animations"] if a["name"] == "Walk")
+    walk = next(a for a in doc["animations"] if a["name"] == clip_name)
     times = [t[0] for t in read(doc, data, walk["samplers"][0]["input"])]
     tracks = {}
     for ch in walk["channels"]:
@@ -112,8 +111,6 @@ def check_walk(blob, name):
         tracks[(ch["target"]["node"], ch["target"]["path"])] = read(doc, data, s["output"])
     rest = {i: tuple(n.get("translation", (0, 0, 0))) for i, n in enumerate(nodes)}
     order = list(range(1, len(nodes)))
-    leaves = [i for i in order if not nodes[i].get("children")]
-    lows = []
     for k in range(len(times)):
         world = {}
         for i in order:
@@ -126,14 +123,24 @@ def check_walk(blob, name):
                 world[i] = (qmul(pq, r), tuple(a+b for a, b in zip(pt, qrot(pq, t))))
             else:
                 world[i] = (r, t)
+        yield times[k], world
+
+
+def check_walk(blob, name):
+    """Forward kinematics of the Walk clip: lowest skinned point per frame touches the floor."""
+    doc, data = unpack(blob)
+    nodes = doc["nodes"]
+    leaves = [i for i in range(1, len(nodes)) if not nodes[i].get("children")]
+    lows = []
+    for k, (_, world) in enumerate(clip_poses(doc, data, "Walk")):
         lows.append(min(world[i][1][1] for i in leaves))
         if k == 0:
             first = {i: world[i][1] for i in leaves}
         swing = max(swing if k else 0., *(math.dist(first[i], world[i][1]) for i in leaves))
     rest_low = min(lows)
-    height = max(p[1] for p in rest.values()) - rest_low
+    height = max(n.get("translation", (0, 0, 0))[1] for n in nodes) - rest_low
     spread = max(lows) - min(lows)
-    print(f"  {name}: {len(times)} keys, floor drift {spread*1000:.1f} mm, largest joint travel {swing*1000:.0f} mm")
+    print(f"  {name}: {len(lows)} keys, floor drift {spread*1000:.1f} mm, largest joint travel {swing*1000:.0f} mm")
     require(swing > .05*height, f"{name}: the Walk clip does not move the legs")
     require(spread <= .05*max(height, 1e-3) + 2e-3, f"{name}: feet leave the floor ({spread} m)")
 

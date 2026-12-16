@@ -9,11 +9,54 @@ Curious), and the sidecar must name four walking legs whose first joints are ski
 stride and speed from the gait solver and the gait ladder.
 """
 import json
+import math
+from pathlib import Path
 import os
 import struct
 import subprocess
 import sys
 import time
+
+
+def wide_walk(baker, out, slug, g, legs):
+    """The two exact line-1 vectors seen in the six-planet capture."""
+    from morph_export import clip_poses, unpack
+    source = Path(__file__).with_name("gait_" + slug + ".vector.json")
+    target = Path(out) / (slug + ".glb")
+    subprocess.run([baker, source, target, "--seed", "8", "--gravity", str(g), "--faces"], check=True)
+    doc, data = unpack(target.read_bytes())
+    meta = json.loads(target.with_suffix(".glb.json").read_bytes())
+    assert len(meta["legNodes"]) == legs
+    tips = []
+    for root in meta["legNodes"]:
+        n = root
+        while doc["nodes"][n].get("children"):
+            n, = doc["nodes"][n]["children"]
+        tips.append(n)
+    assert len(set(tips)) == legs
+    height = meta["hip"]
+    assert meta["stride"] > 1.3 * height and meta["cycle"] > .19
+    assert len(meta["gaits"]) >= 2
+    for gait in meta["gaits"]:
+        poses = list(clip_poses(doc, data, gait["name"]))
+        stride = gait["speed"] * poses[-1][0]
+        if gait["name"] == "Walk":
+            assert abs(stride - meta["stride"]) < 1e-5
+        assert stride > height, (slug, gait, stride)
+        reaches, lifts, support = [], [], []
+        for tip in tips:
+            feet = [w[tip][1] for _, w in poses]
+            # Native +Z is forward. Measure every foot, not just the head or tail.
+            reaches.append(max(p[2] for p in feet) - min(p[2] for p in feet))
+            lifts.append(max(p[1] for p in feet) - min(p[1] for p in feet))
+            world = [(p[0], p[1], p[2] + t*gait["speed"]) for (t, _), p in zip(poses, feet)]
+            support.append(sum(math.dist(a, b) < 1e-4 for a, b in zip(world, world[1:])))
+        print(f"{slug} {gait['name']} stride {stride:.3f} m, min travel {min(reaches):.3f}, "
+              f"min lift {min(lifts):.3f}, min planted intervals {min(support)}")
+        assert min(reaches) > .35 * height and min(lifts) > .07 * height
+        # The shortest stance belongs to a galloping foot. The walk must
+        # keep at least half the cycle stationary on the moving floor.
+        assert min(support) >= (len(poses)-1) * (.5 if gait["name"] == "Walk" else .18)
 
 
 def main():
@@ -23,6 +66,8 @@ def main():
     for path in (glb, glb + ".json"):
         if os.path.exists(path):
             os.remove(path)
+    wide_walk(baker, out, "sun", .9, 4)
+    wide_walk(baker, out, "dense", 3, 6)
     t0 = time.time()
     subprocess.run([baker, vector, glb, "--gravity", "1"], check=True)
     seconds = time.time() - t0
@@ -39,7 +84,7 @@ def main():
     for want in ("Jump", "Climb", "Dig", "Paddle", "Fear", "Threat", "Curious"):
         assert want in clips, (want, clips)
     meta = json.load(open(glb + ".json"))
-    assert meta["version"] == "genesis-bake/4"
+    assert meta["version"] == "genesis-bake/5"
     ladder = [g["name"] for g in meta["gaits"]]
     assert ladder[0] == "Walk" and len(ladder) >= 2, ladder
     for a, b in zip(ladder, ladder[1:]):
