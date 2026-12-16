@@ -131,7 +131,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S7 · From aquatic light to maintenance ceilings
 
-- [~] Connect the S6 irradiance archive to primary production, available biomass and independent food and oxygen limits for aquatic animals. Compare independent depth scenarios, light schedules, nutrient supply, body mass and oxygen sinks in both SDK modes.
+- [x] [Connect the S6 irradiance archive](docs/production.md) to primary production, available biomass and independent food and oxygen limits for aquatic animals. Compare independent depth scenarios, light schedules, nutrient supply, body mass and oxygen sinks in both SDK modes.
 
 ## Not doing before stage 3 ends
 
