@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Close-up quadrupeds keep their footing through the walk-to-trot link on
+  bends. Body tilt follows the ground under all four feet. See the
+  [uneven terrain tests and Metal comparison](docs/living.md#переход-на-рысь-в-повороте).
+
 - Walking quadrupeds take a short recovery step before a tight turn can
   drag a planted foot. The offline `slalom` capture and native checks cover
   [mirrored S-turns and measured contact](docs/living.md#переступ-на-s-образных-поворотах).

@@ -3,6 +3,7 @@
   "owner": "genesis",
   "type": "native-plugin",
   "status": "prototype",
+  "wildTrotTerrain": {"roadmap":"4, 7, 9","scope":"Foot contact across gait changes and uneven terrain","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","examples/scene/Slalom.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","tests/wild_footing.py","docs/fauna/wild-turn-trot.mp4","docs/living.md"]},
   "wildSwitchback": {"roadmap":"4, 7, 9","scope":"Walking support through S-turns","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","examples/scene/Slalom.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","tests/wild_footing.py","docs/fauna/wild-slalom.mp4","docs/living.md"]},
   "wildCornering": {"roadmap":"4, 7, 9","scope":"Outside foot placement and body lean","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/Crowd.h","examples/scene/WildScene.cpp","examples/scene/FootingCheck.cpp","tests/wild_footing.py","docs/fauna/wild-bank.mp4","docs/living.md"]},
   "wildInsideStride": {"roadmap":"4, 7, 9","scope":"Inside stride on mirrored turns","status":"verified on Metal","evidence":["examples/scene/Footing.h","examples/scene/FootingCheck.cpp","tests/wild_footing.py","docs/fauna/wild-turn.mp4","docs/living.md"]},

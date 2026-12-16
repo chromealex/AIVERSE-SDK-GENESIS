@@ -30,6 +30,7 @@ M-series Mac; ecosystem tick ≤ 1 ms per frame.
 
 Delivered scope (Dec 16, 2026)
 
+- [x] 4, 7, 9. Maintain foot support through turning walk-to-trot links and uneven ground.
 - [x] 4, 7, 9. Stabilize outside foot contact on walking turns and mirrored S-curves.
 - [x] 8. Run both numeric modes in one CI job per push to `main`. Keep cross-platform checks manual.
 - [x] 4, 7, 9. Extend outside steps and bank close-up quadrupeds into turns under local gravity.

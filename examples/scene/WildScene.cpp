@@ -24,6 +24,8 @@
 //      GENESIS_WILD_STATS=N print frame statistics every N frames (60), GENESIS_SCENE_DISTANCE camera metres,
 //      GENESIS_WILD_POST=0/1 post-processing (PRISMA) off/on whatever the quality profile says,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
+//      GENESIS_WILD_SCRIPT=turntrot accelerates a presentation copy into a winding turn (offline),
+//      GENESIS_WILD_TERRAIN_SUPPORT=0 selects the previous terrain and walk-to-trot controls,
 //      GENESIS_WILD_SCRIPT=slalom isolates a presentation copy on mirrored walking turns (offline),
 //      GENESIS_WILD_WALK_RECOVERY=0 disables the corrective step for comparison,
 //      GENESIS_WILD_SCRIPT=grazer|predator follows one individual through a six-second LOD sweep,
@@ -330,6 +332,7 @@ struct App {
         painter.outerStride=envInt("GENESIS_WILD_OUTER_STRIDE",1)!=0;
         painter.bankTurns=envInt("GENESIS_WILD_BANK",1)!=0;
         painter.walkRecovery=envInt("GENESIS_WILD_WALK_RECOVERY",1)!=0;
+        painter.terrainSupport=envInt("GENESIS_WILD_TERRAIN_SUPPORT",1)!=0;
         painter.footGround=[this](float x,float z) {
             return footing::surface([this](float u,float v) { return wild->height(u,v); },x,z);
         };
@@ -575,7 +578,8 @@ struct App {
         return std::nullopt;
     }
 
-    bool followAnimal() const { return script=="grazer" || script=="predator" || (script=="slalom" && !net.on()); }
+    bool trial() const { return (script=="slalom" || script=="turntrot") && !net.on(); }
+    bool followAnimal() const { return script=="grazer" || script=="predator" || trial(); }
 
     // Frame the same hot agent after the simulation has stepped. The camera moves,
     // the animal keeps its own trajectory and the profile still chooses the LOD.
@@ -594,7 +598,7 @@ struct App {
         auto& a=*best;
         if (painter.watch!=a.id) {
             painter.watch=a.id;
-            if (script=="slalom" && !net.on()) {
+            if (trial()) {
                 specimen=a;
                 startYaw=a.yaw;
                 slalomTime=0;
@@ -609,8 +613,14 @@ struct App {
             a=*specimen;
             const float dt=float(scriptT-slalomTime);
             slalomTime=scriptT;
-            a.yaw=startYaw+slalomYaw(float(scriptT)-1.4f)-slalomYaw(float(scriptT)-3.8f);
-            a.speed=1.15f;
+            const float t=float(scriptT);
+            if (script=="turntrot") {
+                a.yaw=startYaw+slalomYaw((t-1.6f)*.8f);
+                a.speed=1.15f+1.4f*footing::smooth((t-.8f)/.55f);
+            } else {
+                a.yaw=startYaw+slalomYaw(t-1.4f)-slalomYaw(t-3.8f);
+                a.speed=1.15f;
+            }
             a.x+=a.speed*dt*std::cos(a.yaw);
             a.z+=a.speed*dt*std::sin(a.yaw);
             a.y=wild->height(a.x,a.z);
