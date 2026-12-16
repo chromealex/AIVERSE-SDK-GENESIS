@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Early stars, atmospheric transport, resonant orbits and thermal interiors | `tools/reproduce/coupled/report.py` | [Methods](coupled-history.md), [data and comparisons](coupled-history/README.md) |
 | Solar System histories, water inventories, ice and heat budgets | `tools/reproduce/history/report.py` | [Methods](system-history.md), [data and comparisons](system-history/README.md) |
 | Paper A (exoplanet climate and life model): manuscript, figures, data provenance | `paper/A` | [paper/A/README.md](../paper/A/README.md) |
 | Reproduce the papers from an empty machine: pinned engine, CTest, figures, container, citation | `tools/reproduce/reproduce.sh` | [reproduce.md](reproduce.md) |
