@@ -96,7 +96,7 @@ def develop(bridge,planet,seed=17,allow_history=False,gait="legacy"):
     return build(recipe,planet,seed,allow_history,bridge if gait=="native" else None)
 
 
-def build(recipe,planet,seed=17,allow_history=False,bridge=None,lod=0):
+def build(recipe,planet,seed=17,allow_history=False,bridge=None,lod=0,gaits=False):
     """Bake a grazer from a fauna recipe, also the grazer entry of a world reply.
 
     With a bridge the native `gait` method animates Walk, WalkRootMotion and Idle and
@@ -122,10 +122,13 @@ def build(recipe,planet,seed=17,allow_history=False,bridge=None,lod=0):
     if bridge is None:
         clip=gait_clip(traits,joints)
     else:
-        reply=native_gait.solve(bridge,native_gait.rig_request(
+        request=native_gait.rig_request(
             rig,native_gait.deer_legs(),traits["gravityMilliG"],head="head",tail="tail",
             # A slower stalking walk. The native solver still sets reach and contact.
-            froude=160 if traits["predator"] else None))
+            froude=160 if traits["predator"] else None)
+        if gaits:
+            request["gaits"]=True
+        reply=native_gait.solve(bridge,request)
         recipe["gait"]=native_gait.summary(reply)
         clip=native_gait.clips(reply)
     # Reduce only after centring so every LOD keeps exactly the same bind pose.

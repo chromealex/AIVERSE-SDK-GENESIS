@@ -1,15 +1,16 @@
-"""Measure planted joints in a fixed close-up. Compare sampled and submitted poses."""
+"""Measure planted joints or rigid sole probes in a tracked Metal capture."""
+from argparse import ArgumentParser
+from itertools import groupby
 from math import hypot, isfinite
 from pathlib import Path
-import sys
 
 
-def frames(path):
+def frames(path, channel):
     records = []
     for line in Path(path).read_text().splitlines():
         if line.startswith("wild-track "):
             records.append((line.split()[1:], []))
-        elif line.startswith("wild-foot "):
+        elif line.startswith(channel):
             records[-1][1].append(tuple(map(float, line.split()[1:])))
     unique = []
     for track, feet in records:
@@ -18,20 +19,14 @@ def frames(path):
         else:
             unique.append((track, feet))
     assert len(unique) >= 90 and len({t[0] for t, _ in unique}) == 1
-    assert all(t[2:5] == ["0", "cpu", "Walk"] for t, _ in unique)
+    assert all(t[2:4] == ["0", "cpu"] for t, _ in unique)
     return unique
 
 
-def check(log, baseline=None):
-    rows = frames(log)
-    if baseline:
-        reference = frames(baseline)
-        assert [r[0] for r in reference] == [r[0] for r in rows], "different trajectory or clip"
-        assert not any(feet for _, feet in reference)
+def measure(rows, prev):
     slip = [0., 0.]
     error = [0., 0.]
     contacts = pairs = 0
-    prev = {}
     for _, feet in rows:
         assert [f[0] for f in feet] == [0, 1, 2, 3]
         for foot, stance, weight, *coords in feet:
@@ -46,12 +41,37 @@ def check(log, baseline=None):
                     slip[i] += hypot(coords[index]-prev[foot][index], coords[index+1]-prev[foot][index+1])
             pairs += int(foot in prev)
             prev[foot] = coords
-    assert pairs >= 2*len(rows)
-    print(f"{len(rows)} poses, {pairs} stance pairs, "
-          f"slip {1000*slip[0]/pairs:.3f} -> {1000*slip[1]/pairs:.3f} mm/frame, "
-          f"gap {1000*error[0]/contacts:.3f} -> {1000*error[1]/contacts:.3f} mm")
-    assert slip[1] < .25*slip[0] and error[1]/contacts < .005
+    print(f"{rows[0][0][4]} {len(rows)} poses, {pairs} stance pairs, "
+          f"slip {1000*slip[0]/max(1,pairs):.3f} -> {1000*slip[1]/max(1,pairs):.3f} mm/frame, "
+          f"gap {1000*error[0]/max(1,contacts):.3f} -> {1000*error[1]/max(1,contacts):.3f} mm")
+    return pairs, contacts, slip, error
+
+
+def check(log, baseline=None, alarm=False, sole=False):
+    channel = "wild-sole " if alarm or sole else "wild-foot "
+    rows = frames(log, channel)
+    if baseline:
+        reference = frames(baseline, channel)
+        assert [r[0] for r in reference] == [r[0] for r in rows], "different trajectory or clip"
+        assert not any(feet for _, feet in reference)
+    prev = {}
+    sequence = []
+    for clip, group in groupby(rows, lambda row: row[0][4]):
+        sequence.append(clip)
+        pairs, contacts, slip, error = measure(list(group), prev)
+        # At 30 Hz a sprint may leave fewer than two feet on the ground.
+        assert pairs >= (6 if alarm else 2*len(rows))
+        assert slip[1] < .25*slip[0] and error[1]/contacts < .005
+    if alarm:
+        assert sequence == ["Walk", "WalkToTrot", "Trot", "TrotToGallop", "Gallop"], sequence
+    else:
+        assert sequence == ["Walk"]
 
 
 if __name__ == "__main__":
-    check(*sys.argv[1:])
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("log")
+    parser.add_argument("baseline", nargs="?")
+    parser.add_argument("--alarm", action="store_true", help="check the grazer escape and sole probes")
+    parser.add_argument("--sole", action="store_true", help="measure sole probes during a calm walk")
+    check(**vars(parser.parse_args()))

@@ -356,6 +356,7 @@ public:
     struct Job { std::size_t id=0; std::filesystem::path glb; };
     struct Done {
         std::size_t id=0;
+        footing::Rig rig;
         std::unique_ptr<BakedBody> body;     // CPU model, animation bake prepared
         std::vector<render::Model> lods;     // skinnedLodModel copies, textures left to the full model
         double ms=0;                         // reading time on the loading thread
@@ -383,6 +384,7 @@ public:
                 d.lods.push_back(std::move(c));
             }
         });
+        if (d.body) d.rig=footing::inspect(*d.body);
         d.ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
         return d;
     }
@@ -556,7 +558,7 @@ public:
             std::fflush(stdout);
             k.loggedOnce=true;
         }
-        k.rig=footing::inspect(*d.body);
+        k.rig=d.rig;
         k.body=std::move(d.body);
         return k.bytes;
     }
@@ -690,23 +692,25 @@ private:
         }
         if (cpu) {
             Look look; look.scale=in.scale;
-            const auto supported=[&](int clip) { return clip>=0 && (clip==b.walk || clip==b.idle); };
             const bool walking=sp.niche==Niche::grazer || sp.niche==Niche::predator;
             if (walking && in.lod==0 && allowFull && k.rig.ready && footGround && in.px>footLodPx &&
-                supported(a.clipA) && (a.clipB<0 || supported(a.clipB))) {
+                footing::supported(b,a.clipA) && (a.clipB<0 || footing::supported(b,a.clipB))) {
                 auto& stride=strides_[in.id];
-                if (stride.clip!=a.clipA) stride={};
-                stride.clip=a.clipA;
+                // A planted foot may span the last key of one gait and the first of its link.
                 stride.frame=drawFrame_;
                 const float weight=footing::smooth((in.px-footLodPx)/std::max(1.f,.25f*footLodPx));
                 render::Pose pose;
                 poseBody(b,a,pose);
                 const bool trace=logFeet && watch==in.id;
-                std::array<float3,4> before;
+                std::array<float3,4> before,soleBefore;
                 if (trace) {
                     render::worldMatrices(*b.model,pose,scratch);
                     const auto model=footing::placement(b,root,in.scale);
-                    for (int i=0;i<4;++i) before[i]=model.transformPoint(footing::point(scratch,k.rig.legs[i].tip));
+                    for (int i=0;i<4;++i) {
+                        const auto& leg=k.rig.legs[i];
+                        before[i]=model.transformPoint(footing::point(scratch,leg.tip));
+                        if (leg.hasSole) soleBefore[i]=footing::contactPoint(leg,model*scratch[leg.tip],footGround);
+                    }
                 }
                 const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch);
                 drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});
@@ -719,6 +723,11 @@ private:
                         std::printf("wild-foot %d %d %.5f %.6f %.6f %.6f %.6f %.6f %.6f\n",
                             i,int(stride.feet[i].planted),weight,p.x,p.z,p.y-footGround(p.x,p.z)-sole,
                             q.x,q.z,q.y-footGround(q.x,q.z)-sole);
+                        if (leg.hasSole) {
+                            const auto s=soleBefore[i], t=footing::contactPoint(leg,model*scratch[leg.tip],footGround);
+                            std::printf("wild-sole %d %d %.5f %.6f %.6f %.6f %.6f %.6f %.6f\n",
+                                i,int(stride.feet[i].planted),weight,s.x,s.z,s.y,t.x,t.z,t.y);
+                        }
                     }
                 }
             } else drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});

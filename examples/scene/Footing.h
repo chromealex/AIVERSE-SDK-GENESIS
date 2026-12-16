@@ -18,11 +18,65 @@ struct Leg {
     int a,b,c,tip;
     float restY,height;
     float3 bend;
+    std::array<float3,9> sole{};
+    bool hasSole=false;
 };
 struct Rig {
     std::array<Leg,4> legs{};
     bool ready=false;
 };
+
+// The two exporters skin the bottom of each foot rigidly to its tip.
+// Keep a small lower hull in joint space before GPU upload discards the CPU mesh.
+// A rig without rigid sole vertices retains the joint-only fallback.
+inline void soles(const render::Model& m,Rig& rig) {
+    constexpr float slopes[][2]={{0,0},{.4f,0},{-.4f,0},{0,.4f},{0,-.4f},
+                                 {.28f,.28f},{.28f,-.28f},{-.28f,.28f},{-.28f,-.28f}};
+    std::array<std::array<float,9>,4> scores;
+    for (auto& row:scores) row.fill(1e30f);
+    for (const auto& node:m.nodes) if (node.skin>=0 && node.mesh>=0) {
+        const auto& skin=m.skins[node.skin];
+        for (const auto& prim:m.meshes[node.mesh].primitives) {
+            if (prim.jointPalette.empty()) continue;
+            for (unsigned j=0;j<prim.indexCount;++j) {
+                const auto& v=m.vertices[m.indices[prim.firstIndex+j]];
+                if (v.weights[0]!=255 || v.joints[0]>=prim.jointPalette.size()) continue;
+                const auto joint=prim.jointPalette[v.joints[0]];
+                if (joint>=skin.joints.size() || joint>=skin.inverseBind.size()) continue;
+                for (int i=0;i<4;++i) {
+                    auto& leg=rig.legs[i];
+                    if (skin.joints[joint]!=leg.tip || v.pos.y>leg.restY+.10f*leg.height) continue;
+                    for (int s=0;s<9;++s) {
+                        const float score=v.pos.y+slopes[s][0]*v.pos.x+slopes[s][1]*v.pos.z;
+                        if (score>=scores[i][s]) continue;
+                        scores[i][s]=score;
+                        leg.sole[s]=skin.inverseBind[joint].transformPoint(v.pos);
+                        leg.hasSole=true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Trace one fixed material point for slip, minimum clearance over the probes for height.
+inline float3 contactPoint(const Leg& leg,const mat4& tip,const Height& ground) {
+    auto p=tip.transformPoint(leg.sole[0]);
+    float gap=1e30f;
+    for (auto v:leg.sole) {
+        const auto q=tip.transformPoint(v);
+        gap=std::min(gap,q.y-ground(q.x,q.z));
+    }
+    return {p.x,gap,p.z};
+}
+
+inline bool supported(const BakedBody& b,int clip) {
+    if (clip<0) return false;
+    if (clip==b.idle || clip==b.walk) return true;
+    for (const auto& gait:b.anim.gaits) if (gait.clip==clip) return true;
+    for (const auto& link:b.anim.links) if (link.clip==clip) return true;
+    return false;
+}
 
 // Both exporters produce single, unbranched chains. The native four joints
 // bend at the last two links. In world.py the last two links track hoof roll,
@@ -67,18 +121,19 @@ inline Rig inspect(const BakedBody& body) {
         if (!(l.height>.001f && length(bend)>1e-5f)) return {};
         l.bend=normalize(bend);
     }
+    soles(m,rig);
     rig.ready=true;
     return rig;
 }
 
 struct Contact {
     float3 anchor{},offset{};
-    bool planted=false;
+    render::quat rotation{};
+    bool planted=false, releasing=false;
 };
 struct Stride {
     std::array<Contact,4> feet{};
     std::uint64_t frame=0;
-    int clip=-1;
 };
 
 inline mat4 placement(const BakedBody& b,const mat4& root,float scale) {
@@ -114,6 +169,7 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
                       mat4::translate(p*(-1.f))*root;
     const auto model=placement(b,tilted,scale);
     std::array<float3,4> targets;
+    std::array<render::quat,4> turns{};
     float drop=0;
     for (int i=0;i<4;++i) {
         const auto& l=rig.legs[i];
@@ -124,22 +180,41 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         const float lift=std::max(0.f,tip.y-l.restY)*scale;
         // Only a supported foot owns an anchor. Bound the reach on a turn or
         // teleport. Release the last correction through the rising swing.
+        const auto sampled=render::rotationOf(model*w[l.tip]);
         if (lift<=.004f*h) {
-            if (!foot.planted) foot.anchor=raw;
+            if (!foot.planted || length(raw-foot.anchor)>h) {
+                foot.anchor=raw;
+                foot.rotation=sampled;
+            }
             foot.planted=true;
+            foot.releasing=true;
             foot.offset=foot.anchor-raw;
             foot.offset.y=0;
             const float distance=length(foot.offset);
             if (distance>.32f*h) {
-                foot.offset=distance>h ? float3{} : foot.offset*(.32f*h/distance);
+                foot.offset=foot.offset*(.32f*h/distance);
                 foot.anchor=raw+foot.offset;
+                foot.offset=foot.anchor-raw;   // identical rounding when the same frame is drawn again
             }
         } else {
             foot.planted=false;
-            if (lift>=.06f*h) foot.offset={};
+            if (lift>=.06f*h) { foot.offset={}; foot.releasing=false; }
         }
-        auto goal=raw+foot.offset*(weight*(1-smooth((lift/h-.004f)/.056f)));
-        const float y=ground(goal.x,goal.z)+(l.restY-b.ground)*scale+lift;
+        const float lock=foot.releasing ? weight*(1-smooth((lift/h-.004f)/.056f)) : 0.f;
+        auto goal=raw+foot.offset*lock;
+        float y=ground(goal.x,goal.z)+(l.restY-b.ground)*scale+lift;
+        if (l.hasSole) {
+            // Hold the foot's world orientation through stance. Limit twist to
+            // 30 degrees on a tight turn and blend it out during toe-off.
+            const float twist=2*std::acos(std::min(1.f,std::abs(dot(sampled,foot.rotation))));
+            const auto rotation=slerp(sampled,foot.rotation,lock*std::min(1.f,.524f/std::max(twist,1.e-6f)));
+            turns[i]=render::quat{-sampled.x,-sampled.y,-sampled.z,sampled.w}*rotation;
+            y=-1e30f;
+            for (auto local:l.sole) {
+                const auto r=rotation.rotate(local)*scale;
+                y=std::max(y,ground(goal.x+r.x,goal.z+r.z)-r.y+lift);
+            }
+        }
         goal.y+=weight*std::clamp(y-raw.y,-.25f*h,.25f*h);
         targets[i]=goal;
         // Lower the shared root just enough to avoid stretching a planted leg.
@@ -163,6 +238,10 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         render::solveTwoBoneIK(*b.model,pose,w,l.a,l.b,l.c,c+delta,a+normalize(bend));
         const auto q=render::rotationOf(w[l.b]);
         pose[l.c].r=render::qnormalize(render::quat{-q.x,-q.y,-q.z,q.w}*orientation);
+    }
+    for (int i=0;i<4;++i) {
+        auto& rotation=pose[rig.legs[i].tip].r;
+        rotation=qnormalize(rotation*turns[i]);
     }
     // drawPosed refreshes all descendants after the orientation restores.
     return result;

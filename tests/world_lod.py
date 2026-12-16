@@ -57,6 +57,20 @@ def run(bridge):
             # payload (geometry, textures, bind matrices, tracks) and rig instead.
             hashes.append((sha256(data).hexdigest(),doc["nodes"],doc["animations"]))
             print(role,lod,triangles,"triangles",np.round(size,3))
+    # The scene export adds only the native gait ladder and its bidirectional links.
+    _,fast,skipped=world.develop(bridge,request,lod=2,gaits=True)
+    assert not skipped and len(fast)==2
+    for animal,blob,_,recipe in fast:
+        doc,data=unpack(blob)
+        info=world.wild_metadata(recipe)
+        ladder=info["gaits"]
+        assert [r["name"] for r in ladder]==["Walk","Trot","Gallop"]
+        assert info["speed"]==ladder[0]["speed"]<ladder[1]["speed"]<ladder[2]["speed"]
+        assert doc["nodes"]==rigs[animal["role"]]
+        names=[a["name"] for a in check(blob)["animations"]]
+        assert names==["Walk","WalkRootMotion","Idle","Trot","Gallop",
+                       "WalkToTrot","TrotToWalk","TrotToGallop","GallopToTrot"]
+        hashes.append((sha256(data).hexdigest(),info,doc["animations"]))
     def elevation(role):
         head=next(n for n in rigs[role] if n["name"]=="head")
         x,y,_=head["translation"]
@@ -69,4 +83,4 @@ if __name__=="__main__":
     assert len(sys.argv)==3
     first=run(sys.argv[1])
     assert first==run(sys.argv[2])
-    print("All six binary payloads, rigs and clip layouts identical in both numeric modes")
+    print("All eight binary payloads, rigs and clip layouts identical in both numeric modes")

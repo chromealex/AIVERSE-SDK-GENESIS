@@ -336,6 +336,24 @@ public:
         a.mood=mood;
         a.cruise=std::max(cruise*k,.05f);
         t.yaw=yaw; t.y=y; t.frame=frame_; t.seen=true;
+        // Gait.cpp bakes each link as one cycle of the old gait, a smoothstep
+        // change of speed, then one cycle of the new gait. Match the distance
+        // travelled over this frame even if the agent has already accelerated.
+        // Steady gait selection and the animation clock shared by LODs stay in Animate.h.
+        const auto& state=t.state;
+        const auto& gaits=b.anim.gaits;
+        if (state.once && medium==animate::Medium::ground && a.speed>=.15f*a.cruise &&
+            std::size_t(state.gait)<gaits.size() && std::size_t(state.next)<gaits.size()) {
+            const auto& from=gaits[state.gait];
+            const auto& to=gaits[state.next];
+            const float blend=std::max(.001f,b.anim.duration(state.clip)-from.duration-to.duration);
+            auto rate=[&](float time) {
+                const float u=std::clamp((time-from.duration)/blend,0.f,1.f);
+                const float v=from.speed+(to.speed-from.speed)*u*u*(3-2*u);
+                return std::clamp(speed/std::max(.001f,v*scale),.25f,4.5f);
+            };
+            a.dt*=rate(state.time+.5f*a.dt*rate(state.time));
+        }
         const auto out=animate::update(b.anim,t.state,a);
         if (count && out.clipA>=0 && std::size_t(out.clipA)<b.model->clips.size()) ++counts_[b.model->clips[std::size_t(out.clipA)].name];
         return out;

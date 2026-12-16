@@ -25,6 +25,7 @@
 //      GENESIS_WILD_POST=0/1 post-processing (PRISMA) off/on whatever the quality profile says,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
 //      GENESIS_WILD_SCRIPT=grazer|predator follows one individual through a six-second LOD sweep,
+//      GENESIS_WILD_ALARM=1 raises one local hazard beside the followed animal (offline only),
 //      GENESIS_WILD_ANGLE=<degrees> offsets the tracking camera from the initial heading (-70),
 //      GENESIS_WILD_FAUNA=<world.py --wild directory> substitutes grazer-0 and predator-0 visuals,
 //      GENESIS_SCENE_CACHE / GENESIS_SCENE_BAKER / GENESIS_SCENE_BAKE=0 as in genesis_scene (real bodies),
@@ -162,6 +163,7 @@ struct App {
     std::vector<living::Instance> visible;
     std::string script;
     double scriptT=0;
+    bool alarmPending=false;
     std::string recordDir;
     int recordFrames=0, recorded=0, recordPending=0;
     int statsEvery=60, frames=0, quitAfter=0;
@@ -271,6 +273,7 @@ struct App {
         // same herd seed) genesis_scene bakes, so both apps share the creature cache.
         painter.watch.reset();
         if (followAnimal()) scriptT=0;
+        alarmPending=followAnimal() && envInt("GENESIS_WILD_ALARM",0)!=0;
         auto all=breeds(spec,"genesis-scene-0");
         std::vector<eco::Genome> lines;
         for (const auto& b:all) if (b.niche==bodyplan::Niche::grazer) lines.push_back(b.genes);
@@ -608,6 +611,16 @@ struct App {
     void scripted(float dt,float& vx,float& vz,float& speed) {
         scriptT+=dt;
         if (followAnimal()) {
+            // Exercise the world's ordinary escape behaviour. No pose, velocity
+            // or path override, and no unsynchronised events in a net session.
+            if (alarmPending && !net.on() && scriptT>=.6 && painter.watch) {
+                for (const auto& a:wild->agents()) if (a.id==*painter.watch) {
+                    const float heading=a.yaw+1.57079633f;
+                    wild->hazard(a.x-3.f*std::cos(heading),a.z-3.f*std::sin(heading),5.f);
+                    alarmPending=false;
+                    break;
+                }
+            }
             spectator=true;
             vx=vz=speed=0;
         } else if (script=="overview") {
