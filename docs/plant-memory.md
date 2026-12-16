@@ -72,5 +72,6 @@ topology checks and produced no GLB.
 The diagnostic `MORPH_SPANS=1` stops after choosing the swept sections.
 In the bake profile, the full clearance logs matched for grass (36
 sections of output, 8.21 → 0.30 s) and shrub (80, 67.28 → 1.04 s).
-The new planner completed all 770 clearance rows of the 777-part fern
-in 9.83 s. The first 197 rows matched the slower exhaustive run.
+All 770 clearance rows for the 777-part fern matched byte for byte.
+Elapsed time was 968.36 → 9.83 s and user CPU time was 729.18 → 4.67 s.
+This comparison covers planning only. A complete fern bake remains open.
