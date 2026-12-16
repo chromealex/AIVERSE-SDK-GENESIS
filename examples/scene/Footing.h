@@ -17,7 +17,7 @@ inline float3 point(const Matrices& w,int node) { return w[node].transformPoint(
 struct Leg {
     int a,b,c,tip;
     float restY,height;
-    float3 bend;
+    float3 bend,rest;
     std::array<float3,9> sole{};
     bool hasSole=false;
 };
@@ -114,6 +114,7 @@ inline Rig inspect(const BakedBody& body) {
         const int start=native?1:0;
         l.a=chain[start]; l.b=chain[start+1]; l.c=chain[start+2]; l.tip=chain[native?3:4];
         l.restY=point(w,l.tip).y;
+        l.rest=mat4::rotateY(body.heading).transformPoint(point(w,l.tip)-float3{body.centreX,body.ground,body.centreZ});
         l.height=point(w,chain[0]).y-l.restY;
         const auto axis=normalize(point(w,l.c)-point(w,l.a));
         const auto upper=point(w,l.b)-point(w,l.a);
@@ -131,7 +132,51 @@ struct Contact {
     render::quat rotation{};
     bool planted=false, releasing=false;
 };
+
+// Signed curvature from successive scene transforms. A paused redraw must
+// preserve the same arc. A stationary pivot or teleport has no usable stride.
+struct Turn {
+    float3 last{},forward{};
+    float curvature=0;
+    float update(const mat4& root,float height) {
+        const auto p=root.transformPoint({});
+        const float3 f{root.at(0,0),0,root.at(2,0)};
+        const float distance=std::hypot(p.x-last.x,p.z-last.z);
+        const bool straight=f.x==forward.x && f.z==forward.z;
+        if (distance==0 && straight) return curvature;
+        const float sine=forward.x*f.z-forward.z*f.x;
+        const float cosine=dot(forward,f);
+        curvature=!straight && distance>.0001f*height && distance<height && cosine>.7f
+            ? std::atan2(sine,cosine)/distance : 0.f;
+        forward=f;
+        last=p;
+        return curvature;
+    }
+};
+
+// The inner foot follows a smaller radius. Project its forward excursion
+// about mid-stance onto that arc, including the lateral motion of a long body.
+// Shape the swing and where the foot lands, never drag a planted foot.
+inline float3 landing(const Leg& leg,float3 tip,float bend) {
+    const auto centre=leg.rest;
+    if (bend*centre.z<=0) return {};
+    const float s=tip.x-centre.x;
+    const float theta=std::clamp(s*bend,-.55f,.55f);
+    // The inside track travels (radius - half width) / radius of the
+    // centre distance. Leave at least 35% for very tight turns.
+    const float sn=std::sin(theta), half=std::sin(.5f*theta);
+    const float arc=s*(1-std::min(.65f,bend*centre.z));
+    const float sinc=std::abs(theta)<1e-4f ? 1.f : sn/theta;
+    const float dx=arc*sinc-s;
+    const float dz=centre.x*sn+(std::abs(theta)<1e-4f ? 0.f : arc*2*half*half/theta);
+    // Keep the foot on its side and reserve reach for terrain correction.
+    const float width=std::abs(centre.z);
+    const float3 offset{dx,0,std::clamp(dz,-.8f*width,.8f*width)};
+    return offset*std::min(1.f,.30f*leg.height/std::max(length(offset),1.e-6f));
+}
+
 struct Stride {
+    Turn turn;
     std::array<Contact,4> feet{};
     std::uint64_t frame=0;
 };
@@ -156,7 +201,7 @@ template<class H> float surface(const H& h,float x,float z) {
 // Measure in the world frame. Fade the correction, including pitch and roll,
 // over the last quarter of the LOD threshold before the switch to baked poses.
 inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& ground,
-                  const mat4& root,float scale,float weight,render::Pose& pose,Matrices& w) {
+                  const mat4& root,float scale,float weight,render::Pose& pose,Matrices& w,bool adaptive=true) {
     if (!rig.ready || !ground || weight<=0 || !(scale>0)) return root;
     render::worldMatrices(*b.model,pose,w);
     const auto p=root.transformPoint({});
@@ -168,6 +213,8 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
     const mat4 tilted=mat4::translate(p)*mat4::rotate(render::quat::axisAngle({-dz,0,dx},angle))*
                       mat4::translate(p*(-1.f))*root;
     const auto model=placement(b,tilted,scale);
+    const float curvature=adaptive ? state.turn.update(root,rig.legs[0].height*scale)*scale : 0.f;
+    const auto local=placement(b,mat4{},1);
     std::array<float3,4> targets;
     std::array<render::quat,4> turns{};
     float drop=0;
@@ -177,13 +224,16 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         const auto tip=point(w,l.tip);
         const auto raw=model.transformPoint(tip);
         const float h=l.height*scale;
+        const auto step=landing(l,local.transformPoint(tip),curvature);
+        auto shift=tilted.transformDir(step*scale);
+        shift.y=0;
         const float lift=std::max(0.f,tip.y-l.restY)*scale;
         // Only a supported foot owns an anchor. Bound the reach on a turn or
         // teleport. Release the last correction through the rising swing.
         const auto sampled=render::rotationOf(model*w[l.tip]);
         if (lift<=.004f*h) {
             if (!foot.planted || length(raw-foot.anchor)>h) {
-                foot.anchor=raw;
+                foot.anchor=raw+shift;
                 foot.rotation=sampled;
             }
             foot.planted=true;
@@ -201,7 +251,7 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
             if (lift>=.06f*h) { foot.offset={}; foot.releasing=false; }
         }
         const float lock=foot.releasing ? weight*(1-smooth((lift/h-.004f)/.056f)) : 0.f;
-        auto goal=raw+foot.offset*lock;
+        auto goal=raw+foot.offset*lock+shift*(weight-lock);
         float y=ground(goal.x,goal.z)+(l.restY-b.ground)*scale+lift;
         if (l.hasSole) {
             // Hold the foot's world orientation through stance. Limit twist to

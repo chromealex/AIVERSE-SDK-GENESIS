@@ -457,7 +457,7 @@ public:
     std::optional<std::uint64_t> watch;   // capture script only
     footing::Height footGround;
     float footLodPx=0;
-    bool logFeet=false;
+    bool logFeet=false, turnStride=true;
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
@@ -712,7 +712,7 @@ private:
                         if (leg.hasSole) soleBefore[i]=footing::contactPoint(leg,model*scratch[leg.tip],footGround);
                     }
                 }
-                const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch);
+                const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch,turnStride);
                 drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});
                 if (trace) {
                     const auto model=footing::placement(b,adjusted,in.scale);
