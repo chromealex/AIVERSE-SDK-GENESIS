@@ -56,6 +56,26 @@ class Mesh:
         ring=side[:,None,:]*np.cos(a)+np.cross(direction,side)[:,None,:]*np.sin(a)
         self.grid(material,points[:,None,:]+ring*np.broadcast_to(radii,(len(points),))[:,None,None],joint)
 
+    # GPU-TWIN: exempt — offline downsampling of a single GLB before export.
+    def reduced(self,lod):
+        """Resample rings, keeping both ends, UV seam and the original bone weights."""
+        require(lod in (1,2),"Animal LOD must be 0, 1 or 2")
+        result=Mesh()
+        step=2**lod
+        for material,parts in self.parts.items():
+            for points,_,_,_,skin,stride in parts:
+                grid=points.reshape(-1,stride,3)[:,:-1]
+                n,m=grid.shape[:2]
+                rows=np.rint(np.linspace(0,n-1,min(n,max(4,1+(n-1)//step)))).astype(int)
+                cols=np.rint(np.linspace(0,m,min(m,max(6,m//step)),endpoint=False)).astype(int)
+                # Preserve the sole contact point even on a coarse paw.
+                if grid[:,:,1].min()<.001:
+                    r,c=np.unravel_index(grid[:,:,1].argmin(),(n,m))
+                    rows=np.union1d(rows,[r])
+                    cols=np.union1d(cols,[c])
+                result.grid(material,grid[rows][:,cols],[skin[i] for i in rows])
+        return result
+
     def tangents(self,key):
         # UV rows follow the sweep, columns go around each ring. Include
         # handedness so a viewer can reconstruct the bitangent at the seam.
@@ -104,7 +124,7 @@ def encode(mesh,skeleton,clip,materials,recipe):
     data=bytearray()
     doc=dict(asset=dict(version="2.0",generator="AIVERSE GENESIS",extras=dict(genesis=recipe)),
              scene=0,scenes=[dict(nodes=[0,1])],meshes=[dict(primitives=[])],
-             nodes=[dict(name=recipe["lineage"].capitalize(),mesh=0,skin=0)],skins=[],materials=[],textures=[],
+             nodes=[dict(name=recipe.get("role",recipe["lineage"]).capitalize(),mesh=0,skin=0)],skins=[],materials=[],textures=[],
              images=[],accessors=[],bufferViews=[])
 
     def view(blob):

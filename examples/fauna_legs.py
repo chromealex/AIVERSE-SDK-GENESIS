@@ -107,6 +107,10 @@ def _limb(mesh, traits, front, side, p, parent, names):
         (.036*length, hoof, .023*ankle, .017*ankle, 0.)])
     rows = _smooth_rows(keys)
     y, x, rx, rz, out = rows.T[:, :, None]
+    if traits.get("predator"):
+        # Fill out the forearm and hock down to the paw.
+        bulk = 1+.68*np.clip((.7-y/length)*3,0,1)
+        rx,rz = rx*bulk,rz*bulk
     a = np.arange(28)*np.pi/14
     # Asymmetric muscle lobes fade into the two shallow ridges of the cannon.
     flesh = np.clip((y/length-.45)*4, 0, 1)
@@ -116,7 +120,8 @@ def _limb(mesh, traits, front, side, p, parent, names):
     joints = [_bind(parent, names, row[0]/length, depth/length) for row in rows]
     cuff = (len(keys)-8)*4
     mesh.grid("coat", rings[:cuff+1], joints[:cuff+1])
-    mesh.grid("cream" if web < .5 else "dark", rings[cuff:], joints[cuff:])
+    lower = "coat" if traits.get("predator") else "cream" if web < .5 else "dark"
+    mesh.grid(lower, rings[cuff:], joints[cuff:])
 
 
 def _foot(mesh, traits, p, names):
@@ -124,6 +129,14 @@ def _foot(mesh, traits, p, names):
     l = p[0, 1]
     web = traits["webPermille"]/1000
     w = (.66*l+.34*traits["depthMm"]/1000)*traits["limbPermille"]/1000
+    if traits.get("predator"):
+        # A padded paw and four toes on the existing terminal foot joint.
+        mesh.ellipsoid("coat",[x,.055*l,z],[.066*w,.054*l,.052*w],names[4])
+        for digit in (-1.5,-.5,.5,1.5):
+            forward=(.079-.014*abs(digit))*w
+            mesh.ellipsoid("dark",[x+forward,.029*l,z+digit*.032*w],
+                           [.037*w,.029*l,.018*w],names[4])
+        return
     # Split, slightly flared toes with a bevel above the sole. Coastal feet
     # have a third digit and a low skin bridge joining the splayed toes.
     angles = np.arange(28)*np.pi/14

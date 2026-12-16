@@ -31,6 +31,9 @@ def materials(recipe):
     coat=mix(coat,[203,172,119],long)
     coat=mix(coat,[179,170,151],(fur-.75)*7)
     coat=mix(coat,[64,85,96],web)
+    hunter=recipe.get("role")=="predator"
+    if hunter:
+        coat=mix(coat,[87,89,93],.81)
     # Optional designer style tint from the GENESIS world reply.
     look=recipe.get("look")
     if look:
@@ -61,7 +64,11 @@ def materials(recipe):
                 for x,y,r in rng.uniform([.11,-.22,.007],[.81,.55,.018],(48,3)):
                     dist=((u-x)*1.3)**2+((height-y)*.25)**2
                     pale=np.maximum(pale,np.clip(2-dist/r**2,0,1))
-                color=mix(color,cream,pale*.57*np.clip(1-web-abs(red)-abs(load)-abs(long)*.35,0,1))
+                if hunter:
+                    saddle=np.clip((height-.08+.13*np.cos(8*u)+warp)*1.6,0,1)
+                    color=mix(color,base*.38,saddle)
+                else:
+                    color=mix(color,cream,pale*.57*np.clip(1-web-abs(red)-abs(load)-abs(long)*.35,0,1))
             if long>0:
                 # A warm reticulated pattern for tall browsers.
                 near=np.full_like(u,10.)

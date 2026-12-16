@@ -1,8 +1,8 @@
-GENESIS commit:  58db717691b38f670bd780a0ea0c20834425682d (with local changes)
+GENESIS commit:  65f8ec75cc41df500dec1cd96594b63f21038eef
 AIVERSE commit:  7d8b7b3cddb3cf5cc38aeb39a9b1908793ff3091
-compiler:        c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
-cmake:           cmake version 3.28.3
-python:          Python 3.13.18, matplotlib 3.11.2
-CTest (all):   100% tests passed, 0 tests failed out of 143 (separate run, same tree)
+compiler:        Apple clang version 17.0.0 (clang-1700.6.4.2)
+cmake:           cmake version 3.27.8
+python:          Python 3.12.0, matplotlib 3.11.2
+CTest (all):  100% tests passed, 0 tests failed out of 148
 posterior:       65536 prior draws, 512 rate sets x 16 histories per planet
 numeric modes:   figure data byte-identical in modes 0 and 1
