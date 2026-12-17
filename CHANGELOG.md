@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Trace [volcanic carbon, dust and marine recovery](docs/crises.md).
+  The [archive](docs/crises/README.md) preserves collapsed backgrounds,
+  synchronized organic budgets and failed comparisons with new fossil evidence.
+
 - Fit [ocean temperatures](docs/geologic.md) on a geographic split and
   compare five crises over 1 kyr to 1 Myr. The [paired controls](docs/geologic/README.md)
   separate inherited change, mutation, drift, costs, transport and erosion.

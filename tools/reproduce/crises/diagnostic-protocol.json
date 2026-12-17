@@ -1,0 +1,8 @@
+{
+  "parent": "4421fb355828838d60c437f0cd3ef553e4a053d3",
+  "first_run_sha256": "dea0e81ac2f2707b79a678410740e28ef9feb8eff40a952f0b144e0f683f3815",
+  "observed": "All four untreated controls reach zero survivors at full remineralization and five-year ventilation. Keep every original pair. No external score is identifiable against empty controls. The linear cooling estimate of about 69 K lacks phase change.",
+  "diagnostics": "Additional analyses after the collapse, without changing registered forcing or scoring. Retain 0, 0.10, 0.25, 0.50 and 1 of total export within the 50 m box. Remove the full 20% of available surplus from local food, export the rest deeper. Use concurrent PAR-derived organic supply in the diagnostics to conserve input across uneven time steps. Keep original one-block-delayed history for comparison. No fit. All four seeds, full runs and time refinement at each retention. Additional matched mechanism controls at 0.25 and 0.10. Report all, including collapse and numerical misses. No promotion to primary results.",
+  "scale": "Martin et al. 1987 doi:10.1016/0198-0149(87)90005-0 attenuation from 100 to 150 m yields ~29 percent. Broad bracket only. This is a separate layer approximation.",
+  "winter": "Separate globally averaged K-Pg mixed-layer enthalpy diagnostic for 100 years under the same radiative balance. Use freezing point -1.8 Celsius, latent heat 334 kJ/kg, ice density 917 kg/m3, conduction 2.2 W/m/K, S12 capacity, fixed albedo. Distinguish surface and mixed water temperature, track frozen thickness and heat closure. Compare 384/768 substeps per year. No feedback into the predeclared biological runs."
+}
