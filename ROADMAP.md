@@ -133,6 +133,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Connect the S6 irradiance archive](docs/production.md) to primary production, available biomass and independent food and oxygen limits for aquatic animals. Compare independent depth scenarios, light schedules, nutrient supply, body mass and oxygen sinks in both SDK modes.
 
+## Science S8 · Daily cycles and long-term persistence
+
+- [~] Connect daily light and oxygen minima, C/N/P budgets, detritus recycling, UV stress and repair, competition, reproduction and a mortality pulse. Test 2000 model generations at two time steps using the archived S6 and S7 inputs.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
