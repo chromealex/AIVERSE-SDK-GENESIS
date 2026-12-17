@@ -1,0 +1,4 @@
+{
+  "status": "Secondary rapid-forcing check after the pressure-limit refinement. The strongest ash forcing crossed half cover within the first two 12.2-year intervals. No primary criteria changed.",
+  "design": "Restart the nominal 25 m ice case at source=1 and sink=1. For 1000 yr use annual, quarterly and monthly coupled steps at ash .001 and .01 kg/m2/yr with nominal strain. Test the first and lasting majority opening with the same 100 yr minimum for this short pulse only. The geological test retains 100 kyr. Record all annual boundaries and crossings. This is a fixed annual-mean climate column even on subannual intervals."
+}

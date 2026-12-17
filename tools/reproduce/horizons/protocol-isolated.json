@@ -1,0 +1,7 @@
+{
+  "parent": "97e419692c856d310f7c662cad108a727937cc46",
+  "status": "Post-primary diagnostic after identifying that 100 Myr of constant nominal tides requires about 36.5 and 244 times the initial eccentricity reservoir on Europa and Enceladus.",
+  "question": "Does liquid persist if the two-body satellite has no external pumping? Keep nominal dissipation, rock, ice and initial column unchanged.",
+  "model": "Ignore spin angular momentum. Hold a(1-e²) fixed; the remaining excess energy U above the circular orbit at that angular momentum is proportional to e². Integrate dU/dt=-P(e,a) with an exponential midpoint for the U-dependent decay rate. All dissipated energy enters the S18 thermal solve exactly once. Conserve total U + spent work. No exchange with other bodies, migration torque, resonance, libration or orbital phase solver.",
+  "diagnostics": "Two bodies x dt 50 and 25 kyr x 100 Myr. Record initial reservoir, integrated heat source, remaining energy, first recorded freeze if any, liquid-time fraction and final ice. Keep maintained forcing in independent primary tables unchanged."
+}

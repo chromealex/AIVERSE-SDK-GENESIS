@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Compare [carbon cycling, ice and food niches](docs/horizons.md) on Earth,
+  Mars, Europa and Enceladus. The [archive](docs/horizons/README.md) shows
+  how orbital forcing affects the persistence of subsurface oceans.
+
 - Test [seasonal warming, volcanic carbon and geothermal refuges](docs/thaw.md).
   The [data and maps](docs/thaw/README.md) show persistent ice at the CO₂
   ceiling and a surviving alternative food chain in a separate impact study.
