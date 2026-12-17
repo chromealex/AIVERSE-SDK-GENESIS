@@ -145,6 +145,10 @@ Delivered scope (Dec 16, 2026)
 
 - [~] Couple 256 water regions to a geological atmosphere and ocean series, replay five mass extinction scenarios, calibrate modern production by group, estimate prediction intervals and diagnose held-out residuals with paired ablations.
 
+## Science S10b · Multiple stars
+
+- [~] Compare S-type, P-type and triple orbits with the solar control, including eclipses, spectral limits, thermal storage and nonlinear PAR response.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
