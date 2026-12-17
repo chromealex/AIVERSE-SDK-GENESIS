@@ -161,6 +161,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Couple independent carbon and dust scenarios](docs/crises.md) to carbonate chemistry, anoxia, sulfide, trophic cascades and recovery. Test predictions against previously unused Toarcian and PETM evidence.
 
+## Science S14 · Spatial refuges and recovery
+
+- [~] Connect two ocean layers, gas exchange, organic transfer and sediment to refuges, flexible diets and recolonization. Score recovery and new Antarctic evidence separately from S13.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
