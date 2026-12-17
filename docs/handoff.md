@@ -45,6 +45,10 @@ GENESIS — плагин `genesis` для движка AIVERSE. Задаёшь �
 
 Полный список изменений — `CHANGELOG.md`, раздел Unreleased.
 
+## Модели S16, 17 декабря
+
+Локальный этап `cbdb3ad7b5c15659966ba1f01889f91c9fbbc44c` по плану `06af00dac650e10e0d991c7bc8d07ab8b15e03aa`. В `tools/reproduce/winter` и `docs/winter-{physics,web}.md` сведены `f00240c818c2473818bf27a86e18d57407073cb7` и `76178dc3b855835ea2ae21e8e76d114cf54eafda`. Для раздельных отключений в `tools/reproduce/geologic/Climate.h` оставлены прежние значения по умолчанию. При сверке S12 оба старых вывода совпали побайтно (8961 и 5818 строк). В S16 контроль без течений на шаге до 12500 лет дал 1,255×10⁻⁸ вместо допуска 10⁻⁸ в обмене газами. Заранее зарегистрированное после сбоя дробление только обмена до 1250 лет прошло на 80 фоновых парах. В первых испытаниях с пылью весь океан замёрз, без усиления альбедо сохранились 64 базовых вида. Следующий шаг — сверить сроки возврата пищи, провести повторное потепление, проверить оба режима и архив.
+
 ## Итог S15, 17 декабря
 
 Ветка codex/genesis-cryosphere от b0f3ec9b434fd1df32614f34df91ee519ed4c4dc. Science S15, реализация 15441cb3462fccf489481be271378477c60969db. Пути tools/reproduce/cryosphere/{Cryosphere.cpp,Optics.h,replay.py,margo.py,margo.csv}, tests/cryosphere.py, CMakeLists.txt, docs/cryosphere.md и docs/cryosphere/README.md. Визуально проверены docs/cryosphere/winter.svg и docs/cryosphere/glacial.svg. Ранее выпущенные расчёты, API, статьи и движок не менялись.
