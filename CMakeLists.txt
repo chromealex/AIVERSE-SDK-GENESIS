@@ -186,6 +186,14 @@ foreach(mode IN ITEMS 0 1)
   add_executable(genesis_persistence${mode} tools/reproduce/persistence/Persistence.cpp)
   target_link_libraries(genesis_persistence${mode} PRIVATE genesis_package${mode})
   add_test(NAME persistence_${mode} COMMAND genesis_persistence${mode} --verify)
+  # S10 uses a validated S8 state, S9 mechanisms and Earth observations.
+  add_executable(genesis_regions${mode} tools/reproduce/regions/Regions.cpp)
+  target_link_libraries(genesis_regions${mode} PRIVATE genesis_package${mode})
+  add_test(NAME regions_${mode} COMMAND genesis_regions${mode} --verify)
+  # S10b computes per-star radiation and thermal inertia.
+  add_executable(genesis_multiple${mode} tools/reproduce/multiple/Multiple.cpp)
+  target_link_libraries(genesis_multiple${mode} PRIVATE genesis_package${mode})
+  add_test(NAME multiple_${mode} COMMAND genesis_multiple${mode} --verify)
   add_executable(genesis_feedback${mode} tools/reproduce/feedback/Feedback.cpp)
   target_link_libraries(genesis_feedback${mode} PRIVATE genesis_package${mode})
   add_test(NAME feedback_${mode} COMMAND genesis_feedback${mode} --verify)
@@ -379,6 +387,12 @@ add_test(NAME absorption_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME production_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/production.py"
     "$<TARGET_FILE:genesis_production0>" "$<TARGET_FILE:genesis_production1>")
+add_test(NAME regions_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/regions.py"
+    "$<TARGET_FILE:genesis_regions0>" "$<TARGET_FILE:genesis_regions1>")
+add_test(NAME multiple_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/multiple.py"
+    "$<TARGET_FILE:genesis_multiple0>" "$<TARGET_FILE:genesis_multiple1>")
 add_test(NAME feedback_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/feedback.py"
     "$<TARGET_FILE:genesis_feedback0>" "$<TARGET_FILE:genesis_feedback1>")

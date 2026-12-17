@@ -101,6 +101,8 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Multiple stars, eclipses and thermal storage | `tools/reproduce/multiple/report.py` | [Methods and custom input](multiple.md), [results](multiple/README.md) |
+| Regions, modern forecasts and Earth history | `tools/reproduce/regions/report.py` | [Methods](regions.md), [residuals and checks](regions/README.md) |
 | Inherited traits, trophic exchange and a shared atmosphere | `tools/reproduce/feedback/report.py` | [Methods](climate-feedback.md), [trajectories and historical checks](feedback/README.md) |
 | Daily oxygen, nutrients, competing grazers and recovery | `tools/reproduce/persistence/report.py` | [Methods](persistence.md), [trajectories and checks](persistence/README.md) |
 | Primary production, food supply and dissolved oxygen | `tools/reproduce/production/report.py` | [Methods](production.md), [results and sensitivity](production/README.md) |
