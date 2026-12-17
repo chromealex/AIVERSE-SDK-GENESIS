@@ -186,6 +186,9 @@ foreach(mode IN ITEMS 0 1)
   add_executable(genesis_persistence${mode} tools/reproduce/persistence/Persistence.cpp)
   target_link_libraries(genesis_persistence${mode} PRIVATE genesis_package${mode})
   add_test(NAME persistence_${mode} COMMAND genesis_persistence${mode} --verify)
+  add_executable(genesis_geologic${mode} tools/reproduce/geologic/Geologic.cpp)
+  target_link_libraries(genesis_geologic${mode} PRIVATE genesis_package${mode})
+  add_test(NAME geologic_${mode} COMMAND genesis_geologic${mode} --verify)
   # S11 couples the rotating illumination maps to a separate diversity study.
   add_executable(genesis_systems${mode} tools/reproduce/systems/Systems.cpp)
   add_executable(genesis_diversity${mode} tools/reproduce/diversity/Diversity.cpp)
@@ -394,6 +397,9 @@ add_test(NAME absorption_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME production_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/production.py"
     "$<TARGET_FILE:genesis_production0>" "$<TARGET_FILE:genesis_production1>")
+add_test(NAME geologic_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/geologic.py"
+    "$<TARGET_FILE:genesis_geologic0>" "$<TARGET_FILE:genesis_geologic1>")
 add_test(NAME systems_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/systems.py"
     "$<TARGET_FILE:genesis_systems0>" "$<TARGET_FILE:genesis_systems1>"

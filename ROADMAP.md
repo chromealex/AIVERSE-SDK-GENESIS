@@ -153,6 +153,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Couple N-body dynamics](docs/systems.md) and tidal spin to eclipsed surface light, flares, stellar wind, magnetic pressure balance and main-sequence evolution. Drive hundreds of lineages and compare predictions with S10 observations and losses.
 
+## Science S12 · Geological crises and adaptation
+
+- [x] [Couple generations, mutation, drift and adaptation costs](docs/geologic.md) to circulating oceans and atmospheric erosion. Replay five paired crises over 1,000 to 1,000,000 years. Calibrate climate on independent modern ocean data and retain held-out errors.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
