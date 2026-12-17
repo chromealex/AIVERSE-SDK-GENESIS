@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Fit [ocean temperatures](docs/geologic.md) on a geographic split and
+  compare five crises over 1 kyr to 1 Myr. The [paired controls](docs/geologic/README.md)
+  separate inherited change, mutation, drift, costs, transport and erosion.
+
 - Trace [massive bodies, tides, eclipses and stellar activity](docs/systems.md)
   in an offline CLI. Drive 256 synthetic species with [local PAR maps](docs/systems/README.md).
   The new production curve misses the report-level target on fresh data.

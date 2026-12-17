@@ -155,7 +155,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S12 · Geological crises and adaptation
 
-- [~] Couple generations, mutation, drift and adaptation costs to circulating oceans and atmospheric erosion. Replay five paired crises over 1,000 to 1,000,000 years. Calibrate climate on independent modern ocean data and retain held-out errors.
+- [x] [Couple generations, mutation, drift and adaptation costs](docs/geologic.md) to circulating oceans and atmospheric erosion. Replay five paired crises over 1,000 to 1,000,000 years. Calibrate climate on independent modern ocean data and retain held-out errors.
 
 ## Not doing before stage 3 ends
 
