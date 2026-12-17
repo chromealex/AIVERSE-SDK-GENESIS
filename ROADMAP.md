@@ -137,6 +137,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Connect daily light and oxygen minima](docs/persistence.md), C/N/P budgets, detritus recycling, UV stress and repair, competition, reproduction and a mortality pulse. Test 2000 model generations at two time steps using the archived S6 and S7 inputs.
 
+## Science S9 · Inheritance, migration and climate feedback
+
+- [~] Connect two S8 patches to inherited traits, adaptation and reproductive isolation, migration, trophic exchange and symbiosis, finite atmospheric reservoirs and climate. Test two historical selectivity hypotheses before interpreting persistence.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
