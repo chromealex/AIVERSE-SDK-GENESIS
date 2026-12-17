@@ -175,7 +175,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S17 · Thaw and food-web recovery
 
-- [~] Resolve seasonal and cloud effects, greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
+- [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
 
 ## Not doing before stage 3 ends
 
