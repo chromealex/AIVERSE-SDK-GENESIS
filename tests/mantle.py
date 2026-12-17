@@ -42,10 +42,16 @@ def audit(exes):
         for moon in ("ganymede","callisto"):
             assert float(index[18,n,moon]["delivered_mol"])>0
             assert float(index[40,n,moon]["metabolic_cap_w"])==0
-        for fit in ("prior","hold_galileo","hold_cassini"):
+        for fit in ("prior","all_four","hold_galileo","hold_cassini"):
             w=[float(r["weight"]) for r in infer.rows(data["weights.csv"])
                if int(r["n"])==n and r["fit"]==fit]
             assert len(w)==36 and min(w)>=0 and abs(sum(w)-1)<1e-9
+        # Reintroducing Cassini changes only the Enceladus likelihood.
+        logs = {(r["fit"],int(r["case"])):float(r["log_relative_likelihood"])
+                for r in infer.rows(data["weights.csv"]) if int(r["n"])==n}
+        for i in range(36):
+            ice = float(index[i,n,"enceladus"]["ice_m"])/1000
+            assert math.isclose(logs["all_four",i],logs["hold_cassini",i]-.5*((ice-20)/6)**2,rel_tol=1e-10)
     assert infer.normalize([-10000,-10000])==[.5,.5]
     flows=infer.rows(data["flow.csv"])
     assert {r["layer"] for r in flows}=={"ice","ocean"}

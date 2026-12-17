@@ -22,6 +22,12 @@ shell thicknesses, including a fully frozen column when no liquid remains.
 | Enceladus liquid, km | 0 | 3.94 | 0 | — |
 | Effective cases | 36 | 1.48 | 9.12 | — |
 
+An additional fit using all four constraints gives the same rounded
+medians as the Galileo-withheld column. Removing only Cassini from
+that fit takes the median Enceladus liquid depth from 3.94 km to zero.
+The observations shift weight between existing cases. Removing a
+constraint does not change the liquid depth of any individual case.
+
 The Galileo holdout has no mass inside the chosen 10–120 km interval.
 The Cassini holdout also misses. Most weight in the first fit lies on
 very few points. An apparently tight interval here is a warning about

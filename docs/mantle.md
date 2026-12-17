@@ -133,13 +133,16 @@ of 36 cases equal prior mass. Weights are proportional to
 exp(−0.5 Σ ((prediction−centre)/scale)²), normalized in log space.
 The effective count is 1/Σw². Quantiles invert the discrete weighted
 CDF. A single set of shared ice parameters couples the moons.
-Both fits use initial [Io heat](https://doi.org/10.3847/PSJ/ad4346)
+Both planned fits use initial [Io heat](https://doi.org/10.3847/PSJ/ad4346)
 105 ± 12 TW and the [Juno Europa](https://www.nature.com/articles/s41550-025-02718-0)
 regional interpretation of 29 ± 10 km. One uses
 [Cassini libration](https://doi.org/10.1016/j.icarus.2016.05.025)
 20 ± 6 km and scores [Galileo Callisto](https://doi.org/10.1029/2025GL120812)
 10–120 km separately. The other uses Callisto 65 ± 55 km and holds
-out Enceladus. Scales are modelling choices from S19 ranges, not
+out Enceladus. After seeing the two results we added an exploratory
+`all_four` comparison that keeps the Callisto term fixed while adding
+Cassini. This makes each omission a single change from a common baseline.
+It provides no independent test. Scales are modelling choices from S19 ranges, not
 instrument likelihoods. Errors are treated as independent. Present
 inversions compared with terminal thickness test only the scale
 of a putative persistent state. They cannot validate a 100 Myr prediction.

@@ -58,7 +58,8 @@ def posterior(raw):
                     enceladus_W=series("enceladus","metabolic_cap_w",1))
         obs = {"io_TW": (105,12), "europa_km": (29,10),
                "enceladus_km": (20,6), "callisto_km": (65,55)}
-        for fit, fields in (("prior",()), ("hold_galileo",("io_TW","europa_km","enceladus_km")),
+        for fit, fields in (("prior",()), ("all_four",tuple(obs)),
+                            ("hold_galileo",("io_TW","europa_km","enceladus_km")),
                             ("hold_cassini",("io_TW","europa_km","callisto_km"))):
             logs = [-.5*sum(((vals[f][i]-obs[f][0])/obs[f][1])**2 for f in fields)
                     for i in range(36)]
