@@ -45,6 +45,11 @@ GENESIS — плагин `genesis` для движка AIVERSE. Задаёшь �
 
 Полный список изменений — `CHANGELOG.md`, раздел Unreleased.
 
+## Модели S15 и граница топлива, 17 декабря
+
+Science S15 от b0f3ec9b434fd1df32614f34df91ee519ed4c4dc. План f69f0bc53093e5a3b6e296247fa5f7fb8b284432, параметры оптики и независимых проверок 1fab00715e93298964260db8d29d72079d4aa7fe, дополнительная проверка первых 40 лет 4cf20584d068d422e9c2ac78568be5757cfd3e75. Коммит 3e382b92dd693accadc014b82549be7ad948dc2d собрал 10207e529420965afab91521e31f2335d06443ca и b223b35e19499bc1d4fd5094933ff3caa58f389e. См. tools/reproduce/cryosphere/{Ice.h,Response.h,initial.csv,protocol-ice.json,protocol-response.json,protocol-reserve.json}, docs/cryosphere-ice.md и docs/cryosphere-response.md.
+Исходные 576 записей оставлены без изменения. На границе исчерпания топлива после десяти лет первый повтор давал 96 и 63 вида при двух шагах из-за округления. Проверка 2, 10 и 200 лет до, на и после границы на 24/48/96/192 шагах теперь учитывает точность 1e−10 года. Вне основного опыта остатки бюджета при 2000×256 ледовых входах не превышают 4,30e−14. Все 80 фоновых проверок прошли до повторного расчёта. Далее сверить временные ряды, картограммы, оба режима и ограничения интерпретации.
+
 ## Итог S14, 17 декабря
 
 Ветка codex/genesis-refugia от e5c1ea5dace267ab349f217fc672afbb7e8b001f. Science S14, реализация 8efa5741b3d62a7dfa1c14ca79669d2e1f728605, дополнительная проверка теплового воздействия 0ee5c7fdc6c08fe9c4103e7efdd374c9b7c474c7. Пути tools/reproduce/refugia/{Refugia.cpp,study.py,antarctic.py,antarctic.csv}, tests/refugia.py, CMakeLists.txt, docs/refugia.md и docs/refugia/README.md, включая карту docs/refugia/refuges.svg и ряды docs/refugia/trajectory.csv. Изменений публичного API, статей, движка и S13 нет.
