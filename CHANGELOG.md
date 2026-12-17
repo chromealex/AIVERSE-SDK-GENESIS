@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Simulate [daily oxygen and nutrient recycling](docs/persistence.md) with
+  two grazer groups over 2000 model years. The [archive](docs/persistence/README.md)
+  tracks reproduction, losses, recovery and step-size sensitivity.
+
 - Connect archived underwater light to [algal production and animal maintenance](docs/production.md).
   The [scenario tables](docs/production/README.md) distinguish missing light
   coverage from oxygen shortfalls, with separate food and oxygen ceilings.

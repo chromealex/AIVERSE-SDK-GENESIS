@@ -182,6 +182,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(genesis_production${mode} tools/reproduce/production/Production.cpp)
   target_link_libraries(genesis_production${mode} PRIVATE genesis_package${mode})
   add_test(NAME production_${mode} COMMAND genesis_production${mode} --verify)
+  # S8 couples daily light, oxygen, recycling and population budgets.
+  add_executable(genesis_persistence${mode} tools/reproduce/persistence/Persistence.cpp)
+  target_link_libraries(genesis_persistence${mode} PRIVATE genesis_package${mode})
+  add_test(NAME persistence_${mode} COMMAND genesis_persistence${mode} --verify)
   # S4 adds coupled histories without changing the original S1-S3 experiment.
   add_executable(genesis_coupled${mode} tools/reproduce/coupled/Coupled.cpp)
   target_link_libraries(genesis_coupled${mode} PRIVATE genesis_package${mode})
@@ -372,6 +376,9 @@ add_test(NAME absorption_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME production_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/production.py"
     "$<TARGET_FILE:genesis_production0>" "$<TARGET_FILE:genesis_production1>")
+add_test(NAME persistence_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/persistence.py"
+    "$<TARGET_FILE:genesis_persistence0>" "$<TARGET_FILE:genesis_persistence1>")
 add_test(NAME coupled_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/coupled_history.py"
     "$<TARGET_FILE:genesis_coupled0>" "$<TARGET_FILE:genesis_coupled1>")

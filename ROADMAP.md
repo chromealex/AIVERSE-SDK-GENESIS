@@ -135,7 +135,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S8 · Daily cycles and long-term persistence
 
-- [~] Connect daily light and oxygen minima, C/N/P budgets, detritus recycling, UV stress and repair, competition, reproduction and a mortality pulse. Test 2000 model generations at two time steps using the archived S6 and S7 inputs.
+- [x] [Connect daily light and oxygen minima](docs/persistence.md), C/N/P budgets, detritus recycling, UV stress and repair, competition, reproduction and a mortality pulse. Test 2000 model generations at two time steps using the archived S6 and S7 inputs.
 
 ## Not doing before stage 3 ends
 
