@@ -523,10 +523,23 @@ struct Source {
             const auto* bytes=reinterpret_cast<const unsigned char*>(model->vertices.data());
             for (size_t i=0;i<model->vertices.size()*sizeof(r::ModelVertex);++i)
                 bake=(bake^bytes[i])*1099511628211ull;
+#ifdef AIVERSE_STRATA_COMPACT_PAGES
+            // Compact pages: shared position/UV grid, 16-bit normals, zstd.
+            // GENESIS_LUNAR_MESH_PAGES=raw keeps the 60-byte records.
+            const bool compact=!(pagesFlag && std::string_view(pagesFlag)=="raw");
+            const auto codec=compact ? st::MeshPageCodec::Compact : st::MeshPageCodec::Raw;
+            const char* kind=compact ? "#compact-" : "#mesh-";
+#else
+            const char* kind="#mesh-";
+#endif
             const auto path=(directory/st::DiskIndexPages::archiveFilename(
-                name+"#mesh-"+std::to_string(bake))).string();
+                name+kind+std::to_string(bake))).string();
             if (!(archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages()) &&
+#ifdef AIVERSE_STRATA_COMPACT_PAGES
+                !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices,codec) &&
+#else
                 !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices) &&
+#endif
                   archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages())) archive.reset();
             if (archive) {
                 heldVertices.swap(model->vertices);
