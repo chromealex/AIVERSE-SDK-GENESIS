@@ -77,7 +77,7 @@ no information about a real rotation period.
    state every step. At each sample verify C, N, P, O₂, integrated
    production and both demographic budgets to 10⁻⁶ g/m². Long sums of
    carbon flows use compensated addition. The largest sampled elemental
-   or oxygen residual across both archives was below 1.11×10⁻⁸ g/m².
+   or oxygen residual across both archives was below 3.52×10⁻⁸ g/m².
 
 ### Oxygen through the night
 
@@ -130,10 +130,11 @@ the finer value with a floor of 0.001, and requires identical survivor
 sets. Five cases exceeded 5% on mean 10 g carbon. The result is sensitive
 to when recycling and grazing become available within a cycle. The
 [additional runs](persistence/refined.csv) use 16, 32 and 64 steps per day
-for solar, near, Miller and shock. Near changed by 32.67% from 4 to 8 and
-by 2.92% from 32 to 64. The three other failing controls (steady, single,
-no_exchange) have no finer resolution check. Their quantitative values
-remain uncertain. A pass on the means gives no error bound for extinction
+for solar, near, Miller and all the cases outside the original tolerance.
+Near changed by 32.67% from 4 to 8 and by 2.92% from 32 to 64.
+All five cases now pass the comparison between 32 and 64 steps. The
+largest remaining change in the small grazer mean is 4.58% in the
+single-grazer run. A pass on the means gives no error bound for extinction
 or recovery time.
 
 Stocks and cumulative births, deaths and catabolism use g C/m². Instantaneous

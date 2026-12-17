@@ -241,7 +241,8 @@ inline void scan(std::istream& in, std::ostream& out, bool refine) {
         const auto& l = source[name == "solar" ? 0 : name == "miller" ? 2 : 1];
         if (!refine) {
             for (int nsteps : {4,8}) run(out, name, l, nsteps);
-        } else if (name == "near" || name == "shock" || name == "solar" || name == "miller") {
+        } else if (name == "near" || name == "shock" || name == "solar" || name == "miller" ||
+                   name == "steady" || name == "single" || name == "no_exchange") {
             for (int nsteps : {16,32,64}) run(out, name, l, nsteps);
         }
     }

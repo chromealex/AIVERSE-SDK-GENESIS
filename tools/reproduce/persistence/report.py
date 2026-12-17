@@ -1,5 +1,6 @@
 """Replay long-run patch experiments from the S6 and S7 archives."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
 import importlib.util
@@ -57,7 +58,7 @@ HEADER = ("case steps_per_day day span_days par uva uvb s7_gross dic din dip alg
           "fix_day respire_day recycle_day total_fix total_respire exchange error_c error_n error_p "
           "error_o2 recovery_algae recovery_small recovery_large").split()
 MEANS = ("mean_algae", "mean_small", "mean_large", "mean_oxygen")
-EXTRA = ("solar", "near", "miller", "shock")
+EXTRA = ("solar", "near", "miller", "steady", "single", "no_exchange", "shock")
 RESOLUTIONS = (16, 32, 64)
 
 
@@ -217,6 +218,16 @@ def report(rows, convergence):
     failures = [v["case"] for v in pairs if v["coarse"] == "4" and v["within"] == "0"]
     put.extend(["", "Cases outside the original step tolerance include " + ", ".join(failures) + ". "
                 "The additional near-orbit calculations show how much the result changes with the time step."])
+    header("Case", "4 → 8 change", "Mean at 16", "Mean at 32", "Mean at 64", "32 → 64 change", "Final screen")
+    for name in failures:
+        coarse, fine = [next(x for x in pairs if x["case"] == name and x["fine"] == str(n))
+                        for n in (8,64)]
+        record(name, f"{float(coarse['mean_small']):.2%}",
+               *(f(rows[name,n,DAYS[-1]]["mean_small"]) for n in RESOLUTIONS),
+               f"{float(fine['mean_small']):.2%}", "within" if int(fine["within"]) else "outside")
+    put.extend(["", "Means and relative changes above refer to the 10 g group in g C/m². "
+                "The final screen checks all four means and the survivor sets. It gives no error bound "
+                "on disappearance or recovery times. The next table follows those times as the step shrinks."])
     header("Steps/day", "Near 10 g mean", "Solar 10 g loss (yr)", "Miller 10 g loss (yr)",
            "Algae recovery (days)", "10 g recovery (yr)", "100 g recovery (yr)")
     for nsteps in (4,8,*RESOLUTIONS):
@@ -265,8 +276,9 @@ def reproduce(a, b, verify=True):
         def run(binary):
             return subprocess.check_output([binary, mode], input=encode(data),
                                            text=True, stderr=subprocess.PIPE)
-        text = run(a)
-        require(text == run(b), "numeric modes differ")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            text, other = pool.map(run, (a, b))
+        require(text == other, "numeric modes differ")
         files[filename] = text
         rows.update(parse(text, data, mode == "--refine"))
     files["steps.csv"] = refinement(rows)

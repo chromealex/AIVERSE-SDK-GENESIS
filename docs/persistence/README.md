@@ -29,6 +29,16 @@ Relative changes use the finer mean with a floor of 0.001. The 5% screen applies
 
 Cases outside the original step tolerance include near, steady, single, no_exchange, shock. The additional near-orbit calculations show how much the result changes with the time step.
 
+| Case | 4 → 8 change | Mean at 16 | Mean at 32 | Mean at 64 | 32 → 64 change | Final screen |
+| --- | --- | --- | --- | --- | --- | --- |
+| near | 32.67% | 0.23508 | 0.25032 | 0.25784 | 2.92% | within |
+| steady | 23.35% | 0.27486 | 0.28929 | 0.29652 | 2.44% | within |
+| single | 60.20% | 0.14156 | 0.15675 | 0.16427 | 4.58% | within |
+| no_exchange | 32.67% | 0.23508 | 0.25032 | 0.25784 | 2.92% | within |
+| shock | 32.67% | 0.23508 | 0.25032 | 0.25784 | 2.92% | within |
+
+Means and relative changes above refer to the 10 g group in g C/m². The final screen checks all four means and the survivor sets. It gives no error bound on disappearance or recovery times. The next table follows those times as the step shrinks.
+
 | Steps/day | Near 10 g mean | Solar 10 g loss (yr) | Miller 10 g loss (yr) | Algae recovery (days) | 10 g recovery (yr) | 100 g recovery (yr) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 4 | 0.13723 | 22.326 | 54.555 | 4.25 | 92.502 | absent |
@@ -51,6 +61,12 @@ The next table uses 64 steps/day. Births and deaths are cumulative g C/m² alloc
 | near | large | 0.19253 | 0.29253 | 0 | 9.1721 | 12.675 | 0 |
 | miller | small | 1.0259 | 1.1259 | 0 | 85.014 | 80.297 | 0 |
 | miller | large | 0.14774 | 0.24774 | 0 | 7.3205 | 10.809 | 0 |
+| steady | small | 662.64 | 662.44 | 0 | 2247.5 | present | 0.29652 |
+| steady | large | 0.2014 | 0.3014 | 0 | 9.5096 | 12.985 | 0 |
+| single | small | 367.51 | 367.44 | 0 | 2246.6 | present | 0.16426 |
+| single | large | 0 | 0 | 0 | 0 | omitted | 0 |
+| no_exchange | small | 576.08 | 575.92 | 0 | 2247.1 | present | 0.25784 |
+| no_exchange | large | 0.19253 | 0.29253 | 0 | 9.1721 | 12.675 | 0 |
 | shock | small | 568.99 | 568.83 | 6.7967e-05 | 2249.4 | present | 0.25784 |
 | shock | large | 0.19253 | 0.29253 | 0 | 9.1721 | 12.675 | 0 |
 | solar_shield | small | 2596.2 | 2595 | 0 | 2002.6 | present | 1.2989 |

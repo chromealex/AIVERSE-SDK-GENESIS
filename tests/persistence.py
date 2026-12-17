@@ -27,7 +27,7 @@ def check_run(files, inputs):
                 p.require(math.isclose(now[key][field], ref[key][field], rel_tol=1e-6, abs_tol=1e-6),
                           f"archive mismatch {key} {field}")
         rows.update(now)
-    p.require(len(rows) == 629, "incomplete run")
+    p.require(len(rows) == 782, "incomplete run")
     for steps in (4,8,16,32,64):
         shock = rows["shock", steps, p.DAYS[-1]]
         p.require(shock["recovery_large"] == -2 and
@@ -40,10 +40,12 @@ def check_run(files, inputs):
                   and after["small"] < .11 * before["small"], "mortality pulse lost")
     p.require(rows["solar_shield",64,p.DAYS[-1]]["small"] > 0, "UV control")
     comparisons = list(csv.DictReader(io.StringIO(files["steps.csv"])))
-    p.require(len(comparisons) == 24 and all(r["same_survivors"] == "1" for r in comparisons),
+    p.require(len(comparisons) == 33 and all(r["same_survivors"] == "1" for r in comparisons),
               "step comparisons")
     misses = {r["case"] for r in comparisons if r["coarse"] == "4" and r["within"] == "0"}
     p.require(misses == {"near","steady","single","no_exchange","shock"}, "missing coarse-grid flags")
+    passed = {r["case"] for r in comparisons if r["fine"] == "64" and r["within"] == "1"}
+    p.require(misses <= passed, "unresolved coarse-grid sensitivity")
     lines = files["scan.csv"].splitlines()
     for field in ("din", "oxygen", "born_small", "low_days", "par", "error_n"):
         changed = lines[1].split(",")
