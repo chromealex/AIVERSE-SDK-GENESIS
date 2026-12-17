@@ -1,0 +1,292 @@
+// One continuous native view, from the orbital GLB to the modelled regolith.
+// Inputs affect only the presentation camera. Capture modes take no player input.
+#include "FlightCamera.h"
+#include "Regolith.h"
+#include "Terrain.h"
+#include "engine/core/ECS.h"
+#include "engine/data/PngWriter.h"
+#include "engine/render/Prisma.h"
+#include "engine/render/Renderer3D.h"
+
+#include <atomic>
+#include <locale>
+#include <sstream>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <string_view>
+
+namespace lunar::flight {
+namespace fs=std::filesystem;
+enum class Mode { Interactive, Stops, Tour, Still };
+struct Options {
+    fs::path data,output;
+    Mode mode=Mode::Interactive;
+    int frames=1081,width=1600,height=900;
+    double distance=closeM;
+    bool detail=true,shadows=true;
+    int count() const {
+        if (mode==Mode::Stops) return int(stops.size())+1;
+        return mode==Mode::Tour ? frames : 1;
+    }
+    double position(int index) const {
+        if (mode==Mode::Stops) return stops[std::min(size_t(index),stops.size()-1)];
+        if (mode==Mode::Still) return distance;
+        if (index==0) return orbitM;
+        if (index==frames-1) return closeM;
+        // Cosine ramps on logarithmic speed bring the camera gently to rest.
+        const double t=double(index)/(frames-1);
+        constexpr double ramp=.06, pi=3.141592653589793;
+        const double x=std::min(t,1-t);
+        const double h=(x<ramp ? .5*(x-ramp/pi*std::sin(pi*x/ramp)) : x-.5*ramp)/(1-ramp);
+        return orbitM*std::exp(std::log(closeM/orbitM)*(t<.5 ? h : 1-h));
+    }
+    fs::path path(int index) const {
+        if (mode==Mode::Still) return output;
+        char name[32];
+        std::snprintf(name,sizeof name,mode==Mode::Stops ? "%02d.png" : "%05d.png",index);
+        return output/name;
+    }
+    bool parse(int argc,char** argv) {
+        if (argc<2) return false;
+        data=fs::absolute(argv[1]);
+        auto read=[](const char* text,auto& out) {
+            std::istringstream s(text);
+            s.imbue(std::locale::classic());
+            return (s>>out) && s.eof();
+        };
+        for (int i=2;i<argc;++i) {
+            std::string_view flag=argv[i];
+            if (flag=="--off") detail=false;
+            else if (flag=="--no-shadows") shadows=false;
+            else if (flag=="--size" && i+2<argc) {
+                if (!read(argv[++i],width) || !read(argv[++i],height)) return false;
+            } else if (flag=="--frames" && i+1<argc) {
+                if (!read(argv[++i],frames)) return false;
+            } else if (mode==Mode::Interactive && i+1<argc) {
+                if (flag=="--capture") mode=Mode::Stops;
+                else if (flag=="--tour") mode=Mode::Tour;
+                else if (flag=="--still" && i+2<argc) {
+                    if (!read(argv[++i],distance)) return false;
+                    mode=Mode::Still;
+                } else return false;
+                output=fs::absolute(argv[++i]);
+                if (mode==Mode::Still && output.extension()!=".png") return false;
+            } else return false;
+        }
+        // Keep the entire footprint inside the patch on the final approach.
+        return frames>=2 && frames<=100000 && distance>=closeM && distance<=orbitM &&
+               width>=320 && width<=4096 && height>=180 && height<=4096 &&
+               width>=height && width<=2*height && fs::is_directory(data);
+    }
+};
+
+struct Body { bool local; };
+struct Flight {
+    Options options;
+    World ecs;
+    Entity view;
+    Pilot pilot;
+    render::Prisma prisma;
+    render::Renderer3D renderer;
+    terrain::WorldSurface surface;
+    regolith::Patch patch;
+    gfx::Device* device=nullptr;
+    std::ofstream trace;
+    bool rendererReady=false,postReady=false,surfaceReady=false,patchReady=false;
+    // Keep at most one readback in flight. One state transition per finished
+    // image, independent of GPU latency, display frequency or the wall clock.
+    enum Status { Idle, Pending, Written, Failed };
+    std::atomic<Status> status{Idle};
+    int index=0,settle=0,waiting=0;
+    bool complete=false;
+
+    bool interactive() const { return options.mode==Mode::Interactive; }
+    void fail(const char* reason) {
+        std::fprintf(stderr,"Lunar flight: %s\n",reason);
+        status=Failed;
+        platform::requestQuit();
+    }
+
+    void init(gfx::Device& dev) {
+        device=&dev;
+        rendererReady=renderer.init(dev);
+        if (!rendererReady) return fail("Renderer3D initialization");
+        renderer.setShadowQuality(options.shadows ? render::ShadowQuality::High : render::ShadowQuality::Off);
+        postReady=prisma.init(dev);
+        if (!postReady) return fail("PRISMA initialization");
+        std::vector<std::string> issues;
+        prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"sharpen","amount":0.22},{"type":"smaa"}]})"),
+                         Json(),&issues);
+        if (!issues.empty() || !prisma.active()) return fail("postprocessing configuration");
+        view=ecs.create();
+        ecs.add<Navigation>(view).showDetail=options.detail;
+        // The entire footprint of a terminal still lies inside the patch.
+        if (options.mode!=Mode::Still || options.distance>4) {
+            surfaceReady=surface.init(dev,options.data);
+            if (!surfaceReady) return fail("terrain initialization");
+            ecs.add<Body>(ecs.create(),Body{false});
+        }
+        patchReady=patch.init(dev);
+        if (!patchReady) return fail("regolith initialization");
+        ecs.add<Body>(ecs.create(),Body{true});
+        if (!interactive()) {
+            fs::create_directories(options.path(0).parent_path());
+            if (options.mode!=Mode::Still) {
+                trace.open(options.output/"flight.csv");
+                if (!trace) return fail("cannot open capture table");
+                trace<<"frame,distanceM,width,height,pitch,yaw,fovY,units,nearM,farM,macro,macro1,macro2,"
+                       "macro3,granular3,drawn,nodes,pages,resident,requested,strata,uploadedBytes,triangles,refusals,diskBytes\n";
+            }
+        }
+        std::printf("Lunar flight: Renderer3D PRISMA %s\n",
+                    dev.info().backend==gfx::Backend::Metal ? "Metal" : "RHI");
+    }
+
+    void capture(gfx::Device& dev) {
+        status=Pending;
+        dev.captureNextFrame([this,path=options.path(index)](int w,int h,std::vector<uint8_t> pixels) {
+            if (w<=0 || h<=0 || pixels.size()!=size_t(w)*h*4) { status=Failed; return; }
+            const auto png=data::pngEncodeRgba8Stored(w,h,pixels);
+            std::ofstream out(path,std::ios::binary);
+            out.write(reinterpret_cast<const char*>(png.data()),std::streamsize(png.size()));
+            out.close();
+            status=out ? Written : Failed;
+        });
+    }
+
+    void report(const Navigation& nav,const render::Camera3D& c,double units,int w,int h) {
+        const auto& tiers=renderer.macroDetailDraws();
+        const auto& granular=renderer.macroGranularDetailDraws();
+        const auto& bad=renderer.macroRefusals();
+        uint64_t refusals=0;
+        for (const auto& pair:bad) refusals+=pair.second;
+        terrain::Stats stats{};
+        if (nav.distance>4) stats=surface.stats();
+        if (trace.is_open()) {
+            trace<<std::setprecision(12)<<index<<','<<nav.distance<<','<<w<<','<<h<<','<<c.pitch<<','
+                 <<c.yaw<<','<<c.fovY<<','<<units<<','<<c.zNear/units<<','<<c.zFar/units<<','
+                 <<nav.showDetail<<','<<tiers[1]<<','<<tiers[2]<<','<<tiers[3]<<','<<granular[3]<<','
+                 <<stats.drawn<<','<<stats.nodes<<','<<stats.pages<<','<<stats.resident<<','
+                 <<stats.requested<<','<<stats.strata<<','<<stats.uploadedBytes<<','<<stats.triangles<<','
+                 <<refusals<<','<<stats.diskBytes<<'\n';
+            trace.flush();
+            if (!trace) fail("cannot write capture table");
+        }
+        if (options.mode!=Mode::Tour || index==0 || index==options.frames-1) {
+            std::printf("Frame %d d=%.6g m MACRO %llu/%llu/%llu grains3=%llu pages=%u strata=%d\n",
+                        index,nav.distance,(unsigned long long)tiers[1],(unsigned long long)tiers[2],
+                        (unsigned long long)tiers[3],(unsigned long long)granular[3],stats.resident,int(stats.strata));
+            for (const auto& [reason,n]:bad)
+                std::printf("MACRO refusal: %s (%llu)\n",reason.c_str(),(unsigned long long)n);
+            std::fflush(stdout);
+        }
+    }
+
+    void frame(gfx::Device& dev,double dt) {
+        if (status==Failed) return fail("initialization or readback");
+        if (status==Written) {
+            status=Idle;
+            waiting=settle=0;
+            if (++index==options.count()) { complete=true; return platform::requestQuit(); }
+        }
+        if (status==Pending && ++waiting>600) return fail("readback timed out");
+        auto& nav=ecs.get<Navigation>(view);
+        if (interactive()) {
+            if (!pilot.update(nav,std::clamp(dt,0.,.10))) return platform::requestQuit();
+        } else {
+            nav.set(options.position(index));
+            nav.showDetail=options.detail && !(options.mode==Mode::Stops && index==int(stops.size()));
+        }
+        const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
+        const int warmup=options.mode==Mode::Tour && index>0 ? 0 : 10;
+        const bool record=!interactive() && status==Idle && settle++>=warmup;
+        if (record) capture(dev);
+        const double d=nav.distance;
+        const double units=terrain::WorldSurface::units(d);
+        auto camera=nav.camera(units);
+        // Keep an interactive low orbit above local relief on the approach.
+        if (d<=16) {
+            const auto eye=camera.eye();
+            const double ground=patch.height(eye.x,eye.z);
+            if (eye.y<ground+.07*d)
+                camera.pitch=float(std::asin(std::clamp(ground/d+.07,0.,.999)));
+        }
+        auto& light=renderer.lighting;
+        light.sunDir={-1,.42f,.05f};
+        light.sunColor={1.f,.994f,.985f};
+        // Smooth manual exposure into the dark regolith. The incoming
+        // direction in the tangent frame stays fixed over the whole flight.
+        light.sunIntensity=float(1.03+.70*(1-Navigation::blend(d,16,600)));
+        light.skyColor={.014f,.014f,.016f};
+        light.groundColor={.006f,.006f,.007f};
+        light.fogColor={};
+        light.fogDensity=0;
+        light.shadowSoftness=std::clamp(float(d*units*.0004),.00001f,.05f);
+        light.srgbModels=true;
+        // Fit a single shadow map to the visible neighbourhood in scaled
+        // scene coordinates. The default five-unit tall-object allowance
+        // would erase millimetre shadows at the end of the descent.
+        const float reach=camera.distance*1.25f;
+        const float pad=std::clamp(.05f*reach,.01f,10.f);
+        renderer.setShadowBounds({-reach,-reach,-reach},{reach,.35f*reach,reach});
+        renderer.setShadowPrecision(pad,pad,pad,1.35f,3.0f);
+        if (surfaceReady) surface.setCamera(camera,w,h);
+        renderer.beginScene(camera,w,h);
+        ecs.each<Body>([&](Entity id,const Body& body) {
+            if (body.local && d<=200) patch.draw(renderer,id.packed(),nav.showDetail);
+            if (!body.local && d>4) surface.draw(renderer,d,id.packed());
+        });
+        gfx::PassDesc pass;
+        pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
+        pass.clearColor[3]=1;
+        renderer.render(pass,&prisma);
+        renderer.resolvePrisma();
+        if (record) report(nav,camera,units,w,h);
+    }
+
+    void shutdown() {
+        pilot.cancel();
+        if (patchReady) patch.shutdown(*device);
+        if (surfaceReady) surface.shutdown(*device);
+        if (postReady) prisma.shutdown();
+        if (rendererReady) renderer.shutdown();
+    }
+};
+} // namespace lunar::flight
+
+int aiverseMain(int argc,char** argv) {
+    using namespace lunar::flight;
+    static Flight app;
+    try {
+        if (argc==2 && std::string_view(argv[1])=="--test") {
+            verifyCamera();
+            std::puts("Lunar camera tests passed");
+            return 0;
+        }
+        if (!app.options.parse(argc,argv)) {
+            std::fprintf(stderr,"usage: genesis_lunar_flight DATA [--capture DIR | --tour DIR --frames N | "
+                                "--still metres frame.png] [--off] [--no-shadows] [--size W H]\n");
+            return 2;
+        }
+    } catch (const std::exception&) {
+        std::fprintf(stderr,"Lunar flight: invalid arguments or camera check failure\n");
+        return 2;
+    }
+    platform::AppConfig cfg;
+    cfg.title="GENESIS lunar flight";
+    cfg.width=app.options.width;
+    cfg.height=app.options.height;
+    cfg.keepAspect=true;
+    platform::AppCallbacks cb;
+    cb.init=[](gfx::Device& dev) {
+        try { app.init(dev); } catch (const std::exception&) { app.fail("surface initialization"); }
+    };
+    cb.frame=[](gfx::Device& dev,double dt) { app.frame(dev,dt); };
+    cb.event=[](const platform::Event& event) { if (app.interactive()) app.pilot.event(event); };
+    cb.shutdown=[] { app.shutdown(); };
+    const int code=platform::run(cfg,cb);
+    if (code) return code;
+    return app.status!=Flight::Failed && (app.interactive() || app.complete) ? 0 : 1;
+}

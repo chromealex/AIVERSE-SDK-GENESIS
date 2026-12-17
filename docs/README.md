@@ -99,6 +99,9 @@ Labels:
 
 ## Visual series
 
+- [Fly from orbit to the lunar surface](lunar-v2/README.md). Watch the
+  [36-second descent](lunar-v2/flight.mp4), compare MACRO3 on and off,
+  or [take control in AIVERSE](lunar-flight.md).
 - [The Moon and Copernicus](lunar/README.md). Download the two GLBs,
   [render them in AIVERSE](lunar-native.md) and
   [reproduce the reference views](lunar.md).
@@ -107,6 +110,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Viscoelastic moons, convection and brines | `tools/reproduce/mantle/infer.py` | [Methods](mantle.md), [results](mantle/README.md) |
 | Resonant satellites and dark oceans | `tools/reproduce/abyss/study.py` | [Methods](abyss.md), [results](abyss/README.md) |
 | Long-term carbon, moon oceans and evolving food niches | `tools/reproduce/horizons/study.py` | [Methods](horizons.md), [results](horizons/README.md) |
 | Seasonal warming, volcanic thaw and hydrothermal refuges | `tools/reproduce/thaw/deglaciate.py` | [Methods](thaw.md), [results](thaw/README.md) |

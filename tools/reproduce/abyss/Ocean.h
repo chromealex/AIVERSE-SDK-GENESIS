@@ -19,6 +19,11 @@ struct Table {
     rock::Column geometry;
     double radius,depth,cap,surface,saltKg,floorMPa;
     bool usePressure;
+    // Optional S20 measured brine section. Default is the original S19 law.
+    using Offset=double(*)(double,int);
+    Offset offset;
+    int section;
+    double limit() const { return offset ? 180./.82 : 35.; }
     std::vector<State> samples;
 
     double pressure(double z) const {
@@ -26,7 +31,7 @@ struct Table {
     }
     void salt(State& s) const {
         s.liquidKg=ice::shellMass(radius-s.iceM,radius-s.iceM-s.liquidM);
-        s.salinity=s.liquidKg ? std::min(35.,1000*saltKg/s.liquidKg) : 0.;
+        s.salinity=s.liquidKg ? std::min(limit(),1000*saltKg/s.liquidKg) : 0.;
         const double dissolved=s.liquidKg*(s.salinity/1000.);
         s.trappedKg=std::max(0.,saltKg-dissolved);
         s.saltError=std::abs(s.trappedKg+dissolved-saltKg)/std::max(1.,saltKg);
@@ -56,8 +61,8 @@ struct Table {
         s.liquidM=bottom-lid;
         s.deepIceM=depth-bottom;
         salt(s);
-        const double grams=s.liquidM ? s.salinity : (saltKg ? 35. : 0.);
-        const double tm=t0-2*1.86*grams/58.44;
+        const double grams=s.liquidM ? s.salinity : (saltKg ? limit() : 0.);
+        const double tm=t0-(offset ? offset(grams,section) : 2*1.86*grams/58.44);
         const double warm=tm-cold*(tm-surface);
         s.waterK=warm;
         const double logT=std::log(warm/surface);
@@ -81,12 +86,13 @@ struct Table {
         return s;
     }
 
-    Table(double r,double kg,double temp,double saltG,bool pressureOn,int bins) :
+    Table(double r,double kg,double temp,double saltG,bool pressureOn,int bins,
+          Offset law=nullptr,int mixture=0) :
         geometry({"aqueous",r,kg*ice::G,ice::jupiter,1e9,.01,temp},{},8),
         radius(r),depth(geometry.b.waterDepth),
         cap(pressureOn ? r-geometry.capRadius : depth),surface(temp),
         saltKg(ice::shellMass(r,r-depth)*saltG/1000.),floorMPa(geometry.basalPa/1e6),
-        usePressure(pressureOn) {
+        usePressure(pressureOn),offset(law),section(mixture) {
         check(saltG>=0 && saltG<=35 && bins>=64,"ocean: invalid inventory");
         samples.reserve(bins+65);
         for (int j=64;j>0;--j) samples.push_back(sample(cap,j/64.));

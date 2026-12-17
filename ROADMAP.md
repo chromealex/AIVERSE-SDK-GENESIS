@@ -108,6 +108,10 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Visual V2 · Orbit to lunar regolith
+
+- [x] Connect V1 meshes to a [native continuous flight](docs/lunar-v2/README.md), STRATA streaming and local MACRO3 relief.
+
 ## Visual V1 · Photorealistic planets and satellites
 
 - [x] [Render the Moon in AIVERSE](docs/lunar/README.md) from portable textured meshes. Supply lunar hemisphere references and low-Sun relief over Copernicus.
@@ -180,6 +184,10 @@ Delivered scope (Dec 16, 2026)
 ## Science S17 · Thaw and food-web recovery
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
+
+## Science S20 · Viscoelastic moons and pathways through ice
+
+- [x] [Test dissipation, ice and ocean flow, saline phases, exchange and dark chemical energy](docs/mantle.md) with scenario posteriors.
 
 ## Science S19 · Dark ocean interfaces and satellite resonances
 
