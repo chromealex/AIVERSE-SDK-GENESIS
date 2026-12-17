@@ -111,6 +111,7 @@ Delivered scope (Dec 16, 2026)
 ## Visual V3 · Continuous detail
 
 - [x] [Visual V3](docs/lunar-v3/README.md) keeps common maps across the frame and displays live LOD, STRATA and MACRO ranges.
+- [x] Make LOD changes continuous while zooming: [nested maps and the MACRO handoff](docs/lunar-terrain.md) cross-fade over a full octave.
 
 ## Visual V2 · Orbit to lunar regolith
 

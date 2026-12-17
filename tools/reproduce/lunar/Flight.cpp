@@ -206,10 +206,13 @@ struct Flight {
         }
     }
 
+    // The landing map hands over to the MACRO grains across one octave,
+    // the same span as each step between nested maps.
+    static constexpr double fieldNear=4,fieldFar=8;
     static float fieldWeight(double d) {
-        if (d>=6) return 1;
-        if (d<=4) return 0;
-        return float(std::clamp(Navigation::blend(d,4.,6.),.001,.985));
+        if (d>=fieldFar) return 1;
+        if (d<=fieldNear) return 0;
+        return float(std::clamp(Navigation::blend(d,fieldNear,fieldFar),.001,.985));
     }
 
     void frame(gfx::Device& dev,double dt) {
@@ -276,14 +279,21 @@ struct Flight {
         renderer.beginScene(camera,rw,rh);
         ecs.each<Body>([&](Entity id,const Body& body) {
             if (body.local && d<=4000) {
+                const auto& map=surface.stats();
+                const bool field=d>fieldNear && d<fieldFar;
+                const float gain=terrain::WorldSurface::gain(d);
                 patch.draw(renderer,id.packed(),nav.showDetail && units>=1,float(units),
-                           d>=6 ? surface.stats().mapLevel : -1,terrain::WorldSurface::gain(d));
-                if (d>4 && d<6)
-                    patch.draw(renderer,id.packed(),false,float(units),surface.stats().mapLevel,
-                               .17f,fieldWeight(d));
-                if (d>=6 && surface.stats().oldWeight>0)
-                    patch.draw(renderer,id.packed(),false,float(units),surface.stats().mapLevel-1,
-                               terrain::WorldSurface::gain(d),surface.stats().oldWeight);
+                           d>=fieldFar ? map.mapLevel : -1,gain);
+                // Layer the maps over the grains so that the result equals
+                // f*(old*coarser+(1-old)*finer)+(1-f)*grains. Without the
+                // grains (f=1) this is the usual nested map cross-fade.
+                const float f=field ? fieldWeight(d) : 1,old=map.oldWeight;
+                if (field)
+                    patch.draw(renderer,id.packed(),false,float(units),map.mapLevel,
+                               gain,f*(1-old)/(1-f*old));
+                if (d>fieldNear && old>0)
+                    patch.draw(renderer,id.packed(),false,float(units),map.mapLevel-1,gain,f*old,
+                               field ? 2e-5f : 0);
             }
             if (!body.local && d>4) surface.draw(renderer,d,id.packed());
         });

@@ -52,7 +52,10 @@ class Patch {
     std::unique_ptr<r::Model> model;
     std::vector<r::Material> bare;
     std::vector<Fragment> stones;
-    std::vector<r::Material> regional,previous;
+    std::vector<r::Material> regional;
+    // Faded overlays keep their own material per map parity. Two adjacent
+    // levels can be layered in one frame and both stay alive until render.
+    std::array<std::vector<r::Material>,2> previous;
     int chartBase=-1,chartCount=0;
     bool uploaded = false;
 
@@ -659,7 +662,7 @@ public:
         return uploaded;
     }
     void draw(r::Renderer3D& renderer, uint64_t id, bool enableMacro=true,float units=1,
-              int level=-1,float gain=.17f,float alpha=1) {
+              int level=-1,float gain=.17f,float alpha=1,float lift=0) {
         if (!uploaded) return;
         enableMacro=enableMacro && units==1 && level<0;
         renderer.setMacroAutoDetail(enableMacro);
@@ -667,6 +670,10 @@ public:
         d.model=model.get();
         d.persistentId=id;
         d.world=r::mat4::scale({units,units,units});
+        // Transparent draws are sorted by the distance of their bounds.
+        // A lift of a few micrometres puts a later overlay deterministically
+        // nearer to the camera, which always looks down on the patch.
+        if (lift>0) d.world=r::mat4::translate({0,lift*units,0})*d.world;
         if (alpha<1) {
             d.tint.w=alpha;
             d.primitiveMaterialFilter=0;
@@ -674,7 +681,7 @@ public:
         if (level>=0) {
             if (chartBase<0 || level>=chartCount/2)
                 throw std::runtime_error("Lunar landing map unavailable");
-            auto& materials=alpha<1 ? previous : regional;
+            auto& materials=alpha<1 ? previous[level&1] : regional;
             if (materials.empty()) materials=regional;
             auto& m=materials.front();
             m.baseTex=chartBase+2*level;
@@ -694,7 +701,7 @@ public:
         model.reset();
         bare.clear();
         regional.clear();
-        previous.clear();
+        for (auto& m:previous) m.clear();
         chartBase=-1;
         chartCount=0;
         elevations.clear();

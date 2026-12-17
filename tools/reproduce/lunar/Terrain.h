@@ -524,11 +524,16 @@ public:
         const float u=float(units(d));
         const auto world=r::mat4::scale({u,u,u});
         current.strata=false;
-        const double level=std::log2(196608./(d*footprint));
-        current.mapLevel=std::clamp(int(std::floor(std::log2(196608./(d*required)))),0,detail::levels-1);
-        if (current.mapLevel>0 && level-current.mapLevel<.30) {
-            current.oldWeight=float(std::min(.985,1-detail::smooth(0,.30,level-current.mapLevel)));
-            current.lod.add(current.mapLevel-1);
+        // Cross-fade nested maps over the whole octave. Directly after a
+        // switch the coarser map covers the finer one; its weight reaches
+        // zero exactly where the next map takes over. Each pixel therefore
+        // changes continuously with distance, at any zoom speed.
+        const double level=std::log2(196608./(d*required));
+        current.mapLevel=std::clamp(int(std::floor(level)),0,detail::levels-1);
+        if (current.mapLevel>0 && level-current.mapLevel<1) {
+            current.oldWeight=float(std::min(.985,1-detail::smooth(0,1,level-current.mapLevel)));
+            if (current.oldWeight>0) current.lod.add(current.mapLevel-1);
+            else current.oldWeight=0;
         }
         const bool global=d>22000;
         if (d>420000) sphere.select(world,passes,current);

@@ -8,6 +8,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 - [Separate tidal heating within the ice from basal heat](docs/shell/README.md) on Europa and Enceladus. Test the response of Io independently.
 
+- [Smooth lunar detail changes while zooming](docs/lunar-terrain.md).
+  Nested ground maps now cross-fade over the whole octave, and the handoff
+  to MACRO grains spans 8 to 4 m, so LOD steps no longer pop at fast zoom.
+
 - [Improve lunar detail across the frame](docs/lunar-v3/README.md).
   The flight keeps rocks in place, blends ground materials, resolves
   stone surfaces in MACRO3 and displays live LOD, STRATA and MACRO levels.
