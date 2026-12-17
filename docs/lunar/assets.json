@@ -59,5 +59,13 @@
     "bytes": 4980977,
     "sha256": "e31b7db1daffff0b23e2338aab8f7e0ff8c26e48393c2caf43aaec950b2c5d15",
     "scanline_sha256": "4f0c9d7f106e0557a571a44573234f90ec40430b0188969cab7d68a9834b0c4a"
+  },
+  "v4/region.i16": {
+    "bytes": 8396802,
+    "sha256": "2ed2a3fe432b3d1f3b9ce7330d776b4db6f2c83870b284174378d2cbb6678cb1",
+    "pixels": [
+      2049,
+      2049
+    ]
   }
 }

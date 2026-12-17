@@ -220,6 +220,51 @@ struct Grid {
         const double x=2*u-1;
         return x*(.015+.985*std::pow(std::abs(x),1.4));
     }
+    // One uniform grid over the whole region from v4/region.i16 (2049 per
+    // side across +-3 degrees). Same chart, frame and vertical terms as the
+    // warped V1 grid, so materials and the landing mesh line up unchanged.
+    // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
+    bool region(r::Model& m,const fs::path& path) const {
+        constexpr int n=2049;
+        std::vector<int16_t> z(size_t(n)*n);
+        std::ifstream f(path,std::ios::binary);
+        if (!f.read(reinterpret_cast<char*>(z.data()),z.size()*2) || f.peek()!=EOF) return false;
+        if (m.meshes.empty() || m.meshes.front().primitives.empty()) return false;
+        auto prim=m.meshes.front().primitives.front();
+        m.vertices.assign(size_t(n)*n,{});
+        m.indices.clear();
+        m.indices.reserve(size_t(6)*(n-1)*(n-1));
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const double u=2.*i/(n-1)-1,t=2.*j/(n-1)-1;
+            place(m.vertices[size_t(j)*n+i],u,t,.5*z[size_t(j)*n+i]);
+            const unsigned k=unsigned(j*n+i);
+            if (i&&j) m.indices.insert(m.indices.end(),{k-n-1,k-1,k-n,k-n,k-1,k});
+        }
+        prim.firstVertex=0; prim.vertexCount=uint32_t(m.vertices.size());
+        prim.firstIndex=0; prim.indexCount=uint32_t(m.indices.size());
+        m.meshes.resize(1);
+        m.meshes.front().primitives.assign(1,prim);
+        m.meshes.front().lods.clear();
+        m.meshes.front().shadowBatch={};
+        m.meshes.front().materialBatches.clear();
+        for (const auto& node:m.nodes) if (node.mesh>0) return false;
+        return true;
+    }
+    void place(r::ModelVertex& v,double u,double t,double elevation) const {
+        v.uv=chart(3*u*degree*radius*std::cos(lat),3*t*degree*radius);
+        const auto phi=lat-3*t*degree, lambda=lon+3*u*degree;
+        const double x=std::cos(lambda)*std::cos(phi),y=std::sin(phi),z=-std::sin(lambda)*std::cos(phi);
+        const double rr=radius+elevation;
+        auto q=local(rr*x,rr*y,rr*z);
+        const double h0=rr*(std::cos(lat)*std::cos(lambda-lon)*std::cos(phi)+std::sin(lat)*y)-radius-centre;
+        const double s=std::hypot(q.x,q.z);
+        q.y=float(-.08+(h0+.08)*smooth(35,180,s)-2300*smooth(53500,85000,s)-350*(1-smooth(10800,13900,s)));
+        v.pos=q;
+        v.nrm=local(x,y,z);
+        const auto a=local(-std::sin(lambda),0,-std::cos(lambda));
+        v.tangent={a.x,a.y,a.z,1};
+        v.color=0xffffffffu;
+    }
     void regional(r::ModelVertex& v) const {
         const auto i=std::clamp(int(std::lround(512*v.uv.x)),0,512);
         const auto j=std::clamp(int(std::lround(512*v.uv.y)),0,512);
@@ -367,7 +412,17 @@ struct Source {
             return key==name && read(folder/name,blob);
         });
         if (!model || model->vertices.size()!=(regional?263169u:205759u)) return false;
-        for (auto& v:model->vertices) {
+        // The uniform region grid needs mesh pages (no resident 4M-vertex
+        // buffer) and the linear STRATA builder of the same engine line.
+        const auto region=folder/"v4"/"region.i16";
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        const bool uniform=regional && fs::exists(region);
+#else
+        const bool uniform=false;
+#endif
+        if (uniform) {
+            if (!land.region(*model,region)) return false;
+        } else for (auto& v:model->vertices) {
             if (regional) land.regional(v); else land.globe(v);
         }
         if (!maps(*model,folder,regional)) return false;
@@ -404,6 +459,8 @@ struct Source {
             staging.setCookIo(std::move(io));
         }
         staging.setAllowPreparedRootLods(true);
+        // The uniform region grid is 2049 squared: 25 million leaf indices.
+        staging.setLimits({8000000,32000000});
         const bool ok=staging.stage(name,*model);
         const auto* asset=staging.find(name);
         // Mesh pages: every cluster's vertex records stream from disk with
