@@ -151,7 +151,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S11 · Systems, stellar weather and diversity
 
-- [~] Couple N-body dynamics and tidal spin to eclipsed surface light, flares, stellar wind, magnetic pressure balance and main-sequence evolution. Drive hundreds of lineages and compare predictions with S10 observations and losses.
+- [x] [Couple N-body dynamics](docs/systems.md) and tidal spin to eclipsed surface light, flares, stellar wind, magnetic pressure balance and main-sequence evolution. Drive hundreds of lineages and compare predictions with S10 observations and losses.
 
 ## Not doing before stage 3 ends
 
