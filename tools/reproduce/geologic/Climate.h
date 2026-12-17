@@ -52,7 +52,8 @@ struct Solver {
         at(j,j)+=b;
         at(i,j)-=b;
     }
-    void factor(double diagonal,double scale) {
+    void factor(double diagonal,double scale,bool currents=true,bool diffusion=true) {
+        const double diffusivity=diffusion ? D : 0.;
         diag=diagonal;
         transport=scale;
         for (auto& row:m) row.fill(0);
@@ -60,11 +61,11 @@ struct Solver {
             const int y=i/side,x=i%side;
             const double mu=(y+.5)*dmu-1,n=(y+1)*dmu-1;
             at(i,i)+=diag;
-            face(i,y*side+(x+1)%side,D/(dlon*dlon*(1-mu*mu)),
-                 (psi(y+1,x+1)-psi(y,x+1))/(dmu*dlon));
+            face(i,y*side+(x+1)%side,diffusivity/(dlon*dlon*(1-mu*mu)),
+                 currents ? (psi(y+1,x+1)-psi(y,x+1))/(dmu*dlon) : 0.);
             if (y+1<side)
-                face(i,i+side,D*(1-n*n)/(dmu*dmu),
-                     (psi(y+1,x)-psi(y+1,x+1))/(dmu*dlon));
+                face(i,i+side,diffusivity*(1-n*n)/(dmu*dmu),
+                     currents ? (psi(y+1,x)-psi(y+1,x+1))/(dmu*dlon) : 0.);
         }
         // Positive diagonal and strict column dominance guarantee pivots.
         for (int k=0;k<size;++k) {
