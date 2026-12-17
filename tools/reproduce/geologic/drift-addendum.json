@@ -1,0 +1,6 @@
+{
+  "stage": "Additional neutral absorption check after f4ce56553426b901b2d57ce319cf312e7ba2fdf2. No changes to the original score, endpoint, thresholds, founders or forcing.",
+  "motivation": "The initial two-point bounded draw passed the neutral expected heterozygosity test but cannot reach fixation in a single finite jump from p=0.5. It is not a transition semigroup.",
+  "solution": "Use a compound Poisson drift clock. Each event draws K=16 independent Bernoulli(p) votes and sets frequency to successes/K. Event intensity K times -log(1-1/(2Ne)) per neutral generation preserves the exact heterozygosity expectation. Counter step now counts per-character random variates, continuing residual waiting times between world blocks. Selection and mutation use the same moment attenuation of the original protocol, converted to equivalent neutral elapsed time.",
+  "predeclared": "In addition to the earlier tests, require exact agreement of final neutral frequencies over 1/16/256 equal steps on every seed for Ne=20 and 2000, initial p=0.5 and 80 generations. Record empirical absorption fractions. This is a coarse sampling law; no claim to full Wright-Fisher transition probabilities."
+}

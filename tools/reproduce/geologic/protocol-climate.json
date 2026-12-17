@@ -1,0 +1,34 @@
+{
+  "experiment": "Science S12. Equal-area ocean and mechanical wind capture",
+  "base": "3bd0617b",
+  "integration": "9a9c3120",
+  "inputs": "S11 annual surface irradiance and PAR per 16 by 16 equal-area cell. S11 duration-weighted dynamic pressure. Fixed geological offset from S10 in outgoing radiation, plus crisis offset. Do not use any extinction data.",
+  "thermal": {
+    "mixedLayerJm2K": 210000000,
+    "A_Wm2": 203.3,
+    "B_Wm2K": 2.09,
+    "D_Wm2K": 0.649,
+    "U_ms": 0.02,
+    "radiusM": 6371000,
+    "advection": "Upwind. Streamfunction CU/R (1-sin²(latitude)) sin(2 longitude), periodic zonally and closed at poles. Both diffusion and circulation scale with transport.",
+    "step": "Implicit Euler, 48 substeps per year for steps up to one year, 8 substeps per longer block with fixed forcing. Warm start at S10 global temperature. Equilibration, fit and external scores per integration protocol.",
+    "ocean": "Report unclamped temperature. Clamp to 0..40 °C at S10 gas-solubility and biology interfaces only. Scale dissolved oxygen by remaining atmospheric mass fraction."
+  },
+  "mechanical": {
+    "initialMassKg": 5148000000000000000,
+    "GM_m3s2": 398600400000000,
+    "windSpeedMs": 400000,
+    "secondsPerYear": 31557600,
+    "budget": "Cross section pi R² times max(1,S11 pressure-balance radius in planet radii)^2. Kinetic power times efficiency divided by GM/R, capped by remaining gas per elapsed time. No other escape or replenishment. Magnetic obstacle is not shielding.",
+    "nominalEfficiency": 0.01,
+    "nominalFieldT": 0,
+    "controls": "Solar and Kepler-16 mean pressures held for one million years. No wind. Unmagnetized at efficiencies 0, 0.0001, 0.01 and 1. Also 3.1 and 31 microtesla at efficiency 0.01."
+  },
+  "checks": [
+    "Closed passive tracer mean change below 1e-10 K and no new extrema.",
+    "Absolute global heat budget residual below 1e-8 W/m² on reference steps.",
+    "Uniform one-year cooling error decreases with 48→96 substeps against analytic exponential. For nonuniform illumination compare 48 and 96 with 192.",
+    "No wind and zero efficiency produce zero escape. Positive forcing scales linearly with efficiency before depletion. Relative reservoir budget error below 1e-12 even on exhaustion.",
+    "Preset currents are a sensitivity scale, not a reconstruction. Thermal, field and escape constants are not fitted to events."
+  ]
+}
