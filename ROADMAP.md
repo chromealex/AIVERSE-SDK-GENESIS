@@ -177,6 +177,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
 
+## Science S18 · Long-term climates and ecological niches
+
+- [~] Resolve spectral forcing and fractured ice, silicate cycling, tidal oceans and food niche evolution. Compare four bodies with observations and report sensitivity.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
