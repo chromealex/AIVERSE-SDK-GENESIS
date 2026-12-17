@@ -80,16 +80,28 @@ inline State setup(const cl::Forcing& forcing,double ageMa,double transport=.75,
     return s;
 }
 
+// Optional S17 replacement of the *same* planetary albedo and radiative
+// restoring law. Preserve the S16 response at the 15 C reference point.
+struct RadiativeBoundary {
+    Grid albedo{},longwaveWm2{};
+    double slope=detail::r::B;
+};
+
 inline void step(State& s,const Grid& attenuation,double dtYears,double deltaK=0,
                  bool feedback=true,bool currents=true,bool diffusion=true,bool coupling=true,
-                 bool erosion=true) {
+                 bool erosion=true,const RadiativeBoundary* boundary=nullptr) {
     using namespace detail;
     const double dt=dtYears*r::year;
     r::check(dt>0 && std::isfinite(dt) && std::isfinite(deltaK));
     const double offset=regions::geology::evaluate(s.ageMa).tempC-15+deltaK;
+    const double slope=boundary ? boundary->slope : r::B;
+    r::check(slope>0 && std::isfinite(slope));
+    const auto intercept=[&](int i) {
+        return boundary ? r::A-(slope-r::B)*15-boundary->longwaveWm2[i] : r::A;
+    };
     const double ca=air/dt,co=ocean/dt,k=coupling ? contact : 0;
-    const double a=ca+fraction*r::B+k;
-    const double gamma=(1-fraction)*r::B+k*(ca+fraction*r::B)/a;
+    const double a=ca+fraction*slope+k;
+    const double gamma=(1-fraction)*slope+k*(ca+fraction*slope)/a;
     const auto before=phase::totals(s.ice);
     const double oldAir=mean(s.airC);
     Grid z,old,airSource;
@@ -97,10 +109,11 @@ inline void step(State& s,const Grid& attenuation,double dtYears,double deltaK=0
         const double light=attenuation[i], cover=s.ice.concentration[i];
         r::check(light>=0 && light<=1 && s.forcing.fluxWm2[i]>=0 && s.forcing.par[i]>=0
                  && std::isfinite(s.forcing.fluxWm2[i]) && std::isfinite(s.forcing.par[i]));
-        s.albedo[i]=s.baseAlbedo+(feedback ? cover*(iceAlbedo-s.baseAlbedo) : 0.);
+        s.albedo[i]=boundary ? boundary->albedo[i] : s.baseAlbedo+(feedback ? cover*(iceAlbedo-s.baseAlbedo) : 0.);
+        r::check(s.albedo[i]>=0 && s.albedo[i]<=1 && std::isfinite(intercept(i)));
         s.climate.meanPAR[i]=s.forcing.par[i]*light;
         s.absorbedWm2[i]=(1-s.albedo[i])*light*s.forcing.fluxWm2[i];
-        const double drive=s.absorbedWm2[i]-r::A+r::B*offset;
+        const double drive=s.absorbedWm2[i]-intercept(i)+slope*offset;
         const double h=s.ice.iceM[i];
         old[i]=phase::energy(s.ice.waterC[i],h)/ocean;
         // Eliminate local air temperature. Only ocean enthalpy is transported.
@@ -114,12 +127,12 @@ inline void step(State& s,const Grid& attenuation,double dtYears,double deltaK=0
         const double skin=z[i]+skinOffset(s.ice.iceM[i]);
         const double ta=(airSource[i]+k*skin)/a;
         const double flux=k*(ta-skin), bottom=phase::basal*s.ice.concentration[i];
-        const double upper=(1-fraction)*(s.absorbedWm2[i]-r::A-r::B*(skin-offset));
+        const double upper=(1-fraction)*(s.absorbedWm2[i]-intercept(i)-slope*(skin-offset));
         moved+=std::abs(co*(z[i]-old[i])-upper-flux-bottom);
         exchange+=flux;
-        airInput+=fraction*(s.absorbedWm2[i]-r::A-r::B*(ta-offset))-flux;
+        airInput+=fraction*(s.absorbedWm2[i]-intercept(i)-slope*(ta-offset))-flux;
         basal+=bottom;
-        outgoing+=r::A+r::B*(fraction*ta+(1-fraction)*skin-offset);
+        outgoing+=intercept(i)+slope*(fraction*ta+(1-fraction)*skin-offset);
         s.airC[i]=ta;
         // Supply the new energy to the S15 phase partitioner. A zero-time
         // solve avoids applying S15's external climate forcing a second time.
