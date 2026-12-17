@@ -28,3 +28,7 @@ endforeach()
 add_subdirectory("${AIVERSE_ROOT}" engine)
 add_executable(genesis_lunar_native Native.cpp)
 target_link_libraries(genesis_lunar_native PRIVATE aiverse_runtime)
+
+# Continuous orbital-to-surface view uses the same captured framebuffer as V1.
+add_executable(genesis_lunar_flight Flight.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
+target_link_libraries(genesis_lunar_flight PRIVATE aiverse_runtime)

@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Descend to Copernicus](docs/lunar-v2/README.md) with InputFlow,
+  streamed STRATA terrain and MACRO3. The last view is 2 cm from
+  simulated grains and rock fragments. [Native controls](docs/lunar-flight.md).
 - [See the Moon in AIVERSE](docs/lunar/README.md). Download two relightable
   meshes, run the Renderer3D and PRISMA example and inspect three reference
   views made with NASA and JAXA terrain data.

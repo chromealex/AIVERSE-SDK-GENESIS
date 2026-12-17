@@ -108,6 +108,10 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Visual V2 · Orbit to lunar regolith
+
+- [x] Connect V1 meshes to a [native continuous flight](docs/lunar-v2/README.md), STRATA streaming and local MACRO3 relief.
+
 ## Visual V1 · Photorealistic planets and satellites
 
 - [x] [Render the Moon in AIVERSE](docs/lunar/README.md) from portable textured meshes. Supply lunar hemisphere references and low-Sun relief over Copernicus.
