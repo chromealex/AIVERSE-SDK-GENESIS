@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Trace [sea ice, light and consumer survival](docs/cryosphere.md) after impact winter.
+  [Maps and paired comparisons](docs/cryosphere/README.md) include a new glacial
+  test, a repeated Antarctic miss and the corrected reserve boundary.
+
 - Trace [marine refuges, flexible diets and recolonization](docs/refugia.md)
   in two ocean layers. The [archive](docs/refugia/README.md) includes paired
   controls, maps, recovery dates and the failed Antarctic comparison.

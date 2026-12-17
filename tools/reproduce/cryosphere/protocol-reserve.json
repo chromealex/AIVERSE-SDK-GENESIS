@@ -1,0 +1,6 @@
+{
+  "parent": "93b4144cfd208a003c5a615edc14191c947e7e30",
+  "observed": "Before the numerical correction, 96 versus 63 surviving species at year 10 in the forced S15 first seed at standard and doubled resolution. Both have 78 local banked populations but respectively 80 and 15 arrested populations. This is the exact nominal exhaustion date for uninterrupted arrest from onset.",
+  "correction": "Compare elapsed time to remaining fuel duration with absolute tolerance 1e-10 years (about 3 milliseconds). Pay fuel only until exhaustion. Do not change any physiological thresholds, exposure schedule or other coefficients. Preserve original diagnostics. Test constant shortages ending immediately before, at and after nominal exhaustion for 2, 10 and 200 year stages at multiple resolutions. Repeat paired trajectories and evaluate residual timing sensitivity separately.",
+  "diagnostics": "In the primary forced first seed inspect survival by trophic level, local temperature anomaly and export, O2, recruitment near year 20, and the final loss of predators. No changes to the protocol follow from these diagnostics."
+}
