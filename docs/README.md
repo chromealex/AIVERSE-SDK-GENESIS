@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Resonant satellites and dark oceans | `tools/reproduce/abyss/study.py` | [Methods](abyss.md), [results](abyss/README.md) |
 | Long-term carbon, moon oceans and evolving food niches | `tools/reproduce/horizons/study.py` | [Methods](horizons.md), [results](horizons/README.md) |
 | Seasonal warming, volcanic thaw and hydrothermal refuges | `tools/reproduce/thaw/deglaciate.py` | [Methods](thaw.md), [results](thaw/README.md) |
 | Regional dust, air–sea exchange, food recovery and Pliocene temperatures | `tools/reproduce/winter/experiment.py` | [Methods](winter.md), [results](winter/README.md) |

@@ -1,0 +1,41 @@
+{
+  "experiment": "Science S19. How long do dark ocean interfaces receive potential chemical power in five satellite scenarios?",
+  "base": "cfef18f001de5eb4d1f7cdaaaa37e52169b45df9",
+  "scope": "Start at present-like geometry and rock age 4500 Myr. 100 Myr horizon. Separate time with water, direct silicate contact and simultaneous usable donor and acceptor supply per vent protocol, track longest consecutive intervals. No biology or observed life input. No causal inference from consistency.",
+  "dynamics": "Mean orbit, torque and dissipation model per separate orbit protocol. Io dry. Inputs for 4 water columns follow S2/S4 two densities, prescribed surface K 100,110,134,75 for Europa,Ganymede,Callisto,Enceladus. All bodies S2 radiogenic heat from modeled rock. Begin halfway through the accessible low pressure lid depth. Entire heating budget includes all layers once. Repartition by actual opening water mask. Partition controls hydrothermal availability. Nominal external torque, rocky fraction and dissipation factors one.",
+  "water": "Pressure from constant-density spherical columns, S4 IAPWS liquidus with a uniform ideal dilute salt shift, single well mixed ocean, 3.5 g/kg initial salt per kg total water inventory. Concentrate in remaining liquid to a diagnostic 35 g/kg cap, sequester residual salt. Separate overlying ice from high-pressure basal solid. Single radial thermal budget, adiabatic approximation with 10 K/GPa gradient beneath shell, no diffusion across deep ice. No contact through a modeled basal barrier. No explicit convection of impurities.",
+  "variants": [
+    "full",
+    "no_resonance",
+    "no_torque",
+    "weak_tides",
+    "strong_tides",
+    "low_rock",
+    "high_rock",
+    "no_radio",
+    "no_pressure",
+    "fresh",
+    "salty",
+    "no_volcanism",
+    "no_hydro",
+    "no_exchange",
+    "no_radiolysis",
+    "slow",
+    "fast",
+    "low_donors",
+    "high_donors"
+  ],
+  "factors": "Paired single switches, weak/strong tidal .1 and 10, rock weights .5 and 2, fresh/salty 0 and 10 g/kg, turnover .1 and 10, donors .1 and 10. Report extrema as scenario envelopes. No probability weights. Compare 50 and 25 kyr over all cases, independently double thermal resolution on full. Duration differences ≤.05 of horizon in wet/contact/habitable counts, same endpoint class. Report every miss. Normalized inventory and thermal discrepancy ≤1e−8.",
+  "holdouts": "No tuning to test quantities. Io initial nominal total internal heat vs 105±12 TW thermal estimate assuming steady loss. Repeat Juno Europa 19–39 km regional pure ice interpretation and Cassini libration on Enceladus 14–26 km. Additional Cassini reanalysis 25–29 km shell and 26–30 km liquid thickness. Ganymede HST conducting ocean candidate at depth ≤330 km. Callisto Galileo possible conductor shallower than 300 km. Both depth screens require residual liquid, not sufficient to predict induction. Compare at nominal 100 Myr as conditional checks of the physical scale, report initial state and change separately. No fitting of starting shell or selection by final matches.",
+  "sources": {
+    "io": "https://doi.org/10.3847/PSJ/ad4346",
+    "europa": "https://www.nature.com/articles/s41550-025-02718-0",
+    "ganymede": "https://doi.org/10.1002/2014JA020778",
+    "callisto": "https://www.sciencedirect.com/science/article/pii/S001910350096456X",
+    "enceladus": "https://doi.org/10.1016/j.icarus.2016.05.025",
+    "enceladusGravity": "https://doi.org/10.1029/2023JE008054",
+    "surface": "https://science.nasa.gov/wp-content/uploads/2024/02/rtg-study-d-99657-final-report-june-2017-export-marking-updated1.pdf#page=142",
+    "pressure": "https://iapws.org/documents/release",
+    "limits": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8493616/"
+  }
+}

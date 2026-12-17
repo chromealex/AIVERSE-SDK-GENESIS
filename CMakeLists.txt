@@ -186,6 +186,9 @@ foreach(mode IN ITEMS 0 1)
   add_executable(genesis_persistence${mode} tools/reproduce/persistence/Persistence.cpp)
   target_link_libraries(genesis_persistence${mode} PRIVATE genesis_package${mode})
   add_test(NAME persistence_${mode} COMMAND genesis_persistence${mode} --verify)
+  add_executable(genesis_abyss${mode} tools/reproduce/abyss/Abyss.cpp)
+  target_link_libraries(genesis_abyss${mode} PRIVATE genesis_package${mode})
+  add_test(NAME abyss_${mode} COMMAND genesis_abyss${mode} --verify)
   add_executable(genesis_horizons${mode} tools/reproduce/horizons/Horizons.cpp)
   target_link_libraries(genesis_horizons${mode} PRIVATE genesis_package${mode})
   add_test(NAME horizons_${mode} COMMAND genesis_horizons${mode} --verify)
@@ -415,6 +418,9 @@ add_test(NAME absorption_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME production_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/production.py"
     "$<TARGET_FILE:genesis_production0>" "$<TARGET_FILE:genesis_production1>")
+add_test(NAME abyss_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/abyss.py"
+    "$<TARGET_FILE:genesis_abyss0>" "$<TARGET_FILE:genesis_abyss1>")
 add_test(NAME horizons_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/horizons.py"
     "$<TARGET_FILE:genesis_horizons0>" "$<TARGET_FILE:genesis_horizons1>")
