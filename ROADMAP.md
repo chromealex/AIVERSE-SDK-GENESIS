@@ -181,6 +181,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
 
+## Science S20 · Viscoelastic moons and pathways through ice
+
+- [ ] [Test dissipation, ice and ocean flow, saline phases, exchange and dark chemical energy](docs/mantle.md) with scenario posteriors.
+
 ## Science S19 · Dark ocean interfaces and satellite resonances
 
 - [x] [Connect orbital energy and thermal structure](docs/abyss.md) to conditional dark-ocean resources. Check five satellites independently.
