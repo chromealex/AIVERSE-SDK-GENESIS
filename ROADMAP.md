@@ -159,7 +159,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S13 · Volcanism, impact winter and marine recovery
 
-- [~] Couple independent carbon and dust scenarios to carbonate chemistry, anoxia, sulfide, trophic cascades and recovery. Test predictions against previously unused Toarcian and PETM evidence.
+- [x] [Couple independent carbon and dust scenarios](docs/crises.md) to carbonate chemistry, anoxia, sulfide, trophic cascades and recovery. Test predictions against previously unused Toarcian and PETM evidence.
 
 ## Not doing before stage 3 ends
 
