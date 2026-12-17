@@ -1,0 +1,15 @@
+{
+  "parent": "4421fb355828838d60c437f0cd3ef553e4a053d3",
+  "scope": "S13 ecological bottom-up cascades and within-lineage bottlenecks. No changes to the S11 or S12 fits. No use of fossil targets in dynamics.",
+  "geometry": "Sixteen 4x4 communities on the 16x16 equal-area grid. 192 algal/detrital consumers, 48 mesopredators, 16 apex consumers. Each mesopredator receives two four-species prey guilds. Each apex consumer receives two three-species guilds including its eastern neighbour. Every prey has two consumers. Trophic generations 1/12, 1, 6 years. Stock ceilings 0.05, 0.08, 0.06 g C per synthetic species. S11 local ranges, thermal breadths, oxygen requirements. One in two species sensitive to calcifier stress. Direct recruitment multiplied by (1 - 0.8*calcifierStress*calcifier) (1 - sulfideStress).",
+  "finance": "S12 algal surplus. Export 20 percent directly per patch as g C/m²/year; remaining surplus split as in S12 algae/detritus. No reuse of exported mass. Predators share the lower layer's first-order biomass turnover, half to either predator and 10 percent assimilable. No top-down adjustment or temporal storage of unused prey. Ephemeral mortality sinks and external counterfactual subsidies accounted separately.",
+  "controls": "At each census count primary extinctions as species absent both in the actual trajectory and in a concurrent population with undiminished predator food, identical non-trophic forcing and seed. Count secondary extinctions as species absent only with real predation links. A later control extinction can change attribution without resurrection. No-cascades case uses external subsidy. Do not equate signed paired count differences automatically to the number of secondary losses.",
+  "traits": "Three S12 active characters and an independent neutral marker. Preserve S12 mutation, drift and selection clocks. Initial effective sizes 100, 1000 and 10000 by stratum, effective size proportional to stock relative to its ceiling, floor 2. Integrate the neutral clock at block-average biomass. Initial marker p=0.5. No allele creation after absorption with mutation disabled.",
+  "metrics": "Uniquely count surviving-through-step consumer populations observed at <=0.10 K as bottlenecks. Current recovery at >=0.80 K among those species. At or after bottleneck define neutral genetic loss as H<=0.125 (quarter initial) and current genetic recovery at H>=0.40, H=2p(1-p). Report live means and neutral H diluted across all original species. Extinction below 0.001 K, irrevocable. No speciation or immigration.",
+  "tests": "Check food and carbon closure every update, extinction monotonicity and classification accounting. Isolated complete basal loss, paired predator subsidy, zero-cost restoration prohibited after extinction, reversible nutritional shock, deterministic replay, neutral recovery after a bottleneck with and without mutation. Parent protocol defines full-pair refinement and all external checks.",
+  "sources": [
+    "https://doi.org/10.1046/j.1461-0248.2002.00354.x",
+    "https://doi.org/10.1038/374255a0",
+    "https://doi.org/10.1111/j.1558-5646.1975.tb00807.x"
+  ]
+}
