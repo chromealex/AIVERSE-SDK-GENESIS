@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Trace [orbital energy and dark ocean resources](docs/abyss.md) for five
+  moons. The [archive](docs/abyss/README.md) separates water from rock
+  contact, oxygen delivery and a conditional reaction energy estimate.
+
 - Compare [carbon cycling, ice and food niches](docs/horizons.md) on Earth,
   Mars, Europa and Enceladus. The [archive](docs/horizons/README.md) shows
   how orbital forcing affects the persistence of subsurface oceans.

@@ -179,7 +179,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S19 · Dark ocean interfaces and satellite resonances
 
-- [~] Connect orbital energy and thermal structure to conditional dark-ocean resources. Check five satellites independently.
+- [x] [Connect orbital energy and thermal structure](docs/abyss.md) to conditional dark-ocean resources. Check five satellites independently.
 
 ## Science S18 · Long-term climates and ecological niches
 
