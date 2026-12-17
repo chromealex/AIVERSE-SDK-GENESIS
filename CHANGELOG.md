@@ -6,6 +6,13 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Support [one to three moving stars and a massless object](docs/multiple.md)
+  in an offline CLI. Compare eclipses, per-star spectra, temperature and
+  potential production with a constant-flux control.
+- Connect [256 regions](docs/regions.md) to marine observations and five
+  geological events. The [archive](docs/regions/README.md) records failed
+  predictions and sensitivity to individual model assumptions.
+
 - Connect [inherited traits, migration and microbial exchange](docs/climate-feedback.md)
   to two water patches and a finite atmosphere. The [S9 archive](docs/feedback/README.md)
   includes the failed coarse time-step checks and both extinction comparisons.
