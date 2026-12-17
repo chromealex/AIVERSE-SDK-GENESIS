@@ -108,6 +108,10 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Visual V1 · Photorealistic planets and satellites
+
+- [x] [Render the Moon in AIVERSE](docs/lunar/README.md) from portable textured meshes. Supply lunar hemisphere references and low-Sun relief over Copernicus.
+
 ## Science · Solar System histories (optional research tools)
 
 - [x] S1. Reproduce [solar forcing, XUV dose and water loss](docs/stellar-history.md) on Earth, Mars and Venus.
