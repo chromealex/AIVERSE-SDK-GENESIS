@@ -167,7 +167,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S15 · Marine ice and ecological stress
 
-- [~] Couple moving sea ice and under-ice production to thermal response, dormancy and scheduled dispersal. Repeat the Antarctic screen and test a new glacial SST holdout.
+- [x] [Couple moving sea ice](docs/cryosphere.md) and under-ice production to thermal response, dormancy and scheduled dispersal. Repeat the Antarctic screen and test a new glacial SST holdout.
 
 ## Not doing before stage 3 ends
 

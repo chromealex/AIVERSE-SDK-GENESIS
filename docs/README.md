@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Marine ice, under-ice production, dormancy and the Last Glacial Maximum | `tools/reproduce/cryosphere/replay.py` | [Methods](cryosphere.md), [results](cryosphere/README.md) |
 | Ocean layers, refuges, diet switching and recolonization | `tools/reproduce/refugia/study.py` | [Methods](refugia.md), [results](refugia/README.md) |
 | Volcanic carbon, impact winter and marine food webs | `tools/reproduce/crises/report.py` | [Methods](crises.md), [results](crises/README.md) |
 | Ocean temperatures, geological crises and generation turnover | `tools/reproduce/geologic/report.py` | [Methods and data](geologic.md), [results](geologic/README.md) |
