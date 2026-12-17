@@ -110,6 +110,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Ice shell and basal heat | `tools/reproduce/shell/Study.cpp` | [Methods](shell.md), [results](shell/README.md) |
 | Viscoelastic moons, convection and brines | `tools/reproduce/mantle/infer.py` | [Methods](mantle.md), [results](mantle/README.md) |
 | Resonant satellites and dark oceans | `tools/reproduce/abyss/study.py` | [Methods](abyss.md), [results](abyss/README.md) |
 | Long-term carbon, moon oceans and evolving food niches | `tools/reproduce/horizons/study.py` | [Methods](horizons.md), [results](horizons/README.md) |

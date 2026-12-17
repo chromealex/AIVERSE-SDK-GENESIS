@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Separate tidal heating within the ice from basal heat](docs/shell/README.md) on Europa and Enceladus. Test the response of Io independently.
+
 - [Descend to Copernicus](docs/lunar-v2/README.md) with InputFlow,
   streamed STRATA terrain and MACRO3. The last view is 2 cm from
   simulated grains and rock fragments. [Native controls](docs/lunar-flight.md).

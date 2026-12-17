@@ -187,7 +187,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S21 · Where the tidal heat is released
 
-- [~] Test the response of Io and the heat required below two ice shells.
+- [x] [Test the response of Io and the heat required below two ice shells](docs/shell/README.md).
 
 ## Science S20 · Viscoelastic moons and pathways through ice
 
