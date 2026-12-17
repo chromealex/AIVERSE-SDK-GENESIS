@@ -113,7 +113,7 @@ inline void facets(r::Image& image,int level,bool base=false) {
         p[1]=uint8_t(std::clamp(p[1]+power*dy+.5f,0.f,255.f));
     }
 }
-inline bool maps(r::Model& model,const fs::path& data,bool crater) {
+inline bool maps(r::Model& model,const fs::path& data,bool crater,bool geometryRelief=false) {
     if (model.materials.empty()) return false;
     auto& mat=model.materials.front();
     model.images.clear();
@@ -123,6 +123,19 @@ inline bool maps(r::Model& model,const fs::path& data,bool crater) {
             auto& image=model.images.emplace_back();
             std::string blob;
             const auto name=prefix+suffix;
+            // The uniform region mesh carries the relief the 48 m chart
+            // normals encoded; level 0 shades from geometry normals alone.
+            if (geometryRelief && crater && level==0 && std::string_view(suffix)=="-normal.jpg") {
+                image.width=image.height=4;
+                image.rgba.assign(4*4*4,0);
+                for (int k=0;k<16;++k) {
+                    image.rgba[4*k]=128; image.rgba[4*k+1]=128;
+                    image.rgba[4*k+2]=255; image.rgba[4*k+3]=255;
+                }
+                image.name="flat-normal";
+                image.repeat=true;
+                continue;
+            }
             if (!read(data/"v3"/name,blob) || !r::decodeImage(blob,image) ||
                 image.width!=(crater?mapSize(level):6144) ||
                 image.height!=(crater?mapSize(level):4096)) return false;
@@ -239,6 +252,27 @@ struct Grid {
             place(m.vertices[size_t(j)*n+i],u,t,.5*z[size_t(j)*n+i]);
             const unsigned k=unsigned(j*n+i);
             if (i&&j) m.indices.insert(m.indices.end(),{k-n-1,k-1,k-n,k-n,k-1,k});
+        }
+        // Shade relief from the surface itself: central differences of the
+        // placed positions, so geometry carries what the chart normals did.
+        auto at=[&](int i,int j)->r::ModelVertex& {
+            return m.vertices[size_t(std::clamp(j,0,n-1))*n+size_t(std::clamp(i,0,n-1))];
+        };
+        std::vector<r::float3> normals(m.vertices.size());
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const auto a=at(i+1,j).pos,b=at(i-1,j).pos,c=at(i,j+1).pos,d=at(i,j-1).pos;
+            const r::float3 du{a.x-b.x,a.y-b.y,a.z-b.z},dv{c.x-d.x,c.y-d.y,c.z-d.z};
+            auto nrm=r::normalize(r::cross(dv,du));
+            if (nrm.y<0) nrm={-nrm.x,-nrm.y,-nrm.z};
+            normals[size_t(j)*n+i]=nrm;
+        }
+        for (size_t k=0;k<normals.size();++k) {
+            auto& v=m.vertices[k];
+            v.nrm=normals[k];
+            r::float3 t{v.tangent.x,v.tangent.y,v.tangent.z};
+            const float along=t.x*v.nrm.x+t.y*v.nrm.y+t.z*v.nrm.z;
+            t=r::normalize(r::float3{t.x-along*v.nrm.x,t.y-along*v.nrm.y,t.z-along*v.nrm.z});
+            v.tangent={t.x,t.y,t.z,v.tangent.w};
         }
         prim.firstVertex=0; prim.vertexCount=uint32_t(m.vertices.size());
         prim.firstIndex=0; prim.indexCount=uint32_t(m.indices.size());
@@ -425,7 +459,7 @@ struct Source {
         } else for (auto& v:model->vertices) {
             if (regional) land.regional(v); else land.globe(v);
         }
-        if (!maps(*model,folder,regional)) return false;
+        if (!maps(*model,folder,regional,uniform)) return false;
         model->finalize();
         if (regional) toned=model->materials;
         else {
@@ -491,9 +525,9 @@ struct Source {
                 bake=(bake^bytes[i])*1099511628211ull;
             const auto path=(directory/st::DiskIndexPages::archiveFilename(
                 name+"#mesh-"+std::to_string(bake))).string();
-            if (!(archive->open(path,*asset,8<<20) && archive->meshPages()) &&
+            if (!(archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages()) &&
                 !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices) &&
-                  archive->open(path,*asset,8<<20) && archive->meshPages())) archive.reset();
+                  archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages())) archive.reset();
             if (archive) {
                 heldVertices.swap(model->vertices);
                 heldIndices.swap(model->indices);
@@ -516,14 +550,16 @@ struct Source {
         streaming.setDebugCaptureEnabled(true);
         const auto total=staging.stats().indexBytes;
         nodes=unsigned(staging.stats().clusterNodes);
-        const auto indexBudget=std::min<uint64_t>(total,10<<20);
+        // A uniform region keeps ~226 MB of hierarchy indices on disk; give its
+        // resident frontier room for a full screen of fine clusters.
+        const auto indexBudget=std::min<uint64_t>(total,heldVertices.size()>1000000 ? 48<<20 : 10<<20);
         // Vertex records are about three times the bytes of their indices;
         // scale the arena and the per-update upload cap to match.
 #ifdef AIVERSE_STRATA_MESH_PAGES
         if (!heldVertices.empty()) streaming.setVertexStreaming(size_t(std::min<uint64_t>(indexBudget*4,256ull<<20)));
 #endif
         active=streaming.stage(dev,*model,*asset,&error,indexBudget,true,
-                               heldVertices.empty() ? 1<<20 : 4<<20,archive);
+                               heldVertices.empty() ? 1<<20 : heldVertices.size()>1000000 ? 16<<20 : 4<<20,archive);
         if (!active && !heldVertices.empty()) {
             // Refused: restore and upload the full source geometry.
             std::fprintf(stderr,"Lunar %s mesh pages refused (%s), full geometry uploaded.\n",
