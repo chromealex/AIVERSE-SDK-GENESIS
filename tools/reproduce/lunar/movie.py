@@ -34,6 +34,13 @@ def trace(folder):
         require(i == int(row["frame"]) and (folder / f"{i:05}.png").is_file(), "missing frame")
         require((w, h) == (int(row["width"]), int(row["height"])), "resized during capture")
         require(int(row["macro"]) == 1, "MACRO disabled")
+        if "samplesPerAxis" in row:
+            rate = int(row["samplesPerAxis"])
+            requested = 4 if distance[-1] <= 7 else 2
+            require(rate in (2, 4) and rate <= requested and int(row["resolved"]) == 1 and
+                    int(row["budgetLimited"]) == int(rate < requested), "unexpected SSAA resolve")
+            if distance[-1] <= 4:
+                require(int(row["granular3"]) > 0, "missing granular detail during approach")
     require(distance[0] == 4200000 and distance[-1] == .02 and
             all(a > b for a, b in zip(distance, distance[1:])), "unexpected orbit path")
     require(int(rows[0]["strata"]) and int(rows[-1]["granular3"]), "missing STRATA or MACRO3")
@@ -48,8 +55,8 @@ def encode(folder, target, n):
            "-i", str(folder / "%05d.png"), "-an", "-map_metadata", "-1",
            "-vf", f"trim=end_frame={n},scale=out_color_matrix=bt709:out_range=tv,"
                   f"format=yuv420p,tpad=stop_mode=clone:stop={HOLD}",
-           "-frames:v", str(n + HOLD), "-c:v", "libx264", "-preset", "medium",
-           "-crf", "16", "-maxrate", "6200k", "-bufsize", "10400k",
+           "-frames:v", str(n + HOLD), "-c:v", "libx264", "-preset", "slow",
+           "-tune", "grain", "-crf", "12", "-maxrate", "18800k", "-bufsize", "28000k",
            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
            "-movflags", "+faststart", str(target))
 

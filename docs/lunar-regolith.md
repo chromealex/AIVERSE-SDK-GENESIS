@@ -1,4 +1,4 @@
-# Visual V2 · lunar regolith
+# Visual V3 · lunar regolith
 
 [Regolith.h](../tools/reproduce/lunar/Regolith.h) supplies the close end
 of the native AIVERSE lunar flight. The local view is a **procedural
@@ -18,7 +18,7 @@ of the fine dust and the coarse tail. The
 [Apollo 11 preliminary science report](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/as11psr.pdf#page=34)
 and [NASA's description of lunar regolith](https://science.nasa.gov/biological-physical/what-is-lunar-regolith/)
 informed the irregular broken surfaces. No photographs are sampled in
-the shader. The two rough nonmetallic materials approximate scattering
+the shader. The rough nonmetallic materials approximate scattering
 using the engine PBR model. Opposition brightening, spectral mineralogy
 and electrostatic dust motion are outside this example.
 
@@ -27,8 +27,8 @@ and electrostatic dust motion are outside this example.
 * An ECS entity owns a rigid patch in metres. X points east, Y up, −Z
   north. The ground occupies ±16 m on each horizontal axis. A graded
   513 × 513 triangulation resolves about 0.18 mm at the origin. The
-  outer three metres ease to Y = −0.081 m under the terrain's −0.08 m
-  tangent. The flight queries triangle-interpolated ground height.
+  perimeter eases under the landing mesh between 12.8 and 15.6 m.
+  The two surfaces cross around a radius of 15.05 m. The flight queries triangle-interpolated ground height.
 * The TerraWeave rock generator provides 16 seeded prototypes.
   Seven scaled TerraWeave scattering domains preserve the engine's
   integer placement lattice even for tiny chips. The layer filters
@@ -40,16 +40,31 @@ and electrostatic dust motion are outside this example.
   combines darker pits with light inclusions and vertex-scale mottling.
   Nearby dust carries local contact darkening. Renderer3D casts the
   directional shadows.
-* The outer landing mesh can call `Patch::addBelt` before finalization.
-  Three more scatter domains cover radii 17–44, 44–130 and 130–320 m,
-  excluding the inner square. They use nominal diameters of 0.1–2 m
-  and a coarser rock mesh. A height callback must query the landing
-  triangles by index because appending vertices can move their storage.
-  The belt contributes a separate primitive and a separate material.
-  On a synthetic sloping surface, 2,052 fragments added 164,160
-  triangles, all with verified ground contact. Actual counts depend on
-  local slopes. A repeat of the 2 cm frame after extending the
-  generator was byte-identical.
+* The inner patch and landing mesh sample a single camera-independent
+  scatter across their seam. A stone belongs to the patch below 15.05 m
+  radius and to the outer surface otherwise. Both sides use the same
+  candidate positions, sizes, orientations, variants and overlap decisions.
+  Height and slope cannot change this partition. Each side finally seats
+  its own rocks on the corresponding surface. `Patch::addBelt` also
+  adds two coarser rings at 44–130 and 130–320 m where the slope filter
+  uses the actual terrain. Its height callback reads the original mesh
+  by index because adding vertices can reallocate storage.
+* The camera and landing mesh share a world scale above 200 m. V3
+  applies the same scale to the close patch and retains it to 4 km.
+  The 65 cm anchor spans about 0.16 px at that distance and 720p.
+  The analytic material is disabled while world units differ from metres.
+  Rock positions, topology and colour remain constant across 200 m.
+* Every fragment with its centre within 80 mm and nominal diameter
+  at least 220 µm receives a dedicated MACRO3 material. This includes
+  background and foreground stones around the main specimens. At build
+  time a diameter-to-distance estimate selects tessellation. Outlying
+  fragments above a ratio of 0.115 also use the finest prototype.
+  Above 0.33, each of its triangles produces 16 smaller facets. Subdivision samples
+  project towards the three original tangent planes, then acquire chipped
+  edges. Each facet has its own orthogonal metric UV chart. Inclusions
+  on the rock are modelled as 28–58 µm sites in 40 µm cells. Their
+  sizes, pigmentation, density and roughness are illustrative choices.
+  Distant and smaller chips retain the ordinary textured rock material.
 * The ground uses metric tangent coordinates (X, −Z) per 0.8192 m
   repeat, a 1024² periodic aggregate normal texture and the engine's
   granular MACRO profile. Dense faceted layout 10 places overlapping
@@ -60,11 +75,10 @@ and electrostatic dust motion are outside this example.
   layout 10 fades grain visibility between 0.45 and 3 projected pixels
   across the minor diameter. A MACRO3 draw counter alone cannot prove
   any particular number of visible grains.
-* The material override for the comparison keeps both meshes, textures,
-  light and camera and clears the granular profile. The rock material
-  has no MACRO profile in either view. Its ordinary rough PBR draw may
-  appear as one `appearanceDisabled` diagnostic, or two including the
-  dust when detail is switched off.
+* The comparison keeps geometry, lighting, textures and camera and clears
+  both granular profiles. At 2 cm the rock and dust draws each register
+  a MACRO3 tier. The other stones use ordinary PBR and may produce one
+  `appearanceDisabled` diagnostic.
 * GPU-TWIN: exempt — CPU assembly and validation are one-time cosmetic
   asset preparation. The flight uses the engine's GenNoise, TerraWeave,
   Renderer3D, MACRO and PRISMA. The live surface intersection and
@@ -81,9 +95,11 @@ and normal tolerances. Each rock must have vertices above and below
 the actual ground triangles. A deterministic 32 × 32 set of oblique
 CPU rays through the engine's MACRO implementation must find positive
 hits within the displacement budget. Texture handles must survive
-upload. A local run produced 670 rocks, 441,969 vertices, 583,888
-triangles and 924 hits out of 1,024 CPU probes. The latter is a
-kernel test, independent of the framebuffer.
+upload. Close stone checks require per-facet metric edge errors below
+0.5% and vertex to face normal dot products above 0.995. An isolated
+V3 patch had 1,701 rocks (184 with analytic grains), 1,314,369 vertices
+and 874,688 triangles. The ground profile produced 924 hits out of
+1,024 CPU probes. This is a kernel test independent of the framebuffer.
 
 After building `genesis_lunar_flight`, an independent close-up needs
 only a graphics session and an existing directory. The close camera
@@ -91,17 +107,27 @@ skips the orbital assets. Use the same binary for both frames.
 
 ```sh
 export AIVERSE_BACKGROUND=1
-"$FLIGHT" "$BUILD_ROOT" --still 0.020 "$BUILD_ROOT/grain.png" --size 1200 675
-"$FLIGHT" "$BUILD_ROOT" --still 0.020 "$BUILD_ROOT/bare.png" --size 1200 675 --off
+"$FLIGHT" "$BUILD_ROOT" --still 0.020 "$BUILD_ROOT/grain.png" --size 1280 720
+"$FLIGHT" "$BUILD_ROOT" --still 0.020 "$BUILD_ROOT/bare.png" --size 1280 720 --off
 ```
 
-In a Metal test at 1200 × 675 the logged `grains3` count was 1 and
-0 respectively. Pillow L conversion followed by a per-pixel comparison
-gave a mean absolute difference of 23.33 on a 0–255 scale. 60.86% of
-pixels changed by more than eight levels. An unchanged-camera repeat
-gave zero mean absolute difference. At 20, 50 and 100 µm camera
-distance increments the mean stayed within 72.85–72.90, while local
-absolute differences averaged 10.37–24.34. Motion can still shimmer at
-pixel scale. The pass uses single-frame analytical grain samples. The
-diagnostic measures repeatability and whole-frame exposure, without
-claiming temporal antialiasing or a calibrated lunar reflectance.
+For a controlled Metal test using the V2 ground and V3 rock geometry
+and sampling, the 1280 × 720 frame at 2 cm logged two `grains3` draws
+and zero with detail off. The mean absolute difference in Pillow L
+was 30.03 levels out of 255. Four fixed rectangles inside the lit
+surfaces gave the following differences.
+
+| Stone | Pixel bounds (left, top, right, bottom) | Mean absolute difference |
+|---|---|---:|
+| Upper | 765, 70, 822, 114 | 11.16 |
+| Lower | 980, 588, 1039, 623 | 11.04 |
+| Left | 365, 360, 439, 401 | 14.39 |
+| Right | 792, 206, 966, 271 | 10.54 |
+
+A separate single-sample regression used matched 200.01 and 199.99 m
+poses with the V2 landing map to isolate the 200 m switch. In the
+central 160 × 160 pixels the mean absolute luminance change across the
+two poses fell from 1.35 in V2 to 0.04 levels with the V3 rock patch.
+Pixels changing by over 32 levels fell from 99 to 5. This measures a
+particular approach at one resolution. The result does not rule out
+subpixel motion or temporal aliasing of fine grains.

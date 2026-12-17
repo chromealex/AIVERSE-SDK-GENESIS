@@ -108,6 +108,10 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Visual V3 · Continuous detail
+
+- [x] [Visual V3](docs/lunar-v3/README.md) keeps common maps across the frame and displays live LOD, STRATA and MACRO ranges.
+
 ## Visual V2 · Orbit to lunar regolith
 
 - [x] Connect V1 meshes to a [native continuous flight](docs/lunar-v2/README.md), STRATA streaming and local MACRO3 relief.

@@ -99,6 +99,9 @@ Labels:
 
 ## Visual series
 
+- [See the revised lunar descent](lunar-v3/README.md). Compare matching
+  views of Copernicus and follow LOD, STRATA and MACRO in the
+  [native flight recording](lunar-v3/flight.mp4).
 - [Fly from orbit to the lunar surface](lunar-v2/README.md). Watch the
   [36-second descent](lunar-v2/flight.mp4), compare MACRO3 on and off,
   or [take control in AIVERSE](lunar-flight.md).
