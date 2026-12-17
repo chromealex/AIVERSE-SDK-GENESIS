@@ -179,7 +179,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S18 · Long-term climates and ecological niches
 
-- [~] Resolve spectral forcing and fractured ice, silicate cycling, tidal oceans and food niche evolution. Compare four bodies with observations and report sensitivity.
+- [x] [Resolve spectral forcing and fractured ice](docs/horizons.md), silicate cycling, tidal oceans and food niche evolution. Compare four bodies with observations and report sensitivity.
 
 ## Not doing before stage 3 ends
 
