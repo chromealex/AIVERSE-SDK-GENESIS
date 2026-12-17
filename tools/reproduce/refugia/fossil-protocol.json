@@ -1,0 +1,10 @@
+{
+  "study": "S14 withheld Antarctic ranges",
+  "parent": "61457eb15dec05697173e5969cf807dd54d818cd",
+  "source": "https://pmc-oa-opendata.s3.amazonaws.com/PMC4894978.1/ncomms11738-s2.xlsx",
+  "sha256": "9b8d7d9334845b168aedebbb01cc600cf55d5eac472d274a969fc26d28a8273f",
+  "scope": "Supplementary Data 1, Witts et al. 2016, worksheet E composite first and last appearances. Metadata and boundary read before counting. Freeze cuts before first count and simulations. Never fit these labels. Treat results as a local fossil comparison against a synthetic proxy.",
+  "primary": "Rows 2..52, benthic molluscs including open nomenclature, N=FA COMP and O=LA COMP. Reference taxa with FA <= 1007.5 m and LA >=1000 m. Loss numerator those with LA <=1007.5. Treat exact boundary as last preboundary. Model counterpart high-latitude basal consumer anchor rows 0 and 15. Use 1 minus ratio of summed forced and simultaneous unforced final survivor counts across seeds, one million years. Positive signed error means model loss larger. Threshold 0.15 absolute. Missing control or failed viability precludes a pass.",
+  "secondary": "Repeat with lower cut 990 and 995 m, and with column R >= 2,3,5 to identify rare-record leverage at all three cuts. Independent second cohort rows 53..67 cephalopods, same 1000 m cut, compared with mid + top synthetic consumers. Show denominators and missing groups. Also contrast high vs low latitude proxy loss for identical tiers; inconclusive if no control survivors. No extrapolation to global generic extinction.",
+  "space": "Anchor rows/cols zero based. Corridors when (column - floor(row/2)) mod 4 is zero. Cluster control occupies columns 6..9. Each mask covers 64/256 cells with equal latitude coverage. Extra ventilation controlled independently of habitat contact. Remove newly buried accumulation at start of consumer comparison. Year one and one million years scored separately in paths. Additional within-sample sensitivity tests cannot replace the original endpoint."
+}
