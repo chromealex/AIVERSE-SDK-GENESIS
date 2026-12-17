@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Connect [inherited traits, migration and microbial exchange](docs/climate-feedback.md)
+  to two water patches and a finite atmosphere. The [S9 archive](docs/feedback/README.md)
+  includes the failed coarse time-step checks and both extinction comparisons.
+
 - Simulate [daily oxygen and nutrient recycling](docs/persistence.md) with
   two grazer groups over 2000 model years. The [archive](docs/persistence/README.md)
   tracks reproduction, losses, recovery and step-size sensitivity.
