@@ -141,6 +141,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Connect two S8 patches](docs/climate-feedback.md) to inherited traits, adaptation and reproductive isolation, migration, trophic exchange and symbiosis, finite atmospheric reservoirs and climate. Test two historical selectivity hypotheses before interpreting persistence.
 
+## Science S10 · Connected regions and independent checks
+
+- [~] Couple 256 water regions to a geological atmosphere and ocean series, replay five mass extinction scenarios, calibrate modern production by group, estimate prediction intervals and diagnose held-out residuals with paired ablations.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
