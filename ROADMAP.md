@@ -171,7 +171,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S16 · Regional dust and ecological recovery
 
-- [~] Resolve patchy dust, air–sea heat, ocean transport and alternatives to synchronous awakening. Test a new Pliocene archive and repeat two prior checks.
+- [x] [Resolve patchy dust](docs/winter.md), air–sea heat, ocean transport and alternatives to synchronous awakening. Test a new Pliocene archive and repeat two prior checks.
 
 ## Not doing before stage 3 ends
 

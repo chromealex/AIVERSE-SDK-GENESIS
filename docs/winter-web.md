@@ -110,9 +110,9 @@ restore any species or link.
 
 ## Results from the coupled winter experiment
 
-All 80 control runs retained at least 128 species and apex consumers in
+All 88 control runs retained at least 128 species and apex consumers in
 both habitats. The occupancy and carbon identities above held in all
-960 checkpoint rows. The table shows the first census after the last
+1,056 checkpoint rows, including the later fixed-albedo refinements. The table shows the first census after the last
 positive count in each column, on the original calendar. Times are years
 after the impulse. The four seeds agreed except where a range is shown.
 
