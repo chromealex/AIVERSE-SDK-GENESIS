@@ -1,0 +1,29 @@
+{
+  "experiment": "S11 independent response holdout and physiology diagnostics, after 16c7002ef99b55843365195a43466c9d6de9a347",
+  "source": "Same Zenodo 21908199 file and SHA as S10. Preserve train reports, profiles and measurements exactly. Exclude all S10 calibration and test reports. New test uses every report absent from all S10 partitions, all its finite irradiance>=0 and finite rate trials with valid depth and location. Reject overlap with S10 1-degree cells. No response-informed exclusions. Report digests below fixed from metadata.",
+  "test": [
+    "42346dd31c61621e",
+    "52809b0f643cf05b",
+    "582ad1c06e985d81",
+    "64538c97f190dfd8",
+    "68b3ad1b93033ec1",
+    "92dee5df92300807",
+    "acc9b4c1f4ac405a",
+    "af24b1583673766c",
+    "b69b59adafb3e746",
+    "c8b63da9376f2947"
+  ],
+  "primary": "MAE of report means, equal report weights, same trial set per prediction, compare S10 capacity and S10 training median without refitting. Claim improvement only with strictly lower MAE than both. Also show per-report wins and 95% resampling intervals, pooling reports sharing cells in paired resampling.",
+  "secondary": "Report-balanced trial MAE and RMSE. Ablate separately slope calibration, depth and photoinhibition, refit on train only.",
+  "formula": "P=m tanh(0.24678 a I/m) exp(-b I), m=4 c exp(-d max(depth_m-5,0)). c=0.1..1 by .05, a=.05..1 by .05, b=0,.001,.003 W^-1 m², d=0,.01,.025,.05 m^-1. Fit by mean of report loss = squared mean residual + mean squared trial residual. Enumerate c,a,b,d in ascending order, first minimum. Export c,a for reference surface. Photoinhibition and depth are sensitivity terms for bottles only.",
+  "model": "256 abstract consumer species, 4 adjacent patches per species competing for a common algal and detrital pool, grid 16x16. 12 equal plankton generations in one year after 12-generation acclimation. Full S9 six-bit distributions, mutation .001. S7 model forced by annual PAR x .5 transmission and slope a, capacity c, 12h light. No UV input in this experiment. 30% of surplus to detritus with 12-month turnover. 10% assimilation cap. Per generation recruitment bounded by twice live mass. Extinction below 0.001 of starting stock.",
+  "forcing": "S10 five temperatures, light fractions, age oxygen and solubility. Thermal breadth stratified 2..10 K, oxygen requirement 1..5 mg/L at baseline, demand Q10=2. Gaussian thermal retention, width adjusted ±20% by inherited tolerance. Spare hypoxia tolerance reduces oxygen need up to 40%. Diet ranges .1.. .9 in detrital preference. Constitutive adaptation costs. Never use targetLoss in dynamic updates.",
+  "diagnostics": "Use baseline, full, no selection and mutation, common physiology, no thermal shift, no oxygen change, no darkness. Each control compared to its matching no-event branch. Include extinction floor ×0.1 and ×10. Report all paired losses by event and control, signed residual as target minus prediction and MAE vs S10 global_32 on solar. No independent validation of fossil losses, no fitting to them. Kepler16 and multi purely synthetic.",
+  "sources": [
+    "https://doi.org/10.5281/zenodo.21908199",
+    "https://doi.org/10.1038/s43247-025-02686-3",
+    "https://doi.org/10.5194/essd-10-251-2018",
+    "https://doi.org/10.1038/s41586-020-2721-y",
+    "https://doi.org/10.1126/science.aat1327"
+  ]
+}
