@@ -139,7 +139,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S9 · Inheritance, migration and climate feedback
 
-- [~] Connect two S8 patches to inherited traits, adaptation and reproductive isolation, migration, trophic exchange and symbiosis, finite atmospheric reservoirs and climate. Test two historical selectivity hypotheses before interpreting persistence.
+- [x] [Connect two S8 patches](docs/climate-feedback.md) to inherited traits, adaptation and reproductive isolation, migration, trophic exchange and symbiosis, finite atmospheric reservoirs and climate. Test two historical selectivity hypotheses before interpreting persistence.
 
 ## Not doing before stage 3 ends
 
