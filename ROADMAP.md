@@ -169,6 +169,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Couple moving sea ice](docs/cryosphere.md) and under-ice production to thermal response, dormancy and scheduled dispersal. Repeat the Antarctic screen and test a new glacial SST holdout.
 
+## Science S16 · Regional dust and ecological recovery
+
+- [~] Resolve patchy dust, air–sea heat, ocean transport and alternatives to synchronous awakening. Test a new Pliocene archive and repeat two prior checks.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
