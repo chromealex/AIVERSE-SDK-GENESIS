@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Trace [regional dust and food-web recovery](docs/winter.md) with coupled
+  air and ocean heat. [Maps and comparisons](docs/winter/README.md) include
+  a Pliocene score tied with uniform warming and two failed repeated screens.
+
 - Trace [sea ice, light and consumer survival](docs/cryosphere.md) after impact winter.
   [Maps and paired comparisons](docs/cryosphere/README.md) include a new glacial
   test, a repeated Antarctic miss and the corrected reserve boundary.
