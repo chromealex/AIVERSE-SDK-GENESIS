@@ -173,6 +173,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Resolve patchy dust](docs/winter.md), air–sea heat, ocean transport and alternatives to synchronous awakening. Test a new Pliocene archive and repeat two prior checks.
 
+## Science S17 · Thaw and food-web recovery
+
+- [~] Resolve seasonal and cloud effects, greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
