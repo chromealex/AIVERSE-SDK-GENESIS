@@ -17,6 +17,23 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def levels(row):
+    d=float(row["distanceM"])
+    layer=int(row["mapLevel"])
+    require((0 <= layer <= 13) if d > 4 else layer == -1, "map index")
+    lod=([0] if d > 22000 else []) + ([layer] if d > 4 else []) + ([14] if d <= 4000 else [])
+    weight=float(row["oldWeight"])
+    require(0<=weight<1 and (weight==0 or layer>0),"bad previous map weight")
+    if weight:
+        lod.append(layer-1)
+    require((min(lod),max(lod)) == (int(row["lodMin"]),int(row["lodMax"])), "surface range")
+    active = [i for i in [1,2,3] if int(row[f"macro{i}"]) > 0] or [-1]
+    require((active[0],active[-1]) == (int(row["macroMin"]),int(row["macroMax"])), "MACRO range")
+    a,b=int(row["strataMin"]),int(row["strataMax"])
+    require(0 <= a <= b if int(row["strata"]) else a == b == -1, "cluster depth")
+    require(int(row["samplesPerAxis"]) in (2,4) and int(row["resolved"]) == 1, "supersampling")
+
+
 def validate(rows, disk):
     require(len(rows) == len(DISTANCES), "missing capture")
     for i, (row, distance) in enumerate(zip(rows, DISTANCES)):
@@ -31,6 +48,8 @@ def validate(rows, disk):
                     all(int(row[k]) > 0 for k in ("requested", "drawn", "triangles", "uploadedBytes")),
                     "STRATA cut missing")
             require(not disk or int(row["diskBytes"]) > 0, "missing disk pages")
+        if "mapLevel" in row:
+            levels(row)
         require(int(row["macro"]) == int(i != 10), "incorrect detail control")
         if 6 <= i <= 9:
             require(0 < int(row["granular3"]) <= int(row["macro3"]), "MACRO3 grains missing")
@@ -61,6 +80,14 @@ def check(frames, data, disk, out):
     validate(rows, disk)
     require(hashlib.sha256((data/"landing.i16").read_bytes()).hexdigest() ==
             "d17e0176e0b00ca5457ff6bea4e02e8dea5c5b80e70f36bd9ef3d88b112af16d", "grid digest")
+    v3 = "mapLevel" in rows[0]
+    if v3:
+        require(hashlib.sha256((data/"v3/summit.i16").read_bytes()).hexdigest() ==
+                "46dd285a506efcc2a6c20609c0e63782a6ab76688015e4636250659351be482e", "summit digest")
+        for i,k in [(2,"lodMax"),(8,"macroMax"),(1,"strataMin"),(4,"resolved")]:
+            altered = [r.copy() for r in rows]
+            altered[i][k] = "-2"
+            reject(lambda: validate(altered, disk))
     if out:
         out.mkdir(parents=True, exist_ok=True)
         require(not (out/"flight.csv").exists(), "choose an empty capture destination")
@@ -73,7 +100,7 @@ def check(frames, data, disk, out):
             require(pixels.std() > 2 and np.mean(pixels.max(axis=2) == 255) < .02,
                     "flat or overexposed capture")
             if i in (9, 10):
-                pair.append(pixels)
+                pair.append(pixels[round(image.height * .075):] if v3 else pixels)
             if out:
                 image.save(out/name, compress_level=9)
                 with Image.open(out/name) as compressed:
@@ -88,7 +115,7 @@ def check(frames, data, disk, out):
     reject(lambda: compare(pair[0], pair[0]))
     if out:
         shutil.copyfile(frames/"flight.csv", out/"flight.csv")
-    print("Landing grid, 11 captures, 7 negative controls passed")
+    print(f"Landing grid, 11 captures, {11 if v3 else 7} negative controls passed")
 
 
 if __name__ == "__main__":

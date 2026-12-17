@@ -24,9 +24,25 @@ namespace r=aiverse::render;
 namespace gfx=aiverse::gfx;
 namespace st=r::strata;
 
+struct Levels {
+    int lo=-1,hi=-1;
+    void add(int i) {
+        if (lo<0 || lo>i) lo=i;
+        if (hi<i) hi=i;
+    }
+    std::string label(std::string name) const {
+        if (lo<0) return name+" OFF";
+        name+=" "+std::to_string(lo);
+        if (hi!=lo) name+="-"+std::to_string(hi);
+        return name;
+    }
+};
 struct Stats {
+    Levels lod,depth,macro;
     unsigned drawn=0,nodes=0,pages=0,resident=0,requested=0;
     bool strata=false;
+    int mapLevel=-1;
+    float oldWeight=0;
     uint64_t uploadedBytes=0,triangles=0,diskBytes=0;
 };
 
@@ -51,31 +67,130 @@ inline bool read(const fs::path& path,std::string& data) {
     return !input.bad();
 }
 
+// One chart covers the entire ground footprint. Higher indices are
+// nested crops with a halved span. Their metric origin never moves.
+constexpr int levels=14;
+inline int mapSize(int level) {return level<2?4096:level<=3?3072:2048;}
+// A final synthetic facet band from the engine's terrain generator. Each
+// nested field uses its own texel pitch in metres, with a second shared
+// octave at double pitch. Bake before mip generation, never on a frame.
+// GPU-TWIN: exempt — optional presentation-only asset import, no simulation.
+inline void facets(r::Image& image,int level,bool base=false) {
+    constexpr int n=1024;
+    std::vector<float> h(n*n);
+    for (int j=0;j<n;++j) for (int i=0;i<n;++i)
+        h[j*n+i]=float(aiverse::gen::hashCoords(i,j,0,49031)>>16)*(1.f/65536);
+    auto at=[&](int i,int j){return h[(i&(n-1))+n*(j&(n-1))];};
+    // The metre-scale soil sheets have a large projected texel near
+    // their handoff. Preserve their low bands and give the added facets
+    // two samples per source interval in both axes.
+    const bool soil=!base && ((level>=6 && level<=10) || level==-1);
+    if (soil) {
+        facets(image,level,true);
+        const int half=image.width;
+        const int size=2*half;
+        auto src=std::move(image.rgba);
+        image.rgba.resize(4*size*size);
+        image.width=image.height=size;
+        for (int j=0;j<size;++j) for (int i=0;i<size;++i) {
+            const int a=i/2,b=j/2;
+            const int u=std::clamp(a+(i%2 ? 1:-1),0,half-1);
+            const int v=std::clamp(b+(j%2 ? 1:-1),0,half-1);
+            for (int c=0;c<4;++c) {
+                auto p=[&](int x,int y){return src[4*(x+y*half)+c];};
+                image.rgba[4*(i+j*size)+c]=uint8_t((9*p(a,b)+3*p(u,b)+3*p(a,v)+p(u,v)+8)/16);
+            }
+        }
+    }
+    const int w=image.width;
+    const float power=soil ? 26.f:level<9 ? 28.f:18.f;
+    for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
+        const int u=i+w/2,v=j+w/2;
+        auto* p=&image.rgba[4*(j*w+i)];
+        const float dx=at(u-1,v)-at(u,v)+.45f*(at(u/2-1,v/2)-at(u/2,v/2));
+        const float dy=at(u,v)-at(u,v-1)+.45f*(at(u/2,v/2)-at(u/2,v/2-1));
+        p[0]=uint8_t(std::clamp(p[0]+power*dx+.5f,0.f,255.f));
+        p[1]=uint8_t(std::clamp(p[1]+power*dy+.5f,0.f,255.f));
+    }
+}
+inline bool maps(r::Model& model,const fs::path& data,bool crater) {
+    if (model.materials.empty()) return false;
+    auto& mat=model.materials.front();
+    model.images.clear();
+    for (int level=0;level<(crater?levels:1);++level) {
+        const auto prefix=crater?"field"+std::to_string(level):std::string("disk");
+        for (const auto* suffix:{"-color.jpg","-normal.jpg"}) {
+            auto& image=model.images.emplace_back();
+            std::string blob;
+            const auto name=prefix+suffix;
+            if (!read(data/"v3"/name,blob) || !r::decodeImage(blob,image) ||
+                image.width!=(crater?mapSize(level):6144) ||
+                image.height!=(crater?mapSize(level):4096)) return false;
+            if (crater && model.images.size()%2==0) facets(image,level);
+            image.name=name;
+            image.repeat=false;
+        }
+    }
+    if (!crater) {
+        // Keep the globe at full global coverage. Overlay the same tangent
+        // material as the crater on its surrounding floor. The far margin
+        // has zero coverage, including all clamped taps outside this inset.
+        for (const auto* name:{"basin-color.jpg","basin-normal.jpg"}) {
+            auto& image=model.images.emplace_back();
+            std::string blob;
+            if (!read(data/"v3"/name,blob) || !r::decodeImage(blob,image) ||
+                image.width!=4096 || image.height!=4096) return false;
+            image.name=name;
+            image.repeat=false;
+            if (model.images.size()==4) facets(image,-1);
+            else for (int j=0;j<4096;++j) for (int i=0;i<4096;++i) {
+                const double x=i+.5-2048,z=j+.5-2048;
+                const double t=1-smooth(1330,2000,std::sqrt(x*x+z*z));
+                image.rgba[4*(4096*j+i)+3]=uint8_t(std::lround(255*t));
+            }
+        }
+    }
+    mat.baseTex=0; mat.normalTex=1;
+    return true;
+}
+inline void bindMap(r::Material& mat,int level,float gain) {
+    mat.baseTex=level*2; mat.normalTex=level*2+1;
+    mat.baseColor={gain,gain,gain,1};
+    const float k=float(1<<level);
+    mat.uvOffset={.5f,.5f};
+    mat.uvScale={k,k};
+}
+
+// Both passes reference the same vertices, texel origin and lighting.
+// Submit the older material with native opacity over the finer depth pass.
+// The filter excludes the independent stone belt. Retain both overrides
+// until renderer.render has consumed all draws.
+inline void fadeMap(r::Renderer3D& renderer,r::ModelDraw d,Stats& stats,float shade,
+                    std::vector<r::Material>& previous) {
+    if (stats.oldWeight<=0) return;
+    if (previous.empty()) previous=*d.materials;
+    bindMap(previous.front(),stats.mapLevel-1,shade);
+    d.materials=&previous;
+    d.tint.w=stats.oldWeight;
+    d.primitiveMaterialFilter=0;
+    renderer.drawModel(d);
+    ++stats.drawn;
+    for (const auto& m:d.model->meshes)
+        for (const auto& p:m.primitives) if (p.material==0) stats.triangles+=p.indexCount/3;
+}
 struct Grid {
     std::vector<int16_t> h;
     double centre=0;
-    // Keep only the centre strip of the V1 material until the landing
-    // mesh has inherited its colour and tangent-space slopes.
-    struct PatchImage {
-        int w=0,h=0;
-        std::vector<uint8_t> pixels;
-        bool copy(const r::Image& image) {
-            w=image.width; h=image.height;
-            if (w<8||h<8||w>8192||h>8192) return false;
-            const auto& src=image.rgba.empty() && image.sharedRgba ? *image.sharedRgba : image.rgba;
-            if (src.size()!=size_t(w)*h*4) return false;
-            pixels.assign(src.begin()+4*w*(h*4/10),src.begin()+4*w*(h*6/10));
-            return true;
-        }
-        double sample(double x,double z,int channel) const {
-            const double u=w*(.5+x/(6*degree*radius*std::cos(lat)))-.5;
-            const double t=h*(.5+z/(6*degree*radius))-.5;
-            const int a=int(u),b=int(t),k=4*(w*(b-h*4/10)+a)+channel;
-            auto at=[&](int row){return std::lerp(double(pixels.at(k+row)),double(pixels.at(k+row+4)),u-a);};
-            return std::lerp(at(0),at(4*w),t-b)/255.;
-        }
-    };
-    PatchImage colour,slopes;
+    // Linear coordinates common to every geometry level. Both patches
+    // use exactly the same material transform for any given view.
+    static r::float2 chart(double x,double z) {
+        return {float(x/196608.),float(z/196608.)};
+    }
+    static double inset(double x,double a,double b,double left,double width) {
+        if (x<a) return x*left/a/width;
+        if (x>b) return 1-(1-x)*(width-left-2048)/(1-b)/width;
+        return (left+2048*(x-a)/(b-a))/width;
+    }
     bool load(const fs::path& path) {
         if (std::endian::native!=std::endian::little) return false;
         h.resize(513*513);
@@ -86,6 +201,8 @@ struct Grid {
         return true;
     }
     void globe(r::ModelVertex& v) const {
+        v.uv={float(inset(v.uv.x,260./640,308./640,1792,6144)),
+              float(inset(v.uv.y,119./320,167./320,896,4096))};
         const auto p=v.pos,n=v.nrm;
         const auto t=v.tangent;
         v.nrm=local(n.x,n.y,n.z);
@@ -107,7 +224,7 @@ struct Grid {
         const auto i=std::clamp(int(std::lround(512*v.uv.x)),0,512);
         const auto j=std::clamp(int(std::lround(512*v.uv.y)),0,512);
         const double u=warp(i/512.),t=warp(j/512.);
-        v.uv={float(.5+.5*u),float(.5+.5*t)};
+        v.uv=chart(3*u*degree*radius*std::cos(lat),3*t*degree*radius);
         const auto phi=lat-3*t*degree, lambda=lon+3*u*degree;
         const double x=std::cos(lambda)*std::cos(phi),y=std::sin(phi),z=-std::sin(lambda)*std::cos(phi);
         const double rr=radius+.5*h[j*513+i];
@@ -116,15 +233,12 @@ struct Grid {
         // roundoff from subtracting a million-metre translation in float.
         const double h0=rr*(std::cos(lat)*std::cos(lambda-lon)*std::cos(phi)+std::sin(lat)*y)-radius-centre;
         const double s=std::hypot(q.x,q.z);
-        q.y=float(-.08+(h0+.08)*smooth(35,180,s)-2300*smooth(53500,85000,s)-400*(1-smooth(2600,5250,s)));
+        q.y=float(-.08+(h0+.08)*smooth(35,180,s)-2300*smooth(53500,85000,s)-350*(1-smooth(10800,13900,s)));
         v.pos=q;
         v.nrm=local(x,y,z);
         const auto a=local(-std::sin(lambda),0,-std::cos(lambda));
         v.tangent={a.x,a.y,a.z,1};
-        // The modeled landing site uses a subdued, uniform colour scale
-        // toward the centre. The measured albedo remains the texture input.
-        const uint32_t c=uint32_t(88+167*smooth(400,5750,s));
-        v.color=0xff000000u|c|c<<8|c<<16;
+        v.color=0xffffffffu;
     }
 };
 
@@ -134,86 +248,58 @@ struct Grid {
 // dust are artist assumptions. Keep the 32 m rock bed clear of this mesh.
 struct Landing {
     std::unique_ptr<r::Model> model;
+    std::vector<r::Material> toned,previous;
     static float noise(double x,double z,double pitch,unsigned seed) {
         return float(aiverse::gen::gradNoise2(int64_t(x*65536/pitch)+31717,
                                              int64_t(z*65536/pitch)-1653,seed))/65536.f;
     }
-    static r::Image mineral() {
-        r::Image image;
-        constexpr int n=512;
-        image.name="Lunar mineral aggregates";
-        image.width=image.height=n;
-        std::vector<float> h(n*n);
-        auto at=[&](int i,int j)->float& {return h[((j+n)%n)*n+(i+n)%n];};
-        auto band=[](int x,int y) {
-            return .68f*noise(x,y,24,342)+.35f*noise(x,y,7,811)+.27f*noise(x,y,2.1,670);
-        };
-        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const float s=float(smooth(0,n,i)),t=float(smooth(0,n,j));
-            at(i,j)=std::lerp(std::lerp(band(i,j),band(i-n,j),s),
-                              std::lerp(band(i,j-n),band(i-n,j-n),s),t);
-        }
-        auto encode=[](float f){return uint8_t(std::lround(127.5f*(1+f)));};
-        image.rgba.reserve(n*n*4);
-        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const auto v=r::normalize(r::float3{at(i-1,j)-at(i+1,j),at(i,j-1)-at(i,j+1),1.6f});
-            image.rgba.insert(image.rgba.end(),{encode(v.x),encode(v.y),encode(v.z),255});
-        }
-        return image;
-    }
     // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
-    bool init(gfx::Device& dev,const Grid& land) {
-        constexpr int w=513;
-        std::array<double,w> axis,uv;
+    bool init(gfx::Device& dev,const Grid& land,const r::Model& crater,const fs::path& data) {
+        constexpr int w=1025;
+        std::vector<int16_t> h(w*w);
+        std::ifstream dem(data/"v3"/"summit.i16",std::ios::binary);
+        if (!dem.read(reinterpret_cast<char*>(h.data()),h.size()*2) || dem.peek()!=EOF) return false;
+        for (auto v:h) if (v>6000 || v < -8500) return false;
+        std::array<double,w> axis;
         for (int i=0;i<w;++i) {
-            axis[i]=7000*std::sinh(7.5*(i-256)/256.)/std::sinh(7.5);
-            uv[i]=Grid::warp(i/512.);
+            const int j=std::abs(i-512);
+            const auto x=.15*std::expm1(std::min(128,j)*.051)+39*std::max(j-128,0);
+            axis[i]=i<512 ? -x : x;
         }
-        auto index=[&](double u){
-            int a=int(std::upper_bound(uv.begin(),uv.end(),u)-uv.begin())-1;
-            return a+(u-uv[a])/(uv[a+1]-uv[a]);
-        };
         model=std::make_unique<r::Model>();
         auto& m=*model;
         m.path="genesis/lunar/landing";
         m.batching.autoLod=false;
-        m.images.push_back(mineral());
-        auto& mat=m.materials.emplace_back();
-        mat.baseColor={1,1,1,1};
-        mat.normalTex=0; mat.roughness=.96f;
+        // Borrow V1 GLB material handles after their replacement with measured
+        // V3 maps. The crater outlives this landing mesh, including on shutdown.
+        for (const auto& source:crater.images) {
+            auto& image=m.images.emplace_back();
+            image.tex=source.tex; image.borrowedTexture=true;
+            image.width=source.width; image.height=source.height;
+        }
+        m.materials.push_back(crater.materials.front());
         m.vertices.resize(w*w);
         m.indices.reserve(6*(w-1)*(w-1));
         auto at=[&](int i,int j)->r::ModelVertex& {return m.vertices[size_t(j*w+i)];};
         for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
             const double x=axis[i],z=axis[j],s=std::hypot(x,z);
-            const double u=index(x/(3*degree*radius*std::cos(lat))),t=index(z/(3*degree*radius));
-            const int a=int(u),b=int(t),k=a+w*b;
-            auto sample=[&](int row){return std::lerp(double(land.h[k+row]),double(land.h[k+row+1]),u-a);};
-            const double source=.5*std::lerp(sample(0),sample(w),t-b)-land.centre-s*s/(2*radius);
-            const double pitch=std::max(.4,.03*std::max(std::abs(x),std::abs(z)));
-            double rough=0,pigment=0;
+            const double source=.5*h[j*w+i]-land.centre-s*s/(2*radius);
+            const double pitch=std::min(39.,std::max(.4,.051*std::max(std::abs(x),std::abs(z))));
+            double rough=0;
             for (int f=0;f<10;++f) {
                 const double scale=128*std::pow(.47,f);
                 const double weight=smooth(pitch,3*pitch,scale);
                 if (weight<=0) break;
                 auto p=noise(x,z,scale,850+f);
-                rough+=.048*scale*weight*p;
-                pigment+=.28*weight*p;
+                rough+=.027*scale*weight*p;
             }
             const double fade=smooth(15,140,s);
-            const double contact=smooth(10,14.5,s+noise(x,z,3,111));
-            const double y=-.08+.088*contact+source*smooth(35,270,s)+rough*fade-410*smooth(4410,6400,s);
+            const double contact=smooth(12.8,15.6,s);
+            const double y=-.08+.068*contact+source*smooth(35,270,s)+rough*fade-400*smooth(13300,14900,s);
             auto& v=at(i,j);
             v.pos={float(x),float(y),float(z)};
-            const auto frequency=(1-smooth(15,28,s))/.82+1./13;
-            v.uv={float(x*frequency),float(-z*frequency)};
-            v.color=0xff000000u;
-            for (int c=0;c<3;++c) {
-                const double base=(.167-.011*c)*.70*(1+.63*pigment*smooth(14,33,s));
-                const double parent=std::pow(land.colour.sample(x,z,c),2.2)*((88+167*smooth(400,5750,s))/255.);
-                const double luma=std::lerp(base,parent,smooth(650,3700,s));
-                v.color|=uint32_t(255*std::clamp(luma,.025,1.))<<(8*c);
-            }
+            v.uv=Grid::chart(x,z);
+            v.color=0xffffffffu;
         }
         for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
             const auto a=at(std::max(i-1,0),j).pos,b=at(std::min(i+1,w-1),j).pos;
@@ -222,9 +308,8 @@ struct Landing {
             auto& v=at(i,j);
             v.nrm=r::normalize(r::float3{-dx,1,-dz});
             const auto x=axis[i],z=axis[j];
-            const auto slope=[&](int c){return float(2*land.slopes.sample(x,z,c)-1);};
-            const auto normal=r::normalize(r::float3{slope(0),slope(2),-slope(1)});
-            v.nrm=r::normalize(r::lerp(v.nrm,normal,float(smooth(3000,4000,std::hypot(x,z)))));
+            const auto sphere=r::normalize(r::float3{float(x/radius),1,float(z/radius)});
+            v.nrm=r::normalize(r::lerp(v.nrm,sphere,float(smooth(20,250,std::hypot(x,z)))));
             const auto tangent=r::normalize(r::float3{v.nrm.y,-v.nrm.x,0});
             v.tangent={tangent.x,tangent.y,0,1};
             const unsigned k=j*w+i;
@@ -245,12 +330,17 @@ struct Landing {
         std::printf("Landing belt: %zu rocks.\n",count);
         m.nodes.emplace_back().mesh=0;
         m.finalize();
-        return r::uploadModel(dev,m);
+        if (!r::uploadModel(dev,m)) return false;
+        toned=m.materials;
+        return true;
     }
-    void draw(r::Renderer3D& renderer,const r::mat4& world,Stats& stats) const {
+    void draw(r::Renderer3D& renderer,const r::mat4& world,Stats& stats,float shade) {
         r::ModelDraw d;
+        bindMap(toned.front(),stats.mapLevel,shade);
+        d.materials=&toned;
         d.model=model.get(); d.world=world;
         renderer.drawModel(d);
+        fadeMap(renderer,d,stats,shade,previous);
         ++stats.drawn;
         for (const auto& p:model->meshes.front().primitives) stats.triangles+=p.indexCount/3;
     }
@@ -261,6 +351,7 @@ struct Landing {
 };
 
 struct Source {
+    std::vector<r::Material> inset;
     std::unique_ptr<r::Model> model;
     st::SceneStaging staging;
     st::PortableSource streaming;
@@ -268,6 +359,7 @@ struct Source {
     std::unique_ptr<r::Model> alias;
     std::vector<st::IndexDemand> demands;
     bool active=false;
+    std::vector<r::Material> toned,previous;
     unsigned nodes=0;
     bool init(gfx::Device& dev,const fs::path& folder,Grid& land,bool regional) {
         const std::string name=regional?"copernicus.glb":"moon.glb";
@@ -278,23 +370,25 @@ struct Source {
         for (auto& v:model->vertices) {
             if (regional) land.regional(v); else land.globe(v);
         }
-        // Suppress high-frequency slope detail towards the boundary of
-        // the regional map, where it meets the lower resolution globe.
-        if (regional) for (const auto& m:model->materials) if (m.normalTex>=0) {
-            auto& image=model->images.at(m.normalTex);
-            if (!land.slopes.copy(image) || !land.colour.copy(model->images.at(m.baseTex))) return false;
-            if (image.rgba.empty() && image.sharedRgba) {
-                image.rgba=*image.sharedRgba; image.sharedRgba.reset();
-            }
-            if (image.rgba.size()!=size_t(4)*image.width*image.height) return false;
-            for (int j=0;j<image.height;++j) for (int i=0;i<image.width;++i) {
-                const double s=181940*std::hypot((i+.5)/image.width-.5,(j+.5)/image.height-.5);
-                const double f=smooth(45000,70000,s);
-                auto* p=image.rgba.data()+4*(i+j*image.width);
-                for (int k=0;k<3;++k) p[k]=uint8_t(std::lround((1-f)*p[k]+f*(k==2?255:128)));
-            }
-        }
+        if (!maps(*model,folder,regional)) return false;
         model->finalize();
+        if (regional) toned=model->materials;
+        else {
+            inset=model->materials;
+            auto& m=inset.front();
+            // The globe's 27 degree inset has been remapped to a 2048
+            // square. Undo that transform in the material, keeping baked
+            // vertex positions, cluster hierarchy and topology intact.
+            const double u=(1792+(lon/degree+33.75)*2048/27)/6144;
+            const double v=(896+(23.0625-lat/degree)*2048/27)/4096;
+            const double a=3*27*degree*radius*std::cos(lat)/393216.;
+            const double b=2*27*degree*radius/393216.;
+            m.baseTex=2; m.normalTex=3;
+            m.uvScale={float(a),float(b)};
+            m.uvOffset={float(.5-u*a),float(.5-v*b)};
+            m.alpha=r::AlphaMode::Blend;
+            m.castShadow=false;
+        }
         if (const char* flag=std::getenv("AIVERSE_STRATA"); flag && std::string_view(flag)=="off") {
             model->batching.autoLod=false;
             return r::uploadModel(dev,*model);
@@ -326,6 +420,7 @@ struct Source {
         }
         std::string error;
         streaming.setMergeAdjacentClusters(true);
+        streaming.setDebugCaptureEnabled(true);
         const auto total=staging.stats().indexBytes;
         nodes=unsigned(staging.stats().clusterNodes);
         active=streaming.stage(dev,*model,*asset,&error,std::min<uint64_t>(total,10<<20),true,1<<20,archive);
@@ -344,6 +439,12 @@ struct Source {
         auto next=std::make_unique<r::Model>();
         if (!streaming.prepareModel(world,view,false,*next,nullptr,&history,.12f)) return;
         alias=std::move(next);
+        // Only a successful preparation publishes a new frontier.
+        const auto levels=st::summarizeSelectionDepth(*streaming.debugAsset(),streaming.debugSelection());
+        if (levels.clusters) {
+            stats.depth.add(levels.minDepth);
+            stats.depth.add(levels.maxDepth);
+        }
         stats.nodes+=unsigned(streaming.stats().selectedClusters-from);
         stats.pages+=nodes;
         stats.requested+=unsigned(demands.size());
@@ -352,13 +453,26 @@ struct Source {
         stats.uploadedBytes+=d.uploadedBytes;
         stats.diskBytes+=d.diskBytesRead;
     }
-    void draw(r::Renderer3D& renderer,const r::mat4& world,Stats& stats) const {
+    void draw(r::Renderer3D& renderer,const r::mat4& world,Stats& stats,float shade=1) {
         r::ModelDraw draw;
+        if (!toned.empty()) {
+            bindMap(toned.front(),stats.mapLevel,shade);
+            draw.materials=&toned;
+        }
         draw.model=alias?alias.get():model.get();
         draw.world=world;
         for (const auto& m:draw.model->meshes)
             for (const auto& p:m.primitives) stats.triangles+=p.indexCount/3;
         renderer.drawModel(draw);
+        if (!inset.empty()) {
+            draw.materials=&inset;
+            draw.tint.w=.985f;
+            renderer.drawModel(draw);
+            ++stats.drawn;
+            for (const auto& m:draw.model->meshes)
+                for (const auto& p:m.primitives) stats.triangles+=p.indexCount/3;
+        }
+        if (!toned.empty()) fadeMap(renderer,draw,stats,shade,previous);
         ++stats.drawn;
         stats.strata=stats.strata || bool(alias);
     }
@@ -377,34 +491,59 @@ class WorldSurface {
     detail::Grid grid;
     detail::Landing apr;
     Stats current{};
+    double footprint=0,required=0;
     gfx::Device* device=nullptr;
     std::vector<st::PortablePassView> passes;
 public:
     bool init(gfx::Device& dev,const fs::path& folder) {
         device=&dev;
         const bool ok=grid.load(folder/"landing.i16") && sphere.init(dev,folder,grid,false) &&
-               crater.init(dev,folder,grid,true) && apr.init(dev,grid);
+               crater.init(dev,folder,grid,true) && apr.init(dev,grid,*crater.model,folder);
         grid={};
         if (!ok) shutdown(dev);
         return ok;
+    }
+    r::Model* ground() const { return apr.model.get(); }
+    static float gain(double d) {
+        return float(.17+.83*detail::smooth(0,1,std::log(d/950)/std::log(22000./950)));
     }
     static double units(double d) {return d<=200 ? 1 : 200/d;}
     void setCamera(const r::Camera3D& camera,int w,int h) {
         const bool depth=device->info().clipDepthZeroToOne;
         passes={{camera.proj(float(w)/h,depth)*camera.view(),w,h,depth,.9f}};
         current={};
+        const double half=std::tan(camera.fovY*.5);
+        const double sp=std::sin(camera.pitch),cp=std::cos(camera.pitch);
+        const double v=half/std::max(.08,sp-half*cp);
+        const double u=v*sp*w/h;
+        const double a=std::abs(std::cos(camera.yaw)),b=std::abs(std::sin(camera.yaw));
+        footprint=std::max(1.7,2.065*std::max(a*u+b*v,a*v+b*u));
+        required=std::max(footprint,2.065*(a*u+b*v+std::abs(camera.target.x/camera.distance)));
     }
     void draw(r::Renderer3D& renderer,double d,uint64_t /*entity*/) {
         const float u=float(units(d));
         const auto world=r::mat4::scale({u,u,u});
         current.strata=false;
+        const double level=std::log2(196608./(d*footprint));
+        current.mapLevel=std::clamp(int(std::floor(std::log2(196608./(d*required)))),0,detail::levels-1);
+        if (current.mapLevel>0 && level-current.mapLevel<.30) {
+            current.oldWeight=float(std::min(.985,1-detail::smooth(0,.30,level-current.mapLevel)));
+            current.lod.add(current.mapLevel-1);
+        }
         const bool global=d>22000;
         if (d>420000) sphere.select(world,passes,current);
         else sphere.alias.reset();
         if (d>2200) crater.select(world,passes,current);
-        if (global) sphere.draw(renderer,world,current);
-        if (d>2200) crater.draw(renderer,world,current);
-        if (d<1000000) apr.draw(renderer,world,current);
+        if (global) {
+            sphere.draw(renderer,world,current);
+            current.lod.add(0);
+        }
+        current.lod.add(current.mapLevel);
+        // Adapt the common map gain to the linear albedo of the grains
+        // as a function of distance, never as a spotlight under the camera.
+        const float k=gain(d);
+        if (d>2200) crater.draw(renderer,world,current,k);
+        if (d<1000000) apr.draw(renderer,world,current,k);
     }
     const Stats& stats() const { return current; }
     void shutdown(gfx::Device& dev) {apr.shutdown(dev);crater.shutdown(dev); sphere.shutdown(dev);}

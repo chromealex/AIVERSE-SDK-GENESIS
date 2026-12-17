@@ -1,47 +1,54 @@
-# Visual V2 · the Copernicus approach
+# Visual V3 · lunar detail across the frame
 
-[Gallery and video](lunar-v2/README.md) · [Build, controls and capture](lunar-flight.md) · [Regolith and grain tests](lunar-regolith.md)
+[Flight and controls](lunar-flight.md) · [Native frames](lunar-v3/README.md) · [Regolith](lunar-regolith.md)
 
-## Coordinate and material agreement
+## Coordinate agreement
 
-The [V1 globe](lunar/moon.glb) and [Copernicus patch](lunar/copernicus.glb) both contain positions in metres. The different scene scales in the V1 renderer were draw transforms. Here the import maps the globe, its normals and tangents into one east/up/south frame at 9.62° N, 20.08° W. The centre of the elevation sample defines vertical zero above the 1,737,400 m reference radius. The grid calculation subtracts this radius in double precision before the final float conversion. The camera scales all geometry together, reaching one renderer unit per metre at 200 m. The orbit and patch entities live in a single camera scene.
+[Terrain.h](../tools/reproduce/lunar/Terrain.h) imports the V1 [globe](lunar/moon.glb) and [Copernicus patch](lunar/copernicus.glb) into one east, up, south frame. Both store positions in metres. Latitude 9.62° N and longitude 20.08° W set the origin. Its sampled height sets zero above the 1,737,400 m reference radius. The camera scales all geometry together, reaching one world unit per metre at 200 m. Every tile stays fixed relative to the terrain when the camera rotates or moves.
 
-The globe uses the measured [LOLA heights and LROC colour](lunar-maps.md) already embedded in V1. For the region, [SLDEM2015](lunar-geometry.md) supplies a second distribution of samples centred on the landing point. For normalized coordinates from −1 to +1 along each axis, the angular offset in degrees is `3 x (0.015 + 0.985 |x|^1.4)`. [landing.py](../tools/reproduce/lunar/landing.py) bilinearly samples the verified crop at these coordinates and packs 513 × 513 little-endian signed integers in half metres. The [landing grid](lunar/landing.i16) is sufficient to fly with the two V1 assets. Finer sampling cannot recover independent observations below the approximately 59 m source spacing. The following optional check uses the downloaded V1 crop.
+The soft ring in V2 joined materials of different brightness and sharpness around the landing point. In V3 the crater, summit mesh and outer regolith use a common chart and common exposure at the same time. The user can pan a test shot 8 km east. The measured normal field and synthetic texture move with the ridges. No radial screen mask or post-capture sharpening enters the comparison.
 
-```sh
-mkdir -p "$BUILD_ROOT/grid"
-python3 tools/reproduce/lunar/landing.py --data "$DATA" --out "$BUILD_ROOT/grid"
-cmp docs/lunar/landing.i16 "$BUILD_ROOT/grid/landing.i16"
-```
+* The globe uses a 6144 × 4096 texture with 2048 × 2048 texels reserved for a 27° inset around the regional mesh. The remapped boundaries coincide with globe vertices. A second 4096² pair, `basin`, covers 393.216 km outside and within the crater. Its 96 m grid uses the same slope bands as the local 48 m map. A native transparent pass extends the regional finish across the outer rim and tapers out over the surrounding plains. Its samples end at the edge of the inset. The coverage depends only on geographic position.
+* The crater reuses [landing.i16](lunar/landing.i16) and the [V2 sampling convention](../tools/reproduce/lunar/landing.py). A second 1025² [height chart](lunar/v3/summit.i16) samples the central 30 km. Away from the contact pad the grid spacing is 39 m. The [source](lunar-geometry.md) resolves about 59 m. Extra vertices interpolate existing measurements. The inner graded grid supports the contact with the 32 m rock bed. There are 2,064 modelled stones on the landing mesh and another 1,701 on the patch.
+* Fourteen regional charts pair colour with east/north tangent normals. Chart `i` spans `196608 / 2^i` metres. Texel width is 4096 at levels 0–1, 3072 at 2–3 and 2048 thereafter. During import, normal textures 6 through 10 receive an extra 4096² synthetic facet band. The basin map receives an 8192² normal field. A bilinear enlargement preserves the underlying slope and another layer of the same GEN process contributes smaller features. This uses about 432 MiB of extra RGBA8 level-zero storage across those six textures, before mipmaps. The selector bounds the visible footprint using field of view, aspect, pitch, azimuth and displacement of the target over a tangent plane. A lower bound protects the edges. At grazing angles or on an extreme aspect ratio the rectangular estimate can be conservative or incomplete.
+* [LOLA, SLDEM and LROC](lunar-maps.md) supply terrain and colour. Synthetic sub-grid slopes share spatial frequencies across successive charts. The authoring pass wraps both the roughness and rolled microcrater edges before taking derivatives. An additional seeded GEN facet band enters the normal textures before native mip generation. Slopes, colour compression, hidden skirts, local flattening, relief below the source resolution, individual stones and analytic grains serve the picture. The result cannot identify a measured stone or determine actual landing safety.
+* Where detail levels overlap, a native transparent draw of the previous material fades over the new opaque material on the same vertices. The pass is limited to the ground. Each crossover takes 0.30 of an octave, with opacity capped at 0.985 to avoid the opaque draw path. Between 6 and 4 m the same mechanism fades the terrain finish over the local MACRO profile. At 4 m the view fits within the near patch. Only grain and rock detail remains. These transitions reduce visible changes. Small features can still shift, or soften briefly during a blend.
+* On the original 6.88 km shot, the rear slope rises by about 710 m in 1.2 km. Its projection occupies about 15 vertical pixels. The camera now rises smoothly by up to 0.38 rad, returning to its former path below 950 m. The additional angle is zero above 38.6 km and reaches its plateau between 11.6 and 4.2 km. Both ends of each logarithmic ramp have zero angular velocity. Use `--v2-pitch` for direct comparisons in that band. Strong foreshortening at glancing angles remains physical.
 
-[Terrain.h](../tools/reproduce/lunar/Terrain.h) reprojects the regional texture coordinates and eases the detailed normal map out near its border. The inner 14 km chart interpolates the measured elevation, surface colours and slopes. The centred chart uses more vertices near the target and blends in GEN noise and a rocky substrate. Its edge overlaps the regional surface. Hidden margins are deliberately displaced beneath the finer surfaces. Height in an overlap, the local tangent bed and all sub-resolution texture are presentation choices. The modified meshes should not be used for topographic measurements.
+## Telemetry and residency
 
-An outer belt of 1,696 modelled rocks rests on the interpolated triangles. The 32 m close-up patch adds 670 individually placed rocks. TerraWeave supplies the native rock shape and scatter tools. PRISMA processes the resulting image. The target is a fixed point on the mountain, with illustrative sunlight. There is no attempt to identify a specific lunar sample. The camera can expose soft map detail on kilometre scales and slight colour changes where the metre-scale bed takes over. Individual grains can shimmer during motion.
+The native [HUD](../tools/reproduce/lunar/HUD.h) draws after PRISMA resolves. Each caption reports the minimum and maximum active values. There may be gaps between the endpoints. OFF corresponds to an empty range, encoded as −1 in the traces.
 
-## Geometry residency
-
-| Distance to target | Geometry selected by this sample |
+| Field | Source |
 | --- | --- |
-| Above 420 km | Globe and crater via STRATA |
-| Above 22 km through 420 km | Full globe mesh beneath the streamed crater, protecting the contact rim from coarse cluster silhouettes |
-| Above 2.2 km through 22 km | Streamed crater |
-| Below 1,000 km through the approach to 4 m | Overlapping landing chart with belt |
-| At 200 m and closer | Rock and regolith patch, drawn alone at 4 m and closer |
+| LOD | Scene layer numbers. The global and widest regional chart share level 0. Regional levels 1–13 narrow the footprint. Layer 14 is the local rock bed. The envelope includes simultaneous draws and the overlapping map. |
+| STRATA | Actual selected hierarchy depths, root 0. The sample enables frontier capture on each PortableSource and calls summarizeSelectionDepth after a successful prepareModel. Failed preparations use the direct mesh. Counts of resident pages and selected nodes have separate columns. |
+| MACRO | Indices 1–3 with nonzero draw counts in Renderer3D. A tier signals a submitted material. It need not cover every pixel. The M toggle controls permission. The tier can remain OFF while permission is on. |
+| oldWeight, fieldWeight | Opacity of the previous chart and contribution of the regional material during handoff to the local substrate. |
+| samplesPerAxis, resolved, budgetLimited | PRISMA raster supersampling chosen at runtime. |
 
-The bands overlap. The camera frustum drives the engine's portable STRATA cut, using a 0.9 pixel threshold and 0.12 hysteresis. The application collects residency demands before submitting model draws. Each source requests an index arena bounded by 10 MiB and its actual index size, with a 1 MiB incremental transfer budget. On-disk pages are enabled with `GENESIS_LUNAR_CACHE`. The loader discards the archived CPU indices after the stream opens. The V1 source meshes, textures, landing and near geometry remain resident. Thus only selected index pages stream. The cache is derived data, disposable between releases. Do not start simultaneous cold cooks in a shared directory. Set `AIVERSE_STRATA=off` for the diagnostic direct-mesh path.
+The globe streams down to 420 km. At lower distances it uses the full mesh until 22 km. The crater streams to 2.2 km. The summit mesh appears below 1,000 km. The near patch joins at 4 km. The three surfaces have overlapping skirts. The engine selects geometry at a 0.9 px projected threshold with 0.12 hysteresis. Each streamed source uses up to 10 MiB of index pages with a 1 MiB incremental transfer budget. Model textures and the summit geometry are resident. Allow a few minutes for a cold STRATA cook. Use a separate `GENESIS_LUNAR_CACHE` for each version, outside the checkout. Avoid two simultaneous writers. `AIVERSE_STRATA=off` forces the direct mesh for diagnosis.
 
-The frame traces report terrain draws, selected cluster count, available clusters, resident nodes, requested index demands and triangles of the terrain sources including the landing belt. The near patch reports through separate MACRO counters. The STRATA flag is true if at least one source submits a streamed model. Early residency can vary with disk scheduling. Byte counters sum cumulative traffic over the currently selected streamed sources, so leaving a band can lower a counter. These numbers do not estimate frame rate or total GPU memory. Cold preparation can take several minutes. First draws may stall on pipeline compilation.
+GPU-TWIN: exempt — importing presentation assets, assembling static mesh charts, scheduling draws and reporting telemetry in an SDK example. The engine owns rasterization, lighting, supersampling and MACRO detail. No simulation or GPU algorithm has been added to the engine.
 
-GPU-TWIN: exempt — importing presentation assets, assembling static mesh charts and scheduling renderer submissions are one-time authoring and control work in an SDK sample. The existing engine owns GPU rasterization, lighting and MACRO shading. This sample adds no engine solver or authoritative simulation.
+## Reproduction
 
-## Reproduction checks
-
-Run the following from the SDK root with NumPy and Pillow. Use the same command with the fresh capture folder in place of the archive. Optional `--archive DIR` re-encodes the PNGs losslessly, verifies all decoded channels and copies the camera trace.
+The flight archives only final images, telemetry and input assets. V2 can be rebuilt separately. With the preceding and current sets of 828 lossless frames, the nine-zone check samples horizontal differences at one and nine pixel spacing. It excludes the HUD and pixels outside luminance codes 24–249. It leaves entries empty when fewer than 20% of a zone qualify. The independent two-axis tile check is in the [flight notes](lunar-flight.md).
 
 ```sh
-python3 tools/reproduce/lunar/check_flight.py --frames docs/lunar-v2 --disk
+python3 tools/reproduce/lunar/descent.py --compare "$V2_FRAMES" "$V3_FRAMES" "$BUILD_ROOT/zones.csv"
 ```
 
-The check validates the landing grid digest, ten distances, the extra no-detail control, near and far planes, dimensions, visible variation, residency activity and identical control pose. Seven negative controls reject missing nodes or residency, an incorrect scale, missing granular detail, unexpected detail in the control, a shifted pose and a duplicated control image. The published 2 cm pair has mean absolute RGB difference 25.533 on a 0–255 scale.
+The checked-in [map hashes](lunar-v3/maps.csv) cover the runtime textures and height grid. A second generation needs the V1 full-resolution cache containing `albedo.jpg`, `normal.png`, `ldem_64_uint.tif` and `copernicus.f32`. Different JPEG encoders can vary. Ordinary flight needs only the repository assets.
 
-The [tour trace](lunar-v2/tour.csv) contains 828 camera frames. Of these, 332 submitted STRATA geometry and 288 registered a granular MACRO3 draw, including all 240 frames from 4 m to 2 cm. Materials without a MACRO profile, such as the rocks, can correctly produce `appearanceDisabled` counts. Distant grains can record `screenDetail`. The archived trace keeps those counts. The [36-second video](lunar-v2/flight.mp4) adds a final 36-frame hold. At 160 × 90, adjacent decoded frames changed mean luminance by a median 0.238 and maximum 2.12 levels, and the maximum held-frame mean absolute error was 0.199. Frame averages do not detect every local seam. The checks included visual review at intermediate distances.
+```sh
+python3 tools/reproduce/lunar/detail_maps.py --data "$DATA" --out "$BUILD_ROOT/charts"
+python3 tools/reproduce/lunar/check_flight.py --frames docs/lunar-v3 --disk
+python3 tools/reproduce/lunar/descent.py
+export AIVERSE_BACKGROUND=1 AIVERSE_BENCH_UNCAPPED=1
+"$bin" docs/lunar --still 38652.3318968 "$BUILD_ROOT/215.png" --size 1280 720
+"$bin" docs/lunar --still 38652.3318968 "$BUILD_ROOT/east.png" --east 8000 --size 1280 720
+"$bin" docs/lunar --still 6883.23675337 "$BUILD_ROOT/285.png" --v2-pitch --size 1280 720
+```
+
+[descent.py](../tools/reproduce/lunar/descent.py) checks matching trajectories, every caption range, supersampling, nine full-frame horizontal differences, small high-frequency windows on either side of the translated target and one negative control with duplicated frames. The luminance diagnostic excludes the title strip and includes shadows. Greater local contrast can also come from synthetic texture. Check the neighbouring slopes and [video](lunar-v3/flight.mp4) for stability. Reproduce the [historical V2 series](lunar-v2/README.md) with the source at `6caf2e94`.

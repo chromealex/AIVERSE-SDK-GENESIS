@@ -108,6 +108,10 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Visual V3 · Continuous detail
+
+- [x] [Visual V3](docs/lunar-v3/README.md) keeps common maps across the frame and displays live LOD, STRATA and MACRO ranges.
+
 ## Visual V2 · Orbit to lunar regolith
 
 - [x] Connect V1 meshes to a [native continuous flight](docs/lunar-v2/README.md), STRATA streaming and local MACRO3 relief.
@@ -184,6 +188,10 @@ Delivered scope (Dec 16, 2026)
 ## Science S17 · Thaw and food-web recovery
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
+
+## Science S21 · Where the tidal heat is released
+
+- [x] [Test the response of Io and the heat required below two ice shells](docs/shell/README.md).
 
 ## Science S20 · Viscoelastic moons and pathways through ice
 
