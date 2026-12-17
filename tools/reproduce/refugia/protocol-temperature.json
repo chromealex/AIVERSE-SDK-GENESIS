@@ -1,0 +1,6 @@
+{
+  "study": "Science S14 K–Pg post-run diagnostic",
+  "parent": "e8db6d9ecb02c321b92b6cc7af7879e41263170e",
+  "reason": "The S12 surface cooling leaves the already bounded polar water near zero throughout impact winter. Inspect the contribution of the direct consumer temperature response to the observed 0 and 100 percent losses in the primary basal bands. Preserve original runs and primary comparison.",
+  "design": "K–Pg 317 intervals, seeds 1–4, paired background and forced. Freeze both temperatures delivered to the consumer networks at their respective initial fields for each run. Keep dynamic physical temperatures, PAR, O2, carbonate stress, sulfide, migration, masks and diet unchanged. Verify exact equality of the physical history at the outputs. Compare polar and low-latitude basal loss and their difference with full. No new pass threshold, no alteration of holdout scores, no correction of the thermal model."
+}

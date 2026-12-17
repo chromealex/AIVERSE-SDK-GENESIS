@@ -1,0 +1,14 @@
+{
+  "parent": "61457eb15dec05697173e5969cf807dd54d818cd",
+  "scope": "Two connected S13 networks with the same 256 species, 512 initially occupied populations, 192/48/16 species per tier and 480 directed feeding links per habitat. Each network uses the same four-cell ranges and anchors as S13. No holdout information enters the ecology.",
+  "space": "Habitat 0 sees surface water. Habitat 1 sees a fixed convex blend of surface and lower conditions by local mask, including its initial temperature reference. No access gives two surface habitats. Split each species' original ceiling and founder effective size equally over habitats, initial stock 14.4 g C. No lower-layer photosynthesis. Export 20 percent of S12 available surface surplus to the ocean once per cell. Allocate half the remaining food to each web through a hypothetical direct subsidy. No extra consumer remineralization.",
+  "switching": "Retain S13 inherited diet and prey-group requests. If one predator ration is short, use spare energy from the other prey group, at 90 percent efficiency, up to the missing stock requirement. No change to donor capture ceiling. The no_switch control disables only this immediate response. Count active predator populations redirecting food per interval.",
+  "migration": "At each census transfer fraction (1-exp(-0.2*dtYears))/2 of a living donor’s density excess between same-species sites. Charge 10 percent in transit. Require viable recruitment >1 and delivery above S12 floor to establish in an empty site. Keep donor viable. Mix recipient frequencies by surviving carbon and never restore any globally absent species. Count gross withdrawals, live arrivals and losses separately. Disable movement in no_migration.",
+  "persistence": "Count unique living species and local occupancy separately. Track unique tier counts by initial anchor row. A recolonization is a successful arrival in a vacant habitat; count repeated events separately. A surviving colony requires 10 elapsed years of subsequent observations to count as established. Count failed shorter episodes as transient. Count feeding links with transfer and both endpoints alive, including 10 years of sustained activity for a previously interrupted link to be classified as restored. No advance credit for the first observation. Parent 90 percent recovery criterion uses each history's background.",
+  "tests": "Check carbon allocation, living donor, weighted traits, failed arrival below floor, irreversibility of global absence, temporary vs established colonizations, duplicate-food exclusion, switching and migration paired controls, replay and short-step comparison. Keep and report failed baseline and perturbation controls. No parameter tuning to any observed loss.",
+  "sources": [
+    "https://doi.org/10.2307/1942352",
+    "https://doi.org/10.1038/s41467-021-24877-0",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC3084878/"
+  ]
+}
