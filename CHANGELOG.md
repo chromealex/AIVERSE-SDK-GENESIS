@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [See the Moon in AIVERSE](docs/lunar/README.md). Download two relightable
+  meshes, run the Renderer3D and PRISMA example and inspect three reference
+  views made with NASA and JAXA terrain data.
+
 - Trace [orbital energy and dark ocean resources](docs/abyss.md) for five
   moons. The [archive](docs/abyss/README.md) separates water from rock
   contact, oxygen delivery and a conditional reaction energy estimate.

@@ -97,6 +97,12 @@ Labels:
 - Rule for new living-world code: call `dmath::` from `src/DetMath.h` for trigonometry, `exp` and `hypot`, not `std::`.
   libm differs between operating systems, and one differing bit desyncs a multiplayer session.
 
+## Visual series
+
+- [The Moon and Copernicus](lunar/README.md). Download the two GLBs,
+  [render them in AIVERSE](lunar-native.md) and
+  [reproduce the reference views](lunar.md).
+
 ## Science and papers
 
 | What | Entry | Page |

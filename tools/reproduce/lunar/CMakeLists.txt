@@ -1,0 +1,30 @@
+# Standalone target. Keep the GENESIS verification harness headless.
+cmake_minimum_required(VERSION 3.22)
+if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
+  execute_process(COMMAND sysctl -n hw.optional.arm64 OUTPUT_VARIABLE apple_silicon
+                  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(apple_silicon STREQUAL "1")
+    set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "Target architecture" FORCE)
+  endif()
+endif()
+project(GenesisLunarNative LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(AIVERSE_ROOT "$ENV{AIVERSE_ROOT}" CACHE PATH "Full AIVERSE checkout")
+if(NOT EXISTS "${AIVERSE_ROOT}/engine/render/Renderer3D.h")
+  message(FATAL_ERROR "Set AIVERSE_ROOT to the SDK's pinned engine")
+endif()
+get_filename_component(genesis "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  add_compile_options("-ffile-prefix-map=${AIVERSE_ROOT}=aiverse"
+                      "-ffile-prefix-map=${genesis}=genesis"
+                      "-ffile-prefix-map=${CMAKE_BINARY_DIR}=build")
+endif()
+foreach(o AIVERSE_BUILD_TESTS AIVERSE_BUILD_EDITOR AIVERSE_BUILD_TOOLS AIVERSE_BUILD_SERVER
+          AIVERSE_BUILD_HEADLESS AIVERSE_BUILD_CLIENT AIVERSE_BUILD_STUDIO_HTML5 AIVERSE_FETCH_TEMPLATES
+          AIVERSE_BUILD_PHYSICS_DEMO AIVERSE_BUILD_PLACE_CLIENT AIVERSE_SIM_PHYSIS)
+  set(${o} OFF CACHE BOOL "" FORCE)
+endforeach()
+add_subdirectory("${AIVERSE_ROOT}" engine)
+add_executable(genesis_lunar_native Native.cpp)
+target_link_libraries(genesis_lunar_native PRIVATE aiverse_runtime)
