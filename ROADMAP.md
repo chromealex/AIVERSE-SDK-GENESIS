@@ -165,6 +165,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Connect two ocean layers](docs/refugia.md), gas exchange, organic transfer and sediment to refuges, flexible diets and recolonization. Score recovery and new Antarctic evidence separately from S13.
 
+## Science S15 · Marine ice and ecological stress
+
+- [~] Couple moving sea ice and under-ice production to thermal response, dormancy and scheduled dispersal. Repeat the Antarctic screen and test a new glacial SST holdout.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
