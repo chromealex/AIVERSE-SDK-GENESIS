@@ -1,0 +1,34 @@
+{
+  "experiment": "Science S17. Can climates and consumers recover without selecting parameters on the data?",
+  "base": "3f595c6529081d10c7fed6fd2d83a3c62a4bc4e1",
+  "seeds": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "variants": [
+    "full",
+    "no_feedback",
+    "no_seasons",
+    "no_tilt",
+    "no_clouds",
+    "no_gases",
+    "no_vapour",
+    "no_vents",
+    "no_heating",
+    "no_chemo",
+    "no_omnivory",
+    "no_switching",
+    "fixed_no_vents",
+    "fixed_no_heating",
+    "fixed_no_chemo",
+    "fixed_no_omnivory",
+    "fixed_no_switching"
+  ],
+  "pairs": "S16 regional K-Pg chronology and S11 forcing. 317 migration dates, 317 and 634 full and fixed-albedo, 4 seeds. Pair with reference no dust. Control viability ≥128 living and both top cohorts. Compare paired losses to within .05 upon refinement. Record basal, middle and top survival, food and link recovery as in S16, actual feeding separately. Heat, carbon, energy and supply checks scaled 1e-8. Gas control uses constant preindustrial composition when disabled. Hold a stated elevated background common to all K-Pg cases, do not add geological offset twice. Heating and donor split from .1 W/m² in S14 corridors. Diagnostics of O2 demand are external.",
+  "transition": "New SYNTRACE NOAA 10.25921/bsgp-3v40. All available SST series in ASCII zip, binned in 2 kyr averages over 0..20 kyr BP. Compare cooling relative to youngest bin in each record. Require at least one observation in each included bin and in youngest, same paired model bins. Primary equal-record mean MAE over all older bins ≤2 K and strictly beats no change. Record detailed eligibility and mapping before chemistry or observations processed. Prescribed scenario from 190 ppm CO2 and 380 ppb CH4 at 20–18 ka, linear to 280 and 700 by 11 ka, constant to present. No deltaK in this test. Step 100 and 50 yr. New archive for this study can share proxies with prior studies.",
+  "snowball": "Compare prospective termination times to geological Sturtian 56 Myr and Marinoan 4 Myr separately, ±25% descriptive screen. Both start fully ice covered 25 m, 94% solar input, CO2 280 ppm and CH4 700 ppb. Same assumptions, no duration used in integration. 60 Myr horizon, dt=10000 and 5000 yr. First area cover below .5 for ≥100 kyr with no subsequent recrossing, report also first opening <.99. Volcanic flux 5.4 Tmol C/yr, 2.12 PgC/ppm, with 0, 0.1 and 2 times flux controls and sensitivity 50% retention and weathering. No extrapolation beyond validated greenhouse range. Censor unresolved runs. Pair with present solar and fixed-albedo controls. Never infer actual geological durations from a censored run.",
+  "repeats": "Repeat MARGO and PRISM3 ±6/2 K prescribed offset screens, same bins, MAE≤2 K and below no change, plus simple uniform and S16 baselines. Repeat Seymour Island polar loss, tolerance 15 points vs 13/25, report exclusions and 20×4 controls. High latitudes abs>=60. Seasonal diagnostics use monthly or twice monthly snapshots following long adjustment.",
+  "agents": "Separate component protocols specify finite domains, seasonal and cloud closures, and biological costs before simulations. No tuning to holdouts."
+}

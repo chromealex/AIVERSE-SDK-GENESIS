@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Test [seasonal warming, volcanic carbon and geothermal refuges](docs/thaw.md).
+  The [data and maps](docs/thaw/README.md) show persistent ice at the CO₂
+  ceiling and a surviving alternative food chain in a separate impact study.
+
 - Trace [regional dust and food-web recovery](docs/winter.md) with coupled
   air and ocean heat. [Maps and comparisons](docs/winter/README.md) include
   a Pliocene score tied with uniform warming and two failed repeated screens.

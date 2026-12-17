@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Seasonal warming, volcanic thaw and hydrothermal refuges | `tools/reproduce/thaw/deglaciate.py` | [Methods](thaw.md), [results](thaw/README.md) |
 | Regional dust, air–sea exchange, food recovery and Pliocene temperatures | `tools/reproduce/winter/experiment.py` | [Methods](winter.md), [results](winter/README.md) |
 | Marine ice, under-ice production, dormancy and the Last Glacial Maximum | `tools/reproduce/cryosphere/replay.py` | [Methods](cryosphere.md), [results](cryosphere/README.md) |
 | Ocean layers, refuges, diet switching and recolonization | `tools/reproduce/refugia/study.py` | [Methods](refugia.md), [results](refugia/README.md) |
