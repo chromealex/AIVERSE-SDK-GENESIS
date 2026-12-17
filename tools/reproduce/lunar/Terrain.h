@@ -358,7 +358,7 @@ struct Source {
     st::PortableLodHistory history;
     std::unique_ptr<r::Model> alias;
     std::vector<st::IndexDemand> demands;
-    bool active=false;
+    bool active=false, vertexPages=false;
     std::vector<r::Material> toned,previous;
     unsigned nodes=0;
     bool init(gfx::Device& dev,const fs::path& folder,Grid& land,bool regional) {
@@ -406,13 +406,49 @@ struct Source {
         staging.setAllowPreparedRootLods(true);
         const bool ok=staging.stage(name,*model);
         const auto* asset=staging.find(name);
+        // Mesh pages: every cluster's vertex records stream from disk with
+        // its indices, so the surface keeps no resident vertex buffer. The
+        // CPU arrays are held back until STRATA accepts the source; Metal and
+        // Vulkan stream, other backends upload the full geometry as before.
+        std::shared_ptr<st::DiskIndexPages> archive;
+        std::vector<r::ModelVertex> heldVertices;
+        std::vector<uint32_t> heldIndices;
+        const char* pagesFlag=std::getenv("GENESIS_LUNAR_MESH_PAGES");
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        const bool meshPages=ok && asset && !directory.empty() &&
+            (dev.info().backend==gfx::Backend::Metal || dev.info().backend==gfx::Backend::Vulkan) &&
+            !(pagesFlag && std::string_view(pagesFlag)=="off");
+#else
+        const bool meshPages=false; // engine pin predates mesh pages
+        (void)pagesFlag;
+#endif
+        if (meshPages) {
+#ifdef AIVERSE_STRATA_MESH_PAGES
+            archive=std::make_shared<st::DiskIndexPages>();
+            // The archive identity covers the hierarchy only; name the file by
+            // the baked vertex bytes too, so a changed bake never reads stale
+            // records from the cache.
+            uint64_t bake=1469598103934665603ull;
+            const auto* bytes=reinterpret_cast<const unsigned char*>(model->vertices.data());
+            for (size_t i=0;i<model->vertices.size()*sizeof(r::ModelVertex);++i)
+                bake=(bake^bytes[i])*1099511628211ull;
+            const auto path=(directory/st::DiskIndexPages::archiveFilename(
+                name+"#mesh-"+std::to_string(bake))).string();
+            if (!(archive->open(path,*asset,8<<20) && archive->meshPages()) &&
+                !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices) &&
+                  archive->open(path,*asset,8<<20) && archive->meshPages())) archive.reset();
+            if (archive) {
+                heldVertices.swap(model->vertices);
+                heldIndices.swap(model->indices);
+            }
+#endif
+        }
         if (!r::uploadModel(dev,*model)) return false;
         if (!ok || !asset) {
             std::fprintf(stderr,"Lunar STRATA import unavailable, original draw retained.\n");
             return true;
         }
-        std::shared_ptr<st::DiskIndexPages> archive;
-        if (!directory.empty()) {
+        if (!archive && !directory.empty()) {
             archive=std::make_shared<st::DiskIndexPages>();
             const auto path=(directory/st::DiskIndexPages::archiveFilename(name)).string();
             if (!archive->open(path,*asset) &&
@@ -423,10 +459,31 @@ struct Source {
         streaming.setDebugCaptureEnabled(true);
         const auto total=staging.stats().indexBytes;
         nodes=unsigned(staging.stats().clusterNodes);
-        active=streaming.stage(dev,*model,*asset,&error,std::min<uint64_t>(total,10<<20),true,1<<20,archive);
+        const auto indexBudget=std::min<uint64_t>(total,10<<20);
+        // Vertex records are about three times the bytes of their indices;
+        // scale the arena and the per-update upload cap to match.
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        if (!heldVertices.empty()) streaming.setVertexStreaming(size_t(std::min<uint64_t>(indexBudget*4,256ull<<20)));
+#endif
+        active=streaming.stage(dev,*model,*asset,&error,indexBudget,true,
+                               heldVertices.empty() ? 1<<20 : 4<<20,archive);
+        if (!active && !heldVertices.empty()) {
+            // Refused: restore and upload the full source geometry.
+            std::fprintf(stderr,"Lunar %s mesh pages refused (%s), full geometry uploaded.\n",
+                         name.c_str(),error.c_str());
+            model->vertices.swap(heldVertices);
+            model->indices.swap(heldIndices);
+            r::releaseModel(dev,*model);
+            if (!r::uploadModel(dev,*model)) return false;
+            return true;
+        }
         if (active && archive) staging.discardArchivedCpuIndices(name);
-        std::printf("Lunar %s STRATA %u clusters %llu index bytes %s\n",name.c_str(),nodes,
-                    (unsigned long long)total,active?"streamed":"fallback");
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        vertexPages=active && streaming.vertexStreaming();
+#endif
+        std::printf("Lunar %s STRATA %u clusters %llu index bytes %s%s\n",name.c_str(),nodes,
+                    (unsigned long long)total,active?"streamed":"fallback",
+                    vertexPages?" with vertex pages":"");
         return true;
     }
     void select(const r::mat4& world,const std::vector<st::PortablePassView>& view,Stats& stats) {
