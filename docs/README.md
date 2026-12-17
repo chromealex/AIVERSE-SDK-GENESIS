@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Ocean layers, refuges, diet switching and recolonization | `tools/reproduce/refugia/study.py` | [Methods](refugia.md), [results](refugia/README.md) |
 | Volcanic carbon, impact winter and marine food webs | `tools/reproduce/crises/report.py` | [Methods](crises.md), [results](crises/README.md) |
 | Ocean temperatures, geological crises and generation turnover | `tools/reproduce/geologic/report.py` | [Methods and data](geologic.md), [results](geologic/README.md) |
 | Rotating surfaces, stellar activity and 256 evolving species | `tools/reproduce/systems/report.py` | [Methods and custom input](systems.md), [maps](systems/README.md), [observations](diversity.md) |

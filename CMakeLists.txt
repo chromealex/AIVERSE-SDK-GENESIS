@@ -186,6 +186,9 @@ foreach(mode IN ITEMS 0 1)
   add_executable(genesis_persistence${mode} tools/reproduce/persistence/Persistence.cpp)
   target_link_libraries(genesis_persistence${mode} PRIVATE genesis_package${mode})
   add_test(NAME persistence_${mode} COMMAND genesis_persistence${mode} --verify)
+  add_executable(genesis_refugia${mode} tools/reproduce/refugia/Refugia.cpp)
+  target_link_libraries(genesis_refugia${mode} PRIVATE genesis_package${mode})
+  add_test(NAME refugia_${mode} COMMAND genesis_refugia${mode} --verify)
   add_executable(genesis_crises${mode} tools/reproduce/crises/Crises.cpp)
   target_link_libraries(genesis_crises${mode} PRIVATE genesis_package${mode})
   add_test(NAME crises_${mode} COMMAND genesis_crises${mode} --verify)
@@ -400,6 +403,9 @@ add_test(NAME absorption_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME production_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/production.py"
     "$<TARGET_FILE:genesis_production0>" "$<TARGET_FILE:genesis_production1>")
+add_test(NAME refugia_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/refugia.py"
+    "$<TARGET_FILE:genesis_refugia0>" "$<TARGET_FILE:genesis_refugia1>")
 add_test(NAME crises_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/crises.py"
     "$<TARGET_FILE:genesis_crises0>" "$<TARGET_FILE:genesis_crises1>")

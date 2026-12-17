@@ -163,7 +163,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S14 · Spatial refuges and recovery
 
-- [~] Connect two ocean layers, gas exchange, organic transfer and sediment to refuges, flexible diets and recolonization. Score recovery and new Antarctic evidence separately from S13.
+- [x] [Connect two ocean layers](docs/refugia.md), gas exchange, organic transfer and sediment to refuges, flexible diets and recolonization. Score recovery and new Antarctic evidence separately from S13.
 
 ## Not doing before stage 3 ends
 

@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Trace [marine refuges, flexible diets and recolonization](docs/refugia.md)
+  in two ocean layers. The [archive](docs/refugia/README.md) includes paired
+  controls, maps, recovery dates and the failed Antarctic comparison.
+
 - Trace [volcanic carbon, dust and marine recovery](docs/crises.md).
   The [archive](docs/crises/README.md) preserves collapsed backgrounds,
   synchronized organic budgets and failed comparisons with new fossil evidence.
