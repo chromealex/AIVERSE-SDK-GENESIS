@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Daily oxygen, nutrients, competing grazers and recovery | `tools/reproduce/persistence/report.py` | [Methods](persistence.md), [trajectories and checks](persistence/README.md) |
 | Primary production, food supply and dissolved oxygen | `tools/reproduce/production/report.py` | [Methods](production.md), [results and sensitivity](production/README.md) |
 | Atmospheric absorption and illumination by depth | `tools/reproduce/absorption/report.py` | [Methods](absorption.md), [results and bounds](absorption/README.md) |
 | Kerr orbits, clocks, tides and microwave background heating | `tools/reproduce/kerr/report.py` | [Methods](kerr.md), [results and comparisons](kerr/README.md) |
