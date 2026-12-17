@@ -189,6 +189,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
 
+## Science S22 · Rock tides and planetary torque
+
+- [x] [Test a deformable, dissipating rock interior and the measured spread of planetary k2/Q](docs/core/README.md) against the S21 shells.
+
 ## Science S21 · Where the tidal heat is released
 
 - [x] [Test the response of Io and the heat required below two ice shells](docs/shell/README.md).
