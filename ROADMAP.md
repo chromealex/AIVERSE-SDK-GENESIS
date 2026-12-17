@@ -157,6 +157,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Couple generations, mutation, drift and adaptation costs](docs/geologic.md) to circulating oceans and atmospheric erosion. Replay five paired crises over 1,000 to 1,000,000 years. Calibrate climate on independent modern ocean data and retain held-out errors.
 
+## Science S13 · Volcanism, impact winter and marine recovery
+
+- [~] Couple independent carbon and dust scenarios to carbonate chemistry, anoxia, sulfide, trophic cascades and recovery. Test predictions against previously unused Toarcian and PETM evidence.
+
 ## Not doing before stage 3 ends
 
 New Virtual Earth schemas, ocean chemistry, oxygen history, abiogenesis, the chain to
