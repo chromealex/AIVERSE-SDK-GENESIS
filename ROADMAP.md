@@ -177,6 +177,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
 
+## Visual V1 · Photorealistic planets and satellites
+
+- [~] Project a data-based Moon from both hemispheres, resolve low-Sun relief over Copernicus and supply portable textured geometry.
+
 ## Science S19 · Dark ocean interfaces and satellite resonances
 
 - [x] [Connect orbital energy and thermal structure](docs/abyss.md) to conditional dark-ocean resources. Check five satellites independently.
