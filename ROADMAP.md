@@ -177,6 +177,10 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
 
+## Science S19 · Dark ocean interfaces and satellite resonances
+
+- [~] Connect orbital energy and thermal structure to conditional dark-ocean resources. Check five satellites independently.
+
 ## Science S18 · Long-term climates and ecological niches
 
 - [x] [Resolve spectral forcing and fractured ice](docs/horizons.md), silicate cycling, tidal oceans and food niche evolution. Compare four bodies with observations and report sensitivity.
