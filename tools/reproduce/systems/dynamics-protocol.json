@@ -1,0 +1,66 @@
+{
+  "base": "a2b18c8fb899a5e7e4d199f6cab46b9e490a6ea8",
+  "plan": "16c7002ef99b55843365195a43466c9d6de9a347",
+  "units": "AU, local days of 86400 seconds, solar mass, solar radius for input radii, angular velocity rad/day, lag seconds, heat in solar mass AU^2/day^2, last-step mean power in watts.",
+  "equations": "Mutual Newtonian gravity on all bodies. Equilibrium static tide and weak-friction constant lag, both directions, symmetric pairwise splitting, three-dimensional spin and orbital angular momentum exchange. No softened close encounters.",
+  "cases": [
+    "solar: one Sun and massive Earth analogue on circular launch at 1 au",
+    "kepler16: S10b binary and massive Earth analogue on initially circular 0.7048 au orbit",
+    "multi: Sun, Earth and lunar analogue 384400 km apart plus Jupiter analogue at 5.2 au, coplanar circular Jacobi launches"
+  ],
+  "parameters": {
+    "earth": {
+      "gm_km3_s2": 398600.4,
+      "radius_km": 6371,
+      "spin_days": 0.99726968,
+      "tilt_deg": 23.44,
+      "inertia": 0.3308,
+      "k2": 0.305,
+      "lag_s": 698
+    },
+    "moon": {
+      "gm_km3_s2": 4902.8,
+      "radius_km": 1737.4,
+      "spin": "synchronous with initial Earth-Moon orbit",
+      "inertia": 0.393142,
+      "k2": 0.024059,
+      "lag_s": 8640
+    },
+    "giant": {
+      "gm_km3_s2": 126686500,
+      "radius_km": 71492,
+      "spin_days": 0.41354,
+      "inertia": 0.254,
+      "k2": 0.38,
+      "lag_s": 0.001842
+    },
+    "stars": {
+      "inertia": 0.07,
+      "k2": 0,
+      "lag_s": 0,
+      "spin_days": 25
+    }
+  },
+  "criteria": {
+    "duration_days": 365.25,
+    "steps_per_day": [
+      96,
+      192
+    ],
+    "tides": [
+      false,
+      true
+    ],
+    "relative_energy_plus_heat": 0.00001,
+    "relative_angular_momentum": 1e-8,
+    "absolute_target_position_refinement_au": 0.001,
+    "absolute_spin_refinement_rad_day": 0.00001,
+    "heat_relative_refinement": 0.01,
+    "other": "Nonnegative heating, zero for disabled tides and exact synchronous circular pair, signed torque reversal across synchronism, pairwise conservation, no net thrust, finite parser and encounter tests. Report failures."
+  },
+  "references": [
+    "https://arxiv.org/abs/1507.04751",
+    "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de430_moon_coord.pdf",
+    "https://doi.org/10.1126/science.1210923"
+  ]
+}

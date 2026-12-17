@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Trace [massive bodies, tides, eclipses and stellar activity](docs/systems.md)
+  in an offline CLI. Drive 256 synthetic species with [local PAR maps](docs/systems/README.md).
+  The new production curve misses the report-level target on fresh data.
+
 - Support [one to three moving stars and a massless object](docs/multiple.md)
   in an offline CLI. Compare eclipses, per-star spectra, temperature and
   potential production with a constant-flux control.

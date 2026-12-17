@@ -101,6 +101,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Rotating surfaces, stellar activity and 256 evolving species | `tools/reproduce/systems/report.py` | [Methods and custom input](systems.md), [maps](systems/README.md), [observations](diversity.md) |
 | Multiple stars, eclipses and thermal storage | `tools/reproduce/multiple/report.py` | [Methods and custom input](multiple.md), [results](multiple/README.md) |
 | Regions, modern forecasts and Earth history | `tools/reproduce/regions/report.py` | [Methods](regions.md), [residuals and checks](regions/README.md) |
 | Inherited traits, trophic exchange and a shared atmosphere | `tools/reproduce/feedback/report.py` | [Methods](climate-feedback.md), [trajectories and historical checks](feedback/README.md) |
