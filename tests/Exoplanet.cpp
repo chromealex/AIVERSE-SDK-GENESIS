@@ -6,6 +6,7 @@
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -300,6 +301,37 @@ void spread() {
     invoke(R"({"planet":"earth","errors":{"massEarth":-1}})",false);
 }
 
+// Tidal heating (ExoplanetTide.h) against Barr, Dobos & Kiss 2018: their Io benchmark and their
+// TRAPPIST-1 table (Wang et al. 2017 masses, radii, periods and eccentricities).
+void tides() {
+    namespace td=aiverse::genesis::tide;
+    const double me=5.9722e24, re=6.371e6, day=86400;
+    const auto io=td::equilibrium({8.93e22,1821e3,1.769*day,0.0041});
+    CHECK(io.stable && std::fabs(io.mantleK-1671)<10 && std::fabs(io.fluxW/0.38-1)<0.1);
+    struct Row { const char* name; double m, r, p, e, barr; };
+    const Row rows[]={{"b",0.79,1.086,1.5108739,0.019,2.68},{"c",1.63,1.056,2.421818,0.014,1.32},
+                      {"d",0.33,0.772,4.04982,0.003,0.16},{"e",0.24,0.918,6.099570,0.007,0.18},
+                      {"f",0.36,1.045,9.20648,0.011,0.14},{"g",0.566,1.127,12.35281,0.003,0}};
+    std::printf("  tides: Io %.0f K %.3f W/m2 (Barr et al. 1671 K 0.38)",io.mantleK,io.fluxW);
+    for (const auto& row : rows) {
+        const auto t=td::equilibrium({row.m*me,row.r*re,row.p*day,row.e});
+        if (row.barr==0) CHECK(!t.stable && t.fluxW==0);   // no equilibrium, as in theirs
+        else CHECK(t.stable && std::fabs(t.fluxW/row.barr-1)<0.2);
+        std::printf(", %s %.2f (%.2f)",row.name,t.fluxW,row.barr);
+    }
+    std::printf("\n");
+    // Through the method: TRAPPIST-1 e on Wang's eccentricity is heated, on a circular orbit not.
+    const auto hot=planet(R"({"planet":"trappist-1e","eccentricity":0.007,"biomes":false,"evolve":false})");
+    const auto cold=planet(R"({"planet":"trappist-1e","biomes":false,"evolve":false})");
+    CHECK(value(hot,"tidalHeatMilliW")>50 && value(hot,"mantleK")>1600);
+    std::printf("  TRAPPIST-1 e, e = 0.007: heat %g = %g + tidal %g mW/m2, mantle %g K\n",value(hot,"heatFluxMilliW"),value(cold,"heatFluxMilliW"),value(hot,"tidalHeatMilliW"),value(hot,"mantleK"));
+    CHECK(std::fabs(value(hot,"heatFluxMilliW")-value(cold,"heatFluxMilliW")-value(hot,"tidalHeatMilliW"))<0.01*value(hot,"heatFluxMilliW"));
+    CHECK(!cold["derived"].find("tidalHeatMilliW"));
+    CHECK(hot["derived"]["tidalHeatMilliW"]["how"].str().find("Maxwell")!=std::string::npos);
+    // Earth spins: no tidal heat from its orbit.
+    CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("tidalHeatMilliW"));
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
@@ -321,6 +353,7 @@ int main(int argc,char** argv) try {
     science();
     ages();
     phase2();
+    tides();
     spread();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;

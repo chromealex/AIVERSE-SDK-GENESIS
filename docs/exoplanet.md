@@ -217,7 +217,8 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Phases | melting point fixed; boiling point by Clausius–Clapeyron through the normal boiling point (CO2: its triple point), capped at the critical point; supercritical above T_c and p_c up to 1.2 T_c (denser than a gas), a gas beyond; CO2 and N2 at their partial pressures | NIST Chemistry WebBook |
 | Presence | water: seas or ice that did not boil off; ammonia: only in ice (UV destroys it in air within decades); sulfuric acid: clouds over a dry hot CO2 air; methane/ethane: only if the carbon stayed reduced (flagged: this model outgasses CO2); nitrogen: the air | Kuhn & Atreya 1979; McKay & Smith 2005 |
 | Rank | liquid range (/100 K) × polarity (dielectric ≥ 15: 1, else 0.35) × temperature for chemistry × 0.6 if no known life uses it × 0.7 if its presence is assumed: a heuristic of the criteria in the literature, not a probability | Bains 2004; NRC 2007; Schulze-Makuch & Irwin 2008; Budisa & Schulze-Makuch 2014 |
-| Ice shell | conduction, d = 2.5 W/m/K (273 K − T_s) / q, q = 87 mW/m² × M/R² × (t/4.57 Gyr)^−0.5 (Mars ~5 km) | Davies & Davies 2010; Petrenko & Whitworth 1999 |
+| Ice shell | conduction, d = 2.5 W/m/K (273 K − T_s) / q, q = 87 mW/m² × M/R² × (t/4.57 Gyr)^−0.5 plus the tidal heat below (Mars ~5 km) | Davies & Davies 2010; Petrenko & Whitworth 1999 |
+| Tidal heat | a locked rocky planet on an eccentric orbit (`src/ExoplanetTide.h`): E = (21/2)(−Im k₂) R⁵ ω⁵ e² / G, Maxwell mantle (rock rheology with melt weakening, B = 25, core left out) at the stable temperature where tidal heat meets parametrised convection; no stable state → none. Gives `tidalHeatMilliW` and `mantleK`, added to `heatFluxMilliW`, not to the surface climate | Barr, Dobos & Kiss 2018; Lainey et al. 2009 |
 | Clouds | dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) … 0.286 (N2): the 300 K level (Venus ~0.9 bar, measured ~0.5–1 bar at 50–55 km); over a dry planet the droplets are concentrated H2SO4 with water activity ~0.004, below life's 0.585 | Hallsworth et al. 2021; Stevenson et al. 2017; Seager et al. 2021, 2023 |
 | Hycean | under an envelope with T_eq < 500 K, an ocean under hydrogen is listed as a hypothesis, with the papers that explain the same spectra without one | Madhusudhan et al. 2021; Shorttle et al. 2024; Wogan et al. 2024 |
 
@@ -226,6 +227,23 @@ at the surface (Proxima b and Kepler-186 f only in their warmest belt); Mars
 has water under ~5 km of ice; Venus has a 27 °C layer at ~0.9 bar but of
 sulfuric acid; K2-18 b has no surface and only a hypothetical hycean ocean;
 a dry Titan has lakes of methane and ethane (speculative).
+
+**Tidal heat check** (`tests/Exoplanet.cpp`, both numeric modes). Barr et al.'s
+Io benchmark: 1673 K and 0.372 W/m² against their 1671 K and 0.38 W/m². Their
+TRAPPIST-1 table with the same inputs (Wang et al. 2017 masses, radii, periods,
+eccentricities), W/m², theirs in brackets: b 3.07 (2.68), c 1.30 (1.32),
+d 0.16 (0.16), e 0.20 (0.18), f 0.17 (0.14), g none (none); all within 18 %.
+The core is left out of the rheology averages: with it averaged in by volume,
+as their text says, Io has no stable state below the melt breakdown, so this
+is the reading that reproduces their numbers. The flux is a floor: like
+theirs, the model puts Io well below its observed ~2 W/m² (a soft
+asthenosphere is missed), and ice layers are not modelled. The catalogue gives
+TRAPPIST-1 no eccentricity (Agol et al. 2021 fit the masses with circular
+orbits), so its planets get tidal heat only when `eccentricity` is passed:
+TRAPPIST-1 e with e = 0.007 gets 210 mW/m² on top of 55 radiogenic. The only
+locked catalogue planet with an eccentricity, TOI-700 d (e = 0.042, 37 d), has
+no stable state and gets a note instead, so no catalogue number and no paper A
+or B data change.
 
 ## In the live scene
 
@@ -302,7 +320,8 @@ envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),
 shortwave absorption by the air (vapour and CO2 take a red star's near
 infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–CH4 pairs and the haze
 anti-greenhouse (Titan), the change of star temperature with age, CO2
-starvation of plants as the Sun brightens, tidal heating of the ice shell,
+starvation of plants as the Sun brightens, tidal heating inside an ice shell
+(the rock mantle's tidal heat is modelled), tides of a planet that is not locked,
 the sulfur chemistry itself (the acid clouds are inferred from a Venus-like
 state), and any life chemistry beyond water and carbon: the other solvents
 are ranked and their habitats listed, but no life is built for them.
