@@ -220,6 +220,7 @@ struct Kit {
     I fundamentalMilliHz=0;
     std::vector<I> formantsMilliHz;
     I stepMilliHz=0, flapMilliHz=0;
+    I footfalls=0;            // footfalls per stride (2 per leg pair); 0: no steps
     std::vector<Sound> sounds;
 };
 
@@ -314,6 +315,24 @@ inline I range(const Medium& m,I level,I fHz,I floor) {
 } // namespace detail
 
 // The voice of one animal (calls only; `kit` adds steps and wings).
+// One animal's pitch against its species' voice, in permille: the fundamental follows body
+// mass with the organ's exponent (larynx M^-0.4, syrinx M^-0.33, swim bladder and
+// stridulation M^-0.2, hiss M^-0.15, as in voices()), and mass goes with length cubed, so an
+// animal `scalePermille` long against the plan sounds at scale^(-3 q). 500..2000.
+inline I pitchPermille(Organ o,I scalePermille) {
+    using namespace detail;
+    I q=0;   // Q16 mass exponent
+    switch (o) {
+        case Organ::larynx: q=26214; break;
+        case Organ::syrinx: q=21627; break;
+        case Organ::swimbladder: case Organ::stridulation: q=13107; break;
+        case Organ::hiss: q=9830; break;
+        case Organ::none: return 1000;
+    }
+    const I l=-3*scaleq(ratio(std::max<I>(scalePermille,1),1000),q);
+    return std::clamp<I>(fromLog(l)*1000/one,500,2000);
+}
+
 inline Kit voices(const Plan& p,const Atmosphere& a) {
     using namespace detail;
     Kit k;
@@ -468,6 +487,7 @@ inline Kit kit(const Plan& p,const Atmosphere& a,I gravity_mg) {
         const I gq=fromLog(scaleq(ratio(g*9807,std::max<I>(p.legMm,1)*1000),32768));   // sqrt(g/l) in Q16 (1/s)
         const I stride=gq*1800000/(one*6283);                                    // milliHz
         k.stepMilliHz=std::max<I>(stride*2*p.legPairs,1);
+        k.footfalls=2*p.legPairs;
         const bool hard=p.skeleton==Skeleton::exo;
         const I foot=std::max<I>(p.legWidthMm,1);
         Sound s; s.name="step"; s.repeatMilliHz=k.stepMilliHz; s.pitchLo=880; s.pitchHi=1120;

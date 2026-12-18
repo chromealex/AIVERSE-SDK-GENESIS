@@ -6,6 +6,7 @@
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -165,6 +166,16 @@ void science() {
                       R"("radiusEarth":0.532,"pressurePa":200000,"carbonDioxidePpm":940000,"oceanPermille":0,"surfaceAlbedo":0.2,"biomes":false,"evolve":false)";
     const auto noH2=planet(std::string(young)+"}"), withH2=planet(std::string(young)+R"(,"hydrogenPpm":60000})");
     CHECK(value(withH2,"surfaceK")-value(noH2,"surfaceK")>30 && value(withH2,"hydrogenPpm")==60000);
+    // Keeping it: at 0.8 Gyr (bright young XUV) the escape is diffusion limited, Ramirez et al.
+    // 2014's 1.6e13 f cm-2 s-1 for early Mars, ~90 times Earth's volcanic hydrogen to hold 6 %.
+    // Under today's quiet Sun the XUV energy is the tighter limit.
+    const auto early=planet(std::string(young)+R"(,"hydrogenPpm":60000,"ageGyr":0.8})");
+    const double dl=1.6e13*0.06/1.06;
+    std::printf("  young Mars, 6 %% H2: escape %.3g cm-2 s-1 (Ramirez et al. %.3g), supply %.0f x Earth, lasts %.2g Myr; today %.3g\n",
+                value(early,"hydrogenEscape"),dl,value(early,"hydrogenSupplyEarth"),value(early,"hydrogenLifetimeMyr"),value(withH2,"hydrogenEscape"));
+    CHECK(std::fabs(value(early,"hydrogenEscape")/dl-1)<0.1);
+    CHECK(value(withH2,"hydrogenEscape")<value(early,"hydrogenEscape"));
+    CHECK(!noH2["derived"].find("hydrogenEscape"));
 }
 
 // The planet through time: the young Sun is faint, life needs time, land waits
@@ -300,10 +311,125 @@ void spread() {
     invoke(R"({"planet":"earth","errors":{"massEarth":-1}})",false);
 }
 
+// Tidal heating (ExoplanetTide.h) against Barr, Dobos & Kiss 2018: their Io benchmark and their
+// TRAPPIST-1 table (Wang et al. 2017 masses, radii, periods and eccentricities).
+void tides() {
+    namespace td=aiverse::genesis::tide;
+    const double me=5.9722e24, re=6.371e6, day=86400;
+    const auto io=td::equilibrium({8.93e22,1821e3,1.769*day,0.0041});
+    CHECK(io.stable && std::fabs(io.mantleK-1671)<10 && std::fabs(io.fluxW/0.38-1)<0.1);
+    struct Row { const char* name; double m, r, p, e, barr; };
+    const Row rows[]={{"b",0.79,1.086,1.5108739,0.019,2.68},{"c",1.63,1.056,2.421818,0.014,1.32},
+                      {"d",0.33,0.772,4.04982,0.003,0.16},{"e",0.24,0.918,6.099570,0.007,0.18},
+                      {"f",0.36,1.045,9.20648,0.011,0.14},{"g",0.566,1.127,12.35281,0.003,0}};
+    std::printf("  tides: Io %.0f K %.3f W/m2 (Barr et al. 1671 K 0.38)",io.mantleK,io.fluxW);
+    for (const auto& row : rows) {
+        const auto t=td::equilibrium({row.m*me,row.r*re,row.p*day,row.e});
+        if (row.barr==0) CHECK(!t.stable && t.fluxW==0);   // no equilibrium, as in theirs
+        else CHECK(t.stable && std::fabs(t.fluxW/row.barr-1)<0.2);
+        std::printf(", %s %.2f (%.2f)",row.name,t.fluxW,row.barr);
+    }
+    std::printf("\n");
+    // Through the method: TRAPPIST-1 e on Wang's eccentricity is heated, on a circular orbit not.
+    const auto hot=planet(R"({"planet":"trappist-1e","eccentricity":0.007,"biomes":false,"evolve":false})");
+    const auto cold=planet(R"({"planet":"trappist-1e","biomes":false,"evolve":false})");
+    CHECK(value(hot,"tidalHeatMilliW")>50 && value(hot,"mantleK")>1600);
+    std::printf("  TRAPPIST-1 e, e = 0.007: heat %g = %g + tidal %g mW/m2, mantle %g K\n",value(hot,"heatFluxMilliW"),value(cold,"heatFluxMilliW"),value(hot,"tidalHeatMilliW"),value(hot,"mantleK"));
+    CHECK(std::fabs(value(hot,"heatFluxMilliW")-value(cold,"heatFluxMilliW")-value(hot,"tidalHeatMilliW"))<0.01*value(hot,"heatFluxMilliW"));
+    CHECK(!cold["derived"].find("tidalHeatMilliW"));
+    CHECK(hot["derived"]["tidalHeatMilliW"]["how"].str().find("Maxwell")!=std::string::npos);
+    // Earth spins: no tidal heat from its orbit.
+    CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("tidalHeatMilliW"));
+}
+
+// Tides inside an ice shell (tide::shellTide, tide::shell) against the S21 study's ice
+// dissipation (docs/shell/README.md: the range over salts and four ice viscosities).
+void shellTides() {
+    namespace td=aiverse::genesis::tide;
+    const double pi=3.14159265358979323846;
+    const td::Body eu{4.7998e22,1560.8e3,2*pi/2.0478e-5,0.0094}, en{1.08022e20,252.1e3,2*pi/5.307e-5,0.0047};
+    auto gw=[&](const td::Body& b,double d,double ts) { return td::shellTide(b,d,ts)*4*pi*b.radiusM*b.radiusM/1e9; };
+    struct Row { const td::Body* b; double km, ts, lo, hi; };
+    const Row rows[]={{&eu,19,100,8.10,320.02},{&eu,29,100,9.66,632.33},{&en,14,75,0.02,1.77},{&en,20,75,0.01,1.24},{&en,26,75,0.01,0.94}};
+    std::printf("  ice shell tides (S21 range):");
+    for (const auto& r : rows) {
+        const double p=gw(*r.b,r.km*1e3,r.ts);
+        std::printf(" %.0f km %.3g GW (%.3g-%.3g)",r.km,p,r.lo,r.hi);
+        CHECK(p>=r.lo && p<=r.hi);
+    }
+    // Europa's own shell: thinner than without its tide, in the 15-30 km of current estimates.
+    const auto sh=td::shell(eu,0.008,100);
+    std::printf("; Europa shell %.1f km with %.1f mW/m2 in the ice (%.1f km without)\n",sh.thicknessM/1e3,sh.tideW*1e3,2.5*173.15/0.008/1e3);
+    CHECK(sh.thicknessM>15e3 && sh.thicknessM<30e3 && sh.thicknessM<2.5*173.15/0.008 && sh.tideW>0);
+    // The balance holds: conducted heat = basal + shell heat.
+    CHECK(std::fabs(2.5*173.15/sh.thicknessM-0.008-sh.tideW)<1e-6);
+    // A circular orbit or a thawed surface: none.
+    CHECK(td::shellTide({eu.massKg,eu.radiusM,eu.periodS,0},20e3,100)==0 && td::shellTide(eu,20e3,280)==0);
+    // Through the method: a small frozen locked planet on an eccentric orbit; its shell is thinner
+    // than conduction of the rock's heat alone would make it.
+    const auto ice=planet(R"({"planet":"trappist-1g","semiMajorAU":0.08,"massEarth":0.1,"radiusEarth":0.6,"eccentricity":0.05,"biomes":false,"evolve":false})");
+    const double ts=value(ice,"surfaceK"), q=value(ice,"heatFluxMilliW")/1000, km=value(ice,"iceShellKm");
+    std::printf("  frozen eccentric planet: %.3g mW/m2 in the ice, shell %.3g km (%.3g km from the rock's heat alone)\n",value(ice,"shellTidalMilliW"),km,2.5*(273.15-ts)/q/1000);
+    CHECK(value(ice,"shellTidalMilliW")>0 && km<2.5*(273.15-ts)/q/1000);
+    CHECK(!planet(R"({"planet":"trappist-1g","biomes":false,"evolve":false})")["derived"].find("shellTidalMilliW"));
+}
+
+// The young star's bright phase (early() in Exoplanet.h): how long a planet below the runaway
+// edge today sat above it, against Bourrier et al. 2017 (BHAC15 tracks, TRAPPIST-1, their
+// Table 3: the age each planet entered the habitable zone for an inner edge of 1.5 or 0.84
+// S_earth) and Barnes et al. 2016 (Proxima b, 169 +- 13 Myr; ~1 ocean per 10 Myr or faster).
+void young() {
+    namespace d=ex::detail;
+    const double age=7.6, ms=0.0898;
+    struct Row { double s, sync, nonsync; };   // flux today (Luger et al. 2017), Myr (0: not listed)
+    const Row rows[]={{1.143,461,0},{0.662,211,494},{0.382,107,218},{0.258,65,135},{0.165,33,67}};
+    std::printf("  young runaway, TRAPPIST-1 (Bourrier et al. 2017):");
+    for (const auto& r : rows) for (int k=0;k<2;++k) {
+        const double edge=k==0 ? 1.5 : 0.84, ref=k==0 ? r.sync : r.nonsync;
+        if (ref==0) continue;
+        // Exit age with a fixed edge: scan the track like early().
+        double lt=7.0;
+        const double now=d::trackAt(ex::tracks::logL,ms,std::log10(age*1e9));
+        while (lt<10 && r.s*std::pow(10.0,d::trackAt(ex::tracks::logL,ms,lt)-now)>edge) lt+=0.001;
+        const double myr=std::pow(10.0,lt)/1e6;
+        std::printf(" %.0f (%.0f)",myr,ref);
+        CHECK(std::fabs(myr/ref-1)<0.2);
+    }
+    std::printf("\n");
+    // Steam escape (Luger & Barnes 2015): weak XUV leaves oxygen behind and hydrogen diffuses
+    // through it, 5.35 bar of O2 per Myr on an Earth (their eq 15); strong XUV drags oxygen along.
+    {
+        const auto weak=d::steamEscape(1e-4,1,1), strong=d::steamEscape(10,1,1);
+        const double o2BarMyr=weak.diffusion*8*1.6735e-27*9.82*3.15576e13/1e5;
+        std::printf("  steam escape: O2 %.2f bar/Myr in the diffusion limit (Luger & Barnes 5.35); drag at 10 W/m2 %d\n",o2BarMyr,int(strong.drag));
+        CHECK(!weak.drag && weak.hydrogen==weak.reference && std::fabs(o2BarMyr/5.35-1)<0.03);
+        CHECK(strong.drag && strong.hydrogen<strong.reference);
+        // Their eq 15 scales as M^2 R^-4 through g: twice the mass, same radius: four times.
+        CHECK(std::fabs(d::steamEscape(1e-4,2,1).diffusion/weak.diffusion-2)<1e-9);
+    }
+    const auto px=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false})");
+    const double myr=value(px,"youngRunawayMyr"), lost=value(px,"youngWaterLossOceans"), cap=value(px,"youngWaterLossCapacityOceans");
+    std::printf("  Proxima b: %.0f Myr above the runaway edge (Barnes et al. 169 +- 13), loses %.3g oceans (capacity %.3g, %.0f Myr diffusion limited); water %g\n",
+                myr,lost,cap,value(px,"youngDiffusionMyr"),value(px,"waterOceans"));
+    CHECK(std::fabs(myr-169)<2*13 && cap/myr*10>1 && lost<=cap);
+    CHECK(value(px,"waterOceans")>0);   // off by default
+    const auto dry=planet(R"({"planet":"proxima-b","youngWaterLoss":true,"biomes":false,"evolve":false})");
+    CHECK(value(dry,"waterOceans")==0 && stage(dry)=="none");
+    // Earth never ran away; Venus still is (the runaway branch handles it): neither reports a young phase.
+    CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("youngRunawayMyr"));
+    CHECK(!planet(R"({"planet":"venus","biomes":false,"evolve":false})")["derived"].find("youngRunawayMyr"));
+    // The lever names it where it changes the verdict.
+    const auto l=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false,"levers":true})");
+    bool lever=false;
+    for (const auto& c : l["levers"]["changes"].arr) if (c["key"].str()=="youngWaterLoss") lever=true;
+    CHECK(lever);
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
     invoke(R"({"planet":"earth","colour":1})",false);
+    invoke(R"({"planet":"earth","youngWaterLoss":1})",false);
     invoke(R"({"starTemperatureK":5772,"massEarth":1})",false);
     invoke(R"({"planet":"earth","timeline":[30]})",false);
     invoke(R"({"planet":"earth","atAgeGyr":-1})",false);
@@ -321,6 +447,9 @@ int main(int argc,char** argv) try {
     science();
     ages();
     phase2();
+    tides();
+    shellTides();
+    young();
     spread();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;

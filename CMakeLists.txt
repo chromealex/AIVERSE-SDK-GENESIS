@@ -109,7 +109,7 @@ list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
 list(APPEND files Surface.h Mineral.h)
 # Real planets from catalogue values (ROADMAP 2e).
-list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h
+list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
   ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetMinds.h)
 set(staged_files ${files})
@@ -317,6 +317,11 @@ foreach(mode IN ITEMS 0 1)
   add_test(NAME scene_${mode} COMMAND scene${mode} "${CMAKE_BINARY_DIR}/scene-behavior-${mode}.txt"
            "${CMAKE_BINARY_DIR}/scene-bake-${mode}.vector.json")
   # Game-scale living world (src/Living.h): streaming, tiers, player reactions, LOD, budget.
+  # The animals of genesis_wild heard: events as plays of the planet's voice bank (examples/scene/WildSound.h).
+  add_executable(wildsound${mode} tests/WildSound.cpp)
+  target_include_directories(wildsound${mode} PRIVATE examples/scene)
+  target_link_libraries(wildsound${mode} PRIVATE genesis_package${mode})
+  add_test(NAME wildsound_${mode} COMMAND wildsound${mode} "${CMAKE_BINARY_DIR}/wildsound-${mode}.txt")
   add_executable(living${mode} tests/Living.cpp)
   target_include_directories(living${mode} PRIVATE examples/scene)
   target_link_libraries(living${mode} PRIVATE genesis_package${mode})
@@ -571,6 +576,9 @@ add_test(NAME voice_engine COMMAND voice_engine)
 add_test(NAME voice_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/voice-0.txt" "${CMAKE_BINARY_DIR}/voice-1.txt")
 set_tests_properties(voice_parity PROPERTIES DEPENDS "voice_0;voice_1")
+add_test(NAME wildsound_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+  "${CMAKE_BINARY_DIR}/wildsound-0.txt" "${CMAKE_BINARY_DIR}/wildsound-1.txt")
+set_tests_properties(wildsound_parity PROPERTIES DEPENDS "wildsound_0;wildsound_1")
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")

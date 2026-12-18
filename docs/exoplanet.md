@@ -58,6 +58,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
+| `youngWaterLoss` | `true` / `false` (default) | take the water lost while the young star was brighter out of the oceans (`youngWaterLossOceans`, always reported) |
 | `photosynthesisEdgeNm` | 600..1100 | red edge of oxygenic photosynthesis, Earth 750 (chlorophyll f) |
 | `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
@@ -196,6 +197,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Magma ocean | ground above the 1393 K peridotite solidus (black, heat spread round): the melt holds 400 times the air's volatiles, so r × 401 (55 Cnc e, TOI-561 b keep air) | Hirschmann 2000; Nguyen et al. 2026 |
 | Air amount | Earth's inventory per unit mass: background pressure ∝ g² | |
 | Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 % | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
+| Young star | a planet below the runaway edge today but above it while the star contracted: L(t) and T_eff(t) from the BHAC15 tracks (`src/ExoplanetTracks.h`, `tools/validation/write_tracks.py`) scaled to today's luminosity, this planet's runaway edge (Kopparapu et al. 2014, not locked); from 10 Myr until it leaves the runaway, hydrogen escape from the steam air after Luger & Barnes (2015): the energy-limited flux 0.15 F_XUV R / (4 G M m_H), F_XUV = 10⁻³ L(t) / 4πa² on the star's XUV track, drags oxygen along above their crossover and is slowed by it; below, the oxygen stays and caps hydrogen by diffusion through it (5.3 bar of O2 per Myr on an Earth, their 5.35). 9 kg of water per kg of hydrogen. `youngRunawayMyr`, `youngWaterLossOceans` (and `youngWaterLossCapacityOceans` without the oxygen, `youngDiffusionMyr`). Oxygen drag cuts the loss 3–6×: Proxima b 7.1 oceans (capacity 26.7; Barnes et al. up to 5), TRAPPIST-1 e 13.7 (78), above Bourrier et al.'s < 3 for e–h, whose XUV is lower than the saturated 10⁻³ L here; applied to `waterOceans` only with `youngWaterLoss` (the planet keeps the lower of the two estimates); a planet still in runaway today is left to the runaway branch | Baraffe et al. 2015; Luger & Barnes 2015; Barnes et al. 2016; Bourrier et al. 2017 |
 | CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |
 | Frozen worlds | carbonates stay locked (~1 % free) if the planet had water; snowball edge cycles | Menou 2015 |
 | Climate | radiative-convective column: 40 layers, moist adiabat (steam branch above 50 % vapour), RH 0.77(p/p_s)^¼; H2O and CO2 as correlated-k tables made from HITRAN 2016 lines (19 bands × 7 g-points, `src/ExoplanetOpacity.h`), MT_CKD 3.2 water self and foreign continuum, HITRAN CO2–CO2 collision-induced absorption, CH4 scaled to its AR6 forcing; skin stratosphere; Earth's cloud longwave share (CERES). Against line by line on the same profiles: 4 W/m² rms, 2.0 W/m² per K near 290 K, 2×CO2 3.6 W/m² (line by line 3.85); fixed-cloud climate sensitivity 2.36 K. Nothing tuned to a planet's temperature: see [validation.md](validation.md). The warm stable state is kept (a young planet starts hot) | Manabe & Wetherald 1967; Gordon et al. 2017; Mlawer et al. 2012; Karman et al. 2019; Koll & Cronin 2018; Loeb et al. 2018 |
@@ -217,7 +219,10 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Phases | melting point fixed; boiling point by Clausius–Clapeyron through the normal boiling point (CO2: its triple point), capped at the critical point; supercritical above T_c and p_c up to 1.2 T_c (denser than a gas), a gas beyond; CO2 and N2 at their partial pressures | NIST Chemistry WebBook |
 | Presence | water: seas or ice that did not boil off; ammonia: only in ice (UV destroys it in air within decades); sulfuric acid: clouds over a dry hot CO2 air; methane/ethane: only if the carbon stayed reduced (flagged: this model outgasses CO2); nitrogen: the air | Kuhn & Atreya 1979; McKay & Smith 2005 |
 | Rank | liquid range (/100 K) × polarity (dielectric ≥ 15: 1, else 0.35) × temperature for chemistry × 0.6 if no known life uses it × 0.7 if its presence is assumed: a heuristic of the criteria in the literature, not a probability | Bains 2004; NRC 2007; Schulze-Makuch & Irwin 2008; Budisa & Schulze-Makuch 2014 |
-| Ice shell | conduction, d = 2.5 W/m/K (273 K − T_s) / q, q = 87 mW/m² × M/R² × (t/4.57 Gyr)^−0.5 (Mars ~5 km) | Davies & Davies 2010; Petrenko & Whitworth 1999 |
+| Ice shell | conduction, d = 2.5 W/m/K (273 K − T_s) / q, q = 87 mW/m² × M/R² × (t/4.57 Gyr)^−0.5 plus the tidal heat below (Mars ~5 km) | Davies & Davies 2010; Petrenko & Whitworth 1999 |
+| Tidal heat | a locked rocky planet on an eccentric orbit (`src/ExoplanetTide.h`): E = (21/2)(−Im k₂) R⁵ ω⁵ e² / G, Maxwell mantle (rock rheology with melt weakening, B = 25, core left out) at the stable temperature where tidal heat meets parametrised convection; no stable state → none. Gives `tidalHeatMilliW` and `mantleK`, added to `heatFluxMilliW`, not to the surface climate | Barr, Dobos & Kiss 2018; Lainey et al. 2009 |
+| Keeping hydrogen | a posed `hydrogenPpm` escapes at the lower of the diffusion limit, 2.5×10¹³ f/(1+f) cm⁻² s⁻¹ on Earth scaled by gravity, the air's molecular mass and (T_skin/250 K)^−¼ (early Mars in CO2: 1.6×10¹³ f, as Ramirez et al. 2014), and energy-limited escape on today's XUV (ε = 0.15). `hydrogenEscape`, `hydrogenSupplyEarth` (the resupply that holds the share, in Earth's volcanic ~10¹⁰ cm⁻² s⁻¹) and `hydrogenLifetimeMyr` (without resupply). The climate still uses the posed share | Hunten 1973; Ramirez et al. 2014; Watson et al. 1981 |
+| Tides in the ice | the same orbit flexes a floating ice shell (`tide::shell`): Maxwell ice (3.5 GPa, 10¹⁴ Pa s at 260 K, 60 kJ/mol) under the S21 temperature profile, thin-membrane k₂ = ξ/(1 − ξ + Λ) over the ocean, power 10.5 (nR)⁵ e² (−Im k₂)/G; the shell is the thinnest where conduction carries basal plus its own heat. Gives `shellTidalMilliW` and a thinner `iceShellKm`. Europa and Enceladus fall inside the S21 ice-dissipation ranges at 19-29 and 14-26 km, Europa's own shell 23 km; on Earth-sized planets it is small. Convecting shells not modelled | Beuthe 2015; [S21](shell.md) |
 | Clouds | dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) … 0.286 (N2): the 300 K level (Venus ~0.9 bar, measured ~0.5–1 bar at 50–55 km); over a dry planet the droplets are concentrated H2SO4 with water activity ~0.004, below life's 0.585 | Hallsworth et al. 2021; Stevenson et al. 2017; Seager et al. 2021, 2023 |
 | Hycean | under an envelope with T_eq < 500 K, an ocean under hydrogen is listed as a hypothesis, with the papers that explain the same spectra without one | Madhusudhan et al. 2021; Shorttle et al. 2024; Wogan et al. 2024 |
 
@@ -226,6 +231,41 @@ at the surface (Proxima b and Kepler-186 f only in their warmest belt); Mars
 has water under ~5 km of ice; Venus has a 27 °C layer at ~0.9 bar but of
 sulfuric acid; K2-18 b has no surface and only a hypothetical hycean ocean;
 a dry Titan has lakes of methane and ethane (speculative).
+
+**Young star check** (`tests/Exoplanet.cpp`, both numeric modes). The age at
+which the TRAPPIST-1 planets leave the runaway on the BHAC15 track (0.0898 M_sun),
+for Bourrier et al.'s two inner edges (1.5 and 0.84 S_earth) and the fluxes of
+Luger et al. 2017, Myr, theirs in brackets: d 422 (461); e 195 (211), 449 (494);
+f 96 (107), 203 (218); g 57 (65), 123 (135); h 32 (33), 68 (67); within 12 %.
+Proxima b on this model's own edge: 182 Myr against Barnes et al.'s 169 ± 13
+(they scale Yonsei-Yale tracks), and the escape could remove 26.7 Earth oceans,
+about 1.5 per 10 Myr early on, in line with their "1 ocean in ≲ 10 Myr".
+
+What it does to the catalogue with `youngWaterLoss: true` (default replies are
+unchanged): Proxima b, TOI-700 d and TRAPPIST-1 e dry out (verdict none);
+Kepler-442 b keeps a tenth of an ocean; the water worlds (TRAPPIST-1 f, g,
+LHS 1140 b) keep oceans measured from their radius. The capacity is an upper
+estimate (no diffusion limit, efficiency 0.15); Bourrier et al., with today's
+X-ray ratio and lower efficiencies, find under 3 oceans for TRAPPIST-1 e–h,
+where this gives 16–78. That spread is why the term is not on by default: the
+`levers` of a reply name `youngWaterLoss` where it changes the verdict.
+
+**Tidal heat check** (`tests/Exoplanet.cpp`, both numeric modes). Barr et al.'s
+Io benchmark: 1673 K and 0.372 W/m² against their 1671 K and 0.38 W/m². Their
+TRAPPIST-1 table with the same inputs (Wang et al. 2017 masses, radii, periods,
+eccentricities), W/m², theirs in brackets: b 3.07 (2.68), c 1.30 (1.32),
+d 0.16 (0.16), e 0.20 (0.18), f 0.17 (0.14), g none (none); all within 18 %.
+The core is left out of the rheology averages: with it averaged in by volume,
+as their text says, Io has no stable state below the melt breakdown, so this
+is the reading that reproduces their numbers. The flux is a floor: like
+theirs, the model puts Io well below its observed ~2 W/m² (a soft
+asthenosphere is missed), and ice layers are not modelled. The catalogue gives
+TRAPPIST-1 no eccentricity (Agol et al. 2021 fit the masses with circular
+orbits), so its planets get tidal heat only when `eccentricity` is passed:
+TRAPPIST-1 e with e = 0.007 gets 210 mW/m² on top of 55 radiogenic. The only
+locked catalogue planet with an eccentricity, TOI-700 d (e = 0.042, 37 d), has
+no stable state and gets a note instead, so no catalogue number and no paper A
+or B data change.
 
 ## In the live scene
 
@@ -294,15 +334,18 @@ This is a one-column climate (one global mean plus a warmest belt and, for
 locked planets, a night side), not a 3D climate model. Unknown quantities
 (atmosphere, water, tilt, albedo, age) dominate the answer for real
 exoplanets; the reply flags every assumption, and `atmosphere: "retained"`
-shows the optimistic case. Not modelled: the pre-main-sequence superluminous
-phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
+shows the optimistic case. The water lost in the pre-main-sequence bright phase
+is computed but taken out of the oceans only with `youngWaterLoss` (below), and
+without the diffusion limit that sets in as oxygen builds up. Not modelled:
+flares beyond the mean XUV,
 hydrogen made by the planet itself (a measured or posed `hydrogenPpm` warms
 through its N2, CO2 and H2 pairs; without one early Mars stays frozen), hycean surfaces under
 envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),
 shortwave absorption by the air (vapour and CO2 take a red star's near
 infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–CH4 pairs and the haze
 anti-greenhouse (Titan), the change of star temperature with age, CO2
-starvation of plants as the Sun brightens, tidal heating of the ice shell,
+starvation of plants as the Sun brightens, tidal heating inside an ice shell
+(the rock mantle's tidal heat is modelled), tides of a planet that is not locked,
 the sulfur chemistry itself (the acid clouds are inferred from a Venus-like
 state), and any life chemistry beyond water and carbon: the other solvents
 are ranked and their habitats listed, but no life is built for them.

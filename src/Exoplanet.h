@@ -48,6 +48,8 @@
 #include "DetMath.h"
 #include "ExoplanetColumn.h"
 #include "ExoplanetSolvent.h"
+#include "ExoplanetTide.h"
+#include "ExoplanetTracks.h"
 #include "Pigment.h"
 #include <algorithm>
 #include <cmath>
@@ -113,6 +115,9 @@ struct Input {
     // derived: the planet keeps what the shoreline and water loss leave;
     // retained: assume it kept an Earth-like atmosphere and ocean (a what-if).
     bool retained=false;
+    // youngWaterLoss: take the water lost in the young star's bright phase out of the oceans
+    // (early(); off by default: always reported as youngRunawayMyr, youngWaterLossOceans).
+    bool youngWaterLoss=false;
     // The cosmic shoreline r = scale (v_esc / v_earth)^exponent / XUV dose
     // (Earth's r = scale). Not request keys: fitted by
     // tools/validation/Shoreline.cpp on 13 JWST/Spitzer bare rocks, Mercury,
@@ -320,6 +325,78 @@ inline Track activity(const Input& in,double teff,double lum,double mstar,double
     else t.tsat=now*pow(n,1/1.23);
     return t;
 }
+
+// The young star's bright phase (pre-main sequence): a planet that is below the runaway edge today
+// may have been above it while the star contracted, with its water in the air where XUV splits
+// it and hydrogen escapes (Luger & Barnes 2015). L(t) from the BHAC15 tracks (ExoplanetTracks.h)
+// scaled to the star's luminosity today; T_eff(t) from the tracks sets the runaway edge
+// (Kopparapu et al. 2014, this planet's mass, non-locked as in Barnes et al. 2016). From
+// 10 Myr (disc gone, as in Bourrier et al. 2017) until the planet leaves the runaway, energy-limited
+// escape of hydrogen, oxygen left behind (9 kg of water per kg of hydrogen):
+//   dM/dt = 9 eps pi F_XUV R^3 / (G M), eps = 0.15, F_XUV = 1e-3 L(t) / (4 pi a^2 sqrt(1-e^2))
+// on the star's own XUV track (saturated until t_sat, then t^-beta). That is the capacity. The
+// loss itself follows Luger & Barnes 2015 (their eqs 5-8, 13): hydrogen at the energy-limited
+// reference flux F_ref = eps F_XUV R / (4 G M m_H) drags oxygen along only when the crossover mass
+// m_c reaches m_O; then F_H = F_ref / (1 + (X_O/X_H)(m_O/m_H)(m_c - m_O)/(m_c - m_H)). Below it
+// oxygen stays and builds up, and hydrogen must diffuse through it:
+//   F_H = min(F_ref, b g (m_O - m_H) / (k T (1 + X_O/X_H))), b = 4.8e17 T^0.75 cm^-1 s^-1, T = 400 K,
+// X_H = 2/3, X_O = 1/3 (5.35 bar of O2 per Myr on an Earth, their eq 15). The cap applies at once,
+// where they apply it after the first oxygen has gathered.
+struct Early { double runawayMyr=0, lostOceans=0, capacityOceans=0, diffusionMyr=0; bool still=false; };
+// Hydrogen escape from a steam atmosphere (Luger & Barnes 2015), atoms per m^2 per s.
+struct SteamEscape { double reference=0, hydrogen=0, diffusion=0; bool drag=false, limited=false; };
+inline SteamEscape steamEscape(double fxuv,double massEarth,double radiusEarth) {
+    SteamEscape r;
+    const double G=6.674e-11, k=1.380649e-23, mH=1.6735e-27, T=400, XoXh=0.5, mO=16*mH;
+    const double rm=radiusEarth*6.371e6, mkg=massEarth*5.9722e24, g=G*mkg/(rm*rm);
+    const double b=4.8e19*pow(T,0.75);                       // m^-1 s^-1 (4.8e17 cm^-1 s^-1)
+    r.reference=0.15*fxuv*rm/(4*G*mkg*mH);
+    r.diffusion=b*g*(mO-mH)/(k*T*(1+XoXh));
+    const double mc=r.reference<10*b*g*mH/(k*T) ? mH+3*k*T*r.reference/(2*b*g) : 43.0/3*mH+k*T*r.reference/(6*b*g);
+    r.drag=mc>=mO;
+    if (r.drag) r.hydrogen=r.reference/(1+XoXh*(mO/mH)*(mc-mO)/(mc-mH));
+    else { r.hydrogen=std::min(r.reference,r.diffusion); r.limited=r.diffusion<r.reference; }
+    return r;
+}
+inline double trackAt(const float (&v)[tracks::nm][tracks::na],double m,double logAge) {
+    m=clampd(m,tracks::mass[0],tracks::mass[tracks::nm-1]);
+    int k=0;
+    while (k<tracks::nm-2 && tracks::mass[k+1]<m) ++k;
+    const double wm=(m-tracks::mass[k])/(tracks::mass[k+1]-tracks::mass[k]);
+    const double x=clampd((logAge-tracks::logAge0)/tracks::logAgeStep,0,tracks::na-1.000001);
+    const int i=int(x);
+    const double wa=x-i;
+    auto at=[&](int mk) { return v[mk][i]+wa*(v[mk][i+1]-v[mk][i]); };
+    return at(k)+wm*(at(k+1)-at(k));
+}
+inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,double e,double massEarth,double radiusEarth,
+                   const Track& xuvTrack,double untilGyr) {
+    Early r;
+    const double logNow=log(std::max(starAgeGyr,0.011)*1e9)/log(10.0);
+    const double scale=lumNow/pow(10.0,trackAt(tracks::logL,mstar,logNow));
+    const double G=6.674e-11, lsun=3.828e26, au=1.495978707e11, ocean=1.39e21, yr=3.15576e7;
+    const double fluxOf=1/(aAU*aAU*std::sqrt(std::max(1-e*e,1e-6)));
+    const double rm=radiusEarth*6.371e6, mkg=massEarth*5.9722e24;
+    const double logEnd=log(std::max(untilGyr,0.011)*1e9)/log(10.0);
+    const double step=0.002;
+    double lt=7.0;   // 10 Myr
+    bool was=false;
+    for (;lt<logEnd;lt+=step) {
+        const double L=scale*pow(10.0,trackAt(tracks::logL,mstar,lt+step/2));
+        if (L*fluxOf<=runawayEdge(massEarth,trackAt(tracks::teff,mstar,lt+step/2))) break;
+        was=true;
+        const double t=pow(10.0,lt), dt=pow(10.0,lt+step)-t, tg=pow(10.0,lt+step/2)/1e9;
+        const double decay=tg<=xuvTrack.tsat ? 1 : pow(tg/xuvTrack.tsat,-xuvTrack.beta);
+        const double fx=1e-3*xuvTrack.level*decay*L*lsun*fluxOf/(4*pi*au*au);
+        r.capacityOceans+=9*0.15*pi*fx*rm*rm*rm/(G*mkg)*dt*yr/ocean;
+        const auto esc=steamEscape(fx,massEarth,radiusEarth);
+        r.lostOceans+=9*esc.hydrogen*1.6735e-27*4*pi*rm*rm*dt*yr/ocean;
+        if (esc.limited) r.diffusionMyr+=dt/1e6;
+    }
+    r.still=lt<logEnd ? false : was;
+    r.runawayMyr=was ? pow(10.0,std::min(lt,logEnd))/1e6 : 0;
+    return r;
+}
 // Dry peridotite solidus at 1 bar, 1120 C (Hirschmann 2000).
 inline constexpr double solidusK=1393;
 
@@ -440,6 +517,12 @@ inline constexpr const char* moralescalderon24="Morales-Calderon et al. 2024, A&
 inline constexpr const char* poppenhaeger24="Poppenhaeger et al. 2024, A&A 689, A188: GJ 367 X-ray";
 inline constexpr const char* sanzforcada11="Sanz-Forcada et al. 2011, A&A 532, A6: 55 Cnc X-ray";
 inline constexpr const char* jackson12="Jackson, Davis & Wheatley 2012, MNRAS 422, 2024: X-ray saturation time vs stellar mass";
+inline constexpr const char* luger15="Luger & Barnes 2015, Astrobiology 15, 119: extreme water loss of planets in M-dwarf habitable zones during the pre-main sequence";
+inline constexpr const char* baraffe15="Baraffe, Homeier, Allard & Chabrier 2015, A&A 577, A42: evolutionary tracks of low-mass stars";
+inline constexpr const char* barnes16="Barnes et al. 2016, arXiv:1608.06919: Proxima b spent 169 +- 13 Myr in a runaway greenhouse";
+inline constexpr const char* bourrier17="Bourrier et al. 2017, AJ 154, 121: when the TRAPPIST-1 planets entered the habitable zone, and their water loss";
+inline constexpr const char* hunten73="Hunten 1973, J. Atmos. Sci. 30, 1481: the escape of light gases from planetary atmospheres (diffusion limit)";
+inline constexpr const char* ramirez14="Ramirez et al. 2014, Nature Geoscience 7, 59: warming early Mars with CO2 and H2 (diffusion-limited escape 1.6e13 f cm-2 s-1, Earth volcanic H2 ~1e10)";
 inline constexpr const char* watson81="Watson, Donahue & Walker 1981, Icarus 48, 150: energy-limited hydrodynamic escape";
 inline constexpr const char* walker81="Walker, Hays & Kasting 1981, JGR 86, 9776: carbonate-silicate thermostat";
 inline constexpr const char* abbot12="Abbot, Cowan & Ciesla 2012, ApJ 756, 178: weathering on partly ocean-covered planets";
@@ -669,6 +752,25 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double w0=known(in.waterOceans) ? in.waterOceans : 1;
     const double lossIndex=xuv*radius*radius*radius/(mass*mass);
     double water=in.retained ? w0 : w0*exp(std::min(0.0,-0.4*(lossIndex-1)));
+    // The star's bright youth (early() above): water lost while the planet sat above the runaway
+    // edge. Reported always; with youngWaterLoss the planet keeps the lower of the two estimates
+    // (they count the same early XUV).
+    if (!in.retained && !envelope) {
+        const auto young=early(mstar,now,lumNow,a,e,mass,radius,track,age);
+        if (young.runawayMyr>0 && !young.still) {
+            q.add("youngRunawayMyr",young.runawayMyr,Source::derived,"Myr");
+            q.add("youngWaterLossOceans",young.lostOceans,Source::derived,"oceans");
+            q.add("youngWaterLossCapacityOceans",young.capacityOceans,Source::derived,"oceans");
+            if (young.diffusionMyr>0) q.add("youngDiffusionMyr",young.diffusionMyr,Source::derived,"Myr");
+            const double left=std::max(0.0,w0-young.lostOceans);
+            if (in.youngWaterLoss && left<water) {
+                notes.push_back("While the young star was brighter the planet sat above the runaway edge until "+fmt("%.3g",young.runawayMyr)+
+                                " Myr: escape could remove "+fmt("%.3g",young.lostOceans)+" Earth oceans of water then"+
+                                (left<=0 ? ", more than it started with." : "."));
+                water=left;
+            }
+        }
+    }
     if (waterFraction>2) water=std::max(water,waterFraction/1000/2.3e-4);   // Earth's oceans are 0.023 % of its mass
     water=q.add("waterOceans",water,known(in.waterOceans) || waterFraction>2 ? Source::derived :
                 in.retained ? Source::assumed : Source::derived,"oceans");
@@ -901,6 +1003,28 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double teq=q.add("equilibriumK",std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma)),Source::derived,"K");
     q.add("surfaceK",T,known(in.temperatureC) ? Source::observed : Source::derived,"K");
     q.add("greenhouseK",T-teq,Source::derived,"K");
+    // ---- can the planet keep its hydrogen? ---------------------------------------------
+    // A posed H2 share escapes at the lower of two limits (Hunten 1973; Ramirez et al. 2014):
+    //   diffusion   phi = b f / (1 + f) / H_a, b / H_a = 2.5e13 cm-2 s-1 on Earth (b ~ 1.9e19 at
+    //               250 K), scaled by g, the air's molecular mass and T^-1/4 (b ~ T^0.75, H ~ T),
+    //               homopause at the skin temperature T_eq 2^-1/4 (early Mars, CO2 at 160 K:
+    //               1.6e13, Ramirez et al.'s own number)
+    //   energy      eps F_XUV R / (4 G M m_H2), eps = 0.15, F_XUV today's (Earth 4.6 mW/m2)
+    // The air keeps its share only while volcanoes or the interior resupply it: the supply in
+    // Earth's volcanic H2 (~1e10 cm-2 s-1, Ramirez et al. 2014), the lifetime without it.
+    if (h2Share>0 && !envelope) {
+        const double h2=h2Share*pressure, n2=std::max(pressure-co2-ch4-h2,0.0);
+        const double mu=pressure>0 ? (44*co2+16*ch4+2*h2+28*n2)/std::max(co2+ch4+h2+n2,1e-9) : 28;   // by partial pressure
+        const double homo=std::max(teq*pow(2.0,-0.25),100.0);
+        const double diffusion=2.5e13*g*(mu/28)*pow(homo/250,-0.25)*h2Share/(1+h2Share);
+        const double energy=0.15*4.6e-3*xuvNowRel*radius*6.371e6/(4*6.674e-11*mass*5.9722e24*3.347e-27)*1e-4;   // cm-2 s-1
+        const double esc=q.add("hydrogenEscape",std::min(diffusion,energy),Source::derived,"cm-2 s-1");
+        q.add("hydrogenSupplyEarth",esc/1e10,Source::derived,"x_earth");
+        const double h2Column=h2/(mu*1.6605e-27*9.80665*g)*1e-4;   // H2 molecules per cm^2
+        const double life=q.add("hydrogenLifetimeMyr",h2Column/std::max(esc,1e-30)/3.156e13,Source::derived,"Myr");
+        notes.push_back("Its "+fmt("%.2g",100*h2Share)+" % hydrogen escapes at "+fmt("%.2g",esc)+" molecules/cm2/s ("+(diffusion<=energy ? "diffusion" : "XUV energy")+
+                        " limited): it lasts "+fmt("%.2g",life)+" Myr unless the interior resupplies "+fmt("%.2g",esc/1e10)+" times Earth's volcanic hydrogen.");
+    }
 
     // ---- liquid water, light, oxygen ---------------------------------------------------
     const double boil=boiling(pressure);
@@ -1175,9 +1299,25 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // ---- solvents and habitats (ExoplanetSolvent.h) ------------------------------------
     {
         Facts f{T,hottest,pressure,co2,std::max(pressure-co2-ch4,0.0),water,mass,radius,age,flux,teq,envelope,runaway,liquid,T<273.15};
+        // Tidal heat of an eccentric orbit: a locked rocky planet flexed once per orbit (ExoplanetTide.h).
+        if (locked && e>0 && !envelope) {
+            f.eccentricity=e; f.periodS=period*86400;
+            const auto tid=tide::equilibrium({mass*5.9722e24,radius*6.371e6,period*86400,e});
+            if (tid.stable) {
+                f.tidalMilliW=1000*tid.fluxW;
+                q.add("tidalHeatMilliW",f.tidalMilliW,Source::derived,"mW/m2");
+                q.add("mantleK",tid.mantleK,Source::derived,"K");
+                const double rad=solvent::radiogenicMilliW(f);
+                if (f.tidalMilliW>rad)
+                    notes.push_back("Tides of the eccentric orbit (e = "+fmt("%.3g",e)+") heat the interior with "+fmt("%.3g",f.tidalMilliW)+
+                                    " mW/m2, more than its radioactivity ("+fmt("%.0f",rad)+")"+
+                                    (tid.fluxW>=1 ? ": as much as Io's, a planet of volcanoes." : "."));
+            } else notes.push_back("The eccentric orbit (e = "+fmt("%.3g",e)+") finds no stable tidal equilibrium in the mantle: no tidal heat is added (Barr et al. 2018).");
+        }
         auto r=solvent::assess(f);
         q.add("heatFluxMilliW",r.heatFluxMilliW,Source::derived,"mW/m2");
         if (r.iceShellKm>0) q.add("iceShellKm",r.iceShellKm,Source::derived,"km");
+        if (r.shellTideMilliW>0) q.add("shellTidalMilliW",r.shellTideMilliW,Source::derived,"mW/m2");
         if (r.cloudDeckPa>0) q.add("cloudDeckPa",r.cloudDeckPa,Source::derived,"Pa");
         p.solvents=std::move(r.solvents);
         p.habitats=std::move(r.habitats);

@@ -15,7 +15,8 @@
 //              vapour curve, at most the critical point; above the critical
 //              temperature and pressure the fluid is supercritical
 //   ice shell  conductive ice, thickness = k (273 K - T_surface) / q, k = 2.5 W/m/K,
-//              q = Earth's mean 87 mW/m^2 scaled by M / R^2 and (age / 4.57 Gyr)^-0.5
+//              q = Earth's mean 87 mW/m^2 scaled by M / R^2 and (age / 4.57 Gyr)^-0.5,
+//              plus the tidal heat of an eccentric locked orbit (ExoplanetTide.h)
 //   clouds     dry adiabat T = T_s (p / p_s)^(R / c_p), R / c_p from the CO2 share
 //              (0.19 for CO2, 0.286 for N2): the level where it is 300 K
 //
@@ -24,6 +25,7 @@
 // range, polarity, temperature for chemistry, whether known life uses it),
 // not a measured probability.
 #include "DetMath.h"
+#include "ExoplanetTide.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -90,6 +92,8 @@ struct Habitat {
 struct Facts {
     double surfaceK, warmestK, pressurePa, co2Pa, backgroundPa, waterOceans, massEarth, radiusEarth, ageGyr, flux, equilibriumK;
     bool envelope, runaway, liquidWater, frozen;
+    double tidalMilliW=0;   // tidal heat of an eccentric locked orbit (ExoplanetTide.h)
+    double eccentricity=0, periodS=0;   // set for a locked orbit: tides inside an ice shell
 };
 
 namespace solvent {
@@ -205,12 +209,18 @@ inline const char* chemistry(const Liquid& l) {
 }
 
 // Conductive ice shell over a liquid layer: k dT / q.
+inline double radiogenicMilliW(const Facts& f) {
+    return 87*f.massEarth/(f.radiusEarth*f.radiusEarth)*pow(std::max(f.ageGyr,0.05)/4.57,-0.5);
+}
+inline double heatFluxMilliW(const Facts& f) { return radiogenicMilliW(f)+f.tidalMilliW; }
 inline double iceShellKm(const Facts& f) {
-    const double q=0.087*f.massEarth/(f.radiusEarth*f.radiusEarth)*pow(std::max(f.ageGyr,0.05)/4.57,-0.5);
+    const double q=heatFluxMilliW(f)/1000;
     return std::max(0.0,2.5*(273.15-f.surfaceK)/std::max(q,1e-4))/1000;
 }
-inline double heatFluxMilliW(const Facts& f) {
-    return 87*f.massEarth/(f.radiusEarth*f.radiusEarth)*pow(std::max(f.ageGyr,0.05)/4.57,-0.5);
+// The shell with its own tidal heat (tide::shell): an eccentric locked orbit flexes it.
+inline tide::Shell tidalShell(const Facts& f) {
+    if (!(f.eccentricity>0) || !(f.periodS>0)) return {};
+    return tide::shell({f.massEarth*5.9722e24,f.radiusEarth*6.371e6,f.periodS,f.eccentricity},std::max(heatFluxMilliW(f)/1000,1e-4),f.surfaceK);
 }
 
 // The level of a hot thick air where it is 300 K, along a dry adiabat.
@@ -224,6 +234,7 @@ struct Result {
     std::vector<SolventState> solvents;
     std::vector<Habitat> habitats;
     double iceShellKm=0, heatFluxMilliW=0, cloudDeckPa=0;
+    double shellTideMilliW=0;   // tidal heat made inside the ice shell (per m^2 of surface)
 };
 
 inline Result assess(const Facts& f) {
@@ -277,11 +288,14 @@ inline Result assess(const Facts& f) {
     if (!f.envelope && !f.runaway && !f.liquidWater && f.waterOceans>0.01 && T<273.15) {
         Habitat h{"subsurface","water",0,0};
         r.iceShellKm=iceShellKm(f);
+        const auto sh=tidalShell(f);
+        if (sh.tideW*1000>=.01) { r.shellTideMilliW=sh.tideW*1000; r.iceShellKm=sh.thicknessM/1000; }
         h.depthKm=r.iceShellKm;
         h.pressurePa=p+917*9.80665*f.massEarth/(f.radiusEarth*f.radiusEarth)*h.depthKm*1000;
         h.energy="hydrogen from water-rock reactions (serpentinisation), no light";
         h.knownLife=true;
-        h.because="Internal heat "+fmt("%.0f",r.heatFluxMilliW)+" mW/m2 (Earth 87) keeps water liquid under "+fmt("%.2g",h.depthKm)+
+        h.because="Internal heat "+fmt("%.0f",r.heatFluxMilliW)+" mW/m2 (Earth 87"+(f.tidalMilliW>0 ? ", "+fmt("%.0f",f.tidalMilliW)+" of it tidal" : std::string())+")"+
+                  (r.shellTideMilliW>0 ? " and "+fmt("%.2g",r.shellTideMilliW)+" mW/m2 of tides in the ice itself" : std::string())+" keeps water liquid under "+fmt("%.2g",h.depthKm)+
                   " km of ice (conduction through ice from "+fmt("%.0f",T-273.15)+" C to 0 C). Ice this thick blocks starlight: life there would feed on rock chemistry.";
         h.sources={ref::davies10,ref::petrenko99};
         r.habitats.push_back(h);

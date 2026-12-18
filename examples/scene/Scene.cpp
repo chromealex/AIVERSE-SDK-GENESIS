@@ -46,6 +46,9 @@
 #include "ExoplanetCatalog.h"
 #include "Biome.h"
 #include "PlantLife.h"
+#include "SceneSound.h"
+#include "engine/audio/Audio.h"
+#include "engine/data/Json.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
@@ -375,6 +378,12 @@ struct App {
     bool waiting=false;
     std::optional<std::string> reply;
     std::unique_ptr<Herd> herd;
+    // The herd heard (SceneSound.h): the planet's voice bank, alarms, chases, births, steps and wings.
+    // GENESIS_SCENE_SOUND=0: silent.
+    audio::AudioEngine sound;
+    std::vector<genesis::voice::Kit> kits;
+    std::unique_ptr<SceneSound> ears;
+    std::map<std::uint64_t,audio::VoiceId> held;
     render::Mesh terrain, sea, tree;
     std::vector<PlantMeshes> plants;    // one set per layer of the planet's plant plans
     // Wind, growth and seasons of those plans (PlantLife.h), in the scene's biome.
@@ -448,6 +457,7 @@ struct App {
         herd=std::make_unique<Herd>(spec,"genesis-scene-"+std::to_string(seed),where);
         place(spec);
         herd->setClock(I(yearClock),I(dayClock));
+        loadVoices(spec);
         bake(spec);
         gravity=spec.gravityMilliG;
         terrainMonth=genesis::landscape::month(I(yearClock));
@@ -937,6 +947,49 @@ struct App {
         });
     }
 
+    void loadVoices(const Spec& spec) {
+        for (const auto& [id,v]:held) sound.stop(v,.1f);
+        held.clear();
+        ears.reset();
+        if (envInt("GENESIS_SCENE_SOUND",1)==0) return;
+        if (!sound.running()) sound.init();
+        kits=wildKits(spec);
+        std::string error;
+        try {
+            if (!sound.loadBank(Json::parse(wildBank(spec)),[](const std::string&,std::string&) { return false; },&error)) {
+                std::fprintf(stderr,"sound: %s\n",error.c_str());
+                return;
+            }
+        } catch (const std::exception& e) { std::fprintf(stderr,"sound: %s\n",e.what()); return; }
+        ears=std::make_unique<SceneSound>();
+        std::printf("sound: %zu animal sounds of this planet%s\n",sound.soundCount(),sound.deviceOpen() ? "" : " (no audio device: silent)");
+    }
+    // Calls of this frame's alarms, chases and births; steps and wings in time with the gait.
+    void hear() {
+        if (!ears) return;
+        const float3 eye=cam.eye();
+        sound.setListener(eye.x,eye.z,cam.yaw,30);
+        const auto out=ears->update(*herd,kits,eye.x,eye.z);
+        auto play=[&](const Cue& c,float y) {
+            audio::PlayParams p;
+            p.pitch=c.pitch; p.positional=true;
+            p.x=c.x; p.z=c.z; p.y=y;
+            sound.play(c.sound,p);
+        };
+        for (const auto& c:out.calls) play(c,herd->heightAt(c.x,c.z)+1);
+        for (const auto& c:out.motion.plays) play(c,c.y+.3f);
+        for (const auto id:out.motion.stop)
+            if (const auto v=held.find(id); v!=held.end()) { sound.stop(v->second,.2f); held.erase(v); }
+        for (const auto& l:out.motion.start) {
+            audio::PlayParams p;
+            p.pitch=l.pitch; p.positional=true; p.loop=1;
+            p.x=l.x; p.z=l.z; p.y=l.y+.3f;
+            held[l.animal]=sound.play(l.sound,p);
+        }
+        for (const auto& l:out.motion.move)
+            if (const auto v=held.find(l.animal); v!=held.end()) sound.setVoicePosition(v->second,l.x,l.y+.3f,l.z);
+    }
+
     void frame(gfx::Device& d,double dt) {
         if (reply) { lastReply=*reply; reply.reset(); build(lastReply); }
         // Recording: one capture in flight at a time (the device keeps one request); the world holds
@@ -950,6 +1003,7 @@ struct App {
             int steps=0;
             while (acc>=Herd::kDt && steps<8) { herd->tick(); acc-=Herd::kDt; ++steps; }
             if (steps==8) acc=0;
+            hear();
             if (herd->stats().ticks>=nextReport) { report(); nextReport+=150; }
             sky(dt);
             clock+=dt;

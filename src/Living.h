@@ -271,7 +271,7 @@ struct Command { CommandKind kind=CommandKind::feed; Order order=Order::follow; 
 
 enum class EventKind : std::uint8_t { alarmed, fled, fed, tamed, ordered, killed, preyed, bitten, refused, born, mounted, dismounted, packed,
                                       display, defended, charged };
-struct Event { EventKind kind{}; std::uint64_t animal=0; int species=0; float x=0, z=0; };
+struct Event { EventKind kind{}; std::uint64_t animal=0; int species=0; float x=0, z=0; float scale=1; };   // scale: the animal's size from its genes
 inline const char* name(EventKind k) {
     static const char* n[]={"alarmed","fled","fed","tamed","ordered","killed","preyed","bitten","refused","born","mounted","dismounted","packed",
                             "display","defended","charged"};
@@ -803,7 +803,7 @@ private:
         if (c.kind==CommandKind::dismount) {
             if (mounted<0) return;
             auto& g=agents_[mounted];
-            events_.push_back({EventKind::dismounted,g.id,g.species,g.x,g.z});
+            events_.push_back({EventKind::dismounted,g.id,g.species,g.x,g.z,g.scale});
             g.x+=1.f;   // steps aside
             g.rider=-1;
             return;
@@ -816,12 +816,12 @@ private:
             // The rider fits on its back and it can still move with the rider and its pack.
             const auto free=capacityOf(a,false,c.player), loaded=capacityOf(a,true,c.player);
             if (!free.rideable || loaded.topMmS<=0 || I(g.packKg*1e6f)+I(players_[std::size_t(c.player)].massKg*1e6f)>free.limitMg) {
-                events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z});
+                events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z,g.scale});
                 return;
             }
             g.rider=c.player;
             g.order=Order::follow; g.act=Act::follow;
-            events_.push_back({EventKind::mounted,g.id,g.species,g.x,g.z});
+            events_.push_back({EventKind::mounted,g.id,g.species,g.x,g.z,g.scale});
             return;
         }
         // pack: refused past the short-term limit (with the rider, when ridden).
@@ -829,11 +829,11 @@ private:
         const auto cap=capacityOf(a);
         const I rider=g.rider>=0 ? I(players_[std::size_t(g.rider)].massKg*1e6f) : 0;
         if (c.massKg>0 && I(next*1e6f)+rider>cap.limitMg) {
-            events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z});
+            events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z,g.scale});
             return;
         }
         g.packKg=next;
-        events_.push_back({EventKind::packed,g.id,g.species,g.x,g.z});
+        events_.push_back({EventKind::packed,g.id,g.species,g.x,g.z,g.scale});
     }
 
     // ------------------------------------------------ social composition (Social.h)
@@ -1428,7 +1428,7 @@ private:
             if (w.young) {
                 const int ma=h.agents[std::size_t(w.mother)];
                 if (ma>=0 && agents_[ma].live && agents_[ma].act!=Act::dead) { g.x=agents_[ma].x+.3f; g.z=agents_[ma].z+.3f; }
-                events_.push_back({EventKind::born,g.id,g.species,g.x,g.z});
+                events_.push_back({EventKind::born,g.id,g.species,g.x,g.z,g.scale});
                 ++stats_.births;
             }
             g.y=placeY(h.species,g.x,g.z,h.altitude);
@@ -1500,7 +1500,7 @@ private:
                     if (g.owner!=c.player) continue;
                     g.order=c.order; g.stayX=g.x; g.stayZ=g.z;
                     g.act=c.order==Order::stay ? Act::stay : c.order==Order::guard ? Act::guard : Act::follow;
-                    events_.push_back({EventKind::ordered,g.id,g.species,g.x,g.z});
+                    events_.push_back({EventKind::ordered,g.id,g.species,g.x,g.z,g.scale});
                 }
                 continue;
             }
@@ -1514,7 +1514,7 @@ private:
                 // Food is taken only by an animal that is not fleeing and trusts the player a little,
                 // or is curious; a fleeing one refuses.
                 if (g.act==Act::flee || g.act==Act::attack || r.tameTrust<=0 || g.cooldown>0 || (g.herd>=0 && fearOf(herds_[g.herd],time())>.6f)) {
-                    events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z});
+                    events_.push_back({EventKind::refused,g.id,g.species,g.x,g.z,g.scale});
                     continue;
                 }
                 g.trust=std::min(g.trust+float(r.trustPerFeed),float(r.tameTrust)*1.5f);
@@ -1525,7 +1525,7 @@ private:
                     for (int o:herds_[g.herd].agents) if (o>=0 && o!=a && agents_[o].act!=Act::dead)
                         agents_[o].trust=std::max(agents_[o].trust,std::min(agents_[o].trust+float(r.trustPerFeed)*share,float(r.tameTrust)*.6f));
                 }
-                events_.push_back({EventKind::fed,g.id,g.species,g.x,g.z});
+                events_.push_back({EventKind::fed,g.id,g.species,g.x,g.z,g.scale});
                 if (g.trust>=float(r.tameTrust) && g.herd>=0) tame(a,c.player);
             } else if (c.kind==CommandKind::strike) {
                 kill(a,false,pl.x,pl.z);
@@ -1559,7 +1559,7 @@ private:
         stock_.add(kept);
         g.kept=kept.id;
         ++stats_.tamed;
-        events_.push_back({EventKind::tamed,g.id,g.species,g.x,g.z});
+        events_.push_back({EventKind::tamed,g.id,g.species,g.x,g.z,g.scale});
     }
 
     // Two companions of one player, of one species and opposite sex near that player raise their
@@ -1592,7 +1592,7 @@ private:
                 g.act=Act::follow; g.order=Order::follow; g.cooldown=30.f;
                 g.owner=player; g.rider=-1;
                 companions_.push_back(c);
-                events_.push_back({EventKind::born,g.id,g.species,g.x,g.z});
+                events_.push_back({EventKind::born,g.id,g.species,g.x,g.z,g.scale});
                 return;
             }
         }
@@ -1623,7 +1623,7 @@ private:
             stock_.remove(g.kept);
             g.live=false; freeAgents_.push_back(a);
         }
-        events_.push_back({byPredator ? EventKind::preyed : EventKind::killed,g.id,g.species,g.x,g.z});
+        events_.push_back({byPredator ? EventKind::preyed : EventKind::killed,g.id,g.species,g.x,g.z,g.scale});
     }
 
     void panicHerd(const Agent& src,float tx,float tz) {
@@ -1808,7 +1808,7 @@ private:
                 auto& A=agents_[top]; auto& B=agents_[top2];
                 if (h.sparT<=0 && A.act==Act::calm && B.act==Act::calm) {
                     A.act=B.act=Act::display; A.actT=B.actT=6.f; A.foe=top2; B.foe=top;
-                    events_.push_back({EventKind::display,A.id,A.species,A.x,A.z});
+                    events_.push_back({EventKind::display,A.id,A.species,A.x,A.z,A.scale});
                     ++stats_.displays;
                     h.sparT=20.f+20.f*detail::unit(detail::mix(h.id^std::uint64_t(tick_)));
                 }
@@ -1843,7 +1843,7 @@ private:
                 if (rut && so.display==social::Display::song && g.act==Act::calm && !g.young &&
                     detail::unit(detail::mix(g.id^std::uint64_t(tick_)*0x2545f4914f6cdd1dULL))<dt/40.f) {
                     g.act=Act::display; g.actT=3.f; g.foe=-1;
-                    events_.push_back({EventKind::display,g.id,g.species,g.x,g.z});
+                    events_.push_back({EventKind::display,g.id,g.species,g.x,g.z,g.scale});
                     ++stats_.displays;
                 }
                 if (s.niche==Niche::predator) {
@@ -1885,18 +1885,18 @@ private:
                         }
                         if (c>=0) {
                             auto& C=agents_[c];
-                            events_.push_back({EventKind::charged,C.id,C.species,C.x,C.z});
+                            events_.push_back({EventKind::charged,C.id,C.species,C.x,C.z,C.scale});
                             ++stats_.charges;
                             panicHerd(g,P.x,P.z);
                             C.act=Act::charge; C.actT=5.f; C.struck=false;
                         } else {
-                            events_.push_back({EventKind::fled,g.id,g.species,g.x,g.z});
+                            events_.push_back({EventKind::fled,g.id,g.species,g.x,g.z,g.scale});
                             frighten(h,s.memory.fearChase);
                             panicHerd(g,P.x,P.z);
                         }
                     } else if (g.act==Act::calm && threat>0 && pd<alert) {
                         g.act=Act::alert; g.timer=2.f;
-                        events_.push_back({EventKind::alarmed,g.id,g.species,g.x,g.z});
+                        events_.push_back({EventKind::alarmed,g.id,g.species,g.x,g.z,g.scale});
                     }
                     // Habituation: a player who stays calm within sight (still, or slow and crouched)
                     // slowly earns up to 60 % of the trust taming needs; feeding gives the rest.
@@ -1911,7 +1911,7 @@ private:
                             P.health=std::max(0.f,P.health-float(std::clamp<I>(massRoot4(s.massMg)/25,10,250)));
                             g.struck=true;
                             ++stats_.bites;
-                            events_.push_back({EventKind::bitten,g.id,g.species,g.x,g.z});
+                            events_.push_back({EventKind::bitten,g.id,g.species,g.x,g.z,g.scale});
                         }
                         if (g.struck || g.actT<=0 || threat<=0) { g.act=Act::flee; g.panic=float(r.fleeMs)*.0005f; g.tx=P.x; g.tz=P.z; }
                     } else if (g.act==Act::defend) {
@@ -1924,7 +1924,7 @@ private:
                             if (d<lengthM*.8f+.5f) {
                                 // The predator gives up the young and keeps off for a while.
                                 q->act=Act::flee; q->panic=4.f; q->tx=g.x; q->tz=g.z; q->target=-1; q->hunting=false; q->cooldown=20.f;
-                                events_.push_back({EventKind::defended,g.id,g.species,g.x,g.z});
+                                events_.push_back({EventKind::defended,g.id,g.species,g.x,g.z,g.scale});
                                 ++stats_.defended;
                                 g.act=Act::alert; g.timer=3.f;
                             }
@@ -2076,7 +2076,7 @@ private:
                     P.health=std::max(0.f,P.health-float(r.biteDamage));
                     g.cooldown=1.5f;
                     ++stats_.bites;
-                    events_.push_back({EventKind::bitten,g.id,g.species,g.x,g.z});
+                    events_.push_back({EventKind::bitten,g.id,g.species,g.x,g.z,g.scale});
                 }
                 if (g.stamina<=0 && pd>float(r.attackMm)*.001f*2) g.act=Act::calm;
             }
