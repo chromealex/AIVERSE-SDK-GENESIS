@@ -108,6 +108,8 @@ inline const std::vector<Link>& links() {
         {s::wogan24,"https://doi.org/10.3847/2041-8213/ad2616"},
         {s::davies10,"https://doi.org/10.5194/se-1-5-2010"},
         {s::petrenko99,""},
+        {tide::ref::barr18,"https://doi.org/10.1051/0004-6361/201731992"},
+        {tide::ref::lainey09,"https://doi.org/10.1038/nature08108"},
     };
     return v;
 }
@@ -175,7 +177,9 @@ inline const std::vector<How>& table() {
         {"magneticPermille","field ~ sqrt(M) min(1, (24 h / day)^0.2), rough",{}},
         {"uvbEarthTop","S x Planck share of 280-315 nm vs the Sun's: UV-B at the top of the air",{r::rugheimer15,r::segura03}},
         {"rainMm","900 mm S (1 - A) / 0.70 e^(0.02 dT) sqrt(ocean / 0.71)",{}},
-        {"heatFluxMilliW","Earth's 87 mW/m2 x M / R^2 x (age / 4.57 Gyr)^-0.5 (radiogenic heat per mass, decaying)",{s::davies10}},
+        {"heatFluxMilliW","Earth's 87 mW/m2 x M / R^2 x (age / 4.57 Gyr)^-0.5 (radiogenic heat per mass, decaying), plus tidalHeatMilliW",{s::davies10,tide::ref::barr18}},
+        {"tidalHeatMilliW","locked eccentric orbit: E = (21/2) (-Im k2) R^5 w^5 e^2 / G over 4 pi R^2, Maxwell mantle at the stable temperature where tide meets convection (melt-weakened rock, B = 25, core left out); a floor: Io comes out 0.37 W/m2 against ~2 observed",{tide::ref::barr18,tide::ref::lainey09}},
+        {"mantleK","the mantle temperature of that tidal-convective equilibrium (solidus 1600 K, melt breakdown 1800 K)",{tide::ref::barr18}},
         {"iceShellKm","conductive ice: d = 2.5 W/m/K (273 K - T_surface) / heat flux",{s::petrenko99,s::davies10}},
         {"cloudDeckPa","dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) .. 0.286 (N2): the level at 300 K",{r::pierrehumbert10}},
     };

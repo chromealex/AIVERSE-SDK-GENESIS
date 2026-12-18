@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [tidal heat](docs/exoplanet.md#solvents-and-habitats-srcexoplanetsolventh) of a locked rocky planet on an eccentric orbit (`tidalHeatMilliW`, `mantleK`), from the Maxwell-convection equilibrium of Barr, Dobos & Kiss 2018; added to `heatFluxMilliW` and the ice shell. Reproduces their Io benchmark and TRAPPIST-1 table within 18 %. No catalogue number changes: TOI-700 d, the only locked catalogue planet with an eccentricity, has no stable state and gets a note.
+
 - [Host migration](docs/multiplayer.md#передача-хоста) in `genesis_wild` sessions: when the host leaves, the client with the lowest slot hosts on its spare port, the others reconnect and both sides resend the inputs they hold (`Lockstep::resend`, `Rollback::resend`); the old host's slot can be taken by a new process. Session version `genesis-wild-5`: older builds are refused at the ticket check.
 
 - [Rejoin a rollback session](docs/multiplayer.md#повторный-вход-при-откате): `Rollback::snapshot` gives the confirmed world and the real inputs the sender holds, `join` restores it and `owes` refills the delay window. In `genesis_wild` a player who left a rollback session can take the slot again; the others wait at the end of the prediction window.

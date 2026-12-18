@@ -48,6 +48,7 @@
 #include "DetMath.h"
 #include "ExoplanetColumn.h"
 #include "ExoplanetSolvent.h"
+#include "ExoplanetTide.h"
 #include "Pigment.h"
 #include <algorithm>
 #include <cmath>
@@ -1175,6 +1176,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // ---- solvents and habitats (ExoplanetSolvent.h) ------------------------------------
     {
         Facts f{T,hottest,pressure,co2,std::max(pressure-co2-ch4,0.0),water,mass,radius,age,flux,teq,envelope,runaway,liquid,T<273.15};
+        // Tidal heat of an eccentric orbit: a locked rocky planet flexed once per orbit (ExoplanetTide.h).
+        if (locked && e>0 && !envelope) {
+            const auto tid=tide::equilibrium({mass*5.9722e24,radius*6.371e6,period*86400,e});
+            if (tid.stable) {
+                f.tidalMilliW=1000*tid.fluxW;
+                q.add("tidalHeatMilliW",f.tidalMilliW,Source::derived,"mW/m2");
+                q.add("mantleK",tid.mantleK,Source::derived,"K");
+                const double rad=solvent::radiogenicMilliW(f);
+                if (f.tidalMilliW>rad)
+                    notes.push_back("Tides of the eccentric orbit (e = "+fmt("%.3g",e)+") heat the interior with "+fmt("%.3g",f.tidalMilliW)+
+                                    " mW/m2, more than its radioactivity ("+fmt("%.0f",rad)+")"+
+                                    (tid.fluxW>=1 ? ": as much as Io's, a planet of volcanoes." : "."));
+            } else notes.push_back("The eccentric orbit (e = "+fmt("%.3g",e)+") finds no stable tidal equilibrium in the mantle: no tidal heat is added (Barr et al. 2018).");
+        }
         auto r=solvent::assess(f);
         q.add("heatFluxMilliW",r.heatFluxMilliW,Source::derived,"mW/m2");
         if (r.iceShellKm>0) q.add("iceShellKm",r.iceShellKm,Source::derived,"km");
