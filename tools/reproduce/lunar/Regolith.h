@@ -24,10 +24,10 @@ inline r::macro::MaterialProfile soil() {
     p.grain.layoutVersion = 10; // overlapping, oriented, faceted sites
     p.grain.seed = 0x9aca1abc;
     p.grain.cellMetres = .000080f;
-    p.grain.minDiameter = .000045f;
-    p.grain.maxDiameter = .000145f;
-    p.grain.maxHeight = .000043f;
-    p.grain.microShadowStrength = .85f;
+    p.grain.minDiameter = .000040f;
+    p.grain.maxDiameter = .000140f;
+    p.grain.maxHeight = .000028f;
+    p.grain.microShadowStrength = .45f;
     p.appearance.strength = .92f;
     p.appearance.firstScaleMetres = .0005f;
     p.appearance.maxOctaves = 5;
@@ -632,7 +632,7 @@ public:
         bare=model->materials;
         bare[0].macro={};
         bare[2].macro={};
-        std::printf("regolith: rocks=%zu vertices=%zu triangles=%zu height_min=%.6f height_max=%.6f grain_um=45..145 layout=10\n",
+        std::printf("regolith: rocks=%zu vertices=%zu triangles=%zu height_min=%.6f height_max=%.6f grain_um=40..140 layout=10\n",
             stones.size(),model->vertices.size(),model->indices.size()/3,
             model->meshes[0].primitives[0].boundsMin.y,model->meshes[0].primitives[0].boundsMax.y);
         return verify();
