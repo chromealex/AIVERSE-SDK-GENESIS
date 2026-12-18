@@ -67,6 +67,7 @@ inline Input trappist(const char* name,double a,double days,double m,double r) {
     p.name=name;
     p.teffK=2566; p.luminositySun=5.50e-4; p.massSun=0.0898; p.radiusSun=0.1192; p.ageGyr=7.6;
     p.logXrayErgS=26.80;    // XMM: L_X / L_bol 2-4e-4 (Wheatley et al. 2017), the middle
+    p.flareSlope=0.61; p.flareIntercept=18.1;   // Evryscope + K2, bolometric (Glazer et al. 2020)
     p.semiMajorAU=a; p.periodDays=days; p.massEarth=m; p.radiusEarth=r;
     // log L = -3.26 +0.01 -0.02.
     err(p,"starTemperatureK",26); err(p,"starLuminositySun",2.48e-5,1.27e-5); err(p,"starMassSun",0.0023);
@@ -89,6 +90,7 @@ inline Input proximab() {
     p.name="Proxima Centauri b";
     p.teffK=2900; p.luminositySun=1.51e-3; p.massSun=0.1221; p.radiusSun=0.141; p.ageGyr=4.85;
     p.logXrayErgS=26.93;    // L_X / L_bol 10^-3.83, flares averaged in (Ribas et al. 2017)
+    p.flareSlope=0.98; p.flareIntercept=30.6;   // Evryscope with the superflare, bolometric (Howard et al. 2018)
     p.semiMajorAU=0.04848; p.periodDays=11.18465; p.eccentricity=0; p.minimumMassEarth=1.055;
     err(p,"starTemperatureK",100); err(p,"starLuminositySun",0.068e-3,0.071e-3); err(p,"starMassSun",0.0022);
     err(p,"starRadiusSun",0.021); err(p,"ageGyr",0.5); err(p,"semiMajorAU",0.00029); err(p,"minimumMassEarth",0.055);

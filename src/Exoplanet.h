@@ -131,6 +131,9 @@ struct Input {
     // EUV, which no telescope sees for other stars, is scaled from it (King et
     // al. 2018); it sets today's XUV (Exoplanet.h, activity()).
     double logXrayErgS=unknown;
+    // The star's flare frequency: log nu = flareIntercept - flareSlope log E, nu flares per day
+    // with bolometric energy >= E erg (catalogue fits: Howard et al. 2018, Glazer et al. 2020).
+    double flareSlope=unknown, flareIntercept=unknown;
     bool xrayLimit=false;
     bool xrayHistory=false;             // also anchor the lifetime dose on it (scores worse)
     // Air dissolved in a global magma ocean per unit in the air: escape reaches
@@ -326,6 +329,22 @@ inline Track activity(const Input& in,double teff,double lum,double mstar,double
     return t;
 }
 
+// Flares: a power-law frequency log nu = b - s log E (nu per day of flares >= E erg, bolometric).
+// Energy is counted from 10^30.5 to 10^34 erg (Tilley et al. 2019's range; Proxima's largest seen
+// is 10^33.5). Proxima Centauri, with its superflare: s = 0.98, b = 30.6 (Howard et al. 2018);
+// TRAPPIST-1: s = 0.61, b = 18.1 (Glazer et al. 2020).
+namespace flare {
+inline constexpr double proximaSlope=0.98, proximaIntercept=30.6, proximaAU=0.04848;
+inline constexpr double lowErg=3.1622776601683795e30, highErg=1e34;
+// Flares per day with energy >= e.
+inline double rate(double s,double b,double e) { return pow(10.0,b-s*log10(e)); }
+// Flare energy per day between lowErg and highErg, per AU^2 at distance aAU: the integral of E dnu.
+inline double dose(double s,double b,double aAU) {
+    const double k=pow(10.0,b);
+    const double e=std::fabs(1-s)<1e-6 ? s*k*log(highErg/lowErg) : s*k/(1-s)*(pow(highErg,1-s)-pow(lowErg,1-s));
+    return e/(aAU*aAU);
+}
+}
 // The young star's bright phase (pre-main sequence): a planet that is below the runaway edge today
 // may have been above it while the star contracted, with its water in the air where XUV splits
 // it and hydrogen escapes (Luger & Barnes 2015). L(t) from the BHAC15 tracks (ExoplanetTracks.h)
@@ -521,6 +540,9 @@ inline constexpr const char* luger15="Luger & Barnes 2015, Astrobiology 15, 119:
 inline constexpr const char* baraffe15="Baraffe, Homeier, Allard & Chabrier 2015, A&A 577, A42: evolutionary tracks of low-mass stars";
 inline constexpr const char* barnes16="Barnes et al. 2016, arXiv:1608.06919: Proxima b spent 169 +- 13 Myr in a runaway greenhouse";
 inline constexpr const char* bourrier17="Bourrier et al. 2017, AJ 154, 121: when the TRAPPIST-1 planets entered the habitable zone, and their water loss";
+inline constexpr const char* howard18="Howard et al. 2018, ApJL 860, L30: the first naked-eye superflare from Proxima Centauri; its flares strip 90 % of an Earth-like ozone column in 5 years";
+inline constexpr const char* glazer20="Glazer et al. 2020, ApJ 900, 27: Evryscope and K2 superflare rate of TRAPPIST-1";
+inline constexpr const char* tilley19="Tilley et al. 2019, Astrobiology 19, 64: repeated M-dwarf flares with proton events deplete ozone; electromagnetic flares alone barely";
 inline constexpr const char* hunten73="Hunten 1973, J. Atmos. Sci. 30, 1481: the escape of light gases from planetary atmospheres (diffusion limit)";
 inline constexpr const char* ramirez14="Ramirez et al. 2014, Nature Geoscience 7, 59: warming early Mars with CO2 and H2 (diffusion-limited escape 1.6e13 f cm-2 s-1, Earth volcanic H2 ~1e10)";
 inline constexpr const char* watson81="Watson, Donahue & Walker 1981, Icarus 48, 150: energy-limited hydrodynamic escape";
@@ -1082,6 +1104,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // ---- shielding -----------------------------------------------------------------
     const double column=pressure/std::max(g,0.05)/earthPa;    // vs Earth's 10.3 t/m2
     const double radiation=q.add("radiationPermille",clampd(1000*pow(std::max(xuvNowRel,1e-6),0.25)*1.05/(column+0.05),0,5000),Source::derived,"permille");
+    // ---- flares ----------------------------------------------------------------------
+    // Where the star's flare frequency is measured (flareSlope, flareIntercept): its flare energy
+    // reaching the planet against Proxima b's, whose flares and their proton events strip 90 % of
+    // an Earth-like ozone column in 5 years (Howard et al. 2018 with Tilley et al. 2019's model;
+    // 40 % with their weaker proton scaling). Electromagnetic flares alone barely touch ozone:
+    // the protons do. Reported, not applied to the verdict.
+    if (known(in.flareSlope) && known(in.flareIntercept) && !envelope) {
+        q.add("flareSuperPerYear",flare::rate(in.flareSlope,in.flareIntercept,1e33)*365.25,Source::observed,"per yr");
+        const double dose=q.add("flareDoseProxima",flare::dose(in.flareSlope,in.flareIntercept,a)/flare::dose(flare::proximaSlope,flare::proximaIntercept,flare::proximaAU),Source::derived,"x_proxima_b");
+        const double loss=q.add("flareOzoneLossPermille",1000*(1-pow(0.1,dose)),Source::derived,"permille");
+        notes.push_back("The star's flares bring "+fmt("%.2g",dose)+" times the flare energy that reaches Proxima b: if each carries proton events as there, "
+                        "an Earth-like ozone layer loses about "+fmt("%.0f",loss/10)+" % in 5 years ("+fmt("%.0f",100*(1-pow(0.6,dose)))+" % with weaker protons), "
+                        "letting more ultraviolet reach the ground.");
+    }
     const double spin=locked ? period*24 : known(in.rotationHours) ? in.rotationHours : 24;
     const double magnetic=pick("magneticPermille",in.magneticPermille,
         clampd(1000*std::sqrt(mass)*std::min(1.0,pow(24/std::max(spin,1.0),0.2)),0,5000),true,1000,"permille");

@@ -425,6 +425,24 @@ void young() {
     CHECK(lever);
 }
 
+// Flares (Exoplanet.h, flare::): superflare rates of the catalogue's flare stars against the
+// published ones, and the dose against Proxima b (90 % ozone in 5 years, Howard et al. 2018).
+void flares() {
+    const auto px=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false})");
+    const auto te=planet(R"({"planet":"trappist-1e","biomes":false,"evolve":false})");
+    const auto tb=planet(R"({"planet":"trappist-1d","biomes":false,"evolve":false})");
+    std::printf("  flares: Proxima %.1f superflares/yr (Howard et al. 5.2 +0.2 -3.0), ozone %.0f permille; TRAPPIST-1 %.1f/yr (Glazer et al. 4.2 +1.9 -0.2), "
+                "e dose %.2g ozone %.0f, d dose %.2g ozone %.0f\n",value(px,"flareSuperPerYear"),value(px,"flareOzoneLossPermille"),value(te,"flareSuperPerYear"),
+                value(te,"flareDoseProxima"),value(te,"flareOzoneLossPermille"),value(tb,"flareDoseProxima"),value(tb,"flareOzoneLossPermille"));
+    CHECK(std::fabs(value(px,"flareDoseProxima")-1)<1e-9 && std::fabs(value(px,"flareOzoneLossPermille")-900)<1e-6);
+    CHECK(value(px,"flareSuperPerYear")>2.2 && value(px,"flareSuperPerYear")<8);
+    CHECK(value(te,"flareSuperPerYear")>3 && value(te,"flareSuperPerYear")<6.1);
+    // Closer in, more of the same flares: d gets more than e; e less than Proxima b.
+    CHECK(value(tb,"flareDoseProxima")>value(te,"flareDoseProxima") && value(te,"flareDoseProxima")<1);
+    // Stars without a measured flare frequency report none.
+    CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("flareDoseProxima"));
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
@@ -449,6 +467,7 @@ int main(int argc,char** argv) try {
     phase2();
     tides();
     shellTides();
+    flares();
     young();
     spread();
     errors();
