@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <unordered_map>
 
 namespace aiverse::genesis::morph {
@@ -156,9 +157,19 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
         Vec3 origin;
         for (int k = 0; k < 3; ++k) {
             origin[k] = lo[k] - pad*h;
-            dim[k] = int(std::ceil((hi[k] - lo[k])/h)) + 2*pad;   // cells
+            const double cells = std::ceil((hi[k] - lo[k])/h);
+            require(std::isfinite(cells) && cells >= 0 &&
+                    cells <= double(std::numeric_limits<int>::max() - 2*pad - 1),
+                    "blend grid dimension overflow");
+            dim[k] = int(cells) + 2*pad;   // cells
         }
         const long nx = dim[0] + 1, ny = dim[1] + 1, nz = dim[2] + 1;
+        // Check products before allocating or computing linear node indices.
+        const long maxIndex = std::numeric_limits<long>::max();
+        require(nx <= maxIndex/ny && nx*ny <= maxIndex/nz,
+                "blend grid index overflow");
+        require(static_cast<unsigned long long>(nx*ny*nz) <=
+                std::vector<float>().max_size(), "blend grid allocation overflow");
         auto node = [&](long x, long y, long z) { return (z*ny + y)*nx + x; };
         auto at = [&](long x, long y, long z) { return Vec3{origin[0] + x*h, origin[1] + y*h, origin[2] + z*h}; };
         std::vector<float> value(size_t(nx*ny*nz), 1.f);
