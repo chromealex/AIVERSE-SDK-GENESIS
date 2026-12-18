@@ -68,14 +68,18 @@ derives a `Placement` per craft and rebuilds the track ribbons.
 
 ## Models
 
-[Craft.h](../tools/reproduce/lunar/Craft.h) builds 17 procedural models from
-boxes, cylinders and spheres at published overall dimensions: Apollo LM
-descent stage, LRV, ALSEP central station, seismometer, retroreflector and
-SEP, Lunokhod, Surveyor, Luna sample-return and rover descent stages, Chang'e
-landers with and without a rover ramp, Yutu, Vikram, SLIM, Nova-C and Blue
-Ghost. They are illustrations: detail below about 5 cm is omitted, headings
-are unknown except the westward Apollo LMs, and the attitudes of tipped
-landers are approximate.
+[Craft.h](../tools/reproduce/lunar/Craft.h) builds 17 procedural models at
+published dimensions: Apollo LM descent stage, LRV, ALSEP central station
+with its RTG, seismometer, retroreflector and SEP, Lunokhod, Surveyor, Luna
+sample-return and rover descent stages, Chang'e landers with and without a
+rover ramp, Yutu, Vikram, SLIM, Nova-C and Blue Ghost. They carry the parts
+that read from a few metres: wire-mesh wheels with chevrons (LRV), spoked
+wheels with grousers (Lunokhod, Yutu), double wishbones and rocker-bogies,
+legs with shock absorbers, secondary struts and footpads, solar arrays with
+string gaps, umbrella and dish antennas, helical antennas, engine bells and
+verniers, cameras, seats, console and tool pallet. Detail below about 1 cm
+is omitted, headings are unknown except the westward Apollo LMs, and the
+attitudes of tipped landers are approximate.
 
 The Apollo LM descent stage uses the detailed NASA model instead
 (`docs/lunar/craft/lm.glb`, 47 344 triangles, legs, ladder, porch, struts

@@ -1,9 +1,11 @@
 // Procedural models of the spacecraft left on the Moon.
 // GPU-TWIN: exempt — one-time cosmetic mesh authoring, no simulation.
 //
-// Each model is an illustration built from boxes, cylinders and spheres at
-// the published overall dimensions (metres). Y is up, +Z is the front, the
-// origin is the ground contact. Detail below about 5 cm is omitted.
+// Each model is built from boxes, tubes, rings, dishes and rods at the
+// published dimensions (metres): wheels with spokes and treads, landing legs
+// with shock absorbers and secondary struts, solar arrays with their string
+// gaps, antennas, nozzles and cameras. Y is up, +Z is the front, the origin is
+// the ground contact. Detail below about 1 cm is omitted.
 #pragma once
 #include "engine/render/Renderer3D.h"
 
@@ -12,6 +14,7 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace lunar::craft {
@@ -151,191 +154,514 @@ namespace detail {
 inline r::float3 polar(float radius,float angle,float y) {
     return {radius*std::sin(angle),y,radius*std::cos(angle)};
 }
-// Apollo LM descent stage: 4.2 m octagonal body, legs on the four faces,
-// footpads 9.4 m apart, ladder and porch on the front (+Z) leg.
+inline void basis(r::float3 axis,r::float3& u,r::float3& w) {
+    const r::float3 ref=std::abs(axis.y)<.9f ? r::float3{0,1,0} : r::float3{1,0,0};
+    u=r::normalize(r::cross(axis,ref)); w=r::cross(axis,u);
+}
+// Ring tube of major radius R and tube radius t around an axis.
+inline void torus(Builder& b,Finish f,r::float3 c,r::float3 axis,float R,float t,int n=24,int m=6) {
+    axis=r::normalize(axis);
+    r::float3 u,w; basis(axis,u,w);
+    auto at=[&](int i,int j) {
+        const float a=6.2831853f*float(i)/n,p=6.2831853f*float(j)/m;
+        const auto d=u*std::cos(a)+w*std::sin(a);
+        return c+d*(R+t*std::cos(p))+axis*(t*std::sin(p));
+    };
+    for (int i=0;i<n;++i) for (int j=0;j<m;++j) b.quad(f,at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1));
+}
+// Paraboloid reflector opening along `axis` from its vertex `c`.
+inline void dish(Builder& b,Finish f,r::float3 c,r::float3 axis,float radius,float depth,int n=16,int rings=4) {
+    axis=r::normalize(axis);
+    r::float3 u,w; basis(axis,u,w);
+    auto at=[&](int i,int k) {
+        const float a=6.2831853f*float(i)/n,s=float(k)/rings;
+        return c+(u*std::cos(a)+w*std::sin(a))*(radius*s)+axis*(depth*s*s);
+    };
+    for (int k=0;k<rings;++k) for (int i=0;i<n;++i) b.quad(f,at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1));
+    torus(b,Silver,c+axis*depth,axis,radius,.008f,n,4);
+}
+// Open frame of rods along the edges of an axis-aligned box.
+inline void frame(Builder& b,Finish f,r::float3 c,r::float3 h,float radius) {
+    for (int k=0;k<4;++k) {
+        const float sa=(k&1)?1.f:-1.f,sb=(k&2)?1.f:-1.f;
+        b.rod(f,c+r::float3{-h.x,sa*h.y,sb*h.z},c+r::float3{h.x,sa*h.y,sb*h.z},radius);
+        b.rod(f,c+r::float3{sa*h.x,-h.y,sb*h.z},c+r::float3{sa*h.x,h.y,sb*h.z},radius);
+        b.rod(f,c+r::float3{sa*h.x,sb*h.y,-h.z},c+r::float3{sa*h.x,sb*h.y,h.z},radius);
+    }
+}
+// Solar array in the XZ plane of the current frame: cells, a frame and
+// the gaps between strings.
+inline void array(Builder& b,r::float3 c,float hx,float hz,int cols,int rows) {
+    b.box(Cells,c,{hx,.008f,hz});
+    b.box(Grey,c-r::float3{0,.012f,0},{hx,.004f,hz});
+    for (int i=0;i<=cols;++i) {
+        const float x=c.x-hx+2*hx*float(i)/cols;
+        b.box(Silver,{x,c.y+.009f,c.z},{.006f,.002f,hz});
+    }
+    for (int j=0;j<=rows;++j) {
+        const float z=c.z-hz+2*hz*float(j)/rows;
+        b.box(Silver,{c.x,c.y+.009f,z},{hx,.002f,.006f});
+    }
+}
+// Wheel turning about X: rims, hub, spokes and grousers or chevrons.
+inline void wheel(Builder& b,Finish tyre,r::float3 c,float radius,float width,int spokes,int treads,bool mesh) {
+    const r::float3 x{1,0,0};
+    for (float s:{-.5f,.5f}) torus(b,Silver,c+x*(s*width),x,radius-.01f,.012f,28,5);
+    if (mesh) b.tube(tyre,c-x*(width*.5f),c+x*(width*.5f),radius-.015f,radius-.015f,28,false);
+    else b.tube(tyre,c-x*(width*.45f),c+x*(width*.45f),radius*.55f,radius*.55f,20,true);
+    b.tube(Grey,c-x*(width*.55f),c+x*(width*.55f),radius*.16f,radius*.16f,10,true);
+    for (int i=0;i<spokes;++i) {
+        const float a=6.2831853f*float(i)/spokes;
+        const r::float3 d{0,std::cos(a),std::sin(a)};
+        for (float s:{-.42f,.42f}) b.rod(Silver,c+x*(s*width*.6f)+d*(radius*.16f),c+x*(s*width)+d*(radius-.02f),.007f);
+    }
+    for (int i=0;i<treads;++i) {
+        const float a=6.2831853f*(float(i)+.5f)/treads;
+        const r::float3 d{0,std::cos(a),std::sin(a)},e{0,-std::sin(a),std::cos(a)};
+        if (mesh) {   // titanium chevrons over half the width each side
+            b.rod(Silver,c+d*radius+x*(-width*.5f),c+d*radius+e*.03f,.006f);
+            b.rod(Silver,c+d*radius+e*.03f,c+d*radius+x*(width*.5f),.006f);
+        } else b.rod(Silver,c+d*radius+x*(-width*.5f),c+d*radius+x*(width*.5f),.012f);
+    }
+}
+// Landing leg with a primary strut, two secondary struts and a footpad.
+inline void strutLeg(Builder& b,Finish f,r::float3 hinge,r::float3 a,r::float3 c,r::float3 pad,
+                     float padRadius,float strut) {
+    const r::float3 foot=pad+r::float3{0,.14f,0};
+    b.tube(f,hinge,hinge+(foot-hinge)*.55f,strut*1.25f,strut*1.25f,8,false);   // shock absorber
+    b.rod(f,hinge+(foot-hinge)*.5f,foot,strut);
+    b.rod(f,a,foot+(hinge-foot)*.45f,strut*.6f);
+    b.rod(f,c,foot+(hinge-foot)*.45f,strut*.6f);
+    b.tube(Silver,{pad.x,0,pad.z},{pad.x,.08f,pad.z},padRadius*.92f,padRadius,18,true);
+    b.ball(Silver,foot,strut*1.6f,8);
+}
+inline void nozzle(Builder& b,r::float3 c,float throat,float exit,float length) {
+    b.tube(Dark,c,c-r::float3{0,length,0},throat,exit,16,false);
+    torus(b,Grey,c-r::float3{0,length,0},{0,1,0},exit,.01f,16,4);
+}
+inline void ladder(Builder& b,r::float3 top,r::float3 bottom,float half,int rungs) {
+    const r::float3 x{half,0,0};
+    b.rod(Silver,top-x,bottom-x,.018f);
+    b.rod(Silver,top+x,bottom+x,.018f);
+    for (int k=1;k<rungs;++k) {
+        const auto p=top+(bottom-top)*(float(k)/rungs);
+        b.box(Silver,p,{half,.012f,.03f});
+    }
+}
+
+// Apollo LM descent stage (used when docs/lunar/craft/lm.glb is missing):
+// 4.2 m octagonal body, legs on the four faces, footpads 9.4 m apart,
+// ladder and porch on the front (+Z) leg.
 inline void lm(Builder& b) {
     b.tube(Foil,{0,.95f,0},{0,2.60f,0},2.27f,2.27f,8,true,.3927f);
     b.box(Grey,{0,2.64f,0},{1.5f,.04f,1.5f});
-    b.tube(Dark,{0,.95f,0},{0,.35f,0},.25f,.74f,16,false);
+    nozzle(b,{0,.95f,0},.30f,.74f,.60f);
     for (int i=0;i<4;++i) {
         const float a=1.5707963f*i;
-        b.leg(Silver,polar(2.1f,a,2.3f),polar(2.0f,a,1.0f),polar(4.7f,a,0),.47f,.08f);
+        strutLeg(b,Silver,polar(2.1f,a,2.3f),polar(2.0f,a+.45f,1.0f),polar(2.0f,a-.45f,1.0f),polar(4.25f,a,0),.47f,.07f);
     }
-    for (int k=0;k<9;++k) {
-        const float t=k/9.f;
-        const auto c=polar(2.3f+2.2f*t,0,2.3f-1.9f*t);
-        b.box(Silver,c,{.35f,.02f,.03f});
-    }
+    ladder(b,{0,2.3f,2.45f},{0,.45f,4.1f},.25f,9);
     b.box(Silver,{0,2.62f,2.45f},{.45f,.03f,.25f});
     b.box(White,{1.3f,1.6f,2.2f},{.35f,.35f,.06f});   // MESA stowage
 }
-// Lunar Roving Vehicle: 3.1 m long, 1.83 m track, 0.81 m wire wheels.
+
+// Lunar Roving Vehicle: 3.1 m long, 2.29 m wheelbase, 1.83 m track,
+// 0.81 m wire-mesh wheels with titanium chevrons, fenders, two seats,
+// console and hand controller, LCRU, high-gain umbrella, TV camera and
+// the tool pallet at the back.
 inline void lrv(Builder& b) {
-    b.box(Silver,{0,.48f,0},{.60f,.06f,1.30f});
+    // Three-part chassis of 2219 aluminium tube.
+    frame(b,Silver,{0,.50f,0},{.56f,.04f,1.20f},.018f);
+    for (float z:{-.42f,.42f}) b.rod(Silver,{-.56f,.50f,z},{.56f,.50f,z},.016f);
+    b.box(Grey,{0,.47f,0},{.54f,.012f,.40f});                  // floor panel
     for (int i=0;i<4;++i) {
-        const float x=(i&1) ? .915f : -.915f,z=(i&2) ? 1.15f : -1.15f;
-        b.tube(Grey,{x-.115f,.41f,z},{x+.115f,.41f,z},.41f,.41f,16);
-        b.box(Grey,{x,.86f,z},{.15f,.02f,.48f});
+        const float x=(i&1) ? .915f : -.915f,z=(i&2) ? 1.145f : -1.145f,s=(i&1)?1.f:-1.f;
+        wheel(b,Grey,{x,.41f,z},.41f,.23f,8,18,true);
+        // Double wishbone and traction drive.
+        for (float y:{.38f,.56f}) {
+            b.rod(Silver,{s*.56f,y,z-.18f},{x-s*.12f,.45f,z},.014f);
+            b.rod(Silver,{s*.56f,y,z+.18f},{x-s*.12f,.45f,z},.014f);
+        }
+        b.tube(Dark,{x-s*.16f,.41f,z},{x-s*.09f,.41f,z},.11f,.11f,12,true);
+        // Fender over the top half of the wheel.
+        for (int k=0;k<6;++k) {
+            const float a0=-.3f+3.7f*k/6,a1=-.3f+3.7f*(k+1)/6;
+            auto at=[&](float a,float dx) { return r::float3{x+dx,.41f+.47f*std::sin(a),z+.47f*std::cos(a)}; };
+            if (std::sin(a0)<-.05f && std::sin(a1)<-.05f) continue;
+            b.quad(Silver,at(a0,-.14f),at(a0,.14f),at(a1,.14f),at(a1,-.14f));
+        }
     }
-    for (float z:{-.25f,.35f}) for (float x:{-.35f,.35f}) {
-        b.box(Grey,{x,.62f,z},{.22f,.04f,.22f});
-        b.box(Grey,{x,.86f,z-.22f},{.22f,.22f,.03f});
+    // Seats: tubular frames with webbing, backs, footrests and armrests.
+    for (float x:{-.33f,.33f}) {
+        frame(b,Silver,{x,.66f,.10f},{.22f,.02f,.22f},.012f);
+        b.box(Grey,{x,.67f,.10f},{.20f,.006f,.20f});
+        b.place(r::mat4::translate({x,.66f,-.12f})*r::mat4::rotateX(-.25f));
+        frame(b,Silver,{0,.22f,0},{.22f,.22f,.012f},.012f);
+        b.box(Grey,{0,.22f,0},{.20f,.20f,.004f});
+        b.reset();
+        b.rod(Silver,{x-.22f,.66f,.32f},{x-.22f,.50f,.62f},.012f);
+        b.box(Grey,{x,.50f,.64f},{.20f,.01f,.08f});
+        b.rod(Silver,{x+.22f,.66f,-.10f},{x+.22f,.82f,.15f},.010f);
     }
-    b.rod(Silver,{0,.55f,.85f},{0,1.05f,.95f},.03f);
-    b.box(Dark,{0,1.08f,.95f},{.25f,.12f,.08f});
-    b.rod(Silver,{.25f,.55f,1.15f},{.25f,1.55f,1.15f},.025f);
-    b.tube(Silver,{.25f,1.55f,1.15f},{.25f,1.75f,1.3f},.48f,.05f,16);
-    b.box(Dark,{-.25f,1.05f,1.25f},{.12f,.10f,.15f});
+    // Control and display console with the T-handle hand controller.
+    b.rod(Silver,{0,.52f,.55f},{0,1.00f,.70f},.025f);
+    b.place(r::mat4::translate({0,1.04f,.72f})*r::mat4::rotateX(-.5f));
+    b.box(Dark,{0,0,0},{.24f,.15f,.035f});
+    for (int i=0;i<4;++i) b.disc(White,{-.15f+.10f*i,.06f,.036f},.025f,.004f,10);
+    b.reset();
+    b.rod(Grey,{0,.68f,.30f},{0,.84f,.30f},.015f);
+    b.box(Dark,{0,.86f,.30f},{.07f,.02f,.02f});
+    // Forward chassis: batteries under a dust cover, LCRU, antennas, camera.
+    b.box(White,{0,.62f,1.00f},{.40f,.10f,.18f});
+    b.box(White,{0,.80f,1.32f},{.20f,.12f,.14f});                 // LCRU
+    b.box(Silver,{0,.93f,1.32f},{.20f,.004f,.14f});               // radiator mirror
+    b.rod(Silver,{-.25f,.70f,1.25f},{-.25f,1.50f,1.25f},.02f);
+    b.place(r::mat4::translate({-.25f,1.50f,1.25f})*r::mat4::rotateX(-.8f));
+    dish(b,Silver,{0,0,0},{0,1,0},.46f,.14f,16,3);
+    for (int i=0;i<8;++i) b.rod(Silver,{0,0,0},polar(.46f,.7854f*i,.14f),.004f);
+    b.rod(Silver,{0,0,0},{0,.38f,0},.006f);
+    b.reset();
+    b.rod(Silver,{.25f,.70f,1.30f},{.25f,1.45f,1.30f},.012f);     // low-gain helix
+    for (int k=0;k<8;++k) torus(b,Silver,{.25f,1.10f+.04f*k,1.30f},{0,1,0},.035f,.004f,10,3);
+    b.rod(Silver,{0,.92f,1.40f},{0,1.30f,1.48f},.02f);            // GCTA mast
+    b.box(White,{0,1.37f,1.50f},{.10f,.08f,.15f});
+    b.tube(Dark,{0,1.37f,1.65f},{0,1.37f,1.72f},.045f,.05f,10,true);
+    // Aft chassis: pallet with tongs, rake, scoop and sample bags.
+    frame(b,Silver,{0,.78f,-1.30f},{.45f,.25f,.12f},.012f);
+    b.box(Grey,{0,.60f,-1.30f},{.44f,.01f,.11f});
+    for (int k=0;k<5;++k) b.rod(Silver,{-.35f+.17f*k,.60f,-1.30f},{-.38f+.17f*k,1.25f,-1.36f},.008f);
+    b.box(White,{.25f,.85f,-1.30f},{.12f,.12f,.08f});
 }
-// Apollo surface experiments.
+
+// Apollo surface experiments: ALSEP central station with its sunshade and
+// helical antenna, RTG, passive seismometer, laser reflector, SEP.
 inline void alsep(Builder& b) {
-    b.box(Silver,{0,.22f,0},{.35f,.15f,.22f});
-    b.box(White,{0,.55f,0},{.40f,.01f,.30f});
-    for (float x:{-.35f,.35f}) b.rod(Silver,{x,.37f,0},{x,.55f,0},.015f);
-    b.rod(Silver,{.2f,.37f,.1f},{.2f,1.2f,.1f},.02f);
-    b.tube(Silver,{.2f,1.2f,.1f},{.2f,1.25f,.18f},.06f,.02f,8);
+    b.box(White,{0,.20f,0},{.35f,.14f,.22f});
+    b.box(Silver,{0,.35f,0},{.36f,.004f,.23f});                    // radiator
+    for (float x:{-.30f,.30f}) for (float z:{-.18f,.18f}) b.rod(Silver,{x,.34f,z},{x,.62f,z},.008f);
+    b.box(White,{0,.63f,0},{.40f,.006f,.30f});                     // sunshade
+    b.rod(Silver,{.2f,.36f,.1f},{.2f,1.25f,.1f},.018f);
+    for (int k=0;k<6;++k) torus(b,Silver,{.2f,.95f+.05f*k,.1f},{0,1,0},.045f,.004f,10,3);
+    b.ball(Grey,{.2f,1.25f,.1f},.03f,8);
+    // SNAP-27 RTG a few metres away on its own stand, cooling fins.
+    const r::float3 g{2.2f,0,.4f};
+    b.rod(Silver,g+r::float3{-.15f,0,-.15f},g+r::float3{0,.12f,0},.01f);
+    b.rod(Silver,g+r::float3{.15f,0,-.15f},g+r::float3{0,.12f,0},.01f);
+    b.rod(Silver,g+r::float3{0,0,.2f},g+r::float3{0,.12f,0},.01f);
+    b.tube(Dark,g+r::float3{0,.12f,0},g+r::float3{0,.58f,0},.10f,.10f,12,true);
+    for (int i=0;i<8;++i) {
+        const float a=.7854f*i;
+        b.quad(Dark,g+polar(.10f,a,.14f),g+polar(.20f,a,.14f),g+polar(.20f,a,.56f),g+polar(.10f,a,.56f));
+    }
+    for (float z:{-.6f,-.3f,0.f,.3f}) b.rod(Black,{.36f,.03f,z*.1f},g+r::float3{-.2f,.03f,z*.1f},.004f);
 }
 inline void pse(Builder& b) {
-    b.disc(Silver,{0,0,0},.75f,.01f,20);
-    b.tube(Foil,{0,0,0},{0,.38f,0},.23f,.20f,16);
+    b.disc(Silver,{0,0,0},.75f,.01f,24);
+    for (int i=0;i<12;++i) b.quad(Silver,polar(.20f,.5236f*i,.012f),polar(.75f,.5236f*i,.012f),
+                                  polar(.75f,.5236f*(i+.5f),.016f),polar(.20f,.5236f*(i+.5f),.016f));
+    b.tube(Foil,{0,0,0},{0,.38f,0},.23f,.20f,20);
+    b.disc(Silver,{0,.38f,0},.21f,.01f,20);
+    b.rod(Black,{.2f,.02f,0},{1.6f,.02f,.3f},.004f);
 }
 inline void lrrr(Builder& b) {
-    b.box(Silver,{0,.15f,0},{.05f,.15f,.05f});
+    for (int i=0;i<3;++i) b.rod(Silver,polar(.25f,2.0943951f*i,0),{0,.30f,0},.012f);
+    b.box(Silver,{0,.15f,0},{.04f,.15f,.04f});
     b.place(r::mat4::translate({0,.40f,0})*r::mat4::rotateX(.35f));
     b.box(Grey,{0,0,0},{.23f,.03f,.23f});
-    for (int i=0;i<5;++i) for (int j=0;j<5;++j)
-        b.box(Black,{-.18f+.09f*i,.032f,-.18f+.09f*j},{.035f,.003f,.035f});
+    for (int i=0;i<10;++i) for (int j=0;j<10;++j) {
+        const r::float3 c{-.205f+.0455f*i,.031f,-.205f+.0455f*j};
+        b.tube(Black,c,c+r::float3{0,.004f,0},.019f,.019f,6,true);
+    }
     b.reset();
 }
 inline void sep(Builder& b) {
     b.box(White,{0,.2f,0},{.25f,.2f,.20f});
-    b.box(Cells,{0,.42f,0},{.30f,.01f,.24f});
-}
-// Lunokhod: 2.2 m tub on eight 0.51 m wheels, lid open as a solar panel.
-inline void lunokhod(Builder& b) {
-    b.tube(Silver,{0,.52f,0},{0,1.20f,0},.72f,.95f,16,true);
-    b.box(Silver,{0,.45f,0},{.62f,.10f,1.0f});
-    for (float x:{-.80f,.80f}) for (float z:{-.95f,-.32f,.32f,.95f})
-        b.tube(Grey,{x-.10f,.255f,z},{x+.10f,.255f,z},.255f,.255f,12);
-    b.place(r::mat4::translate({0,1.22f,-.95f})*r::mat4::rotateX(-1.05f));
-    b.box(Grey,{0,0,.95f},{.95f,.02f,.95f});
-    b.box(Cells,{0,.025f,.95f},{.90f,.005f,.90f});
+    b.place(r::mat4::translate({0,.42f,0}));
+    array(b,{0,0,0},.30f,.24f,6,5);
     b.reset();
-    b.box(Dark,{-.25f,.95f,1.0f},{.08f,.08f,.10f});
-    b.box(Dark,{.25f,.95f,1.0f},{.08f,.08f,.10f});
-    b.box(Silver,{0,.85f,1.05f},{.18f,.06f,.04f});   // retroreflector
-    b.rod(Silver,{.5f,1.2f,.5f},{.5f,1.9f,.5f},.012f);
-    b.tube(Silver,{-.5f,1.2f,.6f},{-.5f,1.55f,.75f},.03f,.22f,12,false);
-    b.ball(Silver,{0,1.0f,-1.05f},.12f,8);
+    for (int i=0;i<4;++i) {   // crossed dipole antennas laid on the ground
+        const float a=1.5707963f*i;
+        b.rod(White,polar(.3f,a,.01f),polar(35.f,a,.01f),.004f);
+    }
 }
+
+// Lunokhod 1/2: magnesium tub on eight 0.51 m wheels (2.22 m wheelbase,
+// 1.60 m track), the lid opened back as a solar array, two forward TV
+// cameras, panorama cameras, the French retroreflector, the conical
+// directional antenna, a whip antenna and the polonium heat source.
+inline void lunokhod(Builder& b) {
+    // Bowl and convex sides of the instrument tub.
+    b.tube(Silver,{0,.62f,0},{0,1.20f,0},.92f,1.06f,24,false);
+    b.tube(Silver,{0,.45f,0},{0,.62f,0},.70f,.92f,24,true);
+    torus(b,Grey,{0,1.20f,0},{0,1,0},1.06f,.025f,32,5);
+    b.disc(Grey,{0,1.20f,0},1.05f,.03f,32);
+    b.box(Silver,{0,.42f,0},{.66f,.08f,1.12f});                     // chassis
+    for (float x:{-.80f,.80f}) for (float z:{-1.11f,-.37f,.37f,1.11f}) {
+        wheel(b,Grey,{x,.255f,z},.255f,.20f,8,12,false);
+        b.tube(Dark,{x*.86f,.255f,z},{x*.78f,.255f,z},.07f,.07f,10,true);   // hub motor
+        b.rod(Silver,{x*.78f,.255f,z},{x*.66f,.40f,z},.02f);
+    }
+    // Hinged lid opened back over the rear: solar cells inside.
+    b.place(r::mat4::translate({0,1.24f,-1.0f})*r::mat4::rotateX(-1.05f));
+    b.tube(Grey,{0,-.05f,1.0f},{0,.02f,1.0f},1.06f,1.0f,24,true);
+    array(b,{0,.03f,1.0f},.68f,.68f,8,8);
+    b.reset();
+    // Forward face: cameras behind ports, reflector, odometer wheel.
+    for (float x:{-.28f,.28f}) {
+        b.tube(Dark,{x,.98f,.98f},{x,.98f,1.10f},.07f,.06f,12,true);
+        b.tube(Grey,{x,.98f,1.10f},{x,.98f,1.12f},.075f,.075f,12,false);
+    }
+    b.box(Silver,{0,.80f,1.08f},{.22f,.07f,.04f});
+    for (int i=0;i<7;++i) b.tube(Black,{-.18f+.06f*i,.80f,1.12f},{-.18f+.06f*i,.80f,1.125f},.025f,.025f,6,true);
+    for (float x:{-.72f,.72f}) for (float z:{-.55f,.55f})            // panorama cameras
+        b.tube(Grey,{x,1.0f,z},{x,1.1f,z},.04f,.04f,10,true);
+    wheel(b,Silver,{0,.13f,-1.48f},.13f,.04f,6,0,false);
+    b.rod(Silver,{0,.13f,-1.48f},{0,.42f,-1.1f},.012f);
+    // Antennas: directional cone on a two-axis mount and a whip.
+    b.rod(Silver,{-.45f,1.22f,.55f},{-.45f,1.55f,.55f},.02f);
+    b.tube(Silver,{-.45f,1.55f,.55f},{-.45f,1.70f,.80f},.04f,.20f,16,false);
+    b.rod(Silver,{-.45f,1.62f,.68f},{-.45f,1.92f,1.10f},.006f);
+    b.rod(Silver,{.55f,1.22f,.45f},{.55f,2.30f,.45f},.008f);
+    b.rod(Silver,{.30f,1.22f,.70f},{.30f,1.75f,.70f},.008f);
+    // Polonium-210 heat source at the back.
+    b.tube(Dark,{0,1.0f,-1.06f},{0,1.0f,-1.30f},.13f,.13f,12,true);
+    for (int i=0;i<6;++i) b.box(Dark,polar(.16f,1.0472f*i,1.0f)+r::float3{0,0,-1.18f},{.012f,.06f,.10f});
+}
+
 // Luna descent stage: four spherical tanks under a deck, four legs.
 inline void lunaStage(Builder& b) {
-    for (int i=0;i<4;++i) b.ball(Silver,polar(.75f,.7854f+1.5707963f*i,.95f),.48f,12);
-    b.box(Grey,{0,1.45f,0},{1.05f,.06f,1.05f});
-    b.tube(Dark,{0,.9f,0},{0,.45f,0},.12f,.30f,12,false);
     for (int i=0;i<4;++i) {
         const float a=.7854f+1.5707963f*i;
-        b.leg(Silver,polar(1.25f,a,1.4f),polar(1.0f,a,.8f),polar(2.2f,a,0),.32f,.05f);
+        b.ball(Silver,polar(.75f,a,.95f),.48f,16);
+        torus(b,Grey,polar(.75f,a,.95f),{0,1,0},.48f,.012f,20,4);
+        b.tube(Grey,polar(1.15f,a+.5f,.9f),polar(1.15f,a+.5f,1.25f),.12f,.12f,10,true);   // small tanks
     }
+    b.box(Grey,{0,1.45f,0},{1.05f,.06f,1.05f});
+    frame(b,Silver,{0,1.15f,0},{1.0f,.28f,1.0f},.02f);
+    nozzle(b,{0,.95f,0},.10f,.30f,.45f);
+    for (int k=0;k<2;++k) nozzle(b,{k?.45f:-.45f,.95f,0},.04f,.09f,.25f);   // verniers
+    for (int i=0;i<4;++i) {
+        const float a=.7854f+1.5707963f*i;
+        strutLeg(b,Silver,polar(1.25f,a,1.4f),polar(1.0f,a+.35f,.8f),polar(1.0f,a-.35f,.8f),polar(2.2f,a,0),.32f,.05f);
+    }
+    b.box(White,{1.1f,1.25f,0},{.06f,.2f,.35f});                       // instrument bays
+    b.box(White,{-1.1f,1.25f,0},{.06f,.2f,.35f});
 }
 inline void lunaRover(Builder& b) {
     lunaStage(b);
-    for (float side:{1.f,-1.f}) for (float x:{-.55f,.55f})
-        b.rod(Silver,{x,1.48f,side*1.05f},{x,.03f,side*3.0f},.04f);
+    for (float side:{1.f,-1.f}) for (float x:{-.55f,.55f}) {
+        b.rod(Silver,{x,1.48f,side*1.05f},{x,.03f,side*3.0f},.035f);
+        for (int k=1;k<6;++k) {
+            const float t=k/6.f;
+            b.rod(Silver,{-.55f,1.48f-1.45f*t,side*(1.05f+1.95f*t)},{.55f,1.48f-1.45f*t,side*(1.05f+1.95f*t)},.01f);
+        }
+    }
 }
 inline void lunaReturn(Builder& b) {
     lunaStage(b);
-    b.tube(White,{0,1.5f,0},{0,2.2f,0},.55f,.55f,10);
-    b.rod(Silver,{.9f,1.5f,.9f},{1.8f,.4f,1.9f},.03f);   // sample arm
+    b.tube(White,{0,1.5f,0},{0,2.2f,0},.55f,.55f,16);
+    b.ball(Silver,{0,2.2f,0},.35f,12);
+    // Drill boom on its arm and the sample arm folded to the return stage.
+    b.rod(Silver,{.9f,1.5f,.9f},{1.8f,.4f,1.9f},.03f);
+    b.tube(Grey,{1.8f,.4f,1.9f},{1.8f,.05f,1.9f},.05f,.03f,10,true);
     b.tube(Silver,{-.6f,1.5f,-.6f},{-.6f,2.6f,-.6f},.02f,.02f,6,false);
+    for (int i=0;i<4;++i) b.rod(Silver,polar(.75f,.7854f+1.5707963f*i,1.5f),polar(.45f,.7854f+1.5707963f*i,2.0f),.015f);
 }
-// Surveyor: 3 m triangular frame with a mast, legs 4.3 m apart.
+
+// Surveyor: tubular aluminium tripod 3 m tall, legs 4.3 m apart with
+// crushable footpads and shock absorbers, two thermal compartments, the
+// planar antenna and solar panel on the mast, omni antennas on booms, the
+// mirror-scanning TV camera and three vernier engines.
 inline void surveyor(Builder& b) {
     for (int i=0;i<3;++i) {
         const float a=2.0943951f*i,c=a+2.0943951f;
-        b.rod(Silver,polar(.95f,a,.85f),polar(.95f,c,.85f),.035f);
-        b.leg(Silver,polar(.95f,a,.85f),polar(.55f,a,1.3f),polar(2.15f,a,0),.30f,.05f);
+        // Spaceframe: lower ring, apex struts and diagonals.
+        b.rod(Silver,polar(.95f,a,.85f),polar(.95f,c,.85f),.03f);
         b.rod(Silver,polar(.95f,a,.85f),{0,3.0f,0},.025f);
+        b.rod(Silver,polar(.95f,a,.85f),polar(.55f,c,1.9f),.018f);
+        b.rod(Silver,polar(.55f,a,1.9f),polar(.55f,c,1.9f),.018f);
+        strutLeg(b,Silver,polar(.95f,a,.85f),polar(.55f,a+.4f,1.3f),polar(.55f,a-.4f,1.3f),polar(2.15f,a,0),.30f,.045f);
+        b.box(Grey,polar(1.0f,a,.62f),{.06f,.06f,.06f});                // crushable block
+        nozzle(b,polar(.75f,a+1.0472f,.80f),.03f,.07f,.22f);            // vernier
+        b.ball(Silver,polar(.55f,a+1.0472f,1.05f),.16f,10);             // propellant tanks
     }
     b.rod(Silver,{0,.6f,0},{0,3.3f,0},.04f);
-    b.box(White,{.55f,1.05f,-.2f},{.28f,.20f,.22f});
-    b.box(White,{-.45f,1.05f,.35f},{.22f,.20f,.22f});
+    // Thermal compartments: white boxes with louvred mirror tops.
+    for (auto [c,h]:{std::pair{r::float3{.55f,1.05f,-.2f},r::float3{.28f,.20f,.22f}},
+                    std::pair{r::float3{-.45f,1.05f,.35f},r::float3{.22f,.20f,.22f}}}) {
+        b.box(White,c,h);
+        for (int k=0;k<5;++k) b.box(Silver,c+r::float3{-h.x+.06f+k*(2*h.x-.12f)/4,h.y+.004f,0},{.025f,.003f,h.z*.9f});
+    }
+    // Planar array antenna and solar panel at the top of the mast.
     b.place(r::mat4::translate({0,3.3f,0})*r::mat4::rotateX(.6f));
-    b.box(Cells,{0,0,.45f},{.43f,.02f,.43f});
-    b.box(Silver,{0,0,-.4f},{.30f,.02f,.30f});
+    array(b,{0,0,.45f},.43f,.43f,6,6);
+    b.box(Silver,{0,0,-.4f},{.30f,.015f,.30f});
+    for (int i=0;i<6;++i) for (int j=0;j<6;++j) b.box(Grey,{-.25f+.1f*i,.016f,-.65f+.1f*j},{.035f,.002f,.035f});
     b.reset();
-    b.box(White,{0,1.0f,.75f},{.12f,.18f,.12f});   // TV camera
+    for (float s:{-1.f,1.f}) {   // omni antennas on folding booms
+        b.rod(Silver,{0,2.4f,0},{s*1.05f,2.15f,-.35f},.012f);
+        b.tube(Silver,{s*1.05f,2.15f,-.35f},{s*1.05f,2.45f,-.35f},.03f,.0f,10,true);
+    }
+    // TV camera: vertical body with the hooded mirror assembly.
+    b.tube(White,{0,.95f,.75f},{0,1.45f,.75f},.10f,.10f,14,true);
+    b.tube(Silver,{0,1.45f,.75f},{0,1.62f,.80f},.10f,.07f,14,true);
+    b.box(Dark,{0,1.52f,.86f},{.06f,.05f,.02f});
+    // Surface sampler (Surveyor 3 and 7): pantograph arm with its scoop.
+    b.rod(Silver,{.3f,.9f,.6f},{.9f,.5f,1.4f},.015f);
+    b.rod(Silver,{.36f,.95f,.6f},{.95f,.55f,1.4f},.015f);
+    b.box(Grey,{.95f,.45f,1.45f},{.06f,.04f,.08f});
 }
-// Chang'e: 2.5 m octagonal gold body on four legs, two solar wings.
+
+// Chang'e 3/4/6: gold body with four legs, two solar wings, a camera mast
+// and (with a rover) the twin transfer rails.
 inline void changeStage(Builder& b) {
     b.tube(Foil,{0,.9f,0},{0,2.1f,0},1.4f,1.4f,8,true,.3927f);
-    b.tube(Dark,{0,.9f,0},{0,.35f,0},.2f,.45f,12,false);
+    for (int i=0;i<8;++i) {   // blanket seams and black radiator strips
+        const float a=.3927f+.7854f*i;
+        b.rod(Grey,polar(1.30f,a,.9f),polar(1.30f,a,2.1f),.008f);
+        if (i%2) b.quad(Black,polar(1.25f,a+.18f,1.3f),polar(1.25f,a+.6f,1.3f),polar(1.25f,a+.6f,1.9f),polar(1.25f,a+.18f,1.9f));
+    }
+    b.box(White,{0,2.12f,0},{1.0f,.02f,1.0f});
+    nozzle(b,{0,.9f,0},.15f,.45f,.55f);
     for (int i=0;i<4;++i) {
         const float a=.7854f+1.5707963f*i;
-        b.leg(Silver,polar(1.3f,a,1.9f),polar(1.25f,a,1.0f),polar(2.6f,a,0),.40f,.07f);
+        strutLeg(b,Silver,polar(1.3f,a,1.9f),polar(1.25f,a+.4f,1.0f),polar(1.25f,a-.4f,1.0f),polar(2.6f,a,0),.40f,.07f);
     }
+    for (int i=0;i<4;++i) b.ball(Grey,polar(.75f,1.5707963f*i,.75f),.2f,10);   // tanks below the deck
 }
 inline void changeLander(Builder& b) {
     changeStage(b);
     for (float s:{-1.f,1.f}) {
-        b.box(Cells,{s*1.55f,2.75f,0},{.02f,.70f,.95f});
+        b.place(r::mat4::translate({s*1.55f,2.75f,0})*r::mat4::rotateZ(s*1.5707963f));
+        array(b,{0,0,0},.70f,.95f,6,8);
+        b.reset();
         b.rod(Silver,{s*1.3f,2.0f,0},{s*1.55f,2.1f,0},.03f);
     }
     b.rod(Silver,{0,2.1f,-.6f},{0,3.2f,-.6f},.04f);
     b.box(White,{0,3.3f,-.6f},{.25f,.12f,.12f});
-    for (float x:{-.5f,.5f}) b.rod(Silver,{x,2.0f,1.35f},{x,.03f,3.2f},.035f);   // rover ramp
+    for (float x:{-.12f,.12f}) b.tube(Dark,{x,3.3f,-.48f},{x,3.3f,-.44f},.04f,.04f,10,true);
+    b.place(r::mat4::translate({.7f,2.12f,-.5f}));
+    dish(b,Silver,{0,0,0},{0,1,0},.35f,.10f,16,3);
+    b.reset();
+    // Rover transfer: two rails from the deck to the ground.
+    for (float x:{-.5f,.5f}) {
+        b.rod(Silver,{x,2.0f,1.35f},{x,.03f,3.2f},.035f);
+        b.box(Grey,{x,1.0f,2.3f},{.06f,.01f,.04f});
+    }
+    b.tube(Dark,{-.9f,2.12f,.6f},{-.9f,2.55f,.6f},.12f,.12f,12,true);   // RTG / instruments
 }
 inline void changeReturn(Builder& b) {
     changeStage(b);
-    for (float s:{-1.f,1.f}) b.box(Cells,{s*2.3f,2.0f,0},{.85f,.02f,.75f});
-    b.tube(Silver,{0,2.1f,0},{0,2.5f,0},.9f,.7f,8,true,.3927f);
-    b.rod(Silver,{.9f,2.1f,.8f},{1.5f,2.9f,1.3f},.03f);
-    b.box(White,{1.5f,3.0f,1.3f},{.02f,.30f,.45f});   // flag panel
-}
-// Yutu: 1.5 x 1 m gold body on six 0.3 m wheels with a camera mast.
-inline void yutu(Builder& b) {
-    b.box(Foil,{0,.62f,0},{.50f,.25f,.75f});
-    for (float x:{-.58f,.58f}) for (float z:{-.55f,0.f,.55f})
-        b.tube(Silver,{x-.07f,.15f,z},{x+.07f,.15f,z},.15f,.15f,12);
     for (float s:{-1.f,1.f}) {
-        b.place(r::mat4::translate({s*.5f,.88f,0})*r::mat4::rotateZ(s*.35f));
-        b.box(Cells,{s*.45f,0,0},{.45f,.01f,.70f});
+        b.place(r::mat4::translate({s*2.3f,2.0f,0}));
+        array(b,{0,0,0},.85f,.75f,8,6);
         b.reset();
     }
-    b.rod(Silver,{0,.87f,.6f},{0,1.45f,.6f},.03f);
-    b.box(White,{0,1.5f,.6f},{.22f,.07f,.08f});
+    b.tube(Silver,{0,2.1f,0},{0,2.5f,0},.9f,.7f,8,true,.3927f);
+    for (int i=0;i<4;++i) b.rod(Silver,polar(.9f,.7854f+1.5707963f*i,2.5f),polar(.4f,.7854f+1.5707963f*i,2.9f),.02f);
+    b.rod(Silver,{.9f,2.1f,.8f},{1.5f,2.9f,1.3f},.03f);
+    b.box(White,{1.5f,3.0f,1.3f},{.02f,.30f,.45f});   // flag panel
+    b.rod(Silver,{-.9f,2.1f,-.6f},{-1.7f,2.4f,-1.4f},.03f);              // sampling arm
+    b.box(Grey,{-1.75f,2.35f,-1.45f},{.08f,.06f,.08f});
 }
+// Yutu: 1.5 x 1 m gold body on six 0.3 m wheels, rocker-bogie, two solar
+// wings, the camera mast and the high-gain dish.
+inline void yutu(Builder& b) {
+    b.box(Foil,{0,.62f,0},{.50f,.25f,.75f});
+    b.box(White,{0,.88f,0},{.48f,.01f,.72f});
+    for (float x:{-.62f,.62f}) {
+        for (float z:{-.55f,0.f,.55f}) wheel(b,Silver,{x,.15f,z},.15f,.14f,6,14,false);
+        b.rod(Silver,{x,.15f,.55f},{x*.85f,.45f,.15f},.02f);          // rocker
+        b.rod(Silver,{x*.85f,.45f,.15f},{x,.15f,-.25f},.02f);
+        b.rod(Silver,{x,.15f,0},{x,.15f,-.55f},.02f);                 // bogie
+        b.rod(Silver,{x*.85f,.45f,.15f},{.5f*(x>0?1:-1),.5f,.15f},.025f);
+    }
+    for (float s:{-1.f,1.f}) {
+        b.place(r::mat4::translate({s*.5f,.88f,0})*r::mat4::rotateZ(s*.35f));
+        array(b,{s*.45f,0,0},.45f,.70f,4,6);
+        b.reset();
+    }
+    b.rod(Silver,{0,.89f,.6f},{0,1.45f,.6f},.03f);
+    b.box(White,{0,1.5f,.6f},{.22f,.07f,.08f});
+    for (float x:{-.15f,.15f}) b.tube(Dark,{x,1.5f,.68f},{x,1.5f,.72f},.035f,.035f,10,true);
+    b.rod(Silver,{-.3f,.89f,-.3f},{-.3f,1.25f,-.3f},.02f);
+    b.place(r::mat4::translate({-.3f,1.25f,-.3f})*r::mat4::rotateX(-.4f));
+    dish(b,Silver,{0,0,0},{0,1,0},.15f,.05f,12,2);
+    b.reset();
+    b.rod(Silver,{.35f,.89f,.75f},{.35f,.6f,1.05f},.015f);               // robotic arm
+}
+// Vikram: 2 m box with solar panels on the faces, four legs, the Pragyan ramp.
 inline void vikram(Builder& b) {
     b.box(Foil,{0,1.45f,0},{1.0f,.6f,1.0f});
-    b.box(Cells,{0,1.45f,1.02f},{.85f,.5f,.01f});
-    b.tube(Dark,{0,.85f,0},{0,.45f,0},.15f,.3f,12,false);
+    for (int f=0;f<4;++f) {
+        b.place(r::mat4::rotateY(1.5707963f*f)*r::mat4::translate({0,1.45f,1.01f})*r::mat4::rotateX(1.5707963f));
+        array(b,{0,0,0},.85f,.50f,6,4);
+        b.reset();
+    }
+    b.box(White,{0,2.06f,0},{.95f,.01f,.95f});
+    b.place(r::mat4::translate({.4f,2.07f,.3f}));
+    dish(b,Silver,{0,0,0},{0,1,0},.30f,.08f,16,3);
+    b.reset();
+    nozzle(b,{0,.85f,0},.12f,.30f,.40f);
+    for (int i=0;i<4;++i) nozzle(b,polar(.65f,.7854f+1.5707963f*i,.85f),.05f,.12f,.25f);
     for (int i=0;i<4;++i) {
         const float a=.7854f+1.5707963f*i;
-        b.leg(Silver,polar(1.25f,a,1.2f),polar(1.2f,a,.9f),polar(1.95f,a,0),.30f,.06f);
+        strutLeg(b,Silver,polar(1.25f,a,1.2f),polar(1.2f,a+.4f,.9f),polar(1.2f,a-.4f,.9f),polar(1.95f,a,0),.30f,.06f);
     }
+    for (float x:{-.35f,.35f}) b.rod(Silver,{x,.9f,1.0f},{x,.02f,2.6f},.03f);     // ramp
+    b.box(Grey,{0,.46f,1.8f},{.35f,.01f,.75f});
 }
-// SLIM: 2.4 m tall box with five small landing feet.
+// SLIM: 2.4 m tall box resting on its nose after the tip-over, five
+// crushable feet, solar cells on the top face, two main engines.
 inline void slim(Builder& b) {
     b.box(Foil,{0,1.2f,0},{.85f,1.2f,.80f});
-    b.box(Cells,{0,2.42f,0},{.80f,.02f,.75f});
-    b.tube(Dark,{0,0,0},{0,.25f,0},.35f,.15f,12,false);
+    b.place(r::mat4::translate({0,2.42f,0}));
+    array(b,{0,0,0},.80f,.75f,8,8);
+    b.reset();
+    for (float x:{-.35f,.35f}) nozzle(b,{x,0.f,0},.06f,.16f,.20f);
+    for (int i=0;i<4;++i) {
+        const auto c=r::float3{(i&1)?.7f:-.7f,.35f,(i&2)?.65f:-.65f};
+        b.rod(Silver,c,c-r::float3{0,.30f,0},.03f);
+        b.box(Grey,c-r::float3{0,.33f,0},{.08f,.04f,.08f});           // lattice feet
+    }
+    b.box(Grey,{0,.05f,.82f},{.10f,.05f,.10f});
+    b.tube(Dark,{.5f,2.42f,.4f},{.5f,2.6f,.4f},.05f,.05f,10,true);    // camera
 }
-// Nova-C: 4 m tall hexagonal body on six legs.
+// Nova-C (IM-1, IM-2): 4 m hexagonal prism on six legs, solar cells on the
+// upper faces, a downward-facing high-gain antenna and its methalox engine.
 inline void novaC(Builder& b) {
     b.tube(Foil,{0,1.0f,0},{0,4.1f,0},1.55f,1.55f,6,true);
     b.tube(Cells,{0,3.0f,0},{0,4.0f,0},1.57f,1.57f,6,false);
-    b.tube(Dark,{0,1.0f,0},{0,.5f,0},.25f,.45f,12,false);
     for (int i=0;i<6;++i) {
         const float a=1.0471976f*i;
-        b.leg(Silver,polar(1.4f,a,1.5f),polar(1.4f,a,1.05f),polar(2.4f,a,0),.25f,.05f);
+        b.rod(Silver,polar(1.57f,a,3.0f),polar(1.57f,a,4.0f),.01f);
+    }
+    torus(b,Silver,{0,4.1f,0},{0,1,0},1.55f,.02f,6,4);
+    b.ball(Grey,{0,4.12f,0},.6f,12);
+    b.place(r::mat4::translate({.8f,3.2f,.8f})*r::mat4::rotateX(.6f));
+    dish(b,Silver,{0,0,0},{0,1,0},.40f,.10f,16,3);
+    b.reset();
+    nozzle(b,{0,1.0f,0},.12f,.45f,.5f);
+    for (int i=0;i<6;++i) {
+        const float a=1.0471976f*i;
+        strutLeg(b,Silver,polar(1.4f,a,1.5f),polar(1.35f,a+.35f,1.05f),polar(1.35f,a-.35f,1.05f),polar(2.4f,a,0),.25f,.05f);
     }
 }
+// Blue Ghost: wide octagonal deck on four legs with payloads on top.
 inline void blueGhost(Builder& b) {
     b.tube(Foil,{0,.6f,0},{0,1.8f,0},1.75f,1.6f,8,true,.3927f);
-    b.tube(Cells,{0,1.82f,0},{0,1.86f,0},1.6f,1.6f,8,true,.3927f);
+    b.place(r::mat4::translate({0,1.83f,0}));
+    array(b,{0,0,0},1.0f,1.0f,8,8);
+    b.reset();
+    for (int i=0;i<4;++i) b.box(White,polar(1.25f,.7854f+1.5707963f*i,2.0f),{.18f,.15f,.18f});
+    b.rod(Silver,{-.6f,1.85f,-.6f},{-.6f,2.7f,-.6f},.03f);
+    b.place(r::mat4::translate({-.6f,2.7f,-.6f})*r::mat4::rotateX(-.5f));
+    dish(b,Silver,{0,0,0},{0,1,0},.30f,.08f,16,3);
+    b.reset();
+    nozzle(b,{0,.6f,0},.1f,.3f,.35f);
     for (int i=0;i<4;++i) {
         const float a=.7854f+1.5707963f*i;
-        b.leg(Silver,polar(1.6f,a,1.2f),polar(1.6f,a,.7f),polar(2.3f,a,0),.30f,.06f);
+        strutLeg(b,Silver,polar(1.6f,a,1.2f),polar(1.55f,a+.35f,.7f),polar(1.55f,a-.35f,.7f),polar(2.3f,a,0),.30f,.06f);
     }
 }
 } // namespace detail
