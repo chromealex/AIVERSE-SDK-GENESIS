@@ -20,17 +20,17 @@ inline r::macro::MaterialProfile soil() {
     using namespace r::macro;
     auto p = microstructurePreset(MicrostructurePreset::Sand);
     p.tileMetresU = p.tileMetresV = 3.2768f;
-    p.maxDisplacementMetres = .000060f;
+    p.maxDisplacementMetres = .000020f;
     p.grain.layoutVersion = 10; // overlapping, oriented, faceted sites
     p.grain.seed = 0x9aca1abc;
-    p.grain.cellMetres = .000080f;
-    p.grain.minDiameter = .000040f;
-    p.grain.maxDiameter = .000140f;
-    p.grain.maxHeight = .000028f;
-    p.grain.microShadowStrength = .45f;
-    p.appearance.strength = .92f;
-    p.appearance.firstScaleMetres = .0005f;
-    p.appearance.maxOctaves = 5;
+    p.grain.cellMetres = .000025f;
+    p.grain.minDiameter = .000010f;
+    p.grain.maxDiameter = .000045f;
+    p.grain.maxHeight = .000010f;
+    p.grain.microShadowStrength = .35f;
+    p.appearance.strength = .70f;
+    p.appearance.firstScaleMetres = .0008f;
+    p.appearance.maxOctaves = 6;
     p.appearance.persistence = .50f;
     p.appearance.chroma = .075f;
     p.appearance.grainMix = .90f;
@@ -632,7 +632,7 @@ public:
         bare=model->materials;
         bare[0].macro={};
         bare[2].macro={};
-        std::printf("regolith: rocks=%zu vertices=%zu triangles=%zu height_min=%.6f height_max=%.6f grain_um=40..140 layout=10\n",
+        std::printf("regolith: rocks=%zu vertices=%zu triangles=%zu height_min=%.6f height_max=%.6f grain_um=10..45 layout=10\n",
             stones.size(),model->vertices.size(),model->indices.size()/3,
             model->meshes[0].primitives[0].boundsMin.y,model->meshes[0].primitives[0].boundsMax.y);
         return verify();
