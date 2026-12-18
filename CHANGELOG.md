@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Steps and wings in time with the gait](docs/voice.md#шаги-и-крылья-в-такт-походке) in `genesis_wild`: a footfall each time the drawn stride passes one of its 2-per-leg-pair marks, a whoosh per downstroke, and a held loop that follows buzzing insects, gliders and limbless crawlers; nearest moving animals first, pitch from each animal's size. `voice::Kit::footfalls` added. Checked headless by `wildsound` in both modes.
+
 - [Hear the animals in `genesis_wild`](docs/voice.md#голоса-в-genesis_wild): alarms, fights and births play the planet's voice bank through the engine's `AudioEngine`, at the animal and at its own pitch from its genes (`voice::pitchPermille`, `Event::scale`). `GENESIS_WILD_SOUND=0` turns it off. Checked headless by `wildsound` in both modes.
 
 - `exoplanet`: [water lost while the young star was brighter](docs/exoplanet.md#physics-and-sources). BHAC15 luminosity tracks (`src/ExoplanetTracks.h`) give how long a planet below the runaway edge today sat above it (`youngRunawayMyr`) and what energy-limited escape could remove then (`youngWaterLossOceans`). The new `youngWaterLoss: true` takes it out of the oceans, and `levers` name it where it changes the verdict. Off by default: no catalogue verdict or paper data change. Runaway ages within 12 % of Bourrier et al. 2017 (TRAPPIST-1); Proxima b 182 Myr against Barnes et al. 2016's 169 ± 13.

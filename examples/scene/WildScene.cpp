@@ -148,6 +148,10 @@ struct App {
     std::vector<voice::Kit> kits;
     bool soundOn=false;
     std::size_t cuesPlayed=0;
+    // Steps and wings in time with the drawn gait (WildSound.h Footfalls); loops held per animal.
+    Footfalls footfalls;
+    std::map<std::uint64_t,audio::VoiceId> held;
+    std::size_t stepsPlayed=0;
     // The world as a game (src/Realm.h): weather, fire, floods, the planet's people, consequences.
     std::unique_ptr<realm::Realm> realm;
     std::unique_ptr<quest::Quests> quests;   // field journal, village tasks, goals (src/Quest.h)
@@ -934,6 +938,7 @@ struct App {
         if (!comparison.empty()) visible=comparison;
         else if (specimen) visible.assign(1,*specimen);
         else wild->collect(v,visible);
+        hearSteps(eye);
         if (bakery) painter.adopt(d,*bakery);
         const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
         const I trees=land.draw(renderer,focusX,focusZ,look.treeM,eye,vp.m);
@@ -1092,6 +1097,31 @@ struct App {
             sound.play(c.sound,p);
             ++cuesPlayed;
         }
+    }
+
+    // Footfalls and wingbeats of the animals drawn this frame; buzzing, gliding and slithering
+    // animals hold a looping voice that follows them.
+    void hearSteps(const float3& eye) {
+        if (!soundOn) return;
+        const auto h=footfalls.update(visible,wild->species(),kits,eye.x,eye.z);
+        for (const auto& c:h.plays) {
+            audio::PlayParams p;
+            p.pitch=c.pitch; p.positional=true;
+            p.x=c.x; p.z=c.z; p.y=c.y+.3f;
+            sound.play(c.sound,p);
+            ++stepsPlayed;
+        }
+        for (const auto id:h.stop) {
+            if (const auto v=held.find(id); v!=held.end()) { sound.stop(v->second,.2f); held.erase(v); }
+        }
+        for (const auto& l:h.start) {
+            audio::PlayParams p;
+            p.pitch=l.pitch; p.positional=true; p.loop=1;
+            p.x=l.x; p.z=l.z; p.y=l.y+.3f;
+            held[l.animal]=sound.play(l.sound,p);
+        }
+        for (const auto& l:h.move)
+            if (const auto v=held.find(l.animal); v!=held.end()) sound.setVoicePosition(v->second,l.x,l.y+.3f,l.z);
     }
 
     void init(gfx::Device& d) {
