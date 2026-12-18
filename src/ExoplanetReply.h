@@ -115,6 +115,9 @@ inline Input parse(const std::string& args,Options& o) {
             if (v.type!=Value::Type::String || (v.str()!="derived" && v.str()!="retained"))
                 throw std::invalid_argument("Expected atmosphere derived or retained");
             in.retained=v.str()=="retained";
+        } else if (key=="youngWaterLoss") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected youngWaterLoss true or false");
+            in.youngWaterLoss=v.b;
         } else if (key=="locked") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected locked true or false");
             in.locked=v.b ? 1 : 0;
@@ -442,6 +445,18 @@ inline Value levers(const Input& measured,const Planet& base) {
             if (f.stage!=start.stage || std::string(f.climate)!=start.climate) { add(k.key,k.what,k.base,v,f); break; }
         }
     }
+    if (!in.youngWaterLoss && !in.retained) {
+        auto x=in;
+        x.youngWaterLoss=true;
+        const auto f=derive(x);
+        if (f.stage!=start.stage || std::string(f.climate)!=start.climate) {
+            auto y=Value::object();
+            y.set("key",Value::string("youngWaterLoss")).set("to",Value::boolean_(true)).set("stage",Value::string(name(f.stage)))
+             .set("climate",Value::string(f.climate))
+             .set("because",Value::string(std::string("If the water lost while the young star was brighter is taken out: ")+f.climate+", life "+name(f.stage)+"."));
+            out.push(std::move(y));
+        }
+    }
     if (!in.retained) {
         auto x=in;
         x.retained=true;
@@ -566,7 +581,7 @@ struct Expanded { std::string args; bool planet=false; Value summary; Planet der
 inline bool astroKey(const std::string& k) {
     static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
         "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
-        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","atmosphere"};
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","atmosphere","youngWaterLoss"};
     for (const char* a : astro) if (k==a) return true;
     return false;
 }

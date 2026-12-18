@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [water lost while the young star was brighter](docs/exoplanet.md#physics-and-sources). BHAC15 luminosity tracks (`src/ExoplanetTracks.h`) give how long a planet below the runaway edge today sat above it (`youngRunawayMyr`) and what energy-limited escape could remove then (`youngWaterLossOceans`). The new `youngWaterLoss: true` takes it out of the oceans, and `levers` name it where it changes the verdict. Off by default: no catalogue verdict or paper data change. Runaway ages within 12 % of Bourrier et al. 2017 (TRAPPIST-1); Proxima b 182 Myr against Barnes et al. 2016's 169 ± 13.
+
 - `exoplanet`: [tidal heat](docs/exoplanet.md#solvents-and-habitats-srcexoplanetsolventh) of a locked rocky planet on an eccentric orbit (`tidalHeatMilliW`, `mantleK`), from the Maxwell-convection equilibrium of Barr, Dobos & Kiss 2018; added to `heatFluxMilliW` and the ice shell. Reproduces their Io benchmark and TRAPPIST-1 table within 18 %. No catalogue number changes: TOI-700 d, the only locked catalogue planet with an eccentricity, has no stable state and gets a note.
 
 - [Host migration](docs/multiplayer.md#передача-хоста) in `genesis_wild` sessions: when the host leaves, the client with the lowest slot hosts on its spare port, the others reconnect and both sides resend the inputs they hold (`Lockstep::resend`, `Rollback::resend`); the old host's slot can be taken by a new process. Session version `genesis-wild-5`: older builds are refused at the ticket check.
