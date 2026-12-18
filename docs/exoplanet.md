@@ -58,6 +58,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
+| `youngWaterLoss` | `true` / `false` (default) | take the water lost while the young star was brighter out of the oceans (`youngWaterLossOceans`, always reported) |
 | `photosynthesisEdgeNm` | 600..1100 | red edge of oxygenic photosynthesis, Earth 750 (chlorophyll f) |
 | `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
@@ -196,6 +197,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Magma ocean | ground above the 1393 K peridotite solidus (black, heat spread round): the melt holds 400 times the air's volatiles, so r × 401 (55 Cnc e, TOI-561 b keep air) | Hirschmann 2000; Nguyen et al. 2026 |
 | Air amount | Earth's inventory per unit mass: background pressure ∝ g² | |
 | Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 % | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
+| Young star | a planet below the runaway edge today but above it while the star contracted: L(t) and T_eff(t) from the BHAC15 tracks (`src/ExoplanetTracks.h`, `tools/validation/write_tracks.py`) scaled to today's luminosity, this planet's runaway edge (Kopparapu et al. 2014, not locked); from 10 Myr until it leaves the runaway, energy-limited hydrogen escape, oxygen left behind: dM/dt = 9 × 0.15 π F_XUV R³ / (G M), F_XUV = 10⁻³ L(t) / 4πa² on the star's XUV track. `youngRunawayMyr`, `youngWaterLossOceans`; applied to `waterOceans` only with `youngWaterLoss` (the planet keeps the lower of the two estimates); a planet still in runaway today is left to the runaway branch | Baraffe et al. 2015; Luger & Barnes 2015; Barnes et al. 2016; Bourrier et al. 2017 |
 | CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |
 | Frozen worlds | carbonates stay locked (~1 % free) if the planet had water; snowball edge cycles | Menou 2015 |
 | Climate | radiative-convective column: 40 layers, moist adiabat (steam branch above 50 % vapour), RH 0.77(p/p_s)^¼; H2O and CO2 as correlated-k tables made from HITRAN 2016 lines (19 bands × 7 g-points, `src/ExoplanetOpacity.h`), MT_CKD 3.2 water self and foreign continuum, HITRAN CO2–CO2 collision-induced absorption, CH4 scaled to its AR6 forcing; skin stratosphere; Earth's cloud longwave share (CERES). Against line by line on the same profiles: 4 W/m² rms, 2.0 W/m² per K near 290 K, 2×CO2 3.6 W/m² (line by line 3.85); fixed-cloud climate sensitivity 2.36 K. Nothing tuned to a planet's temperature: see [validation.md](validation.md). The warm stable state is kept (a young planet starts hot) | Manabe & Wetherald 1967; Gordon et al. 2017; Mlawer et al. 2012; Karman et al. 2019; Koll & Cronin 2018; Loeb et al. 2018 |
@@ -227,6 +229,24 @@ at the surface (Proxima b and Kepler-186 f only in their warmest belt); Mars
 has water under ~5 km of ice; Venus has a 27 °C layer at ~0.9 bar but of
 sulfuric acid; K2-18 b has no surface and only a hypothetical hycean ocean;
 a dry Titan has lakes of methane and ethane (speculative).
+
+**Young star check** (`tests/Exoplanet.cpp`, both numeric modes). The age at
+which the TRAPPIST-1 planets leave the runaway on the BHAC15 track (0.0898 M_sun),
+for Bourrier et al.'s two inner edges (1.5 and 0.84 S_earth) and the fluxes of
+Luger et al. 2017, Myr, theirs in brackets: d 422 (461); e 195 (211), 449 (494);
+f 96 (107), 203 (218); g 57 (65), 123 (135); h 32 (33), 68 (67); within 12 %.
+Proxima b on this model's own edge: 182 Myr against Barnes et al.'s 169 ± 13
+(they scale Yonsei-Yale tracks), and the escape could remove 26.7 Earth oceans,
+about 1.5 per 10 Myr early on, in line with their "1 ocean in ≲ 10 Myr".
+
+What it does to the catalogue with `youngWaterLoss: true` (default replies are
+unchanged): Proxima b, TOI-700 d and TRAPPIST-1 e dry out (verdict none);
+Kepler-442 b keeps a tenth of an ocean; the water worlds (TRAPPIST-1 f, g,
+LHS 1140 b) keep oceans measured from their radius. The capacity is an upper
+estimate (no diffusion limit, efficiency 0.15); Bourrier et al., with today's
+X-ray ratio and lower efficiencies, find under 3 oceans for TRAPPIST-1 e–h,
+where this gives 16–78. That spread is why the term is not on by default: the
+`levers` of a reply name `youngWaterLoss` where it changes the verdict.
 
 **Tidal heat check** (`tests/Exoplanet.cpp`, both numeric modes). Barr et al.'s
 Io benchmark: 1673 K and 0.372 W/m² against their 1671 K and 0.38 W/m². Their
@@ -312,8 +332,10 @@ This is a one-column climate (one global mean plus a warmest belt and, for
 locked planets, a night side), not a 3D climate model. Unknown quantities
 (atmosphere, water, tilt, albedo, age) dominate the answer for real
 exoplanets; the reply flags every assumption, and `atmosphere: "retained"`
-shows the optimistic case. Not modelled: the pre-main-sequence superluminous
-phase of M dwarfs (water loss is under-estimated), flares beyond the mean XUV,
+shows the optimistic case. The water lost in the pre-main-sequence bright phase
+is computed but taken out of the oceans only with `youngWaterLoss` (below), and
+without the diffusion limit that sets in as oxygen builds up. Not modelled:
+flares beyond the mean XUV,
 hydrogen made by the planet itself (a measured or posed `hydrogenPpm` warms
 through its N2, CO2 and H2 pairs; without one early Mars stays frozen), hycean surfaces under
 envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),

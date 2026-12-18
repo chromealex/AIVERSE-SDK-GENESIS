@@ -332,10 +332,50 @@ void tides() {
     CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("tidalHeatMilliW"));
 }
 
+// The young star's bright phase (early() in Exoplanet.h): how long a planet below the runaway
+// edge today sat above it, against Bourrier et al. 2017 (BHAC15 tracks, TRAPPIST-1, their
+// Table 3: the age each planet entered the habitable zone for an inner edge of 1.5 or 0.84
+// S_earth) and Barnes et al. 2016 (Proxima b, 169 +- 13 Myr; ~1 ocean per 10 Myr or faster).
+void young() {
+    namespace d=ex::detail;
+    const double age=7.6, ms=0.0898;
+    struct Row { double s, sync, nonsync; };   // flux today (Luger et al. 2017), Myr (0: not listed)
+    const Row rows[]={{1.143,461,0},{0.662,211,494},{0.382,107,218},{0.258,65,135},{0.165,33,67}};
+    std::printf("  young runaway, TRAPPIST-1 (Bourrier et al. 2017):");
+    for (const auto& r : rows) for (int k=0;k<2;++k) {
+        const double edge=k==0 ? 1.5 : 0.84, ref=k==0 ? r.sync : r.nonsync;
+        if (ref==0) continue;
+        // Exit age with a fixed edge: scan the track like early().
+        double lt=7.0;
+        const double now=d::trackAt(ex::tracks::logL,ms,std::log10(age*1e9));
+        while (lt<10 && r.s*std::pow(10.0,d::trackAt(ex::tracks::logL,ms,lt)-now)>edge) lt+=0.001;
+        const double myr=std::pow(10.0,lt)/1e6;
+        std::printf(" %.0f (%.0f)",myr,ref);
+        CHECK(std::fabs(myr/ref-1)<0.2);
+    }
+    std::printf("\n");
+    const auto px=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false})");
+    const double myr=value(px,"youngRunawayMyr"), lost=value(px,"youngWaterLossOceans");
+    std::printf("  Proxima b: %.0f Myr above the runaway edge (Barnes et al. 169 +- 13), could lose %.3g oceans; water %g\n",myr,lost,value(px,"waterOceans"));
+    CHECK(std::fabs(myr-169)<2*13 && lost/myr*10>1);
+    CHECK(value(px,"waterOceans")>0);   // off by default
+    const auto dry=planet(R"({"planet":"proxima-b","youngWaterLoss":true,"biomes":false,"evolve":false})");
+    CHECK(value(dry,"waterOceans")==0 && stage(dry)=="none");
+    // Earth never ran away; Venus still is (the runaway branch handles it): neither reports a young phase.
+    CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("youngRunawayMyr"));
+    CHECK(!planet(R"({"planet":"venus","biomes":false,"evolve":false})")["derived"].find("youngRunawayMyr"));
+    // The lever names it where it changes the verdict.
+    const auto l=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false,"levers":true})");
+    bool lever=false;
+    for (const auto& c : l["levers"]["changes"].arr) if (c["key"].str()=="youngWaterLoss") lever=true;
+    CHECK(lever);
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
     invoke(R"({"planet":"earth","colour":1})",false);
+    invoke(R"({"planet":"earth","youngWaterLoss":1})",false);
     invoke(R"({"starTemperatureK":5772,"massEarth":1})",false);
     invoke(R"({"planet":"earth","timeline":[30]})",false);
     invoke(R"({"planet":"earth","atAgeGyr":-1})",false);
@@ -354,6 +394,7 @@ int main(int argc,char** argv) try {
     ages();
     phase2();
     tides();
+    young();
     spread();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;

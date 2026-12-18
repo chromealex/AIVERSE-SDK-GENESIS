@@ -49,6 +49,7 @@
 #include "ExoplanetColumn.h"
 #include "ExoplanetSolvent.h"
 #include "ExoplanetTide.h"
+#include "ExoplanetTracks.h"
 #include "Pigment.h"
 #include <algorithm>
 #include <cmath>
@@ -114,6 +115,9 @@ struct Input {
     // derived: the planet keeps what the shoreline and water loss leave;
     // retained: assume it kept an Earth-like atmosphere and ocean (a what-if).
     bool retained=false;
+    // youngWaterLoss: take the water lost in the young star's bright phase out of the oceans
+    // (early(); off by default: always reported as youngRunawayMyr, youngWaterLossOceans).
+    bool youngWaterLoss=false;
     // The cosmic shoreline r = scale (v_esc / v_earth)^exponent / XUV dose
     // (Earth's r = scale). Not request keys: fitted by
     // tools/validation/Shoreline.cpp on 13 JWST/Spitzer bare rocks, Mercury,
@@ -321,6 +325,55 @@ inline Track activity(const Input& in,double teff,double lum,double mstar,double
     else t.tsat=now*pow(n,1/1.23);
     return t;
 }
+
+// The young star's bright phase (pre-main sequence): a planet that is below the runaway edge today
+// may have been above it while the star contracted, with its water in the air where XUV splits
+// it and hydrogen escapes (Luger & Barnes 2015). L(t) from the BHAC15 tracks (ExoplanetTracks.h)
+// scaled to the star's luminosity today; T_eff(t) from the tracks sets the runaway edge
+// (Kopparapu et al. 2014, this planet's mass, non-locked as in Barnes et al. 2016). From
+// 10 Myr (disc gone, as in Bourrier et al. 2017) until the planet leaves the runaway, energy-limited
+// escape of hydrogen, oxygen left behind (9 kg of water per kg of hydrogen):
+//   dM/dt = 9 eps pi F_XUV R^3 / (G M), eps = 0.15, F_XUV = 1e-3 L(t) / (4 pi a^2 sqrt(1-e^2))
+// on the star's own XUV track (saturated until t_sat, then t^-beta). It is a capacity: what the
+// phase could remove, ignoring the slow-down when oxygen builds up (diffusion limit), so a lower
+// estimate of the time to dry out and an upper estimate of the loss.
+struct Early { double runawayMyr=0, lostOceans=0; bool still=false; };
+inline double trackAt(const float (&v)[tracks::nm][tracks::na],double m,double logAge) {
+    m=clampd(m,tracks::mass[0],tracks::mass[tracks::nm-1]);
+    int k=0;
+    while (k<tracks::nm-2 && tracks::mass[k+1]<m) ++k;
+    const double wm=(m-tracks::mass[k])/(tracks::mass[k+1]-tracks::mass[k]);
+    const double x=clampd((logAge-tracks::logAge0)/tracks::logAgeStep,0,tracks::na-1.000001);
+    const int i=int(x);
+    const double wa=x-i;
+    auto at=[&](int mk) { return v[mk][i]+wa*(v[mk][i+1]-v[mk][i]); };
+    return at(k)+wm*(at(k+1)-at(k));
+}
+inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,double e,double massEarth,double radiusEarth,
+                   const Track& xuvTrack,double untilGyr) {
+    Early r;
+    const double logNow=log(std::max(starAgeGyr,0.011)*1e9)/log(10.0);
+    const double scale=lumNow/pow(10.0,trackAt(tracks::logL,mstar,logNow));
+    const double G=6.674e-11, lsun=3.828e26, au=1.495978707e11, ocean=1.39e21, yr=3.15576e7;
+    const double fluxOf=1/(aAU*aAU*std::sqrt(std::max(1-e*e,1e-6)));
+    const double rm=radiusEarth*6.371e6, mkg=massEarth*5.9722e24;
+    const double logEnd=log(std::max(untilGyr,0.011)*1e9)/log(10.0);
+    const double step=0.002;
+    double lt=7.0;   // 10 Myr
+    bool was=false;
+    for (;lt<logEnd;lt+=step) {
+        const double L=scale*pow(10.0,trackAt(tracks::logL,mstar,lt+step/2));
+        if (L*fluxOf<=runawayEdge(massEarth,trackAt(tracks::teff,mstar,lt+step/2))) break;
+        was=true;
+        const double t=pow(10.0,lt), dt=pow(10.0,lt+step)-t, tg=pow(10.0,lt+step/2)/1e9;
+        const double decay=tg<=xuvTrack.tsat ? 1 : pow(tg/xuvTrack.tsat,-xuvTrack.beta);
+        const double fx=1e-3*xuvTrack.level*decay*L*lsun*fluxOf/(4*pi*au*au);
+        r.lostOceans+=9*0.15*pi*fx*rm*rm*rm/(G*mkg)*dt*yr/ocean;
+    }
+    r.still=lt<logEnd ? false : was;
+    r.runawayMyr=was ? pow(10.0,std::min(lt,logEnd))/1e6 : 0;
+    return r;
+}
 // Dry peridotite solidus at 1 bar, 1120 C (Hirschmann 2000).
 inline constexpr double solidusK=1393;
 
@@ -441,6 +494,10 @@ inline constexpr const char* moralescalderon24="Morales-Calderon et al. 2024, A&
 inline constexpr const char* poppenhaeger24="Poppenhaeger et al. 2024, A&A 689, A188: GJ 367 X-ray";
 inline constexpr const char* sanzforcada11="Sanz-Forcada et al. 2011, A&A 532, A6: 55 Cnc X-ray";
 inline constexpr const char* jackson12="Jackson, Davis & Wheatley 2012, MNRAS 422, 2024: X-ray saturation time vs stellar mass";
+inline constexpr const char* luger15="Luger & Barnes 2015, Astrobiology 15, 119: extreme water loss of planets in M-dwarf habitable zones during the pre-main sequence";
+inline constexpr const char* baraffe15="Baraffe, Homeier, Allard & Chabrier 2015, A&A 577, A42: evolutionary tracks of low-mass stars";
+inline constexpr const char* barnes16="Barnes et al. 2016, arXiv:1608.06919: Proxima b spent 169 +- 13 Myr in a runaway greenhouse";
+inline constexpr const char* bourrier17="Bourrier et al. 2017, AJ 154, 121: when the TRAPPIST-1 planets entered the habitable zone, and their water loss";
 inline constexpr const char* watson81="Watson, Donahue & Walker 1981, Icarus 48, 150: energy-limited hydrodynamic escape";
 inline constexpr const char* walker81="Walker, Hays & Kasting 1981, JGR 86, 9776: carbonate-silicate thermostat";
 inline constexpr const char* abbot12="Abbot, Cowan & Ciesla 2012, ApJ 756, 178: weathering on partly ocean-covered planets";
@@ -670,6 +727,23 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double w0=known(in.waterOceans) ? in.waterOceans : 1;
     const double lossIndex=xuv*radius*radius*radius/(mass*mass);
     double water=in.retained ? w0 : w0*exp(std::min(0.0,-0.4*(lossIndex-1)));
+    // The star's bright youth (early() above): water lost while the planet sat above the runaway
+    // edge. Reported always; with youngWaterLoss the planet keeps the lower of the two estimates
+    // (they count the same early XUV).
+    if (!in.retained && !envelope) {
+        const auto young=early(mstar,now,lumNow,a,e,mass,radius,track,age);
+        if (young.runawayMyr>0 && !young.still) {
+            q.add("youngRunawayMyr",young.runawayMyr,Source::derived,"Myr");
+            q.add("youngWaterLossOceans",young.lostOceans,Source::derived,"oceans");
+            const double left=std::max(0.0,w0-young.lostOceans);
+            if (in.youngWaterLoss && left<water) {
+                notes.push_back("While the young star was brighter the planet sat above the runaway edge until "+fmt("%.3g",young.runawayMyr)+
+                                " Myr: escape could remove "+fmt("%.3g",young.lostOceans)+" Earth oceans of water then"+
+                                (left<=0 ? ", more than it started with." : "."));
+                water=left;
+            }
+        }
+    }
     if (waterFraction>2) water=std::max(water,waterFraction/1000/2.3e-4);   // Earth's oceans are 0.023 % of its mass
     water=q.add("waterOceans",water,known(in.waterOceans) || waterFraction>2 ? Source::derived :
                 in.retained ? Source::assumed : Source::derived,"oceans");
