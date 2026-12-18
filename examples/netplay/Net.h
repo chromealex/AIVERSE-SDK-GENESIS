@@ -149,7 +149,7 @@ public:
         setsockopt(s_,SOL_SOCKET,SO_REUSEADDR,reinterpret_cast<const char*>(&one),sizeof one);
         sockaddr_in a{};
         a.sin_family=AF_INET; a.sin_port=htons(std::uint16_t(port)); a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
-        if (bind(s_,reinterpret_cast<sockaddr*>(&a),sizeof a)!=0 || listen(s_,4)!=0) throw std::runtime_error("net: bind/listen failed");
+        if (bind(s_,reinterpret_cast<sockaddr*>(&a),sizeof a)!=0 || listen(s_,8)!=0) throw std::runtime_error("net: bind/listen failed");
         socklen_t len=sizeof a;
         getsockname(s_,reinterpret_cast<sockaddr*>(&a),&len);
         port_=ntohs(a.sin_port);
