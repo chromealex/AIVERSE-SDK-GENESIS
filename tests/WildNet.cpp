@@ -3,11 +3,13 @@
 // at tick 300 and a new process takes its slot from the host's snapshot; all worlds agree at the
 // end. Rollback: three players, a fourth is turned away while all are in, the third drops out at
 // tick 300 and a new process takes its slot from the host's confirmed world; the settled worlds
-// agree. Both sessions
+// agree. In both, the host stops reading at tick 450 and then leaves: player 2 takes over, player 3 follows, a new
+// process takes the old host's slot and all worlds agree at tick 600. Both sessions
 // run the realm (weather, fire, villages): players set fires and plant through their inputs.
 #include "Planet.h"
 #include "RealmSetup.h"
 #include "WildNet.h"
+#include <algorithm>
 #include <cstdio>
 #include <iostream>
 #include <memory>
@@ -91,7 +93,8 @@ void stepAll(std::vector<Player*>& all,std::int64_t until,int& frames,bool lag=f
 }
 
 std::uint64_t session(const Planet& planet,bool rollback) {
-    Player host;
+    auto first=std::make_unique<Player>();
+    Player& host=*first;
     host.net.configure("host:0:3");
     WildNet::Settings s; s.densityPermille=1000; s.simTier=1; s.rollback=rollback; s.realm=true; s.latitude=450;
     CHECK(host.net.openHost(netplay::kWorld,s));
@@ -144,6 +147,27 @@ std::uint64_t session(const Planet& planet,bool rollback) {
     const auto rejoined=b->net.tick();
     CHECK(rejoined>0 && rejoined<=301 && (!rollback || rejoined==host.net.confirmed()));
     all={&host,a.get(),b.get()};
+    stepAll(all,450,frames,rollback);
+    // The host stops reading its sockets: inputs players 2 and 3 send from now on reach only the
+    // host that is about to leave, so the session goes on only if they swap what they hold.
+    for (int k=0;k<300;++k) for (auto* p:{a.get(),b.get()}) {
+        pump(*p);
+        auto sm=p->sim();
+        p->net.step(sm,p->script.next(*p->world).player());
+    }
+    const auto stalled=std::min(a->net.tick(),b->net.tick());
+    CHECK(stalled>450);
+    // The host leaves. Player 2, the lowest slot in the roster, hosts on its spare port; player 3
+    // follows; both swap the inputs they hold. A new process then takes the old host's slot.
+    const auto hostBytes=host.net.sentBytes();
+    first.reset();
+    for (int k=0;k<20000 && !(a->net.connected()==1 && b->net.migrations()==1);++k) { pump(*a); pump(*b); }
+    CHECK(a->net.role()==WildNet::Role::host && a->net.migrations()==1 && b->net.migrations()==1);
+    CHECK(a->net.connected()==1 && b->net.connected()==1);
+    auto c=join(planet,*a,a->net.port(),20);
+    CHECK(c->world && c->net.self()==0 && c->net.tick()<=a->net.tick());
+    const auto took=c->net.tick();
+    all={a.get(),b.get(),c.get()};
     stepAll(all,600,frames,rollback);
     if (rollback) {
         for (int k=0;k<20000;++k) {
@@ -155,17 +179,18 @@ std::uint64_t session(const Planet& planet,bool rollback) {
     }
     for (int k=0;k<200;++k) for (auto* p:all) pump(*p);   // last digests
     for (auto* p:all) CHECK(!p->net.desync());
-    const auto d=host.realm->digest();
-    CHECK(a->realm->digest()==d && b->realm->digest()==d);
-    CHECK(host.world->players()==3);
+    const auto d=a->realm->digest();
+    CHECK(b->realm->digest()==d && c->realm->digest()==d);
+    CHECK(a->world->players()==3);
     // The fire and the planting went through: the realm booked them where they were set.
     I fires=0, planted=0;
-    for (const auto& [k,l]:host.realm->ledger()) { fires+=l.playerFires; planted+=l.planted; }
+    for (const auto& [k,l]:a->realm->ledger()) { fires+=l.playerFires; planted+=l.planted; }
     CHECK(fires>0 && planted>0);
-    if (rollback) CHECK(a->net.rollbacks()+b->net.rollbacks()>0);
-    std::printf("  %s: 3 players over loopback, %d frames, host sent %zu bytes, rollbacks %lld/%lld/%lld, player fires %lld, planted %lld, realm digest %016llx\n",
-        rollback ? "rollback (player 3 rejoined)" : "lockstep (player 3 rejoined at tick 300)",frames,host.net.sentBytes(),
-        (long long)host.net.rollbacks(),(long long)a->net.rollbacks(),(long long)b->net.rollbacks(),(long long)fires,(long long)planted,(unsigned long long)d);
+    if (rollback) CHECK(b->net.rollbacks()+c->net.rollbacks()>0);
+    std::printf("  %s: 3 players over loopback, %d frames, first host sent %zu bytes, the host stopped reading at tick 450, players 2 and 3 stalled at %lld, the host left, player 2 took over, "
+        "a new player 1 joined at tick %lld, rollbacks %lld/%lld/%lld, player fires %lld, planted %lld, realm digest %016llx\n",
+        rollback ? "rollback (player 3 rejoined)" : "lockstep (player 3 rejoined at tick 300)",frames,hostBytes,(long long)stalled,(long long)took,
+        (long long)a->net.rollbacks(),(long long)b->net.rollbacks(),(long long)c->net.rollbacks(),(long long)fires,(long long)planted,(unsigned long long)d);
     return d;
 }
 } // namespace
@@ -176,6 +201,8 @@ int main() {
         auto host=ticket();
         host.numeric=AIVERSE_NUMERIC_FLOAT;
         host.version="genesis-wild-3";   // before regional herd selection
+        CHECK(!sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
+        host.version="genesis-wild-4";   // before the hello with a spare port (host migration)
         CHECK(!sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
         host.version=WildNet::version();
         CHECK(sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());

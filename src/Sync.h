@@ -39,6 +39,7 @@
 #include "Living.h"
 #include "Quest.h"
 #include "Realm.h"
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -215,6 +216,21 @@ inline std::optional<Message> decode(const Bytes& b) {
     if (!r.ok || r.at!=b.size() || m.tick<0) return std::nullopt;
     return m;
 }
+
+namespace detail {
+// Input messages for ticks >= from: a log that starts at tick `base`, then held inputs.
+inline std::vector<Bytes> resend(std::int64_t from,std::int64_t base,
+                                 const std::vector<std::map<std::uint32_t,Input>>& log,
+                                 const std::map<std::int64_t,std::map<std::uint32_t,Input>>& held) {
+    std::vector<Bytes> out;
+    auto add=[&](std::int64_t t,const std::map<std::uint32_t,Input>& slot) {
+        for (const auto& [p,in]:slot) { Message m; m.kind=Kind::input; m.peer=p; m.tick=t; m.input=in; out.push_back(encode(m)); }
+    };
+    for (auto t=std::max(from,base);t<base+std::int64_t(log.size());++t) add(t,log[std::size_t(t-base)]);
+    for (const auto& [t,slot]:held) if (t>=from) add(t,slot);
+    return out;
+}
+} // namespace detail
 
 // ---------------------------------------------------------------- simulation adapters
 
@@ -411,6 +427,11 @@ public:
     }
     // Inputs received but not stepped yet (what a joiner also needs besides the log).
     const std::map<std::int64_t,std::map<std::uint32_t,Input>>& pending() const { return inputs_; }
+    // Every input we hold from tick `from` (stepped ones from the log, then pending), as the
+    // messages that carried them. After a relay is replaced (host migration), peers swap these
+    // so that an input the old relay passed to only some of them reaches all; receive() takes
+    // the repeats.
+    std::vector<Bytes> resend(std::int64_t from) const { return detail::resend(from,base_,log_,inputs_); }
 
 private:
     void check(std::int64_t t) {
@@ -545,6 +566,9 @@ public:
         }
         return w.out;
     }
+    // Every real input we hold from tick `from` (confirmed ones from the log, then later ones),
+    // as messages: see Lockstep::resend.
+    std::vector<Bytes> resend(std::int64_t from) const { return detail::resend(from,base_,log_,inputs_); }
     // Digest messages confirmed while taking a snapshot, to broadcast.
     std::vector<Bytes> takeDigests() { auto out=std::move(pendingDigests_); pendingDigests_.clear(); return out; }
     // Restore a snapshot into a world built from the same ticket and continue from its tick
