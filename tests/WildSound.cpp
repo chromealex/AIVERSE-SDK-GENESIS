@@ -43,14 +43,19 @@ living::Player landing(const living::World& w) {
     return p;
 }
 
-// Walk the player through the nearest grazer herd and collect the cues of the events.
-std::vector<Cue> run(const Spec& s,const std::vector<eco::Genome>& L,const std::vector<voice::Kit>& kits) {
+struct Run { std::vector<Cue> cues, steps; int loops=0; };
+
+// Walk the player through the nearest grazer herd and collect the cues of the events, and the
+// footfalls and wingbeats of the animals drawn around the player.
+Run run(const Spec& s,const std::vector<eco::Genome>& L,const std::vector<voice::Kit>& kits) {
     living::Config cfg;
     living::World w(cfg,wildSpecies(s,L),wildGround(s),11);
     w.setPlayer(landing(w));
     for (int i=0;i<200;++i) w.step();
     w.takeEvents();
-    std::vector<Cue> out;
+    Run out;
+    Footfalls motion;
+    std::vector<living::Instance> seen;
     for (int t=0;t<60*60;++t) {
         // Toward the nearest grazer, at a run.
         float best=1e9f, tx=w.player().x, tz=w.player().z;
@@ -65,7 +70,13 @@ std::vector<Cue> run(const Spec& s,const std::vector<eco::Genome>& L,const std::
         p.y=w.height(p.x,p.z);
         w.setPlayer(p);
         w.step();
-        for (auto& c:cues(w.takeEvents(),w,kits)) out.push_back(std::move(c));
+        for (auto& c:cues(w.takeEvents(),w,kits)) out.cues.push_back(std::move(c));
+        living::View v;
+        v.x=p.x; v.y=p.y+1.7f; v.z=p.z;
+        w.collect(v,seen);
+        const auto h=motion.update(seen,w.species(),kits,p.x,p.z);
+        for (const auto& c:h.plays) out.steps.push_back(c);
+        out.loops+=int(h.start.size());
     }
     return out;
 }
@@ -87,7 +98,8 @@ int main(int argc,char** argv) try {
     // Larynx M^-0.4 with M ~ L^3: 1.25 x longer -> 1.25^-1.2 = 0.765.
     CHECK(std::abs(voice::pitchPermille(voice::Organ::larynx,1250)-765)<=3);
 
-    const auto a=run(s,L,kits), b=run(s,L,kits);
+    const auto ra=run(s,L,kits), rb=run(s,L,kits);
+    const auto& a=ra.cues; const auto& b=rb.cues;
     CHECK(!a.empty() && a.size()==b.size());
     int alarms=0, calls=0, threats=0;
     float lo=10, hi=0;
@@ -107,6 +119,66 @@ int main(int argc,char** argv) try {
     CHECK(alarms>0);
     CHECK(hi>lo);   // the herd's animals differ in size, so in pitch
     std::printf("  %zu cues while the player runs at the herd: %d alarms, %d threats, %d calls; pitch %.3f..%.3f\n",a.size(),alarms,threats,calls,lo,hi);
+
+    // Steps in time with the gait: every footfall is a step sound of the bank, the same in
+    // both runs; a stride of a quadruped gives four.
+    for (const auto& k:kits) {
+        const auto t=tread(k);
+        std::printf("  %s: %s beats %d range %.0f m size^%.1f\n",bodyplan::name(k.niche),t.sound.empty() ? "-" : t.sound.c_str(),t.beats,t.rangeM,t.sizeExp);
+        if (!t.sound.empty()) CHECK(bank["sounds"].find(t.sound));
+    }
+    CHECK(!ra.steps.empty() && ra.steps.size()==rb.steps.size());
+    float slo=10, shi=0;
+    for (std::size_t i=0;i<ra.steps.size();++i) {
+        const auto& c=ra.steps[i];
+        CHECK(c.motion && c.sound==rb.steps[i].sound && c.animal==rb.steps[i].animal && c.pitch==rb.steps[i].pitch);
+        CHECK(bank["sounds"].find(c.sound));
+        slo=std::min(slo,c.pitch); shi=std::max(shi,c.pitch);
+        char line[160];
+        std::snprintf(line,sizeof line,"%s %llu %.3f %.2f %.2f\n",c.sound.c_str(),(unsigned long long)c.animal,c.pitch,c.x,c.z);
+        dump+=line;
+    }
+    CHECK(shi>slo);
+    std::printf("  %zu footfalls and wingbeats near the player, pitch %.3f..%.3f, %d loops started\n",ra.steps.size(),slo,shi,ra.loops);
+
+    // One animal walking past: footfalls per stride, a loop follows and stops. The second set
+    // makes the flyer a buzzing insect (a held loop) to check loops on this planet too.
+    auto buzz=kits;
+    for (auto& k:buzz) if (k.niche==bodyplan::Niche::flyer) {
+        k.flapMilliHz=50000;
+        for (auto& snd:k.sounds) if (snd.name=="wing") { snd.loop=true; snd.repeatMilliHz=0; }
+    }
+    int loopsChecked=0;
+    for (const auto* set:std::vector<const std::vector<voice::Kit>*>{&kits,&buzz}) {
+        const auto& kits=*set;
+        std::vector<living::Species> sp(1);
+        for (const auto& k:kits) {
+            const auto t=tread(k);
+            if (t.sound.empty() || t.rangeM<6) continue;   // a beetle's feet are not heard 5 m away
+            sp[0].niche=k.niche;
+            Footfalls m;
+            living::Instance in; in.id=7; in.speed=1; in.scale=1;
+            int plays=0, starts=0, moves=0;
+            for (int f=0;f<=100;++f) {   // two cycles, 50 frames each
+                in.phase=float(f%50)/50.f; in.x=float(f)*.05f;
+                const auto h=m.update({in},sp,kits,0,0);
+                plays+=int(h.plays.size()); starts+=int(h.start.size()); moves+=int(h.move.size());
+                for (const auto& c:h.plays) CHECK(c.pitch==1.f && c.sound==t.sound);
+            }
+            if (t.beats>0) CHECK(plays==2*t.beats && starts==0);
+            else CHECK(plays==0 && starts==1 && moves==100); loopsChecked+=t.beats==0;
+            in.speed=0;
+            const auto h=m.update({in},sp,kits,0,0);
+            CHECK(h.plays.empty() && h.stop.size()==(t.beats>0 ? 0u : 1u) && m.held.empty());
+            // Twice the size: a lower footfall or wingbeat.
+            in.speed=1; in.scale=2;
+            Footfalls m2; in.phase=.99f; m2.update({in},sp,kits,0,0);
+            in.phase=.01f; const auto h2=m2.update({in},sp,kits,0,0);
+            const float p2=t.beats>0 ? (h2.plays.empty() ? 1.f : h2.plays[0].pitch) : m2.held.at(7).pitch;
+            CHECK(p2<1.f);
+        }
+    }
+    CHECK(loopsChecked==1);
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dump;
     std::cout<<"wildsound ok\n";
     return 0;
