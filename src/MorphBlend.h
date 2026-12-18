@@ -109,7 +109,23 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
     require(extent > 0, "empty plan");
     double girth = 0;
     for (const auto& r : plan.parts.front().radii) girth = std::max({girth, r[0], r[1]});
-    const double h = girth > 0 ? std::min(extent/o.cells, girth/o.girth) : extent/o.cells;
+    double h = girth > 0 ? std::min(extent/o.cells, girth/o.girth) : extent/o.cells;
+    // Coarsen before classifying thin organs, so the loft fallback uses
+    // the actual grid spacing. Include a conservative margin for flooring.
+    if (o.maxGridNodes > 0) {
+        const double margin = 2*std::max(2*o.floor, 1.0) + 7;
+        auto estimate = [&](double spacing) {
+            double count = 1;
+            for (int k = 0; k < 3; ++k)
+                count *= std::ceil((hi[k]-lo[k])/spacing) + margin;
+            return count;
+        };
+        require(double(o.maxGridNodes) > margin*margin*margin,
+                "blend grid budget too small for padding");
+        for (int attempt = 0; attempt < 64 &&
+             estimate(h) > double(o.maxGridNodes); ++attempt)
+            h *= 1.25;
+    }
     require(std::isfinite(h) && h > 0, "blend invalid grid spacing");
     m.cell = h;
 
