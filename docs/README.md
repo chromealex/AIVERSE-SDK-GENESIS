@@ -113,6 +113,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Rock tides and planetary torque | `tools/reproduce/core/Study.cpp` | [Methods](core.md), [results](core/README.md) |
 | Ice shell and basal heat | `tools/reproduce/shell/Study.cpp` | [Methods](shell.md), [results](shell/README.md) |
 | Viscoelastic moons, convection and brines | `tools/reproduce/mantle/infer.py` | [Methods](mantle.md), [results](mantle/README.md) |
 | Resonant satellites and dark oceans | `tools/reproduce/abyss/study.py` | [Methods](abyss.md), [results](abyss/README.md) |
