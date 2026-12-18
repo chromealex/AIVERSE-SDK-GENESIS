@@ -63,7 +63,7 @@ inline std::vector<char> thinParts(const Plan& plan, double cell, const BlendOpt
 }  // namespace blend
 
 inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
-    require(o.cells >= 8 && o.floor > 0 && o.project >= 0, "blend options");
+    require(o.cells >= 8 && o.girth > 0 && o.floor > 0 && o.project >= 0 && o.relax >= 0, "blend options");
     BlendMesh m;
     const size_t n = plan.parts.size();
     Vec3 lo{INFINITY, INFINITY, INFINITY}, hi{-INFINITY, -INFINITY, -INFINITY};
@@ -133,22 +133,33 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
             const Vec3 c = at(X*B, Y*B, Z*B);
             const double d = body.distance(add(c, Vec3{.5*B*h, .5*B*h, .5*B*h}));
             evaluations.fetch_add(1, std::memory_order_relaxed);
-            if (std::fabs(d) < reach) { active[b] = 1; return; }
-            if (d < 0)   // deep inside: every node of the block is inside
-                for (long z = Z*B; z <= std::min<long>((Z + 1)*B, dim[2]); ++z)
-                    for (long y = Y*B; y <= std::min<long>((Y + 1)*B, dim[1]); ++y)
-                        for (long x = X*B; x <= std::min<long>((X + 1)*B, dim[0]); ++x) value[size_t(node(x, y, z))] = -1.f;
+            active[b] = std::fabs(d) < reach ? 1 : (d < 0 ? 2 : 0);
         }, 16);
-        // Exact values on the nodes of active blocks (shared nodes are written with the same value).
+        // Each node belongs to exactly one block. Inspect all incident blocks
+        // before writing it: exact samples take precedence over interior signs.
+        // This avoids concurrent writes to shared boundary nodes (a C++ data race).
         parallelFor(size_t(bx*by*bz), [&](size_t b) {
-            if (!active[b]) return;
             const long X = long(b)%bx, Y = (long(b)/bx)%by, Z = long(b)/(bx*by);
+            const long ex = X == bx-1 ? dim[0] : (X+1)*B-1;
+            const long ey = Y == by-1 ? dim[1] : (Y+1)*B-1;
+            const long ez = Z == bz-1 ? dim[2] : (Z+1)*B-1;
             long count = 0;
-            for (long z = Z*B; z <= std::min<long>((Z + 1)*B, dim[2]); ++z)
-                for (long y = Y*B; y <= std::min<long>((Y + 1)*B, dim[1]); ++y)
-                    for (long x = X*B; x <= std::min<long>((X + 1)*B, dim[0]); ++x) {
-                        value[size_t(node(x, y, z))] = float(body.distance(at(x, y, z))/h);
-                        ++count;
+            for (long z = Z*B; z <= ez; ++z)
+                for (long y = Y*B; y <= ey; ++y)
+                    for (long x = X*B; x <= ex; ++x) {
+                        bool exact = false, interior = false, exterior = false;
+                        for (long zz = Z - (Z > 0 && z == Z*B); zz <= Z; ++zz)
+                            for (long yy = Y - (Y > 0 && y == Y*B); yy <= Y; ++yy)
+                                for (long xx = X - (X > 0 && x == X*B); xx <= X; ++xx) {
+                                    const char state = active[size_t((zz*by + yy)*bx + xx)];
+                                    exact |= state == 1;
+                                    interior |= state == 2;
+                                    exterior |= state == 0;
+                                }
+                        if (exact || (interior && exterior)) {
+                            value[size_t(node(x, y, z))] = float(body.distance(at(x, y, z))/h);
+                            ++count;
+                        } else if (interior) value[size_t(node(x, y, z))] = -1.f;
                     }
             evaluations.fetch_add(count, std::memory_order_relaxed);
         }, 1);
