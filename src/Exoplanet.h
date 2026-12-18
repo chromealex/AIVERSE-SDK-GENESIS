@@ -334,10 +334,30 @@ inline Track activity(const Input& in,double teff,double lum,double mstar,double
 // 10 Myr (disc gone, as in Bourrier et al. 2017) until the planet leaves the runaway, energy-limited
 // escape of hydrogen, oxygen left behind (9 kg of water per kg of hydrogen):
 //   dM/dt = 9 eps pi F_XUV R^3 / (G M), eps = 0.15, F_XUV = 1e-3 L(t) / (4 pi a^2 sqrt(1-e^2))
-// on the star's own XUV track (saturated until t_sat, then t^-beta). It is a capacity: what the
-// phase could remove, ignoring the slow-down when oxygen builds up (diffusion limit), so a lower
-// estimate of the time to dry out and an upper estimate of the loss.
-struct Early { double runawayMyr=0, lostOceans=0; bool still=false; };
+// on the star's own XUV track (saturated until t_sat, then t^-beta). That is the capacity. The
+// loss itself follows Luger & Barnes 2015 (their eqs 5-8, 13): hydrogen at the energy-limited
+// reference flux F_ref = eps F_XUV R / (4 G M m_H) drags oxygen along only when the crossover mass
+// m_c reaches m_O; then F_H = F_ref / (1 + (X_O/X_H)(m_O/m_H)(m_c - m_O)/(m_c - m_H)). Below it
+// oxygen stays and builds up, and hydrogen must diffuse through it:
+//   F_H = min(F_ref, b g (m_O - m_H) / (k T (1 + X_O/X_H))), b = 4.8e17 T^0.75 cm^-1 s^-1, T = 400 K,
+// X_H = 2/3, X_O = 1/3 (5.35 bar of O2 per Myr on an Earth, their eq 15). The cap applies at once,
+// where they apply it after the first oxygen has gathered.
+struct Early { double runawayMyr=0, lostOceans=0, capacityOceans=0, diffusionMyr=0; bool still=false; };
+// Hydrogen escape from a steam atmosphere (Luger & Barnes 2015), atoms per m^2 per s.
+struct SteamEscape { double reference=0, hydrogen=0, diffusion=0; bool drag=false, limited=false; };
+inline SteamEscape steamEscape(double fxuv,double massEarth,double radiusEarth) {
+    SteamEscape r;
+    const double G=6.674e-11, k=1.380649e-23, mH=1.6735e-27, T=400, XoXh=0.5, mO=16*mH;
+    const double rm=radiusEarth*6.371e6, mkg=massEarth*5.9722e24, g=G*mkg/(rm*rm);
+    const double b=4.8e19*pow(T,0.75);                       // m^-1 s^-1 (4.8e17 cm^-1 s^-1)
+    r.reference=0.15*fxuv*rm/(4*G*mkg*mH);
+    r.diffusion=b*g*(mO-mH)/(k*T*(1+XoXh));
+    const double mc=r.reference<10*b*g*mH/(k*T) ? mH+3*k*T*r.reference/(2*b*g) : 43.0/3*mH+k*T*r.reference/(6*b*g);
+    r.drag=mc>=mO;
+    if (r.drag) r.hydrogen=r.reference/(1+XoXh*(mO/mH)*(mc-mO)/(mc-mH));
+    else { r.hydrogen=std::min(r.reference,r.diffusion); r.limited=r.diffusion<r.reference; }
+    return r;
+}
 inline double trackAt(const float (&v)[tracks::nm][tracks::na],double m,double logAge) {
     m=clampd(m,tracks::mass[0],tracks::mass[tracks::nm-1]);
     int k=0;
@@ -368,7 +388,10 @@ inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,doubl
         const double t=pow(10.0,lt), dt=pow(10.0,lt+step)-t, tg=pow(10.0,lt+step/2)/1e9;
         const double decay=tg<=xuvTrack.tsat ? 1 : pow(tg/xuvTrack.tsat,-xuvTrack.beta);
         const double fx=1e-3*xuvTrack.level*decay*L*lsun*fluxOf/(4*pi*au*au);
-        r.lostOceans+=9*0.15*pi*fx*rm*rm*rm/(G*mkg)*dt*yr/ocean;
+        r.capacityOceans+=9*0.15*pi*fx*rm*rm*rm/(G*mkg)*dt*yr/ocean;
+        const auto esc=steamEscape(fx,massEarth,radiusEarth);
+        r.lostOceans+=9*esc.hydrogen*1.6735e-27*4*pi*rm*rm*dt*yr/ocean;
+        if (esc.limited) r.diffusionMyr+=dt/1e6;
     }
     r.still=lt<logEnd ? false : was;
     r.runawayMyr=was ? pow(10.0,std::min(lt,logEnd))/1e6 : 0;
@@ -737,6 +760,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         if (young.runawayMyr>0 && !young.still) {
             q.add("youngRunawayMyr",young.runawayMyr,Source::derived,"Myr");
             q.add("youngWaterLossOceans",young.lostOceans,Source::derived,"oceans");
+            q.add("youngWaterLossCapacityOceans",young.capacityOceans,Source::derived,"oceans");
+            if (young.diffusionMyr>0) q.add("youngDiffusionMyr",young.diffusionMyr,Source::derived,"Myr");
             const double left=std::max(0.0,w0-young.lostOceans);
             if (in.youngWaterLoss && left<water) {
                 notes.push_back("While the young star was brighter the planet sat above the runaway edge until "+fmt("%.3g",young.runawayMyr)+
