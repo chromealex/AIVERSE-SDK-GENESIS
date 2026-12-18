@@ -315,6 +315,36 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
                     if (len > .5*h) back *= .5*h/len;
                     next[i] = add(p, g, -back);
                 }, 32);
+                // Validate the simultaneous displacement, not individual vertices:
+                // neighbouring vertices can jointly collapse or reverse a triangle.
+                auto normal = [](const Vec3& a, const Vec3& b, const Vec3& c) {
+                    const Vec3 u = sub(b, a), v = sub(c, a);
+                    return Vec3{u[1]*v[2]-u[2]*v[1],
+                                u[2]*v[0]-u[0]*v[2],
+                                u[0]*v[1]-u[1]*v[0]};
+                };
+                const double areaFloor2 = 1e-16*h*h*h*h;
+                bool accepted = false;
+                for (int attempt = 0; attempt < 8; ++attempt) {
+                    bool valid = true;
+                    for (const auto& f : m.faces) {
+                        const size_t a = size_t(f[0]), b = size_t(f[1]), c = size_t(f[2]);
+                        const Vec3 before = normal(m.positions[a], m.positions[b], m.positions[c]);
+                        const Vec3 after = normal(next[a], next[b], next[c]);
+                        const double old2 = dot(before, before), new2 = dot(after, after);
+                        if (!std::isfinite(new2) ||
+                            (old2 > areaFloor2 &&
+                             (new2 < std::max(areaFloor2, .01*old2) || dot(before, after) <= 0)) ||
+                            (old2 <= areaFloor2 && new2 < old2)) {
+                            valid = false;
+                            break;
+                        }
+                    }
+                    if (valid) { accepted = true; break; }
+                    for (size_t i = 0; i < next.size(); ++i)
+                        next[i] = add(m.positions[i], sub(next[i], m.positions[i]), .5);
+                }
+                if (!accepted) break;
                 m.positions.swap(next);
             }
         }
