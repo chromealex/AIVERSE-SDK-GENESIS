@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `world` evolution events: every line made by `mutate` or `move` has an `outcome` (`fate` leads, alive or extinct, `rival`, `costDelta`, `died`, `abundance`, `peak`, `atEpoch`), so a designer can change one trait and see whether the species survives. Shown in the Studio history list. Replies without interventions are unchanged.
+
 - [Test Saturn's torque under resonance locking](docs/locking/README.md) against the S22 Enceladus requirements, with the torque split between Enceladus and Dione as an explicit scenario.
 
 - [Test rock tides and per-moon planetary torque](docs/core/README.md) against the S21 ice budgets of Europa and Enceladus, with a radial incompressible tide model checked against analytic limits and the S21 membrane.

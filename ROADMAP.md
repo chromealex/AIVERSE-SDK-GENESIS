@@ -88,10 +88,10 @@ Delivered scope (Dec 16, 2026)
 - [x] Exoplanet window in Studio ([docs/studio.md](docs/studio.md#окно-экзопланета)): pick a catalogue planet or move star, orbit, mass, radius, age, water and air; verdict and climate with the source of every number, the planet through the ages, levers, spread from catalogue errors and the atlas on a background worker (`genesis_exoplanet`, `genesis_atlas`), life with draft 3D, map population and a request file for the live scene. Checked headless.
 - [x] Studio tools: evolution timeline with rewind, designer interventions (pin a species, introduce a mutation, move a population), planet catalog, saved worlds, shareable world codes and a world from a description (keyword draft + the Studio agent) ([docs/studio.md](docs/studio.md), [docs/evolution.md](docs/evolution.md)). Checked headless.
 - [x] Agent populates a world from a text description: skill section + `genesis_populate` (population plan per niche and layer for a map area, saved into the project).
-- Constraints: role, size range, leg count, “not scary”; report when the planet rules them out.
-- Style presets (realistic, cartoon, alien) over the same genes.
+- [x] Constraints: role, size range, leg count, “not scary”; report when the planet rules them out ([`creatures` brief, `design.requests[].unmet`](docs/world.md)).
+- [x] Style presets over the same genes: `natural`, `cute`, `majestic`, `alien` ([`style`](docs/world.md)).
 - [x] Lock species recipes in the project with `genesis_catalog` and replay selected ids with `world.py --locked` ([example](docs/studio.md#закрепить-три-вида-для-экспорта)).
-- Edit one trait and see whether the species survives.
+- [x] Edit one trait and see whether the species survives: a late `mutate` intervention reports the new line's `outcome` (leads, alive or extinct, cost against its rival) ([evolution](docs/evolution.md#изменить-одну-черту-и-проверить-выживет-ли-вид)).
 - MCP tools `genesis.world`, `genesis.species`, `genesis.lock` for the AIVERSE agent, listed in the engine skill catalog.
 - [~] Export a species as a plain asset (mesh, skeleton, animations, material): `genesis_export` ([docs/export.md](docs/export.md)) writes engine-ready GLB for Blender, Unity and Unreal, one species or a whole world; checked in Blender headless and the glTF Validator. USD/USDZ (`--usdz`, UsdSkel) checked by the OpenUSD validators. Unity 6 with glTFast passed the five-file GLB check. Unreal import remains open.
 
