@@ -113,6 +113,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Resonance locking and Saturn's torque | `tools/reproduce/locking/Study.cpp` | [Methods](locking.md), [results](locking/README.md) |
 | Rock tides and planetary torque | `tools/reproduce/core/Study.cpp` | [Methods](core.md), [results](core/README.md) |
 | Ice shell and basal heat | `tools/reproduce/shell/Study.cpp` | [Methods](shell.md), [results](shell/README.md) |
 | Viscoelastic moons, convection and brines | `tools/reproduce/mantle/infer.py` | [Methods](mantle.md), [results](mantle/README.md) |
