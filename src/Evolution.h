@@ -88,6 +88,8 @@ struct Frame {
 struct Event {
     Intervention what;
     int line=-1, made=-1;     // the line acted on, the line it made
+    int rival=-1;             // dominant line of the target niche when the new line arrived
+    I rivalCost=0;
     const char* result="applied";
 };
 
@@ -271,6 +273,8 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
             child.niche=at;
             child.form=*body;
             child.born=epoch;
+            ev.rival=dominant(at);
+            if (ev.rival>=0) ev.rivalCost=h.lines[std::size_t(ev.rival)].form.cost;
             if (a.act==Act::move) {
                 auto& source=h.lines[std::size_t(ev.line)];
                 child.abundance=std::max<I>(source.abundance/2,founding);
@@ -428,6 +432,19 @@ inline std::string json(const Line& l) {
 inline const char* name(Act a) { return a==Act::pin ? "pin" : a==Act::mutate ? "mutate" : "move"; }
 inline constexpr const char* changes[]={"legs+","legs-","wings","thermo","skeleton","cover"};
 inline const char* name(Change c) { return changes[int(c)]; }
+// Fate of a line made by `mutate` or `move`, at the last simulated epoch:
+// leads (the niche's species), alive, or extinct. costDelta compares its
+// price with the line that held the target niche when it arrived; positive
+// means dearer, so selection works against it.
+inline std::string outcome(const History& h,const Event& e) {
+    using bodyplan::num;
+    const auto& l=h.lines[std::size_t(e.made)];
+    const char* fate=!l.alive() ? "extinct" : h.species[std::size_t(l.niche)]==l.id ? "leads" : "alive";
+    std::string out="{\"fate\":\""+std::string(fate)+"\",\"rival\":"+num(e.rival);
+    if (e.rival>=0) out+=",\"costDelta\":"+num(l.form.cost-e.rivalCost);
+    return out+",\"died\":"+num(l.died)+",\"abundance\":"+num(l.abundance)+",\"peak\":"+num(l.peak)+
+        ",\"atEpoch\":"+num(h.epoch)+"}";
+}
 // Timeline, rewind point and interventions; empty when none was asked for, so
 // plain replies stay as they were.
 inline std::string history(const History& h) {
@@ -469,7 +486,9 @@ inline std::string history(const History& h) {
                 if (e.what.change==Change::cover) out+=",\"cover\":\""+std::string(bodyplan::name(e.what.cover))+"\"";
             }
             if (e.made>=0) out+=",\"topology\":\""+topology(h.lines[std::size_t(e.made)].form)+"\"";
-            out+=",\"line\":"+num(e.line)+",\"made\":"+num(e.made)+",\"result\":\""+e.result+"\"}";
+            out+=",\"line\":"+num(e.line)+",\"made\":"+num(e.made)+",\"result\":\""+e.result+"\"";
+            if (e.made>=0) out+=",\"outcome\":"+outcome(h,e);
+            out+="}";
         }
         out+="],\"pinned\":[";
         for (std::size_t k=0;k<h.pinned.size();++k) out+=(k ? "," : "")+num(h.pinned[k]);

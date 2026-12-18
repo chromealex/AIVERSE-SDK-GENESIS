@@ -220,7 +220,8 @@ constexpr const char* kWorldDescription =
     "Always report unmet requests, warnings and adjusted fields to the user; never claim a request was met when "
     "satisfied is false. History: timeline (frames), atEpoch (rewind the body plans) and interventions "
     "[{epoch, act pin|mutate|move, niche, to, change legs+|legs-|wings|thermo|skeleton|cover, cover}] steer the "
-    "evolution; report evolution.events results (applied, lethal, no-species, later). Pass summary:true to drop recipes (keeps context small); call again without it only when "
+    "evolution; report evolution.events results (applied, lethal, no-species, later) and, for a made line, outcome "
+    "{fate leads|alive|extinct, costDelta, died}: use a late mutate to test whether one edited trait survives. Pass summary:true to drop recipes (keeps context small); call again without it only when "
     "recipes are needed for baking GLBs. Same request = same reply. Ranges and presets: genesis_world_options.";
 
 std::string opList() {
