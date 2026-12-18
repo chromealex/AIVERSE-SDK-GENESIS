@@ -498,6 +498,8 @@ inline constexpr const char* luger15="Luger & Barnes 2015, Astrobiology 15, 119:
 inline constexpr const char* baraffe15="Baraffe, Homeier, Allard & Chabrier 2015, A&A 577, A42: evolutionary tracks of low-mass stars";
 inline constexpr const char* barnes16="Barnes et al. 2016, arXiv:1608.06919: Proxima b spent 169 +- 13 Myr in a runaway greenhouse";
 inline constexpr const char* bourrier17="Bourrier et al. 2017, AJ 154, 121: when the TRAPPIST-1 planets entered the habitable zone, and their water loss";
+inline constexpr const char* hunten73="Hunten 1973, J. Atmos. Sci. 30, 1481: the escape of light gases from planetary atmospheres (diffusion limit)";
+inline constexpr const char* ramirez14="Ramirez et al. 2014, Nature Geoscience 7, 59: warming early Mars with CO2 and H2 (diffusion-limited escape 1.6e13 f cm-2 s-1, Earth volcanic H2 ~1e10)";
 inline constexpr const char* watson81="Watson, Donahue & Walker 1981, Icarus 48, 150: energy-limited hydrodynamic escape";
 inline constexpr const char* walker81="Walker, Hays & Kasting 1981, JGR 86, 9776: carbonate-silicate thermostat";
 inline constexpr const char* abbot12="Abbot, Cowan & Ciesla 2012, ApJ 756, 178: weathering on partly ocean-covered planets";
@@ -976,6 +978,28 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double teq=q.add("equilibriumK",std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma)),Source::derived,"K");
     q.add("surfaceK",T,known(in.temperatureC) ? Source::observed : Source::derived,"K");
     q.add("greenhouseK",T-teq,Source::derived,"K");
+    // ---- can the planet keep its hydrogen? ---------------------------------------------
+    // A posed H2 share escapes at the lower of two limits (Hunten 1973; Ramirez et al. 2014):
+    //   diffusion   phi = b f / (1 + f) / H_a, b / H_a = 2.5e13 cm-2 s-1 on Earth (b ~ 1.9e19 at
+    //               250 K), scaled by g, the air's molecular mass and T^-1/4 (b ~ T^0.75, H ~ T),
+    //               homopause at the skin temperature T_eq 2^-1/4 (early Mars, CO2 at 160 K:
+    //               1.6e13, Ramirez et al.'s own number)
+    //   energy      eps F_XUV R / (4 G M m_H2), eps = 0.15, F_XUV today's (Earth 4.6 mW/m2)
+    // The air keeps its share only while volcanoes or the interior resupply it: the supply in
+    // Earth's volcanic H2 (~1e10 cm-2 s-1, Ramirez et al. 2014), the lifetime without it.
+    if (h2Share>0 && !envelope) {
+        const double h2=h2Share*pressure, n2=std::max(pressure-co2-ch4-h2,0.0);
+        const double mu=pressure>0 ? (44*co2+16*ch4+2*h2+28*n2)/std::max(co2+ch4+h2+n2,1e-9) : 28;   // by partial pressure
+        const double homo=std::max(teq*pow(2.0,-0.25),100.0);
+        const double diffusion=2.5e13*g*(mu/28)*pow(homo/250,-0.25)*h2Share/(1+h2Share);
+        const double energy=0.15*4.6e-3*xuvNowRel*radius*6.371e6/(4*6.674e-11*mass*5.9722e24*3.347e-27)*1e-4;   // cm-2 s-1
+        const double esc=q.add("hydrogenEscape",std::min(diffusion,energy),Source::derived,"cm-2 s-1");
+        q.add("hydrogenSupplyEarth",esc/1e10,Source::derived,"x_earth");
+        const double h2Column=h2/(mu*1.6605e-27*9.80665*g)*1e-4;   // H2 molecules per cm^2
+        const double life=q.add("hydrogenLifetimeMyr",h2Column/std::max(esc,1e-30)/3.156e13,Source::derived,"Myr");
+        notes.push_back("Its "+fmt("%.2g",100*h2Share)+" % hydrogen escapes at "+fmt("%.2g",esc)+" molecules/cm2/s ("+(diffusion<=energy ? "diffusion" : "XUV energy")+
+                        " limited): it lasts "+fmt("%.2g",life)+" Myr unless the interior resupplies "+fmt("%.2g",esc/1e10)+" times Earth's volcanic hydrogen.");
+    }
 
     // ---- liquid water, light, oxygen ---------------------------------------------------
     const double boil=boiling(pressure);
