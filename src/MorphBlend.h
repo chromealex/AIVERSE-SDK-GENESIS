@@ -33,6 +33,7 @@ struct BlendOptions {
     int project = 3;           // Newton steps pulling each vertex onto the surface
     int relax = 4;             // rounds of smoothing toward the neighbours' mean, each pulled back onto the surface
     LoftOptions loft{};        // for the thin parts
+    size_t maxGridNodes = 32u*1024u*1024u; // dense SDF node budget; zero disables cap
 };
 
 struct BlendMesh : TubeMesh {
@@ -172,7 +173,10 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
                 std::vector<float>().max_size(), "blend grid allocation overflow");
         auto node = [&](long x, long y, long z) { return (z*ny + y)*nx + x; };
         auto at = [&](long x, long y, long z) { return Vec3{origin[0] + x*h, origin[1] + y*h, origin[2] + z*h}; };
-        std::vector<float> value(size_t(nx*ny*nz), 1.f);
+        const size_t nodeCount = size_t(nx*ny*nz);
+        require(o.maxGridNodes == 0 || nodeCount <= o.maxGridNodes,
+                "blend grid node budget exceeded");
+        std::vector<float> value(nodeCount, 1.f);
         // Blocks of B^3 cells: one query at the centre decides whether the block can hold surface
         // (the field is at most 1-Lipschitz; 1.5x margin for the elliptic sections' approximation).
         const int B = 4;
