@@ -252,10 +252,20 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
         // Faces: every grid edge with a sign change joins the four cells around it.
         auto quad = [&](int a, int b, int c, int d, bool flip) {
             if (flip) std::swap(b, d);
-            // Split along the shorter diagonal.
-            const double ac = norm(sub(m.positions[size_t(a)], m.positions[size_t(c)]));
-            const double bd = norm(sub(m.positions[size_t(b)], m.positions[size_t(d)]));
-            if (ac <= bd) { m.faces.push_back({a, b, c}); m.faces.push_back({a, c, d}); }
+            // Maximize the worst triangle's scale-independent shape quality.
+            // A short diagonal alone can produce a nearly collinear triangle.
+            auto quality = [&](int i, int j, int k) {
+                const Vec3 u = sub(m.positions[size_t(j)], m.positions[size_t(i)]);
+                const Vec3 v = sub(m.positions[size_t(k)], m.positions[size_t(i)]);
+                const Vec3 w = sub(v, u);
+                const Vec3 n{u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
+                             u[0]*v[1]-u[1]*v[0]};
+                const double sum = dot(u,u)+dot(v,v)+dot(w,w);
+                return sum > 0 ? dot(n,n)/(sum*sum) : 0.;
+            };
+            const double ac = std::min(quality(a,b,c), quality(a,c,d));
+            const double bd = std::min(quality(a,b,d), quality(b,c,d));
+            if (ac >= bd) { m.faces.push_back({a, b, c}); m.faces.push_back({a, c, d}); }
             else { m.faces.push_back({a, b, d}); m.faces.push_back({b, c, d}); }
         };
         auto vertex = [&](long x, long y, long z, int e) {
