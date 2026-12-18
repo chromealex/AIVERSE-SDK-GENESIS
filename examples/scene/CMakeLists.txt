@@ -52,7 +52,7 @@ if(ANDROID)
 endif()
 add_executable(genesis_scene Scene.cpp ${plugin_src})
 target_include_directories(genesis_scene PRIVATE "${genesis}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(genesis_scene PRIVATE aiverse_runtime)
+target_link_libraries(genesis_scene PRIVATE aiverse_runtime aiverse_audio)
 # Creature baker (Bake.h): the scene runs it as a child process per breed and caches the GLBs.
 # Plain double arithmetic; no engine runtime, so the numeric mode does not apply to it.
 add_executable(genesis_bake Bake.cpp "${genesis}/src/Gait.cpp" "${AIVERSE_ROOT}/engine/platform/PluginJson.cpp")
