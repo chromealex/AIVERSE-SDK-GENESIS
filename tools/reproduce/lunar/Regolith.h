@@ -308,6 +308,16 @@ private:
         double k=65536./pitch;
         return float(aiverse::gen::gradNoise3(int64_t(q.x*k),int64_t(q.y*k),int64_t(q.z*k),seed))/65536.f;
     }
+    // Gradient noise is zero on every lattice point, so a thin band around its
+    // zero set put a crack and a dark vein through a square grid of points and
+    // close stones read as a checkerboard. A second field on a rotated, shifted
+    // lattice moves the zero set off both grids.
+    static float fissure(r::float3 q,float pitch,uint32_t seed) {
+        const r::float3 turned{.36f*q.x+.48f*q.y-.80f*q.z+.137f*pitch,
+                               -.80f*q.x+.60f*q.y+.291f*pitch,
+                               .48f*q.x+.64f*q.y+.60f*q.z-.413f*pitch};
+        return .8f*mineral(q,pitch,seed)+.6f*mineral(turned,pitch*.73f,seed+59);
+    }
     // Radial chipping displaces identical positions identically, including vertices
     // duplicated at UV boundaries. The inverse Jacobian carries the original normals.
     static void chip(r::ModelVertex& v,uint32_t seed) {
@@ -348,6 +358,16 @@ private:
         p.density=.81f;
         return p;
     }
+    // Facets of a subdivided specimen keep their own flat chart normal (the
+    // analytic MACRO path accepts only 5.7 degrees of bending), so a stone that
+    // fills much of the frame shades as a mosaic of squares unless its facets
+    // shrink with its coverage. Only a handful of stones take 6 or 8.
+    static int split(float coverage,float distance) {
+        if (coverage>.55f) return 8;
+        if (coverage>.38f) return 6;
+        if ((coverage>.12f && distance<.012f) || coverage>.33f) return 4;
+        return coverage>.065f ? 2 : 1;
+    }
     // Subdivide close specimens in prototype space once, with shared-edge
     // chipping. These triangles never switch LOD during the approach.
     static void facets(r::Model& m,const Fragment& f,const r::Model& src,
@@ -355,7 +375,7 @@ private:
         const auto origin=r::float3{f.x,y,f.z};
         const auto seed=271+f.variant;
         auto sample=[&](r::float3 q) {
-            float crack=std::max(0.f,1.f-8.f*std::abs(mineral(q,.25f,seed+1)));
+            float crack=std::max(0.f,1.f-8.f*std::abs(fissure(q,.25f,seed+1)));
             return q*(1+.024f*mineral(q,.088f,seed)-.009f*crack);
         };
         auto emit=[&](r::float3 a,r::float3 b,r::float3 c) {
@@ -383,7 +403,7 @@ private:
                 // Exact orthogonal chart per facet for the native analytical path.
                 vertex.uv={(r::dot(relative,u)+offsetU)/crystals().tileMetresU,
                            (r::dot(relative,w)+offsetV)/crystals().tileMetresV};
-                const float vein=std::abs(mineral(v,.25f,seed+1));
+                const float vein=std::abs(fissure(v,.25f,seed+1));
                 const float clast=std::clamp(4.f*(mineral(q,.15f,771)-.23f),0.f,1.f);
                 const float luma=tint+.43f*mineral(q,.38f,422)+.30f*clast-
                     .25f*std::max(0.f,1-8*vein)+.20f*mineral(q,.082f,seed);
@@ -466,7 +486,7 @@ private:
             const float tint=.36f+.38f*(.5f+.5f*std::sin(f.yaw*7+f.variant*13));
             const auto begin=m.vertices.size();
             if (detail) facets(m,f,src,p,rot,scale,y,tint,
-                ((coverage>.12f && distance<.012f) || coverage>.33f)?4:coverage>.065f?2:1);
+                split(coverage,distance));
             else for (uint32_t j=0;j<p.indexCount;++j) {
                 auto v=src.vertices[src.indices[p.firstIndex+j]];
                 auto q=rot.rotate(v.pos);
@@ -500,7 +520,7 @@ private:
     }
     bool verify() const {
         // Check the actual baked mesh before upload releases the CPU arrays.
-        if (stones.size()<100 || stones.size()>2100 || model->vertices.size()>1450000 ||
+        if (stones.size()<100 || stones.size()>2100 || model->vertices.size()>1700000 ||
             height(0,0)!=0 || height(16,0)>=-.019 || height(0,16)>=-.019 || model->meshes.size()!=1 ||
             model->meshes[0].primitives.size()!=3 || bare[0].macro.mode!=r::macro::MaterialMode::Off)
             return false;
