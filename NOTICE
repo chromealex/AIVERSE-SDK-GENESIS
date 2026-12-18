@@ -5,3 +5,8 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 The 30 source models used by the offline examples (examples/sources.json) are
 CC0 1.0 and are not covered by this licence.
+
+docs/lunar/craft/lm.glb is derived from the "Apollo Lunar Module" model of
+NASA 3D Resources (https://github.com/nasa/NASA-3D-Resources), used under the
+NASA media usage guidelines; it is not covered by this licence and does not
+imply NASA endorsement.

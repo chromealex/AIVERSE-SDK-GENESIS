@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -207,6 +208,25 @@ class Sites {
         return m;
     }
 public:
+    // Detailed published models replace the procedural ones where they exist:
+    // docs/lunar/craft/<kind>.glb, baked in metres with footpads at y=0
+    // (tools/reproduce/lunar/nasa_lm.py for the Apollo LM descent stage).
+    static std::unique_ptr<r::Model> detailed(const fs::path& folder,craft::Kind kind) {
+        if (kind!=craft::Kind::Lm) return nullptr;
+        const auto path=folder/"craft"/"lm.glb";
+        if (!fs::exists(path)) return nullptr;
+        auto read=[](const std::string& file,std::string& out) {
+            std::ifstream in(file,std::ios::binary);
+            if (!in) return false;
+            out.assign(std::istreambuf_iterator<char>(in),{});
+            return true;
+        };
+        std::vector<std::string> warnings;
+        auto model=r::loadModel(path.string(),read,&warnings);
+        if (!model || model->meshes.empty()) return nullptr;
+        for (const auto& w:warnings) std::printf("Lunar sites: %s\n",w.c_str());
+        return model;
+    }
     bool init(gfx::Device& dev,World& ecs,const fs::path& folder) {
         device=&dev;
         if (!ground.load(folder/"v5"/"globe.i16")) return false;
@@ -238,7 +258,8 @@ public:
             ecs.add<Trail>(ecs.create(),std::move(trail));
         }
         for (size_t k=0;k<models.size();++k) {
-            models[k]=craft::build(craft::Kind(k));
+            models[k]=detailed(folder,craft::Kind(k));
+            if (!models[k]) models[k]=craft::build(craft::Kind(k));
             if (!models[k] || !r::uploadModel(dev,*models[k])) return false;
         }
         uploaded=true;

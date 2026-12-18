@@ -77,6 +77,15 @@ Ghost. They are illustrations: detail below about 5 cm is omitted, headings
 are unknown except the westward Apollo LMs, and the attitudes of tipped
 landers are approximate.
 
+The Apollo LM descent stage uses the detailed NASA model instead
+(`docs/lunar/craft/lm.glb`, 47 344 triangles, legs, ladder, porch, struts
+and engine bell). [nasa_lm.py](../tools/reproduce/lunar/nasa_lm.py) takes
+"Apollo Lunar Module" from [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources)
+(commit `11ebb4ee`, [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media)),
+drops the ascent stage, decodes Draco and scales the model by 1.45 to the
+real 3.23 m descent stage and 9.4 m footpad span. The blankets get the foil
+finish of the procedural craft. Without that file the procedural LM is used.
+
 ## Limits
 
 The base grid is 1.9 km per cell. At a landing the ground is one flat facet
