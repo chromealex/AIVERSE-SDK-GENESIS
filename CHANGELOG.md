@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [tides inside an ice shell](docs/exoplanet.md#physics-and-sources). A locked planet on an eccentric orbit now also heats its floating ice (`shellTidalMilliW`, `tide::shell`): Maxwell ice in the thin-membrane limit over the ocean, the S21 model. The shell is where conduction carries the basal heat plus its own, so `iceShellKm` gets thinner. Europa and Enceladus fall inside the S21 ice-dissipation ranges; no catalogue planet changes (none is frozen on an eccentric locked orbit).
+
 - [Steps and wings in time with the gait](docs/voice.md#шаги-и-крылья-в-такт-походке) in `genesis_wild`: a footfall each time the drawn stride passes one of its 2-per-leg-pair marks, a whoosh per downstroke, and a held loop that follows buzzing insects, gliders and limbless crawlers; nearest moving animals first, pitch from each animal's size. `voice::Kit::footfalls` added. Checked headless by `wildsound` in both modes.
 
 - [Hear the animals in `genesis_wild`](docs/voice.md#голоса-в-genesis_wild): alarms, fights and births play the planet's voice bank through the engine's `AudioEngine`, at the animal and at its own pitch from its genes (`voice::pitchPermille`, `Event::scale`). `GENESIS_WILD_SOUND=0` turns it off. Checked headless by `wildsound` in both modes.

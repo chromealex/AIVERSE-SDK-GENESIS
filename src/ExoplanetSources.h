@@ -185,8 +185,9 @@ inline const std::vector<How>& table() {
         {"tidalHeatMilliW","locked eccentric orbit: E = (21/2) (-Im k2) R^5 w^5 e^2 / G over 4 pi R^2, Maxwell mantle at the stable temperature where tide meets convection (melt-weakened rock, B = 25, core left out); a floor: Io comes out 0.37 W/m2 against ~2 observed",{tide::ref::barr18,tide::ref::lainey09}},
         {"youngRunawayMyr","the age until which L(t) / a^2 stayed above the runaway edge (BHAC15 track scaled to today's luminosity, T_eff(t), this planet's mass), from 10 Myr",{r::baraffe15,r::kopparapu14,r::barnes16,r::bourrier17}},
         {"youngWaterLossOceans","energy-limited escape in that phase: 9 x 0.15 pi F_XUV R^3 / (G M), F_XUV = 1e-3 L(t) / 4 pi a^2 on the star's XUV track, in Earth oceans (1.39e21 kg); a capacity, no diffusion limit; waterOceans keeps the lower of this and the dose scaling",{r::luger15,r::barnes16}},
+        {"shellTidalMilliW","tides inside the ice shell of a locked eccentric planet: Maxwell ice (3.5 GPa, 1e14 Pa s at 260 K, 60 kJ/mol), thin membrane over the ocean k2 = xi / (1 - xi + Lambda), 10.5 (nR)^5 e^2 (-Im k2) / G; thins iceShellKm (S21 model)",{tide::ref::beuthe15,tide::ref::barr18}},
         {"mantleK","the mantle temperature of that tidal-convective equilibrium (solidus 1600 K, melt breakdown 1800 K)",{tide::ref::barr18}},
-        {"iceShellKm","conductive ice: d = 2.5 W/m/K (273 K - T_surface) / heat flux",{s::petrenko99,s::davies10}},
+        {"iceShellKm","conductive ice: d = 2.5 W/m/K (273 K - T_surface) / heat flux; on a locked eccentric orbit the heat flux includes the shell's own tide (shellTidalMilliW)",{s::petrenko99,s::davies10}},
         {"cloudDeckPa","dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) .. 0.286 (N2): the level at 300 K",{r::pierrehumbert10}},
     };
     return v;
