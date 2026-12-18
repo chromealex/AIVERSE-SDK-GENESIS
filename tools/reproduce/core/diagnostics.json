@@ -1,0 +1,6 @@
+{
+  "timing":"Exploratory follow-up after the protocol grid. The highest rock power on Enceladus was 21.6 GW at the lowest grid viscosity, so the grid could not say whether any Maxwell rock closes the 14 and 20 km shells. Rigid-limit rows and the 64/256 resolution subset were checked before this step.",
+  "ceiling":"For each grid rigidity scan rock viscosity from 1e10 to 1e20 Pa s in quarter decades, with ice viscosity 1e16 Pa s at 260 K, 3.5 g/kg and the first brine section, 64 cells. Keep the viscosity of largest rock power and report the basal shortfall and the tidal power the orbit would have to pay.",
+  "use":"Answers only whether a rock source of the needed size exists in this model. It is not a fit and is not pooled with the protocol grid.",
+  "need":"Orbital requirement is ice plus rock dissipation plus any remaining basal shortfall. A negative shortfall is not paid by the orbit."
+}

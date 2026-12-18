@@ -192,6 +192,12 @@ foreach(mode IN ITEMS 0 1)
   add_executable(genesis_shell${mode} tools/reproduce/shell/Study.cpp)
   target_link_libraries(genesis_shell${mode} PRIVATE genesis_package${mode})
   add_test(NAME shell_${mode} COMMAND genesis_shell${mode} --verify)
+  add_executable(genesis_core${mode} tools/reproduce/core/Study.cpp)
+  target_link_libraries(genesis_core${mode} PRIVATE genesis_package${mode})
+  add_test(NAME core_${mode} COMMAND genesis_core${mode} --verify)
+  add_executable(genesis_locking${mode} tools/reproduce/locking/Study.cpp)
+  target_link_libraries(genesis_locking${mode} PRIVATE genesis_package${mode})
+  add_test(NAME locking_${mode} COMMAND genesis_locking${mode} --verify)
   add_executable(genesis_mantle${mode} tools/reproduce/mantle/Mantle.cpp)
   target_link_libraries(genesis_mantle${mode} PRIVATE genesis_package${mode})
   add_test(NAME mantle_${mode} COMMAND genesis_mantle${mode} --verify)
@@ -433,6 +439,12 @@ add_test(NAME lunar_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME shell_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/shell.py"
     "$<TARGET_FILE:genesis_shell0>" "$<TARGET_FILE:genesis_shell1>")
+add_test(NAME core_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/core.py"
+    "$<TARGET_FILE:genesis_core0>" "$<TARGET_FILE:genesis_core1>")
+add_test(NAME locking_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/locking.py"
+    "$<TARGET_FILE:genesis_locking0>" "$<TARGET_FILE:genesis_locking1>")
 add_test(NAME mantle_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/mantle.py"
     "$<TARGET_FILE:genesis_mantle0>" "$<TARGET_FILE:genesis_mantle1>")

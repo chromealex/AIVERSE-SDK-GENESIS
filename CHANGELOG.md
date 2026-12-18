@@ -6,6 +6,16 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Host migration](docs/multiplayer.md#передача-хоста) in `genesis_wild` sessions: when the host leaves, the client with the lowest slot hosts on its spare port, the others reconnect and both sides resend the inputs they hold (`Lockstep::resend`, `Rollback::resend`); the old host's slot can be taken by a new process. Session version `genesis-wild-5`: older builds are refused at the ticket check.
+
+- [Rejoin a rollback session](docs/multiplayer.md#повторный-вход-при-откате): `Rollback::snapshot` gives the confirmed world and the real inputs the sender holds, `join` restores it and `owes` refills the delay window. In `genesis_wild` a player who left a rollback session can take the slot again; the others wait at the end of the prediction window.
+
+- `world` evolution events: every line made by `mutate` or `move` has an `outcome` (`fate` leads, alive or extinct, `rival`, `costDelta`, `died`, `abundance`, `peak`, `atEpoch`), so a designer can change one trait and see whether the species survives. Shown in the Studio history list. Replies without interventions are unchanged.
+
+- [Test Saturn's torque under resonance locking](docs/locking/README.md) against the S22 Enceladus requirements, with the torque split between Enceladus and Dione as an explicit scenario.
+
+- [Test rock tides and per-moon planetary torque](docs/core/README.md) against the S21 ice budgets of Europa and Enceladus, with a radial incompressible tide model checked against analytic limits and the S21 membrane.
+
 - [Separate tidal heating within the ice from basal heat](docs/shell/README.md) on Europa and Enceladus. Test the response of Io independently.
 
 - [Smooth lunar detail changes while zooming](docs/lunar-terrain.md).

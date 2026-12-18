@@ -33,7 +33,10 @@ the agent**, which starts you with a prompt that names a world `name`: follow it
 refine the draft and save with `genesis_catalog` under exactly that name, since
 the window waits for that file), an **Evolution history** strip with rewind and
 interventions (`timeline`, `atEpoch`, `interventions` keys: pin a species,
-mutate it, move half of it to another niche; report `evolution.events`), and
+mutate it, move half of it to another niche; report `evolution.events`; each
+made line has `outcome.fate` `leads`, `alive` or `extinct` and `costDelta`
+against the rival it met, so a mutate at epoch 900 answers "does this species
+survive with one trait changed?"), and
 the **Planet catalog** with saved worlds and world codes.
 
 If neither operation is listed, the plugin is not installed or failed to load:

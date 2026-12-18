@@ -409,6 +409,9 @@ void historyControls() {
     const auto& made=m.lines[std::size_t(m.events[0].made)];
     CHECK(made.born==900 && made.niche==bp::Niche::grazer && made.form.legPairs==3);
     CHECK(made.parent==m.events[0].line);
+    // The edit's outcome: dearer than the deer it competes with, so it dies out.
+    CHECK(m.events[0].rival==m.events[0].line && made.form.cost>m.events[0].rivalCost);
+    CHECK(!made.alive() && made.died>900 && ev::outcome(m,m.events[0]).find("\"fate\":\"extinct\"")!=std::string::npos);
     CHECK(ev::topology(m.lines[std::size_t(m.species[std::size_t(bp::Niche::grazer)])].form)==
           ev::topology(full.lines[std::size_t(grazer0)].form));
     // Pinned once it leads, the six-legged grazer would hold its niche; here it
@@ -448,6 +451,12 @@ void historyControls() {
     CHECK(e["atEpoch"].i64()==96 && e["timeline"].arr.size()==4 && e["timeline"].arr.back()["epoch"].i64()==96);
     CHECK(e["events"].arr.size()==3 && e["events"].arr[2]["result"].str()=="later");
     CHECK(e["events"].arr[1]["topology"].str().find("shell")!=std::string::npos);
+    {
+        const auto& o=e["events"].arr[1]["outcome"];
+        CHECK(o["atEpoch"].i64()==96 && o.find("costDelta")!=nullptr &&
+              (o["fate"].str()=="extinct")==(o["died"].i64()>=60));
+        CHECK(e["events"].arr[0].find("outcome")==nullptr && e["events"].arr[2].find("outcome")==nullptr);
+    }
     CHECK(e["pinned"].arr.size()==1 && !e["timelineLines"].arr.empty());
     CHECK(w["bodyPlans"].arr.size()==5 && w["bodyPlans"].arr[4]["line"].i64()==e["pinned"].arr[0].i64());
     CHECK(now["evolution"].find("timeline")==nullptr && now["evolution"].find("events")==nullptr);

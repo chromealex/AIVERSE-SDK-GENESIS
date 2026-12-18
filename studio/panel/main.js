@@ -69,6 +69,7 @@ const TEXT = {
     open: 'Open', delete: 'Delete', save: 'Save world', name: 'Name', note: 'Note', code: 'World code', copy: 'Copy',
     copied: 'Copied', openCode: 'Open code', pasteCode: 'Paste a G1-… code',
     result: { applied: 'applied', lethal: 'not viable', 'no-species': 'niche empty', later: 'after the rewind point', 'past-end': 'past the end', past: 'too early' },
+    fate: { leads: 'took over the niche', alive: 'survives', extinct: 'died out at epoch ' },
   },
   ru: {
     title: 'Планета', subtitle: 'GENESIS: меняй планету и смотри, как меняется жизнь',
@@ -101,6 +102,7 @@ const TEXT = {
     open: 'Открыть', delete: 'Удалить', save: 'Сохранить мир', name: 'Имя', note: 'Заметка', code: 'Код мира', copy: 'Копировать',
     copied: 'Скопировано', openCode: 'Открыть код', pasteCode: 'Вставь код G1-…',
     result: { applied: 'применено', lethal: 'нежизнеспособно', 'no-species': 'ниша пуста', later: 'после точки перемотки', 'past-end': 'после конца', past: 'слишком рано' },
+    fate: { leads: 'занял нишу', alive: 'выжил', extinct: 'вымер в эпоху ' },
   },
 };
 
@@ -330,6 +332,13 @@ function MeshView({ h, React, studio, t, plan }) {
 // ---- evolution history: timeline strip, rewind, interventions ----------------------------------
 const lineHue = id => (id * 137.508) % 360;
 
+// What became of the line an intervention made, by the end of the shown history.
+function fateText(t, o) {
+  if (!o) return '';
+  const cost = o.costDelta === undefined ? '' : ` (Δ ${o.costDelta > 0 ? '+' : ''}${o.costDelta})`;
+  return ' · ' + t.fate[o.fate] + (o.fate === 'extinct' ? o.died : '') + cost;
+}
+
 // Interventions in epoch order (stable), the order the runtime reports their events in.
 export function sortActs(acts) {
   return acts.map((a, i) => [a, i]).sort((x, y) => (x[0].epoch - y[0].epoch) || (x[1] - y[1])).map(x => x[0]);
@@ -433,7 +442,7 @@ function HistoryView({ h, React, t, world, request, setRequest, selected, ui }) 
       const ev = events[i];
       return h('li', { key: i, 'data-result': ev ? ev.result : '' },
         `${t.epoch} ${a.epoch} · ${t.niche[a.niche]}: ${describe(a)}`,
-        ev ? h('span', { className: 'genesis-muted' }, ' — ' + (t.result[ev.result] || ev.result) + (ev.topology ? ' · ' + ev.topology : '')) : null,
+        ev ? h('span', { className: 'genesis-muted' }, ' — ' + (t.result[ev.result] || ev.result) + (ev.topology ? ' · ' + ev.topology : '') + fateText(t, ev.outcome)) : null,
         h('button', { className: 'genesis-reset', title: t.remove, onClick: () => drop(i) }, '×'));
     })) : h('p', { className: 'genesis-muted' }, t.noInterventions));
 }
