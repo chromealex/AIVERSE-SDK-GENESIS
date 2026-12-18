@@ -4,6 +4,7 @@
 // the same run gives the same cues. Writes the cues to a file for mode parity.
 #include "Wild.h"
 #include "WildSound.h"
+#include "SceneSound.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <cmath>
@@ -179,6 +180,40 @@ int main(int argc,char** argv) try {
         }
     }
     CHECK(loopsChecked==1);
+    // The demo scene's herd (SceneSound.h): alarms, chases and births of the Herd's entities and
+    // the steps of everything that moves, heard from the middle of the meadow.
+    {
+        auto runScene=[&]() {
+            Herd h(s,"sound-test");
+            SceneSound ss;
+            std::vector<Cue> calls, steps;
+            for (int t=0;t<30*240;++t) {
+                h.tick();
+                const auto out=ss.update(h,kits,0,0);
+                for (const auto& c:out.calls) calls.push_back(c);
+                for (const auto& c:out.motion.plays) steps.push_back(c);
+            }
+            return std::make_pair(calls,steps);
+        };
+        const auto sa=runScene(), sb=runScene();
+        int sAlarm=0, sThreat=0, sCall=0;
+        for (std::size_t i=0;i<sa.first.size();++i) {
+            const auto& c=sa.first[i];
+            CHECK(bank["sounds"].find(c.sound) && c.pitch>=.5f && c.pitch<=2.f);
+            CHECK(c.sound==sb.first[i].sound && c.animal==sb.first[i].animal);
+            sAlarm+=c.sound.find(".alarm")!=std::string::npos;
+            sThreat+=c.sound.find(".threat")!=std::string::npos;
+            sCall+=c.sound.find(".call")!=std::string::npos;
+            char line[160];
+            std::snprintf(line,sizeof line,"scene %s %llu %.3f\n",c.sound.c_str(),(unsigned long long)c.animal,c.pitch);
+            dump+=line;
+        }
+        for (const auto& c:sa.second) CHECK(bank["sounds"].find(c.sound));
+        CHECK(sa.second.size()==sb.second.size() && sa.first.size()==sb.first.size());
+        CHECK(!sa.second.empty());
+        dump+="scene steps "+std::to_string(sa.second.size())+"\n";
+        std::printf("  demo scene herd, 4 minutes: %d alarms, %d threats, %d births heard; %zu footfalls and wingbeats\n",sAlarm,sThreat,sCall,sa.second.size());
+    }
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dump;
     std::cout<<"wildsound ok\n";
     return 0;

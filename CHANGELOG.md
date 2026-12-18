@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [The demo scene's herd is heard](docs/voice.md#стадо-демо-сцены) in `genesis_scene`: alarms, chases and births of the herd's entities, and steps and wings of all five niches in time with the gait, from the planet's voice bank (`examples/scene/SceneSound.h`). `GENESIS_SCENE_SOUND=0` turns it off. Checked headless by `wildsound` in both modes.
+
 - `exoplanet`: young water loss follows [Luger & Barnes 2015](docs/exoplanet.md#physics-and-sources). Hydrogen escaping the steam air drags oxygen along and is slowed by it, or leaves it behind and is capped by diffusion through it (5.3 bar of O2 per Myr on an Earth, their 5.35). `youngWaterLossOceans` drops 3–6×: Proxima b 7.1 oceans, near Barnes et al.'s up to 5. The old figure stays as `youngWaterLossCapacityOceans`. Still applied only with `youngWaterLoss`; Proxima b still dries out then.
 
 - `exoplanet`: [can the planet keep its hydrogen](docs/exoplanet.md#physics-and-sources). With a posed `hydrogenPpm`, the reply gives the escape rate (`hydrogenEscape`, the lower of the diffusion and XUV-energy limits), the resupply that holds the share in Earth's volcanic hydrogen (`hydrogenSupplyEarth`) and its lifetime without it (`hydrogenLifetimeMyr`). Young Mars with 6 % H2 needs ~90 times Earth's supply, matching Ramirez et al. 2014's 1.6e13 f cm⁻² s⁻¹. Replies without hydrogen are unchanged.
