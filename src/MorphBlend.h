@@ -117,6 +117,16 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
     }
 
     if (!solid.parts.empty()) {
+        // Recompute bounds after flooring sections: the original plan bounds
+        // can underestimate the actual solid, especially with a custom floor.
+        for (const auto& part : solid.parts)
+            for (size_t i = 0; i < part.points.size(); ++i) {
+                const double r = std::max(part.radii[i][0], part.radii[i][1]);
+                for (int k = 0; k < 3; ++k) {
+                    lo[k] = std::min(lo[k], part.points[i][k] - r);
+                    hi[k] = std::max(hi[k], part.points[i][k] + r);
+                }
+            }
         const Body body(solid);
         // Gradient from four queries on a tetrahedron (Body::gradient takes six).
         auto gradient = [&](const Vec3& p, double k) {
