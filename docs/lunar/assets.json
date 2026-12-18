@@ -59,5 +59,27 @@
     "bytes": 4980977,
     "sha256": "e31b7db1daffff0b23e2338aab8f7e0ff8c26e48393c2caf43aaec950b2c5d15",
     "scanline_sha256": "4f0c9d7f106e0557a571a44573234f90ec40430b0188969cab7d68a9834b0c4a"
+  },
+  "v4/region.i16": {
+    "bytes": 8396802,
+    "sha256": "2ed2a3fe432b3d1f3b9ce7330d776b4db6f2c83870b284174378d2cbb6678cb1",
+    "pixels": [
+      2049,
+      2049
+    ]
+  },
+  "v5/globe.i16": {
+    "bytes": 33177600,
+    "sha256": "d49ad4d79daf9070164e6a28b9a771ce969a236f2f830cf3041d4b5518ae6a66",
+    "pixels": [
+      5760,
+      2880
+    ],
+    "source": "LOLA LDEM_16 v3.1 (imbrium.mit.edu), recentred to longitude -180 by tools/reproduce/lunar/globe.py"
+  },
+  "sites.json": {
+    "bytes": 396635,
+    "sha256": "1d663ec1da67b5eafb59bb3201783cd539ccdf5a35a0825b16c1f1f5d009437d",
+    "source": "LROC Anthropogenic Objects and Apollo 11/12/14 spatio-temporal shapefiles, Haase et al. 2019 Apollo 17 stations; tools/reproduce/lunar/sites.py"
   }
 }

@@ -113,7 +113,31 @@ inline void facets(r::Image& image,int level,bool base=false) {
         p[1]=uint8_t(std::clamp(p[1]+power*dy+.5f,0.f,255.f));
     }
 }
-inline bool maps(r::Model& model,const fs::path& data,bool crater) {
+// Remove from a tangent-space normal map what a box of (2r+1) texels
+// averages, so it adds only relief finer than that window. Summed-area
+// tables keep it linear in the texel count.
+// GPU-TWIN: exempt — one-time presentation asset import, no simulation.
+inline void highPass(r::Image& image,int r) {
+    const int w=image.width,h=image.height;
+    std::vector<double> sum(size_t(w+1)*(h+1));
+    for (int c=0;c<2;++c) {
+        for (int j=0;j<h;++j) for (int i=0;i<w;++i)
+            sum[size_t(j+1)*(w+1)+i+1]=image.rgba[4*(size_t(j)*w+i)+c]+sum[size_t(j)*(w+1)+i+1]
+                                       +sum[size_t(j+1)*(w+1)+i]-sum[size_t(j)*(w+1)+i];
+        for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
+            const int x0=std::max(i-r,0),x1=std::min(i+r+1,w),y0=std::max(j-r,0),y1=std::min(j+r+1,h);
+            const double mean=(sum[size_t(y1)*(w+1)+x1]-sum[size_t(y0)*(w+1)+x1]-sum[size_t(y1)*(w+1)+x0]
+                               +sum[size_t(y0)*(w+1)+x0])/double((x1-x0)*(y1-y0));
+            auto& v=image.rgba[4*(size_t(j)*w+i)+c];
+            v=uint8_t(std::clamp(std::lround(128+v-mean),0l,255l));
+        }
+    }
+    for (size_t k=0;k<size_t(w)*h;++k) {
+        const double x=image.rgba[4*k]/127.5-1,y=image.rgba[4*k+1]/127.5-1;
+        image.rgba[4*k+2]=uint8_t(std::lround(127.5+127.5*std::sqrt(std::max(0.,1-x*x-y*y))));
+    }
+}
+inline bool maps(r::Model& model,const fs::path& data,bool crater,bool geometryRelief=false) {
     if (model.materials.empty()) return false;
     auto& mat=model.materials.front();
     model.images.clear();
@@ -126,6 +150,12 @@ inline bool maps(r::Model& model,const fs::path& data,bool crater) {
             if (!read(data/"v3"/name,blob) || !r::decodeImage(blob,image) ||
                 image.width!=(crater?mapSize(level):6144) ||
                 image.height!=(crater?mapSize(level):4096)) return false;
+            // The uniform region mesh carries the broad relief the 48 m
+            // chart normals encoded. Level 0 keeps what is finer than a
+            // 13-texel (~620 m) window: STRATA draws coarse clusters at tens
+            // of kilometres, so that band must come from the map there.
+            if (geometryRelief && crater && level==0 && model.images.size()%2==0)
+                highPass(image,6);
             if (crater && model.images.size()%2==0) facets(image,level);
             image.name=name;
             image.repeat=false;
@@ -216,9 +246,149 @@ struct Grid {
         q.y-=float(radius+centre);
         v.pos=q;
     }
+    // The whole Moon on one latitude/longitude grid from v5/globe.i16
+    // (LOLA LDEM_16: 2880 x 5760 cell centres, about 1.9 km at the equator),
+    // plus a pole row at each end and a duplicated seam column. Vertices are
+    // made in the moon.glb frame (planet-centred metres, u from longitude
+    // -180, v from the north pole) and then pass through globe(), so maps,
+    // the regional overlap and the cap beneath the crater stay unchanged.
+    // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
+    bool globeGrid(r::Model& m,const fs::path& path) const {
+        constexpr int rows=2880,cols=5760,w=cols+1,hgt=rows+2;
+        std::vector<int16_t> z(size_t(rows)*cols);
+        std::ifstream f(path,std::ios::binary);
+        if (!f.read(reinterpret_cast<char*>(z.data()),z.size()*2) || f.peek()!=EOF) return false;
+        if (m.meshes.empty() || m.meshes.front().primitives.empty()) return false;
+        auto prim=m.meshes.front().primitives.front();
+        double north=0,south=0;
+        for (int i=0;i<cols;++i) { north+=z[i]; south+=z[size_t(rows-1)*cols+i]; }
+        north=.5*north/cols; south=.5*south/cols;
+        m.vertices.assign(size_t(w)*hgt,{});
+        std::vector<r::float3> planet(m.vertices.size());
+        auto at=[&](int i,int j)->size_t {return size_t(j)*w+size_t(i);};
+        for (int j=0;j<hgt;++j) for (int i=0;i<w;++i) {
+            const double phi=j==0 ? 90*degree : j==hgt-1 ? -90*degree : (90-(j-.5)/16.)*degree;
+            const double lambda=(-180+(i+.5)/16.)*degree;
+            const double e=j==0 ? north : j==hgt-1 ? south : .5*z[size_t(j-1)*cols+size_t(i%cols)];
+            const double rr=radius+e;
+            planet[at(i,j)]={float(rr*std::cos(lambda)*std::cos(phi)),float(rr*std::sin(phi)),
+                             float(-rr*std::sin(lambda)*std::cos(phi))};
+            auto& v=m.vertices[at(i,j)];
+            v.uv={float((i+.5)/cols),float(j==0 ? 0. : j==hgt-1 ? 1. : (j-.5)/rows)};
+            v.color=0xffffffffu;
+        }
+        m.indices.clear();
+        m.indices.reserve(size_t(6)*cols*(hgt-1));
+        for (int j=1;j<hgt;++j) for (int i=1;i<w;++i) {
+            const unsigned k=unsigned(at(i,j));
+            // The pole rows collapse to one point; skip their zero-area halves.
+            if (j>1) m.indices.insert(m.indices.end(),{k-w-1,k-1,k-w});
+            if (j<hgt-1) m.indices.insert(m.indices.end(),{k-w,k-1,k});
+        }
+        for (int j=0;j<hgt;++j) for (int i=0;i<w;++i) {
+            auto& v=m.vertices[at(i,j)];
+            const auto p=planet[at(i,j)];
+            const r::float3 radial=r::normalize(p);
+            r::float3 nrm=radial;
+            if (j>0 && j<hgt-1) {
+                // Central differences over +-3 cells (about 11 km). STRATA's
+                // coarse clusters keep vertex normals over long triangles; a
+                // one-cell baseline shades them, and LOLA track noise, in
+                // streaks across the maria. The seam column wraps.
+                constexpr int k=3;
+                const auto a=planet[at((i+k)%cols,j)],b=planet[at((i+cols-k)%cols,j)];
+                const auto c=planet[at(i,std::min(j+k,hgt-1))],d=planet[at(i,std::max(j-k,0))];
+                const r::float3 du{a.x-b.x,a.y-b.y,a.z-b.z},dv{c.x-d.x,c.y-d.y,c.z-d.z};
+                nrm=r::normalize(r::cross(dv,du));
+                if (r::dot(nrm,radial)<0) nrm=-nrm;
+            }
+            const double lambda=(-180+(i+.5)/16.)*degree;
+            v.pos=p; v.nrm=nrm;
+            r::float3 east{float(-std::sin(lambda)),0,float(-std::cos(lambda))};
+            const float along=r::dot(east,nrm);
+            east=r::normalize(east-nrm*along);
+            v.tangent={east.x,east.y,east.z,1};
+            globe(v);
+        }
+        prim.firstVertex=0; prim.vertexCount=uint32_t(m.vertices.size());
+        prim.firstIndex=0; prim.indexCount=uint32_t(m.indices.size());
+        m.meshes.resize(1);
+        m.meshes.front().primitives.assign(1,prim);
+        m.meshes.front().lods.clear();
+        m.meshes.front().shadowBatch={};
+        m.meshes.front().materialBatches.clear();
+        for (const auto& node:m.nodes) if (node.mesh>0) return false;
+        return true;
+    }
     static double warp(double u) {
         const double x=2*u-1;
         return x*(.015+.985*std::pow(std::abs(x),1.4));
+    }
+    // One uniform grid over the whole region from v4/region.i16 (2049 per
+    // side across +-3 degrees). Same chart, frame and vertical terms as the
+    // warped V1 grid, so materials and the landing mesh line up unchanged.
+    // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
+    bool region(r::Model& m,const fs::path& path) const {
+        constexpr int n=2049;
+        std::vector<int16_t> z(size_t(n)*n);
+        std::ifstream f(path,std::ios::binary);
+        if (!f.read(reinterpret_cast<char*>(z.data()),z.size()*2) || f.peek()!=EOF) return false;
+        if (m.meshes.empty() || m.meshes.front().primitives.empty()) return false;
+        auto prim=m.meshes.front().primitives.front();
+        m.vertices.assign(size_t(n)*n,{});
+        m.indices.clear();
+        m.indices.reserve(size_t(6)*(n-1)*(n-1));
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const double u=2.*i/(n-1)-1,t=2.*j/(n-1)-1;
+            place(m.vertices[size_t(j)*n+i],u,t,.5*z[size_t(j)*n+i]);
+            const unsigned k=unsigned(j*n+i);
+            if (i&&j) m.indices.insert(m.indices.end(),{k-n-1,k-1,k-n,k-n,k-1,k});
+        }
+        // Shade relief from the surface itself: central differences of the
+        // placed positions, so geometry carries what the chart normals did.
+        auto at=[&](int i,int j)->r::ModelVertex& {
+            return m.vertices[size_t(std::clamp(j,0,n-1))*n+size_t(std::clamp(i,0,n-1))];
+        };
+        std::vector<r::float3> normals(m.vertices.size());
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const auto a=at(i+1,j).pos,b=at(i-1,j).pos,c=at(i,j+1).pos,d=at(i,j-1).pos;
+            const r::float3 du{a.x-b.x,a.y-b.y,a.z-b.z},dv{c.x-d.x,c.y-d.y,c.z-d.z};
+            auto nrm=r::normalize(r::cross(dv,du));
+            if (nrm.y<0) nrm={-nrm.x,-nrm.y,-nrm.z};
+            normals[size_t(j)*n+i]=nrm;
+        }
+        for (size_t k=0;k<normals.size();++k) {
+            auto& v=m.vertices[k];
+            v.nrm=normals[k];
+            r::float3 t{v.tangent.x,v.tangent.y,v.tangent.z};
+            const float along=t.x*v.nrm.x+t.y*v.nrm.y+t.z*v.nrm.z;
+            t=r::normalize(r::float3{t.x-along*v.nrm.x,t.y-along*v.nrm.y,t.z-along*v.nrm.z});
+            v.tangent={t.x,t.y,t.z,v.tangent.w};
+        }
+        prim.firstVertex=0; prim.vertexCount=uint32_t(m.vertices.size());
+        prim.firstIndex=0; prim.indexCount=uint32_t(m.indices.size());
+        m.meshes.resize(1);
+        m.meshes.front().primitives.assign(1,prim);
+        m.meshes.front().lods.clear();
+        m.meshes.front().shadowBatch={};
+        m.meshes.front().materialBatches.clear();
+        for (const auto& node:m.nodes) if (node.mesh>0) return false;
+        return true;
+    }
+    void place(r::ModelVertex& v,double u,double t,double elevation) const {
+        v.uv=chart(3*u*degree*radius*std::cos(lat),3*t*degree*radius);
+        const auto phi=lat-3*t*degree, lambda=lon+3*u*degree;
+        const double x=std::cos(lambda)*std::cos(phi),y=std::sin(phi),z=-std::sin(lambda)*std::cos(phi);
+        const double rr=radius+elevation;
+        auto q=local(rr*x,rr*y,rr*z);
+        const double h0=rr*(std::cos(lat)*std::cos(lambda-lon)*std::cos(phi)+std::sin(lat)*y)-radius-centre;
+        const double s=std::hypot(q.x,q.z);
+        q.y=float(-.08+(h0+.08)*smooth(35,180,s)-2300*smooth(53500,85000,s)-350*(1-smooth(10800,13900,s)));
+        v.pos=q;
+        v.nrm=local(x,y,z);
+        const auto a=local(-std::sin(lambda),0,-std::cos(lambda));
+        v.tangent={a.x,a.y,a.z,1};
+        v.color=0xffffffffu;
     }
     void regional(r::ModelVertex& v) const {
         const auto i=std::clamp(int(std::lround(512*v.uv.x)),0,512);
@@ -358,7 +528,7 @@ struct Source {
     st::PortableLodHistory history;
     std::unique_ptr<r::Model> alias;
     std::vector<st::IndexDemand> demands;
-    bool active=false;
+    bool active=false, vertexPages=false;
     std::vector<r::Material> toned,previous;
     unsigned nodes=0;
     bool init(gfx::Device& dev,const fs::path& folder,Grid& land,bool regional) {
@@ -367,10 +537,24 @@ struct Source {
             return key==name && read(folder/name,blob);
         });
         if (!model || model->vertices.size()!=(regional?263169u:205759u)) return false;
-        for (auto& v:model->vertices) {
+        // The uniform region grid needs mesh pages (no resident 4M-vertex
+        // buffer) and the linear STRATA builder of the same engine line.
+        const auto region=folder/"v4"/"region.i16";
+        // The whole-Moon base grid replaces the V1 globe the same way.
+        const auto base=folder/"v5"/"globe.i16";
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        const bool uniform=fs::exists(regional ? region : base);
+#else
+        const bool uniform=false;
+#endif
+        if (uniform && regional) {
+            if (!land.region(*model,region)) return false;
+        } else if (uniform) {
+            if (!land.globeGrid(*model,base)) return false;
+        } else for (auto& v:model->vertices) {
             if (regional) land.regional(v); else land.globe(v);
         }
-        if (!maps(*model,folder,regional)) return false;
+        if (!maps(*model,folder,regional,uniform)) return false;
         model->finalize();
         if (regional) toned=model->materials;
         else {
@@ -404,15 +588,68 @@ struct Source {
             staging.setCookIo(std::move(io));
         }
         staging.setAllowPreparedRootLods(true);
+        // The uniform region grid is 2049 squared (25 million leaf indices);
+        // the whole-Moon base is 5761 x 2882 (16.6 million vertices, 99.6
+        // million indices).
+        staging.setLimits({20000000,120000000});
         const bool ok=staging.stage(name,*model);
         const auto* asset=staging.find(name);
+        // Mesh pages: every cluster's vertex records stream from disk with
+        // its indices, so the surface keeps no resident vertex buffer. The
+        // CPU arrays are held back until STRATA accepts the source; Metal and
+        // Vulkan stream, other backends upload the full geometry as before.
+        std::shared_ptr<st::DiskIndexPages> archive;
+        std::vector<r::ModelVertex> heldVertices;
+        std::vector<uint32_t> heldIndices;
+        const char* pagesFlag=std::getenv("GENESIS_LUNAR_MESH_PAGES");
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        const bool meshPages=ok && asset && !directory.empty() &&
+            (dev.info().backend==gfx::Backend::Metal || dev.info().backend==gfx::Backend::Vulkan) &&
+            !(pagesFlag && std::string_view(pagesFlag)=="off");
+#else
+        const bool meshPages=false; // engine pin predates mesh pages
+        (void)pagesFlag;
+#endif
+        if (meshPages) {
+#ifdef AIVERSE_STRATA_MESH_PAGES
+            archive=std::make_shared<st::DiskIndexPages>();
+            // The archive identity covers the hierarchy only; name the file by
+            // the baked vertex bytes too, so a changed bake never reads stale
+            // records from the cache.
+            uint64_t bake=1469598103934665603ull;
+            const auto* bytes=reinterpret_cast<const unsigned char*>(model->vertices.data());
+            for (size_t i=0;i<model->vertices.size()*sizeof(r::ModelVertex);++i)
+                bake=(bake^bytes[i])*1099511628211ull;
+#ifdef AIVERSE_STRATA_COMPACT_PAGES
+            // Compact pages: shared position/UV grid, 16-bit normals, zstd.
+            // GENESIS_LUNAR_MESH_PAGES=raw keeps the 60-byte records.
+            const bool compact=!(pagesFlag && std::string_view(pagesFlag)=="raw");
+            const auto codec=compact ? st::MeshPageCodec::Compact : st::MeshPageCodec::Raw;
+            const char* kind=compact ? "#compact-" : "#mesh-";
+#else
+            const char* kind="#mesh-";
+#endif
+            const auto path=(directory/st::DiskIndexPages::archiveFilename(
+                name+kind+std::to_string(bake))).string();
+            if (!(archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages()) &&
+#ifdef AIVERSE_STRATA_COMPACT_PAGES
+                !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices,codec) &&
+#else
+                !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices) &&
+#endif
+                  archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages())) archive.reset();
+            if (archive) {
+                heldVertices.swap(model->vertices);
+                heldIndices.swap(model->indices);
+            }
+#endif
+        }
         if (!r::uploadModel(dev,*model)) return false;
         if (!ok || !asset) {
             std::fprintf(stderr,"Lunar STRATA import unavailable, original draw retained.\n");
             return true;
         }
-        std::shared_ptr<st::DiskIndexPages> archive;
-        if (!directory.empty()) {
+        if (!archive && !directory.empty()) {
             archive=std::make_shared<st::DiskIndexPages>();
             const auto path=(directory/st::DiskIndexPages::archiveFilename(name)).string();
             if (!archive->open(path,*asset) &&
@@ -423,10 +660,33 @@ struct Source {
         streaming.setDebugCaptureEnabled(true);
         const auto total=staging.stats().indexBytes;
         nodes=unsigned(staging.stats().clusterNodes);
-        active=streaming.stage(dev,*model,*asset,&error,std::min<uint64_t>(total,10<<20),true,1<<20,archive);
+        // A uniform region keeps ~226 MB of hierarchy indices on disk; give its
+        // resident frontier room for a full screen of fine clusters.
+        const auto indexBudget=std::min<uint64_t>(total,heldVertices.size()>1000000 ? 48<<20 : 10<<20);
+        // Vertex records are about three times the bytes of their indices;
+        // scale the arena and the per-update upload cap to match.
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        if (!heldVertices.empty()) streaming.setVertexStreaming(size_t(std::min<uint64_t>(indexBudget*4,256ull<<20)));
+#endif
+        active=streaming.stage(dev,*model,*asset,&error,indexBudget,true,
+                               heldVertices.empty() ? 1<<20 : heldVertices.size()>1000000 ? 16<<20 : 4<<20,archive);
+        if (!active && !heldVertices.empty()) {
+            // Refused: restore and upload the full source geometry.
+            std::fprintf(stderr,"Lunar %s mesh pages refused (%s), full geometry uploaded.\n",
+                         name.c_str(),error.c_str());
+            model->vertices.swap(heldVertices);
+            model->indices.swap(heldIndices);
+            r::releaseModel(dev,*model);
+            if (!r::uploadModel(dev,*model)) return false;
+            return true;
+        }
         if (active && archive) staging.discardArchivedCpuIndices(name);
-        std::printf("Lunar %s STRATA %u clusters %llu index bytes %s\n",name.c_str(),nodes,
-                    (unsigned long long)total,active?"streamed":"fallback");
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        vertexPages=active && streaming.vertexStreaming();
+#endif
+        std::printf("Lunar %s STRATA %u clusters %llu index bytes %s%s\n",name.c_str(),nodes,
+                    (unsigned long long)total,active?"streamed":"fallback",
+                    vertexPages?" with vertex pages":"");
         return true;
     }
     void select(const r::mat4& world,const std::vector<st::PortablePassView>& view,Stats& stats) {
@@ -491,7 +751,10 @@ class WorldSurface {
     detail::Grid grid;
     detail::Landing apr;
     Stats current{};
-    double footprint=0,required=0;
+    double footprint=0,required=0,anchorCentre=0;
+    // Anchor-to-view transform: identity at Copernicus, a site frame elsewhere.
+    r::mat4 frame{};
+    bool elsewhere=false;
     gfx::Device* device=nullptr;
     std::vector<st::PortablePassView> passes;
 public:
@@ -499,11 +762,17 @@ public:
         device=&dev;
         const bool ok=grid.load(folder/"landing.i16") && sphere.init(dev,folder,grid,false) &&
                crater.init(dev,folder,grid,true) && apr.init(dev,grid,*crater.model,folder);
+        anchorCentre=grid.centre;
         grid={};
         if (!ok) shutdown(dev);
         return ok;
     }
     r::Model* ground() const { return apr.model.get(); }
+    double centre() const { return anchorCentre; }
+    static double anchorLatitude() { return detail::lat; }
+    static double anchorLongitude() { return detail::lon; }
+    // Draw the Moon from another site: the globe is always resident there.
+    void setFrame(const r::mat4& m,bool site) { frame=m; elsewhere=site; }
     static float gain(double d) {
         return float(.17+.83*detail::smooth(0,1,std::log(d/950)/std::log(22000./950)));
     }
@@ -522,16 +791,23 @@ public:
     }
     void draw(r::Renderer3D& renderer,double d,uint64_t /*entity*/) {
         const float u=float(units(d));
-        const auto world=r::mat4::scale({u,u,u});
+        const auto world=r::mat4::scale({u,u,u})*frame;
         current.strata=false;
-        const double level=std::log2(196608./(d*footprint));
-        current.mapLevel=std::clamp(int(std::floor(std::log2(196608./(d*required)))),0,detail::levels-1);
-        if (current.mapLevel>0 && level-current.mapLevel<.30) {
-            current.oldWeight=float(std::min(.985,1-detail::smooth(0,.30,level-current.mapLevel)));
-            current.lod.add(current.mapLevel-1);
+        // Cross-fade nested maps over the whole octave. Directly after a
+        // switch the coarser map covers the finer one; its weight reaches
+        // zero exactly where the next map takes over. Each pixel therefore
+        // changes continuously with distance, at any zoom speed.
+        const double level=std::log2(196608./(d*required));
+        current.mapLevel=std::clamp(int(std::floor(level)),0,detail::levels-1);
+        if (current.mapLevel>0 && level-current.mapLevel<1) {
+            current.oldWeight=float(std::min(.985,1-detail::smooth(0,1,level-current.mapLevel)));
+            if (current.oldWeight>0) current.lod.add(current.mapLevel-1);
+            else current.oldWeight=0;
         }
-        const bool global=d>22000;
-        if (d>420000) sphere.select(world,passes,current);
+        const bool global=d>22000 || elsewhere;
+        // A mesh-page globe has no resident geometry to fall back on, so it
+        // keeps selecting clusters for as long as it is drawn.
+        if (d>420000 || (global && sphere.vertexPages)) sphere.select(world,passes,current);
         else sphere.alias.reset();
         if (d>2200) crater.select(world,passes,current);
         if (global) {
@@ -543,7 +819,7 @@ public:
         // as a function of distance, never as a spotlight under the camera.
         const float k=gain(d);
         if (d>2200) crater.draw(renderer,world,current,k);
-        if (d<1000000) apr.draw(renderer,world,current,k);
+        if (d<1000000 && (!elsewhere || d>2200)) apr.draw(renderer,world,current,k);
     }
     const Stats& stats() const { return current; }
     void shutdown(gfx::Device& dev) {apr.shutdown(dev);crater.shutdown(dev); sphere.shutdown(dev);}

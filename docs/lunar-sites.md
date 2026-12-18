@@ -1,0 +1,84 @@
+# Lunar landing sites
+
+The native lunar flight ([Flight.cpp](../tools/reproduce/lunar/Flight.cpp))
+can visit every lander and rover that LROC has located on the Moon. The
+spacecraft stand at their measured coordinates on the
+[whole-Moon base grid](lunar-terrain.md#streamed-region-and-whole-moon-base),
+with the tracks that the crews and rovers left behind. Without an atmosphere
+these tracks persist; LROC still images them today.
+
+```sh
+genesis_lunar_flight docs/lunar --site A11_LM --still 40 apollo11.png
+```
+
+Interactively, **N** and **P** cycle through the sites and back to
+Copernicus. The zoom keys and wheel work as before, down to 2 m above a site.
+
+## Data
+
+[sites.py](../tools/reproduce/lunar/sites.py) writes
+[docs/lunar/sites.json](lunar/sites.json) from public sources, each pinned by
+SHA-256:
+
+| Source | Used for |
+|---|---|
+| [LROC Anthropogenic Objects](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) | 71 objects: landers, rovers, ALSEPs, retroreflectors and impact sites (Mean Earth frame) |
+| [LROC Apollo 11](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_APOLLO_11), [12](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_APOLLO_12), [14](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_APOLLO_14) spatio-temporal shapefiles | Mapped walking paths of both astronauts on every EVA (Gonzales et al., LPSC 2019) |
+| Haase et al. (2019), *Earth and Space Science*, doi:10.1029/2018EA000408, tables 5–13 | Measured LRV parking position at each Apollo 17 station |
+
+Each track records how it is known:
+
+* `mapped`: traced by LROC on the NAC orthophotos (Apollo 11, 12, 14 crews).
+* `stations`: measured stops joined in visiting order by straight segments
+  (Apollo 17 LRV). The drive between stops is not mapped.
+* `schematic`: only the lander and the rover's final position are measured
+  (Lunokhod 1 and 2, Yutu). The route between them is an illustration.
+
+Not yet included: LRV routes of Apollo 15 and 16 (no station table found),
+Yutu-2 and Pragyan (no LROC position in the dataset), flags and small
+hardware. Impact sites (Ranger, S-IVB, GRAIL, LCROSS, crashed landers) are
+listed but not drawn.
+
+## Placement
+
+[Sites.h](../tools/reproduce/lunar/Sites.h) is ECS: each modelled object is
+an entity with a `Craft` component, each track a `Trail`. Choosing a site
+derives a `Placement` per craft and rebuilds the track ribbons.
+
+* The site frame puts the landing at the origin with east +X, up +Y, south
+  +Z, the same axes as the Copernicus anchor. Up is the normal of the base
+  grid facet under the landing. One matrix moves the whole Moon into this
+  frame, so the camera, lighting, STRATA selection and renderer are unchanged.
+* Heights come from the radial intersection with the exact two triangles per
+  cell that the flight renders from `v5/globe.i16`, not from bilinear
+  interpolation. Each craft is aligned to the normal of its facet; landers
+  that ended on their side (IM-1, IM-2, SLIM, Luna 23) rest on their lowest
+  corner.
+* Tracks are resampled every 8 m or less so they follow each facet. They are
+  translucent dark ribbons 0.3 m above the exact surface: the base grid is
+  stored as float metres up to 2,400 km from the anchor, and its transformed
+  surface lies within that margin. Wheel tracks have their real width and
+  gauge (LRV 0.23 m at 1.83 m, Lunokhod 0.30 m at 1.60 m, Yutu 0.15 m at
+  1.16 m); astronaut paths are 0.55 m. Vehicle routes also have a 6 m band
+  that fades in between 300 m and 1.5 km, where the true tracks are far below
+  a pixel.
+* A still away from Copernicus waits until the streamed STRATA frontier stops
+  changing. A partly refined, coarse cluster can lie tens of metres above the
+  exact surface in the highlands and hide a lander.
+
+## Models
+
+[Craft.h](../tools/reproduce/lunar/Craft.h) builds 17 procedural models from
+boxes, cylinders and spheres at published overall dimensions: Apollo LM
+descent stage, LRV, ALSEP central station, seismometer, retroreflector and
+SEP, Lunokhod, Surveyor, Luna sample-return and rover descent stages, Chang'e
+landers with and without a rover ramp, Yutu, Vikram, SLIM, Nova-C and Blue
+Ghost. They are illustrations: detail below about 5 cm is omitted, headings
+are unknown except the westward Apollo LMs, and the attitudes of tipped
+landers are approximate.
+
+## Limits
+
+The base grid is 1.9 km per cell. At a landing the ground is one flat facet
+with the global albedo, so craters around the spacecraft are missing. Local
+terrain from SLDEM2015 tiles and LROC NAC DTMs is the next step.

@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Engine pin raised to AIVERSE `5c337ff1` (5.1.0 with PRs 648, 650 and 649): STRATA streams mesh pages, indices and vertices, and builds its hierarchy in time linear in source vertices. The lunar app (`tools/reproduce/lunar`) needs this pin for the whole-Moon base, the landing sites and the sand regolith.
+
 - [The demo scene's herd is heard](docs/voice.md#стадо-демо-сцены) in `genesis_scene`: alarms, chases and births of the herd's entities, and steps and wings of all five niches in time with the gait, from the planet's voice bank (`examples/scene/SceneSound.h`). `GENESIS_SCENE_SOUND=0` turns it off. Checked headless by `wildsound` in both modes.
 
 - `exoplanet`: young water loss follows [Luger & Barnes 2015](docs/exoplanet.md#physics-and-sources). Hydrogen escaping the steam air drags oxygen along and is slowed by it, or leaves it behind and is capped by diffusion through it (5.3 bar of O2 per Myr on an Earth, their 5.35). `youngWaterLossOceans` drops 3–6×: Proxima b 7.1 oceans, near Barnes et al.'s up to 5. The old figure stays as `youngWaterLossCapacityOceans`. Still applied only with `youngWaterLoss`; Proxima b still dries out then.
@@ -33,6 +35,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - [Test rock tides and per-moon planetary torque](docs/core/README.md) against the S21 ice budgets of Europa and Enceladus, with a radial incompressible tide model checked against analytic limits and the S21 membrane.
 
 - [Separate tidal heating within the ice from basal heat](docs/shell/README.md) on Europa and Enceladus. Test the response of Io independently.
+
+- [Smooth lunar detail changes while zooming](docs/lunar-terrain.md).
+  Nested ground maps now cross-fade over the whole octave, and the handoff
+  to MACRO grains spans 8 to 4 m, so LOD steps no longer pop at fast zoom.
 
 - [Improve lunar detail across the frame](docs/lunar-v3/README.md).
   The flight keeps rocks in place, blends ground materials, resolves

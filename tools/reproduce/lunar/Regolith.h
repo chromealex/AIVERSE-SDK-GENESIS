@@ -20,17 +20,17 @@ inline r::macro::MaterialProfile soil() {
     using namespace r::macro;
     auto p = microstructurePreset(MicrostructurePreset::Sand);
     p.tileMetresU = p.tileMetresV = 3.2768f;
-    p.maxDisplacementMetres = .000060f;
+    p.maxDisplacementMetres = .000020f;
     p.grain.layoutVersion = 10; // overlapping, oriented, faceted sites
     p.grain.seed = 0x9aca1abc;
-    p.grain.cellMetres = .000080f;
-    p.grain.minDiameter = .000045f;
-    p.grain.maxDiameter = .000145f;
-    p.grain.maxHeight = .000043f;
-    p.grain.microShadowStrength = .85f;
-    p.appearance.strength = .92f;
-    p.appearance.firstScaleMetres = .0005f;
-    p.appearance.maxOctaves = 5;
+    p.grain.cellMetres = .000025f;
+    p.grain.minDiameter = .000010f;
+    p.grain.maxDiameter = .000045f;
+    p.grain.maxHeight = .000010f;
+    p.grain.microShadowStrength = .35f;
+    p.appearance.strength = .70f;
+    p.appearance.firstScaleMetres = .0008f;
+    p.appearance.maxOctaves = 6;
     p.appearance.persistence = .50f;
     p.appearance.chroma = .075f;
     p.appearance.grainMix = .90f;
@@ -52,7 +52,10 @@ class Patch {
     std::unique_ptr<r::Model> model;
     std::vector<r::Material> bare;
     std::vector<Fragment> stones;
-    std::vector<r::Material> regional,previous;
+    std::vector<r::Material> regional;
+    // Faded overlays keep their own material per map parity. Two adjacent
+    // levels can be layered in one frame and both stay alive until render.
+    std::array<std::vector<r::Material>,2> previous;
     int chartBase=-1,chartCount=0;
     bool uploaded = false;
 
@@ -629,7 +632,7 @@ public:
         bare=model->materials;
         bare[0].macro={};
         bare[2].macro={};
-        std::printf("regolith: rocks=%zu vertices=%zu triangles=%zu height_min=%.6f height_max=%.6f grain_um=45..145 layout=10\n",
+        std::printf("regolith: rocks=%zu vertices=%zu triangles=%zu height_min=%.6f height_max=%.6f grain_um=10..45 layout=10\n",
             stones.size(),model->vertices.size(),model->indices.size()/3,
             model->meshes[0].primitives[0].boundsMin.y,model->meshes[0].primitives[0].boundsMax.y);
         return verify();
@@ -659,7 +662,7 @@ public:
         return uploaded;
     }
     void draw(r::Renderer3D& renderer, uint64_t id, bool enableMacro=true,float units=1,
-              int level=-1,float gain=.17f,float alpha=1) {
+              int level=-1,float gain=.17f,float alpha=1,float lift=0) {
         if (!uploaded) return;
         enableMacro=enableMacro && units==1 && level<0;
         renderer.setMacroAutoDetail(enableMacro);
@@ -667,6 +670,10 @@ public:
         d.model=model.get();
         d.persistentId=id;
         d.world=r::mat4::scale({units,units,units});
+        // Transparent draws are sorted by the distance of their bounds.
+        // A lift of a few micrometres puts a later overlay deterministically
+        // nearer to the camera, which always looks down on the patch.
+        if (lift>0) d.world=r::mat4::translate({0,lift*units,0})*d.world;
         if (alpha<1) {
             d.tint.w=alpha;
             d.primitiveMaterialFilter=0;
@@ -674,7 +681,7 @@ public:
         if (level>=0) {
             if (chartBase<0 || level>=chartCount/2)
                 throw std::runtime_error("Lunar landing map unavailable");
-            auto& materials=alpha<1 ? previous : regional;
+            auto& materials=alpha<1 ? previous[level&1] : regional;
             if (materials.empty()) materials=regional;
             auto& m=materials.front();
             m.baseTex=chartBase+2*level;
@@ -694,7 +701,7 @@ public:
         model.reset();
         bare.clear();
         regional.clear();
-        previous.clear();
+        for (auto& m:previous) m.clear();
         chartBase=-1;
         chartCount=0;
         elevations.clear();

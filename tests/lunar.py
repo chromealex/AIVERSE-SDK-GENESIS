@@ -85,6 +85,15 @@ def asset(name, meta):
             assert min(red) < 10 and max(red) > 160
             assert .08 < sum(red) / (w * h * 255) < .75
         return
+    if path.suffix == ".i16":
+        # Little-endian int16 height grids, row-major.
+        w, h = meta["pixels"]
+        assert len(data) == 2 * w * h
+        return
+    if path.suffix == ".json":
+        sites = json.loads(data)
+        assert sites["sites"] and sites["frame"]
+        return
     magic, version, length, n, kind = struct.unpack_from("<4sIII4s", data)
     assert (magic, version, length, kind) == (b"glTF", 2, len(data), b"JSON")
     doc = json.loads(data[20:20+n])

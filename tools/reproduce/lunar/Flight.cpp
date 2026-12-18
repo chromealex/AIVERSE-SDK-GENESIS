@@ -4,6 +4,7 @@
 #include "FlightBench.h"
 #include "HUD.h"
 #include "Regolith.h"
+#include "Sites.h"
 #include "Terrain.h"
 #include "engine/core/ECS.h"
 #include "engine/data/PngWriter.h"
@@ -24,6 +25,7 @@ namespace fs=std::filesystem;
 enum class Mode { Interactive, Stops, Tour, Still };
 struct Options {
     fs::path data,output;
+    std::string site;
     Mode mode=Mode::Interactive;
     int first=0,frames=1081,width=1600,height=900;
     double distance=closeM;
@@ -69,6 +71,7 @@ struct Options {
             else if (flag=="--start" && i+1<argc) {
                 if (!read(argv[++i],first)) return false;
             } else if (flag=="--off") detail=false;
+            else if (flag=="--site" && i+1<argc) site=argv[++i];
             else if (flag=="--no-shadows") shadows=false;
             else if (flag=="--size" && i+2<argc) {
                 if (!read(argv[++i],width) || !read(argv[++i],height)) return false;
@@ -105,15 +108,17 @@ struct Flight {
     render::Prisma prisma;
     render::Renderer3D renderer;
     terrain::WorldSurface surface;
+    sites::Sites places;
     regolith::Patch patch;
     gfx::Device* device=nullptr;
     std::ofstream trace;
-    bool rendererReady=false,postReady=false,surfaceReady=false,patchReady=false;
+    bool rendererReady=false,postReady=false,surfaceReady=false,patchReady=false,sitesReady=false;
     // Keep at most one readback in flight. One state transition per finished
     // image, independent of GPU latency, display frequency or the wall clock.
     enum Status { Idle, Pending, Written, Failed };
     std::atomic<Status> status{Idle};
-    int index=0,settle=0,waiting=0;
+    int index=0,settle=0,waiting=0,stable=0,lastDepth=-1;
+    unsigned lastResident=0;
     bool complete=false;
 
     bool interactive() const { return options.mode==Mode::Interactive; }
@@ -140,12 +145,19 @@ struct Flight {
         view=ecs.create();
         ecs.add<Navigation>(view).showDetail=options.detail;
         // The entire footprint of a terminal still lies inside the patch.
-        if (!options.bench && (interactive() || options.position(index)>4)) {
+        if (!options.bench && (interactive() || options.position(index)>4 || !options.site.empty())) {
             surfaceReady=surface.init(dev,options.data);
             if (!surfaceReady) return fail("terrain initialization");
             ecs.add<Body>(ecs.create(),Body{false});
+            // Landing sites need the whole-Moon base grid and its height data.
+            sitesReady=fs::exists(options.data/"sites.json") && fs::exists(options.data/"v5"/"globe.i16") &&
+                       places.init(dev,ecs,options.data);
+            if (!options.site.empty()) {
+                const int at=sitesReady ? places.find(options.site) : -1;
+                if (at<0 || !visit(at)) return fail("unknown landing site");
+            }
         }
-        if (options.mode!=Mode::Still || options.distance<=4000) {
+        if (options.mode!=Mode::Still || (options.distance<=4000 && options.site.empty())) {
             patchReady=patch.init(dev,surface.ground());
             if (!patchReady) return fail("regolith initialization");
             ecs.add<Body>(ecs.create(),Body{true});
@@ -161,6 +173,15 @@ struct Flight {
         }
         std::printf("Lunar flight: Renderer3D PRISMA %s\n",
                     dev.info().backend==gfx::Backend::Metal ? "Metal" : "RHI");
+    }
+
+    bool visit(int at) {
+        if (!places.select(ecs,at,terrain::WorldSurface::anchorLatitude(),
+                           terrain::WorldSurface::anchorLongitude(),surface.centre())) return false;
+        surface.setFrame(at>=0 ? places.anchorToSite() : render::mat4{},at>=0);
+        std::printf("Lunar site: %s\n",at>=0 ? places.site()->name.c_str() : "Copernicus");
+        std::fflush(stdout);
+        return true;
     }
 
     void capture(gfx::Device& dev) {
@@ -206,17 +227,20 @@ struct Flight {
         }
     }
 
+    // The landing map hands over to the MACRO grains across one octave,
+    // the same span as each step between nested maps.
+    static constexpr double fieldNear=4,fieldFar=8;
     static float fieldWeight(double d) {
-        if (d>=6) return 1;
-        if (d<=4) return 0;
-        return float(std::clamp(Navigation::blend(d,4.,6.),.001,.985));
+        if (d>=fieldFar) return 1;
+        if (d<=fieldNear) return 0;
+        return float(std::clamp(Navigation::blend(d,fieldNear,fieldFar),.001,.985));
     }
 
     void frame(gfx::Device& dev,double dt) {
         if (status==Failed) return fail("initialization or readback");
         if (status==Written) {
             status=Idle;
-            waiting=settle=0;
+            waiting=settle=stable=0;
             if (++index==options.count()) { complete=true; return platform::requestQuit(); }
         }
         if (status==Pending && ++waiting>600) return fail("readback timed out");
@@ -229,9 +253,30 @@ struct Flight {
             nav.set(options.position(index));
             nav.showDetail=options.detail && !(options.mode==Mode::Stops && index==int(stops.size()));
         }
+        if (nav.siteStep && sitesReady) {
+            // Cycle through the landings and back to Copernicus (-1).
+            const int n=places.count()+1;
+            const int next=((places.active()+1+nav.siteStep)%n+n)%n-1;
+            nav.siteStep=0;
+            if (!visit(next)) return fail("landing site placement");
+        }
+        nav.siteStep=0;
+        const bool away=places.active()>=0;
+        // The base grid is 1.9 km per cell: stop a few metres above a site.
+        if (away) { nav.goal=std::max(nav.goal,2.); nav.distance=std::max(nav.distance,2.); }
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
         const int warmup=options.mode==Mode::Tour && index>options.first ? 0 : 10;
-        const bool record=!interactive() && status==Idle && settle++>=warmup;
+        // STRATA refines one hierarchy level per frame. Away from Copernicus
+        // a still waits until the streamed frontier stops changing.
+        bool settled=true;
+        if (away && surfaceReady && !interactive()) {
+            const auto& t=surface.stats();
+            stable=(t.depth.hi==lastDepth && t.resident==lastResident) ? stable+1 : 0;
+            lastDepth=t.depth.hi;
+            lastResident=t.resident;
+            settled=stable>=4 || settle>=600;
+        }
+        const bool record=!interactive() && status==Idle && settle++>=warmup && settled;
         if (record) capture(dev);
         const double d=nav.distance;
         const double units=terrain::WorldSurface::units(d);
@@ -246,7 +291,7 @@ struct Flight {
         // Keep an interactive low orbit above local relief on the approach.
         if (d<=16) {
             const auto eye=camera.eye();
-            const double ground=patch.height(eye.x,eye.z);
+            const double ground=away ? 0 : patch.height(eye.x,eye.z);
             if (eye.y<ground+.07*d)
                 camera.pitch=float(std::asin(std::clamp(ground/d+.07,0.,.999)));
         }
@@ -275,26 +320,34 @@ struct Flight {
         const auto [rw,rh]=prisma.renderSizeForOutput(w,h);
         renderer.beginScene(camera,rw,rh);
         ecs.each<Body>([&](Entity id,const Body& body) {
-            if (body.local && d<=4000) {
+            if (body.local && d<=4000 && !away) {
+                const auto& map=surface.stats();
+                const bool field=d>fieldNear && d<fieldFar;
+                const float gain=terrain::WorldSurface::gain(d);
                 patch.draw(renderer,id.packed(),nav.showDetail && units>=1,float(units),
-                           d>=6 ? surface.stats().mapLevel : -1,terrain::WorldSurface::gain(d));
-                if (d>4 && d<6)
-                    patch.draw(renderer,id.packed(),false,float(units),surface.stats().mapLevel,
-                               .17f,fieldWeight(d));
-                if (d>=6 && surface.stats().oldWeight>0)
-                    patch.draw(renderer,id.packed(),false,float(units),surface.stats().mapLevel-1,
-                               terrain::WorldSurface::gain(d),surface.stats().oldWeight);
+                           d>=fieldFar ? map.mapLevel : -1,gain);
+                // Layer the maps over the grains so that the result equals
+                // f*(old*coarser+(1-old)*finer)+(1-f)*grains. Without the
+                // grains (f=1) this is the usual nested map cross-fade.
+                const float f=field ? fieldWeight(d) : 1,old=map.oldWeight;
+                if (field)
+                    patch.draw(renderer,id.packed(),false,float(units),map.mapLevel,
+                               gain,f*(1-old)/(1-f*old));
+                if (d>fieldNear && old>0)
+                    patch.draw(renderer,id.packed(),false,float(units),map.mapLevel-1,gain,f*old,
+                               field ? 2e-5f : 0);
             }
-            if (!body.local && d>4) surface.draw(renderer,d,id.packed());
+            if (!body.local && (d>4 || away)) surface.draw(renderer,d,id.packed());
         });
+        if (away) places.draw(ecs,renderer,float(units),d);
         gfx::PassDesc pass;
         pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         pass.clearColor[3]=1;
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         terrain::Stats stats{};
-        if (d>4) stats=surface.stats();
-        if (d<=4000) stats.lod.add(14);
+        if (d>4 || away) stats=surface.stats();
+        if (d<=4000 && !away) stats.lod.add(14);
         const auto& tiers=renderer.macroDetailDraws();
         for (int i=1;i<=3;++i) if (tiers[i]) stats.macro.add(i);
         hud.draw(w,h,stats.lod.label("LOD"),stats.depth.label("STRATA"),stats.macro.label("MACRO"));
@@ -304,6 +357,7 @@ struct Flight {
     void shutdown() {
         pilot.cancel();
         if (device) hud.shutdown(*device);
+        if (sitesReady) places.shutdown();
         if (patchReady) patch.shutdown(*device);
         if (surfaceReady) surface.shutdown(*device);
         if (postReady) prisma.shutdown();
@@ -323,7 +377,7 @@ int aiverseMain(int argc,char** argv) {
         }
         if (!app.options.parse(argc,argv)) {
             std::fprintf(stderr,"usage: genesis_lunar_flight DATA [--capture DIR | --tour DIR --frames N [--start I] | "
-                                "--still metres frame.png] [--v2-pitch] [--off] [--bench] [--east metres] [--single-sample] [--no-shadows] [--size W H]\n");
+                                "--still metres frame.png] [--v2-pitch] [--off] [--bench] [--east metres] [--site ID] [--single-sample] [--no-shadows] [--size W H]\n");
             return 2;
         }
     } catch (const std::exception&) {

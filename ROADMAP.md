@@ -15,7 +15,7 @@ Every task must point at an item below. New stages start only after stage 3.
 - [x] Replace the 81 KB handoff with [STATUS.md](STATUS.md); rewrite this roadmap; simplify README in all nine languages.
 - [~] Back up and prune branches. GitHub, Dec 15: 152 branches; 60 whose work is in `main` (merged PRs and ancestors) are listed for deletion, 90 kept (one open PR, the integration branch, an unmerged engine-pin attempt, 88 Codex branches of the frozen science and Morphospace tracks that were never merged). See the [inventory](docs/branch-inventory.md).
 - [x] Choose a code licence: Apache-2.0 (Dec 14).
-- [x] Update the engine pin (`cec3f65b`, Dec 16) and run `consumer_check.py`.
+- [x] Update the engine pin (`5c337ff1` from 5.1.0, Dec 18) and run `consumer_check.py`.
 - [x] Close Core 2.0 minimally: one reproducible ECS population run through the plugin in both numeric modes, under CTest (`ecosystem`).
 
 **Exit:** a fresh clone builds from README, CTest is green in modes 0 and 1, no science results in the repository.
@@ -111,6 +111,10 @@ Delivered scope (Dec 16, 2026)
 ## Visual V3 · Continuous detail
 
 - [x] [Visual V3](docs/lunar-v3/README.md) keeps common maps across the frame and displays live LOD, STRATA and MACRO ranges.
+- [x] Make LOD changes continuous while zooming: [nested maps and the MACRO handoff](docs/lunar-terrain.md) cross-fade over a full octave.
+- [x] [Landing sites](docs/lunar-sites.md): every lander and rover LROC has located, modelled at its position on the whole-Moon base, with astronaut paths and rover tracks.
+- [ ] Local terrain at the landing sites (SLDEM2015 59 m tiles, LROC NAC DTMs) under the spacecraft.
+- [ ] Mapped LRV routes for Apollo 15 and 16 and mapped Lunokhod and Yutu routes.
 
 ## Visual V2 · Orbit to lunar regolith
 

@@ -25,6 +25,8 @@ foreach(o AIVERSE_BUILD_TESTS AIVERSE_BUILD_EDITOR AIVERSE_BUILD_TOOLS AIVERSE_B
           AIVERSE_BUILD_PHYSICS_DEMO AIVERSE_BUILD_PLACE_CLIENT AIVERSE_SIM_PHYSIS)
   set(${o} OFF CACHE BOOL "" FORCE)
 endforeach()
+# Compact STRATA mesh pages are zstd compressed when the cache is written.
+set(AIVERSE_ZSTD_ENCODER ON CACHE BOOL "" FORCE)
 add_subdirectory("${AIVERSE_ROOT}" engine)
 add_executable(genesis_lunar_native Native.cpp)
 target_link_libraries(genesis_lunar_native PRIVATE aiverse_runtime)
