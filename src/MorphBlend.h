@@ -53,9 +53,25 @@ inline std::vector<char> thinParts(const Plan& plan, double cell, const BlendOpt
         bool vane = false;
         if (p.parent >= 0 && (p.role == "feather" || p.role == "ray"))
             vane = loft::flat(plan.parts[size_t(p.parent)], o.loft.flatRatio);
-        thin[i] = vane || big < o.thin*cell || p.points.size() < 2;
-        // A part whose parent went to the loft follows it: a digit on a lofted finger would float.
-        if (!thin[i] && p.parent >= 0 && thin[size_t(p.parent)]) thin[i] = 1;
+        // A wide but very flat organ is just as under-resolved as a narrow tube.
+        // Preserve its original section rather than inflating it to the SDF floor.
+        double thick = 0;
+        for (const auto& r : p.radii) thick = std::max(thick, std::min(r[0], r[1]));
+        const bool flatThin = thick < o.floor*cell && big > 2*thick;
+        thin[i] = vane || flatThin || big < o.thin*cell || p.points.size() < 2;
+    }
+    // Propagate the loft choice through descendants, even when the input
+    // order is not parent-first. Each pass marks at least one new part.
+    for (size_t pass = 0; pass < plan.parts.size(); ++pass) {
+        bool changed = false;
+        for (size_t i = 0; i < plan.parts.size(); ++i) {
+            const int parent = plan.parts[i].parent;
+            if (!thin[i] && parent >= 0 && thin[size_t(parent)]) {
+                thin[i] = 1;
+                changed = true;
+            }
+        }
+        if (!changed) break;
     }
     return thin;
 }
