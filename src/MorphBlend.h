@@ -82,6 +82,20 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
     require(o.cells >= 8 && o.girth > 0 && o.floor > 0 && o.project >= 0 && o.relax >= 0, "blend options");
     BlendMesh m;
     const size_t n = plan.parts.size();
+    require(n > 0, "empty blend plan");
+    for (size_t i = 0; i < n; ++i) {
+        const auto& p = plan.parts[i];
+        require(p.points.size() == p.radii.size(), "blend section count");
+        require(p.parent >= -1 && (p.parent < 0 || size_t(p.parent) < i),
+                "blend plan requires parent-first parts");
+        for (size_t j = 0; j < p.points.size(); ++j) {
+            for (int k = 0; k < 3; ++k)
+                require(std::isfinite(p.points[j][k]), "blend nonfinite point");
+            for (int k = 0; k < 2; ++k)
+                require(std::isfinite(p.radii[j][k]) && p.radii[j][k] >= 0,
+                        "blend invalid radius");
+        }
+    }
     Vec3 lo{INFINITY, INFINITY, INFINITY}, hi{-INFINITY, -INFINITY, -INFINITY};
     for (const auto& part : plan.parts)
         for (size_t i = 0; i < part.points.size(); ++i) {
@@ -94,6 +108,7 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
     double girth = 0;
     for (const auto& r : plan.parts.front().radii) girth = std::max({girth, r[0], r[1]});
     const double h = girth > 0 ? std::min(extent/o.cells, girth/o.girth) : extent/o.cells;
+    require(std::isfinite(h) && h > 0, "blend invalid grid spacing");
     m.cell = h;
 
     // Grid plan: thick parts, parents remapped, thin sections floored.
