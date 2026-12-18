@@ -79,6 +79,9 @@
 #include "Player.h"
 #include "CrowdGpu.h"
 #include "Wild.h"
+#include "WildSound.h"
+#include "engine/audio/Audio.h"
+#include "engine/data/Json.h"
 #include "Quality.h"
 #include "FrameReport.h"
 #include "AndroidEnv.h"
@@ -139,6 +142,12 @@ struct App {
     std::optional<std::string> reply;
     Spec spec;
     std::unique_ptr<living::World> wild;
+    // The animals heard (WildSound.h): the planet's voice bank, cues from the world's events.
+    // GENESIS_WILD_SOUND=0: silent.
+    audio::AudioEngine sound;
+    std::vector<voice::Kit> kits;
+    bool soundOn=false;
+    std::size_t cuesPlayed=0;
     // The world as a game (src/Realm.h): weather, fire, floods, the planet's people, consequences.
     std::unique_ptr<realm::Realm> realm;
     std::unique_ptr<quest::Quests> quests;   // field journal, village tasks, goals (src/Quest.h)
@@ -336,6 +345,7 @@ struct App {
         if (crowdCompute.gpuAvailable() && !net.on())
             wild->setCrowdSolver([this](const living::crowd::Batch& b,std::vector<living::crowd::State>& out) { return crowdCompute(b,out); });
         painter.build(*dev,spec,species,lines);
+        loadVoices();
         painter.logFeet=envInt("GENESIS_WILD_FOOT_LOG",0)!=0;
         painter.turnStride=envInt("GENESIS_WILD_TURN_STRIDE",1)!=0;
         painter.outerStride=envInt("GENESIS_WILD_OUTER_STRIDE",1)!=0;
@@ -888,7 +898,9 @@ struct App {
         }
         if (realm) realmEvents();
         if (quests) questEvents();
-        for (const auto& e:realm ? realm->takeWorldEvents() : wild->takeEvents()) {
+        const auto events=realm ? realm->takeWorldEvents() : wild->takeEvents();
+        hear(events);
+        for (const auto& e:events) {
             using K=living::EventKind;
             if (e.kind==K::tamed || e.kind==K::killed || e.kind==K::bitten || e.kind==K::preyed || e.kind==K::charged || e.kind==K::defended)
                 std::printf("event %s %s at %.0f,%.0f\n",living::name(e.kind),bodyplan::name(wild->species()[std::size_t(e.species)].niche),e.x,e.z);
@@ -1050,6 +1062,35 @@ struct App {
             }
             std::fflush(stdout);
             frameCpu=tickUs=collectUs=drawUs=0;
+        }
+    }
+
+    void loadVoices() {
+        soundOn=false;
+        if (envInt("GENESIS_WILD_SOUND",1)==0) return;
+        if (!sound.running()) sound.init();
+        kits=wildKits(spec);
+        std::string error;
+        try {
+            if (!sound.loadBank(Json::parse(wildBank(spec)),[](const std::string&,std::string&) { return false; },&error)) {
+                std::fprintf(stderr,"sound: %s\n",error.c_str());
+                return;
+            }
+        } catch (const std::exception& e) { std::fprintf(stderr,"sound: %s\n",e.what()); return; }
+        soundOn=true;
+        std::printf("sound: %zu animal sounds of this planet%s\n",sound.soundCount(),sound.deviceOpen() ? "" : " (no audio device: silent)");
+    }
+    void hear(const std::vector<living::Event>& events) {
+        if (!soundOn) return;
+        const float3 eye=cam.eye();
+        sound.setListener(eye.x,eye.z,cam.yaw,30);
+        for (const auto& c:cues(events,*wild,kits)) {
+            audio::PlayParams p;
+            p.pitch=c.pitch;
+            p.positional=true;
+            p.x=c.x; p.z=c.z; p.y=wild->height(c.x,c.z)+1;
+            sound.play(c.sound,p);
+            ++cuesPlayed;
         }
     }
 
