@@ -332,6 +332,38 @@ void tides() {
     CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("tidalHeatMilliW"));
 }
 
+// Tides inside an ice shell (tide::shellTide, tide::shell) against the S21 study's ice
+// dissipation (docs/shell/README.md: the range over salts and four ice viscosities).
+void shellTides() {
+    namespace td=aiverse::genesis::tide;
+    const double pi=3.14159265358979323846;
+    const td::Body eu{4.7998e22,1560.8e3,2*pi/2.0478e-5,0.0094}, en{1.08022e20,252.1e3,2*pi/5.307e-5,0.0047};
+    auto gw=[&](const td::Body& b,double d,double ts) { return td::shellTide(b,d,ts)*4*pi*b.radiusM*b.radiusM/1e9; };
+    struct Row { const td::Body* b; double km, ts, lo, hi; };
+    const Row rows[]={{&eu,19,100,8.10,320.02},{&eu,29,100,9.66,632.33},{&en,14,75,0.02,1.77},{&en,20,75,0.01,1.24},{&en,26,75,0.01,0.94}};
+    std::printf("  ice shell tides (S21 range):");
+    for (const auto& r : rows) {
+        const double p=gw(*r.b,r.km*1e3,r.ts);
+        std::printf(" %.0f km %.3g GW (%.3g-%.3g)",r.km,p,r.lo,r.hi);
+        CHECK(p>=r.lo && p<=r.hi);
+    }
+    // Europa's own shell: thinner than without its tide, in the 15-30 km of current estimates.
+    const auto sh=td::shell(eu,0.008,100);
+    std::printf("; Europa shell %.1f km with %.1f mW/m2 in the ice (%.1f km without)\n",sh.thicknessM/1e3,sh.tideW*1e3,2.5*173.15/0.008/1e3);
+    CHECK(sh.thicknessM>15e3 && sh.thicknessM<30e3 && sh.thicknessM<2.5*173.15/0.008 && sh.tideW>0);
+    // The balance holds: conducted heat = basal + shell heat.
+    CHECK(std::fabs(2.5*173.15/sh.thicknessM-0.008-sh.tideW)<1e-6);
+    // A circular orbit or a thawed surface: none.
+    CHECK(td::shellTide({eu.massKg,eu.radiusM,eu.periodS,0},20e3,100)==0 && td::shellTide(eu,20e3,280)==0);
+    // Through the method: a small frozen locked planet on an eccentric orbit; its shell is thinner
+    // than conduction of the rock's heat alone would make it.
+    const auto ice=planet(R"({"planet":"trappist-1g","semiMajorAU":0.08,"massEarth":0.1,"radiusEarth":0.6,"eccentricity":0.05,"biomes":false,"evolve":false})");
+    const double ts=value(ice,"surfaceK"), q=value(ice,"heatFluxMilliW")/1000, km=value(ice,"iceShellKm");
+    std::printf("  frozen eccentric planet: %.3g mW/m2 in the ice, shell %.3g km (%.3g km from the rock's heat alone)\n",value(ice,"shellTidalMilliW"),km,2.5*(273.15-ts)/q/1000);
+    CHECK(value(ice,"shellTidalMilliW")>0 && km<2.5*(273.15-ts)/q/1000);
+    CHECK(!planet(R"({"planet":"trappist-1g","biomes":false,"evolve":false})")["derived"].find("shellTidalMilliW"));
+}
+
 // The young star's bright phase (early() in Exoplanet.h): how long a planet below the runaway
 // edge today sat above it, against Bourrier et al. 2017 (BHAC15 tracks, TRAPPIST-1, their
 // Table 3: the age each planet entered the habitable zone for an inner edge of 1.5 or 0.84
@@ -394,6 +426,7 @@ int main(int argc,char** argv) try {
     ages();
     phase2();
     tides();
+    shellTides();
     young();
     spread();
     errors();

@@ -1252,6 +1252,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         Facts f{T,hottest,pressure,co2,std::max(pressure-co2-ch4,0.0),water,mass,radius,age,flux,teq,envelope,runaway,liquid,T<273.15};
         // Tidal heat of an eccentric orbit: a locked rocky planet flexed once per orbit (ExoplanetTide.h).
         if (locked && e>0 && !envelope) {
+            f.eccentricity=e; f.periodS=period*86400;
             const auto tid=tide::equilibrium({mass*5.9722e24,radius*6.371e6,period*86400,e});
             if (tid.stable) {
                 f.tidalMilliW=1000*tid.fluxW;
@@ -1267,6 +1268,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         auto r=solvent::assess(f);
         q.add("heatFluxMilliW",r.heatFluxMilliW,Source::derived,"mW/m2");
         if (r.iceShellKm>0) q.add("iceShellKm",r.iceShellKm,Source::derived,"km");
+        if (r.shellTideMilliW>0) q.add("shellTidalMilliW",r.shellTideMilliW,Source::derived,"mW/m2");
         if (r.cloudDeckPa>0) q.add("cloudDeckPa",r.cloudDeckPa,Source::derived,"Pa");
         p.solvents=std::move(r.solvents);
         p.habitats=std::move(r.habitats);
