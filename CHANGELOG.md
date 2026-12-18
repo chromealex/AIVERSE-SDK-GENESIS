@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Rejoin a rollback session](docs/multiplayer.md#повторный-вход-при-откате): `Rollback::snapshot` gives the confirmed world and the real inputs the sender holds, `join` restores it and `owes` refills the delay window. In `genesis_wild` a player who left a rollback session can take the slot again; the others wait at the end of the prediction window.
+
 - `world` evolution events: every line made by `mutate` or `move` has an `outcome` (`fate` leads, alive or extinct, `rival`, `costDelta`, `died`, `abundance`, `peak`, `atEpoch`), so a designer can change one trait and see whether the species survives. Shown in the Studio history list. Replies without interventions are unchanged.
 
 - [Test Saturn's torque under resonance locking](docs/locking/README.md) against the S22 Enceladus requirements, with the torque split between Enceladus and Dione as an explicit scenario.

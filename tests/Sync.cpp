@@ -181,12 +181,15 @@ Run session(const Planet& planet,const sync::Ticket& t,int ticks,std::int64_t dr
 }
 
 struct RollbackRun { std::vector<std::uint64_t> digests; std::optional<sync::Desync> desync[3]; int frames=0;
-                     std::int64_t rollbacks=0, resimulated=0; double frameMs=0; };
+                     std::int64_t rollbacks=0, resimulated=0; double frameMs=0;
+                     std::int64_t rejoinTick=-1, hostAhead=0; std::size_t snapshotBytes=0; };
 
 // The same three players under rollback (input delay 1, window 8) over the same network: no peer
 // waits for late inputs; mispredicted ticks are stepped again. The confirmed log replays to the
-// same world.
-RollbackRun rollbackSession(const Planet& planet,const sync::Ticket& t,int ticks,living::World& reference) {
+// same world. With rejoinAt, peer 1 drops out when it reaches that tick; the others run on until
+// their prediction window is full and the network is quiet, then a fresh process restores peer
+// 0's confirmed world (taken while peer 0 is ahead on predictions) and the session finishes.
+RollbackRun rollbackSession(const Planet& planet,const sync::Ticket& t,int ticks,living::World& reference,int rejoinAt=-1) {
     struct RPeer {
         std::unique_ptr<living::World> world;
         sync::Rollback lock;
@@ -199,17 +202,44 @@ RollbackRun rollbackSession(const Planet& planet,const sync::Ticket& t,int ticks
     RollbackRun run;
     int frame=0;
     const auto t0=std::chrono::steady_clock::now();
-    auto receive=[&](std::uint32_t to,const sync::Bytes& b) { CHECK(peers[to]->lock.receive(b)); };
+    bool gone=false;
+    auto receive=[&](std::uint32_t to,const sync::Bytes& b) { if (!(gone && to==1)) CHECK(peers[to]->lock.receive(b)); };
     while (true) {
-        bool done=true;
+        bool done=!gone;
         for (auto& p:peers) done=done && p->lock.confirmed()>=ticks;
         if (done) break;
-        CHECK(frame<ticks*2);
+        CHECK(frame<ticks*3);
         net.deliver(frame,receive);
+        if (rejoinAt>=0 && !gone && peers[1]->lock.tick()>=rejoinAt) gone=true;
+        if (gone && net.flight.empty()) {
+            auto& host=*peers[0];
+            sync::LivingSim hs{*host.world};
+            const auto before=host.world->digest();
+            const auto snap=host.lock.snapshot(hs);
+            CHECK(host.world->digest()==before);   // the predicted world is put back
+            for (auto& d:host.lock.takeDigests()) net.broadcast(0,t.peers,d,frame);
+            run.hostAhead=host.lock.tick()-host.lock.confirmed();
+            auto fresh=std::make_unique<RPeer>(planet.build(t),t.peers,1);
+            sync::LivingSim fs{*fresh->world};
+            CHECK(fresh->lock.join(fs,snap));
+            CHECK(fresh->lock.tick()==host.lock.confirmed() && fresh->lock.base()==fresh->lock.tick());
+            auto cut=snap; cut.pop_back();
+            auto spare=planet.build(t);
+            sync::LivingSim ss{*spare};
+            sync::Rollback other(t.peers,1,1,15,8);
+            CHECK(!other.join(ss,cut));
+            run.rejoinTick=fresh->lock.tick(); run.snapshotBytes=snap.size();
+            fresh->script.start(*fresh->world,1);
+            fresh->script.p=fresh->world->player(1);   // the player stands where the world has it
+            peers[1]=std::move(fresh);
+            gone=false; rejoinAt=-1;
+        }
         for (std::uint32_t i=0;i<t.peers;++i) {
+            if (gone && i==1) continue;
             auto& p=*peers[i];
             sync::LivingSim sim{*p.world};
             if (p.lock.tick()>=ticks) { for (auto& d:p.lock.settle(sim)) net.broadcast(i,t.peers,d,frame); continue; }
+            while (p.lock.owes()) net.broadcast(i,t.peers,p.lock.submit(p.script.next(*p.world)),frame);   // after a rejoin
             const auto out=p.lock.advance(sim);
             if (!out) continue;
             for (auto& d:*out) net.broadcast(i,t.peers,d,frame);
@@ -223,6 +253,7 @@ RollbackRun rollbackSession(const Planet& planet,const sync::Ticket& t,int ticks
     for (auto& p:peers) { run.digests.push_back(p->world->digest()); run.rollbacks+=p->lock.rollbacks(); run.resimulated+=p->lock.resimulated(); }
     run.frames=frame;
     CHECK(int(peers[0]->lock.log().size())==ticks);
+    CHECK(peers[1]->lock.base()+std::int64_t(peers[1]->lock.log().size())==peers[1]->lock.confirmed());
     sync::LivingSim sim{reference};
     sync::Lockstep::replay(sim,peers[0]->lock.log());
     return run;
@@ -281,6 +312,17 @@ int main(int argc,char** argv) {
             CHECK(rb.rollbacks>0 && rb.frames<ticks+40);
             std::printf("  rollback: %d ticks in %d frames (lockstep %d), %lld rollbacks, %lld ticks stepped again, %.2f ms per peer frame\n",
                 ticks,rb.frames,ok.frames,(long long)rb.rollbacks,(long long)rb.resimulated,rb.frameMs);
+        }
+        // Rollback with a rejoin: peer 1 drops out at tick 900 and a fresh process restores peer
+        // 0's confirmed world while peer 0 runs ahead on predictions.
+        {
+            auto ref=planet.build(t);
+            const auto rb=rollbackSession(planet,t,ticks,*ref,900);
+            CHECK(rb.digests[0]==rb.digests[1] && rb.digests[1]==rb.digests[2] && rb.digests[0]==ref->digest());
+            for (int i=0;i<3;++i) CHECK(!rb.desync[i]);
+            CHECK(rb.rejoinTick>=890 && rb.rejoinTick<=910 && rb.hostAhead>0 && rb.snapshotBytes>0);
+            std::printf("  rollback rejoin at confirmed tick %lld (host %lld ticks ahead) from a %zu-byte snapshot, digest %016llx\n",
+                (long long)rb.rejoinTick,(long long)rb.hostAhead,rb.snapshotBytes,(unsigned long long)rb.digests[0]);
         }
         // Snapshot round trip: a restored world writes the same bytes and steps the same.
         {
