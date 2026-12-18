@@ -166,6 +166,16 @@ void science() {
                       R"("radiusEarth":0.532,"pressurePa":200000,"carbonDioxidePpm":940000,"oceanPermille":0,"surfaceAlbedo":0.2,"biomes":false,"evolve":false)";
     const auto noH2=planet(std::string(young)+"}"), withH2=planet(std::string(young)+R"(,"hydrogenPpm":60000})");
     CHECK(value(withH2,"surfaceK")-value(noH2,"surfaceK")>30 && value(withH2,"hydrogenPpm")==60000);
+    // Keeping it: at 0.8 Gyr (bright young XUV) the escape is diffusion limited, Ramirez et al.
+    // 2014's 1.6e13 f cm-2 s-1 for early Mars, ~90 times Earth's volcanic hydrogen to hold 6 %.
+    // Under today's quiet Sun the XUV energy is the tighter limit.
+    const auto early=planet(std::string(young)+R"(,"hydrogenPpm":60000,"ageGyr":0.8})");
+    const double dl=1.6e13*0.06/1.06;
+    std::printf("  young Mars, 6 %% H2: escape %.3g cm-2 s-1 (Ramirez et al. %.3g), supply %.0f x Earth, lasts %.2g Myr; today %.3g\n",
+                value(early,"hydrogenEscape"),dl,value(early,"hydrogenSupplyEarth"),value(early,"hydrogenLifetimeMyr"),value(withH2,"hydrogenEscape"));
+    CHECK(std::fabs(value(early,"hydrogenEscape")/dl-1)<0.1);
+    CHECK(value(withH2,"hydrogenEscape")<value(early,"hydrogenEscape"));
+    CHECK(!noH2["derived"].find("hydrogenEscape"));
 }
 
 // The planet through time: the young Sun is faint, life needs time, land waits

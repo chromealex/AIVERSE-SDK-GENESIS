@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [can the planet keep its hydrogen](docs/exoplanet.md#physics-and-sources). With a posed `hydrogenPpm`, the reply gives the escape rate (`hydrogenEscape`, the lower of the diffusion and XUV-energy limits), the resupply that holds the share in Earth's volcanic hydrogen (`hydrogenSupplyEarth`) and its lifetime without it (`hydrogenLifetimeMyr`). Young Mars with 6 % H2 needs ~90 times Earth's supply, matching Ramirez et al. 2014's 1.6e13 f cm⁻² s⁻¹. Replies without hydrogen are unchanged.
+
 - `exoplanet`: [tides inside an ice shell](docs/exoplanet.md#physics-and-sources). A locked planet on an eccentric orbit now also heats its floating ice (`shellTidalMilliW`, `tide::shell`): Maxwell ice in the thin-membrane limit over the ocean, the S21 model. The shell is where conduction carries the basal heat plus its own, so `iceShellKm` gets thinner. Europa and Enceladus fall inside the S21 ice-dissipation ranges; no catalogue planet changes (none is frozen on an eccentric locked orbit).
 
 - [Steps and wings in time with the gait](docs/voice.md#шаги-и-крылья-в-такт-походке) in `genesis_wild`: a footfall each time the drawn stride passes one of its 2-per-leg-pair marks, a whoosh per downstroke, and a held loop that follows buzzing insects, gliders and limbless crawlers; nearest moving animals first, pitch from each animal's size. `voice::Kit::footfalls` added. Checked headless by `wildsound` in both modes.
