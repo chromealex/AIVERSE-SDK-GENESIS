@@ -14,9 +14,11 @@
 //
 // Lockstep: a client joins from the host's snapshot (World::snapshot + pending inputs), the
 // first time as well as after it dropped out; a player that leaves holds the others until a new
-// process takes its slot. Rollback: the session starts once every slot is connected and a slot
-// cannot be taken again (Rollback has no snapshot join). Limits: the host is not replaced if it
-// leaves; no authentication; the GPU crowd twin stays off (WildScene.cpp).
+// process takes its slot. Rollback: the session starts once every slot is connected; a player
+// that leaves holds the others once the prediction window is used up, and a new process takes
+// the slot from the host's confirmed world (Rollback::snapshot: every input real, plus the real
+// inputs the host holds for later ticks). Limits: the host is not replaced if it leaves; no
+// authentication; the GPU crowd twin stays off (WildScene.cpp).
 #include "Sync.h"
 #include <cstdio>
 #include <cstdlib>
@@ -152,8 +154,8 @@ public:
         else lock_=std::make_unique<sync::Lockstep>(std::uint32_t(settings_.players),std::uint32_t(self_));
         if (role_==Role::host) { started_=!settings_.rollback; return true; }
         if (snapshot_.empty()) return true;
-        if (!lock_ || !lock_->join(sim,snapshot_)) { std::fprintf(stderr,"net: the host's snapshot does not restore\n"); role_=Role::off; return false; }
-        std::printf("net: world restored at tick %lld from %zu bytes\n",(long long)lock_->tick(),snapshot_.size());
+        if (lock_ ? !lock_->join(sim,snapshot_) : !roll_->join(sim,snapshot_)) { std::fprintf(stderr,"net: the host's snapshot does not restore\n"); role_=Role::off; return false; }
+        std::printf("net: world restored at tick %lld from %zu bytes\n",(long long)tick(),snapshot_.size());
         std::fflush(stdout);
         snapshot_.clear();
         started_=true;
@@ -197,6 +199,7 @@ public:
             broadcast(lock_->submit(input()));
             return true;
         }
+        while (roll_->owes()) broadcast(roll_->submit(input()));   // after a rejoin: refill the delay window
         const auto out=roll_->advance(sim);
         if (!out) return false;
         for (const auto& d:*out) broadcast(d);
@@ -234,8 +237,8 @@ private:
         while (auto l=listener_->tryAccept(0)) {
             int slot=-1;
             for (int s=1;s<int(clients_.size()) && slot<0;++s) if (!clients_[std::size_t(s)].open()) slot=s;
-            if (slot<0 || (settings_.rollback && started_)) {
-                std::printf("net: a player was turned away (%s)\n",slot<0 ? "session full" : "rollback session already running");
+            if (slot<0) {
+                std::printf("net: a player was turned away (session full)\n");
                 std::fflush(stdout);
                 continue;   // the link closes here
             }
@@ -249,6 +252,16 @@ private:
                 const auto snap=lock_->snapshot(sim);
                 sendTo(c,frame(kSnapshot,snap));
                 std::printf("net: player %d joined at tick %lld (%zu-byte snapshot)\n",slot+1,(long long)lock_->tick(),snap.size());
+            } else if (started_) {
+                // Rollback, a running session: the confirmed world and the real inputs we hold.
+                // Settling for it may confirm ticks: their digests go to every client.
+                const auto snap=roll_->snapshot(sim);
+                sendTo(c,frame(kSnapshot,snap));
+                for (const auto& d:roll_->takeDigests()) broadcast(d);
+                std::printf("net: player %d rejoined at confirmed tick %lld (%zu-byte snapshot, host at tick %lld)\n",
+                    slot+1,(long long)roll_->confirmed(),snap.size(),(long long)roll_->tick());
+                std::fflush(stdout);
+                continue;
             } else std::printf("net: player %d connected\n",slot+1);
             std::fflush(stdout);
             if (roll_ && connected()==int(clients_.size())-1) {
@@ -270,7 +283,7 @@ private:
                 for (int o=1;o<int(clients_.size());++o) if (o!=s) sendTo(clients_[std::size_t(o)],f);
             }
             if (!c.open()) {
-                std::printf("net: player %d left at tick %lld%s\n",s+1,(long long)tick(),lock_ ? ", waiting for a new player in that slot" : "");
+                std::printf("net: player %d left at tick %lld%s\n",s+1,(long long)tick(),", waiting for a new player in that slot");
                 std::fflush(stdout);
             }
         }

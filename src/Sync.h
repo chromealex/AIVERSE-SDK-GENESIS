@@ -458,6 +458,9 @@ public:
     // First tick not yet stepped with every peer's real input.
     std::int64_t confirmed() const { return confirmed_; }
     std::uint32_t self() const { return self_; }
+    // Our input is missing for a tick within the delay window: submit() before advance().
+    // Only after join(), when the inputs the dropped process had sent are used up.
+    bool owes() const { return next_<tick_+delay_; }
 
     Bytes submit(Input in) {
         const std::int64_t t=next_++;
@@ -470,7 +473,8 @@ public:
         if (!m || m->peer>=peers_) return false;
         if (m->kind==Kind::digest) { remote_[m->tick][m->peer]=m->digest; check(m->tick); return true; }
         if (m->tick<confirmed_) {
-            const auto& used=log_[std::size_t(m->tick)];
+            if (m->tick<base_) return true;   // before our snapshot: nothing to compare with
+            const auto& used=log_[std::size_t(m->tick-base_)];
             const auto it=used.find(m->peer);
             return it!=used.end() && it->second==m->input;
         }
@@ -513,8 +517,67 @@ public:
     }
 
     const std::optional<Desync>& desync() const { return desync_; }
-    // Confirmed inputs of ticks 0..confirmed()-1 (Lockstep::replay takes them).
+    // Confirmed inputs of ticks base()..confirmed()-1 (Lockstep::replay takes them from tick 0).
     const std::vector<std::map<std::uint32_t,Input>>& log() const { return log_; }
+    std::int64_t base() const { return base_; }
+
+    // Rejoin: the confirmed world (every input real), its digest and the real inputs we hold
+    // for later ticks. The current, possibly predicted world is put back afterwards. Take it
+    // between advance() calls; a peer that drops out comes back with join().
+    template<class Sim> Bytes snapshot(Sim& sim) {
+        for (const auto& d:settle(sim)) pendingDigests_.push_back(d);
+        Bytes world;
+        std::uint64_t digest=0;
+        if (tick_>confirmed_) {
+            const Bytes now=sim.snapshot();
+            world=snaps_.front();
+            if (!sim.restore(world)) throw std::runtime_error("sync: rollback restore failed");
+            digest=sim.digest();
+            if (!sim.restore(now)) throw std::runtime_error("sync: rollback restore failed");
+        } else { world=sim.snapshot(); digest=sim.digest(); }
+        detail::Writer w;
+        w.u32(kSnapshotMagic); w.u32(kProtocol); w.u64(std::uint64_t(confirmed_)); w.u64(digest);
+        w.u64(world.size()); w.out.insert(w.out.end(),world.begin(),world.end());
+        w.u32(std::uint32_t(inputs_.size()));
+        for (const auto& [t,slot]:inputs_) {
+            w.u64(std::uint64_t(t)); w.u32(std::uint32_t(slot.size()));
+            for (const auto& [p,in]:slot) { w.u32(p); in.write(w); }
+        }
+        return w.out;
+    }
+    // Digest messages confirmed while taking a snapshot, to broadcast.
+    std::vector<Bytes> takeDigests() { auto out=std::move(pendingDigests_); pendingDigests_.clear(); return out; }
+    // Restore a snapshot into a world built from the same ticket and continue from its tick
+    // (then submit() inputs as usual). False on malformed bytes or a different digest.
+    template<class Sim> bool join(Sim& sim,const Bytes& b) {
+        detail::Reader r{b};
+        if (r.u32()!=kSnapshotMagic || r.u32()!=kProtocol) return false;
+        const auto t=std::int64_t(r.u64());
+        const auto digest=r.u64();
+        const auto n=r.u64();
+        if (!r.ok || t<0 || n>b.size()-r.at) return false;
+        const Bytes world(b.begin()+std::ptrdiff_t(r.at),b.begin()+std::ptrdiff_t(r.at+n));
+        r.at+=std::size_t(n);
+        std::map<std::int64_t,std::map<std::uint32_t,Input>> pending;
+        const auto ticks=r.u32();
+        for (std::uint32_t i=0;i<ticks && r.ok;++i) {
+            const auto tt=std::int64_t(r.u64());
+            const auto k=r.u32();
+            if (k>peers_ || tt<t) return false;
+            auto& slot=pending[tt];
+            for (std::uint32_t j=0;j<k && r.ok;++j) { const auto p=r.u32(); auto in=Input::read(r); if (p>=peers_) return false; slot[p]=std::move(in); }
+        }
+        if (!r.ok || r.at!=b.size()) return false;
+        if (!sim.restore(world) || sim.digest()!=digest) return false;
+        base_=confirmed_=tick_=t;
+        dirty_=std::numeric_limits<std::int64_t>::max();
+        inputs_=std::move(pending);
+        log_.clear(); snaps_.clear(); used_.clear();
+        digests_.clear(); local_.clear(); remote_.clear(); desync_.reset();
+        next_=tick_;
+        for (const auto& [tt,slot]:inputs_) if (slot.count(self_)) next_=std::max(next_,tt+1);
+        return true;
+    }
     std::int64_t rollbacks() const { return rollbacks_; }
     std::int64_t resimulated() const { return resimulated_; }
     std::int64_t predicted() const { return predicted_; }
@@ -532,7 +595,7 @@ private:
         }
         for (auto k=log_.size();k-->0;) {
             const auto q=log_[k].find(p);
-            if (q!=log_[k].end()) return predict(q->second,t-std::int64_t(k));
+            if (q!=log_[k].end()) return predict(q->second,t-(base_+std::int64_t(k)));
         }
         return Input{};
     }
@@ -592,7 +655,9 @@ private:
     std::uint32_t peers_, self_;
     int delay_, hashEvery_, window_;
     float tickS_;
-    std::int64_t tick_=0, next_=0, confirmed_=0;
+    static constexpr std::uint32_t kSnapshotMagic=0x52534e47;   // "GNSR"
+    std::int64_t tick_=0, next_=0, confirmed_=0, base_=0;
+    std::vector<Bytes> pendingDigests_;
     std::int64_t dirty_=std::numeric_limits<std::int64_t>::max();
     std::int64_t rollbacks_=0, resimulated_=0, predicted_=0;
     std::map<std::int64_t,std::map<std::uint32_t,Input>> inputs_;   // real inputs of ticks >= confirmed

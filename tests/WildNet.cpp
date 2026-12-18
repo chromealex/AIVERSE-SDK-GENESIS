@@ -1,7 +1,9 @@
 // The genesis_wild session layer (examples/scene/WildNet.h) without a window: a host and two
 // clients in one process over real loopback sockets. Lockstep: three players, the third drops out
 // at tick 300 and a new process takes its slot from the host's snapshot; all worlds agree at the
-// end. Rollback: three players, a fourth is turned away, the settled worlds agree. Both sessions
+// end. Rollback: three players, a fourth is turned away while all are in, the third drops out at
+// tick 300 and a new process takes its slot from the host's confirmed world; the settled worlds
+// agree. Both sessions
 // run the realm (weather, fire, villages): players set fires and plant through their inputs.
 #include "Planet.h"
 #include "RealmSetup.h"
@@ -109,7 +111,7 @@ std::uint64_t session(const Planet& planet,bool rollback) {
         std::optional<std::string> wa, wb;
         for (int k=0;k<20000 && !(wa && wb);++k) { pump(host); if (!wa) wa=pa->net.handshake(1); if (!wb) wb=pb->net.handshake(1); }
         CHECK(wa && wb);
-        // Rollback has no snapshot join: everyone warms up exactly like the host.
+        // The session starts at tick 0: everyone warms up exactly like the host.
         for (auto* p:{pa.get(),pb.get()}) { warm(planet,*p,30); auto sm=p->sim(); CHECK(p->net.begin(sm)); p->script.start(*p->world,std::uint32_t(p->net.self())); }
         a=std::move(pa); b=std::move(pb);
         // A fourth player is turned away.
@@ -126,15 +128,22 @@ std::uint64_t session(const Planet& planet,bool rollback) {
     CHECK(a->net.self()==1 && b->net.self()==2);
     std::vector<Player*> all{&host,a.get(),b.get()};
     int frames=0;
-    if (!rollback) {
-        stepAll(all,300,frames);
-        // Player 3 drops out; a new process takes the slot from the host's snapshot.
-        b.reset();
-        for (int k=0;k<50;++k) pump(host);
-        b=join(planet,host,port,70);
-        CHECK(b->world && b->net.self()==2);
-        all={&host,a.get(),b.get()};
+    stepAll(all,300,frames,rollback);
+    // Player 3 drops out; a new process takes the slot from the host's snapshot (rollback: the
+    // confirmed world, so the newcomer starts at or before tick 300 and catches up).
+    b.reset();
+    for (int k=0;k<50;++k) pump(host);
+    if (rollback) {
+        // The others step on, predicting player 3, until the prediction window is used up.
+        std::vector<Player*> two{&host,a.get()};
+        stepAll(two,305,frames);
+        CHECK(host.net.tick()==305 && host.net.confirmed()<=301);
     }
+    b=join(planet,host,port,70);
+    CHECK(b->world && b->net.self()==2);
+    const auto rejoined=b->net.tick();
+    CHECK(rejoined>0 && rejoined<=301 && (!rollback || rejoined==host.net.confirmed()));
+    all={&host,a.get(),b.get()};
     stepAll(all,600,frames,rollback);
     if (rollback) {
         for (int k=0;k<20000;++k) {
@@ -155,7 +164,7 @@ std::uint64_t session(const Planet& planet,bool rollback) {
     CHECK(fires>0 && planted>0);
     if (rollback) CHECK(a->net.rollbacks()+b->net.rollbacks()>0);
     std::printf("  %s: 3 players over loopback, %d frames, host sent %zu bytes, rollbacks %lld/%lld/%lld, player fires %lld, planted %lld, realm digest %016llx\n",
-        rollback ? "rollback" : "lockstep (player 3 rejoined at tick 300)",frames,host.net.sentBytes(),
+        rollback ? "rollback (player 3 rejoined)" : "lockstep (player 3 rejoined at tick 300)",frames,host.net.sentBytes(),
         (long long)host.net.rollbacks(),(long long)a->net.rollbacks(),(long long)b->net.rollbacks(),(long long)fires,(long long)planted,(unsigned long long)d);
     return d;
 }
