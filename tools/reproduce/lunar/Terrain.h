@@ -246,6 +246,80 @@ struct Grid {
         q.y-=float(radius+centre);
         v.pos=q;
     }
+    // The whole Moon on one latitude/longitude grid from v5/globe.i16
+    // (LOLA LDEM_16: 2880 x 5760 cell centres, about 1.9 km at the equator),
+    // plus a pole row at each end and a duplicated seam column. Vertices are
+    // made in the moon.glb frame (planet-centred metres, u from longitude
+    // -180, v from the north pole) and then pass through globe(), so maps,
+    // the regional overlap and the cap beneath the crater stay unchanged.
+    // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
+    bool globeGrid(r::Model& m,const fs::path& path) const {
+        constexpr int rows=2880,cols=5760,w=cols+1,hgt=rows+2;
+        std::vector<int16_t> z(size_t(rows)*cols);
+        std::ifstream f(path,std::ios::binary);
+        if (!f.read(reinterpret_cast<char*>(z.data()),z.size()*2) || f.peek()!=EOF) return false;
+        if (m.meshes.empty() || m.meshes.front().primitives.empty()) return false;
+        auto prim=m.meshes.front().primitives.front();
+        double north=0,south=0;
+        for (int i=0;i<cols;++i) { north+=z[i]; south+=z[size_t(rows-1)*cols+i]; }
+        north=.5*north/cols; south=.5*south/cols;
+        m.vertices.assign(size_t(w)*hgt,{});
+        std::vector<r::float3> planet(m.vertices.size());
+        auto at=[&](int i,int j)->size_t {return size_t(j)*w+size_t(i);};
+        for (int j=0;j<hgt;++j) for (int i=0;i<w;++i) {
+            const double phi=j==0 ? 90*degree : j==hgt-1 ? -90*degree : (90-(j-.5)/16.)*degree;
+            const double lambda=(-180+(i+.5)/16.)*degree;
+            const double e=j==0 ? north : j==hgt-1 ? south : .5*z[size_t(j-1)*cols+size_t(i%cols)];
+            const double rr=radius+e;
+            planet[at(i,j)]={float(rr*std::cos(lambda)*std::cos(phi)),float(rr*std::sin(phi)),
+                             float(-rr*std::sin(lambda)*std::cos(phi))};
+            auto& v=m.vertices[at(i,j)];
+            v.uv={float((i+.5)/cols),float(j==0 ? 0. : j==hgt-1 ? 1. : (j-.5)/rows)};
+            v.color=0xffffffffu;
+        }
+        m.indices.clear();
+        m.indices.reserve(size_t(6)*cols*(hgt-1));
+        for (int j=1;j<hgt;++j) for (int i=1;i<w;++i) {
+            const unsigned k=unsigned(at(i,j));
+            // The pole rows collapse to one point; skip their zero-area halves.
+            if (j>1) m.indices.insert(m.indices.end(),{k-w-1,k-1,k-w});
+            if (j<hgt-1) m.indices.insert(m.indices.end(),{k-w,k-1,k});
+        }
+        for (int j=0;j<hgt;++j) for (int i=0;i<w;++i) {
+            auto& v=m.vertices[at(i,j)];
+            const auto p=planet[at(i,j)];
+            const r::float3 radial=r::normalize(p);
+            r::float3 nrm=radial;
+            if (j>0 && j<hgt-1) {
+                // Central differences over +-3 cells (about 11 km). STRATA's
+                // coarse clusters keep vertex normals over long triangles; a
+                // one-cell baseline shades them, and LOLA track noise, in
+                // streaks across the maria. The seam column wraps.
+                constexpr int k=3;
+                const auto a=planet[at((i+k)%cols,j)],b=planet[at((i+cols-k)%cols,j)];
+                const auto c=planet[at(i,std::min(j+k,hgt-1))],d=planet[at(i,std::max(j-k,0))];
+                const r::float3 du{a.x-b.x,a.y-b.y,a.z-b.z},dv{c.x-d.x,c.y-d.y,c.z-d.z};
+                nrm=r::normalize(r::cross(dv,du));
+                if (r::dot(nrm,radial)<0) nrm=-nrm;
+            }
+            const double lambda=(-180+(i+.5)/16.)*degree;
+            v.pos=p; v.nrm=nrm;
+            r::float3 east{float(-std::sin(lambda)),0,float(-std::cos(lambda))};
+            const float along=r::dot(east,nrm);
+            east=r::normalize(east-nrm*along);
+            v.tangent={east.x,east.y,east.z,1};
+            globe(v);
+        }
+        prim.firstVertex=0; prim.vertexCount=uint32_t(m.vertices.size());
+        prim.firstIndex=0; prim.indexCount=uint32_t(m.indices.size());
+        m.meshes.resize(1);
+        m.meshes.front().primitives.assign(1,prim);
+        m.meshes.front().lods.clear();
+        m.meshes.front().shadowBatch={};
+        m.meshes.front().materialBatches.clear();
+        for (const auto& node:m.nodes) if (node.mesh>0) return false;
+        return true;
+    }
     static double warp(double u) {
         const double x=2*u-1;
         return x*(.015+.985*std::pow(std::abs(x),1.4));
@@ -466,13 +540,17 @@ struct Source {
         // The uniform region grid needs mesh pages (no resident 4M-vertex
         // buffer) and the linear STRATA builder of the same engine line.
         const auto region=folder/"v4"/"region.i16";
+        // The whole-Moon base grid replaces the V1 globe the same way.
+        const auto base=folder/"v5"/"globe.i16";
 #ifdef AIVERSE_STRATA_MESH_PAGES
-        const bool uniform=regional && fs::exists(region);
+        const bool uniform=fs::exists(regional ? region : base);
 #else
         const bool uniform=false;
 #endif
-        if (uniform) {
+        if (uniform && regional) {
             if (!land.region(*model,region)) return false;
+        } else if (uniform) {
+            if (!land.globeGrid(*model,base)) return false;
         } else for (auto& v:model->vertices) {
             if (regional) land.regional(v); else land.globe(v);
         }
@@ -510,8 +588,10 @@ struct Source {
             staging.setCookIo(std::move(io));
         }
         staging.setAllowPreparedRootLods(true);
-        // The uniform region grid is 2049 squared: 25 million leaf indices.
-        staging.setLimits({8000000,32000000});
+        // The uniform region grid is 2049 squared (25 million leaf indices);
+        // the whole-Moon base is 5761 x 2882 (16.6 million vertices, 99.6
+        // million indices).
+        staging.setLimits({20000000,120000000});
         const bool ok=staging.stage(name,*model);
         const auto* asset=staging.find(name);
         // Mesh pages: every cluster's vertex records stream from disk with
@@ -716,7 +796,9 @@ public:
             else current.oldWeight=0;
         }
         const bool global=d>22000;
-        if (d>420000) sphere.select(world,passes,current);
+        // A mesh-page globe has no resident geometry to fall back on, so it
+        // keeps selecting clusters for as long as it is drawn.
+        if (d>420000 || (global && sphere.vertexPages)) sphere.select(world,passes,current);
         else sphere.alias.reset();
         if (d>2200) crater.select(world,passes,current);
         if (global) {

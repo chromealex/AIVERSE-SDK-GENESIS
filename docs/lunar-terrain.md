@@ -52,3 +52,22 @@ export AIVERSE_BACKGROUND=1 AIVERSE_BENCH_UNCAPPED=1
 ```
 
 [descent.py](../tools/reproduce/lunar/descent.py) checks matching trajectories, every caption range, supersampling, nine full-frame horizontal differences, small high-frequency windows on either side of the translated target and one negative control with duplicated frames. The luminance diagnostic excludes the title strip and includes shadows. Greater local contrast can also come from synthetic texture. Check the neighbouring slopes and [video](lunar-v3/flight.mp4) for stability. Reproduce the [historical V2 series](lunar-v2/README.md) with the source at `6caf2e94`.
+
+## Streamed region and whole-Moon base
+
+With an engine that has STRATA mesh pages, two grids replace the V1 meshes
+and stream their clusters wherever the camera looks:
+
+| Grid | Source | Size | Build |
+| --- | --- | --- | --- |
+| `docs/lunar/v4/region.i16` | SLDEM2015 crop, ±3° around Copernicus | 2049², about 89 m | `region.py` |
+| `docs/lunar/v5/globe.i16` | LOLA LDEM_16 v3.1, whole Moon | 5760 × 2880, about 1.9 km | `globe.py` |
+
+```sh
+python3 tools/reproduce/lunar/globe.py --out docs/lunar/v5
+```
+
+The globe grid keeps the moon.glb frame and charts, adds a row at each pole
+and a seam column, and shades from normals over ±3 cells so coarse clusters
+do not streak. Its first run cooks about 1.7 GB of STRATA hierarchy and a
+1.2 GB compact mesh-page archive into `GENESIS_LUNAR_CACHE`.

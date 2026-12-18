@@ -67,5 +67,14 @@
       2049,
       2049
     ]
+  },
+  "v5/globe.i16": {
+    "bytes": 33177600,
+    "sha256": "d49ad4d79daf9070164e6a28b9a771ce969a236f2f830cf3041d4b5518ae6a66",
+    "pixels": [
+      5760,
+      2880
+    ],
+    "source": "LOLA LDEM_16 v3.1 (imbrium.mit.edu), recentred to longitude -180 by tools/reproduce/lunar/globe.py"
   }
 }
