@@ -396,10 +396,22 @@ void young() {
         CHECK(std::fabs(myr/ref-1)<0.2);
     }
     std::printf("\n");
+    // Steam escape (Luger & Barnes 2015): weak XUV leaves oxygen behind and hydrogen diffuses
+    // through it, 5.35 bar of O2 per Myr on an Earth (their eq 15); strong XUV drags oxygen along.
+    {
+        const auto weak=d::steamEscape(1e-4,1,1), strong=d::steamEscape(10,1,1);
+        const double o2BarMyr=weak.diffusion*8*1.6735e-27*9.82*3.15576e13/1e5;
+        std::printf("  steam escape: O2 %.2f bar/Myr in the diffusion limit (Luger & Barnes 5.35); drag at 10 W/m2 %d\n",o2BarMyr,int(strong.drag));
+        CHECK(!weak.drag && weak.hydrogen==weak.reference && std::fabs(o2BarMyr/5.35-1)<0.03);
+        CHECK(strong.drag && strong.hydrogen<strong.reference);
+        // Their eq 15 scales as M^2 R^-4 through g: twice the mass, same radius: four times.
+        CHECK(std::fabs(d::steamEscape(1e-4,2,1).diffusion/weak.diffusion-2)<1e-9);
+    }
     const auto px=planet(R"({"planet":"proxima-b","biomes":false,"evolve":false})");
-    const double myr=value(px,"youngRunawayMyr"), lost=value(px,"youngWaterLossOceans");
-    std::printf("  Proxima b: %.0f Myr above the runaway edge (Barnes et al. 169 +- 13), could lose %.3g oceans; water %g\n",myr,lost,value(px,"waterOceans"));
-    CHECK(std::fabs(myr-169)<2*13 && lost/myr*10>1);
+    const double myr=value(px,"youngRunawayMyr"), lost=value(px,"youngWaterLossOceans"), cap=value(px,"youngWaterLossCapacityOceans");
+    std::printf("  Proxima b: %.0f Myr above the runaway edge (Barnes et al. 169 +- 13), loses %.3g oceans (capacity %.3g, %.0f Myr diffusion limited); water %g\n",
+                myr,lost,cap,value(px,"youngDiffusionMyr"),value(px,"waterOceans"));
+    CHECK(std::fabs(myr-169)<2*13 && cap/myr*10>1 && lost<=cap);
     CHECK(value(px,"waterOceans")>0);   // off by default
     const auto dry=planet(R"({"planet":"proxima-b","youngWaterLoss":true,"biomes":false,"evolve":false})");
     CHECK(value(dry,"waterOceans")==0 && stage(dry)=="none");
