@@ -20,6 +20,7 @@ inline constexpr double seconds=36.;
 struct Navigation {
     double distance=orbitM,goal=orbitM,azimuth=0,tilt=0;
     bool cruising=false,showDetail=true;
+    int siteStep=0;   // requested change of landing site, consumed by the flight
 
     void set(double d) {
         distance=goal=std::clamp(d,closeM,orbitM);
@@ -89,6 +90,8 @@ struct Pilot {
         press("Cruise",K::Space);
         press("Detail",K::M);
         press("Quit",K::Escape);
+        press("NextSite",K::N);
+        press("PrevSite",K::P);
         const K keys[]={K::Num1,K::Num2,K::Num3,K::Num4,K::Num5,K::Num6,K::Num7,K::Num8,K::Num9,K::Num0};
         for (size_t i=0;i<stops.size();++i) press("Stop"+std::to_string(i),keys[i]);
         flow.registerContext(std::move(context));
@@ -124,6 +127,8 @@ struct Pilot {
             if (e.action=="Reset") { nav.goal=orbitM; nav.azimuth=nav.tilt=0; nav.cruising=false; }
             if (e.action=="Cruise") nav.cruising=!nav.cruising;
             if (e.action=="Detail") nav.showDetail=!nav.showDetail;
+            if (e.action=="NextSite") ++nav.siteStep;
+            if (e.action=="PrevSite") --nav.siteStep;
             if (e.action=="Orbit") {
                 nav.azimuth+=e.value.x*1.35*dt;
                 nav.tilt+=e.value.y*.85*dt;

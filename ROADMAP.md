@@ -112,6 +112,9 @@ Delivered scope (Dec 16, 2026)
 
 - [x] [Visual V3](docs/lunar-v3/README.md) keeps common maps across the frame and displays live LOD, STRATA and MACRO ranges.
 - [x] Make LOD changes continuous while zooming: [nested maps and the MACRO handoff](docs/lunar-terrain.md) cross-fade over a full octave.
+- [x] [Landing sites](docs/lunar-sites.md): every lander and rover LROC has located, modelled at its position on the whole-Moon base, with astronaut paths and rover tracks.
+- [ ] Local terrain at the landing sites (SLDEM2015 59 m tiles, LROC NAC DTMs) under the spacecraft.
+- [ ] Mapped LRV routes for Apollo 15 and 16 and mapped Lunokhod and Yutu routes.
 
 ## Visual V2 · Orbit to lunar regolith
 

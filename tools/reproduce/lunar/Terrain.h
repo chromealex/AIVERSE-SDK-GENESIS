@@ -751,7 +751,10 @@ class WorldSurface {
     detail::Grid grid;
     detail::Landing apr;
     Stats current{};
-    double footprint=0,required=0;
+    double footprint=0,required=0,anchorCentre=0;
+    // Anchor-to-view transform: identity at Copernicus, a site frame elsewhere.
+    r::mat4 frame{};
+    bool elsewhere=false;
     gfx::Device* device=nullptr;
     std::vector<st::PortablePassView> passes;
 public:
@@ -759,11 +762,17 @@ public:
         device=&dev;
         const bool ok=grid.load(folder/"landing.i16") && sphere.init(dev,folder,grid,false) &&
                crater.init(dev,folder,grid,true) && apr.init(dev,grid,*crater.model,folder);
+        anchorCentre=grid.centre;
         grid={};
         if (!ok) shutdown(dev);
         return ok;
     }
     r::Model* ground() const { return apr.model.get(); }
+    double centre() const { return anchorCentre; }
+    static double anchorLatitude() { return detail::lat; }
+    static double anchorLongitude() { return detail::lon; }
+    // Draw the Moon from another site: the globe is always resident there.
+    void setFrame(const r::mat4& m,bool site) { frame=m; elsewhere=site; }
     static float gain(double d) {
         return float(.17+.83*detail::smooth(0,1,std::log(d/950)/std::log(22000./950)));
     }
@@ -782,7 +791,7 @@ public:
     }
     void draw(r::Renderer3D& renderer,double d,uint64_t /*entity*/) {
         const float u=float(units(d));
-        const auto world=r::mat4::scale({u,u,u});
+        const auto world=r::mat4::scale({u,u,u})*frame;
         current.strata=false;
         // Cross-fade nested maps over the whole octave. Directly after a
         // switch the coarser map covers the finer one; its weight reaches
@@ -795,7 +804,7 @@ public:
             if (current.oldWeight>0) current.lod.add(current.mapLevel-1);
             else current.oldWeight=0;
         }
-        const bool global=d>22000;
+        const bool global=d>22000 || elsewhere;
         // A mesh-page globe has no resident geometry to fall back on, so it
         // keeps selecting clusters for as long as it is drawn.
         if (d>420000 || (global && sphere.vertexPages)) sphere.select(world,passes,current);
@@ -810,7 +819,7 @@ public:
         // as a function of distance, never as a spotlight under the camera.
         const float k=gain(d);
         if (d>2200) crater.draw(renderer,world,current,k);
-        if (d<1000000) apr.draw(renderer,world,current,k);
+        if (d<1000000 && (!elsewhere || d>2200)) apr.draw(renderer,world,current,k);
     }
     const Stats& stats() const { return current; }
     void shutdown(gfx::Device& dev) {apr.shutdown(dev);crater.shutdown(dev); sphere.shutdown(dev);}
