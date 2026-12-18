@@ -113,6 +113,30 @@ inline void facets(r::Image& image,int level,bool base=false) {
         p[1]=uint8_t(std::clamp(p[1]+power*dy+.5f,0.f,255.f));
     }
 }
+// Remove from a tangent-space normal map what a box of (2r+1) texels
+// averages, so it adds only relief finer than that window. Summed-area
+// tables keep it linear in the texel count.
+// GPU-TWIN: exempt — one-time presentation asset import, no simulation.
+inline void highPass(r::Image& image,int r) {
+    const int w=image.width,h=image.height;
+    std::vector<double> sum(size_t(w+1)*(h+1));
+    for (int c=0;c<2;++c) {
+        for (int j=0;j<h;++j) for (int i=0;i<w;++i)
+            sum[size_t(j+1)*(w+1)+i+1]=image.rgba[4*(size_t(j)*w+i)+c]+sum[size_t(j)*(w+1)+i+1]
+                                       +sum[size_t(j+1)*(w+1)+i]-sum[size_t(j)*(w+1)+i];
+        for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
+            const int x0=std::max(i-r,0),x1=std::min(i+r+1,w),y0=std::max(j-r,0),y1=std::min(j+r+1,h);
+            const double mean=(sum[size_t(y1)*(w+1)+x1]-sum[size_t(y0)*(w+1)+x1]-sum[size_t(y1)*(w+1)+x0]
+                               +sum[size_t(y0)*(w+1)+x0])/double((x1-x0)*(y1-y0));
+            auto& v=image.rgba[4*(size_t(j)*w+i)+c];
+            v=uint8_t(std::clamp(std::lround(128+v-mean),0l,255l));
+        }
+    }
+    for (size_t k=0;k<size_t(w)*h;++k) {
+        const double x=image.rgba[4*k]/127.5-1,y=image.rgba[4*k+1]/127.5-1;
+        image.rgba[4*k+2]=uint8_t(std::lround(127.5+127.5*std::sqrt(std::max(0.,1-x*x-y*y))));
+    }
+}
 inline bool maps(r::Model& model,const fs::path& data,bool crater,bool geometryRelief=false) {
     if (model.materials.empty()) return false;
     auto& mat=model.materials.front();
@@ -123,22 +147,15 @@ inline bool maps(r::Model& model,const fs::path& data,bool crater,bool geometryR
             auto& image=model.images.emplace_back();
             std::string blob;
             const auto name=prefix+suffix;
-            // The uniform region mesh carries the relief the 48 m chart
-            // normals encoded; level 0 shades from geometry normals alone.
-            if (geometryRelief && crater && level==0 && std::string_view(suffix)=="-normal.jpg") {
-                image.width=image.height=4;
-                image.rgba.assign(4*4*4,0);
-                for (int k=0;k<16;++k) {
-                    image.rgba[4*k]=128; image.rgba[4*k+1]=128;
-                    image.rgba[4*k+2]=255; image.rgba[4*k+3]=255;
-                }
-                image.name="flat-normal";
-                image.repeat=true;
-                continue;
-            }
             if (!read(data/"v3"/name,blob) || !r::decodeImage(blob,image) ||
                 image.width!=(crater?mapSize(level):6144) ||
                 image.height!=(crater?mapSize(level):4096)) return false;
+            // The uniform region mesh carries the broad relief the 48 m
+            // chart normals encoded. Level 0 keeps what is finer than a
+            // 13-texel (~620 m) window: STRATA draws coarse clusters at tens
+            // of kilometres, so that band must come from the map there.
+            if (geometryRelief && crater && level==0 && model.images.size()%2==0)
+                highPass(image,6);
             if (crater && model.images.size()%2==0) facets(image,level);
             image.name=name;
             image.repeat=false;
