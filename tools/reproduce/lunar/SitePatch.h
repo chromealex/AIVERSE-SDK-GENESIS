@@ -388,6 +388,8 @@ private:
         dust.name="Lunar fines far";
         dust.roughness=.96f;
         dust.baseColor={.21f,.205f,.2f,1};
+        dust.normalTex=0;   // the same fine regolith normals as the patch, so far ground is not soapy
+        m->images.push_back(Patch::substrate());
         m->materials.push_back(dust);
         m->vertices.reserve(size_t(n)*n);
         m->indices.reserve(size_t(n)*n*6);
@@ -401,7 +403,7 @@ private:
             v.nrm=r::normalize(r::float3{-dx,1,-dz});
             const auto tg=r::normalize(r::float3{1,dx,0});
             v.tangent={tg.x,tg.y,0,1};
-            v.uv={x*.01f,z*.01f};
+            v.uv={x/regolith::soil().tileMetresU,-z/regolith::soil().tileMetresV};
             const double k=65536./37.;
             const float nz=float(aiverse::gen::gradNoise2(int64_t(x*k)+917,int64_t(z*k)-3311,seed))/65536.f;
             v.color=Patch::grey(tone*(.85f+.12f*nz));

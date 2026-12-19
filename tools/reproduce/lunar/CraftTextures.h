@@ -95,7 +95,9 @@ inline Maps foil(bool gold) {
         const float billow=f.fbm(x,y,150,3,1);
         const float crease=f.ridged(x,y,64,4,5)*.8f+f.ridged(x,y+97,23,3,9)*.4f;
         const float h=.45f*billow+.55f*crease;
-        const float shade=.74f+.36f*h+.10f*f.noise(x,y,9,3);
+        const float panel=f.fbm(x,y,420,2,3);   // panel-to-panel tone, billows catching the sun
+        const float glint=std::max(0.f,f.noise(x,y,14,6)-.35f);
+        const float shade=(.74f+.36f*h+.10f*f.noise(x,y,9,3))*(1+.30f*panel)+.9f*glint;
         Texel t{};
         if (gold) { t.r=.84f*shade; t.g=.58f*shade; t.b=.20f*shade; }
         else { t.r=t.g=.68f*shade; t.b=.70f*shade; }
