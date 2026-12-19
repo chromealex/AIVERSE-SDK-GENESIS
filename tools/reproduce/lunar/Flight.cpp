@@ -119,7 +119,7 @@ struct Flight {
     std::atomic<Status> status{Idle};
     int index=0,settle=0,waiting=0,stable=0,lastDepth=-1;
     unsigned lastResident=0;
-    bool complete=false;
+    bool complete=false,shadowsOn=true;
 
     bool interactive() const { return options.mode==Mode::Interactive; }
     void fail(const char* reason) {
@@ -133,6 +133,7 @@ struct Flight {
         rendererReady=renderer.init(dev);
         if (!rendererReady) return fail("Renderer3D initialization");
         renderer.setShadowQuality(options.shadows ? render::ShadowQuality::High : render::ShadowQuality::Off);
+        shadowsOn=options.shadows;
         postReady=prisma.init(dev);
         if (!postReady) return fail("PRISMA initialization");
         if (!hud.init(dev)) return fail("HUD initialization");
@@ -310,6 +311,14 @@ struct Flight {
         // Fit a single shadow map to the visible neighbourhood in scaled
         // scene coordinates. The default five-unit tall-object allowance
         // would erase millimetre shadows at the end of the descent.
+        // Beyond ~120 km the shadow map spans hundreds of kilometres and the
+        // tucked edges of the nested region meshes cast long false wedges;
+        // the orbital maps already carry the terrain's own shadows there.
+        const bool sunShadows=options.shadows && d<=120000;
+        if (sunShadows!=shadowsOn) {
+            renderer.setShadowQuality(sunShadows ? render::ShadowQuality::High : render::ShadowQuality::Off);
+            shadowsOn=sunShadows;
+        }
         const float reach=camera.distance*1.25f;
         const float pad=std::clamp(.05f*reach,.01f,10.f);
         renderer.setShadowBounds({-reach,-reach,-reach},{reach,.35f*reach,reach});
