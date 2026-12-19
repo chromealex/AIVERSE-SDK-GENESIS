@@ -185,19 +185,24 @@ private:
     // Oval boot print at (x,z) heading h: sole 0.31 x 0.12 m, 1.2 cm deep,
     // raised rim, heel and ball ridges across the tread.
     void boot(float x,float z,float h,float scale=1) {
-        const float c=std::cos(h),s=std::sin(h),a=.14f*scale,b=.068f*scale;
+        // After AS11-40-5878: a long rectangular sole with a rounded heel and
+        // a narrower toe, crisp walls, a flat floor, and twelve flat lug
+        // bars across it; the soil stands up between the bars.
+        const float c=std::cos(h),s=std::sin(h),a=.16f*scale,b=.065f*scale;
         mark(x,z,.3f);
-        each(x,z,x,z,a*1.5f,[&](int i,int j,float px,float pz) {
+        each(x,z,x,z,a*1.6f,[&](int i,int j,float px,float pz) {
             const float dx=px-x,dz=pz-z;
-            const float u=(dx*c+dz*s)/a;
-            const float waist=1-.30f*std::exp(-(u+.15f)*(u+.15f)*7.f)+.12f*std::exp(-(u-.6f)*(u-.6f)*6.f);   // heel, arch, ball
-            const float v=(-dx*s+dz*c)/(b*waist);
-            const float q=u*u+v*v;
-            if (q>2.4f) return;
-            float depth=q<1 ? .026f*std::pow(1-q,.5f) : 0.f;
-            const float tread=.5f+.5f*std::cos(u*a*6.2831853f/.02f);
-            depth*=.78f+.22f*tread;
-            const float rim=.008f*std::exp(-(std::sqrt(q)-1.15f)*(std::sqrt(q)-1.15f)*40);
+            const float u=(dx*c+dz*s)/a;                         // -1 heel .. 1 toe
+            const float taper=1-.16f*std::clamp((u+.2f)/1.2f,0.f,1.f);   // narrower at the toe
+            const float v=(-dx*s+dz*c)/(b*taper);
+            const float e=std::pow(std::abs(u),3.2f)+std::pow(std::abs(v),2.6f);   // squarish outline
+            if (e>1.5f) return;
+            const float wall=1-smooth(.93f,1.0f,e);              // crisp edge, ~5 mm
+            const float bars=12.f;
+            const float k=(u*.5f+.5f)*bars;
+            const float lug=smooth(.12f,.28f,k-std::floor(k))*(1-smooth(.72f,.88f,k-std::floor(k)));   // bar top
+            const float depth=.028f*wall*(.42f+.58f*lug);
+            const float rim=.010f*std::exp(-(e-1.12f)*(e-1.12f)*70)*(1-wall);   // lip of thrown soil
             at(i,j)+=rim-depth;
         });
     }
@@ -213,11 +218,14 @@ private:
             if (t<-w*.5f || t>len+w*.5f) return;
             const float as=std::abs(s),hw=.5f*w;
             const float end=smooth(-w*.5f,w*.5f,t)*smooth(-w*.5f,w*.5f,len-t);
-            float d=depth*(1-smooth(.55f*hw,1.0f*hw,as));
-            // Chevron treads: ridges every 4 cm inclined to the track.
-            const float phase=t/.04f+(as/hw)*.9f;
-            d*=.82f+.18f*std::cos(phase*6.2831853f);
-            const float shoulder=.35f*depth*std::exp(-(as-1.35f*hw)*(as-1.35f*hw)/(.2f*hw*hw));
+            // After the Yutu-2 tracks: a flat-floored band with crisp walls and
+            // closely spaced transverse lug blocks, a thin berm along each side.
+            float d=depth*(1-smooth(.86f*hw,1.0f*hw,as));
+            const float pitch=std::max(.02f,w*.27f);
+            const float ph=t/pitch-std::floor(t/pitch);
+            const float lug=smooth(.10f,.25f,ph)*(1-smooth(.70f,.85f,ph));
+            d*=.45f+.55f*lug;
+            const float shoulder=.30f*depth*std::exp(-(as-1.08f*hw)*(as-1.08f*hw)/(.012f*hw*hw+1e-6f));
             at(i,j)+=(shoulder-d)*end;
         });
     }

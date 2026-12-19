@@ -88,22 +88,51 @@ Maps bake(const char* name,float normalStrength,Fn&& texel) {
     return m;
 }
 
-// Kapton / aluminised Mylar blanket: sharp creases over soft billows.
+// Kapton / aluminised Mylar blanket, after flight photographs (Apollo 16 LM):
+// a crumpled sheet is a patchwork of flat facets, each tilted its own way, so
+// neighbouring facets differ strongly in brightness, from near-black amber to
+// bright gold, and sharp creases run between them. Tileable Voronoi facets.
 inline Maps foil(bool gold) {
     Field f(gold ? 11 : 12);
-    return bake(gold ? "Kapton foil" : "Mylar foil",gold ? 26.f : 22.f,[&](float x,float y) {
-        const float billow=f.fbm(x,y,150,3,1);
-        const float crease=f.ridged(x,y,64,4,5)*.8f+f.ridged(x,y+97,23,3,9)*.4f;
-        const float h=.45f*billow+.55f*crease;
-        const float panel=f.fbm(x,y,420,2,3);   // panel-to-panel tone, billows catching the sun
-        const float glint=std::max(0.f,f.noise(x,y,14,6)-.35f);
-        const float shade=(.74f+.36f*h+.10f*f.noise(x,y,9,3))*(1+.30f*panel)+0.f*glint;
+    constexpr int cells=6;
+    const float cs=float(size)/cells;
+    auto hash=[](int a,int b,uint32_t s) {
+        uint32_t h=uint32_t(a)*0x9E3779B1u^uint32_t(b)*0x85EBCA77u^s*0xC2B2AE3Du;
+        h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; h^=h>>15;
+        return float(h&0xFFFFFFu)/16777216.f;
+    };
+    return bake(gold ? "Kapton foil" : "Mylar foil",gold ? 7.f : 6.f,[&](float x,float y) {
+        // Two nearest facet centres (wrapped).
+        float d1=1e9f,d2=1e9f; int id1=0,id2=0; float c1x=0,c1y=0;
+        const int cx=int(x/cs),cy=int(y/cs);
+        for (int j=cy-1;j<=cy+1;++j) for (int i=cx-1;i<=cx+1;++i) {
+            const int wi=(i%cells+cells)%cells,wj=(j%cells+cells)%cells;
+            const float px=(float(i)+.15f+.7f*hash(wi,wj,1))*cs,py=(float(j)+.15f+.7f*hash(wi,wj,2))*cs;
+            const float d=std::hypot(x-px,y-py);
+            const int id=wj*cells+wi;
+            if (d<d1) { d2=d1; id2=id1; d1=d; id1=id; c1x=px; c1y=py; }
+            else if (d<d2) { d2=d; id2=id; }
+        }
+        (void)id2;
+        const int wi=id1%cells,wj=id1/cells;
+        const float tilt=hash(wi,wj,3),shadeK=hash(wi,wj,4);
+        const float tx=hash(wi,wj,5)-.5f,ty=hash(wi,wj,6)-.5f;
+        const float edge=std::clamp((d2-d1)/(.06f*float(size)),0.f,1.f);      // 0 on a crease
+        const float crease=1-edge*edge*(3-2*edge);
+        // Facet plane plus fine crumple, so no facet is flat.
+        float h=.8f*(tx*(x-c1x)+ty*(y-c1y))/cs+.35f*f.ridged(x,y,48,3,7)+.12f*f.noise(x,y,11,9);
+        h-=.5f*crease;
+        // Bright facets catch the sun, the rest stay dark amber.
+        const float lit=std::clamp(.15f+1.5f*std::pow(shadeK,1.6f)+.25f*tilt,0.f,1.4f)*(1-.55f*crease);
+        const float wear=.9f+.1f*f.noise(x,y,6,12);
         Texel t{};
-        if (gold) { t.r=.84f*shade; t.g=.58f*shade; t.b=.20f*shade; }
-        else { t.r=t.g=.68f*shade; t.b=.70f*shade; }
-        t.height=h*.55f;
-        t.rough=255*(.20f+.30f*(1-h)+.06f*f.noise(x,y,5,4));
-        t.metal=255*.55f;
+        if (gold) {
+            const float k=lit*wear;
+            t.r=std::clamp(.13f+.82f*k,0.f,1.f); t.g=std::clamp(.07f+.56f*k,0.f,1.f); t.b=std::clamp(.02f+.18f*k,0.f,1.f);
+        } else { t.r=t.g=.10f+.70f*lit*wear; t.b=t.r*1.03f; }
+        t.height=h*.6f;
+        t.rough=255*(.22f+.30f*(1-std::min(lit,1.f))+.25f*crease);
+        t.metal=255*.7f;
         return t;
     });
 }
