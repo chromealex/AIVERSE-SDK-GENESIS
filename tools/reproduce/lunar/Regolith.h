@@ -45,6 +45,7 @@ struct Fragment {
 };
 
 class Patch {
+public:
     // Smoothly grade the triangulation from the terminal focus to the STRATA apron.
     static constexpr int half = 256, side = half*2+1;
     std::array<float,side> axis{};
@@ -52,6 +53,10 @@ class Patch {
     std::unique_ptr<r::Model> model;
     std::vector<r::Material> bare;
     std::vector<Fragment> stones;
+    // Undetailed stones of a local field draw their finest model out to this
+    // radius when larger than the given diameters (a site patch widens it).
+    float detailRadius=1,detailLarge=.1f,detailMid=.1f;
+    bool contactDarkening=true;   // a site patch darkens its own grid
     std::vector<r::Material> regional;
     // Faded overlays keep their own material per map parity. Two adjacent
     // levels can be layered in one frame and both stay alive until render.
@@ -176,7 +181,7 @@ public:
         }
         return image;
     }
-private:
+public:
     // Graded fragments embedded in a darker matrix on the TerraWeave box chart.
     // The coarser fracture planes below are continuous through box-chart seams.
     static void stoneMaterial(r::Model& m, r::Material& mat) {
@@ -476,7 +481,7 @@ private:
             const bool close=distance<.018f && coverage>.065f;
             const bool prominent=coverage>.115f;
             const auto level=detail?((close || prominent)?0:coverage>.045f?1:2):
-                local && distance<1 && f.diameter>.1f?0:2;
+                local && distance<detailRadius ? (f.diameter>detailLarge?0:f.diameter>detailMid?1:2) : 2;
             const auto& p=src.meshes[level].primitives[0];
             float low=1e6f,high=-1e6f;
             float y=float(bed(f.x,f.z));
@@ -508,6 +513,7 @@ private:
             }
             if (low>=0 || high<=0) throw std::runtime_error("Lunar rock lost ground contact");
             if (!local) continue;
+            if (!contactDarkening) continue;
             // Short-range diffuse contact darkening only. No solar direction is baked.
             for (int j=cell(f.z-f.diameter);j<=cell(f.z+f.diameter);++j)
                 for (int i=cell(f.x-f.diameter);i<=cell(f.x+f.diameter);++i) {

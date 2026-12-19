@@ -58,6 +58,13 @@ struct Trail {
     int mission;
     float width,gauge;   // one lane per wheel row; gauge 0 is a single path
     std::vector<std::array<double,2>> points;   // latitude, longitude in radians
+    bool boots=false;
+};
+// A path pressed into the ground patch around the site, in site metres.
+struct Carve {
+    bool boots;
+    float width,gauge;
+    std::vector<std::array<float,2>> points;   // east, south
 };
 struct Placement { r::mat4 local; bool visible=false; };
 
@@ -112,6 +119,7 @@ class Sites {
     std::vector<std::string> missionNames;
     gfx::Device* device=nullptr;
     int current=-1;
+    std::vector<Carve> carved;
     D3 origin,east,up,south;
     r::mat4 frame;
     bool uploaded=false;
@@ -150,7 +158,8 @@ class Sites {
         // The base grid's vertices are float metres about 1.7e6 from the
         // anchor; their transformed surface is within about 0.3 m of the
         // exact one, so the ribbons ride just above it.
-        constexpr float lift=.3f;
+        // The globe is drawn 0.5 m below the exact plane (SitePatch.h).
+        constexpr float lift=-.2f;
         ecs.each<Trail>([&](Entity,const Trail& t) {
             if (!here(t.mission) || t.points.size()<2 || (wide && t.gauge==0)) return;
             std::vector<D3> path;
@@ -171,6 +180,16 @@ class Sites {
             D3 last,n;
             ground.surface(t.points.back()[0],t.points.back()[1],last,n);
             path.push_back(toLocal(last));
+            // Inside the ground patch the paths are real relief, not ribbons.
+            std::vector<std::vector<D3>> runs{{}};
+            if (wide) runs.back()=path;
+            else for (const auto& q:path) {
+                if (std::max(std::abs(q.x),std::abs(q.z))<patchHalf+1) { if (!runs.back().empty()) runs.emplace_back(); }
+                else runs.back().push_back(q);
+            }
+            for (const auto& run:runs) {
+            const auto& path=run;
+            if (path.size()<2) continue;
             const int lanes=t.gauge>0 && !wide ? 2 : 1;
             const double width=wide ? 6 : t.width;
             for (int lane=0;lane<lanes;++lane) {
@@ -195,6 +214,7 @@ class Sites {
                     const uint32_t a=first+2*k;
                     m->indices.insert(m->indices.end(),{a,a+2,a+1,a+1,a+2,a+3});
                 }
+            }
             }
         });
         if (m->indices.empty()) return nullptr;
@@ -224,6 +244,7 @@ public:
         std::vector<std::string> warnings;
         auto model=r::loadModel(path.string(),read,&warnings);
         if (!model || model->meshes.empty()) return nullptr;
+        craft::texturize(*model);
         for (const auto& w:warnings) std::printf("Lunar sites: %s\n",w.c_str());
         return model;
     }
@@ -253,6 +274,7 @@ public:
             if (kind=="lrv") { trail.width=.23f; trail.gauge=1.83f; }
             else if (kind=="lunokhod") { trail.width=.30f; trail.gauge=1.60f; }
             else if (kind=="yutu") { trail.width=.15f; trail.gauge=1.16f; }
+            else if (kind=="boots") trail.boots=true;
             for (const auto& p:t["points"].items())
                 trail.points.push_back({p[size_t(0)].toDouble()*degree,p[size_t(1)].toDouble()*degree});
             ecs.add<Trail>(ecs.create(),std::move(trail));
@@ -276,6 +298,9 @@ public:
     // World transform from the Copernicus anchor frame (planet rotation L,
     // origin `centre` metres above the reference sphere) into this site.
     const r::mat4& anchorToSite() const { return frame; }
+    // Half width of the relief patch drawn around the site (SitePatch.h).
+    static constexpr float patchHalf=14;
+    const std::vector<Carve>& carves() const { return carved; }
 
     bool select(World& ecs,int index,double anchorLat,double anchorLon,double centre) {
         for (auto* m:{&trails,&overview}) if (*m) { r::releaseModel(*device,**m); m->reset(); }
@@ -304,6 +329,20 @@ public:
             for (int b=0;b<3;++b) frame.at(a,b)=float(M[a][b]);
             frame.at(a,3)=float(M[a][1]*c-B[a].dot(origin));
         }
+        carved.clear();
+        ecs.each<Trail>([&](Entity,const Trail& t) {
+            if (!here(t.mission) || t.points.size()<2) return;
+            Carve c{t.boots,t.width,t.gauge,{}};
+            bool near=false;
+            for (const auto& a:t.points) {
+                D3 p,n;
+                ground.surface(a[0],a[1],p,n);
+                const D3 q=toLocal(p);
+                c.points.push_back({float(q.x),float(q.z)});
+                near=near || std::max(std::abs(q.x),std::abs(q.z))<patchHalf+3;
+            }
+            if (near) carved.push_back(std::move(c));
+        });
         ecs.each<Craft>([&](Entity e,const Craft& k) {
             auto* placed=ecs.tryGet<Placement>(e);
             if (!placed) placed=&ecs.add<Placement>(e);

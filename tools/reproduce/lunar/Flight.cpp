@@ -4,6 +4,7 @@
 #include "FlightBench.h"
 #include "HUD.h"
 #include "Regolith.h"
+#include "SitePatch.h"
 #include "Sites.h"
 #include "Terrain.h"
 #include "engine/core/ECS.h"
@@ -29,7 +30,7 @@ struct Options {
     Mode mode=Mode::Interactive;
     int first=0,frames=1081,width=1600,height=900;
     double distance=closeM;
-    double east=0;
+    double east=0,glide=0;
     bool originalPitch=false,bench=false,single=false,detail=true,shadows=true;
     int count() const {
         if (mode==Mode::Stops) return int(stops.size())+1;
@@ -40,12 +41,27 @@ struct Options {
         if (mode==Mode::Still) return distance;
         if (index==0) return orbitM;
         if (index==frames-1) return closeM;
-        // Cosine ramps on logarithmic speed bring the camera gently to rest.
         const double t=double(index)/(frames-1);
+        if (glide>0) {
+            // Down to the Moon above a point `glide` metres from the craft,
+            // then low over the surface to the craft.
+            constexpr double land=.62,high=40,low=9,pi=3.141592653589793;
+            auto ease=[&](double x) { return .5-.5*std::cos(pi*std::clamp(x,0.,1.)); };
+            if (t<=land) return orbitM*std::exp(std::log(high/orbitM)*ease(t/land));
+            return high*std::exp(std::log(low/high)*ease((t-land)/(1-land)));
+        }
+        // Cosine ramps on logarithmic speed bring the camera gently to rest.
         constexpr double ramp=.06, pi=3.141592653589793;
         const double x=std::min(t,1-t);
         const double h=(x<ramp ? .5*(x-ramp/pi*std::sin(pi*x/ramp)) : x-.5*ramp)/(1-ramp);
         return orbitM*std::exp(std::log(closeM/orbitM)*(t<.5 ? h : 1-h));
+    }
+    double eastAt(int index) const {
+        if (glide<=0) return east;
+        const double t=double(index)/(frames-1),land=.62;
+        if (t<=land) return glide;
+        const double x=std::clamp((t-land)/(1-land),0.,1.);
+        return glide*(1-x*x*(3-2*x));
     }
     fs::path path(int index) const {
         if (mode==Mode::Still) return output;
@@ -72,6 +88,9 @@ struct Options {
                 if (!read(argv[++i],first)) return false;
             } else if (flag=="--off") detail=false;
             else if (flag=="--site" && i+1<argc) site=argv[++i];
+            else if (flag=="--glide" && i+1<argc) {
+                if (!read(argv[++i],glide)) return false;
+            }
             else if (flag=="--no-shadows") shadows=false;
             else if (flag=="--size" && i+2<argc) {
                 if (!read(argv[++i],width) || !read(argv[++i],height)) return false;
@@ -91,6 +110,7 @@ struct Options {
         // Keep the entire footprint inside the patch on the final approach.
         return (!bench || mode==Mode::Interactive) &&
                (east==0 || (mode==Mode::Still && distance>=30000 && std::abs(east)<=12000)) &&
+               (glide==0 || (mode==Mode::Tour && !site.empty() && glide<=2000)) &&
                first>=0 && first<frames && (!first || mode==Mode::Tour) && frames>=2 && frames<=100000 && distance>=closeM && distance<=orbitM &&
                width>=320 && width<=4096 && height>=180 && height<=4096 &&
                width>=height && width<=2*height && fs::is_directory(data);
@@ -109,6 +129,7 @@ struct Flight {
     render::Renderer3D renderer;
     terrain::WorldSurface surface;
     sites::Sites places;
+    site::SitePatch sitePatch;
     regolith::Patch patch;
     gfx::Device* device=nullptr;
     std::ofstream trace;
@@ -179,7 +200,13 @@ struct Flight {
     bool visit(int at) {
         if (!places.select(ecs,at,terrain::WorldSurface::anchorLatitude(),
                            terrain::WorldSurface::anchorLongitude(),surface.centre())) return false;
-        surface.setFrame(at>=0 ? places.anchorToSite() : render::mat4{},at>=0);
+        sitePatch.release(*device);
+        if (at>=0) {
+            // Real relief around the landing; the globe beneath is lowered so
+            // that the patch always covers it.
+            if (!sitePatch.build(places.carves(),0x51e0u+uint32_t(at)) || !sitePatch.upload(*device)) return false;
+            surface.setFrame(render::mat4::translate({0,-site::SitePatch::sink,0})*places.anchorToSite(),true);
+        } else surface.setFrame(render::mat4{},false);
         std::printf("Lunar site: %s\n",at>=0 ? places.site()->name.c_str() : "Copernicus");
         std::fflush(stdout);
         return true;
@@ -266,16 +293,20 @@ struct Flight {
         // The base grid is 1.9 km per cell: stop a few metres above a site.
         if (away) { nav.goal=std::max(nav.goal,2.); nav.distance=std::max(nav.distance,2.); }
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
-        const int warmup=options.mode==Mode::Tour && index>options.first ? 0 : 10;
+        const int warmup=options.mode==Mode::Tour && index>options.first ? 1 : 10;
         // STRATA refines one hierarchy level per frame. Away from Copernicus
         // a still waits until the streamed frontier stops changing.
         bool settled=true;
-        if (away && surfaceReady && !interactive()) {
+        // A tour waits for it on every frame too: a frame taken while the
+        // frontier is still refining shows other detail than its neighbours
+        // and reads as a one-frame flash in the film.
+        const bool tour=options.mode==Mode::Tour;
+        if ((away || tour) && surfaceReady && !interactive()) {
             const auto& t=surface.stats();
             stable=(t.depth.hi==lastDepth && t.resident==lastResident) ? stable+1 : 0;
             lastDepth=t.depth.hi;
             lastResident=t.resident;
-            settled=stable>=4 || settle>=600;
+            settled=stable>=(tour ? 3 : 4) || settle>=(tour ? 90 : 600);
         }
         const bool record=!interactive() && status==Idle && settle++>=warmup && settled;
         if (record) capture(dev);
@@ -288,7 +319,7 @@ struct Flight {
             const double arc=Navigation::blend(d,950,4200)*(1-Navigation::blend(d,11600,38600));
             camera.pitch=float(std::min(1.52,camera.pitch+.38*arc));
         }
-        camera.target.x=float(options.east*units);
+        camera.target.x=float(options.eastAt(index)*units);
         // Keep an interactive low orbit above local relief on the approach.
         if (d<=16) {
             const auto eye=camera.eye();
@@ -348,7 +379,10 @@ struct Flight {
             }
             if (!body.local && (d>4 || away)) surface.draw(renderer,d,id.packed());
         });
-        if (away) places.draw(ecs,renderer,float(units),d);
+        if (away) {
+            sitePatch.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120);
+            places.draw(ecs,renderer,float(units),d);
+        }
         gfx::PassDesc pass;
         pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         pass.clearColor[3]=1;
@@ -367,6 +401,7 @@ struct Flight {
         pilot.cancel();
         if (device) hud.shutdown(*device);
         if (sitesReady) places.shutdown();
+        if (device) sitePatch.release(*device);
         if (patchReady) patch.shutdown(*device);
         if (surfaceReady) surface.shutdown(*device);
         if (postReady) prisma.shutdown();

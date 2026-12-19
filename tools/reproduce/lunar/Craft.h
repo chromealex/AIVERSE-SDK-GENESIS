@@ -7,6 +7,7 @@
 // gaps, antennas, nozzles and cameras. Y is up, +Z is the front, the origin is
 // the ground contact. Detail below about 1 cm is omitted.
 #pragma once
+#include "CraftTextures.h"
 #include "engine/render/Renderer3D.h"
 
 #include <array>
@@ -40,6 +41,15 @@ class Builder {
     struct Part { std::vector<r::ModelVertex> v; std::vector<uint32_t> i; };
     std::array<Part,Finishes> parts;
     r::mat4 frame{};
+    // Triplanar chart: each face maps the two axes across its dominant normal
+    // axis, one texture tile per 0.48 m.
+public:
+    static auto project(r::float3 q,r::float3 n) {
+        const float ax=std::abs(n.x),ay=std::abs(n.y),az=std::abs(n.z);
+        constexpr float k=1.f/tex::tileMetres;
+        struct UV { float x,y; };
+        return ay>=ax && ay>=az ? UV{q.x*k,q.z*k} : ax>=az ? UV{q.z*k,q.y*k} : UV{q.x*k,q.y*k};
+    }
 public:
     // Every primitive added below is transformed by the current frame.
     void place(const r::mat4& m) { frame=m; }
@@ -54,7 +64,7 @@ public:
         for (const auto& q:{a,b,c,d}) {
             r::ModelVertex v;
             v.pos=q; v.nrm=n; v.tangent={t.x,t.y,t.z,1};
-            v.uv={q.x,q.z};
+            { const auto c=project(q,n); v.uv={c.x,c.y}; }
             p.v.push_back(v);
         }
         p.i.insert(p.i.end(),{k,k+1,k+2,k,k+2,k+3});
@@ -68,7 +78,7 @@ public:
         for (const auto& q:{a,b,c}) {
             r::ModelVertex v;
             v.pos=q; v.nrm=n; v.tangent={t.x,t.y,t.z,1};
-            v.uv={q.x,q.z};
+            { const auto c=project(q,n); v.uv={c.x,c.y}; }
             p.v.push_back(v);
         }
         p.i.insert(p.i.end(),{k,k+1,k+2});
@@ -133,6 +143,15 @@ public:
             mat.metallic=metal[f];
             mat.roughness=rough[f];
             mat.doubleSided=true;
+            // Photographic-style PBR maps; they carry the albedo, relief and
+            // the metal and roughness of the finish.
+            auto maps=tex::make(f);
+            mat.baseTex=int(m->images.size()); m->images.push_back(std::move(maps.colour));
+            mat.normalTex=int(m->images.size()); m->images.push_back(std::move(maps.normal));
+            mat.mrTex=int(m->images.size()); m->images.push_back(std::move(maps.mr));
+            mat.baseColor={1,1,1,1};
+            mat.metallic=1;
+            mat.roughness=1;
             r::Primitive prim;
             prim.material=int(m->materials.size());
             prim.firstVertex=uint32_t(m->vertices.size());
@@ -149,6 +168,51 @@ public:
         return m;
     }
 };
+
+// Give a loaded craft (docs/lunar/craft/*.glb) the same maps as the
+// procedural ones: gold and silver foil get crinkle maps and a foil base,
+// painted parts keep their colour and take relief and roughness from the
+// paint maps. Faces are charted triplanar, as in Builder.
+inline void texturize(r::Model& m) {
+    struct Set { int base=-1,normal=-1,mr=-1; };
+    std::array<Set,4> sets;   // gold foil, aluminium, white paint, dark paint
+    auto add=[&](int k,tex::Maps&& maps,bool withBase) {
+        sets[size_t(k)].normal=int(m.images.size()); m.images.push_back(std::move(maps.normal));
+        sets[size_t(k)].mr=int(m.images.size()); m.images.push_back(std::move(maps.mr));
+        if (withBase) { sets[size_t(k)].base=int(m.images.size()); m.images.push_back(std::move(maps.colour)); }
+    };
+    std::array<bool,4> made{};
+    std::vector<bool> charted(m.vertices.size(),false);
+    for (auto& mesh:m.meshes) for (auto& prim:mesh.primitives) {
+        if (prim.material<0 || size_t(prim.material)>=m.materials.size()) continue;
+        auto& mat=m.materials[size_t(prim.material)];
+        if (mat.baseTex>=0) continue;   // NASA's own photographic maps stay
+        const auto c=mat.baseColor;
+        const float luma=.3f*c.x+.59f*c.y+.11f*c.z;
+        const bool gold=mat.metallic>.5f && c.x>c.z*1.8f;
+        const int k=gold ? 0 : mat.metallic>.5f ? 1 : luma>.55f ? 2 : 3;
+        if (!made[size_t(k)]) {
+            made[size_t(k)]=true;
+            if (k==0) add(0,tex::make(0),true);
+            else if (k==1) add(1,tex::make(1),false);
+            else if (k==2) add(2,tex::make(2),false);
+            else add(3,tex::make(3),false);
+        }
+        const auto& set=sets[size_t(k)];
+        mat.normalTex=set.normal; mat.mrTex=set.mr;
+        if (k==0) { mat.baseTex=set.base; mat.baseColor={1,1,1,1}; mat.metallic=1; mat.roughness=1; }
+        else if (k==1) { mat.metallic=1; mat.roughness=1; }
+        else { mat.roughness=1; }
+        for (uint32_t i=0;i<prim.indexCount;++i) {
+            const auto v=m.indices[prim.firstIndex+i];
+            if (charted[v]) continue;
+            charted[v]=true;
+            auto& vert=m.vertices[v];
+            const auto uv=Builder::project(vert.pos,vert.nrm);
+            vert.uv={uv.x,uv.y};
+        }
+    }
+}
 
 namespace detail {
 inline r::float3 polar(float radius,float angle,float y) {
