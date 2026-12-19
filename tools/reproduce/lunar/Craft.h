@@ -188,7 +188,7 @@ inline void texturize(r::Model& m) {
         if (img.width<800 || img.rgba.size()<size_t(img.width)*img.height*4) continue;
         for (int y=0;y<img.height;++y) for (int x=0;x<img.width;++x) {
             auto* px=&img.rgba[(size_t(y)*img.width+x)*4];
-            if (!(px[0]>170 && px[1]>100 && px[1]<160 && px[2]<50)) continue;
+            if (!(px[0]>120 && px[0]>px[1]*1.2f && px[1]>px[2]*1.8f)) continue;
             uint32_t h=uint32_t(x)*0x9E3779B1u^uint32_t(y)*0x85EBCA77u; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12;
             const float grain=float(h&255u)/255.f;
             const float blotch=.5f+.5f*std::sin(float(x)*.021f+std::sin(float(y)*.017f)*2.f)*std::sin(float(y)*.013f+1.3f);
@@ -238,8 +238,9 @@ inline void texturize(r::Model& m) {
             const float plane=ctr.x*face.x+ctr.y*face.y+ctr.z*face.z;
             uint32_t hh=q(face.x,8)*0x9E3779B1u^q(face.y,8)*0x85EBCA77u^q(face.z,8)*0xC2B2AE3Du^q(plane,6)*0x27D4EB2Fu^uint32_t(ax)*0x165667B1u;
             hh^=hh>>15; hh*=0x2C1B3C6Du; hh^=hh>>12; hh*=0x297A2D39u; hh^=hh>>15;
-            const int quarter=int(hh&3u);
-            const float offU=float((hh>>2)&1023u)/1024.f,offV=float((hh>>12)&1023u)/1024.f;
+            const bool big=.5f*len>.03f;   // only flat panels are shifted; small curved facets keep one shared mapping
+            const int quarter=big ? int(hh&3u) : 0;
+            const float offU=big ? float((hh>>2)&1023u)/1024.f : 0.f,offV=big ? float((hh>>12)&1023u)/1024.f : 0.f;
             for (int k=0;k<3;++k) {
                 auto vert=m.vertices[id[k]];
                 const auto uv=Builder::project(vert.pos,face);
