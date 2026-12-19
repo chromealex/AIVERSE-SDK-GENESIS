@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `ecosystem`: `"migrate": true` with `biome` spends the lean months in the [atlas's destination biome](docs/ecosystem.md#популяция-в-одном-биоме): its growth, scaled by its production against home's, feeds the population there. Earth's taiga grazers survive by wintering in broadleaf forest (9 alive against extinction at window 86).
+
 - `ecosystem`: [a population in one biome](docs/ecosystem.md#популяция-в-одном-биоме) with `"biome": id` and a niche. The biome's monthly growth sets the light (new `light` `biome`, no light lost to rounding), its production against the niche's richest biome scales `peak_J` and `capacity`; `ties` and `hunters` follow the posed biome. On Earth resident grazers hold in rainforest, broadleaf forest and grassland and die out where growth stops for months. Replies without `biome` are byte-identical.
 
 - `ecosystem`: [hunters and prey](docs/ecosystem.md#хищники-и-жертвы-srcfoodwebh) (`src/FoodWeb.h`; `"hunters": N` in the method). Two populations joined by the food web: hunters have no light and live on the body energy of the prey they catch (80 % assimilated, the rest heat), with a saturating catch rate and a refuge for the prey. Both ledgers stay exact. The reply's `web` object reports hunts, kills, the energy flow and the hunters; a planned population is hunted by its planet's predator niche. New `Config::fed`, `take` and `feed`; replies without `hunters` are byte-identical.

@@ -64,8 +64,8 @@ struct Config {
     // Fed by another population (FoodWeb.h): the light comes only from what is put in the
     // pantry (State::solar_J, topped up by feed()), never from a star.
     bool fed=false;
-    // Light::biome: the light level of each month (0..80, as dose's quarters); the 256-window
-    // year is cut into 12 months.
+    // Light::biome: the light level of each month (80 is the home biome's best month, up to
+    // maxLevel for a richer biome visited on migration); the 256-window year is cut into 12 months.
     std::array<I,12> year{};
 };
 
@@ -115,6 +115,7 @@ struct Step {
 };
 
 inline constexpr I packet_J=10, net_J=8, cap_J=100, maxPackets=4;
+inline constexpr I maxLevel=320;   // Light::biome month level, 4x the home's best
 
 inline void ensure(bool ok,const char* why) {
     if (!ok) throw std::invalid_argument(why);
@@ -167,7 +168,7 @@ inline void validate(const Config& c) {
     ensure(c.planet.hazard>=0 && c.planet.hazard<=16,"ecosystem hazard");
     ensure(c.parasitePermille>=0 && c.parasitePermille<=1000 && c.parasiteCostPermille>=0 && c.parasiteCostPermille<=1000 &&
            c.pollinationPermille>=0 && c.pollinationPermille<=1000,"ecosystem ties");
-    for (I m:c.year) ensure(m>=0 && m<=80,"ecosystem biome year");
+    for (I m:c.year) ensure(m>=0 && m<=maxLevel,"ecosystem biome year");
     if (c.planet.planned) {
         const auto& e=c.planet.environment;
         ensure(e.temperature_C>=-100 && e.temperature_C<=150 && e.pressure_Pa>=0 && e.pressure_Pa<=10000000 &&

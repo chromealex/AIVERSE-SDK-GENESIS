@@ -37,6 +37,10 @@ struct Request {
     I biome=-1;
     const char* biomeKind="";
     I biomeNpp=0, biomeDensityMilli=0, biomeRichest=0;
+    // Lean-season migration from the atlas (`migrate`: true, with `biome`).
+    bool migrate=false;
+    int migrationTo=-1, migrationLeave=-1, migrationBack=-1;
+    I migrationKm=0;
 };
 
 // The hunters' population: the prey's settings without light, fed only by the hunt.
@@ -80,6 +84,20 @@ inline void settle(Request& r,const biome::Atlas& at) {
     ensure(top>0 && b.nppGm2>0,"ecosystem: nothing grows in this biome");
     c.light=Light::biome;
     for (std::size_t m=0;m<12;++m) c.year[m]=b.growth[m]*80/top;
+    // Migrants spend their lean months in the atlas's destination biome: there the light is
+    // that biome's growth, in proportion to its production against home's.
+    if (r.migrate) {
+        const biome::Migration* go=nullptr;
+        for (const auto& m:at.migrations) if (m.niche==c.planet.niche && m.from==r.biome) { go=&m; break; }
+        ensure(go!=nullptr,"ecosystem: the niche does not migrate from this biome");
+        const auto& to=at.biomes[std::size_t(go->to)];
+        for (int k=go->leave;k!=go->back;k=(k+1)%12)
+            c.year[std::size_t(k)]=std::min<I>(maxLevel,to.growth[std::size_t(k)]*80/top*to.nppGm2/b.nppGm2);
+        r.migrationTo=go->to;
+        r.migrationLeave=go->leave;
+        r.migrationBack=go->back;
+        r.migrationKm=go->distanceKm;
+    }
     // Fewer bodies on poorer ground, each with the same share of the food.
     c.capacity=std::max<I>(2,c.capacity*b.nppGm2/richest);
     c.peak_J=std::max(packet_J,c.peak_J*b.nppGm2/richest/packet_J*packet_J);
@@ -199,6 +217,7 @@ inline Request parse(const std::string& args) {
         else if (key=="pollinators") r.pollinators=flag(v);
         else if (key=="hunters") r.hunters=integer(v);
         else if (key=="biome") r.biome=integer(v);
+        else if (key=="migrate") r.migrate=flag(v);
         else if (key=="attackPermille") r.web.attackPermille=integer(v);
         else if (key=="refugePermille") r.web.refugePermille=integer(v);
         else if (key=="assimilationPermille") r.web.assimilationPermille=integer(v);
@@ -215,6 +234,7 @@ inline Request parse(const std::string& args) {
     ensure(!r.ties || c.planet.planned,"ecosystem: ties need a niche");
     ensure(r.pollinators || r.ties,"ecosystem: pollinators false needs ties true");
     ensure(r.biome==-1 || (r.biome>=0 && c.planet.planned),"ecosystem: biome needs a niche");
+    ensure(!r.migrate || r.biome>=0,"ecosystem: migrate needs a biome");
     if (r.ties || r.biome>=0) {
         const auto at=biome::atlas(biome::Planet{c.planet.env()});
         if (r.biome>=0) {
@@ -340,8 +360,12 @@ inline V run(const Request& r) {
     if (r.biome>=0) {
         V year=V::array();
         for (I m:c.year) year.push(val(m));
-        config.set("biome",V::object().set("id",val(r.biome)).set("kind",V::string(r.biomeKind)).set("nppGm2",val(r.biomeNpp))
-            .set("richestNppGm2",val(r.biomeRichest)).set("densityMilli",val(r.biomeDensityMilli)).set("year",std::move(year)));
+        V home=V::object().set("id",val(r.biome)).set("kind",V::string(r.biomeKind)).set("nppGm2",val(r.biomeNpp))
+            .set("richestNppGm2",val(r.biomeRichest)).set("densityMilli",val(r.biomeDensityMilli)).set("year",std::move(year));
+        if (r.migrate)
+            home.set("migration",V::object().set("to",val(r.migrationTo)).set("leave",val(r.migrationLeave))
+                .set("back",val(r.migrationBack)).set("distanceKm",val(r.migrationKm)));
+        config.set("biome",std::move(home));
     }
     if (r.ties) config.set("ties",V::object().set("biome",val(r.tieBiome)).set("parasites",val(r.tieParasites)).set("pollinators",bit(r.pollinators)));
     V out=V::object().set("schema",V::string("genesis.ecosystem/2")).set("config",std::move(config))

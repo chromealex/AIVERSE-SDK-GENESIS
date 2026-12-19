@@ -401,6 +401,20 @@ void checkBiomes() {
     const auto tied=call(rich,R"(,"ties":true)");
     CHECK(tied["config"]["ties"]["biome"].num()==rich);
     CHECK(call(rich,R"(,"hunters":8)")["web"]["balanced"].b);
+    // Migrants spend the lean months in the atlas's destination and come through them.
+    int moved=0;
+    for (const auto& m:at.migrations) {
+        if (m.niche!=aiverse::genesis::bodyplan::Niche::grazer) continue;
+        const auto stay=call(m.from), go=call(m.from,R"(,"migrate":true)");
+        std::printf("migration %d -> %d (months %d..%d, %lld km): resident %g alive (extinct %g), migrants %g (extinct %g), food %g -> %g J\n",
+                    m.from,m.to,m.leave,m.back,(long long)m.distanceKm,stay["alive"].num(),stay["extinct"].num(),go["alive"].num(),go["extinct"].num(),
+                    stay["supplied_J"].num(),go["supplied_J"].num());
+        CHECK(go["config"]["biome"]["migration"]["to"].num()==m.to && go["supplied_J"].num()>stay["supplied_J"].num() && go["energyResidual_J"].num()==0);
+        moved+=go["alive"].num()>stay["alive"].num();
+    }
+    CHECK(moved>0);
+    invoke("ecosystem",R"({"niche":"grazer","migrate":true})",false);
+    invoke("ecosystem",R"({"niche":"grazer","biome":)"+std::to_string(rich)+R"(,"migrate":true})",false);
 }
 
 void printForms() {
