@@ -2,6 +2,7 @@
 // JSON bridge for the `ecosystem` plugin method. Runs one ecosystem entity
 // for the requested windows and returns a summary plus a sampled series.
 #include "Ecosystem.h"
+#include "FoodWeb.h"
 #include "Evolution.h"
 #include "Symbiosis.h"
 #include "engine/platform/PluginJson.h"
@@ -27,7 +28,27 @@ struct Request {
     bool ties=false, pollinators=true;
     int tieBiome=-1;
     I tieParasites=0;
+    // Hunters on this population (`hunters`: their capacity, FoodWeb.h). A planned population's
+    // hunters are the planet's predator niche.
+    I hunters=0;
+    WebConfig web;
+    int hunterLine=-1;
 };
+
+// The hunters' population: the prey's settings without light, fed only by the hunt.
+inline Config hunterConfig(const Config& prey,I capacity) {
+    Config h=prey;
+    h.seed=prey.seed+"/hunters";
+    h.capacity=capacity;
+    h.fed=true;
+    h.renewable=false;
+    h.solar_J=0;
+    h.peak_J=std::min(prey.peak_J,packet_J*maxPackets*capacity);
+    h.parasitePermille=0;
+    h.pollinationPermille=1000;
+    if (h.planet.planned) { h.planet.niche=bodyplan::Niche::predator; h.planet.formed=false; }
+    return h;
+}
 
 // The biome where the population lives: the largest one where its niche is present.
 inline void tie(Request& r) {
@@ -141,6 +162,10 @@ inline Request parse(const std::string& args) {
         else if (key=="pollinationPermille") c.pollinationPermille=integer(v);
         else if (key=="ties") r.ties=flag(v);
         else if (key=="pollinators") r.pollinators=flag(v);
+        else if (key=="hunters") r.hunters=integer(v);
+        else if (key=="attackPermille") r.web.attackPermille=integer(v);
+        else if (key=="refugePermille") r.web.refugePermille=integer(v);
+        else if (key=="assimilationPermille") r.web.assimilationPermille=integer(v);
         else if (key=="evolve") r.evolve=flag(v);
         else if (key=="evolutionSeed") r.evolutionSeed=integer(v);
         else throw std::invalid_argument("ecosystem: unknown parameter "+key);
@@ -154,6 +179,11 @@ inline Request parse(const std::string& args) {
     ensure(!r.ties || c.planet.planned,"ecosystem: ties need a niche");
     ensure(r.pollinators || r.ties,"ecosystem: pollinators false needs ties true");
     if (r.ties) { tie(r); validate(c); }
+    ensure(r.hunters>=0 && r.hunters<=c.capacity,"ecosystem: hunters 0..capacity");
+    const WebConfig defaults;
+    ensure(r.hunters>0 || (r.web.attackPermille==defaults.attackPermille && r.web.refugePermille==defaults.refugePermille &&
+                           r.web.assimilationPermille==defaults.assimilationPermille),"ecosystem: food web rates need hunters");
+    if (r.hunters) r.web.hunters=hunterConfig(c,r.hunters);
     if (c.planet.planned && r.evolve) {
         const auto h=evolution::run(c.planet.env(),{std::uint64_t(r.evolutionSeed)});
         r.line=h.species[std::size_t(c.planet.niche)];
@@ -162,6 +192,15 @@ inline Request parse(const std::string& args) {
             c.planet.form=h.lines[std::size_t(r.line)].form;
             r.ancestry=evolution::ancestry(h,r.line);
         }
+        if (r.hunters) {
+            auto& hp=r.web.hunters.planet;
+            r.hunterLine=h.species[std::size_t(hp.niche)];
+            if (r.hunterLine>=0) { hp.formed=true; hp.form=h.lines[std::size_t(r.hunterLine)].form; }
+        }
+    }
+    if (r.hunters) {
+        r.web.prey=c;
+        validate(r.web.hunters);
     }
     return r;
 }
@@ -219,20 +258,25 @@ inline V sample(const State& s) {
 inline V run(const Request& r) {
     World w;
     const auto e=w.create();
-    w.add<State>(e,opening(r.config));
+    // With hunters the ECS entity holds the whole food web, prey and hunters together.
+    if (r.hunters) w.add<Web>(e,open(r.web));
+    else w.add<State>(e,opening(r.config));
+    auto prey=[&]() -> const State& { return r.hunters ? w.get<Web>(e).prey : w.get<State>(e); };
     V series=V::array();
-    I lastBirth=0,extinct=0;
+    I lastBirth=0,extinct=0,huntersExtinct=0;
     for (I i=0;i<r.config.windows;++i) {
-        const auto t=commit(w,e);
-        const auto& s=w.get<State>(e);
+        const auto t=r.hunters ? step(w.get<Web>(e)) : commit(w,e);
+        const auto& s=prey();
         if (!t.births.empty()) lastBirth=s.index;
         if (s.nodes.empty() && !extinct) extinct=s.index;
+        if (r.hunters && w.get<Web>(e).hunters.nodes.empty() && !huntersExtinct) huntersExtinct=s.index;
         if (r.every && s.index%r.every==0) {
             series.push(sample(s));
             if (r.config.enabled.genome) series.arr.back().set("genes",genes(mean(s)));
+            if (r.hunters) series.arr.back().set("hunters",val(I(w.get<Web>(e).hunters.nodes.size())));
         }
     }
-    const auto& s=w.get<State>(e);
+    const auto& s=prey();
     const auto& c=s.config;
     V config=V::object().set("seed",V::string(c.seed)).set("capacity",val(c.capacity))
         .set("windows",val(c.windows)).set("solar_J",val(c.solar_J)).set("peak_J",val(c.peak_J))
@@ -255,6 +299,19 @@ inline V run(const Request& r) {
         .set("heat_J",val(s.heat_J)).set("spill_J",val(s.spill_J))
         .set("energyResidual_J",val(total(s)-s.supplied_J-100))
         .set("final",sample(s)).set("series",std::move(series));
+    if (r.hunters) {
+        const auto& fw=w.get<Web>(e);
+        const auto& h=fw.hunters;
+        out.set("web",V::object().set("attackPermille",val(r.web.attackPermille)).set("refugePermille",val(r.web.refugePermille))
+            .set("assimilationPermille",val(r.web.assimilationPermille)).set("hunts",val(fw.hunts)).set("kills",val(fw.kills))
+            .set("eaten_J",val(s.eaten_J)).set("fed_J",val(h.fed_J)).set("digestion_J",val(fw.digestion_J))
+            .set("balanced",bit(balanced(fw)))
+            .set("hunters",V::object().set("capacity",val(h.config.capacity)).set("alive",val(I(h.nodes.size())))
+                .set("births",val(h.births)).set("deaths",val(h.deaths)).set("extinct",val(huntersExtinct))
+                .set("pantry_J",val(h.solar_J)).set("heat_J",val(h.heat_J))
+                .set("energyResidual_J",val(total(h)-h.supplied_J-100))
+                .set("line",val(r.hunterLine))));
+    }
     if (c.planet.planned) {
         // The species plan this population varies (genes 128 reproduce it).
         V plan;

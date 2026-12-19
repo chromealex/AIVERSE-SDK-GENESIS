@@ -349,6 +349,22 @@ void checkFoodWeb() {
     // Same seeds, same web.
     const auto [w2,prey2,hunters2]=run(c,4096);
     CHECK(prey2==prey && hunters2==hunters && w2.kills==w.kills);
+
+    // The plugin method: hunters on a planned grazer population are the planet's predators.
+    auto call=[](const std::string& extra) {
+        return plugins::json::parseOr(invoke("ecosystem",R"({"seed":"web","capacity":64,"windows":4096,"renewable":true,"peak_J":320,"every":512,"niche":"grazer")"+extra+"}").data);
+    };
+    const auto alone=call(""), hunted=call(R"(,"hunters":16)"), bare=call(R"(,"hunters":16,"refugePermille":0)");
+    const auto& web=hunted["web"];
+    std::printf("ecosystem reply: grazers %g alone, %g hunted by %g predators (line %g); %g kills, eaten %g J, fed %g J; without cover %g grazers, %g predators\n",
+                alone["alive"].num(),hunted["alive"].num(),web["hunters"]["alive"].num(),web["hunters"]["line"].num(),
+                web["kills"].num(),web["eaten_J"].num(),web["fed_J"].num(),bare["alive"].num(),bare["web"]["hunters"]["alive"].num());
+    CHECK(alone.find("web")==nullptr && hunted["energyResidual_J"].num()==0 && web["hunters"]["energyResidual_J"].num()==0);
+    CHECK(web["balanced"].b && web["kills"].num()>0 && web["eaten_J"].num()==web["fed_J"].num()+web["digestion_J"].num());
+    CHECK(web["hunters"]["line"].num()>=0 && hunted["series"].arr.back().find("hunters")!=nullptr);
+    CHECK(plugins::json::dump(call(R"(,"hunters":0)"))==plugins::json::dump(alone));
+    invoke("ecosystem",R"({"refugePermille":100})",false);
+    invoke("ecosystem",R"({"capacity":8,"hunters":9})",false);
 }
 
 void printForms() {

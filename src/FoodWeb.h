@@ -47,9 +47,10 @@ inline Web open(const WebConfig& c) {
     return w;
 }
 
-// One window of the web.
-inline void step(Web& w) {
-    w.prey=advance(w.prey,propose(w.prey));
+// One window of the web; returns the prey's window (its births and deaths before the hunt).
+inline Step step(Web& w) {
+    auto t=propose(w.prey);
+    w.prey=advance(w.prey,t);
     w.hunters=advance(w.hunters,propose(w.hunters));
     const I half=std::max<I>(w.config.prey.capacity/4,1);
     const I refuge=w.config.prey.capacity*w.config.refugePermille/1000;
@@ -73,6 +74,7 @@ inline void step(Web& w) {
     const I meal=food*w.config.assimilationPermille/1000/packet_J*packet_J;
     feed(w.hunters,meal);
     w.digestion_J+=food-meal;
+    return t;
 }
 
 // The web's own balance: what the prey lost to the hunters is what the hunters were fed plus

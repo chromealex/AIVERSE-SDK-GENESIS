@@ -6,7 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-- `ecosystem`: [hunters and prey](docs/ecosystem.md#хищники-и-жертвы-srcfoodwebh) (`src/FoodWeb.h`, C++ only). Two populations joined by the food web: hunters have no light and live on the body energy of the prey they catch (80 % assimilated, the rest heat), with a saturating catch rate and a refuge for the prey. Both ledgers stay exact. New `Config::fed`, `take` and `feed`; populations without `fed` are unchanged.
+- `ecosystem`: [hunters and prey](docs/ecosystem.md#хищники-и-жертвы-srcfoodwebh) (`src/FoodWeb.h`; `"hunters": N` in the method). Two populations joined by the food web: hunters have no light and live on the body energy of the prey they catch (80 % assimilated, the rest heat), with a saturating catch rate and a refuge for the prey. Both ledgers stay exact. The reply's `web` object reports hunts, kills, the energy flow and the hunters; a planned population is hunted by its planet's predator niche. New `Config::fed`, `take` and `feed`; replies without `hunters` are byte-identical.
 
 - `ecosystem`: [parasites and pollinators inside the population](docs/ecosystem.md#паразиты-и-опылители). Carriers (a lifelong hashed draw) pay extra waking upkeep to heat, and lost pollinators cut the light that becomes food. Set by hand (`parasitePermille`, `parasiteCostPermille`, `pollinationPermille`) or taken from the planet's own biomes with `"ties": true` (`"pollinators": false` removes them). The ledger stays exact; replies without these keys are byte-identical.
 
