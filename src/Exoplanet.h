@@ -118,6 +118,13 @@ struct Input {
     // youngWaterLoss: take the water lost in the young star's bright phase out of the oceans
     // (early(); off by default: always reported as youngRunawayMyr, youngWaterLossOceans).
     bool youngWaterLoss=false;
+    // hycean: pose the hypothesis of a thin hydrogen air over a water ocean
+    // (Madhusudhan et al. 2021) instead of a deep envelope. Only the layer is
+    // posed (1 bar unless pressurePa is given, Earth's CO2 unless given, the
+    // rest H2): the ocean's temperature, whether it stays liquid and the life
+    // come from the same column and rules as on every planet. The reply also
+    // scans the layer's pressure for the thickest that keeps the ocean liquid.
+    bool hycean=false;
     // The cosmic shoreline r = scale (v_esc / v_earth)^exponent / XUV dose
     // (Earth's r = scale). Not request keys: fitted by
     // tools/validation/Shoreline.cpp on 13 JWST/Spitzer bare rocks, Mercury,
@@ -145,6 +152,10 @@ struct Input {
     // the `uncertainty` option samples them (ExoplanetUncertainty.h). The model
     // itself reads only the values above.
     std::map<std::string,Spread> errors;
+    // Where a catalogue value comes from when it is not the planet's main
+    // reference (the star's age, its X-ray): by reply key (ageGyr, eccentricity,
+    // xuvTodayPerBolPpm...). The reply cites it instead of the entry's reference.
+    std::map<std::string,const char*> cites;
 };
 
 enum class Source { observed, derived, assumed };
@@ -616,6 +627,14 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                           known(in.bondAlbedo) || known(in.oceanPermille);
     if (otherAge) in.pressurePa=in.carbonDioxidePpm=in.hydrogenPpm=in.methanePpm=in.oxygenPpm=in.temperatureC=in.bondAlbedo=in.oceanPermille=
                   in.waterVapourPpm=in.acidClouds=in.hazeAbsorbedShare=unknown;
+    // A hycean layer: posed, so marked assumed (not observed) in the reply.
+    const bool hycean=in.hycean;
+    if (hycean) {
+        if (!known(in.pressurePa)) in.pressurePa=1e5;
+        if (!known(in.carbonDioxidePpm)) in.carbonDioxidePpm=420;
+        if (!known(in.hydrogenPpm)) in.hydrogenPpm=std::max(0.0,1e6-in.carbonDioxidePpm-(known(in.methanePpm) ? in.methanePpm : 0));
+    }
+    auto posed=[&](double given,double used) { return !known(given) && known(used) && hycean; };
     using namespace detail;
     Planet p;
     p.name=in.name;
@@ -693,8 +712,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // rock line's own uncertainty (iron fraction).
     const double excess=radius/rock-1;
     const double waterFraction=q.add("waterMassPermille",1000*clampd((excess-0.02)/0.25*0.5,0,0.5),Source::derived,"permille");
-    const bool envelope=excess>0.30;
-    p.surface=envelope ? "envelope" : waterFraction>2 ? "water-world" : "rocky";
+    const bool envelope=excess>0.30 && !hycean;
+    p.surface=envelope ? "envelope" : hycean ? "hycean" : waterFraction>2 ? "water-world" : "rocky";
+    if (hycean) notes.push_back("Hycean hypothesis (posed): a "+fmt("%.3g",in.pressurePa/1e5)+" bar hydrogen air over a water ocean instead of a deep envelope. "
+        "The spectra also fit a gas-rich envelope with no surface (the default reply).");
     if (envelope) notes.push_back("The radius is "+fmt("%.0f",excess*100)+
         " % above an Earth-like rock of this mass: a hydrogen-helium envelope, no solid or liquid surface to live on.");
     else if (waterFraction>2) notes.push_back("The radius is "+fmt("%.0f",excess*100)+
@@ -765,7 +786,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     p.dayHours=locked ? period*24 : pick("dayHours",in.rotationHours,0,false,24,"h");
     if (locked) q.add("dayHours",p.dayHours,Source::derived,"h");
     p.tiltTenths=10*(locked ? q.add("tiltDeg",0,Source::derived,"deg") : pick("tiltDeg",in.tiltDeg,0,false,23.44,"deg"));
-    if (locked) notes.push_back("Tidally locked: one side always faces the star, life sits in the day-side ring.");
+    if (locked) notes.push_back(envelope ? "Tidally locked: one side always faces the star." : "Tidally locked: one side always faces the star, life sits in the day-side ring.");
     else if (!known(in.tiltDeg)) notes.push_back("Axial tilt unknown: assumed Earth's 23.4 degrees.");
 
     // ---- water ---------------------------------------------------------------
@@ -904,7 +925,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // towards it (taken at 330 K, the end of the shortwave tables). The planet
     // runs away where it absorbs more than the two halves can emit.
     double runawayEdge=inner;
-    if (locked && wetPlanet && !fixedAlbedo) {
+    if (locked && wetPlanet && !fixedAlbedo && !hycean) {
         const double wm=std::max(wetMax,0.05), earthCover=earthShortwave().cover;
         auto absorbed=[&](double s,double cov,bool deck) { return s*(1-albedoWith(300,earthCo2Pa,wm,background,cov,deck)); };
         column::Air night=airAt(330,earthCo2Pa,wm*nightHumidity/0.77,background);
@@ -916,7 +937,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         while (s<10*inner && absorbed(s*1.01,coverAt(s*1.01),true)<=limit) s*=1.01;
         runawayEdge=q.add("lockedRunawayFluxEarth",s,Source::derived,"S_earth");
     }
-    if (wetPlanet && flux>runawayEdge) runaway=true;
+    // The runaway edges are for N2-H2O air; under a posed hydrogen layer the
+    // column itself says whether the ocean stays below boiling.
+    if (wetPlanet && flux>runawayEdge && !hycean) runaway=true;
     double wet=0;
     const char* regime="thermostat";
     auto boilOff=[&] {
@@ -1013,18 +1036,43 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         boilOff();
         notes.push_back("The day side's air holds no stable wet balance this close to the runaway edge: the oceans boil away.");
     }
+    // Under a posed hydrogen layer the wet column finds no balance below the
+    // steam branch (the 400 K top of its search): the ocean boils.
+    if (hycean && !runaway && wet>0 && T>=399.9 && !known(in.temperatureC)) {
+        runaway=true;
+        boilOff();
+        notes.push_back("Under "+fmt("%.3g",pressure/1e5)+" bar of hydrogen the ocean finds no stable temperature below boiling: it turns to steam.");
+    }
     if (!known(in.pressurePa)) pressure+=ch4;
     if (known(in.temperatureC)) T=in.temperatureC+273.15;
-    q.add("pressurePa",pressure,known(in.pressurePa) ? Source::observed : in.retained ? Source::assumed : Source::derived,"Pa");
-    q.add("carbonDioxidePpm",pressure>0 ? co2/pressure*1e6 : 0,known(in.carbonDioxidePpm) ? Source::observed : Source::derived,"ppm");
+    q.add("pressurePa",pressure,posed(measured.pressurePa,in.pressurePa) ? Source::assumed : known(in.pressurePa) ? Source::observed : in.retained ? Source::assumed : Source::derived,"Pa");
+    q.add("carbonDioxidePpm",pressure>0 ? co2/pressure*1e6 : 0,posed(measured.carbonDioxidePpm,in.carbonDioxidePpm) ? Source::assumed :
+          known(in.carbonDioxidePpm) ? Source::observed : Source::derived,"ppm");
     q.add("methanePpm",pressure>0 ? ch4/pressure*1e6 : 0,known(in.methanePpm) ? Source::observed : Source::derived,"ppm");
-    if (h2Share>0) q.add("hydrogenPpm",h2Share*1e6,Source::observed,"ppm");
+    if (h2Share>0) q.add("hydrogenPpm",h2Share*1e6,posed(measured.hydrogenPpm,in.hydrogenPpm) ? Source::assumed : Source::observed,"ppm");
     if (haze>0) q.add("hazeAbsorbedShare",haze,Source::observed,"");
     const double A=albedoAt(T,co2,wet,bg);
     q.add("bondAlbedo",A,fixedAlbedo ? Source::observed : Source::derived,"");
     const double teq=q.add("equilibriumK",std::sqrt(std::sqrt(flux*earthFlux/4*(1-A)/sigma)),Source::derived,"K");
     q.add("surfaceK",T,known(in.temperatureC) ? Source::observed : Source::derived,"K");
     q.add("greenhouseK",T-teq,Source::derived,"K");
+    // The thickest hydrogen layer that still leaves a liquid ocean: the same
+    // column at 0.1-100 bar (8 steps a decade), CO2 at its share, the mean
+    // surface between 258 K (the warm belt thaws) and boiling.
+    if (hycean && !fixedAlbedo && !known(in.temperatureC)) {
+        const double share=pressure>0 ? co2/pressure : 0;
+        double thickest=0, thinnest=0;
+        for (int i=0;i<=24;++i) {
+            const double P=1e4*pow(10.0,i/8.0), c=share*P, b=std::max(P-c-ch4,0.0);
+            const double t=surfaceT(c,wetMax,b);
+            if (t<399.9 && t<boiling(P) && t>258) { thickest=P; if (thinnest==0) thinnest=P; }
+        }
+        q.add("hyceanLiquidMinPa",thinnest,Source::derived,"Pa");
+        q.add("hyceanLiquidMaxPa",thickest,Source::derived,"Pa");
+        notes.push_back(thickest>0 ? "A liquid ocean needs a hydrogen layer of "+fmt("%.2g",thinnest/1e5)+"-"+fmt("%.2g",thickest/1e5)+
+                                     " bar: thicker, its greenhouse boils the ocean; thinner, it freezes."
+                                   : "No hydrogen layer of 0.1-100 bar leaves a liquid ocean at this light: too thin freezes, thicker boils.");
+    }
     // ---- can the planet keep its hydrogen? ---------------------------------------------
     // A posed H2 share escapes at the lower of two limits (Hunten 1973; Ramirez et al. 2014):
     //   diffusion   phi = b f / (1 + f) / H_a, b / H_a = 2.5e13 cm-2 s-1 on Earth (b ~ 1.9e19 at
@@ -1090,6 +1138,11 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double earthS=logistic(1.4);
     if (known(in.oxygenPpm)) o2=in.oxygenPpm/1e6;
     else o2=prod>0 ? std::min(0.35,0.2095*logistic(std::max(age-0.7,0.0)/tox)/earthS) : 0;
+    // In an air of more hydrogen than twice the oxygen, O2 + 2 H2 -> 2 H2O: the
+    // oxygen photosynthesis makes is burnt to water before it can build up.
+    const bool reducing=!known(in.oxygenPpm) && h2Share>2*o2 && h2Share>0.01;
+    if (reducing && o2>0) notes.push_back("The air is "+fmt("%.3g",100*h2Share)+" % hydrogen: the oxygen of any photosynthesis burns to water (O2 + 2 H2), so it never builds up.");
+    if (reducing) o2=0;
     o2=q.add("oxygenPermille",1000*o2,known(in.oxygenPpm) ? Source::observed : Source::derived,"permille")/1000;
     const double o2Pa=o2*pressure;
     // When the air could first carry large animals (O2 at 2.1 kPa), on this model's clock.
@@ -1248,7 +1301,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         bio.paceEarth=pace(T-273.15)/pace(22.5);
         bio.chemistry=exoticChemistry;
     } else {
-        bio.chemistry=runaway || T>=273+maxC ? "Too hot: no known chemistry of life survives above 122 C." :
+        bio.chemistry=envelope ? "No surface to live on: a deep hydrogen envelope. Life in water needs the hycean hypothesis (request hycean: true)." :
+                      runaway || T>=273+maxC ? "Too hot: no known chemistry of life survives above 122 C." :
                       pressure<611 ? "No liquid of any kind at the surface: the air is too thin." :
                                      "No liquid that life could use at these temperatures.";
     }
@@ -1291,6 +1345,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         std::vector<const char*> s{ref::manabe67,ref::pierrehumbert10,ref::forster21,ref::hansen74,ref::iacono08};
         if (envelope) t+=" There is no surface: the real ground, if any, lies under a deep hydrogen envelope.";
         else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu14); }
+        else if (hycean && std::string(regime)=="measured") { t+=" The hydrogen layer over the ocean is posed (hycean hypothesis); its temperature is solved, with H2 pairs absorbing the far infrared."; s.push_back(solvent::ref::madhusudhan21); s.push_back(solvent::ref::leconte24); }
         else if (std::string(regime)=="measured") t+=" The air's pressure or CO2 is measured; only the temperature is solved.";
         else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
         else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }
@@ -1357,6 +1412,11 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         if (r.cloudDeckPa>0) q.add("cloudDeckPa",r.cloudDeckPa,Source::derived,"Pa");
         p.solvents=std::move(r.solvents);
         p.habitats=std::move(r.habitats);
+        if (hycean) for (auto& h : p.habitats) {
+            h.speculative=true;
+            h.sources.push_back(solvent::ref::madhusudhan21); h.sources.push_back(solvent::ref::leconte24); h.sources.push_back(solvent::ref::hu25);
+        }
+        if (hycean && liquid) bio.speculative=true;
         std::string t;
         std::vector<const char*> s{solvent::ref::nist,solvent::ref::schulze08};
         for (const auto& h : p.habitats) {

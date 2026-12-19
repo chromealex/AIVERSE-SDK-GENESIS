@@ -111,6 +111,8 @@ inline const std::vector<Link>& links() {
         {s::madhusudhan21,"https://doi.org/10.3847/1538-4357/abfd9c"},
         {s::shorttle24,"https://doi.org/10.3847/2041-8213/ad206e"},
         {s::wogan24,"https://doi.org/10.3847/2041-8213/ad2616"},
+        {s::leconte24,"https://doi.org/10.1051/0004-6361/202348928"},
+        {s::hu25,"https://arxiv.org/abs/2507.12622"},
         {s::davies10,"https://doi.org/10.5194/se-1-5-2010"},
         {s::petrenko99,""},
         {r::luger15,"https://doi.org/10.1089/ast.2014.1231"},

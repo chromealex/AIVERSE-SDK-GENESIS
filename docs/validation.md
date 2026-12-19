@@ -457,6 +457,42 @@ Kepler-452 b, LHS 1140 b and K2-18 b within 5 %. Today's XUV falls with the meas
 LHS 1140 b 25 → 6 times Earth's, Teegarden's Star b 102 → 23; TRAPPIST-1 doubles (it is
 still saturated). Mars from astronomy alone is 1.5 kPa (real 0.61), inside its band.
 
+## K2-18 b against JWST
+
+The model is never told what JWST saw: the catalogue holds only the star, the
+orbit (age 2.4 ± 0.6 Gyr, Guinan & Engle 2019; e = 0.20 ± 0.08, Sarkis et al.
+2018), the mass, the radius and the measured X-ray (Rukdee et al. 2026). The
+spectra are the check. Observed (Hu et al. 2025, four NIRSpec transits; the
+reanalysis of Schmidt et al. 2025 agrees on CH4 and finds no DMS): an air
+dominated by H2, log CH4 = −1.06 (+0.24 −0.37), log CO2 = −3.35 (+0.66 −0.80),
+no NH3 (< 10^−5.6, 2σ), no H2O above a cold trap below 215 K (2σ), which needs a
+Bond albedo of at least 0.3 (2σ).
+
+| | default (envelope) | `hycean: true` (1 bar of H2 posed) | JWST |
+|---|---|---|---|
+| main gas | notional CO2 air of a rocky planet (83 %) | H2 (posed, not a test) | H2 ✓ |
+| CH4 | 0 | 16 ppm, biogenic (log −4.8) | log −1.06: **missed by ~4 dex** |
+| CO2 | 83 % | 420 ppm, Earth's (assumed: log −3.38) | log −3.35: agrees, but assumed, not a test |
+| NH3 | not modelled | not modelled | absent |
+| Bond albedo | 0.23 | 0.33 (the column's day-side cloud deck) | ≥ 0.3 (2σ) ✓ |
+| skin temperature | 219 K | 213 K = T_eq 2^−1/4 | cold trap < 215 K (2σ) ✓ |
+| surface | none | ocean 89 °C mean, day side 133 °C, night 43 °C | not seen |
+
+Liquid window of the layer (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`): 0.42–3.2
+bar of H2, the same column at 0.1–100 bar with nothing tuned. Leconte et al.
+(2024, 3D) need a Bond albedo above ~0.5 for an ocean under K2-18 b's
+hydrogen; the column keeps a hot one at 0.33, with the day side above boiling:
+the 1D mean is the optimistic case. Without resupply the 1 bar of H2 escapes in
+~30 Myr (XUV energy limited), so a hycean K2-18 b needs an interior that
+outgasses ~26 times Earth's volcanic hydrogen.
+
+What it says: the hydrogen air, the albedo and the cold trap come out right;
+the methane does not. A biosphere makes ppm, JWST sees ~9 %: the carbon of a
+metal-rich envelope (C/H ~100 times solar, Hu et al.) in equilibrium with
+hydrogen. That needs envelope chemistry (metallicity, CH4/CO2/H2O/NH3 in
+equilibrium, ammonia dissolved by an ocean), not yet in the model; until then
+CH4 and CO2 of an envelope are not predictions.
+
 ## Spread from the catalogue errors
 
 `genesis_exoplanet --uncertainty [samples]` runs every catalogue planet 256
@@ -479,7 +515,7 @@ percentile of the key numbers and the share of samples per verdict:
 | TOI-700 d | 0.861 (0.766-0.964) | 4 (-1-10) | 4.63e+04 (1.5e+04-1.13e+05) | 0.00977 (0.00253-0.0253) | temperate 89%, runaway 11%, dry 0% | plants 89%, none 11%, subsurface 0% |
 | LHS 1140 b | 0.443 (0.413-0.48) | 14 (14-15) | 4.96e+05 (4.56e+05-5.37e+05) | 1.54e-06 (7.78e-07-3.11e-06) | temperate 100% | plants 100% |
 | Teegarden's Star b | 1.09 (0.835-1.35) | 8 (-3-29) | 611 (71.6-5.85e+04) | 0 (0-6.88e-05) | temperate 29%, airless 42%, runaway 20%, dry 9%, frozen 1% | plants 27%, none 69%, subsurface 2%, microbial 2% |
-| K2-18 b | 0.998 (0.912-1.07) | 123 (115-129) | 9.65e+05 (9.12e+05-1.02e+06) | 0 (0-0) | envelope 98%, temperate 2% | none 98%, plants 2% |
+| K2-18 b | 1.02 (0.938-1.09) | 124 (116-132) | 9.62e+05 (9.22e+05-1.02e+06) | 0 (0-0) | envelope 99%, temperate 1% | none 99%, plants 1% |
 
 Median (16th-84th percentile) of 256 samples of the catalogue errors; shares of the samples.
 

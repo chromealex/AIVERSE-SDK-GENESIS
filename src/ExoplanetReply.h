@@ -115,6 +115,9 @@ inline Input parse(const std::string& args,Options& o) {
             if (v.type!=Value::Type::String || (v.str()!="derived" && v.str()!="retained"))
                 throw std::invalid_argument("Expected atmosphere derived or retained");
             in.retained=v.str()=="retained";
+        } else if (key=="hycean") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected hycean true or false");
+            in.hycean=v.b;
         } else if (key=="youngWaterLoss") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected youngWaterLoss true or false");
             in.youngWaterLoss=v.b;
@@ -307,13 +310,16 @@ inline Value planetValue(const Planet& p,const Options& o) {
         return a;
     };
     const auto* entry=o.catalogue.empty() ? nullptr : find(o.catalogue);
+    const Input catalogued=entry ? entry->make() : Input{};
     auto derived=Value::object();
     for (const auto& q : p.quantities) {
         auto x=Value::object();
         x.set("value",Value::number(number(q.value))).set("source",Value::string(name(q.source)));
         if (*q.unit) x.set("unit",Value::string(q.unit));
         if (q.source==Source::observed && entry) {
-            x.set("how",Value::string(std::string("measured: ")+entry->reference)).set("link",Value::string(sources::archive(entry->id,entry->name)));
+            const auto c=catalogued.cites.find(q.key);
+            x.set("how",Value::string(std::string("measured: ")+(c!=catalogued.cites.end() ? c->second : entry->reference)))
+             .set("link",Value::string(sources::archive(entry->id,entry->name)));
         } else if (q.source==Source::observed) {
             x.set("how",Value::string("given in the request"));
         } else if (q.source==Source::assumed) {

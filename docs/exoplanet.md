@@ -58,6 +58,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
+| `hycean` | `true` / `false` (default) | pose a thin hydrogen layer over a water ocean instead of a deep envelope (Madhusudhan et al. 2021): 1 bar unless `pressurePa`, Earth's CO2 unless `carbonDioxidePpm`, the rest H2, all marked `assumed`. The ocean's temperature, the life and the liquid window of the layer (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`, 0.1–100 bar scanned) come out of the model; habitats are speculative, and in hydrogen O2 burns to water. K2-18 b: [validation.md](validation.md#k2-18-b-against-jwst) |
 | `youngWaterLoss` | `true` / `false` (default) | take the water lost while the young star was brighter out of the oceans (`youngWaterLossOceans`, always reported) |
 | `photosynthesisEdgeNm` | 600..1100 | red edge of oxygenic photosynthesis, Earth 750 (chlorophyll f) |
 | `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
@@ -317,7 +318,7 @@ levers include more water and a kept air, every catalogue planet goes through
 | `toi-700d` | TOI-700 d | Gilbert et al. 2023 |
 | `lhs-1140b` | LHS 1140 b | Cadieux et al. 2024 |
 | `teegarden-b` | Teegarden's Star b | Dreizler et al. 2024 |
-| `k2-18b` | K2-18 b | Benneke et al. 2019; Cloutier et al. 2019 |
+| `k2-18b` | K2-18 b | Benneke et al. 2019; Cloutier et al. 2019; age Guinan & Engle 2019; e Sarkis et al. 2018; X-ray Rukdee et al. 2026 |
 
 Exoplanet values are NASA Exoplanet Archive parameter sets
 (https://exoplanetarchive.ipac.caltech.edu), each with the one-sigma errors
@@ -340,8 +341,7 @@ is computed but taken out of the oceans only with `youngWaterLoss` (below), and
 without the diffusion limit that sets in as oxygen builds up. Not modelled:
 flares beyond the mean XUV,
 hydrogen made by the planet itself (a measured or posed `hydrogenPpm` warms
-through its N2, CO2 and H2 pairs; without one early Mars stays frozen), hycean surfaces under
-envelopes, cloud feedbacks (clouds are Earth's at every temperature and star),
+through its N2, CO2 and H2 pairs; without one early Mars stays frozen), envelope chemistry (CH4, CO2, NH3 of a hydrogen envelope; [validation.md](validation.md#k2-18-b-against-jwst)), cloud feedbacks (clouds are Earth's at every temperature and star),
 shortwave absorption by the air (vapour and CO2 take a red star's near
 infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–CH4 pairs and the haze
 anti-greenhouse (Titan), the change of star temperature with age, CO2

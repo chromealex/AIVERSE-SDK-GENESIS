@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [`hycean`](docs/exoplanet.md) poses a thin hydrogen layer over a water ocean instead of a deep envelope. Only the layer is given (1 bar of H2 unless `pressurePa`); the ocean's temperature, the layer's liquid window (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`) and the life come from the model; in hydrogen O2 burns to water. K2-18 b: an 89 °C ocean of microbes under 0.42-3.2 bar, checked [against JWST](docs/validation.md#k2-18-b-against-jwst) (H2, albedo and cold trap agree; CH4 is missed by ~4 dex until envelope chemistry exists). **Changes K2-18 b replies**: age 2.4 Gyr (Guinan & Engle 2019) and e = 0.20 (Sarkis et al. 2018) with their errors; a measured X-ray is cited to its own paper; an envelope's biochemistry says it has no surface instead of "too hot".
+
 - lunar: detailed ground is camera-centred. A 4.4 cm and a 1 cm patch (FollowPatch) rebuild on a worker thread around the eye whenever it drifts 1.5 m, on a 1.75 m lattice so nothing swims; heights come from the same hashed-crater `terrain()` as the rings; replaces the patches tied to the landing module.
 
 - `ecosystem`: [each niche's own metabolism](docs/ecosystem.md#обмен-веществ-ниши). A planned population's waking upkeep is scaled by its evolved body's field metabolism per gram against the planet's grazer (Nagy's scaling, ectotherms a twelfth), shown as `config.upkeepPermille` and settable by hand. **Changes planned replies**: on Earth flyers fall from 27 to 13, predators and crawlers to 22, swimmers rise to 32; grazers stay. Unplanned replies are unchanged.
