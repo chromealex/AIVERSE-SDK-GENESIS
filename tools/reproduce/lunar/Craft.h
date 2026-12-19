@@ -217,7 +217,11 @@ inline void texturize(r::Model& m) {
             // tile at its own offset and quarter-turn.
             const auto ctr=(p0+p1+p2)*(1.f/3.f);
             const int ax=std::abs(face.x)>=std::abs(face.y)&&std::abs(face.x)>=std::abs(face.z) ? 0 : std::abs(face.y)>=std::abs(face.z) ? 1 : 2;
-            uint32_t hh=uint32_t(int(std::floor(ctr.x/1.1f)))*0x9E3779B1u^uint32_t(int(std::floor(ctr.y/1.1f)))*0x85EBCA77u^uint32_t(int(std::floor(ctr.z/1.1f)))*0xC2B2AE3Du^uint32_t(ax)*0x27D4EB2Fu;
+            // Key: the flat face itself (rounded normal and plane distance), so the
+            // triangles of one face agree and neighbouring faces differ.
+            const auto q=[](float v,float k) { return uint32_t(int(std::lround(v*k))); };
+            const float plane=ctr.x*face.x+ctr.y*face.y+ctr.z*face.z;
+            uint32_t hh=q(face.x,8)*0x9E3779B1u^q(face.y,8)*0x85EBCA77u^q(face.z,8)*0xC2B2AE3Du^q(plane,6)*0x27D4EB2Fu^uint32_t(ax)*0x165667B1u;
             hh^=hh>>15; hh*=0x2C1B3C6Du; hh^=hh>>12; hh*=0x297A2D39u; hh^=hh>>15;
             const int quarter=int(hh&3u);
             const float offU=float((hh>>2)&1023u)/1024.f,offV=float((hh>>12)&1023u)/1024.f;
