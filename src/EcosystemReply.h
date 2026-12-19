@@ -40,7 +40,8 @@ struct Request {
     // Lean-season migration from the atlas (`migrate`: true, with `biome`).
     bool migrate=false;
     int migrationTo=-1, migrationLeave=-1, migrationBack=-1;
-    I migrationKm=0;
+    I migrationKm=0, migrationDays=0;
+    bool journey=true;   // `journey`: false makes the road free
 };
 
 // The hunters' population: the prey's settings without light, fed only by the hunt.
@@ -97,6 +98,13 @@ inline void settle(Request& r,const biome::Atlas& at) {
         r.migrationLeave=go->leave;
         r.migrationBack=go->back;
         r.migrationKm=go->distanceKm;
+        // The journeys there and back start with the first window of the leave and back months
+        // and take the atlas's travel days, in windows of the 256-window year.
+        if (r.journey) {
+            c.roads={(I(go->leave)*256+11)/12,(I(go->back)*256+11)/12};
+            c.road=std::min<I>(128,(go->travelDays*256+at.climate.yearDays-1)/at.climate.yearDays);
+        }
+        r.migrationDays=go->travelDays;
     }
     // Fewer bodies on poorer ground, each with the same share of the food.
     c.capacity=std::max<I>(2,c.capacity*b.nppGm2/richest);
@@ -218,6 +226,7 @@ inline Request parse(const std::string& args) {
         else if (key=="hunters") r.hunters=integer(v);
         else if (key=="biome") r.biome=integer(v);
         else if (key=="migrate") r.migrate=flag(v);
+        else if (key=="journey") r.journey=flag(v);
         else if (key=="attackPermille") r.web.attackPermille=integer(v);
         else if (key=="refugePermille") r.web.refugePermille=integer(v);
         else if (key=="assimilationPermille") r.web.assimilationPermille=integer(v);
@@ -235,6 +244,7 @@ inline Request parse(const std::string& args) {
     ensure(r.pollinators || r.ties,"ecosystem: pollinators false needs ties true");
     ensure(r.biome==-1 || (r.biome>=0 && c.planet.planned),"ecosystem: biome needs a niche");
     ensure(!r.migrate || r.biome>=0,"ecosystem: migrate needs a biome");
+    ensure(r.journey || r.migrate,"ecosystem: journey false needs migrate true");
     if (r.ties || r.biome>=0) {
         const auto at=biome::atlas(biome::Planet{c.planet.env()});
         if (r.biome>=0) {
@@ -364,7 +374,8 @@ inline V run(const Request& r) {
             .set("richestNppGm2",val(r.biomeRichest)).set("densityMilli",val(r.biomeDensityMilli)).set("year",std::move(year));
         if (r.migrate)
             home.set("migration",V::object().set("to",val(r.migrationTo)).set("leave",val(r.migrationLeave))
-                .set("back",val(r.migrationBack)).set("distanceKm",val(r.migrationKm)));
+                .set("back",val(r.migrationBack)).set("distanceKm",val(r.migrationKm))
+                .set("travelDays",val(r.migrationDays)).set("roadWindows",val(c.road)));
         config.set("biome",std::move(home));
     }
     if (r.ties) config.set("ties",V::object().set("biome",val(r.tieBiome)).set("parasites",val(r.tieParasites)).set("pollinators",bit(r.pollinators)));

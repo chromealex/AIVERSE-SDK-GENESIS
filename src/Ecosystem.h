@@ -67,6 +67,10 @@ struct Config {
     // Light::biome: the light level of each month (80 is the home biome's best month, up to
     // maxLevel for a richer biome visited on migration); the 256-window year is cut into 12 months.
     std::array<I,12> year{};
+    // Migration (Light::biome): the windows of the year where the two journeys start (-1: none)
+    // and how many windows each takes.
+    std::array<I,2> roads{-1,-1};
+    I road=0;
 };
 
 struct Bits { int bias=0, share=0, tag=0; };
@@ -169,6 +173,8 @@ inline void validate(const Config& c) {
     ensure(c.parasitePermille>=0 && c.parasitePermille<=1000 && c.parasiteCostPermille>=0 && c.parasiteCostPermille<=1000 &&
            c.pollinationPermille>=0 && c.pollinationPermille<=1000,"ecosystem ties");
     for (I m:c.year) ensure(m>=0 && m<=maxLevel,"ecosystem biome year");
+    for (I r:c.roads) ensure(r>=-1 && r<256,"ecosystem roads");
+    ensure(c.road>=0 && c.road<=128,"ecosystem road");
     if (c.planet.planned) {
         const auto& e=c.planet.environment;
         ensure(e.temperature_C>=-100 && e.temperature_C<=150 && e.pressure_Pa>=0 && e.pressure_Pa<=10000000 &&
@@ -185,9 +191,14 @@ inline I dose(const Config& c,I index) {
     const I i=index%256;
     if (c.light==Light::biome) {
         // The year's light is never lost to rounding: whole packets of the running total.
+        // Windows on the road find no food.
+        auto level=[&](I k) {
+            for (I start:c.roads) if (start>=0 && (k-start+256)%256<c.road) return I(0);
+            return c.year[std::size_t(k*12/256)];
+        };
         I before=0;
-        for (I k=0;k<i;++k) before+=c.year[std::size_t(k*12/256)];
-        const I after=before+c.year[std::size_t(i*12/256)];
+        for (I k=0;k<i;++k) before+=level(k);
+        const I after=before+level(i);
         return (after*c.peak_J/80/packet_J-before*c.peak_J/80/packet_J)*packet_J;
     }
     constexpr I quarters[]={40,60,40,20};

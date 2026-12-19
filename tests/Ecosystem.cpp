@@ -405,15 +405,19 @@ void checkBiomes() {
     int moved=0;
     for (const auto& m:at.migrations) {
         if (m.niche!=aiverse::genesis::bodyplan::Niche::grazer) continue;
-        const auto stay=call(m.from), go=call(m.from,R"(,"migrate":true)");
-        std::printf("migration %d -> %d (months %d..%d, %lld km): resident %g alive (extinct %g), migrants %g (extinct %g), food %g -> %g J\n",
-                    m.from,m.to,m.leave,m.back,(long long)m.distanceKm,stay["alive"].num(),stay["extinct"].num(),go["alive"].num(),go["extinct"].num(),
-                    stay["supplied_J"].num(),go["supplied_J"].num());
+        const auto stay=call(m.from), go=call(m.from,R"(,"migrate":true)"), free=call(m.from,R"(,"migrate":true,"journey":false)");
+        std::printf("migration %d -> %d (months %d..%d, %lld km, %lld days = %g windows): resident %g alive (extinct %g), migrants %g (extinct %g), "
+                    "free road %g; food %g -> %g J (free road %g J)\n",
+                    m.from,m.to,m.leave,m.back,(long long)m.distanceKm,(long long)m.travelDays,go["config"]["biome"]["migration"]["roadWindows"].num(),
+                    stay["alive"].num(),stay["extinct"].num(),go["alive"].num(),go["extinct"].num(),free["alive"].num(),
+                    stay["supplied_J"].num(),go["supplied_J"].num(),free["supplied_J"].num());
+        CHECK(go["config"]["biome"]["migration"]["roadWindows"].num()>0 && free["supplied_J"].num()>go["supplied_J"].num());
         CHECK(go["config"]["biome"]["migration"]["to"].num()==m.to && go["supplied_J"].num()>stay["supplied_J"].num() && go["energyResidual_J"].num()==0);
         moved+=go["alive"].num()>stay["alive"].num();
     }
     CHECK(moved>0);
     invoke("ecosystem",R"({"niche":"grazer","migrate":true})",false);
+    invoke("ecosystem",R"({"niche":"grazer","journey":false})",false);
     invoke("ecosystem",R"({"niche":"grazer","biome":)"+std::to_string(rich)+R"(,"migrate":true})",false);
 }
 

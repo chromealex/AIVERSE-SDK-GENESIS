@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `ecosystem`: migration [costs the road](docs/ecosystem.md#популяция-в-одном-биоме). Both journeys take the atlas's travel days without food (`roadWindows`); `"journey": false` makes the road free. Taiga grazers lose 17 % of their year's food to 36 days on the road and still survive.
+
 - `ecosystem`: `"migrate": true` with `biome` spends the lean months in the [atlas's destination biome](docs/ecosystem.md#популяция-в-одном-биоме): its growth, scaled by its production against home's, feeds the population there. Earth's taiga grazers survive by wintering in broadleaf forest (9 alive against extinction at window 86).
 
 - `ecosystem`: [a population in one biome](docs/ecosystem.md#популяция-в-одном-биоме) with `"biome": id` and a niche. The biome's monthly growth sets the light (new `light` `biome`, no light lost to rounding), its production against the niche's richest biome scales `peak_J` and `capacity`; `ties` and `hunters` follow the posed biome. On Earth resident grazers hold in rainforest, broadleaf forest and grassland and die out where growth stops for months. Replies without `biome` are byte-identical.
