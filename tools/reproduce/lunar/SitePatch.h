@@ -41,6 +41,7 @@ public:
         shutdownCpu();
         baseHeight=std::move(base);
         carved=carves;
+        printed.clear();
         cell=2*half/float(side-1);
         heights.assign(size_t(side)*side,0.f);
         occupied.assign(size_t(64)*64,0);
@@ -137,6 +138,7 @@ private:
     std::vector<sites::Carve> carved;
     std::function<float(float,float)> baseHeight;
     std::array<std::unique_ptr<r::Model>,4> rings;   // +-1.25 km, +-8 km, +-64 km
+    std::vector<std::array<float,2>> printed;
     std::vector<float> heights;
     std::vector<uint8_t> occupied;   // 64 x 64 coarse mask of pressed ground
     std::unique_ptr<r::Model> model;
@@ -234,7 +236,10 @@ private:
                 float at=carry;
                 for (;at<=len;at+=.42f) {
                     const float f=at/len,side=(foot++&1) ? .09f : -.09f;
-                    boot(a[0]+dx*f-side*std::sin(h),a[1]+dz*f+side*std::cos(h),h);
+                    const float bx=a[0]+dx*f-side*std::sin(h),bz=a[1]+dz*f+side*std::cos(h);
+                    if (std::any_of(printed.begin(),printed.end(),[&](const std::array<float,2>& q) { return (q[0]-bx)*(q[0]-bx)+(q[1]-bz)*(q[1]-bz)<.09f; })) continue;   // no print on a print
+                    printed.push_back({bx,bz});
+                    boot(bx,bz,h);
                 }
                 carry=at-len;
             }
@@ -348,7 +353,7 @@ private:
                 c+=depth*(.30f*std::exp(-((t-1.05f)/.28f)*((t-1.05f)/.28f))-std::max(0.f,1-t*t));
             }
         }
-        c*=smooth(20.f,55.f,rr);
+        c*=smooth(60.f,220.f,rr);   // Apollo 11 sits on a nearly flat plain
         c=std::max(c,-(sink-3.f));
         if (step<1.f) {   // small undulation, tapered towards the 240 m edge
             float und=0;

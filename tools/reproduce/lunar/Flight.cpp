@@ -352,7 +352,7 @@ struct Flight {
             sky.mie=0;
             sky.haze=0;
             sky.moon=false;
-            sky.stars=true;
+            sky.stars=false;
             sky.starBrightness=.6f;
             sky.starDensity=.6f;
             sky.milkyWay=.12f;
