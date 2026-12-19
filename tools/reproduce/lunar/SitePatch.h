@@ -14,7 +14,10 @@
 #include "Sites.h"
 
 #include <cmath>
+#include <chrono>
 #include <functional>
+#include <future>
+#include <memory>
 
 namespace lunar::site {
 namespace r = aiverse::render;
@@ -37,15 +40,27 @@ public:
     // this much lower than the exact plane at the landing.
     static constexpr float sink=24.f;
 
-    bool build(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base) {
+    // Centre of the patch in site metres: the patch follows the camera, so
+    // heights, stones, noise and MACRO uv all come from world coordinates and
+    // only the vertex positions are local. The centre is snapped to a multiple
+    // of 1.75 m, a whole number of cells for both patches, so a recentred
+    // patch carries the same lattice and nothing swims.
+    static constexpr float snap=1.75f;
+    float ox=0,oz=0;
+    bool withRings=false;
+    static float snapTo(float v) { return std::round(v/snap)*snap; }
+    bool build(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base,float cx=0,float cz=0) {
         shutdownCpu();
         baseHeight=std::move(base);
+        ox=snapTo(cx);
+        oz=snapTo(cz);
         carved=carves;
+        for (auto& c:carved) for (auto& p:c.points) { p[0]-=ox; p[1]-=oz; }
         printed.clear();
         cell=2*half/float(side-1);
         heights.assign(size_t(side)*side,0.f);
         occupied.assign(size_t(64)*64,0);
-        for (int j=0;j<side;++j) for (int i=0;i<side;++i) heights[size_t(j)*side+i]=baseHeight(coord(i),coord(j))+ground(coord(i),coord(j),seed);
+        for (int j=0;j<side;++j) for (int i=0;i<side;++i) heights[size_t(j)*side+i]=terrain(coord(i)+ox,coord(j)+oz,cell,seed)+.3f+ground(coord(i),coord(j),seed);
         for (const auto& c:carved) press(c);
         model=std::make_unique<r::Model>();
         model->path="genesis/lunar/site";
@@ -77,7 +92,7 @@ public:
         }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
-        if (!fine) {
+        if (!fine && withRings) {
         rings[3]=ring(240,961,seed+4,0,false,.9f);
         rings[0]=ring(1250,801,seed+4,240,false,.9f);
         rings[1]=ring(8000,641,seed+4,1250,false,.9f);
@@ -102,6 +117,7 @@ public:
         uploaded=false;
     }
     bool ready() const { return model && uploaded; }
+    void takeRings(SitePatch& from) { rings=std::move(from.rings); }
     void draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
         if (!ready()) return;
         renderer.setMacroAutoDetail(macro && units==1);
@@ -122,7 +138,7 @@ public:
         r::ModelDraw d;
         d.model=model.get();
         d.persistentId=id;
-        d.world=r::mat4::scale({units,units,units});
+        d.world=r::mat4::scale({units,units,units})*r::mat4::translate({ox,0,oz});
         renderer.drawModel(d);
     }
     // Ground height at site metres, for placing stones.
@@ -153,6 +169,7 @@ private:
     }
     // Gentle undulation and the rim that dives under the lowered globe.
     float ground(float x,float z,uint32_t seed) const {
+        x+=ox; z+=oz;
         auto n=[&](float period,uint32_t s) {
             const double k=65536./period;
             return float(aiverse::gen::gradNoise2(int64_t(x*k)+17317,int64_t(z*k)-27135,seed+s))/65536.f;
@@ -160,8 +177,9 @@ private:
         float h=.060f*n(3.1f,11)+.030f*n(1.3f,12)+.012f*n(.55f,13)+.004f*n(.21f,14)+.0012f*n(.083f,15);
         const float r=std::hypot(x,z);
         h*=smooth(.0f,2.0f,r)*.6f+.4f;
-        if (fine) return h-.05f*smooth(half-.12f,half,std::max(std::abs(x),std::abs(z)));   // skirt over the seam
-        return h-1.4f*smooth(half-6.5f,half-.6f,r);
+        const float lx=x-ox,lz=z-oz,edge=std::max(std::abs(lx),std::abs(lz));
+        if (fine) return h-.05f*smooth(half-.12f,half,edge);   // skirt over the seam
+        return h-.45f*smooth(half-.5f,half,edge);              // sinks onto the ring below, no step
     }
     void mark(float x,float z,float radius) {
         const float k=64/(2*half);
@@ -282,12 +300,12 @@ private:
             v.nrm=r::normalize(r::float3{-dx,1,-dz});
             const auto t=r::normalize(r::float3{1,dx,0});
             v.tangent={t.x,t.y,0,1};
-            v.uv={x/dust.macro.tileMetresU,-z/dust.macro.tileMetresV};
+            v.uv={(x+ox)/dust.macro.tileMetresU,-(z+oz)/dust.macro.tileMetresV};
             // Pressed ground is darker and more compact: tint by depth.
             const float press=std::clamp(-v.pos.y*8.f,0.f,.25f);
             auto pig=[&](float period,uint32_t s) {
                 const double k=65536./period;
-                return float(aiverse::gen::gradNoise2(int64_t(x*k)+917,int64_t(z*k)-3311,s))/65536.f;
+                return float(aiverse::gen::gradNoise2(int64_t((x+ox)*k)+917,int64_t((z+oz)*k)-3311,s))/65536.f;
             };
             const float bed=.80f+.16f*pig(.9f,140)+.12f*pig(.21f,145)+.05f*pig(.05f,146)-press;
             v.color=Patch::grey(bed);
@@ -318,11 +336,13 @@ private:
             s.seed+=291527;
             const float unit=step/100.f;
             const int edge=step>1.f?2450:3800;
-            const auto group=tw::scatterRocks({-edge,-edge,edge,edge},s,[](int64_t,int64_t) {return 0;});
+            const int cx=int(std::lround(ox/unit)),cz=int(std::lround(oz/unit));
+            const auto group=tw::scatterRocks({cx-edge,cz-edge,cx+edge,cz+edge},s,[](int64_t,int64_t) {return 0;});
             for (const auto& a:group) {
-                const float x=a.xCm*unit,z=a.zCm*unit,diam=2*a.radiusCm*unit;
+                const float wx=a.xCm*unit,wz=a.zCm*unit,diam=2*a.radiusCm*unit;
+                if (std::hypot(wx,wz)<4.4f+.5f*diam) continue;   // the lander's own footprint
+                const float x=wx-ox,z=wz-oz;
                 const float radius=std::hypot(x,z);
-                if (radius<4.4f+.5f*diam) continue;
                 const float box=std::max(std::abs(x),std::abs(z));
                 if (fine ? box+.6f*diam>half-.3f : (radius+.6f*diam>half-1.5f || box<fineHalf)) continue;
                 if (marked(x,z)) continue;
@@ -435,5 +455,81 @@ private:
         return m;
     }
     void shutdownCpu() { heights.clear(); }
+};
+
+// The detailed ground follows the camera, not the landing: a coarse and a fine
+// patch rebuilt around the eye on a worker thread whenever it has drifted
+// a quarter of the fine half-width from their centre. Both patches share one
+// centre and one swap, so the fine patch always sits inside the hole of the
+// coarse one. The finished pair is uploaded on the main thread; the old pair
+// is released a few frames later, once no frame in flight still reads it.
+class FollowPatch {
+public:
+    void begin(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base) {
+        carved=carves; seedValue=seed; baseFn=std::move(base); active=true;
+    }
+    // Camera in site metres; call once per frame before draw.
+    void update(aiverse::gfx::Device& dev,float cx,float cz,bool wait=false) {
+        if (!active) return;
+        for (auto it=retired.begin();it!=retired.end();) {
+            if (++it->age>6) { it->pair.coarse.release(dev); it->pair.fine.release(dev); it=retired.erase(it); }
+            else ++it;
+        }
+        if (job.valid() && (wait || job.wait_for(std::chrono::seconds(0))==std::future_status::ready)) {
+            auto pair=job.get();
+            if (current) {
+                pair.coarse.takeRings(current->coarse);
+                retired.push_back({std::move(*current),0});
+            }
+            current=std::make_unique<Pair>(std::move(pair));
+            current->coarse.upload(dev);
+            current->fine.upload(dev);
+            ++generation;
+        }
+        const bool need=!current || std::max(std::abs(cx-current->fine.ox),std::abs(cz-current->fine.oz))>SitePatch::fineHalf*.25f;
+        if (need && !job.valid()) {
+            job=std::async(std::launch::async,[this,cx,cz,first=!current] {
+                Pair p;
+                p.coarse.configureCoarse();
+                p.fine.configureFine();
+                p.coarse.withRings=first;
+                p.coarse.build(carved,seedValue,baseFn,cx,cz);
+                p.fine.build(carved,seedValue,baseFn,cx,cz);
+                return p;
+            });
+            if (!current) update(dev,cx,cz,true);   // the first pair is waited for
+        }
+    }
+    void draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
+        if (!current) return;
+        // A new persistent id for each generation, so that no per-draw history
+        // of the old mesh is read for the new one.
+        const uint64_t g=id+uint64_t(generation&1023)*32;
+        current->coarse.draw(renderer,g,units,macro,distance);
+        current->fine.draw(renderer,g+16,units,macro,distance);
+    }
+    void release(aiverse::gfx::Device& dev) {
+        if (job.valid()) job.wait();
+        job=std::future<Pair>();
+        if (current) { current->coarse.release(dev); current->fine.release(dev); }
+        current.reset();
+        generation=0;
+        for (auto& g:retired) { g.pair.coarse.release(dev); g.pair.fine.release(dev); }
+        retired.clear();
+        active=false;
+    }
+    bool ready() const { return current && current->coarse.ready(); }
+
+private:
+    struct Pair { SitePatch coarse,fine; };
+    struct Retired { Pair pair; int age; };
+    std::vector<sites::Carve> carved;
+    uint32_t seedValue=0;
+    std::function<float(float,float)> baseFn;
+    bool active=false;
+    uint32_t generation=0;
+    std::unique_ptr<Pair> current;
+    std::future<Pair> job;
+    std::vector<Retired> retired;
 };
 } // namespace lunar::site

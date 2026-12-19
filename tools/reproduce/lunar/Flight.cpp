@@ -129,7 +129,7 @@ struct Flight {
     render::Renderer3D renderer;
     terrain::WorldSurface surface;
     sites::Sites places;
-    site::SitePatch sitePatch,finePatch;
+    site::FollowPatch ground;
     regolith::Patch patch;
     gfx::Device* device=nullptr;
     std::ofstream trace;
@@ -200,16 +200,13 @@ struct Flight {
     bool visit(int at) {
         if (!places.select(ecs,at,terrain::WorldSurface::anchorLatitude(),
                            terrain::WorldSurface::anchorLongitude(),surface.centre())) return false;
-        sitePatch.release(*device);
-        finePatch.release(*device);
+        ground.release(*device);
         if (at>=0) {
             // Real relief around the landing; the globe beneath is lowered so
             // that the patch always covers it.
             auto base=[&](float x,float z){return places.heightAt(x,z);};
-            sitePatch.configureCoarse();
-            finePatch.configureFine();
-            if (!sitePatch.build(places.carves(),0x51e0u+uint32_t(at),base) || !sitePatch.upload(*device)) return false;
-            if (!finePatch.build(places.carves(),0x51e0u+uint32_t(at),base) || !finePatch.upload(*device)) return false;
+            ground.begin(places.carves(),0x51e0u+uint32_t(at),base);
+            ground.update(*device,0,0,true);   // the first pair is built around the landing
             surface.setFrame(render::mat4::translate({0,-site::SitePatch::sink,0})*places.anchorToSite(),true);
         } else surface.setFrame(render::mat4{},false);
         std::printf("Lunar site: %s\n",at>=0 ? places.site()->name.c_str() : "Copernicus");
@@ -407,8 +404,11 @@ struct Flight {
             if (!body.local && (d>4 || away)) surface.draw(renderer,d,id.packed());
         });
         if (away) {
-            sitePatch.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
-            finePatch.draw(renderer,(1ull<<40)+16,float(units),nav.showDetail && d<=120,d);
+            {
+                const auto eye=camera.eye();
+                ground.update(*device,float(eye.x/units),float(eye.z/units));
+            }
+            ground.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
             places.draw(ecs,renderer,float(units),d);
         }
         gfx::PassDesc pass;
@@ -429,7 +429,7 @@ struct Flight {
         pilot.cancel();
         if (device) hud.shutdown(*device);
         if (sitesReady) places.shutdown();
-        if (device) { sitePatch.release(*device); finePatch.release(*device); }
+        if (device) ground.release(*device);
         if (patchReady) patch.shutdown(*device);
         if (surfaceReady) surface.shutdown(*device);
         if (postReady) prisma.shutdown();

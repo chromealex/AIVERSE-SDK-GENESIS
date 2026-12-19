@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- lunar: detailed ground is camera-centred. A 4.4 cm and a 1 cm patch (FollowPatch) rebuild on a worker thread around the eye whenever it drifts 1.5 m, on a 1.75 m lattice so nothing swims; heights come from the same hashed-crater `terrain()` as the rings; replaces the patches tied to the landing module.
+
 - `ecosystem`: [each niche's own metabolism](docs/ecosystem.md#обмен-веществ-ниши). A planned population's waking upkeep is scaled by its evolved body's field metabolism per gram against the planet's grazer (Nagy's scaling, ectotherms a twelfth), shown as `config.upkeepPermille` and settable by hand. **Changes planned replies**: on Earth flyers fall from 27 to 13, predators and crawlers to 22, swimmers rise to 32; grazers stay. Unplanned replies are unchanged.
 
 - `ecosystem`: `hunters` on any planned niche the planet's predators can take (`biome::canEat`) and share a biome with; others are refused. On Earth flyers are hunted, crawlers are too small and swimmers live at sea.
