@@ -92,6 +92,8 @@ finish of the procedural craft. Without that file the procedural LM is used.
 
 ## Ground at a site (`SitePatch.h`)
 
+**Copernicus on demand.** The 14 nested maps, the globe's inset pair and the landing mesh of Copernicus (about 2 GB) are resident only while that region can be above the horizon (`Region` in `Terrain.h`), judged from the site's angle to Copernicus and the camera height. They load on worker threads, one upload per frame; captures wait for them, an interactive view shows the globe's base map until they arrive. STRATA geometry and its arenas stay resident.
+
 **Shared textures.** The craft finishes, the regolith normal map and the breccia maps exist once on the GPU (`SharedTextures.h`); every craft, patch and ring borrows them. The library owns them until the app closes.
 
 **Camera-centred.** The coarse (4.4 cm) and fine (1 cm) patches are not tied to the lander: `FollowPatch` rebuilds both around the eye on a worker thread once it drifts 1.5 m from their common centre. The centre snaps to a 1.75 m lattice (a whole number of cells for both), heights, noise, stones and MACRO uv use world coordinates, so recentring is invisible; the old pair is released six frames after the swap. Stage 1 is the CPU reference; the GPU twin of the height function is still to do.

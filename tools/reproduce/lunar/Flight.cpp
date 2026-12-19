@@ -133,7 +133,7 @@ struct Flight {
     regolith::Patch patch;
     gfx::Device* device=nullptr;
     std::ofstream trace;
-    bool rendererReady=false,postReady=false,surfaceReady=false,patchReady=false,sitesReady=false;
+    bool rendererReady=false,postReady=false,surfaceReady=false,patchWanted=false,patchReady=false,sitesReady=false;
     // Keep at most one readback in flight. One state transition per finished
     // image, independent of GPU latency, display frequency or the wall clock.
     enum Status { Idle, Pending, Written, Failed };
@@ -180,8 +180,8 @@ struct Flight {
             }
         }
         if (options.mode!=Mode::Still || (options.distance<=4000 && options.site.empty())) {
-            patchReady=patch.init(dev,surface.ground());
-            if (!patchReady) return fail("regolith initialization");
+            patchWanted=true;
+            if (places.active()<0 && !groundCopernicus()) return fail("regolith initialization");
             ecs.add<Body>(ecs.create(),Body{true});
         }
         if (!interactive()) {
@@ -197,6 +197,13 @@ struct Flight {
                     dev.info().backend==gfx::Backend::Metal ? "Metal" : "RHI");
     }
 
+    // The modelled regolith at Copernicus and the maps around it.
+    bool groundCopernicus() {
+        if (surfaceReady && !surface.stream(0,true)) return false;
+        if (patchWanted && !patchReady) patchReady=patch.init(*device,surface.ground());
+        return !patchWanted || patchReady;
+    }
+
     bool visit(int at) {
         if (!places.select(ecs,at,terrain::WorldSurface::anchorLatitude(),
                            terrain::WorldSurface::anchorLongitude(),surface.centre())) return false;
@@ -207,8 +214,14 @@ struct Flight {
             auto base=[&](float x,float z){return places.heightAt(x,z);};
             ground.begin(places.carves(),0x51e0u+uint32_t(at),base);
             ground.update(*device,0,0,true);   // the first pair is built around the landing
-            surface.setFrame(render::mat4::translate({0,-site::SitePatch::sink,0})*places.anchorToSite(),true);
-        } else surface.setFrame(render::mat4{},false);
+            surface.setFrame(render::mat4::translate({0,-site::SitePatch::sink,0})*places.anchorToSite(),true,
+                             terrain::WorldSurface::fromAnchor(places.site()->lat,places.site()->lon));
+            // The patch borrows the region's maps, which may now go away.
+            if (patchReady) { patch.shutdown(*device); patchReady=false; }
+        } else {
+            surface.setFrame(render::mat4{},false);
+            if (!groundCopernicus()) return false;
+        }
         std::printf("Lunar site: %s\n",at>=0 ? places.site()->name.c_str() : "Copernicus");
         std::fflush(stdout);
         return true;
@@ -378,7 +391,11 @@ struct Flight {
         const float pad=std::clamp(.05f*reach,.01f,10.f);
         renderer.setShadowBounds({-reach,-reach,-reach},{reach,.35f*reach,reach});
         renderer.setShadowPrecision(pad,pad,pad,1.35f,3.0f);
-        if (surfaceReady) surface.setCamera(camera,w,h);
+        if (surfaceReady) {
+            // Captures wait for the maps, so a frame never depends on timing.
+            if (!surface.stream(d,!interactive())) return fail("Copernicus maps");
+            surface.setCamera(camera,w,h);
+        }
         const int axis=options.single ? 1 : (!interactive() && d<=7 ? 4 : 2);
         prisma.setMacroRasterSampling(axis);
         const auto [rw,rh]=prisma.renderSizeForOutput(w,h);
