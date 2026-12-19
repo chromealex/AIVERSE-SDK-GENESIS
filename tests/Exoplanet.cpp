@@ -238,6 +238,25 @@ void phase2() {
     const auto k=planet(R"({"planet":"k2-18b","biomes":false,"evolve":false})");
     const auto* hy=habitat(k,"under-envelope");
     CHECK(hy && (*hy)["speculative"].boolean() && (*hy)["sources"].arr.size()==3);
+    CHECK(k["biochemistry"]["chemistry"].str().find("No surface")==0);
+    CHECK(k["derived"]["ageGyr"]["how"].str().find("Guinan")!=std::string::npos);
+    CHECK(k["derived"]["xuvNowEarth"]["how"].str().find("Rukdee")!=std::string::npos);
+    // The hycean hypothesis, posed: only the hydrogen layer is given. The ocean's
+    // temperature, the liquid window of the layer and the life come out of the model:
+    // a hot ocean of microbes, no oxygen in hydrogen, every habitat speculative.
+    const auto hc=planet(R"({"planet":"k2-18b","hycean":true,"biomes":false,"evolve":false})");
+    CHECK(hc["verdict"]["surface"].str()=="hycean" && hc["derived"]["pressurePa"]["source"].str()=="assumed");
+    CHECK(hc["verdict"]["liquidWater"].boolean() && hc["verdict"]["stage"].str()=="microbial");
+    CHECK(value(hc,"oxygenPermille")==0 && hc["biochemistry"]["speculative"].boolean());
+    CHECK(value(hc,"hyceanLiquidMinPa")>1e4 && value(hc,"hyceanLiquidMaxPa")>value(hc,"hyceanLiquidMinPa") && value(hc,"hyceanLiquidMaxPa")<1e7);
+    for (const auto& h : hc["biochemistry"]["habitats"].arr) CHECK(h["speculative"].boolean());
+    // The gases a spectrum sees come from the mass, light and heat, not from JWST:
+    // a metal-rich hydrogen air with methane; the ocean takes up ammonia.
+    CHECK(value(k,"envelopeMetallicity")>10 && value(k,"envelopeMetallicity")<200);
+    CHECK(value(k,"spectrumMethanePpm")>1e3 && value(k,"quenchCarbonK")>800);
+    CHECK(value(hc,"spectrumAmmoniaPpm")<value(k,"spectrumAmmoniaPpm") && value(hc,"liquidOceanKm")>10);
+    // Too thick a layer boils the ocean.
+    CHECK(!planet(R"({"planet":"k2-18b","hycean":true,"pressurePa":3000000,"biomes":false,"evolve":false})")["verdict"]["liquidWater"].boolean());
     // A dry Titan: liquid methane-ethane at the surface, ranked below water would be.
     const auto t=planet(R"({"name":"dry Titan","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
                         R"("radiusEarth":0.36,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");

@@ -457,6 +457,62 @@ Kepler-452 b, LHS 1140 b and K2-18 b within 5 %. Today's XUV falls with the meas
 LHS 1140 b 25 → 6 times Earth's, Teegarden's Star b 102 → 23; TRAPPIST-1 doubles (it is
 still saturated). Mars from astronomy alone is 1.5 kPa (real 0.61), inside its band.
 
+## K2-18 b against JWST
+
+The model is never told what JWST saw: the catalogue holds only the star, the
+orbit (age 2.4 ± 0.6 Gyr, Guinan & Engle 2019; e = 0.20 ± 0.08, Sarkis et al.
+2018), the mass, the radius and the measured X-ray (Rukdee et al. 2026). The
+spectra are the check. Observed (Hu et al. 2025, four NIRSpec transits; the
+reanalysis of Schmidt et al. 2025 agrees on CH4 and finds no DMS): an air
+dominated by H2, log CH4 = −1.06 (+0.24 −0.37), log CO2 = −3.35 (+0.66 −0.80),
+no NH3 (< 10^−5.6, 2σ), no H2O above a cold trap below 215 K (2σ), which needs a
+Bond albedo of at least 0.3 (2σ).
+
+| | default (envelope) | `hycean: true` (1 bar of H2 posed) | JWST |
+|---|---|---|---|
+| main gas | H2 (+He) | H2 (posed) | H2 ✓ |
+| log CH4 | −1.87 | −1.67 | −1.06 (+0.24 −0.37): ~2σ low both |
+| log CO2 | −3.66 | −14 | −3.35 (+0.66 −0.80): envelope ✓, hycean **missed** |
+| log CO | −2.09 | −18 | not detected (upper limit) |
+| log NH3 | −4.04 | −4.68 | < −5.6 (2σ): **both missed**, the ocean lowers it ~8× too little |
+| log H2O | −2.68 | −2.36 | < −5.25 (1σ): **both missed**, the cold trap is too warm |
+| Bond albedo | 0.23 (notional) | 0.33 (the column's day-side cloud deck) | ≥ 0.3 (2σ) ✓ |
+| cold trap | 224 K | 213 K = T_eq 2^−1/4 | < 215 K (2σ) |
+| surface | none | ocean 89 °C mean, day side 133 °C, night 43 °C; liquid 190 km | not seen |
+
+The gases come from `src/ExoplanetEnvelope.h`, not from the spectrum: metals
+49 times solar from the planet's mass (Thorngren et al. 2016), C, N, O in the
+Sun's ratios; a grey Milne-Eddington profile on the H2 adiabat with the
+interior heat of the model (T_int 40 K); carbon frozen where CO → CH4 is slower
+than mixing (1216 K, 18 bar; K_zz = 1e8 cm²/s assumed) and nitrogen at 1514 K
+(Zahnle & Marley 2014); JANAF equilibrium there; water above its coldest
+saturated level. Under a hycean layer the gases sit in equilibrium at the
+ocean's surface and Henry's law takes the soluble ones into a liquid layer
+down to ice VI/VII.
+
+Liquid window of the layer (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`): 0.42–3.2
+bar of H2, the same column at 0.1–100 bar with nothing tuned. Leconte et al.
+(2024, 3D) need a Bond albedo above ~0.5 for an ocean under K2-18 b's
+hydrogen; the column keeps a hot one at 0.33, with the day side above boiling:
+the 1D mean is the optimistic case. Without resupply the 1 bar of H2 escapes in
+~30 Myr (XUV energy limited).
+
+What it says: H2, methane within a factor of 4–7, the albedo and the envelope's
+CO2 come out of the model. Three misses, each with its cause:
+- **Water** stays at 10^−2.7 instead of < 10^−5.25: the grey profile has no
+  stratosphere colder than the skin (224 K), so water is not cold-trapped. A
+  non-grey upper air (CH4 cooling) is needed.
+- **Ammonia** stays at 10^−4 in both: the envelope quenches nitrogen hot but
+  not hot enough for N2; the hycean ocean dissolves only neutral NH3. Ammonium
+  (NH4+) at the ocean's pH would take ~10³ times more; the pH needs the
+  ocean's carbonate chemistry.
+- **CO2 under a hycean layer** vanishes: at 89 °C equilibrium turns all carbon
+  into CH4. On a real ocean CO2 comes from the water's dissolved carbon, which
+  is not modelled.
+
+Neither scenario fits all of JWST yet; on these gases the envelope misses two
+(H2O, NH3), the hycean three (H2O, NH3, CO2).
+
 ## Spread from the catalogue errors
 
 `genesis_exoplanet --uncertainty [samples]` runs every catalogue planet 256
@@ -479,7 +535,7 @@ percentile of the key numbers and the share of samples per verdict:
 | TOI-700 d | 0.861 (0.766-0.964) | 4 (-1-10) | 4.63e+04 (1.5e+04-1.13e+05) | 0.00977 (0.00253-0.0253) | temperate 89%, runaway 11%, dry 0% | plants 89%, none 11%, subsurface 0% |
 | LHS 1140 b | 0.443 (0.413-0.48) | 14 (14-15) | 4.96e+05 (4.56e+05-5.37e+05) | 1.54e-06 (7.78e-07-3.11e-06) | temperate 100% | plants 100% |
 | Teegarden's Star b | 1.09 (0.835-1.35) | 8 (-3-29) | 611 (71.6-5.85e+04) | 0 (0-6.88e-05) | temperate 29%, airless 42%, runaway 20%, dry 9%, frozen 1% | plants 27%, none 69%, subsurface 2%, microbial 2% |
-| K2-18 b | 0.998 (0.912-1.07) | 123 (115-129) | 9.65e+05 (9.12e+05-1.02e+06) | 0 (0-0) | envelope 98%, temperate 2% | none 98%, plants 2% |
+| K2-18 b | 1.02 (0.938-1.09) | 124 (116-132) | 9.62e+05 (9.22e+05-1.02e+06) | 0 (0-0) | envelope 99%, temperate 1% | none 99%, plants 1% |
 
 Median (16th-84th percentile) of 256 samples of the catalogue errors; shares of the samples.
 

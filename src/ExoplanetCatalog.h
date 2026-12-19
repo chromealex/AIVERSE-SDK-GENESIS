@@ -25,12 +25,18 @@ struct Entry {
 namespace catalog {
 inline void err(Input& p,const char* key,double minus,double plus) { p.errors[key]={minus,plus}; }
 inline void err(Input& p,const char* key,double sigma) { p.errors[key]={sigma,sigma}; }
+// A measured X-ray luminosity and the paper it comes from: the reply cites it
+// for today's XUV instead of the planet's reference.
+inline void xray(Input& p,double logLx,const char* cite) {
+    p.logXrayErgS=logLx;
+    p.cites["xuvTodayPerBolPpm"]=cite; p.cites["xuvNowEarth"]=cite;
+}
 // Measured X-ray luminosities of the host stars (log10 erg/s, ~0.1-2.4 keV,
 // quiescent where flares were separated): Input::logXrayErgS. The Sun's is the
 // middle of its cycle (Judge et al. 2003).
 inline Input sun(Input p) {
     p.teffK=5772; p.luminositySun=1; p.massSun=1; p.radiusSun=1; p.ageGyr=4.57;
-    p.logXrayErgS=detail::sunLogXray;
+    xray(p,detail::sunLogXray,"Judge, Solomon & Ayres 2003, ApJ 593, 534: the Sun's X-ray over its cycle");
     return p;
 }
 inline Input earth() {
@@ -66,7 +72,7 @@ inline Input trappist(const char* name,double a,double days,double m,double r) {
     Input p;
     p.name=name;
     p.teffK=2566; p.luminositySun=5.50e-4; p.massSun=0.0898; p.radiusSun=0.1192; p.ageGyr=7.6;
-    p.logXrayErgS=26.80;    // XMM: L_X / L_bol 2-4e-4 (Wheatley et al. 2017), the middle
+    xray(p,26.80,"Wheatley et al. 2017, MNRAS 465, L74: XMM X-ray of TRAPPIST-1");    // L_X / L_bol 2-4e-4, the middle
     p.flareSlope=0.61; p.flareIntercept=18.1;   // Evryscope + K2, bolometric (Glazer et al. 2020)
     p.semiMajorAU=a; p.periodDays=days; p.massEarth=m; p.radiusEarth=r;
     // log L = -3.26 +0.01 -0.02.
@@ -89,7 +95,7 @@ inline Input proximab() {
     Input p;
     p.name="Proxima Centauri b";
     p.teffK=2900; p.luminositySun=1.51e-3; p.massSun=0.1221; p.radiusSun=0.141; p.ageGyr=4.85;
-    p.logXrayErgS=26.93;    // L_X / L_bol 10^-3.83, flares averaged in (Ribas et al. 2017)
+    xray(p,26.93,"Ribas et al. 2017, A&A 603, A58: Proxima's high-energy output");    // L_X / L_bol 10^-3.83, flares averaged in
     p.flareSlope=0.98; p.flareIntercept=30.6;   // Evryscope with the superflare, bolometric (Howard et al. 2018)
     p.semiMajorAU=0.04848; p.periodDays=11.18465; p.eccentricity=0; p.minimumMassEarth=1.055;
     err(p,"starTemperatureK",100); err(p,"starLuminositySun",0.068e-3,0.071e-3); err(p,"starMassSun",0.0022);
@@ -143,7 +149,7 @@ inline Input lhs1140b() {
     Input p;
     p.name="LHS 1140 b";
     p.teffK=3096; p.luminositySun=0.00398; p.massSun=0.1844; p.radiusSun=0.2159; p.ageGyr=5;
-    p.logXrayErgS=26.13;    // XMM 1.34e26 erg/s (Foster et al. 2022)
+    xray(p,26.13,"Foster et al. 2022: XMM X-ray of LHS 1140");    // 1.34e26 erg/s
     p.semiMajorAU=0.0946; p.periodDays=24.73723; p.eccentricity=0; p.massEarth=5.60; p.radiusEarth=1.730;
     // Age is a lower limit: held, not sampled.
     err(p,"starTemperatureK",48); err(p,"starMassSun",0.0045); err(p,"starRadiusSun",0.0030);
@@ -155,7 +161,7 @@ inline Input teegardenb() {
     Input p;
     p.name="Teegarden's Star b";
     p.teffK=2904; p.luminositySun=7.3e-4; p.massSun=0.097; p.radiusSun=0.107; p.ageGyr=8;
-    p.logXrayErgS=25.62;    // Chandra + XMM quiescent 3.6-4.2e25 erg/s (Fuhrmeister et al. 2024)
+    xray(p,25.62,"Fuhrmeister et al. 2024: Chandra and XMM X-ray of Teegarden's Star");    // quiescent 3.6-4.2e25 erg/s
     p.semiMajorAU=0.0259; p.periodDays=4.906; p.minimumMassEarth=1.16;
     // Dreizler et al. 2024 errors (their Teff 3034 +-45 K; the 2904 K kept here is Schweitzer et al. 2019).
     err(p,"starTemperatureK",45); err(p,"starMassSun",0.010); err(p,"starRadiusSun",0.012);
@@ -167,11 +173,17 @@ inline Input k218b() {
     Input p;
     p.name="K2-18 b";
     p.teffK=3457; p.luminositySun=0.0253; p.massSun=0.4951; p.radiusSun=0.4445;
-    p.logXrayErgS=26.85;    // XMM MOS1, 0.2-2 keV (Rukdee et al. 2026)
+    // Age from the star's rotation and activity (Guinan & Engle 2019, 2.4 +- 0.6 Gyr);
+    // Sairam & Madhusudhan 2025 give 2.9-3.1 Gyr, inside its error.
+    p.ageGyr=2.4; p.cites["ageGyr"]="Guinan & Engle 2019, RNAAS 3, 189: age and X-UV of K2-18";
+    xray(p,26.85,"Rukdee et al. 2026, A&A 707, A219: XMM X-ray of K2-18 (MOS1, 0.2-2 keV)");
     p.semiMajorAU=0.1591; p.periodDays=32.940; p.massEarth=8.63; p.radiusEarth=2.61;
+    // HARPS + CARMENES radial velocities (Sarkis et al. 2018): 0.20 +- 0.08.
+    p.eccentricity=0.20; p.cites["eccentricity"]="Sarkis et al. 2018, AJ 155, 257: CARMENES and HARPS orbit of K2-18 b";
     // Benneke et al. 2019 errors (log L -1.60 +0.03 -0.04).
     err(p,"starTemperatureK",39); err(p,"starLuminositySun",0.00222,0.00177); err(p,"starMassSun",0.0043);
     err(p,"starRadiusSun",0.0148); err(p,"semiMajorAU",0.00047,0.00046); err(p,"massEarth",1.35); err(p,"radiusEarth",0.087);
+    err(p,"ageGyr",0.6); err(p,"eccentricity",0.08);
     return p;
 }
 } // namespace catalog

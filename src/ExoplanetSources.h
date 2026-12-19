@@ -4,6 +4,7 @@
 // for every source. Model: Exoplanet.h; docs: docs/exoplanet.md.
 #include "Exoplanet.h"
 #include "ExoplanetCatalog.h"
+#include "ExoplanetEnvelope.h"
 #include <string>
 #include <string_view>
 #include <vector>
@@ -111,6 +112,15 @@ inline const std::vector<Link>& links() {
         {s::madhusudhan21,"https://doi.org/10.3847/1538-4357/abfd9c"},
         {s::shorttle24,"https://doi.org/10.3847/2041-8213/ad206e"},
         {s::wogan24,"https://doi.org/10.3847/2041-8213/ad2616"},
+        {envelope::ref::thorngren16,"https://doi.org/10.3847/0004-637X/831/1/64"},
+        {envelope::ref::asplund09,"https://doi.org/10.1146/annurev.astro.46.060407.145222"},
+        {envelope::ref::zahnle14,"https://doi.org/10.1088/0004-637X/797/1/41"},
+        {envelope::ref::janaf98,"https://janaf.nist.gov/"},
+        {envelope::ref::guillot10,"https://doi.org/10.1051/0004-6361/200913396"},
+        {envelope::ref::sander15,"https://doi.org/10.5194/acp-15-4399-2015"},
+        {envelope::ref::wagner11,"https://doi.org/10.1063/1.3657937"},
+        {s::leconte24,"https://doi.org/10.1051/0004-6361/202348928"},
+        {s::hu25,"https://arxiv.org/abs/2507.12622"},
         {s::davies10,"https://doi.org/10.5194/se-1-5-2010"},
         {s::petrenko99,""},
         {r::luger15,"https://doi.org/10.1089/ast.2014.1231"},
@@ -192,6 +202,17 @@ inline const std::vector<How>& table() {
         {"magneticPermille","field ~ sqrt(M) min(1, (24 h / day)^0.2), rough",{}},
         {"uvbEarthTop","S x Planck share of 280-315 nm vs the Sun's: UV-B at the top of the air",{r::rugheimer15,r::segura03}},
         {"rainMm","900 mm S (1 - A) / 0.70 e^(0.02 dT) sqrt(ocean / 0.71)",{}},
+        {"envelopeMetallicity","metals of the hydrogen envelope Z_p / Z_* = 9.7 (M / M_jup)^-0.45, the star solar; C, N, O in the Sun's ratios",{envelope::ref::thorngren16,envelope::ref::asplund09}},
+        {"quenchCarbonK","temperature where CO -> CH4 (t = 1.5e-6 s / P m^-0.7 e^(42000/T)) becomes faster than mixing H^2 / K_zz, K_zz = 1e8 cm2/s, down a grey Milne-Eddington profile (tau = (P / 0.1 bar)^2) on the H2 adiabat",{envelope::ref::zahnle14,envelope::ref::guillot10}},
+        {"quenchCarbonBar","pressure of quenchCarbonK",{envelope::ref::zahnle14,envelope::ref::guillot10}},
+        {"quenchNitrogenK","temperature where N2 -> NH3 (t = 1e-7 s / P e^(52000/T)) becomes faster than mixing, same profile",{envelope::ref::zahnle14,envelope::ref::guillot10}},
+        {"coldTrapK","temperature of the level where water's saturated share is lowest (envelope), or the skin T_eq 2^-1/4 (hycean)",{envelope::ref::guillot10}},
+        {"liquidOceanKm","liquid water under a hycean layer down to ice VI / VII (melting 0.632 GPa at 273 K, 2.216 GPa at 355 K), depth = P_melt / (rho g)",{envelope::ref::wagner11}},
+        {"spectrumMethanePpm","CH4 above the cold trap: CO + 3 H2 = CH4 + H2O at the carbon quench (envelope) or at the ocean surface (hycean), JANAF free energies",{envelope::ref::janaf98,envelope::ref::zahnle14}},
+        {"spectrumCarbonDioxidePpm","CO2 above the cold trap: CO + H2O = CO2 + H2 at the same point; under a hycean layer dissolved by Henry's law into the liquid ocean",{envelope::ref::janaf98,envelope::ref::sander15}},
+        {"spectrumCarbonMonoxidePpm","CO above the cold trap, same equilibrium",{envelope::ref::janaf98}},
+        {"spectrumWaterPpm","H2O above the cold trap: the lower of the equilibrium share and saturation at the cold trap",{envelope::ref::janaf98}},
+        {"spectrumAmmoniaPpm","NH3 above the cold trap: N2 + 3 H2 = 2 NH3 at the nitrogen quench (envelope) or at the surface, dissolved into the ocean by Henry's law (hycean; no NH4+ speciation)",{envelope::ref::janaf98,envelope::ref::zahnle14,envelope::ref::sander15}},
         {"heatFluxMilliW","Earth's 87 mW/m2 x M / R^2 x (age / 4.57 Gyr)^-0.5 (radiogenic heat per mass, decaying), plus tidalHeatMilliW",{s::davies10,tide::ref::barr18}},
         {"tidalHeatMilliW","locked eccentric orbit: E = (21/2) (-Im k2) R^5 w^5 e^2 / G over 4 pi R^2, Maxwell mantle at the stable temperature where tide meets convection (melt-weakened rock, B = 25, core left out); a floor: Io comes out 0.37 W/m2 against ~2 observed",{tide::ref::barr18,tide::ref::lainey09}},
         {"youngRunawayMyr","the age until which L(t) / a^2 stayed above the runaway edge (BHAC15 track scaled to today's luminosity, T_eff(t), this planet's mass), from 10 Myr",{r::baraffe15,r::kopparapu14,r::barnes16,r::bourrier17}},
