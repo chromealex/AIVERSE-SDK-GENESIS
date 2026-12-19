@@ -181,6 +181,21 @@ inline void texturize(r::Model& m) {
         sets[size_t(k)].mr=int(m.images.size()); m.images.push_back(std::move(maps.mr));
         if (withBase) { sets[size_t(k)].base=int(m.images.size()); m.images.push_back(std::move(maps.colour)); }
     };
+    // NASA's flag and lettering panels sit on flat amber; on the real LM they
+    // are painted dark grey (Apollo 16 photograph). Recolour that background,
+    // with a mottled, scuffed finish, and keep the flag and lettering.
+    for (auto& img:m.images) {
+        if (img.width<800 || img.rgba.size()<size_t(img.width)*img.height*4) continue;
+        for (int y=0;y<img.height;++y) for (int x=0;x<img.width;++x) {
+            auto* px=&img.rgba[(size_t(y)*img.width+x)*4];
+            if (!(px[0]>170 && px[1]>100 && px[1]<160 && px[2]<50)) continue;
+            uint32_t h=uint32_t(x)*0x9E3779B1u^uint32_t(y)*0x85EBCA77u; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12;
+            const float grain=float(h&255u)/255.f;
+            const float blotch=.5f+.5f*std::sin(float(x)*.021f+std::sin(float(y)*.017f)*2.f)*std::sin(float(y)*.013f+1.3f);
+            const float v=.085f+.050f*blotch+.035f*grain;
+            px[0]=uint8_t(255*v); px[1]=uint8_t(255*v*1.02f); px[2]=uint8_t(255*v*1.06f);
+        }
+    }
     std::array<bool,4> made{};
     std::vector<bool> charted(m.vertices.size(),false);
     for (auto& mesh:m.meshes) for (auto& prim:mesh.primitives) {
