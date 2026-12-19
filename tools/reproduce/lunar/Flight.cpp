@@ -309,19 +309,20 @@ struct Flight {
         if (away) { nav.goal=std::max(nav.goal,2.); nav.distance=std::max(nav.distance,2.); }
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
         const int warmup=options.mode==Mode::Tour && index>options.first ? 1 : 10;
-        // STRATA refines one hierarchy level per frame. Away from Copernicus
-        // a still waits until the streamed frontier stops changing.
+        // STRATA refines one hierarchy level per frame. A still waits until the
+        // streamed frontier stops changing: on a busy machine the pages arrive
+        // late, and the coarsest globe is a flat grey.
         bool settled=true;
         // A tour waits for it on every frame too: a frame taken while the
         // frontier is still refining shows other detail than its neighbours
         // and reads as a one-frame flash in the film.
         const bool tour=options.mode==Mode::Tour;
-        if ((away || tour) && surfaceReady && !interactive()) {
+        if (surfaceReady && !interactive()) {
             const auto& t=surface.stats();
             stable=(t.depth.hi==lastDepth && t.resident==lastResident) ? stable+1 : 0;
             lastDepth=t.depth.hi;
             lastResident=t.resident;
-            settled=stable>=(tour ? 3 : 4) || settle>=(tour ? 90 : 600);
+            settled=stable>=(tour ? 3 : 12) || settle>=(tour ? 90 : 600);
         }
         const bool record=!interactive() && status==Idle && settle++>=warmup && settled;
         if (record) capture(dev);
