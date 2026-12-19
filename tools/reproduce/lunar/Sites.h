@@ -232,6 +232,7 @@ public:
     // docs/lunar/craft/<kind>.glb, baked in metres with footpads at y=0
     // (tools/reproduce/lunar/nasa_lm.py for the Apollo LM descent stage).
     static std::unique_ptr<r::Model> detailed(const fs::path& folder,craft::Kind kind) {
+        craft::tex::foilDir=folder/"craft"/"foil";
         if (kind!=craft::Kind::Lm) return nullptr;
         const auto path=folder/"craft"/"lm.glb";
         if (!fs::exists(path)) return nullptr;

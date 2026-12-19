@@ -8,6 +8,7 @@
 // with their bus bars. No texture is copied from a photograph.
 #pragma once
 #include "engine/game/gen/GenNoise.h"
+#include "FoilLoad.h"
 #include "engine/render/Model.h"
 
 #include <algorithm>
@@ -94,6 +95,10 @@ Maps bake(const char* name,float normalStrength,Fn&& texel) {
 // from its slope against a fixed light, so light and dark come from fold
 // tilt (no drawn seams): bright gold facing the sun, near-black amber away.
 inline Maps foil(bool gold) {
+    {   // photographic CC0 maps when shipped
+        Maps loaded;
+        if (loadFoil(gold,loaded.colour,loaded.normal,loaded.mr)) return loaded;
+    }
     Field f(gold ? 11 : 12);
     auto height=[&](float x,float y) {
         const float wx=x+38.f*f.noise(x,y,170,21),wy=y+38.f*f.noise(x,y,170,22);
