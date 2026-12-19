@@ -60,6 +60,9 @@ struct Config {
     I parasitePermille=0;
     I parasiteCostPermille=0;
     I pollinationPermille=1000;
+    // Fed by another population (FoodWeb.h): the light comes only from what is put in the
+    // pantry (State::solar_J, topped up by feed()), never from a star.
+    bool fed=false;
 };
 
 struct Bits { int bias=0, share=0, tag=0; };
@@ -79,6 +82,8 @@ struct State {
     Config config;
     I index=0, solar_J=0, heat_J=0, spill_J=0, supplied_J=0;
     I births=0, deaths=0, maxDepth=0, coexist=0;
+    I eaten=0, eaten_J=0;   // bodies taken by predators (FoodWeb.h) and their energy: out of this ledger
+    I fed_J=0;              // fed populations: food put in the pantry so far
     std::vector<Node> nodes;
     std::vector<Life> life;
     std::vector<Lot> lots;
@@ -205,7 +210,7 @@ inline State opening(const Config& c) {
 }
 
 inline I total(const State& s) {
-    I energy=s.heat_J+s.spill_J;
+    I energy=s.heat_J+s.spill_J+s.eaten_J;
     for (const auto& n:s.nodes) energy+=n.energy_J;
     return energy;
 }
@@ -216,8 +221,10 @@ inline void check(const State& s) {
     ensure(s.index>=0 && s.index<=s.config.windows && s.lots.size()==std::size_t(cap) &&
            s.nodes.size()==s.life.size() && s.nodes.size()<=s.lots.size() &&
            s.births+2-s.deaths==I(s.nodes.size()) && s.solar_J>=0 &&
-           s.solar_J<=s.config.solar_J && s.heat_J>=0 && s.spill_J>=0 && s.supplied_J>=0 &&
-           (s.config.renewable || s.solar_J+s.supplied_J==s.config.solar_J),"ecosystem history");
+           (s.config.fed || s.solar_J<=s.config.solar_J) && s.heat_J>=0 && s.spill_J>=0 && s.supplied_J>=0 &&
+           s.eaten>=0 && s.eaten<=s.deaths && s.eaten_J>=0 && s.fed_J>=0 &&
+           (s.config.fed ? s.solar_J+s.supplied_J==s.fed_J :
+            s.config.renewable || s.solar_J+s.supplied_J==s.config.solar_J),"ecosystem history");
     std::vector<I> owned(s.nodes.size(),0);
     for (I j=0;j<cap;++j) {
         const auto& l=s.lots[j];
@@ -298,7 +305,9 @@ inline Step propose(const State& s) {
         t.rows.push_back(r);
     }
     // C15 offer and C14 patch split (no climate stress: an even split).
-    t.light_J=c.renewable ? dose(c,s.index) : std::min(s.solar_J,dose(c,s.index));
+    // A fed population eats from its pantry, day or night, up to peak_J a window.
+    t.light_J=c.fed ? std::min(s.solar_J/packet_J*packet_J,c.peak_J) :
+              c.renewable ? dose(c,s.index) : std::min(s.solar_J/packet_J*packet_J,dose(c,s.index));
     // Without its pollinators the land makes less food: whole packets only.
     if (c.pollinationPermille<1000) t.light_J=t.light_J*c.pollinationPermille/1000/packet_J*packet_J;
     const I second=t.light_J/packet_J/2;
@@ -510,7 +519,7 @@ inline State advance(const State& s,const Step& t) {
     ++next.index;
     next.births+=I(b);
     next.deaths+=deaths;
-    if (!s.config.renewable) next.solar_J-=t.light_J;
+    if (!s.config.renewable || s.config.fed) next.solar_J-=t.light_J;
     next.supplied_J+=t.light_J;
     next.spill_J+=t.spill_J;
     next.heat_J+=t.heat_J;
@@ -519,6 +528,28 @@ inline State advance(const State& s,const Step& t) {
     next.coexist+=line[0] && line[1];
     check(next);
     return next;
+}
+
+// A predator takes the body `id` (FoodWeb.h): it leaves this ledger with its energy, its lot
+// becomes waste like any dead body. Returns the energy taken.
+inline I take(State& s,I id) {
+    const auto it=std::lower_bound(s.nodes.begin(),s.nodes.end(),id,[](const Node& n,I x){ return n.id<x; });
+    ensure(it!=s.nodes.end() && it->id==id,"ecosystem prey");
+    const auto j=std::size_t(it-s.nodes.begin());
+    const I e=it->energy_J;
+    for (auto& l:s.lots) if (l.pool==Pool::bound && l.owner==id) l={l.id,-1,Pool::waste};
+    s.nodes.erase(s.nodes.begin()+std::ptrdiff_t(j));
+    s.life.erase(s.life.begin()+std::ptrdiff_t(j));
+    ++s.deaths; ++s.eaten;
+    s.eaten_J+=e;
+    check(s);
+    return e;
+}
+// Food for a fed population: whole packets go to its pantry.
+inline void feed(State& s,I joules) {
+    ensure(s.config.fed && joules>=0 && joules%packet_J==0,"ecosystem feed");
+    s.solar_J+=joules;
+    s.fed_J+=joules;
 }
 
 // The ECS system: advance one ecosystem entity by one window, atomically.

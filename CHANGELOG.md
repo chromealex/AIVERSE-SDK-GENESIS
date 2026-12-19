@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `ecosystem`: [hunters and prey](docs/ecosystem.md#хищники-и-жертвы-srcfoodwebh) (`src/FoodWeb.h`, C++ only). Two populations joined by the food web: hunters have no light and live on the body energy of the prey they catch (80 % assimilated, the rest heat), with a saturating catch rate and a refuge for the prey. Both ledgers stay exact. New `Config::fed`, `take` and `feed`; populations without `fed` are unchanged.
+
 - `ecosystem`: [parasites and pollinators inside the population](docs/ecosystem.md#паразиты-и-опылители). Carriers (a lifelong hashed draw) pay extra waking upkeep to heat, and lost pollinators cut the light that becomes food. Set by hand (`parasitePermille`, `parasiteCostPermille`, `pollinationPermille`) or taken from the planet's own biomes with `"ties": true` (`"pollinators": false` removes them). The ledger stays exact; replies without these keys are byte-identical.
 
 - `exoplanet`: [flares](docs/exoplanet.md#physics-and-sources). Where the star's flare frequency is measured (Proxima Centauri, TRAPPIST-1), the reply gives its superflares per year, the flare energy reaching the planet against Proxima b's (`flareDoseProxima`) and the ozone an Earth-like air would lose in 5 years if the flares carry proton events (`flareOzoneLossPermille`, Proxima b 90 % after Howard et al. 2018). Reported only; verdicts unchanged.

@@ -2,9 +2,12 @@
 // and the packaged plugin method. Runs in both numeric modes.
 #include "Ecosystem.h"
 #include "EcosystemReply.h"
+#include "FoodWeb.h"
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
 #include <cstdio>
+#include <tuple>
+#include <vector>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
@@ -311,6 +314,43 @@ void checkTies() {
         invoke("ecosystem",bad,false);
 }
 
+// The food web (FoodWeb.h): hunters live on the prey they catch; both ledgers and the web close.
+void checkFoodWeb() {
+    eco::WebConfig c;
+    c.prey.seed="web"; c.prey.capacity=64; c.prey.windows=4096; c.prey.renewable=true; c.prey.peak_J=320;
+    c.prey.enabled.genome=true; c.prey.enabled.mortality=true;
+    c.hunters=c.prey; c.hunters.seed="web-hunters"; c.hunters.capacity=16; c.hunters.fed=true; c.hunters.renewable=false; c.hunters.solar_J=0;
+    auto run=[&](const eco::WebConfig& k,int windows) {
+        auto w=eco::open(k);
+        std::vector<long long> prey, hunters;
+        for (int i=0;i<windows;++i) {
+            eco::step(w);
+            CHECK(eco::balanced(w));
+            prey.push_back((long long)w.prey.nodes.size()); hunters.push_back((long long)w.hunters.nodes.size());
+        }
+        return std::make_tuple(w,prey,hunters);
+    };
+    const auto [w,prey,hunters]=run(c,4096);
+    auto off=c; off.attackPermille=0;
+    const auto [w0,prey0,hunters0]=run(off,4096);
+    auto mean=[](const std::vector<long long>& v,std::size_t from) { double s=0; for (std::size_t i=from;i<v.size();++i) s+=double(v[i]); return s/double(v.size()-from); };
+    auto open=c; open.refugePermille=0;
+    const auto [wn,preyn,huntersn]=run(open,4096);
+    std::printf("food web: %lld kills in %lld hunts; prey alive %.1f (without hunting %.1f), hunters %.1f (%.1f); eaten %lld J, fed %lld J, digestion %lld J; "
+                "without cover: prey %lld, hunters %lld at the end after %lld kills\n",
+                (long long)w.kills,(long long)w.hunts,mean(prey,1024),mean(prey0,1024),mean(hunters,1024),mean(hunters0,1024),
+                (long long)w.prey.eaten_J,(long long)w.hunters.fed_J,(long long)w.digestion_J,preyn.back(),huntersn.back(),(long long)wn.kills);
+    // Hunting thins the prey and feeds the hunters; without it the hunters starve out.
+    CHECK(w.kills>0 && w.prey.eaten==w.kills && mean(prey,1024)<mean(prey0,1024));
+    CHECK(mean(hunters,1024)>0 && hunters.back()>0 && hunters0.back()==0);
+    // The refuge keeps the prey: with none the hunters eat it out and starve after it.
+    CHECK(prey.back()>0 && preyn.back()==0 && huntersn.back()==0);
+    CHECK(w.hunters.fed_J>0 && w.hunters.fed_J*1000<=w.prey.eaten_J*c.assimilationPermille);
+    // Same seeds, same web.
+    const auto [w2,prey2,hunters2]=run(c,4096);
+    CHECK(prey2==prey && hunters2==hunters && w2.kills==w.kills);
+}
+
 void printForms() {
     for (auto [gravity,hazard]:{std::pair{1000L,0L},{1000L,8L},{300L,0L},{3000L,0L}}) {
         const auto s=evolve(planet("forms",gravity,hazard));
@@ -333,6 +373,7 @@ int main(int argc,char** argv) try {
     checkGenome();
     checkPlugin();
     checkTies();
+    checkFoodWeb();
     std::cout<<"ecosystem ok\n";
     return 0;
 } catch (const std::exception& e) {
