@@ -203,14 +203,26 @@ inline void texturize(r::Model& m) {
         if (k==0) { mat.baseTex=set.base; mat.baseColor={1,1,1,1}; mat.metallic=1; mat.roughness=1; }
         else if (k==1) { mat.metallic=1; mat.roughness=1; }
         else { mat.roughness=1; }
-        for (uint32_t i=0;i<prim.indexCount;++i) {
-            const auto v=m.indices[prim.firstIndex+i];
-            if (charted[v]) continue;
-            charted[v]=true;
-            auto& vert=m.vertices[v];
-            const auto uv=Builder::project(vert.pos,vert.nrm);
-            vert.uv={uv.x,uv.y};
+        // Unweld: every triangle gets its own vertices so that the box
+        // projection follows the face, not a normal averaged over a crease
+        // (smooth vertices on a large panel stretched the foil into streaks).
+        const uint32_t first=uint32_t(m.vertices.size());
+        for (uint32_t i=0;i+2<prim.indexCount;i+=3) {
+            const uint32_t id[3]={m.indices[prim.firstIndex+i],m.indices[prim.firstIndex+i+1],m.indices[prim.firstIndex+i+2]};
+            const auto p0=m.vertices[id[0]].pos,p1=m.vertices[id[1]].pos,p2=m.vertices[id[2]].pos;
+            auto face=r::cross(p1-p0,p2-p0);
+            const float len=std::sqrt(face.x*face.x+face.y*face.y+face.z*face.z);
+            if (len>1e-12f) face=face*(1.f/len); else face=m.vertices[id[0]].nrm;
+            for (int k=0;k<3;++k) {
+                auto vert=m.vertices[id[k]];
+                const auto uv=Builder::project(vert.pos,face);
+                vert.uv={uv.x,uv.y};
+                m.indices[prim.firstIndex+i+uint32_t(k)]=uint32_t(m.vertices.size());
+                m.vertices.push_back(vert);
+            }
         }
+        prim.firstVertex=first;
+        prim.vertexCount=uint32_t(m.vertices.size())-first;
     }
 }
 

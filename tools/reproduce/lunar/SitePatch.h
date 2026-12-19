@@ -23,8 +23,16 @@ using regolith::Patch;
 
 class SitePatch {
 public:
-    static constexpr int side=641;
-    static constexpr float half=sites::Sites::patchHalf;
+    // The coarse patch covers 14 m at 4.4 cm; the fine one covers 6 m at 1 cm
+    // around the landing, where the boot prints and ruts are, and the coarse
+    // patch leaves a hole under it.
+    static constexpr float fineHalf=6.f;
+    int side=641;
+    float half=sites::Sites::patchHalf;
+    bool fine=false;
+    float holeHalf=0;
+    void configureFine() { fine=true; half=fineHalf; side=1201; holeHalf=0; }
+    void configureCoarse() { fine=false; half=sites::Sites::patchHalf; side=641; holeHalf=fineHalf; }
     // The base grid is within 0.3 m of the exact facet; the globe is drawn
     // this much lower than the exact plane at the landing.
     static constexpr float sink=24.f;
@@ -68,10 +76,12 @@ public:
         }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
+        if (!fine) {
         rings[3]=ring(240,961,seed+4,0,false,.9f);
         rings[0]=ring(1250,801,seed+4,240,false,.9f);
         rings[1]=ring(8000,641,seed+4,1250,false,.9f);
         rings[2]=ring(64000,641,seed+4,8000,true,.9f);
+        }
         std::printf("site patch: %zu vertices, %zu triangles, %zu stones, %zu paths\n",
                     model->vertices.size(),model->indices.size()/3,rocks.stones.size(),carved.size());
         return true;
@@ -147,6 +157,7 @@ private:
         float h=.060f*n(3.1f,11)+.030f*n(1.3f,12)+.012f*n(.55f,13)+.004f*n(.21f,14)+.0012f*n(.083f,15);
         const float r=std::hypot(x,z);
         h*=smooth(.0f,2.0f,r)*.6f+.4f;
+        if (fine) return h-.05f*smooth(half-.12f,half,std::max(std::abs(x),std::abs(z)));   // skirt over the seam
         return h-1.4f*smooth(half-6.5f,half-.6f,r);
     }
     void mark(float x,float z,float radius) {
@@ -176,7 +187,9 @@ private:
         mark(x,z,.3f);
         each(x,z,x,z,a*1.5f,[&](int i,int j,float px,float pz) {
             const float dx=px-x,dz=pz-z;
-            const float u=(dx*c+dz*s)/a,v=(-dx*s+dz*c)/b;
+            const float u=(dx*c+dz*s)/a;
+            const float waist=1-.30f*std::exp(-(u+.15f)*(u+.15f)*7.f)+.12f*std::exp(-(u-.6f)*(u-.6f)*6.f);   // heel, arch, ball
+            const float v=(-dx*s+dz*c)/(b*waist);
             const float q=u*u+v*v;
             if (q>2.4f) return;
             float depth=q<1 ? .026f*std::pow(1-q,.5f) : 0.f;
@@ -266,7 +279,10 @@ private:
             v.color=Patch::grey(bed);
             const uint32_t k=uint32_t(m.vertices.size());
             m.vertices.push_back(v);
-            if (i && j) m.indices.insert(m.indices.end(),{k-side-1,k-1,k-side,k-side,k-1,k});
+            if (i && j) {
+                if (holeHalf>0 && std::max(std::abs(x),std::abs(coord(i-1)))<=holeHalf && std::max(std::abs(z),std::abs(coord(j-1)))<=holeHalf) continue;
+                m.indices.insert(m.indices.end(),{k-side-1,k-1,k-side,k-side,k-1,k});
+            }
         }
         auto& primitives=m.meshes[0].primitives;
         r::Primitive prim;
@@ -292,7 +308,9 @@ private:
             for (const auto& a:group) {
                 const float x=a.xCm*unit,z=a.zCm*unit,diam=2*a.radiusCm*unit;
                 const float radius=std::hypot(x,z);
-                if (radius+.6f*diam>half-1.5f || radius<4.4f+.5f*diam) continue;
+                if (radius<4.4f+.5f*diam) continue;
+                const float box=std::max(std::abs(x),std::abs(z));
+                if (fine ? box+.6f*diam>half-.3f : (radius+.6f*diam>half-1.5f || box<fineHalf)) continue;
                 if (marked(x,z)) continue;
                 if (std::any_of(rocks.stones.begin(),rocks.stones.end(),[&](const regolith::Fragment& f) {
                     const float gap=.53f*(diam+f.diameter);

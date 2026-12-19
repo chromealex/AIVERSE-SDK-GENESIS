@@ -129,7 +129,7 @@ struct Flight {
     render::Renderer3D renderer;
     terrain::WorldSurface surface;
     sites::Sites places;
-    site::SitePatch sitePatch;
+    site::SitePatch sitePatch,finePatch;
     regolith::Patch patch;
     gfx::Device* device=nullptr;
     std::ofstream trace;
@@ -201,10 +201,15 @@ struct Flight {
         if (!places.select(ecs,at,terrain::WorldSurface::anchorLatitude(),
                            terrain::WorldSurface::anchorLongitude(),surface.centre())) return false;
         sitePatch.release(*device);
+        finePatch.release(*device);
         if (at>=0) {
             // Real relief around the landing; the globe beneath is lowered so
             // that the patch always covers it.
-            if (!sitePatch.build(places.carves(),0x51e0u+uint32_t(at),[&](float x,float z){return places.heightAt(x,z);}) || !sitePatch.upload(*device)) return false;
+            auto base=[&](float x,float z){return places.heightAt(x,z);};
+            sitePatch.configureCoarse();
+            finePatch.configureFine();
+            if (!sitePatch.build(places.carves(),0x51e0u+uint32_t(at),base) || !sitePatch.upload(*device)) return false;
+            if (!finePatch.build(places.carves(),0x51e0u+uint32_t(at),base) || !finePatch.upload(*device)) return false;
             surface.setFrame(render::mat4::translate({0,-site::SitePatch::sink,0})*places.anchorToSite(),true);
         } else surface.setFrame(render::mat4{},false);
         std::printf("Lunar site: %s\n",at>=0 ? places.site()->name.c_str() : "Copernicus");
@@ -337,6 +342,25 @@ struct Flight {
         light.groundColor={.006f,.006f,.007f};
         light.fogColor={};
         light.fogDensity=0;
+        {   // The Moon has no air: PRISMA's physical sky with scattering off is a
+            // black sky with stars and the sun's disk, and a sharp horizon.
+            render::PhysicalSkySettings sky;
+            sky.enabled=true;
+            sky.clouds=false;
+            sky.godRays=false;
+            sky.rayleigh=0;
+            sky.mie=0;
+            sky.haze=0;
+            sky.moon=false;
+            sky.stars=true;
+            sky.starBrightness=1.4f;
+            sky.nightGlow=0;
+            sky.planetRadius=1737400;
+            sky.atmosphereHeight=1000;
+            sky.rayleighHeight=1;
+            sky.mieHeight=1;
+            prisma.setPhysicalSky(sky);
+        }
         light.shadowSoftness=std::clamp(float(d*units*.0004),.00001f,.05f);
         light.srgbModels=true;
         // Fit a single shadow map to the visible neighbourhood in scaled
@@ -381,6 +405,7 @@ struct Flight {
         });
         if (away) {
             sitePatch.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
+            finePatch.draw(renderer,(1ull<<40)+16,float(units),nav.showDetail && d<=120,d);
             places.draw(ecs,renderer,float(units),d);
         }
         gfx::PassDesc pass;
@@ -401,7 +426,7 @@ struct Flight {
         pilot.cancel();
         if (device) hud.shutdown(*device);
         if (sitesReady) places.shutdown();
-        if (device) sitePatch.release(*device);
+        if (device) { sitePatch.release(*device); finePatch.release(*device); }
         if (patchReady) patch.shutdown(*device);
         if (surfaceReady) surface.shutdown(*device);
         if (postReady) prisma.shutdown();
