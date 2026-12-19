@@ -213,10 +213,20 @@ inline void texturize(r::Model& m) {
             auto face=r::cross(p1-p0,p2-p0);
             const float len=std::sqrt(face.x*face.x+face.y*face.y+face.z*face.z);
             if (len>1e-12f) face=face*(1.f/len); else face=m.vertices[id[0]].nrm;
+            // Break the repetition: each ~1 m patch of the surface samples the
+            // tile at its own offset and quarter-turn.
+            const auto ctr=(p0+p1+p2)*(1.f/3.f);
+            const int ax=std::abs(face.x)>=std::abs(face.y)&&std::abs(face.x)>=std::abs(face.z) ? 0 : std::abs(face.y)>=std::abs(face.z) ? 1 : 2;
+            uint32_t hh=uint32_t(int(std::floor(ctr.x/1.1f)))*0x9E3779B1u^uint32_t(int(std::floor(ctr.y/1.1f)))*0x85EBCA77u^uint32_t(int(std::floor(ctr.z/1.1f)))*0xC2B2AE3Du^uint32_t(ax)*0x27D4EB2Fu;
+            hh^=hh>>15; hh*=0x2C1B3C6Du; hh^=hh>>12; hh*=0x297A2D39u; hh^=hh>>15;
+            const int quarter=int(hh&3u);
+            const float offU=float((hh>>2)&1023u)/1024.f,offV=float((hh>>12)&1023u)/1024.f;
             for (int k=0;k<3;++k) {
                 auto vert=m.vertices[id[k]];
                 const auto uv=Builder::project(vert.pos,face);
-                vert.uv={uv.x,uv.y};
+                float u=uv.x,w=uv.y;
+                for (int q=0;q<quarter;++q) { const float t=u; u=-w; w=t; }
+                vert.uv={u+offU,w+offV};
                 m.indices[prim.firstIndex+i+uint32_t(k)]=uint32_t(m.vertices.size());
                 m.vertices.push_back(vert);
             }
