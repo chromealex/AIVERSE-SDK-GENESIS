@@ -185,7 +185,7 @@ private:
     // Oval boot print at (x,z) heading h: sole 0.31 x 0.12 m, 1.2 cm deep,
     // raised rim, heel and ball ridges across the tread.
     void boot(float x,float z,float h,float scale=1) {
-        const float c=std::cos(h),s=std::sin(h),a=.155f*scale,b=.062f*scale;
+        const float c=std::cos(h),s=std::sin(h),a=.14f*scale,b=.068f*scale;
         mark(x,z,.3f);
         each(x,z,x,z,a*1.5f,[&](int i,int j,float px,float pz) {
             const float dx=px-x,dz=pz-z;
@@ -195,7 +195,7 @@ private:
             const float q=u*u+v*v;
             if (q>2.4f) return;
             float depth=q<1 ? .026f*std::pow(1-q,.5f) : 0.f;
-            const float tread=.5f+.5f*std::cos(u*a*6.2831853f/.032f);
+            const float tread=.5f+.5f*std::cos(u*a*6.2831853f/.02f);
             depth*=.78f+.22f*tread;
             const float rim=.008f*std::exp(-(std::sqrt(q)-1.15f)*(std::sqrt(q)-1.15f)*40);
             at(i,j)+=rim-depth;

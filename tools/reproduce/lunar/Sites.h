@@ -399,7 +399,7 @@ public:
             d.world=scale*p.local;
             renderer.drawModel(d);
         });
-        if (trails) {
+        if (trails && distance>150) {   // close up the ground patch carries them as relief
             r::ModelDraw d;
             d.model=trails.get();
             d.world=scale;
