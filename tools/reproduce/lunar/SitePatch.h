@@ -104,6 +104,7 @@ public:
     bool ready() const { return model && uploaded; }
     void draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
         if (!ready()) return;
+        renderer.setMacroAutoDetail(macro && units==1);
         // The two outer rings carry the craters between the 14 m patch and
         // the 1.9 km base facets; their rims dive under the globe.
         for (size_t k=0;k<rings.size();++k) {
@@ -395,8 +396,9 @@ private:
         r::Material dust;
         dust.name="Lunar fines far";
         dust.roughness=.96f;
-        dust.baseColor={.21f,.205f,.2f,1};
-        dust.normalTex=0;   // the same fine regolith normals as the patch, so far ground is not soapy
+        dust.macro=regolith::soil();   // the same MACRO sand as the patch, so the patch edge is not a material change
+        dust.baseColor={.236f,.222f,.208f,1};
+        dust.normalTex=0;
         m->images.push_back(Patch::substrate());
         m->materials.push_back(dust);
         m->vertices.reserve(size_t(n)*n);
@@ -414,7 +416,7 @@ private:
             v.uv={x/regolith::soil().tileMetresU,-z/regolith::soil().tileMetresV};
             const double k=65536./37.;
             const float nz=float(aiverse::gen::gradNoise2(int64_t(x*k)+917,int64_t(z*k)-3311,seed))/65536.f;
-            v.color=Patch::grey(tone*(.85f+.12f*nz));
+            v.color=Patch::grey(.80f+.16f*nz*tone+.03f);
             const uint32_t q=uint32_t(m->vertices.size());
             m->vertices.push_back(v);
             if (i && j) {
