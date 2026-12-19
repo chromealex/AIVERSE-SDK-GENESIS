@@ -92,6 +92,8 @@ finish of the procedural craft. Without that file the procedural LM is used.
 
 ## Ground at a site (`SitePatch.h`)
 
+**Shared textures.** The craft finishes, the regolith normal map and the breccia maps exist once on the GPU (`SharedTextures.h`); every craft, patch and ring borrows them. The library owns them until the app closes.
+
 **Camera-centred.** The coarse (4.4 cm) and fine (1 cm) patches are not tied to the lander: `FollowPatch` rebuilds both around the eye on a worker thread once it drifts 1.5 m from their common centre. The centre snaps to a 1.75 m lattice (a whole number of cells for both), heights, noise, stones and MACRO uv use world coordinates, so recentring is invisible; the old pair is released six frames after the swap. Stage 1 is the CPU reference; the GPU twin of the height function is still to do.
 
 The globe is lowered by `SitePatch::sink` (24 m) near a site and four terrain

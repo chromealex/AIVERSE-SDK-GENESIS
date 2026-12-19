@@ -1,5 +1,6 @@
 // GPU-TWIN: exempt — one-time cosmetic mesh authoring. MACRO shading runs in Renderer3D.
 #pragma once
+#include "SharedTextures.h"
 #include "engine/game/gen/GenNoise.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/TerraWeaveRockModel.h"
@@ -181,10 +182,18 @@ public:
         }
         return image;
     }
+    // The one resident copy of that map, for every patch and ring.
+    static r::Image aggregate() {
+        return shared::Library::get().reference("aggregate",0,[] {
+            std::vector<r::Image> all;
+            all.push_back(substrate());
+            return all;
+        });
+    }
 public:
     // Graded fragments embedded in a darker matrix on the TerraWeave box chart.
     // The coarser fracture planes below are continuous through box-chart seams.
-    static void stoneMaterial(r::Model& m, r::Material& mat) {
+    static std::vector<r::Image> breccia() {
         constexpr int n=512;
         r::Image colour,normal;
         colour.width=colour.height=normal.width=normal.height=n;
@@ -213,17 +222,23 @@ public:
             normal.rgba.insert(normal.rgba.end(),
                 {encode(.5f+.5f*v.x),encode(.5f+.5f*v.y),encode(.5f+.5f*v.z),255});
         }
+        std::vector<r::Image> all;
+        all.push_back(std::move(colour));
+        all.push_back(std::move(normal));
+        return all;
+    }
+    static void stoneMaterial(r::Model& m, r::Material& mat) {
         mat.baseTex=int(m.images.size());
-        m.images.push_back(std::move(colour));
+        m.images.push_back(shared::Library::get().reference("breccia",0,breccia));
         mat.normalTex=int(m.images.size());
-        m.images.push_back(std::move(normal));
+        m.images.push_back(shared::Library::get().reference("breccia",1,breccia));
     }
     void terrain(r::Model& m) {
         r::Material dust;
         dust.name = "Lunar fines";
         dust.macro = soil();
         dust.normalTex = 0;
-        m.images.push_back(substrate());
+        m.images.push_back(aggregate());
         dust.roughness = .96f;
         dust.baseColor = {.167f,.156f,.145f,1};
         m.materials.push_back(dust);
@@ -682,7 +697,7 @@ public:
             regional.front()=ground->materials.front();
             regional.front().macro={};
         }
-        uploaded=r::uploadModel(dev,*model) && model->images[0].tex.valid() &&
+        uploaded=shared::Library::get().upload(dev,*model) && model->images[0].tex.valid() &&
             model->images[1].tex.valid() && model->images[2].tex.valid();
         if (!uploaded) shutdown(dev);
         return uploaded;

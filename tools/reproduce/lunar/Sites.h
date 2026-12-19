@@ -283,7 +283,7 @@ public:
         for (size_t k=0;k<models.size();++k) {
             models[k]=detailed(folder,craft::Kind(k));
             if (!models[k]) models[k]=craft::build(craft::Kind(k));
-            if (!models[k] || !r::uploadModel(dev,*models[k])) return false;
+            if (!models[k] || !shared::Library::get().upload(dev,*models[k])) return false;
         }
         uploaded=true;
         std::printf("Lunar sites: %zu sites\n",list.size());

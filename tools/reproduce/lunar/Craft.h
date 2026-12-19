@@ -145,10 +145,9 @@ public:
             mat.doubleSided=true;
             // Photographic-style PBR maps; they carry the albedo, relief and
             // the metal and roughness of the finish.
-            auto maps=tex::make(f);
-            mat.baseTex=int(m->images.size()); m->images.push_back(std::move(maps.colour));
-            mat.normalTex=int(m->images.size()); m->images.push_back(std::move(maps.normal));
-            mat.mrTex=int(m->images.size()); m->images.push_back(std::move(maps.mr));
+            mat.baseTex=int(m->images.size()); m->images.push_back(tex::shared(f,tex::Colour));
+            mat.normalTex=int(m->images.size()); m->images.push_back(tex::shared(f,tex::Normal));
+            mat.mrTex=int(m->images.size()); m->images.push_back(tex::shared(f,tex::MetalRough));
             mat.baseColor={1,1,1,1};
             mat.metallic=1;
             mat.roughness=1;
@@ -176,10 +175,10 @@ public:
 inline void texturize(r::Model& m) {
     struct Set { int base=-1,normal=-1,mr=-1; };
     std::array<Set,4> sets;   // gold foil, aluminium, white paint, dark paint
-    auto add=[&](int k,tex::Maps&& maps,bool withBase) {
-        sets[size_t(k)].normal=int(m.images.size()); m.images.push_back(std::move(maps.normal));
-        sets[size_t(k)].mr=int(m.images.size()); m.images.push_back(std::move(maps.mr));
-        if (withBase) { sets[size_t(k)].base=int(m.images.size()); m.images.push_back(std::move(maps.colour)); }
+    auto add=[&](int k,bool withBase) {
+        sets[size_t(k)].normal=int(m.images.size()); m.images.push_back(tex::shared(k,tex::Normal));
+        sets[size_t(k)].mr=int(m.images.size()); m.images.push_back(tex::shared(k,tex::MetalRough));
+        if (withBase) { sets[size_t(k)].base=int(m.images.size()); m.images.push_back(tex::shared(k,tex::Colour)); }
     };
     // NASA's flag and lettering panels sit on flat amber; on the real LM they
     // are painted dark grey (Apollo 16 photograph). Recolour that background,
@@ -208,10 +207,7 @@ inline void texturize(r::Model& m) {
         const int k=gold ? 0 : mat.metallic>.5f ? 1 : luma>.55f ? 2 : 3;
         if (!made[size_t(k)]) {
             made[size_t(k)]=true;
-            if (k==0) add(0,tex::make(0),true);
-            else if (k==1) add(1,tex::make(1),false);
-            else if (k==2) add(2,tex::make(2),false);
-            else add(3,tex::make(3),false);
+            add(k,k==0);
         }
         const auto& set=sets[size_t(k)];
         mat.normalTex=set.normal; mat.mrTex=set.mr;

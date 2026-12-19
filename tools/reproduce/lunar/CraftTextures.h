@@ -9,6 +9,7 @@
 #pragma once
 #include "engine/game/gen/GenNoise.h"
 #include "FoilLoad.h"
+#include "SharedTextures.h"
 #include "engine/render/Model.h"
 
 #include <algorithm>
@@ -209,5 +210,15 @@ inline Maps make(int finish) {
         case 5: return dark("Grey paint",.38f,.25f);
         default: return dark("Black anodise",.035f,.30f);
     }
+}
+// Every craft with a finish samples the same three textures.
+enum Map : int { Colour,Normal,MetalRough };
+inline r::Image shared(int finish,Map map) {
+    return lunar::shared::Library::get().reference("craft finish "+std::to_string(finish),size_t(map),[finish] {
+        auto maps=make(finish);
+        std::vector<r::Image> all;
+        for (auto* image:{&maps.colour,&maps.normal,&maps.mr}) all.push_back(std::move(*image));
+        return all;
+    });
 }
 } // namespace lunar::craft::tex

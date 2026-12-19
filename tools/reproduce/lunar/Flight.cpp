@@ -432,6 +432,7 @@ struct Flight {
         if (device) ground.release(*device);
         if (patchReady) patch.shutdown(*device);
         if (surfaceReady) surface.shutdown(*device);
+        if (device) shared::Library::get().shutdown(*device);
         if (postReady) prisma.shutdown();
         if (rendererReady) renderer.shutdown();
     }

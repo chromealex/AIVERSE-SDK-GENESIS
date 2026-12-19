@@ -91,7 +91,7 @@ public:
         dust.name="Lunar fines";
         dust.macro=regolith::soil();
         dust.normalTex=0;
-        model->images.push_back(Patch::substrate());
+        model->images.push_back(Patch::aggregate());
         dust.roughness=.96f;
         dust.baseColor={.236f,.222f,.208f,1};   // matches the base globe's tone
         model->materials.push_back(dust);
@@ -125,8 +125,8 @@ public:
     }
     bool upload(aiverse::gfx::Device& dev) {
         if (!model) return false;
-        if (!r::uploadModel(dev,*model)) { model.reset(); return false; }
-        for (auto& m:rings) if (m && !r::uploadModel(dev,*m)) m.reset();
+        if (!shared::Library::get().upload(dev,*model)) { model.reset(); return false; }
+        for (auto& m:rings) if (m && !shared::Library::get().upload(dev,*m)) m.reset();
         uploaded=true;
         return true;
     }
@@ -442,7 +442,7 @@ private:
         dust.macro=regolith::soil();   // the same MACRO sand as the patch, so the patch edge is not a material change
         dust.baseColor={.236f,.222f,.208f,1};
         dust.normalTex=0;
-        m->images.push_back(Patch::substrate());
+        m->images.push_back(Patch::aggregate());
         m->materials.push_back(dust);
         m->vertices.reserve(size_t(n)*n);
         m->indices.reserve(size_t(n)*n*6);

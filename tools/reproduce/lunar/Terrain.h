@@ -500,7 +500,7 @@ struct Landing {
         std::printf("Landing belt: %zu rocks.\n",count);
         m.nodes.emplace_back().mesh=0;
         m.finalize();
-        if (!r::uploadModel(dev,m)) return false;
+        if (!shared::Library::get().upload(dev,m)) return false;
         toned=m.materials;
         return true;
     }
