@@ -363,6 +363,23 @@ void checkFoodWeb() {
     CHECK(web["balanced"].b && web["kills"].num()>0 && web["eaten_J"].num()==web["fed_J"].num()+web["digestion_J"].num());
     CHECK(web["hunters"]["line"].num()>=0 && hunted["series"].arr.back().find("hunters")!=nullptr);
     CHECK(plugins::json::dump(call(R"(,"hunters":0)"))==plugins::json::dump(alone));
+    // The other niches: hunted where the planet's predators can take their bodies.
+    int hunted_niches=0;
+    for (auto n:{aiverse::genesis::bodyplan::Niche::flyer,aiverse::genesis::bodyplan::Niche::crawler,aiverse::genesis::bodyplan::Niche::swimmer}) {
+        const std::string args=std::string(R"({"seed":"web","capacity":64,"windows":4096,"renewable":true,"peak_J":320,"every":0,"niche":")")+
+                               aiverse::genesis::bodyplan::name(n)+R"(","hunters":16})";
+        // The method's own parse decides (evolved bodies, shared biomes).
+        bool can=true;
+        try { eco::bridge::parse(args); } catch (const std::invalid_argument&) { can=false; }
+        const auto r=invoke("ecosystem",args,can);
+        if (!can) { std::printf("ecosystem reply: %s out of the predators' reach\n",aiverse::genesis::bodyplan::name(n)); continue; }
+        const auto d=plugins::json::parseOr(r.data);
+        std::printf("ecosystem reply: %s %g alive under %g predators, %g kills\n",aiverse::genesis::bodyplan::name(n),
+                    d["alive"].num(),d["web"]["hunters"]["alive"].num(),d["web"]["kills"].num());
+        CHECK(d["web"]["balanced"].b);
+        ++hunted_niches;
+    }
+    CHECK(hunted_niches>0);
     invoke("ecosystem",R"({"refugePermille":100})",false);
     invoke("ecosystem",R"({"capacity":8,"hunters":9})",false);
 }

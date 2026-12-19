@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `ecosystem`: `hunters` on any planned niche the planet's predators can take (`biome::canEat`) and share a biome with; others are refused. On Earth flyers are hunted, crawlers are too small and swimmers live at sea.
+
 - `ecosystem`: migration [costs the road](docs/ecosystem.md#популяция-в-одном-биоме). Both journeys take the atlas's travel days without food (`roadWindows`); `"journey": false` makes the road free. Taiga grazers lose 17 % of their year's food to 36 days on the road and still survive.
 
 - `ecosystem`: `"migrate": true` with `biome` spends the lean months in the [atlas's destination biome](docs/ecosystem.md#популяция-в-одном-биоме): its growth, scaled by its production against home's, feeds the population there. Earth's taiga grazers survive by wintering in broadleaf forest (9 alive against extinction at window 86).

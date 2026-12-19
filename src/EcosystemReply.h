@@ -276,6 +276,17 @@ inline Request parse(const std::string& args) {
         }
     }
     if (r.hunters) {
+        // A planned population is hunted only if the planet's predators can take its bodies.
+        ensure(!c.planet.planned || biome::canEat(r.web.hunters.planet.plan(),c.planet.plan()),
+               "ecosystem: the planet's predators cannot take this niche");
+        // ...and only where both live: the posed biome, else some biome of the planet.
+        if (c.planet.planned && r.biome<0) {
+            const auto at=biome::atlas(biome::Planet{c.planet.env()});
+            bool shared=false;
+            for (const auto& b:at.biomes)
+                shared|=b.animals[std::size_t(c.planet.niche)].present && b.animals[std::size_t(bodyplan::Niche::predator)].present;
+            ensure(shared,"ecosystem: the planet's predators live nowhere this niche does");
+        }
         r.web.prey=c;
         validate(r.web.hunters);
     }
