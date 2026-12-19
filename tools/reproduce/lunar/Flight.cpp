@@ -40,7 +40,7 @@ struct Options {
         if (mode==Mode::Stops) return stops[std::min(size_t(index),stops.size()-1)];
         if (mode==Mode::Still) return distance;
         if (index==0) return orbitM;
-        if (index==frames-1) return closeM;
+        if (index==frames-1) return glide>0 ? 9. : closeM;
         const double t=double(index)/(frames-1);
         if (glide>0) {
             // Down to the Moon above a point `glide` metres from the craft,

@@ -68,10 +68,10 @@ public:
         }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
-        rings[3]=ring(240,961,seed+4,{60,28,13,6,3,1.6f},{15.f,32.f},-.35f,.9f);
-        rings[0]=ring(1250,801,seed+1,{210,97,45,21,10},{12.f,80.f},-.35f,.9f);
-        rings[1]=ring(8000,641,seed+2,{4100,1900,900,430,200,95},{1000.f,1500.f},-(sink+10.f),.9f);
-        rings[2]=ring(64000,641,seed+3,{32000,15000,7000,3400,1600,800},{8000.f,12000.f},-(sink+10.f),.9f);
+        rings[3]=ring(240,961,seed+4,{60,28,13,6,3,1.6f},{6.f,16.f},-.35f,.9f);
+        rings[0]=ring(1250,801,seed+1,{210,97,45,21,10},{120.f,250.f},-3.f,.9f);
+        rings[1]=ring(8000,641,seed+2,{4100,1900,900,430,200,95},{800.f,1100.f},-(sink+10.f),.9f);
+        rings[2]=ring(64000,641,seed+3,{32000,15000,7000,3400,1600,800},{5000.f,7500.f},-(sink+10.f),.9f);
         std::printf("site patch: %zu vertices, %zu triangles, %zu stones, %zu paths\n",
                     model->vertices.size(),model->indices.size()/3,rocks.stones.size(),carved.size());
         return true;
@@ -346,7 +346,7 @@ private:
         r::Material dust;
         dust.name="Lunar fines far";
         dust.roughness=.96f;
-        dust.baseColor={.27f,.268f,.265f,1};
+        dust.baseColor={.21f,.205f,.2f,1};
         m->materials.push_back(dust);
         m->vertices.reserve(size_t(n)*n);
         m->indices.reserve(size_t(n)*n*6);
