@@ -367,6 +367,42 @@ void checkFoodWeb() {
     invoke("ecosystem",R"({"capacity":8,"hunters":9})",false);
 }
 
+// The population in one biome of Earth: the biome's months and production set its light.
+void checkBiomes() {
+    const auto at=aiverse::genesis::biome::atlas(aiverse::genesis::biome::Planet{eco::bridge::parse(R"({"niche":"grazer"})").config.planet.env()});
+    auto call=[](int id,const std::string& extra="") {
+        return plugins::json::parseOr(invoke("ecosystem",R"({"seed":"biome","capacity":32,"windows":4096,"renewable":true,"peak_J":320,"every":0,"niche":"grazer","biome":)"+
+                                             std::to_string(id)+extra+"}").data);
+    };
+    double richest=0, poorest=1e9; int rich=-1, poor=-1, homes=0;
+    for (std::size_t i=0;i<at.biomes.size();++i) {
+        const auto& b=at.biomes[i];
+        if (!b.animals[std::size_t(aiverse::genesis::bodyplan::Niche::grazer)].present) {
+            invoke("ecosystem",R"({"niche":"grazer","biome":)"+std::to_string(i)+"}",false);
+            continue;
+        }
+        ++homes;
+        const auto d=call(int(i));
+        CHECK(d["energyResidual_J"].num()==0 && d["config"]["light"].s=="biome" && d["config"]["biome"]["kind"].s==aiverse::genesis::biome::name(b.kind));
+        const double fed=d["supplied_J"].num();
+        bool leaves=false;
+        for (const auto& m:at.migrations) leaves|=m.niche==aiverse::genesis::bodyplan::Niche::grazer && m.from==int(i);
+        std::printf("biome %zu %s: npp %lld g/m2, capacity %g, peak %g J, food %g J, alive %g, extinct %g%s, year %s\n",i,aiverse::genesis::biome::name(b.kind),(long long)b.nppGm2,
+                    d["config"]["capacity"].num(),d["config"]["peak_J"].num(),fed,d["alive"].num(),d["extinct"].num(),leaves ? " (grazers migrate out)" : "",plugins::json::dump(d["config"]["biome"]["year"]).c_str());
+        if (fed>richest) { richest=fed; rich=int(i); }
+        if (fed<poorest) { poorest=fed; poor=int(i); }
+    }
+    // Rich biomes feed more than poor ones; the richest gets the full peak.
+    CHECK(homes>=3 && rich>=0 && poor>=0 && richest>2*poorest);
+    CHECK(call(rich)["config"]["peak_J"].num()==320 && call(rich)["alive"].num()>0);
+    // A biome sets its own light; ties and hunters follow the posed biome.
+    invoke("ecosystem",R"({"niche":"grazer","biome":0,"light":"flat"})",false);
+    invoke("ecosystem",R"({"biome":0})",false);
+    const auto tied=call(rich,R"(,"ties":true)");
+    CHECK(tied["config"]["ties"]["biome"].num()==rich);
+    CHECK(call(rich,R"(,"hunters":8)")["web"]["balanced"].b);
+}
+
 void printForms() {
     for (auto [gravity,hazard]:{std::pair{1000L,0L},{1000L,8L},{300L,0L},{3000L,0L}}) {
         const auto s=evolve(planet("forms",gravity,hazard));
@@ -390,6 +426,7 @@ int main(int argc,char** argv) try {
     checkPlugin();
     checkTies();
     checkFoodWeb();
+    checkBiomes();
     std::cout<<"ecosystem ok\n";
     return 0;
 } catch (const std::exception& e) {

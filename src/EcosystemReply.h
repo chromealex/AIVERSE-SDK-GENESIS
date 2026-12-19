@@ -33,6 +33,10 @@ struct Request {
     I hunters=0;
     WebConfig web;
     int hunterLine=-1;
+    // One biome of the planet (`biome`: its id in the `biomes` reply, planned niche).
+    I biome=-1;
+    const char* biomeKind="";
+    I biomeNpp=0, biomeDensityMilli=0, biomeRichest=0;
 };
 
 // The hunters' population: the prey's settings without light, fed only by the hunt.
@@ -50,15 +54,45 @@ inline Config hunterConfig(const Config& prey,I capacity) {
     return h;
 }
 
-// The biome where the population lives: the largest one where its niche is present.
-inline void tie(Request& r) {
-    auto& c=r.config;
-    const auto at=biome::atlas(biome::Planet{c.planet.env()});
-    const auto n=c.planet.niche;
+// The biome where the population lives: the posed `biome`, else the largest one where its
+// niche is present.
+inline int home(const Request& r,const biome::Atlas& at) {
+    if (r.biome>=0) return r.biome;
+    const auto n=r.config.planet.niche;
     int best=-1;
     for (std::size_t i=0;i<at.biomes.size();++i)
         if (at.biomes[i].animals[std::size_t(n)].present && (best<0 || at.biomes[i].areaPpm>at.biomes[std::size_t(best)].areaPpm)) best=int(i);
     ensure(best>=0,"ecosystem: the niche lives in no biome of this planet");
+    return best;
+}
+
+// The population in one biome: its months set the light, its production against the
+// niche's richest biome scales the peak.
+inline void settle(Request& r,const biome::Atlas& at) {
+    auto& c=r.config;
+    const auto n=std::size_t(c.planet.niche);
+    ensure(r.biome<I(at.biomes.size()),"ecosystem: no such biome on this planet");
+    const auto& b=at.biomes[std::size_t(r.biome)];
+    ensure(b.animals[n].present,"ecosystem: the niche does not live in this biome");
+    I top=0, richest=0;
+    for (I g:b.growth) top=std::max(top,g);
+    for (const auto& o:at.biomes) if (o.animals[n].present) richest=std::max(richest,o.nppGm2);
+    ensure(top>0 && b.nppGm2>0,"ecosystem: nothing grows in this biome");
+    c.light=Light::biome;
+    for (std::size_t m=0;m<12;++m) c.year[m]=b.growth[m]*80/top;
+    // Fewer bodies on poorer ground, each with the same share of the food.
+    c.capacity=std::max<I>(2,c.capacity*b.nppGm2/richest);
+    c.peak_J=std::max(packet_J,c.peak_J*b.nppGm2/richest/packet_J*packet_J);
+    r.biomeKind=biome::name(b.kind);
+    r.biomeNpp=b.nppGm2;
+    r.biomeDensityMilli=b.animals[n].densityMilli;
+    r.biomeRichest=richest;
+}
+
+inline void tie(Request& r,const biome::Atlas& at) {
+    auto& c=r.config;
+    const auto n=c.planet.niche;
+    const int best=home(r,at);
     const auto rel=symbiosis::relations(at,at.biomes[std::size_t(best)]);
     // Several parasites: carried by 1 - prod(1 - p); their costs add up on a carrier, weighted by prevalence.
     I clean=1000, cost=0, prev=0;
@@ -91,6 +125,7 @@ inline const char* name(Light l) {
         case Light::pulse: return "pulse";
         case Light::season: return "season";
         case Light::combined: return "combined";
+        case Light::biome: return "biome";
     }
     return "pulse";
 }
@@ -163,6 +198,7 @@ inline Request parse(const std::string& args) {
         else if (key=="ties") r.ties=flag(v);
         else if (key=="pollinators") r.pollinators=flag(v);
         else if (key=="hunters") r.hunters=integer(v);
+        else if (key=="biome") r.biome=integer(v);
         else if (key=="attackPermille") r.web.attackPermille=integer(v);
         else if (key=="refugePermille") r.web.refugePermille=integer(v);
         else if (key=="assimilationPermille") r.web.assimilationPermille=integer(v);
@@ -178,7 +214,18 @@ inline Request parse(const std::string& args) {
     ensure(r.evolutionSeed>=0 && r.evolutionSeed<=4294967295LL,"ecosystem: evolutionSeed 0..4294967295");
     ensure(!r.ties || c.planet.planned,"ecosystem: ties need a niche");
     ensure(r.pollinators || r.ties,"ecosystem: pollinators false needs ties true");
-    if (r.ties) { tie(r); validate(c); }
+    ensure(r.biome==-1 || (r.biome>=0 && c.planet.planned),"ecosystem: biome needs a niche");
+    if (r.ties || r.biome>=0) {
+        const auto at=biome::atlas(biome::Planet{c.planet.env()});
+        if (r.biome>=0) {
+            ensure(!obj.find("light"),"ecosystem: a biome sets its own light");
+            settle(r,at);
+            ensure(!r.hunters || at.biomes[std::size_t(r.biome)].animals[std::size_t(bodyplan::Niche::predator)].present,
+                   "ecosystem: no predators live in this biome");
+        }
+        if (r.ties) tie(r,at);
+        validate(c);
+    }
     ensure(r.hunters>=0 && r.hunters<=c.capacity,"ecosystem: hunters 0..capacity");
     const WebConfig defaults;
     ensure(r.hunters>0 || (r.web.attackPermille==defaults.attackPermille && r.web.refugePermille==defaults.refugePermille &&
@@ -290,6 +337,12 @@ inline V run(const Request& r) {
     if (c.parasitePermille>0 || c.parasiteCostPermille>0 || c.pollinationPermille<1000)
         config.set("parasitePermille",val(c.parasitePermille)).set("parasiteCostPermille",val(c.parasiteCostPermille))
               .set("pollinationPermille",val(c.pollinationPermille));
+    if (r.biome>=0) {
+        V year=V::array();
+        for (I m:c.year) year.push(val(m));
+        config.set("biome",V::object().set("id",val(r.biome)).set("kind",V::string(r.biomeKind)).set("nppGm2",val(r.biomeNpp))
+            .set("richestNppGm2",val(r.biomeRichest)).set("densityMilli",val(r.biomeDensityMilli)).set("year",std::move(year)));
+    }
     if (r.ties) config.set("ties",V::object().set("biome",val(r.tieBiome)).set("parasites",val(r.tieParasites)).set("pollinators",bit(r.pollinators)));
     V out=V::object().set("schema",V::string("genesis.ecosystem/2")).set("config",std::move(config))
         .set("windows",val(s.index)).set("alive",val(I(s.nodes.size())))

@@ -30,7 +30,8 @@
 // GPU-TWIN: exempt — bounded serial admission and one ECS transaction per window.
 namespace aiverse::genesis::ecosystem {
 
-enum class Light { flat, pulse, season, combined };
+// biome: the year of one biome (Config::year), set by the ecosystem method's `biome`.
+enum class Light { flat, pulse, season, combined, biome };
 
 struct Mechanisms {
     bool metabolism=true;   // upkeep depends on the bias bit
@@ -63,6 +64,9 @@ struct Config {
     // Fed by another population (FoodWeb.h): the light comes only from what is put in the
     // pantry (State::solar_J, topped up by feed()), never from a star.
     bool fed=false;
+    // Light::biome: the light level of each month (0..80, as dose's quarters); the 256-window
+    // year is cut into 12 months.
+    std::array<I,12> year{};
 };
 
 struct Bits { int bias=0, share=0, tag=0; };
@@ -163,6 +167,7 @@ inline void validate(const Config& c) {
     ensure(c.planet.hazard>=0 && c.planet.hazard<=16,"ecosystem hazard");
     ensure(c.parasitePermille>=0 && c.parasitePermille<=1000 && c.parasiteCostPermille>=0 && c.parasiteCostPermille<=1000 &&
            c.pollinationPermille>=0 && c.pollinationPermille<=1000,"ecosystem ties");
+    for (I m:c.year) ensure(m>=0 && m<=80,"ecosystem biome year");
     if (c.planet.planned) {
         const auto& e=c.planet.environment;
         ensure(e.temperature_C>=-100 && e.temperature_C<=150 && e.pressure_Pa>=0 && e.pressure_Pa<=10000000 &&
@@ -177,6 +182,13 @@ inline void validate(const Config& c) {
 // --- C15 forcing: light offer of one window (scaled by peak_J / 80 J).
 inline I dose(const Config& c,I index) {
     const I i=index%256;
+    if (c.light==Light::biome) {
+        // The year's light is never lost to rounding: whole packets of the running total.
+        I before=0;
+        for (I k=0;k<i;++k) before+=c.year[std::size_t(k*12/256)];
+        const I after=before+c.year[std::size_t(i*12/256)];
+        return (after*c.peak_J/80/packet_J-before*c.peak_J/80/packet_J)*packet_J;
+    }
     constexpr I quarters[]={40,60,40,20};
     const I level=quarters[i/64];
     const bool lit=i%16<8;
@@ -186,6 +198,7 @@ inline I dose(const Config& c,I index) {
         case Light::pulse: d=lit ? 80 : 0; break;
         case Light::season: d=level; break;
         case Light::combined: d=lit ? 2*level : 0; break;
+        case Light::biome: break;
     }
     return d*c.peak_J/80/packet_J*packet_J;
 }
