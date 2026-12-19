@@ -250,6 +250,11 @@ void phase2() {
     CHECK(value(hc,"oxygenPermille")==0 && hc["biochemistry"]["speculative"].boolean());
     CHECK(value(hc,"hyceanLiquidMinPa")>1e4 && value(hc,"hyceanLiquidMaxPa")>value(hc,"hyceanLiquidMinPa") && value(hc,"hyceanLiquidMaxPa")<1e7);
     for (const auto& h : hc["biochemistry"]["habitats"].arr) CHECK(h["speculative"].boolean());
+    // The gases a spectrum sees come from the mass, light and heat, not from JWST:
+    // a metal-rich hydrogen air with methane; the ocean takes up ammonia.
+    CHECK(value(k,"envelopeMetallicity")>10 && value(k,"envelopeMetallicity")<200);
+    CHECK(value(k,"spectrumMethanePpm")>1e3 && value(k,"quenchCarbonK")>800);
+    CHECK(value(hc,"spectrumAmmoniaPpm")<value(k,"spectrumAmmoniaPpm") && value(hc,"liquidOceanKm")>10);
     // Too thick a layer boils the ocean.
     CHECK(!planet(R"({"planet":"k2-18b","hycean":true,"pressurePa":3000000,"biomes":false,"evolve":false})")["verdict"]["liquidWater"].boolean());
     // A dry Titan: liquid methane-ethane at the surface, ranked below water would be.

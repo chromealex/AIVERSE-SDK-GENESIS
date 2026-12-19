@@ -47,6 +47,7 @@
 #include "BodyPlan.h"
 #include "DetMath.h"
 #include "ExoplanetColumn.h"
+#include "ExoplanetEnvelope.h"
 #include "ExoplanetSolvent.h"
 #include "ExoplanetTide.h"
 #include "ExoplanetTracks.h"
@@ -1426,6 +1427,40 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         if (t.empty()) t="No liquid that life could use anywhere this model can see: "+
             (p.solvents.empty() ? std::string() : std::string(p.solvents.front().liquid->formula)+" is "+p.solvents.front().phase+" here.");
         why.push_back({"habitats",t,s});
+    }
+    // ---- the gases a spectrum sees above a hydrogen air (ExoplanetEnvelope.h) --------
+    if (envelope || hycean) {
+        envelope::Input ei;
+        ei.massEarth=mass; ei.gravityG=g; ei.equilibriumK=teq; ei.hycean=hycean;
+        ei.internalK=std::sqrt(std::sqrt(std::max(got("heatFluxMilliW"),1.0)/1000/sigma));
+        ei.surfaceK=T; ei.surfacePa=pressure;
+        const auto ch=envelope::chemistry(ei);
+        q.add("envelopeMetallicity",ch.metallicity,Source::derived,"x_solar");
+        if (!hycean) {
+            q.add("quenchCarbonK",ch.quenchCarbonK,Source::derived,"K");
+            q.add("quenchCarbonBar",ch.quenchCarbonBar,Source::derived,"bar");
+            q.add("quenchNitrogenK",ch.quenchNitrogenK,Source::derived,"K");
+        } else q.add("liquidOceanKm",ch.oceanKm,Source::derived,"km");
+        if (ch.coldTrapK>0) q.add("coldTrapK",ch.coldTrapK,Source::derived,"K");
+        const auto& u=ch.upper;
+        q.add("spectrumMethanePpm",1e6*u.ch4,Source::derived,"ppm");
+        q.add("spectrumCarbonDioxidePpm",1e6*u.co2,Source::derived,"ppm");
+        q.add("spectrumCarbonMonoxidePpm",1e6*u.co,Source::derived,"ppm");
+        q.add("spectrumWaterPpm",1e6*u.h2o,Source::derived,"ppm");
+        q.add("spectrumAmmoniaPpm",1e6*u.nh3,Source::derived,"ppm");
+        std::string t="Above the clouds a spectrum would see "+fmt("%.2g",100*u.h2)+" % H2 with CH4 "+fmt("%.2g",1e6*u.ch4)+" ppm, CO2 "+fmt("%.2g",1e6*u.co2)+
+            " ppm, CO "+fmt("%.2g",1e6*u.co)+" ppm, H2O "+fmt("%.2g",1e6*u.h2o)+" ppm and NH3 "+fmt("%.2g",1e6*u.nh3)+" ppm: metals "+fmt("%.3g",ch.metallicity)+
+            " times solar for "+fmt("%.3g",mass)+" M_earth, ";
+        std::vector<const char*> s{envelope::ref::thorngren16,envelope::ref::asplund09,envelope::ref::janaf98};
+        if (!hycean) {
+            t+="carbon frozen at "+fmt("%.0f",ch.quenchCarbonK)+" K ("+fmt("%.3g",ch.quenchCarbonBar)+" bar) and nitrogen at "+fmt("%.0f",ch.quenchNitrogenK)+
+               " K, where mixing outruns the chemistry, then water cold-trapped at "+fmt("%.0f",ch.coldTrapK)+" K.";
+            s.push_back(envelope::ref::guillot10); s.push_back(envelope::ref::zahnle14);
+        } else {
+            t+="in equilibrium over a "+fmt("%.3g",ch.oceanKm)+" km liquid ocean that dissolves the soluble gases (ammonia most), then water cold-trapped at "+fmt("%.0f",ch.coldTrapK)+" K.";
+            s.push_back(envelope::ref::sander15); s.push_back(envelope::ref::wagner11);
+        }
+        why.push_back({"spectrum",t,s});
     }
     p.orbitMilliAU=1000*a;
     p.eccentricityPermille=1000*e;

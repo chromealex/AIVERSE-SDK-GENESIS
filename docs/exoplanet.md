@@ -227,6 +227,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Tides in the ice | the same orbit flexes a floating ice shell (`tide::shell`): Maxwell ice (3.5 GPa, 10¹⁴ Pa s at 260 K, 60 kJ/mol) under the S21 temperature profile, thin-membrane k₂ = ξ/(1 − ξ + Λ) over the ocean, power 10.5 (nR)⁵ e² (−Im k₂)/G; the shell is the thinnest where conduction carries basal plus its own heat. Gives `shellTidalMilliW` and a thinner `iceShellKm`. Europa and Enceladus fall inside the S21 ice-dissipation ranges at 19-29 and 14-26 km, Europa's own shell 23 km; on Earth-sized planets it is small. Convecting shells not modelled | Beuthe 2015; [S21](shell.md) |
 | Clouds | dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) … 0.286 (N2): the 300 K level (Venus ~0.9 bar, measured ~0.5–1 bar at 50–55 km); over a dry planet the droplets are concentrated H2SO4 with water activity ~0.004, below life's 0.585 | Hallsworth et al. 2021; Stevenson et al. 2017; Seager et al. 2021, 2023 |
 | Hycean | under an envelope with T_eq < 500 K, an ocean under hydrogen is listed as a hypothesis, with the papers that explain the same spectra without one | Madhusudhan et al. 2021; Shorttle et al. 2024; Wogan et al. 2024 |
+| Hydrogen air chemistry | envelope or `hycean`: metals 9.7 (M/M_jup)^−0.45 times solar; grey Milne-Eddington profile on the H2 adiabat with the planet's interior heat; CO–CH4 and N2–NH3 quenched where the chemistry (Zahnle & Marley 2014) is slower than mixing (K_zz = 1e8 cm²/s, assumed); CH4, CO, CO2, H2O, NH3 in JANAF equilibrium there; water above its coldest saturated level; under a hycean layer the surface equilibrium and Henry's law into a liquid ocean down to ice VI/VII. Reported as `spectrum*Ppm`, with `envelopeMetallicity`, `quenchCarbonK`, `quenchNitrogenK`, `coldTrapK`, `liquidOceanKm`. Not yet: a non-grey stratosphere, ammonium and carbonate in the ocean ([validation.md](validation.md#k2-18-b-against-jwst)) | Thorngren et al. 2016; Asplund et al. 2009; Zahnle & Marley 2014; Chase 1998 (JANAF); Guillot 2010; Sander 2015; Wagner et al. 2011 |
 
 What it gives for the catalogue: Earth and the temperate planets have water
 at the surface (Proxima b and Kepler-186 f only in their warmest belt); Mars
@@ -341,7 +342,7 @@ is computed but taken out of the oceans only with `youngWaterLoss` (below), and
 without the diffusion limit that sets in as oxygen builds up. Not modelled:
 flares beyond the mean XUV,
 hydrogen made by the planet itself (a measured or posed `hydrogenPpm` warms
-through its N2, CO2 and H2 pairs; without one early Mars stays frozen), envelope chemistry (CH4, CO2, NH3 of a hydrogen envelope; [validation.md](validation.md#k2-18-b-against-jwst)), cloud feedbacks (clouds are Earth's at every temperature and star),
+through its N2, CO2 and H2 pairs; without one early Mars stays frozen), a non-grey stratosphere and ocean pH for hydrogen airs ([validation.md](validation.md#k2-18-b-against-jwst)), cloud feedbacks (clouds are Earth's at every temperature and star),
 shortwave absorption by the air (vapour and CO2 take a red star's near
 infrared), Venus's acid-cloud opacity on planets where it is not measured, SO2 opacity, N2–CH4 pairs and the haze
 anti-greenhouse (Titan), the change of star temperature with age, CO2

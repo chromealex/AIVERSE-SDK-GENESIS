@@ -470,28 +470,48 @@ Bond albedo of at least 0.3 (2σ).
 
 | | default (envelope) | `hycean: true` (1 bar of H2 posed) | JWST |
 |---|---|---|---|
-| main gas | notional CO2 air of a rocky planet (83 %) | H2 (posed, not a test) | H2 ✓ |
-| CH4 | 0 | 16 ppm, biogenic (log −4.8) | log −1.06: **missed by ~4 dex** |
-| CO2 | 83 % | 420 ppm, Earth's (assumed: log −3.38) | log −3.35: agrees, but assumed, not a test |
-| NH3 | not modelled | not modelled | absent |
-| Bond albedo | 0.23 | 0.33 (the column's day-side cloud deck) | ≥ 0.3 (2σ) ✓ |
-| skin temperature | 219 K | 213 K = T_eq 2^−1/4 | cold trap < 215 K (2σ) ✓ |
-| surface | none | ocean 89 °C mean, day side 133 °C, night 43 °C | not seen |
+| main gas | H2 (+He) | H2 (posed) | H2 ✓ |
+| log CH4 | −1.87 | −1.67 | −1.06 (+0.24 −0.37): ~2σ low both |
+| log CO2 | −3.66 | −14 | −3.35 (+0.66 −0.80): envelope ✓, hycean **missed** |
+| log CO | −2.09 | −18 | not detected (upper limit) |
+| log NH3 | −4.04 | −4.68 | < −5.6 (2σ): **both missed**, the ocean lowers it ~8× too little |
+| log H2O | −2.68 | −2.36 | < −5.25 (1σ): **both missed**, the cold trap is too warm |
+| Bond albedo | 0.23 (notional) | 0.33 (the column's day-side cloud deck) | ≥ 0.3 (2σ) ✓ |
+| cold trap | 224 K | 213 K = T_eq 2^−1/4 | < 215 K (2σ) |
+| surface | none | ocean 89 °C mean, day side 133 °C, night 43 °C; liquid 190 km | not seen |
+
+The gases come from `src/ExoplanetEnvelope.h`, not from the spectrum: metals
+49 times solar from the planet's mass (Thorngren et al. 2016), C, N, O in the
+Sun's ratios; a grey Milne-Eddington profile on the H2 adiabat with the
+interior heat of the model (T_int 40 K); carbon frozen where CO → CH4 is slower
+than mixing (1216 K, 18 bar; K_zz = 1e8 cm²/s assumed) and nitrogen at 1514 K
+(Zahnle & Marley 2014); JANAF equilibrium there; water above its coldest
+saturated level. Under a hycean layer the gases sit in equilibrium at the
+ocean's surface and Henry's law takes the soluble ones into a liquid layer
+down to ice VI/VII.
 
 Liquid window of the layer (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`): 0.42–3.2
 bar of H2, the same column at 0.1–100 bar with nothing tuned. Leconte et al.
 (2024, 3D) need a Bond albedo above ~0.5 for an ocean under K2-18 b's
 hydrogen; the column keeps a hot one at 0.33, with the day side above boiling:
 the 1D mean is the optimistic case. Without resupply the 1 bar of H2 escapes in
-~30 Myr (XUV energy limited), so a hycean K2-18 b needs an interior that
-outgasses ~26 times Earth's volcanic hydrogen.
+~30 Myr (XUV energy limited).
 
-What it says: the hydrogen air, the albedo and the cold trap come out right;
-the methane does not. A biosphere makes ppm, JWST sees ~9 %: the carbon of a
-metal-rich envelope (C/H ~100 times solar, Hu et al.) in equilibrium with
-hydrogen. That needs envelope chemistry (metallicity, CH4/CO2/H2O/NH3 in
-equilibrium, ammonia dissolved by an ocean), not yet in the model; until then
-CH4 and CO2 of an envelope are not predictions.
+What it says: H2, methane within a factor of 4–7, the albedo and the envelope's
+CO2 come out of the model. Three misses, each with its cause:
+- **Water** stays at 10^−2.7 instead of < 10^−5.25: the grey profile has no
+  stratosphere colder than the skin (224 K), so water is not cold-trapped. A
+  non-grey upper air (CH4 cooling) is needed.
+- **Ammonia** stays at 10^−4 in both: the envelope quenches nitrogen hot but
+  not hot enough for N2; the hycean ocean dissolves only neutral NH3. Ammonium
+  (NH4+) at the ocean's pH would take ~10³ times more; the pH needs the
+  ocean's carbonate chemistry.
+- **CO2 under a hycean layer** vanishes: at 89 °C equilibrium turns all carbon
+  into CH4. On a real ocean CO2 comes from the water's dissolved carbon, which
+  is not modelled.
+
+Neither scenario fits all of JWST yet; on these gases the envelope misses two
+(H2O, NH3), the hycean three (H2O, NH3, CO2).
 
 ## Spread from the catalogue errors
 
