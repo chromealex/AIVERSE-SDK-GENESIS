@@ -20,7 +20,7 @@
 namespace lunar::craft::tex {
 namespace r=aiverse::render;
 
-inline constexpr float tileMetres=.48f;
+inline constexpr float tileMetres=1.44f;
 inline constexpr int size=512;
 
 struct Maps { r::Image colour,normal,mr; };
