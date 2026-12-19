@@ -353,7 +353,10 @@ struct Flight {
             sky.haze=0;
             sky.moon=false;
             sky.stars=true;
-            sky.starBrightness=1.4f;
+            sky.starBrightness=.6f;
+            sky.starDensity=.6f;
+            sky.milkyWay=.12f;
+            sky.groundAlbedo={.11f,.105f,.10f};
             sky.nightGlow=0;
             sky.planetRadius=1737400;
             sky.atmosphereHeight=1000;

@@ -32,7 +32,7 @@ public:
     bool fine=false;
     float holeHalf=0;
     void configureFine() { fine=true; half=fineHalf; side=1201; holeHalf=0; }
-    void configureCoarse() { fine=false; half=sites::Sites::patchHalf; side=641; holeHalf=fineHalf; }
+    void configureCoarse() { fine=false; half=sites::Sites::patchHalf; side=641; holeHalf=fineHalf-.12f; }
     // The base grid is within 0.3 m of the exact facet; the globe is drawn
     // this much lower than the exact plane at the landing.
     static constexpr float sink=24.f;
@@ -344,11 +344,11 @@ private:
                 const float px=(float(a)+hash(a,b,seed+oct*7+2))*P,pz=(float(b)+hash(a,b,seed+oct*7+3))*P;
                 const float t=std::hypot(x-px,z-pz)/R;
                 if (t>2.2f) continue;
-                const float depth=sink*.8f*std::tanh(.30f*R/(sink*.8f));
+                const float depth=sink*.8f*std::tanh(.09f*R/(sink*.8f));   // shallow: the mare is nearly flat
                 c+=depth*(.30f*std::exp(-((t-1.05f)/.28f)*((t-1.05f)/.28f))-std::max(0.f,1-t*t));
             }
         }
-        c*=smooth(8.f,20.f,rr);
+        c*=smooth(20.f,55.f,rr);
         c=std::max(c,-(sink-3.f));
         if (step<1.f) {   // small undulation, tapered towards the 240 m edge
             float und=0;
