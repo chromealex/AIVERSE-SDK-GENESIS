@@ -46,6 +46,7 @@ public:
     // of 1.75 m, a whole number of cells for both patches, so a recentred
     // patch carries the same lattice and nothing swims.
     static constexpr float snap=1.75f;
+    static constexpr float lattice=.5f,lift=.11f;   // inner ring step; the patch floats this far above it
     float ox=0,oz=0;
     bool withRings=false;
     static float snapTo(float v) { return std::round(v/snap)*snap; }
@@ -60,7 +61,27 @@ public:
         cell=2*half/float(side-1);
         heights.assign(size_t(side)*side,0.f);
         occupied.assign(size_t(64)*64,0);
-        for (int j=0;j<side;++j) for (int i=0;i<side;++i) heights[size_t(j)*side+i]=terrain(coord(i)+ox,coord(j)+oz,cell,seed)+.3f+ground(coord(i),coord(j),seed);
+        // The ring around the patch is a 0.5 m lattice of terrain(). Sample that
+        // same lattice once and interpolate it: the patch then lies on the ring's
+        // own surface, and the crater octaves are not paid for per vertex.
+        const float g0x=std::floor((ox-half)/lattice)-2,g0z=std::floor((oz-half)/lattice)-2;
+        const int gn=int(std::ceil(2*half/lattice))+6;
+        std::vector<float> grid(size_t(gn)*gn);
+        for (int j=0;j<gn;++j) for (int i=0;i<gn;++i) grid[size_t(j)*gn+i]=terrain((g0x+i)*lattice,(g0z+j)*lattice,lattice,seed+4);
+        auto cubic=[](float a,float b,float c,float d,float t) {
+            return b+.5f*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+        };
+        for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
+            const float u=(coord(i)+ox)/lattice-g0x,v=(coord(j)+oz)/lattice-g0z;
+            const int a=int(u),b=int(v);
+            float row[4];
+            for (int k=0;k<4;++k) {
+                const float* q=&grid[size_t(b-1+k)*gn+a-1];
+                row[k]=cubic(q[0],q[1],q[2],q[3],u-a);
+            }
+            heights[size_t(j)*side+i]=cubic(row[0],row[1],row[2],row[3],v-b)+ground(coord(i),coord(j),seed);
+        }
+        rest=heights;
         for (const auto& c:carved) press(c);
         model=std::make_unique<r::Model>();
         model->path="genesis/lunar/site";
@@ -156,7 +177,7 @@ private:
     std::function<float(float,float)> baseHeight;
     std::array<std::unique_ptr<r::Model>,4> rings;   // +-1.25 km, +-8 km, +-64 km
     std::vector<std::array<float,2>> printed;
-    std::vector<float> heights;
+    std::vector<float> heights,rest;
     std::vector<uint8_t> occupied;   // 64 x 64 coarse mask of pressed ground
     std::unique_ptr<r::Model> model;
     float cell=0;
@@ -178,8 +199,8 @@ private:
         const float r=std::hypot(x,z);
         h*=smooth(.0f,2.0f,r)*.6f+.4f;
         const float lx=x-ox,lz=z-oz,edge=std::max(std::abs(lx),std::abs(lz));
-        if (fine) return h-.05f*smooth(half-.12f,half,edge);   // skirt over the seam
-        return h-.45f*smooth(half-.5f,half,edge);              // sinks onto the ring below, no step
+        if (fine) return lift+h-.05f*smooth(half-.12f,half,edge);   // skirt over the seam
+        return std::lerp(lift+h,.02f,smooth(half-5.f,half-1.f,edge))-.06f*smooth(half-1.f,half,edge);   // settles onto the ring
     }
     void mark(float x,float z,float radius) {
         const float k=64/(2*half);
@@ -286,7 +307,7 @@ private:
             }
         }
     }
-    void mesh(r::Model& m,uint32_t) {
+    void mesh(r::Model& m,uint32_t seed) {
         m.vertices.reserve(size_t(side)*side*2);
         m.indices.reserve(size_t(side)*side*6);
         auto dust=m.materials.front();
@@ -302,13 +323,15 @@ private:
             v.tangent={t.x,t.y,0,1};
             v.uv={(x+ox)/dust.macro.tileMetresU,-(z+oz)/dust.macro.tileMetresV};
             // Pressed ground is darker and more compact: tint by depth.
-            const float press=std::clamp(-v.pos.y*8.f,0.f,.25f);
+            const float press=std::clamp((rest[size_t(j)*side+i]-v.pos.y)*8.f,0.f,.25f);
             auto pig=[&](float period,uint32_t s) {
                 const double k=65536./period;
                 return float(aiverse::gen::gradNoise2(int64_t((x+ox)*k)+917,int64_t((z+oz)*k)-3311,s))/65536.f;
             };
             const float bed=.80f+.16f*pig(.9f,140)+.12f*pig(.21f,145)+.05f*pig(.05f,146)-press;
-            v.color=Patch::grey(bed);
+            const double kr=65536./37.;   // towards the edge: exactly the ring's tone
+            const float far=.83f+.144f*float(aiverse::gen::gradNoise2(int64_t((x+ox)*kr)+917,int64_t((z+oz)*kr)-3311,seed+4))/65536.f;
+            v.color=Patch::grey(fine ? bed : std::lerp(bed,far,smooth(half-7.f,half-1.f,std::max(std::abs(x),std::abs(z)))));
             const uint32_t k=uint32_t(m.vertices.size());
             m.vertices.push_back(v);
             if (i && j) {
@@ -391,9 +414,9 @@ private:
                 und+=.07f*per*float(aiverse::gen::gradNoise2(int64_t(x*k)+4117,int64_t(z*k)-8831,seed+uint32_t(per*10)))/65536.f;
             }
             const float m=std::max(std::abs(x),std::abs(z))/240.f;
-            c+=und*(.35f+.65f*smooth(10.f,25.f,rr))*(1-smooth(.6f,.95f,m));
+            c+=und*(.35f+.65f*smooth(10.f,25.f,rr))*smooth(5.f,12.f,rr)*(1-smooth(.6f,.95f,m));
         }
-        return baseHeight(x,z)+c-.3f;
+        return baseHeight(x,z)+c-std::lerp(lift,.3f,smooth(7.f,12.f,rr));   // level with the footpads at the craft
     }
     std::unique_ptr<r::Model> ring(float halfSize,int n,uint32_t seed,float holeHalf,bool dives,float tone) const {
         const float step=2*halfSize/float(n-1);
