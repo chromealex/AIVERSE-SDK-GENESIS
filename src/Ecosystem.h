@@ -71,6 +71,9 @@ struct Config {
     // and how many windows each takes.
     std::array<I,2> roads{-1,-1};
     I road=0;
+    // Waking upkeep against the base 4 J (Biome.h field metabolism per body mass of the niche's
+    // plan against the planet's grazer, set by the ecosystem method); 1000 keeps the base.
+    I upkeepPermille=1000;
 };
 
 struct Bits { int bias=0, share=0, tag=0; };
@@ -175,6 +178,7 @@ inline void validate(const Config& c) {
     for (I m:c.year) ensure(m>=0 && m<=maxLevel,"ecosystem biome year");
     for (I r:c.roads) ensure(r>=-1 && r<256,"ecosystem roads");
     ensure(c.road>=0 && c.road<=128,"ecosystem road");
+    ensure(c.upkeepPermille>=100 && c.upkeepPermille<=10000,"ecosystem upkeep");
     if (c.planet.planned) {
         const auto& e=c.planet.environment;
         ensure(e.temperature_C>=-100 && e.temperature_C<=150 && e.pressure_Pa>=0 && e.pressure_Pa<=10000000 &&
@@ -393,6 +397,7 @@ inline Step propose(const State& s) {
         if (on.genome) r.sleep=shortage; // genome bodies go dormant whenever it is dark
         // Metabolism and maintenance: waking or falling asleep costs 1 J extra.
         r.upkeep_J=r.sleep ? 1 : 4-(on.metabolism ? n.bits.bias : 0);
+        if (!r.sleep && c.upkeepPermille!=1000) r.upkeep_J=std::max<I>(1,(r.upkeep_J*c.upkeepPermille+500)/1000);
         if (on.genome) {
             const auto& g=traitsOf[j];
             if (!r.sleep) r.upkeep_J+=charge(g.upkeep_u,byteAt(fate[j],0));

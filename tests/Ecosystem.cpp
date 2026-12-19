@@ -6,6 +6,7 @@
 #include "engine/platform/Plugins.h"
 #include "engine/platform/PluginJson.h"
 #include <cstdio>
+#include <map>
 #include <tuple>
 #include <vector>
 #include <cstring>
@@ -438,6 +439,29 @@ void checkBiomes() {
     invoke("ecosystem",R"({"niche":"grazer","biome":)"+std::to_string(rich)+R"(,"migrate":true})",false);
 }
 
+// Each niche's own metabolism: field metabolism per gram of its body against the grazer's.
+void checkMetabolism() {
+    std::map<std::string,double> permille, alive, base;
+    for (auto n:aiverse::genesis::bodyplan::niches) {
+        const std::string name=aiverse::genesis::bodyplan::name(n);
+        const std::string args=R"({"seed":"metabolism","capacity":32,"windows":4096,"renewable":true,"peak_J":160,"every":0,"niche":")"+name+"\"";
+        const auto own=plugins::json::parseOr(invoke("ecosystem",args+"}").data);
+        const auto flat=plugins::json::parseOr(invoke("ecosystem",args+R"(,"upkeepPermille":1000})").data);
+        const auto* u=own["config"].find("upkeepPermille");
+        permille[name]=u ? u->num() : 1000;
+        alive[name]=own["alive"].num();
+        base[name]=flat["alive"].num();
+        std::printf("metabolism: %s %g permille of the grazer's upkeep per gram, alive %g (base upkeep %g)\n",name.c_str(),permille[name],alive[name],base[name]);
+        CHECK(own["energyResidual_J"].num()==0 && flat.find("config")->find("upkeepPermille")==nullptr);
+    }
+    // Earth: the small warm flyer burns most per gram, the cold-blooded fish least; the tiny
+    // crawler, cold but a gram or less, still burns more per gram than the deer-sized grazer.
+    for (const auto& [n,v]:permille) CHECK(v<=permille["flyer"] && v>=permille["swimmer"]);
+    CHECK(permille["flyer"]>permille["grazer"] && permille["swimmer"]<permille["grazer"] && permille["crawler"]>permille["grazer"]);
+    CHECK(alive["swimmer"]>=base["swimmer"] && alive["flyer"]<base["flyer"]);
+    invoke("ecosystem",R"({"upkeepPermille":50})",false);
+}
+
 void printForms() {
     for (auto [gravity,hazard]:{std::pair{1000L,0L},{1000L,8L},{300L,0L},{3000L,0L}}) {
         const auto s=evolve(planet("forms",gravity,hazard));
@@ -462,6 +486,7 @@ int main(int argc,char** argv) try {
     checkTies();
     checkFoodWeb();
     checkBiomes();
+    checkMetabolism();
     std::cout<<"ecosystem ok\n";
     return 0;
 } catch (const std::exception& e) {

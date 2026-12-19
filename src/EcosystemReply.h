@@ -42,7 +42,23 @@ struct Request {
     int migrationTo=-1, migrationLeave=-1, migrationBack=-1;
     I migrationKm=0, migrationDays=0;
     bool journey=true;   // `journey`: false makes the road free
+    bool upkeepPosed=false;   // `upkeepPermille` given: no niche metabolism
 };
+
+// Field metabolism per body mass of a planned population's plan against the planet's grazer
+// (Biome.h, Nagy 1987/2005 scaling: small and warm bodies burn more per gram, ectotherms a
+// twelfth), clamped to 250..4000 permille. Unplanned populations keep the base upkeep.
+inline I metabolicPermille(const Planet& p) {
+    if (!p.planned) return 1000;
+    const auto body=p.plan();
+    const auto ref=bodyplan::design(bodyplan::Niche::grazer,p.env());
+    auto perGram=[](const bodyplan::Plan& q) {
+        const I m=std::max<I>(q.massMg,1);
+        return biome::detail::fieldKJ(m,q.thermo==bodyplan::Thermo::endotherm)*1000000/m;
+    };
+    const I a=perGram(body), b=std::max<I>(perGram(ref),1);
+    return std::clamp<I>(a*1000/b,250,4000);
+}
 
 // The hunters' population: the prey's settings without light, fed only by the hunt.
 inline Config hunterConfig(const Config& prey,I capacity) {
@@ -227,6 +243,7 @@ inline Request parse(const std::string& args) {
         else if (key=="biome") r.biome=integer(v);
         else if (key=="migrate") r.migrate=flag(v);
         else if (key=="journey") r.journey=flag(v);
+        else if (key=="upkeepPermille") { c.upkeepPermille=integer(v); r.upkeepPosed=true; }
         else if (key=="attackPermille") r.web.attackPermille=integer(v);
         else if (key=="refugePermille") r.web.refugePermille=integer(v);
         else if (key=="assimilationPermille") r.web.assimilationPermille=integer(v);
@@ -275,7 +292,10 @@ inline Request parse(const std::string& args) {
             if (r.hunterLine>=0) { hp.formed=true; hp.form=h.lines[std::size_t(r.hunterLine)].form; }
         }
     }
+    // Each niche's own metabolism (after evolution: the evolved body).
+    if (!r.upkeepPosed) c.upkeepPermille=metabolicPermille(c.planet);
     if (r.hunters) {
+        r.web.hunters.upkeepPermille=metabolicPermille(r.web.hunters.planet);
         // A planned population is hunted only if the planet's predators can take its bodies.
         ensure(!c.planet.planned || biome::canEat(r.web.hunters.planet.plan(),c.planet.plan()),
                "ecosystem: the planet's predators cannot take this niche");
@@ -375,6 +395,7 @@ inline V run(const Request& r) {
         .set("mortality",bit(c.enabled.mortality)).set("gravity_mg",val(c.planet.gravity_mg))
         .set("hazard",val(c.planet.hazard));
     if (c.planet.planned) config.set("niche",V::string(bodyplan::name(c.planet.niche)));
+    if (c.upkeepPermille!=1000) config.set("upkeepPermille",val(c.upkeepPermille));
     if (c.parasitePermille>0 || c.parasiteCostPermille>0 || c.pollinationPermille<1000)
         config.set("parasitePermille",val(c.parasitePermille)).set("parasiteCostPermille",val(c.parasiteCostPermille))
               .set("pollinationPermille",val(c.pollinationPermille));
@@ -409,7 +430,7 @@ inline V run(const Request& r) {
                 .set("births",val(h.births)).set("deaths",val(h.deaths)).set("extinct",val(huntersExtinct))
                 .set("pantry_J",val(h.solar_J)).set("heat_J",val(h.heat_J))
                 .set("energyResidual_J",val(total(h)-h.supplied_J-100))
-                .set("line",val(r.hunterLine))));
+                .set("line",val(r.hunterLine)).set("upkeepPermille",val(h.config.upkeepPermille))));
     }
     if (c.planet.planned) {
         // The species plan this population varies (genes 128 reproduce it).

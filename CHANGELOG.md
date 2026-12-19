@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `ecosystem`: [each niche's own metabolism](docs/ecosystem.md#обмен-веществ-ниши). A planned population's waking upkeep is scaled by its evolved body's field metabolism per gram against the planet's grazer (Nagy's scaling, ectotherms a twelfth), shown as `config.upkeepPermille` and settable by hand. **Changes planned replies**: on Earth flyers fall from 27 to 13, predators and crawlers to 22, swimmers rise to 32; grazers stay. Unplanned replies are unchanged.
+
 - `ecosystem`: `hunters` on any planned niche the planet's predators can take (`biome::canEat`) and share a biome with; others are refused. On Earth flyers are hunted, crawlers are too small and swimmers live at sea.
 
 - `ecosystem`: migration [costs the road](docs/ecosystem.md#популяция-в-одном-биоме). Both journeys take the atlas's travel days without food (`roadWindows`); `"journey": false` makes the road free. Taiga grazers lose 17 % of their year's food to 36 days on the road and still survive.
