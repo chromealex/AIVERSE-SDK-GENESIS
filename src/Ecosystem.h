@@ -53,6 +53,13 @@ struct Config {
     Light light=Light::pulse;
     Mechanisms enabled{};
     Planet planet{};       // gravity and hazard the genome is selected against
+    // Ties of the biome (Symbiosis.h), neutral by default so earlier runs stay byte-identical:
+    // a body carries parasites for life (its own hashed draw against parasitePermille) and pays
+    // parasiteCostPermille more waking upkeep; only pollinationPermille of the light becomes
+    // food (the rest is the production that needs pollinators that are gone).
+    I parasitePermille=0;
+    I parasiteCostPermille=0;
+    I pollinationPermille=1000;
 };
 
 struct Bits { int bias=0, share=0, tag=0; };
@@ -131,6 +138,13 @@ inline int byteAt(const std::string& h,int k) {
     return 16*digit(h[2*k])+digit(h[2*k+1]);
 }
 inline bool birthTicket(const State& s,I id) { return key(s,id,"birth")[0]<'8'; }
+// Whether a body carries parasites, for its whole life: a draw on the seed and its id alone.
+inline bool carrier(const Config& c,I id) {
+    if (c.parasitePermille<=0) return false;
+    const std::string text=c.seed+"/"+std::to_string(id)+"/parasite";
+    const auto d=data::sha256(text.data(),text.size());
+    return (I(d[0])*256+I(d[1]))*1000<c.parasitePermille*65536;
+}
 
 inline void validate(const Config& c) {
     ensure(!c.seed.empty() && c.seed.size()<=128,"ecosystem seed");
@@ -142,6 +156,8 @@ inline void validate(const Config& c) {
            c.solar_J<=std::numeric_limits<I>::max()/4,"ecosystem solar reserve");
     ensure(c.planet.gravity_mg>=100 && c.planet.gravity_mg<=5000,"ecosystem gravity");
     ensure(c.planet.hazard>=0 && c.planet.hazard<=16,"ecosystem hazard");
+    ensure(c.parasitePermille>=0 && c.parasitePermille<=1000 && c.parasiteCostPermille>=0 && c.parasiteCostPermille<=1000 &&
+           c.pollinationPermille>=0 && c.pollinationPermille<=1000,"ecosystem ties");
     if (c.planet.planned) {
         const auto& e=c.planet.environment;
         ensure(e.temperature_C>=-100 && e.temperature_C<=150 && e.pressure_Pa>=0 && e.pressure_Pa<=10000000 &&
@@ -283,6 +299,8 @@ inline Step propose(const State& s) {
     }
     // C15 offer and C14 patch split (no climate stress: an even split).
     t.light_J=c.renewable ? dose(c,s.index) : std::min(s.solar_J,dose(c,s.index));
+    // Without its pollinators the land makes less food: whole packets only.
+    if (c.pollinationPermille<1000) t.light_J=t.light_J*c.pollinationPermille/1000/packet_J*packet_J;
     const I second=t.light_J/packet_J/2;
     t.patches_J={t.light_J-packet_J*second,packet_J*second};
     // Genome worlds: the bright side alternates every 128 windows (7/8 vs 1/8),
@@ -347,6 +365,9 @@ inline Step propose(const State& s) {
             r.net_J=g.net_J;
             r.packets=g.packets;
         }
+        // Parasites: an infected waking body feeds them a share of its upkeep (to heat).
+        if (!r.sleep && c.parasiteCostPermille>0 && carrier(c,r.id))
+            r.upkeep_J+=charge(r.upkeep_J*c.parasiteCostPermille*256/1000,byteAt(key(s,r.id,"parasite"),0));
         const I due=r.upkeep_J+I(n.sleep!=r.sleep)+I(r.moved);
         r.paid_J=r.worn ? n.energy_J : std::min(n.energy_J,due);
         r.dead=r.worn || n.energy_J<due;

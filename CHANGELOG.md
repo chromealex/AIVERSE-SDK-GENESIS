@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `ecosystem`: [parasites and pollinators inside the population](docs/ecosystem.md#паразиты-и-опылители). Carriers (a lifelong hashed draw) pay extra waking upkeep to heat, and lost pollinators cut the light that becomes food. Set by hand (`parasitePermille`, `parasiteCostPermille`, `pollinationPermille`) or taken from the planet's own biomes with `"ties": true` (`"pollinators": false` removes them). The ledger stays exact; replies without these keys are byte-identical.
+
 - `exoplanet`: [flares](docs/exoplanet.md#physics-and-sources). Where the star's flare frequency is measured (Proxima Centauri, TRAPPIST-1), the reply gives its superflares per year, the flare energy reaching the planet against Proxima b's (`flareDoseProxima`) and the ozone an Earth-like air would lose in 5 years if the flares carry proton events (`flareOzoneLossPermille`, Proxima b 90 % after Howard et al. 2018). Reported only; verdicts unchanged.
 
 - Engine pin raised to AIVERSE `5c337ff1` (5.1.0 with PRs 648, 650 and 649): STRATA streams mesh pages, indices and vertices, and builds its hierarchy in time linear in source vertices. The lunar app (`tools/reproduce/lunar`) needs this pin for the whole-Moon base, the landing sites and the sand regolith.

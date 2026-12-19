@@ -285,6 +285,32 @@ void checkGenome() {
 }
 
 // --forms: print one JSON line per evolved body plan for tests/ecosystem_forms.py.
+// Ties (Symbiosis.h) inside the population: parasites take upkeep, lost pollinators take food.
+void checkTies() {
+    auto run=[&](const std::string& extra) {
+        return plugins::json::parseOr(invoke("ecosystem",R"({"seed":"ties","capacity":32,"windows":4096,"renewable":true,"peak_J":160,"every":0,"niche":"grazer")"+extra+"}").data);
+    };
+    const auto base=run(""), sick=run(R"(,"parasitePermille":800,"parasiteCostPermille":500)"), bare=run(R"(,"pollinationPermille":500)");
+    // The ledger holds; neutral ties keep the run byte-identical.
+    for (const auto* d:{&base,&sick,&bare}) CHECK((*d)["energyResidual_J"].num()==0);
+    CHECK(plugins::json::dump(run(R"(,"parasitePermille":0,"pollinationPermille":1000)"))==plugins::json::dump(base));
+    // Heavy parasites cost energy: more heat per unit of light supplied; half the food: half the light.
+    const double heatBase=base["heat_J"].num()/base["supplied_J"].num(), heatSick=sick["heat_J"].num()/sick["supplied_J"].num();
+    CHECK(bare["supplied_J"].num()<0.55*base["supplied_J"].num());
+    CHECK(sick["final"]["energy_J"].num()<base["final"]["energy_J"].num() || heatSick>heatBase);
+    // From the planet's own biomes: Earth's grazers carry parasites; without pollinators less food.
+    const auto earth=run(R"(,"ties":true)"), lost=run(R"(,"ties":true,"pollinators":false)");
+    CHECK(earth["config"]["ties"]["parasites"].num()>0 && earth["config"]["parasitePermille"].num()>0);
+    CHECK(lost["config"]["pollinationPermille"].num()<1000 && lost["supplied_J"].num()<earth["supplied_J"].num());
+    std::printf("ties: grazers alive %g, with parasites (80 %%, +50 %% upkeep) %g, half the food %g; Earth biome %g: %g parasites on %g permille, "
+                "cost %g permille; without pollinators %g permille of the food, alive %g (with %g)\n",
+                base["alive"].num(),sick["alive"].num(),bare["alive"].num(),earth["config"]["ties"]["biome"].num(),earth["config"]["ties"]["parasites"].num(),
+                earth["config"]["parasitePermille"].num(),earth["config"]["parasiteCostPermille"].num(),lost["config"]["pollinationPermille"].num(),
+                lost["alive"].num(),earth["alive"].num());
+    for (const char* bad:{R"({"parasitePermille":1200})",R"({"ties":true})",R"({"niche":"grazer","pollinators":false})",R"({"pollinationPermille":-1})"})
+        invoke("ecosystem",bad,false);
+}
+
 void printForms() {
     for (auto [gravity,hazard]:{std::pair{1000L,0L},{1000L,8L},{300L,0L},{3000L,0L}}) {
         const auto s=evolve(planet("forms",gravity,hazard));
@@ -306,6 +332,7 @@ int main(int argc,char** argv) try {
     checkWorld();
     checkGenome();
     checkPlugin();
+    checkTies();
     std::cout<<"ecosystem ok\n";
     return 0;
 } catch (const std::exception& e) {

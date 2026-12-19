@@ -3,6 +3,7 @@
 // for the requested windows and returns a summary plus a sampled series.
 #include "Ecosystem.h"
 #include "Evolution.h"
+#include "Symbiosis.h"
 #include "engine/platform/PluginJson.h"
 #include <charconv>
 
@@ -21,7 +22,36 @@ struct Request {
     I evolutionSeed=0;
     int line=-1;
     std::vector<int> ancestry;
+    // Ties from the planet's own biomes (`ties`: true, planned niche): the niche's parasites and,
+    // with `pollinators`: false, the production lost without pollinators (Symbiosis.h).
+    bool ties=false, pollinators=true;
+    int tieBiome=-1;
+    I tieParasites=0;
 };
+
+// The biome where the population lives: the largest one where its niche is present.
+inline void tie(Request& r) {
+    auto& c=r.config;
+    const auto at=biome::atlas(biome::Planet{c.planet.env()});
+    const auto n=c.planet.niche;
+    int best=-1;
+    for (std::size_t i=0;i<at.biomes.size();++i)
+        if (at.biomes[i].animals[std::size_t(n)].present && (best<0 || at.biomes[i].areaPpm>at.biomes[std::size_t(best)].areaPpm)) best=int(i);
+    ensure(best>=0,"ecosystem: the niche lives in no biome of this planet");
+    const auto rel=symbiosis::relations(at,at.biomes[std::size_t(best)]);
+    // Several parasites: carried by 1 - prod(1 - p); their costs add up on a carrier, weighted by prevalence.
+    I clean=1000, cost=0, prev=0;
+    for (const auto& q:rel.parasites) if (q.host==n) {
+        clean=clean*(1000-q.prevalencePermille)/1000;
+        cost+=q.energyCostPermille*q.prevalencePermille;
+        prev+=q.prevalencePermille;
+        ++r.tieParasites;
+    }
+    r.tieBiome=best;
+    c.parasitePermille=1000-clean;
+    c.parasiteCostPermille=prev>0 ? std::min<I>(1000,cost/prev) : 0;
+    if (!r.pollinators) c.pollinationPermille=symbiosis::withoutPollinators(rel);
+}
 
 inline I integer(const V& v) {
     I n=0;
@@ -106,6 +136,11 @@ inline Request parse(const std::string& args) {
         else if (key=="photosynthesisEdgeNm") c.planet.environment.edge_nm=integer(v);
         else if (key=="every") r.every=integer(v);
         else if (key=="individuals") r.individuals=flag(v);
+        else if (key=="parasitePermille") c.parasitePermille=integer(v);
+        else if (key=="parasiteCostPermille") c.parasiteCostPermille=integer(v);
+        else if (key=="pollinationPermille") c.pollinationPermille=integer(v);
+        else if (key=="ties") r.ties=flag(v);
+        else if (key=="pollinators") r.pollinators=flag(v);
         else if (key=="evolve") r.evolve=flag(v);
         else if (key=="evolutionSeed") r.evolutionSeed=integer(v);
         else throw std::invalid_argument("ecosystem: unknown parameter "+key);
@@ -116,6 +151,9 @@ inline Request parse(const std::string& args) {
     ensure(c.windows<=65536,"ecosystem: at most 65536 windows per call");
     ensure(r.every>=0 && (r.every==0 || c.windows/r.every<=4096),"ecosystem: at most 4096 samples");
     ensure(r.evolutionSeed>=0 && r.evolutionSeed<=4294967295LL,"ecosystem: evolutionSeed 0..4294967295");
+    ensure(!r.ties || c.planet.planned,"ecosystem: ties need a niche");
+    ensure(r.pollinators || r.ties,"ecosystem: pollinators false needs ties true");
+    if (r.ties) { tie(r); validate(c); }
     if (c.planet.planned && r.evolve) {
         const auto h=evolution::run(c.planet.env(),{std::uint64_t(r.evolutionSeed)});
         r.line=h.species[std::size_t(c.planet.niche)];
@@ -205,6 +243,10 @@ inline V run(const Request& r) {
         .set("mortality",bit(c.enabled.mortality)).set("gravity_mg",val(c.planet.gravity_mg))
         .set("hazard",val(c.planet.hazard));
     if (c.planet.planned) config.set("niche",V::string(bodyplan::name(c.planet.niche)));
+    if (c.parasitePermille>0 || c.parasiteCostPermille>0 || c.pollinationPermille<1000)
+        config.set("parasitePermille",val(c.parasitePermille)).set("parasiteCostPermille",val(c.parasiteCostPermille))
+              .set("pollinationPermille",val(c.pollinationPermille));
+    if (r.ties) config.set("ties",V::object().set("biome",val(r.tieBiome)).set("parasites",val(r.tieParasites)).set("pollinators",bit(r.pollinators)));
     V out=V::object().set("schema",V::string("genesis.ecosystem/2")).set("config",std::move(config))
         .set("windows",val(s.index)).set("alive",val(I(s.nodes.size())))
         .set("births",val(s.births)).set("deaths",val(s.deaths)).set("maxDepth",val(s.maxDepth))
