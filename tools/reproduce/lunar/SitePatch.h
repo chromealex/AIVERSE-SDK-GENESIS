@@ -96,7 +96,7 @@ public:
         // The two outer rings carry the craters between the 14 m patch and
         // the 1.9 km base facets; their rims dive under the globe.
         for (size_t k=0;k<rings.size();++k) {
-            static constexpr double reach[4]={3000.,20000.,110000.,3000.};   // each pad shows only once it fills the view
+            static constexpr double reach[4]={110000.,110000.,110000.,110000.};   // each pad shows only once it fills the view
             if (!rings[k] || distance>reach[k]) continue;
             r::ModelDraw d;
             d.model=rings[k].get();
@@ -179,10 +179,10 @@ private:
             const float u=(dx*c+dz*s)/a,v=(-dx*s+dz*c)/b;
             const float q=u*u+v*v;
             if (q>2.4f) return;
-            float depth=q<1 ? .012f*std::pow(1-q,.6f) : 0.f;
+            float depth=q<1 ? .026f*std::pow(1-q,.5f) : 0.f;
             const float tread=.5f+.5f*std::cos(u*a*6.2831853f/.032f);
             depth*=.78f+.22f*tread;
-            const float rim=.0045f*std::exp(-(std::sqrt(q)-1.15f)*(std::sqrt(q)-1.15f)*40);
+            const float rim=.008f*std::exp(-(std::sqrt(q)-1.15f)*(std::sqrt(q)-1.15f)*40);
             at(i,j)+=rim-depth;
         });
     }
@@ -208,18 +208,22 @@ private:
     }
     void press(const sites::Carve& c) {
         if (c.boots) {
-            // Each mapped boots segment is a short walk: alternate feet.
+            // A mapped boots path is a walk: one boot every 0.42 m of path
+            // length, alternate feet, however densely the points are mapped.
+            float carry=.21f;
+            int foot=0;
             for (size_t k=0;k+1<c.points.size();++k) {
                 const auto& a=c.points[k];
                 const auto& b=c.points[k+1];
                 const float dx=b[0]-a[0],dz=b[1]-a[1],len=std::hypot(dx,dz);
+                if (len<1e-4f) continue;
                 const float h=std::atan2(dz,dx);
-                const int steps=std::max(1,int(std::ceil(len/.42f)));
-                for (int s=0;s<steps;++s) {
-                    const float f=(float(s)+.5f)/steps;
-                    const float side=(s&1) ? .09f : -.09f;
+                float at=carry;
+                for (;at<=len;at+=.42f) {
+                    const float f=at/len,side=(foot++&1) ? .09f : -.09f;
                     boot(a[0]+dx*f-side*std::sin(h),a[1]+dz*f+side*std::cos(h),h);
                 }
+                carry=at-len;
             }
             return;
         }
