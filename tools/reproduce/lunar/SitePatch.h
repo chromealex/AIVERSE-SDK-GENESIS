@@ -68,10 +68,10 @@ public:
         }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
-        rings[3]=ring(240,961,seed+4,{60,28,13,6,3,1.6f},{6.f,16.f},-.35f,.9f);
-        rings[0]=ring(1250,801,seed+1,{210,97,45,21,10},{120.f,250.f},-3.f,.9f);
-        rings[1]=ring(8000,641,seed+2,{4100,1900,900,430,200,95},{800.f,1100.f},-(sink+10.f),.9f);
-        rings[2]=ring(64000,641,seed+3,{32000,15000,7000,3400,1600,800},{5000.f,7500.f},-(sink+10.f),.9f);
+        rings[3]=ring(240,961,seed+4,0,false,.9f);
+        rings[0]=ring(1250,801,seed+4,240,false,.9f);
+        rings[1]=ring(8000,641,seed+4,1250,false,.9f);
+        rings[2]=ring(64000,641,seed+4,8000,true,.9f);
         std::printf("site patch: %zu vertices, %zu triangles, %zu stones, %zu paths\n",
                     model->vertices.size(),model->indices.size()/3,rocks.stones.size(),carved.size());
         return true;
@@ -298,46 +298,60 @@ private:
             }
         }
     }
-    // A terrain ring of side metres: exact base heights plus hashed craters
-    // (bowl and raised rim) per pitch octave. Craters fade in between
-    // fade[0] and fade[1] metres from the site, where the ground sits at
-    // `inner`. The rim dives under the lowered globe.
-    std::unique_ptr<r::Model> ring(float halfSize,int n,uint32_t seed,std::vector<float> pitches,std::array<float,2> fade,float inner,float tone) const {
+    // Every ring samples one height function: the exact base heights plus
+    // hashed craters (bowl and raised rim) of 14 octaves, so neighbouring rings
+    // agree where they meet. An outer ring leaves a hole under the next inner
+    // one; the inner ring's edge hangs a short skirt over any seam. Only the
+    // outermost ring dives under the lowered globe.
+    float terrain(float x,float z,float step,uint32_t seed) const {
         auto hash=[](int64_t a,int64_t b,uint32_t s) {
             uint64_t h=uint64_t(a)*0x9E3779B97F4A7C15ull^uint64_t(b)*0xC2B2AE3D27D4EB4Full^(uint64_t(s)*0x165667B19E3779F9ull);
             h^=h>>29; h*=0xBF58476D1CE4E5B9ull; h^=h>>32;
             return float(h&0xFFFFFFu)/16777216.f;
         };
+        const float rr=std::hypot(x,z);
+        float c=0;
+        uint32_t oct=0;
+        for (float P=32000.f;P>1.5f;P/=2.15f) {
+            ++oct;
+            if (P<5*step) break;
+            const int cx=int(std::floor(x/P)),cz=int(std::floor(z/P));
+            for (int b=cz-1;b<=cz+1;++b) for (int a=cx-1;a<=cx+1;++a) {
+                if (hash(a,b,seed+oct*7)<.40f) continue;
+                const float R=P*(.20f+.28f*hash(a,b,seed+oct*7+1));
+                const float px=(float(a)+hash(a,b,seed+oct*7+2))*P,pz=(float(b)+hash(a,b,seed+oct*7+3))*P;
+                const float t=std::hypot(x-px,z-pz)/R;
+                if (t>2.2f) continue;
+                const float depth=sink*.8f*std::tanh(.30f*R/(sink*.8f));
+                c+=depth*(.30f*std::exp(-((t-1.05f)/.28f)*((t-1.05f)/.28f))-std::max(0.f,1-t*t));
+            }
+        }
+        c*=smooth(8.f,20.f,rr);
+        c=std::max(c,-(sink-3.f));
+        if (step<1.f) {   // small undulation, tapered towards the 240 m edge
+            float und=0;
+            for (float per:{7.f,3.f,1.3f}) {
+                const double k=65536./per;
+                und+=.07f*per*float(aiverse::gen::gradNoise2(int64_t(x*k)+4117,int64_t(z*k)-8831,seed+uint32_t(per*10)))/65536.f;
+            }
+            const float m=std::max(std::abs(x),std::abs(z))/240.f;
+            c+=und*(.35f+.65f*smooth(10.f,25.f,rr))*(1-smooth(.6f,.95f,m));
+        }
+        return baseHeight(x,z)+c-.3f;
+    }
+    std::unique_ptr<r::Model> ring(float halfSize,int n,uint32_t seed,float holeHalf,bool dives,float tone) const {
         const float step=2*halfSize/float(n-1);
         std::vector<float> h(size_t(n)*n);
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
             const float x=-halfSize+step*i,z=-halfSize+step*j,rr=std::hypot(x,z);
-            float c=0;
-            uint32_t oct=0;
-            for (float P:pitches) {
-                ++oct;
-                const int cx=int(std::floor(x/P)),cz=int(std::floor(z/P));
-                for (int b=cz-1;b<=cz+1;++b) for (int a=cx-1;a<=cx+1;++a) {
-                    if (hash(a,b,seed+oct*7)<.40f) continue;
-                    const float R=P*(.20f+.28f*hash(a,b,seed+oct*7+1));
-                    const float px=(float(a)+hash(a,b,seed+oct*7+2))*P,pz=(float(b)+hash(a,b,seed+oct*7+3))*P;
-                    const float t=std::hypot(x-px,z-pz)/R;
-                    if (t>2.2f) continue;
-                    const float depth=sink*.8f*std::tanh(.30f*R/(sink*.8f));
-                    c+=depth*(.30f*std::exp(-((t-1.05f)/.28f)*((t-1.05f)/.28f))-std::max(0.f,1-t*t));
-                }
+            float v=terrain(x,z,step,seed);
+            if (dives) {
+                const float edge=smooth(.80f*halfSize,.97f*halfSize,rr);
+                v-=edge*(sink+8.f);
+            } else if (std::max(i,j)==n-1 || std::min(i,j)==0 || std::max(i,j)==n-2 || std::min(i,j)==1) {
+                v-=std::min(3.f,step*.1f+.1f);   // skirt over the seam
             }
-            float und=0;
-            if (step<1.f) for (float per:{step*14,step*6,step*2.6f}) {   // undulation at the grid's own scale
-                const double k=65536./per;
-                und+=.07f*per*float(aiverse::gen::gradNoise2(int64_t(x*k)+4117,int64_t(z*k)-8831,seed+uint32_t(per)))/65536.f;
-            }
-            und*=.35f+.65f*smooth(10.f,25.f,rr);
-            c=std::max(c,-(sink-3.f));
-            const float m=smooth(fade[0],fade[1],rr);
-            const float edge=smooth(.45f*halfSize,.95f*halfSize,rr);
-            const float dive=edge*(sink+8.f);
-            h[size_t(j)*n+i]=baseHeight(x,z)+m*(c-.4f)+(1-m)*inner+und-dive;
+            h[size_t(j)*n+i]=v;
         }
         auto m=std::make_unique<r::Model>();
         m->path="genesis/lunar/ring";
@@ -366,7 +380,11 @@ private:
             v.color=Patch::grey(tone*(.85f+.12f*nz));
             const uint32_t q=uint32_t(m->vertices.size());
             m->vertices.push_back(v);
-            if (i && j) m->indices.insert(m->indices.end(),{q-n-1,q-1,q-n,q-n,q-1,q});
+            if (i && j) {
+                const float ex=std::max(std::abs(x),std::abs(x-step)),ez=std::max(std::abs(z),std::abs(z-step));
+                if (holeHalf>0 && ex<=holeHalf && ez<=holeHalf) continue;   // under the inner ring
+                m->indices.insert(m->indices.end(),{q-n-1,q-1,q-n,q-n,q-1,q});
+            }
         }
         r::Primitive prim;
         prim.material=0;
