@@ -45,7 +45,7 @@ struct Options {
         if (glide>0) {
             // Down to the Moon above a point `glide` metres from the craft,
             // then low over the surface to the craft.
-            constexpr double land=.62,high=40,low=9,pi=3.141592653589793;
+            constexpr double land=.62,high=110,low=9,pi=3.141592653589793;
             auto ease=[&](double x) { return .5-.5*std::cos(pi*std::clamp(x,0.,1.)); };
             if (t<=land) return orbitM*std::exp(std::log(high/orbitM)*ease(t/land));
             return high*std::exp(std::log(low/high)*ease((t-land)/(1-land)));
@@ -60,7 +60,7 @@ struct Options {
         if (glide<=0) return east;
         const double t=double(index)/(frames-1),land=.62;
         if (t<=land) return glide;
-        const double x=std::clamp((t-land)/(1-land),0.,1.);
+        const double x=std::clamp((t-land)/(.6*(1-land)),0.,1.);
         return glide*(1-x*x*(3-2*x));
     }
     fs::path path(int index) const {
@@ -204,7 +204,7 @@ struct Flight {
         if (at>=0) {
             // Real relief around the landing; the globe beneath is lowered so
             // that the patch always covers it.
-            if (!sitePatch.build(places.carves(),0x51e0u+uint32_t(at)) || !sitePatch.upload(*device)) return false;
+            if (!sitePatch.build(places.carves(),0x51e0u+uint32_t(at),[&](float x,float z){return places.heightAt(x,z);}) || !sitePatch.upload(*device)) return false;
             surface.setFrame(render::mat4::translate({0,-site::SitePatch::sink,0})*places.anchorToSite(),true);
         } else surface.setFrame(render::mat4{},false);
         std::printf("Lunar site: %s\n",at>=0 ? places.site()->name.c_str() : "Copernicus");
@@ -380,7 +380,7 @@ struct Flight {
             if (!body.local && (d>4 || away)) surface.draw(renderer,d,id.packed());
         });
         if (away) {
-            sitePatch.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120);
+            sitePatch.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
             places.draw(ecs,renderer,float(units),d);
         }
         gfx::PassDesc pass;

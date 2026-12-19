@@ -14,6 +14,7 @@
 #include "Sites.h"
 
 #include <cmath>
+#include <functional>
 
 namespace lunar::site {
 namespace r = aiverse::render;
@@ -26,15 +27,16 @@ public:
     static constexpr float half=sites::Sites::patchHalf;
     // The base grid is within 0.3 m of the exact facet; the globe is drawn
     // this much lower than the exact plane at the landing.
-    static constexpr float sink=.5f;
+    static constexpr float sink=24.f;
 
-    bool build(const std::vector<sites::Carve>& carves,uint32_t seed) {
+    bool build(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base) {
         shutdownCpu();
+        baseHeight=std::move(base);
         carved=carves;
         cell=2*half/float(side-1);
         heights.assign(size_t(side)*side,0.f);
         occupied.assign(size_t(64)*64,0);
-        for (int j=0;j<side;++j) for (int i=0;i<side;++i) heights[size_t(j)*side+i]=ground(coord(i),coord(j),seed);
+        for (int j=0;j<side;++j) for (int i=0;i<side;++i) heights[size_t(j)*side+i]=baseHeight(coord(i),coord(j))+ground(coord(i),coord(j),seed);
         for (const auto& c:carved) press(c);
         model=std::make_unique<r::Model>();
         model->path="genesis/lunar/site";
@@ -66,6 +68,10 @@ public:
         }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
+        rings[3]=ring(240,961,seed+4,{60,28,13,6,3,1.6f},{15.f,32.f},-.35f,.9f);
+        rings[0]=ring(1250,801,seed+1,{210,97,45,21,10},{12.f,80.f},-.35f,.9f);
+        rings[1]=ring(8000,641,seed+2,{4100,1900,900,430,200,95},{1000.f,1500.f},-(sink+10.f),.9f);
+        rings[2]=ring(64000,641,seed+3,{32000,15000,7000,3400,1600,800},{8000.f,12000.f},-(sink+10.f),.9f);
         std::printf("site patch: %zu vertices, %zu triangles, %zu stones, %zu paths\n",
                     model->vertices.size(),model->indices.size()/3,rocks.stones.size(),carved.size());
         return true;
@@ -73,17 +79,33 @@ public:
     bool upload(aiverse::gfx::Device& dev) {
         if (!model) return false;
         if (!r::uploadModel(dev,*model)) { model.reset(); return false; }
+        for (auto& m:rings) if (m && !r::uploadModel(dev,*m)) m.reset();
         uploaded=true;
         return true;
     }
     void release(aiverse::gfx::Device& dev) {
+        if (uploaded) for (auto& m:rings) if (m) r::releaseModel(dev,*m);
+        for (auto& m:rings) m.reset();
         if (model && uploaded) r::releaseModel(dev,*model);
         model.reset();
         uploaded=false;
     }
     bool ready() const { return model && uploaded; }
-    void draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro) {
+    void draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
         if (!ready()) return;
+        // The two outer rings carry the craters between the 14 m patch and
+        // the 1.9 km base facets; their rims dive under the globe.
+        for (size_t k=0;k<rings.size();++k) {
+            static constexpr double reach[4]={3000.,20000.,110000.,3000.};   // each pad shows only once it fills the view
+            if (!rings[k] || distance>reach[k]) continue;
+            r::ModelDraw d;
+            d.model=rings[k].get();
+            d.persistentId=id+1+k;
+            d.flags=r::kDrawNoCastShadow;
+            d.world=r::mat4::scale({units,units,units});
+            renderer.drawModel(d);
+        }
+        if (distance>1500) return;
         renderer.setMacroAutoDetail(macro && units==1);
         r::ModelDraw d;
         d.model=model.get();
@@ -103,6 +125,8 @@ public:
 
 private:
     std::vector<sites::Carve> carved;
+    std::function<float(float,float)> baseHeight;
+    std::array<std::unique_ptr<r::Model>,4> rings;   // +-1.25 km, +-8 km, +-64 km
     std::vector<float> heights;
     std::vector<uint8_t> occupied;   // 64 x 64 coarse mask of pressed ground
     std::unique_ptr<r::Model> model;
@@ -273,6 +297,85 @@ private:
                 rocks.stones.push_back({x,z,diam,a.variant,float(a.yawMilliDegrees)*.00001745329252f});
             }
         }
+    }
+    // A terrain ring of side metres: exact base heights plus hashed craters
+    // (bowl and raised rim) per pitch octave. Craters fade in between
+    // fade[0] and fade[1] metres from the site, where the ground sits at
+    // `inner`. The rim dives under the lowered globe.
+    std::unique_ptr<r::Model> ring(float halfSize,int n,uint32_t seed,std::vector<float> pitches,std::array<float,2> fade,float inner,float tone) const {
+        auto hash=[](int64_t a,int64_t b,uint32_t s) {
+            uint64_t h=uint64_t(a)*0x9E3779B97F4A7C15ull^uint64_t(b)*0xC2B2AE3D27D4EB4Full^(uint64_t(s)*0x165667B19E3779F9ull);
+            h^=h>>29; h*=0xBF58476D1CE4E5B9ull; h^=h>>32;
+            return float(h&0xFFFFFFu)/16777216.f;
+        };
+        const float step=2*halfSize/float(n-1);
+        std::vector<float> h(size_t(n)*n);
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const float x=-halfSize+step*i,z=-halfSize+step*j,rr=std::hypot(x,z);
+            float c=0;
+            uint32_t oct=0;
+            for (float P:pitches) {
+                ++oct;
+                const int cx=int(std::floor(x/P)),cz=int(std::floor(z/P));
+                for (int b=cz-1;b<=cz+1;++b) for (int a=cx-1;a<=cx+1;++a) {
+                    if (hash(a,b,seed+oct*7)<.40f) continue;
+                    const float R=P*(.20f+.28f*hash(a,b,seed+oct*7+1));
+                    const float px=(float(a)+hash(a,b,seed+oct*7+2))*P,pz=(float(b)+hash(a,b,seed+oct*7+3))*P;
+                    const float t=std::hypot(x-px,z-pz)/R;
+                    if (t>2.2f) continue;
+                    const float depth=sink*.8f*std::tanh(.30f*R/(sink*.8f));
+                    c+=depth*(.30f*std::exp(-((t-1.05f)/.28f)*((t-1.05f)/.28f))-std::max(0.f,1-t*t));
+                }
+            }
+            float und=0;
+            if (step<1.f) for (float per:{step*14,step*6,step*2.6f}) {   // undulation at the grid's own scale
+                const double k=65536./per;
+                und+=.07f*per*float(aiverse::gen::gradNoise2(int64_t(x*k)+4117,int64_t(z*k)-8831,seed+uint32_t(per)))/65536.f;
+            }
+            und*=.35f+.65f*smooth(10.f,25.f,rr);
+            c=std::max(c,-(sink-3.f));
+            const float m=smooth(fade[0],fade[1],rr);
+            const float edge=smooth(.45f*halfSize,.95f*halfSize,rr);
+            const float dive=edge*(sink+8.f);
+            h[size_t(j)*n+i]=baseHeight(x,z)+m*(c-.4f)+(1-m)*inner+und-dive;
+        }
+        auto m=std::make_unique<r::Model>();
+        m->path="genesis/lunar/ring";
+        m->batching.autoLod=false;
+        m->meshes.emplace_back();
+        r::Material dust;
+        dust.name="Lunar fines far";
+        dust.roughness=.96f;
+        dust.baseColor={.27f,.268f,.265f,1};
+        m->materials.push_back(dust);
+        m->vertices.reserve(size_t(n)*n);
+        m->indices.reserve(size_t(n)*n*6);
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const int a=std::max(0,i-1),b=std::min(n-1,i+1),c=std::max(0,j-1),d=std::min(n-1,j+1);
+            const float dx=(h[size_t(j)*n+b]-h[size_t(j)*n+a])/((b-a)*step);
+            const float dz=(h[size_t(d)*n+i]-h[size_t(c)*n+i])/((d-c)*step);
+            const float x=-halfSize+step*i,z=-halfSize+step*j;
+            r::ModelVertex v;
+            v.pos={x,h[size_t(j)*n+i],z};
+            v.nrm=r::normalize(r::float3{-dx,1,-dz});
+            const auto tg=r::normalize(r::float3{1,dx,0});
+            v.tangent={tg.x,tg.y,0,1};
+            v.uv={x*.01f,z*.01f};
+            const double k=65536./37.;
+            const float nz=float(aiverse::gen::gradNoise2(int64_t(x*k)+917,int64_t(z*k)-3311,seed))/65536.f;
+            v.color=Patch::grey(tone*(.85f+.12f*nz));
+            const uint32_t q=uint32_t(m->vertices.size());
+            m->vertices.push_back(v);
+            if (i && j) m->indices.insert(m->indices.end(),{q-n-1,q-1,q-n,q-n,q-1,q});
+        }
+        r::Primitive prim;
+        prim.material=0;
+        prim.vertexCount=uint32_t(m->vertices.size());
+        prim.indexCount=uint32_t(m->indices.size());
+        m->meshes[0].primitives.push_back(prim);
+        m->nodes.emplace_back().mesh=0;
+        m->finalize();
+        return m;
     }
     void shutdownCpu() { heights.clear(); }
 };

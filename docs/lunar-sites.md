@@ -90,8 +90,28 @@ drops the ascent stage, decodes Draco and scales the model by 1.45 to the
 real 3.23 m descent stage and 9.4 m footpad span. The blankets get the foil
 finish of the procedural craft. Without that file the procedural LM is used.
 
+## Ground at a site (`SitePatch.h`)
+
+The globe is lowered by `SitePatch::sink` (24 m) near a site and four terrain
+meshes in site metres take its place, each dipping under the globe at its rim:
+
+| Mesh | Half-size | Cell | Content |
+|---|---|---|---|
+| patch | 14 m | 4.4 cm | MACRO sand, stones, boot prints and wheel ruts pressed into the heights |
+| ring | 240 m | 0.5 m | craters from 1.6 to 60 m, undulation |
+| ring | 1.25 km | 3 m | craters from 10 to 210 m |
+| ring | 8 km | 25 m | craters from 95 m to 4 km |
+| ring | 64 km | 200 m | craters from 0.8 to 32 km |
+
+Heights come from the exact base grid (`Sites::heightAt`) plus hashed craters
+(bowl and raised rim), so the rings follow the real relief and curvature. Rings
+are shown only when they fill the view (3, 20 and 110 km) and cast no shadows.
+Footprints and ruts are real geometry in the 14 m patch; mapped tracks beyond it
+stay as ribbons. Craft textures are procedural PBR maps (`CraftTextures.h`), not
+photographs; the Apollo LM is the NASA 3D Resources model.
+
 ## Limits
 
-The base grid is 1.9 km per cell. At a landing the ground is one flat facet
-with the global albedo, so craters around the spacecraft are missing. Local
-terrain from SLDEM2015 tiles and LROC NAC DTMs is the next step.
+The craters in the rings are procedural, not measured. The ring pads differ in
+tone from the photographic globe. Local terrain from SLDEM2015 tiles and LROC
+NAC DTMs is the next step.

@@ -301,6 +301,16 @@ public:
     // Half width of the relief patch drawn around the site (SitePatch.h).
     static constexpr float patchHalf=14;
     const std::vector<Carve>& carves() const { return carved; }
+    // Exact height of the base grid above the site's tangent plane at site
+    // metres (east, south): curvature and the 1.9 km facets included.
+    float heightAt(double x,double z) const {
+        const D3 p=origin+east*x+south*z;
+        const double l=std::sqrt(p.dot(p));
+        const double lat=std::asin(std::clamp(p.y/l,-1.,1.)),lon=std::atan2(-p.z,p.x);
+        D3 q,n;
+        ground.surface(lat,lon,q,n);
+        return float(toLocal(q).y);
+    }
 
     bool select(World& ecs,int index,double anchorLat,double anchorLon,double centre) {
         for (auto* m:{&trails,&overview}) if (*m) { r::releaseModel(*device,**m); m->reset(); }
