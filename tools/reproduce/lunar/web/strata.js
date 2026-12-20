@@ -78,6 +78,7 @@
   Module.faultPages=(tag,error)=>{
     const entry=jobs.get(tag);
     if(!entry)return;
+    Module.strataWake=true;
     entry.stat.faults++;
     entry.stat.ready=false;
     entry.failed=true;
@@ -114,6 +115,7 @@
         const req=tx.objectStore('pages').get([stat.key,id]);
         req.onsuccess=()=>{
           if(entry.failed)return;
+          Module.strataWake=true;
           pending.delete(id);stat.pending=pending.size;
           const page=req.result;
           if(page instanceof Uint32Array){
@@ -123,6 +125,7 @@
         };
       }
       tx.onabort=()=>{
+        Module.strataWake=true;
         entry.reads.delete(tx);
         for(const id of batch)if(pending.delete(id)){broken.add(id);stat.faults++}
         stat.pending=pending.size;
@@ -191,6 +194,7 @@
       const {snapshot,...meta}=job;
       const {v,i}=snapshot();
       jobs.get(job.tag).source=false;
+      Module.strataWake=true;
       worker.postMessage({code,script:url,job:{...meta,v,i}},[v.buffer,i.buffer]);
     } catch(e) {Module.faultPages(job.tag,e);finish(job)}
   }

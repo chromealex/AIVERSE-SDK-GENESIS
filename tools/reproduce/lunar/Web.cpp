@@ -54,7 +54,10 @@ struct Apollo {
     gfx::Device* device=nullptr;
     std::unique_ptr<render::Model> ground,lander,stones,globe;
     bool started=false,renderReady=false,postReady=false,ready=false;
-    unsigned frames=0;
+    unsigned frames=0,remaining=0,blocked=0;
+    uint64_t submitted=0;
+    double elapsed=0,expire=0;
+    int frameWidth=0,frameHeight=0;
     double east=0,south=0,distance=0;
 
     WebGround groundGrid;
@@ -266,9 +269,31 @@ struct Apollo {
         return true;
     }
 
+#ifdef AIVERSE_WITH_WEBGPU
+    // Empty WebGPU submissions also advance the eight-fence SunVSM
+    // feedback age. Wait outside the host frame so depth readback stays
+    // usable even when the GPU needs more than eight animation ticks.
+    static void pollSubmission(void* context) {
+        auto& self=*static_cast<Apollo*>(context);
+        auto& dev=*self.device;
+        if (dev.gpuHealthy() && dev.gpuCompletedFence()<self.submitted) {
+            emscripten_async_call(pollSubmission,context,6);
+            return;
+        }
+        emscripten_resume_main_loop();
+    }
+#endif
     void frame(gfx::Device& dev,double dt) {
         if (!started || !dev.framebufferWidth() || !dev.framebufferHeight()) return;
-        if (ready && !surfaceReady && EM_ASM_INT({return Module['siteAvailable']?1:0;}))
+        // Keep the host event loop running while limiting actual scene
+        // submissions to one outstanding GPU fence. The RHI polls this
+        // timeline at beginFrame on both WebGL2 and WebGPU.
+        elapsed=std::min(.1,elapsed+dt);
+        if (submitted && dev.gpuCompletedFence()<submitted) { ++blocked; return; }
+        dt=elapsed;
+        elapsed=0;
+        const bool loading=ready && !surfaceReady && EM_ASM_INT({return Module['siteAvailable']?1:0;});
+        if (loading)
             if (!prepareSurface(dev)) { started=false; return; }
         auto& nav=world.get<Navigation>(view);
         const auto old=nav;
@@ -291,7 +316,29 @@ struct Apollo {
         if (!surfaceReady) nav.distance=std::max(nav.distance,650000.);
         if ((nav.distance>220 && nav.goal>220) || nav.distance<.35) nav.horizon=false;
         const double d=nav.distance;
-        if (ready) orbital.update(dev,location,d);
+        const bool moved=!ready || w!=frameWidth || h!=frameHeight || lat!=location.lat ||
+            lon!=location.lon || east!=nav.east || south!=nav.south || distance!=d ||
+            old.azimuth!=nav.azimuth || old.tilt!=nav.tilt || old.horizon!=nav.horizon ||
+            old.showDetail!=nav.showDetail;
+        const auto next=orbital.next;
+        const auto loaded=orbital.loaded;
+        if (ready && d>=345000.) orbital.update(dev,location,d);
+        const bool page=orbital.next!=next || orbital.loaded!=loaded;
+        const bool stream=strata.wake();
+        const auto now=emscripten_get_now();
+        // One final residency check after cached off-view pages expire.
+        const bool expired=expire>0 && now>=expire;
+        if (expired) expire=0;
+        if (moved) expire=now+800.;
+        // Two eight-phase PRISMA jitter cycles after the last visible change.
+        unsigned settle=16;
+#ifdef AIVERSE_WITH_WEBGPU
+        if (virtualSun) settle=d<=24 ? 8 : 2;
+#endif
+        if (moved || loading || page) remaining=settle;
+        if (!remaining && !stream && !expired) return;
+        frameWidth=w; frameHeight=h;
+        if (remaining) --remaining;
         if ((frames%60)==0) EM_ASM({
             Module['canvas'].dataset.wasmBytes=HEAPU8.buffer.byteLength;
         });
@@ -418,6 +465,13 @@ struct Apollo {
         pass.clearColor[3]=1;
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
+        submitted=dev.gpuSubmissionFence();
+        if (strata.changed || strata.minDepth!=lastLo || strata.maxDepth!=lastHi) remaining=settle;
+        EM_ASM({
+            Module['canvas'].dataset.renderStats=JSON.stringify({
+                rendered:$0,blocked:$1,remaining:$2,draws:$3,ranges:$4,compactUploads:$5
+            });
+        },frames+1,blocked,remaining,renderer.drawCalls(),strata.ranges,strata.uploads);
 #ifdef AIVERSE_WITH_WEBGPU
         const auto& sun=renderer.sunVsmLightingStats();
         const auto* pages=renderer.sunVsmCasterPages();
@@ -494,6 +548,15 @@ int aiverseMain(int,char**) {
     };
     cb.event=[](const platform::Event& event) { if (app) app->pilot.event(event); };
     cb.frame=[](gfx::Device& dev,double dt) { app->frame(dev,dt); };
+#ifdef AIVERSE_WITH_WEBGPU
+    cb.afterFrame=[](gfx::Device& dev) {
+        if (app && app->virtualSun && app->submitted==dev.frameSerial() &&
+            app->submitted>dev.gpuCompletedFence()) {
+            emscripten_async_call(Apollo::pollSubmission,app.get(),1);
+            emscripten_pause_main_loop();
+        }
+    };
+#endif
     cb.shutdown=[] { if (app) app->shutdown(); app.reset(); };
     emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW,nullptr,true,
         [](int,const EmscriptenFocusEvent*,void*) -> bool {

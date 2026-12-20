@@ -143,16 +143,53 @@ python3 -B tests/studio_species.py "$BUILD_ROOT/native/studio_host" \
 и 40% цикла `Walk`. Проверка выполняется отдельно от CTest.
 Цвет текстур и качество движений в окне редактора она не оценивает.
 
-**Unreal.** Для пяти перечисленных GLB проверены структура и соответствие
-ролям. Редактор Unreal на тестовой машине не обнаружен, поэтому импорт
-и движение в нём остаются непроверенными. Входную проверку SDK можно
-повторить без редактора
+**Unreal, Stage 2 / S26.** На macOS редактор не обнаружен. Проверены
+исходные файлы и логика проверок. Импорт в UE пока не подтверждён.
+Для повторения без редактора нужны Python и NumPy.
 
 ```sh
 python3 -B tests/unreal_import.py --preflight "$BUILD_ROOT/import-check"
+python3 -B tests/test_unreal_import.py
 ```
 
-Для штатного импорта в открытом тестовом проекте UE5 с поддержкой glTF
+Повторный запуск `studio_species.py` с уже собранными нативными утилитами
+сформировал пять GLB. Проверены структура glTF, встроенные изображения,
+скин, уникальность имён костей без учёта регистра, привязка анимаций к костям
+и движение по ключам. Статическое дерево имеет 54 586 вершин.
+У четырёх животных поворачиваются ноги на `Walk`. На `Walk` и `Idle`
+нет горизонтального смещения корня. Измерения ниже получены из исходных GLB.
+
+| Ассет | Вершины | Кости | Смещение корня за цикл WalkRootMotion, см |
+|---|---:|---:|---:|
+| grazer-0 | 9597 | 73 | 50,275 |
+| predator-0 | 5244 | 61 | 34,022 |
+| locked-grazer-0 | 4871 | 27 | 70,628 |
+| locked-predator-0 | 5111 | 27 | 45,180 |
+
+**Прогон с редактором.** Используйте закрытый тестовый проект UE 5.6
+с поддержкой glTF Interchange и включённым Python Editor Script Plugin.
+`UE_EDITOR` указывает на исполняемый файл UnrealEditor или UnrealEditor-Cmd,
+`UE_PROJECT` — на файл `.uproject`. Выберите новое имя отчёта.
+[Запуск скрипта в полном редакторе](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python?application_version=5.6)
+через `-ExecutePythonScript` требует графического окружения.
+
+```sh
+python3 -B tests/unreal_import.py --preflight "$BUILD_ROOT/import-check" \
+  --editor "$UE_EDITOR" --project "$UE_PROJECT" --report "$BUILD_ROOT/unreal-import.json"
+```
+
+Запуск ограничен 20 минутами. Успех требует завершения редактора без ошибки
+и нового полного отчёта. Итоговый JSON содержит версию UE, виртуальную
+папку проекта, хеши входных файлов, число мешей, клипы и измерения корня.
+[AnimPoseExtensions](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/AnimPoseExtensions?application_version=5.6)
+считывает шесть поз каждого клипа с шагом в 20% длительности.
+На `Walk` хотя бы одна кость ноги должна поворачиваться, на `Walk` и `Idle`
+допустим горизонтальный уход менее 1 мм. Для `WalkRootMotion`
+сравнивается длина перемещения на плоскости XZ в GLB с XY в UE.
+Допуск равен большему из 5% и 0,5 см с учётом пересэмплирования.
+Направление, вид материалов и контакт стоп оцениваются отдельно.
+
+Для интерактивного импорта в открытом тестовом проекте UE5 с поддержкой glTF
 и плагином Python задайте перед запуском редактора переменные окружения
 `GENESIS_SDK` и `GENESIS_GLB` для корня SDK и каталога с этими пятью файлами.
 В Python-консоли редактора выполните
@@ -168,7 +205,7 @@ folder = check["import_set"](os.environ["GENESIS_GLB"])
 [AssetImportTask](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/AssetImportTask?application_version=5.6)
 сохраняет импорт без замены существующих ресурсов. Новый набор остаётся
 в проекте для осмотра, в том числе при неполном импорте. Для повторной
-проверки без записи вызовите `check["verify_set"](folder)`.
+проверки без записи вызовите `check["verify_set"](folder)`. Сравнение масштаба с исходными GLB выполняет только запуск из командной строки.
 [EditorAssetSubsystem](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/EditorAssetSubsystem?application_version=5.6)
 загружает объекты из подпапок. Проверяются тип меша и назначенные материалы,
 для дерева отсутствие клипов, для каждого животного свой скелет и связь

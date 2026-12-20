@@ -40,7 +40,7 @@ Integration results and follow-up (Dec 16, 2026)
 
 Current checks (Dec 16, 2026)
 
-- [~] 3, 4. Measured 20 of 28 C++ exports. Finish the eight plant cases, then check the remaining Q1 criteria. See [measurements](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).
+- [~] 3, 4. Measured 28 of 28 C++ exports across two runs. Resolve remaining Q1 normal and angle failures. See [measurements](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).
 - [x] 2c, 9. Populate neighbouring regions with existing species by biome and verify region boundaries and population totals.
 
 Delivered scope (Dec 16, 2026)
@@ -285,3 +285,12 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
   - a third example game made by someone outside the project, from the docs alone;
   - every system page in English (the [map](docs/README.md) marks the pages still in Russian);
   - each experimental method promoted to stable or left experimental by decision, with its schema frozen.
+
+## Science S26 · [Ocean lifetime](docs/dione/evolution.md) and SDK export checks
+
+- [x] Follow the moving ice boundary and core heat storage in the S25 Dione cases.
+- [x] Finish eight plant exports and diagnose the grass topology failure (Stage 1).
+- [~] Check the Unreal import workflow for a generated species (Stage 2). Offline preflight passed, live UE import remains open.
+
+- [x] Generate [three grain sizes and crater rims](docs/lunar-web/README.md#fine-regolith-in-macro-3) at MACRO 3.
+- [~] [Bound Safari graphics memory](docs/lunar-web/README.md#safari-graphics-memory-at-the-horizon). The runaway peak was removed in the tested routes. The 1 GiB target remains open.

@@ -41,10 +41,10 @@ class WebGrains {
         return u*u*(3-2*u);
     }
 
-    // One mipmapped tangent-space texture for all resident tiles. The
-    // normal is a sum of gradients on angular, randomly split cells.
-    // Periodic addressing at each octave preserves the slope across wraps.
-    aiverse::render::Image facets;
+    // A runtime distribution of rounded fines. Accumulate isotropic
+    // mounds before taking derivatives, so individual grains have a lit
+    // shoulder and a shaded side, without ridges along cell diagonals.
+    aiverse::render::Image facets,pigment;
     bool ensureFacets(Device& dev) {
         namespace r=aiverse::render;
         if (facets.tex.valid()) return true;
@@ -53,32 +53,62 @@ class WebGrains {
         facets.width=facets.height=side;
         facets.repeat=true;
         facets.rgba.resize(4*side*side);
-        for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
-            float gx=0,gz=0;
-            for (int step=2;step<=32;step*=2) {
-                const int mask=side/step-1;
-                const auto hash=[&](int a,int b) {
-                    return mix(uint32_t(a&mask)*0x94d049bbu+
-                               uint32_t(b&mask)*0x632be5abu+uint32_t(step)*0x9e3779b9u);
-                };
-                const auto h=[&](int a,int b){return float(hash(a,b)>>16)/65536.f;};
-                const int x=i/step,z=j/step;
-                const bool flip=hash(x,z)&1;
-                const int u=i%step,v=j%step;
-                const int k=flip ? u>v : u+v>=step;
-                const int l=flip ? 1-k : k;
-                const float strength=step<=4 ? .33f : step<=16 ? .22f : .12f;
-                gx+=strength*(h(x+1,z+l)-h(x,z+l));
-                gz+=strength*(h(x+k,z+1)-h(x+k,z));
+        pigment.name="genesis/lunar/mineral-pigment";
+        pigment.width=pigment.height=side;
+        pigment.repeat=true;
+        pigment.rgba.resize(4*side*side);
+        std::vector<float> relief(side*side);
+        const auto at=[&](int i,int j)->float& {
+            return relief[(i&(side-1))+side*(j&(side-1))];
+        };
+        // At the 2 cm stop a texel spans 20 microns. Independent dust,
+        // sand and sparse agglutinates share the same two mipmapped images.
+        for (uint32_t i=0;i<118000;++i) {
+            const auto a=mix(i+0x9d04713bu),b=mix(a);
+            const float x=float(a&65535)/128,y=float(a>>16)/128;
+            const float size=float(b&1023)/1023;
+            const float r=i<1700 ? 2.72f+1.91f*size :
+                          i<35500 ? 1.63f+1.04f*size : .9f+.71f*size;
+            // A stable value per grain, independent of sun and slope.
+            // Multi-texel flecks survive mip filtering at grazing angles.
+            const uint32_t mineral=mix(b^0x18b17233u);
+            const float tone=float(mineral&255)/255;
+            const uint8_t shade=uint8_t(tone<.14f ? 65+346*tone :
+                tone<.82f ? 125+135*tone : 232+22*(tone-.82f)/.18f);
+            const float amp=(.22f+.39f*float((b>>12)&255)/255)*r;
+            for (int j=int(y-r);j<=int(y+r);++j) for (int k=int(x-r);k<=int(x+r);++k) {
+                const float dx=k-x,dy=j-y;
+                const float t=1-(dx*dx+dy*dy)/(r*r);
+                if (amp*t>at(k,j)) {
+                    at(k,j)=amp*t;
+                    pigment.rgba[4*((k&(side-1))+side*(j&(side-1)))]=shade;
+                }
             }
+        }
+        for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
+            const uint32_t sub=mix(uint32_t(i+side*j)^0x24574ddfu);
+            const float gx=.5f*(at(i+1,j)-at(i-1,j))+.18f*(float(sub&255)/255-.5f);
+            const float gz=.5f*(at(i,j+1)-at(i,j-1))+.18f*(float((sub>>8)&255)/255-.5f);
             const auto normal=r::normalize(r::float3{-gx,-gz,1});
             auto* dst=facets.rgba.data()+4*(i+side*j);
             dst[0]=uint8_t(127.5f*(1+normal.x));
             dst[1]=uint8_t(127.5f*(1+normal.y));
             dst[2]=uint8_t(127.5f*(1+normal.z));
             dst[3]=255;
+            auto* color=pigment.rgba.data()+4*(i+side*j);
+            const int dust=int(sub>>24)-128;
+            const int value=std::clamp((color[0]?int(color[0]):164)+dust/4,42,255);
+            color[0]=color[1]=color[2]=uint8_t(value);
+            color[3]=255;
         }
-        const bool ok=r::uploadStandaloneImage(dev,facets);
+        const bool ok=r::uploadStandaloneImage(dev,facets) && r::uploadStandaloneImage(dev,pigment);
+        if (!ok) {
+            if (facets.tex.valid()) dev.destroyTexture(facets.tex);
+            facets={};
+            pigment={};
+            return false;
+        }
+        std::vector<uint8_t>{}.swap(pigment.rgba);
         std::vector<uint8_t>{}.swap(facets.rgba);
         return ok;
     }
@@ -88,13 +118,13 @@ class WebGrains {
     static void grainsUV(aiverse::render::ModelVertex& v) {
         namespace r=aiverse::render;
         const auto p=v.pos;
-        const float u=.87f*p.x+.47f*p.z+.56f*p.y;
-        const float w=.87f*p.z-.47f*p.x-.29f*p.y;
+        const float u=.87f*p.x+.47f*p.z+.08f*p.y;
+        const float w=.87f*p.z-.47f*p.x-.06f*p.y;
         const float phase=431*u+139*w;
         v.uv={u+.00058f*std::sin(358*w-213*u),w+.00056f*std::sin(phase)};
         const float warp=.00056f*std::cos(phase);
-        const auto grad=r::float3{-.47f,-.29f,.87f}*(1+139*warp)+
-                        r::float3{.87f,.56f,.47f}*(431*warp);
+        const auto grad=r::float3{-.47f,-.06f,.87f}*(1+139*warp)+
+                        r::float3{.87f,.08f,.47f}*(431*warp);
         const auto t=r::normalize(r::cross(v.nrm,grad));
         v.tangent={t.x,t.y,t.z,-1};
     }
@@ -172,7 +202,23 @@ class WebGrains {
     // jittered impact and its ejecta fit within one corner's support,
     // so four corners are sufficient even across negative tile indices.
     static Powder powder(double x,double z,uint32_t site,bool fine) {
-        Powder out{.000217f,0};
+        // Low frequency settling is shared across tile boundaries and
+        // both fine scales. Small pits collect denser, darker dust.
+        auto settling=[&](double u,double v,uint32_t salt) {
+            const int a=int(std::floor(u)),b=int(std::floor(v));
+            auto h=[&](int i,int j) {
+                const auto t=mix((uint32_t(i)*0xd192ed03u+uint32_t(j)*0x94d049bbu+salt)^site);
+                return float(t&65535)/65535.f-.5f;
+            };
+            const float t=ease(u-a);
+            return std::lerp(std::lerp(h(a,b),h(a+1,b),t),
+                             std::lerp(h(a,b+1),h(a+1,b+1),t),ease(v-b));
+        };
+        const float swell=settling(337*x+193*z,337*z-193*x,41401u);
+        const float clump=settling(1213*x-786*z,1213*z+786*x,2219u);
+        Powder out{.000456f+.000185f*swell+.000091f*clump,.105f*swell+.09f*clump};
+        x+=.00016*clump;
+        z+=.00013*swell;
         auto impacts=[&](double spacing,uint32_t salt) {
             const double a=x/spacing,b=z/spacing;
             const int ix=int(std::floor(a)),iz=int(std::floor(b));
@@ -180,25 +226,26 @@ class WebGrains {
             const uint32_t origin=uint32_t(ix)*0xd192ed03u+uint32_t(iz)*0x94d049bbu+salt;
             for (int i=0;i<4;++i) {
                 const auto k=mix(origin+(i&1)*0xd192ed03u+(i>>1)*0x94d049bbu);
-                if ((k&7)<2) continue;
+                if ((k&7)<(spacing<.002 ? 5u : 2u)) continue;
                 const float u=dx-(i&1)+.0027f*(float((k>>3)&255)-127.5f);
                 const float v=dz-(i>>1)+.0027f*(float((k>>11)&255)-127.5f);
-                const float r=.137f+.00076f*float((k>>19)&255);
+                const float r=.215f+.00047f*float((k>>19)&255);
                 const float q=((u+.085f*v)*(u+.085f*v)+v*v)/(r*r);
                 if (q>=2.56f) continue;
                 const float d=std::sqrt(q);
                 const float age=float(k>>27)/31;
                 const float bowl=1-ease((d-.07f)*1.13f);
-                const float rim=ease((d-.59f)*2.46f)*ease((1.6f-d)*1.75f);
-                out.lift+=float(spacing)*r*(.154f-.069f*age)*(.48f*rim-bowl);
-                out.tint+=.12f*rim-.155f*bowl;
+                const float rim=ease((d-.42f)*1.77f)*ease((1.6f-d)*1.6f);
+                out.lift+=float(spacing)*r*(.267f-.101f*age)*(.60f*rim-.76f*bowl);
+                out.tint+=.137f*rim-.108f*bowl;
             }
         };
-        impacts(.00452,site+0x9e3779b9u);
-        out.lift=std::max(out.lift,.000014f);
+        impacts(.00626,site+0x9e3779b9u);
+        out.lift=std::max(out.lift,.000042f);
         if (fine) {
-            out.lift+=.000085f;
-            impacts(.00127,site+0x1bd11bdau);
+            out.lift+=.000172f;
+            out.lift+=.000042f*settling(2881*x+967*z,2881*z-967*x,1453u);
+            impacts(.00126,site+0x1bd11bdau);
         }
         return out;
     }
@@ -219,7 +266,7 @@ class WebGrains {
         m.batching.autoLod=false;
         m.vertices.clear();
         m.indices.clear();
-        const int cells=band==3 ? 224 : band==2 ? 172 : 0;
+        const int cells=band==3 ? 210 : band==2 ? 120 : 0;
         // Jitter ownership across the nominal tile edge. Overlapping
         // populations leave no aligned square when an outer tile recedes.
         auto jitter=[](uint32_t key) {
@@ -232,7 +279,7 @@ class WebGrains {
         // even at negative positions and after a tile has been recycled.
         if (cells) {
             const double step=double(width)/cells;
-            const float relief=band==3 ? .000043f : .000034f;
+            const float relief=band==3 ? .000039f : .000041f;
             auto point=[&](int i,int j,float* shade=nullptr) {
                 const int a=tx*cells+i,b=tz*cells+j;
                 const uint32_t bits=mix(site^mix(uint32_t(a))^mix(0x9e3779b9u+uint32_t(b)));
@@ -243,9 +290,9 @@ class WebGrains {
                 const auto dust=powder(x,z,site,band==3);
                 const float light=std::max(0.f,dust.tint);
                 const float grain=.31f*chip+.69f*f;
-                const float fleck=chip>.977f ? .34f : chip<.043f ? -.23f : 0.f;
-                if (shade) *shade=.46f+.32f*grain+dust.tint+fleck;
-                const float lift=dust.lift+relief*grain*(1+4*light);
+                const float fleck=chip>.954f ? .163f : chip<.06f ? -.162f : 0.f;
+                if (shade) *shade=.49f+.235f*grain+.72f*dust.tint+fleck;
+                const float lift=dust.lift+relief*grain*(1+2.7f*light);
                 return r::float3{float(x),float(bed.height(x,z))+lift,float(z)};
             };
             for (int j=0;j<=cells;++j) for (int i=0;i<=cells;++i) {
@@ -278,12 +325,12 @@ class WebGrains {
         }
         // Sparse angular fragments between centimetre clasts. A separate
         // stream keeps all larger stones fixed when fragment counts change.
-        if (band==0) for (uint32_t i=group;i<2600;i+=groups) {
+        if (band==0) for (uint32_t i=group;i<1700;i+=groups) {
             const auto key=mix(salt+0x9e3779b9u+i);
             const double x=width*(tx+double(key&65535)/65536+jitter(key));
             const double z=width*(tz+double(key>>16)/65536+jitter(key^0x73ea41u));
             const auto bits=mix(key);
-            const float radius=.00048f+.0024f*float(bits&255)/255;
+            const float radius=.00023f+.00091f*float(bits&255)/255;
             const float top=radius*(.21f+.55f*float((bits>>8)&255)/255);
             const float angle=6.2831853f*float(bits>>16)/65536;
             const float u=radius*std::cos(angle),v=radius*std::sin(angle);
@@ -308,7 +355,7 @@ class WebGrains {
             if (!band && int(key&1)!=group) continue;
             // Keep a few separate angular inclusions in the connected
             // powder, not a gravel cap at every microscopic grid point.
-            if (band>=2 && (mix(key^0x7530u)&7u)>=(band==3 ? 2u : 3u)) continue;
+            if (band>=2 && (mix(key^0x7530u)&15u)>=(band==3 ? 4u : 3u)) continue;
             uint32_t state=key|1u;
             auto random=[&] {
                 state^=state<<13; state^=state>>17; state^=state<<5;
@@ -319,10 +366,13 @@ class WebGrains {
             const double x=double(width)*(tx+(i+random())/count+(band?0:jitter(key)));
             const double z=double(width)*(tz+(j+random())/count+(band?0:jitter(key^0x58ab03u)));
             const float size=random();
-            const float radius=band==3 ? .000040f+.000090f*size :
-                               spacing*(.062f+.39f*size*size);
-            const float height=radius*(.21f+.63f*random())*(band>=2?.72f:1.f);
-            const float base=band>=2 ? powder(x,z,site,band==3).lift : 0.f;
+            // The broad field contains partly buried gravel, not a
+            // centimetre rock in every 30 mm cell. Keep a long fine tail.
+            const float radius=band==3 ? .000033f+.000091f*size*size :
+                               band==2 ? .00005f+.00018f*size*size :
+                               spacing*(.024f+.22f*size*size*size);
+            const float height=radius*(.19f+.49f*random())*(band>=2?.75f:.69f);
+            const float base=band>=2 ? powder(x,z,site,band==3).lift+.000021f : 0.f;
             const float aspect=.41f+.56f*random();
             const float angle=6.2831853f*random();
             const float cs=std::cos(angle),sn=std::sin(angle);
@@ -363,7 +413,7 @@ class WebGrains {
             // small pans. Only clasts near the eye need microscopic relief.
             if (inspect && radius>.00066f &&
                 std::hypot(x-.016*fx,z-.016*fz)<.025+radius) {
-                const int n=std::clamp(int(radius/.000125f),5,26);
+                const int n=std::clamp(int(radius/.000155f),5,17);
                 for (uint32_t s=0;s<sides;++s) {
                     const uint32_t a=begin+1+2*s,b=begin+1+2*((s+1)%sides);
                     crag(m,begin,b,a,begin,state,n,radius,colour,hue);
@@ -375,7 +425,7 @@ class WebGrains {
             // Break the larger facets with asymmetric cleavage planes. The
             // interior vertex is shared by three faces; boundary vertices are
             // untouched, so different fracture counts cannot open cracks.
-            const int depth=radius>.009f ? 2 : radius>.00049f ? 1 : 0;
+            const int depth=radius>.0015f ? 1 : 0;
             auto fracture=[&](auto&& self,uint32_t a,uint32_t b,uint32_t c,int level)->void {
                 if (!level) {
                     m.indices.insert(m.indices.end(),{a,b,c});
@@ -416,15 +466,16 @@ class WebGrains {
         for (auto& vertex:m.vertices) {
             if (vertex.uv.x==0 && vertex.uv.y==0) grainsUV(vertex);
         }
-        m.images.assign(1,facets);
-        m.images.front().borrowedTexture=true;
+        m.images={facets,pigment};
+        for (auto& image:m.images) image.borrowedTexture=true;
         m.materials.resize(1);
         auto& surface=m.materials[0];
-        surface.baseColor={.49f,.47f,.44f,1};
+        surface.baseColor={.789f,.778f,.763f,1};
+        surface.baseTex=1;
         surface.roughness=.91f;
         surface.normalTex=0;
-        surface.normalScale=band>=2 ? .93f : .85f;
-        surface.uvScale={104.f,104.f};
+        surface.normalScale=band>=2 ? 1.02f : .94f;
+        surface.uvScale={97.f,97.f};
         m.markMaterialChanged();
         surface.vertexColors=true;
         m.meshes.resize(1);
@@ -580,7 +631,7 @@ public:
                     tile.visible=true;
                     visibleLevel=k==3 ? 3 : k ? 2 : 1;
                     const float remaining=1-fraction;
-                    tile.offset=-remaining*remaining*(k==3 ? .00046f : .55f*width/count);
+                    tile.offset=-remaining*remaining*(k==3 ? .00125f : k==2 ? .00155f : .55f*width/count);
                 }
             }
         }
@@ -600,7 +651,9 @@ public:
             t.resident=t.visible=false;
         }
         if (facets.tex.valid()) dev.destroyTexture(facets.tex);
+        if (pigment.tex.valid()) dev.destroyTexture(pigment.tex);
         facets={};
+        pigment={};
         visibleLevel=0;
     }
 };

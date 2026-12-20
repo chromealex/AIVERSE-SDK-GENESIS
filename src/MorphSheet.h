@@ -757,11 +757,172 @@ private:
         for (auto [corner, k] : {std::pair<int, size_t>{ring[k0], 0}, {ring[(k0 + n/2) % n], arcs.size() - 1}})
             for (int j = 0; j < m; ++j) oriented(corner, arcs[k][j], arcs[k][j+1]);
     }
+
+    // Project the socket edges along the emerging stem. Each edge
+    // connects to the point of support on the child's ellipse with
+    // the same outward normal. The intervening triangles fan around a
+    // corner; matching by vertex index would twist the narrow side.
+    void collar(const std::vector<int>& loop, const Section& q,
+                const std::vector<int>& ring, int p) {
+        const int n = opt.ring;
+        Vec3 centre{};
+        for (int v : loop) centre = add(centre, pos[v], .25);
+        const auto axis = unit(sub(q.c, centre));
+        int support[5];
+        for (int i = 0; i < 4; ++i) {
+            auto edge = sub(pos[loop[(i+1)%4]], pos[loop[i]]);
+            auto normal = cross(edge, axis);
+            const double angle = std::atan2(dot(normal, q.v), dot(normal, q.u));
+            int k = (n + int(std::round(n*angle/TAU)))%n;
+            if (i) {
+                if (k < support[0]) k += n;
+                k = std::clamp(k, support[i-1]+1, support[0]+n-4+i);
+            }
+            support[i] = k;
+        }
+        support[4] = support[0]+n;
+        for (int i = 0; i < 4; ++i) {
+            const int a = loop[i], b = loop[(i+1)%4];
+            face(a, b, ring[support[i]%n], p);
+            for (int j = support[i]; j < support[i+1]; ++j)
+                face(b, ring[(j+1)%n], ring[j%n], p);
+        }
+    }
+
+public:
+    // A leafy axis is a sequence of sections with a known parent for
+    // every organ. Preserve that incidence even when thin blades cross:
+    // nearby leaves must not create new junctions in a sampled union.
+    // The attachment is a hole in the parent wall, stitched once to the
+    // first child section. Independent stems keep independent root caps.
+    static bool leafyPlant(const Plan& plan, double aspect) {
+        bool blade = false;
+        for (const Part& p : plan.parts) {
+            if (!p.plant || p.points.size() < 2) return false;
+            if (p.role == "leaf" || p.role == "leaflet") {
+                if (!isSheet(p, aspect)) return false;
+                blade = true;
+            } else if (p.role != "stem" && p.role != "branch") return false;
+        }
+        return blade;
+    }
+
+    PartMesh plantSkin() {
+        const auto& parts = full.plan.parts;
+        std::vector<std::vector<int>> children(parts.size()), sockets(parts.size());
+        for (int p = 0; p < (int)parts.size(); ++p) {
+            int parent = parts[p].parent;
+            require(parent < p, "plant: parent must precede child");
+            if (parent >= 0) children[parent].push_back(p);
+        }
+        PartMesh out;
+        if (meshOpt.mesh.resolution >= .6) opt.ring = std::min(opt.ring, 12);
+        const int n = opt.ring;
+        for (int p = 0; p < (int)parts.size(); ++p) {
+            const auto& axis = parts[p];
+            const auto basis = frames(axis);
+            if (isSheet(axis, opt.aspect)) ++report.sheets;
+            const int steps = children[p].empty() ? 1 : 4;
+            std::vector<Section> sections;
+            std::vector<std::vector<int>> rings;
+            auto append = [&](const Sample& s) {
+                sections.push_back({s.center, s.frame.u, s.frame.v, s.frame.t, s.radii[0], s.radii[1]});
+                rings.push_back(ringVertices(sections.back()));
+            };
+            for (size_t i = 0; i + 1 < axis.points.size(); ++i)
+                for (int j = 0; j < steps; ++j) {
+                    // The initial axis point lies inside the parent. Replace
+                    // this interval with the collar, leaving all later stations.
+                    const double f = !i && !j && axis.parent >= 0 ? .55/steps : double(j)/steps;
+                    append(sample(axis, i, f, basis));
+                }
+            append(sample(axis, axis.points.size()-2, 1, basis));
+
+            std::vector<bool> cut((rings.size()-1)*n);
+            std::set<int> used;
+            for (int child : children[p]) {
+                // Pick the nearest outward-facing panel to the child's
+                // projected root. Reserve its corners too: even two openings
+                // touching at just one vertex would pinch the parent patch.
+                const auto& branch = parts[child].points;
+                const Vec3 direction = unit(sub(branch[1], branch[0]));
+                int row = -1, col = -1;
+                double best = INFINITY;
+                for (int i = 0; i+1 < (int)rings.size(); ++i) {
+                    const auto& a = sections[i];
+                    const Vec3 mid = scale(add(a.c, sections[i+1].c), .5);
+                    const Vec3 radial = add(direction, a.t, -dot(direction,a.t));
+                    if (norm(radial) < 1e-10) continue;
+                    // A shallow branch exits further along the parent
+                    // than the axis point at which it was generated.
+                    const Vec3 offset = sub(a.project(add(a.c, radial)), a.c);
+                    const Vec3 target = add(branch[0], direction, norm(offset)/norm(radial));
+                    for (int j = 0; j < n; ++j) {
+                        const int k = (j+1)%n;
+                        const int v = rings[i][j], w = rings[i][k], x = rings[i+1][k], y = rings[i+1][j];
+                        const Vec3 centre = scale(add(add(pos[v],pos[w]),add(pos[x],pos[y])),.25);
+                        const Vec3 delta = sub(centre,target);
+                        double cost = dot(delta,delta);
+                        if (cost >= best || dot(sub(centre,mid),radial) <= 0 ||
+                            used.count(v) || used.count(w) || used.count(x) || used.count(y)) continue;
+                        best = cost; row = i; col = j;
+                    }
+                }
+                if (row < 0) fail("plant: no disjoint socket on " + axis.id);
+                const int next = (col+1)%n;
+                auto& loop = sockets[child];
+                loop = {rings[row][col], rings[row][next], rings[row+1][next], rings[row+1][col]};
+                used.insert(loop.begin(),loop.end());
+                cut[row*n+col] = true;
+            }
+            faceKind = 2;
+            for (int i = 0; i+1 < (int)rings.size(); ++i)
+                for (int j = 0; j < n; ++j) if (!cut[i*n+j]) {
+                    const int k = (j+1)%n;
+                    face(rings[i][j], rings[i][k], rings[i+1][k], p);
+                    face(rings[i][j], rings[i+1][k], rings[i+1][j], p);
+                }
+
+            Span end{};
+            end.part = p;
+            end.rings = {sections.back()};
+            faceKind = 3;
+            tip(end, rings.back());
+            if (axis.parent < 0) {
+                end.rings = {sections.front()};
+                end.rings.front().t = scale(end.rings.front().t,-1);
+                tip(end, rings.front());
+            } else {
+                auto& loop = sockets[p];
+                faceKind = 1;
+                collar(loop, sections.front(), rings.front(), p);
+                out.joins.push_back({p, axis.parent, loop});
+            }
+        }
+        report.spans = report.sheets;
+        Mesh mesh{std::move(pos), std::move(faces), std::move(owners)};
+        const auto topology = checkTopology(mesh);
+        if (!topology.ok()) fail("plant: " + topology.text());
+        out.preserveSections = true;
+        out.positions = std::move(mesh.positions);
+        out.faces = std::move(mesh.faces);
+        out.faceParts = std::move(mesh.owners);
+        return out;
+    }
 };
 
 // PartMesh contract (MorphLabel.h) with thin organs swept instead of contoured.
 inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOptions& opt = {},
                            const SheetOptions& sheet = {}, SheetReport* report = nullptr) {
+    if (SheetMesher::leafyPlant(plan,sheet.aspect)) {
+        SheetMesher sm(body,opt,sheet);
+        auto mesh = sm.plantSkin();
+        if (report) {
+            *report = sm.report;
+            report->kinds = std::move(sm.kinds);
+        }
+        return mesh;
+    }
     std::set<int> skip;
     int leaks = 0;
     for (;;) {

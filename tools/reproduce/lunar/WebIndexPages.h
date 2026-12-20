@@ -74,6 +74,7 @@ struct WebIndexPages {
     size_t budget=0;
     Word ceiling=0,repacks=0;
     double nextRepack=0;
+    bool deferred=false;
     std::vector<ws::IndexDemand> loaded;
     std::vector<uint8_t> next;
 
@@ -182,7 +183,7 @@ struct WebIndexPages {
     // ancestor suppresses its entire branch until the complete path arrives.
     bool commit(unsigned tag,ws::Asset& g,ws::PortableSource& stream,std::string& why) {
         if (order.empty()) EM_ASM({Module['demandPages']($0,[]);},tag);
-        for (Word i=0;i<have.size();++i) if (have[i] && !want[i]) {
+        for (Word i=0;i<have.size();++i) if (have[i] && !want[i] && !published[i]) {
             std::fill(g.indices.begin()+offsets[i],g.indices.begin()+offsets[i+1],0u);
             have[i]=0;
         }
@@ -213,7 +214,11 @@ struct WebIndexPages {
         // GLES replaces the entire immutable index buffer on each change.
         // Batch arriving pages and camera changes, keeping the previous GPU
         // cut or the original mesh visible between submission boundaries.
-        if (next!=published && emscripten_get_now()>=nextRepack) {
+        // Preserve the published CPU spans until the GPU selection changes:
+        // the GLES compact draw can still reference them between repacks.
+        deferred=next!=published;
+        if (deferred && emscripten_get_now()>=nextRepack) {
+            deferred=false;
             if (!stream.updateResidency(loaded,&why)) return false;
             published.swap(next);
             ++repacks;

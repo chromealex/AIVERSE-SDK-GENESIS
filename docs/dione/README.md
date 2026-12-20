@@ -75,3 +75,10 @@ The check compares both native modes, reconstructs the torque boundaries
 from masses and orbits, integrates the radial thermal resistance in 4096
 cells and checks both sides of finite interval endpoints. This is an
 offline calculation with no change to the runtime API.
+
+## S26 · What happens after a deficit?
+
+[Follow the ice boundary and core heat storage](evolution.md) through
+117 conditional histories. With the strongest S25 supply and a steady
+core, an initial 30.4 km ocean shrinks to 16.73 km after 4.5 Gyr. All
+36 cases at the 9 Gyr migration clock reach first freeze.

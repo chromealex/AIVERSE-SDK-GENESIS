@@ -41,7 +41,7 @@ The globe and the connected terrain overlap from 630 to 345 km. The projected gl
 
 At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows chips, at 8.5 cm the second adds smaller fragments and at 2 cm the third includes dynamically generated sand. Four overlapping populations of fragments use world cells, a location seed, fractured faces and vertex pigment. The finest population includes a connected bed of fines. There is no baked grain atlas. The terrain beneath the geometry still has a base colour and normal map. At Apollo 11 the close camera shifts toward the Sun to avoid the vehicle. Elsewhere the landing grids sample the same spherical elevation and procedural detail fields. Selecting the same coordinate repeats its local fragment seed. Surface grains are local to the selected landing frame. The appearance of unresolved features can change between independent landings. When the local offset exceeds five camera distances (clamped to 48 m through 180 km), the camera moves to a new tangent frame on the sphere. The patch is rebuilt synchronously. A pause and a change to loose fragments can occur on crossing. The landing vehicle belongs only to its original Apollo frame.
 
-The fine bed and fragments are generated during the flight. A shared procedural 512² normal field adds surface roughness. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
+The fine bed and fragments are generated during the flight. Two shared 512² fields describe mineral pigment and slope. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
 
 ## Zoom regression checks
 
@@ -83,3 +83,23 @@ Below 1 m the WebGPU camera and objects scale together, reaching 128 renderer un
 To repeat in Chrome, open the WebGPU link at 1280 × 720, wait for the landing data and drag from (1210,350) to (1205,407) on the initial disk. Descend to 2 cm and inspect at a low angle. Check the cast shadow visually as well as SUN VSM in the HUD.
 
 The final WebGPU build also passed the 16 m → 2 cm → 16 m return with 6 → 21 → 6 receiver draws at Apollo 11. One earlier prototype lost the WebGPU device during descent. The final two routes completed without device loss. The first frame after a jump may report WAIT. The 32 page updates at grazing incidence remain expensive.
+
+### Safari graphics memory at the horizon
+
+On Safari 18.6 WebGL 2 the operating system attributed up to 29 GB of unmapped graphics memory to WebContent. RSS missed this charge. In an isolated reproduction the footprint jumped from 1.7 to 15 GiB during descent while the instrumented upload total increased by only 22 MiB. Synchronizing readback alone still reached 10 GiB. Omitting nonzero-offset indexed draws in a diagnostic run stopped the spike but removed geometry.
+
+WebStrata now gathers the indices of the selected resident nodes into one zero-offset draw per single-material surface. The original vertices, visibility selection, page requests and parent coverage remain in use. Reuse an unchanged node list and wait on the preceding submission before replacing a buffer. After PRISMA settles, stop drawing unchanged views until navigation, a resize or new data requires another frame. WebGPU waits outside the host loop to avoid aging out virtual shadow feedback.
+
+Run a local SafariDriver with remote automation enabled and pass its port to [web_safari_memory.py](../../tools/reproduce/lunar/web_safari_memory.py) along with the site URL. The script creates an isolated session and measures the largest increase in macOS physical footprint among WebContent processes. Other tabs can affect this number. The 2400 MiB abort threshold is sampled, so transient peaks can exceed it. The script closes only its own session.
+
+The first patched public WebGL build (321176ab) reached a peak increase of 1940 MiB over one orbit → 2 cm → mouse tilt and eight seconds stationary → orbit route. STRATA showed 0–13 during the hold and 0–3 after return. In a separate 2200 × 1258 check at 303.2 m, 468 ranges were grouped and the whole scene took five renderer draws. The largest observed WebContent footprint settled to 949 MiB. The 1 GiB target remains open.
+
+### Fine regolith in MACRO 3
+
+[WebGL 2](regolith.png) and [WebGPU](regolith-vsm.png) at 13.73760°, 24.90553° and 2 cm show the same loose bed with different shadow backends. The earlier grazing-angle comparison above predates this material. In the [current grazing view](regolith-low.png), detail still falls off on distant slopes.
+
+WebGrains.h builds shallow impact bowls and disturbed rims in the local geometry. A deterministic distribution of 118,000 samples in three size groups produces two shared mipmapped fields during the flight. The top grain at a texel determines its pigment and the relief gradient determines its normal. Each texel covers about 20 µm on flat ground. These are statistical visual details, not a reconstruction of individual lunar particles. No grain images are downloaded. The coarser fragments and the connected bed are meshes.
+
+For a repeat test use the Safari command above with `--cycles 3`. Keep the same session through all returns and compare the current footprint increases at like positions, separately from the running peak.
+
+Safari 18.6, final pigment build on localhost, three cycles with one session. At 2 cm after tilting, the largest current WebContent increase was 1687, 1674 and 1680 MiB. Three seconds after returning to orbit it was 1549, 1555 and 1546 MiB respectively. The sampled peak was 1722 MiB. No unbounded growth was observed in this run.
