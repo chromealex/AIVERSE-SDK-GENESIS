@@ -23,14 +23,22 @@ h1{font-size:clamp(20px,3vw,38px);font-weight:490;letter-spacing:-.03em;margin:4
 progress{width:186px;height:4px;accent-color:#ffc275}
 @media(max-width:850px){footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
 @media(max-height:460px){h1,.caption{display:none}}
+#markers,#markerList{position:absolute;top:0;left:0;pointer-events:none;z-index:2}
+#markers span{position:absolute;display:grid;place-items:center;top:-8px;left:-8px;width:16px;height:16px;background:#1a1109dd;border:1px solid #ffc275;border-radius:50%;font:10px monospace;color:#ffe4b6;box-shadow:0 1px 5px #000}
+#markers span:empty{top:-4px;left:-4px;width:8px;height:8px;background:#ffc275;border:1px solid #231609}
+#markerList{z-index:3;font:12px/22px system-ui;background:#090e15ee;color:white;border-radius:5px;overflow:hidden}
+#markerList div{padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#markerList .active{color:#ffc275;background:#31271c}
 </style>
-<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, масштаб колёсиком мыши."></canvas>
+<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, Shift ускоряет в пять раз, масштаб колёсиком мыши."></canvas>
+<div id="markers"></div><div id="markerList" hidden></div>
 <main>
 <header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
 <footer>
 <div><div class="caption"></div><h1>Луна</h1><div id="stream" role="status"></div></div>
 <div class="controls">
 <div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
+<div class="group"><kbd>Shift</kbd> ×5</div>
 <div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
 <div class="group extra"><kbd>ЛКМ</kbd> точка / обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
 </div></footer>
@@ -39,6 +47,10 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 <script>
 'use strict';
 const assets=__LUNAR_ASSETS__;
+const query=new URLSearchParams(location.search);
+const trackKey=query.get("track");
+const track=Object.prototype.hasOwnProperty.call(assets.tracks,trackKey)?assets.tracks[trackKey]:null;
+const trackRange=Number(query.get("distance"));
 const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
 const label=document.getElementById('status'),range=document.getElementById('range');
 // Opt-in command counters for the WebGL canvas. Keep normal playback
@@ -105,6 +117,7 @@ async function fetchSite(){
       if(bytes.length!==item.length) throw Error("Incomplete landing mesh");
       Module.FS.writeFile("/"+item.name,bytes,{canOwn:true});
     }));
+    canvas.dataset.trackCounts=JSON.stringify(assets.trackCounts);
     Module.siteAvailable=true;
     performance.mark("lunar-downloaded");
   } catch(e) {
@@ -114,6 +127,8 @@ async function fetchSite(){
   }
 }
 var Module={
+  track,
+  trackRange:track?(trackRange>=.02&&trackRange<=450?trackRange:track.distance):0,
   canvas,onAbort:failed,
   instantiateWasm(imports,receive) {
     wasm.then(mod=>receive(new WebAssembly.Instance(mod,imports),mod)).catch(failed);
@@ -124,16 +139,25 @@ var Module={
     streamStatus.textContent="";
     performance.mark("lunar-site-ready");
   },
-  lunarPose(east,south,distance,tier,lo,hi,lat,lon,seed,texel) {
+  lunarPose(east,south,distance,tier,lo,hi,lat,lon,seed,texel,eyeHeight=distance) {
     canvas.dataset.shadowTexel=texel;
-    const scale=distance>=1000?1000:distance<1?.01:1;
-    const unit=scale===1000?" км":scale===1?" м":" см";
-    range.textContent="↔ "+(distance/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
+    canvas.dataset.eyeHeight=eyeHeight;
+    const metric=value=>{
+      const scale=value>=1000?1000:value<1?.01:1;
+      const unit=scale===1000?" км":scale===1?" м":" см";
+      return (value/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
+    };
+    range.textContent="↕ "+metric(eyeHeight)+"  ↔ "+metric(distance);
     document.querySelector("h1").textContent=distance>1500||seed?"Луна":"Аполлон-11";
-    document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°";
+    const atTrack=track&&distance<=450&&Math.hypot(track.lat-lat,track.lon-lon)<.0006;
+    if(atTrack)document.querySelector("h1").textContent=track.mission;
+    const source=atTrack?({mapped:"маршрут по карте",stations:"по остановкам",schematic:"схема"})[track.source]:"";
+    canvas.dataset.track=atTrack?trackKey:"";
+    document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°"+
+      (source?" · "+source+" · реконструкция":"");
     canvas.dataset.location=JSON.stringify([lat,lon,seed]);
     canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
-    document.getElementById("level").textContent=(distance>630000?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
+    document.getElementById("level").textContent=(distance>=235000?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
     canvas.dataset.macro=tier;
     if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
     canvas.dataset.pose=JSON.stringify([east,south,distance]);
@@ -147,66 +171,126 @@ var Module={
     });
   }
 };
-// The C++ consumer polls once per frame. Authorize one immutable JPEG in
+// The C++ consumer polls once per frame. Authorize one immutable JPEG pair in
 // MEMFS at a time; a request is finished only after the renderer accepts it.
 (()=>{
   const states=assets.orbit.map(()=>({attempt:0,phase:'idle',retry:0}));
   const rad=Math.PI/180;
-  let active=0,slot=-1,visible=[],last='',bytes=0;
+  let active=0,slot=-1,visible=[],cancelled=0,bytes=0;
   function reportOrbit(){
     const ids=phase=>states.flatMap((s,id)=>s.phase===phase?[id]:[]);
     canvas.dataset.orbitTiles=JSON.stringify({
-      visible,active,slot,bytes,loaded:ids('loaded'),failed:ids('failed'),
+      visible,active,slot,bytes,cancelled,loaded:ids('loaded'),failed:ids('failed'),
       ready:ids('ready'),fetching:ids('fetching'),retries:states.reduce((n,s)=>n+Math.max(0,s.attempt-1),0)
     });
   }
-  function prioritize(lat,lon,height){
-    if(height<345000)return [];
-    const phi=lat*rad,lambda=lon*rad;
-    const north=Math.sin(phi),equator=Math.cos(phi);
-    const horizon=1737400/(1737400+height);
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const add=(a,b,t)=>[a[0]+t*b[0],a[1]+t*b[1],a[2]+t*b[2]];
+  const scale=(a,t)=>[a[0]*t,a[1]*t,a[2]*t];
+  const unit=a=>scale(a,1/Math.sqrt(dot(a,a)));
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  // A plane [n,k] keeps the portion of the unit Moon where n.p >= k.
+  // Maximise centre.p on that patch. An extremum is either the centre,
+  // on one clipping circle, or at the intersection of two such circles.
+  function score(planes,centre){
+    let best=-Infinity;
+    function test(p){
+      const value=dot(centre,p);
+      if(value<=best)return;
+      for(const [n,k] of planes)if(dot(n,p)<k-1e-9)return;
+      best=value;
+    }
+    test(centre);
+    if(best>1-1e-12)return best;
+    for(let i=0;i<planes.length;++i){
+      const [a,u]=planes[i];
+      if(Math.abs(u)>1)continue;
+      const tangent=add(centre,a,-dot(a,centre));
+      const length=dot(tangent,tangent);
+      if(length>1e-16)test(add(scale(a,u),tangent,Math.sqrt((1-u*u)/length)));
+      for(let j=0;j<i;++j){
+        const [b,v]=planes[j],line=cross(a,b),det=dot(line,line);
+        if(det<1e-16)continue;
+        const c=dot(a,b);
+        const mid=add(scale(a,(u-c*v)/det),b,(v-c*u)/det);
+        const r2=1-dot(mid,mid);
+        if(r2< -1e-10)continue;
+        const t=Math.sqrt(Math.max(0,r2)/det);
+        test(add(mid,line,t));
+        test(add(mid,line,-t));
+      }
+    }
+    return best;
+  }
+  function prioritize(lat,lon,yaw,pitch,fov,aspect,ex,ey,ez,radius,datum){
+    // ENU with south as +Z. This is the actual pre-orbit camera, before
+    // transforming both eye and target into the Moon-centred frame.
+    const eye=[ex/radius,(ey+radius+datum)/radius,ez/radius];
+    const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
+    const forward=[-sx*cy,-sy,-cx*cy],right=[cx,0,-sx],up=[-sx*sy,cy,-cx*sy];
+    const ty=Math.tan(fov/2),tx=ty*aspect;
+    const planes=[[unit(eye),1/Math.sqrt(dot(eye,eye))]];
+    for(const [axis,t] of [[right,tx],[up,ty]])for(const sign of [-1,1]){
+      const normal=unit(add(scale(forward,t),axis,sign));
+      planes.push([normal,dot(normal,eye)]);
+    }
+    const along=-dot(eye,forward),disc=along*along-dot(eye,eye)+1;
+    const centre=unit(disc>=0&&along>0?add(eye,forward,along-Math.sqrt(disc)):eye);
+    const pole=[0,Math.sin(lat),-Math.cos(lat)],meridian=[0,Math.cos(lat),Math.sin(lat)];
+    const east=angle=>add([Math.cos(angle),0,0],meridian,-Math.sin(angle));
     const ranked=[];
     for(let id=0;id<states.length;id++){
-      const centreLon=(-157.5+45*(id%8))*rad,centreLat=(67.5-45*Math.floor(id/8))*rad;
-      const half=22.5*rad;
-      const delta=Math.acos(Math.max(-1,Math.min(1,Math.cos(centreLon-lambda))));
-      // Closest point on the tile, including longitude wrap and pole caps.
-      const along=equator*Math.cos(Math.max(0,delta-half));
-      const nearest=Math.max(centreLat-half,Math.min(centreLat+half,Math.atan2(north,along)));
-      if(north*Math.sin(nearest)+along*Math.cos(nearest)<horizon)continue;
-      const inside=delta<=half&&Math.abs(phi-centreLat)<=half;
-      const score=inside?2:north*Math.sin(centreLat)+equator*Math.cos(centreLat)*Math.cos(delta);
-      ranked.push({id,score});
+      const west=(45*(id%8)-180)*rad-lon,north=(90-45*Math.floor(id/8))*rad;
+      const tile=planes.concat([[east(west),0],[scale(east(west+45*rad),-1),0],
+        [pole,Math.sin(north-45*rad)],[scale(pole,-1),-Math.sin(north)]]);
+      const value=score(tile,centre);
+      if(Number.isFinite(value))ranked.push({id,value});
     }
-    return ranked.sort((a,b)=>b.score-a.score).map(t=>t.id);
+    return ranked.sort((a,b)=>b.value-a.value).map(t=>t.id);
   }
+  Module.orbitView=(...camera)=>{
+    const next=camera.length?prioritize(...camera):[];
+    if(next.join()===visible.join())return;
+    for(const id of visible){
+      if(next.includes(id))continue;
+      const s=states[id];
+      if(s.phase==='loaded'||s.phase==='delivered')continue;
+      if(s.controller){s.controller.abort();s.controller=null;cancelled++}
+      s.data=s.color=null;s.phase='idle';s.attempt=s.retry=0;
+    }
+    visible=next;reportOrbit();
+  };
+
   async function load(id){
     const s=states[id],item=assets.orbit[id];
     active++;s.attempt++;s.phase='fetching';
-    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
+    const abort=s.controller=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
     try{
-      const response=await fetch(item.path,{cache:'force-cache',integrity:item.integrity,
-        priority:'low',signal:abort.signal});
-      if(!response.ok)throw Error('HTTP '+response.status);
-      const data=new Uint8Array(await response.arrayBuffer());
-      if(data.length!==item.length)throw Error('Incomplete orbit tile');
+      const [data,color]=await Promise.all([item,item.color].map(async tile=>{
+        const response=await fetch(tile.path,{cache:'force-cache',integrity:tile.integrity,
+          priority:'low',signal:abort.signal});
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const data=new Uint8Array(await response.arrayBuffer());
+        if(data.length!==tile.length)throw Error('Incomplete orbit tile');
+        return data;
+      }));
+      if(s.controller!==abort)return;
+      bytes+=color.length;s.color=color;
       bytes+=data.length;s.data=data;s.phase='ready';
     }catch(error){
+      // A stale completion must not count as a failed retry or release
+      // the replacement request when the camera immediately turns back.
+      if(s.controller!==abort)return;
       s.phase=s.attempt<3?'idle':'failed';
       s.retry=performance.now()+500*s.attempt;
       if(s.phase==='failed')console.warn('Lunar orbit tile unavailable',id,error);
     }finally{
-      clearTimeout(timer);active--;reportOrbit();
+      if(s.controller===abort)s.controller=null;
+      clearTimeout(timer);abort.abort();active--;reportOrbit();
     }
   }
-  Module.orbitTile=(lat,lon,height)=>{
+  Module.orbitTile=()=>{
     if(!boot.hidden)return -1;
-    const key=lat+','+lon+','+height;
-    if(last!==key){
-      last=key;
-      const next=prioritize(lat,lon,height);
-      if(next.join()!==visible.join()){visible=next;reportOrbit()}
-    }
     const now=performance.now();
     // Leave bandwidth for the landing model and the first surface frame.
     for(const id of visible){
@@ -219,7 +303,8 @@ var Module={
       const s=states[id];
       if(s.phase!=='ready')continue;
       Module.FS.writeFile('/orbit.jpg',s.data,{canOwn:true});
-      slot=id;s.phase='delivered';s.data=null;reportOrbit();
+      Module.FS.writeFile('/color.jpg',s.color,{canOwn:true});
+      slot=id;s.phase='delivered';s.data=s.color=null;reportOrbit();
       return id;
     }
     return -1;
@@ -227,10 +312,12 @@ var Module={
   Module.orbitTaken=(id,ok)=>{
     if(id!==slot||slot<0)return;
     Module.FS.unlink('/orbit.jpg');
+    Module.FS.unlink('/color.jpg');
     states[id].phase=ok?'loaded':'failed';
     slot=-1;reportOrbit();
   };
 })();
+__MARKER_LAYER__
 __STRATA_WORKER__
 // Show only actual receiver use. A request can still be refused by the
 // renderer or wait for page feedback for several frames.

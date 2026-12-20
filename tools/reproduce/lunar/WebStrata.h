@@ -223,6 +223,14 @@ public:
         const bool z=device->info().clipDepthZeroToOne;
         passes={{camera.proj(float(w)/h,z)*camera.view(),w,h,z,.24f}};
     }
+    // Called after beginScene, once the engine has fitted its jitter-free
+    // light frustum. One common cut keeps off-camera ridges at shadow-map
+    // resolution in both residency demands and the compact draw.
+    void includeSun(const aiverse::render::Renderer3D& renderer) {
+        const int size=renderer.shadowMapSize();
+        if (device && size>0 && renderer.shadowQuality()!=aiverse::render::ShadowQuality::Off)
+            passes.push_back({renderer.lightViewProj(),size,size,device->info().clipDepthZeroToOne,1.f});
+    }
     void select(aiverse::render::ModelDraw& draw) {
         for (auto& item:cuts) {
             auto& c=*item;

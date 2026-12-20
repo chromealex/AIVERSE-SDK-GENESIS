@@ -2,6 +2,7 @@
 // owns filtered material sampling and all dynamic surface shading.
 #pragma once
 #include "WebRegion.h"
+#include "WebTracks.h"
 #include "engine/render/Model.h"
 #include "WebTerrainUV.h"
 #include <algorithm>
@@ -17,21 +18,30 @@ public:
 private:
     static constexpr double tau=2*std::numbers::pi;
     using Point=aiverse::render::float3;
-    std::vector<Point> positions;
+    std::vector<Point> positions,coreNormals;
+    std::vector<uint8_t> pigments;
+    WebTracks tracks;
     std::vector<uint32_t> seam;
+    std::vector<bool> diagonal;
     double reference=0;
     std::vector<float> axis;
 
 public:
+    float groundTint=1;
+    size_t coreSize=n*n;
     double datum() const { return reference; }
     bool build(aiverse::render::Model& m,double latitude,double longitude) {
         namespace r=aiverse::render;
         if (m.meshes.size()!=1 || m.materials.size()!=1 || m.nodes.size()!=1) return false;
         const auto& original=ApolloGrid::instance().axis;
         if (!WebAtlas::ready() || original.empty()) return false;
-        // Only the uniformly sampled 120 m square uses a Cartesian grid.
+        // Retain the same vertex budget and square perimeter. Redistribute
+        // samples continuously from 14 cm at the centre to 61 cm near
+        // the first 74 cm radial ring. No per-view retessellation.
         constexpr int first=(ApolloGrid::n-n)/2;
         axis.assign(original.begin()+first,original.begin()+first+n);
+        for (auto& x:axis) x-=float(60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
+        diagonal.assign(n*n,false);
         const MareSurface field(latitude,longitude);
         reference=field.datum();
         auto& material=m.materials.front();
@@ -40,7 +50,8 @@ public:
         material.vertexColors=true;
         material.baseColor={1.f,.985f,.97f,1.f};
         m.batching.autoLod=false;
-        constexpr int count=n*n+rings*spokes;
+        if (!tracks.prepare(axis,latitude,longitude)) return false;
+        const size_t count=n*n+rings*spokes+tracks.additional();
         m.vertices.clear();
         m.vertices.reserve(count);
         m.indices.clear();
@@ -63,13 +74,26 @@ public:
             C.nrm=C.nrm+normal;
             m.indices.insert(m.indices.end(),{a,b,c});
         };
-        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const auto k=add(axis[i],axis[j]);
-            if (i && j) {
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) add(axis[i],axis[j]);
+        groundTint=float(m.vertices[(n*n)/2].color&255)/255.f;
+        for (int j=1;j<n;++j) for (int i=1;i<n;++i) {
+            const auto k=uint32_t(j*n+i);
+            if (tracks.refine(m,k-n-1,n,triangle)) continue;
+            // Avoid running the same diagonal across every crater wall.
+            // Choose the shorter edge in 3D and retain it for collision
+            // and procedural grains, which must use these exact planes.
+            auto y=[&](uint32_t i){return m.vertices[i].pos.y;};
+            if (std::abs(y(k)-y(k-n-1))<std::abs(y(k-1)-y(k-n))) {
+                diagonal[k-n-1]=true;
+                triangle(k-n-1,k-1,k);
+                triangle(k-n-1,k,k-n);
+            } else {
                 triangle(k-n-1,k-1,k-n);
                 triangle(k-n,k-1,k);
             }
         }
+        tracks.finish(m,n);
+        coreSize=m.vertices.size();
         // Merge the 1280 square perimeter edges with the first 512
         // angular intervals. Subsequent rings have common azimuths and
         // a radial pitch close to their transverse pitch at every scale.
@@ -121,6 +145,12 @@ public:
             v.nrm=r::normalize(v.nrm);
             terrainUV(v);
         }
+        coreNormals.resize(coreSize);
+        pigments.resize(coreSize);
+        for (size_t i=0;i<coreSize;++i) {
+            coreNormals[i]=m.vertices[i].nrm;
+            pigments[i]=uint8_t(m.vertices[i].color&255);
+        }
         m.meshes[0]={};
         auto& p=m.meshes[0].primitives.emplace_back();
         p.material=0;
@@ -128,6 +158,44 @@ public:
         p.vertexCount=uint32_t(m.vertices.size());
         m.finalize();
         return true;
+    }
+
+    // Reuse the receiving mesh's interpolated normal on the powder bed.
+    // Tiny real height differences belong in the grain derivative, but
+    // differentiating the large triangles again would expose every edge.
+    Point smoothNormal(double x,double z,float* pigment=nullptr) const {
+        using aiverse::render::normalize;
+        if (coreNormals.empty()) return {0,1,0};
+        if (std::max(std::abs(x),std::abs(z))>axis.back()) {
+            constexpr double t=.25;
+            return normalize(Point{float(height(x-t,z)-height(x+t,z)),float(2*t),
+                                   float(height(x,z-t)-height(x,z+t))});
+        }
+        auto cell=[&](double v) {
+            const int upper=int(std::upper_bound(axis.begin(),axis.end(),v)-axis.begin());
+            return std::clamp(upper,1,n-1)-1;
+        };
+        const int i=cell(x),j=cell(z),a=i+n*j;
+        const float u=float((x-axis[i])/(axis[i+1]-axis[i]));
+        const float v=float((z-axis[j])/(axis[j+1]-axis[j]));
+        const auto& N=coreNormals;
+        WebTracks::Hit q;
+        if(tracks.hit(a,u,v,q,positions)) {
+            if(pigment) *pigment=(pigments[q.a]*q.x+pigments[q.b]*q.y+pigments[q.c]*q.z)/
+                std::max(1.f,255*groundTint);
+            return normalize(N[q.a]*q.x+N[q.b]*q.y+N[q.c]*q.z);
+        }
+        if(pigment) *pigment=tracks.macroShade(a,x,z);
+        if (diagonal[a]) {
+            if (v>u) return normalize(N[a]*(1-v)+N[a+n]*(v-u)+N[a+n+1]*u);
+            return normalize(N[a]*(1-u)+N[a+1]*(u-v)+N[a+n+1]*v);
+        }
+        if (u+v<=1) return normalize(N[a]*(1-u-v)+N[a+1]*u+N[a+n]*v);
+        return normalize(N[a+n+1]*(u+v-1)+N[a+1]*(1-v)+N[a+n]*(1-u));
+    }
+
+    bool touchesSole(double x,double z,float radius) const {
+        return tracks.touchesSole(axis,x,z,radius);
     }
 
     // Use the uploaded triangle planes, even outside the uniform core.
@@ -139,7 +207,7 @@ public:
             if (turn<0) turn+=1;
             const int j=int(turn*spokes)%spokes;
             auto edge=[&](int row,int side)->const Point& {
-                return positions[n*n+row*spokes+(j+side)%spokes];
+                return positions[coreSize+row*spokes+(j+side)%spokes];
             };
             auto orient=[&](const Point& a,const Point& b) {
                 return (a.x-x)*(b.z-z)-(a.z-z)*(b.x-x);
@@ -179,6 +247,13 @@ public:
         const int i=cell(x),j=cell(z),a=i+n*j;
         const double s=std::clamp((x-axis[i])/(axis[i+1]-axis[i]),0.,1.);
         const double t=std::clamp((z-axis[j])/(axis[j+1]-axis[j]),0.,1.);
+        WebTracks::Hit q;
+        if(tracks.hit(a,s,t,q,positions))
+            return positions[q.a].y*q.x+positions[q.b].y*q.y+positions[q.c].y*q.z;
+        if (diagonal[a]) {
+            if (t>s) return positions[a].y*(1-t)+positions[a+n].y*(t-s)+positions[a+n+1].y*s;
+            return positions[a].y*(1-s)+positions[a+1].y*(s-t)+positions[a+n+1].y*t;
+        }
         if (s+t<=1) return positions[a].y*(1-s-t)+positions[a+1].y*s+positions[a+n].y*t;
         return positions[a+n+1].y*(s+t-1)+positions[a+1].y*(1-t)+positions[a+n].y*(1-s);
     }

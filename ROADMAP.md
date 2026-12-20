@@ -294,3 +294,22 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Generate [three grain sizes and crater rims](docs/lunar-web/README.md#fine-regolith-in-macro-3) at MACRO 3.
 - [~] [Bound Safari graphics memory](docs/lunar-web/README.md#safari-graphics-memory-at-the-horizon). The runaway peak was removed in the tested routes. The 1 GiB target remains open.
+
+- [~] Retain regolith detail on distant slopes within the MACRO 3 view and check grazing shadows.
+- [x] Replace the 2K disk albedo with a higher-resolution LROC source and preserve orbital relief at 429.6 km.
+- [x] Decouple camera clearance and macro detail from orbital radius, including a 17 m grazing view.
+- [~] Keep nearby rock identities and silhouettes stable across zoom reversals and tile boundaries.
+- [x] Orbit the camera around a fixed Moon, render the solar disc along the light direction and illuminate night approaches with camera spotlights.
+- [x] Remove polar radial streaks and verify both hemispheres.
+- [x] Hold Shift to accelerate camera travel with InputFlow.
+- [x] Show catalogued spacecraft sites on the lunar globe with horizon occlusion and identities.
+
+- [x] Cull orbital tile downloads to the current camera frustum and cancel stale requests.
+
+- [x] Stream lunar EVA and rover tracks into landing views and resolve tread detail at ground level.
+
+- [x] Replace blocky stone silhouettes and retain stable shape through zoom.
+
+- [x] Remove periodic ridges outside the boot perimeter.
+
+- [x] Exclude loose stones from the entire boot contact area.

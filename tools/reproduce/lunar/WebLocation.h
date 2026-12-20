@@ -19,6 +19,26 @@ struct WebLocation {
         using M=render::mat4;
         return M::rotateX(float(lat))*M::rotateZ(float(lon-b))*M::rotateX(float(-a));
     }
+    // One fixed solar phase, not a time ephemeris. In the Apollo frame
+    // the Sun is west at ~22.8 degrees elevation. Set declination to zero
+    // in the equatorial frame and retain this vector everywhere on the Moon.
+    static render::float3 lunarSun() {
+        return render::mat4::rotateX(float(a)).transformPoint(render::normalize(render::float3{-1,.42f,0}));
+    }
+    render::float3 sunDirection() const { return frame().transformPoint(lunarSun()); }
+    render::quat moonFromLocal() const {
+        using Q=render::quat;
+        return Q::axisAngle({1,0,0},float(a))*Q::axisAngle({0,0,1},float(b-lon))*
+               Q::axisAngle({1,0,0},float(-lat));
+    }
+    // Move the eye and all three view axes into the fixed globe frame.
+    // Transforming only the view direction would roll near the poles.
+    void orbitPose(render::Camera3D& c,float centreDepth) const {
+        using Q=render::quat;
+        const auto rotation=moonFromLocal();
+        const auto eye=rotation.rotate(c.eye()+render::float3{0,centreDepth,0});
+        c.setPose(eye,rotation*Q::axisAngle({0,1,0},c.yaw)*Q::axisAngle({1,0,0},-c.pitch));
+    }
     uint32_t seed() const {
         if (std::hypot(lat-a,lon-b)<.000003) return 0;
         const auto x=uint32_t(std::llround((lon+180*rad)*1737400));
@@ -62,10 +82,53 @@ struct WebLocation {
         // Apply the resolved tilt after the automatic top-down approach.
         // Raise the lower limit only where the regional mesh ends in view.
         const double high=Navigation::blend(d,20000.,235000.);
-        const double floor=.08+.90*Navigation::blend(d,45000.,550000.);
+        const double floor=.08*Navigation::blend(d,45.,220.)+.90*Navigation::blend(d,45000.,550000.);
         const double down=std::clamp(std::max(level,1.47*high)+nav.tilt,floor,1.55);
-        const double angle=std::lerp(down,std::clamp(.065+nav.tilt,-.35,1.52),walk);
+        const double angle=std::lerp(down,std::clamp(.065+nav.tilt,-1.45,1.52),walk);
         return float(std::lerp(angle,1.5706,Navigation::blend(d,580000.,700000.)));
+    }
+    // Ground under the observer determines sampling. The orbit radius
+    // remains a separate input, even looking horizontally along a slope.
+    struct Inspection { double height,x,z; };
+    template<class Height>
+    static Inspection inspect(render::Camera3D& c,double units,double walk,Height terrain) {
+        const double radius=c.distance/units;
+        if (radius>=235000.) return {radius,c.target.x/units,c.target.z/units};
+        const double base=terrain(c.target.x/units,c.target.z/units);
+        auto eye=c.eye();
+        const auto floor=[&] { return terrain(eye.x/units,eye.z/units); };
+        if (radius<=220. && walk==0.) {
+            const double pitch=c.pitch;
+            const double low=1-Navigation::blend(std::max(pitch,.01),.025,.36);
+            const double drop=std::max(closeM,radius*std::sin(pitch));
+            // Aim back at the fixed point on the ground when the observer
+            // descends a slope. Re-evaluate the ground at each updated XZ.
+            // Close to the minimum radius, keep the inspection angle and
+            // translate the view vertically to preserve its clearance.
+            const double adjust=low*Navigation::blend(radius,.08,.75);
+            for (int i=0;i<5 && adjust>0;++i) {
+                const double grade=std::clamp((floor()+drop-base)/radius,-.65,.65);
+                c.pitch=float(std::lerp(pitch,std::asin(grade),adjust));
+                eye=c.eye();
+            }
+            const double above=base+radius*std::sin(c.pitch)-floor();
+            const double desired=std::max(closeM,std::lerp(above,drop,low));
+            c.target.y=float((floor()+desired-radius*std::sin(c.pitch))*units);
+            eye=c.eye();
+        }
+        const double clearance=std::max(closeM,eye.y/units-floor());
+        // Centre fine geometry at the near visible strip on a grazing view.
+        // On steep views the original point of interest stays centred.
+        const double px=c.target.x/units,pz=c.target.z/units;
+        // Use the ground-relative angle here too. A positive camera
+        // pitch can still be tangent to a rising hillside.
+        const double incidence=std::asin(std::min(1.,clearance/radius));
+        const double grazing=1-Navigation::blend(std::max(.01,std::min(double(c.pitch),incidence)),.12,.66);
+        const double run=std::hypot(c.target.x-eye.x,c.target.z-eye.z)/units;
+        const double down=std::clamp(std::min(double(c.pitch),incidence)+c.fovY*.5,.16,1.52);
+        const double near=clearance*(1/std::tan(down)+.6);
+        const double fraction=grazing*(1-near/std::max(run,.001));
+        return {clearance,px+(eye.x/units-px)*fraction,pz+(eye.z/units-pz)*fraction};
     }
     void shift(Navigation& nav) {
         const auto next=target(nav);
@@ -184,6 +247,22 @@ inline void verifyWebLocation() {
             std::abs(nav.south+.52*std::cos(nav.yaw()))<1e-6);
     pilot.cancel();
     nav.horizon=false;
+    nav.set(17);
+    e={}; e.type=platform::EventType::MouseDown; e.y=520; pilot.event(e);
+    e.type=platform::EventType::MouseMove; e.y=210; pilot.event(e);
+    pilot.update(nav,.02,false);
+    for (double slope:{-.25,0.,.20}) {
+        auto terrain=[slope](double x,double z) { return .08*x+slope*z; };
+        auto camera=nav.camera(1);
+        camera.pitch=location.pitch(nav,0);
+        nav.place(camera,1,true,terrain,true);
+        const auto detail=location.inspect(camera,1,0,terrain);
+        const auto eye=camera.eye();
+        require(std::abs(eye.y-terrain(eye.x,eye.z)-closeM)<1.e-5 &&
+                std::abs(camera.distance-17)<1.e-5 && std::abs(detail.height-closeM)<1.e-5 &&
+                std::hypot(detail.x-eye.x,detail.z-eye.z)<.25);
+    }
+    pilot.cancel(); nav.tilt=0;
     // Vertical dragging still works above the old automatic pitch floor.
     nav.set(250000);
     const auto angle=location.pitch(nav,0);
@@ -199,9 +278,24 @@ inline void verifyWebLocation() {
     pilot.update(nav,.05,false);
     location.navigate(nav,pilot,1280,720,1.,0.,orbitM);
     require(location.lat>start && !nav.east && !nav.south && !location.rebased);
+    // The subsolar point, terminator and antisolar point must stay
+    // attached to the same longitudes while the observer orbits.
+    const double noon=WebLocation::b-std::atan2(1.,.42);
+    for (double hour:{0.,90.,180.}) {
+        location.set(0,noon+hour*WebLocation::rad);
+        require(std::abs(location.sunDirection().y-std::cos(hour*WebLocation::rad))<1.e-5);
+    }
     for (double degrees:{-90.,-35.,0.,42.,90.}) {
         location.set(degrees*WebLocation::rad,179*WebLocation::rad);
         const auto m=location.frame();
+        const auto rotated=location.moonFromLocal();
+        require(render::length(rotated.rotate(location.sunDirection())-location.lunarSun())<1.e-5f);
+        auto camera=nav.camera(1);
+        const auto ray=render::normalize(camera.target-camera.eye());
+        const auto eye=rotated.rotate(camera.eye()+render::float3{0,1737400.f,0});
+        location.orbitPose(camera,1737400.f);
+        require(camera.usePose && render::length(camera.eye()-eye)<1.f &&
+                render::length(render::normalize(camera.target-camera.eye())-rotated.rotate(ray))<1.e-5f);
         const auto normal=render::mat4::rotateX(float(WebLocation::a))*
             render::mat4::rotateZ(float(WebLocation::b-location.lon))*
             render::mat4::rotateX(float(-location.lat));

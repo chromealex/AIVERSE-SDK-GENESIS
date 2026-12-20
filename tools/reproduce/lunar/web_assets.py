@@ -5,6 +5,7 @@ python3 tools/reproduce/lunar/web_assets.py --out "$BUILD_ROOT/lunar-web-assets"
 # GPU-TWIN: exempt — offline asset conversion only.
 import argparse
 import json
+import os
 from io import BytesIO
 from pathlib import Path
 import subprocess
@@ -12,6 +13,8 @@ import subprocess
 import numpy as np
 from PIL import Image
 
+from web_orbit import polar_mesh, polar_map, orbital_normals
+from maps import COLOR, open_map, source as verified
 from geometry import reference, SIZE, PATCH, mesh, pack, require, unpack, check
 
 SOURCE = Path(__file__).resolve().parents[3] / "docs/lunar"
@@ -299,19 +302,35 @@ def orbit(doc, data):
     h = np.vstack((np.full(192,h[0].mean()), (h[:-1]+h[1:])*.5,
                    np.full(192,h[-1].mean())))
     pos, normal, tangent, uv, faces = mesh(np.column_stack((h,h[:,0])), True)
+    pos, normal, tangent, uv, faces = polar_mesh(pos, normal, tangent, uv, faces)
     pos = (pos/1737400.)@frame
     normal = normal@frame
     tangent[:, :3] = tangent[:, :3]@frame
+    # Resolve the same masters as the deferred tiles. Never recompress
+    # a GLB thumbnail when the verified full LROC raster is available.
+    normal_path = os.getenv("GENESIS_LUNAR_ORBIT_NORMAL")
+    color_path = os.getenv("GENESIS_LUNAR_ORBIT_COLOR")
+    if normal_path and not color_path and Path(normal_path).with_name(COLOR).is_file():
+        color_path = Path(normal_path).with_name(COLOR)
     maps = []
     for img in doc["images"]:
-        v = doc["bufferViews"][img["bufferView"]]
-        start = v.get("byteOffset", 0)
-        raw = data[start:start+v["byteLength"]]
-        with Image.open(BytesIO(raw)) as im:
-            size = (1792, 896) if maps else (2048, 1024)
-            layer = im.convert("RGB").resize(size, Image.Resampling.LANCZOS)
-            maps.append(compressed(np.asarray(layer, dtype=float), 89))
-    doc["meshes"][0]["extras"] = dict(frame="A11_LM east up south", radius=1)
+        size = (1792, 896) if maps else (2048, 1024)
+        if not maps and color_path:
+            path = Path(color_path)
+            require(path.name == COLOR, "Expected the CGI Moon Kit LROC master")
+            with open_map(verified(path.parent, COLOR, True)) as image:
+                layer = image.resize(size, Image.Resampling.LANCZOS)
+        elif maps and normal_path:
+            layer = orbital_normals(Path(normal_path)).resize(size, Image.Resampling.LANCZOS)
+        else:
+            v = doc["bufferViews"][img["bufferView"]]
+            start = v.get("byteOffset", 0)
+            raw = data[start:start+v["byteLength"]]
+            with Image.open(BytesIO(raw)) as im:
+                layer = im.convert("RGB").resize(size, Image.Resampling.LANCZOS)
+        layer = polar_map(layer, bool(maps))
+        maps.append(compressed(np.asarray(layer, dtype=float), 89))
+    doc["meshes"][0]["extras"] = dict(frame="A11_LM east up south", radius=1, polarCharts=8)
     return pos, normal, tangent, uv, faces, maps
 
 

@@ -21,16 +21,19 @@ struct Navigation {
     double distance=orbitM,goal=orbitM,azimuth=0,tilt=0;
     bool cruising=false,showDetail=true,horizon=false;
     double east=0,south=0; // tangent-plane metres, never accumulated in renderer units
+    // Web inspection feeds back last frame's metric clearance for movement.
+    double moveHeight=orbitM;
     int siteStep=0;   // requested change of landing site, consumed by the flight
 
     void recenter() { east=south=0; }
     double yaw() const { return .08+azimuth+(horizon ? 1.30 : 0.); }
     void move(double right,double forward,double dt,bool globe=false) {
         if (globe) {
-            // A rotating globe has a geographic frame. Below orbit, move
+            // The orbital camera has a geographic frame. Below orbit, move
             // in the actual inspection view, including the horizon offset.
             const bool disk=distance>=700000. && !horizon;
-            const double scale=std::min(distance,75000.)+
+            const double travel=(!disk && !horizon) ? std::min(distance,moveHeight) : distance;
+            const double scale=std::min(travel,75000.)+
                 825000.*blend(distance,700000.,orbitM);
             const double step=.65*scale*dt;
             const double angle=disk ? 0. : yaw();
@@ -102,7 +105,7 @@ struct Navigation {
         const double target=heightAt(c.target.x/units,c.target.z/units)+lift;
         // A pitch correction alone can move the eye onto another slope.
         // Translate vertically instead so the sampled XZ stays exact.
-        const double clearance=std::max(.15*distance,horizon ? 1.65 : 0.);
+        const double clearance=std::max(unbounded ? closeM : .15*distance,horizon ? 1.65 : 0.);
         const double floor=heightAt(eye.x/units,eye.z/units)+clearance-eye.y/units;
         c.target.y+=float(std::max(target*weight,floor)*units);
     }
@@ -115,6 +118,7 @@ struct Pilot {
     float lastX=0,lastY=0;
     static constexpr const char* owner="LunarFlight";
 
+    bool dragged=false;
     bool global=false,select=false,zoomIn=false,resetSite=false;
     explicit Pilot(bool globe=false) : global(globe) {
         using namespace input;
@@ -122,6 +126,7 @@ struct Pilot {
         MappingContext context{owner};
         flow.defineAction({"Orbit",ValueType::Axis2D});
         flow.defineAction({"Move",ValueType::Axis2D,{Modifier::normalize()}});
+        flow.defineAction({"Boost",ValueType::Boolean});
         flow.defineAction({"Drag",ValueType::Boolean});
         flow.defineAction({"Look",ValueType::Axis2D});
         flow.defineAction({"Dolly",ValueType::Axis1D});
@@ -134,7 +139,11 @@ struct Pilot {
         context.bind("Move",{Device::Keyboard,int(K::A)},{Modifier::negate()});
         context.bind("Move",{Device::Keyboard,int(K::W)},{Modifier::swapXY()});
         context.bind("Move",{Device::Keyboard,int(K::S)},{Modifier::swapXY(),Modifier::negate()});
-        context.bind("Drag",{Device::MouseButton,0});
+        context.bind("Boost",{Device::Keyboard,int(K::LeftShift)});
+        context.bind("Boost",{Device::Keyboard,int(K::RightShift)});
+        // The chord must leave the button visible to SelectSurface on
+        // release. Otherwise the first binding consumes every click.
+        context.bind("Drag",{Device::MouseButton,0},{},{},!global);
         context.bind("Look",{Device::MouseAxis,0},{},{Trigger::chord("Drag")});
         context.bind("Look",{Device::MouseAxis,1},{Modifier::swapXY()},{Trigger::chord("Drag")});
         context.bind("Wheel",{Device::MouseWheel,1});
@@ -149,7 +158,7 @@ struct Pilot {
         if (!global) press("Cruise",K::Space);
         else {
             flow.defineAction({"SelectSurface",ValueType::Boolean});
-            context.bind("SelectSurface",{Device::MouseButton,0},{},{Trigger::pressed()});
+            context.bind("SelectSurface",{Device::MouseButton,0},{},{Trigger::released()});
         }
         press("Detail",K::M);
         press("Quit",K::Escape);
@@ -161,7 +170,7 @@ struct Pilot {
         flow.activateContext(owner,0);
     }
     void cancel() {
-        havePointer=false;
+        havePointer=dragged=false;
         adapter.focusLost();
     }
     void event(platform::Event e) {
@@ -185,9 +194,17 @@ struct Pilot {
     }
     bool update(Navigation& nav,double dt,bool boundedHorizon=true) {
         select=zoomIn=resetSite=false;
-        for (const auto& e:flow.update(float(dt))) {
+        const auto& events=flow.update(float(dt));
+        const bool boost=std::any_of(events.begin(),events.end(),[](const auto& e) {
+            return e.action=="Boost" && e.phase==input::Phase::Triggered;
+        });
+        for (const auto& e:events)
+            if (e.action=="Drag" && e.phase==input::Phase::Started) dragged=false;
+        for (const auto& e:events)
+            if (e.action=="Look" && e.phase==input::Phase::Triggered && (e.value.x || e.value.y)) dragged=true;
+        for (const auto& e:events) {
             if (e.phase!=input::Phase::Triggered) continue;
-            if (e.action=="SelectSurface") select=true;
+            if (e.action=="SelectSurface") select=!dragged && havePointer;
             if (e.action=="Quit") return false;
             if (e.action=="Reset") {
                 resetSite=true;
@@ -202,7 +219,7 @@ struct Pilot {
                 nav.tilt=0;
                 if (nav.horizon) nav.set(16.);
             }
-            if (e.action=="Move") nav.move(e.value.x,e.value.y,dt,global);
+            if (e.action=="Move") nav.move(e.value.x,e.value.y,boost ? 5*dt : dt,global);
             if (e.action=="Cruise") { nav.horizon=false; nav.cruising=!nav.cruising; }
             if (e.action=="Detail") nav.showDetail=!nav.showDetail;
             if (e.action=="NextSite") ++nav.siteStep;
@@ -227,7 +244,7 @@ struct Pilot {
                 nav.cruising=false;
             }
         }
-        nav.tilt=std::clamp(nav.tilt,-.9,.9);
+        nav.tilt=std::clamp(nav.tilt,global && nav.horizon ? -1.52 : -.9,.9);
         if (nav.horizon && boundedHorizon) nav.goal=std::clamp(nav.goal,2.,40.);
         nav.advance(dt);
         return true;
@@ -240,6 +257,38 @@ inline void verifyCamera() {
     Pilot pilot;
     using E=platform::EventType;
     using K=platform::Key;
+    {
+        Pilot orbit(true);
+        Navigation path;
+        platform::Event e{};
+        e.type=E::MouseDown; orbit.event(e); orbit.update(path,.02);
+        e.type=E::MouseMove; e.x=20; orbit.event(e); orbit.update(path,.02);
+        e.type=E::MouseUp; orbit.event(e); orbit.update(path,.02);
+        require(!orbit.select);
+        e.type=E::MouseDown; orbit.event(e); orbit.update(path,.02);
+        e.type=E::MouseUp; orbit.event(e); orbit.update(path,.02);
+        require(orbit.select);
+    }
+    for (auto shift:{K::LeftShift,K::RightShift}) {
+        Pilot walk(true);
+        Navigation path;
+        path.set(17); path.moveHeight=closeM;
+        platform::Event e{};
+        e.type=E::KeyDown; e.key=K::W; walk.event(e);
+        const auto travel=[&] {
+            auto start=path;
+            walk.update(path,.05,false);
+            return std::hypot(path.east-start.east,path.south-start.south);
+        };
+        const double normal=travel();
+        require(normal>0.);
+        e.key=shift; walk.event(e);
+        require(std::abs(travel()-normal*5)<1.e-9 && std::abs(travel()-normal*5)<1.e-9);
+        e.type=E::KeyUp; walk.event(e);
+        require(std::abs(travel()-normal)<1.e-9);
+        walk.cancel();
+        require(travel()==0.);
+    }
     auto key=[&](K k) {
         platform::Event e{};
         e.type=E::KeyDown;

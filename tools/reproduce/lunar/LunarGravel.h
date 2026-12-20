@@ -6,13 +6,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <type_traits>
 
 namespace lunar::flight {
 // One stable field on the local tangent plane. A few chips lie near a
 // parent stone, with fewer and smaller fragments on the cleared pad.
 // The samples are cosmetic and do not locate actual Apollo rocks.
-template<class Height>
-std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false) {
+template<class Height,class Exclude=std::nullptr_t>
+std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false,
+        Exclude exclude=nullptr) {
     namespace r=aiverse::render;
     auto model=std::make_unique<r::Model>();
     auto& m=*model;
@@ -22,8 +24,8 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
     mat.name="Regolith fragments";
     mat.baseColor={.275f,.267f,.254f,1};
     mat.roughness=.94f;
-    m.vertices.reserve(95000);
-    m.indices.reserve(240000);
+    m.vertices.reserve(extended?425000:95000);
+    m.indices.reserve(extended?2150000:240000);
     uint32_t state=97169431;
     auto sample=[&] {
         state^=state<<13;
@@ -59,6 +61,96 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                 m.vertices.push_back(v);
             };
             const float tiltX=sample()-.5f,tiltZ=sample()-.5f;
+            if (extended) {
+                // Placement and mesh detail use independent streams. Advance
+                // the placement stream by the native fan's exact draw count.
+                uint32_t key=state^0x9e3779b9u;
+                for(uint32_t q=0;q<3*sides;++q) (void)sample();
+                if constexpr (!std::is_same_v<Exclude,std::nullptr_t>) {
+                    if(exclude(x,z,1.65f*w))continue;
+                }
+                auto roll=[&]() {
+                    key^=key<<13; key^=key>>17; key^=key<<5;
+                    return float(key>>8)*(1.f/16777216);
+                };
+                // Fixed at generation, independent of lens, tilt and zoom.
+                // Only the nearest or largest fragments need a dense rim.
+                const float sizeHint=w/std::max(1.f,radius);
+                const int detail=sizeHint>.020f||radius<1.6f ? 4 :
+                    sizeHint>.007f||radius<3.5f ? 3 :
+                    sizeHint>.0035f||radius<7.f ? 2 : sizeHint>.0018f ? 1 : 0;
+                constexpr int segments[]={6,8,8,14,24},layers[]={2,2,4,6,12};
+                const int steps=segments[detail],rows=layers[detail];
+                const float phase=roll()*6.2831853f;
+                const float cut=.57f+.27f*roll();
+                const float skew=.58f+.4f*roll();
+                const float lean=.12f+.17f*roll();
+                const float cs=std::cos(a),sn=std::sin(a);
+                const auto tri=[&](uint32_t A,uint32_t B,uint32_t C) {
+                    const auto a=m.vertices[A].pos;
+                    const auto ab=m.vertices[B].pos-a,ac=m.vertices[C].pos-a;
+                    const auto n=r::cross(ab,ac);
+                    const auto dV=m.vertices[A].uv.y;
+                    const auto tangent=ac*(m.vertices[B].uv.y-dV)-ab*(m.vertices[C].uv.y-dV);
+                    for(auto k:{A,B,C}) {
+                        auto& v=m.vertices[k];
+                        v.nrm=v.nrm+n;
+                        v.tangent.x+=tangent.x;
+                        v.tangent.y+=tangent.y;
+                        v.tangent.z+=tangent.z;
+                    }
+                    m.indices.insert(m.indices.end(),{A,B,C});
+                };
+                // Blunt fractured cap and weathered, embedded skirt. Cutting
+                // a plane across the shoulder gives each chip a broken side.
+                for (int j=0;j<=rows;++j) {
+                    const float u=float(j)/rows;
+                    const float ring=std::sin(1.69f*u);
+                    for (int i=0;i<(j?steps:1);++i) {
+                        const float angle=6.2831853f*(i+.22f*roll())/steps;
+                        const float dx=std::cos(angle),dz=std::sin(angle);
+                        const float p=std::sin(3*angle+phase),q=std::cos(5*angle-phase);
+                        const float fleck=roll()-.5f;
+                        float reach=ring*(.93f+.095f*p+.053f*q+.069f*fleck);
+                        if (dx>.1f) reach=std::min(reach,(cut+.17f*u)/dx);
+                        const float X=dx*reach+tiltX*(1-u)*lean;
+                        const float Z=dz*reach+tiltZ*(1-u)*lean;
+                        const float vein=std::abs(std::sin(7*X+11*Z+phase));
+                        const float height=std::min(.83f+skew*.13f,
+                            std::cos(u*1.52f)+.065f*p*ring)+.11f*(tiltX*X+tiltZ*Z)
+                            +(.046f*fleck-.072f*std::max(0.f,1-4*vein))*ring;
+                        const float Y=j==rows ? -.28f*w : h*height;
+                        auto& v=m.vertices.emplace_back();
+                        v.pos={x+w*(cs*X-sn*Z*scale),y+Y,z+w*(sn*X+cs*Z*scale)};
+                        v.nrm={};
+                        // Arc length stays monotonic over the shoulder even
+                        // where a vertical face folds back below the crest.
+                        // A planar chart would stretch grains into streaks.
+                        const float arc=w*u*(1.17f+.42f*h/w);
+                        v.uv={x+dx*arc,z+dz*arc*(.54f+.46f*scale)};
+                        v.tangent={};
+                        const float light=(.93f-.18f*u*u+.18f*fleck-.09f*(1-vein))*tint;
+                        auto pigment=[&](float k){return uint32_t(255*std::clamp(k*light,0.f,1.f));};
+                        v.color=0xff000000u|pigment(.98f+.03f*p)|(pigment(1)<<8)|(pigment(1.02f-.02f*p)<<16);
+                    }
+                    if (!j) continue;
+                    for (int i=0;i<steps;++i) {
+                        const auto a=start+1+(j-1)*steps+i;
+                        const auto b=start+1+(j-1)*steps+(i+1)%steps;
+                        if (j==1) tri(start,b,a);
+                        else { tri(a-steps,b-steps,b); tri(a-steps,b,a); }
+                    }
+                }
+                for(size_t k=start;k<m.vertices.size();++k) {
+                    auto& v=m.vertices[k];
+                    v.nrm=r::normalize(v.nrm);
+                    const r::float3 axis{v.tangent.x,v.tangent.y,v.tangent.z};
+                    const auto t=r::normalize(axis-v.nrm*r::dot(axis,v.nrm));
+                    v.tangent={t.x,t.y,t.z,-1};
+                }
+                ++count;
+                continue;
+            }
             // Cut a shoulder below larger crests without moving any neighbours.
             const bool ridge=w>.044f;
             emit({x+w*tiltX,y+h,z+w*tiltZ},{tiltX,1,tiltZ},1);
