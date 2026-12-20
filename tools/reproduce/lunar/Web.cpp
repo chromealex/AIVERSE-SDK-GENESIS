@@ -2,7 +2,11 @@
 // GPU-TWIN: exempt — asset I/O, camera placement and existing rendering services.
 #include "FlightCamera.h"
 #include "LunarSky.h"
-#include "WebGround.h"
+#include "WebLocation.h"
+#include "WebAtlas.h"
+#include "WebTerrainUV.h"
+#include "WebGrains.h"
+#include "WebStrata.h"
 #include "WebRegion.h"
 #include "WebShadows.h"
 #include "LanderFoil.h"
@@ -18,6 +22,8 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <cstring>
+#include "WebOrbit.h"
 #include <memory>
 
 namespace {
@@ -28,17 +34,27 @@ struct Body { render::Model* model; };
 struct Apollo {
     World world;
     Entity view;
-    Pilot pilot;
+    Pilot pilot{true};
+    WebLocation location,patch;
+    WebStrata strata;
+    OrbitNormals orbital;
+    render::Image previewNormal;
+    WebGrains field;
+    SurfaceCharts charts;
+    uint32_t seed=0;
+    std::vector<render::Material> shell;
+    std::vector<Entity> landscape;
+    int lastLo=-2,lastHi=-2;
+    double lat=0,lon=0;
     render::Renderer3D renderer;
     render::Prisma prisma;
     gfx::Device* device=nullptr;
-    std::unique_ptr<render::Model> ground,lander,stones,globe,region;
+    std::unique_ptr<render::Model> ground,lander,stones,globe;
     bool started=false,renderReady=false,postReady=false,ready=false;
     unsigned frames=0;
     double east=0,south=0,distance=0;
 
     WebGround groundGrid;
-    std::vector<render::Material> appearance,bare,closeDust,grains;
     bool surfaceReady=false;
     int lastTier=-1;
     double previous=orbitM;
@@ -59,42 +75,51 @@ struct Apollo {
             return !stream.bad();
         });
         if (!model || model->vertices.empty()) return fail(path+" decode");
+        if (&model==&globe) orbital.capture(*model);
         if (&model==&ground) {
-            if (!groundGrid.build(*model)) return fail("terrain grid");
-            groundGrid.finishes(*model,bare,appearance,closeDust,grains);
+            if (!groundGrid.build(*model,patch.lat,patch.lon)) return fail("terrain grid");
         }
         if (&model==&lander && !lunar::pleatLander(*model)) return fail(path+" blanket geometry");
-        if (!render::uploadModel(*device,*model)) return fail(path+" upload");
-        world.add<Body>(world.create(),Body{model.get()});
+        const bool ok=&model==&lander ? render::uploadModel(*device,*model) :
+            strata.upload(*device,*model,&model==&ground?"ground":"globe");
+        if (!ok) return fail(path+" upload");
+        auto entity=world.create();
+        world.add<Body>(entity,Body{model.get()});
+        if (&model==&ground) landscape.push_back(entity);
         return true;
     }
 
     bool prepareSurface(gfx::Device& dev) {
         // Limit startup work to one scene resource per frame.
+        if (!WebAtlas::ready() && !WebAtlas::load()) return fail("lunar atlas");
         if (!ground) return load("landing.glb",ground);
-        if (!region) {
-            region=webRegion();
-            if (!region || !render::uploadModel(dev,*region)) return fail("regional upload");
-            // Share the resident surface maps without another download or upload.
-            region->images=ground->images;
-            for (auto& image:region->images) image.borrowedTexture=true;
-            auto& dust=region->materials.front();
-            dust=appearance.front();
-            dust.normalScale=.42f;
-            dust.baseColor.x*=1.21f; dust.baseColor.y*=1.21f; dust.baseColor.z*=1.21f;
-            dust.baseColor.w=1;
-            world.add<Body>(world.create(),Body{region.get()});
-        }
-        else if (!lander) return load("craft/lm.glb",lander);
+        if (!lander) return load("craft/lm.glb",lander);
         else {
             stones=gravel([this](double x,double z) { return groundGrid.height(x,z); },true);
+            if (stones) WebGrains::finishGravel(*stones);
             if (!stones || stones->vertices.empty() || !render::uploadModel(dev,*stones))
                 return fail("gravel upload");
-            world.add<Body>(world.create(),Body{stones.get()});
+            WebGrains::bindGravel(*stones,*ground);
+            landscape.push_back(world.create());
+            world.add<Body>(landscape.back(),Body{stones.get()});
             surfaceReady=true;
             EM_ASM({ Module['siteReady'](); });
         }
         return true;
+    }
+
+    void retarget(gfx::Device& dev,uint32_t next) {
+        for (auto entity:landscape) world.destroy(entity);
+        landscape.clear();
+        for (auto* mesh:{&stones,&ground}) if (*mesh) {
+            strata.release(dev,**mesh);
+            render::releaseModel(dev,**mesh);
+            mesh->reset();
+        }
+        surfaceReady=false;
+        patch=location;
+        seed=next;
+        EM_ASM({Module['surfaceReady']=false;});
     }
 
     bool init(gfx::Device& dev) {
@@ -110,9 +135,13 @@ struct Apollo {
         prisma.setQuality(render::PrismaQuality::High);
         prisma.setPhysicalSky(lunarSky(.67416*3.141592653589793/180.,1,true));
         if (!load("globe.glb",globe)) return false;
+        if(orbital.slot>=0) previewNormal=globe->images[orbital.slot];
         view=world.create();
         auto& nav=world.add<Navigation>(view);
-        nav.azimuth=-2.;
+        for(int i=0;i<WebGrains::slots;++i)
+            world.add<Body>(world.create(),Body{field.model(i)});
+        shell=globe->materials;
+        for(auto& material:shell) material.alpha=render::AlphaMode::Blend;
         nav.set(orbitM);
         auto& light=renderer.lighting;
         light.sunDir={-1,.42f,.05f};
@@ -132,62 +161,113 @@ struct Apollo {
         if (ready && !surfaceReady && EM_ASM_INT({return Module['siteAvailable']?1:0;}))
             if (!prepareSurface(dev)) { started=false; return; }
         auto& nav=world.get<Navigation>(view);
+        const auto old=nav;
         if (!pilot.update(nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
-        if (!surfaceReady) nav.distance=std::max(nav.distance,500000.);
+        const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
+        location.navigate(nav,pilot,w,h,old.azimuth,old.tilt,old.distance);
+        if ((nav.goal<=700000 || nav.distance<=650000) &&
+            (location.lat!=patch.lat || location.lon!=patch.lon)) {
+            const bool walking=location.rebased && surfaceReady && old.distance<650000;
+            retarget(dev,location.seed());
+            if (walking) {
+                // Commit the new tangent frame before presenting another frame.
+                // Keep the camera at its current distance during a local rebase.
+                if (!prepareSurface(dev) || !prepareSurface(dev) || !surfaceReady) {
+                    started=false;
+                    return;
+                }
+            }
+        }
+        if (!surfaceReady) nav.distance=std::max(nav.distance,650000.);
         if ((nav.distance>220 && nav.goal>220) || nav.distance<.35) nav.horizon=false;
         const double d=nav.distance;
-        const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
+        orbital.update(dev,location,d);
+        orbital.bind(*globe);
         const float units=float(std::min(1.,1200./d));
-        const double walk=nav.horizon ? Navigation::blend(d,.35,3.)*(1-Navigation::blend(d,45.,220.)) : 0.;
+        // Leave the horizontal approach before orbiting through the landing
+        // gear. Follow the normal descent path over the displaced ground target.
+        const double approach=seed ? Navigation::blend(d,.35,3.) : Navigation::blend(d,6.,14.);
+        const double walk=nav.horizon ? approach*(1-Navigation::blend(d,45.,220.)) : 0.;
         auto pose=nav;
         pose.horizon=false;
         pose.azimuth+=1.30*walk;
         auto camera=pose.camera(units);
-        camera.pitch=float(std::lerp(double(camera.pitch),std::clamp(.065+nav.tilt,-.35,1.52),walk));
-        // Keep the regional footprint inside the curved mesh at high altitude.
-        camera.pitch=std::max(camera.pitch,float(1.37*Navigation::blend(d,20000.,235000.)));
+        camera.pitch=location.pitch(nav,walk);
         camera.fovY=float(std::lerp(double(camera.fovY),1.2,walk));
         camera.zNear=float(d*units*(.10-.094*walk));
-        camera.zFar=float(std::max(80*d,walk>0?1600.:0.)*units);
+        camera.zFar=float(std::max(80*d,walk>0 || camera.pitch<camera.fovY*.6f ? 1600. : 0.)*units);
         // Keep the whole disk inside a portrait viewport too.
         camera.fovY+=float(Navigation::blend(d,250000,orbitM)*
             (2*std::atan(std::tan(.36)*std::max(1.,double(h)/w))-.70));
         // Move the focal point off the nozzle before passing the landing
         // gear. Remain in the same site frame all the way down to 2 cm.
-        pose.east-=6.*(1-Navigation::blend(d,2.,10.));
-        pose.place(camera,units,true,[this](double x,double z){ return groundGrid.height(x,z); });
+        if (!seed) pose.east-=6.*(1-Navigation::blend(d,2.,10.));
+        pose.place(camera,units,true,[this](double x,double z){ return groundGrid.height(x,z); },true);
         camera.target.y+=float(1.65*walk);
         // Aim at the disk centre on entry and at the landing site on descent.
         const float focus=float(1737400.*units*Navigation::blend(d,650000.,orbitM));
         camera.target.y-=focus;
         camera.distance+=focus;
-        if (std::abs(std::log(d/previous))>.35) prisma.resetMotionHistory();
+        if (std::abs(std::log(d/previous))>.35 || (location.lat!=lat || location.lon!=lon)) prisma.resetMotionHistory();
         previous=d;
-        renderer.lighting.sunIntensity=float(1.73+.19*Navigation::blend(d,5000.,orbitM));
-        prisma.setPhysicalSky(lunarSky(.67416*3.141592653589793/180.,units,true));
+        renderer.lighting.sunIntensity=float(1.03+.70*(1.-Navigation::blend(d,16.,600.)));
+        prisma.setPhysicalSky(lunarSky(location.lat,units,true));
+        location.previous=camera;
+        location.radius=1737400.f*units;
         webShadows(renderer,camera,d<=450);
+        if (!field.update(dev,groundGrid,camera.target.x,camera.target.z,d,seed,nav.showDetail&&surfaceReady)) {
+            started=fail("regolith upload"); return;
+        }
+        strata.begin(camera,w,h);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         renderer.setMacroAutoDetail(false);
-        const int tier=nav.showDetail && surfaceReady ? WebGround::detail(d) : 0;
+        const int tier=field.level();
+        const float orbit=float(Navigation::blend(d,345000,630000));
         world.each<Body>([&](Entity id,const Body& body) {
             render::ModelDraw draw;
             draw.model=body.model;
             draw.persistentId=id.packed();
             draw.world=render::mat4::scale({units,units,units});
-            if (body.model==globe.get()) {
-                if (d<=480000) return;
-                const float radius=1737400.f*units;
-                draw.world=render::mat4::translate({0,-radius,0})*render::mat4::scale({radius,radius,radius});
+            if (field.owns(body.model)) {
+                if (!field.prepare(draw)) return;
+            } else if (body.model==globe.get()) {
+                if (orbit<=0) return;
+                const float radius=location.radius;
+                // Project the same disk in front of the regional relief during
+                // the overlap, preserving its angular size and texture footprint.
+                const float scale=orbit<1 ? .84f : 1.f;
+                const float datum=surfaceReady && location.seed()==seed ?
+                    float(groundGrid.datum()*units*(1.-Navigation::blend(d,630000,1000000))) : 0.f;
+                const auto centre=render::float3{0,-radius-datum,0}*scale+camera.eye()*(1-scale);
+                draw.world=render::mat4::translate(centre)*location.frame()*
+                    render::mat4::scale({radius*scale,radius*scale,radius*scale});
+                if (orbit<1) {
+                    for(auto& mat:shell) mat.baseColor.w=orbit;
+                    draw.materials=&shell;
+                }
             } else {
-                if (!surfaceReady || d>480000) return;
-                if (body.model==region.get()) {
-                    if (d<100 && !walk) return;
-                    draw.flags=render::kDrawNoCastShadow;
-                } else if (body.model==ground.get()) {
-                    draw.materials=tier==3 ? &grains : tier==2 ? &closeDust : tier==1 ? &appearance : &bare;
-                } else if (d>2000) return;
+                if (!surfaceReady || orbit>=1) return;
+                if (body.model==ground.get()) {
+                    charts.configure(*ground,d);
+                    draw.materials=&charts.fine;
+                } else if (body.model==lander.get()) {
+                    if (seed || d>2000) return;
+                } else if (body.model==stones.get() && d>2000) return;
             }
+            strata.select(draw);
+            if(body.model==globe.get() && draw.model!=body.model) orbital.bind(const_cast<render::Model&>(*draw.model));
             renderer.drawModel(draw);
+            if (body.model==ground.get() && charts.weight>.001f) {
+                // Bias toward the eye along each projected ray, preserving
+                // screen coverage while avoiding coplanar depth flicker.
+                constexpr float lift=.00005f;
+                const float k=units*(1-lift);
+                draw.world=render::mat4::translate(camera.eye()*lift)*render::mat4::scale({k,k,k});
+                draw.flags=render::kDrawNoCastShadow;
+                draw.materials=&charts.coarse;
+                draw.persistentId^=uint64_t(1)<<62;
+                renderer.drawModel(draw);
+            }
         });
         gfx::PassDesc pass;
         pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
@@ -204,10 +284,14 @@ struct Apollo {
                         int(stats.temporalResolved),int(stats.temporalJittered),
                         stats.temporalResolved ? "TAA" : fxaa ? "FXAA" : "none");
         }
-        if (!ready || tier!=lastTier || east!=nav.east || south!=nav.south || distance!=nav.distance) {
+        if (!ready || lat!=location.lat || lon!=location.lon || lastLo!=strata.minDepth || lastHi!=strata.maxDepth || tier!=lastTier || east!=nav.east || south!=nav.south || distance!=nav.distance) {
             lastTier=tier;
+            lastLo=strata.minDepth; lastHi=strata.maxDepth;
+            lat=location.lat; lon=location.lon;
             east=nav.east; south=nav.south; distance=nav.distance;
-            EM_ASM({ if (Module['lunarPose']) Module['lunarPose']($0,$1,$2,$3); },east,south,distance,tier);
+            const auto target=location.target(nav);
+            EM_ASM({ if (Module['lunarPose']) Module['lunarPose']($0,$1,$2,$3,$4,$5,$6,$7,$8,$9); },
+                east,south,distance,tier,lastLo,lastHi,target.lat/WebLocation::rad,target.lon/WebLocation::rad,location.seed(),renderer.shadowWorldTexelMetres()/units);
         }
         if (!ready) {
             ready=true;
@@ -218,11 +302,14 @@ struct Apollo {
 
     void shutdown() {
         pilot.cancel();
+        field.release(*device);
+        strata.shutdown(*device);
+        if (globe && orbital.slot>=0) globe->images[orbital.slot]=std::move(previewNormal);
         if (globe) render::releaseModel(*device,*globe);
-        if (region) render::releaseModel(*device,*region);
+        if (orbital.atlas.id) device->destroyTexture(orbital.atlas);
+        if (stones) render::releaseModel(*device,*stones);
         if (ground) render::releaseModel(*device,*ground);
         if (lander) render::releaseModel(*device,*lander);
-        if (stones) render::releaseModel(*device,*stones);
         if (postReady) prisma.shutdown();
         if (renderReady) renderer.shutdown();
     }

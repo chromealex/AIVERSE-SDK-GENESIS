@@ -3,6 +3,7 @@
 #include "engine/render/Renderer3D.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 
 namespace lunar::flight {
@@ -25,8 +26,8 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // depth along the light ray does not dilute the lateral texel density.
     const float casterDepth=5.f/rise;
     const bool horizon=camera.pitch<=camera.fovY*.5f+.15f;
-    const float reach=std::clamp(horizon ? std::max(18.f,1.8f*d) : 1.35f*d,.06f,180.f);
-    const float relief=std::max(.018f,.18f*reach);
+    const float reach=std::clamp(horizon ? std::max(18.f,1.8f*d) : 1.35f*d,.018f,180.f);
+    const float relief=std::max(.004f,.18f*reach);
     const r::float3 half{reach,relief,reach};
     auto lo=camera.target-half,hi=camera.target+half;
     // At walking scale keep the landing pads and the entire down-sun
@@ -43,9 +44,18 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
         hi.y=std::max(hi.y,5.f);
     }
     renderer.setShadowBounds(lo,hi);
+    // Renderer3D rejects the entire fit if ANY padding is below 1 cm.
+    // Leaving the previous view's metre-scale padding in place turns a
+    // pebble into a handful of shadow texels at the 2 cm inspection stop.
     const float pad=std::clamp(.035f*reach,.01f,4.f);
-    renderer.setShadowPrecision(pad,casterDepth+pad,pad,1.35f,2.f);
-    renderer.lighting.shadowSoftness=std::clamp(.00065f*d,.00002f,.06f);
+    const float close=std::clamp((.30f-d)/.25f,0.f,1.f);
+    // Offset along the pre-normal-map receiver normal in shadow texels.
+    // Limit the footprint at grazing angles without losing contact.
+    const float bias=1.35f+.40f*close;
+    const bool fitted=renderer.setShadowPrecision(pad,casterDepth+pad,pad,bias,2.f-.5f*close);
+    assert(fitted);
+    (void)fitted;
+    renderer.lighting.shadowSoftness=std::clamp(.00065f*d,.000006f,.06f);
 }
 
 } // namespace lunar::flight

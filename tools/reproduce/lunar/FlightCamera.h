@@ -25,7 +25,20 @@ struct Navigation {
 
     void recenter() { east=south=0; }
     double yaw() const { return .08+azimuth+(horizon ? 1.30 : 0.); }
-    void move(double right,double forward,double dt) {
+    void move(double right,double forward,double dt,bool globe=false) {
+        if (globe) {
+            // A rotating globe has a geographic frame. Below orbit, move
+            // in the actual inspection view, including the horizon offset.
+            const bool disk=distance>=700000. && !horizon;
+            const double scale=std::min(distance,75000.)+
+                825000.*blend(distance,700000.,orbitM);
+            const double step=.65*scale*dt;
+            const double angle=disk ? 0. : yaw();
+            const double c=std::cos(angle),s=std::sin(angle);
+            east+=step*(right*c-forward*s);
+            south-=step*(forward*c+right*s);
+            return;
+        }
         // Do not cross the entire regional map in a single orbital frame.
         const double step=.65*std::min(distance,12000.)*dt;
         const double c=std::cos(yaw()),s=std::sin(yaw());
@@ -73,15 +86,17 @@ struct Navigation {
     // allow a wider pan, then converge on the surveyed patch on descent.
     // GPU-TWIN: exempt — one presentation camera per frame.
     template<class Height>
-    void place(render::Camera3D& c,double units,bool away,Height heightAt) {
+    void place(render::Camera3D& c,double units,bool away,Height heightAt,bool unbounded=false) {
         const double local=away ? 100. : 14.;
         const double radius=local+(12000.-local)*blend(distance,300.,30000.);
         const double reach=std::hypot(east,south);
-        if (reach>radius) { east*=radius/reach; south*=radius/reach; }
+        if (!unbounded && reach>radius) { east*=radius/reach; south*=radius/reach; }
         c.target.x+=float(east*units);
         c.target.z+=float(south*units);
         const double lift=horizon ? 1.65 : 0.;
-        const double weight=1-blend(distance,100.,300.);
+        // A web target can travel far from the original point. Always
+        // follow its actual elevation, including through a frame change.
+        const double weight=unbounded ? 1. : 1-blend(distance,100.,300.);
         if (weight<=0) return;
         const auto eye=c.eye();
         const double target=heightAt(c.target.x/units,c.target.z/units)+lift;
@@ -100,7 +115,8 @@ struct Pilot {
     float lastX=0,lastY=0;
     static constexpr const char* owner="LunarFlight";
 
-    Pilot() {
+    bool global=false,select=false,zoomIn=false,resetSite=false;
+    explicit Pilot(bool globe=false) : global(globe) {
         using namespace input;
         using K=platform::Key;
         MappingContext context{owner};
@@ -130,7 +146,11 @@ struct Pilot {
         };
         press("Horizon",K::H);
         press("Reset",K::Home);
-        press("Cruise",K::Space);
+        if (!global) press("Cruise",K::Space);
+        else {
+            flow.defineAction({"SelectSurface",ValueType::Boolean});
+            context.bind("SelectSurface",{Device::MouseButton,0},{},{Trigger::pressed()});
+        }
         press("Detail",K::M);
         press("Quit",K::Escape);
         press("NextSite",K::N);
@@ -164,10 +184,13 @@ struct Pilot {
         adapter.onEvent(e);
     }
     bool update(Navigation& nav,double dt,bool boundedHorizon=true) {
+        select=zoomIn=resetSite=false;
         for (const auto& e:flow.update(float(dt))) {
             if (e.phase!=input::Phase::Triggered) continue;
+            if (e.action=="SelectSurface") select=true;
             if (e.action=="Quit") return false;
             if (e.action=="Reset") {
+                resetSite=true;
                 nav.goal=orbitM;
                 nav.azimuth=nav.tilt=0;
                 nav.cruising=nav.horizon=false;
@@ -179,7 +202,7 @@ struct Pilot {
                 nav.tilt=0;
                 if (nav.horizon) nav.set(16.);
             }
-            if (e.action=="Move") nav.move(e.value.x,e.value.y,dt);
+            if (e.action=="Move") nav.move(e.value.x,e.value.y,dt,global);
             if (e.action=="Cruise") { nav.horizon=false; nav.cruising=!nav.cruising; }
             if (e.action=="Detail") nav.showDetail=!nav.showDetail;
             if (e.action=="NextSite") ++nav.siteStep;
@@ -194,6 +217,7 @@ struct Pilot {
             }
             if (e.action=="Wheel" || e.action=="Dolly") {
                 const double amount=e.value.x*(e.action=="Wheel" ? .16 : 1.65*dt);
+                zoomIn=e.action=="Wheel" && amount>0;
                 nav.goal=std::clamp(nav.goal*std::exp(-std::clamp(amount,-4.,4.)),closeM,orbitM);
                 nav.cruising=false;
             }
