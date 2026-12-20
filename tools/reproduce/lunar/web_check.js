@@ -80,6 +80,46 @@ async page => {
             check(!errors.length, "track browser errors: "+errors.join(" | "));
             return {timing,frames,errors};
         }
+        // Start on the default disk with ?check=clock. Exercise both
+        // frames, leaving the observer and the camera controls untouched.
+        if (await page.evaluate(()=>new URLSearchParams(location.search).get("check")==="clock")) {
+            await settle(4200000);
+            const cursor=await page.evaluate(()=>getComputedStyle(document.querySelector("canvas")).cursor);
+            check(cursor.includes("crosshair"),"missing viewport crosshair");
+            const minute=()=>page.evaluate(()=>Number(document.querySelector("canvas").dataset.solarMinutes));
+            const initial=await minute();
+            const scrub=async (key,delta)=>{
+                await page.keyboard.down(key);
+                try {
+                    await page.waitForFunction(([start,sign])=>{
+                        const t=Number(document.querySelector("canvas").dataset.solarMinutes);
+                        return sign*((t-start+2160)%1440-720)>60;
+                    },[initial,delta],{timeout});
+                } finally { await page.keyboard.up(key); }
+            };
+            for(const d of [4200000,40]) {
+                if(d===40) {
+                    await page.mouse.move(640,360);
+                    await wheel(d);
+                }
+                const start=await state();
+                for(const [key,sign] of [["KeyJ",-1],["KeyL",1]]) {
+                    await scrub(key,sign);
+                    const changed=await state();
+                    check(Math.abs(changed.distance-start.distance)<.01 &&
+                        changed.eye.every((x,i)=>Math.abs(x-start.eye[i])<.001),"time moved the camera");
+                    check(Math.hypot(...changed.sunlight.map((x,i)=>x-start.sunlight[i]))>.2,"Sun did not move");
+                    frames.push({key,d,hour:await minute(),...changed});
+                    await page.keyboard.press("KeyK",{delay:120});
+                    await page.waitForFunction(t=>Number(document.querySelector("canvas").dataset.solarMinutes)===t,
+                        initial,{timeout});
+                    const reset=await state();
+                    check(reset.sunlight.every((x,i)=>Math.abs(x-start.sunlight[i])<1e-5),"solar reset failed");
+                }
+            }
+            check(!errors.length,"clock browser errors: "+errors.join(" | "));
+            return {timing,frames,errors};
+        }
         // Optional night regression. Open the unmodified demo with ?check=beam.
         if (await page.evaluate(()=>new URLSearchParams(location.search).get("check")==="beam")) {
             await settle(4200000);

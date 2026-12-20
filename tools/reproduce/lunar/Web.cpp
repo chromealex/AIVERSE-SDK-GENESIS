@@ -304,7 +304,13 @@ struct Apollo {
             seed=location.seed();
         }
         auto& light=renderer.lighting;
-        light.sunDir=WebLocation::lunarSun();
+        const double hour=EM_ASM_DOUBLE({
+            const raw=new URLSearchParams(location.search).get("time");
+            return raw && raw.trim() ? Number(raw) : -1;
+        });
+        if (hour>=0 && hour<24)
+            nav.solarOffset=std::remainder(hour-WebLocation::localHour(location.lon,0),24.);
+        light.sunDir=WebLocation::lunarSun(nav.solarOffset);
         renderer.lights.setQuality(render::LightQuality::High);
         light.sunColor={1.f,.994f,.985f};
         light.sunIntensity=1.03f;
@@ -417,7 +423,7 @@ struct Apollo {
 #ifdef AIVERSE_WITH_WEBGPU
         if (virtualSun) settle=d<=24 ? 8 : 2;
 #endif
-        if (moved || loading || page || aimChanged) remaining=settle;
+        if (moved || loading || page || aimChanged || nav.solarOffset!=old.solarOffset) remaining=settle;
         if (!remaining && !stream && !expired) return;
         frameWidth=w; frameHeight=h;
         if (remaining) --remaining;
@@ -431,7 +437,7 @@ struct Apollo {
         // illuminated foreground. Restore orbital scale above the beam
         // range and daylight scale only after the lamps are fully off.
         if (d>48. && d<WebLocation::localOnly) {
-            const float sun=std::clamp((location.sunDirection().y-.005f)*50.f,0.f,1.f);
+            const float sun=std::clamp((location.sunDirection(nav.solarOffset).y-.005f)*50.f,0.f,1.f);
             const float release=std::max(sun*sun*(3.f-2.f*sun),
                 float(Navigation::blend(d,200000.,WebLocation::localOnly)));
             units=std::lerp(float(48./d),units,release);
@@ -469,7 +475,7 @@ struct Apollo {
         const float skyline=std::clamp((camera.fovY*.65f-camera.pitch)/.15f,0.f,1.f);
         const float nearFloor=float(std::min(.012,.6*eyeHeight)*units);
         camera.zNear=std::lerp(camera.zNear,std::max(camera.zNear,nearFloor),skyline);
-        const auto localSunDir=location.sunDirection();
+        const auto localSunDir=location.sunDirection(nav.solarOffset);
         // Fade the direct beam as the solar disc sets. Keep distant terrain
         // lit per normal, since a single frame can straddle the terminator.
         const float limb=std::clamp(.5f+localSunDir.y/.0093f,0.f,1.f);
@@ -512,7 +518,7 @@ struct Apollo {
         location.previousDatum=groundDatum;
         location.previousUnits=units;
         if (d==nav.goal) location.cursor.active=false;
-        const auto sunDirection=fixed ? location.lunarSun() : localSunDir;
+        const auto sunDirection=fixed ? location.lunarSun(nav.solarOffset) : localSunDir;
         if (moved || page || loading) {
             const auto eye=camera.eye();
             EM_ASM({
@@ -548,7 +554,13 @@ struct Apollo {
             state.moonCentred=$4;
             state.orbitWeight=$5;
             state.farMetres=$6;
-        },sunDirection.x,sunDirection.y,sunDirection.z,daylight,int(fixed),orbit,camera.zFar/units);
+            if (state.solarMinutes!==String($7)) {
+                state.solarMinutes=$7;
+                document.getElementById('clock').textContent='☼ '+String(Math.floor($7/60)).padStart(2,'0')+
+                    ':'+String($7%60).padStart(2,'0')+' · местное';
+            }
+        },sunDirection.x,sunDirection.y,sunDirection.z,daylight,int(fixed),orbit,camera.zFar/units,
+            int(60*WebLocation::localHour(location.target(nav).lon,nav.solarOffset))%1440);
         auto receiver=camera;
         if (detailDistance<d && (d<=220. || detailDistance<4.) && !nav.horizon) {
             receiver.target={float(detailX*units),float(height(detailX,detailZ)*units),float(detailZ*units)};

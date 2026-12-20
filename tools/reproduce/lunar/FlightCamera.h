@@ -23,6 +23,7 @@ struct Navigation {
     double east=0,south=0; // tangent-plane metres, never accumulated in renderer units
     // Web inspection feeds back last frame's metric clearance for movement.
     double moveHeight=orbitM;
+    double solarOffset=0; // hours on a 24-part lunar solar day
     int siteStep=0;   // requested change of landing site, consumed by the flight
 
     void recenter() { east=south=0; }
@@ -158,6 +159,10 @@ struct Pilot {
         press("Reset",K::Home);
         if (!global) press("Cruise",K::Space);
         else {
+            flow.defineAction({"SolarTime",ValueType::Axis1D});
+            context.bind("SolarTime",{Device::Keyboard,int(K::J)},{Modifier::negate()});
+            context.bind("SolarTime",{Device::Keyboard,int(K::L)});
+            press("SolarReset",K::K);
             flow.defineAction({"AimBeam",ValueType::Axis2D});
             context.bind("AimBeam",{Device::MouseAxis,0});
             context.bind("AimBeam",{Device::MouseAxis,1},{Modifier::swapXY()});
@@ -208,6 +213,9 @@ struct Pilot {
             if (e.action=="Look" && e.phase==input::Phase::Triggered && (e.value.x || e.value.y)) dragged=true;
         for (const auto& e:events) {
             if (e.phase!=input::Phase::Triggered) continue;
+            if (e.action=="SolarTime")
+                nav.solarOffset=std::remainder(nav.solarOffset+2.*dt*e.value.x,24.);
+            if (e.action=="SolarReset") nav.solarOffset=0;
             if (e.action=="AimBeam" && havePointer) {
                 aiming=true;
                 aimX=lastX;
@@ -277,6 +285,24 @@ inline void verifyCamera() {
         e.type=E::MouseDown; orbit.event(e); orbit.update(path,.02);
         e.type=E::MouseUp; orbit.event(e); orbit.update(path,.02);
         require(orbit.select);
+    }
+    {
+        Pilot clock(true);
+        Navigation path;
+        platform::Event e{};
+        e.type=E::KeyDown; e.key=K::L; clock.event(e);
+        clock.update(path,.05,false);
+        require(std::abs(path.solarOffset-.1)<1.e-6);
+        clock.cancel();
+        clock.update(path,.05,false);
+        require(std::abs(path.solarOffset-.1)<1.e-6);
+        e.key=K::J; clock.event(e);
+        clock.update(path,.1,false);
+        require(std::abs(path.solarOffset+.1)<1.e-6);
+        e.type=E::KeyUp; clock.event(e);
+        e.type=E::KeyDown; e.key=K::K; clock.event(e);
+        clock.update(path,.05,false);
+        require(path.solarOffset==0 && path.distance==orbitM && path.azimuth==0);
     }
     for (auto shift:{K::LeftShift,K::RightShift}) {
         Pilot walk(true);

@@ -2,6 +2,22 @@
 
 [Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). The first frame shows the lunar disk from 4,200 km. Drag to orbit the camera around the fixed Moon and click a point to centre the view. Zoom using the wheel. Wheel zoom anchors the point beneath the pointer on the lunar sphere from orbit and on the local height field near the ground. The central pixels preserve the guided descent. Rays that miss the Moon or exceed the bounded terrain search leave zoom unanchored. Home returns to the initial Apollo 11 coordinates. Space has no action. Drag vertically with the left button held to tilt toward the horizon and horizontally to turn. Hold either Shift key for five times the normal travel speed. Use WASD to travel relative to the camera below 700 km and geographically above that height and M to toggle generated detail. H switches to the horizon at 16 m.
 
+## Local solar time
+
+Hold **J** to move time backward or **L** to move forward. Release to hold the lighting and press **K** to restore the original Sun direction. The camera stays in place. The viewport crosshair marks the ray for flashlight aiming and wheel zoom.
+
+The readout divides a lunar solar day into 24 equal hours. The Sun moves west over the equator at two displayed hours per second of input. The readout changes with the target longitude as well. This lighting study omits seasonal declination and calendar dates. Set an initial hour in [0, 24) with `?time=8.5` for 08:30 at the starting site.
+
+Compare [08:00](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=boots&time=8) and [16:00](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=boots&time=16) at Apollo 11. The captures use the WebGPU variant with virtual shadows.
+
+| 08:00 | 16:00 |
+| --- | --- |
+| ![Morning tread shadow](solar-8.png) | ![Afternoon tread shadow](solar-16.png) |
+
+Run `web_check.js` from the default disk with `?check=clock` to check the crosshair fallback, camera stability, both directions and reset from orbit and 40 m.
+
+## Camera distances
+
 | Keys | Camera distances in order |
 |---|---|
 | 1 through 5 | 4,200 km, 250 km, 50 km, 5 km, 200 m |

@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Луна · солнечное время и перекрестие
+
+Код `357d2824960880655543b664e8a8ca17c33bbd0c`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=cab2158fdff1bf93ff059f82ef949121106fd2c7). Обе выдачи HTML, JS и WASM сверены. [Кадры](lunar-web/README.md#local-solar-time).
+
+В tools/reproduce/lunar файлы FlightCamera.h и WebLocation.h задают InputFlow SolarTime, SolarReset и поворот вокруг лунной оси. Web.cpp передаёт направление диску, рельефу и освещению. В web/index.html добавлены часы и курсор 25×25 с центром 12,12. Время условное, без календарной привязки и сезонного склонения. Далее проверить свет на крутых полярных склонах.
+
+Прошли verifyCamera, verifyWebLocation, web_check.js в Chrome для 18 поз и ?check=clock для четырёх перемоток. Камера сохраняет позу. Варианты time=0 и 12, возврат к 16:28, SVG и точка наведения проверены отдельно от кадров. В WebGPU на следе в 00:00, 08:00, 12:00 и 16:00 было 24 вызова VSM без подмены. На утреннем и вечернем кадрах тени меняют сторону.
+
 ## Луна · наведение фонаря и наклон у поверхности
 
 Код `5a8f1c8d1767093597847ac1cb982224291be5bf`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=a593a0b9ed7e17bed76caf28a83209f8a458af4f). Сверены публичные HTML, JS и WASM обеих сборок. [Кадры](lunar-web/README.md#rendering).
