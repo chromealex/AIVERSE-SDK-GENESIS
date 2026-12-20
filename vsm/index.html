@@ -23,14 +23,22 @@ h1{font-size:clamp(20px,3vw,38px);font-weight:490;letter-spacing:-.03em;margin:4
 progress{width:186px;height:4px;accent-color:#ffc275}
 @media(max-width:850px){footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
 @media(max-height:460px){h1,.caption{display:none}}
+#markers,#markerList{position:absolute;top:0;left:0;pointer-events:none;z-index:2}
+#markers span{position:absolute;display:grid;place-items:center;top:-8px;left:-8px;width:16px;height:16px;background:#1a1109dd;border:1px solid #ffc275;border-radius:50%;font:10px monospace;color:#ffe4b6;box-shadow:0 1px 5px #000}
+#markers span:empty{top:-4px;left:-4px;width:8px;height:8px;background:#ffc275;border:1px solid #231609}
+#markerList{z-index:3;font:12px/22px system-ui;background:#090e15ee;color:white;border-radius:5px;overflow:hidden}
+#markerList div{padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#markerList .active{color:#ffc275;background:#31271c}
 </style>
-<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, масштаб колёсиком мыши."></canvas>
+<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, Shift ускоряет в пять раз, масштаб колёсиком мыши."></canvas>
+<div id="markers"></div><div id="markerList" hidden></div>
 <main>
 <header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
 <footer>
 <div><div class="caption"></div><h1>Луна</h1><div id="stream" role="status"></div></div>
 <div class="controls">
 <div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
+<div class="group"><kbd>Shift</kbd> ×5</div>
 <div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
 <div class="group extra"><kbd>ЛКМ</kbd> точка / обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
 </div></footer>
@@ -38,7 +46,11 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 <div id="boot" role="status"><small id="status">ЗАГРУЗКА ЛУННОЙ СЦЕНЫ</small><progress max="3"></progress></div>
 <script>
 'use strict';
-const assets={"size":1992404,"parts":[{"path":"71cae26bdce290a892573528fce89dc6db51f1f794dc6f10ca7638a3b563e1d1.pack","offset":0,"length":1992404,"integrity":"sha256-ccria9zikKiSVzUo/OidxttR8feU3G8QynY4o7Vj4dE=","gzip":true}],"script":{"path":"023ffa81c97212172afdfcdcc389bfcf8c977805079a7eebba34ff0776720d50.js","integrity":"sha256-Aj/6gclyEhcq/fzcw4m/z4yXeAUHmn7rujT/B3ZyDVA="},"wasm":{"path":"c446aeb09bb713fb5b8d2d3433e626cf0933e1f1eacc6ae948272c13b0e6ac08.pack","integrity":"sha256-xEausJu3E/tbjS00M+Ymzwkz4fHqzGrpSCcsE7DmrAg=","gzip":true},"orbit":[{"path":"4e91724a7f13b99aed4d6119ebf68faf1ab43c9a89317c6d765f58dbe5fb21d8.jpg","integrity":"sha256-TpFySn8TuZrtTWEZ6/aPrxq0PJqJMXxtdl9Y2+X7Idg=","length":330896},{"path":"e614fdbc36031c6f979f0fd26908d7d5d2c9222b6a9df24b405ebd7ae664f1ce.jpg","integrity":"sha256-5hT9vDYDHG+Xnw/SaQjX1dLJIitqnfJLQF69euZk8c4=","length":323654},{"path":"9c3cc985e19ecd26620260ba3e5be63db6b8af35bbb5b0dcb76d323b8e8a167c.jpg","integrity":"sha256-nDzJheGezSZiAmC6PlvmPba4rzW7tbDct20yO46KFnw=","length":273460},{"path":"72ef28514b64d721d946c5280a5ceee82144935dea8a581195fe98c9596d0dc8.jpg","integrity":"sha256-cu8oUUtk1yHZRsUoClzu6CFEk13qilgRlf6YyVltDcg=","length":240705},{"path":"750e93fd004539adeb8a89103e1561ccc0771e7b851313426dda3636012ee52a.jpg","integrity":"sha256-dQ6T/QBFOa3riokQPhVhzMB3HnuFExNCbdo2NgEu5So=","length":242538},{"path":"f3ef504835a3beb571102c7b5d40e77fb3d8d660bbab6de5d31a768bf3370657.jpg","integrity":"sha256-8+9QSDWjvrVxECx7XUDnf7PY1mC7q23l0xp2i/M3Blc=","length":316618},{"path":"235c5fb49078c732d79e974b0b813cfd867ef182130ecd1639901e36cacf7493.jpg","integrity":"sha256-I1xftJB4xzLXnpdLC4E8/YZ+8YITDs0WOZAeNsrPdJM=","length":350918},{"path":"dc5b19c99052c4d427fa03a6bbc394d7ce4ba8869f83fb1f6872e4640707ce7f.jpg","integrity":"sha256-3FsZyZBSxNQn+gOmu8OU185LqIafg/sfaHLkZAcHzn8=","length":349391},{"path":"36907099ca69c0ecef1aecf8c5c28dc628165c5975a9b185b0d6534db7bfa8e8.jpg","integrity":"sha256-NpBwmcppwOzvGuz4xcKNxigWXFl1qbGFsNZTTbe/qOg=","length":430750},{"path":"b06184647228536d5b4a4ccbf57a0e132066522bfe2cc35ddb3c3021ad443c91.jpg","integrity":"sha256-sGGEZHIoU21bSkzL9XoOEyBmUiv+LMNd2zwwIa1EPJE=","length":422548},{"path":"dad34d2068e20d943f73e476271984c0931cc75d1e37d34031949839d2bfba93.jpg","integrity":"sha256-2tNNIGjiDZQ/c+R2JxmEwJMcx10eN9NAMZSYOdK/upM=","length":197550},{"path":"616f47fe8acdb9ba8cbfbc4b4ad4fcf22e995c3473771c582a7694e41d9d1eea.jpg","integrity":"sha256-YW9H/orNubqMv7xLStT88i6ZXDRzdxxYKnaU5B2dHuo=","length":150259},{"path":"73986ad79686abbc326688616341686655d807d839a408fd5b3ebd99d4941a2d.jpg","integrity":"sha256-c5hq15aGq7wyZohhY0FoZlXYB9g5pAj9Wz69mdSUGi0=","length":229428},{"path":"f7732ff6970658a6bef023ec50aa2f154c40f29adeffddaf1b0f915f33a3e96c.jpg","integrity":"sha256-93Mv9pcGWKa+8CPsUKovFUxA8pre/92vGw+RXzOj6Ww=","length":343468},{"path":"4348e024926802c4d39113da9983d28ca95217f21cf31bf59eea13907a47e01e.jpg","integrity":"sha256-Q0jgJJJoAsTTkRPamYPSjKlSF/Ic8xv1nuoTkHpH4B4=","length":396092},{"path":"b40bfea43c5fea4aee978a0aafbc8f04c984e1c1fc5c0db9ff6ded0dce56505f.jpg","integrity":"sha256-tAv+pDxf6krul4oKr7yPBMmE4cH8XA25/23tDc5WUF8=","length":431612},{"path":"bebaba91c1abce7a9f398035bb681b74d4706c4503e0bfd110eba3a790d95945.jpg","integrity":"sha256-vrq6kcGrznqfOYA1u2gbdNRwbEUD4L/REOujp5DZWUU=","length":411546},{"path":"6bb0a13c8ea10a6f0a425826f4292df7463c34a5a6ef183066cb2c4a900cb292.jpg","integrity":"sha256-a7ChPI6hCm8KQlgm9Ckt90Y8NKWm7xgwZsssSpAMspI=","length":424535},{"path":"59017a6cef53c6e422f76d82b864c06cd38ece73cd2cdacfa9e48f9f0a95bf9e.jpg","integrity":"sha256-WQF6bO9TxuQi922CuGTAbNOOznPNLNrPqeSPnwqVv54=","length":359121},{"path":"01b8b3798d648fe7288571645b457c773b46864a3d2f432d05b167c3ef91b766.jpg","integrity":"sha256-AbizeY1kj+cohXFkW0V8dztGhko9L0MtBbFnw++Rt2Y=","length":254230},{"path":"cfe97cf9e4f25aec6e4d374ec2641a95d990e65a3690059bb6be1dcfd8097ad3.jpg","integrity":"sha256-z+l8+eTyWuxuTTdOwmQaldmQ5lo2kAWbtr4dz9gJetM=","length":368587},{"path":"4125933807b33b7d2c9ea662ee6076d46cb96367540a185ca5cbe6a22b15d41f.jpg","integrity":"sha256-QSWTOAezO30snqZi7mB21Gy5Y2dUChhcpcvmoisV1B8=","length":358297},{"path":"7e37211162b7461ca2323a31791c17666d795e11e6849adc375e1457621a00cc.jpg","integrity":"sha256-fjchEWK3RhyiMjoxeRwXZm15XhHmhJrcN14UV2IaAMw=","length":401068},{"path":"3e2bf7c0d7e816c88faeb904fa6aa04c4eaab936aa41f1d0cd0c89e0e44bc105.jpg","integrity":"sha256-Piv3wNfoFsiPrrkE+mqgTE6quTaqQfHQzQyJ4ORLwQU=","length":420639},{"path":"352ff8d9732b2ef18a6cce50c91c79a61fcdf242ded9474ace05e679ddc10a0f.jpg","integrity":"sha256-NS/42XMrLvGKbM5QyRx5ph/N8kLe2UdKzgXmed3BCg8=","length":323941},{"path":"5ebe607dd07b95b21d61e524bf4af859f0635a9765f1288ed01ef59e95a564d5.jpg","integrity":"sha256-Xr5gfdB7lbIdYeUkv0r4WfBjWpdl8SiO0B71npWlZNU=","length":338286},{"path":"9e36024fde53086e3bfe28caa9f4417cdc0a433105b8cc1e57e1d72cb2e63e16.jpg","integrity":"sha256-njYCT95TCG47/ijKqfRBfNwKQzEFuMweV+HXLLLmPhY=","length":329646},{"path":"8d53e3d023feb2e23e9d503552076ee85825eec4528b5953ff8eea63e2024b70.jpg","integrity":"sha256-jVPj0CP+suI+nVA1Ugdu6Fgl7sRSi1lT/47qY+ICS3A=","length":319721},{"path":"422d0d7db11966307ec004582568b3e793fdfa250508cb2cfe97e5686656b1ba.jpg","integrity":"sha256-Qi0NfbEZZjB+wARYJWiz55P9+iUFCMss/pflaGZWsbo=","length":321895},{"path":"6f44784bed8b1ef5324c20c83fd894be9b3f90c6657c6f164d6c6395e0a74a1b.jpg","integrity":"sha256-b0R4S+2LHvUyTCDIP9iUvps/kMZlfG8WTWxjleCnShs=","length":319479},{"path":"3b90fab2f686914e6832861cb985936716402ac2434c045fe11e06aaea6374ef.jpg","integrity":"sha256-O5D6svaGkU5oMoYcuYWTZxZAKsJDTARf4R4GqupjdO8=","length":300448},{"path":"fd192b354895a0fd3caa05971615efffd148addb4be56c7541efdff77e816420.jpg","integrity":"sha256-/RkrNUiVoP08qgWXFhXv/9FIrdtL5Wx1Qe/f936BZCA=","length":312194}],"surface":[{"path":"cebaf533966a0d915bf5085b8d65dc31dcbf02fcc1bdbe60a3bab079fee9aecf.pack","integrity":"sha256-zrr1M5ZqDZFb9QhbjWXcMdy/AvzBvb5go7qwef7prs8=","name":"atlas.bin","gzip":true,"length":12446794},{"path":"af49d9c8c9fc548e451a5a540904bba3ec62e1dfc2dfdd89beea9efa7163ed47.pack","integrity":"sha256-r0nZyMn8VI5FGlpUCQS7o+xi4d/C392Jvuqe+nFj7Uc=","name":"landing.glb","gzip":true,"length":611452},{"path":"9f040dead5828ef4ee598f552d75d87467b404de204f50a45d3f169f5ffd8f7c.pack","integrity":"sha256-nwQN6tWCjvTuWY9VLXXYdGe0BN4gT1CkXT8Wn1/9j3w=","name":"landing.bin","gzip":true,"length":528390},{"path":"a4721059b222a1d5726cbcbc9f66d625ca3db78a587a4beef86d14371b71a088.pack","integrity":"sha256-pHIQWbIiodVybLy8n2bWJco9t4pYekvu+G0UNxtxoIg=","name":"craft/lm.glb","gzip":true,"length":3557784}]};
+const assets={"size":2155744,"parts":[{"path":"7bebb06196250bd5938f0170854f435f73aebda9a40adaf6f4bf9c5a542a21ba.pack","offset":0,"length":2155744,"integrity":"sha256-e+uwYZYlC9WTjwFwhU9DX3OuvamkCtr29L+cWlQqIbo=","gzip":true}],"script":{"path":"eb54aec05d2dd803c5fd86551d89a807b922c472688eaaefe5fbb2346e5d7378.js","integrity":"sha256-61SuwF0t2APF/YZVHYmoB7kixHJojqrv5fuyNG5dc3g="},"wasm":{"path":"c06219f74ac7845a9388efc0770eda6cd7f42cf46a76b5e7d982077b12ad65ed.pack","integrity":"sha256-wGIZ90rHhFqTiO/Adw7abNf0LPRqdrXn2YIHexKtZe0=","gzip":true},"orbit":[{"path":"0e9f1e728d97eff3a9a0cdc5541a2ff774cf42ce852a05a4f6c2bf953bf15223.jpg","integrity":"sha256-Dp8eco2X7/OpoM3FVBov93TPQs6FKgWk9sK/lTvxUiM=","length":370115,"color":{"path":"24632ad783b0dd78a6dd4d9f49808cdf3bed5d9da033870f5c9a4d1be3c7d83e.jpg","integrity":"sha256-JGMq14Ow3Xim3U2fSYCM3zvtXZ2gM4cPXJpNG+PH2D4=","length":149761}},{"path":"6a19a00c2ea147d1557b9f38c4333cffb6e8c7e1cde25ab9a72b9a4f77d5ec6b.jpg","integrity":"sha256-ahmgDC6hR9FVe584xDM8/7box+HN4lq5pyuaT3fV7Gs=","length":354295,"color":{"path":"d1a8fb7a68a18eb40e7924a2cc09e372c1c8c71ccd1fc37551d970c5bdfa0ab1.jpg","integrity":"sha256-0aj7emihjrQOeSSizAnjcsHIxxzNH8N1Udlwxb36CrE=","length":148373}},{"path":"e2e2b78b5a00f46a357c5594006d594082338d65fcf928db3c5ac6f9aa9f494e.jpg","integrity":"sha256-4uK3i1oA9Go1fFWUAG1ZQIIzjWX8+SjbPFrG+aqfSU4=","length":285654,"color":{"path":"4f45c1862580d3498d347ee7ad7de82f9df04c56bcdd2b11c0eb31efe7347efd.jpg","integrity":"sha256-T0XBhiWA00mNNH7nrX3oL53wTFa83SsRwOsx7+c0fv0=","length":134781}},{"path":"36d85194b2bada6f93a3c5155048e5c4d60570bb9843e48bb100d39aec445b47.jpg","integrity":"sha256-NthRlLK62m+To8UVUEjlxNYFcLuYQ+SLsQDTmuxEW0c=","length":253615,"color":{"path":"a5758f28fa40b467f875c45ce417fa15297a2bfee453630b3d210591f87ff65d.jpg","integrity":"sha256-pXWPKPpAtGf4dcRc5Bf6FSl6K/7kU2MLPSEFkfh/9l0=","length":137844}},{"path":"ec8375e5c32bb7d0bf71117bd534bf921c494ccbcf5f91f2466ffe71658711c0.jpg","integrity":"sha256-7IN15cMrt9C/cRF71TS/khxJTMvPX5HyRm/+cWWHEcA=","length":260742,"color":{"path":"db62be8e18e95b10fdfee311cf186bb64db2c3a97d68c569b9312d5d119ffac5.jpg","integrity":"sha256-22K+jhjpWxD9/uMRzxhrtk2yw6l9aMVpuTEtXRGf+sU=","length":136944}},{"path":"5d142e1bd6b4198ffd00efddf3a2c2bb349e041c4360b48fbb77ea4e56f83f14.jpg","integrity":"sha256-XRQuG9a0GY/9AO/d86LCuzSeBBxDYLSPu3fqTlb4PxQ=","length":345783,"color":{"path":"d7360eead1e35e665ee0b1a7f8170a220ae66282509ced3c0e3588def18876c4.jpg","integrity":"sha256-1zYO6tHjXmZe4LGn+BcKIgrmYoJQnO08DjWI3vGIdsQ=","length":141151}},{"path":"e5bc86b01dec89f30c782e3be5e82f26f97d2e1f00f843d343acf936d744919a.jpg","integrity":"sha256-5byGsB3sifMMeC475egvJvl9Lh8A+EPTQ6z5NtdEkZo=","length":376051,"color":{"path":"68943877cc122a389f9b4ab0d68164d16a4e80e4a508b217e17f2a7aa32e0a28.jpg","integrity":"sha256-aJQ4d8wSKjifm0qw1oFk0WpOgOSlCLIX4X8qeqMuCig=","length":137392}},{"path":"af28eabbfb8b0aaa26bd218f116da71251326a6afe0de635851654d05d6394f1.jpg","integrity":"sha256-ryjqu/uLCqomvSGPEW2nElEyamr+DeY1hRZU0F1jlPE=","length":379527,"color":{"path":"628671f29fbf56a7a7f154bf45aec8ad2822dc46ddbe77ce8a437119e3ab5c07.jpg","integrity":"sha256-YoZx8p+/Vqen8VS/Ra7IrSgi3EbdvnfOikNxGeOrXAc=","length":151074}},{"path":"36907099ca69c0ecef1aecf8c5c28dc628165c5975a9b185b0d6534db7bfa8e8.jpg","integrity":"sha256-NpBwmcppwOzvGuz4xcKNxigWXFl1qbGFsNZTTbe/qOg=","length":430750,"color":{"path":"0cecdb931f421e149400320ca3f71a5b0879a17629116589e7a1ac6707bf84f9.jpg","integrity":"sha256-DOzbkx9CHhSUADIMo/caWwh5oXYpEWWJ56GsZwe/hPk=","length":196264}},{"path":"b06184647228536d5b4a4ccbf57a0e132066522bfe2cc35ddb3c3021ad443c91.jpg","integrity":"sha256-sGGEZHIoU21bSkzL9XoOEyBmUiv+LMNd2zwwIa1EPJE=","length":422548,"color":{"path":"56e5ca5959058ba5fa79a8b65d62a21859cd6fe8d128a7a47135799180da24c4.jpg","integrity":"sha256-VuXKWVkFi6X6eai2XWKiGFnNb+jRKKekcTV5kYDaJMQ=","length":205475}},{"path":"dad34d2068e20d943f73e476271984c0931cc75d1e37d34031949839d2bfba93.jpg","integrity":"sha256-2tNNIGjiDZQ/c+R2JxmEwJMcx10eN9NAMZSYOdK/upM=","length":197550,"color":{"path":"60d3213f7d81464872da71286ae6db8860a9bb3d421e9a28ee658f605f0f08de.jpg","integrity":"sha256-YNMhP32BRkhy2nEoaubbiGCpuz1CHpoo7mWPYF8PCN4=","length":174319}},{"path":"616f47fe8acdb9ba8cbfbc4b4ad4fcf22e995c3473771c582a7694e41d9d1eea.jpg","integrity":"sha256-YW9H/orNubqMv7xLStT88i6ZXDRzdxxYKnaU5B2dHuo=","length":150259,"color":{"path":"b04d9af2b9aab29dd8203c4cb5f8127e3281bf0460c2f42dd36558a03d5b36f9.jpg","integrity":"sha256-sE2a8rmqsp3YIDxMtfgSfjKBvwRgwvQt02VYoD1bNvk=","length":161821}},{"path":"73986ad79686abbc326688616341686655d807d839a408fd5b3ebd99d4941a2d.jpg","integrity":"sha256-c5hq15aGq7wyZohhY0FoZlXYB9g5pAj9Wz69mdSUGi0=","length":229428,"color":{"path":"38ad87ed08e816c44dbff010a47427ef212f106d4d7fd38b88191a93fa6c31e1.jpg","integrity":"sha256-OK2H7QjoFsRNv/AQpHQn7yEvEG1Nf9OLiBkak/psMeE=","length":181912}},{"path":"f7732ff6970658a6bef023ec50aa2f154c40f29adeffddaf1b0f915f33a3e96c.jpg","integrity":"sha256-93Mv9pcGWKa+8CPsUKovFUxA8pre/92vGw+RXzOj6Ww=","length":343468,"color":{"path":"523a0240c82bb3fb5c98679e7c342e1955e25abbd5f4a663fff362812af24000.jpg","integrity":"sha256-UjoCQMgrs/tcmGeefDQuGVXiWrvV9KZj//NigSryQAA=","length":212265}},{"path":"4348e024926802c4d39113da9983d28ca95217f21cf31bf59eea13907a47e01e.jpg","integrity":"sha256-Q0jgJJJoAsTTkRPamYPSjKlSF/Ic8xv1nuoTkHpH4B4=","length":396092,"color":{"path":"e7ab235536618b5c1561766d4f3a387a9aeb5a71eeacc46dcf167fd06526af51.jpg","integrity":"sha256-56sjVTZhi1wVYXZtTzo4eprrWnHurMRtzxZ/0GUmr1E=","length":211404}},{"path":"b40bfea43c5fea4aee978a0aafbc8f04c984e1c1fc5c0db9ff6ded0dce56505f.jpg","integrity":"sha256-tAv+pDxf6krul4oKr7yPBMmE4cH8XA25/23tDc5WUF8=","length":431612,"color":{"path":"7680dc0e22318766bcc706b92715044906dab97ec35e305ea97569ad1b7dcac3.jpg","integrity":"sha256-doDcDiIxh2a8xwa5JxUESQbauX7DXjBeqXVprRt9ysM=","length":208553}},{"path":"bebaba91c1abce7a9f398035bb681b74d4706c4503e0bfd110eba3a790d95945.jpg","integrity":"sha256-vrq6kcGrznqfOYA1u2gbdNRwbEUD4L/REOujp5DZWUU=","length":411546,"color":{"path":"bdfe54035f85c98b1a1818d017e1aa4dd865229dcc87cbab99e183a586277434.jpg","integrity":"sha256-vf5UA1+FyYsaGBjQF+GqTdhlIp3Mh8urmeGDpYYndDQ=","length":208894}},{"path":"6bb0a13c8ea10a6f0a425826f4292df7463c34a5a6ef183066cb2c4a900cb292.jpg","integrity":"sha256-a7ChPI6hCm8KQlgm9Ckt90Y8NKWm7xgwZsssSpAMspI=","length":424535,"color":{"path":"5c09d910b42ec2f0571f73a4d3d1df91c0391cb827b1f561098cc8aa61ed49fc.jpg","integrity":"sha256-XAnZELQuwvBXH3Ok09HfkcA5HLgnsfVhCYzIqmHtSfw=","length":208536}},{"path":"59017a6cef53c6e422f76d82b864c06cd38ece73cd2cdacfa9e48f9f0a95bf9e.jpg","integrity":"sha256-WQF6bO9TxuQi922CuGTAbNOOznPNLNrPqeSPnwqVv54=","length":359121,"color":{"path":"1659a22f984393827119228abb7fa7ad61bdbead7a9dad2a161d16a1cf588051.jpg","integrity":"sha256-FlmiL5hDk4JxGSKKu3+nrWG9vq16na0qFh0Woc9YgFE=","length":219899}},{"path":"01b8b3798d648fe7288571645b457c773b46864a3d2f432d05b167c3ef91b766.jpg","integrity":"sha256-AbizeY1kj+cohXFkW0V8dztGhko9L0MtBbFnw++Rt2Y=","length":254230,"color":{"path":"455fce395c6f82ddf792324f21ed70fc965935a914d7213ac218db1da42dc031.jpg","integrity":"sha256-RV/OOVxvgt33kjJPIe1w/JZZNakU1yE6whjbHaQtwDE=","length":193330}},{"path":"cfe97cf9e4f25aec6e4d374ec2641a95d990e65a3690059bb6be1dcfd8097ad3.jpg","integrity":"sha256-z+l8+eTyWuxuTTdOwmQaldmQ5lo2kAWbtr4dz9gJetM=","length":368587,"color":{"path":"ceb791776721eff3497c0f9e70c0c3785efb3fdc694aff0f58e43beb731b3110.jpg","integrity":"sha256-zreRd2ch7/NJfA+ecMDDeF77P9xpSv8PWOQ763MbMRA=","length":204742}},{"path":"4125933807b33b7d2c9ea662ee6076d46cb96367540a185ca5cbe6a22b15d41f.jpg","integrity":"sha256-QSWTOAezO30snqZi7mB21Gy5Y2dUChhcpcvmoisV1B8=","length":358297,"color":{"path":"d5fe03c3d70d8e0be7a0349c797ccacf439d5c5e638c9a24f40e74aa2e76b70a.jpg","integrity":"sha256-1f4Dw9cNjgvnoDSceXzKz0OdXF5jjJok9A50qi52two=","length":206673}},{"path":"7e37211162b7461ca2323a31791c17666d795e11e6849adc375e1457621a00cc.jpg","integrity":"sha256-fjchEWK3RhyiMjoxeRwXZm15XhHmhJrcN14UV2IaAMw=","length":401068,"color":{"path":"6404e859609359031e2f8f91db0a38cf55dc7c25844cf4956179732ac5d81700.jpg","integrity":"sha256-ZAToWWCTWQMeL4+R2wo4z1XcfCWETPSVYXlzKsXYFwA=","length":217076}},{"path":"3e2bf7c0d7e816c88faeb904fa6aa04c4eaab936aa41f1d0cd0c89e0e44bc105.jpg","integrity":"sha256-Piv3wNfoFsiPrrkE+mqgTE6quTaqQfHQzQyJ4ORLwQU=","length":420639,"color":{"path":"c29d023c789d59156b0dfcc863d6c84de8162c62cdab652f87d5503332ccb7cf.jpg","integrity":"sha256-wp0CPHidWRVrDfzIY9bITegWLGLNq2Uvh9VQMzLMt88=","length":232902}},{"path":"ee16df4fb372ea49bbdd4892a9a8c816ba3d853e0511e0b211de301d841c364c.jpg","integrity":"sha256-7hbfT7Ny6km73UiSqajIFro9hT4FEeCyEd4wHYQcNkw=","length":358274,"color":{"path":"25927793219cc7ac8f69bc01538f63f942e5e7fa0969cc75a68ce0465952e2d2.jpg","integrity":"sha256-JZJ3kyGcx6yPabwBU49j+ULl5/oJacx1pozgRllS4tI=","length":152835}},{"path":"862a9b745c09ebcc84ea28553f86c8c7993e052eae277c4ffc66c49543a19b15.jpg","integrity":"sha256-hiqbdFwJ68yE6ihVP4bIx5k+BS6uJ3xP/GbElUOhmxU=","length":372728,"color":{"path":"5e0c58e4bab1c1d19bcbc77337afe95f4da394b9118ef1883ecf6f3cc80a1b69.jpg","integrity":"sha256-XgxY5LqxwdGby8dzN6/pX02jlLkRjvGIPs9vPMgKG2k=","length":157355}},{"path":"f29f3890f1509db48e98a5ded1d0f585d07a31972cc2809c31096c33bb2076e2.jpg","integrity":"sha256-8p84kPFQnbSOmKXe0dD1hdB6MZcswoCcMQlsM7sgduI=","length":363264,"color":{"path":"6204a563cb18ff2c306f4811d8515e9935c3ecc3263ed4dfeaf641579ea773f6.jpg","integrity":"sha256-YgSlY8sY/ywwb0gR2FFemTXD7MMmPtTf6vZBV56nc/Y=","length":152651}},{"path":"43e0af11f5a82fa514d1170b785fb5cfe4998abd91904746bfc05c64d5c96cee.jpg","integrity":"sha256-Q+CvEfWoL6UU0RcLeF+1z+SZir2RkEdGv8BcZNXJbO4=","length":351560,"color":{"path":"d82a004b6113a323d02b0f666b56af3ab19d61a245d9686d9ce729b2ab0fe307.jpg","integrity":"sha256-2CoAS2EToyPQKw9ma1avOrGdYaJF2WhtnOcpsqsP4wc=","length":137353}},{"path":"fc81db990858b46b521fcc7494430c912980193d0554a9c5c429a189d83719b8.jpg","integrity":"sha256-/IHbmQhYtGtSH8x0lEMMkSmAGT0FVKnFxCmhidg3Gbg=","length":346144,"color":{"path":"b83690d89184d131a734b62674eaddaf26749d47e272bd4f51f3a6aa09417b9e.jpg","integrity":"sha256-uDaQ2JGE0TGnNLYmdOrdryZ0nUficr1PUfOmqglBe54=","length":139805}},{"path":"26861aa5ace9c46c62513f5e8ad2166fa502b7bcd674042f3875c5158e3c0ee9.jpg","integrity":"sha256-JoYapazpxGxiUT9eitIWb6UCt7zWdAQvOHXFFY48Duk=","length":328894,"color":{"path":"53a7d63fe64cdf337c4a4184be46a847727c711e136a74af63e5ffb305bff49d.jpg","integrity":"sha256-U6fWP+ZM3zN8SkGEvkaoR3J8cR4TanSvY+X/swW/9J0=","length":154037}},{"path":"a4a4343116b9d8d45e931acead7215286bf623f954b7f3ecaee7d27000ad7968.jpg","integrity":"sha256-pKQ0MRa52NRekxrOrXIVKGv2I/lUt/PsrufScACteWg=","length":324455,"color":{"path":"0938986e2125c34eaae7ee229f6a01761b1169741eed1c7d004b04fb14ecf695.jpg","integrity":"sha256-CTiYbiElw06q5+4in2oBdhsRaXQe7Rx9AEsE+xTs9pU=","length":157327}},{"path":"b7d3b053d07e7bbb871984fdd02cb3bab85db59cec305bfd203a858736813432.jpg","integrity":"sha256-t9OwU9B+e7uHGYT90CyzurhdtZzsMFv9IDqFhzaBNDI=","length":338248,"color":{"path":"0e03d15ceb394e83675a2b02033a9b7c0cbddbbbf4b8ddb794d68b0a6fe61601.jpg","integrity":"sha256-DgPRXOs5ToNnWisCAzqbfAy927v0uN23lNaLCm/mFgE=","length":157569}}],"tracks":{"boots":{"lat":0.6742585019211955,"lon":23.47271882696621,"yaw":2.656776387417658,"tilt":0.55,"distance":0.79,"mission":"Apollo 11","source":"mapped","section":259},"lrv":{"lat":20.191708575112884,"lon":30.769025394338346,"yaw":1.3849408902071048,"tilt":0,"distance":3.8,"mission":"Apollo 17","source":"stations","section":2105},"lunokhod":{"lat":38.23773900646515,"lon":-35.00151404920452,"yaw":-0.5462925075915963,"tilt":0,"distance":3.5,"mission":"Luna 17","source":"schematic","section":2108},"yutu":{"lat":44.121404944750026,"lon":-19.5117270343856,"yaw":2.5911895920950405,"tilt":0,"distance":2.4,"mission":"Chang'e 3","source":"schematic","section":2110}},"trackCounts":{"mapped":2105,"stations":3,"schematic":3},"surface":[{"path":"11eff97276702760206745cc28898375de458c418cbba60e575bd780f3bb8b2d.pack","integrity":"sha256-Ee/5cnZwJ2AgZ0XMKImDdd5FjEGMu6YOV1vXgPO7iy0=","name":"tracks.bin","gzip":true,"length":147976},{"path":"cebaf533966a0d915bf5085b8d65dc31dcbf02fcc1bdbe60a3bab079fee9aecf.pack","integrity":"sha256-zrr1M5ZqDZFb9QhbjWXcMdy/AvzBvb5go7qwef7prs8=","name":"atlas.bin","gzip":true,"length":12446794},{"path":"af49d9c8c9fc548e451a5a540904bba3ec62e1dfc2dfdd89beea9efa7163ed47.pack","integrity":"sha256-r0nZyMn8VI5FGlpUCQS7o+xi4d/C392Jvuqe+nFj7Uc=","name":"landing.glb","gzip":true,"length":611452},{"path":"9f040dead5828ef4ee598f552d75d87467b404de204f50a45d3f169f5ffd8f7c.pack","integrity":"sha256-nwQN6tWCjvTuWY9VLXXYdGe0BN4gT1CkXT8Wn1/9j3w=","name":"landing.bin","gzip":true,"length":528390},{"path":"a4721059b222a1d5726cbcbc9f66d625ca3db78a587a4beef86d14371b71a088.pack","integrity":"sha256-pHIQWbIiodVybLy8n2bWJco9t4pYekvu+G0UNxtxoIg=","name":"craft/lm.glb","gzip":true,"length":3557784}]};
+const query=new URLSearchParams(location.search);
+const trackKey=query.get("track");
+const track=Object.prototype.hasOwnProperty.call(assets.tracks,trackKey)?assets.tracks[trackKey]:null;
+const trackRange=Number(query.get("distance"));
 const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
 const label=document.getElementById('status'),range=document.getElementById('range');
 // Opt-in command counters for the WebGL canvas. Keep normal playback
@@ -105,6 +117,7 @@ async function fetchSite(){
       if(bytes.length!==item.length) throw Error("Incomplete landing mesh");
       Module.FS.writeFile("/"+item.name,bytes,{canOwn:true});
     }));
+    canvas.dataset.trackCounts=JSON.stringify(assets.trackCounts);
     Module.siteAvailable=true;
     performance.mark("lunar-downloaded");
   } catch(e) {
@@ -114,6 +127,8 @@ async function fetchSite(){
   }
 }
 var Module={
+  track,
+  trackRange:track?(trackRange>=.02&&trackRange<=450?trackRange:track.distance):0,
   canvas,onAbort:failed,
   instantiateWasm(imports,receive) {
     wasm.then(mod=>receive(new WebAssembly.Instance(mod,imports),mod)).catch(failed);
@@ -124,16 +139,25 @@ var Module={
     streamStatus.textContent="";
     performance.mark("lunar-site-ready");
   },
-  lunarPose(east,south,distance,tier,lo,hi,lat,lon,seed,texel) {
+  lunarPose(east,south,distance,tier,lo,hi,lat,lon,seed,texel,eyeHeight=distance) {
     canvas.dataset.shadowTexel=texel;
-    const scale=distance>=1000?1000:distance<1?.01:1;
-    const unit=scale===1000?" км":scale===1?" м":" см";
-    range.textContent="↔ "+(distance/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
+    canvas.dataset.eyeHeight=eyeHeight;
+    const metric=value=>{
+      const scale=value>=1000?1000:value<1?.01:1;
+      const unit=scale===1000?" км":scale===1?" м":" см";
+      return (value/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
+    };
+    range.textContent="↕ "+metric(eyeHeight)+"  ↔ "+metric(distance);
     document.querySelector("h1").textContent=distance>1500||seed?"Луна":"Аполлон-11";
-    document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°";
+    const atTrack=track&&distance<=450&&Math.hypot(track.lat-lat,track.lon-lon)<.0006;
+    if(atTrack)document.querySelector("h1").textContent=track.mission;
+    const source=atTrack?({mapped:"маршрут по карте",stations:"по остановкам",schematic:"схема"})[track.source]:"";
+    canvas.dataset.track=atTrack?trackKey:"";
+    document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°"+
+      (source?" · "+source+" · реконструкция":"");
     canvas.dataset.location=JSON.stringify([lat,lon,seed]);
     canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
-    document.getElementById("level").textContent=(distance>630000?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
+    document.getElementById("level").textContent=(distance>=235000?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
     canvas.dataset.macro=tier;
     if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
     canvas.dataset.pose=JSON.stringify([east,south,distance]);
@@ -147,66 +171,126 @@ var Module={
     });
   }
 };
-// The C++ consumer polls once per frame. Authorize one immutable JPEG in
+// The C++ consumer polls once per frame. Authorize one immutable JPEG pair in
 // MEMFS at a time; a request is finished only after the renderer accepts it.
 (()=>{
   const states=assets.orbit.map(()=>({attempt:0,phase:'idle',retry:0}));
   const rad=Math.PI/180;
-  let active=0,slot=-1,visible=[],last='',bytes=0;
+  let active=0,slot=-1,visible=[],cancelled=0,bytes=0;
   function reportOrbit(){
     const ids=phase=>states.flatMap((s,id)=>s.phase===phase?[id]:[]);
     canvas.dataset.orbitTiles=JSON.stringify({
-      visible,active,slot,bytes,loaded:ids('loaded'),failed:ids('failed'),
+      visible,active,slot,bytes,cancelled,loaded:ids('loaded'),failed:ids('failed'),
       ready:ids('ready'),fetching:ids('fetching'),retries:states.reduce((n,s)=>n+Math.max(0,s.attempt-1),0)
     });
   }
-  function prioritize(lat,lon,height){
-    if(height<345000)return [];
-    const phi=lat*rad,lambda=lon*rad;
-    const north=Math.sin(phi),equator=Math.cos(phi);
-    const horizon=1737400/(1737400+height);
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const add=(a,b,t)=>[a[0]+t*b[0],a[1]+t*b[1],a[2]+t*b[2]];
+  const scale=(a,t)=>[a[0]*t,a[1]*t,a[2]*t];
+  const unit=a=>scale(a,1/Math.sqrt(dot(a,a)));
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  // A plane [n,k] keeps the portion of the unit Moon where n.p >= k.
+  // Maximise centre.p on that patch. An extremum is either the centre,
+  // on one clipping circle, or at the intersection of two such circles.
+  function score(planes,centre){
+    let best=-Infinity;
+    function test(p){
+      const value=dot(centre,p);
+      if(value<=best)return;
+      for(const [n,k] of planes)if(dot(n,p)<k-1e-9)return;
+      best=value;
+    }
+    test(centre);
+    if(best>1-1e-12)return best;
+    for(let i=0;i<planes.length;++i){
+      const [a,u]=planes[i];
+      if(Math.abs(u)>1)continue;
+      const tangent=add(centre,a,-dot(a,centre));
+      const length=dot(tangent,tangent);
+      if(length>1e-16)test(add(scale(a,u),tangent,Math.sqrt((1-u*u)/length)));
+      for(let j=0;j<i;++j){
+        const [b,v]=planes[j],line=cross(a,b),det=dot(line,line);
+        if(det<1e-16)continue;
+        const c=dot(a,b);
+        const mid=add(scale(a,(u-c*v)/det),b,(v-c*u)/det);
+        const r2=1-dot(mid,mid);
+        if(r2< -1e-10)continue;
+        const t=Math.sqrt(Math.max(0,r2)/det);
+        test(add(mid,line,t));
+        test(add(mid,line,-t));
+      }
+    }
+    return best;
+  }
+  function prioritize(lat,lon,yaw,pitch,fov,aspect,ex,ey,ez,radius,datum){
+    // ENU with south as +Z. This is the actual pre-orbit camera, before
+    // transforming both eye and target into the Moon-centred frame.
+    const eye=[ex/radius,(ey+radius+datum)/radius,ez/radius];
+    const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
+    const forward=[-sx*cy,-sy,-cx*cy],right=[cx,0,-sx],up=[-sx*sy,cy,-cx*sy];
+    const ty=Math.tan(fov/2),tx=ty*aspect;
+    const planes=[[unit(eye),1/Math.sqrt(dot(eye,eye))]];
+    for(const [axis,t] of [[right,tx],[up,ty]])for(const sign of [-1,1]){
+      const normal=unit(add(scale(forward,t),axis,sign));
+      planes.push([normal,dot(normal,eye)]);
+    }
+    const along=-dot(eye,forward),disc=along*along-dot(eye,eye)+1;
+    const centre=unit(disc>=0&&along>0?add(eye,forward,along-Math.sqrt(disc)):eye);
+    const pole=[0,Math.sin(lat),-Math.cos(lat)],meridian=[0,Math.cos(lat),Math.sin(lat)];
+    const east=angle=>add([Math.cos(angle),0,0],meridian,-Math.sin(angle));
     const ranked=[];
     for(let id=0;id<states.length;id++){
-      const centreLon=(-157.5+45*(id%8))*rad,centreLat=(67.5-45*Math.floor(id/8))*rad;
-      const half=22.5*rad;
-      const delta=Math.acos(Math.max(-1,Math.min(1,Math.cos(centreLon-lambda))));
-      // Closest point on the tile, including longitude wrap and pole caps.
-      const along=equator*Math.cos(Math.max(0,delta-half));
-      const nearest=Math.max(centreLat-half,Math.min(centreLat+half,Math.atan2(north,along)));
-      if(north*Math.sin(nearest)+along*Math.cos(nearest)<horizon)continue;
-      const inside=delta<=half&&Math.abs(phi-centreLat)<=half;
-      const score=inside?2:north*Math.sin(centreLat)+equator*Math.cos(centreLat)*Math.cos(delta);
-      ranked.push({id,score});
+      const west=(45*(id%8)-180)*rad-lon,north=(90-45*Math.floor(id/8))*rad;
+      const tile=planes.concat([[east(west),0],[scale(east(west+45*rad),-1),0],
+        [pole,Math.sin(north-45*rad)],[scale(pole,-1),-Math.sin(north)]]);
+      const value=score(tile,centre);
+      if(Number.isFinite(value))ranked.push({id,value});
     }
-    return ranked.sort((a,b)=>b.score-a.score).map(t=>t.id);
+    return ranked.sort((a,b)=>b.value-a.value).map(t=>t.id);
   }
+  Module.orbitView=(...camera)=>{
+    const next=camera.length?prioritize(...camera):[];
+    if(next.join()===visible.join())return;
+    for(const id of visible){
+      if(next.includes(id))continue;
+      const s=states[id];
+      if(s.phase==='loaded'||s.phase==='delivered')continue;
+      if(s.controller){s.controller.abort();s.controller=null;cancelled++}
+      s.data=s.color=null;s.phase='idle';s.attempt=s.retry=0;
+    }
+    visible=next;reportOrbit();
+  };
+
   async function load(id){
     const s=states[id],item=assets.orbit[id];
     active++;s.attempt++;s.phase='fetching';
-    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
+    const abort=s.controller=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
     try{
-      const response=await fetch(item.path,{cache:'force-cache',integrity:item.integrity,
-        priority:'low',signal:abort.signal});
-      if(!response.ok)throw Error('HTTP '+response.status);
-      const data=new Uint8Array(await response.arrayBuffer());
-      if(data.length!==item.length)throw Error('Incomplete orbit tile');
+      const [data,color]=await Promise.all([item,item.color].map(async tile=>{
+        const response=await fetch(tile.path,{cache:'force-cache',integrity:tile.integrity,
+          priority:'low',signal:abort.signal});
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const data=new Uint8Array(await response.arrayBuffer());
+        if(data.length!==tile.length)throw Error('Incomplete orbit tile');
+        return data;
+      }));
+      if(s.controller!==abort)return;
+      bytes+=color.length;s.color=color;
       bytes+=data.length;s.data=data;s.phase='ready';
     }catch(error){
+      // A stale completion must not count as a failed retry or release
+      // the replacement request when the camera immediately turns back.
+      if(s.controller!==abort)return;
       s.phase=s.attempt<3?'idle':'failed';
       s.retry=performance.now()+500*s.attempt;
       if(s.phase==='failed')console.warn('Lunar orbit tile unavailable',id,error);
     }finally{
-      clearTimeout(timer);active--;reportOrbit();
+      if(s.controller===abort)s.controller=null;
+      clearTimeout(timer);abort.abort();active--;reportOrbit();
     }
   }
-  Module.orbitTile=(lat,lon,height)=>{
+  Module.orbitTile=()=>{
     if(!boot.hidden)return -1;
-    const key=lat+','+lon+','+height;
-    if(last!==key){
-      last=key;
-      const next=prioritize(lat,lon,height);
-      if(next.join()!==visible.join()){visible=next;reportOrbit()}
-    }
     const now=performance.now();
     // Leave bandwidth for the landing model and the first surface frame.
     for(const id of visible){
@@ -219,7 +303,8 @@ var Module={
       const s=states[id];
       if(s.phase!=='ready')continue;
       Module.FS.writeFile('/orbit.jpg',s.data,{canOwn:true});
-      slot=id;s.phase='delivered';s.data=null;reportOrbit();
+      Module.FS.writeFile('/color.jpg',s.color,{canOwn:true});
+      slot=id;s.phase='delivered';s.data=s.color=null;reportOrbit();
       return id;
     }
     return -1;
@@ -227,10 +312,86 @@ var Module={
   Module.orbitTaken=(id,ok)=>{
     if(id!==slot||slot<0)return;
     Module.FS.unlink('/orbit.jpg');
+    Module.FS.unlink('/color.jpg');
     states[id].phase=ok?'loaded':'failed';
     slot=-1;reportOrbit();
   };
 })();
+// The engine's SelectSurface action owns clicks. This passive overlay
+// receives only projection data and the viewport's normalized cursor.
+const markerLayer=document.getElementById("markers"), markerList=document.getElementById("markerList");
+const sites=[["A11_LM","Apollo 11 Lunar Module",0.67416,23.47314,0],["A11_LRRR","Apollo 11 Retroreflector",0.6734487,23.47307,0],["A14_LRRR","Apollo 14 Retroreflector",-3.6441667,-17.4786481,0],["A15_LRRR","Apollo 15 Retroreflector",26.133405,3.6285011,0],["Lunokhod1","Lunokhod 1 Rover",38.3151705,-35.0079815,0],["Lunokhod2","Lunokhod 2 Rover",25.8323185,30.9221468,0],["A11_PSE","Apollo 11 Seismometer",0.67322,23.47315,0],["A12_LM","Apollo 12 Lunar Module",-3.0128,-23.4219,0],["A12_ALSEP","Apollo 12 Central Station",-3.0098,-23.4248,0],["A12_PSE","Apollo 12 Seismometer",-3.0099,-23.4249,0],["A14_LM","Apollo 14 Lunar Module",-3.64589,-17.47194,0],["A14_ALSEP","Apollo 14 Central Station",-3.64419,-17.47768,0],["A14_PSE","Apollo 14 Seismometer",-3.64408,-17.47767,0],["A15_LM","Apollo 15 Lunar Module",26.13239,3.6333,0],["A15_ALSEP","Apollo 15 Central Station",26.13406,3.62991,0],["A15_PSE","Apollo 15 Seismometer",26.13411,3.6298,0],["A15_LRV","Apollo 15 Rover",26.13174,3.63803,0],["A16_LM","Apollo 16 Lunar Module",-8.9734,15.5011,0],["A16_ALSEP","Apollo 16 Central Station",-8.9759,15.4986,0],["A16_PSE","Apollo 16 Seismometer",-8.9759,15.4986,0],["A16_LRV","Apollo 16 Rover",-8.9729,15.5037,0],["A17_LM","Apollo 17 Lunar Module",20.1911,30.7723,0],["A17_ALSEP","Apollo 17 Central Station",20.1923,30.7655,0],["A17_LRV","Apollo 17 Rover",20.1896,30.7769,0],["A17_SEP","Apollo 17 SEP Experiment",20.192,30.7768,0],["Surveyor1","Surveyor 1 Lander",-2.4745,-43.3398,0],["Surveyor3","Surveyor 3 Lander",-3.0162,-23.418,0],["Surveyor5","Surveyor 5 Lander",1.4551,23.1942,0],["Surveyor6","Surveyor 6 Lander",0.4743,-1.4275,0],["Surveyor7","Surveyor 7 Lander",-40.9811,-11.5127,0],["Luna16","Luna 16 Lander",-0.5137,56.3638,0],["Luna17","Luna 17 Lander",38.23764,-35.00163,0],["Luna20","Luna 20 Lander",3.7863,56.6242,0],["Luna21","Luna 21 Lander",25.9994,30.4076,0],["Luna23","Luna 23 Lander",12.6667,62.1511,0],["Luna24","Luna 24 Lander",12.7142,62.2129,0],["ChangE3","Chang'e 3 Lander",44.1214,-19.5117,0],["Yutu1","Chang'e 3 Yutu Rover",44.1208,-19.5122,0],["Ranger6","Ranger 6 Probe Impact",9.3864,21.4806,0],["Ranger7","Ranger 7 Probe Impact",-10.634,-20.677,0],["Ranger8","Ranger 8 Probe Impact",2.6377,24.788,0],["Ranger9","Ranger 9 Probe Impact",-12.8281,-2.3884,0],["A13_SIVB","Apollo 13 S-IVB Booster Impact",-2.555,-27.8875,0],["A14_SIVB","Apollo 14 S-IVB Booster Impact",-8.181,-26.0305,0],["A15_SIVB","Apollo 15 S-IVB Booster Impact",-1.2897,-11.8245,0],["A16_SIVB","Apollo 16 S-IVB Booster Impact",1.9213,-24.6231,0],["A17_SIVB","Apollo 17 S-IVB Booster Impact",-4.1681,-12.3307,0],["GRAIL_A","GRAIL-A Orbiter Impact",75.6088,-26.594,0],["GRAIL_B","GRAIL-B Orbiter Impact",75.6508,-26.8341,0],["LADEE","LADEE Orbiter Impact",11.8493,-93.2493,0],["A12_LMAS","Apollo 12 Lunar Module Impact",-3.9195,-21.1721,0],["S3_Retrorocket","Surveyor 3 Retrorocket",-3.0086,-23.4184,0],["S5_Retrorocket","Surveyor 5 Retrorocket",1.4464,23.1982,0],["S6_Retrorocket","Surveyor 6 Retrorocket",0.4862,-1.4187,0],["ChangE4","Chang'e 4 Lander",-45.4562,177.5886,0],["ChangE5","Chang'e 5 Lander",43.0576,-51.9161,0],["Beresheet","Beresheet Lander Impact",32.5953,19.3495,0],["Longjiang2","Longjiang-2 Orbiter Impact",16.6956,159.517,0],["Vikram1","Chandrayaan-2 Vikram Lander",-70.8811,22.7834,0],["ChangE5T1_Booster","Chang'e 5-T1 Booster Impact",5.2269,-125.5152,0],["HakutoR1","Hakuto-R 1 Lander Impact",47.58,44.0938,0],["Vikram2","Chandrayaan-3 Vikram Lander",-69.374,32.3187,0],["Luna25","Luna 25 Lander Impact",-57.8651,61.3588,0],["SLIM","SLIM Lander",-13.316,25.251,0],["IM1","IM-1 Odysseus Lander",-80.1276,1.4367,0],["ChangE6","Chang'e 6 Lander",-41.6383,-153.9857,0],["LCROSS","LCROSS Impactor",-84.678,-48.6937,0],["BlueGhost1","Blue Ghost Lander",18.5622,61.8102,0],["IM2","IM-2 Athena Lander",-84.7906,29.19567,0],["HakutoR2","Hakuto-R 2 Lander Impact",60.4445,-4.588,0],["F9_2026","Falcon 9 Booster Impact, 2026",19.473,-93.286,0],["Luna2","Luna 2 (impact region)",30,0,1],["Ranger4","Ranger 4",-15.5,-130.7,1],["Luna5","Luna 5",-1.35,-25.48,1],["Luna7","Luna 7",9,-49,1],["Luna8","Luna 8",9.1,-63.3,1],["Luna9","Luna 9 (candidate)",7.02907,-64.32867,1],["Surveyor2","Surveyor 2",5.5,-12,1],["LunarOrbiter1","Lunar Orbiter 1",6.35,160.71,1],["Luna13","Luna 13",18.87,-62.05,1],["LunarOrbiter3","Lunar Orbiter 3",14.3,-92.7,1],["LunarOrbiter2","Lunar Orbiter 2",3,119.1,1],["LunarOrbiter5","Lunar Orbiter 5",-2.79,-83.04,1],["Luna15","Luna 15",17,60,1],["A14_LMAS","Apollo 14 LM ascent stage",-3.42,-19.67,1],["A15_LMAS","Apollo 15 LM ascent stage",26.36,0.25,1],["Luna18","Luna 18 (candidate)",3.76,56.66,1],["A16_PFS2","Apollo 16 PFS-2",10.16,111.9,1],["A17_LMAS","Apollo 17 LM ascent stage",19.97,30.49,1],["Hiten","Hiten",-34,55.3,1],["LunarProspector","Lunar Prospector",-87.7,42,1],["SMART1","SMART-1",-34.262,-46.193,0],["Chandrayaan1_MIP","Chandrayaan-1 Moon Impact Probe",-89,-30,1],["Okina","SELENE Okina",28.213,-159.033,1],["ChangE1","Chang'e 1",-1.5,52.36,1],["Kaguya","Kaguya",-65.5,80.4,1],["LCROSS_SSC","LCROSS Shepherding Spacecraft",-84.719,-49.61,1],["Yutu2","Yutu-2 (Chang'e 4 landing site)",-45.4562,177.5886,1],["Rashid","Rashid (Hakuto-R 1 impact site)",47.58,44.0938,1],["SoraQ_M1","SORA-Q (Hakuto-R 1 impact site)",47.58,44.0938,1],["Pragyan","Pragyan (Vikram landing site)",-69.374,32.3187,1],["LEV1","LEV-1 (SLIM landing site)",-13.316,25.251,1],["LEV2","LEV-2 SORA-Q (SLIM landing site)",-13.316,25.251,1],["ChangE6_Rover","Chang'e 6 mini rover (landing site)",-41.6383,-153.9857,1],["MAPP","MAPP (Athena landing site)",-84.7906,29.19567,1],["YAOKI","YAOKI (Athena landing site)",-84.7906,29.19567,1],["Grace","Grace hopper (Athena landing site)",-84.7906,29.19567,1],["Tenacious","TENACIOUS (Hakuto-R 2 impact site)",60.4445,-4.588,1]];
+const rad=Math.PI/180;
+let projection=[],pins=[],hoverPin=null,selectedSite=-1;
+Module.sites=sites;
+Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance)=>{
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  // Loading an orbital texture can wake a stationary camera. Preserve
+  // the existing popup and its active row across these redraws.
+  const key=[w,h,lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance];
+  if(key.every((v,i)=>v===projection[i]))return;
+  projection=key;
+  const focal=h/(2*Math.tan(fov/2)),sl=Math.sin(lat),cl=Math.cos(lat);
+  const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
+  pins=[]; hoverPin=null; selectedSite=-1;
+  markerList.hidden=true;
+  if(distance>=235000)for(let i=0;i<sites.length;++i){
+    const phi=sites[i][2]*rad,dl=sites[i][3]*rad-lon;
+    const north=Math.sin(phi),along=Math.cos(phi)*Math.cos(dl);
+    const x=Math.cos(phi)*Math.sin(dl),y=cl*along+sl*north,z=sl*along-cl*north;
+    // A tangent plane separates visible points from the hidden hemisphere.
+    if(x*ex+y*(ey+radius)+z*ez<=radius)continue;
+    const dx=x*radius-ex,dy=(y-1)*radius-ey,dz=z*radius-ez;
+    const alongView=sx*dx+cx*dz,depth=-cy*alongView-sy*dy;
+    if(depth<=0)continue;
+    const u=w/2+focal*(cx*dx-sx*dz)/depth,v=h/2-focal*(cy*dy-sy*alongView)/depth;
+    if(u<9||v<9||u>w-9||v>h-9)continue;
+    const group=pins.find(p=>Math.hypot(u-p.u,v-p.v)<22);
+    if(group)group.ids.push(i);
+    else pins.push({u,v,ids:[i]});
+  }
+  while(markerLayer.children.length>pins.length)markerLayer.lastChild.remove();
+  pins.forEach((p,i)=>{
+    const dot=markerLayer.children[i]||markerLayer.appendChild(document.createElement("span"));
+    dot.style.transform="translate("+p.u+"px,"+p.v+"px)";
+    dot.textContent=p.ids.length>1?p.ids.length:"";
+    dot.dataset.site=sites[p.ids[0]][0];
+  });
+};
+Module.siteAt=(x,y)=>{
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  x*=w/canvas.width;y*=h/canvas.height;
+  if(hoverPin){
+    const p=hoverPin;
+    const row=Math.floor((y-p.top)/22);
+    if(x>=p.left&&x<p.left+p.width&&row>=0&&row<p.ids.length){
+      const site=p.ids[row];
+      if(selectedSite!==site){
+        Array.from(markerList.children).forEach((el,i)=>el.classList.toggle("active",row===i));
+        selectedSite=site;
+      }
+      return site;
+    }
+  }
+  const pin=pins.find(p=>Math.hypot(x-p.u,y-p.v)<12);
+  if(pin!==hoverPin){
+    markerList.hidden=!pin;hoverPin=pin;
+    if(pin){
+      pin.width=Math.min(250,w-12);
+      pin.left=Math.max(6,Math.min(w-pin.width-6,pin.u+(pin.u<w/2?8:-pin.width-8)));
+      pin.top=Math.max(6,Math.min(h-pin.ids.length*22-6,pin.v-11));
+      markerList.style.cssText="left:"+pin.left+"px;top:"+pin.top+"px;width:"+pin.width+"px";
+      markerList.replaceChildren(...pin.ids.map(id=>{
+        const el=document.createElement("div");
+        el.textContent=(sites[id][4]?"≈ ":"")+sites[id][1];
+        return el;
+      }));
+    }
+  }
+  selectedSite=pin?pin.ids[0]:-1;
+  return selectedSite;
+};
+
 // Run one STRATA import at a time after the first frame. The worker shares
 // compiled code with the renderer, never its heap or WebGL context.
 (()=>{

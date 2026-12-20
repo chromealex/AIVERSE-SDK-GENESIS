@@ -10335,7 +10335,151 @@ aF:i32;var
 BA:f32;WE=i32((*(Ej)).j.x);XE=i32((*(Ej)).j.y);if(((WE<1i)|(XE<1i))){return-(1.0f);}YE=(*(hE)/WE);let
 bF=(((*(hE)%WE)*128i)+(*(Eo)).x);if(((*(Ej)).j.w>0.5f)){aF=(((YE*128i)+127i)-(*(Eo)).y);}else{aF=((((XE-1i)-YE)*128i)+(*(Eo)).y);}ZE=vec2<i32>(bF,aF);BA=textureLoad(gD,ZE,0i).x;let
 cF=((BA>=0.0f)&(BA<=1.0f));return
-select(-(1.0f),BA,cF);}M 718
+select(-(1.0f),BA,cF);}M 3040
+diagnostic(off,derivative_uniformity);var<private>a:u32;struct
+b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,f:vec4<f32>,g:vec4<f32>,h:vec4<f32>,i:vec4<f32>,j:vec4<f32>,k:vec4<f32>,l:vec4<f32>,}@group(0u)@binding(2u)var<uniform>m:b;struct
+n{o:mat4x4<f32>,p:vec4<f32>,q:vec4<f32>,r:vec4<f32>,s:vec4<f32>,t:vec4<f32>,}struct
+u{v:array<n,1u>,}@group(0u)@binding(0u)var<uniform>w:u;var<private>x:vec3<f32>;var<private>y:vec3<f32>;var<private>z:vec3<f32>;var<private>A:vec4<f32>;var<private>B:vec2<f32>;var<private>C:vec4<f32>;var<private>D:vec4<f32>;var<private>E:vec4<f32>;var<private>F:vec4<f32>;var<private>G:vec4<f32>;struct
+H{I:vec4<f32>,J:f32,K:array<f32,1u>,L:array<f32,1u>,}var<private>M:H;struct
+N{O:mat4x4<f32>,P:mat4x4<f32>,Q:mat4x4<f32>,R:vec4<f32>,S:vec4<f32>,T:vec4<f32>,U:vec4<f32>,V:vec4<f32>,W:vec4<f32>,X:vec4<f32>,Y:vec4<f32>,Z:vec4<f32>,aa:vec4<f32>,ba:vec4<f32>,ca:vec4<f32>,da:mat4x4<f32>,ea:vec4<f32>,}@group(0u)@binding(1u)var<uniform>fa:N;fn
+ga(ha:vec3<f32>,ia:vec3<f32>,ja:vec4<f32>,ka:vec2<f32>,la:vec4<f32>){a=2143289344u;ma(ha,ia,ja,ka,la);M.I.z=((M.I.z+M.I.w)*0.5f);M.I.y=-(M.I.y);}struct
+na{o:mat4x4<f32>,p:vec4<f32>,q:vec4<f32>,r:vec4<f32>,s:vec4<f32>,t:vec4<f32>,}fn
+oa(pa:ptr<function,na>,qa:ptr<function,vec4<f32>>,ra:ptr<function,vec3<f32>>,sa:ptr<function,vec3<f32>>){}fn
+ta(ua:ptr<function,vec2<f32>>)->vec2<f32>{var
+va:f32;var
+wa:f32;var
+xa:vec2<f32>;va=cos(m.h.x);wa=sin(m.h.x);xa=(*(ua)*m.g.zw);return(vec2<f32>(((va*xa.x)+(wa*xa.y)),((-(wa)*xa.x)+(va*xa.y)))+m.g.xy);}fn
+ma(ha:vec3<f32>,ia:vec3<f32>,ja:vec4<f32>,ka:vec2<f32>,la:vec4<f32>){var
+pa:na;var
+qa:vec4<f32>;var
+ra:vec3<f32>;var
+sa:vec3<f32>;var
+ya:na;var
+za:vec4<f32>;var
+Aa:vec3<f32>;var
+Ba:vec3<f32>;var
+Ca:vec3<f32>;var
+Da:vec3<f32>;var
+Ea:vec3<f32>;var
+Fa:mat3x3<f32>;var
+Ga:f32;var
+Ha:vec4<f32>;var
+Ia:vec2<f32>;let
+Ja=w.v[0i];pa.o=Ja.o;pa.p=Ja.p;pa.q=Ja.q;pa.r=Ja.r;pa.s=Ja.s;pa.t=Ja.t;qa=vec4<f32>(ha.x,ha.y,ha.z,1.0f);ra=ia;sa=ja.xyz;ya=pa;za=qa;Aa=ra;Ba=sa;oa(&(ya),&(za),&(Aa),&(Ba));qa=za;ra=Aa;sa=Ba;x=qa.xyz;Ca=pa.o[0i].xyz;Da=pa.o[1i].xyz;Ea=pa.o[2i].xyz;let
+Ka=cross(Da,Ea);let
+La=cross(Ea,Ca);let
+Ma=cross(Ca,Da);Fa=mat3x3<f32>(vec3<f32>(Ka.x,Ka.y,Ka.z),vec3<f32>(La.x,La.y,La.z),vec3<f32>(Ma.x,Ma.y,Ma.z));Ga=select(1.0f,-(1.0f),(dot(Ca,cross(Da,Ea))<0.0f));Ha=(pa.o*qa);y=((Fa*ra)*Ga);z=Ha.xyz;let
+Na=pa.o;let
+Oa=(mat3x3<f32>(Na[0u].xyz,Na[1u].xyz,Na[2u].xyz)*sa);A=vec4<f32>(Oa.x,Oa.y,Oa.z,ja.w);Ia=ka;B=ta(&(Ia));C=la;D=pa.p;E=pa.q;F=pa.r;G=pa.t;M.I=(fa.O*Ha);}struct
+Pa{@location(1u)x:vec3<f32>,@location(2u)y:vec3<f32>,@location(0u)z:vec3<f32>,@location(5u)A:vec4<f32>,@location(3u)B:vec2<f32>,@location(4u)C:vec4<f32>,@location(6u)@interpolate(flat)D:vec4<f32>,@location(7u)@interpolate(flat)E:vec4<f32>,@location(8u)@interpolate(flat)F:vec4<f32>,@location(9u)@interpolate(flat)G:vec4<f32>,@builtin(position)I:vec4<f32>,}@vertex
+fn
+main(@location(0u)ha:vec3<f32>,@location(1u)ia:vec3<f32>,@location(3u)ja:vec4<f32>,@location(2u)ka:vec2<f32>,@location(4u)la:vec4<f32>)->Pa{ga(ha,ia,ja,ka,la);return
+Pa(x,y,z,A,B,C,D,E,F,G,M.I);}M 6174
+diagnostic(off,derivative_uniformity);var<private>a:u32;struct
+b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,f:vec4<f32>,g:vec4<f32>,h:array<vec4<f32>,8u>,i:array<vec4<f32>,8u>,j:vec4<f32>,k:vec4<f32>,l:vec4<f32>,m:vec4<f32>,n:vec4<f32>,o:array<vec4<f32>,8u>,p:vec4<f32>,q:array<vec4<f32>,48u>,}@group(0u)@binding(5u)var<uniform>r:b;@group(1)@binding(9)var
+s:sampler;@group(0u)@binding(9u)var
+t:texture_2d<f32>;struct
+u{v:vec4<f32>,w:vec4<f32>,x:vec4<f32>,y:vec4<f32>,z:vec4<f32>,A:vec4<f32>,B:vec4<f32>,C:vec4<f32>,D:vec4<f32>,E:vec4<f32>,}@group(0u)@binding(2u)var<uniform>F:u;@group(1)@binding(14)var
+G:sampler;@group(0u)@binding(14u)var
+H:texture_2d<f32>;@group(1)@binding(10)var
+I:sampler;@group(0u)@binding(10u)var
+J:texture_2d<f32>;@group(1)@binding(13)var
+K:sampler;@group(0u)@binding(13u)var
+L:texture_2d<f32>;@group(1)@binding(12)var
+M:sampler;@group(0u)@binding(12u)var
+N:texture_2d<f32>;struct
+O{P:mat4x4<f32>,Q:mat4x4<f32>,R:mat4x4<f32>,S:vec4<f32>,T:vec4<f32>,U:vec4<f32>,V:vec4<f32>,W:vec4<f32>,X:vec4<f32>,Y:vec4<f32>,Z:vec4<f32>,aa:vec4<f32>,ba:vec4<f32>,ca:vec4<f32>,da:vec4<f32>,ea:mat4x4<f32>,fa:vec4<f32>,}@group(0u)@binding(1u)var<uniform>ga:O;var<private>ha:vec4<f32>;struct
+ia{ja:mat4x4<f32>,ka:vec4<f32>,la:vec4<f32>,ma:vec4<f32>,na:vec4<f32>,oa:vec4<f32>,}struct
+pa{qa:array<ia,1u>,}fn
+ra(sa:vec2<f32>,ta:vec4<f32>,ua:vec4<f32>,va:vec4<f32>,wa:vec3<f32>,xa:bool,ya:vec4<f32>,za:vec4<f32>,Aa:vec3<f32>,Ba:vec3<f32>,Ca:vec4<f32>){var
+Da:f32;var
+Ea:vec2<f32>;var
+Fa:vec4<f32>;var
+Ga:vec4<f32>;var
+Ha:vec3<f32>;var
+Ia:vec3<f32>;var
+Ja:f32;var
+Ka:i32;var
+La:f32;var
+Ma:f32;var
+Na:f32;var
+Oa:vec3<f32>;var
+Pa:vec3<f32>;var
+Qa:vec3<f32>;var
+Ra:vec3<f32>;var
+Sa:f32;var
+Ta:f32;var
+Ua:f32;var
+Va:vec3<f32>;var
+Wa:vec4<f32>;var
+Xa:vec3<f32>;var
+Ya:vec3<f32>;var
+Za:vec3<f32>;var
+ab:vec3<f32>;var
+bb:u32;var
+cb:vec3<f32>;var
+db:vec3<f32>;var
+eb:f32;var
+fb:vec3<f32>;var
+gb:vec3<f32>;var
+hb:bool;var
+ib:vec3<f32>;var
+jb:vec3<f32>;var
+kb:vec3<f32>;a=2143289344u;Da=0.0f;Ea=sa;Fa=textureSample(t,s,Ea);let
+lb=F.v;let
+mb=F.y.w;if(((mb-(32.0f*floor((mb/32.0f))))>=16.0f)){Ha=clamp(Fa.xyz,vec3<f32>(),vec3<f32>(1.0f));}else{Ia=Fa.xyz;Ha=nb(&(Ia));}let
+ob=Ha;Ga=(lb*vec4<f32>(ob.x,ob.y,ob.z,Fa.w));let
+pb=F.y.w;if(((pb-(2.0f*floor((pb/2.0f))))>0.5f)){let
+qb=ta.xyz;let
+rb=F.y.w;if(((rb-(8.0f*floor((rb/8.0f))))>1.5f)){Ja=1.0f;}else{Ja=ta.w;}let
+sb=vec4<f32>(qb.x,qb.y,qb.z,Ja);Ga=(Ga*sb);}Ka=i32((F.y.y+0.5f));La=0.0f;if((Ka==1i)){let
+tb=Ga.xyz;let
+ub=(Ga.xyz*ua.xyz);let
+vb=F.y.z;let
+wb=mix(tb,ub,vec3<f32>(vb,vb,vb));Ga.x=wb.x;Ga.y=wb.y;Ga.z=wb.z;La=F.y.z;}else
+if((Ka>1i)){Ma=0.0f;Na=1.0f;if((Ka==2i)){Ma=textureSample(H,G,sa).x;Oa=Ga.xyz;Na=min((0.5f+(xb(&(Oa))*1.5f)),1.0f);}else
+if((Ka==3i)){Ma=(1.0f-Fa.w);Ga.w=F.v.w;}else{Ma=(1.0f-ta.w);Ga.w=(F.v.w*Fa.w);Pa=Ga.xyz;Na=min((0.5f+(xb(&(Pa))*1.5f)),1.0f);}La=clamp((Ma*F.y.z),0.0f,1.0f);let
+yb=Ga.xyz;let
+zb=(ua.xyz*Na);let
+Ab=La;let
+Bb=mix(yb,zb,vec3<f32>(Ab,Ab,Ab));Ga.x=Bb.x;Ga.y=Bb.y;Ga.z=Bb.z;}let
+Cb=(Ga.xyz*va.xyz);Ga.x=Cb.x;Ga.y=Cb.y;Ga.z=Cb.z;Qa=normalize(wa);if(!(xa)){Qa=-(Qa);}Ra=Qa;Sa=F.x.x;Ta=F.x.y;Ua=1.0f;Va=F.w.xyz;Wa=textureSample(J,I,sa);let
+Db=Wa.y;Ta=(Ta*Db);let
+Eb=Wa.z;Sa=(Sa*Eb);Xa=textureSample(L,K,sa).xyz;let
+Fb=F.y.w;if(((Fb-(16.0f*floor((Fb/16.0f))))>=8.0f)){Ya=max(Xa,vec3<f32>());}else{Za=Xa;Ya=nb(&(Za));}let
+Gb=Ya;Va=(Va*Gb);Ua=mix(1.0f,textureSample(N,M,sa).x,F.x.w);ab=Ga.xyz;bb=u32(max((ya.w-1.0f),0.0f));if((ya.w>0.0f)){db=(vec3<f32>(f32(((bb>>16u)&255u)),f32(((bb>>8u)&255u)),f32((bb&255u)))/vec3<f32>(255.0f));}else{db=vec3<f32>(1.0f,0.85000002384185791016f,0.69999998807907104492f);}cb=db;let
+Hb=((((Va*(1.0f+Ib()))+(cb*ua.w))+((vec3<f32>(1.0f,0.44999998807907104492f,0.11999999731779098511f)*Da)*3.0f))+(ua.xyz*(za.w*La)));ab=(ab+Hb);eb=length((ga.X.xyz-Aa));let
+Jb=ab;fb=ga.W.xyz;let
+Kb=Lb(&(fb));let
+Mb=(1.0f-exp((-(eb)*ga.W.w)));ab=mix(Jb,Kb,vec3<f32>(Mb,Mb,Mb));let
+Nb=(ga.U.w>0.5f);gb=ab;hb=Nb;ab=Ob(&(gb),&(hb));if(false){ib=ab;}else{if((ga.V.w>1.5f)){kb=ab;jb=Pb(&(kb));}else{jb=sqrt(ab);}ib=jb;}let
+Qb=ib;ha=vec4<f32>(Qb.x,Qb.y,Qb.z,(Ga.w*va.w));}fn
+Rb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{var
+Tb:vec3<f32>;var
+Ub:vec3<f32>;var
+Vb:f32;var
+Wb:f32;var
+Xb:f32;*(Sb)=max(*(Sb),vec3<f32>());Tb=(*(Sb)/vec3<f32>(12.9200000762939453125f));Ub=pow(((*(Sb)+vec3<f32>(0.05499999970197677612f))/vec3<f32>(1.05499994754791259766f)),vec3<f32>(2.40000009536743164062f));if(((*(Sb)).x<=0.04044999927282333374f)){Vb=Tb.x;}else{Vb=Ub.x;}let
+Yb=Vb;if(((*(Sb)).y<=0.04044999927282333374f)){Wb=Tb.y;}else{Wb=Ub.y;}let
+Zb=Wb;if(((*(Sb)).z<=0.04044999927282333374f)){Xb=Tb.z;}else{Xb=Ub.z;}return
+vec3<f32>(Yb,Zb,Xb);}fn
+Lb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{return(*(Sb)**(Sb));}fn
+Ob(Sb:ptr<function,vec3<f32>>,ac:ptr<function,bool>)->vec3<f32>{var
+bc:vec3<f32>;if(*(ac)){bc=clamp(((*(Sb)*((*(Sb)*2.50999999046325683594f)+vec3<f32>(0.02999999932944774628f)))/((*(Sb)*((*(Sb)*2.43000006675720214844f)+vec3<f32>(0.58999997377395629883f)))+vec3<f32>(0.14000000059604644775f))),vec3<f32>(),vec3<f32>(1.0f));}else{bc=clamp(*(Sb),vec3<f32>(),vec3<f32>(1.0f));}return
+bc;}fn
+Ib()->f32{return
+r.d.w;}fn
+nb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{var
+cc:vec3<f32>;var
+Ia:vec3<f32>;if(false){Ia=*(Sb);cc=Rb(&(Ia));}else{cc=(*(Sb)*((*(Sb)*((*(Sb)*0.30530601739883422852f)+vec3<f32>(0.68217110633850097656f)))+vec3<f32>(0.01252287812530994415f)));}return
+cc;}fn
+Pb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{return
+mix((*(Sb)*12.9200000762939453125f),((pow(*(Sb),vec3<f32>(0.4166666567325592041f))*1.05499994754791259766f)-vec3<f32>(0.05499999970197677612f)),step(vec3<f32>(0.00313080009073019028f),*(Sb)));}fn
+xb(Sb:ptr<function,vec3<f32>>)->f32{return
+dot(*(Sb),vec3<f32>(0.21259999275207519531f,0.71520000696182250977f,0.07220000028610229492f));}@fragment
+fn
+main(@location(3u)sa:vec2<f32>,@location(4u)ta:vec4<f32>,@location(7u)@interpolate(flat)ua:vec4<f32>,@location(6u)@interpolate(flat)va:vec4<f32>,@location(2u)wa:vec3<f32>,@builtin(front_facing)xa:bool,@location(9u)@interpolate(flat)ya:vec4<f32>,@location(8u)@interpolate(flat)za:vec4<f32>,@location(0u)Aa:vec3<f32>,@location(1u)Ba:vec3<f32>,@location(5u)Ca:vec4<f32>)->@location(0u)vec4<f32>{ra(sa,ta,ua,va,wa,xa,ya,za,Aa,Ba,Ca);return
+ha;}M 718
 diagnostic(off,derivative_uniformity);var<private>a:u32;struct
 b{c:mat4x4<f32>,d:vec4<f32>,e:vec4<f32>,f:vec4<f32>,g:vec4<f32>,h:vec4<f32>,}struct
 i{j:array<b,1u>,}struct
@@ -12013,46 +12157,7 @@ Eb=*(W);let
 Fb=max((1.0f-dot(*(W),vec3<f32>(0.21259999275207519531f,0.71520000696182250977f,0.07220000028610229492f))),0.00009999999747378752f);return(Eb/vec3<f32>(Fb,Fb,Fb));}@fragment
 fn
 main(@location(0u)C:vec2<f32>)->@location(0u)vec4<f32>{B(C);return
-A;}M 3040
-diagnostic(off,derivative_uniformity);var<private>a:u32;struct
-b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,f:vec4<f32>,g:vec4<f32>,h:vec4<f32>,i:vec4<f32>,j:vec4<f32>,k:vec4<f32>,l:vec4<f32>,}@group(0u)@binding(2u)var<uniform>m:b;struct
-n{o:mat4x4<f32>,p:vec4<f32>,q:vec4<f32>,r:vec4<f32>,s:vec4<f32>,t:vec4<f32>,}struct
-u{v:array<n,1u>,}@group(0u)@binding(0u)var<uniform>w:u;var<private>x:vec3<f32>;var<private>y:vec3<f32>;var<private>z:vec3<f32>;var<private>A:vec4<f32>;var<private>B:vec2<f32>;var<private>C:vec4<f32>;var<private>D:vec4<f32>;var<private>E:vec4<f32>;var<private>F:vec4<f32>;var<private>G:vec4<f32>;struct
-H{I:vec4<f32>,J:f32,K:array<f32,1u>,L:array<f32,1u>,}var<private>M:H;struct
-N{O:mat4x4<f32>,P:mat4x4<f32>,Q:mat4x4<f32>,R:vec4<f32>,S:vec4<f32>,T:vec4<f32>,U:vec4<f32>,V:vec4<f32>,W:vec4<f32>,X:vec4<f32>,Y:vec4<f32>,Z:vec4<f32>,aa:vec4<f32>,ba:vec4<f32>,ca:vec4<f32>,da:mat4x4<f32>,ea:vec4<f32>,}@group(0u)@binding(1u)var<uniform>fa:N;fn
-ga(ha:vec3<f32>,ia:vec3<f32>,ja:vec4<f32>,ka:vec2<f32>,la:vec4<f32>){a=2143289344u;ma(ha,ia,ja,ka,la);M.I.z=((M.I.z+M.I.w)*0.5f);M.I.y=-(M.I.y);}struct
-na{o:mat4x4<f32>,p:vec4<f32>,q:vec4<f32>,r:vec4<f32>,s:vec4<f32>,t:vec4<f32>,}fn
-oa(pa:ptr<function,na>,qa:ptr<function,vec4<f32>>,ra:ptr<function,vec3<f32>>,sa:ptr<function,vec3<f32>>){}fn
-ta(ua:ptr<function,vec2<f32>>)->vec2<f32>{var
-va:f32;var
-wa:f32;var
-xa:vec2<f32>;va=cos(m.h.x);wa=sin(m.h.x);xa=(*(ua)*m.g.zw);return(vec2<f32>(((va*xa.x)+(wa*xa.y)),((-(wa)*xa.x)+(va*xa.y)))+m.g.xy);}fn
-ma(ha:vec3<f32>,ia:vec3<f32>,ja:vec4<f32>,ka:vec2<f32>,la:vec4<f32>){var
-pa:na;var
-qa:vec4<f32>;var
-ra:vec3<f32>;var
-sa:vec3<f32>;var
-ya:na;var
-za:vec4<f32>;var
-Aa:vec3<f32>;var
-Ba:vec3<f32>;var
-Ca:vec3<f32>;var
-Da:vec3<f32>;var
-Ea:vec3<f32>;var
-Fa:mat3x3<f32>;var
-Ga:f32;var
-Ha:vec4<f32>;var
-Ia:vec2<f32>;let
-Ja=w.v[0i];pa.o=Ja.o;pa.p=Ja.p;pa.q=Ja.q;pa.r=Ja.r;pa.s=Ja.s;pa.t=Ja.t;qa=vec4<f32>(ha.x,ha.y,ha.z,1.0f);ra=ia;sa=ja.xyz;ya=pa;za=qa;Aa=ra;Ba=sa;oa(&(ya),&(za),&(Aa),&(Ba));qa=za;ra=Aa;sa=Ba;x=qa.xyz;Ca=pa.o[0i].xyz;Da=pa.o[1i].xyz;Ea=pa.o[2i].xyz;let
-Ka=cross(Da,Ea);let
-La=cross(Ea,Ca);let
-Ma=cross(Ca,Da);Fa=mat3x3<f32>(vec3<f32>(Ka.x,Ka.y,Ka.z),vec3<f32>(La.x,La.y,La.z),vec3<f32>(Ma.x,Ma.y,Ma.z));Ga=select(1.0f,-(1.0f),(dot(Ca,cross(Da,Ea))<0.0f));Ha=(pa.o*qa);y=((Fa*ra)*Ga);z=Ha.xyz;let
-Na=pa.o;let
-Oa=(mat3x3<f32>(Na[0u].xyz,Na[1u].xyz,Na[2u].xyz)*sa);A=vec4<f32>(Oa.x,Oa.y,Oa.z,ja.w);Ia=ka;B=ta(&(Ia));C=la;D=pa.p;E=pa.q;F=pa.r;G=pa.t;M.I=(fa.O*Ha);}struct
-Pa{@location(1u)x:vec3<f32>,@location(2u)y:vec3<f32>,@location(0u)z:vec3<f32>,@location(5u)A:vec4<f32>,@location(3u)B:vec2<f32>,@location(4u)C:vec4<f32>,@location(6u)@interpolate(flat)D:vec4<f32>,@location(7u)@interpolate(flat)E:vec4<f32>,@location(8u)@interpolate(flat)F:vec4<f32>,@location(9u)@interpolate(flat)G:vec4<f32>,@builtin(position)I:vec4<f32>,}@vertex
-fn
-main(@location(0u)ha:vec3<f32>,@location(1u)ia:vec3<f32>,@location(3u)ja:vec4<f32>,@location(2u)ka:vec2<f32>,@location(4u)la:vec4<f32>)->Pa{ga(ha,ia,ja,ka,la);return
-Pa(x,y,z,A,B,C,D,E,F,G,M.I);}M 77870
+A;}M 77870
 diagnostic(off,derivative_uniformity);var<private>a:u32;@group(1)@binding(8)var
 b:sampler;@group(0u)@binding(8u)var
 c:texture_2d<f32>;struct
@@ -20570,7 +20675,113 @@ e:vec4<f32>;a=2143289344u;e=d;b=f(&(e));}fn
 f(g:ptr<function,vec4<f32>>)->vec4<f32>{return*(g);}@fragment
 fn
 main(@location(0u)d:vec4<f32>)->@location(0u)vec4<f32>{c(d);return
-b;}M 6514
+b;}M 5906
+diagnostic(off,derivative_uniformity);var<private>a:u32;struct
+b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,f:vec4<f32>,g:vec4<f32>,h:array<vec4<f32>,8u>,i:array<vec4<f32>,8u>,j:vec4<f32>,k:vec4<f32>,l:vec4<f32>,m:vec4<f32>,n:vec4<f32>,o:array<vec4<f32>,8u>,p:vec4<f32>,q:array<vec4<f32>,48u>,}@group(0u)@binding(5u)var<uniform>r:b;@group(1)@binding(9)var
+s:sampler;@group(0u)@binding(9u)var
+t:texture_2d<f32>;struct
+u{v:vec4<f32>,w:vec4<f32>,x:vec4<f32>,y:vec4<f32>,z:vec4<f32>,A:vec4<f32>,B:vec4<f32>,C:vec4<f32>,D:vec4<f32>,E:vec4<f32>,}@group(0u)@binding(2u)var<uniform>F:u;@group(1)@binding(14)var
+G:sampler;@group(0u)@binding(14u)var
+H:texture_2d<f32>;@group(1)@binding(10)var
+I:sampler;@group(0u)@binding(10u)var
+J:texture_2d<f32>;@group(1)@binding(13)var
+K:sampler;@group(0u)@binding(13u)var
+L:texture_2d<f32>;@group(1)@binding(12)var
+M:sampler;@group(0u)@binding(12u)var
+N:texture_2d<f32>;struct
+O{P:mat4x4<f32>,Q:mat4x4<f32>,R:mat4x4<f32>,S:vec4<f32>,T:vec4<f32>,U:vec4<f32>,V:vec4<f32>,W:vec4<f32>,X:vec4<f32>,Y:vec4<f32>,Z:vec4<f32>,aa:vec4<f32>,ba:vec4<f32>,ca:vec4<f32>,da:vec4<f32>,ea:mat4x4<f32>,fa:vec4<f32>,}@group(0u)@binding(1u)var<uniform>ga:O;var<private>ha:vec4<f32>;struct
+ia{ja:mat4x4<f32>,ka:vec4<f32>,la:vec4<f32>,ma:vec4<f32>,na:vec4<f32>,oa:vec4<f32>,}struct
+pa{qa:array<ia,1u>,}fn
+ra(sa:vec2<f32>,ta:vec4<f32>,ua:vec4<f32>,va:vec4<f32>,wa:vec3<f32>,xa:bool,ya:vec4<f32>,za:vec4<f32>,Aa:vec3<f32>,Ba:vec3<f32>,Ca:vec4<f32>){var
+Da:f32;var
+Ea:vec2<f32>;var
+Fa:vec4<f32>;var
+Ga:vec4<f32>;var
+Ha:vec3<f32>;var
+Ia:vec3<f32>;var
+Ja:f32;var
+Ka:i32;var
+La:f32;var
+Ma:f32;var
+Na:f32;var
+Oa:vec3<f32>;var
+Pa:vec3<f32>;var
+Qa:vec3<f32>;var
+Ra:vec3<f32>;var
+Sa:f32;var
+Ta:f32;var
+Ua:f32;var
+Va:vec3<f32>;var
+Wa:vec4<f32>;var
+Xa:vec3<f32>;var
+Ya:vec3<f32>;var
+Za:vec3<f32>;var
+ab:vec3<f32>;var
+bb:u32;var
+cb:vec3<f32>;var
+db:vec3<f32>;var
+eb:f32;var
+fb:vec3<f32>;var
+gb:vec3<f32>;var
+hb:bool;var
+ib:vec3<f32>;var
+jb:vec3<f32>;var
+kb:vec3<f32>;a=2143289344u;Da=0.0f;Ea=sa;Fa=textureSample(t,s,Ea);let
+lb=F.v;let
+mb=F.y.w;if(((mb-(32.0f*floor((mb/32.0f))))>=16.0f)){Ha=clamp(Fa.xyz,vec3<f32>(),vec3<f32>(1.0f));}else{Ia=Fa.xyz;Ha=nb(&(Ia));}let
+ob=Ha;Ga=(lb*vec4<f32>(ob.x,ob.y,ob.z,Fa.w));let
+pb=F.y.w;if(((pb-(2.0f*floor((pb/2.0f))))>0.5f)){let
+qb=ta.xyz;let
+rb=F.y.w;if(((rb-(8.0f*floor((rb/8.0f))))>1.5f)){Ja=1.0f;}else{Ja=ta.w;}let
+sb=vec4<f32>(qb.x,qb.y,qb.z,Ja);Ga=(Ga*sb);}Ka=i32((F.y.y+0.5f));La=0.0f;if((Ka==1i)){let
+tb=Ga.xyz;let
+ub=(Ga.xyz*ua.xyz);let
+vb=F.y.z;let
+wb=mix(tb,ub,vec3<f32>(vb,vb,vb));Ga.x=wb.x;Ga.y=wb.y;Ga.z=wb.z;La=F.y.z;}else
+if((Ka>1i)){Ma=0.0f;Na=1.0f;if((Ka==2i)){Ma=textureSample(H,G,sa).x;Oa=Ga.xyz;Na=min((0.5f+(xb(&(Oa))*1.5f)),1.0f);}else
+if((Ka==3i)){Ma=(1.0f-Fa.w);Ga.w=F.v.w;}else{Ma=(1.0f-ta.w);Ga.w=(F.v.w*Fa.w);Pa=Ga.xyz;Na=min((0.5f+(xb(&(Pa))*1.5f)),1.0f);}La=clamp((Ma*F.y.z),0.0f,1.0f);let
+yb=Ga.xyz;let
+zb=(ua.xyz*Na);let
+Ab=La;let
+Bb=mix(yb,zb,vec3<f32>(Ab,Ab,Ab));Ga.x=Bb.x;Ga.y=Bb.y;Ga.z=Bb.z;}let
+Cb=(Ga.xyz*va.xyz);Ga.x=Cb.x;Ga.y=Cb.y;Ga.z=Cb.z;Qa=normalize(wa);if(!(xa)){Qa=-(Qa);}Ra=Qa;Sa=F.x.x;Ta=F.x.y;Ua=1.0f;Va=F.w.xyz;Wa=textureSample(J,I,sa);let
+Db=Wa.y;Ta=(Ta*Db);let
+Eb=Wa.z;Sa=(Sa*Eb);Xa=textureSample(L,K,sa).xyz;let
+Fb=F.y.w;if(((Fb-(16.0f*floor((Fb/16.0f))))>=8.0f)){Ya=max(Xa,vec3<f32>());}else{Za=Xa;Ya=nb(&(Za));}let
+Gb=Ya;Va=(Va*Gb);Ua=mix(1.0f,textureSample(N,M,sa).x,F.x.w);ab=Ga.xyz;bb=u32(max((ya.w-1.0f),0.0f));if((ya.w>0.0f)){db=(vec3<f32>(f32(((bb>>16u)&255u)),f32(((bb>>8u)&255u)),f32((bb&255u)))/vec3<f32>(255.0f));}else{db=vec3<f32>(1.0f,0.85000002384185791016f,0.69999998807907104492f);}cb=db;let
+Hb=((((Va*(1.0f+Ib()))+(cb*ua.w))+((vec3<f32>(1.0f,0.44999998807907104492f,0.11999999731779098511f)*Da)*3.0f))+(ua.xyz*(za.w*La)));ab=(ab+Hb);eb=length((ga.X.xyz-Aa));let
+Jb=ab;fb=ga.W.xyz;let
+Kb=Lb(&(fb));let
+Mb=(1.0f-exp((-(eb)*ga.W.w)));ab=mix(Jb,Kb,vec3<f32>(Mb,Mb,Mb));let
+Nb=(ga.U.w>0.5f);gb=ab;hb=Nb;ab=Ob(&(gb),&(hb));if(true){ib=ab;}else{if((ga.V.w>1.5f)){kb=ab;jb=Pb(&(kb));}else{jb=sqrt(ab);}ib=jb;}let
+Qb=ib;ha=vec4<f32>(Qb.x,Qb.y,Qb.z,(Ga.w*va.w));}fn
+Rb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{var
+Tb:vec3<f32>;var
+Ub:vec3<f32>;var
+Vb:f32;var
+Wb:f32;var
+Xb:f32;*(Sb)=max(*(Sb),vec3<f32>());Tb=(*(Sb)/vec3<f32>(12.9200000762939453125f));Ub=pow(((*(Sb)+vec3<f32>(0.05499999970197677612f))/vec3<f32>(1.05499994754791259766f)),vec3<f32>(2.40000009536743164062f));if(((*(Sb)).x<=0.04044999927282333374f)){Vb=Tb.x;}else{Vb=Ub.x;}let
+Yb=Vb;if(((*(Sb)).y<=0.04044999927282333374f)){Wb=Tb.y;}else{Wb=Ub.y;}let
+Zb=Wb;if(((*(Sb)).z<=0.04044999927282333374f)){Xb=Tb.z;}else{Xb=Ub.z;}return
+vec3<f32>(Yb,Zb,Xb);}fn
+Lb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{var
+Ia:vec3<f32>;Ia=*(Sb);return
+Rb(&(Ia));}fn
+Ob(Sb:ptr<function,vec3<f32>>,ac:ptr<function,bool>)->vec3<f32>{return
+max(*(Sb),vec3<f32>());}fn
+Ib()->f32{return
+r.d.w;}fn
+nb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{var
+bc:vec3<f32>;var
+Ia:vec3<f32>;if(true){Ia=*(Sb);bc=Rb(&(Ia));}else{bc=(*(Sb)*((*(Sb)*((*(Sb)*0.30530601739883422852f)+vec3<f32>(0.68217110633850097656f)))+vec3<f32>(0.01252287812530994415f)));}return
+bc;}fn
+Pb(Sb:ptr<function,vec3<f32>>)->vec3<f32>{return
+mix((*(Sb)*12.9200000762939453125f),((pow(*(Sb),vec3<f32>(0.4166666567325592041f))*1.05499994754791259766f)-vec3<f32>(0.05499999970197677612f)),step(vec3<f32>(0.00313080009073019028f),*(Sb)));}fn
+xb(Sb:ptr<function,vec3<f32>>)->f32{return
+dot(*(Sb),vec3<f32>(0.21259999275207519531f,0.71520000696182250977f,0.07220000028610229492f));}@fragment
+fn
+main(@location(3u)sa:vec2<f32>,@location(4u)ta:vec4<f32>,@location(7u)@interpolate(flat)ua:vec4<f32>,@location(6u)@interpolate(flat)va:vec4<f32>,@location(2u)wa:vec3<f32>,@builtin(front_facing)xa:bool,@location(9u)@interpolate(flat)ya:vec4<f32>,@location(8u)@interpolate(flat)za:vec4<f32>,@location(0u)Aa:vec3<f32>,@location(1u)Ba:vec3<f32>,@location(5u)Ca:vec4<f32>)->@location(0u)vec4<f32>{ra(sa,ta,ua,va,wa,xa,ya,za,Aa,Ba,Ca);return
+ha;}M 6514
 diagnostic(off,derivative_uniformity);var<private>a:u32;var<private>b:vec2<f32>;struct
 c{d:vec4<f32>,e:f32,f:array<f32,1u>,g:array<f32,1u>,}var<private>h:c;var<private>i:vec3<f32>;struct
 j{k:mat4x4<f32>,l:mat4x4<f32>,m:vec4<f32>,n:vec4<f32>,o:vec4<f32>,p:vec4<f32>,q:vec4<f32>,r:vec4<f32>,s:vec4<f32>,t:vec4<f32>,u:vec4<f32>,v:vec4<f32>,w:vec4<f32>,x:vec4<f32>,y:vec4<f32>,z:vec4<f32>,A:vec4<f32>,B:vec4<f32>,C:vec4<f32>,D:vec4<f32>,E:vec4<f32>,F:vec4<f32>,}@group(0u)@binding(0u)var<uniform>G:j;var<private>H:vec3<f32>;var<private>I:vec3<f32>;fn
@@ -21392,27 +21603,29 @@ P 341c10324e747a1b dc28c7c6c6248da6 19 20
 P 3efd0e7f3acae6bd 8a34829a3f21b8c3 21 22
 P 4c7dee2f96086509 925671add66be19f 23 24
 P 5824096ec1e5d94a 94c2d286f3c758c0 25 26
-P 63fc8758339c472e f70a2615d647848a 6 27
-P 68e12582b472c0e4 c2d47f4ec9794ed8 28 29
-P 8235194e047f75f1 0eac4b78d8e32c8a 30 31
-P 8c079c963940d6f4 04fe85f9d6e1f7e6 32 33
-P 8db41d4f3eb8508b 740e2c5f7f4085d5 11 34
-P 8db41d4f3eb8508b caed9315181ffddc 11 35
-P 947c9bb8c5c5340a 2db3eafc57a59c0c 36 37
-P 9623c921c1824381 0eac4b78d8e32c8a 38 31
-P 9ce0d8e7c8404a10 f70a2615d647848a 39 27
-P a0a842dc6de5b432 e1b4773a0634fdac 39 7
-P a6e51ec336018707 d32d4682e4b603f1 40 41
-P a9c6a21bab21b5f4 4dabfa7fa059fb4d 11 42
-P aa78f52bdd5ca2ba 8d17a51e0bf70774 43 44
-P b47144676a6d9698 1d1748b797da5202 45 46
-P c2243767aefb13ff f7ca42c58088d8a9 47 48
-P cabacb6d73163729 079166a9dadd5d51 49 50
-P ce166bf26ee03588 c940b1f76bd299b6 51 52
-P d99a7da77c67e6fd c6181ece9d480259 53 3
-P dbdb3b0c0a8ecf22 0a7868e7fe67687d 11 54
-P dbdb3b0c0a8ecf22 bbd1cd471c431cb8 11 34
-P dbdb3b0c0a8ecf22 e05ad929a3171b18 11 55
-P dbdb3b0c0a8ecf22 fd02bb5ab4d03d8b 11 35
-P dd9940df0d1faa3a bfff01062299cb3d 56 57
-P e537608001faaf1e 0c491b97a9750b01 58 59
+P 58c0a28ae87d796f 79ca7cfda66a38af 27 28
+P 63fc8758339c472e f70a2615d647848a 6 29
+P 68e12582b472c0e4 c2d47f4ec9794ed8 30 31
+P 8235194e047f75f1 0eac4b78d8e32c8a 32 33
+P 8c079c963940d6f4 04fe85f9d6e1f7e6 34 35
+P 8db41d4f3eb8508b 740e2c5f7f4085d5 11 36
+P 8db41d4f3eb8508b caed9315181ffddc 11 37
+P 947c9bb8c5c5340a 2db3eafc57a59c0c 27 38
+P 9623c921c1824381 0eac4b78d8e32c8a 39 33
+P 9ce0d8e7c8404a10 f70a2615d647848a 40 29
+P a0a842dc6de5b432 e1b4773a0634fdac 40 7
+P a6e51ec336018707 d32d4682e4b603f1 41 42
+P a9c6a21bab21b5f4 4dabfa7fa059fb4d 11 43
+P aa78f52bdd5ca2ba 8d17a51e0bf70774 44 45
+P b47144676a6d9698 1d1748b797da5202 46 47
+P c2243767aefb13ff f7ca42c58088d8a9 48 49
+P cabacb6d73163729 079166a9dadd5d51 50 51
+P ce166bf26ee03588 c940b1f76bd299b6 52 53
+P d99a7da77c67e6fd c6181ece9d480259 54 3
+P dbdb3b0c0a8ecf22 0a7868e7fe67687d 11 55
+P dbdb3b0c0a8ecf22 bbd1cd471c431cb8 11 36
+P dbdb3b0c0a8ecf22 e05ad929a3171b18 11 56
+P dbdb3b0c0a8ecf22 fd02bb5ab4d03d8b 11 37
+P dd9940df0d1faa3a bfff01062299cb3d 57 58
+P e2234444ce2047fc c313da326442b122 21 59
+P e537608001faaf1e 0c491b97a9750b01 60 61
