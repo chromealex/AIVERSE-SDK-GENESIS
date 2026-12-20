@@ -2,6 +2,12 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Сходимость ядра и экспорт медузы · 20 декабря 2026
+
+Этап 79c4855e0d0deb738d3f2dccc19510bceb3755bd. В tools/reproduce/core/{Interior.h,Study.cpp}, tests/core.py и [описании проверки](core.md) добавлен повтор итераций при расхождении на один шаг вблизи 1 нК. Пределы для физических величин сохранены. В src/MorphPlan.h и morphospace/animals.py одинаково разрешается попадание на один машинный шаг ниже оси. Тест в tests/morph_export.py.
+
+Оба сбоя от 19 декабря закрыты. На Mac с Python 3.12 и NumPy прошли 13/13 CTest для core, locking, lunar, migration, plugin и morph_export за 73,22 с, отдельно morph_parity за 16,64 с. При первом запуске без NumPy morph_export не стартовал. На arm64 с Python 3.12 совпали 216/216 планов, с 3.10 совпали 133/216. Для воспроизведения использовать 3.12 и соответствующую бинарнику архитектуру. Проверку точного равенства планов оставили в силе.
+
 ## Science S24 · Требуемая доля момента Сатурна
 
 Протокол 56d9ad6c от 20 декабря 2026 года, расчёт 2a4108ceddc0e95b5578beb54d7ec3c56bd3b365. Файлы tools/reproduce/migration, tests/migration.py, CMakeLists.txt, [методика](migration.md), [таблицы](migration/README.md). На пине 5c337ff прошли consumer_check и 6/6 CTest для locking, migration_parity и plugin за 7,84 с. Проверены оба числовых режима, 810 обратных расчётов по 90 строкам S22 и 12 условных оценок по астрометрии.
