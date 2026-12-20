@@ -2,6 +2,12 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Луна · сенсорный ввод
+
+Код `17d5d6beb8a92ebe9a056910b51630ed5d23ccce`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) `ad5e4432d05852fe58dee342e0ac43fb31def3bb`. Обе страницы и пакеты сверены. [Кадры и жесты](lunar-web/README.md#touch-controls).
+
+В tools/reproduce/lunar файлы FlightTouch.h, FlightCamera.h и Web.cpp используют контекст LunarFlight.Touch, слоты касаний и оси InputFlow. web/index.html и web/markers.js дают геометрию кнопок и выбор строки. В Flight.cpp подключён CheckFlightTouch.h. В отдельном нативном запуске verifyCamera, verifyWebLocation и verifyFlightTouch прошли, включая смену привязки и сброс фокуса. web_backend_check.cjs прошёл локально. web_touch_check.cjs прошёл в Chrome с эмуляцией сенсорного ввода, 390×844 и 844×390, на WebGPU и WebGL 2 локально и на сайте. Два запуска Chrome остановлены на browser.newPage до навигации, успешный повтор WebGL 2 на сайте использовал v=ad5e443. Далее проверить реальные iOS и Android, одновременное изменение ориентации и касание.
+
 ## Луна · единый веб-плеер
 
 Код `f653c536b34c87380bf0fca1c4d0517302dd2a7b`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) `ffa94d88dbd24cd9332f5749c67983e192ff9da0`. Корень и прежний адрес vsm обслуживают идентичный плеер. HTML, JS, WASM и WGSL сверены.
