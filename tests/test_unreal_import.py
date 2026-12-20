@@ -2,8 +2,9 @@
 from copy import deepcopy
 from types import SimpleNamespace
 import unittest
+import math
 
-from unreal_import import CLIPS, POSES, ROLES, check_bindings, compare, editor_motion, motion_check, sample_leg
+from unreal_import import CLIPS, POSES, ROLES, check_bindings, compare, editor_motion, motion_check, sample_leg, leg_angles, leg_deltas
 
 
 class ImportChecks(unittest.TestCase):
@@ -15,7 +16,7 @@ class ImportChecks(unittest.TestCase):
     def test_pose_sampling(self):
         # A quaternion sign flip represents exactly the same rotation.
         def transform(t, bone):
-            return SimpleNamespace(translation=SimpleNamespace(x=0., y=t * advance),
+            return SimpleNamespace(translation=SimpleNamespace(x=0., y=t * advance, z=0.),
                                    rotation=SimpleNamespace(x=0., y=0., z=0., w=1. if not t else -1.))
 
         poses = SimpleNamespace(get_anim_pose_at_time=lambda clip, t, opts: t,
@@ -62,6 +63,11 @@ class ImportChecks(unittest.TestCase):
             if clips:
                 motion["Walk"]["leg_degrees"] = {"limb_l": [0., 10., 20., 15., 5., 0.],
                                                   "limb_r": [0., 30., 15., 5., 20., 0.]}
+                walk = motion["Walk"]
+                walk["leg_cm"] = {"limb_l": [2., 4., 7.], "limb_r": [-2., 4., 7.]}
+                walk["leg_xyzw"] = {
+                    bone: [(math.sin(math.radians(a)/2), 0., 0., math.cos(math.radians(a)/2))
+                           for a in angles] for bone, angles in walk["leg_degrees"].items()}
             self.expected[role] = dict(sha256=role, motion=motion)
             self.report["sha256"][role] = role
             self.report["roles"][role] = dict(meshes=1, clips=clips, motion=deepcopy(motion),
@@ -70,9 +76,43 @@ class ImportChecks(unittest.TestCase):
     def test_shortest_arc_and_clamping(self):
         # A negative quaternion represents the same 90 degree bend.
         h = .5**.5
-        angles = sample_leg([.1, .9], [(0., 0., 0., 1.), (0., 0., -h, -h)], [0., .3, .5, 1.])
+        angles = leg_angles(sample_leg([.1, .9], [(0., 0., 0., 1.), (0., 0., -h, -h)], [0., .3, .5, 1.]))
         for angle, expected in zip(angles, [0., 22.5, 45., 90.]):
             self.assertAlmostEqual(angle, expected)
+
+    def test_rotation_basis_and_sign(self):
+        walk = self.report["roles"]["grazer-0"]["motion"]["Walk"]
+        # Exchange Y and Z. A reflected X rotation requires the opposite sign.
+        for bone, (x, y, z) in walk["leg_cm"].items():
+            walk["leg_cm"][bone] = [x, z, y]
+            walk["leg_xyzw"][bone] = [(-a, -c, -b, w) for a, b, c, w in walk["leg_xyzw"][bone]]
+        compare(self.expected, self.report)
+        samples = walk["leg_xyzw"]["limb_l"]
+        x, _, _, w = samples[2]
+        samples[2] = (-x, 0., 0., -w)
+        compare(self.expected, self.report)
+        for q in [(0., x, 0., w), (-x, 0., 0., w)]:
+            samples[2] = q
+            with self.assertRaisesRegex(RuntimeError, "axis or direction"):
+                compare(self.expected, self.report)
+
+    def test_nonidentity_first_pose(self):
+        # Z quarter-turn followed by X quarter-turn in the parent frame.
+        h = .5**.5
+        delta = leg_deltas([(0., 0., h, h), (.5, -.5, .5, .5)])[1]
+        for x, y in zip(delta, (h, 0., 0., h)):
+            self.assertAlmostEqual(x, y)
+
+    def test_missing_or_degenerate_basis(self):
+        role = "grazer-0"
+        walk = self.report["roles"][role]["motion"]["Walk"]
+        walk["leg_cm"] = {}
+        with self.assertRaisesRegex(RuntimeError, "offsets"):
+            compare(self.expected, self.report)
+        walk["leg_cm"] = {b: [1., 0., 0.] for b in walk["leg_degrees"]}
+        self.expected[role]["motion"]["Walk"]["leg_cm"] = walk["leg_cm"]
+        with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+            compare(self.expected, self.report)
 
     def test_walk_evidence(self):
         for bad in (None, [0.]*6, [0., 20., 10., 15., 5., 0.], [float("nan")]*6, [0.]*5):
@@ -86,11 +126,10 @@ class ImportChecks(unittest.TestCase):
                 compare(self.expected, data)
 
     def test_editor_walk_angles(self):
-        import math
 
         def transform(t, bone):
             angle = t * math.pi / 4
-            return SimpleNamespace(translation=SimpleNamespace(x=0., y=0.),
+            return SimpleNamespace(translation=SimpleNamespace(x=0., y=0., z=0.),
                                    rotation=SimpleNamespace(x=0., y=0., z=math.sin(angle), w=math.cos(angle)))
 
         poses = SimpleNamespace(get_anim_pose_at_time=lambda clip, t, opts: t,

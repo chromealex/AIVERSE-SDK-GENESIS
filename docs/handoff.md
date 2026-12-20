@@ -10,6 +10,19 @@ including both plugin modes and 216/216 byte-identical plans. The q1 label
 ran grass (204 and 0 leaf crossings before integration) and serpent exports.
 Next rerun the stricter checks with the grass and Unreal branches.
 
+## Stage 2 · Оси поворота Walk при импорте Unreal
+
+Этап 2ce69e194d230d037fdce941a8b8e2e7c3b97299 от f2b4ef1e. ROADMAP.md, STATUS.md,
+docs/export.md, tests/unreal_import.py и tests/test_unreal_import.py.
+Пройдены consumer_check native и 13 тестов Python. Первая запись отчёта
+упала на float32, после преобразования в float два отчёта по пяти сохранённым
+GLB побайтно совпали. На четырёх животных синтетическая проверка всех
+48 перестановок осей со знаками прошла 192/192. Замена оси на ортогональную
+при сохранении угла отклонена для всех 40 костей с амплитудой от 3°.
+Редактор не запускался. Далее проверить реальные локальные базисы в UE 5.6
+по docs/export.md. Требуется единое преобразование осей для костей ног.
+Код плагина и упаковка не менялись.
+
 ## Ground focus and combined SDK checks
 
 Stage bd5e7663fd5a8fb2c50f705f053c85556864f413 on 6a6d2429. See tools/reproduce/lunar/{Web.cpp,WebTerrainUV.h} and docs/lunar-web/{README.md,macro-focus.png}. Chrome WebGL 2 at 30.46349 N, 158.51842 W returned a 2 px cap and a 10 cm sharp range at 3.4 cm. Macro 1 to 3 encoded. Two orbital visits and a 3.8 m to 2 cm descent ran, with a longest sampled descent frame of 34 ms. EVA passed, tilt samples 166.80 to 167.40, LRO wheel release and marker flight passed. The 28.9 m gravel frame showed STRATA off. Next verify hatching with STRATA and check Safari.

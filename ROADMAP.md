@@ -292,7 +292,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Follow the moving ice boundary and core heat storage in the S25 Dione cases.
 - [x] Finish eight plant exports and diagnose the grass topology failure (Stage 1).
-- [~] Check the Unreal import workflow for a generated species (Stage 2). Compare Walk leg rotation at six poses. Live UE import remains open.
+- [~] Check the Unreal import workflow for a generated species (Stage 2). Compare Walk rotation axes and angles at six poses using bone offsets. Live UE import remains open.
 
 - [x] Generate [three grain sizes and crater rims](docs/lunar-web/README.md#fine-regolith-in-macro-3) at MACRO 3.
 - [~] [Bound Safari graphics memory](docs/lunar-web/README.md#safari-graphics-memory-at-the-horizon). The runaway peak was removed in the tested routes. The 1 GiB target remains open.
