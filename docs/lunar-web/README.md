@@ -1,6 +1,18 @@
-# Lunar flight in WebGL 2
+# Lunar flight in WebGPU and WebGL 2
 
 [Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). The first frame shows the lunar disk from 4,200 km. Drag to orbit the camera around the fixed Moon and click a point to centre the view. Zoom using the wheel. Wheel zoom anchors the point beneath the pointer on the lunar sphere from orbit and on the local height field near the ground. The central pixels preserve the guided descent. Rays that miss the Moon or exceed the bounded terrain search leave zoom unanchored. Home returns to the initial Apollo 11 coordinates. Space has no action. Drag vertically with the left button held to tilt toward the horizon and horizontally to turn. Hold either Shift key for five times the normal travel speed. Use WASD to travel relative to the camera below 700 km and geographically above that height and M to toggle generated detail. H switches to the horizon at 16 m.
+
+## Touch controls
+
+Drag one finger to orbit or tilt the camera. Tap a point to select it. Tap a numbered marker to open its list, then tap a row. A long list has a page control at the bottom. Drag two fingers together to move across the surface. Spread or pinch them to zoom around their midpoint.
+
+Hold **+** or **−** to travel farther. Slide off the button to stop. The horizon button switches to a 16 m view and the ringed planet returns to orbit. The arrows beside the Sun change local time. Tap the Sun to restore the initial lighting.
+
+![Portrait with touch controls](touch-orbit.png)
+
+![Landscape near the lunar module](touch-ground.png)
+
+The viewport uses a dedicated InputFlow context for the touch adapter and its relative axes. The overlay supplies hit rectangles. Touch coordinates stay in CSS pixels until projection into the render buffer. With Playwright and Chrome installed, run `node tools/reproduce/lunar/web_touch_check.cjs https://chromealex.github.io/AIVERSE-SDK-GENESIS/`. Repeat with `?gfx=webgl2`. These tests use emulated touch in Chrome. Physical devices still need a separate check.
 
 ## Local solar time
 

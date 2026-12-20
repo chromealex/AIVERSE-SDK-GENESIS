@@ -357,3 +357,5 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [ ] Verify contact beyond the core and reduce the remaining grazing texture boundary.
 
 - [x] Ship one lunar entry with the engine WebGPU default and WebGL 2 fallback.
+
+- [x] Navigate the lunar web view and select sites through touch InputFlow.
