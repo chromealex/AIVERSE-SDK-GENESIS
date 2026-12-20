@@ -116,7 +116,10 @@ class MareSurface {
         if (apollo.cp*q+apollo.sp*p.y>.99999998) {
             const double e=R*(apollo.cl*p.z-apollo.sl*p.x);
             const double s=R*(apollo.sp*q-apollo.cp*p.y);
-            const float blend=smooth((float(std::hypot(e,s))-5)/9);
+            // Keep the low-relief landing raster across the instrument field.
+            // A broad apron avoids a steep shelf where the synthetic
+            // regional height field resumes outside Tranquility Base.
+            const float blend=smooth((float(std::hypot(e,s))-60)/260);
             if (blend<1) h+=(1-blend)*(apHeight+ApolloGrid::instance().height(e,s)-h);
         }
         return h;

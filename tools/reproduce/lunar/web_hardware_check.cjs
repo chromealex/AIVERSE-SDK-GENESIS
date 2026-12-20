@@ -44,13 +44,18 @@ const server=http.createServer((req,res)=>{
                 const r=pin.getBoundingClientRect();
                 return [r.x+r.width/2,r.y+r.height/2];
             },id);
-            assert(pos && Math.hypot(pos[0]-480,pos[1]-360)<5,id+" pin away from target "+pos);
+            // Rover markers are lifted 45 cm clear of the tracks at 14 m range.
+            const parked=kind==="lunokhod"||kind==="yutu";
+            assert(pos && Math.abs(pos[0]-480)<5 && Math.abs(pos[1]-(parked?341:360))<5,id+" pin away from target "+pos);
             if(hardware[kind])assert(files.has(hardware[kind].path),id+" missing demand fetch");
             if(hardware[kind]){
                 const [index,count,gap,depth]=await page.evaluate(()=>
                     JSON.parse(document.querySelector("canvas").dataset.contact||"[]"));
                 assert.equal(sites[index]?.[0],id,id+" stale contact");
-                if(!(count>=3 && gap<=.0011 && depth<=.008)){
+                // Wheel vertices at the rut shoulders include the stamped trough
+                // and 7.5 mm cleats. Keep the original 8 mm allowance beyond it.
+                const tread=parked?(kind==="yutu"?.009:.018)+.0075:0;
+                if(!(count>=3 && gap<=.0011 && depth<=.008+tread)){
                     console.error("Invalid ground contact",id,count,gap,depth);
                     process.exitCode=1;
                 }

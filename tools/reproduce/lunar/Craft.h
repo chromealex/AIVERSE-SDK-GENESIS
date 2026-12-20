@@ -124,7 +124,21 @@ public:
             const auto p0=ring(a,ra,i),p1=ring(a,ra,i+1),q0=ring(b,rb,i),q1=ring(b,rb,i+1);
             if (ra==0) tri(f,a,q1,q0);
             else if (rb==0) tri(f,p0,p1,b);
-            else quad(f,p0,p1,q1,q0);
+            else {
+                quad(f,p0,p1,q1,q0);
+                if(n==64 && f==Silver && axis.y>.999f) {
+                    auto& verts=parts[f].v;
+                    for(int j=0;j<4;j++) {
+                        const int k=i+(j==1||j==2);
+                        auto& v=verts[verts.size()-4+j];
+                        const auto radial=ring({},1,k);
+                        v.nrm=r::normalize(radial-axis*((rb-ra)/r::length(b-a)));
+                        const auto t=r::cross(axis,radial);
+                        v.tangent={t.x,t.y,t.z,1};
+                        v.uv={4.f*k/n,j>=2?r::length(b-a):0.f};
+                    }
+                }
+            }
             if (caps) {
                 if (ra>0) tri(f,a,p1,p0);
                 if (rb>0) tri(f,b,q0,q1);
@@ -648,6 +662,21 @@ inline void lrv(Builder& b) {
 // helical antenna, RTG, passive seismometer, laser reflector, SEP.
 inline void alsep(Builder& b) {
     b.box(White,{0,.17f,0},{.35f,.17f,.22f});
+    // Segmented thermal blankets, aluminium corner rails and harness sockets.
+    for(float side:{-1.f,1.f}) {
+        for(int i=-1;i<=1;++i) {
+            b.box(Mylar,{i*.222f,.17f,side*.222f},{.104f,.132f,.003f});
+            b.box(White,{i*.222f,.196f,side*.227f},{.098f,.094f,.003f});
+            for(float x:{-.067f,.067f})
+                b.rod(Dark,{i*.222f+x,.069f,side*.224f},{i*.222f+x,.069f,side*.246f},.015f);
+        }
+        for(float z:{-.218f,.218f}) b.box(Silver,{side*.348f,.17f,z},{.009f,.17f,.01f});
+        b.box(Foil,{side*.352f,.168f,0},{.003f,.14f,.181f});
+        b.box(White,{side*.357f,.195f,0},{.003f,.088f,.148f});
+        b.box(Silver,{0,.638f,side*.298f},{.4f,.004f,.005f});
+        for(int i=-3;i<=3;++i)b.disc(Grey,{i*.118f,.637f,side*.277f},.006f,.002f,8);
+    }
+    for(float x:{-.39f,-.13f,.13f,.39f}) b.box(Silver,{x,.638f,0},{.003f,.002f,.294f});
     b.box(Silver,{0,.35f,0},{.36f,.004f,.23f});                    // radiator
     for (float x:{-.30f,.30f}) for (float z:{-.18f,.18f}) b.rod(Silver,{x,.34f,z},{x,.62f,z},.008f);
     b.box(White,{0,.63f,0},{.40f,.006f,.30f});                     // sunshade
@@ -668,11 +697,18 @@ inline void alsep(Builder& b) {
     for (float z:{-.6f,-.3f,0.f,.3f}) b.rod(Black,{.36f,.03f,z*.1f},g+r::float3{-.2f,.03f,z*.1f},.004f);
 }
 inline void pse(Builder& b) {
-    b.disc(Silver,{0,0,0},.75f,.01f,24);
+    b.disc(Mylar,{0,0,0},.75f,.01f,48);
     for (int i=0;i<12;++i) b.quad(Silver,polar(.20f,.5236f*i,.012f),polar(.75f,.5236f*i,.012f),
                                   polar(.75f,.5236f*(i+.5f),.016f),polar(.20f,.5236f*(i+.5f),.016f));
     b.tube(Foil,{0,0,0},{0,.38f,0},.23f,.20f,20);
-    b.disc(Silver,{0,.38f,0},.21f,.01f,20);
+    b.disc(White,{0,.38f,0},.21f,.01f,32);
+    for(float h:{.03f,.34f,.39f})
+        torus(b,Silver,{0,h,0},{0,1,0},.232f-.075f*h,.009f,32,5);
+    for(int i=0;i<12;++i) {
+        const float a=.5235988f*i;
+        b.rod(White,polar(.235f,a,.018f),polar(.737f,a,.014f),.005f);
+        b.disc(Dark,polar(.17f,a,.39f),.008f,.004f,8);
+    }
     b.rod(Black,{.2f,.02f,0},{1.6f,.02f,.3f},.004f);
 }
 inline void lrrr(Builder& b) {
@@ -710,8 +746,8 @@ inline void sep(Builder& b) {
 // directional antenna, a whip antenna and the polonium heat source.
 inline void lunokhod(Builder& b) {
     // Bowl and convex sides of the instrument tub.
-    b.tube(Silver,{0,.62f,0},{0,1.20f,0},.92f,1.06f,24,false);
-    b.tube(Silver,{0,.45f,0},{0,.62f,0},.70f,.92f,24,true);
+    b.tube(Silver,{0,.62f,0},{0,1.20f,0},.92f,1.06f,64,false);
+    b.tube(Silver,{0,.45f,0},{0,.62f,0},.70f,.92f,64,true);
     torus(b,Grey,{0,1.20f,0},{0,1,0},1.06f,.025f,32,5);
     b.disc(Grey,{0,1.20f,0},1.05f,.03f,32);
     b.box(Silver,{0,.42f,0},{.66f,.08f,1.12f});                     // chassis
@@ -748,14 +784,14 @@ inline void lunokhod(Builder& b) {
 }
 
 // Luna descent stage: four spherical tanks under a deck, four legs.
-inline void lunaStage(Builder& b) {
+inline void lunaStage(Builder& b,bool carrier=false) {
     for (int i=0;i<4;++i) {
         const float a=.7854f+1.5707963f*i;
         b.ball(Silver,polar(.75f,a,.95f),.48f,16);
         torus(b,Grey,polar(.75f,a,.95f),{0,1,0},.48f,.012f,20,4);
         b.tube(Grey,polar(1.15f,a+.5f,.9f),polar(1.15f,a+.5f,1.25f),.12f,.12f,10,true);   // small tanks
     }
-    b.box(Grey,{0,1.45f,0},{1.05f,.06f,1.05f});
+    if(!carrier)b.box(Grey,{0,1.45f,0},{1.05f,.06f,1.05f});
     frame(b,Silver,{0,1.15f,0},{1.0f,.28f,1.0f},.02f);
     nozzle(b,{0,.95f,0},.10f,.30f,.45f);
     for (int k=0;k<2;++k) nozzle(b,{k?.45f:-.45f,.95f,0},.04f,.09f,.25f);   // verniers
@@ -767,12 +803,30 @@ inline void lunaStage(Builder& b) {
     b.box(White,{-1.1f,1.25f,0},{.06f,.2f,.35f});
 }
 inline void lunaRover(Builder& b) {
-    lunaStage(b);
-    for (float side:{1.f,-1.f}) for (float x:{-.55f,.55f}) {
-        b.rod(Silver,{x,1.48f,side*1.05f},{x,.03f,side*3.0f},.035f);
-        for (int k=1;k<6;++k) {
-            const float t=k/6.f;
-            b.rod(Silver,{-.55f,1.48f-1.45f*t,side*(1.05f+1.95f*t)},{.55f,1.48f-1.45f*t,side*(1.05f+1.95f*t)},.01f);
+    lunaStage(b,true);
+    // E-8 carrier. Open launch frame over the tanks, paired folding
+    // wheelways on either end. Their gauge matches the eight wheel hubs.
+    for(float side:{-1.f,1.f}) {
+        b.rod(Grey,{-1.f,1.41f,side},{1.f,1.41f,side},.045f);
+        b.box(Mylar,{side*1.14f,1.10f,.51f},{.16f,.19f,.17f});
+        b.rod(Silver,{side*1.14f,1.12f,.51f},{side*1.38f,1.68f,.51f},.018f);
+        b.ball(White,{side*1.38f,1.68f,.51f},.048f,8);
+        for(float x:{-.80f,.80f}) {
+            b.box(Grey,{x,1.46f,0},{.17f,.035f,1.05f});
+            for(int j=-7;j<=7;++j)b.box(Silver,{x,1.50f,j*.137f},{.17f,.009f,.02f});
+            auto rail=[&](float u,float t) {
+                return r::float3{x+u,1.50f-1.49f*t,side*(1.05f+1.95f*t)};
+            };
+            for(float u:{-.18f,.18f}) {
+                b.rod(Grey,rail(u,0),rail(u,1),.027f);
+                for(float t:{0.f,.5f})b.ball(Silver,rail(u,t),.053f,8);
+            }
+            for(int k=0;k<=24;++k) {
+                const float t=k/24.f;
+                b.rod(Silver,rail(-.18f,t),rail(.18f,t),.017f);
+            }
+            for(float t:{.08f,.50f,.92f})
+                if(x<0)b.rod(Grey,rail(.18f,t),rail(1.42f,t),.015f);
         }
     }
 }
@@ -892,11 +946,15 @@ inline void changeLander(Builder& b) {
     b.place(r::mat4::translate({.7f,2.12f,-.5f}));
     dish(b,Silver,{0,0,0},{0,1,0},.35f,.10f,16,3);
     b.reset();
-    // Rover transfer: two rails from the deck to the ground.
-    for (float x:{-.5f,.5f}) {
-        b.rod(Silver,{x,2.0f,1.35f},{x,.03f,3.2f},.035f);
-        b.box(Grey,{x,1.0f,2.3f},{.06f,.01f,.04f});
+    // Lowered fork carriage and twin wheelways.
+    for(float x:{-.62f,.62f}) {
+        b.rod(Grey,{x,2.1f,1.27f},{x,.56f,1.74f},.047f);
+        b.rod(Silver,{x,1.32f,1.24f},{x,.56f,1.74f},.032f);
+        auto fork=[&](float u,float t){return r::float3{x+u,.56f-.55f*t,1.74f+1.66f*t};};
+        for(float u:{-.14f,.14f})b.rod(Grey,fork(u,0),fork(u,1),.023f);
+        for(int j=0;j<=18;++j)b.rod(Silver,fork(-.14f,j/18.f),fork(.14f,j/18.f),.018f);
     }
+    b.rod(Silver,{-.78f,.56f,1.74f},{.78f,.56f,1.74f},.035f);
     b.tube(Dark,{-.9f,2.12f,.6f},{-.9f,2.55f,.6f},.12f,.12f,12,true);   // RTG / instruments
 }
 inline void changeReturn(Builder& b) {
