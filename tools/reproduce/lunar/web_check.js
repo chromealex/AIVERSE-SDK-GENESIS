@@ -13,7 +13,7 @@ async page => {
         const [lat, lon, seed] = JSON.parse(d.location);
         const tiles=JSON.parse(d.orbitTiles || "{}");
         const track=d.track, trackVertices=Number(d.trackVertices);
-        const pages = JSON.parse(d.strataPages || "{}")[distance >= 235000 ? "globe" : "ground"];
+        const pages = JSON.parse(d.strataPages || "{}")[Number(d.orbitWeight) >= 1 ? "globe" : "ground"];
         const eyeHeight=Number(d.eyeHeight), eye=JSON.parse(d.eye);
         const range=document.querySelector("#range").textContent;
         const sunlight=JSON.parse(d.sunDirection), lamps=Number(d.lamps), daylight=Number(d.daylight);
@@ -23,7 +23,7 @@ async page => {
     const capture = async (name, macro) => {
         await page.waitForFunction(() => {
             const d = document.querySelector("canvas").dataset;
-            const source = JSON.parse(d.pose)[2] >= 235000 ? "globe" : "ground";
+            const source = Number(d.orbitWeight) >= 1 ? "globe" : "ground";
             const p = JSON.parse(d.strataPages || "{}")[source];
             return p?.faults || (p?.ready && !p.pending && d.strata && d.strata !== "OFF");
         }, null, {timeout});
@@ -78,6 +78,41 @@ async page => {
             check(view.track===route.name && view.trackVertices>0 && Math.abs(view.lat-route.lat)<1e-7 &&
                 Math.abs(view.lon-route.lon)<1e-7, "track did not load at bookmark");
             check(!errors.length, "track browser errors: "+errors.join(" | "));
+            return {timing,frames,errors};
+        }
+        // Optional night regression. Open the unmodified demo with ?check=beam.
+        if (await page.evaluate(()=>new URLSearchParams(location.search).get("check")==="beam")) {
+            await settle(4200000);
+            await page.mouse.move(1210,350);
+            await page.waitForTimeout(300);
+            await page.mouse.down();
+            await page.waitForTimeout(300);
+            await page.mouse.move(910,350,{steps:10});
+            await page.waitForTimeout(300);
+            await page.mouse.up();
+            await page.mouse.move(640,360);
+            await page.waitForTimeout(300);
+            const night=await state();
+            check(!night.daylight && night.lon>100 && !night.lamps,"missed night hemisphere");
+            const rendered=()=>page.evaluate(()=>JSON.parse(document.querySelector("canvas").dataset.renderStats).rendered);
+            for (const d of [100000,40,.02]) {
+                await page.mouse.move(640,360);
+                await wheel(d);
+                for (const [x,y] of [[640,360],[350,235],[930,485]]) {
+                    const before=await rendered();
+                    await page.mouse.move(x,y);
+                    await page.waitForTimeout(300);
+                    await page.waitForFunction(()=>!JSON.parse(document.querySelector("canvas").dataset.renderStats).remaining,
+                        null,{timeout});
+                    if(x!==640) check(await rendered()>before,"beam did not wake the idle view");
+                    const view=await state();
+                    const t=Math.max(0,Math.min(1,(150000-view.eyeHeight)/110000));
+                    check(!view.daylight && Math.abs(view.lamps-t*t*(3-2*t))<.001,"unexpected night power");
+                    await page.screenshot({path:"beam-"+d+"-"+x+".png",timeout});
+                    frames.push({x,y,...view});
+                }
+            }
+            check(!errors.length,"night browser errors: "+errors.join(" | "));
             return {timing,frames,errors};
         }
         const orbit = await capture("globe", 0);

@@ -330,3 +330,15 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Match granular grey material on both sides of the powder boundary.
 
 - [x] Compare grey orbital reflectance with uniform relief and LROC imagery.
+
+- [x] Keep local camera depth coverage stable while tilting across the horizon.
+
+- [x] Retain regional detail through orbital descent and light the night approach early.
+
+- [x] Remove grid-aligned slope breaks in regional height sampling.
+
+- [x] Reduce day fill and bound powder work on fast low-altitude orbits.
+
+- [x] Aim one round night beam through the viewport pointer.
+
+- [ ] Reduce residual low-sun streaks, shell contrast differences and grazing stone boundaries.

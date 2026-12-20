@@ -1,11 +1,27 @@
 // GPU-TWIN: exempt — CPU checks of static mesh topology and contact sampling.
 #include "WebTracks.h"
+#include "WebAtlas.h"
 #include <iostream>
 #include <map>
 #include <cassert>
 using namespace lunar::flight;
 using namespace aiverse::render;
 int main(){
+ constexpr float eps=.001f;
+ const float l=(5-heightSegment(-2,0,5,8,1-eps))/eps;
+ const float r=(heightSegment(0,5,8,1,eps)-5)/eps;
+ assert(std::abs(l-r)<.1f);
+ for(int i=0;i<=100;++i){
+  float z=heightSegment(9,0,5,-10,i*.01f);
+  assert(z>=0 && z<=5);
+ }
+ std::vector<int16_t> grid(32);
+ std::iota(grid.begin(),grid.end(),0);
+ const std::array<float,2> poles{3,29};
+ auto globe=[&](double x,double y){return sampleHeight<8,4,true>(grid,x,y,&poles);};
+ assert(globe(-.5,2)==globe(7.5,2));
+ assert(globe(1,-.5)==3 && globe(6,3.5)==29);
+ assert((sampleHeight<8,4,false>(grid,7,3)==31));
  double lat,lon;
  std::string name;
  WebTracks t;

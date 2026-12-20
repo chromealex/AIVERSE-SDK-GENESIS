@@ -115,7 +115,8 @@ struct Pilot {
     input::InputFlow flow;
     platform::InputFlowAdapter adapter{flow};
     bool havePointer=false;
-    float lastX=0,lastY=0;
+    float lastX=0,lastY=0,aimX=0,aimY=0;
+    bool aiming=false;
     static constexpr const char* owner="LunarFlight";
 
     bool dragged=false;
@@ -157,6 +158,9 @@ struct Pilot {
         press("Reset",K::Home);
         if (!global) press("Cruise",K::Space);
         else {
+            flow.defineAction({"AimBeam",ValueType::Axis2D});
+            context.bind("AimBeam",{Device::MouseAxis,0});
+            context.bind("AimBeam",{Device::MouseAxis,1},{Modifier::swapXY()});
             flow.defineAction({"SelectSurface",ValueType::Boolean});
             context.bind("SelectSurface",{Device::MouseButton,0},{},{Trigger::released()});
         }
@@ -170,7 +174,7 @@ struct Pilot {
         flow.activateContext(owner,0);
     }
     void cancel() {
-        havePointer=dragged=false;
+        havePointer=dragged=aiming=false;
         adapter.focusLost();
     }
     void event(platform::Event e) {
@@ -204,6 +208,11 @@ struct Pilot {
             if (e.action=="Look" && e.phase==input::Phase::Triggered && (e.value.x || e.value.y)) dragged=true;
         for (const auto& e:events) {
             if (e.phase!=input::Phase::Triggered) continue;
+            if (e.action=="AimBeam" && havePointer) {
+                aiming=true;
+                aimX=lastX;
+                aimY=lastY;
+            }
             if (e.action=="SelectSurface") select=!dragged && havePointer;
             if (e.action=="Quit") return false;
             if (e.action=="Reset") {
