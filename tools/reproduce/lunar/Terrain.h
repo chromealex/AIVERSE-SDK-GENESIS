@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include "Regolith.h"
+#include "LunarChart.h"
 #include "engine/game/gen/GenNoise.h"
 #include <bit>
 #include <vector>
@@ -122,22 +123,40 @@ inline void facets(r::Image& image,int level,bool base=false) {
     }
 }
 // Remove from a tangent-space normal map what a box of (2r+1) texels
-// averages, so it adds only relief finer than that window. Summed-area
-// tables keep it linear in the texel count.
+// averages, so it adds only relief finer than that window. Sliding sums
+// keep it linear in the texel count.
 // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
 inline void highPass(r::Image& image,int r) {
     const int w=image.width,h=image.height;
-    std::vector<double> sum(size_t(w+1)*(h+1));
+    // Keep only horizontal sums for rows that can still contribute.
+    // Read each source row before modifying it. All window sums are exact.
+    const int stride=2*r+1;
+    std::vector<int> ring(size_t(stride)*w),columns(w);
     for (int c=0;c<2;++c) {
-        for (int j=0;j<h;++j) for (int i=0;i<w;++i)
-            sum[size_t(j+1)*(w+1)+i+1]=image.rgba[4*(size_t(j)*w+i)+c]+sum[size_t(j)*(w+1)+i+1]
-                                       +sum[size_t(j+1)*(w+1)+i]-sum[size_t(j)*(w+1)+i];
-        for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
-            const int x0=std::max(i-r,0),x1=std::min(i+r+1,w),y0=std::max(j-r,0),y1=std::min(j+r+1,h);
-            const double mean=(sum[size_t(y1)*(w+1)+x1]-sum[size_t(y0)*(w+1)+x1]-sum[size_t(y1)*(w+1)+x0]
-                               +sum[size_t(y0)*(w+1)+x0])/double((x1-x0)*(y1-y0));
-            auto& v=image.rgba[4*(size_t(j)*w+i)+c];
-            v=uint8_t(std::clamp(std::lround(128+v-mean),0l,255l));
+        std::fill(columns.begin(),columns.end(),0);
+        for (int end=0;end<h+r;++end) {
+            auto* slot=ring.data()+size_t(end%stride)*w;
+            if (end>=stride) for (int i=0;i<w;++i) columns[i]-=slot[i];
+            if (end<h) {
+                const auto* row=image.rgba.data()+size_t(end)*w*4+c;
+                int total=0;
+                for (int k=0;k<w+r;++k) {
+                    if (k<w) total+=row[4*k];
+                    if (k>=stride) total-=row[4*(k-stride)];
+                    if (k>=r) {
+                        slot[k-r]=total;
+                        columns[k-r]+=total;
+                    }
+                }
+            }
+            if (end<r) continue;
+            const int j=end-r;
+            const int ny=std::min(h,end+1)-std::max(0,j-r);
+            for (int i=0;i<w;++i) {
+                const int nx=std::min(w,i+1+r)-std::max(0,i-r);
+                auto& v=image.rgba[4*(size_t(j)*w+i)+c];
+                v=uint8_t(std::clamp(std::lround(128+v-columns[i]/double(nx*ny)),0l,255l));
+            }
         }
     }
     for (size_t k=0;k<size_t(w)*h;++k) {
@@ -153,7 +172,7 @@ inline bool loadMap(const fs::path& data,const std::string& name,int w,int h,r::
     image.repeat=false;
     return true;
 }
-inline bool regionMap(const fs::path& data,int level,bool normal,bool geometryRelief,r::Image& image) {
+inline bool regionMap(const fs::path& data,int level,bool normal,bool geometryRelief,r::Image& image,bool native=false) {
     if (!loadMap(data,"field"+std::to_string(level)+(normal ? "-normal.jpg" : "-color.jpg"),
                  mapSize(level),mapSize(level),image)) return false;
     // The uniform region mesh carries the broad relief the 48 m
@@ -161,15 +180,15 @@ inline bool regionMap(const fs::path& data,int level,bool normal,bool geometryRe
     // 13-texel (~620 m) window: STRATA draws coarse clusters at tens
     // of kilometres, so that band must come from the map there.
     if (geometryRelief && level==0 && normal) highPass(image,6);
-    if (normal) facets(image,level);
+    if (normal) facets(image,level,native);
     return true;
 }
 // Keep the globe at full global coverage. Overlay the same tangent
 // material as the crater on its surrounding floor. The far margin
 // has zero coverage, including all clamped taps outside this inset.
-inline bool basinMap(const fs::path& data,bool normal,r::Image& image) {
+inline bool basinMap(const fs::path& data,bool normal,r::Image& image,bool sourceResolution=false) {
     if (!loadMap(data,normal ? "basin-normal.jpg" : "basin-color.jpg",4096,4096,image)) return false;
-    if (normal) facets(image,-1);
+    if (normal) facets(image,-1,sourceResolution);
     else for (int j=0;j<4096;++j) for (int i=0;i<4096;++i) {
         const double x=i+.5-2048,z=j+.5-2048;
         const double t=1-smooth(1330,2000,std::sqrt(x*x+z*z));
@@ -429,18 +448,24 @@ struct Landing {
     }
     // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
     // CPU only, on a worker thread; attach() then uploads it.
-    bool build(const Grid& land,const r::Material& surface,const fs::path& data) {
-        constexpr int w=1025;
-        std::vector<int16_t> h(w*w);
+    bool build(const Grid& land,const r::Material& surface,const fs::path& data,bool compact=false) {
+        constexpr int sourceWidth=1025;
+        std::vector<int16_t> h(sourceWidth*sourceWidth);
         std::ifstream dem(data/"v3"/"summit.i16",std::ios::binary);
         if (!dem.read(reinterpret_cast<char*>(h.data()),h.size()*2) || dem.peek()!=EOF) return false;
         for (auto v:h) if (v>6000 || v < -8500) return false;
-        std::array<double,w> axis;
-        for (int i=0;i<w;++i) {
+        // Preserve the full central chart and the original height samples
+        // through 2.6 km. Only thin the distant skirt of the summit mesh.
+        std::vector<int> sourceIndex;
+        std::vector<double> axis;
+        for (int i=0;i<sourceWidth;++i) {
             const int j=std::abs(i-512);
+            if (compact && ((j>192 && j%2) || (j>320 && j%4))) continue;
             const auto x=.15*std::expm1(std::min(128,j)*.051)+39*std::max(j-128,0);
-            axis[i]=i<512 ? -x : x;
+            axis.push_back(i<512 ? -x : x);
+            sourceIndex.push_back(i);
         }
+        const int w=int(axis.size());
         model=std::make_unique<r::Model>();
         auto& m=*model;
         m.path="genesis/lunar/landing";
@@ -452,7 +477,7 @@ struct Landing {
         auto at=[&](int i,int j)->r::ModelVertex& {return m.vertices[size_t(j*w+i)];};
         for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
             const double x=axis[i],z=axis[j],s=std::hypot(x,z);
-            const double source=.5*h[j*w+i]-land.centre-s*s/(2*radius);
+            const double source=.5*h[sourceIndex[j]*sourceWidth+sourceIndex[i]]-land.centre-s*s/(2*radius);
             const double pitch=std::min(39.,std::max(.4,.051*std::max(std::abs(x),std::abs(z))));
             double rough=0;
             for (int f=0;f<10;++f) {
@@ -496,7 +521,7 @@ struct Landing {
                                 : (u+t-1)*h(1,1)+(1-u)*h(0,1)+(1-t)*h(1,0));
         });
         if (!count) return false;
-        std::printf("Landing belt: %zu rocks.\n",count);
+        std::printf("Landing belt: %zu rocks, %zu vertices.\n",count,m.vertices.size());
         m.nodes.emplace_back().mesh=0;
         m.finalize();
         toned=m.materials;
@@ -523,7 +548,7 @@ struct Landing {
 };
 
 struct Source {
-    std::vector<r::Material> inset;
+    std::vector<r::Material> inset,centre;
     std::unique_ptr<r::Model> model;
     st::SceneStaging staging;
     st::PortableSource streaming;
@@ -771,6 +796,14 @@ struct Source {
         for (const auto& m:draw.model->meshes)
             for (const auto& p:m.primitives) stats.triangles+=p.indexCount/3;
         renderer.drawModel(draw);
+        if (!centre.empty()) {
+            draw.materials=&centre;
+            draw.tint.w=.985f;
+            renderer.drawModel(draw);
+            ++stats.drawn;
+            for (const auto& m:draw.model->meshes)
+                for (const auto& p:m.primitives) stats.triangles+=p.indexCount/3;
+        }
         if (!inset.empty() && !lent.empty()) {
             draw.materials=&inset;
             draw.tint.w=.985f;
@@ -800,8 +833,96 @@ class Region {
 public:
     enum State { Away,Loading,Ready,Broken };
     static constexpr size_t maps=2*levels+2;   // charts, then the globe's inset pair
-    void configure(const fs::path& folder,const Grid& land,const r::Material& material,bool relief) {
+    void configure(const fs::path& folder,const Grid& land,const r::Material& material,bool relief,bool budgeted=false) {
         data=folder; centre.centre=land.centre; surface=material; geometryRelief=relief;
+        limited=budgeted;
+        if (limited) {
+            proxy.materials={surface};
+            proxy.images.resize(2*levels);
+            for (auto& i:proxy.images) i.borrowedTexture=true;
+        }
+    }
+    r::Model* groundMaps() { return limited ? &proxy : mesh.model.get(); }
+
+    // Only the two charts participating in the octave blend are sampled.
+    // The local patch borrows fixed indices from a small proxy even before
+    // the summit mesh is needed. Retire handles after the last GPU reader.
+    bool focus(gfx::Device& dev,int level,bool basin,bool landing,bool native,bool distant) {
+        if (!limited) return true;
+        if (now!=Ready || level>=levels) return false;
+        const auto previousUse=lastUse;
+        lastUse=dev.gpuSubmissionFence();
+        if (activeLevel==level && compactNormals==native && distantBasin==distant && inset==basin && landing==bool(mesh.model)) return true;
+        Retired old{};
+        old.fence=previousUse;
+        for (size_t k=0;k<maps;++k) {
+            const bool field=k<2*levels;
+            const int index=int(k/2);
+            const bool need=field ? (level>=0 && (index==level || index==level-1)) : basin;
+            auto& image=charts[k];
+            const bool resize=field ? (native!=compactNormals && (index<2 || (k%2 && index>=6 && index<=10)))
+                                    : (level<0)!=(activeLevel<0) || distant!=distantBasin || native!=compactNormals;
+            if ((!need || resize) && image.tex.valid()) {
+                old.charts.push_back(std::move(image));
+                image={};
+            }
+        }
+        if (!landing && mesh.model) {
+            old.mesh=std::move(mesh);
+            mesh={};
+        }
+        if (!old.charts.empty() || old.mesh.model) {
+            if (old.fence && old.fence<=dev.gpuCompletedFence()) old.release(dev);
+            else retired.push_back(std::move(old));
+        }
+        for (size_t k=0;k<maps;++k) {
+            const bool field=k<2*levels;
+            const int index=int(k/2);
+            const bool need=field ? (level>=0 && (index==level || index==level-1)) : basin;
+            auto& image=charts[k];
+            if (need && !image.tex.valid()) {
+                const bool normal=k%2!=0;
+                const auto source=data/"v3"/((field ? "field"+std::to_string(index) : std::string("basin"))+
+                                               (normal ? "-normal.jpg" : "-color.jpg"));
+                const bool doubled=normal && !native && index>=6 && index<=10;
+                const int authored=field ? mapSize(index)*(doubled ? 2 : 1) : level<0 || distant ? 1024 : 4096;
+                const int side=native && authored==4096 ? 2048 : authored;
+                auto load=[&] {
+                    if (field) {
+                        if (!regionMap(data,index,normal,geometryRelief,image,native)) return false;
+                    } else if (!basinMap(data,normal,image,true)) return false;
+                    // Sample the authored mip chain at orbital scale.
+                    while (image.width>side) {
+                        image.rgba=r::bc_encode::nextMip(image.rgba,image.width,image.height,!normal,normal);
+                        image.width/=2;
+                        image.height/=2;
+                    }
+                    return true;
+                };
+                if (!cachedChart(dev,image,source,side,normal,!field,geometryRelief,load)) {
+                    stop(dev);
+                    return false;
+                }
+            }
+            if (field) {
+                proxy.images[k]=image;
+                proxy.images[k].borrowedTexture=true;
+            }
+        }
+        if (landing && !mesh.model) {
+            if (!mesh.build(centre,surface,data,true) || !mesh.attach(dev,proxy.images)) {
+                stop(dev);
+                return false;
+            }
+        } else if (landing) {
+            std::copy_n(proxy.images.begin(),2*levels,mesh.model->images.begin());
+            mesh.model->markMaterialChanged();
+        }
+        compactNormals=native;
+        distantBasin=distant;
+        activeLevel=level;
+        inset=basin;
+        return true;
     }
     State state() const { return now; }
     const std::vector<r::Image>& images() const { return charts; }
@@ -810,6 +931,11 @@ public:
         if (now!=Away) return;
         now=Loading;
         charts.assign(maps,{});
+        if (limited) {
+            activeLevel=-2;
+            now=Ready;
+            return;
+        }
         next=0;
         ground=std::async(std::launch::async,[this] {
             auto made=std::make_unique<Landing>();
@@ -820,7 +946,7 @@ public:
     // Upload at most one finished image per frame, or everything with `wait`.
     void advance(gfx::Device& dev,bool wait) {
         for (auto it=retired.begin();it!=retired.end();)
-            if (++it->age>6) { it->release(dev); it=retired.erase(it); } else ++it;
+            if (it->fence ? it->fence<=dev.gpuCompletedFence() : ++it->age>6) { it->release(dev); it=retired.erase(it); } else ++it;
         if (now!=Loading) return;
         do {
             while (next<maps && jobs.size()<6) {
@@ -857,6 +983,7 @@ public:
         settle();
         retired.push_back({std::move(charts),std::move(mesh),0});
         charts.clear();
+        for (auto& image:proxy.images) { image={}; image.borrowedTexture=true; }
         mesh={};
         now=Away;
     }
@@ -871,6 +998,7 @@ private:
         std::vector<r::Image> charts;
         Landing mesh;
         int age;
+        uint64_t fence=0;
         void release(gfx::Device& dev) {
             mesh.shutdown(dev);
             for (auto& image:charts) if (image.tex.valid()) dev.destroyTexture(image.tex);
@@ -892,6 +1020,10 @@ private:
     fs::path data;
     Grid centre;
     r::Material surface;
+    bool limited=false,inset=false,compactNormals=false,distantBasin=false;
+    uint64_t lastUse=0;
+    int activeLevel=-2;
+    r::Model proxy;
     bool geometryRelief=false;
     State now=Away;
     std::vector<r::Image> charts;
@@ -901,9 +1033,12 @@ private:
     std::future<std::unique_ptr<Landing>> ground;
     std::vector<Retired> retired;
 };
+#include "OrbitGrid.inl"
 } // namespace detail
 
 class WorldSurface {
+    detail::OrbitGrid orbit;
+    bool showGlobe=false,showCrater=false,showLanding=false;
     detail::Source sphere,crater;
     detail::Grid grid;
     detail::Region region;
@@ -918,15 +1053,23 @@ class WorldSurface {
 public:
     bool init(gfx::Device& dev,const fs::path& folder) {
         device=&dev;
-        const bool ok=grid.load(folder/"landing.i16") && sphere.init(dev,folder,grid,false) &&
-               crater.init(dev,folder,grid,true);
-        if (ok) region.configure(folder,grid,crater.model->materials.front(),crater.uniform);
+        const char* audit=std::getenv("GENESIS_LUNAR_AUDIT");
+        orbit.enabled=!(audit && std::string_view(audit)=="1") &&
+                      fs::exists(folder/"v5"/"globe.i16") && fs::exists(folder/"v4"/"region.i16");
+        orbit.data=folder;
+        if (!grid.load(folder/"landing.i16")) return false;
+        if (!budgeted() && (!sphere.init(dev,folder,grid,false) || !crater.init(dev,folder,grid,true))) {
+            shutdown(dev);
+            return false;
+        }
+        region.configure(folder,grid,budgeted() ? detail::OrbitGrid::surface() : crater.model->materials.front(),
+                         budgeted() || crater.uniform,budgeted());
         anchorCentre=grid.centre;
-        grid={};
-        if (!ok) shutdown(dev);
-        return ok;
+        std::vector<int16_t>().swap(grid.h);
+        return true;
     }
-    r::Model* ground() { return region.landing().model.get(); }
+    bool budgeted() const { return orbit.enabled; }
+    r::Model* ground() { return region.groundMaps(); }
     // Whether any of the region can be in view from a camera within `d`
     // metres of the site: the inset reaches 6.4 degrees from Copernicus and
     // 5 km relief shows 4.3 degrees beyond the smooth horizon.
@@ -938,6 +1081,11 @@ public:
     // ahead of the camera and a wider one behind. False: needed but missing.
     bool stream(double d,bool wait) {
         using detail::Region;
+        if (budgeted()) {
+            region.begin();
+            region.advance(*device,true);
+            return region.state()==Region::Ready;
+        }
         const bool held=region.state()==Region::Ready || region.state()==Region::Loading;
         const bool want=inView((held ? 2.2 : 1.6)*d);
         if (want) region.begin();
@@ -965,13 +1113,17 @@ public:
         return std::acos(std::clamp(std::sin(lat)*std::sin(detail::lat)+
                                     std::cos(lat)*std::cos(detail::lat)*std::cos(lon-detail::lon),-1.,1.));
     }
-    // Draw the Moon from another site: the globe is always resident there.
-    void setFrame(const r::mat4& m,bool site,double angle=0) { frame=m; elsewhere=site; separation=angle; }
+    void setFrame(const r::mat4& m,bool site,double angle=0,double latitude=detail::lat,double longitude=detail::lon) {
+        frame=m; elsewhere=site; separation=angle;
+        if (latitude!=orbit.latitude || longitude!=orbit.longitude) orbit.relocate=true;
+        orbit.latitude=latitude;
+        orbit.longitude=longitude;
+    }
     static float gain(double d) {
         return float(.17+.83*detail::smooth(0,1,std::log(d/950)/std::log(22000./950)));
     }
     static double units(double d) {return d<=200 ? 1 : 200/d;}
-    void setCamera(const r::Camera3D& camera,int w,int h) {
+    bool setCamera(const r::Camera3D& camera,int w,int h,double d,bool horizon) {
         const bool depth=device->info().clipDepthZeroToOne;
         passes={{camera.proj(float(w)/h,depth)*camera.view(),w,h,depth,.9f}};
         current={};
@@ -981,7 +1133,46 @@ public:
         const double u=v*sp*w/h;
         const double a=std::abs(std::cos(camera.yaw)),b=std::abs(std::sin(camera.yaw));
         footprint=std::max(1.7,2.065*std::max(a*u+b*v,a*v+b*u));
-        required=std::max(footprint,2.065*(a*u+b*v+std::abs(camera.target.x/camera.distance)));
+        required=std::max({footprint,2.065*(a*u+b*v+std::abs(camera.target.x/camera.distance)),
+                           2.065*(a*v+b*u+std::abs(camera.target.z/camera.distance))});
+        if (!budgeted()) return true;
+        // The landing rings reach 64 km. Leave room for their buried rim
+        // and for relief in the view footprint, including eastward offsets.
+        // The crater DEM reaches 89 km. For a footprint within 48 km
+        // the nearer region covers the globe, including foreshortening.
+        showGlobe=elsewhere ? d>6000 || required*d>40000 : d*required>98304;
+        const bool seen=inView(1.6*d) && (!elsewhere || showGlobe);
+        showCrater=seen && d>2200 && d<=1000000;
+        // A ground-level camera can still see beyond the local patch.
+        showLanding=!elsewhere && (d>4 || horizon) && d<110000;
+        const bool basin=seen && showGlobe;
+        const int level=showCrater || (showLanding && d<=2200)
+            ? std::clamp(int(std::floor(std::log2(196608./(d*required)))),0,detail::levels-1) : -1;
+        if (sphere.model && (!showGlobe || orbit.relocate)) sphere.shutdown(*device);
+        orbit.relocate=false;
+        if (crater.model && !showCrater) crater.shutdown(*device);
+        // At up to 1024 output pixels keep the authored 2048-pixel soil
+        // normals. Larger views also get the synthetic half-texel octave.
+        // Outside Copernicus, its inset subtends only a small orbital arc.
+        if (!region.focus(*device,level,basin,showLanding,w<=1024,elsewhere && separation>.5 && d>400000)) return false;
+        current.mapLevel=level;
+        const auto& images=region.images();
+        auto lend=[&](detail::Source& src,size_t offset,size_t n) {
+            if (src.lent.size()==n && std::equal(src.lent.begin(),src.lent.end(),images.begin()+offset,
+                    [](const auto& a,const auto& b){return a.tex==b.tex;})) return;
+            std::vector<r::Image> borrowed(images.begin()+offset,images.begin()+offset+n);
+            for (auto& item:borrowed) item.borrowedTexture=true;
+            src.lend(n ? borrowed.data() : images.data(),n);
+        };
+        if (showGlobe) {
+            if (!orbit.ensure(*device,sphere,grid,true)) return false;
+            lend(sphere,2*detail::levels,basin ? 2 : 0);
+        }
+        if (showCrater) {
+            if (!orbit.ensure(*device,crater,grid,false)) return false;
+            lend(crater,0,2*detail::levels);
+        }
+        return true;
     }
     void draw(r::Renderer3D& renderer,double d,uint64_t /*entity*/) {
         const float u=float(units(d));
@@ -993,19 +1184,19 @@ public:
         // changes continuously with distance, at any zoom speed.
         const double level=std::log2(196608./(d*required));
         const bool regional=region.state()==detail::Region::Ready;
-        if (regional && (!elsewhere || d>2200))
+        if (!budgeted() && regional && (!elsewhere || d>2200))
             current.mapLevel=std::clamp(int(std::floor(level)),0,detail::levels-1);
         if (current.mapLevel>0 && level-current.mapLevel<1) {
             current.oldWeight=float(std::min(.985,1-detail::smooth(0,1,level-current.mapLevel)));
             if (current.oldWeight>0) current.lod.add(current.mapLevel-1);
             else current.oldWeight=0;
         }
-        const bool global=d>22000 || elsewhere;
+        const bool global=budgeted() ? showGlobe : d>22000 || elsewhere;
         // A mesh-page globe has no resident geometry to fall back on, so it
         // keeps selecting clusters for as long as it is drawn.
-        if (d>420000 || (global && sphere.vertexPages)) sphere.select(world,passes,current);
+        if (!budgeted() && (d>420000 || (global && sphere.vertexPages))) sphere.select(world,passes,current);
         else sphere.alias.reset();
-        if (regional && d>2200) crater.select(world,passes,current);
+        if (!budgeted() && regional && d>2200) crater.select(world,passes,current);
         if (global) {
             sphere.draw(renderer,world,current);
             current.lod.add(0);
@@ -1014,8 +1205,9 @@ public:
         // Adapt the common map gain to the linear albedo of the grains
         // as a function of distance, never as a spotlight under the camera.
         const float k=gain(d);
-        if (regional && d>2200) crater.draw(renderer,world,current,k);
-        if (regional && d<1000000 && (!elsewhere || d>2200)) region.landing().draw(renderer,world,current,k);
+        if (budgeted() ? showCrater : regional && d>2200) crater.draw(renderer,world,current,k);
+        if (region.landing().model && (budgeted() ? showLanding : regional && d<1000000 && (!elsewhere || d>2200)))
+            region.landing().draw(renderer,world,current,k);
     }
     const Stats& stats() const { return current; }
     void shutdown(gfx::Device& dev) {region.shutdown(dev);crater.shutdown(dev); sphere.shutdown(dev);}

@@ -24,6 +24,12 @@
 #include <memory>
 #include <string>
 #include <vector>
+#if defined(__APPLE__) || defined(__unix__)
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace lunar::sites {
 namespace fs=std::filesystem;
@@ -72,12 +78,39 @@ struct Placement { r::mat4 local; bool visible=false; };
 // per cell that the flight renders (globe.i16, LDEM_16 cell centres).
 class Ground {
     static constexpr int rows=2880,cols=5760;
-    std::vector<int16_t> z;
+    static constexpr size_t cells=size_t(rows)*cols,bytes=cells*sizeof(int16_t);
+    std::vector<int16_t> fallback;
+#if defined(__APPLE__) || defined(__unix__)
+    struct Unmap {
+        void operator()(int16_t* data) const noexcept { ::munmap(data,bytes); }
+    };
+    // Only the two pole rows and cells queried by active missions need
+    // resident pages. The backing data is immutable during the flight.
+    std::unique_ptr<int16_t[],Unmap> mapped;
+    bool map(const fs::path& path) {
+        const int fd=::open(path.c_str(),O_RDONLY);
+        if (fd<0) return false;
+        struct stat info{};
+        void* data=MAP_FAILED;
+        if (::fstat(fd,&info)==0 && S_ISREG(info.st_mode) && info.st_size==off_t(bytes))
+            data=::mmap(nullptr,bytes,PROT_READ,MAP_PRIVATE,fd,0);
+        ::close(fd);
+        if (data==MAP_FAILED) return false;
+        mapped.reset(static_cast<int16_t*>(data));
+        return true;
+    }
+#endif
+    const int16_t* samples() const {
+#if defined(__APPLE__) || defined(__unix__)
+        if (mapped) return mapped.get();
+#endif
+        return fallback.data();
+    }
     double pole[2]{};
     double elevation(int i,int j) const {
         if (j<=0) return pole[0];
         if (j>=rows+1) return pole[1];
-        return .5*z[size_t(j-1)*cols+size_t(((i%cols)+cols)%cols)];
+        return .5*samples()[size_t(j-1)*cols+size_t(((i%cols)+cols)%cols)];
     }
     D3 vertex(int i,int j) const {
         const double phi=j<=0 ? 90*degree : j>=rows+1 ? -90*degree : (90-(j-.5)/16.)*degree;
@@ -86,9 +119,17 @@ class Ground {
     }
 public:
     bool load(const fs::path& path) {
-        z.resize(size_t(rows)*cols);
-        std::ifstream f(path,std::ios::binary);
-        if (!f.read(reinterpret_cast<char*>(z.data()),std::streamsize(z.size()*2)) || f.peek()!=EOF) return false;
+        *this=Ground{};
+#if defined(__APPLE__) || defined(__unix__)
+        if (!map(path))
+#endif
+        {
+            std::ifstream f(path,std::ios::binary);
+            if (!f) return false;
+            fallback.resize(cells);
+            if (!f.read(reinterpret_cast<char*>(fallback.data()),std::streamsize(bytes)) || f.peek()!=EOF) return false;
+        }
+        const auto* z=samples();
         double n=0,s=0;
         for (int i=0;i<cols;++i) { n+=z[size_t(i)]; s+=z[size_t(rows-1)*cols+size_t(i)]; }
         pole[0]=.5*n/cols; pole[1]=.5*s/cols;
@@ -113,6 +154,7 @@ struct Site { std::string id,name; double lat,lon; std::vector<int> missions; };
 
 class Sites {
     Ground ground;
+    fs::path data;
     std::vector<Site> list;
     std::array<std::unique_ptr<r::Model>,size_t(craft::Kind::Count)> models;
     std::unique_ptr<r::Model> trails,overview;
@@ -239,19 +281,27 @@ public:
         auto read=[](const std::string& file,std::string& out) {
             std::ifstream in(file,std::ios::binary);
             if (!in) return false;
-            out.assign(std::istreambuf_iterator<char>(in),{});
-            return true;
+            in.seekg(0,std::ios::end);
+            const auto length=in.tellg();
+            if (length<0) return false;
+            out.resize(size_t(length));
+            in.seekg(0);
+            return bool(in.read(out.data(),length));
         };
         std::vector<std::string> warnings;
         auto model=r::loadModel(path.string(),read,&warnings);
         if (!model || model->meshes.empty()) return nullptr;
         craft::texturize(*model);
+        size_t pixels=0;
+        for (const auto& image:model->images) pixels+=image.rgba.size();
+        std::printf("Lunar module: %zu vertices %zu meshBytes %zu decalBytes\n",
+            model->vertices.size(),model->vertices.size()*sizeof(r::ModelVertex)+model->indices.size()*sizeof(uint32_t),pixels);
         for (const auto& w:warnings) std::printf("Lunar sites: %s\n",w.c_str());
         return model;
     }
     bool init(gfx::Device& dev,World& ecs,const fs::path& folder) {
         device=&dev;
-        if (!ground.load(folder/"v5"/"globe.i16")) return false;
+        data=folder;
         aiverse::Json doc;
         try { doc=aiverse::Json::parseFile((folder/"sites.json").string()); } catch (...) { return false; }
         for (const auto& s:doc["sites"].items())
@@ -280,12 +330,6 @@ public:
                 trail.points.push_back({p[size_t(0)].toDouble()*degree,p[size_t(1)].toDouble()*degree});
             ecs.add<Trail>(ecs.create(),std::move(trail));
         }
-        for (size_t k=0;k<models.size();++k) {
-            models[k]=detailed(folder,craft::Kind(k));
-            if (!models[k]) models[k]=craft::build(craft::Kind(k));
-            if (!models[k] || !shared::Library::get().upload(dev,*models[k])) return false;
-        }
-        uploaded=true;
         std::printf("Lunar sites: %zu sites\n",list.size());
         return !list.empty();
     }
@@ -315,8 +359,37 @@ public:
 
     bool select(World& ecs,int index,double anchorLat,double anchorLon,double centre) {
         for (auto* m:{&trails,&overview}) if (*m) { r::releaseModel(*device,**m); m->reset(); }
+        // The global camera only needs the catalogue. Materialize meshes
+        // for the active missions, retaining shared vehicle types across
+        // visits. The caller has stopped all readers of the old elevation grid.
+        const bool hadGround=current>=0;
         current=index;
-        if (index<0) return true;
+        uploaded=false;
+        std::array<bool,size_t(craft::Kind::Count)> needed{};
+        ecs.each<Craft>([&](Entity,const Craft& k) {
+            if (here(k.mission)) needed[size_t(k.kind)]=true;
+        });
+        for (size_t k=0;k<models.size();++k) if (!needed[k] && models[k]) {
+            r::releaseModel(*device,*models[k]);
+            models[k].reset();
+        }
+        if (index<0) {
+            shared::Library::get().releaseCraft(*device);
+            ground={};
+            carved.clear();
+            return true;
+        }
+        if (!hadGround && !ground.load(data/"v5"/"globe.i16")) return false;
+        size_t activeTypes=0;
+        for (size_t k=0;k<models.size();++k) if (needed[k]) {
+            ++activeTypes;
+            if (models[k]) continue;
+            models[k]=detailed(data,craft::Kind(k));
+            if (!models[k]) models[k]=craft::build(craft::Kind(k));
+            if (!models[k] || !shared::Library::get().upload(*device,*models[k])) return false;
+        }
+        std::printf("Lunar spacecraft: %zu active model types\n",activeTypes);
+        uploaded=true;
         const auto& s=list[size_t(index)];
         // Up is the facet normal under the landing, so the local ground is
         // level at the origin however steep the slope (polar sites reach 20°+).

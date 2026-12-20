@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Демонстрация Apollo 11 · Грунт, освещение и веб
+
+Этап 96401e2564f80ad7f4199d3fba4dfdadd80ed0e5. [Демо](https://chromealex.github.io/AIVERSE-SDK-GENESIS/), [профиль и кадры](lunar-budget/README.md), [запуск](lunar-flight.md). Исходники в tools/reproduce/lunar. За движение отвечают FlightCamera.h и InputFlow, за рельеф SitePatch.h, LunarGravel.h, Terrain.h и Regolith.h, за фольгу LanderFoil.h. Сборка web_build.sh, упаковка web_stage.py, ветка gh-pages содержит только сайт. После изменений обновить её отдельным обычным коммитом. В Chrome с публичного URL 3,18 и 0,84 с, проверены WASD, колесо, TAA и небо.
+
+На Mac прошли genesis_lunar_flight --test, hardware, materials, charts, CTest lunar и dione 4/4, check_flight.py --adaptive --allow-native для Коперника и Apollo 11 (--east -5), по 11 кадров с 14 и 17 отрицательными контролями. --check-ground сохранил 389 камней и 3894 размеченных ячейки. Сняты горизонт Коперника с 2 м и повторный Apollo с 16 м. Последний отличается от контрольного кадра максимум на один код канала.
+
+Обе проверки памяти measure_flight.py и measure_demo.py завершились с кодом 1. При 960×540 пиковая память процесса в виде с горизонтом 959 МБ, на полном спуске до 1615 МБ, при экспорте PNG до 1308 МБ. Далее измерить перекрытие выгрузки GPU, загрузки карт и движущегося участка. Проверить угловатые гребни в браузере, прямоугольную табличку модуля и потерю мелких деталей на дальнем плане.
+
 ## Демо Луны · Аппараты и память
 
 Этап 24674810d1a3f3ab494e769f3ff40a8cc69cc681. [Кадры и замеры](lunar-craft/README.md), docs/lunar/craft/{enamel.png,foil/folds.png}, tools/reproduce/lunar/{Craft.h,CraftTextures.h,FoilLoad.h,Terrain.h,CMakeLists.txt,CheckHardware.cpp,CheckMaterials.cpp,measure_memory.py}. Геометрия посадочной ступени NASA расширяется при загрузке до 59 568 треугольников. Исправлены нормали, касательные, опоры и масштаб параметров PBR. Сгенерированы две исходные карты. У золотой и серебристой изоляции один комплект 2048².

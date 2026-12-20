@@ -92,9 +92,7 @@ Maps bake(const char* name,float normalStrength,Fn&& texel) {
 
 // Kapton / aluminised Mylar blanket, after flight photographs (Apollo 16 LM):
 // a crumpled sheet is a landscape of sharp folds of many sizes. The height
-// field is domain-warped ridged noise at several scales; brightness is baked
-// from its slope against a fixed light, so light and dark come from fold
-// tilt (no drawn seams): bright gold facing the sun, near-black amber away.
+// field drives the normal map; no solar direction is baked into the colour.
 inline Maps foil() {
     {   // photographic CC0 maps when shipped
         Maps loaded;
@@ -112,16 +110,12 @@ inline Maps foil() {
     };
     return bake("Blanket foil",10.f,[&](float x,float y) {
         const float h=height(x,y);
-        const float e=1.5f;
-        const float gx=(height(x+e,y)-height(x-e,y))/(2*e),gy=(height(x,y+e)-height(x,y-e))/(2*e);
-        const float slope=(-gx*.7f-gy*.7f)*34.f;                   // facing the light: > 0
-        const float lit=std::clamp(.40f+.85f*slope+.25f*(h-.5f),0.f,1.3f);
-        const float peak=std::pow(std::clamp(lit,0.f,1.f),1.6f);
+        const float ridge=std::clamp(h*.82f,0.f,1.f);
         Texel t{};
-        t.r=t.g=t.b=.50f+.44f*peak;
-        t.height=h*.6f;
-        t.rough=(.20f+.35f*(1-peak));
-        t.metal= .7f;
+        t.r=t.g=t.b=.58f+.35f*ridge;
+        t.height=h*.68f;
+        t.rough=.38f-.12f*ridge;
+        t.metal=.75f;
         return t;
     });
 }

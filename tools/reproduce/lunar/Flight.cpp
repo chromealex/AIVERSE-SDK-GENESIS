@@ -1,7 +1,9 @@
 // One continuous native view, from the orbital GLB to the modelled regolith.
 // Inputs affect only the presentation camera. Capture modes take no player input.
 #include "FlightCamera.h"
+#include "LunarSky.h"
 #include "FlightBench.h"
+#include "FlightProfile.h"
 #include "HUD.h"
 #include "Regolith.h"
 #include "SitePatch.h"
@@ -13,6 +15,11 @@
 #include "engine/render/Renderer3D.h"
 
 #include <atomic>
+#include <cstdlib>
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#include <malloc/malloc.h>
+#endif
 #include <locale>
 #include <sstream>
 #include <cstdio>
@@ -23,6 +30,33 @@
 
 namespace lunar::flight {
 namespace fs=std::filesystem;
+// Opt-in snapshots at ownership boundaries, including GPU readback. RSS,
+// physical footprint and renderer estimates overlap and are never summed.
+inline bool profileMemory() {
+    static const bool enabled=[] {
+        const auto* v=std::getenv("GENESIS_LUNAR_MEMORY");
+        return v && std::string_view(v)=="1";
+    }();
+    return enabled;
+}
+
+inline void memorySample(const char* stage) {
+#if defined(__APPLE__)
+    if (!profileMemory()) return;
+    task_vm_info_data_t vm{};
+    mach_msg_type_number_t count=TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(),TASK_VM_INFO,reinterpret_cast<task_info_t>(&vm),&count)!=KERN_SUCCESS ||
+        count<TASK_VM_INFO_REV1_COUNT) return;
+    std::printf("Lunar memory %s footprint=%llu peak=%llu rss=%llu compressed=%llu internal=%llu external=%llu graphics=%llu\n",stage,
+                (unsigned long long)vm.phys_footprint,
+                (unsigned long long)(count>=TASK_VM_INFO_REV3_COUNT ? vm.ledger_phys_footprint_peak : 0),
+                (unsigned long long)vm.resident_size,(unsigned long long)vm.compressed,
+                (unsigned long long)vm.internal,(unsigned long long)vm.external,
+                (unsigned long long)(count>=TASK_VM_INFO_REV3_COUNT ? vm.ledger_tag_graphics_footprint : 0));
+#else
+    (void)stage;
+#endif
+}
 enum class Mode { Interactive, Stops, Tour, Still };
 struct Options {
     fs::path data,output;
@@ -30,7 +64,8 @@ struct Options {
     Mode mode=Mode::Interactive;
     int first=0,frames=1081,width=1600,height=900;
     double distance=closeM;
-    double east=0,glide=0;
+    double east=0,glide=0,azimuth=0,tilt=0;
+    bool profile=false,horizon=false;
     bool checkGround=false,originalPitch=false,bench=false,single=false,detail=true,shadows=true;
     int count() const {
         if (mode==Mode::Stops) return int(stops.size())+1;
@@ -77,6 +112,7 @@ struct Options {
             s.imbue(std::locale::classic());
             return (s>>out) && s.eof();
         };
+        bool haveFrames=false;
         for (int i=2;i<argc;++i) {
             std::string_view flag=argv[i];
             if (flag=="--bench") bench=true;
@@ -89,6 +125,12 @@ struct Options {
                 if (!read(argv[++i],first)) return false;
             } else if (flag=="--off") detail=false;
             else if (flag=="--site" && i+1<argc) site=argv[++i];
+            else if (flag=="--horizon") horizon=true;
+            else if (flag=="--azimuth" && i+1<argc) {
+                if (!read(argv[++i],azimuth) || !std::isfinite(azimuth)) return false;
+            } else if (flag=="--tilt" && i+1<argc) {
+                if (!read(argv[++i],tilt) || !(std::abs(tilt)<=.9)) return false;
+            }
             else if (flag=="--glide" && i+1<argc) {
                 if (!read(argv[++i],glide)) return false;
             }
@@ -97,7 +139,20 @@ struct Options {
                 if (!read(argv[++i],width) || !read(argv[++i],height)) return false;
             } else if (flag=="--frames" && i+1<argc) {
                 if (!read(argv[++i],frames)) return false;
+                haveFrames=true;
             } else if (mode==Mode::Interactive && i+1<argc) {
+                if (flag=="--profile") {
+                    if (!read(argv[++i],distance)) return false;
+                    mode=Mode::Still;
+                    profile=true;
+                    continue;
+                }
+                if (flag=="--tour" && std::string_view(argv[i+1])=="--profile-motion") {
+                    ++i;
+                    mode=Mode::Tour;
+                    profile=true;
+                    continue;
+                }
                 if (flag=="--capture") mode=Mode::Stops;
                 else if (flag=="--tour") mode=Mode::Tour;
                 else if (flag=="--still" && i+2<argc) {
@@ -108,6 +163,12 @@ struct Options {
                 if (mode==Mode::Still && output.extension()!=".png") return false;
             } else return false;
         }
+        if (profile && mode==Mode::Still) {
+            if (!haveFrames) frames=90;
+            if (frames<60 || frames>120) return false;
+        }
+        if (profile && (single || checkGround)) return false;
+        if (horizon && mode!=Mode::Interactive && (mode!=Mode::Still || distance<2 || distance>40)) return false;
         // Keep the entire footprint inside the patch on the final approach.
         return (!bench || mode==Mode::Interactive) &&
                (!checkGround || (mode==Mode::Still && !site.empty())) &&
@@ -128,6 +189,7 @@ struct Flight {
     Entity view;
     Pilot pilot;
     FlightBench benchmark;
+    FlightProfile profile;
     Hud hud;
     render::Prisma prisma;
     render::Renderer3D renderer;
@@ -137,6 +199,7 @@ struct Flight {
     regolith::Patch patch;
     gfx::Device* device=nullptr;
     std::ofstream trace;
+    int trimmedLevel=-2;
     bool rendererReady=false,postReady=false,surfaceReady=false,patchWanted=false,patchReady=false,sitesReady=false;
     // Keep at most one readback in flight. One state transition per finished
     // image, independent of GPU latency, display frequency or the wall clock.
@@ -146,6 +209,17 @@ struct Flight {
     unsigned lastResident=0;
     bool complete=false,shadowsOn=true;
 
+    bool firstFrame=true,temporal=false;
+    void rendererSample(const char* stage) {
+        if (!profileMemory()) return;
+        memorySample(stage);
+        const auto rs=renderer.residentMemoryStats();
+        std::printf("Lunar renderer %s textures=%llu buffers=%llu lights=%llu uploads=%llu culling=%llu authored=%llu unknown=%zu\n",
+            stage,(unsigned long long)rs.liveTextureKnownBytes,(unsigned long long)rs.liveBufferKnownBytes,
+            (unsigned long long)rs.lightSystemKnownBytes,(unsigned long long)rs.persistentUploadKnownBytes,
+            (unsigned long long)rs.persistentCullKnownBytes,(unsigned long long)rs.gpuAuthoredKnownBytes,
+            rs.unknownTextures+rs.unknownBuffers);
+    }
     bool interactive() const { return options.mode==Mode::Interactive; }
     void fail(const char* reason) {
         std::fprintf(stderr,"Lunar flight: %s\n",reason);
@@ -155,13 +229,23 @@ struct Flight {
 
     void init(gfx::Device& dev) {
         device=&dev;
+#if defined(_WIN32)
+        if (!std::getenv("AIVERSE_PRISMA_JITTER")) _putenv_s("AIVERSE_PRISMA_JITTER","1");
+#else
+        setenv("AIVERSE_PRISMA_JITTER","1",0);
+#endif
+        memorySample("platform");
         rendererReady=renderer.init(dev);
         if (!rendererReady) return fail("Renderer3D initialization");
+        rendererSample("renderer");
         renderer.setShadowQuality(options.shadows ? render::ShadowQuality::High : render::ShadowQuality::Off);
         shadowsOn=options.shadows;
+        rendererSample("shadow");
         postReady=prisma.init(dev);
         if (!postReady) return fail("PRISMA initialization");
+        memorySample("prisma");
         if (!hud.init(dev)) return fail("HUD initialization");
+        memorySample("hud");
         std::vector<std::string> issues;
         prisma.configure(Json::parse(R"({"hdr":"on","effects":[]})"),
                          Json(),&issues);
@@ -169,15 +253,22 @@ struct Flight {
         index=options.first;
         if (!issues.empty() || !prisma.active()) return fail("postprocessing configuration");
         view=ecs.create();
-        ecs.add<Navigation>(view).showDetail=options.detail;
+        auto& navigation=ecs.add<Navigation>(view);
+        navigation.showDetail=options.detail;
+        navigation.horizon=options.horizon;
+        navigation.azimuth=options.azimuth;
+        navigation.tilt=options.tilt;
+        if (navigation.horizon) navigation.set(16);
         // The entire footprint of a terminal still lies inside the patch.
-        if (!options.bench && (interactive() || options.position(index)>4 || !options.site.empty())) {
+        if (!options.bench && (interactive() || options.horizon || options.position(index)>4 || !options.site.empty())) {
             surfaceReady=surface.init(dev,options.data);
             if (!surfaceReady) return fail("terrain initialization");
+            memorySample("surface");
             ecs.add<Body>(ecs.create(),Body{false});
             // Landing sites need the whole-Moon base grid and its height data.
             sitesReady=fs::exists(options.data/"sites.json") && fs::exists(options.data/"v5"/"globe.i16") &&
                        places.init(dev,ecs,options.data);
+                       memorySample("sites");
             if (!options.site.empty()) {
                 const int at=sitesReady ? places.find(options.site) : -1;
                 if (at<0 || !visit(at)) return fail("unknown landing site");
@@ -186,10 +277,9 @@ struct Flight {
         }
         if (options.mode!=Mode::Still || (options.distance<=4000 && options.site.empty())) {
             patchWanted=true;
-            if (places.active()<0 && !groundCopernicus()) return fail("regolith initialization");
             ecs.add<Body>(ecs.create(),Body{true});
         }
-        if (!interactive()) {
+        if (!interactive() && !options.profile) {
             fs::create_directories(options.path(0).parent_path());
             if (options.mode!=Mode::Still) {
                 trace.open(options.output/"flight.csv");
@@ -205,7 +295,8 @@ struct Flight {
     // The modelled regolith at Copernicus and the maps around it.
     bool groundCopernicus() {
         if (surfaceReady && !surface.stream(0,true)) return false;
-        if (patchWanted && !patchReady) patchReady=patch.init(*device,surface.ground());
+        if (patchWanted && !patchReady) patchReady=patch.init(*device,surface.ground(),surface.budgeted());
+        memorySample("regolith");
         return !patchWanted || patchReady;
     }
 
@@ -214,19 +305,27 @@ struct Flight {
         ground.release(*device);
         if (!places.select(ecs,at,terrain::WorldSurface::anchorLatitude(),
                            terrain::WorldSurface::anchorLongitude(),surface.centre())) return false;
+        ecs.get<Navigation>(view).recenter();
+        prisma.resetMotionHistory();
+        memorySample("select");
         if (at>=0) {
+            // The close patch borrows regional maps. Release it before
+            // changing their owner and allocating the landing ground.
+            if (patchReady) { patch.shutdown(*device); patchReady=false; }
             // Real relief around the landing; the globe beneath is lowered so
             // that the patch always covers it.
             auto base=[&](float x,float z){return places.heightAt(x,z);};
             ground.begin(places.carves(),0x51e0u+uint32_t(at),base);
-            ground.update(*device,0,0,true);   // the first pair is built around the landing
+            // The landing rings enter at 110 km. Keep them out of the
+            // orbital working set until then, including during a site tour.
+            if (options.checkGround || options.mode==Mode::Still || !surface.budgeted())
+                ground.update(*device,0,0,true);
+            memorySample("landing");
             surface.setFrame(render::mat4::translate({0,-site::SitePatch::sink,0})*places.anchorToSite(),true,
-                             terrain::WorldSurface::fromAnchor(places.site()->lat,places.site()->lon));
-            // The patch borrows the region's maps, which may now go away.
-            if (patchReady) { patch.shutdown(*device); patchReady=false; }
+                             terrain::WorldSurface::fromAnchor(places.site()->lat,places.site()->lon),
+                             places.site()->lat,places.site()->lon);
         } else {
             surface.setFrame(render::mat4{},false);
-            if (!groundCopernicus()) return false;
         }
         std::printf("Lunar site: %s\n",at>=0 ? places.site()->name.c_str() : "Copernicus");
         std::fflush(stdout);
@@ -236,8 +335,10 @@ struct Flight {
     void capture(gfx::Device& dev) {
         status=Pending;
         dev.captureNextFrame([this,path=options.path(index)](int w,int h,std::vector<uint8_t> pixels) {
+            memorySample("readback");
             if (w<=0 || h<=0 || pixels.size()!=size_t(w)*h*4) { status=Failed; return; }
             const auto png=data::pngEncodeRgba8Stored(w,h,pixels);
+            memorySample("png");
             std::ofstream out(path,std::ios::binary);
             out.write(reinterpret_cast<const char*>(png.data()),std::streamsize(png.size()));
             out.close();
@@ -267,6 +368,11 @@ struct Flight {
             if (!trace) fail("cannot write capture table");
         }
         if (options.mode!=Mode::Tour || index==0 || index==options.frames-1) {
+            const auto memory=prisma.memoryStats();
+            const auto pending=prisma.retirementStats();
+            std::printf("PRISMA liveBytes=%llu pendingBytes=%llu unknownTextures=%zu samplesPerAxis=%u\n",
+                        (unsigned long long)memory.liveKnownBytes,(unsigned long long)pending.knownPendingBytes,
+                        memory.unknownTextures,unsigned(prisma.stats().macroRasterSamplesPerAxis));
             std::printf("Frame %d d=%.6g m MACRO %llu/%llu/%llu grains3=%llu pages=%u strata=%d\n",
                         index,nav.distance,(unsigned long long)tiers[1],(unsigned long long)tiers[2],
                         (unsigned long long)tiers[3],(unsigned long long)granular[3],stats.resident,int(stats.strata));
@@ -286,7 +392,14 @@ struct Flight {
     }
 
     void frame(gfx::Device& dev,double dt) {
+        if (profileMemory()) memorySample("frame");
         if (status==Failed) return fail("initialization or readback");
+        if (options.profile && !profile.advance(dev,options.frames-options.first,index,
+                                                options.mode==Mode::Tour,options.first)) {
+            if (!dev.gpuHealthy()) return fail("profile GPU");
+            complete=true;
+            return platform::requestQuit();
+        }
         if (status==Written) {
             status=Idle;
             waiting=settle=stable=0;
@@ -313,6 +426,11 @@ struct Flight {
         const bool away=places.active()>=0;
         // The base grid is 1.9 km per cell: stop a few metres above a site.
         if (away) { nav.goal=std::max(nav.goal,2.); nav.distance=std::max(nav.distance,2.); }
+        // Avoid holding the close mesh at orbital distances. The 1 km
+        // hysteresis prevents repeated rebuilds across the draw threshold.
+        if (!away && patchWanted && !patchReady && nav.distance<=4000 && !groundCopernicus())
+            return fail("regolith initialization");
+        if (patchReady && nav.distance>5000) { patch.shutdown(*device); patchReady=false; }
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
         const int warmup=options.mode==Mode::Tour && index>options.first ? 1 : 10;
         // STRATA refines one hierarchy level per frame. A still waits until the
@@ -330,7 +448,11 @@ struct Flight {
             lastResident=t.resident;
             settled=stable>=(tour ? 3 : 12) || settle>=(tour ? 90 : 600);
         }
-        const bool record=!interactive() && status==Idle && settle++>=warmup && settled;
+        // The budgeted still loads its maps, adaptive mesh, and any moving
+        // ground synchronously before drawing. There is no STRATA queue to
+        // settle here. Keep normal warmup for streamed and multi-frame runs.
+        const bool immediate=options.mode==Mode::Still && !nav.horizon && nav.distance<120000 && (!surfaceReady || surface.budgeted());
+        const bool record=!options.profile && !interactive() && status==Idle && (immediate || (settle++>=warmup && settled));
         if (record) capture(dev);
         const double d=nav.distance;
         const double units=terrain::WorldSurface::units(d);
@@ -343,7 +465,11 @@ struct Flight {
         }
         camera.target.x=float(options.eastAt(index)*units);
         // Keep an interactive low orbit above local relief on the approach.
-        if (d<=16) {
+        if (interactive() || nav.horizon) {
+            nav.place(camera,units,away,[&](double x,double z)->double {
+                return away ? places.heightAt(x,z) : patchReady ? patch.height(x,z) : 0.;
+            });
+        } else if (d<=16) {
             const auto eye=camera.eye();
             const double ground=away ? 0 : patch.height(eye.x,eye.z);
             if (eye.y<ground+.07*d)
@@ -355,36 +481,43 @@ struct Flight {
         // Smooth manual exposure into the dark regolith. The incoming
         // direction in the tangent frame stays fixed over the whole flight.
         light.sunIntensity=float(1.03+.70*(1-Navigation::blend(d,16,600)));
-        light.skyColor={.014f,.014f,.016f};
-        light.groundColor={.006f,.006f,.007f};
+        // The native GGX shader samples both hemispheres for indirect diffuse
+        // and specular light. The inputs are sRGB, whereas the Lambertian
+        // bounce estimate uses linear incident sunlight and ground albedo.
+        // Fade out before orbital distances where the images carry lighting.
+        const float local=float(1-Navigation::blend(d,200,4000));
+        const float bounce=local*light.sunIntensity*.42f/std::sqrt(1.f+.42f*.42f+.05f*.05f);
+        const auto encode=[](float x) {
+            return x<=.0031308f ? 12.92f*x : 1.055f*std::pow(x,1.f/2.4f)-.055f;
+        };
+        // Faint secondary light from relief and hardware. Keep horizontal
+        // receivers near black and allow vertical faces to reflect the soil.
+        const float fill=encode((away ? .014f : .006f)*bounce);
+        light.skyColor={fill,fill,fill};
+        light.groundColor={encode(.080f*bounce),encode(.076f*bounce),encode(.072f*bounce)};
         light.fogColor={};
         light.fogDensity=0;
-        {   // The Moon has no air: PRISMA's physical sky with scattering off is a
-            // black sky with stars and the sun's disk, and a sharp horizon.
-            render::PhysicalSkySettings sky;
-            // A roll-free down-looking camera cannot see the sky when its
-            // top ray is well below the horizon. PRISMA can then resolve
-            // supersampled terrain without the physical sky pass.
-            const bool groundOnly=d<=120 && camera.pitch-.5f*camera.fovY>.25f;
-            sky.enabled=!groundOnly;
-            sky.clouds=false;
-            sky.godRays=false;
-            sky.rayleigh=0;
-            sky.mie=0;
-            sky.haze=0;
-            sky.moon=false;
-            sky.stars=false;
-            sky.starBrightness=.6f;
-            sky.starDensity=.6f;
-            sky.milkyWay=.12f;
-            sky.groundAlbedo={.11f,.105f,.10f};
-            sky.nightGlow=0;
-            sky.planetRadius=1737400;
-            sky.atmosphereHeight=1000;
-            sky.rayleighHeight=1;
-            sky.mieHeight=1;
-            prisma.setPhysicalSky(sky);
+        // A roll-free view may see vacuum beyond the curved lunar limb
+        // even while its upper ray points below the local horizontal.
+        const double altitude=std::max(0.,double(camera.eye().y)/units);
+        const double dip=std::acos(1737400./(1737400.+altitude));
+        const double corner=std::atan(std::tan(.5*camera.fovY)*std::hypot(1.,double(w)/h));
+        const bool seesSky=nav.horizon || camera.pitch<=dip+corner;
+        // Canonical PRISMA temporal resolve owns jitter and history on
+        // sky views. Preserve MACRO spatial supersampling on downward shots.
+        const bool wantTemporal=seesSky && !options.single;
+        if (temporal!=wantTemporal) {
+            temporal=wantTemporal;
+            std::vector<std::string> issues;
+            prisma.configure(Json::parse(temporal ? R"({"hdr":"on","effects":[
+                {"type":"temporalResolve","historyWeight":0.86,"jitterPixels":0.5,"minQuality":"high"},
+                {"type":"fxaa"}]})" : R"({"hdr":"on","effects":[]})"),Json(),&issues);
+            if (!issues.empty()) return fail("temporal configuration");
         }
+        const double latitude=away ? places.site()->lat : terrain::WorldSurface::anchorLatitude();
+        prisma.setPhysicalSky(lunarSky(latitude,units,seesSky));
+        if (firstFrame) std::printf("Lunar physical sky enabled=%d stars=%d vacuum=1\n",
+            int(prisma.physicalSky().enabled),int(prisma.physicalSky().stars));
         light.shadowSoftness=std::clamp(float(d*units*.0004),.00001f,.05f);
         light.srgbModels=true;
         // Fit a single shadow map to the visible neighbourhood in scaled
@@ -400,17 +533,43 @@ struct Flight {
         }
         const float reach=camera.distance*1.25f;
         const float pad=std::clamp(.05f*reach,.01f,10.f);
-        renderer.setShadowBounds({-reach,-reach,-reach},{reach,.35f*reach,reach});
+        // Under the low Sun the 4 m tall descent module can cast a shadow
+        // almost 10 m east. Include the up-sun caster, even on offset views.
+        const float height=away ? 4.5f*float(units) : 0.f;
+        const float top=std::max(.35f*reach,height);
+        const float extension=height/light.sunDir.y;
+        renderer.setShadowBounds(camera.target+render::float3{-reach-extension,-reach,-reach},
+                                 camera.target+render::float3{reach,top,reach+extension*light.sunDir.z});
         renderer.setShadowPrecision(pad,pad,pad,1.35f,3.0f);
         if (surfaceReady) {
             // Captures wait for the maps, so a frame never depends on timing.
-            if (!surface.stream(d,!interactive())) return fail("Copernicus maps");
-            surface.setCamera(camera,w,h);
+            if (!surface.stream(d,!interactive() && !options.profile)) return fail("Copernicus maps");
+            if (firstFrame) memorySample("maps");
+            if (!surface.setCamera(camera,w,h,d,nav.horizon)) return fail("streaming terrain");
+            if (firstFrame) memorySample("camera");
+            if (patchReady && !away && surface.budgeted()) patch.refreshCharts(surface.ground());
         }
-        const int axis=options.single ? 1 : (!interactive() && d<=7 ? 4 : 2);
-        prisma.setMacroRasterSampling(axis);
+        const int axis=options.single ? 1 : (!interactive() && !options.profile && d<=7 ? 4 : 2);
+        // 8 Mi samples allow 4x per axis at 960x540 and 2x at full HD.
+        // Retain the native quality floor for larger outputs where possible.
+        const uint64_t budget=std::min<uint64_t>(render::macro::maxRasterSampleBudget,
+            std::max<uint64_t>(8ull<<20,4ull*w*h));
+        prisma.setMacroRasterSampling(axis,surface.budgeted() ? budget : render::macro::maxRasterSampleBudget);
         const auto [rw,rh]=prisma.renderSizeForOutput(w,h);
-        renderer.beginScene(camera,rw,rh);
+        if (away && d<=110000 && !ground.ready()) ground.update(dev,0,0,true);
+        if (patchReady && !away && !patch.updateFragments(dev,d,camera.fovY,h,axis))
+            return fail("lunar fragments");
+#if defined(__APPLE__)
+        // Return decoder scratch pages at residency changes, outside steady frames.
+        const int active=(surfaceReady ? surface.stats().mapLevel : -1)
+            + (away && ground.ready() ? 32 : 0) + (patchReady ? 64 : 0);
+        if (firstFrame || trimmedLevel!=active) {
+            malloc_zone_pressure_relief(nullptr,0);
+            trimmedLevel=active;
+        }
+#endif
+        renderer.beginScene(temporal ? prisma.jitteredCamera(camera,rw,rh) : camera,rw,rh);
+        if (firstFrame) rendererSample("beginScene");
         ecs.each<Body>([&](Entity id,const Body& body) {
             if (body.local && d<=4000 && !away) {
                 const auto& map=surface.stats();
@@ -429,13 +588,13 @@ struct Flight {
                     patch.draw(renderer,id.packed(),false,float(units),map.mapLevel-1,gain,f*old,
                                field ? 2e-5f : 0);
             }
-            if (!body.local && (d>4 || away)) surface.draw(renderer,d,id.packed());
+            if (!body.local && (d>4 || away || nav.horizon)) surface.draw(renderer,d,id.packed());
         });
         bool siteDrawn=false;
         if (away) {
             {
                 const auto eye=camera.eye();
-                if (d<=1500) ground.update(*device,float(eye.x/units),float(eye.z/units),options.mode==Mode::Still);
+                if (d<=1500) ground.update(*device,float(eye.x/units),float(eye.z/units),!options.profile && options.mode==Mode::Still);
             }
             siteDrawn=ground.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
             places.draw(ecs,renderer,float(units),d);
@@ -447,7 +606,13 @@ struct Flight {
         // after the grain pass. Individual draws use material overrides for OFF.
         renderer.setMacroAutoDetail(nav.showDetail && units==1);
         renderer.render(pass,&prisma);
+        if (firstFrame || record) rendererSample("render");
         renderer.resolvePrisma();
+        if (record || (options.profile && firstFrame))
+            std::printf("Lunar sky=%d taa=%d jitter=%d\n",int(prisma.stats().physicalSkyEncoded),
+                int(prisma.stats().temporalResolved),int(prisma.stats().temporalJittered));
+        if (firstFrame || record) rendererSample("resolve");
+        firstFrame=false;
         terrain::Stats stats{};
         if (d>4 || away) stats=surface.stats();
         stats.site=siteDrawn;
@@ -457,10 +622,13 @@ struct Flight {
             !away && d<=fieldNear ? "LOD LOCAL" : stats.lod.label("LOD");
         hud.draw(w,h,surfaceLabel,stats.depth.label("STRATA"),stats.macro.label("MACRO"));
         if (record) report(nav,camera,units,w,h,stats);
+        if (options.profile) profile.record(dev,d,prisma.stats().macroRasterSamplesPerAxis);
     }
 
     void shutdown() {
+        if (device) profile.stop(*device);
         pilot.cancel();
+        memorySample("shutdown");
         if (device) hud.shutdown(*device);
         if (sitesReady) places.shutdown();
         if (device) ground.release(*device);
@@ -484,7 +652,7 @@ int aiverseMain(int argc,char** argv) {
         }
         if (!app.options.parse(argc,argv)) {
             std::fprintf(stderr,"usage: genesis_lunar_flight DATA [--capture DIR | --tour DIR --frames N [--start I] | "
-                                "--still metres frame.png] [--v2-pitch] [--off] [--bench] [--east metres] [--site ID] [--check-ground] [--single-sample] [--no-shadows] [--size W H]\n");
+                                "--still metres frame.png | --profile metres [--frames 60..120] | --tour --profile-motion [--frames N]] [--v2-pitch] [--off] [--bench] [--east metres] [--site ID] [--horizon] [--azimuth radians] [--tilt radians] [--check-ground] [--single-sample] [--no-shadows] [--size W H]\n");
             return 2;
         }
     } catch (const std::exception&) {

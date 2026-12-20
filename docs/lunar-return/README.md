@@ -1,6 +1,6 @@
 # Lunar ground during an excursion
 
-A11_LM, Metal, 960 × 540. The fixed 28 m square retained 392 stones and
+Historical capture before the [adaptive demo](../lunar-budget/README.md). A11_LM, Metal, 960 × 540. The fixed 28 m square retained 392 stones and
 3,873 marked cells as the camera ground moved. The return frame differs
 from the starting view by at most one code per RGB channel. This measures
 settled views. It cannot rule out a hitch or shimmer during travel.

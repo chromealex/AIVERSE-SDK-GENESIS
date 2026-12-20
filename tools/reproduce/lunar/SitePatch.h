@@ -11,6 +11,7 @@
 // patch dives below the globe, so no step shows.
 #pragma once
 #include "Regolith.h"
+#include "LunarGravel.h"
 #include "Sites.h"
 
 #include <cmath>
@@ -52,7 +53,7 @@ public:
     // The permanent landing occupies exactly [-14,14]^2. Both lattice
     // pitches divide 14 and snap, so no triangle crosses this boundary.
     bool mobile=false;
-    size_t stoneCount=0;
+    size_t stoneCount=0,meshBytes=0;
     size_t impressions() const { return std::count_if(occupied.begin(),occupied.end(),[](auto n){return n!=0;}); }
     static float siteExtent(float x,float z) { return std::max(std::abs(x),std::abs(z)); }
     static bool reserved(float x,float z) { return siteExtent(x,z)<sites::Sites::patchHalf; }
@@ -94,39 +95,57 @@ public:
         model->path="genesis/lunar/site";
         model->batching.autoLod=false;
         model->meshes.emplace_back();
-        r::Material dust;
-        dust.name="Lunar fines";
-        dust.macro=regolith::soil();
-        dust.normalTex=0;
-        model->images.push_back(Patch::aggregate());
-        dust.roughness=.96f;
-        dust.baseColor={.236f,.222f,.208f,1};   // matches the base globe's tone
-        model->materials.push_back(dust);
-        mesh(*model,seed);
+        addFines(*model,"Lunar fines");
         Patch rocks;
         rocks.detailRadius=half;
         rocks.detailLarge=.22f;
         rocks.detailMid=.07f;
         rocks.contactDarkening=false;
         scatter(rocks,seed);
+        auto gridIndex=mesh(*model,seed,rocks);
+        std::vector<float>().swap(rest);
         stoneCount=rocks.stones.size();
         if (stoneCount) rocks.rockField(*model,[&](float x,float z){return double(height(x,z));},true);
         for (const auto& f:rocks.stones) {   // short-range contact darkening
             const float reach=f.diameter*1.5f;
             each(f.x,f.z,f.x,f.z,reach,[&](int i,int j,float px,float pz) {
                 const float u=(px-f.x)/f.diameter,v=(pz-f.z)/f.diameter;
-                auto& color=model->vertices[size_t(j)*side+i].color;
+                const auto index=gridIndex[size_t(j)*side+i];
+                if (index==absent) return;
+                auto& color=model->vertices[index].color;
                 color=Patch::grey(float(color&255u)/255.f*(1-.74f*std::exp(-6.f*(u*u+v*v))));
             });
         }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
+        std::vector<uint32_t>().swap(gridIndex);
         if (!fine && withRings) {
-        rings[3]=ring(240,961,seed+4,0,false,.9f);
-        rings[0]=ring(1250,801,seed+4,240,false,.9f);
-        rings[1]=ring(8000,641,seed+4,1250,false,.9f);
-        rings[2]=ring(64000,641,seed+4,8000,true,.9f);
+            rings[3]=ring(240,385,seed+4,0,false,.9f);
+            rings[0]=ring(1250,225,seed+4,240,false,.9f);
+            rings[1]=ring(8000,225,seed+4,1250,false,.9f);
+            rings[2]=ring(64000,225,seed+4,8000,true,.9f);
         }
+        if (withRings && !fine) {
+            // The first 60 m of this ring follow an exact 0.5 m lattice.
+            const auto& bed=rings[3]->vertices;
+            chips=flight::gravel([&](float x,float z) {
+                const float extent=siteExtent(x,z);
+                const float i=x/lattice+192,j=z/lattice+192;
+                const int a=int(i),b=int(j);
+                const float u=i-a,v=j-b;
+                const auto y=[&](int dx,int dz){return bed[(b+dz)*385+a+dx].pos.y;};
+                const float base=u+v<=1 ? y(0,0)*(1-u-v)+y(1,0)*u+y(0,1)*v
+                    : y(1,1)*(u+v-1)+y(0,1)*(1-u)+y(1,0)*(1-v);
+                return extent<half ? std::max(base,height(x,z)) : base;
+            });
+        }
+        shutdownCpu();
+        auto bytes=[](const r::Model& m) {
+            return m.vertices.size()*sizeof(r::ModelVertex)+m.indices.size()*sizeof(uint32_t);
+        };
+        meshBytes=bytes(*model)+(chips ? bytes(*chips) : 0);
+        for (const auto& m:rings) if (m) meshBytes+=bytes(*m);
+        std::printf("ground mesh: mobile=%d fine=%d bytes=%zu\n",int(mobile),int(fine),meshBytes);
         std::printf("site patch: %zu vertices, %zu triangles, %zu stones, %zu paths\n",
                     model->vertices.size(),model->indices.size()/3,rocks.stones.size(),carved.size());
         return true;
@@ -134,6 +153,10 @@ public:
     bool upload(aiverse::gfx::Device& dev) {
         if (!model) return false;
         if (!shared::Library::get().upload(dev,*model)) { model.reset(); return false; }
+        if (chips && !r::uploadModel(dev,*chips)) {
+            r::releaseModel(dev,*model);
+            return false;
+        }
         for (auto& m:rings) if (m && !shared::Library::get().upload(dev,*m)) m.reset();
         // Keep overrides alive until the queued draws have been rendered.
         auto withoutDetail=[](const r::Model& src) {
@@ -150,6 +173,8 @@ public:
     void release(aiverse::gfx::Device& dev) {
         if (uploaded) for (auto& m:rings) if (m) r::releaseModel(dev,*m);
         for (auto& m:rings) m.reset();
+        if (chips && uploaded) r::releaseModel(dev,*chips);
+        chips.reset();
         if (model && uploaded) r::releaseModel(dev,*model);
         model.reset();
         uploaded=false;
@@ -189,6 +214,12 @@ public:
         d.persistentId=id;
         d.world=r::mat4::scale({units,units,units})*r::mat4::translate({ox,0,oz});
         renderer.drawModel(d);
+        if (chips && distance<=400) {
+            d.model=chips.get();
+            d.materials=nullptr;
+            d.persistentId=id+5;
+            renderer.drawModel(d);
+        }
         return true;
     }
     // Ground height at site metres, for placing stones.
@@ -204,6 +235,7 @@ public:
 private:
     std::vector<sites::Carve> carved;
     std::function<float(float,float)> baseHeight;
+    std::unique_ptr<r::Model> chips;
     std::array<std::unique_ptr<r::Model>,4> rings;   // +-1.25 km, +-8 km, +-64 km
     std::vector<std::array<float,2>> printed;
     std::vector<float> heights,rest;
@@ -219,6 +251,55 @@ private:
         const float t=std::clamp((x-a)/(b-a),0.f,1.f);
         return t*t*(3-2*t);
     }
+    // Keep only small aggregates (7–133 mm) on the repeating 3.2768 m
+    // chart. The larger patches of darker ejecta live in site coordinates.
+    static std::vector<r::Image> pigment() {
+        constexpr int n=1024;
+        std::vector<r::Image> maps(1);
+        auto& image=maps.front();
+        image.name="Lunar fines pigment";
+        image.width=image.height=n;
+        image.repeat=true;
+        image.rgba.resize(n*n*4,255);
+        auto field=[](float x,float z) {
+            return 37.f*Patch::noise(x,z,41.5f,180)+55.f*Patch::noise(x,z,15.2f,181)
+                 + 66.f*Patch::noise(x,z,6.1f,182)+78.f*Patch::noise(x,z,2.3f,183);
+        };
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            // Wrap the spectrum through a narrow strip at each seam.
+            const float u=smooth(n-96,n,i),v=smooth(n-96,n,j);
+            auto row=[&](int y) {
+                return u>0 ? std::lerp(field(i,y),field(i-n,y),u) : field(i,y);
+            };
+            const float f=v>0 ? std::lerp(row(j),row(j-n),v) : row(j);
+            const auto grey=uint8_t(std::clamp(224.f+f,96.f,255.f));
+            const int k=4*(j*n+i);
+            image.rgba[k]=image.rgba[k+1]=image.rgba[k+2]=grey;
+        }
+        return maps;
+    }
+    static void addFines(r::Model& m,const char* name) {
+        auto& dust=m.materials.emplace_back();
+        dust.name=name;
+        dust.macro=regolith::soil();
+        dust.roughness=.96f;
+        dust.normalTex=int(m.images.size());
+        m.images.push_back(Patch::aggregate());
+        dust.baseTex=int(m.images.size());
+        m.images.push_back(shared::Library::get().reference("surface pigment",0,pigment));
+        dust.baseColor={.316f,.297f,.279f,1};   // compensate mean linear albedo of the chart
+    }
+    // The same outer tone on the patch skirt and all rings, including
+    // when a moving patch is rebuilt away from the original landing.
+    static float outerTone(float x,float z,uint32_t seed,float tone) {
+        const double k=65536./37.;
+        const float nz=float(aiverse::gen::gradNoise2(int64_t(x*k)+917,int64_t(z*k)-3311,seed))/65536.f;
+        const float broad=Patch::noise(x,z,11.3f,seed+21);
+        const float medium=Patch::noise(x,z,3.8f,seed+22);
+        const float coarse=Patch::noise(x,z,1.4f,seed+23);
+        const float gain=smooth(7.f,15.f,std::max(std::abs(x),std::abs(z)));
+        return .83f+.16f*nz*tone+gain*(.20f*broad+.25f*medium+.30f*coarse+.24f*Patch::noise(x,z,.62f,seed+24));
+    }
     // Gentle undulation and the rim that dives under the lowered globe.
     float ground(float x,float z,uint32_t seed) const {
         x+=ox; z+=oz;
@@ -226,7 +307,7 @@ private:
             const double k=65536./period;
             return float(aiverse::gen::gradNoise2(int64_t(x*k)+17317,int64_t(z*k)-27135,seed+s))/65536.f;
         };
-        float h=.060f*n(3.1f,11)+.030f*n(1.3f,12)+.012f*n(.55f,13)+.004f*n(.21f,14)+.0012f*n(.083f,15);
+        float h=.060f*n(3.1f,11)+.030f*n(1.3f,12)+.017f*n(.55f,13)+.008f*n(.21f,14)+.0028f*n(.083f,15);
         const float r=std::hypot(x,z);
         h*=smooth(.0f,2.0f,r)*.6f+.4f;
         const float lx=x-ox,lz=z-oz,edge=std::max(std::abs(lx),std::abs(lz));
@@ -256,13 +337,13 @@ private:
     }
     float& at(int i,int j) { return heights[size_t(j)*side+i]; }
 
-    // Oval boot print at (x,z) heading h: sole 0.31 x 0.12 m, 1.2 cm deep,
+    // Boot print at (x,z) heading h, sole 0.32 x 0.13 m, up to 1.6 cm deep,
     // raised rim, heel and ball ridges across the tread.
-    void boot(float x,float z,float h,float scale=1) {
+    void boot(float x,float z,float h,float pressure) {
         // After AS11-40-5878: a long rectangular sole with a rounded heel and
         // a narrower toe, crisp walls, a flat floor, and twelve flat lug
         // bars across it; the soil stands up between the bars.
-        const float c=std::cos(h),s=std::sin(h),a=.16f*scale,b=.065f*scale;
+        const float c=std::cos(h),s=std::sin(h),a=.16f,b=.065f;
         mark(x,z,.3f);
         each(x,z,x,z,a*1.6f,[&](int i,int j,float px,float pz) {
             const float dx=px-x,dz=pz-z;
@@ -271,12 +352,15 @@ private:
             const float v=(-dx*s+dz*c)/(b*taper);
             const float e=std::pow(std::abs(u),3.2f)+std::pow(std::abs(v),2.6f);   // squarish outline
             if (e>1.5f) return;
-            const float wall=1-smooth(.93f,1.0f,e);              // crisp edge, ~5 mm
+            const float wall=1-smooth(.70f,1.08f,e);              // crisp edge, ~5 mm
             const float bars=12.f;
             const float k=(u*.5f+.5f)*bars;
             const float lug=smooth(.12f,.28f,k-std::floor(k))*(1-smooth(.72f,.88f,k-std::floor(k)));   // bar top
-            const float depth=.028f*wall*(.42f+.58f*lug);
-            const float rim=.010f*std::exp(-(e-1.12f)*(e-1.12f)*70)*(1-wall);   // lip of thrown soil
+            // Vary compaction under the heel and toe. The raised lip
+            // follows the applied load and never exceeds the depression.
+            const float contact=pressure*(.85f+.15f*std::cos(u*4.f-2.6f));
+            const float depth=.016f*contact*wall*(.51f+.49f*lug);
+            const float rim=.0035f*contact*std::exp(-(e-1.12f)*(e-1.12f)*70)*(1-wall);   // lip of thrown soil
             at(i,j)+=rim-depth;
         });
     }
@@ -305,7 +389,7 @@ private:
     }
     void press(const sites::Carve& c) {
         if (c.boots) {
-            // A mapped boots path is a walk: one boot every 0.42 m of path
+            // A mapped boots path is a walk: mean step length 0.42 m along the path
             // length, alternate feet, however densely the points are mapped.
             float carry=.21f;
             int foot=0;
@@ -316,12 +400,18 @@ private:
                 if (len<1e-4f) continue;
                 const float h=std::atan2(dz,dx);
                 float at=carry;
-                for (;at<=len;at+=.42f) {
-                    const float f=at/len,side=(foot++&1) ? .09f : -.09f;
+                while (at<=len) {
+                    const float f=at/len;
+                    const float sign=(foot&1) ? 1.f : -1.f;
+                    // Sample the mapped walk, independent of camera or grid.
+                    const auto bits=aiverse::gen::hashCoords(foot++,int(c.points.size()),0,43521);
+                    auto sample=[&](int bit){return float((bits>>bit)&255)/255.f;};
+                    at+=.365f+.11f*sample(0);
+                    const float side=sign*(.072f+.036f*sample(8));
                     const float bx=a[0]+dx*f-side*std::sin(h),bz=a[1]+dz*f+side*std::cos(h);
                     if (std::any_of(printed.begin(),printed.end(),[&](const std::array<float,2>& q) { return (q[0]-bx)*(q[0]-bx)+(q[1]-bz)*(q[1]-bz)<.09f; })) continue;   // no print on a print
                     printed.push_back({bx,bz});
-                    boot(bx,bz,h);
+                    boot(bx,bz,h+sign*(.04f+.18f*sample(16)),.52f+.48f*sample(24));
                 }
                 carry=at-len;
             }
@@ -341,11 +431,69 @@ private:
             }
         }
     }
-    void mesh(r::Model& m,uint32_t seed) {
-        m.vertices.reserve(size_t(side)*side*2);
-        m.indices.reserve(size_t(side)*side*6);
-        auto dust=m.materials.front();
+    static constexpr uint32_t absent=~uint32_t(0);
+    // Keep the full height field for pressing and gradients. A dyadic tile
+    // may use its corners only if every enclosed sample is close to a plane.
+    // The fitted plane bounds both the original and the replacement piecewise
+    // linear surface, including triangles meeting a finer neighbour.
+    std::vector<uint32_t> mesh(r::Model& m,uint32_t seed,const Patch& rocks) {
+        const size_t count=size_t(side)*side;
+        std::vector<uint32_t> index(count,absent);
+        std::vector<uint8_t> leaf(count);
+        auto id=[&](int i,int j){return uint32_t(j*side+i);};
+        auto split=[&](auto&& self,int i,int j,int n)->void {
+            const float x=coord(i),z=coord(j),halfStep=.5f*n*cell;
+            const float fixed=siteExtent(x+halfStep+ox,z+halfStep+oz);
+            const float cut=siteExtent(x+halfStep,z+halfStep);
+            const float border=sites::Sites::patchHalf;
+            if ((mobile && fixed+halfStep<=border+.0001f) ||
+                (holeHalf>0 && cut+halfStep<=holeHalf)) return;
+            bool flat=(!mobile || fixed-halfStep>=border-.0001f) &&
+                      (holeHalf<=0 || cut-halfStep>=holeHalf);
+            if (n>1 && flat) {
+                const float y=at(i,j);
+                const float u=(at(i+n,j)-y)/n,v=(at(i,j+n)-y)/n;
+                for (int b=0;b<=n && flat;++b) for (int a=0;a<=n;++a) {
+                    const auto k=id(i+a,j+b);
+                    const bool pressed=std::abs(heights[k]-rest[k])>.00012f;
+                    const float limit=pressed ? .00010f : fine ? .0022f : .0065f;
+                    if (std::abs(heights[k]-(y+a*u+b*v))>limit) {flat=false; break;}
+                }
+            }
+            if (n>1 && !flat) {
+                const int h=n/2;
+                self(self,i,j,h); self(self,i+h,j,h);
+                self(self,i,j+h,h); self(self,i+h,j+h,h);
+                return;
+            }
+            leaf[id(i,j)]=uint8_t(n);
+            index[id(i,j)]=index[id(i+n,j)]=index[id(i,j+n)]=index[id(i+n,j+n)]=0;
+        };
+        constexpr int tile=4;
+        for (int j=0;j<side-1;j+=tile) for (int i=0;i<side-1;i+=tile) split(split,i,j,tile);
+        // Keep all edge subdivisions from adjacent leaves. A fan through
+        // the original centre samples joins them without cracks or T joints.
+        size_t triangles=0;
+        for (int j=0;j<side-1;++j) for (int i=0;i<side-1;++i) {
+            const int n=leaf[id(i,j)];
+            if (!n) continue;
+            unsigned extra=0;
+            for (int t=1;t<n;++t) {
+                extra+=index[id(i+t,j)]!=absent;
+                extra+=index[id(i+t,j+n)]!=absent;
+                extra+=index[id(i,j+t)]!=absent;
+                extra+=index[id(i+n,j+t)]!=absent;
+            }
+            if (extra) index[id(i+n/2,j+n/2)]=0;
+            triangles+=extra ? 4+extra : 2;
+        }
+        const auto vertexCount=size_t(std::count(index.begin(),index.end(),0u));
+        rocks.reserveField(m,vertexCount,3*triangles);
+        const auto& dust=m.materials.front();
         for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
+            auto& key=index[id(i,j)];
+            if (key==absent) continue;
+            key=uint32_t(m.vertices.size());
             const int a=std::max(0,i-1),b=std::min(side-1,i+1),c=std::max(0,j-1),d=std::min(side-1,j+1);
             const float dx=(heights[size_t(j)*side+b]-heights[size_t(j)*side+a])/((b-a)*cell);
             const float dz=(heights[size_t(d)*side+i]-heights[size_t(c)*side+i])/((d-c)*cell);
@@ -362,17 +510,31 @@ private:
                 const double k=65536./period;
                 return float(aiverse::gen::gradNoise2(int64_t((x+ox)*k)+917,int64_t((z+oz)*k)-3311,s))/65536.f;
             };
-            const float bed=.80f+.16f*pig(.9f,140)+.12f*pig(.21f,145)+.05f*pig(.05f,146)-press;
-            const double kr=65536./37.;   // towards the edge: exactly the ring's tone
-            const float far=.83f+.144f*float(aiverse::gen::gradNoise2(int64_t((x+ox)*kr)+917,int64_t((z+oz)*kr)-3311,seed+4))/65536.f;
-            v.color=Patch::grey(fine ? bed : std::lerp(bed,far,smooth(half-7.f,half-1.f,std::max(std::abs(x),std::abs(z)))));
-            const uint32_t k=uint32_t(m.vertices.size());
+            const float bed=.81f+.21f*pig(.9f,140)+.19f*pig(.21f,145)+.09f*pig(.095f,146)-press;
+            const float edge=fine ? 0.f : smooth(half-7.f,half-1.f,std::max(std::abs(x),std::abs(z)));
+            v.color=Patch::grey(edge>0 ? std::lerp(bed,outerTone(x+ox,z+oz,seed+4,.9f),edge) : bed);
             m.vertices.push_back(v);
-            if (i && j) {
-                if (mobile && reserved(ox+x-cell*.5f,oz+z-cell*.5f)) continue;
-                if (holeHalf>0 && std::max(std::abs(x),std::abs(coord(i-1)))<=holeHalf && std::max(std::abs(z),std::abs(coord(j-1)))<=holeHalf) continue;
-                m.indices.insert(m.indices.end(),{k-side-1,k-1,k-side,k-side,k-1,k});
+        }
+        for (int j=0;j<side-1;++j) for (int i=0;i<side-1;++i) {
+            const int n=leaf[id(i,j)];
+            if (!n) continue;
+            const uint32_t a=index[id(i,j)],b=index[id(i,j+n)],c=index[id(i+n,j)],d=index[id(i+n,j+n)];
+            const auto center=index[id(i+n/2,j+n/2)];
+            if (n==1 || center==absent) {
+                m.indices.insert(m.indices.end(),{a,b,c,c,b,d});
+                continue;
             }
+            auto prev=a;
+            auto edge=[&](uint32_t next) {
+                if (next!=absent) {
+                    m.indices.insert(m.indices.end(),{center,prev,next});
+                    prev=next;
+                }
+            };
+            for (int t=1;t<=n;++t) edge(index[id(i,j+t)]);
+            for (int t=1;t<=n;++t) edge(index[id(i+t,j+n)]);
+            for (int t=1;t<=n;++t) edge(index[id(i+n,j+n-t)]);
+            for (int t=1;t<=n;++t) edge(index[id(i+n-t,j)]);
         }
         auto& primitives=m.meshes[0].primitives;
         r::Primitive prim;
@@ -380,6 +542,7 @@ private:
         prim.vertexCount=uint32_t(m.vertices.size());
         prim.indexCount=uint32_t(m.indices.size());
         primitives.push_back(prim);
+        return index;
     }
     void scatter(Patch& rocks,uint32_t seed) {
         tw::RockScatterSettings s;
@@ -425,7 +588,7 @@ private:
             return float(h&0xFFFFFFu)/16777216.f;
         };
         const float rr=std::hypot(x,z);
-        float c=0;
+        float c=0,small=0;
         uint32_t oct=0;
         for (float P=32000.f;P>1.5f;P/=2.15f) {
             ++oct;
@@ -438,10 +601,14 @@ private:
                 const float t=std::hypot(x-px,z-pz)/R;
                 if (t>2.2f) continue;
                 const float depth=sink*.8f*std::tanh(.09f*R/(sink*.8f));   // shallow: the mare is nearly flat
-                c+=depth*(.30f*std::exp(-((t-1.05f)/.28f)*((t-1.05f)/.28f))-std::max(0.f,1-t*t));
+                // Small impacts survive near the landing plain. Preserve the
+                // flat pad while letting low sunlight pick out their rims.
+                const float profile=depth*(.30f*std::exp(-((t-1.05f)/.28f)*((t-1.05f)/.28f))-std::max(0.f,1-t*t));
+                c+=profile;
+                if (P<30.f) small+=profile*(1.08f-.55f*smooth(8.f,30.f,P));
             }
         }
-        c*=smooth(60.f,220.f,rr);   // Apollo 11 sits on a nearly flat plain
+        c=std::lerp(small*smooth(12.f,22.f,rr),c,smooth(60.f,220.f,rr));   // Apollo 11 sits on a nearly flat plain
         c=std::max(c,-(sink-3.f));
         if (step<1.f) {   // small undulation, tapered towards the 240 m edge
             float und=0;
@@ -455,10 +622,20 @@ private:
         return baseHeight(x,z)+c-std::lerp(lift,.3f,smooth(7.f,12.f,rr));   // level with the footpads at the craft
     }
     std::unique_ptr<r::Model> ring(float halfSize,int n,uint32_t seed,float holeHalf,bool dives,float tone) const {
-        const float step=2*halfSize/float(n-1);
+        // Preserve the original height spectrum and the 0.5 m support
+        // lattice near the landing. Increase spacing in the distance only.
+        const float step=halfSize==240 ? lattice : halfSize==1250 ? 3.125f : halfSize/320;
+        std::vector<float> axis(n);
+        const int radius=n/2,flat=halfSize==240 ? 120 : 0;
+        for (int i=0;i<n;++i) {
+            const float a=std::abs(i-radius);
+            const float u=std::max(0.f,(a-flat)/(radius-flat));
+            const float pos=a*step+(halfSize-radius*step)*u*u;
+            axis[i]=i<radius ? -pos : pos;
+        }
         std::vector<float> h(size_t(n)*n);
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const float x=-halfSize+step*i,z=-halfSize+step*j,rr=std::hypot(x,z);
+            const float x=axis[i],z=axis[j],rr=std::hypot(x,z);
             float v=terrain(x,z,step,seed);
             if (dives) {
                 const float edge=smooth(.80f*halfSize,.97f*halfSize,rr);
@@ -472,34 +649,25 @@ private:
         m->path="genesis/lunar/ring";
         m->batching.autoLod=false;
         m->meshes.emplace_back();
-        r::Material dust;
-        dust.name="Lunar fines far";
-        dust.roughness=.96f;
-        dust.macro=regolith::soil();   // the same MACRO sand as the patch, so the patch edge is not a material change
-        dust.baseColor={.236f,.222f,.208f,1};
-        dust.normalTex=0;
-        m->images.push_back(Patch::aggregate());
-        m->materials.push_back(dust);
+        addFines(*m,"Lunar fines far");
         m->vertices.reserve(size_t(n)*n);
         m->indices.reserve(size_t(n)*n*6);
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
             const int a=std::max(0,i-1),b=std::min(n-1,i+1),c=std::max(0,j-1),d=std::min(n-1,j+1);
-            const float dx=(h[size_t(j)*n+b]-h[size_t(j)*n+a])/((b-a)*step);
-            const float dz=(h[size_t(d)*n+i]-h[size_t(c)*n+i])/((d-c)*step);
-            const float x=-halfSize+step*i,z=-halfSize+step*j;
+            const float dx=(h[size_t(j)*n+b]-h[size_t(j)*n+a])/(axis[b]-axis[a]);
+            const float dz=(h[size_t(d)*n+i]-h[size_t(c)*n+i])/(axis[d]-axis[c]);
+            const float x=axis[i],z=axis[j];
             r::ModelVertex v;
             v.pos={x,h[size_t(j)*n+i],z};
             v.nrm=r::normalize(r::float3{-dx,1,-dz});
             const auto tg=r::normalize(r::float3{1,dx,0});
             v.tangent={tg.x,tg.y,0,1};
             v.uv={x/regolith::soil().tileMetresU,-z/regolith::soil().tileMetresV};
-            const double k=65536./37.;
-            const float nz=float(aiverse::gen::gradNoise2(int64_t(x*k)+917,int64_t(z*k)-3311,seed))/65536.f;
-            v.color=Patch::grey(.80f+.16f*nz*tone+.03f);
+            v.color=Patch::grey(outerTone(x,z,seed,tone));
             const uint32_t q=uint32_t(m->vertices.size());
             m->vertices.push_back(v);
             if (i && j) {
-                const float ex=std::max(std::abs(x),std::abs(x-step)),ez=std::max(std::abs(z),std::abs(z-step));
+                const float ex=std::max(std::abs(x),std::abs(axis[i-1])),ez=std::max(std::abs(z),std::abs(axis[j-1]));
                 if (holeHalf>0 && ex<=holeHalf && ez<=holeHalf) continue;   // under the inner ring
                 m->indices.insert(m->indices.end(),{q-n-1,q-1,q-n,q-n,q-1,q});
             }
@@ -513,7 +681,12 @@ private:
         m->finalize();
         return m;
     }
-    void shutdownCpu() { heights.clear(); }
+    void shutdownCpu() {
+        std::vector<float>().swap(heights);
+        std::vector<float>().swap(rest);
+        std::vector<sites::Carve>().swap(carved);
+        std::vector<std::array<float,2>>().swap(printed);
+    }
 };
 
 // Keep the site's two meshes and rings resident. Only the clipped second

@@ -1,6 +1,6 @@
 # Standalone target. Keep the GENESIS verification harness headless.
 cmake_minimum_required(VERSION 3.22)
-if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
+if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_ARCHITECTURES AND NOT CMAKE_TOOLCHAIN_FILE)
   execute_process(COMMAND sysctl -n hw.optional.arm64 OUTPUT_VARIABLE apple_silicon
                   OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
   if(apple_silicon STREQUAL "1")
@@ -28,6 +28,21 @@ endforeach()
 # Compact STRATA mesh pages are zstd compressed when the cache is written.
 set(AIVERSE_ZSTD_ENCODER ON CACHE BOOL "" FORCE)
 add_subdirectory("${AIVERSE_ROOT}" engine)
+if(EMSCRIPTEN)
+  set(LUNAR_WEB_ASSETS "${CMAKE_BINARY_DIR}/../lunar-web-assets" CACHE PATH "Web GLB input directory")
+  add_executable(genesis_lunar_web Web.cpp)
+  set_target_properties(genesis_lunar_web PROPERTIES OUTPUT_NAME lunar SUFFIX ".js")
+  target_link_libraries(genesis_lunar_web PRIVATE aiverse_runtime)
+  get_directory_property(AIVERSE_NOTICE_OUTPUT DIRECTORY "${AIVERSE_ROOT}" DEFINITION AIVERSE_NOTICE_OUTPUT)
+  aiverse_package_notices(genesis_lunar_web)
+  target_link_options(genesis_lunar_web PRIVATE -g0 -sSTACK_SIZE=4MB -sINITIAL_MEMORY=96MB)
+  # This is the Apollo landing scene only. Keep the orbital and crater GLBs out of startup.
+  foreach(asset landing.glb craft/lm.glb)
+    set_property(TARGET genesis_lunar_web APPEND PROPERTY LINK_DEPENDS "${LUNAR_WEB_ASSETS}/${asset}")
+    target_link_options(genesis_lunar_web PRIVATE "SHELL:--preload-file '${LUNAR_WEB_ASSETS}/${asset}@/${asset}'")
+  endforeach()
+  return()
+endif()
 add_executable(genesis_lunar_native Native.cpp)
 target_link_libraries(genesis_lunar_native PRIVATE aiverse_runtime)
 
@@ -40,3 +55,5 @@ add_executable(genesis_lunar_hardware EXCLUDE_FROM_ALL CheckHardware.cpp "${AIVE
 target_link_libraries(genesis_lunar_hardware PRIVATE aiverse_runtime)
 add_executable(genesis_lunar_materials EXCLUDE_FROM_ALL CheckMaterials.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
 target_include_directories(genesis_lunar_materials PRIVATE "${AIVERSE_ROOT}")
+add_executable(genesis_lunar_charts EXCLUDE_FROM_ALL CheckCharts.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
+target_link_libraries(genesis_lunar_charts PRIVATE aiverse_runtime)

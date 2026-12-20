@@ -8,6 +8,7 @@
 // the ground contact. Detail below about 1 cm is omitted.
 #pragma once
 #include "CraftTextures.h"
+#include "LanderFoil.h"
 #include "engine/render/Renderer3D.h"
 
 #include <array>
@@ -218,11 +219,40 @@ inline void texturize(r::Model& m) {
         }
     }
     std::array<bool,4> made{};
-
+    // A material can be shared by multiple primitives. Record the original
+    // texture slots before assigning any generated materials.
+    std::vector<bool> originalMaps;
+    for (const auto& mtl:m.materials) originalMaps.push_back(mtl.baseTex>=0);
+    const auto source=std::move(m.vertices);
+    m.vertices.clear();
+    m.vertices.reserve(source.size()*2);
+    std::vector<uint32_t> last(source.size(),UINT32_MAX);
+    // Keep primitives contiguous, copying each original vertex only once
+    // unless a chart seam genuinely changes its UV or tangent.
     for (auto& mesh:m.meshes) for (auto& prim:mesh.primitives) {
-        if (prim.material<0 || size_t(prim.material)>=m.materials.size()) continue;
+        const uint32_t first=uint32_t(m.vertices.size());
+        auto store=[&](uint32_t src,const r::ModelVertex& v) {
+            auto& prev=last.at(src);
+            if (prev>=first && prev<m.vertices.size()) {
+                const auto& prior=m.vertices[prev];
+                const auto a=prior.tangent,b=v.tangent;
+                if (prior.uv.x==v.uv.x && prior.uv.y==v.uv.y &&
+                    a.x==b.x && a.y==b.y && a.z==b.z && a.w==b.w) return prev;
+            }
+            prev=uint32_t(m.vertices.size());
+            m.vertices.push_back(v);
+            return prev;
+        };
+        if (prim.material<0 || size_t(prim.material)>=m.materials.size() || originalMaps[size_t(prim.material)]) {
+            for (size_t i=0;i<prim.indexCount;++i) {
+                auto& index=m.indices[prim.firstIndex+i];
+                index=store(index,source.at(index));
+            }
+            prim.firstVertex=first;
+            prim.vertexCount=uint32_t(m.vertices.size())-first;
+            continue;
+        }
         auto& mat=m.materials[size_t(prim.material)];
-        if (mat.baseTex>=0) continue;   // NASA's own photographic maps stay
         const auto c=mat.baseColor;
         const float luma=.3f*c.x+.59f*c.y+.11f*c.z;
         const bool gold=mat.metallic>.5f && c.x>c.z*1.8f;
@@ -233,19 +263,16 @@ inline void texturize(r::Model& m) {
         }
         const auto& set=sets[size_t(k)];
         mat.normalTex=set.normal; mat.mrTex=set.mr;
-        if (k==0) { mat.baseTex=set.base; mat.baseColor=Builder::tint(Foil); mat.metallic=1; mat.roughness=1; }
+        if (k==0) { mat.baseTex=set.base; mat.baseColor=c.y<.45f ? r::float4{.91f,.35f,.036f,1} : Builder::tint(Foil); mat.metallic=1; mat.roughness=1; }
         else if (k==1) { mat.metallic=1; mat.roughness=1; }
         else { mat.roughness=1; }
-        // Unweld: every triangle gets its own vertices so that the box
-        // projection follows the face, not a normal averaged over a crease
-        // (smooth vertices on a large panel stretched the foil into streaks).
-        const uint32_t first=uint32_t(m.vertices.size());
+        // Project with the face normal to keep foil off bevel seams.
         for (uint32_t i=0;i+2<prim.indexCount;i+=3) {
             const uint32_t id[3]={m.indices[prim.firstIndex+i],m.indices[prim.firstIndex+i+1],m.indices[prim.firstIndex+i+2]};
-            const auto p0=m.vertices[id[0]].pos,p1=m.vertices[id[1]].pos,p2=m.vertices[id[2]].pos;
+            const auto p0=source[id[0]].pos,p1=source[id[1]].pos,p2=source[id[2]].pos;
             auto face=r::cross(p1-p0,p2-p0);
             const float len=std::sqrt(face.x*face.x+face.y*face.y+face.z*face.z);
-            if (len>1e-12f) face=face*(1.f/len); else face=m.vertices[id[0]].nrm;
+            if (len>1e-12f) face=face*(1.f/len); else face=source[id[0]].nrm;
             // Break the repetition: each ~1 m patch of the surface samples the
             // tile at its own offset and quarter-turn.
             const auto ctr=(p0+p1+p2)*(1.f/3.f);
@@ -260,14 +287,13 @@ inline void texturize(r::Model& m) {
             const int quarter=big ? int(hh&3u) : 0;
             const float offU=big ? float((hh>>2)&1023u)/1024.f : 0.f,offV=big ? float((hh>>12)&1023u)/1024.f : 0.f;
             for (int k=0;k<3;++k) {
-                auto vert=m.vertices[id[k]];
+                auto vert=source[id[k]];
                 const auto uv=Builder::project(vert.pos,face);
                 float u=uv.x,w=uv.y;
                 for (int q=0;q<quarter;++q) { const float t=u; u=-w; w=t; }
                 vert.uv={u+offU,w+offV};
                 if (len>1e-12f) vert.tangent=Builder::chartTangent(face,vert.nrm,quarter);
-                m.indices[prim.firstIndex+i+uint32_t(k)]=uint32_t(m.vertices.size());
-                m.vertices.push_back(vert);
+                m.indices[prim.firstIndex+i+uint32_t(k)]=store(id[k],vert);
             }
         }
         prim.firstVertex=first;
@@ -275,6 +301,7 @@ inline void texturize(r::Model& m) {
     }
     // The supplied NASA descent-stage bake has one Y-up mesh in metres.
     if (m.meshes.size()==1 && m.nodes.size()==1 && m.nodes.front().mesh==0) {
+        pleatLander(m,tex::tileMetres);
         Builder hardware;
         detail::descentHardware(hardware);
         hardware.append(m,"LM descent hardware");

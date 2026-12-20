@@ -9,7 +9,11 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <string_view>
+#include <cstring>
 #include <memory>
+#include <map>
 #include <stdexcept>
 #include <vector>
 
@@ -64,6 +68,13 @@ public:
     std::array<std::vector<r::Material>,2> previous;
     int chartBase=-1,chartCount=0;
     bool uploaded = false;
+    struct FragmentBatch {
+        size_t begin=0,end=0;
+        float largest=0;
+        std::unique_ptr<r::Model> mesh;
+        std::vector<r::Material> bare;
+    };
+    std::vector<FragmentBatch> fragments;
 
     static float noise(float x, float z, float period, uint32_t seed) {
         const double k = 65536./period;
@@ -132,8 +143,15 @@ public:
         constexpr int m=1024, n=4*m;
         image.name="Lunar aggregate normal";
         image.width=image.height=n;
-        std::vector<float> fine(m*m), coarse(m*m), h(n*n);
-        auto at=[&](int i,int j)->float& {return h[((j+n)%n)*n+(i+n)%n];};
+        // One 32-bit height per eventual RGBA texel. Use byte copies so
+        // float lifetimes and alignment never depend on the image allocator.
+        static_assert(sizeof(float)==4);
+        image.rgba.resize(size_t(n)*n*4);
+        auto pixel=[&](int i,int j) {
+            return image.rgba.data()+4*(((j+n)%n)*n+(i+n)%n);
+        };
+        auto store=[&](int i,int j,float h) { std::memcpy(pixel(i,j),&h,sizeof h); };
+        std::vector<float> fine(m*m),coarse(m*m);
         auto index=[](int i,int j) {return ((j+m)%m)*m+(i+m)%m;};
         for (int j=0;j<m;++j) for (int i=0;i<m;++i) {
             const float u=float(i)/m,v=float(j)/m;
@@ -155,30 +173,53 @@ public:
             const int x=i/4,z=j/4;
             const float u=(i%4)*.25f,v=(j%4)*.25f;
             auto row=[&](int k) {return std::lerp(coarse[index(x,k)],coarse[index(x+1,k)],u);};
-            at(i,j)=fine[index(i,j)]+std::lerp(row(z),row(z+1),v);
+            store(i,j,fine[index(i,j)]+std::lerp(row(z),row(z+1),v));
         }
         // Bowl-and-rim impressions in the same tangent chart as the aggregate.
         // Deposit through wrapping edges before differentiating the height.
         auto random=[](int i,int axis) {
             return float(aiverse::gen::hashCoords(i,axis,0,41273)>>8)*(1.f/16777216);
         };
-        for (int i=0;i<3200;++i) {
+        for (int i=0;i<760;++i) {
             const float cx=n*random(i,1),cy=n*random(i,2);
-            const float radius=5.f/(.061f+.94f*random(i,3));
+            // Varied shallow depressions break up the fines. A sparse,
+            // irregular lip leaves space for tread ridges in grazing light.
+            const float radius=4.f/(.073f+.93f*random(i,3));
+            const float aspect=.78f+.45f*random(i,4);
+            const float depth=.07f+.16f*random(i,5);
+            const float skew=.42f*(random(i,6)-.5f);
             const int r=int(std::ceil(1.6f*radius));
             for (int y=int(cy)-r;y<=int(cy)+r;++y)
                 for (int x=int(cx)-r;x<=int(cx)+r;++x) {
-                    const float t=std::hypot(x-cx,y-cy)/radius;
+                    const float u=x-cx,v=y-cy;
+                    const float t=std::hypot(u+skew*v,aspect*v)/radius;
                     if (t>1.6f) continue;
                     const float rim=(t-1)*4.5f;
-                    at(x,y)+=.32f*radius*(.29f*std::exp(-rim*rim)-std::max(0.f,1-t*t));
+                    float h;
+                    std::memcpy(&h,pixel(x,y),sizeof h);
+                    h+=depth*radius*(.20f*std::exp(-rim*rim)-std::max(0.f,1-t*t));
+                    store(x,y,h);
                 }
         }
         auto encode=[](float f){ return uint8_t(std::lround(127.5f*(1+f))); };
-        image.rgba.reserve(n*n*4);
-        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const auto v=r::normalize(r::float3{at(i-1,j)-at(i+1,j),at(i,j-1)-at(i,j+1),2});
-            image.rgba.insert(image.rgba.end(),{encode(v.x),encode(v.y),encode(v.z),255});
+        // Save row zero for the wrapped lower derivative. Every iteration
+        // snapshots the current row before replacing it with encoded normals.
+        std::vector<float> first(n),previous(n),current(n),next(n);
+        auto copyRow=[&](int j,auto& row) { std::memcpy(row.data(),pixel(0,j),n*sizeof(float)); };
+        copyRow(0,first);
+        copyRow(n-1,previous);
+        current=first;
+        for (int j=0;j<n;++j) {
+            if (j+1==n) next=first;
+            else copyRow(j+1,next);
+            for (int i=0;i<n;++i) {
+                const auto v=r::normalize(r::float3{current[(i+n-1)%n]-current[(i+1)%n],
+                                                    previous[i]-next[i],2});
+                auto* out=pixel(i,j);
+                out[0]=encode(v.x); out[1]=encode(v.y); out[2]=encode(v.z); out[3]=255;
+            }
+            previous.swap(current);
+            current.swap(next);
         }
         return image;
     }
@@ -463,11 +504,61 @@ public:
                 p.weatheringPermille=44+23*i;
                 p.heightCm=130+int(i*41%68);
                 variants[i]=tw::makeRockModel(p,0xbe550+i*177);
-                for (auto& vertex:variants[i]->vertices) chip(vertex,i+316);
+                // TerraWeave emits one vertex per triangle corner. Weld only
+                // within a single projection chart and LOD. Retain the UV,
+                // position, normal and handedness seams and reconstruct the
+                // common tangents before deforming the prototype.
+                auto& rock=*variants[i];
+                auto original=std::move(rock.vertices);
+                rock.vertices.clear();
+                for (auto& mesh:rock.meshes) {
+                    auto& prim=mesh.primitives.front();
+                    std::map<std::array<float,9>,uint32_t> ids;
+                    prim.firstVertex=uint32_t(rock.vertices.size());
+                    for (size_t j=prim.firstIndex;j<size_t(prim.firstIndex)+prim.indexCount;++j) {
+                        auto& id=rock.indices[j];
+                        const auto& v=original[id];
+                        const std::array<float,9> key{v.pos.x,v.pos.y,v.pos.z,v.nrm.x,v.nrm.y,
+                                                       v.nrm.z,v.uv.x,v.uv.y,v.tangent.w};
+                        auto [it,inserted]=ids.emplace(key,uint32_t(rock.vertices.size()));
+                        if (inserted) rock.vertices.push_back(v);
+                        id=it->second;
+                    }
+                    prim.vertexCount=uint32_t(rock.vertices.size())-prim.firstVertex;
+                }
+                r::generateTangents(rock.vertices,rock.indices,0,uint32_t(rock.indices.size()));
+                for (auto& vertex:rock.vertices) chip(vertex,i+316);
             }
             return variants;
         }();
         return shapes;
+    }
+    static bool detailed(const Fragment& f) {
+        return std::hypot(f.x,f.z)<=.080f && f.diameter>=.00022f;
+    }
+    struct Layout { unsigned level; int subdivisions; };
+    Layout rockLayout(const Fragment& f,bool local) const {
+        const float distance=std::hypot(f.x,f.z);
+        if (local && detailed(f)) {
+            const float coverage=f.diameter/std::max(.02f,distance);
+            const bool close=distance<.018f && coverage>.065f;
+            return {(close || coverage>.115f) ? 0u : coverage>.045f ? 1u : 2u,
+                    split(coverage,distance)};
+        }
+        return {local && distance<detailRadius ? (f.diameter>detailLarge ? 0u :
+                    f.diameter>detailMid ? 1u : 2u) : 2u,0};
+    }
+    // Allocate the combined field once. Faceted grains have a separate
+    // tangent chart per triangle, all other rocks share prototype corners.
+    void reserveField(r::Model& m,size_t vertices,size_t indices) const {
+        for (const auto& f:stones) {
+            const auto [level,n]=rockLayout(f,true);
+            const auto& p=rockVariants()[f.variant]->meshes[level].primitives[0];
+            vertices+=n ? size_t(p.indexCount)*n*n : p.vertexCount;
+            indices+=n ? size_t(p.indexCount)*n*n : p.indexCount;
+        }
+        m.vertices.reserve(vertices);
+        m.indices.reserve(indices);
     }
     template<class Height>
     void rockField(r::Model& m,Height&& bed,bool local) {
@@ -482,9 +573,6 @@ public:
         // All sufficiently large stones in the final field, including the
         // foreground and the far side of the footprint, keep their geometry
         // and native MACRO material for the entire shot. No camera-driven swaps.
-        auto detailed=[](const Fragment& f) {
-            return std::hypot(f.x,f.z)<=.080f && f.diameter>=.00022f;
-        };
         auto first=std::stable_partition(stones.begin(),stones.end(),[&](const Fragment& f) {
             return !local || !detailed(f);
         });
@@ -499,13 +587,8 @@ public:
             }
             const auto& f=*it;
             const auto& src=*variants[f.variant];
-            const bool detail=it>=first;
-            const float distance=std::hypot(f.x,f.z);
-            const float coverage=f.diameter/std::max(.02f,distance);
-            const bool close=distance<.018f && coverage>.065f;
-            const bool prominent=coverage>.115f;
-            const auto level=detail?((close || prominent)?0:coverage>.045f?1:2):
-                local && distance<detailRadius ? (f.diameter>detailLarge?0:f.diameter>detailMid?1:2) : 2;
+            const auto [level,subdivisions]=rockLayout(f,local);
+            const bool detail=subdivisions>0;
             const auto& p=src.meshes[level].primitives[0];
             float low=1e6f,high=-1e6f;
             float y=float(bed(f.x,f.z));
@@ -514,10 +597,9 @@ public:
                 r::quat::axisAngle({1,0,0},.52f*std::sin(f.yaw+f.variant));
             const float tint=.36f+.38f*(.5f+.5f*std::sin(f.yaw*7+f.variant*13));
             const auto begin=m.vertices.size();
-            if (detail) facets(m,f,src,p,rot,scale,y,tint,
-                split(coverage,distance));
-            else for (uint32_t j=0;j<p.indexCount;++j) {
-                auto v=src.vertices[src.indices[p.firstIndex+j]];
+            if (detail) facets(m,f,src,p,rot,scale,y,tint,subdivisions);
+            else for (uint32_t j=0;j<p.vertexCount;++j) {
+                auto v=src.vertices[p.firstVertex+j];
                 auto q=rot.rotate(v.pos);
                 v.pos=q*scale+r::float3{f.x,y,f.z};
                 v.nrm=rot.rotate(v.nrm);
@@ -526,9 +608,10 @@ public:
                 float speckle=mineral(q,.12f,771);
                 float fleck=mineral(q,.39f,422);
                 v.color=grey((tint+.28f*speckle+.46f*fleck)*std::clamp(.65f+q.y*2,.26f,1.f));
-                m.indices.push_back(uint32_t(m.vertices.size()));
                 m.vertices.push_back(v);
             }
+            if (!detail) for (uint32_t j=0;j<p.indexCount;++j)
+                m.indices.push_back(uint32_t(begin)+src.indices[p.firstIndex+j]-p.firstVertex);
             for (size_t k=begin;k<m.vertices.size();++k) {
                 const auto& v=m.vertices[k];
                 float clearance=v.pos.y-float(bed(v.pos.x,v.pos.z));
@@ -538,31 +621,29 @@ public:
             if (low>=0 || high<=0) throw std::runtime_error("Lunar rock lost ground contact");
             if (!local) continue;
             if (!contactDarkening) continue;
-            // Short-range diffuse contact darkening only. No solar direction is baked.
-            for (int j=cell(f.z-f.diameter);j<=cell(f.z+f.diameter);++j)
-                for (int i=cell(f.x-f.diameter);i<=cell(f.x+f.diameter);++i) {
-                    const float u=(axis[i]-f.x)/f.diameter, v=(axis[j]-f.z)/f.diameter;
-                    auto& color=m.vertices[idx(i,j)].color;
-                    color=grey(float(color&255u)/255.f*(1-.74f*std::exp(-6.f*(u*u+v*v))));
-                }
+            shadowContact(m,f);
         }
         endPrimitive(m,first!=stones.end()?material+1:material);
     }
-    bool verify() const {
-        // Check the actual baked mesh before upload releases the CPU arrays.
-        if (stones.size()<100 || stones.size()>2100 || model->vertices.size()>1700000 ||
-            height(0,0)!=0 || height(16,0)>=-.019 || height(0,16)>=-.019 || model->meshes.size()!=1 ||
-            model->meshes[0].primitives.size()!=3 || bare[0].macro.mode!=r::macro::MaterialMode::Off)
-            return false;
+    void shadowContact(r::Model& m,const Fragment& f) const {
+        // Short-range diffuse contact darkening only. No solar direction is baked.
+        for (int j=cell(f.z-f.diameter);j<=cell(f.z+f.diameter);++j)
+            for (int i=cell(f.x-f.diameter);i<=cell(f.x+f.diameter);++i) {
+                const float u=(axis[i]-f.x)/f.diameter, v=(axis[j]-f.z)/f.diameter;
+                auto& color=m.vertices[idx(i,j)].color;
+                color=grey(float(color&255u)/255.f*(1-.74f*std::exp(-6.f*(u*u+v*v))));
+            }
+    }
+    static bool checkFacets(const r::Model& mesh,const std::vector<r::Material>& plain) {
         // Check the actual per-facet physical chart. The engine rejects
         // stretched or tilted charts in its analytic fragment path.
-        const auto& rock=model->meshes[0].primitives[2];
-        const auto& mineralProfile=model->materials[rock.material].macro;
+        const auto& rock=mesh.meshes[0].primitives.back();
+        const auto& mineralProfile=mesh.materials[rock.material].macro;
         if (!r::macro::analyticSurfaceEnabled(mineralProfile) ||
-            bare[rock.material].macro.mode!=r::macro::MaterialMode::Off || !rock.indexCount) return false;
+            plain[rock.material].macro.mode!=r::macro::MaterialMode::Off || !rock.indexCount) return false;
         for (uint32_t i=0;i<rock.indexCount;i+=3) {
             auto vertex=[&](uint32_t k)->const r::ModelVertex& {
-                return model->vertices[model->indices[rock.firstIndex+i+k]];
+                return mesh.vertices[mesh.indices[rock.firstIndex+i+k]];
             };
             const auto& v=vertex(0);
             const auto normal=r::cross(vertex(1).pos-v.pos,vertex(2).pos-v.pos);
@@ -578,6 +659,15 @@ public:
                     return false;
             }
         }
+        return true;
+    }
+    bool verify() const {
+        // Check the actual baked mesh before upload releases the CPU arrays.
+        if (stones.size()<100 || stones.size()>2100 || model->vertices.size()>1700000 ||
+            height(0,0)!=0 || height(16,0)>=-.019 || height(0,16)>=-.019 || model->meshes.size()!=1 ||
+            model->meshes[0].primitives.size()!=(fragments.empty()?3u:2u) || bare[0].macro.mode!=r::macro::MaterialMode::Off)
+            return false;
+        if (fragments.empty() && !checkFacets(*model,bare)) return false;
         const auto& p=model->materials[0].macro;
         const auto& ground=model->meshes[0].primitives[0];
         if (!r::macro::analyticSurfaceEnabled(p) || p.maxDetail!=3 ||
@@ -666,50 +756,130 @@ public:
         const float h10=elevations[idx(i+1,j)],h11=elevations[idx(i+1,j+1)];
         return u+v<=1 ? h00+u*(h10-h00)+v*(h01-h00) : h11+(1-u)*(h01-h11)+(1-v)*(h10-h11);
     }
-    bool prepare() {
+    bool prepare() { return prepare(false); }
+    bool prepare(bool deferred) {
         if (model || !r::macro::analyticSurfaceEnabled(soil())) return false;
         model=std::make_unique<r::Model>();
         model->path="genesis/lunar/regolith";
         model->batching.autoLod=false;
         model->meshes.emplace_back();
-        model->vertices.reserve(1350000);
-        model->indices.reserve(2750000);
-        terrain(*model);
         scatter(true);
+        std::vector<Fragment> close;
+        if (deferred) {
+            const auto first=std::stable_partition(stones.begin(),stones.end(),[](const auto& f){return !detailed(f);});
+            close.assign(first,stones.end());
+            stones.erase(first,stones.end());
+        }
+        reserveField(*model,side*side,6*(side-1)*(side-1));
+        terrain(*model);
         rockField(*model,[&](float x,float z){return height(x,z);},true);
+        // Keep contact shading and the exact original ordering of all
+        // triangles. Separate contiguous batches where the largest remaining
+        // diameter drops by at least a factor of two.
+        for (size_t i=0;i<close.size();) {
+            FragmentBatch batch;
+            batch.begin=stones.size();
+            size_t end=i;
+            for (size_t k=i;k<close.size();++k) batch.largest=std::max(batch.largest,close[k].diameter);
+            for (size_t k=i;k<close.size();++k) if (close[k].diameter>.5f*batch.largest) end=k+1;
+            // Limit the transient CPU copy during a first upload.
+            if (batch.largest>.012f) {
+                end=i+1;
+                batch.largest=close[i].diameter;
+            }
+            for (;i<end;++i) {
+                shadowContact(*model,close[i]);
+                stones.push_back(close[i]);
+            }
+            batch.end=stones.size();
+            fragments.push_back(std::move(batch));
+        }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
         bare=model->materials;
         bare[0].macro={};
-        bare[2].macro={};
+        if (bare.size()>2) bare[2].macro={};
         std::printf("regolith: rocks=%zu vertices=%zu triangles=%zu height_min=%.6f height_max=%.6f grain_um=10..45 layout=10\n",
             stones.size(),model->vertices.size(),model->indices.size()/3,
             model->meshes[0].primitives[0].boundsMin.y,model->meshes[0].primitives[0].boundsMax.y);
         return verify();
     }
-    bool init(aiverse::gfx::Device& dev, const r::Model* ground=nullptr) {
-        if (!prepare()) return false;
-        // The landing mesh owns the atlas references. Only borrow the handles
-        // while it is alive, without copying pixels or re-uploading textures.
+    void refreshCharts(const r::Model* ground) {
+        if (!ground || !model || chartBase<0) return;
+        if (ground->images.size()!=size_t(chartCount)) throw std::runtime_error("Lunar atlas slot count changed");
+        bool changed=false;
+        for (size_t i=0;i<ground->images.size();++i) {
+            const auto& src=ground->images[i];
+            auto& dst=model->images[size_t(chartBase)+i];
+            changed|=dst.tex!=src.tex || dst.width!=src.width || dst.height!=src.height ||
+                     dst.gpuNormalXY!=src.gpuNormalXY || dst.gpuCompressed!=src.gpuCompressed;
+            dst.tex=src.tex;
+            dst.borrowedTexture=true;
+            dst.width=src.width;
+            dst.height=src.height;
+            dst.gpuCompressed=src.gpuCompressed;
+            dst.gpuNormalXY=src.gpuNormalXY;
+        }
+        if (changed) model->markMaterialChanged();
+    }
+    bool buildFragments(FragmentBatch& batch) const {
+        Patch part;
+        part.contactDarkening=false;
+        part.stones.assign(stones.begin()+batch.begin,stones.begin()+batch.end);
+        auto m=std::make_unique<r::Model>();
+        m->path="genesis/lunar/fragments/"+std::to_string(batch.begin);
+        m->batching.autoLod=false;
+        m->meshes.emplace_back();
+        part.reserveField(*m,0,0);
+        part.rockField(*m,[&](float x,float z){return height(x,z);},true);
+        m->nodes.emplace_back().mesh=0;
+        m->finalize();
+        batch.bare=m->materials;
+        batch.bare.back().macro={};
+        if (!checkFacets(*m,batch.bare)) return false;
+        batch.mesh=std::move(m);
+        return true;
+    }
+    bool updateFragments(aiverse::gfx::Device& dev,double distance,double fovY,int h,int samples) {
+        if (fragments.empty()) return true;
+        if (!uploaded || !(distance>0 && fovY>0 && fovY<3.14) || h<=0 || samples<=0) return false;
+        // Project the whole diameter at the closest side of the 8 cm field.
+        // Allow 25% for aspect of the tilted specimens and the view angle.
+        const double scale=1.25*h*samples/(2*std::tan(.5*fovY)*std::max(.001,distance-.12));
+        for (auto& batch:fragments) {
+            const double coverage=batch.largest*scale;
+            if (batch.mesh && coverage<.18) {
+                r::releaseModel(dev,*batch.mesh);
+                batch.mesh.reset();
+            } else if (!batch.mesh && coverage>=.30) {
+                if (!buildFragments(batch)) return false;
+                const size_t bytes=batch.mesh->vertices.size()*sizeof(r::ModelVertex)+batch.mesh->indices.size()*sizeof(uint32_t);
+                if (!shared::Library::get().upload(dev,*batch.mesh)) return false;
+                std::printf("Lunar fragments: count=%zu diameter=%.7g bytes=%zu\n",
+                            batch.end-batch.begin,batch.largest,bytes);
+            }
+        }
+        return true;
+    }
+    bool init(aiverse::gfx::Device& dev, const r::Model* ground=nullptr,bool deferred=false) {
+        if (ground && (ground->materials.empty() || ground->images.empty())) return false;
+        const char* eager=std::getenv("GENESIS_LUNAR_EAGER_FRAGMENTS");
+        if (!prepare(deferred && !(eager && std::string_view(eager)=="1"))) return false;
+        // Only upload owned geometry and shared local textures. Regional
+        // slots may still be empty while the next atlas pair is in flight.
+        uploaded=shared::Library::get().upload(dev,*model) && model->images[0].tex.valid() &&
+            model->images[1].tex.valid() && model->images[2].tex.valid();
+        if (!uploaded) { shutdown(dev); return false; }
         if (ground) {
-            if (ground->materials.empty() || ground->images.empty()) return false;
             chartBase=int(model->images.size());
             chartCount=int(ground->images.size());
-            for (const auto& source : ground->images) {
-                auto& image=model->images.emplace_back();
-                image.tex=source.tex;
-                image.borrowedTexture=true;
-                image.width=source.width;
-                image.height=source.height;
-            }
+            model->images.resize(size_t(chartBase)+chartCount);
+            refreshCharts(ground);
             regional=bare;
             regional.front()=ground->materials.front();
             regional.front().macro={};
         }
-        uploaded=shared::Library::get().upload(dev,*model) && model->images[0].tex.valid() &&
-            model->images[1].tex.valid() && model->images[2].tex.valid();
-        if (!uploaded) shutdown(dev);
-        return uploaded;
+        return true;
     }
     void draw(r::Renderer3D& renderer, uint64_t id, bool enableMacro=true,float units=1,
               int level=-1,float gain=.17f,float alpha=1,float lift=0) {
@@ -744,8 +914,17 @@ public:
             d.materials=&materials;
         } else if (!enableMacro) d.materials=&bare;
         renderer.drawModel(d);
+        if (alpha<1) return; // the transparent overlays draw soil only
+        for (auto& batch:fragments) if (batch.mesh) {
+            d.model=batch.mesh.get();
+            d.materials=enableMacro ? nullptr : &batch.bare;
+            d.persistentId=id^(1ull<<48)^uint64_t(batch.begin);
+            renderer.drawModel(d);
+        }
     }
     void shutdown(aiverse::gfx::Device& dev) {
+        for (auto& batch:fragments) if (batch.mesh) r::releaseModel(dev,*batch.mesh);
+        fragments.clear();
         if (model) r::releaseModel(dev,*model);
         model.reset();
         bare.clear();

@@ -57,8 +57,9 @@ inline bool loadFoil(r::Image& colour,r::Image& normal,r::Image& mr) {
     normal.name="Foil normal"; mr.name="Foil metal-rough";
     for (auto* i:{&colour,&normal,&mr}) { i->width=w; i->height=h; }
     colour.rgba.resize(count*4,255);
-    // A generated reflection mask restores the angular facets visible at a
-    // distance. Fold normals still carry the directional response to sunlight.
+    // Use the unused MR red channel as temporary fold height so that the
+    // normal and roughness maps agree without allocating a fourth image.
+    mr.rgba.resize(count*4,255);
     Raw folds;
     const bool facets=read(foilDir/"folds.png",folds,1);
     if (facets) colour.name="Blanket colour with folds";
@@ -78,7 +79,8 @@ inline bool loadFoil(r::Image& colour,r::Image& normal,r::Image& mr) {
         if (facets) {
             const size_t index=size_t(j*folds.h/h)*folds.w+i*folds.w/w;
             const float reflection=folds.px[index]/255.f;
-            base=.08f*base+.14f+.94f*reflection;
+            mr.rgba[k*4]=folds.px[index];
+            base=.26f*(src.px[k]/255.f)+.40f+.42f*reflection;
         }
         const float l=std::lerp(base,.85f,lap)-.55f*rim-.56f*tab;
         const auto c=uint8_t(std::lround(255*std::clamp(l,0.f,1.f)));
@@ -90,19 +92,32 @@ inline bool loadFoil(r::Image& colour,r::Image& normal,r::Image& mr) {
         return read(foilDir/name,src,channels) && src.w==w && src.h==h;
     };
     if (!next("foil_rough.png",1)) return false;
-    mr.rgba.resize(count*4,255);
-    for (size_t k=0;k<count;++k) mr.rgba[k*4+1]=uint8_t(36+src.px[k]*6/10);
-    if (next("foil_metal.png",1))
-        for (size_t k=0;k<count;++k) mr.rgba[k*4+2]=src.px[k];
-    if (!next("foil_normal.png",4)) return false;
-    normal.rgba.assign(src.px.get(),src.px.get()+count*4);
-    // Keep fine crinkles without turning broad surfaces into dark blotches.
-    for (size_t i=0;i<count;++i) {
-        auto* n=&normal.rgba[4*i];
-        const float x=(n[0]-127.5f)*.45f,y=(n[1]-127.5f)*.45f;
-        n[0]=uint8_t(128+x); n[1]=uint8_t(128+y);
-        n[2]=uint8_t(127.5f+std::sqrt(127.5f*127.5f-x*x-y*y));
+    for (size_t k=0;k<count;++k) {
+        const float fold=mr.rgba[k*4]/255.f;
+        mr.rgba[k*4+1]=uint8_t(std::lround(255*(.09f+.07f*(1-fold))+.52f*src.px[k]));
+        mr.rgba[k*4+2]=190;
     }
+    if (next("foil_metal.png",1))
+        for (size_t k=0;k<count;++k)
+            mr.rgba[k*4+2]=uint8_t(std::lround(255*.48f+.43f*src.px[k]));
+    if (!next("foil_normal.png",4)) return false;
+    normal.rgba.resize(count*4,255);
+    // Folds vary over a few millimetres. Differentiate in increasing UV,
+    // combining the slopes with scan microdetail before renormalising.
+    const int du=std::max(1,w/512),dv=std::max(1,h/512);
+    auto fold=[&](int i,int j) {
+        return mr.rgba[4*(size_t((j+h)%h)*w+(i+w)%w)]/255.f;
+    };
+    for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
+        const size_t k=4*(size_t(j)*w+i);
+        const float x=(src.px[k]/127.5f-1)*.92f+.42f*(fold(i-du,j)-fold(i+du,j));
+        const float y=(src.px[k+1]/127.5f-1)*.92f+.42f*(fold(i,j-dv)-fold(i,j+dv));
+        const float inv=127.5f/std::sqrt(1+x*x+y*y);
+        normal.rgba[k]=uint8_t(std::lround(127.5f+x*inv));
+        normal.rgba[k+1]=uint8_t(std::lround(127.5f+y*inv));
+        normal.rgba[k+2]=uint8_t(std::lround(127.5f+inv));
+    }
+    for (size_t k=0;k<count;++k) mr.rgba[k*4]=255;
     return true;
 }
 } // namespace lunar::craft::tex
