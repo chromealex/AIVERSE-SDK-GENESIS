@@ -152,4 +152,3 @@ def exhibit(blob, eagle):
     result = pack(doc, data)
     check(result)
     return result
-
