@@ -62,6 +62,38 @@ struct Apollo {
     bool virtualSun=false,firstLanding=true;
     std::unique_ptr<render::Model> localSun;
     uint64_t sunEpoch=1;
+    // Separate caster ranges without duplicating any vertices or changing
+    // colour coverage. At 128 units/metre the entire walkable square and
+    // a margin for the grazing sun fit inside the finite VSM world.
+    static void splitCasters(render::Model& m) {
+        auto& primitives=m.meshes.front().primitives;
+        auto& faces=m.indices;
+        size_t end=0;
+        for (size_t j=0;j<faces.size();j+=3) {
+            bool near=true;
+            for (int c=0;c<3;++c) {
+                const auto p=m.vertices[faces[j+c]].pos;
+                if (std::max({std::abs(p.x),std::abs(p.y),std::abs(p.z)})>61.f) { near=false; break; }
+            }
+            if (!near) continue;
+            if (end!=j) for (int c=0;c<3;++c) std::swap(faces[end+c],faces[j+c]);
+            end+=3;
+        }
+        if (!end || end==faces.size()) { m.finalize(); return; }
+        primitives.front().indexCount=uint32_t(end);
+        auto far=primitives.front();
+        far.firstIndex=uint32_t(end);
+        far.indexCount=uint32_t(faces.size()-end);
+        far.material=1;
+        // Separate nodes avoid palette batching: the pinned renderer
+        // does not support virtual shadow receivers in a palette batch.
+        m.meshes.emplace_back().primitives.push_back(std::move(far));
+        m.nodes.emplace_back().mesh=1;
+        m.batching.autoLod=false;
+        m.materials.resize(2,m.materials.front());
+        m.markGeometryChanged();
+        m.finalize();
+    }
     // The local view has a 2 km far plane. Copy only complete concentric
     // rings out to 3 km, well beyond the view and inside SunVSM's 8 km limit.
     // These are the original triangles, normal field and chart coordinates.
@@ -84,7 +116,7 @@ struct Apollo {
         m->nodes.emplace_back().mesh=0;
         auto& prim=m->meshes.emplace_back().primitives.emplace_back();
         prim.indexCount=m->indices.size(); prim.vertexCount=n; prim.material=0;
-        m->finalize();
+        splitCasters(*m);
         localSun=std::move(m);
     }
 #endif
@@ -144,9 +176,15 @@ struct Apollo {
         else {
             stones=gravel([this](double x,double z) { return groundGrid.height(x,z); },true);
             if (stones) WebGrains::finishGravel(*stones);
+#ifdef AIVERSE_WITH_WEBGPU
+            if (stones && virtualSun) splitCasters(*stones);
+#endif
             if (!stones || stones->vertices.empty() || !render::uploadModel(dev,*stones))
                 return fail("gravel upload");
             WebGrains::bindGravel(*stones,*ground);
+#ifdef AIVERSE_WITH_WEBGPU
+            if (stones->materials.size()==2) stones->materials[1]=stones->materials.front();
+#endif
             landscape.push_back(world.create());
             world.add<Body>(landscape.back(),Body{stones.get()});
             surfaceReady=true;
@@ -258,7 +296,13 @@ struct Apollo {
             Module['canvas'].dataset.wasmBytes=HEAPU8.buffer.byteLength;
         });
         orbital.bind(*globe);
-        const float units=float(std::min(1.,1200./d));
+        float units=float(std::min(1.,1200./d));
+#ifdef AIVERSE_WITH_WEBGPU
+        // Smoothly enlarge *all* geometry and projection distances together.
+        // A 15/2048 unit virtual texel now covers 57 microns at the last stop.
+        if (virtualSun && localSun && d<1.)
+            units=float(std::exp2(7.*(1.-Navigation::blend(d,.085,1.))));
+#endif
         // Leave the horizontal approach before orbiting through the landing
         // gear. Follow the normal descent path over the displaced ground target.
         const double approach=seed ? Navigation::blend(d,.35,3.) : Navigation::blend(d,6.,14.);
@@ -290,15 +334,16 @@ struct Apollo {
         location.previous=camera;
         location.radius=1737400.f*units;
         webShadows(renderer,camera,d<=450,seed==0);
-        if (!field.update(dev,groundGrid,camera.target.x,camera.target.z,d,seed,nav.showDetail&&surfaceReady)) {
+        if (!field.update(dev,groundGrid,camera.target.x/units,camera.target.z/units,d,seed,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;
         }
         strata.begin(camera,w,h);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         renderer.setMacroAutoDetail(false);
 #ifdef AIVERSE_WITH_WEBGPU
+        const float extent=units>1.f ? 8050.f : 3200.f;
         const bool vsm=virtualSun && localSun && d<=24 && surfaceReady &&
-            renderer.setSunVsmSourceBounds({-3200,-3200,-3200},{3200,3200,3200}) &&
+            renderer.setSunVsmSourceBounds({-extent,-extent,-extent},{extent,extent,extent}) &&
             renderer.setSunVsmAudience({1,3,1,UINT32_MAX,0}) && renderer.requestSunVsmLighting(sunEpoch);
 #endif
         const int tier=field.level();
@@ -313,6 +358,7 @@ struct Apollo {
             draw.world=render::mat4::scale({units,units,units});
             if (field.owns(body.model)) {
                 if (!field.prepare(draw)) return;
+                draw.world=render::mat4::scale({units,units,units})*draw.world;
             } else if (body.model==globe.get()) {
                 if (orbit<=0) return;
                 const float radius=location.radius;
@@ -338,7 +384,14 @@ struct Apollo {
                 } else if (body.model==stones.get() && d>2000) return;
             }
 #ifdef AIVERSE_WITH_WEBGPU
-            if(vsm && body.model==ground.get()) draw.model=localSun.get();
+            if (vsm && body.model==ground.get()) {
+                draw.model=localSun.get();
+                charts.fine.resize(2,charts.fine.front());
+                charts.fine[1].castShadow=units<=1.f;
+                if (charts.weight>.001f) charts.coarse.resize(2,charts.coarse.front());
+            }
+            if (body.model==stones.get() && stones->materials.size()==2)
+                stones->materials[1].castShadow=units<=1.f;
 #endif
             strata.select(draw);
             if(body.model==globe.get() && draw.model!=body.model) orbital.bind(const_cast<render::Model&>(*draw.model));
