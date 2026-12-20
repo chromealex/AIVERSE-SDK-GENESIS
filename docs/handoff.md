@@ -2,6 +2,10 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## SDK S28 · Integrated validation
+
+Stage d7ae70f53085f10a88988c35524713987f1fd97a. CMakeLists.txt, ROADMAP.md, docs/delivery.json and docs/morph-runtime.md. Release arm64 passed 11/11 focused CTests in 101.47 s including both plugin modes, snapshots, 216 plan comparisons, 13 offline Unreal tests and all three q1 targets. Additional grass seeds 44 and 45 returned zero crossings. Integrated serpent 42 yielded 69,892 faces twice with identical GLB bytes, 12 more than the isolated check. See STATUS.md. Check toolchain variation, connected grass bases and live editor import next.
+
 ## SDK S28 · Export checks in CTest
 
 Stage 0ee345c6bf7b6d87caf75e6970bbf693dba3a9a4. CMakeLists.txt, docs/morph-runtime.md, ROADMAP.md, STATUS.md and docs/delivery.json.

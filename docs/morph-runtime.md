@@ -919,6 +919,8 @@ expectations. Unmatched triangles or changed positions fail the test.
 | 42 | 69,880 | 126 | 4.80% | 13.00% / 14.86% | 29.78° / 23.59° |
 | 43 | 70,014 | 126 | 4.84% | 13.86% / 13.49% | 29.71° / 23.64° |
 
+The integrated Release build measured 69,892 triangles on seed 42 with a 23.57° p95. A repeat produced an identical GLB. The 12-triangle difference from the isolated measurement above remains unexplained.
+
 Both have one closed component, five connected joins, zero intersections
 and no smooth edges over 30°. The worst length is the head (a2) and both
 worst radii are at the body-to-tail interface (a0 station 0). Seed 42 is
