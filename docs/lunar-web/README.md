@@ -68,7 +68,15 @@ Within 52 m of the terrain patch centre, the support footprint also excludes rec
 
 ![LRO and the streamed Moon](lro-backdrop.png)
 
+### Inspection transition
+
+![LRO marker approach sampled in Chrome](lro-flight.png)
+
+The initial crescent retains the orbital Sun direction. The inspection light fades in during descent. Scaling the camera and craft together keeps the Moon behind the vehicle during approach. The inspection light is illustrative.
+
 ## Ground clearance and focus
+
+At a fixed slant range of 13.9 m the terrain material follows the target. Below 2 m of clearance it blends back to the nearby soil. In a WebGL 2 tilt at 30.46378° N, 158.51863° W and simulated 12:57 the mean green channel in a central 480 × 45 crop stayed between 166 and 168 across four pitches. The original dropped from 166 to 121. The fixture uses daylight because the HUD clock retains the initial longitude across picks.
 
 ![Centre focus at Macro 3](macro-focus.png)
 

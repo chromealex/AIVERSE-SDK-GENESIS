@@ -169,6 +169,38 @@ const server=http.createServer((req,res)=>{
         const grazing=await texel();
         assert(grazing>=initial && grazing<.008,"grazing fit lost coverage or contact detail");
         console.log("Close shadow texels",initial,grazing);
+        // The same subject must keep its tone when the eye enters Macro 1.
+        await slope.unroute("**/*");
+        await slope.route("**/*",async route=>{
+            if(route.request().resourceType()!=="document")return route.continue();
+            const response=await route.fetch();
+            const body=(await response.text()).replace(/const sites=\[/,
+                'const sites=[["test","test",30.46378,-158.51863],');
+            await route.fulfill({response,body});
+        });
+        await slope.goto(base+"?gfx=webgl2&site=test&time=12.95&distance=13.9");
+        await slope.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector("canvas").dataset.pose||"[]")[2]-13.9)<.001);
+        await slope.addStyleTag({content:"#markers,#guide,#markerList{display:none!important}"});
+        await slope.mouse.move(450,395);
+        await slope.mouse.down();
+        const tones=[];
+        for(const y of [285,245,213,200]){
+            await slope.mouse.move(450,y,{steps:10});
+            await slope.waitForTimeout(650);
+            const png=await slope.screenshot({clip:{x:250,y:250,width:480,height:45}});
+            tones.push(await slope.evaluate(async data=>{
+                const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(data),v=>v.charCodeAt(0))]));
+                const context=new OffscreenCanvas(480,45).getContext("2d");
+                context.drawImage(bitmap,0,0);
+                const rgba=context.getImageData(0,0,480,45).data;
+                let green=0;
+                for(let i=1;i<rgba.length;i+=4)green+=rgba[i];
+                return green/(480*45);
+            },png.toString("base64")));
+        }
+        await slope.mouse.up();
+        console.log("Tilt tone",tones);
+        assert(Math.min(...tones)>60 && Math.max(...tones)-Math.min(...tones)<10);
         await slope.close();
         await clockPage.close();
         assert.deepEqual(errors,[]);

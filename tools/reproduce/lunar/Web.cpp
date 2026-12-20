@@ -385,13 +385,6 @@ struct Apollo {
             world.add<Body>(world.create(),Body{field.model(i)});
         shell=globe->materials;
         orbiterGround=shell;
-        for(auto& material:orbiterGround) {
-            material.normalScale*=1.45f;
-            material.baseColor.x*=.66f;
-            material.baseColor.y*=.66f;
-            material.baseColor.z*=.66f;
-            material.roughness=1;
-        }
         for(auto& material:shell) material.alpha=render::AlphaMode::Blend;
         nav.set(orbitM);
         // A public track bookmark chooses its tangent frame before the
@@ -588,19 +581,39 @@ struct Apollo {
                 orbital.update(dev,sub,altitude);
                 orbital.bind(*globe);
             }
-            cam.setPose(eye,orientation);
+            // Keep the eye near the origin while flying millions of metres.
+            // Match the angular projection of the background, but keep the
+            // craft in front of it throughout the approach.
+            constexpr float globeScale=.002f;
+            const float sceneScale=std::min(1.f,globeScale*(1.f+.6f*altitude/std::max(radius,1.f)));
+            cam.distance=radius*sceneScale;
+            cam.setPose(eye*sceneScale,orientation);
             cam.zNear=.12f;
-            cam.zFar=std::max(4000.f,radius*1.25f);
+            cam.zFar=std::max(20000.f,cam.distance*2.f);
             cam.fovY=std::lerp(from.fovY,cam.fovY,slew);
             EM_ASM({Module['canvas'].dataset.lroRange=$0;},radius);
             hardware.update(dev,{},false,decode,false,true);
             auto& craft=hardware.families.at("lro").mesh;
             EM_ASM({Module['lroLoaded']=!!$0;},int(bool(craft)));
             if(lensActive) { prisma.setViewDepthOfField(prisma.viewId(),{false});lensActive=false; }
-            renderer.lighting.sunDir=render::normalize(render::float3{-.24f,.75f,.88f});
-            renderer.lighting.sunIntensity=1.1f;
-            renderer.lighting.skyColor={.32f,.33f,.36f};
-            renderer.lighting.groundColor={.24f,.24f,.26f};
+            // Start in the same lunar light as the selected marker. Fade
+            // inspection lighting and materials in together during the dive.
+            const float studio=ease(dive);
+            const auto daylight=sub.sunDirection(nav.solarOffset);
+            const auto key=render::normalize(render::float3{-.24f,.75f,.88f});
+            const auto light=daylight*(1-studio)+key*studio;
+            renderer.lighting.sunDir=render::length(light)>.001f ? render::normalize(light) : key;
+            renderer.lighting.sunIntensity=std::lerp(1.03f,1.1f,studio)*render::length(light);
+            renderer.lighting.skyColor=render::float3{.10f,.10f,.105f}*(1-studio)+render::float3{.32f,.33f,.36f}*studio;
+            renderer.lighting.groundColor=render::float3{.24f,.235f,.225f}*(1-studio)+render::float3{.24f,.24f,.26f}*studio;
+            for(size_t i=0;i<orbiterGround.size();++i) {
+                auto& m=orbiterGround[i];
+                const auto& base=globe->materials[i];
+                const float tint=1-.34f*studio;
+                m.baseColor={base.baseColor.x*tint,base.baseColor.y*tint,base.baseColor.z*tint,base.baseColor.w};
+                m.normalScale=base.normalScale*(1+.45f*studio);
+                m.roughness=std::lerp(base.roughness,1.f,studio);
+            }
             renderer.beginScene(prisma.jitteredCamera(cam,w,h),w,h);
             world.each<Body>([&](Entity id,const Body& body) {
                 using M=render::mat4;
@@ -608,15 +621,15 @@ struct Apollo {
                 draw.persistentId=id.packed();
                 if(body.site==-5 && craft) {
                     const auto size=craft->boundsMax-craft->boundsMin;
-                    const float k=7.f/std::max({.001f,size.x,size.y,size.z});
+                    const float k=7.f*sceneScale/std::max({.001f,size.x,size.y,size.z});
                     draw.model=craft.get();
                     draw.world=M::rotateX(3.35f)*M::scale({k,k,k})*M::translate((craft->boundsMin+craft->boundsMax)*(-.5f));
                 } else if(body.model==globe.get() && range>0) {
                     // Compress only the distant background around the eye.
                     draw.model=globe.get();
                     draw.materials=&orbiterGround;
-                    const float r=868.7f;
-                    draw.world=M::translate(cam.eye()*.9995f+render::float3{0,-range*.5f,0})*
+                    const float r=1737400.f*globeScale;
+                    draw.world=M::translate(eye*(sceneScale-globeScale)+render::float3{0,-range*1000.f*globeScale,0})*
                         sub.frame()*M::scale({r,r,r});
                 } else return;
                 renderer.drawModel(draw);
@@ -957,7 +970,12 @@ struct Apollo {
         },sunDirection.x,sunDirection.y,sunDirection.z,daylight,int(fixed),orbit,camera.zFar/units,
             int(60*WebLocation::localHour(clockLongitude,nav.solarOffset)+.001)%1440);
         webShadows(renderer,camera,surfaceReady && !fixed,hardware.sites,virtualView,units,regional);
-        if (surfaceReady && ground) charts.configure(*ground,detailDistance);
+        if (surfaceReady && ground) {
+            // At inspection height, retain the material of the target as
+            // pitch changes. Return to the immediate soil at walking height.
+            const double chartDistance=std::lerp(detailDistance,d,Navigation::blend(detailDistance,.45,2.));
+            charts.configure(*ground,chartDistance);
+        }
         field.closeRock=eyeHeight<.48 && nav.showDetail && surfaceReady &&
             facingRock(camera.eye()*(1.f/units),render::normalize(camera.target-camera.eye()));
         if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
