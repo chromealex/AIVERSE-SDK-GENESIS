@@ -2,6 +2,12 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Apollo 11 · Материалы и масштаб зерна
+
+Этап ed1d4a4766ccc971bb5d3c6773c751f8e921dfd7. [Кадры и таблицы](lunar-budget/README.md), [публичная версия](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=cbbd6c9). В tools/reproduce/lunar проверены Craft.h, CraftTextures.h, LanderFoil.h, FoilLoad.h, web_assets.py. Полные PBR-карты у 10 материалов, тест CheckHardware.cpp проверил 16 примитивов и 8 панелей. Первая сборка не скомпилировалась из-за пространства имён regolith в проверке камеры. После исправления прошли --test, hardware, materials, charts и CTest 4/4. На Metal маска таблички вызывала повторную сборку шейдера TAA. Обрезка по печати подняла скорость 12,2 → 181,2 кадра/с при 960×540 за 120 кадров без чтения изображения. В Chrome проверена публикация cbbd6c9, запуск 3,34/0,96 с.
+
+Flight.cpp, SitePatch.h и Regolith.h ограничивают реальные материалы. Две серии по 11 кадров прошли check_flight.py с 14 и 17 отрицательными контролями. На площадке 16 м шесть вызовов MACRO 1, у Коперника на 8,5 и 2 см MACRO 3. Оба замера памяти завершились с кодом 1. В горизонте 966–967 МБ, спуск Apollo до 1140 МБ, Коперник до 1514 МБ. Далее проверить GPU-резиденцию при смене карт и рельефа на обоих маршрутах. Ранние кадры и замеры предыдущего этапа доступны в истории Git.
+
 ## Демонстрация Apollo 11 · Грунт, освещение и веб
 
 Этап 96401e2564f80ad7f4199d3fba4dfdadd80ed0e5. [Демо](https://chromealex.github.io/AIVERSE-SDK-GENESIS/), [профиль и кадры](lunar-budget/README.md), [запуск](lunar-flight.md). Исходники в tools/reproduce/lunar. За движение отвечают FlightCamera.h и InputFlow, за рельеф SitePatch.h, LunarGravel.h, Terrain.h и Regolith.h, за фольгу LanderFoil.h. Сборка web_build.sh, упаковка web_stage.py, ветка gh-pages содержит только сайт. После изменений обновить её отдельным обычным коммитом. В Chrome с публичного URL 3,18 и 0,84 с, проверены WASD, колесо, TAA и небо.
