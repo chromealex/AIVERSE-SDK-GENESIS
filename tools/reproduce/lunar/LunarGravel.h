@@ -147,7 +147,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                         const float arc=std::min(.54f,w*1.6f)*u*(.72f+.25f*scale)+std::max(0.f,-Y);
                         v.uv={x+dx*arc,z+dz*arc*(.54f+.46f*scale)};
                         v.tangent={};
-                        const float light=(.89f-.24f*u*u+.26f*fleck-.19f*(1-vein))*tint;
+                        const float light=(.99f-.11f*u*u+.15f*fleck-.095f*(1-vein))*(.51f+.49f*tint);
                         auto pigment=[&](float k){return uint32_t(255*std::clamp(k*light,0.f,1.f));};
                         v.color=0xff000000u|pigment(.98f+.03f*p)|(pigment(1)<<8)|(pigment(1.02f-.02f*p)<<16);
                     }

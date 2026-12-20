@@ -149,6 +149,26 @@ const server=http.createServer((req,res)=>{
         await slope.mouse.up();
         assert(Math.min(...samples)>0 && Math.max(...samples)-Math.min(...samples)<.001);
         console.log("Tilt texels",samples);
+        // The entire eye-to-target segment must stay in the shadow
+        // footprint when clearance collapses under a grazing camera.
+        await slope.goto(base+"?gfx=webgl2&site=test&time=6.6&distance=1.1");
+        await slope.waitForFunction(()=>{
+            const d=document.querySelector("canvas").dataset;
+            return +d.shadowTexel>0 && Math.abs(JSON.parse(d.pose)[2]-1.1)<.001;
+        });
+        const texel=()=>slope.evaluate(()=>+document.querySelector("canvas").dataset.shadowTexel);
+        const initial=await texel();
+        await slope.mouse.move(450,395);
+        await slope.mouse.down();
+        await slope.mouse.move(450,171,{steps:14});
+        await slope.mouse.up();
+        await slope.waitForFunction(()=>{
+            const d=document.querySelector("canvas").dataset;
+            return +d.eyeHeight<.25 && JSON.parse(d.lens||"[]")[1]===1;
+        });
+        const grazing=await texel();
+        assert(grazing>=initial && grazing<.008,"grazing fit lost coverage or contact detail");
+        console.log("Close shadow texels",initial,grazing);
         await slope.close();
         await clockPage.close();
         assert.deepEqual(errors,[]);

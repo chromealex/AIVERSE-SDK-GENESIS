@@ -20,6 +20,62 @@ struct OrbitNormals {
             pixels[i]=pixels[i+1]=pixels[i+2]=v;
         }
     }
+    // Illustrative fine slopes below the orbital atlas resolution.
+    // The geographic normal and reflectance remain in the opaque pass.
+    // Integer repeat counts preserve the longitude wrap.
+    std::vector<aiverse::render::Material> fines;
+    void closeRelief(aiverse::gfx::Device& dev,aiverse::render::Model& globe) {
+        namespace r=aiverse::render;
+        if(!fines.empty())return;
+        constexpr int n=1024;
+        std::vector<float> h(n*n);
+        auto at=[&](int x,int y)->float& {return h[(x&(n-1))+n*(y&(n-1))];};
+        uint32_t seed=0x9d04713b;
+        auto sample=[&]() {
+            seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+            return float(seed>>8)/16777216;
+        };
+        for(auto& v:h)v=.19f*(sample()-.5f);
+        for(int i=0;i<18000;++i) {
+            const float x=n*sample(),y=n*sample(),k=sample();
+            const float radius=1.2f+1.6f*k+8*k*k*k*k*k*k;
+            const float depth=(.14f+.2f*sample())*radius;
+            const float stretch=.86f+.28f*sample();
+            for(int j=int(y-1.6f*radius);j<=y+1.6f*radius;++j)
+                for(int l=int(x-1.6f*radius);l<=x+1.6f*radius;++l) {
+                    const float dx=(l-x)*stretch,dy=j-y;
+                    const float d=(dx*dx+dy*dy)/(radius*radius);
+                    if(d>=1.8f)continue;
+                    const float rim=std::max(0.f,1-std::abs(d-1)*1.8f);
+                    at(l,j)+=depth*(.24f*rim*rim-std::max(0.f,1-d));
+                }
+        }
+        r::Image detail;
+        detail.name="genesis/lunar/orbital-fines";
+        detail.width=detail.height=n;
+        detail.repeat=true;
+        detail.rgba.resize(n*n*4,255);
+        for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
+            const auto v=r::normalize(r::float3{at(i-1,j)-at(i+1,j),at(i,j-1)-at(i,j+1),2});
+            auto* p=&detail.rgba[4*(i+n*j)];
+            p[0]=uint8_t(127.5f*(1+v.x));
+            p[1]=uint8_t(127.5f*(1+v.y));
+            p[2]=uint8_t(127.5f*(1+v.z));
+        }
+        if(!r::uploadStandaloneImage(dev,detail))return;
+        std::vector<uint8_t>{}.swap(detail.rgba);
+        fines=globe.materials;
+        for(auto& mat:fines) {
+            mat.baseTex=-1;
+            mat.normalTex=int(globe.images.size());
+            mat.uvScale={96,48};
+            mat.normalScale=2.7f;
+            mat.alpha=r::AlphaMode::Blend;
+            mat.baseColor={.16f,.16f,.16f,.34f};
+            mat.roughness=1;
+        }
+        globe.images.push_back(std::move(detail));
+    }
     void capture(aiverse::render::Model& m) {
         const int mode=EM_ASM_INT({return Module['orbitStyle']==='relief'?1:Module['orbitStyle']==='photo'?2:0;});
         relief=mode==1;
@@ -120,8 +176,37 @@ struct OrbitNormals {
             }
         }
         auto* data=page.rgba.data();
-        u.data=data;
-        if(!dev.updateTextureRegion(texture,u)) return false;
+        // At the 67.5 degree join, longitude occupies 2.61 texels
+        // per ground texel while the azimuthal chart occupies 0.85.
+        // Match the footprint in the outer annulus before mip reduction.
+        // Filter signed slopes together, leaving the central fan intact.
+        const bool north=tile<8;
+        const bool polar=north || tile>=24;
+        std::vector<uint8_t> filtered;
+        const auto uploadLevel=[&](int m) {
+            if(polar && channels==2 && m>=32) {
+                filtered.assign(data,data+2*m*m);
+                for(int j=m/4;j<m/2;++j) for(int x=m/4;x<3*m/4;++x) {
+                    // web_orbit.py measures x against eight columns and y
+                    // against four rows. A page is square in chart space.
+                    const float dx=(x+.5f)/m-.5f,dy=(j+.5f)/m-.028f;
+                    const float t=std::clamp((dx*dx+dy*dy-.076f)/.095f,0.f,1.f);
+                    if(t==0)continue;
+                    const int at=2*((north?j:m-1-j)*m+x);
+                    for(int c=0;c<2;++c) {
+                        int sum=0;
+                        const int radius=m==edge ? 4 : 2;
+                        for(int v=-radius;v<=radius;++v)for(int h=-radius;h<=radius;++h)
+                            sum+=data[at+c+2*(v*m+h)]*(radius+1-std::abs(v))*(radius+1-std::abs(h));
+                        const float mean=sum/(radius==4 ? 625.f : 81.f);
+                        filtered[at+c]=uint8_t(std::lerp(float(data[at+c]),mean,t*t*(3-2*t))+.5f);
+                    }
+                }
+                u.data=filtered.data();
+            } else u.data=data;
+            return dev.updateTextureRegion(texture,u);
+        };
+        if(!uploadLevel(edge))return false;
         // The last independent mip is 1x1 for relief or 3x3 for colour.
         for(int n=edge;n%2==0;n/=2) {
             for(int y=0;y<n/2;++y) for(int x=0;x<n/2;++x) {
@@ -132,7 +217,7 @@ struct OrbitNormals {
             }
             ++u.mipLevel;
             u.x/=2; u.y/=2; u.width=u.height=n/2; u.rowPitchBytes=channels*n/2;
-            if(!dev.updateTextureRegion(texture,u)) return false;
+            if(!uploadLevel(n/2)) return false;
         }
         return true;
     }

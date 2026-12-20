@@ -638,7 +638,9 @@ public:
         }
         auto& material=stones.materials.front();
         material=ground.materials.front();
-        material.baseColor={.49f,.477f,.46f,1};
+        // Ground and gravel share sediment reflectance. The vertex
+        // pigment already accounts for stone colour and contact shading.
+        material.baseColor={1.f,.985f,.97f,1};
         material.uvScale={11.f,11.f};
         material.normalScale=.74f;
         material.roughness=.94f;

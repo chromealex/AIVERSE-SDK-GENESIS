@@ -12,7 +12,7 @@ inline void terrainUV(aiverse::render::ModelVertex& v) {
     const double x=v.pos.x,z=v.pos.z;
     double u=.932*x+.362*z,w=.932*z-.362*x;
     double ux=.932,uz=.362,wx=-.362,wz=.932;
-    for (double size=1.7;size<=500000.;size*=5.137) {
+    for (double size=.331;size<=500000.;size*=5.137) {
         const double a=(.92*x+.53*z)/size+size;
         const double b=(.81*z-.56*x)/size+.8*size;
         u+=.074*size*(std::sin(a)-std::sin(size));
@@ -91,7 +91,7 @@ struct SurfaceCharts {
                 // Ease out over four octaves instead of switching from
                 // high contrast to a tiny repeating stamp at grazing angles.
                 const float t=std::clamp((std::log2(float(n))-2.f)*.25f,0.f,1.f);
-                const float amplitude=t*t*(3-2*t)*(n>=1024 ? .81f : n>=512 ? .88f : 1.f);
+                const float amplitude=t*t*(3-2*t)*(n>=1024 ? .81f : n>=512 ? .84f : n>=256 ? .68f : .38f);
                 for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
                     const auto k=4*(i+n*j);
                     const float h=noise(i,j,salt);
@@ -156,7 +156,7 @@ struct SurfaceCharts {
             // A 3 m eye at a 12 m slant distance previously crossed the
             // same 2 m chart many times. Keep the 5/6 alias identical so
             // the change from local to regional sampling remains continuous.
-            const double width=local && index==2 ? .041 : local && index==3 ? .145 :
+            const double width=local && index==2 ? .115 : local && index==3 ? .32 :
                 local && index==4 ? .82 :
                 index==6 || (local && index==5) ? 6. :
                 index==7 ? 9.5 : .0138*std::pow(ratio,index);

@@ -69,7 +69,11 @@ const server=http.createServer((req,res)=>{
         await page.waitForFunction(()=>Module.lroLoaded);
         assert(files.has(hardware.lro.path));
         await page.waitForFunction(()=>Number(document.querySelector("canvas").dataset.lroRange)<16);
-        assert(await page.locator("#inspectLro").isHidden());
+        assert.equal(await page.locator("#inspectLro").count(),0);
+        await page.waitForFunction(()=>{
+            const t=JSON.parse(document.querySelector("canvas").dataset.orbitTiles||"{}");
+            return t.visible?.length && t.visible.every(id=>t.loaded.includes(id));
+        });
         await page.mouse.move(480,320);
         for(let i=0;i<9;++i)await page.mouse.wheel(0,120);
         await page.waitForFunction(()=>!document.body.classList.contains("tracking"));

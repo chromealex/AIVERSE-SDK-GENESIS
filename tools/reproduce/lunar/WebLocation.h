@@ -86,7 +86,7 @@ struct WebLocation {
     // must not change by three orders of magnitude on a one-pixel drag.
     static constexpr double localOnly=270000., globeOnly=625000.;
     static float farPlane(double distance,double units) {
-        return float(std::max(80*distance,1600.)*units);
+        return float(std::max(80*distance,8192.)*units);
     }
     static double globeWeight(double distance) {
         return Navigation::blend(distance,localOnly,globeOnly);
@@ -356,8 +356,8 @@ struct WebLocation {
 inline void verifyWebLocation() {
     auto require=[](bool pass) { if (!pass) throw std::runtime_error("lunar globe navigation"); };
     for (double d:{.02,.021,.10,.523,1.,17.,20.}) {
-        require(WebLocation::farPlane(d,1.)==1600.f);
-        require(WebLocation::farPlane(d,128.)==204800.f);
+        require(WebLocation::farPlane(d,1.)==8192.f);
+        require(WebLocation::farPlane(d,128.)==1048576.f);
     }
     for (double d:{250300.,173800.,114000.}) require(WebLocation::globeWeight(d)==0.);
     double last=0;

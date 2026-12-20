@@ -66,15 +66,19 @@ Hover over a dot or a numbered group. Click an entry to centre its coordinates, 
 
 Within 52 m of the terrain patch centre, the support footprint also excludes reconstructed tracks from the foot contacts. Co-located experiments share the grade of the larger base. Outside the close core, placement samples the ground at the marker only. These vehicles illustrate a family. Exact vehicle condition, cable drape and individual mission attitudes are outside this reconstruction.
 
+![LRO and the streamed Moon](lro-backdrop.png)
+
 ## Ground clearance and focus
 
-The native PRISMA tilt-shift profile follows the measured clearance over the
-terrain. It is inactive at and above 1.5 m. Logarithmic interpolation toward
-2 cm narrows the sharp horizontal band from the full frame to 24% of its
-height for steep downward views. The blur setting reaches 0.8. Below
-0.60 radians of pitch, the weight eases down to 70% at the horizon to
-keep more foreground in focus. The effect uses a screen-space band
-and has no depth-based occlusion. HUD text remains sharp.
+![Centre focus at Macro 3](macro-focus.png)
+
+Macro views use the original terrain triangles. On terrain without nearby hardware, more of the existing vertices sample the central few metres. The soil uses a longer, warped grain pattern. This is a procedural reconstruction.
+
+The sun map covers the eye and the inspection target, even on a shallow approach. At low solar elevation the regional fit now reaches its full depth at 2.8 km. In a check at 80.74717° N, 178.22508° E at simulated 07:00, all 49 ground probes were shaded by ridges 30 to 49 km away. The centre ray intersected the shadow of a ridge about 40 km away. At this scale a single shadow texel covered about 26 m.
+
+The orbital atlas filters the outer part of each polar sector to reduce the change of sharpness at 67.5°. Fine contrast can still vary across the join, particularly with oblique views.
+
+The macro camera uses PRISMA depth of field. The centre ray samples the terrain, with a bound estimate for nearby rocks. Only the local scene uses this focus plane. Macro 1 keeps a wide sharp range, Macro 2 narrows it and Macro 3 favours the nearest detail. A short response smooths small distance changes. The close view draws the original ground mesh to avoid simplification at grazing angles. The soil uses a wider texture footprint and softer distant mip levels.
 
 The powder and supporting mesh share a generated 1024² grey pigment and
 normal map. At [23 cm](tread.png) the 41 mm and 145 mm scales overlap,
@@ -98,6 +102,10 @@ Pillow installed. The check compares clipped inter-row luminance differences
 in the centre and sides at matching depths. The ratio should stay within
 0.75–1.33 and both means should exceed 3 grey levels. This detects a smooth
 rectangle in that view. It does not measure flicker during motion.
+
+![Macro 3 skyline at 26.24404 N, 147.73846 E](macro-horizon.png)
+
+This 2 cm inspection used simulated 09:00 and 23.6 cm orbit radius. Depth of field softens the distant ridge. A separate view near 5.22690° N, 125.51516° W still shows an angular edge in the near ground.
 
 ## Bootprints and wheel tracks
 
@@ -181,7 +189,7 @@ At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows
 
 The fine bed and fragments are generated during the flight. Loose fragments use separate 512² mineral pigment and slope fields. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
 
-The regional grid now interpolates heights with monotone cubic segments. Sparse elevation samples still produce elongated highlights at low sun. The local far plane stays at least 1,600 m away when pitching across the horizon. Powder on the outer rings inherits the receiving triangle’s UV, tint and normal. Fast eye motion defers new powder tiles, then fills them in batches. Stone coverage can still end visibly at grazing angles.
+The regional grid now interpolates heights with monotone cubic segments. Sparse elevation samples still produce elongated highlights at low sun. The local far plane stays at least 8,192 m away when pitching across the horizon. Powder on the outer rings inherits the receiving triangle’s UV, tint and normal. Fast eye motion defers new powder tiles, then fills them in batches. Stone coverage can still end visibly at grazing angles.
 
 ## Flight checks
 
@@ -326,7 +334,9 @@ The [Tranquility Base overview](https://science.nasa.gov/svs/a-new-look-at-the-a
 
 ### Orbiter inspection and crater detail
 
-Select **LRO · 3D** or the moving pin to inspect the [orbiter](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=LRO). Drag and zoom use the existing flight actions. The camera flies into the moving frame. Scroll out beyond 36 m to release tracking and return to lunar orbit above the spacecraft. The JPL estimate drives the subpoint, altitude above a 1737.4 km sphere and one-second speed estimate. The model attitude, scale and lighting are illustrative. With expired data the model remains available without a ground track.
+The tracking camera streams the visible LROC reflectance and LOLA relief tiles. A secondary, illustrative normal layer supplies small depressions below the source resolution. Do not interpret these as mapped features.
+
+Select the moving LRO pin to inspect the [orbiter](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=LRO). Drag and zoom use the existing flight actions. The camera flies into the moving frame. Scroll out beyond 36 m to release tracking and return to lunar orbit above the spacecraft. The JPL estimate drives the subpoint, altitude above a 1737.4 km sphere and one-second speed estimate. The model attitude, scale and lighting are illustrative. With expired data the model remains available without a ground track.
 
 [Model B by NASA, Brian E. Kumanchik and Christian A. Lopez](https://science.nasa.gov/3d-resources/lunar-reconnaissance-orbiter-b/). Run `node web_lro.mjs input.glb orbiter.glb` in the lunar reproduction directory with glTF Transform 4.2.1, draco3dgltf and sharp installed. The bake decodes Draco, keeps PNG maps, and adds a silver insulation chart and photovoltaic strings. The compressed model is fetched only on selection.
 

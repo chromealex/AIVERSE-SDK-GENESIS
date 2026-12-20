@@ -375,6 +375,12 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Scatter fragments outside rough, empty impact bowls.
 - [x] Keep the session clock and solar phase stable during navigation.
 - [x] Stabilize aerial shadow coverage through grazing orbit tilts.
+- [x] Remove LRO toolbar shortcut and keep moving marker selection.
+- [ ] Further reduce oblique polar contrast and the angular lip near 5.22690 N, 125.51516 W.
+- [x] Cover grazing shadows, horizon silhouettes and polar atlas joins.
+- [x] Preserve near terrain geometry and focus Macro 1 to 3 by depth.
+- [x] Preserve rock midtones across macro levels.
+- [x] Stream lunar relief and reflectance behind LRO.
 - [x] Fly to LRO and release tracking on zoom out.
 - [x] Stabilize approach frames and inspect nearby rock surfaces at Macro 3.
 - [x] Focus Macro 3 on the centre ray and resolve chip flanks. Preserve full LDEM16 terrain, refine regional geometry and texture the LRO. Keep wheel impressions continuous through turns and across the full route. Scale crater decal range by diameter and inspect the LRO spacecraft from a co-moving camera with an estimated speed and orbit.
