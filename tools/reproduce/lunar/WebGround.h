@@ -14,11 +14,14 @@
 namespace lunar::flight {
 class WebGround {
 public:
+    static constexpr double apolloApproachX=-6.;
     static constexpr int n=321,rings=768,spokes=512;
 private:
     static constexpr double tau=2*std::numbers::pi;
     using Point=aiverse::render::float3;
     std::vector<Point> positions,coreNormals;
+    using UV=decltype(aiverse::render::ModelVertex{}.uv);
+    std::vector<UV> coreUV;
     std::vector<uint8_t> pigments;
     WebTracks tracks;
     std::vector<uint32_t> seam;
@@ -30,7 +33,7 @@ public:
     float groundTint=1;
     size_t coreSize=n*n;
     double datum() const { return reference; }
-    bool build(aiverse::render::Model& m,double latitude,double longitude) {
+    bool build(aiverse::render::Model& m,double latitude,double longitude,double focusX=0) {
         namespace r=aiverse::render;
         if (m.meshes.size()!=1 || m.materials.size()!=1 || m.nodes.size()!=1) return false;
         const auto& original=ApolloGrid::instance().axis;
@@ -50,7 +53,7 @@ public:
         material.vertexColors=true;
         material.baseColor={1.f,.985f,.97f,1.f};
         m.batching.autoLod=false;
-        if (!tracks.prepare(axis,latitude,longitude)) return false;
+        if (!tracks.prepare(axis,latitude,longitude,focusX)) return false;
         const size_t count=n*n+rings*spokes+tracks.additional();
         m.vertices.clear();
         m.vertices.reserve(count);
@@ -146,9 +149,11 @@ public:
             terrainUV(v);
         }
         coreNormals.resize(coreSize);
+        coreUV.resize(coreSize);
         pigments.resize(coreSize);
         for (size_t i=0;i<coreSize;++i) {
             coreNormals[i]=m.vertices[i].nrm;
+            coreUV[i]=m.vertices[i].uv;
             pigments[i]=uint8_t(m.vertices[i].color&255);
         }
         m.meshes[0]={};
@@ -163,7 +168,7 @@ public:
     // Reuse the receiving mesh's interpolated normal on the powder bed.
     // Tiny real height differences belong in the grain derivative, but
     // differentiating the large triangles again would expose every edge.
-    Point smoothNormal(double x,double z,float* pigment=nullptr) const {
+    Point smoothNormal(double x,double z,float* pigment=nullptr,UV* uv=nullptr) const {
         using aiverse::render::normalize;
         if (coreNormals.empty()) return {0,1,0};
         if (std::max(std::abs(x),std::abs(z))>axis.back()) {
@@ -180,18 +185,26 @@ public:
         const float v=float((z-axis[j])/(axis[j+1]-axis[j]));
         const auto& N=coreNormals;
         WebTracks::Hit q;
-        if(tracks.hit(a,u,v,q,positions)) {
-            if(pigment) *pigment=(pigments[q.a]*q.x+pigments[q.b]*q.y+pigments[q.c]*q.z)/
-                std::max(1.f,255*groundTint);
-            return normalize(N[q.a]*q.x+N[q.b]*q.y+N[q.c]*q.z);
+        // Follow the same triangle and barycentric weights as the
+        // host rasterizer. Re-evaluating the nonlinear chart on a denser
+        // lattice would shift individual grains across the overlap.
+        if (!tracks.hit(a,u,v,q,positions)) {
+            const auto k=uint32_t(a);
+            if (diagonal[a]) {
+                if (v>u) q={k,k+n,k+n+1,1-v,v-u,u};
+                else q={k,k+1,k+n+1,1-u,u-v,v};
+            } else if (u+v<=1) q={k,k+1,k+n,1-u-v,u,v};
+            else q={k+n+1,k+1,k+n,u+v-1,1-v,1-u};
         }
-        if(pigment) *pigment=tracks.macroShade(a,x,z);
-        if (diagonal[a]) {
-            if (v>u) return normalize(N[a]*(1-v)+N[a+n]*(v-u)+N[a+n+1]*u);
-            return normalize(N[a]*(1-u)+N[a+1]*(u-v)+N[a+n+1]*v);
+        if (pigment) *pigment=(pigments[q.a]*q.x+pigments[q.b]*q.y+pigments[q.c]*q.z)/
+            std::max(1.f,255*groundTint);
+        if (uv) {
+            const auto& A=coreUV[q.a];
+            const auto& B=coreUV[q.b];
+            const auto& C=coreUV[q.c];
+            *uv={A.x*q.x+B.x*q.y+C.x*q.z,A.y*q.x+B.y*q.y+C.y*q.z};
         }
-        if (u+v<=1) return normalize(N[a]*(1-u-v)+N[a+1]*u+N[a+n]*v);
-        return normalize(N[a+n+1]*(u+v-1)+N[a+1]*(1-v)+N[a+n]*(1-u));
+        return normalize(N[q.a]*q.x+N[q.b]*q.y+N[q.c]*q.z);
     }
 
     bool touchesSole(double x,double z,float radius) const {

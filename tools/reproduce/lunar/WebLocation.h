@@ -130,6 +130,127 @@ struct WebLocation {
         const double fraction=grazing*(1-near/std::max(run,.001));
         return {clearance,px+(eye.x/units-px)*fraction,pz+(eye.z/units-pz)*fraction};
     }
+    // The point under the wheel lives in lunar coordinates, independent of
+    // tangent-frame rebases, GPU scale, view angle and the zoom easing rate.
+    struct Cursor {
+        Target site{};
+        float u=0,v=0;
+        bool active=false;
+    } cursor;
+    double previousUnits=1,previousDatum=0;
+    static constexpr double moon=1737400.;
+    static render::float3 cursorRay(const render::Camera3D& c,float u,float v) {
+        using namespace render;
+        const auto forward=normalize(c.target-c.eye());
+        const auto right=normalize(cross(forward,float3{0,1,0}));
+        return normalize(forward+(right*u+cross(right,forward)*v)*std::tan(c.fovY*.5f));
+    }
+    static bool spherePoint(const render::Camera3D& c,float u,float v,float radius,
+                            float datum,render::float3& hit) {
+        using namespace render;
+        const auto dir=cursorRay(c,u,v),p=c.eye()+float3{0,radius+datum,0};
+        const double along=-dot(p,dir),disc=along*along-dot(p,p)+double(radius)*radius;
+        if (disc<0 || along<=0) return false;
+        hit=normalize(p+dir*float(along-std::sqrt(disc)));
+        return true;
+    }
+    template<class Height>
+    void startZoom(const Navigation& old,const Navigation& nav,const Pilot& pilot,
+                   int w,int h,Height terrain) {
+        if (!pilot.havePointer || pilot.select || pilot.resetSite || old.east!=nav.east ||
+            old.south!=nav.south || old.azimuth!=nav.azimuth || old.tilt!=nav.tilt ||
+            old.horizon!=nav.horizon || (!pilot.wheel && nav.goal!=old.goal)) {
+            cursor.active=false;
+            return;
+        }
+        if (!pilot.wheel) return;
+        const float u=(2*pilot.lastX-w)/h,v=(h-2*pilot.lastY)/h;
+        if (cursor.active && u==cursor.u && v==cursor.v) return;
+        cursor={};
+        // Odd canvas sizes straddle two integer pointer positions. Both
+        // centre pixels must retain the selected site's guided descent.
+        const bool centre=std::abs(2*pilot.lastX-w)<=1 && std::abs(2*pilot.lastY-h)<=1;
+        if (!radius || centre || std::abs(u)>float(w)/h || std::abs(v)>1) return;
+        if (old.distance>=235000.) {
+            render::float3 hit;
+            if (!spherePoint(previous,u,v,radius,float(previousDatum*previousUnits),hit)) return;
+            const auto q=render::mat4::rotateX(float(-lat)).transformPoint(hit);
+            cursor.site={std::asin(std::clamp(-double(q.z),-1.,1.)),lon+std::atan2(q.x,q.y)};
+        } else {
+            // Trace the receiving terrain rather than the target's tangent
+            // plane. Bound the work on grazing rays and leave sky unanchored.
+            const auto eye=previous.eye(),ray=cursorRay(previous,u,v);
+            auto gap=[&](double t) {
+                return eye.y/previousUnits+t*ray.y-
+                    terrain(eye.x/previousUnits+t*ray.x,eye.z/previousUnits+t*ray.z);
+            };
+            const double limit=std::min(800000.,std::max(2.,old.distance*12));
+            double lo=0,hi=0;
+            for (int i=0;i<128;++i) {
+                const double space=gap(hi);
+                if (space<=0) break;
+                lo=hi;
+                hi+=std::max(.00002,.48*space);
+                if (hi>limit) return;
+            }
+            if (hi<=0 || gap(hi)>0) return;
+            for (int i=0;i<32;++i) {
+                const auto t=(hi+lo)*.5;
+                if (gap(t)>0) lo=t; else hi=t;
+            }
+            auto point=old;
+            point.east=eye.x/previousUnits+hi*ray.x;
+            point.south=eye.z/previousUnits+hi*ray.z;
+            cursor.site=target(point);
+        }
+        cursor.u=u;cursor.v=v;cursor.active=true;
+    }
+    void zoomOrbit(render::Camera3D c,double units,double d) {
+        const float focus=float(moon*units*Navigation::blend(d,650000.,orbitM));
+        c.target.y-=focus;
+        c.distance+=focus;
+        render::float3 q;
+        if (!spherePoint(c,cursor.u,cursor.v,float(moon*units),0,q)) {
+            cursor.active=false;
+            return;
+        }
+        // Inverse latitude and longitude of the new sub-camera frame.
+        const double norm=std::hypot(double(q.y),double(q.z));
+        const double north=std::asin(std::clamp(std::sin(cursor.site.lat)/norm,-1.,1.))+
+                           std::atan2(q.z,q.y);
+        set(north,cursor.site.lon-std::atan2(q.x,q.y*std::cos(north)+q.z*std::sin(north)));
+    }
+    template<class Height>
+    Inspection zoomSurface(Navigation& nav,Navigation& pose,render::Camera3D& c,
+                           double units,double walk,double datum,Height terrain) {
+        if (!cursor.active || nav.distance>=700000.) {
+            pose.place(c,units,true,terrain,true);
+            c.target.y+=float(1.65*walk);
+            return inspect(c,units,walk,terrain);
+        }
+        const auto base=c;
+        const double dl=cursor.site.lon-lon;
+        const double radial=moon*std::cos(cursor.site.lat);
+        const double x=radial*std::sin(dl);
+        const double z=radial*std::cos(dl)*std::sin(lat)-moon*std::sin(cursor.site.lat)*std::cos(lat);
+        const double sag=-(x*x+z*z)/(moon+std::sqrt(std::max(0.,moon*moon-x*x-z*z)));
+        const double y=std::lerp(terrain(x,z),sag-datum,Navigation::blend(nav.distance,115000.,235000.));
+        for (int i=0;;++i) {
+            c=base;
+            pose.place(c,units,true,terrain,true);
+            c.target.y+=float(1.65*walk);
+            const auto result=inspect(c,units,walk,terrain);
+            if (i>=8) return result;
+            const auto ray=cursorRay(c,cursor.u,cursor.v),eye=c.eye();
+            if (std::abs(ray.y)<.035f) return result;
+            const double t=(y-eye.y/units)/ray.y;
+            if (t<=0 || t>12*nav.distance) return result;
+            const double dx=x-eye.x/units-t*ray.x,dz=z-eye.z/units-t*ray.z;
+            if (std::hypot(dx,dz)<1.e-7*nav.distance) return result;
+            nav.east+=dx;nav.south+=dz;
+            pose.east+=dx;pose.south+=dz;
+        }
+    }
     void shift(Navigation& nav) {
         const auto next=target(nav);
         // Transport the eye vector to the new east/up/south basis. Do not
@@ -168,7 +289,15 @@ struct WebLocation {
             // Small movements are local. At the 2 cm stop, keep the target
             // inside the +/-60 m fine grid. Expand the window with distance.
             const double reach=std::clamp(5.*nav.distance,48.,180000.);
-            if (std::hypot(nav.east,nav.south)>reach) shift(nav);
+            if (cursor.active && nav.distance>=700000.) nav.recenter();
+            else if (std::hypot(nav.east,nav.south)>reach) {
+                if (!cursor.active) shift(nav);
+                else if (nav.distance<100000.) {
+                    set(cursor.site.lat,cursor.site.lon);
+                    nav.recenter();
+                    rebased=picked=true;
+                }
+            }
             return;
         }
         const double dx=nav.azimuth-oldYaw,dy=nav.tilt-oldTilt;
@@ -177,7 +306,7 @@ struct WebLocation {
             set(next.lat+dy,next.lon+dx);
             nav.recenter();
             picked=true;
-        } else if (pilot.select || (pilot.zoomIn && !picked && pilot.havePointer)) {
+        } else if (pilot.select) {
             picked=pick(pilot.lastX,pilot.lastY,w,h);
         }
         nav.azimuth=nav.tilt=0;
@@ -187,6 +316,58 @@ struct WebLocation {
 // Exercise the web InputFlow context in the native camera test as well.
 inline void verifyWebLocation() {
     auto require=[](bool pass) { if (!pass) throw std::runtime_error("lunar globe navigation"); };
+    // Wheel events retain a geographic surface point through an oblique
+    // descent and its reverse, including a GPU unit change at macro scale.
+    {
+        WebLocation view;
+        Navigation dolly;
+        Pilot input(true);
+        dolly.set(17);
+        auto bed=[](double x,double z) { return .02*x+.03*z; };
+        auto place=[&] {
+            auto pose=dolly;
+            const double scale=dolly.distance<1 ? 128. : 1.;
+            auto c=pose.camera(scale);
+            c.pitch=view.pitch(dolly,0);
+            view.zoomSurface(dolly,pose,c,scale,0.,0.,bed);
+            view.previous=c;
+            view.previousUnits=scale;
+            view.radius=float(WebLocation::moon*scale);
+        };
+        place();
+        const auto initial=dolly;
+        platform::Event event{};
+        event.type=platform::EventType::MouseMove;
+        event.x=875;event.y=430;
+        input.event(event);
+        event.type=platform::EventType::MouseWheel;
+        event.wheelY=4;
+        input.event(event);
+        input.update(dolly,.02,false);
+        view.startZoom(initial,dolly,input,1280,720,bed);
+        require(view.cursor.active && view.cursor.site.lon>view.lon);
+        auto odd=view;
+        odd.startZoom(initial,dolly,input,1751,861,bed);
+        require(!odd.cursor.active);
+        odd.startZoom(initial,dolly,input,1749,859,bed);
+        require(!odd.cursor.active);
+        for (double d:{10.,1.,.12,.02,3.,17.}) {
+            dolly.set(d);
+            place();
+            const auto eye=view.previous.eye();
+            const auto ray=view.cursorRay(view.previous,470.f/720,-140.f/720);
+            const double t=(bed(eye.x,eye.z)-eye.y)/(ray.y-.02*ray.x-.03*ray.z);
+            Navigation point;
+            point.east=(eye.x+t*ray.x)/view.previousUnits;
+            point.south=(eye.z+t*ray.z)/view.previousUnits;
+            const auto hit=view.target(point);
+            require(std::hypot(hit.lat-view.cursor.site.lat,hit.lon-view.cursor.site.lon)*
+                    WebLocation::moon<.000005*std::max(1.,d));
+        }
+        input.cancel();
+        view.startZoom(initial,dolly,input,1280,720,bed);
+        require(!view.cursor.active);
+    }
     WebLocation location;
     Navigation nav;
     Pilot pilot(true);

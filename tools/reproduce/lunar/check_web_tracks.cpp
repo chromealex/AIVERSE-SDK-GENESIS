@@ -19,7 +19,7 @@ int main(){
    const double x=(i-160)*.375;
    axis.push_back(x-60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
   }
-  assert(t.prepare(axis,lat*std::numbers::pi/180,lon*std::numbers::pi/180));
+  assert(t.prepare(axis,lat*std::numbers::pi/180,lon*std::numbers::pi/180,name=="approach"?-6.:0.));
   for(float z:axis)for(float x:axis){ auto& v=m.vertices.emplace_back();v.pos={x,0,z};v.color=0xffaaaaaa; }
   std::map<std::pair<int,int>,int> edges;
   auto tri=[&](int a,int b,int c){
@@ -35,7 +35,14 @@ int main(){
   for(auto& [key,deg]:edges){assert(deg==1||deg==2);boundary+=deg==1;}
   std::vector<float3> p;
   for(auto& v:m.vertices){p.push_back(v.pos);if(v.pos.y<-.001){++deformed;distant+=std::hypot(v.pos.x,v.pos.z)>10;}}
-  if(name=="boots") {
+  if(name=="approach"){
+   // Default Apollo descent intersects the heel 14 cm west of the aim.
+   int detail=0;
+   for(const auto& v:m.vertices)
+    if(std::hypot(v.pos.x+6.138,v.pos.z+.0105)<.065 && v.pos.y<-.005f)++detail;
+   std::cout<<"heel="<<detail<<std::endl;
+   assert(detail>900);
+  } else if(name=="boots") {
    int filtered=0,clear=0,overhang=0;
    for(int i=-100;i<=100;++i)for(int j=-100;j<=100;++j) {
     const double x=.002*i,z=.002*j;
@@ -75,5 +82,5 @@ int main(){
   if(name=="control") assert(!deformed&&!hits&&m.vertices.size()==n*n);
   else assert(deformed&&hits&&distant);
  }
- assert(runs==5);
+ assert(runs==6);
 }

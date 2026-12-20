@@ -54,6 +54,8 @@ struct Apollo {
     double lat=0,lon=0;
     render::Renderer3D renderer;
     render::Prisma prisma;
+    render::PrismaVolumeStack nearLens;
+    bool lensActive=false;
     gfx::Device* device=nullptr;
     std::unique_ptr<render::Model> ground,lander,stones,globe;
     bool started=false,renderReady=false,postReady=false,ready=false;
@@ -150,7 +152,7 @@ struct Apollo {
         if (!model || model->vertices.empty()) return fail(path+" decode");
         if (&model==&globe) orbital.capture(*model);
         if (&model==&ground) {
-            if (!groundGrid.build(*model,patch.lat,patch.lon)) return fail("terrain grid");
+            if (!groundGrid.build(*model,patch.lat,patch.lon,seed ? 0. : WebGround::apolloApproachX)) return fail("terrain grid");
             if (groundGrid.coreSize<size_t(WebGround::n)*WebGround::n ||
                 groundGrid.coreSize>model->vertices.size()) return fail("terrain core bounds");
             EM_ASM({Module['canvas'].dataset.trackVertices=$0;},
@@ -268,6 +270,14 @@ struct Apollo {
             {"type":"temporalResolve","historyWeight":0.86,"jitterPixels":0.5,"minQuality":"high"},
             {"type":"fxaa"}]})"),Json());
         prisma.setQuality(render::PrismaQuality::High);
+        // Full-width focus is neutral even with PRISMA's minimum blur radius.
+        // Interpolate camera volumes without resetting temporal history.
+        nearLens.volumes.resize(2);
+        nearLens.volumes[0].profile=render::parsePrisma(Json::parse(
+            R"({"effects":[{"type":"tiltShift","focus":0.5,"width":1,"falloff":0.2,"blur":0}]})"),Json());
+        nearLens.volumes[1].priority=1;
+        nearLens.volumes[1].profile=render::parsePrisma(Json::parse(
+            R"({"effects":[{"type":"tiltShift","focus":0.5,"width":0.24,"falloff":0.31,"blur":0.8}]})"),Json());
         prisma.setPhysicalSky(webSky(WebLocation::a,1,true));
         if (!load("globe.glb",globe)) return false;
         if (!solar.init(dev)) return fail("solar disk");
@@ -343,6 +353,8 @@ struct Apollo {
         const auto old=nav;
         if (!pilot.update(nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
+        auto height=[this](double x,double z){ return groundGrid.height(x,z); };
+        location.startZoom(old,nav,pilot,w,h,height);
         // InputFlow resolves SelectSurface before either a catalogue
         // target or the analytic sphere pick can consume it.
         const int marker=pilot.havePointer && old.distance>=235000. ?
@@ -356,7 +368,12 @@ struct Apollo {
             nav.recenter();
             nav.azimuth=nav.tilt=0;
         } else location.navigate(nav,pilot,w,h,old.azimuth,old.tilt,old.distance);
-        if ((nav.goal<=700000 || nav.distance<=650000) &&
+        if (location.cursor.active && old.distance>=700000. && nav.distance<700000.) {
+            location.set(location.cursor.site.lat,location.cursor.site.lon);
+            location.picked=true;
+            nav.recenter();
+        }
+        if ((nav.distance<700000. || (!location.cursor.active && nav.goal<=700000.)) &&
             (location.lat!=patch.lat || location.lon!=patch.lon)) {
             const bool walking=location.rebased && surfaceReady && old.distance<650000;
             retarget(dev,location.seed());
@@ -419,11 +436,11 @@ struct Apollo {
             (2*std::atan(std::tan(.36)*std::max(1.,double(h)/w))-.70));
         // Move the focal point off the nozzle before passing the landing
         // gear. Remain in the same site frame all the way down to 2 cm.
-        if (!seed) pose.east-=6.*(1-Navigation::blend(d,2.,10.));
-        auto height=[this](double x,double z){ return groundGrid.height(x,z); };
-        pose.place(camera,units,true,height,true);
-        camera.target.y+=float(1.65*walk);
-        const auto inspect=location.inspect(camera,units,walk,height);
+        if (!seed) pose.east+=WebGround::apolloApproachX*(1-Navigation::blend(d,2.,10.));
+        const double groundDatum=surfaceReady && location.seed()==seed ?
+            groundGrid.datum()*(1.-Navigation::blend(d,235000,460000)) : 0.;
+        const auto inspect=location.zoomSurface(nav,pose,camera,units,walk,groundDatum,height);
+        if (location.cursor.active && d>=700000.) location.zoomOrbit(camera,units,d);
         const double eyeHeight=inspect.height;
         const double detailDistance=eyeHeight,detailX=inspect.x,detailZ=inspect.z;
         nav.moveHeight=eyeHeight;
@@ -470,8 +487,10 @@ struct Apollo {
         // draw then uses a fixed Moon, with the eye transformed instead.
         location.previous=camera;
         location.radius=1737400.f*units;
-        const float datum=surfaceReady && location.seed()==seed ?
-            float(groundGrid.datum()*units*(1.-Navigation::blend(d,235000,460000))) : 0.f;
+        const float datum=float(groundDatum*units);
+        location.previousDatum=groundDatum;
+        location.previousUnits=units;
+        if (d==nav.goal) location.cursor.active=false;
         const auto sunDirection=fixed ? location.lunarSun() : localSunDir;
         if (moved || page || loading) {
             const auto eye=camera.eye();
@@ -506,10 +525,22 @@ struct Apollo {
             receiver.distance=float(detailDistance*units);
         }
         webShadows(renderer,receiver,d<=450,seed==0,virtualView);
-        if (!field.update(dev,groundGrid,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
+        if (surfaceReady && ground) charts.configure(*ground,detailDistance);
+        if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;
         }
         strata.begin(camera,w,h);
+        // At grazing incidence the focus band approaches the skyline.
+        // Leave more foreground resolved while following ground clearance.
+        const float angle=std::min(1.f,std::abs(float(camera.pitch))/.60f);
+        const float clearance=float(std::clamp(std::log(1.5/std::max(.02,double(eyeHeight)))/
+                                                std::log(1.5/.02),0.,1.));
+        const float lensWeight=clearance*std::lerp(.70f,1.f,angle*angle*(3.f-2.f*angle));
+        if(lensWeight>0) {
+            nearLens.volumes[1].weight=lensWeight;
+            prisma.applyCameraVolumes(nearLens,camera.eye());
+        } else if(lensActive) prisma.clearCameraVolumes();
+        lensActive=lensWeight>0;
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         const float lamps=webLamps(renderer,camera,units,eyeHeight,daylight);
         EM_ASM({Module['canvas'].dataset.lamps=$0;},lamps);
@@ -555,7 +586,6 @@ struct Apollo {
             } else {
                 if (!surfaceReady || orbit>=1) return;
                 if (body.model==ground.get()) {
-                    charts.configure(*ground,detailDistance);
                     draw.materials=&charts.fine;
                 } else if (body.model==lander.get()) {
                     if (seed || d>2000) return;
@@ -636,11 +666,13 @@ struct Apollo {
             const auto target=location.target(nav);
             const auto eye=camera.eye();
             EM_ASM({
+                Module['canvas'].dataset.tiltShift=$14;
+                Module['canvas'].dataset.tiltPitch=$15;
                 Module['canvas'].dataset.eye=JSON.stringify([$11,$12,$13]);
                 if (Module['lunarPose']) Module['lunarPose']($0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10);
             },
                 east,south,distance,tier,lastLo,lastHi,target.lat/WebLocation::rad,target.lon/WebLocation::rad,location.seed(),
-                renderer.shadowWorldTexelMetres()/units,eyeHeight,eye.x/units,eye.y/units,eye.z/units);
+                renderer.shadowWorldTexelMetres()/units,eyeHeight,eye.x/units,eye.y/units,eye.z/units,lensWeight,camera.pitch);
         }
         if (!ready) {
             ready=true;

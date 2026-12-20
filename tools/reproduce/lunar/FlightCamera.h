@@ -119,7 +119,7 @@ struct Pilot {
     static constexpr const char* owner="LunarFlight";
 
     bool dragged=false;
-    bool global=false,select=false,zoomIn=false,resetSite=false;
+    bool global=false,select=false,wheel=false,resetSite=false;
     explicit Pilot(bool globe=false) : global(globe) {
         using namespace input;
         using K=platform::Key;
@@ -193,7 +193,7 @@ struct Pilot {
         adapter.onEvent(e);
     }
     bool update(Navigation& nav,double dt,bool boundedHorizon=true) {
-        select=zoomIn=resetSite=false;
+        select=wheel=resetSite=false;
         const auto& events=flow.update(float(dt));
         const bool boost=std::any_of(events.begin(),events.end(),[](const auto& e) {
             return e.action=="Boost" && e.phase==input::Phase::Triggered;
@@ -234,7 +234,7 @@ struct Pilot {
             }
             if (e.action=="Wheel" || e.action=="Dolly") {
                 const double amount=e.value.x*(e.action=="Wheel" ? .16 : 1.65*dt);
-                zoomIn=e.action=="Wheel" && amount>0;
+                wheel=wheel || (e.action=="Wheel" && amount!=0.);
                 nav.goal=std::clamp(nav.goal*std::exp(-std::clamp(amount,-4.,4.)),closeM,orbitM);
                 nav.cruising=false;
             }

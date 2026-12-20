@@ -18,7 +18,7 @@ async page => {
         const range=document.querySelector("#range").textContent;
         const sunlight=JSON.parse(d.sunDirection), lamps=Number(d.lamps), daylight=Number(d.daylight);
         const shadowTexel=Number(d.shadowTexel), fixed=Number(d.moonCentred);
-        return {east, south, distance, eyeHeight, eye, range, tiles, track, trackVertices, sunlight, lamps, daylight, shadowTexel, fixed, lat, lon, seed, strata:d.strata, macro:Number(d.macro), pages};
+        return {east, south, distance, eyeHeight, eye, range, tiltShift:Number(d.tiltShift), tiltPitch:Number(d.tiltPitch), tiles, track, trackVertices, sunlight, lamps, daylight, shadowTexel, fixed, lat, lon, seed, strata:d.strata, macro:Number(d.macro), pages};
     });
     const capture = async (name, macro) => {
         await page.waitForFunction(() => {
@@ -32,6 +32,10 @@ async page => {
             name+" failed STRATA residency");
         check(pose.eyeHeight>=.01999 && pose.range.includes("↕") && pose.range.includes("↔"),
             name+" missing height or radius");
+        const lens=Math.max(0,Math.min(1,Math.log(1.5/pose.eyeHeight)/Math.log(75)));
+        const angle=Math.min(1,Math.abs(pose.tiltPitch)/.60);
+        const expectedLens=lens*(.70+.30*angle*angle*(3-2*angle));
+        check(Math.abs(pose.tiltShift-expectedLens)<1e-5, name+" lens must follow clearance and pitch");
         check(macro == null || pose.macro === macro, name+" unexpected MACRO "+pose.macro);
         await page.screenshot({path:name+".png", timeout});
         frames.push({name, ...pose});
@@ -84,6 +88,7 @@ async page => {
         await page.keyboard.press("Space", {delay:180});
         await page.waitForTimeout(600);
         check((await state()).distance === orbit.distance, "Space started an automatic descent");
+        await page.mouse.move(640, 360);
         await wheel(1200);
         const nearTiles=(await capture("km", 0)).tiles;
         check(!nearTiles.active && !nearTiles.ready.length && !nearTiles.visible.length,
@@ -115,6 +120,7 @@ async page => {
             Math.hypot(...target.eye.map((x,i)=>x-orbit.eye[i]))>1000000, "camera or Sun moved in the wrong frame");
         check(target.seed && Math.abs(target.lat-9.62)<.15 && Math.abs(target.lon+20.08)<.15,
             "missed Copernicus at "+target.lat+", "+target.lon);
+        await page.mouse.move(640, 360);
         for (const [d,name] of [[250000,"cop250"],[5000,"cop5"],[1200,"copkm"]]) {
             await wheel(d);
             check((await capture(name, 0)).seed === target.seed, "landing target drift");
@@ -166,6 +172,26 @@ async page => {
         const chosen=await state();
         check(Math.abs(chosen.lat-marker.row[2])<.000001 && Math.abs(chosen.lon-marker.row[3])<.000001,
             "marker did not centre its catalogue position");
+        // A wheel gesture keeps the ground under the pointer. The first
+        // scroll must not snap the off-centre target to the disk centre.
+        await page.keyboard.press("Home", {delay:150});
+        await settle(4200000);
+        await page.mouse.move(760, 360);
+        await wheel(3000000);
+        const mid=await state();
+        check(mid.lon>orbit.lon+1 && mid.lon<orbit.lon+15, "off-axis orbit zoom");
+        await wheel(40);
+        const local=await state();
+        check(local.seed && local.lon>mid.lon && local.east<0, "orbital anchor lost on descent");
+        await wheel(.02);
+        const close=await state();
+        check(close.macro===3 && close.east>local.east+1, "off-axis macro zoom");
+        await wheel(40);
+        const reverse=await state();
+        check(Math.hypot(reverse.east-local.east,reverse.south-local.south)<.03,
+            "anchor drift after reverse zoom");
+        frames.push({name:"offAxisOrbit", ...mid}, {name:"offAxisSite", ...local},
+                    {name:"offAxisMacro", ...close}, {name:"offAxisReturn", ...reverse});
         check(!errors.length, "browser errors: "+errors.join(" | "));
         return {timing,frames,errors};
     } finally {

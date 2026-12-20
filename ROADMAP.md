@@ -325,4 +325,6 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [ ] Resolve the common grass stem base and crossing blades.
 - [x] Stage 2. Strengthen Unreal import preflight and distinguish editor evidence.
 
-- [ ] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
+- [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
+
+- [x] Match granular grey material on both sides of the powder boundary.
