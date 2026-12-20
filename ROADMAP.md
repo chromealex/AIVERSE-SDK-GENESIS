@@ -108,6 +108,10 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Lunar landing sites · Persistent ground
+
+- [~] Keep the landing site and camera terrain together during excursions and return.
+
 ## Visual V3 · Continuous detail
 
 - [x] [Visual V3](docs/lunar-v3/README.md) keeps common maps across the frame and displays live LOD, STRATA and MACRO ranges.
@@ -192,6 +196,10 @@ Delivered scope (Dec 16, 2026)
 ## Science S17 · Thaw and food-web recovery
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
+
+## Science S24 · Orbital constraints on tidal power
+
+- [~] Invert the Enceladus–Dione budget at measured migration rates and test sensitivity to dissipation in Dione.
 
 ## Science S23 · Saturn's torque under resonance locking
 
