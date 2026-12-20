@@ -111,7 +111,8 @@ class WebTracks {
             if (edge<-.016f) return {};
             const float pitch=m.kind==2?.098f:m.kind==3?.070f:.047f;
             const float q=float(m.phase)+u-(m.kind==2?.49f*std::abs(v):0.f);
-            bar=ease((.23f-std::abs(std::remainder(q,pitch))/pitch)/.14f);
+            bar=std::lerp(.32f,ease((.23f-std::abs(std::remainder(q,pitch))/pitch)/.14f),
+                          ease((.62f-spacing/pitch)/.28f));
         }
         const float pressed=ease((edge+.003f)/.012f);
         const float ridge=ease((edge+.016f)/.012f)*(1-pressed);
@@ -179,7 +180,7 @@ public:
             uint32_t kind,source,points;
             if(!read(kind)||!read(source)||!read(points)||kind<1||kind>4||
                source<1||source>3||points<2||points>65535)return false;
-            double x=0,z=0,along=0;
+            double x=0,z=0,along=0,prevX=0,prevZ=0;
             bool local=false;
             for(uint32_t i=0;i<points;++i) {
                 double p,l;
@@ -204,13 +205,20 @@ public:
                             const double offset=kind==2?.915:kind==3?.80:.62;
                             for(double side:{-offset,offset})
                             {
+                                // Join offset wheel paths around the outside of each bend.
+                                // Centreline segments meet, but their parallel offsets do not.
+                                if(along>0 && kind!=2) {
+                                    const double gapX=(prevZ-dz)*side,gapZ=(dx-prevX)*side;
+                                    const double gap=std::hypot(gapX,gapZ);
+                                    if(gap>.001)add(axis,{x-prevZ*side,z+prevX*side,gapX/gap,gapZ/gap,gap,along,kind});
+                                }
                                 // Leave the ramp clear up to the first ground contact.
                                 const double start=i==1?(kind==3?3.:kind==4?3.4:0.):0.;
                                 const double reach=i+1==points?(kind==3?1.18:kind==4?.62:0.):0.;
                                 if(len>start)add(axis,{x+dx*start-dz*side,z+dz*start+dx*side,dx,dz,len-start+reach,along+start,kind});
                             }
                         }
-                        along+=len;
+                        prevX=dx;prevZ=dz;along+=len;
                     }
                 }
                 x=X;z=Z;local=nearSide;
@@ -242,7 +250,25 @@ public:
         std::sort(order.begin(),order.end());
         const bool wheels=std::any_of(marks.begin(),marks.end(),[](auto& m){return m.kind!=1;});
         int budget=walking?130000:wheels?115000:110000;
+        // Reserve a continuous bed on both wheel paths before spending
+        // remaining vertices on close-up tread. Prefer a uniform pitch
+        // for the short Yutu traverse, including its wider outer bends.
+        int reserve=0;
+        if(wheels)for(auto [r,k]:order) {
+            const auto kind=marks[links[cells[k].head-1].mark].kind;
+            if(kind==1 || r>3600)continue;
+            cells[k].div=kind==4?6:3;
+            reserve+=(cells[k].div+1)*(cells[k].div+1);
+        }
+        if(reserve>budget) {
+            for(auto& c:cells)c.div=1;
+            reserve=0;
+        }
+        budget-=reserve;
         for (auto [r,k]:order) {
+            const int floor=cells[k].div;
+            if(floor>1)budget+=(floor+1)*(floor+1);
+            cells[k].div=1;
             const int i=k%n,j=k/n;
             const auto kind=marks[links[cells[k].head-1].mark].kind;
             const float size=std::max(axis[i+1]-axis[i],axis[j+1]-axis[j]);
@@ -265,7 +291,9 @@ public:
                 const float cz=.5f*(axis[j]+axis[j+1])-float(focusZ);
                 div=std::max(std::abs(cx),std::abs(cz))<.12f ? 72 : r<.70f ? 24 : r<3.f ? 12 : r<64.f ? 6 : r<196.f ? 3 : 1;
             }
-            while(div>1 && (div+1)*(div+1)>budget)div/=2;
+            if(kind==4 || (kind==3 && r<144))div=std::min(div,12);
+            while(div>floor && (div+1)*(div+1)>budget)div/=2;
+            div=std::max(floor,div);
             if(div<=1)continue;
             cells[k].div=div;
             budget-=(div+1)*(div+1);

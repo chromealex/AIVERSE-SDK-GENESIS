@@ -133,6 +133,29 @@ struct WebLocation {
             eye=c.eye();
         }
         const double clearance=std::max(closeM,eye.y/units-floor());
+        // Macro 3 follows the visible bed, independently of the orbit pivot.
+        // Try successively lower screen rays if the centre points into space.
+        if(clearance<.05 && walk==0.) {
+            for(float v:{0.f,-.16f,-.35f,-.6f,-.88f}) {
+                const auto ray=cursorRay(c,0,v);
+                const auto gap=[&](double t) {
+                    return eye.y/units+t*ray.y-terrain(eye.x/units+t*ray.x,eye.z/units+t*ray.z);
+                };
+                double lo=0,hi=0;
+                for(int i=0;i<96 && hi<1.6;++i) {
+                    const double space=gap(hi);
+                    if(space<=0)break;
+                    lo=hi;
+                    hi+=std::clamp(.65*space,.00035,.024);
+                }
+                if(hi>1.6 || gap(hi)>0)continue;
+                for(int i=0;i<12;++i) {
+                    const double mid=.5*(lo+hi);
+                    if(gap(mid)>0)lo=mid;else hi=mid;
+                }
+                return {clearance,eye.x/units+hi*ray.x,eye.z/units+hi*ray.z};
+            }
+        }
         // Centre fine geometry at the near visible strip on a grazing view.
         // On steep views the original point of interest stays centred.
         const double px=c.target.x/units,pz=c.target.z/units;

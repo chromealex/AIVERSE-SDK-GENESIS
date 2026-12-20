@@ -34,7 +34,7 @@ class WebGrains {
     int visibleLevel=0;
     double lastX=0,lastZ=0;
     bool tracking=false,catchUp=false;
-    std::vector<aiverse::render::Material> powderMaterial;
+    std::vector<aiverse::render::Material> powderMaterial,rockMaterial;
     static constexpr double fineStart=.041,fineFull=.022;
 
     static uint32_t mix(uint32_t x) {
@@ -213,7 +213,14 @@ class WebGrains {
             const r::float3 parent{v.tangent.x,v.tangent.y,v.tangent.z};
             const auto facet=r::normalize(r::normalize(v.nrm)+pole*.12f);
             v.nrm=r::normalize(parent*(1.f-amount)+facet*amount);
-            // The final grainsUV pass maps both LODs in one world frame.
+            // Map the actual facet plane, including near-vertical fractured
+            // sides. The powder's top-down projection collapses on these.
+            const auto axis=std::abs(pole.y)>.8f?r::float3{0,0,1}:r::float3{0,1,0};
+            const auto u=r::normalize(r::cross(axis,pole)),w=r::cross(pole,u);
+            const auto delta=v.pos-local;
+            v.uv={local.x+r::dot(delta,u),local.z+r::dot(delta,w)};
+            const auto tangent=r::normalize(u-v.nrm*r::dot(v.nrm,u));
+            v.tangent={tangent.x,tangent.y,tangent.z,1};
         }
     }
 
@@ -508,12 +515,12 @@ class WebGrains {
             // Decay extra chips towards the parent surface, instead of
             // changing every stone at the same inspection radius.
             float detail=0.f;
-            if (inspect && radius>.00066f) {
+            if (inspect && radius>.00042f) {
                 const double range=std::hypot(x-focusStep*fx,z-focusStep*fz)-radius;
                 const double reach=std::min(focusRadius,.058+18.*radius);
                 detail=ease((reach-range)/(reach-.028));
             }
-            const int full=std::clamp(int(radius/(large ? .000275f : .000155f)),5,9);
+            const int full=std::clamp(int(radius/(large ? .00022f : .00013f)),5,12);
             const int n=2+int((full-2)*detail+.5f);
             auto face=[&](uint32_t a,uint32_t b,uint32_t c) {
                 if (detail>0) crag(m,a,b,c,begin,state,n,radius,colour,hue,detail);
@@ -587,7 +594,25 @@ public:
         material.normalScale=.74f;
         material.roughness=.94f;
         material.vertexColors=true;
+        // Reserve borrowed mineral maps for the full-resolution rock draw.
+        stones.images.resize(stones.images.size()+2);
         stones.markMaterialChanged();
+    }
+    bool macroRocks(Model& stones,aiverse::render::ModelDraw& draw) {
+        if(visibleLevel!=3 || !facets.tex.valid() || !pigment.tex.valid())return false;
+        const int base=int(stones.images.size())-2;
+        stones.images[base]=pigment;
+        stones.images[base+1]=facets;
+        stones.images[base].borrowedTexture=stones.images[base+1].borrowedTexture=true;
+        rockMaterial=stones.materials;
+        for(auto& mat:rockMaterial) {
+            mat.baseTex=base;
+            mat.normalTex=base+1;
+            mat.uvScale={194.f,194.f};
+            mat.normalScale=.86f;
+        }
+        draw.materials=&rockMaterial;
+        return true;
     }
 
     static constexpr int slots=coarseSlots+9*int(bands.size()-1);
@@ -619,12 +644,13 @@ public:
         const double travel=tracking ? std::hypot(x-lastX,z-lastZ) : 0.;
         lastX=x;lastZ=z;tracking=true;
         const bool transit=travel>focusStep;
-        int budget=transit ? 0 : catchUp ? 6 : int(tiles.size());
+        int budget=transit ? (distance<fineStart ? 4 : 0) : catchUp ? 6 : int(tiles.size());
         catchUp=false;
         bool powderBound=false;
         const float fine=ease((fineStart-distance)/(fineStart-fineFull));
         const int fx=int(std::round(x/focusStep)),fz=int(std::round(z/focusStep));
-        for (int k=0;k<int(bands.size());++k) {
+        for (int pass=0;pass<int(bands.size());++pass) {
+            const int k=distance<fineStart ? (pass+3)%4 : pass;
             const auto [width,count]=bands[k];
             const int side=k ? 3 : coarseSide;
             const int cx=int(std::floor(x/width)),cz=int(std::floor(z/width));
@@ -696,7 +722,7 @@ public:
                             mat.baseColor={tint,tint,tint,1};
                         }
                     }
-                    visibleLevel=k>=2 && fine>0 ? 3 : k ? 2 : 1;
+                    visibleLevel=std::max(visibleLevel,k==3 ? 3 : k ? 2 : 1);
                     const float remaining=1-fraction;
                     tile.offset=-remaining*remaining*(k==3 ? .000105f : k==2 ? .00045f : k==1 ? .00135f : .0041f);
                 }

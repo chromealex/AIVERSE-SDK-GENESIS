@@ -58,6 +58,16 @@ int main(){
   for(auto& [key,deg]:edges){assert(deg==1||deg==2);boundary+=deg==1;}
   std::vector<float3> p;
   for(auto& v:m.vertices){p.push_back(v.pos);if(v.pos.y<-.001){++deformed;distant+=std::hypot(v.pos.x,v.pos.z)>10;}}
+  if(name=="ChangE3" || name=="Yutu1"){
+   // Both ends must see the complete traverse. Every 25 cm annulus
+   // through the middle intersects two pressed wheel lanes.
+   std::array<int,60> bins{};
+   for(const auto& v:p)if(v.y<-.006f) {
+    const int bin=int(std::hypot(v.x,v.z)*4);
+    if(bin<60)++bins[bin];
+   }
+   for(int i=16;i<60;++i)assert(bins[i]>=12);
+  }
   if(name=="A11_PSE"){
    int interior=0,compact=0;
    for(const auto& v:m.vertices) {

@@ -312,7 +312,25 @@ function projectLro(point,view){
 }
 function followLro(){
   const tag=document.getElementById("lro");
-  let feed;
+  const action=document.getElementById("inspectLro"), info=document.getElementById("orbitInfo");
+  let feed,tracking=false;
+  Module.startLro=query.get("site")==="LRO";
+  Module.hitLro=(x,y)=>{
+    x*=canvas.clientWidth/canvas.width;y*=canvas.clientHeight/canvas.height;
+    const hit=(node,pad)=>{
+      const r=node.getBoundingClientRect();
+      return r.width&&x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad;
+    };
+    return hit(action,0)||(!tag.hidden&&(hit(tag.firstElementChild,12)||hit(tag.lastElementChild,8)));
+  };
+  Module.showLro=active=>{
+    tracking=active;
+    Module.closePins();
+    document.body.classList.toggle("tracking",active);
+    info.hidden=!active;
+    action.textContent=active?"← Back to Moon":"LRO · 3D";
+    update();
+  };
   async function refresh(){
     for(const url of ["https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/gh-pages/lro.json","lro.json"]){
       try{
@@ -330,17 +348,32 @@ function followLro(){
   function update(){
     if(document.hidden)return;
     const now=Date.now()/1000,view=projection.slice(2);
-    const pos=feed&&view.length&&lroPosition(feed,now);
-    const xy=pos&&projectLro(pos,view);
+    const pos=feed&&lroPosition(feed,now);
+    const prior=pos&&lroPosition(feed,now-1);
+    const radius=pos?Math.hypot(...pos):0;
+    Module.lroRadius=radius;
+    if(pos){
+      Module.lroLat=Math.asin(pos[2]/radius);
+      Module.lroLon=Math.atan2(pos[1],pos[0]);
+    }
+    const label=pos?Math.round(radius-1737.4)+" km altitude · "+
+      (prior?Math.hypot(...pos.map((v,i)=>v-prior[i])).toFixed(2)+" km/s · ":"")+
+      (now>feed.start+60*(feed.lro.length-1)?"extrapolated":"JPL estimate"):"Orbit estimate unavailable";
+    if(tracking){
+      tag.hidden=true;
+      info.querySelector("output").textContent=Module.lroLoaded?label:
+        requests.get("lro")?.failed?"Retrying 3D model…":"Loading 3D model…";
+      return;
+    }
+    const xy=pos&&view.length&&projectLro(pos,view);
     tag.hidden=!xy||xy[0]<0||xy[1]<0||xy[0]>canvas.clientWidth||xy[1]>canvas.clientHeight;
     if(tag.hidden)return;
-    const prior=lroPosition(feed,now-1);
+
     const old=prior&&projectLro(prior,view);
     tag.style.transform="translate("+xy[0]+"px,"+xy[1]+"px)";
     tag.firstElementChild.hidden=!old;
     if(old)tag.firstElementChild.style.transform="rotate("+Math.atan2(xy[1]-old[1],xy[0]-old[0])+"rad)";
-    tag.lastElementChild.textContent="LRO · "+Math.round(Math.hypot(...pos)-1737.4)+" km · "+
-      (now>feed.start+60*(feed.lro.length-1)?"extrapolated":"JPL estimate");
+    tag.lastElementChild.textContent="LRO · 3D · "+label;
   }
   refresh();
   setInterval(refresh,3600000);

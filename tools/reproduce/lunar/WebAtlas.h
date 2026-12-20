@@ -51,7 +51,7 @@ float sampleHeight(const std::vector<int16_t>& q,double x,double y,
 }
 
 class WebAtlas {
-    static constexpr int w=2880,h=1440,cw=1920,ch=960,n=1025,c=456;
+    static constexpr int w=5760,h=2880,cw=1920,ch=960,n=1025,c=456;
     static constexpr double pi=std::numbers::pi;
     static inline std::vector<int16_t> globe,crater;
     static inline std::vector<uint8_t> colour,localColour;
@@ -159,7 +159,7 @@ public:
         if (ready()) return true;
         std::ifstream in("atlas.bin",std::ios::binary);
         char magic[8];
-        if (!in.read(magic,8) || !std::equal(magic,magic+8,"LATLAS01")) return false;
+        if (!in.read(magic,8) || !std::equal(magic,magic+8,"LATLAS02")) return false;
         std::vector<int16_t> global,local;
         std::vector<uint8_t> map(cw*ch),inset(c*c);
         if (!decode(in,global,w,h,8) || !decode(in,local,n,n,2) ||

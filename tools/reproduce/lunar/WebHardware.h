@@ -123,9 +123,10 @@ struct WebHardware {
     // One resident mesh per family, shared by all nearby entities.
     // Called after the previous submission fence completes.
     template<class Load>
-    bool update(gfx::Device& dev,render::float3 eye,bool active,Load load,bool suit=false) {
+    bool update(gfx::Device& dev,render::float3 eye,bool active,Load load,bool suit=false,bool tracking=false) {
         for(auto& [key,f]:families) f.wanted=false;
         families["suit"].wanted=suit;
+        families["lro"].wanted=tracking;
         for(auto& s:sites) {
             s.near=active && s.family && render::length(eye-s.position)<(s.near?3000.f:2000.f);
             if(s.near) s.family->wanted=true;
@@ -145,8 +146,8 @@ struct WebHardware {
             EM_ASM({Module['consumeCraft'](UTF8ToString($0));},key.c_str());
             // Retain picking geometry only for resident families. Release image pixels at upload.
             f.contacts.clear();
-            const auto r=key=="suit"?0.f:radius(key);
-            if(model) for(const auto& v:model->vertices)
+            const auto r=(key=="suit" || key=="lro")?0.f:radius(key);
+            if(model && key!="lro") for(const auto& v:model->vertices)
                 if(v.pos.y<=.001f && std::hypot(v.pos.x,v.pos.z)<=r)
                     f.contacts.push_back(v.pos);
             if(model && key=="suit")for(auto& node:model->nodes)node.runtimeMutable=true;

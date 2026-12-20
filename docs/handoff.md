@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Lunar inspection and macro focus
+
+Stage 892287c92773a57b5c1d43a2b100acd595345380, Pages a46b8781a6ce0d8936440b037ff93d552fb1c4f8. See docs/lunar-web/README.md and tools/reproduce/lunar/{WebLocation.h,WebGrains.h,LunarGravel.h,WebTracks.h,WebAtlas.h,WebGround.h,WebRegion.h,Web.cpp,web_lro.mjs}. Regenerate atlas.bin with web_atlas.py for LATLAS02.
+
+- Initial LRO decode entered a ground-only radius lookup and the first model used unsupported WebP textures. Skip ground contact for orbital families and bake PNG maps. Chrome WebGL2 loaded, rotated, zoomed, returned and reopened the model. The scheduled job was manually exercised successfully. Its data is predictive.
+- Reserving detail across the route initially undersampled Luna 17 cleats. Rebalanced nearby cells and passed all 14 native route cases, including midpoint coverage. WebGL tested nine equipment contacts and the new LRO and macro regression. WebGPU EVA passed. At 2 cm clearance over Titov the measured horizontal focus moved from about 20 to 75 mm with pitch reduced from .68 to .064 radians. Captures in docs/lunar-web/{lro-inspect,titov,macro-focus,yutu-route}.png.
+- Follow up with Safari memory and timing measurements for the larger 14.7 MB deferred pack. The focal ray intersects the terrain under rocks. No claim of per-rock picking or survey accuracy below the DEM scale.
+
 ## Lunar terrain, mission cards and motion
 
 SDK stage e839975f93fb41f57631c27a4590f071f1e9eec5. Pages f0305b770a6fdf799c1c68a366bc0a04380f32a7.
