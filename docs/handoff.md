@@ -23,6 +23,22 @@ GLB побайтно совпали. На четырёх животных син
 по docs/export.md. Требуется единое преобразование осей для костей ног.
 Код плагина и упаковка не менялись.
 
+## Осевые животные, сечения и стыки
+
+ROADMAP 3 и 4. Этап `f4fd0768f8fbd29606bcf62e3d946e40b3743d6e` на `f2b4ef1e`.
+Изменены src/MorphSdf.h, src/MorphRemesh.h, src/MorphLabel.h, src/MorphSheet.h,
+tests/morph_axial_geometry.py, STATUS.md, ROADMAP.md и [результаты](morph-runtime.md#axial-sections-and-joins).
+На обоих исходных serpent пропадало сечение a3@2.5 u. Ограничение отклонения
+сплайна восстановило хвост. Переразметка по центрам граней оставила неоднозначный
+стык на seed 42. Разрез по плоскости с учётом радиусов устранил дефект.
+
+На macOS arm64 Release прошли morph_sheet, morph_q1_matrix_checks, plugin_0,
+plugin_1 и `python3 -B tests/morph_axial_geometry.py "$BUILD_ROOT/morph"`.
+На 42 и 43 исходный validate_q1 проверил по 126 сечений, пять стыков и одну
+замкнутую компоненту. 69 880 и 70 014 треугольников. Следом проверить другие
+изгибы и переходы около основания хвоста, где ошибка радиуса на 42 достигла
+14,86% при допуске 15%. Полный протокол Q1 остаётся открытым.
+
 ## Ground focus and combined SDK checks
 
 Stage bd5e7663fd5a8fb2c50f705f053c85556864f413 on 6a6d2429. See tools/reproduce/lunar/{Web.cpp,WebTerrainUV.h} and docs/lunar-web/{README.md,macro-focus.png}. Chrome WebGL 2 at 30.46349 N, 158.51842 W returned a 2 px cap and a 10 cm sharp range at 3.4 cm. Macro 1 to 3 encoded. Two orbital visits and a 3.8 m to 2 cm descent ran, with a longest sampled descent frame of 34 ms. EVA passed, tilt samples 166.80 to 167.40, LRO wheel release and marker flight passed. The 28.9 m gravel frame showed STRATA off. Next verify hatching with STRATA and check Safari.
