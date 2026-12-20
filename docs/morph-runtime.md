@@ -853,3 +853,26 @@ plumage pattern beyond vertex colour; USD export carries neither blendshapes nor
 - Sensor and limb join loops: smooth enough to cross each axial plane twice.
 - Run the Q1 validators on C++ output for all 28 cases (export is ported, see above).
 - Decide items 1–3 above with the owner before claiming Q1.
+
+### Axial animal budget
+
+The default remesher targets 80,000 triangles for animal plans that start
+with a body and contain only body, neck, head, tail and sensor parts.
+This soft target uses the existing curvature scaling. Other budgets,
+including the 30,000 game profile and the MORPH_BUDGET override, stay in
+effect. A programmatic budget of 105,000 is the default value. To force
+that target for axial plans, set MORPH_BUDGET=105000.
+
+Run `python3 -B tests/morph_axial_budget.py "$BUILD_ROOT/morph"` with the
+native Release target. Results on macOS arm64, bake profile with two
+threads per export, compared with SDK base 6949b146:
+
+| serpent seed | Original triangles | New triangles | Edges over 30° before / after |
+|---|---:|---:|---:|
+| 42 | 93,222 | 69,840 | 0 / 0 |
+| 43 | 92,960 | 69,834 | 0 / 0 |
+
+All four decoded exports had labels for all six parts, no mesher warnings
+and no smoothness errors. The test checks these diagnostics and the
+registered triangle cap. Independent section accuracy, ownership boundaries
+and the rest of the full Q1 protocol remain unverified here.

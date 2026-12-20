@@ -214,6 +214,24 @@ static void grassRegression(const std::filesystem::path& reference) {
 }
 
 int main(int argc, char** argv) {
+    {
+        Plan axial;
+        axial.parts.resize(2);
+        axial.parts[0].role = "body";
+        axial.parts[1].role = "sensor";
+        RemeshOptions opt;
+        if (!std::getenv("MORPH_BUDGET"))
+            check(opt.bodyBudget(axial) == 80000, "axial animal budget");
+        check(PartMeshOptions::game().remesh.bodyBudget(axial) == 30000, "game budget");
+        opt.budget = 0;
+        check(opt.bodyBudget(axial) == 0, "disabled budget");
+        opt.budget = RemeshOptions::defaultBudget;
+        axial.parts[0].plant = true;
+        check(opt.bodyBudget(axial) == opt.budget, "plant budget");
+        axial.parts[0].plant = false;
+        axial.parts[1].role = "limb";
+        check(opt.bodyBudget(axial) == opt.budget, "limbed animal budget");
+    }
     crease(46, true);
     crease(165, false);
     crease(30.5, true, true);
