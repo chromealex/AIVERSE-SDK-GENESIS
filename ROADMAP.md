@@ -324,7 +324,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Dione sensitivity to delayed heat delivery and variable tidal power.
 - [x] Stage 1 items 3–5. Measure grass geometry against the original Q1 gates.
-- [~] Grass stem caps are separate. Join the roots with a connected base and resolve residual blade crossings.
+- [~] [Two-ranked grass blades](docs/plant-memory.md#two-ranked-grass-blades) clear both reference seeds. Join the roots with a connected base.
 - [x] Stage 2. Strengthen Unreal import preflight and distinguish editor evidence.
 
 - [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.

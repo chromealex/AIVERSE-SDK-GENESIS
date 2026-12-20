@@ -44,8 +44,8 @@ def check(binary, seed):
         raise ValueError("grass triangle budget or missing labels")
     counts = crossings(model, owners)
     print(seed, len(owners), sum(counts.values()), counts, flush=True)
-    if any(a == b or parts[a]["role"] != "leaf" or parts[b]["role"] != "leaf" for a, b in counts):
-        raise ValueError("grass stem intersection or self-intersection")
+    if counts:
+        raise ValueError("grass triangle intersection")
 
 
 if __name__ == "__main__":
