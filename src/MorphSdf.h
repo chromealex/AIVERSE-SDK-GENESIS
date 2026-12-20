@@ -8,6 +8,16 @@
 
 namespace aiverse::genesis::morph {
 
+inline bool axialAnimal(const Plan& plan) {
+    if (plan.parts.empty() || plan.parts.front().role != "body") return false;
+    for (const Part& part : plan.parts) {
+        const auto& role = part.role;
+        if (part.plant || (role != "body" && role != "neck" && role != "head" &&
+                           role != "tail" && role != "sensor")) return false;
+    }
+    return true;
+}
+
 struct SdfOptions {
     double innerBlend = 0;    // spline sweeps meet tangentially: plain min (a smooth min would inflate them)
     // Joins between groups: circular fillet of radius roundScale*k (MORPH_ROUND
@@ -216,10 +226,22 @@ public:
             std::vector<Vec3> stations;
             for (auto& q : P)
                 if (!std::isnan(q[0])) stations.push_back(q);
+            const bool axial = axialAnimal(plan);
             size_t h = 0;
             for (size_t i = 0; i < P.size(); ++i)
-                if (std::isnan(P[i][0])) P[i] = spline(stations, h - 1, .5);
-                else ++h;
+                if (std::isnan(P[i][0])) {
+                    P[i] = spline(stations, h - 1, .5);
+                    // Thin, curved animal axes can drift outside their own
+                    // cross-section between stations. Keep the spline close
+                    // to the planned chord while retaining a rounded turn.
+                    if (axial) {
+                        Vec3 mid = scale(add(stations[h-1], stations[h]), .5);
+                        Vec3 delta = sub(P[i], mid);
+                        double offset = norm(delta);
+                        double limit = .25*std::min(R[i][0], R[i][1]);
+                        if (offset > limit) P[i] = add(mid, delta, limit/offset);
+                    }
+                } else ++h;
         }
         // A tube swept along an axis that turns tighter than its radius folds on
         // the inner side. Relax knots where the three-point turning radius is

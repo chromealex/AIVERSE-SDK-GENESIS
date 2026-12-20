@@ -20,12 +20,7 @@ struct RemeshOptions {
         // Axial animals without appendages have the smaller Q1 serpent budget.
         // Leave game, explicit overrides and plans with other organs alone.
         if (budget != defaultBudget || std::getenv("MORPH_BUDGET") ||
-            plan.parts.empty() || plan.parts.front().role != "body") return budget;
-        for (const Part& part : plan.parts) {
-            const auto& role = part.role;
-            if (part.plant || (role != "body" && role != "neck" && role != "head" &&
-                               role != "tail" && role != "sensor")) return budget;
-        }
+            !axialAnimal(plan)) return budget;
         return 80000;
     }
 };
