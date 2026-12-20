@@ -285,7 +285,7 @@ struct Flight {
                 trace.open(options.output/"flight.csv");
                 if (!trace) return fail("cannot open capture table");
                 trace<<"frame,distanceM,width,height,pitch,yaw,fovY,units,nearM,farM,macro,macro1,macro2,"
-                       "macro3,granular3,drawn,nodes,pages,resident,requested,strata,uploadedBytes,triangles,refusals,diskBytes,samplesPerAxis,resolved,budgetLimited,mapLevel,lodMin,lodMax,strataMin,strataMax,macroMin,macroMax,oldWeight,fieldWeight,siteDrawn\n";
+                       "macro3,granular3,drawn,nodes,pages,resident,requested,strata,uploadedBytes,triangles,refusals,diskBytes,samplesPerAxis,resolved,budgetLimited,mapLevel,lodMin,lodMax,strataMin,strataMax,macroMin,macroMax,oldWeight,fieldWeight,siteDrawn,globeDrawn\n";
             }
         }
         std::printf("Lunar flight: Renderer3D PRISMA %s\n",
@@ -363,7 +363,7 @@ struct Flight {
                  <<prisma.stats().macroRasterResolved<<','<<prisma.stats().macroRasterBudgetLimited<<','<<stats.mapLevel<<','
                  <<stats.lod.lo<<','<<stats.lod.hi<<','<<stats.depth.lo<<','<<stats.depth.hi<<','
                  <<stats.macro.lo<<','<<stats.macro.hi<<','<<stats.oldWeight<<','
-                 <<fieldWeight(nav.distance)<<','<<stats.site<<'\n';
+                 <<fieldWeight(nav.distance)<<','<<stats.site<<','<<stats.globe<<'\n';
             trace.flush();
             if (!trace) fail("cannot write capture table");
         }
@@ -448,10 +448,8 @@ struct Flight {
             lastResident=t.resident;
             settled=stable>=(tour ? 3 : 12) || settle>=(tour ? 90 : 600);
         }
-        // The budgeted still loads its maps, adaptive mesh, and any moving
-        // ground synchronously before drawing. There is no STRATA queue to
-        // settle here. Keep normal warmup for streamed and multi-frame runs.
-        const bool immediate=options.mode==Mode::Still && !nav.horizon && nav.distance<120000 && (!surfaceReady || surface.budgeted());
+        // A streamed still must wait for actual residency before readback.
+        const bool immediate=options.mode==Mode::Still && !nav.horizon && !surfaceReady;
         const bool record=!options.profile && !interactive() && status==Idle && (immediate || (settle++>=warmup && settled));
         if (record) capture(dev);
         const double d=nav.distance;
@@ -597,7 +595,7 @@ struct Flight {
                 const auto eye=camera.eye();
                 if (d<=1500) ground.update(*device,float(eye.x/units),float(eye.z/units),!options.profile && options.mode==Mode::Still);
             }
-            siteDrawn=ground.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
+            siteDrawn=ground.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d,surface);
             places.draw(ecs,renderer,float(units),d);
         }
         gfx::PassDesc pass;
@@ -615,7 +613,7 @@ struct Flight {
         if (firstFrame || record) rendererSample("resolve");
         firstFrame=false;
         terrain::Stats stats{};
-        if (d>4 || away) stats=surface.stats();
+        if (d>4 || away || nav.horizon) stats=surface.stats();
         stats.site=siteDrawn;
         const auto& tiers=renderer.macroDetailDraws();
         for (int i=1;i<=3;++i) if (tiers[i]) stats.macro.add(i);

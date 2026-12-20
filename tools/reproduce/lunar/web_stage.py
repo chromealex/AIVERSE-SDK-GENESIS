@@ -32,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("dest", type=Path)
+    parser.add_argument("--assets", type=Path)
     args = parser.parse_args()
     output = args.dest
     output.mkdir(parents=True, exist_ok=True)
@@ -55,6 +56,15 @@ def main():
     manifest["script"] = asset(output, js.read_bytes(), ".js")
     manifest["wasm"] = asset(output, gzip.compress(wasm.read_bytes(), compresslevel=9, mtime=0), ".pack")
     manifest["wasm"]["gzip"] = True
+    root = args.assets or args.build.parent / "lunar-web-assets"
+    manifest["surface"] = []
+    for name in ("landing.glb", "landing.bin", "craft/lm.glb"):
+        payload = (root/name).read_bytes()
+        inspect(payload)
+        item = asset(output, gzip.compress(payload, compresslevel=9, mtime=0), ".pack")
+        item.update(name=name, gzip=True, length=len(payload))
+        manifest["surface"].append(item)
+    print("Surface bytes",sum((output / a["path"]).stat().st_size for a in manifest["surface"]))
     html = (HERE / "web/index.html").read_text().replace(
         "__LUNAR_ASSETS__", json.dumps(manifest, separators=(",", ":")))
     (output / "index.html").write_text(html)

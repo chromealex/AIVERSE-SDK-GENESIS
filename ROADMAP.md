@@ -110,8 +110,9 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar demo · Bounded STRATA and web descent
 
-- [~] Make streamed cluster selection the normal native path on orbit and the landing ground. Verify active cuts, close material tiers, cold and warm memory.
-- [~] Open the browser at lunar orbit, defer landing assets, reach MACRO 3 and fix repeating terrain and contact shadows.
+- [x] Use streamed cluster selection for [prepared native terrain](docs/lunar-strata.md) on orbit and the landing ground. Verify active cuts, close material tiers, cold and warm memory.
+- [x] [Open the browser at lunar orbit](docs/lunar-web/README.md), defer landing assets, reach baked MACRO 3 and improve terrain and contact shadows.
+- [ ] Reduce native peak memory below 1 GB on both routes and remove the radial concentration of craters in regional views.
 
 ## Lunar demo · Complete spacecraft material coverage
 

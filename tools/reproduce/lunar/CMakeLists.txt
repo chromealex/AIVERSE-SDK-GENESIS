@@ -36,11 +36,11 @@ if(EMSCRIPTEN)
   get_directory_property(AIVERSE_NOTICE_OUTPUT DIRECTORY "${AIVERSE_ROOT}" DEFINITION AIVERSE_NOTICE_OUTPUT)
   aiverse_package_notices(genesis_lunar_web)
   target_link_options(genesis_lunar_web PRIVATE -g0 -sSTACK_SIZE=4MB -sINITIAL_MEMORY=96MB)
-  # This is the Apollo landing scene only. Keep the orbital and crater GLBs out of startup.
-  foreach(asset landing.glb craft/lm.glb)
-    set_property(TARGET genesis_lunar_web APPEND PROPERTY LINK_DEPENDS "${LUNAR_WEB_ASSETS}/${asset}")
-    target_link_options(genesis_lunar_web PRIVATE "SHELL:--preload-file '${LUNAR_WEB_ASSETS}/${asset}@/${asset}'")
-  endforeach()
+  # Only the orbital model blocks startup. The launcher installs surface
+  # files in the same VFS after the first interactive frame.
+  set_property(TARGET genesis_lunar_web APPEND PROPERTY LINK_DEPENDS "${LUNAR_WEB_ASSETS}/globe.glb")
+  target_link_options(genesis_lunar_web PRIVATE "-sEXPORTED_RUNTIME_METHODS=FS"
+    "SHELL:--preload-file '${LUNAR_WEB_ASSETS}/globe.glb@/globe.glb'")
   return()
 endif()
 add_executable(genesis_lunar_native Native.cpp)

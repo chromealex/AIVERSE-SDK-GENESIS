@@ -2,7 +2,7 @@
 
 [Open the WebGL 2 demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/).
 Use WASD to move, left drag to look around, the wheel to zoom and H to toggle the horizon.
-The web build opens directly at the descent stage. It covers the local site.
+The [web flight](../lunar-web/README.md) starts in orbit. The images and timing data below document the previous site-only build.
 The [native build](../lunar-flight.md) includes the orbital descent, other sites and Copernicus.
 
 ![Apollo 11 in Chrome](web.png)
@@ -86,7 +86,7 @@ These times include compilation and rendering and vary with the hardware and net
 All four WASD keys moved the camera. The wheel changed the distance from 10 to 6.498 m.
 The console reported a physical sky, temporal jitter and resolve on both visits.
 
-## Native memory
+## Native memory before [bounded STRATA](../lunar-strata.md)
 
 Run the following separately from the SDK root. Each tool exits with 1 when a peak exceeds
 1,000,000,000 bytes. Use fresh scratch folders.

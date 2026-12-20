@@ -4,6 +4,7 @@ python3 tools/reproduce/lunar/web_assets.py --out "$BUILD_ROOT/lunar-web-assets"
 """
 # GPU-TWIN: exempt — offline asset conversion only.
 import argparse
+import json
 from io import BytesIO
 from pathlib import Path
 import subprocess
@@ -11,7 +12,7 @@ import subprocess
 import numpy as np
 from PIL import Image
 
-from geometry import SIZE, PATCH, mesh, pack, require, unpack, check
+from geometry import reference, SIZE, PATCH, mesh, pack, require, unpack, check
 
 SOURCE = Path(__file__).resolve().parents[3] / "docs/lunar"
 
@@ -241,7 +242,7 @@ def landing_maps():
     rng = np.random.default_rng(5961)
     grain = rng.standard_normal((n, n))
     freq = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.rfftfreq(n))
-    spectrum = np.fft.rfft2(grain)/(.003**2+freq**2)**.82
+    spectrum = np.fft.rfft2(grain)/(.022**2+freq**2)**.82
     bed = np.fft.irfft2(spectrum*np.exp(-(freq/.46)**6))
     bed *= .16/np.std(np.roll(bed, -1, 0)-bed)
     # Patches of compacted fines alternate with rougher ejecta.
@@ -249,7 +250,7 @@ def landing_maps():
     patch = np.clip(.82+.26*patch/patch.std(), .48, 1.35)
     bed *= patch
     # Displace fine pits and their lips across the tile boundary. All
-    # dimensions are in texels, one texel represents 5 mm of soil.
+    # dimensions are in texels, one texel represents 3.2 mm of soil.
     for cx, cy, r in rng.random((155, 3)):
         cx, cy, r = cx*n, cy*n, 3/(.12+.88*r)
         edge = int(np.ceil(1.7*r))
@@ -277,63 +278,139 @@ def landing_maps():
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
     # Cavity darkening, no painted directional light.
     local = sum(np.roll(bed, s, ax) for s in (-4, 4) for ax in (0, 1))*.25
-    colour = 206+12*grain+15*bed/bed.std()+21*np.clip(bed-local, -2, .75)+chips
+    colour = 206+12*grain+8*bed/bed.std()+21*np.clip(bed-local, -2, .75)+chips
     yield compressed(colour, 76)
     yield compressed(127.5*(1+normal), 79)
 
 
-def landing(doc):
-    # Local presentation terrain, not a measured Apollo DEM. Dense sampling
-    # around the pads and a coarser curved apron out to the visible horizon.
-    axis = np.sinh(np.linspace(-6.5, 6.5, 169))*2.25
-    x, z = np.meshgrid(axis, axis)
+def dust_maps():
+    # A 25.6 mm field at 25 micrometres per texel. Keep the angular chips
+    # and broader compacted areas in colour as well as local slope so they
+    # survive minification. No directional lighting is baked into the tile.
+    n = 1024
+    rng = np.random.default_rng(116103)
+    f = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.rfftfreq(n))
+
+    def band(lo, hi):
+        spectrum = np.fft.rfft2(rng.standard_normal((n, n)))
+        field = np.fft.irfft2(spectrum*np.exp(-(f/hi)**4)*(1-np.exp(-(f/lo)**4)))
+        return field/field.std()
+
+    ridges = np.abs(band(.035, .14))
+    grain = band(.12, .48)
+    fines = band(.015, .07)
+    packed = np.clip(.88+.19*band(.005, .019), .5, 1.28)
+    h = packed*(.19*grain+.39*fines-.24*ridges)
+    pigment = 208+11*fines+13*grain-6*ridges
+    # Submillimetre angular inclusions and partly buried mineral fragments.
+    for cx, cy, r, angle, hue in rng.random((2200, 5)):
+        radius = 2+15*r**5
+        a = angle*2*np.pi
+        edge = int(np.ceil(1.4*radius))
+        dy, dx = np.mgrid[-edge:edge+1, -edge:edge+1]
+        x, y = (dx+int(n*cx))%n, (dy+int(n*cy))%n
+        u = (dx*np.cos(a)+dy*np.sin(a))/radius
+        v = (dy*np.cos(a)-dx*np.sin(a))/radius
+        w = np.maximum(np.abs(u-.22*v)+.38*np.abs(v), 1.38*np.abs(v)+.23*u)
+        cap = np.clip(np.minimum(1-w, .62+.23*u-.16*v), 0, 1)
+        h[y, x] += radius*(.31+.52*hue)*cap
+        pigment[y, x] += (hue*126-78)*np.minimum(1, cap*4)
+    dx, dz = [.5*(np.roll(h, 1, ax)-np.roll(h, -1, ax)) for ax in (1, 0)]
+    normal = np.dstack((dx, dz, np.ones_like(dx)))
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    yield compressed(pigment, 79)
+    yield compressed(127.5*(1+normal), 84)
+
+
+def orbit(doc, data):
+    # A unit sphere with the measured lunar maps, in the same east, up,
+    # south frame as the landing mesh. Map zero longitude is at u=0.5.
+    sites = json.loads((SOURCE/"sites.json").read_text())["sites"]
+    site = next(s for s in sites if s["id"]=="A11_LM")
+    up, east = reference(.5+site["lon"]/360, .5-site["lat"]/180, True)
+    frame = np.column_stack((east, up, np.cross(east, up)))
+    require(np.allclose(up@frame, [0, 1, 0]) and np.linalg.det(frame)>.99999, "Apollo frame")
+    _, normal, tangent, uv, faces = mesh(np.zeros((65, 129)), True)
+    normal = normal@frame
+    tangent[:, :3] = tangent[:, :3]@frame
+    maps = []
+    for img in doc["images"]:
+        v = doc["bufferViews"][img["bufferView"]]
+        start = v.get("byteOffset", 0)
+        raw = data[start:start+v["byteLength"]]
+        with Image.open(BytesIO(raw)) as im:
+            size = (1280, 640) if maps else (2048, 1024)
+            layer = im.convert("RGB" if maps else "L").resize(size, Image.Resampling.LANCZOS)
+            maps.append(compressed(np.asarray(layer, dtype=float), 89))
+    doc["meshes"][0]["extras"] = dict(frame="A11_LM east up south", radius=1)
+    return normal.copy(), normal, tangent, uv, faces, maps
+
+
+def landing_heights():
+    # Nominal spacing 0.375 m around Apollo, then a smooth expansion to
+    # +/-768 m. WebGround reconstructs the grid on load, so we transfer
+    # neither a large index buffer nor normals/tangents at every grid point.
+    core = np.arange(161)*.375
+    t = np.arange(1, 97)/96
+    apron = 60+36*t+672*t**3
+    axis = np.r_[-apron[::-1], -core[:0:-1], core, apron].astype("<f4")
+    x, z = np.meshgrid(axis.astype(float), axis.astype(float))
     radius = np.hypot(x, z)
-    y = -radius**2/(2*1737400)
-    for pitch in (2, 8, 32, 128):
-        wave = np.sin((x+.4*z)/pitch)*np.cos((z-.6*x)/pitch)
-        y += .035*pitch*wave*np.clip((radius-5)/pitch, 0, 1)
-    # Vary the grazing-angle silhouette without lifting any pad off the bed.
+    # Protect only the four footplate contact areas. The rest of the
+    # footprint retains low, irregular relief between the landing legs.
+    foot = np.hypot(np.maximum(abs(x), abs(z))-4.25, np.minimum(abs(x), abs(z)))
+    clear = np.clip((foot-.86)/.65, 0, 1)
     rng = np.random.default_rng(5864)
-    clear = np.clip((radius-5)/1.5, 0, 1)
-    for angle, distance, size in rng.random((105, 3)):
-        a, r, width = angle*2*np.pi, 6+12*distance, .45+size**2*1.12
-        d = np.hypot(x-r*np.cos(a), z-r*np.sin(a))/width
-        y += clear*width*(.046*np.exp(-((d-1)/.32)**2)-.16*np.maximum(1-d*d, 0))
-    y += clear*.028*rng.standard_normal(y.shape)*np.clip((20-radius)/12, 0, 1)
-    # The spacing of this mesh grows with distance. Sample proportionally
-    # broader impact bowls there, with eroded asymmetric rims. As on the
-    # native site, attenuate the larger hollows near the level landing area.
-    apron = np.clip((radius-14)/8, 0, 1)
-    for ring in (16, 32, 64, 128, 256, 512):
-        for angle, offset, scale, erosion in rng.random((26, 4)):
+    h = np.zeros_like(radius)
+    # Aperiodic undulations on multiple scales. The smallest octave fades
+    # where the increasingly coarse sample spacing would alias its slopes.
+    spacing = np.gradient(axis)
+    footprint = np.maximum(spacing[None, :], spacing[:, None])
+    for pitch in (1.3, 3.2, 8, 19, 51, 125):
+        gate = np.clip(pitch/footprint-2, 0, 1)*np.clip((radius-3)/pitch, .45 if pitch<3.5 else 0, 1)
+        for angle, phase in rng.uniform(0, 2*np.pi, (6, 2)):
+            q = x*np.cos(angle)+z*np.sin(angle)
+            h += .006*pitch*gate*np.sin(phase+2*np.pi*q/pitch)
+
+    # Degraded impact bowls and asymmetric raised rims. Restrict work to
+    # each bowl's support, including small impacts across the entire apron.
+    for ring, count in [(8, 54), (16, 110), (32, 180), (64, 170),
+                        (128, 128), (256, 96), (512, 80)]:
+        for angle, offset, scale, erosion in rng.random((count, 4)):
             a, r = angle*2*np.pi, ring*(1+offset)
-            width = r*(.14+.15*scale)
-            u, v = (x-r*np.cos(a))/width, (z-r*np.sin(a))/width
-            d = np.hypot(u+.14*v, (.85+.3*erosion)*v)
+            cx, cz = r*np.cos(a), r*np.sin(a)
+            width = max(.65, r*(.024+.16*scale**3))
+            def span(c):
+                return slice(*axis.searchsorted([c-2*width, c+2*width]))
+            ij = span(cz), span(cx)
+            u, v = (x[ij]-cx)/width, (z[ij]-cz)/width
+            d = np.hypot(u+.14*v, (.86+.3*erosion)*v)
             rim = (.30+.09*np.sin(4*u+2*v))*np.exp(-((d-1.05)/.29)**2)
-            depth = (.17-.07*erosion)*width
-            y += apron*depth*(rim-np.maximum(1-d*d, 0))
-    require(np.max(np.abs(y[radius<=5]))<.00001, "LM pad clearance")
-    dz, dx = np.gradient(y, axis, axis)
+            depth = (.19-.09*erosion)*width
+            h[ij] += np.clip(width/footprint[ij]-.6, 0, 1)*depth*(rim-np.maximum(1-d*d, 0))
+    h += .023*rng.standard_normal(h.shape)*np.clip((95-radius)/36, 0, 1)
+    mask = np.clip((740-np.maximum(abs(x), abs(z)))/134, 0, 1)
+    h *= clear*mask*mask*(3-2*mask)
+    require(np.max(np.abs(h[foot<=.86]))==0 and np.std(h[radius<3])>.008 and np.abs(h).max()<65, "Landing relief bounds")
+    require(len(axis)==513 and np.all(np.diff(axis)>0), "Landing axis")
+    # Signed 2 mm residuals from the shared reference paraboloid.
+    return axis.tobytes()+np.rint(h*500).astype("<i2").tobytes()
 
-    def unit(v):
-        return v/np.linalg.norm(v, axis=1, keepdims=True)
 
-    def attr(*arrays):
-        return np.stack(arrays, axis=-1).reshape(-1, len(arrays))
-
-    ones = np.ones_like(y)
-    pos = attr(x, y, z)
-    normal = unit(attr(-dx, ones, -dz))
-    tangent = np.column_stack((unit(attr(ones, dx, ones*0)), -ones.ravel()))
-    uv = attr(.5+x/5.12, .5+z/5.12)
-    faces = mesh(y*0, False)[-1]
+def landing(doc):
+    # Minimal valid glTF material carrier. WebGround generates the mesh from
+    # landing.bin before uploading it to the shared renderer.
+    pos = np.array([[-1, 0, -1], [1, 0, -1], [-1, 0, 1], [1, 0, 1]])
+    normal = np.tile([0, 1, 0], (4, 1))
+    tangent = np.tile([1, 0, 0, -1], (4, 1))
+    uv = .5+.5*pos[:, (0, 2)]
+    faces = np.array([[0, 2, 1], [1, 2, 3]])
     doc["nodes"][0]["name"] = "Landing"
     doc["meshes"][0].update(name="Landing", extras=dict(frame="east up south",
                             heightSource="Illustrative ground around the LM"))
     doc["asset"]["copyright"] = "GENESIS procedural regolith"
     doc["samplers"][0].update(wrapS=10497, wrapT=10497, minFilter=9987, magFilter=9729)
-    doc["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"] = [.41, .40, .39, 1]
+    doc["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"] = [.48, .47, .46, 1]
     maps = list(landing_maps())
     return pos, normal, tangent, uv, faces, maps
 
@@ -362,12 +439,12 @@ def terrain(doc, data, globe):
 
 
 def build(name):
-    globe = name == "moon"
+    globe = name in ("globe", "moon")
     doc, data = unpack((SOURCE/("moon.glb" if globe else "copernicus.glb")).read_bytes())
     require(len(doc["bufferViews"]) == 7 and len(doc["accessors"]) == 5,
             "Unexpected lunar GLB layout")
     pos, normal, tangent, uv, faces, maps = (
-        landing(doc) if name == "landing" else terrain(doc, data, globe))
+        landing(doc) if name == "landing" else orbit(doc, data) if name == "globe" else terrain(doc, data, globe))
     require(len(pos) < 65536 and faces.max() < len(pos), "Index overflow")
     a, b, c = pos[faces.T]
     require(np.all((np.cross(b-a, c-a)*normal[faces[:, 0]]).sum(axis=1) > 0),
@@ -389,6 +466,21 @@ def build(name):
     for img, blob in zip(doc["images"], maps, strict=True):
         img["mimeType"] = "image/jpeg"
         store(img["bufferView"], blob)
+    if name == "landing":
+        first = len(doc["textures"])
+        for blob in dust_maps():
+            index = len(doc["bufferViews"])
+            doc["bufferViews"].append(dict(buffer=0))
+            store(index, blob)
+            doc["textures"].append(dict(sampler=0, source=len(doc["images"])))
+            doc["images"].append(dict(mimeType="image/jpeg", bufferView=index))
+        # Keep both material slots in the GLB for normal/sRGB upload routing.
+        # WebGround installs the requested finish as an indexed override.
+        doc["materials"].append(dict(name="Angular lunar fines",
+            pbrMetallicRoughness=dict(baseColorFactor=[.48, .47, .46, 1],
+                                      baseColorTexture=dict(index=first),
+                                      metallicFactor=0, roughnessFactor=.95),
+            normalTexture=dict(index=first+1)))
     doc["buffers"][0]["byteLength"] = len(payload)
     doc["asset"]["generator"] = "GENESIS lunar web"
     print(name, len(faces), "triangles, Y bounds", float(pos[:, 1].min()), float(pos[:, 1].max()))
@@ -400,8 +492,12 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     out = parser.parse_args().out.resolve()
     require(not out.is_relative_to(SOURCE), "Choose a separate output directory")
-    total = 0
-    for name in ("craft/lm", "landing", "copernicus", "moon"):
+    out.mkdir(parents=True, exist_ok=True)
+    heights = out/"landing.bin"
+    require(heights.resolve().is_relative_to(out), "Unsafe output link")
+    heights.write_bytes(landing_heights())
+    total = heights.stat().st_size
+    for name in ("craft/lm", "landing", "globe", "copernicus", "moon"):
         path = out/(name+".glb")
         require(path.resolve().is_relative_to(out), "Unsafe output link")
         blob = lander() if name == "craft/lm" else build(name)

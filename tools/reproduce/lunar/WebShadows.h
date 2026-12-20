@@ -1,0 +1,51 @@
+// GPU-TWIN: exempt — per-view configuration of Renderer3D's sun shadow pass.
+#pragma once
+#include "engine/render/Renderer3D.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace lunar::flight {
+
+// WebGL 2 cannot bind the desktop virtual sun atlas and page table.
+// Fit the available directional map in local landing metres before beginScene.
+inline void webShadows(aiverse::render::Renderer3D& renderer,
+                       const aiverse::render::Camera3D& camera,bool local=true) {
+    namespace r=aiverse::render;
+    const auto quality=local ? r::ShadowQuality::High : r::ShadowQuality::Off;
+    if (renderer.shadowQuality()!=quality) renderer.setShadowQuality(quality);
+    if (!local) {
+        renderer.clearShadowBounds();
+        return;
+    }
+    const auto sun=r::normalize(renderer.lighting.sunDir);
+    const float d=camera.distance;
+    const float rise=std::max(.1f,sun.y);
+    // Keep an up-sun caster even if it is behind the camera. Extending
+    // depth along the light ray does not dilute the lateral texel density.
+    const float casterDepth=5.f/rise;
+    const bool horizon=camera.pitch<=camera.fovY*.5f+.15f;
+    const float reach=std::clamp(horizon ? std::max(18.f,1.8f*d) : 1.35f*d,.06f,180.f);
+    const float relief=std::max(.018f,.18f*reach);
+    const r::float3 half{reach,relief,reach};
+    auto lo=camera.target-half,hi=camera.target+half;
+    // At walking scale keep the landing pads and the entire down-sun
+    // projection in the same map even when panning away from the vehicle.
+    // Close inspection instead fits the receiver patch, with the same depth.
+    if (horizon || d>=2.f) {
+        constexpr float pads=5.f;
+        const float dx=-sun.x*casterDepth,dz=-sun.z*casterDepth;
+        lo.x=std::min(lo.x,-pads+std::min(0.f,dx));
+        hi.x=std::max(hi.x, pads+std::max(0.f,dx));
+        lo.z=std::min(lo.z,-pads+std::min(0.f,dz));
+        hi.z=std::max(hi.z, pads+std::max(0.f,dz));
+        lo.y=std::min(lo.y,-1.f);
+        hi.y=std::max(hi.y,5.f);
+    }
+    renderer.setShadowBounds(lo,hi);
+    const float pad=std::clamp(.035f*reach,.01f,4.f);
+    renderer.setShadowPrecision(pad,casterDepth+pad,pad,1.35f,2.f);
+    renderer.lighting.shadowSoftness=std::clamp(.00065f*d,.00002f,.06f);
+}
+
+} // namespace lunar::flight

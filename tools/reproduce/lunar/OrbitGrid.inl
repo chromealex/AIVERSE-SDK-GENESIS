@@ -188,6 +188,8 @@ struct OrbitGrid {
         }
         std::printf("Lunar adaptive grid %s: %zu vertices, %zu triangles\n",
                     global?"globe":"Copernicus",m.vertices.size(),m.indices.size()/3);
-        return r::uploadModel(dev,m);
+        auto key=m.path;
+        if (global) key+="-"+std::to_string(latitude)+"-"+std::to_string(longitude);
+        return src.bounded(dev,m,key,global ? 8u<<20 : 5u<<20);
     }
 };

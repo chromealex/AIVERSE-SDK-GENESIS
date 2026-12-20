@@ -12,7 +12,7 @@ namespace lunar::flight {
 // parent stone, with fewer and smaller fragments on the cleared pad.
 // The samples are cosmetic and do not locate actual Apollo rocks.
 template<class Height>
-std::unique_ptr<aiverse::render::Model> gravel(Height height) {
+std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false) {
     namespace r=aiverse::render;
     auto model=std::make_unique<r::Model>();
     auto& m=*model;
@@ -32,12 +32,12 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height) {
         return float(state>>8)*(1.f/16777216);
     };
     unsigned count=0;
-    for (int i=0;i<10500;++i) {
-        const float reach=i<7600 ? 20.f : 57.f;
+    for (int i=0;i<(extended?15500:10500);++i) {
+        const float reach=i<7600 ? 20.f : i<10500 ? 57.f : 155.f;
         const float cx=reach*(2*sample()-1),cz=reach*(2*sample()-1);
         const float radius=std::hypot(cx,cz);
         const float k=sample();
-        const float size=(.012f+.056f*k*k*k+3.4f*std::max(0.f,k-.974f))*(radius<5 ? .55f : radius<20 ? 1.f : 2.8f);
+        const float size=(.012f+.056f*k*k*k+3.4f*std::max(0.f,k-.974f))*(radius<5 ? .55f : radius<20 ? 1.f : radius<57 ? 2.8f : 5.5f);
         const int group=sample()<.19f ? 3 : 1;
         for (int j=0;j<group;++j) {
             const float a=sample()*6.2831853f;
