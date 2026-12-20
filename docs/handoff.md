@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## SDK S28 · Export checks in CTest
+
+Stage 0ee345c6bf7b6d87caf75e6970bbf693dba3a9a4. CMakeLists.txt, docs/morph-runtime.md, ROADMAP.md, STATUS.md and docs/delivery.json.
+Release arm64 with x86_64 CTest passed all eight focused tests in 51 s,
+including both plugin modes and 216/216 byte-identical plans. The q1 label
+ran grass (204 and 0 leaf crossings before integration) and serpent exports.
+Next rerun the stricter checks with the grass and Unreal branches.
+
 ## Ground focus and combined SDK checks
 
 Stage bd5e7663fd5a8fb2c50f705f053c85556864f413 on 6a6d2429. See tools/reproduce/lunar/{Web.cpp,WebTerrainUV.h} and docs/lunar-web/{README.md,macro-focus.png}. Chrome WebGL 2 at 30.46349 N, 158.51842 W returned a 2 px cap and a 10 cm sharp range at 3.4 cm. Macro 1 to 3 encoded. Two orbital visits and a 3.8 m to 2 cm descent ran, with a longest sampled descent frame of 34 ms. EVA passed, tilt samples 166.80 to 167.40, LRO wheel release and marker flight passed. The 28.9 m gravel frame showed STRATA off. Next verify hatching with STRATA and check Safari.
