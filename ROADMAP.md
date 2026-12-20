@@ -361,3 +361,5 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Navigate the lunar web view and select sites through touch InputFlow.
 
 - [x] Stabilize aerial shadow latency and continuity during lunar descent.
+
+- [x] Keep distant sunward terrain in the aerial shadow volume during cursor zoom.

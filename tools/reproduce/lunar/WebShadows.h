@@ -8,12 +8,36 @@
 
 namespace lunar::flight {
 
+// GPU-TWIN: exempt — one view-level sunlight control using the existing
+// terrain height query. Per-fragment local shadows stay in Renderer3D.
+template<class Height>
+inline float distantSunVisibility(double x,double z,double distance,
+                                   aiverse::render::float3 sun,Height height) {
+    if (distance>=650. || sun.y<=0.f) return 1.f;
+    const double base=height(x,z);
+    // One ray to the distant horizon. Do not duplicate the near map's
+    // contact shadows. Sample at approximately the radial mesh pitch.
+    double obscured=0.;
+    for (double t=1000.;t<=40000.;t*=1.0125) {
+        const double above=height(x+t*sun.x,z+t*sun.z)-base-t*sun.y;
+        // A partial obstruction of the solar disc softens the transition.
+        // Leave ambiguous edges to the map when the view is wide.
+        obscured=std::max(obscured,(above+.00465*t)/(.0093*t+.5*distance));
+        if (obscured>=1.) break;
+    }
+    const auto smooth=[](double t) {
+        t=std::clamp(t,0.,1.);
+        return t*t*(3.-2.*t);
+    };
+    return float(1.-smooth(obscured)*smooth((650.-distance)/350.));
+}
+
 // WebGL 2 cannot bind the desktop virtual sun atlas and page table.
 // Fit the available directional map in local landing metres before beginScene.
 inline void webShadows(aiverse::render::Renderer3D& renderer,
                        const aiverse::render::Camera3D& camera,
                        const aiverse::render::Camera3D& view,
-                       bool local,bool lander,bool virtualSun) {
+                       bool local,bool lander,bool virtualSun,float units,float regional) {
     namespace r=aiverse::render;
     const auto quality=local ? r::ShadowQuality::High : r::ShadowQuality::Off;
     if (renderer.shadowQuality()!=quality) renderer.setShadowQuality(quality);
@@ -35,13 +59,14 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // radius. Fitting every new clearance moves the whole shadow lattice.
     // Use the fixed orbit footprint for aerial views, while retaining the
     // close receiver fit when the camera drops to the surface on a slope.
+    const float metric=regional>0.f ? units : 1.f;
     const float survey=virtualSun ? 0.f :
-        smooth((view.distance-30.f)/60.f)*smooth((camera.distance-.8f)/3.2f);
+        smooth((view.distance/metric-30.f)/60.f)*smooth((camera.distance/metric-.8f)/3.2f);
     const float d=std::lerp(camera.distance,view.distance,survey);
     const float rise=std::max(.1f,sun.y);
     // Keep an up-sun caster even if it is behind the camera. Extending
     // depth along the light ray does not dilute the lateral texel density.
-    const float casterDepth=5.f/rise;
+    const float casterDepth=5.f*metric/rise;
     const float topAngle=camera.pitch-camera.fovY*.5f;
     // A continuous transition avoids resizing the projection on a single
     // mouse step. The full grazing fit starts as the horizon enters view.
@@ -49,7 +74,7 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     const float grazing=virtualSun ? (topAngle<=.15f ? 1.f : 0.f) : u*u*(3.f-2.f*u);
     // A grazing inspection at 2 cm must not inherit the 18 m walking fit.
     const float walk=std::clamp((d-.4f)/3.6f,0.f,1.f);
-    const float low=std::max(18.f*walk*walk,1.8f*d);
+    const float low=std::max(18.f*metric*walk*walk,1.8f*d);
     // The local model remains visible until the orbital shell completely
     // covers it. Scale with the camera throughout that interval instead of
     // clipping to a fixed landing square or switching off at a zoom stop.
@@ -58,7 +83,7 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // the ground. Keep the fine contact fit for small objects and for VSM,
     // whose page projections already have their own sampling footprint.
     const float shallow=virtualSun ? 0.f :
-        smooth((.18f-sun.y)/.15f)*smooth((d-4.f)/32.f);
+        smooth((.18f-sun.y)/.15f)*smooth((d/metric-4.f)/32.f);
     const float relief=std::max(.004f,.18f*reach);
     const r::float3 half{reach,relief,reach};
     auto centre=camera.target*(1.f-survey)+view.target*survey;
@@ -79,15 +104,15 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // At walking scale keep the landing pads and the entire down-sun
     // projection in the same map even when panning away from the vehicle.
     // Close inspection instead fits the receiver patch, with the same depth.
-    if (lander && d>=2.f && std::hypot(camera.target.x,camera.target.z)<reach+18.f) {
-        constexpr float pads=5.f;
+    if (lander && d>=2.f*metric && std::hypot(camera.target.x,camera.target.z)<reach+18.f*metric) {
+        const float pads=5.f*metric;
         const float dx=-sun.x*casterDepth,dz=-sun.z*casterDepth;
         lo.x=std::min(lo.x,-pads+std::min(0.f,dx));
         hi.x=std::max(hi.x, pads+std::max(0.f,dx));
         lo.z=std::min(lo.z,-pads+std::min(0.f,dz));
         hi.z=std::max(hi.z, pads+std::max(0.f,dz));
-        lo.y=std::min(lo.y,-1.f);
-        hi.y=std::max(hi.y,5.f);
+        lo.y=std::min(lo.y,-metric);
+        hi.y=std::max(hi.y,5.f*metric);
     }
     // Renderer3D rejects the entire fit if ANY padding is below 1 cm.
     // Leaving the previous view's metre-scale padding in place turns a
@@ -123,7 +148,7 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // clipping their shadows halfway across a crater.
     // Include the distant sunward wall even when the target is deep
     // inside a shadow. Padding along the light costs no lateral texels.
-    const float upSun=std::min(100.f,casterDepth+pad+(shallow+survey)*reach);
+    const float upSun=std::min(100.f,casterDepth+pad+(shallow+survey)*reach+100.f*regional);
     const float downSun=std::min(100.f,pad+shallow*reach);
     const float bias=1.35f+.40f*close+.45f*shallow;
     const float filter=2.f-.5f*close+1.25f*shallow;
