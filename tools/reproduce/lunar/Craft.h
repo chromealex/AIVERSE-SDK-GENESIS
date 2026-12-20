@@ -35,14 +35,14 @@ inline bool parse(std::string_view s,Kind& k) {
 
 // Surface finishes. Kapton foil is a warm, glossy metal; the rest are
 // rough paints and anodised aluminium.
-enum Finish : int { Foil,Silver,White,Dark,Cells,Grey,Black,Finishes };
+enum Finish : int { Foil,Silver,White,Dark,Cells,Grey,Black,Mylar,Finishes };
 
 class Builder {
     struct Part { std::vector<r::ModelVertex> v; std::vector<uint32_t> i; };
     std::array<Part,Finishes> parts;
     r::mat4 frame{};
     // Triplanar chart: each face maps the two axes across its dominant normal
-    // axis, one texture tile per 0.48 m.
+    // axis, one tile per tex::tileMetres.
 public:
     static auto project(r::float3 q,r::float3 n) {
         const float ax=std::abs(n.x),ay=std::abs(n.y),az=std::abs(n.z);
@@ -50,7 +50,26 @@ public:
         struct UV { float x,y; };
         return ay>=ax && ay>=az ? UV{q.x*k,q.z*k} : ax>=az ? UV{q.z*k,q.y*k} : UV{q.x*k,q.y*k};
     }
-public:
+    // Tangent along increasing projected U, with the V orientation in w.
+    static r::float4 chartTangent(r::float3 face,r::float3 normal,int turns=0) {
+        const float ax=std::abs(face.x),ay=std::abs(face.y),az=std::abs(face.z);
+        const r::float3 x{1,0,0},y{0,1,0},z{0,0,1};
+        const bool horizontal=ay>=ax && ay>=az;
+        auto u=horizontal || ax<az ? x : z;
+        auto v=horizontal ? z : y;
+        for (int q=0;q<turns;++q) { auto old=u; u=v*(-1.f); v=old; }
+        auto t=r::cross(v,normal);
+        auto dot=[](r::float3 a,r::float3 b){return a.x*b.x+a.y*b.y+a.z*b.z;};
+        if (dot(t,t)<1e-10f) t=r::cross(v,face);
+        const float sign=dot(t,u)<0 ? -1.f : 1.f;
+        t=r::normalize(t)*sign;
+        return {t.x,t.y,t.z,sign};
+    }
+    static r::float4 tint(int finish) {
+        if (finish==Foil) return {1.f,.50f,.065f,1};
+        if (finish==Mylar) return {.90f,.92f,.98f,1};
+        return {1,1,1,1};
+    }
     // Every primitive added below is transformed by the current frame.
     void place(const r::mat4& m) { frame=m; }
     void reset() { frame={}; }
@@ -58,12 +77,12 @@ public:
         a=frame.transformPoint(a); b=frame.transformPoint(b);
         c=frame.transformPoint(c); d=frame.transformPoint(d);
         const auto n=r::normalize(r::cross(b-a,d-a));
-        const auto t=r::normalize(b-a);
+        const auto t=chartTangent(n,n);
         auto& p=parts[f];
         const auto k=uint32_t(p.v.size());
         for (const auto& q:{a,b,c,d}) {
             r::ModelVertex v;
-            v.pos=q; v.nrm=n; v.tangent={t.x,t.y,t.z,1};
+            v.pos=q; v.nrm=n; v.tangent=t;
             { const auto c=project(q,n); v.uv={c.x,c.y}; }
             p.v.push_back(v);
         }
@@ -72,12 +91,12 @@ public:
     void tri(Finish f,r::float3 a,r::float3 b,r::float3 c) {
         a=frame.transformPoint(a); b=frame.transformPoint(b); c=frame.transformPoint(c);
         const auto n=r::normalize(r::cross(b-a,c-a));
-        const auto t=r::normalize(b-a);
+        const auto t=chartTangent(n,n);
         auto& p=parts[f];
         const auto k=uint32_t(p.v.size());
         for (const auto& q:{a,b,c}) {
             r::ModelVertex v;
-            v.pos=q; v.nrm=n; v.tangent={t.x,t.y,t.z,1};
+            v.pos=q; v.nrm=n; v.tangent=t;
             { const auto c=project(q,n); v.uv={c.x,c.y}; }
             p.v.push_back(v);
         }
@@ -102,7 +121,9 @@ public:
         };
         for (int i=0;i<n;++i) {
             const auto p0=ring(a,ra,i),p1=ring(a,ra,i+1),q0=ring(b,rb,i),q1=ring(b,rb,i+1);
-            quad(f,p0,p1,q1,q0);
+            if (ra==0) tri(f,a,q1,q0);
+            else if (rb==0) tri(f,p0,p1,b);
+            else quad(f,p0,p1,q1,q0);
             if (caps) {
                 if (ra>0) tri(f,a,p1,p0);
                 if (rb>0) tri(f,b,q0,q1);
@@ -117,7 +138,9 @@ public:
                 const float t=6.2831853f*a/n,p=3.14159265f*b/(n/2)-1.5707963f;
                 return c+r::float3{radius*std::cos(p)*std::cos(t),radius*std::sin(p),radius*std::cos(p)*std::sin(t)};
             };
-            quad(Finish(f),at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j));
+            if (j==0) tri(f,c-r::float3{0,radius,0},at(i,j+1),at(i+1,j+1));
+            else if (j+1==n/2) tri(f,at(i,j),c+r::float3{0,radius,0},at(i+1,j));
+            else quad(f,at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j));
         }
     }
     // Landing leg from a body hinge to a footpad on the ground.
@@ -131,24 +154,24 @@ public:
         m->path=name;
         m->batching.autoLod=false;
         m->meshes.emplace_back();
-        const r::float4 colour[Finishes]={{.80f,.55f,.18f,1},{.62f,.62f,.63f,1},{.78f,.78f,.76f,1},
-                                          {.10f,.10f,.11f,1},{.04f,.05f,.09f,1},{.36f,.36f,.37f,1},{.03f,.03f,.03f,1}};
-        const float metal[Finishes]={.85f,.75f,0,0,.3f,.3f,0};
-        const float rough[Finishes]={.33f,.38f,.62f,.7f,.25f,.55f,.85f};
+        append(*m,name);
+        m->nodes.emplace_back().mesh=0;
+        m->finalize();
+        return m;
+    }
+    void append(r::Model& model,const char* name) {
+        auto* m=&model;
         for (int f=0;f<Finishes;++f) {
             if (parts[f].i.empty()) continue;
             r::Material mat;
             mat.name=name;
-            mat.baseColor=colour[f];
-            mat.metallic=metal[f];
-            mat.roughness=rough[f];
             mat.doubleSided=true;
             // Photographic-style PBR maps; they carry the albedo, relief and
             // the metal and roughness of the finish.
             mat.baseTex=int(m->images.size()); m->images.push_back(tex::shared(f,tex::Colour));
             mat.normalTex=int(m->images.size()); m->images.push_back(tex::shared(f,tex::Normal));
             mat.mrTex=int(m->images.size()); m->images.push_back(tex::shared(f,tex::MetalRough));
-            mat.baseColor={1,1,1,1};
+            mat.baseColor=tint(f);
             mat.metallic=1;
             mat.roughness=1;
             r::Primitive prim;
@@ -162,11 +185,10 @@ public:
             m->materials.push_back(mat);
             m->meshes[0].primitives.push_back(prim);
         }
-        m->nodes.emplace_back().mesh=0;
-        m->finalize();
-        return m;
     }
 };
+
+namespace detail { inline void descentHardware(Builder& b); }
 
 // Give a loaded craft (docs/lunar/craft/*.glb) the same maps as the
 // procedural ones: gold and silver foil get crinkle maps and a foil base,
@@ -196,7 +218,7 @@ inline void texturize(r::Model& m) {
         }
     }
     std::array<bool,4> made{};
-    std::vector<bool> charted(m.vertices.size(),false);
+
     for (auto& mesh:m.meshes) for (auto& prim:mesh.primitives) {
         if (prim.material<0 || size_t(prim.material)>=m.materials.size()) continue;
         auto& mat=m.materials[size_t(prim.material)];
@@ -211,7 +233,7 @@ inline void texturize(r::Model& m) {
         }
         const auto& set=sets[size_t(k)];
         mat.normalTex=set.normal; mat.mrTex=set.mr;
-        if (k==0) { mat.baseTex=set.base; mat.baseColor={1,1,1,1}; mat.metallic=1; mat.roughness=1; }
+        if (k==0) { mat.baseTex=set.base; mat.baseColor=Builder::tint(Foil); mat.metallic=1; mat.roughness=1; }
         else if (k==1) { mat.metallic=1; mat.roughness=1; }
         else { mat.roughness=1; }
         // Unweld: every triangle gets its own vertices so that the box
@@ -243,12 +265,20 @@ inline void texturize(r::Model& m) {
                 float u=uv.x,w=uv.y;
                 for (int q=0;q<quarter;++q) { const float t=u; u=-w; w=t; }
                 vert.uv={u+offU,w+offV};
+                if (len>1e-12f) vert.tangent=Builder::chartTangent(face,vert.nrm,quarter);
                 m.indices[prim.firstIndex+i+uint32_t(k)]=uint32_t(m.vertices.size());
                 m.vertices.push_back(vert);
             }
         }
         prim.firstVertex=first;
         prim.vertexCount=uint32_t(m.vertices.size())-first;
+    }
+    // The supplied NASA descent-stage bake has one Y-up mesh in metres.
+    if (m.meshes.size()==1 && m.nodes.size()==1 && m.nodes.front().mesh==0) {
+        Builder hardware;
+        detail::descentHardware(hardware);
+        hardware.append(m,"LM descent hardware");
+        m.finalize();
     }
 }
 
@@ -279,7 +309,8 @@ inline void dish(Builder& b,Finish f,r::float3 c,r::float3 axis,float radius,flo
         const float a=6.2831853f*float(i)/n,s=float(k)/rings;
         return c+(u*std::cos(a)+w*std::sin(a))*(radius*s)+axis*(depth*s*s);
     };
-    for (int k=0;k<rings;++k) for (int i=0;i<n;++i) b.quad(f,at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1));
+    for (int i=0;i<n;++i) b.tri(f,c,at(i,1),at(i+1,1));
+    for (int k=1;k<rings;++k) for (int i=0;i<n;++i) b.quad(f,at(i,k),at(i,k+1),at(i+1,k+1),at(i+1,k));
     torus(b,Silver,c+axis*depth,axis,radius,.008f,n,4);
 }
 // Open frame of rods along the edges of an axis-aligned box.
@@ -329,13 +360,29 @@ inline void wheel(Builder& b,Finish tyre,r::float3 c,float radius,float width,in
 // Landing leg with a primary strut, two secondary struts and a footpad.
 inline void strutLeg(Builder& b,Finish f,r::float3 hinge,r::float3 a,r::float3 c,r::float3 pad,
                      float padRadius,float strut) {
-    const r::float3 foot=pad+r::float3{0,.14f,0};
-    b.tube(f,hinge,hinge+(foot-hinge)*.55f,strut*1.25f,strut*1.25f,8,false);   // shock absorber
-    b.rod(f,hinge+(foot-hinge)*.5f,foot,strut);
-    b.rod(f,a,foot+(hinge-foot)*.45f,strut*.6f);
-    b.rod(f,c,foot+(hinge-foot)*.45f,strut*.6f);
-    b.tube(Silver,{pad.x,0,pad.z},{pad.x,.08f,pad.z},padRadius*.92f,padRadius,18,true);
-    b.ball(Silver,foot,strut*1.6f,8);
+    const r::float3 up{0,1,0};
+    const auto foot=pad+up*.14f,axis=r::normalize(hinge-foot);
+    const auto joint=foot+(hinge-foot)*.45f;
+    b.tube(f,hinge,joint,strut*1.25f,strut*1.25f,12,false);
+    b.tube(Silver,joint,foot,strut*.78f,strut*.78f,12,false);
+    b.tube(Dark,joint-axis*strut,joint+axis*strut,strut*1.42f,strut*1.42f,12,true);
+    for (auto end:{a,c}) {
+        b.rod(f,end,joint,strut*.48f);
+        b.tube(Grey,end,end+(joint-end)*.28f,strut*.68f,strut*.68f,8,true);
+    }
+    b.ball(Grey,hinge,strut*1.55f,8);
+    b.ball(Dark,foot,strut*1.43f,8);
+    // Concave contact plate, rolled edge and a flanged pivot socket.
+    const float h=.26f*padRadius;
+    b.disc(Grey,pad,padRadius*.58f,h*.34f,20);
+    b.tube(Silver,pad+up*(h*.30f),pad+up*h,padRadius*.57f,padRadius,20,false);
+    torus(b,Grey,pad+up*h,up,padRadius,.009f,20,4);
+    b.tube(Mylar,pad+up*(h*.34f),foot,strut*2.35f,strut*1.15f,12,true);
+    for (int k=0;k<6;++k) {
+        const float angle=k*1.04719755f;
+        b.rod(Grey,pad+polar(padRadius*.47f,angle,h*.38f),
+                   pad+polar(padRadius*.91f,angle,h*.90f),.009f);
+    }
 }
 inline void nozzle(Builder& b,r::float3 c,float throat,float exit,float length) {
     b.tube(Dark,c,c-r::float3{0,length,0},throat,exit,16,false);
@@ -349,6 +396,99 @@ inline void ladder(Builder& b,r::float3 top,r::float3 bottom,float half,int rung
         const auto p=top+(bottom-top)*(float(k)/rungs);
         b.box(Silver,p,{half,.012f,.03f});
     }
+}
+
+// Positions measured on the NASA bake. Small fittings approximate the
+// Apollo News Reference landing gear diagram, not a reconstruction of wear.
+inline void descentHardware(Builder& b) {
+    constexpr r::float3 up{0,1,0};
+    // Apollo News Reference LV-9. A closed titanium blast deflector sits
+    // under the ascent engine, with four separation fittings on the beams.
+    // Approximate the remaining thermal blankets after ascent. The source
+    // mesh has a flat octagonal cap at 3.365 m with 2.185 m apothem.
+    constexpr float deck=3.365f;
+    const r::float3 hub{0,deck,0};
+    for (int side=0;side<8;++side) {
+        const float a=side*.78539816f;
+        const auto axis=polar(1,a,0), across=polar(1,a+1.57079633f,0);
+        auto at=[&](float radius,float fraction,float lift) {
+            return hub+axis*radius+across*(.41421356f*radius*fraction)+up*lift;
+        };
+        // Lapped edge bands and an inverted lip on the outer skin.
+        b.quad(Mylar,at(2.192f,-1,-.068f),at(2.192f,1,-.068f),at(2.192f,1,.045f),at(2.192f,-1,.045f));
+        b.quad(Grey,at(2.192f,-1,.045f),at(2.192f,1,.045f),at(2.06f,1,.047f),at(2.06f,-1,.047f));
+        b.rod(Dark,at(2.19f,-1,.049f),at(2.19f,1,.049f),.012f);
+        // Slightly lofted sections break up the reflection on each blanket.
+        for (int k=0;k<4;++k) {
+            const float lo=-1+.5f*k,hi=lo+.5f;
+            const Finish skin=side%2 ? Foil : (k==1 || k==2) ? Grey : Mylar;
+            // Each blanket has a shallow longitudinal roll. A single raised
+            // apex would split it into four hard triangular reflections.
+            const float loft=.012f+.002f*((k+3*side)%4);
+            auto rib=[&](int section,float fraction) {
+                const float t=section*.125f;
+                return at(1.04f+1.068f*t,fraction,.039f-.003f*t+4*t*(1-t)*loft);
+            };
+            for (int j=0;j<8;++j)
+                b.quad(skin,rib(j,lo),rib(j+1,lo),rib(j+1,hi),rib(j,hi));
+            for (int j=0;j<8;++j)
+                b.rod(k==0 ? Dark : Silver,rib(j,lo),rib(j+1,lo),k==0 ? .022f : .011f);
+            b.rod(Silver,at(2.15f,lo,.05f),at(2.15f,hi,.05f),.009f);
+        }
+        // Layered inner skirt and scorched deflector. Keep the centre sealed.
+        b.quad(Dark,at(.60f,-1,.054f),at(1.06f,-1,.066f),at(1.06f,1,.066f),at(.60f,1,.054f));
+        b.quad(Grey,at(1.06f,-1,.066f),at(1.06f,-1,.019f),at(1.06f,1,.019f),at(1.06f,1,.066f));
+        b.rod(Silver,at(1.06f,-1,.071f),at(1.06f,1,.071f),.018f);
+        b.rod(Grey,at(.61f,-1,.055f),at(1.06f,-1,.066f),.016f);
+        for (float f:{-.76f,0.f,.76f}) b.disc(Silver,at(.97f,f,.064f),.024f,.014f,6);
+    }
+    b.disc(Black,hub+up*.02f,.692f,.057f,32);
+    torus(b,Grey,hub+up*.078f,up,.69f,.026f,32,5);
+    b.tube(Dark,hub+up*.081f,hub+up*.182f,.566f,.228f,32,true);
+    for (float x:{-.88f,.88f}) for (float z:{-1.42f,1.42f}) {
+        const auto p=hub+r::float3{x,.054f,z};
+        b.box(Dark,p,{.154f,.049f,.184f});
+        b.box(Silver,p+up*.061f,{.127f,.013f,.156f});
+        b.tube(Grey,p+up*.075f,p+up*.214f,.105f,.068f,12);
+        b.disc(Silver,p+up*.214f,.091f,.035f,12);
+        b.disc(Black,p+up*.249f,.041f,.005f,10);
+        for (float s:{-1.f,1.f}) {
+            b.rod(Grey,p+r::float3{0,.073f,.14f*s},p+up*.18f,.024f);
+            for (float t:{-1.f,1.f}) b.disc(Dark,p+r::float3{.1f*t,.074f,.125f*s},.016f,.013f,6);
+        }
+    }
+    const r::float3 feet[]={{-.057f,0,4.136f},{-.058f,0,-4.143f},
+                           {-4.141f,0,.063f},{4.139f,0,.063f}};
+    for (auto pad:feet) {
+        const auto out=r::normalize(pad);
+        // Close the open centre of the dish. Seal the socket and roll the rim.
+        b.tube(Mylar,pad+up*.022f,pad+up*.061f,.36f,.371f,32,true);
+        torus(b,Silver,pad+up*.229f,up,.518f,.009f,32,5);
+        torus(b,Dark,pad+up*.066f,up,.137f,.012f,16,5);
+        const auto socket=pad+up*.13f;
+        const auto axis=r::normalize(up-out*.454f);
+        b.tube(Mylar,socket,socket+axis*.29f,.117f,.066f,12);
+        // Folded insulating cuffs and compression bands on each primary.
+        for (float h:{.30f,.93f,1.90f,2.77f}) {
+            const auto c=socket+axis*h;
+            const float radius=h<.5f ? .068f : .096f;
+            b.tube(Mylar,c-axis*.068f,c+axis*.068f,radius,radius,12,true);
+            b.tube(Dark,c-axis*.014f,c+axis*.014f,radius+.004f,radius+.004f,12,false);
+        }
+    }
+    // Rail sockets at the existing nine treads, and two standoff brackets.
+    for (float y:{.81f,1.028f,1.247f,1.46f,1.662f,1.885f,2.104f,2.323f,2.535f}) {
+        const float z=4.353f-.459f*y;
+        for (float x:{-.309f,.184f}) {
+            b.tube(Grey,{x,y,z-.03f},{x,y,z+.03f},.036f,.036f,8,true);
+            b.disc(Silver,{x,y+.03f,z},.014f,.01f,6);
+        }
+    }
+    for (float y:{1.028f,2.323f}) for (float x:{-.309f,.184f})
+        b.rod(Silver,{x,y,4.353f-.459f*y},{-.048f,y,4.20f-.454f*y},.014f);
+    // Keep the nozzle mouth open. Add a rolled lip and a reinforcement band.
+    torus(b,Grey,{0,.445f,0},up,.719f,.009f,40,5);
+    torus(b,Dark,{0,.491f,0},up,.707f,.008f,40,5);
 }
 
 // Apollo LM descent stage (used when docs/lunar/craft/lm.glb is missing):
@@ -469,10 +609,17 @@ inline void lrrr(Builder& b) {
     for (int i=0;i<3;++i) b.rod(Silver,polar(.25f,2.0943951f*i,0),{0,.30f,0},.012f);
     b.box(Silver,{0,.15f,0},{.04f,.15f,.04f});
     b.place(r::mat4::translate({0,.40f,0})*r::mat4::rotateX(.35f));
+    // Apollo 11/14 panel. Bevel each sleeve around a recessed aperture.
     b.box(Grey,{0,0,0},{.23f,.03f,.23f});
+    for (float s:{-1.f,1.f}) {
+        b.box(Silver,{s*.231f,.012f,0},{.003f,.025f,.234f});
+        b.box(Silver,{0,.012f,s*.231f},{.228f,.025f,.003f});
+    }
     for (int i=0;i<10;++i) for (int j=0;j<10;++j) {
         const r::float3 c{-.205f+.0455f*i,.031f,-.205f+.0455f*j};
-        b.tube(Black,c,c+r::float3{0,.004f,0},.019f,.019f,6,true);
+        b.disc(Dark,c,.019f,.002f,10);
+        b.tube(Silver,c+r::float3{0,.008f,0},c+r::float3{0,.002f,0},.020f,.018f,10,false);
+        b.tube(Grey,c,c+r::float3{0,.008f,0},.021f,.020f,10,false);
     }
     b.reset();
 }
@@ -585,13 +732,24 @@ inline void surveyor(Builder& b) {
         strutLeg(b,Silver,polar(.95f,a,.85f),polar(.55f,a+.4f,1.3f),polar(.55f,a-.4f,1.3f),polar(2.15f,a,0),.30f,.045f);
         b.box(Grey,polar(1.0f,a,.62f),{.06f,.06f,.06f});                // crushable block
         nozzle(b,polar(.75f,a+1.0472f,.80f),.03f,.07f,.22f);            // vernier
-        b.ball(Silver,polar(.55f,a+1.0472f,1.05f),.16f,10);             // propellant tanks
+        const auto tank=polar(.55f,a+1.0472f,1.05f);
+        b.ball(Silver,tank,.16f,14);
+        torus(b,Grey,tank,{0,1,0},.16f,.011f,16,4);
+        b.rod(Mylar,tank,polar(.75f,a+1.0472f,.80f),.038f);
+        b.rod(Silver,tank,polar(.35f,a+1.0472f,.85f),.016f);
+        b.rod(Dark,polar(.95f,a,.85f),polar(.55f,a,1.90f),.017f);
+        b.tube(White,polar(.95f,a,.85f),polar(.95f,a,1.f),.065f,.065f,10);
     }
     b.rod(Silver,{0,.6f,0},{0,3.3f,0},.04f);
     // Thermal compartments: white boxes with louvred mirror tops.
     for (auto [c,h]:{std::pair{r::float3{.55f,1.05f,-.2f},r::float3{.28f,.20f,.22f}},
                     std::pair{r::float3{-.45f,1.05f,.35f},r::float3{.22f,.20f,.22f}}}) {
         b.box(White,c,h);
+        for (float y:{-.16f,.16f}) {
+            b.box(Mylar,c+r::float3{0,y,0},{h.x+.005f,.016f,h.z+.005f});
+            for (float x:{-1.f,1.f}) b.box(Grey,c+r::float3{x*(h.x-.038f),y,h.z+.01f},{.021f,.031f,.013f});
+        }
+        b.rod(Grey,c,{0,1.12f,0},.034f);
         for (int k=0;k<5;++k) b.box(Silver,c+r::float3{-h.x+.06f+k*(2*h.x-.12f)/4,h.y+.004f,0},{.025f,.003f,h.z*.9f});
     }
     // Planar array antenna and solar panel at the top of the mast.
@@ -608,6 +766,9 @@ inline void surveyor(Builder& b) {
     b.tube(White,{0,.95f,.75f},{0,1.45f,.75f},.10f,.10f,14,true);
     b.tube(Silver,{0,1.45f,.75f},{0,1.62f,.80f},.10f,.07f,14,true);
     b.box(Dark,{0,1.52f,.86f},{.06f,.05f,.02f});
+    b.box(White,{0,1.59f,.88f},{.09f,.012f,.070f});
+    for (float y:{1.02f,1.31f,1.43f}) b.disc(Grey,{0,y,.75f},.106f,.021f,14);
+    b.rod(Silver,{0,1.04f,.75f},{0,1.17f,0},.022f);
     // Surface sampler (Surveyor 3 and 7): pantograph arm with its scoop.
     b.rod(Silver,{.3f,.9f,.6f},{.9f,.5f,1.4f},.015f);
     b.rod(Silver,{.36f,.95f,.6f},{.95f,.55f,1.4f},.015f);
@@ -620,10 +781,15 @@ inline void changeStage(Builder& b) {
     b.tube(Foil,{0,.9f,0},{0,2.1f,0},1.4f,1.4f,8,true,.3927f);
     for (int i=0;i<8;++i) {   // blanket seams and black radiator strips
         const float a=.3927f+.7854f*i;
-        b.rod(Grey,polar(1.30f,a,.9f),polar(1.30f,a,2.1f),.008f);
-        if (i%2) b.quad(Black,polar(1.25f,a+.18f,1.3f),polar(1.25f,a+.6f,1.3f),polar(1.25f,a+.6f,1.9f),polar(1.25f,a+.18f,1.9f));
+        b.rod(Mylar,polar(1.40f,a,.9f),polar(1.40f,a,2.1f),.016f);
+        if (i%2) b.quad(Black,polar(1.34f,a+.18f,1.3f),polar(1.34f,a+.6f,1.3f),polar(1.34f,a+.6f,1.9f),polar(1.34f,a+.18f,1.9f));
     }
-    b.box(White,{0,2.12f,0},{1.0f,.02f,1.0f});
+    b.box(White,{0,2.12f,0},{.905f,.02f,.905f});
+    for (float x:{-.50f,.50f}) {
+        b.box(Grey,{x,2.155f,0},{.049f,.018f,1.25f});
+        for (float z:{-.76f,-.35f,.35f,.76f}) b.box(Mylar,{x,2.19f,z},{.07f,.021f,.045f});
+    }
+    for (float z:{-.70f,.70f}) b.box(Grey,{0,2.15f,z},{.86f,.01f,.018f});
     nozzle(b,{0,.9f,0},.15f,.45f,.55f);
     for (int i=0;i<4;++i) {
         const float a=.7854f+1.5707963f*i;
@@ -641,6 +807,13 @@ inline void changeLander(Builder& b) {
     }
     b.rod(Silver,{0,2.1f,-.6f},{0,3.2f,-.6f},.04f);
     b.box(White,{0,3.3f,-.6f},{.25f,.12f,.12f});
+    b.box(Grey,{0,3.43f,-.58f},{.263f,.012f,.165f});
+    b.disc(Mylar,{0,3.09f,-.6f},.105f,.09f,14);
+    b.disc(Dark,{0,2.14f,-.6f},.14f,.10f,14);
+    for (float s:{-1.f,1.f}) {
+        b.rod(Grey,{0,2.68f,-.6f},{s*.29f,2.15f,-.69f},.016f);
+        b.box(Silver,{s*.26f,3.3f,-.6f},{.012f,.082f,.1f});
+    }
     for (float x:{-.12f,.12f}) b.tube(Dark,{x,3.3f,-.48f},{x,3.3f,-.44f},.04f,.04f,10,true);
     b.place(r::mat4::translate({.7f,2.12f,-.5f}));
     dish(b,Silver,{0,0,0},{0,1,0},.35f,.10f,16,3);

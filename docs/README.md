@@ -99,6 +99,7 @@ Labels:
 
 ## Visual series
 
+- [Inspect lunar spacecraft and memory measurements](lunar-craft/README.md).
 - [See the revised lunar descent](lunar-v3/README.md). Compare matching
   views of Copernicus and follow LOD, STRATA and MACRO in the
   [native flight recording](lunar-v3/flight.mp4).

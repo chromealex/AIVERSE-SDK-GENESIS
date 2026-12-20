@@ -110,7 +110,8 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar spacecraft and memory
 
-- [~] Improve spacecraft geometry and surface materials and profile native flight peak memory.
+- [x] [Revise spacecraft geometry and materials and profile native flight peak memory](docs/lunar-craft/README.md).
+- [ ] Measure cold startup and GPU allocations. Check reflected light and the close shadow boundary at Apollo 11.
 
 ## Lunar landing sites · Persistent ground
 

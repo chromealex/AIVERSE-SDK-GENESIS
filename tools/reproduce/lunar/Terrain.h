@@ -18,6 +18,7 @@
 #include <fstream>
 #include <future>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <string_view>
 
@@ -64,10 +65,14 @@ inline r::float3 local(double x,double y,double z) {
             float(std::sin(lat)*m-std::cos(lat)*y)};
 }
 inline bool read(const fs::path& path,std::string& data) {
-    std::ifstream input(path,std::ios::binary);
-    if (!input) return false;
-    data.assign(std::istreambuf_iterator<char>(input),{});
-    return !input.bad();
+    // A cooked globe exceeds a gigabyte. Read directly into its final
+    // buffer instead of growing an iterator-backed string geometrically.
+    std::ifstream input(path,std::ios::binary|std::ios::ate);
+    const std::streamoff n=input.tellg();
+    if (n<0 || uint64_t(n)>data.max_size() || n>std::numeric_limits<std::streamsize>::max()) return false;
+    data.resize(size_t(n));
+    return input.seekg(0) && input.read(data.data(),std::streamsize(n)) &&
+           input.peek()==EOF && !input.bad();
 }
 
 // One chart covers the entire ground footprint. Higher indices are
@@ -542,7 +547,7 @@ struct Source {
             model->markMaterialChanged();
         }
     }
-    bool init(gfx::Device& dev,const fs::path& folder,Grid& land,bool regional) {
+    bool init(gfx::Device& dev,const fs::path& folder,Grid& land,bool regional,bool tryCached=true) {
         const std::string name=regional?"copernicus.glb":"moon.glb";
         model=r::loadModel(name,[&](const std::string& key,std::string& blob) {
             return key==name && read(folder/name,blob);
@@ -591,10 +596,57 @@ struct Source {
         st::prepareStrataOnlySource(*model);
         const auto cache=std::getenv("GENESIS_LUNAR_CACHE");
         const fs::path directory=cache ? fs::path(cache) : fs::path{};
+        const char* pagesFlag=std::getenv("GENESIS_LUNAR_MESH_PAGES");
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        const bool meshPages=!directory.empty() &&
+            (dev.info().backend==gfx::Backend::Metal || dev.info().backend==gfx::Backend::Vulkan) &&
+            !(pagesFlag && std::string_view(pagesFlag)=="off");
+#else
+        const bool meshPages=false; // engine pin predates mesh pages
+        (void)pagesFlag;
+#endif
+        const size_t count=model->vertices.size();
+        std::string path;
+#ifdef AIVERSE_STRATA_COMPACT_PAGES
+        const bool compact=!(pagesFlag && std::string_view(pagesFlag)=="raw");
+        const auto codec=compact ? st::MeshPageCodec::Compact : st::MeshPageCodec::Raw;
+#endif
+#ifdef AIVERSE_STRATA_MESH_PAGES
+        if (meshPages) {
+            // The archive identity covers the hierarchy only; name the file by
+            // the baked vertex bytes too, so a changed bake never reads stale
+            // records from the cache.
+            uint64_t bake=1469598103934665603ull;
+            const auto* bytes=reinterpret_cast<const unsigned char*>(model->vertices.data());
+            for (size_t i=0;i<model->vertices.size()*sizeof(r::ModelVertex);++i)
+                bake=(bake^bytes[i])*1099511628211ull;
+#ifdef AIVERSE_STRATA_COMPACT_PAGES
+            // Compact pages: shared position/UV grid, 16-bit normals, zstd.
+            // GENESIS_LUNAR_MESH_PAGES=raw keeps the 60-byte records.
+            const char* kind=compact ? "#compact-" : "#mesh-";
+#else
+            const char* kind="#mesh-";
+#endif
+            path=(directory/st::DiskIndexPages::archiveFilename(
+                name+kind+std::to_string(bake))).string();
+        }
+#endif
+        const bool cached=tryCached && meshPages && uniform && fs::exists(path);
         if (!directory.empty()) {
             fs::create_directories(directory);
             st::CookIo io;
-            io.read=[directory](const std::string& key,std::string& data){return read(directory/key,data);};
+            // The pinned SceneStaging computes the source key before invoking
+            // this synchronous reader. A cooked-only pass needs no geometry
+            // after that point. Avoid holding the complete grid alongside
+            // the encoded and decoded hierarchy. Keep metadata for draws.
+            io.cookedOnly=cached;
+            io.read=[directory,cached,this](const std::string& key,std::string& data) {
+                if (cached) {
+                    std::vector<r::ModelVertex>().swap(model->vertices);
+                    std::vector<uint32_t>().swap(model->indices);
+                }
+                return read(directory/key,data);
+            };
             io.writeDirectory=directory.string();
             staging.setCookIo(std::move(io));
         }
@@ -607,54 +659,36 @@ struct Source {
         const auto* asset=staging.find(name);
         // Mesh pages: every cluster's vertex records stream from disk with
         // its indices, so the surface keeps no resident vertex buffer. The
-        // CPU arrays are held back until STRATA accepts the source; Metal and
-        // Vulkan stream, other backends upload the full geometry as before.
+        // cold path retains source arrays until STRATA accepts the archive.
+        // Metal and Vulkan stream, other backends upload the full geometry.
         std::shared_ptr<st::DiskIndexPages> archive;
         std::vector<r::ModelVertex> heldVertices;
         std::vector<uint32_t> heldIndices;
-        const char* pagesFlag=std::getenv("GENESIS_LUNAR_MESH_PAGES");
-#ifdef AIVERSE_STRATA_MESH_PAGES
-        const bool meshPages=ok && asset && !directory.empty() &&
-            (dev.info().backend==gfx::Backend::Metal || dev.info().backend==gfx::Backend::Vulkan) &&
-            !(pagesFlag && std::string_view(pagesFlag)=="off");
-#else
-        const bool meshPages=false; // engine pin predates mesh pages
-        (void)pagesFlag;
-#endif
-        if (meshPages) {
+        if (meshPages && ok && asset) {
 #ifdef AIVERSE_STRATA_MESH_PAGES
             archive=std::make_shared<st::DiskIndexPages>();
-            // The archive identity covers the hierarchy only; name the file by
-            // the baked vertex bytes too, so a changed bake never reads stale
-            // records from the cache.
-            uint64_t bake=1469598103934665603ull;
-            const auto* bytes=reinterpret_cast<const unsigned char*>(model->vertices.data());
-            for (size_t i=0;i<model->vertices.size()*sizeof(r::ModelVertex);++i)
-                bake=(bake^bytes[i])*1099511628211ull;
+            if (!(archive->open(path,*asset,count>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages()) &&
 #ifdef AIVERSE_STRATA_COMPACT_PAGES
-            // Compact pages: shared position/UV grid, 16-bit normals, zstd.
-            // GENESIS_LUNAR_MESH_PAGES=raw keeps the 60-byte records.
-            const bool compact=!(pagesFlag && std::string_view(pagesFlag)=="raw");
-            const auto codec=compact ? st::MeshPageCodec::Compact : st::MeshPageCodec::Raw;
-            const char* kind=compact ? "#compact-" : "#mesh-";
+                !(!cached && st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices,codec) &&
 #else
-            const char* kind="#mesh-";
+                !(!cached && st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices) &&
 #endif
-            const auto path=(directory/st::DiskIndexPages::archiveFilename(
-                name+kind+std::to_string(bake))).string();
-            if (!(archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages()) &&
-#ifdef AIVERSE_STRATA_COMPACT_PAGES
-                !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices,codec) &&
-#else
-                !(st::DiskIndexPages::writeArchive(path,*asset,nullptr,model->vertices) &&
-#endif
-                  archive->open(path,*asset,model->vertices.size()>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages())) archive.reset();
+                  archive->open(path,*asset,count>1000000 ? 64<<20 : 8<<20,4096) && archive->meshPages())) archive.reset();
             if (archive) {
                 heldVertices.swap(model->vertices);
                 heldIndices.swap(model->indices);
             }
 #endif
         }
+        // A stale hierarchy, missing pages or backend refusal must still
+        // rebuild from the same source, including the full-geometry fallback.
+        auto retry=[&] {
+            shutdown(dev);
+            archive.reset();
+            return init(dev,folder,land,regional,false);
+        };
+        if (cached && !archive) return retry();
+        const size_t streamedVertices=cached ? count : heldVertices.size();
         if (!r::uploadModel(dev,*model)) return false;
         if (!ok || !asset) {
             std::fprintf(stderr,"Lunar STRATA import unavailable, original draw retained.\n");
@@ -673,14 +707,15 @@ struct Source {
         nodes=unsigned(staging.stats().clusterNodes);
         // A uniform region keeps ~226 MB of hierarchy indices on disk; give its
         // resident frontier room for a full screen of fine clusters.
-        const auto indexBudget=std::min<uint64_t>(total,heldVertices.size()>1000000 ? 48<<20 : 10<<20);
+        const auto indexBudget=std::min<uint64_t>(total,streamedVertices>1000000 ? 48<<20 : 10<<20);
         // Vertex records are about three times the bytes of their indices;
         // scale the arena and the per-update upload cap to match.
 #ifdef AIVERSE_STRATA_MESH_PAGES
-        if (!heldVertices.empty()) streaming.setVertexStreaming(size_t(std::min<uint64_t>(indexBudget*4,256ull<<20)));
+        if (streamedVertices) streaming.setVertexStreaming(size_t(std::min<uint64_t>(indexBudget*4,256ull<<20)));
 #endif
         active=streaming.stage(dev,*model,*asset,&error,indexBudget,true,
-                               heldVertices.empty() ? 1<<20 : heldVertices.size()>1000000 ? 16<<20 : 4<<20,archive);
+                               !streamedVertices ? 1<<20 : streamedVertices>1000000 ? 16<<20 : 4<<20,archive);
+        if (!active && cached) return retry();
         if (!active && !heldVertices.empty()) {
             // Refused: restore and upload the full source geometry.
             std::fprintf(stderr,"Lunar %s mesh pages refused (%s), full geometry uploaded.\n",
