@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090c">
+<title>GENESIS · Луна</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090c;color:#fff;font:14px system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;outline:0;touch-action:none}
+main{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(16px,3vw,42px);background:linear-gradient(#0006,transparent 19%,transparent 72%,#000b)}
+header,footer,.brand,.controls,.group{display:flex;align-items:center}header,footer{justify-content:space-between}footer{align-items:flex-end;gap:12px}
+.brand{font-size:13px;font-weight:650;letter-spacing:.25em;gap:12px}
+.brand:before{content:"";width:20px;height:20px;border-radius:100%;box-shadow:inset 6px -2px 0 #ffc275;border:1px solid #ffc275}
+small,#range,.caption{font:12px ui-monospace,monospace;letter-spacing:.07em;color:#ffca88}
+#range{font-size:14px;text-shadow:0 1px 5px #000}
+h1{font-size:clamp(20px,3vw,38px);font-weight:490;letter-spacing:-.03em;margin:4px 0}
+.controls{gap:20px;color:#eee;font-size:12px;text-shadow:0 1px 4px #000}
+.group{gap:5px;white-space:nowrap}kbd{border:1px solid #fff8;border-radius:4px;font:12px ui-monospace,monospace;background:#15151588;padding:3px 5px}
+#boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;background:#07090c}
+#boot[hidden]{display:none}
+#boot:before{content:"";width:65px;height:65px;border:1px solid #61584b;box-shadow:inset 15px -4px 0 #ffca88;border-radius:50%}
+progress{width:186px;height:4px;accent-color:#ffc275}
+@media(max-width:850px){footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
+@media(max-height:460px){h1,.caption{display:none}}
+</style>
+<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, масштаб колёсиком мыши."></canvas>
+<main>
+<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
+<footer>
+<div><div class="caption"></div><h1>Луна</h1><div id="stream" role="status"></div></div>
+<div class="controls">
+<div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
+<div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
+<div class="group extra"><kbd>ЛКМ</kbd> точка / обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
+</div></footer>
+</main>
+<div id="boot" role="status"><small id="status">ЗАГРУЗКА ЛУННОЙ СЦЕНЫ</small><progress max="3"></progress></div>
+<script>
+'use strict';
+const assets={"size":1992404,"parts":[{"path":"71cae26bdce290a892573528fce89dc6db51f1f794dc6f10ca7638a3b563e1d1.pack","offset":0,"length":1992404,"integrity":"sha256-ccria9zikKiSVzUo/OidxttR8feU3G8QynY4o7Vj4dE=","gzip":true}],"script":{"path":"c66cf2caa6e5e1feda05fad21ebc9f7e9b0bb745d22d856065af832a46af1211.js","integrity":"sha256-xmzyyqbl4f7aBfrSHryffpsLt0XSLYVgZa+DKkavEhE="},"wasm":{"path":"eb0489536ffe997d512a92127f3e21d7ecf6d215b660b163b0c589fcac359b00.pack","integrity":"sha256-6wSJU2/+mX1RKpISfz4h1+z20hW2YLFjsMWJ/Kw1mwA=","gzip":true},"orbit":[{"path":"4e91724a7f13b99aed4d6119ebf68faf1ab43c9a89317c6d765f58dbe5fb21d8.jpg","integrity":"sha256-TpFySn8TuZrtTWEZ6/aPrxq0PJqJMXxtdl9Y2+X7Idg=","length":330896},{"path":"e614fdbc36031c6f979f0fd26908d7d5d2c9222b6a9df24b405ebd7ae664f1ce.jpg","integrity":"sha256-5hT9vDYDHG+Xnw/SaQjX1dLJIitqnfJLQF69euZk8c4=","length":323654},{"path":"9c3cc985e19ecd26620260ba3e5be63db6b8af35bbb5b0dcb76d323b8e8a167c.jpg","integrity":"sha256-nDzJheGezSZiAmC6PlvmPba4rzW7tbDct20yO46KFnw=","length":273460},{"path":"72ef28514b64d721d946c5280a5ceee82144935dea8a581195fe98c9596d0dc8.jpg","integrity":"sha256-cu8oUUtk1yHZRsUoClzu6CFEk13qilgRlf6YyVltDcg=","length":240705},{"path":"750e93fd004539adeb8a89103e1561ccc0771e7b851313426dda3636012ee52a.jpg","integrity":"sha256-dQ6T/QBFOa3riokQPhVhzMB3HnuFExNCbdo2NgEu5So=","length":242538},{"path":"f3ef504835a3beb571102c7b5d40e77fb3d8d660bbab6de5d31a768bf3370657.jpg","integrity":"sha256-8+9QSDWjvrVxECx7XUDnf7PY1mC7q23l0xp2i/M3Blc=","length":316618},{"path":"235c5fb49078c732d79e974b0b813cfd867ef182130ecd1639901e36cacf7493.jpg","integrity":"sha256-I1xftJB4xzLXnpdLC4E8/YZ+8YITDs0WOZAeNsrPdJM=","length":350918},{"path":"dc5b19c99052c4d427fa03a6bbc394d7ce4ba8869f83fb1f6872e4640707ce7f.jpg","integrity":"sha256-3FsZyZBSxNQn+gOmu8OU185LqIafg/sfaHLkZAcHzn8=","length":349391},{"path":"36907099ca69c0ecef1aecf8c5c28dc628165c5975a9b185b0d6534db7bfa8e8.jpg","integrity":"sha256-NpBwmcppwOzvGuz4xcKNxigWXFl1qbGFsNZTTbe/qOg=","length":430750},{"path":"b06184647228536d5b4a4ccbf57a0e132066522bfe2cc35ddb3c3021ad443c91.jpg","integrity":"sha256-sGGEZHIoU21bSkzL9XoOEyBmUiv+LMNd2zwwIa1EPJE=","length":422548},{"path":"dad34d2068e20d943f73e476271984c0931cc75d1e37d34031949839d2bfba93.jpg","integrity":"sha256-2tNNIGjiDZQ/c+R2JxmEwJMcx10eN9NAMZSYOdK/upM=","length":197550},{"path":"616f47fe8acdb9ba8cbfbc4b4ad4fcf22e995c3473771c582a7694e41d9d1eea.jpg","integrity":"sha256-YW9H/orNubqMv7xLStT88i6ZXDRzdxxYKnaU5B2dHuo=","length":150259},{"path":"73986ad79686abbc326688616341686655d807d839a408fd5b3ebd99d4941a2d.jpg","integrity":"sha256-c5hq15aGq7wyZohhY0FoZlXYB9g5pAj9Wz69mdSUGi0=","length":229428},{"path":"f7732ff6970658a6bef023ec50aa2f154c40f29adeffddaf1b0f915f33a3e96c.jpg","integrity":"sha256-93Mv9pcGWKa+8CPsUKovFUxA8pre/92vGw+RXzOj6Ww=","length":343468},{"path":"4348e024926802c4d39113da9983d28ca95217f21cf31bf59eea13907a47e01e.jpg","integrity":"sha256-Q0jgJJJoAsTTkRPamYPSjKlSF/Ic8xv1nuoTkHpH4B4=","length":396092},{"path":"b40bfea43c5fea4aee978a0aafbc8f04c984e1c1fc5c0db9ff6ded0dce56505f.jpg","integrity":"sha256-tAv+pDxf6krul4oKr7yPBMmE4cH8XA25/23tDc5WUF8=","length":431612},{"path":"bebaba91c1abce7a9f398035bb681b74d4706c4503e0bfd110eba3a790d95945.jpg","integrity":"sha256-vrq6kcGrznqfOYA1u2gbdNRwbEUD4L/REOujp5DZWUU=","length":411546},{"path":"6bb0a13c8ea10a6f0a425826f4292df7463c34a5a6ef183066cb2c4a900cb292.jpg","integrity":"sha256-a7ChPI6hCm8KQlgm9Ckt90Y8NKWm7xgwZsssSpAMspI=","length":424535},{"path":"59017a6cef53c6e422f76d82b864c06cd38ece73cd2cdacfa9e48f9f0a95bf9e.jpg","integrity":"sha256-WQF6bO9TxuQi922CuGTAbNOOznPNLNrPqeSPnwqVv54=","length":359121},{"path":"01b8b3798d648fe7288571645b457c773b46864a3d2f432d05b167c3ef91b766.jpg","integrity":"sha256-AbizeY1kj+cohXFkW0V8dztGhko9L0MtBbFnw++Rt2Y=","length":254230},{"path":"cfe97cf9e4f25aec6e4d374ec2641a95d990e65a3690059bb6be1dcfd8097ad3.jpg","integrity":"sha256-z+l8+eTyWuxuTTdOwmQaldmQ5lo2kAWbtr4dz9gJetM=","length":368587},{"path":"4125933807b33b7d2c9ea662ee6076d46cb96367540a185ca5cbe6a22b15d41f.jpg","integrity":"sha256-QSWTOAezO30snqZi7mB21Gy5Y2dUChhcpcvmoisV1B8=","length":358297},{"path":"7e37211162b7461ca2323a31791c17666d795e11e6849adc375e1457621a00cc.jpg","integrity":"sha256-fjchEWK3RhyiMjoxeRwXZm15XhHmhJrcN14UV2IaAMw=","length":401068},{"path":"3e2bf7c0d7e816c88faeb904fa6aa04c4eaab936aa41f1d0cd0c89e0e44bc105.jpg","integrity":"sha256-Piv3wNfoFsiPrrkE+mqgTE6quTaqQfHQzQyJ4ORLwQU=","length":420639},{"path":"352ff8d9732b2ef18a6cce50c91c79a61fcdf242ded9474ace05e679ddc10a0f.jpg","integrity":"sha256-NS/42XMrLvGKbM5QyRx5ph/N8kLe2UdKzgXmed3BCg8=","length":323941},{"path":"5ebe607dd07b95b21d61e524bf4af859f0635a9765f1288ed01ef59e95a564d5.jpg","integrity":"sha256-Xr5gfdB7lbIdYeUkv0r4WfBjWpdl8SiO0B71npWlZNU=","length":338286},{"path":"9e36024fde53086e3bfe28caa9f4417cdc0a433105b8cc1e57e1d72cb2e63e16.jpg","integrity":"sha256-njYCT95TCG47/ijKqfRBfNwKQzEFuMweV+HXLLLmPhY=","length":329646},{"path":"8d53e3d023feb2e23e9d503552076ee85825eec4528b5953ff8eea63e2024b70.jpg","integrity":"sha256-jVPj0CP+suI+nVA1Ugdu6Fgl7sRSi1lT/47qY+ICS3A=","length":319721},{"path":"422d0d7db11966307ec004582568b3e793fdfa250508cb2cfe97e5686656b1ba.jpg","integrity":"sha256-Qi0NfbEZZjB+wARYJWiz55P9+iUFCMss/pflaGZWsbo=","length":321895},{"path":"6f44784bed8b1ef5324c20c83fd894be9b3f90c6657c6f164d6c6395e0a74a1b.jpg","integrity":"sha256-b0R4S+2LHvUyTCDIP9iUvps/kMZlfG8WTWxjleCnShs=","length":319479},{"path":"3b90fab2f686914e6832861cb985936716402ac2434c045fe11e06aaea6374ef.jpg","integrity":"sha256-O5D6svaGkU5oMoYcuYWTZxZAKsJDTARf4R4GqupjdO8=","length":300448},{"path":"fd192b354895a0fd3caa05971615efffd148addb4be56c7541efdff77e816420.jpg","integrity":"sha256-/RkrNUiVoP08qgWXFhXv/9FIrdtL5Wx1Qe/f936BZCA=","length":312194}],"surface":[{"path":"cebaf533966a0d915bf5085b8d65dc31dcbf02fcc1bdbe60a3bab079fee9aecf.pack","integrity":"sha256-zrr1M5ZqDZFb9QhbjWXcMdy/AvzBvb5go7qwef7prs8=","name":"atlas.bin","gzip":true,"length":12446794},{"path":"af49d9c8c9fc548e451a5a540904bba3ec62e1dfc2dfdd89beea9efa7163ed47.pack","integrity":"sha256-r0nZyMn8VI5FGlpUCQS7o+xi4d/C392Jvuqe+nFj7Uc=","name":"landing.glb","gzip":true,"length":611452},{"path":"9f040dead5828ef4ee598f552d75d87467b404de204f50a45d3f169f5ffd8f7c.pack","integrity":"sha256-nwQN6tWCjvTuWY9VLXXYdGe0BN4gT1CkXT8Wn1/9j3w=","name":"landing.bin","gzip":true,"length":528390},{"path":"a4721059b222a1d5726cbcbc9f66d625ca3db78a587a4beef86d14371b71a088.pack","integrity":"sha256-pHIQWbIiodVybLy8n2bWJco9t4pYekvu+G0UNxtxoIg=","name":"craft/lm.glb","gzip":true,"length":3557784}]};
+const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
+const label=document.getElementById('status'),range=document.getElementById('range');
+function failed(error) {
+  console.error(error);
+  boot.hidden=false;
+  label.textContent='Не удалось открыть сцену. Проверьте WebGL 2 и обновите страницу.';
+  bar.hidden=true;
+}
+let completed=0;
+function report() {
+  bar.value=++completed;
+  if(completed===3) label.textContent='ПОДГОТОВКА КАДРА';
+}
+async function download(file) {
+  const response=await fetch(file.path,{cache:'force-cache',integrity:file.integrity});
+  if (!response.ok) throw Error('HTTP '+response.status);
+  return file.gzip ? response.body.pipeThrough(new DecompressionStream('gzip')) : response.body;
+}
+const wasm=download(assets.wasm).then(stream=>WebAssembly.compileStreaming(new Response(stream,
+  {headers:{'Content-Type':'application/wasm'}}))).then(mod=>{report();return mod});
+const pack=Promise.all(assets.parts.map(async part=>{
+  const bytes=await new Response(await download(part)).arrayBuffer();
+  if(bytes.byteLength!==part.length)throw Error('Incorrect data size');
+  return bytes;
+})).then(parts=>{
+  report();
+  if(parts.length===1)return parts[0];
+  const bytes=new Uint8Array(assets.size);
+  parts.forEach((v,i)=>bytes.set(new Uint8Array(v),assets.parts[i].offset));
+  return bytes.buffer;
+});
+const streamStatus=document.getElementById("stream");
+async function fetchSite(){
+  try {
+    Module.FS.mkdirTree("/craft");
+    await Promise.all(assets.surface.map(async item=>{
+      const bytes=new Uint8Array(await new Response(await download(item)).arrayBuffer());
+      if(bytes.length!==item.length) throw Error("Incomplete landing mesh");
+      Module.FS.writeFile("/"+item.name,bytes,{canOwn:true});
+    }));
+    Module.siteAvailable=true;
+    performance.mark("lunar-downloaded");
+  } catch(e) {
+    streamStatus.textContent="Поверхность недоступна. Повторяем загрузку…";
+    console.warn(e);
+    setTimeout(fetchSite,5000);
+  }
+}
+var Module={
+  canvas,onAbort:failed,
+  instantiateWasm(imports,receive) {
+    wasm.then(mod=>receive(new WebAssembly.Instance(mod,imports),mod)).catch(failed);
+    return {};
+  },
+  siteReady(){
+    Module.surfaceReady=true;
+    streamStatus.textContent="";
+    performance.mark("lunar-site-ready");
+  },
+  lunarPose(east,south,distance,tier,lo,hi,lat,lon,seed,texel) {
+    canvas.dataset.shadowTexel=texel;
+    const scale=distance>=1000?1000:distance<1?.01:1;
+    const unit=scale===1000?" км":scale===1?" м":" см";
+    range.textContent="↔ "+(distance/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
+    document.querySelector("h1").textContent=distance>1500||seed?"Луна":"Аполлон-11";
+    document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°";
+    canvas.dataset.location=JSON.stringify([lat,lon,seed]);
+    canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
+    document.getElementById("level").textContent=(distance>630000?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
+    canvas.dataset.macro=tier;
+    if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
+    canvas.dataset.pose=JSON.stringify([east,south,distance]);
+  },
+  lunarReady() {
+    requestAnimationFrame(()=>{
+      boot.hidden=true;
+      canvas.focus({preventScroll:true});
+      performance.mark('lunar-ready');
+      requestAnimationFrame(fetchSite);
+    });
+  }
+};
+// The C++ consumer polls once per frame. Authorize one immutable JPEG in
+// MEMFS at a time; a request is finished only after the renderer accepts it.
+(()=>{
+  const states=assets.orbit.map(()=>({attempt:0,phase:'idle',retry:0}));
+  const rad=Math.PI/180;
+  let active=0,slot=-1,visible=[],last='',bytes=0;
+  function reportOrbit(){
+    const ids=phase=>states.flatMap((s,id)=>s.phase===phase?[id]:[]);
+    canvas.dataset.orbitTiles=JSON.stringify({
+      visible,active,slot,bytes,loaded:ids('loaded'),failed:ids('failed'),
+      ready:ids('ready'),fetching:ids('fetching'),retries:states.reduce((n,s)=>n+Math.max(0,s.attempt-1),0)
+    });
+  }
+  function prioritize(lat,lon,height){
+    if(height<345000)return [];
+    const phi=lat*rad,lambda=lon*rad;
+    const north=Math.sin(phi),equator=Math.cos(phi);
+    const horizon=1737400/(1737400+height);
+    const ranked=[];
+    for(let id=0;id<states.length;id++){
+      const centreLon=(-157.5+45*(id%8))*rad,centreLat=(67.5-45*Math.floor(id/8))*rad;
+      const half=22.5*rad;
+      const delta=Math.acos(Math.max(-1,Math.min(1,Math.cos(centreLon-lambda))));
+      // Closest point on the tile, including longitude wrap and pole caps.
+      const along=equator*Math.cos(Math.max(0,delta-half));
+      const nearest=Math.max(centreLat-half,Math.min(centreLat+half,Math.atan2(north,along)));
+      if(north*Math.sin(nearest)+along*Math.cos(nearest)<horizon)continue;
+      const inside=delta<=half&&Math.abs(phi-centreLat)<=half;
+      const score=inside?2:north*Math.sin(centreLat)+equator*Math.cos(centreLat)*Math.cos(delta);
+      ranked.push({id,score});
+    }
+    return ranked.sort((a,b)=>b.score-a.score).map(t=>t.id);
+  }
+  async function load(id){
+    const s=states[id],item=assets.orbit[id];
+    active++;s.attempt++;s.phase='fetching';
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
+    try{
+      const response=await fetch(item.path,{cache:'force-cache',integrity:item.integrity,
+        priority:'low',signal:abort.signal});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const data=new Uint8Array(await response.arrayBuffer());
+      if(data.length!==item.length)throw Error('Incomplete orbit tile');
+      bytes+=data.length;s.data=data;s.phase='ready';
+    }catch(error){
+      s.phase=s.attempt<3?'idle':'failed';
+      s.retry=performance.now()+500*s.attempt;
+      if(s.phase==='failed')console.warn('Lunar orbit tile unavailable',id,error);
+    }finally{
+      clearTimeout(timer);active--;reportOrbit();
+    }
+  }
+  Module.orbitTile=(lat,lon,height)=>{
+    if(!boot.hidden)return -1;
+    const key=lat+','+lon+','+height;
+    if(last!==key){
+      last=key;
+      const next=prioritize(lat,lon,height);
+      if(next.join()!==visible.join()){visible=next;reportOrbit()}
+    }
+    const now=performance.now();
+    // Leave bandwidth for the landing model and the first surface frame.
+    for(const id of visible){
+      if(active>=(Module.siteAvailable?3:1))break;
+      const s=states[id];
+      if(s.phase==='idle'&&s.retry<=now){load(id);reportOrbit()}
+    }
+    if(slot!==-1)return -1;
+    for(const id of visible){
+      const s=states[id];
+      if(s.phase!=='ready')continue;
+      Module.FS.writeFile('/orbit.jpg',s.data,{canOwn:true});
+      slot=id;s.phase='delivered';s.data=null;reportOrbit();
+      return id;
+    }
+    return -1;
+  };
+  Module.orbitTaken=(id,ok)=>{
+    if(id!==slot||slot<0)return;
+    Module.FS.unlink('/orbit.jpg');
+    states[id].phase=ok?'loaded':'failed';
+    slot=-1;reportOrbit();
+  };
+})();
+// Run one STRATA import at a time after the first frame. The worker shares
+// compiled code with the renderer, never its heap or WebGL context.
+(()=>{
+  function openDb(){
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('genesis-lunar-strata',1);
+      req.onupgradeneeded=()=>{
+        for(const store of ['manifest','pages','usage'])req.result.createObjectStore(store);
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+  }
+  function cookWorker(openDb) {
+    self.onmessage=async({data:{job,code,script}})=>{
+      const {key,tag}=job;
+      const fail=e=>postMessage({tag,error:String(e)});
+      try {
+        const db=await openDb();
+        self.Module={
+          noInitialRun:true,
+          getPreloadedPackage:(_,size)=>new ArrayBuffer(size),
+          instantiateWasm(imports,receive) {
+            receive(new WebAssembly.Instance(code,imports),code);
+            return {};
+          },
+          savePages(data,payload,offsets){
+            // IDB clones each complete sibling group before returning from put.
+            // Publish roots only once every page has committed.
+            const tx=db.transaction(['manifest','pages','usage'],'readwrite');
+            const pages=tx.objectStore('pages'),manifest=tx.objectStore('manifest'),usage=tx.objectStore('usage');
+            tx.onabort=()=>fail(tx.error);
+            tx.oncomplete=()=>postMessage({tag,data,hit:false},[data.buffer]);
+            try{
+              for(let i=0;i<offsets.length-1;i++)if(offsets[i]<offsets[i+1])
+                pages.put(payload.slice(offsets[i],offsets[i+1]),[key,i]);
+              manifest.put(data,key);
+              usage.put(Date.now(),key);
+              const req=usage.openCursor(),entries=[];
+              req.onsuccess=()=>{
+                const cursor=req.result;
+                if(cursor){entries.push([cursor.key,cursor.value]);cursor.continue();return}
+                let count=entries.length;
+                for(const [old] of entries.sort((a,b)=>a[1]-b[1])){
+                  if(count<=8)break;
+                  if(old===key||job.keep.includes(old))continue;
+                  manifest.delete(old);usage.delete(old);
+                  pages.delete(IDBKeyRange.bound([old,0],[old,0xffffffff]));
+                  count--;
+                }
+              };
+            }catch(e){tx.abort();throw e}
+          },
+          onRuntimeInitialized(){
+            try{
+              let saved=false;
+              const save=Module.savePages;
+              Module.savePages=(...args)=>{save(...args);saved=true};
+              // The worker retains job metadata for cache eviction, but
+              // _lunarCook drops the source payload after copying to WASM.
+              Module.job={v:job.v,i:job.i};
+              job.v=job.i=null;
+              Module._lunarCook(tag,job.nv,job.ni,job.nm,job.material);
+              if(!saved)fail('STRATA cooking failed');
+            }catch(e){fail(e)}
+          }
+        };
+        importScripts(script);
+      }catch(e){fail(e)}
+    };
+  }
+  const jobs=new Map();
+  let dbPromise;
+  function publish(){
+    Module.canvas.dataset.strataPages=JSON.stringify(Object.fromEntries(
+      Array.from(jobs.values(),({stat})=>[stat.name,stat])));
+  }
+  Module.faultPages=(tag,error)=>{
+    const entry=jobs.get(tag);
+    if(!entry)return;
+    entry.stat.faults++;
+    entry.stat.ready=false;
+    entry.failed=true;
+    entry.source=false;
+    entry.ready.clear();
+    console.warn('STRATA indexed fallback',tag,error);
+    publish();
+  };
+  Module.reportPages=(tag,residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,repacks)=>{
+    const s=jobs.get(tag).stat;
+    Object.assign(s,{residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,repacks,ready:true});
+    publish();
+  };
+  Module.demandPages=(tag,ids)=>{
+    const entry=jobs.get(tag);
+    if(!entry||entry.failed)return;
+    const {pending,ready,broken,stat}=entry;
+    entry.wanted=new Set(ids);
+    for(const id of ready.keys())if(!entry.wanted.has(id))ready.delete(id);
+    const batch=[];
+    for(const id of ids){
+      if(pending.size>=128)break;
+      if(pending.has(id)||ready.has(id)||broken.has(id))continue;
+      pending.add(id);batch.push(id);
+    }
+    if(!batch.length)return;
+    stat.pending=pending.size;
+    (dbPromise??=openDb()).then(db=>{
+      if(!jobs.has(tag))return;
+      const tx=db.transaction('pages');
+      entry.reads.add(tx);
+      tx.oncomplete=()=>entry.reads.delete(tx);
+      for(const id of batch){
+        const req=tx.objectStore('pages').get([stat.key,id]);
+        req.onsuccess=()=>{
+          if(entry.failed)return;
+          pending.delete(id);stat.pending=pending.size;
+          const page=req.result;
+          if(page instanceof Uint32Array){
+            stat.pageReads++;stat.readBytes+=page.byteLength;
+            if(entry.wanted.has(id))ready.set(id,page);
+          }else{broken.add(id);stat.faults++}
+        };
+      }
+      tx.onabort=()=>{
+        entry.reads.delete(tx);
+        for(const id of batch)if(pending.delete(id)){broken.add(id);stat.faults++}
+        stat.pending=pending.size;
+      };
+    }).catch(e=>{pending.clear();stat.pending=0;entry.failed=true;stat.faults++;console.warn('STRATA read',e)});
+  };
+  Module.takePage=(tag,id,n)=>{
+    const {ready,broken,stat}=jobs.get(tag);
+    const page=ready.get(id);
+    if(!page)return;
+    ready.delete(id);
+    if(page.length===n)return page;
+    broken.add(id);stat.faults++;
+  };
+  let pending=[],current=null,worker=null,script=null,stopped=false;
+  // Coalesce wakeups even if the canvas is backgrounded with a result
+  // pending. A superseded patch never needs a second copy of its mesh.
+  let timer=0;
+  function schedule(ms=0){
+    if(timer||stopped||current||!pending.length)return;
+    timer=setTimeout(()=>{timer=0;next()},ms);
+  }
+  async function next() {
+    if(stopped||current||!pending.length)return;
+    if(Module.strataResult){schedule(32);return}
+    const wait=pending[0].after-performance.now();
+    if(wait>0){schedule(Math.ceil(wait));return}
+    const job=current=pending.shift();
+    try {
+      // Check the small directory before spawning a WASM instance or
+      // materializing source bytes. The cook still publishes atomically.
+      const db=await (dbPromise??=openDb());
+      if(job!==current)return;
+      const hit=await new Promise((resolve,reject)=>{
+        const tx=db.transaction(['manifest','usage'],'readwrite');
+        const req=tx.objectStore('manifest').get(job.key);
+        req.onsuccess=()=>{if(req.result)tx.objectStore('usage').put(Date.now(),job.key)};
+        tx.oncomplete=()=>resolve(req.result);
+        tx.onabort=()=>reject(tx.error);
+      });
+      if(job!==current)return;
+      if(hit){
+        const entry=jobs.get(job.tag);
+        entry.source=false;
+        entry.stat.cacheHit=true;
+        Module.strataResult={tag:job.tag,data:hit,hit:true};
+        finish(job);
+        return;
+      }
+      script??=fetch(assets.script.path,{integrity:assets.script.integrity}).then(async res=>{
+        if(!res.ok)throw Error('STRATA runtime unavailable');
+        return URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'text/javascript'}));
+      });
+      const [code,url]=await Promise.all([wasm,script]);
+      if(job!==current)return;
+      const src=URL.createObjectURL(new Blob(['('+cookWorker.toString()+')('+openDb.toString()+')'],{type:'text/javascript'}));
+      try { worker=new Worker(src); } finally { URL.revokeObjectURL(src); }
+      worker.onerror=e=>{Module.faultPages(job.tag,e.message);finish(job)};
+      worker.onmessage=({data})=>{
+        if(job!==current)return;
+        if(data.data){jobs.get(job.tag).stat.cacheHit=data.hit;Module.strataResult=data}
+        else Module.faultPages(job.tag,data.error);
+        finish(job);
+      };
+      job.keep=Array.from(jobs.values(),j=>j.stat.key);
+      const {snapshot,...meta}=job;
+      const {v,i}=snapshot();
+      jobs.get(job.tag).source=false;
+      worker.postMessage({code,script:url,job:{...meta,v,i}},[v.buffer,i.buffer]);
+    } catch(e) {Module.faultPages(job.tag,e);finish(job)}
+  }
+  function finish(job){
+    if(job!==current)return;
+    worker?.terminate();worker=current=null;
+    schedule();
+  }
+  Module.strataNeedsSource=tag=>!!jobs.get(tag)?.source;
+  Module.cookStrata=job=>{
+    job.after=performance.now()+(job.name==='ground'?300:0);
+    const stat={name:job.name,key:job.key,cacheHit:false,ready:false,pending:0,pageReads:0,readBytes:0,faults:0};
+    jobs.set(job.tag,{stat,source:true,reads:new Set(),ready:new Map(),pending:new Set(),broken:new Set()});
+    publish();
+    pending.push(job);
+    requestAnimationFrame(()=>schedule());
+  };
+  Module.cancelStrata=tag=>{
+    const entry=jobs.get(tag);
+    if(entry){
+      entry.failed=true;
+      entry.ready.clear();
+      for(const tx of entry.reads)try{tx.abort()}catch{}
+    }
+    jobs.delete(tag);publish();
+    pending=pending.filter(job=>job.tag!==tag);
+    if(current?.tag===tag)finish(current);
+    if(Module.strataResult?.tag===tag)Module.strataResult=null;
+  };
+  Module.stopStrata=()=>{
+    stopped=true;clearTimeout(timer);
+    for(const tag of jobs.keys())Module.cancelStrata(tag);
+    pending=[];worker?.terminate();worker=current=null;
+    Module.strataResult=null;
+    script?.then(url=>URL.revokeObjectURL(url),()=>{});
+  };
+})();
+
+// Show only actual receiver use. A request can still be refused by the
+// renderer or wait for page feedback for several frames.
+const sunLabel=document.getElementById('sun');
+new MutationObserver(()=>{
+  const s=JSON.parse(canvas.dataset.sunVsm||'{}');
+  const label=s.admitted&&s.draws>0?'SUN VSM · '+s.draws:s.requested?'SUN VSM · WAIT':'';
+  if(sunLabel.textContent!==label)sunLabel.textContent=label;
+}).observe(canvas,{attributes:true,attributeFilter:['data-sun-vsm']});
+const runtime=document.createElement('script');
+runtime.src=assets.script.path;
+runtime.integrity=assets.script.integrity;
+runtime.onerror=()=>failed(Error('Runtime unavailable'));
+runtime.onload=report;
+const preload=document.createElement('link');
+preload.rel='preload';preload.as='script';preload.href=runtime.src;preload.integrity=runtime.integrity;
+document.head.append(preload);
+pack.then(data=>{
+  Module.getPreloadedPackage=(_,length)=>{
+    if(!data||length!==data.byteLength)throw Error('Unexpected archive');
+    const buffer=data;
+    data=null;
+    return buffer;
+  };
+  document.body.append(runtime);
+}).catch(failed);
+wasm.catch(failed);
+</script>
+</html>
