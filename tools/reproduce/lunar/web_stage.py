@@ -4,6 +4,8 @@ import base64
 import gzip
 import hashlib
 import json
+import math
+import struct
 import os
 from pathlib import Path
 import re
@@ -28,12 +30,85 @@ def asset(output, payload, suffix):
     return dict(path=name, integrity="sha256-" + base64.b64encode(digest.digest()).decode())
 
 
+def route_pack(tracks):
+    """Little-endian section count, then kind/source/count and degree pairs."""
+    kinds = {"boots": 1, "lrv": 2, "lunokhod": 3, "yutu": 4}
+    sources = {"mapped": 1, "stations": 2, "schematic": 3}
+    blob = bytearray(struct.pack("<I", len(tracks)))
+    # Representative reconstructed prints, not measured print positions.
+    # Indices refer to the unmodified sites.json section order.
+    stops = {259: ("boots", .31, .084, .79), 2105: ("lrv", 95., .915, 3.8),
+             2108: ("lunokhod", 4., .8, 3.5), 2110: ("yutu", .18, .58, 2.4)}
+    targets = {}
+    counts = dict.fromkeys(sources, 0)
+    for index, row in enumerate(tracks):
+        kind, source, points = row["kind"], row["source"], row["points"]
+        if kind not in kinds or source not in sources or not 2 <= len(points) <= 65535:
+            raise ValueError(f"Invalid track section {index}")
+        counts[source] += 1
+        blob.extend(struct.pack("<III", kinds[kind], sources[source], len(points)))
+        for lat, lon in points:
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError(f"Invalid lunar coordinates in track {index}")
+            blob.extend(struct.pack("<dd", lat, lon))
+        if index not in stops:
+            continue
+        expected, along, right, distance = stops[index]
+        if kind != expected:
+            raise ValueError(f"Track bookmark no longer matches section {index}")
+        lat, lon = points[0]
+        end_lat, end_lon = points[1]
+        radius = 1737400.
+        cos_lat = math.cos(math.radians(lat))
+        x = math.radians(end_lon - lon)*cos_lat*radius
+        z = math.radians(lat - end_lat)*radius
+        length = math.hypot(x, z)
+        if length < along:
+            raise ValueError(f"Track bookmark outside section {index}")
+        dx, dz = x/length, z/length
+        lat -= math.degrees((dz*along + dx*right)/radius)
+        lon += math.degrees((dx*along - dz*right)/(radius*cos_lat))
+        targets[kind] = dict(lat=lat, lon=lon, yaw=math.atan2(-dx, -dz)-(.25 if kind == "boots" else 0),
+                             tilt=.55 if kind == "boots" else 0, distance=distance,
+                             mission=row["mission"], source=source, section=index)
+    if set(targets) != set(kinds):
+        raise ValueError("Missing lunar track bookmarks")
+    return bytes(blob), targets, counts
+
+
+def check_build(build, assets):
+    # A Makefiles /fast build can miss the first update to a new header.
+    # Inspect the current local include graph, even if a stale .d file lacks
+    # the edge. Never carry the previous Web.cpp object into a staged site.
+    pending = [HERE / "Web.cpp"]
+    seen = set()
+    while pending:
+        source = pending.pop()
+        if source in seen:
+            continue
+        seen.add(source)
+        for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', source.read_text(), re.M):
+            dependency = (source.parent / name).resolve()
+            if dependency.parent == HERE and dependency.is_file():
+                pending.append(dependency)
+    newest = max(seen, key=lambda source: source.stat().st_mtime_ns)
+    obj = build / "CMakeFiles/genesis_lunar_web.dir/Web.cpp.o"
+    if not obj.is_file() or obj.stat().st_mtime_ns < newest.stat().st_mtime_ns:
+        raise SystemExit(f"Rebuild genesis_lunar_web with dependencies before staging ({newest.name})")
+    if (build / "lunar.wasm").stat().st_mtime_ns < obj.stat().st_mtime_ns:
+        raise SystemExit("Relink genesis_lunar_web before staging")
+    if (assets / "globe.glb").read_bytes() not in (build / "lunar.data").read_bytes():
+        raise SystemExit("Rebuild genesis_lunar_web with the current globe preview")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("dest", type=Path)
     parser.add_argument("--assets", type=Path)
     args = parser.parse_args()
+    root = args.assets or args.build.parent / "lunar-web-assets"
+    check_build(args.build, root)
     output = args.dest
     output.mkdir(parents=True, exist_ok=True)
     js, wasm, data = (args.build / ("lunar." + ext) for ext in ("js", "wasm", "data"))
@@ -56,7 +131,6 @@ def main():
     manifest["script"] = asset(output, js.read_bytes(), ".js")
     manifest["wasm"] = asset(output, gzip.compress(wasm.read_bytes(), compresslevel=9, mtime=0), ".pack")
     manifest["wasm"]["gzip"] = True
-    root = args.assets or args.build.parent / "lunar-web-assets"
     # Orbit details are separately cacheable. Do not feed them into the
     # startup archive or request them before the first interactive frame.
     manifest["orbit"] = []
@@ -68,9 +142,21 @@ def main():
                 raise SystemExit(f"Invalid orbital tile {x},{y}")
             item = asset(output, payload, ".jpg")
             item.update(length=len(payload))
+            color = (root / "orbit" / f"color_{x}_{y}.jpg").read_bytes()
+            inspect(color)
+            if not color.startswith(b"\xff\xd8") or not color.endswith(b"\xff\xd9"):
+                raise SystemExit(f"Invalid orbital colour tile {x},{y}")
+            item["color"] = dict(asset(output, color, ".jpg"), length=len(color))
             manifest["orbit"].append(item)
-    print("Orbit bytes", sum(item["length"] for item in manifest["orbit"]))
-    manifest["surface"] = []
+    print("Orbit bytes", sum(item["length"] + item["color"]["length"] for item in manifest["orbit"]))
+    catalog = SDK / "docs/lunar"
+    survey = json.loads((catalog / "sites.json").read_text())
+    routes, manifest["tracks"], manifest["trackCounts"] = route_pack(survey["tracks"])
+    inspect(routes)
+    packed_routes = gzip.compress(routes, compresslevel=9, mtime=0)
+    route_file = asset(output, packed_routes, ".pack")
+    route_file.update(name="tracks.bin", gzip=True, length=len(routes))
+    manifest["surface"] = [route_file]
     for name in ("atlas.bin", "landing.glb", "landing.bin", "craft/lm.glb"):
         payload = (root/name).read_bytes()
         inspect(payload)
@@ -81,6 +167,13 @@ def main():
     html = (HERE / "web/index.html").read_text().replace(
         "__LUNAR_ASSETS__", json.dumps(manifest, separators=(",", ":")))
     html = html.replace("__STRATA_WORKER__", (HERE / "web/strata.js").read_text())
+    objects = survey["objects"]
+    objects += json.loads((catalog / "extra-sites.json").read_text())
+    objects.sort(key=lambda o: o["id"] != "A11_LM")
+    sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False))] for o in objects]
+    packed = json.dumps(sites, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
+    markers = (HERE / "web/markers.js").read_text().replace("__LUNAR_MARKERS__", packed)
+    html = html.replace("__MARKER_LAYER__", markers)
     (output / "index.html").write_text(html)
     (output / ".nojekyll").touch()
     for source, name in [(SDK / "NOTICE", "NOTICE.txt"), (SDK / "LICENSE", "LICENSE.txt"),

@@ -16,9 +16,19 @@ corpus="$build/captured"
 tools="$AIVERSE_ROOT/tools/webgpu"
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "$build" "$corpus" "$site"
-if [[ ! -s "$assets/globe.glb" || ! -s "$assets/atlas.bin" || ! -s "$assets/orbit/7_3.jpg" ]]; then
+if [[ ! -s "$assets/globe.glb" || ! -s "$assets/atlas.bin" ]] ||
+   ! grep -aq polarCharts "$assets/globe.glb"; then
+    # The preview UVs and streamed tiles must use the same polar chart.
     for step in assets atlas orbit; do python3 "$src/web_$step.py" --out "$assets"; done
 fi
+for x in {0..7}; do
+    for y in {0..3}; do
+        if [[ ! -s "$assets/orbit/${x}_${y}.jpg" || ! -s "$assets/orbit/color_${x}_${y}.jpg" ]]; then
+            python3 "$src/web_orbit.py" --out "$assets"
+            break 2
+        fi
+    done
+done
 tool=${GLSL_TOOL:-"$host/engine/aiverse_glsl_webgpu_spv"}
 if [[ ! -x "$tool" ]]; then
     cmake -S "$src" -B "$host" -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_ROOT=$AIVERSE_ROOT" \
@@ -66,6 +76,16 @@ const server=http.createServer((req,res)=>{
         await tab.goto('http://127.0.0.1:'+server.address().port+'/index.html?'+query);
         await tab.waitForFunction(()=>window.Module?.surfaceReady,{},{timeout:60000});
         if (flight) {
+            // Turn the observer onto the night side before descent. This
+            // captures the solar disc and local inspection light programs
+            // that a direct Apollo landing never requests.
+            await tab.mouse.move(710,180);
+            await tab.mouse.down();
+            await tab.waitForTimeout(200);
+            await tab.mouse.move(410,180,{steps:10});
+            await tab.mouse.up();
+            await tab.waitForFunction(()=>document.querySelector('canvas').dataset.daylight==='0',
+                {},{timeout:10000});
             // Moving down through the intermediate terrain levels requests
             // programs that a direct landing or an orbit-only run never sees.
             for (const [key,goal] of [['1',4200000],['6',40],['h',16],['h',16],['7',4],['9',.085],['0',.02]]) {
@@ -76,6 +96,8 @@ const server=http.createServer((req,res)=>{
                 },goal,{timeout:90000});
                 await tab.waitForTimeout(800);
                 if (failed) throw Error('WebGPU failure during flight at '+goal+' m');
+                if (goal<=40 && !await tab.evaluate(()=>Number(document.querySelector('canvas').dataset.lamps)>.99))
+                    throw Error('Night descent missing inspection lights');
                 console.log('flight',goal,'m',key);
             }
         }

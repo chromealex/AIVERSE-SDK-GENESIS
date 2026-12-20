@@ -1,11 +1,20 @@
 # Lunar flight in WebGL 2
 
-[Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). The first frame shows the lunar disk from 4,200 km. Drag the lunar disk to rotate it and click a point to centre the view. Zoom using the wheel. The first inward wheel gesture also picks a location under the pointer if the globe has not been rotated. Home returns to the initial Apollo 11 coordinates. Space has no action. Drag vertically with the left button held to tilt toward the horizon and horizontally to turn. Use WASD to travel relative to the camera below 700 km and geographically above that height and M to toggle generated detail. H switches to the horizon at 16 m.
+[Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). The first frame shows the lunar disk from 4,200 km. Drag to orbit the camera around the fixed Moon and click a point to centre the view. Zoom using the wheel. The first inward wheel gesture also picks a location under the pointer if the globe has not been rotated. Home returns to the initial Apollo 11 coordinates. Space has no action. Drag vertically with the left button held to tilt toward the horizon and horizontally to turn. Hold either Shift key for five times the normal travel speed. Use WASD to travel relative to the camera below 700 km and geographically above that height and M to toggle generated detail. H switches to the horizon at 16 m.
 
 | Keys | Camera distances in order |
 |---|---|
 | 1 through 5 | 4,200 km, 250 km, 50 km, 5 km, 200 m |
 | 6 through 0 | 40 m, 4 m, 65 cm, 8.5 cm, 2 cm |
+
+![Catalogue on the orbital view](catalogue.png)
+![Sun at the lunar limb](sun-limb.png)
+![South pole from 429.6 km](pole.png)
+
+![Grazing view at two centimetres](clearance.png)
+![Crater slopes at a radius of 17 metres](craters.png)
+
+Earlier comparison frames
 
 ![Orbit](globe.png)
 ![Copernicus from 250 km](cop250.png)
@@ -17,9 +26,39 @@
 ![Regolith at 8.5 cm](sand.png)
 ![Synthetic dust at 2 cm](grain.png)
 
+## Orbital markers
+
+At radii of 235 km and above, hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 37 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. Only the Apollo 11 landing vehicle has geometry in the web scene.
+
+## Bootprints and wheel tracks
+
+[Bootprint](boots.png) · [Tread detail](tread.png) · [Powder at 2 cm](sole-powder.png) · [Lunar Roving Vehicle](lrv.png) · [Lunokhod](lunokhod.png) · [Yutu](yutu.png)
+
+Loose stones are excluded over the entire boot contact area, including transverse ridges. Candidates are rejected by radius before emission so neighbouring fragments keep their placement. The connected fine powder remains. The revised Apollo sole presses 16–19 mm into the simulated soil. Flat transverse treads meet a narrow perimeter channel. Three bands of gradient noise shape the raised outer lip. Suppressing shadow writes in a diagnostic view left the previous periodic ridges visible. The new close mesh samples slope across the tread to reduce diagonal shading artifacts. The right edge remains darker than in the reference. The geometry test covers 66,475 contacts in five poses at 20 µm tolerance. The boot view used 51,971 of 65,000 additional vertices. All five track views finished with no STRATA faults in WebGL and no virtual shadow fallback in WebGPU.
+
+[Stone profile at 2 cm](rock-profile.png) shows the irregular outline and arc-based UVs on a control slope. The original boulder location is unknown.
+
+The web scene reads the same [route catalogue](../lunar-sites.md) as the native viewer. The additional background download contains 7,665 coordinates in 2,111 sections (73,501 compressed bytes). The marks are a visual reconstruction. No individual footfall or tire lug has been surveyed. The [NASA Apollo 11 reference](https://science.nasa.gov/resource/apollo-11-bootprint/) shows the transverse tread, heel and disturbed soil at the margins.
+
+| Visit | Route evidence |
+| --- | --- |
+| [Apollo 11 bootprints](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=boots) | LROC mapping covers 2,105 walking sections across Apollo 11, 12 and 14. |
+| [Apollo 17 rover](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lrv) | Three routes connect measured stations by straight segments. |
+| [Lunokhod](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lunokhod) and [Yutu](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=yutu) | Schematic paths connect the recorded landing and rover positions for Luna 17, Luna 21 and Chang'e 3. |
+
+Append `&distance=0.25` to an inspection URL to set the starting radius in metres. The normal entry remains the full disk. Track bookmarks initialise their own tangent frame. The web lander appears only in its original Apollo 11 frame.
+
+The local mesh shares its perimeter indices with the terrain. Camera height and the dust layer use the same triangles. Only cells around a route receive extra subdivisions, capped at 65,000 additional vertices per site. The visual boot model has a 33 cm sole with a rounded toe, a narrower heel, nine transverse bars and an uneven rim of displaced grains. The spacing of the footprints and the depth of compression are illustrative.
+
+Run `python3 tools/reproduce/lunar/check_web_tracks.py` with the SDK build environment for four track regions and one control. It checks edge connectivity, area, the vertex limit, distant impressions and contact positions within 20 µm on the test grid. Use `node tools/reproduce/lunar/web_orbit_check.js` for the separate field-of-view regression (200 views and 2,470,505 visible rays).
+
+## Camera and illumination
+
+The wheel sets the radius to the point of interest. The HUD shows vertical terrain clearance (↕) and radius (↔) separately. At a 17 m radius, drag vertically toward the horizon to lower the eye to the ground. MACRO follows the eye clearance. The simulation keeps the solar direction in the lunar frame and transforms it into the tangent frame during descent. The visible Sun uses the same direction. Two camera spotlights assist night approaches. They have no independent shadow passes.
+
 ## Rendering
 
-AIVERSE Renderer3D and PRISMA handle lighting and temporal resolve. The pinned WebGL 2 backend lacks virtual sun shadow support. A directional 2048² map fits the receiver, landing gear and projected shadow at walking distances. The 321² core and 768 rings form one indexed surface with 496,257 vertices, 992,000 triangles, common normals and a single material projection. Two overlapping chart scales shade the same cluster selection during zoom. The base elevations come from [LOLA and SLDEM2015](../lunar-terrain.md). The web atlas reduces the global DEM to 2,880 × 1,440 samples, about 3.8 km per cell at the equator. Copernicus uses a 1,025² inset at about 178 m per cell. Reflectance is derived from relative linear luminance. Craters below those scales, the Apollo surface relief and loose fragments are illustrative. This demo cannot establish actual grain sizes or landing safety.
+AIVERSE Renderer3D and PRISMA handle lighting and temporal resolve. The pinned WebGL 2 backend lacks virtual sun shadow support. A directional 2048² map fits the receiver, landing gear and projected shadow at walking distances. The 321² core and 768 rings form one indexed surface with 496,257 vertices and 992,000 triangles before route refinement. Two overlapping chart scales shade the same cluster selection during zoom. The base elevations come from [LOLA and SLDEM2015](../lunar-terrain.md). The web atlas reduces the global DEM to 2,880 × 1,440 samples, about 3.8 km per cell at the equator. Copernicus uses a 1,025² inset at about 178 m per cell. Reflectance is derived from relative linear luminance. Craters below those scales, the Apollo surface relief and loose fragments are illustrative. This demo cannot establish actual grain sizes or landing safety.
 
 ## Virtual sun shadows
 
@@ -37,15 +76,23 @@ A Web Worker builds the portable STRATA hierarchy once per source key. IndexedDB
 
 The WebGL 2 path keeps source vertices and a full fallback mesh. The 48 MiB limit applies to additional resident indices per source, not total browser memory. The globe, elevation atlas and surface files are ordinary downloads. The browser streams **index pages** from its local database. A cleared or unavailable database requires regeneration or leaves the source mesh visible. The HUD shows STRATA depths only when the renderer submits a cluster selection. OFF can appear during preparation and fast movement while the visible selection is incomplete.
 
-The globe and the connected terrain overlap from 630 to 345 km. The projected globe fades over the same line of sight. Cluster selection can still change individual silhouettes.
+The globe and the connected terrain overlap from 235 to 115 km. The projected globe fades over the same line of sight. Cluster selection can still change individual silhouettes.
 
 At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows chips, at 8.5 cm the second adds smaller fragments and at 2 cm the third includes dynamically generated sand. Four overlapping populations of fragments use world cells, a location seed, fractured faces and vertex pigment. The finest population includes a connected bed of fines. There is no baked grain atlas. The terrain beneath the geometry still has a base colour and normal map. At Apollo 11 the close camera shifts toward the Sun to avoid the vehicle. Elsewhere the landing grids sample the same spherical elevation and procedural detail fields. Selecting the same coordinate repeats its local fragment seed. Surface grains are local to the selected landing frame. The appearance of unresolved features can change between independent landings. When the local offset exceeds five camera distances (clamped to 48 m through 180 km), the camera moves to a new tangent frame on the sphere. The patch is rebuilt synchronously. A pause and a change to loose fragments can occur on crossing. The landing vehicle belongs only to its original Apollo frame.
 
 The fine bed and fragments are generated during the flight. Two shared 512² fields describe mineral pigment and slope. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
 
+## Flight checks
+
+With Chrome at 1280 × 720, the local solarG build reached the first interactive disk after 395 ms on a cold visit and 326 ms on reload. Surface data became ready after 1585 and 1490 ms. The second row in the Apollo 11 group selected the retroreflector at 0.6734487°, 23.47307°. Selecting the Surveyor 1 dot centred −2.4745°, −43.3398°. The solar direction is a fixed demonstration phase. The Sun disappears behind the globe on the far side of the orbit.
+
+The polar tiles use separate azimuthal sectors for the colour image and tangent-space slopes. The local view filters the longitude samples near the poles. The source resolution still limits orbital detail. The surface grid uses shorter edges near the landing site and chooses diagonals according to the terrain. The resulting mesh also drives terrain queries.
+
+At 24.96832°, −49.43638° and 2 cm, expanding the near plane for grazing views removed holes in the WebGL skyline. An image check counted columns with a bright patch above a dark gap within 14 pixels of the terrain edge. It found 234 of 1280 columns in solarH, zero in solarI and one in the solarI WebGPU view. This is a single view. The 17 m crater check used 8.69557°, 28.62976°. The position of the original stair-step shadow report is unknown, so that exact view remains unverified.
+
 ## Zoom regression checks
 
-The first grain layer now uses a five-by-five neighbourhood with two overlapping populations. The visible set settles by 1.4 m. The powder bed adds two sizes of shallow depressions and granular rims. On a grazing view the close shadow fit stays proportional to the camera distance.
+The first grain layer now uses a five-by-five neighbourhood with two overlapping populations. The visible set settles by 1.4 m. The powder bed follows smooth undulations. Small impact circles have been removed. On a grazing view the close shadow fit stays proportional to the camera distance.
 
 | Run with Playwright CLI | Frames or measurement |
 | --- | --- |
@@ -60,9 +107,15 @@ An instrumented 2200 × 1234 Chrome run showed two leaked depth targets per retu
 
 In the initial 1280 × 720 streaming test before adding orbital tiles after worker preparation, 479 of 494 moving frames used STRATA. The other 15 used the full source mesh. The session read 4,920 groups totalling 38.54 MB with no page faults. At 1.2 km, Apollo 11 used 17.78 MB and Copernicus used 19.15 MB of resident indices in the separate route test. Browser storage and total process memory are separate measurements.
 
+## Orbital streaming
+
+[Full disk](orbit-full.png) and [429.6 km](orbit-low.png) at 2200 × 1240. The selector clips each 45° sector against the lunar horizon and the four view planes. Camera changes cancel obsolete fetches and free queued file contents. A received page remains in its fixed GPU slot for return visits. Below 115 km the orbital layer has no requests. The shell still uses preallocated GPU atlases, so the primary savings are transfer and decode costs.
+
+In Chrome at 1280 × 720, solarK selected 16 pairs at 4200 km, two at 250 km and zero at 50 km. Artificially delaying the responses and leaving the orbit cancelled three outstanding pairs. On return all 16 completed. A reference scan of 845,000 rays in 200 poses found no missed tile, including oblique views, narrow windows, poles and longitude wrap.
+
 ## Loading
 
-Use the [web build steps](../lunar-budget/README.md). Only the launcher, runtime, compressed WebAssembly and globe block startup. After the first frame the browser fetches four integrity-checked files in parallel and prepares one resource per frame. Descent waits at 650 km if the site is still loading. The previous site-only build loaded 5,023,210 bytes before its first frame. This version starts with about 3.06 MB and loads another 8,459,250 bytes in the background. After the first interactive frame, the orbital renderer requests visible 1024² normal tiles, centre first. All 32 JPEGs together are 10,593,520 bytes. The 8192 × 4096 RGBA8 allocation with mipmaps costs about 171 MiB on the GPU even if only a few tiles are fetched. The first disk remains visible while its replacement fills. The published tiles use LOLA LDEM_64. Set GENESIS_LUNAR_ORBIT_NORMAL as described in [web_orbit.py](../../tools/reproduce/lunar/web_orbit.py) to reproduce them. Without that source the packer uses the lower-resolution V5 grid.
+Use the [web build steps](../lunar-budget/README.md). Only the launcher, runtime, compressed WebAssembly and globe block startup. After the first frame the browser fetches the integrity-checked surface files in parallel and prepares one resource per frame. Descent waits at 650 km if the site is still loading. The previous site-only build loaded 5,023,210 bytes before its first frame. The first disk uses a 2048 × 1024 preview generated directly from the same LROC master as the high-resolution tiles. After the first interactive frame the browser prioritizes visible tiles around the view centre. The 32 tile pairs populate a 6144 × 3072 colour atlas and an 8192 × 4096 RG8 normal atlas. With mipmaps the two atlases together take approximately 181 MiB on the GPU. These allocations are separate from the preview and the STRATA index budget. Supply GENESIS_LUNAR_ORBIT_COLOR from the [NASA CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) and GENESIS_LUNAR_ORBIT_NORMAL from LOLA LDEM_64 as described in [web_orbit.py](../../tools/reproduce/lunar/web_orbit.py). Without the source files the packer uses lower-resolution data.
 
 To reproduce, open Chrome at 1280 × 720 with a clean cache, then reload with caching enabled. Inspect the Performance marks `lunar-ready` for the first interactive frame and `lunar-site-ready` for scene preparation. Press 0 from orbit, check the distance and MACRO indicator and inspect the console for errors.
 
@@ -96,10 +149,14 @@ The first patched public WebGL build (321176ab) reached a peak increase of 1940 
 
 ### Fine regolith in MACRO 3
 
-[WebGL 2](regolith.png) and [WebGPU](regolith-vsm.png) at 13.73760°, 24.90553° and 2 cm show the same loose bed with different shadow backends. The earlier grazing-angle comparison above predates this material. In the [current grazing view](regolith-low.png), detail still falls off on distant slopes.
+[WebGL 2](regolith.png) and [WebGPU](regolith-vsm.png) at 13.73760°, 24.90553° and 2 cm show the same loose bed with different shadow backends. The earlier grazing-angle comparison above predates this material. In the [earlier grazing view](regolith-low.png), detail still falls off on distant slopes.
 
-WebGrains.h builds shallow impact bowls and disturbed rims in the local geometry. A deterministic distribution of 118,000 samples in three size groups produces two shared mipmapped fields during the flight. The top grain at a texel determines its pigment and the relief gradient determines its normal. Each texel covers about 20 µm on flat ground. These are statistical visual details, not a reconstruction of individual lunar particles. No grain images are downloaded. The coarser fragments and the connected bed are meshes.
+WebGrains.h generates the powder bed in the landing frame. A deterministic distribution of 118,000 samples in three size groups produces two shared mipmapped fields during the flight. The top grain at a texel determines its pigment and the relief gradient determines its normal. Each texel covers about 10 µm on flat ground. These are statistical visual details, not a reconstruction of individual lunar particles. No grain images are downloaded. The coarser fragments and the connected bed are meshes.
 
 For a repeat test use the Safari command above with `--cycles 3`. Keep the same session through all returns and compare the current footprint increases at like positions, separately from the running peak.
 
-Safari 18.6, final pigment build on localhost, three cycles with one session. At 2 cm after tilting, the largest current WebContent increase was 1687, 1674 and 1680 MiB. Three seconds after returning to orbit it was 1549, 1555 and 1546 MiB respectively. The sampled peak was 1722 MiB. No unbounded growth was observed in this run.
+Safari 18.6, previous pigment build on localhost, three cycles with one session. At 2 cm after tilting, the largest current WebContent increase was 1687, 1674 and 1680 MiB. Three seconds after returning to orbit it was 1549, 1555 and 1546 MiB respectively. The sampled peak was 1722 MiB. No unbounded growth was observed in this run.
+
+### Track build memory check
+
+Safari 18.6, one local WebGL session, three descents from orbit to 2 cm with horizon tilt. WebContent physical footprint increased by up to 2,096 MiB over baseline. Return samples were 1,883, 1,915 and 1,923 MiB. This exceeds the 1 GiB target and the previous build. Three cycles cannot establish long-term stability.

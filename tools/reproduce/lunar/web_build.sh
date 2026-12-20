@@ -13,6 +13,14 @@ export PYTHONDONTWRITEBYTECODE=1
 python3 "$src/web_assets.py" --out "$assets"
 python3 "$src/web_atlas.py" --out "$assets"
 python3 "$src/web_orbit.py" --out "$assets"
+for x in {0..7}; do
+    for y in {0..3}; do
+        if [[ ! -s "$assets/orbit/${x}_${y}.jpg" || ! -s "$assets/orbit/color_${x}_${y}.jpg" ]]; then
+            echo "Missing orbital tile $x,$y" >&2
+            exit 1
+        fi
+    done
+done
 emcmake cmake -S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release \
   "-DAIVERSE_ROOT=$AIVERSE_ROOT" "-DLUNAR_WEB_ASSETS=$assets" \
   "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$EMSDK=emsdk" \

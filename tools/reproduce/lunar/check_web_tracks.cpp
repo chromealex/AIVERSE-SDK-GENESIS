@@ -1,0 +1,79 @@
+// GPU-TWIN: exempt — CPU checks of static mesh topology and contact sampling.
+#include "WebTracks.h"
+#include <iostream>
+#include <map>
+#include <cassert>
+using namespace lunar::flight;
+using namespace aiverse::render;
+int main(){
+ double lat,lon;
+ std::string name;
+ WebTracks t;
+ int runs=0;
+ while(std::cin>>name>>lat>>lon){
+  ++runs;
+  Model m;
+  constexpr int n=321;
+  std::vector<float> axis;
+  for(int i=0;i<n;++i){
+   const double x=(i-160)*.375;
+   axis.push_back(x-60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
+  }
+  assert(t.prepare(axis,lat*std::numbers::pi/180,lon*std::numbers::pi/180));
+  for(float z:axis)for(float x:axis){ auto& v=m.vertices.emplace_back();v.pos={x,0,z};v.color=0xffaaaaaa; }
+  std::map<std::pair<int,int>,int> edges;
+  auto tri=[&](int a,int b,int c){
+   auto p=m.vertices[a].pos,q=m.vertices[b].pos,r=m.vertices[c].pos;
+   assert(cross(q-p,r-p).y>0); // Winding and nonzero projected area.
+   for(auto [s,e]:{std::pair{a,b},std::pair{b,c},std::pair{c,a}})edges[std::minmax(s,e)]++;
+  };
+  for(int j=0;j<n-1;++j)for(int i=0;i<n-1;++i){
+   const int k=j*n+i;
+   if(!t.refine(m,k,n,tri)){tri(k,k+n,k+1);tri(k+1,k+n,k+n+1);}
+  }
+  t.finish(m,n);int boundary=0,deformed=0,distant=0;
+  for(auto& [key,deg]:edges){assert(deg==1||deg==2);boundary+=deg==1;}
+  std::vector<float3> p;
+  for(auto& v:m.vertices){p.push_back(v.pos);if(v.pos.y<-.001){++deformed;distant+=std::hypot(v.pos.x,v.pos.z)>10;}}
+  if(name=="boots") {
+   int filtered=0,clear=0,overhang=0;
+   for(int i=-100;i<=100;++i)for(int j=-100;j<=100;++j) {
+    const double x=.002*i,z=.002*j;
+    if(!t.touchesSole(axis,x,z,0)) {
+     ++clear;
+     if(t.touchesSole(axis,x,z,.006f))++overhang;
+    }
+   }
+   assert(clear>1000&&overhang>100);
+   std::cout<<"clear="<<clear<<" overhang="<<overhang<<std::endl;
+   for(const auto& v:m.vertices) {
+    if(v.pos.y>=-.005f || v.nrm.y!=1.f)continue;
+    assert(t.touchesSole(axis,v.pos.x,v.pos.z,0));
+    assert(std::isfinite(v.nrm.x)&&std::isfinite(v.nrm.z));
+    ++filtered;
+   }
+   assert(filtered>100);
+  }
+  else assert(!t.touchesSole(axis,0,0,.001f));
+  // The collision query must recover each sample on the same triangle,
+  // including collapsed boundary strips on both sides of each corner.
+  int hits=0;
+  for(int j=0;j<n-1;++j)for(int i=0;i<n-1;++i){
+   for(double u:{.01,.26,.49,.8,.99})for(double v:{.01,.26,.49,.8,.99}){
+    WebTracks::Hit q;
+    if(!t.hit(j*n+i,u,v,q,p))continue;
+    assert(q.x>=-1.e-5 && q.y>=-1.e-5 && q.z>=-1.e-5);
+    auto r=p[q.a]*q.x+p[q.b]*q.y+p[q.c]*q.z;
+    assert(std::abs(r.x-std::lerp(axis[i],axis[i+1],u))<.00002);
+    assert(std::abs(r.z-std::lerp(axis[j],axis[j+1],v))<.00002);
+    ++hits;
+   }
+  }
+  std::cout<<name<<" verts="<<m.vertices.size()-n*n<<" boundary="<<boundary<<" pressed="<<deformed<<" beyond10m="<<distant<<" hits="<<hits<<std::endl;
+  assert(boundary==4*(n-1)); // Only the outer border is open.
+  assert(m.vertices.size()-n*n<=65000);
+  if(name=="control") assert(!deformed&&!hits&&m.vertices.size()==n*n);
+  else assert(deformed&&hits&&distant);
+ }
+ assert(runs==5);
+}

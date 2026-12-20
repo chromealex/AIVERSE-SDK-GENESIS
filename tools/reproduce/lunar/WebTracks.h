@@ -1,0 +1,376 @@
+// GPU-TWIN: exempt — static presentation geometry for the terrain asset.
+// Routes describe traverses. Individual footprints and tread are illustrative.
+#pragma once
+#include "engine/render/Model.h"
+#include "engine/game/gen/GenNoise.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <numbers>
+#include <vector>
+
+namespace lunar::flight {
+class WebTracks {
+    struct Mark {
+        double x,z,dx,dz,length,phase;
+        unsigned kind;
+        float width() const { return kind==4?.075f:kind==3?.15f:.115f; }
+    };
+    struct Link { uint32_t mark,prev; };
+    struct Cell { uint32_t head=0,start=0; int div=1; };
+    struct Print { float lift=0,shade=1; };
+    std::vector<Cell> cells;
+    std::vector<uint32_t> ids;
+    std::vector<Mark> marks;
+    std::vector<Link> links;
+    size_t extra=0;
+    std::vector<Print> corners;
+    // At low resolution an entire boot can fit between two samples.
+    // Keep an area-weighted impression instead of dropping those tracks.
+    Print coarse(int k,double x,double z,float span) const {
+        auto result=sample(k,x,z);
+        if(result.lift<0)return result;
+        for(auto j=cells[k].head;j;j=links[j-1].prev) {
+            const auto& m=marks[links[j-1].mark];
+            const double u=(x-m.x)*m.dx+(z-m.z)*m.dz,v=(z-m.z)*m.dx-(x-m.x)*m.dz;
+            const double along=m.kind==1?std::abs(u)-.16:std::max(-u,u-m.length);
+            const double outer=std::max(along,std::abs(v)-(m.kind==1?.075:m.width()));
+            const float cover=ease(1.f-float(outer)/span)*std::min(1.f,.155f/span);
+            if(result.shade>1-.35f*cover)result={-.004f*cover,1-.35f*cover};
+        }
+        return result;
+    }
+    static float ease(float x) {
+        x=std::clamp(x,0.f,1.f);
+        return x*x*(3-2*x);
+    }
+    static float soleEdge(float u,float v) {
+        const float across=std::abs(v+.0028f*std::sin(19*u));
+        const float width=.075f+.032f*u-.005f*ease(1-std::abs(u+.045f)/.065f);
+        const float r=u>0?.073f:.054f;
+        const float a=std::abs(u)-(.165f-r),b=across-(width-r);
+        return r-std::hypot(std::max(a,0.f),std::max(b,0.f))-std::min(0.f,std::max(a,b));
+    }
+    static Print imprint(const Mark& m,double x,double z) {
+        x-=m.x; z-=m.z;
+        const float u=float(m.dx*x+m.dz*z),v=float(m.dx*z-m.dz*x);
+        float edge,bar;
+        if (m.kind==1) {
+            // The tread displaces a 33 cm sole. Its flat bars carry a
+            // finer dust film than the irregular displaced material outside.
+            edge=soleEdge(u,v);
+            if(edge<-.042f)return {};
+            // Local, deterministic clumps and chips at three scales.
+            // Keep the tread periodic only inside the sole. Independent
+            // noise bands break up the soil thrown beyond the heel and toe.
+            const uint32_t seed=uint32_t(int64_t(m.x*1000)) * 7919u ^ uint32_t(int64_t(m.z*1000));
+            auto soil=[&](float pitch,uint32_t salt) {
+                const double k=65536./pitch;
+                return std::clamp(float(aiverse::gen::gradNoise2(int64_t(u*k)+17317,
+                    int64_t(v*k)-27135,seed^salt))/32768.f,-1.f,1.f);
+            };
+            const float clod=soil(.011f,179u);
+            const float chip=soil(.0065f,337u);
+            const float lump=soil(.022f,641u);
+            const float broken=edge+.0011f*clod+.0004f*chip+.0015f*lump;
+            const float wall=ease((broken+.001f)/.006f);
+            const float channel=ease((broken-.008f)/.004f);
+            const float lip=wall*(1-channel);
+            const float berm=ease((broken+.031f+.009f*lump)/.020f)*(1-wall);
+            const float crust=berm*std::max(.001f,.0032f+.0022f*lump+.0024f*clod+.0014f*chip);
+            const float groove=std::abs(std::remainder(u,.035f));
+            // Give each flank enough support for the oblique sampling grid.
+            // Separate the compacted pigment boundary from the wider ramp.
+            const float tread=ease((.137f-std::abs(u))/.008f)*channel;
+            const float flat=ease((.012f-groove)/.009f)*tread;
+            const float pigment=ease((.010f-groove)/.005f)*tread;
+            const float depth=.016f+.003f*ease((-u+.08f)/.2f);
+            const float lift=crust-depth*wall+.004f*lip+.0048f*flat;
+            return {lift,1.f+.09f*chip*wall+berm*(.06f+.23f*chip+.14f*lump)-.40f*wall+
+                         .89f*pigment+.52f*lip};
+        } else {
+            // Twin ruts. LRV chevrons meet on the wheel centreline;
+            // mesh wheels and Yutu cleats leave transverse impressions.
+            edge=std::min({m.width()-std::abs(v),u,float(m.length)-u});
+            if (edge<-.016f) return {};
+            const float pitch=m.kind==2?.098f:m.kind==3?.070f:.047f;
+            const float q=float(m.phase)+u-(m.kind==2?.49f*std::abs(v):0.f);
+            bar=ease((.23f-std::abs(std::remainder(q,pitch))/pitch)/.14f);
+        }
+        const float pressed=ease((edge+.003f)/.012f);
+        const float ridge=ease((edge+.016f)/.012f)*(1-pressed);
+        const float depth=m.kind==4?.009f:.018f;
+        return {.0028f*ridge-pressed*(depth+.0048f*bar),
+                1.f+.10f*ridge-pressed*(.32f+.30f*bar)};
+    }
+    Print sample(int cell,double x,double z) const {
+        Print result;
+        for(auto j=cells[cell].head;j;j=links[j-1].prev) {
+            auto p=imprint(marks[links[j-1].mark],x,z);
+            if (p.lift<0 ? p.lift<result.lift : result.lift>=0 && p.lift>result.lift)
+                result=p;
+        }
+        return result;
+    }
+    void add(const std::vector<float>& axis,Mark m) {
+        const int n=int(axis.size());
+        const auto half=m.kind==1?.203:m.length*.5;
+        const double cx=m.x+(m.kind==1?0:m.dx*half),cz=m.z+(m.kind==1?0:m.dz*half);
+        const double w=m.width()+.022;
+        const double rx=std::abs(m.dx)*(half+.022)+std::abs(m.dz)*w;
+        const double rz=std::abs(m.dz)*(half+.022)+std::abs(m.dx)*w;
+        if(std::abs(cx)>axis.back()+rx || std::abs(cz)>axis.back()+rz)return;
+        auto at=[&](double v){return std::clamp(int(std::upper_bound(axis.begin(),axis.end(),v)-axis.begin())-1,1,n-3);};
+        const int left=at(cx-rx),right=at(cx+rx),top=at(cz-rz),bottom=at(cz+rz);
+        if(cells.empty()) cells.resize(n*n);
+        const auto id=uint32_t(marks.size());
+        marks.push_back(m);
+        for(int j=top;j<=bottom;++j) for(int i=left;i<=right;++i) {
+            const double x=.5*(axis[i]+axis[i+1])-cx,z=.5*(axis[j]+axis[j+1])-cz;
+            const double span=.5*(std::abs(m.dx)*(axis[j+1]-axis[j])+std::abs(m.dz)*(axis[i+1]-axis[i]));
+            if (std::abs(m.dx*z-m.dz*x)>w+span) continue;
+            auto& cell=cells[j*n+i];
+            links.push_back({id,cell.head});
+            cell.head=uint32_t(links.size());
+        }
+    }
+public:
+    bool prepare(const std::vector<float>& axis,double lat,double lon) {
+        cells.clear();ids.clear();marks.clear();links.clear();extra=0;
+        // Tiny little-endian route packet from sites.json, staged with the
+        // landing assets. Decode once per geographic rebase, never per frame.
+        std::ifstream in("tracks.bin",std::ios::binary);
+        auto read=[&](auto& value){return bool(in.read(reinterpret_cast<char*>(&value),sizeof(value)));};
+        uint32_t count;
+        if (!read(count)||count>10000) return false;
+        constexpr double R=1737400.,rad=std::numbers::pi/180.;
+        const double cp=std::cos(lat),sp=std::sin(lat);
+        for(uint32_t s=0;s<count;++s) {
+            uint32_t kind,source,points;
+            if(!read(kind)||!read(source)||!read(points)||kind<1||kind>4||
+               source<1||source>3||points<2||points>65535)return false;
+            double x=0,z=0,along=0;
+            bool local=false;
+            for(uint32_t i=0;i<points;++i) {
+                double p,l;
+                if(!read(p)||!read(l)||!(std::abs(p)<=90&&std::abs(l)<=180))return false;
+                p*=rad;l=l*rad-lon;
+                const auto t=std::cos(p)*std::cos(l);
+                const auto X=R*std::cos(p)*std::sin(l),Z=R*(sp*t-cp*std::sin(p));
+                const bool nearSide=cp*t+sp*std::sin(p)>.99;
+                if(i && local && nearSide) {
+                    const double len=std::hypot(X-x,Z-z);
+                    if(len>1.e-6) {
+                        const double dx=(X-x)/len,dz=(Z-z)/len;
+                        if(kind==1) {
+                            const double start=std::max(0.,-x*dx-z*dz-90.);
+                            for(int k=std::max(0,int(std::ceil((along+start-.31)/.62)));; ++k) {
+                                const double d=.31+.62*k-along;
+                                if(d>=len||d>start+180.)break;
+                                const double side=k%2?-.084:.084;
+                                add(axis,{x+dx*d-dz*side,z+dz*d+dx*side,dx,dz,0,0,kind});
+                            }
+                        } else {
+                            const double offset=kind==2?.915:kind==3?.80:.58;
+                            for(double side:{-offset,offset})
+                                add(axis,{x-dz*side,z+dx*side,dx,dz,len,along,kind});
+                        }
+                        along+=len;
+                    }
+                }
+                x=X;z=Z;local=nearSide;
+            }
+        }
+        if(in.peek()!=std::char_traits<char>::eof()) return false;
+        if(cells.empty())return true;
+        const int n=int(axis.size());
+        std::vector<std::pair<float,int>> order;
+        for(int i=0;i<n*n;++i) if(cells[i].head) {
+            const float x=axis[i%n],z=axis[i/n];
+            order.emplace_back(x*x+z*z,i);
+        }
+        std::sort(order.begin(),order.end());
+        int budget=65000;
+        for (auto [r,k]:order) {
+            // Spend more of the existing 65k cap on the nearest boot.
+            const bool sole=marks[links[cells[k].head-1].mark].kind==1;
+            int div=r<.22f ? 24 : r<2.8f ? 12 : r<20.f ? 6 : r<115.f ? 3 : 1;
+            if(sole && r<.22f) {
+                const float cx=.5f*(axis[k%n]+axis[k%n+1]),cz=.5f*(axis[k/n]+axis[k/n+1]);
+                if(std::max(std::abs(cx),std::abs(cz))<.1f)div=72;
+            }
+            while(div>1 && (div+1)*(div+1)>budget)div/=2;
+            if(div<=1)continue;
+            cells[k].div=div;
+            budget-=(div+1)*(div+1);
+            extra+=(div+1)*(div+1);
+        }
+        corners.assign(n*n,{});
+        for(int k=n+1;k<n*n;++k) if(cells[k].head) {
+            const int i=k%n,j=k/n;
+            const bool coarseEdge=cells[k].div==1||cells[k-1].div==1||
+                                  cells[k-n].div==1||cells[k-n-1].div==1;
+            corners[k]=coarseEdge?coarse(k,axis[i],axis[j],
+                .7f*std::max(axis[i+1]-axis[i],axis[j+1]-axis[j])):sample(k,axis[i],axis[j]);
+        }
+        return true;
+    }
+    // The full sole compacts loose fragments, including the raised ribs.
+    // Search all cells touched by the rock, so a centre outside the print
+    // cannot leave an overhang inside it. Allow 3 mm for the broken edge.
+    bool touchesSole(const std::vector<float>& axis,double x,double z,float radius) const {
+        if(cells.empty())return false;
+        const int n=int(axis.size());
+        const float reach=radius+.003f;
+        auto at=[&](double v){return std::clamp(int(std::upper_bound(axis.begin(),axis.end(),v)-axis.begin())-1,0,n-2);};
+        const int left=at(x-reach),right=at(x+reach),top=at(z-reach),bottom=at(z+reach);
+        for(int j=top;j<=bottom;++j)for(int i=left;i<=right;++i)
+            for(auto q=cells[j*n+i].head;q;q=links[q-1].prev) {
+                const auto& m=marks[links[q-1].mark];
+                if(m.kind!=1)continue;
+                const double dx=x-m.x,dz=z-m.z;
+                if(soleEdge(float(m.dx*dx+m.dz*dz),float(m.dx*dz-m.dz*dx))>=-reach)return true;
+            }
+        return false;
+    }
+    float macroShade(int k,double x,double z) const {
+        return cells.empty()||!cells[k].head ? 1.f:sample(k,x,z).shade;
+    }
+    size_t additional() const { return extra; }
+    // Adaptive subgrids are shared by rendering, camera collision and the
+    // powder bed. Every edge follows the coarser of its incident traces.
+    template<class Emit>
+    bool refine(aiverse::render::Model& model,int k,int n,Emit emit) {
+        if(cells.empty()||cells[k].div==1)return false;
+        auto& cell=cells[k];
+        cell.start=uint32_t(ids.size());
+        const int div=cell.div;
+        auto& vertices=model.vertices;
+        const auto A=vertices[k].pos,B=vertices[k+1].pos,C=vertices[k+n].pos,D=vertices[k+n+1].pos;
+        const float tint=float(vertices[k].color&255);
+        // A border has exactly min(n0,n1) segments. Reuse indices
+        // from the west/north cells and collapse repeats in the outer
+        // strip. STRATA requires shared edges, not merely collinear ones.
+        auto tri=[&](uint32_t a,uint32_t b,uint32_t c) {
+            if(a!=b&&b!=c&&a!=c) emit(a,b,c);
+        };
+        for(int j=0;j<=div;++j)for(int i=0;i<=div;++i) {
+            float u=float(i)/div,v=float(j)/div;
+            uint32_t id=UINT32_MAX;
+            const bool edgeX=i==0||i==div,edgeZ=j==0||j==div;
+            if(edgeX&&edgeZ) id=k+(i?1:0)+(j?n:0);
+            else if(edgeX||edgeZ) {
+                const int other=edgeX?k+(i?1:-1):k+(j?n:-n);
+                const auto& adjacent=cells[other];
+                const int d=std::min(adjacent.div,div),step=div/d,t=edgeX?j:i;
+                const int q=(t+step/2)/step;
+                if(q==0 || q==d)
+                    id=k+(edgeX?(i?1:0)+(q?n:0):(j?n:0)+(q?1:0));
+                else if (other<k) {
+                    const int stride=adjacent.div+1;
+                    const int index=q*(adjacent.div/d);
+                    id=ids[adjacent.start+(edgeX?index*stride+stride-1:(stride-1)*stride+index)];
+                } else if((t-1+step/2)/step==q)
+                    id=ids[ids.size()-(edgeX?div+1:1)];
+                else if(edgeX) v=float(q)/d;
+                else u=float(q)/d;
+            }
+            if(id==UINT32_MAX) {
+                const float x=std::lerp(A.x,B.x,u),z=std::lerp(A.z,C.z,v);
+                const float h=std::lerp(std::lerp(A.y,B.y,u),std::lerp(C.y,D.y,u),v);
+                const auto ink=sample(k,x,z);
+                id=uint32_t(vertices.size());
+                auto& node=vertices.emplace_back();
+                node.pos={x,h+ink.lift,z};
+                node.nrm={};
+                node.color=0xff000000u|0x010101u*uint32_t(std::clamp(tint*ink.shade,0.f,255.f));
+            }
+            ids.push_back(id);
+            if(i&&j) {
+                const auto p=ids.size()-1;
+                const auto a=ids[p-div-2],b=ids[p-div-1],c=ids[p-1],d=ids[p];
+                if(i==j&&(i==1||i==div)) { tri(a,c,d);tri(a,d,b); }
+                else { tri(a,c,b);tri(b,c,d); }
+            }
+        }
+        return true;
+    }
+    void finish(aiverse::render::Model& model,int n) {
+        if(cells.empty())return;
+        // Filter the tread slope across one sample on either side.
+        // Triangle averages otherwise show the grid as teeth on oblique ribs.
+        for(int k=0;k<n*n;++k) {
+            const auto& cell=cells[k];
+            const int d=cell.div;
+            if(d<48 || marks[links[cell.head-1].mark].kind!=1) continue;
+            const auto A=model.vertices[k].pos,B=model.vertices[k+1].pos;
+            const auto C=model.vertices[k+n].pos,D=model.vertices[k+n+1].pos;
+            const float dx=B.x-A.x,dz=C.z-A.z;
+            const float step=std::max(dx,dz)/d;
+            for(int j=0;j<=d;++j)for(int i=0;i<=d;++i) {
+                auto& node=model.vertices[ids[cell.start+j*(d+1)+i]];
+                const float x=node.pos.x,z=node.pos.z;
+                if(sample(k,x,z).lift>=-.005f)continue;
+                const float gx=std::lerp(B.y-A.y,D.y-C.y,(z-A.z)/dz)/dx;
+                const float gz=std::lerp(C.y-A.y,D.y-B.y,(x-A.x)/dx)/dz;
+                node.nrm={ (sample(k,x-step,z).lift-sample(k,x+step,z).lift)/(2*step)-gx,
+                           1.f,(sample(k,x,z-step).lift-sample(k,x,z+step).lift)/(2*step)-gz };
+            }
+        }
+        // Move each shared support corner just once, after all subgrids
+        // sampled the unmodified triangle field.
+        for(int k=n+1;k<n*n;++k) if(cells[k].head) {
+            auto& v=model.vertices[k];
+            const auto ink=corners[k];
+            v.pos.y+=ink.lift;
+            v.color=0xff000000u|0x010101u*uint32_t(std::clamp((v.color&255)*ink.shade,0.f,255.f));
+        }
+        std::vector<Print>().swap(corners);
+    }
+    struct Hit { uint32_t a,b,c; float x,y,z; };
+    template<class P>
+    bool hit(int k,double u,double v,Hit& out,const P& positions) const {
+        if(cells.empty()||cells[k].div==1)return false;
+        const auto& cell=cells[k];
+        const int d=cell.div;
+        const int i=std::min(int(u*d),d-1),j=std::min(int(v*d),d-1);
+        const float s=float(u*d-i),t=float(v*d-j);
+        const auto a=cell.start+j*(d+1)+i;
+        if(i==0||j==0||i==d-1||j==d-1) {
+            const auto& origin=positions[ids[cell.start]];
+            const auto& end=positions[ids[cell.start+d*(d+2)]];
+            const double x=std::lerp(double(origin.x),double(end.x),u);
+            const double z=std::lerp(double(origin.z),double(end.z),v);
+            auto tri=[&](uint32_t a,uint32_t b,uint32_t c) {
+                if(a==b||b==c||a==c)return false;
+                const auto& A=positions[a];const auto& B=positions[b];const auto& C=positions[c];
+                auto area=[&](const auto& p,const auto& q){
+                    return (p.z-z)*(q.x-x)-(p.x-x)*(q.z-z);
+                };
+                const auto f=area(B,C),g=area(C,A),h=area(A,B);
+                if(std::min({f,g,h}) < -1e-6*(f+g+h))return false;
+                const auto r=1./(f+g+h);
+                out={a,b,c,float(f*r),float(g*r),float(h*r)};
+                return true;
+            };
+            // A corner belongs to both collapsed strips. The covering
+            // triangle can be in either one, including on the diagonal.
+            for(int side=0;side<2;++side) {
+                if(side ? i!=0&&i!=d-1 : j!=0&&j!=d-1)continue;
+                for(int q=0;q<d;++q) {
+                    const int I=side?i:q,J=side?q:j;
+                    const auto p=cell.start+J*(d+1)+I;
+                    const auto a=ids[p],b=ids[p+1],c=ids[p+d+1],e=ids[p+d+2];
+                    if(I==J&&(I==0||I==d-1)) {
+                        if(tri(a,c,e)||tri(a,e,b))return true;
+                    } else if(tri(a,c,b)||tri(b,c,e))return true;
+                }
+            }
+        }
+        if(s+t<=1)out={ids[a],ids[a+1],ids[a+d+1],1-s-t,s,t};
+        else out={ids[a+d+2],ids[a+1],ids[a+d+1],s+t-1,1-t,1-s};
+        return true;
+    }
+};
+}

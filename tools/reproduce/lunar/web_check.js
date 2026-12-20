@@ -11,20 +11,28 @@ async page => {
         const d = document.querySelector("canvas").dataset;
         const [east, south, distance] = JSON.parse(d.pose);
         const [lat, lon, seed] = JSON.parse(d.location);
-        const pages = JSON.parse(d.strataPages || "{}")[distance > 630000 ? "globe" : "ground"];
-        return {east, south, distance, lat, lon, seed, strata:d.strata, macro:Number(d.macro), pages};
+        const tiles=JSON.parse(d.orbitTiles || "{}");
+        const track=d.track, trackVertices=Number(d.trackVertices);
+        const pages = JSON.parse(d.strataPages || "{}")[distance >= 235000 ? "globe" : "ground"];
+        const eyeHeight=Number(d.eyeHeight), eye=JSON.parse(d.eye);
+        const range=document.querySelector("#range").textContent;
+        const sunlight=JSON.parse(d.sunDirection), lamps=Number(d.lamps), daylight=Number(d.daylight);
+        const shadowTexel=Number(d.shadowTexel), fixed=Number(d.moonCentred);
+        return {east, south, distance, eyeHeight, eye, range, tiles, track, trackVertices, sunlight, lamps, daylight, shadowTexel, fixed, lat, lon, seed, strata:d.strata, macro:Number(d.macro), pages};
     });
     const capture = async (name, macro) => {
         await page.waitForFunction(() => {
             const d = document.querySelector("canvas").dataset;
-            const source = JSON.parse(d.pose)[2] > 630000 ? "globe" : "ground";
+            const source = JSON.parse(d.pose)[2] >= 235000 ? "globe" : "ground";
             const p = JSON.parse(d.strataPages || "{}")[source];
             return p?.faults || (p?.ready && !p.pending && d.strata && d.strata !== "OFF");
         }, null, {timeout});
         const pose = await state();
         check(pose.pages && !pose.pages.faults && pose.pages.activeBytes <= pose.pages.budgetBytes,
             name+" failed STRATA residency");
-        check(pose.macro === macro, name+" unexpected MACRO "+pose.macro);
+        check(pose.eyeHeight>=.01999 && pose.range.includes("↕") && pose.range.includes("↔"),
+            name+" missing height or radius");
+        check(macro == null || pose.macro === macro, name+" unexpected MACRO "+pose.macro);
         await page.screenshot({path:name+".png", timeout});
         frames.push({name, ...pose});
         return pose;
@@ -56,18 +64,35 @@ async page => {
         const timing = await page.evaluate(() => Object.fromEntries(
             performance.getEntriesByType("mark").filter(e => e.name.startsWith("lunar-"))
                 .map(e => [e.name, Math.round(e.startTime)])));
+        const route = await page.evaluate(()=>Module.track&&{
+            name:new URLSearchParams(location.search).get("track"),...Module.track,range:Module.trackRange
+        });
+        if(route){
+            await settle(route.range);
+            // Even a fully compacted sole must retain its fine powder bed.
+            const view=await capture("track-"+route.name,route.range===.02 ? 3 : undefined);
+            check(view.track===route.name && view.trackVertices>0 && Math.abs(view.lat-route.lat)<1e-7 &&
+                Math.abs(view.lon-route.lon)<1e-7, "track did not load at bookmark");
+            check(!errors.length, "track browser errors: "+errors.join(" | "));
+            return {timing,frames,errors};
+        }
         const orbit = await capture("globe", 0);
+        check(orbit.tiles.visible[0]===12 && orbit.tiles.active<=3,"orbital tile priority");
+        check(orbit.trackVertices>0,"Apollo footprint mesh missing");
         check(orbit.distance === 4200000 && !orbit.seed, "unexpected opening pose");
+        check(orbit.fixed===1 && orbit.daylight===1 && orbit.lamps===0, "unexpected Apollo lighting");
         await page.keyboard.press("Space", {delay:180});
         await page.waitForTimeout(600);
         check((await state()).distance === orbit.distance, "Space started an automatic descent");
         await wheel(1200);
-        await capture("km", 0);
+        const nearTiles=(await capture("km", 0)).tiles;
+        check(!nearTiles.active && !nearTiles.ready.length && !nearTiles.visible.length,
+            "orbital requests survived descent");
         await wheel(40);
         check(!(await capture("site", 0)).seed, "missed Apollo 11");
-        for (const [d,k] of [[.5,1],[.12,2],[.02,3]]) {
+        for (const [d,k] of [[1,1],[.12,2],[.02,3]]) {
             await wheel(d);
-            await capture("macro"+k, k);
+            check(!(await capture("macro"+k, k)).seed, "Apollo site changed during zoom");
         }
         await wheel(40);
         const before = await state();
@@ -79,21 +104,68 @@ async page => {
         await settle(4200000);
         // Rotate from the Apollo anchor to the Copernicus inset with a real drag.
         await page.mouse.move(640, 360);
+        await page.waitForTimeout(500);
         await page.mouse.down();
         await page.waitForTimeout(500);
         await page.mouse.move(792, 399, {steps:8});
         await page.waitForTimeout(500);
         await page.mouse.up();
         const target = await capture("picked", 0);
+        check(target.fixed && target.sunlight.every((x,i)=>Math.abs(x-orbit.sunlight[i])<1e-6) &&
+            Math.hypot(...target.eye.map((x,i)=>x-orbit.eye[i]))>1000000, "camera or Sun moved in the wrong frame");
         check(target.seed && Math.abs(target.lat-9.62)<.15 && Math.abs(target.lon+20.08)<.15,
             "missed Copernicus at "+target.lat+", "+target.lon);
         for (const [d,name] of [[250000,"cop250"],[5000,"cop5"],[1200,"copkm"]]) {
             await wheel(d);
             check((await capture(name, 0)).seed === target.seed, "landing target drift");
         }
+        await wheel(17);
+        const approach = await capture("approach17", 0);
+        await page.mouse.move(640, 530);
+        await page.waitForTimeout(600);
+        await page.mouse.down();
+        await page.waitForTimeout(150);
+        await page.mouse.move(640, 185, {steps:20});
+        await page.waitForTimeout(200);
+        await page.mouse.up();
+        await page.waitForTimeout(800);
+        const low = await capture("grazing17", 3);
+        check(low.shadowTexel>0 && low.shadowTexel<.00012 && approach.shadowTexel<.05, "shadow footprint too coarse");
+        check(Math.abs(low.distance-17)<.001 && Math.abs(low.eyeHeight-.02)<.0001 &&
+            low.seed === approach.seed && low.lat === approach.lat && low.lon === approach.lon,
+            "tilting moved the target or did not reach minimum clearance");
+        await page.keyboard.press("KeyD", {delay:400});
+        await page.waitForTimeout(400);
+        const walked = await state();
+        const delta = Math.hypot(walked.east-low.east, walked.south-low.south);
+        check(delta>0 && delta<.04, "near-ground WASD travelled "+delta+" m");
+        await page.keyboard.press("h", {delay:160});
+        await settle(16);
+        const horizon = await capture("horizon16");
+        check(horizon.eyeHeight>1 && horizon.eyeHeight<6, "unexpected walking height");
         for (const key of ["globe", "site", "cop5"]) {
             check(frames.find(f => f.name === key).pages.readBytes > 0, key+" did not fetch STRATA pages");
         }
+        await page.keyboard.press("Home", {delay:160});
+        await settle(4200000);
+        const marker=await page.evaluate(()=>{
+            const nodes=[...document.querySelectorAll("#markers span")];
+            const pin=nodes.find(el=>el.dataset.site!=="A11_LM");
+            if(!pin)return null;
+            const rect=pin.getBoundingClientRect();
+            const row=Module.sites.find(s=>s[0]===pin.dataset.site);
+            return {x:rect.x+rect.width/2,y:rect.y+rect.height/2,row};
+        });
+        check(marker, "missing orbital catalogue");
+        await page.mouse.move(marker.x,marker.y);
+        await page.waitForFunction(name=>!document.querySelector("#markerList").hidden &&
+            document.querySelector("#markerList").textContent.includes(name),marker.row[1],{timeout});
+        await page.screenshot({path:"catalogue.png",timeout});
+        await page.mouse.click(marker.x,marker.y,{delay:180});
+        await page.waitForTimeout(400);
+        const chosen=await state();
+        check(Math.abs(chosen.lat-marker.row[2])<.000001 && Math.abs(chosen.lon-marker.row[3])<.000001,
+            "marker did not centre its catalogue position");
         check(!errors.length, "browser errors: "+errors.join(" | "));
         return {timing,frames,errors};
     } finally {

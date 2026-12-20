@@ -11,7 +11,7 @@ namespace lunar::flight {
 // WebGL 2 cannot bind the desktop virtual sun atlas and page table.
 // Fit the available directional map in local landing metres before beginScene.
 inline void webShadows(aiverse::render::Renderer3D& renderer,
-                       const aiverse::render::Camera3D& camera,bool local=true,bool lander=true) {
+                       const aiverse::render::Camera3D& camera,bool local=true,bool lander=true,bool virtualSun=false) {
     namespace r=aiverse::render;
     const auto quality=local ? r::ShadowQuality::High : r::ShadowQuality::Off;
     if (renderer.shadowQuality()!=quality) renderer.setShadowQuality(quality);
@@ -25,13 +25,27 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // Keep an up-sun caster even if it is behind the camera. Extending
     // depth along the light ray does not dilute the lateral texel density.
     const float casterDepth=5.f/rise;
-    const bool horizon=camera.pitch<=camera.fovY*.5f+.15f;
+    const float topAngle=camera.pitch-camera.fovY*.5f;
+    // A continuous transition avoids resizing the projection on a single
+    // mouse step. The full grazing fit starts as the horizon enters view.
+    const float u=std::clamp((.30f-topAngle)/.30f,0.f,1.f);
+    const float grazing=virtualSun ? (topAngle<=.15f ? 1.f : 0.f) : u*u*(3.f-2.f*u);
     // A grazing inspection at 2 cm must not inherit the 18 m walking fit.
     const float walk=std::clamp((d-.4f)/3.6f,0.f,1.f);
-    const float reach=std::clamp(horizon ? std::max(18.f*walk*walk,1.8f*d) : 1.35f*d,.018f,180.f);
+    const float low=std::max(18.f*walk*walk,1.8f*d);
+    const float reach=std::clamp(std::lerp(1.35f*d,low,grazing),.018f,180.f);
     const float relief=std::max(.004f,.18f*reach);
     const r::float3 half{reach,relief,reach};
-    auto lo=camera.target-half,hi=camera.target+half;
+    auto centre=camera.target;
+    // The eye lies at most d behind the target. Shift only the wasted rear
+    // portion of the footprint toward the visible slope. At full grazing,
+    // 1.8d - .75d still covers the eye. Translate in the light plane so
+    // the depth interval and up-sun caster coverage are unchanged.
+    const auto offset=camera.target-camera.eye();
+    const r::float3 flat{offset.x,0.f,offset.z};
+    const float macro=std::clamp((.5f-d)/.35f,0.f,1.f);
+    if (!virtualSun) centre=centre+(flat-sun*r::dot(flat,sun))*(.75f*grazing*macro);
+    auto lo=centre-half,hi=centre+half;
     // At walking scale keep the landing pads and the entire down-sun
     // projection in the same map even when panning away from the vehicle.
     // Close inspection instead fits the receiver patch, with the same depth.

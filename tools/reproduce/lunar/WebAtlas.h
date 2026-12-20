@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <fstream>
 #include <numbers>
+#include <numeric>
 #include <vector>
 
 namespace lunar::flight {
@@ -33,6 +34,38 @@ class WebAtlas {
         }
         return true;
     }
+    // Equirectangular samples converge along a parallel. Match the physical
+    // meridional footprint with a wrapped triangular filter before sampling
+    // the tangent mesh. Two sliding box filters cost O(columns) per row.
+    template<int cols,int rows,class T>
+    static void filterCaps(std::vector<T>& data,bool reflectance) {
+        std::vector<float> row(cols),scratch(cols);
+        for (int j=0;j<rows;++j) {
+            const double polar=(std::min(j,rows-1-j)+.5)*pi/rows;
+            if (polar>=pi/6) continue;
+            const int radius=std::min(cols/2-1,int(.5/std::sin(polar)));
+            T* src=data.data()+j*cols;
+            std::copy_n(src,cols,row.begin());
+            for (int pass=0;pass<2;++pass) {
+                double sum=0;
+                for (int k=-radius;k<=radius;++k) sum+=row[(cols+k)%cols];
+                for (int i=0;i<cols;++i) {
+                    scratch[i]=float(sum/(2*radius+1));
+                    sum+=row[(i+radius+1)%cols]-row[(cols+i-radius)%cols];
+                }
+                row.swap(scratch);
+            }
+            // The optical mosaic contains alternating dark and exposed
+            // longitude sectors around the poles. Where its coverage is
+            // unreliable, fade to the local mean reflectance of the cap.
+            // Retain the LOLA terrain and its real relief all the way in.
+            const float t=std::clamp(float((polar*180/pi-2.)/5.),0.f,1.f);
+            const float blend=reflectance ? t*t*(3-2*t) : 1.f;
+            const float mean=reflectance ? float(std::accumulate(row.begin(),row.end(),0.)/cols) : 0.f;
+            for (int i=0;i<cols;++i) src[i]=T(std::lround(mean+blend*(row[i]-mean)));
+        }
+    }
+
     template<class T>
     static std::array<float,2> poles(const std::vector<T>& q,int cols) {
         double north=0,south=0;
@@ -54,9 +87,28 @@ class WebAtlas {
             return p[i]+(p[r]-p[i])*u;
         };
         const float first=row(b);
-        // Longitudes converge to a single value at either geographic pole.
-        if (caps && y<0) return first+((*caps)[0]-first)*float(-2*y);
-        if (caps && y>rows-1) return first+((*caps)[1]-first)*float(2*(y-(rows-1)));
+        // Bilinear latitude creates steps in the normals at every parallel.
+        // On the polar cap reconstruct the meridional derivative continuously
+        // with a cubic B-spline, reflecting across the pole and rotating
+        // longitude by pi to reach the opposite half of the same cap.
+        const double edge=std::min(y+.5,rows-.5-y);
+        if (caps && edge<rows/18.) {
+            auto mirrored=[&](int j) {
+                if (j>=0 && j<rows) return row(j);
+                const int k=j<0 ? -j-1 : 2*rows-1-j;
+                const T* p=q.data()+k*cols;
+                const int l=(i+cols/2)%cols;
+                return float(p[l]+(p[(l+1)%cols]-p[l])*u);
+            };
+            const int k=int(std::floor(y));
+            const float f=float(y-k),g=1.f-f;
+            const float cubic=(g*g*g*mirrored(k-1)+(4-6*f*f+3*f*f*f)*mirrored(k)
+                +(4-6*g*g+3*g*g*g)*mirrored(k+1)+f*f*f*mirrored(k+2))/6.f;
+            const float centre=std::min(float(edge)*2,1.f);
+            const float value=std::lerp((*caps)[y>rows/2],cubic,centre*centre*(3-2*centre));
+            const float t=std::clamp(float(5.-90.*edge/rows),0.f,1.f);
+            return std::lerp(first+(row(d)-first)*float(y-b),value,t*t*(3-2*t));
+        }
         return first+(row(d)-first)*float(y-b);
     }
 public:
@@ -75,6 +127,8 @@ public:
             !in.read(reinterpret_cast<char*>(map.data()),map.size()) ||
             !in.read(reinterpret_cast<char*>(inset.data()),inset.size()) ||
             in.peek()!=std::char_traits<char>::eof()) return false;
+        filterCaps<w,h>(global,false);
+        filterCaps<cw,ch>(map,true);
         poleHeight=poles(global,w);
         poleColour=poles(map,cw);
         globe.swap(global); crater.swap(local); colour.swap(map); localColour.swap(inset);
