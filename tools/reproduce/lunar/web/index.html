@@ -26,7 +26,7 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 </style>
 <canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, масштаб колёсиком мыши."></canvas>
 <main>
-<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div></div></header>
+<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
 <footer>
 <div><div class="caption"></div><h1>Луна</h1><div id="stream" role="status"></div></div>
 <div class="controls">
@@ -206,6 +206,14 @@ var Module={
   };
 })();
 __STRATA_WORKER__
+// Show only actual receiver use. A request can still be refused by the
+// renderer or wait for page feedback for several frames.
+const sunLabel=document.getElementById('sun');
+new MutationObserver(()=>{
+  const s=JSON.parse(canvas.dataset.sunVsm||'{}');
+  const label=s.admitted&&s.draws>0?'SUN VSM · '+s.draws:s.requested?'SUN VSM · WAIT':'';
+  if(sunLabel.textContent!==label)sunLabel.textContent=label;
+}).observe(canvas,{attributes:true,attributeFilter:['data-sun-vsm']});
 const runtime=document.createElement('script');
 runtime.src=assets.script.path;
 runtime.integrity=assets.script.integrity;

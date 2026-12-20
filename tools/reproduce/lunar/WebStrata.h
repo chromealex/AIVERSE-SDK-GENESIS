@@ -54,7 +54,7 @@ class WebStrata {
         ws::PortableLodHistory history;
         WebIndexPages pages;
         Model alias;
-        bool ready=false;
+        bool ready=false,retained=true;
         void clear(Device& dev) {
             stream.shutdown(dev);
         }
@@ -90,6 +90,12 @@ public:
     int minDepth=-1,maxDepth=-1;
     bool upload(Device& dev,Model& m,const std::string& name) {
         device=&dev;
+#ifdef AIVERSE_WITH_WEBGPU
+        // This engine revision only stages the portable indexed route
+        // on Metal, Vulkan, GLES3 and GL33. Do not start a doomed worker.
+        if (dev.info().backend==aiverse::gfx::Backend::WebGPU)
+            return aiverse::render::uploadModel(dev,m);
+#endif
         if (m.meshes.size()!=1 || m.meshes[0].primitives.size()!=1 || m.nodes.size()!=1)
             return aiverse::render::uploadModel(dev,m);
         const auto& p=m.meshes[0].primitives[0];
@@ -99,14 +105,18 @@ public:
         cut.key=ws::cookKey(m,{},true,false);
         char key[48];
         std::snprintf(key,sizeof(key),"v1-%016llx",static_cast<unsigned long long>(cut.key.signature));
+        // Keep only the original vertex/index arrays until the cache
+        // lookup resolves. Snapshot always reads the current WASM heap
+        // after any memory growth. release() cancels before freeing them.
+        if (!aiverse::render::uploadModel(dev,m,false,true,true)) return false;
         EM_ASM({
             if (Module['cookStrata']) Module['cookStrata']({
                 key:UTF8ToString($8),name:UTF8ToString($9),tag:$0,nv:$1,ni:$2,nm:$3,material:$4,
-                v:HEAPU8.slice($5,$5+$1*$6),i:HEAPU8.slice($7,$7+$2*4)
+                snapshot:()=>({v:HEAPU8.slice($5,$5+$1*$6),i:HEAPU8.slice($7,$7+$2*4)})
             });
         },cut.tag,m.vertices.size(),m.indices.size(),m.materials.size(),p.material,
           m.vertices.data(),sizeof(aiverse::render::ModelVertex),m.indices.data(),key,name.c_str());
-        return aiverse::render::uploadModel(dev,m);
+        return true;
     }
     bool active(const Model& m) const {
         return std::any_of(cuts.begin(),cuts.end(),[&](auto& c){return c->source==&m && c->ready;});
@@ -114,6 +124,13 @@ public:
     void begin(const aiverse::render::Camera3D& camera,int w,int h) {
         minDepth=maxDepth=-1;
         if (!device) return;
+        for (auto& item:cuts) if (item->retained && !EM_ASM_INT({
+            return Module['strataNeedsSource']?.($0) ? 1 : 0;
+        },item->tag)) {
+            std::vector<aiverse::render::ModelVertex>{}.swap(item->source->vertices);
+            std::vector<uint32_t>{}.swap(item->source->indices);
+            item->retained=false;
+        }
         receive();
         for (auto& item:cuts) {
             auto& c=*item;

@@ -11,7 +11,7 @@ namespace lunar::flight {
 // WebGL 2 cannot bind the desktop virtual sun atlas and page table.
 // Fit the available directional map in local landing metres before beginScene.
 inline void webShadows(aiverse::render::Renderer3D& renderer,
-                       const aiverse::render::Camera3D& camera,bool local=true) {
+                       const aiverse::render::Camera3D& camera,bool local=true,bool lander=true) {
     namespace r=aiverse::render;
     const auto quality=local ? r::ShadowQuality::High : r::ShadowQuality::Off;
     if (renderer.shadowQuality()!=quality) renderer.setShadowQuality(quality);
@@ -26,14 +26,16 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // depth along the light ray does not dilute the lateral texel density.
     const float casterDepth=5.f/rise;
     const bool horizon=camera.pitch<=camera.fovY*.5f+.15f;
-    const float reach=std::clamp(horizon ? std::max(18.f,1.8f*d) : 1.35f*d,.018f,180.f);
+    // A grazing inspection at 2 cm must not inherit the 18 m walking fit.
+    const float walk=std::clamp((d-.4f)/3.6f,0.f,1.f);
+    const float reach=std::clamp(horizon ? std::max(18.f*walk*walk,1.8f*d) : 1.35f*d,.018f,180.f);
     const float relief=std::max(.004f,.18f*reach);
     const r::float3 half{reach,relief,reach};
     auto lo=camera.target-half,hi=camera.target+half;
     // At walking scale keep the landing pads and the entire down-sun
     // projection in the same map even when panning away from the vehicle.
     // Close inspection instead fits the receiver patch, with the same depth.
-    if (horizon || d>=2.f) {
+    if (lander && d>=2.f && std::hypot(camera.target.x,camera.target.z)<reach+18.f) {
         constexpr float pads=5.f;
         const float dx=-sun.x*casterDepth,dz=-sun.z*casterDepth;
         lo.x=std::min(lo.x,-pads+std::min(0.f,dx));

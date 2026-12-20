@@ -35,7 +35,10 @@ struct SurfaceCharts {
         const double ratio=2.37;
         // Keep the near field at subpixel to pixel scale rather than
         // stretching a single 3.2 mm texel across several screen pixels.
-        const double octave=std::max(0.,std::log(d/.019)/std::log(ratio));
+        // Settle on the 251 km chart before the globe overlaps the
+        // ground. Two transparent shells sort by object, not by pixel:
+        // a second chart above the ground could obscure the entire globe.
+        const double octave=std::clamp(std::log(d/.019)/std::log(ratio),0.,19.);
         const int level=int(octave);
         const float u=float(octave-level);
         weight=u*u*(3.f-2.f*u);

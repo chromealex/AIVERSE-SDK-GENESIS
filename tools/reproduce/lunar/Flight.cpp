@@ -13,6 +13,9 @@
 #include "engine/data/PngWriter.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
+#include "engine/render/SunShadowRigidPose.h"
+#include "engine/render/SunShadowCasterPages.h"
+#include <utility>
 
 #include <atomic>
 #include <cstdlib>
@@ -391,6 +394,41 @@ struct Flight {
         return float(std::clamp(Navigation::blend(d,fieldNear,fieldFar),.001,.985));
     }
 
+    // The isolated Copernicus still has one finite authored domain: the
+    // complete patch and its offscreen stones. A visible STRATA frontier
+    // cannot certify the surrounding Moon, even when residency has settled.
+    bool finiteStill(const gfx::Device& dev) const {
+        return dev.info().backend==gfx::Backend::Metal && options.shadows &&
+            options.mode==Mode::Still && !options.horizon && !surfaceReady &&
+            !sitesReady && patchReady && patch.uploaded && patch.model &&
+            options.distance<=fieldNear && patch.fragments.empty();
+    }
+    bool requestPatchSun(const gfx::Device& dev,double distance,double units) {
+        if (!finiteStill(dev) || temporal || units!=1 || distance>fieldNear) return false;
+        // Eager preparation stores all stones in this same immutable model.
+        // The flight has a single patch lifetime in this mode. Its opaque
+        // material variants differ only in appearance, never in coverage.
+        const auto& model=*patch.model;
+        render::SunVsmWorldBounds bounds;
+        if (!model.vb.valid() || !model.ib.valid() || !model.clips.empty() ||
+            !render::sunVsmRigidPoseBounds(model,render::mat4{},model.bindWorld,bounds)) return false;
+        for (const auto* materials:{&model.materials,&std::as_const(patch.bare),&std::as_const(patch.appearance)})
+            for (const auto& m:*materials)
+                if (m.alpha!=render::AlphaMode::Opaque || m.transparent || m.shaderGraph) return false;
+        return renderer.setSunVsmSourceBounds(bounds.lo,bounds.hi) &&
+            renderer.requestSunVsmLighting(1);
+    }
+    void reportSun() {
+        const auto& s=renderer.sunVsmLightingStats();
+        const auto* pages=renderer.sunVsmCasterPages();
+        std::printf("Lunar SunVsm requested=%d admitted=%d modelDraws=%llu fallbackDraws=%llu "
+                    "complete=%d binding=%d refusal=%d casters=%zu pages=%zu\n",
+            int(s.requested),int(s.admitted),(unsigned long long)s.modelDraws,
+            (unsigned long long)s.conventionalModelDraws,int(pages && pages->stats().roster.complete),
+            int(pages && pages->stats().sampleBindingReady),pages ? int(pages->stats().refusal) : -1,
+            pages ? pages->stats().encodedCasters : 0,size_t(pages ? pages->stats().depth.jobsScheduled : 0));
+    }
+
     void frame(gfx::Device& dev,double dt) {
         if (profileMemory()) memorySample("frame");
         if (status==Failed) return fail("initialization or readback");
@@ -449,7 +487,7 @@ struct Flight {
             settled=stable>=(tour ? 3 : 12) || settle>=(tour ? 90 : 600);
         }
         // A streamed still must wait for actual residency before readback.
-        const bool immediate=options.mode==Mode::Still && !nav.horizon && !surfaceReady;
+        const bool immediate=options.mode==Mode::Still && !nav.horizon && !surfaceReady && !finiteStill(dev);
         const bool record=!options.profile && !interactive() && status==Idle && (immediate || (settle++>=warmup && settled));
         if (record) capture(dev);
         const double d=nav.distance;
@@ -566,7 +604,14 @@ struct Flight {
             trimmedLevel=active;
         }
 #endif
+        if (finiteStill(dev)) {
+            renderer.setModelInstancingEnabled(false);
+            renderer.setModelMultiDrawEnabled(false);
+            renderer.setGpuAuthoredDrawEnabled(false);
+            renderer.setModelLodEnabled(false);
+        }
         renderer.beginScene(temporal ? prisma.jitteredCamera(camera,rw,rh) : camera,rw,rh);
+        const bool requestedSun=requestPatchSun(dev,d,units);
         if (firstFrame) rendererSample("beginScene");
         ecs.each<Body>([&](Entity id,const Body& body) {
             if (body.local && d<=4000 && !away) {
@@ -606,7 +651,13 @@ struct Flight {
         renderer.setMacroAutoDetail(nav.showDetail && units==1);
         renderer.render(pass,&prisma);
         if (firstFrame || record) rendererSample("render");
+        if (firstFrame || record || (requestedSun && profileMemory())) reportSun();
         renderer.resolvePrisma();
+        // Drain completed sun depth targets after zoom/quality transitions.
+        // Leave in-flight targets on the engine's retirement queue.
+        if (renderer.pendingTargetRetirements()) (void)renderer.collectRetiredTargets();
+        if (renderer.pendingProgramRetirements()) (void)renderer.collectRetiredPrograms();
+        if (prisma.pendingTargetRetirements()) (void)prisma.collectRetiredTargets();
         if (record || (options.profile && firstFrame))
             std::printf("Lunar sky=%d taa=%d jitter=%d\n",int(prisma.stats().physicalSkyEncoded),
                 int(prisma.stats().temporalResolved),int(prisma.stats().temporalJittered));

@@ -14,6 +14,9 @@
 #include "engine/core/ECS.h"
 #include "engine/render/Model.h"
 #include "engine/render/Prisma.h"
+#ifdef AIVERSE_WITH_WEBGPU
+#include "engine/render/SunShadowCasterPages.h"
+#endif
 #include "engine/render/Renderer3D.h"
 
 #include <emscripten.h>
@@ -55,6 +58,36 @@ struct Apollo {
     double east=0,south=0,distance=0;
 
     WebGround groundGrid;
+#ifdef AIVERSE_WITH_WEBGPU
+    bool virtualSun=false,firstLanding=true;
+    std::unique_ptr<render::Model> localSun;
+    uint64_t sunEpoch=1;
+    // The local view has a 2 km far plane. Copy only complete concentric
+    // rings out to 3 km, well beyond the view and inside SunVSM's 8 km limit.
+    // These are the original triangles, normal field and chart coordinates.
+    void prepareSun(const render::Model& src) {
+        auto m=std::make_unique<render::Model>();
+        size_t n=0;
+        while (n<src.vertices.size()) {
+            auto pos=src.vertices[n].pos;
+            if (std::hypot(pos.x,pos.z)>3000.f) break;
+            ++n;
+        }
+        n=WebGround::n*WebGround::n+
+            ((n-WebGround::n*WebGround::n)/WebGround::spokes)*WebGround::spokes;
+        m->vertices.assign(src.vertices.begin(),src.vertices.begin()+n);
+        for (size_t j=0;j<src.indices.size();j+=3) {
+            if (std::max({src.indices[j],src.indices[j+1],src.indices[j+2]})>=n) break;
+            m->indices.insert(m->indices.end(),src.indices.begin()+j,src.indices.begin()+j+3);
+        }
+        m->materials=src.materials;
+        m->nodes.emplace_back().mesh=0;
+        auto& prim=m->meshes.emplace_back().primitives.emplace_back();
+        prim.indexCount=m->indices.size(); prim.vertexCount=n; prim.material=0;
+        m->finalize();
+        localSun=std::move(m);
+    }
+#endif
     bool surfaceReady=false;
     int lastTier=-1;
     double previous=orbitM;
@@ -79,10 +112,24 @@ struct Apollo {
         if (&model==&ground) {
             if (!groundGrid.build(*model,patch.lat,patch.lon)) return fail("terrain grid");
         }
+#ifdef AIVERSE_WITH_WEBGPU
+        if (&model==&ground && virtualSun) prepareSun(*model);
+#endif
         if (&model==&lander && !lunar::pleatLander(*model)) return fail(path+" blanket geometry");
         const bool ok=&model==&lander ? render::uploadModel(*device,*model) :
             strata.upload(*device,*model,&model==&ground?"ground":"globe");
         if (!ok) return fail(path+" upload");
+#ifdef AIVERSE_WITH_WEBGPU
+        if (&model==&ground && localSun) {
+            localSun->images=model->images;
+            for (auto& im:localSun->images) { im.borrowedTexture=true; im.virtualAlphaMask={}; }
+            if (!render::uploadModel(*device,*localSun)) {
+                render::releaseModel(*device,*localSun);
+                localSun.reset();
+            }
+            ++sunEpoch;
+        }
+#endif
         auto entity=world.create();
         world.add<Body>(entity,Body{model.get()});
         if (&model==&ground) landscape.push_back(entity);
@@ -103,6 +150,13 @@ struct Apollo {
             landscape.push_back(world.create());
             world.add<Body>(landscape.back(),Body{stones.get()});
             surfaceReady=true;
+#ifdef AIVERSE_WITH_WEBGPU
+            if (firstLanding) {
+                firstLanding=false;
+                double bookmark=EM_ASM_DOUBLE({return Number(new URLSearchParams(location.search).get('landing'));});
+                if (bookmark>=.02 && bookmark<=450) world.get<Navigation>(view).set(bookmark);
+            }
+#endif
             EM_ASM({ Module['siteReady'](); });
         }
         return true;
@@ -111,6 +165,9 @@ struct Apollo {
     void retarget(gfx::Device& dev,uint32_t next) {
         for (auto entity:landscape) world.destroy(entity);
         landscape.clear();
+#ifdef AIVERSE_WITH_WEBGPU
+        if (localSun) { render::releaseModel(dev,*localSun); localSun.reset(); }
+#endif
         for (auto* mesh:{&stones,&ground}) if (*mesh) {
             strata.release(dev,**mesh);
             render::releaseModel(dev,**mesh);
@@ -126,8 +183,23 @@ struct Apollo {
         device=&dev;
         renderReady=renderer.init(dev);
         if (!renderReady) return fail("Renderer3D");
+#ifdef AIVERSE_WITH_WEBGPU
+        virtualSun=dev.info().backend==gfx::Backend::WebGPU && dev.maxFragmentTextureSlots()>26
+            && dev.supportsPersistentDepthAtlas();
+        if (virtualSun) {
+            renderer.setModelMultiDrawEnabled(false);
+            renderer.setGpuAuthoredDrawEnabled(false);
+        }
+#endif
         postReady=prisma.init(dev);
         if (!postReady) return fail("PRISMA");
+#ifdef AIVERSE_WITH_WEBGPU
+        // The current SunVSM receiver ABI requires single-sample colour
+        // without temporal resolve. Use PRISMA's spatial AA on that route.
+        if (virtualSun)
+            prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"fxaa"}]})"),Json());
+        else
+#endif
         // PRISMA suppresses FXAA on frames with a successful temporal resolve.
         prisma.configure(Json::parse(R"({"hdr":"on","effects":[
             {"type":"temporalResolve","historyWeight":0.86,"jitterPixels":0.5,"minQuality":"high"},
@@ -181,7 +253,10 @@ struct Apollo {
         if (!surfaceReady) nav.distance=std::max(nav.distance,650000.);
         if ((nav.distance>220 && nav.goal>220) || nav.distance<.35) nav.horizon=false;
         const double d=nav.distance;
-        orbital.update(dev,location,d);
+        if (ready) orbital.update(dev,location,d);
+        if ((frames%60)==0) EM_ASM({
+            Module['canvas'].dataset.wasmBytes=HEAPU8.buffer.byteLength;
+        });
         orbital.bind(*globe);
         const float units=float(std::min(1.,1200./d));
         // Leave the horizontal approach before orbiting through the landing
@@ -214,15 +289,23 @@ struct Apollo {
         prisma.setPhysicalSky(lunarSky(location.lat,units,true));
         location.previous=camera;
         location.radius=1737400.f*units;
-        webShadows(renderer,camera,d<=450);
+        webShadows(renderer,camera,d<=450,seed==0);
         if (!field.update(dev,groundGrid,camera.target.x,camera.target.z,d,seed,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;
         }
         strata.begin(camera,w,h);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         renderer.setMacroAutoDetail(false);
+#ifdef AIVERSE_WITH_WEBGPU
+        const bool vsm=virtualSun && localSun && d<=24 && surfaceReady &&
+            renderer.setSunVsmSourceBounds({-3200,-3200,-3200},{3200,3200,3200}) &&
+            renderer.setSunVsmAudience({1,3,1,UINT32_MAX,0}) && renderer.requestSunVsmLighting(sunEpoch);
+#endif
         const int tier=field.level();
         const float orbit=float(Navigation::blend(d,345000,630000));
+#ifdef AIVERSE_WITH_WEBGPU
+        int refused=0;
+#endif
         world.each<Body>([&](Entity id,const Body& body) {
             render::ModelDraw draw;
             draw.model=body.model;
@@ -254,9 +337,17 @@ struct Apollo {
                     if (seed || d>2000) return;
                 } else if (body.model==stones.get() && d>2000) return;
             }
+#ifdef AIVERSE_WITH_WEBGPU
+            if(vsm && body.model==ground.get()) draw.model=localSun.get();
+#endif
             strata.select(draw);
             if(body.model==globe.get() && draw.model!=body.model) orbital.bind(const_cast<render::Model&>(*draw.model));
             renderer.drawModel(draw);
+#ifdef AIVERSE_WITH_WEBGPU
+            if (vsm && !refused && renderer.sunVsmCasterPages() &&
+                renderer.sunVsmCasterPages()->roster().stats().refusal!=render::SunVsmCasterRefusal::None)
+                refused=body.model==ground.get()?1:body.model==stones.get()?2:body.model==lander.get()?3:4;
+#endif
             if (body.model==ground.get() && charts.weight>.001f) {
                 // Bias toward the eye along each projected ray, preserving
                 // screen coverage while avoiding coplanar depth flicker.
@@ -274,6 +365,21 @@ struct Apollo {
         pass.clearColor[3]=1;
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
+#ifdef AIVERSE_WITH_WEBGPU
+        const auto& sun=renderer.sunVsmLightingStats();
+        const auto* pages=renderer.sunVsmCasterPages();
+        EM_ASM({
+            Module['canvas'].dataset.sunVsm=JSON.stringify({requested:!!$0,admitted:!!$1,draws:$2,fallbacks:$3,refusal:$4,casters:$5,jobs:$6,complete:$7,binding:$8,source:$9});
+        },int(vsm),int(sun.admitted),int(sun.modelDraws),int(sun.pipelineFallbacks),
+          pages?int(pages->stats().refusal):-1,pages?int(pages->stats().encodedCasters):0,
+          pages?int(pages->stats().depth.jobsScheduled):0,int(pages && pages->stats().roster.complete),
+          int(pages && pages->stats().sampleBindingReady),refused);
+#endif
+        // Drain completed sun depth targets after zoom/quality transitions.
+        // Leave in-flight targets on the engine's retirement queue.
+        if (renderer.pendingTargetRetirements()) (void)renderer.collectRetiredTargets();
+        if (renderer.pendingProgramRetirements()) (void)renderer.collectRetiredPrograms();
+        if (prisma.pendingTargetRetirements()) (void)prisma.collectRetiredTargets();
         if (++frames==12) {
             const auto& stats=prisma.stats();
             const auto* report=prisma.effectReport(prisma.viewId());
@@ -304,8 +410,13 @@ struct Apollo {
         pilot.cancel();
         field.release(*device);
         strata.shutdown(*device);
+#ifdef AIVERSE_WITH_WEBGPU
+        if (localSun) render::releaseModel(*device,*localSun);
+#endif
         if (globe && orbital.slot>=0) globe->images[orbital.slot]=std::move(previewNormal);
         if (globe) render::releaseModel(*device,*globe);
+        if (orbital.fence && device->resourceRetirementComplete(orbital.fence))
+            device->endResourceRetirement(orbital.fence);
         if (orbital.atlas.id) device->destroyTexture(orbital.atlas);
         if (stones) render::releaseModel(*device,*stones);
         if (ground) render::releaseModel(*device,*ground);
