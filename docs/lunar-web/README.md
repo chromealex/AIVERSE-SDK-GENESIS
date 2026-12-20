@@ -80,13 +80,13 @@ At a fixed slant range of 13.9 m the terrain material follows the target. Below 
 
 ![Centre focus at Macro 3](macro-focus.png)
 
-Macro views use the original terrain triangles. On terrain without nearby hardware, more of the existing vertices sample the central few metres. The soil uses a longer, warped grain pattern. This is a procedural reconstruction.
+Macro views use the original terrain triangles. On terrain without nearby hardware, more of the existing vertices sample the central few metres. The nearest soil chart spans 41 mm and includes seeded grains with a normal map. At a clearance of 2 cm the blur radius is capped at two pixels. This is a procedural reconstruction.
 
 The sun map covers the eye and the inspection target, even on a shallow approach. At low solar elevation the regional fit now reaches its full depth at 2.8 km. In a check at 80.74717° N, 178.22508° E at simulated 07:00, all 49 ground probes were shaded by ridges 30 to 49 km away. The centre ray intersected the shadow of a ridge about 40 km away. At this scale a single shadow texel covered about 26 m.
 
 The orbital atlas filters the outer part of each polar sector to reduce the change of sharpness at 67.5°. Fine contrast can still vary across the join, particularly with oblique views.
 
-The macro camera uses PRISMA depth of field. The centre ray samples the terrain, with a bound estimate for nearby rocks. Only the local scene uses this focus plane. Macro 1 keeps a wide sharp range, Macro 2 narrows it and Macro 3 favours the nearest detail. A short response smooths small distance changes. The close view draws the original ground mesh to avoid simplification at grazing angles. The soil uses a wider texture footprint and softer distant mip levels.
+The macro camera uses PRISMA depth of field. The centre ray samples the terrain, with a bound estimate for nearby rocks. Only the local scene uses this focus plane. Macro 1 keeps a wide sharp range, Macro 2 narrows it and Macro 3 favours the nearest detail. A short response smooths small distance changes. The close view draws the original ground mesh to avoid simplification at grazing angles. Distant mip levels soften the grain relief. At survey distances gravel follows the soil tint. The two terrain layers use a bounded depth offset based on the camera clipping range. A 28.9 m WebGL 2 capture used the original mesh. The distant hatching with STRATA active still needs a matching view.
 
 The powder and supporting mesh share a generated 1024² grey pigment and
 normal map. At [23 cm](tread.png) the 41 mm and 145 mm scales overlap,

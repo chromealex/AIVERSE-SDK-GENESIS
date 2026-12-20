@@ -479,7 +479,7 @@ J и L меняют местное солнечное время, K возвра
 
 В веб-демо Луны есть режим Astronaut от первого лица, движение, прыжки, дыхание и 192 последних следа в памяти вкладки. Интерфейс на английском. Проверены 71 объект с геометрией и 79 областей контакта исходных моделей. Воронки, обломки, положение флагов и движения скафандра реконструированы. 39 дополнительных точек остаются без моделей. Проверки описаны в docs/lunar-web/README.md.
 В 25 местах падения обломки вынесены за неровный вал. При выборе точки сохраняются показания часов и направление Солнца в глобальной системе. На дистанции 2,1 км при пяти наклонах в Chrome WebGL 2 шаг карты теней составил 2,206 м. Дальность одной карты ограничена.
-LRO approach lighting and the 13.9 m tilt tone check passed in Chrome. LRO backdrop streaming, marker-only selection, Macro 1 to 3 depth focus, gravel midtones and wider grazing shadows tested in Chrome. Residual chart contrast and steep near-ground edges remain open.
+Chrome checked near grain relief at 3.4 cm and gravel at 28.9 m. The distant slope still needs a matching STRATA capture. LRO approach lighting and the 13.9 m tilt tone check passed in Chrome. LRO backdrop streaming, marker-only selection, Macro 1 to 3 depth focus, gravel midtones and wider grazing shadows tested in Chrome. Residual chart contrast and steep near-ground edges remain open.
 
 Staged lunar mesh, UV and gravel generation. Close rocks use their own relief and pigment maps. LRO fly-in releases on outward zoom. The Chrome WebGL2 approach trace and its limitations are in docs/lunar-web/README.md.
 

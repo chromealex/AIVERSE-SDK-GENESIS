@@ -378,6 +378,8 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Keep the session clock and solar phase stable during navigation.
 - [x] Stabilize aerial shadow coverage through grazing orbit tilts.
 - [x] Remove LRO toolbar shortcut and keep moving marker selection.
+- [x] Improve nearby grain relief and stone reflectance.
+- [ ] Verify the grazing chart transition on the original distant slope with STRATA enabled.
 - [x] Stabilize the LRO transition and preserve ground tone at fixed slant range.
 - [ ] Further reduce oblique polar contrast and the angular lip near 5.22690 N, 125.51516 W.
 - [x] Cover grazing shadows, horizon silhouettes and polar atlas joins.

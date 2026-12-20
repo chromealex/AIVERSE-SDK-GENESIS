@@ -975,6 +975,15 @@ struct Apollo {
             // pitch changes. Return to the immediate soil at walking height.
             const double chartDistance=std::lerp(detailDistance,d,Navigation::blend(detailDistance,.45,2.));
             charts.configure(*ground,chartDistance);
+            if(stones && charts.first>=0) {
+                // Dust averages 153/255, landing albedo about 206/255.
+                // Match the linear colour gain through the same crossfade.
+                // Retain mineral variation and the vertex contact shading.
+                const float survey=float(Navigation::blend(std::log(chartDistance/.019)/std::log(2.37),6.,7.));
+                const float gain=std::lerp(1.f,1.78f,survey)*std::lerp(1.f,groundGrid.groundTint,survey);
+                for(auto& material:stones->materials)
+                    material.baseColor={gain,.985f*gain,.97f*gain,1};
+            }
         }
         field.closeRock=eyeHeight<.48 && nav.showDetail && surfaceReady &&
             facingRock(camera.eye()*(1.f/units),render::normalize(camera.target-camera.eye()));
@@ -1002,8 +1011,14 @@ struct Apollo {
                 lensDistance=target;
             else lensDistance=std::lerp(lensDistance,target,float(-std::expm1(-20*dt)));
             const float distance=std::max(.05f,lensDistance*units);
-            const float sharp=std::max(.01f,distance*(macro==3?.28f:macro==2?.4f:.58f));
-            const float blur=std::lerp(2.5f,7.f,lensWeight)*std::min(1.f,lensWeight*5);
+            // PRISMA clamps the focus plane to 5 cm. At 2 cm clearance
+            // keep the foreground and the centre hit inside the sharp interval.
+            // Fade by clearance so a stone changing the detail tier cannot
+            // switch the entire foreground in and out of focus.
+            const float close=float(1.-Navigation::blend(eyeHeight,.035,.12));
+            const float band=std::max(.01f,distance*(macro==3?.28f:macro==2?.4f:.58f));
+            const float sharp=std::lerp(band,2.f*distance,close);
+            const float blur=std::lerp(std::lerp(2.5f,7.f,lensWeight),2.f,close)*std::min(1.f,lensWeight*5);
             prisma.setViewDepthOfField(prisma.viewId(),{true,distance,sharp,blur});
         } else if(lensActive)prisma.setViewDepthOfField(prisma.viewId(),{false});
         lensActive=lensWeight>0;
@@ -1023,6 +1038,9 @@ struct Apollo {
 #ifdef AIVERSE_WITH_WEBGPU
         int refused=0;
 #endif
+        // Keep the blended layer more than one D24 step closer on
+        // receding slopes. Limit separation at nearby contact edges.
+        const float chartLift=std::clamp(camera.zFar/(8388608.f*camera.zNear),.00005f,.00032f);
         const bool carved=surfaceReady && d<100 && steps.resident && groundGrid.pressed;
         world.each<Body>([&](Entity id,const Body& body) {
             render::ModelDraw draw;
@@ -1047,7 +1065,7 @@ struct Apollo {
                 draw.materials=&charts.fine;
                 renderer.drawModel(draw);
                 if(charts.weight>.001f) {
-                    constexpr float lift=.00005f;
+                    const float lift=chartLift;
                     const float k=units*(1-lift);
                     draw.world=render::mat4::translate(camera.eye()*lift)*render::mat4::scale({k,k,k});
                     draw.flags=render::kDrawNoCastShadow;
@@ -1159,7 +1177,7 @@ struct Apollo {
             if (body.model==ground.get() && charts.weight>.001f) {
                 // Bias toward the eye along each projected ray, preserving
                 // screen coverage while avoiding coplanar depth flicker.
-                constexpr float lift=.00005f;
+                const float lift=chartLift;
                 const float k=units*(1-lift);
                 draw.world=render::mat4::translate(camera.eye()*lift)*render::mat4::scale({k,k,k});
                 draw.flags=render::kDrawNoCastShadow;
@@ -1212,7 +1230,10 @@ struct Apollo {
             if(const auto* report=prisma.effectReport(prisma.viewId()))
                 for(const auto& effect:report->effects)
                     if(effect.type==render::PrismaType::DepthOfField)encoded=effect.encoded;
-            EM_ASM({Module['canvas'].dataset.lens=JSON.stringify([$0,$1]);},lensDistance,int(encoded));
+            render::Prisma::DepthOfFieldOverride lens{};
+            prisma.viewDepthOfField(prisma.viewId(),lens);
+            EM_ASM({Module['canvas'].dataset.lens=JSON.stringify([$0,$1,$2,$3,$4]);},
+                lensDistance,int(encoded),lens.focusDistance,lens.focusRangeMeters,lens.maxBlur);
         }
         if (++frames==12) {
             const auto& stats=prisma.stats();
