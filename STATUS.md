@@ -414,3 +414,5 @@ git bundle с историей (58 коммитов, `git filter-repo` от `b16
 
 Инвентаризация и решения по ~635 ссылкам — [docs/branch-inventory.md](docs/branch-inventory.md).
 PR вливаются в `main`. Ветка `codex/genesis-sdk-integration` повторяет его состояние.
+
+В работе S25 и отдельное демо лунных аппаратов с замером памяти.
