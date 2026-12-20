@@ -6,6 +6,19 @@
 
 Stage f49688fae12bb3c96eecafadc1e1bc983174f4ad. See tools/reproduce/lunar/{Web.cpp,web_eva_check.cjs} and docs/lunar-web/README.md. Chrome EVA passed, the actual marker returned to 15 m after wheel release and the approach retained the crescent in a 24-frame capture. Four daylight pitches measured 166.7 to 167.1 in the green channel. The prior 166 to 121 transition reproduced in daylight. Clock follows initial longitude. Next check a cold Safari flight.
 
+## Stage 2 · Проверка шага при импорте Unreal
+
+Этап 3414880b3b4948ac46c6acdb094fa6dec1641b18. ROADMAP.md, STATUS.md,
+docs/export.md, tests/unreal_import.py и tests/test_unreal_import.py.
+Пройдены consumer_check для native и 10 тестов Python. Два запуска
+предварительной проверки на пяти сохранённых GLB дали побайтно одинаковые
+JSON. Четыре животных, 44 кости ног, шесть углов на кость. Синтетический
+отчёт по этим данным прошёл сравнение. Тесты отклоняют пропуск кости,
+остановку и сдвиг шага. Unreal Editor не найден. Далее выполнить процедуру
+из [docs/export.md](export.md) в UE 5.6 и проверить имена костей и допуск
+2° или 5% по реальному отчёту. Повороты с одинаковым углом вокруг разных
+осей неразличимы. Код и упаковка плагина не менялись.
+
 ## Lunar shadow range, polar sampling and macro focus
 
 Stage c594b483d149c2fc3d8183ce1068da68d6ba5518. See tools/reproduce/lunar/{Web.cpp,WebGround.h,WebShadows.h,WebLocation.h,WebOrbit.h,WebGrains.h,LunarGravel.h,WebTerrainUV.h,web/,web_check.js,web_eva_check.cjs,web_hardware_check.cjs} and docs/lunar-web/README.md. Built the browser target. Chrome EVA passed including a 1.1 m tilt from 1.04 to 3.08 mm shadow texels. The initial macro JSON parse failed on .88 and was corrected. PRISMA encoded all three levels with 2.000, 0.085 and 0.056 m focus. Marker flight, wheel release and two streamed LRO pairs passed. Nine hardware views passed before the final polar filter and unoccupied grid refinement. Native track fixtures and orbital transfer checks passed across 200 views and 2,470,505 rays. The original pole ring reproduced at 79 N and 178 E. Filtering reduced its contrast. A single 2 cm skyline check at 26.24404 N had no obvious gaps with DOF. The 49 simulated rays at 80.74717 N, 178.22508 E crossed shadow from relief 30 to 49 km away. No identical sun and yaw replay. Next check residual polar edges, the angular lip near 5.22690 N and Safari.

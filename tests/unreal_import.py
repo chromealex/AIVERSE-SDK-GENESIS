@@ -26,7 +26,43 @@ def motion_check(role, clip, distance_cm, rotation):
             (distance_cm > 1 if clip == "WalkRootMotion" else distance_cm < .1),
             role + " invalid root travel in " + clip)
     if clip == "Walk":
-        require(rotation > 1e-5, role + " no leg rotation in Walk")
+        require(rotation > .52, role + " no leg rotation in Walk")
+
+
+def unit_quaternion(q):
+    length = math.hypot(*q)
+    require(math.isfinite(length) and abs(length - 1.) < .001, "Invalid leg quaternion")
+    return tuple(x / length for x in q)
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def leg_angles(keys):
+    """Unsigned angular change in degrees, independent of basis and quaternion sign."""
+    poses = [unit_quaternion(key) for key in keys]
+    return [math.degrees(2 * math.acos(min(1., abs(dot(q, poses[0]))))) for q in poses]
+
+
+def sample_leg(times, keys, samples):
+    from bisect import bisect_right
+
+    def pose(t):
+        i = bisect_right(times, t)
+        if i == 0 or i == len(times):
+            return keys[0 if i == 0 else -1]
+        a, b = unit_quaternion(keys[i-1]), unit_quaternion(keys[i])
+        if dot(a, b) < 0:
+            b = tuple(-x for x in b)
+        f = (t - times[i-1]) / (times[i] - times[i-1])
+        theta = math.acos(min(1., dot(a, b)))
+        if theta < 1e-7:
+            return a
+        u, v = math.sin((1-f)*theta), math.sin(f*theta)
+        return tuple((u*x + v*y) / math.sin(theta) for x, y in zip(a, b))
+
+    return leg_angles(pose(t) for t in samples)
 
 
 def check_bindings(role, doc, binary):
@@ -99,7 +135,7 @@ def source_motion(role, doc, binary, reference):
         if clip not in CLIPS:
             continue
         require(clip not in travel, role + " duplicate " + clip)
-        rotation = 0.
+        legs = {}
         targets = set()
         duration = 0.
         for channel in animation["channels"]:
@@ -131,12 +167,16 @@ def source_motion(role, doc, binary, reference):
                 require(a["componentType"] == 5126 and a["type"] == "VEC4", role + " leg key format")
                 start = view.get("byteOffset", 0) + a.get("byteOffset", 0)
                 q = np.frombuffer(binary, "<f4", count=a["count"] * 4, offset=start).reshape(-1, 4)
-                rotation = max(rotation, 1 - float(np.abs(q @ q[0]).min()))
+                legs[doc["nodes"][joint]["name"].casefold()] = times, q
         require(clip in travel, role + " missing root translation in " + clip)
-        motion_check(role, clip, travel[clip], rotation)
         samples = np.asarray(POSES) * duration
         axes = [np.interp(samples, root_times, axis) for axis in root_delta.T]
         reference[clip] = dict(seconds=duration, root_cm=(100*np.hypot(*axes)).tolist())
+        angles = {}
+        if clip == "Walk":
+            angles = {name: sample_leg(t, q, samples) for name, (t, q) in legs.items()}
+            reference[clip]["leg_degrees"] = angles
+        motion_check(role, clip, travel[clip], max(map(max, angles.values()), default=0.))
     return travel["WalkRootMotion"]
 
 
@@ -195,16 +235,19 @@ def editor_motion(ue, animation, role, clip, samples=None):
     travel = [math.hypot(p.x - points[0].x, p.y - points[0].y) for p in points]
     distance = travel[-1] if clip == "WalkRootMotion" else max(travel)
     rotation = 0.
+    angles = {}
     if clip == "Walk":
         for name in filter(leg, names):
             q = [api.get_bone_pose(pose, name).rotation for pose in poses]
-            for a in q[1:]:
-                dot = sum(getattr(a, k) * getattr(q[0], k) for k in "xyzw")
-                rotation = max(rotation, 1 - abs(dot))
+            values = leg_angles(tuple(getattr(a, k) for k in "xyzw") for a in q)
+            angles[str(name).casefold()] = values
+            rotation = max(rotation, max(values))
     require(all(math.isfinite(x) for x in travel), role + " nonfinite pose")
     motion_check(role, clip, distance, rotation)
     if samples is not None:
         samples[clip] = dict(seconds=animation.get_play_length(), root_cm=travel)
+        if clip == "Walk":
+            samples[clip]["leg_degrees"] = angles
     return distance
 
 
@@ -294,6 +337,16 @@ def compare(expected, result):
                     role + " invalid pose samples in " + clip)
             require(math.isclose(actual.get("seconds", 0), ref["seconds"], abs_tol=1/30),
                     role + " changed duration in " + clip)
+            if clip == "Walk":
+                measured = actual.get("leg_degrees", {})
+                for bone, wanted in ref["leg_degrees"].items():
+                    values = measured.get(bone, [])
+                    require(len(values) == len(POSES) and
+                            all(0 <= x <= 180 and math.isclose(x, y, rel_tol=.05, abs_tol=2.)
+                                for x, y in zip(values, wanted)),
+                            role + " changed Walk leg rotation for " + bone)
+                require(any(max(measured[b]) > .52 for b in ref["leg_degrees"]),
+                        role + " no sampled leg rotation")
             moving = clip == "WalkRootMotion"
             distance = points[-1] if moving else max(points)
             require(math.isclose(travel[clip], distance), role + " inconsistent root travel")

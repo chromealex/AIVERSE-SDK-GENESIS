@@ -3,7 +3,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 import unittest
 
-from unreal_import import CLIPS, POSES, ROLES, check_bindings, compare, editor_motion, motion_check
+from unreal_import import CLIPS, POSES, ROLES, check_bindings, compare, editor_motion, motion_check, sample_leg
 
 
 class ImportChecks(unittest.TestCase):
@@ -59,10 +59,49 @@ class ImportChecks(unittest.TestCase):
             clips = [] if role == "producer-0" else list(CLIPS)
             motion = {c: dict(seconds=1., root_cm=[50*t if c == "WalkRootMotion" else 0. for t in POSES])
                       for c in clips}
+            if clips:
+                motion["Walk"]["leg_degrees"] = {"limb_l": [0., 10., 20., 15., 5., 0.],
+                                                  "limb_r": [0., 30., 15., 5., 20., 0.]}
             self.expected[role] = dict(sha256=role, motion=motion)
             self.report["sha256"][role] = role
             self.report["roles"][role] = dict(meshes=1, clips=clips, motion=deepcopy(motion),
                                               root_cm={c: motion[c]["root_cm"][-1] for c in clips})
+
+    def test_shortest_arc_and_clamping(self):
+        # A negative quaternion represents the same 90 degree bend.
+        h = .5**.5
+        angles = sample_leg([.1, .9], [(0., 0., 0., 1.), (0., 0., -h, -h)], [0., .3, .5, 1.])
+        for angle, expected in zip(angles, [0., 22.5, 45., 90.]):
+            self.assertAlmostEqual(angle, expected)
+
+    def test_walk_evidence(self):
+        for bad in (None, [0.]*6, [0., 20., 10., 15., 5., 0.], [float("nan")]*6, [0.]*5):
+            data = deepcopy(self.report)
+            legs = data["roles"]["grazer-0"]["motion"]["Walk"]["leg_degrees"]
+            if bad is None:
+                del legs["limb_l"]
+            else:
+                legs["limb_l"] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(RuntimeError, "limb_l"):
+                compare(self.expected, data)
+
+    def test_editor_walk_angles(self):
+        import math
+
+        def transform(t, bone):
+            angle = t * math.pi / 4
+            return SimpleNamespace(translation=SimpleNamespace(x=0., y=0.),
+                                   rotation=SimpleNamespace(x=0., y=0., z=math.sin(angle), w=math.cos(angle)))
+
+        poses = SimpleNamespace(get_anim_pose_at_time=lambda clip, t, opts: t,
+                                get_bone_names=lambda pose: ["root", "Limb_L"], get_bone_pose=transform)
+        ue = SimpleNamespace(AnimPoseExtensions=poses, AnimPoseEvaluationOptions=SimpleNamespace)
+        samples = {}
+        editor_motion(ue, SimpleNamespace(get_play_length=lambda: 1.), "grazer", "Walk", samples)
+        angles = samples["Walk"]["leg_degrees"]["limb_l"]
+        self.assertEqual(len(angles), len(POSES))
+        for t, angle in zip(POSES, angles):
+            self.assertAlmostEqual(angle, 90*t)
 
     def test_complete_report_and_scale(self):
         compare(self.expected, self.report)
