@@ -1363,3 +1363,16 @@ plugin_0/1 прошли 5/5. morph_plant_exports.py --grass-only прошёл н
 На 42 осталось 204 пересечения треугольников листьев, на 43 ноль.
 Полная morph_q1_smooth отклоняет 42 по пересечению и 43 по detached part.
 Далее соединить корни общей сеткой и развести листья p11/p30 и p15/p34.
+
+## ROADMAP 3, 5 · два ряда листьев травы
+
+Код c0618c0a7f7d791eb7c2bfeafdf62b093cdaad66 от f2b4ef1e, src/MorphPlan.h, morphospace/plants.py,
+tests/morph_grass_geometry.py и [замеры](plant-memory.md#two-ranked-grass-blades).
+На macOS x86_64 Release пересечения треугольников на 42 сократились с 204 до
+нуля, на 43 остался ноль. morph_plant_exports.py --grass-only прошёл на
+обоих GLB. CTest morph_sheet, morph_parity, morph_q1_matrix_checks и
+plugin_0/1 прошли 5/5. Совпадение JSON планов C++ и Python на 0–63
+проверено отдельно на x86_64 и arm64 (64/64 на каждой). При сравнении
+между архитектурами различаются младшие разряды координат стеблей.
+Строгий morph_q1_smooth на 42 и 43 останавливается на detached part.
+Далее соединить девять оснований в единую сетку.
