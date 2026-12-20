@@ -110,7 +110,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar landing sites · Persistent ground
 
-- [~] Keep the landing site and camera terrain together during excursions and return.
+- [~] Keep the landing site and camera terrain together during excursions and return. Report active maps and material modes in the flight HUD.
 
 ## Visual V3 · Continuous detail
 
@@ -199,7 +199,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S24 · Orbital constraints on tidal power
 
-- [~] Invert the Enceladus–Dione budget at measured migration rates and test sensitivity to dissipation in Dione.
+- [x] [Invert the Enceladus–Dione heat budget](docs/migration/README.md) at a range of orbital migration rates and test sensitivity to dissipation in Dione.
 
 ## Science S23 · Saturn's torque under resonance locking
 

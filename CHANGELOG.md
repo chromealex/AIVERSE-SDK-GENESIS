@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Estimate the minimum Saturn torque share for Enceladus](docs/migration/README.md) across the S22 heat grid. Compare four conditional astrometric fits and three dissipation budgets for Dione.
+
 - `exoplanet`: [`hycean`](docs/exoplanet.md) poses a thin hydrogen layer over a water ocean instead of a deep envelope. Only the layer is given (1 bar of H2 unless `pressurePa`); the ocean's temperature, the layer's liquid window (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`) and the life come from the model; in hydrogen O2 burns to water. K2-18 b: an 89 °C ocean of microbes under 0.42-3.2 bar, checked [against JWST](docs/validation.md#k2-18-b-against-jwst). New hydrogen-air chemistry (`src/ExoplanetEnvelope.h`) for envelopes and hycean layers: metals from the planet's mass, CO-CH4 and N2-NH3 quenching, JANAF equilibrium, the water cold trap and Henry's law into the ocean give `spectrumMethanePpm`, `spectrumCarbonDioxidePpm`, `spectrumCarbonMonoxidePpm`, `spectrumWaterPpm`, `spectrumAmmoniaPpm`. K2-18 b: CH4 within a factor 4-7 of JWST and the envelope's CO2 inside 1 sigma; water, ammonia and the hycean CO2 still missed, causes in validation.md. **Changes K2-18 b replies**: age 2.4 Gyr (Guinan & Engle 2019) and e = 0.20 (Sarkis et al. 2018) with their errors; a measured X-ray is cited to its own paper; an envelope's biochemistry says it has no surface instead of "too hot".
 
 - lunar: stills of every view wait until the streamed terrain stops changing; on a busy machine a Copernicus still could show the coarsest globe as flat grey.
