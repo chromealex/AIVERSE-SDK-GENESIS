@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alternate desktop WebGPU site. Run with the pinned emsdk active, Dawn
+# Unified WebGPU and WebGL 2 site. Run with the pinned emsdk active, Dawn
 # Tint in TINT, Playwright available to node and Chrome installed on macOS.
 # Surface assets can be reused from the ordinary web_build.sh build.
 set -euo pipefail
@@ -35,7 +35,7 @@ if [[ ! -x "$tool" ]]; then
         -DAIVERSE_VULKAN=ON -DAIVERSE_SPIRV_OPT=OFF
     cmake --build "$host" --target aiverse_glsl_webgpu_spv --parallel "${JOBS:-6}"
 fi
-emcmake cmake -S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release -DAIVERSE_WEBGPU=ON \
+emcmake cmake -S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release -DAIVERSE_WEBGPU=ON "-DAIVERSE_WEBGPU_PACK=$site/shaders.wgslpack" \
     "-DAIVERSE_ROOT=$AIVERSE_ROOT" "-DLUNAR_WEB_ASSETS=$assets" \
     "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$EMSDK=emsdk" \
     "-DCMAKE_C_FLAGS=-ffile-prefix-map=$EMSDK=emsdk"
@@ -72,7 +72,9 @@ const server=http.createServer((req,res)=>{
         });
         tab.on('pageerror',()=>{failed=true});
         const flight=distance==='flight';
-        const query='gfx=webgpu&webgpuslots=32'+(flight?'':'&landing='+distance)+(record?'&wgslrecord=1':'');
+        const query=new URLSearchParams();
+        if(!flight)query.set('landing',distance);
+        if(record)query.set('wgslrecord','1');
         await tab.goto('http://127.0.0.1:'+server.address().port+'/index.html?'+query);
         await tab.waitForFunction(()=>window.Module?.surfaceReady,{},{timeout:60000});
         if (flight) {
@@ -134,4 +136,5 @@ for pass in {1..6}; do
     python3 "$tools/wgsl_pack.py" --wgsl "$build/wgsl" --out "$site/shaders.wgslpack"
 done
 for distance in 16 0.02 flight; do run_scene "$distance" play; done
-echo 'Desktop WebGPU URL query: ?gfx=webgpu&webgpuslots=32'
+echo 'Automatic WebGPU with WebGL 2 fallback. Open index.html without graphics parameters.'
+node "$src/web_backend_check.cjs" "$site"

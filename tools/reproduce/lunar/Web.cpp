@@ -791,8 +791,30 @@ int aiverseMain(int,char**) {
     platform::AppConfig cfg;
     cfg.title="GENESIS Apollo 11";
     cfg.highDpi=false;
+#ifdef AIVERSE_WITH_WEBGPU
+    // This pin only reads the logical texture slot layout from the URL.
+    // The recorded SunVSM shaders use indices 25/26 but bind <16 textures.
+    // Leave gfx unset for PlatformWeb's adapter policy and fallback.
+    EM_ASM({
+        const url=new URL(location.href);
+        if (!url.searchParams.has("webgpuslots") && !url.searchParams.has("webgputier")) {
+            Module['lunarEntry']=url.href;
+            url.searchParams.set("webgpuslots","32");
+            history.replaceState(history.state,"",url.href);
+        }
+    });
+#endif
     platform::AppCallbacks cb;
     cb.init=[](gfx::Device& dev) {
+#ifdef AIVERSE_WITH_WEBGPU
+        EM_ASM({
+            if (Module['lunarEntry']) {
+                history.replaceState(history.state,"",Module['lunarEntry']);
+                delete Module['lunarEntry'];
+            }
+            Module['canvas'].dataset.backend=$0?"webgpu":"webgl2";
+        },int(dev.info().backend==gfx::Backend::WebGPU));
+#endif
         app=std::make_unique<Apollo>();
         app->init(dev);
     };
