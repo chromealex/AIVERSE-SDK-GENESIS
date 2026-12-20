@@ -23,6 +23,7 @@ def ffmpeg(*args):
 
 
 def trace(folder, allow_native=False, adaptive=False):
+    from check_flight import projected_grains
     if adaptive:
         from check_flight import levels, reject
     with (folder / "flight.csv").open(newline="", encoding="ascii") as f:
@@ -50,8 +51,7 @@ def trace(folder, allow_native=False, adaptive=False):
             else:
                 require(rate in (2, 4) and rate <= requested and int(row["resolved"]) == 1 and
                         int(row["budgetLimited"]) == int(rate < requested), "unexpected SSAA resolve")
-            if distance[-1] <= 4:
-                require(int(row["granular3"]) > 0, "missing granular detail during approach")
+            projected_grains(row)
     require(distance[0] == 4200000 and distance[-1] == .02 and
             all(a > b for a, b in zip(distance, distance[1:])), "unexpected orbit path")
     if adaptive:

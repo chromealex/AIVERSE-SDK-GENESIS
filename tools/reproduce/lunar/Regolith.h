@@ -1,6 +1,7 @@
 // GPU-TWIN: exempt — one-time cosmetic mesh authoring. MACRO shading runs in Renderer3D.
 #pragma once
 #include "SharedTextures.h"
+#include "engine/render/MacroProjectedDetail.h"
 #include "engine/game/gen/GenNoise.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/TerraWeaveRockModel.h"
@@ -43,6 +44,18 @@ inline r::macro::MaterialProfile soil() {
     return p;
 }
 
+// Do not let a broad draw crossing the eye plane promote a whole
+// landscape to analytic grains. Use the engine mask on output pixels,
+// allowing twice the target pixel density for the nearer foreground.
+// GPU-TWIN: exempt — view-level material selection for Renderer3D.
+inline bool resolveGrains(double distance,double fovY,int height) {
+    const double density=height/(distance*std::tan(fovY*.5));
+    return (r::macro::projectedDetailMask(soil(),density,0,0)&r::macro::screenDetailGrains)!=0;
+}
+inline void appearanceOnly(std::vector<r::Material>& materials) {
+    for (auto& m:materials)
+        if (m.macro.mode!=r::macro::MaterialMode::Off) m.macro.maxDetail=1;
+}
 struct Fragment {
     float x, z, diameter;
     unsigned variant;
@@ -56,7 +69,7 @@ public:
     std::array<float,side> axis{};
     std::vector<float> elevations;
     std::unique_ptr<r::Model> model;
-    std::vector<r::Material> bare;
+    std::vector<r::Material> bare,appearance;
     std::vector<Fragment> stones;
     // Undetailed stones of a local field draw their finest model out to this
     // radius when larger than the given diameters (a site patch widens it).
@@ -72,7 +85,7 @@ public:
         size_t begin=0,end=0;
         float largest=0;
         std::unique_ptr<r::Model> mesh;
-        std::vector<r::Material> bare;
+        std::vector<r::Material> bare,appearance;
     };
     std::vector<FragmentBatch> fragments;
 
@@ -796,6 +809,8 @@ public:
         }
         model->nodes.emplace_back().mesh=0;
         model->finalize();
+        appearance=model->materials;
+        appearanceOnly(appearance);
         bare=model->materials;
         bare[0].macro={};
         if (bare.size()>2) bare[2].macro={};
@@ -834,6 +849,8 @@ public:
         part.rockField(*m,[&](float x,float z){return height(x,z);},true);
         m->nodes.emplace_back().mesh=0;
         m->finalize();
+        batch.appearance=m->materials;
+        appearanceOnly(batch.appearance);
         batch.bare=m->materials;
         batch.bare.back().macro={};
         if (!checkFacets(*m,batch.bare)) return false;
@@ -882,7 +899,7 @@ public:
         return true;
     }
     void draw(r::Renderer3D& renderer, uint64_t id, bool enableMacro=true,float units=1,
-              int level=-1,float gain=.17f,float alpha=1,float lift=0) {
+              int level=-1,float gain=.17f,float alpha=1,float lift=0,bool grains=true) {
         if (!uploaded) return;
         enableMacro=enableMacro && units==1 && level<0;
         r::ModelDraw d;
@@ -913,11 +930,12 @@ public:
             m.baseColor={gain/.70f,gain/.70f,gain/.70f,1};
             d.materials=&materials;
         } else if (!enableMacro) d.materials=&bare;
+        else if (!grains) d.materials=&appearance;
         renderer.drawModel(d);
         if (alpha<1) return; // the transparent overlays draw soil only
         for (auto& batch:fragments) if (batch.mesh) {
             d.model=batch.mesh.get();
-            d.materials=enableMacro ? nullptr : &batch.bare;
+            d.materials=!enableMacro ? &batch.bare : grains ? nullptr : &batch.appearance;
             d.persistentId=id^(1ull<<48)^uint64_t(batch.begin);
             renderer.drawModel(d);
         }
@@ -928,6 +946,7 @@ public:
         if (model) r::releaseModel(dev,*model);
         model.reset();
         bare.clear();
+        appearance.clear();
         regional.clear();
         for (auto& m:previous) m.clear();
         chartBase=-1;

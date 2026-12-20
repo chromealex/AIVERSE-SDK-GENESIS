@@ -576,7 +576,8 @@ struct Flight {
                 const bool field=d>fieldNear && d<fieldFar;
                 const float gain=terrain::WorldSurface::gain(d);
                 patch.draw(renderer,id.packed(),nav.showDetail && units>=1,float(units),
-                           d>=fieldFar ? map.mapLevel : -1,gain);
+                           d>=fieldFar ? map.mapLevel : -1,gain,1,0,
+                           lunar::regolith::resolveGrains(d,camera.fovY,h));
                 // Layer the maps over the grains so that the result equals
                 // f*(old*coarser+(1-old)*finer)+(1-f)*grains. Without the
                 // grains (f=1) this is the usual nested map cross-fade.
@@ -647,6 +648,9 @@ int aiverseMain(int argc,char** argv) {
     try {
         if (argc==2 && std::string_view(argv[1])=="--test") {
             verifyCamera();
+            if (lunar::regolith::resolveGrains(16,1.2,540) || lunar::regolith::resolveGrains(2,.54,4096) ||
+                lunar::regolith::resolveGrains(.65,.54,540) || !lunar::regolith::resolveGrains(.02,.54,540))
+                throw std::runtime_error("lunar grain footprint");
             std::puts("Lunar camera tests passed");
             return 0;
         }

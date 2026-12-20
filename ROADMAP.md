@@ -108,6 +108,12 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Lunar demo · Complete spacecraft material coverage
+
+- [x] Limit analytic grain rendering by the projected size at the camera target. Verify encoded tiers at landing and close range.
+
+- [x] Cover insulation on every side, structure, struts, footpads and engine with local material detail in the browser and on Metal.
+
 ## Lunar demo · Sky and fast web entry
 
 - [x] [Launch the Apollo 11 web demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). Use the native physical sky in vacuum. Verify InputFlow movement, wheel zoom and cold and repeat visits.

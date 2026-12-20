@@ -80,7 +80,7 @@ inline bool loadFoil(r::Image& colour,r::Image& normal,r::Image& mr) {
             const size_t index=size_t(j*folds.h/h)*folds.w+i*folds.w/w;
             const float reflection=folds.px[index]/255.f;
             mr.rgba[k*4]=folds.px[index];
-            base=.26f*(src.px[k]/255.f)+.40f+.42f*reflection;
+            base=.14f*(src.px[k]/255.f)+.20f+.94f*reflection;
         }
         const float l=std::lerp(base,.85f,lap)-.55f*rim-.56f*tab;
         const auto c=uint8_t(std::lround(255*std::clamp(l,0.f,1.f)));
@@ -110,8 +110,8 @@ inline bool loadFoil(r::Image& colour,r::Image& normal,r::Image& mr) {
     };
     for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
         const size_t k=4*(size_t(j)*w+i);
-        const float x=(src.px[k]/127.5f-1)*.92f+.42f*(fold(i-du,j)-fold(i+du,j));
-        const float y=(src.px[k+1]/127.5f-1)*.92f+.42f*(fold(i,j-dv)-fold(i,j+dv));
+        const float x=(src.px[k]/127.5f-1)*.92f+1.24f*(fold(i-du,j)-fold(i+du,j));
+        const float y=(src.px[k+1]/127.5f-1)*.92f+1.24f*(fold(i,j-dv)-fold(i,j+dv));
         const float inv=127.5f/std::sqrt(1+x*x+y*y);
         normal.rgba[k]=uint8_t(std::lround(127.5f+x*inv));
         normal.rgba[k+1]=uint8_t(std::lround(127.5f+y*inv));

@@ -69,6 +69,20 @@ def levels(row, site=False, allow_native=False, adaptive=False):
              int(row["budgetLimited"]) == 0), "supersampling")
 
 
+def projected_grains(row):
+    # The current 45 micron soil profile uses layout 10 and admits a
+    # foreground twice as dense as the focal plane, in output pixels.
+    d = float(row["distanceM"])
+    size = 45e-6 * int(row["height"]) / (d * math.tan(float(row["fovY"]) / 2))
+    grains = int(row["granular3"])
+    require(0 <= grains <= int(row["macro3"]), "inconsistent grain draws")
+    if size <= .45:
+        require(grains == int(row["macro3"]) == int(row["macro2"]) == 0,
+                "subpixel grain geometry")
+    if d <= .085 and size > .45 and int(row["macro"]):
+        require(grains > 0, "missing resolved grain draws")
+
+
 def validate(rows, disk, site=False, allow_native=False, adaptive=False):
     require(not (disk and adaptive), "adaptive grids have no disk pages")
     require(len(rows) == len(DISTANCES), "missing capture")
@@ -90,8 +104,9 @@ def validate(rows, disk, site=False, allow_native=False, adaptive=False):
         if adaptive or "mapLevel" in row:
             levels(row, site, allow_native, adaptive)
         require(int(row["macro"]) == int(i != 10), "incorrect detail control")
-        if 6 <= i <= 9:
-            require(0 < int(row["granular3"]) <= int(row["macro3"]), "MACRO3 grains missing")
+        projected_grains(row)
+        if i in (6, 9) and distance >= 2:
+            require(int(row["macro1"]) > 0, "missing material appearance")
     if not site and not adaptive:
         require(rows[3]["uploadedBytes"] != rows[1]["uploadedBytes"], "no residency movement")
     require(all(rows[9][k] == rows[10][k] for k in POSE), "different control camera")
@@ -167,7 +182,7 @@ def check(frames, data, disk, out, site=False, allow_native=False, adaptive=Fals
     controls = ([(0,"pages","1"),(0,"strata","1"),(1,"drawn","0"),(0,"triangles","0")]
                 if adaptive else [(0,"nodes","0"),(0 if site else 1,"resident","0")])
     for i, key, bad in controls + [(4, "units", "0.5"),
-                        (9, "granular3", "0"), (10, "macro3", "1"), (10, "pitch", "1.5")]:
+                        (9, "granular3", "1" if site else "0"), (10, "macro3", "1"), (10, "pitch", "1.5")]:
         altered = [r.copy() for r in rows]
         altered[i][key] = bad
         reject(lambda: validate(altered, disk, site, allow_native, adaptive))

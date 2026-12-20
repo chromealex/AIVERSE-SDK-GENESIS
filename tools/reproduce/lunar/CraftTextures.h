@@ -123,14 +123,14 @@ inline Maps foil() {
 inline Maps aluminium() {
     Field f(21);
     return bake("Aluminium",1.2f,[&](float x,float y) {
-        const float brush=f.noise(x,y*.04f+x*.0f,400,6)*.5f+f.noise(x*.03f,y,300,7)*.0f;
+        const float brush=f.noise(x,y,128,6);
         const float streak=f.noise(x*.06f,y,31,8)+.5f*f.noise(x*.03f,y,13,9);
         const float wear=.5f+.5f*f.fbm(x,y,120,4,10);
         Texel t{};
-        const float c=.60f+.07f*streak+.05f*brush-.10f*std::max(0.f,wear-.62f)*2.f;
+        const float c=.63f+.20f*streak+.14f*brush-.23f*std::max(0.f,wear-.62f)*2.f;
         t.r=c; t.g=c; t.b=c*1.02f;
-        t.height=.04f*streak;
-        t.rough=(.34f+.14f*wear+.05f*streak);
+        t.height=.18f*streak;
+        t.rough=(.29f+.19f*wear+.12f*streak);
         t.metal= .80f;
         return t;
     });
@@ -153,9 +153,9 @@ inline Maps white() {
             const float edge=std::min({x,y,size-1-x,size-1-y});
             wear=std::clamp(edge/12.f,0.f,1.f)*std::clamp((240.f-mask.px[k])/125.f,-.10f,1.f);
         }
-        const float c=.80f+.06f*mottle-.30f*dirt-.39f*wear;
+        const float c=.76f+.17f*mottle-.40f*dirt-.43f*wear;
         t.r=c; t.g=c*.99f; t.b=c*.96f;
-        t.height=.05f*peel-.13f*wear;
+        t.height=.09f*peel-.21f*wear;
         t.rough=.62f+.12f*mottle+.20f*dirt-.18f*wear;
         t.metal=.60f*std::max(0.f,wear-.28f);
         return t;

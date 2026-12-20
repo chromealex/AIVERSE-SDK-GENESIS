@@ -152,6 +152,10 @@ public:
     }
     bool upload(aiverse::gfx::Device& dev) {
         if (!model) return false;
+        // All landing views stop at 2 m. Even at the maximum output
+        // height the dust remains below the engine grain threshold.
+        regolith::appearanceOnly(model->materials);
+        for (auto& ring:rings) if (ring) regolith::appearanceOnly(ring->materials);
         if (!shared::Library::get().upload(dev,*model)) { model.reset(); return false; }
         if (chips && !r::uploadModel(dev,*chips)) {
             r::releaseModel(dev,*model);
