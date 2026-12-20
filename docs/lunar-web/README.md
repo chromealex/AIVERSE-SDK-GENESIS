@@ -21,6 +21,16 @@
 
 AIVERSE Renderer3D and PRISMA handle lighting and temporal resolve. The pinned WebGL 2 backend lacks virtual sun shadow support. A directional 2048² map fits the receiver, landing gear and projected shadow at walking distances. The 321² core and 768 rings form one indexed surface with 496,257 vertices, 992,000 triangles, common normals and a single material projection. Two overlapping chart scales shade the same cluster selection during zoom. The base elevations come from [LOLA and SLDEM2015](../lunar-terrain.md). The web atlas reduces the global DEM to 2,880 × 1,440 samples, about 3.8 km per cell at the equator. Copernicus uses a 1,025² inset at about 178 m per cell. Reflectance is derived from relative linear luminance. Craters below those scales, the Apollo surface relief and loose fragments are illustrative. This demo cannot establish actual grain sizes or landing safety.
 
+## Virtual sun shadows
+
+The default WebGL 2 demo uses streaming STRATA with PRISMA temporal resolve. Use the [separate desktop WebGPU build](https://chromealex.github.io/AIVERSE-SDK-GENESIS/vsm/?gfx=webgpu&webgpuslots=32) for virtual sun shadows. The pinned engine allows SunVSM on desktop WebGPU, Metal and Vulkan. It rejects WebGPU for portable STRATA. In the alternate browser build the HUD reports STRATA OFF and the renderer uses the original indexed surface. FXAA supplies spatial antialiasing because temporal colour resolve prevents admission of SunVSM in this renderer.
+
+The WebGPU build requests virtual pages within 24 m. The caster set covers the complete local ground rings to approximately 3 km, the landing vehicle where present, stones and active grains. The camera far plane is at most 1,920 m in that range. The current finite region fits the SunVSM bounds contract. The HUD shows SUN VSM with the count of actual receiver draws. WAIT means the renderer has not yet used the requested pages. Inspect `canvas.dataset.sunVsm` for the binding, admission, page jobs and pipeline fallbacks. At other distances the standard shadow path applies.
+
+Build this version with [web_gpu_build.sh](../../tools/reproduce/lunar/web_gpu_build.sh). Serve the generated site including shaders.wgslpack as binary. Append `?gfx=webgpu&webgpuslots=32` to the URL. The optional landing query accepts a distance in metres, for example `&landing=16`. On Chrome using Metal the 39-program pack covered the complete flight with four virtual receiver draws at 16 m and 19 at 2 cm. It adds 1,151,369 bytes. The local view does not certify virtual shadows on the entire Moon.
+
+For a native Metal check run `genesis_lunar_flight . --still 0.02 frame.png --single-sample --size 480 270` in the build directory with `GENESIS_LUNAR_MEMORY=1`. The finite Copernicus still used 16 page jobs and 36 caster draws before three receiver draws. The native streamed flight and temporal views retain conventional shadows.
+
 ## Geometry streaming
 
 A Web Worker builds the portable STRATA hierarchy once per source key. IndexedDB stores its manifest, pinned roots and groups of sibling index pages. The cache keeps up to eight sources. The renderer requests pages based on the visible frustum and projected error. On a repeat visit the worker can reuse a matching manifest. The canvas exposes actual reads, faults, pending requests and residency through `dataset.strataPages`.
@@ -33,13 +43,26 @@ At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows
 
 The fine bed and fragments are generated during the flight. A shared procedural 512² normal field adds surface roughness. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
 
+## Zoom regression checks
+
+The first grain layer now uses a five-by-five neighbourhood with two overlapping populations. The visible set settles by 1.4 m. The powder bed adds two sizes of shallow depressions and granular rims. On a grazing view the close shadow fit stays proportional to the camera distance.
+
+| Run with Playwright CLI | Frames or measurement |
+| --- | --- |
+| [web_continuity.js](../../tools/reproduce/lunar/web_continuity.js) | 29 stops in both directions, including [1.10 m](metre.png) and [0.987 m](below.png) |
+| [web_boundary.js](../../tools/reproduce/lunar/web_boundary.js) | Same site at [598.5 km](598.png), [590 km](590.png) and back. The ground uses one chart throughout the globe overlap. |
+| [web_trips.js](../../tools/reproduce/lunar/web_trips.js) | Four round trips to MACRO 3. Observe WASM and JS separately from process RSS. |
+| [Grazing view at 2 cm](powder.png) | Directional shadow resolution 41.75 micrometres per texel at this angle. |
+
+An instrumented 2200 × 1234 Chrome run showed two leaked depth targets per return to orbit before the retirement fix. On the repeated run after the fix the depth target count stayed at seven, texture counts were 41 / 42 / 41 and live buffer bytes were 83 / 229 / 83 MiB. This counts WebGL buffers separately from textures. The WASM heap stayed at 166 MiB. RSS peaked above 1 GiB on a cold load. The reported 20 GB process usage was not reproduced.
+
 ## Chrome checks
 
 In the initial 1280 × 720 streaming test before adding orbital tiles after worker preparation, 479 of 494 moving frames used STRATA. The other 15 used the full source mesh. The session read 4,920 groups totalling 38.54 MB with no page faults. At 1.2 km, Apollo 11 used 17.78 MB and Copernicus used 19.15 MB of resident indices in the separate route test. Browser storage and total process memory are separate measurements.
 
 ## Loading
 
-Use the [web build steps](../lunar-budget/README.md). Only the launcher, runtime, compressed WebAssembly and globe block startup. After the first frame the browser fetches four integrity-checked files in parallel and prepares one resource per frame. Descent waits at 650 km if the site is still loading. The previous site-only build loaded 5,023,210 bytes before its first frame. This version starts with about 3.05 MB and loads another 8,459,250 bytes in the background. After the first interactive frame, the orbital renderer requests visible 1024² normal tiles, centre first. All 32 JPEGs together are 10,593,520 bytes. The 8192 × 4096 RGBA8 allocation with mipmaps costs about 171 MiB on the GPU even if only a few tiles are fetched. The first disk remains visible while its replacement fills. The published tiles use LOLA LDEM_64. Set GENESIS_LUNAR_ORBIT_NORMAL as described in [web_orbit.py](../../tools/reproduce/lunar/web_orbit.py) to reproduce them. Without that source the packer uses the lower-resolution V5 grid.
+Use the [web build steps](../lunar-budget/README.md). Only the launcher, runtime, compressed WebAssembly and globe block startup. After the first frame the browser fetches four integrity-checked files in parallel and prepares one resource per frame. Descent waits at 650 km if the site is still loading. The previous site-only build loaded 5,023,210 bytes before its first frame. This version starts with about 3.06 MB and loads another 8,459,250 bytes in the background. After the first interactive frame, the orbital renderer requests visible 1024² normal tiles, centre first. All 32 JPEGs together are 10,593,520 bytes. The 8192 × 4096 RGBA8 allocation with mipmaps costs about 171 MiB on the GPU even if only a few tiles are fetched. The first disk remains visible while its replacement fills. The published tiles use LOLA LDEM_64. Set GENESIS_LUNAR_ORBIT_NORMAL as described in [web_orbit.py](../../tools/reproduce/lunar/web_orbit.py) to reproduce them. Without that source the packer uses the lower-resolution V5 grid.
 
 To reproduce, open Chrome at 1280 × 720 with a clean cache, then reload with caching enabled. Inspect the Performance marks `lunar-ready` for the first interactive frame and `lunar-site-ready` for scene preparation. Press 0 from orbit, check the distance and MACRO indicator and inspect the console for errors.
 
@@ -48,3 +71,5 @@ Check the worker console messages separately from site readiness. Wait until STR
 Use the [Playwright CLI script](../../tools/reproduce/lunar/web_check.js) with an open tab and a writable capture directory. The script drives the wheel through 1.2 km, 40 m and all three MACRO tiers. It also checks STRATA disk reads and the memory budget at Apollo 11 and Copernicus.
 
 Run [web_walk.js](../../tools/reproduce/lunar/web_walk.js) through the same CLI for sustained WASD and a vertical drag. At 40 m, the recorded pass covered 225 m over 516 frames without a change of zoom. Recentring stalled for 647 ms.
+
+Public Chrome on Metal captures at [16 m](vsm16.png) and [2 cm](vsm2.png). The trip between captures took 21.6 s including camera settling. Both reported zero shader fallbacks.

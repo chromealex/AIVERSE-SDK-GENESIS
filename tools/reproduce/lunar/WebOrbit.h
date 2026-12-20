@@ -8,6 +8,7 @@ struct OrbitNormals {
     int w=0,h=0,slot=-1,next=0;
     uint32_t loaded=0;
     std::vector<uint8_t> preview;
+    uint64_t fence=0;
     bool disabled=false;
     void capture(const aiverse::render::Model& m) {
         slot=m.materials.front().normalTex;
@@ -20,11 +21,17 @@ struct OrbitNormals {
     void update(aiverse::gfx::Device& dev,const WebLocation& loc,double d) {
         using namespace aiverse;
         if (disabled || slot<0) return;
+        // Avoid multiple full-size texture versions in flight on tiled GPUs.
+        if (fence) {
+            if (!dev.resourceRetirementComplete(fence)) return;
+            dev.endResourceRetirement(fence);
+            fence=0;
+        }
         const int id=EM_ASM_INT({return Module['orbitTile']($0,$1,$2);},
                                 loc.lat/WebLocation::rad,loc.lon/WebLocation::rad,d);
         if (!atlas.id) {
             gfx::TextureDesc desc;
-            desc.width=8192; desc.height=4096; desc.repeat=true; desc.mipmaps=true;
+            desc.width=8192; desc.height=4096; desc.repeat=true; desc.mipLevels=11;
             desc.label="Lunar orbital relief";
             atlas=dev.createTexture(desc);
             if (!atlas.id) {
@@ -55,7 +62,22 @@ struct OrbitNormals {
             }
             u.data=page.rgba.data();
         }
-        const bool ok=u.data && dev.updateTextureRegion(atlas,u);
+        // Upload only this page and its own mip pyramid. Regenerating
+        // the entire 8K texture per JPEG churns transient driver memory.
+        bool ok=u.data && dev.updateTextureRegion(atlas,u);
+        auto* rgba=page.rgba.data();
+        for (int n=1024;ok && n>1;n/=2) {
+            for (int y=0;y<n/2;++y) for (int x=0;x<n/2;++x) {
+                const auto* src=rgba+8*(y*n+x);
+                auto* dst=rgba+4*(y*(n/2)+x);
+                for(int c=0;c<4;++c)
+                    dst[c]=uint8_t((src[c]+src[4+c]+src[4*n+c]+src[4*n+4+c]+2)/4);
+            }
+            ++u.mipLevel;
+            u.x/=2; u.y/=2; u.width=u.height=n/2; u.rowPitchBytes=2*n;
+            ok=dev.updateTextureRegion(atlas,u);
+        }
+        if(ok) fence=dev.beginResourceRetirement();
         if(id>=0) {
             if(ok) loaded|=1u<<id;
             EM_ASM({Module['orbitTaken']($0,$1);},id,int(ok));

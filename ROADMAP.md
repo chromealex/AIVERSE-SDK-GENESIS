@@ -110,6 +110,9 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar demo · Global web navigation
 
+- [x] Verify virtual sun shadows on supported backends and retire depth buffers on zoom.
+- [x] Keep fragments stable across the metre-scale zoom transition.
+
 - [x] Zoom anywhere on the sphere using InputFlow, stream STRATA surface detail and generate geometric grains.
 
 ## Lunar demo · Bounded STRATA and web descent

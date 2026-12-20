@@ -72,7 +72,10 @@ struct WebIndexPages {
     std::vector<uint8_t> have,want,published;
     std::vector<ws::IndexDemand> demands;
     size_t budget=0;
-    Word ceiling=0;
+    Word ceiling=0,repacks=0;
+    double nextRepack=0;
+    std::vector<ws::IndexDemand> loaded;
+    std::vector<uint8_t> next;
 
     bool load(std::span<const Word> data,const ws::CookKey& key,ws::ModelAsset& asset) {
         if (data.size()<10 || data[0]!=magic || data[1]!=Word(key.signature) ||
@@ -183,8 +186,8 @@ struct WebIndexPages {
             std::fill(g.indices.begin()+offsets[i],g.indices.begin()+offsets[i+1],0u);
             have[i]=0;
         }
-        std::vector<ws::IndexDemand> loaded;
-        std::vector<uint8_t> next(have.size());
+        loaded.clear();
+        next.assign(have.size(),0);
         Word resident=0;
         for (Word p:order) {
             auto data=std::span(g.indices).subspan(offsets[p],offsets[p+1]-offsets[p]);
@@ -207,15 +210,20 @@ struct WebIndexPages {
             next[p]=1;
             loaded.push_back({0,g.nodes[p].firstChild,2.f});
         }
-        if (next!=published) {
+        // GLES replaces the entire immutable index buffer on each change.
+        // Batch arriving pages and camera changes, keeping the previous GPU
+        // cut or the original mesh visible between submission boundaries.
+        if (next!=published && emscripten_get_now()>=nextRepack) {
             if (!stream.updateResidency(loaded,&why)) return false;
             published.swap(next);
+            ++repacks;
+            nextRepack=emscripten_get_now()+200.;
         }
         const auto* stats=stream.residencyStats();
         EM_ASM({
-            Module['reportPages']($0,$1,$2,$3,$4,$5);
+            Module['reportPages']($0,$1,$2,$3,$4,$5,$6);
         },tag,resident,stats->residentNodes,Word(stats->activeBytes),Word(stats->budgetBytes),
-          Word(stats->pinnedRootBytes));
+          Word(stats->pinnedRootBytes),repacks);
         demands.clear();
         previous.swap(order);
         order.clear();

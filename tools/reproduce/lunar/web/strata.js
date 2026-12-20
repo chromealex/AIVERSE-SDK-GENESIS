@@ -17,16 +17,8 @@
       const fail=e=>postMessage({tag,error:String(e)});
       try {
         const db=await openDb();
-        const hit=await new Promise((resolve,reject)=>{
-          const tx=db.transaction(['manifest','usage'],'readwrite');
-          const req=tx.objectStore('manifest').get(key);
-          req.onsuccess=()=>{if(req.result)tx.objectStore('usage').put(Date.now(),key)};
-          tx.oncomplete=()=>resolve(req.result);
-          tx.onabort=()=>reject(tx.error);
-        });
-        if(hit){postMessage({tag,data:hit,hit:true},[hit.buffer]);return}
         self.Module={
-          job,noInitialRun:true,
+          noInitialRun:true,
           getPreloadedPackage:(_,size)=>new ArrayBuffer(size),
           instantiateWasm(imports,receive) {
             receive(new WebAssembly.Instance(code,imports),code);
@@ -64,6 +56,10 @@
               let saved=false;
               const save=Module.savePages;
               Module.savePages=(...args)=>{save(...args);saved=true};
+              // The worker retains job metadata for cache eviction, but
+              // _lunarCook drops the source payload after copying to WASM.
+              Module.job={v:job.v,i:job.i};
+              job.v=job.i=null;
               Module._lunarCook(tag,job.nv,job.ni,job.nm,job.material);
               if(!saved)fail('STRATA cooking failed');
             }catch(e){fail(e)}
@@ -85,12 +81,14 @@
     entry.stat.faults++;
     entry.stat.ready=false;
     entry.failed=true;
+    entry.source=false;
+    entry.ready.clear();
     console.warn('STRATA indexed fallback',tag,error);
     publish();
   };
-  Module.reportPages=(tag,residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes)=>{
+  Module.reportPages=(tag,residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,repacks)=>{
     const s=jobs.get(tag).stat;
-    Object.assign(s,{residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,ready:true});
+    Object.assign(s,{residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,repacks,ready:true});
     publish();
   };
   Module.demandPages=(tag,ids)=>{
@@ -101,7 +99,7 @@
     for(const id of ready.keys())if(!entry.wanted.has(id))ready.delete(id);
     const batch=[];
     for(const id of ids){
-      if(pending.size>=512)break;
+      if(pending.size>=128)break;
       if(pending.has(id)||ready.has(id)||broken.has(id))continue;
       pending.add(id);batch.push(id);
     }
@@ -110,9 +108,12 @@
     (dbPromise??=openDb()).then(db=>{
       if(!jobs.has(tag))return;
       const tx=db.transaction('pages');
+      entry.reads.add(tx);
+      tx.oncomplete=()=>entry.reads.delete(tx);
       for(const id of batch){
         const req=tx.objectStore('pages').get([stat.key,id]);
         req.onsuccess=()=>{
+          if(entry.failed)return;
           pending.delete(id);stat.pending=pending.size;
           const page=req.result;
           if(page instanceof Uint32Array){
@@ -122,6 +123,7 @@
         };
       }
       tx.onabort=()=>{
+        entry.reads.delete(tx);
         for(const id of batch)if(pending.delete(id)){broken.add(id);stat.faults++}
         stat.pending=pending.size;
       };
@@ -136,11 +138,40 @@
     broken.add(id);stat.faults++;
   };
   let pending=[],current=null,worker=null,script=null,stopped=false;
+  // Coalesce wakeups even if the canvas is backgrounded with a result
+  // pending. A superseded patch never needs a second copy of its mesh.
+  let timer=0;
+  function schedule(ms=0){
+    if(timer||stopped||current||!pending.length)return;
+    timer=setTimeout(()=>{timer=0;next()},ms);
+  }
   async function next() {
     if(stopped||current||!pending.length)return;
-    if(Module.strataResult){setTimeout(next,32);return}
+    if(Module.strataResult){schedule(32);return}
+    const wait=pending[0].after-performance.now();
+    if(wait>0){schedule(Math.ceil(wait));return}
     const job=current=pending.shift();
     try {
+      // Check the small directory before spawning a WASM instance or
+      // materializing source bytes. The cook still publishes atomically.
+      const db=await (dbPromise??=openDb());
+      if(job!==current)return;
+      const hit=await new Promise((resolve,reject)=>{
+        const tx=db.transaction(['manifest','usage'],'readwrite');
+        const req=tx.objectStore('manifest').get(job.key);
+        req.onsuccess=()=>{if(req.result)tx.objectStore('usage').put(Date.now(),job.key)};
+        tx.oncomplete=()=>resolve(req.result);
+        tx.onabort=()=>reject(tx.error);
+      });
+      if(job!==current)return;
+      if(hit){
+        const entry=jobs.get(job.tag);
+        entry.source=false;
+        entry.stat.cacheHit=true;
+        Module.strataResult={tag:job.tag,data:hit,hit:true};
+        finish(job);
+        return;
+      }
       script??=fetch(assets.script.path,{integrity:assets.script.integrity}).then(async res=>{
         if(!res.ok)throw Error('STRATA runtime unavailable');
         return URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'text/javascript'}));
@@ -157,30 +188,42 @@
         finish(job);
       };
       job.keep=Array.from(jobs.values(),j=>j.stat.key);
-      worker.postMessage({code,script:url,job},[job.v.buffer,job.i.buffer]);
+      const {snapshot,...meta}=job;
+      const {v,i}=snapshot();
+      jobs.get(job.tag).source=false;
+      worker.postMessage({code,script:url,job:{...meta,v,i}},[v.buffer,i.buffer]);
     } catch(e) {Module.faultPages(job.tag,e);finish(job)}
   }
   function finish(job){
     if(job!==current)return;
     worker?.terminate();worker=current=null;
-    setTimeout(next,0);
+    schedule();
   }
+  Module.strataNeedsSource=tag=>!!jobs.get(tag)?.source;
   Module.cookStrata=job=>{
+    job.after=performance.now()+(job.name==='ground'?300:0);
     const stat={name:job.name,key:job.key,cacheHit:false,ready:false,pending:0,pageReads:0,readBytes:0,faults:0};
-    jobs.set(job.tag,{stat,ready:new Map(),pending:new Set(),broken:new Set()});
+    jobs.set(job.tag,{stat,source:true,reads:new Set(),ready:new Map(),pending:new Set(),broken:new Set()});
     publish();
     pending.push(job);
-    requestAnimationFrame(()=>setTimeout(next,0));
+    requestAnimationFrame(()=>schedule());
   };
   Module.cancelStrata=tag=>{
+    const entry=jobs.get(tag);
+    if(entry){
+      entry.failed=true;
+      entry.ready.clear();
+      for(const tx of entry.reads)try{tx.abort()}catch{}
+    }
     jobs.delete(tag);publish();
     pending=pending.filter(job=>job.tag!==tag);
     if(current?.tag===tag)finish(current);
     if(Module.strataResult?.tag===tag)Module.strataResult=null;
   };
   Module.stopStrata=()=>{
-    jobs.clear();publish();
-    stopped=true;pending=[];worker?.terminate();worker=current=null;
+    stopped=true;clearTimeout(timer);
+    for(const tag of jobs.keys())Module.cancelStrata(tag);
+    pending=[];worker?.terminate();worker=current=null;
     Module.strataResult=null;
     script?.then(url=>URL.revokeObjectURL(url),()=>{});
   };

@@ -12,7 +12,9 @@
 
 namespace lunar::flight {
 class WebGround {
+public:
     static constexpr int n=321,rings=768,spokes=512;
+private:
     static constexpr double tau=2*std::numbers::pi;
     using Point=aiverse::render::float3;
     std::vector<Point> positions;
