@@ -113,3 +113,34 @@ agree on the outcome. These differences measure numerical sensitivity only.
 matching native exports, reconstruct energy from spherical volumes, integrate
 an independent constant-core freeze time over 4096 radial intervals, and
 exercise exact equilibrium, melting, invalid input and time-step refinement.
+
+## S27 · How does the timing of heat delivery affect first freeze?
+
+The [36 histories](transfer.csv) use the 120 km starting shell and all
+three S26 rock temperatures. The largest S25 ceiling at the 9 Gyr clock
+is 5.0433 GW. A constant source at that ceiling reproduces the S26 case
+when delivery is instantaneous. To test timing at a matched mean, three
+other sources supply half the ceiling on average. Two vary sinusoidally
+between zero and the ceiling over an illustrative 100 Myr period.
+
+| Source at 370 K | Instantaneous | 10 Myr response | 100 Myr response |
+|---|---:|---:|---:|
+| Constant ceiling | 72.54 | 67.93 | 50.88 |
+| Constant half ceiling | 56.84 | 54.96 | 48.66 |
+| Starts at maximum | 54.84 | 55.08 | 49.41 |
+| Starts at minimum | 59.97 | 54.76 | 47.90 |
+
+Entries are elapsed Myr to first freeze. The two periodic runs end partway
+through a cycle, so equal long-run means do not imply equal integrated
+energy. With instantaneous delivery the run starting at minimum power
+receives more heat near first freeze. The ordering reverses with lag.
+
+The transit reservoir starts empty. For source P and response time τ,
+its energy E obeys dE/dt = P − E/τ. The interface receives E/τ.
+For τ = 0 all power arrives immediately. The exact sinusoidal response
+enters each stage of the existing moving-boundary integrator. The ledger
+subtracts heat still in transit from cumulative input. The test integrates
+the exponential response independently over the actual time to freeze.
+Step lengths of 0.5, 0.25 and 0.125 Myr agree within 0.000001 Myr.
+All 36 paths froze. These are imposed histories with an assumed empty
+reservoir. They cannot establish Dione's past heating or current ocean state.

@@ -37,6 +37,8 @@ def main():
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--limit-mib", type=int, default=2048)
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--grass-only", action="store_true",
+                        help="run both grass seeds as a focused smoothness regression")
     parser.add_argument("--case", nargs=2, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.case:
@@ -49,7 +51,8 @@ def main():
         print(json.dumps(row, sort_keys=True), flush=True)
         return 0 if row["status"] == "checked" else 1
     errors = 0
-    for name in ("grass", "shrub", "tree", "fern"):
+    references = ("grass",) if args.grass_only else ("grass", "shrub", "tree", "fern")
+    for name in references:
         for seed in matrix.SEEDS:
             with tempfile.TemporaryDirectory(dir=args.scratch) as root:
                 command = [sys.executable, "-B", __file__, str(args.morph), "--case", name, str(seed),

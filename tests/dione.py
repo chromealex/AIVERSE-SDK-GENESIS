@@ -1,4 +1,4 @@
-"""Independent orbital and thermal checks for S25 and S26."""
+"""Independent orbital and thermal checks for S25 through S27."""
 import math
 from pathlib import Path
 import subprocess
@@ -106,6 +106,40 @@ def check_evolution(pair, path):
         raise AssertionError("invalid moving boundary")
 
 
+def check_transfer(pair, path):
+    """Integrate the transit Green function independently by Simpson quadrature."""
+    maximum = max(budget.bounds(pair, fit, 9)[1] for fit in budget.FITS)
+    seen = set()
+    for row in invert.rows(path/"transfer.csv"):
+        temp, mean, phase, lag, t, energy, stored, delivered, err, coarse, fine = map(float, row.values())
+        key = temp, mean, phase, lag
+        assert key not in seen and 0 < t < 4500
+        seen.add(key)
+        assert mean*(1+abs(phase)) <= maximum+1e-8
+        assert err < 1e-9 and coarse < 1e-6 and fine < 1e-7
+        assert min(energy, stored, delivered) >= 0 and close(energy, stored+delivered)
+        # Integrate the actual source, including the truncated final cycle.
+        total = transit = 0.
+        n = 1024
+        for i in range(n+1):
+            x = t*i/n
+            weight = 1 if i in (0, n) else 4 if i%2 else 2
+            q = mean*(1+phase*math.cos(math.tau*x/100))*weight*t/(3*n)
+            total += q
+            if lag:
+                transit += q*math.exp((x-t)/lag)
+        assert close(total, energy) and close(transit, stored)
+        if not lag and not phase:
+            assert close(t, ocean.evolve(120, temp, mean, .5)[-1][0])
+    assert len(seen) == 36
+    for args in ((1, 2, 1, 1), (1, 0, 0, 1), (1, 0, 1, -1), (math.nan, 0, 1, 1)):
+        try:
+            ocean.Transfer(*args)
+        except ValueError:
+            continue
+        raise AssertionError("invalid forcing accepted")
+
+
 def main():
     raw = [subprocess.check_output([exe], text=True) for exe in sys.argv[1:]]
     assert len(raw) == 2 and raw[0] == raw[1]
@@ -117,8 +151,9 @@ def main():
         budget.generate(source, path)
         ocean.generate(source, path)
         check_evolution(pair, path)
+        check_transfer(pair, path)
         for name, count in (("windows.csv", 16), ("shells.csv", 12),
-                            ("lifetime.csv", 117), ("evolution.csv", 435)):
+                            ("lifetime.csv", 117), ("evolution.csv", 435), ("transfer.csv", 36)):
             actual = invert.rows(path/name)
             ref = invert.rows(ROOT/"docs/dione"/name)
             assert len(actual) == len(ref) == count
@@ -155,6 +190,7 @@ def main():
         except ValueError:
             continue
         raise AssertionError("invalid shell")
+    print("S27: 36 transient histories, independent transit integral and zero-lag limit verified")
     print("S26: 117 trajectories, first-law closure, melting and step halving verified")
     print("S25: 16 power windows and 12 shell cases verified")
 

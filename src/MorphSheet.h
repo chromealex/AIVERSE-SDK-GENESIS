@@ -767,7 +767,7 @@ private:
         const int n = opt.ring;
         Vec3 centre{};
         for (int v : loop) centre = add(centre, pos[v], .25);
-        const auto axis = unit(sub(q.c, centre));
+        const auto axis = q.c == centre ? q.t : unit(sub(q.c, centre));
         int support[5];
         for (int i = 0; i < 4; ++i) {
             auto edge = sub(pos[loop[(i+1)%4]], pos[loop[i]]);
@@ -787,6 +787,68 @@ private:
             for (int j = support[i]; j < support[i+1]; ++j)
                 face(b, ring[(j+1)%n], ring[j%n], p);
         }
+    }
+
+    // Round the mouth of a narrow socket before flaring to a blade.
+    bool fillet(const std::vector<int>& loop, const Section& q,
+                const std::vector<int>& ring, int p) {
+        const int n = opt.ring;
+        Vec3 c{};
+        for (int v : loop) c = add(c, pos[v], .25);
+        const auto across = sub(pos[loop[1]],pos[loop[0]]);
+        const auto along = sub(pos[loop[3]],pos[loop[0]]);
+        const auto normal = unit(cross(across,along));
+        const double w = std::min(norm(across), norm(along));
+        const auto delta = sub(q.c,c);
+        const double depth = dot(delta,normal);
+        if (depth < 5*w || dot(q.t,normal)<.2) return false;
+        const double r = .22*w;
+        // Transport the blade frame onto the socket without twisting the seam.
+        const auto bisector = unit(add(q.t, normal));
+        const auto u = add(q.u, bisector, -2*dot(q.u,bisector));
+        const auto v = cross(normal,u);
+        std::vector<int> last;
+        auto stitch = [&](const std::vector<int>& next) {
+            for(int j=0;j<n;++j) {
+                int k=(j+1)%n;
+                face(last[j],last[k],next[k],p);
+                face(last[j],next[k],next[j],p);
+            }
+        };
+        for (int i=0;i<=6;++i) {
+            const double a = PI*i/12;
+            const double radius = r+r*(1-std::sin(a));
+            Section s{add(c,normal,r*(1-std::cos(a))),u,v,normal,radius,radius};
+            auto current = ringVertices(s);
+            if (!i) collar(loop,s,current,p);
+            else stitch(current);
+            last = std::move(current);
+        }
+        // The centreline is a cubic Hermite curve. Its endpoints follow
+        // the rounded lip normal and the blade axis respectively.
+        const auto start = add(c,normal,r);
+        const double L = .7*norm(delta);
+        for (int i=1;i<=16;++i) {
+            const double t = double(i)/16;
+            const double b = t*t*(3-2*t);
+            auto centre = add(scale(start,1-b),q.c,b);
+            centre = add(centre,normal,L*t*(1-t)*(1-t));
+            centre = add(centre,q.t,-L*t*t*(1-t));
+            // Widen early to avoid squeezing the inside of the bend. The
+            // 3/4 power still has zero end slopes when applied to smoothstep.
+            const double flare = std::sqrt(b*std::sqrt(b));
+            std::vector<int> current;
+            for (int j=0;j<n;++j) {
+                const double a = TAU*j/n;
+                const auto offset = add(scale(u,r*std::cos(a)),v,r*std::sin(a));
+                const auto x = add(add(centre,offset,1-flare), sub(pos[ring[j]],q.c),flare);
+                current.push_back(i==16 ? ring[j] : (int)pos.size());
+                if (i<16) pos.push_back(x);
+            }
+            stitch(current);
+            last = std::move(current);
+        }
+        return true;
     }
 
 public:
@@ -816,6 +878,10 @@ public:
             if (parent >= 0) children[parent].push_back(p);
         }
         PartMesh out;
+        // Unbranched tufts have enough budget for a rounded leaf base.
+        const bool tuft = std::all_of(parts.begin(), parts.end(), [&](const Part& a) {
+            return a.parent < 0 ? a.role == "stem" : a.role == "leaf" && parts[a.parent].parent < 0;
+        });
         if (meshOpt.mesh.resolution >= .6) opt.ring = std::min(opt.ring, 12);
         const int n = opt.ring;
         for (int p = 0; p < (int)parts.size(); ++p) {
@@ -895,7 +961,8 @@ public:
             } else {
                 auto& loop = sockets[p];
                 faceKind = 1;
-                collar(loop, sections.front(), rings.front(), p);
+                if (!tuft || !fillet(loop, sections.front(), rings.front(), p))
+                    collar(loop, sections.front(), rings.front(), p);
                 out.joins.push_back({p, axis.parent, loop});
             }
         }

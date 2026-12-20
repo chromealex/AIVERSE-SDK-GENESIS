@@ -1,8 +1,9 @@
 """Offline regression tests for the UE import gate. No Unreal Editor is invoked."""
+from copy import deepcopy
 from types import SimpleNamespace
 import unittest
 
-from unreal_import import ROLES, compare, editor_motion, motion_check
+from unreal_import import CLIPS, POSES, ROLES, check_bindings, compare, editor_motion, motion_check
 
 
 class ImportChecks(unittest.TestCase):
@@ -27,16 +28,67 @@ class ImportChecks(unittest.TestCase):
         advance = 50.
         self.assertEqual(editor_motion(ue, animation, "grazer", "WalkRootMotion"), 50.)
 
+    def test_scene_binding(self):
+        doc = dict(nodes=[{"children": [1]}, {}, {}], scenes=[{"nodes": [0]}],
+                   skins=[dict(skeleton=0, joints=[0, 1, 2])])
+        with self.assertRaisesRegex(RuntimeError, "disconnected"):
+            check_bindings("animal", doc, b"")
+        doc["scenes"][0]["nodes"].append(2)
+        with self.assertRaisesRegex(RuntimeError, "outside root"):
+            check_bindings("animal", doc, b"")
+
+    def test_texture_binding(self):
+        doc = dict(nodes=[dict(mesh=0)], scenes=[{"nodes": [0]}],
+                   meshes=[dict(primitives=[dict(material=0, attributes={})])],
+                   materials=[dict(pbrMetallicRoughness=dict(baseColorTexture=dict(index=0)))],
+                   textures=[dict(source=1)], images=[dict(bufferView=0, mimeType="image/png")],
+                   bufferViews=[dict(buffer=0, byteLength=20)])
+        with self.assertRaisesRegex(RuntimeError, "missing UV"):
+            check_bindings("tree", doc, b"")
+        doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"] = 0
+        with self.assertRaisesRegex(RuntimeError, "invalid texture source"):
+            check_bindings("tree", doc, b"")
+        doc["textures"][0]["source"] = 0
+        with self.assertRaisesRegex(RuntimeError, "invalid embedded PNG"):
+            check_bindings("tree", doc, bytes(20))
+
+    def setUp(self):
+        self.expected = {}
+        self.report = dict(mode="editor", version="5.6", folder="/Game/Genesis_mock", sha256={}, roles={})
+        for role in ROLES:
+            clips = [] if role == "producer-0" else list(CLIPS)
+            motion = {c: dict(seconds=1., root_cm=[50*t if c == "WalkRootMotion" else 0. for t in POSES])
+                      for c in clips}
+            self.expected[role] = dict(sha256=role, motion=motion)
+            self.report["sha256"][role] = role
+            self.report["roles"][role] = dict(meshes=1, clips=clips, motion=deepcopy(motion),
+                                              root_cm={c: motion[c]["root_cm"][-1] for c in clips})
+
     def test_complete_report_and_scale(self):
-        expected = {role: dict(travel_cm=50.) for role in ROLES}
-        result = dict(roles={role: dict(root_cm={"WalkRootMotion": 51.}) for role in ROLES})
-        compare(expected, result)
-        result["roles"]["grazer-0"]["root_cm"]["WalkRootMotion"] = .50
+        compare(self.expected, self.report)
+        animal = self.report["roles"]["grazer-0"]
+        # Endpoints match. Timing of the motion does not.
+        animal["motion"]["WalkRootMotion"]["root_cm"][3] = 0.
         with self.assertRaisesRegex(RuntimeError, "root scale"):
-            compare(expected, result)
-        del result["roles"]["grazer-0"]
+            compare(self.expected, self.report)
+        del self.report["roles"]["grazer-0"]
         with self.assertRaisesRegex(RuntimeError, "Incomplete"):
-            compare(expected, result)
+            compare(self.expected, self.report)
+
+    def test_offline_is_not_editor_evidence(self):
+        with self.assertRaisesRegex(RuntimeError, "Not an Unreal Editor"):
+            compare(self.expected, dict(mode="offline", editor_run=False, source=self.expected))
+        self.report["sha256"]["predator-0"] = "stale"
+        with self.assertRaisesRegex(RuntimeError, "input changed"):
+            compare(self.expected, self.report)
+
+    def test_all_poses_required(self):
+        for key, value in [("root_cm", [0.]*5), ("root_cm", [float("nan")]*6), ("seconds", 2.)]:
+            with self.subTest(key=key):
+                data = deepcopy(self.report)
+                data["roles"]["locked-grazer-0"]["motion"]["Idle"][key] = value
+                with self.assertRaises(RuntimeError):
+                    compare(self.expected, data)
 
 
 if __name__ == "__main__":

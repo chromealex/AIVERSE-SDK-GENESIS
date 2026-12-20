@@ -123,3 +123,52 @@ despite complete labels and compliant triangle counts. The lightweight
 `morph_sheet` regression checks float32 positions, manifold topology,
 positive face areas, both sides of each attachment and preservation
 of the grass sections in both profiles at seeds 42 and 43.
+
+## S27 grass smoothness
+
+The previous tuft joined a four-corner stem socket directly to a flat
+leaf. On seed 42, 108 of the 109 edges above 30° ran along those sockets.
+For leaves on unbranched stems, a quarter-circle lip now turns the stem
+wall into a narrow tube. A cubic Hermite centreline bends towards the
+blade as its section widens. Short or backward-facing sockets still use
+the direct join. The stem rings, leaf stations and 24 samples around a
+bake section remain unchanged. The new triangles belong to the blade.
+
+Release measurements on macOS (x86_64 executable on arm64), with the
+original `grass.json`, bake profile and two mesher threads:
+
+| Seed | Triangles before → after | Edges >30° before → after | Maximum angle | Bad fan / seam normals before → after | Peak native RSS (MiB) |
+|---|---:|---:|---:|---:|---:|
+| 42 | 35,928 → 73,944 | 109 → 0 | 27.1255° | 155 / 371 → 0 / 0 | 78.2 |
+| 43 | 35,928 → 73,944 | 108 → 0 | 26.3338° | 146 / 348 → 0 / 0 | 80.1 |
+
+All 45 parts were represented within the 120,000 triangle budget.
+The original smoothness check on both decoded GLBs found no marked
+sharp edges, bad normal lengths or staircases. Maximum fan normal error
+was below 0.000003° and seam error was zero. One and two mesher threads
+produced identical GLB bytes for each seed. The CTest cases
+`morph_sheet` and `morph_q1_matrix_checks` passed. For a focused repeat
+after the build above, run
+
+```sh
+python3 -B tests/morph_plant_exports.py "$BUILD_ROOT/morph" --scratch "$BUILD_ROOT" --grass-only
+```
+
+**Full Q1 geometry remains open.** The topology step still rejects
+intersections between separate parts. To compare against `c00c9be5`,
+we enumerated all candidate pairs on the decoded GLBs with the original
+`integer_grid`, `overlapping` and `forbidden` predicates from
+`tests/morphospace_geometry.py`. Counts were unchanged on the same
+x86_64 target: 31,347 intersecting triangle pairs across 38 part pairs
+for seed 42, and 31,052 across 36 for seed 43. The nine independent
+stems p0–p8 share their origin, accounting for all 36 stem pairs.
+Seed 42 also has crossing blades p16/p34 and p11/p30. Neither run
+introduced a new pair of intersecting parts or a self-intersection
+within a part. A common stem base and clearance between blades still
+need separate work. The focused command above checks smoothness and
+the export budget. The stricter command below stops at the first
+intersection.
+
+```sh
+TMPDIR="$BUILD_ROOT" python3 -B tests/morph_q1_smooth.py "$BUILD_ROOT/morph" --reference grass
+```
