@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Lunar approach, stone surfaces and LRO flight
+
+Stage 8bf3f5d724f3098787308623e7ddf9fd19f69fcb. See tools/reproduce/lunar/{Web.cpp,WebGround.h,WebGrains.h,LunarGravel.h,web/,web_hardware_check.cjs,web_eva_check.cjs}, docs/lunar-web/README.md and basalt-close.png.
+
+- Initial staging still finished synchronously on crossing 270 km. Keep the staged build through descent. Chrome WebGL2 at 980 × 550 recorded a worst animation interval of 67 ms, 50 ms on repeat and 33 ms approaching the soil. Check full-size Safari next. Geometry uploads and local walking rebases can still block.
+- Built both web targets. Nine hardware cases, LRO fly-in, hidden exit button, wheel release and rock proximity passed. Separate click flight reached 15 m and returned to 4,200 km. Fourteen native route fixtures passed. EVA first timed out on the slope after a fixed delay. Waiting for the actual 2,100 m camera pose passed EVA including the tilt check.
+- Rock bounds approximate the centre ray. Basalt relief and the LRO attitude are illustrative. No new simulation or raw input dispatch.
+
 ## Lunar inspection and macro focus
 
 Stage 892287c92773a57b5c1d43a2b100acd595345380, Pages a46b8781a6ce0d8936440b037ff93d552fb1c4f8. See docs/lunar-web/README.md and tools/reproduce/lunar/{WebLocation.h,WebGrains.h,LunarGravel.h,WebTracks.h,WebAtlas.h,WebGround.h,WebRegion.h,Web.cpp,web_lro.mjs}. Regenerate atlas.bin with web_atlas.py for LATLAS02.

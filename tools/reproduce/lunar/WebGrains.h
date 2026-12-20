@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <emscripten.h>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -50,7 +51,55 @@ class WebGrains {
     // A runtime distribution of rounded fines. Accumulate isotropic
     // mounds before taking derivatives, so individual grains have a lit
     // shoulder and a shaded side, without ridges along cell diagonals.
-    aiverse::render::Image facets,pigment;
+    aiverse::render::Image facets,pigment,basalt,fracture;
+
+    // Seamless fractured stone. Broad mineral patches, pits and chips
+    // share one height field so the light follows the dark recesses.
+    bool stoneMaps(Device& dev) {
+        namespace r=aiverse::render;
+        constexpr int n=512;
+        basalt.name="genesis/lunar/basalt";
+        fracture.name="genesis/lunar/fracture";
+        for(auto* image:{&basalt,&fracture}) {
+            image->width=image->height=n;
+            image->repeat=true;
+            image->rgba.resize(4*n*n,255);
+        }
+        std::vector<float> h(n*n);
+        auto at=[&](int x,int y)->float& {return h[(x&511)+n*(y&511)];};
+        for(int y=0;y<n;++y)for(int x=0;x<n;++x) {
+            auto noise=[&](int step) {
+                const int mask=n/step-1;
+                auto value=[&](int i,int j) {
+                    return float(mix((i&mask)+n*(j&mask)+step*39011u)&65535)/32768.f-1;
+                };
+                const int i=x/step,j=y/step;
+                const float s=float(x%step)/step,t=float(y%step)/step;
+                return (1-t)*((1-s)*value(i,j)+s*value(i+1,j))+
+                    t*((1-s)*value(i,j+1)+s*value(i+1,j+1));
+            };
+            const float field=noise(64)+.43f*noise(16)+.14f*noise(4);
+            const float chips=noise(8)+.53f*noise(2),grain=noise(1);
+            const float seam=std::max(0.f,1-11*std::abs(field));
+            const float pit=std::max(0.f,-chips-.58f);
+            at(x,y)=4*field+1.23f*chips+.32f*grain-1.6f*seam-3*pit;
+            const auto tone=uint8_t(std::clamp(151+30*field+24*chips+26*grain-45*seam-66*pit,42.f,233.f));
+            auto* p=&basalt.rgba[4*(x+y*n)];
+            p[0]=p[1]=p[2]=tone;
+        }
+        for(int y=0;y<n;++y)for(int x=0;x<n;++x) {
+            const auto v=r::normalize(r::float3{at(x-1,y)-at(x+1,y),at(x,y-1)-at(x,y+1),2});
+            auto* p=&fracture.rgba[4*(x+y*n)];
+            p[0]=uint8_t(127.5f*(1+v.x));
+            p[1]=uint8_t(127.5f*(1+v.y));
+            p[2]=uint8_t(127.5f*(1+v.z));
+        }
+        for(auto* image:{&basalt,&fracture}) {
+            if(!r::uploadStandaloneImage(dev,*image))return false;
+            std::vector<uint8_t>{}.swap(image->rgba);
+        }
+        return true;
+    }
     float powderGain=1;
     bool ensureFacets(Device& dev) {
         namespace r=aiverse::render;
@@ -599,17 +648,17 @@ public:
         stones.markMaterialChanged();
     }
     bool macroRocks(Model& stones,aiverse::render::ModelDraw& draw) {
-        if(visibleLevel!=3 || !facets.tex.valid() || !pigment.tex.valid())return false;
+        if(level()!=3 || !basalt.tex.valid() || !fracture.tex.valid())return false;
         const int base=int(stones.images.size())-2;
-        stones.images[base]=pigment;
-        stones.images[base+1]=facets;
+        stones.images[base]=basalt;
+        stones.images[base+1]=fracture;
         stones.images[base].borrowedTexture=stones.images[base+1].borrowedTexture=true;
         rockMaterial=stones.materials;
         for(auto& mat:rockMaterial) {
             mat.baseTex=base;
             mat.normalTex=base+1;
-            mat.uvScale={194.f,194.f};
-            mat.normalScale=.86f;
+            mat.uvScale={21.f,21.f};
+            mat.normalScale=1.18f;
         }
         draw.materials=&rockMaterial;
         return true;
@@ -623,7 +672,8 @@ public:
     }
     bool pending() const { return catchUp; }
     bool active() const { return visibleLevel>0; }
-    int level() const { return visibleLevel; }
+    bool closeRock=false;
+    int level() const { return closeRock ? 3 : visibleLevel; }
 
     bool update(Device& dev,const WebGround& bed,const SurfaceCharts& charts,double x,double z,double distance,
                 uint32_t seed,bool enabled) {
@@ -644,7 +694,9 @@ public:
         const double travel=tracking ? std::hypot(x-lastX,z-lastZ) : 0.;
         lastX=x;lastZ=z;tracking=true;
         const bool transit=travel>focusStep;
-        int budget=transit ? (distance<fineStart ? 4 : 0) : catchUp ? 6 : int(tiles.size());
+        if(distance<.72 && !basalt.tex.valid() && !stoneMaps(dev)) return false;
+        const double deadline=emscripten_get_now()+4.;
+        int budget=transit ? (distance<fineStart ? 3 : 0) : 5;
         catchUp=false;
         bool powderBound=false;
         const float fine=ease((fineStart-distance)/(fineStart-fineFull));
@@ -660,7 +712,9 @@ public:
             const double near=k==3 ? fineFull : k==2 ? .086 : k==1 ? .245 : 1.4;
             if (distance>=far*(k ? 1.12 : 1.)) break;
             const double margin=focusRadius+.6*width/count+.18*width;
-            for (int j=cz-side/2;j<=cz+side/2;++j) for (int i=cx-side/2;i<=cx+side/2;++i) {
+            constexpr int order[]={0,-1,1,-2,2};
+            for (int row=0;row<side;++row) for (int col=0;col<side;++col) {
+                const int i=cx+order[col],j=cz+order[row];
                 const int slot=side*wrap(j,side)+wrap(i,side);
                 const double dx=x/width-(i+.5),dz=z/width-(j+.5);
                 const bool inspect=k<2 && distance<.115 &&
@@ -697,7 +751,7 @@ public:
                         (!tile.inspect || tile.focusX!=fx || tile.focusZ!=fz);
                     const bool missing=!tile.resident || tile.x!=i || tile.z!=j || tile.site!=seed;
                     if (missing || refocus) {
-                        if (budget<=0) {
+                        if (budget<=0 || emscripten_get_now()>=deadline) {
                             catchUp=true;
                             if (missing) continue;
                         } else {
@@ -746,6 +800,10 @@ public:
         }
         if (facets.tex.valid()) dev.destroyTexture(facets.tex);
         if (pigment.tex.valid()) dev.destroyTexture(pigment.tex);
+        for(auto* image:{&basalt,&fracture}) {
+            if(image->tex.valid())dev.destroyTexture(image->tex);
+            *image={};
+        }
         powderMaterial.clear();
         facets={};
         pigment={};

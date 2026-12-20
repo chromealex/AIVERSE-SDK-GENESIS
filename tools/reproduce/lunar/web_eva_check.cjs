@@ -133,8 +133,10 @@ const server=http.createServer((req,res)=>{
             await route.fulfill({response,body});
         });
         await slope.goto(base+"?gfx=webgl2&site=test&time=17.23334&distance=2100");
-        await slope.waitForFunction(()=>document.querySelector("canvas").dataset.eyeHeight);
-        await slope.waitForTimeout(1700);
+        await slope.waitForFunction(()=>{
+            const data=document.querySelector("canvas").dataset;
+            return data.eyeHeight && Math.abs(JSON.parse(data.pose)[2]-2100)<1;
+        });
         await slope.mouse.move(350,380);
         await slope.mouse.down();
         const samples=[];

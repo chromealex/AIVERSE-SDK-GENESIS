@@ -9,32 +9,46 @@
 #include <type_traits>
 
 namespace lunar::flight {
+struct GravelBatch {
+    uint32_t state=97169431;
+    unsigned count=0;
+    int next=0;
+    std::unique_ptr<aiverse::render::Model> mesh;
+};
+struct RockBound {
+    aiverse::render::float3 centre;
+    float radius;
+};
 // One stable field on the local tangent plane. A few chips lie near a
 // parent stone, with fewer and smaller fragments on the cleared pad.
 // The samples are cosmetic and do not locate actual Apollo rocks.
 template<class Height,class Exclude=std::nullptr_t>
 std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false,
-        Exclude exclude=nullptr,std::vector<aiverse::render::float3>* blockers=nullptr) {
+        Exclude exclude=nullptr,std::vector<aiverse::render::float3>* blockers=nullptr,
+        std::vector<RockBound>* bounds=nullptr,GravelBatch* batch=nullptr) {
     namespace r=aiverse::render;
-    auto model=std::make_unique<r::Model>();
+    auto model=batch && batch->mesh ? std::move(batch->mesh) : std::make_unique<r::Model>();
     auto& m=*model;
     m.path="genesis/lunar/gravel";
     m.batching.autoLod=false;
-    auto& mat=m.materials.emplace_back();
+    if(m.materials.empty())m.materials.emplace_back();
+    auto& mat=m.materials.front();
     mat.name="Regolith fragments";
     mat.baseColor={.275f,.267f,.254f,1};
     mat.roughness=.94f;
     m.vertices.reserve(extended?425000:95000);
     m.indices.reserve(extended?2150000:240000);
-    uint32_t state=97169431;
+    uint32_t state=batch ? batch->state : 97169431;
     auto sample=[&] {
         state^=state<<13;
         state^=state>>17;
         state^=state<<5;
         return float(state>>8)*(1.f/16777216);
     };
-    unsigned count=0;
-    for (int i=0;i<(extended?15500:10500);++i) {
+    unsigned count=batch ? batch->count : 0;
+    const int first=batch ? batch->next : 0,total=extended?15500:10500;
+    const int stop=batch ? std::min(first+1800,total) : total;
+    for (int i=first;i<stop;++i) {
         const float reach=i<7600 ? 20.f : i<10500 ? 57.f : 155.f;
         const float cx=reach*(2*sample()-1),cz=reach*(2*sample()-1);
         const float radius=std::hypot(cx,cz);
@@ -70,6 +84,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                 if constexpr (!std::is_same_v<Exclude,std::nullptr_t>) {
                     if(exclude(x,z,1.65f*w))continue;
                 }
+                if(bounds && w>.012f)bounds->push_back({{x,y+.32f*h,z},w});
                 auto roll=[&]() {
                     key^=key<<13; key^=key>>17; key^=key<<5;
                     return float(key>>8)*(1.f/16777216);
@@ -77,8 +92,8 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                 // Fixed at generation, independent of lens, tilt and zoom.
                 // Only the nearest or largest fragments need a dense rim.
                 const float sizeHint=w/std::max(1.f,radius);
-                const int detail=sizeHint>.020f||radius<1.6f ? 4 :
-                    sizeHint>.007f||radius<3.5f ? 3 :
+                const int detail=sizeHint>.020f||radius<1.6f||(radius<20 && w>.093f) ? 4 :
+                    sizeHint>.007f||radius<3.5f||(radius<20 && w>.051f) ? 3 :
                     sizeHint>.0035f||radius<7.f ? 2 : sizeHint>.0018f ? 1 : 0;
                 constexpr int segments[]={6,8,10,16,28},layers[]={2,2,4,7,14};
                 const int steps=segments[detail],rows=layers[detail];
@@ -119,7 +134,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                         const float vein=std::abs(std::sin(7*X+11*Z+phase));
                         const float height=std::min(.83f+skew*.13f,
                             std::cos(u*1.52f)+.065f*p*ring)+.11f*(tiltX*X+tiltZ*Z)
-                            +(.046f*fleck-.072f*std::max(0.f,1-4*vein))*ring;
+                            +(.078f*fleck-.115f*std::max(0.f,1-4*vein))*ring;
                         // Taper into the bed over a curved shoulder instead of a
                         // straight drop from the last exposed ring.
                         const float Y=h*height-.31f*w*std::pow(u,8.f);
@@ -132,7 +147,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                         const float arc=std::min(.54f,w*1.6f)*u*(.72f+.25f*scale)+std::max(0.f,-Y);
                         v.uv={x+dx*arc,z+dz*arc*(.54f+.46f*scale)};
                         v.tangent={};
-                        const float light=(.93f-.18f*u*u+.18f*fleck-.09f*(1-vein))*tint;
+                        const float light=(.89f-.24f*u*u+.26f*fleck-.19f*(1-vein))*tint;
                         auto pigment=[&](float k){return uint32_t(255*std::clamp(k*light,0.f,1.f));};
                         v.color=0xff000000u|pigment(.98f+.03f*p)|(pigment(1)<<8)|(pigment(1.02f-.02f*p)<<16);
                     }
@@ -175,6 +190,11 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
             ++count;
         }
     }
+    if(stop<total) {
+        *batch={state,count,stop,std::move(model)};
+        return {};
+    }
+    if(batch)*batch={};
     auto& p=m.meshes.emplace_back().primitives.emplace_back();
     p.indexCount=uint32_t(m.indices.size());
     p.vertexCount=uint32_t(m.vertices.size());

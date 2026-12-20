@@ -62,10 +62,27 @@ struct Apollo {
     WebSun solar;
     CraterLabels names;
     WebEarth earth;
-    struct Tracking { Navigation camera; bool active=false; };
+    struct Tracking {
+        Navigation camera;
+        double progress=0;
+        bool active=false,leaving=false;
+    };
     WebHardware hardware;
     WebSteps steps;
     std::vector<render::float3> obstacles;
+    std::vector<RockBound> rocks;
+    GravelBatch gravelBatch;
+    // Camera LOD only. Check the centre ray against nearby fragments.
+    bool facingRock(render::float3 eye,render::float3 dir) const {
+        for(const auto& rock:rocks) {
+            const auto v=rock.centre-eye;
+            const float t=render::dot(v,dir);
+            if(t<=0 || t>.16f+rock.radius || t>6*rock.radius)continue;
+            const auto miss=v-dir*t;
+            if(render::dot(miss,miss)<.64f*rock.radius*rock.radius)return true;
+        }
+        return false;
+    }
     bool walkingBlocked(double x,double z,double X,double Z,double lift) const {
         const float dx=X-x,dz=Z-z,d=std::hypot(dx,dz);
         if(d<1e-6f)return false;
@@ -176,7 +193,7 @@ struct Apollo {
         localSun=std::move(m);
     }
 #endif
-    bool surfaceReady=false;
+    bool surfaceReady=false,uploaded=false;
     int lastTier=-1;
     double previous=orbitM;
 
@@ -197,13 +214,14 @@ struct Apollo {
         });
     }
 
-    bool load(const std::string& path,std::unique_ptr<render::Model>& model) {
-        model=decode(path);
+    bool load(const std::string& path,std::unique_ptr<render::Model>& model,bool staged=false) {
+        if(!model)model=decode(path);
         if (!model || model->vertices.empty()) return fail(path+" decode");
         if (&model==&globe) orbital.capture(*model);
         if (&model==&ground) {
-            hardware.project(patch,groundGrid);
-            if (!groundGrid.build(*model,patch.lat,patch.lon,seed ? 0. : WebGround::apolloApproachX)) return fail("terrain grid");
+            if(!groundGrid.row)hardware.project(patch,groundGrid);
+            if (!groundGrid.build(*model,patch.lat,patch.lon,seed ? 0. : WebGround::apolloApproachX,staged)) return fail("terrain grid");
+            if(!groundGrid.complete())return true;
             if (groundGrid.coreSize<size_t(WebGround::n)*WebGround::n ||
                 groundGrid.coreSize>model->vertices.size()) return fail("terrain core bounds");
             EM_ASM({Module['canvas'].dataset.trackVertices=$0;},
@@ -228,20 +246,24 @@ struct Apollo {
 #endif
         auto entity=world.create();
         world.add<Body>(entity,Body{model.get()});
-        if (&model==&ground) landscape.push_back(entity);
+        if (&model==&ground) { landscape.push_back(entity); uploaded=true; }
         return true;
     }
 
-    bool prepareSurface(gfx::Device& dev) {
+    bool prepareSurface(gfx::Device& dev,bool staged=false) {
         // Limit startup work to one scene resource per frame.
         if (!WebAtlas::ready() && !WebAtlas::load()) return fail("lunar atlas");
-        if (!ground) return load("landing.glb",ground);
+        if (!uploaded) return load("landing.glb",ground,staged);
         {
-            hardware.anchor(groundGrid);
-            names.build(dev,groundGrid,patch.lat,patch.lon);
-            obstacles.clear();
+            if(!gravelBatch.next) {
+                hardware.anchor(groundGrid);
+                names.build(dev,groundGrid,patch.lat,patch.lon);
+                obstacles.clear();
+                rocks.clear();
+            }
             stones=gravel([this](double x,double z) { return groundGrid.height(x,z); },true,
-                [this](double x,double z,float r){return groundGrid.touchesSole(x,z,r);},&obstacles);
+                [this](double x,double z,float r){return groundGrid.touchesSole(x,z,r);},&obstacles,&rocks,staged ? &gravelBatch : nullptr);
+            if(gravelBatch.mesh)return true;
 #ifdef AIVERSE_WITH_WEBGPU
             if (stones && virtualSun) splitCasters(*stones);
 #endif
@@ -290,7 +312,9 @@ struct Apollo {
             render::releaseModel(dev,**mesh);
             mesh->reset();
         }
-        surfaceReady=false;
+        surfaceReady=uploaded=false;
+        groundGrid.restart();
+        gravelBatch={};
         patch=location;
         seed=next;
         EM_ASM({Module['surfaceReady']=false;});
@@ -432,7 +456,7 @@ struct Apollo {
         elapsed=0;
         const bool loading=ready && !surfaceReady && EM_ASM_INT({return Module['siteAvailable']?1:0;});
         if (loading)
-            if (!prepareSurface(dev)) { started=false; return; }
+            if (!prepareSurface(dev,true)) { started=false; return; }
         auto& nav=world.get<Navigation>(view);
         if(surfaceReady && hardware.initialRange>0) {
             if (nav.goal==orbitM && hardware.selected>=0) nav.set(hardware.initialRange);
@@ -459,31 +483,33 @@ struct Apollo {
         auto& follow=world.get<Tracking>(view);
         if (!pilot.update(follow.active?follow.camera:nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
-        auto height=[this](double x,double z){ return groundGrid.height(x,z); };
+        auto height=[this](double x,double z){ return surfaceReady ? groundGrid.height(x,z) : 0.; };
         auto& eva=world.get<EVA>(walker);
         // SelectSurface resolves both the moving pin and the stable shortcut.
         const bool pickLro=ready && !eva.active && (EM_ASM_INT({
             if(Module['startLro']) {Module['startLro']=false;return 1;}
             return $2 && Module['hitLro']($0,$1)?1:0;
         },pilot.lastX,pilot.lastY,int(pilot.select)));
-        if(pickLro || (follow.active && (pilot.resetSite || pilot.toggleAstronaut))) {
-            follow.active=!follow.active;
+        if(pickLro && !follow.active) {
+            follow.active=true;
+            follow.progress=0;
+            follow.leaving=false;
             follow.camera=Navigation{};
             follow.camera.set(15.);
             follow.camera.azimuth=-.62;
             follow.camera.tilt=.20;
-            pilot.resetSite=pilot.select=pilot.toggleAstronaut=false;
+            pilot.select=false;
             prisma.resetMotionHistory();
-            EM_ASM({Module['showLro'](!!$0);},int(follow.active));
-            if(!follow.active) {
-                hardware.update(dev,{},false,decode);
-                remaining=16;
-                lat=100; // invalidate cached surface pose after restoring the camera
-                return;
-            }
+            EM_ASM({Module['showLro'](true);});
         }
         if(follow.active) {
             auto& n=follow.camera;
+            if(!follow.leaving && (n.goal>36 || pilot.resetSite || pilot.toggleAstronaut)) {
+                follow.leaving=true;
+                follow.progress=std::max(.38,follow.progress);
+            }
+            pilot.resetSite=pilot.select=pilot.toggleAstronaut=false;
+            follow.progress=std::clamp(follow.progress+dt*(follow.leaving ? -.52 : .48),0.,1.);
             n.goal=std::clamp(n.goal,6.,36.);
             n.distance=std::clamp(n.distance,6.,36.);
             n.horizon=n.cruising=false;
@@ -495,6 +521,60 @@ struct Apollo {
             sub.set(EM_ASM_DOUBLE({return Module['lroLat']||0;}),
                     EM_ASM_DOUBLE({return Module['lroLon']||0;}));
             const float range=EM_ASM_DOUBLE({return Module['lroRadius']||0;});
+            if(follow.leaving && follow.progress<=.38) {
+                follow.active=false;
+                nav.set(orbitM);
+                nav.recenter();
+                nav.horizon=nav.cruising=false;
+                nav.azimuth=nav.tilt=0;
+                location.cursor.active=false;
+                if(range>0)location.set(sub.lat,sub.lon);
+                location.picked=true;
+                location.returning=location.rebased=false;
+                hardware.update(dev,{},false,decode);
+                prisma.resetMotionHistory();
+                remaining=16;
+                lat=100;
+                EM_ASM({Module['showLro'](false);});
+                return;
+            }
+            // In the moving sub-satellite frame, slew above the Moon
+            // before closing the final kilometres logarithmically.
+            using Q=render::quat;
+            const auto poseQ=[](const render::Camera3D& c) {
+                return Q::axisAngle({0,1,0},c.yaw)*Q::axisAngle({1,0,0},-c.pitch);
+            };
+            const auto ease=[](double t) {
+                t=std::clamp(t,0.,1.);
+                return float(t*t*(3-2*t));
+            };
+            const float slew=follow.leaving ? 1.f : ease(follow.progress/.38);
+            const float dive=ease((follow.progress-.38)/.62);
+            const auto q=sub.moonFromLocal();
+            const auto relative=Q{-q.x,-q.y,-q.z,q.w}*location.moonFromLocal();
+            const float altitude=std::max(0.f,range*1000-1737400.f);
+            const float top=float(orbitM)-altitude;
+            const auto& from=location.previous;
+            const float start=std::max(1.f,render::length(from.eye()*(1.f/location.previousUnits)+
+                render::float3{0,1737400.f,0})-1737400.f);
+            const auto nadir=Q::axisAngle({0,1,0},.08f)*Q::axisAngle({1,0,0},-1.5706f);
+            const auto rotation=follow.leaving ? nadir :
+                render::slerp(relative*poseQ(from),nadir,slew);
+            const float height=follow.leaving ? float(orbitM) : std::lerp(start,float(orbitM),slew);
+            const float radius=std::exp(std::lerp(std::log(top),std::log(float(n.distance)),dive));
+            const auto orientation=render::slerp(rotation,poseQ(cam),dive);
+            auto eye=orientation.rotate({0,0,radius});
+            if(slew<1) {
+                auto centre=from.eye()*(1.f/location.previousUnits)+render::float3{0,1737400.f,0};
+                const auto turn=render::slerp(relative,Q{0,0,0,1},slew);
+                const auto direction=render::normalize(render::normalize(centre)*(1-slew)+render::float3{0,slew,0});
+                eye=turn.rotate(direction)*(1737400.f+height)-render::float3{0,range*1000,0};
+            }
+            cam.setPose(eye,orientation);
+            cam.zNear=.12f;
+            cam.zFar=std::max(4000.f,radius*1.25f);
+            cam.fovY=std::lerp(from.fovY,cam.fovY,slew);
+            EM_ASM({Module['canvas'].dataset.lroRange=$0;},radius);
             hardware.update(dev,{},false,decode,false,true);
             auto& craft=hardware.families.at("lro").mesh;
             EM_ASM({Module['lroLoaded']=!!$0;},int(bool(craft)));
@@ -628,7 +708,8 @@ struct Apollo {
                 }
             }
         }
-        if (!surfaceReady) nav.distance=std::max(nav.distance,650000.);
+        // Keep the orbital globe visible and responsive through the cook.
+        if (!surfaceReady) nav.distance=std::max(nav.distance,80000.);
         if ((nav.distance>220 && nav.goal>220) || nav.distance<.35) nav.horizon=false;
         const double d=nav.distance;
         const float u=!eva.active && pilot.aiming ? (2*pilot.aimX-w)/h : 0.f;
@@ -770,7 +851,7 @@ struct Apollo {
         const float focus=float(1737400.*units*Navigation::blend(d,650000.,orbitM));
         camera.target.y-=focus;
         camera.distance+=focus;
-        const float orbit=float(WebLocation::globeWeight(d));
+        const float orbit=surfaceReady ? float(WebLocation::globeWeight(d)) : 1.f;
         const bool fixed=d>=WebLocation::globeOnly;
         if (previous>=WebLocation::localOnly && d<WebLocation::localOnly) EM_ASM({Module['orbitView']();});
         if ((previous>=WebLocation::globeOnly)!=fixed || std::abs(std::log(d/previous))>.35 ||
@@ -858,6 +939,8 @@ struct Apollo {
         }
         webShadows(renderer,receiver,camera,surfaceReady && !fixed,hardware.sites,virtualView,units,regional);
         if (surfaceReady && ground) charts.configure(*ground,detailDistance);
+        field.closeRock=eyeHeight<.48 && nav.showDetail && surfaceReady &&
+            facingRock(camera.eye()*(1.f/units),render::normalize(camera.target-camera.eye()));
         if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;
         }
