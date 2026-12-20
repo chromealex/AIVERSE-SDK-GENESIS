@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Fly around Apollo 11 in a browser](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) with WASD, wheel zoom, a vacuum sky, temporal AA and individually shaded foil folds.
+- [Stream the lunar demo](docs/lunar-budget/README.md) with adaptive elevation grids, shared compressed materials, finer contact lighting and separate flight and capture memory checks.
+
 - [Test the Dione ocean heat budget](docs/dione/README.md) against the conditional orbital constraints from S24.
 - [Update spacecraft hardware and materials](docs/lunar-craft/README.md) and reduce peak memory during cached STRATA loading.
 

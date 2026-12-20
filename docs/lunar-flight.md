@@ -25,9 +25,15 @@ export GENESIS_LUNAR_CACHE="$BUILD_ROOT/lunar-stream"
 "$bin" docs/lunar
 ```
 
-V3 also reads the nested maps in `docs/lunar/v3`. Use a fresh cache when
-changing the cooked geometry. The first run cooks STRATA geometry and may take several minutes. Use the same
-cache for repeat runs of this version. InputFlow resolves every interactive
+With the supplied V4 and V5 elevations, the [default demo](lunar-budget/README.md)
+uses adaptive grids and the visible pair of detail maps. The HUD shows
+STRATA OFF for this path. Set `GENESIS_LUNAR_AUDIT=1` for the older
+STRATA path. Its first run cooks geometry and may take several minutes.
+Keep the cache outside the checkout and use a fresh directory after changing
+the geometry. The adaptive path also uses that directory for compressed mip
+chains. It can run without a cache.
+
+InputFlow resolves every interactive
 action in the `LunarFlight` context. The window adapter forwards input and
 clears held actions on focus loss. The camera test covers remapping, drag
 cancellation, approach speed and clipping planes.
@@ -36,6 +42,8 @@ cancellation, approach speed and clipping planes.
 | --- | --- |
 | Mouse wheel or = / − | Move in or out, suspend cruise |
 | Left drag or arrow keys | Orbit the target |
+| WASD | Move parallel to the local ground |
+| H | Toggle a low horizon view starting 16 m from the target |
 | Space | Start or pause approach |
 | 1 through 9, then 0 | Travel to the ten capture distances in order |
 | M | Toggle regolith MACRO detail |
@@ -49,14 +57,13 @@ from 0.70 to 0.54 radians on the final approach. A fixed directional light
 from the west and a small fill illuminate the scene. The presentation light
 intensity rises smoothly from 1.03 to 1.73 between 600 and 16 m. A moving
 shadow projection keeps millimetre shadows in range. PRISMA uses its native High/HDR
-raster sampling and box resolve. The effect list is empty, with no sharpening,
-depth of field or history filter. The lighting is illustrative and has no assigned date.
+raster sampling and box resolve on downward shots. With the sky visible it uses temporal resolve with camera jitter. The lighting is illustrative and has no assigned date.
 
 ## Reproduce the images and movie
 
 Set the following environment **for offline capture**. Background mode on
 macOS prevents desktop window limits from silently shrinking the framebuffer.
-Leave STRATA enabled. Allow about 3.1 GB for the 828 uncompressed RGBA frames.
+To reproduce the archived V3 STRATA path, run `export GENESIS_LUNAR_AUDIT=1` first. Allow about 3.1 GB for the 828 uncompressed RGBA frames.
 The encoder and audit tools need Python 3, NumPy, Pillow, FFmpeg with libx264 and ffprobe.
 
 ```sh
@@ -111,21 +118,19 @@ bit for bit across GPUs.
 
 ## Sampling and performance
 
-[Metal captures and telemetry](lunar-return/README.md) show the current
-sampling path. The pinned PRISMA renderer cannot supersample while the
-physical sky is active. At distances up to 120 m the application skips
-that pass if the top ray points down by more than 0.25 radians. For mixed
-captures, `--allow-native` lets the checker accept an explicit 1× frame
-without resolve outside that ground view. Close downward views still
-require an actual resolve.
+The [landing demo](lunar-budget/README.md) enables the PRISMA physical sky
+in horizon mode or when a corner ray can clear the lunar limb. The vacuum
+preset has zero atmospheric scattering, cloud cover and extinction.
+With the sky enabled the application requests temporal AA at native resolution.
+The default temporal resolve uses 0.5 pixel jitter and 0.86 history weight.
+The single-sample control disables this path. Use `--allow-native` when
+checking mixed capture sequences.
 
-Interactive viewing requests two samples per axis everywhere, i.e. four
-raster sites per output pixel. The capture modes request four per axis
-within 7 m. PRISMA limits the intermediate target to 16 Mi raster sites
-and 8192 pixels per axis. The 1280×720 movie can use 4× per axis while
-1600×900 stills get 2× at the same distance. Inspect `samplesPerAxis`,
-`resolved` and `budgetLimited` in the trace. The movie tool checks actual
-resolve and granular counters when processing a V3 tour.
+For ground-only views the application requests two raster samples per axis,
+or four per axis for offline shots within 7 m. The adaptive path requests
+a budget of at least 8 Mi samples or four sites per output pixel, subject
+to the engine limit. Inspect `samplesPerAxis`, `resolved` and `budgetLimited`
+in the trace. The [old captures](lunar-return/README.md) predate this change.
 
 Run these in the same graphics session. `--bench` exercises the close-up
 interactive path without image readback. The camera visits poses 737–827 of

@@ -99,6 +99,7 @@ Labels:
 
 ## Visual series
 
+- [Fly the current lunar demo and check the memory budget](lunar-budget/README.md).
 - [Inspect lunar spacecraft and memory measurements](lunar-craft/README.md).
 - [See the revised lunar descent](lunar-v3/README.md). Compare matching
   views of Copernicus and follow LOD, STRATA and MACRO in the

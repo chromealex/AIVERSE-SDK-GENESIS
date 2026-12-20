@@ -47,7 +47,8 @@ during material creation and do not become extra GPU samplers.
 
 ## Reproduce the checks
 
-Use the [native flight build](../lunar-flight.md) and its cache settings.
+These measurements describe the earlier build. Use the [native flight build](../lunar-flight.md)
+and its cache settings. The [current demo](../lunar-budget/README.md) has a separate profile.
 
 ```sh
 cmake --build "$BUILD_ROOT/lunar" --target genesis_lunar_hardware genesis_lunar_materials
@@ -92,7 +93,7 @@ on engine upgrades. Texture loading also decodes one source at a time.
 To repeat after populating the cache, run on macOS
 
 ```sh
-python3 tools/reproduce/lunar/measure_memory.py --run "$bin"
+GENESIS_LUNAR_AUDIT=1 python3 tools/reproduce/lunar/measure_memory.py --run "$bin"
 ```
 
 The check rejects a cache rewrite, unexpected camera size, missing

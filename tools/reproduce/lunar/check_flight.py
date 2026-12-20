@@ -17,14 +17,36 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def levels(row, site=False, allow_native=False):
+def adaptive_grid(row, site=False):
+    """The adaptive source submits ordinary indexed draws, never STRATA pages."""
+    d=float(row["distanceM"])
+    require("siteDrawn" in row and "mapLevel" in row, "missing adaptive telemetry")
+    require(all(int(row[key]) == 0 for key in
+                ("strata","nodes","pages","resident","requested","uploadedBytes","diskBytes")),
+            "unexpected STRATA traffic")
+    require(int(row["siteDrawn"]) == int(site and d <= 110000), "site geometry")
+    if (site and d>6000) or (not site and d>4):
+        require(int(row["drawn"])>0 and int(row["triangles"])>0, "missing adaptive grid")
+    if d>1000000:
+        require(int(row["mapLevel"]) == -1, "unexpected distant chart")
+
+
+def levels(row, site=False, allow_native=False, adaptive=False):
     d=float(row["distanceM"])
     layer=int(row["mapLevel"])
+    if adaptive:
+        adaptive_grid(row,site)
     if site:
         require(-1 <= layer <= 13 and (d > 2200 or layer == -1), "site map index")
     else:
-        require((0 <= layer <= 13) if d > 4 else layer == -1, "map index")
-    lod=([0] if site or d > 22000 else []) + ([layer] if layer >= 0 else [])
+        require((0 <= layer <= 13) if d > 4 and (not adaptive or d <= 1000000) else layer == -1, "map index")
+    globe=site or d>22000
+    if adaptive and not site:
+        globe=d>98304/1.7 or (d>4 and layer==0)
+    if adaptive and site and d<=6000:
+        # A low grazing view can still see beyond the local rings.
+        globe=int(row["drawn"])>0
+    lod=([0] if globe else []) + ([layer] if layer >= 0 else [])
     if "siteDrawn" in row:
         require(int(row["siteDrawn"]) == int(site and d <= 110000), "site geometry")
     elif d <= 4000:  # Archived V3 traces counted the local patch as level 14.
@@ -47,7 +69,8 @@ def levels(row, site=False, allow_native=False):
              int(row["budgetLimited"]) == 0), "supersampling")
 
 
-def validate(rows, disk, site=False, allow_native=False):
+def validate(rows, disk, site=False, allow_native=False, adaptive=False):
+    require(not (disk and adaptive), "adaptive grids have no disk pages")
     require(len(rows) == len(DISTANCES), "missing capture")
     for i, (row, distance) in enumerate(zip(rows, DISTANCES)):
         if site:
@@ -58,18 +81,18 @@ def validate(rows, disk, site=False, allow_native=False):
                 "unexpected camera stop")
         require(0 < float(row["nearM"]) < distance < float(row["farM"]), "target clipped")
         require(math.isclose(float(row["units"]), min(1., 200./distance)), "inconsistent scale")
-        if i < (1 if site else 4):
+        if not adaptive and i < (1 if site else 4):
             require(int(row["strata"]) == 1 and
                     0 < int(row["nodes"]) <= int(row["resident"]) <= int(row["pages"]) and
                     all(int(row[k]) > 0 for k in ("requested", "drawn", "triangles", "uploadedBytes")),
                     "STRATA cut missing")
             require(not disk or int(row["diskBytes"]) > 0, "missing disk pages")
-        if "mapLevel" in row:
-            levels(row, site, allow_native)
+        if adaptive or "mapLevel" in row:
+            levels(row, site, allow_native, adaptive)
         require(int(row["macro"]) == int(i != 10), "incorrect detail control")
         if 6 <= i <= 9:
             require(0 < int(row["granular3"]) <= int(row["macro3"]), "MACRO3 grains missing")
-    if not site:
+    if not site and not adaptive:
         require(rows[3]["uploadedBytes"] != rows[1]["uploadedBytes"], "no residency movement")
     require(all(rows[9][k] == rows[10][k] for k in POSE), "different control camera")
     require(all(int(rows[10][k]) == 0 for k in ("macro1", "macro2", "macro3", "granular3")),
@@ -96,10 +119,10 @@ def reject(call):
     raise AssertionError("invalid flight accepted")
 
 
-def check(frames, data, disk, out, site=False, allow_native=False):
+def check(frames, data, disk, out, site=False, allow_native=False, adaptive=False):
     with (frames/"flight.csv").open(newline="", encoding="ascii") as f:
         rows = list(csv.DictReader(f))
-    validate(rows, disk, site, allow_native)
+    validate(rows, disk, site, allow_native, adaptive)
     require(hashlib.sha256((data/"landing.i16").read_bytes()).hexdigest() ==
             "d17e0176e0b00ca5457ff6bea4e02e8dea5c5b80e70f36bd9ef3d88b112af16d", "grid digest")
     v3 = "mapLevel" in rows[0]
@@ -111,15 +134,15 @@ def check(frames, data, disk, out, site=False, allow_native=False):
         for i,k in [(2,"lodMax"),(8,"macroMax"),(1,"strataMin"),(4,"resolved")]:
             altered = [r.copy() for r in rows]
             altered[i][k] = "-2"
-            reject(lambda: validate(altered, disk, site, allow_native))
+            reject(lambda: validate(altered, disk, site, allow_native, adaptive))
         altered = [r.copy() for r in rows]
         altered[9].update(samplesPerAxis="1", resolved="0")
-        reject(lambda: validate(altered, disk, site, True))
+        reject(lambda: validate(altered, disk, site, True, adaptive))
     if site:
         for i,k,bad in [(9,"siteDrawn","0"), (0,"siteDrawn","1"), (9,"mapLevel","0")]:
             altered = [r.copy() for r in rows]
             altered[i][k] = bad
-            reject(lambda: validate(altered, disk, site, allow_native))
+            reject(lambda: validate(altered, disk, site, allow_native, adaptive))
     if out:
         out.mkdir(parents=True, exist_ok=True)
         require(not (out/"flight.csv").exists(), "choose an empty capture destination")
@@ -141,15 +164,17 @@ def check(frames, data, disk, out, site=False, allow_native=False):
                     require(compressed.mode == image.mode and compressed.tobytes() == image.tobytes(),
                             "pixels changed during compression")
     print(compare(*pair, site=site))
-    for i, key, bad in [(0, "nodes", "0"), (0 if site else 1, "resident", "0"), (4, "units", "0.5"),
+    controls = ([(0,"pages","1"),(0,"strata","1"),(1,"drawn","0"),(0,"triangles","0")]
+                if adaptive else [(0,"nodes","0"),(0 if site else 1,"resident","0")])
+    for i, key, bad in controls + [(4, "units", "0.5"),
                         (9, "granular3", "0"), (10, "macro3", "1"), (10, "pitch", "1.5")]:
         altered = [r.copy() for r in rows]
         altered[i][key] = bad
-        reject(lambda: validate(altered, disk, site, allow_native))
+        reject(lambda: validate(altered, disk, site, allow_native, adaptive))
     reject(lambda: compare(pair[0], 255-pair[0] if site else pair[0], site))
     if out:
         shutil.copyfile(frames/"flight.csv", out/"flight.csv")
-    print(f"Landing grid, 11 captures, {15 if site else 12 if v3 else 7} negative controls passed")
+    print(f"Landing grid, 11 captures, {(15 if site else 12 if v3 else 7)+(2 if adaptive else 0)} negative controls passed")
 
 
 if __name__ == "__main__":
@@ -160,5 +185,6 @@ if __name__ == "__main__":
     parser.add_argument("--disk", action="store_true", help="require verified on-disk STRATA reads")
     parser.add_argument("--site", action="store_true", help="audit a landing site capture with 2 m approach limit")
     parser.add_argument("--allow-native", action="store_true", help="accept explicit 1x frames without resolve where sky is enabled")
+    parser.add_argument("--adaptive", action="store_true", help="audit the bounded DEM grid without STRATA")
     args = parser.parse_args()
-    check(args.frames, args.data, args.disk, args.archive, args.site, args.allow_native)
+    check(args.frames, args.data, args.disk, args.archive, args.site, args.allow_native, args.adaptive)

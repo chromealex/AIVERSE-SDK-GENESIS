@@ -2,6 +2,10 @@
 
 [Flight and controls](lunar-flight.md) · [Native frames](lunar-v3/README.md) · [Regolith](lunar-regolith.md)
 
+This page describes the historical STRATA path, selected with
+`GENESIS_LUNAR_AUDIT=1`. See [adaptive grids and residency](lunar-budget/README.md)
+for the current default.
+
 ## Coordinate agreement
 
 [Terrain.h](../tools/reproduce/lunar/Terrain.h) imports the V1 [globe](lunar/moon.glb) and [Copernicus patch](lunar/copernicus.glb) into one east, up, south frame. Both store positions in metres. Latitude 9.62° N and longitude 20.08° W set the origin. Its sampled height sets zero above the 1,737,400 m reference radius. The camera scales all geometry together, reaching one world unit per metre at 200 m. Every tile stays fixed relative to the terrain when the camera rotates or moves.

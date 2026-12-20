@@ -22,7 +22,9 @@ def ffmpeg(*args):
         ["ffmpeg", "-v", "error", "-nostdin", "-xerror", *args], stderr=subprocess.PIPE)
 
 
-def trace(folder, allow_native=False):
+def trace(folder, allow_native=False, adaptive=False):
+    if adaptive:
+        from check_flight import levels, reject
     with (folder / "flight.csv").open(newline="", encoding="ascii") as f:
         rows = list(csv.DictReader(f))
     require(len(rows) >= 2, "missing camera motion")
@@ -35,6 +37,8 @@ def trace(folder, allow_native=False):
         require(i == int(row["frame"]) and (folder / f"{i:05}.png").is_file(), "missing frame")
         require((w, h) == (int(row["width"]), int(row["height"])), "resized during capture")
         require(int(row["macro"]) == 1, "MACRO disabled")
+        if adaptive:
+            levels(row, allow_native=allow_native, adaptive=True)
         if "samplesPerAxis" in row:
             rate = int(row["samplesPerAxis"])
             requested = 4 if distance[-1] <= 7 else 2
@@ -50,7 +54,12 @@ def trace(folder, allow_native=False):
                 require(int(row["granular3"]) > 0, "missing granular detail during approach")
     require(distance[0] == 4200000 and distance[-1] == .02 and
             all(a > b for a, b in zip(distance, distance[1:])), "unexpected orbit path")
-    require(int(rows[0]["strata"]) and int(rows[-1]["granular3"]), "missing STRATA or MACRO3")
+    if adaptive:
+        for key,bad in (("drawn","0"),("triangles","0"),("diskBytes","1"),("pages","1")):
+            altered = dict(rows[0], **{key:bad})
+            reject(lambda: levels(altered, allow_native=allow_native, adaptive=True))
+    else:
+        require(int(rows[0]["strata"]) and int(rows[-1]["granular3"]), "missing STRATA or MACRO3")
     if allow_native:
         print(f"Native 1x without resolve: {native}/{len(rows)}")
     return distance, w, h
@@ -102,9 +111,10 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--allow-native", action="store_true", help="accept explicit 1x frames without resolve where sky is enabled")
+    parser.add_argument("--adaptive", action="store_true", help="audit the bounded DEM grid without STRATA")
     args = parser.parse_args()
     try:
-        path, width, height = trace(args.frames, args.allow_native)
+        path, width, height = trace(args.frames, args.allow_native, args.adaptive)
         if not args.check_only:
             encode(args.frames, args.output, len(path))
         audit(args.output, path, width, height)

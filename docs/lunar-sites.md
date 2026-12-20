@@ -94,9 +94,14 @@ finish of the procedural craft. Without that file the procedural LM is used.
 
 ## Ground at a site (`SitePatch.h`)
 
-**Copernicus on demand.** The 14 nested maps, the globe's inset pair and the landing mesh of Copernicus (about 2 GB) are resident only while that region can be above the horizon (`Region` in `Terrain.h`), judged from the site's angle to Copernicus and the camera height. They load on worker threads, one upload per frame; captures wait for them, an interactive view shows the globe's base map until they arrive. STRATA geometry and its arenas stay resident.
+**Copernicus on demand.** The [default renderer](lunar-budget/README.md)
+keeps the active charts and rebuilds the adaptive grids when switching sites.
+The optional STRATA audit mode retains the older asynchronous chart loading
+and page accounting.
 
-**Shared textures.** The craft finishes, the regolith normal map and the breccia maps exist once on the GPU (`SharedTextures.h`); every craft, patch and ring borrows them. The library owns them until the app closes.
+**Shared textures.** The regolith and breccia maps are shared across visits.
+Only craft types used by the active missions are uploaded. Returning to
+Copernicus releases their finishes after all borrowers have been released.
 
 **Persistent landing and camera ground.** The first pair of meshes stays
 at the landing until the site changes. Its 28 m square contains the contact
@@ -174,12 +179,19 @@ and four rings cover the site. The outermost rim dips under the globe.
 | ring | 8 km | 25 m | craters from 95 m to 4 km |
 | ring | 64 km | 200 m | craters from 0.8 to 32 km |
 
+The steps in the table are reference spacings. The rings widen their cells
+towards the edge. Inside the landing patch the adaptive mesh preserves pressed
+areas with a 0.1 mm sample tolerance. Fine and coarse areas elsewhere use
+2.2 and 6.5 mm respectively.
+
 Heights come from the exact base grid (`Sites::heightAt`) plus hashed craters
 (bowl and raised rim), so the rings follow the real relief and curvature. The rings
 are submitted within 110 km and cast no shadows.
 Footprints and ruts are real geometry in the 14 m patch; mapped tracks beyond it
-stay as ribbons. Craft textures are procedural PBR maps (`CraftTextures.h`), not
-photographs; the Apollo LM is the NASA 3D Resources model.
+stay as ribbons. The [craft materials](lunar-craft/README.md) combine procedural maps
+with generated and photographic inputs. Apollo uses an augmented NASA mesh.
+Boot offsets, turning angles and pressure vary deterministically along the
+mapped path. Each impression is an illustration of a possible step.
 
 ## Limits
 
