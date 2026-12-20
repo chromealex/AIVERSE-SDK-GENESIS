@@ -2,6 +2,15 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Lunar terrain, mission cards and motion
+
+SDK stage e839975f93fb41f57631c27a4590f071f1e9eec5. Pages f0305b770a6fdf799c1c68a366bc0a04380f32a7.
+
+- Under tools/reproduce/lunar, WebGround.h, WebTracks.h, WebRegion.h, WebHardware.h and WebSteps.h own terrain impressions, fitted supports and the Tranquility Base apron. WebLamps.h, WebSun.h, WebShadows.h and WebCraterLabels.h cover light and labels. Web.cpp connects them to the shared renderer. Craft.h and CraftTextures.h include the new hardware detail.
+- web_cards.py, web/markers.js and web/index.html supply the catalogue and status overlay. lro_feed.py and .github/workflows/lunar-ephemeris.yml refresh JPL trajectory estimates. No telemetry or invented live rover motion. Review Chang'e 4 again before 2027 jan 20.
+- Final Chrome WebGL hardware run passed all 71 sites at 14 m. Early failures included 14.55 mm at the Apollo 12 flag base after tread refinement. Protecting the flag base reduced maximum separation to 0.57 mm. Verified 79 GLB contact regions and 14 native route cases, 110 cards, visibility and orbit checks. WebGPU EVA passed. Captures in docs/lunar-web show Tycho and the Apollo 11 seismometer. Initial Tycho test timed out because the bookmark was 126.235 km and the test waited for 126.001 km. The corrected bound passed.
+- Some complex ground patches fall back from STRATA to full geometry. Polar projection scale stayed fixed through the reported zoom stops but the exact historical angle was unavailable. No claim of Safari parity for this stage. Next check the outstanding historical routes and landing attitudes in docs/lunar-web/audit.md and validate night lighting on Safari.
+
 ## Regional dusk and impact follow-up
 
 Stage c7244d6e73371bfea885626a2f797f034c0ed927. Pages c8d95a64c416d9b99df603968403bc2daa640f3c.
