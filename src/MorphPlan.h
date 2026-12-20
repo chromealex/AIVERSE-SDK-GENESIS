@@ -758,7 +758,9 @@ inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
                 angle = phi + (j % 2 ? 1 : -1)*PI/2;
                 shortening = 1 - .65*f*f;
             } else {
-                angle = phi + j*GOLDEN + .4*noise(tag + "/phi");
+                // Grass blades alternate between two ranks in the radial
+                // plane of the tiller. Preserve the existing azimuth noise.
+                angle = phi + (tuft ? (j % 2)*PI : j*GOLDEN) + .4*noise(tag + "/phi");
                 shortening = 1.;
             }
             Vec3 out = plantNormal(tangent, radialDir(angle));

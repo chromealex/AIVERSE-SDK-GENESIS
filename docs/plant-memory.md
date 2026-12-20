@@ -195,8 +195,7 @@ TMPDIR="$BUILD_ROOT" python3 -B tests/morph_grass_geometry.py "$BUILD_ROOT/morph
 ```
 
 This regression uses the original Q1 intersection predicates on the
-decoded GLB. It reports blade crossings and rejects stem intersections
-and self-intersections. The strict Q1 check above also requires one
+decoded GLB. It now rejects all triangle intersections, including blade crossings. The strict Q1 check above also requires one
 connected part graph.
 
 Release x86_64 on macOS, compared with the S27 measurements above.
@@ -204,5 +203,27 @@ Seed 42 went from 31,347 to 204 intersecting triangle pairs. The
 remaining blade pairs are p11/p30 (114) and p15/p34 (90), the latter
 replacing p16/p34. Seed 43 went from 31,052 to zero. Each GLB retained
 73,944 triangles, all 45 parts, zero edges over 30° and no smoothness
-errors. Full Q1 still stops at an intersection on 42 and reports
+errors. At this stage Q1 stopped at an intersection on 42 and reported
 `detached part` on 43 because the nine stems have separate caps.
+
+
+## Two-ranked grass blades
+
+For ROADMAP 3 and 5, each tiller in the tuft class above alternates
+blades between two opposite directions in its radial plane. The original
+seeded angular jitter is added after choosing the side. Other simple
+leaves retain the golden-angle spiral. Blade lengths, sockets, seed
+addresses and stem placement are unchanged. Rebuild cached tuft meshes.
+
+On macOS x86_64 Release, the decoded bake regression above found zero
+intersecting triangle pairs on both seeds, down from 204 on 42 and
+unchanged on 43. Both exports kept 73,944 triangles, all 45 parts, zero
+edges over 30° and no smoothness errors. The full Q1 detail validator
+reports `detached part` on both because the nine capped stems still need
+a connected base. The arrangement cannot guarantee clearance for every
+combination of traits.
+
+Canonical C++ and Python grass plans matched byte for byte for seeds
+0–63 on each architecture separately (x86_64 CLI and arm64 standalone
+plan harness). Comparing the x86_64 CLI with arm64 Python produced
+last-digit coordinate differences even in the stem paths.
