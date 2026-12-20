@@ -108,6 +108,10 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Lunar demo · One GB process budget and lighting
+
+- [~] Target a peak process footprint of 1,000,000,000 bytes including initial load. Verify real native output at the same resolution. Improve reflected fill and hardware detail.
+
 ## Lunar spacecraft and memory
 
 - [x] [Revise spacecraft geometry and materials and profile native flight peak memory](docs/lunar-craft/README.md).
