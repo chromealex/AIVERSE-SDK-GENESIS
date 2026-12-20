@@ -43,7 +43,7 @@ struct Levels {
 struct Stats {
     Levels lod,depth,macro;
     unsigned drawn=0,nodes=0,pages=0,resident=0,requested=0;
-    bool strata=false;
+    bool strata=false,site=false;
     int mapLevel=-1;
     float oldWeight=0;
     uint64_t uploadedBytes=0,triangles=0,diskBytes=0;
@@ -957,7 +957,9 @@ public:
         // zero exactly where the next map takes over. Each pixel therefore
         // changes continuously with distance, at any zoom speed.
         const double level=std::log2(196608./(d*required));
-        current.mapLevel=std::clamp(int(std::floor(level)),0,detail::levels-1);
+        const bool regional=region.state()==detail::Region::Ready;
+        if (regional && (!elsewhere || d>2200))
+            current.mapLevel=std::clamp(int(std::floor(level)),0,detail::levels-1);
         if (current.mapLevel>0 && level-current.mapLevel<1) {
             current.oldWeight=float(std::min(.985,1-detail::smooth(0,1,level-current.mapLevel)));
             if (current.oldWeight>0) current.lod.add(current.mapLevel-1);
@@ -968,13 +970,12 @@ public:
         // keeps selecting clusters for as long as it is drawn.
         if (d>420000 || (global && sphere.vertexPages)) sphere.select(world,passes,current);
         else sphere.alias.reset();
-        const bool regional=region.state()==detail::Region::Ready;
         if (regional && d>2200) crater.select(world,passes,current);
         if (global) {
             sphere.draw(renderer,world,current);
             current.lod.add(0);
         }
-        current.lod.add(current.mapLevel);
+        if (current.mapLevel>=0) current.lod.add(current.mapLevel);
         // Adapt the common map gain to the linear albedo of the grains
         // as a function of distance, never as a spotlight under the camera.
         const float k=gain(d);

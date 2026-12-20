@@ -49,6 +49,13 @@ public:
     static constexpr float lattice=.5f,lift=.11f;   // inner ring step; the patch floats this far above it
     float ox=0,oz=0;
     bool withRings=false;
+    // The permanent landing occupies exactly [-14,14]^2. Both lattice
+    // pitches divide 14 and snap, so no triangle crosses this boundary.
+    bool mobile=false;
+    size_t stoneCount=0;
+    size_t impressions() const { return std::count_if(occupied.begin(),occupied.end(),[](auto n){return n!=0;}); }
+    static float siteExtent(float x,float z) { return std::max(std::abs(x),std::abs(z)); }
+    static bool reserved(float x,float z) { return siteExtent(x,z)<sites::Sites::patchHalf; }
     static float snapTo(float v) { return std::round(v/snap)*snap; }
     bool build(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base,float cx=0,float cz=0) {
         shutdownCpu();
@@ -102,7 +109,8 @@ public:
         rocks.detailMid=.07f;
         rocks.contactDarkening=false;
         scatter(rocks,seed);
-        rocks.rockField(*model,[&](float x,float z){return double(height(x,z));},true);
+        stoneCount=rocks.stones.size();
+        if (stoneCount) rocks.rockField(*model,[&](float x,float z){return double(height(x,z));},true);
         for (const auto& f:rocks.stones) {   // short-range contact darkening
             const float reach=f.diameter*1.5f;
             each(f.x,f.z,f.x,f.z,reach,[&](int i,int j,float px,float pz) {
@@ -127,6 +135,15 @@ public:
         if (!model) return false;
         if (!shared::Library::get().upload(dev,*model)) { model.reset(); return false; }
         for (auto& m:rings) if (m && !shared::Library::get().upload(dev,*m)) m.reset();
+        // Keep overrides alive until the queued draws have been rendered.
+        auto withoutDetail=[](const r::Model& src) {
+            auto materials=src.materials;
+            for (auto& m:materials) m.macro={};
+            return materials;
+        };
+        bare=withoutDetail(*model);
+        for (size_t i=0;i<rings.size();++i)
+            if (rings[i]) bareRings[i]=withoutDetail(*rings[i]);
         uploaded=true;
         return true;
     }
@@ -138,10 +155,19 @@ public:
         uploaded=false;
     }
     bool ready() const { return model && uploaded; }
-    void takeRings(SitePatch& from) { rings=std::move(from.rings); }
-    void draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
-        if (!ready()) return;
-        renderer.setMacroAutoDetail(macro && units==1);
+    bool hasLandingOverlap() const {
+        if (!mobile || !model) return false;
+        const auto& p=model->meshes.front().primitives.front();
+        for (size_t j=0;j<p.indexCount;j+=3) {
+            const auto v=[&](size_t k){return model->vertices[model->indices[j+k]].pos;};
+            const auto c=(v(0)+v(1)+v(2))*(1.f/3);
+            if (reserved(ox+c.x,oz+c.z)) return true;
+        }
+        return false;
+    }
+    bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
+        if (!ready()) return false;
+        bool submitted=false;
         // The two outer rings carry the craters between the 14 m patch and
         // the 1.9 km base facets; their rims dive under the globe.
         for (size_t k=0;k<rings.size();++k) {
@@ -149,18 +175,21 @@ public:
             if (!rings[k] || distance>reach[k]) continue;
             r::ModelDraw d;
             d.model=rings[k].get();
+            if (!macro || units!=1) d.materials=&bareRings[k];
             d.persistentId=id+1+k;
             d.flags=r::kDrawNoCastShadow;
             d.world=r::mat4::scale({units,units,units});
             renderer.drawModel(d);
+            submitted=true;
         }
-        if (distance>1500) return;
-        renderer.setMacroAutoDetail(macro && units==1);
+        if (distance>1500) return submitted;
         r::ModelDraw d;
         d.model=model.get();
+        if (!macro || units!=1) d.materials=&bare;
         d.persistentId=id;
         d.world=r::mat4::scale({units,units,units})*r::mat4::translate({ox,0,oz});
         renderer.drawModel(d);
+        return true;
     }
     // Ground height at site metres, for placing stones.
     float height(float x,float z) const {
@@ -181,6 +210,8 @@ private:
     std::vector<uint8_t> occupied;   // 64 x 64 coarse mask of pressed ground
     std::unique_ptr<r::Model> model;
     float cell=0;
+    std::vector<r::Material> bare;
+    std::array<std::vector<r::Material>,4> bareRings;
     bool uploaded=false;
 
     float coord(int i) const { return -half+cell*float(i); }
@@ -199,8 +230,11 @@ private:
         const float r=std::hypot(x,z);
         h*=smooth(.0f,2.0f,r)*.6f+.4f;
         const float lx=x-ox,lz=z-oz,edge=std::max(std::abs(lx),std::abs(lz));
-        if (fine) return lift+h-.05f*smooth(half-.12f,half,edge);   // skirt over the seam
-        return std::lerp(lift+h,.02f,smooth(half-5.f,half-1.f,edge))-.06f*smooth(half-1.f,half,edge);   // settles onto the ring
+        const float local=fine ? lift+h-.05f*smooth(half-.12f,half,edge)
+            : std::lerp(lift+h,.02f,smooth(half-5.f,half-1.f,edge))-.06f*smooth(half-1.f,half,edge);
+        // Both outer skirts meet below the continuous terrain ring.
+        const float border=siteExtent(x,z)-sites::Sites::patchHalf;
+        return mobile ? std::lerp(-.04f,local,smooth(0.f,1.f,border)) : local;
     }
     void mark(float x,float z,float radius) {
         const float k=64/(2*half);
@@ -335,6 +369,7 @@ private:
             const uint32_t k=uint32_t(m.vertices.size());
             m.vertices.push_back(v);
             if (i && j) {
+                if (mobile && reserved(ox+x-cell*.5f,oz+z-cell*.5f)) continue;
                 if (holeHalf>0 && std::max(std::abs(x),std::abs(coord(i-1)))<=holeHalf && std::max(std::abs(z),std::abs(coord(j-1)))<=holeHalf) continue;
                 m.indices.insert(m.indices.end(),{k-side-1,k-1,k-side,k-side,k-1,k});
             }
@@ -368,6 +403,7 @@ private:
                 const float radius=std::hypot(x,z);
                 const float box=std::max(std::abs(x),std::abs(z));
                 if (fine ? box+.6f*diam>half-.3f : (radius+.6f*diam>half-1.5f || box<fineHalf)) continue;
+                if (mobile && siteExtent(wx,wz)<sites::Sites::patchHalf+.5f+diam) continue;
                 if (marked(x,z)) continue;
                 if (std::any_of(rocks.stones.begin(),rocks.stones.end(),[&](const regolith::Fragment& f) {
                     const float gap=.53f*(diam+f.diameter);
@@ -480,79 +516,133 @@ private:
     void shutdownCpu() { heights.clear(); }
 };
 
-// The detailed ground follows the camera, not the landing: a coarse and a fine
-// patch rebuilt around the eye on a worker thread whenever it has drifted
-// a quarter of the fine half-width from their centre. Both patches share one
-// centre and one swap, so the fine patch always sits inside the hole of the
-// coarse one. The finished pair is uploaded on the main thread; the old pair
-// is released a few frames later, once no frame in flight still reads it.
+// Keep the site's two meshes and rings resident. Only the clipped second
+// pair follows the eye. A worker owns no graphics resources.
 class FollowPatch {
-public:
-    void begin(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base) {
-        carved=carves; seedValue=seed; baseFn=std::move(base); active=true;
-    }
-    // Camera in site metres; call once per frame before draw.
-    void update(aiverse::gfx::Device& dev,float cx,float cz,bool wait=false) {
-        if (!active) return;
-        for (auto it=retired.begin();it!=retired.end();) {
-            if (++it->age>6) { it->pair.coarse.release(dev); it->pair.fine.release(dev); it=retired.erase(it); }
-            else ++it;
+    struct Pair {
+        SitePatch coarse,fine;
+        bool upload(aiverse::gfx::Device& dev) {
+            if (coarse.upload(dev) && fine.upload(dev)) return true;
+            release(dev);
+            return false;
         }
-        if (job.valid() && (wait || job.wait_for(std::chrono::seconds(0))==std::future_status::ready)) {
-            auto pair=job.get();
-            if (current) {
-                pair.coarse.takeRings(current->coarse);
-                retired.push_back({std::move(*current),0});
-            }
-            current=std::make_unique<Pair>(std::move(pair));
-            current->coarse.upload(dev);
-            current->fine.upload(dev);
-            ++generation;
+        void release(aiverse::gfx::Device& dev) { fine.release(dev); coarse.release(dev); }
+        bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
+            const bool outer=coarse.draw(renderer,id,units,macro,distance);
+            return fine.draw(renderer,id+16,units,macro,distance) || outer;
         }
-        const bool need=!current || std::max(std::abs(cx-current->fine.ox),std::abs(cz-current->fine.oz))>SitePatch::fineHalf*.25f;
-        if (need && !job.valid()) {
-            job=std::async(std::launch::async,[this,cx,cz,first=!current] {
-                Pair p;
-                p.coarse.configureCoarse();
-                p.fine.configureFine();
-                p.coarse.withRings=first;
-                p.coarse.build(carved,seedValue,baseFn,cx,cz);
-                p.fine.build(carved,seedValue,baseFn,cx,cz);
-                return p;
-            });
-            if (!current) update(dev,cx,cz,true);   // the first pair is waited for
-        }
-    }
-    void draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
-        if (!current) return;
-        // A new persistent id for each generation, so that no per-draw history
-        // of the old mesh is read for the new one.
-        const uint64_t g=id+uint64_t(generation&1023)*32;
-        current->coarse.draw(renderer,g,units,macro,distance);
-        current->fine.draw(renderer,g+16,units,macro,distance);
-    }
-    void release(aiverse::gfx::Device& dev) {
-        if (job.valid()) job.wait();
-        job=std::future<Pair>();
-        if (current) { current->coarse.release(dev); current->fine.release(dev); }
-        current.reset();
-        generation=0;
-        for (auto& g:retired) { g.pair.coarse.release(dev); g.pair.fine.release(dev); }
-        retired.clear();
-        active=false;
-    }
-    bool ready() const { return current && current->coarse.ready(); }
-
-private:
-    struct Pair { SitePatch coarse,fine; };
+    };
     struct Retired { Pair pair; int age; };
     std::vector<sites::Carve> carved;
     uint32_t seedValue=0;
     std::function<float(float,float)> baseFn;
     bool active=false;
     uint32_t generation=0;
-    std::unique_ptr<Pair> current;
+    std::unique_ptr<Pair> landing,current;
     std::future<Pair> job;
     std::vector<Retired> retired;
+
+    Pair build(bool mobile,float x,float z) const {
+        Pair p;
+        p.coarse.configureCoarse();
+        p.fine.configureFine();
+        p.coarse.withRings=!mobile;
+        p.coarse.mobile=p.fine.mobile=mobile;
+        p.coarse.build(carved,seedValue,baseFn,x,z);
+        p.fine.build(carved,seedValue,baseFn,x,z);
+        if (checking && (p.coarse.hasLandingOverlap() || p.fine.hasLandingOverlap()))
+            throw std::runtime_error("Camera ground intersects the landing");
+        return p;
+    }
+    bool checking=false;
+    static bool needsMobile(float x,float z) {
+        // Start before reaching the site skirt. A newly snapped fine
+        // square must have some ground outside the stationary footprint.
+        return SitePatch::siteExtent(SitePatch::snapTo(x),SitePatch::snapTo(z))
+            >sites::Sites::patchHalf-SitePatch::fineHalf;
+    }
+    void retire() {
+        if (current) retired.push_back({std::move(*current),0});
+        current.reset();
+    }
+public:
+    void begin(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base) {
+        carved=carves; seedValue=seed; baseFn=std::move(base); active=true;
+    }
+    void update(aiverse::gfx::Device& dev,float cx,float cz,bool wait=false) {
+        if (!active) return;
+        for (auto it=retired.begin();it!=retired.end();) {
+            if (++it->age>6) { it->pair.release(dev); it=retired.erase(it); }
+            else ++it;
+        }
+        if (!landing) {
+            auto fixed=std::make_unique<Pair>(build(false,0,0));
+            if (!fixed->upload(dev)) throw std::runtime_error("Landing ground upload failed");
+            landing=std::move(fixed);
+        }
+        const bool away=needsMobile(cx,cz);
+        if (!away) retire();
+        auto near=[&](const Pair& p) {
+            return SitePatch::siteExtent(cx-p.fine.ox,cz-p.fine.oz)<=SitePatch::fineHalf*.25f;
+        };
+        for (;;) {
+            if (job.valid()) {
+                if (!wait && job.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+                auto pair=job.get();
+                if (away && (near(pair) || (!wait && SitePatch::siteExtent(cx-pair.fine.ox,cz-pair.fine.oz)<pair.coarse.half))) {
+                    if (!pair.upload(dev)) throw std::runtime_error("Moving ground upload failed");
+                    retire();
+                    current=std::make_unique<Pair>(std::move(pair));
+                    ++generation;
+                }
+            }
+            if (!away || (current && near(*current))) return;
+            job=std::async(std::launch::async,[this,cx,cz]{ return build(true,cx,cz); });
+            if (!wait) return;
+        }
+    }
+    bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
+        const bool fixed=landing && landing->draw(renderer,id,units,macro,distance);
+        const bool moving=current && current->draw(renderer,id+32+uint64_t(generation&1023)*32,units,macro,distance);
+        return fixed || moving;
+    }
+    void release(aiverse::gfx::Device& dev) {
+        if (job.valid()) job.wait();
+        job=std::future<Pair>();
+        if (landing) landing->release(dev);
+        landing.reset();
+        if (current) current->release(dev);
+        current.reset();
+        generation=0;
+        for (auto& g:retired) g.pair.release(dev);
+        retired.clear();
+        active=false;
+    }
+    // A native regression run exercises the actual background build and
+    // main-thread swap. Called only after begin and the first landing upload.
+    bool checkTrip(aiverse::gfx::Device& dev) {
+        if (!ready() || current || job.valid()) return false;
+        checking=true;
+        const auto* anchor=landing.get();
+        const auto count=anchor->coarse.stoneCount+anchor->fine.stoneCount;
+        const auto marks=anchor->coarse.impressions()+anchor->fine.impressions();
+        if (!count || (!carved.empty() && !marks)) return false;
+        for (auto [x,z]:std::array<std::array<float,2>,4>{{{12,0},{37,0},{-14,12},{0,0}}}) {
+            update(dev,x,z,true);
+            if (!ready() || landing.get()!=anchor || bool(current)!=needsMobile(x,z)) return false;
+            if (current && (!current->coarse.ready() || !current->fine.ready() ||
+                current->fine.ox!=SitePatch::snapTo(x) || current->fine.oz!=SitePatch::snapTo(z))) return false;
+            std::printf("ground trip %.1f %.1f moving=%d fixed stones=%zu marked cells=%zu\n",
+                        x,z,int(bool(current)),count,marks);
+            for (int j=0;j<7;++j) update(dev,x,z,true);
+            if (!retired.empty()) return false;
+        }
+        // Return before the queued job finishes. It must not land on the origin.
+        update(dev,42,0);
+        update(dev,0,0,true);
+        checking=false;
+        return landing.get()==anchor && ready() && !current && !job.valid() && generation==3;
+    }
+    bool ready() const { return landing && landing->coarse.ready() && landing->fine.ready(); }
 };
 } // namespace lunar::site

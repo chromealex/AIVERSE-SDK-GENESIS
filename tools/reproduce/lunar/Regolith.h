@@ -452,6 +452,23 @@ public:
             }
         }
     }
+    // CPU-only immutable prototypes, shared across landing sites and workers.
+    // Position, local bed height and contact shading remain patch-dependent.
+    static const auto& rockVariants() {
+        static const auto shapes=[] {
+            std::array<std::unique_ptr<r::Model>,16> variants;
+            for (unsigned i=0;i<variants.size();++i) {
+                tw::RockProfile p;
+                p.shape=i%4==1?tw::RockShape::Slab:i%4==3?tw::RockShape::Shard:tw::RockShape::Boulder;
+                p.weatheringPermille=44+23*i;
+                p.heightCm=130+int(i*41%68);
+                variants[i]=tw::makeRockModel(p,0xbe550+i*177);
+                for (auto& vertex:variants[i]->vertices) chip(vertex,i+316);
+            }
+            return variants;
+        }();
+        return shapes;
+    }
     template<class Height>
     void rockField(r::Model& m,Height&& bed,bool local) {
         r::Material breccia;
@@ -461,15 +478,7 @@ public:
         stoneMaterial(m,breccia);
         const int material=int(m.materials.size());
         m.materials.push_back(breccia);
-        std::array<std::unique_ptr<r::Model>,16> variants;
-        for (unsigned i=0;i<variants.size();++i) {
-            tw::RockProfile p;
-            p.shape=i%4==1?tw::RockShape::Slab:i%4==3?tw::RockShape::Shard:tw::RockShape::Boulder;
-            p.weatheringPermille=44+23*i;
-            p.heightCm=130+int(i*41%68);
-            variants[i]=tw::makeRockModel(p,0xbe550+i*177);
-            for (auto& vertex:variants[i]->vertices) chip(vertex,i+316);
-        }
+        const auto& variants=rockVariants();
         // All sufficiently large stones in the final field, including the
         // foreground and the far side of the footprint, keep their geometry
         // and native MACRO material for the entire shot. No camera-driven swaps.
@@ -482,7 +491,7 @@ public:
         if (local) std::printf("regolith: macro_rocks=%zu\n",size_t(stones.end()-first));
         for (auto it=stones.begin();it!=stones.end();++it) {
             if (it==first) {
-                endPrimitive(m,material);
+                if (it!=stones.begin()) endPrimitive(m,material);
                 breccia.name="Lunar breccia inclusions";
                 breccia.macro=crystals();
                 breccia.normalScale=.82f;
@@ -537,7 +546,7 @@ public:
                     color=grey(float(color&255u)/255.f*(1-.74f*std::exp(-6.f*(u*u+v*v))));
                 }
         }
-        endPrimitive(m,local?material+1:material);
+        endPrimitive(m,first!=stones.end()?material+1:material);
     }
     bool verify() const {
         // Check the actual baked mesh before upload releases the CPU arrays.
@@ -706,7 +715,6 @@ public:
               int level=-1,float gain=.17f,float alpha=1,float lift=0) {
         if (!uploaded) return;
         enableMacro=enableMacro && units==1 && level<0;
-        renderer.setMacroAutoDetail(enableMacro);
         r::ModelDraw d;
         d.model=model.get();
         d.persistentId=id;

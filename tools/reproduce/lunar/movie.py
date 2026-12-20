@@ -22,13 +22,14 @@ def ffmpeg(*args):
         ["ffmpeg", "-v", "error", "-nostdin", "-xerror", *args], stderr=subprocess.PIPE)
 
 
-def trace(folder):
+def trace(folder, allow_native=False):
     with (folder / "flight.csv").open(newline="", encoding="ascii") as f:
         rows = list(csv.DictReader(f))
     require(len(rows) >= 2, "missing camera motion")
     w, h = int(rows[0]["width"]), int(rows[0]["height"])
     require(w > 0 and h > 0 and w % 2 == h % 2 == 0, "odd frame size")
     distance = []
+    native = 0
     for i, row in enumerate(rows):
         distance.append(float(row["distanceM"]))
         require(i == int(row["frame"]) and (folder / f"{i:05}.png").is_file(), "missing frame")
@@ -37,13 +38,21 @@ def trace(folder):
         if "samplesPerAxis" in row:
             rate = int(row["samplesPerAxis"])
             requested = 4 if distance[-1] <= 7 else 2
-            require(rate in (2, 4) and rate <= requested and int(row["resolved"]) == 1 and
-                    int(row["budgetLimited"]) == int(rate < requested), "unexpected SSAA resolve")
+            if allow_native and rate == 1:
+                sky = distance[-1] > 120 or float(row["pitch"]) - .5 * float(row["fovY"]) <= .25
+                require(sky and int(row["resolved"]) == 0 and int(row["budgetLimited"]) == 0,
+                        "unexpected native sampling")
+                native += 1
+            else:
+                require(rate in (2, 4) and rate <= requested and int(row["resolved"]) == 1 and
+                        int(row["budgetLimited"]) == int(rate < requested), "unexpected SSAA resolve")
             if distance[-1] <= 4:
                 require(int(row["granular3"]) > 0, "missing granular detail during approach")
     require(distance[0] == 4200000 and distance[-1] == .02 and
             all(a > b for a, b in zip(distance, distance[1:])), "unexpected orbit path")
     require(int(rows[0]["strata"]) and int(rows[-1]["granular3"]), "missing STRATA or MACRO3")
+    if allow_native:
+        print(f"Native 1x without resolve: {native}/{len(rows)}")
     return distance, w, h
 
 
@@ -92,9 +101,10 @@ if __name__ == "__main__":
     parser.add_argument("--frames", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--check-only", action="store_true")
+    parser.add_argument("--allow-native", action="store_true", help="accept explicit 1x frames without resolve where sky is enabled")
     args = parser.parse_args()
     try:
-        path, width, height = trace(args.frames)
+        path, width, height = trace(args.frames, args.allow_native)
         if not args.check_only:
             encode(args.frames, args.output, len(path))
         audit(args.output, path, width, height)

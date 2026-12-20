@@ -110,7 +110,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar landing sites · Persistent ground
 
-- [~] Keep the landing site and camera terrain together during excursions and return. Report active maps and material modes in the flight HUD.
+- [x] Keep [landing terrain](docs/lunar-return/README.md) in place during excursions and return. Report map, cluster and material levels and restore supersampling in close downward views.
 
 ## Visual V3 · Continuous detail
 

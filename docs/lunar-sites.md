@@ -96,22 +96,85 @@ finish of the procedural craft. Without that file the procedural LM is used.
 
 **Shared textures.** The craft finishes, the regolith normal map and the breccia maps exist once on the GPU (`SharedTextures.h`); every craft, patch and ring borrows them. The library owns them until the app closes.
 
-**Camera-centred.** The coarse (4.4 cm) and fine (1 cm) patches are not tied to the lander: `FollowPatch` rebuilds both around the eye on a worker thread once it drifts 1.5 m from their common centre. The centre snaps to a 1.75 m lattice (a whole number of cells for both), heights, noise, stones and MACRO uv use world coordinates, so recentring is invisible; the old pair is released six frames after the swap. Stage 1 is the CPU reference; the GPU twin of the height function is still to do.
+**Persistent landing and camera ground.** The first pair of meshes stays
+at the landing until the site changes. Its 28 m square contains the contact
+shadows, rocks and carved tracks. A second pair follows the eye once the
+fine square centred on the snapped camera would extend outside that site.
+The worker omits cells inside the fixed square and reserves its boundary
+for the original stones. The 1.75 m centre spacing and the 14 m boundary
+are whole numbers of cells for both meshes. The skirts meet below the
+continuous terrain ring.
 
-The globe is lowered by `SitePatch::sink` (24 m) near a site and four terrain
-meshes in site metres take its place, each dipping under the globe at its rim:
+The moving pair rebuilds when the eye shifts over 1.5 m along either
+axis. Still captures wait for the requested centre. Interactive flight
+can temporarily show the underlying ring while a worker catches up.
+Returning to the site discards stale work. Switching sites first stops
+the worker that reads the old height frame. Retired GPU meshes remain
+alive for six frames. The 16 immutable chipped rock prototypes are shared
+across builds. Scattering, placement and contact shading still depend on
+local terrain. The terrain height calculation is a presentation-only
+CPU reference. Its GPU counterpart remains open.
+
+Run the upload and return check on a native build with these commands.
+
+```sh
+export GENESIS_LUNAR_CACHE="$BUILD_ROOT/lunar-stream"
+genesis_lunar_flight docs/lunar --site A11_LM --still 10 "$BUILD_ROOT/home.png" --size 960 540
+genesis_lunar_flight docs/lunar --site A11_LM --east 37 --still 10 "$BUILD_ROOT/away.png" --size 960 540
+genesis_lunar_flight docs/lunar --site A11_LM --check-ground --still 10 "$BUILD_ROOT/back.png" --size 960 540
+```
+
+The check moves the ground centre through overlapping and disjoint
+positions, checks for triangles inside the reserved area, returns to
+the initial mesh and rejects a late job after a second departure.
+The final still uses the original view. For site stills, `--east`
+accepts up to 100 m in either direction at close range.
+
+Compare the RGB output with Pillow and NumPy. Count a pixel once if any
+channel changed. The mean is over all channels in 8-bit intensity units.
+
+```sh
+python3 - "$BUILD_ROOT" <<'PY'
+import sys
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+def frame(name):
+    return np.asarray(Image.open(Path(sys.argv[1]) / (name + ".png")).convert("RGB"), dtype=np.int16)
+
+home = frame("home")
+for name in ("away", "back"):
+    delta = np.abs(home - frame(name))
+    peak = delta.max(axis=2)
+    print(name, "changed", (peak > 0).sum(), "over 1", (peak > 1).sum(),
+          "max", peak.max(), "mean", delta.mean())
+PY
+```
+
+On Metal with STRATA and supersampling, this Apollo 11 run retained 392
+stones and 3,873 occupied mask cells across both fixed meshes. Moving
+37 m east changed 506,635 of 518,400 pixels. After the return, 264,473
+pixels differed by one intensity level at most. No channel exceeded
+that difference. The mean absolute channel difference was 0.307 out
+of 255. This compares settled stills. It does not measure flicker during
+interactive travel.
+
+The globe is lowered by `SitePatch::sink` (24 m) near a site. Two ground meshes
+and four rings cover the site. The outermost rim dips under the globe.
 
 | Mesh | Half-size | Cell | Content |
 |---|---|---|---|
-| patch | 14 m | 4.4 cm | MACRO sand, stones, boot prints and wheel ruts pressed into the heights |
+| fine patch | 6 m | 1 cm | local relief and carved tracks |
+| coarse patch | 14 m | 4.4 cm | MACRO sand, stones, boot prints and wheel ruts pressed into the heights |
 | ring | 240 m | 0.5 m | craters from 1.6 to 60 m, undulation |
 | ring | 1.25 km | 3 m | craters from 10 to 210 m |
 | ring | 8 km | 25 m | craters from 95 m to 4 km |
 | ring | 64 km | 200 m | craters from 0.8 to 32 km |
 
 Heights come from the exact base grid (`Sites::heightAt`) plus hashed craters
-(bowl and raised rim), so the rings follow the real relief and curvature. Rings
-are shown only when they fill the view (3, 20 and 110 km) and cast no shadows.
+(bowl and raised rim), so the rings follow the real relief and curvature. The rings
+are submitted within 110 km and cast no shadows.
 Footprints and ruts are real geometry in the 14 m patch; mapped tracks beyond it
 stay as ribbons. Craft textures are procedural PBR maps (`CraftTextures.h`), not
 photographs; the Apollo LM is the NASA 3D Resources model.
