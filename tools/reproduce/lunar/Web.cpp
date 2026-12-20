@@ -480,6 +480,12 @@ struct Apollo {
                 float(Navigation::blend(d,200000.,WebLocation::localOnly)));
             units=std::lerp(float(48./d),units,release);
         }
+        // Renderer3D allows at most 100 scene units of depth padding.
+        // Fit a 40 km sunward strip without enlarging the lateral footprint.
+        // Keep the entire scene in one scale, including picks and markers.
+        const float regional=float(Navigation::blend(d,90.,650.));
+        if (regional>0.f)
+            units=std::min(units,float(1./std::lerp(1.,400.,double(regional))));
         // Leave the horizontal approach before orbiting through the landing
         // gear. Follow the normal descent path over the displaced ground target.
         const double approach=seed ? Navigation::blend(d,.35,3.) : Navigation::blend(d,6.,14.);
@@ -586,7 +592,9 @@ struct Apollo {
         // close-range boost or bright ground bounce.
         const float highSun=std::clamp((localSunDir.y-.08f)/.58f,0.f,1.f);
         const float surface=1.f-orbit;
-        renderer.lighting.sunIntensity=std::lerp(1.03f,1.00f-.53f*highSun,surface)*direct;
+        const float horizonSun=surfaceReady ?
+            distantSunVisibility(detailX,detailZ,d,localSunDir,height) : 1.f;
+        renderer.lighting.sunIntensity=std::lerp(1.03f,1.00f-.53f*highSun,surface)*direct*horizonSun;
         const float fill=1.f-.62f*surface;
         renderer.lighting.skyColor={.10f*fill,.10f*fill,.105f*fill};
         renderer.lighting.groundColor={.24f*fill,.235f*fill,.225f*fill};
@@ -610,7 +618,7 @@ struct Apollo {
             receiver.target={float(detailX*units),float(height(detailX,detailZ)*units),float(detailZ*units)};
             receiver.distance=float(detailDistance*units);
         }
-        webShadows(renderer,receiver,camera,surfaceReady && !fixed,seed==0,virtualView);
+        webShadows(renderer,receiver,camera,surfaceReady && !fixed,seed==0,virtualView,units,regional);
         if (surfaceReady && ground) charts.configure(*ground,detailDistance);
         if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;

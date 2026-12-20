@@ -147,6 +147,14 @@ Run `node tools/reproduce/lunar/web_shadow_flight.cjs "$SITE" webgpu` with Playw
 
 In Chrome at 1041 × 1239, the fixture starts at 43.08318°, −120.70069°, local 06:52, range 19.4 km and clearance 10.825 km. Two 1.7 s key holds exercise descent and ascent. Before the change WebGPU submitted two frames per hold (939 and 813 ms between submissions). After the change a repeat recorded 35 and 35 frames with p95 intervals of 51 ms in both directions. WebGL 2 recorded 100 and 101 frames at 17 ms p95. These are intervals between render telemetry updates on one Mac. The test checks movement, map scale and stalls. Inspect captures separately for visible shadow coverage.
 
+### Distant crater shadows
+
+Previously the sunward depth margin was capped at 100 scene units. As the camera approached, the rim left the projection while the shaded point remained under the cursor. The regional camera now fits up to 40 km of extra depth towards the Sun. All draws and picking share the scale. The lateral footprint still follows the receiver.
+
+Below 650 m of camera range the player blends in a single horizon estimate using the existing terrain height query from 1 to 40 km toward the Sun. This per-view light control is exempt from a separate GPU twin. Local shadows still use Renderer3D. A distant shadow boundary within a close view can be approximate because the estimate is shared across the frame.
+
+The flight check also samples a 20 × 20 pixel patch at (660, 860) through 14 wheel steps in each direction from 19.4 km to about 90 m and back. Previously the patch brightened from 1 to 53 on the second step. In Chrome both backends kept it at 1 on all 29 captures. A separate WebGPU check of a lit patch at (520, 510) gave 61–76 throughout descent. Safari WebGL 2 at 800 × 628 recorded a 17 ms median submission interval on both legs of the keyboard flight.
+
 ## Virtual sun shadows
 
 [Open the Moon](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) without graphics parameters. The player ships both backends. PlatformWeb chooses the adapter using AIVERSE's default policy. WebGL 2 runs streaming STRATA with PRISMA temporal resolve if WebGPU is unavailable, the adapter is declined or the shader pack cannot load. A missing program or lost device causes the engine to reload once with `gfx=webgl2`. For troubleshooting, [request WebGL 2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?gfx=webgl2) and inspect `canvas.dataset.backend` in the unified build.

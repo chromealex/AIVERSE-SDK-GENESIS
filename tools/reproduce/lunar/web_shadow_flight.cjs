@@ -55,6 +55,40 @@ const server=http.createServer((req,res)=>{
         assert(Math.abs(lat-43.08318)<.00001 && Math.abs(lon+120.70069)<.00001);
         console.log(backend,Math.round(d.eyeHeight),"m",d.tiltPitch,"rad");
         if(process.argv[4])await page.screenshot({path:process.argv[4]+"-start.png"});
+        // Keep the cursor on the same shaded patch. A live depth map alone
+        // does not prove that the far wall is still included in that map.
+        const x=660,y=860;
+        const patch=async(px=x,py=y)=>{
+            const shot=await page.screenshot({clip:{x:px-10,y:py-10,width:20,height:20}});
+            return page.evaluate(async png=>{
+                const blob=await (await fetch("data:image/png;base64,"+png)).blob();
+                const image=await createImageBitmap(blob);
+                const ctx=new OffscreenCanvas(20,20).getContext("2d");
+                ctx.drawImage(image,0,0);
+                image.close();
+                const pixels=ctx.getImageData(0,0,20,20).data;
+                let sum=0;
+                for(let i=0;i<pixels.length;i+=4)sum+=pixels[i];
+                return Math.round(sum/400);
+            },shot.toString("base64"));
+        };
+        await page.mouse.move(x,y);
+        assert(await patch(520,510)>20,"expected illuminated terrain above the rim");
+        const samples=[await patch()];
+        for(let i=0;i<28;i++){
+            const delta=i<14?-240:240;
+            await page.mouse.wheel(0,delta);
+            await page.waitForTimeout(1150);
+            await settle();
+            samples.push(await patch());
+            if(i===13){
+                const range=await page.evaluate(()=>JSON.parse(document.querySelector("canvas").dataset.pose)[2]);
+                assert(range<110,"did not reach local shadows");
+            }
+        }
+        console.log("Cursor shadow",samples.join(" "));
+        assert(Math.max(...samples)<20,"sunward terrain clipped from the shadow map");
+        await page.mouse.move(520,620);
         let slowest=0;
         for(const key of ["Equal","Minus"]){
             await page.evaluate(()=>window.framesSeen.length=0);
