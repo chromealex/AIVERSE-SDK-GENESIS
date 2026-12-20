@@ -2,6 +2,12 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Луна · единый веб-плеер
+
+Код `f653c536b34c87380bf0fca1c4d0517302dd2a7b`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) `ffa94d88dbd24cd9332f5749c67983e192ff9da0`. Корень и прежний адрес vsm обслуживают идентичный плеер. HTML, JS, WASM и WGSL сверены.
+
+В tools/reproduce/lunar скрипт web_gpu_build.sh указывает AIVERSE_WEBGPU_PACK, Web.cpp передаёт 32 логических слота на время инициализации и восстанавливает адрес. Выбор адаптера и откат принадлежат PlatformWeb. web_backend_check.cjs прошёл локально и на сайте. Chrome выбрал WebGPU (первый и повторный lunar-ready на сайте 2189 и 191 мс), Surveyor 5 на 11 м получил SunVSM. Отключение API, отказ загрузки WGSL и gfx=webgl2 дали STRATA на WebGL 2. В Safari 18.6 спуск до 2 см, наклон и возврат на сайте прошли, пик прироста 1882 МиБ. Далее проверить настоящий Safari с WebGPU и поддержку STRATA в следующем движке. [Сборка](lunar-web/README.md#virtual-sun-shadows).
+
 ## Луна · контакт опор и рассвет
 
 Код `481cc361042bc2d0e0e63eeea51849ef5e17e0a2`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Surveyor5&distance=11&time=13&v=ec16af1dd35fbec7fa0858829e73ce2f1c2d3294). Обе страницы, скрипты и новые пакеты сверены. [Кадры](lunar-web/README.md#orbital-markers).
