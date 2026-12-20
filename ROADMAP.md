@@ -293,4 +293,4 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [~] Check the Unreal import workflow for a generated species (Stage 2). Offline preflight passed, live UE import remains open.
 
 - [ ] Match loose powder and crater rims with dynamic MACRO 3 grains.
-- [ ] Bound Safari graphics memory when looking along the horizon at macro and regional scales.
+- [~] [Bound Safari graphics memory](docs/lunar-web/README.md#safari-graphics-memory-at-the-horizon). The runaway peak was removed in the tested routes. The 1 GiB target remains open.

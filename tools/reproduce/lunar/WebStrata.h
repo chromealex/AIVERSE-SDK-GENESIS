@@ -55,7 +55,73 @@ class WebStrata {
         WebIndexPages pages;
         Model alias;
         bool ready=false,retained=true;
+        // PortableSource's compact mode is non-streaming only. The web
+        // source has one material and one fixed VB. Gather exactly the
+        // published STRATA frontier from the verified CPU page spans.
+        // Never mutate the residency sidecar or invent a second LOD cut.
+        aiverse::gfx::BufferHandle compact{};
+        std::vector<uint32_t> selection;
+        uint32_t words=0;
+        bool pack(Device& dev) {
+            namespace gfx=aiverse::gfx;
+            auto& prims=alias.meshes.front().primitives;
+            if (prims.empty()) return false;
+            const auto& picks=stream.debugSelection();
+            const auto& g=asset.primitives.front().geometry;
+            const bool reuse=compact.valid() && selection.size()==picks.size() &&
+                std::equal(selection.begin(),selection.end(),picks.begin(),
+                    [](uint32_t a,const auto& b){return a==b.node;});
+            if (!reuse) {
+                size_t count=0;
+                for (auto& p:prims) count+=p.indexCount;
+                if (!count || count>pages.budget/sizeof(uint32_t)) return false;
+                std::vector<uint32_t> indices;
+                indices.reserve(count);
+                for (const auto& pick:picks) {
+                    const auto& n=g.nodes[pick.node];
+                    const auto parent=pages.parent[pick.node];
+                    if (parent!=WebIndexPages::invalid && !pages.have[parent]) return false;
+                    auto start=g.indices.begin()+n.firstIndex;
+                    indices.insert(indices.end(),start,start+n.indexCount);
+                }
+                if (indices.size()!=count) return false;
+                gfx::BufferDesc desc{};
+                desc.type=gfx::BufferType::Index;
+                desc.usage=gfx::Usage::Immutable;
+                desc.size=count*sizeof(uint32_t);
+                desc.data=indices.data();
+                desc.label="Lunar STRATA selected indices";
+                const auto next=dev.createBuffer(desc);
+                if (!next.valid()) return false;
+                // The scene gate waits for the preceding submission before
+                // allowing geometry replacement, including on retarget.
+                if (compact.valid()) dev.destroyBuffer(compact);
+                compact=next;
+                words=uint32_t(count);
+                selection.clear();
+                for (auto& pick:picks) selection.push_back(pick.node);
+            }
+            auto& p=prims.front();
+            p.firstIndex=0;
+            p.indexCount=words;
+            p.meshletRange={};
+            for (auto& part:prims) {
+                p.boundsMin.x=std::min(p.boundsMin.x,part.boundsMin.x);
+                p.boundsMin.y=std::min(p.boundsMin.y,part.boundsMin.y);
+                p.boundsMin.z=std::min(p.boundsMin.z,part.boundsMin.z);
+                p.boundsMax.x=std::max(p.boundsMax.x,part.boundsMax.x);
+                p.boundsMax.y=std::max(p.boundsMax.y,part.boundsMax.y);
+                p.boundsMax.z=std::max(p.boundsMax.z,part.boundsMax.z);
+            }
+            prims.resize(1);
+            alias.ib=compact;
+            alias.gpuFirstIndex=0;
+            alias.geometryPoolPage=nullptr;
+            return true;
+        }
         void clear(Device& dev) {
+            if (compact.valid()) dev.destroyBuffer(compact);
+            compact={};
             stream.shutdown(dev);
         }
     };
@@ -88,6 +154,18 @@ class WebStrata {
     }
 public:
     int minDepth=-1,maxDepth=-1;
+    unsigned ranges=0,uploads=0;
+    bool changed=false;
+    bool wake() const {
+        if (EM_ASM_INT({
+            const wake=Module['strataWake'] || Module['strataResult'];
+            Module['strataWake']=false;
+            return wake?1:0;
+        })) return true;
+        for (auto& c:cuts) if (c->ready && c->pages.deferred &&
+            emscripten_get_now()>=c->pages.nextRepack) return true;
+        return false;
+    }
     bool upload(Device& dev,Model& m,const std::string& name) {
         device=&dev;
 #ifdef AIVERSE_WITH_WEBGPU
@@ -123,6 +201,7 @@ public:
     }
     void begin(const aiverse::render::Camera3D& camera,int w,int h) {
         minDepth=maxDepth=-1;
+        ranges=0; changed=false;
         if (!device) return;
         for (auto& item:cuts) if (item->retained && !EM_ASM_INT({
             return Module['strataNeedsSource']?.($0) ? 1 : 0;
@@ -156,6 +235,10 @@ public:
             if (!c.stream.prepareModel(draw.world,passes,false,c.alias,nullptr,&c.history,.12f,nullptr)) return;
             const auto d=ws::summarizeSelectionDepth(*c.stream.debugAsset(),c.stream.debugSelection());
             if (!d.clusters) return;
+            ranges+=c.alias.meshes.front().primitives.size();
+            const auto prior=c.compact;
+            if (!c.pack(*device)) return;
+            if (prior!=c.compact) { ++uploads; changed=true; }
             draw.model=&c.alias;
             minDepth=minDepth<0 ? int(d.minDepth) : std::min(minDepth,int(d.minDepth));
             maxDepth=std::max(maxDepth,int(d.maxDepth));

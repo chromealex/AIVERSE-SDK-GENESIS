@@ -41,6 +41,32 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 const assets=__LUNAR_ASSETS__;
 const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
 const label=document.getElementById('status'),range=document.getElementById('range');
+// Opt-in command counters for the WebGL canvas. Keep normal playback
+// free of wrappers, forced readbacks and synchronous driver queries.
+if(new URLSearchParams(location.search).get('gpuStats')==='1' && window.WebGL2RenderingContext){
+  const stats=window.lunarGpuStats={draws:0,indices:0,bufferData:0,bufferSubData:0,indexBytes:0,uniformBytes:0};
+  const gl=WebGL2RenderingContext.prototype;
+  for(const name of ['bufferData','bufferSubData','drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced']){
+    const submit=gl[name];
+    gl[name]=function(...args){
+      if(this.canvas===canvas){
+        if(name.startsWith('draw')){
+          stats.draws++;
+          if(name.startsWith('drawElements'))stats.indices+=args[1]*(args[4]??1);
+        }else{
+          stats[name]++;
+          const src=args[name==='bufferData'?1:2];
+          const stride=src?.BYTES_PER_ELEMENT||1;
+          const bytes=typeof src==='number'?src:args[4]?args[4]*stride:
+            Math.max(0,(src?.byteLength||0)-stride*(args[3]||0));
+          if(args[0]===this.ELEMENT_ARRAY_BUFFER)stats.indexBytes+=bytes;
+          if(args[0]===this.UNIFORM_BUFFER)stats.uniformBytes+=bytes;
+        }
+      }
+      return submit.apply(this,args);
+    };
+  }
+}
 function failed(error) {
   console.error(error);
   boot.hidden=false;

@@ -83,3 +83,13 @@ Below 1 m the WebGPU camera and objects scale together, reaching 128 renderer un
 To repeat in Chrome, open the WebGPU link at 1280 × 720, wait for the landing data and drag from (1210,350) to (1205,407) on the initial disk. Descend to 2 cm and inspect at a low angle. Check the cast shadow visually as well as SUN VSM in the HUD.
 
 The final WebGPU build also passed the 16 m → 2 cm → 16 m return with 6 → 21 → 6 receiver draws at Apollo 11. One earlier prototype lost the WebGPU device during descent. The final two routes completed without device loss. The first frame after a jump may report WAIT. The 32 page updates at grazing incidence remain expensive.
+
+### Safari graphics memory at the horizon
+
+On Safari 18.6 WebGL 2 the operating system attributed up to 29 GB of unmapped graphics memory to WebContent. RSS missed this charge. In an isolated reproduction the footprint jumped from 1.7 to 15 GiB during descent while the instrumented upload total increased by only 22 MiB. Synchronizing readback alone still reached 10 GiB. Omitting nonzero-offset indexed draws in a diagnostic run stopped the spike but removed geometry.
+
+WebStrata now gathers the indices of the selected resident nodes into one zero-offset draw per single-material surface. The original vertices, visibility selection, page requests and parent coverage remain in use. Reuse an unchanged node list and wait on the preceding submission before replacing a buffer. After PRISMA settles, stop drawing unchanged views until navigation, a resize or new data requires another frame. WebGPU waits outside the host loop to avoid aging out virtual shadow feedback.
+
+Run a local SafariDriver with remote automation enabled and pass its port to [web_safari_memory.py](../../tools/reproduce/lunar/web_safari_memory.py) along with the site URL. The script creates an isolated session and measures the largest increase in macOS physical footprint among WebContent processes. Other tabs can affect this number. The 2400 MiB abort threshold is sampled, so transient peaks can exceed it. The script closes only its own session.
+
+The first patched public WebGL build (321176ab) reached a peak increase of 1940 MiB over one orbit → 2 cm → mouse tilt and eight seconds stationary → orbit route. STRATA showed 0–13 during the hold and 0–3 after return. In a separate 2200 × 1258 check at 303.2 m, 468 ranges were grouped and the whole scene took five renderer draws. The largest observed WebContent footprint settled to 949 MiB. The 1 GiB target remains open.
