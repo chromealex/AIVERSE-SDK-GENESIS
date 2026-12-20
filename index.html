@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090c">
+<title>GENESIS · Аполлон-11</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090c;color:#fff;font:14px system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;outline:0;touch-action:none}
+main{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(16px,3vw,42px);background:linear-gradient(#0006,transparent 19%,transparent 72%,#000b)}
+header,footer,.brand,.controls,.group{display:flex;align-items:center}header,footer{justify-content:space-between}footer{align-items:flex-end;gap:12px}
+.brand{font-size:13px;font-weight:650;letter-spacing:.25em;gap:12px}
+.brand:before{content:"";width:20px;height:20px;border-radius:100%;box-shadow:inset 6px -2px 0 #ffc275;border:1px solid #ffc275}
+small,#range,.caption{font:12px ui-monospace,monospace;letter-spacing:.07em;color:#ffca88}
+#range{font-size:14px;text-shadow:0 1px 5px #000}
+h1{font-size:clamp(20px,3vw,38px);font-weight:490;letter-spacing:-.03em;margin:4px 0}
+.controls{gap:20px;color:#eee;font-size:12px;text-shadow:0 1px 4px #000}
+.group{gap:5px;white-space:nowrap}kbd{border:1px solid #fff8;border-radius:4px;font:12px ui-monospace,monospace;background:#15151588;padding:3px 5px}
+#boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;background:#07090c}
+#boot[hidden]{display:none}
+#boot:before{content:"";width:65px;height:65px;border:1px solid #61584b;box-shadow:inset 15px -4px 0 #ffca88;border-radius:50%}
+progress{width:186px;height:4px;accent-color:#ffc275}
+@media(max-width:850px){footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
+@media(max-height:460px){h1,.caption{display:none}}
+</style>
+<canvas id="canvas" tabindex="0" aria-label="Лунная площадка Аполлона-11. Перемещение WASD, масштаб колёсиком мыши."></canvas>
+<main>
+<header><div class="brand">GENESIS</div><output id="range"></output></header>
+<footer>
+<div><div class="caption">МОРЕ СПОКОЙСТВИЯ</div><h1>Аполлон-11</h1></div>
+<div class="controls">
+<div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
+<div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
+<div class="group extra"><kbd>ЛКМ</kbd> обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
+</div></footer>
+</main>
+<div id="boot" role="status"><small id="status">ЗАГРУЗКА ЛУННОЙ СЦЕНЫ</small><progress max="3"></progress></div>
+<script>
+'use strict';
+const assets={"size":4539128,"parts":[{"path":"67efa283c25d413d4272710617e17564ccae56bf608de1b822e16f3df86bbde4.pack","offset":0,"length":4539128,"integrity":"sha256-Z++ig8JdQT1CcnEGF+F1ZMyuVr9gjeG4IuFvPfhrveQ=","gzip":true}],"script":{"path":"2274883d3f0709104b3c4e92ff6b728530b008511967a35412dff280b4896fe9.js","integrity":"sha256-InSIPT8HCRBLPE6S/2tyhTCwCFEZZ6NUEt/ygLSJb+k="},"wasm":{"path":"fe893071bfdb2ba440845b9dacab40b2f03afcaf73f14f723151b5ad01e5c609.pack","integrity":"sha256-/okwcb/bK6RAhFudrKtAsvA6/K9z8U9yMVG1rQHlxgk=","gzip":true}};
+const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
+const label=document.getElementById('status'),range=document.getElementById('range');
+function failed(error) {
+  console.error(error);
+  boot.hidden=false;
+  label.textContent='Не удалось открыть сцену. Проверьте WebGL 2 и обновите страницу.';
+  bar.hidden=true;
+}
+let completed=0;
+function report() {
+  bar.value=++completed;
+  if(completed===3) label.textContent='ПОДГОТОВКА КАДРА';
+}
+async function download(file) {
+  const response=await fetch(file.path,{cache:'force-cache',integrity:file.integrity});
+  if (!response.ok) throw Error('HTTP '+response.status);
+  return file.gzip ? response.body.pipeThrough(new DecompressionStream('gzip')) : response.body;
+}
+const wasm=download(assets.wasm).then(stream=>WebAssembly.compileStreaming(new Response(stream,
+  {headers:{'Content-Type':'application/wasm'}}))).then(mod=>{report();return mod});
+const pack=Promise.all(assets.parts.map(async part=>{
+  const bytes=await new Response(await download(part)).arrayBuffer();
+  if(bytes.byteLength!==part.length)throw Error('Incorrect data size');
+  return bytes;
+})).then(parts=>{
+  report();
+  if(parts.length===1)return parts[0];
+  const bytes=new Uint8Array(assets.size);
+  parts.forEach((v,i)=>bytes.set(new Uint8Array(v),assets.parts[i].offset));
+  return bytes.buffer;
+});
+var Module={
+  canvas,onAbort:failed,
+  instantiateWasm(imports,receive) {
+    wasm.then(mod=>receive(new WebAssembly.Instance(mod,imports),mod)).catch(failed);
+    return {};
+  },
+  lunarPose(east,south,distance) {
+    range.textContent='↔ '+distance.toFixed(1).replace('.',',')+' м';
+    canvas.dataset.pose=JSON.stringify([east,south,distance]);
+  },
+  lunarReady() {
+    requestAnimationFrame(()=>{
+      boot.hidden=true;
+      canvas.focus({preventScroll:true});
+      performance.mark('lunar-ready');
+    });
+  }
+};
+const runtime=document.createElement('script');
+runtime.src=assets.script.path;
+runtime.integrity=assets.script.integrity;
+runtime.onerror=()=>failed(Error('Runtime unavailable'));
+runtime.onload=report;
+const preload=document.createElement('link');
+preload.rel='preload';preload.as='script';preload.href=runtime.src;preload.integrity=runtime.integrity;
+document.head.append(preload);
+pack.then(data=>{
+  Module.getPreloadedPackage=(_,length)=>{
+    if(!data||length!==data.byteLength)throw Error('Unexpected archive');
+    const buffer=data;
+    data=null;
+    return buffer;
+  };
+  document.body.append(runtime);
+}).catch(failed);
+wasm.catch(failed);
+</script>
+</html>
