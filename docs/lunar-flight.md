@@ -63,7 +63,7 @@ The encoder and audit tools need Python 3, NumPy, Pillow, FFmpeg with libx264 an
 export AIVERSE_BACKGROUND=1 AIVERSE_BENCH_UNCAPPED=1
 "$bin" docs/lunar --capture "$BUILD_ROOT/stops" --size 1600 900
 "$bin" docs/lunar --tour "$BUILD_ROOT/tour" --frames 828 --size 1280 720
-python3 tools/reproduce/lunar/movie.py --frames "$BUILD_ROOT/tour" \
+python3 tools/reproduce/lunar/movie.py --allow-native --frames "$BUILD_ROOT/tour" \
   --output "$BUILD_ROOT/flight.mp4"
 ```
 
@@ -78,7 +78,22 @@ Angles are radians. Near and far clips are metres. The MACRO toggle reports
 intent. The tier and granular counters report encoded model draws. A single
 granular MACRO3 draw does not imply full pixel coverage. Other materials can
 still record refusals. The terrain columns report the current view and
-streaming traffic. Below the terrain cutoff the patch is drawn alone.
+streaming traffic. At Copernicus, only the local patch remains at 4 m and below.
+
+Read the three HUD fields independently. LOD shows the global surface
+and regional map levels (0–13). SITE identifies submitted landing terrain
+and LOCAL identifies the close Copernicus patch. In new traces, siteDrawn
+marks the landing terrain and mapLevel is −1 without a regional map.
+lodMin and lodMax can still include the globe behind a site. Archived V3
+traces included 14 for the local patch. STRATA reports selected cluster
+depths. MACRO reports material tiers used together in a frame. A jump
+from OFF to 3 is possible when the first eligible draw already qualifies
+for fine grains. The control frame disables detail on site materials too.
+
+For a landing sequence add `--site A11_LM --east 6` to the capture command and
+`--site --allow-native` to check_flight.py. The offset keeps the
+camera clear of the module at the final stop. The last close stops use a 2 m minimum
+distance. See [ground and return checks](lunar-sites.md).
 
 `--tour` uses cosine acceleration and deceleration over the first and last
 6% of the logarithmic approach. It advances exactly once per completed
@@ -95,6 +110,14 @@ subpixel features nor graphics backend rounding are expected to reproduce
 bit for bit across GPUs.
 
 ## Sampling and performance
+
+[Metal captures and telemetry](lunar-return/README.md) show the current
+sampling path. The pinned PRISMA renderer cannot supersample while the
+physical sky is active. At distances up to 120 m the application skips
+that pass if the top ray points down by more than 0.25 radians. For mixed
+captures, `--allow-native` lets the checker accept an explicit 1× frame
+without resolve outside that ground view. Close downward views still
+require an actual resolve.
 
 Interactive viewing requests two samples per axis everywhere, i.e. four
 raster sites per output pixel. The capture modes request four per axis

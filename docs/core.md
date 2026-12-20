@@ -28,6 +28,21 @@ python3 -B tools/reproduce/core/summary.py "$BUILD_ROOT/s22"
 The main grid takes about a minute on one core.
 [Radial model](../tools/reproduce/core/Interior.h) · [Study](../tools/reproduce/core/Study.cpp) · [Summary](../tools/reproduce/core/summary.py) · [Tests](../tests/core.py)
 
+To audit a shell, run `"$BUILD_ROOT/genesis_core0" --probe interior 1858`.
+The table is `interior` or `resolution`. The zero-based decimal row index
+excludes the header. Each line gives the central shell residual in K for
+one iteration. The trace ends on rejection or the 1200-step cap, or one
+step after convergence if the cap permits. The extra step is diagnostic
+only. The CSV always reports the first solution below 1 nK.
+
+Rounding near 1 nK can move the first crossing by one step between
+platforms. The parity test permits this only for valid solutions when
+both final residuals are strictly below 1 nK, the earlier success lies
+within 2 pK of the threshold and the replay at the archived iteration
+agrees with the archived residual within 10 pK. Both numeric modes
+must give identical traces and CSVs. The physical outputs retain their
+original tolerances and the three derived tables must match exactly.
+
 ## 1. Planetary torque per member
 
 S19 gives each chain member the torque

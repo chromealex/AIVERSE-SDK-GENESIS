@@ -152,6 +152,11 @@ def main():
     ap.add_argument("--validator", type=Path)
     ap.add_argument("--mesher", action="store_true", help="also compare one C++ mesher surface")
     a = ap.parse_args()
+    from morphospace.animals import _clear
+    axis = math.pi/2
+    below = math.nextafter(axis, -math.inf)
+    require(_clear(axis, .1, 1) == _clear(below, .1, 1) > axis, "ring axis tie")
+    require(_clear(math.nextafter(below, -math.inf), .1, 1) < axis, "ring below tie")
     refs = sorted(REFS.glob("*.json"))
     seeds = (42,) if a.quick else (42, 7)
     sys.path.insert(0, str(ROOT/"examples"))

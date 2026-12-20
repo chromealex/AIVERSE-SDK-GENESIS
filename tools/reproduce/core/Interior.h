@@ -205,7 +205,7 @@ struct Result {
 // through the base and is not part of the ice sources. Same relaxation,
 // convergence and rejection rules as shell::solve.
 inline Result solve(const Interior& b,double frequency,double d,double surfaceK,double bottom,
-                    double viscosity,int n,int sub=4) {
+                    double viscosity,int n,int sub=4,std::vector<double>* trace=nullptr) {
     check(n>=2 && n<=512 && d>0 && surfaceK>0 && bottom>surfaceK && viscosity>0 &&
           b.wattsPerLoss>=0,"invalid shell parameters");
     const double dr=d/n, coeff=4*pi*ice::conductivity;
@@ -217,7 +217,7 @@ inline Result solve(const Interior& b,double frequency,double d,double surfaceK,
         outer[j]=z/(coeff*(b.radius-z)*b.radius);
         temp[j]=surfaceK*std::exp(contrast*outer[j]/resistance);
     }
-    Result a;
+    Result a, first;
     a.coldW=contrast/resistance;
     for(int it=1;it<=1200;++it) {
         for(int j=0;j<n;++j) cells[j]=maxwell(shear,viscosityAt(viscosity,temp[j]),frequency);
@@ -250,8 +250,20 @@ inline Result solve(const Interior& b,double frequency,double d,double surfaceK,
             a.residualK=std::max(a.residualK,std::abs(target-temp[j]));
             temp[j]=.5*(temp[j]+target);
         }
+        // The optional audit records one more step after the first crossing.
+        // Never feed that extra iterate back into the reported solution.
+        if(trace) trace->push_back(a.residualK);
+        if(first.valid) {
+            check(physical,"unphysical audit step");
+            return first;
+        }
         if(!physical) { a.status="inverted"; return a; }
-        if(a.residualK<1e-9) { a.valid=true; a.status="ok"; return a; }
+        if(a.residualK<1e-9) {
+            a.valid=true;
+            a.status="ok";
+            if(!trace || it==1200) return a;
+            first=a;
+        }
     }
     return a;
 }

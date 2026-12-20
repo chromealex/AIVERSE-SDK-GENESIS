@@ -450,6 +450,9 @@ add_test(NAME core_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME locking_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/locking.py"
     "$<TARGET_FILE:genesis_locking0>" "$<TARGET_FILE:genesis_locking1>")
+add_test(NAME migration_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+    "${CMAKE_SOURCE_DIR}/tests/migration.py"
+    "$<TARGET_FILE:genesis_locking0>" "$<TARGET_FILE:genesis_locking1>")
 add_test(NAME mantle_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/mantle.py"
     "$<TARGET_FILE:genesis_mantle0>" "$<TARGET_FILE:genesis_mantle1>")

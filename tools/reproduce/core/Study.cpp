@@ -1,6 +1,7 @@
 // GPU-TWIN: exempt — optional offline reference calculation.
 // Science S22. Protocol in protocol.json, methods in docs/core.md.
 #include "Interior.h"
+#include <charconv>
 #include <iostream>
 
 namespace core {
@@ -145,8 +146,9 @@ void verify() {
           "zero excitation");
 }
 
-void budgets(const orbit::State& s,bool fine) {
-    std::cout<<"body,km,salt,section,eta,rock_mu,rock_eta,n,base_k,real,loss,ice_gw,rock_gw,base_gw,out_gw,"
+void budgets(const orbit::State& s,bool fine,int probe=-1) {
+    int row=0;
+    if(probe<0) std::cout<<"body,km,salt,section,eta,rock_mu,rock_eta,n,base_k,real,loss,ice_gw,rock_gw,base_gw,out_gw,"
                 "radio_gw,missing_gw,freeze_mm_yr,chain_gw,slope_gw_km,iterations,residual_k,balance,identity,"
                 "valid,status,thinner,thicker,chain_ratio,screen_nu\n";
     struct Rock { double mu,eta; };
@@ -161,6 +163,7 @@ void budgets(const orbit::State& s,bool fine) {
         for(double eta:{1e13,1e14,1e15,1e16}) for(const auto& rk:rocks) {
             for(int n:fine ? std::array{64,256} : std::array{128,0}) if(n) {
                 if(fine && rk.mu!=0 && !(rk.mu==1e7 && rk.eta==1e12) && !(rk.mu==1e9 && rk.eta==1e14)) continue;
+                if(probe>=0 && row++!=probe) continue;
                 const double d=1000*km;
                 const auto temp=[&](double z) {
                     const auto a=water.sample(z,0);
@@ -168,6 +171,12 @@ void budgets(const orbit::State& s,bool fine) {
                     return a.waterK;
                 };
                 const auto b=interior(f,water,rk.mu==0,rk.mu==0 ? Complex(0) : maxwell(rk.mu,rk.eta,f.frequency));
+                if(probe>=0) {
+                    std::vector<double> trace;
+                    solve(b,f.frequency,d,t,temp(d),eta,n,4,&trace);
+                    for(double residual:trace) std::cout<<residual<<'\n';
+                    return;
+                }
                 const auto run=[&](double z){return solve(b,f.frequency,z,t,temp(z),eta,n);};
                 const auto a=run(d),lo=run(d-100),hi=run(d+100);
                 const double need=a.baseW-radio-a.rockW, radius=f.radius-d;
@@ -188,6 +197,7 @@ void budgets(const orbit::State& s,bool fine) {
             }
         }
     }
+    check(probe<0,"probe outside grid");
 }
 }
 
@@ -196,6 +206,16 @@ int main(int argc,char** argv) try {
     std::cout<<std::setprecision(13);
     const std::string_view mode=argc==2 ? argv[1] : "";
     if(argc==1) core::budgets(abyss::orbit::setup(),false);
+    else if(argc==4 && std::string_view(argv[1])=="--probe") {
+        const std::string_view table=argv[2];
+        const std::string_view index=argv[3];
+        int row=0;
+        const auto end=index.data()+index.size();
+        const auto parsed=std::from_chars(index.data(),end,row);
+        if(parsed.ec!=std::errc{} || parsed.ptr!=end || index.front()=='-' ||
+           (table!="interior" && table!="resolution")) return 2;
+        core::budgets(abyss::orbit::setup(),table=="resolution",row);
+    }
     else if(mode=="--resolution") core::budgets(abyss::orbit::setup(),true);
     else if(mode=="--ceiling") core::ceiling(abyss::orbit::setup());
     else if(mode=="--torque") core::torque(abyss::orbit::setup());

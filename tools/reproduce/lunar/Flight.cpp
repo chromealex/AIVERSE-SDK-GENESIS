@@ -31,7 +31,7 @@ struct Options {
     int first=0,frames=1081,width=1600,height=900;
     double distance=closeM;
     double east=0,glide=0;
-    bool originalPitch=false,bench=false,single=false,detail=true,shadows=true;
+    bool checkGround=false,originalPitch=false,bench=false,single=false,detail=true,shadows=true;
     int count() const {
         if (mode==Mode::Stops) return int(stops.size())+1;
         return mode==Mode::Tour ? frames : 1;
@@ -80,6 +80,7 @@ struct Options {
         for (int i=2;i<argc;++i) {
             std::string_view flag=argv[i];
             if (flag=="--bench") bench=true;
+            else if (flag=="--check-ground") checkGround=true;
             else if (flag=="--east" && i+1<argc) {
                 if (!read(argv[++i],east)) return false;
             } else if (flag=="--v2-pitch") originalPitch=true;
@@ -109,7 +110,10 @@ struct Options {
         }
         // Keep the entire footprint inside the patch on the final approach.
         return (!bench || mode==Mode::Interactive) &&
-               (east==0 || (mode==Mode::Still && distance>=30000 && std::abs(east)<=12000)) &&
+               (!checkGround || (mode==Mode::Still && !site.empty())) &&
+               (east==0 || (mode==Mode::Stops && !site.empty() && std::abs(east)<=100) ||
+                (mode==Mode::Still && ((distance>=30000 && std::abs(east)<=12000) ||
+                   (!site.empty() && std::abs(east)<=100 && distance>=2)))) &&
                (glide==0 || (mode==Mode::Tour && !site.empty() && glide<=2000)) &&
                first>=0 && first<frames && (!first || mode==Mode::Tour) && frames>=2 && frames<=100000 && distance>=closeM && distance<=orbitM &&
                width>=320 && width<=4096 && height>=180 && height<=4096 &&
@@ -177,6 +181,7 @@ struct Flight {
             if (!options.site.empty()) {
                 const int at=sitesReady ? places.find(options.site) : -1;
                 if (at<0 || !visit(at)) return fail("unknown landing site");
+                if (options.checkGround && !ground.checkTrip(dev)) return fail("landing return check");
             }
         }
         if (options.mode!=Mode::Still || (options.distance<=4000 && options.site.empty())) {
@@ -190,7 +195,7 @@ struct Flight {
                 trace.open(options.output/"flight.csv");
                 if (!trace) return fail("cannot open capture table");
                 trace<<"frame,distanceM,width,height,pitch,yaw,fovY,units,nearM,farM,macro,macro1,macro2,"
-                       "macro3,granular3,drawn,nodes,pages,resident,requested,strata,uploadedBytes,triangles,refusals,diskBytes,samplesPerAxis,resolved,budgetLimited,mapLevel,lodMin,lodMax,strataMin,strataMax,macroMin,macroMax,oldWeight,fieldWeight\n";
+                       "macro3,granular3,drawn,nodes,pages,resident,requested,strata,uploadedBytes,triangles,refusals,diskBytes,samplesPerAxis,resolved,budgetLimited,mapLevel,lodMin,lodMax,strataMin,strataMax,macroMin,macroMax,oldWeight,fieldWeight,siteDrawn\n";
             }
         }
         std::printf("Lunar flight: Renderer3D PRISMA %s\n",
@@ -205,9 +210,10 @@ struct Flight {
     }
 
     bool visit(int at) {
+        // Stop readers of the old height frame before replacing its basis.
+        ground.release(*device);
         if (!places.select(ecs,at,terrain::WorldSurface::anchorLatitude(),
                            terrain::WorldSurface::anchorLongitude(),surface.centre())) return false;
-        ground.release(*device);
         if (at>=0) {
             // Real relief around the landing; the globe beneath is lowered so
             // that the patch always covers it.
@@ -256,7 +262,7 @@ struct Flight {
                  <<prisma.stats().macroRasterResolved<<','<<prisma.stats().macroRasterBudgetLimited<<','<<stats.mapLevel<<','
                  <<stats.lod.lo<<','<<stats.lod.hi<<','<<stats.depth.lo<<','<<stats.depth.hi<<','
                  <<stats.macro.lo<<','<<stats.macro.hi<<','<<stats.oldWeight<<','
-                 <<fieldWeight(nav.distance)<<'\n';
+                 <<fieldWeight(nav.distance)<<','<<stats.site<<'\n';
             trace.flush();
             if (!trace) fail("cannot write capture table");
         }
@@ -356,7 +362,11 @@ struct Flight {
         {   // The Moon has no air: PRISMA's physical sky with scattering off is a
             // black sky with stars and the sun's disk, and a sharp horizon.
             render::PhysicalSkySettings sky;
-            sky.enabled=true;
+            // A roll-free down-looking camera cannot see the sky when its
+            // top ray is well below the horizon. PRISMA can then resolve
+            // supersampled terrain without the physical sky pass.
+            const bool groundOnly=d<=120 && camera.pitch-.5f*camera.fovY>.25f;
+            sky.enabled=!groundOnly;
             sky.clouds=false;
             sky.godRays=false;
             sky.rayleigh=0;
@@ -421,25 +431,31 @@ struct Flight {
             }
             if (!body.local && (d>4 || away)) surface.draw(renderer,d,id.packed());
         });
+        bool siteDrawn=false;
         if (away) {
             {
                 const auto eye=camera.eye();
-                ground.update(*device,float(eye.x/units),float(eye.z/units));
+                if (d<=1500) ground.update(*device,float(eye.x/units),float(eye.z/units),options.mode==Mode::Still);
             }
-            ground.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
+            siteDrawn=ground.draw(renderer,1ull<<40,float(units),nav.showDetail && d<=120,d);
             places.draw(ecs,renderer,float(units),d);
         }
         gfx::PassDesc pass;
         pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         pass.clearColor[3]=1;
+        // This is a scene setting. Transparent map draws must not reset it
+        // after the grain pass. Individual draws use material overrides for OFF.
+        renderer.setMacroAutoDetail(nav.showDetail && units==1);
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         terrain::Stats stats{};
         if (d>4 || away) stats=surface.stats();
-        if (d<=4000 && !away) stats.lod.add(14);
+        stats.site=siteDrawn;
         const auto& tiers=renderer.macroDetailDraws();
         for (int i=1;i<=3;++i) if (tiers[i]) stats.macro.add(i);
-        hud.draw(w,h,stats.lod.label("LOD"),stats.depth.label("STRATA"),stats.macro.label("MACRO"));
+        const auto surfaceLabel=stats.site ? "LOD SITE" :
+            !away && d<=fieldNear ? "LOD LOCAL" : stats.lod.label("LOD");
+        hud.draw(w,h,surfaceLabel,stats.depth.label("STRATA"),stats.macro.label("MACRO"));
         if (record) report(nav,camera,units,w,h,stats);
     }
 
@@ -468,7 +484,7 @@ int aiverseMain(int argc,char** argv) {
         }
         if (!app.options.parse(argc,argv)) {
             std::fprintf(stderr,"usage: genesis_lunar_flight DATA [--capture DIR | --tour DIR --frames N [--start I] | "
-                                "--still metres frame.png] [--v2-pitch] [--off] [--bench] [--east metres] [--site ID] [--single-sample] [--no-shadows] [--size W H]\n");
+                                "--still metres frame.png] [--v2-pitch] [--off] [--bench] [--east metres] [--site ID] [--check-ground] [--single-sample] [--no-shadows] [--size W H]\n");
             return 2;
         }
     } catch (const std::exception&) {
