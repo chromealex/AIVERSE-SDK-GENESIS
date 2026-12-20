@@ -62,6 +62,7 @@ struct Apollo {
     WebSun solar;
     CraterLabels names;
     WebEarth earth;
+    struct Tracking { Navigation camera; bool active=false; };
     WebHardware hardware;
     WebSteps steps;
     std::vector<render::float3> obstacles;
@@ -352,10 +353,12 @@ struct Apollo {
         world.add<Body>(world.create(),Body{&steps.mesh,-3});
         walker=world.create();
         world.add<EVA>(walker);
+        world.add<Body>(world.create(),Body{nullptr,-5});
         world.add<Body>(walker,Body{nullptr,-2});
         for(int i=0;i<int(hardware.sites.size());++i)
             world.add<Body>(world.create(),Body{nullptr,i});
         view=world.create();
+        world.add<Tracking>(view);
         auto& nav=world.add<Navigation>(view);
         for(int i=0;i<WebGrains::slots;++i)
             world.add<Body>(world.create(),Body{field.model(i)});
@@ -453,10 +456,80 @@ struct Apollo {
             activeTool=touch.tool;
             EM_ASM({Module['highlightTool']($0);},activeTool);
         }
-        if (!pilot.update(nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
+        auto& follow=world.get<Tracking>(view);
+        if (!pilot.update(follow.active?follow.camera:nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
         auto height=[this](double x,double z){ return groundGrid.height(x,z); };
         auto& eva=world.get<EVA>(walker);
+        // SelectSurface resolves both the moving pin and the stable shortcut.
+        const bool pickLro=ready && !eva.active && (EM_ASM_INT({
+            if(Module['startLro']) {Module['startLro']=false;return 1;}
+            return $2 && Module['hitLro']($0,$1)?1:0;
+        },pilot.lastX,pilot.lastY,int(pilot.select)));
+        if(pickLro || (follow.active && (pilot.resetSite || pilot.toggleAstronaut))) {
+            follow.active=!follow.active;
+            follow.camera=Navigation{};
+            follow.camera.set(15.);
+            follow.camera.azimuth=-.62;
+            follow.camera.tilt=.20;
+            pilot.resetSite=pilot.select=pilot.toggleAstronaut=false;
+            prisma.resetMotionHistory();
+            EM_ASM({Module['showLro'](!!$0);},int(follow.active));
+            if(!follow.active) {
+                hardware.update(dev,{},false,decode);
+                remaining=16;
+                lat=100; // invalidate cached surface pose after restoring the camera
+                return;
+            }
+        }
+        if(follow.active) {
+            auto& n=follow.camera;
+            n.goal=std::clamp(n.goal,6.,36.);
+            n.distance=std::clamp(n.distance,6.,36.);
+            n.horizon=n.cruising=false;
+            auto cam=n.camera(1.);
+            cam.pitch=float(n.tilt*1.52+.08);
+            cam.zNear=.12f;
+            cam.zFar=4000;
+            WebLocation sub;
+            sub.set(EM_ASM_DOUBLE({return Module['lroLat']||0;}),
+                    EM_ASM_DOUBLE({return Module['lroLon']||0;}));
+            const float range=EM_ASM_DOUBLE({return Module['lroRadius']||0;});
+            hardware.update(dev,{},false,decode,false,true);
+            auto& craft=hardware.families.at("lro").mesh;
+            EM_ASM({Module['lroLoaded']=!!$0;},int(bool(craft)));
+            if(lensActive) { prisma.clearCameraVolumes();lensActive=false; }
+            renderer.lighting.sunDir=render::normalize(render::float3{-.24f,.75f,.88f});
+            renderer.lighting.sunIntensity=1.1f;
+            renderer.lighting.skyColor={.32f,.33f,.36f};
+            renderer.lighting.groundColor={.24f,.24f,.26f};
+            renderer.beginScene(prisma.jitteredCamera(cam,w,h),w,h);
+            world.each<Body>([&](Entity id,const Body& body) {
+                using M=render::mat4;
+                render::ModelDraw draw;
+                draw.persistentId=id.packed();
+                if(body.site==-5 && craft) {
+                    const auto size=craft->boundsMax-craft->boundsMin;
+                    const float k=7.f/std::max({.001f,size.x,size.y,size.z});
+                    draw.model=craft.get();
+                    draw.world=M::rotateX(3.35f)*M::scale({k,k,k})*M::translate((craft->boundsMin+craft->boundsMax)*(-.5f));
+                } else if(body.model==globe.get() && range>0) {
+                    // Compress only the distant background around the eye.
+                    draw.model=globe.get();
+                    const float r=868.7f;
+                    draw.world=M::translate(cam.eye()*.9995f+render::float3{0,-range*.5f,0})*
+                        sub.frame()*M::scale({r,r,r});
+                } else return;
+                renderer.drawModel(draw);
+            });
+            gfx::PassDesc pass;
+            pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
+            pass.clearColor[3]=1;
+            renderer.render(pass,&prisma);
+            renderer.resolvePrisma();
+            submitted=dev.gpuSubmissionFence();
+            return;
+        }
         if(eva.active && pilot.toggleSound)EM_ASM({Module['toggleBreathing']();});
         const bool changedMode=pilot.toggleAstronaut || (eva.active && pilot.resetSite);
         if(changedMode) {
@@ -648,6 +721,9 @@ struct Apollo {
         if (location.cursor.active && d>=700000.) location.zoomOrbit(camera,units,d);
         const double eyeHeight=inspect.height;
         const double detailDistance=eyeHeight,detailX=inspect.x,detailZ=inspect.z;
+        if(eyeHeight<.05)EM_ASM({
+            Module['canvas'].dataset.macroFocus=JSON.stringify([$0,$1,$2,$3,$4]);
+        },detailX,detailZ,camera.eye().x/units,camera.eye().z/units,camera.pitch);
         nav.moveHeight=eyeHeight;
         camera.zNear=std::min(camera.zNear,float(.1*eyeHeight*units));
         // Preserve depth precision at the skyline. For a 2 cm eye the
@@ -817,6 +893,7 @@ struct Apollo {
         const bool carved=surfaceReady && d<100 && steps.resident && groundGrid.pressed;
         world.each<Body>([&](Entity id,const Body& body) {
             render::ModelDraw draw;
+            if(body.site==-5)return;
             draw.model=body.model;
             // The local light map compares caster depth to one flat
             // groundY. Terrain above that plane would shadow itself in
@@ -826,7 +903,7 @@ struct Apollo {
             draw.persistentId=id.packed();
             draw.world=render::mat4::scale({units,units,units});
             if(body.site==-4) {
-                if(surfaceReady && names.visible(camera.eye(),units,d)) {
+                if(surfaceReady && names.visible(camera.eye(),units,d,camera.fovY,h)) {
                     draw.flags|=render::kDrawNoCastShadow;
                     renderer.drawModel(draw);
                 }
@@ -937,7 +1014,8 @@ struct Apollo {
             // simplified silhouette when the view changes by one zoom step.
             const bool polarSurvey=polar>.75f && d>3000 && d<90000;
             const bool tread=d<35 && groundGrid.coreSize>WebGround::n*WebGround::n;
-            if(body.model!=ground.get() || (!carved && !tread && !polarSurvey))strata.select(draw);
+            const bool fullRock=stones && body.model==stones.get() && field.macroRocks(*stones,draw);
+            if(!fullRock && (body.model!=ground.get() || (!carved && !tread && !polarSurvey)))strata.select(draw);
             if(body.model==globe.get() && draw.model!=body.model) orbital.bind(const_cast<render::Model&>(*draw.model));
             renderer.drawModel(draw);
 #ifdef AIVERSE_WITH_WEBGPU

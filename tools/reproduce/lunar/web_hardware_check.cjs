@@ -26,7 +26,7 @@ const server=http.createServer((req,res)=>{
         const modelled=sites.filter(s=>hardware[s[5]]);
         assert.equal(new Set(sites.map(s=>s[0])).size,sites.length);
         assert.equal(modelled.length,71);
-        assert.equal(Object.keys(hardware).length,20);
+        assert.equal(Object.keys(hardware).length,21);
         for(const m of Object.values(hardware))assert(!files.has(m.path),"Orbital hardware fetch");
         for(const [id,,,,,kind] of modelled){
             if(process.argv[3]&&!new RegExp(process.argv[3]).test(id))continue;
@@ -64,5 +64,27 @@ const server=http.createServer((req,res)=>{
             assert.deepEqual(errors,[]);
             console.log(id,kind,pos);
         }
+        await page.goto(base+"?gfx=webgl2&site=LRO");
+        await page.waitForFunction(()=>Module.lroLoaded);
+        assert(files.has(hardware.lro.path));
+        const back=await page.locator("#inspectLro").boundingBox();
+        await page.mouse.move(back.x+20,back.y+20);
+        await page.mouse.down();
+        await page.waitForTimeout(140);
+        await page.mouse.up();
+        await page.waitForFunction(()=>!document.body.classList.contains("tracking"));
+        await page.goto(base+"?gfx=webgl2&crater=Titov&distance=0.02&time=8.6");
+        await page.waitForFunction(()=>document.querySelector("canvas").dataset.macro==="3");
+        const focus=()=>page.evaluate(()=>JSON.parse(document.querySelector("canvas").dataset.macroFocus));
+        const before=await focus();
+        await page.mouse.move(450,395);
+        await page.mouse.down();
+        await page.mouse.move(450,241,{steps:14});
+        await page.mouse.up();
+        await page.waitForFunction(()=>JSON.parse(document.querySelector("canvas").dataset.macroFocus)[4]<.16);
+        const after=await focus();
+        assert(Math.hypot(after[0]-before[0],after[1]-before[1])>.015);
+        assert.deepEqual(errors,[]);
+        console.log("Orbiter and macro focus passed");
     } finally {await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>server.close());

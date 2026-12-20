@@ -80,7 +80,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                 const int detail=sizeHint>.020f||radius<1.6f ? 4 :
                     sizeHint>.007f||radius<3.5f ? 3 :
                     sizeHint>.0035f||radius<7.f ? 2 : sizeHint>.0018f ? 1 : 0;
-                constexpr int segments[]={6,8,8,14,24},layers[]={2,2,4,6,12};
+                constexpr int segments[]={6,8,10,16,28},layers[]={2,2,4,7,14};
                 const int steps=segments[detail],rows=layers[detail];
                 const float phase=roll()*6.2831853f;
                 const float cut=.57f+.27f*roll();
@@ -120,14 +120,16 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                         const float height=std::min(.83f+skew*.13f,
                             std::cos(u*1.52f)+.065f*p*ring)+.11f*(tiltX*X+tiltZ*Z)
                             +(.046f*fleck-.072f*std::max(0.f,1-4*vein))*ring;
-                        const float Y=j==rows ? -.28f*w : h*height;
+                        // Taper into the bed over a curved shoulder instead of a
+                        // straight drop from the last exposed ring.
+                        const float Y=h*height-.31f*w*std::pow(u,8.f);
                         auto& v=m.vertices.emplace_back();
                         v.pos={x+w*(cs*X-sn*Z*scale),y+Y,z+w*(sn*X+cs*Z*scale)};
                         v.nrm={};
                         // Arc length stays monotonic over the shoulder even
                         // where a vertical face folds back below the crest.
                         // A planar chart would stretch grains into streaks.
-                        const float arc=std::min(.43f,w*1.6f)*u*(.72f+.25f*scale);
+                        const float arc=std::min(.54f,w*1.6f)*u*(.72f+.25f*scale)+std::max(0.f,-Y);
                         v.uv={x+dx*arc,z+dz*arc*(.54f+.46f*scale)};
                         v.tangent={};
                         const float light=(.93f-.18f*u*u+.18f*fleck-.09f*(1-vein))*tint;

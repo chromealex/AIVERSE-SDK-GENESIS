@@ -163,9 +163,9 @@ def main():
     manifest["craters"] = {}
     for row in (HERE/"craters.tsv").read_text().splitlines():
         lat,lon,diameter,name = row.split("\t")
-        if name in ("Tycho","Copernicus","Little West"):
+        if name in ("Tycho","Copernicus","Little West","Titov"):
             manifest["craters"][name] = dict(lat=float(lat),lon=(float(lon)+180)%360-180,
-                yaw=.08,tilt=0,distance=round(float(diameter)*1480),mission=name)
+                yaw=.08,tilt=0,distance=70000 if name=="Titov" else round(float(diameter)*1480),mission=name)
     inspect(routes)
     packed_routes = gzip.compress(routes, compresslevel=9, mtime=0)
     route_file = asset(output, packed_routes, ".pack")
@@ -186,8 +186,10 @@ def main():
     kinds = {o["kind"] for o in survey["objects"]}
     with tempfile.TemporaryDirectory(dir=args.build) as tmp:
         export_craft(Path(tmp))
-        for kind in sorted(kinds | {"suit"}):
-            if kind == "suit":
+        for kind in sorted(kinds | {"suit","lro"}):
+            if kind == "lro":
+                payload = (HERE / "orbiter.glb").read_bytes()
+            elif kind == "suit":
                 payload = suit()
             elif kind in ("lm", "lm11"):
                 payload = exhibit((root / "craft/lm.glb").read_bytes(), kind == "lm11")

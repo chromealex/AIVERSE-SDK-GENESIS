@@ -15,7 +15,7 @@ namespace lunar::flight {
 class WebGround {
 public:
     static constexpr double apolloApproachX=-6.;
-    static constexpr int n=321,rings=768,spokes=512;
+    static constexpr int n=321,rings=896,spokes=640;
 private:
     static constexpr double tau=2*std::numbers::pi;
     using Point=aiverse::render::float3;

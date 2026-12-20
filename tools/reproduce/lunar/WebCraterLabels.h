@@ -92,14 +92,19 @@ struct CraterLabels {
         mesh.finalize();
         uploaded=r::uploadModel(dev,mesh);
     }
-    bool visible(aiverse::render::float3 eye,float units,double distance) {
-        if(!uploaded||distance>=260000)return false;
+    bool visible(aiverse::render::float3 eye,float units,double distance,float fov,int pixels) {
+        if(!uploaded||distance>=WebLocation::localOnly)return false;
         bool any=false;
         for(size_t i=0;i<labels.size();++i) {
             const auto& c=labels[i];
             const float ratio=std::hypot(eye.x/units-c.x,eye.y/units,eye.z/units-c.z)/c.width;
-            const float alpha=.46f*std::clamp((ratio-.28f)*3.f,0.f,1.f)*
-                std::clamp((4.f-ratio)*.65f,0.f,1.f)*std::clamp(float((260000-distance)/60000),0.f,1.f);
+            // Project the inscription (68% of diameter) into the viewport.
+            // Suppress unreadable glyphs and text extending beyond the view.
+            const float span=1.f/(2*std::tan(fov*.5f)*std::max(.001f,ratio));
+            const float minimum=std::max(.115f,88.f/pixels);
+            const float alpha=.46f*std::clamp((span-minimum)/.09f,0.f,1.f)*
+                std::clamp((1.5f-span)*2.f,0.f,1.f)*
+                std::clamp(float((WebLocation::localOnly-distance)/18000),0.f,1.f);
             mesh.materials[i].baseColor.w=alpha;
             any|=alpha>.001f;
         }

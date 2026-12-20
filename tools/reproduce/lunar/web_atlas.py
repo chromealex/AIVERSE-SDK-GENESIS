@@ -47,11 +47,11 @@ def luminance(name, size, target):
 
 def build():
     # LDEM_16 and the uniform SLDEM2015 crop store half metres relative
-    # to the 1737.4 km sphere. Average global cells, keep inset vertices.
-    globe = np.fromfile(SOURCE / "v5/globe.i16", "<i2").reshape(1440, 2, 2880, 2)
+    # to the 1737.4 km sphere. Keep the original global cells and the inset vertices.
+    globe = np.fromfile(SOURCE / "v5/globe.i16", "<i2").reshape(2880, 5760)
     region = np.fromfile(SOURCE / "v4/region.i16", "<i2").reshape(2049, 2049)
-    return b"LATLAS01" + b"".join((
-        encode_heights(.5 * globe.mean(axis=(1, 3)), 8),
+    return b"LATLAS02" + b"".join((
+        encode_heights(.5 * globe, 8),
         encode_heights(.5 * region[::2, ::2], 2),
         luminance("moon.glb", (4096, 2048), (1920, 960)),
         luminance("copernicus.glb", (456, 456), (456, 456)),

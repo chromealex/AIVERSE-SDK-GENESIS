@@ -96,10 +96,18 @@ class MareSurface {
                 if (d2>=2.25f*r*r) continue;
                 // Eroded bowls have continuous slopes at the floor,
                 // crest and apron. Break the circular silhouette gently.
-                const float q=d2/(r*r)*(1+.075f*std::sin(12*dx+7*dy-15*dz));
+                float q=d2/(r*r)*(1+.075f*std::sin(12*dx+7*dy-15*dz));
+                // Sub-grid wall slumps and terraces in the large secondary
+                // bowls. Warp only the flanks, leaving floor and apron fixed.
+                if(level>=6 && q>.12f && q<1.98f) {
+                    const float flank=smooth((q-.12f)*3.f)*smooth((1.98f-q)*2.f);
+                    const float sector=std::sin(25*dx-18*dy+13*dz);
+                    const float fault=std::sin(46*dz+21*dy+32*dx+sector);
+                    q+=flank*(.070f*sector+.035f*fault+.024f*std::sin(17*q+2*sector));
+                }
                 const float bowl=1-smooth(q/1.26f);
                 const float rim=smooth((q-.54f)/.65f)*(1-smooth((q-1.19f)/.86f));
-                const float depth=(level>=7?.084f:.128f)-.008f*((bits>>24)&7);
+                const float depth=(level>=7?.109f:.128f)-.008f*((bits>>24)&7);
                 relief+=r*depth*(.21f*rim-bowl);
             }
             const double phase=(level&1)?3.1*x-2.4*y+1.9*z:1.6*x+3.3*y-2.5*z;

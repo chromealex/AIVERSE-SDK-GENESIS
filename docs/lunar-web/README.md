@@ -323,3 +323,13 @@ The [Tranquility Base overview](https://science.nasa.gov/svs/a-new-look-at-the-a
 ![WebGL view of the Tycho name projected on the surface](tycho-name.png)
 
 ![Apollo 11 seismometer with the mapped walking corridor at 9.6 m eye height](seismometer-tracks.png)
+
+### Orbiter inspection and crater detail
+
+Select **LRO · 3D** or the moving pin to inspect the [orbiter](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=LRO). Drag and zoom use the existing flight actions. Back to Moon restores the surface view. The JPL estimate drives the subpoint, altitude above a 1737.4 km sphere and one-second speed estimate. The model attitude, scale and lighting are illustrative. With expired data the model remains available without a ground track.
+
+[Model B by NASA, Brian E. Kumanchik and Christian A. Lopez](https://science.nasa.gov/3d-resources/lunar-reconnaissance-orbiter-b/). Run `node web_lro.mjs input.glb orbiter.glb` in the lunar reproduction directory with glTF Transform 4.2.1, draco3dgltf and sharp installed. The bake decodes Draco, keeps PNG maps, and adds a silver insulation chart and photovoltaic strings. The compressed model is fetched only on selection.
+
+Regenerate atlas.bin with web_atlas.py before staging. LATLAS02 keeps the 5760 × 2880 LDEM16 grid at 8 m height increments. The regional mesh has 896 rings and 640 spokes. Below the measured grid spacing, wall breaks, secondary bowls, fractured gravel and individual treads are illustrative. Crater decals fade by projected size inside the 270 km terrain pass. Compare [Titov](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Titov) and [Little West](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Little%20West).
+
+Macro 3 samples the centre sightline against terrain up to 1.6 m ahead, trying lower rays if necessary. Fine facets on nearby gravel use face-local coordinates. Wheel paths reserve subdivisions for the whole nearby traverse before refining the nearest cleats. The Chang'e 3 route is schematic. Run check_web_tracks.py for contact and coverage checks from both ends.
