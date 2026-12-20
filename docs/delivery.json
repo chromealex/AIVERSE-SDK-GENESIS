@@ -1,7 +1,7 @@
 {
   "id": "genesis.gravity.v1",
-  "sdkS28": {"roadmap":"SDK S28","status":"Both export checks passed, 216 exact plan matches on macOS arm64","scope":"CTest coverage for grass and axial exports, matching macOS parity architecture","files":["CMakeLists.txt","tests/morph_grass_geometry.py","tests/morph_axial_budget.py"]},
-  "sdkS27": {"roadmap":"SDK S27","status":"36 cases and GLB preflight verified. Grass smoothness passed. Intersections and Editor run open.","scope":"Transient Dione heat delivery, grass Q1 and Unreal preflight"},
+  "sdkS28": {"roadmap":"SDK S28","status":"Serpent Q1 passed for 42/43. Zero grass crossings for 42 through 45. 216 exact plan matches on macOS arm64. Unreal Walk axis checks offline only.","scope":"CTest coverage for grass and axial exports, matching macOS parity architecture","files":["CMakeLists.txt","tests/morph_grass_geometry.py","tests/morph_axial_budget.py","tests/morph_axial_geometry.py","tests/unreal_import.py","tests/test_unreal_import.py"]},
+  "sdkS27": {"roadmap":"SDK S27","status":"36 cases and GLB preflight verified. Grass smoothness passed. S28 resolved reference crossings. Root connectivity and Editor run open.","scope":"Transient Dione heat delivery, grass Q1 and Unreal preflight"},
   "owner": "genesis",
   "type": "native-plugin",
   "status": "prototype",

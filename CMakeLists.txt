@@ -69,7 +69,7 @@ add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE
          "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
 
 # Decode actual bake outputs alongside the synthetic Q1 matrix checks.
-foreach(check IN ITEMS morph_axial_budget morph_grass_geometry)
+foreach(check IN ITEMS morph_axial_budget morph_axial_geometry morph_grass_geometry)
   add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
            "${CMAKE_SOURCE_DIR}/tests/${check}.py" "$<TARGET_FILE:morph>")
   set_tests_properties(${check} PROPERTIES LABELS "morph;q1" PROCESSORS 2)
