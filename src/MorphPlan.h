@@ -676,6 +676,10 @@ inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
         double size, phi;
     };
     int roots = v.axes;
+    // Give independent leafy tillers room at soil level. Keep the
+    // footprint bounded for thick or unusually short stems.
+    const bool tuft = weight == 1 && roots > 1 && !v.orders && !v.ribs && v.leaves && !v.leafDivisions;
+    const double radius = tuft ? std::min(.2*v.length, roots*std::max(v.width, v.depth)) : 0.;
     double phase = .2 + PI*noise("phase");
     std::vector<Bud> level;
     const Vec3 vertical{0., 1., 0.};
@@ -684,7 +688,8 @@ inline std::vector<Part> plants(const Traits& v, std::uint32_t seed) {
         double phi = phase + i*GOLDEN + .38*noise(addr + "/phi");
         double incline = v.tilt + v.spread*(.63 + .37*std::sqrt((i + .5)/roots))*(double)(roots > 1);
         double size = v.length*weight*(1 + .59*noise(addr + "/length"));
-        auto pts = arc({0., 0., 0.}, vertical, radialDir(phi), size, incline + .24*noise(addr + "/tilt"), v.bend,
+        const Vec3 base = radius ? scale(radialDir(phi), radius) : Vec3{};
+        auto pts = arc(base, vertical, radialDir(phi), size, incline + .24*noise(addr + "/tilt"), v.bend,
                        v.segments);
         double w = v.width*weight, d = v.depth*weight;
         auto radii = taper(pts.size(), w, d, v.taper);

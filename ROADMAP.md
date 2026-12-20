@@ -35,6 +35,7 @@ Integration results and follow-up (Dec 16, 2026)
 - [x] 3, 4. Fit [both serpent exports](docs/morph-runtime.md#axial-animal-budget) within 80,000 triangles while retaining all part labels and smoothness.
 - [~] 3, 4. [Both quadrupeds pass the original Q1 geometry checks](docs/morph-runtime.md#bounded-joint-and-crease-correction-macos-arm64-16-dec-2026). Resolve remaining animal seams and triangle budgets.
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
+- [x] 3, 5. [Separate overlapping grass stems](docs/plant-memory.md#grass-root-clearance) and measure both reference seeds with the original geometry gates.
 - [x] 2c, 7, 9. [Render distinct body models](docs/living.md#местные-формы-животных) for the same animal niche across biomes.
 - [~] Stage 2. [Live Studio MCP](docs/studio.md#три-вида-в-открытом-проекте-studio) verified. Check the manual designer workflow and [Unreal Editor import](docs/export.md#проверка-трёх-ролей).
 - [x] Stage 3. [One lineage on six planets](docs/evolution.md#один-предок-шесть-миров) with recorded inputs, a 63-second film and a parity check.
@@ -323,7 +324,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Dione sensitivity to delayed heat delivery and variable tidal power.
 - [x] Stage 1 items 3–5. Measure grass geometry against the original Q1 gates.
-- [ ] Resolve the common grass stem base and crossing blades.
+- [~] Grass stem caps are separate. Join the roots with a connected base and resolve residual blade crossings.
 - [x] Stage 2. Strengthen Unreal import preflight and distinguish editor evidence.
 
 - [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
