@@ -172,3 +172,37 @@ intersection.
 ```sh
 TMPDIR="$BUILD_ROOT" python3 -B tests/morph_q1_smooth.py "$BUILD_ROOT/morph" --reference grass
 ```
+
+## Grass root clearance
+
+For ROADMAP 3 and 5, the native and Python plans move each independent
+tiller outwards along its original azimuth. The radius is one stem
+diameter per axis, capped at 20% of nominal stem length. This heuristic
+applies to pure multi-axis plants with leaves, no ribs, no branch orders
+and undivided blades. It keeps seed-dependent directions, leaf sockets
+and part IDs. Rebuild cached meshes for those plans. Nearly parallel
+shoots or thick stems can still overlap outside the reference cases.
+
+On the nine-axis grass reference, all 36 pairs of root centres previously
+coincided. Subtracting both cap radii from each pairwise distance gave a
+minimum of −6 mm on both seeds. The 54 mm footprint radius now gives
+4.61 mm on seed 42 and 10.28 mm on seed 43. The C++ sheet test checks
+this separation in game and bake. For exact triangle counts in the
+exported bake, run
+
+```sh
+TMPDIR="$BUILD_ROOT" python3 -B tests/morph_grass_geometry.py "$BUILD_ROOT/morph"
+```
+
+This regression uses the original Q1 intersection predicates on the
+decoded GLB. It reports blade crossings and rejects stem intersections
+and self-intersections. The strict Q1 check above also requires one
+connected part graph.
+
+Release x86_64 on macOS, compared with the S27 measurements above.
+Seed 42 went from 31,347 to 204 intersecting triangle pairs. The
+remaining blade pairs are p11/p30 (114) and p15/p34 (90), the latter
+replacing p16/p34. Seed 43 went from 31,052 to zero. Each GLB retained
+73,944 triangles, all 45 parts, zero edges over 30° and no smoothness
+errors. Full Q1 still stops at an intersection on 42 and reports
+`detached part` on 43 because the nine stems have separate caps.

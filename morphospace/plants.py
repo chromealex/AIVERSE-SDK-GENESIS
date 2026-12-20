@@ -137,6 +137,10 @@ def build(vector, seed):
     # The unlabelled growth addresses stay fixed when siblings or leaves are added.
     # Bound breadth across each generation, including legal extreme count products.
     roots = v["axes"]
+    # Match the bounded tiller footprint in MorphPlan.h.
+    tuft = (weight == 1 and roots > 1 and not v["orders"] and not v["ribs"]
+            and v["leaves"] and not v["leafDivisions"])
+    radius = min(.2*v["length"], roots*max(v["width"], v["depth"])) if tuft else 0.
     phase = .2 + pi*noise("phase")
     level = []
     for i in range(roots):
@@ -144,7 +148,8 @@ def build(vector, seed):
         phi = phase+i*_GOLDEN + .38*noise(addr+"/phi")
         incline = v["tilt"] + v["spread"]*(.63+.37*sqrt((i+.5)/roots))*(roots > 1)
         size = v["length"]*weight*(1+.59*noise(addr+"/length"))
-        points = _arc((0.,0.,0.),_VERTICAL,_radial(phi),size,
+        base = tuple(radius*x for x in _radial(phi)) if radius else (0.,0.,0.)
+        points = _arc(base,_VERTICAL,_radial(phi),size,
                       incline+.24*noise(addr+"/tilt"),v["bend"],v["segments"])
         w,d = v["width"]*weight,v["depth"]*weight
         stem = emit("stem",None,points,_taper(points,w,d,v["taper"]),v["color"])
