@@ -12008,7 +12008,34 @@ Dx:f32;Dx=dot(*(ux),*(Gc));return
 mix(max(((dot(*(hc),*(Gc))+0.5f)/1.5f),0.0f),(sqrt(max((1.0f-(Dx*Dx)),0.0f))*0.80000001192092895508f),0.44999998807907104492f);}@fragment
 fn
 main(@builtin(position)Fa:vec4<f32>,@location(9u)@interpolate(flat)Ga:vec4<f32>,@location(0u)Ha:vec3<f32>,@location(8u)@interpolate(flat)Ia:vec4<f32>,@location(1u)Ja:vec3<f32>,@location(3u)Ka:vec2<f32>,@location(2u)La:vec3<f32>,@location(5u)Ma:vec4<f32>,@location(10u)@interpolate(flat)Na:i32,@location(4u)Oa:vec4<f32>,@location(7u)@interpolate(flat)Pa:vec4<f32>,@location(6u)@interpolate(flat)Qa:vec4<f32>,@builtin(front_facing)Ra:bool)->@location(0u)vec4<f32>{Ea(Fa,Ga,Ha,Ia,Ja,Ka,La,Ma,Na,Oa,Pa,Qa,Ra);return
-ua;}M 1395
+ua;}M 1422
+diagnostic(off,derivative_uniformity);var<private>a:u32;struct
+b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,}@group(0u)@binding(0u)var<uniform>f:b;@group(1)@binding(8)var
+g:sampler;@group(0u)@binding(8u)var
+h:texture_2d<f32>;var<private>i:vec4<f32>;fn
+j(k:vec2<f32>){var
+l:vec2<f32>;var
+m:vec2<f32>;var
+n:vec2<f32>;var
+o:vec2<f32>;var
+p:f32;var
+q:vec3<f32>;var
+r:f32;var
+s:i32;var
+t:f32;var
+u:f32;var
+v:f32;var
+w:vec2<f32>;var
+x:vec3<f32>;a=2143289344u;l=k;if((f.c.z>0.5f)){n=vec2<f32>(l.x,(1.0f-l.y));}else{n=l;}m=n;o=(f.c.xy*f.d.xy);if((f.d.z>0.0f)){p=(-(0.5f)/(f.d.z*f.d.z));q=textureSample(h,g,m).xyz;r=1.0f;s=1i;loop{if((s<=25i)){t=f32(s);if((t>(3.0f*f.d.z))){break;}u=exp(((p*t)*t));v=exp(((p*(t+1.0f))*(t+1.0f)));w=(o*(t+(v/(u+v))));let
+y=((textureSample(h,g,(m+w)).xyz+textureSample(h,g,(m-w)).xyz)*(u+v));q=(q+y);let
+z=(2.0f*(u+v));r=(r+z);continue;}else{break;}continuing{s=(s+2i);}}let
+A=q;let
+B=r;let
+C=(A/vec3<f32>(B,B,B));i=vec4<f32>(C.x,C.y,C.z,1.0f);return;}x=(((textureSample(h,g,m).xyz*0.22702699899673461914f)+((textureSample(h,g,(m+(o*1.38461542129516601562f))).xyz+textureSample(h,g,(m-(o*1.38461542129516601562f))).xyz)*0.31621620059013366699f))+((textureSample(h,g,(m+(o*3.23076915740966796875f))).xyz+textureSample(h,g,(m-(o*3.23076915740966796875f))).xyz)*0.07027029991149902344f));let
+D=x;i=vec4<f32>(D.x,D.y,D.z,1.0f);}@fragment
+fn
+main(@location(0u)k:vec2<f32>)->@location(0u)vec4<f32>{j(k);return
+i;}M 1395
 diagnostic(off,derivative_uniformity);var<private>a:u32;struct
 b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,f:vec4<f32>,g:vec4<f32>,h:vec4<f32>,i:vec4<f32>,j:vec4<f32>,k:vec4<f32>,l:vec4<f32>,m:vec4<f32>,}@group(0u)@binding(0u)var<uniform>n:b;@group(1)@binding(9)var
 o:sampler;@group(0u)@binding(9u)var
@@ -12157,7 +12184,21 @@ Eb=*(W);let
 Fb=max((1.0f-dot(*(W),vec3<f32>(0.21259999275207519531f,0.71520000696182250977f,0.07220000028610229492f))),0.00009999999747378752f);return(Eb/vec3<f32>(Fb,Fb,Fb));}@fragment
 fn
 main(@location(0u)C:vec2<f32>)->@location(0u)vec4<f32>{B(C);return
-A;}M 77870
+A;}M 796
+diagnostic(off,derivative_uniformity);var<private>a:u32;struct
+b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,}@group(0u)@binding(0u)var<uniform>f:b;@group(1)@binding(8)var
+g:sampler;@group(0u)@binding(8u)var
+h:texture_2d<f32>;var<private>i:vec4<f32>;fn
+j(k:vec2<f32>){var
+l:vec2<f32>;var
+m:vec2<f32>;var
+n:vec2<f32>;var
+o:vec2<f32>;var
+p:vec3<f32>;a=2143289344u;l=k;if((f.c.z>0.5f)){n=vec2<f32>(l.x,(1.0f-l.y));}else{n=l;}m=n;o=f.c.xy;p=(((((textureSample(h,g,m).xyz*4.0f)+textureSample(h,g,(m+vec2<f32>(-(o.x),-(o.y)))).xyz)+textureSample(h,g,(m+vec2<f32>(o.x,-(o.y)))).xyz)+textureSample(h,g,(m+vec2<f32>(-(o.x),o.y))).xyz)+textureSample(h,g,(m+vec2<f32>(o.x,o.y))).xyz);let
+q=(p*0.125f);i=vec4<f32>(q.x,q.y,q.z,1.0f);}@fragment
+fn
+main(@location(0u)k:vec2<f32>)->@location(0u)vec4<f32>{j(k);return
+i;}M 77870
 diagnostic(off,derivative_uniformity);var<private>a:u32;@group(1)@binding(8)var
 b:sampler;@group(0u)@binding(8u)var
 c:texture_2d<f32>;struct
@@ -20617,7 +20658,47 @@ ja(ta:ptr<function,vec2<f32>>)->f32{return
 fract((sin(dot(*(ta),vec2<f32>(12.98980045318603515625f,78.233001708984375f)))*43758.546875f));}@fragment
 fn
 main(@location(0u)U:vec2<f32>)->@location(0u)vec4<f32>{T(U);return
-S;}M 1930
+S;}M 2565
+diagnostic(off,derivative_uniformity);var<private>a:u32;struct
+b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,f:vec4<f32>,g:vec4<f32>,h:vec4<f32>,i:vec4<f32>,j:vec4<f32>,k:vec4<f32>,l:vec4<f32>,m:vec4<f32>,n:vec4<f32>,o:vec4<f32>,p:vec4<f32>,q:vec4<f32>,r:vec4<f32>,s:vec4<f32>,t:vec4<f32>,u:vec4<f32>,v:vec4<f32>,w:vec4<f32>,x:vec4<f32>,y:vec4<f32>,z:vec4<f32>,A:vec4<f32>,B:vec4<f32>,C:vec4<f32>,D:vec4<f32>,E:vec4<f32>,F:vec4<f32>,G:vec4<f32>,H:vec4<f32>,I:vec4<f32>,J:vec4<f32>,K:vec4<f32>,L:vec4<f32>,M:vec4<f32>,N:vec4<f32>,O:vec4<f32>,}@group(0u)@binding(0u)var<uniform>P:b;@group(1)@binding(8)var
+Q:sampler;@group(0u)@binding(8u)var
+R:texture_2d<f32>;@group(1)@binding(10)var
+S:sampler;@group(0u)@binding(10u)var
+T:texture_2d<f32>;var<private>U:vec4<f32>;fn
+V(W:vec2<f32>){var
+X:vec2<f32>;var
+Y:vec2<f32>;var
+Z:f32;var
+aa:vec2<f32>;var
+ba:vec2<f32>;var
+ca:vec3<f32>;var
+da:f32;var
+ea:f32;var
+fa:vec3<f32>;var
+ga:f32;var
+ha:vec2<f32>;a=2143289344u;X=W;Y=clamp((X+P.q.zw),vec2<f32>(),vec2<f32>(1.0f));Z=1.0f;if((P.c.z>0.5f)){ba=vec2<f32>(Y.x,(1.0f-Y.y));}else{ba=Y;}aa=ba;ca=textureSample(R,Q,aa).xyz;da=abs((Y.y-P.m.x));ea=smoothstep((P.m.y*0.5f),(((P.m.y*0.5f)+P.m.z)+0.00009999999747378752f),da);let
+ia=ca;let
+ja=textureSample(T,S,aa).xyz;let
+ka=ea;ca=mix(ia,ja,vec3<f32>(ka,ka,ka));if((P.i.x>0.5f)){ca=max((ca*P.i.z),vec3<f32>());if((P.i.y>0.5f)){ca=((ca*((ca*2.50999999046325683594f)+vec3<f32>(0.02999999932944774628f)))/((ca*((ca*2.43000006675720214844f)+vec3<f32>(0.58999997377395629883f)))+vec3<f32>(0.14000000059604644775f)));}fa=clamp(ca,vec3<f32>(),vec3<f32>(1.0f));ca=la(&(fa));}ga=1.0f;let
+ma=Z;ca=(ca*ma);let
+na=(X*1931.0f);let
+oa=P.c.w;ha=(na+vec2<f32>(oa,oa));let
+pa=((qa(&(ha))-0.5f)/255.0f);ca=(ca+vec3<f32>(pa,pa,pa));let
+ra=clamp(ca,vec3<f32>(),vec3<f32>(1.0f));U=vec4<f32>(ra.x,ra.y,ra.z,1.0f);}fn
+la(sa:ptr<function,vec3<f32>>)->vec3<f32>{var
+ta:vec3<f32>;var
+ua:vec3<f32>;var
+va:f32;var
+wa:f32;var
+xa:f32;*(sa)=max(*(sa),vec3<f32>());ta=(*(sa)*12.9200000762939453125f);ua=((pow(*(sa),vec3<f32>(0.4166666567325592041f))*1.05499994754791259766f)-vec3<f32>(0.05499999970197677612f));if(((*(sa)).x<=0.00313080009073019028f)){va=ta.x;}else{va=ua.x;}let
+ya=va;if(((*(sa)).y<=0.00313080009073019028f)){wa=ta.y;}else{wa=ua.y;}let
+za=wa;if(((*(sa)).z<=0.00313080009073019028f)){xa=ta.z;}else{xa=ua.z;}return
+vec3<f32>(ya,za,xa);}fn
+qa(Aa:ptr<function,vec2<f32>>)->f32{return
+fract((sin(dot(*(Aa),vec2<f32>(12.98980045318603515625f,78.233001708984375f)))*43758.546875f));}@fragment
+fn
+main(@location(0u)W:vec2<f32>)->@location(0u)vec4<f32>{V(W);return
+U;}M 1930
 diagnostic(off,derivative_uniformity);var<private>a:u32;struct
 b{c:vec4<f32>,d:vec4<f32>,e:vec4<f32>,}@group(0u)@binding(0u)var<uniform>f:b;@group(1)@binding(8)var
 g:sampler;@group(0u)@binding(8u)var
@@ -21608,24 +21689,29 @@ P 63fc8758339c472e f70a2615d647848a 6 29
 P 68e12582b472c0e4 c2d47f4ec9794ed8 30 31
 P 8235194e047f75f1 0eac4b78d8e32c8a 32 33
 P 8c079c963940d6f4 04fe85f9d6e1f7e6 34 35
-P 8db41d4f3eb8508b 740e2c5f7f4085d5 11 36
-P 8db41d4f3eb8508b caed9315181ffddc 11 37
-P 947c9bb8c5c5340a 2db3eafc57a59c0c 27 38
-P 9623c921c1824381 0eac4b78d8e32c8a 39 33
-P 9ce0d8e7c8404a10 f70a2615d647848a 40 29
-P a0a842dc6de5b432 e1b4773a0634fdac 40 7
-P a6e51ec336018707 d32d4682e4b603f1 41 42
-P a9c6a21bab21b5f4 4dabfa7fa059fb4d 11 43
-P aa78f52bdd5ca2ba 8d17a51e0bf70774 44 45
-P b47144676a6d9698 1d1748b797da5202 46 47
-P c2243767aefb13ff f7ca42c58088d8a9 48 49
-P cabacb6d73163729 079166a9dadd5d51 50 51
-P ce166bf26ee03588 c940b1f76bd299b6 52 53
-P d99a7da77c67e6fd c6181ece9d480259 54 3
-P dbdb3b0c0a8ecf22 0a7868e7fe67687d 11 55
-P dbdb3b0c0a8ecf22 bbd1cd471c431cb8 11 36
-P dbdb3b0c0a8ecf22 e05ad929a3171b18 11 56
-P dbdb3b0c0a8ecf22 fd02bb5ab4d03d8b 11 37
-P dd9940df0d1faa3a bfff01062299cb3d 57 58
-P e2234444ce2047fc c313da326442b122 21 59
-P e537608001faaf1e 0c491b97a9750b01 60 61
+P 8db41d4f3eb8508b 50eca67f63078d56 11 36
+P 8db41d4f3eb8508b 740e2c5f7f4085d5 11 37
+P 8db41d4f3eb8508b caed9315181ffddc 11 38
+P 8db41d4f3eb8508b e1befa8bb832bc72 11 39
+P 947c9bb8c5c5340a 2db3eafc57a59c0c 27 40
+P 9623c921c1824381 0eac4b78d8e32c8a 41 33
+P 9ce0d8e7c8404a10 f70a2615d647848a 42 29
+P a0a842dc6de5b432 e1b4773a0634fdac 42 7
+P a6e51ec336018707 d32d4682e4b603f1 43 44
+P a9c6a21bab21b5f4 4dabfa7fa059fb4d 11 45
+P aa78f52bdd5ca2ba 8d17a51e0bf70774 46 47
+P b47144676a6d9698 1d1748b797da5202 48 49
+P c2243767aefb13ff f7ca42c58088d8a9 50 51
+P cabacb6d73163729 079166a9dadd5d51 52 53
+P ce166bf26ee03588 c940b1f76bd299b6 54 55
+P d99a7da77c67e6fd c6181ece9d480259 56 3
+P dbdb3b0c0a8ecf22 0a7868e7fe67687d 11 57
+P dbdb3b0c0a8ecf22 57d0efba78f5581b 11 39
+P dbdb3b0c0a8ecf22 5ad22a7dd5d3d0ac 11 58
+P dbdb3b0c0a8ecf22 bbd1cd471c431cb8 11 37
+P dbdb3b0c0a8ecf22 c9c88a4bb366d855 11 36
+P dbdb3b0c0a8ecf22 e05ad929a3171b18 11 59
+P dbdb3b0c0a8ecf22 fd02bb5ab4d03d8b 11 38
+P dd9940df0d1faa3a bfff01062299cb3d 60 61
+P e2234444ce2047fc c313da326442b122 21 62
+P e537608001faaf1e 0c491b97a9750b01 63 64
