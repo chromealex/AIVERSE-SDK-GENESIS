@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07090c">
-<title>GENESIS · Луна</title>
+<title>GENESIS · Moon</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090c;color:#fff;font:14px system-ui,sans-serif}
@@ -88,39 +88,64 @@ html.touch #guide{max-width:calc(100vw - 90px);min-height:44px}
 @media(max-height:460px) and (max-width:630px){
   html.touch #touchHud .hint{position:static;max-width:calc(100% - 52px)}
 }
+#eva{position:absolute;top:calc(clamp(16px,3vw,42px) + 52px);left:clamp(16px,3vw,42px);
+  display:flex;gap:8px;align-items:flex-start;color:#fff;z-index:4}
+#eva [data-tool]{display:flex;align-items:center;gap:8px;background:#090e15cc;
+  border:1px solid #ffffff50;border-radius:12px;padding:0 12px;min-height:44px;font:500 13px system-ui}
+#eva [hidden]{display:none}
+#eva svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#eva [aria-pressed=true],#eva .held{color:#ffca88;border-color:#ffc275;background:#24190edd}
+html.touch #eva{top:calc(var(--top) + 38px);left:var(--left);flex-direction:column}
+html.touch #eva kbd{display:none}
+@media(max-width:600px){#eva{flex-direction:column}#eva kbd{display:none}}
+.walking .controls .group:nth-child(4),.walking .controls .group:nth-child(6){display:none}
+#visor{position:absolute;inset:0;pointer-events:none;overflow:hidden;
+ background:radial-gradient(ellipse 66% 70% at 50% 49%,transparent 57%,#ffdb9210 79%,#87583238 89%,#12171dd9 96%,#020406 100%),
+ radial-gradient(ellipse 44% 17% at 50% 103%,rgb(213 230 248 / var(--mist,.02)),transparent);
+ box-shadow:inset 0 0 3vw #010408aa}
+#visor:before,#visor:after{content:"";position:absolute;inset:1% 2%;border-radius:46%;
+ background:radial-gradient(ellipse 62% 69% at 50% 51%,transparent 72%,#ffffff0a 83%,#fffff566 84%,transparent 85%);
+ mask-image:linear-gradient(125deg,#000 4%,transparent 29%,transparent 78%,#000)}
+#visor:after{inset:2% 3%;opacity:.52;transform:rotate(-3deg)}
 </style>
-<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, Shift ускоряет в пять раз, масштаб колёсиком мыши. J и L меняют солнечное время, K возвращает исходное освещение."></canvas>
+<canvas id="canvas" tabindex="0" aria-label="Moon. Click to select a site. Move with WASD, hold Shift for 5× speed and scroll to zoom. J and L adjust solar time. K resets lighting. F toggles astronaut mode. Press Space to jump."></canvas>
 <div id="guide" hidden></div><div id="markers"></div><div id="markerList" hidden></div>
+<div id="visor" hidden aria-hidden="true"></div>
 <main>
-<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="clock" aria-label="Местное солнечное время"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
+<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="clock" aria-label="Local solar time"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
+<div id="eva">
+  <span role="button" data-tool="8" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13V9a7 7 0 0 1 14 0v4a7 7 0 0 1-14 0ZM5 9H3v5h2m14-5h2v5h-2M7 18l-2 3h14l-2-3"/><rect x="7.5" y="7" width="9" height="6" rx="2.5"/></svg>Astronaut<kbd>F</kbd></span>
+  <span role="button" data-tool="10" aria-pressed="true" hidden>Sound on</span>
+  <span role="button" data-tool="9" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M5 20h14"/></svg>Jump<kbd>Space</kbd></span>
+</div>
 <footer>
-<div><div class="caption"></div><h1>Луна</h1><div id="stream" role="status"></div></div>
+<div><div class="caption"></div><h1>Moon</h1><div id="stream" role="status"></div></div>
 <div class="controls">
-<div class="group"><kbd>J</kbd><kbd>L</kbd> время <kbd>K</kbd> сброс</div>
-<div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
-<div class="group"><kbd>Shift</kbd> ×5</div>
-<div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
-<div class="group extra"><kbd>ЛКМ</kbd> точка / обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
+<div class="group"><kbd>J</kbd><kbd>L</kbd> time <kbd>K</kbd> reset</div>
+<div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div>
+<div class="group"><kbd>Shift</kbd> <span id="boost">×5</span></div>
+<div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>zoom</div>
+<div class="group extra"><kbd>LMB</kbd> select / look</div><div class="group"><kbd>H</kbd> horizon</div>
 </div>
 <div id="touchHud">
-  <div class="hint"><b>Один палец</b> · обзор, касание для выбора<br><b>Два пальца</b> · сдвиг и масштаб</div>
+  <div class="hint"><b>One finger</b> · drag to look, tap to select<br><b>Two fingers</b> · pan and pinch to zoom</div>
   <div class="tools">
     <div class="rail">
-      <span data-tool="3" aria-label="Горизонт"><svg viewBox="0 0 24 24"><path d="M2 15h20M6 15a6 6 0 0 1 12 0M12 4v2M4 7l2 2m14-2-2 2M7 19h10"/></svg></span>
-      <span data-tool="4" aria-label="Вернуться на орбиту"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3.5" transform="rotate(-35 12 12)"/></svg></span>
+      <span data-tool="3" aria-label="Horizon"><svg viewBox="0 0 24 24"><path d="M2 15h20M6 15a6 6 0 0 1 12 0M12 4v2M4 7l2 2m14-2-2 2M7 19h10"/></svg></span>
+      <span data-tool="4" aria-label="Return to orbit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3.5" transform="rotate(-35 12 12)"/></svg></span>
     </div>
     <div class="rail time">
-      <span data-tool="5" aria-label="Время назад">‹</span>
-      <span data-tool="7" aria-label="Сбросить солнечное время"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span>
-      <span data-tool="6" aria-label="Время вперёд">›</span>
+      <span data-tool="5" aria-label="Rewind time">‹</span>
+      <span data-tool="7" aria-label="Reset solar time"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span>
+      <span data-tool="6" aria-label="Advance time">›</span>
     </div>
     <div class="rail zoom">
-      <span data-tool="1" aria-label="Приблизить">+</span><span data-tool="2" aria-label="Отдалить">−</span>
+      <span data-tool="1" aria-label="Zoom in">+</span><span data-tool="2" aria-label="Zoom out">−</span>
     </div>
   </div>
 </div></footer>
 </main>
-<div id="boot" role="status"><small id="status">ЗАГРУЗКА ЛУННОЙ СЦЕНЫ</small><progress max="3"></progress></div>
+<div id="boot" role="status"><small id="status">LOADING MOON</small><progress max="3"></progress></div>
 <script>
 'use strict';
 const assets=__LUNAR_ASSETS__;
@@ -159,13 +184,13 @@ if(new URLSearchParams(location.search).get('gpuStats')==='1' && window.WebGL2Re
 function failed(error) {
   console.error(error);
   boot.hidden=false;
-  label.textContent='Не удалось открыть сцену. Проверьте WebGL 2 и обновите страницу.';
+  label.textContent='Unable to open the scene. Check WebGL 2 support and reload.';
   bar.hidden=true;
 }
 let completed=0;
 function report() {
   bar.value=++completed;
-  if(completed===3) label.textContent='ПОДГОТОВКА КАДРА';
+  if(completed===3) label.textContent='PREPARING VIEW';
 }
 async function download(file) {
   const response=await fetch(file.path,{cache:'force-cache',integrity:file.integrity});
@@ -198,7 +223,7 @@ async function fetchSite(){
     Module.siteAvailable=true;
     performance.mark("lunar-downloaded");
   } catch(e) {
-    streamStatus.textContent="Поверхность недоступна. Повторяем загрузку…";
+    streamStatus.textContent="Surface unavailable. Retrying…";
     console.warn(e);
     setTimeout(fetchSite,5000);
   }
@@ -223,22 +248,22 @@ var Module={
     canvas.dataset.eyeHeight=eyeHeight;
     const metric=value=>{
       const scale=value>=1000?1000:value<1?.01:1;
-      const unit=scale===1000?" км":scale===1?" м":" см";
-      return (value/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
+      const unit=scale===1000?" km":scale===1?" m":" cm";
+      return (value/scale).toLocaleString("en-US",{maximumFractionDigits:1})+unit;
     };
     range.textContent="↕ "+metric(eyeHeight)+"  ↔ "+metric(distance);
-    document.querySelector("h1").textContent=distance>1500||seed?"Луна":"Аполлон-11";
+    document.querySelector("h1").textContent=distance>1500||seed?"Moon":"Apollo 11";
     const atTrack=track&&distance<=450&&Math.hypot(track.lat-lat,track.lon-lon)<.0006;
     if(atTrack)document.querySelector("h1").textContent=track.mission;
-    const source=atTrack?({mapped:"маршрут по карте",stations:"по остановкам",schematic:"схема"})[track.source]:"";
+    const source=atTrack?({mapped:"mapped route",stations:"waypoints",schematic:"schematic"})[track.source]:"";
     canvas.dataset.track=atTrack?trackKey:"";
     document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°"+
-      (source?" · "+source+" · реконструкция":"");
+      (source?" · "+source+" · reconstruction":"");
     canvas.dataset.location=JSON.stringify([lat,lon,seed]);
     canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
     document.getElementById("level").textContent=(Number(canvas.dataset.orbitWeight)>=1?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
     canvas.dataset.macro=tier;
-    if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
+    if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Loading surface…";
     canvas.dataset.pose=JSON.stringify([east,south,distance]);
   },
   lunarReady() {
@@ -251,14 +276,25 @@ var Module={
   }
 };
 if(matchMedia("(pointer:coarse)").matches)document.documentElement.classList.add("touch");
-const touchTargets=document.querySelectorAll("#touchHud [data-tool]");
+const touchTargets=document.querySelectorAll("#touchHud [data-tool],#eva [data-tool]");
+__HELMET__
+Module.setAstronaut=active=>{
+  helmetActive=active;
+  document.querySelector("#boost").textContent=active?"run":"×5";
+  document.documentElement.classList.toggle("walking",active);
+  document.querySelector("#visor").hidden=!active;
+  document.querySelector('#eva [data-tool="10"]').hidden=!active;
+  updateAir();
+  document.querySelector('#eva [data-tool="8"]').setAttribute("aria-pressed",String(active));
+  document.querySelector('#eva [data-tool="9"]').hidden=!active;
+};
 Module.highlightTool=id=>{
   for(const tool of touchTargets)tool.classList.toggle("held",Number(tool.dataset.tool)===id);
 };
 Module.touchTool=(x,y)=>{
   for(const tool of touchTargets){
     const r=tool.getBoundingClientRect();
-    if(x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)return Number(tool.dataset.tool);
+    if(r.width&&r.height&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)return Number(tool.dataset.tool);
   }
   return 0;
 };

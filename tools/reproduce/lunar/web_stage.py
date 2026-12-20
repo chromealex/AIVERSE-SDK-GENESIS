@@ -13,6 +13,8 @@ import runpy
 import shutil
 import tempfile
 from web_craft import export_craft
+from web_apollo import exhibit
+from web_suit import suit
 
 HERE = Path(__file__).resolve().parent
 SDK = HERE.parents[2]
@@ -168,12 +170,19 @@ def main():
     print("Surface bytes",sum((output / a["path"]).stat().st_size for a in manifest["surface"]))
     # Keep optional meshes out of the landing pack. One file per family.
     manifest["hardware"] = {}
-    kinds = {o["kind"] for o in survey["objects"]} - {"impact"}
+    for obj in survey["objects"]:
+        if obj["id"] == "A11_LM":
+            obj["kind"] = "lm11"
+    kinds = {o["kind"] for o in survey["objects"]}
     with tempfile.TemporaryDirectory(dir=args.build) as tmp:
         export_craft(Path(tmp))
-        for kind in sorted(kinds):
-            path = root / "craft/lm.glb" if kind == "lm" else Path(tmp) / (kind+".glb")
-            payload = path.read_bytes()
+        for kind in sorted(kinds | {"suit"}):
+            if kind == "suit":
+                payload = suit()
+            elif kind in ("lm", "lm11"):
+                payload = exhibit((root / "craft/lm.glb").read_bytes(), kind == "lm11")
+            else:
+                payload = (Path(tmp) / (kind+".glb")).read_bytes()
             inspect(payload)
             if payload[:4] != b"glTF" or struct.unpack_from("<I", payload, 8)[0] != len(payload):
                 raise SystemExit("Invalid spacecraft mesh "+kind)
@@ -182,6 +191,7 @@ def main():
             manifest["hardware"][kind] = item
     html = (HERE / "web/index.html").read_text().replace(
         "__LUNAR_ASSETS__", json.dumps(manifest, separators=(",", ":")))
+    html = html.replace("__HELMET__", (HERE / "web/helmet.js").read_text())
     html = html.replace("__STRATA_WORKER__", (HERE / "web/strata.js").read_text())
     objects = survey["objects"]
     objects += json.loads((catalog / "extra-sites.json").read_text())

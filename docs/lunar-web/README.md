@@ -58,7 +58,7 @@ Earlier comparison frames
 
 Hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 39 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. The selected marker stays visible during approach. Click its edge indicator to return to the site. [Surveyor 5](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Surveyor5&distance=11&time=13) has a model. Its [retrorocket impact](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=S5_Retrorocket&distance=1200&time=12) has a location only.
 
-46 entries use 17 shared 3D models. The viewer fetches a family within 2 km and releases it after leaving the 3 km neighbourhood of its last instance. The other 64 entries show locations only. The close terrain core fits a local plane from opposite samples across the support footprint. A smooth margin settles small procedural bumps under the rigid body. This reconstructs the local grade and does not measure historical attitudes. Check the decoded contact vertices and demand loading with `node tools/reproduce/lunar/web_hardware_check.cjs "$BUILD_ROOT/web"` against a staged build with Playwright and Chrome installed.
+46 hardware entries use 18 shared models including the separate Apollo 11 exhibit. Another 25 impact locations share a generic illustrative debris model and a shallow terrain depression. The crater size and fragment shapes are illustrative. The viewer fetches a family within 2 km and releases it after leaving the 3 km neighbourhood of its last instance. The other 39 entries show locations only. The close terrain core fits a local plane from opposite samples across the support footprint. A smooth margin settles small procedural bumps under the rigid body. This reconstructs the local grade and does not measure historical attitudes. Check the decoded contact vertices and demand loading with `node tools/reproduce/lunar/web_hardware_check.cjs "$BUILD_ROOT/web"` against a staged build with Playwright and Chrome installed.
 
 | Surveyor 5 on the local slope, WebGL 2 | Same site, WebGPU Sun VSM |
 | --- | --- |
@@ -273,3 +273,32 @@ Safari 18.6, previous pigment build on localhost, three cycles with one session.
 ### Track build memory check
 
 Safari 18.6, one local WebGL session, three descents from orbit to 2 cm with horizon tilt. WebContent physical footprint increased by up to 2,096 MiB over baseline. Return samples were 1,883, 1,915 and 1,923 MiB. This exceeds the 1 GiB target and the previous build. Three cycles cannot establish long-term stability.
+
+## First-person exploration
+
+Choose Astronaut or press F. Walk with WASD, hold Shift for a short bounding run
+and use Space or Jump to leave the ground. Drag to look, or use one finger
+to look and two to move. Sound toggles a filtered breathing loop. The visor
+and sound disappear on exit. The scene keeps up to 192 impressions in memory
+across local terrain rebuilds until the tab reloads. They are terrain-fitted
+visual marks. Jump motion uses 1.62 m/s² and a 1.15 m/s takeoff speed.
+The 45° upward and 50° downward limits are artistic settings. There is no
+simulation of suit pressure or obstacle collisions.
+
+The default clock uses the browser's local minute at the initial longitude.
+J and L take manual control. K resynchronizes. A time query parameter in
+[0,24) overrides the clock for reproductions. Lighting is an equatorial
+study. Each of the six Apollo sites shows a US flag during surface operations,
+before liftoff. Eagle also shows a reconstructed commemorative plaque.
+The astronaut uses the NASA 3D Resources DigitalSpace mesh with new skinning
+and materials. Run web_suit.py with DracoPy 2.2.0 to regenerate the web rig.
+The ordinary build reads the baked rig. The English overlay checks local
+terrain and intervening loaded hardware. Small procedural rocks are omitted
+from the visibility query.
+
+Run web_visibility_check.cjs with Node. Run web_eva_check.cjs with the staged
+directory as first argument for a Chromium WebGL 2 walk, sprint, jump,
+audio toggle, clock reset and model-load check. The GPU build also records
+the corresponding WebGPU shader permutations. Test the illuminated cloth
+at A11_LM, range 14 m, hour 10. For grazing detail use A15_SIVB at 12.3 m
+and hour 14.12. The broad chart now spans 6 m at a 3 m clearance.

@@ -2,6 +2,7 @@
 #pragma once
 #include "WebLocation.h"
 #include "WebGround.h"
+#include "engine/render/ModelSurfacePicking.h"
 #include "LanderFoil.h"
 #include <emscripten.h>
 #include <map>
@@ -54,7 +55,7 @@ struct WebHardware {
     // Antennas, probes and cables do not define the landing plane.
     static float radius(const std::string& kind) {
         static const std::map<std::string,float> radii{
-            {"lm",4.45f},{"surveyor",2.46f},{"blue_ghost",2.62f},
+            {"impact",1.65f},{"lm",4.45f},{"lm11",4.45f},{"surveyor",2.46f},{"blue_ghost",2.62f},
             {"change_lander",3.f},{"change_return",3.f},{"nova_c",2.66f},
             {"luna_return",2.53f},{"luna_rover",2.53f},{"vikram",2.3f},
             {"lrv",1.56f},{"lunokhod",1.55f},{"yutu",.98f},{"slim",1.1f},
@@ -77,7 +78,7 @@ struct WebHardware {
             site.position={float(x),front?0.f:float(-2*WebLocation::moon),float(z)};
             if(front && site.family && std::max(std::abs(x),std::abs(z))<52.) {
                 site.pad=int(ground.footprints.size());
-                ground.footprints.push_back({float(x),float(z),radius(site.family->kind),site.family->kind=="lm"});
+                ground.footprints.push_back({float(x),float(z),radius(site.family->kind),(site.family->kind=="lm" || site.family->kind=="lm11"),site.family->kind=="impact"});
             }
         }
     }
@@ -96,8 +97,9 @@ struct WebHardware {
     // One resident mesh per family, shared by all nearby entities.
     // Called after the previous submission fence completes.
     template<class Load>
-    bool update(gfx::Device& dev,render::float3 eye,bool active,Load load) {
+    bool update(gfx::Device& dev,render::float3 eye,bool active,Load load,bool suit=false) {
         for(auto& [key,f]:families) f.wanted=false;
+        families["suit"].wanted=suit;
         for(auto& s:sites) {
             s.near=active && s.family && render::length(eye-s.position)<(s.near?3000.f:2000.f);
             if(s.near) s.family->wanted=true;
@@ -115,13 +117,14 @@ struct WebHardware {
             if(!ready) continue;
             auto model=load("craft/"+key+".glb");
             EM_ASM({Module['consumeCraft'](UTF8ToString($0));},key.c_str());
-            // Upload releases CPU vertices. Retain just the contact samples.
+            // Retain picking geometry only for resident families. Release image pixels at upload.
             f.contacts.clear();
-            const auto r=radius(key);
+            const auto r=key=="suit"?0.f:radius(key);
             if(model) for(const auto& v:model->vertices)
                 if(v.pos.y<=.001f && std::hypot(v.pos.x,v.pos.z)<=r)
                     f.contacts.push_back(v.pos);
-            if(!model || (key=="lm" && !lunar::pleatLander(*model)) || !render::uploadModel(dev,*model)) {
+            if(model && key=="suit")for(auto& node:model->nodes)node.runtimeMutable=true;
+            if(!model || ((key=="lm" || key=="lm11") && !lunar::pleatLander(*model)) || !render::uploadModel(dev,*model,false,true,true)) {
                 EM_ASM({Module['failedCraft'](UTF8ToString($0));},key.c_str());
                 continue;
             }
@@ -129,6 +132,35 @@ struct WebHardware {
             changed=true;
         }
         return changed;
+    }
+
+    // HUD only. Reuse the collision surface and engine rigid picking. Only
+    // test in-frame sites on a changed view, never read back the GPU depth.
+    bool inSight(const WebGround& ground,render::float3 eye,size_t i) const {
+        if(i>=sites.size()) return false;
+        const auto& target=sites[i];
+        const auto delta=target.position-eye;
+        const float range=render::length(delta);
+        if(!(range>.001f)) return false;
+        // Walk from both ends, where a small near-field ridge matters most.
+        // Ground samples are on the same triangles as the marker's anchor.
+        const double span=std::hypot(double(delta.x),double(delta.z));
+        for(double step=.01;step<span*.55;step=step*1.065+.012) {
+            for(double t:{step/span,1.-step/span}) {
+                const double y=ground.height(eye.x+t*delta.x,eye.z+t*delta.z);
+                if(y>eye.y+t*delta.y+.002) return false;
+            }
+        }
+        const auto dir=delta*(1.f/range);
+        for(const auto& site:sites) {
+            // Seeing the target's own body counts as seeing the target.
+            if((site.lat==target.lat && site.lon==target.lon) || !site.near || !site.family->mesh) continue;
+            const auto& model=*site.family->mesh;
+            const auto world=render::mat4::translate(site.position)*site.attitude;
+            if(render::rayModelBounds(eye,dir,model.boundsMin,model.boundsMax,world,range) &&
+               render::pickModelSurface(model,world,eye,dir).distance<range) return false;
+        }
+        return true;
     }
 
     // Inspect the decoded contact vertices against the same triangles

@@ -34,7 +34,7 @@ public:
     // residual procedural bumps, with a skirt outside the contact area.
     struct Footprint {
         float x,z,radius;
-        bool fourPads=false;
+        bool fourPads=false,impact=false;
         float y=0,gx=0,gz=0;
         void fit(const MareSurface& field) {
             y=field.sample(x,z).height;
@@ -54,7 +54,15 @@ public:
             const float margin=.24f+.7f*std::min(1.f,(std::max(std::abs(x),std::abs(z))+radius)/55.f);
             if(std::max(std::abs(dx),std::abs(dz))>radius+margin+skirt) return;
             const float t=std::clamp((std::hypot(dx,dz)-radius-margin)/skirt,0.f,1.f);
-            p.y=std::lerp(y+gx*dx+gz*dz,p.y,t*t*(3-2*t));
+            float surface=y+gx*dx+gz*dz;
+            if(impact) {
+                // A shallow displaced bowl with a flat floor for the fragments.
+                const float r=std::hypot(dx,dz);
+                const float u=std::clamp((r-.62f)/.72f,0.f,1.f);
+                const float lip=std::max(0.f,1.f-std::abs(r-1.31f)/.32f);
+                surface+=.095f*lip*lip-.32f*(1-u*u*(3-2*u));
+            }
+            p.y=std::lerp(surface,p.y,t*t*(3-2*t));
         }
     };
     std::vector<Footprint> footprints;

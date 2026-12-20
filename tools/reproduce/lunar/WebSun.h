@@ -20,14 +20,14 @@ struct WebSun {
         mesh.batching.autoLod=false;
         auto& m=mesh.materials.emplace_back();
         m.shading=r::ShadingModel::Unlit;
-        m.baseColor={2.f,1.93f,1.80f,1.f};
+        m.baseColor={3.8f,3.54f,3.42f,1.f};
         m.doubleSided=m.vertexColors=true;
         m.castShadow=m.receiveShadow=false;
         // An opaque radiance profile writes depth so the later PRISMA sky
         // does not replace the corona. Actual scene depth clips each ray.
         // Match the angular radius of PRISMA's Sun. The dim outer rings
         // represent camera glare, not light diffusion in a lunar atmosphere.
-        constexpr int sides=48;
+        constexpr int sides=384;
         auto vertex=[&](float x,float y,uint32_t intensity) {
             auto& v=mesh.vertices.emplace_back();
             v.pos={x,y,0};
@@ -40,15 +40,20 @@ struct WebSun {
             const auto first=uint32_t(mesh.vertices.size());
             for(int i=0;i<sides;++i) {
                 const float a=6.28318530718f*i/sides;
-                vertex(radius*std::cos(a),radius*std::sin(a),intensity);
+                // Irregular, opposing optical spikes. Keep the disk circular.
+                const unsigned k=unsigned(i%(sides/2));
+                const unsigned hash=(k*747796405u+2891336453u)^(k*277803737u);
+                const float spike=k%16==0 ? 1.f : k%3==0 ? .22f+.52f*float(hash%97)/97.f : 0.f;
+                const float reach=radius+std::max(0.f,radius-1.1f)*spike*1.35f;
+                vertex(reach*std::cos(a),reach*std::sin(a),intensity);
                 const auto p=first+i,q=first+(i+1)%sides;
                 if(first==1) mesh.indices.insert(mesh.indices.end(),{0,p,q});
                 else mesh.indices.insert(mesh.indices.end(),{p-sides,p,q,p-sides,q,q-sides});
             }
         };
         ring(.82f,244); ring(.97f,188); ring(1.05f,62);
-        ring(1.28f,29); ring(1.65f,13); ring(2.2f,6);
-        ring(3.f,2); ring(4.f,1); ring(5.2f,0);
+        ring(1.28f,43); ring(1.75f,23); ring(2.55f,11);
+        ring(4.f,5); ring(6.f,2); ring(9.f,0);
         auto& primitive=mesh.meshes.emplace_back().primitives.emplace_back();
         primitive.material=0;
         primitive.vertexCount=uint32_t(mesh.vertices.size());

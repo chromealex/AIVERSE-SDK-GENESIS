@@ -73,6 +73,7 @@ const server=http.createServer((req,res)=>{
         tab.on('pageerror',()=>{failed=true});
         const flight=distance==='flight';
         const query=new URLSearchParams();
+        query.set('time',flight?'16.48':'13');
         if(!flight)query.set('landing',distance);
         if(record)query.set('wgslrecord','1');
         await tab.goto('http://127.0.0.1:'+server.address().port+'/index.html?'+query);
@@ -130,6 +131,8 @@ for pass in {1..6}; do
     for distance in 16 0.02 flight; do
         run_scene "$distance" record || { code=$?; [[ $code == 3 ]] || exit "$code"; missing=1; }
     done
+    # Record skinned suit, flag, impact and flashlight permutations too.
+    node "$src/web_eva_check.cjs" "$site" "" "$corpus" || { code=$?; [[ $code == 3 ]] || exit "$code"; missing=1; }
     [[ $missing == 1 ]] || break
     python3 "$tools/wgsl_corpus.py" --corpus "$corpus" --out "$build/wgsl" \
         --tint "$TINT" --glsl-tool "$tool" --jobs "${JOBS:-6}"

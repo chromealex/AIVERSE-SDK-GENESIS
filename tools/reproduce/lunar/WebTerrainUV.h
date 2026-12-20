@@ -69,17 +69,29 @@ struct SurfaceCharts {
             std::vector<uint8_t> color(4*side*side),normal(color.size());
             gfx::TextureUploadDesc upload{};
             for (int n=side;n>0;n/=2,++upload.mipLevel) {
-                auto noise=[n](int x,int y,uint32_t salt) {
-                    uint32_t v=uint32_t(x&(n-1))*0x632be5abu+uint32_t(y&(n-1))*0x85157af5u+salt;
+                auto hash=[](int x,int y,int size,uint32_t salt) {
+                    uint32_t v=uint32_t(x&(size-1))*0x632be5abu+uint32_t(y&(size-1))*0x85157af5u+salt;
                     v^=v>>16; v*=0x7feb352du; v^=v>>15; v*=0x846ca68bu;
                     return float(v>>8)/8388608.f-1.f;
                 };
+                auto noise=[&](int x,int y,uint32_t salt){return hash(x,y,n,salt);};
                 const auto salt=uint32_t(n)*0x9e3779b9u;
+                // Align texel centres with the next mip. A shared, periodic
+                // pigment component reduces the drop in variance halfway
+                // through trilinear blending without a second texture read.
+                auto parent=[&](int i,int j) {
+                    if(n<2) return 0.f;
+                    const int x=i/2,y=j/2,u=x+(i%2?1:-1),v=y+(j%2?1:-1);
+                    auto h=[&](int a,int b){return hash(a,b,n/2,uint32_t(n/2)*0x9e3779b9u);};
+                    return (9*h(x,y)+3*(h(u,y)+h(x,v))+h(u,v))*(1.f/16);
+                };
                 // Never repeat the final handful of texels down a long
                 // grazing ray. Hand off unresolved frequencies to the wider
                 // chart before the mip becomes an identifiable lattice.
-                const float amplitude=std::clamp((n-4)*(.99f/16),0.f,1.f)*
-                    (n>=1024 ? .81f : n>=512 ? .88f : 1.01f);
+                // Ease out over four octaves instead of switching from
+                // high contrast to a tiny repeating stamp at grazing angles.
+                const float t=std::clamp((std::log2(float(n))-2.f)*.25f,0.f,1.f);
+                const float amplitude=t*t*(3-2*t)*(n>=1024 ? .81f : n>=512 ? .88f : 1.f);
                 for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
                     const auto k=4*(i+n*j);
                     const float h=noise(i,j,salt);
@@ -89,7 +101,7 @@ struct SurfaceCharts {
                     // Sparse bright facets in a mixture of grey fines. Preserve
                     // contrast in the first mip without outlining every grain.
                     const float glint=n>=256 && stain>.934f ? 53.f : 0.f;
-                    const float pigment=amplitude*(39*h+24*stain+8*(l+r+a+b))+glint;
+                    const float pigment=amplitude*(33*h+20*stain+7*(l+r+a+b)+40*parent(i,j))+glint;
                     color[k]=color[k+1]=color[k+2]=uint8_t(std::clamp(153+pigment,60.f,255.f));
                     color[k+3]=255;
                     const float scale=amplitude*(.23f+.058f*stain);
@@ -141,9 +153,13 @@ struct SurfaceCharts {
         auto chart=[&](auto& materials,int index) {
             materials=model.materials;
             auto& m=materials.front();
+            // A 3 m eye at a 12 m slant distance previously crossed the
+            // same 2 m chart many times. Keep the 5/6 alias identical so
+            // the change from local to regional sampling remains continuous.
             const double width=local && index==2 ? .041 : local && index==3 ? .145 :
-                local && index==4 ? .56 :
-                index==6 || (local && index==5) ? 2. : .0138*std::pow(ratio,index);
+                local && index==4 ? .82 :
+                index==6 || (local && index==5) ? 6. :
+                index==7 ? 9.5 : .0138*std::pow(ratio,index);
             if (!local && index==6) index=5;
             const float scale=float(1./width);
             m.uvScale={scale,scale};

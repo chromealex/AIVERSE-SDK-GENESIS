@@ -56,7 +56,7 @@ Module.requireCraft=(key,wanted)=>{
   return 0;
 };
 inventory();
-Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,selected,ready)=>{
+Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,selected,ready,inSight)=>{
   const w=canvas.clientWidth,h=canvas.clientHeight;
   // Loading an orbital texture can wake a stationary camera. Preserve
   // the existing popup and its active row across these redraws.
@@ -87,32 +87,31 @@ Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,select
     const right=cx*dx-sx*dz,down=sy*alongView-cy*dy;
     const u=w/2+focal*right/Math.max(depth,1e-10),v=h/2+focal*down/Math.max(depth,1e-10);
     const visible=depth>0&&u>=9&&v>=9&&u<=w-9&&v<=h-9;
+    if(!visible || (local && !inSight(i)))continue;
     if(target){
       const site=sites[i],range=Math.hypot(dx,dy,dz)/units;
-      const label=range>=1000?(range/1000).toFixed(1)+" км":range.toFixed(range<10?2:0)+" м";
+      const label=range>=1000?(range/1000).toFixed(1)+" km":range.toFixed(range<10?2:0)+" m";
       const small=document.createElement("small");
       const kind=site[5];
-      const coverage=assets.hardware[kind]?(resident.has(kind)?"3D":requests.get(kind)?.failed?"повтор загрузки":
-        requests.has(kind)?"загрузка 3D":"модель при подлёте"):
-        kind==="impact"?"место падения":"только координаты";
+      const coverage=assets.hardware[kind]?(resident.has(kind)?(kind==="impact"?"3D · impact reconstruction":"3D"):requests.get(kind)?.failed?"retrying":
+        requests.has(kind)?"loading 3D":"3D on approach"):
+        kind==="impact"?"impact site":"coordinates only";
       small.textContent=label+" · "+coverage;
-      const angle=Math.atan2(down,right);
-      const arrow=visible?"":("→↘↓↙←↖↑↗"[(Math.round(angle*4/Math.PI)+8)%8]+" ");
-      guide.replaceChildren(arrow+(site[4]?"≈ ":"")+site[1],small);
+      guide.replaceChildren((site[4]?"≈ ":"")+site[1],small);
       guide.hidden=false;
       guide.dataset.site=site[0];
       guide.dataset.index=i;
       guide.dataset.range=range;
-      const gx=visible?u+14:w/2+Math.cos(angle)*w/2;
-      const gy=visible?v+12:h/2+Math.sin(angle)*h/2;
+      const gx=u+14,gy=v+12;
       guide.style.left=Math.max(8,Math.min(w-guide.offsetWidth-8,gx))+"px";
       guide.style.top=Math.max(8,Math.min(h-guide.offsetHeight-85,gy))+"px";
     }
-    if(!visible)continue;
     const group=pins.find(p=>Math.hypot(u-p.u,v-p.v)<22);
     if(group)group.ids.push(i);
     else pins.push({u,v,ids:[i]});
   }
+  if(touchGroup&&!pins.some(p=>p.ids.length===touchGroup.pin.ids.length&&
+      p.ids.every((id,i)=>id===touchGroup.pin.ids[i])))Module.closePins();
   while(markerLayer.children.length>pins.length)markerLayer.lastChild.remove();
   pins.forEach((p,i)=>{
     const dot=markerLayer.children[i]||markerLayer.appendChild(document.createElement("span"));
@@ -150,7 +149,7 @@ function showGroup(pin,page=0){
   if(pages>1){
     const more=document.createElement("div");
     more.className="more";
-    more.textContent="Ещё  ·  "+(page+1)+" / "+pages+"  ›";
+    more.textContent="More  ·  "+(page+1)+" / "+pages+"  ›";
     markerList.appendChild(more);
   }
   touchGroup={pin,ids,next:(page+1)%pages};

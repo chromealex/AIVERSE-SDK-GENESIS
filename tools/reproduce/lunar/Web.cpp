@@ -29,7 +29,15 @@
 #include <cstring>
 #include "WebOrbit.h"
 #include "WebHardware.h"
+#include "WebSuit.h"
+#include "WebSteps.h"
 #include <memory>
+
+extern "C" EMSCRIPTEN_KEEPALIVE int lunarSiteVisible(
+    const lunar::flight::WebHardware* hardware,const lunar::flight::WebGround* ground,
+    float x,float y,float z,int index) {
+    return hardware->inSight(*ground,{x,y,z},index);
+}
 
 namespace {
 using namespace aiverse;
@@ -38,7 +46,9 @@ struct Body { render::Model* model; int site=-1; };
 
 struct Apollo {
     World world;
-    Entity view;
+    Entity view,walker;
+    bool syncClock=true;
+    int clockMinute=-1;
     Pilot pilot{true};
     WebLocation location,patch;
     double trackRange=0;
@@ -48,6 +58,7 @@ struct Apollo {
     WebGrains field;
     WebSun solar;
     WebHardware hardware;
+    WebSteps steps;
     int activeTool=0;
     SurfaceCharts charts;
     uint32_t seed=0;
@@ -71,8 +82,9 @@ struct Apollo {
     double east=0,south=0,distance=0;
 
     WebGround groundGrid;
+    bool virtualSun=false;
 #ifdef AIVERSE_WITH_WEBGPU
-    bool virtualSun=false,firstLanding=true;
+    bool firstLanding=true;
     std::unique_ptr<render::Model> localSun;
     uint64_t sunEpoch=1;
     // Separate caster ranges without duplicating any vertices or changing
@@ -273,9 +285,12 @@ struct Apollo {
             prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"fxaa"}]})"),Json());
         else
 #endif
-        // PRISMA suppresses FXAA on frames with a successful temporal resolve.
+        // Resolve motion first, then clean up high-contrast landing struts
+        // in display space. PRISMA keeps FXAA as fallback if both fail.
         prisma.configure(Json::parse(R"({"hdr":"on","effects":[
-            {"type":"temporalResolve","historyWeight":0.86,"jitterPixels":0.5,"minQuality":"high"},
+            {"type":"temporalResolve","historyWeight":0.92,"jitterPixels":0.5,
+             "reconstructionSharpness":0.0,"minQuality":"high"},
+            {"type":"smaa","threshold":0.065,"searchSteps":16},
             {"type":"fxaa"}]})"),Json());
         prisma.setQuality(render::PrismaQuality::High);
         // Full-width focus is neutral even with PRISMA's minimum blur radius.
@@ -298,7 +313,12 @@ struct Apollo {
                 return Module['touchTool']($0,$1);
             },x,y);
         };
+        pilot.mouseHit=[](float x,float y){return EM_ASM_INT({return Module['touchTool']($0,$1);},x,y);};
         hardware.init();
+        world.add<Body>(world.create(),Body{&steps.mesh,-3});
+        walker=world.create();
+        world.add<EVA>(walker);
+        world.add<Body>(walker,Body{nullptr,-2});
         for(int i=0;i<int(hardware.sites.size());++i)
             world.add<Body>(world.create(),Body{nullptr,i});
         view=world.create();
@@ -329,7 +349,8 @@ struct Apollo {
             const raw=new URLSearchParams(location.search).get("time");
             return raw && raw.trim() ? Number(raw) : -1;
         });
-        if (hour>=0 && hour<24)
+        syncClock=!(hour>=0 && hour<24);
+        if (!syncClock)
             nav.solarOffset=std::remainder(hour-WebLocation::localHour(location.lon,0),24.);
         light.sunDir=WebLocation::lunarSun(nav.solarOffset);
         renderer.lights.setQuality(render::LightQuality::High);
@@ -396,7 +417,56 @@ struct Apollo {
         if (!pilot.update(nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
         auto height=[this](double x,double z){ return groundGrid.height(x,z); };
-        location.startZoom(old,nav,pilot,w,h,height);
+        auto& eva=world.get<EVA>(walker);
+        if(eva.active && pilot.toggleSound)EM_ASM({Module['toggleBreathing']();});
+        const bool changedMode=pilot.toggleAstronaut || (eva.active && pilot.resetSite);
+        if(changedMode) {
+            eva.active=!eva.active;
+            location.cursor.active=false;
+            eva.lift=eva.jumpTime=eva.stride=0;
+            if(eva.active) {
+                eva.saved=old;
+                nav.set(1.7);
+                nav.tilt=.09;
+                nav.horizon=nav.cruising=false;
+                if(hardware.selected>=0)nav.south+=6.;
+            } else if(!pilot.resetSite) {
+                nav.set(std::clamp(eva.saved.distance,3.,orbitM));
+                nav.tilt=eva.saved.tilt;
+                nav.horizon=eva.saved.horizon;
+            }
+            EM_ASM({Module['setAstronaut'](!!$0);},int(eva.active));
+            prisma.resetMotionHistory();
+        }
+        const bool animated=eva.jumpTime || eva.stride;
+        if(eva.active) {
+            if(!changedMode) {
+                const bool airborne=eva.jumpTime>0;
+                eva.step(nav,old,std::clamp(dt,0.,.1),pilot.jump);
+                if(surfaceReady && !eva.jumpTime) {
+                    if(airborne) {
+                        steps.stamp(location,nav,-1);steps.stamp(location,nav,1);
+                        steps.travel=0;
+                    } else {
+                        steps.travel+=std::hypot(nav.east-old.east,nav.south-old.south);
+                        if(steps.travel>=.58) {
+                            steps.stamp(location,nav,steps.side);
+                            steps.side=-steps.side;steps.travel-=.58;
+                        }
+                    }
+                }
+            } else steps.travel=0;
+            pilot.select=false;
+        } else if(!changedMode)location.startZoom(old,nav,pilot,w,h,height);
+        if(pilot.resetClock) {syncClock=true;clockMinute=-1;}
+        else if(nav.solarOffset!=old.solarOffset)syncClock=false;
+        if(syncClock) {
+            const int minute=EM_ASM_INT({const now=new Date();return now.getHours()*60+now.getMinutes();});
+            if(clockMinute!=minute || pilot.select) {
+                clockMinute=minute;
+                nav.solarOffset=std::remainder((minute+.01)/60.-WebLocation::localHour(location.lon,0),24.);
+            }
+        }
         // InputFlow resolves SelectSurface before either a catalogue
         // target or the analytic sphere pick can consume it.
         const int marker=pilot.havePointer && (!pilot.touchPointer || pilot.select) ?
@@ -411,6 +481,7 @@ struct Apollo {
             location.picked=true;
             location.returning=location.rebased=false;
             nav.recenter();
+            if(syncClock)nav.solarOffset=std::remainder((clockMinute+.01)/60.-WebLocation::localHour(location.lon,0),24.);
             nav.azimuth=nav.tilt=0;
         } else location.navigate(nav,pilot,w,h,old.azimuth,old.tilt,old.distance);
         if (location.cursor.active && old.distance>=700000. && nav.distance<700000.) {
@@ -438,7 +509,7 @@ struct Apollo {
         const float v=pilot.aiming ? (h-2*pilot.aimY)/h : 0.f;
         const bool aimChanged=lampOn && (beamU!=u || beamV!=v);
         beamU=u; beamV=v;
-        const bool moved=hardware.selected!=previousSite || !ready || w!=frameWidth || h!=frameHeight || lat!=location.lat ||
+        const bool moved=changedMode || animated || eva.jumpTime || hardware.selected!=previousSite || !ready || w!=frameWidth || h!=frameHeight || lat!=location.lat ||
             lon!=location.lon || east!=nav.east || south!=nav.south || distance!=d ||
             old.azimuth!=nav.azimuth || old.tilt!=nav.tilt || old.horizon!=nav.horizon ||
             old.showDetail!=nav.showDetail;
@@ -506,7 +577,16 @@ struct Apollo {
         if (!seed) pose.east+=WebGround::apolloApproachX*(1-Navigation::blend(d,2.,10.));
         const double groundDatum=surfaceReady && location.seed()==seed ?
             groundGrid.datum()*(1.-WebLocation::globeWeight(d)) : 0.;
-        const auto inspect=location.zoomSurface(nav,pose,camera,units,walk,groundDatum,height);
+        auto inspect=location.zoomSurface(nav,pose,camera,units,walk,groundDatum,height);
+        if(eva.active && surfaceReady) {
+            const double level=1.70+eva.lift+.022*eva.stride*std::sin(2*eva.phase);
+            inspect={level,nav.east,nav.south};
+            camera.pitch=float(std::clamp(nav.tilt*1.08,-.785398,.872665));
+            camera.fovY=1.34f;
+            camera.target={};
+            const auto offset=camera.eye();
+            camera.target=render::float3{float(nav.east),float(height(nav.east,nav.south)+level),float(nav.south)}*units-offset;
+        }
         if (location.cursor.active && d>=700000.) location.zoomOrbit(camera,units,d);
         const double eyeHeight=inspect.height;
         const double detailDistance=eyeHeight,detailX=inspect.x,detailZ=inspect.z;
@@ -519,6 +599,14 @@ struct Apollo {
         const float skyline=std::clamp((camera.fovY*.65f-camera.pitch)/.15f,0.f,1.f);
         const float nearFloor=float(std::min(.012,.6*eyeHeight)*units);
         camera.zNear=std::lerp(camera.zNear,std::max(camera.zNear,nearFloor),skyline);
+        // PRISMA invalidates jitter history when the near plane changes.
+        // At inspection range keep it fixed through tilt, below the 2 cm
+        // minimum eye clearance. Preserve the walking and VSM projections.
+        if (!virtualSun && !nav.horizon && d<4.) {
+            const float inspection=float(std::min(.012,.1*d)*units);
+            camera.zNear=std::lerp(inspection,camera.zNear,float(Navigation::blend(d,1.5,4.)));
+        }
+        if(eva.active)camera.zNear=.065f*units;
         const auto localSunDir=location.sunDirection(nav.solarOffset);
         // Fade the direct beam as the solar disc sets. Keep distant terrain
         // lit per normal, since a single frame can straddle the terminator.
@@ -563,8 +651,15 @@ struct Apollo {
         location.previousUnits=units;
         if (d==nav.goal) location.cursor.active=false;
         const auto sunDirection=fixed ? location.lunarSun(nav.solarOffset) : localSunDir;
+        if(surfaceReady && d<100 && (steps.dirty || !steps.trail.empty())) {
+            steps.update(dev,location,groundGrid);
+            EM_ASM({Module['canvas'].dataset.steps=$0;},int(steps.trail.size()));
+        }
         const bool craftChanged=hardware.update(dev,camera.eye()*(1.f/units),
-            surfaceReady && !fixed,decode);
+            surfaceReady && !fixed,decode,eva.active && surfaceReady);
+        if(eva.active) {
+            EM_ASM({Module['canvas'].dataset.eva=JSON.stringify([$0,$1,$2,$3]);},nav.east,nav.south,eva.lift,eva.stride);
+        }
 #ifdef AIVERSE_WITH_WEBGPU
         if(craftChanged) ++sunEpoch;
 #endif
@@ -572,9 +667,10 @@ struct Apollo {
         if (moved || page || loading || craftWake || craftChanged) {
             const auto eye=camera.eye();
             EM_ASM({
-                Module['projectSites']($0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12);
+                Module['projectSites']($0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
+                    i=>Module['_lunarSiteVisible']($13,$14,$5/$10,$6/$10,$7/$10,i));
             },location.lat,location.lon,camera.yaw,camera.pitch,camera.fovY,
-                eye.x,eye.y,eye.z,location.radius+datum,d,units,hardware.selected,int(surfaceReady));
+                eye.x,eye.y,eye.z,location.radius+datum,d,units,hardware.selected,int(surfaceReady),&hardware,&groundGrid);
         }
         if (updateView && d>=WebLocation::localOnly) {
             const auto eye=camera.eye();
@@ -609,16 +705,16 @@ struct Apollo {
             if (state.solarMinutes!==String($7)) {
                 state.solarMinutes=$7;
                 document.getElementById('clock').textContent='☼ '+String(Math.floor($7/60)).padStart(2,'0')+
-                    ':'+String($7%60).padStart(2,'0')+' · местное';
+                    ':'+String($7%60).padStart(2,'0')+' · local';
             }
         },sunDirection.x,sunDirection.y,sunDirection.z,daylight,int(fixed),orbit,camera.zFar/units,
-            int(60*WebLocation::localHour(location.target(nav).lon,nav.solarOffset))%1440);
+            int(60*WebLocation::localHour(location.target(nav).lon,nav.solarOffset)+.001)%1440);
         auto receiver=camera;
         if (detailDistance<d && (d<=220. || detailDistance<4.) && !nav.horizon) {
             receiver.target={float(detailX*units),float(height(detailX,detailZ)*units),float(detailZ*units)};
             receiver.distance=float(detailDistance*units);
         }
-        webShadows(renderer,receiver,camera,surfaceReady && !fixed,seed==0,virtualView,units,regional);
+        webShadows(renderer,receiver,camera,surfaceReady && !fixed,hardware.sites,virtualView,units,regional);
         if (surfaceReady && ground) charts.configure(*ground,detailDistance);
         if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;
@@ -657,6 +753,22 @@ struct Apollo {
             draw.model=body.model;
             draw.persistentId=id.packed();
             draw.world=render::mat4::scale({units,units,units});
+            if(body.site==-3) {
+                if(steps.resident && surfaceReady && d<100)renderer.drawModel(draw);
+                return;
+            }
+            if (body.site==-2) {
+                const auto& suit=hardware.families.at("suit").mesh;
+                if(!eva.active || !surfaceReady || !suit)return;
+                using M=render::mat4;
+                eva.animate(*suit);
+                draw.model=suit.get();
+                draw.nodeWorld=&eva.joints;
+                draw.world=draw.world*M::translate({float(nav.east),float(height(nav.east,nav.south)+eva.lift),float(nav.south)})*
+                    M::rotateY(camera.yaw+3.14159265f)*M::translate({0,0,-.17f});
+                renderer.drawModel(draw);
+                return;
+            }
             if (body.site>=0) {
                 const auto& site=hardware.sites[body.site];
                 if (!site.near || !site.family->mesh) return;
@@ -751,6 +863,18 @@ struct Apollo {
         if (renderer.pendingTargetRetirements()) (void)renderer.collectRetiredTargets();
         if (renderer.pendingProgramRetirements()) (void)renderer.collectRetiredPrograms();
         if (prisma.pendingTargetRetirements()) (void)prisma.collectRetiredTargets();
+        if (!virtualSun) {
+            const auto& aa=prisma.stats();
+            const auto* report=prisma.effectReport(prisma.viewId());
+            bool smaa=false;
+            if (report) for (const auto& effect:report->effects)
+                if (effect.type==render::PrismaType::Smaa) smaa=effect.encoded;
+            EM_ASM({
+                Module['canvas'].dataset.taa=JSON.stringify({
+                    resolved:$0,jittered:$1,x:$2,y:$3,smaa:$4,near:$5
+                });
+            },int(aa.temporalResolved),int(aa.temporalJittered),aa.jitterPixelX,aa.jitterPixelY,int(smaa),camera.zNear);
+        }
         if (++frames==12) {
             const auto& stats=prisma.stats();
             const auto* report=prisma.effectReport(prisma.viewId());
@@ -801,6 +925,7 @@ struct Apollo {
         if (orbital.colorAtlas.id) device->destroyTexture(orbital.colorAtlas);
         if (stones) render::releaseModel(*device,*stones);
         if (ground) render::releaseModel(*device,*ground);
+        if(steps.resident)render::releaseModel(*device,steps.mesh);
         hardware.release(*device);
         charts.release(*device);
         if (postReady) prisma.shutdown();

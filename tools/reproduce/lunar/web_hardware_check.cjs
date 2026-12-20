@@ -25,19 +25,19 @@ const server=http.createServer((req,res)=>{
         const {sites,hardware}=await page.evaluate(()=>({sites:Module.sites,hardware:Module.hardware}));
         const modelled=sites.filter(s=>hardware[s[5]]);
         assert.equal(new Set(sites.map(s=>s[0])).size,sites.length);
-        assert.equal(modelled.length,46);
-        assert.equal(Object.keys(hardware).length,17);
+        assert.equal(modelled.length,71);
+        assert.equal(Object.keys(hardware).length,20);
         for(const m of Object.values(hardware))assert(!files.has(m.path),"Orbital hardware fetch");
-        for(const [id,,,,,kind] of [...modelled,sites.find(s=>s[0]==="S5_Retrorocket")]){
+        for(const [id,,,,,kind] of modelled){
             if(process.argv[3]&&!new RegExp(process.argv[3]).test(id))continue;
             files.clear();
-            await page.goto(base+"?time=10&distance=14&site="+encodeURIComponent(id));
+            await page.goto(base+"?gfx=webgl2&time=10&distance=14&site="+encodeURIComponent(id));
             await page.waitForFunction(([id,kind])=>{
                 const d=document.querySelector("canvas").dataset;
                 return document.querySelector("#guide").dataset.site===id &&
                     Math.abs(JSON.parse(d.pose)[2]-14)<.01 &&
                     (!Module.hardware[kind]||JSON.parse(d.hardware).includes(kind));
-            },[id,kind],{timeout:30000}).catch(()=>{throw Error("Failed at "+id+" "+errors.join(" "))});
+            },[id,kind],{timeout:25000}).catch(async()=>{console.log(await page.evaluate(()=>[Module.startSite,Module.sites[Module.startSite],document.querySelector("canvas").dataset.pose,document.querySelector("canvas").dataset.hardware]));throw Error("Failed at "+id+" "+errors.join(" "))});
             const pos=await page.evaluate(id=>{
                 const pin=Array.from(document.querySelectorAll("#markers span")).find(n=>n.dataset.site===id);
                 if(!pin)return null;

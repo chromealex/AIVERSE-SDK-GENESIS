@@ -2,6 +2,23 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Lunar inspection and EVA
+
+Stage 24409ff9826de6f7ce75539f785b2e6d8d2c2278, Pages a356ca424f37727b14d186653d3f645283dfe08e.
+The SDK keeps its engine pin. Shared renderer follow-up is AIVERSE PR #656 for 5.1.0.
+Under tools/reproduce/lunar, Web.cpp, WebShadows.h and WebLamps.h handle the camera and lighting.
+Craft.h, WebHardware.h, web_apollo.py, web_suit.py and docs/lunar/craft supply the models.
+WebSteps.h and WebSuit.h hold the trail and pose. FlightCamera.h and FlightTouch.h route input.
+See docs/lunar-web/README.md for reproduction. Initial checks found an overlapping Apollo 16
+marker and missing WebGPU permutations. Co-located anchors now share visibility, and the
+60-program pack compiled. WebGL 2 hardware checks passed 71 locations including impacts
+(maximum gap 0.598 mm, penetration 6.933 mm). 79 initial support regions passed.
+A Safari Surveyor tilt fixture on the earlier lighting build retained jitter and temporal
+resolve at all five stops. Final Chromium WebGL 2 and WebGPU EVA checks passed with the
+NASA rig including sound toggling, sprint, jump, marks and exit. Native WebGPU recording
+reported zero new programs on replay. The first-person visor limits are approximate.
+Next verify the complete build on iOS Safari and profile long runs with the trail full.
+
 ## Луна · дальняя тень под курсором
 
 Код `64d5fbbadfc6b36eeb614f77fb2ab5b2ece36d1f`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=030426b) `030426bdd4f4e19110838322c9429dff78ca5219`. Обе страницы и пакеты сверены.

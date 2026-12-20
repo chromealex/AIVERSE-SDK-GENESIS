@@ -105,6 +105,6 @@ def export_craft(output_dir):
         subprocess.run([str(exe), str(tmp), str(FOIL)], check=True)
         maps = {int(p.stem): tuple(_maps(p)) for p in tmp.glob("*.maps")}
         models = sorted(tmp.glob("*.mesh"))
-        require(len(models) == 16 and not (tmp / "lm.mesh").exists(), "Incomplete lunar hardware")
+        require(len(models) == 17 and not (tmp / "lm.mesh").exists(), "Incomplete lunar hardware")
         for model in models:
             (output_dir / (model.stem + ".glb")).write_bytes(_model(model, maps))
