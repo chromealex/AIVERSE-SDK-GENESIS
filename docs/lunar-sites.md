@@ -90,6 +90,8 @@ drops the ascent stage, decodes Draco and scales the model by 1.45 to the
 real 3.23 m descent stage and 9.4 m footpad span. The blankets get the foil
 finish of the procedural craft. Without that file the procedural LM is used.
 
+[Updated hardware, materials, memory measurements and native tests](lunar-craft/README.md)
+
 ## Ground at a site (`SitePatch.h`)
 
 **Copernicus on demand.** The 14 nested maps, the globe's inset pair and the landing mesh of Copernicus (about 2 GB) are resident only while that region can be above the horizon (`Region` in `Terrain.h`), judged from the site's angle to Copernicus and the camera height. They load on worker threads, one upload per frame; captures wait for them, an interactive view shows the globe's base map until they arrive. STRATA geometry and its arenas stay resident.

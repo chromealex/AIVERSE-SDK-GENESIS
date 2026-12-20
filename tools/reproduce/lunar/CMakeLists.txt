@@ -34,3 +34,9 @@ target_link_libraries(genesis_lunar_native PRIVATE aiverse_runtime)
 # Continuous orbital-to-surface view uses the same captured framebuffer as V1.
 add_executable(genesis_lunar_flight Flight.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
 target_link_libraries(genesis_lunar_flight PRIVATE aiverse_runtime)
+
+# Offline checks reuse the flight build without starting the scene.
+add_executable(genesis_lunar_hardware EXCLUDE_FROM_ALL CheckHardware.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
+target_link_libraries(genesis_lunar_hardware PRIVATE aiverse_runtime)
+add_executable(genesis_lunar_materials EXCLUDE_FROM_ALL CheckMaterials.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
+target_include_directories(genesis_lunar_materials PRIVATE "${AIVERSE_ROOT}")

@@ -1,8 +1,8 @@
 // GPU-TWIN: exempt — one-time cosmetic texture authoring, no simulation.
 //
 // Physically based surface maps for the spacecraft: base colour, tangent
-// normal and metallic-roughness for each finish, authored procedurally and
-// tileable at 0.48 m. They reproduce what a photograph of flight hardware
+// normal and metallic-roughness for each finish, combining generated enamel, foil scans and procedural detail,
+// tileable at 1.44 m. They reproduce what a photograph of flight hardware
 // shows: crinkled Kapton and Mylar, brushed and weathered aluminium, mottled
 // white thermal paint, scuffed dark paint, anodised black and solar cells
 // with their bus bars. No texture is copied from a photograph.
@@ -95,12 +95,12 @@ Maps bake(const char* name,float normalStrength,Fn&& texel) {
 // field is domain-warped ridged noise at several scales; brightness is baked
 // from its slope against a fixed light, so light and dark come from fold
 // tilt (no drawn seams): bright gold facing the sun, near-black amber away.
-inline Maps foil(bool gold) {
+inline Maps foil() {
     {   // photographic CC0 maps when shipped
         Maps loaded;
-        if (loadFoil(gold,loaded.colour,loaded.normal,loaded.mr)) return loaded;
+        if (loadFoil(loaded.colour,loaded.normal,loaded.mr)) return loaded;
     }
-    Field f(gold ? 11 : 12);
+    Field f(11);
     auto height=[&](float x,float y) {
         const float wx=x+38.f*f.noise(x,y,170,21),wy=y+38.f*f.noise(x,y,170,22);
         float h=0;
@@ -110,7 +110,7 @@ inline Maps foil(bool gold) {
         h+=.06f*f.noise(x,y,9,8);
         return h;
     };
-    return bake(gold ? "Kapton foil" : "Mylar foil",gold ? 11.f : 9.f,[&](float x,float y) {
+    return bake("Blanket foil",10.f,[&](float x,float y) {
         const float h=height(x,y);
         const float e=1.5f;
         const float gx=(height(x+e,y)-height(x-e,y))/(2*e),gy=(height(x,y+e)-height(x,y-e))/(2*e);
@@ -118,11 +118,10 @@ inline Maps foil(bool gold) {
         const float lit=std::clamp(.40f+.85f*slope+.25f*(h-.5f),0.f,1.3f);
         const float peak=std::pow(std::clamp(lit,0.f,1.f),1.6f);
         Texel t{};
-        if (gold) { t.r=.10f+.88f*peak; t.g=.055f+.60f*peak; t.b=.018f+.19f*peak; }
-        else { t.r=t.g=.08f+.78f*peak; t.b=t.r*1.03f; }
+        t.r=t.g=t.b=.50f+.44f*peak;
         t.height=h*.6f;
-        t.rough=255*(.20f+.35f*(1-peak));
-        t.metal=255*.7f;
+        t.rough=(.20f+.35f*(1-peak));
+        t.metal= .7f;
         return t;
     });
 }
@@ -137,24 +136,34 @@ inline Maps aluminium() {
         const float c=.60f+.07f*streak+.05f*brush-.10f*std::max(0.f,wear-.62f)*2.f;
         t.r=c; t.g=c; t.b=c*1.02f;
         t.height=.04f*streak;
-        t.rough=255*(.34f+.14f*wear+.05f*streak);
-        t.metal=255*.80f;
+        t.rough=(.34f+.14f*wear+.05f*streak);
+        t.metal= .80f;
         return t;
     });
 }
 // Thermal paint / Teflon: mottled, faintly dirty, orange-peel relief.
 inline Maps white() {
     Field f(31);
-    return bake("White paint",1.6f,[&](float x,float y) {
+    // One generated grayscale wear mask modulates all three existing maps.
+    // Fade to the continuous procedural paint along the tile perimeter.
+    detail_load::Raw mask;
+    if (!foilDir.empty()) detail_load::read(foilDir.parent_path()/"enamel.png",mask,1);
+    return bake(mask.px ? "Enamel" : "White paint",1.6f,[&](float x,float y) {
         const float mottle=f.fbm(x,y,170,4,1);
         const float peel=f.noise(x,y,6,2)+.5f*f.noise(x,y,3,3);
         const float dirt=std::max(0.f,f.fbm(x,y,60,3,4)-.18f);
         Texel t{};
-        const float c=.80f+.06f*mottle-.30f*dirt;
+        float wear=0;
+        if (mask.px) {
+            const size_t k=size_t(int(y*mask.h/size))*mask.w+int(x*mask.w/size);
+            const float edge=std::min({x,y,size-1-x,size-1-y});
+            wear=std::clamp(edge/12.f,0.f,1.f)*std::clamp((240.f-mask.px[k])/125.f,-.10f,1.f);
+        }
+        const float c=.80f+.06f*mottle-.30f*dirt-.39f*wear;
         t.r=c; t.g=c*.99f; t.b=c*.96f;
-        t.height=.05f*peel;
-        t.rough=255*(.62f+.12f*mottle+.10f*dirt*2);
-        t.metal=0;
+        t.height=.05f*peel-.13f*wear;
+        t.rough=.62f+.12f*mottle+.20f*dirt-.18f*wear;
+        t.metal=.60f*std::max(0.f,wear-.28f);
         return t;
     });
 }
@@ -168,41 +177,41 @@ inline Maps dark(const char* name,float level,float metal) {
         const float c=level*(1+.25f*f.fbm(x,y,140,3,1)+.18f*grain)+.18f*scuff*level*3;
         t.r=c; t.g=c; t.b=c*1.04f;
         t.height=.03f*grain-.04f*scuff;
-        t.rough=255*(.64f-.22f*scuff+.05f*grain);
-        t.metal=255*(metal+.35f*scuff);
+        t.rough=(.64f-.22f*scuff+.05f*grain);
+        t.metal=(metal+.35f*scuff);
         return t;
     });
 }
-// Silicon solar cells: 8 cm cells on a 6 x 6 tile, silver bus bars and gaps.
+// Silicon solar cells: 8 cm cells on an 18 x 18 tile, silver bus bars and gaps.
 inline Maps cells() {
     Field f(51);
-    constexpr float cell=size/6.f;
+    constexpr float cell=size/18.f;
     return bake("Solar cells",.8f,[&](float x,float y) {
         const float cx=std::fmod(x,cell),cy=std::fmod(y,cell);
         const int ix=int(x/cell),iy=int(y/cell);
         const float edge=std::min({cx,cy,cell-cx,cell-cy});
         const float tone=.5f+.5f*f.noise(float(ix)*cell+7,float(iy)*cell+3,cell*1.5f,2);
         Texel t{};
-        if (edge<2.2f) {   // frame and gap between cells
-            t.r=.42f; t.g=.42f; t.b=.44f; t.height=-.4f; t.rough=255*.45f; t.metal=255*.85f;
+        if (edge<.86f) {   // frame and gap between cells
+            t.r=.42f; t.g=.42f; t.b=.44f; t.height=-.4f; t.rough= .45f; t.metal= .85f;
             return t;
         }
-        const float bus=std::abs(cx-cell*.33f)<1.2f || std::abs(cx-cell*.66f)<1.2f ? 1.f : 0.f;
+        const float bus=std::abs(cx-cell*.33f)<.53f || std::abs(cx-cell*.66f)<.53f ? 1.f : 0.f;
         const float finger=std::fmod(cy,5.5f)<.8f ? .3f : 0.f;
         const float base=.020f+.020f*tone+.005f*f.noise(x,y,17,3);
         t.r=base*.9f+.6f*bus+.09f*finger;
         t.g=base*1.1f+.6f*bus+.09f*finger;
         t.b=base*2.1f+.6f*bus+.12f*finger;
         t.height=.15f*bus+.04f*finger;
-        t.rough=255*(.22f+.2f*bus);
-        t.metal=255*(.2f+.7f*bus);
+        t.rough=(.22f+.2f*bus);
+        t.metal=(.2f+.7f*bus);
         return t;
     });
 }
 
 inline Maps make(int finish) {
     switch (finish) {
-        case 0: return foil(true);
+        case 0: case 7: return foil();
         case 1: return aluminium();
         case 2: return white();
         case 3: return dark("Dark paint",.11f,.10f);
@@ -214,6 +223,7 @@ inline Maps make(int finish) {
 // Every craft with a finish samples the same three textures.
 enum Map : int { Colour,Normal,MetalRough };
 inline r::Image shared(int finish,Map map) {
+    if (finish==7) finish=0; // Silver and gold insulation differ only in tint.
     return lunar::shared::Library::get().reference("craft finish "+std::to_string(finish),size_t(map),[finish] {
         auto maps=make(finish);
         std::vector<r::Image> all;

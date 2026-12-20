@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Test the Dione ocean heat budget](docs/dione/README.md) against the conditional orbital constraints from S24.
+- [Update spacecraft hardware and materials](docs/lunar-craft/README.md) and reduce peak memory during cached STRATA loading.
+
 - Keep [lunar landing terrain](docs/lunar-sites.md) in place during excursions, reuse rock meshes and distinguish local ground from map levels in the flight HUD.
 - Align medusa axis ties across Python and C++ and replay [core convergence](docs/core.md) when a platform rounds a near-threshold step differently.
 

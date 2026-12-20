@@ -108,6 +108,11 @@ Delivered scope (Dec 16, 2026)
 
 **Exit:** 5–10 concrete requests from outside users that shape the next plan.
 
+## Lunar spacecraft and memory
+
+- [x] [Revise spacecraft geometry and materials and profile native flight peak memory](docs/lunar-craft/README.md).
+- [ ] Measure cold startup and GPU allocations. Check reflected light and the close shadow boundary at Apollo 11.
+
 ## Lunar landing sites · Persistent ground
 
 - [x] Keep [landing terrain](docs/lunar-return/README.md) in place during excursions and return. Report map, cluster and material levels and restore supersampling in close downward views.
@@ -196,6 +201,10 @@ Delivered scope (Dec 16, 2026)
 ## Science S17 · Thaw and food-web recovery
 
 - [x] [Resolve seasonal and cloud effects](docs/thaw.md), greenhouse forcing, volcanic escape from ice, geothermal refuges, chemosynthesis and omnivory. Test a new deglacial time series and Cryogenian durations. Repeat the S16 screens.
+
+## Science S25 · Differential migration and Dione
+
+- [x] [Bound Dione dissipation](docs/dione/README.md) and free differential drift for each conditional Saturn fit.
 
 ## Science S24 · Orbital constraints on tidal power
 
