@@ -110,6 +110,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar demo · Global web navigation
 
+- [x] Resolve millimetre-scale cast shadows at grazing angles on WebGPU.
 - [x] Verify virtual sun shadows on supported backends and retire depth buffers on zoom.
 - [x] Keep fragments stable across the metre-scale zoom transition.
 

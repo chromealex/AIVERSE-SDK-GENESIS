@@ -73,3 +73,13 @@ Use the [Playwright CLI script](../../tools/reproduce/lunar/web_check.js) with a
 Run [web_walk.js](../../tools/reproduce/lunar/web_walk.js) through the same CLI for sustained WASD and a vertical drag. At 40 m, the recorded pass covered 225 m over 516 frames without a change of zoom. Recentring stalled for 647 ms.
 
 Public Chrome on Metal captures at [16 m](vsm16.png) and [2 cm](vsm2.png). The trip between captures took 21.6 s including camera settling. Both reported zero shader fallbacks.
+
+### Cast shadows at grazing incidence
+
+Compare [the original virtual map](vsm-before.png) with [the enlarged local frame](vsm-after.png) at 13.73760°, 24.90553°, 2 cm. Look to the right of the central rock. The first run already reported 30 virtual receiver draws but the 7.32 mm minimum texel lost the projected shadow. The second captured 32 receiver draws with 32 page jobs and zero shader fallbacks.
+
+Below 1 m the WebGPU camera and objects scale together, reaching 128 renderer units per metre at 8.5 cm. The 15/2048 unit texel then represents 57 µm. Grain placement stays in physical metres. Only the inner ±61 m caster range participates in the enlarged frame. The outer ring still contributes to the colour image.
+
+To repeat in Chrome, open the WebGPU link at 1280 × 720, wait for the landing data and drag from (1210,350) to (1205,407) on the initial disk. Descend to 2 cm and inspect at a low angle. Check the cast shadow visually as well as SUN VSM in the HUD.
+
+The final WebGPU build also passed the 16 m → 2 cm → 16 m return with 6 → 21 → 6 receiver draws at Apollo 11. One earlier prototype lost the WebGPU device during descent. The final two routes completed without device loss. The first frame after a jump may report WAIT. The 32 page updates at grazing incidence remain expensive.
