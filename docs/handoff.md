@@ -2,6 +2,46 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Ground focus and combined SDK checks
+
+Stage bd5e7663fd5a8fb2c50f705f053c85556864f413 on 6a6d2429. See tools/reproduce/lunar/{Web.cpp,WebTerrainUV.h} and docs/lunar-web/{README.md,macro-focus.png}. Chrome WebGL 2 at 30.46349 N, 158.51842 W returned a 2 px cap and a 10 cm sharp range at 3.4 cm. Macro 1 to 3 encoded. Two orbital visits and a 3.8 m to 2 cm descent ran, with a longest sampled descent frame of 34 ms. EVA passed, tilt samples 166.80 to 167.40, LRO wheel release and marker flight passed. The 28.9 m gravel frame showed STRATA off. Next verify hatching with STRATA and check Safari.
+
+Five focused CTests passed including both plugin modes. The x86_64 CTest driver launched a different Python architecture from the arm64 morph executable and parity failed on low float bits. Direct arm64 parity passed 216/216. Grass crossings 204 and 0, axial budget check passed, ten offline Unreal checks passed. Real editor import and Q1 geometry acceptance remain open.
+
+## LRO approach and tilt tone
+
+Stage f49688fae12bb3c96eecafadc1e1bc983174f4ad. See tools/reproduce/lunar/{Web.cpp,web_eva_check.cjs} and docs/lunar-web/README.md. Chrome EVA passed, the actual marker returned to 15 m after wheel release and the approach retained the crescent in a 24-frame capture. Four daylight pitches measured 166.7 to 167.1 in the green channel. The prior 166 to 121 transition reproduced in daylight. Clock follows initial longitude. Next check a cold Safari flight.
+
+## Stage 2 · Проверка шага при импорте Unreal
+
+Этап 3414880b3b4948ac46c6acdb094fa6dec1641b18. ROADMAP.md, STATUS.md,
+docs/export.md, tests/unreal_import.py и tests/test_unreal_import.py.
+Пройдены consumer_check для native и 10 тестов Python. Два запуска
+предварительной проверки на пяти сохранённых GLB дали побайтно одинаковые
+JSON. Четыре животных, 44 кости ног, шесть углов на кость. Синтетический
+отчёт по этим данным прошёл сравнение. Тесты отклоняют пропуск кости,
+остановку и сдвиг шага. Unreal Editor не найден. Далее выполнить процедуру
+из [docs/export.md](export.md) в UE 5.6 и проверить имена костей и допуск
+2° или 5% по реальному отчёту. Повороты с одинаковым углом вокруг разных
+осей неразличимы. Код и упаковка плагина не менялись.
+
+## Бюджет осевых животных
+
+ROADMAP 3 и 4. Этап `90ed46f76be23ec7c35eb151972e77f17b56db9a`, база `6949b146`.
+В `src/MorphRemesh.h` для тела без дополнительных органов, кроме шеи,
+головы, хвоста и сенсоров, стандартный бюджет снижен до 80 000.
+В `tests/MorphSheet.cpp` проверены исключения для растений, конечностей,
+игрового профиля и отключённого ограничения. Обновлены ROADMAP.md,
+STATUS.md и [результаты замеров](morph-runtime.md#axial-animal-budget).
+
+На macOS arm64 в Release прошли morph_sheet и morph_q1_matrix_checks.
+`python3 -B tests/morph_axial_budget.py "$BUILD_ROOT/morph"` подтвердил
+на serpent 42 и 43 снижение числа треугольников с 93 222 и 92 960
+до 69 840 и 69 834. В обоих GLB есть метки всех шести частей, ошибок
+гладкости и предупреждений мешера нет. Проверки пакетного плагина
+в обоих числовых режимах запущены отдельно. Дальше проверить сечения,
+границы частей и швы у fish. Полный протокол Q1 остаётся открытым.
+
 ## Lunar shadow range, polar sampling and macro focus
 
 Stage c594b483d149c2fc3d8183ce1068da68d6ba5518. See tools/reproduce/lunar/{Web.cpp,WebGround.h,WebShadows.h,WebLocation.h,WebOrbit.h,WebGrains.h,LunarGravel.h,WebTerrainUV.h,web/,web_check.js,web_eva_check.cjs,web_hardware_check.cjs} and docs/lunar-web/README.md. Built the browser target. Chrome EVA passed including a 1.1 m tilt from 1.04 to 3.08 mm shadow texels. The initial macro JSON parse failed on .88 and was corrected. PRISMA encoded all three levels with 2.000, 0.085 and 0.056 m focus. Marker flight, wheel release and two streamed LRO pairs passed. Nine hardware views passed before the final polar filter and unoccupied grid refinement. Native track fixtures and orbital transfer checks passed across 200 views and 2,470,505 rays. The original pole ring reproduced at 79 N and 178 E. Filtering reduced its contrast. A single 2 cm skyline check at 26.24404 N had no obvious gaps with DOF. The 49 simulated rays at 80.74717 N, 178.22508 E crossed shadow from relief 30 to 49 km away. No identical sun and yaw replay. Next check residual polar edges, the angular lip near 5.22690 N and Safari.
@@ -1311,3 +1351,15 @@ ctest --test-dir "$BUILD_ROOT/genesis"
 5. **Движок AIVERSE.** Правки движка — в его репозитории по его правилам, отдельными PR; визуальный реализм (текстуры, свет, листва) делается в Terra/TerraWeave движка, а не в GENESIS.
 6. **Ветки.** Удаляйте только ветки, чья работа уже в `main` (вершина — предок `main` или head влитого PR в `main`). 88 веток `codex/genesis-*` не влиты и хранят научный трек и Morphospace, а `codex/genesis-morphospace10-coordination` — единственное место коммитов Core 2.0/2.1. Удаление идёт только с Mac.
 7. **Научный трек** Virtual Earth и химия заморожены и вынесены из SDK: методов `earth*` и химии в репо не добавлять. Репозиторий исследований на GitHub ещё не создан.
+
+## ROADMAP 3, 5 · основания травы
+
+Код 6b49e2a8521e0dc66ca04df161dba6c1bf5d5c21. См. [замеры](plant-memory.md#grass-root-clearance),
+src/MorphPlan.h, morphospace/plants.py, tests/MorphSheet.cpp и
+tests/morph_grass_geometry.py. Вариант с равными угловыми секторами
+дал 104 пересечения листьев на 43, поэтому оставили исходные направления.
+Release macOS x86_64, morph_sheet, morph_parity, morph_q1_matrix_checks,
+plugin_0/1 прошли 5/5. morph_plant_exports.py --grass-only прошёл на 42 и 43.
+На 42 осталось 204 пересечения треугольников листьев, на 43 ноль.
+Полная morph_q1_smooth отклоняет 42 по пересечению и 43 по detached part.
+Далее соединить корни общей сеткой и развести листья p11/p30 и p15/p34.

@@ -32,8 +32,10 @@ Integration results and follow-up (Dec 16, 2026)
 
 - [x] Stage 3, items 4 and 7. Restore the [stride of wide-legged grazers](docs/gait.md#speed-from-gravity-and-size) in the hot and 3 g chapters. Check each leg, body travel and playback cadence across the six original plans.
 
+- [x] 3, 4. Fit [both serpent exports](docs/morph-runtime.md#axial-animal-budget) within 80,000 triangles while retaining all part labels and smoothness.
 - [~] 3, 4. [Both quadrupeds pass the original Q1 geometry checks](docs/morph-runtime.md#bounded-joint-and-crease-correction-macos-arm64-16-dec-2026). Resolve remaining animal seams and triangle budgets.
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
+- [x] 3, 5. [Separate overlapping grass stems](docs/plant-memory.md#grass-root-clearance) and measure both reference seeds with the original geometry gates.
 - [x] 2c, 7, 9. [Render distinct body models](docs/living.md#местные-формы-животных) for the same animal niche across biomes.
 - [~] Stage 2. [Live Studio MCP](docs/studio.md#три-вида-в-открытом-проекте-studio) verified. Check the manual designer workflow and [Unreal Editor import](docs/export.md#проверка-трёх-ролей).
 - [x] Stage 3. [One lineage on six planets](docs/evolution.md#один-предок-шесть-миров) with recorded inputs, a 63-second film and a parity check.
@@ -290,7 +292,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Follow the moving ice boundary and core heat storage in the S25 Dione cases.
 - [x] Finish eight plant exports and diagnose the grass topology failure (Stage 1).
-- [~] Check the Unreal import workflow for a generated species (Stage 2). Offline preflight passed, live UE import remains open.
+- [~] Check the Unreal import workflow for a generated species (Stage 2). Compare Walk leg rotation at six poses. Live UE import remains open.
 
 - [x] Generate [three grain sizes and crater rims](docs/lunar-web/README.md#fine-regolith-in-macro-3) at MACRO 3.
 - [~] [Bound Safari graphics memory](docs/lunar-web/README.md#safari-graphics-memory-at-the-horizon). The runaway peak was removed in the tested routes. The 1 GiB target remains open.
@@ -322,7 +324,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Dione sensitivity to delayed heat delivery and variable tidal power.
 - [x] Stage 1 items 3–5. Measure grass geometry against the original Q1 gates.
-- [ ] Resolve the common grass stem base and crossing blades.
+- [~] Grass stem caps are separate. Join the roots with a connected base and resolve residual blade crossings.
 - [x] Stage 2. Strengthen Unreal import preflight and distinguish editor evidence.
 
 - [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
@@ -376,6 +378,9 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Keep the session clock and solar phase stable during navigation.
 - [x] Stabilize aerial shadow coverage through grazing orbit tilts.
 - [x] Remove LRO toolbar shortcut and keep moving marker selection.
+- [x] Improve nearby grain relief and stone reflectance.
+- [ ] Verify the grazing chart transition on the original distant slope with STRATA enabled.
+- [x] Stabilize the LRO transition and preserve ground tone at fixed slant range.
 - [ ] Further reduce oblique polar contrast and the angular lip near 5.22690 N, 125.51516 W.
 - [x] Cover grazing shadows, horizon silhouettes and polar atlas joins.
 - [x] Preserve near terrain geometry and focus Macro 1 to 3 by depth.

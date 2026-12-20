@@ -45,6 +45,39 @@ struct SurfaceCharts {
         }
         first=-1;
     }
+    // A compact relief map for the finest three mips. Each mineral has
+    // one grey value and a tilted, elliptical cap. Wrap both edges so the
+    // same grain supplies the pigment and the light-facing slope at seams.
+    struct Grain { float h=0, tone=0; };
+    static std::vector<Grain> sand() {
+        std::vector<Grain> bed(side*side);
+        uint32_t state=0x5e7825abu;
+        auto sample=[&]() {
+            state^=state<<13;state^=state>>17;state^=state<<5;
+            return float(state>>8)/16777216.f;
+        };
+        for(int i=0;i<118000;++i) {
+            const float x=side*sample(),y=side*sample();
+            const float size=sample();
+            const float radius=1.2f+3.1f*size*size;
+            const float shear=.9f*sample()-.45f;
+            const float aspect=.73f+.62f*sample();
+            const float tone=sample();
+            const float height=radius*(.37f+.48f*sample());
+            for(int j=int(y-1.4f*radius);j<=y+1.4f*radius;++j) {
+                const float v=(j-y)/radius;
+                const float mid=x+shear*(j-y);
+                for(int k=int(mid-radius);k<=mid+radius;++k) {
+                    const float u=(k-mid)/radius;
+                    const float h=height*(1-u*u-aspect*v*v);
+                    auto& g=bed[(k&(side-1))+side*(j&(side-1))];
+                    if(h>g.h)g={h,90.f*(tone-.5f)};
+                }
+            }
+        }
+        return bed;
+    }
+
     void attach(aiverse::gfx::Device& dev,aiverse::render::Model& model) {
         namespace gfx=aiverse::gfx;
         if (!dust.tex.valid()) {
@@ -67,6 +100,7 @@ struct SurfaceCharts {
                 image->borrowedTexture=true;
             }
             std::vector<uint8_t> color(4*side*side),normal(color.size());
+            auto bed=sand();
             gfx::TextureUploadDesc upload{};
             for (int n=side;n>0;n/=2,++upload.mipLevel) {
                 auto hash=[](int x,int y,int size,uint32_t salt) {
@@ -101,15 +135,31 @@ struct SurfaceCharts {
                     // Sparse bright facets in a mixture of grey fines. Preserve
                     // contrast in the first mip without outlining every grain.
                     const float glint=n>=256 && stain>.934f ? 53.f : 0.f;
-                    const float pigment=amplitude*(33*h+20*stain+7*(l+r+a+b)+40*parent(i,j))+glint;
+                    float pigment=amplitude*(33*h+20*stain+7*(l+r+a+b)+40*parent(i,j))+glint;
+                    const float scale=amplitude*(.23f+.058f*stain);
+                    float dx=scale*(l-r),dy=scale*(a-b);
+                    if(n>=256) {
+                        auto at=[&](int x,int y){return bed[(x&(n-1))+n*(y&(n-1))];};
+                        const auto g=at(i,j);
+                        const float amount=float(n)/side;
+                        pigment=std::lerp(pigment,.52f*pigment+g.tone+16.f*(g.h-.95f),amount);
+                        dx+=.42f*(at(i-1,j).h-at(i+1,j).h)*amount;
+                        dy+=.42f*(at(i,j-1).h-at(i,j+1).h)*amount;
+                    }
                     color[k]=color[k+1]=color[k+2]=uint8_t(std::clamp(153+pigment,60.f,255.f));
                     color[k+3]=255;
-                    const float scale=amplitude*(.23f+.058f*stain);
-                    const auto v=aiverse::render::normalize(aiverse::render::float3{scale*(l-r),scale*(a-b),1});
+                    const auto v=aiverse::render::normalize(aiverse::render::float3{dx,dy,1});
                     normal[k]=uint8_t(127.5f*(1+v.x));
                     normal[k+1]=uint8_t(127.5f*(1+v.y));
                     normal[k+2]=uint8_t(127.5f*(1+v.z));
                     normal[k+3]=255;
+                }
+                // Preserve the position of each fleck when the sampler
+                // crosses a mip boundary. Compact in place in row order.
+                if(n>256)for(int j=0;j<n/2;++j)for(int i=0;i<n/2;++i) {
+                    const int k=2*(i+n*j);
+                    const auto a=bed[k],b=bed[k+1],c=bed[k+n],d=bed[k+n+1];
+                    bed[i+n/2*j]={.25f*(a.h+b.h+c.h+d.h),.25f*(a.tone+b.tone+c.tone+d.tone)};
                 }
                 upload.width=upload.height=n;
                 upload.rowPitchBytes=4*n;
@@ -156,7 +206,7 @@ struct SurfaceCharts {
             // A 3 m eye at a 12 m slant distance previously crossed the
             // same 2 m chart many times. Keep the 5/6 alias identical so
             // the change from local to regional sampling remains continuous.
-            const double width=local && index==2 ? .115 : local && index==3 ? .32 :
+            const double width=local && index==2 ? .041 : local && index==3 ? .32 :
                 local && index==4 ? .82 :
                 index==6 || (local && index==5) ? 6. :
                 index==7 ? 9.5 : .0138*std::pow(ratio,index);

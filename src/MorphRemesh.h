@@ -11,14 +11,29 @@ struct RemeshOptions {
     double gradation = .3;   // max growth of the target per unit distance
     int iterations = 6;
     // Triangle budget: when the curvature targets would give more faces than this,
-    // every target grows by the same factor (Q1 caps assets at 120 000 triangles;
-    // the remesher overshoots by up to ~20 %). 0 = no budget.
-    double budget = std::getenv("MORPH_BUDGET") ? std::atof(std::getenv("MORPH_BUDGET")) : 105000;  // MORPH_BUDGET=0: off
+    // every target grows by the same factor. This is a soft target, not a
+    // hard bound on the final export. 0 disables budget scaling.
+    static constexpr double defaultBudget = 105000;
+    double budget = std::getenv("MORPH_BUDGET") ? std::atof(std::getenv("MORPH_BUDGET")) : defaultBudget;
+
+    double bodyBudget(const Plan& plan) const {
+        // Axial animals without appendages have the smaller Q1 serpent budget.
+        // Leave game, explicit overrides and plans with other organs alone.
+        if (budget != defaultBudget || std::getenv("MORPH_BUDGET") ||
+            plan.parts.empty() || plan.parts.front().role != "body") return budget;
+        for (const Part& part : plan.parts) {
+            const auto& role = part.role;
+            if (part.plant || (role != "body" && role != "neck" && role != "head" &&
+                               role != "tail" && role != "sensor")) return budget;
+        }
+        return 80000;
+    }
 };
 
 class Remesher {
 public:
     Remesher(const Body& body, Mesh m, RemeshOptions opt = {}) : body(body), opt(opt) {
+        this->opt.budget = opt.bodyBudget(body.plan);
         pos = std::move(m.positions);
         int nf = (int)m.faces.size();
         to.resize(3*nf);

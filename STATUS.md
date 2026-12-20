@@ -21,11 +21,13 @@ SDK 0.1.0 ([CHANGELOG.md](CHANGELOG.md)). Схема ответа каждого
 
 [Генерация растений](docs/plant-memory.md) использует меньше памяти. Пик RSS кактуса
 в bake снизился с 2399 до 775 МиБ, кустарника в game с 1066 до 684 МиБ. GLB совпали побайтно.
-У травы восстановлена замкнутая сетка. Проверены ещё восемь экспортов растений в bake. Все восемь укладываются в ограничения числа треугольников, у всех остаются дефекты нормалей и резкие углы.
+Восемь экспортов растений в bake укладываются в лимиты треугольников. У травы на seed 42 и 43 исправлены нормали, резкие углы и пересечения стеблей. Для Q1 ещё нужно соединить основания в одну сетку и устранить пересечения листьев на 42.
 
 [Проверку геометрии Q1](docs/morph-runtime.md#bounded-joint-and-crease-correction-macos-arm64-16-dec-2026)
 прошли обе модели quadruped. На seed 42 и 43 число рёбер с углом свыше 30°
 снизилось с 30 и 54 до нуля. На fish и hexapod швы остались.
+У [змеи](docs/morph-runtime.md#axial-animal-budget) в bake теперь 69 840 и 69 834 треугольника
+при лимите 80 000. Проверки гладкости и наличия всех шести частей прошли на обоих seed.
 
 [Местные формы стад](docs/living.md#местные-формы-животных) сохраняют исходный
 биом при миграции и восстановлении снимка. В мире до трёх новых моделей на нишу,
@@ -433,7 +435,7 @@ PR вливаются в `main`. Ветка `codex/genesis-sdk-integration` по
 
 [S26](docs/dione/evolution.md) моделирует движение границы льда в 117 сценариях. При начальных 120 км льда и 5,04 ГВт приливного нагрева до замерзания проходит от 60 до 125 млн лет в зависимости от температуры ядра. Это условная модель с постоянным нагревом.
 
-[Импорт Unreal](docs/export.md) проверен на уровне входных файлов и тестов отчёта. Нужен запуск в UE 5.6.
+[Импорт Unreal](docs/export.md) проверен на уровне входных файлов и тестов отчёта, включая шесть углов поворота каждой кости ноги на Walk. Нужен запуск в UE 5.6.
 
 Safari WebGL 2, скомпонованные индексы STRATA. На маршруте с наклоном в MACRO 3 пиковый прирост WebContent составил 1940 МиБ. Цель 1 ГиБ остаётся открытой.
 
@@ -477,7 +479,7 @@ J и L меняют местное солнечное время, K возвра
 
 В веб-демо Луны есть режим Astronaut от первого лица, движение, прыжки, дыхание и 192 последних следа в памяти вкладки. Интерфейс на английском. Проверены 71 объект с геометрией и 79 областей контакта исходных моделей. Воронки, обломки, положение флагов и движения скафандра реконструированы. 39 дополнительных точек остаются без моделей. Проверки описаны в docs/lunar-web/README.md.
 В 25 местах падения обломки вынесены за неровный вал. При выборе точки сохраняются показания часов и направление Солнца в глобальной системе. На дистанции 2,1 км при пяти наклонах в Chrome WebGL 2 шаг карты теней составил 2,206 м. Дальность одной карты ограничена.
-LRO backdrop streaming, marker-only selection, Macro 1 to 3 depth focus, gravel midtones and wider grazing shadows tested in Chrome. Residual chart contrast and steep near-ground edges remain open.
+Chrome checked near grain relief at 3.4 cm and gravel at 28.9 m. The distant slope still needs a matching STRATA capture. LRO approach lighting and the 13.9 m tilt tone check passed in Chrome. LRO backdrop streaming, marker-only selection, Macro 1 to 3 depth focus, gravel midtones and wider grazing shadows tested in Chrome. Residual chart contrast and steep near-ground edges remain open.
 
 Staged lunar mesh, UV and gravel generation. Close rocks use their own relief and pigment maps. LRO fly-in releases on outward zoom. The Chrome WebGL2 approach trace and its limitations are in docs/lunar-web/README.md.
 
