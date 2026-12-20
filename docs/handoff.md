@@ -2,6 +2,11 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Луна · дальняя тень под курсором
+
+Код `64d5fbbadfc6b36eeb614f77fb2ab5b2ece36d1f`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=030426b) `030426bdd4f4e19110838322c9429dff78ca5219`. Обе страницы и пакеты сверены.
+В `tools/reproduce/lunar/Web.cpp` и `WebShadows.h` расширена глубина в сторону Солнца. В первой попытке тень терялась на высоте 126 м. Добавлена оценка дальнего горизонта по рельефу. [Замеры](lunar-web/README.md#distant-crater-shadows) в `tools/reproduce/lunar/web_shadow_flight.cjs`. 29 замеров под курсором на каждом бэкенде прошли. Проверены 16 м, 2 см, flight, в Safari измерены интервалы подачи кадров. Далее проверить частичное перекрытие диска Солнца на других склонах.
+
 ## Луна · тени на рассвете
 
 Код `1ecf125591c239f7f7940198afb6e0c2545845a8`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=9363585) `936358562c04ecd21c07df2a52f470a5d4ce9cec`. Обе страницы и пакеты сверены.
