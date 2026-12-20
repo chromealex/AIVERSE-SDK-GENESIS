@@ -2,6 +2,9 @@
 // GPU-TWIN: exempt — asset I/O, camera placement and existing rendering services.
 #include "FlightCamera.h"
 #include "LunarSky.h"
+#include "WebGround.h"
+#include "WebRegion.h"
+#include "WebShadows.h"
 #include "LanderFoil.h"
 #include "LunarGravel.h"
 #include "engine/core/ECS.h"
@@ -29,12 +32,16 @@ struct Apollo {
     render::Renderer3D renderer;
     render::Prisma prisma;
     gfx::Device* device=nullptr;
-    std::unique_ptr<render::Model> ground,lander,stones;
+    std::unique_ptr<render::Model> ground,lander,stones,globe,region;
     bool started=false,renderReady=false,postReady=false,ready=false;
     unsigned frames=0;
     double east=0,south=0,distance=0;
 
-    std::vector<float> axis,heights;
+    WebGround groundGrid;
+    std::vector<render::Material> appearance,bare,closeDust,grains;
+    bool surfaceReady=false;
+    int lastTier=-1;
+    double previous=orbitM;
 
     bool fail(const std::string& reason) {
         const std::string message="Apollo 11 initialization failed: "+reason;
@@ -52,27 +59,9 @@ struct Apollo {
             return !stream.bad();
         });
         if (!model || model->vertices.empty()) return fail(path+" decode");
-        // uploadModel can discard CPU geometry. Retain the one shared axis and Y samples.
         if (&model==&ground) {
-            // The glTF loader reindexes by triangle traversal, not by authored vertex order.
-            std::vector<render::float3> samples;
-            samples.reserve(model->vertices.size());
-            for (const auto& vertex:model->vertices) samples.push_back(vertex.pos);
-            std::sort(samples.begin(),samples.end(),[](auto a,auto b) {
-                return a.z==b.z ? a.x<b.x : a.z<b.z;
-            });
-            const size_t n=size_t(std::sqrt(samples.size()));
-            if (n<2 || n*n!=samples.size()) return fail(path+" grid dimensions");
-            for (size_t i=0;i<n;++i) {
-                const float x=samples[i].x;
-                if (i && x<=axis.back()) return fail(path+" grid axis");
-                axis.push_back(x);
-            }
-            for (const auto& sample:samples) {
-                const size_t i=heights.size();
-                if (sample.x!=axis[i%n] || sample.z!=axis[i/n]) return fail(path+" grid layout");
-                heights.push_back(sample.y);
-            }
+            if (!groundGrid.build(*model)) return fail("terrain grid");
+            groundGrid.finishes(*model,bare,appearance,closeDust,grains);
         }
         if (&model==&lander && !lunar::pleatLander(*model)) return fail(path+" blanket geometry");
         if (!render::uploadModel(*device,*model)) return fail(path+" upload");
@@ -80,25 +69,38 @@ struct Apollo {
         return true;
     }
 
-    // Sample the rendered triangle under the target and eye on the nonuniform grid.
-    double height(double x,double z) const {
-        const auto cell=[&](double v) -> size_t {
-            const size_t next=std::upper_bound(axis.begin(),axis.end(),v)-axis.begin();
-            return std::clamp<size_t>(next,1,axis.size()-1)-1;
-        };
-        const size_t i=cell(x),j=cell(z),n=axis.size(),a=i+n*j;
-        const double s=std::clamp((x-axis[i])/(axis[i+1]-axis[i]),0.,1.);
-        const double t=std::clamp((z-axis[j])/(axis[j+1]-axis[j]),0.,1.);
-        // geometry.mesh joins the top-right and bottom-left vertices.
-        if (s+t<=1) return heights[a]*(1-s-t)+heights[a+1]*s+heights[a+n]*t;
-        return heights[a+n+1]*(s+t-1)+heights[a+1]*(1-t)+heights[a+n]*(1-s);
+    bool prepareSurface(gfx::Device& dev) {
+        // Limit startup work to one scene resource per frame.
+        if (!ground) return load("landing.glb",ground);
+        if (!region) {
+            region=webRegion();
+            if (!region || !render::uploadModel(dev,*region)) return fail("regional upload");
+            // Share the resident surface maps without another download or upload.
+            region->images=ground->images;
+            for (auto& image:region->images) image.borrowedTexture=true;
+            auto& dust=region->materials.front();
+            dust=appearance.front();
+            dust.normalScale=.42f;
+            dust.baseColor.x*=1.21f; dust.baseColor.y*=1.21f; dust.baseColor.z*=1.21f;
+            dust.baseColor.w=1;
+            world.add<Body>(world.create(),Body{region.get()});
+        }
+        else if (!lander) return load("craft/lm.glb",lander);
+        else {
+            stones=gravel([this](double x,double z) { return groundGrid.height(x,z); },true);
+            if (!stones || stones->vertices.empty() || !render::uploadModel(dev,*stones))
+                return fail("gravel upload");
+            world.add<Body>(world.create(),Body{stones.get()});
+            surfaceReady=true;
+            EM_ASM({ Module['siteReady'](); });
+        }
+        return true;
     }
 
     bool init(gfx::Device& dev) {
         device=&dev;
         renderReady=renderer.init(dev);
         if (!renderReady) return fail("Renderer3D");
-        renderer.setShadowQuality(render::ShadowQuality::Medium);
         postReady=prisma.init(dev);
         if (!postReady) return fail("PRISMA");
         // PRISMA suppresses FXAA on frames with a successful temporal resolve.
@@ -107,16 +109,11 @@ struct Apollo {
             {"type":"fxaa"}]})"),Json());
         prisma.setQuality(render::PrismaQuality::High);
         prisma.setPhysicalSky(lunarSky(.67416*3.141592653589793/180.,1,true));
-        if (!load("landing.glb",ground) || !load("craft/lm.glb",lander)) return false;
-        stones=gravel([this](double x,double z) { return height(x,z); });
-        if (!stones || stones->vertices.empty() || !render::uploadModel(dev,*stones))
-            return fail("gravel upload");
-        world.add<Body>(world.create(),Body{stones.get()});
+        if (!load("globe.glb",globe)) return false;
         view=world.create();
         auto& nav=world.add<Navigation>(view);
-        nav.horizon=true;
         nav.azimuth=-2.;
-        nav.set(10.);
+        nav.set(orbitM);
         auto& light=renderer.lighting;
         light.sunDir={-1,.42f,.05f};
         light.sunColor={1.f,.994f,.985f};
@@ -125,7 +122,6 @@ struct Apollo {
         light.groundColor={.24f,.235f,.225f};
         light.fogColor={};
         light.fogDensity=0;
-        light.shadowSoftness=.006f;
         light.srgbModels=true;
         started=true;
         return true;
@@ -133,22 +129,64 @@ struct Apollo {
 
     void frame(gfx::Device& dev,double dt) {
         if (!started || !dev.framebufferWidth() || !dev.framebufferHeight()) return;
+        if (ready && !surfaceReady && EM_ASM_INT({return Module['siteAvailable']?1:0;}))
+            if (!prepareSurface(dev)) { started=false; return; }
         auto& nav=world.get<Navigation>(view);
-        if (!pilot.update(nav,std::clamp(dt,0.,.1))) pilot.cancel();
-        nav.goal=std::clamp(nav.goal,2.,120.);
-        nav.distance=std::clamp(nav.distance,2.,120.);
-        auto camera=nav.camera(1);
-        nav.place(camera,1,true,[this](double x,double z) { return height(x,z); });
-        camera.zFar=1200;
-        const float reach=std::max(camera.distance*1.25f,8.f);
-        renderer.setShadowBounds(camera.target+render::float3{-reach-12,-reach,-reach},
-                                 camera.target+render::float3{reach,reach,reach});
+        if (!pilot.update(nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
+        if (!surfaceReady) nav.distance=std::max(nav.distance,500000.);
+        if ((nav.distance>220 && nav.goal>220) || nav.distance<.35) nav.horizon=false;
+        const double d=nav.distance;
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
+        const float units=float(std::min(1.,1200./d));
+        const double walk=nav.horizon ? Navigation::blend(d,.35,3.)*(1-Navigation::blend(d,45.,220.)) : 0.;
+        auto pose=nav;
+        pose.horizon=false;
+        pose.azimuth+=1.30*walk;
+        auto camera=pose.camera(units);
+        camera.pitch=float(std::lerp(double(camera.pitch),std::clamp(.065+nav.tilt,-.35,1.52),walk));
+        // Keep the regional footprint inside the curved mesh at high altitude.
+        camera.pitch=std::max(camera.pitch,float(1.37*Navigation::blend(d,20000.,235000.)));
+        camera.fovY=float(std::lerp(double(camera.fovY),1.2,walk));
+        camera.zNear=float(d*units*(.10-.094*walk));
+        camera.zFar=float(std::max(80*d,walk>0?1600.:0.)*units);
+        // Keep the whole disk inside a portrait viewport too.
+        camera.fovY+=float(Navigation::blend(d,250000,orbitM)*
+            (2*std::atan(std::tan(.36)*std::max(1.,double(h)/w))-.70));
+        // Move the focal point off the nozzle before passing the landing
+        // gear. Remain in the same site frame all the way down to 2 cm.
+        pose.east-=6.*(1-Navigation::blend(d,2.,10.));
+        pose.place(camera,units,true,[this](double x,double z){ return groundGrid.height(x,z); });
+        camera.target.y+=float(1.65*walk);
+        // Aim at the disk centre on entry and at the landing site on descent.
+        const float focus=float(1737400.*units*Navigation::blend(d,650000.,orbitM));
+        camera.target.y-=focus;
+        camera.distance+=focus;
+        if (std::abs(std::log(d/previous))>.35) prisma.resetMotionHistory();
+        previous=d;
+        renderer.lighting.sunIntensity=float(1.73+.19*Navigation::blend(d,5000.,orbitM));
+        prisma.setPhysicalSky(lunarSky(.67416*3.141592653589793/180.,units,true));
+        webShadows(renderer,camera,d<=450);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
-        world.each<Body>([this](Entity id,const Body& body) {
+        renderer.setMacroAutoDetail(false);
+        const int tier=nav.showDetail && surfaceReady ? WebGround::detail(d) : 0;
+        world.each<Body>([&](Entity id,const Body& body) {
             render::ModelDraw draw;
             draw.model=body.model;
             draw.persistentId=id.packed();
+            draw.world=render::mat4::scale({units,units,units});
+            if (body.model==globe.get()) {
+                if (d<=480000) return;
+                const float radius=1737400.f*units;
+                draw.world=render::mat4::translate({0,-radius,0})*render::mat4::scale({radius,radius,radius});
+            } else {
+                if (!surfaceReady || d>480000) return;
+                if (body.model==region.get()) {
+                    if (d<100 && !walk) return;
+                    draw.flags=render::kDrawNoCastShadow;
+                } else if (body.model==ground.get()) {
+                    draw.materials=tier==3 ? &grains : tier==2 ? &closeDust : tier==1 ? &appearance : &bare;
+                } else if (d>2000) return;
+            }
             renderer.drawModel(draw);
         });
         gfx::PassDesc pass;
@@ -166,9 +204,10 @@ struct Apollo {
                         int(stats.temporalResolved),int(stats.temporalJittered),
                         stats.temporalResolved ? "TAA" : fxaa ? "FXAA" : "none");
         }
-        if (!ready || east!=nav.east || south!=nav.south || distance!=nav.distance) {
+        if (!ready || tier!=lastTier || east!=nav.east || south!=nav.south || distance!=nav.distance) {
+            lastTier=tier;
             east=nav.east; south=nav.south; distance=nav.distance;
-            EM_ASM({ if (Module['lunarPose']) Module['lunarPose']($0,$1,$2); },east,south,distance);
+            EM_ASM({ if (Module['lunarPose']) Module['lunarPose']($0,$1,$2,$3); },east,south,distance,tier);
         }
         if (!ready) {
             ready=true;
@@ -179,6 +218,8 @@ struct Apollo {
 
     void shutdown() {
         pilot.cancel();
+        if (globe) render::releaseModel(*device,*globe);
+        if (region) render::releaseModel(*device,*region);
         if (ground) render::releaseModel(*device,*ground);
         if (lander) render::releaseModel(*device,*lander);
         if (stones) render::releaseModel(*device,*stones);

@@ -96,8 +96,7 @@ finish of the procedural craft. Without that file the procedural LM is used.
 
 **Copernicus on demand.** The [default renderer](lunar-budget/README.md)
 keeps the active charts and rebuilds the adaptive grids when switching sites.
-The optional STRATA audit mode retains the older asynchronous chart loading
-and page accounting.
+When [prepared STRATA pages](lunar-strata.md) are present, fixed meshes stream cluster selections. Unprepared and moving meshes use the indexed path.
 
 **Shared textures.** The regolith and breccia maps are shared across visits.
 Only craft types used by the active missions are uploaded. Returning to

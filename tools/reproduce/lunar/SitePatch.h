@@ -12,6 +12,7 @@
 #pragma once
 #include "Regolith.h"
 #include "LunarGravel.h"
+#include "Terrain.h"
 #include "Sites.h"
 
 #include <cmath>
@@ -60,6 +61,7 @@ public:
     static float snapTo(float v) { return std::round(v/snap)*snap; }
     bool build(const std::vector<sites::Carve>& carves,uint32_t seed,std::function<float(float,float)> base,float cx=0,float cz=0) {
         shutdownCpu();
+        location=seed;
         baseHeight=std::move(base);
         ox=snapTo(cx);
         oz=snapTo(cz);
@@ -150,18 +152,29 @@ public:
                     model->vertices.size(),model->indices.size()/3,rocks.stones.size(),carved.size());
         return true;
     }
+    // Mobile patches turn over frequently. Keep them indexed and
+    // stream the immutable pad, its embedded rocks and surrounding rings.
+    // Loose chips can intersect, which violates STRATA seam certification.
+    uint32_t location=0;
+    std::array<std::unique_ptr<terrain::detail::Source>,5> cuts;
     bool upload(aiverse::gfx::Device& dev) {
         if (!model) return false;
         // All landing views stop at 2 m. Even at the maximum output
         // height the dust remains below the engine grain threshold.
         regolith::appearanceOnly(model->materials);
         for (auto& ring:rings) if (ring) regolith::appearanceOnly(ring->materials);
-        if (!shared::Library::get().upload(dev,*model)) { model.reset(); return false; }
-        if (chips && !r::uploadModel(dev,*chips)) {
-            r::releaseModel(dev,*model);
-            return false;
+        auto stage=[&](r::Model& m,size_t i,size_t budget) {
+            if (mobile) return shared::Library::get().upload(dev,m);
+            cuts[i]=std::make_unique<terrain::detail::Source>();
+            const std::string key=(fine ? "landing-fine-" : "landing-outer-")+std::to_string(location)+"-"+std::to_string(i);
+            return cuts[i]->bounded(dev,m,key,budget);
+        };
+        uploaded=true;
+        if (!stage(*model,0,fine ? 4u<<20 : 3u<<20) || (chips && !shared::Library::get().upload(dev,*chips))) {
+            release(dev); return false;
         }
-        for (auto& m:rings) if (m && !shared::Library::get().upload(dev,*m)) m.reset();
+        for (size_t i=0;i<rings.size();++i)
+            if (rings[i] && !stage(*rings[i],i+1,1u<<20)) { release(dev); return false; }
         // Keep overrides alive until the queued draws have been rendered.
         auto withoutDetail=[](const r::Model& src) {
             auto materials=src.materials;
@@ -175,6 +188,7 @@ public:
         return true;
     }
     void release(aiverse::gfx::Device& dev) {
+        for (auto& cut:cuts) if (cut) { cut->shutdown(dev); cut.reset(); }
         if (uploaded) for (auto& m:rings) if (m) r::releaseModel(dev,*m);
         for (auto& m:rings) m.reset();
         if (chips && uploaded) r::releaseModel(dev,*chips);
@@ -194,8 +208,23 @@ public:
         }
         return false;
     }
-    bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
+    bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance,terrain::WorldSurface& surface) {
         if (!ready()) return false;
+        auto submit=[&](r::ModelDraw& draw,size_t k) {
+            auto& stats=surface.submitted();
+            if (k<cuts.size() && cuts[k]) {
+                auto& cut=cuts[k];
+                cut->select(draw.world,surface.cameraPasses(),stats);
+                if (cut->alias) {
+                    draw.model=cut->alias.get();
+                    stats.strata=true;
+                }
+            }
+            renderer.drawModel(draw);
+            ++stats.drawn;
+            for (const auto& mesh:draw.model->meshes)
+                for (const auto& p:mesh.primitives) stats.triangles+=p.indexCount/3;
+        };
         bool submitted=false;
         // The two outer rings carry the craters between the 14 m patch and
         // the 1.9 km base facets; their rims dive under the globe.
@@ -208,7 +237,7 @@ public:
             d.persistentId=id+1+k;
             d.flags=r::kDrawNoCastShadow;
             d.world=r::mat4::scale({units,units,units});
-            renderer.drawModel(d);
+            submit(d,k+1);
             submitted=true;
         }
         if (distance>1500) return submitted;
@@ -217,12 +246,12 @@ public:
         if (!macro || units!=1) d.materials=&bare;
         d.persistentId=id;
         d.world=r::mat4::scale({units,units,units})*r::mat4::translate({ox,0,oz});
-        renderer.drawModel(d);
+        submit(d,0);
         if (chips && distance<=400) {
             d.model=chips.get();
             d.materials=nullptr;
             d.persistentId=id+5;
-            renderer.drawModel(d);
+            submit(d,5);
         }
         return true;
     }
@@ -704,9 +733,9 @@ class FollowPatch {
             return false;
         }
         void release(aiverse::gfx::Device& dev) { fine.release(dev); coarse.release(dev); }
-        bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
-            const bool outer=coarse.draw(renderer,id,units,macro,distance);
-            return fine.draw(renderer,id+16,units,macro,distance) || outer;
+        bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance,terrain::WorldSurface& surface) {
+            const bool outer=coarse.draw(renderer,id,units,macro,distance,surface);
+            return fine.draw(renderer,id+16,units,macro,distance,surface) || outer;
         }
     };
     struct Retired { Pair pair; int age; };
@@ -778,9 +807,9 @@ public:
             if (!wait) return;
         }
     }
-    bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance) {
-        const bool fixed=landing && landing->draw(renderer,id,units,macro,distance);
-        const bool moving=current && current->draw(renderer,id+32+uint64_t(generation&1023)*32,units,macro,distance);
+    bool draw(r::Renderer3D& renderer,uint64_t id,float units,bool macro,double distance,terrain::WorldSurface& surface) {
+        const bool fixed=landing && landing->draw(renderer,id,units,macro,distance,surface);
+        const bool moving=current && current->draw(renderer,id+32+uint64_t(generation&1023)*32,units,macro,distance,surface);
         return fixed || moving;
     }
     void release(aiverse::gfx::Device& dev) {

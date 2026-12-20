@@ -18,12 +18,20 @@ def require(ok, message):
 
 
 def adaptive_grid(row, site=False):
-    """The adaptive source submits ordinary indexed draws, never STRATA pages."""
+    """Check the submitted hierarchy or the explicit indexed fallback."""
     d=float(row["distanceM"])
     require("siteDrawn" in row and "mapLevel" in row, "missing adaptive telemetry")
-    require(all(int(row[key]) == 0 for key in
-                ("strata","nodes","pages","resident","requested","uploadedBytes","diskBytes")),
-            "unexpected STRATA traffic")
+    if int(row["strata"]):
+        require(int(row["strata"]) == 1 and
+                0 < int(row["nodes"]) <= int(row["resident"]) <= int(row["pages"]) and
+                all(int(row[k]) > 0 for k in ("requested", "drawn", "triangles", "uploadedBytes")),
+                "STRATA cut missing")
+        require(int(row["diskBytes"]) >= 0 and int(row["diskBytes"]) % 4 == 0,
+                "invalid page reads")
+    else:
+        require(all(int(row[key]) == 0 for key in
+                    ("nodes","pages","resident","requested","uploadedBytes","diskBytes")),
+                "unexpected STRATA traffic")
     require(int(row["siteDrawn"]) == int(site and d <= 110000), "site geometry")
     if (site and d>6000) or (not site and d>4):
         require(int(row["drawn"])>0 and int(row["triangles"])>0, "missing adaptive grid")
@@ -45,7 +53,7 @@ def levels(row, site=False, allow_native=False, adaptive=False):
         globe=d>98304/1.7 or (d>4 and layer==0)
     if adaptive and site and d<=6000:
         # A low grazing view can still see beyond the local rings.
-        globe=int(row["drawn"])>0
+        globe=int(row.get("globeDrawn",row["drawn"]))>0
     lod=([0] if globe else []) + ([layer] if layer >= 0 else [])
     if "siteDrawn" in row:
         require(int(row["siteDrawn"]) == int(site and d <= 110000), "site geometry")
@@ -84,7 +92,6 @@ def projected_grains(row):
 
 
 def validate(rows, disk, site=False, allow_native=False, adaptive=False):
-    require(not (disk and adaptive), "adaptive grids have no disk pages")
     require(len(rows) == len(DISTANCES), "missing capture")
     for i, (row, distance) in enumerate(zip(rows, DISTANCES)):
         if site:
@@ -95,6 +102,8 @@ def validate(rows, disk, site=False, allow_native=False, adaptive=False):
                 "unexpected camera stop")
         require(0 < float(row["nearM"]) < distance < float(row["farM"]), "target clipped")
         require(math.isclose(float(row["units"]), min(1., 200./distance)), "inconsistent scale")
+        if adaptive and disk and (site or distance > 4):
+            require(int(row["strata"]) == 1 and int(row["diskBytes"]) > 0, "missing disk pages")
         if not adaptive and i < (1 if site else 4):
             require(int(row["strata"]) == 1 and
                     0 < int(row["nodes"]) <= int(row["resident"]) <= int(row["pages"]) and
@@ -179,7 +188,7 @@ def check(frames, data, disk, out, site=False, allow_native=False, adaptive=Fals
                     require(compressed.mode == image.mode and compressed.tobytes() == image.tobytes(),
                             "pixels changed during compression")
     print(compare(*pair, site=site))
-    controls = ([(0,"pages","1"),(0,"strata","1"),(1,"drawn","0"),(0,"triangles","0")]
+    controls = ([(0,"pages","-1"),(0,"strata",str(1-int(rows[0]["strata"]))),(1,"drawn","0"),(0,"triangles","0")]
                 if adaptive else [(0,"nodes","0"),(0 if site else 1,"resident","0")])
     for i, key, bad in controls + [(4, "units", "0.5"),
                         (9, "granular3", "1" if site else "0"), (10, "macro3", "1"), (10, "pitch", "1.5")]:
@@ -200,6 +209,6 @@ if __name__ == "__main__":
     parser.add_argument("--disk", action="store_true", help="require verified on-disk STRATA reads")
     parser.add_argument("--site", action="store_true", help="audit a landing site capture with 2 m approach limit")
     parser.add_argument("--allow-native", action="store_true", help="accept explicit 1x frames without resolve where sky is enabled")
-    parser.add_argument("--adaptive", action="store_true", help="audit the bounded DEM grid without STRATA")
+    parser.add_argument("--adaptive", action="store_true", help="audit bounded DEM draws, including the indexed fallback")
     args = parser.parse_args()
     check(args.frames, args.data, args.disk, args.archive, args.site, args.allow_native, args.adaptive)

@@ -26,8 +26,9 @@ export GENESIS_LUNAR_CACHE="$BUILD_ROOT/lunar-stream"
 ```
 
 With the supplied V4 and V5 elevations, the [default demo](lunar-budget/README.md)
-uses adaptive grids and the visible pair of detail maps. The HUD shows
-STRATA OFF for this path. Set `GENESIS_LUNAR_AUDIT=1` for the older
+uses adaptive grids and the visible pair of detail maps. It streams prepared
+[STRATA pages](lunar-strata.md) automatically. Without them the HUD shows
+STRATA OFF and the source meshes draw directly. Set `GENESIS_LUNAR_AUDIT=1` for the older
 STRATA path. Its first run cooks geometry and may take several minutes.
 Keep the cache outside the checkout and use a fresh directory after changing
 the geometry. The adaptive path also uses that directory for compressed mip

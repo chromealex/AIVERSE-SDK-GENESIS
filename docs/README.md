@@ -99,6 +99,7 @@ Labels:
 
 ## Visual series
 
+- [Fly from orbit to 2 cm in a browser](lunar-web/README.md) or [prepare native STRATA pages](lunar-strata.md).
 - [Fly the current lunar demo and check the memory budget](lunar-budget/README.md).
 - [Inspect lunar spacecraft and memory measurements](lunar-craft/README.md).
 - [See the revised lunar descent](lunar-v3/README.md). Compare matching

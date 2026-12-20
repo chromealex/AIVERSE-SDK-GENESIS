@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.
 
 - [Fly around Apollo 11 in a browser](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) with WASD, wheel zoom, a vacuum sky, temporal AA and individually shaded foil folds.

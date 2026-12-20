@@ -45,7 +45,7 @@ struct Levels {
 struct Stats {
     Levels lod,depth,macro;
     unsigned drawn=0,nodes=0,pages=0,resident=0,requested=0;
-    bool strata=false,site=false;
+    bool strata=false,site=false,globe=false;
     int mapLevel=-1;
     float oldWeight=0;
     uint64_t uploadedBytes=0,triangles=0,diskBytes=0;
@@ -436,117 +436,6 @@ struct Grid {
 };
 
 
-// The intermediate height chart samples the same SLDEM measurements.
-// Below the measurement scale, deterministic AIVERSE GEN roughness and
-// dust are artist assumptions. Keep the 32 m rock bed clear of this mesh.
-struct Landing {
-    std::unique_ptr<r::Model> model;
-    std::vector<r::Material> toned,previous;
-    static float noise(double x,double z,double pitch,unsigned seed) {
-        return float(aiverse::gen::gradNoise2(int64_t(x*65536/pitch)+31717,
-                                             int64_t(z*65536/pitch)-1653,seed))/65536.f;
-    }
-    // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
-    // CPU only, on a worker thread; attach() then uploads it.
-    bool build(const Grid& land,const r::Material& surface,const fs::path& data,bool compact=false) {
-        constexpr int sourceWidth=1025;
-        std::vector<int16_t> h(sourceWidth*sourceWidth);
-        std::ifstream dem(data/"v3"/"summit.i16",std::ios::binary);
-        if (!dem.read(reinterpret_cast<char*>(h.data()),h.size()*2) || dem.peek()!=EOF) return false;
-        for (auto v:h) if (v>6000 || v < -8500) return false;
-        // Preserve the full central chart and the original height samples
-        // through 2.6 km. Only thin the distant skirt of the summit mesh.
-        std::vector<int> sourceIndex;
-        std::vector<double> axis;
-        for (int i=0;i<sourceWidth;++i) {
-            const int j=std::abs(i-512);
-            if (compact && ((j>192 && j%2) || (j>320 && j%4))) continue;
-            const auto x=.15*std::expm1(std::min(128,j)*.051)+39*std::max(j-128,0);
-            axis.push_back(i<512 ? -x : x);
-            sourceIndex.push_back(i);
-        }
-        const int w=int(axis.size());
-        model=std::make_unique<r::Model>();
-        auto& m=*model;
-        m.path="genesis/lunar/landing";
-        m.batching.autoLod=false;
-        m.images.resize(2*levels);   // lent by the region, which outlives this mesh
-        m.materials.push_back(surface);
-        m.vertices.resize(w*w);
-        m.indices.reserve(6*(w-1)*(w-1));
-        auto at=[&](int i,int j)->r::ModelVertex& {return m.vertices[size_t(j*w+i)];};
-        for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
-            const double x=axis[i],z=axis[j],s=std::hypot(x,z);
-            const double source=.5*h[sourceIndex[j]*sourceWidth+sourceIndex[i]]-land.centre-s*s/(2*radius);
-            const double pitch=std::min(39.,std::max(.4,.051*std::max(std::abs(x),std::abs(z))));
-            double rough=0;
-            for (int f=0;f<10;++f) {
-                const double scale=128*std::pow(.47,f);
-                const double weight=smooth(pitch,3*pitch,scale);
-                if (weight<=0) break;
-                auto p=noise(x,z,scale,850+f);
-                rough+=.027*scale*weight*p;
-            }
-            const double fade=smooth(15,140,s);
-            const double contact=smooth(12.8,15.6,s);
-            const double y=-.08+.068*contact+source*smooth(35,270,s)+rough*fade-400*smooth(13300,14900,s);
-            auto& v=at(i,j);
-            v.pos={float(x),float(y),float(z)};
-            v.uv=Grid::chart(x,z);
-            v.color=0xffffffffu;
-        }
-        for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
-            const auto a=at(std::max(i-1,0),j).pos,b=at(std::min(i+1,w-1),j).pos;
-            const auto c=at(i,std::max(j-1,0)).pos,d=at(i,std::min(j+1,w-1)).pos;
-            const float dx=(b.y-a.y)/(b.x-a.x),dz=(d.y-c.y)/(d.z-c.z);
-            auto& v=at(i,j);
-            v.nrm=r::normalize(r::float3{-dx,1,-dz});
-            const auto x=axis[i],z=axis[j];
-            const auto sphere=r::normalize(r::float3{float(x/radius),1,float(z/radius)});
-            v.nrm=r::normalize(r::lerp(v.nrm,sphere,float(smooth(20,250,std::hypot(x,z)))));
-            const auto tangent=r::normalize(r::float3{v.nrm.y,-v.nrm.x,0});
-            v.tangent={tangent.x,tangent.y,0,1};
-            const unsigned k=j*w+i;
-            if (i&&j) m.indices.insert(m.indices.end(),{k-w-1,k-1,k-w,k-w,k-1,k});
-        }
-        auto& p=m.meshes.emplace_back().primitives.emplace_back();
-        p.vertexCount=uint32_t(m.vertices.size());
-        p.indexCount=uint32_t(m.indices.size());
-        const auto count=regolith::Patch::addBelt(m,[&](float x,float z) {
-            auto cell=[&](float coord){return int(std::upper_bound(axis.begin(),axis.end(),coord)-axis.begin())-1;};
-            const int a=cell(x),b=cell(z);
-            const auto u=(x-axis[a])/(axis[a+1]-axis[a]),t=(z-axis[b])/(axis[b+1]-axis[b]);
-            auto h=[&](int dx,int dz){return at(a+dx,b+dz).pos.y;};
-            return float(u+t<=1 ? (1-u-t)*h(0,0)+u*h(1,0)+t*h(0,1)
-                                : (u+t-1)*h(1,1)+(1-u)*h(0,1)+(1-t)*h(1,0));
-        });
-        if (!count) return false;
-        std::printf("Landing belt: %zu rocks, %zu vertices.\n",count,m.vertices.size());
-        m.nodes.emplace_back().mesh=0;
-        m.finalize();
-        toned=m.materials;
-        return true;
-    }
-    bool attach(gfx::Device& dev,const std::vector<r::Image>& charts) {
-        std::copy_n(charts.begin(),2*levels,model->images.begin());
-        return shared::Library::get().upload(dev,*model);
-    }
-    void draw(r::Renderer3D& renderer,const r::mat4& world,Stats& stats,float shade) {
-        r::ModelDraw d;
-        bindMap(toned.front(),stats.mapLevel,shade);
-        d.materials=&toned;
-        d.model=model.get(); d.world=world;
-        renderer.drawModel(d);
-        fadeMap(renderer,d,stats,shade,previous);
-        ++stats.drawn;
-        for (const auto& p:model->meshes.front().primitives) stats.triangles+=p.indexCount/3;
-    }
-    void shutdown(gfx::Device& dev){
-        if (model) r::releaseModel(dev,*model);
-        model.reset();
-    }
-};
-
 struct Source {
     std::vector<r::Material> inset,centre;
     std::unique_ptr<r::Model> model;
@@ -760,6 +649,58 @@ struct Source {
                     vertexPages?" with vertex pages":"");
         return true;
     }
+    // Keep an ordinary vertex buffer and the fallback draw. Only the
+    // selected hierarchy indices use a root-pinned streaming arena.
+    bool bounded(gfx::Device& dev,r::Model& mesh,const std::string& key,size_t budget) {
+        const auto* flag=std::getenv("AIVERSE_STRATA");
+        auto upload=[&]{return shared::Library::get().upload(dev,mesh);};
+        if (flag && std::string_view(flag)=="off") return upload();
+        const auto* cache=std::getenv("GENESIS_LUNAR_CACHE");
+        if (!cache || !*cache) return upload();
+        const auto directory=fs::path(cache)/"bounded";
+        const auto path=(directory/st::DiskIndexPages::archiveFilename(key)).string();
+        const auto* prepare=std::getenv("GENESIS_LUNAR_COOK");
+        const bool cook=prepare && std::string_view(prepare)=="1";
+        // Never block a normal first visit on hierarchy construction.
+        if (!cook && !fs::exists(path))
+            return upload();
+        st::prepareStrataOnlySource(mesh);
+        st::CookIo io;
+        io.cookedOnly=!cook;
+        io.read=[directory](const std::string& file,std::string& data) {return read(directory/file,data);};
+        if (cook) {
+            fs::create_directories(directory);
+            io.writeDirectory=directory.string();
+        }
+        staging.setCookIo(std::move(io));
+        staging.setAllowPreparedRootLods(true);
+        const bool ok=staging.stage(key,mesh);
+        const auto* asset=staging.find(key);
+        if (!upload()) return false;
+        if (!ok || !asset) {
+            std::fprintf(stderr,"Lunar STRATA indexed fallback %s (%zu warnings)\n",key.c_str(),staging.warnings().size());
+            for (const auto& warning:staging.warnings()) std::fprintf(stderr,"%s\n",warning.c_str());
+            return true;
+        }
+        auto archive=std::make_shared<st::DiskIndexPages>();
+        auto open=[&]{return archive->open(path,*asset,1<<20,512);};
+        if (!open() && !(cook && st::DiskIndexPages::writeArchive(path,*asset) && open())) {
+            staging.clear();
+            std::fprintf(stderr,"Lunar STRATA page archive unavailable for %s, using indexed draw.\n",key.c_str());
+            return true;
+        }
+        streaming.setMergeAdjacentClusters(true);
+        streaming.setDebugCaptureEnabled(true);
+        std::string error;
+        nodes=unsigned(staging.stats().clusterNodes);
+        const auto cap=std::min<uint64_t>(budget,staging.stats().indexBytes);
+        active=streaming.stage(dev,mesh,*asset,&error,cap,true,512<<10,archive);
+        staging.releaseMeshUploadData();
+        if (active && archive) staging.discardArchivedCpuIndices(key);
+        std::printf("Lunar STRATA %s nodes=%u budget=%llu active=%d disk=%d %s\n",key.c_str(),
+                    nodes,(unsigned long long)cap,int(active),int(bool(archive)),error.c_str());
+        return true;
+    }
     void select(const r::mat4& world,const std::vector<st::PortablePassView>& view,Stats& stats) {
         alias.reset();
         if (!active) return;
@@ -769,7 +710,10 @@ struct Source {
             !streaming.updateResidency(demands)) return;
         auto next=std::make_unique<r::Model>();
         if (!streaming.prepareModel(world,view,false,*next,nullptr,&history,.12f)) return;
-        next->images.insert(next->images.end(),lent.begin(),lent.end());
+        if (!lent.empty()) {
+            next->images.resize(own);
+            next->images.insert(next->images.end(),lent.begin(),lent.end());
+        }
         alias=std::move(next);
         // Only a successful preparation publishes a new frontier.
         const auto levels=st::summarizeSelectionDepth(*streaming.debugAsset(),streaming.debugSelection());
@@ -820,9 +764,139 @@ struct Source {
         alias.reset();
         lent.clear();
         streaming.shutdown(dev);
+        active=vertexPages=false; history={}; nodes=0;
+        centre.clear(); inset.clear(); toned.clear(); previous.clear(); own=0;
         if (model) r::releaseModel(dev,*model);
         model.reset();
         staging.clear();
+    }
+};
+
+// The intermediate height chart samples the same SLDEM measurements.
+// Below the measurement scale, deterministic AIVERSE GEN roughness and
+// dust are artist assumptions. Keep the 32 m rock bed clear of this mesh.
+struct Landing {
+    std::unique_ptr<Source> cut;
+    std::unique_ptr<r::Model> model;
+    std::vector<r::Material> toned,previous;
+    static float noise(double x,double z,double pitch,unsigned seed) {
+        return float(aiverse::gen::gradNoise2(int64_t(x*65536/pitch)+31717,
+                                             int64_t(z*65536/pitch)-1653,seed))/65536.f;
+    }
+    // GPU-TWIN: exempt — one-time presentation asset import, no simulation.
+    // CPU only, on a worker thread; attach() then uploads it.
+    bool build(const Grid& land,const r::Material& surface,const fs::path& data,bool compact=false) {
+        constexpr int sourceWidth=1025;
+        std::vector<int16_t> h(sourceWidth*sourceWidth);
+        std::ifstream dem(data/"v3"/"summit.i16",std::ios::binary);
+        if (!dem.read(reinterpret_cast<char*>(h.data()),h.size()*2) || dem.peek()!=EOF) return false;
+        for (auto v:h) if (v>6000 || v < -8500) return false;
+        // Preserve the full central chart and the original height samples
+        // through 2.6 km. Only thin the distant skirt of the summit mesh.
+        std::vector<int> sourceIndex;
+        std::vector<double> axis;
+        for (int i=0;i<sourceWidth;++i) {
+            const int j=std::abs(i-512);
+            if (compact && ((j>192 && j%2) || (j>320 && j%4))) continue;
+            const auto x=.15*std::expm1(std::min(128,j)*.051)+39*std::max(j-128,0);
+            axis.push_back(i<512 ? -x : x);
+            sourceIndex.push_back(i);
+        }
+        const int w=int(axis.size());
+        model=std::make_unique<r::Model>();
+        auto& m=*model;
+        m.path="genesis/lunar/landing";
+        m.batching.autoLod=false;
+        m.images.resize(2*levels);   // lent by the region, which outlives this mesh
+        m.materials.push_back(surface);
+        m.vertices.resize(w*w);
+        m.indices.reserve(6*(w-1)*(w-1));
+        auto at=[&](int i,int j)->r::ModelVertex& {return m.vertices[size_t(j*w+i)];};
+        for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
+            const double x=axis[i],z=axis[j],s=std::hypot(x,z);
+            const double source=.5*h[sourceIndex[j]*sourceWidth+sourceIndex[i]]-land.centre-s*s/(2*radius);
+            const double pitch=std::min(39.,std::max(.4,.051*std::max(std::abs(x),std::abs(z))));
+            double rough=0;
+            for (int f=0;f<10;++f) {
+                const double scale=128*std::pow(.47,f);
+                const double weight=smooth(pitch,3*pitch,scale);
+                if (weight<=0) break;
+                auto p=noise(x,z,scale,850+f);
+                rough+=.027*scale*weight*p;
+            }
+            const double fade=smooth(15,140,s);
+            const double contact=smooth(12.8,15.6,s);
+            const double y=-.08+.068*contact+source*smooth(35,270,s)+rough*fade-400*smooth(13300,14900,s);
+            auto& v=at(i,j);
+            v.pos={float(x),float(y),float(z)};
+            v.uv=Grid::chart(x,z);
+            v.color=0xffffffffu;
+        }
+        for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
+            const auto a=at(std::max(i-1,0),j).pos,b=at(std::min(i+1,w-1),j).pos;
+            const auto c=at(i,std::max(j-1,0)).pos,d=at(i,std::min(j+1,w-1)).pos;
+            const float dx=(b.y-a.y)/(b.x-a.x),dz=(d.y-c.y)/(d.z-c.z);
+            auto& v=at(i,j);
+            v.nrm=r::normalize(r::float3{-dx,1,-dz});
+            const auto x=axis[i],z=axis[j];
+            const auto sphere=r::normalize(r::float3{float(x/radius),1,float(z/radius)});
+            v.nrm=r::normalize(r::lerp(v.nrm,sphere,float(smooth(20,250,std::hypot(x,z)))));
+            const auto tangent=r::normalize(r::float3{v.nrm.y,-v.nrm.x,0});
+            v.tangent={tangent.x,tangent.y,0,1};
+            const unsigned k=j*w+i;
+            if (i&&j) m.indices.insert(m.indices.end(),{k-w-1,k-1,k-w,k-w,k-1,k});
+        }
+        auto& p=m.meshes.emplace_back().primitives.emplace_back();
+        p.vertexCount=uint32_t(m.vertices.size());
+        p.indexCount=uint32_t(m.indices.size());
+        const auto count=regolith::Patch::addBelt(m,[&](float x,float z) {
+            auto cell=[&](float coord){return int(std::upper_bound(axis.begin(),axis.end(),coord)-axis.begin())-1;};
+            const int a=cell(x),b=cell(z);
+            const auto u=(x-axis[a])/(axis[a+1]-axis[a]),t=(z-axis[b])/(axis[b+1]-axis[b]);
+            auto h=[&](int dx,int dz){return at(a+dx,b+dz).pos.y;};
+            return float(u+t<=1 ? (1-u-t)*h(0,0)+u*h(1,0)+t*h(0,1)
+                                : (u+t-1)*h(1,1)+(1-u)*h(0,1)+(1-t)*h(1,0));
+        });
+        if (!count) return false;
+        std::printf("Landing belt: %zu rocks, %zu vertices.\n",count,m.vertices.size());
+        m.nodes.emplace_back().mesh=0;
+        m.finalize();
+        toned=m.materials;
+        return true;
+    }
+    bool attach(gfx::Device& dev,const std::vector<r::Image>& charts,bool compact=false) {
+        std::copy_n(charts.begin(),2*levels,model->images.begin());
+        if (compact) {
+            cut=std::make_unique<Source>();
+            return cut->bounded(dev,*model,"summit",20u<<20);
+        }
+        return shared::Library::get().upload(dev,*model);
+    }
+    void draw(r::Renderer3D& renderer,const r::mat4& world,Stats& stats,float shade,
+              const std::vector<st::PortablePassView>& passes) {
+        r::ModelDraw d;
+        bindMap(toned.front(),stats.mapLevel,shade);
+        d.materials=&toned;
+        d.model=model.get(); d.world=world;
+        if (cut) {
+            cut->select(world,passes,stats);
+            if (cut->alias) {
+                // Region replaces borrowed charts as distance changes.
+                std::copy_n(model->images.begin(),2*levels,cut->alias->images.begin());
+                d.model=cut->alias.get();
+                stats.strata=true;
+            }
+        }
+        renderer.drawModel(d);
+        fadeMap(renderer,d,stats,shade,previous);
+        ++stats.drawn;
+        for (const auto& mesh:d.model->meshes) for (const auto& p:mesh.primitives) stats.triangles+=p.indexCount/3;
+    }
+    void shutdown(gfx::Device& dev){
+        if (cut) cut->shutdown(dev);
+        cut.reset();
+        if (model) r::releaseModel(dev,*model);
+        model.reset();
     }
 };
 
@@ -910,13 +984,13 @@ public:
             }
         }
         if (landing && !mesh.model) {
-            if (!mesh.build(centre,surface,data,true) || !mesh.attach(dev,proxy.images)) {
+            if (!mesh.build(centre,surface,data,true) || !mesh.attach(dev,proxy.images,true)) {
                 stop(dev);
                 return false;
             }
         } else if (landing) {
             std::copy_n(proxy.images.begin(),2*levels,mesh.model->images.begin());
-            mesh.model->markMaterialChanged();
+            if (!mesh.cut || !mesh.cut->active) mesh.model->markMaterialChanged();
         }
         compactNormals=native;
         distantBasin=distant;
@@ -1194,11 +1268,12 @@ public:
         const bool global=budgeted() ? showGlobe : d>22000 || elsewhere;
         // A mesh-page globe has no resident geometry to fall back on, so it
         // keeps selecting clusters for as long as it is drawn.
-        if (!budgeted() && (d>420000 || (global && sphere.vertexPages))) sphere.select(world,passes,current);
+        if (budgeted() ? global : (d>420000 || (global && sphere.vertexPages))) sphere.select(world,passes,current);
         else sphere.alias.reset();
-        if (!budgeted() && regional && d>2200) crater.select(world,passes,current);
+        if (budgeted() ? showCrater : regional && d>2200) crater.select(world,passes,current);
         if (global) {
             sphere.draw(renderer,world,current);
+            current.globe=true;
             current.lod.add(0);
         }
         if (current.mapLevel>=0) current.lod.add(current.mapLevel);
@@ -1207,8 +1282,10 @@ public:
         const float k=gain(d);
         if (budgeted() ? showCrater : regional && d>2200) crater.draw(renderer,world,current,k);
         if (region.landing().model && (budgeted() ? showLanding : regional && d<1000000 && (!elsewhere || d>2200)))
-            region.landing().draw(renderer,world,current,k);
+            region.landing().draw(renderer,world,current,k,passes);
     }
+    Stats& submitted() {return current;}
+    const auto& cameraPasses() const {return passes;}
     const Stats& stats() const { return current; }
     void shutdown(gfx::Device& dev) {region.shutdown(dev);crater.shutdown(dev); sphere.shutdown(dev);}
 };

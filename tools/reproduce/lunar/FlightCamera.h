@@ -163,7 +163,7 @@ struct Pilot {
         }
         adapter.onEvent(e);
     }
-    bool update(Navigation& nav,double dt) {
+    bool update(Navigation& nav,double dt,bool boundedHorizon=true) {
         for (const auto& e:flow.update(float(dt))) {
             if (e.phase!=input::Phase::Triggered) continue;
             if (e.action=="Quit") return false;
@@ -204,7 +204,7 @@ struct Pilot {
             }
         }
         nav.tilt=std::clamp(nav.tilt,-.9,.9);
-        if (nav.horizon) nav.goal=std::clamp(nav.goal,2.,40.);
+        if (nav.horizon && boundedHorizon) nav.goal=std::clamp(nav.goal,2.,40.);
         nav.advance(dt);
         return true;
     }
