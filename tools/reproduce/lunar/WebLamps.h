@@ -36,15 +36,23 @@ inline float webLamps(aiverse::render::Renderer3D& renderer,
     const float setback=std::max(0.f,.12f-clearance)/std::max(.35f,-axis.y);
     r::PointLight beam{};
     beam.key=0x4c4d01u;
-    beam.pos=eye-axis*setback;
+    // Offset the emitter so the subject does not hide its own shadow.
+    // Aim back at the cursor intersection with the local ground plane.
+    const auto right=r::float3{std::cos(camera.yaw),0,-std::sin(camera.yaw)};
+    const float focus=std::clamp(clearance/std::max(.01f,-axis.y),
+                                 .1f*camera.distance,3.f*camera.distance);
+    const auto offset=right*std::min(.12f*focus,.85f*units);
+    const float retreat=std::max(setback,.29f-focus);
+    beam.pos=eye-axis*retreat+offset;
+    const auto aim=r::normalize(axis*(focus+retreat)-offset);
     beam.groundY=eye.y-clearance;
     beam.radius=std::max(3.f*camera.distance,8.f*std::max(.24f,clearance));
     beam.color={1.f,.985f,.96f};
     beam.intensity=power;
     // makeSpot accepts the full opening angle in degrees. Its smooth
     // cosine falloff is evaluated in both the light map and pixel shading.
-    beam.makeSpot(axis,camera.fovY*(.72f*180.f/3.14159265f),.52f);
-    beam.shadowMode=r::ShadowVisibilityMode::Off;
+    beam.makeSpot(aim,camera.fovY*(.72f*180.f/3.14159265f),.52f);
+    beam.shadowMode=r::ShadowVisibilityMode::Auto;
     renderer.lights.add(beam);
     return power;
 }

@@ -117,6 +117,8 @@ struct Pilot {
     input::InputFlow flow;
     platform::InputFlowAdapter adapter{flow};
     FlightTouch touch;
+    FlightTouch::ToolAt mouseHit=nullptr;
+    bool toggleAstronaut=false,jump=false,toggleSound=false,resetClock=false;
     bool touchPointer=false;
     float scaleX=1,scaleY=1;
     bool havePointer=false;
@@ -167,6 +169,8 @@ struct Pilot {
             context.bind("SolarTime",{Device::Keyboard,int(K::J)},{Modifier::negate()});
             context.bind("SolarTime",{Device::Keyboard,int(K::L)});
             press("SolarReset",K::K);
+            press("Astronaut",K::F);
+            press("Jump",K::Space);
             flow.defineAction({"AimBeam",ValueType::Axis2D});
             context.bind("AimBeam",{Device::MouseAxis,0});
             context.bind("AimBeam",{Device::MouseAxis,1},{Modifier::swapXY()});
@@ -225,7 +229,7 @@ struct Pilot {
             nav.tilt=0;
             if (nav.horizon) nav.set(16.);
         };
-        select=wheel=resetSite=false;
+        select=wheel=resetSite=toggleAstronaut=jump=toggleSound=resetClock=false;
         const auto& events=flow.update(float(dt));
         const bool boost=std::any_of(events.begin(),events.end(),[](const auto& e) {
             return e.action=="Boost" && e.phase==input::Phase::Triggered;
@@ -238,13 +242,20 @@ struct Pilot {
             if (e.phase!=input::Phase::Triggered) continue;
             if (e.action=="SolarTime")
                 nav.solarOffset=std::remainder(nav.solarOffset+2.*dt*e.value.x,24.);
-            if (e.action=="SolarReset") nav.solarOffset=0;
+            if (e.action=="SolarReset") { resetClock=true; nav.solarOffset=0; }
             if (e.action=="AimBeam" && havePointer) {
                 aiming=true;
                 aimX=lastX;
                 aimY=lastY;
             }
-            if (e.action=="SelectSurface") select=!dragged && havePointer;
+            if (e.action=="Astronaut") toggleAstronaut=true;
+            if (e.action=="Jump") jump=true;
+            if (e.action=="SelectSurface" && !dragged && havePointer) {
+                // Both pointers use the same passive HUD geometry and command path.
+                const int tool=mouseHit?mouseHit(lastX/scaleX,lastY/scaleY):FlightTouch::Scene;
+                if(tool) touch.press=tool;
+                else select=true;
+            }
             if (e.action=="Quit") return false;
             if (e.action=="Reset") reset();
             if (e.action=="Horizon") horizon();
@@ -303,9 +314,12 @@ struct Pilot {
             }
             if(key==FlightTouch::Earlier || key==FlightTouch::Later)
                 nav.solarOffset=std::remainder(nav.solarOffset+(key==FlightTouch::Earlier?-2.:2.)*step,24.);
-            if(t.press==FlightTouch::ResetTime)nav.solarOffset=0;
+            if(t.press==FlightTouch::ResetTime) { resetClock=true; nav.solarOffset=0; }
             if(t.press==FlightTouch::Horizon)horizon();
             if(t.press==FlightTouch::Orbit)reset();
+            if(t.press==FlightTouch::Astronaut)toggleAstronaut=true;
+            if(t.press==FlightTouch::Jump)jump=true;
+            if(t.press==FlightTouch::Sound)toggleSound=true;
             t.flush();
         }
         nav.tilt=std::clamp(nav.tilt,global && nav.horizon ? -1.52 : -.9,.9);

@@ -152,6 +152,9 @@ class WebTracks {
         }
     }
 public:
+    static Print boot(double u,double v) {
+        return imprint({0,0,1,0,0,0,1},u,v,.00825f);
+    }
     void clearContacts() { contacts.clear(); }
     void protect(float x,float z,float r) { contacts.push_back({x,z,r}); }
     bool prepare(const std::vector<float>& axis,double lat,double lon,double focusX=0) {

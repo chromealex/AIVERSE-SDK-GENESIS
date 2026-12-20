@@ -363,3 +363,12 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Stabilize aerial shadow latency and continuity during lunar descent.
 
 - [x] Keep distant sunward terrain in the aerial shadow volume during cursor zoom.
+
+- [x] Seat spacecraft supports, connect struts and preserve temporal AA and nearby spacecraft shadow coverage during ground-level camera tilt.
+- [x] Reconstruct impact sites and Apollo flags and the Eagle plaque, hide occluded markers and localize the lunar web UI in English.
+- [x] Match the low Sun reference with depth-tested optical rays.
+- [x] Cast inspection beam shadows at night.
+- [x] Astronaut mode with a suited walker, short running strides and lunar jumps.
+- [x] Helmet glass and breathing during EVA, with sound control.
+- [x] NASA suit materials, limited helmet motion, persistent walking and landing prints.
+- [x] Soften repeating terrain detail at low viewing angles.

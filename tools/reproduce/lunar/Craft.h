@@ -421,16 +421,32 @@ inline void strutLeg(Builder& b,Finish f,r::float3 hinge,r::float3 a,r::float3 c
     }
     b.ball(Grey,hinge,strut*1.55f,8);
     b.ball(Dark,foot,strut*1.43f,8);
-    // Concave contact plate, rolled edge and a flanged pivot socket.
-    const float h=.26f*padRadius;
-    b.disc(Grey,pad,padRadius*.58f,h*.34f,20);
-    b.tube(Silver,pad+up*(h*.30f),pad+up*h,padRadius*.57f,padRadius,20,false);
-    torus(b,Grey,pad+up*h,up,padRadius,.009f,20,4);
-    b.tube(Mylar,pad+up*(h*.34f),foot,strut*2.35f,strut*1.15f,12,true);
+    // One continuous section from the buried sole to the rolled lip,
+    // inner bowl and pivot socket. No overlapping cylinder end caps.
+    const float h=.26f*padRadius,sole=-.002f,flange=strut*2.35f;
+    constexpr int n=20;
+    for (int i=0;i<n;++i) {
+        const float u=6.2831853f*i/n,v=6.2831853f*((i+1)%n)/n;
+        auto at=[&](float r,float y,float a){ return pad+polar(r,a,y); };
+        const float base=.96f*padRadius;
+        b.tri(Grey,pad+up*sole,at(base,sole,v),at(base,sole,u));
+        float r=base,y=sole;
+        auto next=[&](Finish finish,float radius,float height) {
+            b.quad(finish,at(r,y,u),at(r,y,v),at(radius,height,v),at(radius,height,u));
+            r=radius; y=height;
+        };
+        next(Silver,padRadius,h-.009f);
+        next(Grey,padRadius+.009f,h);
+        next(Grey,padRadius,h+.009f);
+        next(Grey,padRadius-.009f,h);
+        next(Silver,.84f*padRadius,.34f*h);
+        next(Grey,flange,.34f*h);
+        next(Mylar,strut*1.15f,.14f);
+    }
     for (int k=0;k<6;++k) {
         const float angle=k*1.04719755f;
-        b.rod(Grey,pad+polar(padRadius*.47f,angle,h*.38f),
-                   pad+polar(padRadius*.91f,angle,h*.90f),.009f);
+        b.rod(Grey,pad+polar(flange,angle,h*.38f),
+                   pad+polar(padRadius*.95f,angle,h*.90f),.009f);
     }
 }
 inline void nozzle(Builder& b,r::float3 c,float throat,float exit,float length) {
@@ -569,9 +585,13 @@ inline void lrv(Builder& b) {
         const float x=(i&1) ? .915f : -.915f,z=(i&2) ? 1.145f : -1.145f,s=(i&1)?1.f:-1.f;
         wheel(b,Grey,{x,.41f,z},.41f,.23f,8,18,true);
         // Double wishbone and traction drive.
-        for (float y:{.38f,.56f}) {
-            b.rod(Silver,{s*.56f,y,z-.18f},{x-s*.12f,.45f,z},.014f);
-            b.rod(Silver,{s*.56f,y,z+.18f},{x-s*.12f,.45f,z},.014f);
+        // Locate both inboard pivots on the side rails, including the
+        // outboard end of the wishbone at the front and rear of the frame.
+        for (float dz:{.03f,.30f}) {
+            const float mount=z-std::copysign(dz,z);
+            b.rod(Silver,{s*.56f,.38f,mount},{s*.56f,.56f,mount},.021f);
+            for (float y:{.38f,.56f})
+                b.rod(Silver,{s*.56f,y,mount},{x-s*.12f,.45f,z},.014f);
         }
         b.tube(Dark,{x-s*.16f,.41f,z},{x-s*.09f,.41f,z},.11f,.11f,12,true);
         // Fender over the top half of the wheel.
@@ -697,7 +717,7 @@ inline void lunokhod(Builder& b) {
     b.box(Silver,{0,.42f,0},{.66f,.08f,1.12f});                     // chassis
     for (float x:{-.80f,.80f}) for (float z:{-1.11f,-.37f,.37f,1.11f}) {
         wheel(b,Grey,{x,.255f,z},.255f,.20f,8,12,false);
-        b.tube(Dark,{x*.86f,.255f,z},{x*.78f,.255f,z},.07f,.07f,10,true);   // hub motor
+        b.tube(Dark,{x*.875f,.255f,z},{x*.78f,.255f,z},.07f,.07f,10,true);   // hub motor
         b.rod(Silver,{x*.78f,.255f,z},{x*.66f,.40f,z},.02f);
     }
     // Hinged lid opened back over the rear: solar cells inside.
@@ -779,7 +799,11 @@ inline void surveyor(Builder& b) {
         b.rod(Silver,polar(.95f,a,.85f),{0,3.0f,0},.025f);
         b.rod(Silver,polar(.95f,a,.85f),polar(.55f,c,1.9f),.018f);
         b.rod(Silver,polar(.55f,a,1.9f),polar(.55f,c,1.9f),.018f);
-        strutLeg(b,Silver,polar(.95f,a,.85f),polar(.55f,a+.4f,1.3f),polar(.55f,a-.4f,1.3f),polar(2.15f,a,0),.30f,.045f);
+        // The two stays terminate on the adjacent lower frame rails.
+        const auto hinge=polar(.95f,a,.85f);
+        auto mount=[&](float angle){ return hinge+(polar(.95f,angle,.85f)-hinge)*.23f; };
+        strutLeg(b,Silver,hinge,mount(c),mount(a-2.0943951f),polar(2.15f,a,0),.30f,.045f);
+        b.rod(Grey,hinge,polar(1.f,a,.62f),.025f);
         b.box(Grey,polar(1.0f,a,.62f),{.06f,.06f,.06f});                // crushable block
         nozzle(b,polar(.75f,a+1.0472f,.80f),.03f,.07f,.22f);            // vernier
         const auto tank=polar(.55f,a+1.0472f,1.05f);

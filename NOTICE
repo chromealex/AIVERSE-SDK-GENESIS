@@ -10,3 +10,7 @@ docs/lunar/craft/lm.glb is derived from the "Apollo Lunar Module" model of
 NASA 3D Resources (https://github.com/nasa/NASA-3D-Resources), used under the
 NASA media usage guidelines; it is not covered by this licence and does not
 imply NASA endorsement.
+
+docs/lunar/craft/astronaut.glb is Astronaut by DigitalSpace Corporation from
+NASA 3D Resources. The GENESIS adaptation in astronaut-rig.glb adds a skeleton,
+skin weights and new garment materials. No endorsement is implied.

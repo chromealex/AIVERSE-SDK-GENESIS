@@ -34,10 +34,11 @@ inline float distantSunVisibility(double x,double z,double distance,
 
 // WebGL 2 cannot bind the desktop virtual sun atlas and page table.
 // Fit the available directional map in local landing metres before beginScene.
+template<class Sites>
 inline void webShadows(aiverse::render::Renderer3D& renderer,
                        const aiverse::render::Camera3D& camera,
                        const aiverse::render::Camera3D& view,
-                       bool local,bool lander,bool virtualSun,float units,float regional) {
+                       bool local,const Sites& sites,bool virtualSun,float units,float regional) {
     namespace r=aiverse::render;
     const auto quality=local ? r::ShadowQuality::High : r::ShadowQuality::Off;
     if (renderer.shadowQuality()!=quality) renderer.setShadowQuality(quality);
@@ -101,18 +102,33 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
         centre=centre+(flat-sun*r::dot(flat,sun))*ahead;
     }
     auto lo=centre-half,hi=centre+half;
-    // At walking scale keep the landing pads and the entire down-sun
-    // projection in the same map even when panning away from the vehicle.
-    // Close inspection instead fits the receiver patch, with the same depth.
-    if (lander && d>=2.f*metric && std::hypot(camera.target.x,camera.target.z)<reach+18.f*metric) {
-        const float pads=5.f*metric;
-        const float dx=-sun.x*casterDepth,dz=-sun.z*casterDepth;
-        lo.x=std::min(lo.x,-pads+std::min(0.f,dx));
-        hi.x=std::max(hi.x, pads+std::max(0.f,dx));
-        lo.z=std::min(lo.z,-pads+std::min(0.f,dz));
-        hi.z=std::max(hi.z, pads+std::max(0.f,dz));
-        lo.y=std::min(lo.y,-metric);
-        hi.y=std::max(hi.y,5.f*metric);
+    // A close receiver can be only centimetres wide when looking along
+    // the ground. Include nearby vehicles independently of eye clearance.
+    // Parallel light rays project the body and its shadow to the same UVs.
+    if (!virtualSun && view.distance<60.f*units) {
+        for (const auto& site:sites) {
+            if (!site.near || !site.family || !site.family->mesh) continue;
+            const auto& mesh=*site.family->mesh;
+            const auto a=mesh.boundsMin,b=mesh.boundsMax;
+            const float radius=std::max(.25f,.5f*r::length(b-a))*units;
+            const auto mid=(site.position+site.attitude.transformPoint((a+b)*.5f))*units;
+            const auto delta=mid-view.target;
+            const auto lateral=delta-sun*r::dot(delta,sun);
+            // Fade only outside the projected silhouette. Bound the depth
+            // as well so a distant aligned vehicle cannot dilute contact.
+            const float margin=radius+std::min(view.distance,4.f*units);
+            const float weight=(1.f-smooth((r::length(lateral)/margin-1.5f)/1.5f))*
+                (1.f-smooth((r::length(delta)/margin-4.f)/4.f))*
+                (1.f-smooth((view.distance/units-30.f)/30.f));
+            if (weight<=0.f) continue;
+            for (int i=0;i<8;++i) {
+                const r::float3 corner{i&1?b.x:a.x,i&2?b.y:a.y,i&4?b.z:a.z};
+                const auto p=(site.position+site.attitude.transformPoint(corner))*units;
+                const auto q=centre+(p-centre)*weight;
+                lo={std::min(lo.x,q.x),std::min(lo.y,q.y),std::min(lo.z,q.z)};
+                hi={std::max(hi.x,q.x),std::max(hi.y,q.y),std::max(hi.z,q.z)};
+            }
+        }
     }
     // Renderer3D rejects the entire fit if ANY padding is below 1 cm.
     // Leaving the previous view's metre-scale padding in place turns a

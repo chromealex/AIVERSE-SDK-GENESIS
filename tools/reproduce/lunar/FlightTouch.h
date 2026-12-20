@@ -12,7 +12,7 @@ struct FlightTouch {
     ToolAt hit=nullptr;
     aiverse::lib::gameplay::inputflow::InputFlow flow;
     aiverse::platform::InputFlowAdapter adapter{flow};
-    enum Tool { Scene, Closer, Farther, Horizon, Orbit, Earlier, Later, ResetTime };
+    enum Tool { Scene, Closer, Farther, Horizon, Orbit, Earlier, Later, ResetTime, Astronaut, Jump, Sound };
     int tool=Scene,press=Scene;
     bool primary=false,second=false,blocked=false,drag=false,tap=false,used=false;
     float x=0,y=0,originX=0,originY=0,midX=0,midY=0;
