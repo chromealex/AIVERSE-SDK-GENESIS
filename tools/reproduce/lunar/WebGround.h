@@ -19,9 +19,9 @@ public:
 private:
     static constexpr double tau=2*std::numbers::pi;
     using Point=aiverse::render::float3;
-    std::vector<Point> positions,coreNormals;
+    std::vector<Point> positions,meshNormals;
     using UV=decltype(aiverse::render::ModelVertex{}.uv);
-    std::vector<UV> coreUV;
+    std::vector<UV> meshUV;
     std::vector<uint8_t> pigments;
     WebTracks tracks;
     std::vector<uint32_t> seam;
@@ -148,12 +148,12 @@ public:
             v.nrm=r::normalize(v.nrm);
             terrainUV(v);
         }
-        coreNormals.resize(coreSize);
-        coreUV.resize(coreSize);
-        pigments.resize(coreSize);
-        for (size_t i=0;i<coreSize;++i) {
-            coreNormals[i]=m.vertices[i].nrm;
-            coreUV[i]=m.vertices[i].uv;
+        meshNormals.resize(positions.size());
+        meshUV.resize(positions.size());
+        pigments.resize(positions.size());
+        for (size_t i=0;i<positions.size();++i) {
+            meshNormals[i]=m.vertices[i].nrm;
+            meshUV[i]=m.vertices[i].uv;
             pigments[i]=uint8_t(m.vertices[i].color&255);
         }
         m.meshes[0]={};
@@ -170,11 +170,11 @@ public:
     // differentiating the large triangles again would expose every edge.
     Point smoothNormal(double x,double z,float* pigment=nullptr,UV* uv=nullptr) const {
         using aiverse::render::normalize;
-        if (coreNormals.empty()) return {0,1,0};
+        if (meshNormals.empty()) return {0,1,0};
         if (std::max(std::abs(x),std::abs(z))>axis.back()) {
-            constexpr double t=.25;
-            return normalize(Point{float(height(x-t,z)-height(x+t,z)),float(2*t),
-                                   float(height(x,z-t)-height(x,z+t))});
+            WebTracks::Hit q{};
+            height(x,z,&q);
+            return attributes(q,pigment,uv);
         }
         auto cell=[&](double v) {
             const int upper=int(std::upper_bound(axis.begin(),axis.end(),v)-axis.begin());
@@ -183,7 +183,6 @@ public:
         const int i=cell(x),j=cell(z),a=i+n*j;
         const float u=float((x-axis[i])/(axis[i+1]-axis[i]));
         const float v=float((z-axis[j])/(axis[j+1]-axis[j]));
-        const auto& N=coreNormals;
         WebTracks::Hit q;
         // Follow the same triangle and barycentric weights as the
         // host rasterizer. Re-evaluating the nonlinear chart on a denser
@@ -196,15 +195,19 @@ public:
             } else if (u+v<=1) q={k,k+1,k+n,1-u-v,u,v};
             else q={k+n+1,k+1,k+n,u+v-1,1-v,1-u};
         }
+        return attributes(q,pigment,uv);
+    }
+    Point attributes(const WebTracks::Hit& q,float* pigment,UV* uv) const {
+        const auto& N=meshNormals;
         if (pigment) *pigment=(pigments[q.a]*q.x+pigments[q.b]*q.y+pigments[q.c]*q.z)/
             std::max(1.f,255*groundTint);
         if (uv) {
-            const auto& A=coreUV[q.a];
-            const auto& B=coreUV[q.b];
-            const auto& C=coreUV[q.c];
+            const auto& A=meshUV[q.a];
+            const auto& B=meshUV[q.b];
+            const auto& C=meshUV[q.c];
             *uv={A.x*q.x+B.x*q.y+C.x*q.z,A.y*q.x+B.y*q.y+C.y*q.z};
         }
-        return normalize(N[q.a]*q.x+N[q.b]*q.y+N[q.c]*q.z);
+        return aiverse::render::normalize(N[q.a]*q.x+N[q.b]*q.y+N[q.c]*q.z);
     }
 
     bool touchesSole(double x,double z,float radius) const {
@@ -213,7 +216,7 @@ public:
 
     // Use the uploaded triangle planes, even outside the uniform core.
     // The angular column and a binary search identify the ring quad.
-    double height(double x,double z) const {
+    double height(double x,double z,WebTracks::Hit* ringHit=nullptr) const {
         if (positions.empty()) return 0;
         if (std::max(std::abs(x),std::abs(z))>axis.back()) {
             double turn=std::atan2(z,x)/tau+.125;
@@ -233,6 +236,11 @@ public:
             }
             auto plane=[&](const Point& a,const Point& b,const Point& c) {
                 const double u=orient(b,c),v=orient(c,a),w=orient(a,b);
+                if (ringHit) {
+                    const auto index=[&](const Point& p){return uint32_t(&p-positions.data());};
+                    const double inv=1./(u+v+w);
+                    *ringHit={index(a),index(b),index(c),float(u*inv),float(v*inv),float(w*inv)};
+                }
                 return (u*a.y+v*b.y+w*c.y)/(u+v+w);
             };
             if (lo==0) {

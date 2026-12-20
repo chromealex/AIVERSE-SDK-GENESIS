@@ -11,6 +11,45 @@
 #include <vector>
 
 namespace lunar::flight {
+// A shared derivative at each DEM sample keeps neighbouring slopes
+// continuous under low-angle light. Limit tangents at extrema to avoid
+// adding a ridge around a crater or cutting below its measured floor.
+inline float heightSegment(float a,float b,float c,float d,float t) {
+    auto tangent=[](float x,float y) {
+        return x*y>0.f ? 2.f*x*y/(x+y) : 0.f;
+    };
+    const float l=tangent(b-a,c-b),r=tangent(c-b,d-c);
+    return b+t*(l+t*(3.f*(c-b)-2.f*l-r+t*(l+r-2.f*(c-b))));
+}
+
+template<int cols,int rows,bool global>
+float sampleHeight(const std::vector<int16_t>& q,double x,double y,
+                   const std::array<float,2>* caps=nullptr) {
+    const int i=int(std::floor(x)),j=int(std::floor(y));
+    const float u=float(x-i),v=float(y-j);
+    auto row=[&](int k) {
+        int start=i;
+        if constexpr(global) {
+            if (k<0 || k>=rows) {
+                k=k<0 ? -1-k : 2*rows-1-k;
+                start+=cols/2;
+            }
+        } else k=std::clamp(k,0,rows-1);
+        const auto* p=q.data()+k*cols;
+        auto get=[&](int a) {
+            if constexpr(global) return p[(start+a+cols)%cols];
+            else return p[std::clamp(start+a,0,cols-1)];
+        };
+        return heightSegment(get(-1),get(0),get(1),get(2),u);
+    };
+    const float h=heightSegment(row(j-1),row(j),row(j+1),row(j+2),v);
+    if constexpr(global) {
+        const float t=std::clamp(float(2*std::min(y+.5,rows-.5-y)),0.f,1.f);
+        if(t<1 && caps) return std::lerp((*caps)[y>rows/2],h,t*t*(3-2*t));
+    }
+    return h;
+}
+
 class WebAtlas {
     static constexpr int w=2880,h=1440,cw=1920,ch=960,n=1025,c=456;
     static constexpr double pi=std::numbers::pi;
@@ -140,7 +179,7 @@ public:
         double u=.5+lon/(2*pi);
         u-=std::floor(u);
         const double v=std::clamp(.5-lat/pi,0.,1.);
-        float z=interpolate<w,h>(globe,u*w-.5,v*h-.5,&poleHeight);
+        float z=sampleHeight<w,h,true>(globe,u*w-.5,v*h-.5,&poleHeight);
         float y=interpolate<cw,ch>(colour,u*cw-.5,v*ch-.5,&poleColour);
         const double dx=(u-.5)*360+20.08,dy=(v-.5)*180+9.62;
         const double edge=std::max(std::abs(dx),std::abs(dy));
@@ -149,7 +188,7 @@ public:
             // both end vertices, whereas the LROC colour cells are centred.
             const float a=std::min(1.f,float((3-edge)*4)),t=a*a*(3-2*a);
             const double x=(dx+3)/6,s=(dy+3)/6;
-            z+=t*(interpolate<n,n>(crater,x*(n-1),s*(n-1))-z);
+            z+=t*(sampleHeight<n,n,false>(crater,x*(n-1),s*(n-1))-z);
             y+=t*(interpolate<c,c>(localColour,std::clamp(x*c-.5,0.,c-1.),
                                               std::clamp(s*c-.5,0.,c-1.))-y);
         }

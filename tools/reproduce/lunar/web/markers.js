@@ -16,7 +16,7 @@ Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance)=>{
   const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
   pins=[]; hoverPin=null; selectedSite=-1;
   markerList.hidden=true;
-  if(distance>=235000)for(let i=0;i<sites.length;++i){
+  if(distance>=270000)for(let i=0;i<sites.length;++i){
     const phi=sites[i][2]*rad,dl=sites[i][3]*rad-lon;
     const north=Math.sin(phi),along=Math.cos(phi)*Math.cos(dl);
     const x=Math.cos(phi)*Math.sin(dl),y=cl*along+sl*north,z=sl*along-cl*north;

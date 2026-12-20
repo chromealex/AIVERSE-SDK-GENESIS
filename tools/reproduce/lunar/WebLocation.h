@@ -75,6 +75,15 @@ struct WebLocation {
         return {std::atan2(north,std::hypot(along,east)),
                 std::remainder(lon+std::atan2(east,along),360*rad)};
     }
+    // Keep the entire skyline in range at every local pitch. Clipping
+    // must not change by three orders of magnitude on a one-pixel drag.
+    static constexpr double localOnly=270000., globeOnly=625000.;
+    static float farPlane(double distance,double units) {
+        return float(std::max(80*distance,1600.)*units);
+    }
+    static double globeWeight(double distance) {
+        return Navigation::blend(distance,localOnly,globeOnly);
+    }
     static float pitch(const Navigation& nav,double walk) {
         const double d=nav.distance;
         const double level=.90+.56*Navigation::blend(d,20000.,3200000.)
@@ -93,7 +102,7 @@ struct WebLocation {
     template<class Height>
     static Inspection inspect(render::Camera3D& c,double units,double walk,Height terrain) {
         const double radius=c.distance/units;
-        if (radius>=235000.) return {radius,c.target.x/units,c.target.z/units};
+        if (radius>=globeOnly) return {radius,c.target.x/units,c.target.z/units};
         const double base=terrain(c.target.x/units,c.target.z/units);
         auto eye=c.eye();
         const auto floor=[&] { return terrain(eye.x/units,eye.z/units); };
@@ -171,7 +180,7 @@ struct WebLocation {
         // centre pixels must retain the selected site's guided descent.
         const bool centre=std::abs(2*pilot.lastX-w)<=1 && std::abs(2*pilot.lastY-h)<=1;
         if (!radius || centre || std::abs(u)>float(w)/h || std::abs(v)>1) return;
-        if (old.distance>=235000.) {
+        if (old.distance>=globeOnly) {
             render::float3 hit;
             if (!spherePoint(previous,u,v,radius,float(previousDatum*previousUnits),hit)) return;
             const auto q=render::mat4::rotateX(float(-lat)).transformPoint(hit);
@@ -234,7 +243,7 @@ struct WebLocation {
         const double x=radial*std::sin(dl);
         const double z=radial*std::cos(dl)*std::sin(lat)-moon*std::sin(cursor.site.lat)*std::cos(lat);
         const double sag=-(x*x+z*z)/(moon+std::sqrt(std::max(0.,moon*moon-x*x-z*z)));
-        const double y=std::lerp(terrain(x,z),sag-datum,Navigation::blend(nav.distance,115000.,235000.));
+        const double y=std::lerp(terrain(x,z),sag-datum,globeWeight(nav.distance));
         for (int i=0;;++i) {
             c=base;
             pose.place(c,units,true,terrain,true);
@@ -316,6 +325,18 @@ struct WebLocation {
 // Exercise the web InputFlow context in the native camera test as well.
 inline void verifyWebLocation() {
     auto require=[](bool pass) { if (!pass) throw std::runtime_error("lunar globe navigation"); };
+    for (double d:{.02,.021,.10,.523,1.,17.,20.}) {
+        require(WebLocation::farPlane(d,1.)==1600.f);
+        require(WebLocation::farPlane(d,128.)==204800.f);
+    }
+    for (double d:{250300.,173800.,114000.}) require(WebLocation::globeWeight(d)==0.);
+    double last=0;
+    for (int d=0;d<=650000;d+=1000) {
+        const double w=WebLocation::globeWeight(d);
+        require(w>=last && w-last<.005);
+        last=w;
+    }
+    require(last==1);
     // Wheel events retain a geographic surface point through an oblique
     // descent and its reverse, including a GPU unit change at macro scale.
     {

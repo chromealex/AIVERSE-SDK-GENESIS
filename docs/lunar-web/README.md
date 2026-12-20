@@ -28,7 +28,7 @@ Earlier comparison frames
 
 ## Orbital markers
 
-At radii of 235 km and above, hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 37 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. Only the Apollo 11 landing vehicle has geometry in the web scene.
+At radii of 270 km and above, hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 37 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. Only the Apollo 11 landing vehicle has geometry in the web scene.
 
 ## Ground clearance and focus
 
@@ -87,7 +87,17 @@ Run `python3 tools/reproduce/lunar/check_web_tracks.py` with the SDK build envir
 
 ## Camera and illumination
 
-The wheel sets the radius to the point of interest. The HUD shows vertical terrain clearance (↕) and radius (↔) separately. At a 17 m radius, drag vertically toward the horizon to lower the eye to the ground. MACRO follows the eye clearance. The simulation keeps the solar direction in the lunar frame and transforms it into the tangent frame during descent. The visible Sun uses the same direction. Two camera spotlights assist night approaches. They have no independent shadow passes.
+The wheel sets the radius to the point of interest. The HUD shows vertical terrain clearance (↕) and radius (↔) separately. At a 17 m radius, drag vertically toward the horizon to lower the eye to the ground. MACRO follows the eye clearance. The simulation keeps the solar direction in the lunar frame and transforms it into the tangent frame during descent. The visible Sun uses the same direction. On the night side a single soft-edged spotlight fades in below 150 km of clearance and reaches full power at 40 km. Move the pointer without clicking to aim. The cone follows the camera ray and can stretch across an inclined slope. It has no separate shadow pass.
+
+![Flashlight at upper left](beam-left.png)
+![Flashlight at lower right](beam-right.png)
+![Flashlight at two centimetres](beam-macro.png)
+
+The InputFlow AimBeam action wakes an idle night view. To check the light with Playwright, open the default build with `?check=beam` and run `web_check.js`. Compare the three pointer positions at each radius. The script checks the power ramp and frame wakeup. Inspect the saved images for beam shape.
+
+The daylight pass no longer boosts direct light as the camera descends. Ground bounce and sky fill decrease smoothly below the orbital view.
+
+![Sunlit slope at 114 metres](day-slope.png)
 
 ## Rendering
 
@@ -109,11 +119,13 @@ A Web Worker builds the portable STRATA hierarchy once per source key. IndexedDB
 
 The WebGL 2 path keeps source vertices and a full fallback mesh. The 48 MiB limit applies to additional resident indices per source, not total browser memory. The globe, elevation atlas and surface files are ordinary downloads. The browser streams **index pages** from its local database. A cleared or unavailable database requires regeneration or leaves the source mesh visible. The HUD shows STRATA depths only when the renderer submits a cluster selection. OFF can appear during preparation and fast movement while the visible selection is incomplete.
 
-The globe and the connected terrain overlap from 235 to 115 km. The projected globe fades over the same line of sight. Cluster selection can still change individual silhouettes.
+The globe and the connected terrain overlap from 625 to 270 km. From 250 km down the visible surface uses only the connected mesh. The two representations can still differ in contrast between 500 and 350 km. The projected globe fades over the same line of sight. Cluster selection can still change individual silhouettes.
 
 At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows chips, at 8.5 cm the second adds smaller fragments and at 2 cm the third includes dynamically generated sand. Four overlapping populations of fragments use world cells, a location seed, fractured faces and vertex pigment. The two finest populations share a single connected powder bed. There is no baked grain atlas. The terrain beneath the geometry still has a base colour and normal map. At Apollo 11 the close camera shifts toward the Sun to avoid the vehicle. Elsewhere the landing grids sample the same spherical elevation and procedural detail fields. Selecting the same coordinate repeats its local fragment seed. Surface grains are local to the selected landing frame. The appearance of unresolved features can change between independent landings. When the local offset exceeds five camera distances (clamped to 48 m through 180 km), the camera moves to a new tangent frame on the sphere. The patch is rebuilt synchronously. A pause and a change to loose fragments can occur on crossing. The landing vehicle belongs only to its original Apollo frame.
 
 The fine bed and fragments are generated during the flight. Loose fragments use separate 512² mineral pigment and slope fields. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
+
+The regional grid now interpolates heights with monotone cubic segments. Sparse elevation samples still produce elongated highlights at low sun. The local far plane stays at least 1,600 m away when pitching across the horizon. Powder on the outer rings inherits the receiving triangle’s UV, tint and normal. Fast eye motion defers new powder tiles, then fills them in batches. Stone coverage can still end visibly at grazing angles.
 
 ## Flight checks
 

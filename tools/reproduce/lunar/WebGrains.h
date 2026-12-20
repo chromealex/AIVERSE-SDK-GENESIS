@@ -32,6 +32,8 @@ class WebGrains {
     };
     std::array<Tile,coarseSlots+9*(bands.size()-1)> tiles;
     int visibleLevel=0;
+    double lastX=0,lastZ=0;
+    bool tracking=false,catchUp=false;
     std::vector<aiverse::render::Material> powderMaterial;
     static constexpr double fineStart=.041,fineFull=.022;
 
@@ -594,6 +596,7 @@ public:
         for (const auto& t:tiles) if (&t.mesh==model) return true;
         return false;
     }
+    bool pending() const { return catchUp; }
     bool active() const { return visibleLevel>0; }
     int level() const { return visibleLevel; }
 
@@ -604,11 +607,20 @@ public:
         // A fixed modulo cache bounds the number of GPU resources. Keep
         // it across nearby zoom reversals, retire it on a wider departure.
         if (!enabled || distance>=4.) {
+            tracking=catchUp=false;
             if ((!enabled || distance>=6.) && facets.tex.valid()) release(dev);
             return true;
         }
         // Resolve the high-frequency slope response on the existing
         // bed, including compressed footprints with no loose particles.
+        // Avoid rebuilding a whole patch per frame when sweeping across
+        // a slope. Keep matching tiles, converge in bounded batches once
+        // the eye slows down, and let the existing bed carry the texture.
+        const double travel=tracking ? std::hypot(x-lastX,z-lastZ) : 0.;
+        lastX=x;lastZ=z;tracking=true;
+        const bool transit=travel>focusStep;
+        int budget=transit ? 0 : catchUp ? 6 : int(tiles.size());
+        catchUp=false;
         bool powderBound=false;
         const float fine=ease((fineStart-distance)/(fineStart-fineFull));
         const int fx=int(std::round(x/focusStep)),fz=int(std::round(z/focusStep));
@@ -657,8 +669,16 @@ public:
                     // Only replace it when inspecting a different footprint.
                     const bool refocus=inspect &&
                         (!tile.inspect || tile.focusX!=fx || tile.focusZ!=fz);
-                    if ((!tile.resident || tile.x!=i || tile.z!=j || tile.site!=seed || refocus) &&
-                        !fill(dev,tile,bed,charts,i,j,seed,k,group,inspect,fx,fz)) return false;
+                    const bool missing=!tile.resident || tile.x!=i || tile.z!=j || tile.site!=seed;
+                    if (missing || refocus) {
+                        if (budget<=0) {
+                            catchUp=true;
+                            if (missing) continue;
+                        } else {
+                            if (!fill(dev,tile,bed,charts,i,j,seed,k,group,inspect,fx,fz)) return false;
+                            budget-=k==2 ? 3 : 1;
+                        }
+                    }
                     if (fraction<=0) continue;
                     if(tile.empty)continue;
                     tile.visible=true;

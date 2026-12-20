@@ -159,7 +159,7 @@ var Module={
       (source?" · "+source+" · реконструкция":"");
     canvas.dataset.location=JSON.stringify([lat,lon,seed]);
     canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
-    document.getElementById("level").textContent=(distance>=235000?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
+    document.getElementById("level").textContent=(Number(canvas.dataset.orbitWeight)>=1?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
     canvas.dataset.macro=tier;
     if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
     canvas.dataset.pose=JSON.stringify([east,south,distance]);
