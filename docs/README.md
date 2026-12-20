@@ -113,6 +113,7 @@ Labels:
 
 | What | Entry | Page |
 |---|---|---|
+| Dione ocean heat budget | `tools/reproduce/dione/budget.py` | [Methods and results](dione/README.md) |
 | Orbital drift and the allocation of tidal heat | `tools/reproduce/migration/invert.py` | [Methods](migration.md), [results](migration/README.md) |
 | Resonance locking and Saturn's torque | `tools/reproduce/locking/Study.cpp` | [Methods](locking.md), [results](locking/README.md) |
 | Rock tides and planetary torque | `tools/reproduce/core/Study.cpp` | [Methods](core.md), [results](core/README.md) |

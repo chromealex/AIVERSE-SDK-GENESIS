@@ -203,7 +203,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Science S25 · Differential migration and Dione
 
-- [~] Bound Dione dissipation and free differential drift for each conditional Saturn fit.
+- [x] [Bound Dione dissipation](docs/dione/README.md) and free differential drift for each conditional Saturn fit.
 
 ## Science S24 · Orbital constraints on tidal power
 
