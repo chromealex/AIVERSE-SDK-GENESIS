@@ -74,7 +74,7 @@ bin="$BUILD_ROOT/lunar/genesis_lunar_flight"
 "$bin" docs/lunar --site A11_LM --horizon --still 8 "$BUILD_ROOT/foil.png" --size 960 540 --azimuth -2
 ```
 
-With the pinned engine, an active Emscripten SDK, CMake, FFmpeg and Python with NumPy and Pillow, run
+For the unified player follow the [automatic graphics build](../lunar-web/README.md#virtual-sun-shadows). For WebGL 2 budget comparisons only, with the pinned engine, an active Emscripten SDK, CMake, FFmpeg and Python with NumPy and Pillow, run
 `bash tools/reproduce/lunar/web_build.sh`. Serve `$BUILD_ROOT/lunar-web-site` over HTTP. The launcher
 uses hashed packs, browser gzip decoding and a single-threaded AIVERSE WebGL build.
 It needs no cross-origin isolation. Use a fresh staging directory when publishing.
