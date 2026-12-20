@@ -2,6 +2,12 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Ground focus and combined SDK checks
+
+Stage bd5e7663fd5a8fb2c50f705f053c85556864f413 on 6a6d2429. See tools/reproduce/lunar/{Web.cpp,WebTerrainUV.h} and docs/lunar-web/{README.md,macro-focus.png}. Chrome WebGL 2 at 30.46349 N, 158.51842 W returned a 2 px cap and a 10 cm sharp range at 3.4 cm. Macro 1 to 3 encoded. Two orbital visits and a 3.8 m to 2 cm descent ran, with a longest sampled descent frame of 34 ms. EVA passed, tilt samples 166.80 to 167.40, LRO wheel release and marker flight passed. The 28.9 m gravel frame showed STRATA off. Next verify hatching with STRATA and check Safari.
+
+Five focused CTests passed including both plugin modes. The x86_64 CTest driver launched a different Python architecture from the arm64 morph executable and parity failed on low float bits. Direct arm64 parity passed 216/216. Grass crossings 204 and 0, axial budget check passed, ten offline Unreal checks passed. Real editor import and Q1 geometry acceptance remain open.
+
 ## LRO approach and tilt tone
 
 Stage f49688fae12bb3c96eecafadc1e1bc983174f4ad. See tools/reproduce/lunar/{Web.cpp,web_eva_check.cjs} and docs/lunar-web/README.md. Chrome EVA passed, the actual marker returned to 15 m after wheel release and the approach retained the crescent in a 24-frame capture. Four daylight pitches measured 166.7 to 167.1 in the green channel. The prior 166 to 121 transition reproduced in daylight. Clock follows initial longitude. Next check a cold Safari flight.
