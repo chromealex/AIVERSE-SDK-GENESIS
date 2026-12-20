@@ -19,13 +19,20 @@ struct WebLocation {
         using M=render::mat4;
         return M::rotateX(float(lat))*M::rotateZ(float(lon-b))*M::rotateX(float(-a));
     }
-    // One fixed solar phase, not a time ephemeris. In the Apollo frame
-    // the Sun is west at ~22.8 degrees elevation. Set declination to zero
-    // in the equatorial frame and retain this vector everywhere on the Moon.
-    static render::float3 lunarSun() {
-        return render::mat4::rotateX(float(a)).transformPoint(render::normalize(render::float3{-1,.42f,0}));
+    // Equatorial lighting study. Advance the hour angle westward
+    // about the lunar pole, preserving the original Apollo phase at zero.
+    static render::float3 lunarSun(double offset=0) {
+        const auto initial=render::normalize(render::float3{-1,.42f,0});
+        const auto equator=render::mat4::rotateZ(float(offset*15*rad)).transformPoint(initial);
+        return render::mat4::rotateX(float(a)).transformPoint(equator);
     }
-    render::float3 sunDirection() const { return frame().transformPoint(lunarSun()); }
+    render::float3 sunDirection(double offset=0) const {
+        return frame().transformPoint(lunarSun(offset));
+    }
+    static double localHour(double longitude,double offset) {
+        const double hour=12.+(longitude-b+std::atan2(1.,.42))/(15*rad)+offset;
+        return hour-24.*std::floor(hour/24.);
+    }
     render::quat moonFromLocal() const {
         using Q=render::quat;
         return Q::axisAngle({1,0,0},float(a))*Q::axisAngle({0,0,1},float(b-lon))*
@@ -483,6 +490,12 @@ inline void verifyWebLocation() {
     // The subsolar point, terminator and antisolar point must stay
     // attached to the same longitudes while the observer orbits.
     const double noon=WebLocation::b-std::atan2(1.,.42);
+    location.set(0,noon);
+    for (double h:{-24.,-12.,-6.,0.,6.,12.,24.}) {
+        require(std::abs(location.sunDirection(h).y-std::cos(h*15*WebLocation::rad))<1.e-5);
+        require(std::abs(WebLocation::localHour(noon,h)-std::fmod(36.+h,24.))<1.e-6);
+    }
+    require(location.sunDirection(6).x<-.99 && location.sunDirection(-6).x>.99);
     for (double hour:{0.,90.,180.}) {
         location.set(0,noon+hour*WebLocation::rad);
         require(std::abs(location.sunDirection().y-std::cos(hour*WebLocation::rad))<1.e-5);

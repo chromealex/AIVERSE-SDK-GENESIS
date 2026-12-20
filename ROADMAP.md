@@ -342,3 +342,5 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Aim one round night beam through the viewport pointer.
 
 - [ ] Reduce residual low-sun streaks, shell contrast differences and grazing stone boundaries.
+
+- [x] Scrub lunar sunlight independently of the camera and aim with a crosshair.

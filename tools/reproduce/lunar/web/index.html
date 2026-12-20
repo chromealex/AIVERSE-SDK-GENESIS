@@ -7,7 +7,10 @@
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090c;color:#fff;font:14px system-ui,sans-serif}
-canvas{display:block;width:100%;height:100%;outline:0;touch-action:none}
+canvas{display:block;width:100%;height:100%;outline:0;touch-action:none;
+cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25' height='25' viewBox='0 0 25 25'%3E%3Cpath id='p' d='M12.5 1V9M12.5 16V24M1 12.5H9M16 12.5H24M12 12.5H13' stroke='black' stroke-width='3'/%3E%3Cpath d='M12.5 1V9M12.5 16V24M1 12.5H9M16 12.5H24M12 12.5H13' stroke='white'/%3E%3C/svg%3E") 12 12,crosshair}
+#clock{font:12px ui-monospace,monospace;color:#ffca88;margin-top:6px;text-shadow:0 1px 4px #000}
+@media(max-width:1100px){.controls{flex-wrap:wrap;justify-content:flex-end;max-width:65vw}}
 main{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(16px,3vw,42px);background:linear-gradient(#0006,transparent 19%,transparent 72%,#000b)}
 header,footer,.brand,.controls,.group{display:flex;align-items:center}header,footer{justify-content:space-between}footer{align-items:flex-end;gap:12px}
 .brand{font-size:13px;font-weight:650;letter-spacing:.25em;gap:12px}
@@ -21,7 +24,7 @@ h1{font-size:clamp(20px,3vw,38px);font-weight:490;letter-spacing:-.03em;margin:4
 #boot[hidden]{display:none}
 #boot:before{content:"";width:65px;height:65px;border:1px solid #61584b;box-shadow:inset 15px -4px 0 #ffca88;border-radius:50%}
 progress{width:186px;height:4px;accent-color:#ffc275}
-@media(max-width:850px){footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
+@media(max-width:850px){.controls{max-width:100%;justify-content:flex-start}footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
 @media(max-height:460px){h1,.caption{display:none}}
 #markers,#markerList{position:absolute;top:0;left:0;pointer-events:none;z-index:2}
 #markers span{position:absolute;display:grid;place-items:center;top:-8px;left:-8px;width:16px;height:16px;background:#1a1109dd;border:1px solid #ffc275;border-radius:50%;font:10px monospace;color:#ffe4b6;box-shadow:0 1px 5px #000}
@@ -30,13 +33,14 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 #markerList div{padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #markerList .active{color:#ffc275;background:#31271c}
 </style>
-<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, Shift ускоряет в пять раз, масштаб колёсиком мыши."></canvas>
+<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, Shift ускоряет в пять раз, масштаб колёсиком мыши. J и L меняют солнечное время, K возвращает исходное освещение."></canvas>
 <div id="markers"></div><div id="markerList" hidden></div>
 <main>
-<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
+<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="clock" aria-label="Местное солнечное время"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
 <footer>
 <div><div class="caption"></div><h1>Луна</h1><div id="stream" role="status"></div></div>
 <div class="controls">
+<div class="group"><kbd>J</kbd><kbd>L</kbd> время <kbd>K</kbd> сброс</div>
 <div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
 <div class="group"><kbd>Shift</kbd> ×5</div>
 <div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
