@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07090c">
-<title>GENESIS · Аполлон-11</title>
+<title>GENESIS · Луна</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090c;color:#fff;font:14px system-ui,sans-serif}
@@ -24,21 +24,21 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 @media(max-width:850px){footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
 @media(max-height:460px){h1,.caption{display:none}}
 </style>
-<canvas id="canvas" tabindex="0" aria-label="Лунная площадка Аполлона-11. Перемещение WASD, масштаб колёсиком мыши."></canvas>
+<canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, масштаб колёсиком мыши."></canvas>
 <main>
 <header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div></div></header>
 <footer>
-<div><div class="caption">МОРЕ СПОКОЙСТВИЯ</div><h1>Луна</h1><div id="stream" role="status"></div></div>
-<div class="controls"><div class="group"><kbd>Пробел</kbd> спуск</div>
+<div><div class="caption"></div><h1>Луна</h1><div id="stream" role="status"></div></div>
+<div class="controls">
 <div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
 <div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
-<div class="group extra"><kbd>ЛКМ</kbd> обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
+<div class="group extra"><kbd>ЛКМ</kbd> точка / обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
 </div></footer>
 </main>
 <div id="boot" role="status"><small id="status">ЗАГРУЗКА ЛУННОЙ СЦЕНЫ</small><progress max="3"></progress></div>
 <script>
 'use strict';
-const assets={"size":1113100,"parts":[{"path":"8ba34e1141ed690aa7609cdf66a949a1478456968871b592fa354648162bffdd.pack","offset":0,"length":1113100,"integrity":"sha256-i6NOEUHtaQqnYJzfZqlJoUeEVpaIcbWS+jVGSBYr/90=","gzip":true}],"script":{"path":"c49bbf98ba7e6c8217e1b8ab99cb2daad292a2c058754360f551a7683de091d2.js","integrity":"sha256-xJu/mLp+bIIX4birmcstqtKSosBYdUNg9VGnaD3gkdI="},"wasm":{"path":"c71e4a0aaeb8af6cbc4d7a15e62dd5d1d5177ea95388f1c2d33ed86d08673ef2.pack","integrity":"sha256-xx5KCq64r2y8TXoV5i3V0dUXfqlTiPHC0z7YbQhnPvI=","gzip":true},"surface":[{"path":"26c79d8eb5819be294a46c8a68ba25983d32a774c1322e5999b697e6225d3e04.pack","integrity":"sha256-JsedjrWBm+KUpGyKaLolmD0yp3TBMi5ZmbaX5iJdPgQ=","name":"landing.glb","gzip":true,"length":1466412},{"path":"9f040dead5828ef4ee598f552d75d87467b404de204f50a45d3f169f5ffd8f7c.pack","integrity":"sha256-nwQN6tWCjvTuWY9VLXXYdGe0BN4gT1CkXT8Wn1/9j3w=","name":"landing.bin","gzip":true,"length":528390},{"path":"a4721059b222a1d5726cbcbc9f66d625ca3db78a587a4beef86d14371b71a088.pack","integrity":"sha256-pHIQWbIiodVybLy8n2bWJco9t4pYekvu+G0UNxtxoIg=","name":"craft/lm.glb","gzip":true,"length":3557784}]};
+const assets={"size":1992404,"parts":[{"path":"71cae26bdce290a892573528fce89dc6db51f1f794dc6f10ca7638a3b563e1d1.pack","offset":0,"length":1992404,"integrity":"sha256-ccria9zikKiSVzUo/OidxttR8feU3G8QynY4o7Vj4dE=","gzip":true}],"script":{"path":"0ba25a903c5e44ccce563ac7a4212181bce83b6913f51afc6133d9e114ee5c7f.js","integrity":"sha256-C6JakDxeRMzOVjrHpCEhgbzoO2kT9Rr8YTPZ4RTuXH8="},"wasm":{"path":"ac3f7920f822bc4aefdc6df24f8627e833bdbba3e94914df18f5e8976fcf0e92.pack","integrity":"sha256-rD95IPgivErv3G3yT4Yn6DO9u6PpSRTfGPXol2/PDpI=","gzip":true},"surface":[{"path":"cebaf533966a0d915bf5085b8d65dc31dcbf02fcc1bdbe60a3bab079fee9aecf.pack","integrity":"sha256-zrr1M5ZqDZFb9QhbjWXcMdy/AvzBvb5go7qwef7prs8=","name":"atlas.bin","gzip":true,"length":12446794},{"path":"af49d9c8c9fc548e451a5a540904bba3ec62e1dfc2dfdd89beea9efa7163ed47.pack","integrity":"sha256-r0nZyMn8VI5FGlpUCQS7o+xi4d/C392Jvuqe+nFj7Uc=","name":"landing.glb","gzip":true,"length":611452},{"path":"9f040dead5828ef4ee598f552d75d87467b404de204f50a45d3f169f5ffd8f7c.pack","integrity":"sha256-nwQN6tWCjvTuWY9VLXXYdGe0BN4gT1CkXT8Wn1/9j3w=","name":"landing.bin","gzip":true,"length":528390},{"path":"a4721059b222a1d5726cbcbc9f66d625ca3db78a587a4beef86d14371b71a088.pack","integrity":"sha256-pHIQWbIiodVybLy8n2bWJco9t4pYekvu+G0UNxtxoIg=","name":"craft/lm.glb","gzip":true,"length":3557784}]};
 const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
 const label=document.getElementById('status'),range=document.getElementById('range');
 function failed(error) {
@@ -98,14 +98,18 @@ var Module={
     streamStatus.textContent="";
     performance.mark("lunar-site-ready");
   },
-  lunarPose(east,south,distance,tier) {
+  lunarPose(east,south,distance,tier,lo,hi,lat,lon,seed,texel) {
+    canvas.dataset.shadowTexel=texel;
     const scale=distance>=1000?1000:distance<1?.01:1;
     const unit=scale===1000?" км":scale===1?" м":" см";
     range.textContent="↔ "+(distance/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
-    document.querySelector("h1").textContent=distance>1500?"Луна":"Аполлон-11";
-    document.getElementById("level").textContent="LOD "+(distance>480000?"ORBIT":distance>1000?"REGION":"SITE")+" · STRATA OFF · MACRO "+(tier?tier+" BAKED":"OFF");
+    document.querySelector("h1").textContent=distance>1500||seed?"Луна":"Аполлон-11";
+    document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°";
+    canvas.dataset.location=JSON.stringify([lat,lon,seed]);
+    canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
+    document.getElementById("level").textContent=(distance>630000?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
     canvas.dataset.macro=tier;
-    if(distance<=500000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
+    if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
     canvas.dataset.pose=JSON.stringify([east,south,distance]);
   },
   lunarReady() {
@@ -117,6 +121,194 @@ var Module={
     });
   }
 };
+// Run one STRATA import at a time after the first frame. The worker shares
+// compiled code with the renderer, never its heap or WebGL context.
+(()=>{
+  function openDb(){
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('genesis-lunar-strata',1);
+      req.onupgradeneeded=()=>{
+        for(const store of ['manifest','pages','usage'])req.result.createObjectStore(store);
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+  }
+  function cookWorker(openDb) {
+    self.onmessage=async({data:{job,code,script}})=>{
+      const {key,tag}=job;
+      const fail=e=>postMessage({tag,error:String(e)});
+      try {
+        const db=await openDb();
+        const hit=await new Promise((resolve,reject)=>{
+          const tx=db.transaction(['manifest','usage'],'readwrite');
+          const req=tx.objectStore('manifest').get(key);
+          req.onsuccess=()=>{if(req.result)tx.objectStore('usage').put(Date.now(),key)};
+          tx.oncomplete=()=>resolve(req.result);
+          tx.onabort=()=>reject(tx.error);
+        });
+        if(hit){postMessage({tag,data:hit,hit:true},[hit.buffer]);return}
+        self.Module={
+          job,noInitialRun:true,
+          getPreloadedPackage:(_,size)=>new ArrayBuffer(size),
+          instantiateWasm(imports,receive) {
+            receive(new WebAssembly.Instance(code,imports),code);
+            return {};
+          },
+          savePages(data,payload,offsets){
+            // IDB clones each complete sibling group before returning from put.
+            // Publish roots only once every page has committed.
+            const tx=db.transaction(['manifest','pages','usage'],'readwrite');
+            const pages=tx.objectStore('pages'),manifest=tx.objectStore('manifest'),usage=tx.objectStore('usage');
+            tx.onabort=()=>fail(tx.error);
+            tx.oncomplete=()=>postMessage({tag,data,hit:false},[data.buffer]);
+            try{
+              for(let i=0;i<offsets.length-1;i++)if(offsets[i]<offsets[i+1])
+                pages.put(payload.slice(offsets[i],offsets[i+1]),[key,i]);
+              manifest.put(data,key);
+              usage.put(Date.now(),key);
+              const req=usage.openCursor(),entries=[];
+              req.onsuccess=()=>{
+                const cursor=req.result;
+                if(cursor){entries.push([cursor.key,cursor.value]);cursor.continue();return}
+                let count=entries.length;
+                for(const [old] of entries.sort((a,b)=>a[1]-b[1])){
+                  if(count<=8)break;
+                  if(old===key||job.keep.includes(old))continue;
+                  manifest.delete(old);usage.delete(old);
+                  pages.delete(IDBKeyRange.bound([old,0],[old,0xffffffff]));
+                  count--;
+                }
+              };
+            }catch(e){tx.abort();throw e}
+          },
+          onRuntimeInitialized(){
+            try{
+              let saved=false;
+              const save=Module.savePages;
+              Module.savePages=(...args)=>{save(...args);saved=true};
+              Module._lunarCook(tag,job.nv,job.ni,job.nm,job.material);
+              if(!saved)fail('STRATA cooking failed');
+            }catch(e){fail(e)}
+          }
+        };
+        importScripts(script);
+      }catch(e){fail(e)}
+    };
+  }
+  const jobs=new Map();
+  let dbPromise;
+  function publish(){
+    Module.canvas.dataset.strataPages=JSON.stringify(Object.fromEntries(
+      Array.from(jobs.values(),({stat})=>[stat.name,stat])));
+  }
+  Module.faultPages=(tag,error)=>{
+    const entry=jobs.get(tag);
+    if(!entry)return;
+    entry.stat.faults++;
+    entry.stat.ready=false;
+    entry.failed=true;
+    console.warn('STRATA indexed fallback',tag,error);
+    publish();
+  };
+  Module.reportPages=(tag,residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes)=>{
+    const s=jobs.get(tag).stat;
+    Object.assign(s,{residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,ready:true});
+    publish();
+  };
+  Module.demandPages=(tag,ids)=>{
+    const entry=jobs.get(tag);
+    if(!entry||entry.failed)return;
+    const {pending,ready,broken,stat}=entry;
+    entry.wanted=new Set(ids);
+    for(const id of ready.keys())if(!entry.wanted.has(id))ready.delete(id);
+    const batch=[];
+    for(const id of ids){
+      if(pending.size>=512)break;
+      if(pending.has(id)||ready.has(id)||broken.has(id))continue;
+      pending.add(id);batch.push(id);
+    }
+    if(!batch.length)return;
+    stat.pending=pending.size;
+    (dbPromise??=openDb()).then(db=>{
+      if(!jobs.has(tag))return;
+      const tx=db.transaction('pages');
+      for(const id of batch){
+        const req=tx.objectStore('pages').get([stat.key,id]);
+        req.onsuccess=()=>{
+          pending.delete(id);stat.pending=pending.size;
+          const page=req.result;
+          if(page instanceof Uint32Array){
+            stat.pageReads++;stat.readBytes+=page.byteLength;
+            if(entry.wanted.has(id))ready.set(id,page);
+          }else{broken.add(id);stat.faults++}
+        };
+      }
+      tx.onabort=()=>{
+        for(const id of batch)if(pending.delete(id)){broken.add(id);stat.faults++}
+        stat.pending=pending.size;
+      };
+    }).catch(e=>{pending.clear();stat.pending=0;entry.failed=true;stat.faults++;console.warn('STRATA read',e)});
+  };
+  Module.takePage=(tag,id,n)=>{
+    const {ready,broken,stat}=jobs.get(tag);
+    const page=ready.get(id);
+    if(!page)return;
+    ready.delete(id);
+    if(page.length===n)return page;
+    broken.add(id);stat.faults++;
+  };
+  let pending=[],current=null,worker=null,script=null,stopped=false;
+  async function next() {
+    if(stopped||current||!pending.length)return;
+    if(Module.strataResult){setTimeout(next,32);return}
+    const job=current=pending.shift();
+    try {
+      script??=fetch(assets.script.path,{integrity:assets.script.integrity}).then(async res=>{
+        if(!res.ok)throw Error('STRATA runtime unavailable');
+        return URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'text/javascript'}));
+      });
+      const [code,url]=await Promise.all([wasm,script]);
+      if(job!==current)return;
+      const src=URL.createObjectURL(new Blob(['('+cookWorker.toString()+')('+openDb.toString()+')'],{type:'text/javascript'}));
+      try { worker=new Worker(src); } finally { URL.revokeObjectURL(src); }
+      worker.onerror=e=>{Module.faultPages(job.tag,e.message);finish(job)};
+      worker.onmessage=({data})=>{
+        if(job!==current)return;
+        if(data.data){jobs.get(job.tag).stat.cacheHit=data.hit;Module.strataResult=data}
+        else Module.faultPages(job.tag,data.error);
+        finish(job);
+      };
+      job.keep=Array.from(jobs.values(),j=>j.stat.key);
+      worker.postMessage({code,script:url,job},[job.v.buffer,job.i.buffer]);
+    } catch(e) {Module.faultPages(job.tag,e);finish(job)}
+  }
+  function finish(job){
+    if(job!==current)return;
+    worker?.terminate();worker=current=null;
+    setTimeout(next,0);
+  }
+  Module.cookStrata=job=>{
+    const stat={name:job.name,key:job.key,cacheHit:false,ready:false,pending:0,pageReads:0,readBytes:0,faults:0};
+    jobs.set(job.tag,{stat,ready:new Map(),pending:new Set(),broken:new Set()});
+    publish();
+    pending.push(job);
+    requestAnimationFrame(()=>setTimeout(next,0));
+  };
+  Module.cancelStrata=tag=>{
+    jobs.delete(tag);publish();
+    pending=pending.filter(job=>job.tag!==tag);
+    if(current?.tag===tag)finish(current);
+    if(Module.strataResult?.tag===tag)Module.strataResult=null;
+  };
+  Module.stopStrata=()=>{
+    jobs.clear();publish();
+    stopped=true;pending=[];worker?.terminate();worker=current=null;
+    Module.strataResult=null;
+    script?.then(url=>URL.revokeObjectURL(url),()=>{});
+  };
+})();
+
 const runtime=document.createElement('script');
 runtime.src=assets.script.path;
 runtime.integrity=assets.script.integrity;
