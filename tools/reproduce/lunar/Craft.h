@@ -627,7 +627,7 @@ inline void lrv(Builder& b) {
 // Apollo surface experiments: ALSEP central station with its sunshade and
 // helical antenna, RTG, passive seismometer, laser reflector, SEP.
 inline void alsep(Builder& b) {
-    b.box(White,{0,.20f,0},{.35f,.14f,.22f});
+    b.box(White,{0,.17f,0},{.35f,.17f,.22f});
     b.box(Silver,{0,.35f,0},{.36f,.004f,.23f});                    // radiator
     for (float x:{-.30f,.30f}) for (float z:{-.18f,.18f}) b.rod(Silver,{x,.34f,z},{x,.62f,z},.008f);
     b.box(White,{0,.63f,0},{.40f,.006f,.30f});                     // sunshade
@@ -636,9 +636,10 @@ inline void alsep(Builder& b) {
     b.ball(Grey,{.2f,1.25f,.1f},.03f,8);
     // SNAP-27 RTG a few metres away on its own stand, cooling fins.
     const r::float3 g{2.2f,0,.4f};
-    b.rod(Silver,g+r::float3{-.15f,0,-.15f},g+r::float3{0,.12f,0},.01f);
-    b.rod(Silver,g+r::float3{.15f,0,-.15f},g+r::float3{0,.12f,0},.01f);
-    b.rod(Silver,g+r::float3{0,0,.2f},g+r::float3{0,.12f,0},.01f);
+    for (auto offset:{r::float3{-.15f,0,-.15f},r::float3{.15f,0,-.15f},r::float3{0,0,.2f}}) {
+        b.disc(Grey,g+offset,.025f,.012f,10);
+        b.rod(Silver,g+offset+r::float3{0,.01f,0},g+r::float3{0,.12f,0},.01f);
+    }
     b.tube(Dark,g+r::float3{0,.12f,0},g+r::float3{0,.58f,0},.10f,.10f,12,true);
     for (int i=0;i<8;++i) {
         const float a=.7854f*i;
@@ -938,17 +939,19 @@ inline void vikram(Builder& b) {
 // SLIM: 2.4 m tall box resting on its nose after the tip-over, five
 // crushable feet, solar cells on the top face, two main engines.
 inline void slim(Builder& b) {
-    b.box(Foil,{0,1.2f,0},{.85f,1.2f,.80f});
+    // Leave room beneath the hull for both bells and their rolled lips.
+    constexpr float base=.20f+.01f;
+    b.box(Foil,{0,(2.4f+base)*.5f,0},{.85f,(2.4f-base)*.5f,.80f});
     b.place(r::mat4::translate({0,2.42f,0}));
     array(b,{0,0,0},.80f,.75f,8,8);
     b.reset();
-    for (float x:{-.35f,.35f}) nozzle(b,{x,0.f,0},.06f,.16f,.20f);
+    for (float x:{-.35f,.35f}) nozzle(b,{x,base,0},.06f,.16f,.20f);
     for (int i=0;i<4;++i) {
         const auto c=r::float3{(i&1)?.7f:-.7f,.35f,(i&2)?.65f:-.65f};
         b.rod(Silver,c,c-r::float3{0,.30f,0},.03f);
-        b.box(Grey,c-r::float3{0,.33f,0},{.08f,.04f,.08f});           // lattice feet
+        b.box(Grey,{c.x,.04f,c.z},{.08f,.04f,.08f});           // lattice feet
     }
-    b.box(Grey,{0,.05f,.82f},{.10f,.05f,.10f});
+    b.box(Grey,{0,.12f,.82f},{.10f,.12f,.10f});
     b.tube(Dark,{.5f,2.42f,.4f},{.5f,2.6f,.4f},.05f,.05f,10,true);    // camera
 }
 // Nova-C (IM-1, IM-2): 4 m hexagonal prism on six legs, solar cells on the

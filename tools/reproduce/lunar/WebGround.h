@@ -30,6 +30,34 @@ private:
     std::vector<float> axis;
 
 public:
+    // A rigid landing footprint follows the local grade. Settle only
+    // residual procedural bumps, with a skirt outside the contact area.
+    struct Footprint {
+        float x,z,radius;
+        bool fourPads=false;
+        float y=0,gx=0,gz=0;
+        void fit(const MareSurface& field) {
+            y=field.sample(x,z).height;
+            const float r=radius;
+            gx=(field.sample(x+r,z).height-field.sample(x-r,z).height)/(2*r);
+            gz=(field.sample(x,z+r).height-field.sample(x,z-r).height)/(2*r);
+        }
+        aiverse::render::mat4 pose() const {
+            using M=aiverse::render::mat4;
+            const float roll=std::atan(gx);
+            return M::rotateZ(roll)*M::rotateX(-std::atan(gz*std::cos(roll)));
+        }
+        void settle(Point& p) const {
+            const float dx=p.x-x,dz=p.z-z;
+            const float skirt=std::max(.7f,radius*.45f);
+            // Include the triangles under the outer edge of each pad.
+            const float margin=.24f+.7f*std::min(1.f,(std::max(std::abs(x),std::abs(z))+radius)/55.f);
+            if(std::max(std::abs(dx),std::abs(dz))>radius+margin+skirt) return;
+            const float t=std::clamp((std::hypot(dx,dz)-radius-margin)/skirt,0.f,1.f);
+            p.y=std::lerp(y+gx*dx+gz*dz,p.y,t*t*(3-2*t));
+        }
+    };
+    std::vector<Footprint> footprints;
     float groundTint=1;
     size_t coreSize=n*n;
     double datum() const { return reference; }
@@ -47,6 +75,25 @@ public:
         diagonal.assign(n*n,false);
         const MareSurface field(latitude,longitude);
         reference=field.datum();
+        tracks.clearContacts();
+        for(auto& f:footprints) f.fit(field);
+        for(auto& f:footprints) {
+            // Co-located experiments (e.g. Apollo 16) must use a common
+            // grade. The largest overlapping base owns that plane.
+            for(const auto& g:footprints) {
+                if(g.radius<=f.radius || std::hypot(f.x-g.x,f.z-g.z)>f.radius+g.radius+1.6f) continue;
+                f.gx=g.gx;
+                f.gz=g.gz;
+                f.y=g.y+g.gx*(f.x-g.x)+g.gz*(f.z-g.z);
+            }
+            if(f.fourPads) {
+                // Preserve the EVA trail between the lunar module legs.
+                for(float a:{-4.1f,4.1f}) {
+                    tracks.protect(f.x+a,f.z,.95f);
+                    tracks.protect(f.x,f.z+a,.95f);
+                }
+            } else tracks.protect(f.x,f.z,f.radius+.32f);
+        }
         auto& material=m.materials.front();
         if (material.baseTex<0 || material.normalTex<0) return false;
         material.macro={};
@@ -63,6 +110,8 @@ public:
             const auto soil=field.sample(x,z);
             auto& v=m.vertices.emplace_back();
             v.pos={float(x),soil.height,float(z)};
+            if(std::max(std::abs(x),std::abs(z))<=60)
+                for(const auto& f:footprints) f.settle(v.pos);
             v.color=0xff000000u|0x010101u*uint32_t(255*soil.tint);
             v.nrm={0,0,0};
             return uint32_t(m.vertices.size()-1);

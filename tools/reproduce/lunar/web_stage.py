@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import tempfile
+from web_craft import export_craft
 
 HERE = Path(__file__).resolve().parent
 SDK = HERE.parents[2]
@@ -157,20 +159,34 @@ def main():
     route_file = asset(output, packed_routes, ".pack")
     route_file.update(name="tracks.bin", gzip=True, length=len(routes))
     manifest["surface"] = [route_file]
-    for name in ("atlas.bin", "landing.glb", "landing.bin", "craft/lm.glb"):
+    for name in ("atlas.bin", "landing.glb", "landing.bin"):
         payload = (root/name).read_bytes()
         inspect(payload)
         item = asset(output, gzip.compress(payload, compresslevel=9, mtime=0), ".pack")
         item.update(name=name, gzip=True, length=len(payload))
         manifest["surface"].append(item)
     print("Surface bytes",sum((output / a["path"]).stat().st_size for a in manifest["surface"]))
+    # Keep optional meshes out of the landing pack. One file per family.
+    manifest["hardware"] = {}
+    kinds = {o["kind"] for o in survey["objects"]} - {"impact"}
+    with tempfile.TemporaryDirectory(dir=args.build) as tmp:
+        export_craft(Path(tmp))
+        for kind in sorted(kinds):
+            path = root / "craft/lm.glb" if kind == "lm" else Path(tmp) / (kind+".glb")
+            payload = path.read_bytes()
+            inspect(payload)
+            if payload[:4] != b"glTF" or struct.unpack_from("<I", payload, 8)[0] != len(payload):
+                raise SystemExit("Invalid spacecraft mesh "+kind)
+            item = asset(output, gzip.compress(payload, compresslevel=9, mtime=0), ".pack")
+            item.update(gzip=True, length=len(payload))
+            manifest["hardware"][kind] = item
     html = (HERE / "web/index.html").read_text().replace(
         "__LUNAR_ASSETS__", json.dumps(manifest, separators=(",", ":")))
     html = html.replace("__STRATA_WORKER__", (HERE / "web/strata.js").read_text())
     objects = survey["objects"]
     objects += json.loads((catalog / "extra-sites.json").read_text())
     objects.sort(key=lambda o: o["id"] != "A11_LM")
-    sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False))] for o in objects]
+    sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False)), o.get("kind", ""), o.get("uncertainty", 0)] for o in objects]
     packed = json.dumps(sites, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
     markers = (HERE / "web/markers.js").read_text().replace("__LUNAR_MARKERS__", packed)
     html = html.replace("__MARKER_LAYER__", markers)

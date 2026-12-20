@@ -130,15 +130,19 @@ struct SurfaceCharts {
         // never changing the material at a spatial cache boundary.
         const double octave=std::clamp(std::log(d/.019)/std::log(ratio),0.,18.);
         const bool local=first>=0 && octave<6;
-        const int level=local ? (d<.36 ? 3 : 4) : int(octave);
-        const float u=local ? (level==3 ? float(std::clamp((d-.15)/.21,0.,1.)) :
+        // Keep the projected chart at least several hundred pixels wide.
+        // Narrower charts expose a repeated grid before the mip fade.
+        const int level=local ? (d<.105 ? 2 : d<.36 ? 3 : 4) : int(octave);
+        const float u=local ? (level==2 ? float(std::clamp((d-.033)/.072,0.,1.)) :
+            level==3 ? float(std::clamp((d-.105)/.255,0.,1.)) :
             float(std::clamp((octave-std::log(.36/.019)/std::log(ratio))/
                               (6.-std::log(.36/.019)/std::log(ratio)),0.,1.))) : float(octave-level);
         weight=u*u*(3.f-2.f*u);
         auto chart=[&](auto& materials,int index) {
             materials=model.materials;
             auto& m=materials.front();
-            const double width=local && index==3 ? .041 : local && index==4 ? .096 :
+            const double width=local && index==2 ? .041 : local && index==3 ? .145 :
+                local && index==4 ? .56 :
                 index==6 || (local && index==5) ? 2. : .0138*std::pow(ratio,index);
             if (!local && index==6) index=5;
             const float scale=float(1./width);
@@ -148,8 +152,8 @@ struct SurfaceCharts {
             if (first>=0 && (index<=6 || index>=15)) {
                 m.baseTex=index<7 ? first : first+2;
                 m.normalTex=first+1;
-                m.normalScale=index==3 ? 1.04f : index<7 ? 1.25f : .14f;
-                if (index==3) {
+                m.normalScale=index<=3 ? 1.04f : index<7 ? 1.25f : .14f;
+                if (index<=3) {
                     m.baseColor={1,1,1,1};
                     m.roughness=.82f;
                 }

@@ -11,7 +11,9 @@ namespace lunar::flight {
 // WebGL 2 cannot bind the desktop virtual sun atlas and page table.
 // Fit the available directional map in local landing metres before beginScene.
 inline void webShadows(aiverse::render::Renderer3D& renderer,
-                       const aiverse::render::Camera3D& camera,bool local=true,bool lander=true,bool virtualSun=false) {
+                       const aiverse::render::Camera3D& camera,
+                       const aiverse::render::Camera3D& view,
+                       bool local,bool lander,bool virtualSun) {
     namespace r=aiverse::render;
     const auto quality=local ? r::ShadowQuality::High : r::ShadowQuality::Off;
     if (renderer.shadowQuality()!=quality) renderer.setShadowQuality(quality);
@@ -20,7 +22,17 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
         return;
     }
     const auto sun=r::normalize(renderer.lighting.sunDir);
-    const float d=camera.distance;
+    const auto smooth=[](float x) {
+        const float u=std::clamp(x,0.f,1.f);
+        return u*u*(3.f-2.f*u);
+    };
+    // Orbiting over a crater changes eye clearance even at fixed orbit
+    // radius. Fitting every new clearance moves the whole shadow lattice.
+    // Use the fixed orbit footprint for aerial views, while retaining the
+    // close receiver fit when the camera drops to the surface on a slope.
+    const float survey=virtualSun ? 0.f :
+        smooth((view.distance-30.f)/60.f)*smooth((camera.distance-.8f)/3.2f);
+    const float d=std::lerp(camera.distance,view.distance,survey);
     const float rise=std::max(.1f,sun.y);
     // Keep an up-sun caster even if it is behind the camera. Extending
     // depth along the light ray does not dilute the lateral texel density.
@@ -33,10 +45,18 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // A grazing inspection at 2 cm must not inherit the 18 m walking fit.
     const float walk=std::clamp((d-.4f)/3.6f,0.f,1.f);
     const float low=std::max(18.f*walk*walk,1.8f*d);
-    const float reach=std::clamp(std::lerp(1.35f*d,low,grazing),.018f,180.f);
+    // The local model remains visible until the orbital shell completely
+    // covers it. Scale with the camera throughout that interval instead of
+    // clipping to a fixed landing square or switching off at a zoom stop.
+    const float reach=std::max(.018f,std::lerp(std::lerp(1.35f*d,low,grazing),1.15f*d,survey));
+    // At dawn a single depth-map cell can project several metres along
+    // the ground. Keep the fine contact fit for small objects and for VSM,
+    // whose page projections already have their own sampling footprint.
+    const float shallow=virtualSun ? 0.f :
+        smooth((.18f-sun.y)/.15f)*smooth((d-4.f)/32.f);
     const float relief=std::max(.004f,.18f*reach);
     const r::float3 half{reach,relief,reach};
-    auto centre=camera.target;
+    auto centre=camera.target*(1.f-survey)+view.target*survey;
     // The eye lies at most d behind the target. Shift only the wasted rear
     // portion of the footprint toward the visible slope. At full grazing,
     // 1.8d - .75d still covers the eye. Translate in the light plane so
@@ -59,19 +79,50 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
         lo.y=std::min(lo.y,-1.f);
         hi.y=std::max(hi.y,5.f);
     }
-    renderer.setShadowBounds(lo,hi);
     // Renderer3D rejects the entire fit if ANY padding is below 1 cm.
     // Leaving the previous view's metre-scale padding in place turns a
     // pebble into a handful of shadow texels at the 2 cm inspection stop.
     const float pad=std::clamp(.035f*reach,.01f,4.f);
+    if (survey>0.f && renderer.shadowMapSize()>0) {
+        // Renderer3D fits a square to this AABB in its light frame. Its
+        // internal snap is relative to the moving box centre. Align the
+        // centre itself in that frame to keep the grid fixed during WASD.
+        const r::float3 up=std::abs(sun.y)>.99f ? r::float3{0,0,1} : r::float3{0,1,0};
+        const auto right=r::normalize(r::cross(up,sun));
+        const auto vertical=r::cross(sun,right);
+        const auto span=hi-lo;
+        const auto projected=[&](r::float3 axis) {
+            return std::abs(axis.x)*span.x+std::abs(axis.y)*span.y+std::abs(axis.z)*span.z;
+        };
+        const float texel=(std::max(projected(right),projected(vertical))+pad)/renderer.shadowMapSize();
+        const auto middle=(lo+hi)*.5f;
+        const auto correction=[&](r::float3 axis) {
+            const float p=r::dot(axis,middle);
+            return axis*(std::round(p/texel)*texel-p);
+        };
+        const auto shift=(correction(right)+correction(vertical))*survey;
+        lo=lo+shift;
+        hi=hi+shift;
+    }
+    renderer.setShadowBounds(lo,hi);
     const float close=std::clamp((.30f-d)/.25f,0.f,1.f);
     // Offset along the pre-normal-map receiver normal in shadow texels.
-    // Limit the footprint at grazing angles without losing contact.
-    const float bias=1.35f+.40f*close;
-    const bool fitted=renderer.setShadowPrecision(pad,casterDepth+pad,pad,bias,2.f-.5f*close);
+    // At low incidence grow the blocker search gradually. The near
+    // and far margins are independent of lateral resolution: keep ridges
+    // outside the receiver patch in the same STRATA selection and avoid
+    // clipping their shadows halfway across a crater.
+    const float upSun=std::min(100.f,casterDepth+pad+shallow*reach);
+    const float downSun=std::min(100.f,pad+shallow*reach);
+    const float bias=1.35f+.40f*close+.45f*shallow;
+    const float filter=2.f-.5f*close+1.25f*shallow;
+    const bool fitted=renderer.setShadowPrecision(pad,upSun,downSun,bias,filter);
     assert(fitted);
     (void)fitted;
-    renderer.lighting.shadowSoftness=std::clamp(.00065f*d,.000006f,.06f);
+    // Bound the penumbra by the Sun's angular radius (~0.00465 rad)
+    // at one view distance. PCSS narrows it again at contact. Keep the
+    // disk within the renderer's six-texel blocker search.
+    const float contact=std::clamp(.00065f*d,.000006f,.06f);
+    renderer.lighting.shadowSoftness=std::lerp(contact,.00465f*d,shallow);
 }
 
 } // namespace lunar::flight
