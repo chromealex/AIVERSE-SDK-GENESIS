@@ -48,6 +48,7 @@ struct Apollo {
     WebGrains field;
     WebSun solar;
     WebHardware hardware;
+    int activeTool=0;
     SurfaceCharts charts;
     uint32_t seed=0;
     std::vector<render::Material> shell;
@@ -291,6 +292,12 @@ struct Apollo {
         world.add<Body>(world.create(),Body{&solar.mesh});
         if(orbital.slot>=0) previewNormal=globe->images[orbital.slot];
         if(orbital.colorSlot>=0) previewColor=globe->images[orbital.colorSlot];
+        pilot.touch.hit=[](float x,float y) {
+            return EM_ASM_INT({
+                document.documentElement.classList.add("touch");
+                return Module['touchTool']($0,$1);
+            },x,y);
+        };
         hardware.init();
         for(int i=0;i<int(hardware.sites.size());++i)
             world.add<Body>(world.create(),Body{nullptr,i});
@@ -377,14 +384,24 @@ struct Apollo {
             trackRange=0;
         }
         const auto old=nav;
+        pilot.scaleX=dev.framebufferWidth()/std::max(1.f,platform::windowWidth());
+        pilot.scaleY=dev.framebufferHeight()/std::max(1.f,platform::windowHeight());
+        const auto& touch=pilot.touch;
+        if(touch.lookX || touch.lookY || touch.pinch || touch.panX || touch.panY || touch.press)
+            EM_ASM({Module['closePins']();});
+        if(activeTool!=touch.tool) {
+            activeTool=touch.tool;
+            EM_ASM({Module['highlightTool']($0);},activeTool);
+        }
         if (!pilot.update(nav,std::clamp(dt,0.,.1),false)) pilot.cancel();
         const int w=dev.framebufferWidth(),h=dev.framebufferHeight();
         auto height=[this](double x,double z){ return groundGrid.height(x,z); };
         location.startZoom(old,nav,pilot,w,h,height);
         // InputFlow resolves SelectSurface before either a catalogue
         // target or the analytic sphere pick can consume it.
-        const int marker=pilot.havePointer ?
-            EM_ASM_INT({return Module['siteAt']($0,$1);},pilot.lastX,pilot.lastY) : -1;
+        const int marker=pilot.havePointer && (!pilot.touchPointer || pilot.select) ?
+            EM_ASM_INT({return Module['siteAt']($0,$1,!!$2);},pilot.lastX,pilot.lastY,int(pilot.touchPointer)) : -1;
+        if(marker==-2)pilot.select=false;
         const int previousSite=hardware.selected;
         if(pilot.resetSite || pilot.select) hardware.selected=pilot.resetSite?-1:marker;
         if (pilot.select && marker>=0) {

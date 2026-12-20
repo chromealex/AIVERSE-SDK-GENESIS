@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/platform/InputFlow.h"
+#include "FlightTouch.h"
 #include "engine/render/Math3D.h"
 
 #include <algorithm>
@@ -115,6 +116,9 @@ struct Navigation {
 struct Pilot {
     input::InputFlow flow;
     platform::InputFlowAdapter adapter{flow};
+    FlightTouch touch;
+    bool touchPointer=false;
+    float scaleX=1,scaleY=1;
     bool havePointer=false;
     float lastX=0,lastY=0,aimX=0,aimY=0;
     bool aiming=false;
@@ -179,7 +183,8 @@ struct Pilot {
         flow.activateContext(owner,0);
     }
     void cancel() {
-        havePointer=dragged=aiming=false;
+        touch.cancel();
+        havePointer=dragged=aiming=touchPointer=false;
         adapter.focusLost();
     }
     void event(platform::Event e) {
@@ -190,7 +195,12 @@ struct Pilot {
             cancel();
             return;
         }
+        if(global && (e.type==E::TouchBegin || e.type==E::TouchMove || e.type==E::TouchEnd)) {
+            touch.sample(e);
+            return;
+        }
         if (e.type==E::MouseMove || e.type==E::MouseDown || e.type==E::MouseUp) {
+            if(touchPointer) havePointer=touchPointer=false;
             if (e.type==E::MouseMove && havePointer && !e.deltaX && !e.deltaY) {
                 e.deltaX=e.x-lastX;
                 e.deltaY=e.y-lastY;
@@ -202,6 +212,19 @@ struct Pilot {
         adapter.onEvent(e);
     }
     bool update(Navigation& nav,double dt,bool boundedHorizon=true) {
+        auto reset=[&] {
+            resetSite=true;
+            nav.goal=orbitM;
+            nav.azimuth=nav.tilt=0;
+            nav.cruising=nav.horizon=false;
+            nav.recenter();
+        };
+        auto horizon=[&] {
+            nav.horizon=!nav.horizon;
+            nav.cruising=false;
+            nav.tilt=0;
+            if (nav.horizon) nav.set(16.);
+        };
         select=wheel=resetSite=false;
         const auto& events=flow.update(float(dt));
         const bool boost=std::any_of(events.begin(),events.end(),[](const auto& e) {
@@ -223,19 +246,8 @@ struct Pilot {
             }
             if (e.action=="SelectSurface") select=!dragged && havePointer;
             if (e.action=="Quit") return false;
-            if (e.action=="Reset") {
-                resetSite=true;
-                nav.goal=orbitM;
-                nav.azimuth=nav.tilt=0;
-                nav.cruising=nav.horizon=false;
-                nav.recenter();
-            }
-            if (e.action=="Horizon") {
-                nav.horizon=!nav.horizon;
-                nav.cruising=false;
-                nav.tilt=0;
-                if (nav.horizon) nav.set(16.);
-            }
+            if (e.action=="Reset") reset();
+            if (e.action=="Horizon") horizon();
             if (e.action=="Move") nav.move(e.value.x,e.value.y,boost ? 5*dt : dt,global);
             if (e.action=="Cruise") { nav.horizon=false; nav.cruising=!nav.cruising; }
             if (e.action=="Detail") nav.showDetail=!nav.showDetail;
@@ -260,6 +272,41 @@ struct Pilot {
                 nav.goal=stops.at(size_t(e.action[4]-'0'));
                 nav.cruising=false;
             }
+        }
+        if(global) {
+            auto& t=touch;
+            const int key=t.press?t.press:t.tool;
+            if(t.used) {
+                touchPointer=true;
+                if(t.tap || t.pinch || t.lookX || t.lookY) {
+                    havePointer=aiming=true;
+                    lastX=aimX=(t.pinch?t.midX:t.x)*scaleX;
+                    lastY=aimY=(t.pinch?t.midY:t.y)*scaleY;
+                    select=t.tap;
+                }
+                nav.azimuth-=t.lookX*.007;
+                nav.tilt+=t.lookY*.006;
+                // Pinch and centroid motion come from the same contacts.
+                // Keep the focus fixed during a pinch with small hand drift.
+                if(std::hypot(t.panX,t.panY)>std::abs(t.pinch)*.55f)
+                    nav.move(-t.panX,t.panY,.0028,true);
+                else if(t.pinch) {
+                    wheel=true;
+                    nav.goal=std::clamp(nav.goal*std::exp(-.009*t.pinch),closeM,orbitM);
+                    nav.cruising=false;
+                }
+            }
+            const double step=t.press?std::max(.105,dt):dt;
+            if(key==FlightTouch::Closer || key==FlightTouch::Farther) {
+                nav.goal=std::clamp(nav.goal*std::exp((key==FlightTouch::Closer?-2.35:2.35)*step),closeM,orbitM);
+                nav.cruising=false;
+            }
+            if(key==FlightTouch::Earlier || key==FlightTouch::Later)
+                nav.solarOffset=std::remainder(nav.solarOffset+(key==FlightTouch::Earlier?-2.:2.)*step,24.);
+            if(t.press==FlightTouch::ResetTime)nav.solarOffset=0;
+            if(t.press==FlightTouch::Horizon)horizon();
+            if(t.press==FlightTouch::Orbit)reset();
+            t.flush();
         }
         nav.tilt=std::clamp(nav.tilt,global && nav.horizon ? -1.52 : -.9,.9);
         if (nav.horizon && boundedHorizon) nav.goal=std::clamp(nav.goal,2.,40.);

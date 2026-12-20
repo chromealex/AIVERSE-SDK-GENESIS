@@ -35,6 +35,59 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 #guide{position:absolute;z-index:1;pointer-events:none;background:#090e15d9;border-left:2px solid #ffc275;color:white;border-radius:4px;padding:5px 8px;line-height:1.4;font-size:12px}
 #guide small{display:block;font-size:10px;letter-spacing:0}
 #markers span.target{background:transparent;outline:1px solid #ffc275;box-shadow:0 0 0 2px #121212;width:14px;height:14px;left:-7px;top:-7px}
+/* Touch controls are passive geometry. Only InputFlow resolves their actions. */
+#touchHud{display:none;pointer-events:none}
+html.touch main{
+  --top:max(12px,env(safe-area-inset-top));--right:max(12px,env(safe-area-inset-right));
+  --bottom:max(12px,env(safe-area-inset-bottom));--left:max(12px,env(safe-area-inset-left));
+  padding:var(--top) var(--right) var(--bottom) var(--left);
+  z-index:3;background:linear-gradient(#0009,transparent 18%,transparent 65%,#000c)
+}
+html.touch #boot{z-index:5}
+html.touch canvas{cursor:none}
+html.touch .controls{display:none}
+html.touch .brand{gap:6px;letter-spacing:.16em;font-size:10px}
+html.touch .brand:before{width:16px;height:16px}
+html.touch header{align-items:flex-start}
+html.touch #range{font-size:12px}
+html.touch #level,html.touch #sun{font-size:10px!important;margin-top:3px!important}
+html.touch #clock{margin-top:4px;font-size:11px}
+html.touch footer{align-items:flex-start;flex-direction:column;gap:6px}
+html.touch footer>div:first-child{max-width:calc(100% - 54px)}
+html.touch .caption{font-size:10px;letter-spacing:.03em}
+html.touch h1{font-size:19px;margin:2px 0}
+html.touch #touchHud{display:grid;gap:10px;width:100%}
+#touchHud .hint{font-size:11px;line-height:1.55;text-shadow:0 1px 3px #000;max-width:calc(100% - 52px)}
+#touchHud .hint b{font-weight:550;color:#ffca88}
+#touchHud .tools{display:flex;gap:8px;align-items:end}
+#touchHud .rail{display:flex;overflow:hidden;border-radius:16px;background:#0b1019d9;
+  box-shadow:inset 0 0 0 1px #ffffff42,0 2px 12px #0003}
+#touchHud .zoom{position:absolute;bottom:var(--bottom);right:var(--right);flex-direction:column}
+#touchHud [data-tool]{width:44px;height:44px;display:grid;place-items:center;font:23px system-ui}
+#touchHud .time{color:#ffca88}
+#touchHud .rail [data-tool]+[data-tool]{box-shadow:inset 1px 0 #ffffff25}
+#touchHud .zoom [data-tool]+[data-tool]{box-shadow:inset 0 1px #ffffff25}
+#touchHud svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+html.touch #markerList{z-index:4}
+#markerList.chooser{font:14px/44px system-ui;border-radius:13px;
+  box-shadow:0 6px 24px #0006,inset 0 0 0 1px #ffffff42}
+#markerList.chooser div{padding:0 14px;box-shadow:inset 0 -1px #ffffff1a}
+#markerList.chooser .more{color:#ffca88}
+html.touch #guide{max-width:calc(100vw - 90px);min-height:44px}
+@media(max-width:350px){
+  html.touch .brand{font-size:0}
+  html.touch #touchHud .hint{font-size:10px}
+}
+@media(max-width:309px){
+  html.touch #touchHud .zoom{bottom:calc(var(--bottom) + 52px)}
+}
+@media(max-height:460px){
+  html.touch #touchHud .hint{position:absolute;bottom:var(--bottom);left:calc(var(--left) + 242px);
+    max-width:calc(100% - var(--left) - var(--right) - 298px)}
+}
+@media(max-height:460px) and (max-width:630px){
+  html.touch #touchHud .hint{position:static;max-width:calc(100% - 52px)}
+}
 </style>
 <canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, Shift ускоряет в пять раз, масштаб колёсиком мыши. J и L меняют солнечное время, K возвращает исходное освещение."></canvas>
 <div id="guide" hidden></div><div id="markers"></div><div id="markerList" hidden></div>
@@ -48,6 +101,23 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 <div class="group"><kbd>Shift</kbd> ×5</div>
 <div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
 <div class="group extra"><kbd>ЛКМ</kbd> точка / обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
+</div>
+<div id="touchHud">
+  <div class="hint"><b>Один палец</b> · обзор, касание для выбора<br><b>Два пальца</b> · сдвиг и масштаб</div>
+  <div class="tools">
+    <div class="rail">
+      <span data-tool="3" aria-label="Горизонт"><svg viewBox="0 0 24 24"><path d="M2 15h20M6 15a6 6 0 0 1 12 0M12 4v2M4 7l2 2m14-2-2 2M7 19h10"/></svg></span>
+      <span data-tool="4" aria-label="Вернуться на орбиту"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3.5" transform="rotate(-35 12 12)"/></svg></span>
+    </div>
+    <div class="rail time">
+      <span data-tool="5" aria-label="Время назад">‹</span>
+      <span data-tool="7" aria-label="Сбросить солнечное время"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span>
+      <span data-tool="6" aria-label="Время вперёд">›</span>
+    </div>
+    <div class="rail zoom">
+      <span data-tool="1" aria-label="Приблизить">+</span><span data-tool="2" aria-label="Отдалить">−</span>
+    </div>
+  </div>
 </div></footer>
 </main>
 <div id="boot" role="status"><small id="status">ЗАГРУЗКА ЛУННОЙ СЦЕНЫ</small><progress max="3"></progress></div>
@@ -179,6 +249,18 @@ var Module={
       requestAnimationFrame(fetchSite);
     });
   }
+};
+if(matchMedia("(pointer:coarse)").matches)document.documentElement.classList.add("touch");
+const touchTargets=document.querySelectorAll("#touchHud [data-tool]");
+Module.highlightTool=id=>{
+  for(const tool of touchTargets)tool.classList.toggle("held",Number(tool.dataset.tool)===id);
+};
+Module.touchTool=(x,y)=>{
+  for(const tool of touchTargets){
+    const r=tool.getBoundingClientRect();
+    if(x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)return Number(tool.dataset.tool);
+  }
+  return 0;
 };
 // The C++ consumer polls once per frame. Authorize one immutable JPEG pair in
 // MEMFS at a time; a request is finished only after the renderer accepts it.

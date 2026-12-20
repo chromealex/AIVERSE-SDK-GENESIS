@@ -62,11 +62,14 @@ Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,select
   // the existing popup and its active row across these redraws.
   const key=[w,h,lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,selected,ready,revision];
   if(key.every((v,i)=>v===projection[i]))return;
+  // Keep the touch chooser during background model uploads. InputFlow
+  // closes it on camera gestures. Resize invalidates the CSS bounds.
+  if(touchGroup&&(w!==projection[0]||h!==projection[1]))Module.closePins();
   projection=key;
   const focal=h/(2*Math.tan(fov/2)),sl=Math.sin(lat),cl=Math.cos(lat);
   const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
   pins=[]; hoverPin=null; selectedSite=-1;
-  markerList.hidden=true;
+  if(!touchGroup)markerList.hidden=true;
   guide.hidden=true;
   guide.dataset.site="";
   for(let i=0;i<sites.length;++i){
@@ -120,14 +123,84 @@ Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,select
     dot.dataset.site=sites[target?selected:p.ids[0]][0];
   });
 };
-Module.siteAt=(x,y)=>{
+let touchGroup=null;
+Module.closePins=()=>{
+  markerList.hidden=true;
+  markerList.classList.remove("chooser");
+  hoverPin=null;
+  touchGroup=null;
+  selectedSite=-1;
+};
+
+// No native scrolling on the passive overlay. Cycle through long groups
+// with one extra row, keeping every label at least 44 CSS pixels high.
+function showGroup(pin,page=0){
+  const area=document.querySelector("main"),pad=getComputedStyle(area);
+  const x0=parseFloat(pad.paddingLeft),y0=parseFloat(pad.paddingTop);
+  const x1=canvas.clientWidth-parseFloat(pad.paddingRight)-52;
+  const y1=canvas.clientHeight-parseFloat(pad.paddingBottom)-52;
+  const width=Math.min(278,x1-x0),capacity=Math.max(2,Math.floor((y1-y0)/44));
+  const size=pin.ids.length>capacity?capacity-1:capacity;
+  const pages=Math.ceil(pin.ids.length/size);
+  const ids=pin.ids.slice(page*size,(page+1)*size);
+  const left=Math.max(x0,Math.min(x1-width,pin.u+(pin.u<canvas.clientWidth/2?20:-width-20)));
+  const top=Math.max(y0,Math.min(y1-(ids.length+(pages>1?1:0))*44,pin.v-22));
+  markerList.style.cssText="left:"+left+"px;top:"+top+"px;width:"+width+"px";
+  markerList.replaceChildren(...ids.map(siteRow));
+  if(pages>1){
+    const more=document.createElement("div");
+    more.className="more";
+    more.textContent="Ещё  ·  "+(page+1)+" / "+pages+"  ›";
+    markerList.appendChild(more);
+  }
+  touchGroup={pin,ids,next:(page+1)%pages};
+  markerList.classList.add("chooser");
+  markerList.hidden=false;
+}
+function siteRow(id){
+  const el=document.createElement("div");
+  el.dataset.site=sites[id][0];
+  el.textContent=(sites[id][4]?"≈ ":"")+sites[id][1];
+  return el;
+}
+Module.siteAt=(x,y,tap=false)=>{
   const w=canvas.clientWidth,h=canvas.clientHeight;
   x*=w/canvas.width;y*=h/canvas.height;
+  if(touchGroup){
+    if(!tap)return -2;
+    const r=markerList.getBoundingClientRect();
+    if(x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom){
+      const row=Math.floor((y-r.top)/44);
+      if(row===touchGroup.ids.length){
+        showGroup(touchGroup.pin,touchGroup.next);
+        return -2;
+      }
+      const site=touchGroup.ids[row];
+      Module.closePins();
+      return site;
+    }
+    Module.closePins();
+  }
+  if(tap){
+    document.documentElement.classList.add("touch");
+    Module.closePins();
+    let nearest=null,radius=24;
+    for(const p of pins){
+      const d=Math.hypot(x-p.u,y-p.v);
+      if(d<radius){nearest=p;radius=d;}
+    }
+    if(nearest){
+      if(nearest.ids.length===1)return nearest.ids[0];
+      showGroup(nearest);
+      return -2;
+    }
+  }
   if(!guide.hidden){
     const box=guide.getBoundingClientRect();
     if(x>=box.left&&x<box.right&&y>=box.top&&y<box.bottom&&!hoverPin)
       return Number(guide.dataset.index);
   }
+  if(tap)return -1;
   if(hoverPin){
     const p=hoverPin;
     const row=Math.floor((y-p.top)/22);
@@ -153,11 +226,7 @@ Module.siteAt=(x,y)=>{
       pin.left=Math.max(6,Math.min(w-pin.width-6,pin.u+(pin.u<w/2?8:-pin.width-8)));
       pin.top=Math.max(6,Math.min(h-pin.ids.length*22-6,pin.v-11));
       markerList.style.cssText="left:"+pin.left+"px;top:"+pin.top+"px;width:"+pin.width+"px";
-      markerList.replaceChildren(...pin.ids.map(id=>{
-        const el=document.createElement("div");
-        el.textContent=(sites[id][4]?"≈ ":"")+sites[id][1];
-        return el;
-      }));
+      markerList.replaceChildren(...pin.ids.map(siteRow));
     }
   }
   selectedSite=pin?pin.ids[0]:-1;
