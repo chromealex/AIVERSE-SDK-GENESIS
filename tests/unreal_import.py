@@ -8,6 +8,7 @@ import sys
 
 ROLES = ("producer-0", "grazer-0", "predator-0", "locked-grazer-0", "locked-predator-0")
 CLIPS = ("Idle", "Walk", "WalkRootMotion")
+POSES = (0., .2, .4, .6, .8, 1.)
 
 
 def require(ok, message):
@@ -28,7 +29,62 @@ def motion_check(role, clip, distance_cm, rotation):
         require(rotation > 1e-5, role + " no leg rotation in Walk")
 
 
-def source_motion(role, doc, binary):
+def check_bindings(role, doc, binary):
+    """The five GENESIS fixtures use self-contained PNGs, not external files."""
+    nodes = doc["nodes"]
+    roots = doc["scenes"][doc.get("scene", 0)]["nodes"]
+    seen, pending = set(), list(roots)
+    while pending:
+        i = pending.pop()
+        require(i not in seen and 0 <= i < len(nodes), role + " invalid scene graph")
+        seen.add(i)
+        pending.extend(nodes[i].get("children", []))
+    require(len(seen) == len(nodes), role + " disconnected node")
+    if doc.get("skins"):
+        skin, = doc["skins"]
+        joints = set(skin["joints"])
+        pending = [skin["skeleton"]]
+        require(pending[0] in roots, role + " skeleton root is not a scene root")
+        while pending:
+            i = pending.pop()
+            joints.discard(i)
+            pending.extend(nodes[i].get("children", []))
+        require(not joints, role + " joint outside root hierarchy")
+    textured = False
+    for node in nodes:
+        if "mesh" not in node:
+            continue
+        animated = bool(doc.get("skins"))
+        require((node.get("skin") == 0 if animated else "skin" not in node), role + " mesh binding")
+        for prim in doc["meshes"][node["mesh"]]["primitives"]:
+            attrs = prim["attributes"]
+            if animated:
+                require({"JOINTS_0", "WEIGHTS_0"} <= attrs.keys(), role + " unweighted primitive")
+            slot = prim.get("material", -1)
+            require(0 <= slot < len(doc["materials"]), role + " missing material slot")
+            material = doc["materials"][slot]
+            pbr = material.get("pbrMetallicRoughness", {})
+            textured |= "baseColorTexture" in pbr
+            for tex in (pbr.get("baseColorTexture"), pbr.get("metallicRoughnessTexture"),
+                        material.get("normalTexture")):
+                if tex is None:
+                    continue
+                require("TEXCOORD_" + str(tex.get("texCoord", 0)) in attrs, role + " missing UV")
+                tid = tex["index"]
+                require(0 <= tid < len(doc["textures"]), role + " invalid texture")
+                image = doc["textures"][tid].get("source", -1)
+                require(0 <= image < len(doc["images"]), role + " invalid texture source")
+    require(textured, role + " missing base colour texture")
+    for image in doc["images"]:
+        view = doc["bufferViews"][image["bufferView"]]
+        start = view.get("byteOffset", 0)
+        end = start + view["byteLength"]
+        require(image.get("mimeType") == "image/png" and view["buffer"] == 0 and
+                0 <= start < end <= len(binary) and binary[start:start+8] == b"\x89PNG\r\n\x1a\n" and
+                binary[end-12:end] == b"\0\0\0\0IEND\xaeB`\x82", role + " invalid embedded PNG")
+
+
+def source_motion(role, doc, binary, reference):
     import numpy as np
     from bake import vectors
     skin, = doc["skins"]
@@ -44,15 +100,29 @@ def source_motion(role, doc, binary):
             continue
         require(clip not in travel, role + " duplicate " + clip)
         rotation = 0.
+        targets = set()
+        duration = 0.
         for channel in animation["channels"]:
             target = channel["target"]
             joint = target["node"]
             require(joint in skin["joints"], role + " animation targets a non-joint")
-            index = animation["samplers"][channel["sampler"]]["output"]
+            binding = joint, target["path"]
+            require(binding not in targets, role + " duplicate animation channel in " + clip)
+            targets.add(binding)
+            sampler = animation["samplers"][channel["sampler"]]
+            index = sampler["output"]
+            a = doc["accessors"][sampler["input"]]
+            view = doc["bufferViews"][a["bufferView"]]
+            require(a["componentType"] == 5126 and a["type"] == "SCALAR" and
+                    sampler.get("interpolation", "LINEAR") == "LINEAR", role + " unexpected key format")
+            offset = view.get("byteOffset", 0) + a.get("byteOffset", 0)
+            times = np.frombuffer(binary, "<f4", count=a["count"], offset=offset)
+            duration = max(duration, float(times[-1]))
             if joint == root and target["path"] == "translation":
                 positions = vectors(doc, binary, index)
                 # Source is Y-up. The native and locked bakers advance along Z and X.
                 delta = positions[:, [0, 2]] - positions[0, [0, 2]]
+                root_times, root_delta = times, delta
                 horizontal = np.linalg.norm(delta, axis=1)
                 travel[clip] = 100 * float(horizontal[-1] if clip == "WalkRootMotion" else horizontal.max())
             if target["path"] == "rotation" and leg(doc["nodes"][joint]["name"]):
@@ -64,6 +134,9 @@ def source_motion(role, doc, binary):
                 rotation = max(rotation, 1 - float(np.abs(q @ q[0]).min()))
         require(clip in travel, role + " missing root translation in " + clip)
         motion_check(role, clip, travel[clip], rotation)
+        samples = np.asarray(POSES) * duration
+        axes = [np.interp(samples, root_times, axis) for axis in root_delta.T]
+        reference[clip] = dict(seconds=duration, root_cm=(100*np.hypot(*axes)).tolist())
     return travel["WalkRootMotion"]
 
 
@@ -82,14 +155,16 @@ def preflight(source):
         require(data.get("images") and all("uri" not in im and "bufferView" in im for im in data["images"]),
                 role + " external texture")
         require(data.get("meshes") and data.get("materials"), role + " geometry or materials")
+        check_bindings(role, data, binary)
         clips = {a["name"] for a in data.get("animations", [])}
         skins = data.get("skins", [])
         if role == "producer-0":
             require(not skins and not clips, "Expected static tree")
         else:
             require(len(skins) == 1 and skins[0]["joints"] and set(CLIPS) <= clips, role + " skeleton or clips")
-            expected[role]["travel_cm"] = source_motion(role, data, binary)
-        print(role, expected[role])
+            expected[role]["motion"] = {}
+            expected[role]["travel_cm"] = source_motion(role, data, binary, expected[role]["motion"])
+        print(role, {k: v for k, v in expected[role].items() if k != "motion"})
     print("GENESIS preflight OK, 5 GLB files")
     return expected
 
@@ -106,13 +181,13 @@ def import_role(ue, source, folder, role):
     require(task.get_objects(), role + " produced no assets")
 
 
-def editor_motion(ue, animation, role, clip):
+def editor_motion(ue, animation, role, clip, samples=None):
     # Evaluate local transforms before root extraction. UE is Z-up in cm.
     api = ue.AnimPoseExtensions
     options = ue.AnimPoseEvaluationOptions(should_retarget=False, extract_root_motion=False,
                                            incorporate_root_motion_into_pose=True)
     poses = [api.get_anim_pose_at_time(animation, f * animation.get_play_length(), options)
-             for f in (0., .2, .4, .6, .8, 1.)]
+             for f in POSES]
     names = api.get_bone_names(poses[0])
     roots = [n for n in names if str(n).casefold() == "root"]
     require(len(roots) == 1, role + " missing root bone")
@@ -126,7 +201,10 @@ def editor_motion(ue, animation, role, clip):
             for a in q[1:]:
                 dot = sum(getattr(a, k) * getattr(q[0], k) for k in "xyzw")
                 rotation = max(rotation, 1 - abs(dot))
+    require(all(math.isfinite(x) for x in travel), role + " nonfinite pose")
     motion_check(role, clip, distance, rotation)
+    if samples is not None:
+        samples[clip] = dict(seconds=animation.get_play_length(), root_cm=travel)
     return distance
 
 
@@ -143,7 +221,7 @@ def verify_role(ue, folder, role):
     for mesh in meshes:
         slots = mesh.get_editor_property("static_materials" if plant else "materials")
         require(slots and all(s.get_editor_property("material_interface") for s in slots), role + " missing material")
-    travel = {}
+    travel, samples = {}, {}
     if plant:
         require(not clips, "Tree imported with animations")
     else:
@@ -155,8 +233,8 @@ def verify_role(ue, folder, role):
                        a.get_name().casefold().endswith("_" + name)]
             require(len(matches) == 1 and matches[0].get_play_length() > 0 and
                     matches[0].get_editor_property("skeleton") in rigs, role + " invalid " + expected_name)
-            travel[expected_name] = editor_motion(ue, matches[0], role, expected_name)
-    return dict(meshes=len(meshes), root_cm=travel, clips=sorted(a.get_name() for a in clips))
+            travel[expected_name] = editor_motion(ue, matches[0], role, expected_name, samples)
+    return dict(meshes=len(meshes), root_cm=travel, motion=samples, clips=sorted(a.get_name() for a in clips))
 
 
 def verify_set(folder):
@@ -177,8 +255,11 @@ def import_set(source, report=None):
     from uuid import uuid4
     source = Path(source).resolve()
     # The full SDK preflight runs outside Unreal. Keep the editor free of NumPy.
+    hashes = {}
     for role in ROLES:
-        require((source / (role + ".glb")).is_file(), "Missing " + role)
+        file = source / (role + ".glb")
+        require(file.is_file(), "Missing " + role)
+        hashes[role] = sha256(file.read_bytes()).hexdigest()
     folder = "/Game/Genesis_" + uuid4().hex[:12]
     registry = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
     require(not registry.does_directory_exist(folder), "Destination already exists")
@@ -186,6 +267,7 @@ def import_set(source, report=None):
     for role in ROLES:
         import_role(unreal, source, folder + "/" + role.replace("-", "_"), role)
     result = verify_set(folder)
+    result.update(mode="editor", sha256=hashes)
     if report:
         with Path(report).open("x", encoding="utf-8") as out:
             json.dump(result, out, allow_nan=False)
@@ -193,11 +275,33 @@ def import_set(source, report=None):
 
 
 def compare(expected, result):
-    require(set(result["roles"]) == set(ROLES), "Incomplete Unreal report")
+    require(result.get("mode") == "editor" and result.get("version") and
+            result.get("folder", "").startswith("/Game/Genesis_"), "Not an Unreal Editor report")
+    require(set(result.get("roles", {})) == set(ROLES), "Incomplete Unreal report")
     for role, record in result["roles"].items():
-        if role != "producer-0":
-            require(math.isclose(record["root_cm"]["WalkRootMotion"], expected[role]["travel_cm"],
-                                 rel_tol=.05, abs_tol=.5), role + " root scale or motion changed")
+        require(result.get("sha256", {}).get(role) == expected[role]["sha256"], role + " input changed")
+        require(record.get("meshes", 0) > 0, role + " no imported mesh")
+        samples = record.get("motion", {})
+        travel = record.get("root_cm", {})
+        if role == "producer-0":
+            require(not samples and not travel and record.get("clips") == [], "Animated tree")
+            continue
+        require(set(samples) == set(travel) == set(CLIPS), role + " incomplete animation evidence")
+        for clip in CLIPS:
+            ref, actual = expected[role]["motion"][clip], samples[clip]
+            points = actual.get("root_cm", [])
+            require(len(points) == len(POSES) and all(math.isfinite(x) and x >= 0 for x in points),
+                    role + " invalid pose samples in " + clip)
+            require(math.isclose(actual.get("seconds", 0), ref["seconds"], abs_tol=1/30),
+                    role + " changed duration in " + clip)
+            moving = clip == "WalkRootMotion"
+            distance = points[-1] if moving else max(points)
+            require(math.isclose(travel[clip], distance), role + " inconsistent root travel")
+            if moving:
+                require(all(math.isclose(a, b, rel_tol=.05, abs_tol=.5) for a, b in zip(points, ref["root_cm"])),
+                        role + " root scale or motion changed")
+            else:
+                require(distance < .1, role + " stationary root drift")
 
 
 def run_editor(source, expected, editor, project, report):
@@ -225,13 +329,19 @@ elif __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--preflight", type=Path, required=True, help="Directory containing the five input files")
+    parser.add_argument("--offline-report", type=Path)
     parser.add_argument("--editor", type=Path)
     parser.add_argument("--project", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     if any((args.editor, args.project, args.report)) and not all((args.editor, args.project, args.report)):
         parser.error("--editor, --project and --report are required together")
+    if args.offline_report and args.editor:
+        parser.error("--offline-report is only available without the editor")
     inputs = preflight(args.preflight)
+    if args.offline_report:
+        with args.offline_report.open("x", encoding="utf-8") as out:
+            json.dump(dict(mode="offline", editor_run=False, source=inputs), out, indent=2, allow_nan=False)
     if args.editor:
         run_editor(args.preflight, inputs, args.editor, args.project, args.report)
     else:

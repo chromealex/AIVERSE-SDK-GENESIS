@@ -35,7 +35,7 @@ struct SurfaceCharts {
     // average to flat grey. Build a band-limited slope and pigment pyramid:
     // each level retains the next larger population of fines. The RHI
     // trilinear sampler selects the footprint separately for each fragment.
-    static constexpr int side=512;
+    static constexpr int side=1024;
     aiverse::render::Image dust,slope,regional;
     int first=-1;
     void release(aiverse::gfx::Device& dev) {
@@ -51,14 +51,14 @@ struct SurfaceCharts {
             gfx::TextureDesc desc{};
             desc.width=desc.height=side;
             desc.repeat=true;
-            desc.mipLevels=10;
+            desc.mipLevels=11;
             dust.name="Lunar sediment reflectance";
             slope.name="Lunar sediment slope";
             regional.name="Lunar regional reflectance";
             for (auto* image:{&dust,&slope,&regional}) {
                 if (image==&regional) {
                     desc.width=desc.height=side/2;
-                    desc.mipLevels=9;
+                    desc.mipLevels=10;
                 }
                 desc.label=image->name.c_str();
                 image->tex=dev.createTexture(desc);
@@ -78,15 +78,18 @@ struct SurfaceCharts {
                 // Never repeat the final handful of texels down a long
                 // grazing ray. Hand off unresolved frequencies to the wider
                 // chart before the mip becomes an identifiable lattice.
-                const float amplitude=std::clamp((n-8)*(.99f/32),0.f,1.f)*
-                    (n>=512 ? .45f : n>=256 ? .83f : 1.22f);
+                const float amplitude=std::clamp((n-4)*(.99f/16),0.f,1.f)*
+                    (n>=1024 ? .81f : n>=512 ? .88f : 1.01f);
                 for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
                     const auto k=4*(i+n*j);
                     const float h=noise(i,j,salt);
                     const float l=noise(i-1,j,salt),r=noise(i+1,j,salt);
                     const float a=noise(i,j-1,salt),b=noise(i,j+1,salt);
                     const float stain=noise(i,j,salt^0x3478319bu);
-                    const float pigment=amplitude*(39*h+24*stain+8*(l+r+a+b));
+                    // Sparse bright facets in a mixture of grey fines. Preserve
+                    // contrast in the first mip without outlining every grain.
+                    const float glint=n>=256 && stain>.934f ? 53.f : 0.f;
+                    const float pigment=amplitude*(39*h+24*stain+8*(l+r+a+b))+glint;
                     color[k]=color[k+1]=color[k+2]=uint8_t(std::clamp(153+pigment,60.f,255.f));
                     color[k+3]=255;
                     const float scale=amplitude*(.23f+.058f*stain);
@@ -122,23 +125,20 @@ struct SurfaceCharts {
     void configure(const aiverse::render::Model& model,double d) {
         namespace r=aiverse::render;
         constexpr double ratio=2.37;
-        // Two fixed physical scales near the ground, both visible in one
-        // frame. The 2 m chart covers the transition from the powder bed.
-        // The 144 m chart survives much farther down a grazing ray. Move
-        // to the existing regional sequence by the sixth octave.
+        // A single metre-space UV and slope pyramid on the triangulated
+        // host and on the powder. Crossfade adjacent scales in sequence,
+        // never changing the material at a spatial cache boundary.
         const double octave=std::clamp(std::log(d/.019)/std::log(ratio),0.,18.);
         const bool local=first>=0 && octave<6;
-        const int level=local ? 5 : int(octave);
-        const float u=local ? float(std::clamp((octave-3.)/3.,0.,1.)) : float(octave-level);
+        const int level=local ? (d<.36 ? 3 : 4) : int(octave);
+        const float u=local ? (level==3 ? float(std::clamp((d-.15)/.21,0.,1.)) :
+            float(std::clamp((octave-std::log(.36/.019)/std::log(ratio))/
+                              (6.-std::log(.36/.019)/std::log(ratio)),0.,1.))) : float(octave-level);
         weight=u*u*(3.f-2.f*u);
-        if (local) weight=.46f*(1.f-weight);
         auto chart=[&](auto& materials,int index) {
             materials=model.materials;
             auto& m=materials.front();
-            // Hand the 2 m chart to the first regular octave, preserving
-            // its exact scale and phase. A dominant 144 m map at walking
-            // height would leave very few texels on nearby ground.
-            const double width=local && index==6 ? 144. :
+            const double width=local && index==3 ? .041 : local && index==4 ? .096 :
                 index==6 || (local && index==5) ? 2. : .0138*std::pow(ratio,index);
             if (!local && index==6) index=5;
             const float scale=float(1./width);
@@ -148,7 +148,11 @@ struct SurfaceCharts {
             if (first>=0 && (index<=6 || index>=15)) {
                 m.baseTex=index<7 ? first : first+2;
                 m.normalTex=first+1;
-                m.normalScale=index<7 ? 1.25f : .14f;
+                m.normalScale=index==3 ? 1.04f : index<7 ? 1.25f : .14f;
+                if (index==3) {
+                    m.baseColor={1,1,1,1};
+                    m.roughness=.82f;
+                }
             }
         };
         chart(fine,level);

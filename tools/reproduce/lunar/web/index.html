@@ -126,7 +126,9 @@ async function fetchSite(){
     setTimeout(fetchSite,5000);
   }
 }
+const orbitStyle=['relief','photo'].includes(query.get('orbit'))?query.get('orbit'):'grey';
 var Module={
+  orbitStyle,
   track,
   trackRange:track?(trackRange>=.02&&trackRange<=450?trackRange:track.distance):0,
   canvas,onAbort:failed,
@@ -180,7 +182,7 @@ var Module={
   function reportOrbit(){
     const ids=phase=>states.flatMap((s,id)=>s.phase===phase?[id]:[]);
     canvas.dataset.orbitTiles=JSON.stringify({
-      visible,active,slot,bytes,cancelled,loaded:ids('loaded'),failed:ids('failed'),
+      orbitStyle,visible,active,slot,bytes,cancelled,loaded:ids('loaded'),failed:ids('failed'),
       ready:ids('ready'),fetching:ids('fetching'),retries:states.reduce((n,s)=>n+Math.max(0,s.attempt-1),0)
     });
   }
@@ -266,7 +268,7 @@ var Module={
     active++;s.attempt++;s.phase='fetching';
     const abort=s.controller=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
     try{
-      const [data,color]=await Promise.all([item,item.color].map(async tile=>{
+      const [data,color]=await Promise.all((orbitStyle==='relief'?[item]:[item,item.color]).map(async tile=>{
         const response=await fetch(tile.path,{cache:'force-cache',integrity:tile.integrity,
           priority:'low',signal:abort.signal});
         if(!response.ok)throw Error('HTTP '+response.status);
@@ -275,7 +277,7 @@ var Module={
         return data;
       }));
       if(s.controller!==abort)return;
-      bytes+=color.length;s.color=color;
+      if(color){bytes+=color.length;s.color=color;}
       bytes+=data.length;s.data=data;s.phase='ready';
     }catch(error){
       // A stale completion must not count as a failed retry or release
@@ -303,7 +305,7 @@ var Module={
       const s=states[id];
       if(s.phase!=='ready')continue;
       Module.FS.writeFile('/orbit.jpg',s.data,{canOwn:true});
-      Module.FS.writeFile('/color.jpg',s.color,{canOwn:true});
+      if(s.color)Module.FS.writeFile('/color.jpg',s.color,{canOwn:true});
       slot=id;s.phase='delivered';s.data=s.color=null;reportOrbit();
       return id;
     }
@@ -312,7 +314,7 @@ var Module={
   Module.orbitTaken=(id,ok)=>{
     if(id!==slot||slot<0)return;
     Module.FS.unlink('/orbit.jpg');
-    Module.FS.unlink('/color.jpg');
+    if(orbitStyle!=='relief')Module.FS.unlink('/color.jpg');
     states[id].phase=ok?'loaded':'failed';
     slot=-1;reportOrbit();
   };

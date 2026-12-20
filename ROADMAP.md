@@ -313,3 +313,20 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Remove periodic ridges outside the boot perimeter.
 
 - [x] Exclude loose stones from the entire boot contact area.
+
+- [x] Resolve compacted dust across the gap between powder and walking views.
+
+- [x] Drive native PRISMA tilt-shift from camera clearance.
+
+## SDK S27 · Follow-up to S26
+
+- [x] Dione sensitivity to delayed heat delivery and variable tidal power.
+- [x] Stage 1 items 3–5. Measure grass geometry against the original Q1 gates.
+- [ ] Resolve the common grass stem base and crossing blades.
+- [x] Stage 2. Strengthen Unreal import preflight and distinguish editor evidence.
+
+- [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
+
+- [x] Match granular grey material on both sides of the powder boundary.
+
+- [x] Compare grey orbital reflectance with uniform relief and LROC imagery.

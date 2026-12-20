@@ -29,7 +29,7 @@ class WebTracks {
     // At low resolution an entire boot can fit between two samples.
     // Keep an area-weighted impression instead of dropping those tracks.
     Print coarse(int k,double x,double z,float span) const {
-        auto result=sample(k,x,z);
+        auto result=sample(k,x,z,span);
         if(result.lift<0)return result;
         for(auto j=cells[k].head;j;j=links[j-1].prev) {
             const auto& m=marks[links[j-1].mark];
@@ -52,7 +52,7 @@ class WebTracks {
         const float a=std::abs(u)-(.165f-r),b=across-(width-r);
         return r-std::hypot(std::max(a,0.f),std::max(b,0.f))-std::min(0.f,std::max(a,b));
     }
-    static Print imprint(const Mark& m,double x,double z) {
+    static Print imprint(const Mark& m,double x,double z,float spacing) {
         x-=m.x; z-=m.z;
         const float u=float(m.dx*x+m.dz*z),v=float(m.dx*z-m.dz*x);
         float edge,bar;
@@ -83,8 +83,11 @@ class WebTracks {
             // Give each flank enough support for the oblique sampling grid.
             // Separate the compacted pigment boundary from the wider ramp.
             const float tread=ease((.137f-std::abs(u))/.008f)*channel;
-            const float flat=ease((.012f-groove)/.009f)*tread;
-            const float pigment=ease((.010f-groove)/.005f)*tread;
+            // A 35 mm repeat sampled every 20–50 mm aliases into broad
+            // stripes. Retain the mean compression below two samples per rib.
+            const float resolved=ease((.0175f-spacing)/.0105f);
+            const float flat=std::lerp(3.f/7,ease((.012f-groove)/.009f),resolved)*tread;
+            const float pigment=std::lerp(3.f/7,ease((.010f-groove)/.005f),resolved)*tread;
             const float depth=.016f+.003f*ease((-u+.08f)/.2f);
             const float lift=crust-depth*wall+.004f*lip+.0048f*flat;
             return {lift,1.f+.09f*chip*wall+berm*(.06f+.23f*chip+.14f*lump)-.40f*wall+
@@ -104,10 +107,10 @@ class WebTracks {
         return {.0028f*ridge-pressed*(depth+.0048f*bar),
                 1.f+.10f*ridge-pressed*(.32f+.30f*bar)};
     }
-    Print sample(int cell,double x,double z) const {
+    Print sample(int cell,double x,double z,float spacing=0) const {
         Print result;
         for(auto j=cells[cell].head;j;j=links[j-1].prev) {
-            auto p=imprint(marks[links[j-1].mark],x,z);
+            auto p=imprint(marks[links[j-1].mark],x,z,spacing);
             if (p.lift<0 ? p.lift<result.lift : result.lift>=0 && p.lift>result.lift)
                 result=p;
         }
@@ -136,7 +139,7 @@ class WebTracks {
         }
     }
 public:
-    bool prepare(const std::vector<float>& axis,double lat,double lon) {
+    bool prepare(const std::vector<float>& axis,double lat,double lon,double focusX=0) {
         cells.clear();ids.clear();marks.clear();links.clear();extra=0;
         // Tiny little-endian route packet from sites.json, staged with the
         // landing assets. Decode once per geographic rebase, never per frame.
@@ -187,7 +190,10 @@ public:
         const int n=int(axis.size());
         std::vector<std::pair<float,int>> order;
         for(int i=0;i<n*n;++i) if(cells[i].head) {
-            const float x=axis[i%n],z=axis[i/n];
+            // The default descent is offset from the landing gear.
+            // Rank cell centres about that aim point, not the vehicle.
+            const float x=.5f*(axis[i%n]+axis[i%n+1])-float(focusX);
+            const float z=.5f*(axis[i/n]+axis[i/n+1]);
             order.emplace_back(x*x+z*z,i);
         }
         std::sort(order.begin(),order.end());
@@ -196,9 +202,13 @@ public:
             // Spend more of the existing 65k cap on the nearest boot.
             const bool sole=marks[links[cells[k].head-1].mark].kind==1;
             int div=r<.22f ? 24 : r<2.8f ? 12 : r<20.f ? 6 : r<115.f ? 3 : 1;
-            if(sole && r<.22f) {
-                const float cx=.5f*(axis[k%n]+axis[k%n+1]),cz=.5f*(axis[k/n]+axis[k/n+1]);
-                if(std::max(std::abs(cx),std::abs(cz))<.1f)div=72;
+            if(sole) {
+                const float cx=.5f*(axis[k%n]+axis[k%n+1])-float(focusX);
+                const float cz=.5f*(axis[k/n]+axis[k/n+1]);
+                const float span=std::max(std::abs(cx),std::abs(cz));
+                // Spend the densest samples on the four central cells,
+                // retaining several samples per tread on adjacent prints.
+                div=span<.12f ? 72 : r<.70f ? 24 : r<3.f ? 12 : r<20.f ? 6 : r<115.f ? 3 : 1;
             }
             while(div>1 && (div+1)*(div+1)>budget)div/=2;
             if(div<=1)continue;
@@ -212,7 +222,8 @@ public:
             const bool coarseEdge=cells[k].div==1||cells[k-1].div==1||
                                   cells[k-n].div==1||cells[k-n-1].div==1;
             corners[k]=coarseEdge?coarse(k,axis[i],axis[j],
-                .7f*std::max(axis[i+1]-axis[i],axis[j+1]-axis[j])):sample(k,axis[i],axis[j]);
+                .7f*std::max(axis[i+1]-axis[i],axis[j+1]-axis[j])):sample(k,axis[i],axis[j],
+                std::max(axis[i+1]-axis[i],axis[j+1]-axis[j])/cells[k].div);
         }
         return true;
     }
@@ -279,7 +290,7 @@ public:
             if(id==UINT32_MAX) {
                 const float x=std::lerp(A.x,B.x,u),z=std::lerp(A.z,C.z,v);
                 const float h=std::lerp(std::lerp(A.y,B.y,u),std::lerp(C.y,D.y,u),v);
-                const auto ink=sample(k,x,z);
+                const auto ink=sample(k,x,z,std::max(B.x-A.x,C.z-A.z)/div);
                 id=uint32_t(vertices.size());
                 auto& node=vertices.emplace_back();
                 node.pos={x,h+ink.lift,z};
@@ -303,11 +314,11 @@ public:
         for(int k=0;k<n*n;++k) {
             const auto& cell=cells[k];
             const int d=cell.div;
-            if(d<48 || marks[links[cell.head-1].mark].kind!=1) continue;
+            if(d<24 || marks[links[cell.head-1].mark].kind!=1) continue;
             const auto A=model.vertices[k].pos,B=model.vertices[k+1].pos;
             const auto C=model.vertices[k+n].pos,D=model.vertices[k+n+1].pos;
             const float dx=B.x-A.x,dz=C.z-A.z;
-            const float step=std::max(dx,dz)/d;
+            const float step=std::min(.004f,std::max(dx,dz)/d);
             for(int j=0;j<=d;++j)for(int i=0;i<=d;++i) {
                 auto& node=model.vertices[ids[cell.start+j*(d+1)+i]];
                 const float x=node.pos.x,z=node.pos.z;

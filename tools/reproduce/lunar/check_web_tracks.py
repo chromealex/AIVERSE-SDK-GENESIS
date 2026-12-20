@@ -17,7 +17,7 @@ def main():
     dataset = json.loads((SDK / "docs/lunar/sites.json").read_text())
     payload, targets, _ = route_pack(dataset["tracks"])
     locations = "".join(f"{key} {s['lat']} {s['lon']}\n" for key, s in targets.items())
-    locations += "control 34 32\n"
+    locations += "approach 0.67416 23.47314\ncontrol 34 32\n"
     with tempfile.TemporaryDirectory(dir=os.environ["BUILD_ROOT"]) as temp:
         (Path(temp) / "tracks.bin").write_bytes(payload)
         runner = Path(temp) / "check_web_tracks"
