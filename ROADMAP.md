@@ -372,3 +372,6 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Helmet glass and breathing during EVA, with sound control.
 - [x] NASA suit materials, limited helmet motion, persistent walking and landing prints.
 - [x] Soften repeating terrain detail at low viewing angles.
+- [x] Scatter fragments outside rough, empty impact bowls.
+- [x] Keep the session clock and solar phase stable during navigation.
+- [x] Stabilize aerial shadow coverage through grazing orbit tilts.

@@ -2,6 +2,13 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Regional dusk and impact follow-up
+
+Stage c7244d6e73371bfea885626a2f797f034c0ed927. Pages c8d95a64c416d9b99df603968403bc2daa640f3c.
+Under tools/reproduce/lunar, Web.cpp anchors the clock to the starting longitude and WebShadows.h holds survey coverage through pitch. WebGround.h, WebHardware.h, WebCraftExport.cpp and web_craft.py keep illustrative debris outside an uneven rim. See docs/lunar-web/README.md for the finite coverage and reconstruction limits.
+
+Chrome WebGL 2 web_hardware_check.cjs passed 25 impact locations. Chrome WebGPU web_eva_check.cjs passed both clock modes and EVA with zero shader misses. The added slope test first timed out reusing the clock page. In a separate WebGL 2 page it passed with 2.205574 m texels at five pitches (2100 m). Three 3900 m captures gave 4.102126 m. Next check both locations on Safari and inspect distant edge aliasing.
+
 ## Lunar inspection and EVA
 
 Stage 24409ff9826de6f7ce75539f785b2e6d8d2c2278, Pages a356ca424f37727b14d186653d3f645283dfe08e.

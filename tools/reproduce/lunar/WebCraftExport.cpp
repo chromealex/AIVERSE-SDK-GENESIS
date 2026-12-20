@@ -74,15 +74,26 @@ int main(int argc,char** argv) {
     }
     // Illustrative wreckage, not a reconstruction of any particular vehicle.
     emit(dir,"impact",[](Builder& b) {
+        b.place(r::mat4::translate({-2.18f,0,-.52f}));
         b.tube(Grey,{-.27f,.116f,-.09f},{.08f,.116f,.05f},.12f,.12f,11,false);
         b.tube(Silver,{.065f,.116f,.044f},{.09f,.116f,.054f},.12f,.12f,11,false);
+        b.place(r::mat4::translate({1.33f,0,-2.36f})*r::mat4::rotateY(.34f));
         b.rod(Dark,{-.33f,.008f,.17f},{.26f,.01f,.29f},.012f);
         b.rod(Silver,{.26f,.01f,.29f},{.42f,.035f,.17f},.011f);
+        b.place(r::mat4::translate({.34f,0,2.52f}));
         b.quad(Silver,{.21f,-.003f,-.19f},{.41f,.022f,-.31f},{.43f,.095f,-.11f},{.26f,.064f,-.06f});
         b.tri(Grey,{.26f,.064f,-.06f},{.43f,.095f,-.11f},{.32f,-.003f,.07f});
+        b.place(r::mat4::translate({2.72f,0,.79f}));
         b.box(Dark,{-.15f,.017f,-.37f},{.08f,.02f,.049f});
         b.box(Silver,{-.15f,.04f,-.37f},{.052f,.004f,.029f});
+        b.place(r::mat4::translate({-1.6f,0,1.58f}));
         b.tri(Silver,{-.4f,-.002f,.08f},{-.46f,.04f,.19f},{-.51f,-.002f,.16f});
+        for(int i=0;i<13;++i) {
+            const float a=2.4f*i,radius=2.22f+.081f*((7*i)%13),size=.018f+.005f*(i%6);
+            b.place(r::mat4::translate({radius*std::cos(a),0,radius*std::sin(a)})*r::mat4::rotateY(3.2f*a));
+            b.tri(i%3?Grey:Silver,{-size,-.004f,0},{size*.4f,size*.77f,size},{size,-.004f,0});
+        }
+        b.reset();
     });
     emit(dir,"lrv",detail::lrv);
     emit(dir,"alsep",detail::alsep);

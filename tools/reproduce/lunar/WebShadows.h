@@ -79,12 +79,12 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // The local model remains visible until the orbital shell completely
     // covers it. Scale with the camera throughout that interval instead of
     // clipping to a fixed landing square or switching off at a zoom stop.
-    const float reach=std::max(.018f,std::lerp(std::lerp(1.35f*d,low,grazing),(1.15f+.45f*grazing)*d,survey));
+    const float reach=std::max(.018f,std::lerp(std::lerp(1.35f*d,low,grazing),1.48f*d,survey));
     // At dawn a single depth-map cell can project several metres along
     // the ground. Keep the fine contact fit for small objects and for VSM,
     // whose page projections already have their own sampling footprint.
     const float shallow=virtualSun ? 0.f :
-        smooth((.18f-sun.y)/.15f)*smooth((d/metric-4.f)/32.f);
+        smooth((.38f-sun.y)/.28f)*smooth((d/metric-4.f)/32.f);
     const float relief=std::max(.004f,.18f*reach);
     const r::float3 half{reach,relief,reach};
     auto centre=camera.target*(1.f-survey)+view.target*survey;
@@ -98,8 +98,11 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     if (!virtualSun) {
         // Keep the eye in the fit but cover more of the far slope as the
         // upper view ray approaches the horizon. Translate in light space.
-        const float ahead=std::lerp(.75f*macro,.50f,survey)*grazing;
-        centre=centre+(flat-sun*r::dot(flat,sun))*ahead;
+        // Use yaw alone for the survey footprint. Pitch must not drag
+        // the map boundary through a stationary crater or resize texels.
+        const auto forward=flat*(1.f/std::max(.000001f,r::length(flat)));
+        const auto shift=flat*(.75f*macro*grazing*(1.f-survey))+forward*(.34f*d*survey);
+        centre=centre+shift-sun*r::dot(shift,sun);
     }
     auto lo=centre-half,hi=centre+half;
     // A close receiver can be only centimetres wide when looking along
@@ -165,7 +168,7 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // Include the distant sunward wall even when the target is deep
     // inside a shadow. Padding along the light costs no lateral texels.
     const float upSun=std::min(100.f,casterDepth+pad+(shallow+survey)*reach+100.f*regional);
-    const float downSun=std::min(100.f,pad+shallow*reach);
+    const float downSun=std::min(100.f,pad+(shallow+survey)*reach);
     const float bias=1.35f+.40f*close+.45f*shallow;
     const float filter=2.f-.5f*close+1.25f*shallow;
     const bool fitted=renderer.setShadowPrecision(pad,upSun,downSun,bias,filter);
