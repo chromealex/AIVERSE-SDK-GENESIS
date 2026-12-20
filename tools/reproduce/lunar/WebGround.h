@@ -36,6 +36,7 @@ public:
         float x,z,radius;
         bool fourPads=false,impact=false;
         float y=0,gx=0,gz=0,phase=0;
+        bool rover=false;
         void fit(const MareSurface& field) {
             y=field.sample(x,z).height;
             const float r=radius;
@@ -83,9 +84,88 @@ public:
     std::vector<Footprint> footprints;
     float groundTint=1;
     size_t coreSize=n*n;
+    float wheelYaw(double x,double z,bool landing) const {return tracks.wheelYaw(x,z,landing);}
     double datum() const { return reference; }
+    uint32_t coreIndices=0;
+    const WebGround* pressed=nullptr;
+    std::vector<std::pair<float,uint8_t>> uncut;
+    static auto emit(aiverse::render::Model& m) {
+        namespace r=aiverse::render;
+        return [&m](uint32_t a,uint32_t b,uint32_t c) {
+            auto& A=m.vertices[a];
+            auto& B=m.vertices[b];
+            auto& C=m.vertices[c];
+            const auto normal=r::cross(B.pos-A.pos,C.pos-A.pos);
+            A.nrm=A.nrm+normal;
+            B.nrm=B.nrm+normal;
+            C.nrm=C.nrm+normal;
+            m.indices.insert(m.indices.end(),{a,b,c});
+        };
+    }
+    void triangulate(aiverse::render::Model& m,auto triangle) {
+        for (int j=1;j<n;++j) for (int i=1;i<n;++i) {
+            const auto k=uint32_t(j*n+i);
+            if (tracks.refine(m,k-n-1,n,triangle)) continue;
+            // Avoid running the same diagonal across every crater wall.
+            // Choose the shorter edge in 3D and retain it for collision
+            // and procedural grains, which must use these exact planes.
+            auto y=[&](uint32_t i){return m.vertices[i].pos.y;};
+            if (std::abs(y(k)-y(k-n-1))<std::abs(y(k-1)-y(k-n))) {
+                diagonal[k-n-1]=true;
+                triangle(k-n-1,k-1,k);
+                triangle(k-n-1,k,k-n);
+            } else {
+                triangle(k-n-1,k-1,k-n);
+                triangle(k-n,k-1,k);
+            }
+        }
+        tracks.finish(m,n);
+        coreSize=m.vertices.size();
+        coreIndices=uint32_t(m.indices.size());
+    }
+    void cacheMesh(aiverse::render::Model& m) {
+        namespace r=aiverse::render;
+        positions.clear();
+        positions.reserve(m.vertices.size());
+        for (auto& v:m.vertices) {
+            positions.push_back(v.pos);
+            v.nrm=r::normalize(v.nrm);
+            terrainUV(v);
+        }
+        meshNormals.resize(positions.size());
+        meshUV.resize(positions.size());
+        pigments.resize(positions.size());
+        for (size_t i=0;i<positions.size();++i) {
+            meshNormals[i]=m.vertices[i].nrm;
+            meshUV[i]=m.vertices[i].uv;
+            pigments[i]=uint8_t(m.vertices[i].color&255);
+        }
+        m.meshes[0]={};
+        auto& p=m.meshes[0].primitives.emplace_back();
+        p.material=0;
+        p.indexCount=uint32_t(m.indices.size());
+        p.vertexCount=uint32_t(m.vertices.size());
+        m.finalize();
+    }
+    void carve(aiverse::render::Model& m,const WebGround& bed,const std::vector<WebTracks::Boot>& trail) {
+        axis=bed.axis;
+        diagonal.assign(n*n,false);
+        tracks.press(bed.tracks,axis,trail);
+        m.vertices.clear();m.indices.clear();
+        m.vertices.reserve(n*n+tracks.additional());
+        for(int i=0;i<n*n;++i) {
+            auto& v=m.vertices.emplace_back();
+            v.pos=bed.positions[i];v.pos.y=bed.uncut[i].first;
+            v.color=0xff000000u|0x010101u*bed.uncut[i].second;
+            v.nrm={0,0,0};
+        }
+        triangulate(m,emit(m));
+        m.markGeometryChanged();
+        cacheMesh(m);
+    }
     bool build(aiverse::render::Model& m,double latitude,double longitude,double focusX=0) {
         namespace r=aiverse::render;
+        pressed=nullptr;
         if (m.meshes.size()!=1 || m.materials.size()!=1 || m.nodes.size()!=1) return false;
         const auto& original=ApolloGrid::instance().axis;
         if (!WebAtlas::ready() || original.empty()) return false;
@@ -110,12 +190,15 @@ public:
                 f.y=g.y+g.gx*(f.x-g.x)+g.gz*(f.z-g.z);
             }
             if(f.fourPads) {
+                // Flag base in web_apollo.py shares the descent stage plane.
+                // Keep the surrounding boot depressions clear of the pole.
+                tracks.protect(f.x-3.08f,f.z+3.03f,.42f);
                 // Preserve the EVA trail between the lunar module legs.
                 for(float a:{-4.1f,4.1f}) {
                     tracks.protect(f.x+a,f.z,.95f);
                     tracks.protect(f.x,f.z+a,.95f);
                 }
-            } else tracks.protect(f.x,f.z,f.radius+.32f);
+            } else if(!f.rover)tracks.protect(f.x,f.z,f.radius+.32f);
         }
         auto& material=m.materials.front();
         if (material.baseTex<0 || material.normalTex<0) return false;
@@ -139,36 +222,12 @@ public:
             v.nrm={0,0,0};
             return uint32_t(m.vertices.size()-1);
         };
-        auto triangle=[&](uint32_t a,uint32_t b,uint32_t c) {
-            auto& A=m.vertices[a];
-            auto& B=m.vertices[b];
-            auto& C=m.vertices[c];
-            const auto normal=r::cross(B.pos-A.pos,C.pos-A.pos);
-            A.nrm=A.nrm+normal;
-            B.nrm=B.nrm+normal;
-            C.nrm=C.nrm+normal;
-            m.indices.insert(m.indices.end(),{a,b,c});
-        };
+        auto triangle=emit(m);
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) add(axis[i],axis[j]);
         groundTint=float(m.vertices[(n*n)/2].color&255)/255.f;
-        for (int j=1;j<n;++j) for (int i=1;i<n;++i) {
-            const auto k=uint32_t(j*n+i);
-            if (tracks.refine(m,k-n-1,n,triangle)) continue;
-            // Avoid running the same diagonal across every crater wall.
-            // Choose the shorter edge in 3D and retain it for collision
-            // and procedural grains, which must use these exact planes.
-            auto y=[&](uint32_t i){return m.vertices[i].pos.y;};
-            if (std::abs(y(k)-y(k-n-1))<std::abs(y(k-1)-y(k-n))) {
-                diagonal[k-n-1]=true;
-                triangle(k-n-1,k-1,k);
-                triangle(k-n-1,k,k-n);
-            } else {
-                triangle(k-n-1,k-1,k-n);
-                triangle(k-n,k-1,k);
-            }
-        }
-        tracks.finish(m,n);
-        coreSize=m.vertices.size();
+        uncut.clear();
+        for(const auto& v:m.vertices)uncut.emplace_back(v.pos.y,uint8_t(v.color));
+        triangulate(m,triangle);
         // Merge the 1280 square perimeter edges with the first 512
         // angular intervals. Subsequent rings have common azimuths and
         // a radial pitch close to their transverse pitch at every scale.
@@ -213,27 +272,7 @@ public:
             outer.pop_back();
             inner.swap(outer);
         }
-        positions.clear();
-        positions.reserve(count);
-        for (auto& v:m.vertices) {
-            positions.push_back(v.pos);
-            v.nrm=r::normalize(v.nrm);
-            terrainUV(v);
-        }
-        meshNormals.resize(positions.size());
-        meshUV.resize(positions.size());
-        pigments.resize(positions.size());
-        for (size_t i=0;i<positions.size();++i) {
-            meshNormals[i]=m.vertices[i].nrm;
-            meshUV[i]=m.vertices[i].uv;
-            pigments[i]=uint8_t(m.vertices[i].color&255);
-        }
-        m.meshes[0]={};
-        auto& p=m.meshes[0].primitives.emplace_back();
-        p.material=0;
-        p.indexCount=uint32_t(m.indices.size());
-        p.vertexCount=uint32_t(m.vertices.size());
-        m.finalize();
+        cacheMesh(m);
         return true;
     }
 
@@ -241,6 +280,7 @@ public:
     // Tiny real height differences belong in the grain derivative, but
     // differentiating the large triangles again would expose every edge.
     Point smoothNormal(double x,double z,float* pigment=nullptr,UV* uv=nullptr) const {
+        if(pressed && std::max(std::abs(x),std::abs(z))<axis.back())return pressed->smoothNormal(x,z,pigment,uv);
         using aiverse::render::normalize;
         if (meshNormals.empty()) return {0,1,0};
         if (std::max(std::abs(x),std::abs(z))>axis.back()) {
@@ -289,6 +329,7 @@ public:
     // Use the uploaded triangle planes, even outside the uniform core.
     // The angular column and a binary search identify the ring quad.
     double height(double x,double z,WebTracks::Hit* ringHit=nullptr) const {
+        if(pressed && std::max(std::abs(x),std::abs(z))<axis.back())return pressed->height(x,z,ringHit);
         if (positions.empty()) return 0;
         if (std::max(std::abs(x),std::abs(z))>axis.back()) {
             double turn=std::atan2(z,x)/tau+.125;

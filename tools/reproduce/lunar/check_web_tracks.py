@@ -18,6 +18,10 @@ def main():
     payload, targets, _ = route_pack(dataset["tracks"])
     locations = "".join(f"{key} {s['lat']} {s['lon']}\n" for key, s in targets.items())
     locations += "approach 0.67416 23.47314\ncontrol 34 32\n"
+    locations += "eva 34 32\n"
+    for site in dataset["objects"]:
+        if site["id"] in ("A11_PSE","Luna17","Luna21","Lunokhod1","Lunokhod2","Yutu1","ChangE3"):
+            locations += f"{site['id']} {site['lat']} {site['lon']}\n"
     with tempfile.TemporaryDirectory(dir=os.environ["BUILD_ROOT"]) as temp:
         (Path(temp) / "tracks.bin").write_bytes(payload)
         runner = Path(temp) / "check_web_tracks"

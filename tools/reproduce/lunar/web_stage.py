@@ -42,13 +42,17 @@ def route_pack(tracks):
     # Representative reconstructed prints, not measured print positions.
     # Indices refer to the unmodified sites.json section order.
     stops = {259: ("boots", .31, .084, .79), 2105: ("lrv", 95., .915, 3.8),
-             2108: ("lunokhod", 4., .8, 3.5), 2110: ("yutu", .18, .58, 2.4)}
+             2108: ("lunokhod", 4., .8, 3.5), 2110: ("yutu", 4.65, .62, 2.4)}
     targets = {}
     counts = dict.fromkeys(sources, 0)
     for index, row in enumerate(tracks):
         kind, source, points = row["kind"], row["source"], row["points"]
         if kind not in kinds or source not in sources or not 2 <= len(points) <= 65535:
             raise ValueError(f"Invalid track section {index}")
+        # Straighten the schematic deployment and parking manoeuvres.
+        # Keep both surveyed coordinates and the intermediate bends.
+        if kind == "yutu" and source == "schematic":
+            points = [points[0], *points[12:-7], points[-1]]
         counts[source] += 1
         blob.extend(struct.pack("<III", kinds[kind], sources[source], len(points)))
         for lat, lon in points:
@@ -156,13 +160,19 @@ def main():
     catalog = SDK / "docs/lunar"
     survey = json.loads((catalog / "sites.json").read_text())
     routes, manifest["tracks"], manifest["trackCounts"] = route_pack(survey["tracks"])
+    manifest["craters"] = {}
+    for row in (HERE/"craters.tsv").read_text().splitlines():
+        lat,lon,diameter,name = row.split("\t")
+        if name in ("Tycho","Copernicus","Little West"):
+            manifest["craters"][name] = dict(lat=float(lat),lon=(float(lon)+180)%360-180,
+                yaw=.08,tilt=0,distance=round(float(diameter)*1480),mission=name)
     inspect(routes)
     packed_routes = gzip.compress(routes, compresslevel=9, mtime=0)
     route_file = asset(output, packed_routes, ".pack")
     route_file.update(name="tracks.bin", gzip=True, length=len(routes))
     manifest["surface"] = [route_file]
-    for name in ("atlas.bin", "landing.glb", "landing.bin"):
-        payload = (root/name).read_bytes()
+    for name in ("atlas.bin", "landing.glb", "landing.bin", "craters.tsv"):
+        payload = ((HERE if name == "craters.tsv" else root)/name).read_bytes()
         inspect(payload)
         item = asset(output, gzip.compress(payload, compresslevel=9, mtime=0), ".pack")
         item.update(name=name, gzip=True, length=len(payload))
@@ -196,7 +206,8 @@ def main():
     objects = survey["objects"]
     objects += json.loads((catalog / "extra-sites.json").read_text())
     objects.sort(key=lambda o: o["id"] != "A11_LM")
-    sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False)), o.get("kind", ""), o.get("uncertainty", 0)] for o in objects]
+    from web_cards import card
+    sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False)), o.get("kind", ""), o.get("uncertainty", 0), None, *card(o)] for o in objects]
     packed = json.dumps(sites, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
     markers = (HERE / "web/markers.js").read_text().replace("__LUNAR_MARKERS__", packed)
     html = html.replace("__MARKER_LAYER__", markers)

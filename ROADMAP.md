@@ -375,3 +375,4 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Scatter fragments outside rough, empty impact bowls.
 - [x] Keep the session clock and solar phase stable during navigation.
 - [x] Stabilize aerial shadow coverage through grazing orbit tilts.
+- [x] Refine horizon glare and rover coverage, boot and wheel tread, helmet breathing, Earth, Powered by AIVERSE branding, paired rover and landing sites, wheel contact and dated country cards with mission outcomes, failure causes, status colours, hardware and route audit and clock-driven JPL motion, terrain crater labels and Tranquility Base relief and local selection, collision, aim and surface materials.

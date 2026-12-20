@@ -3,12 +3,25 @@
 const markerLayer=document.getElementById("markers"), markerList=document.getElementById("markerList");
 const sites=__LUNAR_MARKERS__;
 const rad=Math.PI/180;
+function activity(id){
+  const state=sites[id][13]||"unknown";
+  return state==="operating" && Date.now()>Date.UTC(2027,0,20)?"unknown":state;
+}
 let projection=[],pins=[],hoverPin=null,selectedSite=-1;
 Module.sites=sites;
 Module.hardware=assets.hardware;
 Module.startSite=track?-1:sites.findIndex(s=>s[0]===query.get("site"));
 Module.siteRange=trackRange>=.02&&trackRange<=4200000?trackRange:40;
 const guide=document.getElementById("guide");
+const pairs=new Map();
+for(const [a,b] of [["Luna17","Lunokhod1"],["Luna21","Lunokhod2"],["ChangE3","Yutu1"]]){
+  const i=sites.findIndex(s=>s[0]===a),j=sites.findIndex(s=>s[0]===b);
+  if(i<0||j<0)continue;
+  const p=sites[i],q=sites[j];
+  const distance=3474.8*Math.asin(Math.hypot(Math.sin((p[2]-q[2])*rad/2),
+    Math.sqrt(Math.cos(p[2]*rad)*Math.cos(q[2]*rad))*Math.sin((p[3]-q[3])*rad/2)));
+  for(const [from,to] of [[i,j],[j,i]])pairs.set(from,{to,label:"↗ "+sites[to][1]+" · "+(distance<1?Math.round(distance*1000)+" m":distance.toFixed(2)+" km")});
+}
 const requests=new Map(),resident=new Set();
 let revision=0;
 function inventory(){
@@ -66,6 +79,7 @@ Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,select
   // closes it on camera gestures. Resize invalidates the CSS bounds.
   if(touchGroup&&(w!==projection[0]||h!==projection[1]))Module.closePins();
   projection=key;
+  Module.updateLro?.();
   const focal=h/(2*Math.tan(fov/2)),sl=Math.sin(lat),cl=Math.cos(lat);
   const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
   pins=[]; hoverPin=null; selectedSite=-1;
@@ -97,12 +111,30 @@ Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,select
         requests.has(kind)?"loading 3D":"3D on approach"):
         kind==="impact"?"impact site":"coordinates only";
       small.textContent=label+" · "+coverage;
-      guide.replaceChildren((site[4]?"≈ ":"")+site[1],small);
+      const facts=document.createElement("div"),note=document.createElement("div");
+      facts.className="facts";note.className="note";
+      facts.textContent=site[8]+" · "+site[9]+" · "+site[10];
+      note.textContent=site[11];
+      guide.replaceChildren((site[4]?"≈ ":"")+site[1],small,facts,note);
+      const state=document.createElement("div");
+      state.className="status";
+      guide.dataset.life=activity(i);
+      state.textContent=site[13]==="operating"?(activity(i)==="unknown"?
+        "Current status unconfirmed · Last reported active in the 2026 dec 20 review.":
+        site[12]+" Stationary · Checked 2026 dec 20"):site[12];
+      guide.append(state);
+      if(pairs.has(i) && !document.documentElement.classList.contains("walking")){
+        const pair=pairs.get(i),row=document.createElement("div");
+        row.textContent=pair.label;
+        row.dataset.destination=pair.to;
+        row.style.cssText="margin-top:4px;padding:7px 0;border-top:1px solid #fff3;color:#ffc275";
+        guide.append(row);
+      }
       guide.hidden=false;
       guide.dataset.site=site[0];
       guide.dataset.index=i;
       guide.dataset.range=range;
-      const gx=u+14,gy=v+12;
+      const gx=u+guide.offsetWidth+20>w?u-guide.offsetWidth-14:u+14,gy=v+12;
       guide.style.left=Math.max(8,Math.min(w-guide.offsetWidth-8,gx))+"px";
       guide.style.top=Math.max(8,Math.min(h-guide.offsetHeight-85,gy))+"px";
     }
@@ -115,6 +147,10 @@ Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,select
   while(markerLayer.children.length>pins.length)markerLayer.lastChild.remove();
   pins.forEach((p,i)=>{
     const dot=markerLayer.children[i]||markerLayer.appendChild(document.createElement("span"));
+    const states=[...new Set(p.ids.map(activity))];
+    dot.dataset.life=states.length===1?states[0]:"mixed";
+    // A group must not conceal the only operational site at this scale.
+    dot.style.boxShadow=states.includes("operating")?"0 0 0 2px #57ed98":"";
     dot.style.transform="translate("+p.u+"px,"+p.v+"px)";
     dot.textContent=p.ids.length>1?p.ids.length:"";
     const target=p.ids.includes(selected);
@@ -159,12 +195,24 @@ function showGroup(pin,page=0){
 function siteRow(id){
   const el=document.createElement("div");
   el.dataset.site=sites[id][0];
+  el.dataset.life=activity(id);
   el.textContent=(sites[id][4]?"≈ ":"")+sites[id][1];
   return el;
 }
 Module.siteAt=(x,y,tap=false)=>{
+  Module.pairedTarget=false;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   x*=w/canvas.width;y*=h/canvas.height;
+  if(!guide.hidden && !touchGroup){
+    const row=guide.querySelector("[data-destination]");
+    if(row){
+      const r=row.getBoundingClientRect();
+      if(x>=r.left && x<r.right && y>=r.top && y<r.bottom){
+        Module.pairedTarget=true;
+        return Number(row.dataset.destination);
+      }
+    }
+  }
   if(touchGroup){
     if(!tap)return -2;
     const r=markerList.getBoundingClientRect();
@@ -231,3 +279,72 @@ Module.siteAt=(x,y,tap=false)=>{
   selectedSite=pin?pin.ids[0]:-1;
   return selectedSite;
 };
+
+// Geocentric-style Cartesian interpolation in the Moon-fixed frame avoids
+// both longitude wrapping and the singularity at the poles.
+function lroPosition(feed, seconds){
+  const t=(seconds-feed.start)/60, n=feed.lro.length;
+  if(t<0||t>n-1+.5)return null;
+  const i=Math.min(n-2,Math.floor(t)), f=t-i;
+  function point(index){
+    const [lon,lat,r]=feed.lro[index],p=lat*Math.PI/180,l=lon*Math.PI/180;
+    return [r*Math.cos(p)*Math.cos(l),r*Math.cos(p)*Math.sin(l),r*Math.sin(p)];
+  }
+  const a=point(i),b=point(i+1),prev=point(Math.max(0,i-1));
+  return a.map((v,k)=>v+f*(b[k]-v)+(i?f*(f-1)*.5*(prev[k]-2*v+b[k]):0));
+}
+function projectLro(point,view){
+  const [lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance]=view;
+  if(distance<270000)return null;
+  const [a,b,c]=point,scale=radius/1737.4;
+  const along=a*Math.cos(lon)+b*Math.sin(lon);
+  const x=(b*Math.cos(lon)-a*Math.sin(lon))*scale-ex;
+  const y=(Math.cos(lat)*along+Math.sin(lat)*c)*scale-radius-ey;
+  const z=(Math.sin(lat)*along-Math.cos(lat)*c)*scale-ez;
+  const t=Math.max(0,Math.min(1,-(x*ex+y*(ey+radius)+z*ez)/(x*x+y*y+z*z)));
+  if(Math.hypot(ex+t*x,ey+radius+t*y,ez+t*z)<radius)return null;
+  const forward=Math.sin(yaw)*x+Math.cos(yaw)*z;
+  const depth=-Math.cos(pitch)*forward-Math.sin(pitch)*y;
+  if(depth<=0)return null;
+  const focal=canvas.clientHeight/(2*Math.tan(fov/2)*depth);
+  return [canvas.clientWidth/2+focal*(Math.cos(yaw)*x-Math.sin(yaw)*z),
+    canvas.clientHeight/2+focal*(Math.sin(pitch)*forward-Math.cos(pitch)*y)];
+}
+function followLro(){
+  const tag=document.getElementById("lro");
+  let feed;
+  async function refresh(){
+    for(const url of ["https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/gh-pages/lro.json","lro.json"]){
+      try{
+        const response=await fetch(url,{cache:"no-cache"});
+        if(!response.ok)continue;
+        const data=await response.json();
+        if(!Number.isInteger(data.start)||data.lro?.length!==4381||
+          !data.lro.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&
+            Math.abs(p[0])<=360&&Math.abs(p[1])<=90&&p[2]>1737.4&&p[2]<2300))continue;
+        if(!feed||data.start>feed.start)feed=data;
+        if(lroPosition(feed,Date.now()/1000))break;
+      }catch{} // Offline visits can use the bundled snapshot until it expires.
+    }
+  }
+  function update(){
+    if(document.hidden)return;
+    const now=Date.now()/1000,view=projection.slice(2);
+    const pos=feed&&view.length&&lroPosition(feed,now);
+    const xy=pos&&projectLro(pos,view);
+    tag.hidden=!xy||xy[0]<0||xy[1]<0||xy[0]>canvas.clientWidth||xy[1]>canvas.clientHeight;
+    if(tag.hidden)return;
+    const prior=lroPosition(feed,now-1);
+    const old=prior&&projectLro(prior,view);
+    tag.style.transform="translate("+xy[0]+"px,"+xy[1]+"px)";
+    tag.firstElementChild.hidden=!old;
+    if(old)tag.firstElementChild.style.transform="rotate("+Math.atan2(xy[1]-old[1],xy[0]-old[0])+"rad)";
+    tag.lastElementChild.textContent="LRO · "+Math.round(Math.hypot(...pos)-1737.4)+" km · "+
+      (now>feed.start+60*(feed.lro.length-1)?"extrapolated":"JPL estimate");
+  }
+  refresh();
+  setInterval(refresh,3600000);
+  Module.updateLro=update;
+  setInterval(update,100);
+}
+if(typeof window!=="undefined"&&document.getElementById("lro"))followLro();

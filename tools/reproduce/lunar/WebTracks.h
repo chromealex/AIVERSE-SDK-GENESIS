@@ -102,8 +102,8 @@ class WebTracks {
             const float pigment=std::lerp(3.f/7,ease((.010f-groove)/.005f),resolved)*tread;
             const float depth=.016f+.003f*ease((-u+.08f)/.2f);
             const float lift=crust-depth*wall+.004f*lip+.0048f*flat;
-            return {lift,1.f+.09f*chip*wall+berm*(.06f+.23f*chip+.14f*lump)-.40f*wall+
-                         .89f*pigment+.52f*lip};
+            return {lift,1.f+.09f*chip*wall+berm*(.06f+.23f*chip+.14f*lump)-.56f*wall+
+                         .60f*pigment+.39f*lip};
         } else {
             // Twin ruts. LRV chevrons meet on the wheel centreline;
             // mesh wheels and Yutu cleats leave transverse impressions.
@@ -116,8 +116,8 @@ class WebTracks {
         const float pressed=ease((edge+.003f)/.012f);
         const float ridge=ease((edge+.016f)/.012f)*(1-pressed);
         const float depth=m.kind==4?.009f:.018f;
-        return {.0028f*ridge-pressed*(depth+.0048f*bar),
-                1.f+.10f*ridge-pressed*(.32f+.30f*bar)};
+        return {.0028f*ridge-pressed*(depth+.0075f*bar),
+                1.f+.10f*ridge-pressed*(.23f+.45f*bar)};
     }
     Print sample(int cell,double x,double z,float spacing=0) const {
         if(supported(x,z)) return {};
@@ -154,6 +154,14 @@ class WebTracks {
 public:
     static Print boot(double u,double v) {
         return imprint({0,0,1,0,0,0,1},u,v,.00825f);
+    }
+    float wheelYaw(double x,double z,bool landing) const {
+        for(const auto& m:marks)if(m.kind==3 || m.kind==4) {
+            const double d=landing?-(m.kind==3?3.:3.4):m.length-(m.kind==3?1.18:.62);
+            if(std::hypot(m.x+d*m.dx-x,m.z+d*m.dz-z)<1.)
+                return float(std::atan2(m.dx,m.dz));
+        }
+        return 0;
     }
     void clearContacts() { contacts.clear(); }
     void protect(float x,float z,float r) { contacts.push_back({x,z,r}); }
@@ -193,9 +201,14 @@ public:
                                 add(axis,{x+dx*d-dz*side,z+dz*d+dx*side,dx,dz,0,0,kind});
                             }
                         } else {
-                            const double offset=kind==2?.915:kind==3?.80:.58;
+                            const double offset=kind==2?.915:kind==3?.80:.62;
                             for(double side:{-offset,offset})
-                                add(axis,{x-dz*side,z+dx*side,dx,dz,len,along,kind});
+                            {
+                                // Leave the ramp clear up to the first ground contact.
+                                const double start=i==1?(kind==3?3.:kind==4?3.4:0.):0.;
+                                const double reach=i+1==points?(kind==3?1.18:kind==4?.62:0.):0.;
+                                if(len>start)add(axis,{x+dx*start-dz*side,z+dz*start+dx*side,dx,dz,len-start+reach,along+start,kind});
+                            }
                         }
                         along+=len;
                     }
@@ -204,6 +217,18 @@ public:
             }
         }
         if(in.peek()!=std::char_traits<char>::eof()) return false;
+        return allocate(axis,focusX,0,false);
+    }
+    struct Boot { double x,z,yaw; };
+    void press(const WebTracks& base,const std::vector<float>& axis,const std::vector<Boot>& trail) {
+        contacts=base.contacts;
+        cells=base.cells;links=base.links;marks=base.marks;
+        for(auto& c:cells){c.div=1;c.start=0;}
+        ids.clear();extra=0;
+        for(auto b:trail)add(axis,{b.x,b.z,-std::sin(b.yaw),-std::cos(b.yaw),0,0,1});
+        allocate(axis,trail.back().x,trail.back().z,true);
+    }
+    bool allocate(const std::vector<float>& axis,double focusX,double focusZ,bool walking) {
         if(cells.empty())return true;
         const int n=int(axis.size());
         std::vector<std::pair<float,int>> order;
@@ -211,22 +236,34 @@ public:
             // The default descent is offset from the landing gear.
             // Rank cell centres about that aim point, not the vehicle.
             const float x=.5f*(axis[i%n]+axis[i%n+1])-float(focusX);
-            const float z=.5f*(axis[i/n]+axis[i/n+1]);
+            const float z=.5f*(axis[i/n]+axis[i/n+1])-float(focusZ);
             order.emplace_back(x*x+z*z,i);
         }
         std::sort(order.begin(),order.end());
-        int budget=65000;
+        const bool wheels=std::any_of(marks.begin(),marks.end(),[](auto& m){return m.kind!=1;});
+        int budget=walking?130000:wheels?115000:110000;
         for (auto [r,k]:order) {
-            // Spend more of the existing 65k cap on the nearest boot.
-            const bool sole=marks[links[cells[k].head-1].mark].kind==1;
-            int div=r<.22f ? 24 : r<2.8f ? 12 : r<20.f ? 6 : r<115.f ? 3 : 1;
-            if(sole) {
-                const float cx=.5f*(axis[k%n]+axis[k%n+1])-float(focusX);
-                const float cz=.5f*(axis[k/n]+axis[k/n+1]);
-                const float span=std::max(std::abs(cx),std::abs(cz));
-                // Spend the densest samples on the four central cells,
-                // retaining several samples per tread on adjacent prints.
-                div=span<.12f ? 72 : r<.70f ? 24 : r<3.f ? 12 : r<20.f ? 6 : r<115.f ? 3 : 1;
+            const int i=k%n,j=k/n;
+            const auto kind=marks[links[cells[k].head-1].mark].kind;
+            const float size=std::max(axis[i+1]-axis[i],axis[j+1]-axis[j]);
+            // A fully protected cell cannot carry tread. Preserve detail
+            // for the walking route beyond the instrument instead.
+            if(supported(axis[i],axis[j]) && supported(axis[i+1],axis[j]) &&
+               supported(axis[i],axis[j+1]) && supported(axis[i+1],axis[j+1]))continue;
+            // r is squared distance. Resolve both wheel paths down to
+            // individual cleats before reducing to the compacted rut.
+            int div=1;
+            if(kind!=1) {
+                const float pitch=kind==4?.047f:kind==3?.070f:.098f;
+                const float target=size/pitch*(kind==4?(r<400?3.5f:1.75f):
+                    r<144?5.f:r<324?3.f:r<625?1.5f:0.f);
+                div=target>13?24:target>6?12:target>3?6:target>0?3:1;
+            } else if(walking) {
+                div=r<3?24:r<25?12:r<100?6:r<225?3:1;
+            } else {
+                const float cx=.5f*(axis[i]+axis[i+1])-float(focusX);
+                const float cz=.5f*(axis[j]+axis[j+1])-float(focusZ);
+                div=std::max(std::abs(cx),std::abs(cz))<.12f ? 72 : r<.70f ? 24 : r<3.f ? 12 : r<64.f ? 6 : r<196.f ? 3 : 1;
             }
             while(div>1 && (div+1)*(div+1)>budget)div/=2;
             if(div<=1)continue;
@@ -332,11 +369,13 @@ public:
         for(int k=0;k<n*n;++k) {
             const auto& cell=cells[k];
             const int d=cell.div;
-            if(d<24 || marks[links[cell.head-1].mark].kind!=1) continue;
+            if(d<3) continue;
+            const bool sole=marks[links[cell.head-1].mark].kind==1;
+            if(sole && d<24) continue;
             const auto A=model.vertices[k].pos,B=model.vertices[k+1].pos;
             const auto C=model.vertices[k+n].pos,D=model.vertices[k+n+1].pos;
             const float dx=B.x-A.x,dz=C.z-A.z;
-            const float step=std::min(.004f,std::max(dx,dz)/d);
+            const float step=std::min(sole?.004f:.009f,std::max(dx,dz)/d);
             for(int j=0;j<=d;++j)for(int i=0;i<=d;++i) {
                 auto& node=model.vertices[ids[cell.start+j*(d+1)+i]];
                 const float x=node.pos.x,z=node.pos.z;

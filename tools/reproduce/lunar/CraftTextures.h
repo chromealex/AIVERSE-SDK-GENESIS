@@ -124,12 +124,12 @@ inline Maps aluminium() {
     Field f(21);
     return bake("Aluminium",1.2f,[&](float x,float y) {
         const float brush=f.noise(x,y,128,6);
-        const float streak=f.noise(x*.06f,y,31,8)+.5f*f.noise(x*.03f,y,13,9);
+        const float streak=f.noise(x,y,7,8)+.5f*f.noise(x,y,3,9);
         const float wear=.5f+.5f*f.fbm(x,y,120,4,10);
         Texel t{};
-        const float c=.63f+.20f*streak+.14f*brush-.23f*std::max(0.f,wear-.62f)*2.f;
+        const float c=.68f+.045f*streak+.10f*brush-.23f*std::max(0.f,wear-.62f)*2.f;
         t.r=c; t.g=c; t.b=c*1.02f;
-        t.height=.18f*streak;
+        t.height=.04f*streak;
         t.rough=(.29f+.19f*wear+.12f*streak);
         t.metal= .80f;
         return t;

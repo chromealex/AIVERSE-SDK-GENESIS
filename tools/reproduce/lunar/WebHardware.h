@@ -24,6 +24,7 @@ struct WebHardware {
         render::float3 position{};
         bool near=false;
         int pad=-1;
+        float markerHeight=0;
         render::mat4 attitude=render::mat4::identity();
     };
     std::map<std::string,Family> families;
@@ -79,6 +80,7 @@ struct WebHardware {
             if(front && site.family && std::max(std::abs(x),std::abs(z))<52.) {
                 site.pad=int(ground.footprints.size());
                 ground.footprints.push_back({float(x),float(z),radius(site.family->kind),(site.family->kind=="lm" || site.family->kind=="lm11"),site.family->kind=="impact"});
+                ground.footprints.back().rover=site.family->kind=="lunokhod" || site.family->kind=="yutu";
                 ground.footprints.back().phase=float(std::remainder(site.lat*1729.+site.lon*3011.,6.283185307));
             }
         }
@@ -92,12 +94,29 @@ struct WebHardware {
             else y=float(-2*WebLocation::moon);
             if(site.pad>=0) {
                 const auto& base=ground.footprints[site.pad];
+                // The centre can contain a bootprint or displaced rim. The four
+                // protected pads share the fitted plane, not that centre sample.
+                if(base.fourPads)y=base.y;
                 site.attitude=base.pose();
+                const bool platform=site.family->kind=="luna_rover" || site.family->kind=="change_lander";
+                if(platform || base.rover)
+                    site.attitude=site.attitude*render::mat4::rotateY(ground.wheelYaw(x,z,platform));
+                if(base.rover) {
+                    const bool six=site.family->kind=="yutu";
+                    const float gauge=six?.62f:.8f;
+                    float drop=0;
+                    for(float side:{-gauge,gauge})for(int j=0;j<(six?3:4);++j) {
+                        auto v=site.attitude.transformPoint({side,0,six?.55f*(j-1):.74f*(j-1.5f)});
+                        drop=std::min(drop,float(ground.height(x+v.x,z+v.z))-y-v.y);
+                    }
+                    y+=drop;
+                }
                 // Pin the marker to the floor, place the debris at rim grade.
                 if(base.impact)site.attitude=render::mat4::translate({0,base.y-y,0})*
                     site.attitude*render::mat4::rotateY(base.phase);
             }
-            EM_ASM({Module['sites'][$0][7]=$1;},i,y);
+            site.markerHeight=site.pad>=0 && ground.footprints[site.pad].rover?.45f:0.f;
+            EM_ASM({Module['sites'][$0][7]=$1;},i,y+site.markerHeight);
         }
     }
 
@@ -146,7 +165,7 @@ struct WebHardware {
     bool inSight(const WebGround& ground,render::float3 eye,size_t i) const {
         if(i>=sites.size()) return false;
         const auto& target=sites[i];
-        const auto delta=target.position-eye;
+        const auto delta=target.position+render::float3{0,target.markerHeight,0}-eye;
         const float range=render::length(delta);
         if(!(range>.001f)) return false;
         // Walk from both ends, where a small near-field ridge matters most.

@@ -14,7 +14,7 @@ namespace lunar::flight {
 // The samples are cosmetic and do not locate actual Apollo rocks.
 template<class Height,class Exclude=std::nullptr_t>
 std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false,
-        Exclude exclude=nullptr) {
+        Exclude exclude=nullptr,std::vector<aiverse::render::float3>* blockers=nullptr) {
     namespace r=aiverse::render;
     auto model=std::make_unique<r::Model>();
     auto& m=*model;
@@ -48,6 +48,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
             const float y=float(height(x,z));
             const float w=size*(j ? .2f+.4f*sample() : 1.f);
             const float h=w*(.22f+.81f*sample()),scale=.55f+.44f*sample();
+            if(blockers && h>.18f)blockers->push_back({x,w+.28f,z});
             const float tint=.65f+.35f*sample();
             const uint32_t start=uint32_t(m.vertices.size());
             const uint32_t sides=4+state%3;
@@ -126,7 +127,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                         // Arc length stays monotonic over the shoulder even
                         // where a vertical face folds back below the crest.
                         // A planar chart would stretch grains into streaks.
-                        const float arc=w*u*(1.17f+.42f*h/w);
+                        const float arc=std::min(.43f,w*1.6f)*u*(.72f+.25f*scale);
                         v.uv={x+dx*arc,z+dz*arc*(.54f+.46f*scale)};
                         v.tangent={};
                         const float light=(.93f-.18f*u*u+.18f*fleck-.09f*(1-vein))*tint;

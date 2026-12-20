@@ -103,11 +103,11 @@ rectangle in that view. It does not measure flicker during motion.
 
 [Bootprint](boots.png) · [Tread detail](tread.png) · [Powder at 2 cm](sole-powder.png) · [Lunar Roving Vehicle](lrv.png) · [Lunokhod](lunokhod.png) · [Yutu](yutu.png)
 
-Loose stones are excluded over the entire boot contact area, including transverse ridges. Candidates are rejected by radius before emission so neighbouring fragments keep their placement. The connected fine powder remains. The revised Apollo sole presses 16–19 mm into the simulated soil. Flat transverse treads meet a narrow perimeter channel. Three bands of gradient noise shape the raised outer lip. Suppressing shadow writes in a diagnostic view left the previous periodic ridges visible. The new close mesh samples slope across the tread to reduce diagonal shading artifacts. The right edge remains darker than in the reference. The geometry test covers 61,225 contacts across six poses at 20 µm tolerance. The boot view used 54,448 of 65,000 additional vertices. The default approach six metres west of the lander uses 59,077. Previously this approach sampled a 35 mm tread at 67 mm intervals, producing wide stripes even with cast shadows disabled. The mesh now allocates up to 72 subdivisions at the approach and 24 at adjacent prints. Distant cells average unresolved grooves. Refinement stays local to the landing patch and does not follow every step of a long walk. All five track views finished with no STRATA faults in WebGL and no virtual shadow fallback in WebGPU.
+Loose stones are excluded over the entire boot contact area, including transverse ridges. Candidates are rejected by radius before emission so neighbouring fragments keep their placement. The connected fine powder remains. The revised Apollo sole presses 16–19 mm into the simulated soil. Flat transverse treads meet a narrow perimeter channel. Three bands of gradient noise shape the raised outer lip. Suppressing shadow writes in a diagnostic view left the previous periodic ridges visible. The new close mesh samples slope across the tread to reduce diagonal shading artifacts. The right edge remains darker than in the reference. The geometry test covers 61,225 contacts across six poses at 20 µm tolerance. The boot view used 54,448 of 110,000 additional vertices. The default approach six metres west of the lander uses 59,077. Previously this approach sampled a 35 mm tread at 67 mm intervals, producing wide stripes even with cast shadows disabled. The mesh now allocates up to 72 subdivisions at the approach and 24 at adjacent prints. Distant cells average unresolved grooves. Refinement stays local to the landing patch and does not follow every step of a long walk. All five track views finished with no STRATA faults in WebGL and no virtual shadow fallback in WebGPU.
 
 [Stone profile at 2 cm](rock-profile.png) shows the irregular outline and arc-based UVs on a control slope. The original boulder location is unknown.
 
-The web scene reads the same [route catalogue](../lunar-sites.md) as the native viewer. The additional background download contains 7,665 coordinates in 2,111 sections (73,501 compressed bytes). The marks are a visual reconstruction. No individual footfall or tire lug has been surveyed. The [NASA Apollo 11 reference](https://science.nasa.gov/resource/apollo-11-bootprint/) shows the transverse tread, heel and disturbed soil at the margins.
+The web scene reads the same [route catalogue](../lunar-sites.md) as the native viewer. The additional background download contains 7,648 coordinates in 2,111 sections. The marks are a visual reconstruction. No individual footfall or tire lug has been surveyed. The [NASA Apollo 11 reference](https://science.nasa.gov/resource/apollo-11-bootprint/) shows the transverse tread, heel and disturbed soil at the margins.
 
 | Visit | Route evidence |
 | --- | --- |
@@ -115,11 +115,11 @@ The web scene reads the same [route catalogue](../lunar-sites.md) as the native 
 | [Apollo 17 rover](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lrv) | Three routes connect measured stations by straight segments. |
 | [Lunokhod](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lunokhod) and [Yutu](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=yutu) | Schematic paths connect the recorded landing and rover positions for Luna 17, Luna 21 and Chang'e 3. |
 
-Append `&distance=0.25` to an inspection URL to set the starting radius in metres. The normal entry remains the full disk. Track bookmarks initialise their own tangent frame. The web lander appears only in its original Apollo 11 frame.
+Append `&distance=0.25` to an inspection URL to set the starting radius in metres. The normal entry remains the full disk. Track bookmarks initialise their own tangent frame. Hardware loads on approach to its site.
 
-The local mesh shares its perimeter indices with the terrain. Camera height and the dust layer use the same triangles. Only cells around a route receive extra subdivisions, capped at 65,000 additional vertices per site. The visual boot model has a 33 cm sole with a rounded toe, a narrower heel, nine transverse bars and an uneven rim of displaced grains. The spacing of the footprints and the depth of compression are illustrative.
+The local mesh shares its perimeter indices with the terrain. Camera height and the dust layer use the same triangles. Only cells around a route receive extra subdivisions, with up to 110,000 additional vertices for walking routes, 115,000 for vehicles and 130,000 when adding new bootprints. The visual boot model has a 33 cm sole with a rounded toe, a narrower heel, nine transverse bars and an uneven rim of displaced grains. The spacing of the footprints and the depth of compression are illustrative.
 
-Run `python3 tools/reproduce/lunar/check_web_tracks.py` with the SDK build environment for four track regions and one control. It checks edge connectivity, area, the vertex limit, distant impressions and contact positions within 20 µm on the test grid. Use `node tools/reproduce/lunar/web_orbit_check.js` for the separate field-of-view regression (200 views and 2,470,505 visible rays).
+Run `python3 tools/reproduce/lunar/check_web_tracks.py` with the SDK build environment for 14 cases including the Apollo 11 seismometer, the rover axles and ramp endpoints. It checks edge connectivity, area, the vertex limit, distant impressions and contact positions within 20 µm on the test grid. Use `node tools/reproduce/lunar/web_orbit_check.js` for the separate field-of-view regression (200 views and 2,470,505 visible rays).
 
 ## Camera and illumination
 
@@ -278,12 +278,11 @@ Safari 18.6, one local WebGL session, three descents from orbit to 2 cm with hor
 
 Choose Astronaut or press F. Walk with WASD, hold Shift for a short bounding run
 and use Space or Jump to leave the ground. Drag to look, or use one finger
-to look and two to move. Sound toggles a filtered breathing loop. The visor
+to look and two to move. Sound toggles synthesized inhalation and exhalation. The visor
 and sound disappear on exit. The scene keeps up to 192 impressions in memory
-across local terrain rebuilds until the tab reloads. They are terrain-fitted
-visual marks. Jump motion uses 1.62 m/s² and a 1.15 m/s takeoff speed.
+across local terrain rebuilds until the tab reloads. They deform the ground mesh and its collision surface. Jump motion uses 1.62 m/s² and a 1.15 m/s takeoff speed.
 The 45° upward and 50° downward limits are artistic settings. There is no
-simulation of suit pressure or obstacle collisions.
+simulation of suit pressure. Movement tests loaded equipment and larger stones, without a full rigid body simulation.
 
 The default clock uses the browser's local minute at the initial longitude.
 J and L take manual control. K resynchronizes. A time query parameter in
@@ -302,3 +301,25 @@ audio toggle, clock reset and model-load check. The GPU build also records
 the corresponding WebGPU shader permutations. Test the illuminated cloth
 at A11_LM, range 14 m, hour 10. For grazing detail use A15_SIVB at 12.3 m
 and hour 14.12. The broad chart now spans 6 m at a 3 m clearance.
+
+## Object dates and motion
+
+See the [110-object hardware and trail audit](audit.md). The card shows the UTC lunar event date, the operator country or organization and the reported outcome. Yellow covers completed missions, green denotes reported operations, red marks a failure before the intended work started, and grey indicates an uncertain state. Passive laser reflectors can remain useful after rover shutdown. White clusters contain multiple states. Chang'e 4 is stationary. Its last review expires on 2027 jan 20 unless renewed. No current rover position stream has been established.
+
+The orbital marker follows [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/manual.html) using the browser clock, independently of solar controls. Observer -85 sees target 301. Samples give east-positive Moon-fixed longitude, latitude and centre range every minute. Interpolate in Cartesian space using the last two samples and the next sample, with at most 30 seconds of extrapolation after coverage ends. Hide the estimate beyond that window or behind the Moon. The daily workflow refreshes lro.json on gh-pages. The browser checks that branch hourly and can use a staged snapshot. For a local snapshot redirect python3 tools/reproduce/lunar/lro_feed.py to lro.json beside the staged index. This is a trajectory estimate, not live telemetry.
+
+References include [NASA missions](https://science.nasa.gov/moon/missions/), [NASA laser ranging](https://science.gsfc.nasa.gov/solarsystem/planetarysystems/projects/605/), [Chang'e 4 status](https://www.planetary.org/space-missions/change-4), [ispace M2](https://2022.ispace-inc.com/news-en/?p=7671), [LROC](https://lroc.im-ldi.com/images/402) and [Chang'e 3 imagery](https://www.planetary.org/space-images/change-3-lander-from-the-southeast). The Earth mesh samples earth_atmos_2048.jpg and earth_clouds_1024.png from [three.js example textures](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets). The cloud layer is static.
+
+The flashlight casts shadows from rocks and hardware. Terrain and suit casting are excluded in the night beam to avoid false occlusion from the projected ground plane. The solar halo uses a radial intensity falloff without spokes.
+
+## Crater names
+
+[Tycho](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Tycho&time=12.1), [Copernicus](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Copernicus&time=12.1) and [Little West](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Little%20West&time=12.1) have direct inspection bookmarks. The regional layer uses up to twelve translucent, depth-tested meshes sampled against the same surface as the camera. It fades at close range and on the way out to orbit. It does not write into the terrain height field.
+
+The 1,616 entries in craters.tsv come from the [USGS Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/GIS_Downloads), lunar centre points, reviewed 2026 dec 20. Columns give latitude, east longitude, diameter in km and approved name. The selection includes approved AA craters with nonzero diameter and the astronaut-named Little West. Coordinates refer to the real Moon. Small bowls and rims are illustrative and can differ from the mapped features.
+
+The [Tranquility Base overview](https://science.nasa.gov/svs/a-new-look-at-the-apollo-11-landing-site/) informs the flat landing area. The authored local height raster covers the instruments out to 60 m and fades into the regional field over the next 260 m. This is a reconstruction. The powered approach, fine ground relief and debris are not a surveyed digital twin.
+
+![WebGL view of the Tycho name projected on the surface](tycho-name.png)
+
+![Apollo 11 seismometer with the mapped walking corridor at 9.6 m eye height](seismometer-tracks.png)

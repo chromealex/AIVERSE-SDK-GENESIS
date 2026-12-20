@@ -63,7 +63,12 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     const float metric=regional>0.f ? units : 1.f;
     const float survey=virtualSun ? 0.f :
         smooth((view.distance/metric-30.f)/60.f)*smooth((camera.distance/metric-.8f)/3.2f);
-    const float d=std::lerp(camera.distance,view.distance,survey);
+    const float fit=std::lerp(camera.distance,view.distance,survey);
+    // Keep a fixed light lattice during the polar crater approach.
+    // The blend only ever widens the receiver region.
+    const float polar=regional*smooth((.10f-std::abs(sun.y))/.075f)*
+        smooth((fit/metric-5000.f)/10000.f);
+    const float d=std::lerp(fit,std::max(fit,24000.f*metric),polar);
     const float rise=std::max(.1f,sun.y);
     // Keep an up-sun caster even if it is behind the camera. Extending
     // depth along the light ray does not dilute the lateral texel density.

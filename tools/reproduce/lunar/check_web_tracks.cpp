@@ -35,7 +35,14 @@ int main(){
    const double x=(i-160)*.375;
    axis.push_back(x-60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
   }
+  t.clearContacts();
+  if(name=="A11_PSE")t.protect(0,0,1.08f);
   assert(t.prepare(axis,lat*std::numbers::pi/180,lon*std::numbers::pi/180,name=="approach"?-6.:0.));
+  if(name=="eva"){
+   WebTracks carved;
+   carved.press(t,axis,{{0,0,0},{.01,.02,.4},{.15,.59,.2}});
+   t=std::move(carved);
+  }
   for(float z:axis)for(float x:axis){ auto& v=m.vertices.emplace_back();v.pos={x,0,z};v.color=0xffaaaaaa; }
   std::map<std::pair<int,int>,int> edges;
   auto tri=[&](int a,int b,int c){
@@ -51,6 +58,18 @@ int main(){
   for(auto& [key,deg]:edges){assert(deg==1||deg==2);boundary+=deg==1;}
   std::vector<float3> p;
   for(auto& v:m.vertices){p.push_back(v.pos);if(v.pos.y<-.001){++deformed;distant+=std::hypot(v.pos.x,v.pos.z)>10;}}
+  if(name=="A11_PSE"){
+   int interior=0,compact=0;
+   for(const auto& v:m.vertices) {
+    const float r=std::hypot(v.pos.x,v.pos.z);
+    if(r>2 && r<8 && v.pos.y<-.01f) {
+     ++interior;
+     compact+=(v.color&255)<145;
+    }
+   }
+   std::cout<<"PSE interior="<<interior<<" compressed="<<compact<<std::endl;
+   assert(interior>100 && compact>interior/2);
+  }
   if(name=="approach"){
    // Default Apollo descent intersects the heel 14 cm west of the aim.
    int detail=0;
@@ -77,6 +96,7 @@ int main(){
    }
    assert(filtered>100);
   }
+  else if(name=="eva")assert(t.touchesSole(axis,0,0,.001f));
   else assert(!t.touchesSole(axis,0,0,.001f));
   // The collision query must recover each sample on the same triangle,
   // including collapsed boundary strips on both sides of each corner.
@@ -94,9 +114,45 @@ int main(){
   }
   std::cout<<name<<" verts="<<m.vertices.size()-n*n<<" boundary="<<boundary<<" pressed="<<deformed<<" beyond10m="<<distant<<" hits="<<hits<<std::endl;
   assert(boundary==4*(n-1)); // Only the outer border is open.
-  assert(m.vertices.size()-n*n<=65000);
+  const bool platform=name=="Luna17"||name=="Luna21";
+  const bool rover=name=="Yutu1"||name=="Lunokhod1"||name=="Lunokhod2";
+  const bool wheels=rover||name=="ChangE3"||platform||name=="lunokhod"||name=="lrv"||name=="yutu";
+  assert(m.vertices.size()-n*n<=(name=="eva"?130000:wheels?115000:110000));
+  if(rover || name=="ChangE3"){
+   const auto yaw=t.wheelYaw(0,0,!rover);
+   const bool six=name=="Yutu1"||name=="ChangE3";
+   const float half=six?.62f:.8f;
+   for(float side:{-half,half})for(int j=0;j<(six?3:4);++j){
+    const float axle=rover?(six?.55f*(j-1):.74f*(j-1.5f)):3.5f+j*.15f;
+    float minimum=0;
+    for(const auto& v:p){
+     const float along=v.x*std::sin(yaw)+v.z*std::cos(yaw);
+     const float across=v.x*std::cos(yaw)-v.z*std::sin(yaw);
+     if(std::abs(across-side)<.05f && std::abs(along-axle)<.04f)minimum=std::min(minimum,v.y);
+    }
+    assert(minimum<-.007f);
+   }
+  }
+  if(platform){
+   const auto yaw=t.wheelYaw(0,0,true);
+   assert(std::abs(yaw)>.1);
+   for(float side:{-.8f,.8f}){
+    for(int metre:{3,7,10}){
+     float low=0,high=-1;
+     for(const auto& v:p){
+      const float along=v.x*std::sin(yaw)+v.z*std::cos(yaw);
+      const float across=v.x*std::cos(yaw)-v.z*std::sin(yaw);
+      if(std::abs(across-side)<.05f && along>metre && along<metre+.23f){
+       low=std::min(low,v.y);high=std::max(high,v.y);
+      }
+     }
+     assert(low<-.020f && high-low>.004f);
+    }
+   }
+  }
   if(name=="control") assert(!deformed&&!hits&&m.vertices.size()==n*n);
+  else if(name=="eva")assert(deformed>500 && hits && !distant);
   else assert(deformed&&hits&&distant);
  }
- assert(runs==6);
+ assert(runs==14);
 }
