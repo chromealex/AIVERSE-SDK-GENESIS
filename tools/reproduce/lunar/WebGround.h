@@ -123,23 +123,25 @@ public:
         coreSize=m.vertices.size();
         coreIndices=uint32_t(m.indices.size());
     }
-    void cacheMesh(aiverse::render::Model& m) {
-        namespace r=aiverse::render;
-        positions.clear();
-        positions.reserve(m.vertices.size());
-        for (auto& v:m.vertices) {
-            positions.push_back(v.pos);
-            v.nrm=r::normalize(v.nrm);
+    void cacheVertices(aiverse::render::Model& m,size_t start,size_t end) {
+        const auto count=m.vertices.size();
+        if(!start) {
+            positions.resize(count);
+            meshNormals.resize(count);
+            meshUV.resize(count);
+            pigments.resize(count);
+        }
+        for(size_t i=start;i<end;++i) {
+            auto& v=m.vertices[i];
+            positions[i]=v.pos;
+            meshNormals[i]=v.nrm=aiverse::render::normalize(v.nrm);
             terrainUV(v);
+            meshUV[i]=v.uv;
+            pigments[i]=uint8_t(v.color&255);
         }
-        meshNormals.resize(positions.size());
-        meshUV.resize(positions.size());
-        pigments.resize(positions.size());
-        for (size_t i=0;i<positions.size();++i) {
-            meshNormals[i]=m.vertices[i].nrm;
-            meshUV[i]=m.vertices[i].uv;
-            pigments[i]=uint8_t(m.vertices[i].color&255);
-        }
+    }
+    void cacheMesh(aiverse::render::Model& m,bool prepared=false) {
+        if(!prepared)cacheVertices(m,0,m.vertices.size());
         m.meshes[0]={};
         auto& p=m.meshes[0].primitives.emplace_back();
         p.material=0;
@@ -163,55 +165,65 @@ public:
         m.markGeometryChanged();
         cacheMesh(m);
     }
-    bool build(aiverse::render::Model& m,double latitude,double longitude,double focusX=0) {
+    struct Edge { uint32_t index; double turn; };
+    std::vector<Edge> inner;
+    int row=0,ring=0;
+    size_t cached=0;
+    void restart() { row=ring=0; cached=0; }
+    bool complete() const { return ring>rings+1; }
+
+    bool build(aiverse::render::Model& m,double latitude,double longitude,double focusX=0,bool staged=false) {
         namespace r=aiverse::render;
-        pressed=nullptr;
-        if (m.meshes.size()!=1 || m.materials.size()!=1 || m.nodes.size()!=1) return false;
-        const auto& original=ApolloGrid::instance().axis;
-        if (!WebAtlas::ready() || original.empty()) return false;
-        // Retain the same vertex budget and square perimeter. Redistribute
-        // samples continuously from 14 cm at the centre to 61 cm near
-        // the first 74 cm radial ring. No per-view retessellation.
-        constexpr int first=(ApolloGrid::n-n)/2;
-        axis.assign(original.begin()+first,original.begin()+first+n);
-        for (auto& x:axis) x-=float(60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
-        diagonal.assign(n*n,false);
         const MareSurface field(latitude,longitude);
-        reference=field.datum();
-        tracks.clearContacts();
-        for(auto& f:footprints) f.fit(field);
-        for(auto& f:footprints) {
-            // Co-located experiments (e.g. Apollo 16) must use a common
-            // grade. The largest overlapping base owns that plane.
-            for(const auto& g:footprints) {
-                if(g.radius<=f.radius || std::hypot(f.x-g.x,f.z-g.z)>f.radius+g.radius+1.6f) continue;
-                f.gx=g.gx;
-                f.gz=g.gz;
-                f.y=g.y+g.gx*(f.x-g.x)+g.gz*(f.z-g.z);
-            }
-            if(f.fourPads) {
-                // Flag base in web_apollo.py shares the descent stage plane.
-                // Keep the surrounding boot depressions clear of the pole.
-                tracks.protect(f.x-3.08f,f.z+3.03f,.42f);
-                // Preserve the EVA trail between the lunar module legs.
-                for(float a:{-4.1f,4.1f}) {
-                    tracks.protect(f.x+a,f.z,.95f);
-                    tracks.protect(f.x,f.z+a,.95f);
+        std::vector<Edge> outer;
+        if(!row) {
+            pressed=nullptr;
+            if (m.meshes.size()!=1 || m.materials.size()!=1 || m.nodes.size()!=1) return false;
+            const auto& original=ApolloGrid::instance().axis;
+            if (!WebAtlas::ready() || original.empty()) return false;
+            // Retain the same vertex budget and square perimeter. Redistribute
+            // samples continuously from 14 cm at the centre to 61 cm near
+            // the first 74 cm radial ring. No per-view retessellation.
+            constexpr int first=(ApolloGrid::n-n)/2;
+            axis.assign(original.begin()+first,original.begin()+first+n);
+            for (auto& x:axis) x-=float(60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
+            diagonal.assign(n*n,false);
+            reference=field.datum();
+            tracks.clearContacts();
+            for(auto& f:footprints) f.fit(field);
+            for(auto& f:footprints) {
+                // Co-located experiments (e.g. Apollo 16) must use a common
+                // grade. The largest overlapping base owns that plane.
+                for(const auto& g:footprints) {
+                    if(g.radius<=f.radius || std::hypot(f.x-g.x,f.z-g.z)>f.radius+g.radius+1.6f) continue;
+                    f.gx=g.gx;
+                    f.gz=g.gz;
+                    f.y=g.y+g.gx*(f.x-g.x)+g.gz*(f.z-g.z);
                 }
-            } else if(!f.rover)tracks.protect(f.x,f.z,f.radius+.32f);
+                if(f.fourPads) {
+                    // Flag base in web_apollo.py shares the descent stage plane.
+                    // Keep the surrounding boot depressions clear of the pole.
+                    tracks.protect(f.x-3.08f,f.z+3.03f,.42f);
+                    // Preserve the EVA trail between the lunar module legs.
+                    for(float a:{-4.1f,4.1f}) {
+                        tracks.protect(f.x+a,f.z,.95f);
+                        tracks.protect(f.x,f.z+a,.95f);
+                    }
+                } else if(!f.rover)tracks.protect(f.x,f.z,f.radius+.32f);
+            }
+            auto& material=m.materials.front();
+            if (material.baseTex<0 || material.normalTex<0) return false;
+            material.macro={};
+            material.vertexColors=true;
+            material.baseColor={1.f,.985f,.97f,1.f};
+            m.batching.autoLod=false;
+            if (!tracks.prepare(axis,latitude,longitude,focusX)) return false;
+            const size_t count=n*n+rings*spokes+tracks.additional();
+            m.vertices.clear();
+            m.vertices.reserve(count);
+            m.indices.clear();
+            m.indices.reserve(6*count);
         }
-        auto& material=m.materials.front();
-        if (material.baseTex<0 || material.normalTex<0) return false;
-        material.macro={};
-        material.vertexColors=true;
-        material.baseColor={1.f,.985f,.97f,1.f};
-        m.batching.autoLod=false;
-        if (!tracks.prepare(axis,latitude,longitude,focusX)) return false;
-        const size_t count=n*n+rings*spokes+tracks.additional();
-        m.vertices.clear();
-        m.vertices.reserve(count);
-        m.indices.clear();
-        m.indices.reserve(6*count);
         auto add=[&](double x,double z) {
             const auto soil=field.sample(x,z);
             auto& v=m.vertices.emplace_back();
@@ -223,27 +235,34 @@ public:
             return uint32_t(m.vertices.size()-1);
         };
         auto triangle=emit(m);
-        for (int j=0;j<n;++j) for (int i=0;i<n;++i) add(axis[i],axis[j]);
-        groundTint=float(m.vertices[(n*n)/2].color&255)/255.f;
-        uncut.clear();
-        for(const auto& v:m.vertices)uncut.emplace_back(v.pos.y,uint8_t(v.color));
-        triangulate(m,triangle);
-        // Merge the 1280 square perimeter edges with the first 512
-        // angular intervals. Subsequent rings have common azimuths and
-        // a radial pitch close to their transverse pitch at every scale.
-        struct Edge { uint32_t index; double turn; };
-        std::vector<Edge> inner,outer;
-        inner.reserve(4*n);
-        outer.reserve(4*n);
-        for (int side=0;side<4;++side) for (int i=0;i<n-1;++i) {
-            const int last=n-1;
-            const int index=side==0 ? last+i*n : side==1 ? n*n-1-i :
-                            side==2 ? (last-i)*n : i;
-            const double turn=.25*side+.125+std::atan2(axis[i],axis.back())/tau;
-            inner.push_back({uint32_t(index),turn});
+        if(row<n) {
+            const int end=staged ? std::min(n,row+48) : n;
+            for(;row<end;++row)for(int i=0;i<n;++i)add(axis[i],axis[row]);
+            if(row<n)return true;
+            groundTint=float(m.vertices[(n*n)/2].color&255)/255.f;
+            uncut.clear();
+            for(const auto& v:m.vertices)uncut.emplace_back(v.pos.y,uint8_t(v.color));
+            triangulate(m,triangle);
+            // Merge the 1280 square perimeter edges with the first 640
+            // angular intervals. Subsequent rings have common azimuths and
+            // a radial pitch close to their transverse pitch at every scale.
+            inner.clear();
+            inner.reserve(4*n);
+            outer.reserve(4*n);
+            for (int side=0;side<4;++side) for (int i=0;i<n-1;++i) {
+                const int last=n-1;
+                const int index=side==0 ? last+i*n : side==1 ? n*n-1-i :
+                                side==2 ? (last-i)*n : i;
+                const double turn=.25*side+.125+std::atan2(axis[i],axis.back())/tau;
+                inner.push_back({uint32_t(index),turn});
+            }
+            ring=1;
+            if(staged)return true;
         }
         const auto seamBegin=m.indices.size();
-        for (int band=1;band<=rings;++band) {
+        const int stop=staged ? std::min(rings+1,ring+28) : rings+1;
+        for (;ring<stop;++ring) {
+            const int band=ring;
             const double span=axis.back()*std::pow(1050000./axis.back(),double(band)/rings);
             const double u=std::min(1.,band/120.);
             const double roundness=u*u*(3-2*u);
@@ -272,7 +291,14 @@ public:
             outer.pop_back();
             inner.swap(outer);
         }
-        cacheMesh(m);
+        if(ring<=rings)return true;
+        const size_t total=m.vertices.size();
+        const size_t end=staged ? std::min(total,cached+24576) : total;
+        cacheVertices(m,cached,end);
+        cached=end;
+        if(cached<total)return true;
+        cacheMesh(m,true);
+        ++ring;
         return true;
     }
 

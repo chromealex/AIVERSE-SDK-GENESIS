@@ -477,6 +477,8 @@ J и L меняют местное солнечное время, K возвра
 
 В веб-демо Луны есть режим Astronaut от первого лица, движение, прыжки, дыхание и 192 последних следа в памяти вкладки. Интерфейс на английском. Проверены 71 объект с геометрией и 79 областей контакта исходных моделей. Воронки, обломки, положение флагов и движения скафандра реконструированы. 39 дополнительных точек остаются без моделей. Проверки описаны в docs/lunar-web/README.md.
 В 25 местах падения обломки вынесены за неровный вал. При выборе точки сохраняются показания часов и направление Солнца в глобальной системе. На дистанции 2,1 км при пяти наклонах в Chrome WebGL 2 шаг карты теней составил 2,206 м. Дальность одной карты ограничена.
+Staged lunar mesh, UV and gravel generation. Close rocks use their own relief and pigment maps. LRO fly-in releases on outward zoom. The Chrome WebGL2 approach trace and its limitations are in docs/lunar-web/README.md.
+
 Published centre-ray macro rocks, full LDEM16 terrain, continuous Yutu tracks, size-dependent crater decals and LRO inspection with a NASA model and estimated JPL speed. See [flight notes](docs/lunar-web/README.md).
 
 Horizon, Earth, branding, dated country cards with mission outcomes, failure causes, status colours, hardware and route audit and clock-driven JPL motion, terrain crater labels and Tranquility Base relief, local selection, wheel contact, rover and lander navigation, EVA collision, ground deformation, materials and helmet feedback. Verified catalogue and route coverage in [the audit](docs/lunar-web/audit.md). Historical poses and live rover tracking remain incomplete.

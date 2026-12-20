@@ -65,13 +65,13 @@ const server=http.createServer((req,res)=>{
             console.log(id,kind,pos);
         }
         await page.goto(base+"?gfx=webgl2&site=LRO");
+        await page.waitForFunction(()=>Number(document.querySelector("canvas").dataset.lroRange)>1000);
         await page.waitForFunction(()=>Module.lroLoaded);
         assert(files.has(hardware.lro.path));
-        const back=await page.locator("#inspectLro").boundingBox();
-        await page.mouse.move(back.x+20,back.y+20);
-        await page.mouse.down();
-        await page.waitForTimeout(140);
-        await page.mouse.up();
+        await page.waitForFunction(()=>Number(document.querySelector("canvas").dataset.lroRange)<16);
+        assert(await page.locator("#inspectLro").isHidden());
+        await page.mouse.move(480,320);
+        for(let i=0;i<9;++i)await page.mouse.wheel(0,120);
         await page.waitForFunction(()=>!document.body.classList.contains("tracking"));
         await page.goto(base+"?gfx=webgl2&crater=Titov&distance=0.02&time=8.6");
         await page.waitForFunction(()=>document.querySelector("canvas").dataset.macro==="3");
@@ -84,6 +84,18 @@ const server=http.createServer((req,res)=>{
         await page.waitForFunction(()=>JSON.parse(document.querySelector("canvas").dataset.macroFocus)[4]<.16);
         const after=await focus();
         assert(Math.hypot(after[0]-before[0],after[1]-before[1])>.015);
+        assert.deepEqual(errors,[]);
+        // The same camera clearance resolves loose soil at level two,
+        // then level three when a nearby stone fills the sightline.
+        await page.goto(base+"?gfx=webgl2&crater=Titov&distance=0.085&time=8.6");
+        await page.waitForFunction(()=>document.querySelector("canvas").dataset.macro==="2");
+        for(const [key,index,limit] of [["a",0,-.131],["w",1,-.34]]) {
+            await page.keyboard.down(key);
+            await page.waitForFunction(([axis,end])=>
+                JSON.parse(document.querySelector("canvas").dataset.pose)[axis]<end,[index,limit]);
+            await page.keyboard.up(key);
+        }
+        await page.waitForFunction(()=>document.querySelector("canvas").dataset.macro==="3");
         assert.deepEqual(errors,[]);
         console.log("Orbiter and macro focus passed");
     } finally {await browser.close()}

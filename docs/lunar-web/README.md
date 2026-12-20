@@ -326,10 +326,18 @@ The [Tranquility Base overview](https://science.nasa.gov/svs/a-new-look-at-the-a
 
 ### Orbiter inspection and crater detail
 
-Select **LRO · 3D** or the moving pin to inspect the [orbiter](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=LRO). Drag and zoom use the existing flight actions. Back to Moon restores the surface view. The JPL estimate drives the subpoint, altitude above a 1737.4 km sphere and one-second speed estimate. The model attitude, scale and lighting are illustrative. With expired data the model remains available without a ground track.
+Select **LRO · 3D** or the moving pin to inspect the [orbiter](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=LRO). Drag and zoom use the existing flight actions. The camera flies into the moving frame. Scroll out beyond 36 m to release tracking and return to lunar orbit above the spacecraft. The JPL estimate drives the subpoint, altitude above a 1737.4 km sphere and one-second speed estimate. The model attitude, scale and lighting are illustrative. With expired data the model remains available without a ground track.
 
 [Model B by NASA, Brian E. Kumanchik and Christian A. Lopez](https://science.nasa.gov/3d-resources/lunar-reconnaissance-orbiter-b/). Run `node web_lro.mjs input.glb orbiter.glb` in the lunar reproduction directory with glTF Transform 4.2.1, draco3dgltf and sharp installed. The bake decodes Draco, keeps PNG maps, and adds a silver insulation chart and photovoltaic strings. The compressed model is fetched only on selection.
 
 Regenerate atlas.bin with web_atlas.py before staging. LATLAS02 keeps the 5760 × 2880 LDEM16 grid at 8 m height increments. The regional mesh has 896 rings and 640 spokes. Below the measured grid spacing, wall breaks, secondary bowls, fractured gravel and individual treads are illustrative. Crater decals fade by projected size inside the 270 km terrain pass. Compare [Titov](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Titov) and [Little West](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Little%20West).
 
-Macro 3 samples the centre sightline against terrain up to 1.6 m ahead, trying lower rays if necessary. Fine facets on nearby gravel use face-local coordinates. Wheel paths reserve subdivisions for the whole nearby traverse before refining the nearest cleats. The Chang'e 3 route is schematic. Run check_web_tracks.py for contact and coverage checks from both ends.
+Macro 3 samples the centre sightline against terrain up to 1.6 m ahead, trying lower rays if necessary. At close range the centre ray also tests approximate bounds of the larger stones. A nearby rock can therefore resolve at Macro 3 while the surrounding soil remains at Macro 2. A separate procedural basalt colour and slope pair follows the rock surface. The chips and pits are illustrative.
+
+The browser stages regional sampling, UV generation and gravel placement over successive frames during orbital descent. It keeps the globe visible until the terrain is ready. Nearby grain updates prioritise the centre with a four millisecond soft budget checked between uploads. A single upload can exceed that budget. Wheel paths reserve subdivisions for the whole nearby traverse before refining the nearest cleats. The Chang'e 3 route is schematic. Run check_web_tracks.py for contact and coverage checks from both ends.
+
+### Approach verification
+
+Chrome WebGL2, 980 × 550. In a local run, 24 wheel events from orbit reached 195 km. The largest requestAnimationFrame interval fell from 883 ms to 67 ms. A second approach reached 221 km with a 50 ms maximum. From 3.8 m to 2 cm at Titov the maximum fell from 250 ms to 33 ms. The final runs included the settling period after zoom. These measure browser scheduling. GPU presentation, full-screen Safari and slow connections can differ. The orbital globe can remain visible during a fast descent until the regional mesh is ready.
+
+![Macro 3 on a nearby rock at an 8.5 cm camera distance](basalt-close.png)

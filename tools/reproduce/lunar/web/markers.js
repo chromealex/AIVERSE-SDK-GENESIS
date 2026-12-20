@@ -328,7 +328,7 @@ function followLro(){
     Module.closePins();
     document.body.classList.toggle("tracking",active);
     info.hidden=!active;
-    action.textContent=active?"← Back to Moon":"LRO · 3D";
+    action.hidden=active;
     update();
   };
   async function refresh(){
