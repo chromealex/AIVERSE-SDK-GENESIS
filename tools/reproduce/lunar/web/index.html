@@ -32,9 +32,12 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 #markerList{z-index:3;font:12px/22px system-ui;background:#090e15ee;color:white;border-radius:5px;overflow:hidden}
 #markerList div{padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #markerList .active{color:#ffc275;background:#31271c}
+#guide{position:absolute;z-index:1;pointer-events:none;background:#090e15d9;border-left:2px solid #ffc275;color:white;border-radius:4px;padding:5px 8px;line-height:1.4;font-size:12px}
+#guide small{display:block;font-size:10px;letter-spacing:0}
+#markers span.target{background:transparent;outline:1px solid #ffc275;box-shadow:0 0 0 2px #121212;width:14px;height:14px;left:-7px;top:-7px}
 </style>
 <canvas id="canvas" tabindex="0" aria-label="Луна. Выберите точку мышью. Перемещение WASD, Shift ускоряет в пять раз, масштаб колёсиком мыши. J и L меняют солнечное время, K возвращает исходное освещение."></canvas>
-<div id="markers"></div><div id="markerList" hidden></div>
+<div id="guide" hidden></div><div id="markers"></div><div id="markerList" hidden></div>
 <main>
 <header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="clock" aria-label="Местное солнечное время"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div></div></header>
 <footer>

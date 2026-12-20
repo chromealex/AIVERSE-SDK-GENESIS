@@ -294,5 +294,21 @@
     "lon": -4.588,
     "approx": true,
     "source": "https://www.ispace-inc.com/mission-2/"
+  },
+  {
+    "id": "Surveyor4",
+    "name": "Surveyor 4 (estimated region)",
+    "lat": 0.5,
+    "lon": -1.5,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "ChangE5_Ascent",
+    "name": "Chang'e 5 Ascent Craft (impact region)",
+    "lat": -30,
+    "lon": 0,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
   }
 ]

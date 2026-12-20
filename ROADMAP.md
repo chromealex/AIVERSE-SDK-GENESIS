@@ -344,3 +344,14 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [ ] Reduce residual low-sun streaks, shell contrast differences and grazing stone boundaries.
 
 - [x] Scrub lunar sunlight independently of the camera and aim with a crosshair.
+
+- [x] Keep catalogue guidance visible down to the selected site and identify model coverage.
+- [x] Reduce repeated regolith patterns at close range.
+
+- [x] Render the existing SDK hardware families at modelled catalogue sites.
+
+- [x] Stabilize low-sun shadow projection at dawn.
+
+- [x] Verify spacecraft support contacts against the rendered ground.
+
+- [ ] Verify contact beyond the core and reduce the remaining grazing texture boundary.

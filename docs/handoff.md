@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Луна · контакт опор и рассвет
+
+Код `481cc361042bc2d0e0e63eeea51849ef5e17e0a2`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Surveyor5&distance=11&time=13&v=ec16af1dd35fbec7fa0858829e73ce2f1c2d3294). Обе страницы, скрипты и новые пакеты сверены. [Кадры](lunar-web/README.md#orbital-markers).
+
+В tools/reproduce/lunar файлы WebHardware.h, Web.cpp, WebGround.h и WebTracks.h ставят модель по уклону и сохраняют грунт под опорами. Craft.h исправляет ALSEP и SLIM. web_craft.py, WebCraftExport.cpp, web_stage.py и web/markers.js обслуживают 17 семейств. Первый замер после upload читал пустую сетку. Замер до upload показал 15 случаев пересечения со следами или уклоном соседнего прибора. После исправления web_hardware_check.cjs прошёл 46 моделей и одну точку падения, 8967 образцов, зазор до 0,593 мм, погружение до 6,933 мм. Surveyor 5 проверен в пяти парах ракурсов GL и VSM, web_check.js прошёл 18 кадров.
+
+WebShadows.h сохраняет тени при пересечении 450 м, скачок доли тёмных пикселей на рассвете упал с 16,6 до 0,5 п.п. или ниже. WebTerrainUV.h сокращает повторы грунта. Safari, три возврата на орбиту, прирост 1496/1528/1527 МиБ, пик 1899 МиБ. Далее проверить контакт за пределами центральной сетки, резкое перетаскивание в WebGPU и границу фильтрации грунта.
+
 ## Луна · солнечное время и перекрестие
 
 Код `357d2824960880655543b664e8a8ca17c33bbd0c`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=cab2158fdff1bf93ff059f82ef949121106fd2c7). Обе выдачи HTML, JS и WASM сверены. [Кадры](lunar-web/README.md#local-solar-time).

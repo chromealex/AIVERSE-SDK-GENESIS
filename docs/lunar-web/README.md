@@ -44,7 +44,15 @@ Earlier comparison frames
 
 ## Orbital markers
 
-At radii of 270 km and above, hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 37 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. Only the Apollo 11 landing vehicle has geometry in the web scene.
+Hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 39 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. The selected marker stays visible during approach. Click its edge indicator to return to the site. [Surveyor 5](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Surveyor5&distance=11&time=13) has a model. Its [retrorocket impact](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=S5_Retrorocket&distance=1200&time=12) has a location only.
+
+46 entries use 17 shared 3D models. The viewer fetches a family within 2 km and releases it after leaving the 3 km neighbourhood of its last instance. The other 64 entries show locations only. The close terrain core fits a local plane from opposite samples across the support footprint. A smooth margin settles small procedural bumps under the rigid body. This reconstructs the local grade and does not measure historical attitudes. Check the decoded contact vertices and demand loading with `node tools/reproduce/lunar/web_hardware_check.cjs "$BUILD_ROOT/web"` against a staged build with Playwright and Chrome installed.
+
+| Surveyor 5 on the local slope, WebGL 2 | Same site, WebGPU Sun VSM |
+| --- | --- |
+| ![Three pads on the slope](surveyor-low.png) | ![Side view](surveyor-vsm.png) |
+
+Within 52 m of the terrain patch centre, the support footprint also excludes reconstructed tracks from the foot contacts. Co-located experiments share the grade of the larger base. Outside the close core, placement samples the ground at the marker only. These vehicles illustrate a family. Exact vehicle condition, cable drape and individual mission attitudes are outside this reconstruction.
 
 ## Ground clearance and focus
 
@@ -57,8 +65,8 @@ keep more foreground in focus. The effect uses a screen-space band
 and has no depth-based occlusion. HUD text remains sharp.
 
 The powder and supporting mesh share a generated 1024² grey pigment and
-normal map. At [23 cm](tread.png) the 41 mm and 96 mm scales overlap,
-giving nominal pitches of 40 and 94 µm. The earlier 2 m chart had 3.9 mm
+normal map. At [23 cm](tread.png) the 41 mm and 145 mm scales overlap,
+with a 560 mm intermediate chart before the 2 m scale. The earlier 2 m chart had 3.9 mm
 spacing. The fine mesh uses the UV and tint of the supporting triangle
 inside the terrain core. Irregular clusters have no wind-shaped crests.
 The two finest fragment groups share 393,129 powder vertices instead of
@@ -199,6 +207,8 @@ Run [web_walk.js](../../tools/reproduce/lunar/web_walk.js) through the same CLI 
 Public Chrome on Metal captures at [16 m](vsm16.png) and [2 cm](vsm2.png). The trip between captures took 21.6 s including camera settling. Both reported zero shader fallbacks.
 
 ### Cast shadows at grazing incidence
+
+At −45.71267°, 177.72726°, local 06:07, the WebGL 2 directional map used to switch off at 450 m. With continuous coverage the change in dark pixel fraction on two crossings fell from 16.6 percentage points to at most 0.5. At 140.9 m the footprint remained at 0.164 m per texel during turns and translation. Local changes at low solar elevation remain possible. This test tracks whole-frame coverage and cannot detect every moving edge.
 
 Compare [the original virtual map](vsm-before.png) with [the enlarged local frame](vsm-after.png) at 13.73760°, 24.90553°, 2 cm. Look to the right of the central rock. The first run already reported 30 virtual receiver draws but the 7.32 mm minimum texel lost the projected shadow. The second captured 32 receiver draws with 32 page jobs and zero shader fallbacks.
 

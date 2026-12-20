@@ -12,6 +12,17 @@
 
 namespace lunar::flight {
 class WebTracks {
+    // Route polylines may run straight through landing hardware. Leave
+    // the regolith under its feet undisturbed, even for coarse samples.
+    struct Contact { float x,z,r; };
+    std::vector<Contact> contacts;
+    bool supported(double x,double z) const {
+        for(const auto& c:contacts) {
+            const double a=x-c.x,b=z-c.z;
+            if(a*a+b*b<c.r*c.r) return true;
+        }
+        return false;
+    }
     struct Mark {
         double x,z,dx,dz,length,phase;
         unsigned kind;
@@ -29,6 +40,7 @@ class WebTracks {
     // At low resolution an entire boot can fit between two samples.
     // Keep an area-weighted impression instead of dropping those tracks.
     Print coarse(int k,double x,double z,float span) const {
+        if(supported(x,z)) return {};
         auto result=sample(k,x,z,span);
         if(result.lift<0)return result;
         for(auto j=cells[k].head;j;j=links[j-1].prev) {
@@ -108,6 +120,7 @@ class WebTracks {
                 1.f+.10f*ridge-pressed*(.32f+.30f*bar)};
     }
     Print sample(int cell,double x,double z,float spacing=0) const {
+        if(supported(x,z)) return {};
         Print result;
         for(auto j=cells[cell].head;j;j=links[j-1].prev) {
             auto p=imprint(marks[links[j-1].mark],x,z,spacing);
@@ -139,6 +152,8 @@ class WebTracks {
         }
     }
 public:
+    void clearContacts() { contacts.clear(); }
+    void protect(float x,float z,float r) { contacts.push_back({x,z,r}); }
     bool prepare(const std::vector<float>& axis,double lat,double lon,double focusX=0) {
         cells.clear();ids.clear();marks.clear();links.clear();extra=0;
         // Tiny little-endian route packet from sites.json, staged with the

@@ -28,12 +28,13 @@
 #include <iterator>
 #include <cstring>
 #include "WebOrbit.h"
+#include "WebHardware.h"
 #include <memory>
 
 namespace {
 using namespace aiverse;
 using namespace lunar::flight;
-struct Body { render::Model* model; };
+struct Body { render::Model* model; int site=-1; };
 
 struct Apollo {
     World world;
@@ -46,6 +47,7 @@ struct Apollo {
     render::Image previewNormal,previewColor;
     WebGrains field;
     WebSun solar;
+    WebHardware hardware;
     SurfaceCharts charts;
     uint32_t seed=0;
     std::vector<render::Material> shell;
@@ -57,7 +59,7 @@ struct Apollo {
     render::PrismaVolumeStack nearLens;
     bool lensActive=false;
     gfx::Device* device=nullptr;
-    std::unique_ptr<render::Model> ground,lander,stones,globe;
+    std::unique_ptr<render::Model> ground,stones,globe;
     bool started=false,renderReady=false,postReady=false,ready=false;
     unsigned frames=0,remaining=0,blocked=0;
     float beamU=0,beamV=0;
@@ -143,17 +145,22 @@ struct Apollo {
         return false;
     }
 
-    bool load(const std::string& path,std::unique_ptr<render::Model>& model) {
-        model=render::loadModel(path,[&](const std::string& name,std::string& bytes) {
+    static auto decode(const std::string& path) {
+        return render::loadModel(path,[&](const std::string& name,std::string& bytes) {
             if (name!=path) return false;
             std::ifstream stream(path,std::ios::binary);
             if (!stream) return false;
             bytes.assign(std::istreambuf_iterator<char>(stream),{});
             return !stream.bad();
         });
+    }
+
+    bool load(const std::string& path,std::unique_ptr<render::Model>& model) {
+        model=decode(path);
         if (!model || model->vertices.empty()) return fail(path+" decode");
         if (&model==&globe) orbital.capture(*model);
         if (&model==&ground) {
+            hardware.project(patch,groundGrid);
             if (!groundGrid.build(*model,patch.lat,patch.lon,seed ? 0. : WebGround::apolloApproachX)) return fail("terrain grid");
             if (groundGrid.coreSize<size_t(WebGround::n)*WebGround::n ||
                 groundGrid.coreSize>model->vertices.size()) return fail("terrain core bounds");
@@ -164,9 +171,7 @@ struct Apollo {
 #ifdef AIVERSE_WITH_WEBGPU
         if (&model==&ground && virtualSun) prepareSun(*model);
 #endif
-        if (&model==&lander && !lunar::pleatLander(*model)) return fail(path+" blanket geometry");
-        const bool ok=&model==&lander ? render::uploadModel(*device,*model) :
-            strata.upload(*device,*model,&model==&ground?"ground":"globe");
+        const bool ok=strata.upload(*device,*model,&model==&ground?"ground":"globe");
         if (!ok) return fail(path+" upload");
 #ifdef AIVERSE_WITH_WEBGPU
         if (&model==&ground && localSun) {
@@ -189,8 +194,8 @@ struct Apollo {
         // Limit startup work to one scene resource per frame.
         if (!WebAtlas::ready() && !WebAtlas::load()) return fail("lunar atlas");
         if (!ground) return load("landing.glb",ground);
-        if (!lander) return load("craft/lm.glb",lander);
-        else {
+        {
+            hardware.anchor(groundGrid);
             stones=gravel([this](double x,double z) { return groundGrid.height(x,z); },true,
                 [this](double x,double z,float r){return groundGrid.touchesSole(x,z,r);});
 #ifdef AIVERSE_WITH_WEBGPU
@@ -286,6 +291,9 @@ struct Apollo {
         world.add<Body>(world.create(),Body{&solar.mesh});
         if(orbital.slot>=0) previewNormal=globe->images[orbital.slot];
         if(orbital.colorSlot>=0) previewColor=globe->images[orbital.colorSlot];
+        hardware.init();
+        for(int i=0;i<int(hardware.sites.size());++i)
+            world.add<Body>(world.create(),Body{nullptr,i});
         view=world.create();
         auto& nav=world.add<Navigation>(view);
         for(int i=0;i<WebGrains::slots;++i)
@@ -296,7 +304,13 @@ struct Apollo {
         // A public track bookmark chooses its tangent frame before the
         // first surface upload. Never download or build a second landing.
         trackRange=EM_ASM_DOUBLE({return Module['trackRange'];});
-        if (trackRange>0) {
+        if (hardware.selected>=0) {
+            const auto& site=hardware.sites[hardware.selected];
+            location.set(site.lat,site.lon);
+            location.picked=true;
+            patch=location;
+            seed=location.seed();
+        } else if (trackRange>0) {
             location.set(EM_ASM_DOUBLE({return Module['track'].lat;})*WebLocation::rad,
                          EM_ASM_DOUBLE({return Module['track'].lon;})*WebLocation::rad);
             location.picked=true;
@@ -350,6 +364,10 @@ struct Apollo {
         if (loading)
             if (!prepareSurface(dev)) { started=false; return; }
         auto& nav=world.get<Navigation>(view);
+        if(surfaceReady && hardware.initialRange>0) {
+            if (nav.goal==orbitM && hardware.selected>=0) nav.set(hardware.initialRange);
+            hardware.initialRange=0;
+        }
         if (surfaceReady && trackRange>0) {
             if (location.lat==patch.lat && location.lon==patch.lon && nav.goal==orbitM) {
                 nav.set(trackRange);
@@ -365,8 +383,10 @@ struct Apollo {
         location.startZoom(old,nav,pilot,w,h,height);
         // InputFlow resolves SelectSurface before either a catalogue
         // target or the analytic sphere pick can consume it.
-        const int marker=pilot.havePointer && old.distance>=WebLocation::localOnly ?
+        const int marker=pilot.havePointer ?
             EM_ASM_INT({return Module['siteAt']($0,$1);},pilot.lastX,pilot.lastY) : -1;
+        const int previousSite=hardware.selected;
+        if(pilot.resetSite || pilot.select) hardware.selected=pilot.resetSite?-1:marker;
         if (pilot.select && marker>=0) {
             const double north=EM_ASM_DOUBLE({return Module['sites'][$0][2];},marker);
             const double eastDeg=EM_ASM_DOUBLE({return Module['sites'][$0][3];},marker);
@@ -401,7 +421,7 @@ struct Apollo {
         const float v=pilot.aiming ? (h-2*pilot.aimY)/h : 0.f;
         const bool aimChanged=lampOn && (beamU!=u || beamV!=v);
         beamU=u; beamV=v;
-        const bool moved=!ready || w!=frameWidth || h!=frameHeight || lat!=location.lat ||
+        const bool moved=hardware.selected!=previousSite || !ready || w!=frameWidth || h!=frameHeight || lat!=location.lat ||
             lon!=location.lon || east!=nav.east || south!=nav.south || distance!=d ||
             old.azimuth!=nav.azimuth || old.tilt!=nav.tilt || old.horizon!=nav.horizon ||
             old.showDetail!=nav.showDetail;
@@ -423,7 +443,8 @@ struct Apollo {
 #ifdef AIVERSE_WITH_WEBGPU
         if (virtualSun) settle=d<=24 ? 8 : 2;
 #endif
-        if (moved || loading || page || aimChanged || nav.solarOffset!=old.solarOffset) remaining=settle;
+        const bool craftWake=EM_ASM_INT({const wake=Module['craftWake'];Module['craftWake']=false;return wake?1:0;});
+        if (moved || loading || page || craftWake || aimChanged || nav.solarOffset!=old.solarOffset) remaining=settle;
         if (!remaining && !stream && !expired) return;
         frameWidth=w; frameHeight=h;
         if (remaining) --remaining;
@@ -519,12 +540,18 @@ struct Apollo {
         location.previousUnits=units;
         if (d==nav.goal) location.cursor.active=false;
         const auto sunDirection=fixed ? location.lunarSun(nav.solarOffset) : localSunDir;
-        if (moved || page || loading) {
+        const bool craftChanged=hardware.update(dev,camera.eye()*(1.f/units),
+            surfaceReady && !fixed,decode);
+#ifdef AIVERSE_WITH_WEBGPU
+        if(craftChanged) ++sunEpoch;
+#endif
+        if(surfaceReady && (craftChanged || previousSite!=hardware.selected)) hardware.checkContact(groundGrid);
+        if (moved || page || loading || craftWake || craftChanged) {
             const auto eye=camera.eye();
             EM_ASM({
-                Module['projectSites']($0,$1,$2,$3,$4,$5,$6,$7,$8,$9);
+                Module['projectSites']($0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12);
             },location.lat,location.lon,camera.yaw,camera.pitch,camera.fovY,
-                eye.x,eye.y,eye.z,location.radius+datum,d);
+                eye.x,eye.y,eye.z,location.radius+datum,d,units,hardware.selected,int(surfaceReady));
         }
         if (updateView && d>=WebLocation::localOnly) {
             const auto eye=camera.eye();
@@ -566,7 +593,7 @@ struct Apollo {
             receiver.target={float(detailX*units),float(height(detailX,detailZ)*units),float(detailZ*units)};
             receiver.distance=float(detailDistance*units);
         }
-        webShadows(renderer,receiver,d<=450 || detailDistance<4.,seed==0,virtualView);
+        webShadows(renderer,receiver,camera,surfaceReady && !fixed,seed==0,virtualView);
         if (surfaceReady && ground) charts.configure(*ground,detailDistance);
         if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;
@@ -605,6 +632,14 @@ struct Apollo {
             draw.model=body.model;
             draw.persistentId=id.packed();
             draw.world=render::mat4::scale({units,units,units});
+            if (body.site>=0) {
+                const auto& site=hardware.sites[body.site];
+                if (!site.near || !site.family->mesh) return;
+                draw.model=site.family->mesh.get();
+                draw.world=draw.world*render::mat4::translate(site.position)*site.attitude;
+                renderer.drawModel(draw);
+                return;
+            }
             if (body.model==&solar.mesh) {
                 if (solar.place(draw,camera,sunDirection)) renderer.drawModel(draw);
                 return;
@@ -631,8 +666,7 @@ struct Apollo {
                 if (!surfaceReady || orbit>=1) return;
                 if (body.model==ground.get()) {
                     draw.materials=&charts.fine;
-                } else if (body.model==lander.get()) {
-                    if (seed || d>2000) return;
+
                 } else if (body.model==stones.get() && d>2000) return;
             }
 #ifdef AIVERSE_WITH_WEBGPU
@@ -651,7 +685,7 @@ struct Apollo {
 #ifdef AIVERSE_WITH_WEBGPU
             if (vsm && !refused && renderer.sunVsmCasterPages() &&
                 renderer.sunVsmCasterPages()->roster().stats().refusal!=render::SunVsmCasterRefusal::None)
-                refused=body.model==ground.get()?1:body.model==stones.get()?2:body.model==lander.get()?3:4;
+                refused=body.model==ground.get()?1:body.model==stones.get()?2:body.site>=0?3:4;
 #endif
             if (body.model==ground.get() && charts.weight>.001f) {
                 // Bias toward the eye along each projected ray, preserving
@@ -742,7 +776,7 @@ struct Apollo {
         if (orbital.colorAtlas.id) device->destroyTexture(orbital.colorAtlas);
         if (stones) render::releaseModel(*device,*stones);
         if (ground) render::releaseModel(*device,*ground);
-        if (lander) render::releaseModel(*device,*lander);
+        hardware.release(*device);
         charts.release(*device);
         if (postReady) prisma.shutdown();
         if (renderReady) renderer.shutdown();
