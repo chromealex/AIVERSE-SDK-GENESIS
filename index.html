@@ -26,10 +26,10 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 </style>
 <canvas id="canvas" tabindex="0" aria-label="Лунная площадка Аполлона-11. Перемещение WASD, масштаб колёсиком мыши."></canvas>
 <main>
-<header><div class="brand">GENESIS</div><output id="range"></output></header>
+<header><div class="brand">GENESIS</div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div></div></header>
 <footer>
-<div><div class="caption">МОРЕ СПОКОЙСТВИЯ</div><h1>Аполлон-11</h1></div>
-<div class="controls">
+<div><div class="caption">МОРЕ СПОКОЙСТВИЯ</div><h1>Луна</h1><div id="stream" role="status"></div></div>
+<div class="controls"><div class="group"><kbd>Пробел</kbd> спуск</div>
 <div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> движение</div>
 <div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>масштаб</div>
 <div class="group extra"><kbd>ЛКМ</kbd> обзор</div><div class="group"><kbd>H</kbd> горизонт</div>
@@ -38,7 +38,7 @@ progress{width:186px;height:4px;accent-color:#ffc275}
 <div id="boot" role="status"><small id="status">ЗАГРУЗКА ЛУННОЙ СЦЕНЫ</small><progress max="3"></progress></div>
 <script>
 'use strict';
-const assets={"size":5855796,"parts":[{"path":"cf532107402821efb7237cb728fe76ea0374e1d97492f1bcd19c8f6085d90541.pack","offset":0,"length":5855796,"integrity":"sha256-z1MhB0AoIe+3I3y3KP526gN04dl0kvG80ZyPYIXZBUE=","gzip":true}],"script":{"path":"fa358d303f91df4b25e7af24672036725db9f5a85ee58be8142638962560c5eb.js","integrity":"sha256-+jWNMD+R30sl568kZyA2cl259ahe5YvoFCY4liVgxes="},"wasm":{"path":"3a6819755dbd3736a2093245979aa555ef821af120d8f11e2a21d84bfcb5ce13.pack","integrity":"sha256-OmgZdV29NzaiCTJFl5qlVe+CGvEg2PEeKiHYS/y1zhM=","gzip":true}};
+const assets={"size":1113100,"parts":[{"path":"8ba34e1141ed690aa7609cdf66a949a1478456968871b592fa354648162bffdd.pack","offset":0,"length":1113100,"integrity":"sha256-i6NOEUHtaQqnYJzfZqlJoUeEVpaIcbWS+jVGSBYr/90=","gzip":true}],"script":{"path":"c49bbf98ba7e6c8217e1b8ab99cb2daad292a2c058754360f551a7683de091d2.js","integrity":"sha256-xJu/mLp+bIIX4birmcstqtKSosBYdUNg9VGnaD3gkdI="},"wasm":{"path":"c71e4a0aaeb8af6cbc4d7a15e62dd5d1d5177ea95388f1c2d33ed86d08673ef2.pack","integrity":"sha256-xx5KCq64r2y8TXoV5i3V0dUXfqlTiPHC0z7YbQhnPvI=","gzip":true},"surface":[{"path":"26c79d8eb5819be294a46c8a68ba25983d32a774c1322e5999b697e6225d3e04.pack","integrity":"sha256-JsedjrWBm+KUpGyKaLolmD0yp3TBMi5ZmbaX5iJdPgQ=","name":"landing.glb","gzip":true,"length":1466412},{"path":"9f040dead5828ef4ee598f552d75d87467b404de204f50a45d3f169f5ffd8f7c.pack","integrity":"sha256-nwQN6tWCjvTuWY9VLXXYdGe0BN4gT1CkXT8Wn1/9j3w=","name":"landing.bin","gzip":true,"length":528390},{"path":"a4721059b222a1d5726cbcbc9f66d625ca3db78a587a4beef86d14371b71a088.pack","integrity":"sha256-pHIQWbIiodVybLy8n2bWJco9t4pYekvu+G0UNxtxoIg=","name":"craft/lm.glb","gzip":true,"length":3557784}]};
 const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
 const label=document.getElementById('status'),range=document.getElementById('range');
 function failed(error) {
@@ -70,14 +70,42 @@ const pack=Promise.all(assets.parts.map(async part=>{
   parts.forEach((v,i)=>bytes.set(new Uint8Array(v),assets.parts[i].offset));
   return bytes.buffer;
 });
+const streamStatus=document.getElementById("stream");
+async function fetchSite(){
+  try {
+    Module.FS.mkdirTree("/craft");
+    await Promise.all(assets.surface.map(async item=>{
+      const bytes=new Uint8Array(await new Response(await download(item)).arrayBuffer());
+      if(bytes.length!==item.length) throw Error("Incomplete landing mesh");
+      Module.FS.writeFile("/"+item.name,bytes,{canOwn:true});
+    }));
+    Module.siteAvailable=true;
+    performance.mark("lunar-downloaded");
+  } catch(e) {
+    streamStatus.textContent="Поверхность недоступна. Повторяем загрузку…";
+    console.warn(e);
+    setTimeout(fetchSite,5000);
+  }
+}
 var Module={
   canvas,onAbort:failed,
   instantiateWasm(imports,receive) {
     wasm.then(mod=>receive(new WebAssembly.Instance(mod,imports),mod)).catch(failed);
     return {};
   },
-  lunarPose(east,south,distance) {
-    range.textContent='↔ '+distance.toFixed(1).replace('.',',')+' м';
+  siteReady(){
+    Module.surfaceReady=true;
+    streamStatus.textContent="";
+    performance.mark("lunar-site-ready");
+  },
+  lunarPose(east,south,distance,tier) {
+    const scale=distance>=1000?1000:distance<1?.01:1;
+    const unit=scale===1000?" км":scale===1?" м":" см";
+    range.textContent="↔ "+(distance/scale).toLocaleString("ru-RU",{maximumFractionDigits:1})+unit;
+    document.querySelector("h1").textContent=distance>1500?"Луна":"Аполлон-11";
+    document.getElementById("level").textContent="LOD "+(distance>480000?"ORBIT":distance>1000?"REGION":"SITE")+" · STRATA OFF · MACRO "+(tier?tier+" BAKED":"OFF");
+    canvas.dataset.macro=tier;
+    if(distance<=500000&&!Module.surfaceReady)streamStatus.textContent="Загружаем поверхность…";
     canvas.dataset.pose=JSON.stringify([east,south,distance]);
   },
   lunarReady() {
@@ -85,6 +113,7 @@ var Module={
       boot.hidden=true;
       canvas.focus({preventScroll:true});
       performance.mark('lunar-ready');
+      requestAnimationFrame(fetchSite);
     });
   }
 };
