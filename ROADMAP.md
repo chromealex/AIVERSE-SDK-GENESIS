@@ -328,3 +328,5 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
 
 - [x] Match granular grey material on both sides of the powder boundary.
+
+- [x] Compare grey orbital reflectance with uniform relief and LROC imagery.

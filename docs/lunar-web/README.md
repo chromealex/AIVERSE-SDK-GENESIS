@@ -140,6 +140,16 @@ An instrumented 2200 × 1234 Chrome run showed two leaked depth targets per retu
 
 In the initial 1280 × 720 streaming test before adding orbital tiles after worker preparation, 479 of 494 moving frames used STRATA. The other 15 used the full source mesh. The session read 4,920 groups totalling 38.54 MB with no page faults. At 1.2 km, Apollo 11 used 17.78 MB and Copernicus used 19.15 MB of resident indices in the separate route test. Browser storage and total process memory are separate measurements.
 
+## Orbital appearance
+
+The [default](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) shades a neutral grey surface with LROC reflectance. The same luminance curve applies to every tile and to the starter preview. It preserves the outline of the dark maria. The [relief view](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?orbit=relief) uses one constant grey value. It skips secondary colour downloads and the 6144 × 3072 colour atlas, saving 96 MiB of nominal GPU storage including mips. The startup globe still includes a colour preview. Both modes use a 1.65 multiplier on the normal strength for visibility. This artistic choice does not increase DEM resolution.
+
+The [colour view](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?orbit=photo) retains the previous LROC colour and normal response. The orbit setting leaves the local soil material unchanged. Run `node tools/reproduce/lunar/web_orbit_check.js` to test visibility and the file handoff for all three variants.
+
+[Grey](orbit-grey.png) · [Relief](orbit-relief.png) · [Original colour](orbit-photo.png)
+
+On a 1280 × 720 pass from 4200 to 1200 and 430 km the grey and colour modes each requested 32 JPEG files (7,775,413 bytes). Relief alone used 16 (4,944,838 bytes). Small craters are still soft at 430 km.
+
 ## Orbital streaming
 
 [Full disk](orbit-full.png) and [429.6 km](orbit-low.png) at 2200 × 1240. The selector clips each 45° sector against the lunar horizon and the four view planes. Camera changes cancel obsolete fetches and free queued file contents. A received page remains in its fixed GPU slot for return visits. Below 115 km the orbital layer has no requests. The shell still uses preallocated GPU atlases, so the primary savings are transfer and decode costs.

@@ -10,14 +10,39 @@ struct OrbitNormals {
     std::vector<uint8_t> preview,colorPreview;
     uint64_t fence=0;
     bool disabled=false;
-    void capture(const aiverse::render::Model& m) {
+    bool relief=false,grey=false;
+    // Use one transfer curve for the entire sphere, including preview
+    // texels. Per-page exposure would create a grid across the maria.
+    static void monochrome(std::vector<uint8_t>& pixels) {
+        for (size_t i=0;i+3<pixels.size();i+=4) {
+            const int y=(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2]+128)>>8;
+            const auto v=uint8_t(std::clamp(148+(y-154)*9/10,0,255));
+            pixels[i]=pixels[i+1]=pixels[i+2]=v;
+        }
+    }
+    void capture(aiverse::render::Model& m) {
+        const int mode=EM_ASM_INT({return Module['orbitStyle']==='relief'?1:Module['orbitStyle']==='photo'?2:0;});
+        relief=mode==1;
+        grey=mode==0;
         slot=m.materials.front().normalTex;
         colorSlot=m.materials.front().baseTex;
         if (slot<0 || colorSlot<0) { slot=colorSlot=-1; return; }
-        const auto& base=m.images.at(colorSlot);
+        auto& base=m.images.at(colorSlot);
         cw=base.width; ch=base.height;
         colorPreview=base.sharedRgba ? *base.sharedRgba : base.rgba;
         if (!cw || !ch || colorPreview.size()!=size_t(cw)*ch*4) { slot=colorSlot=-1; return; }
+        auto& surface=m.materials.front();
+        if (grey) {
+            monochrome(colorPreview);
+            base.sharedRgba.reset();
+            base.rgba=colorPreview;
+        }
+        if (relief) {
+            surface.baseTex=-1;
+            surface.baseColor={.275f,.275f,.275f,1};
+            std::vector<uint8_t>().swap(colorPreview);
+        }
+        if (grey || relief) surface.normalScale*=1.65f;
         const auto& im=m.images.at(slot);
         w=im.width; h=im.height;
         preview=im.sharedRgba ? *im.sharedRgba : im.rgba;
@@ -44,8 +69,8 @@ struct OrbitNormals {
             desc.width=6144; desc.height=3072; desc.mipLevels=9;
             desc.format=gfx::PixelFormat::RGBA8;
             desc.label="Lunar LROC albedo";
-            colorAtlas=dev.createTexture(desc);
-            if (!atlas.id || !colorAtlas.id) {
+            if (!relief) colorAtlas=dev.createTexture(desc);
+            if (!atlas.id || (!relief && !colorAtlas.id)) {
                 disabled=true;
                 if(id>=0) EM_ASM({Module['orbitTaken']($0,0);},id);
                 return;
@@ -59,7 +84,7 @@ struct OrbitNormals {
         if (id<0 && next==32) return;
         const int tile=id<0?next:id;
         const bool ok=upload(dev,atlas,tile,id>=0,preview,w,h,1024,2) &&
-                      upload(dev,colorAtlas,tile,id>=0,colorPreview,cw,ch,768,4);
+                      (relief || upload(dev,colorAtlas,tile,id>=0,colorPreview,cw,ch,768,4));
         fence=dev.beginResourceRetirement();
         if(id>=0) {
             if(ok) loaded|=1u<<id;
@@ -67,7 +92,7 @@ struct OrbitNormals {
         } else if (ok) ++next;
         else disabled=true;
     }
-    static bool upload(aiverse::gfx::Device& dev,aiverse::gfx::TextureHandle texture,
+    bool upload(aiverse::gfx::Device& dev,aiverse::gfx::TextureHandle texture,
                        int tile,bool detail,const std::vector<uint8_t>& pixels,
                        int width,int height,int edge,int channels) {
         using namespace aiverse;
@@ -80,6 +105,7 @@ struct OrbitNormals {
             std::string bytes(std::istreambuf_iterator<char>(f),{});
             if(!render::decodeImage(bytes,page) || page.width!=edge || page.height!=edge ||
                page.rgba.size()!=size_t(edge)*edge*4) return false;
+            if(channels==4 && grey) monochrome(page.rgba);
             if(channels==2) for(int i=0;i<edge*edge;++i) {
                 page.rgba[2*i]=page.rgba[4*i];
                 page.rgba[2*i+1]=page.rgba[4*i+1];
@@ -116,6 +142,7 @@ struct OrbitNormals {
             auto& im=model.images[slot];
             im.tex=atlas; im.width=8192; im.height=4096; im.borrowedTexture=true;
             im.gpuNormalXY=true;
+            if (relief) return;
             auto& base=model.images[colorSlot];
             base.tex=colorAtlas; base.width=6144; base.height=3072; base.borrowedTexture=true;
         }

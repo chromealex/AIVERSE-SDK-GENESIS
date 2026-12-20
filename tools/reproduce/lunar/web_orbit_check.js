@@ -1,7 +1,7 @@
 // Run with node web_orbit_check.js. No browser, network or staged assets.
 // Independently trace a grid of screen rays through the real tile selector.
 const fs=require("node:fs"), assert=require("node:assert/strict");
-const html=fs.readFileSync(__dirname+"/web/index.html","utf8");
+const html=fs.readFileSync(__dirname+"/web/index.html","utf8").replace(/\r\n/g,"\n");
 const code=html.slice(html.indexOf("  const dot=(a,b)=>"),html.indexOf("  Module.orbitView="));
 const select=new Function("states","rad",code+"\nreturn prioritize;")(Array(32),Math.PI/180);
 const {sin,cos,PI,tan,asin,atan2,sqrt}=Math;
@@ -34,3 +34,37 @@ for(let i=0;i<200;++i){
     assert(ids.length-seen.size<=4,"excessive fetches at pose "+i);
 }
 console.log("200 views, "+samples+" visible rays including poles and antimeridian");
+
+// Exercise the actual streaming queue through its renderer handoff. No
+// colour file should be requested, mounted or unlinked in relief mode.
+async function checkTransfer(style) {
+    const queue=html.slice(html.indexOf("  const states=assets.orbit.map"),html.indexOf("})();\n__MARKER_LAYER__"));
+    const files=new Set(),requests=[],canvas={dataset:{}};
+    const module={FS:{
+        writeFile(path,data){assert.equal(data.length,1); files.add(path)},
+        unlink(path){assert(files.delete(path))}
+    }};
+    const fetch=async path=>{
+        requests.push(path);
+        return {ok:true,arrayBuffer:async()=>new ArrayBuffer(1)};
+    };
+    const orbit=Array.from({length:32},()=>({path:"slope",length:1,color:{path:"albedo",length:1}}));
+    new Function("assets","Module","canvas","fetch","boot","orbitStyle",queue)(
+        {orbit},module,canvas,fetch,{hidden:true},style);
+    module.orbitView(0,0,0,1.5,.7,1.75,0,2.4,0,1,0);
+    assert.equal(module.orbitTile(),-1);
+    await new Promise(resolve=>setImmediate(resolve));
+    const id=module.orbitTile();
+    assert(id>=0);
+    const relief=style==="relief";
+    assert(files.has("/orbit.jpg"));
+    assert.equal(files.has("/color.jpg"),!relief);
+    assert.equal(requests.includes("albedo"),!relief);
+    module.orbitTaken(id,true);
+    assert.equal(files.size,0);
+    assert.deepEqual(JSON.parse(canvas.dataset.orbitTiles).loaded,[id]);
+    module.orbitView();
+}
+Promise.all(["grey","relief","photo"].map(checkTransfer))
+    .then(()=>console.log("All three orbital transfer modes passed"))
+    .catch(error=>{console.error(error.message);process.exitCode=1});
