@@ -1,6 +1,6 @@
 // One continuous native view, from the orbital GLB to the modelled regolith.
 // Inputs affect only the presentation camera. Capture modes take no player input.
-#include "FlightCamera.h"
+#include "WebLocation.h"
 #include "LunarSky.h"
 #include "FlightBench.h"
 #include "FlightProfile.h"
@@ -646,6 +646,7 @@ int aiverseMain(int argc,char** argv) {
     try {
         if (argc==2 && std::string_view(argv[1])=="--test") {
             verifyCamera();
+            verifyWebLocation();
             if (lunar::regolith::resolveGrains(16,1.2,540) || lunar::regolith::resolveGrains(2,.54,4096) ||
                 lunar::regolith::resolveGrains(.65,.54,540) || !lunar::regolith::resolveGrains(.02,.54,540))
                 throw std::runtime_error("lunar grain footprint");

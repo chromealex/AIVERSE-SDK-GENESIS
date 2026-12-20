@@ -1,6 +1,6 @@
 # Lunar flight in WebGL 2
 
-[Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). The first frame shows the lunar disk from 4,200 km. Press Space to descend, or use the wheel. Drag with the left button to look around. WASD moves the target. H switches to the horizon at 16 m.
+[Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). The first frame shows the lunar disk from 4,200 km. Drag the lunar disk to rotate it and click a point to centre the view. Zoom using the wheel. The first inward wheel gesture also picks a location under the pointer if the globe has not been rotated. Home returns to the initial Apollo 11 coordinates. Space has no action. Drag vertically with the left button held to tilt toward the horizon and horizontally to turn. Use WASD to travel relative to the camera below 700 km and geographically above that height and M to toggle generated detail. H switches to the horizon at 16 m.
 
 | Keys | Camera distances in order |
 |---|---|
@@ -8,20 +8,43 @@
 | 6 through 0 | 40 m, 4 m, 65 cm, 8.5 cm, 2 cm |
 
 ![Orbit](globe.png)
+![Copernicus from 250 km](cop250.png)
+![Apollo 11 from 1.2 km](km.png)
 ![Landing site at 40 m](tilt.png)
-![Horizon at 5 m](near.png)
+![Lander approach at 5 m](near.png)
+![Orbital relief at 1134 km](orbit.png)
+![Regolith at 88.9 cm](chips.png)
+![Regolith at 8.5 cm](sand.png)
 ![Synthetic dust at 2 cm](grain.png)
 
 ## Rendering
 
-AIVERSE Renderer3D and PRISMA handle lighting and temporal resolve. The pinned WebGL 2 backend lacks virtual sun shadow support. A directional 2048² map fits the receiver, landing gear and projected shadow at walking distances. The region and local 513² grid share relief around their boundary. The local terrain, fragments and regional craters are synthetic. They cannot establish actual crater positions or grain sizes at Apollo 11.
+AIVERSE Renderer3D and PRISMA handle lighting and temporal resolve. The pinned WebGL 2 backend lacks virtual sun shadow support. A directional 2048² map fits the receiver, landing gear and projected shadow at walking distances. The 321² core and 768 rings form one indexed surface with 496,257 vertices, 992,000 triangles, common normals and a single material projection. Two overlapping chart scales shade the same cluster selection during zoom. The base elevations come from [LOLA and SLDEM2015](../lunar-terrain.md). The web atlas reduces the global DEM to 2,880 × 1,440 samples, about 3.8 km per cell at the equator. Copernicus uses a 1,025² inset at about 178 m per cell. Reflectance is derived from relative linear luminance. Craters below those scales, the Apollo surface relief and loose fragments are illustrative. This demo cannot establish actual grain sizes or landing safety.
 
-The browser uses indexed meshes. STRATA pages are available in the [native flight](../lunar-strata.md). BAKED identifies the browser's colour and tangent-normal maps. The first tier starts at 120 m, the second at 85 cm and the third at 10.5 cm. At 2 cm a 1024² map spans 25.6 mm. Sunlight remains dynamic. The target moves 6 m toward the sun below 10 m to avoid descending through the vehicle. Representation switches can remain visible during zoom. At regional scale the distribution of craters still looks too dense near the centre.
+## Geometry streaming
+
+A Web Worker builds the portable STRATA hierarchy once per source key. IndexedDB stores its manifest, pinned roots and groups of sibling index pages. The cache keeps up to eight sources. The renderer requests pages based on the visible frustum and projected error. On a repeat visit the worker can reuse a matching manifest. The canvas exposes actual reads, faults, pending requests and residency through `dataset.strataPages`.
+
+The WebGL 2 path keeps source vertices and a full fallback mesh. The 48 MiB limit applies to additional resident indices per source, not total browser memory. The globe, elevation atlas and surface files are ordinary downloads. The browser streams **index pages** from its local database. A cleared or unavailable database requires regeneration or leaves the source mesh visible. The HUD shows STRATA depths only when the renderer submits a cluster selection. OFF can appear during preparation and fast movement while the visible selection is incomplete.
+
+The globe and the connected terrain overlap from 630 to 345 km. The projected globe fades over the same line of sight. Cluster selection can still change individual silhouettes.
+
+At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows chips, at 8.5 cm the second adds smaller fragments and at 2 cm the third includes dynamically generated sand. Four overlapping populations of fragments use world cells, a location seed, fractured faces and vertex pigment. The finest population includes a connected bed of fines. There is no baked grain atlas. The terrain beneath the geometry still has a base colour and normal map. At Apollo 11 the close camera shifts toward the Sun to avoid the vehicle. Elsewhere the landing grids sample the same spherical elevation and procedural detail fields. Selecting the same coordinate repeats its local fragment seed. Surface grains are local to the selected landing frame. The appearance of unresolved features can change between independent landings. When the local offset exceeds five camera distances (clamped to 48 m through 180 km), the camera moves to a new tangent frame on the sphere. The patch is rebuilt synchronously. A pause and a change to loose fragments can occur on crossing. The landing vehicle belongs only to its original Apollo frame.
+
+The fine bed and fragments are generated during the flight. A shared procedural 512² normal field adds surface roughness. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
+
+## Chrome checks
+
+In the initial 1280 × 720 streaming test before adding orbital tiles after worker preparation, 479 of 494 moving frames used STRATA. The other 15 used the full source mesh. The session read 4,920 groups totalling 38.54 MB with no page faults. At 1.2 km, Apollo 11 used 17.78 MB and Copernicus used 19.15 MB of resident indices in the separate route test. Browser storage and total process memory are separate measurements.
 
 ## Loading
 
-Use the [web build steps](../lunar-budget/README.md). Only the launcher, runtime, compressed WebAssembly and globe block startup. After the first frame the browser fetches three integrity-checked files in parallel and prepares one resource per frame. Descent waits at 500 km if the site is still loading. The previous site-only build loaded 5,023,210 bytes before its first frame. This version starts with 2,314,227 bytes and loads another 3,820,249 bytes in the background. The entire visit transfers more data on a cold cache.
+Use the [web build steps](../lunar-budget/README.md). Only the launcher, runtime, compressed WebAssembly and globe block startup. After the first frame the browser fetches four integrity-checked files in parallel and prepares one resource per frame. Descent waits at 650 km if the site is still loading. The previous site-only build loaded 5,023,210 bytes before its first frame. This version starts with about 3.05 MB and loads another 8,459,250 bytes in the background. After the first interactive frame, the orbital renderer requests visible 1024² normal tiles, centre first. All 32 JPEGs together are 10,593,520 bytes. The 8192 × 4096 RGBA8 allocation with mipmaps costs about 171 MiB on the GPU even if only a few tiles are fetched. The first disk remains visible while its replacement fills. The published tiles use LOLA LDEM_64. Set GENESIS_LUNAR_ORBIT_NORMAL as described in [web_orbit.py](../../tools/reproduce/lunar/web_orbit.py) to reproduce them. Without that source the packer uses the lower-resolution V5 grid.
 
-To reproduce, open Chrome at 1280 × 720 with a clean cache, then reload with caching enabled. Inspect the Performance marks `lunar-ready` for the first interactive frame and `lunar-site-ready` for scene preparation. Press 0 from orbit, check the distance and BAKED indicator and inspect the console for errors.
+To reproduce, open Chrome at 1280 × 720 with a clean cache, then reload with caching enabled. Inspect the Performance marks `lunar-ready` for the first interactive frame and `lunar-site-ready` for scene preparation. Press 0 from orbit, check the distance and MACRO indicator and inspect the console for errors.
 
-Local Chrome measured 419 / 285 ms to the first interactive frame and 875 / 711 ms to site readiness on cold / repeat visits respectively. The 40 m and 5 m captures include the four contact zones. The terrain generator checks that the space between them retains relief.
+Check the worker console messages separately from site readiness. Wait until STRATA reports a range. Repeat with a point far from Apollo 11. Compare coordinates before and after a round trip, verify that the lander is absent and pan across grain tiles at 2 cm. Check Space, Home and wheel zoom from both sides of the globe.
+
+Use the [Playwright CLI script](../../tools/reproduce/lunar/web_check.js) with an open tab and a writable capture directory. The script drives the wheel through 1.2 km, 40 m and all three MACRO tiers. It also checks STRATA disk reads and the memory budget at Apollo 11 and Copernicus.
+
+Run [web_walk.js](../../tools/reproduce/lunar/web_walk.js) through the same CLI for sustained WASD and a vertical drag. At 40 m, the recorded pass covered 225 m over 516 frames without a change of zoom. Recentring stalled for 647 ms.

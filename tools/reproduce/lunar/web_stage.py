@@ -57,8 +57,21 @@ def main():
     manifest["wasm"] = asset(output, gzip.compress(wasm.read_bytes(), compresslevel=9, mtime=0), ".pack")
     manifest["wasm"]["gzip"] = True
     root = args.assets or args.build.parent / "lunar-web-assets"
+    # Orbit details are separately cacheable. Do not feed them into the
+    # startup archive or request them before the first interactive frame.
+    manifest["orbit"] = []
+    for y in range(4):
+        for x in range(8):
+            payload = (root / "orbit" / f"{x}_{y}.jpg").read_bytes()
+            inspect(payload)
+            if not payload.startswith(b"\xff\xd8") or not payload.endswith(b"\xff\xd9"):
+                raise SystemExit(f"Invalid orbital tile {x},{y}")
+            item = asset(output, payload, ".jpg")
+            item.update(length=len(payload))
+            manifest["orbit"].append(item)
+    print("Orbit bytes", sum(item["length"] for item in manifest["orbit"]))
     manifest["surface"] = []
-    for name in ("landing.glb", "landing.bin", "craft/lm.glb"):
+    for name in ("atlas.bin", "landing.glb", "landing.bin", "craft/lm.glb"):
         payload = (root/name).read_bytes()
         inspect(payload)
         item = asset(output, gzip.compress(payload, compresslevel=9, mtime=0), ".pack")
@@ -67,6 +80,7 @@ def main():
     print("Surface bytes",sum((output / a["path"]).stat().st_size for a in manifest["surface"]))
     html = (HERE / "web/index.html").read_text().replace(
         "__LUNAR_ASSETS__", json.dumps(manifest, separators=(",", ":")))
+    html = html.replace("__STRATA_WORKER__", (HERE / "web/strata.js").read_text())
     (output / "index.html").write_text(html)
     (output / ".nojekyll").touch()
     for source, name in [(SDK / "NOTICE", "NOTICE.txt"), (SDK / "LICENSE", "LICENSE.txt"),

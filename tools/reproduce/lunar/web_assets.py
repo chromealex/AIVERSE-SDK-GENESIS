@@ -283,45 +283,6 @@ def landing_maps():
     yield compressed(127.5*(1+normal), 79)
 
 
-def dust_maps():
-    # A 25.6 mm field at 25 micrometres per texel. Keep the angular chips
-    # and broader compacted areas in colour as well as local slope so they
-    # survive minification. No directional lighting is baked into the tile.
-    n = 1024
-    rng = np.random.default_rng(116103)
-    f = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.rfftfreq(n))
-
-    def band(lo, hi):
-        spectrum = np.fft.rfft2(rng.standard_normal((n, n)))
-        field = np.fft.irfft2(spectrum*np.exp(-(f/hi)**4)*(1-np.exp(-(f/lo)**4)))
-        return field/field.std()
-
-    ridges = np.abs(band(.035, .14))
-    grain = band(.12, .48)
-    fines = band(.015, .07)
-    packed = np.clip(.88+.19*band(.005, .019), .5, 1.28)
-    h = packed*(.19*grain+.39*fines-.24*ridges)
-    pigment = 208+11*fines+13*grain-6*ridges
-    # Submillimetre angular inclusions and partly buried mineral fragments.
-    for cx, cy, r, angle, hue in rng.random((2200, 5)):
-        radius = 2+15*r**5
-        a = angle*2*np.pi
-        edge = int(np.ceil(1.4*radius))
-        dy, dx = np.mgrid[-edge:edge+1, -edge:edge+1]
-        x, y = (dx+int(n*cx))%n, (dy+int(n*cy))%n
-        u = (dx*np.cos(a)+dy*np.sin(a))/radius
-        v = (dy*np.cos(a)-dx*np.sin(a))/radius
-        w = np.maximum(np.abs(u-.22*v)+.38*np.abs(v), 1.38*np.abs(v)+.23*u)
-        cap = np.clip(np.minimum(1-w, .62+.23*u-.16*v), 0, 1)
-        h[y, x] += radius*(.31+.52*hue)*cap
-        pigment[y, x] += (hue*126-78)*np.minimum(1, cap*4)
-    dx, dz = [.5*(np.roll(h, 1, ax)-np.roll(h, -1, ax)) for ax in (1, 0)]
-    normal = np.dstack((dx, dz, np.ones_like(dx)))
-    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
-    yield compressed(pigment, 79)
-    yield compressed(127.5*(1+normal), 84)
-
-
 def orbit(doc, data):
     # A unit sphere with the measured lunar maps, in the same east, up,
     # south frame as the landing mesh. Map zero longitude is at u=0.5.
@@ -330,7 +291,15 @@ def orbit(doc, data):
     up, east = reference(.5+site["lon"]/360, .5-site["lat"]/180, True)
     frame = np.column_stack((east, up, np.cross(east, up)))
     require(np.allclose(up@frame, [0, 1, 0]) and np.linalg.det(frame)>.99999, "Apollo frame")
-    _, normal, tangent, uv, faces = mesh(np.zeros((65, 129)), True)
+    # Low-frequency shape of the same LOLA grid as the adaptive atlas.
+    # The first disk is self-contained while the visible pages are prepared.
+    dem = np.fromfile(SOURCE/"v5/globe.i16", "<i2").reshape(2880,5760)
+    grid = dem.reshape(96,30,192,30).mean(axis=(1,3))*.5
+    h = (grid+np.roll(grid,1,1))*.5
+    h = np.vstack((np.full(192,h[0].mean()), (h[:-1]+h[1:])*.5,
+                   np.full(192,h[-1].mean())))
+    pos, normal, tangent, uv, faces = mesh(np.column_stack((h,h[:,0])), True)
+    pos = (pos/1737400.)@frame
     normal = normal@frame
     tangent[:, :3] = tangent[:, :3]@frame
     maps = []
@@ -339,11 +308,11 @@ def orbit(doc, data):
         start = v.get("byteOffset", 0)
         raw = data[start:start+v["byteLength"]]
         with Image.open(BytesIO(raw)) as im:
-            size = (1280, 640) if maps else (2048, 1024)
-            layer = im.convert("RGB" if maps else "L").resize(size, Image.Resampling.LANCZOS)
+            size = (1792, 896) if maps else (2048, 1024)
+            layer = im.convert("RGB").resize(size, Image.Resampling.LANCZOS)
             maps.append(compressed(np.asarray(layer, dtype=float), 89))
     doc["meshes"][0]["extras"] = dict(frame="A11_LM east up south", radius=1)
-    return normal.copy(), normal, tangent, uv, faces, maps
+    return pos, normal, tangent, uv, faces, maps
 
 
 def landing_heights():
@@ -466,21 +435,6 @@ def build(name):
     for img, blob in zip(doc["images"], maps, strict=True):
         img["mimeType"] = "image/jpeg"
         store(img["bufferView"], blob)
-    if name == "landing":
-        first = len(doc["textures"])
-        for blob in dust_maps():
-            index = len(doc["bufferViews"])
-            doc["bufferViews"].append(dict(buffer=0))
-            store(index, blob)
-            doc["textures"].append(dict(sampler=0, source=len(doc["images"])))
-            doc["images"].append(dict(mimeType="image/jpeg", bufferView=index))
-        # Keep both material slots in the GLB for normal/sRGB upload routing.
-        # WebGround installs the requested finish as an indexed override.
-        doc["materials"].append(dict(name="Angular lunar fines",
-            pbrMetallicRoughness=dict(baseColorFactor=[.48, .47, .46, 1],
-                                      baseColorTexture=dict(index=first),
-                                      metallicFactor=0, roughnessFactor=.95),
-            normalTexture=dict(index=first+1)))
     doc["buffers"][0]["byteLength"] = len(payload)
     doc["asset"]["generator"] = "GENESIS lunar web"
     print(name, len(faces), "triangles, Y bounds", float(pos[:, 1].min()), float(pos[:, 1].max()))

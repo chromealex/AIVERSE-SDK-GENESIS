@@ -11,6 +11,8 @@ assets="$BUILD_ROOT/lunar-web-assets"
 site="$BUILD_ROOT/lunar-web-site"
 export PYTHONDONTWRITEBYTECODE=1
 python3 "$src/web_assets.py" --out "$assets"
+python3 "$src/web_atlas.py" --out "$assets"
+python3 "$src/web_orbit.py" --out "$assets"
 emcmake cmake -S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release \
   "-DAIVERSE_ROOT=$AIVERSE_ROOT" "-DLUNAR_WEB_ASSETS=$assets" \
   "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$EMSDK=emsdk" \

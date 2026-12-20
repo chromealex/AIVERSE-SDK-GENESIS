@@ -1,96 +1,123 @@
 // GPU-TWIN: exempt — static mesh decoding for presentation. Renderer3D
 // owns filtered material sampling and all dynamic surface shading.
 #pragma once
-#include "LunarSoil.h"
 #include "WebRegion.h"
 #include "engine/render/Model.h"
+#include "WebTerrainUV.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <fstream>
+#include <numbers>
 #include <vector>
 
 namespace lunar::flight {
 class WebGround {
-    static constexpr int n=513;
-    std::vector<float> axis,heights;
+    static constexpr int n=321,rings=768,spokes=512;
+    static constexpr double tau=2*std::numbers::pi;
+    using Point=aiverse::render::float3;
+    std::vector<Point> positions;
+    std::vector<uint32_t> seam;
+    double reference=0;
+    std::vector<float> axis;
 
-    using Finish = std::vector<aiverse::render::Material>;
 public:
-    // The browser uses baked colour and tangent normals, avoiding expensive
-    // analytic grain shader compilation. Fixed integer UV multipliers keep
-    // each material locked to the ground during camera motion.
-    static int detail(double metres) {
-        return metres>120 ? 0 : metres>.85 ? 1 : metres>.105 ? 2 : 3;
-    }
-
-    static void finishes(const aiverse::render::Model& m,Finish& bare,Finish& appearance,
-                         Finish& closeDust,Finish& grains) {
-        appearance=m.materials;
-        bare=appearance;
-        bare.front().normalTex=-1;
-        closeDust=appearance;
-        closeDust.front()=m.materials[1];
-        closeDust.front().uvScale={16.f,16.f};   // 204.8 mm
-        grains=closeDust;
-        grains.front().uvScale={128.f,128.f};    // 25.6 mm
-    }
-
-    bool build(aiverse::render::Model& m) {
+    double datum() const { return reference; }
+    bool build(aiverse::render::Model& m,double latitude,double longitude) {
         namespace r=aiverse::render;
-        if (m.meshes.size()!=1 || m.materials.size()!=2 || m.nodes.size()!=1) return false;
-        // Emscripten is little endian, matching landing_heights().
-        std::ifstream input("landing.bin",std::ios::binary);
-        axis.resize(n);
-        std::vector<int16_t> relief(n*n);
-        if (!input.read(reinterpret_cast<char*>(axis.data()),n*sizeof(float)) ||
-            !input.read(reinterpret_cast<char*>(relief.data()),n*n*sizeof(int16_t)) ||
-            input.peek()!=std::char_traits<char>::eof()) return false;
-        if (axis.front()!=-768 || axis.back()!=768) return false;
-        for (int i=1;i<n;++i) if (!(axis[i]>axis[i-1])) return false;
-        heights.resize(n*n);
-        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const float x=axis[i],z=axis[j];
-            heights[j*n+i]=.002f*relief[j*n+i]+mareRelief(x,z)-(x*x+z*z)/(2*1737400.f);
-        }
+        if (m.meshes.size()!=1 || m.materials.size()!=1 || m.nodes.size()!=1) return false;
+        const auto& original=ApolloGrid::instance().axis;
+        if (!WebAtlas::ready() || original.empty()) return false;
+        // Only the uniformly sampled 120 m square uses a Cartesian grid.
+        constexpr int first=(ApolloGrid::n-n)/2;
+        axis.assign(original.begin()+first,original.begin()+first+n);
+        const MareSurface field(latitude,longitude);
+        reference=field.datum();
+        auto& material=m.materials.front();
+        if (material.baseTex<0 || material.normalTex<0) return false;
+        material.macro={};
+        material.vertexColors=true;
+        material.baseColor={1.f,.985f,.97f,1.f};
         m.batching.autoLod=false;
-        const auto profile=regolith::soil();
-        for (auto& material:m.materials) {
-            if (material.baseTex<0 || material.normalTex<0) return false;
-            material.macro={};
-        }
-        m.vertices.assign(n*n,{});
+        constexpr int count=n*n+rings*spokes;
+        m.vertices.clear();
+        m.vertices.reserve(count);
         m.indices.clear();
-        m.indices.reserve(6*(n-1)*(n-1));
-        // A continuous map with a gently varying Jacobian. Unlike random
-        // per-cell rotations, the chart never cuts across a triangle edge.
+        m.indices.reserve(6*count);
+        auto add=[&](double x,double z) {
+            const auto soil=field.sample(x,z);
+            auto& v=m.vertices.emplace_back();
+            v.pos={float(x),soil.height,float(z)};
+            v.color=0xff000000u|0x010101u*uint32_t(255*soil.tint);
+            v.nrm={0,0,0};
+            return uint32_t(m.vertices.size()-1);
+        };
+        auto triangle=[&](uint32_t a,uint32_t b,uint32_t c) {
+            auto& A=m.vertices[a];
+            auto& B=m.vertices[b];
+            auto& C=m.vertices[c];
+            const auto normal=r::cross(B.pos-A.pos,C.pos-A.pos);
+            A.nrm=A.nrm+normal;
+            B.nrm=B.nrm+normal;
+            C.nrm=C.nrm+normal;
+            m.indices.insert(m.indices.end(),{a,b,c});
+        };
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const float x=axis[i],z=axis[j];
-            const unsigned k=j*n+i;
-            auto& v=m.vertices[k];
-            v.pos={x,heights[k],z};
-            // Turn the last strip under the regional grid. Keep the
-            // shading normals on the continuous, undisplaced boundary.
-            if (!i || !j || i==n-1 || j==n-1) v.pos.y-=3.f;
-            const int a=std::max(i-1,0),b=std::min(i+1,n-1);
-            const int c=std::max(j-1,0),d=std::min(j+1,n-1);
-            const float dx=(heights[j*n+b]-heights[j*n+a])/(axis[b]-axis[a]);
-            const float dz=(heights[d*n+i]-heights[c*n+i])/(axis[d]-axis[c]);
-            v.nrm=r::normalize(r::float3{-dx,1,-dz});
-            const float s=.17f*x+.21f*z,t=.19f*z-.23f*x;
-            const float u=x+.35f*z+.73f*std::sin(s)+.17f*std::sin(.81f*z);
-            const float w=z-.35f*x+.65f*std::sin(t)+.15f*std::sin(.93f*x);
-            v.uv={.5f+u/profile.tileMetresU,.5f+w/profile.tileMetresV};
-            const float wx=-.35f-.1495f*std::cos(t)+.1395f*std::cos(.93f*x);
-            const float wz=1+.1235f*std::cos(t);
-            const auto tangent=r::normalize(r::float3{wz,dx*wz-dz*wx,-wx});
-            v.tangent={tangent.x,tangent.y,tangent.z,-1};
-            // Darken local hollows with the same relief used for lighting.
-            const float neighbourhood=.25f*(heights[j*n+b]+heights[j*n+a]+heights[c*n+i]+heights[d*n+i]);
-            const float local=(heights[k]-neighbourhood)/std::max(.375f,.25f*(axis[b]-axis[a]+axis[d]-axis[c]));
-            const float tint=.836f+.052f*std::sin(s+std::sin(.53f*x))+.035f*std::cos(t)+.63f*local;
-            v.color=0xff000000u|0x010101u*uint32_t(255*std::clamp(tint,.52f,1.f));
-            if (i<n-1 && j<n-1) m.indices.insert(m.indices.end(),{k,k+n,k+1,k+1,k+n,k+n+1});
+            const auto k=add(axis[i],axis[j]);
+            if (i && j) {
+                triangle(k-n-1,k-1,k-n);
+                triangle(k-n,k-1,k);
+            }
+        }
+        // Merge the 1280 square perimeter edges with the first 512
+        // angular intervals. Subsequent rings have common azimuths and
+        // a radial pitch close to their transverse pitch at every scale.
+        struct Edge { uint32_t index; double turn; };
+        std::vector<Edge> inner,outer;
+        inner.reserve(4*n);
+        outer.reserve(4*n);
+        for (int side=0;side<4;++side) for (int i=0;i<n-1;++i) {
+            const int last=n-1;
+            const int index=side==0 ? last+i*n : side==1 ? n*n-1-i :
+                            side==2 ? (last-i)*n : i;
+            const double turn=.25*side+.125+std::atan2(axis[i],axis.back())/tau;
+            inner.push_back({uint32_t(index),turn});
+        }
+        const auto seamBegin=m.indices.size();
+        for (int band=1;band<=rings;++band) {
+            const double span=axis.back()*std::pow(1050000./axis.back(),double(band)/rings);
+            const double u=std::min(1.,band/120.);
+            const double roundness=u*u*(3-2*u);
+            outer.clear();
+            for (int j=0;j<spokes;++j) {
+                const double turn=double(j)/spokes;
+                const double x=std::cos(tau*(turn-.125)),z=std::sin(tau*(turn-.125));
+                const double square=1/std::max(std::abs(x),std::abs(z));
+                const double d=span*(square+(1-square)*roundness);
+                outer.push_back({add(x*d,z*d),turn});
+            }
+            const auto ni=inner.size(),no=outer.size();
+            inner.push_back({inner.front().index,1});
+            outer.push_back({outer.front().index,1});
+            size_t i=0,j=0;
+            while (i<ni || j<no) {
+                if (j==no || (i<ni && inner[i+1].turn<=outer[j+1].turn)) {
+                    triangle(inner[i].index,inner[i+1].index,outer[j].index);
+                    ++i;
+                } else {
+                    triangle(inner[i].index,outer[j+1].index,outer[j].index);
+                    ++j;
+                }
+            }
+            if (band==1) seam.assign(m.indices.begin()+seamBegin,m.indices.end());
+            outer.pop_back();
+            inner.swap(outer);
+        }
+        positions.clear();
+        positions.reserve(count);
+        for (auto& v:m.vertices) {
+            positions.push_back(v.pos);
+            v.nrm=r::normalize(v.nrm);
+            terrainUV(v);
         }
         m.meshes[0]={};
         auto& p=m.meshes[0].primitives.emplace_back();
@@ -101,10 +128,48 @@ public:
         return true;
     }
 
-    // Sample the exact two triangles uploaded above. The camera and gravel
-    // use this same surface after upload releases the CPU-side vertex data.
+    // Use the uploaded triangle planes, even outside the uniform core.
+    // The angular column and a binary search identify the ring quad.
     double height(double x,double z) const {
-        if (heights.empty()) return 0;
+        if (positions.empty()) return 0;
+        if (std::max(std::abs(x),std::abs(z))>axis.back()) {
+            double turn=std::atan2(z,x)/tau+.125;
+            if (turn<0) turn+=1;
+            const int j=int(turn*spokes)%spokes;
+            auto edge=[&](int row,int side)->const Point& {
+                return positions[n*n+row*spokes+(j+side)%spokes];
+            };
+            auto orient=[&](const Point& a,const Point& b) {
+                return (a.x-x)*(b.z-z)-(a.z-z)*(b.x-x);
+            };
+            int lo=0,hi=rings;
+            while (lo<hi) {
+                const int mid=(lo+hi)/2;
+                if (orient(edge(mid,0),edge(mid,1))>=0) hi=mid;
+                else lo=mid+1;
+            }
+            auto plane=[&](const Point& a,const Point& b,const Point& c) {
+                const double u=orient(b,c),v=orient(c,a),w=orient(a,b);
+                return (u*a.y+v*b.y+w*c.y)/(u+v+w);
+            };
+            if (lo==0) {
+                // Irregular triangles occur only in this sub-metre strip.
+                for (size_t i=0;i<seam.size();i+=3) {
+                    const auto& a=positions[seam[i]];
+                    const auto& b=positions[seam[i+1]];
+                    const auto& c=positions[seam[i+2]];
+                    if (orient(a,b)<=1e-8 && orient(b,c)<=1e-8 && orient(c,a)<=1e-8)
+                        return plane(a,b,c);
+                }
+                lo=1;
+            }
+            lo=std::min(lo,rings-1);
+            const auto& a=edge(lo-1,0);
+            const auto& b=edge(lo-1,1);
+            const auto& c=edge(lo,0);
+            const auto& d=edge(lo,1);
+            return orient(b,c)<=0 ? plane(a,b,c) : plane(b,d,c);
+        }
         auto cell=[&](double v) {
             const int upper=int(std::upper_bound(axis.begin(),axis.end(),v)-axis.begin());
             return std::clamp(upper,1,n-1)-1;
@@ -112,8 +177,8 @@ public:
         const int i=cell(x),j=cell(z),a=i+n*j;
         const double s=std::clamp((x-axis[i])/(axis[i+1]-axis[i]),0.,1.);
         const double t=std::clamp((z-axis[j])/(axis[j+1]-axis[j]),0.,1.);
-        if (s+t<=1) return heights[a]*(1-s-t)+heights[a+1]*s+heights[a+n]*t;
-        return heights[a+n+1]*(s+t-1)+heights[a+1]*(1-t)+heights[a+n]*(1-s);
+        if (s+t<=1) return positions[a].y*(1-s-t)+positions[a+1].y*s+positions[a+n].y*t;
+        return positions[a+n+1].y*(s+t-1)+positions[a+1].y*(1-t)+positions[a+n].y*(1-s);
     }
 };
 }

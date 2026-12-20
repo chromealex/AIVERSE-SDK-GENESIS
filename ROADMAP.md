@@ -110,13 +110,13 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar demo · Global web navigation
 
-- [~] Zoom anywhere on the sphere using InputFlow, stream STRATA surface detail and generate geometric grains.
+- [x] Zoom anywhere on the sphere using InputFlow, stream STRATA surface detail and generate geometric grains.
 
 ## Lunar demo · Bounded STRATA and web descent
 
 - [x] Use streamed cluster selection for [prepared native terrain](docs/lunar-strata.md) on orbit and the landing ground. Verify active cuts, close material tiers, cold and warm memory.
 - [x] [Open the browser at lunar orbit](docs/lunar-web/README.md), defer landing assets, reach baked MACRO 3 and improve terrain and contact shadows.
-- [ ] Reduce native peak memory below 1 GB on both routes and remove the radial concentration of craters in regional views.
+- [ ] Reduce native peak memory below 1 GB on both routes and improve continuity between independently sampled landing sites.
 
 ## Lunar demo · Complete spacecraft material coverage
 
