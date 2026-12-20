@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## S27 · перенос тепла, трава и проверка импорта
+
+Код `191978450044e224927522dcc3a8bb142d38c72d`. [Диона](dione/evolution.md), tools/reproduce/dione/ocean.py, tests/dione.py. В 36 сценариях проверены энергия в пути, независимая квадратура и предел нулевой задержки. Локально plugin_0/1, migration_parity и dione_parity 4/4. Дальше проверить зависимость от начального заполнения резервуара.
+
+[Трава](plant-memory.md), src/MorphSheet.h, tests/morph_plant_exports.py. На 42 и 43 по 73 944 треугольника, углы и нормали прошли. morph_sheet, morph_q1_matrix_checks 2/2. Полная Q1 остаётся открытой из-за пересечений у общего основания и двух пар листьев на 42, без роста числа пересечений на одинаковой архитектуре.
+
+[Unreal](export.md), tests/unreal_import.py и tests/test_unreal_import.py. Пройдены 7 проверок Python и unreal_import_offline. Два экспорта по пять GLB дали одинаковые отчёты, пять повреждённых вариантов отклонены. UE 5.6 не запускался. Нужна проверка импорта и шести отсчётов в редакторе.
+
 ## Луна · орбита, следы и движение
 
 Код `a0a62e008b949cc25c5a5168c47f369e03800b10`, Pages `80d439deabf02e804c92c1a67f2bdbcb3a0181e6`. [Кадры и ограничения](lunar-web/README.md). Файлы в `tools/reproduce/lunar/` включают WebTracks.h, WebGround.h, WebGrains.h, WebOrbit.h, WebShadows.h, WebLocation.h, FlightCamera.h, Web.cpp, web/index.html, web/markers.js и web_stage.py.
