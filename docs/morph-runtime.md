@@ -30,6 +30,21 @@ Parity: `tests/morph_parity.py <morph>` compares the plan for 14 references at
 4 seeds and random vectors (CTest `morph_parity`). Build flag
 `-ffp-contract=off` is required for bitwise parity (FMA on arm64).
 
+For a macOS build with a single explicit arm64 or x86_64 target, CTest
+launches the parity interpreter with that architecture. Install Python with
+the matching slice. This keeps Rosetta from changing the math library used by
+the reference when running an arm64 build. The byte comparison is unchanged.
+
+Run the two focused bake checks with a Release build of the morph target.
+
+```sh
+ctest --test-dir "$BUILD_ROOT" -L q1 --output-on-failure
+```
+
+These checks inspect exported grass and serpent GLBs for seeds 42 and 43.
+They cover a subset of Q1. They do not establish that every plant root is
+connected or that other reference species meet their budgets.
+
 ## Export: skeleton, skin, UV, materials, GLB
 
 Input is any labelled triangle mesh: positions, faces, a plan part per face

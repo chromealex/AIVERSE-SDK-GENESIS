@@ -320,6 +320,10 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Drive native PRISMA tilt-shift from camera clearance.
 
+## SDK S28 · Automated geometry checks
+
+- [x] Run the two-seed grass and axial export checks in CTest and match the parity interpreter to the target on single-architecture macOS builds.
+
 ## SDK S27 · Follow-up to S26
 
 - [x] Dione sensitivity to delayed heat delivery and variable tidal power.

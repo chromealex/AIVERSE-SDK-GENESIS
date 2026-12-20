@@ -1,5 +1,6 @@
 {
   "id": "genesis.gravity.v1",
+  "sdkS28": {"roadmap":"SDK S28","status":"Both export checks passed, 216 exact plan matches on macOS arm64","scope":"CTest coverage for grass and axial exports, matching macOS parity architecture","files":["CMakeLists.txt","tests/morph_grass_geometry.py","tests/morph_axial_budget.py"]},
   "sdkS27": {"roadmap":"SDK S27","status":"36 cases and GLB preflight verified. Grass smoothness passed. Intersections and Editor run open.","scope":"Transient Dione heat delivery, grass Q1 and Unreal preflight"},
   "owner": "genesis",
   "type": "native-plugin",

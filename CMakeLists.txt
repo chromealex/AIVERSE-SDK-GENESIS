@@ -58,8 +58,22 @@ add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
+# A universal Python can otherwise inherit Rosetta from CTest even when morph
+# targets arm64. Use the same libm architecture for byte-exact plan comparisons.
+set(morph_parity_launcher "")
+if(APPLE AND CMAKE_OSX_ARCHITECTURES MATCHES "^(arm64|x86_64)$")
+  set(morph_parity_launcher arch "-${CMAKE_OSX_ARCHITECTURES}")
+endif()
 add_test(NAME morph_parity COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${CMAKE_SOURCE_DIR}"
-         "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
+         ${morph_parity_launcher} "${Python3_EXECUTABLE}" -X utf8 -B
+         "${CMAKE_SOURCE_DIR}/tests/morph_parity.py" "$<TARGET_FILE:morph>" 100)
+
+# Decode actual bake outputs alongside the synthetic Q1 matrix checks.
+foreach(check IN ITEMS morph_axial_budget morph_grass_geometry)
+  add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+           "${CMAKE_SOURCE_DIR}/tests/${check}.py" "$<TARGET_FILE:morph>")
+  set_tests_properties(${check} PROPERTIES LABELS "morph;q1" PROCESSORS 2)
+endforeach()
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
