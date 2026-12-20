@@ -1311,3 +1311,15 @@ ctest --test-dir "$BUILD_ROOT/genesis"
 5. **Движок AIVERSE.** Правки движка — в его репозитории по его правилам, отдельными PR; визуальный реализм (текстуры, свет, листва) делается в Terra/TerraWeave движка, а не в GENESIS.
 6. **Ветки.** Удаляйте только ветки, чья работа уже в `main` (вершина — предок `main` или head влитого PR в `main`). 88 веток `codex/genesis-*` не влиты и хранят научный трек и Morphospace, а `codex/genesis-morphospace10-coordination` — единственное место коммитов Core 2.0/2.1. Удаление идёт только с Mac.
 7. **Научный трек** Virtual Earth и химия заморожены и вынесены из SDK: методов `earth*` и химии в репо не добавлять. Репозиторий исследований на GitHub ещё не создан.
+
+## ROADMAP 3, 5 · основания травы
+
+Код 6b49e2a8521e0dc66ca04df161dba6c1bf5d5c21. См. [замеры](plant-memory.md#grass-root-clearance),
+src/MorphPlan.h, morphospace/plants.py, tests/MorphSheet.cpp и
+tests/morph_grass_geometry.py. Вариант с равными угловыми секторами
+дал 104 пересечения листьев на 43, поэтому оставили исходные направления.
+Release macOS x86_64, morph_sheet, morph_parity, morph_q1_matrix_checks,
+plugin_0/1 прошли 5/5. morph_plant_exports.py --grass-only прошёл на 42 и 43.
+На 42 осталось 204 пересечения треугольников листьев, на 43 ноль.
+Полная morph_q1_smooth отклоняет 42 по пересечению и 43 по detached part.
+Далее соединить корни общей сеткой и развести листья p11/p30 и p15/p34.
