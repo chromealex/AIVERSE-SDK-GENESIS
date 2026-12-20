@@ -139,6 +139,14 @@ The daylight pass no longer boosts direct light as the camera descends. Ground b
 
 AIVERSE Renderer3D and PRISMA handle lighting and temporal resolve. The pinned WebGL 2 backend lacks virtual sun shadow support. A directional 2048² map fits the receiver, landing gear and projected shadow at walking distances. The 321² core and 768 rings form one indexed surface with 496,257 vertices and 992,000 triangles before route refinement. Two overlapping chart scales shade the same cluster selection during zoom. The base elevations come from [LOLA and SLDEM2015](../lunar-terrain.md). The web atlas reduces the global DEM to 2,880 × 1,440 samples, about 3.8 km per cell at the equator. Copernicus uses a 1,025² inset at about 178 m per cell. Reflectance is derived from relative linear luminance. Craters below those scales, the Apollo surface relief and loose fragments are illustrative. This demo cannot establish actual grain sizes or landing safety.
 
+## Aerial shadows
+
+The 2048² directional map follows the target. At shallow view angles its fit gradually extends toward the far slope. Extra depth on the sunward side keeps more of the crater rim in the map. A single map still has a finite reach. The web player requests Renderer3D’s fixed 12-tap filter and skips the blocker search on conventional maps. The previous stable disk could use 128 bilinear comparisons per fragment on each chart. Virtual sun views retain contact hardening.
+
+Run `node tools/reproduce/lunar/web_shadow_flight.cjs "$SITE" webgpu` with Playwright and repeat with `webgl2`. An optional final argument gives a screenshot prefix. The test substitutes a local fixture for a catalogue item only in the served HTML. Its marker is unrelated to the crater. The published catalogue stays unchanged.
+
+In Chrome at 1041 × 1239, the fixture starts at 43.08318°, −120.70069°, local 06:52, range 19.4 km and clearance 10.825 km. Two 1.7 s key holds exercise descent and ascent. Before the change WebGPU submitted two frames per hold (939 and 813 ms between submissions). After the change a repeat recorded 35 and 35 frames with p95 intervals of 51 ms in both directions. WebGL 2 recorded 100 and 101 frames at 17 ms p95. These are intervals between render telemetry updates on one Mac. The test checks movement, map scale and stalls. Inspect captures separately for visible shadow coverage.
+
 ## Virtual sun shadows
 
 [Open the Moon](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) without graphics parameters. The player ships both backends. PlatformWeb chooses the adapter using AIVERSE's default policy. WebGL 2 runs streaming STRATA with PRISMA temporal resolve if WebGPU is unavailable, the adapter is declined or the shader pack cannot load. A missing program or lost device causes the engine to reload once with `gfx=webgl2`. For troubleshooting, [request WebGL 2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?gfx=webgl2) and inspect `canvas.dataset.backend` in the unified build.

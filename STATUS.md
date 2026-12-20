@@ -470,3 +470,5 @@ J и L меняют местное солнечное время, K возвра
 [Демо Луны](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) автоматически выбирает графику через AIVERSE. В Chrome проверен WebGPU с SunVSM и откат при отказе загрузки шейдеров, в Safari 18.6 проверен WebGL 2 со STRATA. [Условия и проверка](docs/lunar-web/README.md#virtual-sun-shadows).
 
 [Сенсорное управление](docs/lunar-web/README.md#touch-controls) проверено в эмуляции Chrome с WebGPU и WebGL 2. Проверка на физических телефонах остаётся открытой.
+
+[Снижение на рассвете](docs/lunar-web/README.md#aerial-shadows) в Chrome при высоте 10,8 км. При зуме p95 интервала отправки кадров составил 51 мс в WebGPU и 17 мс в WebGL 2.
