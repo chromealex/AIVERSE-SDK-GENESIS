@@ -191,38 +191,71 @@ public:
 
 namespace detail { inline void descentHardware(Builder& b); }
 
-// Give a loaded craft (docs/lunar/craft/*.glb) the same maps as the
-// procedural ones: gold and silver foil get crinkle maps and a foil base,
-// painted parts keep their colour and take relief and roughness from the
-// paint maps. Faces are charted triplanar, as in Builder.
+// The NASA descent stage supplies three colour maps, but no surface
+// response for the nozzle or the two decals. Keep those three UV charts
+// and share the same finishes as the added fittings on every other part.
 inline void texturize(r::Model& m) {
     struct Set { int base=-1,normal=-1,mr=-1; };
-    std::array<Set,4> sets;   // gold foil, aluminium, white paint, dark paint
-    auto add=[&](int k,bool withBase) {
-        sets[size_t(k)].normal=int(m.images.size()); m.images.push_back(tex::shared(k,tex::Normal));
-        sets[size_t(k)].mr=int(m.images.size()); m.images.push_back(tex::shared(k,tex::MetalRough));
-        if (withBase) { sets[size_t(k)].base=int(m.images.size()); m.images.push_back(tex::shared(k,tex::Colour)); }
-    };
-    // NASA's flag and lettering panels sit on flat amber; on the real LM they
-    // are painted dark grey (Apollo 16 photograph). Recolour that background,
-    // with a mottled, scuffed finish, and keep the flag and lettering.
-    for (auto& img:m.images) {
-        if (img.width<800 || img.rgba.size()<size_t(img.width)*img.height*4) continue;
-        for (int y=0;y<img.height;++y) for (int x=0;x<img.width;++x) {
-            auto* px=&img.rgba[(size_t(y)*img.width+x)*4];
-            if (!(px[0]>120 && px[0]>px[1]*1.2f && px[1]>px[2]*1.8f)) continue;
-            uint32_t h=uint32_t(x)*0x9E3779B1u^uint32_t(y)*0x85EBCA77u; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12;
-            const float grain=float(h&255u)/255.f;
-            const float blotch=.5f+.5f*std::sin(float(x)*.021f+std::sin(float(y)*.017f)*2.f)*std::sin(float(y)*.013f+1.3f);
-            const float v=.085f+.050f*blotch+.035f*grain;
-            px[0]=uint8_t(255*v); px[1]=uint8_t(255*v*1.02f); px[2]=uint8_t(255*v*1.06f);
+    std::array<Set,Finishes> sets;
+    std::vector<bool> originalMaps;
+    std::vector<int> finish;
+    for (auto& mat:m.materials) {
+        const auto c=mat.baseColor;
+        const float luma=.3f*c.x+.59f*c.y+.11f*c.z;
+        const bool imported=mat.baseTex>=0;
+        originalMaps.push_back(imported);
+        const bool decal=imported && m.images.at(mat.baseTex).width==900;
+        const bool gold=mat.metallic>.5f && c.x>c.z*1.8f;
+        const int f=decal || gold ? Foil : imported ? Grey :
+                    mat.metallic>.5f || (luma>.40f && luma<.55f) ? Silver :
+                    luma>=.55f ? White : luma<.10f ? Dark : Grey;
+        finish.push_back(f);
+        auto& set=sets[f];
+        auto bind=[&](int& slot,tex::Map channel) {
+            if (slot<0) {
+                slot=int(m.images.size());
+                m.images.push_back(tex::shared(f,channel));
+            }
+            return slot;
+        };
+        mat.normalTex=bind(set.normal,tex::Normal);
+        mat.mrTex=bind(set.mr,tex::MetalRough);
+        mat.metallic=mat.roughness=1;
+        if (!imported) {
+            mat.baseTex=bind(set.base,tex::Colour);
+            mat.baseColor=gold && c.y<.45f ? r::float4{.91f,.35f,.036f,1} : Builder::tint(f);
         }
     }
-    std::array<bool,4> made{};
-    // A material can be shared by multiple primitives. Record the original
-    // texture slots before assigning any generated materials.
-    std::vector<bool> originalMaps;
-    for (const auto& mtl:m.materials) originalMaps.push_back(mtl.baseTex>=0);
+    // Trim each rigid label to its printed bounds as in web_assets.py.
+    // Leaving the ink opaque avoids an extra temporal reactive mask pass.
+    for (auto& mesh:m.meshes) for (auto& prim:mesh.primitives) {
+        if (prim.material<0 || size_t(prim.material)>=finish.size() ||
+            !originalMaps[prim.material] || finish[prim.material]!=Foil || prim.indexCount!=6) continue;
+        const auto& image=m.images.at(m.materials[prim.material].baseTex);
+        const int w=image.width,h=image.height;
+        if (image.rgba.size()!=size_t(w)*h*4) continue;
+        int left=w,top=h,right=0,bottom=0;
+        for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
+            const auto* px=&image.rgba[4*(size_t(j)*w+i)];
+            if (px[0]==196 && px[1]==135 && px[2]==14) continue;
+            left=std::min(left,i-3); top=std::min(top,j-3);
+            right=std::max(right,i+4); bottom=std::max(bottom,j+4);
+        }
+        if (left>=right || top>=bottom) continue;
+        auto at=[&](int i)->r::ModelVertex& { return m.vertices.at(m.indices.at(prim.firstIndex+i)); };
+        const auto a=at(0),b=at(1),c=at(2);
+        const float u=b.uv.x-a.uv.x,v=b.uv.y-a.uv.y,s=c.uv.x-a.uv.x,t=c.uv.y-a.uv.y;
+        const float det=u*t-v*s;
+        if (std::abs(det)<1e-8f) continue;
+        const auto du=((b.pos-a.pos)*t-(c.pos-a.pos)*v)*(1.f/det);
+        const auto dv=((c.pos-a.pos)*u-(b.pos-a.pos)*s)*(1.f/det);
+        for (int i=0;i<6;++i) {
+            auto& x=at(i);
+            x.uv.x=std::clamp(x.uv.x,float(left)/w,float(right)/w);
+            x.uv.y=std::clamp(x.uv.y,float(top)/h,float(bottom)/h);
+            x.pos=a.pos+du*(x.uv.x-a.uv.x)+dv*(x.uv.y-a.uv.y);
+        }
+    }
     const auto source=std::move(m.vertices);
     m.vertices.clear();
     m.vertices.reserve(source.size()*2);
@@ -252,20 +285,9 @@ inline void texturize(r::Model& m) {
             prim.vertexCount=uint32_t(m.vertices.size())-first;
             continue;
         }
-        auto& mat=m.materials[size_t(prim.material)];
-        const auto c=mat.baseColor;
-        const float luma=.3f*c.x+.59f*c.y+.11f*c.z;
-        const bool gold=mat.metallic>.5f && c.x>c.z*1.8f;
-        const int k=gold ? 0 : mat.metallic>.5f ? 1 : luma>.55f ? 2 : 3;
-        if (!made[size_t(k)]) {
-            made[size_t(k)]=true;
-            add(k,k==0);
-        }
-        const auto& set=sets[size_t(k)];
-        mat.normalTex=set.normal; mat.mrTex=set.mr;
-        if (k==0) { mat.baseTex=set.base; mat.baseColor=c.y<.45f ? r::float4{.91f,.35f,.036f,1} : Builder::tint(Foil); mat.metallic=1; mat.roughness=1; }
-        else if (k==1) { mat.metallic=1; mat.roughness=1; }
-        else { mat.roughness=1; }
+        // Finer charts keep the paint wear and brushing legible on
+        // narrow landing struts without increasing texture resolution.
+        const float frequency=finish[prim.material]==Foil ? 1.f : 3.f;
         // Project with the face normal to keep foil off bevel seams.
         for (uint32_t i=0;i+2<prim.indexCount;i+=3) {
             const uint32_t id[3]={m.indices[prim.firstIndex+i],m.indices[prim.firstIndex+i+1],m.indices[prim.firstIndex+i+2]};
@@ -289,7 +311,7 @@ inline void texturize(r::Model& m) {
             for (int k=0;k<3;++k) {
                 auto vert=source[id[k]];
                 const auto uv=Builder::project(vert.pos,face);
-                float u=uv.x,w=uv.y;
+                float u=uv.x*frequency,w=uv.y*frequency;
                 for (int q=0;q<quarter;++q) { const float t=u; u=-w; w=t; }
                 vert.uv={u+offU,w+offV};
                 if (len>1e-12f) vert.tangent=Builder::chartTangent(face,vert.nrm,quarter);

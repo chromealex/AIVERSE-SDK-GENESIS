@@ -85,7 +85,7 @@ Angles are radians. Near and far clips are metres. The MACRO toggle reports
 intent. The tier and granular counters report encoded model draws. A single
 granular MACRO3 draw does not imply full pixel coverage. Other materials can
 still record refusals. The terrain columns report the current view and
-streaming traffic. At Copernicus, only the local patch remains at 4 m and below.
+streaming traffic. At Copernicus, downward views use only the local patch at 4 m and below.
 
 Read the three HUD fields independently. LOD shows the global surface
 and regional map levels (0–13). SITE identifies submitted landing terrain
@@ -93,11 +93,19 @@ and LOCAL identifies the close Copernicus patch. In new traces, siteDrawn
 marks the landing terrain and mapLevel is −1 without a regional map.
 lodMin and lodMax can still include the globe behind a site. Archived V3
 traces included 14 for the local patch. STRATA reports selected cluster
-depths. MACRO reports material tiers used together in a frame. A jump
-from OFF to 3 is possible when the first eligible draw already qualifies
-for fine grains. The control frame disables detail on site materials too.
+depths. MACRO reports material tiers used together in a frame. The control frame disables detail on site materials too.
 
-For a landing sequence add `--site A11_LM --east 6` to the capture command and
+A large terrain primitive can straddle the camera plane. Its conservative projection
+then admits detail even if no individual grain is visible. Landing views have a 2 m
+minimum target distance and cap the actual materials at MACRO 1. For Copernicus,
+the SDK passes twice the focal-plane output pixels per metre to the engine's
+projectedDetailMask, allowing for nearer foreground. Its layout 10 threshold is
+0.45 pixels for a maximum 45 µm soil grain. The material cap allows analytic
+grains only above that threshold. Actual encoding still depends on Renderer3D.
+The lunar materials have no separate height map for the MACRO 2 pass.
+STRATA cut selection remains independent of these material decisions.
+
+For a landing sequence add `--site A11_LM --east -5` to the capture command and
 `--site --allow-native` to check_flight.py. The offset keeps the
 camera clear of the module at the final stop. The last close stops use a 2 m minimum
 distance. See [ground and return checks](lunar-sites.md).

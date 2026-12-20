@@ -21,7 +21,12 @@ inline float height(float x,float y,float phase) {
     const float tuck=crease(6*y-3.7f*x+.85f*std::cos(5*x+phase));
     const float pleat=crease(17*x+8*y+3*sweep-phase);
     const float ripple=crease(9*x-19*y+3*std::sin(2*x+phase));
-    return .004f+.031f*longFold+.017f*tuck+.013f*pleat+.009f*ripple;
+    // Folds converge under tension, with different short creases on
+    // either side of the major fold. Keep the 75 mm clearance envelope.
+    const float crimp=crease(20*x-12*y+phase+1.6f*tuck);
+    const float gather=crease(13*y+8*x-2*phase+1.7f*longFold);
+    return .003f+.023f*longFold+.013f*tuck+.011f*pleat+.008f*ripple
+           +.008f*crimp+.008f*gather;
 }
 
 inline void drape(const Panel& panel,unsigned side,r::ModelVertex* v,uint32_t* indices,uint32_t base,
@@ -30,6 +35,11 @@ inline void drape(const Panel& panel,unsigned side,r::ModelVertex* v,uint32_t* i
     const r::float3 up{0,1,0};
     const auto out=r::cross(along,up);
     const float phase=side*2.399963f;
+    // A broad blanket carries finer creases than the 1.44 m chart used
+    // for other parts. Rotate each panel and distort its UVs slightly
+    // under tension to break up repeated highlights without a chart seam.
+    const float density=2.5f/tile;
+    const float c=std::cos(phase),s=std::sin(phase);
     // Narrow rolled edges at the four attachments. All seam points use
     // undeformed source edges, including corners shared by two panels.
     auto parameter=[](unsigned i) {
@@ -58,7 +68,10 @@ inline void drape(const Panel& panel,unsigned side,r::ModelVertex* v,uint32_t* i
         }
         vertex.pos=p+out*h;
         vertex.nrm={};
-        vertex.uv={x/tile+phase,y/tile+phase*.31f};
+        const float uMetres=x+.035f*std::sin(4.5f*y+phase+1.6f*x);
+        const float vMetres=y+.027f*std::sin(6.f*x-phase-1.5f*y);
+        vertex.uv={density*(c*uMetres-s*vMetres)+phase,
+                   density*(s*uMetres+c*vMetres)+phase*.31f};
     }
     auto tri=[&](unsigned a,unsigned b,unsigned c) {
         const auto face=r::normalize(r::cross(v[b].pos-v[a].pos,v[c].pos-v[a].pos));
@@ -84,7 +97,13 @@ inline void drape(const Panel& panel,unsigned side,r::ModelVertex* v,uint32_t* i
         const unsigned k=j*stride+i;
         auto& vertex=v[k];
         const auto n=vertex.nrm=r::normalize(vertex.nrm);
-        const auto du=v[k+(i<cells)].pos-v[k-(i>0)].pos;
+        // Invert the local chart Jacobian to follow positive texture U.
+        const auto& left=v[k-(i>0)];
+        const auto& right=v[k+(i<cells)];
+        const auto& bottom=v[k-(j>0)*stride];
+        const auto& top=v[k+(j<cells)*stride];
+        const auto du=(right.pos-left.pos)*(top.uv.y-bottom.uv.y)
+                     -(top.pos-bottom.pos)*(right.uv.y-left.uv.y);
         const auto t=r::normalize(r::cross(n,r::cross(du,n)));
         vertex.tangent={t.x,t.y,t.z,1};
     }

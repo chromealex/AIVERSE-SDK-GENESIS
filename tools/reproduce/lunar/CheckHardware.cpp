@@ -42,6 +42,20 @@ void checkFoil(const r::Model& m) {
             require(a.x==b.x && a.y==b.y && a.z==b.z,"open vertical seam");
             for (unsigned i=0;i<=cells;++i) {
                 const auto& v=vertex(side,i,j);
+                if (i<cells && j<cells) {
+                    const auto& right=vertex(side,i+1,j);
+                    const auto& top=vertex(side,i,j+1);
+                    const float u=right.uv.x-v.uv.x,w=right.uv.y-v.uv.y;
+                    const float s=top.uv.x-v.uv.x,t=top.uv.y-v.uv.y;
+                    const auto dx=right.pos-v.pos;
+                    const float area=std::hypot(dx.x,dx.z)*(top.pos.y-v.pos.y);
+                    const float density=(u*t-w*s)/area;
+                    require(density>2 && density<4.2f,"fold chart flipped or wrong texel density");
+                    const auto du=dx*t-(top.pos-v.pos)*w;
+                    const auto tangent=v.tangent;
+                    require(du.x*tangent.x+du.y*tangent.y+du.z*tangent.z>0,
+                            "blanket chart points against tangent");
+                }
                 const auto n=v.nrm;
                 const auto t=v.tangent;
                 const auto d=v.pos-origin;
@@ -119,6 +133,13 @@ int aiverseMain(int argc,char** argv) {
         }
         c::texturize(*model);
         checkFoil(*model);
+        const auto& primitives=model->meshes.front().primitives;
+        for (const auto& prim:primitives) {
+            const auto& mat=model->materials.at(prim.material);
+            for (int slot:{mat.baseTex,mat.normalTex,mat.mrTex})
+                require(slot>=0 && size_t(slot)<model->images.size(),"missing LM PBR map");
+        }
+        std::printf("LM PBR coverage: %zu textured primitives\n",primitives.size());
         // Verify all remaining source triangles and replacement panel indices
         // after chart-seam splitting and before the added hardware.
         const auto boundary=model->meshes.front().primitives.at(first).firstVertex;

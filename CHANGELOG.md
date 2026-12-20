@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.
+
 - [Fly around Apollo 11 in a browser](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) with WASD, wheel zoom, a vacuum sky, temporal AA and individually shaded foil folds.
 - [Stream the lunar demo](docs/lunar-budget/README.md) with adaptive elevation grids, shared compressed materials, finer contact lighting and separate flight and capture memory checks.
 

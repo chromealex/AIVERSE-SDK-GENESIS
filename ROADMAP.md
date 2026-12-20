@@ -110,7 +110,9 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar demo · Complete spacecraft material coverage
 
-- [~] Cover insulation on every side, structure, struts, footpads and engine with local material detail in the browser and on Metal.
+- [x] Limit analytic grain rendering by the projected size at the camera target. Verify encoded tiers at landing and close range.
+
+- [x] Cover insulation on every side, structure, struts, footpads and engine with local material detail in the browser and on Metal.
 
 ## Lunar demo · Sky and fast web entry
 

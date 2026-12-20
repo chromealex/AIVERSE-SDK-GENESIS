@@ -36,48 +36,74 @@ def compressed(image, quality):
     return buf.getvalue()
 
 
+def bump_maps(h, roughness, metal):
+    # Tangent-space relief and glTF G/B roughness/metallic channels.
+    du, dv = [np.roll(h, 1, ax)-np.roll(h, -1, ax) for ax in (1, 0)]
+    one = np.ones_like(h)
+    normal = np.dstack((du, dv, one))
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    yield compressed(127.5*(1+normal), 85)
+    yield compressed(255*np.dstack((one, roughness, metal)), 84)
+
+
 def placard(blob):
-    # Replace the uniform yellow surround, preserving the original lettering
-    # and flag from the two NASA decal images, including antialiased edges.
+    # The ink and the blanket share an image but not a finish.
+    def resize(rgb):
+        return np.asarray(Image.fromarray(np.uint8(rgb)).resize(
+            (512, 512), Image.Resampling.LANCZOS), dtype=float)
+
     with Image.open(BytesIO(blob)) as source:
         rgb = np.asarray(source.convert("RGB"), dtype=float)
     mask = np.all(rgb == (196, 135, 14), axis=2)
     require(mask.mean()>.5, "Unexpected LM placard background")
-    # Keep the placard on wrinkled insulation instead of a flat backing.
     with Image.open(SOURCE/"craft/foil/folds.png") as im:
         fold = np.asarray(im.convert("L").resize((rgb.shape[1], rgb.shape[0]),
                                                  Image.Resampling.LANCZOS), dtype=float)
     gold = np.clip(48+fold*1.03, 0, 255)
     rgb[mask] = gold[mask, None]*[1., .57, .31]
-    return compressed(np.asarray(Image.fromarray(np.uint8(rgb)).resize(
-        (512, 512), Image.Resampling.LANCZOS)), 90)
+    y, x = np.where(~mask)
+    yield np.array([[x.min()-3, y.min()-3], [x.max()+4, y.max()+4]])/rgb.shape[1::-1]
+    yield compressed(resize(rgb), 90)
+    foil = resize(mask*255)/255
+    fold = resize(fold)/255
+    yield from bump_maps(.4+foil*(1.9*fold-.95), .56-foil*(.19+.13*fold), .04+.72*foil)
 
 
-def support_map():
-    # Brushed sleeves with dark bands around the struts. Positions are
-    # charted below, since the source has collapsed UVs on several rails.
+def hardware_maps(nozzle):
+    # Brushed sleeves, retaining bands and recessed joints. Nozzle has
+    # closer spaced cooling ribs and a hotter, oxidised finish at the lip.
     y, x = np.indices((256, 256))
     rng = np.random.default_rng(11)
-    value = 182+7*np.sin(.0982*x)+rng.normal(0, 6, x.shape)+rng.normal(0, 8, (1, 256))
-    value[(y<14) | ((y>20) & (y<25)) | ((y>167) & (y<179))] *= .46
-    value[(y>=14) & (y<=16)] += 42
-    return compressed(value, 80)
+    grain = rng.normal(0, .04, x.shape)
+    if nozzle:
+        seam = np.cos(2*np.pi*y/16)**8
+        worn = .5+.5*np.cos(2*np.pi*y/256)
+        value = .79-.25*seam-.25*worn+grain
+        yield compressed(255*value[:, :, None]*[1., .94, .88], 84)
+        yield from bump_maps(.26*seam+grain, .47+.2*worn+grain, .69-.25*worn+grain)
+    else:
+        brush = grain+rng.normal(0, .043, (1, 256))
+        band = (y<14) | ((y>20) & (y<25)) | ((y>167) & (y<179))
+        edge = (y>=14) & (y<=16)
+        value = .79+.03*np.sin(2*np.pi*x/64)+brush-.37*band+.13*edge
+        yield compressed(value*255, 82)
+        yield from bump_maps(.24*band+.12*edge+brush*.5, .37+.21*band+brush, .75-.34*band+brush)
 
 
 def blanket_maps():
-    # The same source scans as FoilLoad.h, filtered offline for the 1.44 m tile.
+    # The same source scans as FoilLoad.h, filtered for the browser.
     def scan(name, mode="L"):
         with Image.open(SOURCE/"craft/foil"/(name+".png")) as im:
             small = im.convert(mode).resize((512, 512), Image.Resampling.LANCZOS)
             return np.asarray(small, dtype=np.float32)/255
 
     fold = scan("folds")
-    colour = .26*scan("foil_color")+.40+.42*fold
+    colour = .14*scan("foil_color")+.20+.94*fold
     rough = .09+.52*scan("foil_rough")+.07*(1-fold)
     metal = .48+.43*scan("foil_metal")
     xy = (2*scan("foil_normal", "RGB")[:, :, :2]-1)*.92
     for axis in (0, 1):
-        xy[:, :, 1-axis] += .42*(np.roll(fold, 1, axis)-np.roll(fold, -1, axis))
+        xy[:, :, 1-axis] += 1.24*(np.roll(fold, 1, axis)-np.roll(fold, -1, axis))
     normal = np.dstack((xy, np.ones_like(fold)))
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
     mr = np.dstack((np.ones_like(rough), rough, metal))
@@ -85,7 +111,7 @@ def blanket_maps():
         yield compressed(pixels*255, 78)
 
 
-def foil_charts(pos, normal, indices):
+def hardware_charts(pos, normal, indices, tile):
     # Match Builder::project on every face. Split only where one vertex
     # would need two chart axes. Preserve the sign of mirrored UV frames.
     a, b, c = pos[indices.reshape(-1, 3).T]
@@ -97,7 +123,7 @@ def foil_charts(pos, normal, indices):
     p, n = pos[vertex], normal[vertex]
     u = np.eye(3)[np.where(axis==0, 2, 0)]
     v = np.eye(3)[np.where(axis==1, 2, 1)]
-    uv = np.column_stack(((p*u).sum(axis=1), (p*v).sum(axis=1)))/1.44
+    uv = np.column_stack(((p*u).sum(axis=1), (p*v).sum(axis=1)))/tile
     t = np.cross(v, n)
     sign = np.where((t*u).sum(axis=1)<0, -1., 1.)
     length = np.linalg.norm(t, axis=1)
@@ -118,50 +144,83 @@ def lander():
                 "Unexpected LM accessor layout")
         return np.frombuffer(chunks[a["bufferView"]], dtype)
 
-    base = len(doc["textures"])
-    for m in (8, 9):
-        mat = doc["materials"][m]["pbrMetallicRoughness"]
-        mat.update(metallicFactor=.36, roughnessFactor=.54)
-        image = doc["images"][doc["textures"][mat["baseColorTexture"]["index"]]["source"]]
-        index = image["bufferView"]
-        chunks[index] = placard(chunks[index])
-        image["mimeType"] = "image/jpeg"
-    for blob in (*blanket_maps(), support_map()):
-        doc["textures"].append(dict(source=len(doc["images"]), sampler=0))
-        doc["images"].append(dict(bufferView=len(chunks), mimeType="image/jpeg"))
-        views.append(dict(buffer=0))
-        chunks.append(blob)
-    tints = {0: [.68, .234, .076, 1.], 6: [.54, .16, .055, 1.]}
+    def add_maps(blobs):
+        first = len(doc["textures"])
+        for blob in blobs:
+            doc["textures"].append(dict(source=len(doc["images"]), sampler=0))
+            doc["images"].append(dict(bufferView=len(chunks), mimeType="image/jpeg"))
+            views.append(dict(buffer=0))
+            chunks.append(blob)
+        return first
+
+    blanket = add_maps(blanket_maps())
+    aluminium = add_maps(hardware_maps(False))
+    nozzle = hardware_maps(True)
+    # Keep the original decal UVs. Reuse the two image slots for new colours
+    # and remove the constant gray nozzle bitmap from the startup payload.
+    source = doc["images"][0]
+    chunks[source["bufferView"]] = next(nozzle)
+    source["mimeType"] = "image/jpeg"
+    exhaust = 0
+    nozzle_normal = add_maps(nozzle)
+    finishes = [
+        (blanket, (.68, .234, .076), 1.17),
+        (aluminium, (.89, .91, .94), .64),
+        (exhaust, (.28, .27, .26), .52),
+        (exhaust, (.39, .38, .36), .52),
+        (aluminium, (.095, .102, .116), .44),
+        (aluminium, (.52, .55, .58), .45),
+        (blanket, (.54, .16, .055), .55),
+        (aluminium, (.98, .97, .94), .82),
+    ]
     for prim in doc["meshes"][0]["primitives"]:
         idx = acc[prim["indices"]]
         require(idx["componentType"]==5125, "Expected 32-bit LM indices")
         indices = read(prim["indices"], "<u4")
         m = prim["material"]
-        if m in (1, 5, 7):
-            mat = doc["materials"][m]["pbrMetallicRoughness"]
-            mat.update(baseColorFactor=[.93, .95, .99, 1.], baseColorTexture=dict(index=base+3),
-                       metallicFactor=.57, roughnessFactor=.36)
-            attrs = prim["attributes"]
-            x, y, z = read(attrs["POSITION"], "<f4").reshape(-1, 3).T
-            uv = np.column_stack(((x-z)/.41, (y+.15*np.hypot(x, z))/.72))
-            chunks[acc[attrs["TEXCOORD_0"]]["bufferView"]] = uv.astype("<f4").tobytes()
-        if m in tints:
-            mat = doc["materials"][m]
-            mat["pbrMetallicRoughness"].update(baseColorFactor=tints[m],
-                baseColorTexture=dict(index=base), metallicRoughnessTexture=dict(index=base+2),
-                metallicFactor=1., roughnessFactor=1.)
-            mat["normalTexture"] = dict(index=base+1)
-            attrs = prim["attributes"]
-            p, n = [read(attrs[k], "<f4").reshape(-1, 3) for k in ("POSITION", "NORMAL")]
-            p, n, uv, tangent, indices = foil_charts(p, n, indices)
-            attrs["TANGENT"] = len(acc)
-            acc.append(dict(bufferView=len(chunks), componentType=5126, type="VEC4"))
-            views.append(dict(buffer=0, target=34962))
-            chunks.append(b"")
-            for key, values in (("POSITION", p), ("NORMAL", n), ("TEXCOORD_0", uv), ("TANGENT", tangent)):
-                attr = acc[attrs[key]]
-                attr["count"] = len(values)
-                chunks[attr["bufferView"]] = values.astype("<f4").tobytes()
+        mat = doc["materials"][m]
+        pbr = mat["pbrMetallicRoughness"]
+        attrs = prim["attributes"]
+        p, n = [read(attrs[k], "<f4").reshape(-1, 3) for k in ("POSITION", "NORMAL")]
+        if m in (8, 9):
+            colour = pbr["baseColorTexture"]["index"]
+            image = doc["images"][doc["textures"][colour]["source"]]
+            index = image["bufferView"]
+            maps = placard(chunks[index])
+            bounds = next(maps)
+            chunks[index] = next(maps)
+            image["mimeType"] = "image/jpeg"
+            relief = add_maps(maps)
+            tint = (1., 1., 1.)
+            uv = read(attrs["TEXCOORD_0"], "<f4").reshape(-1, 2)
+            a, b, c = indices[:3]
+            frame = np.linalg.solve(uv[[b,c]]-uv[a], p[[b,c]]-p[a])
+            # Trim the rigid oversize NASA backing to the printed ID so the
+            # surrounding reflective foil stays visible on both faces.
+            trimmed = np.clip(uv, bounds[0], bounds[1])
+            p = p+(trimmed-uv)@frame
+            uv = trimmed
+            for key, fn in (("min", np.min), ("max", np.max)):
+                acc[attrs["POSITION"]][key] = fn(p.astype("<f4"), axis=0).tolist()
+            t = frame[0]-n*(n@frame[0])[:, None]
+            t /= np.linalg.norm(t, axis=1, keepdims=True)
+            tangent = np.column_stack((t, np.sign(np.cross(n, t)@frame[1])))
+        else:
+            colour, tint, tile = finishes[m]
+            relief = nozzle_normal if colour==exhaust else colour+1
+            p, n, uv, tangent, indices = hardware_charts(p, n, indices, tile)
+        pbr.update(baseColorFactor=[*tint, 1.], baseColorTexture=dict(index=colour),
+                   metallicRoughnessTexture=dict(index=relief+1), metallicFactor=1., roughnessFactor=1.)
+        mat["normalTexture"] = dict(index=relief)
+        require(np.isfinite(tangent).all() and (abs(tangent[:, 3])==1).all(), "Bad tangent frame")
+        attrs["TANGENT"] = len(acc)
+        acc.append(dict(bufferView=len(chunks), componentType=5126, type="VEC4"))
+        views.append(dict(buffer=0, target=34962))
+        chunks.append(b"")
+        for key, values in (("POSITION", p), ("NORMAL", n), ("TEXCOORD_0", uv), ("TANGENT", tangent)):
+            attr = acc[attrs[key]]
+            attr["count"] = len(values)
+            chunks[attr["bufferView"]] = values.astype("<f4").tobytes()
         require(indices.max()<65535, "LM primitive exceeds 16-bit index range")
         chunks[idx["bufferView"]] = indices.astype("<u2").tobytes()
         idx["componentType"] = 5123

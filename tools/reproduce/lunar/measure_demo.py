@@ -75,7 +75,9 @@ def audit(path):
     live, pending, unknown, axis = map(int, one(PRISMA))
     require(axis in (1, 2, 4) and live > 0, "invalid renderer statistics")
     require(int(macro) >= int(grains), "invalid MACRO counter")
-    if distance <= 4:
+    if distance >= 2:
+        require(int(macro) == int(grains) == 0, "subpixel MACRO3 at distance")
+    if distance <= .02:
         require(int(grains) > 0, "missing MACRO3 grains")
     counters = re.findall(MEMORY, log, re.M)
     fields = {k: int(v) for v, k in counters}

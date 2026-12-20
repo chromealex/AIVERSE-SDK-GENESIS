@@ -30,7 +30,7 @@ and some web silhouettes are angular.
   World-space colour variation and shallow impact rims continue beyond the pad. Pressed areas retain a 0.1 mm sample tolerance.
   The scene adds 14,618 stable fragments with 111,779 triangles. Larger fragments have irregular shoulders.
 * Eight insulation panels have 16,384 relief triangles and a fitted tangent frame. The lighting changes with the fold
-  direction and view. There is still a visible rectangular insignia panel.
+  direction and view. Only the insignia covers the blanket. The surrounding folds are continuous.
 * PRISMA uses a vacuum sky, faint stars and temporal AA in the horizon view. The preset retains a small reflected ground
   contribution. In the 60 × 25 pixel shadow sample starting at (586,368), median 8-bit luma fell from 24 to 2.
   In foreground rectangles (10,364,182,156) and (788,396,158,113), the 80th percentile of absolute horizontal
@@ -40,6 +40,26 @@ and some web silhouettes are angular.
 | Sunlit side | Walking distance |
 | --- | --- |
 | [![16 m](sun.png)](sun.png) | [![8 m](foil.png)](foil.png) |
+
+## Surface finishes and MACRO
+
+| Web detail | Native top deck |
+| --- | --- |
+| [![Chrome at 6.5 m](side.png)](side.png) | [![Metal at 8 m](deck.png)](deck.png) |
+
+All ten imported materials now bind colour, normal and metallic-roughness textures.
+The web GLB shares 15 images. Each of the eight foil panels gets an oriented 0.576 m
+chart, a tension warp and a matching tangent frame. The native hardware check verifies
+16 primitives, texture slots and the orientation and density of every blanket cell.
+Parts in deep shade remain dark. Brushed finishes and folds are illustrative.
+
+The 16 m horizon view now submits six MACRO 1 draws and zero analytic grain draws.
+At 960 × 540 the Copernicus descent uses MACRO 1 at 4 m and 0.65 m, then MACRO 3 at
+0.085 m and 0.02 m. [Camera and material selection](../lunar-flight.md) explains
+why the landing site stops at MACRO 1. A 120-frame Metal profile at the 16 m horizon view ran at 181.2 fps after warmup.
+An earlier masked decal caused per-frame shader compilation during temporal resolve
+and reduced throughput to 12.2 fps in the same test. Both builds now trim the
+opaque decal geometry to its ink bounds.
 
 ## Reproduce
 
@@ -59,11 +79,11 @@ With the pinned engine, an active Emscripten SDK, CMake, FFmpeg and Python with 
 uses hashed packs, browser gzip decoding and a single-threaded AIVERSE WebGL build.
 It needs no cross-origin isolation. Use a fresh staging directory when publishing.
 
-Chrome at 1280 × 720 reached the lunar-ready mark on GitHub Pages in 3.18 s on the first visit and 0.84 s on the
-repeat visit in one trial. The local pair took 1.07 and 0.88 s. The startup files total 4,297,925 bytes before HTTP
+Chrome at 1280 × 720 reached the lunar-ready mark on GitHub Pages in 3.34 s on the first visit and 0.96 s on the
+repeat visit in one trial. The local pair took 1.03 and 0.92 s. The startup files total 5,023,210 bytes before HTTP
 compression. A repeated public navigation transferred zero resource bytes excluding HTML.
 These times include compilation and rendering and vary with the hardware and network.
-All four WASD keys moved the camera. The wheel changed the distance from 10 to 6.499 m.
+All four WASD keys moved the camera. The wheel changed the distance from 10 to 6.498 m.
 The console reported a physical sky, temporal jitter and resolve on both visits.
 
 ## Native memory
@@ -85,18 +105,18 @@ OS and driver caches remain intact. Browser memory was not measured.
 
 | Peak footprint in decimal MB | Empty cache | Repeat |
 | --- | ---: | ---: |
-| Orbit to 2 cm, Copernicus | 1205 | 1445 |
-| Orbit to 9 m, Apollo 11, 80 m glide | 1615 | 1470 |
-| Orbit | 845 | 842 |
-| Summit at 64 m | 964 | 960 |
-| Apollo 11 at 16 m, downward view | 1010 | 1014 |
-| Apollo 11 at 16 m, horizon | 959 | 959 |
-| Copernicus at 2 cm | 858 | 855 |
-| Apollo 11 at 16 m, downward PNG | 1308 | 1305 |
+| Orbit to 2 cm, Copernicus | 1279 | 1514 |
+| Orbit to 9 m, Apollo 11, 80 m glide | 1108 | 1140 |
+| Orbit | 840 | 841 |
+| Summit at 64 m | 965 | 961 |
+| Apollo 11 at 16 m, downward view | 1016 | 1017 |
+| Apollo 11 at 16 m, horizon | 967 | 966 |
+| Copernicus at 2 cm | 859 | 858 |
+| Apollo 11 at 16 m, downward PNG | 1308 | 1312 |
 
 **The 1 GB target remains open.** Measurements vary with frame scheduling and residency.
 The cache reduces loading time but a faster descent can overlap more resources.
-The largest cold frame took 2.28 s. Next, isolate the overlap of retiring GPU allocations,
+The largest cold frame took 2.30 s. Next, isolate the overlap of retiring GPU allocations,
 the moving terrain and newly uploaded charts during transitions. Preserve the two moving
 routes in the gate. The original [STRATA still measurements](../lunar-craft/README.md)
 used a different terrain path, so compare those only to the same downward PNG case.
