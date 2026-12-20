@@ -35,7 +35,7 @@ public:
     struct Footprint {
         float x,z,radius;
         bool fourPads=false,impact=false;
-        float y=0,gx=0,gz=0;
+        float y=0,gx=0,gz=0,phase=0;
         void fit(const MareSurface& field) {
             y=field.sample(x,z).height;
             const float r=radius;
@@ -56,11 +56,26 @@ public:
             const float t=std::clamp((std::hypot(dx,dz)-radius-margin)/skirt,0.f,1.f);
             float surface=y+gx*dx+gz*dz;
             if(impact) {
-                // A shallow displaced bowl with a flat floor for the fragments.
+                // Preserve local roughness inside the bowl. Warp the rim in
+                // azimuth, then taper back to the support plane under fragments.
                 const float r=std::hypot(dx,dz);
-                const float u=std::clamp((r-.62f)/.72f,0.f,1.f);
-                const float lip=std::max(0.f,1.f-std::abs(r-1.31f)/.32f);
-                surface+=.095f*lip*lip-.32f*(1-u*u*(3-2*u));
+                if(r<1.93f) {
+                    const float a=std::atan2(dz,dx)+phase;
+                    const float ripple=std::sin(5*a)+.52f*std::sin(11*a+.5f)+.23f*std::sin(23*a);
+                    // Slumped sectors cut through the crest and deposit material
+                    // partway down the wall. Keep angular effects off the centre.
+                    const float cut=std::clamp(.85f*std::sin(3*a+phase)+.53f*std::sin(8*a)+.24f*ripple,0.f,1.f);
+                    const float q=r/(1.27f+.103f*ripple-.09f*cut);
+                    const float slump=std::max(0.f,1-std::abs(q-.74f)*4.3f);
+                    const float wall=std::clamp(1-q*q,0.f,1.f);
+                    const float rim=std::max(0.f,1-std::abs(q-1)*3.6f);
+                    const float noise=std::sin(22*dx+5*dz+phase)*std::sin(19*dz-7*dx)+
+                        .48f*std::sin(39*dx+41*dz+std::sin(25*dz));
+                    const float blend=std::clamp((1.93f-r)*3.5f,0.f,1.f);
+                    surface+=blend*(-.38f*wall+(.155f+.049f*ripple-.158f*cut)*rim*rim+
+                        .092f*cut*slump*slump+
+                        (.018f+.029f*rim+.013f*slump)*noise+.38f*std::clamp(p.y-surface,-.09f,.09f));
+                }
             }
             p.y=std::lerp(surface,p.y,t*t*(3-2*t));
         }

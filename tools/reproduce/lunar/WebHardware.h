@@ -55,7 +55,7 @@ struct WebHardware {
     // Antennas, probes and cables do not define the landing plane.
     static float radius(const std::string& kind) {
         static const std::map<std::string,float> radii{
-            {"impact",1.65f},{"lm",4.45f},{"lm11",4.45f},{"surveyor",2.46f},{"blue_ghost",2.62f},
+            {"impact",3.7f},{"lm",4.45f},{"lm11",4.45f},{"surveyor",2.46f},{"blue_ghost",2.62f},
             {"change_lander",3.f},{"change_return",3.f},{"nova_c",2.66f},
             {"luna_return",2.53f},{"luna_rover",2.53f},{"vikram",2.3f},
             {"lrv",1.56f},{"lunokhod",1.55f},{"yutu",.98f},{"slim",1.1f},
@@ -79,6 +79,7 @@ struct WebHardware {
             if(front && site.family && std::max(std::abs(x),std::abs(z))<52.) {
                 site.pad=int(ground.footprints.size());
                 ground.footprints.push_back({float(x),float(z),radius(site.family->kind),(site.family->kind=="lm" || site.family->kind=="lm11"),site.family->kind=="impact"});
+                ground.footprints.back().phase=float(std::remainder(site.lat*1729.+site.lon*3011.,6.283185307));
             }
         }
     }
@@ -89,7 +90,13 @@ struct WebHardware {
             auto& [x,y,z]=site.position;
             if(y==0 && std::hypot(x,z)<1000000.) y=float(ground.height(x,z));
             else y=float(-2*WebLocation::moon);
-            if(site.pad>=0) site.attitude=ground.footprints[site.pad].pose();
+            if(site.pad>=0) {
+                const auto& base=ground.footprints[site.pad];
+                site.attitude=base.pose();
+                // Pin the marker to the floor, place the debris at rim grade.
+                if(base.impact)site.attitude=render::mat4::translate({0,base.y-y,0})*
+                    site.attitude*render::mat4::rotateY(base.phase);
+            }
             EM_ASM({Module['sites'][$0][7]=$1;},i,y);
         }
     }

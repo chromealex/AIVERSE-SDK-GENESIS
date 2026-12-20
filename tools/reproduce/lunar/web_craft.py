@@ -67,6 +67,9 @@ def _model(path, maps):
             require(len(vertices) < 65536, "Craft primitive exceeds 16-bit indices")
             triangles = inverse.reshape(-1)[indices].astype("<u2")
             positions = vertices[:, :3]
+            if path.stem == "impact":
+                radius = np.hypot(positions[:, 0], positions[:, 2])
+                require(radius.min() > 1.94 and radius.max() < 3.7, "Debris outside support annulus")
             attributes = dict(POSITION=accessor(positions, "VEC3", min=positions.min(0).tolist(),
                                                 max=positions.max(0).tolist()),
                               NORMAL=accessor(vertices[:, 3:6], "VEC3"),

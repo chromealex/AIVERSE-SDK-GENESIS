@@ -49,6 +49,8 @@ struct Apollo {
     Entity view,walker;
     bool syncClock=true;
     int clockMinute=-1;
+    // The session clock is anchored once, even when a pick changes the tangent frame.
+    double clockLongitude=WebLocation::b;
     Pilot pilot{true};
     WebLocation location,patch;
     double trackRange=0;
@@ -349,11 +351,16 @@ struct Apollo {
             const raw=new URLSearchParams(location.search).get("time");
             return raw && raw.trim() ? Number(raw) : -1;
         });
+        clockLongitude=location.lon;
         syncClock=!(hour>=0 && hour<24);
         if (!syncClock)
-            nav.solarOffset=std::remainder(hour-WebLocation::localHour(location.lon,0),24.);
+            nav.solarOffset=std::remainder(hour-WebLocation::localHour(clockLongitude,0),24.);
         light.sunDir=WebLocation::lunarSun(nav.solarOffset);
         renderer.lights.setQuality(render::LightQuality::High);
+        // Keep one resolution for the session, including repeated zooms.
+        // Leave the smaller default on touch devices.
+        if (EM_ASM_INT({return matchMedia("(pointer:fine)").matches && navigator.maxTouchPoints===0;}))
+            renderer.setShadowMapSize(3072);
         light.sunColor={1.f,.994f,.985f};
         light.sunIntensity=1.03f;
         light.skyColor={.10f,.10f,.105f};
@@ -462,9 +469,9 @@ struct Apollo {
         else if(nav.solarOffset!=old.solarOffset)syncClock=false;
         if(syncClock) {
             const int minute=EM_ASM_INT({const now=new Date();return now.getHours()*60+now.getMinutes();});
-            if(clockMinute!=minute || pilot.select) {
+            if(clockMinute!=minute) {
                 clockMinute=minute;
-                nav.solarOffset=std::remainder((minute+.01)/60.-WebLocation::localHour(location.lon,0),24.);
+                nav.solarOffset=std::remainder((minute+.01)/60.-WebLocation::localHour(clockLongitude,0),24.);
             }
         }
         // InputFlow resolves SelectSurface before either a catalogue
@@ -481,7 +488,6 @@ struct Apollo {
             location.picked=true;
             location.returning=location.rebased=false;
             nav.recenter();
-            if(syncClock)nav.solarOffset=std::remainder((clockMinute+.01)/60.-WebLocation::localHour(location.lon,0),24.);
             nav.azimuth=nav.tilt=0;
         } else location.navigate(nav,pilot,w,h,old.azimuth,old.tilt,old.distance);
         if (location.cursor.active && old.distance>=700000. && nav.distance<700000.) {
@@ -708,7 +714,7 @@ struct Apollo {
                     ':'+String($7%60).padStart(2,'0')+' · local';
             }
         },sunDirection.x,sunDirection.y,sunDirection.z,daylight,int(fixed),orbit,camera.zFar/units,
-            int(60*WebLocation::localHour(location.target(nav).lon,nav.solarOffset)+.001)%1440);
+            int(60*WebLocation::localHour(clockLongitude,nav.solarOffset)+.001)%1440);
         auto receiver=camera;
         if (detailDistance<d && (d<=220. || detailDistance<4.) && !nav.horizon) {
             receiver.target={float(detailX*units),float(height(detailX,detailZ)*units),float(detailZ*units)};

@@ -92,6 +92,63 @@ const server=http.createServer((req,res)=>{
         await page.waitForTimeout(500);
         await capture("debris");
         await record();
+        // Keep the solar phase fixed across a surface pick and a catalogue flight.
+        const clockPage=await browser.newPage({viewport:{width:960,height:720}});
+        await clockPage.clock.setFixedTime(new Date(2026,1,1,12,34));
+        const readClock=()=>clockPage.evaluate(()=>{
+            const d=document.querySelector("canvas").dataset;
+            return {minute:Number(d.solarMinutes),sun:JSON.parse(d.sunDirection),lon:JSON.parse(d.location)[1]};
+        });
+        for(const query of ["","&time=8.5"]){
+            await clockPage.goto(base+"?gfx="+backend+query);
+            await clockPage.waitForFunction(()=>document.querySelector("#markers span") &&
+                document.querySelector("canvas").dataset.solarMinutes);
+            const first=await readClock();
+            assert.equal(first.minute,query?510:754);
+            for(const marker of [false,true]){
+                const before=await readClock();
+                const [x,y]=marker?await clockPage.evaluate(()=>{
+                    const pin=[...document.querySelectorAll("#markers span")].find(el=>
+                        Math.abs(Module.sites.find(row=>row[0]===el.dataset.site)[3]-JSON.parse(document.querySelector("canvas").dataset.location)[1])>5);
+                    const rect=pin.getBoundingClientRect();
+                    return [rect.x+rect.width/2,rect.y+rect.height/2];
+                }):[560,360];
+                await clockPage.mouse.move(x,y);
+                await clockPage.mouse.click(x,y,{delay:160});
+                await clockPage.waitForFunction(lon=>Math.abs(JSON.parse(document.querySelector("canvas").dataset.location)[1]-lon)>.1,before.lon);
+                const after=await readClock();
+                assert.equal(after.minute,first.minute);
+                assert.deepEqual(after.sun,first.sun);
+            }
+            console.log("Clock stable across picks",first.minute);
+        }
+        // Inject an unmodelled coordinate into the test page only. Keep the
+        // production catalogue free of QA locations.
+        const slope=await browser.newPage({viewport:{width:980,height:550}});
+        await slope.route("**/*",async route=>{
+            if(route.request().resourceType()!=="document")return route.continue();
+            const response=await route.fetch();
+            const body=(await response.text()).replace(/const sites=\[/,
+                'const sites=[["test","test",21.80495,-163.81533],');
+            await route.fulfill({response,body});
+        });
+        await slope.goto(base+"?gfx=webgl2&site=test&time=17.23334&distance=2100");
+        await slope.waitForFunction(()=>document.querySelector("canvas").dataset.eyeHeight);
+        await slope.waitForTimeout(1700);
+        await slope.mouse.move(350,380);
+        await slope.mouse.down();
+        const samples=[];
+        for(const y of [280,240,200,196,192]){
+            await slope.mouse.move(350,y,{steps:5});
+            await slope.waitForFunction(expected=>Math.abs(Number(document.querySelector("canvas").dataset.tiltPitch)-expected)<.003,
+                .90+(y-380)*.004);
+            samples.push(await slope.evaluate(()=>Number(document.querySelector("canvas").dataset.shadowTexel)));
+        }
+        await slope.mouse.up();
+        assert(Math.min(...samples)>0 && Math.max(...samples)-Math.min(...samples)<.001);
+        console.log("Tilt texels",samples);
+        await slope.close();
+        await clockPage.close();
         assert.deepEqual(errors,[]);
         if(missing)process.exitCode=3;
         else console.log("EVA PASS");
