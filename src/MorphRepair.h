@@ -201,8 +201,11 @@ inline Repair repairForExport(const Plan& plan, PartMesh& pm) {
     // its first face's normal; harden() splits the rest.
     Repair r{makeSurface(plan, pm.positions, pm.faces, pm.faceParts, true)};
     r.dropped = r0dropped;
-    r.repaired = unfold(r.surface);
-    if (r.repaired < 0) r.hardened = harden(r.surface);
+    // Averaging a long, narrow leaf with its socket moves the whole
+    // station and creates new folds downstream. Preserve the measured
+    // sections and split only corners whose normals face backwards.
+    if (!pm.preserveSections) r.repaired = unfold(r.surface);
+    if (pm.preserveSections || r.repaired < 0) r.hardened = harden(r.surface);
     for (char x : folded(r.surface, 0)) if (x) fail("folded faces remain after relaxing");
     return r;
 }

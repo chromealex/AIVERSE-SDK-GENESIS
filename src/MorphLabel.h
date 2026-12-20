@@ -23,6 +23,7 @@ struct PartMesh {
     std::vector<int> faceParts;               // Plan::parts index per face
     std::vector<PartJoin> joins;                  // one per child part with a patch
     std::vector<std::string> issues;          // contract violations found while labelling
+    bool preserveSections = false;           // swept axes: keep station positions during export
 };
 
 struct PartMeshOptions {

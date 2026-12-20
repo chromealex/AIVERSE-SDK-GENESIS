@@ -129,7 +129,7 @@ Bird at seed 42 also failed fan and seam normal checks. Cactus reported
 93 and 109 mesher warnings at seeds 42 and 43 respectively.
 Label coverage alone would have missed both defects.
 
-**Eight open cases** are fern, grass, shrub and tree at both seeds. The
+The **eight unfinished cases in that run** were fern, grass, shrub and tree at both seeds. The
 first three were profiled further at seed 42. On the 777-part fern,
 `SheetMesher::planSpans` was checking clearance against other segments
 after six minutes. Each cross-section can sample 16 points, each scanning
@@ -138,8 +138,45 @@ the segment list in `Body::otherDistance`. Grass and shrub reached
 8 GiB respectively. The follow-up stopped the costly plant jobs before
 completion. The profiling samples showed active computation. These are
 observations from concurrent jobs. Q1 timing requires a separate sequential
-run. Recheck plant exports before reporting complete coverage. See the
-[subsequent memory measurements](plant-memory.md) for controlled replays.
+run. See the [subsequent memory measurements](plant-memory.md) for controlled replays.
+
+### Eight leafy plant exports (macOS arm64, 20 Dec 2026)
+
+The native Release build exported and decoded all eight remaining
+reference/seed combinations with the same `bake` profile, two mesher threads
+and existing `morph_q1_matrix.inspect_export` diagnostics. Each row gives the
+face count common to both seeds and the number of decoded edges over 30°.
+
+| Reference | Parts | Cap | Triangles | Edges >30° 42 | Edges >30° 43 |
+|---|---:|---:|---:|---:|---:|
+| grass | 45 | 120,000 | 35,928 | 109 | 108 |
+| shrub | 115 | 300,000 | 85,420 | 1,985 | 1,962 |
+| tree | 206 | 450,000 | 144,602 | 3,022 | 3,133 |
+| fern | 777 | 900,000 | 377,524 | 13,455 | 13,399 |
+
+Each GLB stayed below its reference cap, retained every part label and
+matched its mesh dump in triangle count. All eight scored `issues` under
+the original smoothness checks (`face_angle`, `fan_normal`, `seam_normal`).
+The [resource measurements and commands](plant-memory.md#leafy-plant-exports)
+cover only these eight runs. Across the two dated measurements all 28
+combinations have now produced a decoded GLB. The earlier 20 need a fresh
+run for a single-build comparison. Full Q1 acceptance remains open.
+
+`meshSheets` now sweeps plans composed of stems, branches and thin leaves
+or leaflets. It samples the plan's transported sections and uses the existing
+normal-angle rings and half-ellipsoid tips. A child replaces one panel on
+the parent wall. Its collar shares that panel's four boundary vertices.
+The panel selection reserves all four vertices against neighbouring
+attachments. Insufficient disjoint panels cause a diagnostic failure.
+Independent roots retain independent caps. `repairForExport` preserves
+these sections and splits backward-facing corner normals. The resulting
+normal discontinuities remain visible to the validator.
+
+This checks closed, consistently oriented triangle adjacency. Independent
+stems can intersect at the base, and leaves crossing away from their joins
+can intersect. Section errors, ownership on the exterior, intersections,
+material and rig audits still require independent measurement. The cactus,
+mixed organs and animals retain their original contouring path.
 
 ### Bounded joint and crease correction (macOS arm64, 16 Dec 2026)
 
@@ -806,7 +843,8 @@ plumage pattern beyond vertex colour; USD export carries neither blendshapes nor
    from the plan by most of its length (limit 10 %).
 3. Thin blades. Grass, fern, shrub and tree leaves are 5:1 ellipses. An
    isotropic mesher needs 3–29 times the triangle caps there; these references
-   need an anisotropic (swept) blade mesh joined to the implicit body.
+   now use swept sections with explicit parent openings. Their junction
+   shape and section accuracy still need validation.
 
 ## Next steps
 

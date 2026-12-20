@@ -18,11 +18,13 @@ export process, rounded to MiB.
 All contour rounds matched in face and defect counts. Both grass runs
 reported 782 nonmanifold edges, 782 flipped edges, 13 duplicate faces and
 785 pinched fans with the same attribution to parts. Neither produced a
-GLB. These checks do not close [the eight outstanding Q1 plant cases](morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026).
+GLB. [The follow-up](#leafy-plant-exports) measures the eight missing exports.
 In particular, the lower-memory `game` runs cannot stand in for the
 corresponding `bake` measurements.
 
-## What changes in memory
+## Original contouring measurements
+
+### What changed in memory
 
 - `MorphMesher.h` evaluates one octree level at a time, retaining a
   four-byte decision per cell until it reconstructs the original
@@ -42,7 +44,7 @@ corresponding `bake` measurements.
   use the original distance formula. Neither the samples nor the
   clearance threshold changed.
 
-## Reproduce
+### Reproduce the original contouring comparison
 
 Build the `morph` executable at each revision with the same options. Keep
 the executables and scratch directory on the build volume. The opt-in
@@ -74,4 +76,50 @@ In the bake profile, the full clearance logs matched for grass (36
 sections of output, 8.21 → 0.30 s) and shrub (80, 67.28 → 1.04 s).
 All 770 clearance rows for the 777-part fern matched byte for byte.
 Elapsed time was 968.36 → 9.83 s and user CPU time was 729.18 → 4.67 s.
-This comparison covers planning only. A complete fern bake remains open.
+This comparison covers planning only. The later sweep measurements below include the full fern bake.
+
+## Leafy plant exports
+
+On 20 Dec 2026 a macOS arm64 Release build based on `69f7b00a` with the
+leafy plant changes completed the eight previously missing exports. The
+original dual contouring path could produce pinched fans and repeated
+edges when narrow blades and stem stubs were combined. Further volume
+refinement had already produced over two million contour faces in game
+grass without closing the mesh. The new path uses the parent relation to
+attach each blade at a disjoint opening in its parent. It builds sections
+on the axes directly, so leaf thickness no longer sets an octree depth.
+
+The table uses the original references, default bake settings, two
+mesher threads and sequential execution. Peak RSS is the OS maximum
+among the native plan and export subprocesses. Time includes plan
+generation, export, the mesh dump, GLB decoding and Python smoothness
+checks. Each cell represents one run on a shared machine.
+
+| Reference | Peak RSS 42 (MiB) | Peak RSS 43 (MiB) | Time 42 (s) | Time 43 (s) |
+|---|---:|---:|---:|---:|
+| grass | 41.9 | 39.7 | 0.55 | 0.54 |
+| shrub | 91.1 | 89.6 | 1.39 | 1.42 |
+| tree | 141.3 | 155.3 | 2.39 | 2.46 |
+| fern | 422.3 | 420.3 | 6.36 | 6.14 |
+
+A separate game export of grass at seed 42 completed in 0.03 s with
+19.5 MiB peak RSS, 14,112 triangles, 100 hard corners and no dropped
+faces. The geometry changed, so the byte-for-byte comparison above
+applies only to revisions using the original contouring path.
+
+```sh
+cmake -S . -B "$BUILD_ROOT" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_ROOT" --target morph morph_sheet
+ctest --test-dir "$BUILD_ROOT" -R '^morph_sheet$' --output-on-failure
+python3 -B tests/morph_plant_exports.py "$BUILD_ROOT/morph" --scratch "$BUILD_ROOT" --limit-mib 2048 --timeout 180
+```
+
+The opt-in macOS/Linux driver prints one JSON record per case. It removes
+temporary files between cases and polls total process group RSS every
+150 ms. Its safety stop can overshoot between samples. A driver or native
+timeout is an incomplete measurement. The driver exits nonzero for any
+diagnostic issue. All eight exports had [smoothness failures](morph-runtime.md#eight-leafy-plant-exports-macos-arm64-20-dec-2026)
+despite complete labels and compliant triangle counts. The lightweight
+`morph_sheet` regression checks float32 positions, manifold topology,
+positive face areas, both sides of each attachment and preservation
+of the grass sections in both profiles at seeds 42 and 43.

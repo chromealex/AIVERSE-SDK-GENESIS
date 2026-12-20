@@ -3,6 +3,8 @@
 // one join loop per child, swept faces free of creases over 30 degrees, and a
 // small budget of swept triangles per span.
 #include "MorphSheet.h"
+#include "MorphRepair.h"
+#include <filesystem>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -164,6 +166,53 @@ static void crease(double degrees, bool fixable, bool joined = false) {
     }
 }
 
+// Nine grass stems share a base. Their 36 narrow blades used to pinch
+// the contour into nonmanifold edges in the game profile.
+static void grassRegression(const std::filesystem::path& reference) {
+    std::ifstream f(reference);
+    std::stringstream text;
+    text << f.rdbuf();
+    const auto traits = parseTraits(text.str());
+    for (int seed : {42, 43}) for (bool game : {false,true}) {
+        PartMeshOptions options = game ? PartMeshOptions::game() : PartMeshOptions{};
+        const auto plan = coarsenPlan(buildPlan(traits, seed), options);
+        auto skin = meshSheets(plan, Body(plan,options.sdf), options);
+        check(skin.faces.size() <= 120000 && skin.issues.empty(), "grass budget and labelling");
+        check(skin.joins.size() == 36, "grass one socket per blade");
+        Mesh mesh{skin.positions, skin.faces, skin.faceParts};
+        std::set<Vec3> welded;
+        for (auto& v : mesh.positions) welded.insert(v = f32(v));
+        check(welded.size() == mesh.positions.size(), "grass unique float32 vertices");
+        check(checkTopology(mesh).ok(), "grass closed oriented manifold");
+        std::map<std::uint64_t,int> edge;
+        std::set<int> labels;
+        for (size_t i = 0; i < mesh.faces.size(); ++i) {
+            const auto& t = mesh.faces[i];
+            const auto& v = mesh.positions;
+            check(norm(cross(sub(v[t[1]],v[t[0]]), sub(v[t[2]],v[t[0]]))) > 0, "grass nonzero area");
+            labels.insert(mesh.owners[i]);
+            for (int j = 0; j < 3; ++j) edge.emplace(edgeKey(t[j], t[(j+1)%3]), mesh.owners[i]);
+        }
+        check(labels.size() == plan.parts.size(), "grass all parts represented");
+        const auto repaired = repairForExport(plan,skin);
+        check(!repaired.dropped && repaired.surface.faces() == mesh.faces.size(),
+              "grass export preserves every triangle");
+        check(std::equal(mesh.positions.begin(), mesh.positions.end(), repaired.surface.positions.begin()),
+              "grass export preserves the section positions");
+        std::set<int> joined;
+        for (const auto& join : skin.joins) {
+            check(joined.insert(join.child).second && plan.parts[join.child].parent == join.parent,
+                  "grass unique child and correct parent");
+            check(join.loop.size() >= 3, "grass boundary loop");
+            for (size_t k = 0; k < join.loop.size(); ++k) {
+                int a = join.loop[k], b = join.loop[(k+1)%join.loop.size()];
+                check(edge.at(edgeKey(a,b)) == join.child && edge.at(edgeKey(b,a)) == join.parent,
+                      "grass boundary belongs to both patches");
+            }
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     crease(46, true);
     crease(165, false);
@@ -195,6 +244,7 @@ int main(int argc, char** argv) {
         run("blade", plan, 3000, 1);
     }
     if (argc > 1) {
+        grassRegression(std::filesystem::path(argv[1]).parent_path() / "grass.json");
         // A Morphospace reference with fins (fish).
         std::ifstream f(argv[1], std::ios::binary);
         std::stringstream text;

@@ -661,6 +661,8 @@ add_dependencies(studio_host genesis_studio)
 add_test(NAME studio_species COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/studio_species.py"
          "$<TARGET_FILE:studio_host>" "$<TARGET_FILE:genesis_studio>" "$<TARGET_FILE:specimens0>"
          "$<TARGET_FILE:genesis_export>" "${CMAKE_BINARY_DIR}")
+add_test(NAME unreal_import_offline COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+         "${CMAKE_SOURCE_DIR}/tests/test_unreal_import.py")
 add_test(NAME studio_plugin COMMAND studio_check "$<TARGET_FILE:genesis_studio>")
 if(APPLE)
   set(studio_os darwin)
