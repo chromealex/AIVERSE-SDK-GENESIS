@@ -40,12 +40,44 @@ def outputs():
     return out
 
 
+def probe(name, index, r):
+    step = int(r["iterations"])
+    traces = [subprocess.check_output([exe, "--probe", name, str(index)], text=True)
+              for exe in sys.argv[1:3]]
+    assert traces[0] == traces[1]
+    trace = list(map(float, traces[0].splitlines()))
+    assert len(trace) == min(step+1, 1200) and all(x >= 1e-9 for x in trace[:step-1])
+    assert trace[step-1] == r["residual_k"]
+    assert all(math.isfinite(x) and x >= 0 for x in trace)
+    return trace
+
+
+def check_crossing(name, index, r, a):
+    """Certify a one-step change from rounding at the 1 nK stop."""
+    assert name in ("interior", "resolution") and r["valid"] == a["valid"] == 1
+    step, archived = int(r["iterations"]), int(a["iterations"])
+    assert step == r["iterations"] and archived == a["iterations"]
+    assert abs(step - archived) == 1 and min(step, archived) > 0
+    assert 0 <= r["residual_k"] < 1e-9 and 0 <= a["residual_k"] < 1e-9
+    trace = probe(name, index, r)
+    # At the same iteration require agreement within 10 pK. The first
+    # success of the earlier run must itself be within 2 pK of the stop.
+    assert abs(trace[archived-1] - a["residual_k"]) <= 1e-11
+    earlier = min((r, a), key=lambda row: row["iterations"])
+    assert abs(earlier["residual_k"] - 1e-9) <= 2e-12
+
+
 def matches(name, text):
     rows, ref = parse(text), parse((ARCHIVE / f"{name}.csv").read_text(encoding="utf-8"))
     assert len(rows) == len(ref)
-    for r, a in zip(rows, ref):
+    for index, (r, a) in enumerate(zip(rows, ref)):
         assert r.keys() == a.keys()
+        shifted = r.get("iterations") != a.get("iterations")
+        if shifted:
+            check_crossing(name, index, r, a)
         for k in r:
+            if shifted and k in ("iterations", "residual_k"):
+                continue
             assert r[k] == a[k] if k in TEXT else close(r[k], a[k]), (name, k, r[k], a[k])
     return rows
 
@@ -144,6 +176,11 @@ def main():
     torque = matches("torque", out["torque"])
     ceiling = matches("ceiling", out["ceiling"])
     assert len(rows) == 2016 and len(torque) == 17 and len(ceiling) == 30
+    probe("interior", 0, rows[0])
+    for name, grid in (("interior", rows), ("resolution", fine)):
+        for index in ("-1", "1foo", str(len(grid))):
+            bad = subprocess.run([sys.argv[1], "--probe", name, index], capture_output=True)
+            assert bad.returncode > 0 and not bad.stdout
     torque_check(torque)
     s21 = parse((ROOT / "docs/shell/budgets.csv").read_text(encoding="utf-8"))
     ledger(rows)

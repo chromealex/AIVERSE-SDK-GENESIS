@@ -1,5 +1,5 @@
 """Stage 1. Pure swept axes from a detached trait snapshot, metres, Y up."""
-from math import asin, atan2, cos, exp, floor, pi, sin, sqrt, tau
+from math import asin, atan2, cos, exp, floor, nextafter, pi, sin, sqrt, tau
 
 from . import sections, traits
 
@@ -53,7 +53,9 @@ def _clear(angle, child, reach):
     off = angle - k*(pi/2)
     if abs(off) >= margin:
         return angle
-    return k*(pi/2) + (margin if off >= 0 else -margin)
+    # Match the one-ULP atan2 tie in MorphPlan.h across libm variants.
+    axis = k*(pi/2)
+    return axis + (margin if angle >= nextafter(axis, -float("inf")) else -margin)
 
 
 def _buried(part, x):

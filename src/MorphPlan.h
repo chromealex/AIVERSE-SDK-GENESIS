@@ -146,7 +146,10 @@ inline double clearRays(double angle, double child, double reach) {
     double k = std::nearbyint(angle/(PI/2));
     double off = angle - k*(PI/2);
     if (std::fabs(off) >= margin) return angle;
-    return k*(PI/2) + (off >= 0 ? margin : -margin);
+    // atan2 can land one ULP below the axis on a different libm.
+    // Give that tie the same side as an exact hit (animals.py).
+    const double axis = k*(PI/2);
+    return axis + (angle >= std::nextafter(axis, -DBL_MAX) ? margin : -margin);
 }
 inline double unitHash(std::uint32_t seed) {
     std::uint64_t x = seed;
