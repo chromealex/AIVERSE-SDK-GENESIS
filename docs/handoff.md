@@ -2,6 +2,10 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Lunar shadow range, polar sampling and macro focus
+
+Stage c594b483d149c2fc3d8183ce1068da68d6ba5518. See tools/reproduce/lunar/{Web.cpp,WebGround.h,WebShadows.h,WebLocation.h,WebOrbit.h,WebGrains.h,LunarGravel.h,WebTerrainUV.h,web/,web_check.js,web_eva_check.cjs,web_hardware_check.cjs} and docs/lunar-web/README.md. Built the browser target. Chrome EVA passed including a 1.1 m tilt from 1.04 to 3.08 mm shadow texels. The initial macro JSON parse failed on .88 and was corrected. PRISMA encoded all three levels with 2.000, 0.085 and 0.056 m focus. Marker flight, wheel release and two streamed LRO pairs passed. Nine hardware views passed before the final polar filter and unoccupied grid refinement. Native track fixtures and orbital transfer checks passed across 200 views and 2,470,505 rays. The original pole ring reproduced at 79 N and 178 E. Filtering reduced its contrast. A single 2 cm skyline check at 26.24404 N had no obvious gaps with DOF. The 49 simulated rays at 80.74717 N, 178.22508 E crossed shadow from relief 30 to 49 km away. No identical sun and yaw replay. Next check residual polar edges, the angular lip near 5.22690 N and Safari.
+
 ## Lunar approach, stone surfaces and LRO flight
 
 Stage 8bf3f5d724f3098787308623e7ddf9fd19f69fcb. See tools/reproduce/lunar/{Web.cpp,WebGround.h,WebGrains.h,LunarGravel.h,web/,web_hardware_check.cjs,web_eva_check.cjs}, docs/lunar-web/README.md and basalt-close.png.

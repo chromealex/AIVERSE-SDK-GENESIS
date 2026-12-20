@@ -312,7 +312,7 @@ function projectLro(point,view){
 }
 function followLro(){
   const tag=document.getElementById("lro");
-  const action=document.getElementById("inspectLro"), info=document.getElementById("orbitInfo");
+  const info=document.getElementById("orbitInfo");
   let feed,tracking=false;
   Module.startLro=query.get("site")==="LRO";
   Module.hitLro=(x,y)=>{
@@ -321,14 +321,13 @@ function followLro(){
       const r=node.getBoundingClientRect();
       return r.width&&x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad;
     };
-    return hit(action,0)||(!tag.hidden&&(hit(tag.firstElementChild,12)||hit(tag.lastElementChild,8)));
+    return !tag.hidden&&(hit(tag.firstElementChild,12)||hit(tag.lastElementChild,8));
   };
   Module.showLro=active=>{
     tracking=active;
     Module.closePins();
     document.body.classList.toggle("tracking",active);
     info.hidden=!active;
-    action.hidden=active;
     update();
   };
   async function refresh(){

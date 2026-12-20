@@ -18,13 +18,15 @@ async page => {
         const range=document.querySelector("#range").textContent;
         const sunlight=JSON.parse(d.sunDirection), lamps=Number(d.lamps), daylight=Number(d.daylight);
         const shadowTexel=Number(d.shadowTexel), fixed=Number(d.moonCentred);
-        return {east, south, distance, eyeHeight, eye, range, tiltShift:Number(d.tiltShift), tiltPitch:Number(d.tiltPitch), tiles, track, trackVertices, sunlight, lamps, daylight, shadowTexel, fixed, lat, lon, seed, strata:d.strata, macro:Number(d.macro), pages};
+        return {east, south, distance, eyeHeight, eye, range, focusWeight:Number(d.focusWeight), tiltPitch:Number(d.tiltPitch), tiles, track, trackVertices, sunlight, lamps, daylight, shadowTexel, fixed, lat, lon, seed, strata:d.strata, macro:Number(d.macro), pages};
     });
     const capture = async (name, macro) => {
         await page.waitForFunction(() => {
             const d = document.querySelector("canvas").dataset;
             const source = Number(d.orbitWeight) >= 1 ? "globe" : "ground";
             const p = JSON.parse(d.strataPages || "{}")[source];
+            // Macro inspection uses the original ground triangles.
+            if(Number(d.macro)>0)return p?.faults || JSON.parse(d.lens||"[]")[1]===1;
             return p?.faults || (p?.ready && !p.pending && d.strata && d.strata !== "OFF");
         }, null, {timeout});
         const pose = await state();
@@ -32,10 +34,9 @@ async page => {
             name+" failed STRATA residency");
         check(pose.eyeHeight>=.01999 && pose.range.includes("↕") && pose.range.includes("↔"),
             name+" missing height or radius");
-        const lens=Math.max(0,Math.min(1,Math.log(1.5/pose.eyeHeight)/Math.log(75)));
-        const angle=Math.min(1,Math.abs(pose.tiltPitch)/.60);
-        const expectedLens=lens*(.70+.30*angle*angle*(3-2*angle));
-        check(Math.abs(pose.tiltShift-expectedLens)<1e-5, name+" lens must follow clearance and pitch");
+        const u=Math.max(0,Math.min(1,Math.log(pose.eyeHeight/.035)/Math.log(4/.035)));
+        const expectedLens=pose.macro ? 1-u*u*(3-2*u) : 0;
+        check(Math.abs(pose.focusWeight-expectedLens)<1e-5, name+" lens must follow clearance");
         check(macro == null || pose.macro === macro, name+" unexpected MACRO "+pose.macro);
         await page.screenshot({path:name+".png", timeout});
         frames.push({name, ...pose});
@@ -211,7 +212,10 @@ async page => {
         await page.mouse.up();
         await page.waitForTimeout(800);
         const low = await capture("grazing17", 3);
-        check(low.shadowTexel>0 && low.shadowTexel<.00012 && approach.shadowTexel<.05, "shadow footprint too coarse");
+        // This view still spans 17 m at minimum clearance. Check full
+        // coverage here and centimetre contact separately in web_eva_check.
+        check(approach.shadowTexel>0 && low.shadowTexel>=approach.shadowTexel &&
+            low.shadowTexel<.05, "17 m shadow footprint lost coverage or detail");
         check(Math.abs(low.distance-17)<.001 && Math.abs(low.eyeHeight-.02)<.0001 &&
             low.seed === approach.seed && low.lat === approach.lat && low.lon === approach.lon,
             "tilting moved the target or did not reach minimum clearance");

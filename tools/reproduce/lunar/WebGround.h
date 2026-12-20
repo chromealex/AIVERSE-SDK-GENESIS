@@ -187,6 +187,11 @@ public:
             constexpr int first=(ApolloGrid::n-n)/2;
             axis.assign(original.begin()+first,original.begin()+first+n);
             for (auto& x:axis) x-=float(60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
+            // Concentrate the existing samples near the inspection point.
+            // The profile is monotone and leaves both the perimeter and
+            // surveyed equipment grids unchanged.
+            if(footprints.empty())for(auto& x:axis)
+                x*=1.f-.78f*std::exp(-x*x/12.f);
             diagonal.assign(n*n,false);
             reference=field.datum();
             tracks.clearContacts();

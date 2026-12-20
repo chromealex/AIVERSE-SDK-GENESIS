@@ -36,7 +36,6 @@ inline float distantSunVisibility(double x,double z,double distance,
 // Fit the available directional map in local landing metres before beginScene.
 template<class Sites>
 inline void webShadows(aiverse::render::Renderer3D& renderer,
-                       const aiverse::render::Camera3D& camera,
                        const aiverse::render::Camera3D& view,
                        bool local,const Sites& sites,bool virtualSun,float units,float regional) {
     namespace r=aiverse::render;
@@ -59,28 +58,31 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
     // Orbiting over a crater changes eye clearance even at fixed orbit
     // radius. Fitting every new clearance moves the whole shadow lattice.
     // Use the fixed orbit footprint for aerial views, while retaining the
-    // close receiver fit when the camera drops to the surface on a slope.
+    // whole eye-to-target segment in the fit at low pitch.
     const float metric=regional>0.f ? units : 1.f;
     const float survey=virtualSun ? 0.f :
-        smooth((view.distance/metric-30.f)/60.f)*smooth((camera.distance/metric-.8f)/3.2f);
-    const float fit=std::lerp(camera.distance,view.distance,survey);
+        smooth((view.distance/metric-30.f)/60.f);
+    const float fit=view.distance;
     // Keep a fixed light lattice during the polar crater approach.
     // The blend only ever widens the receiver region.
     const float polar=regional*smooth((.10f-std::abs(sun.y))/.075f)*
-        smooth((fit/metric-5000.f)/10000.f);
+        smooth((fit/metric-600.f)/2200.f);
     const float d=std::lerp(fit,std::max(fit,24000.f*metric),polar);
     const float rise=std::max(.1f,sun.y);
-    // Keep an up-sun caster even if it is behind the camera. Extending
+    // Keep an up-sun caster even if it is behind the view. Extending
     // depth along the light ray does not dilute the lateral texel density.
     const float casterDepth=5.f*metric/rise;
-    const float topAngle=camera.pitch-camera.fovY*.5f;
+    const float topAngle=view.pitch-view.fovY*.5f;
     // A continuous transition avoids resizing the projection on a single
     // mouse step. The full grazing fit starts as the horizon enters view.
     const float u=std::clamp((.42f-topAngle)/.42f,0.f,1.f);
     const float grazing=virtualSun ? (topAngle<=.15f ? 1.f : 0.f) : u*u*(3.f-2.f*u);
     // A grazing inspection at 2 cm must not inherit the 18 m walking fit.
     const float walk=std::clamp((d-.4f)/3.6f,0.f,1.f);
-    const float low=std::max(18.f*metric*walk*walk,1.8f*d);
+    // Cover the lateral rays across the first few metres of ground
+    // even at a grazing angle. Keep the 2 cm contact map fine.
+    const float inspection=smooth((d/units-.04f)/.48f)*(1.f-smooth((d/units-2.f)/4.f));
+    const float low=std::max(18.f*metric*walk*walk,(1.8f+2.2f*inspection)*d);
     // The local model remains visible until the orbital shell completely
     // covers it. Scale with the camera throughout that interval instead of
     // clipping to a fixed landing square or switching off at a zoom stop.
@@ -92,12 +94,12 @@ inline void webShadows(aiverse::render::Renderer3D& renderer,
         smooth((.38f-sun.y)/.28f)*smooth((d/metric-4.f)/32.f);
     const float relief=std::max(.004f,.18f*reach);
     const r::float3 half{reach,relief,reach};
-    auto centre=camera.target*(1.f-survey)+view.target*survey;
+    auto centre=view.target;
     // The eye lies at most d behind the target. Shift only the wasted rear
     // portion of the footprint toward the visible slope. At full grazing,
     // 1.8d - .75d still covers the eye. Translate in the light plane so
     // the depth interval and up-sun caster coverage are unchanged.
-    const auto offset=camera.target-camera.eye();
+    const auto offset=view.target-view.eye();
     const r::float3 flat{offset.x,0.f,offset.z};
     const float macro=std::clamp((.5f-d)/.35f,0.f,1.f);
     if (!virtualSun) {

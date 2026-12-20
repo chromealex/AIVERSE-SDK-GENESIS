@@ -107,7 +107,6 @@ html.touch #guide{max-width:calc(100vw - 90px);min-height:44px}
 #eva [data-tool]{display:flex;align-items:center;gap:8px;background:#090e15cc;
   border:1px solid #ffffff50;border-radius:12px;padding:0 12px;min-height:44px;font:500 13px system-ui}
 #eva [hidden]{display:none}
-#eva #inspectLro{color:#7decb1}
 body.tracking #eva [data-tool="8"],body.tracking #markers,body.tracking #guide,body.tracking header>div:last-child,body.tracking footer{display:none}
 #orbitInfo{position:absolute;left:clamp(16px,3vw,42px);bottom:5%;font:13px system-ui;color:white;text-shadow:0 1px 5px #000;pointer-events:none}
 #orbitInfo strong{display:block;font-size:clamp(17px,2.4vw,27px);margin:6px 0}
@@ -154,7 +153,6 @@ html.touch #eva kbd{display:none}
 <div id="orbitInfo" hidden>NASA · USA · 2009 jun 18<strong>Lunar Reconnaissance Orbiter</strong><output></output><small>Mapping the Moon · Drag to rotate · Scroll out to return to orbit</small></div>
 <div id="eva">
   <span role="button" data-tool="8" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13V9a7 7 0 0 1 14 0v4a7 7 0 0 1-14 0ZM5 9H3v5h2m14-5h2v5h-2M7 18l-2 3h14l-2-3"/><rect x="7.5" y="7" width="9" height="6" rx="2.5"/></svg>Astronaut<kbd>F</kbd></span>
-  <span id="inspectLro" role="button" data-tool="0">LRO · 3D</span>
   <span role="button" data-tool="10" aria-pressed="true" hidden>Sound on</span>
   <span role="button" data-tool="9" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M5 20h14"/></svg>Jump<kbd>Space</kbd></span>
 </div>
@@ -325,7 +323,6 @@ Module.setAstronaut=active=>{
   document.querySelector("#boost").textContent=active?"run":"×5";
   document.documentElement.classList.toggle("walking",active);
   document.querySelector("#visor").hidden=!active;
-  document.getElementById("inspectLro").hidden=active;
   document.querySelector('#eva [data-tool="10"]').hidden=!active;
   updateAir();
   document.querySelector('#eva [data-tool="8"]').setAttribute("aria-pressed",String(active));
