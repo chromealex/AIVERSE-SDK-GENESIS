@@ -511,7 +511,7 @@ struct App {
             const auto& x=doc["exoplanet"];
             std::string where;
             for (const auto& h:x["habitats"].arr) where+=(where.empty() ? "" : ",")+h.str();
-            std::printf("planet %s: %s, %s, life %s, %.0f C, %.0f Pa, star %.0f K, habitats %s, %s\n",x["name"].str().c_str(),
+            std::printf("planet %s: %s, %s, conditions allow %s, %.0f C, %.0f Pa, star %.0f K, habitats %s, %s\n",x["name"].str().c_str(),
                 x["surface"].str().c_str(),x["climate"].str().c_str(),x["stage"].str().c_str(),x["surfaceC"].num(),
                 x["pressurePa"].num(),x["starTemperatureK"].num(),where.empty() ? "none" : where.c_str(),
                 doc["simulated"].boolean() ? "simulated" : "from plans");

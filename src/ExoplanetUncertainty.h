@@ -3,8 +3,9 @@
 // Every catalogue value with a published one-sigma error (ExoplanetCatalog.h,
 // or `errors` in a request) is sampled, the whole model runs once per sample,
 // and every derived number gets its spread: median and the 16-84 % and
-// 2.5-97.5 % ranges; the verdicts (climate, stage of life, liquid water) get
-// their share of the samples.
+// 2.5-97.5 % ranges; the verdicts (climate, the stage of life the conditions
+// allow, liquid water) get their share of the samples. A share of samples says
+// how sure the conditions are, not how likely life is: see ExoplanetOdds.h.
 //
 // Sampling: a Latin hypercube (each input's range cut into N equal-probability
 // strata, each stratum used once, strata shuffled per input by a fixed seed),
@@ -151,13 +152,9 @@ inline std::vector<Varied> plan(const Input& in,std::vector<std::string>* fixed=
     return out;
 }
 
-// Runs the model `samples` times. `seed` only shuffles the strata.
-inline Result run(const Input& in,int samples,std::uint64_t seed) {
-    Result r;
-    r.samples=samples;
-    r.seed=seed;
-    r.varied=plan(in,&r.fixed);
-    const std::size_t dims=r.varied.size(), n=std::size_t(samples);
+// The sampled inputs of a plan. `seed` only shuffles the strata.
+inline std::vector<Input> sample(const Input& in,const std::vector<Varied>& varied,int samples,std::uint64_t seed) {
+    const std::size_t dims=varied.size(), n=std::size_t(samples);
     // One shuffled column of strata per varied input.
     std::vector<std::vector<int>> strata(dims,std::vector<int>(n));
     std::uint64_t state=seed;
@@ -169,7 +166,7 @@ inline Result run(const Input& in,int samples,std::uint64_t seed) {
     for (std::size_t s=0;s<n;++s) {
         Input& x=inputs[s];
         for (std::size_t d=0;d<dims;++d) {
-            const auto& v=r.varied[d];
+            const auto& v=varied[d];
             const double u=(strata[d][s]+0.5)/double(n);
             if (v.key=="inclination") {
                 const double cosi=u, sini=std::sqrt(std::max(1-cosi*cosi,0.0));
@@ -182,24 +179,37 @@ inline Result run(const Input& in,int samples,std::uint64_t seed) {
         }
         // The inclination is the last column, so it divides the sampled m sin i.
     }
-    // The samples are independent: run them on all cores, gather in order.
+    return inputs;
+}
+
+// The planets of independent inputs: run on all cores, gathered in order.
+inline std::vector<Planet> deriveAll(const std::vector<Input>& inputs) {
+    const std::size_t n=inputs.size();
     std::vector<Planet> planets(n);
-    {
-        std::atomic<std::size_t> next{0};
-        std::exception_ptr error;
-        std::atomic<bool> failed{false};
-        auto work=[&] {
-            try {
-                for (std::size_t i; (i=next.fetch_add(1))<n && !failed;) planets[i]=derive(inputs[i]);
-            } catch (...) { if (!failed.exchange(true)) error=std::current_exception(); }
-        };
-        const std::size_t threads=std::min<std::size_t>(n,std::max(1u,std::thread::hardware_concurrency()));
-        std::vector<std::thread> pool;
-        for (std::size_t t=1;t<threads;++t) pool.emplace_back(work);
-        work();
-        for (auto& t : pool) t.join();
-        if (error) std::rethrow_exception(error);
-    }
+    std::atomic<std::size_t> next{0};
+    std::exception_ptr error;
+    std::atomic<bool> failed{false};
+    auto work=[&] {
+        try {
+            for (std::size_t i; (i=next.fetch_add(1))<n && !failed;) planets[i]=derive(inputs[i]);
+        } catch (...) { if (!failed.exchange(true)) error=std::current_exception(); }
+    };
+    const std::size_t threads=std::min<std::size_t>(n,std::max(1u,std::thread::hardware_concurrency()));
+    std::vector<std::thread> pool;
+    for (std::size_t t=1;t<threads;++t) pool.emplace_back(work);
+    work();
+    for (auto& t : pool) t.join();
+    if (error) std::rethrow_exception(error);
+    return planets;
+}
+
+// Runs the model `samples` times.
+inline Result run(const Input& in,int samples,std::uint64_t seed) {
+    Result r;
+    r.samples=samples;
+    r.seed=seed;
+    r.varied=plan(in,&r.fixed);
+    const auto planets=deriveAll(sample(in,r.varied,samples,seed));
     std::vector<std::vector<double>> values;
     std::vector<double> habitable;
     for (const auto& f : planets) {

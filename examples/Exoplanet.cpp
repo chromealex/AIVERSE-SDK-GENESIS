@@ -3,8 +3,10 @@
 //   genesis_exoplanet --list
 //   genesis_exoplanet --validate     (the checks of docs/validation.md as a Markdown table)
 //   genesis_exoplanet --uncertainty [samples]   (every catalogue planet's spread from its catalogue errors, Markdown)
+//   genesis_exoplanet --odds [samples]   (conditions for life and the chance of life given them, as ranges, Markdown)
 //   genesis_exoplanet --method world '{"planet":"trappist-1f"}'   (any method; "planet" works in all of them)
 #include "ExoplanetCatalog.h"
+#include "ExoplanetOdds.h"
 #include "ExoplanetUncertainty.h"
 #include "ExoplanetValidation.h"
 #include <cstdio>
@@ -37,7 +39,7 @@ int main(int argc,char** argv) {
             }
             return out;
         };
-        std::cout<<"| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | life |\n|---|---|---|---|---|---|---|\n";
+        std::cout<<"| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | conditions allow |\n|---|---|---|---|---|---|---|\n";
         for (const auto& e : entries) {
             const auto r=uncertainty::run(e.make(),samples,0x9E3779B97F4A7C15ull);
             std::cout<<"| "<<e.name<<" | "<<range(r,"fluxEarth","%.3g")<<" | "<<range(r,"surfaceK","%.0f",-273.15)<<" | "
@@ -47,7 +49,22 @@ int main(int argc,char** argv) {
         std::cout<<"\nMedian (16th-84th percentile) of "<<samples<<" samples of the catalogue errors; shares of the samples.\n";
         return 0;
     }
-    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --uncertainty [samples]\n"; return 2; }
+    if (argc>=2 && argc<=3 && std::string(argv[1])=="--odds") {
+        using namespace genesis::exoplanet;
+        const int samples=argc==3 ? std::stoi(argv[2]) : odds::defaultSamples;
+        std::cout<<"| planet | surface water | life, given water | light for photosynthesis | photosynthesis, given light | oxygen for animals | animals, given oxygen | water under ice or rock |\n|---|---|---|---|---|---|---|---|\n";
+        for (const auto& e : entries) {
+            const auto r=odds::assess(e.make(),samples);
+            std::cout<<"| "<<e.name;
+            for (const auto& l : r.levels)
+                std::cout<<" | "<<odds::share(l.conditionsLow,l.conditions)<<" | "<<(l.estimated() ? odds::span(l.low(),l.high()) : std::string("-"));
+            std::cout<<" | "<<odds::share(r.hidden,r.hidden)<<" |"<<std::endl;
+        }
+        std::cout<<"\nConditions: share of "<<samples<<" samples of the catalogue errors, the low end with the water lost under the young star counted. "
+                 <<odds::assumption<<"\n";
+        return 0;
+    }
+    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --uncertainty [samples] | --odds [samples]\n"; return 2; }
     if (std::string(argv[1])=="--validate") {
         std::cout<<genesis::exoplanet::validation::markdown(genesis::exoplanet::validation::rows());
         return 0;

@@ -125,7 +125,7 @@ list(APPEND files Surface.h Mineral.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
-  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetMinds.h ExoplanetEnvelope.h Fire.h)
+  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetEnvelope.h Fire.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -180,6 +180,10 @@ foreach(mode IN ITEMS 0 1)
   find_package(Threads REQUIRED)
   target_link_libraries(exoplanet_biosphere${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_biosphere_${mode} COMMAND exoplanet_biosphere${mode} "${CMAKE_BINARY_DIR}/exoplanet-biosphere-${mode}.txt")
+  # The odds of life: conditions, chance given them, its range (src/ExoplanetOdds.h).
+  add_executable(exoplanet_odds${mode} tests/ExoplanetOdds.cpp)
+  target_link_libraries(exoplanet_odds${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_odds_${mode} COMMAND exoplanet_odds${mode} "${CMAKE_BINARY_DIR}/exoplanet-odds-${mode}.txt")
   # Minds from a planet's data: odds, habitat, technology ceiling (src/ExoplanetMinds.h).
   add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
   target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
@@ -526,6 +530,9 @@ set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_
 add_test(NAME exoplanet_biosphere_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-biosphere-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-biosphere-1.txt")
 set_tests_properties(exoplanet_biosphere_parity PROPERTIES DEPENDS "exoplanet_biosphere_0;exoplanet_biosphere_1")
+add_test(NAME exoplanet_odds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-odds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-odds-1.txt")
+set_tests_properties(exoplanet_odds_parity PROPERTIES DEPENDS "exoplanet_odds_0;exoplanet_odds_1")
 add_test(NAME exoplanet_minds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-minds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-minds-1.txt")
 set_tests_properties(exoplanet_minds_parity PROPERTIES DEPENDS "exoplanet_minds_0;exoplanet_minds_1")

@@ -9,6 +9,7 @@
 #include "ExoplanetBiosphere.h"
 #include "ExoplanetCatalog.h"
 #include "ExoplanetMinds.h"
+#include "ExoplanetOdds.h"
 #include "ExoplanetSources.h"
 #include "ExoplanetUncertainty.h"
 #include "PlantPlan.h"
@@ -64,6 +65,10 @@ struct Options {
     int uncertainty=0;                  // samples of the catalogue errors (0: off)
     bool biosphere=false, biosphereCurves=false;   // probabilistic timelines (ExoplanetBiosphere.h)
     long long biosphereDraw=-1;         // seed of one sampled history (-1: none)
+    int odds=0;                         // samples for the odds of life (ExoplanetOdds.h; 0: off)
+    bool altered=false;                 // the request changes the catalogue planet
+    // Life is a fact on one planet: today's Earth as catalogued.
+    bool observed() const { return catalogue=="earth" && !altered; }
     bool minds=false;                   // thinking species: odds, habitat, technology ceiling (ExoplanetMinds.h)
 };
 
@@ -108,6 +113,7 @@ inline Input parse(const std::string& args,Options& o) {
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter "+key);
         if (key=="planet") continue;
+        if (numbers.count(key) || key=="atmosphere" || key=="hycean" || key=="locked" || key=="youngWaterLoss") o.altered=true;
         if (key=="name") {
             if (v.type!=Value::Type::String || v.str().size()>80) throw std::invalid_argument("Expected name as a string up to 80 bytes");
             in.name=v.str();
@@ -179,6 +185,14 @@ inline Input parse(const std::string& args,Options& o) {
                     } else throw std::invalid_argument("Expected biosphere {curves: bool, draw: seed}");
                 }
             } else throw std::invalid_argument("Expected biosphere true, false or {curves, draw}");
+        } else if (key=="odds") {
+            // true: the default samples; or a number of samples.
+            if (v.type==Value::Type::Bool) o.odds=v.b ? odds::defaultSamples : 0;
+            else if (v.type==Value::Type::Number) {
+                const double n=decimal(v.s);
+                if (n!=double((long long)n) || n<16 || n>256) throw std::invalid_argument("Expected odds true, false or 16..256 samples");
+                o.odds=int(n);
+            } else throw std::invalid_argument("Expected odds true, false or 16..256 samples");
         } else if (key=="minds") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected minds true or false");
             o.minds=v.b;
@@ -287,12 +301,21 @@ inline Value life(const Planet& p,const Options& o) {
     return l;
 }
 
-inline Value verdictValue(const Planet& p) {
+// `stage` is how far the conditions would let life go; `claim` says whether life
+// there is a fact (`observed`: today's Earth) or only allowed (`conditions`).
+inline Value verdictValue(const Planet& p,bool observed=false) {
+    std::string means;
+    if (observed) means="Life is observed here.";
+    else if (p.stage==Stage::none) means="The conditions allow no life this model knows of.";
+    else means=std::string("The conditions would allow ")+(p.stage==Stage::subsurface ? "microbes in water under ice or rock" :
+        p.stage==Stage::microbial ? "microbes" : p.stage==Stage::plants ? "life up to plants (oxygenic photosynthesis)" : "life up to large animals")+
+        ". Whether life ever began there is not known; `odds` gives the chances.";
     auto verdict=Value::object();
     verdict.set("surface",Value::string(p.surface)).set("climate",Value::string(p.climate))
            .set("liquidWater",Value::boolean_(p.liquidWater))
            .set("habitablePermille",Value::number(int64_t(std::llround(p.habitablePermille))))
-           .set("stage",Value::string(name(p.stage)));
+           .set("stage",Value::string(name(p.stage)))
+           .set("claim",Value::string(observed ? "observed" : "conditions")).set("means",Value::string(means));
     return verdict;
 }
 
@@ -333,7 +356,7 @@ inline Value planetValue(const Planet& p,const Options& o) {
     }
     auto notes=Value::array();
     for (const auto& n : p.notes) notes.push(Value::string(n));
-    auto verdict=verdictValue(p);
+    auto verdict=verdictValue(p,o.observed());
     auto why=Value::array();
     for (const auto& r : p.why) {
         auto sources=Value::array();
@@ -404,9 +427,21 @@ inline Value planetValue(const Planet& p,const Options& o) {
     return v;
 }
 
+// The stage in a sentence ("conditions allow ...").
+inline const char* allowed(Stage s) {
+    switch (s) {
+        case Stage::none: return "no life";
+        case Stage::subsurface: return "microbes under ice or rock";
+        case Stage::microbial: return "microbes";
+        case Stage::plants: return "life up to plants";
+        case Stage::animals: return "life up to animals";
+    }
+    return "no life";
+}
+
 // What would change the verdict: for each input this model is least sure of,
 // the smallest change (searched in steps) that moves the planet to another
-// stage of life or climate. A contrastive "why": TRAPPIST-1 e is frozen
+// climate or allowed stage of life. A contrastive "why": TRAPPIST-1 e is frozen
 // because it lost its water; with 3 Earth oceans it would have seas.
 inline Value levers(const Input& measured,const Planet& base) {
     Input in=measured;
@@ -437,7 +472,7 @@ inline Value levers(const Input& measured,const Planet& base) {
         auto y=Value::object();
         y.set("key",Value::string(key)).set("from",Value::number(number(from))).set("to",Value::number(number(to)))
          .set("factor",Value::number(number(to/from))).set("stage",Value::string(name(f.stage))).set("climate",Value::string(f.climate))
-         .set("because",Value::string(std::string(what)+" "+number(from)+" -> "+number(to)+": "+f.climate+", life "+name(f.stage)+
+         .set("because",Value::string(std::string(what)+" "+number(from)+" -> "+number(to)+": "+f.climate+", conditions allow "+allowed(f.stage)+
               (f.why.empty() ? std::string() : ". "+f.why[std::min<std::size_t>(5,f.why.size()-1)].text)));
         out.push(std::move(y));
     };
@@ -459,7 +494,7 @@ inline Value levers(const Input& measured,const Planet& base) {
             auto y=Value::object();
             y.set("key",Value::string("youngWaterLoss")).set("to",Value::boolean_(true)).set("stage",Value::string(name(f.stage)))
              .set("climate",Value::string(f.climate))
-             .set("because",Value::string(std::string("If the water lost while the young star was brighter is taken out: ")+f.climate+", life "+name(f.stage)+"."));
+             .set("because",Value::string(std::string("If the water lost while the young star was brighter is taken out: ")+f.climate+", conditions allow "+allowed(f.stage)+"."));
             out.push(std::move(y));
         }
     }
@@ -471,13 +506,13 @@ inline Value levers(const Input& measured,const Planet& base) {
             auto y=Value::object();
             y.set("key",Value::string("atmosphere")).set("to",Value::string("retained")).set("stage",Value::string(name(f.stage)))
              .set("climate",Value::string(f.climate))
-             .set("because",Value::string(std::string("If the planet had kept an Earth-like air and ocean: ")+f.climate+", life "+name(f.stage)+"."));
+             .set("because",Value::string(std::string("If the planet had kept an Earth-like air and ocean: ")+f.climate+", conditions allow "+allowed(f.stage)+"."));
             out.push(std::move(y));
         }
     }
     (void)base;
     auto r=Value::object();
-    r.set("baseline",Value::string(std::string(start.climate)+", life "+name(start.stage)+
+    r.set("baseline",Value::string(std::string(start.climate)+", conditions allow "+allowed(start.stage)+
           (known(measured.pressurePa) || known(measured.temperatureC) || known(measured.carbonDioxidePpm) ? " (measured surface values set aside: the physics alone)" : "")))
      .set("changes",std::move(out));
     return r;
@@ -577,6 +612,43 @@ inline Value uncertaintyValue(const uncertainty::Result& r) {
     return out;
 }
 
+// The odds of life (ExoplanetOdds.h): per level the share of samples whose conditions
+// allow it and, apart from it, the chance that it is there if they do, as a range.
+inline Value oddsValue(const Input& in,const Options& o) {
+    const auto r=odds::assess(in,o.odds);
+    auto num=[](double x) { return Value::number(number(x)); };
+    auto range=[&](double lo,double hi) { auto v=Value::object(); v.set("low",num(lo)).set("high",num(hi)); return v; };
+    auto levels=Value::array();
+    for (int k=0;k<odds::kindCount;++k) {
+        const auto& l=r.levels[std::size_t(k)];
+        auto y=Value::object();
+        y.set("level",Value::string(odds::names[k])).set("needs",Value::string(odds::needs[k]))
+         .set("conditions",num(l.conditions)).set("conditionsLow",num(l.conditionsLow))
+         .set("given",l.estimated() ? range(l.low(),l.high()) : Value{});
+        if (k!=odds::life) y.set("givenLife",l.estimated() ? range(l.low(true),l.high(true)) : Value{});
+        auto rs=Value::array();
+        if (l.estimated()) for (std::size_t h=0;h<2;++h) {
+            auto x=range(l.given[h].low,l.given[h].high);
+            x.set("name",Value::string(biosphere::name(odds::readings[h]))).set("mean",num(l.given[h].mean));
+            rs.push(std::move(x));
+        }
+        y.set("readings",std::move(rs));
+        if (o.observed()) y.set("observed",Value::boolean_(true));
+        y.set("text",Value::string(odds::text(r,odds::Kind(k),o.observed())));
+        levels.push(std::move(y));
+    }
+    auto hidden=Value::object();
+    hidden.set("conditions",num(r.hidden)).set("given",Value{})
+          .set("because",Value::string("Water under ice or rock could host microbes, but Earth's record holds no origin of life there to learn a chance from."));
+    auto cited=Value::array();
+    for (const char* c : odds::sources) cited.push(Value::string(c));
+    auto out=Value::object();
+    out.set("atGyr",num(r.atGyr)).set("samples",Value::number(int64_t(r.samples)))
+       .set("assumption",Value::string(odds::assumption)).set("levels",std::move(levels)).set("hidden",std::move(hidden))
+       .set("sources",std::move(cited));
+    return out;
+}
+
 // A request of any other method may name a real planet: `"planet": "<id>"`
 // or `"exoplanet": {<exoplanet request>}`. It is replaced by the planet's
 // derived conditions as `world` keys (the `request` of the exoplanet reply);
@@ -621,7 +693,7 @@ inline Expanded expand(const std::string& args) {
     e.args=plugins::json::dump(out);
     e.planet=true;
     e.id=o.catalogue;
-    auto sum=verdictValue(p);
+    auto sum=verdictValue(p,o.observed());
     sum.set("name",Value::string(p.name));
     if (!o.catalogue.empty()) sum.set("id",Value::string(o.catalogue));
     sum.set("surfaceC",Value::number(number(value(p,"surfaceK")-273.15))).set("pressurePa",Value::number(number(value(p,"pressurePa"))))
@@ -664,6 +736,7 @@ inline std::string reply(const std::string& args) {
         main.set("uncertainty",uncertaintyValue(u));
     }
     if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
+    if (o.odds>0) main.set("odds",oddsValue(in,o));
     if (o.minds) main.set("minds",minds::json(minds::assess(in)));
     for (const auto& [k,v] : main.obj) out.set(k,v);
     if (o.levers) out.set("levers",levers(in,p));

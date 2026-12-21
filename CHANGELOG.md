@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [`odds`](docs/validation.md#odds-of-life) separates the share of samples whose conditions allow life from the chance that it is there if they do, always as a range, with the origin of life marked as an assumption. `verdict` gains `claim` (`observed` for today's Earth, else `conditions`) and `means`; the notes, reasons and levers no longer speak of life as a fact. `atlas` takes `odds` and carries `claim`. `genesis_exoplanet --odds` prints the catalogue. `stage` and its shares keep their values.
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.

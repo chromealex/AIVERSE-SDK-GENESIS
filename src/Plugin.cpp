@@ -684,6 +684,9 @@ Value atlasValue(const std::string& args) {
         } else if (key=="minds") {
             if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected minds 0 or 1");
             s.minds=v.s=="1";
+        } else if (key=="odds") {
+            if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected odds 0 or 1");
+            s.odds=v.s=="1";
         } else if (key=="resolve") {
             if (!v.isArray() || v.arr.size()>64) throw std::invalid_argument("Expected resolve: up to 64 species ids");
             for (const auto& x : v.arr) {
@@ -706,6 +709,7 @@ Value atlasValue(const std::string& args) {
             inner.set("planet",*id);
             for (const auto& [k,v] : planetObj.obj) if (exoplanet::reply::astroKey(k)) inner.set(k,v);
         } else inner=*ex;
+        if (s.odds) inner.set("odds",Value::boolean_(true));
         if (s.minds) inner.set("minds",Value::boolean_(true));
         in.exoplanet=plugins::json::parseOr(exoplanet::reply::reply(plugins::json::dump(inner)));
         in.name=in.exoplanet["name"].type==Value::Type::String ? in.exoplanet["name"].s : std::string("planet");
