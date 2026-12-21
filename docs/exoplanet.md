@@ -65,6 +65,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
 | `biosphere` | `true` or `{"curves": bool, "draw": seed}` | when life would reach each stage, as probabilities under two readings of Earth's record (`src/ExoplanetBiosphere.h`, paper B); 2-7 s |
+| `lifeless` | `true` or `{"profiles": bool}` | the same planet had life never started: its climate, gases by photochemistry, routes to oxygen without life, and which gases tell the two apart; `profiles` adds the gases by height ([lifeless.md](lifeless.md)); 2-4 s |
 | `minds` | `true` / `false` | thinking species: odds under both readings (default `hard`), land or sea, and the technology ceiling with the gate that stops it (`src/ExoplanetMinds.h`); 2-7 s |
 | `odds` | `true` or 16..256 samples | the odds of life: the share of samples whose conditions allow it and, apart from it, the chance that it is there if they do, as a range (`src/ExoplanetOdds.h`; `true` = 64 samples, 5-10 s) |
 | `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; not a chance of life ([organisms.md](organisms.md)) |

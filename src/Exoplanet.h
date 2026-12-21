@@ -119,6 +119,13 @@ struct Input {
     // youngWaterLoss: take the water lost in the young star's bright phase out of the oceans
     // (early(); off by default: always reported as youngRunawayMyr, youngWaterLossOceans).
     bool youngWaterLoss=false;
+    // lifeless: the same planet had life never started (ExoplanetLifeless.h): no
+    // photosynthesis, no biogenic methane, and rock weathering without roots,
+    // soils and microbes at `bareWeathering` of its rate with them (Berner &
+    // Kothavala 2001: 0.25 before land plants; 0.5 in COPSE, down to 0.01-0.1 in
+    // Schwartzman & Volk 1989), so more CO2 stays in the air.
+    bool lifeless=false;
+    double bareWeathering=0.25;
     // hycean: pose the hypothesis of a thin hydrogen air over a water ocean
     // (Madhusudhan et al. 2021) instead of a deep envelope. Only the layer is
     // posed (1 bar unless pressurePa is given, Earth's CO2 unless given, the
@@ -388,7 +395,7 @@ inline double dose(double s,double b,double aAU) {
 //   F_H = min(F_ref, b g (m_O - m_H) / (k T (1 + X_O/X_H))), b = 4.8e17 T^0.75 cm^-1 s^-1, T = 400 K,
 // X_H = 2/3, X_O = 1/3 (5.35 bar of O2 per Myr on an Earth, their eq 15). The cap applies at once,
 // where they apply it after the first oxygen has gathered.
-struct Early { double runawayMyr=0, lostOceans=0, capacityOceans=0, diffusionMyr=0; bool still=false; };
+struct Early { double runawayMyr=0, lostOceans=0, capacityOceans=0, diffusionMyr=0, oxygenOceans=0; bool still=false; };
 // Hydrogen escape from a steam atmosphere (Luger & Barnes 2015), atoms per m^2 per s.
 struct SteamEscape { double reference=0, hydrogen=0, diffusion=0; bool drag=false, limited=false; };
 inline SteamEscape steamEscape(double fxuv,double massEarth,double radiusEarth) {
@@ -437,6 +444,10 @@ inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,doubl
         r.capacityOceans+=9*0.15*pi*fx*rm*rm*rm/(G*mkg)*dt*yr/ocean;
         const auto esc=steamEscape(fx,massEarth,radiusEarth);
         r.lostOceans+=9*esc.hydrogen*1.6735e-27*4*pi*rm*rm*dt*yr/ocean;
+        // Oxygen the lost water left behind, in oceans' worth: half an atom per
+        // hydrogen, less what a fast wind dragged out with it.
+        const double left=std::max(0.0,1-(esc.reference-esc.hydrogen)/(8*std::max(esc.hydrogen,1e-30)));
+        r.oxygenOceans+=left*9*esc.hydrogen*1.6735e-27*4*pi*rm*rm*dt*yr/ocean;
         if (esc.limited) r.diffusionMyr+=dt/1e6;
     }
     r.still=lt<logEnd ? false : was;
@@ -822,6 +833,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
             q.add("youngRunawayMyr",young.runawayMyr,Source::derived,"Myr");
             q.add("youngWaterLossOceans",young.lostOceans,Source::derived,"oceans");
             q.add("youngWaterLossCapacityOceans",young.capacityOceans,Source::derived,"oceans");
+            q.add("youngOxygenKept",young.lostOceans>0 ? young.oxygenOceans/young.lostOceans : 0,Source::derived,"");
             if (young.diffusionMyr>0) q.add("youngDiffusionMyr",young.diffusionMyr,Source::derived,"Myr");
             const double left=std::max(0.0,w0-young.lostOceans);
             if (in.youngWaterLoss && left<water) {
@@ -1000,7 +1012,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         const double frozen=std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax));
         const double cap=std::min(carbonMax,8e5);   // ~8 bar: beyond it CO2 condenses (max greenhouse)
         auto wetAt=[&](double c) { return background+c>611 ? wetMax : 0; };
-        auto weathered=[&](double t) { return clampd(earthCo2Pa*pow(outgassing/weathering(t,land),2.0),1e-3,cap); };
+        const double rooted=in.lifeless ? in.bareWeathering : 1;
+        auto weathered=[&](double t) { return clampd(earthCo2Pa*pow(outgassing/(rooted*weathering(t,land)),2.0),1e-3,cap); };
         if (known(in.carbonDioxidePpm)) {
             regime="measured";
             pressure=background+co2;
@@ -1144,7 +1157,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double rain=liquid ? clampd(900*flux*(1-A)/0.70*exp(0.02*(T-288.15))*std::sqrt(clampd(ocean/0.71,0,1.4)),0,6000) : 0;
     const double rainWater=std::sqrt(clampd(rain/900,0,1.5));
     // Sea producers need no rain: water is the larger of rain and sea cover.
-    const double prod=liquid ? photons*warm*std::max(rainWater,std::min(ocean/0.71,1.0))*thaw : 0;
+    const double prod=liquid && !in.lifeless ? photons*warm*std::max(rainWater,std::min(ocean/0.71,1.0))*thaw : 0;
     p.photosynthesisPermille=1000*prod;
     q.add("photosynthesisPermille",1000*prod,Source::derived,"permille");
     double o2;
@@ -1521,6 +1534,7 @@ inline Planet derive(const Input& in) {
     // Oxygen comes after the climate, yet its ozone absorbs sunlight: one
     // pass without it gives the oxygen the climate is then solved with.
     Planet p=derive(in,0);
+    if (in.lifeless) return p;
     const double ox=known(in.oxygenPpm) ? 0 : value(p,"oxygenPermille")/1000;
     if (ox>0) p=derive(in,0,ox);
     const double top=biogenicMethanePpm(p);

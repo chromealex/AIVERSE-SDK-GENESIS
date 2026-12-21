@@ -49,6 +49,8 @@
 //      headless Vulkan or Metal device next to the window's, CPU on GL backends),
 //      GENESIS_VEGETATION_DIR / GENESIS_TERRAIN_DIR textures of the engine's vegetation-pbr / terrain-pbr
 //      packages (Terra.h; without them bark, leaves and ground keep flat colours),
+//      GENESIS_WILD_PLANT_WIND=0 stops forest and meadow in the wind, GENESIS_WILD_BIOMASS=permille draws the
+//      plants of that biomass everywhere instead of the ecosystem's (1000 its balance, 1667 the most; captures),
 //      GENESIS_WILD_MEADOW=0 classic TerraWeave grass instead of the plan-coloured meadow,
 //      GENESIS_WILD_EXACT_GROUND=1 places animals on TerraWeave instead of the 1 m height cache (A/B),
 //      GENESIS_WILD_GPU=1 adds the GPU frame time, the costliest GPU passes (union of each label's pass
@@ -242,6 +244,14 @@ struct App {
     std::unique_ptr<gfx::Device> computeDevice;   // headless, for the crowd step's GPU twin
     crowdgpu::CrowdCompute crowdCompute;
 
+    // Forest and meadow at the world's day of the year, in the weather's wind (Terra.h, src/PlantLife.h).
+    void livePlants(float dt) {
+        const double year=wild->time()/std::max(double(wild->config().yearS),1.)+double(wild->config().yearStart);
+        if (realm) land.live(dt,year,realm->now().windMmS,realm->now().windTenths);
+        else land.live(dt,year);
+        land.frost(realm ? realm->now().frostPermille : 0,realm && realm->now().frostCarbonDioxide);
+    }
+
     // The look of the profile (or the governor's current level) onto the renderer and the land.
     void applyLook() {
         land.viewM=look.terrainM;
@@ -368,7 +378,9 @@ struct App {
         painter.setBreeds(std::move(all),spec,visualAtlas.get());   // after build: build releases the previous world's bodies
         land.release(*dev);
         land.setup(spec,ground);
-        land.vegetation=[this](float x,float z) { return wild ? wild->vegetation(x,z) : 1.f; };
+        const int biomass=envInt("GENESIS_WILD_BIOMASS",-1);
+        land.vegetation=[this,biomass](float x,float z) { return biomass>=0 ? float(biomass)*.001f : wild ? wild->vegetation(x,z) : 1.f; };
+        land.calendar=plantCalendar(spec,realmLatitude);
         land.buildTrees(*dev);
         releaseMesh(*dev,sea);
         render::MeshBuilder s;
@@ -396,6 +408,7 @@ struct App {
             if (me()<wild->players() && wild->player(me()).x!=0) { player=wild->player(me()); player.active=!spectator; }
             else { player.x+=4.f*float(me()); player.z+=2.f; player.y=wild->height(player.x,player.z); }
         }
+        livePlants(0);   // the first plants already stand in their month
         for (int i=0;i<200 && land.tiles()<400;++i) land.update(*dev,player.x,player.z);
         light();
         std::printf("wild ready: %lld regions, %lld herds, %lld animals, %zu tiles\n",(long long)wild->stats().regions,
@@ -976,10 +989,11 @@ struct App {
         // player's simulation interest or changing the population ledger.
         const float focusX=painter.watch ? cam.target.x : player.x;
         const float focusZ=painter.watch ? cam.target.z : player.z;
+        // The plants live through the year and the weather before the land streams them.
+        livePlants(float(dt));
         land.update(d,focusX,focusZ);
         if (realm) {
             realmView.light(renderer.lighting,baseLight,realm->now(),realmView.flash(wild->time()));
-            land.frost(realm->now().frostPermille,realm->now().frostCarbonDioxide);
             if (prismaOk && ++realmSkyFrame>=30) {
                 realmSkyFrame=0;
                 render::PhysicalSkySettings s;
@@ -1094,12 +1108,12 @@ struct App {
             const auto& s=wild->stats();
             const auto& ms=renderer.modelStats();
             std::printf("frame %d: %.1f fps, cpu %.2f ms (render %.2f), sim %.0f us/frame, collect %.0f us, submit %.0f us | "
-                "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), real bodies %lld (%d breeds), trees by detail %lld/%lld/%lld, grass %lld, trees %lld, tiles %zu | "
+                "animals %lld loaded, %lld agents, %lld drawn (L0 %lld L1 %lld L2 %lld L3 %lld), real bodies %lld (%d breeds), plants by layer %lld/%lld/%lld (sized in %.1f ms, submitted in %.1f), grass %lld, trees %lld, tiles %zu | "
                 "draw calls %u, instanced draws %llu, instances %llu, model triangles %llu | bodies resident %d (%.0f MB budgeted, %.1f MB measured), loading %d, waiting %d, loads %d, evictions %d, read max %.0f ms, upload max %.1f ms | crowd %lld members on %s (cpu %.0f us, gpu %.0f us) | "
                 "player %.0f,%.0f health %.0f tamed %zu\n",
                 frames,double(statsEvery)/std::max(wall,1e-6),frameCpu/statsEvery,(t2-t1)*1e3,tickUs/statsEvery,collectUs/statsEvery,
                 drawUs/statsEvery,(long long)s.animals,(long long)s.agents,(long long)s.drawn,(long long)s.lod[0],(long long)s.lod[1],
-                (long long)s.lod[2],(long long)s.lod[3],(long long)painted.skinned,painter.skinnedReady(),(long long)land.treeLods()[0],(long long)land.treeLods()[1],(long long)land.treeLods()[2],(long long)land.grassPatches(),(long long)trees,land.tiles(),renderer.drawCalls(),
+                (long long)s.lod[2],(long long)s.lod[3],(long long)painted.skinned,painter.skinnedReady(),(long long)land.layerPlants()[0],(long long)land.layerPlants()[1],(long long)land.layerPlants()[2],land.plants().refreshMs,land.plants().submitMs,(long long)land.grassPatches(),(long long)trees,land.tiles(),renderer.drawCalls(),
                 (unsigned long long)ms.instancedDraws,(unsigned long long)ms.drawnInstances,(unsigned long long)ms.triangles,
                 painter.residencyStats().resident,double(painter.residencyStats().bytes)/1048576.0,double(painter.loadStats().gpuBytes)/1048576.0,painter.residencyStats().loading,
                 painter.residencyStats().waiting,painter.residencyStats().loads,painter.residencyStats().evictions,painter.loadStats().readMsMax,painter.loadStats().uploadMsMax,

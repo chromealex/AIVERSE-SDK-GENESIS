@@ -5,6 +5,7 @@
 #include "Wild.h"
 #include "Biome.h"
 #include "Landscape.h"
+#include "PlantLife.h"
 #include "Realm.h"
 #include "Sapience.h"
 #include "Settlement.h"
@@ -21,15 +22,28 @@ struct RealmSetup {
     biome::Kind kind{};
 };
 
+// The land biome of a latitude (tenths of a degree), else the planet's home biome; -1: none.
+inline int placeBiome(const biome::Atlas& at,int latitude) {
+    const int b=biome::biomeAt(at,latitude,200);
+    return b>=0 && !biome::marine(at.biomes[std::size_t(b)].kind) ? b : landscape::home(at);
+}
+
+// The plants' year at that latitude (PlantLife.h): seasons of the same biome the weather follows.
+inline plantlife::Calendar plantCalendar(const Spec& spec,int latitude) {
+    biome::Planet planet;
+    planet.env=spec.environment;
+    const auto at=biome::atlas(planet);
+    const int b=placeBiome(at,latitude);
+    return b>=0 ? plantlife::calendar(at.biomes[std::size_t(b)]) : plantlife::Calendar{};
+}
+
 // latitude: tenths of a degree (the biome the weather follows); minds: Sapience.h minds("auto"...).
 inline RealmSetup buildRealm(const Spec& spec,living::World& world,int latitude,const std::string& minds,std::uint64_t seed=0x5245414cULL,int history=3) {
     RealmSetup out;
     biome::Planet planet;
     planet.env=spec.environment;
     const auto at=biome::atlas(planet);
-    int b=biome::biomeAt(at,latitude,200);
-    if (b>=0 && biome::marine(at.biomes[std::size_t(b)].kind)) b=-1;
-    if (b<0) b=landscape::home(at);
+    const int b=placeBiome(at,latitude);
     const auto climate=b>=0 ? weather::climate(at,b) : weather::climate(spec.environment);
     // The people start as settlers (huts around a hearth) where the land allows it.
     out.mind=settlement::awaken(spec.plans,spec.environment,0x50454f50ULL,sapience::minds(minds.c_str()),sapience::Stage::settler);

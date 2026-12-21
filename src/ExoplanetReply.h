@@ -8,6 +8,7 @@
 #include "Exoplanet.h"
 #include "ExoplanetBiosphere.h"
 #include "ExoplanetCatalog.h"
+#include "ExoplanetLifeless.h"
 #include "ExoplanetMinds.h"
 #include "ExoplanetOdds.h"
 #include "ExoplanetSources.h"
@@ -64,6 +65,7 @@ struct Options {
     std::vector<double> timeline;       // ages to show the planet at, Gyr
     int uncertainty=0;                  // samples of the catalogue errors (0: off)
     bool biosphere=false, biosphereCurves=false;   // probabilistic timelines (ExoplanetBiosphere.h)
+    bool lifeless=false, lifelessProfiles=false;    // the lifeless twin (ExoplanetLifeless.h)
     long long biosphereDraw=-1;         // seed of one sampled history (-1: none)
     int odds=0;                         // samples for the odds of life (ExoplanetOdds.h; 0: off)
     bool altered=false;                 // the request changes the catalogue planet
@@ -194,6 +196,17 @@ inline Input parse(const std::string& args,Options& o) {
                 if (n!=double((long long)n) || n<16 || n>256) throw std::invalid_argument("Expected odds true, false or 16..256 samples");
                 o.odds=int(n);
             } else throw std::invalid_argument("Expected odds true, false or 16..256 samples");
+        } else if (key=="lifeless") {
+            // true: the same planet had life never started, and which gases tell them apart;
+            // {"profiles": true} adds the gases by height (for spectra).
+            if (v.type==Value::Type::Bool) o.lifeless=v.b;
+            else if (v.isObject()) {
+                o.lifeless=true;
+                for (const auto& [k,x] : v.obj) {
+                    if (k=="profiles" && x.type==Value::Type::Bool) o.lifelessProfiles=x.b;
+                    else throw std::invalid_argument("Expected lifeless {profiles: bool}");
+                }
+            } else throw std::invalid_argument("Expected lifeless true, false or {profiles}");
         } else if (key=="organisms") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected organisms true or false");
             o.organisms=v.b;
@@ -543,6 +556,69 @@ inline Value levers(const Input& measured,const Planet& base) {
     return r;
 }
 
+// The lifeless twin: its climate, each gas living and lifeless, the routes to
+// oxygen without life and which pairs only life explains.
+inline Value lifelessValue(const Input& in,const Options& o) {
+    namespace l=lifeless;
+    namespace chem=photochem;
+    const auto t=l::twin(in);
+    auto num=[](double v) { return Value::number(number(v<1e-25 ? 0 : v)); };
+    auto out=Value::object();
+    out.set("method",Value::string(t.method));
+    if (!t.reason.empty()) out.set("reason",Value::string(t.reason));
+    auto dead=Value::object();
+    dead.set("climate",Value::string(t.dead.climate)).set("surfaceC",Value::number(number(value(t.dead,"surfaceK")-273.15)))
+        .set("pressurePa",num(value(t.dead,"pressurePa"))).set("carbonDioxidePpm",num(value(t.dead,"carbonDioxidePpm")));
+    if (t.alive) dead.set("surfaceLowC",Value::number(number(t.deadCoolK-273.15))).set("surfaceHighC",Value::number(number(t.deadWarmK-273.15)));
+    out.set("twin",std::move(dead));
+    if (t.method=="none") return out;
+    auto gases=Value::object();
+    auto gas=[&](const char* key,const l::Gas& g) {
+        auto x=Value::object();
+        if (t.alive) x.set("living",num(g.live));
+        x.set("lifeless",num(g.nominal)).set("low",num(g.low)).set("high",num(g.high));
+        if (t.alive) x.set("separates",Value::boolean_(g.separates));
+        gases.set(key,std::move(x));
+    };
+    gas("co2",t.co2); gas("o2",t.o2); gas("co",t.co);
+    if (t.method=="photochemistry") { gas("ch4",t.ch4); gas("h2",t.h2); gas("n2o",t.n2o); gas("o3Dobson",t.o3); }
+    out.set("gases",std::move(gases));
+    auto routes=Value::array();
+    for (const auto& r : t.routes) routes.push(Value::object().set("id",Value::string(r.id)).set("active",Value::boolean_(r.active)).set("text",Value::string(r.text)));
+    out.set("oxygenWithoutLife",std::move(routes)).set("oxygenLeftBar",num(t.oxygenLeftBar)).set("oxygenAfterSinksBar",num(t.oxygenAfterSinksBar));
+    if (t.solved[l::living]) {
+        auto pairs=Value::object();
+        pairs.set("oxygenMethane",Value::boolean_(t.oxygenPair)).set("methaneWithoutMonoxide",Value::boolean_(t.carbonPair))
+             .set("littleMonoxide",Value::boolean_(t.monoxideGap)).set("methaneNeededTmolYr",num(t.methaneNeeded/l::tmol))
+             .set("methaneFromRocksMaxTmolYr",num(t.methaneLimit/l::tmol));
+        out.set("pairs",std::move(pairs)).set("distinguishable",Value::boolean_(t.distinguishable));
+    }
+    if (o.lifelessProfiles && t.method=="photochemistry") {
+        auto runs=Value::object();
+        for (int r=0;r<l::runs;++r) {
+            if (!t.solved[r]) continue;
+            const auto& c=t.column[r];
+            auto x=Value::object();
+            auto list=[&](const char* key,auto f) { auto a=Value::array(); for (int i=0;i<chem::layers;++i) a.push(num(f(i))); x.set(key,std::move(a)); };
+            x.set("steady",Value::boolean_(c.steady));
+            list("pressurePa",[&](int i) { return c.pressurePa[i]; });
+            list("temperatureK",[&](int i) { return t.input[r].temperatureK[i]; });
+            list("heightKm",[&](int i) { return c.heightKm[i]; });
+            for (int q : {chem::CO2,chem::H2O,chem::O2,chem::O3,chem::CO,chem::CH4,chem::H2,chem::N2O,chem::NO2,chem::HNO3,chem::H2O2,chem::H2CO})
+                list(chem::names[q],[&](int i) { return c.mix[i][q]; });
+            runs.set(l::runNames[r],std::move(x));
+        }
+        out.set("profiles",std::move(runs));
+    }
+    auto notes=Value::array();
+    for (const auto& n : t.notes) notes.push(Value::string(n));
+    out.set("notes",std::move(notes));
+    auto sources=Value::array();
+    for (const char* x : l::ref::all) sources.push(Value::string(x));
+    out.set("sources",std::move(sources));
+    return out;
+}
+
 // The spread of every number from the catalogue errors (ExoplanetUncertainty.h).
 // When life would reach each stage, under the two readings of Earth's record
 // (ExoplanetBiosphere.h): the window, and per step the chance by the planet's
@@ -799,6 +875,7 @@ inline std::string reply(const std::string& args) {
     if (o.organisms) main.set("organisms",organismsValue(p));
     if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
     if (o.odds>0) main.set("odds",oddsValue(in,o));
+    if (o.lifeless) main.set("lifeless",lifelessValue(in,o));
     if (o.minds) main.set("minds",minds::json(minds::assess(in)));
     for (const auto& [k,v] : main.obj) out.set(k,v);
     if (o.levers) out.set("levers",levers(in,p));
