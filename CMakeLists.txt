@@ -186,6 +186,10 @@ foreach(mode IN ITEMS 0 1)
   find_package(Threads REQUIRED)
   target_link_libraries(exoplanet_biosphere${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_biosphere_${mode} COMMAND exoplanet_biosphere${mode} "${CMAKE_BINARY_DIR}/exoplanet-biosphere-${mode}.txt")
+  # Transit spectra and the JWST forecast (src/ExoplanetSpectrum.h, ExoplanetForecast.h).
+  add_executable(exoplanet_spectrum${mode} tests/ExoplanetSpectrum.cpp)
+  target_link_libraries(exoplanet_spectrum${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_spectrum_${mode} COMMAND exoplanet_spectrum${mode} "${CMAKE_BINARY_DIR}/exoplanet-spectrum-${mode}.txt")
   # The lifeless twin and its photochemistry (src/ExoplanetLifeless.h).
   add_executable(exoplanet_lifeless${mode} tests/ExoplanetLifeless.cpp)
   target_link_libraries(exoplanet_lifeless${mode} PRIVATE genesis_package${mode} Threads::Threads)
@@ -540,6 +544,9 @@ set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_
 add_test(NAME exoplanet_biosphere_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-biosphere-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-biosphere-1.txt")
 set_tests_properties(exoplanet_biosphere_parity PROPERTIES DEPENDS "exoplanet_biosphere_0;exoplanet_biosphere_1")
+add_test(NAME exoplanet_spectrum_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-spectrum-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-spectrum-1.txt")
+set_tests_properties(exoplanet_spectrum_parity PROPERTIES DEPENDS "exoplanet_spectrum_0;exoplanet_spectrum_1")
 add_test(NAME exoplanet_lifeless_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-lifeless-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-lifeless-1.txt")
 set_tests_properties(exoplanet_lifeless_parity PROPERTIES DEPENDS "exoplanet_lifeless_0;exoplanet_lifeless_1")

@@ -106,6 +106,7 @@ struct Input {
     // Bezard & de Bergh 2007) and a sulfuric-acid cloud deck (1 = Venus's,
     // ExoplanetCloud.h; only 0 or 1: the deck's temperature floor in the column
     // is for an optically thick deck). Not derived on other planets yet.
+    double distancePc=unknown;          // to the star: only the telescope forecast needs it (ExoplanetForecast.h)
     double waterVapourPpm=unknown, acidClouds=unknown;
     // Volatiles: Earth oceans of water before losses; atmosphere inventory vs Earth.
     double waterOceans=unknown, volatilesPermille=unknown;

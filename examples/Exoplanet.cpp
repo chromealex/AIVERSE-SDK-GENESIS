@@ -4,9 +4,13 @@
 //   genesis_exoplanet --validate     (the checks of docs/validation.md as a Markdown table)
 //   genesis_exoplanet --uncertainty [samples]   (every catalogue planet's spread from its catalogue errors, Markdown)
 //   genesis_exoplanet --photochem-case co2-sun|co2-trappist-1|earth|mars [seconds]   (a column for tools/validation/photochem_reference.py)
+//   genesis_exoplanet --spectrum-checks          (the checks of docs/spectrum.md as a Markdown table)
+//   genesis_exoplanet --spectrum-program [transits]   (the forecast of docs/forecast-trappist-1e.md)
+//   genesis_exoplanet --spectrum-case earth|trappist-1e   (an air and its spectrum for tools/validation/spectrum_lbl.py)
 //   genesis_exoplanet --method world '{"planet":"trappist-1f"}'   (any method; "planet" works in all of them)
 #include "ExoplanetCatalog.h"
 #include "ExoplanetLifelessCheck.h"
+#include "ExoplanetSpectrumCheck.h"
 #include "ExoplanetUncertainty.h"
 #include "ExoplanetValidation.h"
 #include <cstdio>
@@ -55,7 +59,25 @@ int main(int argc,char** argv) {
         std::cerr<<"cases: co2-sun, co2-trappist-1, earth, mars\n";
         return 2;
     }
-    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --uncertainty [samples] | --photochem-case <case> [seconds]\n"; return 2; }
+    if (argc==3 && std::string(argv[1])=="--spectrum-case") {
+        namespace check=genesis::exoplanet::spectrum::check;
+        std::cout<<check::dump(std::string(argv[2])=="earth" ? check::earth() : check::earthOnE(0.042,2.4e-5));
+        return 0;
+    }
+    if ((argc==2 || argc==3) && std::string(argv[1])=="--spectrum-program") {
+        std::cout<<genesis::exoplanet::spectrum::check::program(genesis::exoplanet::find("trappist-1e")->make(),argc==3 ? std::stod(argv[2]) : 15);
+        return 0;
+    }
+    if (argc==2 && std::string(argv[1])=="--spectrum-checks") {
+        std::cout<<"| check | model | published | |\n|---|---|---|---|\n";
+        for (const auto& r : genesis::exoplanet::spectrum::check::rows()) {
+            char b[400];
+            std::snprintf(b,sizeof b,"| %s | %.3g %s | %s | %s |\n",r.what.c_str(),r.ours,r.unit,r.source,r.ok() ? "pass" : r.known ? "known" : "FAIL");
+            std::cout<<b;
+        }
+        return 0;
+    }
+    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --uncertainty [samples] | --photochem-case <case> [seconds] | --spectrum-checks | --spectrum-program [transits] | --spectrum-case earth|trappist-1e\n"; return 2; }
     if (std::string(argv[1])=="--validate") {
         std::cout<<genesis::exoplanet::validation::markdown(genesis::exoplanet::validation::rows());
         return 0;
