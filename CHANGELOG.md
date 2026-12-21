@@ -232,6 +232,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+
+### Added: odds of life and minds in Studio and the atlas
+- `atlas` key `biosphere` (0/1): the exoplanet `biosphere` block in the reply and `odds` (both readings) on the tree nodes of life, photosynthesis, animals and minds; default reply unchanged.
+- Studio window «Экзопланета»: timeline of life as probabilities (table and curves per reading) and minds (odds, habitat, technology ladder); the atlas there asks for `biosphere` and `minds`.
 ### Animated world exports in genesis_wild (ROADMAP 4, 7, 9)
 
 - Export a gait sidecar with `examples/world.py --wild`. Set `GENESIS_WILD_FAUNA` to the output directory to load the first grazer or predator visual on the existing population.
