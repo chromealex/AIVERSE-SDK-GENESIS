@@ -40,9 +40,9 @@ lore.travellers(game.people(),game.peopleMs(),64,out);   // traders, carts, warb
 | hafting | knapping and a shaft (wood, bone, kelp) | 800 | forager | +6 % food, weapons +15 %, workshop |
 | weaving | fibre or kelp | 2000 | forager | +4 % food (storage: doubles in drought) |
 | ranged (bow, sling) | land, not a beak, hafting, wood or fibre | 3500 | forager | +6 % food, weapons +30 % |
-| pottery | a fire (land, air that burns, not a beak) and clay | 5500 | fire keeper | +6 % food (storage), kiln |
+| pottery | a fire (land, at least 16 % oxygen in the air, not a beak) and clay | 5500 | fire keeper | +6 % food (storage), kiln |
 | masonry | productive land, stone, coral or ice | 8000 | villager | stone huts, walls, stone circle |
-| metal | a fire in air with 85 % of Earth's oxygen or more, stone (ore), pottery | 12000 | farmer | +8 % food, weapons +40 %, forge |
+| metal | a fire in air with at least 18 % oxygen (`src/Fire.h`), stone (ore), pottery | 12000 | farmer | +8 % food, weapons +40 %, forge |
 | wheel | land, gravity up to 2.5 g, wood, hafting | 15000 | farmer | +4 % food, carts, reach x1.5 |
 
 Knowledge is the village's own (`Settlement.h`: it grows with the square root of the people); a
@@ -56,7 +56,7 @@ workshop adds a tenth, trade adds more. Food from techniques enters the village'
 | Earth's people, 3 g | no wheel |
 | Earth's people, -20 C | no pottery or metal (no clay); walls of stone |
 
-A sea people never fires pots or smelts metal; a beaked one never draws a bow.
+Fire follows the oxygen share of the air, not its partial pressure (`src/Fire.h`; Harper et al. 2016): a thick air with 15 % oxygen does not burn even with more O2 per square metre than Earth's. A sea people never fires pots or smelts metal; a beaked one never draws a bow.
 
 ## Building
 

@@ -41,6 +41,7 @@
 #include "Biome.h"
 #include "BodyPlan.h"
 #include "Evolution.h"
+#include "Fire.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -423,8 +424,8 @@ inline Culture culture(Mind& m,const bodyplan::Environment& e,std::uint64_t seed
     c.fire=false;
     c.stage=Stage::toolUser;
     if (m.age>=2*step) c.stage=Stage::toolMaker;
-    // Fire needs air to burn (O2 partial pressure near Earth's) and fuel to keep it.
-    const bool burns=land && f.oxygen>=750 && f.productivity>=150 && m.hands!=Hands::beak;
+    // Fire needs air to burn (an O2 share of at least 16 %, Fire.h) and fuel to keep it.
+    const bool burns=land && fire::lights(e.oxygen_permille,e.pressure_Pa) && f.productivity>=150 && m.hands!=Hands::beak;
     if (m.age>=4*step) {
         if (burns) { c.stage=Stage::fireKeeper; c.fire=true; }
         else c.stage=Stage::toolMaker;
