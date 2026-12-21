@@ -13,6 +13,8 @@
 //   seasonGrass     -> terraweave::GrassSpecies      (meadow species): straw share, seed heads
 //                      while green, wind flex from the planet; call it on the species as
 //                      authored for summer (it scales its head share); snow is Terra's snow bridge
+//   plantWind, foliageTint, plantState, bare -> one plan's ForestScene: its bend in Terra's units,
+//                      the month's leaf colour itself, each plant's size and leaf fall
 //   windMps         -> the same wind as metres per second for render::wind::SceneWind
 //   windScale...    -> SceneWind::metresPerMps / ForestScene hierarchical wind scale from the swing
 //
@@ -141,6 +143,67 @@ inline void seasonGrass(tw::GrassSpecies& g,const Plan& ground,const Phase& ph,c
     // Earth grass swings 200 mrad: flex 1000.
     g.flexPermille=uint32_t(std::clamp<I>(s.swingMrad*1000/200,100,2000));
     tw::validateGrassMeadow(tw::GrassMeadow{{g}});
+}
+
+// ---- a stand of one plan --------------------------------------------------------
+// For a ForestScene that holds a single plan (examples/scene/Terra.h keeps one scene per layer, so
+// spruces do not turn red with the bushes under them).
+
+// The wind of the moment as Terra's state, with the plan's own bend instead of the wind's speed: Terra
+// turns a vector of 50 m/s into 3 degrees of root lean, or into 3.5 m of the wind rig's reach at a
+// scale of 0.07 m per m/s, so the vector is the plan's bend in those units.
+//   rigged: trees with Terra's hierarchical wind. A twig tip moves with its trunk, branch and twig
+//           (flex 0.35 + 0.75 + 1.1 of the default WindProfile), together the plan's lean + swing.
+//   else:   whole-plant lean about the root (fronds, columns, rosettes), leaves flutter on top.
+inline tw::ForestWindState plantWind(const Air& a,const Plan& p,I ticksPerSecond,bool rigged) {
+    auto w=forestWind(a,p,ticksPerSecond);
+    const auto s=sway(p,a);
+    I v=0;   // cm/s of Terra's vector
+    if (rigged) {
+        // The rig slides vertices sideways and keeps no branch lengths, so storms saturate toward 90 mrad:
+        // beyond that low branches and small bushes stretch instead of bending.
+        I bend=s.leanMrad+s.swingMrad;
+        if (bend>50) bend=50+(bend-50)*40/(bend-50+40);
+        const I tipMm=std::max<I>(p.heightMm,1)*bend/1000;
+        v=tipMm*100/154;                                      // tip / 2.2 / 0.07 m per m/s, in cm/s
+        w.branchFlexPermille=1000;                            // the profile's own flex, not a second one
+        // The trunk's wave runs 0.6 + 1.4 x stiffness 0.85 times the rig's phase.
+        w.cycleTicks=uint32_t(std::clamp<I>(I(w.cycleTicks)*1790/1000,8,4096));
+    } else v=s.leanMrad*57296/1000*5000/3000;
+    w.maxLeanMilliDegrees=3000;
+    v=std::clamp<I>(v,1,4990);                                // never 0: Terra swaps shaders when the wind stops
+    w.xCmPerSec=int32_t(v*biome::sinT(a.directionTenths)/biome::unit);
+    w.zCmPerSec=int32_t(-v*biome::cosT(a.directionTenths)/biome::unit);
+    if (w.xCmPerSec==0 && w.zCmPerSec==0) w.xCmPerSec=1;
+    tw::validateForestWind(w);
+    return w;
+}
+
+// The foliage colour itself as Terra's tint, for leaves authored as a neutral grey of `neutral`
+// (linear permille). A ratio to the summer colour cannot say autumn: Terra caps tints at 2 and
+// materials at 1, while a dark green leaf turning red gains tenfold in red.
+inline tw::CanopyPhenology foliageTint(const Plan& p,const Phase& ph,I neutral) {
+    tw::CanopyPhenology out;
+    const auto now=crownColor(p,ph);
+    const auto t=[&](I c) { return uint32_t(std::clamp<I>(c*1000/std::max<I>(neutral,1),1,2000)); };
+    out.tintRPermille=t(now[0]); out.tintGPermille=t(now[1]); out.tintBPermille=t(now[2]);
+    tw::validateCanopyPhenology(out);
+    return out;
+}
+
+// One plant of a stand: its size against the drawn full size and whether it has shed its leaves.
+// Terra derives size and foliage from age, so the age says the size (250..1000 permille), and a
+// bare tree is one at the end of its foliage (aging 1000), which leaves its size alone.
+inline tw::PlantEnvironment plantState(I sizePermille,bool bare) {
+    tw::PlantEnvironment e;
+    e.matureTicks=1000;
+    e.ageTicks=uint64_t(std::clamp<I>((sizePermille-250)*1000/750,1,1000));
+    if (bare) e.lifespanTicks=e.ageTicks;
+    return e;
+}
+// Leaves fall tree by tree: is this one bare while the stand carries `leafPermille` of its foliage?
+inline bool bare(const Phase& ph,std::uint64_t key) {
+    return ph.deciduous && I(plantlife::detail::mixBits(key^0x6c656166ULL)%1000)>=ph.leafPermille;
 }
 
 } // namespace aiverse::genesis::plantlife::terra

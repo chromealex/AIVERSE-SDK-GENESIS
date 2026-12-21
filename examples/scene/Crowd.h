@@ -879,9 +879,11 @@ public:
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
     float treeM=320.f;                         // forest detail scale (quality::Look::treeM), read when the world is built
     int grassRing=5, grassPermille=1000;       // meadow ring and density (quality::Look), applied every frame
-    // Vegetation relative to the planet's balance at a point (living::World::vegetation): the
-    // TerraWeave forest thins out where grazers ate it down and regrows when it recovers.
+    // Vegetation relative to the planet's balance at a point (living::World::vegetation): plants
+    // thin out and shrink where grazers ate them down and grow back when the cell recovers.
     std::function<float(float,float)> vegetation;
+    // The year of the biome the scene stands in (PlantLife.h calendar), read when the world is built.
+    plantlife::Calendar calendar;
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
@@ -914,36 +916,51 @@ public:
         seaCm_=seaLevelCm(spec_,terrain_);
         const auto t=terrain_;
         heightCm_=[t](int64_t x,int64_t z) { return tw::heightAtCm(t,x,z); };
-        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM);
+        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM,calendar);
+        const auto* cover=spec_.plant("ground");
+        green_=cover ? std::clamp(float(cover->coverPermille)*.001f,0.f,1.f) : 0.f;
         materials_.bare=cover_<=0 && !spec_.trees;
         materials_.load(dev);
         if (materials_.textured) {
             // The planet's colours over the textures' own: base colour = wanted / texture mean.
-            const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
-            for (int k=0;k<4;++k) {
-                auto& m=materials_.materials[std::size_t(k)];
-                wantLinear_[std::size_t(k)]={std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
-                m.uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
-            }
-            frostShown_=-1;
-            applyFrost(0,false);
+            for (int k=0;k<4;++k)
+                materials_.materials[std::size_t(k)].uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
+            white_=-1;
+            paintGround(0,false);
         }
-        std::printf("terra ground %s, %d tree species, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
-            plants_.species,plants_.grass ? (plants_.meadow ? "plan meadow" : "terraweave classic") : "none");
+        std::printf("terra ground %s, %d plant models in %zu layers, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
+            plants_.species,plants_.layers.size(),plants_.grass ? (plants_.meadow ? "plan meadow" : "terraweave classic") : "none");
     }
 
-    // Frost on the bare ground (Weather.h `frostPermille`): water or CO2 ice whitens the textured
-    // ground materials in place (plants and the vertex-colour fallback keep their colours).
+    // The plants' year and the weather over the land, every frame. year: planet years from midwinter
+    // (living::World::yearPhase plus whole years); windMmS < 0: no weather, the planet's mean wind.
+    void live(float dt,double year,I windMmS=-1,I windTenths=0) {
+        terra::seasonPlants(plants_,year);
+        terra::blowPlants(plants_,dt,windMmS,windTenths);
+    }
+
+    // The ground's colour now: the ground plants' month, and white over it: frost (Weather.h
+    // `frostPermille`, water or CO2 ice) or the season's snow. Needs the terrain textures; the
+    // vertex-colour fallback follows the plants' month only.
     void frost(I permille,bool carbonDioxide) {
-        if (!materials_.textured) return;
-        // Patchy (hollows and stones stay dark), in tenths: tile materials are uploaded with the
-        // tile, so a change re-builds the tiles a few per frame (Land::update).
         // A thin frost on grain tops brightens the ground far more than its share of the area
         // (Viking Lander 2's frost was microns thick yet plainly white): square root of the cover.
-        const float f=std::round(std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*.85f*10.f)/10.f;
-        if (std::fabs(f-frostShown_)<.05f && carbonDioxide==frostCo2_) return;
-        applyFrost(f,carbonDioxide);
-        for (auto& [k,t]:tiles_) t.step=0;
+        // Under a sward it stays between the blades. Snow lies thicker and covers in proportion.
+        const float rime=std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*(.85f-.6f*green_), snow=float(plants_.groundPhase.snowPermille)*.00092f;
+        const float f=std::round(std::max(rime,snow)*20.f)/20.f;
+        const bool month=plants_.hasGround && plants_.meadowStep!=groundStep_;
+        if (!month && std::fabs(f-white_)<.01f && carbonDioxide==frostCo2_) return;
+        if (month) {
+            groundStep_=plants_.meadowStep;
+            const auto& c=plants_.groundPhase.color;
+            const float3 soil=soil_;
+            if (spec_.planned) {
+                grass_=mixc(soil,shown({float(c[0])*.001f,float(c[1])*.001f,float(c[2])*.001f},.9f),green_);
+                dry_=mixc(grass_,soil,.6f);
+            }
+            if (!materials_.textured) for (auto& [k,t]:tiles_) t.step=0;   // a few tiles a frame (update)
+        }
+        paintGround(f,carbonDioxide && rime>=snow);
     }
 
     void release(gfx::Device& dev) {
@@ -993,35 +1010,51 @@ public:
             if (t.model) {
                 render::ModelDraw m;
                 m.model=t.model.get();
+                m.materials=groundNow_.get();
                 m.flags=render::kDrawStatic;
                 r.drawModel(m);
             } else r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
         }
         terra::drawPlants(plants_,r);
-        return plants_.forest ? I(plants_.forest->stats().instances) : 0;
+        return plants_.instances();
     }
     std::size_t tiles() const { return tiles_.size(); }
-    std::array<I,3> treeLods() const { return {plants_.forest ? I(plants_.forest->stats().instances) : 0,I(plants_.species),0}; }
+    // Plants standing in each woody or formed layer of the plans, in their order (canopy, shrub, ground).
+    std::array<I,3> layerPlants() const {
+        std::array<I,3> n{};
+        for (std::size_t k=0;k<plants_.layers.size() && k<3;++k) n[k]=I(plants_.layers[k].forest->stats().instances);
+        return n;
+    }
+    const terra::Plants& plants() const { return plants_; }
     I grassPatches() const { return I(plants_.patches.size()); }
     I built() const { return built_; }
 
 private:
-    std::array<float3,4> wantLinear_{};
-    float frostShown_=-1;
+    float green_=0;                 // share of the ground under its plants
+    float white_=-1;
+    int groundStep_=-1;
     bool frostCo2_=false;
-    void applyFrost(float f,bool carbonDioxide) {
-        frostShown_=f; frostCo2_=carbonDioxide;
+    // Every tile draws with these (render::ModelDraw::materials), so a new colour needs no new tiles. A
+    // change allocates a new set and keeps the last one for the frame still in flight.
+    std::shared_ptr<const std::vector<render::Material>> groundNow_, groundBefore_;
+    void paintGround(float f,bool carbonDioxide) {
+        white_=f; frostCo2_=carbonDioxide;
+        if (!materials_.textured) return;
+        const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
         const auto ice=mineral::frostReflect(carbonDioxide);
         const float3 frost{float(ice[0])*1e-3f,float(ice[1])*1e-3f,float(ice[2])*1e-3f};
         for (int k=0;k<4;++k) {
             auto& m=materials_.materials[std::size_t(k)];
             // Rock faces hold less frost than flat ground.
             const float fk=k==3 ? f*.4f : f;
-            const float3 w=wantLinear_[std::size_t(k)]*(1-fk)+frost*fk;
+            const float3 linear{std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
+            const float3 w=linear*(1-fk)+frost*fk;
             const auto mean=materials_.mean[std::size_t(k)];
             m.baseColor={std::clamp(w.x/std::max(mean[0],.01f),0.f,3.f),std::clamp(w.y/std::max(mean[1],.01f),0.f,3.f),
                          std::clamp(w.z/std::max(mean[2],.01f),0.f,3.f),1};
         }
+        groundBefore_=groundNow_;
+        groundNow_=std::make_shared<const std::vector<render::Material>>(materials_.materials.begin(),materials_.materials.end());
     }
     struct Tile { render::Mesh mesh; std::unique_ptr<render::Model> model; int step=0, cx=0, cz=0; };
 
