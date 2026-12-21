@@ -34,6 +34,9 @@
 //      GENESIS_WILD_SCRIPT=slalom isolates a presentation copy on mirrored walking turns (offline),
 //      GENESIS_WILD_WALK_RECOVERY=0 disables the corrective step for comparison,
 //      GENESIS_WILD_SCRIPT=grazer|predator follows one individual through a six-second LOD sweep,
+//      GENESIS_WILD_SCRIPT=leap|climb|dig finds an animal doing that and follows it from 2 s before
+//      (offline, needs GENESIS_WILD_REALM=0),
+//      GENESIS_WILD_GULLIES=0 leaves out the dry gullies cut into the terrain (offline),
 //      GENESIS_WILD_ALARM=1 raises one local hazard beside the followed animal (offline only),
 //      GENESIS_WILD_ANGLE=<degrees> offsets the tracking camera from the initial heading (-70),
 //      GENESIS_WILD_FAUNA=<world.py --wild directory> substitutes grazer-0 and predator-0 visuals,
@@ -350,7 +353,9 @@ struct App {
         if (!regional) std::puts("wild bodies: planetary plans");
         small.release(*dev);   // its map points into the atlas that goes now
         landscape::Map map;
-        const auto ground=forageGround(spec,&visualAtlas,&map);
+        auto ground=forageGround(spec,&visualAtlas,&map);
+        // GENESIS_WILD_GULLIES=0: smooth hills only. A net session always has them: all peers share the ground.
+        if (net.on() || envInt("GENESIS_WILD_GULLIES",1)) ground=gullied(std::move(ground),WildNet::kSeed);
         const auto drop=seaAndSwarms(ground,map);
         living::Config cfg=wildConfig(spec,quality::config(netSim ? quality::profile(*netSim).sim : prof.sim));
         // GENESIS_WILD_YEAR=0..1: the year's phase at the start, from midwinter (0.5: midsummer).
@@ -743,7 +748,58 @@ struct App {
     }
 
     bool trial() const { return (script=="slalom" || script=="turntrot") && !net.on(); }
-    bool followAnimal() const { return script=="grazer" || script=="predator" || trial() || compareForms(); }
+    bool followAnimal() const { return script=="grazer" || script=="predator" || trial() || compareForms() || terrainShow(); }
+    bool terrainShow() const { return (script=="leap" || script=="climb" || script=="dig") && !net.on() && !realm; }
+
+    // GENESIS_WILD_SCRIPT=leap|climb|dig: runs the world on until a grazer or predator does it near
+    // the camera, then rewinds two seconds and follows that animal. The animals act on their own; a
+    // herd standing by broken ground is only startled now and then so that it runs.
+    void findOnTerrain() {
+        const auto wanted=script=="leap" ? traverse::Motion::jump : script=="climb" ? traverse::Motion::climb : traverse::Motion::dig;
+        bool drawn=false;   // wait for the bakes: the search shows real bodies only
+        for (const auto& a:wild->agents()) drawn|=painter.bodyReady(*wild,a) && wild->species()[a.species].terrain.active;
+        if (!drawn) return;
+        std::vector<snap::Bytes> past;
+        for (int t=0;t<12000;++t) {
+            if (t%30==0) {
+                past.push_back(wild->snapshot());
+                if (past.size()>3) past.erase(past.begin());
+            }
+            if (wanted!=traverse::Motion::dig && t%450==60)
+                for (const auto& a:wild->agents()) if ((a.id^std::uint64_t(t))%7==0) wild->hazard(a.x-4,a.z-3,6);
+            if (const int stay=wanted==traverse::Motion::dig ? 3600 : 900; t%stay==stay-1) {
+                // Nothing here: look 200 m further along a spiral.
+                const float k=float(t/stay+1), r=110.f*std::sqrt(k)+60.f;
+                for (float turn=0;turn<6.f;turn+=.4f) {
+                    const float x=player.x+r*std::cos(2.4f*k+turn), z=player.z+r*std::sin(2.4f*k+turn);
+                    if (wild->height(x,z)<wild->sea()+1.5f) continue;
+                    auto at=player; at.x=x; at.z=z; at.y=wild->height(x,z);
+                    wild->setPlayer(at);
+                    past.clear();
+                    break;
+                }
+                for (int i=0;i<120;++i) wild->step();
+            }
+            wild->step();
+            // The rewind does not repeat the startle: the last one must lie before it.
+            if (past.size()<3 || (wanted!=traverse::Motion::dig && t%450>=60 && t%450<155)) continue;
+            for (const auto& a:wild->agents()) {
+                if (a.motion!=wanted || a.young || !painter.bodyReady(*wild,a)) continue;
+                if (wanted==traverse::Motion::jump && a.motionT<1) continue;
+                painter.watch=a.id;
+                wild->restore(past.front());
+                player=wild->player();
+                cam.yaw=a.yaw+float(envInt("GENESIS_WILD_ANGLE",-70)%360)*.017453293f;
+                scriptT=0;
+                std::printf("found %s: %s %llu after %.0f s\n",traverse::name(wanted),
+                    bodyplan::name(wild->species()[a.species].niche),(unsigned long long)a.id,wild->time());
+                return;
+            }
+        }
+        const auto& st=wild->stats();
+        std::printf("no %s found: %lld agents, %lld leaps, %lld climbs, %lld digs\n",script.c_str(),(long long)st.agents,
+            (long long)st.leaps,(long long)st.climbs,(long long)st.digs);
+    }
 
     // Frame the same hot agent after the simulation has stepped. The camera moves,
     // the animal keeps its own trajectory and the profile still chooses the LOD.
@@ -751,8 +807,12 @@ struct App {
         const auto role=script=="predator" ? bodyplan::Niche::predator : bodyplan::Niche::grazer;
         std::optional<living::Instance> best;
         float score=1e9f;
+        if (terrainShow() && !painter.watch) {
+            findOnTerrain();
+            if (!painter.watch) return;
+        }
         for (const auto& a:wild->agents()) {
-            if (wild->species()[a.species].niche!=role) continue;
+            if (wild->species()[a.species].niche!=role && painter.watch!=a.id) continue;
             if (painter.watch==a.id) { best=a; break; }
             const float distance=std::hypot(a.x-player.x,a.z-player.z);
             const float cost=distance+(a.speed<.1f ? 60.f : 0.f);
@@ -795,7 +855,7 @@ struct App {
         const float distantPx=std::max(1.f,.7f*look.lodPx[1]);
         const float farM=std::clamp(h*focal/distantPx,nearM,600.f);
         const float t=std::clamp((float(std::fmod(scriptT,6.0))-1.f)/4.f,0.f,1.f);
-        const float w=specimen || envInt("GENESIS_WILD_CLOSE",0) ? 0.f : .5f-.5f*std::cos(t*6.2831853f);
+        const float w=specimen || terrainShow() || envInt("GENESIS_WILD_CLOSE",0) ? 0.f : .5f-.5f*std::cos(t*6.2831853f);
         cam.target={a.x,a.y+h*.56f,a.z};
         cam.distance=nearM*std::pow(farM/nearM,w);
         if (specimen) {
@@ -803,7 +863,7 @@ struct App {
             a.px=h*focal/nearM;
             *specimen=a;
         }
-        cam.pitch=.15f+.32f*w;
+        cam.pitch=terrainShow() ? .36f : .15f+.32f*w;   // from above the rim of a gully
         for (int i=0;i<12;++i) {
             const float3 eye=cam.eye();
             if (eye.y>=wild->height(eye.x,eye.z)+.4f) break;

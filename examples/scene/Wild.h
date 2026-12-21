@@ -130,6 +130,39 @@ struct HeightCache {
 };
 } // namespace detail
 
+// Dry gullies cut into a ground by run-off: winding channels 1.5 to 3 m wide and up to 1.2 m deep
+// that come and go across the land, none within 1.5 m above the sea. The base terrain is smooth hills;
+// these are what its animals leap at a run and scramble through at a walk (src/Traverse.h).
+// Plain arithmetic on hashed lattice values: the same bits on every OS.
+inline living::Ground gullied(living::Ground g,std::uint64_t seed) {
+    auto noise=[](std::uint64_t s,float x,float z,float period) {
+        x/=period; z/=period;
+        const float fx=std::floor(x), fz=std::floor(z), u=x-fx, v=z-fz;
+        const int i=int(fx), j=int(fz);
+        auto at=[&](int a,int b) { return 2*living::detail::unit(living::detail::mix(living::detail::key(a,b)^s))-1; };
+        const float a=u*u*u*(u*(u*6-15)+10), b=v*v*v*(v*(v*6-15)+10);
+        return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+    };
+    const std::uint64_t line=living::detail::mix(seed^0x67756c6c79ULL), where=living::detail::mix(line);
+    g.height=[noise,line,where,base=std::move(g.height),sea=g.sea](float x,float z) {
+        const float h=base(x,z);
+        const float dry=std::clamp((h-sea-1.5f)/2.f,0.f,1.f);
+        float size=std::clamp(noise(where,x,z,130)*2.5f+.6f,0.f,1.f)*dry;
+        if (size<=.05f) return h;
+        // Distance to the zero line of a slow noise, from its value and slope; bent by a faster one.
+        auto bent=[&](float u,float v) { return noise(line,u,v,75)+.35f*noise(line^1,u,v,31)+.1f*noise(line^2,u,v,13); };
+        const float n=bent(x,z), e=.5f;
+        const float gx=(bent(x+e,z)-n)/e, gz=(bent(x,z+e)-n)/e, slope=std::sqrt(gx*gx+gz*gz);
+        // Where the noise is flat its zero line widens into a basin: the channel runs out there.
+        size*=std::clamp((slope-.006f)/.008f,0.f,1.f);
+        if (size<=.05f) return h;
+        const float d=std::fabs(n)/slope;
+        const float half=.75f+.75f*size;
+        return h-1.2f*size*std::clamp((half+.3f-d)/.8f,0.f,1.f);
+    };
+    return g;
+}
+
 // The ground of a game frame: the exact terrain sampled once on a 1 m grid in lazily filled 32 m
 // blocks and read bilinearly. Equal to `exact` at whole metres (where the near terrain tiles have their
 // vertices), within the 1 m mesh's own error between them, and far cheaper than TerraWeave noise for the

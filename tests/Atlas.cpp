@@ -200,6 +200,24 @@ void stableIds() {
     invoke(R"({"planet":"earth","resolve":"a1"})",false);
     invoke(R"({"planet":"earth","resolve":[1]})",false);
 }
+
+// biosphere:1 puts the odds of each stage (both readings of Earth's record) on its tree node.
+void biosphereOdds() {
+    const auto a=atlas(R"({"planet":"earth","biosphere":1})");
+    CHECK(a["biosphere"]["hypotheses"].arr.size()==2 && a["biosphere"]["window"]["endGyr"].num()>4.57);
+    int marked=0;
+    for (const auto& n:a["tree"].arr) {
+        if (!n.find("odds")) continue;
+        ++marked;
+        const auto& o=n["odds"];
+        CHECK(o["gated"]["ever"].num()>0 && o["gated"]["ever"].num()<=1 && o["hard"]["ever"].num()<=o["gated"]["ever"].num());
+        if (n["id"].str()=="life") CHECK(o["step"].str()=="life" && o["gated"]["medianGyr"].num()<1);
+        if (n["id"].str()=="animals") CHECK(o["step"].str()=="animals" && o["gated"]["medianGyr"].num()>3);
+    }
+    CHECK(marked>=2);   // life and photosynthesis; animals when the tree has an animals clade (planet mode)
+    CHECK(!atlas(R"({"planet":"earth"})").find("biosphere"));
+    invoke(R"({"planet":"earth","biosphere":2})",false);
+}
 } // namespace
 
 int main(int argc,char** argv) {
@@ -208,6 +226,7 @@ int main(int argc,char** argv) {
         earth();
         others();
         stableIds();
+        biosphereOdds();
         if (argc>1) std::ofstream(argv[1])<<dumped;
         std::cout<<"atlas ok\n";
         return 0;
