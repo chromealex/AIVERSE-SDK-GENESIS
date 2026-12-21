@@ -97,7 +97,7 @@ muscles; the protocol had not said so. It helps the model and changes no verdict
 | cold-blooded animals as light as warm-blooded | a cold-blooded walker grows until it eats what the warm-blooded one does: 5.2 times at 70 kg, 6.0 at 31.5 kg | field metabolic rates of Nagy 2005, not the islands | partly: the size of the step was not fitted to the island row |
 | warm blood priced out of deserts; tundra animals too small | food on hand enters mass and the price of warm blood as its square root | the exponent the islands give for land area; food is production times area | no: chosen after seeing the desert miss |
 | legs too thin on small bodies, too thick on giants | leg width as mass^3/8 | elastic similarity, McMahon 1973 | weakly: a theory known to describe these bones |
-| bodies 2-3 times larger than their own mass (found by the strength check of the meshes, not by a row here) | walkers' trunks hold 70 % of the mass; a 70 kg grazer is 0.93 m long instead of 1.19 m | density of water | no: the two trunk rows are calibrations |
+| bodies 2-3 times larger than their own mass (found by the strength check of the meshes, not by a row here) | walkers' trunks hold 70 % of the mass; a 70 kg grazer is 0.93 m long instead of 1.19 m | density of water | yes, on the finished meshes ([mechanics.md](mechanics.md)), which the repair did not measure: 71 kg for the 70 kg grazer (243 kg before), 31 kg for the 31.5 kg predator (109 kg before). The two trunk rows are calibrations |
 
 ## What still misses
 
