@@ -99,6 +99,12 @@ muscles; the protocol had not said so. It helps the model and changes no verdict
 | legs too thin on small bodies, too thick on giants | leg width as mass^3/8 | elastic similarity, McMahon 1973 | weakly: a theory known to describe these bones |
 | bodies 2-3 times larger than their own mass (found by the strength check of the meshes, not by a row here) | walkers' trunks hold 70 % of the mass; a 70 kg grazer is 0.93 m long instead of 1.19 m | density of water | yes, on the finished meshes ([mechanics.md](mechanics.md)), which the repair did not measure: 71 kg for the 70 kg grazer (243 kg before), 31 kg for the 31.5 kg predator (109 kg before). The two trunk rows are calibrations |
 
+Bodies this heavy failed the strength check at first: sprawling legs of a 339 kg grazer and
+its neck were too weak. Cold-blooded walkers over 100 kg now stand upright, and large
+grazers carry shorter necks and smaller heads. On seven hot planets one body of fourteen
+still fails (the 114 kg predator of a dim warm one, neck), where the measured neck section
+is less than half that of its neighbours in size.
+
 ## What still misses
 
 - **Large cold-blooded grazers.** Equal food gives 5.2 times the mass, islands show about
