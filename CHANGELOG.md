@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `genesis_wild`: forest and meadow live through [PlantLife](docs/plantlife.md): the weather's wind bends every layer by its own plan, leaves open, turn and fall tree by tree with the biome's months, snow covers the ground, and each plant's size follows its age and its ecology cell's biomass (`plantlife::stand`). Plans that are not trees get their own bodies (`examples/scene/Forms.h`): palms, cacti, rosettes, snap traps, pitchers, cushions. New `plantlife::blowing`, `terra::plantWind`, `foliageTint`, `plantState`, `bare`; environment `GENESIS_WILD_PLANT_WIND`, `GENESIS_WILD_BIOMASS`.
+
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.

@@ -190,7 +190,7 @@ AO PRISMA включён по умолчанию с профиля high (пол�
 **Жизнь растений** `src/PlantLife.h` ([docs/plantlife.md](docs/plantlife.md)): ветер планеты качает
 растения (частота, наклон, порывы, бегущие по роще, дрожь листьев), рост до полного размера за годы
 и самообновление древостоя, листопад, осенний цвет, сухая трава, цветение и снег по месяцам биома;
-целочисленно, для поворота узла и tint экземпляра. Подключено к демо-сцене; для Terra движка — мост `src/PlantLifeTerra.h` (ветер `ForestWindState`, фенология `CanopyPhenology`, `GrassSpecies`), в `genesis_wild` — вместе с переводом мира на Terra.
+целочисленно, для поворота узла и tint экземпляра. Подключено к демо-сцене; для Terra движка — мост `src/PlantLifeTerra.h` (ветер `ForestWindState`, фенология `CanopyPhenology`, `GrassSpecies`). В `genesis_wild` каждый ярус планов — свой лес Terra: ветер погоды, осень, листопад и снег по месяцам биома, размер из возраста и биомассы клетки (`plantlife::stand`); пальмы, кактусы, розетки, ловушки, кувшинки и подушки — `examples/scene/Forms.h`.
 
 **Экспорт в Blender, Unity, Unreal** `genesis_export` ([docs/export.md](docs/export.md)): вид или
 целый мир (`genesis_export world earth out/`) в GLB и USD/USDZ (`--usdz`) с именованными костями и материалами, началом
