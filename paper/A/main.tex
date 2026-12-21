@@ -53,7 +53,7 @@ simulations of tidally locked planets and JWST thermal-emission constraints on 1
 (19 of 20 bodies recovered in leave-one-out, the lava worlds included). Its own column puts the outer
 habitable-zone edge within 5\,\% of \citet{kopparapu14} around a Sun-like star and the runaway edge of a locked
 planet at 1.59~$\Searth$ (1.63 in CAM3). We list where it fails: a dry thick CO$_2$ atmosphere of a locked
-planet (THAI Ben2) and, by 13\,\%, the outer edge under M dwarfs.
+planet (THAI Ben2), by 13\,\% the outer edge under M dwarfs and by 14\,\% the runaway edge of a 7200~K star.
 Propagating the catalogue's one-sigma errors shows that measurement uncertainty alone decides the
 verdict for TRAPPIST-1~e, Kepler-186~f, Kepler-452~b and Teegarden's Star~b, while Proxima~b,
 LHS~1140~b and K2-18~b are robust. The model, its tests and every figure are reproducible
@@ -148,7 +148,7 @@ r = s\,\left(\frac{v_\mathrm{esc}}{11.19\ \mathrm{km\,s^{-1}}}\right)^{n}
 \Big/ \frac{\int L_\mathrm{XUV}\,dt/a^2}{(\int L_\mathrm{XUV}\,dt/a^2)_\oplus},
 \end{equation}
 the form of the cosmic shoreline \citep{zahnle17}. The constants $s=2.82$, $n=3.25$, $q=2.5$ are
-fitted to JWST and Solar System bodies (\S\ref{sec:shoreline}).\regen
+fitted to JWST and Solar System bodies (\S\ref{sec:shoreline}).
 Where the host's X-ray luminosity has been measured (12 hosts and the Sun), today's XUV comes from it:
 the EUV is scaled from the X-ray surface flux, $F_\mathrm{EUV}/F_\mathrm{X}=460\,F_\mathrm{X}^{-0.425}$
 \citep{king18}, relative to the Sun treated the same way ($L_\mathrm{X}=10^{27.35}$~erg\,s$^{-1}$,
@@ -175,7 +175,7 @@ or the 8~bar cap; a Mars-size stagnant lid \citep{kite09} keeps 1\,\% of its car
 linear ramp between 0.3 and 0.6~M$_\oplus$ (an assumption).
 On a magma-ocean planet (\S\ref{sec:retention}) there is no liquid water and no weathering, so the
 kept carbon stays in the air as CO$_2$: 55~Cnc~e carries 580~bar, TOI-561~b 0.34~bar. Volcanic
-resupply of solid planets beyond the steady outgassing rate is not modelled.\regen
+resupply of solid planets beyond the steady outgassing rate is not modelled.
 
 \subsection{Radiative--convective column}\label{sec:column}
 The climate is a single 40-layer column: a moist adiabat (a steam branch above 50\,\% vapour),
@@ -198,8 +198,8 @@ Earth-like amounts; for airs richer in CO$_2$ we add to it the difference betwee
 \citep{meador80} with delta scaling \citep{joseph76} and the ExoRT CO$_2$ and H$_2$O $k$-distributions and
 CO$_2$--CO$_2$ shortwave absorption \citep{wolf22} at the air's CO$_2$ share and at 420~ppm, with a
 10-column entry for the thickest airs. A star's spectrum is the Kurucz solar spectrum reshaped per band
-by the ratio of Planck functions, then, from 4500~K down to 2600~K, by the band shares of BT-Settl
-model spectra \citep{allard12} (faded out linearly up to 5772~K), so the Sun keeps its spectrum exactly.
+by the ratio of Planck functions; from 4500~K down to 2600~K the band shares of BT-Settl
+model spectra \citep{allard12} replace the Planck shape (faded out linearly up to 5772~K), so the Sun keeps its spectrum exactly.
 Ozone follows the model's own oxygen \citep{segura03}. \textbf{Clouds:} the cover and its
 longwave and shortwave effects are set by Earth's measured radiation budget \citep{loeb18},
 scaled by wetness and held fixed with temperature (no cloud feedback). \textbf{Locked planets:}
@@ -308,7 +308,7 @@ Against PyRADS line by line \citep{koll18} on the column's own profiles for 85 a
 (210--360~K, 0--1\,\% CO$_2$, 0.3--3~bar, wet and dry), outgoing longwave radiation is within
 4.1~W\,m$^{-2}$ rms and 3.8\,\% at worst, the worst cases hot ($\ge340$~K) and CO$_2$-rich
 (Table~\ref{tab:lbl}, Figure~\ref{fig:lbl}). The clear-sky feedback near 290~K is
-1.94~W\,m$^{-2}$\,K$^{-1}$ (line by line 2.00), and doubling CO$_2$ gives 3.62~W\,m$^{-2}$ (3.85; the
+1.94~W\,m$^{-2}$\,K$^{-1}$ (line by line 2.00), and doubling CO$_2$ gives 3.61~W\,m$^{-2}$ (3.85; the
 correlated-$k$ assumption across the 15~\textmu m band). The collision pairs are within 1.8\,\% of
 line by line on Titan with and without its CH$_4$, 3 and 10~bar N$_2$, N$_2$+20\,\% H$_2$ and 5~bar H$_2$.
 
@@ -319,7 +319,7 @@ line by line on Titan with and without its CH$_4$, 3 and 10~bar N$_2$, N$_2$+20\
 OLR rms, 85 airs & 4.07 & 0 & W\,m$^{-2}$ \\
 Largest OLR error & 3.8 & 0 & \% \\
 $d\mathrm{OLR}/dT$, 280--300 K & 1.94 & 2.00 & W\,m$^{-2}$\,K$^{-1}$ \\
-2$\times$CO$_2$ at 290 K & 3.62 & 3.85 & W\,m$^{-2}$ \\
+2$\times$CO$_2$ at 290 K & 3.61 & 3.85 & W\,m$^{-2}$ \\
 Pairs, worst of 6 dry airs & 1.8 & 0 & \% \\
 \enddata
 \end{deluxetable}
@@ -391,7 +391,7 @@ deck, SAM \citep{yang23}, CAM3 and ExoCAM. The two SAM points marked with crosse
 \subsection{Habitable-zone edges}\label{sec:hz}
 Set up as the 1D models are (1~bar N$_2$, 330~ppm CO$_2$, saturated, ground 0.32, no clouds), the
 column's steam emission limit is 272.7~W\,m$^{-2}$ (1D models $\sim$280; \citealt{goldblatt13}), and the
-runaway flux it implies is within 5--7\,\% of \citet{kopparapu14} from 2600 to 5780~K
+runaway flux it implies is within 4--7\,\% of \citet{kopparapu14} from 2600 to 5780~K
 (Table~\ref{tab:hz}, Figure~\ref{fig:hz}). It is 14\,\% low at 7200~K, where the shortwave tables end
 before the steam air's Rayleigh reflection matters. At the outer edge, 8~bar of CO$_2$ over a 273~K
 surface puts the column's edge at 0.375~$\Searth$ for the Sun (0.356 in \citealt{kopparapu14}) and the
@@ -435,7 +435,7 @@ lava worlds). The fit searches $s$, $n$ and $q$ to minimise the bodies outside t
 decades outside, then to maximise the smallest margin; since $q$ also sets the water lost to escape,
 the climate is solved at each $q$. $s=2.82$, $n=3.25$, $q=2.5$ places all 20 bodies inside, with
 0.47~dex of room at the tightest; the plateau spans $s=1.78$--5.62, $n=2.5$--4.5, $q=2$--5
-(Figure~\ref{fig:shoreline}). Refitting without each body predicts it correctly for 19 of 20\regen;
+(Figure~\ref{fig:shoreline}). Refitting without each body predicts it correctly for 19 of 20;
 the miss is LTT~1445~A~b (0.95~bar when held out). It has the highest escape velocity of the bare rocks
 (16.6~km\,s$^{-1}$) at the lowest dose among them, so nothing else holds the line there; its 15~$\mu$m
 eclipse (528~K, at most $\sim$0.1~bar; \citealt{ih26}) confirms the band, and LTT~1445~A~c and
@@ -444,22 +444,23 @@ that strips the bare rocks leaves the lava worlds air (15 of 20); with the lava 
 sample has no upper bound but Venus, and Mars and Venus fail when held out (15 of 18). 55~Cnc~e keeps
 580~bar for any shelter above $\sim$10; TOI-561~b, whose star has no X-ray measurement, keeps
 0.34~bar and needs a shelter of $\gtrsim300$. The hottest bare rock, GJ~367~b, sits 2\,\% below the
-solidus. The fit leaves TRAPPIST-1~e, f and g with 0.017, 1.3 and 0.37~bar.\regen
+solidus. The fit leaves TRAPPIST-1~e and f with 0.017 and 1.3~bar, and g with 0.37~bar before its degassed CO$_2$
+builds up (\S\ref{sec:catalogue}).
 
 \paperfig{fig7-shoreline}{fig:shoreline}{Escape velocity against cumulative XUV dose relative to Earth, with
 the fitted shoreline ($s=2.82$, $n=3.25$). Symbols: JWST rocky planets, Solar System bodies, lava worlds;
 leave-one-out misses circled.}
 
 \subsection{Catalogue planets and their uncertainty}\label{sec:catalogue}
-Table~\ref{tab:catalogue} gives the 15 catalogue bodies with the spread from their published errors
+Table~\ref{tab:catalogue} gives the 12 catalogue exoplanets with the spread from their published errors
 (256 samples). Errors alone decide the verdict for several planets: TRAPPIST-1~e sits between frozen and
 temperate (44 and 46\,\% of samples) and loses its air in 10\,\%; TRAPPIST-1~f keeps its air in every sample,
 with plants in four fifths; TRAPPIST-1~g, whose plate tectonics lets degassed CO$_2$ build up under
-ice, thaws at $\sim$4.1~bar in every sample; Kepler-186~f splits frozen and temperate; Kepler-442~b and Kepler-452~b span frozen
-to runaway because orbit, radius and star are known to 20--30\,\%; Teegarden's Star~b ranges from
-airless to runaway. Proxima~b, LHS~1140~b and K2-18~b keep their verdict in every sample.
+ice, thaws at $\sim$4.1~bar in every sample; Kepler-186~f splits frozen and temperate; Kepler-442~b spans frozen to runaway and Kepler-452~b
+temperate to runaway (or a giant star) because orbit, radius and star are known to 20--30\,\%; Teegarden's Star~b ranges from
+airless to runaway. Proxima~b and LHS~1140~b keep their verdict in every sample, K2-18~b in 99\,\%.
 Figure~\ref{fig:verdicts} shows the shares; Figure~\ref{fig:timelines} follows each planet through
-its star's life.\regen
+its star's life.
 
 \begin{deluxetable*}{lrrrll}
 \tablecaption{Catalogue planets: median (16--84\,\%) of 256 samples of the catalogue errors.\label{tab:catalogue}}
@@ -498,7 +499,7 @@ verdicts above.
 \item \textbf{One column.} The model is a global mean with a warmest belt and, for locked planets, a
 day and night side from a scaling. Heat transport, sea-ice dynamics and cloud feedbacks are absent;
 clouds are Earth's at every temperature (with the locked deck the exception).
-\item \textbf{Thick CO$_2$ airs.} THAI Ben2, dry under 1~bar of CO$_2$, is 27~K too warm with the right
+\item \textbf{Thick CO$_2$ airs.} THAI Ben2, dry under 1~bar of CO$_2$, is 28~K warmer than the GCM mean with the right
 albedo: a fixed stratosphere without near-infrared heating by height and without a night-side inversion.
 Under M dwarfs the 8~bar column edge is still 13\,\% inside the 1D models'. Frozen planets build up CO$_2$ only with plate
 tectonics, and the switch between 0.3 and 0.6~M$_\oplus$ is an assumption.
@@ -542,7 +543,7 @@ Zenodo with DOIs \todo{DOIs for GENESIS and AIVERSE releases; CITATION.cff}.
 
 A deterministic one-column pipeline with published physics at each step reproduces Earth from its
 astronomy within 4~K, Mars, Venus and Titan within 9~K, three of four THAI cases, the runaway edge
-within 7\,\% for most stars, the outer edge within 8\,\% around a Sun-like star, the runaway edge of a
+within 7\,\% for most stars, the outer edge within 5\,\% around a Sun-like star, the runaway edge of a
 locked planet within 3\,\% of CAM3, the atmospheric non-detections of 13 JWST rocky planets and the
 atmospheres of two lava worlds, with
 nothing tuned to the temperature of any of them. Its misses are concentrated in a dry thick CO$_2$ air
