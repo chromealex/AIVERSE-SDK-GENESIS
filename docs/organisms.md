@@ -15,7 +15,8 @@ number that nobody knows.
 
 `organisms.groups[]` gives for each group `atMeanTemperature`,
 `anywhereOnSurface` (between the coldest and the warmest part), `underIce`, the
-`limit` (every reason that rules it out), its `limits` and their `sources`. With `uncertainty`,
+`limit` (every reason that rules it out), `acidityOpen` (part of the ocean's possible
+pH is outside the limits), its `limits` and their `sources`. With `uncertainty`,
 `uncertainty.organismsPermille` gives the share of the samples of the catalogue
 errors inside each group's limits.
 
@@ -41,7 +42,13 @@ Each end is the most extreme condition at which growth has been measured
 * The highest-pressure and the hottest records are different organisms.
   Two extremes at once usually kill earlier (Harrison et al. 2013, Trends
   Microbiol. 21, 204), so these limits err on the side of "viable".
-* Not modelled: pH, membrane-destroying (chaotropic) salts, ultraviolet,
+* pH of a planet's ocean is a range, see below; for the places on Earth it is the
+  published value. Limits on pH, one organism at a time: methanogens 4.0–10.2 (Bräuer
+  et al. 2006; Khomyakova et al. 2023), bacteria 0.29–12.5 (Hynek et al. 2018;
+  Merino et al. 2019), cyanobacteria 4.0–11.4 (Brock 1973; Yi et al. 2024), algae
+  0.2–12 (Toplin et al. 2008; Roesler et al. 2002), animals 2.7–10 (a rotifer,
+  Weisse et al. 2013; nematodes, Shih et al. 2019), any cell −0.06–12.5 (Merino et al. 2019).
+* Not modelled: membrane-destroying (chaotropic) salts, ultraviolet,
   nutrients, hydrogen supply, toxic gases other than CO2 for animals.
 
 ## Checked on Earth
@@ -61,16 +68,84 @@ forbid what was not. Venus's droplets are the one row nobody has sampled.
 | Asale karst hole, Danakil | any-cell | yes | viable | agrees | Moors et al. 2023: ATP in cultures |
 | Gaet'ale Pond, Danakil | any-cell | no | not viable | agrees | Belilla et al. 2019, Nat. Ecol. Evol. 3, 1552: no cells, genes or cultures; water activity from Moors et al. 2023 |
 | Black Lake, Danakil | any-cell | no | not viable | agrees | Belilla et al. 2019, Nat. Ecol. Evol. 3, 1552: no cells, genes or cultures; water activity from Moors et al. 2023 |
-| central green pool, Dallol | any-cell | no | viable | known miss | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH near -0.5, which these limits do not know |
-| left green pool, Dallol | any-cell | no | viable | known miss | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH near -0.5, which these limits do not know |
-| right yellow pool, Dallol | any-cell | no | viable | known miss | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH near -0.5, which these limits do not know |
+| central green pool, Dallol | any-cell | no | not viable | agrees | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH -0.5 to -0.4 |
+| left green pool, Dallol | any-cell | no | not viable | agrees | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH -0.5 to -0.4 |
+| right yellow pool, Dallol | any-cell | no | not viable | agrees | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH -0.5 to -0.4 |
 | Venus's cloud droplets, 27 C | any-cell | no | not viable | agrees | Hallsworth et al. 2021: water activity 0.004, no known cell could live (nobody has looked) |
+| Laguna Caliente, Poas volcano | any-cell | yes | viable | agrees | Hynek et al. 2018: Acidiphilium in the crater lake at pH 0.29 |
+| Rio Tinto, Spain | algae | yes | viable | agrees | Aguilera 2013, Life 3, 363: algae make most of the biomass at a mean pH of 2.3, no cyanobacteria in the acid water, doi:10.3390/life3030363 |
+| Rio Tinto, Spain | cyanobacteria | no | not viable | agrees | Aguilera 2013, Life 3, 363: algae make most of the biomass at a mean pH of 2.3, no cyanobacteria in the acid water, doi:10.3390/life3030363 |
+| Lake Osorezan, Japan | animals | yes | viable | agrees | Osorezan dace live in the lake at pH 3.4-3.8, doi:10.1007/s00360-024-01552-6; the temperature is assumed |
+| Fish Springs Lagoon, Lake Magadi, Kenya | animals | yes | viable | agrees | Wood et al. 2016, Scientific Reports 6, 26990: tilapia at pH 9.75, 33-36 C |
 
-11 of 14 agree. The three misses are Dallol's acid pools (pH near −0.5): the
-limits do not know pH. Two micro ponds of Moors et al. are left out, because
+All 19 agree. The three Dallol pools (pH −0.5 to −0.4) were misses until the
+limits learned pH. The pH ends were published before and are not fitted to those
+pools, but the pools are the reason pH was added, so they are not a blind test.
+The last five rows are acid and alkaline waters. No limit they are checked against
+comes from the same source (Laguna Caliente also sets the lowest pH of `bacteria`, so
+it is checked against `any-cell`). Two micro ponds of Moors et al. are left out, because
 cultures from their area grew and the paper does not say from which pond. The check is not fully
 independent: the hot-spring rows and the cyanobacteria's upper limit come from
 the same field work.
+
+## Acidity of a planet's ocean
+
+`organisms.ocean` gives the pH of the surface ocean (`src/ExoplanetOcean.h`).
+CO2 from the air makes water acid; rock on the sea floor gives it calcium until
+calcite falls out, and that holds the pH. CO2 pressure, temperature and calcite
+fix the pH together with one unknown: all the other ions of the sea.
+
+* `pH` takes the other ions and the fivefold calcite supersaturation of Earth's
+  ocean. It is an estimate, not a measurement: nobody knows another planet's salts.
+* `lowPH`–`highPH` runs from a calcium-rich ocean (100 mmol/kg, just saturated)
+  to one ten times supersaturated whose other ions cancel out. A soda ocean (more
+  sodium than chloride) would lie above it.
+* Where the sea is so deep that high-pressure ice covers its floor
+  (`rockContact: false`), rock may not reach the water. There is no `pH`, and the range starts
+  at plain water under that CO2.
+* `unknown` says why there is no answer: no liquid water at the surface, no CO2,
+  or a hydrogen air, whose ammonia is a base. Water under ice gets no pH either.
+
+Checked on water of known pH:
+
+| water | pH here | must lie in | published |
+|---|---|---|---|
+| pure water under air, 25 C | 5.61 | 5.56-5.66 | 5.61, https://www.aqion.de/sd/166 |
+| water with calcite under air, 25 C | 8.22 | 8.17-8.27 | 8.22, https://www.aqion.de/sd/166 |
+| Earth's sea surface today | 8.17 | 7.97-8.27 | 8.07 in 2000 on the total scale, which reads ~0.1 below the activity scale used here: Jiang et al. 2019; saturation and the other ions are Earth's own |
+| Earth 2.5 billion years ago | 7.42 | 6.50-7.70 | 95 % range of Krissansen-Totton et al. 2018 |
+| Earth 4.0 billion years ago | 6.82 | 6.30-7.20 | 95 % range of Krissansen-Totton et al. 2018 |
+
+The early-Earth rows run through the whole model: its own CO2 and temperature at
+that age, then this pH. The published values are a model too, not a measurement.
+
+Planets of the catalogue with a surface ocean ("assumed kept": the model strips the air, the
+row supposes that it stayed):
+
+| planet | air | surface, C | CO2, Pa | sea floor | pH, Earth's other ions | pH range |
+|---|---|---|---|---|---|---|
+| Earth | derived | 15 | 43 | rock | 8.2 | 7.3-8.6 |
+| TRAPPIST-1 d | assumed kept | 30 | 0.066 | rock | 9.5 | 8.7-10.2 |
+| TRAPPIST-1 e | assumed kept | -3 | 1.7e+03 | rock | 7.4 | 6.6-7.6 |
+| TRAPPIST-1 f | derived | -9 | 1.3e+05 | high-pressure ice | unknown | 3.8-6.4 |
+| TRAPPIST-1 g | derived | -1 | 4.4e+05 | high-pressure ice | unknown | 3.5-6.0 |
+| Proxima Centauri b | derived | -6 | 3.9e+04 | rock | 6.5 | 5.9-6.7 |
+| Kepler-442 b | derived | 6 | 2.1e+04 | rock | 6.7 | 6.0-6.9 |
+| Kepler-186 f | derived | -6 | 6.1e+05 | rock | 5.8 | 5.3-5.9 |
+| Kepler-452 b | derived | 44 | 29 | rock | 8.2 | 7.3-8.7 |
+| TOI-700 d | derived | 3 | 7.3e+02 | rock | 7.6 | 6.8-7.8 |
+| LHS 1140 b | derived | 14 | 1.4e+05 | high-pressure ice | unknown | 3.8-6.3 |
+| Teegarden's Star b | assumed kept | 25 | 6.5 | rock | 8.5 | 7.7-9.1 |
+
+A group is ruled out ("too acid", "too alkaline") only when the whole range is
+outside its limits; `acidityOpen` marks a group for which part of it is. For no
+planet here does pH rule out a group. It stays open for cyanobacteria and methanogens under
+the deep oceans (TRAPPIST-1 f and g, LHS 1140 b), where plain water under the CO2 has a pH of 3.5–3.8,
+and for methanogens and animals on TRAPPIST-1 d, which may be too alkaline.
+
+Not included: acids from volcanoes (SO2, HCl), and seas whose acidity differs
+from place to place. CO2 on TRAPPIST-1 d and Teegarden's Star b is so low that
+their pH is an extrapolation.
 
 ## Against Apai et al. 2025
 

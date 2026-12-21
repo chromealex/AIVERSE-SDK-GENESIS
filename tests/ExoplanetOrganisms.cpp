@@ -1,4 +1,4 @@
-// Limits of Earth's organisms on real planets (src/ExoplanetOrganisms.h):
+// Limits of Earth's organisms on real planets (src/ExoplanetOrganisms.h, ExoplanetOcean.h):
 // places on Earth where life was looked for, the four suitabilities of Apai et
 // al. (2025), the Solar System, and the `organisms` keys of the reply. Writes
 // the tables of docs/organisms.md for mode parity.
@@ -25,9 +25,22 @@ int main(int argc,char** argv) {
     check(std::fabs(o::iceActivity(253.15)-0.8227)<1e-3 && std::fabs(o::iceActivity(233.15)-0.6792)<1e-3,"water activity over ice");
     check(o::iceActivity(273.15)==1 && o::iceActivity(273.14)>0.999,"water activity at 0 C");
 
-    // A place marked a known miss must stay one until the limits learn pH and
-    // chaotropic salts; every other must agree with what was found there.
-    for (const auto& s : o::check::sites()) check((o::check::viable(s)==s.alive)!=s.knownMiss,std::string("site ")+s.name+", "+s.group);
+    for (const auto& s : o::check::sites()) check(o::check::viable(s)==s.alive,std::string("site ")+s.name+", "+s.group);
+
+    // Ocean pH: waters of known pH, then the shape of the answer.
+    namespace sea=x::ocean;
+    for (const auto& w : o::check::waters()) check(w.pH>=w.low && w.pH<=w.high,std::string("pH of ")+w.what+": "+std::to_string(w.pH));
+    for (double co2 : {10.0,1e3,1e5,1e6}) for (double T : {275.0,300.0,350.0}) {
+        const double low=sea::solve(T,co2,sea::calciumRich).pH, mid=sea::solve(T,co2,sea::seaWater).pH, high=sea::solve(T,co2,sea::balanced).pH;
+        check(sea::solve(T,co2,sea::plain).pH<low && low<mid && mid<high,"order of the pH range");
+        check(sea::solve(T,2*co2,sea::seaWater).pH<mid,"more CO2, more acid");
+    }
+    check(std::fabs(sea::floorIcePa(273.31)-632.4e6)<1e5 && sea::floorIcePa(300)>0.9e9 && sea::floorIcePa(300)<1.1e9,"ice VI melting curve");
+    for (const auto& r : o::check::oceans()) {
+        check(r.acid.low<r.acid.high && r.acid.rock==x::known(r.acid.estimate),std::string("ocean of ")+r.name);
+        if (r.acid.rock) check(r.acid.low<r.acid.estimate && r.acid.estimate<r.acid.high,std::string("estimate inside the range: ")+r.name);
+    }
+    check(!sea::acidity(x::derive(x::catalog::mars())).judged,"no pH without surface water");
 
     const auto all=o::check::compare();
     for (const auto& c : all) {
@@ -65,12 +78,25 @@ int main(int argc,char** argv) {
     air.oxygenPa=2.1e4; air.carbonDioxidePa=40;
     check(o::judge(animals,air).mean,"animals in Earth's air");
 
+    // pH: ruled out only when the whole possible range is outside the limits.
+    air.lowPH=3.5; air.highPH=6;
+    auto acid=o::judge(o::check::group("cyanobacteria"),air);
+    check(acid.mean && acid.acidityOpen,"part of the pH range too acid");
+    air.highPH=3.8;
+    check(o::judge(o::check::group("cyanobacteria"),air).limit=="too acid","all of the pH range too acid");
+    air.lowPH=11; air.highPH=12;
+    check(o::judge(animals,air).limit=="too alkaline","too alkaline for animals");
+
     // The reply: off by default, a block with limits and sources on request.
     using aiverse::plugins::json::parseOr;
     const auto plain=parseOr(x::reply::reply(R"({"planet":"trappist-1e","evolve":false,"biomes":false})"));
     check(!plain.find("organisms"),"organisms only on request");
     const auto asked=parseOr(x::reply::reply(R"({"planet":"earth","evolve":false,"biomes":false,"organisms":true})"));
     check(asked["organisms"]["groups"].arr.size()==o::groups().size(),"organisms in the reply");
+    const double pH=asked["organisms"]["ocean"]["pH"].num();
+    check(pH>7.9 && pH<8.3,"Earth's ocean pH in the reply");
+    const auto deep=parseOr(x::reply::reply(R"({"planet":"lhs-1140b","evolve":false,"biomes":false,"organisms":true})"));
+    check(!deep["organisms"]["ocean"].find("pH") && !deep["organisms"]["ocean"]["rockContact"].b && deep["organisms"]["ocean"].find("lowPH"),"no estimate over high-pressure ice");
     const auto spread=parseOr(x::reply::reply(R"({"planet":"trappist-1f","evolve":false,"biomes":false,"uncertainty":16})"));
     check(spread["uncertainty"]["organismsPermille"].find("methanogens")!=nullptr,"organisms in the uncertainty block");
     bool threw=false;
