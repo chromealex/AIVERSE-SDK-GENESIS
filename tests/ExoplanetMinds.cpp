@@ -4,6 +4,7 @@
 #include "ExoplanetCatalog.h"
 #include "ExoplanetMinds.h"
 #include "ExoplanetReply.h"
+#include "Fire.h"
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -63,12 +64,20 @@ int main(int argc,char** argv) {
         check(climb(with(earth,"oxygenPermille",140),"land",0.4).ceiling==mi::Rung::tools,"14 % O2: no fire");
         check(climb(with(earth,"oxygenPermille",170),"land",0.4).ceiling==mi::Rung::fire,"17 % O2: fire, no metal");
         check(climb(with(earth,"pressurePa",2e6),"land",0.4).ceiling==mi::Rung::industry,"20 bar: no stars");
+        // Fire follows the O2 share, not its partial pressure (Fire.h): 15 % of 3 bar
+        // holds twice Earth's O2 per square metre and still does not burn.
+        check(climb(with(with(earth,"oxygenPermille",150),"pressurePa",3e5),"land",0.4).ceiling==mi::Rung::tools,"15 % O2 at 3 bar: no fire");
+        check(climb(with(earth,"pressurePa",2000),"land",0.4).ceiling==mi::Rung::tools,"2 kPa: below the lowest tested pressure");
         // Kepler-20 b (9.7 Earth masses, 1.87 radii): 25.5 km/s, still possible (Hippke 2019).
         const auto k20=climb(with(earth,"escapeKmS",11.186*std::sqrt(9.7/1.87)),"land",0.4);
         check(k20.ceiling==mi::Rung::spaceflight && k20.fuelVsEarth>10,"kepler-20b: spaceflight, much fuel");
         std::snprintf(b,sizeof b,"kepler-20b-like: escape %.1f km/s fuel x%.3g\n",k20.escapeKmS,k20.fuelVsEarth); out<<b;
         check(climb(with(earth,"escapeKmS",30),"land",0.4).ceiling==mi::Rung::astronomy,"30 km/s: no chemical spaceflight");
     }
+    // One rule for the SDK.
+    namespace fi=aiverse::genesis::fire;
+    check(fi::burns(209,101325)==fi::Level::sure && fi::burns(170,101325)==fi::Level::hard && fi::burns(150,300000)==fi::Level::none,"fire levels");
+    check(!fi::smelts(170,101325) && fi::smelts(200,50000) && !fi::lights(300,2000),"smelting and the pressure floor");
     // Reply key.
     const auto reply=ex::reply::reply("{\"planet\":\"earth\",\"minds\":true,\"biomes\":false,\"evolve\":false}");
     check(reply.find("\"minds\":{")!=std::string::npos && reply.find("\"ceiling\":\"spaceflight\"")!=std::string::npos,"reply carries minds");
