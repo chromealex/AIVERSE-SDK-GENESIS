@@ -79,6 +79,16 @@ A request needs a star temperature (or luminosity and radius), an orbit
 * `verdict`: `surface` (rocky, water-world, envelope), `climate` (temperate,
   frozen, dry, airless, runaway, envelope), `liquidWater`, `habitablePermille`,
   `stage` (none, subsurface, microbial, plants, animals).
+* `zone`: both habitable zones of the star (Kopparapu et al. 2013, 2014) and
+  which one the planet is in. `in`: `conservative` (runaway greenhouse to
+  maximum CO2 greenhouse, limits of climate models), `optimistic` (only between
+  recent Venus and early Mars, limits read from those two planets) or
+  `outside`; `side`: `hot`, `cold` or empty inside the conservative zone.
+  `conservative` and `optimistic` give the edges as starlight
+  (`innerFluxEarth`, `outerFluxEarth`) and distance (`innerAU`, `outerAU`).
+  The zone is about starlight alone: it does not say the planet has air, water
+  or a surface (`verdict` does), and a locked planet's clouds can keep an ocean
+  somewhat inside the hot conservative edge (`lockedRunawayFluxEarth`).
 * `why`: every conclusion as `{topic, because, sources}`: star, zone, body, air,
   water, climate, spin, methane, oxygen, life, biochemistry. `because` gives
   the numbers that decided it, `sources` the papers behind the physics.
