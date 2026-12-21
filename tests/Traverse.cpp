@@ -133,6 +133,62 @@ int main(int argc,char** argv) try {
         CHECK(s.climbs>10 && s.leaps*5<s.climbs);
         CHECK(s.fastestClimb<1.6f && s.steepestWalk<.8f);
     }
+    // Herds away from the player on hills with steep bands: their paths keep to easier ground, and
+    // whoever still stands on a slope too steep to walk is drawn climbing it, not walking.
+    {
+        living::Ground g; g.height=[](float x,float z) {
+            const float d=x+.4f*z, u=d-70.f*std::floor(d/70.f);
+            return 40.f+16.f*(std::clamp(u/12.f,0.f,1.f)-std::clamp((u-35.f)/12.f,0.f,1.f));
+        };
+        const auto steep=[&](float x,float z) {
+            return std::hypot(g.height(x+1,z)-g.height(x-1,z),g.height(x,z+1)-g.height(x,z-1))*.5f;
+        };
+        living::Config cfg;
+        cfg.hotM=0; cfg.coolM=1;
+        World w(cfg,planet(1000),g,5);
+        living::View v; v.y=60; v.lodPx={0,0,0,0};
+        std::vector<living::Instance> seen;
+        int total=0, onSteep=0, climbing=0, ground=0, bands=0;
+        for (int t=0;t<3000;++t) {
+            w.step();
+            if (t%100) continue;
+            w.collect(v,seen);
+            for (const auto& i:seen) {
+                const float walk=float(w.species()[i.species].terrain.walkPermille)*.001f;
+                ++total; onSteep+=steep(i.x,i.z)>walk;
+                const float c=std::cos(i.yaw), n=std::sin(i.yaw);
+                const float grade=(g.height(i.x+c,i.z+n)-g.height(i.x-c,i.z-n))*.5f;
+                if (i.motion==Motion::climb) { ++climbing; CHECK(std::fabs(i.grade)>walk*.7f && i.grade*grade>0); }
+                else CHECK(i.motion==Motion::gait && std::fabs(grade)<walk*1.35f);
+            }
+        }
+        for (float x=-200;x<200;x+=5) for (float z=-200;z<200;z+=5) { ++ground; bands+=steep(x,z)>.65f; }
+        std::printf("  warm herds: %d of %d on steep ground (%.0f %% of the land), %d climbing\n",onSteep,total,100.*bands/ground,climbing);
+        CHECK(total>1000 && climbing>0 && double(onSteep)/total<.6*double(bands)/ground);
+        for (const auto& a:w.agents()) CHECK(a.id==0);   // nobody was promoted
+    }
+    // Turning: no faster than the legs can step round, and slower for the big and on light worlds.
+    {
+        using traverse::turnLimit;
+        CHECK(turnLimit(1000,1000)==1879 && turnLimit(1000,250)>3700 && turnLimit(160,1000)<800);
+        auto w=world(1000,gullies(0.1f,0));
+        std::map<std::uint64_t,float> yaw;
+        float fastest=0;
+        for (int t=0;t<900;++t) {
+            if (t%200==60) for (int k=0;k<5;++k) w.hazard(float(k*37%90)-45.f,float(k*53%90)-45.f,60.f);
+            w.step();
+            for (const auto& a:w.agents()) {
+                const float rate=traverse::turnRate(w.species()[a.species].terrain,a.scale);
+                if (auto it=yaw.find(a.id);it!=yaw.end()) {
+                    const float d=std::fabs(std::remainder(a.yaw-it->second,6.2831853f))*30.f;
+                    fastest=std::max(fastest,d/rate);
+                }
+                yaw[a.id]=a.yaw;
+            }
+        }
+        std::printf("  fastest turn: %.2f of the limit\n",fastest);
+        CHECK(fastest>.5f && fastest<1.02f);
+    }
     // A cliff nobody can climb: herds stay on their side.
     {
         living::Ground g; g.height=[](float x,float) { return 10.f+30.f*std::clamp((x-20.f)/3.f,0.f,1.f); };
