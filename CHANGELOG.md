@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Mechanics of finished bodies](docs/mechanics.md) (`src/Mechanics.h`, `src/MorphMeasure.h`): the baked mesh with its skeleton and walk is measured and checked against its planet (leg bones and muscles, neck, stance, flight power, heat, storm). `genesis_export asset --mechanics planet.json` writes the report next to the GLB; `examples/atlas.py` drops the model of a body that cannot live there and shows why. `atlas` replies gain `biomes[].coldestTenthsC` and `environment.molarMg`, `dayHours`, `swingC`. Atlas models now walk under their planet's gravity (they were baked at 1 g).
+
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.
