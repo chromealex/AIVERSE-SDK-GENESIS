@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [`organisms`](docs/organisms.md) says which groups of Earth's organisms could live on in a planet's conditions, against measured limits with sources, and `uncertainty` gives their share of the samples. The four suitabilities of Apai et al. 2025 are reproduced within a point; the gap to this model is their assumed greenhouse.
+
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.

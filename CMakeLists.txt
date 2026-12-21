@@ -125,7 +125,8 @@ list(APPEND files Surface.h Mineral.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
-  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetMinds.h ExoplanetEnvelope.h Fire.h)
+  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetMinds.h ExoplanetEnvelope.h Fire.h
+  ExoplanetOrganisms.h ExoplanetOrganismsCheck.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
 list(TRANSFORM files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/src/")
@@ -175,6 +176,11 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_validation${mode} tests/ExoplanetValidation.cpp)
   target_link_libraries(exoplanet_validation${mode} PRIVATE genesis_package${mode})
   add_test(NAME exoplanet_validation_${mode} COMMAND exoplanet_validation${mode} "${CMAKE_BINARY_DIR}/exoplanet-validation-${mode}.txt")
+  # Limits of Earth's organisms on real planets (src/ExoplanetOrganisms.h) against known places and Apai et al. 2025.
+  find_package(Threads REQUIRED)
+  add_executable(exoplanet_organisms${mode} tests/ExoplanetOrganisms.cpp)
+  target_link_libraries(exoplanet_organisms${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_organisms_${mode} COMMAND exoplanet_organisms${mode} "${CMAKE_BINARY_DIR}/exoplanet-organisms-${mode}.txt")
   # Probabilistic biosphere timelines (src/ExoplanetBiosphere.h, paper B).
   add_executable(exoplanet_biosphere${mode} tests/ExoplanetBiosphere.cpp)
   find_package(Threads REQUIRED)
@@ -523,6 +529,9 @@ add_test(NAME system_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
 set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")
+add_test(NAME exoplanet_organisms_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-organisms-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-organisms-1.txt")
+set_tests_properties(exoplanet_organisms_parity PROPERTIES DEPENDS "exoplanet_organisms_0;exoplanet_organisms_1")
 add_test(NAME exoplanet_biosphere_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-biosphere-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-biosphere-1.txt")
 set_tests_properties(exoplanet_biosphere_parity PROPERTIES DEPENDS "exoplanet_biosphere_0;exoplanet_biosphere_1")
