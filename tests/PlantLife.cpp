@@ -276,12 +276,89 @@ void terra() {
         CHECK(pt::canopyHabit(layer(b.plants,pp::Layer::canopy),pl::calendar(b))==tw::CanopyHabit::Evergreen);
 }
 
+// What genesis_wild asks for: a stand's count and size from biomass, the wind of the weather, one
+// plan's bend, colour, size and leaf fall as Terra's plain states.
+void standing() {
+    // The volume that stands (count x size^3) is the biomass, within rounding, up to the capacity.
+    pl::Stand last{0,0};
+    for (I b=0;b<=pl::standMaxBiomass;b+=1) {
+        const auto s=pl::stand(b);
+        CHECK(s.countPermille>=0 && s.countPermille<=1000 && s.sizePermille<=pl::standMaxSize);
+        CHECK(s.countPermille>=last.countPermille && s.sizePermille>=last.sizePermille-12);   // integer roots step a little
+        if (b>=50) {
+            const I volume=s.countPermille*s.sizePermille/1000*s.sizePermille/1000*s.sizePermille/1000;
+            CHECK(std::llabs(volume-b)<=b*4/100+6);
+        }
+        if (b%50==0) dumped+="stand "+std::to_string(b)+" "+std::to_string(s.countPermille)+" "+std::to_string(s.sizePermille)+"\n";
+        last=s;
+    }
+    CHECK(pl::stand(1000).countPermille==1000 && pl::stand(1000).sizePermille==1000);
+    CHECK(pl::stand(0).countPermille==0 && pl::stand(-5).countPermille==0 && pl::stand(9999).sizePermille>=1180);
+
+    bm::Planet earth;
+    const auto calm=pl::air(earth.env);
+    const auto flora=pp::flora(earth.env);
+    const auto& tree=layer(flora,pp::Layer::canopy);
+    // Weather's wind: load grows with the square of the speed; "from the west" blows east.
+    const auto same=pl::blowing(calm,3500,2700), storm=pl::blowing(calm,14000,1800);
+    CHECK(std::llabs(same.loadPermille-calm.loadPermille)<=calm.loadPermille/8 && same.directionTenths==900);
+    CHECK(storm.loadPermille>=same.loadPermille*15 && storm.loadPermille<=same.loadPermille*17 && storm.directionTenths==0 && storm.gustPeriodMs<same.gustPeriodMs);
+    I before=0;
+    for (I v:{0,1000,3500,8000,15000,30000,60000}) for (bool rigged:{true,false}) {
+        const auto a=pl::blowing(calm,v,2700);
+        const auto w=pt::plantWind(a,tree,120,rigged);
+        tw::validateForestWind(w);
+        CHECK(w.xCmPerSec>0 && w.zCmPerSec==0);   // never still: Terra swaps shaders when the wind stops
+        if (rigged) { CHECK(w.xCmPerSec>=before); before=w.xCmPerSec; }
+        dumped+="blow "+std::to_string(v)+" "+std::to_string(rigged)+" "+std::to_string(w.xCmPerSec)+" "+std::to_string(w.cycleTicks)+"\n";
+    }
+    // Rigged: the vector x 0.07 m per m/s x the twig's 2.2 levels is the tip's bend, lean + swing.
+    const auto sw=pl::sway(tree,calm);
+    const auto w=pt::plantWind(calm,tree,120,true);
+    const I tip=tree.heightMm*(sw.leanMrad+sw.swingMrad)/1000, drawn=I(w.xCmPerSec)*10*7/100*22/10;
+    CHECK(sw.leanMrad+sw.swingMrad<=50 && std::llabs(tip-drawn)<=tip/20);
+    // In a storm no tree is dragged further than 90 mrad of its height.
+    CHECK(pt::plantWind(storm,tree,120,true).zCmPerSec<0);   // blows north
+    CHECK(-I(pt::plantWind(storm,tree,120,true).zCmPerSec)*10*7/100*22/10<=tree.heightMm*90/1000);
+
+    // The month's colour itself, over leaves authored grey: summer, autumn and snow all fit.
+    const auto atlas=bm::atlas(earth);
+    int fallen=0;
+    for (const auto& b:atlas.biomes) {
+        const auto c=pl::calendar(b);
+        if (!c.winter || !pl::deciduous(tree,c)) continue;
+        for (I t=0;t<1000;t+=5) {
+            const auto ph=pl::phase(tree,c,t);
+            const auto tint=pt::foliageTint(tree,ph,600);
+            const auto want=pt::crownColor(tree,ph);
+            CHECK(tint.broadleafCoverPermille==1000 && tint.evergreenCoverPermille==1000);
+            CHECK(std::llabs(I(tint.tintRPermille)*600/1000-want[0])<=1 && std::llabs(I(tint.tintGPermille)*600/1000-want[1])<=1);
+            // Leaf fall tree by tree matches the stand's share, and a bare tree stays bare as it goes on.
+            int bare=0;
+            for (std::uint64_t k=0;k<2000;++k) bare+=pt::bare(ph,k*977+5) ? 1 : 0;
+            CHECK(std::llabs(I(bare)*1000/2000-(1000-ph.leafPermille))<=40);
+            if (ph.leafPermille==0) ++fallen;
+            if (t%50==0) dumped+="tint "+std::to_string(b.id)+" "+std::to_string(t)+" "+std::to_string(tint.tintRPermille)+" "+std::to_string(tint.tintGPermille)+" "+std::to_string(tint.tintBPermille)+" "+std::to_string(bare)+"\n";
+        }
+        break;
+    }
+    CHECK(fallen>10);
+
+    // Terra reads the size back as asked (never below a quarter); a bare plant keeps its size.
+    for (I size=0;size<=1000;size+=25) for (bool bare:{false,true}) {
+        const auto look=tw::plantAppearance(pt::plantState(size,bare));
+        CHECK(std::llabs(I(look.sizePermille)-std::max<I>(size,250))<=1);
+        CHECK(bare ? look.foliagePermille==0 : look.foliagePermille>0);
+    }
+}
+
 int main(int argc,char** argv) {
     try {
         wind();
         growth();
         seasons();
         terra();
+        standing();
         bm::Planet earth;
         report("earth",earth);
         bm::Planet thin; thin.env.pressure_Pa=20000; thin.env.temperature_C=0;
