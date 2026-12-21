@@ -432,7 +432,11 @@ inline void setShares(Value& v,const ensemble::Count& share,const ensemble::Coun
 }
 inline void judge(Value& v,const ensemble::Count& share,const ensemble::Count& chance,const ensemble::Count& elsewhere) {
     setShares(v,share,chance,elsewhere);
-    v.set("verdict",Value::string(ensemble::verdict(share,chance,elsewhere)));
+    const std::string verdict=ensemble::verdict(share,chance,elsewhere);
+    v.set("verdict",Value::string(verdict));
+    // Agreement with Earth's data says little about a trait that chance gives as often.
+    if (verdict=="chance" && v["level"].s==evidence::name(evidence::Level::pattern))
+        v.set("level",Value::string(evidence::name(evidence::Level::hypothesis)));
 }
 inline int traitIndex(const std::string& t) {
     for (int k=0;k<6;++k) if (t==traitName[k]) return k;

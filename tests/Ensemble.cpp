@@ -114,6 +114,7 @@ void inAtlas() {
                 const auto p=e["share"].i64();
                 CHECK(p>=0 && p<=1000 && e["runs"].i64()<=128);
                 ++judged;
+                CHECK(e["level"].str()!="pattern" || e["verdict"].str()!="chance");
                 if (e["level"].str()=="pattern") for (const auto& x:e["rows"].arr) CHECK(x["agrees"].b);
             }
             if (microbe) continue;

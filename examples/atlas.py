@@ -12,6 +12,7 @@ holding one. For each planet the script
    `genesis_exoplanet --method atlas`: stage of life, tree, species, mesh forms and reasons;
 2. meshes every form into a GLB with `genesis_export asset` (animals: the SDF mesher with gait
    clips, then without clips, then tubes, each under --budget seconds; plants: tubes, static);
+   bodies that only the ensemble gives (`variantForms`) are meshed the same way;
 3. renders every GLB to a PNG in headless Chromium with three.js (Node Playwright, like
    examples/gait_preview.py; pass --three DIR with an unpacked `three` package, or the page
    loads three from a CDN);
@@ -72,9 +73,11 @@ def slug_of(req, data):
     return re.sub(r"[^a-z0-9._-]+", "-", s).strip("-")[:80]
 
 
-def atlas(bin_dir, req):
+def atlas(bin_dir, req, runs):
     # Real planets get the minds node (odds, habitat, technology ceiling).
-    full = dict(req, minds=1) if ("planet" in req or "exoplanet" in req) and "minds" not in req else req
+    full = dict(req, minds=1) if ("planet" in req or "exoplanet" in req) and "minds" not in req else dict(req)
+    # Every trait gets its share of many runs with uncertain prices (docs/evidence.md).
+    full.setdefault("ensemble", runs)
     out = subprocess.run([str(bin_dir / f"genesis_exoplanet{EXE}"), "--method", "atlas", json.dumps(full)],
                          capture_output=True, text=True, encoding="utf-8")
     if out.returncode:
@@ -203,6 +206,7 @@ def main():
     ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
     ap.add_argument("--budget", type=int, default=120, help="seconds per mesher attempt")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--ensemble", type=int, default=1024, help="runs behind the share of every trait, 0..4096 (docs/evidence.md)")
     ap.add_argument("--no-mesh", action="store_true", help="atlas data and page only")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -215,21 +219,25 @@ def main():
 
     for arg in a.planets:
         req = request_of(arg)
-        data = atlas(a.bin, req)
+        data = atlas(a.bin, req, a.ensemble)
         slug = slug_of(req, data)
         folder = a.out / slug
         forms_dir = folder / "forms"
         forms_dir.mkdir(parents=True, exist_ok=True)
         log(f"{slug}: stage {data['stage']}, {len(data['species'])} species, {len(data['forms'])} forms")
         meshed = {}
+        # Bodies the ensemble also gives and no species has: a model and a picture for the row of variants.
+        extra = [v for v in data.get("variantForms", []) if v.get("vector")]
+        for v in extra:
+            v["key"] = v["topology"]
         if not a.no_mesh:
             with cf.ThreadPoolExecutor(max(1, a.jobs)) as pool:
-                futs = {pool.submit(mesh, a.bin, f, forms_dir, a.budget, log): f["id"] for f in data["forms"] if f.get("vector")}
+                futs = {pool.submit(mesh, a.bin, f, forms_dir, a.budget, log): f["id"] for f in data["forms"] + extra if f.get("vector")}
                 for fut in cf.as_completed(futs):
                     meshed[futs[fut]] = fut.result()
             jobs = [(forms_dir / f"{fid}.glb", forms_dir / f"{fid}.png", sky_of(data)) for fid, m in sorted(meshed.items()) if m]
             render(a.out, jobs, a.three)
-        for f in data["forms"]:
+        for f in data["forms"] + extra:
             m = meshed.get(f["id"])
             f["mesher"] = m
             f["glb"] = f"forms/{f['id']}.glb" if m else None

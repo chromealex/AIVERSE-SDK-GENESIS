@@ -56,6 +56,22 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;pad
 .why p{margin:2px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font-size:13px;background:light-dark(#efeadf,#1f2b26);border-radius:6px;padding:2px 8px}
+.lv{--c:#8a8f8c;display:inline-block;font:600 12px "Golos Text";border-radius:6px;padding:1px 8px;margin-left:8px;color:#fff;background:var(--c);vertical-align:2px}
+.lv-physics{--c:#2b6cb0}.lv-pattern{--c:#23805a}.lv-hypothesis{--c:#a86400}.lv-drawn{--c:#6f7572}
+.ev{display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:4px 12px;align-items:center;font-size:14px;margin:4px 0 8px}
+@media(max-width:520px){.ev{grid-template-columns:1fr}}
+.bar{position:relative;height:12px;border-radius:6px;background:light-dark(#e6e0d3,#26332d)}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--leaf)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink);border-radius:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:10px 0}.legend .lv{margin:0 6px 0 0}
+.vars{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px}
+.var{flex:0 0 138px;border:1px solid var(--line);border-radius:12px;padding:8px;font-size:13px}
+.var.me{border:2px solid var(--acc)}
+.var img,.var .no{width:100%;aspect-ratio:4/3;object-fit:contain;display:grid;place-items:center;color:var(--mute);text-align:center;font-size:12px}
+.var b{display:block;font-size:19px}
+.slide{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 14px}
+.slide select{font:16px "Golos Text";padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px;max-width:100%}
+.slide input{width:100%;accent-color:var(--acc);min-height:36px}
 .src{font-size:13px;color:var(--mute)}
 section.band{padding:8px 16px 28px}
 section.band h2{font-size:26px;margin:18px 0 10px}
@@ -109,7 +125,7 @@ const HABIT={branched:'ветвистое',columnar:'колонновидное'
 const STEM={woody:'деревянистый ствол',succulent:'сочный стебель',herbaceous:'травянистый',flexible:'гибкий'};
 const LEAF={broad:'широкие листья',needle:'хвоя',frond:'крупные рассечённые листья',spine:'листья стали колючками',fleshy:'толстые мясистые листья',blade:'узкие листья-лезвия',scale:'мелкие чешуевидные листья',trap:'листья-ловушки',pitcher:'листья-кувшины'};
 const STAGE={none:'жизни нет',subsurface:'только микробы под поверхностью',microbial:'только микробы',plants:'растения, животных ещё нет',animals:'растения и животные'};
-const TRAIT={size:'Размер',form:'Форма тела',skeleton:'Скелет',blood:'Кровь',cover:'Покров',legs:'Ноги',wings:'Крылья',eyes:'Глаза',colour:'Окраска',place:'Где живёт',history:'История',height:'Высота',habitat:'Среда'};
+const TRAIT={size:'Размер',form:'Форма тела',skeleton:'Скелет',blood:'Кровь',cover:'Покров',legs:'Ноги',wings:'Крылья',eyes:'Глаза',colour:'Окраска',place:'Где живёт',proportions:'Пропорции',history:'История',height:'Высота',habitat:'Среда'};
 const DRV={gravity:'тяжесть',productivity:'продуктивность',land:'доля суши',oxygen:'кислород (pO₂)','air density':'плотность воздуха',wind:'ветер',ocean:'доля океана','body length':'длина тела',temperature:'температура','radiation dose':'доза радиации','flight index':'индекс полёта','light at the eye':'свет у глаза','red share of starlight':'доля красного в свете','lives in':'живёт','grows in':'растёт','wind load':'ветровая нагрузка',aridity:'сухость','growing season':'вегетационный сезон','radiation to block':'радиация, которую надо блокировать',habitat:'среда','cost of this body':'цена этого тела','cheapest body':'самое дешёвое тело','star':'звезда','photon peak at the leaf':'пик фотонов у листа','reaction centre':'реакционный центр','red edge':'красный край','photosynthesis edge':'край фотосинтеза','ozone':'озон','water vapour':'водяной пар','usable photons':'полезные фотоны'};
 // Colour words of src/Pigment.h words().
 const COLW={'near-black':'почти чёрный','dark':'тёмно-','pale':'бледно-','grey':'серый','red':'красный','orange-red':'оранжево-красный','orange':'оранжевый','yellow':'жёлтый','yellow-green':'жёлто-зелёный','green':'зелёный','teal':'сине-зелёный','blue':'синий','violet':'фиолетовый','purple':'пурпурный','brown':'бурый'};
@@ -122,9 +138,13 @@ const pl=(n,a,b,c)=>{const m=n%10,h=n%100;return n+' '+(m==1&&h!=11?a:m>=2&&m<=4
 // Patterns for the atlas reasons (src/Atlas.h); a sentence with no pattern stays in English.
 const RU=[
 [/Body mass of the niche here (.+?)\. /,'Масса тела этой ниши здесь $1. '],
+[/ for the food plants make \(sqrt of productivity, like the land area\)/,' for the food plants make (productivity)'],
+[/ Cold blood needs far less food, so the same food grows a body x(\S+) heavier\./,' Холоднокровным нужно намного меньше пищи, поэтому на той же пище тело в $1 раза тяжелее.'],
+[/A wing grows with the body and longer where flight is harder \(square root of the flight index\)\./,'Крыло растёт с телом и длиннее там, где летать труднее (корень из индекса полёта).'],
+[/Legs grow with the body, shorter under gravity \(g\^-0\.5\); their thickness follows elastic similarity \(mass\^3\/8\)\./,'Ноги растут с телом и короче при сильной тяжести (g^−0,5); их толщина следует упругому подобию (масса^3/8).'],
 [/Earth's grazer is 70 kg/,'Травоядное Земли — 70 кг'],
 [/Earth's hunter is 31\.5 kg \(0\.45 of the grazer\)/,'хищник Земли — 31,5 кг (0,45 травоядного)'],
-[/; here x(\S+) for the food plants make \(productivity\), x(\S+) for bones under gravity \(g\^-1\.5, square-cube\), x(\S+) for the land area \(sqrt\) and x(\S+) for the oxygen of aerobic power \(sqrt of the O2 partial pressure\)\./,'; здесь ×$1 за пищу (продуктивность растений), ×$2 за кости под тяжестью (g^−1,5, закон квадрата–куба), ×$3 за площадь суши (√) и ×$4 за кислород для аэробной мощности (√ парциального давления O₂).'],
+[/; here x(\S+) for the food plants make \(productivity\), x(\S+) for bones under gravity \(g\^-1\.5, square-cube\), x(\S+) for the land area \(sqrt\) and x(\S+) for the oxygen of aerobic power \(sqrt of the O2 partial pressure\)\./,'; здесь ×$1 за пищу (√ продуктивности растений), ×$2 за кости под тяжестью (g^−1,5, закон квадрата–куба), ×$3 за площадь суши (√) и ×$4 за кислород для аэробной мощности (√ парциального давления O₂).'],
 [/Earth's flyer is 400 g; flight carries more in denser air \(x(\S+), density\^1\.5\) and less under gravity \(x(\S+), g\^-3\); O2 x(\S+), wind x(\S+)\./,'Летун Земли — 400 г; плотный воздух держит больше (×$1, плотность^1,5), тяжесть — меньше (×$2, g^−3); кислород ×$3, ветер ×$4.'],
 [/Earth's crawler is 80 mg; tracheae set its length by the O2 partial pressure, so mass goes as pO2\^3 \(x(\S+)\), and x(\S+) for gravity\./,'Ползун Земли — 80 мг; трахеи ограничивают длину тела парциальным давлением O₂, поэтому масса ∝ pO₂³ (×$1), и ×$2 за тяжесть.'],
 [/Earth's swimmer is 2 kg; x(\S+) for productivity, x(\S+) for the ocean's share of the planet, x(\S+) for oxygen; water carries the weight, so gravity does not enter\./,'Пловец Земли — 2 кг; ×$1 за продуктивность, ×$2 за долю океана, ×$3 за кислород; вес несёт вода, поэтому тяжесть не входит.'],
@@ -132,7 +152,7 @@ const RU=[
 [/Fins, a soft body or a bell: water carries every swimmer, so the form is a matter of how it breathes and sees\./,'Плавники, мягкое тело или колокол: в воде вес несёт вода, форма решается дыханием и зрением.'],
 [/Legs, a crawling body or gliding membranes, priced by load, heat and flight\./,'Ноги, ползание или перепонки: цена — нагрузка, тепло и полёт.'],
 [/Skeleton price: load = length x gravity; an exoskeleton also suffocates past 150 mm x the O2 pressure \(tracheae\)\./,'Цена скелета: нагрузка = длина × тяжесть; наружный скелет ещё и задыхается длиннее 150 мм × давление O₂ (трахеи).'],
-[/Warm blood costs food \(60 \/ productivity\) and leaks heat as \(37 C - T\) \/ body length; cold blood is sluggish below 34 C\./,'Тёплая кровь стоит еды (60 / продуктивность) и теряет тепло ∝ (37 °C − T) / длина тела; холоднокровные вялы ниже 34 °C.'],
+[/Warm blood costs food \(60 \/ sqrt of productivity\) and leaks heat as \(37 C - T\) \/ body length; cold blood is sluggish below 34 C\./,'Тёплая кровь стоит еды (60 / √продуктивность) и теряет тепло ∝ (37 °C − T) / длина тела; холоднокровные вялы ниже 34 °C.'],
 [/Cover trades insulation \(fur, feathers\) against overheating above 28 C, blocking the radiation that passes the magnetic field \(scales, shell, plates\), its weight under gravity, and bare skin drying out\./,'Покров — это баланс: утепление (шерсть, перья) против перегрева выше 28 °C, защита от радиации, прошедшей магнитное поле (чешуя, панцирь, пластины), вес под тяжестью и пересыхание голой кожи.'],
 [/Every leg pair has an overhead; the load \(length x gravity\) is shared between the pairs; two legs need balance a small or simple brain lacks\./,'Каждая пара ног стоит своих затрат; нагрузка (длина × тяжесть) делится между парами; двуногость требует равновесия, которого нет у мелкого или простого мозга.'],
 [/Wings cost 250 x the flight index \(gravity\^1\.5 \/ sqrt\(air density\) x wind x sqrt\(size\); Earth's crow 1\.00\); flight fails past 4\./,'Крылья стоят 250 × индекс полёта (g^1,5 / √плотность воздуха × ветер × √размер; ворона Земли = 1,00); выше 4 полёт невозможен.'],
@@ -154,6 +174,63 @@ const RU=[
 ];
 const ru=s=>{let t=String(s||'');for(const [a,b] of RU)t=t.replace(a,b);return unitsRu(t);};
 const PLACE=p=>{if(p==='subsurface')return 'под поверхностью';if(p==='surface')return 'поверхность';const m=/^([a-z-]+) \(([a-z]+)(?:, (north|south))?\)$/.exec(p||'');return m?name(m[1])+' ('+(ZONE[m[2]]||m[2])+(m[3]?', '+(m[3]=='north'?'север':'юг'):'')+')':p=='the whole planet'?'вся планета':p;};
+
+// Evidence: labels, shares of the runs, variants and planet sliders (docs/evidence.md).
+const LEVEL={physics:['Физика','следует из измеренных или выведенных условий планеты'],pattern:['Закономерность','сошлось с земными данными, под которые модель не настраивали'],hypothesis:['Гипотеза','вывод нашей модели, проверить его пока нечем'],drawn:['Дорисовано','нужно для картинки, планета этого не задаёт']};
+const LEVELC={physics:0x2b6cb0,pattern:0x2f9e6e,hypothesis:0xe0a030,drawn:0x9a9f9c};
+const DRAWN={'coat pattern':'узор покрова','exact shade':'точный оттенок','face':'морда','head, neck and tail':'доли головы, шеи и хвоста','antlers':'рога','beak':'клюв','ears':'уши','antennae':'усики','toes and claws':'пальцы и когти','bark':'кора','flower colour':'цвет цветков','branch layout':'расположение ветвей'};
+const pc=x=>fmt(x/10,0)+' %';
+const lv=l=>`<span class="lv lv-${esc(l)}" title="${esc((LEVEL[l]||['',''])[1])}">${esc((LEVEL[l]||[l])[0])}</span>`;
+const NUMERIC={size:1.6,height:1.6,eyes:1.25,proportions:1.25,colour:0};
+function evidence(r){
+  const e=r.evidence;if(!e||e.share==null)return e&&e.outsideEarth?'<p class="note">Планета вне диапазона земных данных: это экстраполяция.</p>':'';
+  const say=[];
+  if(r.trait==='place')say.push(`Ниша занята в ${pc(e.share)} прогонов на этой планете и в ${pc(e.elsewhere)} на случайных.`);
+  else{
+    const num=r.trait in NUMERIC;
+    say.push(`${pc(e.share)} прогонов${num?(NUMERIC[r.trait]?` (в пределах ×${fmt(NUMERIC[r.trait],2)})`:' (тот же цвет на словах)'):''}; ${num?'':`случайная модель ${pc(e.chance)}, `}другие планеты ${pc(e.elsewhere)}.`);
+    say.push({planet:'Признак говорит об этой планете.',general:'Признак не случаен, но так было бы и на большинстве планет.',chance:num?'Не отличается от случайной планеты.':'<b>Не отличается от случайности:</b> признаком планеты его считать нельзя.',rule:'Правила ниши почти не оставляют другого выбора.'}[e.verdict]||'');
+  }
+  if(e.rows&&e.level!=='pattern'&&e.rows.some(x=>!x.agrees))say.push('Сверка с Землёй: '+e.rows.filter(x=>!x.agrees).length+' из '+e.rows.length+' не сходится.');
+  if(e.outsideEarth)say.push('Планета вне диапазона земных данных: это экстраполяция.');
+  const mark=r.trait==='place'||r.trait in NUMERIC?e.elsewhere:e.chance;
+  return `<div class="ev"><div class="bar" role="img" aria-label="${pc(e.share)} прогонов"><i style="width:${e.share/10}%"></i><u style="left:calc(${mark/10}% - 1px)" title="без связи с планетой"></u></div><div>${say.join(' ')}</div></div>`;
+}
+function bodyWords(s,t){
+  const p=t.split('/');
+  if(s.kingdom==='plant')return (HABIT[p[0]]||p[0])+', '+(LEAF[p[2]]||p[2]);
+  const f=p[5]||'legged',limbs=[];
+  if(+p[3])limbs.push(f==='flippered'?pl(p[3]*2,'ласт','ласта','ластов'):pl(p[3]*2,'нога','ноги','ног'));if(+p[4])limbs.push(pl(p[4]*2,'крыло','крыла','крыльев'));
+  const extra={limbless:'без ног',gliding:'планирует',burrowing:'роет норы',tentacled:'щупальца',radial:'колокол',flippered:''}[f];if(extra)limbs.push(extra);
+  if(!limbs.length)limbs.push('плавники');
+  return limbs.join(', ')+'; '+(p[1]==='endotherm'?'теплокровное':'холоднокровное')+', '+(VAL[p[2]]||p[2]);
+}
+function variantImg(s,t){
+  const v=(A.variantForms||[]).find(v=>v.group===s.group&&v.topology===t);if(!v)return null;
+  const f=v.mesh?A.forms.find(f=>f.id===v.mesh):v;return f&&f.png?base()+f.png:null;
+}
+function variantsHtml(s){
+  if(!s.variants||!s.variants.length)return '';
+  const own=img(s);
+  return `<h3 style="font-size:18px;margin-top:14px">Кто ещё мог бы здесь жить</h3><p class="note">Как часто каждое тело выигрывает эту нишу, если цены модели неточны до ×${fmt(A.evidence.ensemble.spreadPercent/100,2)}. Оранжевая рамка: показанный вид.</p>
+  <div class="vars">${s.variants.map(v=>{const im=v.shown?own:variantImg(s,v.topology);return `<div class="var${v.shown?' me':''}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<div class="no">модели нет</div>'}<b>${pc(v.share)}</b>${esc(bodyWords(s,v.topology))}${v.massMg?`<div class="note">${mass(v.massMg)}</div>`:''}</div>`}).join('')}</div>`;
+}
+const SLIDE={gravityMilliG:['Тяжесть',x=>fmt(x/1000,2)+' g'],pressurePa:['Давление',x=>fmt(x/101325,2)+' атм'],oxygenPermille:['Доля кислорода',x=>fmt(x/10,1)+' %'],lightPermille:['Свет звезды',x=>'×'+fmt(x/1000,2)+' земного'],rainMm:['Осадки',x=>fmt(x,0)+' мм'],temperatureC:['Температура',x=>fmt(x,0)+' °C']};
+function sliderHtml(s){
+  if(!s.sliders)return '';
+  return `<h3 style="font-size:18px;margin-top:6px">Что изменит планета</h3><div class="slide"><label>Меняем: <select id="slk">${Object.keys(s.sliders).map(k=>`<option value="${k}">${esc(SLIDE[k][0])}</option>`).join('')}</select></label>
+  <input type="range" id="slv" min="0" max="6" step="1" value="3" aria-label="Значение"><div id="slo" aria-live="polite"></div><p class="note" style="margin:6px 0 0">Меняется одно число, климат за ним не пересчитывается. Показано самое дешёвое тело, без истории эволюции.</p></div>`;
+}
+// Outside the range of Earth's data (docs/evidence.md) every forecast is an extrapolation.
+function beyond(s,k,i){
+  const at=q=>s.sliders[q].values[q===k?i:3],g=at('gravityMilliG'),t=at('temperatureC'),o=at('pressurePa')*at('oxygenPermille')/101325/209.5;
+  return g<900||g>1100||t<-10||t>30||(s.kingdom==='animal'&&(o<.57||o>1.67));
+}
+function sliderShow(s){
+  const k=$('#slk').value,i=+$('#slv').value,d=s.sliders[k],size=d.massMg||d.heightMm,f=d.massMg?mass:len;
+  const now=d.body[3],b=d.body[i];
+  $('#slo').innerHTML=`<b>${esc(SLIDE[k][1](d.values[i]))}</b>${i===3?' (как сейчас)':''}${beyond(s,k,i)?' <span class="lv lv-hypothesis">Экстраполяция</span>':''}: `+(b==null?'в этой нише никто не выживает.':`${esc(bodyWords(s,b))}; ${f(size[i])}.`+(i!==3&&now!=null?(b!==now?' <b>Тело другое.</b>':' Тело то же.')+` ${d.massMg?'Масса':'Высота'} ×${fmt(size[i]/size[3],2)}.`:''));
+}
 
 let P=null,A=null,sel=null,viewer=null;
 const planets=window.PLANETS||[];
@@ -250,22 +327,45 @@ function renderCard(){
   const facts=[];
   if(s.kingdom==='animal'){facts.push(['Масса',mass(s.massMg)],['Длина тела',len(s.lengthMm)],['Ниша',NICHE[s.group]]);if(s.since!=null&&s.since>=0)facts.push(['Держит нишу с',`эпохи ${s.since}`]);facts.push(['Биомов',String(s.biomes.length)]);}
   if(s.kingdom==='plant'){facts.push(['Высота',len(s.heightMm)],['Ярус',LAYER[s.group]],['Биомов',String(s.biomes.length||1)]);}
-  const reasons=(s.reasons||[]).map(r=>`<article><h3>${r.trait==='colour'?swatch(r.value):''}${esc(TRAIT[r.trait]||r.trait)}: <em>${esc(r.trait==='place'?PLACE(r.value):r.trait==='size'||r.trait==='height'?unitsRu(r.value):r.trait==='eyes'?unitsRu(r.value).replace(" x Earth's eye of the niche",' × земного глаза этой ниши'):r.trait==='habitat'?(r.value=='subsurface'?'под поверхностью':r.value=='surface'?'поверхность':r.value):tv(r.value))}</em></h3><p>${esc(ru(r.because))}</p>${r.drivers&&r.drivers.length?`<div class="chips">${r.drivers.filter(d=>d.key!=='lives in'&&d.key!=='grows in'&&d.key!=='habitat').map(d=>`<span class="chip">${esc(DRV[d.key]||d.key)}: ${esc(unitsRu(d.value))}${d.earth?` <span class="src">(Земля ${esc(unitsRu(d.earth))})</span>`:''}</span>`).join('')}</div>`:''}${r.sources&&r.sources.length?`<div class="src">Основа: ${r.sources.map(srcLink).join('; ')}</div>`:''}</article>`).join('');
+  const reasons=(s.reasons||[]).map(r=>`<article><h3>${r.trait==='colour'?swatch(r.value):''}${esc(TRAIT[r.trait]||r.trait)}: <em>${esc(r.trait==='place'?PLACE(r.value):r.trait==='size'||r.trait==='height'?unitsRu(r.value):r.trait==='eyes'?unitsRu(r.value).replace(" x Earth's eye of the niche",' × земного глаза этой ниши'):r.trait==='habitat'?(r.value=='subsurface'?'под поверхностью':r.value=='surface'?'поверхность':r.value):r.trait==='proportions'?unitsRu(r.value.replace(/^legs/,'ноги').replace(/^wings/,'крылья')):tv(r.value))}</em>${r.evidence?lv(r.evidence.level):''}</h3>${evidence(r)}<p>${esc(ru(r.because))}</p>${r.drivers&&r.drivers.length?`<div class="chips">${r.drivers.filter(d=>d.key!=='lives in'&&d.key!=='grows in'&&d.key!=='habitat').map(d=>`<span class="chip">${esc(DRV[d.key]||d.key)}: ${esc(unitsRu(d.value))}${d.earth?` <span class="src">(Земля ${esc(unitsRu(d.earth))})</span>`:''}</span>`).join('')}</div>`:''}${r.sources&&r.sources.length?`<div class="src">Основа: ${r.sources.map(srcLink).join('; ')}</div>`:''}</article>`).join('');
   const where=s.biomes.length?s.biomes.map(id=>{const b=A.biomes.find(x=>x.id===id);return b?name(b.kind)+' ('+(ZONE[b.zone]||b.zone)+')':''}).filter((x,i,a)=>x&&a.indexOf(x)===i).join(', '):PLACE(s.place);
   $('#card').innerHTML=`<h2>${esc(title(s))}</h2><p class="sub">${esc(where)}</p>
   <div class="stage" id="stage">${im?`<img src="${esc(im)}" alt="${esc(title(s))}">`:`<div class="empty">${s.kingdom==='microbe'?'Микробы слишком малы для 3D-модели: цветные маты и плёнки.':'Модель не построена.'}</div>`}
-  ${f&&f.glb?`<div class="ctl"><button class="btn" id="v3d">Открыть в 3D</button></div>`:''}</div>
+  ${f&&f.glb?`<div class="ctl"><button class="btn alt" id="vev" aria-pressed="false">Покрасить по меткам</button><button class="btn" id="v3d">Открыть в 3D</button></div>`:''}</div>
+  <div class="legend" aria-label="Метки обоснования">${Object.entries(LEVEL).map(([k,[n,t]])=>`<span>${lv(k)}${esc(t)}</span>`).join('')}</div>
   <p>${esc(describe(s))}</p>
+  ${s.drawn?`<p class="note">Дорисовано, ни планета, ни модель этого не решают: ${esc(s.drawn.map(x=>DRAWN[x]||x).join(', '))}.</p>`:''}
+  ${variantsHtml(s)}
+  ${sliderHtml(s)}
   ${same>1?`<p class="note">Одна 3D-модель на ${same} близких вида (та же ниша и строение тела, масса в пределах ×1,6).</p>`:''}
   <div class="facts">${facts.map(([k,v])=>`<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
   ${s.kingdom==='plant'?spectrum(s):''}
-  <h3 style="font-size:18px;margin-top:6px">Почему он такой</h3><p class="note">Цены — условные единицы модели тела: отбор и эволюция предпочитают более дешёвое тело в данном климате.</p><div class="why">${reasons}</div>`;
-  const b=$('#v3d');if(b)b.onclick=()=>open3d((window.GLBURL||{})[base()+f.glb]||base()+f.glb);
+  <h3 style="font-size:18px;margin-top:6px">Почему он такой</h3><p class="note">Цены — условные единицы модели тела: отбор и эволюция предпочитают более дешёвое тело в данном климате.${A.evidence&&A.evidence.ensemble?' Полоса — доля прогонов, где признак появился; чёрточка — его доля в случайной модели, а для чисел, места и цвета на случайных планетах.':''}</p><div class="why">${reasons}</div>`;
+  const b=$('#v3d'),url=f&&f.glb&&((window.GLBURL||{})[base()+f.glb]||base()+f.glb);if(b)b.onclick=()=>open3d(url,s);
+  const ve=$('#vev');if(ve)ve.onclick=async()=>{const on=ve.getAttribute('aria-pressed')!=='true';if(!viewer)await open3d(url,s);if(!viewer)return;viewer.paint(on);ve.setAttribute('aria-pressed',String(on));ve.textContent=on?'Вернуть окраску':'Покрасить по меткам';};
+  if(s.sliders){$('#slk').onchange=()=>{$('#slv').value=3;sliderShow(s);};$('#slv').oninput=()=>sliderShow(s);sliderShow(s);}
   for(const r of document.querySelectorAll('.row.on'))r.classList.remove('on');
   const row=document.querySelector(`.row[data-s="${CSS.escape(sel)}"]`);if(row)row.classList.add('on');
 }
 
-async function open3d(url){
+// Colours every part of the body by what its trait rests on: joints are named after the parts (body_3, limb0_L_2).
+function painter(THREE,root,s){
+  const level=t=>t?((s.reasons||[]).find(r=>r.trait===t)||{evidence:{level:'hypothesis'}}).evidence.level:'drawn';
+  const colour=l=>new THREE.Color(LEVELC[l]),was=new Map();
+  return on=>root.traverse(o=>{
+    if(!o.isMesh)return;
+    if(!on){if(was.has(o))o.material=was.get(o);return;}
+    if(!was.has(o))was.set(o,o.material);
+    if(!o.isSkinnedMesh){o.material=new THREE.MeshStandardMaterial({color:colour(level(s.kingdom==='plant'?'form':'size')),roughness:.8,side:THREE.DoubleSide});return;}
+    const g=o.geometry,n=g.attributes.position.count,ix=g.attributes.skinIndex,w=g.attributes.skinWeight,c=new Float32Array(n*3);
+    const by=o.skeleton.bones.map(b=>{const part=(/^[a-z]+/.exec(b.name)||[''])[0];return colour(level(part==='root'?'size':(A.evidence.parts||{})[part]));});
+    for(let i=0;i<n;i++){let k=0;for(let j=1;j<4;j++)if(w.getComponent(i,j)>w.getComponent(i,k))k=j;const q=by[ix.getComponent(i,k)]||by[0];c.set([q.r,q.g,q.b],i*3);}
+    const h=g.clone();h.setAttribute('color',new THREE.BufferAttribute(c,3));o.geometry=h;
+    o.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});
+  });
+}
+async function open3d(url,s){
+  if(viewer)return;
   const stage=$('#stage');stage.querySelector('img')?.remove();
   const note=document.createElement('div');note.className='empty';note.textContent='Загружаю модель…';stage.prepend(note);
   try{
@@ -283,7 +383,7 @@ async function open3d(url){
     note.remove();stage.prepend(r.domElement);
     const clock=new THREE.Clock();let on=true;
     const loop=()=>{if(!on)return;requestAnimationFrame(loop);if(mixer)mixer.update(clock.getDelta());ctl.update();r.render(scene,cam);};loop();
-    viewer={dispose(){on=false;r.dispose();}};
+    viewer={paint:painter(THREE,g.scene,s),dispose(){on=false;r.dispose();}};const vb=$('#v3d');if(vb)vb.remove();
   }catch(e){note.textContent='3D не загрузилось: '+e.message+'. Откройте страницу через веб-сервер (python3 -m http.server).';}
 }
 

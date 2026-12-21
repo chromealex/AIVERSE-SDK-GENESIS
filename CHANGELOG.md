@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `atlas`: every trait of a species says [what it rests on](docs/evidence.md) (physics, pattern, hypothesis, drawn). The `ensemble` key adds its share of up to 4096 runs with uncertain prices against two null models, the probable bodies of each niche and what a planet number would change. The atlas page colours bodies by label and shows the variants and a planet slider.
 - `exoplanet`: [`organisms`](docs/organisms.md) says which groups of Earth's organisms could live on in a planet's conditions, against measured limits with sources, and `uncertainty` gives their share of the samples. The four suitabilities of Apai et al. 2025 are reproduced within a point; the gap to this model is their assumed greenhouse.
 
 - **Body plans change** where Earth data refuted them ([docs/body-validation.md](docs/body-validation.md)): walkers' trunks fit their mass (a 70 kg grazer is 0.93 m long, was 1.19 m), cold-blooded walkers are 5-6 times heavier on the same food (Nagy 2005), food enters mass and the price of warm blood as its square root (warm-blooded animals in deserts, tundra grazers twice as heavy), leg width follows mass^3/8, cold-blooded flyers no longer sprawl, a limbless predator is 4 trunks long. The warm-blooded animals of Earth's average climate keep their mass and speed. Seeds give other evolution, histories and atlas species than before. 11 of 20 checks agree (6 before).
