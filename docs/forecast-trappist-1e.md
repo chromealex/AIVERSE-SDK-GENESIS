@@ -21,9 +21,10 @@ parabola for star spots, with a floor of 10 ppm and with planet b's noise added.
    at 4.3 um above all. A flat spectrum at this precision would speak against such an air,
    except under clouds higher or haze thicker than assumed here.
 3. **It cannot tell life from no life.** Even with that air the living and the lifeless planet
-   differ by 1.5 to 3.8 sigma, and by 1.1 to 3.4 if lifeless air holds ten times less CO
+   differ by 1.2 to 3.8 sigma, and by 1.0 to 3.4 if lifeless air holds ten times less CO
    than our chemistry gives. At 3 sigma against every lifeless air at once this takes
-   about 47 transits without planet b's noise.
+   about 80 transits without planet b's noise. That count hangs on one weak case (little CO,
+   clouds): a small change of our climate model on the same day moved it from 47 to 82.
 4. **CO decides.** Strong CO at 4.6 um beside CO2 speaks against life, for microbes eat it.
    CH4 with CO2 and no CO would be worth more transits, and still no proof: rocks can
    give the same methane.
@@ -45,16 +46,16 @@ parabola for star spots, with a floor of 10 ppm and with planet b's noise added.
 | 17 mbar, dry, lifeless least | no | 3.4 | 3.1 | 2.3 | 0.3 | 0.1 |
 | 17 mbar, dry, lifeless most | no | 2.7 | 2.7 | 0.9 | 0.0 | 0.0 |
 | 17 mbar, dry, lifeless methane | no | 3.2 | 2.4 | 2.7 | 0.1 | 0.0 |
-| 0.7 bar, sea, lifeless nominal | no | 5.8 | 5.3 | 3.1 | 1.5 | 1.0 |
-| 0.7 bar, sea, lifeless least | no | 5.2 | 5.3 | 2.0 | 2.3 | 0.8 |
-| 0.7 bar, sea, lifeless most | no | 6.1 | 5.3 | 3.1 | 0.5 | 1.1 |
-| 0.7 bar, sea, lifeless methane | no | 5.2 | 5.4 | 2.9 | 3.7 | 0.5 |
-| 0.7 bar, sea, living | no | 4.8 | 4.8 | 0.8 | 3.4 | 0.8 |
-| 0.7 bar, sea, lifeless nominal | yes | 4.8 | 4.6 | 2.5 | 0.4 | 0.2 |
-| 0.7 bar, sea, lifeless least | yes | 4.4 | 4.6 | 1.7 | 0.8 | 0.2 |
-| 0.7 bar, sea, lifeless most | yes | 4.8 | 4.5 | 2.3 | 0.1 | 0.1 |
-| 0.7 bar, sea, lifeless methane | yes | 4.5 | 4.6 | 2.6 | 1.8 | 0.1 |
-| 0.7 bar, sea, living | yes | 3.9 | 4.1 | 0.5 | 1.3 | 0.2 |
+| 0.7 bar, sea, lifeless nominal | no | 5.9 | 5.3 | 3.4 | 1.5 | 1.1 |
+| 0.7 bar, sea, lifeless least | no | 5.2 | 5.3 | 1.5 | 2.3 | 0.9 |
+| 0.7 bar, sea, lifeless most | no | 6.1 | 5.2 | 2.9 | 0.5 | 1.2 |
+| 0.7 bar, sea, lifeless methane | no | 5.1 | 5.3 | 2.6 | 3.7 | 0.6 |
+| 0.7 bar, sea, living | no | 4.7 | 4.7 | 0.7 | 3.4 | 0.9 |
+| 0.7 bar, sea, lifeless nominal | yes | 4.9 | 4.6 | 2.8 | 0.4 | 0.2 |
+| 0.7 bar, sea, lifeless least | yes | 4.4 | 4.5 | 1.2 | 0.8 | 0.2 |
+| 0.7 bar, sea, lifeless most | yes | 4.7 | 4.5 | 2.2 | 0.1 | 0.2 |
+| 0.7 bar, sea, lifeless methane | yes | 4.4 | 4.5 | 2.3 | 1.7 | 0.2 |
+| 0.7 bar, sea, living | yes | 3.8 | 4.0 | 0.4 | 1.3 | 0.2 |
 
 ## Life against no life, 15 transits
 
@@ -62,11 +63,11 @@ In brackets: the chance with a tenth of the CO.
 
 | living air against lifeless | clouds | sigma | with a tenth of the CO | chance of 3 sigma |
 |---|---|---|---|---|
-| nominal | no | 3.3 | 2.7 | 60 % (38 %) |
-| least | no | 1.9 | 1.6 | 15 % (8 %) |
-| most | no | 3.8 | 3.4 | 79 % (65 %) |
-| methane | no | 2.3 | 1.5 | 23 % (7 %) |
-| nominal | yes | 2.4 | 1.8 | 28 % (12 %) |
-| least | yes | 1.5 | 1.1 | 6 % (3 %) |
-| most | yes | 2.4 | 1.9 | 27 % (13 %) |
-| methane | yes | 2.1 | 1.4 | 19 % (6 %) |
+| nominal | no | 3.5 | 2.9 | 70 % (46 %) |
+| least | no | 1.8 | 1.6 | 11 % (8 %) |
+| most | no | 3.8 | 3.4 | 80 % (67 %) |
+| methane | no | 2.0 | 1.3 | 16 % (5 %) |
+| nominal | yes | 2.6 | 2.0 | 36 % (16 %) |
+| least | yes | 1.2 | 1.0 | 4 % (3 %) |
+| most | yes | 2.3 | 1.9 | 26 % (13 %) |
+| methane | yes | 1.9 | 1.2 | 13 % (4 %) |

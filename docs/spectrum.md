@@ -91,7 +91,7 @@ The dated forecast for the running programme is in
 
 * CO2 shows in 3 to 5 transits, the air itself in 5 to 16.
 * Life differs from no life mostly by missing CO at 4.6 um: microbes eat it. It takes
-  6 to 47 transits, depending on clouds and on what volcanoes give, and up to 130 if
+  6 to 82 transits, depending on clouds and on what volcanoes give, and up to 170 if
   lifeless airs hold ten times less CO than our chemistry says.
 * Oxygen and ozone do not help: the living planet of a red dwarf has little of either.
 
