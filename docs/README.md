@@ -142,6 +142,7 @@ Labels:
 | Solar System histories, water inventories, ice and heat budgets | `tools/reproduce/history/report.py` | [Methods](system-history.md), [data and comparisons](system-history/README.md) |
 | Paper A (exoplanet climate and life model): manuscript, figures, data provenance | `paper/A` | [paper/A/README.md](../paper/A/README.md) |
 | Reproduce the papers from an empty machine: pinned engine, CTest, figures, container, citation | `tools/reproduce/reproduce.sh` | [reproduce.md](reproduce.md) |
+| The lifeless twin of a planet: photochemistry, abiotic oxygen, which gases are evidence | `exoplanet` key `lifeless`, CTest `exoplanet_lifeless` | [lifeless.md](lifeless.md) |
 | Validation of the exoplanet column against line-by-line, Earth, Mars, Venus, THAI, JWST | CTest `exoplanet_validation` | [validation.md](validation.md) |
 
 ## Research archive (legacy methods)

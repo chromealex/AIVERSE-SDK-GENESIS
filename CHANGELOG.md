@@ -269,6 +269,9 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Fixed: `history` indexed its price table by a 5-form code; any new form overflowed it.
 - Terraformer level "Dark sea" now asks for cold-blooded grazers instead of none (grazer extinction under a dim star was seed luck).
 
+### Added: the lifeless twin of a planet
+- `exoplanet` takes `lifeless` (`true` or `{"profiles": bool}`): the same planet had life never started. Climate with slower rock weathering, air from an own 1D photochemistry (30 species, `src/ExoplanetPhotochem.h`) over four runs of what is unknown, four routes to oxygen without life (`oxygenWithoutLife`), each gas living and lifeless (`gases`, `separates`) and the pairs only life explains (`pairs`, `distinguishable`). `derived` gains `youngOxygenKept` for planets that spent time above the runaway edge. Additive, schema stays 1. Test `exoplanet_lifeless_0/1` (+ parity), checks and limits in [docs/lifeless.md](docs/lifeless.md), `genesis_exoplanet --photochem-case`, `tools/validation/photochem_reference.py`.
+
 ### Added: minds from a planet's data
 - `exoplanet` takes `minds` (`true`/`false`): a thinking species from the planet's data. Odds of the intelligence step of the biosphere chain under both readings (`hard`, the default, and `gated`) with `vsEarth`; `habitat` (land, sea, under-ice, none) and why; a technology `ladder` checked in the air of the age the minds would come (tools, fire from 16-18 % O2, metal from 18 %, industry, astronomy, chemical spaceflight up to ~27 km/s escape) with the reason it stops (`ceiling`, `stoppedBy`), each rung tagged physics/evidence/hypothesis/game with sources; game-level `body` hints. Sea minds stop at tools. `atlas` takes `minds` (0/1, default 0): a `minds` node on the tree with the same block. Additive. Model `src/ExoplanetMinds.h`, test `exoplanet_minds_0/1` (+ parity), section in `paper/B`.
 
