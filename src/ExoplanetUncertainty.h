@@ -21,6 +21,7 @@
 // through DetMath's log, a fixed seed; the model itself is already bit-exact.
 #include "DetMath.h"
 #include "Exoplanet.h"
+#include "ExoplanetOrganisms.h"
 #include <algorithm>
 #include <atomic>
 #include <exception>
@@ -69,6 +70,9 @@ struct Result {
     std::vector<std::pair<std::string,int>> climate, stage;    // samples per verdict
     int liquidWater=0;
     Stats habitablePermille;
+    // Samples inside each organism group's limits (ExoplanetOrganisms.h).
+    struct Organism { std::string id; int mean=0, anywhere=0, underIce=0; };
+    std::vector<Organism> organisms;
 };
 
 namespace detail {
@@ -151,6 +155,27 @@ inline std::vector<Varied> plan(const Input& in,std::vector<std::string>* fixed=
     return out;
 }
 
+// The model on every input. The runs are independent: all cores, gathered in order.
+inline std::vector<Planet> deriveAll(const std::vector<Input>& inputs) {
+    const std::size_t n=inputs.size();
+    std::vector<Planet> planets(n);
+    std::atomic<std::size_t> next{0};
+    std::exception_ptr error;
+    std::atomic<bool> failed{false};
+    auto work=[&] {
+        try {
+            for (std::size_t i; (i=next.fetch_add(1))<n && !failed;) planets[i]=derive(inputs[i]);
+        } catch (...) { if (!failed.exchange(true)) error=std::current_exception(); }
+    };
+    const std::size_t threads=std::min<std::size_t>(n,std::max(1u,std::thread::hardware_concurrency()));
+    std::vector<std::thread> pool;
+    for (std::size_t t=1;t<threads;++t) pool.emplace_back(work);
+    work();
+    for (auto& t : pool) t.join();
+    if (error) std::rethrow_exception(error);
+    return planets;
+}
+
 // Runs the model `samples` times. `seed` only shuffles the strata.
 inline Result run(const Input& in,int samples,std::uint64_t seed) {
     Result r;
@@ -182,27 +207,17 @@ inline Result run(const Input& in,int samples,std::uint64_t seed) {
         }
         // The inclination is the last column, so it divides the sampled m sin i.
     }
-    // The samples are independent: run them on all cores, gather in order.
-    std::vector<Planet> planets(n);
-    {
-        std::atomic<std::size_t> next{0};
-        std::exception_ptr error;
-        std::atomic<bool> failed{false};
-        auto work=[&] {
-            try {
-                for (std::size_t i; (i=next.fetch_add(1))<n && !failed;) planets[i]=derive(inputs[i]);
-            } catch (...) { if (!failed.exchange(true)) error=std::current_exception(); }
-        };
-        const std::size_t threads=std::min<std::size_t>(n,std::max(1u,std::thread::hardware_concurrency()));
-        std::vector<std::thread> pool;
-        for (std::size_t t=1;t<threads;++t) pool.emplace_back(work);
-        work();
-        for (auto& t : pool) t.join();
-        if (error) std::rethrow_exception(error);
-    }
+    const std::vector<Planet> planets=deriveAll(inputs);
     std::vector<std::vector<double>> values;
     std::vector<double> habitable;
+    for (const auto& g : organisms::groups()) r.organisms.push_back({g.id});
     for (const auto& f : planets) {
+        const auto life=organisms::assess(f);
+        for (std::size_t i=0;i<life.size();++i) {
+            r.organisms[i].mean+=life[i].surface.mean ? 1 : 0;
+            r.organisms[i].anywhere+=life[i].surface.anywhere ? 1 : 0;
+            r.organisms[i].underIce+=life[i].underIce ? 1 : 0;
+        }
         for (const auto& q : f.quantities) {
             std::size_t i=0;
             while (i<r.quantities.size() && r.quantities[i].first!=q.key) ++i;
