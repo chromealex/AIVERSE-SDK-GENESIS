@@ -472,7 +472,7 @@ public:
         px_.clear();
         stats_.lod={};
         const float focal=v.heightPx*.5f/dmath::tan(v.fovY*.5f);
-        auto push=[&](Instance in,float h) {
+        auto push=[&](Instance in,float h,bool warm=false) {
             const float dx=in.x-v.x, dy=in.y-v.y, dz=in.z-v.z;
             const float d=std::sqrt(dx*dx+dy*dy+dz*dz)+1e-3f;
             if (v.viewProj && !inFrustum(v.viewProj,in.x,in.y+h*.5f,in.z,h)) return;
@@ -480,6 +480,7 @@ public:
             int lod=4;
             for (int k=0;k<4;++k) if (px>=v.lodPx[k]) { lod=k; break; }
             if (lod>3) return;
+            if (warm && lod<3) onSlope(in);
             in.lod=std::uint8_t(lod);
             in.px=px;
             out.push_back(in);
@@ -508,7 +509,7 @@ public:
                 const auto w=who(h,m,time());
                 if (!w.present) continue;
                 const auto in=slotInstance(h,m,&f,&w);
-                push(in,hM*in.scale);
+                push(in,hM*in.scale,true);
             }
         }
         for (int a:companions_) push(instance(agents_[a]),float(sp_[agents_[a].species].heightMm)*.001f*agents_[a].scale);
@@ -1235,6 +1236,7 @@ private:
                     const auto& mo=led->second.herds[std::size_t(ordinal)];
                     hd.goneAt=mo.goneAt; hd.trust=mo.trust; hd.fear=mo.fear; hd.fearAt=mo.fearAt;
                 }
+                easyPath(hd);
                 // A herd that remembers a dangerous place nearby settles away from it.
                 avoidHome(hd);
                 ++ordinal;
@@ -1306,6 +1308,62 @@ private:
         const float r=spacing*std::sqrt(float(m)+.5f)*1.1f;
         const float a=float(m)*2.39996323f+detail::unit(detail::mix(h.id+std::uint64_t(m)))*.6f;
         ox=r*dmath::cos(a); oz=r*dmath::sin(a);
+    }
+    // Steepness of the ground at a point, across `reach` either way.
+    float steepness(float x,float z,float reach) const {
+        return dmath::hypot(ground_.height(x+reach,z)-ground_.height(x-reach,z),
+                            ground_.height(x,z+reach)-ground_.height(x,z-reach))/(2*reach);
+    }
+    // A herd's seeded path may cross ground too steep to walk, or water. Then it takes another
+    // phase, a smaller round or a spot some metres away, whichever has the least of that under the
+    // herd; on easy ground nothing changes.
+    void easyPath(Herd& h) const {
+        const auto& s=sp_[std::size_t(h.species)];
+        if (!s.terrain.active) return;
+        constexpr int points=16;
+        const float walk=float(s.terrain.walkPermille)*.001f;
+        const float spread=std::max(float(s.behave.spacingMm)*.001f,float(s.lengthMm)*.0012f)*std::sqrt(float(h.size))*.7f;
+        const auto hard=[&](const Herd& c,int most) {
+            int n=0;
+            for (int j=0;j<points && n<most;++j) {
+                float x,z;
+                pathAt(c,double(j)*2.399963/double(c.fa),x,z);
+                // Every other point is out among the members.
+                if (j&1) { x+=spread*dmath::cos(float(j)*1.3f); z+=spread*dmath::sin(float(j)*1.3f); }
+                n+=!habitat(s.niche,x,z) || steepness(x,z,1.f)>walk;
+            }
+            return n;
+        };
+        int least=hard(h,points);
+        const Herd seeded=h;
+        for (int k=1;k<=12 && least>0;++k) {
+            Herd c=seeded;
+            const float size=k<3 ? 1.f : k<6 ? .6f : k<9 ? .35f : .2f;
+            c.wanderM*=size; c.fa/=size; c.fb/=size;
+            c.pa+=2.094395f*float(k); c.pb-=2.094395f*float(k%2+1);
+            if (k>=3) {
+                const float a=2.399963f*float(k), far=cfg_.regionM*.2f;
+                c.homeX+=far*dmath::cos(a); c.homeZ+=far*dmath::sin(a);
+                if (!habitat(s.niche,c.homeX,c.homeZ)) continue;
+            }
+            if (const int n=hard(c,least);n<least) {
+                least=n;
+                h.homeX=c.homeX; h.homeZ=c.homeZ; h.wanderM=c.wanderM; h.fa=c.fa; h.fb=c.fb; h.pa=c.pa; h.pb=c.pb;
+            }
+        }
+    }
+    // Members of a warm herd have no state of their own: one on a slope it cannot walk is drawn
+    // climbing it, up or down, at the slope along its heading.
+    void onSlope(Instance& in) const {
+        const auto& b=sp_[in.species].terrain;
+        if (!b.active) return;
+        const float reach=std::clamp(float(b.hipMm)*.001f*in.scale,.6f,1.5f);
+        const float dx=reach*dmath::cos(in.yaw), dz=reach*dmath::sin(in.yaw);
+        const float grade=(ground_.height(in.x+dx,in.z+dz)-ground_.height(in.x-dx,in.z-dz))/(2*reach);
+        const float walk=float(b.walkPermille)*.001f, climb=std::max(float(b.climbPermille)*.001f,walk);
+        if (std::fabs(grade)<=walk) return;
+        in.motion=traverse::Motion::climb;
+        in.grade=std::clamp(grade,-climb,climb);
     }
     float memberScale(const Herd& h,int m) const { return who(h,m,time()).scale; }
     float placeY(int species,float x,float z,float altitude) const {
@@ -1978,7 +2036,7 @@ private:
                         if (g.act==Act::alert) {
                             // Stops and watches: faces the player, drifts back to calm.
                             g.timer-=dt;
-                            g.heading=turnTo(g.heading,dmath::atan2(-pdz,-pdx),3.f*dt);
+                            g.heading=turnTo(g.heading,dmath::atan2(-pdz,-pdx),turnInPlace(g,s)*dt);
                             want=0;
                             if (g.timer<=0 && pd>alert) g.act=Act::calm;
                             if (g.timer<=0 && trustK>.5f) g.act=Act::curious;
@@ -1995,7 +2053,7 @@ private:
                             if (f) {
                                 const float dx=f->x-g.x, dz=f->z-g.z, d=dmath::hypot(dx,dz)+1e-3f;
                                 if (d>lengthM*1.1f) { wantX=dx/d; wantZ=dz/d; want=cruise; }
-                                else g.heading=turnTo(g.heading,dmath::atan2(dz,dx),3.f*dt);
+                                else g.heading=turnTo(g.heading,dmath::atan2(dz,dx),turnInPlace(g,s)*dt);
                             }
                             if (g.actT<=0) g.act=Act::calm;
                         } else {
@@ -2210,6 +2268,10 @@ private:
         return from+std::clamp(d,-maxStep,maxStep);
     }
 
+    static float turnInPlace(const Agent& g,const Species& s) {
+        return s.terrain.active ? std::min(3.f,traverse::turnRate(s.terrain,g.scale)) : 3.f;
+    }
+
     // ------------------------------------------------ over the ground (Traverse.h)
     float cover(float x,float z) const { return std::max(ground_.height(x,z),ground_.sea+flood_); }
 
@@ -2314,7 +2376,8 @@ private:
             }
         }
         const float wl=dmath::hypot(wx,wz);
-        const float turn=std::max(float(s.behave.turnMilliRadS)*.001f,1.f)*(g.act==Act::flee ? 2.f : 1.f);
+        float turn=std::max(float(s.behave.turnMilliRadS)*.001f,1.f)*(g.act==Act::flee ? 2.f : 1.f);
+        if (s.terrain.active) turn=std::min(turn,traverse::turnRate(s.terrain,g.scale));
         if (wl>1e-3f && want>0) g.heading=turnTo(g.heading,dmath::atan2(wz,wx),turn*dt);
         // Accelerate toward the wanted speed in about half a second.
         g.speed+=(want-g.speed)*std::min(1.f,dt*2.5f);

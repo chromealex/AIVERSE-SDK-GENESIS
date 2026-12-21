@@ -720,7 +720,8 @@ inline Value organismsValue(const Planet& p) {
         auto limits=Value::object();
         const auto& g=*o.group;
         limits.set("minC",Value::number(number(g.minK-273.15))).set("maxC",Value::number(number(g.maxK-273.15)))
-              .set("minWaterActivity",Value::number(number(g.minActivity))).set("maxPressurePa",Value::number(number(g.maxPa)));
+              .set("minWaterActivity",Value::number(number(g.minActivity))).set("maxPressurePa",Value::number(number(g.maxPa)))
+              .set("minPH",Value::number(number(g.minPH))).set("maxPH",Value::number(number(g.maxPH)));
         if (g.minPhotons>0) limits.set("minPhotonsUmol",Value::number(number(g.minPhotons)));
         if (g.minOxygenPa>0) limits.set("minOxygenPa",Value::number(number(g.minOxygenPa)));
         if (g.maxCarbonDioxidePa<1e299) limits.set("maxCarbonDioxidePa",Value::number(number(g.maxCarbonDioxidePa)));
@@ -730,11 +731,25 @@ inline Value organismsValue(const Planet& p) {
          .set("atMeanTemperature",Value::boolean_(o.surface.mean)).set("anywhereOnSurface",Value::boolean_(o.surface.anywhere))
          .set("underIce",Value::boolean_(o.underIce));
         if (!o.surface.limit.empty()) y.set("limit",Value::string(o.surface.limit));
+        if (o.surface.acidityOpen) y.set("acidityOpen",Value::boolean_(true));
         y.set("limits",std::move(limits)).set("sources",std::move(sources));
         list.push(std::move(y));
     }
+    // The ocean's pH, where the air above it fixes one (ExoplanetOcean.h).
+    const auto acid=ocean::acidity(p);
+    auto sea=Value::object();
+    if (acid.judged) {
+        if (known(acid.estimate)) sea.set("pH",Value::number(number(acid.estimate)));
+        sea.set("lowPH",Value::number(number(acid.low))).set("highPH",Value::number(number(acid.high)))
+           .set("rockContact",Value::boolean_(acid.rock)).set("floorPa",Value::number(number(acid.floorPa)))
+           .set("note",Value::string(acid.rock ? "From the CO2 above and calcite on the sea floor; pH takes Earth's other ions, the range does not."
+                                               : "High-pressure ice covers the sea floor: from plain water under the CO2 to an ocean that still met rock."));
+        auto sources=Value::array();
+        for (const char* s : {ocean::ref::plummer82,ocean::ref::krissansen18,ocean::ref::kite18}) sources.push(Value::string(s));
+        sea.set("sources",std::move(sources));
+    } else sea.set("unknown",Value::string(acid.why));
     auto out=Value::object();
-    out.set("groups",std::move(list))
+    out.set("ocean",std::move(sea)).set("groups",std::move(list))
        .set("note",Value::string("Could such organisms live on if brought here: conditions against measured limits, one limit at a time. "
                                  "Not the chance that life is there."));
     return out;

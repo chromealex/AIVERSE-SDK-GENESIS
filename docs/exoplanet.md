@@ -69,7 +69,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `spectrum` | `true` or `{"bands": bool}` | transit spectra of the planet with and without life, 0.6-17 um, and how many JWST transits show its air, each gas and the difference; `bands` adds the spectra ([spectrum.md](spectrum.md)); 2-5 s |
 | `distancePc` | 0.5..10000 | distance to the star, for the transit counts of `spectrum` |
 | `minds` | `true` / `false` | thinking species: odds under both readings (default `hard`), land or sea, and the technology ceiling with the gate that stops it (`src/ExoplanetMinds.h`); 2-7 s |
-| `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; not a chance of life ([organisms.md](organisms.md)) |
+| `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; with the pH of the ocean where the air fixes one; not a chance of life ([organisms.md](organisms.md)) |
 | `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
 | `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
