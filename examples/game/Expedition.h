@@ -173,9 +173,9 @@ private:
         s.flying=s.niche=="flyer";
         s.aquatic=s.niche=="swimmer";
         s.hunter=s.niche=="predator";
-        // Walking speed of a pendulum leg, Froude 0.25: sqrt(.25 g L); swimmers and flyers by body length.
+        // Walking speed of a leg at Froude 0.32 (src/Behavior.h): sqrt(.32 g L); swimmers and flyers by body length.
         const float leg=std::max(s.legM,s.lengthM*.3f);
-        s.speed=std::clamp(std::sqrt(.25f*9.81f*gravity_*leg)*1.4f,.3f,s.hunter ? playerSpeed()*1.15f : 4.f);
+        s.speed=std::clamp(std::sqrt(.322f*9.81f*gravity_*leg)*1.4f,.3f,s.hunter ? playerSpeed()*1.15f : 4.f);
         if (s.flying) s.speed=std::clamp(2+s.lengthM*4,2.f,6.f);
         if (s.aquatic) s.speed=std::clamp(.6f+s.lengthM*2,.6f,3.f);
         // Flight distance from the plan's wariness, observation radius just outside it; small things

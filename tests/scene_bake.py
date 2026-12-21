@@ -92,7 +92,8 @@ def main():
     assert all(x["speed"] < y["speed"] for x, y in zip(meta["gaits"], meta["gaits"][1:])), meta["gaits"]
     assert meta["walking"] and meta["pattern"], meta
     assert len(meta["legNodes"]) == 4 and all(n in joints for n in meta["legNodes"]), meta["legNodes"]
-    assert meta["stride"] > 0.3 and meta["speed"] > 0.3 and meta["hip"] > meta["ground"], meta
+    height = meta["hip"] - meta["ground"]
+    assert height > 0 and meta["stride"] > .3 * height and meta["speed"] > 0.3, meta
     assert meta["faces"] > 2000, meta
     assert not os.path.exists(glb + ".rung"), "progress file left behind"
     print("scene_bake ok: %d faces, %s, stride %.2f m, speed %.2f m/s, %.1f s"

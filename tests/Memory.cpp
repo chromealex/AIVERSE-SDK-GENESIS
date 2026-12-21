@@ -154,11 +154,12 @@ void forgets(const Spec& s) {
 void avoids(const Spec& s) {
     // After a kill a spectator watches the grazers near the site for 3 minutes. The control is the
     // same world and the same chase with the place memory switched off (fear of the player stays).
-    auto watch=[&](bool remember) {
+    // Few animals pass such a small spot, so four worlds are counted together.
+    auto watch=[&](bool remember,std::uint64_t seed) {
         living::Config cfg;
         auto sp=noPredators(wildSpecies(s,{}));
         if (!remember) sp[0].memory.avoidPermille=0;
-        World w(cfg,sp,wildGround(s),17);
+        World w(cfg,sp,wildGround(s),seed);
         w.setPlayer(landing(w));
         steps(w,300);
         float kx=0, kz=0;
@@ -176,7 +177,12 @@ void avoids(const Spec& s) {
         }
         return std::make_pair(near,samples);
     };
-    const auto with=watch(true), without=watch(false);
+    std::pair<int,int> with{0,0}, without{0,0};
+    for (std::uint64_t seed=17;seed<21;++seed) {
+        const auto a=watch(true,seed), b=watch(false,seed);
+        std::printf("    seed %d: %d against %d\n",int(seed),a.first,b.first);
+        with.first+=a.first; with.second+=a.second; without.first+=b.first; without.second+=b.second;
+    }
     std::printf("  avoids: grazer samples within 20 m of the kill site: %d of %d with the memory, %d of %d without\n",
         with.first,with.second,without.first,without.second);
     CHECK(without.first>0 && with.first*2<without.first);

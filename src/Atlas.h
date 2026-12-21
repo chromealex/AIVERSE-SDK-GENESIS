@@ -999,8 +999,10 @@ inline Value build(const Input& in,const Settings& s) {
             else if (perGroup[x.group]++<6 && sp.kingdom=="animal") {
                 for (const auto& o : bodyplan::options(bodyplan::setting(sp.body.niche,sp.env))) if (evolution::topology(o)==x.topology) {
                     const auto plan=bodyplan::develop(sp.body.niche,sp.env,o);
+                    auto homes=Value::array();
+                    for (int id : sp.biomes) homes.push(Value::number(I(id)));
                     v.set("vector",plugins::json::parseOr(bodyplan::vector(plan))).set("plan",plugins::json::parseOr(bodyplan::json(plan)))
-                     .set("biomes",sp.value["biomes"]);
+                     .set("biomes",std::move(homes));
                     break;
                 }
             }
