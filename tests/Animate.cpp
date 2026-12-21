@@ -1,6 +1,7 @@
 // Clip choice from behaviour (src/Animate.h): gait ladder with hysteresis and transition clips,
 // moods while standing, water and air manoeuvres. Deterministic.
 #include "Animate.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -18,6 +19,40 @@ int main() {
     CHECK(L.gaits.size()==3 && L.links.size()==4 && L.idle==2 && L.fear==13 && L.paddle==12);
     auto name=[&](int c) { return c>=0 ? names[std::size_t(c)] : std::string("-"); };
 
+    // Broken ground: the jump follows the leap's phases, climbing plays at the climbing speed.
+    {
+        Library J=L;
+        // The clip of an 0.8 m hip on Earth: crouch .4 + push .133, .6386 in the air, land .266, recover .4.
+        J.durations[9]=.4f+.133f+.6386f+.266f+.4f;
+        J.setActions(1,.8f,1.4f);
+        CHECK(std::abs(J.takeOff-.533f)<.01f && std::abs(J.touchDown-1.171f)<.01f);
+        CHECK(std::abs(J.climbSpeed-1.4f*std::sqrt(.2f))<1e-4f);
+        State s;
+        Input in; in.dt=1.f/60; in.speed=2; in.action=Action::jump;
+        float last=-1;
+        for (int k=0;k<=30;++k) {
+            in.actionT=k*.1f;
+            const Sample a=update(J,s,in);
+            CHECK(name(a.clipA)=="Jump" && !a.loopA && a.timeA>last && a.timeA<J.durations[9]);
+            if (k==10) CHECK(std::abs(a.timeA-J.takeOff)<1e-4f);
+            if (k==20) CHECK(std::abs(a.timeA-J.touchDown)<1e-4f);
+            last=a.timeA;
+        }
+        in.action=Action::none;
+        const Sample after=update(J,s,in);
+        CHECK(name(after.clipA)=="Trot" && name(after.clipB)=="Jump" && after.loopA);
+        in.action=Action::climb; in.speed=J.climbSpeed;
+        update(J,s,in);
+        const float t0=s.time;
+        update(J,s,in);
+        CHECK(name(s.clip)=="Climb" && std::abs(s.time-t0-in.dt)<1e-5f);
+        in.action=Action::dig; in.speed=0; in.mood=Mood::fear;
+        CHECK(name(update(J,s,in).clipA)=="Dig");
+        // A body without the clip keeps to its gaits.
+        Library bare=L; bare.jump=bare.climb=bare.dig=-1;
+        State q; in.action=Action::jump; in.speed=1; in.mood=Mood::calm;
+        CHECK(name(update(bare,q,in).clipA)=="Walk");
+    }
     // Standing: idle, or the mood.
     {
         State s;
