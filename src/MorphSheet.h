@@ -1021,7 +1021,7 @@ inline PartMesh meshSheets(const Plan& plan, const Body& body, const PartMeshOpt
             // creases the smoothness check counts (serpent 0 -> 2, quadruped 37 -> 51,
             // medusa 444 -> 783 edges > 30 deg), so they run only with sheets.
             detail::repairFolds(body, s.positions, s.faces);
-            labelSurface(plan, body, s);
+            labelSurface(plan, body, s, &kinds);
         } else {
             // Join cuts split faces: kinds follow them (face-aligned with s.faces).
             finishSurface(plan, body, s, &kinds);

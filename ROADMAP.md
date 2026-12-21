@@ -32,6 +32,7 @@ Integration results and follow-up (Dec 16, 2026)
 
 - [x] Stage 3, items 4 and 7. Restore the [stride of wide-legged grazers](docs/gait.md#speed-from-gravity-and-size) in the hot and 3 g chapters. Check each leg, body travel and playback cadence across the six original plans.
 
+- [x] 3, 4. Audit [both decoded serpent exports](docs/morph-runtime.md#axial-sections-and-joins) at every station and midpoint, including joins, topology and material assignment.
 - [x] 3, 4. Fit [both serpent exports](docs/morph-runtime.md#axial-animal-budget) within 80,000 triangles while retaining all part labels and smoothness.
 - [~] 3, 4. [Both quadrupeds pass the original Q1 geometry checks](docs/morph-runtime.md#bounded-joint-and-crease-correction-macos-arm64-16-dec-2026). Resolve remaining animal seams and triangle budgets.
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
@@ -292,7 +293,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Follow the moving ice boundary and core heat storage in the S25 Dione cases.
 - [x] Finish eight plant exports and diagnose the grass topology failure (Stage 1).
-- [~] Check the Unreal import workflow for a generated species (Stage 2). Compare Walk leg rotation at six poses. Live UE import remains open.
+- [~] Check the Unreal import workflow for a generated species (Stage 2). Compare Walk rotation axes and angles at six poses using bone offsets. Live UE import remains open.
 
 - [x] Generate [three grain sizes and crater rims](docs/lunar-web/README.md#fine-regolith-in-macro-3) at MACRO 3.
 - [~] [Bound Safari graphics memory](docs/lunar-web/README.md#safari-graphics-memory-at-the-horizon). The runaway peak was removed in the tested routes. The 1 GiB target remains open.
@@ -320,14 +321,20 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Drive native PRISMA tilt-shift from camera clearance.
 
+## SDK S28 · Automated geometry checks
+
+- [x] Validate both serpent bakes with the full Q1 geometry validator in CTest.
+- [x] Run the two-seed grass and axial export checks in CTest and match the parity interpreter to the target on single-architecture macOS builds.
+
 ## SDK S27 · Follow-up to S26
 
 - [x] Dione sensitivity to delayed heat delivery and variable tidal power.
 - [x] Stage 1 items 3–5. Measure grass geometry against the original Q1 gates.
-- [~] Grass stem caps are separate. Join the roots with a connected base and resolve residual blade crossings.
+- [~] [Two-ranked grass blades](docs/plant-memory.md#two-ranked-grass-blades) clear both reference seeds. Join the roots with a connected base.
 - [x] Stage 2. Strengthen Unreal import preflight and distinguish editor evidence.
 
 - [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
+- [x] Reduce Macro 3 skyline gaps at 2 cm by retaining near-plane precision.
 - [x] Keep the inspection heading through orbital zoom and LRO release.
 
 - [x] Match granular grey material on both sides of the powder boundary.

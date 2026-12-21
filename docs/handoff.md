@@ -2,6 +2,11 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Macro ridge depth
+
+Stage 1b06858f891dc2229b7e0d0cf0e2fbd35b131074. tools/reproduce/lunar/{Web.cpp,WebLocation.h}, docs/lunar-web/README.md, ROADMAP.md, STATUS.md, docs/delivery.json.
+Native genesis_lunar_flight --test passed. Chrome WebGL 2 at 10.16 N, 111.90 E, 2 cm, level pitch, simulated 16.08 hours. Eight directions sampled. The 12 mm near plane removed broad sky gaps on the inspected ridges. A 32 km far limit made them worse and was discarded. WebGPU also sampled at 10:11. Small distant gaps remain possible. Check Safari next. Apollo 17 route data unchanged. Local only.
+
 ## Orbit heading continuity
 
 Stage 7637a10af647d6a69605c6e9bd5128b330a223dd. tools/reproduce/lunar/{FlightCamera.h,WebLocation.h,Web.cpp}, docs/lunar-web/README.md, ROADMAP.md, STATUS.md, docs/delivery.json.
@@ -9,6 +14,47 @@ Run genesis_lunar_flight --test. The new crossing check failed before the fix an
 Chrome WebGL 2, boots at 400 m, horizontal drag and centred wheel to 4,200 km.
 Across 149 orbitView samples the old yaw dropped from 0.8067764 to 0.08 radians.
 The new build stayed at 0.8067764. A separate marker round trip passed. At boots the marker was outside the view, so a scripted LRO entry followed by wheel release checked non-default heading restoration. Next verify touch and Safari. Local only.
+
+## SDK S28 · Integrated validation
+
+Stage d7ae70f53085f10a88988c35524713987f1fd97a. CMakeLists.txt, ROADMAP.md, docs/delivery.json and docs/morph-runtime.md. Release arm64 passed 11/11 focused CTests in 101.47 s including both plugin modes, snapshots, 216 plan comparisons, 13 offline Unreal tests and all three q1 targets. Additional grass seeds 44 and 45 returned zero crossings. Integrated serpent 42 yielded 69,892 faces twice with identical GLB bytes, 12 more than the isolated check. See STATUS.md. Check toolchain variation, connected grass bases and live editor import next.
+
+## SDK S28 · Export checks in CTest
+
+Stage 0ee345c6bf7b6d87caf75e6970bbf693dba3a9a4. CMakeLists.txt, docs/morph-runtime.md, ROADMAP.md, STATUS.md and docs/delivery.json.
+Release arm64 with x86_64 CTest passed all eight focused tests in 51 s,
+including both plugin modes and 216/216 byte-identical plans. The q1 label
+ran grass (204 and 0 leaf crossings before integration) and serpent exports.
+Next rerun the stricter checks with the grass and Unreal branches.
+
+## Stage 2 · Оси поворота Walk при импорте Unreal
+
+Этап 2ce69e194d230d037fdce941a8b8e2e7c3b97299 от f2b4ef1e. ROADMAP.md, STATUS.md,
+docs/export.md, tests/unreal_import.py и tests/test_unreal_import.py.
+Пройдены consumer_check native и 13 тестов Python. Первая запись отчёта
+упала на float32, после преобразования в float два отчёта по пяти сохранённым
+GLB побайтно совпали. На четырёх животных синтетическая проверка всех
+48 перестановок осей со знаками прошла 192/192. Замена оси на ортогональную
+при сохранении угла отклонена для всех 40 костей с амплитудой от 3°.
+Редактор не запускался. Далее проверить реальные локальные базисы в UE 5.6
+по docs/export.md. Требуется единое преобразование осей для костей ног.
+Код плагина и упаковка не менялись.
+
+## Осевые животные, сечения и стыки
+
+ROADMAP 3 и 4. Этап `f4fd0768f8fbd29606bcf62e3d946e40b3743d6e` на `f2b4ef1e`.
+Изменены src/MorphSdf.h, src/MorphRemesh.h, src/MorphLabel.h, src/MorphSheet.h,
+tests/morph_axial_geometry.py, STATUS.md, ROADMAP.md и [результаты](morph-runtime.md#axial-sections-and-joins).
+На обоих исходных serpent пропадало сечение a3@2.5 u. Ограничение отклонения
+сплайна восстановило хвост. Переразметка по центрам граней оставила неоднозначный
+стык на seed 42. Разрез по плоскости с учётом радиусов устранил дефект.
+
+На macOS arm64 Release прошли morph_sheet, morph_q1_matrix_checks, plugin_0,
+plugin_1 и `python3 -B tests/morph_axial_geometry.py "$BUILD_ROOT/morph"`.
+На 42 и 43 исходный validate_q1 проверил по 126 сечений, пять стыков и одну
+замкнутую компоненту. 69 880 и 70 014 треугольников. Следом проверить другие
+изгибы и переходы около основания хвоста, где ошибка радиуса на 42 достигла
+14,86% при допуске 15%. Полный протокол Q1 остаётся открытым.
 
 ## Ground focus and combined SDK checks
 
@@ -1371,3 +1417,16 @@ plugin_0/1 прошли 5/5. morph_plant_exports.py --grass-only прошёл н
 На 42 осталось 204 пересечения треугольников листьев, на 43 ноль.
 Полная morph_q1_smooth отклоняет 42 по пересечению и 43 по detached part.
 Далее соединить корни общей сеткой и развести листья p11/p30 и p15/p34.
+
+## ROADMAP 3, 5 · два ряда листьев травы
+
+Код c0618c0a7f7d791eb7c2bfeafdf62b093cdaad66 от f2b4ef1e, src/MorphPlan.h, morphospace/plants.py,
+tests/morph_grass_geometry.py и [замеры](plant-memory.md#two-ranked-grass-blades).
+На macOS x86_64 Release пересечения треугольников на 42 сократились с 204 до
+нуля, на 43 остался ноль. morph_plant_exports.py --grass-only прошёл на
+обоих GLB. CTest morph_sheet, morph_parity, morph_q1_matrix_checks и
+plugin_0/1 прошли 5/5. Совпадение JSON планов C++ и Python на 0–63
+проверено отдельно на x86_64 и arm64 (64/64 на каждой). При сравнении
+между архитектурами различаются младшие разряды координат стеблей.
+Строгий morph_q1_smooth на 42 и 43 останавливается на detached part.
+Далее соединить девять оснований в единую сетку.

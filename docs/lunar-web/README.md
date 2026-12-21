@@ -128,7 +128,7 @@ The web scene reads the same [route catalogue](../lunar-sites.md) as the native 
 | Visit | Route evidence |
 | --- | --- |
 | [Apollo 11 bootprints](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=boots) | LROC mapping covers 2,105 walking sections across Apollo 11, 12 and 14. |
-| [Apollo 17 rover](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lrv) | Three routes connect measured stations by straight segments. |
+| [Apollo 17 rover](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lrv) | Three routes connect measured stations by straight segments. All three use the module centre as the start and end. The six nearby pairs of wheel marks are schematic. |
 | [Lunokhod](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lunokhod) and [Yutu](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=yutu) | Schematic paths connect the recorded landing and rover positions for Luna 17, Luna 21 and Chang'e 3. |
 
 Append `&distance=0.25` to an inspection URL to set the starting radius in metres. The normal entry remains the full disk. Track bookmarks initialise their own tangent frame. Hardware loads on approach to its site.
