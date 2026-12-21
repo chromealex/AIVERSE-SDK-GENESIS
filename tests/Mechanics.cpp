@@ -24,11 +24,11 @@ template <class... A> void say(const char* format,A... a) {
 }
 bool near(double x,double want,double share) { return std::fabs(x-want)<=share*want; }
 
-void box(mo::Surface& s,mo::Vec3 lo,mo::Vec3 hi) {
+void box(mo::Surface& s,mo::Vec3 lo,mo::Vec3 hi,int part=0) {
     const int base=int(s.positions.size());
     for (int k=0;k<8;++k) s.positions.push_back({k&1 ? hi[0] : lo[0],k&2 ? hi[1] : lo[1],k&4 ? hi[2] : lo[2]});
     for (int i:{0,2,3, 0,3,1, 4,5,7, 4,7,6, 0,1,5, 0,5,4, 2,6,7, 2,7,3, 0,4,6, 0,6,2, 1,3,7, 1,7,5}) s.indices.push_back(base+i);
-    for (int k=0;k<12;++k) s.faceParts.push_back(0);
+    for (int k=0;k<12;++k) s.faceParts.push_back(part);
 }
 
 void meter() {
@@ -48,6 +48,14 @@ void meter() {
     CHECK(near(v,3.5,.02));
     CHECK(near(mo::measure::section(m,{.25,.25,1},{0,0,1}),1,1e-6));
     CHECK(near(mo::measure::section(m,{.25,.25,1},{1,0,0}),2,1e-6));   // across the first box: 1 x 2
+    // A thin piece ends inside a wide one: each part is measured by its own loop.
+    mo::Surface nested;
+    box(nested,{-1,-1,0},{1,1,2},1);
+    box(nested,{-.2,-.2,-1},{.2,.2,1.5},0);
+    const auto inner=mo::measure::weld(nested);
+    CHECK(near(mo::measure::section(inner,{0,0,1},{0,0,1}),.16,1e-6));
+    CHECK(near(mo::measure::section(inner,{0,0,1},{0,0,1},1),4,1e-6));
+    CHECK(near(mo::measure::section(inner,{0,0,1},{0,0,1},0),.16,1e-6));
     CHECK(near(mo::measure::shadow(m,2,.01,[](int) { return true; }),1.75,.02));
     CHECK(near(mo::measure::hullMargin({{-1,-1},{1,-1},{1,1},{-1,1},{0,0}}),1,1e-9));
     CHECK(near(-mo::measure::hullMargin({{1,-1},{3,-1},{3,1},{1,1}}),1,1e-9));
@@ -162,6 +170,27 @@ void bodies() {
             for (std::size_t k=0;k<q.points.size();++k) q.points[k][2]+=back*double(k)/double(q.points.size()-1);
         }
     }),"stand");
+    // Alike predators get alike necks, whichever mesher drew them.
+    bp::Environment dim,dry;
+    dim.temperature_C=26; dim.light_permille=300;
+    dry.temperature_C=36; dry.rain_mm=200;
+    for (const auto& e:{dim,dry}) {
+        const auto p=bp::design(bp::Niche::predator,e);
+        const auto plan=mo::buildPlan(mo::parseTraits(bp::vector(p)),7);
+        double limit[3]={};
+        for (int k=0;k<3;++k) {
+            bake::Options o;
+            o.blend=k==0; o.tubes=k==1;
+            o.judge=bake::judge(p,e);
+            const auto r=bake::bakeAt(plan,o,1);
+            const auto* c=r.mechanics->find("neck");
+            CHECK(c && c->verdict!=V::fail);
+            limit[k]=c->limit;
+            say("predator neck, %s: %.0f N for %.0f N, thinnest section %.2f of the plan",k==0 ? "blend" : k==1 ? "tubes" : "contoured",c->limit,c->value,r.body->thinnest);
+        }
+        CHECK(near(limit[1]/limit[0],1,.3));
+        CHECK(near(limit[2]/limit[0],1,.3));
+    }
     // The same meshes on another planet: gravity alone turns the verdict.
     const auto deer=body(bp::Niche::grazer,earth,[](mo::Plan&) {});
     auto heavy=mc::world(earth);

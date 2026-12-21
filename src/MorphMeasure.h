@@ -107,7 +107,9 @@ inline double shadow(const Mesh3& m, int axis, double cell, Keep keep) {
 }
 
 // Area of the skin's cross-section at `at` across `dir`: the smallest loop that goes around the axis.
-inline double section(const Mesh3& m, const Vec3& at, const Vec3& dir) {
+// `part`: prefer the loops with faces of that part. In a skin of overlapping pieces the smallest loop
+// near a joint is often the closing tip of the neighbour (the end of the trunk inside the neck).
+inline double section(const Mesh3& m, const Vec3& at, const Vec3& dir, int part = -1) {
     const double n = norm(dir);
     if (!(n > 0)) return 0;
     const Vec3 t = scale(dir, 1/n);
@@ -121,13 +123,15 @@ inline double section(const Mesh3& m, const Vec3& at, const Vec3& dir) {
         if (d[i] == 0) d[i] = 1e-15;
     }
     // Each cut face joins two cut edges; the outline follows shared edges.
-    std::map<std::pair<int, int>, std::pair<std::pair<int, int>, std::array<double, 4>>> next;
+    struct Cut { std::pair<int, int> to; std::array<double, 4> line; bool own; };
+    std::map<std::pair<int, int>, Cut> next;
     const auto point = [&](int a, int b) {
         const double k = d[size_t(a)]/(d[size_t(a)] - d[size_t(b)]);
         const Vec3 q = sub(add(m.p[size_t(a)], scale(sub(m.p[size_t(b)], m.p[size_t(a)]), k)), at);
         return std::array<double, 2>{dot(q, u), dot(q, v)};
     };
-    for (const auto& f : m.f) {
+    for (size_t face = 0; face < m.f.size(); ++face) {
+        const auto& f = m.f[face];
         std::pair<int, int> in{-1, -1}, outE{-1, -1};
         for (int k = 0; k < 3; ++k) {
             const int a = f[size_t(k)], b = f[size_t((k + 1)%3)];
@@ -136,16 +140,18 @@ inline double section(const Mesh3& m, const Vec3& at, const Vec3& dir) {
         }
         if (in.first < 0 || outE.first < 0) continue;
         const auto p = point(in.first, in.second), q = point(outE.first, outE.second);
-        next[in] = {outE, {p[0], p[1], q[0], q[1]}};
+        next[in] = {outE, {p[0], p[1], q[0], q[1]}, part >= 0 && m.part[face] == part};
     }
     double best = 0;
+    bool bestOwn = false;
     while (!next.empty()) {
         auto it = next.begin();
         const auto start = it->first;
         double area = 0, turn = 0;
-        bool closed = false;
+        bool closed = false, own = false;
         while (it != next.end()) {
-            const auto [to, s] = it->second;
+            const auto [to, s, mine] = it->second;
+            own |= mine;
             const double c = s[0]*s[3] - s[1]*s[2];
             area += c/2;
             turn += std::atan2(c, s[0]*s[2] + s[1]*s[3]);
@@ -155,7 +161,7 @@ inline double section(const Mesh3& m, const Vec3& at, const Vec3& dir) {
         }
         if (!closed || std::fabs(turn) < 3) continue;
         area = std::fabs(area);
-        if (best == 0 || area < best) best = area;
+        if (best == 0 || (own == bestOwn ? area < best : own)) best = area, bestOwn = own;
     }
     return best;
 }
@@ -307,12 +313,31 @@ inline mechanics::Body measureBody(const Plan& plan, const Surface& surface, con
     b.sideArea = shadow(m, 0, cell, notWing);
     b.frontalArea = shadow(m, 2, cell, notWing);
 
+    // Section of a part. A coarse contoured skin can draw a neck three times thinner than its plan: a flaw
+    // of the mesh, not of the animal. Below kSkinKept of the plan the planned section is judged and
+    // Body::thinnest tells it (check "skin").
+    const auto cut = [&](size_t part, const Vec3& at, const Vec3& dir) {
+        const double a = section(m, at, dir, int(part));
+        const auto& p = plan.parts[part];
+        if (a <= 0 || p.points.size() < 2) return a;
+        size_t near = 0;
+        double t = 0, least = INFINITY;
+        for (size_t k = 0; k + 1 < p.points.size(); ++k) {
+            double at01;
+            const double d2 = dist2(at, p.points[k], p.points[k + 1], at01);
+            if (d2 < least) least = d2, near = k, t = at01;
+        }
+        const auto r = [&](size_t axis) { return (1 - t)*p.radii[near][axis] + t*p.radii[near + 1][axis]; };
+        const double planned = mechanics::kPi*r(0)*r(1);
+        b.thinnest = std::min(b.thinnest, a/planned);
+        return a < mechanics::kSkinKept*planned ? planned : a;
+    };
     // Trunk section and what hangs from it.
     const auto& body = plan.parts.front();
     if (body.points.size() >= 2) {
         const auto [mid, r] = detail::sampleAxis(body, .5);
         (void)r;
-        b.trunkArea = section(m, mid, sub(body.points.back(), body.points.front()));
+        b.trunkArea = cut(0, mid, sub(body.points.back(), body.points.front()));
     }
     const auto hang = [&](const std::vector<char>& in, mechanics::Overhang& out) {
         size_t root = n;
@@ -330,7 +355,7 @@ inline mechanics::Body measureBody(const Plan& plan, const Surface& surface, con
         for (double u : {.12, .25}) {
             const auto [at, r] = detail::sampleAxis(p, u);
             (void)r;
-            const double a = section(m, at, sub(p.points[1], p.points[0]));
+            const double a = cut(root, at, sub(p.points[1], p.points[0]));
             if (a > 0 && (out.area == 0 || a < out.area)) {
                 out.area = a;
                 out.arm = std::hypot(c[0] - at[0], c[2] - at[2]);
@@ -392,10 +417,10 @@ inline mechanics::Body measureBody(const Plan& plan, const Surface& surface, con
             mechanics::Shaft s;
             s.length = norm(d);
             for (double u : {.3, .5, .7}) {
-                const double a = section(m, add(ra, scale(d, u)), d);
+                const double a = cut(size_t(part), add(ra, scale(d, u)), d);
                 if (a > 0 && (s.area == 0 || a < s.area)) s.area = a;
             }
-            s.topArea = section(m, add(ra, scale(d, .08)), d);
+            s.topArea = cut(size_t(part), add(ra, scale(d, .08)), d);
             if (s.topArea == 0) s.topArea = s.area;
             if (s.area == 0) continue;   // inside the trunk: no loop of its own
             s.outTop = std::hypot(pa[0] - toe[0], pa[2] - toe[2]);
@@ -456,11 +481,11 @@ inline mechanics::Body measureBody(const Plan& plan, const Surface& surface, con
         for (const auto& p : plan.parts) if (p.role == "wing") b.wings = mechanics::Wings::flapping;
         b.wingSpan = 2*out;
         b.wingArea = double(cells)*w.cellArea() + 2*in*(fore - back);
-        for (const auto& p : plan.parts)
-            if (p.role == "wing" && p.points.size() > 2) {
+        for (size_t i = 0; i < n; ++i)
+            if (const auto& p = plan.parts[i]; p.role == "wing" && p.points.size() > 2) {
                 const auto [at, r] = detail::sampleAxis(p, .3);
                 (void)r;
-                b.wingRootArea = section(m, at, sub(p.points[2], p.points[0]));
+                b.wingRootArea = cut(i, at, sub(p.points[2], p.points[0]));
                 break;
             }
         b.medium = mechanics::Medium::air;
