@@ -2,6 +2,11 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Macro ridge depth
+
+Stage 1b06858f891dc2229b7e0d0cf0e2fbd35b131074. tools/reproduce/lunar/{Web.cpp,WebLocation.h}, docs/lunar-web/README.md, ROADMAP.md, STATUS.md, docs/delivery.json.
+Native genesis_lunar_flight --test passed. Chrome WebGL 2 at 10.16 N, 111.90 E, 2 cm, level pitch, simulated 16.08 hours. Eight directions sampled. The 12 mm near plane removed broad sky gaps on the inspected ridges. A 32 km far limit made them worse and was discarded. WebGPU also sampled at 10:11. Small distant gaps remain possible. Check Safari next. Apollo 17 route data unchanged. Local only.
+
 ## Orbit heading continuity
 
 Stage 7637a10af647d6a69605c6e9bd5128b330a223dd. tools/reproduce/lunar/{FlightCamera.h,WebLocation.h,Web.cpp}, docs/lunar-web/README.md, ROADMAP.md, STATUS.md, docs/delivery.json.
