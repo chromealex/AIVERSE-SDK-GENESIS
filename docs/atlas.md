@@ -41,7 +41,7 @@
 | `environment` | планета в ключах `world` |
 | `exoplanet` | `name`, `verdict`, `biochemistry`, `why`, `notes`, `derived`, `references`, `future`, `odds` из ответа `exoplanet` |
 | `history` | сид, эпохи, число линий, вымираний, захватов ниш и катастрофы |
-| `biomes` | `id`, `kind`, `zone`, `latMeanTenths` (средняя широта, десятые градуса), `areaPpm`, `meanTenthsC`, `rainMm`, `nppGm2`, `marine` |
+| `biomes` | `id`, `kind`, `zone`, `latMeanTenths` (средняя широта, десятые градуса), `areaPpm`, `meanTenthsC`, `coldestTenthsC` (самый холодный месяц), `rainMm`, `nppGm2`, `marine` |
 | `tree` | узлы `{id, parent, kind: root/clade/species/extinct, label, species?, line?, niche?, topology?, innovation?, born, died, cause}`: корень «первая жизнь, если она началась» → микробы; фотосинтез → водные растения → наземные ярусы; линии животных из `history`, сжатые до ветвлений, новшеств (сменился признак, ниша или биом — `innovation`) и листьев |
 | `idScheme` | схема id видов и форм: `2` — стабильные id (ниже); ответов без поля — схема 1 |
 | `species` | `id` — стабильный id (ниже), `legacyId` — id схемы 1 того же ответа (`a<линия>`, `p<n>`, `m<n>`), `kingdom` (animal/plant/microbe), `group` (ниша или ярус), `place`, `biomes`, `mesh` (id формы), поля плана (`bodyplan`/`plantplan`), `vector`, `reasons` |
@@ -139,6 +139,10 @@ python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --three DIR ea
 python3 examples/atlas.py --bin ... --out atlas '{"exoplanet":{"planet":"trappist-1e","atmosphere":"retained"}}'
 python3 examples/atlas.py --bin ... --out atlas my-planet.json   # значения каталога; без "exoplanet" обернёт сам
 ```
+
+Готовое животное измеряется и проверяется на планете своего вида ([mechanics.md](mechanics.md)): тело,
+которое там не держит свой вес, не стоит, не летает или не сохраняет тепло, теряет GLB и PNG, а вид
+остаётся в дереве с причиной. Отчёт лежит в `forms[].mechanics` файла `atlas.json` и на карточке вида.
 
 Для каждой планеты: ответ `atlas` (через `genesis_exoplanet --method atlas`), GLB каждой формы
 (`genesis_export asset`: животные — SDF с походкой, при сбое без клипов, затем трубки, каждая
