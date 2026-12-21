@@ -315,7 +315,8 @@ public:
     // `yaw` turns clockwise seen from above (scene heading), `cruise` is this animal's cruise speed,
     // `scale` its size against the baked body: the gait speeds grow as sqrt(scale) (equal Froude number).
     animate::Sample choose(const BakedBody& b,std::uint64_t id,float speed,float yaw,float y,animate::Medium medium,
-                           animate::Mood mood,float cruise,float scale=1) {
+                           animate::Mood mood,float cruise,float scale=1,
+                           animate::Action action=animate::Action::none,float actionT=0) {
         const float k=1.f/std::sqrt(std::max(scale,1e-3f));
         auto& t=tracks_[id];
         animate::Input a;
@@ -338,6 +339,7 @@ public:
         a.medium=medium;
         a.mood=mood;
         a.cruise=std::max(cruise*k,.05f);
+        a.action=action; a.actionT=actionT;
         t.yaw=yaw; t.y=y; t.frame=frame_; t.seen=true;
         // Gait.cpp bakes each link as one cycle of the old gait, a smoothstep
         // change of speed, then one cycle of the new gait. Match the distance
