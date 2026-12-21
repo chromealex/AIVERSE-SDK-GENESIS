@@ -96,7 +96,7 @@ catalogue's published errors (\S\ref{sec:catalogue}); and (v) an explicit list o
 \section{Software context}\label{sec:software}
 
 \genesis\ is a C++ plugin of the \aiverse\ engine \citep{aiverse}; it has no stand-alone build.
-It is compiled against a pinned engine commit (\texttt{7d8b7b3}) and reached through the engine's
+It is compiled against a pinned engine commit (\texttt{5c337ff}) and reached through the engine's
 JSON plugin interface: a request such as \texttt{\{"planet":"trappist-1e"\}} or a set of catalogue
 values returns a reply with every derived quantity. The same method feeds the SDK's other models
 (plants, animals, biomes, history), which are not the subject of this paper.
@@ -230,8 +230,9 @@ animals need $p_\mathrm{O_2}\ge2.1$~kPa \citep{catling05}. The verdict reports t
 (none, subsurface, microbial, plants, animals). Eight solvents are tracked through their phase at
 the surface conditions, and four habitats (surface, subsurface ocean under conductive ice, the
 temperate cloud layer, under an envelope) are listed with the papers that support or dispute them.
-These timings are Earth's; replacing them with probability distributions is the subject of a
-companion paper.
+These timings are Earth's. The \texttt{biosphere} option replaces them with probabilities of
+reaching each stage under two readings of Earth's record; that model is the subject of a companion
+paper and does not enter the verdicts here.
 
 \subsection{Uncertainty}\label{sec:uncertainty}
 Every catalogue input with a published one-sigma error is sampled from a split normal by Latin
@@ -239,6 +240,28 @@ hypercube (256 samples by default), clipped to physical ranges; inclination is i
 $m\sin i$ is known, and a missing luminosity error is propagated from $R$ and $T_\mathrm{eff}$.
 Samples are gathered in order, so the result is byte-identical for any thread count. Each derived
 number receives a 16--84\,\% and 2.5--97.5\,\% interval, and each verdict a share of samples.
+
+\subsection{Reported, not applied}\label{sec:reported}
+Several processes are computed and returned without changing the climate or the verdict, either
+because their inputs are known for few stars or because the literature disagrees on their effect.
+\emph{Young star:} for a planet below the runaway edge today but above it while its star contracted,
+the stellar luminosity and temperature follow the BHAC15 tracks \citep{baraffe15} scaled to today's
+luminosity, and hydrogen escapes from the steam air at the energy-limited rate, dragging oxygen
+along above the crossover mass and capped by diffusion through the oxygen left behind below it
+\citep{luger15}; the water lost is taken out of the oceans only on request (Proxima~b 7.1 oceans,
+TRAPPIST-1~e 13.7). \emph{Tides:} a locked rocky planet on an eccentric orbit is heated by a
+Maxwell mantle at the temperature where tidal heat meets parametrised convection
+\citep{barr18}, and a floating ice shell by its own flexing \citep{beuthe15}; both add to the heat
+flux and thin the ice, not to the surface climate. \emph{Flares:} where a flare-frequency
+distribution is measured (Proxima Centauri, \citealt{howard18}; TRAPPIST-1, \citealt{glazer20}),
+the reply gives the yearly superflares and the ozone a proton-carrying flare history would remove
+\citep{tilley19}. \emph{Hydrogen:} a posed H$_2$ share warms through its pairs (\S\ref{sec:column}), and its
+escape at the lower of the diffusion and energy limits gives the volcanic resupply it needs
+\citep{hunten73,ramirez14}. \emph{Hydrogen airs:} for an envelope, or a thin hydrogen layer over an ocean
+posed as a hycean world \citep{madhusudhan21}, the reply gives the gases a quenched equilibrium chemistry
+predicts \citep{zahnle14}; for K2-18~b it recovers the H$_2$-dominated air, CH$_4$ within a factor 4--7
+and the envelope's CO$_2$ of the JWST spectra \citep{hu25}, but keeps too much H$_2$O and NH$_3$ in both
+scenarios (no non-grey stratosphere, no ocean carbonate chemistry).
 
 %======================================================================
 \section{Validation strategy}\label{sec:strategy}
@@ -287,7 +310,7 @@ Against PyRADS line by line \citep{koll18} on the column's own profiles for 85 a
 (Table~\ref{tab:lbl}, Figure~\ref{fig:lbl}). The clear-sky feedback near 290~K is
 1.94~W\,m$^{-2}$\,K$^{-1}$ (line by line 2.00), and doubling CO$_2$ gives 3.62~W\,m$^{-2}$ (3.85; the
 correlated-$k$ assumption across the 15~\textmu m band). The collision pairs are within 1.8\,\% of
-line by line on Titan, 3 and 10~bar N$_2$, N$_2$+20\,\% H$_2$ and 5~bar H$_2$.
+line by line on Titan with and without its CH$_4$, 3 and 10~bar N$_2$, N$_2$+20\,\% H$_2$ and 5~bar H$_2$.
 
 \begin{deluxetable}{lrrr}
 \tablecaption{Column against line by line.\label{tab:lbl}}
@@ -297,7 +320,7 @@ OLR rms, 85 airs & 4.07 & 0 & W\,m$^{-2}$ \\
 Largest OLR error & 3.8 & 0 & \% \\
 $d\mathrm{OLR}/dT$, 280--300 K & 1.94 & 2.00 & W\,m$^{-2}$\,K$^{-1}$ \\
 2$\times$CO$_2$ at 290 K & 3.62 & 3.85 & W\,m$^{-2}$ \\
-Pairs, worst of 5 cases & 1.8 & 0 & \% \\
+Pairs, worst of 6 dry airs & 1.8 & 0 & \% \\
 \enddata
 \end{deluxetable}
 
@@ -483,12 +506,13 @@ tectonics, and the switch between 0.3 and 0.6~M$_\oplus$ is an assumption.
 (1.59 against 1.63~$\Searth$ in CAM3), with the GCM's night-side humidity; inside the edge the climate
 is still one column without it.
 \item \textbf{Venus} rests on a temperature floor rather than a solved radiative equilibrium, so its
-744~K moves by $\pm25$~K with the assumed absorption level and the deck is not derived for other
+746~K moves by $\pm25$~K with the assumed absorption level and the deck is not derived for other
 planets. SO$_2$ and the deck's shortwave are missing.
 \item \textbf{Titan}'s haze enters as a measured share of absorbed sunlight, not from its optical
 properties, and its methane as a measured surface share; neither is derived for other planets.
 \item \textbf{Stellar spectra} below 4500~K are BT-Settl model band shares at solar metallicity, at
-the resolution of 14 shortwave bands; metallicity and gravity are not varied. The pre-main-sequence phase and flares are not included; today's XUV is measured for 12 hosts
+the resolution of 14 shortwave bands; metallicity and gravity are not varied. Water lost while the young star was bright and the ozone taken by
+flares are reported but not applied (\S\ref{sec:reported}); today's XUV is measured for 12 hosts
 only, from one or two X-ray epochs, and M-dwarf EUV reconstructions disagree by up to ten times
 (\citealt{diamondlowe24} give $3.5\times10^{-4}$ for LTT~1445~A where the X-ray scaling gives
 $2.2\times10^{-5}$).
@@ -519,7 +543,8 @@ Zenodo with DOIs \todo{DOIs for GENESIS and AIVERSE releases; CITATION.cff}.
 A deterministic one-column pipeline with published physics at each step reproduces Earth from its
 astronomy within 4~K, Mars, Venus and Titan within 9~K, three of four THAI cases, the runaway edge
 within 7\,\% for most stars, the outer edge within 8\,\% around a Sun-like star, the runaway edge of a
-locked planet within 3\,\% of CAM3 and the atmospheric non-detections of 13 JWST rocky planets, with
+locked planet within 3\,\% of CAM3, the atmospheric non-detections of 13 JWST rocky planets and the
+atmospheres of two lava worlds, with
 nothing tuned to the temperature of any of them. Its misses are concentrated in a dry thick CO$_2$ air
 on a locked planet and in the outer edge under red stars. For several of the best-known temperate
 exoplanets the measurement errors alone are enough to change the answer, which argues for quoting

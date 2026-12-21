@@ -247,6 +247,8 @@ struct Body {
     std::vector<std::pair<std::string,double>> gaits;     // gait ladder (name, m/s), Walk first
     float speed=0;    // walking speed, m/s
     float ground=0;   // y of the feet: subtract to stand the body on the ground
+    float hip=0;      // hip height of the gait above the feet, m (0: no walking legs)
+    float gravityG=1; // the planet it was baked for
     int faces=0;
     double ms=0;      // time to build
 };
@@ -255,7 +257,7 @@ namespace detail {
 inline Body body(scene::bake::Result&& r) {
     Body b;
     b.glb=std::move(r.glb); b.clips=std::move(r.clips); b.gaits=std::move(r.gaits);
-    b.speed=float(r.speed); b.ground=float(r.ground); b.faces=r.faces; b.ms=r.meshMs+r.exportMs;
+    b.speed=float(r.speed); b.ground=float(r.ground); b.hip=r.walking ? float(r.hip) : 0.f; b.faces=r.faces; b.ms=r.meshMs+r.exportMs;
     return b;
 }
 } // namespace detail
@@ -271,13 +273,19 @@ inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool
     o.seed=seed;
     o.gravity=std::max(p.gravity(),.05f);
     o.live=true;
+    Body out;
+    bool done=false;
     if (smooth) {
         o.blend=true;
-        try { return detail::body(scene::bake::bake(a.vector,o)); }
+        try { out=detail::body(scene::bake::bake(a.vector,o)); done=true; }
         catch (const std::exception&) { o.blend=false; }
     }
-    o.loft=true;
-    return detail::body(scene::bake::bake(a.vector,o));
+    if (!done) {
+        o.loft=true;
+        out=detail::body(scene::bake::bake(a.vector,o));
+    }
+    out.gravityG=float(o.gravity);
+    return out;
 }
 
 // A plant layer as tubes with a wind Sway clip. Static if `sway` is false. Leaves stay true to size;
@@ -299,7 +307,9 @@ inline animate::Library library(const Body& b,const std::vector<std::string>& cl
     std::vector<std::pair<std::string,float>> g;
     for (const auto& [n,v]:b.gaits) g.push_back({n,float(v)});
     if (g.empty()) g.push_back({"Walk",b.speed});
-    return animate::Library::from(clipNames,durations,g,std::max(b.speed,.05f));
+    auto lib=animate::Library::from(clipNames,durations,g,std::max(b.speed,.05f));
+    if (b.hip>0) lib.setActions(b.gravityG,b.hip,b.speed);
+    return lib;
 }
 
 // Clip state of many animals between frames: each one's gait, crossfade, and the heading and height
@@ -313,7 +323,7 @@ public:
             for (auto it=tracks_.begin();it!=tracks_.end();) it=frame_-it->second.frame>120 ? tracks_.erase(it) : std::next(it);
     }
     animate::Sample choose(const animate::Library& lib,std::uint64_t id,float speed,float yaw,float y,animate::Medium medium,
-                           animate::Mood mood,float cruise) {
+                           animate::Mood mood,float cruise,animate::Action action=animate::Action::none,float actionT=0) {
         auto& t=tracks_[id];
         animate::Input a;
         a.dt=t.frame+1==frame_ || !t.seen ? dt_ : 0.f;
@@ -328,6 +338,7 @@ public:
             a.turn=t.turn; a.climb=t.climb;
         }
         a.medium=medium; a.mood=mood; a.cruise=std::max(cruise,.05f);
+        a.action=action; a.actionT=actionT;   // living::Instance::motion and motionT
         t.yaw=yaw; t.y=y; t.frame=frame_; t.seen=true;
         return animate::update(lib,t.state,a);
     }

@@ -35,6 +35,7 @@
 // game abstraction (one speciality per village), numbers are a game density.
 //
 // Integer arithmetic with a seeded hash, so every village is the same in both numeric modes.
+#include "Fire.h"
 #include "Settlement.h"
 #include <algorithm>
 #include <array>
@@ -166,7 +167,8 @@ public:
         using M=sapience::Material;
         const bool land=mind_.body.niche!=Niche::swimmer;
         const bool beak=mind_.hands==sapience::Hands::beak;
-        const bool burns=land && f.oxygen>=750 && f.productivity>=150 && !beak;
+        // Fire follows the O2 share of the air, not its partial pressure (Fire.h).
+        const bool burns=land && fire::lights(env.oxygen_permille,env.pressure_Pa) && f.productivity>=150 && !beak;
         stoneLike_=has(M::stone) ? M::stone : has(M::coral) ? M::coral : has(M::ice) ? M::ice : M::wood;
         possible_[int(Tech::knapping)]=has(M::stone) || has(M::bone) || has(M::shell) || has(M::coral);
         possible_[int(Tech::hafting)]=possible_[int(Tech::knapping)] && (has(M::wood) || has(M::bone) || has(M::kelp));
@@ -175,7 +177,7 @@ public:
         possible_[int(Tech::pottery)]=burns && has(M::clay);
         possible_[int(Tech::masonry)]=f.productivity>=350 && (has(M::stone) || has(M::coral) || has(M::ice));
         // Smelting wants a hot charcoal fire: richer air than a camp fire, ore in the rock, a crucible.
-        possible_[int(Tech::metal)]=burns && f.oxygen>=850 && has(M::stone) && possible_[int(Tech::pottery)];
+        possible_[int(Tech::metal)]=burns && fire::smelts(env.oxygen_permille,env.pressure_Pa) && has(M::stone) && possible_[int(Tech::pottery)];
         possible_[int(Tech::wheel)]=land && f.gravity<=2500 && has(M::wood) && possible_[int(Tech::hafting)];
     }
 
