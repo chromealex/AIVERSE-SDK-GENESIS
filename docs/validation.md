@@ -634,6 +634,11 @@ scripts apply them). Its numba line routine freezes the first molecule's line li
 compile time, so CO2 computed after H2O silently uses water lines: the scripts use the
 pure-Python routines.
 
+## Gases with and without life
+
+The photochemistry of living and lifeless air is checked against Earth, Mars, Venus,
+the Archean, published lifeless columns and Photochem in [lifeless.md](lifeless.md).
+
 ## Still to do for the paper
 
 The shoreline with the catalogue errors; X-ray for the hosts still without it (GJ 1252, GJ 3929, LTT 3780, TOI-1468, TOI-1685, TOI-561, TOI-700), several epochs per star and an EUV recipe checked on M dwarfs; volcanic resupply on solid planets (only magma oceans shelter air now); the night-side radiator inside the climate of locked planets, not only at their edge (needs the deck refitted); THAI Ben2 (a dry 1 bar CO2 air 27 K warm with the GCMs' albedo: a solved radiative equilibrium with the shortwave heating by height, and the night-side inversion; see THAI above); the 8 bar albedo past the table's 3 columns (Rayleigh on top of the absorbing air; the maximum-greenhouse edge under a 3400 K star is 13 % inside); a bare rock of high escape speed and low dose to test the shoreline where only LTT 1445 A b holds it; a solved radiative equilibrium for Venus's deck, the deck derived on hot dry planets and SO2; steam albedo above 330 K; a tectonic regime instead of the mass ramp for frozen planets' CO2. Done: BT-Settl spectra for cool stars and CO2's near-infrared absorption from ExoRT (Ben2's albedo, the Earth twin's outer edge under a 3400 K star); uncertainty bands from the catalogue errors (above); N2–CH4 pairs and the haze anti-greenhouse (Titan); CO2 self broadening, far wings and condensation (maximum greenhouse); CO2 build-up on frozen planets; the dry night side of locked planets at their runaway edge.
