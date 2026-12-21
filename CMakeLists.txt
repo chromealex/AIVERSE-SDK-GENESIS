@@ -129,7 +129,7 @@ list(APPEND files Surface.h Mineral.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
-  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetEnvelope.h Fire.h
+  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetWater.h ExoplanetEnvelope.h Fire.h
   ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
   ExoplanetOcean.h ExoplanetOrganisms.h ExoplanetOrganismsCheck.h)
 set(staged_files ${files})
@@ -203,6 +203,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_lifeless${mode} tests/ExoplanetLifeless.cpp)
   target_link_libraries(exoplanet_lifeless${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_lifeless_${mode} COMMAND exoplanet_lifeless${mode} "${CMAKE_BINARY_DIR}/exoplanet-lifeless-${mode}.txt")
+  # Is there water: density, day-side heat, starspots (src/ExoplanetWater.h).
+  add_executable(exoplanet_water${mode} tests/ExoplanetWater.cpp)
+  target_link_libraries(exoplanet_water${mode} PRIVATE genesis_package${mode})
+  add_test(NAME exoplanet_water_${mode} COMMAND exoplanet_water${mode} "${CMAKE_BINARY_DIR}/exoplanet-water-${mode}.txt")
   # Minds from a planet's data: odds, habitat, technology ceiling (src/ExoplanetMinds.h).
   add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
   target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
@@ -567,6 +571,9 @@ set_tests_properties(exoplanet_spectrum_parity PROPERTIES DEPENDS "exoplanet_spe
 add_test(NAME exoplanet_lifeless_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-lifeless-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-lifeless-1.txt")
 set_tests_properties(exoplanet_lifeless_parity PROPERTIES DEPENDS "exoplanet_lifeless_0;exoplanet_lifeless_1")
+add_test(NAME exoplanet_water_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-water-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-water-1.txt")
+set_tests_properties(exoplanet_water_parity PROPERTIES DEPENDS "exoplanet_water_0;exoplanet_water_1")
 add_test(NAME exoplanet_minds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-minds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-minds-1.txt")
 set_tests_properties(exoplanet_minds_parity PROPERTIES DEPENDS "exoplanet_minds_0;exoplanet_minds_1")
