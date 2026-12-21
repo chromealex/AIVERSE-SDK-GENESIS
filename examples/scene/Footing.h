@@ -177,6 +177,41 @@ inline Rig inspect(const BakedBody& body) {
     return rig;
 }
 
+// Speed (m/s, scale 1) at which the feet on the ground travel back under the body in a clip. It
+// can be half what the body's proportions suggest where the legs do not reach a full stride.
+inline float stanceSpeed(const BakedBody& b,const Rig& rig,int clip) {
+    if (!rig.ready || clip<0) return 0;
+    constexpr int samples=48;
+    const float duration=b.anim.duration(clip);
+    std::vector<float> steps;
+    std::array<float3,kMaxLegs> last{};
+    std::array<bool,kMaxLegs> down{};
+    render::Pose pose;
+    Matrices w;
+    for (int k=0;k<samples;++k) {
+        genesis::animate::Sample at;
+        at.clipA=clip;
+        at.timeA=duration*float(k)/samples;
+        poseBody(b,at,pose);
+        render::worldMatrices(*b.model,pose,w);
+        for (int i=0;i<rig.legs.count;++i) {
+            const auto& l=rig.legs[i];
+            const auto tip=point(w,l.tip);
+            const bool contact=tip.y-l.restY<=.004f*l.height;
+            if (contact && down[i]) steps.push_back(std::hypot(tip.x-last[i].x,tip.z-last[i].z));
+            last[i]=tip;
+            down[i]=contact;
+        }
+    }
+    if (steps.empty() || !(duration>0)) return 0;
+    std::nth_element(steps.begin(),steps.begin()+steps.size()/2,steps.end());
+    return steps[steps.size()/2]*samples/duration;
+}
+// The Climb clip plays at the pace its own feet keep.
+inline void fitClimb(BakedBody& b,const Rig& rig) {
+    if (const float v=stanceSpeed(b,rig,b.anim.climb); v>0) b.anim.climbSpeed=v;
+}
+
 struct Contact {
     float3 anchor{},offset{};
     render::quat rotation{};
@@ -284,6 +319,7 @@ inline int recoveryLeg(const Rig& rig,Stride& state,const mat4& model,const Matr
     int supports=0,next=-1;
     bool busy=false;
     float urgency=0;
+    // Look ahead by one and a half transfers: another foot may have to finish first.
     if (!motion.walk || motion.dt<=0 || motion.dt>=duration*.95f) return -1;
     for (int i=0;i<rig.legs.count;++i) {
         const auto& l=rig.legs[i];
@@ -298,7 +334,7 @@ inline int recoveryLeg(const Rig& rig,Stride& state,const mat4& model,const Matr
         const float dist=std::hypot(d.x,d.z);
         if (!foot.planted || dist>=h || dist<.10f*h || d.x*drift.x+d.z*drift.z<=0) continue;
         const float rate=(d.x*drift.x+d.z*drift.z)/(dist*motion.dt);
-        const float risk=(dist+rate*duration*.7f)/h;
+        const float risk=(dist+rate*duration*1.5f)/h;
         if (risk>.30f && risk>urgency) { urgency=risk; next=i; }
     }
     return supports>=(motion.diagonal ? 2 : 3) && !busy ? next : -1;
@@ -449,10 +485,11 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         auto goal=raw+foot.offset*lock+shift*(weight-lock);
         float y=ground(goal.x,goal.z)+(l.restY-b.ground)*scale+lift;
         if (l.hasSole) {
-            // A walking foot can wait for its turn to lift. Let it retain
-            // its heading up to 60 degrees then, 30 in other gaits.
+            // The clip rolls the foot with the leg, by up to 95 degrees over
+            // a walking stance in a turn. A held sole must outlast that roll,
+            // or it starts to turn on the ground before the foot lifts.
             const float twist=2*std::acos(std::min(1.f,std::abs(dot(sampled,foot.rotation))));
-            const float twistLimit=motion.walk ? 1.05f : .524f;
+            const float twistLimit=motion.walk ? 1.8f : 1.05f;
             const auto rotation=slerp(sampled,foot.rotation,lock*std::min(1.f,twistLimit/std::max(twist,1.e-6f)));
             const auto rolled=roll==0 ? sampled : render::rotationOf(body*w[l.tip]);
             turns[i]=render::quat{-rolled.x,-rolled.y,-rolled.z,rolled.w}*rotation;

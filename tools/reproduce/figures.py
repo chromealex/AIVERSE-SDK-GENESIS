@@ -160,7 +160,7 @@ def fig6(data, out):
         return False
     t = [num(r["star_k"]) for r in rows]
     col = lambda k: [num(r[k]) for r in rows]  # noqa: E731
-    fig, a = plt.subplots(figsize=(ONE, 3.0))
+    fig, a = plt.subplots(figsize=(ONE, 3.5))
     a.plot(col("k14_runaway"), t, color=B, lw=1.2, label="runaway, Kopparapu et al. 2014")
     a.scatter(col("column_runaway"), t, color=B, s=10, label="runaway, column")
     a.plot(col("k14_maxgh"), t, color=A, lw=1.2, label="max. greenhouse, Kopparapu et al. 2014")
@@ -169,7 +169,8 @@ def fig6(data, out):
     a.invert_xaxis()
     a.set_xlabel("stellar flux ($S_\\oplus$)")
     a.set_ylabel("stellar effective temperature (K)")
-    a.legend(frameon=False, fontsize=5.5, loc="upper left")
+    # legend below the axes: the curves span the plot's whole height on both sides
+    a.legend(frameon=False, fontsize=5.5, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.16))
     save(fig, out, "fig6-hz-edges")
     return True
 

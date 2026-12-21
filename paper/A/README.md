@@ -4,8 +4,11 @@ Target: The Planetary Science Journal (AASTeX 6.31), submission ~June 2027
 (ROADMAP 2e). Plan and evidence: [docs/validation.md](../../docs/validation.md),
 [docs/exoplanet.md](../../docs/exoplanet.md).
 
-- `main.tex` — manuscript (English). Red `[TODO: ...]` marks open items; a blue
-  R marks numbers that a pending change (measured XUV, outgassing) will move.
+- `paperA-draft.pdf` — the compiled draft for reading (rebuilt from `main.tex`
+  with the current `figures/`; may lag the source by a commit).
+- `main.tex` — manuscript (English). Red `[TODO: ...]` marks open items
+  (authors, DOIs, acknowledgments); every number was re-read from `data/`
+  on 2026-12-21.
 - `refs.bib` — bibliography; `% net` entries were checked online (title,
   journal, DOI), `% src` DOIs are the ones the model cites; cross-check the
   `src` titles against an ADS/Crossref export before submission.
