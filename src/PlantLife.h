@@ -76,6 +76,16 @@ inline Air air(const Environment& e) {
     return a;
 }
 
+// The planet's air while the weather blows: speed (mm/s) and the direction the wind comes FROM
+// (tenths of a degree from north, Weather.h Now). The load follows density x speed^2.
+inline Air blowing(Air a,I speedMms,I fromTenths) {
+    a.speedMms=std::clamp<I>(speedMms,100,60000);
+    a.loadPermille=std::clamp<I>(mul(a.densityPermille,a.speedMms*a.speedMms/(3500*3500/1000)),0,60000);
+    a.gustPeriodMs=std::clamp<I>(7000*3500/a.speedMms,2500,20000);
+    a.directionTenths=((fromTenths+1800)%3600+3600)%3600;
+    return a;
+}
+
 // ---- sway --------------------------------------------------------------------
 struct Sway {
     I frequencyMilliHz=300;     // natural frequency of the whole plant
@@ -255,6 +265,25 @@ inline I generation(const Growth& g,std::uint64_t seed,I worldDays) {
     const I offset=I(detail::mixBits(seed^0x67726f77ULL)%std::uint64_t(life));
     const I t=worldDays+offset;
     return t>=0 ? t/life : -((-t+life-1)/life);
+}
+
+// ---- biomass -----------------------------------------------------------------
+// A stand from its ecosystem's plant biomass (Ecology.h: a cell's vegetation against its balance,
+// permille). The volume that stands is count x size^3, so the drawn plants add up to the biomass:
+// grazing or fire takes half of the loss (in ratio) as missing plants and half as smaller ones; above the
+// balance no more plants fit and the same ones grow larger, up to the plants' own capacity.
+struct Stand {
+    I countPermille=1000;       // share of the planted places still taken
+    I sizePermille=1000;        // plant size against the plan
+};
+inline constexpr I standMaxBiomass=1667;   // the full capacity: 1 / the balanced share (Ecology.h kV0)
+inline constexpr I standMaxSize=1186;      // its cube root: the largest size a stand reaches
+inline Stand stand(I biomassPermille) {
+    const I b=std::clamp<I>(biomassPermille,0,standMaxBiomass);
+    Stand s;
+    s.countPermille=std::min<I>(sqrtP(b),1000);
+    s.sizePermille=b<=0 ? 0 : std::min<I>(bodyplan::cbrtP(b*1000/std::max<I>(s.countPermille,1)),standMaxSize);
+    return s;
 }
 
 // ---- seasons -----------------------------------------------------------------

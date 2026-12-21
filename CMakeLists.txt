@@ -120,7 +120,7 @@ list(APPEND files Mechanics.h)
 list(APPEND files AtlasPick.h)
 list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
-list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
+list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -342,6 +342,11 @@ foreach(mode IN ITEMS 0 1)
   add_executable(microfauna${mode} tests/Microfauna.cpp)
   target_link_libraries(microfauna${mode} PRIVATE genesis_package${mode})
   add_test(NAME microfauna_${mode} COMMAND microfauna${mode} "${CMAKE_BINARY_DIR}/microfauna-${mode}.txt")
+  # Swarms, sea zones and reefs around a viewpoint (src/Backdrop.h) and the bodies the scene gives them.
+  add_executable(backdrop${mode} tests/Backdrop.cpp)
+  target_include_directories(backdrop${mode} PRIVATE examples/scene)
+  target_link_libraries(backdrop${mode} PRIVATE genesis_package${mode})
+  add_test(NAME backdrop_${mode} COMMAND backdrop${mode} "${CMAKE_BINARY_DIR}/backdrop-${mode}.txt")
   # Demo scene model (examples/scene/Herd.h) without a renderer.
   add_executable(scene${mode} tests/Scene.cpp)
   target_include_directories(scene${mode} PRIVATE examples/scene)
@@ -581,6 +586,9 @@ set_tests_properties(depths_parity PROPERTIES DEPENDS "depths_0;depths_1")
 add_test(NAME microfauna_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/microfauna-0.txt" "${CMAKE_BINARY_DIR}/microfauna-1.txt")
 set_tests_properties(microfauna_parity PROPERTIES DEPENDS "microfauna_0;microfauna_1")
+add_test(NAME backdrop_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/backdrop-0.txt" "${CMAKE_BINARY_DIR}/backdrop-1.txt")
+set_tests_properties(backdrop_parity PROPERTIES DEPENDS "backdrop_0;backdrop_1")
 # Minds are integer models too: the same replies in both numeric modes.
 add_test(NAME sapience_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/sapience-0.txt" "${CMAKE_BINARY_DIR}/sapience-1.txt")
