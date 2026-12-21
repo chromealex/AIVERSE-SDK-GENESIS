@@ -98,6 +98,10 @@ GLB из C++ мешера по плану ниши с клипами поход�
 AIVERSE (Renderer3D + PRISMA, InputFlow). Запуск `examples/scene/run.sh`; собирается
 отдельно от тестов, потому что тянет весь рантайм движка (~7 мин первая сборка).
 
+`genesis_wild` рисует тела линий, [эволюционировавших в каждом биоме](docs/living.md#местные-формы-животных),
+и [зоны моря](docs/depths.md#зоны-на-карте) с их пловцами, рифами и источниками, с видом из-под воды. Обе сцены
+рисуют [рои](docs/microfauna.md#на-карте) (`src/Backdrop.h`, `examples/scene/SmallLife.h`).
+
 В `genesis_wild` [биом определяет состав стад при загрузке региона](docs/living-ecology.md#заселение-регионов-по-биомам). Сетевым участникам нужна версия `genesis-wild-5`. Стада меняют кормовой участок по пищевой сети биома, месяцу и остаткам растений ([проверки и ограничения](docs/living-ecology.md#переходы-между-кормовыми-участками)).
 
 При переходе на рысь на неровных S-поворотах скольжение лап при 60 Гц
@@ -220,7 +224,7 @@ cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
 ```
 
-CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `six_planets`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `body_validation`, `body_validation_parity`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `exoplanet_validation`, `exoplanet_validation_parity`, `exoplanet_biosphere`, `exoplanet_biosphere_parity`, `exoplanet_minds`, `exoplanet_minds_parity`, `surface`, `surface_parity`, `history`, `history_parity`, `atlas`, `atlas_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
+CTest по умолчанию: все тесты (вместе с `morph_parity`, `morph_export`, `morph_sheet`, `six_planets`, `morph_motion`, `morph_coat`, `morph_face`) в режимах 0 и 1 (`plugin`, `api`, `game`, `terraformer`, `tutorial01…08`, `ecosystem`, `ecosystem_forms`, `bodyplan`, `bodyplan_forms`, `body_validation`, `body_validation_parity`, `evolution_parity`, `plantplan`, `plantplan_forms`, `biomes`, `biomes_parity`, `exoplanet`, `exoplanet_parity`, `exoplanet_validation`, `exoplanet_validation_parity`, `exoplanet_biosphere`, `exoplanet_biosphere_parity`, `exoplanet_minds`, `exoplanet_minds_parity`, `backdrop`, `backdrop_parity`, `surface`, `surface_parity`, `history`, `history_parity`, `atlas`, `atlas_parity`, `coat`, `coat_parity`, `sapience`, `sapience_parity`, `symbiosis`, `symbiosis_parity`, `voice`, `voice_parity`, `voice_engine`, `depths`, `depths_parity`, `microfauna`, `microfauna_parity`, `scene`, `scene_parity`, `scene_bake`, `living`, `living_parity`, `sync`, `sync_parity`, `netplay`, `wildnet`, `social`, `social_parity`, `ecology`, `ecology_parity`, `memory`, `memory_parity`, `snapshot`, `studio_plugin`, `studio_package`, `export_engines`, `q1_control`,
 `q1_events`, `q1_membership`, `q1_negative`, `q1_control_parity`). На Linux в
 облаке сборка занимает около 5 минут на 4 ядрах. После всех правок ветка вливается одним коммитом в `main`.
 GitHub Actions (`.github/workflows/ci.yml`) автоматически запускает одну сборку и один CTest

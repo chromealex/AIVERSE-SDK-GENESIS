@@ -25,6 +25,9 @@
 //      GENESIS_WILD_POST=0/1 post-processing (PRISMA) off/on whatever the quality profile says,
 //      GENESIS_WILD_SPECTATOR=1 starts as a spectator (captures beside a calm herd),
 //      GENESIS_WILD_REGIONAL=0 keeps planet-level bodies without changing settlement,
+//      GENESIS_WILD_EVOLVED=0 draws each biome's cheapest plans instead of the lines that evolved there,
+//      GENESIS_WILD_SMALL=0 leaves out the swarms, the deep swimmers, reefs and vents (SmallLife.h),
+//      GENESIS_WILD_SCRIPT=sea dives through the zones of the map's seas, GENESIS_WILD_SEA_STOP=N one of them,
 //      GENESIS_WILD_SCRIPT=biomes compares two local grazer models at the same scale (offline),
 //      GENESIS_WILD_SCRIPT=turntrot accelerates a presentation copy into a winding turn (offline),
 //      GENESIS_WILD_TERRAIN_SUPPORT=0 selects the previous terrain and walk-to-trot controls,
@@ -81,6 +84,7 @@
 #include "Quest.h"
 #include "Crowd.h"
 #include "Slalom.h"
+#include "SmallLife.h"
 #include "Player.h"
 #include "CrowdGpu.h"
 #include "Wild.h"
@@ -171,6 +175,13 @@ struct App {
     crowd::Painter painter;
     std::unique_ptr<Bakery> bakery;
     crowd::Land land;
+    // Swarms, sea zones, reefs (SmallLife.h). The map in it points into `visualAtlas`.
+    std::shared_ptr<const biome::Atlas> visualAtlas;
+    SmallLife small;
+    SmallLife::Budget smallBudget;
+    std::vector<int> seas;              // marine biomes on the map, largest first
+    struct SeaStop { float x, y, z, pitch; };  // GENESIS_WILD_SCRIPT=sea: where the camera hangs in each zone
+    std::vector<SeaStop> seaStops;
     render::Mesh sea, avatar, helmet;   // helmet: a suit's glass dome where the air is not breathable
     PlayerFigure figure;   // the lofted humanoid (Player.h); the capsule `avatar` stands in when it fails
     std::array<PlayerFigure,WildNet::kMaxPlayers> others;   // the other players of a network session
@@ -266,6 +277,7 @@ struct App {
         rc.budgetBytes=std::int64_t(prof.look.bodyBudgetMb)<<20;   // memory is the profile's, not the governor's
         rc.minPx=look.lodPx[2];                                    // real bodies are drawn up to LOD 2
         painter.configureResidency(rc);
+        smallBudget.motes=std::clamp(look.maxDrawn/22,150,900);
         applyShadows(look.shadows);
     }
     void applyShadows(int tier) {
@@ -347,12 +359,14 @@ struct App {
             std::printf("; %zu plant layers\n",spec.plants.size());
         }
         std::printf("%s",living::describe(species).c_str());
-        std::shared_ptr<const biome::Atlas> visualAtlas;
         const bool regional=envInt("GENESIS_WILD_REGIONAL",1)!=0;
         if (!regional) std::puts("wild bodies: planetary plans");
-        auto ground=forageGround(spec,regional ? &visualAtlas : nullptr);
+        small.release(*dev);   // its map points into the atlas that goes now
+        landscape::Map map;
+        auto ground=forageGround(spec,&visualAtlas,&map);
         // GENESIS_WILD_GULLIES=0: smooth hills only. A net session always has them: all peers share the ground.
         if (net.on() || envInt("GENESIS_WILD_GULLIES",1)) ground=gullied(std::move(ground),WildNet::kSeed);
+        const auto drop=seaAndSwarms(ground,map);
         living::Config cfg=wildConfig(spec,quality::config(netSim ? quality::profile(*netSim).sim : prof.sim));
         // GENESIS_WILD_YEAR=0..1: the year's phase at the start, from midwinter (0.5: midsummer).
         if (const char* y=std::getenv("GENESIS_WILD_YEAR"); y && *y) cfg.yearStart=float(std::atof(y));
@@ -375,9 +389,24 @@ struct App {
             return footing::surface([this](float u,float v) { return wild->height(u,v); },x,z);
         };
         if (!envInt("GENESIS_WILD_FOOTING",1)) painter.footGround={};
-        painter.setBreeds(std::move(all),spec,visualAtlas.get());   // after build: build releases the previous world's bodies
+        // After build: build releases the previous world's bodies.
+        if (regional && visualAtlas) {
+            std::optional<EvolvedForms> evolved;
+            if (envInt("GENESIS_WILD_EVOLVED",1)) {
+                const double t0=now();
+                evolved=evolvedForms(*visualAtlas);
+                std::printf("evolved lines: %d animals of %zu biomes, %d with another body than the biome's cheapest plan (%.0f ms)\n",
+                    evolved->lines,visualAtlas->biomes.size(),evolved->differ,(now()-t0)*1e3);
+            }
+            painter.setBreeds(std::move(all),spec,evolved ? &evolved->atlas : visualAtlas.get(),drop.valid() ? &drop : nullptr,seas);
+        } else painter.setBreeds(std::move(all),spec,nullptr);
         land.release(*dev);
         land.setup(spec,ground);
+        if (drop.valid() && envInt("GENESIS_WILD_SMALL",1)) small.setup(*dev,drop,[this](float x,float z) { return wild->height(x,z); });
+        land.water=small.ready() && !seas.empty() ? std::function<float3(float,float,float)>([this](float x,float z,float y) { return small.bed(x,z,y); })
+                                                  : std::function<float3(float,float,float)>{};
+        painter.water=land.water;
+        painter.waterY=ground.sea;
         const int biomass=envInt("GENESIS_WILD_BIOMASS",-1);
         land.vegetation=[this,biomass](float x,float z) { return biomass>=0 ? float(biomass)*.001f : wild ? wild->vegetation(x,z) : 1.f; };
         land.calendar=plantCalendar(spec,realmLatitude);
@@ -414,6 +443,63 @@ struct App {
         std::printf("wild ready: %lld regions, %lld herds, %lld animals, %zu tiles\n",(long long)wild->stats().regions,
             (long long)wild->stats().herds,(long long)wild->stats().animals,land.tiles());
         std::fflush(stdout);
+    }
+
+    // The backdrop of this map (src/Backdrop.h): its basin, the seas on it, and where a dive stops.
+    backdrop::Backdrop seaAndSwarms(const living::Ground& ground,const landscape::Map& map) {
+        seas.clear(); seaStops.clear();
+        if (!visualAtlas || !map.valid()) return {};
+        constexpr I half=600000, step=12000;
+        const auto height=[&](I x,I z) { return I(std::lround(ground.height(float(x)*.001f,float(z)*.001f)*1000.f)); };
+        const I sea=map.layout().seaHeightMm;
+        const bool wet=spec.look.sea==surface::Sea::water;
+        backdrop::Backdrop drop(*visualAtlas,map,wet ? backdrop::basin(sea,half,step,height) : 1000);
+        if (!wet) return drop;
+        seas=drop.seas(half,step,height);
+        for (int b:seas) {
+            const auto& c=*drop.column(b);
+            std::printf("sea %s: %lld m of water over %.1f m of map;",biome::name(visualAtlas->biomes[std::size_t(b)].kind),(long long)c.floorM,double(drop.basinMm())*.001);
+            for (const auto& l:c.layers) std::printf(" %s to %lld m (%s)",depths::name(l.zone),(long long)l.bottomM,bodyplan::describe(l.plan).c_str());
+            std::printf("%s%s\n",c.reef.present ? "; reef" : "",c.vents.perThousandKm ? "; vents" : "");
+        }
+        // A dive: the reef, then every zone of the seas on the map, each at the nearest point deep
+        // enough to hold it. The camera hangs in the middle of the zone, or a metre over the floor.
+        const auto stop=[&](int b,I top,I bottom,bool floor) {
+            const I need=floor ? bottom : (top+bottom)/2+700;
+            I best=0; SeaStop at{};
+            for (I z=-half;z<=half;z+=step) for (I x=-half;x<=half;x+=step) {
+                const I y=height(x,z);
+                if (sea-y<need || map.biome(x,z,y)!=b) continue;
+                const I d=(x*x+z*z)/1000+1;
+                if (best && d>=best) continue;
+                best=d;
+                const I eye=floor ? y+900 : sea-std::max<I>((top+bottom)/2,500);
+                at={float(x)*.001f,float(eye)*.001f,float(z)*.001f,floor || bottom<=top+1 ? .12f : -.12f};
+            }
+            if (best && floor && drop.column(b)->vents.perThousandKm>0) {   // the nearest vent, seen from its side
+                std::vector<backdrop::Stand> near;
+                drop.stands(I(at.x*1000.f),I(at.z*1000.f),300000,100000,height,near);
+                std::printf("sea floor: %d vents within 300 m\n",int(std::count_if(near.begin(),near.end(),[](const auto& v) { return v.kind==backdrop::Growth::vent; })));
+                for (const auto& v:near) if (v.kind==backdrop::Growth::vent) {
+                    at={float(v.xMm)*.001f,float(v.yMm+v.heightMm)*.001f,float(v.zMm)*.001f,-.02f};
+                    break;
+                }
+            }
+            if (best) seaStops.push_back(at);
+            return best>0;
+        };
+        std::array<bool,5> seen{};
+        for (int b:seas) {
+            const auto& c=*drop.column(b);
+            if (c.reef.present && !seen[4]) seen[4]=stop(b,0,std::max<I>(drop.mapMm(c,c.reef.builderDepthM)/2,1200),true);
+            for (const auto& l:c.layers) {
+                auto& done=seen[std::size_t(l.zone)];
+                if (done || (l.zone==depths::Zone::floor && c.vents.perThousandKm==0)) continue;
+                const bool floor=l.zone==depths::Zone::floor;
+                done=stop(b,drop.mapMm(c,l.topM),floor ? drop.basinMm()*6/10 : std::min(drop.mapMm(c,l.bottomM),drop.basinMm()),floor);
+            }
+        }
+        return drop;
     }
 
     // The realm: the biome at GENESIS_SCENE_LATITUDE (tenths of a degree, 450) for the weather, the
@@ -560,8 +646,8 @@ struct App {
         player.vx=vx; player.vz=vz;
         playerSpeed=std::hypot(vx,vz);
         player.x+=vx*dt; player.z+=vz*dt;
-        // Stay on dry land.
-        if (wild->height(player.x,player.z)<wild->water()+.2f) { player.x-=vx*dt; player.z-=vz*dt; player.vx=player.vz=0; }
+        // Stay on dry land; a spectator walks on along the sea bed, and the camera with it.
+        if (!spectator && wild->height(player.x,player.z)<wild->water()+.2f) { player.x-=vx*dt; player.z-=vz*dt; player.vx=player.vz=0; }
         player.y=wild->height(player.x,player.z);
         player.crouch=crouch;
         player.active=!spectator;
@@ -569,6 +655,19 @@ struct App {
         cam.pitch=std::clamp(cam.pitch,.05f,1.5f);
         cam.distance=std::clamp(cam.distance,2.f,600.f);
         cam.target={player.x,player.y+1.4f,player.z};
+        if (script=="sea" && !seaStops.empty()) {
+            // 8 s in every zone of the dive, turning slowly, always between the surface and the bed.
+            const auto& s=seaStops[seaStop()];
+            cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",3)); cam.pitch=s.pitch; cam.yaw+=.12f*dt;
+            cam.target={s.x,s.y,s.z};
+            for (int i=0;i<24;++i) {
+                const float3 eye=cam.eye();
+                if (eye.y>=wild->height(eye.x,eye.z)+.35f) break;
+                cam.pitch+=.04f;
+            }
+            if (cam.eye().y>wild->water()-.25f) cam.target.y-=cam.eye().y-(wild->water()-.25f);
+            return;
+        }
         if (script=="flock") {   // the camera follows the nearest flying bird, a few body lengths away
             float best=1e9f;
             for (const auto& a:wild->agents()) {
@@ -617,6 +716,11 @@ struct App {
             if (best) return best;
         }
         return std::nullopt;
+    }
+
+    std::size_t seaStop() const {
+        const int fixed=envInt("GENESIS_WILD_SEA_STOP",-1);
+        return std::size_t(fixed>=0 ? fixed : int(scriptT/8.0))%seaStops.size();
     }
 
     bool compareForms() const { return script=="biomes" && !net.on(); }
@@ -854,6 +958,12 @@ struct App {
                 vx=a->x-player.x; vz=a->z-player.z;
                 speed=std::hypot(vx,vz)>30 ? 12.f : 0.f;
             }
+        } else if (script=="sea" && !seaStops.empty()) {
+            // The land streams around the player, who watches from the bed under the camera.
+            spectator=true;
+            const auto& s=seaStops[seaStop()];
+            player.x=s.x; player.z=s.z;
+            vx=vz=0; speed=0;
         } else if (script=="approach") {
             float best=1e9f; float3 to{0,0,0};
             for (const auto& a:wild->agents()) {
@@ -1001,7 +1111,10 @@ struct App {
                 prisma.setPhysicalSky(s);
             }
         }
+        if (!realm) renderer.lighting=baseLight;
+        const bool diving=!seas.empty() && small.underwater(renderer.lighting,cam.eye(),wild->water());
         renderer.beginScene(cam,W,H);
+        if (diving) small.lamp(renderer,cam.eye(),render::normalize(cam.target-cam.eye()));
         // Animals for this view, culled by the camera's frustum.
         living::View v;
         const float3 eye=cam.eye();
@@ -1014,12 +1127,32 @@ struct App {
         else wild->collect(v,visible);
         hearSteps(eye);
         if (bakery) painter.adopt(d,*bakery);
+        // The deep zones' swimmers join the crowd's draw, after the ears had the animals of the world.
+        // genesis_wild keeps its sun at one place in the sky: it is always noon for the swarms.
+        const I noon=visualAtlas ? std::max<I>(visualAtlas->planet.dayHours*5,1) : 120;
+        const float focal=float(H)*.5f/std::tan(cam.fovY*.5f);
+        const bool backdropOn=small.ready() && !followAnimal();
+        if (backdropOn && !seas.empty()) {
+            const auto& sp=wild->species();
+            const auto fish=std::size_t(std::find_if(sp.begin(),sp.end(),[](const living::Species& s) { return s.niche==bodyplan::Niche::swimmer; })-sp.begin());
+            if (fish<sp.size()) for (const auto& w:small.dwellers(eye,smallBudget,noon,wild->time()))
+                if (const int form=painter.seaBiome(w.biome,w.layer); form>=0) {
+                    auto in=small.instance(w,fish,form,eye,focal,v.lodPx);
+                    if (in.px<v.lodPx[3]*.5f) continue;
+                    // They are centimetres long: always their own body, never the crowd's stand-in.
+                    in.px=std::max(in.px,v.lodPx[2]); in.lod=std::min<std::uint8_t>(in.lod,2);
+                    visible.push_back(in);
+                }
+        }
         const auto painted=painter.draw(renderer,visible,wild->species(),float(dt));
         const I trees=land.draw(renderer,focusX,focusZ,look.treeM,eye,vp.m);
+        SmallLife::Stats ss;
+        if (backdropOn) ss=small.draw(renderer,d,eye,focal,smallBudget,landscape::month(I(wild->yearPhase()*1000)),noon,wild->time());
         RealmView::Stats rs;
         if (realm) rs=realmView.draw(renderer,*realm,eye,wild->time(),&figure,float(dt));
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
-        if (comparison.empty() && figure.ready()) {
+        if (diving && script=="sea") {   // the camera dives alone
+        } else if (comparison.empty() && figure.ready()) {
             figure.step(float(dt),wild->riding(me()) ? 0.f : playerSpeed,crouch);
             // A suit where a person cannot breathe or bear the planet (Surface.h): pale cloth, a glass helmet.
             const bool suit=!spec.look.breathable && !spectator;
@@ -1054,7 +1187,14 @@ struct App {
         // The flood raises the water over the lowlands (Realm.h, Weather.h).
         if (spec.look.sea==surface::Sea::water) {   // frozen seas are ice ground, dry planets have none (Surface.h)
             const auto& w=spec.look.water;
-            renderer.drawMesh(sea,mat4::translate({0,wild->flood(),0}),{float(w[0])*1e-3f,float(w[1])*1e-3f,float(w[2])*1e-3f,.72f},
+            if (diving) {
+                // From below the surface is a bright ceiling in the water's own colour. Opaque: the
+                // physical sky fills every pixel nothing solid covers. The plane is one-sided, so it
+                // is turned over (half a turn about X at its own height).
+                const auto& fog=renderer.lighting.fogColor;
+                renderer.drawMesh(sea,mat4::translate({0,2*wild->sea()+wild->flood(),0})*mat4::rotateX(3.14159265f),{fog.x*1.8f,fog.y*1.8f,fog.z*1.8f,1},
+                    render::kDrawNoCastShadow|render::kDrawNoReceiveShadow|render::kDrawUnlit);
+            } else renderer.drawMesh(sea,mat4::translate({0,wild->flood(),0}),{float(w[0])*1e-3f,float(w[1])*1e-3f,float(w[2])*1e-3f,.72f},
                 render::kDrawTransparent|render::kDrawNoCastShadow);
         }
         gfx::PassDesc p;
@@ -1126,6 +1266,7 @@ struct App {
                     me()+1,net.players(),net.rollback() ? "rollback" : "lockstep",net.running() ? "running" : "waiting",
                     (long long)net.tick(),net.sentBytes(),(long long)net.rollbacks(),where.c_str(),net.desync() ? "DESYNC" : "in sync");
             }
+            if (small.ready()) std::printf("small life: %d motes, %d lights, %d deep swimmers, %d reef and vent stands\n",ss.motes,ss.lights,ss.dwellers,ss.stands);
             if (painter.animator().count) std::printf("clips: %s\n",painter.animator().summary().c_str());
             if (realm) {
                 const auto o=realm->overview(player.x,player.z);
@@ -1376,7 +1517,7 @@ struct App {
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { realmView.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); releaseMesh(*dev,helmet); }
+        if (dev) { small.release(*dev); realmView.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); releaseMesh(*dev,helmet); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }
