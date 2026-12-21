@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Body plans checked against Earth data their costs were not set from ([docs/body-validation.md](docs/body-validation.md), `src/BodyValidation.h`, tests `body_validation_0/1` and parity): islands, climates, speed records, bone and wing scaling. 6 of 20 rows agree, 14 are recorded as known misses. No plan changes.
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.

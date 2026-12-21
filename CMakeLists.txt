@@ -111,6 +111,8 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
     Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
+# The body plans against Earth data (docs/body-validation.md).
+list(APPEND files BodyValidation.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 list(APPEND files AtlasPick.h)
@@ -171,6 +173,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet${mode} tests/Exoplanet.cpp)
   target_link_libraries(exoplanet${mode} PRIVATE genesis_package${mode})
   add_test(NAME exoplanet_${mode} COMMAND exoplanet${mode} "${CMAKE_BINARY_DIR}/exoplanet-${mode}.txt")
+  # The body plans against islands, climates, speed records and scaling (docs/body-validation.md).
+  add_executable(body_validation${mode} tests/BodyValidation.cpp)
+  target_link_libraries(body_validation${mode} PRIVATE genesis_package${mode})
+  add_test(NAME body_validation_${mode} COMMAND body_validation${mode} "${CMAKE_BINARY_DIR}/body-validation-${mode}.txt")
   # The model against line by line, Earth, Mars, Venus, THAI and JWST (docs/validation.md).
   add_executable(exoplanet_validation${mode} tests/ExoplanetValidation.cpp)
   target_link_libraries(exoplanet_validation${mode} PRIVATE genesis_package${mode})
@@ -532,6 +538,9 @@ set_tests_properties(exoplanet_minds_parity PROPERTIES DEPENDS "exoplanet_minds_
 add_test(NAME exoplanet_validation_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-validation-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-validation-1.txt")
 set_tests_properties(exoplanet_validation_parity PROPERTIES DEPENDS "exoplanet_validation_0;exoplanet_validation_1")
+add_test(NAME body_validation_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/body-validation-0.txt" "${CMAKE_BINARY_DIR}/body-validation-1.txt")
+set_tests_properties(body_validation_parity PROPERTIES DEPENDS "body_validation_0;body_validation_1")
 add_test(NAME biomes_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/biomes-0.txt" "${CMAKE_BINARY_DIR}/biomes-1.txt")
 set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
