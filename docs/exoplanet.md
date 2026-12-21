@@ -121,8 +121,9 @@ A request needs a star temperature (or luminosity and radius), an orbit
   (dry ground under an ozone shield), `sea` (a global ocean or no ozone),
   `under-ice` or `none`, with `habitatWhy`. The planet is re-derived at the
   age the minds would come (`atGyr`, the default reading's median) and the
-  `ladder` is climbed there: tools; fire (land, O2 >= 16 % of the air, sure
-  from 18 %, Balbi & Frank 2024); metal (O2 >= 18 %, rock); industry (land
+  `ladder` is climbed there: tools; fire (land, O2 >= 16 % of the air at any
+  pressure from 2.8 kPa, sure from 18 %, Balbi & Frank 2024; the share, not
+  the partial pressure, decides: Harper et al. 2016; `src/Fire.h`); metal (O2 >= 18 %, rock); industry (land
   plants >= 0.3 Gyr before the minds, game-level); astronomy (air <= 10 bar,
   no haze or cloud deck); spaceflight (escape velocity <= 27 km/s, about 10
   Earth masses, Hippke 2019; `rocket.fuelVsEarth` = chemical fuel per
