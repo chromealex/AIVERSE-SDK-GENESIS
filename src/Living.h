@@ -34,11 +34,15 @@
 //   Config::regrowS. There is no energy budget per animal and no collisions between animals.
 // - Terrain is a height function: no obstacles, no navmesh. Swimmers stay where the
 //   water is deeper than 1.5 m, walkers on land; flyers ignore terrain except their height.
+//   Hot walkers read the slope ahead (Traverse.h): they leap gullies and ledges, climb what is
+//   too steep to walk, go round what is too steep to climb and dig where the soil is deep. Warm
+//   herds keep to their paths whatever the slope.
 #include "Behavior.h"
 #include "BodyPlan.h"
 #include "Genome.h"
 #include "Husbandry.h"
 #include "Mount.h"
+#include "Traverse.h"
 #include "Ecology.h"
 #include "Memory.h"
 #include "Social.h"
@@ -141,6 +145,7 @@ struct Species {
     I yearDays=365;            // planet days per year: social periods are in days
     std::vector<ecosystem::Genome> lines;  // gene lines to sample members from (may be empty)
     mount::Body body{};    // what it carries and pulls (Mount.h), for companions
+    traverse::Body terrain{};  // what it walks up, leaps, climbs and where it digs (Traverse.h)
 };
 
 // Animals per km² from body mass (Damuth: D ~ M^-3/4) times a game density scale
@@ -167,6 +172,7 @@ inline I density(const bodyplan::Plan& p,I scalePermille) {
 inline Species species(const bodyplan::Plan& p,const behavior::Params& b,I scalePermille=1000,I gravityMg=1000,I seasonPermille=1000,I yearDays=365) {
     Species s;
     s.body=mount::body(p,gravityMg);
+    s.terrain=traverse::body(p,gravityMg);
     s.niche=p.niche;
     s.present=p.viable && b.present;
     s.behave=b;
@@ -201,6 +207,7 @@ inline std::string describe(const std::vector<Species>& all) {
         out+=line;
         out+="  social "+social::describe(s.social)+"\n";
         out+="  memory "+memory::describe(s.memory)+"\n";
+        out+="  terrain "+traverse::describe(s.terrain)+"\n";
     }
     return out;
 }
@@ -218,6 +225,9 @@ struct Ground {
     std::function<I(Niche,float,float)> settlement;
     // Optional visual identity of the original site, independent of migration.
     std::function<int(float,float)> biome;
+    // Optional depth of loose soil, 0..1000 (rock or ice: 0). Empty: read off the relief
+    // (traverse::soil). The same on every peer, like height.
+    std::function<I(float,float)> soil;
 };
 
 struct Config {
@@ -289,6 +299,13 @@ struct Instance {
     float speed=0, phase=0; // m/s and the stride or beat phase in [0,1)
     float px=0;             // projected height in pixels (collect()), for LOD and mesh residency
     int biome=-1;           // natal biome, presentation only (-1: no local model)
+    // How it moves over the ground (Traverse.h). A leap runs through motionT 0..1 crouch and push,
+    // 1..2 in the air, 2..3 landing; y follows the line from take-off to landing and `hop` is the
+    // height above it (the Jump clip has that arc in it: add hop only to bodies without the clip).
+    traverse::Motion motion=traverse::Motion::gait;
+    // `motion` is animate::Action by value.
+    float motionT=0, hop=0;
+    float grade=0;          // rise over run along the heading while climbing or digging
 };
 
 // What the camera sees: position, vertical field of view and viewport height decide the
@@ -306,6 +323,7 @@ struct Stats {
     I regions=0, herds=0, hotHerds=0, agents=0, animals=0;   // loaded now
     I generated=0, unloaded=0, promoted=0, demoted=0;          // totals
     I kills=0, preyed=0, tamed=0, bites=0, alarms=0;
+    I leaps=0, climbs=0, digs=0;                               // bouts started (Traverse.h)
     I young=0, displays=0, defended=0, charges=0, births=0;   // young loaded now, the rest totals
     I drawn=0;
     std::array<I,4> lod{};
@@ -623,7 +641,9 @@ public:
             u(std::uint64_t(g.male)|std::uint64_t(g.young)<<1|std::uint64_t(g.leader)<<2|std::uint64_t(g.struck)<<3|std::uint64_t(g.heel)<<4);
             for (int v:{g.target,g.herd,g.member,g.mother,g.foe}) u(std::uint64_t(std::int64_t(v)));
             for (float v:{g.x,g.y,g.z,g.vx,g.vz,g.heading,g.speed,g.phase,g.scale,g.stamina,g.timer,g.panic,g.tx,g.tz,
-                          g.trust,g.stayX,g.stayZ,g.cooldown,g.packKg,g.actT}) f(v);
+                          g.trust,g.stayX,g.stayZ,g.cooldown,g.packKg,g.actT,
+                          g.moveT,g.grade,g.fromX,g.fromY,g.fromZ,g.leapM,g.riseM}) f(v);
+            u(std::uint64_t(g.motion)|std::uint64_t(g.running)<<8);
         }
         for (int a:companions_) { u(std::uint64_t(a)); u(std::uint64_t(agents_[a].owner)); u(std::uint64_t(std::int64_t(agents_[a].rider))); }
         for (const auto& a:stock_.animals()) {
@@ -693,6 +713,7 @@ private:
             a(g.stamina); a(g.timer); a(g.panic); a(g.tx); a(g.tz); a(g.target); a(g.hunting); a(g.act); a(g.order);
             a(g.trust); a(g.stayX); a(g.stayZ); a(g.cooldown); a(g.kept); a(g.packKg); a(g.owner); a(g.rider);
             a(g.male); a(g.young); a(g.leader); a(g.struck); a(g.heel); a(g.mother); a(g.foe); a(g.actT);
+            a(g.motion); a(g.running); a(g.moveT); a(g.grade); a(g.fromX); a(g.fromY); a(g.fromZ); a(g.leapM); a(g.riseM);
         });
         a(freeAgents_);
         a(companions_);
@@ -703,7 +724,8 @@ private:
         a(ecoAcc_);
         a(flood_);
         for (I* v:{&stats_.generated,&stats_.unloaded,&stats_.promoted,&stats_.demoted,&stats_.kills,&stats_.preyed,&stats_.tamed,
-                   &stats_.bites,&stats_.alarms,&stats_.displays,&stats_.defended,&stats_.charges,&stats_.births}) a(*v);
+                   &stats_.bites,&stats_.alarms,&stats_.displays,&stats_.defended,&stats_.charges,&stats_.births,
+                   &stats_.leaps,&stats_.climbs,&stats_.digs}) a(*v);
     }
 
     struct Herd {
@@ -760,6 +782,11 @@ private:
         int mother=-1;             // young: member slot of the mother in the herd
         int foe=-1;                // display, defend: agent faced
         float actT=0;              // display, defend, charge: time left
+        traverse::Motion motion=traverse::Motion::gait;
+        bool running=false;        // leap from a run: no crouch before, no stand after
+        float moveT=0;             // leap: time since it began; climb: time on ground flat enough to walk; dig: time left
+        float grade=0;             // rise over run along the heading (climb, dig)
+        float fromX=0, fromY=0, fromZ=0, leapM=0, riseM=0;   // leap: take-off point, length and height gained
     };
 
     // Capacity of a companion with its pack and, when ridden, the rider.
@@ -1603,6 +1630,8 @@ private:
         if (g.act==Act::dead) return;
         g.act=Act::dead;
         g.speed=0;
+        if (g.motion==traverse::Motion::jump) g.y=placeY(g.species,g.x,g.z,0);   // caught in the air
+        g.motion=traverse::Motion::gait;
         const bool predator=sp_[g.species].niche==Niche::predator;
         // A kill by the player takes one animal's share of the cell (predators' kills are in the model).
         if (!byPredator && eco_.params().present && (g.species==grazers_ || (g.species==predators_ && eco_.params().predators))) {
@@ -2142,6 +2171,7 @@ private:
                 g.x=P.x; g.z=P.z; g.y=P.y;
                 if (pv>.1f) g.heading=dmath::atan2(P.vz,P.vx);
                 g.speed=pv;
+                g.motion=traverse::Motion::gait;
                 const float stride=std::max(float(s.lengthMm)*.0015f*g.scale,.2f);
                 g.phase=std::fmod(g.phase+pv*dt/stride,1.f);
                 continue;
@@ -2180,7 +2210,109 @@ private:
         return from+std::clamp(d,-maxStep,maxStep);
     }
 
+    // ------------------------------------------------ over the ground (Traverse.h)
+    float cover(float x,float z) const { return std::max(ground_.height(x,z),ground_.sea+flood_); }
+
+    // Carries a leap on. True while it lasts: the animal is not steered until it stands again.
+    bool flying(Agent& g,const Species& s,float dt) {
+        if (g.motion!=traverse::Motion::jump) return false;
+        const auto j=traverse::spring(s.terrain,g.scale);
+        g.moveT+=dt;
+        const float t=g.moveT-(g.running ? 0.f : j.crouch), u=std::clamp(t/j.air,0.f,1.f);
+        g.x=g.fromX+dmath::cos(g.heading)*g.leapM*u;
+        g.z=g.fromZ+dmath::sin(g.heading)*g.leapM*u;
+        g.y=u<1 ? g.fromY+g.riseM*u : placeY(g.species,g.x,g.z,0);
+        g.speed=t>0 && t<j.air ? g.leapM/j.air : g.running ? g.speed : 0.f;
+        if (t<j.air+(g.running ? 0.f : j.recover)) return true;
+        g.motion=traverse::Motion::gait;
+        g.moveT=0;
+        return false;
+    }
+
+    // Looks at the ground ahead and picks the way over it. Returns the speed to go at; may turn
+    // the animal aside (wx, wz) from ground it cannot climb, or start a leap.
+    float traverseGround(Agent& g,const Species& s,float& wx,float& wz,float want,float dt) {
+        using traverse::Motion;
+        const auto& b=s.terrain;
+        const float hip=std::max(float(b.hipMm)*.001f*g.scale,.05f);
+        const float reach=std::clamp(hip,.3f,1.5f);
+        const float here=ground_.height(g.x,g.z), c=dmath::cos(g.heading), n=dmath::sin(g.heading);
+        const float walk=float(b.walkPermille)*.001f, climb=std::max(float(b.climbPermille)*.001f,walk);
+        const float ahead=ground_.height(g.x+c*reach,g.z+n*reach);
+        const float grade=(ahead-here)/reach;
+        // The chord over a step can span a bank: look at the ground right underfoot too.
+        const float near=.35f*reach;
+        const float steep=std::max(std::fabs(grade),std::fabs(ground_.height(g.x+c*near,g.z+n*near)-here)/near);
+        const bool shore=ahead<=ground_.sea+flood_+.3f;
+        if ((steep>walk || shore) && g.motion==Motion::gait && g.packKg<=0 && b.jumpMm>0) {
+            const auto j=traverse::spring(b,g.scale);
+            const auto l=traverse::leap(b,j,hip,g.speed,
+                [&](float d) { return cover(g.x+c*d,g.z+n*d); },
+                [&](float d) { return habitat(s.niche,g.x+c*d,g.z+n*d); });
+            if (l.found) {
+                g.motion=Motion::jump; g.moveT=0; g.running=l.running;
+                g.fromX=g.x; g.fromY=g.y; g.fromZ=g.z; g.leapM=l.distance; g.riseM=l.rise;
+                ++stats_.leaps;
+                return 0;
+            }
+        }
+        if (g.motion==Motion::climb) {
+            // Back to the gait once the ground has been easy for a third of a second.
+            g.moveT=steep<.8f*walk ? g.moveT+dt : 0.f;
+            if (g.moveT>.33f) { g.motion=Motion::gait; g.moveT=0; }
+        } else if (steep>walk) { g.motion=Motion::climb; g.moveT=0; g.grade=0; ++stats_.climbs; }
+        if (g.motion!=Motion::climb) return want;
+        g.grade+=(std::clamp(grade,-climb,climb)-g.grade)*std::min(1.f,dt*6.f);
+        if (steep>climb) {
+            // Too steep: along the slope, the easier side. With no way round it creeps on.
+            float bestGrade=climb;
+            for (float turn:{.7f,-.7f,1.4f,-1.4f}) {
+                const float a=g.heading+turn, x=dmath::cos(a), z=dmath::sin(a);
+                const float k=std::fabs(ground_.height(g.x+x*reach,g.z+z*reach)-here)/reach;
+                if (k<bestGrade) { bestGrade=k; wx=x; wz=z; }
+            }
+        }
+        // Along the surface; an animal in a hurry scrambles.
+        const float v=float(b.climbMmS)*.001f*std::sqrt(g.scale)*(want>float(s.behave.cruiseMmS)*.0015f ? 2.f : 1.f);
+        return std::min(want,v/std::sqrt(1+steep*steep));
+    }
+
+    // Calm animals now and then stop to dig for roots, water or a den, where the soil is deep.
+    // Bodies built to burrow do it often; grazers mostly where the plants are grazed down.
+    bool digging(Agent& g,const Species& s,float dt) {
+        using traverse::Motion;
+        if (g.motion==Motion::dig) {
+            g.moveT-=dt;
+            if (g.act!=Act::calm || g.target>=0 || g.moveT<=0) { g.motion=Motion::gait; g.moveT=0; return false; }
+            g.speed+=(0-g.speed)*std::min(1.f,dt*6.f);
+            return true;
+        }
+        const auto& b=s.terrain;
+        if (g.motion!=Motion::gait || b.digMs<=0 || g.act!=Act::calm || g.young || g.herd<0 || g.target>=0) return false;
+        const auto roll=detail::mix(g.id^std::uint64_t(tick_)*0xd6e8feb86659fd93ULL);
+        if (detail::unit(roll)>=dt*1000.f/float(b.digMs)) return false;
+        // Grass at hand: a grazer digs one time in five.
+        if (b.digMs>60000 && s.niche==Niche::grazer && vegetation(g.x,g.z)>.7f && detail::unit(detail::mix(roll^1))>.2f) return false;
+        const I soil=ground_.soil ? ground_.soil(g.x,g.z) : traverse::soil(ground_.height,g.x,g.z);
+        if (soil<600) return false;
+        g.motion=Motion::dig;
+        g.moveT=4.f+5.f*detail::unit(detail::mix(roll));
+        const float r=std::max(float(b.hipMm)*.001f*g.scale,.1f);
+        g.grade=(ground_.height(g.x+dmath::cos(g.heading)*r,g.z+dmath::sin(g.heading)*r)-ground_.height(g.x,g.z))/r;
+        ++stats_.digs;
+        return true;
+    }
+
     void move(Agent& g,const Species& s,float altitude,float wx,float wz,float want,float dt) {
+        if (s.terrain.active) {
+            if (flying(g,s,dt) || digging(g,s,dt)) return;
+            if (g.speed>.05f || want>.05f) {
+                want=traverseGround(g,s,wx,wz,want,dt);
+                if (g.motion==traverse::Motion::jump) return;
+                // Grip, not momentum, sets the speed on a climb.
+                if (g.motion==traverse::Motion::climb) g.speed=std::min(g.speed,std::max(want,g.speed-15.f*dt));
+            }
+        }
         const float wl=dmath::hypot(wx,wz);
         const float turn=std::max(float(s.behave.turnMilliRadS)*.001f,1.f)*(g.act==Act::flee ? 2.f : 1.f);
         if (wl>1e-3f && want>0) g.heading=turnTo(g.heading,dmath::atan2(wz,wx),turn*dt);
@@ -2205,6 +2337,13 @@ private:
         in.x=g.x; in.y=g.y; in.z=g.z; in.yaw=g.heading; in.scale=g.scale;
         in.speed=g.speed; in.phase=g.phase; in.act=g.act;
         in.male=g.male; in.young=g.young; in.leader=g.leader;
+        in.motion=g.motion;
+        if (g.motion==traverse::Motion::jump) {
+            const auto j=traverse::spring(sp_[g.species].terrain,g.scale);
+            const float before=g.running ? 0.f : j.crouch, t=g.moveT-before;
+            in.motionT=t<0 ? g.moveT/before : t<j.air ? 1+t/j.air : std::min(2+(t-j.air)/std::max(j.recover,1e-3f),3.f);
+            if (t>0 && t<j.air) in.hop=traverse::arc(j.apex,t/j.air);
+        } else if (g.motion!=traverse::Motion::gait) in.grade=g.grade;
         return in;
     }
 

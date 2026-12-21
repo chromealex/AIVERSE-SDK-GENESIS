@@ -23,8 +23,20 @@ struct Leg {
     int baseCount=0,count=0;
     bool hasSole=false;
 };
+// Walking legs of one body: a pair up to four pairs.
+constexpr int kMaxLegs=8;
+struct Legs {
+    std::array<Leg,kMaxLegs> all{};
+    int count=0;
+    Leg& operator[](std::size_t i) { return all[i]; }
+    const Leg& operator[](std::size_t i) const { return all[i]; }
+    Leg* begin() { return all.data(); }
+    Leg* end() { return all.data()+count; }
+    const Leg* begin() const { return all.data(); }
+    const Leg* end() const { return all.data()+count; }
+};
 struct Rig {
-    std::array<Leg,4> legs{};
+    Legs legs;
     float maxRoll=.23f;
     int walkToTrot=-1;
     bool ready=false;
@@ -41,7 +53,7 @@ inline void soles(const render::Model& m,Rig& rig) {
                                  {.70f,0},{-.70f,0},{0,.70f},{0,-.70f},
                                  {.50f,.50f},{.50f,-.50f},{-.50f,.50f},{-.50f,-.50f}};
     static_assert(std::size(slopes)==Leg::probes);
-    std::array<std::array<float,Leg::probes>,4> scores;
+    std::array<std::array<float,Leg::probes>,kMaxLegs> scores;
     for (auto& row:scores) row.fill(1e30f);
     for (const auto& node:m.nodes) if (node.skin>=0 && node.mesh>=0) {
         const auto& skin=m.skins[node.skin];
@@ -52,7 +64,7 @@ inline void soles(const render::Model& m,Rig& rig) {
                 if (v.weights[0]!=255 || v.joints[0]>=prim.jointPalette.size()) continue;
                 const auto joint=prim.jointPalette[v.joints[0]];
                 if (joint>=skin.joints.size() || joint>=skin.inverseBind.size()) continue;
-                for (int i=0;i<4;++i) {
+                for (int i=0;i<rig.legs.count;++i) {
                     auto& leg=rig.legs[i];
                     if (skin.joints[joint]!=leg.tip || v.pos.y>leg.restY+.10f*leg.height) continue;
                     for (int s=0;s<Leg::probes;++s) {
@@ -93,7 +105,7 @@ inline float3 contactPoint(const Leg& leg,const mat4& tip,const Height& ground) 
 
 inline bool supported(const BakedBody& b,int clip) {
     if (clip<0) return false;
-    if (clip==b.idle || clip==b.walk) return true;
+    if (clip==b.idle || clip==b.walk || clip==b.anim.climb) return true;
     for (const auto& gait:b.anim.gaits) if (gait.clip==clip) return true;
     for (const auto& link:b.anim.links) if (link.clip==clip) return true;
     return false;
@@ -114,15 +126,18 @@ inline Rig inspect(const BakedBody& body) {
             if (name.ends_with("_hip") || name.ends_with("_shoulder")) roots.push_back(i);
         }
     }
-    if (roots.size()!=4) return {};
+    if (roots.size()<2 || roots.size()>kMaxLegs || roots.size()%2) return {};
+    rig.legs.count=int(roots.size());
     render::Pose pose;
     Matrices w;
     render::bindPose(m,pose);
     render::worldMatrices(m,pose,w);
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<rig.legs.count;++i) {
         int chain[5]{};
-        int n=roots[i];
-        for (int j=0;j<(native?4:5);++j) {
+        int n=roots[i], links=0;
+        // A native leg has four joints, five when the hip stands off the body on a stub of its own.
+        for (int j=0;j<5 && !(native && j==4 && n<0);++j) {
+            ++links;
             if (n<0 || n>=int(m.nodes.size())) return {};
             chain[j]=n;
             const auto& children=m.nodes[n].children;
@@ -132,8 +147,8 @@ inline Rig inspect(const BakedBody& body) {
         if (n!=-1 || (!native && !m.nodes[chain[4]].name.ends_with("_hoof"))) return {};
         for (int j=0;j<i;++j) if (roots[j]==roots[i]) return {};
         auto& l=rig.legs[i];
-        const int start=native?1:0;
-        l.a=chain[start]; l.b=chain[start+1]; l.c=chain[start+2]; l.tip=chain[native?3:4];
+        const int start=native ? links-3 : 0;
+        l.a=chain[start]; l.b=chain[start+1]; l.c=chain[start+2]; l.tip=chain[links-1];
         l.restY=point(w,l.tip).y;
         l.rest=mat4::rotateY(body.heading).transformPoint(point(w,l.tip)-float3{body.centreX,body.ground,body.centreZ});
         l.height=point(w,chain[0]).y-l.restY;
@@ -142,7 +157,13 @@ inline Rig inspect(const BakedBody& body) {
         rig.maxRoll=std::min(rig.maxRoll,.07f*l.height/std::max(.001f,std::abs(l.rest.z)));
         const auto axis=normalize(point(w,l.c)-point(w,l.a));
         const auto upper=point(w,l.b)-point(w,l.a);
-        const auto bend=upper-axis*dot(upper,axis);
+        auto bend=upper-axis*dot(upper,axis);
+        // A leg drawn straight bends up and away from the body.
+        if (length(bend)<=1e-5f) {
+            const float3 out{0,1,l.rest.z<0 ? -1.f : 1.f};
+            const auto side=mat4::rotateY(-body.heading).transformDir(out);
+            bend=side-axis*dot(side,axis);
+        }
         if (!(l.height>.001f && length(bend)>1e-5f)) return {};
         l.bend=normalize(bend);
     }
@@ -167,12 +188,13 @@ struct Contact {
 struct Motion {
     float speed=0,dt=0,gravityG=1;
     bool outer=true,lean=true,walk=false,conform=false,diagonal=false,transition=false;
+    bool climbing=false;   // the Climb clip: the body follows slopes far steeper than a walk takes
     // Capture the last small settling motion at touchdown.
     float contact() const { return transition ? .009f : .004f; }
     void support(const BakedBody& b,const Rig& rig,const genesis::animate::Sample& a,bool recovery,bool terrain) {
         conform=terrain;
         transition=terrain && rig.walkToTrot>=0 && a.clipA==rig.walkToTrot;
-        walk=recovery && a.clipB<0 && (a.clipA==b.walk || transition);
+        walk=recovery && rig.legs.count==4 && a.clipB<0 && (a.clipA==b.walk || transition);
         diagonal=transition && a.timeA>=b.anim.duration(b.walk);
     }
 };
@@ -233,7 +255,7 @@ inline float3 landing(const Leg& leg,float3 tip,float bend,bool outer=true) {
 
 struct Stride {
     Turn turn;
-    std::array<Contact,4> feet{};
+    std::array<Contact,kMaxLegs> feet{};
     std::uint64_t frame=0;
 };
 
@@ -263,7 +285,7 @@ inline int recoveryLeg(const Rig& rig,Stride& state,const mat4& model,const Matr
     bool busy=false;
     float urgency=0;
     if (!motion.walk || motion.dt<=0 || motion.dt>=duration*.95f) return -1;
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<rig.legs.count;++i) {
         const auto& l=rig.legs[i];
         const float h=l.height*scale;
         const auto tip=point(w,l.tip), raw=model.transformPoint(tip);
@@ -282,24 +304,24 @@ inline int recoveryLeg(const Rig& rig,Stride& state,const mat4& model,const Matr
     return supports>=(motion.diagonal ? 2 : 3) && !busy ? next : -1;
 }
 
-// Fit a plane through the four rest positions in the terrain frame.
+// Fit a plane through the rest positions of the feet in the terrain frame.
 // Limit height at ledges and fall back to the central gradient for a
 // degenerate footprint or a control capture.
-inline mat4 terrainFrame(const Rig& rig,const Height& ground,const mat4& root,float scale,float weight,bool conform) {
+inline mat4 terrainFrame(const Rig& rig,const Height& ground,const mat4& root,float scale,float weight,bool conform,float limit=.55f) {
     const auto p=root.transformPoint({});
     const float h=rig.legs[0].height*scale;
     float dx=0,dz=0,rise=0,base=1;
     if (conform) {
-        float3 samples[4],mean{};
-        for (int i=0;i<4;++i) {
+        float3 samples[kMaxLegs],mean{};
+        for (int i=0;i<rig.legs.count;++i) {
             auto& v=samples[i];
             v=root.transformDir(rig.legs[i].rest*scale);
             v.y=ground(p.x+v.x,p.z+v.z)-p.y;
-            mean=mean+v*.25f;
+            mean=mean+v*(1.f/float(rig.legs.count));
         }
         float xx=0,xz=0,zz=0,xy=0,zy=0;
-        for (auto v:samples) {
-            v=v-mean;
+        for (int i=0;i<rig.legs.count;++i) {
+            const auto v=samples[i]-mean;
             xx+=v.x*v.x; zz+=v.z*v.z; xz+=v.x*v.z;
             xy+=v.x*v.y; zy+=v.z*v.y;
         }
@@ -316,7 +338,9 @@ inline mat4 terrainFrame(const Rig& rig,const Height& ground,const mat4& root,fl
         dx=ground(p.x+span,p.z)-ground(p.x-span,p.z);
         dz=ground(p.x,p.z+span)-ground(p.x,p.z-span);
     }
-    const float angle=std::min(.55f,std::atan2(std::hypot(dx,dz),base))*weight;
+    // Two legs balance over the feet: the body leans into a slope only a little.
+    if (rig.legs.count==2 && limit<1) weight*=.3f;
+    const float angle=std::min(limit,std::atan2(std::hypot(dx,dz),base))*weight;
     return mat4::translate(p+float3{0,rise,0})*mat4::rotate(render::quat::axisAngle({-dz,0,dx},angle))*
            mat4::translate(p*(-1.f))*root;
 }
@@ -327,7 +351,7 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
                   const mat4& root,float scale,float weight,render::Pose& pose,Matrices& w,bool adaptive=true,Motion motion={}) {
     if (!rig.ready || !ground || weight<=0 || !(scale>0)) return root;
     render::worldMatrices(*b.model,pose,w);
-    const auto tilted=terrainFrame(rig,ground,root,scale,weight,motion.conform);
+    const auto tilted=terrainFrame(rig,ground,root,scale,weight,motion.conform,motion.climbing ? 1.2f : .55f);
     const float height=rig.legs[0].height*scale;
     const float curvature=state.turn.update(root,height)*scale;
     const float roll=weight*state.turn.roll(motion,rig.maxRoll);
@@ -345,12 +369,12 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
     const float walk=b.speed*std::sqrt(std::max(scale,.001f));
     const float extension=smooth(motion.speed/std::max(.001f,walk));
     const auto local=placement(b,mat4{},1);
-    std::array<float3,4> targets;
-    std::array<render::quat,4> turns{};
+    std::array<float3,kMaxLegs> targets;
+    std::array<render::quat,kMaxLegs> turns{};
     float drop=0;
     const float duration=std::clamp(.10f*b.cycle*std::sqrt(scale),.05f,.085f);
     const int next=recoveryLeg(rig,state,model,w,motion,scale,duration);
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<rig.legs.count;++i) {
         const auto& l=rig.legs[i];
         auto& foot=state.feet[i];
         const auto tip=point(w,l.tip);
@@ -454,7 +478,7 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
     }
     const auto result=mat4::translate({0,-drop,0})*banked;
     const auto toLocal=placement(b,result,scale).inverse();
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<rig.legs.count;++i) {
         const auto& l=rig.legs[i];
         const auto delta=toLocal.transformPoint(targets[i])-point(w,l.tip);
         if (length(delta)<1e-6f) continue;
@@ -467,7 +491,7 @@ inline mat4 plant(const BakedBody& b,const Rig& rig,Stride& state,const Height& 
         const auto q=render::rotationOf(w[l.b]);
         pose[l.c].r=render::qnormalize(render::quat{-q.x,-q.y,-q.z,q.w}*orientation);
     }
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<rig.legs.count;++i) {
         auto& rotation=pose[rig.legs[i].tip].r;
         rotation=qnormalize(rotation*turns[i]);
     }
