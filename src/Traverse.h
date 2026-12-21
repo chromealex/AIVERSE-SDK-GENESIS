@@ -38,8 +38,15 @@ struct Body {
     I climbPermille=0;      // steepest grade it climbs; no more than walkPermille: cannot climb
     I climbMmS=0;           // speed along the surface while climbing
     I digMs=0;              // mean time between bouts of digging on deep soil, 0: does not dig
+    I turnMilliRadS=3000;   // fastest change of heading on foot: the legs have to step round under the body
     I gravityMg=1000;
 };
+
+// Fastest turn on foot in mrad/s, 0.6 sqrt(g/L): steps come at a pace of sqrt(g/L), and each one
+// lets the body turn by about as much at any size.
+inline I turnLimit(I gravityMg,I hipMm) {
+    return std::clamp<I>(bodyplan::isqrt(I(360000)*9810/1000*gravityMg/std::max<I>(hipMm,1)),600,6000);
+}
 
 inline Body body(const bodyplan::Plan& p,I gravityMg) {
     using bodyplan::Form; using bodyplan::Niche;
@@ -62,14 +69,18 @@ inline Body body(const bodyplan::Plan& p,I gravityMg) {
     // Froude 0.05/g^2 (docs/gait.md, Climb): v^2 = Fr g L.
     const I froude=std::clamp<I>(I(50000)*1000000/(b.gravityMg*b.gravityMg),5000,250000);   // 1e6 = 1
     b.climbMmS=std::max<I>(bodyplan::isqrt(froude*9810/1000*b.gravityMg/1000*b.hipMm/1000),30);
+    b.turnMilliRadS=turnLimit(b.gravityMg,b.hipMm);
     if (legs && !heavy) b.digMs=p.form==Form::burrowing ? 25000 : 150000;
     return b;
 }
 
+// Radians per second an animal of size `scale` can turn at most.
+inline float turnRate(const Body& b,float scale) { return float(b.turnMilliRadS)*.001f/std::sqrt(std::max(scale,.01f)); }
+
 inline std::string describe(const Body& b) {
     char s[200];
-    std::snprintf(s,sizeof s,"active=%d hip=%lld jump=%lld walk=%lld climb=%lld climbSpeed=%lld dig=%lld",int(b.active),
-        (long long)b.hipMm,(long long)b.jumpMm,(long long)b.walkPermille,(long long)b.climbPermille,(long long)b.climbMmS,(long long)b.digMs);
+    std::snprintf(s,sizeof s,"active=%d hip=%lld jump=%lld walk=%lld climb=%lld climbSpeed=%lld turn=%lld dig=%lld",int(b.active),
+        (long long)b.hipMm,(long long)b.jumpMm,(long long)b.walkPermille,(long long)b.climbPermille,(long long)b.climbMmS,(long long)b.turnMilliRadS,(long long)b.digMs);
     return s;
 }
 
