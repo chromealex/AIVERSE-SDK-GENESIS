@@ -293,6 +293,20 @@ inline double runawayEdge(double mass,double teff) {
     return seff(runaway,teff)+x/log(5.0)*(seff(runawayHeavy,teff)-seff(runaway,teff));
 }
 
+// Where a flux lies. Conservative zone: runaway greenhouse .. maximum CO2
+// greenhouse, limits of climate models. Optimistic zone: recent Venus .. early
+// Mars, empirical (no liquid water on Venus for the last 1 Gyr, water on Mars
+// 3.8 Gyr ago), as named in Kopparapu et al. (2013). It contains the
+// conservative one at every star temperature and mass of the fits.
+struct Zone {
+    double conservativeInner=0, conservativeOuter=0, optimisticInner=0, optimisticOuter=0;   // S_earth
+    bool conservative(double s) const { return s<=conservativeInner && s>=conservativeOuter; }
+    bool optimistic(double s) const { return s<=optimisticInner && s>=optimisticOuter; }
+    const char* name(double s) const { return conservative(s) ? "conservative" : optimistic(s) ? "optimistic" : "outside"; }
+    // Which way out of the conservative zone: "hot", "cold" or "" inside it.
+    const char* side(double s) const { return s>conservativeInner ? "hot" : s<conservativeOuter ? "cold" : ""; }
+};
+
 // XUV: saturated at 1e-3 of the bolometric light until t_sat, then t^-1.23
 // (Ribas et al. 2005). Saturation lasts ~0.1 Gyr for the Sun and longer for
 // small stars (Jackson et al. 2012; West et al. 2008 activity lifetimes of
@@ -742,6 +756,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // the 1D edge (docs/validation.md), so no factor is added here.
     const double inner=q.add("runawayFluxEarth",runawayEdge(mass,teff),Source::derived,"S_earth");
     const double outer=q.add("maxGreenhouseFluxEarth",seff(maxGreenhouse,teff),Source::derived,"S_earth");
+    const Zone zone{inner,outer,q.add("recentVenusFluxEarth",seff(recentVenus,teff),Source::derived,"S_earth"),
+                    q.add("earlyMarsFluxEarth",seff(earlyMars,teff),Source::derived,"S_earth")};
     q.add("zonePermille",1000*(inner-flux)/(inner-outer),Source::derived,"permille");
     if (teff<2600 || teff>7200) notes.push_back("Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end.");
 
@@ -1328,8 +1344,19 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     why.push_back({"star","A "+fmt("%.0f",teff)+" K star of "+fmt("%.2f",mstar)+" M_sun at "+fmt("%.3g",age)+" Gyr: "+fmt("%.3g",lum)+
         " L_sun (it brightens over its "+fmt("%.3g",lifetime)+" Gyr on the main sequence); "+
         fmt("%.0f",red/10)+" % of its visible light is red (the Sun gives 50 %).",{ref::kippenhahn,ref::gough81}});
-    why.push_back({"zone","The planet gets "+fmt("%.3g",flux)+" times Earth's sunlight. Liquid water needs it between "+
-        fmt("%.2f",outer)+" (maximum CO2 greenhouse) and "+fmt("%.2f",inner)+" (runaway greenhouse) for this star.",{ref::kopparapu14}});
+    {
+        std::string t="The planet gets "+fmt("%.3g",flux)+" times Earth's sunlight. For this star the conservative habitable zone is "+
+            fmt("%.2f",outer)+" (maximum CO2 greenhouse) to "+fmt("%.2f",inner)+" (runaway greenhouse), the optimistic one "+
+            fmt("%.2f",zone.optimisticOuter)+" (early Mars) to "+fmt("%.2f",zone.optimisticInner)+" (recent Venus): the planet is ";
+        const bool hot=flux>inner;
+        t+=zone.conservative(flux) ? "in the conservative zone." :
+           zone.optimistic(flux) ? std::string("only in the optimistic zone, at its ")+(hot ? "hot" : "cold")+" edge." :
+                                   std::string("outside both, too ")+(hot ? "hot." : "cold.");
+        const double lockedEdge=got("lockedRunawayFluxEarth");
+        if (hot && lockedEdge>=flux) t+=" It is tidally locked: its day-side clouds move this model's own runaway edge out to "+fmt("%.2f",lockedEdge)+", so the starlight alone would not boil an ocean.";
+        if (envelope) t+=" The zone is about starlight only: this planet has no surface.";
+        why.push_back({"zone",t,{ref::kopparapu14,ref::kopparapu13}});
+    }
     why.push_back({"body",envelope ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % larger than rock of "+fmt("%.2f",mass)+
                                      " M_earth can be: a hydrogen-helium envelope, no surface." :
                          waterFraction>2 ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % above rock of this mass: about "+

@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Mechanics of finished bodies](docs/mechanics.md) (`src/Mechanics.h`, `src/MorphMeasure.h`): the baked mesh with its skeleton and walk is measured and checked against its planet (leg bones and muscles, neck, stance, flight power, heat, storm). `genesis_export asset --mechanics planet.json` writes the report next to the GLB; `examples/atlas.py` drops the model of a body that cannot live there and shows why. `atlas` replies gain `biomes[].coldestTenthsC` and `environment.molarMg`, `dayHours`, `swingC`. Atlas models now walk under their planet's gravity (they were baked at 1 g).
+- `exoplanet`: reply key [`zone`](docs/exoplanet.md#reply) names the conservative (runaway to maximum greenhouse) and optimistic (recent Venus to early Mars) habitable zones, their edges in starlight and AU, and which one the planet is in; `why` says it in words. `derived` gains `recentVenusFluxEarth` and `earlyMarsFluxEarth`. No climate or life result changes.
 - `exoplanet`: [`organisms`](docs/organisms.md) says which groups of Earth's organisms could live on in a planet's conditions, against measured limits with sources, and `uncertainty` gives their share of the samples. The four suitabilities of Apai et al. 2025 are reproduced within a point; the gap to this model is their assumed greenhouse.
 
 - Body plans checked against Earth data their costs were not set from ([docs/body-validation.md](docs/body-validation.md), `src/BodyValidation.h`, tests `body_validation_0/1` and parity): islands, climates, speed records, bone and wing scaling. 6 of 20 rows agree, 14 are recorded as known misses. No plan changes.
