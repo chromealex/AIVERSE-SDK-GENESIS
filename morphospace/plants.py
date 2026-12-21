@@ -202,7 +202,7 @@ def build(vector, seed):
 
     if not v["leaves"]:
         return {"parts":parts}
-    # Spiral leaf insertion as in examples/grow.py. Divided blades carry
+    # Tufts have two alternating ranks. Other simple blades spiral. Divided blades carry
     # alternating lateral rows; their own lobes extend across the midrib.
     count = min(v["leaves"],max(1,256//len(level)))
     divisions = min(v["leafDivisions"],max(1,448//(count*len(level))))
@@ -216,7 +216,7 @@ def build(vector, seed):
                 angle = phi + (1 if j%2 else -1)*pi/2
                 shortening = 1-.65*f*f
             else:
-                angle = phi+j*_GOLDEN+.4*noise(tag+"/phi")
+                angle = phi + ((j%2)*pi if tuft else j*_GOLDEN) + .4*noise(tag+"/phi")
                 shortening = 1.
             out = _normal(tangent,_radial(angle))
             length = weight*v["leafLength"]*shortening*(1+.35*noise(tag+"/size"))

@@ -537,10 +537,12 @@ struct JoinRegion {
     int child, parent;
     Vec3 center;
     double reach;
+    Vec3 plane{};
 };
 // Where each child meets its parent: around the child's root station.
 inline std::vector<JoinRegion> joinRegions(const Plan& plan, const Body& body) {
     std::vector<JoinRegion> out;
+    const bool axial = axialAnimal(plan);
     for (int c = 0; c < (int)plan.parts.size(); ++c) {
         const Part& child = plan.parts[c];
         if (child.parent < 0) continue;
@@ -550,7 +552,21 @@ inline std::vector<JoinRegion> joinRegions(const Plan& plan, const Body& body) {
         double reach = std::min(3*r, r + length);  // short children (necks) must not reach the grandchild
         for (auto& j : body.joints)
             if (j.child == c) reach = std::max(reach, j.reach);
-        out.push_back({c, child.parent, child.points[0], reach});
+        JoinRegion region{c, child.parent, child.points[0], reach};
+        const Part& parent = plan.parts[child.parent];
+        if (axial && child.points.size() > 1 && parent.points.size() > 1 &&
+            child.points.front() == parent.points.back()) {
+            // At a bend a shared ring projects to different widths in the
+            // two station frames. Choose a plane normal n in their span with
+            // dot(n,a)/dot(n,b) = ra/rb, using the first semiaxis of each section.
+            Vec3 a = unit(sub(parent.points.back(), parent.points[parent.points.size()-2]));
+            Vec3 b = unit(sub(child.points[1], child.points.front()));
+            double d = dot(a,b);
+            double ra = parent.radii.back()[0], rb = child.radii.front()[0];
+            if (d > 0 && d < std::cos(PI/6) && ra > rb*d && rb > ra*d)
+                region.plane = unit(add(scale(a,ra-rb*d), b,rb-ra*d));
+        }
+        out.push_back(region);
     }
     return out;
 }
@@ -558,7 +574,12 @@ inline std::vector<JoinRegion> joinRegions(const Plan& plan, const Body& body) {
 
 // Label faces by the part with the least unblended distance, then make every
 // part one edge-connected patch and extract the child/parent join loops.
-inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
+inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s, std::vector<int>* attr = nullptr) {
+    const auto joins = detail::joinRegions(plan, body);
+    for (const auto& j : joins)
+        if (j.plane != Vec3{})
+            detail::cutField(s, [&](const Vec3& p) { return dot(sub(p, j.center), j.plane); },
+                             [&](const Vec3& p) { return norm(sub(p, j.center)) < j.reach; }, attr);
     Mesh m{s.positions, s.faces, {}};
     auto nb = detail::faceNeighbours(m);
     size_t nf = s.faces.size();
@@ -570,7 +591,7 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
     });
     // Faces of a join region take the side of the cut field (fixed below).
     std::vector<char> fixed(nf, 0);
-    for (auto& j : detail::joinRegions(plan, body))
+    for (const auto& j : joins)
         parallelFor(nf, [&](size_t f) {
             int p = s.faceParts[f];
             if (p != j.child && p != j.parent) return;
@@ -579,7 +600,8 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
             if (norm(sub(c, j.center)) >= j.reach) return;
             double dc = body.partDistance(j.child, c), dp = body.partDistance(j.parent, c);
             if (std::min(dc, dp) > .5*j.reach) return;  // the face belongs to a third part's surface
-            s.faceParts[f] = dc < dp ? j.child : j.parent;
+            bool child = j.plane == Vec3{} ? dc < dp : dot(sub(c, j.center), j.plane) > 0;
+            s.faceParts[f] = child ? j.child : j.parent;
             fixed[f] = 1;
         }, 1024);
     int parts = (int)plan.parts.size();
@@ -723,9 +745,11 @@ inline void labelSurface(const Plan& plan, const Body& body, PartMesh& s) {
 // repair folds, label faces and extract join loops.
 // `attr` (optional) is a per-face value carried through the cuts.
 inline void finishSurface(const Plan& plan, const Body& body, PartMesh& s, std::vector<int>* attr = nullptr) {
-    for (auto& j : detail::joinRegions(plan, body))
+    for (auto& j : detail::joinRegions(plan, body)) {
+        if (j.plane != Vec3{}) continue;  // cut in labelSurface with the projected join plane
         detail::cutField(s, [&](const Vec3& q) { return body.partDistance(j.child, q) - body.partDistance(j.parent, q); },
                          [&](const Vec3& q) { return norm(sub(q, j.center)) < j.reach; }, attr);
+    }
     morphTime("finish: join cuts");
     for (int pass = 0; pass < 3; ++pass) {
         int flips = detail::untangle(body, s.positions, s.faces);
@@ -734,7 +758,7 @@ inline void finishSurface(const Plan& plan, const Body& body, PartMesh& s, std::
         morphTime("finish: repair folds", moves);
         if (!flips && !moves) break;
     }
-    labelSurface(plan, body, s);
+    labelSurface(plan, body, s, attr);
 }
 
 inline PartMesh meshBody(const Plan& plan, const Body& body, const PartMeshOptions& opt = {}) {

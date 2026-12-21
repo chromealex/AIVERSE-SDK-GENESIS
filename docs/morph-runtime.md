@@ -30,6 +30,21 @@ Parity: `tests/morph_parity.py <morph>` compares the plan for 14 references at
 4 seeds and random vectors (CTest `morph_parity`). Build flag
 `-ffp-contract=off` is required for bitwise parity (FMA on arm64).
 
+For a macOS build with a single explicit arm64 or x86_64 target, CTest
+launches the parity interpreter with that architecture. Install Python with
+the matching slice. This keeps Rosetta from changing the math library used by
+the reference when running an arm64 build. The byte comparison is unchanged.
+
+Run the three focused bake checks with a Release build of the morph target.
+
+```sh
+ctest --test-dir "$BUILD_ROOT" -L q1 --output-on-failure
+```
+
+These checks inspect exported grass and serpent GLBs for seeds 42 and 43.
+The serpent check runs the full Q1 validator. The grass check covers triangle count and intersections. They do not establish that every plant root is
+connected or that other reference species meet their budgets.
+
 ## Export: skeleton, skin, UV, materials, GLB
 
 Input is any labelled triangle mesh: positions, faces, a plan part per face
@@ -876,3 +891,38 @@ All four decoded exports had labels for all six parts, no mesher warnings
 and no smoothness errors. The test checks these diagnostics and the
 registered triangle cap. Independent section accuracy, ownership boundaries
 and the rest of the full Q1 protocol remain unverified here.
+
+### Axial sections and joins
+
+At f2b4ef1e the two serpent GLBs were each a closed component with all
+six part labels. The original detail check nevertheless stopped on both at
+`missing section a3@2.5 u`. The tail spline had moved a midpoint outside
+the thin section around its planned chord.
+
+For axial animals the half-knot now stays within one quarter of the smaller
+local radius of the chord midpoint. At pronounced bends between consecutive
+parts, the shared ring projects to different widths on the incoming and
+outgoing station planes. Where a normal between the two tangents can match
+the ratio of first semiaxes, cut the surface on that plane before assigning
+owners. Classifying whole triangles by centroid alone gave an ambiguous
+join on seed 42. The cut preserves per-face attributes.
+
+Run `python3 -B tests/morph_axial_geometry.py "$BUILD_ROOT/morph"`.
+The test matches each oriented triangle from native `surface` exactly once
+to a decoded native GLB triangle by float32 position. It remaps the actual
+join loops through the UV copies, binds the audit to plan and GLB hashes,
+and runs `geometry.validate_q1` with independently generated material
+expectations. Unmatched triangles or changed positions fail the test.
+
+| Seed | Triangles | Sections | Worst length error | Worst first / second radius errors | Max / p95 angle |
+|---|---:|---:|---:|---:|---:|
+| 42 | 69,880 | 126 | 4.80% | 13.00% / 14.86% | 29.78° / 23.59° |
+| 43 | 70,014 | 126 | 4.84% | 13.86% / 13.49% | 29.71° / 23.64° |
+
+The integrated Release build measured 69,892 triangles on seed 42 with a 23.57° p95. A repeat produced an identical GLB. The 12-triangle difference from the isolated measurement above remains unexplained.
+
+Both have one closed component, five connected joins, zero intersections
+and no smooth edges over 30°. The worst length is the head (a2) and both
+worst radii are at the body-to-tail interface (a0 station 0). Seed 42 is
+close to the 15% radius limit. These measurements cover the two native
+bake exports only. The full reference matrix and transitions remain open.
