@@ -273,10 +273,12 @@ inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool
     o.seed=seed;
     o.gravity=std::max(p.gravity(),.05f);
     o.live=true;
+    o.lods=true;
     Body out;
     bool done=false;
     if (smooth) {
         o.blend=true;
+        o.anatomy=true;
         try { out=detail::body(scene::bake::bake(a.vector,o)); done=true; }
         catch (const std::exception&) { o.blend=false; }
     }
@@ -296,6 +298,7 @@ inline Body bakePlant(const Plant& plant,std::uint32_t seed=7,bool sway=true) {
     o.seed=seed;
     o.tubes=true;
     o.crown=true;
+    o.lods=true;
     o.walk=false;
     o.motion=sway;
     o.skinned=sway;
