@@ -161,7 +161,7 @@ std::uint64_t session(const Planet& planet,bool rollback) {
     // follows; both swap the inputs they hold. A new process then takes the old host's slot.
     const auto hostBytes=host.net.sentBytes();
     first.reset();
-    for (int k=0;k<20000 && !(a->net.connected()==1 && b->net.migrations()==1);++k) { pump(*a); pump(*b); }
+    for (int k=0;k<20000 && !(a->net.migrations()==1 && a->net.connected()==1 && b->net.migrations()==1);++k) { pump(*a); pump(*b); }
     CHECK(a->net.role()==WildNet::Role::host && a->net.migrations()==1 && b->net.migrations()==1);
     CHECK(a->net.connected()==1 && b->net.connected()==1);
     auto c=join(planet,*a,a->net.port(),20);

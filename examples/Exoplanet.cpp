@@ -4,8 +4,10 @@
 //   genesis_exoplanet --validate     (the checks of docs/validation.md as a Markdown table)
 //   genesis_exoplanet --organisms    (the tables of docs/organisms.md: limits of Earth's organisms, Apai et al. 2025)
 //   genesis_exoplanet --uncertainty [samples]   (every catalogue planet's spread from its catalogue errors, Markdown)
+//   genesis_exoplanet --photochem-case co2-sun|co2-trappist-1|earth|mars [seconds]   (a column for tools/validation/photochem_reference.py)
 //   genesis_exoplanet --method world '{"planet":"trappist-1f"}'   (any method; "planet" works in all of them)
 #include "ExoplanetCatalog.h"
+#include "ExoplanetLifelessCheck.h"
 #include "ExoplanetOrganismsCheck.h"
 #include "ExoplanetUncertainty.h"
 #include "ExoplanetValidation.h"
@@ -49,7 +51,13 @@ int main(int argc,char** argv) {
         std::cout<<"\nMedian (16th-84th percentile) of "<<samples<<" samples of the catalogue errors; shares of the samples.\n";
         return 0;
     }
-    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --organisms | --uncertainty [samples]\n"; return 2; }
+    if ((argc==3 || argc==4) && std::string(argv[1])=="--photochem-case") {
+        namespace check=genesis::exoplanet::lifeless::check;
+        for (const auto& c : check::cases()) if (std::string(argv[2])==c.id) { std::cout<<check::dump(c,check::solve(c.input,argc==4 ? std::stod(argv[3]) : 1e17)); return 0; }
+        std::cerr<<"cases: co2-sun, co2-trappist-1, earth, mars\n";
+        return 2;
+    }
+    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --organisms | --uncertainty [samples] | --photochem-case <case> [seconds]\n"; return 2; }
     if (std::string(argv[1])=="--validate") {
         std::cout<<genesis::exoplanet::validation::markdown(genesis::exoplanet::validation::rows());
         return 0;
