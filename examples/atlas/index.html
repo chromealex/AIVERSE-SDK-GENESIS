@@ -209,11 +209,15 @@ function variantImg(s,t){
   const v=(A.variantForms||[]).find(v=>v.group===s.group&&v.topology===t);if(!v)return null;
   const f=v.mesh?A.forms.find(f=>f.id===v.mesh):v;return f&&f.png?base()+f.png:null;
 }
+function variantFails(s,t){
+  const v=(A.variantForms||[]).find(v=>v.group===s.group&&v.topology===t);if(!v)return false;
+  const f=v.mesh?A.forms.find(f=>f.id===v.mesh):v;return !!(f&&f.mechanics&&f.mechanics.verdict==='fail');
+}
 function variantsHtml(s){
   if(!s.variants||!s.variants.length)return '';
   const own=img(s);
   return `<h3 style="font-size:18px;margin-top:14px">Кто ещё мог бы здесь жить</h3><p class="note">Как часто каждое тело выигрывает эту нишу, если цены модели неточны до ×${fmt(A.evidence.ensemble.spreadPercent/100,2)}. Оранжевая рамка: показанный вид.</p>
-  <div class="vars">${s.variants.map(v=>{const im=v.shown?own:variantImg(s,v.topology);return `<div class="var${v.shown?' me':''}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<div class="no">модели нет</div>'}<b>${pc(v.share)}</b>${esc(bodyWords(s,v.topology))}${v.massMg?`<div class="note">${mass(v.massMg)}</div>`:''}</div>`}).join('')}</div>`;
+  <div class="vars">${s.variants.map(v=>{const im=v.shown?own:variantImg(s,v.topology);return `<div class="var${v.shown?' me':''}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:`<div class="no">${variantFails(s,v.topology)?'готовое тело здесь не выдержит':'модели нет'}</div>`}<b>${pc(v.share)}</b>${esc(bodyWords(s,v.topology))}${v.massMg?`<div class="note">${mass(v.massMg)}</div>`:''}</div>`}).join('')}</div>`;
 }
 const SLIDE={gravityMilliG:['Тяжесть',x=>fmt(x/1000,2)+' g'],pressurePa:['Давление',x=>fmt(x/101325,2)+' атм'],oxygenPermille:['Доля кислорода',x=>fmt(x/10,1)+' %'],lightPermille:['Свет звезды',x=>'×'+fmt(x/1000,2)+' земного'],rainMm:['Осадки',x=>fmt(x,0)+' мм'],temperatureC:['Температура',x=>fmt(x,0)+' °C']};
 function sliderHtml(s){
@@ -318,6 +322,16 @@ function spectrum(s){
   <div class="chips">${sw(s.leafColor,'лист')}${sw(s.autumnColor,'осень')}${sw(s.chillColor,'после заморозков')}${s.accent?sw(s.accent,'цветки'):''}<span class="chip">озон ${g.ozoneDu} DU</span><span class="chip">полезные фотоны ×${(g.usablePermille/1000).toFixed(2).replace('.',',')}</span></div>`;
 }
 
+// What the finished 3D body was checked for (src/Mechanics.h): what it asks for against what it has.
+const MECH={bone:'Кости ног',cuticle:'Панцирь ног',buckling:'Ноги не гнутся под весом',muscle:'Мышцы ног',stand:'Стоит, не падая',wind:'Буря',neck:'Шея держит голову',tail:'Хвост',flight:'Сила для полёта',headwind:'Полёт против ветра',wing:'Кость крыла',glide:'Скорость посадки',cold:'Тепло в холодный месяц',heat:'Охлаждение в тёплый месяц',mass:'Вес модели против плана',closed:'Кожа замкнута'};
+const HELD={ok:'с запасом',strained:'на пределе',fail:'не держит'};
+function mechanics(f){
+  const m=f&&f.mechanics;if(!m)return '';
+  const row=c=>{const k=c.value>0?c.limit/c.value:Infinity;return `<span class="chip" title="${esc(c.why)}">${esc(MECH[c.id]||c.id)}: ${c.id==='mass'?'расходится ×'+c.value.toFixed(1).replace('.',','):HELD[c.verdict]+(k<100?' ×'+k.toFixed(1).replace('.',','):'')}</span>`;};
+  const order={fail:0,strained:1,ok:2};
+  return `<h3 style="font-size:18px;margin-top:6px">Выдержит ли такое тело</h3><p class="note">${m.verdict==='fail'?'Нет: готовое тело измерено, и на этой планете оно не живёт, поэтому 3D-модели нет.':'Да.'} Проверена сама 3D-модель (она весит ${esc(mass(m.massKg*1e6))}), а не формулы плана. Число — запас: во сколько раз тело способно на большее, чем нужно.</p><div class="chips">${[...m.checks].sort((a,b)=>order[a.verdict]-order[b.verdict]).map(row).join('')}</div>`;
+}
+
 function renderCard(){
   const s=sel&&sp(sel);
   if(viewer){viewer.dispose();viewer=null;}
@@ -330,7 +344,7 @@ function renderCard(){
   const reasons=(s.reasons||[]).map(r=>`<article><h3>${r.trait==='colour'?swatch(r.value):''}${esc(TRAIT[r.trait]||r.trait)}: <em>${esc(r.trait==='place'?PLACE(r.value):r.trait==='size'||r.trait==='height'?unitsRu(r.value):r.trait==='eyes'?unitsRu(r.value).replace(" x Earth's eye of the niche",' × земного глаза этой ниши'):r.trait==='habitat'?(r.value=='subsurface'?'под поверхностью':r.value=='surface'?'поверхность':r.value):r.trait==='proportions'?unitsRu(r.value.replace(/^legs/,'ноги').replace(/^wings/,'крылья')):tv(r.value))}</em>${r.evidence?lv(r.evidence.level):''}</h3>${evidence(r)}<p>${esc(ru(r.because))}</p>${r.drivers&&r.drivers.length?`<div class="chips">${r.drivers.filter(d=>d.key!=='lives in'&&d.key!=='grows in'&&d.key!=='habitat').map(d=>`<span class="chip">${esc(DRV[d.key]||d.key)}: ${esc(unitsRu(d.value))}${d.earth?` <span class="src">(Земля ${esc(unitsRu(d.earth))})</span>`:''}</span>`).join('')}</div>`:''}${r.sources&&r.sources.length?`<div class="src">Основа: ${r.sources.map(srcLink).join('; ')}</div>`:''}</article>`).join('');
   const where=s.biomes.length?s.biomes.map(id=>{const b=A.biomes.find(x=>x.id===id);return b?name(b.kind)+' ('+(ZONE[b.zone]||b.zone)+')':''}).filter((x,i,a)=>x&&a.indexOf(x)===i).join(', '):PLACE(s.place);
   $('#card').innerHTML=`<h2>${esc(title(s))}</h2><p class="sub">${esc(where)}</p>
-  <div class="stage" id="stage">${im?`<img src="${esc(im)}" alt="${esc(title(s))}">`:`<div class="empty">${s.kingdom==='microbe'?'Микробы слишком малы для 3D-модели: цветные маты и плёнки.':'Модель не построена.'}</div>`}
+  <div class="stage" id="stage">${im?`<img src="${esc(im)}" alt="${esc(title(s))}">`:`<div class="empty">${s.kingdom==='microbe'?'Микробы слишком малы для 3D-модели: цветные маты и плёнки.':f&&f.mechanics&&f.mechanics.verdict==='fail'?'Модель снята: такое тело здесь не выживет.':'Модель не построена.'}</div>`}
   ${f&&f.glb?`<div class="ctl"><button class="btn alt" id="vev" aria-pressed="false">Покрасить по меткам</button><button class="btn" id="v3d">Открыть в 3D</button></div>`:''}</div>
   <div class="legend" aria-label="Метки обоснования">${Object.entries(LEVEL).map(([k,[n,t]])=>`<span>${lv(k)}${esc(t)}</span>`).join('')}</div>
   <p>${esc(describe(s))}</p>
@@ -339,7 +353,7 @@ function renderCard(){
   ${sliderHtml(s)}
   ${same>1?`<p class="note">Одна 3D-модель на ${same} близких вида (та же ниша и строение тела, масса в пределах ×1,6).</p>`:''}
   <div class="facts">${facts.map(([k,v])=>`<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
-  ${s.kingdom==='plant'?spectrum(s):''}
+  ${s.kingdom==='plant'?spectrum(s):mechanics(f)}
   <h3 style="font-size:18px;margin-top:6px">Почему он такой</h3><p class="note">Цены — условные единицы модели тела: отбор и эволюция предпочитают более дешёвое тело в данном климате.${A.evidence&&A.evidence.ensemble?' Полоса — доля прогонов, где признак появился; чёрточка — его доля в случайной модели, а для чисел, места и цвета на случайных планетах.':''}</p><div class="why">${reasons}</div>`;
   const b=$('#v3d'),url=f&&f.glb&&((window.GLBURL||{})[base()+f.glb]||base()+f.glb);if(b)b.onclick=()=>open3d(url,s);
   const ve=$('#vev');if(ve)ve.onclick=async()=>{const on=ve.getAttribute('aria-pressed')!=='true';if(!viewer)await open3d(url,s);if(!viewer)return;viewer.paint(on);ve.setAttribute('aria-pressed',String(on));ve.textContent=on?'Вернуть окраску':'Покрасить по меткам';};

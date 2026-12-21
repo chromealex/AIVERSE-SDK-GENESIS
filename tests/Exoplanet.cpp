@@ -105,6 +105,36 @@ void exoplanets() {
     CHECK(stage(k)=="plants" && k["future"]["life"]["stage"].str()=="animals");
 }
 
+bool hasTopic(const V& v,const std::string& topic) {
+    for (const auto& w : v["why"].arr)
+        if (w["topic"].str()==topic) return !w["because"].str().empty() && !w["sources"].arr.empty();
+    return false;
+}
+
+// The conservative and optimistic habitable zones, and which one a planet is in.
+void zones() {
+    auto lean=[](const char* id) { return planet(std::string(R"({"planet":")")+id+R"(","biomes":false,"evolve":false,"future":false})"); };
+    auto num=[](const V& v,const char* k) { return ex::reply::decimal(v[k].s); };
+    const auto e=lean("earth")["zone"];
+    CHECK(e["in"].str()=="conservative" && e["side"].str().empty());
+    // Kopparapu et al. (2014), the Sun: 1.107 / 0.356 and 1.776 / 0.32 S_earth, 0.95-1.68 and 0.75-1.77 AU.
+    CHECK(std::fabs(num(e["conservative"],"innerAU")-0.95)<0.01 && std::fabs(num(e["conservative"],"outerAU")-1.68)<0.015);
+    CHECK(std::fabs(num(e["optimistic"],"innerAU")-0.75)<0.01 && std::fabs(num(e["optimistic"],"outerAU")-1.77)<0.015);
+    struct Case { const char* id; const char* in; const char* side; };
+    for (const Case& c : {Case{"mars","conservative",""},{"venus","outside","hot"},{"trappist-1d","optimistic","hot"},
+                          {"trappist-1e","conservative",""},{"proxima-b","conservative",""}}) {
+        const auto v=lean(c.id);
+        CHECK(v["zone"]["in"].str()==c.in && v["zone"]["side"].str()==c.side && hasTopic(v,"zone"));
+    }
+    // The optimistic zone holds the conservative one for every star and mass of the fits.
+    for (double t=2600;t<=7200;t+=100) for (double m : {0.1,1.0,5.0}) {
+        CHECK(ex::detail::seff(ex::detail::recentVenus,t)>ex::detail::runawayEdge(m,t) && ex::detail::seff(ex::detail::earlyMars,t)<ex::detail::seff(ex::detail::maxGreenhouse,t));
+    }
+    const ex::detail::Zone z{1.1,0.36,1.78,0.32};
+    CHECK(std::string(z.name(1.1))=="conservative" && std::string(z.name(1.2))=="optimistic" && std::string(z.side(1.2))=="hot");
+    CHECK(std::string(z.name(0.34))=="optimistic" && std::string(z.side(0.34))=="cold" && std::string(z.name(0.3))=="outside");
+}
+
 // Smooth in each parameter: small steps, small changes (no lookups).
 void smooth() {
     double last=0;
@@ -125,11 +155,6 @@ void smooth() {
 }
 
 // Phase 2: the radiative-convective column, heat transport, methane, solvents, reasons.
-bool hasTopic(const V& v,const std::string& topic) {
-    for (const auto& w : v["why"].arr)
-        if (w["topic"].str()==topic) return !w["because"].str().empty() && !w["sources"].arr.empty();
-    return false;
-}
 void science() {
     const auto e=planet("{"+sunEarth+R"(,"semiMajorAU":1,"biomes":false,"evolve":false})");
     // Earth: oxygen keeps methane at ~1.8 ppm; water life at Earth's pace; reasons with sources.
@@ -480,6 +505,7 @@ int main(int argc,char** argv) try {
     earth();
     solarSystem();
     exoplanets();
+    zones();
     smooth();
     science();
     ages();

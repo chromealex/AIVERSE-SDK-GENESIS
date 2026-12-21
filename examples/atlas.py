@@ -12,6 +12,9 @@ holding one. For each planet the script
    `genesis_exoplanet --method atlas`: stage of life, tree, species, mesh forms and reasons;
 2. meshes every form into a GLB with `genesis_export asset` (animals: the SDF mesher with gait
    clips, then without clips, then tubes, each under --budget seconds; plants: tubes, static);
+   each finished animal is measured and checked against its planet (src/Mechanics.h,
+   docs/mechanics.md): a body whose legs, muscles, wings or warmth cannot hold there gets no
+   model; its species stays in the tree with the reason;
    bodies that only the ensemble gives (`variantForms`) are meshed the same way;
 3. renders every GLB to a PNG in headless Chromium with three.js (Node Playwright, like
    examples/gait_preview.py; pass --three DIR with an unpacked `three` package, or the page
@@ -85,21 +88,48 @@ def atlas(bin_dir, req, runs):
     return json.loads(out.stdout)
 
 
-def mesh(bin_dir, form, folder, budget, log):
-    """One form -> forms/<id>.glb. Returns the mesher used or None."""
+def home(data, species):
+    """The planet as the species lives it: the climate of its largest biome."""
+    env = dict(data["environment"])
+    own = [b for b in data.get("biomes", []) if b["id"] in species.get("biomes", [])]
+    if own:
+        b = max(own, key=lambda x: x["areaPpm"])
+        env["temperatureC"] = round(b["meanTenthsC"] / 10)
+        env["swingC"] = max(0, round((b["meanTenthsC"] - b["coldestTenthsC"]) / 10))
+    return env
+
+
+def mesh(bin_dir, form, folder, budget, log, judge=None):
+    """One form -> forms/<id>.glb. Returns the mesher used or None. `judge`: the planet and the plan
+    the finished body is checked against (src/Mechanics.h); one that cannot live there loses its model."""
     vec = folder / f"{form['id']}.vector.json"
     vec.write_text(json.dumps(form["vector"]), encoding="utf-8")
     glb = folder / f"{form['id']}.glb"
     exe = str(bin_dir / f"genesis_export{EXE}")
     ladder = [("tubes", ["--tubes", "--static"])] if form["kingdom"] == "plant" else \
         [("sdf+gait", []), ("sdf", ["--static"]), ("tubes", ["--tubes", "--static"])]
+    checked = []
+    if judge and form["kingdom"] == "animal":
+        planet = folder / f"{form['id']}.planet.json"
+        planet.write_text(json.dumps(judge), encoding="utf-8")
+        checked = ["--mechanics", str(planet), "--gravity", str(judge["environment"]["gravityMilliG"] / 1000)]
     for name, flags in ladder:
         try:
-            r = subprocess.run([exe, "asset", str(vec), str(glb), "--name", form["id"], *flags],
+            r = subprocess.run([exe, "asset", str(vec), str(glb), "--name", form["id"], *checked, *flags],
                                capture_output=True, text=True, timeout=budget)
             if r.returncode == 0 and glb.exists():
                 said = (r.stdout + r.stderr).strip().splitlines()
                 log(f"  {form['id']} {form['key']}: {name} ({said[-1] if said else ''})")
+                report = json.loads(Path(str(glb) + ".json").read_text(encoding="utf-8")).get("mechanics")
+                if report:
+                    form["mechanics"] = report
+                    bad = [c["id"] for c in report["checks"] if c["verdict"] == "fail"]
+                    if bad:
+                        log(f"  {form['id']} rejected by mechanics: {', '.join(bad)}")
+                        glb.unlink()
+                        Path(str(glb) + ".json").unlink()
+                        (folder / f"{form['id']}.png").unlink(missing_ok=True)
+                        return None
                 return name
             log(f"  {form['id']} {name} failed: {(r.stderr or r.stdout).strip().splitlines()[-1:]}")
         except subprocess.TimeoutExpired:
@@ -226,13 +256,17 @@ def main():
         forms_dir.mkdir(parents=True, exist_ok=True)
         log(f"{slug}: stage {data['stage']}, {len(data['species'])} species, {len(data['forms'])} forms")
         meshed = {}
+        species = {s["id"]: s for s in data["species"]}
+        judges = {f["id"]: {"environment": home(data, species[f["representative"]]), "plan": species[f["representative"]]}
+                  for f in data["forms"]}
         # Bodies the ensemble also gives and no species has: a model and a picture for the row of variants.
         extra = [v for v in data.get("variantForms", []) if v.get("vector")]
         for v in extra:
             v["key"] = v["topology"]
+            judges[v["id"]] = {"environment": home(data, v), "plan": v["plan"]}
         if not a.no_mesh:
             with cf.ThreadPoolExecutor(max(1, a.jobs)) as pool:
-                futs = {pool.submit(mesh, a.bin, f, forms_dir, a.budget, log): f["id"] for f in data["forms"] + extra if f.get("vector")}
+                futs = {pool.submit(mesh, a.bin, f, forms_dir, a.budget, log, judges[f["id"]]): f["id"] for f in data["forms"] + extra if f.get("vector")}
                 for fut in cf.as_completed(futs):
                     meshed[futs[fut]] = fut.result()
             jobs = [(forms_dir / f"{fid}.glb", forms_dir / f"{fid}.png", sky_of(data)) for fid, m in sorted(meshed.items()) if m]

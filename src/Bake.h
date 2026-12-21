@@ -15,6 +15,8 @@
 #include "MorphHumanoid.h"
 #include "MorphLoft.h"
 #include "MorphBlend.h"
+#include "MorphAnatomy.h"
+#include "MorphLod.h"
 #include "MorphCrown.h"
 #include "MorphTubes.h"
 #include "MorphUsd.h"
@@ -24,6 +26,7 @@
 #include "MorphCoat.h"
 #include "MorphFace.h"
 #include "MorphFur.h"
+#include "MorphMeasure.h"
 #include <optional>
 #include <chrono>
 #include <cstdio>
@@ -41,6 +44,25 @@ inline const std::vector<double>& ladder() {
     return rungs;
 }
 
+// What the mechanics check (Mechanics.h) cannot see on the mesh: the planet and the animal's plan.
+struct Judge {
+    mechanics::World world;
+    double massKg=0;          // of the plan, 0 = unknown
+    bool endotherm=true, water=false, hydrostatic=false, exoskeleton=false;
+    double furM=0;            // coat depth, 0 = as drawn
+};
+inline Judge judge(const bodyplan::Plan& p,const bodyplan::Environment& e) {
+    Judge j;
+    j.world=mechanics::world(e);
+    j.massKg=double(p.massMg)*1e-6;
+    j.endotherm=p.thermo==bodyplan::Thermo::endotherm;
+    j.water=p.niche==bodyplan::Niche::swimmer;
+    j.hydrostatic=p.skeleton==bodyplan::Skeleton::hydro;
+    j.exoskeleton=p.skeleton==bodyplan::Skeleton::exo;
+    if (p.hibernates) j.world.winterC=j.world.meanC;   // sleeps through the winter in a shelter
+    return j;
+}
+
 struct Options {
     std::uint32_t seed=7;     // plan seed (part jitter, texture tiles)
     double gravity=1;         // g, for the gait solver
@@ -51,6 +73,8 @@ struct Options {
     bool tubes=false;         // per-part tubes (MorphTubes.h) instead of the SDF mesher: plants, fallback
     bool loft=false;          // lofted body (MorphLoft.h): chained axes, feather vanes; flyers and the player
     bool crown=false;         // with tubes, plants: leaf clumps where true-size leaves leave the crown bare (MorphCrown.h)
+    bool lods=false;          // two coarser levels in the GLB (MorphLod.h, extras aiverseLods), unless fur brings its own
+    bool anatomy=false;       // game anatomy (MorphAnatomy.h): thighs and a neck that flows from the chest
     bool blend=false;         // blended body (MorphBlend.h): one filleted skin in a fraction of a second, thin organs lofted
     bool manoeuvres=false;    // with motion: also Soar / Hover / Dive / Bank... (MorphMotion.h)
     bool gaits=false;         // also the gait ladder (Run, Trot...) and its transitions
@@ -74,6 +98,7 @@ struct Options {
     bool fur=false;
     std::optional<mo::CoatLook> hair;   // the fur look when there is no coat reply (the player's hair)
     mo::FurOptions furOptions;
+    std::optional<Judge> judge;         // measure the finished body and check that it can live (Mechanics.h)
 };
 
 struct Result {
@@ -91,9 +116,12 @@ struct Result {
     std::vector<std::string> clips;      // clip names in the GLB
     std::vector<std::pair<std::string,double>> gaits;   // ladder (name, m/s), Walk first (Options::live)
     int bones=0;
+    std::vector<int> lodFaces;           // faces of each coarser level (Options::lods)
     int targets=0, shellFaces=0, cards=0;   // blendshapes, fur shell faces, feather cards
     double lift=0;                       // origin offset applied for an engine export (metres)
     mo::UsdFiles usd;                    // Options::usd
+    std::optional<mechanics::Body> body;       // Options::judge: what the mesh measures
+    std::optional<mechanics::Report> mechanics;   // and whether that body can live on its planet
 };
 
 using mo::folded;
@@ -111,6 +139,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     // defects (an issue, not an error), so such a body still bakes, unremeshed.
     po.remesh.alpha=.8;
     mo::PartMesh pm;
+    mo::CrownInfo crown;
     if (o.blend) {
         auto t=mo::meshBlend(plan);
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
@@ -119,7 +148,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
     } else if (o.tubes) {
         auto t=mo::meshTubes(plan,plan.parts.at(0).plant ? mo::plantTubes() : mo::TubeOptions{});
-        if (o.crown && plan.parts.at(0).plant) mo::addCrown(plan,t,o.seed);
+        if (o.crown && plan.parts.at(0).plant) crown=mo::addCrown(plan,t,o.seed);
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
     } else pm=mo::meshPlan(plan,po);
     int missing=0;
@@ -142,6 +171,13 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         r.repaired=unfold(surface);
     }
     if (r.repaired<0) mo::fail("folded faces remain after relaxing");
+    // Crown clumps: their own shade on the leaf colour (vertices kept in order by the steps above).
+    if (!crown.tint.empty() && surface.positions.size()>=std::size_t(crown.firstVertex)+crown.tint.size())
+        for (std::size_t i=0;i<crown.tint.size();++i)
+            for (int k=0;k<3;++k) {
+                auto& c=surface.colors[std::size_t(crown.firstVertex)+i][std::size_t(k)];
+                c=std::clamp(c*crown.tint[i][std::size_t(k)],0.,1.);
+            }
     if (o.coat) mo::paintCoat(plan,surface,*o.coat,o.seed);
     if (o.faces && o.skinned) mo::addMouthBag(plan,surface);
     if (o.faces && o.skinned) mo::paintMouth(plan,surface);
@@ -196,6 +232,18 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         for (auto c:skinFace) clips.push_back(std::move(c));
     }
     mo::emotionFaces(targets,clips);
+    if (o.judge && !plan.parts.at(0).plant) {
+        mo::MeasureOptions mopt;
+        mopt.insulation=o.judge->furM>0 ? o.judge->furM : o.coat ? o.coat->lengthM : 0;
+        auto b=mo::measureBody(plan,surface,skin,clips,walking,mopt);
+        b.plannedMass=o.judge->massKg;
+        b.endotherm=o.judge->endotherm;
+        b.hydrostatic=o.judge->hydrostatic;
+        b.exoskeleton|=o.judge->exoskeleton;
+        if (o.judge->water) b.medium=mechanics::Medium::water, b.wings=mechanics::Wings::none;
+        r.mechanics=mechanics::check(b,o.judge->world);
+        r.body=std::move(b);
+    }
     mo::tuckLegs(plan,skin,clips,walking);   // flyers fold their walking legs in flight clips
     mo::GlbAsset asset;
     // Fur and feathers last: they copy the skin, the blendshape offsets and the coat colours.
@@ -218,6 +266,16 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         r.shellFaces=grown.shellFaces; r.cards=grown.cards;
         asset.lods=std::move(grown.lods);
     }
+    if (o.lods && asset.lods.empty())
+        for (const auto& [ratio,pixels]:{std::pair{.3,220.},std::pair{.1,70.}}) {
+            const auto level=mo::simplify(surface,ratio,2/pixels);   // pieces under ~2 px go
+            mo::GlbLod l;
+            l.maxPixels=pixels;
+            l.indices=level.indices;
+            for (int f:level.faces) l.faceMaterials.push_back(pbr.faceMaterials[std::size_t(f)]);
+            r.lodFaces.push_back(int(level.faces.size()));
+            asset.lods.push_back(std::move(l));
+        }
     r.targets=int(targets.size());
     asset.targets=std::move(targets);
     double ground=INFINITY;
@@ -248,7 +306,8 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
 
 // Throws std::runtime_error when every rung from o.start on fails.
 inline Result bake(const std::string& vector,const Options& o) {
-    const auto plan=mo::buildPlan(mo::parseTraits(vector),o.seed);
+    const auto built=mo::buildPlan(mo::parseTraits(vector),o.seed);
+    const auto plan=o.anatomy ? mo::fleshOut(built) : built;
     std::vector<std::string> failures;
     Result best;
     const auto& rungs=ladder();
