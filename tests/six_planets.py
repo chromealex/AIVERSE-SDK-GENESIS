@@ -63,8 +63,8 @@ if __name__ == "__main__":
     require(rows == worlds(one), "numeric modes disagree")
     require(len(rows) == 6 and len({r["slug"] for r in rows}) == 6, "six worlds required")
     require({r["plan"]["legPairs"] for r in rows} == {2, 3}, "expected four and six legs")
-    expected = json.loads((ROOT / "docs/fauna/six-planets.json").read_text(encoding="utf-8"))
-    require(rows == expected, "world plans changed since filming")
+    expected = json.loads((ROOT / "docs/fauna/six-planets-plans.json").read_text(encoding="utf-8"))
+    require(rows == expected, "world plans changed: rerun examples/six_planets.py or update docs/fauna/six-planets-plans.json")
     request = rows[0]["request"]
     world = json.loads(subprocess.check_output([zero, json.dumps(request), "--world"]))
     reject(request, world, "origin", "cheapest")
