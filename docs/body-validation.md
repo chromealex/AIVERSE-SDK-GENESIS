@@ -101,7 +101,7 @@ muscles; the protocol had not said so. It helps the model and changes no verdict
 
 Bodies this heavy failed the strength check at first: sprawling legs of a 339 kg grazer and
 its neck were too weak. Cold-blooded walkers over 100 kg now stand upright, and large
-grazers carry shorter necks and smaller heads. On eight hot planets one body of sixteen
+grazers carry shorter necks and smaller heads. On seven hot planets one body of fourteen
 still fails (the 114 kg predator of a dim warm one, neck), where the measured neck section
 is less than half that of its neighbours in size.
 
