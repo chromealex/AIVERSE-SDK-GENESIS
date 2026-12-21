@@ -233,6 +233,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+
+### Added: odds of life and minds in Studio and the atlas
+- `atlas` key `biosphere` (0/1): the exoplanet `biosphere` block in the reply and `odds` (both readings) on the tree nodes of life, photosynthesis, animals and minds; default reply unchanged.
+- Studio window «Экзопланета»: timeline of life as probabilities (table and curves per reading) and minds (odds, habitat, technology ladder); the atlas there asks for `biosphere` and `minds`.
 ### Changed: one rule for fire (`src/Fire.h`)
 - Fire and smelting now follow the O2 share of the air everywhere: open fire from 16 % (sure from 18 %), metal from 18 %, at any total pressure from 2.8 kPa (Belcher et al. 2010; Balbi & Frank 2024; flammability follows the concentration, not the partial pressure, above 41 kPa: Harper et al. 2016). `sapience` fire keepers and `Culture.h` pottery and metal used 75 % and 85 % of Earth's O2 partial pressure, so a thick air poor in oxygen could burn and smelt there but not in `exoplanet` `minds`; `Surface.h` needed 20 kPa. `Wildfire.h`, `Surface.h`, `Sapience.h`, `Culture.h` and `ExoplanetMinds.h` share the thresholds. Earth and the catalogue planets keep their results; replies only change on thick, oxygen-poor airs.
 
