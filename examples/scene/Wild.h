@@ -27,8 +27,10 @@ inline living::Ground wildGround(const Spec& s) {
     return g;
 }
 // Build the atlas once. Capture its owner with the non-owning Landscape map.
-inline living::Ground forageGround(const Spec& s,std::shared_ptr<const biome::Atlas>* visual=nullptr) {
+// layout: the map the ground lies on, for drawing (it points into *visual, so ask for both).
+inline living::Ground forageGround(const Spec& s,std::shared_ptr<const biome::Atlas>* visual=nullptr,landscape::Map* layout=nullptr) {
     if (visual) visual->reset();
+    if (layout) *layout={};
     auto g=wildGround(s);
     if (!s.planned || !s.grazerLiving) return g;
     biome::Planet p;
@@ -36,8 +38,8 @@ inline living::Ground forageGround(const Spec& s,std::shared_ptr<const biome::At
     auto at=std::make_shared<biome::Atlas>(biome::atlas(p));
     const int home=landscape::home(*at);
     if (home<0) return g;
-    const auto layout=landscape::around(*at,home,I(std::lround(g.height(0,0)*1000)),I(std::lround(g.sea*1000)));
-    const landscape::Map map(*at,layout);
+    const landscape::Map map(*at,landscape::around(*at,home,I(std::lround(g.height(0,0)*1000)),I(std::lround(g.sea*1000))));
+    if (visual && layout) *layout=map;
     const auto site=[map,height=g.height](float x,float z) {
         return map.biome(std::lround(x*1000),std::lround(z*1000),std::lround(height(x,z)*1000));
     };

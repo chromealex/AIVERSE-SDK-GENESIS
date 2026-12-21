@@ -67,6 +67,7 @@ struct Plant {
     I leaves=0, coverPermille=0;
     bool ribs=false, floats=false;
     std::array<float,3> leafColor{.1f,.28f,.06f}, stemColor{.33f,.25f,.18f}, accent{.9f,.8f,.3f};
+    std::array<float,3> autumnColor{.45f,.3f,.05f}, chillColor{.4f,.1f,.03f};   // Pigment.h (older replies: the Sun's)
 };
 
 struct Spec {
@@ -222,6 +223,7 @@ inline Spec readWorld(const std::string& reply) {
         x.leaves=num(p,"leaves",0); x.coverPermille=num(p,"coverPermille",0);
         x.ribs=p["ribs"].boolean(); x.floats=p["floats"].boolean();
         x.leafColor=rgb(p["leafColor"],x.leafColor); x.stemColor=rgb(p["stemColor"],x.stemColor); x.accent=rgb(p["accent"],x.accent);
+        x.autumnColor=rgb(p["autumnColor"],x.autumnColor); x.chillColor=rgb(p["chillColor"],x.chillColor);
         return x;
     };
     for (const auto& p:doc["plantPlans"].arr) if (p["viable"].boolean()) s.plants.push_back(readPlant(p));

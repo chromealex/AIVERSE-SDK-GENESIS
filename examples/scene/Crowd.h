@@ -458,6 +458,9 @@ public:
     std::optional<std::uint64_t> watch;   // capture script only
     footing::Height footGround;
     float footLodPx=0;
+    // What the water above a swimmer leaves of its colour at (x, z, y); empty where there is no sea.
+    std::function<float3(float,float,float)> water;
+    float waterY=0;
     bool logForms=false;
     bool logFeet=false, turnStride=true, outerStride=true, bankTurns=true;
     bool walkRecovery=true,terrainSupport=true;
@@ -465,10 +468,12 @@ public:
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
-    void setBreeds(std::vector<Breed> b,const Spec& spec,const biome::Atlas* atlas) {
+    void setBreeds(std::vector<Breed> b,const Spec& spec,const biome::Atlas* atlas,
+                   const backdrop::Backdrop* sea=nullptr,const std::vector<int>& seas={}) {
         baseCount_=b.size();
         forms_={};
         if (atlas) forms_.append(b,spec,*atlas);
+        if (atlas && sea) forms_.appendSea(b,spec,*atlas,*sea,seas);
         breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size());
         residency_=residency::Residency(residency_.config());
         residency_.resize(breeds_.size());
@@ -478,6 +483,7 @@ public:
     const residency::Stats& residencyStats() const { return residency_.stats(); }
     const std::vector<Breed>& breeds() const { return breeds_; }
     int regional(Niche n,int biome) const { return forms_.slot(n,biome); }
+    int seaBiome(int biome,int layer) const { return forms_.seaBiome(biome,layer); }
 
     // Residency step, once per frame before draw(): release bodies nobody needs, send wanted breeds whose
     // bake is ready to the loading thread, and upload at most one breed it has finished.
@@ -622,6 +628,9 @@ public:
             if (bi>=0 && in.px>=residency_.config().minPx) skinned_[bi].wanted=true;
             if (bi>=0 && in.lod<=3 && skinned_[bi].ready)
                 residency_.want(std::size_t(bi),in.px);
+            // A deep swimmer waits for its body: the stand-in is the land's ordinary fish, many times its size.
+            const bool deep=forms_.deep(in.biome);
+            if (deep && (bi<0 || !skinned_[bi].body)) continue;
             if (bi<0 || !skinned_[bi].body) {
                 // Keep an already resident base while a local bake is pending.
                 // Don't compete for a new upload until the local bake has failed.
@@ -747,6 +756,8 @@ private:
         }
         // A little brightness variation per animal so a herd of one line does not read as clones.
         const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
+        const float3 lit=water && in.y<waterY ? water(in.x,in.z,in.y) : float3{1,1,1};
+        const float4 coat{v*lit.x,v*lit.y,v*lit.z,1};
         const bool cpu=(in.lod==0 && allowFull) || !k.baked;
         const std::size_t level=cpu ? 0 : std::min(k.lods.size(),std::max<std::size_t>(in.lod,1));
         if (watch==in.id) {
@@ -787,7 +798,7 @@ private:
                 const mat4 stand=climbing && weight<1 ? upright*mat4::rotateZ((1-weight)*slope) : upright;
                 const auto adjusted=footing::plant(b,k.rig,stride,footGround,stand,in.scale,weight,pose,scratch,
                                                    turnStride,motion);
-                drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});
+                drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,coat);
                 if (trace) {
                     std::printf("wild-bank %.6f %.6f %.6f\n",stride.turn.applied,stride.turn.curvature,in.speed);
                     const auto model=footing::placement(b,adjusted,in.scale);
@@ -807,7 +818,7 @@ private:
                 }
                 if (trace) traceLimbs(b,scratch,adjusted,in.scale);
             } else {
-                drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
+                drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,coat);
                 if (walking && logFeet && watch==in.id) traceLimbs(b,scratch,root,in.scale);
             }
             return;
@@ -825,7 +836,7 @@ private:
         d.flags=in.lod>=2 ? render::kDrawNoCastShadow : 0;
         const float y=centred ? -b.centreY : -b.ground;
         d.world=root*mat4::scale({in.scale,in.scale,in.scale})*mat4::rotateY(b.heading)*mat4::translate({-b.centreX,y,-b.centreZ});
-        d.tint={v,v,v,1};
+        d.tint=coat;
         r.drawModel(d);
     }
 
@@ -868,9 +879,11 @@ public:
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
     float treeM=320.f;                         // forest detail scale (quality::Look::treeM), read when the world is built
     int grassRing=5, grassPermille=1000;       // meadow ring and density (quality::Look), applied every frame
-    // Vegetation relative to the planet's balance at a point (living::World::vegetation): the
-    // TerraWeave forest thins out where grazers ate it down and regrows when it recovers.
+    // Vegetation relative to the planet's balance at a point (living::World::vegetation): plants
+    // thin out and shrink where grazers ate them down and grow back when the cell recovers.
     std::function<float(float,float)> vegetation;
+    // The year of the biome the scene stands in (PlantLife.h calendar), read when the world is built.
+    plantlife::Calendar calendar;
 
     void setup(const Spec& s,living::Ground g) {
         spec_=s; ground_=std::move(g);
@@ -903,36 +916,51 @@ public:
         seaCm_=seaLevelCm(spec_,terrain_);
         const auto t=terrain_;
         heightCm_=[t](int64_t x,int64_t z) { return tw::heightAtCm(t,x,z); };
-        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM);
+        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM,calendar);
+        const auto* cover=spec_.plant("ground");
+        green_=cover ? std::clamp(float(cover->coverPermille)*.001f,0.f,1.f) : 0.f;
         materials_.bare=cover_<=0 && !spec_.trees;
         materials_.load(dev);
         if (materials_.textured) {
             // The planet's colours over the textures' own: base colour = wanted / texture mean.
-            const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
-            for (int k=0;k<4;++k) {
-                auto& m=materials_.materials[std::size_t(k)];
-                wantLinear_[std::size_t(k)]={std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
-                m.uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
-            }
-            frostShown_=-1;
-            applyFrost(0,false);
+            for (int k=0;k<4;++k)
+                materials_.materials[std::size_t(k)].uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
+            white_=-1;
+            paintGround(0,false);
         }
-        std::printf("terra ground %s, %d tree species, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
-            plants_.species,plants_.grass ? (plants_.meadow ? "plan meadow" : "terraweave classic") : "none");
+        std::printf("terra ground %s, %d plant models in %zu layers, grass %s\n",materials_.textured ? "textured (terrain-pbr)" : "vertex colour",
+            plants_.species,plants_.layers.size(),plants_.grass ? (plants_.meadow ? "plan meadow" : "terraweave classic") : "none");
     }
 
-    // Frost on the bare ground (Weather.h `frostPermille`): water or CO2 ice whitens the textured
-    // ground materials in place (plants and the vertex-colour fallback keep their colours).
+    // The plants' year and the weather over the land, every frame. year: planet years from midwinter
+    // (living::World::yearPhase plus whole years); windMmS < 0: no weather, the planet's mean wind.
+    void live(float dt,double year,I windMmS=-1,I windTenths=0) {
+        terra::seasonPlants(plants_,year);
+        terra::blowPlants(plants_,dt,windMmS,windTenths);
+    }
+
+    // The ground's colour now: the ground plants' month, and white over it: frost (Weather.h
+    // `frostPermille`, water or CO2 ice) or the season's snow. Needs the terrain textures; the
+    // vertex-colour fallback follows the plants' month only.
     void frost(I permille,bool carbonDioxide) {
-        if (!materials_.textured) return;
-        // Patchy (hollows and stones stay dark), in tenths: tile materials are uploaded with the
-        // tile, so a change re-builds the tiles a few per frame (Land::update).
         // A thin frost on grain tops brightens the ground far more than its share of the area
         // (Viking Lander 2's frost was microns thick yet plainly white): square root of the cover.
-        const float f=std::round(std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*.85f*10.f)/10.f;
-        if (std::fabs(f-frostShown_)<.05f && carbonDioxide==frostCo2_) return;
-        applyFrost(f,carbonDioxide);
-        for (auto& [k,t]:tiles_) t.step=0;
+        // Under a sward it stays between the blades. Snow lies thicker and covers in proportion.
+        const float rime=std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*(.85f-.6f*green_), snow=float(plants_.groundPhase.snowPermille)*.00092f;
+        const float f=std::round(std::max(rime,snow)*20.f)/20.f;
+        const bool month=plants_.hasGround && plants_.meadowStep!=groundStep_;
+        if (!month && std::fabs(f-white_)<.01f && carbonDioxide==frostCo2_) return;
+        if (month) {
+            groundStep_=plants_.meadowStep;
+            const auto& c=plants_.groundPhase.color;
+            const float3 soil=soil_;
+            if (spec_.planned) {
+                grass_=mixc(soil,shown({float(c[0])*.001f,float(c[1])*.001f,float(c[2])*.001f},.9f),green_);
+                dry_=mixc(grass_,soil,.6f);
+            }
+            if (!materials_.textured) for (auto& [k,t]:tiles_) t.step=0;   // a few tiles a frame (update)
+        }
+        paintGround(f,carbonDioxide && rime>=snow);
     }
 
     void release(gfx::Device& dev) {
@@ -982,35 +1010,51 @@ public:
             if (t.model) {
                 render::ModelDraw m;
                 m.model=t.model.get();
+                m.materials=groundNow_.get();
                 m.flags=render::kDrawStatic;
                 r.drawModel(m);
             } else r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
         }
         terra::drawPlants(plants_,r);
-        return plants_.forest ? I(plants_.forest->stats().instances) : 0;
+        return plants_.instances();
     }
     std::size_t tiles() const { return tiles_.size(); }
-    std::array<I,3> treeLods() const { return {plants_.forest ? I(plants_.forest->stats().instances) : 0,I(plants_.species),0}; }
+    // Plants standing in each woody or formed layer of the plans, in their order (canopy, shrub, ground).
+    std::array<I,3> layerPlants() const {
+        std::array<I,3> n{};
+        for (std::size_t k=0;k<plants_.layers.size() && k<3;++k) n[k]=I(plants_.layers[k].forest->stats().instances);
+        return n;
+    }
+    const terra::Plants& plants() const { return plants_; }
     I grassPatches() const { return I(plants_.patches.size()); }
     I built() const { return built_; }
 
 private:
-    std::array<float3,4> wantLinear_{};
-    float frostShown_=-1;
+    float green_=0;                 // share of the ground under its plants
+    float white_=-1;
+    int groundStep_=-1;
     bool frostCo2_=false;
-    void applyFrost(float f,bool carbonDioxide) {
-        frostShown_=f; frostCo2_=carbonDioxide;
+    // Every tile draws with these (render::ModelDraw::materials), so a new colour needs no new tiles. A
+    // change allocates a new set and keeps the last one for the frame still in flight.
+    std::shared_ptr<const std::vector<render::Material>> groundNow_, groundBefore_;
+    void paintGround(float f,bool carbonDioxide) {
+        white_=f; frostCo2_=carbonDioxide;
+        if (!materials_.textured) return;
+        const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
         const auto ice=mineral::frostReflect(carbonDioxide);
         const float3 frost{float(ice[0])*1e-3f,float(ice[1])*1e-3f,float(ice[2])*1e-3f};
         for (int k=0;k<4;++k) {
             auto& m=materials_.materials[std::size_t(k)];
             // Rock faces hold less frost than flat ground.
             const float fk=k==3 ? f*.4f : f;
-            const float3 w=wantLinear_[std::size_t(k)]*(1-fk)+frost*fk;
+            const float3 linear{std::pow(want[k].x,2.2f),std::pow(want[k].y,2.2f),std::pow(want[k].z,2.2f)};   // shown colours are gamma 2.2
+            const float3 w=linear*(1-fk)+frost*fk;
             const auto mean=materials_.mean[std::size_t(k)];
             m.baseColor={std::clamp(w.x/std::max(mean[0],.01f),0.f,3.f),std::clamp(w.y/std::max(mean[1],.01f),0.f,3.f),
                          std::clamp(w.z/std::max(mean[2],.01f),0.f,3.f),1};
         }
+        groundBefore_=groundNow_;
+        groundNow_=std::make_shared<const std::vector<render::Material>>(materials_.materials.begin(),materials_.materials.end());
     }
     struct Tile { render::Mesh mesh; std::unique_ptr<render::Model> model; int step=0, cx=0, cz=0; };
 
@@ -1023,6 +1067,13 @@ private:
         releaseMesh(dev,t.mesh);
         if (t.model) { render::releaseModel(dev,*t.model); t.model.reset(); }
     }
+
+public:
+    // The light and colour of the water over a bed point (Backdrop.h), 1 on land; tiles take it when built.
+    std::function<float3(float x,float z,float y)> water;
+private:
+    float3 underwater(float x,float z,float y) const { return water && y<ground_.sea ? water(x,z,y) : float3{1,1,1}; }
+    static float3 times(float3 a,float3 b) { return {a.x*b.x,a.y*b.y,a.z*b.z}; }
 
     float3 colour(float y,float3 nrm,std::uint64_t h) const {
         const float above=y-ground_.sea;
@@ -1059,8 +1110,9 @@ private:
             v.nrm=render::normalize({-dx,1,-dz});
             v.uv={v.pos.x/uvM,v.pos.z/uvM};
             const float k=.9f+.2f*living::detail::unit(living::detail::mix(living::detail::key(int(v.pos.x),int(v.pos.z))));
-            const uint32_t g=uint32_t(std::lround(std::clamp(k,0.f,1.f)*255.f));
-            v.color=g|(g<<8)|(g<<16)|0xff000000u;
+            const float3 lit=underwater(v.pos.x,v.pos.z,v.pos.y);
+            const auto byte=[&](float c) { return uint32_t(std::lround(std::clamp(k*c,0.f,1.f)*255.f)); };
+            v.color=byte(lit.x)|(byte(lit.y)<<8)|(byte(lit.z)<<16)|0xff000000u;
             m->vertices.push_back(v);
         }
         std::array<std::vector<uint32_t>,4> tris;
@@ -1126,7 +1178,8 @@ private:
             const float dx=(at(i+1,j)-at(i-1,j))/(2*st), dz=(at(i,j+1)-at(i,j-1))/(2*st);
             const float3 nrm=render::normalize({-dx,1,-dz});
             const float x=x0+float(i)*st, z=z0+float(j)*st;
-            b.addVertex({x,at(i,j),z},nrm,rgbOf(colour(at(i,j),nrm,living::detail::mix(std::uint64_t(std::int64_t(x)*73856093)^std::uint64_t(std::int64_t(z)*19349663)))));
+            b.addVertex({x,at(i,j),z},nrm,rgbOf(times(underwater(x,z,at(i,j)),
+                colour(at(i,j),nrm,living::detail::mix(std::uint64_t(std::int64_t(x)*73856093)^std::uint64_t(std::int64_t(z)*19349663))))));
         }
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
             const uint32_t a=uint32_t(j*(n+1)+i), bb=a+1, c=a+uint32_t(n+1), d=c+1;
