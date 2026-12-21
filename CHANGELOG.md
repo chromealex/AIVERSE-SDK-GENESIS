@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `genesis_wild` draws the bodies that [evolved in each biome](docs/living.md#местные-формы-животных), and the [zones of the sea](docs/depths.md#зоны-на-карте) with their swimmers, reefs, vents and an underwater view. Both scenes draw the [swarms of small life](docs/microfauna.md#на-карте) (`src/Backdrop.h`).
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.

@@ -458,6 +458,9 @@ public:
     std::optional<std::uint64_t> watch;   // capture script only
     footing::Height footGround;
     float footLodPx=0;
+    // What the water above a swimmer leaves of its colour at (x, z, y); empty where there is no sea.
+    std::function<float3(float,float,float)> water;
+    float waterY=0;
     bool logForms=false;
     bool logFeet=false, turnStride=true, outerStride=true, bankTurns=true;
     bool walkRecovery=true,terrainSupport=true;
@@ -465,10 +468,12 @@ public:
     int maxSkinned=1<<30;   // CPU-skinned full bodies per frame (quality profile); the rest draw baked
     // Breeds of this world (Lineage.h): grazer lines first, one per other plan. A species' instance
     // line indexes its grazer breeds; the other niches have one breed each.
-    void setBreeds(std::vector<Breed> b,const Spec& spec,const biome::Atlas* atlas) {
+    void setBreeds(std::vector<Breed> b,const Spec& spec,const biome::Atlas* atlas,
+                   const backdrop::Backdrop* sea=nullptr,const std::vector<int>& seas={}) {
         baseCount_=b.size();
         forms_={};
         if (atlas) forms_.append(b,spec,*atlas);
+        if (atlas && sea) forms_.appendSea(b,spec,*atlas,*sea,seas);
         breeds_=std::move(b); skinned_.clear(); skinned_.resize(breeds_.size());
         residency_=residency::Residency(residency_.config());
         residency_.resize(breeds_.size());
@@ -478,6 +483,7 @@ public:
     const residency::Stats& residencyStats() const { return residency_.stats(); }
     const std::vector<Breed>& breeds() const { return breeds_; }
     int regional(Niche n,int biome) const { return forms_.slot(n,biome); }
+    int seaBiome(int biome,int layer) const { return forms_.seaBiome(biome,layer); }
 
     // Residency step, once per frame before draw(): release bodies nobody needs, send wanted breeds whose
     // bake is ready to the loading thread, and upload at most one breed it has finished.
@@ -621,6 +627,9 @@ public:
             if (bi>=0 && in.px>=residency_.config().minPx) skinned_[bi].wanted=true;
             if (bi>=0 && in.lod<=3 && skinned_[bi].ready)
                 residency_.want(std::size_t(bi),in.px);
+            // A deep swimmer waits for its body: the stand-in is the land's ordinary fish, many times its size.
+            const bool deep=forms_.deep(in.biome);
+            if (deep && (bi<0 || !skinned_[bi].body)) continue;
             if (bi<0 || !skinned_[bi].body) {
                 // Keep an already resident base while a local bake is pending.
                 // Don't compete for a new upload until the local bake has failed.
@@ -719,6 +728,8 @@ private:
         const mat4 root=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw);
         // A little brightness variation per animal so a herd of one line does not read as clones.
         const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
+        const float3 lit=water && in.y<waterY ? water(in.x,in.z,in.y) : float3{1,1,1};
+        const float4 coat{v*lit.x,v*lit.y,v*lit.z,1};
         const bool cpu=(in.lod==0 && allowFull) || !k.baked;
         const std::size_t level=cpu ? 0 : std::min(k.lods.size(),std::max<std::size_t>(in.lod,1));
         if (watch==in.id) {
@@ -753,7 +764,7 @@ private:
                 motion.support(b,k.rig,a,walkRecovery && turnStride,terrainSupport);
                 const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch,
                                                    turnStride,motion);
-                drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});
+                drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,coat);
                 if (trace) {
                     std::printf("wild-bank %.6f %.6f %.6f\n",stride.turn.applied,stride.turn.curvature,in.speed);
                     const auto model=footing::placement(b,adjusted,in.scale);
@@ -773,7 +784,7 @@ private:
                 }
                 if (trace) traceLimbs(b,scratch,adjusted,in.scale);
             } else {
-                drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,{v,v,v,1});
+                drawBody(r,b,root,a,look,centred ? Anchor::centre : Anchor::ground,scratch,coat);
                 if (walking && logFeet && watch==in.id) traceLimbs(b,scratch,root,in.scale);
             }
             return;
@@ -791,7 +802,7 @@ private:
         d.flags=in.lod>=2 ? render::kDrawNoCastShadow : 0;
         const float y=centred ? -b.centreY : -b.ground;
         d.world=root*mat4::scale({in.scale,in.scale,in.scale})*mat4::rotateY(b.heading)*mat4::translate({-b.centreX,y,-b.centreZ});
-        d.tint={v,v,v,1};
+        d.tint=coat;
         r.drawModel(d);
     }
 
@@ -990,6 +1001,13 @@ private:
         if (t.model) { render::releaseModel(dev,*t.model); t.model.reset(); }
     }
 
+public:
+    // The light and colour of the water over a bed point (Backdrop.h), 1 on land; tiles take it when built.
+    std::function<float3(float x,float z,float y)> water;
+private:
+    float3 underwater(float x,float z,float y) const { return water && y<ground_.sea ? water(x,z,y) : float3{1,1,1}; }
+    static float3 times(float3 a,float3 b) { return {a.x*b.x,a.y*b.y,a.z*b.z}; }
+
     float3 colour(float y,float3 nrm,std::uint64_t h) const {
         const float above=y-ground_.sea;
         float3 c=above<0 ? float3{.42f,.38f,.3f} : above<.7f || y<ice_+.05f ? sand_ : mixc(grass_,dry_,(above-.7f)/40.f);
@@ -1025,8 +1043,9 @@ private:
             v.nrm=render::normalize({-dx,1,-dz});
             v.uv={v.pos.x/uvM,v.pos.z/uvM};
             const float k=.9f+.2f*living::detail::unit(living::detail::mix(living::detail::key(int(v.pos.x),int(v.pos.z))));
-            const uint32_t g=uint32_t(std::lround(std::clamp(k,0.f,1.f)*255.f));
-            v.color=g|(g<<8)|(g<<16)|0xff000000u;
+            const float3 lit=underwater(v.pos.x,v.pos.z,v.pos.y);
+            const auto byte=[&](float c) { return uint32_t(std::lround(std::clamp(k*c,0.f,1.f)*255.f)); };
+            v.color=byte(lit.x)|(byte(lit.y)<<8)|(byte(lit.z)<<16)|0xff000000u;
             m->vertices.push_back(v);
         }
         std::array<std::vector<uint32_t>,4> tris;
@@ -1092,7 +1111,8 @@ private:
             const float dx=(at(i+1,j)-at(i-1,j))/(2*st), dz=(at(i,j+1)-at(i,j-1))/(2*st);
             const float3 nrm=render::normalize({-dx,1,-dz});
             const float x=x0+float(i)*st, z=z0+float(j)*st;
-            b.addVertex({x,at(i,j),z},nrm,rgbOf(colour(at(i,j),nrm,living::detail::mix(std::uint64_t(std::int64_t(x)*73856093)^std::uint64_t(std::int64_t(z)*19349663)))));
+            b.addVertex({x,at(i,j),z},nrm,rgbOf(times(underwater(x,z,at(i,j)),
+                colour(at(i,j),nrm,living::detail::mix(std::uint64_t(std::int64_t(x)*73856093)^std::uint64_t(std::int64_t(z)*19349663))))));
         }
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
             const uint32_t a=uint32_t(j*(n+1)+i), bb=a+1, c=a+uint32_t(n+1), d=c+1;
