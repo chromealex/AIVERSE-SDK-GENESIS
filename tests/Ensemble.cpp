@@ -108,7 +108,7 @@ void inAtlas() {
         // A body only the ensemble gives is meshed and judged on its planet: it needs its plan and its biomes.
         for (const auto& v:a["variantForms"].arr) if (v.find("vector")) {
             CHECK(v["plan"].isObject() && v["biomes"].type==V::Type::Array);
-            for (const auto& b:v["biomes"].arr) CHECK(b.i64()>=0 && b.i64()<I(a["biomes"].arr.size()));
+            for (const auto& b:v["biomes"].arr) CHECK(b.i64()>=0 && b.i64()<std::int64_t(a["biomes"].arr.size()));
         }
         for (const auto& s:a["species"].arr) {
             const bool microbe=s["kingdom"].str()=="microbe";
