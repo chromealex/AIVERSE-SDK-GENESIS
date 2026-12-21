@@ -242,11 +242,11 @@ function spectrum(s){
 }
 
 // What the finished 3D body was checked for (src/Mechanics.h): what it asks for against what it has.
-const MECH={bone:'Кости ног',cuticle:'Панцирь ног',buckling:'Ноги не гнутся под весом',muscle:'Мышцы ног',stand:'Стоит, не падая',wind:'Буря',neck:'Шея держит голову',tail:'Хвост',flight:'Сила для полёта',headwind:'Полёт против ветра',wing:'Кость крыла',glide:'Скорость посадки',cold:'Тепло в холодный месяц',heat:'Охлаждение в тёплый месяц',mass:'Вес модели против плана',closed:'Кожа замкнута'};
+const MECH={bone:'Кости ног',cuticle:'Панцирь ног',buckling:'Ноги не гнутся под весом',muscle:'Мышцы ног',stand:'Стоит, не падая',wind:'Буря',neck:'Шея держит голову',tail:'Хвост',flight:'Сила для полёта',headwind:'Полёт против ветра',wing:'Кость крыла',glide:'Скорость посадки',cold:'Тепло в холодный месяц',heat:'Охлаждение в тёплый месяц',mass:'Вес модели против плана',closed:'Кожа замкнута',skin:'Сетка тоньше плана'};
 const HELD={ok:'с запасом',strained:'на пределе',fail:'не держит'};
 function mechanics(f){
   const m=f&&f.mechanics;if(!m)return '';
-  const row=c=>{const k=c.value>0?c.limit/c.value:Infinity;return `<span class="chip" title="${esc(c.why)}">${esc(MECH[c.id]||c.id)}: ${c.id==='mass'?'расходится ×'+c.value.toFixed(1).replace('.',','):HELD[c.verdict]+(k<100?' ×'+k.toFixed(1).replace('.',','):'')}</span>`;};
+  const row=c=>{const k=c.value>0?c.limit/c.value:Infinity;return `<span class="chip" title="${esc(c.why)}">${esc(MECH[c.id]||c.id)}: ${c.id==='mass'?'расходится ×'+c.value.toFixed(1).replace('.',','):c.id==='skin'?'ошибка сетки, взято сечение из плана':HELD[c.verdict]+(k<100?' ×'+k.toFixed(1).replace('.',','):'')}</span>`;};
   const order={fail:0,strained:1,ok:2};
   return `<h3 style="font-size:18px;margin-top:6px">Выдержит ли такое тело</h3><p class="note">${m.verdict==='fail'?'Нет: готовое тело измерено, и на этой планете оно не живёт, поэтому 3D-модели нет.':'Да.'} Проверена сама 3D-модель (она весит ${esc(mass(m.massKg*1e6))}), а не формулы плана. Число — запас: во сколько раз тело способно на большее, чем нужно.</p><div class="chips">${[...m.checks].sort((a,b)=>order[a.verdict]-order[b.verdict]).map(row).join('')}</div>`;
 }

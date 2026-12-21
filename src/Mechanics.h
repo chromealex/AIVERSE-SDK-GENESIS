@@ -21,6 +21,7 @@
 //             flight muscle; a glider: its landing speed
 //   heat      an endotherm's loss through fur, blubber and air in the coldest month against 7 x
 //             basal metabolism (Peterson et al. 1990), and its way to lose heat in the warm one
+//   skin      only when the mesh lost over 30 % of a planned section (a warning about the mesher)
 //   mass      the weight of the mesh against the mass the plan promised (a warning: the checks above
 //             use the weight of the mesh)
 //   wind      a storm against the width of the stance (a warning, never a rejection)
@@ -72,6 +73,9 @@ struct Leg {
     double duty=.6;                     // part of the stride on the ground
     std::vector<Shaft> shafts;
 };
+// A faithful mesh keeps mostly 0.8-1 of the planned sections (blended and lofted bodies); less than this is a flaw of the mesher.
+inline constexpr double kSkinKept=.7;
+
 // A mass hanging from one section: neck with head and horns, tail.
 struct Overhang { double mass=0, arm=0, area=0, depth=0; };   // kg, m, m2, m (full height of the section)
 
@@ -89,6 +93,7 @@ struct Body {
     double insulation=0;       // fur or feather depth, m
     double blubber=0;          // fat layer of a swimmer, m
     double openShare=0;        // of the mesh columns that never close (a hole in the skin)
+    double thinnest=1;         // smallest section of the mesh over the planned one (neck, tail, legs, trunk)
     std::vector<Leg> legs;
     double trunkArea=0;        // section of the trunk at mid-length, m2
     Overhang neck, tail;
@@ -279,6 +284,8 @@ inline Report check(const Body& b,const World& w) {
         const double off=std::max(b.mass/b.plannedMass,b.plannedMass/b.mass);
         add("mass",off,1.5,1,"x","weight of the mesh against the mass of the plan",true);
     }
+    if (b.thinnest<kSkinKept)
+        add("skin",kSkinKept,b.thinnest,1,"","the mesh is much thinner than its plan somewhere: a flaw of the mesh, the planned section is judged there",true);
     add("closed",b.openShare,.05,2,"","share of the body where the skin does not close");
     return out;
 }
