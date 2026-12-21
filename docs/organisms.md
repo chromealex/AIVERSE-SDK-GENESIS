@@ -59,13 +59,11 @@ forbid what was not. Venus's droplets are the one row nobody has sampled.
 | Challenger Deep sediment, 11 km | cyanobacteria | no | not viable | agrees | no light |
 | Karum Lake, Danakil | any-cell | yes | viable | agrees | Moors et al. 2023: ATP in cultures; Belilla et al. 2019: diverse archaea in the same salt lake |
 | Asale karst hole, Danakil | any-cell | yes | viable | agrees | Moors et al. 2023: ATP in cultures |
-| Gaet'ale Pond, Danakil | any-cell | no | not viable | agrees | Moors et al. 2023, Front. Microbiol. 14, 1134760, table 1: no life detected |
-| Black Lake, Danakil | any-cell | no | not viable | agrees | Moors et al. 2023, Front. Microbiol. 14, 1134760, table 1: no life detected |
-| red micro pond, Danakil | any-cell | no | not viable | agrees | Moors et al. 2023, Front. Microbiol. 14, 1134760, table 1: no life detected |
-| yellow mini pond, Danakil | any-cell | no | viable | known miss | Moors et al. 2023: no life detected; membrane-destroying (chaotropic) salts, which these limits do not know |
-| central green pool, Dallol | any-cell | no | viable | known miss | Moors et al. 2023: no life detected; pH near -0.5, which these limits do not know |
-| left green pool, Dallol | any-cell | no | viable | known miss | Moors et al. 2023: no life detected; pH near -0.5, which these limits do not know |
-| right yellow pool, Dallol | any-cell | no | viable | known miss | Moors et al. 2023: no life detected; pH near -0.5, which these limits do not know |
+| Gaet'ale Pond, Danakil | any-cell | no | not viable | agrees | Belilla et al. 2019, Nat. Ecol. Evol. 3, 1552: no cells, genes or cultures; water activity from Moors et al. 2023 |
+| Black Lake, Danakil | any-cell | no | not viable | agrees | Belilla et al. 2019, Nat. Ecol. Evol. 3, 1552: no cells, genes or cultures; water activity from Moors et al. 2023 |
+| central green pool, Dallol | any-cell | no | viable | known miss | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH near -0.5, which these limits do not know |
+| left green pool, Dallol | any-cell | no | viable | known miss | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH near -0.5, which these limits do not know |
+| right yellow pool, Dallol | any-cell | no | viable | known miss | Belilla et al. 2019 and Moors et al. 2023 (Front. Microbiol. 14, 1134760): no active life; pH near -0.5, which these limits do not know |
 | Venus's cloud droplets, 27 C | any-cell | no | not viable | agrees | Hallsworth et al. 2021: water activity 0.004, no known cell could live (nobody has looked) |
 
 11 of 14 agree. The three misses are Dallol's acid pools (pH near −0.5): the
