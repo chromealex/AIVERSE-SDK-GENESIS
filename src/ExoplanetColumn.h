@@ -153,6 +153,7 @@ struct Air {
 struct Result {
     double olr=0;         // W/m2
     double tau=0;         // broadband optical depth sigma Ts^4 / OLR - 1, for heat transport
+    std::array<double,detail::bands> band{};   // the OLR per opacity band, W/m2 (ExoplanetWater.h: an eclipse filter)
 };
 
 // The column's temperature and vapour profile: levels from the surface up,
@@ -343,8 +344,11 @@ inline Result olr(const Air& a,double skinK) {
     Result out;
     for (int b=0;b<bands;++b)
         for (int g=0;g<gpts;++g) {
-            if (!split[b]) { out.olr+=opacity::weight[g]*up[b][g]; continue; }
-            for (int s=pairs::first[b];s<pairs::first[b+1];++s) out.olr+=opacity::weight[g]*subUp[s][g];
+            if (!split[b]) { out.olr+=opacity::weight[g]*up[b][g]; out.band[b]+=opacity::weight[g]*up[b][g]; continue; }
+            for (int s=pairs::first[b];s<pairs::first[b+1];++s) {
+                out.olr+=opacity::weight[g]*subUp[s][g];
+                out.band[b]+=opacity::weight[g]*subUp[s][g];
+            }
         }
     const double t2=ts*ts;
     out.tau=std::max(sigma*t2*t2/out.olr-1,0.0);

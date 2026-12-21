@@ -14,6 +14,7 @@
 #include "ExoplanetOdds.h"
 #include "ExoplanetSources.h"
 #include "ExoplanetUncertainty.h"
+#include "ExoplanetWater.h"
 #include "PlantPlan.h"
 #include "engine/platform/PluginJson.h"
 #include <map>
@@ -73,6 +74,7 @@ struct Options {
     bool altered=false;                 // the request changes the catalogue planet
     // Life is a fact on one planet: today's Earth as catalogued.
     bool observed() const { return catalogue=="earth" && !altered; }
+    bool water=false;                   // is there water: density, day-side heat, starspots (ExoplanetWater.h)
     bool organisms=false;               // measured limits of Earth's organisms against the planet (ExoplanetOrganisms.h)
     bool minds=false;                   // thinking species: odds, habitat, technology ceiling (ExoplanetMinds.h)
 };
@@ -220,6 +222,9 @@ inline Input parse(const std::string& args,Options& o) {
                     else throw std::invalid_argument("Expected spectrum {bands: bool}");
                 }
             } else throw std::invalid_argument("Expected spectrum true, false or {bands}");
+        } else if (key=="water") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected water true or false");
+            o.water=v.b;
         } else if (key=="organisms") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected organisms true or false");
             o.organisms=v.b;
@@ -747,6 +752,86 @@ inline Value biosphereValue(const Input& in,const Options& o) {
     return b;
 }
 
+// Is there water, and which measurement would tell (ExoplanetWater.h).
+inline Value waterValue(const lifeless::Twin* t,const Input& in,const Planet& p) {
+    namespace w=water;
+    auto num=[](double v) { return Value::number(number(v)); };
+    auto cites=[](std::initializer_list<const char*> v) { auto a=Value::array(); for (const char* c : v) a.push(Value::string(c)); return a; };
+    auto out=Value::object();
+    const auto d=w::density(in,p);
+    auto dens=Value::object();
+    dens.set("verdict",Value::string(d.verdict));
+    if (d.ok) {
+        auto limit=[&](const w::Density::Limit& l) {
+            auto x=Value::object();
+            x.set("massEarth",num(l.mass)).set("low",num(l.low)).set("high",num(l.high)).set("starWobbleMS",num(l.wobble));
+            return x;
+        };
+        auto m=Value::object();
+        m.set("earthLikeRock",limit(d.earthLike)).set("rockWithoutIron",limit(d.noIron)).set("quarterWater",limit(d.quarterWater)).set("halfWater",limit(d.halfWater));
+        dens.set("massFor",std::move(m)).set("wobbleErrorNeededMS",num(d.wobbleErrorNeeded));
+        if (d.hiddenOceans>0) dens.set("hiddenOceans",num(d.hiddenOceans));      // no errors given: unknown
+        if (known(in.massEarth))
+            dens.set("waterPermille",num(1000*d.water)).set("waterMaxPermille",num(1000*d.waterMax))
+                .set("needsWaterOrGasPermille",num(1000*d.needsWater)).set("denserThanEarthLikePermille",num(1000*d.denserThanEarthLike));
+    }
+    out.set("density",std::move(dens));
+    const auto h=w::dayside(in,p);
+    auto day=Value::object();
+    if (!h.ok) day.set("skipped",Value::string(h.skipped));
+    else {
+        auto side=[&](const w::Side& s) {
+            auto x=Value::object();
+            x.set("daysideK",num(s.emittedK)).set("brightness15umK",num(s.brightnessK)).set("eclipse15umPpm",num(s.depthPpm)).set("heatShare",num(s.f));
+            return x;
+        };
+        day.set("bareRock",side(h.bare));
+        if (h.hasOwn) day.set("modelAir",side(h.own));
+        day.set("carbonDioxide1Bar",side(h.carbon1)).set("carbonDioxide10Bar",side(h.carbon10)).set("eclipseHours",num(h.hours));
+        if (h.noisePpm>0) {
+            day.set("star15umMilliJansky",num(h.starMilliJansky)).set("errorPerEclipsePpm",num(h.noisePpm))
+               .set("eclipsesRockOrCarbonDioxide",num(h.eclipses)).set("yearsIfEveryEclipse",num(h.years));
+            if (h.hasOwn) day.set("eclipsesRockOrModelAir",num(h.eclipsesOwn));
+        }
+    }
+    out.set("dayside",std::move(day));
+    const auto s=w::spots(in,p);
+    auto spot=Value::object();
+    if (!s.ok) spot.set("skipped",Value::string(s.skipped));
+    else spot.set("transitPpm",num(s.depthPpm)).set("scaleHeightKm",num(s.scaleHeightKm)).set("clearAirPpm",num(s.airPpm))
+             .set("hydrogenAirPpm",num(s.hydrogenPpm)).set("falseWaterGiantSpotsPpm",num(s.giantPpm)).set("falseWaterSmallSpotsPpm",num(s.smallPpm))
+             .set("falseWaterLowPpm",num(s.lowPpm)).set("falseWaterHighPpm",num(s.highPpm)).set("starCorrectionNeeded",num(s.correction));
+    out.set("starspots",std::move(spot));
+    // The vapour itself: what it adds to the transit spectrum of this air (ExoplanetForecast.h).
+    auto vapour=Value::object();
+    if (!t) vapour.set("skipped",Value::string("no-transit"));
+    else {
+        const auto f=forecast::forecast(*t,in,in.distancePc);
+        const int run=t->solved[lifeless::living] ? lifeless::living : lifeless::nominal;
+        if (!f.reason.empty()) vapour.set("skipped",Value::string("no-column")).set("reason",Value::string(f.reason));
+        else {
+            vapour.set("air",Value::string(run==lifeless::living ? "living" : "lifeless"));
+            for (const auto& v : f.views) {
+                if (v.run!=run) continue;
+                auto x=Value::object();
+                for (const auto& g : v.gases) {
+                    if (g.gas!=spectrum::table::H2O && g.gas!=spectrum::table::CO2) continue;
+                    auto y=Value::object();
+                    y.set("ppm",num(g.ppm)).set("um",num(g.um));
+                    if (known(in.distancePc)) y.set("transits3",std::isfinite(g.transits) ? num(g.transits) : Value{});   // null: not within 1000
+                    x.set(g.gas==spectrum::table::H2O ? "water" : "carbonDioxide",std::move(y));
+                }
+                vapour.set(v.cloudy ? "cloudy" : "clear",std::move(x));
+            }
+        }
+    }
+    out.set("vapour",std::move(vapour));
+    out.set("means",Value::string("None of these signs sees a sea. Density shows water only when it is several per cent of the planet; "
+        "a hot day side rules a thick air out, a cool one does not prove it; water vapour in a transit can be the star's own."));
+    out.set("sources",cites({w::ref::zeng16,w::ref::koll22,w::ref::connors25,w::ref::rackham18}));
+    return out;
+}
+
 // Which measured groups of Earth's organisms the conditions would let live (ExoplanetOrganisms.h).
 inline Value organismsValue(const Planet& p) {
     auto list=Value::array();
@@ -962,8 +1047,11 @@ inline std::string reply(const std::string& args) {
     if (o.organisms) main.set("organisms",organismsValue(p));
     if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
     if (o.odds>0) main.set("odds",oddsValue(in,o));
-    if (o.lifeless || o.spectrum) {
+    const bool vapour=o.water && known(in.radiusEarth);
+    if (o.water && !vapour) main.set("water",waterValue(nullptr,in,p));
+    if (o.lifeless || o.spectrum || vapour) {
         const auto t=lifeless::twin(in);
+        if (vapour) main.set("water",waterValue(&t,in,p));
         if (o.lifeless) main.set("lifeless",lifelessValue(t,o));
         if (o.spectrum) main.set("spectrum",spectrumValue(t,in,o));
     }
