@@ -16,11 +16,12 @@
 //             (the exoplanet stage), so a scene never invents animals for a planet without them
 //   suit      whether a person could breathe the air and bear the cold, heat and pressure unaided
 //             (O2 partial pressure 16-50 kPa, total 50-300 kPa, CO2 under 2 kPa, -60..55 C), and why not
-//   fire      whether plant fuel can burn: O2 at least 16 % (Belcher & McElwain 2008)
+//   fire      whether plant fuel can burn: O2 at least 16 % of the air at any tested pressure (Fire.h)
 //
 // Integer arithmetic only, so both numeric modes agree. Presentation and game rules only: nothing
 // here feeds the evolution or the climate.
 #include "BodyPlan.h"
+#include "Fire.h"
 #include "Mineral.h"
 #include <algorithm>
 #include <array>
@@ -116,7 +117,7 @@ inline Look look(const Planet& p) {
     else if (t>55) l.suit="deadly heat";
     else l.breathable=true;
     if (!l.breathable && (t>150 || t< -100)) l.suit+=t>150 ? " and the heat melts lead" : " and the cold freezes air";
-    l.fire=e.oxygen_permille>=160 && pa>=20000;
+    l.fire=fire::lights(e.oxygen_permille,pa);   // O2 share, not partial pressure (Fire.h)
     return l;
 }
 

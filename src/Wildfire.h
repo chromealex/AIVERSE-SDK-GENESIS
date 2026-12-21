@@ -18,6 +18,7 @@
 // The fuel of a cell comes from a callback (Realm.h: ecology vegetation times plant cover, none
 // in water or snow). Integer state in an ordered map, a seeded hash per cell and step: the same
 // fire in both numeric modes and on every platform.
+#include "Fire.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -53,7 +54,7 @@ struct Air {
     // (Belcher & McElwain 2008, Science 321, 1197): on such a planet nothing takes.
     I oxygenPermille=210;
 };
-inline constexpr I kFireOxygenPermille=160;
+inline constexpr I kFireOxygenPermille=fire::burnPermille;   // one rule for the SDK (Fire.h)
 
 struct Cell {
     I x=0, z=0;                // cell index
