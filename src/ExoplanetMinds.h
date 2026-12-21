@@ -27,6 +27,7 @@
 // (measured on Earth), hypothesis (argued, not tested) or game.
 #include "Exoplanet.h"
 #include "ExoplanetBiosphere.h"
+#include "Fire.h"
 #include "engine/platform/PluginJson.h"
 #include <algorithm>
 #include <cmath>
@@ -36,6 +37,7 @@
 namespace aiverse::genesis::exoplanet::minds {
 using plugins::json::Value;
 using exoplanet::detail::fmt;
+using I=std::int64_t;
 
 enum class Rung { none, tools, fire, metal, industry, astronomy, spaceflight };
 inline const char* name(Rung r) {
@@ -62,7 +64,7 @@ inline constexpr const char* arney16="Arney et al. 2016, Astrobiology 16, 873: o
 }
 
 // Thresholds, one place for the whole SDK (Culture.h and Sapience.h use the same).
-inline constexpr double fireOxygen=0.16, sureFireOxygen=0.18, metalOxygen=0.18;
+inline constexpr double fireOxygen=fire::burnPermille/1000.0, sureFireOxygen=fire::surePermille/1000.0, metalOxygen=fire::metalPermille/1000.0;
 inline constexpr double chemicalEscapeKmS=27;      // ~10 Earth masses at an Earth-like density (Hippke 2019)
 inline constexpr double exhaustKmS=4.4;            // hydrogen-oxygen, the best chemical rocket
 inline constexpr double earthOrbitDvKmS=9.4;       // low orbit with gravity and drag losses
@@ -147,16 +149,21 @@ inline void ladder(Report& r,const Planet& p,double buried) {
     };
     add(Rung::tools,possible,possible ? "Hands or their like and stone, shell or bone: tool use is widespread among Earth's animals."
                                       : "No minds to use them.","evidence",{});
-    const bool fire=land && o2>=fireOxygen;
-    add(Rung::fire,fire,
+    // Fire follows the O2 share, not the partial pressure (Fire.h).
+    const auto o2p=I(std::llround(o2*1000)), pa=I(std::llround(pressure));
+    const auto level=fire::burns(o2p,pa);
+    const bool lit=land && level!=fire::Level::none;
+    const bool thin=pa<fire::measuredPa;
+    add(Rung::fire,lit,
         !land ? std::string("No fire ")+(std::string(r.habitat)=="sea" || std::string(r.habitat)=="under-ice" ? "under water." : "without minds.")
-              : o2<fireOxygen ? "Oxygen "+detail::pct(o2)+" of the air: wood does not keep burning below about 16 %."
-              : o2<sureFireOxygen ? "Oxygen "+detail::pct(o2)+": fire burns but is hard to light below 18 %."
-              : "Oxygen "+detail::pct(o2)+" and dry wood: open fire lights and keeps burning.",
-        "evidence",{ref::balbi24});
-    const bool metal=fire && o2>=metalOxygen && std::string(p.surface)=="rocky";
+              : pa<fire::floorPa ? "Air of "+fmt("%.2g",pressure/1000)+" kPa: below the lowest pressure at which anything was seen to burn."
+              : o2<fireOxygen ? "Oxygen "+detail::pct(o2)+" of the air: wood does not keep burning below about 16 %, however dense the air."
+              : level==fire::Level::hard ? "Oxygen "+detail::pct(o2)+": fire burns but is hard to light below 18 %."+(thin ? " (Thin air: thresholds measured above 41 kPa.)" : "")
+              : "Oxygen "+detail::pct(o2)+" and dry wood: open fire lights and keeps burning."+(thin ? " (Thin air: thresholds measured above 41 kPa.)" : ""),
+        "evidence",{ref::balbi24,fire::belcher10,fire::harper16});
+    const bool metal=lit && fire::smelts(o2p,pa) && std::string(p.surface)=="rocky";
     add(Rung::metal,metal,
-        !fire ? std::string("No fire to smelt with.")
+        !lit ? std::string("No fire to smelt with.")
               : o2<metalOxygen ? "Oxygen "+detail::pct(o2)+": a charcoal fire does not reach copper's 1083 C below about 18 %."
               : "A charcoal fire reaches copper's 1083 C and iron's 1535 C; ores in the rock.",
         "evidence",{ref::balbi24});
