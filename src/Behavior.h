@@ -103,9 +103,11 @@ inline Params derive(const bodyplan::Plan& p,const bodyplan::Environment& e,I le
     const I aerobic=sqrtP(std::clamp<I>(f.oxygen,50,3000));
     switch (p.niche) {
         case Niche::grazer: {
+            // Froude 0.32 at a walk, 5.15 at a sprint: the legs of a body whose size
+            // fits its mass are a fifth shorter than they were, the pace is the same.
             b.tactic=Tactic::graze;
-            b.cruiseMmS=mul(detail::froude(250,e.gravity_mg,leg),act);
-            b.sprintMmS=mul(detail::froude(4000,e.gravity_mg,leg),act);
+            b.cruiseMmS=mul(detail::froude(322,e.gravity_mg,leg),act);
+            b.sprintMmS=mul(detail::froude(5150,e.gravity_mg,leg),act);
             b.enduranceMs=mul(mul(14000,aerobic),act);
             b.restMs=6000;
             b.senseMm=mul(16*L,seen);
@@ -119,8 +121,8 @@ inline Params derive(const bodyplan::Plan& p,const bodyplan::Environment& e,I le
             // Warm blood runs prey down; cold blood saves energy and lunges from cover.
             const bool warm=p.thermo==Thermo::endotherm;
             b.tactic=warm ? Tactic::pursue : Tactic::ambush;
-            b.cruiseMmS=mul(detail::froude(warm ? 250 : 120,e.gravity_mg,leg),act);
-            b.sprintMmS=mul(detail::froude(warm ? 5000 : 6500,e.gravity_mg,leg),act);
+            b.cruiseMmS=mul(detail::froude(warm ? 322 : 155,e.gravity_mg,leg),act);
+            b.sprintMmS=mul(detail::froude(warm ? 6440 : 8370,e.gravity_mg,leg),act);
             b.enduranceMs=warm ? mul(mul(9000,aerobic),act) : mul(2500,act);
             b.restMs=warm ? 7000 : 12000;
             b.senseMm=mul(warm ? 30*L : 8*L,seen);

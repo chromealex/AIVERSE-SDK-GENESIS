@@ -314,7 +314,9 @@ void biomes(const Spec& spec,const char* preset,std::string& parity) {
             (long long)day[0],(long long)day[4]);
         CHECK(calm[0]*10>=calm[1]*6);      // most of the herd asleep (night hunters wake it up again and again)
         CHECK(day[0]==0);
-        if (dark[3] && flyer.present && !ls::active(flyer,at->planet.dayHours,midnight)) CHECK(dark[2]*10>=dark[3]*7);   // the flock roosts
+        // The flock roosts too; night hunters flush it, so it is measured without them then.
+        const auto& roost=hunter.present && ls::active(hunter,at->planet.dayHours,midnight) ? calm : dark;
+        if (roost[3] && flyer.present && !ls::active(flyer,at->planet.dayHours,midnight)) CHECK(roost[2]*10>=roost[3]*7);
         if (dark[5] && hunter.present) {
             if (!ls::active(hunter,at->planet.dayHours,noon)) CHECK(day[4]>0);   // a nocturnal or crepuscular pack lies up by day
             if (ls::active(hunter,at->planet.dayHours,midnight)) CHECK(dark[4]==0);
