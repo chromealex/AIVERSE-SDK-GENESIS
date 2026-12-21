@@ -38,7 +38,7 @@ struct Navigation {
             const double scale=std::min(travel,75000.)+
                 825000.*blend(distance,700000.,orbitM);
             const double step=.65*scale*dt;
-            const double angle=disk ? 0. : yaw();
+            const double angle=disk ? azimuth : yaw();
             const double c=std::cos(angle),s=std::sin(angle);
             east+=step*(right*c-forward*s);
             south-=step*(forward*c+right*s);

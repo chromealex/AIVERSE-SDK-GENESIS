@@ -2,6 +2,14 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Orbit heading continuity
+
+Stage 7637a10af647d6a69605c6e9bd5128b330a223dd. tools/reproduce/lunar/{FlightCamera.h,WebLocation.h,Web.cpp}, docs/lunar-web/README.md, ROADMAP.md, STATUS.md, docs/delivery.json.
+Run genesis_lunar_flight --test. The new crossing check failed before the fix and passed afterward.
+Chrome WebGL 2, boots at 400 m, horizontal drag and centred wheel to 4,200 km.
+Across 149 orbitView samples the old yaw dropped from 0.8067764 to 0.08 radians.
+The new build stayed at 0.8067764. A separate marker round trip passed. At boots the marker was outside the view, so a scripted LRO entry followed by wheel release checked non-default heading restoration. Next verify touch and Safari. Local only.
+
 ## Ground focus and combined SDK checks
 
 Stage bd5e7663fd5a8fb2c50f705f053c85556864f413 on 6a6d2429. See tools/reproduce/lunar/{Web.cpp,WebTerrainUV.h} and docs/lunar-web/{README.md,macro-focus.png}. Chrome WebGL 2 at 30.46349 N, 158.51842 W returned a 2 px cap and a 10 cm sharp range at 3.4 cm. Macro 1 to 3 encoded. Two orbital visits and a 3.8 m to 2 cm descent ran, with a longest sampled descent frame of 34 ms. EVA passed, tilt samples 166.80 to 167.40, LRO wheel release and marker flight passed. The 28.9 m gravel frame showed STRATA off. Next verify hatching with STRATA and check Safari.

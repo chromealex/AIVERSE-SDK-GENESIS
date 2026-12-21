@@ -524,7 +524,7 @@ struct Apollo {
                 nav.set(orbitM);
                 nav.recenter();
                 nav.horizon=nav.cruising=false;
-                nav.azimuth=nav.tilt=0;
+                nav.tilt=0;
                 location.cursor.active=false;
                 if(range>0)location.set(sub.lat,sub.lon);
                 location.picked=true;
@@ -555,7 +555,7 @@ struct Apollo {
             const auto& from=location.previous;
             const float start=std::max(1.f,render::length(from.eye()*(1.f/location.previousUnits)+
                 render::float3{0,1737400.f,0})-1737400.f);
-            const auto nadir=Q::axisAngle({0,1,0},.08f)*Q::axisAngle({1,0,0},-1.5706f);
+            const auto nadir=Q::axisAngle({0,1,0},float(.08+nav.azimuth))*Q::axisAngle({1,0,0},-1.5706f);
             const auto rotation=follow.leaving ? nadir :
                 render::slerp(relative*poseQ(from),nadir,slew);
             const float height=follow.leaving ? float(orbitM) : std::lerp(start,float(orbitM),slew);
