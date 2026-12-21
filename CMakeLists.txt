@@ -116,6 +116,8 @@ list(APPEND files BodyValidation.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 list(APPEND files AtlasPick.h)
+# How far each trait follows from the planet: ensemble, null models, labels (docs/evidence.md).
+list(APPEND files Ensemble.h Evidence.h)
 list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Sapience.h)
@@ -324,6 +326,11 @@ foreach(mode IN ITEMS 0 1)
   add_executable(history${mode} tests/History.cpp)
   target_link_libraries(history${mode} PRIVATE genesis_package${mode})
   add_test(NAME history_${mode} COMMAND history${mode} "${CMAKE_BINARY_DIR}/history-${mode}.txt")
+  # How far each trait follows from the planet (src/Ensemble.h, src/Evidence.h, docs/evidence.md).
+  find_package(Threads REQUIRED)
+  add_executable(ensemble${mode} tests/Ensemble.cpp)
+  target_link_libraries(ensemble${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME ensemble_${mode} COMMAND ensemble${mode} "${CMAKE_BINARY_DIR}/ensemble-${mode}.txt")
   # Atlas of a planet's life (src/Atlas.h): tree, species, forms and reasons; method `atlas`.
   add_executable(atlas${mode} tests/Atlas.cpp)
   target_link_libraries(atlas${mode} PRIVATE genesis_package${mode})
@@ -560,6 +567,9 @@ set_tests_properties(biomes_parity PROPERTIES DEPENDS "biomes_0;biomes_1")
 add_test(NAME history_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/history-0.txt" "${CMAKE_BINARY_DIR}/history-1.txt")
 set_tests_properties(history_parity PROPERTIES DEPENDS "history_0;history_1")
+add_test(NAME ensemble_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/ensemble-0.txt" "${CMAKE_BINARY_DIR}/ensemble-1.txt")
+set_tests_properties(ensemble_parity PROPERTIES DEPENDS "ensemble_0;ensemble_1")
 add_test(NAME atlas_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/atlas-0.txt" "${CMAKE_BINARY_DIR}/atlas-1.txt")
 set_tests_properties(atlas_parity PROPERTIES DEPENDS "atlas_0;atlas_1")

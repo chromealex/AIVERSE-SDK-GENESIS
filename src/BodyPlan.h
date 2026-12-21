@@ -339,8 +339,8 @@ inline I trunkLength(I massMg,I stocky) {
 }
 
 struct Costs {
-    I skeleton=0, legs=0, wings=0, warmth=0, cover=0, life=0;   // life: breathing, sight and food of the form
-    I total() const { return skeleton+legs+wings+warmth+cover+life; }
+    I skeleton=0, legs=0, load=0, wings=0, warmth=0, cover=0, life=0;   // load: weight on each leg; life: breathing, sight and food of the form
+    I total() const { return skeleton+legs+load+wings+warmth+cover+life; }
 };
 
 // Flight power index, Earth crow 1000: gravity^1.5, thin air, wind, size^0.5.
@@ -362,14 +362,15 @@ inline I skeletonCost(Skeleton s,Niche n,I L,const Factors& f) {
     }
     return c;
 }
-inline I legsCost(int pairs,Niche n,Skeleton s,I L,const Factors& f) {
+// The weight the legs share, length x gravity.
+inline I loadCost(int pairs,I L,const Factors& f) { return pairs<=0 ? 0 : L*f.gravity/1000*35/100/pairs; }
+inline I legsCost(int pairs,Niche n,Skeleton s,I L) {
     if (pairs<=0) return 0;
     const I overhead=n==Niche::flyer ? 200 : 100;   // every leg is weight in flight
-    const I load=L*f.gravity/1000;
     // Dynamic balance needs a big brain; small or simple bodies stand on tripods.
     const I neural=s==Skeleton::endo ? L : L/8;
     const I b1=300*100/(100+neural), b2=150*100/(100+neural);
-    return overhead*pairs+load*35/100/pairs+(pairs==1 ? b1 : pairs==2 ? b2 : 0);
+    return overhead*pairs+(pairs==1 ? b1 : pairs==2 ? b2 : 0);
 }
 struct CoverInfo { I insulation, protection, mass; };   // tenths, permille, cost per g
 inline CoverInfo info(Cover c) {
@@ -591,14 +592,15 @@ inline Setting setting(Niche n,const Environment& e) {
     return c;
 }
 
-// Price of one topology in a niche (it must be allowed there).
-inline I cost(const Setting& c,Skeleton s,Thermo t,Cover cover,int legs,int wings,Form form=Form::legged) {
+// Price of one topology in a niche (it must be allowed there), item by item.
+inline Costs costs(const Setting& c,Skeleton s,Thermo t,Cover cover,int legs,int wings,Form form=Form::legged) {
     using namespace detail;
     const Niche n=c.niche;
     const I L=c.lengthMm;
     Costs k;
     k.skeleton=skeletonCost(s,n,L,c.f);
-    k.legs=legsCost(legs,n,s,L,c.f);
+    k.legs=legsCost(legs,n,s,L);
+    k.load=loadCost(legs,L,c.f);
     if (wings) {
         k.wings=250*c.flightPermille/1000;
         if (n==Niche::crawler) k.wings-=130;   // flight spreads a small crawler
@@ -618,11 +620,18 @@ inline I cost(const Setting& c,Skeleton s,Thermo t,Cover cover,int legs,int wing
         case Form::burrowing: k.legs+=digCost(L,c.f); break;
         case Form::flippered:
             k.legs=flipperCost(c.f);
+            k.load=0;
             k.life=swimLife(form,s,c.f);
             break;
     }
     warmthCost(t,cover,n,size,c.f,k,form);
-    return k.total();
+    return k;
+}
+inline Costs costs(const Setting& c,const Option& o) {
+    return costs(c,o.skeleton,o.thermo,o.cover,o.legPairs,o.wingPairs,o.form);
+}
+inline I cost(const Setting& c,Skeleton s,Thermo t,Cover cover,int legs,int wings,Form form=Form::legged) {
+    return costs(c,s,t,cover,legs,wings,form).total();
 }
 inline I cost(const Setting& c,const Option& o) {
     return cost(c,o.skeleton,o.thermo,o.cover,o.legPairs,o.wingPairs,o.form);

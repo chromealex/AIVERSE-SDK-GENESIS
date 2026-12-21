@@ -681,7 +681,9 @@ Value atlasValue(const std::string& args) {
         else if (key=="plans") {
             if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected plans 0 or 1");
             s.plans=v.s=="1";
-        } else if (key=="minds") {
+        } else if (key=="ensemble") s.ensemble.runs=int(integerKey(v,"ensemble",0,4096));
+        else if (key=="ensembleSpread") s.ensemble.spreadPercent=integerKey(v,"ensembleSpread",100,400);
+        else if (key=="minds") {
             if (v.type!=Value::Type::Number || (v.s!="0" && v.s!="1")) throw std::invalid_argument("Expected minds 0 or 1");
             s.minds=v.s=="1";
         } else if (key=="biosphere") {
@@ -698,6 +700,7 @@ Value atlasValue(const std::string& args) {
     HistoryArgs x;
     const auto planetArgs=historyArgs(plugins::json::dump(rest),x,false);
     s.history=x.settings;
+    s.ensemble.seed=x.settings.seed;
     atlas::Input in;
     // A real planet: its exoplanet reply (verdict, why, sources) and its derived conditions.
     Value planetObj=plugins::json::parseOr(planetArgs);

@@ -18,11 +18,17 @@
 // atlas falls back to planet-wide plans (`mode: "planet"`): one climate, cheapest plants,
 // evolved animals of Evolution.h.
 //
+// Every reason carries `evidence`: whether the trait is physics, a pattern checked on Earth, a
+// hypothesis of the model or drawn (Evidence.h), and with `ensemble` its share of many runs with
+// uncertain prices against chance and against other planets (Ensemble.h, docs/evidence.md).
+//
 // Integers only after the exoplanet reply (which is itself byte-identical across numeric
 // modes), so the atlas is too (test atlas_parity).
 #include "AtlasId.h"
 #include "Biome.h"
 #include "BodyPlan.h"
+#include "Ensemble.h"
+#include "Evidence.h"
 #include "Evolution.h"
 #include "History.h"
 #include "PlantPlan.h"
@@ -43,6 +49,7 @@ struct Settings {
     int extinct=24;            // extinct niche holders kept on the tree (most epochs held first), 0..256
     bool plans=true;           // full plan + vector of every species
     std::vector<std::string> resolve;   // saved species ids to find in this atlas (AtlasId.h), up to 64
+    ensemble::Settings ensemble;        // shares of every trait over many runs, variants, planet sliders (Ensemble.h); runs 0: off
     bool minds=false;          // a node for thinking species (ExoplanetMinds.h); real planets only, adds 2-7 s
     bool biosphere=false;      // odds of each stage of life on the tree (ExoplanetBiosphere.h); real planets only, adds 2-7 s
 };
@@ -243,6 +250,17 @@ inline Value animalReasons(const bodyplan::Plan& p,const bodyplan::Option& form,
         if (k==5 && form.wingPairs==0 && p.niche!=Niche::flyer && p.niche!=Niche::crawler) continue;
         out.push(reason(traitName[k],value,because,std::move(d),std::move(src)));
     }
+    // Proportions of the limbs that carry the body.
+    if ((p.niche==Niche::grazer || p.niche==Niche::predator || p.niche==Niche::flyer) && ensemble::limb(p)>0) {
+        const bool wing=p.wingPairs>0;
+        auto d=Value::array();
+        d.push(driver("gravity",fixed(f.gravity)+" g","1.00 g")).push(driver("body length",length(p.lengthMm),""));
+        if (wing) d.push(driver("flight index",fixed(c.flightPermille),"1.00"));
+        out.push(reason("proportions",std::string(wing ? "wings " : "legs ")+length(wing ? p.wingMm : p.legMm)+" long",
+            wing ? "A wing grows with the body and longer where flight is harder (square root of the flight index)." :
+                   "Legs grow with the body, shorter under gravity (g^-0.5); their thickness follows elastic similarity (mass^3/8).",
+            std::move(d),wing ? strings({"bodyplan","flight"}) : strings({"bodyplan","scaling","posture"})));
+    }
     // Eyes and colour.
     {
         auto d=Value::array();
@@ -328,6 +346,12 @@ struct Species {
     std::vector<std::string> formParts;  // mesh form id parts
     std::string legacy;                  // scheme-1 id: a<line>, p<n>, m<n>
     I homeLat=0, homeArea=0;             // home biome, orders species that share an id
+    // What the evidence of its traits is judged on (Evidence.h, Ensemble.h).
+    bodyplan::Environment env;
+    bodyplan::Plan body;                 // animals
+    bodyplan::Option form;
+    plantplan::Plan plant;               // plants
+    int stream=0;                        // species of one biome share its runs
 };
 
 inline std::string place(const biome::Biome& b) {
@@ -349,6 +373,265 @@ inline bool layerAllowed(const Value& exo,const char* layer) {
     for (const auto& p : plants.arr)
         if (p["layer"].s==layer) return p["viable"].type==Value::Type::Bool && p["viable"].b;
     return false;
+}
+
+// ---- evidence --------------------------------------------------------------------------
+// Runs that every species is compared with, made once per atlas, and those of each biome.
+class Trials {
+public:
+    explicit Trials(const ensemble::Settings& s) : s_(s) {
+        if (!on()) return;
+        chance_=ensemble::chance(s);
+        elsewhere_=ensemble::elsewhere(s);
+        plantsElsewhere_=ensemble::plantsElsewhere(s);
+    }
+    bool on() const { return s_.runs>0; }
+    const ensemble::Runs& here(int stream,const bodyplan::Environment& e) {
+        auto it=here_.find(stream);
+        if (it==here_.end()) it=here_.emplace(stream,ensemble::here(e,s_,std::uint64_t(stream+1))).first;
+        return it->second;
+    }
+    const ensemble::PlantRuns& plants(int stream,const bodyplan::Environment& e) {
+        auto it=plants_.find(stream);
+        if (it==plants_.end()) it=plants_.emplace(stream,ensemble::plantsHere(e,s_,std::uint64_t(stream+1))).first;
+        return it->second;
+    }
+    const ensemble::Runs& chance() const { return chance_; }
+    const ensemble::Runs& elsewhere() const { return elsewhere_; }
+    const ensemble::PlantRuns& plantsElsewhere() const { return plantsElsewhere_; }
+    const ensemble::Settings& settings() const { return s_; }
+private:
+    ensemble::Settings s_;
+    ensemble::Runs chance_, elsewhere_;
+    ensemble::PlantRuns plantsElsewhere_;
+    std::map<int,ensemble::Runs> here_;
+    std::map<int,ensemble::PlantRuns> plants_;
+};
+inline constexpr I sizeFactor=1600, eyeFactor=1250, limbFactor=1250;   // a run agrees on a number within this factor
+inline constexpr int colourRuns=128;                                  // pigments are slower than prices
+
+inline Value labelValue(const evidence::Label& l) {
+    auto v=Value::object();
+    v.set("level",Value::string(evidence::name(l.level)));
+    if (!l.rows.empty()) {
+        auto rows=Value::array();
+        for (const auto& r:l.rows) {
+            auto x=Value::object();
+            x.set("row",Value::string(r)).set("agrees",Value::boolean_(evidence::row(r)==1));
+            rows.push(std::move(x));
+        }
+        v.set("rows",std::move(rows));
+    }
+    if (l.outside) v.set("outsideEarth",Value::boolean_(true));
+    return v;
+}
+// Shares in permille; `runs`: runs that filled the niche.
+inline void setShares(Value& v,const ensemble::Count& share,const ensemble::Count& chance,const ensemble::Count& elsewhere) {
+    v.set("share",Value::number(share.permille())).set("chance",Value::number(chance.permille()))
+     .set("elsewhere",Value::number(elsewhere.permille())).set("runs",Value::number(I(share.of)));
+}
+inline void judge(Value& v,const ensemble::Count& share,const ensemble::Count& chance,const ensemble::Count& elsewhere) {
+    setShares(v,share,chance,elsewhere);
+    v.set("verdict",Value::string(ensemble::verdict(share,chance,elsewhere)));
+}
+inline int traitIndex(const std::string& t) {
+    for (int k=0;k<6;++k) if (t==traitName[k]) return k;
+    return -1;
+}
+
+inline void animalEvidence(Species& sp,Trials& trials) {
+    using namespace ensemble;
+    const auto i=std::size_t(sp.body.niche);
+    const bodyplan::Plan& p=sp.body;
+    const I limbs=limb(p);
+    const std::string topology=evolution::topology(sp.form);
+    for (auto& [key,list]:sp.value.obj) if (key=="reasons") for (auto& r:list.arr) {
+        const std::string t=r["trait"].s;
+        auto v=labelValue(evidence::animal(t,p,sp.env));
+        if (trials.on() && v["level"].s!="drawn") {
+            const auto& runs=trials.here(sp.stream,sp.env);
+            const auto& a=runs.held[i];
+            const auto& b=trials.chance().held[i];
+            const auto& c=trials.elsewhere().held[i];
+            const int k=traitIndex(t);
+            const auto all=[&](auto agrees,bool number) {
+                const auto away=count(c,agrees);
+                judge(v,count(a,agrees),number ? away : count(b,agrees),away);
+            };
+            if (k>=0) all([&](const Sample& x){ return trait(x.form,k)==trait(sp.form,k); },false);
+            else if (t=="history") all([&](const Sample& x){ return evolution::topology(x.form)==topology; },false);
+            else if (t=="size") all([&](const Sample& x){ return near(x.massMg,p.massMg,sizeFactor); },true);
+            else if (t=="eyes") all([&](const Sample& x){ return near(x.eyePermille,p.eyePermille,eyeFactor); },true);
+            else if (t=="proportions") all([&](const Sample& x){ return near(x.limbPermille,limbs,limbFactor); },true);
+            else if (t=="place")   // the niche is filled at all
+                setShares(v,{int(a.size()),runs.runs},{int(b.size()),trials.chance().runs},{int(c.size()),trials.elsewhere().runs});
+        }
+        r.set("evidence",std::move(v));
+    }
+    auto drawn=Value::array();
+    for (const char* d:evidence::drawn(p)) drawn.push(Value::string(d));
+    sp.value.set("drawn",std::move(drawn));
+    if (!trials.on()) return;
+    // The likeliest bodies of the niche here, the shown one marked.
+    const auto& runs=trials.here(sp.stream,sp.env);
+    const auto list=variants(runs.held[i]);
+    auto out=Value::array();
+    bool shown=false;
+    const auto push=[&](const Variant& x) {
+        const auto t=evolution::topology(x.form);
+        const auto& all=trials.chance().held[i];
+        auto v=Value::object();
+        v.set("topology",Value::string(t)).set("share",Value::number(Count{x.runs,int(runs.held[i].size())}.permille()))
+         .set("chance",Value::number(count(all,[&](const Sample& y){ return evolution::topology(y.form)==t; }).permille()))
+         .set("massMg",Value::number(x.massMg)).set("shown",Value::boolean_(t==topology))
+         .set("description",Value::string(bodyplan::describe(bodyplan::develop(p.niche,sp.env,x.form))));
+        shown=shown || t==topology;
+        out.push(std::move(v));
+    };
+    for (std::size_t k=0;k<list.size() && k<8;++k) if (list[k].runs*100>=int(runs.held[i].size())) push(list[k]);
+    if (!shown) {
+        Variant own{sp.form,0,p.massMg};
+        for (const auto& x:list) if (evolution::topology(x.form)==topology) own=x;
+        push(own);
+    }
+    sp.value.set("variants",std::move(out));
+}
+
+inline void plantEvidence(Species& sp,Trials& trials) {
+    using namespace ensemble;
+    const auto& p=sp.plant;
+    const auto i=std::size_t(p.layer);
+    const auto same=[&](const plantplan::Form& f){ return f.habit==p.habit && f.stem==p.stem && f.leaf==p.leaf; };
+    // Nothing decides between a layer's forms once the prices are dealt at random.
+    const Count byChance{1,int(plantplan::forms(p.layer).size())};
+    for (auto& [key,list]:sp.value.obj) if (key=="reasons") for (auto& r:list.arr) {
+        const std::string t=r["trait"].s;
+        auto v=labelValue(evidence::plant(t,sp.env));
+        if (trials.on()) {
+            const auto& runs=trials.plants(sp.stream,sp.env);
+            const auto& a=runs.held[i];
+            const auto& c=trials.plantsElsewhere().held[i];
+            if (t=="form") {
+                const auto agrees=[&](const PlantSample& x){ return same(x.form); };
+                const auto share=count(a,agrees);
+                // The odds are exact: give them the weight of as many runs.
+                judge(v,share,{share.of/byChance.of,share.of/byChance.of*byChance.of},count(c,agrees));
+            } else if (t=="height") {
+                const auto agrees=[&](const PlantSample& x){ return near(x.heightMm,p.heightMm,sizeFactor); };
+                const auto away=count(c,agrees);
+                judge(v,count(a,agrees),away,away);
+            } else if (t=="place") {
+                const Count away{int(c.size()),trials.plantsElsewhere().runs};
+                setShares(v,{int(a.size()),runs.runs},away,away);
+            } else if (t=="colour") {
+                // The same words for the colour, with the star's red share, the air and the
+                // photosynthesis edge a little off; elsewhere: under any planet's light.
+                const std::string want=pigment::words(p.leafColor);
+                const auto looks=[&](const bodyplan::Environment& e) {
+                    return pigment::words(plantplan::pigment(p.leaf,p.layer,plantplan::factors(e),e))==want;
+                };
+                Count here{0,colourRuns}, away{0,colourRuns};
+                for (int k=0;k<colourRuns;++k) {
+                    Random q(ensemble::detail::seed(trials.settings(),0xc0106,k));
+                    auto e=sp.env;
+                    e.red_permille=std::clamp<I>(e.red_permille*(950+q.below(101))/1000,1,999);
+                    e.oxygen_permille=std::clamp<I>(bodyplan::mul(e.oxygen_permille,draw(q,trials.settings().spreadPercent)),0,1000);
+                    e.edge_nm+=q.below(41)-20;
+                    here.agree+=looks(e);
+                    Random any(ensemble::detail::seed(trials.settings(),0xe15e,k));
+                    away.agree+=looks(anyPlanet(any));
+                }
+                judge(v,here,away,away);
+            }
+        }
+        r.set("evidence",std::move(v));
+    }
+    auto drawn=Value::array();
+    for (const char* d:evidence::drawnPlant()) drawn.push(Value::string(d));
+    sp.value.set("drawn",std::move(drawn));
+    if (!trials.on()) return;
+    const auto& a=trials.plants(sp.stream,sp.env).held[i];
+    std::vector<std::pair<int,plantplan::Form>> list;
+    for (const auto& f:plantplan::forms(p.layer)) {
+        const int n=count(a,[&](const PlantSample& x){ return x.form.habit==f.habit && x.form.stem==f.stem && x.form.leaf==f.leaf; }).agree;
+        if (n*100>=int(a.size()) || same(f)) list.push_back({n,f});
+    }
+    std::stable_sort(list.begin(),list.end(),[](const auto& x,const auto& y){ return x.first>y.first; });
+    auto out=Value::array();
+    for (const auto& [n,f]:list) {
+        auto v=Value::object();
+        v.set("topology",Value::string(std::string(plantplan::name(f.habit))+"/"+plantplan::name(f.stem)+"/"+plantplan::name(f.leaf)))
+         .set("share",Value::number(Count{n,int(a.size())}.permille())).set("chance",Value::number(byChance.permille()))
+         .set("shown",Value::boolean_(same(f)));
+        out.push(std::move(v));
+    }
+    sp.value.set("variants",std::move(out));
+}
+
+// What the cheapest body becomes when one number of the planet moves and the rest stay (no
+// climate follows the change: this shows the body model alone).
+struct Slider { const char* key; I bodyplan::Environment::* field; bool step; };
+inline constexpr Slider sliders[]{{"gravityMilliG",&bodyplan::Environment::gravity_mg,false},{"pressurePa",&bodyplan::Environment::pressure_Pa,false},
+    {"oxygenPermille",&bodyplan::Environment::oxygen_permille,false},{"lightPermille",&bodyplan::Environment::light_permille,false},
+    {"rainMm",&bodyplan::Environment::rain_mm,false},{"temperatureC",&bodyplan::Environment::temperature_C,true}};
+inline Value slidersValue(const Species& sp) {
+    static constexpr I factors[]{250,500,707,1000,1414,2000,4000}, steps[]{-30,-20,-10,0,10,20,30};
+    const bool animal=sp.kingdom=="animal";
+    auto out=Value::object();
+    for (const auto& s:sliders) {
+        auto values=Value::array(), body=Value::array(), size=Value::array();
+        for (int k=0;k<7;++k) {
+            auto e=sp.env;
+            I& x=e.*(s.field);
+            x=s.step ? x+steps[k] : x*factors[k]/1000;
+            if (s.field==&bodyplan::Environment::oxygen_permille) x=std::min<I>(x,1000);
+            values.push(Value::number(x));
+            if (animal) {
+                const auto c=bodyplan::setting(sp.body.niche,e);
+                if (!c.viable) { body.push(Value()); size.push(Value()); continue; }
+                const auto best=bodyplan::options(c).front();
+                body.push(Value::string(evolution::topology(best)));
+                const bool cold=(sp.body.niche==Niche::grazer || sp.body.niche==Niche::predator) &&
+                    best.skeleton==bodyplan::Skeleton::endo && best.thermo==bodyplan::Thermo::ectotherm;
+                size.push(Value::number(cold ? bodyplan::coldBloodedMass(c.massMg) : c.massMg));
+            } else {
+                const auto f=plantplan::factors(e);
+                const plantplan::Form* best=nullptr;
+                I low=0;
+                const auto forms=plantplan::forms(sp.plant.layer);
+                for (const auto& form:forms) { const I c=plantplan::cost(form,sp.plant.layer,f); if (!best || c<low) { best=&form; low=c; } }
+                const I h=plantplan::height(sp.plant.layer,*best,f);
+                if (!ensemble::detail::grows(sp.plant.layer,h,f)) { body.push(Value()); size.push(Value()); continue; }
+                body.push(Value::string(std::string(plantplan::name(best->habit))+"/"+plantplan::name(best->stem)+"/"+plantplan::name(best->leaf)));
+                size.push(Value::number(h));
+            }
+        }
+        auto v=Value::object();
+        v.set("values",std::move(values)).set("body",std::move(body)).set(animal ? "massMg" : "heightMm",std::move(size));
+        out.set(s.key,std::move(v));
+    }
+    return out;
+}
+
+inline Value evidenceValue(const ensemble::Settings& s) {
+    auto out=Value::object();
+    auto levels=Value::object();
+    for (auto l:{evidence::Level::physics,evidence::Level::pattern,evidence::Level::hypothesis,evidence::Level::drawn})
+        levels.set(evidence::name(l),Value::string(evidence::meaning(l)));
+    auto parts=Value::object();
+    for (const auto& p:evidence::parts) parts.set(p.part,Value::string(p.trait));
+    out.set("levels",std::move(levels)).set("parts",std::move(parts));
+    if (s.runs>0) {
+        auto e=Value::object();
+        e.set("runs",Value::number(I(s.runs))).set("spreadPercent",Value::number(s.spreadPercent)).set("seed",Value::number(I(s.seed)))
+         .set("sizeFactor",Value::number(sizeFactor)).set("eyeFactor",Value::number(eyeFactor)).set("limbFactor",Value::number(limbFactor))
+         .set("share",Value::string("Runs on this planet that give the trait, every price of the model off by up to the spread."))
+         .set("chance",Value::string("The same with the prices dealt to the bodies at random: the rules of the niche and luck. For numbers, plant places and colours: other planets."))
+         .set("elsewhere",Value::string("The same rules on planets drawn at random."))
+         .set("note",Value::string("Robust in this model, not true: the spread is a choice, and the planet's own numbers are taken as known."));
+        out.set("ensemble",std::move(e));
+    }
+    return out;
 }
 
 inline Value build(const Input& in,const Settings& s) {
@@ -453,6 +736,7 @@ inline Value build(const Input& in,const Settings& s) {
             if (sp.value.type==Value::Type::Null || weight>sp.weight) {
                 sp.weight=weight;
                 sp.place=where;
+                sp.env=e; sp.plant=p; sp.stream=biomeId;
                 auto v=plugins::json::parseOr(plantplan::json(p));
                 v.set("reasons",plantReasons(p,e,where));
                 if (s.plans) sp.vector=plantplan::vector(p);
@@ -506,6 +790,7 @@ inline Value build(const Input& in,const Settings& s) {
                     sp.biomes.push_back(b.id);
                     sp.place=place(b);
                     sp.weight=l.abundance;
+                    sp.env=e; sp.body=plan; sp.form=l.form; sp.stream=b.id;
                     auto v=plugins::json::parseOr(bodyplan::json(plan));
                     v.set("line",Value::number(I(id))).set("topology",Value::string(evolution::topology(l.form)))
                      .set("born",Value::number(I(l.born))).set("since",Value::number(I(l.heldFrom))).set("abundance",Value::number(l.abundance))
@@ -593,6 +878,7 @@ inline Value build(const Input& in,const Settings& s) {
                 sp.group=bodyplan::name(plan.niche);
                 sp.place="the whole planet";
                 sp.weight=l.abundance;
+                sp.env=in.env; sp.body=plan; sp.form=l.form; sp.stream=-1;
                 auto v=plugins::json::parseOr(bodyplan::json(plan));
                 v.set("line",Value::number(I(id))).set("topology",Value::string(evolution::topology(l.form)))
                  .set("born",Value::number(I(l.born))).set("abundance",Value::number(l.abundance))
@@ -608,6 +894,14 @@ inline Value build(const Input& in,const Settings& s) {
                 species.push_back(std::move(sp));
             }
         }
+    }
+    // What every trait rests on.
+    Trials trials(species.empty() || !(plantsOn || animalsOn) ? ensemble::Settings{} : s.ensemble);
+    for (auto& sp : species) {
+        if (sp.kingdom=="animal") animalEvidence(sp,trials);
+        else if (sp.kingdom=="plant") plantEvidence(sp,trials);
+        else for (auto& [key,list] : sp.value.obj) if (key=="reasons") for (auto& r : list.arr) r.set("evidence",labelValue({}));
+        if (trials.on() && sp.kingdom!="microbe") sp.value.set("sliders",slidersValue(sp));
     }
     // Stable ids (scheme 2, AtlasId.h): from what the species is, not from its line number or
     // position. Animals of the biome model add their home biome: the largest one their line holds.
@@ -667,6 +961,45 @@ inline Value build(const Input& in,const Settings& s) {
          .set("representative",Value::string(species[rep].id)).set("species",std::move(list)).set("legacyId",Value::string(legacy));
         if (s.plans && !species[rep].vector.empty()) f.set("vector",plugins::json::parseOr(species[rep].vector));
         formsOut.push(std::move(f));
+    }
+    // Bodies the ensemble also gives: one vector per body for the pictures of the variants,
+    // the commonest of each niche or layer. A body some species already has is drawn as its form.
+    auto variantsOut=Value::array();
+    if (trials.on() && s.plans) {
+        struct Seen { std::string group, topology; I share=0; std::size_t species=0; };
+        std::map<std::string,Seen> seen;
+        for (std::size_t k=0;k<species.size();++k) for (const auto& x : species[k].value["variants"].arr) {
+            const auto key=species[k].group+"/"+x["topology"].s;
+            const I share=x["share"].i64();
+            auto [it,added]=seen.emplace(key,Seen{species[k].group,x["topology"].s,share,k});
+            if (!added && share>it->second.share) it->second={species[k].group,x["topology"].s,share,k};
+        }
+        std::vector<Seen> list;
+        for (const auto& [_,x] : seen) list.push_back(x);
+        std::stable_sort(list.begin(),list.end(),[](const Seen& a,const Seen& b){ return a.group!=b.group ? a.group<b.group : a.share>b.share; });
+        std::map<std::string,int> perGroup;
+        for (const auto& x : list) {
+            const auto& sp=species[x.species];
+            auto v=Value::object();
+            v.set("id",Value::string("v."+atlasid::slug(x.group)+"."+atlasid::slug(x.topology))).set("kingdom",Value::string(sp.kingdom))
+             .set("group",Value::string(x.group)).set("topology",Value::string(x.topology)).set("share",Value::number(x.share));
+            std::string drawnAs;
+            for (std::size_t k=0;k<species.size() && drawnAs.empty();++k) if (species[k].group==x.group && formOf.count(k)) {
+                const auto& y=species[k];
+                const auto own=y.kingdom=="animal" ? evolution::topology(y.form) :
+                    std::string(plantplan::name(y.plant.habit))+"/"+plantplan::name(y.plant.stem)+"/"+plantplan::name(y.plant.leaf);
+                if (own==x.topology) drawnAs=formOf[k];
+            }
+            if (!drawnAs.empty()) v.set("mesh",Value::string(drawnAs));
+            else if (perGroup[x.group]++<6 && sp.kingdom=="animal") {
+                for (const auto& o : bodyplan::options(bodyplan::setting(sp.body.niche,sp.env))) if (evolution::topology(o)==x.topology) {
+                    const auto plan=bodyplan::develop(sp.body.niche,sp.env,o);
+                    v.set("vector",plugins::json::parseOr(bodyplan::vector(plan)));
+                    break;
+                }
+            }
+            variantsOut.push(std::move(v));
+        }
     }
     auto speciesOut=Value::array();
     for (std::size_t k=0;k<species.size();++k) {
@@ -765,7 +1098,9 @@ inline Value build(const Input& in,const Settings& s) {
         out.set("biosphere",*b);
     }
     out.set("biomes",std::move(biomesOut)).set("tree",std::move(tree)).set("species",std::move(speciesOut))
-       .set("forms",std::move(formsOut)).set("sources",std::move(src));
+       .set("forms",std::move(formsOut)).set("evidence",evidenceValue(trials.settings()));
+    if (trials.on() && s.plans) out.set("variantForms",std::move(variantsOut));
+    out.set("sources",std::move(src));
     if (!s.resolve.empty()) {
         std::vector<std::string> ids, legacyIds;
         for (const auto& sp : species) { ids.push_back(sp.id); legacyIds.push_back(sp.legacy); }

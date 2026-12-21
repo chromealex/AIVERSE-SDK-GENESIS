@@ -156,8 +156,23 @@ inline const Option* repair(const std::vector<Option>& table,const Option& m,Kep
 }
 } // namespace detail
 
-// Run the radiation on a planet.
-inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
+// What every body costs: the planet's own prices, or prices a study has changed (Ensemble.h).
+struct Prices {
+    std::array<std::vector<Option>,5> table;   // by niche, cheapest first
+    std::array<bool,5> viable{};
+};
+inline Prices prices(const bodyplan::Environment& e) {
+    Prices p;
+    for (auto n:bodyplan::niches) {
+        const auto c=bodyplan::setting(n,e);
+        p.viable[std::size_t(n)]=c.viable;
+        p.table[std::size_t(n)]=bodyplan::options(c);
+    }
+    return p;
+}
+
+// Run the radiation at these prices.
+inline History run(const Prices& prices,const Settings& settings={}) {
     using namespace detail;
     History h;
     h.settings=settings;
@@ -170,13 +185,8 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
     std::vector<Intervention> acts=settings.interventions;
     std::stable_sort(acts.begin(),acts.end(),[](const Intervention& a,const Intervention& b){ return a.epoch<b.epoch; });
     std::size_t nextAct=0;
-    std::array<std::vector<Option>,5> table;
-    std::array<bool,5> viable{};
-    for (auto n:bodyplan::niches) {
-        const auto c=bodyplan::setting(n,e);
-        viable[std::size_t(n)]=c.viable;
-        table[std::size_t(n)]=bodyplan::options(c);
-    }
+    const auto& table=prices.table;
+    const auto& viable=prices.viable;
     Random rng(settings.seed);
 
     // The founder: small, soft, cold-blooded, limbless; in the sea if there is one.
@@ -385,6 +395,9 @@ inline History run(const bodyplan::Environment& e,const Settings& settings={}) {
     for (auto n:bodyplan::niches) h.species[std::size_t(n)]=dominant(n);
     return h;
 }
+
+// Run the radiation on a planet.
+inline History run(const bodyplan::Environment& e,const Settings& settings={}) { return run(prices(e),settings); }
 
 // Ancestors of a line, oldest first, ending with the line itself.
 inline std::vector<int> ancestry(const History& h,int id) {
