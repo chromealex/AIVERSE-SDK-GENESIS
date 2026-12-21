@@ -132,6 +132,8 @@ inline bodyplan::Environment readEnvironment(const plugins::json::Value& planet)
     e.locked=num(planet,"locked",0) ? 1 : 0;
     e.carbon_ppm=num(planet,"carbonDioxidePpm",e.carbon_ppm);
     e.edge_nm=num(planet,"photosynthesisEdgeNm",750);
+    // In an atlas reply's `environment` only (Atlas.h); the `planet` block of a world has none of them.
+    e.molar_mg=num(planet,"molarMg",e.molar_mg); e.day_hours=num(planet,"dayHours",e.day_hours); e.swing_C=num(planet,"swingC",e.swing_C);
     return e;
 }
 

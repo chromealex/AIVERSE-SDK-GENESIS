@@ -26,6 +26,7 @@
 #include "MorphCoat.h"
 #include "MorphFace.h"
 #include "MorphFur.h"
+#include "MorphMeasure.h"
 #include <optional>
 #include <chrono>
 #include <cstdio>
@@ -41,6 +42,25 @@ namespace mo = aiverse::genesis::morph;
 inline const std::vector<double>& ladder() {
     static const std::vector<double> rungs{1.0,1.2,.8,1.4,.9,1.6,.7,1.1,.5};
     return rungs;
+}
+
+// What the mechanics check (Mechanics.h) cannot see on the mesh: the planet and the animal's plan.
+struct Judge {
+    mechanics::World world;
+    double massKg=0;          // of the plan, 0 = unknown
+    bool endotherm=true, water=false, hydrostatic=false, exoskeleton=false;
+    double furM=0;            // coat depth, 0 = as drawn
+};
+inline Judge judge(const bodyplan::Plan& p,const bodyplan::Environment& e) {
+    Judge j;
+    j.world=mechanics::world(e);
+    j.massKg=double(p.massMg)*1e-6;
+    j.endotherm=p.thermo==bodyplan::Thermo::endotherm;
+    j.water=p.niche==bodyplan::Niche::swimmer;
+    j.hydrostatic=p.skeleton==bodyplan::Skeleton::hydro;
+    j.exoskeleton=p.skeleton==bodyplan::Skeleton::exo;
+    if (p.hibernates) j.world.winterC=j.world.meanC;   // sleeps through the winter in a shelter
+    return j;
 }
 
 struct Options {
@@ -78,6 +98,7 @@ struct Options {
     bool fur=false;
     std::optional<mo::CoatLook> hair;   // the fur look when there is no coat reply (the player's hair)
     mo::FurOptions furOptions;
+    std::optional<Judge> judge;         // measure the finished body and check that it can live (Mechanics.h)
 };
 
 struct Result {
@@ -99,6 +120,8 @@ struct Result {
     int targets=0, shellFaces=0, cards=0;   // blendshapes, fur shell faces, feather cards
     double lift=0;                       // origin offset applied for an engine export (metres)
     mo::UsdFiles usd;                    // Options::usd
+    std::optional<mechanics::Body> body;       // Options::judge: what the mesh measures
+    std::optional<mechanics::Report> mechanics;   // and whether that body can live on its planet
 };
 
 using mo::folded;
@@ -209,6 +232,18 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         for (auto c:skinFace) clips.push_back(std::move(c));
     }
     mo::emotionFaces(targets,clips);
+    if (o.judge && !plan.parts.at(0).plant) {
+        mo::MeasureOptions mopt;
+        mopt.insulation=o.judge->furM>0 ? o.judge->furM : o.coat ? o.coat->lengthM : 0;
+        auto b=mo::measureBody(plan,surface,skin,clips,walking,mopt);
+        b.plannedMass=o.judge->massKg;
+        b.endotherm=o.judge->endotherm;
+        b.hydrostatic=o.judge->hydrostatic;
+        b.exoskeleton|=o.judge->exoskeleton;
+        if (o.judge->water) b.medium=mechanics::Medium::water, b.wings=mechanics::Wings::none;
+        r.mechanics=mechanics::check(b,o.judge->world);
+        r.body=std::move(b);
+    }
     mo::tuckLegs(plan,skin,clips,walking);   // flyers fold their walking legs in flight clips
     mo::GlbAsset asset;
     // Fur and feathers last: they copy the skin, the blendshape offsets and the coat colours.

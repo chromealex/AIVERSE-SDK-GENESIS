@@ -372,7 +372,8 @@ inline Value build(const Input& in,const Settings& s) {
             v.set("id",Value::number(I(b.id))).set("kind",Value::string(biome::name(b.kind))).set("zone",Value::string(b.zone))
              .set("hemisphere",Value::number(I(b.hemisphere))).set("latMeanTenths",Value::number(b.latMeanTenths))
              .set("areaPpm",Value::number(b.areaPpm))
-             .set("meanTenthsC",Value::number(b.meanMilliC/100)).set("rainMm",Value::number(b.rainYearMm))
+             .set("meanTenthsC",Value::number(b.meanMilliC/100))
+             .set("coldestTenthsC",Value::number(*std::min_element(b.tempMilliC.begin(),b.tempMilliC.end())/100)).set("rainMm",Value::number(b.rainYearMm))
              .set("nppGm2",Value::number(b.nppGm2)).set("marine",Value::boolean_(biome::marine(b.kind)));
             biomesOut.push(std::move(v));
         }
@@ -694,7 +695,8 @@ inline Value build(const Input& in,const Settings& s) {
        .set("lightPermille",Value::number(e.light_permille)).set("redPermille",Value::number(e.red_permille))
        .set("radiationPermille",Value::number(e.radiation_permille)).set("magneticPermille",Value::number(e.magnetic_permille))
        .set("oceanPermille",Value::number(e.ocean_permille)).set("rainMm",Value::number(e.rain_mm))
-       .set("locked",Value::boolean_(e.locked!=0)).set("carbonDioxidePpm",Value::number(e.carbon_ppm));
+       .set("locked",Value::boolean_(e.locked!=0)).set("carbonDioxidePpm",Value::number(e.carbon_ppm))
+       .set("molarMg",Value::number(e.molar_mg)).set("dayHours",Value::number(e.day_hours)).set("swingC",Value::number(e.swing_C));
     out.set("environment",std::move(env));
     if (in.exoplanet.isObject()) {
         auto x=Value::object();
