@@ -31,9 +31,13 @@ struct MorphTarget {
 
 // A coarser level of detail: the same vertex table drawn with fewer materials (the fur shells of
 // MorphFur.h drop out first). The engine switches below maxPixels of screen height (extras aiverseLods).
+// Or a coarser index list over the same vertex table (MorphLod.h): indices (3 per face) with each
+// face's material; `materials` is then ignored.
 struct GlbLod {
     std::vector<int> materials;    // material indices kept
     double maxPixels = 0;
+    std::vector<int> indices;      // non-empty: this level's own faces
+    std::vector<int> faceMaterials;
 };
 
 namespace glbd {
@@ -420,7 +424,7 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         double previous = INFINITY;
         for (size_t l = 0; l < asset_.lods.size(); ++l) {
             const auto& lod = asset_.lods[l];
-            require(lod.maxPixels > 0 && lod.maxPixels < previous && !lod.materials.empty(), "LOD thresholds");
+            require(lod.maxPixels > 0 && lod.maxPixels < previous && (!lod.materials.empty() || !lod.indices.empty()), "LOD thresholds");
             previous = lod.maxPixels;
             J level;
             level["mesh"] = l + 1;
@@ -434,10 +438,28 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         J m;
         if (named) m["name"] = asset_.name + "_lod" + std::to_string(meshes.size());
         J::Arr prims;
-        for (int k : lod.materials) {
-            require(k >= 0 && k < (int)primitives.size(), "LOD material");
-            prims.push_back(primitives[size_t(k)]);
-        }
+        if (!lod.indices.empty()) {
+            require(lod.indices.size() == 3*lod.faceMaterials.size(), "LOD faces");
+            for (size_t mat = 0; mat < primitives.size(); ++mat) {
+                std::vector<double> idx;
+                for (size_t f = 0; f < lod.faceMaterials.size(); ++f)
+                    if (lod.faceMaterials[f] == int(mat))
+                        for (int j = 0; j < 3; ++j) {
+                            const int v = lod.indices[3*f + size_t(j)];
+                            require(v >= 0 && size_t(v) < count, "LOD index");
+                            idx.push_back(v);
+                        }
+                if (idx.empty()) continue;
+                J p = primitives[mat];
+                p["indices"] = w.attribute(idx, 1, "SCALAR", 5125, 34963);
+                prims.push_back(p);
+            }
+            require(!prims.empty(), "LOD without faces");
+        } else
+            for (int k : lod.materials) {
+                require(k >= 0 && k < (int)primitives.size(), "LOD material");
+                prims.push_back(primitives[size_t(k)]);
+            }
         m["primitives"] = J(prims);
         if (!targets.empty()) {
             m["weights"] = J(targetWeights);
