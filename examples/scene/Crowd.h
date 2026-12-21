@@ -573,6 +573,7 @@ public:
         }
         k.rig=d.rig;
         k.body=std::move(d.body);
+        k.body->anim.setActions(gravityG,k.body->hip,k.body->speed);
         return k.bytes;
     }
     int skinnedReady() const { int n=0; for (const auto& s:skinned_) n+=s.body!=nullptr; return n; }
@@ -598,7 +599,7 @@ public:
             releaseCopies(dev,s);
             scene::releaseBody(dev,s.body);
         }
-        skinned_.clear(); breeds_.clear(); strides_.clear(); anim_.clearTracks();
+        skinned_.clear(); breeds_.clear(); strides_.clear(); tilts_.clear(); anim_.clearTracks();
     }
 
     // `dt`: seconds since the last draw, for the clip each real body plays (src/Animate.h).
@@ -643,7 +644,8 @@ public:
                 continue;
             }
             render::ModelDraw d;
-            d.world=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw)*mat4::scale({in.scale,in.scale,in.scale});
+            d.world=mat4::translate({in.x,in.y+in.hop,in.z})*mat4::rotateY(-in.yaw)*mat4::rotateZ(std::atan(in.grade))*
+                    mat4::scale({in.scale,in.scale,in.scale});
             d.tint=b.tinted && !coats_.empty() ? coats_[in.line%coats_.size()] : b.tint;
             d.flags=in.lod>=2 ? render::kDrawNoCastShadow : 0;
             if (in.lod<=1) {
@@ -657,23 +659,36 @@ public:
             ++st.lod[in.lod];
         }
         std::erase_if(strides_,[this](const auto& entry) { return entry.second.frame!=drawFrame_; });
+        std::erase_if(tilts_,[this](const auto& entry) { return entry.second.frame!=drawFrame_; });
         st.us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-t0).count();
         return st;
     }
     std::size_t tracked() const { return anim_.tracked(); }
     Animator& animator() { return anim_; }
+    // A real body is baked for this animal and loads when it is on screen (else primitives).
+    bool bodyReady(const living::World& w,const living::Instance& in) const {
+        const auto n=w.species()[in.species].niche;
+        int bi=regional(n,in.biome);
+        if (bi<0 || !skinned_[std::size_t(bi)].ready) bi=breedFor(n,in.line);
+        return bi>=0 && skinned_[std::size_t(bi)].ready;
+    }
 
 private:
     Animator anim_;
     std::uint64_t drawFrame_=0;
     std::unordered_map<std::uint64_t,footing::Stride> strides_;
+    // Nose-up angle of a walker's body, eased between the pose planted on a slope and those that
+    // are not (a leap, digging, climbing far away).
+    struct Tilt { float angle=0; std::uint64_t frame=0; };
+    std::unordered_map<std::uint64_t,Tilt> tilts_;
 
     // The clip a real body plays now, from the animal's speed, turn, climb, medium and act.
     animate::Sample choose(const BakedBody& b,const living::Instance& in,const living::Species& sp) {
         const auto medium=sp.niche==Niche::swimmer ? animate::Medium::water
                         : sp.niche==Niche::flyer && in.speed>.05f ? animate::Medium::air : animate::Medium::ground;
         return anim_.choose(b,in.id,in.speed,in.yaw,in.y,medium,animate::moodOf(int(in.act)),
-                            float(sp.behave.cruiseMmS)*.001f*in.scale,in.scale);
+                            float(sp.behave.cruiseMmS)*.001f*in.scale,in.scale,
+                            animate::Action(in.motion),in.motionT);
     }
     struct Skinned {
         footing::Rig rig;
@@ -716,7 +731,20 @@ private:
         const auto& b=*k.body;
         const bool centred=sp.niche==Niche::flyer || sp.niche==Niche::swimmer;
         const animate::Sample a=choose(b,in,sp);
-        const mat4 root=mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw);
+        const bool climbing=in.motion==traverse::Motion::climb;
+        // The Jump clip carries the arc; a body without it is lifted along the arc instead.
+        const float hop=a.clipA>=0 && a.clipA==b.anim.jump ? 0.f : in.hop;
+        const mat4 upright=mat4::translate({in.x,in.y+hop,in.z})*mat4::rotateY(-in.yaw);
+        mat4 root=upright;
+        Tilt* tilt=nullptr;
+        if (!centred) {
+            const auto [it,fresh]=tilts_.try_emplace(in.id);
+            tilt=&it->second;
+            tilt->frame=drawFrame_;
+            const float goal=std::atan(in.grade);
+            tilt->angle=fresh ? goal : tilt->angle+(goal-tilt->angle)*(1.f-std::exp(-dt/.1f));
+            root=upright*mat4::rotateZ(tilt->angle);
+        }
         // A little brightness variation per animal so a herd of one line does not read as clones.
         const float v=.9f+.2f*living::detail::unit(living::detail::mix(in.id));
         const bool cpu=(in.lod==0 && allowFull) || !k.baked;
@@ -739,11 +767,11 @@ private:
                 render::Pose pose;
                 poseBody(b,a,pose);
                 const bool trace=logFeet && watch==in.id;
-                std::array<float3,4> before,soleBefore;
+                std::array<float3,footing::kMaxLegs> before,soleBefore;
                 if (trace) {
                     render::worldMatrices(*b.model,pose,scratch);
                     const auto model=footing::placement(b,root,in.scale);
-                    for (int i=0;i<4;++i) {
+                    for (int i=0;i<k.rig.legs.count;++i) {
                         const auto& leg=k.rig.legs[i];
                         before[i]=model.transformPoint(footing::point(scratch,leg.tip));
                         if (leg.hasSole) soleBefore[i]=footing::contactPoint(leg,model*scratch[leg.tip],footGround);
@@ -751,13 +779,19 @@ private:
                 }
                 footing::Motion motion{in.speed,dt,gravityG,outerStride,bankTurns};
                 motion.support(b,k.rig,a,walkRecovery && turnStride,terrainSupport);
-                const auto adjusted=footing::plant(b,k.rig,stride,footGround,root,in.scale,weight,pose,scratch,
+                motion.climbing=climbing;
+                // Planting tilts the body to the ground by its weight; carry on from that angle later.
+                const float c=std::cos(in.yaw), n=std::sin(in.yaw), span=std::max(.2f,k.rig.legs[0].height*in.scale);
+                const float slope=std::atan((footGround(in.x+c*span,in.z+n*span)-footGround(in.x-c*span,in.z-n*span))/(2*span));
+                tilt->angle=climbing ? slope : weight*std::clamp(slope,-.55f,.55f);
+                const mat4 stand=climbing && weight<1 ? upright*mat4::rotateZ((1-weight)*slope) : upright;
+                const auto adjusted=footing::plant(b,k.rig,stride,footGround,stand,in.scale,weight,pose,scratch,
                                                    turnStride,motion);
                 drawPosed(r,b,adjusted,pose,look,Anchor::ground,scratch,{v,v,v,1});
                 if (trace) {
                     std::printf("wild-bank %.6f %.6f %.6f\n",stride.turn.applied,stride.turn.curvature,in.speed);
                     const auto model=footing::placement(b,adjusted,in.scale);
-                    for (int i=0;i<4;++i) {
+                    for (int i=0;i<k.rig.legs.count;++i) {
                         const auto& leg=k.rig.legs[i];
                         const auto p=before[i], q=model.transformPoint(footing::point(scratch,leg.tip));
                         const float sole=(leg.restY-b.ground)*in.scale;
