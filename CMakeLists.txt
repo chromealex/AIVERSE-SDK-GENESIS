@@ -115,6 +115,8 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 list(APPEND files BodyValidation.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
+# Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
+list(APPEND files Mechanics.h)
 list(APPEND files AtlasPick.h)
 list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
@@ -593,6 +595,16 @@ add_executable(morph_loft tests/MorphLoft.cpp src/Gait.cpp ${AIVERSE_ROOT}/engin
 target_include_directories(morph_loft PRIVATE src examples/scene ${AIVERSE_ROOT})
 add_test(NAME morph_loft COMMAND morph_loft "${CMAKE_SOURCE_DIR}/morphospace/references")
 # Blended game bodies and plant crowns (src/MorphBlend.h, src/MorphCrown.h): one manifold skin per reference animal, leaf clumps.
+# Can the finished bodies live on their planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
+foreach(mode IN ITEMS 0 1)
+  add_executable(mechanics${mode} tests/Mechanics.cpp)
+  target_include_directories(mechanics${mode} PRIVATE src)
+  target_link_libraries(mechanics${mode} PRIVATE genesis_package${mode})
+  add_test(NAME mechanics_${mode} COMMAND mechanics${mode} "${CMAKE_BINARY_DIR}/mechanics-${mode}.txt")
+endforeach()
+add_test(NAME mechanics_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+         "${CMAKE_BINARY_DIR}/mechanics-0.txt" "${CMAKE_BINARY_DIR}/mechanics-1.txt")
+set_tests_properties(mechanics_parity PROPERTIES DEPENDS "mechanics_0;mechanics_1")
 add_executable(morph_blend tests/MorphBlend.cpp src/Gait.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_blend PRIVATE src examples/scene ${AIVERSE_ROOT})
 add_test(NAME morph_blend COMMAND morph_blend "${CMAKE_SOURCE_DIR}/morphospace/references")
