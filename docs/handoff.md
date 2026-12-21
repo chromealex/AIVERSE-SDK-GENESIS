@@ -4,13 +4,16 @@
 
 ## Rover tread inspection
 
-The WebSteps core follows the inspection point within 8 m of a wheel path
+The WebSteps core follows the inspection point within 8 m of a wheel path or 4 m of a boot
 below 35 m orbit radius. Reuse it for aim shifts under 2 m. WebTracks
 retains the original route and contact masks. The native route regression
 samples the Luna 21 traverse at 40 m with no EVA trail. Deep tread samples
 within 2.5 m increased from 0 to 1963 within the 115000 vertex allowance.
-The web target linked. Browser frame timing and visual transitions remain
-unmeasured.
+Chrome initially crashed when VSM resized materials after the
+contact draw. Allocate the second material before submission. With the
+published shader pack, Luna 21 loaded at 11 m and Apollo 11 at 6.1 m
+survived camera movement in Chrome WebGPU and WebGL 2. One VSM fallback
+was recorded on Apollo 11. Frame pacing remains unmeasured.
 
 ## Macro ridge depth
 

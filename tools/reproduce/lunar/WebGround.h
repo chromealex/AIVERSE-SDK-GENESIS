@@ -149,8 +149,8 @@ public:
         p.vertexCount=uint32_t(m.vertices.size());
         m.finalize();
     }
-    bool nearWheel(double x,double z) const {
-        return !axis.empty() && std::max(std::abs(x),std::abs(z))<axis.back() && tracks.nearWheel(x,z);
+    bool nearTrack(double x,double z) const {
+        return !axis.empty() && std::max(std::abs(x),std::abs(z))<axis.back() && tracks.nearTrack(x,z);
     }
     void carve(aiverse::render::Model& m,const WebGround& bed,const std::vector<WebTracks::Boot>& trail,double x,double z) {
         axis=bed.axis;

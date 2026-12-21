@@ -63,7 +63,7 @@ int main(){
    const auto at=std::find_if(p.begin(),p.end(),[](float3 v){
     return v.y<-.01f && std::abs(std::hypot(v.x,v.z)-40.f)<.5f;
    });
-   assert(at!=p.end() && t.nearWheel(at->x,at->z));
+   assert(at!=p.end() && t.nearTrack(at->x,at->z));
    WebTracks moved;
    moved.press(t,axis,{},at->x,at->z);
    Model zoom;

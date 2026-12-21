@@ -153,8 +153,12 @@ class WebTracks {
         }
     }
 public:
-    bool nearWheel(double x,double z) const {
-        for(const auto& m:marks) if(m.kind!=1) {
+    bool nearTrack(double x,double z) const {
+        for(const auto& m:marks) {
+            if(m.kind==1) {
+                if(std::hypot(x-m.x,z-m.z)<=4.)return true;
+                continue;
+            }
             const double a=x-m.x,b=z-m.z;
             const double u=std::clamp(a*m.dx+b*m.dz,0.,m.length);
             if(std::hypot(a-u*m.dx,b-u*m.dz)<=8.)return true;

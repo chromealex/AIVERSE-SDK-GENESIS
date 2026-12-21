@@ -1035,6 +1035,15 @@ struct Apollo {
             renderer.setSunVsmSourceBounds({-extent,-extent,-extent},{extent,extent,extent}) &&
             renderer.setSunVsmAudience({1,3,1,UINT32_MAX,0}) && renderer.requestSunVsmLighting(sunEpoch);
 #endif
+#ifdef AIVERSE_WITH_WEBGPU
+        // The contact mesh can submit before the ground. Keep material
+        // addresses stable until all queued draws have been consumed.
+        if(vsm) {
+            charts.fine.resize(2,charts.fine.front());
+            charts.fine[1].castShadow=units<=1.f;
+            if(charts.weight>.001f) charts.coarse.resize(2,charts.coarse.front());
+        }
+#endif
         const int tier=field.level();
 #ifdef AIVERSE_WITH_WEBGPU
         int refused=0;
@@ -1144,9 +1153,7 @@ struct Apollo {
 #ifdef AIVERSE_WITH_WEBGPU
             if (vsm && body.model==ground.get()) {
                 draw.model=localSun.get();
-                charts.fine.resize(2,charts.fine.front());
-                charts.fine[1].castShadow=units<=1.f;
-                if (charts.weight>.001f) charts.coarse.resize(2,charts.coarse.front());
+
             }
             if (body.model==stones.get() && stones->materials.size()==2)
                 stones->materials[1].castShadow=units<=1.f;
