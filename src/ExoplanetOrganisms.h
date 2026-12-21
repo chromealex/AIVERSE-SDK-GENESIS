@@ -117,7 +117,7 @@ struct Conditions {
 struct Viability {
     bool mean=false;                 // at the global mean temperature
     bool anywhere=false;             // somewhere between the coldest and the warmest part
-    const char* limit="";            // what rules the group out (empty if viable anywhere)
+    std::string limit;               // everything that rules the group out (empty if viable anywhere)
 };
 
 inline bool temperatureFits(const Group& g,const Conditions& c,double T,double boilK) {
@@ -127,12 +127,14 @@ inline bool temperatureFits(const Group& g,const Conditions& c,double T,double b
 inline Viability judge(const Group& g,const Conditions& c) {
     Viability v;
     if (!c.water) { v.limit="no water"; return v; }
-    if (c.pressurePa<g.minPa) { v.limit="pressure too low"; return v; }
-    if (c.pressurePa>g.maxPa) { v.limit="pressure too high"; return v; }
-    if (c.activity<g.minActivity) { v.limit="too salty or dry"; return v; }
-    if (c.photons<g.minPhotons) { v.limit="too dark"; return v; }
-    if (known(c.oxygenPa) && c.oxygenPa<g.minOxygenPa) { v.limit="too little O2"; return v; }
-    if (known(c.carbonDioxidePa) && c.carbonDioxidePa>g.maxCarbonDioxidePa) { v.limit="too much CO2"; return v; }
+    auto out=[&](bool bad,const char* why) { if (bad) v.limit+=(v.limit.empty() ? "" : ", ")+std::string(why); };
+    out(c.pressurePa<g.minPa,"pressure too low");
+    out(c.pressurePa>g.maxPa,"pressure too high");
+    out(c.activity<g.minActivity,"too salty or dry");
+    out(c.photons<g.minPhotons,"too dark");
+    out(known(c.oxygenPa) && c.oxygenPa<g.minOxygenPa,"too little O2");
+    out(known(c.carbonDioxidePa) && c.carbonDioxidePa>g.maxCarbonDioxidePa,"too much CO2");
+    if (!v.limit.empty()) return v;
     // Below 0 C activity falls with temperature, so the group's window is one interval.
     const double boil=detail::boiling(c.pressurePa);
     double lo=g.minK, hi=std::min(g.maxK,boil);

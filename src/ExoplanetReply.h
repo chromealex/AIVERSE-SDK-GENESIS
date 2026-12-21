@@ -560,7 +560,7 @@ inline Value organismsValue(const Planet& p) {
         y.set("id",Value::string(g.id)).set("what",Value::string(g.what))
          .set("atMeanTemperature",Value::boolean_(o.surface.mean)).set("anywhereOnSurface",Value::boolean_(o.surface.anywhere))
          .set("underIce",Value::boolean_(o.underIce));
-        if (*o.surface.limit) y.set("limit",Value::string(o.surface.limit));
+        if (!o.surface.limit.empty()) y.set("limit",Value::string(o.surface.limit));
         y.set("limits",std::move(limits)).set("sources",std::move(sources));
         list.push(std::move(y));
     }

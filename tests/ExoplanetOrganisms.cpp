@@ -46,13 +46,24 @@ int main(int argc,char** argv) {
     }
 
     const auto earth=o::assess(x::derive(x::catalog::earth()));
-    for (const auto& a : earth) check(a.surface.mean && !*a.surface.limit,std::string("Earth: ")+a.group->id);
+    for (const auto& a : earth) check(a.surface.mean && a.surface.limit.empty(),std::string("Earth: ")+a.group->id);
     const auto venus=o::assess(x::derive(x::catalog::venus()));
     for (const auto& a : venus) check(!a.surface.anywhere && !a.underIce,std::string("Venus: ")+a.group->id);
     const auto mars=o::assess(x::derive(x::catalog::mars()));
     for (const auto& a : mars) check(!a.surface.mean,std::string("Mars surface: ")+a.group->id);
     check(of(mars,"methanogens").underIce && of(mars,"bacteria").underIce,"Mars: water under the ice suits chemistry-fed microbes");
     check(!of(mars,"cyanobacteria").underIce && !of(mars,"animals").underIce,"Mars: no light and no oxygen under the ice");
+
+    // Enough oxygen does not help animals in an air with too much CO2 (old planets
+    // of red dwarfs), and every reason is named.
+    o::Conditions air;
+    air.meanK=air.coldestK=air.warmestK=293; air.pressurePa=2e5; air.oxygenPa=2.1e4; air.carbonDioxidePa=1e5;
+    const auto& animals=o::check::group("animals");
+    check(o::judge(animals,air).limit=="too much CO2","animals under 1 bar of CO2");
+    air.oxygenPa=10;
+    check(o::judge(animals,air).limit=="too little O2, too much CO2","both reasons named");
+    air.oxygenPa=2.1e4; air.carbonDioxidePa=40;
+    check(o::judge(animals,air).mean,"animals in Earth's air");
 
     // The reply: off by default, a block with limits and sources on request.
     using aiverse::plugins::json::parseOr;

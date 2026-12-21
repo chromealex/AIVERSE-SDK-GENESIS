@@ -307,10 +307,13 @@ struct App {
             const bool airborne=a.plan.niche==genesis::bodyplan::Niche::flyer && in.y>height(in.x,in.z)+.3f;
             const float cruise=float(a.behavior.cruiseMmS)*.001f;
             const auto s=animator.choose(b.lib,in.id,in.speed,in.yaw,in.y,kit::medium(a,airborne),
-                                         animate::moodOf(int(in.act)),cruise);
+                                         animate::moodOf(int(in.act)),cruise,
+                                         animate::Action(in.motion),in.motionT);
             // Bodies are baked at the plan's size; tiny crawlers are drawn three times larger to be seen.
             const float k=in.scale*(a.plan.lengthMm<60 ? 3.f : 1.f);
-            drawBody(b,mat4::translate({in.x,in.y,in.z})*mat4::rotateY(-in.yaw)*mat4::scale({k,k,k}),&s);
+            const float hop=s.clipA>=0 && s.clipA==b.lib.jump ? 0.f : in.hop;   // the Jump clip has the arc in it
+            drawBody(b,mat4::translate({in.x,in.y+hop,in.z})*mat4::rotateY(-in.yaw)*mat4::rotateZ(std::atan(in.grade))*
+                     mat4::scale({k,k,k}),&s);
         }
         renderer.drawMesh(you,mat4::translate({player.x,player.y,player.z}),{1,1,1,1});
     }

@@ -212,6 +212,9 @@ give the same samples.
   `Input::trackSpeed` to ground speed divided by scale for steady clip playback.
   This rate can fall below 0.5 so a slowly moving animal covers one scaled
   stride per cycle. The 2× playback cap still applies.
+- Broken ground: `Input::action` and `actionT` (`living::Instance::motion`, `motionT`) play `Jump` in step
+  with the leap's crouch, flight and landing, `Climb` at the climbing speed and `Dig`.
+  `Library::setActions(gravity, hip, walk speed)` finds the clip's take-off, touch-down and climbing speed.
 - Water: `Paddle` for walkers; `SwimLeft` / `SwimRight` turning faster than 0.6 rad/s, `Jet` or
   `SwimFast` above 1.5 x cruise, else `Swim` (`Slither` for limbless bodies).
 - Air: `Dive` sinking faster than 1 m/s, `BankLeft` / `BankRight` turning faster than 0.5 rad/s,

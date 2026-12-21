@@ -15,7 +15,7 @@ number that nobody knows.
 
 `organisms.groups[]` gives for each group `atMeanTemperature`,
 `anywhereOnSurface` (between the coldest and the warmest part), `underIce`, the
-`limit` that rules it out, its `limits` and their `sources`. With `uncertainty`,
+`limit` (every reason that rules it out), its `limits` and their `sources`. With `uncertainty`,
 `uncertainty.organismsPermille` gives the share of the samples of the catalogue
 errors inside each group's limits.
 
