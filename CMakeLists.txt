@@ -109,7 +109,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h FoodWeb.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Traverse.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
@@ -352,6 +352,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(mount${mode} tests/Mount.cpp)
   target_link_libraries(mount${mode} PRIVATE genesis_package${mode})
   add_test(NAME mount_${mode} COMMAND mount${mode} "${CMAKE_BINARY_DIR}/mount-${mode}.txt")
+  # Broken ground in the living world (src/Traverse.h): leaps, climbing, digging, snapshots in mid-leap.
+  add_executable(traverse${mode} tests/Traverse.cpp)
+  target_link_libraries(traverse${mode} PRIVATE genesis_package${mode})
+  add_test(NAME traverse_${mode} COMMAND traverse${mode} "${CMAKE_BINARY_DIR}/traverse-${mode}.txt")
   # Social life of the living world (src/Social.h): mating, care, hierarchy, territories, the rut.
   add_executable(social${mode} tests/Social.cpp)
   target_include_directories(social${mode} PRIVATE examples/scene)
@@ -599,6 +603,9 @@ set_tests_properties(voice_parity PROPERTIES DEPENDS "voice_0;voice_1")
 add_test(NAME wildsound_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
   "${CMAKE_BINARY_DIR}/wildsound-0.txt" "${CMAKE_BINARY_DIR}/wildsound-1.txt")
 set_tests_properties(wildsound_parity PROPERTIES DEPENDS "wildsound_0;wildsound_1")
+add_test(NAME traverse_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/traverse-0.txt" "${CMAKE_BINARY_DIR}/traverse-1.txt")
+set_tests_properties(traverse_parity PROPERTIES DEPENDS "traverse_0;traverse_1")
 add_test(NAME living_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/living-species-0.txt" "${CMAKE_BINARY_DIR}/living-species-1.txt")
 set_tests_properties(living_parity PROPERTIES DEPENDS "living_0;living_1")

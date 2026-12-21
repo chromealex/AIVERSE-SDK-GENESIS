@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Living world: walkers near the player [leap gullies and ledges, climb steep ground, go round cliffs and dig](docs/living.md#прыжки-подъёмы-и-рытьё) from their body plan and the planet's gravity (`src/Traverse.h`). `living::Instance` gains `motion`, `motionT`, `hop` and `grade`, `living::Ground` an optional `soil`, `animate::Input` an `action`. **Changes living-world runs and snapshots.** `genesis_wild` cuts dry gullies into its terrain (`GENESIS_WILD_GULLIES=0` to leave them out) and plants feet on slopes for bodies with two, six and eight legs as well as four.
 - Paper B: test Earth's older dates of life (4.1 Ga) and oxygenic photosynthesis (3.7 Ga) (Table 3, `tab2-datings.csv`, `genesis_paperb <dir> datings`) and check every reference against Semantic Scholar/ADS.
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
