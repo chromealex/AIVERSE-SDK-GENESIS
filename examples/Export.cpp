@@ -1,7 +1,7 @@
 // genesis_export: creatures and plants as engine-ready GLB for Blender, Unity and Unreal
 // (docs/export.md).
 //
-//   genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--tubes] [--static] [--usdz] [--usda]
+//   genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--mechanics F] [--tubes] [--static] [--usdz] [--usda]
 //   genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--usdz] [--creatures-only] [--plants-only]
 //
 // `asset` meshes one morphospace/1 vector (animal or plant) and writes out.glb plus out.glb.json
@@ -17,6 +17,7 @@
 // asset, which is then retried with tubes). It writes
 // <out-dir>/creatures/*.glb, <out-dir>/plants/*.glb and <out-dir>/world.json, the manifest.
 #include "Bake.h"
+#include "Kit.h"
 #include "Lineage.h"
 #include "engine/platform/Plugins.h"
 #include <cstdlib>
@@ -89,7 +90,9 @@ std::string sidecar(const bake::Result& r, const std::string& name, const char* 
                      << ",\"cycle\":" << r.cycle << "}";
     s << ",\"clips\":[";
     for (std::size_t i = 0; i < r.clips.size(); ++i) s << (i ? "," : "") << quote(r.clips[i]);
-    s << "]}";
+    s << "]";
+    if (r.mechanics) s << ",\"mechanics\":" << aiverse::genesis::mechanics::json(*r.mechanics, *r.body);
+    s << "}";
     return s.str();
 }
 
@@ -115,6 +118,13 @@ int asset(int argc, char** argv) {
             std::string error;
             if (!aiverse::plugins::json::parse(slurp(argv[++i]), doc, &error)) throw std::runtime_error("coat JSON: " + error);
             o.coat = mo::parseCoat(doc);
+        }
+        else if (a == "--mechanics" && i + 1 < argc) {
+            // {"environment":{world keys},"plan":{a bodyPlans entry or an atlas species}}: check the finished body.
+            pj::Value doc;
+            std::string error;
+            if (!pj::parse(slurp(argv[++i]), doc, &error)) throw std::runtime_error("mechanics JSON: " + error);
+            o.judge = bake::judge(aiverse::genesis::kit::readPlan(doc["plan"]), aiverse::genesis::kit::readEnvironment(doc["environment"]));
         }
         else if (a == "--static") o.skinned = false;
         else if (a == "--usdz") usdz = true;

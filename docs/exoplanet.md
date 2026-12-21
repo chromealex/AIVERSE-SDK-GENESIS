@@ -66,6 +66,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
 | `biosphere` | `true` or `{"curves": bool, "draw": seed}` | when life would reach each stage, as probabilities under two readings of Earth's record (`src/ExoplanetBiosphere.h`, paper B); 2-7 s |
 | `minds` | `true` / `false` | thinking species: odds under both readings (default `hard`), land or sea, and the technology ceiling with the gate that stops it (`src/ExoplanetMinds.h`); 2-7 s |
+| `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; not a chance of life ([organisms.md](organisms.md)) |
 | `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
 | `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
@@ -78,6 +79,16 @@ A request needs a star temperature (or luminosity and radius), an orbit
 * `verdict`: `surface` (rocky, water-world, envelope), `climate` (temperate,
   frozen, dry, airless, runaway, envelope), `liquidWater`, `habitablePermille`,
   `stage` (none, subsurface, microbial, plants, animals).
+* `zone`: both habitable zones of the star (Kopparapu et al. 2013, 2014) and
+  which one the planet is in. `in`: `conservative` (runaway greenhouse to
+  maximum CO2 greenhouse, limits of climate models), `optimistic` (only between
+  recent Venus and early Mars, limits read from those two planets) or
+  `outside`; `side`: `hot`, `cold` or empty inside the conservative zone.
+  `conservative` and `optimistic` give the edges as starlight
+  (`innerFluxEarth`, `outerFluxEarth`) and distance (`innerAU`, `outerAU`).
+  The zone is about starlight alone: it does not say the planet has air, water
+  or a surface (`verdict` does), and a locked planet's clouds can keep an ocean
+  somewhat inside the hot conservative edge (`lockedRunawayFluxEarth`).
 * `why`: every conclusion as `{topic, because, sources}`: star, zone, body, air,
   water, climate, spin, methane, oxygen, life, biochemistry. `because` gives
   the numbers that decided it, `sources` the papers behind the physics.
@@ -164,7 +175,8 @@ A request needs a star temperature (or luminosity and radius), an orbit
   and temperature for a luminosity without error, or the isotropic
   `inclination` when only m sin i is measured), the measured values held
   `fixed`, `climatePermille` and `stagePermille` (share of samples per
-  verdict), `liquidWaterPermille`, and `quantities` with `median`, `low`,
+  verdict), `liquidWaterPermille`, `organismsPermille` (share of samples inside
+  each organism group's limits, [organisms.md](organisms.md)), and `quantities` with `median`, `low`,
   `high`, `low95`, `high95` for every number. Sampling is a Latin hypercube
   over split normals (asymmetric errors as published), inputs independent
   (archives give no covariances), values clipped to the request ranges (age

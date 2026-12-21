@@ -64,6 +64,7 @@ struct Options {
     int uncertainty=0;                  // samples of the catalogue errors (0: off)
     bool biosphere=false, biosphereCurves=false;   // probabilistic timelines (ExoplanetBiosphere.h)
     long long biosphereDraw=-1;         // seed of one sampled history (-1: none)
+    bool organisms=false;               // measured limits of Earth's organisms against the planet (ExoplanetOrganisms.h)
     bool minds=false;                   // thinking species: odds, habitat, technology ceiling (ExoplanetMinds.h)
 };
 
@@ -179,6 +180,9 @@ inline Input parse(const std::string& args,Options& o) {
                     } else throw std::invalid_argument("Expected biosphere {curves: bool, draw: seed}");
                 }
             } else throw std::invalid_argument("Expected biosphere true, false or {curves, draw}");
+        } else if (key=="organisms") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected organisms true or false");
+            o.organisms=v.b;
         } else if (key=="minds") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected minds true or false");
             o.minds=v.b;
@@ -296,6 +300,27 @@ inline Value verdictValue(const Planet& p) {
     return verdict;
 }
 
+// The conservative and optimistic habitable zones of this star and planet mass:
+// edges as starlight (S_earth) and as distance (AU, same eccentricity), and
+// which zone the planet is in.
+inline Value zoneValue(const Planet& p) {
+    const double flux=value(p,"fluxEarth"), a=value(p,"semiMajorAU");
+    const detail::Zone z{value(p,"runawayFluxEarth"),value(p,"maxGreenhouseFluxEarth"),value(p,"recentVenusFluxEarth"),value(p,"earlyMarsFluxEarth")};
+    auto num=[](double x) { return Value::number(number(x)); };
+    auto edges=[&](double inner,double outer,const char* innerEdge,const char* outerEdge) {
+        auto x=Value::object();
+        x.set("innerFluxEarth",num(inner)).set("outerFluxEarth",num(outer))
+         .set("innerAU",num(a*std::sqrt(flux/inner))).set("outerAU",num(a*std::sqrt(flux/outer)))
+         .set("innerEdge",Value::string(innerEdge)).set("outerEdge",Value::string(outerEdge));
+        return x;
+    };
+    auto v=Value::object();
+    v.set("in",Value::string(z.name(flux))).set("side",Value::string(z.side(flux))).set("fluxEarth",num(flux)).set("semiMajorAU",num(a))
+     .set("conservative",edges(z.conservativeInner,z.conservativeOuter,"runaway greenhouse","maximum CO2 greenhouse"))
+     .set("optimistic",edges(z.optimisticInner,z.optimisticOuter,"recent Venus","early Mars"));
+    return v;
+}
+
 inline Value planetValue(const Planet& p,const Options& o) {
     // Every number with how it was obtained: the catalogue (with its page),
     // an assumption, or a formula with its papers and their links.
@@ -397,7 +422,7 @@ inline Value planetValue(const Planet& p,const Options& o) {
         references.push(std::move(y));
     }
     auto v=Value::object();
-    v.set("name",Value::string(p.name)).set("derived",std::move(derived)).set("verdict",std::move(verdict))
+    v.set("name",Value::string(p.name)).set("derived",std::move(derived)).set("verdict",std::move(verdict)).set("zone",zoneValue(p))
      .set("biochemistry",std::move(bio)).set("why",std::move(why))
      .set("notes",std::move(notes)).set("request",plugins::json::parseOr(request(p)))
      .set("life",life(p,o)).set("references",std::move(references));
@@ -539,6 +564,34 @@ inline Value biosphereValue(const Input& in,const Options& o) {
     return b;
 }
 
+// Which measured groups of Earth's organisms the conditions would let live (ExoplanetOrganisms.h).
+inline Value organismsValue(const Planet& p) {
+    auto list=Value::array();
+    for (const auto& o : organisms::assess(p)) {
+        auto y=Value::object();
+        auto limits=Value::object();
+        const auto& g=*o.group;
+        limits.set("minC",Value::number(number(g.minK-273.15))).set("maxC",Value::number(number(g.maxK-273.15)))
+              .set("minWaterActivity",Value::number(number(g.minActivity))).set("maxPressurePa",Value::number(number(g.maxPa)));
+        if (g.minPhotons>0) limits.set("minPhotonsUmol",Value::number(number(g.minPhotons)));
+        if (g.minOxygenPa>0) limits.set("minOxygenPa",Value::number(number(g.minOxygenPa)));
+        if (g.maxCarbonDioxidePa<1e299) limits.set("maxCarbonDioxidePa",Value::number(number(g.maxCarbonDioxidePa)));
+        auto sources=Value::array();
+        for (const char* s : g.sources) sources.push(Value::string(s));
+        y.set("id",Value::string(g.id)).set("what",Value::string(g.what))
+         .set("atMeanTemperature",Value::boolean_(o.surface.mean)).set("anywhereOnSurface",Value::boolean_(o.surface.anywhere))
+         .set("underIce",Value::boolean_(o.underIce));
+        if (!o.surface.limit.empty()) y.set("limit",Value::string(o.surface.limit));
+        y.set("limits",std::move(limits)).set("sources",std::move(sources));
+        list.push(std::move(y));
+    }
+    auto out=Value::object();
+    out.set("groups",std::move(list))
+       .set("note",Value::string("Could such organisms live on if brought here: conditions against measured limits, one limit at a time. "
+                                 "Not the chance that life is there."));
+    return out;
+}
+
 inline Value uncertaintyValue(const uncertainty::Result& r) {
     auto stat=[](const uncertainty::Stats& s,int samples) {
         auto y=Value::object();
@@ -565,6 +618,13 @@ inline Value uncertaintyValue(const uncertainty::Result& r) {
     for (const auto& k : r.fixed) fixed.push(Value::string(k));
     auto quantities=Value::object();
     for (const auto& [k,st] : r.quantities) quantities.set(k,stat(st,r.samples));
+    auto life=Value::object();
+    for (const auto& g : r.organisms) {
+        auto share=[&](int n) { return Value::number(int64_t(std::llround(1000.0*n/r.samples))); };
+        auto y=Value::object();
+        y.set("atMeanTemperature",share(g.mean)).set("anywhereOnSurface",share(g.anywhere)).set("underIce",share(g.underIce));
+        life.set(g.id,std::move(y));
+    }
     auto out=Value::object();
     out.set("samples",Value::number(int64_t(r.samples)))
        .set("method",Value::string("Latin hypercube over split-normal one-sigma catalogue errors, inputs independent; "
@@ -573,6 +633,7 @@ inline Value uncertaintyValue(const uncertainty::Result& r) {
        .set("climatePermille",shares(r.climate)).set("stagePermille",shares(r.stage))
        .set("liquidWaterPermille",Value::number(int64_t(std::llround(1000.0*r.liquidWater/r.samples))))
        .set("habitablePermille",stat(r.habitablePermille,r.samples))
+       .set("organismsPermille",std::move(life))
        .set("quantities",std::move(quantities));
     return out;
 }
@@ -663,6 +724,7 @@ inline std::string reply(const std::string& args) {
             }
         main.set("uncertainty",uncertaintyValue(u));
     }
+    if (o.organisms) main.set("organisms",organismsValue(p));
     if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
     if (o.minds) main.set("minds",minds::json(minds::assess(in)));
     for (const auto& [k,v] : main.obj) out.set(k,v);

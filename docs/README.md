@@ -30,7 +30,7 @@ Labels:
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
 | Plant plans from physics | `plantplan` | stable | [plantplan.md](plantplan.md) *RU* |
 | Biomes, food webs, seasons, migrations | `biomes` | stable | [biomes.md](biomes.md) *RU*, [tutorial 4](tutorials/04-climate-and-biomes.md) |
-| Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [surface.md](surface.md) |
+| Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [organisms.md](organisms.md), [surface.md](surface.md) |
 | Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |
@@ -50,6 +50,7 @@ Labels:
 |---|---|---|
 | Game kit: `world` reply to C++ plans, bodies with clips in milliseconds, living species | `src/Kit.h` | [template](../templates/planet-game/README.md) |
 | Body vector to a skinned, textured GLB (SDF mesher, rig, UV, materials) | `src/Morph*.h`, CLI `morph export` | [morph-runtime.md](morph-runtime.md) |
+| Can a finished 3D body live on its planet: bones, muscles, flight, heat, stance | `src/Mechanics.h`, `genesis_export asset --mechanics` | experimental | [mechanics.md](mechanics.md) *RU* |
 | Export species and worlds to Blender, Unity, Unreal (GLB, USD, USDZ) | `genesis_export` | [export.md](export.md) *RU* |
 | Gait ladder, transitions, jumps, swimming and flight manoeuvres, emotion poses | `src/Gait.h`, `src/Animate.h`, `src/MorphMotion.h` | [gait.md](gait.md) |
 | Coats painted into exported bodies | `src/MorphCoat.h` | [coat.md](coat.md) *RU* |
@@ -142,6 +143,7 @@ Labels:
 | Solar System histories, water inventories, ice and heat budgets | `tools/reproduce/history/report.py` | [Methods](system-history.md), [data and comparisons](system-history/README.md) |
 | Paper A (exoplanet climate and life model): manuscript, figures, data provenance | `paper/A` | [paper/A/README.md](../paper/A/README.md) |
 | Reproduce the papers from an empty machine: pinned engine, CTest, figures, container, citation | `tools/reproduce/reproduce.sh` | [reproduce.md](reproduce.md) |
+| Limits of Earth's organisms against known places and Apai et al. 2025 | CTest `exoplanet_organisms` | [organisms.md](organisms.md) |
 | Validation of the exoplanet column against line-by-line, Earth, Mars, Venus, THAI, JWST | CTest `exoplanet_validation` | [validation.md](validation.md) |
 
 ## Research archive (legacy methods)

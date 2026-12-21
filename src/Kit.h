@@ -132,6 +132,8 @@ inline bodyplan::Environment readEnvironment(const plugins::json::Value& planet)
     e.locked=num(planet,"locked",0) ? 1 : 0;
     e.carbon_ppm=num(planet,"carbonDioxidePpm",e.carbon_ppm);
     e.edge_nm=num(planet,"photosynthesisEdgeNm",750);
+    // In an atlas reply's `environment` only (Atlas.h); the `planet` block of a world has none of them.
+    e.molar_mg=num(planet,"molarMg",e.molar_mg); e.day_hours=num(planet,"dayHours",e.day_hours); e.swing_C=num(planet,"swingC",e.swing_C);
     return e;
 }
 
@@ -273,10 +275,12 @@ inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool
     o.seed=seed;
     o.gravity=std::max(p.gravity(),.05f);
     o.live=true;
+    o.lods=true;
     Body out;
     bool done=false;
     if (smooth) {
         o.blend=true;
+        o.anatomy=true;
         try { out=detail::body(scene::bake::bake(a.vector,o)); done=true; }
         catch (const std::exception&) { o.blend=false; }
     }
@@ -296,6 +300,7 @@ inline Body bakePlant(const Plant& plant,std::uint32_t seed=7,bool sway=true) {
     o.seed=seed;
     o.tubes=true;
     o.crown=true;
+    o.lods=true;
     o.walk=false;
     o.motion=sway;
     o.skinned=sway;
