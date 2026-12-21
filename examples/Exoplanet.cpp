@@ -2,6 +2,7 @@
 //   genesis_exoplanet '{"planet":"trappist-1e","atmosphere":"retained"}'
 //   genesis_exoplanet --list
 //   genesis_exoplanet --validate     (the checks of docs/validation.md as a Markdown table)
+//   genesis_exoplanet --organisms    (the tables of docs/organisms.md: limits of Earth's organisms, Apai et al. 2025)
 //   genesis_exoplanet --uncertainty [samples]   (every catalogue planet's spread from its catalogue errors, Markdown)
 //   genesis_exoplanet --photochem-case co2-sun|co2-trappist-1|earth|mars [seconds]   (a column for tools/validation/photochem_reference.py)
 //   genesis_exoplanet --spectrum-checks          (the checks of docs/spectrum.md as a Markdown table)
@@ -11,6 +12,7 @@
 #include "ExoplanetCatalog.h"
 #include "ExoplanetLifelessCheck.h"
 #include "ExoplanetSpectrumCheck.h"
+#include "ExoplanetOrganismsCheck.h"
 #include "ExoplanetUncertainty.h"
 #include "ExoplanetValidation.h"
 #include <cstdio>
@@ -77,9 +79,14 @@ int main(int argc,char** argv) {
         }
         return 0;
     }
-    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --uncertainty [samples] | --photochem-case <case> [seconds] | --spectrum-checks | --spectrum-program [transits] | --spectrum-case earth|trappist-1e\n"; return 2; }
+    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --organisms | --uncertainty [samples] | --photochem-case <case> [seconds] | --spectrum-checks | --spectrum-program [transits] | --spectrum-case earth|trappist-1e\n"; return 2; }
     if (std::string(argv[1])=="--validate") {
         std::cout<<genesis::exoplanet::validation::markdown(genesis::exoplanet::validation::rows());
+        return 0;
+    }
+    if (std::string(argv[1])=="--organisms") {
+        namespace c=genesis::exoplanet::organisms::check;
+        std::cout<<c::markdown(c::compare());
         return 0;
     }
     if (std::string(argv[1])=="--list") {

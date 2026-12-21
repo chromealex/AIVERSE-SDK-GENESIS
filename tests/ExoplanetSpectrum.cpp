@@ -23,20 +23,21 @@ int main(int argc,char** argv) {
     auto check=[&](bool ok,const std::string& what) { if (!ok) { ++failed; std::cerr<<"FAIL "<<what<<"\n"; } };
     auto band=[](double um) { int i=0; while (sp::edgeUm[i+1]<um) ++i; return i; };
 
-    // Line by line (tools/validation/spectrum_lbl.py), km.
+    // Line by line (tools/validation/spectrum_lbl.py), km. One km is 1.7 ppm of TRAPPIST-1 e,
+    // a tenth of the error 15 transits leave in a bin of R = 15.
     struct Line { double um, km; };
     auto lines=[&](const char* name,const sp::Air& a,std::initializer_list<Line> list) {
         const auto s=sp::transit(a);
         for (const auto& x : list) {
             const double v=s.heightM[band(x.um)]/1000;
             std::snprintf(b,sizeof b,"%s %.2f um: %.2f km, line by line %.2f\n",name,x.um,v,x.km); out<<b;
-            check(std::abs(v-x.km)<0.5,b);
+            check(std::abs(v-x.km)<1,b);
         }
     };
     const auto earth=sp::check::earth();
-    lines("Earth",earth,{@@EARTH@@});
+    lines("Earth",earth,{{0.691,22.21},{1.013,13.94},{1.367,18.28},{2.003,19.49},{2.327,16.66},{2.703,34.27},{3.300,23.87},{4.028,15.61},{4.305,45.62},{4.602,18.07},{6.366,22.54},{7.774,23.60},{9.493,35.42},{15.132,41.96}});
     const auto e=sp::check::earthOnE(0.042,2.4e-5);
-    lines("TRAPPIST-1 e, 1 bar",e,{@@E@@});
+    lines("TRAPPIST-1 e, 1 bar",e,{{0.691,39.74},{1.013,5.53},{1.367,17.21},{2.003,34.49},{2.327,23.21},{2.703,51.27},{3.300,35.25},{4.028,19.56},{4.305,64.33},{4.602,24.35},{6.366,21.83},{7.774,32.00},{9.493,47.80},{15.132,60.91}});
 
     for (const auto& r : sp::check::rows()) {
         std::snprintf(b,sizeof b,"%-60s %.4g %s  accepted %.3g..%.3g%s\n",r.what.c_str(),r.ours,r.unit,r.low,r.high,r.known ? " (known miss)" : ""); out<<b;

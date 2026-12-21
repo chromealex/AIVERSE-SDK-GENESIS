@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `exoplanet`: [`organisms`](docs/organisms.md) says which groups of Earth's organisms could live on in a planet's conditions, against measured limits with sources, and `uncertainty` gives their share of the samples. The four suitabilities of Apai et al. 2025 are reproduced within a point; the gap to this model is their assumed greenhouse.
+
 - Body plans checked against Earth data their costs were not set from ([docs/body-validation.md](docs/body-validation.md), `src/BodyValidation.h`, tests `body_validation_0/1` and parity): islands, climates, speed records, bone and wing scaling. 6 of 20 rows agree, 14 are recorded as known misses. No plan changes.
 - Living world: walkers near the player [leap gullies and ledges, climb steep ground, go round cliffs and dig](docs/living.md#прыжки-подъёмы-и-рытьё) from their body plan and the planet's gravity (`src/Traverse.h`). `living::Instance` gains `motion`, `motionT`, `hop` and `grade`, `living::Ground` an optional `soil`, `animate::Input` an `action`. **Changes living-world runs and snapshots.** `genesis_wild` cuts dry gullies into its terrain (`GENESIS_WILD_GULLIES=0` to leave them out) and plants feet on slopes for bodies with two, six and eight legs as well as four.
 - Paper B: test Earth's older dates of life (4.1 Ga) and oxygenic photosynthesis (3.7 Ga) (Table 3, `tab2-datings.csv`, `genesis_paperb <dir> datings`) and check every reference against Semantic Scholar/ADS.
@@ -272,6 +274,9 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Fixed: `history` indexed its price table by a 5-form code; any new form overflowed it.
 - Terraformer level "Dark sea" now asks for cold-blooded grazers instead of none (grazer extinction under a dim star was seed luck).
 
+### Added: transit spectra with and without life
+- `exoplanet` takes `spectrum` (`true` or `{"bands": bool}`) and `distancePc`: transit spectra of the living planet and its lifeless twin from 0.6 to 17 um (HITRAN 2012 lines, clouds, refraction), and how many JWST NIRSpec PRISM transits show the air, each gas and the difference. Within 0.1 km of line by line on Earth; repeats the published odds for 15 transits of TRAPPIST-1 e. Dated forecast in [docs/forecast-trappist-1e.md](docs/forecast-trappist-1e.md), limits in [docs/spectrum.md](docs/spectrum.md)
+
 ### Added: the lifeless twin of a planet
 - `exoplanet` takes `lifeless` (`true` or `{"profiles": bool}`): the same planet had life never started. Climate with slower rock weathering, air from an own 1D photochemistry (30 species, `src/ExoplanetPhotochem.h`) over four runs of what is unknown, four routes to oxygen without life (`oxygenWithoutLife`), each gas living and lifeless (`gases`, `separates`) and the pairs only life explains (`pairs`, `distinguishable`). `derived` gains `youngOxygenKept` for planets that spent time above the runaway edge. Additive, schema stays 1. Test `exoplanet_lifeless_0/1` (+ parity), checks and limits in [docs/lifeless.md](docs/lifeless.md), `genesis_exoplanet --photochem-case`, `tools/validation/photochem_reference.py`.
 
@@ -280,6 +285,11 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 
 ### Added: probabilistic biosphere timelines (paper B)
 - `exoplanet` takes `biosphere` (`true` or `{"curves", "draw"}`): when life, oxygenic photosynthesis, the Great Oxidation, complex cells, animal-grade oxygen, animals and intelligence would happen on the planet, as probabilities under two readings of Earth's record (gated, hard steps), on clocks computed for the planet at every age (liquid water, light, oxygen source vs sinks; pre-main-sequence runaway of red dwarfs). Additive; the `stage` keeps Earth's dates. Model `src/ExoplanetBiosphere.h`, test `exoplanet_biosphere_0/1` (+ parity), paper draft `paper/B`, data and figures through `tools/reproduce/reproduce.sh --paper B` (`genesis_paperb0/1`, `figures_b.py`).
+
+### Changed: game animals with haunches and necks, leafy crowns, LODs
+- `src/MorphAnatomy.h` `fleshOut`: game bakes give legs thighs near the body and necks that taper from the chest to the head (radii only grow, stations stay; exoskeletons, shells and winged legs unchanged). `kit::bakeAnimal` and `genesis_bake --blend` use it; `Options::anatomy`.
+- Crowns: each clump gets fine bumps and ~80 small leaf lenses, tinted per vertex (hue per clump, darker inside and underneath).
+- `src/MorphLod.h` `simplify`: two index-only LODs (30 % below 220 px, 10 % below 70 px) in `mesh.extras.aiverseLods` for blended bodies and plants, sharing the vertex table, skin and clips; far levels drop single leaves. On in `kit::bakeAnimal`, `kit::bakePlant`, `--blend`, `--plant`; `Options::lods`. CTest `morph_blend` checks all three.
 
 ### Added: smooth animal bodies and trees that read from afar
 - `src/MorphBlend.h` `meshBlend`: animals as one closed skin with filleted joins in 0.05-1 s (SDF body contoured by surface nets on a narrow-band uniform grid, one vertex per patch so the skin is manifold, thin organs lofted). `kit::bakeAnimal` uses it by default (`smooth=false` or a failure: the lofted tubes as before); `Bake.h` `Options::blend`, `genesis_bake --blend`.

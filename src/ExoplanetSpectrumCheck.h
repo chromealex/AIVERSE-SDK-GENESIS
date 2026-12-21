@@ -76,13 +76,13 @@ inline std::vector<Row> rows() {
     const auto evans=earthOnE(0.036,2.38e-5);
     const auto full=transit(evans).depth;
     auto without=[&](int gas,double n) { return tel::significance(full,transit(evans,gas).depth,ideal,n,false); };
-    v.push_back({"photon noise, 10 transits: CO2 of a 1 bar Earth",without(table::CO2,10),5,30,"sigma","above 5, Mikal-Evans 2022"});
-    v.push_back({"photon noise, 20 transits: CH4 at 24 ppm",without(table::CH4,20),2.6,7.4,"sigma","3.7, Mikal-Evans 2022 (a retrieval)"});
+    v.push_back({"photon noise, 10 transits: CO2 of a 1 bar Earth",without(table::CO2,10),5,30,"sigma","above 5, Lin et al. 2021"});
+    v.push_back({"photon noise, 20 transits: CH4 at 24 ppm",without(table::CH4,20),2.6,7.4,"sigma","3.7, Lin et al. 2021 (a retrieval)"});
     // They take as long outside the transit as inside.
     const auto equal=noise(true,tel::transitSeconds(6.101013,tel::Star{}.radiusM,eOrbitM,eRadiusM));
     v.push_back({"photon noise: transits for 5 sigma, wet 1 bar air, clear",tel::transits(transit(earthOnE(4e-4,1.8e-6)).depth,tel::Curve{},equal,5,false),6.5,26,"","13, Lustig-Yaeger et al. 2019 (own air)"});
     v.push_back({"the same with clouds from 0.1 bar",tel::transits(transit(earthOnE(4e-4,1.8e-6,1e4)).depth,tel::Curve{},equal,5,false),11.5,46,"","23, Lustig-Yaeger et al. 2019 (own clouds)"});
-    v.push_back({"photon noise, 10 transits: H2O",without(table::H2O,10),0.9,3.6,"sigma","1.8, Mikal-Evans 2022 (a retrieval)"});
+    v.push_back({"photon noise, 10 transits: H2O",without(table::H2O,10),0.9,3.6,"sigma","1.8, Lin et al. 2021 (a retrieval)"});
     return v;
 }
 // The dated forecast of docs/forecast-trappist-1e.md: what `transits` pairs of e and b

@@ -66,7 +66,10 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
 | `biosphere` | `true` or `{"curves": bool, "draw": seed}` | when life would reach each stage, as probabilities under two readings of Earth's record (`src/ExoplanetBiosphere.h`, paper B); 2-7 s |
 | `lifeless` | `true` or `{"profiles": bool}` | the same planet had life never started: its climate, gases by photochemistry, routes to oxygen without life, and which gases tell the two apart; `profiles` adds the gases by height ([lifeless.md](lifeless.md)); 2-4 s |
+| `spectrum` | `true` or `{"bands": bool}` | transit spectra of the planet with and without life, 0.6-17 um, and how many JWST transits show its air, each gas and the difference; `bands` adds the spectra ([spectrum.md](spectrum.md)); 2-5 s |
+| `distancePc` | 0.5..10000 | distance to the star, for the transit counts of `spectrum` |
 | `minds` | `true` / `false` | thinking species: odds under both readings (default `hard`), land or sea, and the technology ceiling with the gate that stops it (`src/ExoplanetMinds.h`); 2-7 s |
+| `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; not a chance of life ([organisms.md](organisms.md)) |
 | `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
 | `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
@@ -165,7 +168,8 @@ A request needs a star temperature (or luminosity and radius), an orbit
   and temperature for a luminosity without error, or the isotropic
   `inclination` when only m sin i is measured), the measured values held
   `fixed`, `climatePermille` and `stagePermille` (share of samples per
-  verdict), `liquidWaterPermille`, and `quantities` with `median`, `low`,
+  verdict), `liquidWaterPermille`, `organismsPermille` (share of samples inside
+  each organism group's limits, [organisms.md](organisms.md)), and `quantities` with `median`, `low`,
   `high`, `low95`, `high95` for every number. Sampling is a Latin hypercube
   over split normals (asymmetric errors as published), inputs independent
   (archives give no covariances), values clipped to the request ranges (age
