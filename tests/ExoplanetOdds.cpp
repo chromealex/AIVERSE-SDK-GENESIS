@@ -73,6 +73,13 @@ int main(int argc,char** argv) {
         out<<"earth life, steps up to 1e6 Gyr: low "<<num(low)<<"\n";
         check(low<all["earth"].levels[od::life].low()/10,"a wider prior lowers the chance of life");
     }
+    // Animals need air they can breathe, not oxygen alone (ExoplanetOrganisms.h).
+    {
+        auto p=ex::derive(ex::catalog::earth());
+        check(od::allows(p,od::animals),"earth's air carries animals");
+        for (auto& q : p.quantities) if (std::string(q.key)=="carbonDioxidePpm") q.value=100000;
+        check(!od::allows(p,od::animals) && od::allows(p,od::photosynthesis),"10 % CO2: plants, no animals");
+    }
     check(od::percent(0)=="<1" && od::percent(1)==">99" && od::share(0,1)=="0 to 100 %","words: no certain chance");
     // Reply: the block, the claim and the words.
     auto reply=[&](const std::string& args) { return aiverse::plugins::json::parseOr(ex::reply::reply(args)); };

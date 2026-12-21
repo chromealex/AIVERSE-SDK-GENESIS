@@ -26,6 +26,9 @@
 // A sample can meet the conditions now and still have boiled when it was young:
 // its clocks start again at zero chance, as in ExoplanetBiosphere.h.
 //
+// Animals need more here than for the stage `animals`: beside the oxygen, the CO2
+// and temperature limits measured on Earth's animals (ExoplanetOrganisms.h).
+//
 // Water under ice or rock is reported as conditions only: Earth's record holds
 // no origin of life there to learn a rate from.
 //
@@ -34,6 +37,7 @@
 // Deterministic on every platform: fixed seeds, sums in a fixed order.
 #include "Exoplanet.h"
 #include "ExoplanetBiosphere.h"
+#include "ExoplanetOrganisms.h"
 #include "ExoplanetUncertainty.h"
 #include <algorithm>
 #include <array>
@@ -62,7 +66,7 @@ inline constexpr const char* names[kindCount]={"life","photosynthesis","animals"
 inline constexpr const char* needs[kindCount]={
     "liquid water at the surface, no hotter than 122 C",
     "liquid water and enough light",
-    "at least 2.1 kPa of oxygen, if photosynthesis started as early as on Earth"};
+    "at least 2.1 kPa of oxygen if photosynthesis started as early as on Earth, at most 5 kPa of CO2 and no more than 50 C"};
 inline constexpr biosphere::Step steps[kindCount]={biosphere::life,biosphere::oxygenic,biosphere::animals};
 inline constexpr biosphere::Hypothesis readings[2]={biosphere::Hypothesis::gated,biosphere::Hypothesis::hard};
 
@@ -92,7 +96,13 @@ inline bool allows(const Planet& p,Kind k) {
     if (!p.liquidWater) return false;
     if (k==life) return value(p,"surfaceK")<=273.15+122;   // the hottest known growth (Takai et al. 2008)
     if (!(p.photosynthesisPermille>20)) return false;
-    return k==photosynthesis || value(p,"oxygenPermille")/1000*value(p,"pressurePa")>2100;
+    if (k==photosynthesis) return true;
+    if (!(value(p,"oxygenPermille")/1000*value(p,"pressurePa")>2100)) return false;
+    // The verdict's stage looks at oxygen only; animals also die of heat and CO2.
+    const auto fits=organisms::assess(p);
+    for (std::size_t i=0;i<fits.size();++i)
+        if (std::string(organisms::groups()[i].id)=="animals") return fits[i].surface.anywhere;
+    return false;
 }
 inline bool hiddenWater(const Planet& p) {
     for (const auto& h : p.habitats) if (std::string(h.where)=="subsurface" && h.knownLife) return true;

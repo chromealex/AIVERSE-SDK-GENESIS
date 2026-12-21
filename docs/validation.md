@@ -564,7 +564,7 @@ the semi-major axis was derived from the star's mass).
 share of samples whose conditions allow it, the chance that it is there now if
 they do, and the range of that chance. No single "chance of life" is printed.
 
-| planet | surface water | life, given water | light for photosynthesis | photosynthesis, given light | oxygen for animals | animals, given oxygen | water under ice or rock |
+| planet | surface water | life, given water | light for photosynthesis | photosynthesis, given light | air for animals | animals, given that air | water under ice or rock |
 |---|---|---|---|---|---|---|---|
 | Earth | 100 % | 16 to >99 % | 100 % | <1 to >99 % | 100 % | <1 to 91 % | 0 % |
 | Mars | 0 % | - | 0 % | - | 0 % | - | 100 % |
@@ -574,9 +574,9 @@ they do, and the range of that chance. No single "chance of life" is printed.
 | TRAPPIST-1 f | 86 to 100 % | 26 to >99 % | 78 % | 1 to >99 % | 0 % | - | 0 % |
 | TRAPPIST-1 g | 94 to 98 % | 26 to >99 % | 3 % | <1 to >99 % | 0 % | - | 2 % |
 | Proxima Centauri b | 0 to 100 % | 17 to >99 % | 0 to 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Kepler-442 b | 59 to 83 % | 22 to 88 % | 59 to 83 % | 1 to 87 % | 19 to 27 % | <1 to 97 % | 17 % |
+| Kepler-442 b | 59 to 83 % | 22 to 88 % | 59 to 83 % | 1 to 87 % | 9 to 14 % | <1 to 98 % | 17 % |
 | Kepler-186 f | 52 % | 14 to >99 % | 52 % | <1 to >99 % | 0 % | - | 48 % |
-| Kepler-452 b | 59 % | 20 to >99 % | 59 % | <1 to >99 % | 38 % | <1 to 69 % | 0 % |
+| Kepler-452 b | 59 % | 20 to >99 % | 59 % | <1 to >99 % | 31 % | <1 to 69 % | 0 % |
 | TOI-700 d | 2 to 86 % | 16 to >99 % | 2 to 86 % | <1 to >99 % | 0 % | - | 0 % |
 | LHS 1140 b | 100 % | 18 to >99 % | 100 % | <1 to >99 % | 0 % | - | 0 % |
 | Teegarden's Star b | 2 to 25 % | 26 to >99 % | 2 to 25 % | 1 to >99 % | 0 % | - | 0 % |
@@ -605,6 +605,9 @@ How to read it:
   argues for a fast origin, which is the upper part of the range.
 * **Earth** is in the table as a check. Life there is observed; the row is what
   the model would say of an Earth twin nobody has looked at.
+* **Air for animals** asks for more than the stage `animals` does: beside 2.1 kPa
+  of O2, no more than 5 kPa of CO2 and 50 °C, the limits of Earth's animals
+  ([organisms.md](organisms.md)). They halve the share for Kepler-442 b (27 to 14 %).
 * **Water under ice or rock** has conditions only: Earth's record holds no origin
   of life there to learn a chance from.
 

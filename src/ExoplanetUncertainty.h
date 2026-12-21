@@ -22,6 +22,7 @@
 // through DetMath's log, a fixed seed; the model itself is already bit-exact.
 #include "DetMath.h"
 #include "Exoplanet.h"
+#include "ExoplanetOrganisms.h"
 #include <algorithm>
 #include <atomic>
 #include <exception>
@@ -70,6 +71,9 @@ struct Result {
     std::vector<std::pair<std::string,int>> climate, stage;    // samples per verdict
     int liquidWater=0;
     Stats habitablePermille;
+    // Samples inside each organism group's limits (ExoplanetOrganisms.h).
+    struct Organism { std::string id; int mean=0, anywhere=0, underIce=0; };
+    std::vector<Organism> organisms;
 };
 
 namespace detail {
@@ -212,7 +216,14 @@ inline Result run(const Input& in,int samples,std::uint64_t seed) {
     const auto planets=deriveAll(sample(in,r.varied,samples,seed));
     std::vector<std::vector<double>> values;
     std::vector<double> habitable;
+    for (const auto& g : organisms::groups()) r.organisms.push_back({g.id});
     for (const auto& f : planets) {
+        const auto life=organisms::assess(f);
+        for (std::size_t i=0;i<life.size();++i) {
+            r.organisms[i].mean+=life[i].surface.mean ? 1 : 0;
+            r.organisms[i].anywhere+=life[i].surface.anywhere ? 1 : 0;
+            r.organisms[i].underIce+=life[i].underIce ? 1 : 0;
+        }
         for (const auto& q : f.quantities) {
             std::size_t i=0;
             while (i<r.quantities.size() && r.quantities[i].first!=q.key) ++i;
