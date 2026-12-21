@@ -860,7 +860,8 @@ struct Apollo {
         // At inspection range keep it fixed through tilt, below the 2 cm
         // minimum eye clearance. Preserve the walking and VSM projections.
         if (!virtualSun && !nav.horizon && d<4.) {
-            const float inspection=float(std::min(.012,.1*d)*units);
+            // Do not undo the skyline precision floor at the 2 cm stop.
+            const float inspection=WebLocation::inspectionNear(d,units);
             camera.zNear=std::lerp(inspection,camera.zNear,float(Navigation::blend(d,1.5,4.)));
         }
         if(eva.active)camera.zNear=.065f*units;

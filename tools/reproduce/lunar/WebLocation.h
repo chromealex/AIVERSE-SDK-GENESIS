@@ -85,6 +85,9 @@ struct WebLocation {
     // Keep the entire skyline in range at every local pitch. Clipping
     // must not change by three orders of magnitude on a one-pixel drag.
     static constexpr double localOnly=270000., globeOnly=625000.;
+    static float inspectionNear(double distance,double units) {
+        return float(std::min(.012,.6*distance)*units);
+    }
     static float farPlane(double distance,double units) {
         return float(std::max(80*distance,8192.)*units);
     }
@@ -361,6 +364,12 @@ struct WebLocation {
 inline void verifyWebLocation() {
     auto require=[](bool pass) { if (!pass) throw std::runtime_error("lunar globe navigation"); };
     for (double d:{.02,.021,.10,.523,1.,17.,20.}) {
+        // Even a ridge 6 km out needs several D24 steps before clear depth.
+        for (double units : {1.,128.}) {
+            const double n=WebLocation::inspectionNear(d,units);
+            const double f=WebLocation::farPlane(d,units);
+            require(n < .02*units && n*(f-6000*units)/((f-n)*6000*units)*16777215 > 6);
+        }
         require(WebLocation::farPlane(d,1.)==8192.f);
         require(WebLocation::farPlane(d,128.)==1048576.f);
     }

@@ -328,6 +328,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Stage 2. Strengthen Unreal import preflight and distinguish editor evidence.
 
 - [x] Cursor-anchored zoom, approach geometry and continuous grazing transitions.
+- [x] Reduce Macro 3 skyline gaps at 2 cm by retaining near-plane precision.
 - [x] Keep the inspection heading through orbital zoom and LRO release.
 
 - [x] Match granular grey material on both sides of the powder boundary.
