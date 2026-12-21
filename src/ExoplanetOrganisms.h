@@ -21,15 +21,17 @@
 //   light         photosynthetic photons at the surface against the lowest
 //                 light that algae have been seen to grow in
 //   air           O2 and CO2 for animals
+//   acidity       pH of the water. On a planet it is a range (ExoplanetOcean.h);
+//                 a group is ruled out only if the whole range is outside its
+//                 limits, and `acidityOpen` says that part of it is
 //
 // Limits are taken one at a time, as the literature measures them. Organisms at
 // two limits at once usually fail earlier (Harrison et al. 2013, Trends Microbiol. 21, 204), so "viable"
-// is the optimistic side. Not modelled: pH, salts that destroy membranes
+// is the optimistic side. Not modelled: salts that destroy membranes
 // (chaotropic Mg and Ca), ultraviolet, nutrients, toxic gases other than CO2.
-// Dallol's hyperacid pools, lifeless at a permissive water activity, show what
-// that costs (ExoplanetOrganismsCheck.h).
 #include "DetMath.h"
 #include "Exoplanet.h"
+#include "ExoplanetOcean.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -53,6 +55,16 @@ inline constexpr const char* miller98="Miller, Wingard & Castenholz 1998, Appl. 
 inline constexpr const char* hoppe24="Hoppe et al. 2024, Nature Communications 15, 7385: Arctic microalgae grow at <= 0.04 umol photons/m2/s, doi:10.1038/s41467-024-51636-8";
 inline constexpr const char* mills14="Mills et al. 2014, PNAS 111, 4168: a sponge lives at 0.5 % of today's O2, doi:10.1073/pnas.1400547111";
 inline constexpr const char* schwieterman19="Schwieterman et al. 2019, ApJ 878, 19: CO2 limits for complex life (fish die acutely at 0.03-0.05 bar), doi:10.3847/1538-4357/ab1d52";
+inline constexpr const char* brauer06="Brauer et al. 2006, Nature 442, 192: a peat-bog methanogen, little methane left at pH 4.0, doi:10.1038/nature04810";
+inline constexpr const char* khomyakova23="Khomyakova et al. 2023, Front. Microbiol. 14, 1233691: a soda-lake methanogen grows at pH 7.7-10.2, doi:10.3389/fmicb.2023.1233691";
+inline constexpr const char* merino19="Merino et al. 2019, Front. Microbiol. 10, 780: limits of life; Picrophilus at pH -0.06 (Schleper et al. 1996), Serpentinomonas at 12.5 (Suzuki et al. 2014), https://pmc.ncbi.nlm.nih.gov/articles/PMC6476344";
+inline constexpr const char* hynek18="Hynek et al. 2018, Astrobiology 18, 923: Acidiphilium alive in a crater lake at pH 0.29, doi:10.1089/ast.2017.1719";
+inline constexpr const char* brock73="Brock 1973, Science 179, 480: no cyanobacteria below pH 4-5, where algae flourish, doi:10.1126/science.179.4072.480";
+inline constexpr const char* yi24="Yi et al. 2024, Environ. Microbiol. Rep. 16, e13323: soda-lake cyanobacteria grow up to pH 11.4, doi:10.1111/1758-2229.13323";
+inline constexpr const char* toplin08="Toplin et al. 2008, Appl. Environ. Microbiol. 74, 2822: red algae (Cyanidiales) at pH 0.2-4 and up to 56 C, https://pmc.ncbi.nlm.nih.gov/articles/PMC2394875";
+inline constexpr const char* roesler02="Roesler et al. 2002, Limnol. Oceanogr. 47, 440: the green alga Picocystis grows at pH 4-12, https://pubs.usgs.gov/publication/70185661";
+inline constexpr const char* weisse13="Weisse et al. 2013, Freshwater Biology 58, 1008: a rotifer of acid mining lakes grows at pH 2.7, doi:10.1111/fwb.12104";
+inline constexpr const char* shih19="Shih et al. 2019, Current Biology 29, 3339: nematodes in Mono Lake, pH 10, doi:10.1016/j.cub.2019.08.024";
 inline constexpr const char* murphy05="Murphy & Koop 2005, Q. J. R. Meteorol. Soc. 131, 1539: vapour pressures of ice and supercooled water, doi:10.1256/qj.04.94";
 }
 
@@ -68,6 +80,7 @@ struct Group {
     double minK, maxK;
     double minActivity;              // water activity
     double minPa, maxPa;
+    double minPH, maxPH;
     double minPhotons=0;             // umol photons / m2 / s, daily mean
     double minOxygenPa=0;
     double maxCarbonDioxidePa=1e300;
@@ -77,17 +90,17 @@ struct Group {
 inline const std::vector<Group>& groups() {
     static const std::vector<Group> all{
         {"methanogens","methane-making archaea; they need H2 (volcanoes, water on rock) or methyl compounds, no light, no O2",
-         273.15-16.5,273.15+122,0.80,700,75e6,0,0,1e300,{ref::rivkina07,ref::takai08,ref::miller88,ref::oren99}},
+         273.15-16.5,273.15+122,0.80,700,75e6,4.0,10.2,0,0,1e300,{ref::rivkina07,ref::takai08,ref::miller88,ref::oren99,ref::brauer06,ref::khomyakova23}},
         {"bacteria","bacteria living on chemistry or organic matter",
-         273.15-15,273.15+100,0.748,700,140e6,0,0,1e300,{ref::mykytczuk13,ref::clarke14,ref::kusube17,ref::schuerger13,ref::stevenson15}},
+         273.15-15,273.15+100,0.748,700,140e6,0.29,12.5,0,0,1e300,{ref::mykytczuk13,ref::clarke14,ref::kusube17,ref::schuerger13,ref::stevenson15,ref::hynek18,ref::merino19}},
         {"cyanobacteria","oxygen-making bacteria",
-         273.15,273.15+73,0.755,700,140e6,0.04,0,1e300,{ref::apai25,ref::miller98,ref::oren99,ref::hoppe24}},
+         273.15,273.15+73,0.755,700,140e6,4.0,11.4,0.04,0,1e300,{ref::apai25,ref::miller98,ref::oren99,ref::hoppe24,ref::brock73,ref::yi24}},
         {"algae","single-celled plants (eukaryotes)",
-         273.15-2,273.15+56,0.739,700,140e6,0.04,0,1e300,{ref::clarke14,ref::stevenson15,ref::hoppe24}},
+         273.15-2,273.15+56,0.739,700,140e6,0.2,12,0.04,0,1e300,{ref::clarke14,ref::stevenson15,ref::hoppe24,ref::toplin08,ref::roesler02}},
         {"animals","many-celled animals, from sponges and worms up; large active ones need far more O2 (the model's 2.1 kPa)",
-         273.15-2,273.15+50,0.632,700,110e6,0,0.005*21230,5070,{ref::clarke14,ref::stevenson15,ref::mills14,ref::schwieterman19}},
+         273.15-2,273.15+50,0.632,700,110e6,2.7,10,0,0.005*21230,5070,{ref::clarke14,ref::stevenson15,ref::mills14,ref::schwieterman19,ref::weisse13,ref::shih19}},
         {"any-cell","the outer envelope of every group measured: no single organism reaches all its ends",
-         273.15-16.5,273.15+122,0.585,700,140e6,0,0,1e300,{ref::rivkina07,ref::takai08,ref::stevenson17,ref::kusube17}},
+         273.15-16.5,273.15+122,0.585,700,140e6,-0.06,12.5,0,0,1e300,{ref::rivkina07,ref::takai08,ref::stevenson17,ref::kusube17,ref::merino19}},
     };
     return all;
 }
@@ -111,6 +124,7 @@ struct Conditions {
     double activity=1;               // of the liquid itself; ice lowers it further
     double photons=1e3;
     double oxygenPa=unknown, carbonDioxidePa=unknown;
+    double lowPH=unknown, highPH=unknown;    // the range the water's pH may lie in
     bool water=true;                 // there is water at all (liquid, or ice with brine)
 };
 
@@ -118,6 +132,7 @@ struct Viability {
     bool mean=false;                 // at the global mean temperature
     bool anywhere=false;             // somewhere between the coldest and the warmest part
     std::string limit;               // everything that rules the group out (empty if viable anywhere)
+    bool acidityOpen=false;          // viable, but part of the water's possible pH is outside the limits
 };
 
 inline bool temperatureFits(const Group& g,const Conditions& c,double T,double boilK) {
@@ -134,6 +149,8 @@ inline Viability judge(const Group& g,const Conditions& c) {
     out(c.photons<g.minPhotons,"too dark");
     out(known(c.oxygenPa) && c.oxygenPa<g.minOxygenPa,"too little O2");
     out(known(c.carbonDioxidePa) && c.carbonDioxidePa>g.maxCarbonDioxidePa,"too much CO2");
+    out(known(c.highPH) && c.highPH<g.minPH,"too acid");
+    out(known(c.lowPH) && c.lowPH>g.maxPH,"too alkaline");
     if (!v.limit.empty()) return v;
     // Below 0 C activity falls with temperature, so the group's window is one interval.
     const double boil=detail::boiling(c.pressurePa);
@@ -145,6 +162,7 @@ inline Viability judge(const Group& g,const Conditions& c) {
     }
     v.mean=temperatureFits(g,c,c.meanK,boil);
     v.anywhere=v.mean || (c.warmestK>=lo && c.coldestK<=hi);
+    v.acidityOpen=v.anywhere && ((known(c.lowPH) && c.lowPH<g.minPH) || (known(c.highPH) && c.highPH>g.maxPH));
     if (!v.anywhere) v.limit=c.warmestK<lo ? "too cold" : "too hot";
     return v;
 }
@@ -168,6 +186,8 @@ inline Conditions surface(const Planet& p) {
     c.photons=earthPhotons*value(p,"photonsEarth");
     c.oxygenPa=c.pressurePa*value(p,"oxygenPermille")/1000;
     c.carbonDioxidePa=c.pressurePa*value(p,"carbonDioxidePpm")*1e-6;
+    const auto acid=ocean::acidity(p);
+    c.lowPH=acid.low; c.highPH=acid.high;
     // Ice counts as water: brine lives in it below 0 C. Boiled-off, enveloped
     // and dry planets have none.
     c.water=p.liquidWater || (climate=="frozen" && value(p,"waterOceans")>0.01);

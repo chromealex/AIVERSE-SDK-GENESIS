@@ -66,7 +66,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `evolve`, `seed`, `epochs`, `biomes`, `future` | | animals from evolution (default) or cheapest plans; biome summary; the future block |
 | `biosphere` | `true` or `{"curves": bool, "draw": seed}` | when life would reach each stage, as probabilities under two readings of Earth's record (`src/ExoplanetBiosphere.h`, paper B); 2-7 s |
 | `minds` | `true` / `false` | thinking species: odds under both readings (default `hard`), land or sea, and the technology ceiling with the gate that stops it (`src/ExoplanetMinds.h`); 2-7 s |
-| `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; not a chance of life ([organisms.md](organisms.md)) |
+| `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; with the pH of the ocean where the air fixes one; not a chance of life ([organisms.md](organisms.md)) |
 | `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
 | `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
 
