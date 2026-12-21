@@ -127,6 +127,19 @@ try {
   await page.waitForFunction(() => !document.querySelector('[data-job="pending"]'), null, { timeout: 180000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(outDir, 'exoplanet-earth.png'), fullPage: true });
+  // Odds of life and minds (biosphere, minds): table, curves, ladder; odds on the atlas tree.
+  await page.waitForSelector('[data-odds="ready"] tr[data-step="intelligence"]', { timeout: 240000 });
+  if (await count('.genesis-odds-chart polyline[data-step]') !== 7) fail('odds chart should draw seven stages');
+  await page.waitForSelector('[data-minds] .genesis-ladder li', { timeout: 60000 });
+  if (await page.locator('[data-minds]').getAttribute('data-minds') !== 'spaceflight') fail('Earth minds should reach spaceflight');
+  await page.locator('input[data-reading="gated"]').check();
+  await page.waitForSelector('.genesis-atlas .genesis-odds-chip[data-odds="life"]', { timeout: 240000 });
+  await page.locator('.genesis-odds-section').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(outDir, 'exoplanet-odds.png') });
+  await page.locator('.genesis-atlas').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(outDir, 'exoplanet-atlas-odds.png') });
   // Scene: populate a map from the planet and save the request for the live scene.
   await page.locator('select[data-key="planet"]').selectOption('kepler-442b');
   await page.waitForFunction(() => /Kepler-442/.test(document.querySelector('.genesis-exo-name')?.innerText || ''), null, { timeout: 15000 });
