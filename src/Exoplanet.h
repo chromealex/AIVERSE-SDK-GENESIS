@@ -528,7 +528,7 @@ inline double groundAlbedo() { return earthShortwave().ground; }
 // simulations of Yang et al. (2023): TRAPPIST-1e (900 W/m2, albedo 0.18) and
 // K2-72e (1510 W/m2, 0.37), not on the GCMs with parameterised clouds (THAI,
 // CAM3, ExoCAM), which reflect more and are the check (tools/validation/Clouds.cpp).
-inline constexpr double lockedCoverAt900=0.419, lockedCoverPerKw=0.577;
+inline constexpr double lockedCoverAt900=0.398, lockedCoverPerKw=0.679;
 // Free-tropospheric relative humidity of a locked planet's night side (Yang &
 // Abbot 2014, Table 1, from CAM3): it dries the radiator fin.
 inline constexpr double nightHumidity=0.30;
