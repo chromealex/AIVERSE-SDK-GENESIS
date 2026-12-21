@@ -149,6 +149,7 @@ public:
         p.vertexCount=uint32_t(m.vertices.size());
         m.finalize();
     }
+    bool nearBoot(double x,double z) const { return tracks.nearBoot(x,z); }
     bool nearTrack(double x,double z) const {
         return !axis.empty() && std::max(std::abs(x),std::abs(z))<axis.back() && tracks.nearTrack(x,z);
     }

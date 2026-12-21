@@ -22,16 +22,17 @@ struct WebSteps {
         dirty=true;
     }
     WebGround sculpt;
-    double focusX=0,focusZ=0;
+    double focusX=0,focusZ=0,focusReach=2.;
     bool focused=false;
     bool update(aiverse::gfx::Device& dev,const WebLocation& patch,WebGround& bed,const aiverse::render::Model& ground,
                 double x,double z,bool close) {
         // Reuse the contact mesh while the aim point stays inside its fine band.
         const bool same=patch.lat==lat && patch.lon==lon && (!resident || bed.pressed);
-        if(!dirty && same && close && focused && resident && std::hypot(x-focusX,z-focusZ)<2.)return false;
+        if(!dirty && same && close && focused && resident && std::hypot(x-focusX,z-focusZ)<focusReach)return false;
         const bool onTrack=close && bed.nearTrack(x,z);
         if(!dirty && !onTrack && !focused && (same || (trail.empty() && !resident)))return false;
         focused=onTrack;
+        focusReach=onTrack && bed.nearBoot(x,z) ? .45 : 2.;
         focusX=x;focusZ=z;
         using namespace aiverse::render;
         lat=patch.lat;lon=patch.lon;dirty=false;

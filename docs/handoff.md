@@ -2,6 +2,15 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Boot tread away from the lunar landing origin
+
+The Apollo 11 test projects 0.67471 N, 23.47271 E into the landing frame.
+The old refinement sampled only 3 bright rib and 185 dark groove vertices
+within one metre. The new mesh sampled 2866 and 5462 respectively, within
+the 110000 additional vertex limit. The rover check at 40 m still passes.
+The default Apollo approach shifts the camera target 6 m west at close
+range. Account for that offset when comparing coordinates in the browser.
+
 ## Rover tread inspection
 
 The WebSteps core follows the inspection point within 8 m of a wheel path or 4 m of a boot

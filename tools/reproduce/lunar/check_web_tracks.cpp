@@ -102,6 +102,27 @@ int main(){
    assert(interior>100 && compact>interior/2);
   }
   if(name=="approach"){
+   // 0.67471 N, 23.47271 E relative to the Apollo 11 landing origin.
+   const double x=-.00043*std::numbers::pi/180*1737400,z=-.00055*std::numbers::pi/180*1737400;
+   assert(t.nearTrack(x,z));
+   WebTracks moved;
+   moved.press(t,axis,{},x,z);
+   Model zoom;
+   for(float b:axis)for(float a:axis){
+    auto& v=zoom.vertices.emplace_back();v.pos={a,0,b};v.color=0xffaaaaaa;
+   }
+   auto emit=[](int,int,int){};
+   for(int j=0;j<n-1;++j)for(int i=0;i<n-1;++i)moved.refine(zoom,j*n+i,n,emit);
+   moved.finish(zoom,n);
+   int light=0,dark=0;
+   for(auto& v:zoom.vertices)if(std::hypot(v.pos.x-x,v.pos.z-z)<1 && v.pos.y<-.009f){
+    light+=(v.color&255)>157;
+    dark+=(v.color&255)<94;
+   }
+   std::cout<<"Apollo offset ribs "<<light<<" grooves "<<dark<<std::endl;
+   assert(light>300 && dark>300 && zoom.vertices.size()-n*n<=110000);
+  }
+  if(name=="approach"){
    // Default Apollo descent intersects the heel 14 cm west of the aim.
    int detail=0;
    for(const auto& v:m.vertices)
