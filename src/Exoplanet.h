@@ -788,7 +788,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     p.dayHours=locked ? period*24 : pick("dayHours",in.rotationHours,0,false,24,"h");
     if (locked) q.add("dayHours",p.dayHours,Source::derived,"h");
     p.tiltTenths=10*(locked ? q.add("tiltDeg",0,Source::derived,"deg") : pick("tiltDeg",in.tiltDeg,0,false,23.44,"deg"));
-    if (locked) notes.push_back(envelope ? "Tidally locked: one side always faces the star." : "Tidally locked: one side always faces the star, life sits in the day-side ring.");
+    if (locked) notes.push_back(envelope ? "Tidally locked: one side always faces the star." : "Tidally locked: one side always faces the star, any life at the surface would sit in the day-side ring.");
     else if (!known(in.tiltDeg)) notes.push_back("Axial tilt unknown: assumed Earth's 23.4 degrees.");
 
     // ---- water ---------------------------------------------------------------
@@ -1382,7 +1382,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         if (bio.speculative || *bio.alternative) { s.push_back(ref::nrc07); s.push_back(ref::bains04); }
         if (bio.solvent==std::string("methane-ethane") || bio.alternative==std::string("methane-ethane")) { s.push_back(ref::stevenson15); s.push_back(ref::sandstrom20); }
         why.push_back({"biochemistry",std::string("Solvent: ")+bio.solvent+". "+bio.chemistry+
-            (bio.paceEarth>0 ? " Metabolism runs at "+fmt("%.2g",bio.paceEarth)+" times the pace of Earth's life (at "+fmt("%.0f",bio.beltC)+" C where producers live)." : std::string())+
+            (bio.paceEarth>0 ? " Metabolism would run at "+fmt("%.2g",bio.paceEarth)+" times the pace of Earth's life (at "+fmt("%.0f",bio.beltC)+" C where producers would live)." : std::string())+
             " The star's photons peak near "+fmt("%.0f",bio.pigmentPeakNm)+" nm (the Sun's: 636 nm); through this air the light at the ground peaks at "+
             std::to_string(bio.leaf.peakNm)+" nm (Earth: ~685 nm), where a light-harvesting pigment would absorb, with its reaction centre near "+
             std::to_string(bio.leaf.coreNm)+" nm and a red edge at "+std::to_string(bio.leaf.redEdgeNm)+" nm (photosynthesis edge "+fmt("%.0f",edge)+
