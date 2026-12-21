@@ -50,8 +50,8 @@ int main(int argc,char** argv) try {
             o.coat=aiverse::genesis::morph::parseCoat(doc);
         }
         else if (a=="--loft") { o.loft=true; o.motion=true; o.manoeuvres=true; }
-        else if (a=="--blend") { o.blend=true; o.motion=true; o.manoeuvres=true; }
-        else if (a=="--plant") { o.tubes=true; o.walk=false; o.motion=true; o.crown=true; }
+        else if (a=="--blend") { o.blend=true; o.anatomy=true; o.lods=true; o.motion=true; o.manoeuvres=true; }
+        else if (a=="--plant") { o.tubes=true; o.walk=false; o.motion=true; o.crown=true; o.lods=true; }
         else if (a=="--faces") o.faces=true;   // blendshape face on one skin (MorphFace.h)
         else if (a=="--fur") o.fur=true;       // fur shells / feather cards from --coat (MorphFur.h)
         else { std::cerr<<"genesis_bake: unknown option "<<a<<"\n"; return 2; }
@@ -67,7 +67,7 @@ int main(int argc,char** argv) try {
     const std::string out=argv[2];
     put(out,r.glb);
     put(out+".json",bake::meta(r));
-    std::cerr<<"genesis_bake: "<<out<<" resolution "<<r.resolution<<" faces "<<r.faces<<" unfold passes "<<r.repaired
+    std::cerr<<"genesis_bake: "<<out<<" resolution "<<r.resolution<<" faces "<<r.faces<<(r.lodFaces.empty() ? std::string() : " lods "+[&]{ std::string t; for (int n:r.lodFaces) t+=(t.empty() ? "" : "/")+std::to_string(n); return t; }())<<" unfold passes "<<r.repaired
              <<(r.walking ? " gait "+r.pattern : std::string(" no gait"))<<" mesh "<<int(r.meshMs)<<" ms export "
              <<int(r.exportMs)<<" ms\n";
     return 0;
