@@ -836,6 +836,16 @@ const EXO_TEXT = {
     ages: 'Through the ages', agesHint: 'Click an age to model the planet then.', levers: 'What would change the verdict', apply: 'Apply',
     spread: 'Spread from catalogue errors', spreadNone: 'No spread: this GENESIS build or this planet has no catalogue errors.',
     pigments: 'Leaf pigments', leafNow: 'summer', leafAutumn: 'autumn', leafFrost: 'after frost', antenna: 'antenna', redEdge: 'red edge',
+    oddsTitle: 'Timeline of life: odds', oddsNone: 'Odds of life are not in this GENESIS build.', window: 'Window for life', closedBy: 'closed by', ageNow: 'planet now',
+    gated: 'gated', hard: 'hard steps', gatedWhy: "Earth's waits typical once the environment allows each step (Mills et al. 2025)",
+    hardWhy: 'conditioned on our own existence, slow steps stay possible (Snyder-Beattie et al. 2021)', byAge: 'by now', ever: 'ever', when: 'when, Gyr (16–84 %)',
+    curves: 'Curves', oddsNote: 'Probabilities from paper B: each stage is a wait on the planet\'s own clocks of water, light and oxygen; the two readings of Earth\'s record bracket the answer.',
+    oddsChip: 'chance this stage ever happens: gated · hard steps',
+    steps: { life: 'life', oxygenic: 'oxygenic photosynthesis', oxygen: 'oxygen in the air', complexCells: 'complex cells', animalAir: 'air for animals', animals: 'animals', intelligence: 'intelligence' },
+    minds: 'Minds', vsEarth: 'vs Earth', habitat: 'Where', ceiling: 'Technology ceiling', bodyLine: 'Body', size: 'Earth mind size', supportLegs: 'support legs',
+    habitats: { land: 'land', sea: 'sea', 'under-ice': 'under ice', none: 'none' },
+    rungs: { none: 'none', tools: 'tools', fire: 'fire', metal: 'metal', industry: 'industry', astronomy: 'astronomy', spaceflight: 'spaceflight' },
+    basis: { physics: 'physics', evidence: 'evidence', hypothesis: 'hypothesis', game: 'game' },
     atlas: 'Atlas of life', atlasNone: 'The atlas is not in this GENESIS build yet.', tree: 'Tree of species', reasons: 'Why it looks so',
     pending: 'Computing in the background…', failed: 'Failed', scene: 'Scene', saveFor: 'Save for the live scene', sceneCmd: 'Run the live scene',
     open: 'Open in the Planet window', fauna: 'Animals', flora: 'Plants', noAnimals: 'No animals at this stage.', future: 'Animals from',
@@ -859,6 +869,16 @@ const EXO_TEXT = {
     ages: 'По возрастам', agesHint: 'Клик по возрасту — смоделировать планету в нём.', levers: 'Что изменит вердикт', apply: 'Применить',
     spread: 'Разброс из погрешностей каталога', spreadNone: 'Разброса нет: в этой сборке GENESIS или у этой планеты нет погрешностей каталога.',
     pigments: 'Пигменты листа', leafNow: 'лето', leafAutumn: 'осень', leafFrost: 'после заморозков', antenna: 'антенна', redEdge: 'красный край',
+    oddsTitle: 'Лента жизни: вероятности', oddsNone: 'Вероятностей жизни в этой сборке GENESIS нет.', window: 'Окно для жизни', closedBy: 'закрыл', ageNow: 'планете сейчас',
+    gated: 'ворота', hard: 'трудные шаги', gatedWhy: 'Земные сроки типичны, как только среда позволяет шаг (Mills et al. 2025)',
+    hardWhy: 'с поправкой на то, что мы есть: медленные шаги остаются возможными (Snyder-Beattie et al. 2021)', byAge: 'к этому возрасту', ever: 'когда-нибудь', when: 'когда, млрд лет (16–84 %)',
+    curves: 'Кривые', oddsNote: 'Вероятности из статьи B: каждая стадия ждёт по собственным часам планеты (вода, свет, кислород); два прочтения земной летописи дают вилку ответа.',
+    oddsChip: 'шанс, что стадия когда-нибудь наступит: ворота · трудные шаги',
+    steps: { life: 'жизнь', oxygenic: 'кислородный фотосинтез', oxygen: 'кислород в воздухе', complexCells: 'сложные клетки', animalAir: 'воздух для животных', animals: 'животные', intelligence: 'разум' },
+    minds: 'Разум', vsEarth: 'к Земле', habitat: 'Где', ceiling: 'Потолок техники', bodyLine: 'Тело', size: 'размера земного', supportLegs: 'опорных ног',
+    habitats: { land: 'суша', sea: 'море', 'under-ice': 'подо льдом', none: 'нигде' },
+    rungs: { none: 'нет', tools: 'орудия', fire: 'огонь', metal: 'металл', industry: 'промышленность', astronomy: 'астрономия', spaceflight: 'космос' },
+    basis: { physics: 'физика', evidence: 'данные', hypothesis: 'гипотеза', game: 'игровое' },
     atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой',
     pending: 'Считаю в фоне…', failed: 'Не вышло', scene: 'Сцена', saveFor: 'Сохранить для живой сцены', sceneCmd: 'Запуск живой сцены',
     open: 'Открыть в окне «Планета»', fauna: 'Животные', flora: 'Растения', noAnimals: 'На этой стадии животных нет.', future: 'Животные с',
@@ -882,7 +902,8 @@ export function exoplanetJobs(request) {
     timeline: { ...request, timeline: true, background: true },
     spread: { ...request, uncertainty: 64, background: true },
     levers: { ...request, levers: true, background: true },
-    atlas: { exoplanet: request },
+    atlas: { exoplanet: request, biosphere: 1, minds: 1 },
+    odds: { ...request, biosphere: { curves: true }, minds: true, background: true },
   };
 }
 
@@ -960,6 +981,88 @@ function SpreadView({ h, t, job }) {
     u.samples ? h('p', { className: 'genesis-muted' }, u.samples + ' ' + t.samples) : null);
 }
 
+// ---- the odds of life and minds (exoplanet `biosphere` and `minds`, paper B) ---------------------
+const STEPS = ['life', 'oxygenic', 'oxygen', 'complexCells', 'animalAir', 'animals', 'intelligence'];
+const STEP_COLOR = { life: '#7a6aa8', oxygenic: '#3f8a4f', oxygen: '#4a8fb0', complexCells: '#b08a3a', animalAir: '#5aa0a0', animals: '#c08a2e', intelligence: '#d0573a' };
+const pct = v => (v === undefined || v === null ? '—' : v >= 0.995 ? '100 %' : v >= 0.1 ? Math.round(v * 100) + ' %' : v >= 0.001 ? sig(v * 100, 2) + ' %' : '<0.1 %');
+
+// Probability of each stage by age, one line per step (curves of the chosen reading), the
+// window of liquid water shaded and the planet's age marked.
+function OddsChart({ h, t, hyp, window: w, atGyr }) {
+  const rows = (hyp && hyp.curves) || [];
+  if (!rows.length) return null;
+  const W = 640, H = 150, L = 34, R = 8, T = 8, B = 20;
+  const maxAge = Math.min(20, Math.max(2, (w && w.endGyr ? w.endGyr * 1.15 : 20)));
+  const x = a => L + (Math.min(a, maxAge) / maxAge) * (W - L - R), y = p => T + (1 - p) * (H - T - B);
+  const parts = [];
+  if (w) parts.push(h('rect', { key: 'w', x: x(w.onsetGyr || 0), y: T, width: Math.max(0, x(w.endGyr || maxAge) - x(w.onsetGyr || 0)), height: H - T - B, fill: 'rgba(90,160,220,0.08)' }));
+  for (const p of [0, 0.5, 1]) parts.push(h('line', { key: 'g' + p, x1: L, x2: W - R, y1: y(p), y2: y(p), stroke: 'var(--aiverse-border, #3a3f46)', strokeWidth: 1 }),
+    h('text', { key: 'gt' + p, x: 2, y: y(p) + 3, fontSize: 9, fill: 'var(--aiverse-muted, #888)' }, Math.round(p * 100) + '%'));
+  for (let a = 0; a <= maxAge; a += maxAge > 10 ? 4 : maxAge > 4 ? 2 : 1)
+    parts.push(h('text', { key: 'a' + a, x: x(a) - 4, y: H - 6, fontSize: 9, fill: 'var(--aiverse-muted, #888)' }, String(a)));
+  STEPS.forEach((step, k) => {
+    const pts = rows.filter(r => r[0] <= maxAge).map(r => `${x(r[0]).toFixed(1)},${y(r[k + 1]).toFixed(1)}`).join(' ');
+    parts.push(h('polyline', { key: step, points: pts, fill: 'none', stroke: STEP_COLOR[step], strokeWidth: step === 'intelligence' || step === 'animals' ? 2.2 : 1.4, 'data-step': step },
+      h('title', null, t.steps[step])));
+  });
+  if (atGyr) parts.push(h('line', { key: 'now', x1: x(atGyr), x2: x(atGyr), y1: T, y2: H - B, stroke: 'var(--aiverse-accent, #6aa7ff)', strokeWidth: 1.5, strokeDasharray: '3 2' }));
+  return h('div', null,
+    h('svg', { className: 'genesis-odds-chart', viewBox: `0 0 ${W} ${H}`, width: '100%', height: H, role: 'img' }, parts),
+    h('div', { className: 'genesis-legend genesis-muted' }, STEPS.map(s => h('span', { key: s }, h('i', { className: 'genesis-swatch-line', style: { background: STEP_COLOR[s] } }), t.steps[s])),
+      h('span', null, t.gyr)));
+}
+
+function OddsView({ h, React, t, job }) {
+  const [reading, setReading] = React.useState('hard');
+  const b = job.status === 'ready' ? job.reply.biosphere : null;
+  if (!b) return h(JobNote, { h, t, job, none: job.status === 'failed' ? t.oddsNone : null });
+  const hyps = b.hypotheses || [];
+  const by = name => hyps.find(x => x.name === name) || { steps: [] };
+  const w = b.window || {};
+  const step = (name, k) => by(name).steps.find(s => s.step === k) || {};
+  const when = s => s.medianGyr === undefined ? '—' : sig(s.medianGyr, 2) + ' (' + sig(s.lowGyr, 2) + '–' + sig(s.highGyr, 2) + ')';
+  return h('div', { 'data-odds': 'ready' },
+    h('p', { className: 'genesis-muted' }, t.window + ': ' + sig(w.onsetGyr, 2) + '–' + sig(w.endGyr, 3) + ' ' + t.gyr +
+      (w.closedBy ? ' · ' + t.closedBy + ' ' + (t.climates[w.closedBy] || w.closedBy) : '') + ' · ' + t.ageNow + ' ' + sig(b.atGyr, 3) + ' ' + t.gyr),
+    h('table', { className: 'genesis-odds' },
+      h('thead', null, h('tr', null, h('th', null, ''),
+        h('th', { colSpan: 3, title: t.gatedWhy }, t.gated), h('th', { colSpan: 3, title: t.hardWhy }, t.hard)),
+        h('tr', null, h('th', null, ''), [t.byAge, t.ever, t.when, t.byAge, t.ever, t.when].map((c, i) => h('th', { key: i }, c)))),
+      h('tbody', null, STEPS.map(k => h('tr', { key: k, 'data-step': k },
+        h('td', null, h('i', { className: 'genesis-swatch-line', style: { background: STEP_COLOR[k] } }), t.steps[k]),
+        h('td', null, pct(step('gated', k).byAge)), h('td', null, pct(step('gated', k).ever)), h('td', { className: 'genesis-muted' }, when(step('gated', k))),
+        h('td', null, pct(step('hard', k).byAge)), h('td', null, pct(step('hard', k).ever)), h('td', { className: 'genesis-muted' }, when(step('hard', k))))))),
+    h('div', { className: 'genesis-toolbar' }, t.curves + ':',
+      ['gated', 'hard'].map(r => h('label', { key: r, className: 'genesis-check' },
+        h('input', { type: 'radio', name: 'genesis-reading', checked: reading === r, 'data-reading': r, onChange: () => setReading(r) }), t[r]))),
+    h(OddsChart, { h, t, hyp: by(reading), window: w, atGyr: b.atGyr }),
+    h('p', { className: 'genesis-muted' }, t.oddsNote));
+}
+
+function MindsView({ h, t, job }) {
+  const m = job.status === 'ready' ? job.reply.minds : null;
+  if (!m) return job.status === 'ready' ? null : h(JobNote, { h, t, job, none: job.status === 'failed' ? t.oddsNone : null });
+  const row = name => {
+    const o = m[name] || {};
+    return h('tr', { key: name, 'data-reading': name }, h('td', null, t[name] + (m.reading === name ? ' *' : '')),
+      h('td', null, pct(o.byAge)), h('td', null, pct(o.ever)), h('td', null, o.vsEarth === undefined ? '—' : sig(o.vsEarth, 2) + '×'),
+      h('td', { className: 'genesis-muted' }, o.medianGyr === undefined ? '—' : sig(o.medianGyr, 2) + ' ' + t.gyr));
+  };
+  const body = m.body || {};
+  return h('div', { 'data-minds': m.ceiling || 'none' },
+    h('table', { className: 'genesis-odds' },
+      h('thead', null, h('tr', null, h('th', null, ''), [t.byAge, t.ever, t.vsEarth, t.when].map((c, i) => h('th', { key: i }, c)))),
+      h('tbody', null, row('hard'), row('gated'))),
+    h('p', null, h('b', null, t.habitat + ': '), (t.habitats[m.habitat] || m.habitat || '—'), m.habitatWhy ? h('span', { className: 'genesis-muted' }, ' — ' + m.habitatWhy) : null),
+    h('p', null, h('b', null, t.ceiling + ': '), t.rungs[m.ceiling] || m.ceiling || '—',
+      m.stoppedBy ? h('span', { className: 'genesis-muted' }, ' — ' + m.stoppedBy) : null,
+      m.atGyr ? h('span', { className: 'genesis-muted' }, ' · ' + t.minds + ' ~' + sig(m.atGyr, 2) + ' ' + t.gyr) : null),
+    (m.ladder || []).length ? h('ol', { className: 'genesis-ladder' }, m.ladder.map(r => h('li', { key: r.rung, 'data-passed': r.passed ? '1' : '0' },
+      h('b', null, (r.passed ? '✓ ' : '✗ ') + (t.rungs[r.rung] || r.rung)), ' ', h('span', { className: 'genesis-muted' }, r.because + (r.basis ? ' [' + (t.basis[r.basis] || r.basis) + ']' : ''))))) : null,
+    body.sense ? h('p', { className: 'genesis-muted' }, t.bodyLine + ': ' + [body.sizeVsEarth !== undefined ? sig(body.sizeVsEarth, 2) + '× ' + t.size : null,
+      body.supportLegs !== undefined ? body.supportLegs + ' ' + t.supportLegs : null, body.sense, body.visionNm ? Math.round(body.visionNm[0]) + '–' + Math.round(body.visionNm[1]) + ' nm' : null, body.days].filter(Boolean).join(' · ')) : null);
+}
+
 // The atlas (method `atlas`, another GENESIS thread): tree of species and the reasons for each trait.
 function AtlasView({ h, React, studio, t, job }) {
   const [pick, setPick] = React.useState(null);
@@ -970,7 +1073,9 @@ function AtlasView({ h, React, studio, t, job }) {
   for (const n of tree) { const p = n.parent ?? null; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(n); }
   const node = n => h('li', { key: n.id, 'data-kind': n.kind },
     h('span', { className: 'genesis-tree-node' + (n.species && pick === n.species ? ' is-selected' : ''), onClick: () => n.species && setPick(n.species) },
-      n.label || n.id, n.kind === 'extinct' ? ' †' : '', n.cause ? h('i', { className: 'genesis-muted' }, ' · ' + n.cause) : null),
+      n.label || n.id, n.kind === 'extinct' ? ' †' : '', n.cause ? h('i', { className: 'genesis-muted' }, ' · ' + n.cause) : null,
+      n.odds ? h('span', { className: 'genesis-chip genesis-odds-chip', 'data-odds': n.odds.step, title: t.oddsChip },
+        t.gated + ' ' + pct(n.odds.gated && n.odds.gated.ever) + ' · ' + t.hard + ' ' + pct(n.odds.hard && n.odds.hard.ever)) : null),
     kids.has(n.id) ? h('ul', null, kids.get(n.id).map(node)) : null);
   const roots = tree.filter(n => n.parent === undefined || n.parent === null || !tree.some(m => m.id === n.parent));
   const sp = species.find(s => s.id === pick) || species.find(s => s.kingdom === 'animal') || species[0];
@@ -1073,6 +1178,7 @@ function ExoplanetWindow({ studio }) {
   const spread = useJob(React, studio, OPS.exoplanet, jobs && jobs.spread);
   const levers = useJob(React, studio, OPS.exoplanet, jobs && jobs.levers);
   const atlas = useJob(React, studio, OPS.atlas, jobs && jobs.atlas);
+  const odds = useJob(React, studio, OPS.exoplanet, jobs && jobs.odds);
 
   const entry = catalogue.find(c => c.id === request.planet);
   const derived = (reply && reply.derived) || {};
@@ -1196,6 +1302,8 @@ function ExoplanetWindow({ studio }) {
         h('section', null, h('h3', null, t.ages), h(AgesStrip, { h, t, job: ages, current: request.atAgeGyr, onSeek: a => set('atAgeGyr', a) })),
         h('section', null, h('h3', null, t.spread), h(SpreadView, { h, t, job: spread })),
         lifeView,
+        h('section', { className: 'genesis-odds-section' }, h('h3', null, t.oddsTitle), h(OddsView, { h, React, t, job: odds })),
+        h('section', { className: 'genesis-minds-section' }, h('h3', null, t.minds), h(MindsView, { h, t, job: odds })),
         h('section', null, h('h3', null, t.atlas), h(AtlasView, { h, React, studio, t, job: atlas })),
         h('section', null, h('h3', null, t.levers), h(LeversView, { h, t, job: levers, ui, apply: set })),
         why, biochemistry, scene)));
