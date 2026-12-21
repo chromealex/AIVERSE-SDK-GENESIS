@@ -12,6 +12,8 @@
 //           clip (WalkToTrot ...) when there is one, else a 0.25 s cross-fade. The gait
 //           plays at speed / gait speed (0.5..2x). A supplied trackSpeed uses the
 //           actual unscaled ground speed instead, without a lower cadence limit.
+//           Over broken ground (Input::action, from living::Instance::motion): Jump timed to
+//           the leap's own phases, Climb at the climbing speed, Dig while the animal digs.
 //   water   swimmers: Swim, SwimFast above 1.5x cruise, SwimLeft/SwimRight turning faster
 //           than 0.6 rad/s, Jet bursts for tentacled bodies; walkers in water: Paddle.
 //   air     Flap; BankLeft/BankRight turning; Dive sinking faster than 1 m/s; Hover
@@ -31,6 +33,8 @@ namespace aiverse::genesis::animate {
 
 enum class Medium : std::uint8_t { ground, water, air };
 enum class Mood : std::uint8_t { calm, fear, threat, curious };
+// In the order of traverse::Motion (src/Traverse.h).
+enum class Action : std::uint8_t { none, jump, climb, dig };
 
 // Clip indices by role, -1 when the body has none.
 struct Library {
@@ -45,6 +49,26 @@ struct Library {
     int glide=-1, glideLeft=-1, glideRight=-1;
     std::vector<float> durations;             // every clip's length (s), by clip index
     float cruise=1;                           // everyday speed (m/s) for the water and air rules
+    float takeOff=0, touchDown=0;             // when the feet leave and meet the ground in Jump (s)
+    float climbSpeed=0;                       // speed of the Climb clip (m/s), 0: unknown, plays at rate 1
+
+    // Phases of Jump and the speed of Climb, from the planet's gravity (g) and the baked body's hip
+    // height (m) and walking speed (m/s): the formulas of the gait solver (docs/gait.md, Actions).
+    void setActions(float gravityG,float hip,float walk) {
+        gravityG=std::max(gravityG,.02f);
+        climbSpeed=walk*std::sqrt(std::clamp(.05f/(gravityG*gravityG),.005f,.25f)/.25f);
+        if (jump<0) return;
+        const float whole=duration(jump), g=9.81f*gravityG;
+        const float air=std::min(2*std::sqrt(2*std::min(.5f/gravityG,1.5f*std::max(hip,.01f))/g),.9f*whole);
+        // Crouch 3p, push p, flight, landing 2p, recovery 3p, with floors on the short ones: find p.
+        float lo=0, hi=whole;
+        for (int i=0;i<24;++i) {
+            const float p=.5f*(lo+hi);
+            (p+air+2*std::max(3*p,.15f)+std::max(2*p,.1f)<whole ? lo : hi)=p;
+        }
+        takeOff=std::min(std::max(3*lo,.15f)+lo,whole-air);
+        touchDown=takeOff+air;
+    }
 
     float duration(int clip) const {
         return clip>=0 && std::size_t(clip)<durations.size() ? std::max(durations[std::size_t(clip)],1e-3f) : 1.f;
@@ -77,6 +101,7 @@ struct Library {
         L.jet=find("Jet"); L.slither=find("Slither");
         L.flap=find("Flap"); L.soar=find("Soar"); L.hover=find("Hover"); L.dive=find("Dive");
         L.bankLeft=find("BankLeft"); L.bankRight=find("BankRight");
+        if (L.jump>=0) { L.takeOff=.3f*L.duration(L.jump); L.touchDown=.65f*L.duration(L.jump); }   // until setActions()
         L.glide=find("Glide"); L.glideLeft=find("GlideLeft"); L.glideRight=find("GlideRight");
         return L;
     }
@@ -92,6 +117,8 @@ struct Input {
     Mood mood=Mood::calm;
     float cruise=0;      // > 0: this animal's everyday speed instead of Library::cruise
     float trackSpeed=-1; // optional metres/s in the unscaled rig for plant speed matching
+    Action action=Action::none;
+    float actionT=0;     // jump: 0..1 crouch and push, 1..2 in the air, 2..3 landing
 };
 
 // What to sample: clip A at timeA, cross-faded into clip B with weight `mix` (1 = only A).
@@ -140,9 +167,22 @@ inline Sample update(const Library& L,State& s,const Input& in) {
     const float dt=std::max(in.dt,0.f);
     float rate=1;
     int want=-1;
+    float at=-1;         // clip time set by the action instead of the clock
     const float cruise=in.cruise>0 ? in.cruise : L.cruise;
     const float still=.15f*cruise;
-    if (in.medium==Medium::ground) {
+    const int act=in.medium!=Medium::ground ? -1 : in.action==Action::jump ? L.jump :
+                  in.action==Action::climb ? L.climb : in.action==Action::dig ? L.dig : -1;
+    if (act>=0) {
+        want=act;
+        s.gait=-1;
+        s.once=false;
+        if (in.action==Action::jump) {
+            const float t=std::clamp(in.actionT,0.f,3.f), end=L.duration(act);
+            at=t<1 ? t*L.takeOff : t<2 ? L.takeOff+(t-1)*(L.touchDown-L.takeOff) : L.touchDown+(t-2)*(end-L.touchDown);
+            at=std::min(at,.9999f*end);
+        } else if (in.action==Action::climb && L.climbSpeed>0)
+            rate=std::min((in.trackSpeed>=0 ? in.trackSpeed : in.speed)/L.climbSpeed,3.f);
+    } else if (in.medium==Medium::ground) {
         if (in.speed<still || L.gaits.empty()) {
             s.gait=-1;
             s.once=false;
@@ -235,8 +275,9 @@ inline Sample update(const Library& L,State& s,const Input& in) {
         if (want<0) want=L.idle;
     }
     if (want!=s.clip) detail::play(s,want);
-    s.time=std::fmod(s.time+dt*rate,L.duration(s.clip));
+    s.time=at>=0 ? at : std::fmod(s.time+dt*rate,L.duration(s.clip));
     Sample out;
+    out.loopA=at<0;
     out.clipA=s.clip;
     out.timeA=s.time;
     if (s.fade>0 && s.fadeClip>=0) {
