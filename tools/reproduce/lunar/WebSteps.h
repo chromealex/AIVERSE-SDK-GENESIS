@@ -22,8 +22,17 @@ struct WebSteps {
         dirty=true;
     }
     WebGround sculpt;
-    void update(aiverse::gfx::Device& dev,const WebLocation& patch,WebGround& bed,const aiverse::render::Model& ground) {
-        if(trail.empty() || (!dirty && (bed.pressed || !resident) && patch.lat==lat && patch.lon==lon))return;
+    double focusX=0,focusZ=0;
+    bool focused=false;
+    bool update(aiverse::gfx::Device& dev,const WebLocation& patch,WebGround& bed,const aiverse::render::Model& ground,
+                double x,double z,bool close) {
+        // Reuse the contact mesh while the aim point stays inside its fine band.
+        const bool same=patch.lat==lat && patch.lon==lon && (!resident || bed.pressed);
+        if(!dirty && same && close && focused && resident && std::hypot(x-focusX,z-focusZ)<2.)return false;
+        const bool wheel=close && bed.nearWheel(x,z);
+        if(!dirty && !wheel && !focused && (same || (trail.empty() && !resident)))return false;
+        focused=wheel;
+        focusX=x;focusZ=z;
         using namespace aiverse::render;
         lat=patch.lat;lon=patch.lon;dirty=false;
         bed.pressed=nullptr;
@@ -38,7 +47,7 @@ struct WebSteps {
             if(std::abs(step.point.lat-lat)>.001 || std::cos(a)<0 || std::hypot(x,z)>58.)continue;
             boots.push_back({x,z,step.yaw});
         }
-        if(boots.empty())return;
+        if(boots.empty() && !wheel)return true;
         mesh.path="genesis/eva/terrain";
         mesh.materials=ground.materials;
         mesh.images=ground.images;
@@ -46,9 +55,10 @@ struct WebSteps {
         mesh.batching.autoLod=false;
         mesh.meshes.resize(1);
         mesh.nodes.resize(1);mesh.nodes[0].mesh=0;
-        sculpt.carve(mesh,bed,boots);
+        sculpt.carve(mesh,bed,boots,wheel?x:boots.back().x,wheel?z:boots.back().z);
         resident=uploadModel(dev,mesh);
         if(resident)bed.pressed=&sculpt;
+        return true;
     }
 };
 }

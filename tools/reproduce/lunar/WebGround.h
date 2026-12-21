@@ -149,10 +149,13 @@ public:
         p.vertexCount=uint32_t(m.vertices.size());
         m.finalize();
     }
-    void carve(aiverse::render::Model& m,const WebGround& bed,const std::vector<WebTracks::Boot>& trail) {
+    bool nearWheel(double x,double z) const {
+        return !axis.empty() && std::max(std::abs(x),std::abs(z))<axis.back() && tracks.nearWheel(x,z);
+    }
+    void carve(aiverse::render::Model& m,const WebGround& bed,const std::vector<WebTracks::Boot>& trail,double x,double z) {
         axis=bed.axis;
         diagonal.assign(n*n,false);
-        tracks.press(bed.tracks,axis,trail);
+        tracks.press(bed.tracks,axis,trail,x,z);
         m.vertices.clear();m.indices.clear();
         m.vertices.reserve(n*n+tracks.additional());
         for(int i=0;i<n*n;++i) {

@@ -909,11 +909,11 @@ struct Apollo {
         location.previousUnits=units;
         if (d==nav.goal) location.cursor.active=false;
         const auto sunDirection=fixed ? location.lunarSun(nav.solarOffset) : localSunDir;
-        if(surfaceReady && d<100 && (steps.dirty || !steps.trail.empty())) {
+        if(surfaceReady && (d<100 || steps.focused) &&
+           steps.update(dev,location,groundGrid,*ground,detailX,detailZ,d<35)) {
 #ifdef AIVERSE_WITH_WEBGPU
-            if(steps.dirty)++sunEpoch;
+            ++sunEpoch;
 #endif
-            steps.update(dev,location,groundGrid,*ground);
             EM_ASM({Module['canvas'].dataset.steps=$0;},int(steps.trail.size()));
         }
         const bool craftChanged=hardware.update(dev,camera.eye()*(1.f/units),

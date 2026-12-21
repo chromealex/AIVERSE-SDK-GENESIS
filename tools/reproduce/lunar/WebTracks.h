@@ -153,6 +153,14 @@ class WebTracks {
         }
     }
 public:
+    bool nearWheel(double x,double z) const {
+        for(const auto& m:marks) if(m.kind!=1) {
+            const double a=x-m.x,b=z-m.z;
+            const double u=std::clamp(a*m.dx+b*m.dz,0.,m.length);
+            if(std::hypot(a-u*m.dx,b-u*m.dz)<=8.)return true;
+        }
+        return false;
+    }
     static Print boot(double u,double v) {
         return imprint({0,0,1,0,0,0,1},u,v,.00825f);
     }
@@ -228,13 +236,13 @@ public:
         return allocate(axis,focusX,0,false);
     }
     struct Boot { double x,z,yaw; };
-    void press(const WebTracks& base,const std::vector<float>& axis,const std::vector<Boot>& trail) {
+    void press(const WebTracks& base,const std::vector<float>& axis,const std::vector<Boot>& trail,double focusX,double focusZ) {
         contacts=base.contacts;
         cells=base.cells;links=base.links;marks=base.marks;
         for(auto& c:cells){c.div=1;c.start=0;}
         ids.clear();extra=0;
         for(auto b:trail)add(axis,{b.x,b.z,-std::sin(b.yaw),-std::cos(b.yaw),0,0,1});
-        allocate(axis,trail.back().x,trail.back().z,true);
+        allocate(axis,focusX,focusZ,!trail.empty());
     }
     bool allocate(const std::vector<float>& axis,double focusX,double focusZ,bool walking) {
         if(cells.empty())return true;
@@ -291,7 +299,9 @@ public:
                 const float cz=.5f*(axis[j]+axis[j+1])-float(focusZ);
                 div=std::max(std::abs(cx),std::abs(cz))<.12f ? 72 : r<.70f ? 24 : r<3.f ? 12 : r<64.f ? 6 : r<196.f ? 3 : 1;
             }
-            if(kind==4 || (kind==3 && r<144))div=std::min(div,12);
+            // Wide cells near the patch edge need 24 divisions for visible cleats.
+            if((kind==4 || (kind==3 && r<144)) && (r>=16 || size<=12*.34f*(kind==4?.047f:.070f)))
+                div=std::min(div,12);
             while(div>floor && (div+1)*(div+1)>budget)div/=2;
             div=std::max(floor,div);
             if(div<=1)continue;

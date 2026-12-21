@@ -2,6 +2,16 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Rover tread inspection
+
+The WebSteps core follows the inspection point within 8 m of a wheel path
+below 35 m orbit radius. Reuse it for aim shifts under 2 m. WebTracks
+retains the original route and contact masks. The native route regression
+samples the Luna 21 traverse at 40 m with no EVA trail. Deep tread samples
+within 2.5 m increased from 0 to 1963 within the 115000 vertex allowance.
+The web target linked. Browser frame timing and visual transitions remain
+unmeasured.
+
 ## Macro ridge depth
 
 Stage 1b06858f891dc2229b7e0d0cf0e2fbd35b131074. tools/reproduce/lunar/{Web.cpp,WebLocation.h}, docs/lunar-web/README.md, ROADMAP.md, STATUS.md, docs/delivery.json.
