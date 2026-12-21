@@ -683,7 +683,10 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     p.skeleton=best.skeleton; p.thermo=best.thermo; p.cover=best.cover;
     p.legPairs=best.legPairs; p.wingPairs=best.wingPairs; p.form=best.form;
     p.finPairs=n==Niche::swimmer && p.skeleton==Skeleton::endo ? 2 : 0;
-    p.sprawl=p.thermo==Thermo::ectotherm && n!=Niche::swimmer && n!=Niche::flyer && p.form!=Form::limbless;
+    // Legs out to the side need muscle as mass^4/3 and have it as mass^3/4: past about
+    // 300 kg none is strong enough (src/Mechanics.h on the finished mesh), so bodies
+    // over 100 kg, about the heaviest living lizard, stand upright (Biewener 1989).
+    p.sprawl=p.massMg<=100000000 && p.thermo==Thermo::ectotherm && n!=Niche::swimmer && n!=Niche::flyer && p.form!=Form::limbless;
     p.antennae=p.skeleton==Skeleton::exo;
     p.beak=n==Niche::flyer && p.skeleton==Skeleton::endo && p.form==Form::legged;
     p.forwardEyes=n==Niche::predator;
@@ -729,6 +732,12 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     // Antlers for grazers: fed by productivity, a burden on heavy worlds.
     if (n==Niche::grazer && p.skeleton==Skeleton::endo && f.productivity>300)
         p.hornMm=mul(mul(p.headMm*16/10,std::min<I>(f.productivity,2000)),divp(1000,G));
+    // The pull of a horned head on its neck grows faster than the neck's muscle, so
+    // grazers longer than Earth's carry shorter necks and smaller heads for their size.
+    if (n==Niche::grazer && L>927) {
+        const I grown=927000/L;
+        p.neckMm=mul(p.neckMm,grown); p.headMm=mul(p.headMm,sqrtP(grown)); p.hornMm=mul(mul(p.hornMm,grown),sqrtP(grown));
+    }
     p.eyePermille=std::clamp<I>(divp(1000,sqrtP(f.sight)),300,4000);
     p.eyes=f.sight<60 ? 0 : 2;
     if (p.antennae) p.antennaMm=mul(mul(L,450),std::clamp<I>(p.eyePermille,500,2500));
