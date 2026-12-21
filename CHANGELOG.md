@@ -280,6 +280,11 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 ### Added: probabilistic biosphere timelines (paper B)
 - `exoplanet` takes `biosphere` (`true` or `{"curves", "draw"}`): when life, oxygenic photosynthesis, the Great Oxidation, complex cells, animal-grade oxygen, animals and intelligence would happen on the planet, as probabilities under two readings of Earth's record (gated, hard steps), on clocks computed for the planet at every age (liquid water, light, oxygen source vs sinks; pre-main-sequence runaway of red dwarfs). Additive; the `stage` keeps Earth's dates. Model `src/ExoplanetBiosphere.h`, test `exoplanet_biosphere_0/1` (+ parity), paper draft `paper/B`, data and figures through `tools/reproduce/reproduce.sh --paper B` (`genesis_paperb0/1`, `figures_b.py`).
 
+### Changed: game animals with haunches and necks, leafy crowns, LODs
+- `src/MorphAnatomy.h` `fleshOut`: game bakes give legs thighs near the body and necks that taper from the chest to the head (radii only grow, stations stay; exoskeletons, shells and winged legs unchanged). `kit::bakeAnimal` and `genesis_bake --blend` use it; `Options::anatomy`.
+- Crowns: each clump gets fine bumps and ~80 small leaf lenses, tinted per vertex (hue per clump, darker inside and underneath).
+- `src/MorphLod.h` `simplify`: two index-only LODs (30 % below 220 px, 10 % below 70 px) in `mesh.extras.aiverseLods` for blended bodies and plants, sharing the vertex table, skin and clips; far levels drop single leaves. On in `kit::bakeAnimal`, `kit::bakePlant`, `--blend`, `--plant`; `Options::lods`. CTest `morph_blend` checks all three.
+
 ### Added: smooth animal bodies and trees that read from afar
 - `src/MorphBlend.h` `meshBlend`: animals as one closed skin with filleted joins in 0.05-1 s (SDF body contoured by surface nets on a narrow-band uniform grid, one vertex per patch so the skin is manifold, thin organs lofted). `kit::bakeAnimal` uses it by default (`smooth=false` or a failure: the lofted tubes as before); `Bake.h` `Options::blend`, `genesis_bake --blend`.
 - `src/MorphCrown.h` `addCrown`: leaf clumps on branched plants whose true-size leaves leave the crown bare; `kit::bakePlant` always adds them, `Options::crown`, `genesis_bake --plant`. The template no longer draws its own sphere crowns; `PLANET_GAME_DISTANCE` sets its far camera.
