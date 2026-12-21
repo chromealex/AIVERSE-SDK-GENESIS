@@ -59,7 +59,9 @@ stars of 0.3--0.6\,$\Msun$, with roughly three to four times as much liquid-wate
 In the baseline sample, twins around stars below 0.3\,$\Msun$, TRAPPIST-1\,e and Proxima\,b reach
 oxygenic photosynthesis but never reach animal-grade oxygen within 20\,Gyr. Proxima\,b is sensitive
 to atmospheric retention. Omitting LTT~1445~A\,b from that calibration raises the chance of
-animals on Proxima\,b from zero to 0.40 gated and 0.08 under hard steps.
+animals on Proxima\,b from zero to 0.40 gated and 0.08 under hard steps. Dating life to 4.1\,Ga
+changes little; dating oxygenic photosynthesis to 3.7\,Ga removes one hard step and brings the Great
+Oxidation too early.
 \end{abstract}
 
 \keywords{Astrobiology (74) --- Habitable planets (695) --- Biosignatures (2018) --- Exoplanet evolution (491)}
@@ -257,6 +259,46 @@ $10^5$ & hard & 0.97 & 0.021 & 0.002\\
 \enddata
 \end{deluxetable*}
 
+\subsection{Dependence on older dates}\label{sec:datings}
+
+Earth's record (Table~1) uses dates that are not contested. Table~\ref{tab:datings} replaces them with
+the older claims: life by 4.1\,Ga \citep{bell15} and oxygenic photosynthesis by 3.7\,Ga
+\citep{rosingfrei04}. The oxygen delay is either kept (measured from the first oxygen at 3.2\,Ga) or
+measured from 3.7\,Ga, as an oxygenic biosphere that old would demand.
+
+Earlier life changes almost nothing: the step was already fast, and Earth's chance of intelligence by
+today moves from 0.28 to 0.25 gated and stays at 0.014 under hard steps. Earlier oxygenic
+photosynthesis matters more. The step becomes near-instant under both readings, so hard steps keep two
+slow steps (complex cells and intelligence) instead of three, the share of rate sets that make Earth
+rare falls from 83 to 64--67\,\%, and an Earth twin of a Sun-like star gets animals with 0.24--0.28
+instead of 0.09. Gated, the Great Oxidation then comes too early: 1.43\,Gyr with the delay kept,
+0.7\,Gyr before the record, and 1.82\,Gyr with the longer delay, still 0.3\,Gyr early. The model's
+oxygen clock cannot hold an oxygenic biosphere 1.4\,Gyr before the Great Oxidation without a sink it
+lacks; the 3.7\,Ga date and the model are in tension, which is why the main results use 3.0\,Ga. The
+leave-one-out check passes in every variant, so it does not choose between them.
+
+\begin{deluxetable*}{llcccccc}
+\tablecaption{Earth under older dates of life and oxygenic photosynthesis: share of rate sets with
+$<$1\,\% chance of intelligence in Earth's window, median dates of the Great Oxidation and of animals
+(Gyr after formation; record 2.14--2.35 and 3.77--4.00), Earth's chance of intelligence by today, and an
+Earth twin's chance of animals ever at 0.4 and 1.0\,$M_\odot$ (from \texttt{data/tab2-datings.csv}).
+\label{tab:datings}}
+\tablehead{\colhead{Dates} & \colhead{Reading} & \colhead{Rare share} & \colhead{Oxidation} & \colhead{Animals} &
+\colhead{Intelligence} & \colhead{Twin 0.4} & \colhead{Twin 1.0}}
+\startdata
+baseline & gated & 0.03 & 2.03 & 3.79 & 0.281 & 0.89 & 0.65\\
+baseline & hard & 0.83 & 2.28 & 4.03 & 0.014 & 0.22 & 0.09\\
+life 4.1\,Ga & gated & 0.03 & 2.14 & 3.86 & 0.247 & 0.88 & 0.62\\
+life 4.1\,Ga & hard & 0.82 & 2.29 & 4.05 & 0.014 & 0.23 & 0.10\\
+oxygenic 3.7\,Ga & gated & 0.01 & 1.43 & 3.62 & 0.404 & 0.95 & 0.79\\
+oxygenic 3.7\,Ga & hard & 0.64 & 1.45 & 3.65 & 0.052 & 0.44 & 0.28\\
+oxygenic 3.7\,Ga, delay & gated & 0.01 & 1.82 & 3.79 & 0.355 & 0.95 & 0.77\\
+oxygenic 3.7\,Ga, delay & hard & 0.67 & 1.85 & 3.90 & 0.049 & 0.40 & 0.24\\
+both, delay & gated & 0.00 & 1.82 & 3.80 & 0.347 & 0.95 & 0.77\\
+both, delay & hard & 0.67 & 1.85 & 3.93 & 0.043 & 0.40 & 0.24\\
+\enddata
+\end{deluxetable*}
+
 %======================================================================
 \section{Planets and stars}\label{sec:planets}
 
@@ -334,8 +376,8 @@ per unit time, not per unit biomass or habitable area; scaling them with either 
 productive planets. The oxygen clock inherits paper~A's crude source-over-sink scaling, and its two
 delays were measured on Earth, so a planet whose sinks differ in kind (reduced crust, no plate
 tectonics) is outside what was calibrated. The pre-main-sequence fit is rough and water lost in that
-phase is not removed. Earth's record intervals are uniform with hard edges; older claims of life
-(4.1\,Ga) and oxygenic photosynthesis (3.7\,Ga) would make the gated steps faster. The leave-one-out
+phase is not removed. Earth's record intervals are uniform with hard edges; the older claims of life
+and oxygenic photosynthesis are tested only as alternatives (Section~\ref{sec:datings}). The leave-one-out
 check assumes the chance steps are exchangeable. Finally, the clocks come from a one-column climate
 model with the known misses listed in paper~A.
 

@@ -8,6 +8,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 - `exoplanet`: [`organisms`](docs/organisms.md) says which groups of Earth's organisms could live on in a planet's conditions, against measured limits with sources, and `uncertainty` gives their share of the samples. The four suitabilities of Apai et al. 2025 are reproduced within a point; the gap to this model is their assumed greenhouse.
 
+- Paper B: test Earth's older dates of life (4.1 Ga) and oxygenic photosynthesis (3.7 Ga) (Table 3, `tab2-datings.csv`, `genesis_paperb <dir> datings`) and check every reference against Semantic Scholar/ADS.
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.
@@ -234,6 +235,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 program runs unchanged.
 
+
+### Added: odds of life and minds in Studio and the atlas
+- `atlas` key `biosphere` (0/1): the exoplanet `biosphere` block in the reply and `odds` (both readings) on the tree nodes of life, photosynthesis, animals and minds; default reply unchanged.
+- Studio window «Экзопланета»: timeline of life as probabilities (table and curves per reading) and minds (odds, habitat, technology ladder); the atlas there asks for `biosphere` and `minds`.
 ### Changed: one rule for fire (`src/Fire.h`)
 - Fire and smelting now follow the O2 share of the air everywhere: open fire from 16 % (sure from 18 %), metal from 18 %, at any total pressure from 2.8 kPa (Belcher et al. 2010; Balbi & Frank 2024; flammability follows the concentration, not the partial pressure, above 41 kPa: Harper et al. 2016). `sapience` fire keepers and `Culture.h` pottery and metal used 75 % and 85 % of Earth's O2 partial pressure, so a thick air poor in oxygen could burn and smelt there but not in `exoplanet` `minds`; `Surface.h` needed 20 kPa. `Wildfire.h`, `Surface.h`, `Sapience.h`, `Culture.h` and `ExoplanetMinds.h` share the thresholds. Earth and the catalogue planets keep their results; replies only change on thick, oxygen-poor airs.
 

@@ -44,6 +44,7 @@ struct Settings {
     bool plans=true;           // full plan + vector of every species
     std::vector<std::string> resolve;   // saved species ids to find in this atlas (AtlasId.h), up to 64
     bool minds=false;          // a node for thinking species (ExoplanetMinds.h); real planets only, adds 2-7 s
+    bool biosphere=false;      // odds of each stage of life on the tree (ExoplanetBiosphere.h); real planets only, adds 2-7 s
 };
 
 // What the atlas starts from, prepared by the plugin (Plugin.cpp atlasReply).
@@ -733,6 +734,30 @@ inline Value build(const Input& in,const Settings& s) {
         extra.set("because",std::move(because));
         node("minds",parent,"minds",ceiling=="none" ? "minds: none" : "minds ("+habitat+", up to "+ceiling+")",std::move(extra));
         out.set("minds",mm);
+    }
+    // Biosphere: the odds of each stage under both readings of Earth's record (the exoplanet
+    // reply's `biosphere` block, ExoplanetBiosphere.h), on the tree node of that stage.
+    if (const auto* b=in.exoplanet.isObject() ? in.exoplanet.find("biosphere") : nullptr; b && b->isObject()) {
+        const std::pair<const char*,const char*> stepNode[]{{"life","life"},{"oxygenic","plants"},{"animals","animals"},{"intelligence","minds"}};
+        for (auto& n : tree.arr) {
+            const auto* id=n.find("id");
+            if (!id || id->type!=Value::Type::String) continue;
+            auto odds=Value::object();
+            for (const auto& [step,nodeId] : stepNode) {
+                if (id->s!=nodeId) continue;
+                for (const auto& h : (*b)["hypotheses"].arr)
+                    for (const auto& st : h["steps"].arr)
+                        if (st["step"].type==Value::Type::String && st["step"].s==step) {
+                            auto o=Value::object();
+                            for (const char* k : {"byAge","ever","medianGyr","lowGyr","highGyr"})
+                                if (const auto* v=st.find(k)) o.set(k,*v);
+                            odds.set(h["name"].s,std::move(o));
+                        }
+                odds.set("step",Value::string(step));
+            }
+            if (!odds.obj.empty()) n.set("odds",std::move(odds));
+        }
+        out.set("biosphere",*b);
     }
     out.set("biomes",std::move(biomesOut)).set("tree",std::move(tree)).set("species",std::move(speciesOut))
        .set("forms",std::move(formsOut)).set("sources",std::move(src));
