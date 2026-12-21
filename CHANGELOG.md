@@ -8,88 +8,52 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 - [Mechanics of finished bodies](docs/mechanics.md) (`src/Mechanics.h`, `src/MorphMeasure.h`): the baked mesh with its skeleton and walk is measured and checked against its planet (leg bones and muscles, neck, stance, flight power, heat, storm). `genesis_export asset --mechanics planet.json` writes the report next to the GLB; `examples/atlas.py` drops the model of a body that cannot live there and shows why. `atlas` replies gain `biomes[].coldestTenthsC` and `environment.molarMg`, `dayHours`, `swingC`. Atlas models now walk under their planet's gravity (they were baked at 1 g).
 - `exoplanet`: [`organisms`](docs/organisms.md) says which groups of Earth's organisms could live on in a planet's conditions, against measured limits with sources, and `uncertainty` gives their share of the samples. The four suitabilities of Apai et al. 2025 are reproduced within a point; the gap to this model is their assumed greenhouse.
-
 - Body plans checked against Earth data their costs were not set from ([docs/body-validation.md](docs/body-validation.md), `src/BodyValidation.h`, tests `body_validation_0/1` and parity): islands, climates, speed records, bone and wing scaling. 6 of 20 rows agree, 14 are recorded as known misses. No plan changes.
 - Living world: walkers near the player [leap gullies and ledges, climb steep ground, go round cliffs and dig](docs/living.md#прыжки-подъёмы-и-рытьё) from their body plan and the planet's gravity (`src/Traverse.h`). `living::Instance` gains `motion`, `motionT`, `hop` and `grade`, `living::Ground` an optional `soil`, `animate::Input` an `action`. **Changes living-world runs and snapshots.** `genesis_wild` cuts dry gullies into its terrain (`GENESIS_WILD_GULLIES=0` to leave them out) and plants feet on slopes for bodies with two, six and eight legs as well as four.
 - Paper B: test Earth's older dates of life (4.1 Ga) and oxygenic photosynthesis (3.7 Ga) (Table 3, `tab2-datings.csv`, `genesis_paperb <dir> datings`) and check every reference against Semantic Scholar/ADS.
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.
-
 - [Fly around Apollo 11 in a browser](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) with WASD, wheel zoom, a vacuum sky, temporal AA and individually shaded foil folds.
 - [Stream the lunar demo](docs/lunar-budget/README.md) with adaptive elevation grids, shared compressed materials, finer contact lighting and separate flight and capture memory checks.
-
 - [Test the Dione ocean heat budget](docs/dione/README.md) against the conditional orbital constraints from S24.
 - [Update spacecraft hardware and materials](docs/lunar-craft/README.md) and reduce peak memory during cached STRATA loading.
-
 - Keep [lunar landing terrain](docs/lunar-sites.md) in place during excursions, reuse rock meshes and distinguish local ground from map levels in the flight HUD.
 - Align medusa axis ties across Python and C++ and replay [core convergence](docs/core.md) when a platform rounds a near-threshold step differently.
-
 - [Estimate the minimum Saturn torque share for Enceladus](docs/migration/README.md) across the S22 heat grid. Compare four conditional astrometric fits and three dissipation budgets for Dione.
-
 - `exoplanet`: [`hycean`](docs/exoplanet.md) poses a thin hydrogen layer over a water ocean instead of a deep envelope. Only the layer is given (1 bar of H2 unless `pressurePa`); the ocean's temperature, the layer's liquid window (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`) and the life come from the model; in hydrogen O2 burns to water. K2-18 b: an 89 °C ocean of microbes under 0.42-3.2 bar, checked [against JWST](docs/validation.md#k2-18-b-against-jwst). New hydrogen-air chemistry (`src/ExoplanetEnvelope.h`) for envelopes and hycean layers: metals from the planet's mass, CO-CH4 and N2-NH3 quenching, JANAF equilibrium, the water cold trap and Henry's law into the ocean give `spectrumMethanePpm`, `spectrumCarbonDioxidePpm`, `spectrumCarbonMonoxidePpm`, `spectrumWaterPpm`, `spectrumAmmoniaPpm`. K2-18 b: CH4 within a factor 4-7 of JWST and the envelope's CO2 inside 1 sigma; water, ammonia and the hycean CO2 still missed, causes in validation.md. **Changes K2-18 b replies**: age 2.4 Gyr (Guinan & Engle 2019) and e = 0.20 (Sarkis et al. 2018) with their errors; a measured X-ray is cited to its own paper; an envelope's biochemistry says it has no surface instead of "too hot".
-
 - lunar: stills of every view wait until the streamed terrain stops changing; on a busy machine a Copernicus still could show the coarsest globe as flat grey.
-
 - lunar: the maps and landing mesh of Copernicus load only while the region can be in view and are released afterwards. At Apollo 11 (1080p, 10 m) the process footprint falls from 6.5 to 3.2 GB together with the shared textures.
-
 - lunar: foil, paint, regolith and breccia textures are uploaded once and shared by all craft, patches and rings (`SharedTextures.h`).
-
 - lunar: detailed ground is camera-centred. A 4.4 cm and a 1 cm patch (FollowPatch) rebuild on a worker thread around the eye whenever it drifts 1.5 m, on a 1.75 m lattice so nothing swims; heights come from the same hashed-crater `terrain()` as the rings; replaces the patches tied to the landing module.
-
 - `ecosystem`: [each niche's own metabolism](docs/ecosystem.md#обмен-веществ-ниши). A planned population's waking upkeep is scaled by its evolved body's field metabolism per gram against the planet's grazer (Nagy's scaling, ectotherms a twelfth), shown as `config.upkeepPermille` and settable by hand. **Changes planned replies**: on Earth flyers fall from 27 to 13, predators and crawlers to 22, swimmers rise to 32; grazers stay. Unplanned replies are unchanged.
-
 - `ecosystem`: `hunters` on any planned niche the planet's predators can take (`biome::canEat`) and share a biome with; others are refused. On Earth flyers are hunted, crawlers are too small and swimmers live at sea.
-
 - `ecosystem`: migration [costs the road](docs/ecosystem.md#популяция-в-одном-биоме). Both journeys take the atlas's travel days without food (`roadWindows`); `"journey": false` makes the road free. Taiga grazers lose 17 % of their year's food to 36 days on the road and still survive.
-
 - `ecosystem`: `"migrate": true` with `biome` spends the lean months in the [atlas's destination biome](docs/ecosystem.md#популяция-в-одном-биоме): its growth, scaled by its production against home's, feeds the population there. Earth's taiga grazers survive by wintering in broadleaf forest (9 alive against extinction at window 86).
-
 - `ecosystem`: [a population in one biome](docs/ecosystem.md#популяция-в-одном-биоме) with `"biome": id` and a niche. The biome's monthly growth sets the light (new `light` `biome`, no light lost to rounding), its production against the niche's richest biome scales `peak_J` and `capacity`; `ties` and `hunters` follow the posed biome. On Earth resident grazers hold in rainforest, broadleaf forest and grassland and die out where growth stops for months. Replies without `biome` are byte-identical.
-
 - `ecosystem`: [hunters and prey](docs/ecosystem.md#хищники-и-жертвы-srcfoodwebh) (`src/FoodWeb.h`; `"hunters": N` in the method). Two populations joined by the food web: hunters have no light and live on the body energy of the prey they catch (80 % assimilated, the rest heat), with a saturating catch rate and a refuge for the prey. Both ledgers stay exact. The reply's `web` object reports hunts, kills, the energy flow and the hunters; a planned population is hunted by its planet's predator niche. New `Config::fed`, `take` and `feed`; replies without `hunters` are byte-identical.
 - `lunar`: [ground at the landing sites](docs/lunar-sites.md#ground-at-a-site-sitepatchh). The craft stand on a 14 m relief patch where boot prints and wheel ruts are pressed into the geometry, inside four crater rings (240 m to 64 km) that follow the exact base heights, so a flight from orbit down to a vehicle shows terrain all the way. All craft carry procedural PBR maps; `--tour --site ID --glide M` records the descent.
-
 - `ecosystem`: [hunters and prey](docs/ecosystem.md#хищники-и-жертвы-srcfoodwebh) (`src/FoodWeb.h`, C++ only). Two populations joined by the food web: hunters have no light and live on the body energy of the prey they catch (80 % assimilated, the rest heat), with a saturating catch rate and a refuge for the prey. Both ledgers stay exact. New `Config::fed`, `take` and `feed`; populations without `fed` are unchanged.
-
 - `ecosystem`: [parasites and pollinators inside the population](docs/ecosystem.md#паразиты-и-опылители). Carriers (a lifelong hashed draw) pay extra waking upkeep to heat, and lost pollinators cut the light that becomes food. Set by hand (`parasitePermille`, `parasiteCostPermille`, `pollinationPermille`) or taken from the planet's own biomes with `"ties": true` (`"pollinators": false` removes them). The ledger stays exact; replies without these keys are byte-identical.
-
 - `exoplanet`: [flares](docs/exoplanet.md#physics-and-sources). Where the star's flare frequency is measured (Proxima Centauri, TRAPPIST-1), the reply gives its superflares per year, the flare energy reaching the planet against Proxima b's (`flareDoseProxima`) and the ozone an Earth-like air would lose in 5 years if the flares carry proton events (`flareOzoneLossPermille`, Proxima b 90 % after Howard et al. 2018). Reported only; verdicts unchanged.
-
 - Engine pin raised to AIVERSE `5c337ff1` (5.1.0 with PRs 648, 650 and 649): STRATA streams mesh pages, indices and vertices, and builds its hierarchy in time linear in source vertices. The lunar app (`tools/reproduce/lunar`) needs this pin for the whole-Moon base, the landing sites and the sand regolith.
-
 - [The demo scene's herd is heard](docs/voice.md#стадо-демо-сцены) in `genesis_scene`: alarms, chases and births of the herd's entities, and steps and wings of all five niches in time with the gait, from the planet's voice bank (`examples/scene/SceneSound.h`). `GENESIS_SCENE_SOUND=0` turns it off. Checked headless by `wildsound` in both modes.
-
 - `exoplanet`: young water loss follows [Luger & Barnes 2015](docs/exoplanet.md#physics-and-sources). Hydrogen escaping the steam air drags oxygen along and is slowed by it, or leaves it behind and is capped by diffusion through it (5.3 bar of O2 per Myr on an Earth, their 5.35). `youngWaterLossOceans` drops 3–6×: Proxima b 7.1 oceans, near Barnes et al.'s up to 5. The old figure stays as `youngWaterLossCapacityOceans`. Still applied only with `youngWaterLoss`; Proxima b still dries out then.
-
 - `exoplanet`: [can the planet keep its hydrogen](docs/exoplanet.md#physics-and-sources). With a posed `hydrogenPpm`, the reply gives the escape rate (`hydrogenEscape`, the lower of the diffusion and XUV-energy limits), the resupply that holds the share in Earth's volcanic hydrogen (`hydrogenSupplyEarth`) and its lifetime without it (`hydrogenLifetimeMyr`). Young Mars with 6 % H2 needs ~90 times Earth's supply, matching Ramirez et al. 2014's 1.6e13 f cm⁻² s⁻¹. Replies without hydrogen are unchanged.
-
 - `exoplanet`: [tides inside an ice shell](docs/exoplanet.md#physics-and-sources). A locked planet on an eccentric orbit now also heats its floating ice (`shellTidalMilliW`, `tide::shell`): Maxwell ice in the thin-membrane limit over the ocean, the S21 model. The shell is where conduction carries the basal heat plus its own, so `iceShellKm` gets thinner. Europa and Enceladus fall inside the S21 ice-dissipation ranges; no catalogue planet changes (none is frozen on an eccentric locked orbit).
-
 - [Steps and wings in time with the gait](docs/voice.md#шаги-и-крылья-в-такт-походке) in `genesis_wild`: a footfall each time the drawn stride passes one of its 2-per-leg-pair marks, a whoosh per downstroke, and a held loop that follows buzzing insects, gliders and limbless crawlers; nearest moving animals first, pitch from each animal's size. `voice::Kit::footfalls` added. Checked headless by `wildsound` in both modes.
-
 - [Hear the animals in `genesis_wild`](docs/voice.md#голоса-в-genesis_wild): alarms, fights and births play the planet's voice bank through the engine's `AudioEngine`, at the animal and at its own pitch from its genes (`voice::pitchPermille`, `Event::scale`). `GENESIS_WILD_SOUND=0` turns it off. Checked headless by `wildsound` in both modes.
-
 - `exoplanet`: [water lost while the young star was brighter](docs/exoplanet.md#physics-and-sources). BHAC15 luminosity tracks (`src/ExoplanetTracks.h`) give how long a planet below the runaway edge today sat above it (`youngRunawayMyr`) and what energy-limited escape could remove then (`youngWaterLossOceans`). The new `youngWaterLoss: true` takes it out of the oceans, and `levers` name it where it changes the verdict. Off by default: no catalogue verdict or paper data change. Runaway ages within 12 % of Bourrier et al. 2017 (TRAPPIST-1); Proxima b 182 Myr against Barnes et al. 2016's 169 ± 13.
-
 - `exoplanet`: [tidal heat](docs/exoplanet.md#solvents-and-habitats-srcexoplanetsolventh) of a locked rocky planet on an eccentric orbit (`tidalHeatMilliW`, `mantleK`), from the Maxwell-convection equilibrium of Barr, Dobos & Kiss 2018; added to `heatFluxMilliW` and the ice shell. Reproduces their Io benchmark and TRAPPIST-1 table within 18 %. No catalogue number changes: TOI-700 d, the only locked catalogue planet with an eccentricity, has no stable state and gets a note.
-
 - [Host migration](docs/multiplayer.md#передача-хоста) in `genesis_wild` sessions: when the host leaves, the client with the lowest slot hosts on its spare port, the others reconnect and both sides resend the inputs they hold (`Lockstep::resend`, `Rollback::resend`); the old host's slot can be taken by a new process. Session version `genesis-wild-5`: older builds are refused at the ticket check.
-
 - [Rejoin a rollback session](docs/multiplayer.md#повторный-вход-при-откате): `Rollback::snapshot` gives the confirmed world and the real inputs the sender holds, `join` restores it and `owes` refills the delay window. In `genesis_wild` a player who left a rollback session can take the slot again; the others wait at the end of the prediction window.
-
 - `world` evolution events: every line made by `mutate` or `move` has an `outcome` (`fate` leads, alive or extinct, `rival`, `costDelta`, `died`, `abundance`, `peak`, `atEpoch`), so a designer can change one trait and see whether the species survives. Shown in the Studio history list. Replies without interventions are unchanged.
-
 - [Test Saturn's torque under resonance locking](docs/locking/README.md) against the S22 Enceladus requirements, with the torque split between Enceladus and Dione as an explicit scenario.
-
 - [Test rock tides and per-moon planetary torque](docs/core/README.md) against the S21 ice budgets of Europa and Enceladus, with a radial incompressible tide model checked against analytic limits and the S21 membrane.
-
 - [Separate tidal heating within the ice from basal heat](docs/shell/README.md) on Europa and Enceladus. Test the response of Io independently.
-
 - [Smooth lunar detail changes while zooming](docs/lunar-terrain.md).
   Nested ground maps now cross-fade over the whole octave, and the handoff
   to MACRO grains spans 8 to 4 m, so LOD steps no longer pop at fast zoom.
-
 - [Improve lunar detail across the frame](docs/lunar-v3/README.md).
   The flight keeps rocks in place, blends ground materials, resolves
   stone surfaces in MACRO3 and displays live LOD, STRATA and MACRO levels.
@@ -99,139 +63,106 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - [See the Moon in AIVERSE](docs/lunar/README.md). Download two relightable
   meshes, run the Renderer3D and PRISMA example and inspect three reference
   views made with NASA and JAXA terrain data.
-
 - Compare [viscoelastic heating, ice circulation and brines](docs/mantle.md) on five moons. The [S20 grid](docs/mantle/README.md) includes oxygen-independent energy estimates and two satellite holdouts.
-
 - Trace [orbital energy and dark ocean resources](docs/abyss.md) for five
   moons. The [archive](docs/abyss/README.md) separates water from rock
   contact, oxygen delivery and a conditional reaction energy estimate.
-
 - Compare [carbon cycling, ice and food niches](docs/horizons.md) on Earth,
   Mars, Europa and Enceladus. The [archive](docs/horizons/README.md) shows
   how orbital forcing affects the persistence of subsurface oceans.
-
 - Test [seasonal warming, volcanic carbon and geothermal refuges](docs/thaw.md).
   The [data and maps](docs/thaw/README.md) show persistent ice at the CO₂
   ceiling and a surviving alternative food chain in a separate impact study.
-
 - Trace [regional dust and food-web recovery](docs/winter.md) with coupled
   air and ocean heat. [Maps and comparisons](docs/winter/README.md) include
   a Pliocene score tied with uniform warming and two failed repeated screens.
-
 - Trace [sea ice, light and consumer survival](docs/cryosphere.md) after impact winter.
   [Maps and paired comparisons](docs/cryosphere/README.md) include a new glacial
   test, a repeated Antarctic miss and the corrected reserve boundary.
-
 - Trace [marine refuges, flexible diets and recolonization](docs/refugia.md)
   in two ocean layers. The [archive](docs/refugia/README.md) includes paired
   controls, maps, recovery dates and the failed Antarctic comparison.
-
 - Trace [volcanic carbon, dust and marine recovery](docs/crises.md).
   The [archive](docs/crises/README.md) preserves collapsed backgrounds,
   synchronized organic budgets and failed comparisons with new fossil evidence.
-
 - Fit [ocean temperatures](docs/geologic.md) on a geographic split and
   compare five crises over 1 kyr to 1 Myr. The [paired controls](docs/geologic/README.md)
   separate inherited change, mutation, drift, costs, transport and erosion.
-
 - Trace [massive bodies, tides, eclipses and stellar activity](docs/systems.md)
   in an offline CLI. Drive 256 synthetic species with [local PAR maps](docs/systems/README.md).
   The new production curve misses the report-level target on fresh data.
-
 - Support [one to three moving stars and a massless object](docs/multiple.md)
   in an offline CLI. Compare eclipses, per-star spectra, temperature and
   potential production with a constant-flux control.
 - Connect [256 regions](docs/regions.md) to marine observations and five
   geological events. The [archive](docs/regions/README.md) records failed
   predictions and sensitivity to individual model assumptions.
-
 - Connect [inherited traits, migration and microbial exchange](docs/climate-feedback.md)
   to two water patches and a finite atmosphere. The [S9 archive](docs/feedback/README.md)
   includes the failed coarse time-step checks and both extinction comparisons.
-
 - Simulate [daily oxygen and nutrient recycling](docs/persistence.md) with
   two grazer groups over 2000 model years. The [archive](docs/persistence/README.md)
   tracks reproduction, losses, recovery and step-size sensitivity.
-
 - Connect archived underwater light to [algal production and animal maintenance](docs/production.md).
   The [scenario tables](docs/production/README.md) distinguish missing light
   coverage from oxygen shortfalls, with separate food and oxygen ceilings.
-
 - Add a [spectral absorption study](docs/absorption.md) with static oxygen and
   ozone columns, refraction and pure water. The [tables](docs/absorption/README.md)
   separate known absorption from unresolved radiation at each depth.
-
 - Add an optional [Kerr survey](docs/kerr.md) covering orbital stability,
   clocks, tidal stretching and microwave background heating. The [archive](docs/kerr/README.md)
   includes all 5616 samples and the unresolved flux discrepancy at Miller.
-
 - Add [coupled histories](docs/coupled-history.md) with early solar and
   M-star radiation, atmospheric limits on escape, resonant orbital exchange,
   thermal cores and convecting ice. [All scenarios](docs/coupled-history/README.md)
   retain the mismatches with present-day observations.
-
 - Add [six Solar System histories](docs/system-history.md) as a separate
   research tool. The [data and tables](docs/system-history/README.md)
   include the original runs, follow-up sensitivities and disagreements
   with observational constraints.
-
 - Restore visible strides for wide-legged grazers in the hot and 3 g
   chapters of the [six-planet film](docs/evolution.md#один-предок-шесть-миров).
   Native gait playback follows scaled ground speed. The new
   `genesis-bake/5` cache key regenerates old walking clips.
-
 - A [live Studio MCP check](docs/studio.md#три-вида-в-открытом-проекте-studio)
   locks three role recipes and verifies their saved contents. The
   [Unreal procedure](docs/export.md#проверка-трёх-ролей) adds an offline
   GLB preflight and scripts for import and inspection in a test project.
   Manual Studio interaction and in-editor Unreal import remain open.
-
 - A [six-planet film and replay](docs/evolution.md#один-предок-шесть-миров)
   compare grazer lineages with the same founder across six environments.
   A focused test checks the recorded ancestry and body plans in both numeric modes.
-
 - Herds in `genesis_wild` can use [different body models by biome](docs/living.md#местные-формы-животных).
   The visual choice follows the herd through migration and snapshot
   restore. Explicit assets take priority. The snapshot format is unchanged.
-
 - Smooth excessive angles on labelled animal meshes when a bounded
   correction succeeds. Both quadruped references pass the original Q1
   geometry checks. Other animals still have open seam or budget issues.
-
 - Lower [peak memory for native plant contours](docs/plant-memory.md)
   with bounded corner sampling, separate topology passes and faster
   clearance checks. Existing profiles and validation limits are unchanged.
-
 - A [native export diagnostic](docs/morph-runtime.md#measured-coverage-on-macos-arm64-16-dec-2026)
   reports missing parts, triangle counts and optional smoothness across 14 models and two seeds.
-
 - Regional herd settlement follows local biome densities in `genesis_wild`.
   Multiplayer peers need matching `genesis-wild-4` tickets for the new herd layout.
   Existing snapshot and public method schemas are unchanged.
-
 - Studio can lock the actual species recipes and seeds in a new project folder with
   `genesis_catalog` action `lock`. Bake selected ids with `world.py --locked`.
   [Five GLBs were imported in Unity 6](docs/export.md#проверка-трёх-ролей).
-
 - Close-up quadrupeds keep their footing through the walk-to-trot link on
   bends. Body tilt follows the ground under all four feet. See the
   [uneven terrain tests and Metal comparison](docs/living.md#переход-на-рысь-в-повороте).
-
 - Walking quadrupeds take a short recovery step before a tight turn can
   drag a planted foot. The offline `slalom` capture and native checks cover
   [mirrored S-turns and measured contact](docs/living.md#переступ-на-s-образных-поворотах).
-
 - Close-up quadrupeds in `genesis_wild` extend the outside step and lean
   into turns according to speed, curvature and planetary gravity.
   See [turn measurements](docs/living.md#внешняя-дуга-и-наклон-корпуса).
-
 - Close-up quadrupeds in `genesis_wild` take shorter inside steps around
   turns. See [measurements on mirrored routes](docs/living.md#длина-шага-на-внутренней-дуге).
-
 - `world.py --wild` exports the native gait ladder and transition clips.
   Close-up animals in `genesis_wild` use the shape of the sole for terrain
   contact during turns, trot, gallop and gait changes. See the [measurements](docs/living.md#поворот-рысь-и-галоп).
-
 - `genesis_wild` plants the feet of close-up grazing and hunting quadrupeds
   on the terrain during Walk and Idle. Includes a [recorded comparison](docs/fauna/wild-footing.mp4)
   and [stance measurements](docs/living.md#опора-лап-на-рельеф). The simulation and baked crowd poses are unchanged.
@@ -246,13 +177,11 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Fire and smelting now follow the O2 share of the air everywhere: open fire from 16 % (sure from 18 %), metal from 18 %, at any total pressure from 2.8 kPa (Belcher et al. 2010; Balbi & Frank 2024; flammability follows the concentration, not the partial pressure, above 41 kPa: Harper et al. 2016). `sapience` fire keepers and `Culture.h` pottery and metal used 75 % and 85 % of Earth's O2 partial pressure, so a thick air poor in oxygen could burn and smelt there but not in `exoplanet` `minds`; `Surface.h` needed 20 kPa. `Wildfire.h`, `Surface.h`, `Sapience.h`, `Culture.h` and `ExoplanetMinds.h` share the thresholds. Earth and the catalogue planets keep their results; replies only change on thick, oxygen-poor airs.
 
 ### Animated world exports in genesis_wild (ROADMAP 4, 7, 9)
-
 - Export a gait sidecar with `examples/world.py --wild`. Set `GENESIS_WILD_FAUNA` to the output directory to load the first grazer or predator visual on the existing population.
 - Closing a scene during baking leaves the unfinished breed available to retry on the next launch.
 - Follow one animal through a six-second camera sweep. The grass streams around the subject, and the draw log records the selected mesh and clip time.
 
 ### Forage, animal exports and paper B (ROADMAP 2c, 2e, 3, 4, 6, 9)
-
 - Wild herds can move toward seasonal food on the biome map and leave depleted vegetation.
 - The offline world baker accepts schema 30, gives predators a distinct head, paws, coat and slower walk and exports three animal mesh resolutions with shared animation.
 - Recomputed paper B after the climate update. Added catalogue sensitivity runs for atmospheric retention, incident flux and marginal thaws.
