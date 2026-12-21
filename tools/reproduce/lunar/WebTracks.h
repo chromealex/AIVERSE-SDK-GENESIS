@@ -153,6 +153,10 @@ class WebTracks {
         }
     }
 public:
+    bool nearBoot(double x,double z) const {
+        for(const auto& m:marks)if(m.kind==1 && std::hypot(x-m.x,z-m.z)<=4.)return true;
+        return false;
+    }
     bool nearTrack(double x,double z) const {
         for(const auto& m:marks) {
             if(m.kind==1) {
@@ -246,9 +250,9 @@ public:
         for(auto& c:cells){c.div=1;c.start=0;}
         ids.clear();extra=0;
         for(auto b:trail)add(axis,{b.x,b.z,-std::sin(b.yaw),-std::cos(b.yaw),0,0,1});
-        allocate(axis,focusX,focusZ,!trail.empty());
+        allocate(axis,focusX,focusZ,!trail.empty(),true);
     }
-    bool allocate(const std::vector<float>& axis,double focusX,double focusZ,bool walking) {
+    bool allocate(const std::vector<float>& axis,double focusX,double focusZ,bool walking,bool inspection=false) {
         if(cells.empty())return true;
         const int n=int(axis.size());
         std::vector<std::pair<float,int>> order;
@@ -296,6 +300,11 @@ public:
                 const float target=size/pitch*(kind==4?(r<400?3.5f:1.75f):
                     r<144?5.f:r<324?3.f:r<625?1.5f:0.f);
                 div=target>13?24:target>6?12:target>3?6:target>0?3:1;
+            } else if(inspection && r<1.6f) {
+                // A 35 mm rib needs roughly four samples even where the
+                // tangent grid widens. Keep adjacent factors nested.
+                div=size<=.0085f*24 ? 24 : size<=.0085f*48 ? 48 : 96;
+                if(r<.03f)div=96;
             } else if(walking) {
                 div=r<3?24:r<25?12:r<100?6:r<225?3:1;
             } else {
