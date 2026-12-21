@@ -20,26 +20,32 @@ struct Samples {
     }
 };
 
-bool run(const BakedBody& b,const Rig& rig,float grade,float crossSlope,float scale,bool idle) {
+// The Climb clip up a slope (`climb`), else Walk or Idle.
+bool run(const BakedBody& b,const Rig& rig,float grade,float crossSlope,float scale,bool idle,bool climb=false) {
     const auto surfaceY=[=](float x,float z) { return x*grade+z*crossSlope; };
-    const float rate=.5f, speed=idle ? 0.f : b.speed*.34f*scale;
-    const float dt=b.cycle/(rate*48);
+    // Climbing covers its clip's distance along the slope; root motion here is horizontal.
+    const float rate=climb ? 1.f : .5f, along=std::cos(std::atan(grade));
+    const float speed=climb ? b.anim.climbSpeed*along*scale : idle ? 0.f : b.speed*.34f*scale;
+    const float dt=(climb ? b.anim.duration(b.anim.climb) : b.cycle)/(rate*48);
     Stride state;
-    Samples before[4], after[4];
+    Samples before[kMaxLegs], after[kMaxLegs];
+    footing::Motion motion;
+    motion.climbing=climb;
+    motion.conform=climb || rig.legs.count!=4;
     int lifts=0;
     for (int k=0;k<=192;++k) {
         const float x=k*speed*dt;
         const auto root=mat4::translate({x,surfaceY(x,0),0});
         genesis::animate::Sample sample;
-        sample.clipA=idle ? b.idle : b.walk;
+        sample.clipA=climb ? b.anim.climb : idle ? b.idle : b.walk;
         sample.timeA=std::fmod(k*dt*rate,b.anim.duration(sample.clipA));
         render::Pose pose;
         poseBody(b,sample,pose);
         Matrices original,solved;
         render::worldMatrices(*b.model,pose,original);
-        auto adjusted=plant(b,rig,state,surfaceY,root,scale,1,pose,solved);
+        auto adjusted=plant(b,rig,state,surfaceY,root,scale,1,pose,solved,true,motion);
         render::worldMatrices(*b.model,pose,solved);
-        for (int i=0;i<4;++i) {
+        for (int i=0;i<rig.legs.count;++i) {
             const auto& l=rig.legs[i];
             const auto tip=point(original,l.tip);
             const auto raw=placement(b,root,scale).transformPoint(tip);
@@ -63,20 +69,20 @@ bool run(const BakedBody& b,const Rig& rig,float grade,float crossSlope,float sc
     }
     double v0=0,v1=0,e0=0,e1=0;
     int count=0,pairs=0;
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<rig.legs.count;++i) {
         count+=before[i].frames; pairs+=before[i].pairs;
         v0+=before[i].travel; v1+=after[i].travel;
         e0+=before[i].gap; e1+=after[i].gap;
     }
     if (pairs<200) return false;
     std::printf("%s grade %+.2f/%+.2f n=%d slip %.3f -> %.3f mm/sample gap %.3f -> %.3f mm lifts %d\n",
-                idle?"Idle":"Walk",grade,crossSlope,pairs,1000*v0/pairs,1000*v1/pairs,1000*e0/count,1000*e1/count,lifts);
-    return (idle ? v1/pairs<1e-4 : lifts>20 && v1<v0*.25) && e1/count<.005;
+                climb?"Climb":idle?"Idle":"Walk",grade,crossSlope,pairs,1000*v0/pairs,1000*v1/pairs,1000*e0/count,1000*e1/count,lifts);
+    return (idle ? v1/pairs<1e-4 : lifts>20 && v1<v0*.25) && e1/count<.005*std::max(1.f,rig.legs[0].height*scale);
 }
 // LOD boundary, broken metadata, repeated paused draws and a jump between tiles.
 bool boundaries(BakedBody& b,const Rig& rig) {
     const auto roots=b.legNodes;
-    b.legNodes={-1,-1,-1,-1};
+    b.legNodes.assign(roots.size(),-1);
     const bool invalid=inspect(b).ready;
     b.legNodes=roots;
     if (invalid) return false;
@@ -92,8 +98,8 @@ bool boundaries(BakedBody& b,const Rig& rig) {
         Matrices w;
         const auto result=plant(b,rig,track,ground,root,1,weight,pose,w);
         render::worldMatrices(*b.model,pose,w);
-        std::array<float3,4> tips;
-        for (int i=0;i<4;++i)
+        std::array<float3,kMaxLegs> tips{};
+        for (int i=0;i<rig.legs.count;++i)
             tips[i]=placement(b,result,1).transformPoint(point(w,rig.legs[i].tip));
         return tips;
     };
@@ -102,7 +108,7 @@ bool boundaries(BakedBody& b,const Rig& rig) {
     const auto once=sample(state,0,1), twice=sample(state,0,1);
     Stride fresh;
     const auto moved=sample(state,10,1), clean=sample(fresh,10,1);
-    for (int i=0;i<4;++i)
+    for (int i=0;i<rig.legs.count;++i)
         if (!(length(once[i]-twice[i])<1.e-5f && length(moved[i]-clean[i])<1.e-5f)) return false;
     return true;
 }
@@ -642,6 +648,17 @@ int aiverseMain(int argc,char** argv) {
         if (!rig.ready || body->idle<0 || !(body->cycle>0)) return 2;
         for (auto& l:rig.legs) if (!l.hasSole) { std::puts("no rigid sole"); return 2; }
         if (supported(*body,body->anim.jump) || supported(*body,body->model->findClip("WalkRootMotion"))) return 2;
+        body->anim.setActions(1,body->hip,body->speed);
+        if (rig.legs.count!=4) {
+            // Two, six or eight legs: planted walk, idle and climb. Turning steps are the quadrupeds' own.
+            ok&=run(*body,rig,0,0,1,false);
+            ok&=run(*body,rig,.25f,-.12f,1,false);
+            ok&=run(*body,rig,-.20f,.1f,.8f,false);
+            ok&=run(*body,rig,.15f,.2f,1.1f,true);
+            if (body->anim.climb>=0) ok&=run(*body,rig,.8f,0,1,false,true);
+            if (!boundaries(*body,rig)) { std::puts("boundary check failed"); ok=false; }
+            continue;
+        }
         if (!timing(*body)) { std::puts("timing failed"); ok=false; }
         if (!arcChecks(rig)) { std::puts("arc check failed"); ok=false; }
         ok&=corners(*body,rig);
@@ -653,6 +670,7 @@ int aiverseMain(int argc,char** argv) {
         ok&=run(*body,rig,.25f,-.12f,1,false);
         ok&=run(*body,rig,-.20f,.1f,.8f,false);
         ok&=run(*body,rig,.15f,.2f,1.1f,true);
+        if (body->anim.climb>=0) ok&=run(*body,rig,.8f,0,1,false,true) && run(*body,rig,1.3f,0,1,false,true);
     }
     return ok?0:1;
 }
