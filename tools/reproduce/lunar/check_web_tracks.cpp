@@ -40,7 +40,7 @@ int main(){
   assert(t.prepare(axis,lat*std::numbers::pi/180,lon*std::numbers::pi/180,name=="approach"?-6.:0.));
   if(name=="eva"){
    WebTracks carved;
-   carved.press(t,axis,{{0,0,0},{.01,.02,.4},{.15,.59,.2}});
+   carved.press(t,axis,{{0,0,0},{.01,.02,.4},{.15,.59,.2}},.15,.59);
    t=std::move(carved);
   }
   for(float z:axis)for(float x:axis){ auto& v=m.vertices.emplace_back();v.pos={x,0,z};v.color=0xffaaaaaa; }
@@ -58,6 +58,27 @@ int main(){
   for(auto& [key,deg]:edges){assert(deg==1||deg==2);boundary+=deg==1;}
   std::vector<float3> p;
   for(auto& v:m.vertices){p.push_back(v.pos);if(v.pos.y<-.001){++deformed;distant+=std::hypot(v.pos.x,v.pos.z)>10;}}
+  if(name=="Luna21"){
+   // Move the camera alone to a distant rut, without stamping an EVA boot.
+   const auto at=std::find_if(p.begin(),p.end(),[](float3 v){
+    return v.y<-.01f && std::abs(std::hypot(v.x,v.z)-40.f)<.5f;
+   });
+   assert(at!=p.end() && t.nearTrack(at->x,at->z));
+   WebTracks moved;
+   moved.press(t,axis,{},at->x,at->z);
+   Model zoom;
+   for(float z:axis)for(float x:axis)zoom.vertices.emplace_back().pos={x,0,z};
+   auto emit=[](int,int,int){};
+   for(int j=0;j<n-1;++j)for(int i=0;i<n-1;++i)moved.refine(zoom,j*n+i,n,emit);
+   moved.finish(zoom,n);
+   auto cleats=[&](const Model& model){
+    return std::count_if(model.vertices.begin(),model.vertices.end(),[&](const auto& v){
+     return v.pos.y<-.023f && std::hypot(v.pos.x-at->x,v.pos.z-at->z)<2.5f;
+    });
+   };
+   std::cout<<"Luna21 40m cleats "<<cleats(m)<<" -> "<<cleats(zoom)<<std::endl;
+   assert(cleats(zoom)>cleats(m)+100 && zoom.vertices.size()-n*n<=115000);
+  }
   if(name=="ChangE3" || name=="Yutu1"){
    // Both ends must see the complete traverse. Every 25 cm annulus
    // through the middle intersects two pressed wheel lanes.

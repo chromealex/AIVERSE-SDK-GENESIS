@@ -309,6 +309,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Cull orbital tile downloads to the current camera frustum and cancel stale requests.
 
+- [x] Follow camera focus when refining lunar wheel and boot tread.
 - [x] Stream lunar EVA and rover tracks into landing views and resolve tread detail at ground level.
 
 - [x] Replace blocky stone silhouettes and retain stable shape through zoom.
