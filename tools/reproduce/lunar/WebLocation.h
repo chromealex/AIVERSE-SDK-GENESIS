@@ -342,13 +342,18 @@ struct WebLocation {
         const double dx=nav.azimuth-oldYaw,dy=nav.tilt-oldTilt;
         if (dx || dy || nav.east || nav.south) {
             const auto next=target(nav);
-            set(next.lat+dy,next.lon+dx);
+            // The globe pans in screen axes, rotated from the default
+            // geographic view by the heading carried up from the surface.
+            const double c=std::cos(oldYaw),s=std::sin(oldYaw);
+            set(next.lat+s*dx+c*dy,next.lon+c*dx-s*dy);
             nav.recenter();
             picked=true;
         } else if (pilot.select) {
             picked=pick(pilot.lastX,pilot.lastY,w,h);
         }
-        nav.azimuth=nav.tilt=0;
+        // Consume only this frame's globe drag. A zoom has no yaw delta.
+        nav.azimuth=oldYaw;
+        nav.tilt=0;
     }
 };
 
@@ -367,6 +372,31 @@ inline void verifyWebLocation() {
         last=w;
     }
     require(last==1);
+    // Cross the orbital threshold and coast for several more frames.
+    // Previously the second orbital frame snapped back to the default yaw.
+    for (double heading : {-2.7, 1.57, 7.25}) {
+        WebLocation view;
+        Navigation flight;
+        Pilot input(true);
+        flight.set(690000.);
+        flight.azimuth=heading;
+        platform::Event wheel{};
+        wheel.type=platform::EventType::MouseWheel;
+        wheel.wheelY=-12;
+        input.event(wheel);
+        for (int i=0;i<80;++i) {
+            const auto before=flight;
+            input.update(flight,.04,false);
+            view.navigate(flight,input,1280,720,before.azimuth,before.tilt,before.distance);
+            require(flight.azimuth==heading);
+        }
+        require(flight.distance==orbitM);
+        // Screen right is no longer necessarily geographic east.
+        const auto start=view.lat;
+        flight.azimuth+=.02;
+        view.navigate(flight,input,1280,720,heading,0,orbitM);
+        require(flight.azimuth==heading && std::abs(view.lat-start-.02*std::sin(heading))<1e-8);
+    }
     // Wheel events retain a geographic surface point through an oblique
     // descent and its reverse, including a GPU unit change at macro scale.
     {
@@ -509,7 +539,7 @@ inline void verifyWebLocation() {
     pilot.event(e);
     pilot.update(nav,.05,false);
     location.navigate(nav,pilot,1280,720,1.,0.,orbitM);
-    require(location.lat>start && !nav.east && !nav.south && !location.rebased);
+    require(location.lat>start && !nav.east && !nav.south && !location.rebased && nav.azimuth==1.);
     // The subsolar point, terminator and antisolar point must stay
     // attached to the same longitudes while the observer orbits.
     const double noon=WebLocation::b-std::atan2(1.,.42);
