@@ -52,7 +52,7 @@ examples/scene/run.sh --video earth.mp4 --frames 300       # 10 с видео 30
 `GENESIS_SCENE_RECORD=папка` — писать каждый кадр в `папка/f00000.ppm…` с шагом 1/30 с и выйти после
 `GENESIS_SCENE_RECORD_FRAMES` кадров (300),
 `GENESIS_SCENE_FOCUS=herd|hunters|flyers|swimmers|crawlers` — за кем камера следит с первого кадра,
-`GENESIS_SCENE_LATITUDE=десятые градуса` или `GENESIS_SCENE_BIOME=номер` — домашний биом сцены ([biomes.md](biomes.md)) вместо биома, откуда травоядные мигрируют (или самого большого биома суши с ними); карта биомов, растения, сон и миграции — [landscape.md](landscape.md), `GENESIS_SCENE_BIOMES=0` — один климат на всю карту,
+`GENESIS_SCENE_LATITUDE=десятые градуса` или `GENESIS_SCENE_BIOME=номер` — домашний биом сцены ([biomes.md](biomes.md)) вместо биома, откуда травоядные мигрируют (или самого большого биома суши с ними); карта биомов, растения, сон и миграции — [landscape.md](landscape.md), `GENESIS_SCENE_BIOMES=0` — один климат на всю карту, `GENESIS_SCENE_SMALL=0` — без роёв, рифов и света на дне ([microfauna.md](microfauna.md#на-карте)),
 `GENESIS_SCENE_PITCH=радианы` — наклон камеры (1.3–1.45 — вид сверху на карту биомов), `GENESIS_SCENE_FOG=промилле` — доля обычной дымки,
 `GENESIS_SCENE_DAY_SECONDS` (180) и `GENESIS_SCENE_YEAR_SECONDS` (1440) — длина суток и года сцены, `GENESIS_SCENE_TIME=0..1000` — время суток на старте (500 — полдень, по умолчанию 380), `GENESIS_SCENE_SEASON=0..1000` — время года от северного весеннего равноденствия (по умолчанию середина местного лета); солнце, сумерки и ночь следуют широте биома, у синхронной планеты солнце стоит,
 `AIVERSE_GFX=vulkan` — бэкенд Vulkan на Linux.

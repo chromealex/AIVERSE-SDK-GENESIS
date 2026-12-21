@@ -38,6 +38,7 @@
 // (no flap clip yet), baked swimmers bend as a whole, the sea is a flat translucent plane, the terrain
 // is a static 1 m grid.
 #include "Body.h"
+#include "SmallLife.h"
 #include "Creatures.h"
 #include "Critters.h"
 #include "Herd.h"
@@ -61,6 +62,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -116,7 +118,8 @@ float3 biomeGround(Herd& h,float x,float z,int month,std::uint64_t salt) {
     return sum*.25f;
 }
 
-render::Mesh terrainMesh(gfx::Device& dev,Herd& h,int month=0) {
+// bed: the water's light on the sea bed (SmallLife.h), 1 without it.
+render::Mesh terrainMesh(gfx::Device& dev,Herd& h,int month,const std::function<float3(float,float,float)>& bed) {
     const float ext=Herd::kArena+10.f, step=1.f, sea=h.seaLevel();
     const int n=int(2*ext/step);
     const auto& s=h.spec();
@@ -147,6 +150,10 @@ render::Mesh terrainMesh(gfx::Device& dev,Herd& h,int month=0) {
             c=biomeGround(h,x,z,month,std::uint64_t(j*(n+1)+i));
         }
         if (above>=0) c=mix(c,rock,(.86f-nrm.y)/.12f);
+        if (above<0 && bed) {
+            const float3 lit=bed(-ext+float(i)*step,-ext+float(j)*step,y);
+            c={c.x*lit.x,c.y*lit.y,c.z*lit.z};
+        }
         // Cheap per-vertex variation so the grid does not read as a flat colour.
         const float v=.92f+.16f*unit(hash(std::uint64_t(i),std::uint64_t(j)));
         b.addVertex({-ext+float(i)*step,y,-ext+float(j)*step},nrm,rgb(c*v));
@@ -378,6 +385,8 @@ struct App {
     bool waiting=false;
     std::optional<std::string> reply;
     std::unique_ptr<Herd> herd;
+    SmallLife small;   // its map points into the herd's atlas: released before the herd goes
+    SmallLife::Budget smallBudget;
     // The herd heard (SceneSound.h): the planet's voice bank, alarms, chases, births, steps and wings.
     // GENESIS_SCENE_SOUND=0: silent.
     audio::AudioEngine sound;
@@ -454,6 +463,7 @@ struct App {
         where.biomes=envInt("GENESIS_SCENE_BIOMES",1)!=0;
         if (const char* lat=std::getenv("GENESIS_SCENE_LATITUDE"); lat && *lat) { where.hasLatitude=true; where.latitudeTenths=std::atoi(lat); }
         where.biome=envInt("GENESIS_SCENE_BIOME",-1);
+        small.release(*dev);
         herd=std::make_unique<Herd>(spec,"genesis-scene-"+std::to_string(seed),where);
         place(spec);
         herd->setClock(I(yearClock),I(dayClock));
@@ -461,7 +471,8 @@ struct App {
         bake(spec);
         gravity=spec.gravityMilliG;
         terrainMonth=genesis::landscape::month(I(yearClock));
-        terrain=terrainMesh(*dev,*herd,terrainMonth);
+        settle(spec);
+        terrain=terrainMesh(*dev,*herd,terrainMonth,bedLight());
         sea=seaMesh(*dev,herd->seaLevel());
         if (!spec.planned && spec.trees) tree=treeMesh(*dev,spec);
         if (!herd->flora().empty()) {
@@ -529,6 +540,29 @@ struct App {
         aim(focus);
         follow=centroid();
         cam.target=follow;
+    }
+
+    // The swarms of the biomes on the map, reefs and the water's light on the bed (SmallLife.h).
+    // GENESIS_SCENE_SMALL=0: none.
+    void settle(const Spec& spec) {
+        namespace drop=genesis::backdrop;
+        small.release(*dev);
+        if (!herd->map() || !spec.grazerLiving || !envInt("GENESIS_SCENE_SMALL",1)) return;
+        const I half=I(Herd::kArena*1000.f);
+        const auto mm=[this](I x,I z) { return I(std::lround(herd->heightAt(float(x)*.001f,float(z)*.001f)*1000.f)); };
+        small.halfM=Herd::kArena+10.f;
+        small.setup(*dev,drop::Backdrop(*herd->atlas(),*herd->map(),drop::basin(herd->map()->layout().seaHeightMm,half,3000,mm)),
+                    [this](float x,float z) { return surface(x,z); });
+        smallBudget.dwellers=0;   // no deep zones in a pond: the bodies of their swimmers are genesis_wild's
+        // What a day brings to the home biome, for the log.
+        const auto f=genesis::micro::field(*herd->atlas(),herd->atlas()->biomes[std::size_t(herd->homeBiome())]);
+        for (const auto& w:f.swarms)
+            std::printf("swarm %-12s %s, %lld per 100 m2, months %d+%d\n",genesis::micro::name(w.kind),genesis::micro::name(w.hours),
+                (long long)w.perHundredM2,w.fromMonth,w.months);
+    }
+    std::function<float3(float,float,float)> bedLight() {
+        if (!small.ready()) return {};
+        return [this](float x,float z,float y) { return small.bed(x,z,y); };
     }
 
     // Ask the bakery for every breed of this world; with GENESIS_SCENE_BAKE_WAIT, block until done.
@@ -740,7 +774,7 @@ struct App {
             if (herd->map() && month!=terrainMonth) {
                 terrainMonth=month;
                 release(*dev,terrain);
-                terrain=terrainMesh(*dev,*herd,month);
+                terrain=terrainMesh(*dev,*herd,month,bedLight());
             }
         }
         const int here=herd && herd->atlas() ? herd->hereBiome() : home;
@@ -1242,6 +1276,15 @@ struct App {
             const auto& mesh=c.niche==bp::Niche::flyer ? flyer : c.niche==bp::Niche::swimmer ? swimmer : crawler;
             drawCritter(renderer,mesh,c,at,p,tints[std::size_t(c.niche)]);
         });
+        if (small.ready()) {
+            const float focal=float(dev->framebufferHeight())*.5f/std::tan(cam.fovY*.5f);
+            const I hours=herd->atlas()->planet.dayHours*10;
+            // The camera orbits its subject: the swarms gather where it looks.
+            float3 at=cam.eye();
+            if (cam.distance<40.f) at=follow+(at-follow)*.5f;
+            smallBudget.moteM=std::max(26.f,cam.distance);
+            small.draw(renderer,*dev,at,focal,smallBudget,genesis::landscape::month(I(yearClock)),I(dayClock*double(hours)/1000.),clock);
+        }
         renderer.drawMesh(sea,{},{.16f,.34f,.5f,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
     }
 
@@ -1305,6 +1348,7 @@ struct App {
             release(*dev,terrain); release(*dev,sea); release(*dev,tree); releasePlants(); releaseMeshes(*dev,deer); releaseMeshes(*dev,hunter);
             releaseCritter(*dev,flyer); releaseCritter(*dev,swimmer); releaseCritter(*dev,crawler);
             bakery.reset();
+            small.release(*dev);
             releaseBodies();
             if (glb) render::releaseModel(*dev,*glb);
         }

@@ -295,9 +295,11 @@ inline I cos4096(I a) { return sin4096(a+1024); }
 } // namespace detail
 
 // Particles of the active swarms in one square tile (side tileMm) at time timeMs.
-// quality scales the counts (1000 = full), budget caps the total.
+// quality scales the counts (1000 = full), budget caps the total. wrap keeps every particle inside
+// its tile; without it a loop may cross the border by its own radius instead of jumping to the far
+// side, which is what a scene that draws neighbouring tiles wants (Backdrop.h).
 inline void particles(const Field& f,const std::vector<Active>& active,std::uint64_t seed,I tileX,I tileY,
-                      I tileMm,I timeMs,I quality,std::size_t budget,std::vector<Particle>& out) {
+                      I tileMm,I timeMs,I quality,std::size_t budget,std::vector<Particle>& out,bool wrap=true) {
     using namespace detail;
     out.clear();
     const I area=tileMm/1000*(tileMm/1000);                  // m2
@@ -336,8 +338,10 @@ inline void particles(const Field& f,const std::vector<Active>& active,std::uint
                 p.yMm=below(h,tileMm)+r*sin4096(turn)/1000;
                 p.zMm=s.lowMm+below(h,std::max<I>(s.highMm-s.lowMm,1))+r*sin4096(turn+phase)/4000;
             }
-            p.xMm=((p.xMm%tileMm)+tileMm)%tileMm;
-            p.yMm=((p.yMm%tileMm)+tileMm)%tileMm;
+            if (wrap) {
+                p.xMm=((p.xMm%tileMm)+tileMm)%tileMm;
+                p.yMm=((p.yMm%tileMm)+tileMm)%tileMm;
+            }
             if (s.flashPeriodMs>0) {
                 const I t=(timeMs+phase*s.flashPeriodMs/4096)%s.flashPeriodMs;
                 p.glowPermille=t<s.flashMs ? 1000-t*1000/std::max<I>(s.flashMs,1)/2 : 0;
