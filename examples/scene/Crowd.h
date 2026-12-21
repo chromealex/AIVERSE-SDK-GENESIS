@@ -580,6 +580,7 @@ public:
         k.rig=d.rig;
         k.body=std::move(d.body);
         k.body->anim.setActions(gravityG,k.body->hip,k.body->speed);
+        footing::fitClimb(*k.body,k.rig);
         return k.bytes;
     }
     int skinnedReady() const { int n=0; for (const auto& s:skinned_) n+=s.body!=nullptr; return n; }
