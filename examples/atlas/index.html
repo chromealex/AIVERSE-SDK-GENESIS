@@ -217,7 +217,7 @@ function variantsHtml(s){
   if(!s.variants||!s.variants.length)return '';
   const own=img(s);
   return `<h3 style="font-size:18px;margin-top:14px">Кто ещё мог бы здесь жить</h3><p class="note">Как часто каждое тело выигрывает эту нишу, если цены модели неточны до ×${fmt(A.evidence.ensemble.spreadPercent/100,2)}. Оранжевая рамка: показанный вид.</p>
-  <div class="vars">${s.variants.map(v=>{const im=v.shown?own:variantImg(s,v.topology);return `<div class="var${v.shown?' me':''}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:`<div class="no">${variantFails(s,v.topology)?'готовое тело здесь не выдержит':'модели нет'}</div>`}<b>${pc(v.share)}</b>${esc(bodyWords(s,v.topology))}${v.massMg?`<div class="note">${mass(v.massMg)}</div>`:''}</div>`}).join('')}</div>`;
+  <div class="vars">${s.variants.map(v=>{const im=v.shown?own:variantImg(s,v.topology);return `<div class="var${v.shown?' me':''}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:`<div class="no">${variantFails(s,v.topology)?'модель не прошла проверку прочности':'модели нет'}</div>`}<b>${pc(v.share)}</b>${esc(bodyWords(s,v.topology))}${v.massMg?`<div class="note">${mass(v.massMg)}</div>`:''}</div>`}).join('')}</div>`;
 }
 const SLIDE={gravityMilliG:['Тяжесть',x=>fmt(x/1000,2)+' g'],pressurePa:['Давление',x=>fmt(x/101325,2)+' атм'],oxygenPermille:['Доля кислорода',x=>fmt(x/10,1)+' %'],lightPermille:['Свет звезды',x=>'×'+fmt(x/1000,2)+' земного'],rainMm:['Осадки',x=>fmt(x,0)+' мм'],temperatureC:['Температура',x=>fmt(x,0)+' °C']};
 function sliderHtml(s){
