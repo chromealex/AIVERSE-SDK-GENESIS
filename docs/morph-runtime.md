@@ -725,9 +725,49 @@ branches) on a grid of a fifth of the crown and gives each group of 2+ leaves a 
 (icosphere with random bumps, flatter underneath, leaning away from the crown centre), owned by one of
 its leaves: leaf material, sways with that leaf. The real leaves stay and stick out. Only crowns whose
 leaves cover less than half their footprint get clumps; grass, fronds, rosettes, palms and cacti do not.
-`Bake.h` `Options::crown` with `tubes` (`genesis_bake --plant`); `kit::bakePlant` always. For
+![Earth forest: smooth clumps (top), leafy tinted clumps (bottom)](images/crown-leaves.jpg)
+
+Each clump is a core sphere with big and fine bumps and about 80 small leaf lenses (flat
+octahedra a little outside the clump, tilted outward), tinted per vertex: per-clump hue and brightness,
+darker inside and underneath, lighter at the tips (`CrownInfo::tint`, multiplied into the vertex
+colours). `Bake.h` `Options::crown` with `tubes` (`genesis_bake --plant`); `kit::bakePlant` always. For
 photoreal forests the engine's Terra (TerraWeave Arbor presets, `examples/scene/Terra.h`) stays the path;
 this is the SDK's own mesh for games that draw the GLB.
+
+### Game anatomy (`MorphAnatomy.h`)
+
+![Earth grazer and Kepler-452b grazer: blended body from the plan (top), with game anatomy (bottom)](images/game-anatomy.jpg)
+
+Plans keep a creature's measured proportions, so a blended body still showed matchstick legs hanging
+under a barrel and a neck of one thickness from chest to head. `fleshOut(plan)` works on a copy for
+game bakes only (the plan, its JSON and the Python builder are unchanged): every station stays where
+it is and radii only grow.
+
+- **Thighs**: a leg rooted on the body swells near its root to about 0.42 of the body's radius there
+  (at most 3x), fading out by 45 % of the leg's length (`(1-t/0.45)^1.5`), so the leg grows out of a
+  haunch or shoulder instead of a pin joint.
+- **Neck**: from 0.6 of the body's girth at its root to the head's girth at the top (`s^0.8`), and the
+  body stations in front of the forelegs rise toward the neck's root, so there is a chest.
+- Exoskeletons, shells, smooth soft bodies and plants keep their plan (thin jointed legs are what they
+  look like), and so do the legs of winged bodies (a bird's thigh sits inside the body).
+
+`Options::anatomy`; `kit::bakeAnimal` and `genesis_bake --blend` turn it on with the blend.
+
+### Levels of detail (`MorphLod.h`)
+
+![Earth canopy tree: full, 30 % and 10 % of the faces](images/crown-lods.jpg)
+
+`simplify(surface, ratio, dropSmaller)` collapses edges by quadric error (Garland and Heckbert) on the
+welded mesh, refusing flips and pinches (link condition), with open borders held by heavy edge planes
+and at least 4 faces per part (eyes, claws). A coarser level is only a **new index list over the same
+vertex table**, so skin weights, UVs, colours and blendshapes are shared and the GLB grows by the
+indices. Loose pieces smaller than `dropSmaller` x the mesh diagonal are left out first, and if single
+leaves still hold the budget (a closed leaf cannot collapse below a tetrahedron) the smallest go next.
+
+`Options::lods` writes two levels as `mesh.extras.aiverseLods` (the engine's glTF importer picks them
+by screen size): 30 % of the faces below 220 px, 10 % below 70 px. On by default in `kit::bakeAnimal`,
+`kit::bakePlant`, `genesis_bake --blend` and `--plant` (fur bakes keep their shell LODs). Earth grazer
+13 640 / 4 092 / 1 364 faces, Earth canopy tree 61 456 / 18 436 / 6 144, in under 0.3 s.
 
 ## Lofted bodies: birds and the player (`MorphLoft.h`, `MorphHumanoid.h`)
 

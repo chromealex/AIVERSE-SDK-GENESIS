@@ -2,7 +2,9 @@
 // contours into one closed, manifold skin (every edge joins exactly two faces) with faces for every
 // part it keeps, thin organs lofted; each bakes with its live clips without cutting folds, the same
 // bytes twice, in well under the game profile's seconds. Branched plants with sparse true-size leaves
-// get leaf clumps; grass, fronds, cacti and leafy crowns do not.
+// get leaf clumps; grass, fronds, cacti and leafy crowns do not. Game anatomy (src/MorphAnatomy.h)
+// only thickens (thighs, necks), never moves a station, and leaves exoskeletons and winged legs as
+// they are. Levels of detail (src/MorphLod.h) cut faces to about 30 % and 10 % with valid indices.
 //   morph_blend <morphospace/references dir>
 #include "Bake.h"
 #include <chrono>
@@ -60,6 +62,30 @@ int main(int argc, char** argv) try {
             CHECK(r.glb == again.glb);
             CHECK(r.stripped == 0 && r.repaired >= 0 && r.faces > 2000);
             CHECK(ms < 5000);
+            // Game anatomy: same stations, radii only grow; arthropods and birds keep their legs.
+            const auto fleshed = mo::fleshOut(plan);
+            CHECK(fleshed.parts.size() == plan.parts.size());
+            double grown = 1;
+            for (size_t i = 0; i < plan.parts.size(); ++i) {
+                const auto& a = plan.parts[i];
+                const auto& b = fleshed.parts[i];
+                CHECK(a.points == b.points && a.radii.size() == b.radii.size());
+                for (size_t k = 0; k < a.radii.size(); ++k)
+                    for (int c = 0; c < 2; ++c) {
+                        CHECK(b.radii[k][size_t(c)] >= a.radii[k][size_t(c)]);
+                        if (a.role == "limb" && a.radii[k][size_t(c)] > 0) grown = std::max(grown, b.radii[k][size_t(c)]/a.radii[k][size_t(c)]);
+                    }
+            }
+            if (std::string(name) == "arthropod" || std::string(name) == "bird") CHECK(grown == 1);
+            if (std::string(name) == "quadruped" || std::string(name) == "hexapod") CHECK(grown > 1.05);
+            // Levels of detail over the same vertex table.
+            o.anatomy = true;
+            o.lods = true;
+            const auto lod = bake::bake(vector, o);
+            CHECK(lod.glb == bake::bake(vector, o).glb);
+            CHECK(lod.lodFaces.size() == 2);
+            CHECK(lod.lodFaces[0] < lod.faces*2/5 && lod.lodFaces[1] < lod.lodFaces[0] && lod.lodFaces[1] > 50);
+            CHECK(lod.glb.find("aiverseLods") != std::string::npos);
             std::printf("morph_blend: %s/%u %d skin + %zu loft faces, %d lofted parts, cell %.1f mm, %.0f ms mesh, %zu clips\n", name, seed,
                         m.gridFaces, m.faces.size() - size_t(m.gridFaces), m.lofted, m.cell*1000, ms, r.clips.size());
         }
@@ -79,6 +105,13 @@ int main(int argc, char** argv) try {
         const auto r = bake::bake(slurp(refs/(std::string(name) + ".json")), o);
         CHECK(r.glb == bake::bake(slurp(refs/(std::string(name) + ".json")), o).glb);
         std::printf("morph_blend: %s cover %.2f, %d clumps, %d faces\n", name, info.cover, info.clumps, r.faces);
+        // Clumps carry their own tint; far levels drop the single leaves.
+        if (want) {
+            CHECK(info.firstVertex >= 0 && info.tint.size() + size_t(info.firstVertex) == t.positions.size());
+            o.lods = true;
+            const auto l = bake::bake(slurp(refs/(std::string(name) + ".json")), o);
+            CHECK(l.lodFaces.size() == 2 && l.lodFaces[1] < l.faces/5);
+        }
     }
     std::printf("morph_blend: ok\n");
     return 0;

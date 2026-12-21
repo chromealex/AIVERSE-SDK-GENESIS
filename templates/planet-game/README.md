@@ -58,7 +58,7 @@ plugins::call("genesis","world",R"({"planet":"kepler-452b","schema":30})",[&](co
     std::string why;
     if (!kit::read(r.data,planet,&why)) return show(why);           // reply -> C++ plans
     for (const auto& a:planet.animals) {
-        kit::Body b=kit::bakeAnimal(a,planet);                      // GLB bytes + clips, 10-100 ms
+        kit::Body b=kit::bakeAnimal(a,planet);                      // GLB bytes + clips, 0.1-1 s
         auto model=render::loadModel(a.niche()+std::string(".glb"),[&](const std::string&,std::string& out) { out=b.glb; return true; });
         ...                                                          // uploadModel, kit::library(b, clip names, durations)
     }
@@ -71,8 +71,8 @@ plugins::call("genesis","world",R"({"planet":"kepler-452b","schema":30})",[&](co
 | Step | What you get | Time (Linux, 1 core) |
 |---|---|---|
 | `world` | plans for 5 animal niches and 4 plant layers, the planet's conditions | 2-200 ms |
-| `kit::bakeAnimal` | skinned GLB, 5-15 k faces, gait ladder (Walk, Trot, Gallop...), Jump, Climb, Dig, Swim, Flap, Soar, Fear, Threat, Curious | 10-100 ms |
-| `kit::bakePlant` | static GLB (or `Sway` clip), 1-30 k faces | 2-60 ms |
+| `kit::bakeAnimal` | skinned GLB, one smooth skin of 10-35 k faces with 2 LODs (30 %, 10 %), gait ladder (Walk, Trot, Gallop...), Jump, Climb, Dig, Swim, Flap, Soar, Fear, Threat, Curious | 0.1-1 s |
+| `kit::bakePlant` | static GLB (or `Sway` clip), 2-90 k faces with leafy crowns and 2 LODs | 2-800 ms |
 | `living::World::step` | streaming herds and agents around the player, LOD | ~0.1 ms |
 
 ## Assumptions and limits
