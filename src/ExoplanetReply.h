@@ -296,6 +296,27 @@ inline Value verdictValue(const Planet& p) {
     return verdict;
 }
 
+// The conservative and optimistic habitable zones of this star and planet mass:
+// edges as starlight (S_earth) and as distance (AU, same eccentricity), and
+// which zone the planet is in.
+inline Value zoneValue(const Planet& p) {
+    const double flux=value(p,"fluxEarth"), a=value(p,"semiMajorAU");
+    const detail::Zone z{value(p,"runawayFluxEarth"),value(p,"maxGreenhouseFluxEarth"),value(p,"recentVenusFluxEarth"),value(p,"earlyMarsFluxEarth")};
+    auto num=[](double x) { return Value::number(number(x)); };
+    auto edges=[&](double inner,double outer,const char* innerEdge,const char* outerEdge) {
+        auto x=Value::object();
+        x.set("innerFluxEarth",num(inner)).set("outerFluxEarth",num(outer))
+         .set("innerAU",num(a*std::sqrt(flux/inner))).set("outerAU",num(a*std::sqrt(flux/outer)))
+         .set("innerEdge",Value::string(innerEdge)).set("outerEdge",Value::string(outerEdge));
+        return x;
+    };
+    auto v=Value::object();
+    v.set("in",Value::string(z.name(flux))).set("side",Value::string(z.side(flux))).set("fluxEarth",num(flux)).set("semiMajorAU",num(a))
+     .set("conservative",edges(z.conservativeInner,z.conservativeOuter,"runaway greenhouse","maximum CO2 greenhouse"))
+     .set("optimistic",edges(z.optimisticInner,z.optimisticOuter,"recent Venus","early Mars"));
+    return v;
+}
+
 inline Value planetValue(const Planet& p,const Options& o) {
     // Every number with how it was obtained: the catalogue (with its page),
     // an assumption, or a formula with its papers and their links.
@@ -397,7 +418,7 @@ inline Value planetValue(const Planet& p,const Options& o) {
         references.push(std::move(y));
     }
     auto v=Value::object();
-    v.set("name",Value::string(p.name)).set("derived",std::move(derived)).set("verdict",std::move(verdict))
+    v.set("name",Value::string(p.name)).set("derived",std::move(derived)).set("verdict",std::move(verdict)).set("zone",zoneValue(p))
      .set("biochemistry",std::move(bio)).set("why",std::move(why))
      .set("notes",std::move(notes)).set("request",plugins::json::parseOr(request(p)))
      .set("life",life(p,o)).set("references",std::move(references));
