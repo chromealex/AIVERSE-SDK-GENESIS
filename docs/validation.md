@@ -21,7 +21,8 @@ below. This is the evidence base of paper A of the science plan (ROADMAP 2e).
 | Heat capacity | N2-like 29.1 J/mol/K; CO2 1000 (T/460)^0.35 J/kg/K (Lebonnois et al. 2010, within 1 % of VIRA above 200 K), so a hot deep CO2 adiabat is not too steep | no |
 | Venus's acid deck | the four droplet modes and their profiles of Haus et al. (2016), 75 % H2SO4 (Palmer & Williams 1975), Mie in the 19 bands, `src/ExoplanetCloud.h` (`tools/validation/venus_clouds.py`); half of the absorbed sunlight above 63 km (Haus et al. 2016) | no: cloud microphysics and the measured heating profile, not the surface temperature |
 | CH4 | 4-term band absorption scaled to the AR6 forcing 0.54 W/m² for 0.72 → 1.87 ppm | calibrated to a forcing, so its row is not a check |
-| Shortwave | RRTMG-SW 4.0 (AER; Iacono et al. 2008) run on the column's own profiles: 14 bands, Rayleigh, H2O, CO2, O2 and O3 absorption, a liquid cloud deck (60 g/m², 10 µm), tabulated in `src/ExoplanetShortwave.h` and weighted by the star's spectrum | no |
+| Shortwave | RRTMG-SW 4.0 (AER; Iacono et al. 2008) run on the column's own profiles: 14 bands, Rayleigh, H2O, CO2, O2 and O3 absorption, a liquid cloud deck (60 g/m², 10 µm), tabulated in `src/ExoplanetShortwave.h` and weighted by the star's spectrum; in airs with more CO2 than Earth's the change from that CO2 comes from ExoRT's HITRAN 2016 k-distributions (`tools/validation/co2_shortwave.py`) | no |
+| Light of cool stars | BT-Settl model spectra (Allard et al. 2012) at 2600–4500 K in the 14 bands (`src/ExoplanetStar.h`, `tools/validation/star_bands.py`), faded to the Kurucz Sun at 5772 K | no |
 | Clouds | Earth's measured radiation budget: a cover that reflects 45.8 W/m² more than the clear sky under the Sun, −27.9 W/m² of the 268.1 W/m² clear-sky emission (CERES EBAF Ed4.0, Loeb et al. 2018), in proportion to wetness | no: radiative fluxes, not the surface temperature |
 | Ground albedo | Earth's measured clear-sky albedo 0.157 (same source) under the shortwave tables: 0.147 | no |
 | Cosmic shoreline | fitted on 20 bodies (13 JWST bare rocks, the JWST lava worlds 55 Cnc e and TOI-561 b, Mercury, Moon, Mars, Earth, Venus), checked by leave-one-out, below | yes, to surface pressures, not temperatures |
@@ -48,33 +49,33 @@ the 8-band grid made the emission flat in temperature. Both are gone.
 | column | CH4 0.72 -> 1.87 ppm at 290 K | 0.5368 | 0.54 | 0.35..0.75 | W/m2 | pass | IPCC AR6 0.54 W/m2 (Forster et al. 2021); CH4 has no line tables and is scaled to this: a calibration, not a check |
 | Earth | surface temperature, astronomy only | 292.2 | 288.1 | 283.1..293.1 | K | pass | observed 288 K; nothing in the model is tuned to it; +-5 K for a 1D global mean |
 | Earth | Bond albedo | 0.2889 | 0.291 | 0.27..0.31 |  | pass | CERES EBAF Ed4.0 (Loeb et al. 2018) |
-| Earth | warming of doubled CO2 at fixed clouds | 2.357 | 2.36 | 1.5..3 | K | pass | 1D fixed relative humidity, fixed clouds: Manabe & Wetherald 1967 2.36 K; AR6 ECS 3 K (2-5) adds cloud and ice feedbacks the model lacks |
+| Earth | warming of doubled CO2 at fixed clouds | 2.489 | 2.36 | 1.5..3 | K | pass | 1D fixed relative humidity, fixed clouds: Manabe & Wetherald 1967 2.36 K; AR6 ECS 3 K (2-5) adds cloud and ice feedbacks the model lacks |
 | planets | Mars surface temperature (measured air and albedo) | 213.7 | 210 | 200..225 | K | pass | observed global mean ~210 K |
 | planets | Venus surface temperature (measured air, albedo, 30 ppm H2O, acid deck) | 746.3 | 737 | 690..780 | K | pass | observed 737 K; deck of Haus et al. 2016 in 19 bands (Mie, Palmer & Williams 1975), sunlight absorbed in it as measured |
 | planets | Venus greenhouse of the acid deck | 133.5 | 140 | 90..200 | K | pass | Bullock & Grinspoon 2001 model, clouds removed: -140 K (ISSI Sci. Rep. 11, 2013, Table 3.2) |
 | planets | Titan surface temperature (measured air and albedo) | 94.92 | 93.7 | 88..100 | K | pass | observed 93.7 K (Huygens); N2-N2, N2-H2 and N2-CH4 pairs (H2 0.1 %, CH4 5.7 % at the ground and cold-trapped above, Niemann et al. 2010) carry the greenhouse; the haze takes half the absorbed light high up (Tomasko et al. 2008): the anti-greenhouse |
-| planets | early Mars, 2 bar CO2 + 6 % H2 at 75 % sunlight | 266.5 | 273 | 263..283 | K | pass | Turbet et al. 2020 (Icarus 346, 113762) 1D: 6 % H2 brings 2 bar CO2 to 273 K; their CO2-H2 pairs; dry here, no clouds |
-| THAI | Ben1 dry, N2 + 400 ppm CO2 | 207.5 | 216.5 | 203..230 | K | pass | THAI I GCMs 213-220 K (Turbet et al. 2022); at the cold edge: Koll's scaling moves little heat to the night of a thin dry air |
-| THAI | Ben2 dry, 1 bar CO2 | 267.4 | 242 | 229..255 | K | known miss | THAI I GCMs 239-245 K; too warm although its albedo agrees. The column's CO2 now has self broadening and far wings, which the maximum-greenhouse rows need and which warm this air; the GCMs share that physics, so the excess is three-dimensional: a one-column mean with Koll's day-night scaling, no night-side inversion |
+| planets | early Mars, 2 bar CO2 + 6 % H2 at 75 % sunlight | 268.4 | 273 | 263..283 | K | pass | Turbet et al. 2020 (Icarus 346, 113762) 1D: 6 % H2 brings 2 bar CO2 to 273 K; their CO2-H2 pairs; dry here, no clouds |
+| THAI | Ben1 dry, N2 + 400 ppm CO2 | 207.4 | 216.5 | 203..230 | K | pass | THAI I GCMs 213-220 K (Turbet et al. 2022); at the cold edge: Koll's scaling moves little heat to the night of a thin dry air |
+| THAI | Ben2 dry, 1 bar CO2 | 269.6 | 242 | 229..255 | K | known miss | THAI I GCMs 239-245 K; too warm, now with the GCMs' albedo: the GCMs heat the upper air with the near infrared CO2 absorbs there and their night side cools its ground under a warmer air; one column with a stratosphere at the skin temperature and Koll's day-night scaling has neither (a solved radiative equilibrium is still to do) |
 | THAI | Hab1 ocean, N2 + 400 ppm CO2 | 250.7 | 240.9 | 221.6..255.6 | K | pass | THAI II GCMs 231.6-245.6 K (Sergeev et al. 2022) |
-| THAI | Hab2 ocean, 1 bar CO2 | 281.2 | 282.6 | 260.9..305.2 | K | pass | THAI II GCMs 270.9-295.2 K |
-| THAI | Ben1 planetary albedo | 0.2813 | 0.285 | 0.24..0.33 |  | pass | THAI I GCMs 0.27-0.30 |
-| THAI | Ben2 planetary albedo | 0.2305 | 0.2 | 0.15..0.25 |  | pass | THAI I GCMs 0.18-0.22: 1 bar of CO2 absorbs the star's near infrared |
+| THAI | Hab2 ocean, 1 bar CO2 | 281.6 | 282.6 | 260.9..305.2 | K | pass | THAI II GCMs 270.9-295.2 K |
+| THAI | Ben1 planetary albedo | 0.2837 | 0.285 | 0.24..0.33 |  | pass | THAI I GCMs 0.27-0.30 |
+| THAI | Ben2 planetary albedo | 0.2053 | 0.2 | 0.15..0.25 |  | pass | THAI I GCMs 0.18-0.22: 1 bar of CO2 absorbs the star's near infrared |
 | THAI | Hab1 planetary albedo | 0.1801 | 0.25 | 0.19..0.31 |  | known miss | THAI II GCMs 0.22-0.28, parameterised clouds; the day-side deck here follows the cloud-permitting SAM, which gives this planet 0.18 (Yang et al. 2023) |
-| THAI | Hab2 planetary albedo | 0.146 | 0.18 | 0.12..0.24 |  | pass | THAI II GCMs 0.15-0.21 |
+| THAI | Hab2 planetary albedo | 0.137 | 0.18 | 0.12..0.24 |  | pass | THAI II GCMs 0.15-0.21 |
 | zone | steam-atmosphere emission limit | 272.7 | 280 | 260..300 | W/m2 | pass | 1D models ~280 (Kopparapu et al. 2014), 282 (Goldblatt et al. 2013); the column overshoots to ~340 W/m2 near 350 K before it |
-| zone | runaway edge from the column, 2600 K star | 0.8664 | 0.9129 | 0.8216..1.004 | S_earth | pass | Kopparapu et al. 2014, 1 M_earth, +-10 %; albedo of a 330 K column (the shortwave table's end) |
-| zone | runaway edge from the column, 3400 K star | 0.9021 | 0.9295 | 0.8366..1.022 | S_earth | pass | Kopparapu et al. 2014, 1 M_earth, +-10 %; albedo of a 330 K column (the shortwave table's end) |
+| zone | runaway edge from the column, 2600 K star | 0.864 | 0.9129 | 0.8216..1.004 | S_earth | pass | Kopparapu et al. 2014, 1 M_earth, +-10 %; albedo of a 330 K column (the shortwave table's end) |
+| zone | runaway edge from the column, 3400 K star | 0.8885 | 0.9295 | 0.8366..1.022 | S_earth | pass | Kopparapu et al. 2014, 1 M_earth, +-10 %; albedo of a 330 K column (the shortwave table's end) |
 | zone | runaway edge from the column, 5780 K star | 1.035 | 1.107 | 0.9963..1.218 | S_earth | pass | Kopparapu et al. 2014, 1 M_earth, +-10 %; albedo of a 330 K column (the shortwave table's end) |
 | zone | runaway edge from the column, 7200 K star | 1.112 | 1.296 | 1.167..1.426 | S_earth | known miss | Kopparapu et al. 2014: the hot star's light meets a steam air whose Rayleigh albedo the table (<= 330 K) lacks, so the edge comes out low |
-| zone | maximum-greenhouse edge from the column (8 bar CO2), 3400 K star | 0.2962 | 0.244 | 0.2196..0.2684 | S_earth | known miss | Kopparapu et al. 2014; 21 % inside under the M dwarf: the 8 bar air's albedo under a red star (RRTMG tables on a Planck-shaped star) is lower than theirs |
-| zone | maximum-greenhouse edge from the column (8 bar CO2), 5780 K star | 0.3864 | 0.356 | 0.3204..0.3916 | S_earth | pass | Kopparapu et al. 2014, +-10 %; CO2 self-broadened with sub-Lorentzian far wings (Perrin & Hartmann 1989), condensing aloft |
-| zone | Earth twin freezes over below, 3400 K star | 0.2695 | 0.244 | 0.2196..0.2684 | S_earth | known miss | Kopparapu et al. 2014 maximum greenhouse; just outside +-10 % under the M dwarf, for the same red-star albedo as the column's edge |
-| zone | Earth twin freezes over below, 5780 K star | 0.358 | 0.356 | 0.3204..0.3916 | S_earth | pass | Kopparapu et al. 2014 maximum greenhouse, +-10 %; frozen, the planet's volcanoes build up CO2 until its warmest belt thaws (8 bar at most) |
-| locked | TRAPPIST-1e aqua planet albedo (calibration) | 0.1797 | 0.18 | 0.15..0.21 |  | pass | SAM 4 km, Yang et al. 2023 (CAM3 0.29, ExoCAM 0.22): fitted |
-| locked | K2-72e aqua planet albedo (calibration) | 0.3697 | 0.37 | 0.34..0.4 |  | pass | SAM 4 km, Yang et al. 2023 (CAM3 0.47, ExoCAM 0.39): fitted |
-| locked | albedo rise 1000 -> 1400 W/m2, 3300 K star | 0.06242 | 0.08 | 0.04..0.12 |  | pass | SAM flux sweep, Yang et al. 2023: ~0.08 per 400 W/m2 (a small-domain run, Lefevre et al. 2021: ~0.03) |
-| locked | inner edge, 3400 K star | 1.59 | 1.626 | 1.46..1.79 | S_earth | pass | Yang et al. 2014a (CAM3) 1.626; the deck shields the day side and the dry night side radiates (Yang & Abbot 2014, 30 % humidity) |
+| zone | maximum-greenhouse edge from the column (8 bar CO2), 3400 K star | 0.2757 | 0.244 | 0.2196..0.2684 | S_earth | known miss | Kopparapu et al. 2014; 13 % inside under the M dwarf: past the table's 3 Earth columns Rayleigh scattering sits on top of the absorbing air and reflects more of a red star's light (ExoRT two-stream on the whole column: albedo 0.23 vs 0.29) |
+| zone | maximum-greenhouse edge from the column (8 bar CO2), 5780 K star | 0.3753 | 0.356 | 0.3204..0.3916 | S_earth | pass | Kopparapu et al. 2014, +-10 %; CO2 self-broadened with sub-Lorentzian far wings (Perrin & Hartmann 1989), condensing aloft |
+| zone | Earth twin freezes over below, 3400 K star | 0.2513 | 0.244 | 0.2196..0.2684 | S_earth | pass | Kopparapu et al. 2014 maximum greenhouse, +-10 %; BT-Settl light of the M dwarf, CO2's near infrared from ExoRT |
+| zone | Earth twin freezes over below, 5780 K star | 0.3481 | 0.356 | 0.3204..0.3916 | S_earth | pass | Kopparapu et al. 2014 maximum greenhouse, +-10 %; frozen, the planet's volcanoes build up CO2 until its warmest belt thaws (8 bar at most) |
+| locked | TRAPPIST-1e aqua planet albedo (calibration) | 0.18 | 0.18 | 0.15..0.21 |  | pass | SAM 4 km, Yang et al. 2023 (CAM3 0.29, ExoCAM 0.22): fitted |
+| locked | K2-72e aqua planet albedo (calibration) | 0.37 | 0.37 | 0.34..0.4 |  | pass | SAM 4 km, Yang et al. 2023 (CAM3 0.47, ExoCAM 0.39): fitted |
+| locked | albedo rise 1000 -> 1400 W/m2, 3300 K star | 0.08452 | 0.08 | 0.04..0.12 |  | pass | SAM flux sweep, Yang et al. 2023: ~0.08 per 400 W/m2 (a small-domain run, Lefevre et al. 2021: ~0.03) |
+| locked | inner edge, 3400 K star | 1.538 | 1.626 | 1.46..1.79 | S_earth | pass | Yang et al. 2014a (CAM3) 1.626; the deck shields the day side and the dry night side radiates (Yang & Abbot 2014, 30 % humidity) |
 | JWST | TRAPPIST-1 b surface pressure | 0.0004549 | 0 | 0..0.1 | bar | pass | Greene et al. 2023; Ducrot et al. 2025; Gillon et al. 2025 |
 | JWST | TRAPPIST-1 c surface pressure | 4.933e-05 | 0 | 0..0.1 | bar | pass | Zieba et al. 2023; Gillon et al. 2025 |
 | JWST | LHS 3844 b surface pressure | 1.223e-07 | 0 | 0..0.1 | bar | pass | Kreidberg et al. 2019 |
@@ -110,8 +111,9 @@ doubling falls 0.1 W/m², which the doubling row uses.
 **Earth from astronomy alone** comes out 3–4 K warm (292 K) with a Bond albedo of 0.291
 (CERES 0.291). Most of it is the clear-sky emission: the column emits ~264 W/m² at 290 K
 where line by line on the same profile gives ~268 and CERES measures 268 for the real,
-uneven planet. The fixed-cloud sensitivity to doubled CO2, 2.36 K, sits with one-dimensional
-fixed-humidity models (Manabe & Wetherald 1967: 2.36 K) and below the IPCC AR6 3 K, which
+uneven planet. The fixed-cloud sensitivity to doubled CO2, 2.49 K (2.36 K before CO2's
+near-infrared absorption above 420 ppm came from ExoRT, see *Shortwave under red stars*), sits
+with one-dimensional fixed-humidity models (Manabe & Wetherald 1967: 2.36 K) and below the IPCC AR6 3 K, which
 includes the cloud and ice feedbacks this model does not have; vapour absorbing more of the
 sunlight as the air warms adds ~0.3 K of it over the longwave alone.
 
@@ -130,7 +132,7 @@ clear in the infrared, sends half of that back to space: −7.4 K, the anti-gree
 al. 1991: −9 K). The N2–CH4 file is HITRAN's (Borysow & Tang 1993), taken from a public mirror
 (`cia_pairs.py`) because hitran.org is not reachable from the build machines. **Early Mars**
 under the faint young Sun (75 % of today's light at Mars), 2 bar of CO2 with 6 % H2 over a 0.2
-ground, is 266.5 K (270 K before CO2 broadened its own lines; 218 K without the hydrogen);
+ground, is 268.4 K (270 K before CO2 broadened its own lines; 218 K without the hydrogen);
 Turbet et al. (2020), with the same CO2–H2 pairs, need 6 % for 273 K. Theirs holds 80 % humidity
 without clouds, this row is dry: the water vapour they carry is about the 6 K left.
 
@@ -149,13 +151,17 @@ the model's sphere average (`areaMeanK`, day side and night side from Koll 2022)
 inside ±10 K of the four GCMs for both ocean cases and, at its cold edge, for the thin dry N2
 case (208 K: Koll's scaling moves little heat to the night side of a thin dry air). The dry
 cases have no clouds, so their Bond albedo checks the shortwave alone: 0.28 for N2 (GCMs
-0.27–0.30) and 0.23 for 1 bar of CO2 (GCMs 0.18–0.22), whose near-infrared absorption the
-tables now carry. Yet the CO2 case is 267 K against 239–245 K (known miss). With its albedo
-right, the excess is in the longwave or in the transport. The CO2 lines broadened by CO2 with
-their far wings, which the maximum-greenhouse edge needs (below), made it 7 K warmer than the
-N2-broadened lines did (260 K); the LMD-G and ExoCAM radiation of THAI carries such wings too, so
-the gap points at three dimensions: one column with Koll's day-night scaling and no night-side
-inversion, where the GCMs' night side cools its surface under a warmer air. The
+0.27–0.30) and 0.205 for 1 bar of CO2 (GCMs 0.18–0.22), now that CO2's near-infrared absorption
+in a CO2 air comes from ExoRT's k-distributions (below; RRTMG gave 0.24). Yet the CO2 case is
+270 K against 239–245 K (known miss), and a better albedo made it 3 K warmer. The air now
+absorbs as much of the star's light as in the GCMs, but where: 1 bar of CO2 takes the near
+infrared high up, in lines that saturate deep down (Turbet et al. 2022: the Ben2 upper air is
+heated by the star and cooled by CO2's emission), and the GCMs' night side cools its ground
+under a warmer air (cold traps near CO2's frost point, 194 K). The column keeps a stratosphere
+at the skin temperature and puts all absorbed light into the convective balance, and Koll's
+day-night scaling has no night-side inversion; a 20 K warmer stratosphere alone would bring the
+mean to 252 K. Both need a solved radiative equilibrium with the shortwave heating by height,
+which is still to do. The
 ocean case Hab1 reflects 0.18 of the light against the GCMs' 0.22–0.28: its day-side deck
 follows the cloud-permitting model, which gives the same planet 0.18 (below).
 
@@ -168,9 +174,10 @@ side that rises linearly with the flux, and its sea ice counts only from 15 K be
 side's freezing (the ice lies on the dark side). The share is fitted on the cloud-permitting
 simulations of Yang et al. (2023, SAM at 4 km), not on GCMs with parameterised clouds, which
 reflect more: TRAPPIST-1e as an aqua planet (900 W/m², albedo 0.18; CAM3 0.29, ExoCAM 0.22) and
-K2-72e (1510 W/m², 0.37; CAM3 0.47, ExoCAM 0.39) give a cover of 0.42 at 900 W/m² plus 0.58 per
-kW/m² (`genesis_clouds`). Checks it was not fitted on: SAM's own flux sweep around a 3300 K
-star rises ~0.08 per 400 W/m², the model 0.06; THAI Hab1 sits at SAM's 0.18, under the four
+K2-72e (1510 W/m², 0.37; CAM3 0.47, ExoCAM 0.39) give a cover of 0.40 at 900 W/m² plus 0.68 per
+kW/m² (`genesis_clouds`; 0.42 and 0.58 with Planck-shaped stars before the BT-Settl spectra).
+Checks it was not fitted on: SAM's own flux sweep around a 3300 K star rises ~0.08 per
+400 W/m², the model 0.085; THAI Hab1 sits at SAM's 0.18, under the four
 GCMs (0.22–0.28, known miss in the table, kept as the difference between the two kinds of
 model).
 
@@ -182,8 +189,8 @@ fin: at the edge (taken with the 330 K day-side adiabat, the end of the shortwav
 emits ~390 W/m², far above the ~280 W/m² limit of a saturated air. The planet runs away where it
 absorbs, under its deck, more than the two halves emit together (reply
 `lockedRunawayFluxEarth`, the fin in `nightRadiatorWm2`). Around a 3400 K star the edge moves
-from 0.93 (1D) and 1.13 (deck alone) to 1.63 S⊕; the climate, still one column, finds no wet
-balance a little before (1.59 S⊕), so the planet runs away there (row `locked`), against 1.63
+from 0.91 (1D) and 1.13 (deck alone) to 1.59 S⊕; the climate, still one column, finds no wet
+balance a little before (1.54 S⊕), so the planet runs away there (row `locked`), against 1.63
 S⊕ of Yang et al. (2014a) with CAM3 and up to 20 % higher with ExoCAM above 3700 K (Kopparapu
 et al. 2016, 2017). The humidity is the GCM's, not fitted to the edge; the fin is used for the
 edge only, not yet in the climate below it (with it, THAI Hab1 would fall from 251 to 242 K, at
@@ -204,10 +211,10 @@ The rows of group `zone` ask where the model's own column would put the edges, s
 | Edge, 1 M⊕ | 2600 K | 3400 K | 5780 K | 7200 K |
 |---|---|---|---|---|
 | Kopparapu 2014 runaway | 0.913 | 0.930 | 1.107 | 1.296 |
-| column: steam limit / absorbed share | 0.866 | 0.902 | 1.035 | 1.112 (known miss) |
+| column: steam limit / absorbed share | 0.864 | 0.889 | 1.035 | 1.112 (known miss) |
 | Kopparapu 2014 maximum greenhouse | | 0.244 | 0.356 | |
-| column: 273 K under 8 bar CO2 | | 0.296 (known miss) | 0.386 | |
-| model: Earth twin freezes over below | | 0.270 (known miss) | 0.358 | |
+| column: 273 K under 8 bar CO2 | | 0.276 (known miss) | 0.375 | |
+| model: Earth twin freezes over below | | 0.251 | 0.348 | |
 
 **Runaway.** A saturated column far past the runaway emits 272.7 W/m², against ~280 W/m² of the
 1D models (Kopparapu et al. 2014; Goldblatt et al. 2013 282). Divided by what a hot wet column
@@ -218,8 +225,8 @@ the limit the column overshoots to ~340–360 W/m² near 350 K, where its relati
 profile still dries the upper air; that bump is why the column does not set the runaway itself.
 
 **Maximum greenhouse.** With the CO2 the model allows at most (8 bar, Kopparapu's minimum lies
-at ~8 bar too), the column's outer edge is now 0.386 S⊕ for the Sun against 0.356 (8 % inside)
-and the Earth twin freezes over below 0.358 S⊕. Before this change the 8 bar air at 273 K
+at ~8 bar too), the column's outer edge is now 0.375 S⊕ for the Sun against 0.356 (5 % inside)
+and the Earth twin freezes over below 0.348 S⊕. Before this change the 8 bar air at 273 K
 emitted ~86 W/m², ~20 more than the 1D models, and the edges were 30–45 % further in (0.46 and
 0.48 S⊕). Three things were missing, each the physics of the Kasting-type models:
 
@@ -243,9 +250,13 @@ emitted ~86 W/m², ~20 more than the 1D models, and the edges were 30–45 % fur
   ramp between 0.3 and 0.6 M⊕ is an assumption. TRAPPIST-1 g now thaws at ~4.6 bar of CO2 (it
   was frozen over), as the 1D zone of Kopparapu et al. puts it inside the outer edge.
 
-Under a 3400 K star the edges are still 10–21 % inside (0.296 and 0.270 against 0.244, known
-misses): the 8 bar air reflects less of a red star's light in our shortwave tables (RRTMG on a
-Planck-shaped star) than in theirs. The polynomial edge is used only for `zonePermille` and the
+Under a 3400 K star the maximum-greenhouse edge of the column is 0.276 S⊕ against 0.244 (13 %
+inside, a known miss; it was 0.296 before the CO2 near-infrared absorption and the BT-Settl
+spectra below), and the Earth twin freezes over below 0.251 S⊕ (pass). What is left there is
+an albedo at 8 bar: the table ends at 3 Earth columns and thicker airs add a Rayleigh layer on
+top of the absorbing air, which reflects more of a red star's light than the same Rayleigh mixed
+through the air (ExoRT two-stream on the full column: 0.23 for a dry 8 bar CO2 air under a
+3300 K star, the model 0.29). The polynomial edge is used only for `zonePermille` and the
 note; the climate itself follows the column.
 
 **Locked planets.** Yang et al. (2014a, CAM3) put the edge around a 3400 K star at 1.63 S⊕;
@@ -263,7 +274,28 @@ shares (0–97 %), 3 dry columns (0.3–3 Earth's) and with or without Earth's O
 band keeps the planetary albedo over a ground of albedo a as R0 + T a / (1 − Rs a), clear and
 under a full liquid deck (and under the thick deck of a locked planet, below), averaged over the sunlit hemisphere. A star's light enters as the
 Kurucz solar spectrum per band reshaped by the ratio of Planck at the star's temperature to
-Planck at the Sun's, so the Sun keeps the solar spectrum exactly. Thinner airs fade linearly
+Planck at the Sun's, so the Sun keeps the solar spectrum exactly; below 5772 K the band shares
+of BT-Settl model spectra (Allard et al. 2012; log g 4.5, solar metallicity, at 2600, 3000, 3300,
+3700, 4000 and 4500 K, as mirrored in ExoRT) replace the Planck shape, faded out between 4500 K
+and the Sun. An M dwarf gives less blue and green light than a black body of its temperature
+(TiO and VO) and more around 1 µm: at 2600 K the 0.6–0.8 µm band carries 0.29 of the Planck
+share, the 0.8–1.2 µm band 1.31 times it.
+
+**CO2-rich airs.** RRTMG is fitted to Earth's air; with 1 bar of CO2 its k-distributions leave
+out most of CO2's near-infrared absorption (THAI Ben2 reflected 0.24 of TRAPPIST-1's light, the
+four GCMs 0.18–0.22). The tables now keep RRTMG for an air with 420 ppm and take the change
+from more CO2 from the HITRAN 2016 CO2 k-distributions of ExoRT (Wolf et al. 2022, the
+radiation of ExoCAM, one of the THAI GCMs: 68 bins, 8 g-points, 500 cm⁻¹ cut with the
+Perrin & Hartmann sub-Lorentzian wings, plus CO2–CO2 near-infrared pairs) in an Eddington
+two-stream on the same profiles, with water from ExoRT's HITRAN 2016 H2O k-distributions in
+both airs (the gas with the larger optical depth in a bin keeps its g-points, the other its
+equivalent grey extinction, as ExoRT does) and the same clouds (delta-scaled, asymmetry 0.85):
+X = X_RRTMG(420 ppm) + X_ExoRT(share) − X_ExoRT(420 ppm) for R0, T and Rs of every band
+(`tools/validation/co2_shortwave.py`). The same two-stream gives Ben1 0.285 (RRTMG 0.284), so
+it agrees with RRTMG where RRTMG is built to work. Ben2's albedo is now 0.205, Hab2's 0.137
+(0.15–0.21), doubling CO2 on Earth warms 2.49 K at fixed clouds (2.36 before: CO2's
+near-infrared absorption above 420 ppm). Past 3 Earth columns the change grows (in log column)
+to its value for a dry air at 10 columns. Thinner airs fade linearly
 to the bare ground; thicker ones add a Rayleigh layer on top, as does CO2's stronger
 scattering. Ozone follows the model's own oxygen (one pass, Segura et al. 2003 for the column
 against O2). The ground (0.147) and the cloud cover (0.49) are set by CERES on today's Earth;
@@ -271,11 +303,10 @@ what the clouds add is taken at 288 K, so there is no cloud feedback.
 
 On Earth the air then absorbs 76 W/m² of the 340 (RRTMG on the same profile; observed ~79,
 Wild et al. 2013), the ground 165 (161). An Earth twin at 288 K reflects 0.29 of the Sun's light,
-0.26 of a 4500 K star's, 0.21 at 3300 K and 0.17 at 2566 K (TRAPPIST-1): vapour and cloud
-drops absorb the near infrared, Rayleigh scattering weakens. Limits: M-dwarf spectra are
-Planck curves here, not model spectra with molecular bands; RRTMG is not built for hot, wet,
-CO2-rich airs (those take the next lower CO2 share: 231 of 20 160 band entries, all at 300 K and above);
-pressure broadening uses Earth's gravity at the same column.
+0.25 of a 4500 K star's, 0.21 at 3300 K and 0.18 at 2566 K (TRAPPIST-1; BT-Settl light): vapour and cloud
+drops absorb the near infrared, Rayleigh scattering weakens. Limits: pressure broadening uses
+Earth's gravity at the same column; the CO2 change is computed for a sun-like spectrum inside
+each band; above 3 Earth columns Rayleigh scattering sits on top of the absorbing air.
 
 
 
@@ -439,7 +470,15 @@ without each body and predicts it ("old" is the Mars-set line s 4.2, n 4, q 2):
 leave-one-out: 19 of 20 right
 
 19 of 20 held-out bodies are right; the miss is LTT 1445 A b, which without itself in the
-fit gets 0.95 bar (q drops to 1.5). The lava worlds now bound the line from above, as
+fit gets 0.95 bar (q drops to 1.5). It is the one bare rock of its corner: the highest escape
+speed of the sample (16.6 km/s, with GJ 486 b, TOI-1468 b and TOI-1685 b, which all take
+two to fifty times its dose) at the lowest dose among them, so nothing else holds the line
+there and the held-out fit is free to let it keep air. The Rocky Worlds DDT eclipses at 15 µm
+(Ih et al. 2026: 528 K on the day side, at most ~0.1 bar) confirm the band; GJ 3473 b (Hot Rocks
+Survey V, 2026; a thick CO2 air excluded only above 1.2–6.5 bar) and LTT 1445 A c (Ih et al.
+2026; only ≥1 bar with ≥1 % CO2 excluded) are too loosely bounded to hold it. A bare rock of
+high escape speed and low dose (a cool M dwarf's planet with ≥3 M⊕ and S of a few S⊕) is
+what would test it. Unchanged by the BT-Settl spectra and the CO2 shortwave of this change. The lava worlds now bound the line from above, as
 Venus does, so Mars and Venus are right when held out (both were wrong before). Variants,
 same data:
 
@@ -521,21 +560,22 @@ method, [exoplanet.md](exoplanet.md)) and prints the median and 16th-84th
 percentile of the key numbers and the share of samples per verdict:
 
 | planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | life |
+|---|---|---|---|---|---|---|
 | Earth | 1 (1-1) | 15 (15-15) | 1.01e+05 (1.01e+05-1.01e+05) | 210 (210-210) | temperate 100% | animals 100% |
 | Mars | 0.433 (0.433-0.433) | -63 (-63--63) | 610 (610-610) | 1.6 (1.6-1.6) | airless 100% | subsurface 100% |
 | Venus | 1.91 (1.91-1.91) | 464 (464-464) | 9.2e+06 (9.2e+06-9.2e+06) | 0 (0-0) | runaway 100% | none 100% |
 | TRAPPIST-1 d | 1.1 (1.06-1.14) | 2 (-1-4) | 7.56 (3.19-31) | 0 (0-0) | airless 57%, runaway 43% | none 100% |
-| TRAPPIST-1 e | 0.64 (0.615-0.661) | -28 (-32--21) | 1.81e+03 (760-7.51e+03) | 0 (0-0.00894) | temperate 46%, frozen 44%, airless 10% | microbial 10%, plants 36%, none 46%, subsurface 8% |
-| TRAPPIST-1 f | 0.37 (0.355-0.382) | -13 (-35-1) | 1.3e+05 (5.69e+04-1.76e+05) | 1.75e-06 (8.06e-11-1.91e-05) | temperate 100% | microbial 27%, plants 73% |
-| TRAPPIST-1 g | 0.25 (0.24-0.258) | -1 (-2--0) | 4.68e+05 (4.17e+05-5.65e+05) | 1.54e-09 (2.08e-11-1.43e-08) | temperate 99%, frozen 1% | microbial 92%, plants 7%, subsurface 1% |
-| Proxima Centauri b | 0.642 (0.615-0.675) | -6 (-6--3) | 4.5e+04 (3.55e+04-6.45e+04) | 2.16e-06 (6.64e-07-8.12e-06) | temperate 100% | plants 100% |
-| Kepler-442 b | 0.673 (0.314-1.02) | 3 (-132-15) | 3.39e+05 (2.09e+05-9.87e+05) | 0.00212 (0-128) | frozen 16%, temperate 82%, runaway 2% | subsurface 16%, plants 58%, animals 23%, none 2%, microbial 1% |
-| Kepler-186 f | 0.291 (0.156-0.403) | -8 (-233--4) | 7.25e+05 (2.88e+05-9.99e+05) | 2.89e-10 (0-1.32e-05) | frozen 48%, temperate 52% | subsurface 48%, plants 52% |
-| Kepler-452 b | 1.1 (0.917-1.41) | 43 (26-401) | 8.78e+05 (4.41e+05-4.7e+07) | 0.112 (0-115) | temperate 56%, runaway 36%, giant-star 8% | plants 21%, none 44%, animals 34%, microbial 0% |
-| TOI-700 d | 0.861 (0.766-0.964) | 4 (-1-10) | 4.63e+04 (1.5e+04-1.13e+05) | 0.00977 (0.00253-0.0253) | temperate 89%, runaway 11%, dry 0% | plants 89%, none 11%, subsurface 0% |
-| LHS 1140 b | 0.443 (0.413-0.48) | 14 (14-15) | 4.96e+05 (4.56e+05-5.37e+05) | 1.54e-06 (7.78e-07-3.11e-06) | temperate 100% | plants 100% |
-| Teegarden's Star b | 1.09 (0.835-1.35) | 8 (-3-29) | 611 (71.6-5.85e+04) | 0 (0-6.88e-05) | temperate 29%, airless 42%, runaway 20%, dry 9%, frozen 1% | plants 27%, none 69%, subsurface 2%, microbial 2% |
-| K2-18 b | 1.02 (0.938-1.09) | 124 (116-132) | 9.62e+05 (9.22e+05-1.02e+06) | 0 (0-0) | envelope 99%, temperate 1% | none 99%, plants 1% |
+| TRAPPIST-1 e | 0.64 (0.615-0.661) | -28 (-32--21) | 1.81e+03 (760-7.51e+03) | 0 (0-0.00893) | temperate 46%, frozen 44%, airless 10% | microbial 10%, plants 36%, none 46%, subsurface 8% |
+| TRAPPIST-1 f | 0.37 (0.355-0.382) | -12 (-33-1) | 1.28e+05 (5.69e+04-1.67e+05) | 5.07e-06 (1.65e-10-4.12e-05) | temperate 100% | microbial 21%, plants 79% |
+| TRAPPIST-1 g | 0.25 (0.24-0.258) | -1 (-2-0) | 4.06e+05 (3.65e+05-4.75e+05) | 2.66e-09 (5.2e-11-3.15e-08) | temperate 100% | microbial 82%, plants 18% |
+| Proxima Centauri b | 0.642 (0.615-0.675) | -6 (-6--3) | 4.26e+04 (3.4e+04-6.03e+04) | 2.19e-06 (6.73e-07-8.26e-06) | temperate 100% | plants 100% |
+| Kepler-442 b | 0.673 (0.314-1.02) | 5 (-5-16) | 3.33e+05 (2.02e+05-9.17e+05) | 0.00219 (9.9e-14-145) | frozen 14%, temperate 85%, runaway 2% | subsurface 14%, plants 60%, animals 24%, none 2%, microbial 1% |
+| Kepler-186 f | 0.291 (0.156-0.403) | -6 (-233--3) | 5.3e+05 (2.66e+05-9.94e+05) | 1.36e-09 (0-3.2e-05) | frozen 41%, temperate 59% | subsurface 41%, plants 58%, microbial 0% |
+| Kepler-452 b | 1.1 (0.917-1.41) | 43 (26-402) | 8.78e+05 (4.41e+05-4.7e+07) | 0.12 (0-118) | temperate 56%, runaway 36%, giant-star 8% | plants 22%, none 44%, animals 34%, microbial 0% |
+| TOI-700 d | 0.861 (0.766-0.964) | 5 (0-12) | 4.5e+04 (1.5e+04-1.12e+05) | 0.0101 (0.00243-0.025) | temperate 88%, runaway 11%, dry 1% | plants 88%, none 11%, subsurface 1% |
+| LHS 1140 b | 0.443 (0.413-0.48) | 15 (14-16) | 4.77e+05 (4.38e+05-5.16e+05) | 1.52e-06 (7.98e-07-3.02e-06) | temperate 100% | plants 100% |
+| Teegarden's Star b | 1.09 (0.835-1.35) | 9 (-3-29) | 611 (71.6-5.74e+04) | 0 (0-6.97e-05) | temperate 29%, airless 42%, runaway 20%, dry 9%, frozen 1% | plants 27%, none 69%, subsurface 2%, microbial 2% |
+| K2-18 b | 1.02 (0.938-1.09) | 128 (120-136) | 9.62e+05 (9.22e+05-1.02e+06) | 0 (0-0) | envelope 99%, temperate 1% | none 99%, plants 1% |
 
 Median (16th-84th percentile) of 256 samples of the catalogue errors; shares of the samples.
 
@@ -581,6 +621,10 @@ python3 tools/validation/sw_clean.py grid.json clean.json
 SW_LWP=200 python3 tools/validation/rrtmg_shortwave.py "$BUILD_ROOT/genesis_column" ./sw_driver thick-grid.json
 python3 tools/validation/sw_clean.py thick-grid.json thick.json
 python3 tools/validation/write_shortwave.py clean.json thick.json src/ExoplanetShortwave.h
+# CO2-rich airs and cool stars, from ExoRT (github.com/storyofthewolf/ExoRT at 0e30c4d: its
+# n68 CO2/H2O k-distributions, CO2-CO2 near-infrared pairs, radgrid.F90 and raw BT-Settl spectra)
+python3 tools/validation/co2_shortwave.py "$EXORT" "$BUILD_ROOT/genesis_column" src/ExoplanetShortwave.h
+python3 tools/validation/star_bands.py "$EXORT/data/solar/raw" src/ExoplanetStar.h
 # day-side cloud cover of locked planets (prints the constants of Exoplanet.h lockedCover)
 cmake --build "$BUILD_ROOT" --target genesis_clouds && "$BUILD_ROOT/genesis_clouds"
 ```
@@ -592,4 +636,4 @@ pure-Python routines.
 
 ## Still to do for the paper
 
-The shoreline with the catalogue errors; X-ray for the hosts still without it (GJ 1252, GJ 3929, LTT 3780, TOI-1468, TOI-1685, TOI-561, TOI-700), several epochs per star and an EUV recipe checked on M dwarfs; volcanic resupply on solid planets (only magma oceans shelter air now); the night-side radiator inside the climate of locked planets, not only at their edge (needs the deck refitted); M-dwarf model spectra instead of Planck curves (the maximum-greenhouse edge under a 3400 K star is 21 % inside); THAI Ben2 (a dry 1 bar CO2 air 25 K warm: three-dimensional, see THAI above); a solved radiative equilibrium for Venus's deck, the deck derived on hot dry planets and SO2; steam albedo above 330 K; a tectonic regime instead of the mass ramp for frozen planets' CO2. Done: uncertainty bands from the catalogue errors (above); N2–CH4 pairs and the haze anti-greenhouse (Titan); CO2 self broadening, far wings and condensation (maximum greenhouse); CO2 build-up on frozen planets; the dry night side of locked planets at their runaway edge.
+The shoreline with the catalogue errors; X-ray for the hosts still without it (GJ 1252, GJ 3929, LTT 3780, TOI-1468, TOI-1685, TOI-561, TOI-700), several epochs per star and an EUV recipe checked on M dwarfs; volcanic resupply on solid planets (only magma oceans shelter air now); the night-side radiator inside the climate of locked planets, not only at their edge (needs the deck refitted); THAI Ben2 (a dry 1 bar CO2 air 27 K warm with the GCMs' albedo: a solved radiative equilibrium with the shortwave heating by height, and the night-side inversion; see THAI above); the 8 bar albedo past the table's 3 columns (Rayleigh on top of the absorbing air; the maximum-greenhouse edge under a 3400 K star is 13 % inside); a bare rock of high escape speed and low dose to test the shoreline where only LTT 1445 A b holds it; a solved radiative equilibrium for Venus's deck, the deck derived on hot dry planets and SO2; steam albedo above 330 K; a tectonic regime instead of the mass ramp for frozen planets' CO2. Done: BT-Settl spectra for cool stars and CO2's near-infrared absorption from ExoRT (Ben2's albedo, the Earth twin's outer edge under a 3400 K star); uncertainty bands from the catalogue errors (above); N2–CH4 pairs and the haze anti-greenhouse (Titan); CO2 self broadening, far wings and condensation (maximum greenhouse); CO2 build-up on frozen planets; the dry night side of locked planets at their runaway edge.

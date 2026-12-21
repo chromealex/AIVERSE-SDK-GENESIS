@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Light of cool stars from BT-Settl model spectra and CO2's near infrared from ExoRT](docs/validation.md#shortwave-under-red-stars) in the exoplanet shortwave: an Earth twin's freezing edge under a 3400 K star now agrees with Kopparapu et al. 2014, the solar maximum greenhouse is within 5 %, THAI Ben2's albedo 0.21; Ben2's temperature and LTT 1445 A b explained as known misses.
 - Select a landing point on the lunar globe. Stream browser STRATA geometry and generate regolith fragments dynamically on close approach.
 - [Start the web flight in orbit](docs/lunar-web/README.md), stream Apollo 11 after first paint and load [prepared STRATA pages](docs/lunar-strata.md) on native flights.
 - [Texture every Apollo descent-stage material](docs/lunar-budget/README.md#surface-finishes-and-macro) and limit grain rendering to scales where the surface can show individual grains.

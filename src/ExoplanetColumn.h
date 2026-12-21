@@ -46,6 +46,7 @@
 #include "ExoplanetOpacity.h"
 #include "ExoplanetPairs.h"
 #include "ExoplanetShortwave.h"
+#include "ExoplanetStar.h"
 #include <algorithm>
 #include <array>
 
@@ -385,9 +386,19 @@ inline StarBands starBands(double teffK) {
         }
         return s;
     };
+    // Cool stars: the BT-Settl model's own share per band (ExoplanetStar.h), the
+    // ratio held below 2600 K and faded out between 4500 K and the Sun.
+    double fix[bands]; for (auto& f : fix) f=1;
+    if (teffK<5772) {
+        const double tc=std::clamp(teffK,star::teff[0],star::teff[star::temps-1]);
+        int i=0; while (i<star::temps-2 && tc>star::teff[i+1]) ++i;
+        const double f=(tc-star::teff[i])/(star::teff[i+1]-star::teff[i]);
+        const double fade=std::clamp((5772-teffK)/(5772-star::teff[star::temps-1]),0.0,1.0);
+        for (int b=0;b<bands;++b) fix[b]=1+fade*((1-f)*star::ratio[i][b]+f*star::ratio[i+1][b]-1);
+    }
     StarBands out;
     double t=0;
-    for (int b=0;b<bands;++b) { out.w[b]=sun[b]*band(teffK,b)/band(5772,b); t+=out.w[b]; }
+    for (int b=0;b<bands;++b) { out.w[b]=sun[b]*band(teffK,b)/band(5772,b)*fix[b]; t+=out.w[b]; }
     for (auto& v : out.w) v/=t;
     return out;
 }
@@ -414,13 +425,40 @@ inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const
     at(co2,nc,dmath::log(share+1e-4)/ln10,ic,fc);
     at(shortwave::column,nl,dmath::log(std::max(col,1e-9))/ln10,il,fl);
     at(shortwave::oxygen,no,ox,io,fo);
-    double v[bands][9]={};
-    for (int k=0;k<32;++k) {
-        const int dt=k&1, dw=(k>>1)&1, dc=(k>>2)&1, dl=(k>>3)&1, dox=(k>>4)&1;
-        const double wgt=(dt?ft:1-ft)*(dw?fw:1-fw)*(dc?fc:1-fc)*(dl?fl:1-fl)*(dox?fo:1-fo);
-        if (wgt==0) continue;
-        const auto& t=table[it+dt][iw+dw][ic+dc][il+dl][io+dox];
-        for (int b=0;b<bands;++b) for (int j=0;j<9;++j) v[b][j]+=wgt*t[b][j]*1e-4;
+    auto sample=[&](int c0,double fc0,double (&v)[bands][9]) {
+        for (int b=0;b<bands;++b) for (int j=0;j<9;++j) v[b][j]=0;
+        for (int k=0;k<32;++k) {
+            const int dt=k&1, dw=(k>>1)&1, dc=(k>>2)&1, dl=(k>>3)&1, dox=(k>>4)&1;
+            const double wgt=(dt?ft:1-ft)*(dw?fw:1-fw)*(dc?fc0:1-fc0)*(dl?fl:1-fl)*(dox?fo:1-fo);
+            if (wgt==0) continue;
+            const auto& t=table[it+dt][iw+dw][c0+dc][il+dl][io+dox];
+            for (int b=0;b<bands;++b) for (int j=0;j<9;++j) v[b][j]+=wgt*t[b][j]*1e-4;
+        }
+    };
+    double v[bands][9];
+    sample(ic,fc,v);
+    // Thicker CO2 airs than the table: the CO2 change (above 420 ppm, ExoRT
+    // k-distributions, co2_shortwave.py) grows towards its value at 10 Earth
+    // columns, in log column.
+    const int ref=1;    // the table's 420 ppm
+    if (col>3 && (ic>ref || (ic==ref && fc>0))) {
+        double r[bands][9];
+        sample(ref,0,r);
+        const double grow=std::clamp(dmath::log(col/3)/dmath::log(10.0/3),0.0,1.0);
+        // dryAt10 over the shares above 420 ppm, from 0 at 420 ppm
+        const double x=(ic-ref)+fc;    // 0 at 420 ppm, 1 at the next share, ...
+        const int j0=std::min(static_cast<int>(x),nc10);
+        const double fx=x-j0;
+        for (int b=0;b<bands;++b) for (int j=0;j<9;++j) {
+            double d10=0;
+            for (int q=0;q<2;++q) {
+                const int s=j0+q-1;    // index into dryAt10's shares
+                const double w=q ? fx : 1-fx;
+                if (s<0 || s>=nc10 || w==0) continue;
+                d10+=w*((1-ft)*dryAt10[it][s][b][j]+ft*dryAt10[it+1][s][b][j])*1e-5;
+            }
+            v[b][j]=std::clamp(v[b][j]+grow*(d10-(v[b][j]-r[b][j])),0.0,1.0);
+        }
     }
     // Thinner than the table (RRTMG needs a troposphere): optically thin, so
     // reflection and absorption scale with the column towards the bare ground.

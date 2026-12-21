@@ -231,9 +231,9 @@ inline std::vector<Row> rows() {
          "THAI I GCMs 213-220 K (Turbet et al. 2022); at the cold edge: Koll's scaling moves little heat to the night of a thin dry air"});
     {
         Row r{"THAI","Ben2 dry, 1 bar CO2",areaMean(thai(true,false)),242,229,255,"K",
-              "THAI I GCMs 239-245 K; too warm although its albedo agrees. The column's CO2 now has self broadening and far wings, which the "
-              "maximum-greenhouse rows need and which warm this air; the GCMs share that physics, so the excess is three-dimensional: "
-              "a one-column mean with Koll's day-night scaling, no night-side inversion"};
+              "THAI I GCMs 239-245 K; too warm, now with the GCMs' albedo: the GCMs heat the upper air with the near infrared CO2 absorbs "
+              "there and their night side cools its ground under a warmer air; one column with a stratosphere at the skin temperature and "
+              "Koll's day-night scaling has neither (a solved radiative equilibrium is still to do)"};
         r.known=true;
         add(r);
     }
@@ -268,14 +268,14 @@ inline std::vector<Row> rows() {
         const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
         Row r{"zone","maximum-greenhouse edge from the column (8 bar CO2), "+std::to_string(int(teff))+" K star",columnOuter(teff),k,0.9*k,1.1*k,"S_earth",
               "Kopparapu et al. 2014, +-10 %; CO2 self-broadened with sub-Lorentzian far wings (Perrin & Hartmann 1989), condensing aloft"};
-        if (teff<4000) { r.source="Kopparapu et al. 2014; 21 % inside under the M dwarf: the 8 bar air's albedo under a red star (RRTMG tables on a Planck-shaped star) is lower than theirs"; r.known=true; }
+        if (teff<4000) { r.source="Kopparapu et al. 2014; 13 % inside under the M dwarf: past the table's 3 Earth columns Rayleigh scattering sits on top of the absorbing air and reflects more of a red star's light (ExoRT two-stream on the whole column: albedo 0.23 vs 0.29)"; r.known=true; }
         add(r);
     }
     for (double teff : {3400.0,5780.0}) {
         const double k=exoplanet::detail::seff(exoplanet::detail::maxGreenhouse,teff);
         Row r{"zone","Earth twin freezes over below, "+std::to_string(int(teff))+" K star",modelOuter(teff),k,0.9*k,1.1*k,"S_earth",
               "Kopparapu et al. 2014 maximum greenhouse, +-10 %; frozen, the planet's volcanoes build up CO2 until its warmest belt thaws (8 bar at most)"};
-        if (teff<4000) { r.source="Kopparapu et al. 2014 maximum greenhouse; just outside +-10 % under the M dwarf, for the same red-star albedo as the column's edge"; r.known=true; }
+        if (teff<4000) r.source="Kopparapu et al. 2014 maximum greenhouse, +-10 %; BT-Settl light of the M dwarf, CO2's near infrared from ExoRT";
         add(r);
     }
 
