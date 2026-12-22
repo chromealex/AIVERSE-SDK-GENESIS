@@ -7,7 +7,9 @@
 #include "../examples/scene/RegionalForms.h"
 #include "../examples/scene/Wild.h"
 #include "engine/platform/Plugins.h"
+#include <algorithm>
 #include <cstdio>
+#include <future>
 #include <stdexcept>
 #include <string>
 
@@ -57,6 +59,23 @@ std::size_t bakeAll(const kit::Planet& p) {
     }
     return bytes;
 }
+// kit::Look: the coat is painted, the face has blendshapes, a worker thread gives the same bytes, other
+// genes another coat, and the player figure walks.
+void looks(const kit::Planet& p) {
+    const auto& a=p.animals.front();
+    kit::Look plain;
+    plain.coat=plain.face=false;
+    const auto bare=kit::bakeAnimal(a,p,7,plain), dressed=kit::bakeAnimal(a,p);
+    CHECK(bare.glb!=dressed.glb && bare.glb.find("\"targets\"")==std::string::npos);
+    CHECK(dressed.glb.find("\"targets\"")!=std::string::npos);
+    CHECK(std::async(std::launch::async,[&] { return kit::bakeAnimal(a,p); }).get().glb==dressed.glb);
+    genesis::coat::Individual other;
+    other.genes[genesis::ecosystem::pattern]=250;
+    CHECK(genesis::coat::json(kit::coatOf(a,p))!=genesis::coat::json(kit::coatOf(a,p,other)));
+    const auto you=kit::bakePlayer(p);
+    const auto has=[&](const char* n) { return std::find(you.clips.begin(),you.clips.end(),n)!=you.clips.end(); };
+    CHECK(has("Walk") && has("Run") && has("Idle") && you.speed>.3f && you.hip>0);
+}
 // Check actual skinned meshes from local plans, independent of texture or filename.
 void localMeshes() {
     namespace scene=genesis::scene;
@@ -103,6 +122,7 @@ int main() {
             CHECK(p.animals.size()==5 && p.plants.size()>=3);
             const std::size_t bytes=bakeAll(p);
             CHECK(bytes==bakeAll(p));   // the same planet bakes to the same bytes
+            if (r.find("earth")!=std::string::npos) looks(p);
             auto species=kit::species(p);
             for (const auto& s:species) CHECK(s.present);
             living::Ground g;
