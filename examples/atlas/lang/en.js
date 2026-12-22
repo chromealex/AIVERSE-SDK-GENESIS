@@ -1,4 +1,7 @@
 GENESIS_LANG({
+"Догружаются детали":"Loading finer detail",
+"Детали загружены":"Details loaded",
+"Не загрузилось, пробуем ещё раз":"Loading failed, trying again",
 "Погружение":"Dive",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Past blocks of ice in the rings, then through haze and clouds to where the gas glows red-hot.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Through clouds of ammonia and water, with lightning, to where the gas glows red-hot.",

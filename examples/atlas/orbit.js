@@ -911,12 +911,13 @@ class View {
   // Forgets the tiles finer than so many metres a pixel: a layer has something new to put on them.
   forget(texel) { const f = t => { if (t.kids) { if (t.texel < texel) { t.kids.forEach(k => this.release(k)); t.kids = null; } else t.kids.forEach(f); } }; this.roots.forEach(f); this.probes.clear(); this.still = false; }
   release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; if (t.tex) { this.free.push(t.tex); t.tex = null; this.live--; } }
+  // `sharpness`: the drawn ground against its final detail, 1 when every tile is as fine as the screen can show (detail.js tells it).
   // The tiles to draw and the tiles still missing. With `ahead` the same question for a camera that is closer and turned aside.
   select(ahead = 1) {
     const cam = this.eye, R = this.R, out = [], want = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = Math.max(this.g.heightM[1] * 1.15 + 400, this.dry ? -low * 1.15 : 0), rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200; let horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
     if (this.dry) horizon = this.sight; const fr = this.planes, k = this.focal / this.sharp / this.ease * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
     // Ground beside the picture that stands between the sun and the picture: it throws shadows into it.
-    const sun = this.sunDir, side = this.casts() && ahead === 1 ? 27 * Math.max(this.altitude, this.cam.dist * .35) : 0, cast = [], late = [];
+    const sun = this.sunDir, side = this.casts() && ahead === 1 ? 27 * Math.max(this.altitude, this.cam.dist * .35) : 0, cast = [], late = []; let lack = 0;
     const aside = (t, rel, d, rad) => { if (!side || t.level < 6) return; const a = dot(rel, sun); if (a < -rad - side || Math.sqrt(Math.max(d * d - a * a, 0)) > rad + side) return; t.used = this.tick; if (t.tex) cast.push(t); else late.push(t); };
     const visit = t => {
       const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75, this.close); t.used = this.tick;
@@ -925,12 +926,12 @@ class View {
       const px = t.edge / t.d * k * clamp(Math.sqrt(2.2 * this.altitude / t.d), .5, 1);   // ground seen edge-on needs fewer texels
       if (px > 1 && t.level < 24 && t.edge > .0012) {
         if (!t.kids) t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const n = this.tile(t.face, t.level + 1, t.x * 2 + a, t.y * 2 + b, t); n.h0 = t.h0; n.hr = t.hr; return n; });
-        const mark = out.length, shade = cast.length; let ok = true; for (const c of t.kids) ok = visit(c) && ok; if (ok) return true; out.length = mark; cast.length = shade;
+        const mark = out.length, shade = cast.length, less = lack; let ok = true; for (const c of t.kids) ok = visit(c) && ok; if (ok) return true; out.length = mark; cast.length = shade; lack = less + 1 - 1 / px;
       }
       out.push(t); return true;
     };
     this.roots.forEach(t => { if (!t.tex) { this.bake(t); } visit(t); });
-    want.sort((a, b) => a.level - b.level || a.d - b.d); if (ahead > 1) { const b = add(this.base, this.eye, -1), far = t => len(add(add(mulS(t.c, R + (t.h0 || 0)), cam, -1), b, -1)) / t.size; want.sort((a, b) => far(a) - far(b)); } else { this.pending = want.length; this.casters = cast; this.late = late; } return [out, want];
+    want.sort((a, b) => a.level - b.level || a.d - b.d); if (ahead > 1) { const b = add(this.base, this.eye, -1), far = t => len(add(add(mulS(t.c, R + (t.h0 || 0)), cam, -1), b, -1)) / t.size; want.sort((a, b) => far(a) - far(b)); } else { this.pending = want.length; this.sharpness = out.length ? 1 - lack / out.length : 0; this.casters = cast; this.late = late; } return [out, want];
   }
   refresh(budget) {
     const deadline = performance.now() + budget; let sel, baked = 0;

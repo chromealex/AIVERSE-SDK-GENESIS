@@ -1,4 +1,7 @@
 GENESIS_LANG({
+"Догружаются детали":"Cargando más detalle",
+"Детали загружены":"Detalle cargado",
+"Не загрузилось, пробуем ещё раз":"Error al cargar, reintentando",
 "Погружение":"Inmersión",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Junto a bloques de hielo en los anillos y luego, entre bruma y nubes, hasta donde el gas está al rojo vivo.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"A través de nubes de amoníaco y de agua, con relámpagos, hasta donde el gas está al rojo vivo.",
