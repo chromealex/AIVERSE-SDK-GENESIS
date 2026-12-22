@@ -6,11 +6,16 @@ One system for each star with a planet in the public atlas (examples/planets/atl
 the catalogue (examples/catalog/archive.csv, NASA Exoplanet Archive). Sizes, distances, eccentricities and periods are the
 catalogue's; `drawn` names what nobody has measured and the viewer makes up: the turn of the orbit in the sky and the place
 of the planet on it, for hypothetical planets the place in the Galaxy too.
+
+After them come the systems of GAS: planets without a ground, from cold to the hottest. Such a planet has `gas`, what its
+air and clouds are computed from: the numbers of the catalogue and of the model (examples/catalog/planets.json).
 """
 import csv, json, math, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "examples/world/systems.json"
+GAS = ("eps Eri b", "bet Pic b", "GJ 1214 b", "GJ 436 b", "WASP-107 b", "WASP-39 b", "HD 189733 b", "51 Peg b", "HD 209458 b", "WASP-121 b", "WASP-12 b", "KELT-9 b")
+SPIN = {"bet Pic b": 9.0}                                     # hours, by its changing brightness: arXiv:2607.13133
 
 
 def slug(name):
@@ -57,10 +62,37 @@ def world(name, row=None, slug_=None, request=None):
     return o
 
 
+def envelope(row, c, i):
+    """What the clouds of a planet without a ground are computed from; None: it has a ground."""
+    if c["surface"][i] != 0:
+        return None
+    flux, teq = c["flux"][i], c["teq"][i]
+    warm = 278.6 * flux ** .25                                # by the light of the star alone, nothing sent back
+    o = {"massEarth": c["mass"][i], "gravityG": c["g"][i], "fluxEarth": flux, "teqK": round(warm, 1), "locked": bool(c["locked"][i]),
+         "hours": round(number(row, "period") * 24, 3) if c["locked"][i] else SPIN.get(row["name"]),
+         "estimated": [k for k, m in (("radius", "r"), ("mass", "m")) if m in c["est"][i]]}
+    if teq and teq > 1.5 * warm:
+        o["ownK"] = teq                                       # young, still hot by itself
+    return o
+
+
 def build():
+    doc = json.loads((ROOT / "examples/catalog/planets.json").read_text(encoding="utf-8"))["columns"]
+    at = {n: i for i, n in enumerate(doc["name"])}
     rows = list(csv.DictReader(open(ROOT / "examples/catalog/archive.csv", encoding="utf-8")))
     by = {key(r["name"]): r for r in rows}
     systems = []
+
+    def system(row, name=None):
+        s = {"star": {"id": slug(row["host"]), "name": row["host"], "kelvin": number(row, "teff"), "radiusSun": number(row, "rstar"), "massSun": number(row, "mstar")},
+             "ra": number(row, "ra"), "dec": number(row, "dec"), "pc": number(row, "pc"), "drawn": ["orbit"], "planets": []}
+        for r in rows:
+            w = r["host"] == row["host"] and world(r["name"], r, name if r is row else None)
+            if w:
+                gas = envelope(r, doc, at[r["name"]])
+                s["planets"].append({**w, "gas": gas} if gas and "globe" not in w else w)
+        return s
+
     for p in json.loads((ROOT / "examples/planets/atlas.json").read_text(encoding="utf-8"))["planets"]:
         q = {} if isinstance(p, str) else p["exoplanet"]
         name = p if isinstance(p, str) else p["slug"]
@@ -69,14 +101,7 @@ def build():
         if row is None and isinstance(p, str):
             continue                                          # of the Solar System
         if row is not None and name == base:
-            s = {"star": {"id": slug(row["host"]), "name": row["host"], "kelvin": number(row, "teff"), "radiusSun": number(row, "rstar"), "massSun": number(row, "mstar")},
-                 "ra": number(row, "ra"), "dec": number(row, "dec"), "pc": number(row, "pc"), "drawn": ["orbit"], "planets": []}
-            for r in rows:
-                if r["host"] == row["host"]:
-                    w = world(r["name"], r, name if r is row else None)
-                    if w:
-                        s["planets"].append(w)
-            systems.append(s)
+            systems.append(system(row, name))
         elif row is not None:                                 # the same planet with another answer to an open question
             star = {"id": slug(row["host"]) + "-of-" + name, "name": row["host"], "kelvin": number(row, "teff"), "radiusSun": number(row, "rstar"), "massSun": number(row, "mstar")}
             systems.append({"star": star, "ra": number(row, "ra"), "dec": number(row, "dec"), "pc": number(row, "pc"), "variantOf": base, "drawn": ["orbit", "planet"],
@@ -86,6 +111,7 @@ def build():
             h = turn(name)
             systems.append({"star": {"id": "star-of-" + name, "name": None, "kelvin": k, "radiusSun": round(math.sqrt(lum) * (5772 / k) ** 2, 4), "massSun": q["starMassSun"]},
                             "ra": h % 360, "dec": h % 80 - 40, "pc": 1839.6, "drawn": ["place", "orbit", "planet"], "planets": [world(q["name"], None, name, q)]})
+    systems += [system(by[key(n)]) for n in GAS]
     return json.dumps({"source": "NASA Exoplanet Archive, examples/catalog/archive.csv", "retrieved": json.loads((ROOT / "examples/catalog/archive.json").read_text())["retrieved"], "systems": systems}, ensure_ascii=False, indent=1) + "\n"
 
 

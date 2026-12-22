@@ -107,7 +107,7 @@ vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
     float spin=M.x*in_,C=cos(spin),S=sin(spin); vec2 s=vec2(a.x*C+a.y*S,-a.x*S+a.y*C);                                   // turned with the wind, rigidly: s belongs to the clouds
     float t=-B.y*pow(max(1.-r/1.5,0.),1.6)*smoothstep(0.,.05,r); C=cos(t); S=sin(t); vec2 m=vec2(s.x*C-s.y*S,s.x*S+s.y*C)*mix(M.z,1.,smoothstep(.9,2.2,r))-a; q+=(E*m.x*B.x+N*m.y)*A.w; calm=max(calm,in_);
     float ang=atan(s.y,s.x),wound=side*log(max(r,.02)); vec4 n1=noised(vec3(s*9.,float(i)*7.3),uint(901)),n2=noised(vec3(cos(ang+wound*2.6)*2.6,sin(ang+wound*2.6)*2.6,r*13.),uint(902+i)); float streak=n2.x,rag=n1.x;
-    if(kind<.5){ float e=B.z,x=r/max(e,1e-3)+rag*.035,soft=.05,hole=stormHole(x,soft,M.y),ring=smoothstep(.97,1.06,x)*(1.-smoothstep(1.06,2.1,x));
+    if(kind<.5){ float e=B.z,x=r/max(e,1e-3)+rag*.09+streak*.16,soft=.2,hole=stormHole(x,soft,M.y),ring=smoothstep(.97,1.06,x)*(1.-smoothstep(1.06,2.1,x));
       float arm=sin(ang*2.+wound*7.)*.6+sin(ang*3.+wound*11.+rag*2.)*.4; arm*=in_*smoothstep(1.1,1.8,x);
       vec2 f=s*mix(9.,31.,.6)+vec2(n2.x,n2.y*.1)*1.1; float puffs=smoothstep(.02,.75,n1.x*.8+.55*noised(vec3(f,2.),903u).x+.35*noised(vec3(f*3.1,5.),907u).x)*(1.-smoothstep(.85,.97,x))*.75; // small clouds afloat over the dark floor
       curl+=ring*(.55+.5*streak)+arm*.40+streak*.5*in_*smoothstep(1.,1.3,x)-hole*(.75-.9*puffs-.25*streak);
@@ -132,14 +132,14 @@ float stormLight(vec3 u,vec3 n,vec3 s){ float day=1.; for(int i=0;i<int(uStorm.w
     static constexpr const char* kNear=R"(
 layout(std140) uniform U2 { vec4 wAt,wEast,wNorth,wWall,wMore,wTint,wSun; };   // middle from the eye, 1/radius of the wall; axes, width over height, angle; wall, depth, sense, kind; second wall, storm over eye, softness, core
 vec2 stormXY(vec3 p){ vec3 v=p-wAt.xyz; return vec2(dot(v,wEast.xyz)/wEast.w,dot(v,wNorth.xyz))*wAt.w; }
-// Clouds drawn out along a wall in leaning sheets, with billows on them. x: 0..1, how far they stand out; y: the sheets alone.
-vec2 stormStreak(vec2 x,float r,float h){ float a=atan(x.y,x.x)*.15915494,R=1./wAt.w,lean=wWall.z*(r*1.3+h/7e5); float long_=textureLod(tex0,vec3(a*11.+lean,r*R/2.4e5,h/6.2e4),0.).a,fold=textureLod(tex0,vec3(a*47.+lean*3.,r*R/8.5e4,h/2.3e4+.37),0.).a,puff=textureLod(tex0,vec3(a*floor(2.*3.14159*R/7e4+.5),r*R/7e4,h/6e4),0.).r; return vec2(long_*.42+fold*.23+puff*.35,long_*.55+fold*.45); }
+// Clouds drawn out along a wall in leaning sheets, with billows on them; what is finer than a pixel (foot, metres) is left out. x: 0..1, how far they stand out; y: the sheets alone.
+vec2 stormStreak(vec2 x,float r,float h,float foot){ float fine=max(log2(foot/180.),0.),wide=max(log2(foot/480.),0.); float a=atan(x.y,x.x)*.15915494,R=1./wAt.w,lean=wWall.z*(r*1.3+h/7e5); float long_=textureLod(tex0,vec3(a*11.+lean,r*R/2.4e5,h/6.2e4),wide).a,fold=textureLod(tex0,vec3(a*47.+lean*3.,r*R/8.5e4,h/2.3e4+.37),fine).a,puff=textureLod(tex0,vec3(a*floor(2.*3.14159*R/7e4+.5),r*R/7e4,h/6e4),wide).r; return vec2(long_*.42+fold*.23+puff*.35,long_*.55+fold*.45); }
 // p goes in as a place and comes out as where its gas is looked up. x: how much higher the clouds stand there, y: how much of the
 // eye's clear air there is, z: how much of a wall, w: the sheets in it.
 vec4 storm(inout vec3 p,float h){ if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(p); float r=length(x),big=r/wMore.y; if(big>1.5&&r>3.) return vec4(0.); float in_=1.-smoothstep(.85,1.5,big),kind=wWall.w; vec4 o=vec4(0.,0.,0.,.5);
   if((kind<1.5||kind>3.5)&&wWall.x+wWall.y>0.){
     if(kind>.5&&kind<1.5) o.x=wWall.x*(1.-smoothstep(.7,1.15,r));
-    else { float w=wMore.z*4.5+.02,cliff=1.-smoothstep(w*.4,w,abs(r-1.)); if(wMore.x>0.) cliff=max(cliff,1.-smoothstep(w*.4,w,abs(r-wMore.x))); vec2 n=vec2(.5); if(cliff>0.) n=stormStreak(x,r,h);
+    else { float w=wMore.z*4.5+.02,cliff=1.-smoothstep(w*.4,w,abs(r-1.)); if(wMore.x>0.) cliff=max(cliff,1.-smoothstep(w*.4,w,abs(r-wMore.x))); vec2 n=vec2(.5); if(cliff>0.) n=stormStreak(x,r,h,length(p)*uFoot);
       float rr=r-(n.x-.5)*wMore.z*7.*cliff; o=vec4(stormTop(rr,wMore.z,wMore.x,wWall.xy),1.-smoothstep(1.-wMore.z*2.,1.+wMore.z,rr),cliff,n.y);
       o.x+=sin(atan(x.y,x.x)*2.-wNorth.w*2.+wWall.z*7.*log(max(r,.05)))*.16*wWall.x*in_*smoothstep(1.05,1.5,r);
       if(kind>3.5) o*=1.-smoothstep(aDeck[2].x,aDeck[2].y+3e4,h); } }
