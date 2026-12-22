@@ -133,7 +133,7 @@ row supposes that it stayed):
 | Kepler-442 b | derived | 8 | 1.1e+04 | rock | 6.8 | 6.1-7.0 |
 | Kepler-186 f | derived | -5 | 2.5e+05 | rock | 6.0 | 5.5-6.2 |
 | Kepler-452 b | derived | 44 | 30 | rock | 8.2 | 7.3-8.7 |
-| TOI-700 d | derived | 5 | 5.0e+02 | rock | 7.6 | 6.8-8.0 |
+| TOI-700 d | derived | 3 | 6.9e+02 | rock | 7.6 | 6.8-7.9 |
 | LHS 1140 b | derived | 15 | 1.2e+05 | high-pressure ice | unknown | 3.8-6.3 |
 | Teegarden's Star b | assumed kept | 23 | 9.6 | rock | 8.5 | 7.6-9.0 |
 

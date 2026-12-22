@@ -69,7 +69,8 @@ never proves life, and it says nothing about how likely life is.
 |---|---|---|---|
 | Earth | O2 21 %, O3 221 DU, CH4 1.8 ppm kept by 23 Tmol a year | O2 < 2e-14, CH4 1.2 ppm (0..60) | O2, O3, N2O and the O2-CH4 pair separate; 1.8 ppm of CH4 alone does not. The twin is 5.5 K warmer (3 to 9) |
 | Earth at 1.5 Gyr | O2 6e-18, CH4 420 ppm, CO 15 ppm | CH4 5 ppm (up to 760 with 240 ppm of CO) | no oxygen sign; CH4 with little CO separates |
-| Earth with 1/5 of its nitrogen | O2 21 % | O2 0.6 % (0..14 %) | O2 alone is no longer evidence; with methane it is |
+| Earth with 1/5 of its nitrogen | O2 21 % | O2 below 0.5 % | O2 is still evidence |
+| Earth with 1/20 of its nitrogen | O2 21 % | O2 4 % (0..28 %) | O2 alone is no longer evidence; with methane it is |
 | Proxima b | O2 0.06 %, CO 0.15 % | O2 3 % (2e-5..99 %), CO 48 % | not told apart; much CO would speak against life |
 | TRAPPIST-1 e (dry in the catalogue run) | no life | O2 9e-5 (up to 5 % from dry CO2, more from lost water), CO 97 % | an O2 line alone would not mean life |
 

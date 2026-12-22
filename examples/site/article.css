@@ -30,8 +30,8 @@
 .article .genesis-life .wrap{width:auto;max-width:none;margin:0}.article .genesis-life>section.band{padding:26px 0 8px}.article .genesis-life>main{display:grid;grid-template-columns:minmax(0,1fr);padding:14px 0}.article .genesis-life .panel{padding:18px}.article .genesis-life .panel:has(>.tree){position:static}
 .article .genesis-life h2{font-size:clamp(23px,1.8vw,30px);line-height:1.15}.article .genesis-life p{font-size:16px;line-height:1.5}.article .genesis-life .note{font-size:14px}.article .genesis-life .stage{position:relative;height:auto}.article .genesis-life .stage::after{display:none}.article .genesis-life .tree{max-height:56vh}.article .genesis-life button{font-family:inherit}
 /* a scene and a slider that used to stand on the front page */
-.walk .view,.weight .view{position:relative;height:min(62svh,560px);border-radius:22px;overflow:hidden;background:#cfe0ea}.walk .view canvas,.weight .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.weight .view{background:#8d8074}.weight .view canvas{cursor:grab;touch-action:pan-y}
-.walk .tags a{background:#fffffff0;color:#111a30}.walk .veil{position:absolute;inset:0;pointer-events:none}.walk .view+p,.weight .view+p{margin-top:16px}
+.weight .view{position:relative;height:min(62svh,560px);border-radius:22px;overflow:hidden;background:#cfe0ea}.weight .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.weight .view{background:#8d8074}.weight .view canvas{cursor:grab;touch-action:pan-y}
+.article .gwalk{border-radius:22px;overflow:hidden}.weight .view+p{margin-top:16px}
 .weight .weight-now{position:absolute;right:22px;top:16px;text-align:right;text-shadow:0 2px 18px #0008}.weight .weight-now b{display:block;font-size:clamp(34px,4vw,64px);line-height:1;font-variant-numeric:tabular-nums}
 .weight label{display:block;font-size:19px;font-weight:500;margin-top:16px}.weight .ticks{margin:0 20px;height:56px}
 @media(max-width:1100px) and (min-width:821px){.reading .article{left:384px;right:max(34svh,16vw)}.tabs{margin-left:12px}.explore .tabs a{padding:0 14px}}
