@@ -108,6 +108,7 @@ section.band h2{font-size:clamp(28px,3.4vw,52px);margin:26px 0 20px}
   <h1 id="title">Атлас жизни</h1>
   <p class="verdict" id="verdict">Загружаю данные…</p>
   <div class="figs" id="figs"></div>
+  <div id="dive" style="margin-top:24px"></div>
   <p class="orbit-cap" id="orbitcap" hidden></p>
   </div>
 </div></header>
@@ -351,7 +352,7 @@ function describe(s){
 function swatch(v){const m=/rgb (\S+) (\S+) (\S+)/.exec(v);if(!m)return '';const c=[m[1],m[2],m[3]].map(x=>Math.round(255*Math.pow(Math.min(1,+x),1/2.2)));return `<span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:rgb(${c.join(',')})"></span>`;}
 function srcLink(k){const s=A.sources.find(x=>x.key===k);if(!s)return '';return s.link?`<a href="${esc(s.link)}">${esc(s.cite.split(':')[0])}</a>`:esc(s.cite.split(':')[0]);}
 
-const space=GenesisSpace.mount($('#top'),{gap:$('#gap'),caption:$('#orbitcap')});
+const space=GenesisSpace.mount($('#top'),{gap:$('#gap'),caption:$('#orbitcap'),dive:$('#dive')});
 function renderHeader(){
   $('#planets').innerHTML=planets.map(p=>`<button aria-pressed="${p.slug===P.slug}" data-p="${esc(p.slug)}">${esc(NAME(p.name))}${p.request&&(p.request.exoplanet||{}).atmosphere==='retained'?' (с атмосферой)':''}</button>`).join('');
   const rail=$('#planets'),on=rail.querySelector('[aria-pressed=true]');if(on)rail.scrollLeft=on.offsetLeft-rail.clientWidth/2+on.offsetWidth/2;

@@ -32,6 +32,7 @@
 #include "Forms.h"
 #include "Herd.h"
 #include "PlantLifeTerra.h"
+#include "GroundBlend.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/TerraWeaveBotanicalForest.h"
@@ -53,6 +54,7 @@
 #include <unordered_map>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace aiverse::genesis::scene::terra {
@@ -173,6 +175,73 @@ inline void neutralise(render::Image& img) {
             img.rgba[i+k]=out[std::size_t(std::clamp(kNeutralLeaf*(.7f*l+.3f*own),0.f,1.f)*2048.f)];
         }
     }
+}
+
+// Far trees are cards baked from the near tree, and a crown of neutral leaves bakes to one flat tone.
+// This gives the foliage page (the right half of the atlas) the light of a real crown: bright boughs
+// over dark hollows, a lit top and a shaded foot, and gaps of sky toward the edges.
+inline void sculptFarCrown(render::Model& card,int views) {
+    if (card.images.empty() || views<1) return;
+    auto& img=card.images[0];
+    const int W=img.width/(2*views), H=img.height;
+    if (W<8 || H<8 || img.rgba.size()<std::size_t(img.width)*std::size_t(H)*4) return;
+    const auto hash=[](int x,int y,int s) { std::uint32_t h=std::uint32_t(x)*374761393u+std::uint32_t(y)*668265263u+std::uint32_t(s)*2246822519u; h=(h^(h>>13))*1274126177u; return float((h^(h>>16))&0xffffu)/65535.f; };
+    const auto noise=[&](float x,float y,int s) {
+        const float fx=std::floor(x), fy=std::floor(y); float u=x-fx, v=y-fy; u=u*u*(3-2*u); v=v*v*(3-2*v);
+        const int i=int(fx), j=int(fy);
+        return (hash(i,j,s)*(1-u)+hash(i+1,j,s)*u)*(1-v)+(hash(i,j+1,s)*(1-u)+hash(i+1,j+1,s)*u)*v;
+    };
+    // Metres of a texel, from the card's own corners: a crown is wide and its tile is tall.
+    float x0=1e9f, x1=-1e9f, y0=1e9f, y1=-1e9f, u0=1e9f, u1=-1e9f, v0=1e9f, v1=-1e9f;
+    for (const auto& v:card.vertices) {
+        x0=std::min(x0,v.pos.x); x1=std::max(x1,v.pos.x); y0=std::min(y0,v.pos.y); y1=std::max(y1,v.pos.y);
+        v0=std::min(v0,v.uv.y); v1=std::max(v1,v.uv.y);
+    }
+    for (std::size_t i=0;i<card.vertices.size()/2;++i) { u0=std::min(u0,card.vertices[i].uv.x); u1=std::max(u1,card.vertices[i].uv.x); }
+    // The corners' coordinates span one view; which one is the material's window into the atlas.
+    const float mx=std::clamp((x1-x0)/std::max(std::min(u1-u0,1.f)*float(W),1.f),.005f,.5f), my=std::clamp((y1-y0)/std::max(std::min(v1-v0,1.f)*float(H),1.f),.005f,.5f);
+    std::vector<int> reach(std::size_t(W)*std::size_t(H));    // texels to the crown's edge, city-block
+    for (int f=0;f<views;++f) {
+        const int left=(views+f)*W;
+        const auto px=[&](int x,int y) { return &img.rgba[(std::size_t(y)*std::size_t(img.width)+std::size_t(left+x))*4]; };
+        const auto at=[&](int x,int y) -> int& { return reach[std::size_t(y)*std::size_t(W)+std::size_t(x)]; };
+        int top=H, foot=0;
+        for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+            const bool in=px(x,y)[3]>127;
+            at(x,y)=in ? std::min(x ? at(x-1,y)+1 : 1,y ? at(x,y-1)+1 : 1) : 0;
+            if (in) { top=std::min(top,y); foot=std::max(foot,y); }
+        }
+        if (foot<=top) continue;
+        for (int y=H-1;y>=0;--y) for (int x=W-1;x>=0;--x) if (at(x,y)) at(x,y)=std::min(at(x,y),std::min(x+1<W ? at(x+1,y)+1 : 1,y+1<H ? at(x,y+1)+1 : 1));
+        // Boughs as bumps of the crown's surface; light falls from above and a little from the left.
+        const auto bump=[&](float x,float y) { return noise(x/2.6f,y/1.9f,f)*.5f+noise(x/1.1f,y/.85f,f+40)*.32f+noise(x/.45f,y/.38f,f+80)*.18f; };
+        for (int y=top;y<=foot;++y) for (int x=0;x<W;++x) {
+            auto* p=px(x,y);
+            if (p[3]<=127 && !(p[0]|p[1]|p[2])) continue;
+            const float fx=float(x)*mx+50, fy=float(y)*my+50, b=bump(fx,fy);
+            const float slope=bump(fx+.16f,fy+.3f)-bump(fx-.16f,fy-.3f);
+            const float down=float(y-top)/float(foot-top), rim=std::min(float(at(x,y))*mx/1.4f,1.f);
+            const float light=std::clamp((1.2f-.42f*down)*(.86f+1.5f*slope+.5f*(b-.45f))*(1.1f-.16f*rim)+.22f*(noise(fx/.16f,fy/.16f,f+120)-.5f),.3f,1.7f);
+            for (int k=0;k<3;++k) p[k]=toDisplay(std::min(toLinear(p[k])*light*(k==2 ? .88f : 1.f)*1.75f,1.f));
+            // Sky between the leaves: many gaps at the rim, few in the depth of the crown.
+            const float gap=noise(fx/.42f,fy/.36f,f+160)*.65f+noise(fx/1.1f,fy/.9f,f+200)*.35f;
+            if (p[3]>127 && gap>.56f+.34f*rim+.3f*(b-.45f)) p[3]=0;
+        }
+        // The trunk is a texel or two wide in the small mips and would vanish: thicken what is below the crown.
+        const int barkLeft=f*W, grow=std::max(int(.09f/mx),1);
+        std::vector<int> row(static_cast<std::size_t>(W));
+        for (int y=top+(foot-top)/2;y<H;++y) {
+            const auto bark=[&](int x) { return &img.rgba[(std::size_t(y)*std::size_t(img.width)+std::size_t(barkLeft+x))*4]; };
+            for (int x=0;x<W;++x) row[std::size_t(x)]=bark(x)[3]>127 ? x : -1;
+            for (int x=0;x<W;++x) if (row[std::size_t(x)]<0) for (int d=1;d<=grow;++d) {
+                const int from=x>=d && row[std::size_t(x-d)]>=0 ? x-d : x+d<W && row[std::size_t(x+d)]>=0 ? x+d : -1;
+                if (from<0) continue;
+                for (int k=0;k<4;++k) bark(x)[k]=bark(from)[k];
+                break;
+            }
+        }
+    }
+    img.preserveAlphaCoverage=true;
 }
 
 // ------------------------------------------------------------------ the plants' year, weather and biomass
@@ -298,12 +367,15 @@ inline tw::GrassMeadow meadowOf(const Plant& g,const plantplan::Plan& plan,const
     for (std::size_t k=0;k<3;++k) c[k]=std::clamp(float(ph.color[k])*.001f*(1-white)+.85f*white,0.f,1.f);
     const auto srgb=[](float v) { return uint8_t(std::lround(255.f*std::pow(std::clamp(v,0.f,1.f),1/2.2f))); };
     const auto shade=[&](float k) { return tw::GrassRgb{srgb(c[0]*k),srgb(c[1]*k),srgb(c[2]*k)}; };
-    s.rootColor=shade(.7f); s.midColor=shade(1.1f); s.tipColor=shade(1.5f);
+    // Blades let light through and stand in their own shade: darker at the root, well over the leaf's own
+    // reflectance toward the tip, so a sward seen from above matches the ground colour further away.
+    s.rootColor=shade(.85f); s.midColor=shade(1.7f); s.tipColor=shade(2.5f);
+    s.basalLeaves=2; s.heightVariationPermille=480; s.colorJitterPermille=260; s.curvaturePermille=450;
     const uint32_t bareShare=uint32_t(std::clamp<I>(1000-g.coverPermille,30,600));
     tw::GrassSpecies tall=s;
     tall.name="genesis-ground-tall";
     tall.weightPermille=350; tall.heightCm=std::min<uint32_t>(s.heightCm*3/2,150);
-    tall.head=tw::GrassHead::Panicle; tall.headPermille=180;
+    tall.head=tw::GrassHead::None;   // the engine's heads are two flat diamonds: beside the camera they read as yellow kites
     for (auto* x:{&s,&tall}) {
         plantlife::terra::seasonGrass(*x,plan,ph,air);
         x->dryPermille=std::max(x->dryPermille,bareShare);
@@ -437,6 +509,7 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
                 *textured=true;
             }
             leaf.baseColor={1,1,1,leaf.baseColor.w};
+            leaf.thinTransmission=.35f;   // sunlight through the crown: leaves against the light glow
         });
         // Trees come in one prototype with 85..115 % of its size; forms in three.
         const int variants=form ? 3 : 1;
@@ -502,6 +575,7 @@ inline void seasonPlants(Plants& pl,double year) {
             const bool organ=l.plan.leaf==plantlife::Leaf::trap || l.plan.leaf==plantlife::Leaf::pitcher;
             const I bloom=organ ? 1000 : l.phase.bloomPermille/50*50;
             auto tint=plantlife::terra::foliageTint(l.plan,l.phase,l.neutral);
+            if (l.tree) for (auto* t:{&tint.tintRPermille,&tint.tintGPermille,&tint.tintBPermille}) *t=std::min<uint32_t>(*t*3/2,2000);   // a crown passes light that single leaves do not show
             if (!l.tree) {
                 // Terra copies materials when the tint changes; its unused deciduous cover carries the
                 // flowers' step so that they are copied too (every prototype here is evergreen).
@@ -596,7 +670,14 @@ inline void blowPlants(Plants& pl,float dt,I speedMms,I fromTenths) {
 inline void updatePlants(Plants& pl,gfx::Device& dev,float3 eye,int32_t seaCm,float coverPermille,
                          const std::function<int32_t(int64_t,int64_t)>& height) {
     if (!pl.layers.empty()) {
-        if (!pl.uploaded) { pl.uploaded=true; for (auto& l:pl.layers) pl.uploaded=l.forest->uploadModels(dev) && pl.uploaded; }
+        if (!pl.uploaded) {
+            // The far cards are painted while their pixels are still here.
+            for (auto& l:pl.layers) if (l.tree) for (uint32_t s=1;s<=64;++s) {
+                auto& a=l.forest->adapter();
+                if (auto* card=a.billboardPrototype(s)) sculptFarCrown(*card,int(a.billboardAzimuthCount(s)));
+            }
+            pl.uploaded=true; for (auto& l:pl.layers) pl.uploaded=l.forest->uploadModels(dev) && pl.uploaded;
+        }
         const int64_t x=int64_t(eye.x*100.f), z=int64_t(eye.z*100.f);
         bool refreshed=false;
         for (auto& l:pl.layers) {
@@ -678,9 +759,12 @@ struct GroundMaterials {
     std::array<std::array<float,3>,4> mean{};   // linear mean colour of each base-colour map
     bool textured=false;
     bool bare=false;   // no plants on the land (Mars, Venus): sand and rock maps, no grass or leaf litter
+    bool blended=false;   // one material that blends the surfaces per pixel (GroundBlend.h); off on weak machines
 
     void load(gfx::Device& dev) {
         const std::string dir=envDir("GENESIS_TERRAIN_DIR");
+        if (blended && loadBlended(dev,dir)) return;
+        blended=false;
         const char* stems[4]={"grass","forest_floor","river_sand","granite_rock"};
         // A green grass map tinted red turns yellow-green: bare land uses the mineral maps only.
         if (bare) { stems[0]="river_sand"; stems[1]="granite_rock"; }
@@ -719,6 +803,41 @@ struct GroundMaterials {
     void release(gfx::Device& dev) {
         if (palette) render::releaseModel(dev,*palette);
         palette.reset(); textured=false;
+    }
+    // The packed maps of GroundBlend.h and the material that blends them; false when a map is missing.
+    bool loadBlended(gfx::Device& dev,const std::string& dir) {
+        if (dir.empty()) return false;
+        const char* stems[4]={bare ? "gravel_soil" : "grass",bare ? "pebble_sand" : "forest_floor","river_sand","schist_rock"};
+        const float relief[4]={.03f,.045f,.018f,.09f};   // the maps' height range over their width
+        std::array<render::Image,4> packed;
+        std::array<std::thread,4> work;
+        for (int s=0;s<4;++s) work[std::size_t(s)]=std::thread([&,s] {
+            std::string a, b;
+            render::Image colour, height;
+            const std::string stem=dir+"/"+stems[s];
+            if (readFile(stem+"_basecolor_repeat.png",a) && render::decodeImage(a,colour) &&
+                readFile(stem+"_height_repeat.png",b) && render::decodeImage(b,height))
+                packed[std::size_t(s)]=groundblend::pack(colour,height,relief[s],groundblend::kSlots[s]);
+        });
+        for (auto& w:work) w.join();
+        for (const auto& i:packed) if (i.rgba.empty()) return false;
+        groundblend::whitenOrigin(packed[3]);
+        render::MeshBuilder dot;
+        dot.addTriangle(dot.addVertex({0,0,0},{0,1,0},0xffffffffu),dot.addVertex({.01f,0,0},{0,1,0},0xffffffffu),dot.addVertex({0,0,.01f},{0,1,0},0xffffffffu));
+        palette=render::modelFromParts("genesis-ground-palette",{{"dot",&dot,render::Material{},{}}});
+        for (auto& i:packed) palette->images.push_back(std::move(i));
+        render::uploadModel(dev,*palette);
+        textured=true;
+        return true;
+    }
+    void setProgram(std::shared_ptr<const render::graph::Program> p) {
+        render::Material m;
+        m.name="ground"; m.metallic=0; m.roughness=.95f;
+        for (std::size_t i=0;i<p->textures.size() && i<4;++i)
+            for (int s=0;s<4;++s) if (p->textures[i]==groundblend::kSlots[s]) m.graphTextures[i]=s;
+        m.baseTex=3;   // rock (GroundBlend.h)
+        m.shaderGraph=std::move(p);
+        materials.fill(m);
     }
     // A tile model's own copy of the materials and borrowed images.
     void attach(render::Model& m) const {
