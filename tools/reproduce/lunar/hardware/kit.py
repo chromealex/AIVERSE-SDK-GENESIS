@@ -432,20 +432,25 @@ def write_glb(craft, path):
         table = np.zeros((len(pos), 8), "<i2")
         table[:, :3] = np.round(np.array(pos) / scale * 32767)
         table[:, 4:7] = np.round(np.array(nrm) * 127)
+        extra = getattr(craft, "extra", {}).get(material)       # one more number of a vertex, in the spare fourth place of its position
+        if extra is not None:
+            table[:, 3] = np.round(np.array(extra) / scale * 32767)
         faces = table.reshape(-1, 3, 8)
         a, b, c = (faces[:, k, :3].astype(int) for k in range(3))
-        table = faces[np.any(np.cross(b - a, c - a), axis=1)].reshape(-1, 8)
-        table, index = np.unique(table, axis=0, return_inverse=True)
-        index = index.reshape(-1)
-        triangles += len(index) // 3
-        p, n = table[:, :4], table[:, 4:].astype("i1")
-        small = len(table) < 65536
-        index = index.astype("<u2" if small else "<u4")
+        faces = faces[np.any(np.cross(b - a, c - a), axis=1)]
         finish, tint = MATERIALS[material]
-        doc["meshes"][0]["primitives"].append(dict(
-            attributes=dict(POSITION=accessor(p, "VEC3", 5122, 34962, normalized=True, min=p[:, :3].min(0).tolist(), max=p[:, :3].max(0).tolist()),
-                            NORMAL=accessor(n, "VEC3", 5120, 34962, normalized=True)),
-            indices=accessor(index, "SCALAR", 5123 if small else 5125, 34963), material=len(doc["materials"])))
+        cut = [faces]
+        if len(np.unique(faces.reshape(-1, 8), axis=0)) >= 65536:       # in pieces, so that the indices stay two bytes long
+            cut = np.array_split(faces, -(-len(faces) // 21800))
+        for piece in cut:
+            table, index = np.unique(piece.reshape(-1, 8), axis=0, return_inverse=True)
+            index = index.reshape(-1).astype("<u2")
+            triangles += len(index) // 3
+            p, n = table[:, :4], table[:, 4:].astype("i1")
+            doc["meshes"][0]["primitives"].append(dict(
+                attributes=dict(POSITION=accessor(p, "VEC3", 5122, 34962, normalized=True, min=p[:, :3].min(0).tolist(), max=p[:, :3].max(0).tolist()),
+                                NORMAL=accessor(n, "VEC3", 5120, 34962, normalized=True)),
+                indices=accessor(index, "SCALAR", 5123, 34963), material=len(doc["materials"])))
         metal = finish in (FOIL, SILVER, MYLAR)
         doc["materials"].append(dict(name=material, extras=dict(finish=finish, tint=[*tint, 1]),
                                      pbrMetallicRoughness=dict(baseColorFactor=[min(1, c * PREVIEW.get(finish, 1)) for c in tint] + [1],

@@ -1,0 +1,35 @@
+#pragma once
+// What the camera of the viewer does with the light: PRISMA's settings in one place.
+#include "engine/render/Prisma.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace genesis::world {
+
+class Finish {
+public:
+    struct Now {
+        float history=.9f;          // weight of the frames before
+        double unit=1;              // metres in a unit of the scene
+        double reach=1;             // metres to what the camera looks at
+        bool corners=false;         // shade where the sky does not get to: near things only
+    };
+    void set(aiverse::render::Prisma& prisma, const Now& n) {
+        // The radius follows the view in steps, so a slow approach does not set everything anew each frame.
+        const double wide=n.corners ? std::exp2(std::round(std::log2(std::max(n.reach*.12,1e-4))*2)/2)/n.unit : 0;
+        if (n.history==history_ && std::fabs(wide-wide_)<=.02*wide_) return;
+        history_=n.history; wide_=wide;
+        char corners[256]="", text[1024];
+        if (wide>0) std::snprintf(corners,sizeof corners,R"({"type":"ambientOcclusion","intensity":0.9,"radius":%.4f,"power":1.2,"bias":0.05,"maxDistance":%.2f,"maxPixels":96},)",std::clamp(wide,.05,20.),50.);
+        std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[%s
+            {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
+            {"type":"bloom","intensity":0.12,"threshold":1.6},
+            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})",corners,n.history);
+        prisma.configure(aiverse::Json::parse(text),aiverse::Json());
+    }
+private:
+    float history_=-1; double wide_=-1;
+};
+
+} // namespace genesis::world

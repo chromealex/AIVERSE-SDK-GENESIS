@@ -129,6 +129,12 @@ using mo::unfold;
 using mo::undegenerate;
 using mo::strip;
 
+// Place of a resolution on the ladder.
+inline int rungOf(double resolution) {
+    const auto& l=ladder();
+    return int(std::find(l.begin(),l.end(),resolution)-l.begin());
+}
+
 inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     using clock=std::chrono::steady_clock;
     const auto t0=clock::now();
@@ -144,6 +150,7 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
         mo::BlendOptions b;
         if (o.anatomy) { b.flesh=mo::muscles(plan); b.sheets=true; }
         if (!b.flesh.empty()) b.cells=120;   // a muzzle and a hock need a finer grid than a tube
+        if (resolution!=ladder().front()) b.cells=int(std::lround(b.cells*(1-.09*rungOf(resolution))));   // another grid opens a fold
         auto t=mo::meshBlend(plan,b);
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
     } else if (o.loft) {
@@ -316,19 +323,22 @@ inline Result bake(const std::string& vector,const Options& o) {
     std::vector<std::string> failures;
     Result best;
     const auto& rungs=ladder();
-    // Tubes do not depend on the resolution: one rung.
-    const std::size_t end=o.tubes || o.loft || o.blend ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+1) : rungs.size();
+    // Tubes do not depend on the resolution: one rung. A blended body has its own grid per rung.
+    const std::size_t end=o.blend ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+4) : o.tubes || o.loft ? std::min(rungs.size(),std::size_t(std::max(o.start,0))+1) : rungs.size();
     for (std::size_t k=std::size_t(std::max(o.start,0));k<end;++k) {
         if (!o.progress.empty()) std::ofstream(o.progress)<<k<<"\n";
         try {
             Result r=bakeAt(plan,o,rungs[k]);
             r.rung=int(k);
-            if (r.missing==0) { r.failures=failures; return r; }
+            // A blended body that only closed by cutting faces out may close whole on the next grid.
+            const bool cut=o.blend && r.stripped>0;
+            if (r.missing==0 && !cut) { r.failures=failures; return r; }
             // Parts lost (thin legs, horns): keep looking for a rung that keeps them, remember the best.
             char line[96];
-            std::snprintf(line,sizeof line,"resolution %.2f: %d parts without faces",rungs[k],r.missing);
+            std::snprintf(line,sizeof line,cut && r.missing==0 ? "resolution %.2f: %d folded faces cut out" : "resolution %.2f: %d parts without faces",rungs[k],
+                          cut && r.missing==0 ? r.stripped : r.missing);
             failures.push_back(line);
-            if (best.glb.empty() || r.missing<best.missing) best=std::move(r);
+            if (best.glb.empty() || std::pair(r.missing,r.stripped)<std::pair(best.missing,best.stripped)) best=std::move(r);
         } catch (const std::exception& e) {
             char line[64];
             std::snprintf(line,sizeof line,"resolution %.2f: ",rungs[k]);
@@ -362,7 +372,7 @@ inline Result bakeHumanoid(const mo::HumanoidLook& look,Options o={}) {
 // The sidecar the scene reads next to the GLB.
 inline std::string meta(const Result& r) {
     char head[768];
-    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/9\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
+    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/10\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
         "\"repaired\":%d,\"stripped\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
         "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.stripped,r.missing,
         r.walking ? "true" : "false",r.pattern.c_str(),r.stride,r.speed,r.cycle,r.hip,r.ground,r.meshMs,r.exportMs);

@@ -6,7 +6,7 @@
 #include "Craft.h"
 #include "Ground.h"
 #include "Macro.h"
-#include "Look.h"
+#include "Finish.h"
 #include "engine/data/Json.h"
 #include "engine/render/Prisma.h"
 #include "Worker.cpp"
@@ -68,7 +68,7 @@ int aiverseMain(int argc, char** argv) {
     const auto ground3=globe["ground"]["soil"]; const render::float3 soil{float(ground3[std::size_t(0)].toDouble()),float(ground3[1].toDouble()),float(ground3[2].toDouble())};
 
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
-    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::CloudAir sheets; gw::Macro macro; gw::Look look;
+    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::CloudAir sheets; gw::Macro macro; gw::Finish look;
     gw::Craft craft([&](const std::string& n) { return std::filesystem::exists(here/"craft"/n) ? 1 : -1; },
         [&](const std::string& n, std::string& out) { const char* model=std::getenv("MODEL"); out=file(model && n.starts_with("models/") ? std::filesystem::path(model) : here/"craft"/n); return !out.empty(); },
         [&](int, Vec d, double step) { return surface.height(d,step); }, [](int, double, Vec v) { return v; });
