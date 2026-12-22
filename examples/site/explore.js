@@ -230,7 +230,7 @@ async function board(w){
         onPick:async n=>{const x=n.craft?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(x)choose(x);else go(n.id);}});
       scene=made;still.hidden=true;sky.classList.add('on');if(me!==mine)return;lay();}
     if(!await scene.show(w,!calm&&!!landed&&!place)||me!==mine)return;
-    landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11});height(scene);
+    landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});
   }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
