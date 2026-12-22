@@ -18,8 +18,11 @@ An iron core under water removes volume in proportion to the solid part (our ass
   samples), `mass-unknown`, `minimum-mass`, `radius-unknown`. `rock-suffices` does not mean dry:
   Earth's oceans are 0.023 % of its mass.
 
-The climate (`waterMassPermille`, `surface`) uses a simpler rule: only a radius more than 2 % above
-the rock line M^0.27 counts as water. For TRAPPIST-1 f it gives 2.9 % where `waterPermille` gives 5.8 %.
+The climate reads the same curves (`src/ExoplanetInterior.h`). `waterPermille` here and
+`waterMassAllowedPermille` there are one number: the water that would explain the radius over an
+Earth-like core. The climate assumes it (`waterMassPermille`, `surface: water-world`) only where rock
+without iron is too small as well. TRAPPIST-1 f is allowed 5.8 % (Agol et al. 2021: 4.5 %) but fits a
+dry rock with less iron just as well (theirs: 21 %), so it starts with Earth's ocean like any other rock.
 
 Check: LHS 1140 b comes to 15 % water over an Earth-like rock (Cadieux et al. 2024: 9-19 %).
 

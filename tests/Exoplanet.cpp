@@ -184,7 +184,7 @@ void science() {
     CHECK(titan["biochemistry"]["solvent"].str()=="water-under-ice" && titan["biochemistry"]["alternativeSolvent"].str()=="methane-ethane");
     // The same without water: methane-ethane is the only liquid.
     const auto dryTitan=planet(R"({"name":"dry Titan","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
-                               R"("radiusEarth":0.36,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
+                               R"("radiusEarth":0.34,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
     CHECK(dryTitan["biochemistry"]["solvent"].str()=="methane-ethane" && dryTitan["biochemistry"]["speculative"].boolean());
     // Hydrogen in a thick CO2 air (early Mars, faint Sun): CO2-H2 pairs warm it by tens of kelvin.
     const char* young=R"({"name":"young Mars","starTemperatureK":5772,"starLuminositySun":0.75,"semiMajorAU":1.5237,"massEarth":0.1074,)"
@@ -284,7 +284,7 @@ void phase2() {
     CHECK(!planet(R"({"planet":"k2-18b","hycean":true,"pressurePa":3000000,"biomes":false,"evolve":false})")["verdict"]["liquidWater"].boolean());
     // A dry Titan: liquid methane-ethane at the surface, ranked below water would be.
     const auto t=planet(R"({"name":"dry Titan","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":9.54,"massEarth":0.0225,)"
-                        R"("radiusEarth":0.36,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
+                        R"("radiusEarth":0.34,"waterOceans":0,"rotationHours":382.7,"pressurePa":146700,"carbonDioxidePpm":1,"temperatureC":-179})");
     const auto* lake=habitat(t,"surface");
     CHECK(lake && ((*lake)["solvent"].str()=="methane" || (*lake)["solvent"].str()=="ethane") && (*lake)["speculative"].boolean());
     // Levers: TRAPPIST-1 e is frozen and dry; more water or a kept air would change that.
@@ -418,6 +418,66 @@ void shellTides() {
     CHECK(!planet(R"({"planet":"trappist-1g","biomes":false,"evolve":false})")["derived"].find("shellTidalMilliW"));
 }
 
+// One reply, one planet: its parts must not contradict each other (docs/exoplanet.md, "One planet, one answer").
+void agreement() {
+    auto lean=[](const std::string& keys) { return planet("{"+keys+R"(,"biomes":false,"evolve":false,"future":false})"); };
+    auto note=[](const V& v,const char* words) { for (const auto& n : v["notes"].arr) if (n.str().find(words)!=std::string::npos) return true; return false; };
+    // Weathering stops with the last liquid water: it cannot take the air below the triple point.
+    const auto t=lean(R"("planet":"teegarden-b")");
+    CHECK(std::fabs(value(t,"pressurePa")-611)<0.5 && t["verdict"]["climate"].str()=="airless" && !t["verdict"]["liquidWater"].boolean() && note(t,"triple point"));
+    // The night side: eps^1/4 of the mean (Cowan & Agol 2011), never 0 K under an air; the sphere's
+    // average is that of the same field, and the heat of the two halves adds up.
+    for (const char* id : {"toi-700d","trappist-1e","proxima-b","lhs-1140b"}) {
+        const auto v=lean(std::string(R"("planet":")")+id+"\"");
+        CHECK(value(v,"nightK")>50 && value(v,"nightK")<value(v,"surfaceK") && value(v,"areaMeanK")<=value(v,"surfaceK") && value(v,"areaMeanK")>value(v,"nightK"));
+    }
+    for (double bar : {1e-4,0.01,0.3,1.0,10.0,100.0}) {
+        const double e=ex::detail::nightShare(1,bar*1e5,240), f=ex::detail::redistribution(1,bar*1e5,240), area=ex::detail::lockedArea(1,bar*1e5,240);
+        CHECK(std::fabs(2.0/3-5.0/12*e-f)<1e-12);
+        double sum=0, heat=0, disc=0;
+        const int n=20000;
+        for (int i=0;i<n;++i) { const double mu=(i+0.5)/n, day=e/4+(1-e)*mu; sum+=0.5*(std::pow(4*day,0.25)+std::pow(e,0.25))/n; heat+=0.5*(day+e/4)/n; disc+=2*mu*day/n; }
+        CHECK(std::fabs(heat-0.25)<1e-6 && std::fabs(disc-f)<1e-6 && std::fabs(sum-area)<1e-4);
+    }
+    // Where the sea is open only on the day side, water plants live there although the mean is below freezing.
+    const auto sea=lean(R"("planet":"trappist-1f","waterOceans":400)");
+    CHECK(sea["request"]["temperatureC"].i64()<-2 && stage(sea)=="plants");
+    bool aquatic=false;
+    for (const auto& x : sea["life"]["plants"].arr) aquatic=aquatic || (x["layer"].str()=="aquatic" && x["viable"].boolean());
+    CHECK(aquatic);
+    // The climate and the `water` key read the density with the same curves; water that density only allows is not assumed.
+    for (const auto& e : ex::entries) {
+        const auto v=lean(std::string(R"("planet":")")+e.id+R"(","water":true)");
+        const auto* w=v["water"]["density"].find("waterPermille");
+        if (!w) continue;
+        CHECK(std::fabs(std::min(w->num(),500.0)-value(v,"waterMassAllowedPermille"))<0.01*std::max(w->num(),1.0));
+        CHECK(value(v,"waterMassPermille")==0 || std::fabs(value(v,"waterMassPermille")-value(v,"waterMassAllowedPermille"))<1e-9);
+        if (v["water"]["density"]["verdict"].str()=="rock-suffices") CHECK(value(v,"waterMassPermille")==0);
+    }
+    const auto f=lean(R"("planet":"trappist-1f")");
+    CHECK(value(f,"waterMassPermille")==0 && value(f,"waterMassAllowedPermille")>30 && note(f,"less iron"));
+    // A planet that has frozen dry holds no biosphere any more; one with an ocean under its ice does.
+    const auto b=lean(R"("planet":"trappist-1e","biosphere":true)");
+    CHECK(stage(b)=="none" && b["biosphere"]["window"]["endGyr"].num()<7.6);
+    for (const auto& h : b["biosphere"]["hypotheses"].arr) CHECK(h["steps"].arr[0]["byAge"].num()==0);
+    // Venus: the vapour measured in its air, ~1e-5 oceans. Without the measurement the escape of its steam air gives nearly none.
+    const auto venus=lean(R"("planet":"venus")");
+    CHECK(value(venus,"waterOceans")>1e-6 && value(venus,"waterOceans")<1e-4);
+    const auto bare=lean(R"("planet":"venus","waterVapourPpm":null)");
+    std::printf("  Venus: %.2g oceans measured, %.2g from the escape of its steam air\n",value(venus,"waterOceans"),value(bare,"waterOceans"));
+    CHECK(value(bare,"waterOceans")<0.3);
+    // Mars at other ages passes through the air measured today.
+    const double before=value(lean(R"("planet":"mars","atAgeGyr":4.5)"),"pressurePa"), after=value(lean(R"("planet":"mars","atAgeGyr":4.64)"),"pressurePa");
+    CHECK(before>610 && after<610 && before<700 && after>550);
+    CHECK(value(lean(R"("planet":"mars","atAgeGyr":1)"),"pressurePa")>3*610);
+    // `retained` next to a measured pressure says that it does nothing.
+    CHECK(note(lean(R"("planet":"mars","atmosphere":"retained")"),"changes nothing") && !note(lean(R"("planet":"proxima-b","atmosphere":"retained")"),"changes nothing"));
+    // Trace oxygen: the photochemistry's stands next to that of photosynthesis.
+    const auto p=lean(R"("planet":"proxima-b","lifeless":true)");
+    CHECK(value(p,"oxygenChemistryPermille")>100*value(p,"oxygenPermille") && value(p,"oxygenChemistryPermille")<2 && note(p,"not a sign of life"));
+    CHECK(std::fabs(value(p,"oxygenChemistryPermille")/1000/p["lifeless"]["gases"]["o2"]["living"].num()-1)<0.01);
+}
+
 // The young star's bright phase (early() in Exoplanet.h): how long a planet below the runaway
 // edge today sat above it, against Bourrier et al. 2017 (BHAC15 tracks, TRAPPIST-1, their
 // Table 3: the age each planet entered the habitable zone for an inner edge of 1.5 or 0.84
@@ -512,6 +572,7 @@ int main(int argc,char** argv) try {
     phase2();
     tides();
     shellTides();
+    agreement();
     flares();
     young();
     spread();
