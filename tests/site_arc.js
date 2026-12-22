@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..'),json=
 const bodies=json('examples/solar/bodies.json'),orbits=json('examples/solar/orbits.json'),index=json('examples/craft/index.json'),fail=[];
 const T=Object.assign(t=>t,{code:'ru'}),NEAR=/^(eros|itokawa|ryugu|bennu|toutatis|didymos|churyumov-gerasimenko)$/;
 // The worlds of the page, with the parents explore.js gives them.
-const worlds=(bodies.bodies||bodies).filter(b=>b.ready!==false).map(b=>({id:b.id,title:b.name.ru,kind:b.kind,set:'solar',radiusKm:(b.facts||{}).radiusKm,
+const worlds=[...(bodies.bodies||bodies),...json('examples/solar/moons.json').bodies].filter(b=>b.ready!==false).map(b=>({id:b.id,title:b.name.ru,kind:b.kind,set:'solar',radiusKm:(b.facts||{}).radiusKm,
   parent:(b.parent==='sun'?b.kind==='craft'?'earth':null:b.parent)||(NEAR.test(b.id)?'sun':b.id==='arrokoth'?'kuiper-belt':b.kind==='asteroid'?'main-belt':null)}));
 const byId=id=>worlds.find(w=>w.id===id),wheel=id=>{const w=byId(id);return !!w&&!w.parent;},top=w=>{while(w.parent&&byId(w.parent))w=byId(w.parent);return w;};
 for(const id of ['venus','earth','mars'])if(!byId(id))worlds.push({id,title:id,kind:'planet',set:'solar',radiusKm:6000,parent:null});   // these come from the atlas
@@ -24,6 +24,7 @@ for(const id of new Set([...Object.keys(orbits.hosts),...Object.keys(live),...Ob
   for(const r of [...rows,...(cards[id]||[])]){checked++;if(!wheel(r.id)&&!arc.find(all,r.live||r.id)&&!arc.find(all,r.id))fail.push(`${id}: "${r.id}" has a name in the scene and is not on the arc`);}
   // the arc -> the scene
   const ids=all.map(x=>x.id);items+=ids.length;for(const x of new Set(ids))if(ids.filter(y=>y===x).length>1)fail.push(`${id}: "${x}" stands on the arc twice`);
+  for(const x of all)if(x.kind==='moon'&&x.tiny)fail.push(`${id}: the moon "${x.id}" is only a dot, not a body: run tools/solar/moons.py`);
   for(const x of all){if(!x.title)fail.push(`${id}: "${x.id}" has no name`);const ok=byId(x.id)||x.swarm||x.group||x.card&&(rows.some(r=>r.id===x.card)||Object.values(cards).some(l=>l.some(c=>c.id===x.card)))||(orbits.hosts[x.parent]||[]).some(r=>r[0]===x.id);if(!ok)fail.push(`${id}: "${x.id}" on the arc opens nothing`);}
   // a folded group unfolds with the chosen item in it, and the items stay the same objects
   for(const x of all)if(!x.group){const l=arc.list(h,{...q,chosen:x.id});if(!l.includes(x)){fail.push(`${id}: "${x.id}" is lost when it is chosen`);break;}}

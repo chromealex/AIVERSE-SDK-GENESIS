@@ -21,7 +21,7 @@ async function engine(o,place){
 
 export async function mount(o){
   const base=o.base,V=window.GENESIS_V||'',p=o.planets[0],place=await fetch(`${base}world/walk/${p.live}.json${V}`).then(r=>{if(!r.ok)throw new Error('walk '+r.status);return r.json();});
-  const {veil,tags,calm}=o,box=veil.parentNode,tag=new Map(),{view,canvas,shared}=await engine(o,place);let closed=false,here=false,ready=false,low=0,step=.5,was=null,frame=0;
+  const {veil,tags,calm}=o,box=veil.parentNode,tag=new Map(),{view,canvas,shared}=await engine(o,place);let closed=false,here=false,ready=false,low=0,step=.5,was=null,frame=0,since=0;
   // One label a kind: over the nearest of it that stands clear of the block's words.
   function label(){
     const w=canvas.clientWidth,h=canvas.clientHeight,told=o.told.getBoundingClientRect(),box=canvas.getBoundingClientRect(),best=new Map(),taken=[];
@@ -33,12 +33,12 @@ export async function mount(o){
   }
   function look(){
     if(!here)return;frame=requestAnimationFrame(look);
-    if(!ready){const s=view.state(),now=performance.now();low=s.body===place.body&&s.altitude<60&&!s.flying?low||now:0;if(!low||(s.share<.95&&now-low<25000))return;
-      ready=true;veil.style.transition='opacity .9s';veil.style.opacity=0;if(calm)setTimeout(()=>{if(here)view.sleep(true);},1600);}
+    if(!ready){const s=view.state(),now=performance.now();if(now-since<9e4)o.progress(Math.min(.99,s.share||0));else o.progress(null);low=s.body===place.body&&s.altitude<60&&!s.flying?low||now:0;if(!low||(s.share<.95&&now-low<25000))return;
+      ready=true;o.progress(null);veil.style.transition='opacity .9s';veil.style.opacity=0;if(calm)setTimeout(()=>{if(here)view.sleep(true);},1600);}
     label();
   }
   async function enter(){
-    if(here||closed)return;here=true;ready=false;low=0;veil.style.transition='none';veil.style.opacity=1;
+    if(here||closed)return;here=true;ready=false;low=0;since=performance.now();veil.style.transition='none';veil.style.opacity=1;
     if(shared){const s=view.state();was={at:{body:s.body,lat:s.lat,lon:s.lon,distance:s.distance,tilt:s.tilt,heading:s.heading},craft:s.craft,anchor:{...view.anchor},css:canvas.style.cssText,mark:document.createComment('scene'),asked:view.asked};
       canvas.replaceWith(was.mark);canvas.style.cssText=FILL;document.documentElement.classList.add('walking');view.layout({x:.5,y:.5});}
     if(canvas.parentNode!==box){box.querySelector('canvas')?.remove();box.prepend(canvas);}
@@ -46,7 +46,7 @@ export async function mount(o){
     try{await view.walk(place,base+'world/walk/');if(!here)view.walk(null);}catch(e){console.warn(e);leave();o.flat();}
   }
   function leave(){
-    if(!here)return;here=false;cancelAnimationFrame(frame);veil.style.transition='none';veil.style.opacity=1;for(const t of tag.values())t.e.style.opacity=0;view.walk(null);
+    if(!here)return;here=false;o.progress(null);cancelAnimationFrame(frame);veil.style.transition='none';veil.style.opacity=1;for(const t of tag.values())t.e.style.opacity=0;view.walk(null);
     if(!shared)return view.sleep(true);
     was.mark.replaceWith(canvas);canvas.style.cssText=was.css;document.documentElement.classList.remove('walking');view.layout(was.anchor);view.sleep(false);
     // Another world was chosen meanwhile: the scene is on its way there.

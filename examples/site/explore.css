@@ -130,7 +130,13 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* The first screen holds the page until «Дальше» is pressed: what is below takes no height, but keeps its layout. */
 .hold main,.hold footer{height:0;margin:0;padding:0;border:0;overflow:hidden;visibility:hidden}main section:focus{outline:none}
 @media(max-height:700px) and (min-width:821px) and (max-width:1100px){.explore:not(.near) .spots{bottom:18px}.explore:not(.near) .spots button:not(.craft-button){min-height:28px;font-size:14px}}
-@media(max-width:1100px) and (min-width:821px){.explore.near>.spot{bottom:118px}}
+/* The place in two lines where there is no room for one: where it is, and its height or the sea. */
+.spot i{font-style:normal}@media(max-width:1100px){.spot span{line-height:1.25;text-align:left}.spot i{display:block;font-size:.88em;text-indent:-.62em;overflow:hidden}.spot i:empty{display:none}.spot .hotkey{display:none}}
+@media(max-width:960px) and (min-width:821px){.explore.near>.spot{bottom:118px}}
+@media(max-width:1100px) and (min-width:821px){.explore.near>.daytime.daytime{left:calc(20vw - 130px);right:calc(20vw + 130px)}}
+/* The keys of the camera (world/helm.js): beside «Вернуться на орбиту», their pictures over the row of buttons; not over the article. */
+.explore.near>.helm{left:calc(50% + 150px);bottom:34px;transform:none;justify-content:flex-start}.explore.near>.helm .keys{left:-150px;bottom:calc(100% + 108px)}
+.explore:not(.near)>.helm,.reading .helm{display:none}
 @media(max-width:1360px) and (min-width:1101px){.explore:not(.near) .spots{bottom:78px}}
 /* Names over the common scene (scene.js): a point where the world stands and its word beside it. */
 .scene-names{position:absolute;inset:0;overflow:hidden;pointer-events:none}

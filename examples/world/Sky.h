@@ -139,7 +139,7 @@ public:
         const auto gap=[&](const Seen& a, const Seen& b) { return std::hypot((a.x-b.x)*width/2,(a.y-b.y)*height/2); };
         for(std::size_t i=0;i<n;++i) {
             const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in || b.gone) continue;
-            double k=1-smooth(height*.1,height*.2,s.px*(b.look==world::Body::Hole ? 12 : 1));
+            double k=b.look==world::Body::Hole ? 1-smooth(1.5,4,s.px*2.6) : 1-smooth(height*.1,height*.2,s.px);       // nothing is written over the shadow of a hole once it is seen
             for(const int j:large) if(j!=int(i) && seen[std::size_t(j)].far<s.far) {    // close to a body its outline is wider than its radius: ask the ray
                 const Vec& c=seen[std::size_t(j)].at; const double t=dot(c,s.at)/s.far; if(t>0 && length(c-s.at*(t/s.far))<space.bodies[std::size_t(j)].radius) k=0;
             }
