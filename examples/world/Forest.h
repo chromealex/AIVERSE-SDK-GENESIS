@@ -41,7 +41,7 @@ struct ForestPlan {
 struct ForestTown {
     std::function<unsigned()> changes;
     std::function<bool(int body, Vec direction)> taken;                                                     // a house, a road or water stands there
-    struct Tree { Vec foot; float age=.5f; int kind=0; };                                                   // metres from the centre; 0..1; oak, birch, spruce, pine, palm, shrub
+    struct Tree { Vec foot; float age=.5f; int kind=0; };                                                   // metres from the centre; 0..1; oak, birch, spruce, pine, palm, shrub, blue spruce
     std::function<void(int body, Vec direction, double metres, const std::function<void(const Tree&)>&)> trees;     // the single trees of streets and yards
     double lamps=1;                                                                                         // brightness of the streets at night
 };
@@ -90,7 +90,7 @@ public:
     bool grows(int body) const { return lands_.count(body)>0; }
     /// The wood of a body; its species must be there.
     bool add(int body, const ForestPlan& plan) {
-        auto p=std::make_unique<Land>(); p->plan=plan; const auto& w=plan.wood; const int most=int(w.kinds.size())*q_.variants>kForms ? std::min(q_.variants,2) : q_.variants;
+        auto p=std::make_unique<Land>(); p->plan=plan; const auto& w=plan.wood; const int most=int(w.kinds.size())*q_.variants>int(kForms)+1 ? std::min(q_.variants,2) : q_.variants;
         for (const auto& kind:w.kinds) {
             const std::string name(kind.model); const auto s=species_.find(name);
             if (s==species_.end()) { error_="forest: no model "+name; return false; }
@@ -372,7 +372,8 @@ private:
         if (f.altitude<3000 && (q.town!=now || planet::length(l.streetEye-f.eye)>reach*.25)) {
             // A street is planted with one kind; the next one may have another.
             const auto& all=l.plan.wood.kinds; const auto kind=[&](std::string_view model) { for (std::size_t k=0;k<all.size();++k) if (all[k].model==model) return int(k); return 0; };
-            const int broad[3]={kind("oak"),kind("birch"),kind("fever-tree")}, own[6]={-1,broad[1],kind("spruce"),kind("pine"),kind("cocos"),kind("shrub")};
+            int blue=kind("spruce"); for (std::size_t k=0;k<all.size();++k) if (all[k].model=="spruce" && all[k].hue<-1) blue=int(k);
+            const int broad[3]={kind("oak"),kind("birch"),kind("fever-tree")}, own[7]={-1,broad[1],kind("spruce"),kind("pine"),kind("cocos"),kind("shrub"),blue};
             const bool warm=std::fabs(planet::latitude(planet::normalize(f.eye)))<45;
             if (q.town==0) q.born=now_;
             q.town=now; l.streetEye=f.eye; q.grove.middle=planet::normalize(f.eye)*f.radius; q.grove.trees.clear(); q.reach=reach*1.1; q.fresh=true;
@@ -380,7 +381,7 @@ private:
                 const Vec at=t.foot;
                 const std::uint32_t h=planet::wood::hash(41,int(std::floor(at.x)),int(std::floor(at.y)),int(std::floor(at.z))); const Vec d=at-q.grove.middle; const float a=float(h>>8)/16777216.f;
                 const Vec block=at*(1/140.0); const std::uint32_t c=planet::wood::hash(43,int(std::floor(block.x)),int(std::floor(block.y)),int(std::floor(block.z)))%100;
-                int k=t.kind>0 && t.kind<6 ? own[t.kind] : warm ? broad[c<45 ? 0 : c<70 ? 1 : 2] : broad[c<60 ? 0 : 1]; const bool bush=all[std::size_t(k)].bush, slim=t.kind==2 || k==broad[1];
+                int k=t.kind>0 && t.kind<7 ? own[t.kind] : warm ? broad[c<45 ? 0 : c<70 ? 1 : 2] : broad[c<60 ? 0 : 1]; const bool bush=all[std::size_t(k)].bush, slim=t.kind==2 || t.kind==6 || k==broad[1];
                 // Gardeners' sizes in metres, not the wood's: kStreet and more in `keep` is the height, `age` a tenth of the crown's radius.
                 const float grow=std::clamp(t.age,0.f,1.f), high=bush ? 1.1f+grow : (7+5*grow)*(.92f+.16f*part(a*43.3f)), wide=bush ? .7f+.5f*grow : std::clamp(1.4f+3.4f*grow,2.3f,3.5f)*(slim ? .75f : 1.f)*(.9f+.2f*part(a*71.9f));
                 q.grove.trees.push_back({float(d.x),float(d.y),float(d.z),a,wide*.1f,float(k),kStreet+high,float(l.first[std::size_t(k)]+int(part(a*977.f)*float(l.count[std::size_t(k)])))+.9f});
@@ -495,7 +496,7 @@ layout(std140) uniform U4 { mat4 w_clip; vec4 w_turn[3]; vec4 w_eye,w_up,w_sun,w
 layout(std140) uniform U0 { vec4 d_form,d_view,d_at; };
 vec3 toScene(vec3 p){ return vec3(dot(w_turn[0].xyz,p),dot(w_turn[1].xyz,p),dot(w_turn[2].xyz,p))*w_turn[0].w; }
 void axes(vec3 up,float a,out vec3 x,out vec3 z){ vec3 e=normalize(abs(up.y)<.99?vec3(up.z,0.,-up.x):vec3(1.,0.,0.)), f=cross(up,e); float t=a*39.7, c=cos(t), s=sin(t); x=e*c+f*s; z=f*c-e*s; }
-vec3 toned(float k,float hue){ return k*vec3(1.+max(hue,0.),1.,1.+max(-hue,0.)*4.); }
+vec3 toned(float k,float hue){ return k*vec3(1.+max(hue,0.)+max(-1.-hue,0.)*2.,1.,1.+max(-hue,0.)*4.); }      // below -1: a blue spruce, its wax takes the green away
 // Shares of a form's height and crown, how low its boughs reach: Shape in the code.
 vec3 shaped(float a,float age,float keep,float low){ float lone=1.-smoothstep(.2,.65,keep), open=max(lone,1.-smoothstep(.1,.65,age)), young=.6+.4*smoothstep(0.,.3,(keep-a)/max(keep,.02));
   return vec3(mix(.42,1.16,age)*young*(.86+.28*fract(a*43.3))*(1.-.5*low*open),mix(.5,1.28,age)*young*(.84+.36*fract(a*71.9))*(1.+.2*lone),floor(open*15.+.5)/15.); }

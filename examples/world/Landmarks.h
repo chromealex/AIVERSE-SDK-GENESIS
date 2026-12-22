@@ -186,6 +186,7 @@ void main(){
   vec3 c=base*(1.-metal)*light*(s==8?.4:1.)+seen*Fs*mix(.35+.65*deep,1.,metal)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;
   // At night lamps at the foot light the walls from below.
   if(night>0.){ vec3 lamp=vec3(1.,.72,.42)*night*lMore.z*(.35+.65*clamp(.55-lift*.6,0.,1.))*mix(1.,.45,clamp(v_z/max(lMiddle.z+lHalf.z,1.),0.,1.)); c+=lamp*(base*(1.-metal)+F0*.7*metal); c+=vec3(1.,.66,.36)*night*.05*base*smoothstep(12.,0.,v_z); }
+  if(v_gloss<.002) c=v_c*.31830989*(light*.6+night*22.);      // gloss 0: glass of a lamp or a garland, it shines at night
   if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchLight(v_pos*lAt.w,n);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";
