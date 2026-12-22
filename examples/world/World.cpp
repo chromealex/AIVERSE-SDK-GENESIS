@@ -57,7 +57,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { AirModel model; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { AirModel model; double mieFar=0; int haze=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -300,7 +300,7 @@ public:
         m.rayleighPermille=a["rayleighPermille"].toDouble(); m.miePermille=a["miePermille"].toDouble(); m.rayleighHeightM=a["rayleighHeightM"].toDouble(8000); m.mieHeightM=a["mieHeightM"].toDouble(1200);
         if (m.rayleighPermille<=.01 && m.miePermille<=.01) return;
         for (int i=0;i<3;++i) m.mieTint[i]=a["mieTint"][std::size_t(i)].toDouble(1000);
-        m.ozone=a["ozone"].boolean();
+        m.ozone=a["ozone"].boolean(); e.mieFar=a["mieFarPermille"].toDouble();
         e.airy=true;
     }
 
@@ -689,7 +689,11 @@ public:
             if (undersea && int(i)==seaOf && int(i)==near && altitude<3e4) need(int(i),8);
 
             Air& a=v.air; a.airy=x.airy; a.sheets=&vacuum;
-            if (x.airy) { if (!x.sheets) { x.sheets=std::make_unique<CloudAir>(); x.sheets->init(*dev); x.sheets->set(x.model,b.radius); } a.sheets=x.sheets.get(); }
+            if (x.airy) { if (!x.sheets) { x.sheets=std::make_unique<CloudAir>(); x.sheets->init(*dev); x.sheets->set(x.model,b.radius); x.haze=0; }
+                // A map taken through the dust has it in its colours: going up, the air clears to what is left to draw. In steps too small to see.
+                if (const int step=int(std::lround(40*clampd(std::log(std::max(d-b.radius,1.0)/2e4)/std::log(15.),0,1))); x.mieFar>0 && step!=x.haze) {
+                    AirModel m=x.model; m.miePermille*=std::pow(x.mieFar/m.miePermille,step/40.); x.sheets->set(m,b.radius); x.haze=step; }
+                a.sheets=x.sheets.get(); }
             CloudAir& sheets=x.airy ? *x.sheets : vacuum;
             const auto& own=sheets.block();
             sheets.veil(x.airy ? float(1-.55*clampd((std::log(std::max(d-b.radius,1.0))-std::log(5e3))/std::log(60.),0,1)*std::exp(-1.5*std::max(0.0,double(own.ray.y)*own.size.z+double(own.lost.y)*own.size.w-.15))) : 1.f);
