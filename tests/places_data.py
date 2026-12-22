@@ -50,12 +50,18 @@ def check(p, seen, said):
         said.add(q.get("name", ""))
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
     for s in p.get("sights") or []:      # what is looked at from close by; the first one is where the way leads
-        view = {"depth", "look"} if "depth" in s else {"distance", "tilt"}
-        assert {"name", "text", "lat", "lon", "heading"} | view <= set(s) <= {"name", "text", "lat", "lon", "heading", "hour"} | view and 30 < len(s["text"]) < 220, where
+        view = {"eye", "look"} if "eye" in s else {"depth", "look"} if "depth" in s else {"distance", "tilt"}
+        assert {"name", "lat", "lon", "heading"} | view <= set(s) <= {"name", "text", "lat", "lon", "heading", "hour", "year"} | view, (where, s["name"])
+        assert "text" not in s or 30 < len(s["text"]) < 220, (where, s["name"])
         assert -90 <= s["lat"] <= 90 and -180 <= s["lon"] <= 180 and 0 <= s["heading"] < 360, where
-        assert 2 < s["depth"] < 11000 and -90 <= s["look"] <= 90 if "depth" in s else 2 <= s["distance"] <= 60000 and 0 <= s["tilt"] <= 89, where
+        if "eye" in s:
+            assert len(s["eye"]) == len(s["look"]) == 3 and s["eye"][1] > 0, where
+        elif "depth" in s:
+            assert 2 < s["depth"] < 11000 and -90 <= s["look"] <= 90, where
+        else:
+            assert 2 <= s["distance"] <= 60000 and 0 <= s["tilt"] <= 89, where
         assert "errorKm" in at or metres(at, s) < 1.2e6, where + ": a sight on another side of the globe"
-        said.update([s["name"], s["text"]])
+        said.update([s["name"], s.get("text", "")])
     said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
 
 

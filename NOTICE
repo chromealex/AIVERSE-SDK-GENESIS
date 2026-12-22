@@ -62,3 +62,7 @@ and the strip of Columbia are read from the reports of the Presidential Commissi
 of the Columbia Accident Investigation Board (2003), works of the U.S. Government. The letters
 on the hull of the airship in examples/world/landmarks/hindenburg-*.bin are shapes from the
 fonts Barlow Semi Condensed and UnifrakturMaguntia, SIL Open Font License 1.1.
+
+examples/world/plots/*.webp contain modified Copernicus Sentinel data processed by ESA,
+opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA WorldCover
+2021 v200 (© ESA WorldCover project, contains modified Copernicus Sentinel data), CC BY 4.0.
