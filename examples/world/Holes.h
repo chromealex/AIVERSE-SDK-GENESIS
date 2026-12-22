@@ -34,7 +34,7 @@ public:
 
     /// steps: samples along a ray through a hot cloud
     bool init(gfx::Device& dev, int steps=30) {
-        const std::string rays=std::string(kBlock)+kRaysGlsl, full=rays+Sky::milky()+"#define STEPS "+std::to_string(steps)+"\n"+kGasGlsl+kLensF, star=rays+kStarV;
+        const std::string rays=std::string(kBlock)+kRaysGlsl, full=rays+Sky::milky()+"#define STEPS "+std::to_string(steps)+"\n#define RIM "+std::to_string(steps<30 ? 3 : 6)+"\n"+kGasGlsl+kLensF, star=rays+kStarV;
         const auto shader=[&](const std::string& v, const std::string& f, int textures, const char* name) {
             gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures; d.uniformSlots=1; d.label=name;
             const auto h=dev.createShader(d); if (!h.valid()) error_=std::string(name)+": "+std::string(dev.lastError()); return h;
@@ -184,7 +184,8 @@ vec2 turned(float a,float row){ float k=row>.5?uSize.y:uSize.x, off=abs(a-uRay.z
 // Where a ray is on its way: 1/r at the angle s from infinity, and its whole angle.
 vec2 way(float b,float s){ bool leaves=b>=5.19615242; float d=leaves?1.-5.19615242/b:1.-b/5.19615242, y=clamp(log(1.+d*1095.6332)/7.,0.,1.)*95.; int j=min(int(y),94), o=leaves?96:0; y-=float(j);
   float w0=texelFetch(tex2,ivec2(0,j+o),0).y, w1=texelFetch(tex2,ivec2(0,j+o+1),0).y, whole=mix(w0,w1,y), x=clamp(s/max(whole,1e-6),0.,1.)*191.; int i=min(int(x),190); x-=float(i);
-  float u=mix(mix(texelFetch(tex2,ivec2(i,j+o),0).x,texelFetch(tex2,ivec2(i+1,j+o),0).x,x),mix(texelFetch(tex2,ivec2(i,j+o+1),0).x,texelFetch(tex2,ivec2(i+1,j+o+1),0).x,x),y); return vec2(leaves?u/b:u,whole); }
+  float u=mix(mix(texelFetch(tex2,ivec2(i,j+o),0).x,texelFetch(tex2,ivec2(i+1,j+o),0).x,x),mix(texelFetch(tex2,ivec2(i,j+o+1),0).x,texelFetch(tex2,ivec2(i+1,j+o+1),0).x,x),y); u=leaves?u/b:u;
+  float near=smoothstep(1.2,.6,b); return mix(vec2(u,whole),vec2(min(s/max(b,1e-6),.5),b*.5+b*b*b/192.),near); }     // almost straight down: no table is as good as the line itself
 // Light of a body so hot, 6500 K is white 1; and what becomes of starlight when its frequency grows g times.
 vec3 heat(float k){ return vec3(36.6664,54.9588,115.7639)/(exp(min(vec3(23587.,26160.,30941.)/max(k,150.),vec3(60.)))-1.); }
 vec3 shifted(float g){ vec3 c=heat(5500.*g)/heat(5500.); float l=c.g*uHeat.z; return c*uHeat.z*(l>1.?pow(l,-.6):1.); }
@@ -209,19 +210,26 @@ float gas(float r,float b,float side,bool outward){ if(r>=6.)return sqrt(1.-3./r
 float veil(vec3 d,float k,float l){ vec3 w=d*d; w*=w; return dot(vec3(textureLod(tex4,d.yz*k+.31,l).r,textureLod(tex4,d.zx*k+.57,l).r,textureLod(tex4,d.xy*k+.83,l).r),w)/(w.x+w.y+w.z); }
 vec3 clouds(vec3 d,float px){ float l=log2(max(px*512.,1e-3)), a=veil(d,.33,l-1.6), b=veil(d.zxy,.9,l), dust=smoothstep(.42,.7,a*.7+b*.35), gas=smoothstep(.5,.85,veil(d.yzx,.5,l-1.)*.75+b*.3); return vec3(1.,.72,.46)*(.03+.3*dust*dust)+vec3(1.,.34,.2)*gas*.35; }
 in vec3 vD; layout(location=0) out vec4 o;
-void main(){
-  vec3 d=normalize(vD), e=uEye.xyz; float ca=-dot(d,e); vec3 t=d+e*ca; float sa=length(t), a=atan(sa,ca), px=uBack.w/dot(vD,vD)*length(uBack.xyz); t=sa>1e-7?t/sa:normalize(cross(e,vec3(.3,.5,.81)));
-  if(abs(a-uRay.z)<px*.45){ a=uRay.z+(a>uRay.z?.45:-.45)*px; sa=sin(a); ca=cos(a); }      // light that goes round and round is finer than a pixel
+// 1/r at the angle f from the eye, on the ray so far beyond the rim.
+float beside(float off,float f){ float a=uRay.z+off, t=turned(a,off>0.?1.:0.).x; return way(uEye.w*sin(a)/max(uRay.x+uRay.y*cos(a),1e-6),off>0.?t-f:t+f).x; }
+// Light and cover along the ray that is `aside` pixels farther from the centre of the shadow than the middle of this pixel. px: radians.
+vec4 ray(float aside,float fine,float px){
+  vec3 d=normalize(vD), e=uEye.xyz; float ca=-dot(d,e); vec3 t=d+e*ca; float sa=length(t), a=atan(sa,ca); t=sa>1e-7?t/sa:normalize(cross(e,vec3(.3,.5,.81)));
+  if(fine<1.){ a=max(a+aside*px,1e-6); sa=sin(a); ca=cos(a); }
+  if(abs(a-uRay.z)<px*.45*fine){ a=uRay.z+(a>uRay.z?.45:-.45)*px*fine; sa=sin(a); ca=cos(a); }      // light that goes round and round is finer than a pixel
   float E=uRay.x+uRay.y*ca, rim=a-uRay.z, b=uEye.w*sa/max(E,1e-6); bool sky=rim>0.; vec3 c=vec3(0.); float cover=0.;
   vec2 w=turned(a,sky?1.:0.); float turn=w.x, end=turn, whole=0.; bool deep=!sky && uEye.w<3., seen=E>1e-6 && (sky || (uEye.w>2. && (deep || b<5.19615242)));
-  if(!sky && seen && !deep){ whole=way(b,0.).y; turn=mix(b/uEye.w,turn,smoothstep(.1,.36,b)); end=max(whole-turn,0.); }
+  if(!sky && seen && !deep){ whole=way(b,0.).y; turn=mix(b/uEye.w,turn,smoothstep(.6,1.2,b)); end=max(whole-turn,0.); }
   // The gas in front, from the eye outwards. An eye that sees everything too bright narrows.
   float open=pow(1./max(E,1e-3),2.6); open=1./(.6+.4*open);
   if(seen && uGas.x>.5 && !(deep && uGas.x<1.5)){ float first=atan(-e.y,t.y), side=-b*(e.z*t.x-e.x*t.z); if(first<0.)first+=3.14159265;
-    if(uGas.x<1.5){ for(int k=0;k<3;++k){ float f=first+3.14159265*float(k); if(f>=end || cover>.995)break; float s=sky?turn-f:turn+f; vec2 q=way(b,s); float r=1./max(q.x,1e-9); if(r<uGas.y || r>uGas.z || (!sky && r>uEye.w*1.01))continue;
+    if(uGas.x<1.5){
+      // What lies on this side of the hole knows nothing of the rim, where the tables are least sure: there it is taken between the rays on both sides.
+      float band=max(4.*px,.03*sin(uRay.z)); bool brim=abs(rim)<band;
+      for(int k=0;k<3;++k){ float f=first+3.14159265*float(k); if(f>=end || cover>.995)break; float s=sky?turn-f:turn+f; vec2 q=way(b,s); if(brim && f<1.9)q.x=mix(beside(-band,f),beside(band,f),rim/(2.*band)+.5); float r=1./max(q.x,1e-9); if(r<uGas.y || r>uGas.z || (!sky && r>uEye.w*1.01))continue;
         bool outward=!sky || (b>=5.19615242 && s>q.y*.5); float g=gas(r,b,side,outward)/E, T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25); vec3 p=e*cos(f)+t*sin(f);
         float n=uHeat.y>.5?threads(r,atan(p.z,p.x),0.,px*uEye.w):.7+.6*wave(vec2(.5,log(r)*9.),1.), m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.7,r); vec3 l=heat(T*g)*uGas.w*n; float top=max(l.g,1e-5); l*=pow(top,uHeat.y>.5?-.42:-.2)*min(open*1.5,1.); c+=(1.-cover)*m*l; cover+=(1.-cover)*m; } }
-    else { float j=.35+.3*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), ds=min(end,9.4)/float(STEPS), thick=0.; vec3 l=vec3(0.);
+    else { float j=.4+.2*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), ds=min(end,9.4)/float(STEPS), thick=0.; vec3 l=vec3(0.);
       // Closer than 3 the light in the shadow comes up from the very edge, some of it falls back again: its way is followed from the eye step by step.
       float u=1./uEye.w, w1=sa>1e-6?(uRay.y+uRay.x*ca)/(uEye.w*sa):1e6, fall=0., h0=1.;
       for(int k=0;k<STEPS;++k){ float f=(float(k)+j)*ds, s=sky?turn-f:turn+f, step_=ds, r; bool outward;
@@ -236,8 +244,13 @@ void main(){
     l=m;
     if(uLamp.w>0.){ float x=2.*asin(min(length(far-uLamp.xyz)*.5,1.)), R=max(uLamp.w,uBack.w*.8), y=x/R, soft=max(px*max(across,along),1e-7)/R, mu=sqrt(max(1.-y*y,0.));       // the star beside: darker at its rim; around it what a lens adds
       l+=uLight.rgb/(1.+soft*soft)*(mix(3.4,1.05,smoothstep(.02,.2,R))*smoothstep(1.+soft,1.-soft,y)*(1.-.6*(1.-mu))+.5*exp(-max(x-R,0.)*1.6/min(R,.02))+.012*exp(-max(x-R,0.)*7.)); }
-    c+=(1.-cover)*l*shifted(1./E)*smoothstep(0.,1.,rim/max(px*.7,1e-9)); }
-  o=vec4(rtsEncodeScene(c),cover); }
+    c+=(1.-cover)*l*shifted(1./E)*smoothstep(0.,1.,rim/max(px*.7*fine,1e-9)); }
+  return vec4(c,cover); }
+void main(){
+  vec3 d=normalize(vD); float px=uBack.w/dot(vD,vD)*length(uBack.xyz), off=abs(atan(length(cross(d,uEye.xyz)),-dot(d,uEye.xyz))-uRay.z)/px;
+  // At the rim the whole sky and all of the gas are drawn again and again, each time thinner: there a pixel takes the mean of several rays.
+  int n=off<4.?RIM:1; vec4 s=vec4(0.); for(int i=0;i<n;++i){ vec4 q=ray((float(i)+.5)/float(n)-.5,1./float(n),px); s+=vec4(min(q.rgb,vec3(12.)),q.a); }
+  s/=float(n); o=vec4(rtsEncodeScene(s.rgb),s.a); }
 )";
     static constexpr const char* kStarV=R"(
 uniform highp sampler2D tex0;
