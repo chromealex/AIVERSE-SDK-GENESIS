@@ -3,20 +3,18 @@
 {
 const $=s=>document.querySelector(s),S=window.SITE,G=window.gsap,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(x,d=0)=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:d}).replace('-','\u2212');
-const pl=(n,a,b,c)=>{const m=n%10,h=n%100;return n+' '+(m==1&&h!=11?a:m>=2&&m<=4&&(h<12||h>14)?b:c);};
+const fmt=(x,d=0)=>Number(x).toLocaleString(T.locale,{maximumFractionDigits:d}).replace('-','\u2212');
 const css=(c,a=1)=>`rgba(${c.map(x=>Math.round(255*Math.max(0,Math.min(1,x)))).join(',')},${a})`;
 const srgb=c=>c.map(x=>Math.pow(Math.max(0,x),1/2.2));
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const star=k=>GenesisSpace.starColour(k||5772);
-const short=p=>p.title.replace(/ \(.*/,'').replace('звезды класса','звезды').replace(/ (b|d|e|F|K)$/,'\u00a0$1');
+const name=p=>T(p.title.replace(/ \(.*/,'')),short=p=>T(p.title.replace(/ \(.*/,'').replace('звезды класса','звезды')).replace(/ (b|d|e|F|K)$/,'\u00a0$1');
 const by=slug=>S.planets.find(p=>p.slug===slug);
 const grav=p=>p.environment.gravityMilliG/1000;
 // Type weighs what the planet weighs: 0.25 g is hairline, 4 g is black.
 const weight=g=>Math.round(100+800*Math.max(0,Math.min(1,Math.log2(g/.25)/4)));
-const atm=pa=>fmt(pa/101325,pa<5000?3:pa<1e6?1:0)+' атм';
-const mass=kg=>kg>=1000?fmt(kg/1000,1)+' т':kg>=10?fmt(kg)+' кг':kg>=1?fmt(kg,1)+' кг':fmt(kg*1000)+' г';
-const STAGE={animals:'Условия допускают животных',plants:'Условия допускают растения',microbial:'Условия допускают микробов',subsurface:'Микробы возможны под поверхностью',none:'Условий для жизни нет'};
+const atm=pa=>fmt(pa/101325,pa<5000?3:pa<1e6?1:0)+' '+T('атм');
+const mass=kg=>kg>=1000?fmt(kg/1000,1)+' '+T('т'):kg>=10?fmt(kg)+' '+T('кг'):kg>=1?fmt(kg,1)+' '+T('кг'):fmt(kg*1000)+' '+T('г');
 if(G)G.registerPlugin(ScrollTrigger);
 
 // ---- gravity ---------------------------------------------------------------
@@ -25,14 +23,14 @@ const D=S.gravity,lo=Math.log2(D.values[0]),hi=Math.log2(D.values[D.values.lengt
 const pos=g=>(Math.log2(g)-lo)/(hi-lo),input=$('#g'),canvas=$('#beast'),field=$('#field');let stage=null;
 const legs=k=>2*Number(k.split('/')[3]);
 const own=S.planets.filter(p=>p.tick);
-$('#ticks').innerHTML=own.map(p=>`<button type="button" data-g="${grav(p)}" class="${p.tick===2?'minor':''}" style="left:${100*pos(grav(p))}%">${esc(p.title.replace(/ \(.*/,'').replace(/ звезды.*/,''))}</button>`).join('');
+$('#ticks').innerHTML=own.map(p=>`<button type="button" data-g="${grav(p)}" class="${p.tick===2?'minor':''}" style="left:${100*pos(grav(p))}%">${esc(T(p.title.replace(/ \(.*/,'').replace(/ звезды.*/,'')))}</button>`).join('');
 let g=1;
 function draw(){
   let i=0;while(i<D.values.length-2&&g>D.values[i+1])i++;
   const t=(Math.log2(g)-Math.log2(D.values[i]))/(Math.log2(D.values[i+1])-Math.log2(D.values[i]));
   const kg=Math.exp(Math.log(D.kg[i])*(1-t)+Math.log(D.kg[i+1])*t),key=D.body[t<.5?i:i+1],b=D.bodies[key];
   if(stage)stage.show(key,Math.cbrt(kg/b.kg));
-  $('#kg').textContent=mass(kg);$('#body').textContent=pl(legs(key),'нога','ноги','ног')+', '+(key.includes('/fur/')?'шерсть':'чешуя');
+  $('#kg').textContent=mass(kg);$('#body').textContent=T.n(legs(key),'нога')+', '+T(key.includes('/fur/')?'шерсть':'чешуя');
   $('#gout').textContent=fmt(g,2)+' g';$('#gravity').style.setProperty('--w',weight(g));input.setAttribute('aria-valuetext',`${fmt(g,2)} g, ${mass(kg)}`);
 }
 const set=(x,move)=>{g=Math.max(D.values[0],Math.min(D.values[D.values.length-1],x));if(!move)input.value=1000*pos(g);draw();};
@@ -54,7 +52,7 @@ const own=S.planets.filter(p=>p.cast),world=$('#world'),tags=$('#tags');
 world.style.height=(own.length*115)+'vh';
 $('#steps').innerHTML=own.map((p,i)=>`<button type="button" data-step="${i}">${esc(short(p))}</button>`).join('');
 $('#told').innerHTML=own.map((p,i)=>{const a=p.cast.animals[0];
-  return `<div data-told="${i}" hidden><h3>${esc(p.title)}</h3><p>${fmt(p.surfaceC)} °C, ${atm(p.environment.pressurePa)}, тяжесть ${fmt(grav(p),2)} g. Самое крупное травоядное весит ${mass(a.kg)}.</p><a href="atlas/#${esc(p.slug)}">Смотреть всех: ${pl(p.animals,'вид','вида','видов')} животных</a></div>`;}).join('');
+  return `<div data-told="${i}" hidden><h3>${esc(name(p))}</h3><p>${T('{t} °C, {p}, тяжесть {g} g. Самое крупное травоядное весит {m}.',{t:fmt(p.surfaceC),p:atm(p.environment.pressurePa),g:fmt(grav(p),2),m:mass(a.kg)})}</p><a href="atlas/#${esc(p.slug)}">${T('Смотреть всех: {n}',{n:T.n(p.animals,'вид животных')})}</a></div>`;}).join('');
 let at=-1,scene=null;
 function step(i){
   if(i===at)return;at=i;
@@ -71,17 +69,17 @@ step(0);addEventListener('scroll',onScroll,{passive:true});
 new IntersectionObserver(async(es,io)=>{
   if(!es.some(e=>e.isIntersecting))return;io.disconnect();
   try{const m=await import('./diorama.js');scene=await m.mount({canvas:$('#scene'),veil:$('#veil'),tags,planets:own,star,srgb,mix,calm,
-      label:a=>`${esc(a.label)} <span>${mass(a.kg)}</span>`});scene.show(at);onScroll();}
+      label:a=>`${esc(T(a.label))} <span>${mass(a.kg)}</span>`});scene.show(at);onScroll();}
   catch(e){console.warn(e);flat();}
 },{rootMargin:'40% 0px'}).observe(world);
 // No WebGL: the same animals as pictures.
 function flat(){$('#veil').style.opacity=1;tags.innerHTML='';scene={along(){},show(i){tags.innerHTML='';const box=document.createElement('div');box.style.cssText='position:absolute;inset:auto 0 12%;display:flex;justify-content:center;height:46%';
-  box.innerHTML=own[i].cast.animals.map(a=>`<img alt="${esc(a.label)}" src="${esc(a.png)}" style="height:100%;object-fit:contain;flex:0 1 30%">`).join('');tags.append(box);}};scene.show(at);}
+  box.innerHTML=own[i].cast.animals.map(a=>`<img alt="${esc(T(a.label))}" src="${esc(a.png)}" style="height:100%;object-fit:contain;flex:0 1 30%">`).join('');tags.append(box);}};scene.show(at);}
 }
 
 {
 if(G&&!calm)for(const im of document.querySelectorAll('.tall'))G.fromTo(im.querySelector('div'),{y:60},{y:0,ease:'none',scrollTrigger:{trigger:im,start:'top bottom',end:'bottom bottom',scrub:true}});
 }
-$('#date').textContent=S.date;
+$('#date').textContent=new Date(S.date+'T12:00').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'});
 if(document.fonts&&G)document.fonts.ready.then(()=>ScrollTrigger.refresh());
 }

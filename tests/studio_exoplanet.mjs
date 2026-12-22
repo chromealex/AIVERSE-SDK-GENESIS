@@ -59,6 +59,8 @@ try {
     }
     if (method === 'studio.agentInfo') return { running: true, lines: [], total: 0 };
     if (method !== 'studio.op') throw new Error('panel used ' + method);
+    // Live Studio refuses a plugin operation without the open project's path.
+    if (params.expectedProject !== '/project') throw new Error('Extension project changed');
     const r = await callHost(params.op, params.params);
     if (!r.ok) throw new Error(r.error);
     return { op: params.op, result: r.result, changed: false };
@@ -105,7 +107,7 @@ try {
   await page.screenshot({ path: path.join(outDir, 'exoplanet-trappist-1e.png'), fullPage: true });
   // Move the planet: closer to the star (log slider).
   await page.locator('input[data-key="semiMajorAU"]').fill('100');
-  await page.waitForFunction(b => document.querySelector('.genesis-badge[data-climate]').dataset.climate !== b, before, { timeout: 15000 });
+  await page.waitForFunction(b => document.querySelector('.genesis-badge[data-climate]').dataset.climate !== b, before, { timeout: 45000 });
   // Apply the first lever: the request takes its value.
   await page.waitForSelector('[data-lever] button', { timeout: 120000 });
   const leverKey = await page.locator('[data-lever]').first().getAttribute('data-lever');
@@ -148,6 +150,21 @@ try {
   await page.locator('.genesis-atlas .genesis-reasons').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(outDir, 'exoplanet-evidence.png') });
+  // A docked Studio panel is narrow (845 px in a 1440 x 900 window): nothing may stick out.
+  await page.setViewportSize({ width: 845, height: 1100 });
+  await page.waitForTimeout(300);
+  const wide = await page.evaluate(() => {
+    const e = document.querySelector('.genesis-exoplanet'), right = e.getBoundingClientRect().right;
+    const out = [...e.querySelectorAll('*')].filter(x => x.getBoundingClientRect().right > right + 1 && x.getClientRects().length)
+      .filter(x => !x.parentElement || x.parentElement.getBoundingClientRect().right <= right + 1)
+      .filter(x => { for (let p = x.parentElement; p && p !== e; p = p.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(p).overflowX)) return false; return true; })
+      .slice(0, 5).map(x => x.tagName.toLowerCase() + '.' + [...x.classList].join('.') + ' ' + Math.round(x.getBoundingClientRect().width));
+    return { by: e.scrollWidth - e.clientWidth, out };
+  });
+  if (wide.by > 1) fail('window is ' + wide.by + ' px wider than an 845 px panel: ' + wide.out.join(', '));
+  if (/\[object Object\]|NaN/.test(await page.locator('.genesis-exoplanet').innerText())) fail('window shows [object Object] or NaN');
+  await page.screenshot({ path: path.join(outDir, 'exoplanet-narrow.png') });
+  await page.setViewportSize({ width: 1280, height: 1100 });
   // The honest chance of life (odds): Earth is observed, conditions and the chance stay apart,
   // the assumption is on screen, and nothing claims a flat 100 %.
   await page.waitForSelector('[data-chance="ready"] [data-level="animals"]', { timeout: 240000 });

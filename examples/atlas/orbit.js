@@ -431,9 +431,10 @@ function invert(m) { // general 4x4
   return o; }
 const FACES = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
 
+const word = t => window.T ? window.T(t) : t;   // i18n.js of the site, when the page has it
 function distanceText(m) {
-  const f = (v, d) => v.toLocaleString("ru-RU", { maximumFractionDigits: d });
-  return m >= 1e5 ? f(Math.round(m / 1e4) * 10, 0) + " км" : m >= 1e4 ? f(m / 1e3, 0) + " км" : m >= 1e3 ? f(m / 1e3, 1) + " км" : m >= 10 ? f(m, 0) + " м" : m >= 1 ? f(m, 1) + " м" : f(m * 100, 0) + " см";
+  const f = (v, d) => v.toLocaleString(window.T ? window.T.locale : "ru-RU", { maximumFractionDigits: d });
+  return m >= 1e5 ? f(Math.round(m / 1e4) * 10, 0) + " " + word("км") : m >= 1e4 ? f(m / 1e3, 0) + " " + word("км") : m >= 1e3 ? f(m / 1e3, 1) + " " + word("км") : m >= 10 ? f(m, 0) + " " + word("м") : m >= 1 ? f(m, 1) + " " + word("м") : f(m * 100, 0) + " " + word("см");
 }
 
 /* ---------- the view -------------------------------------------------------------------------------- */
@@ -593,10 +594,10 @@ class View {
   air() { const s = this.sky; this.f("uRg", this.R); this.f("uRt", s.Rt); this.f("uHr", s.Hr); this.f("uHm", s.Hm); this.v3("uBr", s.Br); this.v3("uBms", s.Bms); this.v3("uBme", s.Bme); this.v3("uBo", s.Bo); this.v3("uSunE", this.sunE); this.tex("uTrans", this.trans); this.tex("uMulti", this.multi); }
   describe() {
     const g = this.g, m = [], c = []; if (g.caption) return g.caption;
-    m.push("размер", "воздух", "свет звезды"); if (g.sea !== "none") m.push(g.sea === "ice" ? "лёд" : "доля моря и льда"); if (g.shares.cloud > .01) m.push("облачность"); m.push("климат"); if (g.color !== "measured") m.push("цвет грунта"); if (g.plants.ground || g.plants.canopy) m.push("растения и их цвет");
-    if (g.relief !== "measured") c.push(g.rocky ? "расположение материков и гор" : "рисунок облаков");  if (g.rocky) c.push("детали мельче 20 км"); if (g.shares.cloud > .01 && g.rocky) c.push("рисунок облаков");
-    const seen = g.relief !== "measured" ? "" : g.color === "measured" ? "По измерениям: рельеф (MOLA) и цвет поверхности (Viking). " : g.name === "Venus" ? "По измерениям: рельеф под облаками (Magellan). " : "По измерениям: рельеф (NASA). ";
-    return seen + "Из модели: " + m.join(", ") + ". Условно: " + c.join(", ") + ".";
+    m.push(word("размер"), word("воздух"), word("свет звезды")); if (g.sea !== "none") m.push(g.sea === "ice" ? word("лёд") : word("доля моря и льда")); if (g.shares.cloud > .01) m.push(word("облачность")); m.push(word("климат")); if (g.color !== "measured") m.push(word("цвет грунта")); if (g.plants.ground || g.plants.canopy) m.push(word("растения и их цвет"));
+    if (g.relief !== "measured") c.push(g.rocky ? word("расположение материков и гор") : word("рисунок облаков"));  if (g.rocky) c.push(word("детали мельче 20 км")); if (g.shares.cloud > .01 && g.rocky) c.push(word("рисунок облаков"));
+    const seen = g.relief !== "measured" ? "" : g.color === "measured" ? word("По измерениям: рельеф (MOLA) и цвет поверхности (Viking).") + " " : g.name === "Venus" ? word("По измерениям: рельеф под облаками (Magellan).") + " " : word("По измерениям: рельеф (NASA).") + " ";
+    return seen + word("Из модели:") + " " + m.join(", ") + word(". Условно:") + " " + c.join(", ") + ".";
   }
 
   /* ----- camera: a point on the ground, a distance to it, a tilt and a heading ----- */

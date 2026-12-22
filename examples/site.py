@@ -270,6 +270,7 @@ def build(a):
     shutil.copy(a.atlas / "planets.js", atlas)
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
+    shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
     if (HERE / "atlas" / "plants").is_dir():      # what orbit.js loads near the ground
         shutil.copytree(HERE / "atlas" / "plants", atlas / "plants")
     page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")
@@ -311,7 +312,7 @@ def build(a):
             (a.out / "lib" / name).write_text("", encoding="utf-8")
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
-    site = {"date": datetime.date.today().strftime("%d.%m.%Y"), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
+    site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
