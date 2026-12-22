@@ -211,14 +211,14 @@ def planks():
     joint = np.abs(((y / SIDE + own[row, 0]) % 1) - .5) * SIDE
     seam = np.maximum(seam, sm(4, 1.5, joint))
     # Borers left the harder grain standing and ate through in places, down to the steel of the deck.
-    eaten = sm(.30, .75, fractal(130, 54, 5, 2.2) + .35 * (own[row, 1] - .5) + .22 * grain)
+    eaten = sm(.42, .85, fractal(60, 54, 5, 2.2) + .35 * (own[row, 1] - .5) + .22 * grain)
     cup = (across - .5) ** 2 * .010
     h = (.012 + cup + .0045 * grain * (1 - eaten) + .004 * (own[row, 2] - .5) - .010 * seam * (1 - eaten) - .034 * eaten + .003 * fractal(20, 55, 4) * eaten).astype(np.float32)
     wood = mix(rgb(.115, .092, .066), rgb(.235, .20, .150), np.clip(.5 + .45 * grain + .5 * (own[row, 3] - .5), 0, 1)[..., None])
     c = mix(wood, rgb(.02, .018, .016), (seam * .85)[..., None])
     c = mix(c, mix(BROWN, OCHRE, sm(-.6, .9, fractal(40, 56, 5))[..., None]) * .8, eaten[..., None])
     k = sm(.0, .8, fractal(200, 57, 4) + .5 * eaten - .15)[..., None]
-    return metres, h, mix(c, PALE * .95, k * .75), .9 + 0 * h
+    return metres, h, mix(c, PALE * .95, k * .12), .9 + 0 * h      # a strong bloom would repeat every metre and a half over a whole deck
 
 
 def litter():
