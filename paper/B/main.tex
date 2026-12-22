@@ -52,14 +52,14 @@ environment allows each step (``gated'', after \citealt{mills25}) and conditione
 (``hard steps'', after \citealt{carter83} and \citealt{snyderbeattie21}). Gated, the model recovers
 the dates of Earth's Great Oxidation, eukaryotes and animals from its own clocks, and each step's
 recorded wait falls inside the prediction made from the other four; Earth's chance of having
-intelligence by now is 0.28. Under hard steps 83\,\% of the posterior makes Earth's outcome a
+intelligence by now is 0.28. Under hard steps 83--89\,\% of the posterior makes Earth's outcome a
 less-than-1\,\% event, as \citet{snyderbeattie21} found. For an Earth twin the two readings differ by
 a factor of 4--21 in the chance of animals and intelligence, but agree on where it is largest:
 stars of 0.3--0.6\,$\Msun$, with roughly three to four times as much liquid-water time as the solar twin.
 In the baseline sample, twins around stars below 0.3\,$\Msun$, TRAPPIST-1\,e and Proxima\,b reach
 oxygenic photosynthesis but never reach animal-grade oxygen within 20\,Gyr. Proxima\,b is sensitive
 to atmospheric retention. Omitting LTT~1445~A\,b from that calibration raises the chance of
-animals on Proxima\,b from zero to 0.40 gated and 0.08 under hard steps. Dating life to 4.1\,Ga
+animals on Proxima\,b from zero to 0.40 gated and 0.07 under hard steps. Dating life to 4.1\,Ga
 changes little; dating oxygenic photosynthesis to 3.7\,Ga removes one hard step and brings the Great
 Oxidation too early.
 \end{abstract}
@@ -143,7 +143,7 @@ follows the Great Oxidation after a further $D_2$. Atmospheric oxygen is bistabl
 \citep{goldblatt06}, so a delay with a threshold describes it better than a smooth curve; $D_1$ and
 $D_2$ are lognormal with medians measured on Earth's own oxygen clock between its recorded events
 (first oxygen 3.2\,Ga, Great Oxidation 2.33\,Ga, Neoproterozoic rise 0.85\,Ga;
-\citealt{planavsky14,poulton21,lyons14}): 0.36 and 0.95 Earth-oxygen-clock Gyr, with
+\citealt{planavsky14,poulton21,lyons14}): 0.37 and 0.96 Earth-oxygen-clock Gyr, with
 $\sigma_{\ln}=0.5$ and 0.25. A planet with a weaker oxygen source than Earth's (fewer usable photons,
 more outgassing) thus needs more years for the same step.
 
@@ -179,9 +179,12 @@ by sequential importance sampling: each wait is drawn conditioned on ending with
 window and the path is weighted by that chance, with 32 delay draws per rate set.
 
 Both posteriors are sampled by importance sampling from the prior (a Latin hypercube of 65\,536 rate
-sets) and resampled to 512 equally weighted sets; the effective sample sizes are 534 (gated) and
-11\,604 (hard). Predictions for a planet average 16 histories per rate set and use the same
-conditional sampling, so a probability of $10^{-6}$ is resolved rather than returned as zero.
+sets) and resampled to 512 equally weighted sets; the effective sample sizes are 530 (gated) and
+11\,206 (hard). The likelihood averages 1024 of Earth's histories drawn from the record intervals,
+and the selection term of each hard-steps rate set is estimated from its own 32 histories, so that
+the error of that estimate does not repeat across the sample. Predictions for a planet average 16
+histories per rate set and use the same conditional sampling, so a probability of $10^{-6}$ is
+resolved rather than returned as zero. Section~\ref{sec:seeds} gives the Monte Carlo spread.
 Everything is deterministic: integer seeds, a platform-independent \texttt{exp}/\texttt{log}, and
 fixed summation order, so the data of every figure are byte-identical in the engine's fixed- and
 floating-point modes.
@@ -191,14 +194,16 @@ floating-point modes.
 
 The model's Earth (paper~A) opens its window at 0.17\,Gyr and runs away at 5.75\,Gyr, 1.2\,Gyr from
 now, within the 0.8--1.3\,Gyr assumed by \citet{snyderbeattie21}. The learnt expected waits are in
-Figure~\ref{fig:waits}. Gated, life (0.05\,Gyr, 16--84\,\% 0.005--0.46) and animals (0.02\,Gyr) are
+Figure~\ref{fig:waits}. Gated, life (0.05\,Gyr, 16--84\,\% 0.005--0.58) and animals (0.03\,Gyr) are
 fast; oxygenic photosynthesis (0.9\,Gyr), complex cells (0.8\,Gyr) and intelligence (0.9\,Gyr) take
 about a billion years. With observer selection the same record allows expected waits of tens to
-hundreds of Gyr for oxygenic photosynthesis (median 18.5\,Gyr), complex cells (7\,Gyr) and intelligence
-(23\,Gyr), while abiogenesis and animals stay fast in the median: the record pins steps that came
-quickly, not ones that took long \citep{spiegel12,snyderbeattie21}. For 83\,\% of the hard-steps
-rate sets the chance that Earth's chain finishes inside Earth's window is below 1\,\%, against 3\,\%
-of the gated sets; \citet{snyderbeattie21} report over 90\,\% for comparable models with a much
+hundreds of Gyr for oxygenic photosynthesis (median 16\,Gyr, 16--84\,\% 1--230), complex cells
+(10\,Gyr) and intelligence (15\,Gyr), while abiogenesis and animals stay fast in the median (0.2\,Gyr):
+the record pins steps that came quickly, not ones that took long \citep{spiegel12,snyderbeattie21}.
+These hard-steps medians sit in posteriors three decades wide and move by up to a factor of two
+with the random seed (Section~\ref{sec:seeds}). For 83\,\% of the hard-steps
+rate sets (83--89\,\% over seeds) the chance that Earth's chain finishes inside Earth's window is
+below 1\,\%, against 2--4\,\% of the gated sets; \citet{snyderbeattie21} report over 90\,\% for comparable models with a much
 wider prior (Section~\ref{sec:prior}).
 
 \colfig{fig1-waits}{fig:waits}{Expected wait (1/rate) of each chance step learnt from Earth's
@@ -206,12 +211,13 @@ record: median, 16--84\,\% (thick) and 2.5--97.5\,\% (thin) of the posterior, ga
 observer selection (orange). Dashed: length of Earth's habitable window.}
 
 Run forward on Earth's own clocks, the gated posterior recovers the dates it was not given as
-such (Figure~\ref{fig:earth}): the Great Oxidation at 2.03\,Gyr (16--84\,\%: 1.37--3.14; record
-2.14--2.35), complex cells at 2.68 (1.62--3.93; record 2.67--2.97), animal-grade oxygen at 3.66
-(3.23--4.45; record 3.57--3.87) and animals at 3.79 (3.28--4.70; record 3.77--4.00). These dates come
+such (Figure~\ref{fig:earth}): the Great Oxidation at 2.05\,Gyr (16--84\,\%: 1.38--3.16; record
+2.14--2.35), complex cells at 2.72 (1.64--3.97; record 2.67--2.97), animal-grade oxygen at 3.67
+(3.24--4.48; record 3.57--3.87) and animals at 3.81 (3.29--4.76; record 3.77--4.00). These dates come
 out of the oxygen clock and the waits together; only the delay medians were measured between
 recorded events. Earth's chance of intelligence by today is 0.28 (0.44 before the window closes)
-gated, and 0.014 (0.026) with observer selection.
+gated, and 0.011 (0.021) with observer selection; over eight seeds these are 0.24--0.31 and
+0.007--0.016.
 
 \paperfig{fig2-earth}{fig:earth}{Earth: probability that each step has happened by each age, gated
 (left) and with observer selection (right), on the model's own clocks. Bars at the top: Earth's
@@ -223,9 +229,10 @@ A single history allows no independent test, but it allows a partial one: treat 
 exchangeable, learn the rates from four of them, predict the fifth step's wait from the pooled
 posterior of the other four, and see where Earth's recorded wait falls in that prediction
 (Figure~\ref{fig:holdout}). Gated, the probability-integral transform of every recorded wait overlaps
-5--95\,\%: life 0.07--0.63, oxygenic photosynthesis 0.54--0.82, complex cells 0.60--0.74, animals
-0.01--0.51, intelligence 0.70--0.75. With observer selection the predictions are much wider and the
-record sits in their lower half (0.04--0.31 for life, 0.44--0.47 for intelligence). The test passes
+5--95\,\%: life 0.06--0.63, oxygenic photosynthesis 0.53--0.82, complex cells 0.59--0.74, animals
+0.01--0.53, intelligence 0.70--0.75. With observer selection the predictions are much wider and the
+record sits in their lower half (0.02--0.28 for life, 0.39--0.42 for intelligence). Every step passes
+under both readings for all eight seeds of Section~\ref{sec:seeds}. The test passes
 for both readings, so it cannot tell them apart; it does show that no step of Earth's history is an
 outlier relative to the others under either.
 
@@ -235,10 +242,12 @@ four steps (16--84\,\% bar, median circle), against Earth's record (black).}
 \subsection{Dependence on the prior}\label{sec:prior}
 
 Table~\ref{tab:prior} varies the slowest expected wait the prior allows. Gated, Earth's chance of
-intelligence by today stays at 0.25--0.33 from 10 to $10^5$\,Gyr: the record dominates. With observer
-selection it falls from 0.18 to 0.002 and the share of rate sets that make Earth's outcome rare
-rises from 1 to 97\,\%: the hard-steps conclusion is, as \citet{snyderbeattie21} discuss, a statement
-about the prior's slow end that Earth's record cannot constrain.
+intelligence by today stays at 0.25--0.32 from 10 to $10^5$\,Gyr: the record dominates. With observer
+selection it falls from 0.18 to 0.004 and the share of rate sets that make Earth's outcome rare
+rises from 2 to 97\,\%: the hard-steps conclusion is, as \citet{snyderbeattie21} discuss, a statement
+about the prior's slow end that Earth's record cannot constrain. Below 0.01 the hard-steps chances
+carry a Monte Carlo spread of about $\pm25$\,\% (Section~\ref{sec:seeds}), so the last two rows do
+not differ.
 
 \begin{deluxetable*}{rlccc}
 \tablecaption{Earth under each reading as the prior's slowest expected wait changes: share of rate
@@ -246,16 +255,52 @@ sets with $<$1\,\% chance of intelligence in Earth's window, and Earth's chance 
 intelligence by today (from \texttt{data/tab1-prior.csv}).\label{tab:prior}}
 \tablehead{\colhead{Slowest (Gyr)} & \colhead{Reading} & \colhead{Rare share} & \colhead{Animals} & \colhead{Intelligence}}
 \startdata
-10 & gated & 0.00 & 0.60 & 0.33\\
-10 & hard & 0.01 & 0.43 & 0.18\\
-100 & gated & 0.02 & 0.53 & 0.27\\
-100 & hard & 0.50 & 0.15 & 0.045\\
-1000 & gated & 0.03 & 0.53 & 0.28\\
-1000 & hard & 0.83 & 0.067 & 0.014\\
-$10^4$ & gated & 0.04 & 0.51 & 0.25\\
-$10^4$ & hard & 0.94 & 0.033 & 0.007\\
-$10^5$ & gated & 0.04 & 0.51 & 0.26\\
-$10^5$ & hard & 0.97 & 0.021 & 0.002\\
+10 & gated & 0.00 & 0.60 & 0.32\\
+10 & hard & 0.02 & 0.42 & 0.18\\
+100 & gated & 0.02 & 0.52 & 0.27\\
+100 & hard & 0.52 & 0.15 & 0.043\\
+1000 & gated & 0.04 & 0.51 & 0.28\\
+1000 & hard & 0.83 & 0.059 & 0.011\\
+$10^4$ & gated & 0.03 & 0.49 & 0.25\\
+$10^4$ & hard & 0.93 & 0.033 & 0.005\\
+$10^5$ & gated & 0.03 & 0.52 & 0.27\\
+$10^5$ & hard & 0.97 & 0.017 & 0.004\\
+\enddata
+\end{deluxetable*}
+
+\subsection{Monte Carlo spread}\label{sec:seeds}
+
+Every number above comes from one fixed seed. Table~\ref{tab:seeds} repeats the main ones with eight
+seeds of the same sampler (prior draws, Earth's histories, delays and prediction paths; data in
+\texttt{data/tab3-seeds.csv}, \texttt{genesis\_paperb <dir> seeds}). Gated numbers move by a few per
+cent. Under hard steps, chances move by up to $\pm$40\,\% of their value and the median waits of the
+slow steps by up to a factor of two: their posteriors span three decades, so their medians are not
+well defined, and only the range and the order of magnitude should be read. A first version of the
+sampler drew the selection term of all rate sets from one shared set of 32 histories and the
+likelihood from 256 of Earth's histories; the 16\,\% point of Earth's chance of life then moved
+between 0.03 and 0.27 with the seed. Independent selection histories per rate set and 1024 Earth
+histories bring it to 0.05--0.11. With 4096 Earth histories the spread stayed the same, and in the
+first version neither a four times larger prior sample nor four times more posterior draws and paths
+narrowed it: the shared histories were the cause.
+
+\begin{deluxetable*}{lcccc}
+\tablecaption{Monte Carlo spread: the paper's seed and the range over eight seeds of the sampler, for
+each reading (from \texttt{data/tab3-seeds.csv}).\label{tab:seeds}}
+\tablehead{\colhead{Quantity} & \colhead{Gated} & \colhead{Gated, 8 seeds} & \colhead{Hard} & \colhead{Hard, 8 seeds}}
+\startdata
+Earth: intelligence by today & 0.276 & 0.242--0.308 & 0.011 & 0.007--0.016\\
+Earth: intelligence before the window closes & 0.439 & 0.396--0.470 & 0.021 & 0.013--0.031\\
+Earth: animals by today & 0.51 & 0.51--0.57 & 0.06 & 0.05--0.08\\
+Earth: life by today, 16\,\% of rate sets & 1.00 & 1.00--1.00 & 0.07 & 0.05--0.11\\
+Share of rate sets with Earth rare & 0.04 & 0.02--0.04 & 0.83 & 0.83--0.89\\
+Earth: Great Oxidation, median (Gyr) & 2.05 & 2.00--2.19 & 2.27 & 2.27--2.53\\
+Wait for life, median (Gyr) & 0.05 & 0.02--0.05 & 0.24 & 0.17--0.78\\
+Wait for oxygenic photosynthesis, median (Gyr) & 0.94 & 0.94--1.10 & 15.9 & 13.1--23\\
+Wait for intelligence, median (Gyr) & 0.93 & 0.86--1.10 & 14.9 & 14.1--27\\
+Kepler-452\,b: animals today & 0.46 & 0.36--0.51 & 0.05 & 0.04--0.07\\
+Kepler-186\,f: animals ever & 0.42 & 0.30--0.53 & 0.08 & 0.06--0.10\\
+Twin at 0.4\,$\Msun$: animals ever & 0.90 & 0.89--0.91 & 0.21 & 0.17--0.22\\
+Twin at 1.0\,$\Msun$: animals ever & 0.64 & 0.63--0.68 & 0.08 & 0.06--0.10\\
 \enddata
 \end{deluxetable*}
 
@@ -267,11 +312,12 @@ the older claims: life by 4.1\,Ga \citep{bell15} and oxygenic photosynthesis by 
 measured from 3.7\,Ga, as an oxygenic biosphere that old would demand.
 
 Earlier life changes almost nothing: the step was already fast, and Earth's chance of intelligence by
-today moves from 0.28 to 0.25 gated and stays at 0.014 under hard steps. Earlier oxygenic
+today moves from 0.28 to 0.26 gated and from 0.011 to 0.017 under hard steps, within the seed spread
+of the latter. Earlier oxygenic
 photosynthesis matters more. The step becomes near-instant under both readings, so hard steps keep two
 slow steps (complex cells and intelligence) instead of three, the share of rate sets that make Earth
-rare falls from 83 to 64--67\,\%, and an Earth twin of a Sun-like star gets animals with 0.24--0.28
-instead of 0.09. Gated, the Great Oxidation then comes too early: 1.43\,Gyr with the delay kept,
+rare falls from 83 to 66--71\,\%, and an Earth twin of a Sun-like star gets animals with 0.22--0.26
+instead of 0.08. Gated, the Great Oxidation then comes too early: 1.43\,Gyr with the delay kept,
 0.7\,Gyr before the record, and 1.82\,Gyr with the longer delay, still 0.3\,Gyr early. The model's
 oxygen clock cannot hold an oxygenic biosphere 1.4\,Gyr before the Great Oxidation without a sink it
 lacks; the 3.7\,Ga date and the model are in tension, which is why the main results use 3.0\,Ga. The
@@ -286,16 +332,16 @@ Earth twin's chance of animals ever at 0.4 and 1.0\,$M_\odot$ (from \texttt{data
 \tablehead{\colhead{Dates} & \colhead{Reading} & \colhead{Rare share} & \colhead{Oxidation} & \colhead{Animals} &
 \colhead{Intelligence} & \colhead{Twin 0.4} & \colhead{Twin 1.0}}
 \startdata
-baseline & gated & 0.03 & 2.03 & 3.79 & 0.281 & 0.89 & 0.65\\
-baseline & hard & 0.83 & 2.28 & 4.03 & 0.014 & 0.22 & 0.09\\
-life 4.1\,Ga & gated & 0.03 & 2.14 & 3.86 & 0.247 & 0.88 & 0.62\\
-life 4.1\,Ga & hard & 0.82 & 2.29 & 4.05 & 0.014 & 0.23 & 0.10\\
-oxygenic 3.7\,Ga & gated & 0.01 & 1.43 & 3.62 & 0.404 & 0.95 & 0.79\\
-oxygenic 3.7\,Ga & hard & 0.64 & 1.45 & 3.65 & 0.052 & 0.44 & 0.28\\
-oxygenic 3.7\,Ga, delay & gated & 0.01 & 1.82 & 3.79 & 0.355 & 0.95 & 0.77\\
-oxygenic 3.7\,Ga, delay & hard & 0.67 & 1.85 & 3.90 & 0.049 & 0.40 & 0.24\\
-both, delay & gated & 0.00 & 1.82 & 3.80 & 0.347 & 0.95 & 0.77\\
-both, delay & hard & 0.67 & 1.85 & 3.93 & 0.043 & 0.40 & 0.24\\
+baseline & gated & 0.04 & 2.05 & 3.81 & 0.276 & 0.90 & 0.64\\
+baseline & hard & 0.83 & 2.27 & 4.04 & 0.011 & 0.21 & 0.08\\
+life 4.1\,Ga & gated & 0.03 & 2.13 & 3.84 & 0.258 & 0.90 & 0.64\\
+life 4.1\,Ga & hard & 0.82 & 2.27 & 4.00 & 0.017 & 0.22 & 0.09\\
+oxygenic 3.7\,Ga & gated & 0.01 & 1.43 & 3.61 & 0.423 & 0.96 & 0.82\\
+oxygenic 3.7\,Ga & hard & 0.67 & 1.46 & 3.66 & 0.043 & 0.42 & 0.26\\
+oxygenic 3.7\,Ga, delay & gated & 0.01 & 1.82 & 3.78 & 0.372 & 0.95 & 0.79\\
+oxygenic 3.7\,Ga, delay & hard & 0.66 & 1.85 & 3.89 & 0.040 & 0.42 & 0.25\\
+both, delay & gated & 0.01 & 1.82 & 3.78 & 0.351 & 0.94 & 0.78\\
+both, delay & hard & 0.71 & 1.86 & 3.91 & 0.039 & 0.38 & 0.22\\
 \enddata
 \end{deluxetable*}
 
@@ -308,18 +354,19 @@ Figure~\ref{fig:planets} shows the catalogue planets with some liquid water duri
 20\,Gyr. The comparison age is the catalogue age or 4.57\,Gyr if unknown. The model sets
 the current probabilities to zero after the window closes, as on Teegarden's star~b.
 Kepler-452\,b (6.0\,Gyr) is the only planet besides Earth with an appreciable chance of
-animals today (0.48 gated, 0.062 hard). TOI-700\,d and Kepler-442\,b reach animals within
-their windows with probability 0.88 and 0.91 gated (0.21 and 0.24 hard), but neither has
-reached that step at its comparison age in our samples.
+animals today (0.46 gated, 0.055 hard; 0.36--0.51 and 0.04--0.07 over seeds). TOI-700\,d and
+Kepler-442\,b reach animals within their windows with probability 0.88 and 0.92 gated (0.19 and 0.23
+hard), but neither has reached that step at its comparison age in our samples.
 
 On Proxima\,b and TRAPPIST-1\,f the gated probabilities of oxygenic photosynthesis by now
-are 0.83 and 0.89, and those of the Great Oxidation are 0.30 and 0.51. Neither reaches
+are 0.83 and 0.89, and those of the Great Oxidation are 0.29 and 0.50 (0.16--0.30 and 0.31--0.50 over
+seeds). Neither reaches
 animal-grade oxygen in the baseline runs. TRAPPIST-1\,e accumulates 4.83\,Gyr of liquid
 water before losing its air at 10.75\,Gyr. Its gated probability of the Great Oxidation
-is below 0.01. With the frozen-planet outgassing model of paper~A, TRAPPIST-1\,g has
-19.83\,Gyr of liquid water but only 3.08\,Gyr above the productivity threshold for the
-light clock. Kepler-186\,f has 17.75\,Gyr on both clocks and a late chance of animals
-(0.172 gated, 0.030 hard). The probability of animals at its current age of 4\,Gyr
+is below 0.01 (at most 0.04 over seeds). With the frozen-planet outgassing model of paper~A, TRAPPIST-1\,g has
+19.83\,Gyr of liquid water but only 3.58\,Gyr above the productivity threshold for the
+light clock. Kepler-186\,f has 19.83\,Gyr on both clocks and a late chance of animals
+(0.42 gated, 0.078 hard; 0.30--0.53 and 0.06--0.10 over seeds). The probability of animals at its current age of 4\,Gyr
 remains zero in both samples.
 
 \paperfig{fig4-planets}{fig:planets}{Catalogue planets that ever hold liquid water: probability of
@@ -331,17 +378,17 @@ before the window closes or 20\,Gyr, gated (blue) and with observer selection (o
 We keep Earth's posterior fixed and change one assumption at a time
 (\texttt{data/sensitivity.csv}). Using the atmospheric retention fit without LTT~1445~A\,b
 extends liquid water on Proxima\,b from 14.84 to 19.59\,Gyr. Its probability of animals
-within 20\,Gyr rises from zero to 0.404 gated and 0.078 hard. The baseline verdict for
+within 20\,Gyr rises from zero to 0.40 gated and 0.072 hard. The baseline verdict for
 this planet thus depends on the atmospheric calibration.
 
 We also move cool-star planets inward to raise the incident flux by factors of
 $0.2695/0.244$ and $0.2962/0.244$, spanning the two outer-edge discrepancies at
 3400\,K in paper~A. These hypothetical orbits also change the irradiation history and
-tidal environment. Kepler-186\,f's gated probability of animals rises to 0.69 and 0.81,
-while TOI-700\,d's falls to 0.37 and zero. In a separate pessimistic test we exclude
+tidal environment. Kepler-186\,f's gated probability of animals rises to 0.74 and 0.83,
+while TOI-700\,d's falls to 0.29 and zero. In a separate pessimistic test we exclude
 thaws within 25\,K of the melting threshold on locked planets with at least half the air
-by volume in CO$_2$. Kepler-186\,f then has 7.5\,Gyr of liquid water and no animals in the
-sample. We chose the margin from the dry THAI Ben2 discrepancy. Its transfer to the
+by volume in CO$_2$. Kepler-186\,f then has 14.1\,Gyr of liquid water and its gated chance of
+animals falls from 0.42 to 0.13. We chose the margin from the dry THAI Ben2 discrepancy. Its transfer to the
 warmest region of a wet planet is speculative. These tests measure sensitivity and
 give neither corrected predictions nor confidence bounds.
 
@@ -354,9 +401,9 @@ Time with liquid water shrinks with mass above 0.6\,$\Msun$ as the star brighten
 lasts 0.3--0.8\,Gyr and the planet holds liquid water for only about 7--8\,Gyr of 20, and its photon-limited
 oxygen clock never reaches the Great Oxidation plus animal-grade oxygen. Between 0.3 and 0.6\,$\Msun$
 the planet accumulates 16--20\,Gyr of liquid water and the oxygen clock still runs: the chance of
-animals before the window closes is 0.77--0.89 gated and 0.17--0.22 hard, against 0.65 and 0.094 for
-the Sun; for intelligence 0.66--0.82 and 0.07--0.10 against 0.43 and 0.0245. The readings differ by a
-factor of 4--8.2 for animals and 8--21 for intelligence, but both place the best odds around
+animals before the window closes is 0.76--0.90 gated and 0.16--0.21 hard, against 0.64 and 0.083 for
+the Sun; for intelligence 0.66--0.83 and 0.06--0.10 against 0.43 and 0.020. The readings differ by a
+factor of 4--8 for animals and 9--21 for intelligence, but both place the best odds around
 0.4--0.6\,$\Msun$, and both are lower for F stars, whose windows close in 4\,Gyr. The hard-steps
 penalty grows with each step because each slow step costs time the short windows do not have.
 

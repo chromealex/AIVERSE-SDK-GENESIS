@@ -12,7 +12,8 @@ Model: `src/ExoplanetBiosphere.h`; test: `tests/ExoplanetBiosphere.cpp`.
 | fig4-planets | catalogue planets: P(step by comparison age), P(animals ever) | `fig4-planets.csv` (planet, hypothesis, now, window, clocks, derived_stage, step, by_now with 16/84 %, ever, date median/16/84) |
 | fig5-stars | Earth twin at 0.78 S_earth (1 Gyr) around 0.1-1.2 M_sun stars | `fig5-stars.csv` (mass, teff, a, window, clocks, hypothesis, step, by_4_57, ever, median) |
 | Table 2 | Earth vs the prior's slowest wait | `tab1-prior.csv` (slowest_gyr, hypothesis, ESS, share_rare, Earth animals/intelligence) |
-| Table 3 | Earth under older dates of life (4.1 Ga) and oxygenic photosynthesis (3.7 Ga) | `tab2-datings.csv` (scenario, hypothesis, ESS, share_rare, 5 wait medians, Earth oxidation/complex/animals medians, intelligence by now/ever, LOO passes, twin 0.4/1.0 M_sun animals ever) |
+| Table 4 | Earth under older dates of life (4.1 Ga) and oxygenic photosynthesis (3.7 Ga) | `tab2-datings.csv` (scenario, hypothesis, ESS, share_rare, 5 wait medians, Earth oxidation/complex/animals medians, intelligence by now/ever, LOO passes, twin 0.4/1.0 M_sun animals ever) |
+| Table 3 | Monte Carlo spread over eight seeds | `tab3-seeds.csv` (seed, draws, paths, hypothesis, quantity, value; long format). Not part of the default run: `genesis_paperb <dir> seeds`, ~25 min on four cores |
 
 Table 1 (the chain and Earth's record) is `biosphere::Record` in the model header.
 
