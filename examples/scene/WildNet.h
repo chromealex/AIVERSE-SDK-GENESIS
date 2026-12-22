@@ -46,7 +46,8 @@ public:
     static constexpr int kMaxPlayers=8;
     // Earlier hosts regenerate different herds when a region streams in.
     // genesis-wild-5: clients say hello with a spare port (host migration).
-    static std::string version() { return "genesis-wild-5"; }
+    // genesis-wild-6: a locked planet's default place is its day side (atlaspick::placeLatitude).
+    static std::string version() { return "genesis-wild-6"; }
     // What every player's world is built from besides the ticket: density, simulation tier, slots,
     // mode, and the realm (weather, fire, villages: on/off, latitude in tenths of a degree, minds).
     struct Settings {

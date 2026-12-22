@@ -105,10 +105,20 @@ inline Pick pick(const Value& atlas,I latitudeTenths=450) {
     return out;
 }
 
-// The place's latitude from GENESIS_SCENE_LATITUDE (tenths of a degree), 450 without it.
+// No latitude was asked for: the planet decides (placeLatitude).
+inline constexpr I kAnyLatitude=100000;
+
+// The latitude of the place, tenths of a degree: the asked one, else 45 N. On a tidally locked
+// planet the biomes count from the terminator (Biome.h: -900 under the star, +900 under the stars),
+// where 45 N is frozen night, so its default place is 45 degrees from the point under the star.
+inline I placeLatitude(I asked,bool locked) {
+    return asked!=kAnyLatitude ? asked : locked ? I(-450) : I(450);
+}
+
+// The asked latitude from GENESIS_SCENE_LATITUDE, kAnyLatitude without it.
 inline I latitudeFromEnv() {
     const char* e=std::getenv("GENESIS_SCENE_LATITUDE");
-    return e && *e ? I(std::atoll(e)) : I(450);
+    return e && *e ? I(std::atoll(e)) : kAnyLatitude;
 }
 
 } // namespace aiverse::genesis::atlaspick

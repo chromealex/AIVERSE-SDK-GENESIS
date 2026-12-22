@@ -3,6 +3,7 @@
 // the same way by the window and by the session check (tests/WildNet.cpp), so that every player
 // of a session builds the same realm from the same settings.
 #include "Wild.h"
+#include "AtlasPick.h"
 #include "Biome.h"
 #include "Landscape.h"
 #include "PlantLife.h"
@@ -29,11 +30,13 @@ inline int placeBiome(const biome::Atlas& at,int latitude) {
 }
 
 // The plants' year at that latitude (PlantLife.h): seasons of the same biome the weather follows.
+// latitude: tenths of a degree, atlaspick::kAnyLatitude for the planet's default place (45 N, or the
+// day side of a tidally locked planet).
 inline plantlife::Calendar plantCalendar(const Spec& spec,int latitude) {
     biome::Planet planet;
     planet.env=spec.environment;
     const auto at=biome::atlas(planet);
-    const int b=placeBiome(at,latitude);
+    const int b=placeBiome(at,int(atlaspick::placeLatitude(latitude,spec.environment.locked!=0)));
     return b>=0 ? plantlife::calendar(at.biomes[std::size_t(b)]) : plantlife::Calendar{};
 }
 
@@ -43,7 +46,7 @@ inline RealmSetup buildRealm(const Spec& spec,living::World& world,int latitude,
     biome::Planet planet;
     planet.env=spec.environment;
     const auto at=biome::atlas(planet);
-    const int b=placeBiome(at,latitude);
+    const int b=placeBiome(at,int(atlaspick::placeLatitude(latitude,spec.environment.locked!=0)));
     const auto climate=b>=0 ? weather::climate(at,b) : weather::climate(spec.environment);
     // The people start as settlers (huts around a hearth) where the land allows it.
     out.mind=settlement::awaken(spec.plans,spec.environment,0x50454f50ULL,sapience::minds(minds.c_str()),sapience::Stage::settler);

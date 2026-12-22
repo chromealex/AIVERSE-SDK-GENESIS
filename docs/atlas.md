@@ -130,7 +130,7 @@ C++: `atlasid::resolve(id, ids, legacyIds)` в `src/AtlasId.h`; в игре — 
 * `genesis_wild` и `genesis_scene` строят животных и растения (план, размер, окраска, поведение
   из плана), а тела запекают из `vector` вида атласа, то есть те же меши, что `examples/atlas.py`
   экспортирует для его формы `mesh`; в консоли — строка `atlas: land biome …` с id видов и форм.
-  Место — `GENESIS_SCENE_LATITUDE` (десятые градуса, 450);
+  Место — `GENESIS_SCENE_LATITUDE` (десятые градуса, 450; на приливно захваченной планете −450, дневная сторона);
 * `kit::read(reply, planet, &error, latitudeTenths)` кладёт их в `planet.animals`/`planet.plants`
   с `id`, `mesh` и `biomes`; все виды атласа — в `planet.atlasAnimals`/`atlasPlants` (например,
   чтобы заселить другие биомы своей карты).

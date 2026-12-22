@@ -157,6 +157,10 @@ int main() {
         // Exoplanet keys next to a catalogue id reach the exoplanet model.
         CHECK(planet(R"({"planet":"trappist-1e")"+pin).plants.empty());
         CHECK(!planet(R"({"planet":"trappist-1e","atmosphere":"retained")"+pin).plants.empty());
+        namespace atlaspick=aiverse::genesis::atlaspick;
+        // The default place: 45 N, or the day side of a tidally locked planet (its +45 is the night).
+        CHECK(atlaspick::placeLatitude(atlaspick::kAnyLatitude,false)==450 && atlaspick::placeLatitude(atlaspick::kAnyLatitude,true)==-450);
+        CHECK(atlaspick::placeLatitude(450,true)==450);
         // A typo is an error, not "outside the world simulation's conditions".
         const auto typo=call(R"({"planet":"kepler-452b","gravityMiliG":900)"+pin);
         CHECK(!typo.ok && typo.error.find("gravityMiliG")!=std::string::npos);

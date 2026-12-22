@@ -175,7 +175,7 @@ after you hunted here".
 ## In genesis_wild
 
 The window steps a realm on its world (`GENESIS_WILD_REALM=0` turns it off). The weather follows
-the biome at `GENESIS_SCENE_LATITUDE` (45 N); cloud, wind and haze go into PRISMA's physical sky,
+the biome at `GENESIS_SCENE_LATITUDE` (45 N; on a tidally locked planet −450, 45° from the point under the star, because its +45 is frozen night); cloud, wind and haze go into PRISMA's physical sky,
 sunlight, ambient and fog follow the cloud, the visibility and eruption ash; a dust storm turns
 the sky, fog and sun to the colour of the planet's own dust (its fine soil, `src/Mineral.h`) and
 drives grains along the ground; frost whitens the bare ground (water or CO2 ice); rain and snow fall

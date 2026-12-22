@@ -1,0 +1,24 @@
+{
+ "name": "TOI-715 b",
+ "distancePc": 42.46,
+ "starTemperatureK": 3075,
+ "starLuminositySun": 0.00461,
+ "starMassSun": 0.225,
+ "starRadiusSun": 0.24,
+ "ageGyr": 6.6,
+ "semiMajorAU": 0.083,
+ "periodDays": 19.288004,
+ "radiusEarth": 1.55,
+ "errors": {
+  "starTemperatureK": 75,
+  "starLuminositySun": 0.00011,
+  "starMassSun": 0.012,
+  "starRadiusSun": 0.012,
+  "ageGyr": [
+   2.2,
+   3.2
+  ],
+  "semiMajorAU": 0.0027,
+  "radiusEarth": 0.064
+ }
+}

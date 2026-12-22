@@ -230,7 +230,7 @@ inline Spec readWorld(const std::string& reply) {
     bool atlasAnimals=false;
     // The atlas's species of this place replace the world's plans (AtlasPick.h).
     if (const auto* atlas=atlaspick::atlasOf(doc)) {
-        const auto pick=atlaspick::pick(*atlas,atlaspick::latitudeFromEnv());
+        const auto pick=atlaspick::pick(*atlas,atlaspick::placeLatitude(atlaspick::latitudeFromEnv(),s.locked!=0));
         s.fromAtlas=true;
         s.atlasLand=pick.land; s.atlasSea=pick.sea;
         s.planned=true;

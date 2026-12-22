@@ -162,8 +162,9 @@ inline Plant plant(const plugins::json::Value& v) {
 } // namespace detail
 
 // Parse a `world` reply. False with a reason in `error` when it is not a world reply this kit reads.
-// latitudeTenths: where the game stands (450 = 45 degrees north), which picks the atlas species.
-inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr,I latitudeTenths=450) {
+// latitudeTenths: where the game stands (450 = 45 degrees north), which picks the atlas species;
+// by default 45 degrees north, or the day side of a tidally locked planet (atlaspick::placeLatitude).
+inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr,I latitudeTenths=atlaspick::kAnyLatitude) {
     plugins::json::Value doc;
     std::string why;
     auto fail=[&](std::string m) { if (error) *error=std::move(m); return false; };
@@ -179,7 +180,7 @@ inline bool read(const std::string& reply,Planet& out,std::string* error=nullptr
     out.simulated=!doc.find("simulated") || doc["simulated"].boolean(true);
     out.env=readEnvironment(doc["planet"]);
     if (const auto* atlas=atlaspick::atlasOf(doc)) {
-        const auto pick=atlaspick::pick(*atlas,latitudeTenths);
+        const auto pick=atlaspick::pick(*atlas,atlaspick::placeLatitude(latitudeTenths,out.env.locked!=0));
         out.landBiome=pick.land; out.seaBiome=pick.sea;
         for (const auto& v:(*atlas)["species"].arr) {
             if (v["kingdom"].str()=="animal") out.atlasAnimals.push_back(detail::atlasAnimal(v,out.env));

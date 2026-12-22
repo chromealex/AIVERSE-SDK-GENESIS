@@ -15,7 +15,7 @@
 //      player for captures; fire: set the land ahead alight and watch, village: walk to the first village),
 //      GENESIS_WILD_REALM=0 no weather, fire or people, GENESIS_WILD_WEATHER=clear|cloudy|fog|rain|storm|snow|blizzard|dust|global-dust|frost
 //      starts in the next spell of that weather, GENESIS_WILD_MINDS=auto|always|never the planet's people,
-//      GENESIS_SCENE_LATITUDE=tenths of a degree (450) the biome whose climate the weather follows,
+//      GENESIS_SCENE_LATITUDE=tenths of a degree (450; -450, the day side, on a locked planet) the biome whose climate the weather follows,
 //      GENESIS_WILD_YEAR=0..1 the year's phase at the start (0 midwinter, 0.5 midsummer),
 //      GENESIS_WILD_HISTORY=N years the three clans of the people lived before the game (3): their tools,
 //      workshops, markets, roads and old wars (src/Culture.h); GENESIS_WILD_SCRIPT=culture tours the
@@ -171,7 +171,7 @@ struct App {
     bool burned=false;
     void tick() { if (realm && quests) quest::Play{*realm,*quests}.step(); else if (realm) realm->step(); else wild->step(); }
     bool realmOn=true;                  // GENESIS_WILD_REALM (a session client: the host's)
-    int realmLatitude=450;              // GENESIS_SCENE_LATITUDE, tenths of a degree
+    int realmLatitude=int(atlaspick::kAnyLatitude);   // GENESIS_SCENE_LATITUDE, tenths of a degree
     std::string realmMinds="auto";      // GENESIS_WILD_MINDS
     crowd::Painter painter;
     std::unique_ptr<Bakery> bakery;
@@ -504,7 +504,7 @@ struct App {
         return drop;
     }
 
-    // The realm: the biome at GENESIS_SCENE_LATITUDE (tenths of a degree, 450) for the weather, the
+    // The realm: the biome at GENESIS_SCENE_LATITUDE (tenths of a degree, 450 or the day side) for the weather, the
     // planet's people (GENESIS_WILD_MINDS=auto|always|never), GENESIS_WILD_WEATHER=storm|rain|snow|fog|...
     // to start in that weather; GENESIS_WILD_REALM=0 keeps the plain living world.
     void makeRealm() {
@@ -1474,7 +1474,7 @@ struct App {
         }
         controls();
         realmOn=envInt("GENESIS_WILD_REALM",1)!=0;
-        realmLatitude=envInt("GENESIS_SCENE_LATITUDE",450);
+        realmLatitude=int(atlaspick::latitudeFromEnv());
         if (const char* m=std::getenv("GENESIS_WILD_MINDS"); m && *m) realmMinds=m;
         net.configure();
         if (net.role()==WildNet::Role::host) {

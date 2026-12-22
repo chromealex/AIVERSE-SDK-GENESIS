@@ -195,6 +195,19 @@ std::uint64_t session(const Planet& planet,bool rollback) {
 }
 } // namespace
 
+// A tidally locked planet's realm stands on the warm day side unless a latitude is asked for.
+void lockedPlace(const Planet& planet) {
+    auto spec=planet.spec;
+    spec.environment.locked=1;
+    biome::Planet p;
+    p.env=spec.environment;
+    const auto at=biome::atlas(p);
+    const auto here=[&](I asked) { return scene::placeBiome(at,int(atlaspick::placeLatitude(asked,true))); };
+    const int day=here(atlaspick::kAnyLatitude), night=here(450);
+    CHECK(day>=0 && at.biomes[std::size_t(day)].latMeanTenths<0);
+    CHECK(night<0 || at.biomes[std::size_t(day)].meanMilliC>at.biomes[std::size_t(night)].meanMilliC);
+}
+
 int main() {
     try {
         netplay::NetInit init;
@@ -204,9 +217,12 @@ int main() {
         CHECK(!sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
         host.version="genesis-wild-4";   // before the hello with a spare port (host migration)
         CHECK(!sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
+        host.version="genesis-wild-5";   // before the day side as a locked planet's default place
+        CHECK(!sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
         host.version=WildNet::version();
         CHECK(sync::accept(host,WildNet::version(),AIVERSE_NUMERIC_FLOAT).empty());
         const Planet planet(host);
+        lockedPlace(planet);
         session(planet,false);
         session(planet,true);
         std::cout<<"wildnet ok\n";
