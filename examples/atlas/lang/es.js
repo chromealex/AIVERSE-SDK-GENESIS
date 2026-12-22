@@ -2642,9 +2642,6 @@ GENESIS_LANG({
 "Шведский военный корабль опрокинулся в первом же плавании, в ста двадцати метрах от берега. В 1961 году его подняли почти целым, он стоит в музее в Стокгольме.":"El buque de guerra sueco volcó en su primer viaje, a ciento veinte metros de la orilla. En 1961 lo izaron casi entero y está en un museo de Estocolmo.",
 "«Мэри Роуз»":"Mary Rose",
 "Корабль Генриха Восьмого опрокинулся в бою на глазах у берега. В 1982 году подняли половину корпуса, она хранится в музее в Портсмуте.":"El barco de Enrique VIII volcó en combate a la vista de la costa. En 1982 se izó la mitad del casco, que se conserva en un museo de Portsmouth.",
-"Отдалитесь: вокруг Солнца идут планеты, 17 000 настоящих астероидов и 7 249 тел за Нептуном.":"Aléjate: alrededor del Sol giran los planetas, 17 000 asteroides reales y 7249 cuerpos más allá de Neptuno.",
-"Настоящие орбиты: 17 000 самых ярких тел по каталогу Центра малых планет. Точки увеличены: сами астероиды отсюда не видны.":"Órbitas reales: los 17 000 cuerpos más brillantes del catálogo del Minor Planet Center. Los puntos están ampliados: los asteroides no se ven desde aquí.",
-"Настоящие орбиты 7 249 открытых тел. Их известно гораздо больше там, куда чаще смотрели телескопы. Точки увеличены.":"Órbitas reales de 7249 cuerpos descubiertos. Se conocen muchos más donde los telescopios miraron más a menudo. Los puntos están ampliados.",
 "извергался в 2015 году":"entró en erupción en 2015",
 "Осевой вулкан":"Monte submarino Axial",
 "Самый изученный подводный вулкан: приборы на нём связаны с берегом кабелем. Извергался в 1998, 2011 и 2015 годах, наверху у него провал длиной восемь километров.":"El volcán submarino más estudiado: sus instrumentos están unidos a la costa por cable. Entró en erupción en 1998, 2011 y 2015 y tiene en la cima una caldera de ocho kilómetros.",
@@ -2702,6 +2699,5 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"La profundidad, el lugar y el tamaño de la montaña están medidos; las rocas, chimeneas y coladas sueltas son dibujadas.",
 "Подводные вулканы":"Volcanes submarinos",
 "Все места":"Todos los lugares",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"El volcán bajo el agua no está dibujado aquí, solo se marca su lugar.",
-
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"El volcán bajo el agua no está dibujado aquí, solo se marca su lugar."
 });

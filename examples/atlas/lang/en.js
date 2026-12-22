@@ -2546,9 +2546,6 @@ GENESIS_LANG({
 "Шведский военный корабль опрокинулся в первом же плавании, в ста двадцати метрах от берега. В 1961 году его подняли почти целым, он стоит в музее в Стокгольме.":"The Swedish warship capsized on her very first voyage, a hundred and twenty metres from the shore. In 1961 she was raised almost whole and now stands in a museum in Stockholm.",
 "«Мэри Роуз»":"Mary Rose",
 "Корабль Генриха Восьмого опрокинулся в бою на глазах у берега. В 1982 году подняли половину корпуса, она хранится в музее в Портсмуте.":"The ship of Henry VIII capsized in battle within sight of the shore. In 1982 half of the hull was raised; it is kept in a museum in Portsmouth.",
-"Отдалитесь: вокруг Солнца идут планеты, 17 000 настоящих астероидов и 7 249 тел за Нептуном.":"Zoom out: around the Sun go the planets, 17,000 real asteroids and 7,249 bodies beyond Neptune.",
-"Настоящие орбиты: 17 000 самых ярких тел по каталогу Центра малых планет. Точки увеличены: сами астероиды отсюда не видны.":"Real orbits: the 17,000 brightest bodies in the Minor Planet Center catalogue. Dots are enlarged: the asteroids themselves cannot be seen from here.",
-"Настоящие орбиты 7 249 открытых тел. Их известно гораздо больше там, куда чаще смотрели телескопы. Точки увеличены.":"Real orbits of 7,249 discovered bodies. Far more are known where telescopes looked more often. Dots are enlarged.",
 "извергался в 2015 году":"erupted in 2015",
 "Осевой вулкан":"Axial Seamount",
 "Самый изученный подводный вулкан: приборы на нём связаны с берегом кабелем. Извергался в 1998, 2011 и 2015 годах, наверху у него провал длиной восемь километров.":"The best studied volcano under the sea: its instruments are wired to the shore. It erupted in 1998, 2011 and 2015 and has a collapsed crater eight kilometres long on top.",
@@ -2606,6 +2603,5 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"Depth, place and size of the mountain are measured; single rocks, chimneys and flows are drawn.",
 "Подводные вулканы":"Submarine volcanoes",
 "Все места":"All places",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"The volcano under the water is not drawn here, only its place is marked.",
-
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"The volcano under the water is not drawn here, only its place is marked."
 });
