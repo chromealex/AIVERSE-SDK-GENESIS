@@ -322,10 +322,14 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar")
+    shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
     if (craft / "craft.js").exists():
         shutil.copytree(craft, a.out / "craft")
+    places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
+    if (places / "places.js").exists():
+        shutil.copytree(places, a.out / "places")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
@@ -355,7 +359,8 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "walks": list(walks), "gravity": slider(a.atlas)}
+             "places": (places / "places.js").exists(),
+             "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
