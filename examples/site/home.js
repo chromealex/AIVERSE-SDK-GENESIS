@@ -23,7 +23,7 @@ const D=S.gravity,lo=Math.log2(D.values[0]),hi=Math.log2(D.values[D.values.lengt
 const pos=g=>(Math.log2(g)-lo)/(hi-lo),input=$('#g'),canvas=$('#beast'),field=$('#field');let stage=null;
 const legs=k=>2*Number(k.split('/')[3]);
 const own=S.planets.filter(p=>p.tick);
-$('#ticks').innerHTML=own.map(p=>`<button type="button" data-g="${grav(p)}" class="${p.tick===2?'minor':''}" style="left:${100*pos(grav(p))}%">${esc(T(p.title.replace(/ \(.*/,'').replace(/ звезды.*/,'')))}</button>`).join('');
+const ticks=()=>{$('#ticks').innerHTML=own.map(p=>`<button type="button" data-g="${grav(p)}" class="${p.tick===2?'minor':''}" style="left:${100*pos(grav(p))}%">${esc(T(p.title.replace(/ \(.*/,'').replace(/ звезды.*/,'')))}</button>`).join('');};ticks();T.onchange(()=>{ticks();draw();});
 let g=1;
 function draw(){
   let i=0;while(i<D.values.length-2&&g>D.values[i+1])i++;
@@ -40,7 +40,7 @@ $('#ticks').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if
 set(1);
 new IntersectionObserver(async(es,io)=>{
   if(!es.some(e=>e.isIntersecting))return;io.disconnect();
-  try{const m=await import('./beast.js');stage=await m.mount({canvas,bodies:D.bodies,calm,star:mix(star(5772),[1,.82,.62],.55)});draw();canvas.classList.add('on');}catch(e){console.warn(e);}
+  try{const m=await import('./beast.js'+(window.GENESIS_V||''));stage=await m.mount({canvas,bodies:D.bodies,calm,star:mix(star(5772),[1,.82,.62],.55)});draw();canvas.classList.add('on');}catch(e){console.warn(e);}
 },{rootMargin:'0px'}).observe(canvas);
 // Shows once, by itself, that the slider changes the body.
 if(G&&!calm){set(.3);ScrollTrigger.create({trigger:field,start:'top 45%',once:true,onEnter:()=>{if(!input.matches(':active'))go(1,2);}});}
@@ -50,10 +50,10 @@ if(G&&!calm){set(.3);ScrollTrigger.create({trigger:field,start:'top 45%',once:tr
 {
 const own=S.planets.filter(p=>p.cast),world=$('#world'),tags=$('#tags');
 world.style.height=(own.length*115)+'vh';
-$('#steps').innerHTML=own.map((p,i)=>`<button type="button" data-step="${i}">${esc(short(p))}</button>`).join('');
+const told=()=>{$('#steps').innerHTML=own.map((p,i)=>`<button type="button" data-step="${i}">${esc(short(p))}</button>`).join('');
 $('#told').innerHTML=own.map((p,i)=>{const a=p.cast.animals[0];
-  return `<div data-told="${i}" hidden><h3>${esc(name(p))}</h3><p>${T('{t} °C, {p}, тяжесть {g} g. Самое крупное травоядное весит {m}.',{t:fmt(p.surfaceC),p:atm(p.environment.pressurePa),g:fmt(grav(p),2),m:mass(a.kg)})}</p><a href="atlas/#${esc(p.slug)}">${T('Смотреть всех: {n}',{n:T.n(p.animals,'вид животных')})}</a></div>`;}).join('');
-let at=-1,scene=null;
+  return `<div data-told="${i}" hidden><h3>${esc(name(p))}</h3><p>${T('{t} °C, {p}, тяжесть {g} g. Самое крупное травоядное весит {m}.',{t:fmt(p.surfaceC),p:atm(p.environment.pressurePa),g:fmt(grav(p),2),m:mass(a.kg)})}</p><a href="atlas/#${esc(p.slug)}">${T('Смотреть всех: {n}',{n:T.n(p.animals,'вид животных')})}</a></div>`;}).join('');};told();
+let at=-1,scene=null;T.onchange(()=>{told();const i=at;at=-1;step(i);});
 function step(i){
   if(i===at)return;at=i;
   for(const e of document.querySelectorAll('[data-told]'))e.hidden=+e.dataset.told!==i;
@@ -61,14 +61,13 @@ function step(i){
   if(scene)scene.show(i);
 }
 const place=()=>{const r=world.getBoundingClientRect(),span=r.height-innerHeight;return Math.max(0,Math.min(.9999,-r.top/span));};
-const bars=[...document.querySelectorAll('[data-step]')];
-const onScroll=()=>{const u=place()*own.length;step(Math.floor(u));bars.forEach((b,i)=>b.style.setProperty('--u',Math.max(0,Math.min(1,u-i)).toFixed(3)));if(scene)scene.along(u-Math.floor(u));};
+const onScroll=()=>{const u=place()*own.length;step(Math.floor(u));[...document.querySelectorAll('[data-step]')].forEach((b,i)=>b.style.setProperty('--u',Math.max(0,Math.min(1,u-i)).toFixed(3)));if(scene)scene.along(u-Math.floor(u));};
 $('#steps').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(!b)return;
   scrollTo({top:world.offsetTop+(world.offsetHeight-innerHeight)*(+b.dataset.step+.35)/own.length,behavior:calm?'auto':'smooth'});});
 step(0);addEventListener('scroll',onScroll,{passive:true});
 new IntersectionObserver(async(es,io)=>{
   if(!es.some(e=>e.isIntersecting))return;io.disconnect();
-  try{const m=await import('./diorama.js');scene=await m.mount({canvas:$('#scene'),veil:$('#veil'),tags,planets:own,star,srgb,mix,calm,
+  try{const m=await import('./diorama.js'+(window.GENESIS_V||''));scene=await m.mount({canvas:$('#scene'),veil:$('#veil'),tags,planets:own,star,srgb,mix,calm,
       label:a=>`${esc(T(a.label))} <span>${mass(a.kg)}</span>`});scene.show(at);onScroll();}
   catch(e){console.warn(e);flat();}
 },{rootMargin:'40% 0px'}).observe(world);
@@ -80,6 +79,6 @@ function flat(){$('#veil').style.opacity=1;tags.innerHTML='';scene={along(){},sh
 {
 if(G&&!calm)for(const im of document.querySelectorAll('.tall'))G.fromTo(im.querySelector('div'),{y:60},{y:0,ease:'none',scrollTrigger:{trigger:im,start:'top bottom',end:'bottom bottom',scrub:true}});
 }
-$('#date').textContent=new Date(S.date+'T12:00').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'});
+const dated=()=>{$('#date').textContent=new Date(S.date+'T12:00').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'});};dated();T.onchange(dated);
 if(document.fonts&&G)document.fonts.ready.then(()=>ScrollTrigger.refresh());
 }
