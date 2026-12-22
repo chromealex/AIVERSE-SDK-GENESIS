@@ -9,6 +9,7 @@
 #include "CloudAir.h"
 #include "Undersea.h"
 #include "Wrecks.h"
+#include <webp/decode.h>
 #include "Air.h"
 #include <EGL/egl.h>
 #include <atomic>
@@ -102,6 +103,7 @@ int main(int argc, char** argv) {
     gw::CloudAir::Block scene{}; gw::CloudAir air;
     gw::Wrecks wrecks({gw::airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); }}); wrecks.normals(true);
     std::string wreck; int part=0; if (const char* w=std::getenv("WRECK")) { std::istringstream in(w); in>>wreck>>part; }
+    std::function<void()> skins;
     if (!wreck.empty()) {
         const auto t=read("examples/places/earth.json"); wrecks.add(3,surface.radius(),surface.sea(),{reinterpret_cast<const char*>(t.data()),t.size()});
         for (const auto& s:each) dynamic_cast<gp::Seabed&>(*s).deeps(wrecks.deeps());
@@ -127,6 +129,11 @@ int main(int argc, char** argv) {
     gw::Frame f; f.body=3; f.width=int(arg(11,960)); f.height=int(arg(12,540)); f.radius=R; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::getenv("UNIT") ? std::atof(std::getenv("UNIT")) : .3; f.seconds=arg(13,20);
     gw::AirModel am; am.ozone=true;
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[&](Vec d, double step) { return surface.height(d,std::max(step,.5)); },phone);
+    if (!wreck.empty()) {
+        const auto t=read("examples/world/wreck/skin.json"); const auto names=wrecks.skins({reinterpret_cast<const char*>(t.data()),t.size()});
+        skins=[&,names] { for (std::size_t i=0;i<names.size();++i) { std::uint8_t* s[2]; int w=0,h=0; for (int k=0;k<2;++k) { const auto b=read("examples/world/wreck/"+names[i]+(k ? "_look.webp" : "_form.webp")); s[k]=WebPDecodeRGBA(b.data(),b.size(),&w,&h); }
+            if (!s[0] || !s[1] || !wrecks.skin(*dev,int(i),s[0],s[1])) std::fprintf(stderr,"no surface %s: %s\n",names[i].c_str(),std::string(dev->lastError()).c_str()); for (auto* p:s) WebPFree(p); } };
+    }
     gw::Undersea under(sea,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
     sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
@@ -149,6 +156,7 @@ int main(int argc, char** argv) {
 
     dev->beginFrame(f.width,f.height);
     if (!sea.init(*dev) || !under.init(*dev) || !wrecks.init(*dev)) { std::fprintf(stderr,"%s%s%s\n",sea.error().c_str(),under.error().c_str(),wrecks.error().c_str()); return 1; }
+    if (skins) { dev->beginFrame(16,16); skins(); dev->endFrame(); }
     air.init(*dev); air.set(am,R);
     // The ground: the sheet as the viewer gives it, and its own light.
     std::vector<gp::Tile> list; for (int face=0;face<6;++face) tiles({face,0,0,0},f.eye,R+floor,260,list);

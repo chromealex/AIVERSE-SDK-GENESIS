@@ -11,6 +11,7 @@
 //   wrecks.askModel=[](const std::string& name) {...};      later  wrecks.model(dev, name, bytes, size);     models/<name>.glb, whole
 //
 // Add it before the sea. Water thin enough to see a whole ship is Sea::thin().
+#include "../../tools/macro/EngineGlsl.h"
 #include "../planet/Json.h"
 #include "../planet/Seabed.h"
 #include "Volume.h"
@@ -118,7 +119,7 @@ public:
     void lost(const std::string& name) { hulls_[name].state=Hull::Lost; }
 
     bool init(gfx::Device& dev) override {
-        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+look+kLit, sheet=look+kSheet;
+        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, sheet=skins(0,1,false)+look+kSheet, close=skins(0,1,true)+look+kSheet;
         const auto make=[&](const std::string& f, int textures, int blocks, const char* label, int kind) {
             const std::string v=(kind==2 ? "#define WRECK_CAST\n" : "")+vs;      // the sun's map is flat: no place() there
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
@@ -128,19 +129,21 @@ public:
             if (kind==1) { p.colorFormat=gfx::PixelFormat::RGBA16F; p.colorAttachmentCount=2; p.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
             if (kind==2) { p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
-        lit_=make(lit,h_.textures,3,"wrecks",0); bare_=make(sheet,0,1,"wrecks sheet",1); cast_=make("void main() {}\n",0,1,"wrecks shadow",2);
-        return lit_.valid() && bare_.valid() && cast_.valid();
+        lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make("void main() {}\n",0,1,"wrecks shadow",2);
+        gfx::TextureDesc d; d.width=d.height=kSide; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=11; d.mipmaps=true;
+        d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
+        return lit_.valid() && bare_.valid() && near_.valid() && cast_.valid() && form_.valid() && look_.valid();
     }
 
     void prepare(gfx::Device&, const Frame& f) override { if (f.body==body_) choose(f); }
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override {
         if (f.body!=body_) return;
         choose(f);              // this pass comes before prepare()
-        draw(dev,f,bare_,clip,false);
+        draw(dev,f,bare_,clip,0);
     }
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) draw(dev,f,cast_,f.sunClip,false); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) draw(dev,f,cast_,f.sunClip,-1); }
     void opaque(gfx::Device& dev, const Frame& f) override {
-        if (f.body==body_) draw(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),true);
+        if (f.body==body_) draw(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),1);
     }
     /// To the points of the hulls that are drawn, not to the boxes around them: one swims between a funnel and a mast.
     double nearest(int body, Vec eye, double) override {
@@ -153,22 +156,63 @@ public:
     }
     bool roams(int body) const override { return body==body_ && !shown_.empty(); }
     double ready() const override { return wanted_ ? double(wanted_-waiting_)/wanted_ : 1; }
+    /// The surfaces: skin.json of examples/world/wreck once, then both pictures of each, 1024 x 2048 RGBA8 straight alpha as they are in the files.
+    std::vector<std::string> skins(const std::string& text) {
+        const planet::Json j(text); std::vector<std::string> names{"curtain","crust","paint","planks","litter"}; static_assert(kSkins==5);
+        for (std::size_t i=0;i<names.size();++i) {
+            const auto p=names[i]+"."; const auto n=[&](const std::string& k, double other=0) { return float(j.number(p+k,other)); }; const auto at=[&](const char* k, int c) { return n("packed."+std::string(k)+"."+std::to_string(c)); };
+            const auto four=[&](const char* k) { return float4{at(k,0),at(k,1),at(k,2),at(k,3)}; };
+            skin_.form[i]={1/n("metres",1),n("deep"),n("steep",1),0}; skin_.mean[i]={n("mean.0",.2),n("mean.1",.2),n("mean.2",.2),0};
+            const float grains=n("packed.grains"); int nodes=0; while (nodes<3 && j.has(p+"packed.surface."+std::to_string(nodes)+".0")) ++nodes;
+            skin_.a[i]={at("scales",0),at("scales",1),at("grain",0),grains}; skin_.b[i]=four("detail"); skin_.g[i]=four("grain"); skin_.s[i]={at("shape",0),at("shape",1),at("pigment",0),at("pigment",1)}; skin_.t[i]={at("pigment",2),.9f,float(nodes),0};
+            for (int k=0;k<4;++k) skin_.k[i][k]=std::uint32_t(j.number(p+"packed.keys."+std::to_string(k)));
+            for (int l=0;l<nodes;++l) { const auto v=[&](int c) { return n("packed.surface."+std::to_string(l)+"."+std::to_string(c)); }; auto* to=&skin_.l[(i*3+std::size_t(l))*3]; to[0]={v(0)+8*v(7),v(1),v(2),v(3)}; to[1]={v(4),v(5),v(6),v(8)}; to[2].x=v(9); }
+            skin_.l[i*9+2].y=n("grit.0"); skin_.l[i*9+2].z=float(macro::kBlock/std::round(macro::kBlock/std::max(double(n("grit.1",.004)),1e-4)));
+        }
+        return names;
+    }
+    bool skin(gfx::Device& dev, int i, const std::uint8_t* form, const std::uint8_t* look) {
+        if (i<0 || i>=kSkins || !form_.valid()) return false; bool good=true;
+        for (int level=0,size=kSide;size>0;++level,size/=2) for (int k=0;k<2;++k) {
+            gfx::TextureUploadDesc d; d.mipLevel=level; d.arrayLayer=i; d.width=d.height=size; d.rowPitchBytes=kSide*4; d.data=(k ? look : form)+std::size_t(2*kSide-2*size)*kSide*4;
+            good=dev.updateTextureRegion(k ? look_ : form_,d) && good;
+        }
+        skin_.form[i].w=good; return good;
+    }
+    static constexpr int kSkins=5, kSide=1024;
     int hulls() const { return int(shown_.size()); }
     void shutdown(gfx::Device& dev) override {
         for (auto& [n,h]:hulls_) free(dev,h);
         hulls_.clear(); shown_.clear();
-        for (auto* p:{&lit_,&bare_,&cast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* t:{&form_,&look_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
+        for (auto* p:{&lit_,&bare_,&near_,&cast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
         shaders_.clear();
     }
 
 private:
     static constexpr double kAsk=2e4, kDrawn=2500;      // metres: a model is asked for, a hull is drawn at all
-    struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
+    struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // tint.w: 0 sound, 1 eaten away
+    //      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
     struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin; };
     struct Shown { const Place* place; const Part* part; const Hull* hull; Vec at; };
     struct Uniforms { float clip[16]; float4 x, y, z, at, how, turn[3]; };
 
+    struct alignas(16) Skin { float4 form[5], mean[5], a[5], b[5], g[5], s[5], t[5]; std::uint32_t k[5][4]; float4 l[45]; };
+    /// The program with the grains of the engine is long: only for a hull one could touch.
+    static bool closeBy(const Shown& s, Vec eye) {
+        const Vec r=eye-s.at; const double p[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)};
+        for (const auto& q:s.hull->skin) { const double x=p[0]-q[0], y=p[1]-q[1], z=p[2]-q[2]; if (x*x+y*y+z*z<36) return true; }
+        return false;
+    }
+    static std::string skins(int texture, int block, bool close) {
+        const auto t=[&](int i) { return "tex"+std::to_string(texture+i); };
+        return "uniform highp sampler2DArray "+t(0)+";\nuniform highp sampler2DArray "+t(1)+";\n#define SK_FORM "+t(0)+"\n#define SK_LOOK "+t(1)+"\nlayout(std140) uniform U"+std::to_string(block)+
+            " { vec4 skForm[5]; vec4 skMean[5]; vec4 uMcA[5]; vec4 uMcB[5]; vec4 uMcG[5]; vec4 uMcS[5]; vec4 uMcT[5]; uvec4 uMcK[5]; vec4 uMcL[45]; };\n"+(close ? "#define WRECK_NEAR 1\n#define MC_POPULATIONS 3\n"+macro::engineGlsl(true)+kMacroSkin : std::string());
+    }
+    inline static const std::string kMacroSkin=
+#include "MacroSkin.inc"
+    ;
     static void free(gfx::Device& dev, Hull& h) { if (h.points.valid()) dev.destroyBuffer(h.points); if (h.index.valid()) dev.destroyBuffer(h.index); h.points={}; h.index={}; }
     Hull* ask(const std::string& name) {
         const auto [i,fresh]=hulls_.try_emplace(name);
@@ -188,11 +232,14 @@ private:
         }
         std::sort(shown_.begin(),shown_.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.at-f.eye)<planet::length(b.at-f.eye); });
     }
-    void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, bool lit) const {
+    void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, int kind) const {      // -1 a shadow, 0 the sheet, 1 with light
         if (shown_.empty() || !pipe.valid()) return;
-        dev.setPipeline(pipe); if (lit && h_.bind) h_.bind(dev,f);
+        const auto on=[&](gfx::PipelineHandle h) { dev.setPipeline(h); if (kind<0) return; if (kind>0 && h_.bind) h_.bind(dev,f);
+            const int t=kind>0 ? h_.textures : 0; dev.setTexture(t,form_); dev.setTexture(t+1,look_); dev.setUniforms(kind>0 ? 3 : 1,&skin_,sizeof(skin_)); };
+        on(pipe);
         const auto rise=[](double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); };
         for (const auto& s:shown_) {
+            if (!kind) on(closeBy(s,f.eye) ? near_ : bare_);
             Uniforms u{}; std::copy(clip.m,clip.m+16,u.clip);
             const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; };
             u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,normals_ ? 1 : 0); u.at=axis(s.at-f.eye,-s.place->depth);
@@ -236,7 +283,7 @@ private:
                     Point q; double r=0, v[3], l=0;
                     for (int c=0;c<3;++c) { q.at[c]=float(at.at(i,c)*s[c]+t[c]); r+=double(q.at[c])*q.at[c]; v[c]=up.at(i,c)/s[c]; l+=v[c]*v[c]; }
                     for (int c=0;c<3;++c) { q.normal[c]=byte(v[c]/std::sqrt(std::max(l,1e-12))*127+128); q.tint[c]=byte(std::sqrt(j.number(m+"tint."+std::to_string(c),.1))*255); }
-                    q.rise=at.step>=8 && at.type==5122 ? float(at.at(i,3)*s[0]) : 0; q.normal[3]=byte(finish); q.tint[3]=255; hull.radius=std::max(hull.radius,std::sqrt(r));
+                    q.rise=at.step>=8 && at.type==5122 ? float(at.at(i,3)*s[0]) : 0; q.normal[3]=byte(finish); q.tint[3]=up.step>=4 && up.type==5120 ? byte(up.at(i,3)*255) : 0; hull.radius=std::max(hull.radius,std::sqrt(r));
                     if (i%41==0 && q.at[1]>.6f) hull.skin.push_back({q.at[0],q.at[1],q.at[2]});
                     points.push_back(q);
                 }
@@ -248,13 +295,13 @@ private:
 
     Hooks h_; int body_=-1; double bed_=6371000, sight_=900; bool normals_=false;
     std::vector<Place> places_; std::map<std::string,Hull> hulls_; std::vector<Shown> shown_; int wanted_=0, waiting_=0;
-    gfx::PipelineHandle lit_, bare_, cast_; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
+    gfx::PipelineHandle lit_, bare_, near_, cast_; gfx::TextureHandle form_, look_; Skin skin_{}; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
 
     // x.w: metres in a unit; y.w: a pixel at one metre; z.w: the sheet takes normals, turned by wTurn into the axes of the body; at.w: height of the bed over the sea; how: mud, growth, share of the daylight that water sends from all sides
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 wClip; vec4 wX,wY,wZ,wAt,wHow,wTurn[3]; };\n";
     static constexpr const char* kVertex=R"(
-layout(location=0) in vec4 aAt; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aTint; out vec3 vAt,vNormal,vPos; out vec4 vTint; out float vRise;
-void main(){ vAt=aAt.xyz; vRise=aAt.w; vNormal=(aNormal.xyz*255.-128.)/127.; vTint=vec4(aTint.rgb*aTint.rgb,aNormal.w*255.); vPos=wAt.xyz+wX.xyz*aAt.x+wY.xyz*aAt.y+wZ.xyz*aAt.z;
+layout(location=0) in vec4 aAt; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aTint; out vec3 vAt,vNormal,vPos; out vec4 vTint; out float vRise,vWorn;
+void main(){ vAt=aAt.xyz; vRise=aAt.w; vWorn=aTint.w; vNormal=(aNormal.xyz*255.-128.)/127.; vTint=vec4(aTint.rgb*aTint.rgb,aNormal.w*255.); vPos=wAt.xyz+wX.xyz*aAt.x+wY.xyz*aAt.y+wZ.xyz*aAt.z;
 #ifdef WRECK_CAST
   gl_Position=wClip*vec4(vPos/wX.w,1.);
 #else
@@ -265,7 +312,7 @@ void main(){ vAt=aAt.xyz; vRise=aAt.w; vNormal=(aNormal.xyz*255.-128.)/127.; vTi
     // What the sea does to steel, paint and wood: rust in layers and in runs down the sides, mud on whatever looks up, a skin of life where
     // there is light and food. The numbers of the finishes are those of tools/places/wrecks.py; examples/places/places.js paints the same.
     static constexpr const char* kFinish=R"(
-in vec3 vAt,vNormal,vPos; in vec4 vTint; in float vRise;
+in vec3 vAt,vNormal,vPos; in vec4 vTint; in float vRise,vWorn;
 float nz(vec3 p,uint s){ return noisy(ivec3(0),p,s); }
 float fb(vec3 p,uint s,float foot){ float a=0.,w=.55,f=1.; for(int i=0;i<5;i++){ float k=smoothstep(.7,.2,f*foot); if(k<=0.) break; a+=w*k*nz(p*f+float(i)*7.3,s+uint(i)); w*=.55; f*=2.13; } return a; }
 vec3 bump(vec3 n,vec3 p,float f,float amount,float foot,uint s){ float w=amount*smoothstep(.45,.12,f*foot); if(w<=0.) return n; vec3 q=p*f+17.; const float e=.08; float c=nz(q,s); vec3 g=vec3(nz(q+vec3(e,0.,0.),s)-c,nz(q+vec3(0.,e,0.),s)-c,nz(q+vec3(0.,0.,e),s)-c)/e; return normalize(n-(g-n*dot(g,n))*w); }
@@ -280,26 +327,45 @@ vec3 plates(inout vec3 n,float foot){
   float k=smoothstep(.030,.010,foot); if(k>0.) { vec2 q=near<side?vec2(vAt.z,near):vec2(vRise,side); float line=q.y<.115?.075:.155; vec2 c=vec2((fract(q.x/.10+(line>.1?.5:0.))-.5)*.10,q.y-line); float d=length(c)/.024;
     if(d<1.) { vec3 X=near<side?T:B, Y=near<side?(high<low?-B:B):(fz<.5?T:-T); n=normalize(n+(X*c.x+Y*c.y)/.024*.9*k); } else seam=max(seam,k*.35*smoothstep(1.7,1.,d)); }
   return vec3(tone,seam,high); }
+// The surfaces of tools/places/skin.py. Two copies of a sheet, one mirrored, change places in patches, so that no repeat shows.
+void skCopy(int i,vec2 uv,vec2 gx,vec2 gy,float turn,float w,inout vec4 f,inout vec4 l){ float k=skForm[i].x; vec2 m=vec2(turn,1.); vec4 a=textureGrad(SK_FORM,vec3(uv*m*k+(turn<0.?vec2(.37,.61):vec2(0.)),float(i)),gx*m*k,gy*m*k), b=textureGrad(SK_LOOK,vec3(uv*m*k+(turn<0.?vec2(.37,.61):vec2(0.)),float(i)),gx*m*k,gy*m*k); a.xy=(a.xy*2.-1.)*skForm[i].z*m; f+=a*w; l+=vec4(b.rgb*b.rgb,b.a)*w; }
+// p in metres, N the normal of the shape. s: slope of the surface in the axes of the model; hao: height 0..1, openness.
+void skin(int i,vec3 p,vec3 N,vec3 px,vec3 py,out vec3 s,out vec2 hao,out vec4 look){
+  s=vec3(0.); hao=vec2(.5,1.); look=vec4(skMean[i].rgb,.9); if(skForm[i].w<.5) return; vec3 a=pow(abs(N),vec3(6.)); a/=a.x+a.y+a.z; vec4 L=vec4(0.); vec2 H=vec2(0.); float sum=0.;
+  for(int k=0;k<3;k++){ float w=k==0?a.x:k==1?a.y:a.z; if(w<.12) continue; bool lie=i==3&&k!=1;      // boards run along the ship, on a side too
+    vec2 u=k==0?vec2(p.z,-p.y):k==1?p.xz:vec2(p.x,-p.y), gx=k==0?vec2(px.z,-px.y):k==1?px.xz:vec2(px.x,-px.y), gy=k==0?vec2(py.z,-py.y):k==1?py.xz:vec2(py.x,-py.y); if(lie){ u=u.yx; gx=gx.yx; gy=gy.yx; }
+    float m=smoothstep(-.10,.10,nz(vec3(u*.75,float(i)*3.7),91u)); vec4 f=vec4(0.), l=vec4(0.); if(m<.99) skCopy(i,u,gx,gy,1.,1.-m,f,l); if(m>.01) skCopy(i,u,gx,gy,-1.,m,f,l);
+    if(lie) f.xy=f.yx; s+=w*(k==0?vec3(0.,-f.y,f.x):k==1?vec3(f.x,0.,f.y):vec3(f.x,-f.y,0.)); H+=w*f.zw; L+=w*l; sum+=w; }
+  s/=sum; hao=H/sum; look=L/sum; }
+#ifdef WRECK_NEAR
+void grains(int i,vec3 p,vec3 px,vec3 py,vec3 toward,inout vec3 alb,inout vec3 n){ vec3 a=abs(n); int k=a.y>=a.x&&a.y>=a.z?1:a.x>=a.z?0:2; float pix=max(length(px),length(py)), much=1.-smoothstep(.0012,.0034,pix); if(much<=0.) return;
+  vec2 u=k==0?p.zy:k==1?p.xz:p.xy, gx=k==0?px.zy:k==1?px.xz:px.xy, gy=k==0?py.zy:k==1?py.xz:py.xy; vec2 b=floor(u/8.); vec3 X=k==0?vec3(0.,0.,1.):vec3(1.,0.,0.), Y=k==1?vec3(0.,0.,1.):vec3(0.,1.,0.), Z=vec3(k==0,k==1,k==2); if(dot(n,Z)<0.) Z=-Z;
+  mat3 R=mat3(X,Y,Z); vec3 h=n*R, c=alb; h.z=max(h.z,.05); h=normalize(h); vec3 t=toward*R; t.z=max(t.z,.08); t=normalize(t); float rough=.9, lit=1.; macroSkin(i,ivec2(b),u-b*8.,gx,gy,1.,t,normalize(t+vec3(-.25,.35,.1)),c,h,rough,lit); n=normalize(mix(n,R*h,much)); alb=mix(alb,c*mix(.55,1.,lit),much); }
+#endif
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
-  n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt; int fin=int(vTint.w+.5); float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.;
-  float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.), runs=fb(p*vec3(1.7,.16,1.7),41u,foot*1.7)*(1.-abs(up));
+  n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
+  float rim=0.; if(vWorn>.02){ float e=vWorn*1.5-.75-(nz(p*1.1,95u)*.55+nz(p*3.7,96u)*.36+nz(p*13.,97u)*.20*smoothstep(.1,.02,foot)); if(e>0.) discard; rim=fin==20?0.:smoothstep(-.16,0.,e); }
+  float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.);
+  if(fin==16){ alb=vec3(.0025); return; }
+  if(fin==14){ alb=mix(alb*.55,alb*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
   vec3 pl=vec3(0.,0.,9.); if(vRise>.05&&(fin==10||fin==11)) pl=plates(n,foot);
-  // Curtains of rusticles: ribs that hang from the seams, thick in places and gone in others.
-  float hang=1.-smoothstep(.5,.95,abs(up)), thick=hang*smoothstep(-.25,.25,broad+.6*mid+.35*exp(-pl.z*1.3)-.12), rib=0.; vec3 c=p*vec3(5.5,.42,5.5)+mid*.6; if(thick>0.&&foot<.12) { rib=1.-abs(nz(c,81u))*2.2; float e=.10, g=(1.-abs(nz(c+vec3(0.,0.,e),81u))*2.2-rib)/e, gx=(1.-abs(nz(c+vec3(e,0.,0.),81u))*2.2-rib)/e, m=smoothstep(.12,.03,foot)*thick; vec3 q=vec3(gx,0.,g); n=normalize(n-(q-n*dot(q,n))*.34*m); }
-  vec3 rust=mix(vec3(.034,.022,.017),vec3(.118,.064,.036),smoothstep(-.45,.5,mid+.6*broad)); rust=mix(rust,vec3(.245,.135,.066),smoothstep(.12,.6,runs+.5*fine)*.65); rust=mix(rust,vec3(.024,.017,.015),smoothstep(.12,.5,-runs-.35*fine)*.7);
-  rust=mix(rust,vec3(.235,.185,.125),smoothstep(.02,.45,nz(p*vec3(.7,.35,.7)+9.,82u)+.4*fine)*.5); rust=mix(rust,mix(vec3(.050,.026,.016),vec3(.235,.128,.060),clamp(rib,0.,1.)),thick*.6); rust*=(1.+.55*fine)*(1.+.35*pl.x)*(1.-.62*pl.y);
-  if(fin==10||fin==17){ alb=rust*(fin==17?.72:1.); n=bump(n,p,1.6,.20,foot,3u); n=bump(n,p*vec3(1.,.35,1.),7.,.22,foot,4u); n=bump(n,p,26.,.20,foot,5u); }
-  else if(fin==11){ float worn=smoothstep(-.05,.22,mid*.8+runs*.8+fine*.45+broad*.5-.10+.45*pl.y+.25*exp(-pl.z*2.)); alb=mix(alb*(.78+.5*fine+.25*runs),rust,worn*.92); n=bump(n,p,5.,.10+.16*worn,foot,4u); n=bump(n,p,26.,.05+.16*worn,foot,5u); }
-  else if(fin==12){ float b=p.x/.13, l=abs(fract(b)-.5), k=smoothstep(.5,.15,fwidth(b)); alb=mix(vec3(.105,.075,.050),vec3(.17,.13,.09),.5+.6*nz(vec3(floor(b)*3.1,p.y*.2,p.z*.35),51u))*(1.+.5*fine); alb*=1.-.75*k*smoothstep(.40,.47,l); alb=mix(alb,rust*.8,smoothstep(.18,.40,mid)); n=bump(n,p*vec3(1.,1.,.15),18.,.20,foot,6u); }
-  else if(fin==13){ alb=mix(vec3(.085,.052,.028),vec3(.20,.135,.075),.5+.55*mid+.35*nz(p*vec3(9.,9.,.5),52u))*(1.+.4*fine); n=bump(n,p*vec3(1.,1.,.12),14.,.18,foot,6u); }
-  else if(fin==14){ alb=mix(alb*.55,alb*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
-  else if(fin==15){ alb=mix(vec3(.060,.092,.072),vec3(.16,.115,.055),smoothstep(-.2,.3,mid+fine*.5)); alb=mix(alb,rust,smoothstep(.0,.3,runs+.4*fine)*.7); gloss=.2; }
-  else if(fin==16){ alb=vec3(.0025); }
-  else if(fin==18){ alb=vec3(.10,.075,.05)*(1.+.6*fine); }
-  else if(fin==19){ alb=mix(vec3(.050,.026,.016),vec3(.225,.118,.054),smoothstep(-.4,.45,nz(p*vec3(7.,1.3,7.),83u)+.5*fine)); n=bump(n,p*vec3(1.,.5,1.),17.,.30,foot,5u); }
-  else if(fin==20){ alb=vTint.rgb*(1.+.2*fine+.15*mid); n=bump(n,p,2.3,.16,foot,7u); n=bump(n,p,11.,.12,foot,8u); }
-  if(fin!=16&&fin!=20){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine),g*.8);
-    float s=wHow.x*smoothstep(.42,.93,n.y+.30*mid+.16*fine-(fin==12?.75:.45)*smoothstep(-.12,.22,broad+.8*mid+.3*fine)); alb=mix(alb,vec3(.235,.200,.150)*(1.+.25*fine),s*.88); gloss*=1.-s; }
+  // Which surface lies here, and which lies on it.
+  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:fin==19?0:1, B=-1; float w=0.;
+  float hang=1.-smoothstep(.45,.9,abs(up)), drape=hang*smoothstep(-.12,.16,broad*.8+.75*mid+.62*exp(-pl.z*1.6)-.24+.22*nz(vec3(p.x*1.3,p.y*.25,p.z*1.3),84u));
+  if(steel){ B=0; w=drape; if(fin==11){ float worn=smoothstep(-.10,.26,mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.)); if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
+  float mud=(fin==20||fin==19?0.:wHow.x)*smoothstep(.50,.95,n.y+.35*mid+.12*fine-(wood?.55*smoothstep(-.2,.3,broad+.7*mid):0.)); if(mud>.02&&mud>w*.5){ B=4; w=mud; }
+  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*1.7:p; float qk=fin==19?1.7:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
+  if(B>=0&&w>.02){ skin(B,p,G,px,py,sb,hb,lb); float m=smoothstep(-.18,.18,(w-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*w-1.))); s=mix(s,sb,m); h=mix(h,hb,m); l=mix(l,lb,m); A=m>.5?B:A; w=m; } else w=0.;
+  if(fin!=14){ alb=l.rgb;
+    // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
+    if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*vec3(1.02,1.,.90),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75); }
+    if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
+    if(fin==17) alb*=.85; if(fin==13) alb*=.8; if(fin==20) alb*=vTint.rgb/vec3(.37,.32,.245)*1.08;
+    alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
+#ifdef WRECK_NEAR
+  if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
+#endif
+  if(!(fin==20)){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine)*mix(.4,1.,h.y),g*.8); }
   alb=max(alb,vec3(.002)); }
 )";
     static constexpr const char* kSheet=R"(
