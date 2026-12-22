@@ -30,7 +30,7 @@ def index():
 
 
 # Worlds whose fine ground is grown from noise; the names are those of globe.json.
-GROWN = {"mars": "Mars"}
+GROWN = {"mars": "Mars", "moon": "Moon"}
 
 
 def places():

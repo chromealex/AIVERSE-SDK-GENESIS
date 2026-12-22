@@ -185,7 +185,7 @@ void main(){ gP=vP+uSun*vQ.w*(1.-smoothstep(20.,90.,vQ.w/(length(vP)*uPixel))); 
   float ao=mix(.3,1.,vQ.x)*mix(.7,1.,look.z), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.), nl=dot(N,uSun), k=max(nl,0.)*smoothstep(-.12,.10,dot(G,uSun)), nv=max(dot(N,V),.02), hemi=.5+.5*dot(N,up), sh=k>0.&&day>0.?shade(G):0.; vec3 E=uSunE*T*day*cs;
   if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
   vec3 L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,d))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+(E*max(mu,0.)*.5+skyE*.4)*fines*(1.-hemi)*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao+E*max(mu,0.)*fines*.10*(1.-uAirless)*(1.-sh)*hemi*ao);
-  vec3 H=normalize(V+uSun); L+=E*sh*k*pow(max(dot(N,H),0.),18.)*.03; L+=alb*uGlow.rgb*uGlow.a*mix(.30,1.,hemi)*ao;
+  vec3 H=normalize(V+uSun); L+=E*sh*k*pow(max(dot(N,H),0.),18.)*.03; L+=alb*uGlow.rgb*uGlow.a*mix(.30,1.,hemi)*ao+torchOn(vP,N,alb)*mix(.4,1.,ao);
   o=vec4(L,smoothstep(-.02,.035,vQ.y+(look.x-.5)*.05)); }`;
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -197,6 +197,7 @@ function metric(n, F, U, V) { const T = A => sub(A, n.map(x => x * dot(n, A))).m
 class Ground {
   constructor(view, S) { // S: the shader pieces of orbit.js
     this.v = view; this.S = S; this.base = view.o.ground || HERE + "ground/"; this.ready = false; this.slots = new Map(); this.free = []; this.packs = []; this.waiting = []; this.lists = null;
+    if (view.weak) { this.warmed = 9; return; }   // no stones: `places` is the whole shader of the heights once more
     view.program("places", S.QUAD_VS, placesFS(S.HEIGHT_FS)); view.program("stone", STONE_VS(S.HEAD, true), STONE_FS(S)); view.program("stoneDepth", STONE_VS(S.HEAD, false), S.HEAD + "void main(){}"); view.program("foot", FOOT_VS(S.HEAD), FOOT_FS(S.HEAD));
   }
   // The pictures and models for one body, fetched when the camera comes down to it.
@@ -246,7 +247,7 @@ class Ground {
     const { t1, t2, J } = metric(n, F[0], F[1], F[2]), q = J[0] * J[3] - J[1] * J[2]; this.t1 = t1; this.t2 = t2; this.J = J; this.Ji = [J[3] / q, -J[1] / q, -J[2] / q, J[0] / q];
     const at = [a * R, b * R, Math.hypot(...e) - R]; this.lb = new Int32Array(15); this.lf = new Float32Array(15); [...STEPS, ...WIDE].forEach((s, i) => at.forEach((x, k) => { const c = Math.floor(x / s); this.lb[i * 3 + k] = c | 0; this.lf[i * 3 + k] = x / s - c; }));
     if (this.macros) { const c = GenesisMacroEngine.block; this.mb = new Int32Array(3); this.mf = new Float32Array(3); at.forEach((x, k) => { const i = Math.floor(x / c); this.mb[k] = i | 0; this.mf[k] = x - i * c; }); }
-    const age = v.instant ? 1 : Math.min(1, (v.time - this.since) / .8); this.macro = age; if (age < 1) v.fading = true; this.scatter();
+    const age = v.instant ? 1 : Math.min(1, (v.time - this.since) / .8); this.macro = age; if (age < 1) v.fading = true; if (!v.weak) this.scatter();
   }
   foothold(rel) { return [0, 1, 2].map(i => rel[i] + this.v.eye[i] - (this.up || [0, 0, 0])[i] * this.v.R); }   // of a tile's corner, from the point under the eye
   // For the shader of the heights: where the tile's corner is on the same lattices.

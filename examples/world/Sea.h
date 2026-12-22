@@ -45,8 +45,8 @@ public:
         for (int r=0;r<kRings;++r) for (int s=0;s<kBlock;++s) { const int a=r*(kBlock+1)+s, b=a+kBlock+1; for (int i:{a,a+1,b+1,a,b+1,b}) k.push_back(std::uint16_t(i)); }
         gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); b.label="sea grid"; grid_=dev.createBuffer(b);
 
-        const int own=8, all=own+air_.textures;
-        const std::string head=std::string(kPlaceGlsl)+kLook+kLensGlsl, air=air_.glsl(own), pixel="#define SEA_FRAGMENT\n"+head+Waves::glsl(0)+kBed+kSheets+air+kLight;
+        const int all=textures();
+        const std::string head=std::string(kPlaceGlsl)+kLook+kLensGlsl, pixel=optics();
         vertex_=head+Waves::glsl(0)+kBed+kVertex; surface_=pixel+kSurface;
         gfx::ShaderDesc s; s.glslVertex=vertex_.c_str(); s.glslFragment=surface_.c_str(); s.textureSlots=all; s.uniformSlots=3; s.label="sea"; shader_=dev.createShader(s);
         if (!shader_.valid()) { error_="sea: "+dev.lastError(); return false; }
@@ -61,6 +61,27 @@ public:
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
     double heightAt(Vec place) const { return waves_.height(place,-bedAt(place)); }
     bool under() const { return under_; }
+
+    // For whoever is drawn in the water of this sea after it (Undersea.h): the same light, the same loss of it.
+    /// Head of a fragment shader: seaCaustic, sunUnder, daylight, waterGlow, lensRay, groundFar, sheetAt, the block U0 of kLook; output `o`.
+    /// It takes the blocks U0, U1, U2 and the texture slots before textures().
+    std::string optics() const { return "#define SEA_FRAGMENT\n"+std::string(kPlaceGlsl)+kLook+kLensGlsl+Waves::glsl(0)+kBed+kSheets+air_.glsl(8)+kLight; }
+    int textures() const { return 8+air_.textures; }
+    /// Between prepare() and the end of the frame, while shown().
+    bool shown() const { return shown_ && foamy_; }
+    void bind(gfx::Device& dev, const Frame& f) const {
+        waves_.bind(dev,0); dev.setTexture(2,bed_); dev.setTexture(3,sky_); dev.setTexture(4,foam_);
+        dev.setTexture(5,f.groundDepth); dev.setTexture(6,f.groundSheet.valid() ? f.groundSheet : none_); dev.setTexture(7,f.groundMarks.valid() ? f.groundMarks : none_);
+        air_.bind(dev,8); dev.setUniforms(0,&u_,sizeof(u_));
+    }
+    /// Water over the eye, m; daylight lost per metre of depth and light lost per metre of a ray, at 620, 545 and 465 nm.
+    double depth() const { return u_.kd.w; }
+    Vec lossDown() const { return {u_.kd.x,u_.kd.y,u_.kd.z}; }
+    Vec lossAlong() const { return {u_.lost.x,u_.lost.y,u_.lost.z}; }
+    const SeaModel& model() const { return model_; }
+    int body() const { return body_; }
+    /// Height of the bed over the still sea at a place, as far as the shoal knows it.
+    double bed(Vec place) const { return bedAt(place); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         shown_=false;
@@ -78,12 +99,8 @@ public:
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || !foamy_) return;
-        const auto bind=[&] {
-            waves_.bind(dev,0); dev.setTexture(2,bed_); dev.setTexture(3,sky_); dev.setTexture(4,foam_);
-            dev.setTexture(5,f.groundDepth); dev.setTexture(6,f.groundSheet.valid() ? f.groundSheet : none_); dev.setTexture(7,f.groundMarks.valid() ? f.groundMarks : none_);
-            air_.bind(dev,8); dev.setUniforms(0,&u_,sizeof(u_)); };
-        if (under_) for (const Program* p:{&dim_,&haze_}) { p->use(dev); bind(); dev.draw(3); }
-        dev.setPipeline(pipeline_); bind(); dev.setIndexBuffer(grid_);
+        if (under_) for (const Program* p:{&dim_,&haze_}) { p->use(dev); bind(dev,f); dev.draw(3); }
+        dev.setPipeline(pipeline_); bind(dev,f); dev.setIndexBuffer(grid_);
         dev.drawIndexed(std::uint32_t(rings_*kBlock*6),0,0,std::uint32_t(drawn_));
     }
     double ready() const override { return shown_ && !foamy_ ? .5 : 1; }
@@ -171,10 +188,14 @@ private:
         const double e=planet::dot(f.eye,waves_.east()), n=planet::dot(f.eye,waves_.north());
         for (int k=0;k<kLevels;++k) { const double c=cell(k), x=std::floor(e/c), y=std::floor(n/c); u_.bed[k]={float(e/c-x),float(n/c-y),float(wrap(std::int64_t(x))),float(wrap(std::int64_t(y)))}; }
         // Clear ocean and rich coastal water at 620, 545 and 465 nm (Jerlov 1976, Morel 1988, rounded): loss of daylight per metre of depth, loss along a ray.
-        const double deep=-bedAt(f.eye), rich=.35*(1-std::clamp((deep-20)/180,0.0,1.0));
+        // Rich in cold seas and near their shores, clear in the tropics, clear again far below where nothing grows.
+        const auto rise=[](double from, double to, double x) { const double t=std::clamp((x-from)/(to-from),0.0,1.0); return t*t*(3-2*t); };
+        const double deep=-bedAt(f.eye), lat=std::fabs(planet::latitude(up)), rich=std::min(1.0,.70*rise(28,58,lat)+.30*rise(120,15,deep)*rise(20,40,lat)+.04)*(1-.88*rise(40,220,-high));
         constexpr double clear[2][3]={{.30,.050,.0215},{.36,.082,.043}}, green[2][3]={{.42,.105,.140},{.66,.27,.33}};
         const auto mix=[&](int w, int i) { return float(clear[w][i]+(green[w][i]-clear[w][i])*rich); };
-        u_.kd={mix(0,0),mix(0,1),mix(0,2),float(std::max(wave-high,0.0))}; u_.lost={mix(1,0),mix(1,1),mix(1,2),under_ ? 1.f : 0.f};
+        // Deep down only light of 475 nm is left. An eye sees azure there and not the blue lamp of a screen, so some of the green stays.
+        const double over=std::max(wave-high,0.0); const float blue=mix(0,2), way=float(std::max(over,1.0));
+        u_.kd={std::min(mix(0,0),blue+3.f/way),std::min(mix(0,1),blue+.55f/way),blue,float(over)}; u_.lost={mix(1,0),mix(1,1),mix(1,2),under_ ? 1.f : 0.f};
         u_.more={f.groundSheet.valid() ? 1.f : 0.f,f.groundMarks.valid() ? 1.f : 0.f,float(high<2e5 ? 1 : 0),waves_.windy() ? 1.f : 0.f};
         sunHigh_=planet::dot(up,sun);
     }
@@ -270,7 +291,7 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   if(below){ o=vec4(rtsEncodeScene(fromBelow(up,V,M,dist,sqrt((sl.z+sl.w)*.5)+.01)),1.); return; }
   // The sheet has half the points of the picture: from orbit the water reaches one of them over the shore, for the ground leaves it a gap there.
   float cov=1.; if(uMore.x>0.){ float w=clamp(fwidth(shore)*.6,.02,30.); float edge=shore; if(dist>3e4){ vec2 z=1.2/vec2(textureSize(tex6,0)); edge=min(shore,min(min(shoreAt(uv+z),shoreAt(uv-z)),min(shoreAt(uv+vec2(z.x,-z.y)),shoreAt(uv+vec2(-z.x,z.y))))); w=clamp(w,.02,8.); } cov=mix(1.,smoothstep(w,-w,edge),smoothstep(500.,2600.,dist)); if(cov<=0.) discard; }
-  float var=sl.z+sl.w+1e-5, sg=sqrt(var*.5), nv=dot(M,V); vec3 E=airSun(r,mu), skyE=airSky(mu); float sh=smoothstep(-.02,.02,mu);
+  float var=sl.z+sl.w+1e-5, sg=sqrt(var*.5), nv=dot(M,V); vec3 E=airSun(r,mu), skyE=airSky(mu)+3.14159*torchLight(vP,up); float sh=smoothstep(-.02,.02,mu);
   // Seen edge-on, the slopes that lean to the eye fill the view: the mirror looks higher into the sky than flat water would.
   vec3 Vh=V-up*dot(V,up); Vh/=max(length(Vh),1e-4); float lean=var*.5/(max(nv,0.)+sg*.8+1e-4); vec3 W=normalize(M+Vh*(lean+max(.01-nv,0.)*1.1)); nv=clamp(dot(W,V),.004,1.);
   float fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5)); vec3 R=reflect(-V,W); R=normalize(R+up*max(0.,.01-dot(R,up))*1.4); vec3 mir=skyAt(R,up,clamp(log2(1.+sg*28.),0.,4.));
@@ -296,7 +317,7 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   L=Lw*(1.-fr)+(mir*fr+glit)*mix(.35,1.,film);
   float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+wAt[6].xy*12.; float t1=texture(tex4,p/3.+sl.xy*.03).r, t2=texture(tex4,p.yx/12.+.3).r, t3=texture(tex4,p/.75).g, near=smoothstep(.02,.004,pix), w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near), c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix));
     vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(.85,.22+1.05*w*w+.30*t2*t3+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(Nf,uSun.xyz),0.)*sh+skyE)/3.14159,c*.94); }
-  L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); vec3 hL,hT; airHaze(-V,dist,hL,hT); L=L*hT+hL;
+  L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); if(aTorch.x>0.) L+=torchShine(vP,M,clamp(1./var,12.,400.)); vec3 hL,hT; airHaze(-V,dist,hL,hT); L=L*hT+hL;
   o=vec4(rtsEncodeScene(L)*cov,cov); }
 )";
     // The eye under water: what it sees loses its light on the way down to it and on the way to the eye, then the water's own glow.

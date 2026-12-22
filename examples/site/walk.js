@@ -51,9 +51,12 @@ export async function walk(host,slug){
   const flat=()=>{$('.tags').innerHTML=`<div style="position:absolute;inset:auto 0 14%;display:flex;justify-content:center;height:46%">${p.cast.animals.filter(a=>a.png).map(a=>`<img alt="${esc(T(a.label))}" src="${esc(HOME+a.png)}" style="height:100%;object-fit:contain;flex:0 1 30%">`).join('')}</div>`;};
   const seen=new IntersectionObserver(async es=>{
     if(!es.some(e=>e.isIntersecting))return;seen.disconnect();
-    try{const m=await import('./diorama.js'+V);if(closed)return;
-      const s=await m.mount({canvas:$('canvas'),veil:$('.veil'),tags:$('.tags'),told:$('.told'),planets:[p],calm:matchMedia('(prefers-reduced-motion:reduce)').matches,base:HOME,label});
-      if(closed)return s.close();scene=s;await s.show(0);along();}
+    const o={canvas:$('canvas'),veil:$('.veil'),tags:$('.tags'),told:$('.told'),planets:[p],calm:matchMedia('(prefers-reduced-motion:reduce)').matches,base:HOME,label};
+    // The live place on AIVERSE where the site carries the engine, else the photographed one. A canvas that met one kind of context gives no other.
+    const open=async file=>{const m=await import(file+V);if(closed)return;const s=await m.mount(o);if(closed)return s.close();scene=s;await s.show(0);along();};
+    try{
+      if(p.live)try{return await open('./walk-live.js');}catch(e){if(closed)return;console.warn(e);scene?.close();scene=null;const c=o.canvas.cloneNode();c.removeAttribute('id');o.canvas.replaceWith(c);o.canvas=c;}
+      await open('./diorama.js');}
     catch(e){if(closed)return;console.warn(e);flat();}
   },{rootMargin:'60% 0px'});seen.observe(box);
   return {element:box,close(){closed=true;seen.disconnect();removeEventListener('scroll',along,{capture:true});scene?.close();box.remove();}};

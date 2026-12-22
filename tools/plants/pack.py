@@ -3,7 +3,7 @@
 
     npm i meshoptimizer
     node tools/plants/decode.mjs trees.glb WORK
-    python3 tools/plants/pack.py WORK examples/atlas/plants          # needs numpy and Pillow
+    python3 tools/plants/pack.py WORK examples/atlas/plants [NAME]   # needs numpy and Pillow; NAME: leaves-NAME.webp, a pack of its own
 
 One .bin a kind: zlib of a uint32 count, count x (variant, level, vertices, indices, height mm, crown radius mm), then per
 mesh the vertices as 28 planes of bytes, each a running difference, and the indices as two such planes of differences.
@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-work, out = Path(sys.argv[1]), Path(sys.argv[2])
+work, out, own = Path(sys.argv[1]), Path(sys.argv[2]), "-" + sys.argv[3] if len(sys.argv) > 3 else ""
 meshes, data = json.loads((work / "meshes.json").read_text()), np.fromfile(work / "meshes.f32", "<f4")
 get = lambda m, k, n=1: (lambda a: a.reshape(-1, n) if n > 1 else a)(data[m[k][0]:m[k][0] + m[k][1]].astype(np.float64))
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
@@ -89,8 +89,8 @@ for kind, all_ in kinds.items():
 
 pic = lambda n: Image.open(work / f"{n}.webp")
 c, s = pic("leaves_colour").convert("RGBA"), pic("leaves_surface").convert("RGB")
-Image.merge("RGBA", (c.getchannel(0), s.getchannel(0), s.getchannel(2), c.getchannel(3))).save(out / "leaves.webp", quality=82, alpha_quality=80, method=6, exact=True)
-pic("leaves_normal").convert("RGB").save(out / "leaves-relief.webp", quality=80, method=6)
-for kind in ("oak", "spruce"):
+Image.merge("RGBA", (c.getchannel(0), s.getchannel(0), s.getchannel(2), c.getchannel(3))).save(out / f"leaves{own}.webp", quality=82, alpha_quality=80, method=6, exact=True)
+pic("leaves_normal").convert("RGB").save(out / f"leaves{own}-relief.webp", quality=80, method=6)
+for kind in sorted(p.name[:-20] for p in work.glob("*_bark_basecolor.webp")):
     n = pic(f"{kind}_bark_normal").convert("RGB")
     Image.merge("RGB", (pic(f"{kind}_bark_basecolor").convert("L"), n.getchannel(0), n.getchannel(1))).save(out / f"bark-{kind}.webp", quality=80, method=6)
