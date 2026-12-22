@@ -39,6 +39,7 @@ int main() {
     {   Tempo t; double now=1000; run(t,now,10,60,[](double) { return 40.; }); check(t.scale()<1,"busy card"); run(t,now,90,60,[](double) { return 5.; }); check(t.scale()==1 && t.effort()==1,"all pixels are back when the card is free again"); }
     {   Tempo t; double now=1000; run(t,now,20,60,[](double) { return 3.; },1,[](int) { return 40.; }); check(t.scale()==1,"a page that works does not cost pixels"); }
     {   Tempo t; double now=1000; run(t,now,20,60,[](double) { return 200.; }); check(t.scale()==Tempo::kSteps.back() && t.effort()<.6,"a hopeless card: least pixels, least marches"); }
+    {   Tempo t; double now=1000; run(t,now,10,60,[](double) { return 40.; }); const double was=t.scale(); t.rest(true); check(was<1 && t.scale()==1,"a still picture is drawn in full"); run(t,now,1,60,[](double) { return 40.; }); t.rest(false); check(t.scale()==was,"and its slow frames change nothing"); }
     if (!bad) std::printf("tempo: ok\n");
     return bad!=0;
 }

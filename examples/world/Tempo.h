@@ -24,7 +24,7 @@ public:
     /// A frame is drawn now. True when the size of the picture has just changed.
     bool draw(double now) {
         const double gap=now-drew_, stood=since_<0 ? 0 : now-since_; drew_=now; since_=-1;
-        if (gap<=0 || gap>400) { count_=late_=0; sum_=0; return false; }       // the scene slept, the page was hidden or something was built
+        if (gap<=0 || gap>400 || rest_) { count_=late_=0; sum_=0; return false; }       // the scene slept, the page was hidden or something was built
         // Most of a late frame must have been spent on waiting.
         const bool late=gap>kLate && stood>gap*.4;
         ++count_; if (late) { ++late_; sum_+=gap; }
@@ -45,7 +45,9 @@ public:
         }
         return false;
     }
-    double scale() const { return held_>0 ? held_ : kSteps[std::size_t(step_)]; }
+    double scale() const { return held_>0 ? held_ : rest_ ? 1 : kSteps[std::size_t(step_)]; }
+    /// Nothing moves: the few frames before the scene falls asleep are drawn in full, however long they take.
+    void rest(bool on) { if (on || rest_) { count_=late_=0; sum_=0; } rest_=on; }
     /// For measurements: this scale and no other; 0 lets go.
     void hold(double scale) { held_=scale>0 ? std::clamp(scale,.5,1.0) : 0; }
     /// Share of the work of marches through clouds, once fewer pixels are not enough.
@@ -54,7 +56,7 @@ public:
 private:
     static constexpr int kWindow=14;
     bool set(int to) { if (to==step_) return false; step_=to; calm_=age_=0; return true; }
-    double drew_=0, since_=-1, sum_=0, calm_=0, age_=1e9, hold_=4000, spare_=1, held_=0; int count_=0, late_=0, step_=0; bool rose_=false;
+    double drew_=0, since_=-1, sum_=0, calm_=0, age_=1e9, hold_=4000, spare_=1, held_=0; int count_=0, late_=0, step_=0; bool rose_=false, rest_=false;
 };
 
 } // namespace genesis::world
