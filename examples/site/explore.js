@@ -148,7 +148,7 @@ let arrive=null;                            // the view a link asks for, taken o
 const rodMarks=[...document.querySelectorAll('#rod span')];
 let stage='';
 async function land(w){
-  const at=w.tiny||w.swarm?host:w;if(stage===at.id&&active()&&sky.classList.contains('on')){mark(w);active().home&&active().home();return;}stage=at.id;await bring(at);if(now===w)mark(w);}
+  const at=w.tiny||w.swarm?host:w;if(stage===at.id&&active()&&sky.classList.contains('on')){mark(w);const v=active();if(v.rise)v.rise();else if(v.home)v.home();return;}stage=at.id;await bring(at);if(now===w)mark(w);}
 function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.swarm)solar.filter(null);}
 // Blocks that live inside the chosen world (craft around it, the lunar demo) listen on window:
 // 'genesis:leave' before a world is replaced, 'genesis:land' {world,view,sky,spots} when the new one is on the screen.
@@ -162,10 +162,15 @@ async function glance(){
   const w=landed,me=mine;if(!w||w!==(now.tiny?host:now)||!S.solar||calm||flight&&flight.flying)return;
   try{await wings();if(me!==mine)return;if(moon){moon.dispose();moon=null;}const v=active();box.classList.remove('near');if(await flight.leave(v,w,w,true)&&me===mine){v.home();await flight.arrive(v,w);}if(w.id==='moon'&&me===mine)dock(me);}catch(e){console.warn(e);if(flight)flight.stop();}
 }
+// From close to the ground the view itself goes up first: the flight sets off from the overview, with nothing cut out.
+async function aloft(v,off){
+  if(!v||!v.rise||v.state().orbit||document.hidden)return true;v.rise(true);
+  for(const end=performance.now()+4500;performance.now()<end&&!v.state().orbit;){await new Promise(ok=>setTimeout(ok,30));if(off())return false;}return true;
+}
 async function bring(w){
   tellAll('genesis:leave',{world:w});
   const me=++mine,a=anchor(),was=landed;box.classList.remove('near');$('#home').hidden=true;
-  if(moon){moon.dispose();moon=null;}let trip=false;if(S.solar&&was&&!calm&&!arrive)try{await wings();if(me!==mine)return;trip=await flight.leave(was.solar?solar:view,was,w);}catch(e){console.warn(e);}if(me!==mine)return;if(!trip&&flight)flight.stop();if(trip){box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;}
+  if(moon){moon.dispose();moon=null;}let trip=false;if(S.solar&&was&&!calm&&!arrive)try{await wings();if(me!==mine)return;const v=was.solar?solar:view;if(!flight.flying&&!await aloft(v,()=>me!==mine))return;trip=await flight.leave(v,was,w);}catch(e){console.warn(e);}if(me!==mine)return;if(!trip&&flight)flight.stop();if(trip){box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;}
   sky.classList.remove('on');still.hidden=trip||!w.still;if(w.still)still.src=w.still;lay();
   try{
     if(!w.solar){
@@ -190,12 +195,12 @@ const active=()=>{const w=now&&(now.tiny||now.swarm)?host:now;if(moon&&moon.on)r
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
 { // the rod: pull the bead down to come down
   const rod=$('#rod');let held=false,want=0,run=0;
-  const step=()=>{run=0;const v=active();if(!v)return;if(v.sink&&v.state().level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){v.zoom(Math.exp(clamp(d,-.35,.35)));height(v);if(held||Math.abs(d)>.05)run=requestAnimationFrame(step);}else if(held)run=requestAnimationFrame(step);};
+  const step=()=>{run=0;const v=active();if(!v)return;if(v.sink&&v.state().level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){v.zoom(Math.exp(clamp(d,-.35,.14)));height(v);if(held||Math.abs(d)>.05)run=requestAnimationFrame(step);}else if(held)run=requestAnimationFrame(step);};
   const move=e=>{const r=rod.getBoundingClientRect();want=1-clamp((e.clientY-r.top)/r.height,0,1);if(!run)run=requestAnimationFrame(step);};
   rod.addEventListener('pointerdown',e=>{held=true;rod.setPointerCapture(e.pointerId);move(e);});rod.addEventListener('pointermove',e=>{if(held)move(e);});
   for(const n of ['pointerup','pointercancel'])rod.addEventListener(n,()=>{held=false;});
 }
-$('#home').addEventListener('click',()=>{const v=active();if(v){v.home();if(v.wake)v.wake();}});
+$('#home').addEventListener('click',()=>{const v=active();if(v){v.rise?v.rise():v.home();if(v.wake)v.wake();}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#home').hidden)$('#home').click();});
 
 // ---- places and satellites: where to look on this body --------------------------------
@@ -213,7 +218,7 @@ function tell(o){                          // what the pointer is on: a moon, an
 }
 spots.addEventListener('click',e=>{const b=e.target.closest('[data-i]'),v=active();if(!b||!v)return;
   for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
-  if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.home();return;}
+  if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
   const h=now.highlights[+b.dataset.i];say(story=T(h.text));
   if(h.dive&&v.dive)v.dive();else if(h.go)v.go(h.go);else if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});

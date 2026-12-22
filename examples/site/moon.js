@@ -102,7 +102,7 @@ class Moon{
   get still(){const p=JSON.stringify(this.pose);if(p!==this.last){this.last=p;this.since=performance.now();}return performance.now()-this.since>250;}
   async meet(){                                                                // the solar view stops its slow turn first, so both show one place in one light
     const page=this.canvas,live=this.under&&this.under.live;if(live){live.spinning=false;this.under.sway=()=>{};}const s=this.under&&this.under.state?this.under.state():null,cam=live&&live.cam;
-    if(s&&isFinite(s.lat)){if(s.orbit&&cam){cam.head=-this.pose.heading*RAD;this.under.wake();}await this.go({lat:s.lat,lon:s.lon,distance:s.orbit?ORBIT:clamp(s.distance,.02,ORBIT)});}
+    if(s&&isFinite(s.lat)){if(cam){live.north=-this.pose.heading*RAD;if(!s.orbit)live.turnTo={head:live.north,tilt:cam.tilt};this.under.wake();}await this.go({lat:s.lat,lon:s.lon,distance:s.orbit?ORBIT:clamp(s.distance,.02,ORBIT)});}
     if(this.pose.distance<650000)await this.until(()=>this.win.Module.surfaceReady&&this.still,15000);else await this.until(()=>this.sharp&&this.still,12000);
     if(this.dead||this.on||page!==this.canvas)return;
     const now=this.under&&this.under.state?this.under.state():null;                    // the visitor moved on meanwhile: follow once more
@@ -152,6 +152,8 @@ class Moon{
     send('keydown');await this.until(()=>!ok()||left()*need<=0||Math.abs(left())<.15,9000);if(!this.dead)send('keyup');
   }
   home(){this.going=null;this.key('Home','Home');return this;}
+  // The demo's Home turns the camera in one frame. The way out by the wheel is smooth; Home only ends a walk or a flight with LRO.
+  rise(){if(calm()||this.tracking||this.doc&&this.doc.documentElement.classList.contains('walking'))return this.home();this.go({distance:ORBIT});return this;}
   // ---- what the main screen asks of any viewer
   get far(){return ORBIT;}
   state(){const p=this.pose,l=this.tracking;return {...p,altitude:l?100000:p.altitude,orbit:!l&&p.distance>ORBIT*.98,body:'moon'};}
@@ -169,7 +171,7 @@ class Moon{
   // The solar view takes the Moon back at the same place, for the camera that flies on to another world.
   dispose(){
     if(this.dead)return;const f=this.frame,u=this.under,on=this.on,s=this.state();this.dead=true;this.on=false;clearInterval(this.watch);cancelAnimationFrame(this.said);f.style.pointerEvents='none';this.sky.classList.remove('moon');
-    if(u&&u.el){delete u.sway;u.el.hidden=false;if(on&&!s.orbit&&u.go)u.go({lat:s.lat,lon:s.lon,distance:Math.max(s.distance,2e5)});u.wake();}
+    if(u&&u.el){delete u.sway;u.el.hidden=false;if(on&&!s.orbit&&u.go)u.go({lat:s.lat,lon:s.lon,distance:Math.max(s.distance,2e5),heading:s.heading,tilt:clamp(s.tilt,0,60)});u.wake();}
     const end=()=>f.remove();this.win=this.doc=this.canvas=this.frame=null;if(on&&!calm()){f.style.transition='opacity .3s';f.style.opacity=0;setTimeout(end,320);}else end();
   }
 }

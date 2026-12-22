@@ -33,7 +33,7 @@ return class Probe {
     this.mesh = this.meshes[body.id] = { vao, map, size, n: nt * 3 };
   }
   /* ----- camera: round the craft, in the frame of its flight ----- */
-  home0() { this.yaw = null; this.pitch = .34; this.far = 3.4; this.dist = 3.4; this.orbit = true; this.speed = 0; }
+  home0() { this.yaw = null; this.pitch = .34; this.far = 3.4; this.dist = 3.4; this.orbit = true; this.shift = 1; this.speed = 0; }
   home() { this.home0(); this.wake(); }
   get R() { return this.mesh ? this.mesh.size : 10; }                                     // metres
   get altitude() { return this.dist * this.R; }
@@ -49,7 +49,7 @@ return class Probe {
   stand() { const sun = unit([.55, .5, .67]), go = [1, 0, 0], up = this.v.faces === "sun" ? sun : [0, 1, 0], ahead = unit(add(go, up, -dot(go, up))), side = cross(ahead, up); this.turn = [...ahead, ...up, ...side]; this.sun = sun; this.up = [0, 1, 0]; this.p = null; this.lit = 1; this.disc = this.shine = 0; if (this.yaw === null) { const f = this.v.from; this.yaw = f && f[1] !== undefined ? f[1] * RAD : 2.3; if (f) this.pitch = f[0] * RAD; } this.aim(ahead, side, up); this.eye = [0, 0, 1e4]; }
   aim(fore, left, top) {
     const cp = Math.cos(this.pitch), b = add(add(mul(fore, cp * Math.cos(this.yaw)), left, cp * Math.sin(this.yaw)), top, Math.sin(this.pitch)), x = unit(cross(top, b)), y = cross(b, x); this.local = mul(b, this.dist * this.R);
-    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, k = this.orbit ? 1 : (this.shift = this.shift < .002 ? 0 : this.shift * .88), a = this.anchor; this.axes = { x, y, z: b, th: Math.tan(.31), asp: this.o.size ? this.o.size[0] / this.o.size[1] : w / h, ox: (a.x - .5) * 2 * k, oy: (.5 - a.y) * 2 * k }; if (this.orbit) this.dist = this.far = this.fit();
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, k = this.shift = mix(this.shift, this.orbit ? 1 : 0, .12), a = this.anchor; this.axes = { x, y, z: b, th: Math.tan(.31), asp: this.o.size ? this.o.size[0] / this.o.size[1] : w / h, ox: (a.x - .5) * 2 * k, oy: (.5 - a.y) * 2 * k }; if (this.orbit) this.dist = this.far = this.fit();
   }
   fit() { return 1.08 / Math.sin(Math.atan(Math.max(this.anchor.radius * 2 * Math.tan(.31), .02))); }
   draw(over) {
@@ -63,7 +63,8 @@ return class Probe {
   /* ----- the same calls as the other views ----- */
   state() { const l = this.p ? unit(this.p) : [1, 0, 0]; return { lat: Math.asin(l[1]) / RAD, lon: Math.atan2(-l[2], l[0]) / RAD, distance: this.altitude, tilt: 90 - this.pitch / RAD, heading: this.yaw / RAD, altitude: this.altitude, orbit: this.orbit, shadow: this.lit < .5, lost: this.lost, heightKm: this.p ? (len(this.p) - 1) * this.km : NaN }; }
   layout(a) { Object.assign(this.anchor, a); this.wake(); }
-  leave() { if (this.orbit) { this.orbit = false; this.shift = 1; } this.wake(); }
+  leave() { this.orbit = false; this.wake(); }
+  rise() { this.speed = Math.log(this.far * 1.02 / this.dist); this.held = false; this.wake(); return this; }
   zoom(f) { const was = this.dist; this.leave(); this.dist = clamp(was * f, this.v.near || .55, 40); if (f > 1 && was < this.far && this.dist >= this.far * .98) { this.orbit = true; } this.wake(); }
   go(o) { if (o.distance) { this.orbit = false; this.shift = 0; this.dist = clamp(o.distance / this.R, this.v.near || .55, 40); } if (o.heading !== undefined) this.yaw = o.heading * RAD; if (o.tilt !== undefined) this.pitch = (90 - o.tilt) * RAD; this.wake(); return this; }
   step(dt) { if (Math.abs(this.speed) > 1e-3) { const s = this.speed * Math.min(1, dt * 9); this.speed -= s; this.zoom(Math.exp(s)); } else this.speed = 0; if (this.orbit && this.yaw !== null && !this.held && !this.host.over.calm) this.yaw += dt * .05; }

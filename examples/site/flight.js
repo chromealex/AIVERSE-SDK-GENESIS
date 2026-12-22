@@ -12,7 +12,7 @@
 // from where the star is. The path is van Wijk's: away, across and down again at an even pace for the eye.
 (()=>{
 'use strict';
-const TAU=Math.PI*2,RAD=Math.PI/180,AU=149597870.7,SUN=695700,GROW=150,STAR=12,LY=9.4607e12,TH=Math.tan(.31),KM=3.0857e16,TOP=4.2e18,RHO=1.55,UNIT=1e6;
+const TAU=Math.PI*2,RAD=Math.PI/180,AU=149597870.7,SUN=695700,GROW=150,STAR=12,LY=9.4607e12,TH=Math.tan(.31),KM=3.0857e16,TOP=4.2e18,RHO=2.05,UNIT=1e6;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],len=a=>Math.hypot(...a),unit=a=>mul(a,1/(len(a)||1));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],NORTH=[0,1,0];

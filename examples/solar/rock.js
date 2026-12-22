@@ -77,7 +77,7 @@ window.GenesisRock = (Far, HEAD) => class Rock extends Far {
   field(m) { const W = this.W = 96, H = this.H = 48, f = new Float32Array(W * H), n = m.p.length / 4; for (let i = 0; i < n; i++) { const x = m.p[i * 4], y = m.p[i * 4 + 1], z = m.p[i * 4 + 2], r = Math.hypot(x, y, z), u = Math.floor((Math.atan2(-z, x) / TAU + .5) * W) % W, v = Math.min(H - 1, Math.floor(Math.acos(clamp(y / r, -1, 1)) / Math.PI * H)); f[v * W + u] = Math.max(f[v * W + u], r); }
     for (let k = 0; k < 12; k++) { const g = f.slice(); let hole = false; for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) if (!g[v * W + u]) { let s = 0, c = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = g[clamp(v + b, 0, H - 1) * W + (u + a + W) % W]; if (q) { s += q; c++; } } if (c) f[v * W + u] = s / c; else hole = true; } if (!hole) break; } this.f = f; }
   ground(d) { if (!this.f) return 1; const W = this.W, H = this.H, x = (Math.atan2(-d[2], d[0]) / TAU + .5) * W - .5, y = Math.acos(clamp(d[1], -1, 1)) / Math.PI * H - .5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (u, v) => this.f[clamp(v, 0, H - 1) * W + (u + W) % W]; return mix(mix(g(i, j), g(i + 1, j), a), mix(g(i, j + 1), g(i + 1, j + 1), a), b); }
-  focus(d) { return mix(this.ground(d), 1, this.orbit ? 1 : smooth(.35, 1.9, this.cam.dist)); }
+  focus(d) { return mix(this.ground(d), 1, smooth(.35, 1.5, this.cam.dist)); }
   get min() { return this.v.near || .02; }
   home() { super.home(); const at = this.v.from || [8, 0], a = (at[0] + 14) * Math.PI / 180, o = (at[1] + 50) * Math.PI / 180; if (!this.v.sun) this.sun = [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)]; this.wake(); }
   // A place to look at is shown by day: no body here has a known hour.
