@@ -31,6 +31,31 @@ crease = lambda p, wave, seed: 1 - 2.4 * np.abs(wob(p, wave, seed))       # like
 sink = lambda z: 5.0 - .030 * (np.asarray(z, float) - AFT)                # how deep the keel stands in the mud
 
 
+def whole(worn, start=None):
+    """Lets go of what the holes have cut off from the rest: nothing floats beside a plate. The largest piece stays, or the pieces `start` touches."""
+    on = worn < .5
+    seen, best = np.zeros_like(on), np.zeros_like(on)
+    for i, j in np.argwhere(on if start is None else on & start):
+        if seen[i, j]:
+            continue
+        piece, edge = np.zeros_like(on), [(i, j)]
+        piece[i, j] = True
+        while edge:
+            a, b = edge.pop()
+            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                if 0 <= c < on.shape[0] and 0 <= d < on.shape[1] and on[c, d] and not piece[c, d]:
+                    piece[c, d] = True
+                    edge.append((c, d))
+        seen |= piece
+        best = best | piece if start is not None else (piece if piece.sum() > best.sum() else best)
+    near = best.copy()
+    for a in (0, 1):
+        for d in (-1, 1):
+            q = np.roll(best, d, a)
+            near |= q
+    return np.where(best, worn, np.where(near, np.maximum(worn, .8), 1.))
+
+
 class Stern(wrecks.Ship):
     """Batches of the things a broken ship is full of. A back face is drawn too, so a plate needs one sheet."""
 
@@ -39,7 +64,17 @@ class Stern(wrecks.Ship):
     def tris(self, material, pos, nrm, rise=None, worn=None):
         if rise is None and material not in ("mud", "hole", "drip", "fresh"):
             rise = np.full(len(pos), -self.clean)
+        for part in self.parts.get(material, ()):                          # one array instead of thousands of single points
+            if len(part) > 64:
+                part[:] = [self.flat(part)]
         super().tris(material, pos, nrm, rise, worn)
+
+    def grow(self, kind, at, size, out=None, m="drip"):
+        """Rust hangs straight down whichever way the thing it grew on lies."""
+        f, self.frame = np.array(self.frame), kit.Matrix.Identity(4)
+        at = np.asarray(at, float).reshape(-1, 3) @ f[:3, :3].T + f[:3, 3]
+        super().grow(kind, at, size, None if out is None else np.asarray(out, float) @ f[:3, :3].T, m)
+        self.frame = kit.Matrix(f.tolist())
 
     def grid(self, material, g, worn=None, rise=None, flip=False):
         """A smooth sheet (a, b, 3); worn (a, b): 0 sound, 1 gone, the shader tears the edge between; rise (a, b): metres above the keel."""
@@ -134,6 +169,9 @@ class Stern(wrecks.Ship):
             j = a.sum()
             torn = np.ones((j, 7))                                     # the ends are torn, not sawn
             torn[:, 0], torn[:, -1], torn[:, 1] = r.uniform(.3, 1, j), r.uniform(.3, 1, j), r.uniform(.8, 1, j)
+            for q in P[a][r.random(j) < .3]:
+                if q[3, 1] > 1.5:
+                    self.hang(q, 2, .8)
             self.beams("rust", P[a], unit(np.stack([r.normal(0, .7, j), np.ones(j), r.normal(0, .7, j)], 1))[:, None], r.uniform(.09, .24, j)[:, None] * torn, r.uniform(.05, .1, j)[:, None] * torn)
         if b.any():
             self.pipes("iron", P[b], r.uniform(.03, .11, b.sum()))
@@ -188,10 +226,11 @@ def shell(m):
         # What is left of it: a ragged upper edge, holes, and the starboard side gone in the middle.
         edge = np.interp(Zz, [-52, -36, -30, -22, -5, 10, 25, 40, 53], [18.6, 17.4, 14.5, 10.8, 10.2, 12.6, 12.2, 10.6, 7.5] if side > 0 else [18.6, 17.0, 12.8, 9.4, 7.4, 4.8, 3.4, 2.6, 1.2])
         over = Y - edge - 2.2 * wob(q * [0, .25, 1], 13, 21 + side) - 1.3 * wob(q, 4.6, 24 + side)
-        worn = clip(.5 + over * .42, 0, 1)
+        worn = clip(.5 + over * .6, 0, 1)
         hole = wob(q, 9.5, 41 + side) + .7 * wob(q, 3.4, 44 + side) - lerp(1.32, .92, sm(-30, 40, Zz))
         worn = np.maximum(worn, clip(.5 + hole * 1.6, 0, 1))
-        worn = np.maximum(worn, clip(.5 + .16 * (Zz - BREAK + 5.5 + 3.4 * wob(q * [0, 1, .3], 7, 31 + side) + 1.7 * wob(q, 2.6, 33 + side)), 0, 1) * (Zz > 30))
+        worn = np.maximum(worn, clip(.5 + .24 * (Zz - BREAK + 5.5 + 3.4 * wob(q * [0, 1, .3], 7, 31 + side) + 1.2 * wob(q, 2.6, 33 + side)), 0, 1) * (Zz > 30))
+        worn = whole(worn, Y < .3)
         # The lean: columns turn outwards from a hinge above the mud.
         lean = np.interp(Zz[:, :1], [-52, -34, -24, 0, 20, 53], [0, .02, .16, .22, .34, .62] if side > 0 else [0, .02, .24, .42, .8, 1.1]) + .16 * wob(np.stack([0 * z, 0 * z, z], -1), 19, 5 + side)[:, None] * sm(-34, -20, Zz[:, :1])
         phi = lean * sm(.5, 9, Y) + .10 * sm(2, 9, Y) * wob(q, 7, 9) * sm(-38, -22, Zz)
@@ -221,9 +260,10 @@ def shell(m):
             line, ok = g[:, row] + [side * .04, 0, 0], worn[:, row] < .35
             for a in np.split(np.arange(len(z)), np.nonzero(np.diff(ok.astype(int)))[0] + 1):
                 if ok[a[0]] and len(a) > 4:
-                    m.hang(line[a], max(1, int(len(a) * .11)), 1.5, .034)
+                    m.hang(line[a], max(1, int(len(a) * .22)), 1.4)
+                    m.aprons(line[a], side, max(1, int(len(a) * .30)), (.5, 1.7))
         rim = np.array([g[i_, max(np.argmax(w > .5) - 1, 0)] for i_, w in enumerate(worn)])
-        m.hang(rim, 80, 1.7, .036)
+        m.hang(rim, 150, 1.5)
         # Portholes in the rows of D, E and F that still have plates round them.
         for y_ in (3.6, 6.3, 9.1, 11.9, 14.6):
             r_ = int(np.interp(y_, y0, np.arange(40)))
@@ -283,7 +323,7 @@ def decks(m):
         z = np.arange(a, end + 1.5, step)
         for u in ((np.linspace(-1, 1, 49),) if k < 2 else (np.linspace(-1, -.42, 13), np.linspace(.42, 1, 13))):
             U, Z = np.meshgrid(u, z, indexing="xy")
-            m.grid("rust" if k else "rustpale", deck_at(m, k, U, Z), deck_worn(k, U, Z), flip=True)
+            m.grid("rust" if k else "rustpale", deck_at(m, k, U, Z), whole(deck_worn(k, U, Z)), flip=True)
         # Joists, 27 inches apart, under the plates; they reach on past the tear and bend there.
         zb = np.arange(a, end + 2.5, .69 if k < 3 else 1.38)
         zb = zb + r.normal(0, .05, len(zb))
@@ -299,8 +339,8 @@ def decks(m):
         m.beams("rust", P, [0, 1, 0], .25, .09, keep)
         for side in (-1, 1) if k < 4 else ():
             e = deck_at(m, k, np.full(140, side * .97), np.linspace(a + 2, end - 2, 140))
-            m.hang(e, 30 if k < 2 else 16, 1.3, .034)
-        i = r.choice(np.argwhere((W > .45) & (W < .6) & (np.abs(U) > (.6 if k > 1 else 0))), 34 if k < 2 else 12)
+            m.hang(e, 70 if k < 2 else 50, 1.2)
+        i = r.choice(np.argwhere((W > .45) & (W < .6) & (np.abs(U) > (.6 if k > 1 else 0))), 150 if k < 2 else 60)
         for q in P[i[:, 0], i[:, 1]]:                                 # tufts on the torn ends
             m.hang(np.stack([q - [.4, 0, 0], q + [.4, 0, 0]]), 1, 1.3, .034)
     # The dark between the decks.
@@ -409,7 +449,7 @@ def cylinder(m, r, z, y0, high, lag=True):
         w[-1] = w[0]
         m.grid("rustpale", g, w)
     t = np.linspace(0, math.tau, 40)
-    for y, c, l in ((y0 - .02, 26, 2.2), (y0 + high - .1, 13, 1.3), (y0 + high * .49, 7, 1.0)):
+    for y, c, l in ((y0 - .02, 40, 2.0), (y0 + high - .1, 26, 1.2), (y0 + high * .49, 12, .9)):
         m.hang(np.stack([np.sin(t) * r * 1.09, 0 * t + y, z + np.cos(t) * r * 1.09], 1), c, l, .045)
 
 
@@ -486,7 +526,7 @@ def engine(m, side, tilt=0.):
                 m.beams("rust", np.stack([s * x + 0 * q, y - .06 + sag(q) * (x - x0 * .4) / x1, q], 1)[None], [0, 1, 0], .13, .05)
             q = np.linspace(-10.2, end - .6, 14)
             m.old_rail(np.stack([s * x1 + 0 * q, y + sag(q), q], 1), 1.05, 1.6, 2, .35, .5)
-            m.hang(np.stack([s * x1 + 0 * q, y - .1 + sag(q), q], 1), 13, 1.4, .034)
+            m.hang(np.stack([s * x1 + 0 * q, y - .1 + sag(q), q], 1), 34, 1.2)
         a, b = np.array([s * 2.9, .3, -6.]), np.array([s * 2.7, 5.4, -7.6])
         rung = np.linspace(0, 1, 18)[:, None]
         for d in (-.2, .2):
@@ -577,7 +617,7 @@ def crane(m, at, yaw, fall, long=9.):
         m.lathe("iron", [(0, -.5), (.42, -.5), (.42, -.44), (.30, -.42), (.30, .42), (.42, .44), (.42, .5), (0, .5)], 18, (0, 3.3, .75), (1, 0, 0))
         n = 13
         t = np.linspace(0, 1, n)
-        rails = np.stack([np.stack([s * lerp(.55, .12, t), 3.0 + long * .55 * t + d * lerp(.34, .10, t), .5 + long * .84 * t], 1) for s in (-1, 1) for d in (-1, 1)])
+        rails = np.stack([np.stack([s * lerp(.55, .12, t), 3.0 + long * .96 * t + d * lerp(.34, .10, t), .5 + long * .24 * t], 1) for s in (-1, 1) for d in (-1, 1)])
         m.beams("rust", rails, [0, 1, 0], .10, .07)
         lace = [(rails[a, i], rails[b, i + 1]) for a, b in ((0, 1), (1, 0), (2, 3), (3, 2), (0, 2), (1, 3)) for i in range(n - 1)]
         m.pipes("rust", np.array(lace), np.full(len(lace), .022), 5)
@@ -589,9 +629,9 @@ def crane(m, at, yaw, fall, long=9.):
 def on_deck(m):
     r = m.rng
     y = lambda x, z: float(deck_at(m, 0, np.array(clip(x / max(float(half_at(m, z)), 1), -1, 1)), np.array(float(z)))[1])
-    crane(m, (4.6, y(4.6, -27) + .1, -27.), 2.2, .9)
-    crane(m, (-5.2, y(-5.2, -15) + .1, -15.), -.5, 1.25)
-    crane(m, (-4.0, y(-4., 20.) + .1, 20.), -2.2, 1.1, 7.5)
+    crane(m, (4.6, y(4.6, -27) + .5, -27.), 2.2, 1.42)
+    crane(m, (-5.2, y(-5.2, -15) + .5, -15.), -.5, 1.5)
+    crane(m, (-4.0, y(-4., 20.) + .6, 20.), -2.2, 1.38, 7.5)
     t = np.linspace(0, 1, 24)                                          # the mainmast fell to port
     a, b = np.array([1.5, y(1.5, 3) + .3, 3.]), np.array([26., .5, -9.])
     P = a + (b - a) * t[:, None]
@@ -675,6 +715,9 @@ def mud(m):
     soft = np.stack([np.convolve(np.concatenate([e[-10:, i], e[:, i], e[:10, i]]), np.ones(21) / 21, "valid") for i in (0, 1)], 1)
     n = unit(np.stack([-soft[:, 1], soft[:, 0]], 1))
     n = np.where((n * (c - [0, 0])).sum(1, keepdims=True) < 0, -n, n) if n[60, 0] * c[60, 0] < 0 else n
+    s = np.where(t < d[-1] / 2, t, t - d[-1])[:, None] / 9                  # the bank turns evenly round the sternpost, else it splits there
+    turn = clip(s, -1, 1) * math.pi / 2
+    n = unit(lerp(np.concatenate([np.sin(turn), -np.cos(turn)], 1), n, sm(.6, 1, np.abs(s))))
     k = np.linspace(0, 1, 24)
     wide = 9.
     x = c[:, None] + n[:, None] * (wide * k[None, :, None] ** 1.35 - .8)
@@ -685,13 +728,13 @@ def mud(m):
     q[-1] = q[0]
     m.grid("mud", q, 0 * y + sm(.45, 1, k), flip=True)
     r = m.rng
-    for count, spread, size, stuff in ((3600, .13, (.025, .11), "drip"), (420, .3, (.05, .22), "mud"), (420, .12, (.03, .12), "fresh")):
+    for count, spread, size, stuff in ((5200, .13, (.03, .12), "drip"), (1500, .3, (.15, .55), "mud"), (700, .12, (.03, .12), "fresh")):
         i, j = r.integers(0, 419, count), np.minimum(r.exponential(spread, count), .95)
         f = j * 23
         a = np.floor(f).astype(int).clip(0, 22)
         p = q[i, a] * (1 - (f - a))[:, None] + q[i, a + 1] * (f - a)[:, None]
         heap = r.random(count) < .3 + clip(wob(p, 5, 71) + .45, 0, 1.4)
-        m.lumps(p[heap], r.uniform(*size, heap.sum()), stuff)
+        m.lumps(p[heap], r.uniform(*size, heap.sum()), stuff, .16 if stuff == "mud" else .6)
 
 
 def bent(p):
@@ -824,10 +867,20 @@ def bottom(m, at, yaw, L, W, seed):
                 w = np.repeat(worn(u, v)[:, None], 4, 1) * [.95, .9, .95, 1.05] + .30 * (np.sin(t * (W, L)[k] / 1.75 * math.tau)[:, None] > .5) * np.array([0, .9, .9, 0])
                 m.grid("rust", f, clip(w, 0, 1))
         m.grid("rust", lie(U[::2, ::2], V[::2, ::2], -1.62), worn(U, V)[::2, ::2] * .8)
-        for u in (-.97, .97):
-            m.hang(lie(np.full(30, u), np.linspace(-.9, .9, 30)), 26, 1.0, .034)
-        for v in (-.96, .96):
-            m.hang(lie(np.linspace(-.9, .9, 30), np.full(30, v)), 20, 1.0, .034)
+        t = np.linspace(-.9, .9, 40)                                        # rust hangs where the plates still are, not where the edge was
+        reach = np.linspace(.99, .4, 24)
+        for side in (-1, 1):
+            for across, count in ((True, 26), (False, 20)):
+                q = np.broadcast_to(t[:, None], (40, 24))
+                u, v = (side * reach + 0 * q, q) if across else (q, side * reach + 0 * q)
+                sound = worn(u, v) < .42
+                k = sound.argmax(1)
+                on = sound.any(1)
+                i = np.arange(40)
+                line = lie(u[i, k], v[i, k])
+                for run in np.split(i, np.flatnonzero((np.abs(np.diff(k)) > 2) | ~on[1:] | ~on[:-1]) + 1):
+                    if len(run) > 2 and on[run].all():
+                        m.hang(line[run], max(2, count * len(run) // 40), .7, .034)
     drift(m, at, W * .47, .40, 2.6, yaw, L * .47)
 
 
@@ -853,7 +906,7 @@ def debris():
     w = clip(.42 + .8 * (wob(p, 6, 6) + .5 * wob(p, 2.2, 7) - 1.0 + 1.3 * sm(.75, 1, np.abs(k))), 0, 1)
     w[-1], g[-1] = w[0], g[0]
     m.grid("rustpale", g, w)
-    crane(m, (-16, .1, -24), 1.9, 1.5)
+    crane(m, (-16, .45, -24), 1.9, 1.55)
     for i in range(4):                                                 # dishes stand as they stood in a case that rotted away
         with m.at(kit.move(-14 + 6 * i, .02, 14 + 3 * (i % 2)) @ kit.turn(i * 1.1, "Y")):
             for row in range(1 + i % 3):
@@ -896,5 +949,7 @@ PARTS = {"stern": stern, "boilers": boilers, "debris": debris}
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:
         out = wrecks.OUT / f"titanic-{name}.glb"
-        triangles = kit.write_glb(PARTS[name](), out)
+        model = PARTS[name]()
+        triangles = kit.write_glb(model, out)
+        wrecks.append_grown(model, out)
         print(f"titanic-{name:12s}{triangles:8d} triangles{out.stat().st_size // 1000:7d} KB", flush=True)
