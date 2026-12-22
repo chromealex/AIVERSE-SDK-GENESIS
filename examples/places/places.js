@@ -64,7 +64,8 @@ class Wrecks {
     if (!name) return null;   // a place without a hull of ours: a layer of its own draws it
     if (this.models.has(name)) return this.models.get(name); this.models.set(name, null);
     Promise.all([fetch(HERE + "models/" + name + ".glb" + V).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), parser()]).then(([b, parse]) => parse(b)).then(m => { if (this.dead) return; const gl = this.gl, buf = (d, at, n, type, norm) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, type, !!norm, 0, 0); };
-      this.models.set(name, { lo: m.lo, hi: m.hi, radius: Math.max(...m.hi, ...m.lo.map(l => -l)), parts: m.parts.map(p => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(p.P, 0, 3, gl.FLOAT); buf(p.N, 1, 3, gl.FLOAT); buf(p.C, 2, 4, gl.UNSIGNED_BYTE, true); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.ix, gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: p.ix.length, finish: p.finish, tint: p.tint }; }) }); this.v.still = false; this.v.wake();
+      const skin = []; for (const p of m.parts) for (let i = 0; i < p.P.length; i += 3 * 41) if (p.P[i + 1] > .6) skin.push([p.P[i], p.P[i + 1], p.P[i + 2]]);   // enough of its points to tell how near one is
+      this.models.set(name, { lo: m.lo, hi: m.hi, skin, radius: Math.max(...m.hi, ...m.lo.map(l => -l)), parts: m.parts.map(p => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(p.P, 0, 3, gl.FLOAT); buf(p.N, 1, 3, gl.FLOAT); buf(p.C, 2, 4, gl.UNSIGNED_BYTE, true); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.ix, gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: p.ix.length, finish: p.finish, tint: p.tint }; }) }); this.v.still = false; this.v.wake();
     }).catch(e => console.warn("places.js:", name, e.message)); return null; }
   gather(sea) { const v = this.v, out = []; for (const p of this.places) for (const q of p.parts || []) { const rel = add(mul(q.dir, v.R - p.depthM), v.eye, -1), d = len(rel); if (d > 2500) continue; const m = this.model(q.model); if (m && d - m.radius * 1.7 < sea.sight) out.push({ m, rel, M: q.M, place: p }); } return this.near = out; }
   solid(list, how) { const v = this.v, gl = this.gl; for (const q of list) { v.v3("uRel", q.rel); gl.uniformMatrix3fv(v.cur.u.uM, false, q.M); if (how) { const z = q.place.depthM; v.f("uSilt", mix(.85, .75, smooth(100, 1500, z))); v.f("uGrow", smooth(420, 60, z)); } for (const p of q.m.parts) { if (how) { gl.uniform1i(v.cur.u.uFin, p.finish); v.v3("uTint", p.tint); } gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } } gl.bindVertexArray(null); }
@@ -121,7 +122,7 @@ class Atlas {
   up() { const p = this.shown, s = this.sea; if (!s || !p) return; this.fly(p, null, p.dir, 900, 1.0); this.refresh(); }
   // The shader of the bed holds sixteen measured depths: the nearest places. A new array only when the choice changes, sea.js goes by that.
   sound() {
-    const e = this.v.eye, near = this.sunk.map(p => [dot(e, p.dir), p]).sort((a, b) => b[0] - a[0]).slice(0, 16).map(q => q[1]).sort((a, b) => this.sunk.indexOf(a) - this.sunk.indexOf(b));
+    const s = this.sea, e = s ? s.dir : this.v.cam.dir, near = this.sunk.map(p => [dot(e, p.dir), p]).sort((a, b) => b[0] - a[0]).slice(0, 16).map(q => q[1]).sort((a, b) => this.sunk.indexOf(a) - this.sunk.indexOf(b));
     if (near.some((p, i) => p !== this.chosen[i])) { this.chosen = near; this.deeps = near.map(p => ({ dir: p.dir, depthM: p.depthM })); }
   }
   // Before a frame of the planet.
@@ -189,7 +190,7 @@ class Atlas {
 <p class="craft-note">${esc(notes.join(" "))}</p><p class="craft-src">${esc(T("Источники"))}: ${p.sources.map(s => `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(new URL(s).hostname.replace(/^www\./, ""))}</a>`).join(", ")}</p><footer>${side(-1, "Назад")}${side(1, "Дальше")}</footer>`, keep);
   }
   light() { // in the real dark one has to come close: along the line of sight, up to a few metres from the piece
-    this.lit = !this.lit; const s = this.sea, p = this.shown, q = p && p.parts && p.parts[this.part || 0], m = q && this.wrecks.model(q.model); if (s && m) { let eye = q.eye; if (!this.lit) for (let t = 0; t < 1; t += .02) { const e = q.eye.map((x, i) => mix(x, q.look[i], t)), d = Math.hypot(...e.map((x, i) => Math.max(m.lo[i] - x, x - m.hi[i], 0))); if (d < 6.5) break; eye = e; } this.swim(this.pose(p, q, eye)); } this.wake(); this.refresh(); }
+    this.lit = !this.lit; const s = this.sea, p = this.shown, q = p && p.parts && p.parts[this.part || 0], m = q && this.wrecks.model(q.model); if (s && m) { let eye = q.eye; if (!this.lit) for (let t = 0; t < 1; t += .02) { const e = q.eye.map((x, i) => mix(x, q.look[i], t)), d = Math.min(...m.skin.map(a => Math.hypot(a[0] - e[0], a[1] - e[1], a[2] - e[2]))); if (d < 6.5) break; eye = e; } this.swim(this.pose(p, q, eye)); } this.wake(); this.refresh(); }
   click(e) { const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown; if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part); else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.open(p.id, true), dive: () => this.dive(p.id), round: () => this.around(), light: () => this.light(), up: () => this.up() })[d.do](); }
 }
 

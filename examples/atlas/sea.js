@@ -25,7 +25,7 @@ const TILE = 9.6, SNOW = 12, REEF = 24.5, DEEPS = 16;                           
 // Joins HEIGHT_FS where the land is finished: coarse and fine hold the height, z is how deep it lies. Nothing here moves the shore.
 const BED_HEIGHT = `
   float still=1.;
-  for(int i=0;i<DEEPS;i++){ float D=uDeep[i].w; if(D<=0.) break; float a=length(n-uDeep[i].xyz)*uR; if(a>14000.) continue;     // level and calm around a wreck, back to the map over ten kilometres; the shore keeps its place
+  for(int i=0;i<DEEPS;i++){ float D=uDeep[i].w; if(D<=0.) break; float a=length(n-uDeep[i].xyz)*uR; if(a>14000.) continue; if(level<-9e3) level=0.;     // level and calm around a wreck, back to the map over ten kilometres; the shore keeps its place. Fine heights know a river's mouth or a bay as dry land: there is water here
     float z=level-(coarse+fine), w=smoothstep(12000.,1500.,a); w*=mix(smoothstep(.25,.9,z/D),1.,smoothstep(2500.,1500.,a)); coarse=mix(coarse,level-D,w); fine*=1.-w; still=min(still,mix(.3,1.,smoothstep(900.,2600.,a))); }
   if(uSeaOn>0.&&coarse+fine<level){
     float z=level-(coarse+fine), on=smoothstep(.4,7.,z), far=smoothstep(60.,900.,z);
