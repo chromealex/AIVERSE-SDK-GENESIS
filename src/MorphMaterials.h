@@ -81,6 +81,7 @@ struct Material {
     double alphaCutoff = .5;
     bool doubleSided = false;
     glbd::J extras;
+    std::string name;           // glTF material name when the exporter gives none ("coat-fur*62": MorphCoat.h)
 };
 
 struct Materials {
