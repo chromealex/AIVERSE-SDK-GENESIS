@@ -187,6 +187,7 @@ private:
         o.coast=p.of.coast; o.w=ramp(1,.86,out); return o;
     }
     static void paint(const Look& q, Cover& c) {
+        if (q.s[8]>50) c.trees=std::uint8_t(c.trees*(1-q.w*ramp(50,100,q.s[8])));      // no wood of the map of the whole planet in the water
         const double w=q.w*ramp(.7,.3,q.s[8]/255); if (w<=0) return;
         const auto mix=[&](std::uint8_t& to, double v) { to=std::uint8_t(std::clamp(std::lround(to+(v-to)*w),0l,255l)); };
         for (std::size_t m=0;m<3;++m) mix(c.color[m],q.s[m]);

@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw
 from rasterio.transform import rowcol
 from rasterio.warp import transform
 from rasterio.windows import Window
-from scipy.ndimage import binary_closing, distance_transform_edt, gaussian_filter, label, map_coordinates
+from scipy.ndimage import binary_closing, binary_dilation, distance_transform_edt, gaussian_filter, label, map_coordinates, minimum_filter, uniform_filter
 
 ROOT = Path(__file__).resolve().parents[2]
 S2, COVER, TERRAIN = "https://sentinel-cogs.s3.us-west-2.amazonaws.com/", "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/", "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"
@@ -180,6 +180,14 @@ def make(name, cache):
         ImageDraw.Draw(sheet).polygon([(x * n, y * n) for x, y in FLAT[name]], fill=1)
     far = distance_transform_edt(~sea) * d
     low = np.clip(2 + 1.5 * far, 0, 60) / 60      # the open heights set a mountain into the water here and there: no wall at a shore is steeper
+    # That mountain goes on over the first metres of land, as far as the heights there join those in the water
+    # and the land behind lies lower; where a real slope goes on up, the limit above is enough.
+    false = sea & (high > 25)
+    for _ in range(round(130 / d)):
+        weigh = uniform_filter(false.astype(np.float32), 3); near = uniform_filter(np.where(false, high, 0), 3) / np.maximum(weigh, 1e-3)
+        false |= ~sea & (far < 130) & (weigh > .05) & (high > 25) & (np.abs(high - near) < 25)
+    false &= minimum_filter(np.where(sea | false, 1e4, high), 9) < high - 15
+    low = np.where(binary_dilation(false, iterations=1) & ~sea, np.minimum(low, np.clip(2 + .3 * far, 0, 41) / 60), low)
     low = np.where(low < 1, low * .7, 1)      # what lies between is WebP's noise, not a limit
     low = np.where((np.asarray(sheet) > 0) & (kind != 10) & (kind != 20), np.minimum(np.clip(2 + .035 * far, 0, 50) / 60 * .7, low), low)
     sea = soft(sea, 1)

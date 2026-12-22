@@ -15,7 +15,8 @@ def build(B):
     X = np.linspace(-W, W, k); T = np.linspace(0, 1, m); ph = r.uniform(0, 6.3, 12)
     noise = lambda x, z: .2 * np.sin(x * .9 + ph[0] + .3 * z) + .1 * np.sin(x * 2.3 + ph[1]) * (.4 + .6 * np.sin(z * .5 + 1)) + .05 * np.sin(x * 5.1 + ph[2] + z * .4)
     top = lambda x: H * (1 - .55 * np.clip((np.abs(x) - 20) / 10, 0, 1) ** 2) + .4 * np.sin(x * .5 + ph[3])
-    face = lambda x, z: .12 * z + noise(x, z) * np.clip((z - 4.2) / 2, 0, 1) + 9 * np.clip((np.abs(x) - 20) / 10, 0, 1) ** 2
+    back = 0 if B.fine(.2) else .2 if B.fine(.5) else .5      # a coarse level casts the shadow of a fine one: before it, it would lay black patches on it
+    face = lambda x, z: .12 * z + (noise(x, z) + back) * np.clip((z - 4.2) / 2, 0, 1) + 9 * np.clip((np.abs(x) - 20) / 10, 0, 1) ** 2
     rooms = [(-17.5, 1), (-12.6, 1), (-7.4, 0), (-2.5, 0), (2.4, 0), (7.3, 0), (12.2, 0), (17.1, 0)]; f = Frame((0, 0, 0), (1, 0, 0), (0, 0, 1)); L = 4.2
     # Below, a dressed face with the openings; above it the raw cliff, then the field on top falling back to the ground.
     P = np.stack([np.broadcast_to(X, (m, k)), face(X, L + (top(X) - L) * T[:, None]), L + (top(X) - L) * T[:, None]], -1); shade = np.where(np.sin(P[..., 2:3] * 2.1 + .4 * np.sin(P[..., 0:1] * .3)) > .55, .86, 1.) * (1 + .08 * np.sin(P[..., 0:1] * 1.7)); B.grid(P, P[..., [0, 2]], 'concrete', np.array(LOESS) * shade, True)
