@@ -465,7 +465,7 @@ function tab(on,species,quiet){
   document.title=on?T('Атлас')+': '+now.title:TITLE();place();paint();if(!quiet)history.pushState(null,'',where2());
 }
 const TITLE=()=>T('GENESIS: другие миры вблизи');
-$('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();tab(a.dataset.tab==='atlas');});
+$('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();const on=a.dataset.tab==='atlas';if(on&&now.kind==='craft'&&!reading){const home=up(now)||worlds.find(w=>w.id==='earth'),c=window.GenesisCraft&&window.GenesisCraft.fleet;if(c&&c.shown)c.close();choose(home);}tab(on);});   // from a craft to the page of the planet it belongs to
 // Over the planet the mouse wheel moves the article: there is nothing else to scroll in this tab.
 box.addEventListener('wheel',e=>{if(!reading||thin()||e.ctrlKey||$('#article').contains(e.target))return;e.preventDefault();$('#article').scrollTop+=e.deltaY*(e.deltaMode?30:1);},{passive:false});
 addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
