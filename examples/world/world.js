@@ -218,6 +218,23 @@ async function mount(canvas, o) {
     },
     /// Under water: 0 the surface, 1 the bed. Into a giant: to a height over its level of 1 bar, metres, below zero in the depths; look: degrees from straight down.
     sink(to, look = 82, fly = true) { if (this.under) { M._world_sink(to); return this; } const s = this.state(); return this.go({ distance: M._world_reach(names.indexOf(s.body), to, look), tilt: look, fly }); },
+    /// The great storms of a body (docs/hurricanes.md): {id, name {ru, en}, kind, lat, lon, km, year, gone: true when it is no more, seen: 'eye' | 'infrared' | 'radio', basis}.
+    hurricanes(body = this.state().body) { const b = scene.bodies[names.indexOf(body)]; return b && b.hurricanes || []; },
+    /// To one of them: into its eye, before the wall the Sun shines on, or over it when there is no eye. Where it is dark (Saturn's north pole until 2039)
+    /// the Sun is moved, state().sun.real tells; daylight: false leaves it. False when there is none of this name.
+    hurricane(id, body = this.state().body, { fly = true, daylight = true } = {}) {
+      const i = names.indexOf(body), h = this.hurricanes(body).find(h => h.id === id); if (!h) return false;
+      const b = scene.bodies[i], k = 1 - b.flat, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sum = (a, x, c, y) => a.map((v, i) => v * x + c[i] * y), unit = a => sum(a, 1 / Math.hypot(...a), a, 0);
+      const at = (lat, lon) => [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)], place = v => ({ lat: Math.asin(Math.max(-1, Math.min(1, v[1]))) / RAD, lon: Math.atan2(-v[2], v[0]) / RAD });
+      const c = at(Math.atan(Math.tan(h.lat * RAD) * k * k), h.lon * RAD), stand = h.standKm !== undefined, flight = q => !!this.go({ body, fly, ...q });
+      const q = M._world_sunward(i) >> 3, sun = [...M.HEAPF64.subarray(q, q + 3)], side = dot(sun, c); let to = sum(sun, 1, c, -side);
+      if (Math.hypot(...to) < 1e-3) to = Math.abs(c[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; to = unit(sum(to, 1, c, -dot(to, c)));
+      if (daylight && side < .1) { const p = place(sum(c, Math.sin(20 * RAD), to, Math.cos(20 * RAD))); M._world_sun_of(i, p.lat, p.lon); }
+      if (!stand) return flight({ ...place(c), distance: Math.max(h.km[0], h.km[1]) * 2200, tilt: 0, heading: 0 });
+      const R = b.radius / Math.hypot(c[0], c[1] / k, c[2]), rim = h.eyeKm * 500, tilt = 86, distance = M._world_reach(i, h.standKm * 1000, tilt), foot = rim - Math.min(rim * .6, 4000 * ((h.wallKm || 0) + (h.depthKm || 0))) + distance * Math.sin(tilt * RAD);
+      const p = unit(sum(c, R, to, -foot)), east = unit([p[2], 0, -p[0]].map(v => v || 1e-12)), north = [p[1] * east[2], p[2] * east[0] - p[0] * east[2], -p[1] * east[0]], heading = Math.atan2(-dot(to, east), -dot(to, north)) / RAD;
+      return flight({ ...place(p), distance, tilt, heading });
+    },
     /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}; a craft has its card in `craft`.
     names() { const n = M._malloc(4), S = this.state().sun, moved = S && !S.real, p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); if (moved && scene.bodies[r[0]]?.look === 'star') continue; out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); }
       const m = M._malloc(4), g = M._world_marks(m) >> 2, k = M.HEAP32[m >> 2]; M._free(m);

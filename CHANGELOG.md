@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Hurricanes of the giant planets](docs/hurricanes.md) in the viewer on AIVERSE (`examples/world/Storms.h`): Saturn's hexagon and the eyes at both its poles, the fifteen cyclones round Jupiter's poles and the Great Red Spot at its present size, the storms of Uranus and Neptune, each with its source, year and what was assumed. One can fly into an eye and see its walls; they turn at the true speed of the wind. `view.hurricanes()`, `view.hurricane(id)`. CTest `world_storms`.
 - World viewer on AIVERSE: a planet at any age, from the dust it grew in to the red giant, with the star of that time at its true size ([docs/world-viewer.md](docs/world-viewer.md#планета-в-другую-эпоху)). The ground loads about twice as fast.
 - Planet catalogue: the pictures of its planets are drawn by AIVERSE ([docs/catalog.md](docs/catalog.md#вид)): `examples/world/Pictures.cpp`, a small module beside the world viewer; the page has no WebGL of its own any more.
 - World viewer on AIVERSE: planets of other stars join the common scene at their true distances, each lit by its own star ([docs/world-viewer.md](docs/world-viewer.md)).
