@@ -316,6 +316,7 @@ private:
                 if (g.finish!=20 && s.part->rust<1 && ((&g-s.hull->grown.data())*2654435761u&0xffffffu)/16777216.>s.part->rust) continue;
                 const double x=g.at[0]-e[0], y=g.at[1]-e[1], z=g.at[2]-e[2], d=std::sqrt(x*x+y*y+z*z); double size=0;
                 for (int k=0;k<9;k+=3) size=std::max(size,(std::abs(g.axes[k])+std::abs(g.axes[k+1])+std::abs(g.axes[k+2]))/8192.);
+                if (g.shape>=30 && g.shape<37) size*=.45;                       // a stream is long but thin
                 if (d>size*320*fine_ || x*l[0]+y*l[1]+z*l[2]<-size) continue;
                 bins[std::size_t(g.shape)*3+(d<size*9*fine_ ? 0 : d<size*45*fine_ ? 1 : 2)].push_back(&g);
             }
@@ -442,7 +443,7 @@ vec3 bump(vec3 n,vec3 p,float f,float amount,float foot,uint s){ float w=amount*
 // Plates of a riveted hull: strakes 1.83 m high that lie over each other in turn, nine metres long, frames showing through where the steel has
 // thinned, two rows of rivets along every seam. x: shade of the plate, y: how close a seam is, z: metres under the seam above.
 vec3 plates(inout vec3 n,float foot){
-  float h=1.83, r=vRise/h, row=floor(r), fy=r-row, outer=mod(row,2.), b=vAt.z/9.1+row*.37, col=floor(b), fz=b-col; vec3 T=normalize(vec3(0.,0.,1.)-n*n.z), B=normalize(cross(n,T)); if(B.y<0.) B=-B;
+  float h=1.83, r=vRise/h, row=floor(r), fy=r-row, outer=mod(row,2.), b=vAt.z/9.1+row*.37, col=floor(b), fz=b-col; vec3 T=normalize(vec3(1e-4,0.,1.)-n*n.z), B=normalize(cross(n,T)); if(B.y<0.) B=-B;
   float tone=nz(vec3(row*1.7+.3,col*2.3+.6,.5),71u), w=max(.02,foot*.7), low=fy*h, high=(1.-fy)*h, side=min(fz,1.-fz)*9.1, near=min(low,high);
   float step_=exp(-pow(near/w,2.))*min(1.,.02/foot); n=normalize(n+B*((outer>.5?1.:-1.)*(high<low?1.:-1.)*step_*.45)+T*(tone*.05)+B*(nz(vec3(col*3.1,row*2.7,.2),72u)*.05));
   float frame=vAt.z/.91; n=normalize(n+T*sin(6.2832*frame)*.075*smoothstep(.6,.2,foot)*(.5+nz(vec3(vAt.z*.12,row,3.),73u)));
@@ -468,11 +469,12 @@ void grains(int i,vec3 p,vec3 px,vec3 py,vec3 toward,inout vec3 alb,inout vec3 n
   mat3 R=mat3(X,Y,Z); vec3 h=n*R, c=alb; h.z=max(h.z,.05); h=normalize(h); vec3 t=toward*R; t.z=max(t.z,.08); t=normalize(t); float rough=.9, lit=1.; macroSkin(i,ivec2(b),u-b*8.,gx,gy,1.,t,normalize(t+vec3(-.25,.35,.1)),c,h,rough,lit); n=normalize(mix(n,R*h,much)); alb=mix(alb,c*mix(.55,1.,lit),much); }
 #endif
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
-  n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); bool fresh=fin==21; if(fresh) fin=19; float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
+  n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); bool fresh=fin==21, pale=fin==23; if(fresh||pale) fin=19; float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
   float rim=0.; if(vWorn>.02){ float e=vWorn*1.5-.75-(nz(p*1.1,95u)*.55+nz(p*3.7,96u)*.36+nz(p*13.,97u)*.20*smoothstep(.1,.02,foot)); if(e>0.) discard; rim=fin==20?0.:smoothstep(-.16,0.,e); }
   vec3 bed=vec3(wTurn[0].w,wTurn[1].w,wTurn[2].w)*.80/max(skMean[4].rgb,vec3(.2)); float rusty=abs(wZ.w)-1.;
   float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.);
   if(fin==16){ alb=vec3(.0025); return; }
+  if(fin==22){ alb=vTint.rgb*(.8+.35*fine); return; }
   if(fin==14){ alb=mix(alb*.55,alb*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
   vec3 pl=vec3(0.,0.,9.); if(vRise>.05&&(fin==10||fin==11)) pl=plates(n,foot);
   if(pl.z<8.){ float hollow=.5+.5*nz(vec3(vRise*.55,p.z*.4,3.),71u), a=6.2832*p.z/.91; vec3 T=normalize(cross(G,vec3(0.,1.,0.))+vec3(1e-4)); n=normalize(n+T*sin(a)*.11*hollow*sign(T.z)+vec3(0.,1.,0.)*nz(vec3(vRise*.8,p.z*.8,9.),72u)*.16); }
@@ -486,7 +488,7 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   if(A==4) l.rgb*=bed; if(fin!=14){ alb=l.rgb;
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
     if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*(fin==19?vec3(1.04,1.,.88):vec3(.93,1.,.93)),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,(rusty-1.)*.3+nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
-    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb*.95,y*vec3(1.9,.95,.42),fresh?.9:.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb*=1.35*mix(vec3(1.),vec3(1.05,1.12,1.3),smoothstep(.1,.5,nz(p*7.,65u))); }
+    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.02,1.14,.96)*1.75,y*vec3(1.35,.95,.62),smoothstep(-.05,.35,nz(p*vec3(2.6,.8,2.6),64u)+.35*fine)*.8):mix(alb*.95,y*vec3(2.35,.80,.20),fresh?.92:.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb*=1.6*mix(vec3(1.),vec3(1.05,1.12,1.3),smoothstep(.1,.5,nz(p*7.,65u))); }
     if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
     if(fin==17) alb*=.85; if(fin==13) alb*=.8;
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
