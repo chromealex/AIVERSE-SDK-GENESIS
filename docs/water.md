@@ -18,6 +18,9 @@ An iron core under water removes volume in proportion to the solid part (our ass
   samples), `mass-unknown`, `minimum-mass`, `radius-unknown`. `rock-suffices` does not mean dry:
   Earth's oceans are 0.023 % of its mass.
 
+The climate (`waterMassPermille`, `surface`) uses a simpler rule: only a radius more than 2 % above
+the rock line M^0.27 counts as water. For TRAPPIST-1 f it gives 2.9 % where `waterPermille` gives 5.8 %.
+
 Check: LHS 1140 b comes to 15 % water over an Earth-like rock (Cadieux et al. 2024: 9-19 %).
 
 ## Day-side heat
@@ -53,6 +56,8 @@ their tables for M dwarfs with few giant or many small spots and the span of cov
 upper air only make the planet's signal smaller. `starCorrectionNeeded` is the share of the false
 signal that may remain.
 This is a size estimate; the next block has the computed spectrum.
+`scaleHeightKm` here is taken at the equilibrium temperature; `spectrum.scaleHeightKm` at that of
+the upper air the ray crosses, so it is up to 1.5 times smaller.
 
 ## The vapour itself
 

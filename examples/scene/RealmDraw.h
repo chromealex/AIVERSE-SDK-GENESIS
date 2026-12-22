@@ -444,8 +444,15 @@ private:
                     for (int k=0;k<n;++k) {
                         const float f=(float(k)+.5f)/float(n);
                         const float qx=x0+dx*f, qz=z0+dz*f;
-                        if ((qx-eye.x)*(qx-eye.x)+(qz-eye.z)*(qz-eye.z)>300.f*300.f) continue;
-                        r.drawMesh(box_,mat4::translate({qx,w.height(qx,qz)-.12f,qz})*mat4::rotateY(a)*mat4::scale({wd,.2f,3.2f}),c,render::kDrawNoCastShadow);
+                        const float away=std::hypot(qx-eye.x,qz-eye.z);
+                        if (away>300.f) continue;
+                        // Each slab lies on the slope (flat ones sank uphill and read as stepping stones);
+                        // it stands a little prouder far away, where the ground tiles are coarser.
+                        const float fx=std::sin(a), fz=std::cos(a), side=wd*.5f;
+                        const float pitch=std::atan2(w.height(qx+fx*1.5f,qz+fz*1.5f)-w.height(qx-fx*1.5f,qz-fz*1.5f),3.f);
+                        const float roll=std::atan2(w.height(qx+fz*side,qz-fx*side)-w.height(qx-fz*side,qz+fx*side),wd);
+                        r.drawMesh(box_,mat4::translate({qx,w.height(qx,qz)-.12f+away*.0015f,qz})*mat4::rotateY(a)*mat4::rotateX(-pitch)*mat4::rotateZ(roll)*mat4::scale({wd,.2f,3.2f/std::cos(pitch)}),
+                                   c,render::kDrawNoCastShadow);
                     }
                 }
                 break;

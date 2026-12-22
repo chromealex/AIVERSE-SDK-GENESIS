@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -142,7 +143,16 @@ inline SolventState state(const Liquid& l,double T,double p) {
     return s;
 }
 
-inline std::string fmt(const char* f,double v) { char b[96]; std::snprintf(b,sizeof b,f,v); return b; }
+// A number for a sentence: %g turns 4140 into "4.14e+03", a reader wants "4140". Above 1e5 the exponent stays.
+inline std::string fmt(const char* f,double v) {
+    char b[96];
+    std::snprintf(b,sizeof b,f,v);
+    const std::string s=b;
+    const auto e=s.find("e+0");
+    if (e==std::string::npos || e+4!=s.size() || s[e+3]>'5') return s;
+    std::snprintf(b,sizeof b,"%.0f",std::strtod(s.c_str(),nullptr));
+    return b;
+}
 
 // Would the planet have this substance at its surface at all?
 inline void presence(SolventState& s,const Facts& f) {

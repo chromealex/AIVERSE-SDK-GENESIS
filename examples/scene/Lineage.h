@@ -25,7 +25,7 @@ namespace aiverse::genesis::scene {
 
 // Lofted bodies (flyers) carry their own version: bump it when MorphLoft.h or the flight clips change.
 inline constexpr const char* kLoftVersion="loft/3";
-inline constexpr const char* kBakeVersion="genesis-bake/5";   // 5: stance width for sprawling legs (Gait.cpp)
+inline constexpr const char* kBakeVersion="genesis-bake/6";   // 6: one-skin bodies of MorphBlend.h
 
 struct Breed {
     bodyplan::Niche niche=bodyplan::Niche::grazer;

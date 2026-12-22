@@ -148,7 +148,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
   own, the part that does not depend on the prior) and when (`medianGyr`,
   16-84 %). `reading` is `hard`, the default (Carter 1983; Snyder-Beattie et
   al. 2021); `gated` (Mills et al. 2025) stands beside it. `habitat`: `land`
-  (dry ground under an ozone shield), `sea` (a global ocean or no ozone),
+  (dry ground under an ozone shield or a star weak in ultraviolet), `sea` (a global ocean or no ozone),
   `under-ice` or `none`, with `habitatWhy`. The planet is re-derived at the
   age the minds would come (`atGyr`, the default reading's median) and the
   `ladder` is climbed there: tools; fire (land, O2 >= 16 % of the air at any

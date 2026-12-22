@@ -158,11 +158,15 @@ private:
         std::snprintf(gravity,sizeof gravity,"%.3f",double(b.gravityMilliG)/1000.);
         // A crash (the mesher is not robust on every plan yet) loses only its rung: the baker writes
         // the rung it is on to <out>.rung, and the retry starts one further down the ladder.
+        // The one-skin body (MorphBlend.h, the same that the kit and the atlas show) goes first; it has a
+        // single rung, so a plan it cannot mesh falls back to the ladder of the SDF mesher.
+        bool blend=!b.loft;
         for (int start=0,tries=0;tries<4;++tries) {
             std::vector<std::string> args{baker_,vec.string(),out.string(),"--seed",std::to_string(b.seed),"--gravity",gravity,
                                           "--start",std::to_string(start)};
             if (!b.walk) args.push_back("--no-walk");
             if (b.loft) args.push_back("--loft");
+            if (blend) args.insert(args.end(),{"--blend","--no-lods"});   // Crowd.h makes the skinned levels
             args.push_back("--faces");                  // blendshape faces in Fear / Threat / Curious
             if (sceneFur()) args.push_back("--fur");    // fur shells / feather cards (opt-in)
             if (!b.coat.empty()) {
@@ -178,6 +182,7 @@ private:
                 state_[b.key]=State::ready;
                 return;
             }
+            if (blend) { blend=false; start=0; --tries; continue; }
             if (rc==1 || rc==-1) break;   // every rung failed, or too slow
             const std::string rung=slurp(out.string()+".rung");
             start=(rung.empty() ? start : std::atoi(rung.c_str()))+1;

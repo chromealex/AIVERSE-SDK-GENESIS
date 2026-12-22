@@ -643,7 +643,7 @@ struct Recorder {
         return v;
     }
 };
-inline std::string fmt(const char* f,double v) { char b[96]; std::snprintf(b,sizeof b,f,v); return b; }
+using solvent::fmt;
 } // namespace detail
 
 inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=0) {
@@ -1219,7 +1219,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     } else if (!liquid) {
         p.climate=T<273 ? "frozen" : "dry";
         p.stage=water>0.01 ? Stage::subsurface : Stage::none;
-        notes.push_back(T<273 ? "Frozen over: liquid water only under the ice, where life could live on chemical energy."
+        notes.push_back(T<273 ? (water>0.01 ? "Frozen over: liquid water only under the ice, where life could live on chemical energy."
+                                            : "Frozen and nearly dry: what little water is left is ice, with no ocean under it.")
+                               : water<=0.01 ? "Almost no water left: too little for life even underground."
                                : "No surface water left: life could survive only underground.");
     } else {
         p.climate="temperate";

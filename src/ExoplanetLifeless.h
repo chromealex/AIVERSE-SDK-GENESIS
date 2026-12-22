@@ -284,7 +284,7 @@ inline Twin twin(const exoplanet::Input& in) {
         "With "+fmt("%.2g",nitrogen)+" bar of nitrogen the cold trap lets "+fmt("%.2g",1e6*t.strato)+" ppm of vapour through"+
         (t.strato>1e-3 ? ": water splits high up, its hydrogen leaves and oxygen stays." : ", too little to lose water fast.")});
     t.routes.insert(t.routes.begin(),{"water-loss",t.oxygenAfterSinksBar>0.01,
-        value(t.dead,"youngWaterLossOceans")>0 ? "The young star could take "+fmt("%.2g",t.lostOceans)+" oceans of water, leaving up to "+fmt("%.3g",t.oxygenLeftBar)+
+        value(t.dead,"youngWaterLossOceans")>0 ? "The young star could take "+fmt("%.2g",t.lostOceans)+(fmt("%.2g",t.lostOceans)=="1" ? " ocean" : " oceans")+" of water, leaving up to "+fmt("%.3g",t.oxygenLeftBar)+
             " bar of O2; "+fmt("%.3g",t.oxygenAfterSinksBar)+" bar would outlast volcanic gases if no magma ocean took it."
         : "The young star never pushed it past the runaway edge."});
 
@@ -316,7 +316,8 @@ inline Twin twin(const exoplanet::Input& in) {
         t.notes.push_back(std::string("Rocks without roots, soils and microbes weather slower, so more CO2 stays in the air")+
                           (t.co2.nominal>1.02*t.co2.live ? "" : " (not on this planet)")+": the twin is at "+fmt("%.0f",value(t.dead,"surfaceK")-273.15)+" C ("+
                           fmt("%.0f",t.deadCoolK-273.15)+" to "+fmt("%.0f",t.deadWarmK-273.15)+" C for weathering at 0.5 to 0.1 of today's), the living planet at "+
-                          fmt("%.0f",value(t.live,"surfaceK")-273.15)+" C.");
+                          fmt("%.0f",value(t.live,"surfaceK")-273.15)+" C."+
+                          (value(t.dead,"surfaceK")<value(t.live,"surfaceK")-0.5 && value(t.live,"methanePpm")>0 ? " It is cooler all the same: it lacks the methane that warms the living planet." : ""));
     }
     return t;
 }

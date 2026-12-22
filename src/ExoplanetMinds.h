@@ -227,8 +227,9 @@ inline Report assess(const Input& in) {
     const bool possible=r.hard.ever>0 || r.gated.ever>0;
     if (!possible) {
         r.habitat="none";
-        r.habitatWhy=std::isfinite(t.endGyr) && t.endGyr<=t.onsetGyr ? "The planet is never habitable: no liquid water for life to start."
-                                                                    : "The chain of life does not reach minds before the window closes ("+std::string(t.endWhy)+").";
+        r.habitatWhy=t.endGyr<=t.onsetGyr || !(t.liquidGyr>0) ? "The planet is never habitable: no liquid water for life to start."
+            : std::isfinite(t.endGyr) ? "The chain of life does not reach minds before the window closes ("+std::string(t.endWhy)+")."
+                                      : std::string("The chain of life does not reach minds within 20 Gyr: the conditions for its last steps do not come.");
     } else if (!p.liquidWater && std::string(p.climate)=="frozen") {
         r.habitat="under-ice";
         r.habitatWhy="Frozen at the minds' age: only an ocean under the ice, with no air to burn in.";
@@ -240,7 +241,8 @@ inline Report assess(const Input& in) {
         r.habitatWhy="No ozone shield against the star's ultraviolet, so producers and the minds that eat them stay in the water.";
     } else {
         r.habitat="land";
-        r.habitatWhy="Dry land ("+detail::pct(1-ocean)+" of the surface) under an ozone shield, with land plants.";
+        r.habitatWhy="Dry land ("+detail::pct(1-ocean)+" of the surface) "
+            +(value(p,"oxygenPermille")>=2 ? "under an ozone shield" : "under a star too weak in ultraviolet to need an ozone shield")+", with land plants.";
     }
 
     const auto& animalAir=detail::step(known(r.hard.medianGyr) ? hard : gated,bio::animalAir);
