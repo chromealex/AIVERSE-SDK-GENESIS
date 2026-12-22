@@ -13,7 +13,7 @@ import math
 
 import numpy as np
 
-from fleet import pit, tangle
+from fleet import pit, stump, tangle
 from yard import TAU, Yard, kit, sm, steps, wob, wrecks
 
 WATER = 9.33
@@ -222,7 +222,7 @@ def gun15(m, x, z, yaw, up=.05, roofless=False, shots=()):
         for s in (-1, 1):
             d = np.array([0, up + s * .015, 1.])
             m.box_("hole", (s * .78, 1.32, 2.0), (.30, .46, .16), kit.turn(-.38, "X"))
-            m.barrel((s * .78, 1.25, 1.9), d, 6.4, .33, .15, .30)
+            m.crust((s * .78, 1.25, 2.6), m.barrel((s * .78, 1.25, 1.9), d, 6.4, .33, .15, .30), .24, .15, 11, (.08, .2))
             m.box_("hullgrey", (s * 2.55, 1.6, -1.2), (.24, .22, .42))                                   # ears of the range finder
             m.box_("hole", (s * 2.6, 1.6, -.77), (.14, .12, .01))
         e = np.array([(*q[:1], 0, q[1]) for q in base[2:7]], float)
@@ -243,7 +243,8 @@ def flak105(m, x, y, z, yaw, up=.5, gone=False):
             m.sheet_("hullgrey", np.array([[(s * 1.5, .1, .87), (s * 1.5, 1.7, .43)], [(s * 1.55, .1, -1.3), (s * 1.55, 1.2, -1.2)]], float), True)
             m.box_("iron", (s * .95, .75, -.2), (.09, .7, .5))
             m.bar("iron", (s * 1.2, .9, -.6), (s * 1.2, .9, -1.2), (.28, .28), 12)
-            m.barrel((s * .34, 1.15, -.9), (0, math.sin(up), math.cos(up)), 6.6, .17, .085, .32)
+            m.crust((s * .34, 1.15, -.9), m.barrel((s * .34, 1.15, -.9), (0, math.sin(up), math.cos(up)), 6.6, .17, .085, .32), .16, .08, 9, (.08, .2))
+            m.crust((s * .8, .3, -.9), (s * .8, 1.5, .3), .3, .3, 26, (.15, .4))
         m.box_("iron", (0, 1.05, -.8), (.62, .26, .75), kit.turn(-up, "X"))
 
 
@@ -252,7 +253,8 @@ def flak37(m, x, y, z, yaw, up=.7):
     with m.at(kit.move(x, y + .95, z) @ kit.turn(yaw, "Y")):
         m.box_("iron", (0, .15, -.1), (.42, .2, .5), kit.turn(-up, "X"))
         for s in (-1, 1):
-            m.barrel((s * .15, .2, .1), (0, math.sin(up), math.cos(up)), 2.9, .055, .026, .4)
+            m.crust((s * .15, .2, .1), m.barrel((s * .15, .2, .1), (0, math.sin(up), math.cos(up)), 2.9, .055, .026, .4), .05, .02, 8, (.05, .12))
+        m.crust((0, -.3, -.5), (0, .6, .3), .4, .3, 34, (.12, .3))
         m.line("iron", [(.5, -.2, -.6), (.55, .5, -.7), (.2, .8, -.5)], .025, 5)
 
 
@@ -295,7 +297,7 @@ def tops(m):
         for z in np.arange(-9.5, 10, 1.6):
             h = R.uniform(.3, 2.6) * (.55 if s > 0 else 1)
             c = np.array([s * 9.4, A, z])
-            m.line("rust", np.stack([c, c + [R.normal(0, .1), h * .5, 0], c + [s * R.uniform(-.8, .5) * h * .4, h, R.normal(0, .3)]]), .07, 5)
+            stump(m, np.stack([c, c + [R.normal(0, .1), h * .5, 0], c + [s * R.uniform(-.8, .5) * h * .4, h, R.normal(0, .3)]]), .16)
         g = np.stack(np.meshgrid(np.linspace(-10, 8, 25), np.linspace(0, 1.9, 6), indexing="ij"), -1)
         w = np.stack([np.full(g.shape[:2], s * 7.0), A + g[..., 1], g[..., 0]], -1)
         w[..., 0] += .5 * wob(w, 4, 5 + s) * g[..., 1]
@@ -315,13 +317,13 @@ def tops(m):
         m.box_("hole", (.92 * (r0 + .02) * math.sin(a), B + 2.55, 35.6 + (r0 + .02) * math.cos(a)), (.34, .07, .03), kit.turn(a, "Y"))
     m.box_("hole", (.92 * r0 * math.sin(2.35), B + 1.1, 35.6 + r0 * math.cos(2.35)), (.42, .95, .06), kit.turn(2.35, "Y"))          # the missing door
     m.post("rust", (0, B + 3.7, 34.6), [(1.5, 0), (1.45, .55), (1.1, .6), (1.05, .35), (0, .3)], 26)                          # seat of the range finder
-    m.tufts(c + e * (r0 + .12), 34, .9, .032)
+    m.beard(c + e * (r0 + .12), 9, 1.5)
     p = [(17.6, 2.2), (19.5, 2.9), (24.5, 2.9), (26.5, 2.0)]                                                # stump of the tower mast: walls torn off at different heights
     m.block(p, B + 2.5, B + 4.4, shots=12, side=1, eave=0, worn=.75, seed=17, doors=0, roof="rust")
     for _ in range(26):
         a = R.uniform(0, TAU)
         c0 = np.array([2.9 * math.sin(a), B + 4.2, 22 + 4 * math.cos(a)])
-        m.line("rust", np.stack([c0, c0 + [R.normal(0, .3), R.uniform(.3, .9), R.normal(0, .3)], c0 + [R.normal(0, .9), R.uniform(.5, 1.9), R.normal(0, .9)]]), R.uniform(.04, .1), 5)
+        stump(m, np.stack([c0, c0 + [R.normal(0, .3), R.uniform(.3, .9), R.normal(0, .3)], c0 + [R.normal(0, .9), R.uniform(.5, 1.9), R.normal(0, .9)]]), R.uniform(.09, .26))
     tangle(m, (-3.2, 3.2, 15.5, 29), B + 2.6, 46)
     tangle(m, (-6, 6, 12, 36), B + .1, 40)
     tangle(m, (3, 10, -10, 12), A + .1, 70)
@@ -360,12 +362,32 @@ def tops(m):
     m.post("hullgrey", (-9, A, 7), [(1.1, 0), (1.0, 1.5), (.7, 2.4), (0, 2.45)], 22)
 
 
+def bow(m):
+    """The stem head: a round lip under a thick crust, lumps of it hanging over, as on the pictures of 2002."""
+    R = m.rng
+    for s in (-1, 1):
+        z = np.linspace(112, 125.6, 60)
+        e = m.deck_(z, s)
+        m.beard(e + [s * .06, -.05, 0], 7, .9)
+        for name, n, size in (("fresh", 230, .13), ("drip", 420, .15), ("pale", 160, .12)):
+            u = 125.6 - 11 * R.random(n) ** 1.8
+            q = m.deck_(u, s) + np.stack([s * R.uniform(-.12, .07, n), R.uniform(-.22, .12, n), 0 * u], 1)
+            S = size * R.uniform(.5, 1.5, n)
+            m.grow("crust", q, np.stack([S * 1.3, S, S * .8], 1), [s, 0, .25], name)
+        q = m.deck_(125.6 - 9 * R.random(26) ** 1.5, s) + [s * .07, -.12, 0]
+        L = R.uniform(.25, .8, 26)
+        m.grow("clump", q, np.stack([L * .55, L, L * .5], 1), [s, 0, .2], "fresh")
+
+
 def build():
     m = Yard("bismarck").lines(250.5, 36, 15., sheer=(1.1, 3.6), stem=.030, counter=.03, fore=(.93, .60), aft=(.85, .42), bilge=.20)
     m.hang = .15
     hull(m)
     decks(m)
+    m.coat, m.beards = {"hullgrey": "hullpale"}, 6.
     tops(m)
+    m.coat = {}
+    bow(m)
     R = m.rng
     hits = [(5 * a, m.y_deck(fr(46.15)) + h, r, 1.2) for a, h, r in ((1.0, .45, .30), (1.6, .75, .26), (2.3, .4, .32))]
     pit(m, fr(192.55), .95)
