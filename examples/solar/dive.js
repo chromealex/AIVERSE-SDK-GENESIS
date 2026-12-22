@@ -131,9 +131,10 @@ float rain(vec3 p,float h){                                             // curta
   vec4 L=uL[uNL-1];float u=(L.x-h)/6.5e4;if(u<=-.06||u>=1.)return 0.;vec3 q=p-uUp*dot(p,uUp)*.93;float a=textureLod(uNoise,TA*q/9.1e4+uNo[1],0.).r,b=textureLod(uNoise,TC*q/1.9e4+uNo[2],0.).a;
   return smoothstep(.56,.80,a+(b-.5)*.5)*smoothstep(-.06,.05,u)*pow(1.-max(u,0.),1.4)*7e-5;}
 float sheets(vec3 p,float h,float mid){return .10+1.9*smoothstep(.44,.70,textureLod(uNoise,vec3(dot(p,uEast)/9e5,dot(p,uNorth)/6e5,h/9e4)+uNo[0].yzx,0.).a+(mid-.5)*.22);}   // haze lies in sheets
-float lay(int i,float h,vec4 P,float big,float mid,float fine){      // how much of the layer's matter is here
+float well(vec3 p,int i){vec2 q=(vec2(dot(p,uEast),dot(p,uNorth))-uWell.xy)/(6e3+.42*(uL[i].y-uL[i].x));float r=dot(q,q);return uWell.z*1.25*exp(-r*r);}   // a dry clearing where the way goes down, like the one the Galileo probe fell into
+float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      // how much of the layer's matter is here
   vec4 L=uL[i];float u=(h-L.x)/(L.y-L.x);if(u<=0.||u>=1.)return 0.;float H=clamp(.5+.42*P.a*((i&1)==1?1.:-1.),0.,1.),kind=uLt[i].w;
-  float c=L.w+(H-.5)*.75+(big-.5)*1.15;float top=mix(.22,1.,smoothstep(.30,.95,c+(mid-.5)*.8));if(kind>1.5)top=mix(top*.7,1.,smoothstep(.62,.80,big+(mid-.5)*.35));
+  float c=L.w+(H-.5)*.75+(big-.5)*1.15-gap;float top=mix(.22,1.,smoothstep(.30,.95,c+(mid-.5)*.8));if(kind>1.5)top=mix(top*.7,1.,smoothstep(.62,.80,big+(mid-.5)*.35));
   float prof=smoothstep(0.,.10,u)*smoothstep(top,top*.62,u);if(kind>2.5)prof=smoothstep(0.,.4,u)*smoothstep(1.,.5,u);
   float d=clamp((c+(mid-.5)*1.1-.36)*2.1,0.,1.)*prof;if(kind>2.5)d=smoothstep(.12,.75,P.a*1.1+(mid-.5)*.7+(L.w-.34))*prof;return clamp(d-fine*(1.-.55*d),0.,1.)*1.7;}
 vec4 cloudMatter(vec3 p,float foot){
@@ -141,11 +142,11 @@ vec4 cloudMatter(vec3 p,float foot){
   float rise=clamp(P.a,-1.,1.)*1.5e4+(big-.5)*1.3e4+(mid-.5)*4e3;float haze=airAt(h-rise*smoothstep(uL[0].x-2e4,uL[0].y,h),2.).a,gas=clear(airAt(h,1.).a),wet=rain(p,h);
   bool any=false;for(int i=0;i<uNL;i++)if(uLt[i].w>.5&&h>uL[i].x&&h<uL[i].y)any=true;
   float fine=0.;if(any||haze>1e-6||wet>0.){float a=textureLod(uNoise,TC*p/${PERIOD[2].toFixed(1)}+uNo[2],0.).g;fine=(1.-a)*.34;if(foot<900.)fine+=(1.-textureLod(uNoise,TA*p/${PERIOD[3].toFixed(1)}+uNo[3],0.).g)*.20*smoothstep(900.,300.,foot);if(foot<260.)fine+=(1.-textureLod(uNoise,TB*p/${PERIOD[4].toFixed(1)}+uNo[4],0.).b)*.12*smoothstep(260.,80.,foot);if(foot<75.)fine+=(1.-textureLod(uNoise,TC*p/${PERIOD[5].toFixed(1)}+uNo[5],0.).b)*.07*smoothstep(75.,25.,foot);}
-  haze*=(1.1-fine*.7+(mid-.5)*.3)*sheets(p,h,mid);haze=mix(haze,haze/(1.+haze*5e4),uVeil);haze=max(haze,0.);float s=haze+gas;vec3 c=P.rgb*haze+mix(P.rgb,vec3(.56,.72,1.),.75)*gas*.9;
-  if(any)for(int i=0;i<uNL;i++)if(uLt[i].w>.5){float d=lay(i,h,P,big,mid,fine)*uL[i].z;if(d>0.){vec3 own=uLt[i].rgb*mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,i<=1?.75:.25);c+=own*d;s+=d;}}
+  haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.);haze=mix(haze,haze/(1.+haze*5e4),uVeil);haze=max(haze,0.);float s=haze+gas;vec3 c=P.rgb*haze+mix(P.rgb,vec3(.56,.72,1.),.75)*gas*.9;
+  if(any)for(int i=0;i<uNL;i++)if(uLt[i].w>.5){float d=lay(i,h,P,big,mid,fine,well(p,i))*uL[i].z;if(d>0.){vec3 own=uLt[i].rgb*mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,i<=1?.75:.25);c+=own*d;s+=d;}}
   if(wet>0.){wet*=1.2-fine;c+=vec3(.62,.70,.80)*wet;s+=wet;}
   return vec4(c/max(s,1e-12),s);}
-float coarse(vec3 p){float h=high(p);if(h>uLid.x)return 0.;float s=airAt(h,2.).a;for(int i=0;i<uNL;i++)if(uLt[i].w>.5&&h>uL[i].x&&h<uL[i].y){vec4 P=patchAt(p);s+=uL[i].z*lay(i,h,P,texture(uNoise,TA*p/${PERIOD[0].toFixed(1)}+uNo[0]).r,textureLod(uNoise,TB*p/${PERIOD[1].toFixed(1)}+uNo[1],0.).r,.17);}return s;}
+float coarse(vec3 p){float h=high(p);if(h>uLid.x)return 0.;float s=airAt(h,2.).a;for(int i=0;i<uNL;i++)if(uLt[i].w>.5&&h>uL[i].x&&h<uL[i].y){vec4 P=patchAt(p);s+=uL[i].z*lay(i,h,P,texture(uNoise,TA*p/${PERIOD[0].toFixed(1)}+uNo[0]).r,textureLod(uNoise,TB*p/${PERIOD[1].toFixed(1)}+uNo[1],0.).r,.17,well(p,i));}return s;}
 float cloudEnd(vec2 uv,vec3 d){return 1e30;}
 vec2 meet(vec3 d,float z){float x=dot(d,uEast),y=dot(d,uNorth),a=.5*(uBow.x*x*x+uBow.y*y*y)+1e-16,b=dot(d,uUp),c=uAlt-z,q=b*b-4.*a*c;if(q<0.)return vec2(1e30,-1e30);q=sqrt(q);float m=-.5*(b+(b<0.?-q:q));float r0=m/a,r1=c/(abs(m)<1e-20?1e-20:m);return vec2(min(r0,r1),max(r0,r1));}
 bool cloudSpan(vec3 d,float end,out vec2 span){float lid=uL[0].y+2.6e4;vec2 a=meet(d,lid);if(a.y<=0.||a.x>1e29)return false;span=vec2(max(a.x,0.),min(a.y,end));float under=uAlt>uL[1].x?uL[uNL-1].x-5e4:min(uAlt,uL[uNL-1].x)-9e5;vec2 b=meet(d,max(under,uLid.y-2e5));if(b.x>0.&&b.x<1e29)span.y=min(span.y,b.x);span.y=min(span.y,span.x+(uAlt<lid?1.5e6:5e6));return span.y>span.x;}
@@ -154,15 +155,15 @@ float cloudStep(vec3 p,float t,float foot,float last){float h=high(p),v=1e30,g=1
   if(in_)return max(min(v/slope,far*(plain?mix(1.,2.6,smoothstep(uL[0].y,uL[0].y-3e4,h)):last>0.?1.:1.7))*(.65+.7*r),foot*2.);float s=clamp(g/slope+300.+far*r,600.,max(far*2.,1.2e4)*(.7+.6*r));return last>1e-7?min(s,max(.7/last*(.65+.7*r),foot)):s;}
 float ringShade(vec3 p){if(uBand4.y<=0.||abs(uStar.y)<.002)return 1.;vec3 w=uHub+p*uBand4.z;float s=-w.y/uStar.y;if(s<=0.)return 1.;float r=length(w.xz+uStar.xz*s),u=(r-uBand4.x)/(uBand4.y-uBand4.x);if(u<0.||u>1.)return 1.;float a=1.-(1.-textureLod(uBand,vec2(u,.5),5.).a)*uBand4.w;return mix(1.,pow(a,1./max(abs(uStar.y),.08)),.96);}
 vec3 cloudLight(vec3 p,vec3 d,vec4 m,float foot){
-  vec3 n=normalize(uUp+uEast*dot(p,uEast)*uBow.x+uNorth*dot(p,uNorth)*uBow.y);float mu=dot(n,uStar),h=high(p),up=max(mu,.16),reach=0.,od=0.,ds=max(700.,foot*3.);vec3 to=normalize(mix(uStar,n,smoothstep(3.,12.,airAt(h,0.).a)));up=mix(up,1.,smoothstep(3.,12.,airAt(h,0.).a));
-  for(int k=0;k<4;k++){float s=ds*(.5+1.2*float(k)*float(k)*.55+float(k)*.6),w=ds*(k==0?1.:k==1?1.7:k==2?2.9:4.4);reach=s;od+=coarse(p+to*s)*w;}
+  vec3 n=normalize(uUp+uEast*dot(p,uEast)*uBow.x+uNorth*dot(p,uNorth)*uBow.y);float mu=dot(n,uStar),h=high(p),up=max(mu,.16),reach=0.,od=0.,ds=max(700.,foot*3.);int n4=m.a>2.2e-5?4:2;if(n4==2)ds*=2.6;vec3 to=normalize(mix(uStar,n,smoothstep(3.,12.,airAt(h,0.).a)));up=mix(up,1.,smoothstep(3.,12.,airAt(h,0.).a));
+  for(int k=0;k<n4;k++){float s=ds*(.5+1.2*float(k)*float(k)*.55+float(k)*.6),w=ds*(k==0?1.:k==1?1.7:k==2?2.9:4.4);reach=s;od+=coarse(p+to*s)*w;}
   vec4 a=airAt(h,0.),b=airAt(h,1.);float over=airAt(h+reach*up,0.).a,beam=min(exp(-over*.17/up),a.g*2.5),c=dot(d,uStar),day=smoothstep(-.10,.16,mu);
   vec3 star=vec3(1.)*day*ringShade(p)*pow(max(mu,.02),.35);float open=exp(-od*mix(.16,.24,uDeep));
   vec3 L=star*(beam*min(cloudMany(od,c),4.)*uShare.x+a.rgb*mix(mix(.34,.07,uDeep),mix(1.15,1.75,uDeep),open)*uShare.y+b.rgb*uShare.z);
   if(uBolt.w>0.){float r=length(p-uBolt.xyz);L+=vec3(.62,.72,1.)*uBolt.w*exp(-r/1.6e4)*(uBoltR/(r*r+uBoltR)+.02);}
   return L;}
 vec3 cloudGlow(vec3 p,vec4 m){float h=high(p);vec3 g=airAt(h,2.).rgb;if(g.r<1e-7)return g;float a=textureLod(uNoise,TB*p/${PERIOD[1].toFixed(1)}+uNo[1],0.).a,b=textureLod(uNoise,TC*p/${PERIOD[2].toFixed(1)}+uNo[2],0.).a;return airAt(h-((a-.5)*9e4+(b-.5)*3.5e4),2.).rgb;}   // hot gas rises, cold gas sinks
-`.replace("uniform int uNL;", "uniform int uNL;uniform vec3 uShare;uniform float uDeep,uVeil,uBoltR;");
+`.replace("uniform int uNL;", "uniform int uNL;uniform vec3 uShare;uniform float uDeep,uVeil,uBoltR;uniform vec3 uWell;");
 // The planet's own map and eddies around the eye, five sheets, each four times finer: colour, and in alpha the height of the eddies.
 const SHEET = GIANT.slice(0, HEAD.length) + FUNCS + `uniform vec3 uA,uAu,uAe,uAn;uniform float uHalf;
 void main(){vec3 o=uA+(uAe*vP.x+uAn*vP.y)*uHalf,e=vec3(o.x,o.y/uFlat,o.z),g=vec3(uAu.x,uAu.y/uFlat,uAu.z);float a=dot(g,g),b=dot(e,g),c=dot(e,e)-1.,q=max(b*b-a*c,0.);vec3 p=o+uAu*((-b+sqrt(q))/a),n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)),s;vec4 k=clouds(p,n,uHalf/256.,s);O=vec4(k.rgb*(1.+uDetail.y*k.w)*uGain,k.w);}`;
@@ -207,7 +208,7 @@ class Dive extends Far {
     const e = this.eye, side = e[1] >= 0 ? 1 : -1, out = unit([p[0], 0, p[2]]), up = [0, side, 0], s = cross(up, out), v = add(e, p, -1), dist = len(v), back = unit(v); this.ease(secs); this.leave(); this.mode = "rings";
     const h = [-dot(back, out), 0, dot(back, s)]; this.ringCam = { r: Math.hypot(p[0], p[2]), lon: lonOf(out), side, dist: dist * this.R, tilt: Math.acos(clamp(back[1] * side, -1, 1)), head: Math.atan2(-dot(back, s), dot(back, out)) };
   }
-  toDive(secs = 1.6) { const e = this.eye, d = unit(e), c = this.cam, z = this.axes.z; this.ease(secs); this.leave(); this.mode = "dive"; const g = this.frameAt(d), f = add(this.axes.y, z, -1), u = add(f, g.up, -dot(f, g.up)); this.dv = { dir: d, alt: (len(e) - this.ground(d)) * this.R, head: Math.atan2(dot(u, g.east), dot(u, g.north)), look: 0, s: 0 }; }
+  toDive(secs = 1.6) { const e = this.eye, d = unit(e), c = this.cam, z = this.axes.z; this.ease(secs); this.leave(); this.mode = "dive"; const g = this.frameAt(d), f = add(this.axes.y, z, -1), u = add(f, g.up, -dot(f, g.up)); this.dv = { dir: d, alt: (len(e) - this.ground(d)) * this.R, head: Math.atan2(dot(u, g.east), dot(u, g.north)), look: 0, s: 0 }; this.well = d; }
   toFar(secs = 1.6, move = false) { const e = this.eye, d = unit(e); this.ease(secs, move); this.mode = "far"; this.orbit = false; const c = this.cam; c.dir = d; c.dist = Math.max(len(e) - this.ground(d), this.min); c.tilt = 0; const u = this.axes.y, n = Math.abs(d[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], d)); c.head = Math.atan2(dot(u, n), dot(u, cross(d, n))); }
   get level() { // 0 far away, 1 at the end of the way down
     if (!this.air) return undefined; const top = Math.log(Math.max(this.R * 2.2, (this.far || 2) * this.R) / BEND * 2), low = Math.asinh(this.air.end / BEND), s = this.mode === "dive" ? Math.asinh(this.dv.alt / BEND) : Math.log(Math.max(this.cam.dist * this.R, OVER) / BEND * 2); return clamp((top - s) / (top - low), 0, 1); }
@@ -236,7 +237,7 @@ class Dive extends Far {
     if (!this.air || (o.ring === undefined && o.altitude === undefined)) { if (this.air && this.mode !== "far") { this.toFar(.01); this.easing = null; } this.flight = null; if (o.sun) this.sun = unit(o.sun); return super.go(o); }
     this.stopFlight(); this.orbit = false; this.spinning = false; this.shift = 0; this.reset = true; this.easing = null; if (o.sun) this.sun = unit(o.sun);
     if (o.ring !== undefined) { this.mode = "rings"; this.ringCam = { r: o.ring * 1000 / this.R, lon: o.lon || 0, side: o.side || (this.sun[1] >= 0 ? 1 : -1), dist: o.distance || 100, tilt: (o.tilt ?? 60) * RAD, head: (o.heading || 0) * RAD }; }
-    else { this.mode = "dive"; this.dv = { dir: dirOf(o.lat || 0, o.lon || 0), alt: clamp(o.altitude, this.air.end, OVER), head: (o.heading || 0) * RAD, look: 0 }; if (o.tilt !== undefined) this.dv.look = o.tilt * RAD - this.pitch(); }
+    else { this.mode = "dive"; this.dv = { dir: dirOf(o.lat || 0, o.lon || 0), alt: clamp(o.altitude, this.air.end, OVER), head: (o.heading || 0) * RAD, look: 0 }; this.well = this.dv.dir; if (o.tilt !== undefined) this.dv.look = o.tilt * RAD - this.pitch(); }
     this.wake(); return this;
   }
   state() { const s = super.state(); if (!this.air) return s; s.mode = this.mode; s.level = this.level; if (this.mode === "rings") { s.orbit = false; s.altitude = this.ringCam.dist * Math.cos(this.ringCam.tilt); s.rings = true; } if (this.mode === "dive") { s.orbit = false; s.lat = latOf(this.dv.dir); s.lon = lonOf(this.dv.dir); s.altitude = this.dv.alt; s.dive = this.reading(); } return s; }
@@ -252,12 +253,12 @@ class Dive extends Far {
     const lat = this.data.diveLat ?? 18, lon = sunLon + 38;
     steps.push({ secs: 5, begin: () => { this.ease(4.9, true); this.mode = "far"; this.orbit = false; this.spinning = false; const c = this.cam; c.dir = dirOf(lat, lon); c.dist = .5; c.tilt = 0; c.head = 0; }, run: () => {} },
       { secs: 9, begin: () => {}, run: u => { this.cam.dist = .5 * Math.pow(OVER * .98 / this.R / .5, u * u * (3 - 2 * u) * .5 + u * .5); if (u >= 1) { super.setup(); this.toDive(2.5); } } },
-      { secs: 78, begin: () => { if (this.mode !== "dive") this.toDive(2.5); this.from = this.course(); }, run: u => { const c = this.from, x = u * (c.length - 1), k = Math.min(Math.floor(x), c.length - 2), s = mix(c[k], c[k + 1], x - k); this.dv.alt = BEND * Math.sinh(s); this.dv.head += this.step * .012; } });
+      { secs: 68, begin: () => { if (this.mode !== "dive") this.toDive(2.5); this.from = this.course(); }, run: u => { const c = this.from, x = u * (c.length - 1), k = Math.min(Math.floor(x), c.length - 2), s = mix(c[k], c[k + 1], x - k); this.dv.alt = BEND * Math.sinh(s); this.dv.head += this.step * .012; } });
     this.flight = { steps, i: -1, t: 0 }; this.next(); this.wake(); return this;
   }
   worth(z) { // how long to look at a height: tops of clouds and the rain under the last ones; not the inside of a cloud, nor the dark
-    const l = this.air.layers, w = l[l.length - 1]; if (z < w.z0) return z > w.z0 - 8e4 ? 1.7 : this.air.at(z).K > 850 ? .55 : .3; if (z > l[0].z1 && l[0].kind === "haze") return .8;
-    for (const q of l) { if (q.kind === "haze") continue; const u = (z - q.z0) / (q.z1 - q.z0); if (u > .45 && z < q.z1 + 2.5e4) return 1.8; if (u > 0 && u < .45) return .5; } return .7;
+    const l = this.air.layers, w = l[l.length - 1]; if (z < w.z0) return z > w.z0 - 8e4 ? 1.7 : this.air.at(z).K > 850 ? .4 : .18; if (z > l[0].z1 && l[0].kind === "haze") return .8;
+    for (const q of l) { if (q.kind === "haze") continue; const u = (z - q.z0) / (q.z1 - q.z0); if (u > .45 && z < q.z1 + 2.5e4) return 1.8; if (u > 0 && u < .45) return .8; } return .4;
   }
   course() { // the way down, evenly in time: slow past the clouds, quick through what has nothing to show
     const a = Math.asinh(this.dv.alt / BEND), b = Math.asinh(this.air.end / BEND), n = 240, raw = [], sum = [0], out = []; for (let i = 0; i < n; i++) { const z = BEND * Math.sinh(mix(a, b, (i + .5) / n)); raw.push(this.worth(z)); }
@@ -291,7 +292,7 @@ class Dive extends Far {
   get eyeAlt() { return (len(this.eye) - this.ground(unit(this.eye))) * this.R; }
   prepareVolume() {
     if (this.sheet) return; const gl = this.gl; if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) { this.flatOnly = true; return; } gl.getExtension("OES_texture_float_linear");
-    this.sheet = this.build("sheet", SHEET); this.pass = new window.GenesisClouds.Pass(gl, { hooks: HOOKS, steps: this.mobile ? 64 : 128 }); this.view = this.build("view", VIEW.replace("#version 300 es", "#version 300 es\n#define VOLUME").replace("/*CLOUDS*/", "uniform sampler2D uCloudColor;uniform highp sampler2D uCloudFar;\n" + window.GenesisClouds.GLSL));
+    this.sheet = this.build("sheet", SHEET); this.pass = new window.GenesisClouds.Pass(gl, { hooks: HOOKS, steps: this.mobile ? 64 : 104 }); this.view = this.build("view", VIEW.replace("#version 300 es", "#version 300 es\n#define VOLUME").replace("/*CLOUDS*/", "uniform sampler2D uCloudColor;uniform highp sampler2D uCloudFar;\n" + window.GenesisClouds.GLSL));
     const t = this.sheets = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, 512, 512, 5); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v); this.fbo = gl.createFramebuffer(); this.airTex = gl.createTexture();
   }
   loadAir() { const gl = this.gl, a = this.air, h = new Uint16Array(a.table.length); for (let i = 0; i < h.length; i++) h[i] = half(a.table[i]); gl.bindTexture(gl.TEXTURE_2D, this.airTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, a.N, 3, 0, gl.RGBA, gl.HALF_FLOAT, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); this.anchors = [null, null, null, null, null]; }
@@ -310,11 +311,11 @@ class Dive extends Far {
     if (this.airOf !== air) { this.loadAir(); this.airOf = air; this.reset = true; } this.spread(this.reset);
     const n = Math.hypot(g.up[1] * this.flat, Math.hypot(g.up[0], g.up[2])), bow = [n, n * n * n / this.flat / this.flat], move = this.eyeWas ? mul(add(e, this.eyeWas, -1), R) : [0, 0, 0], layers = air.layers, slow = this.time * 12;
     const bolt = this.lightning(z, g), set = (p, unit) => { const un = n => p.u[n] === undefined ? null : p.u[n], F = (n2, ...x) => un(n2) && gl["uniform" + x.length + "f"](un(n2), ...x), V = (n2, k, x) => un(n2) && gl["uniform" + k + "fv"](un(n2), new Float32Array(x));
-      unit("uAirT", this.airTex); unit("uBand", this.ring || this.black); if (un("uPatch")) { gl.activeTexture(gl.TEXTURE0 + 9); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.sheets); gl.uniform1i(un("uPatch"), 9); } F("uUp", ...g.up); F("uEast", ...g.east); F("uNorth", ...g.north); F("uStar", ...this.sun); F("uHub", ...e); F("uBow", bow[0] / R, bow[1] / R); F("uLid", air.top, air.end); F("uAlt", z); F("uDeep", smooth(layers[1].z0, layers[layers.length - 1].z1, z)); F("uVeil", 1 - smooth(layers[0].z1 - 1e4, layers[0].z1 + 9e4, z)); F("uShare", ...(this.data.share || [.62, .62, .24])); const rr = this.v.rings; F("uBand4", rr ? rr[0] : 0, rr ? rr[1] : 0, 1 / R, this.v.ringGain || 1);
+      unit("uAirT", this.airTex); unit("uBand", this.ring || this.black); if (un("uPatch")) { gl.activeTexture(gl.TEXTURE0 + 9); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.sheets); gl.uniform1i(un("uPatch"), 9); } F("uUp", ...g.up); F("uEast", ...g.east); F("uNorth", ...g.north); F("uStar", ...this.sun); F("uHub", ...e); F("uBow", bow[0] / R, bow[1] / R); F("uLid", air.top, air.end); F("uAlt", z); F("uDeep", smooth(layers[1].z0, layers[layers.length - 1].z1, z)); F("uVeil", 1 - smooth(layers[0].z1 - 1e4, layers[0].z1 + 9e4, z)); { const w = this.well ? mul(add(mul(this.well, this.ground(this.well)), e, -1), R) : [0, 0, 0]; F("uWell", dot(w, g.east), dot(w, g.north), this.well ? 1 : 0); } F("uShare", ...(this.data.share || [.62, .62, .24])); const rr = this.v.rings; F("uBand4", rr ? rr[0] : 0, rr ? rr[1] : 0, 1 / R, this.v.ringGain || 1);
       const an = this.anchors; V("uPo", 2, an.flatMap((q, i) => { const o = add(e, q.at, -1); return [dot(o, q.east) * R / HALF[i], dot(o, q.north) * R / HALF[i]]; })); V("uPe", 3, an.flatMap(q => q.east)); V("uPn", 3, an.flatMap(q => q.north));
       V("uNo", 3, PERIOD.flatMap((l, k) => { const m = TILT[k % 3], w = add(mul(e, R), g.up, -slow * (k > 1 ? 1 : 0)); return [0, 1, 2].map(i => mod((m[0][i] * w[0] + m[1][i] * w[1] + m[2][i] * w[2]) / l, 1)); }));
       V("uL", 4, layers.flatMap(l => [l.z0, l.z1, l.tau / (l.z1 - l.z0) / .55, l.cover || 1])); V("uLt", 4, layers.flatMap(l => [...l.tint, { haze: 0, cumulus: 1, tower: 2, cirrus: 3 }[l.kind]])); if (un("uNL")) gl.uniform1i(un("uNL"), layers.length); F("uBolt", ...bolt); F("uBoltR", mix(9e6, 3e8, 1 - smooth(-5, -3, Math.log10(r[1] + 1e-12)))); };
-    if (!this.pass.draw({ x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.cloudScale || Math.min(.5, Math.sqrt((this.mobile ? .16e6 : .5e6) / (this.w * this.h)) * this.scale), reset: !!this.reset || !this.eyeWas, instant: this.o.manual }, set)) { this.eyeWas = null; return 0; }
+    if (!this.pass.draw({ x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.cloudScale || Math.min(.5, Math.sqrt((this.mobile ? .14e6 : .4e6) / (this.w * this.h)) * this.scale), reset: !!this.reset || !this.eyeWas, instant: this.o.manual }, set)) { this.eyeWas = null; return 0; }
     this.eyeWas = e; this.reset = false; return 1 - smooth(7e5, 1.45e6, z);
   }
   lightning(z, g) { // the water clouds flash: every few seconds, somewhere in sight
