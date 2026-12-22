@@ -101,7 +101,7 @@ template <class Profile> bool grow(Profile& out,const Plant& p,const tw::TreePre
         if (envNumber("GENESIS_WILD_GROWN",1)==0) return false;
         const std::string_view name=preset.name;
         const int h=(out.minHeightCm+out.maxHeightCm)/2;
-        out.grownForm=tw::grownFormIndex(name=="spruce" || name=="pine" ? "spruce" : h<450 ? "shrub" : "oak");
+        setGrownForm(out,std::string_view(name=="spruce" || (name=="pine" && h<450) ? "spruce" : name=="pine" ? "pine" : h<450 ? "shrub" : name=="birch" || name=="poplar" ? "birch" : "oak"));
         out.crownRadiusCm=std::clamp(int(p.crownMm/20),h/6,h*7/10);
         return true;
     }
