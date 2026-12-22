@@ -184,6 +184,7 @@ struct App {
     std::vector<std::unique_ptr<Body>> animals, plants;   // animals[i] draws planet.animals[i]
     std::unique_ptr<Body> figure;                         // the player
     std::optional<Baking> baking;
+    int frames=0;
     int covered=0, settled=0;     // frames behind the loading screen while a new planet's shaders compile; settled ones in a row
     std::chrono::steady_clock::time_point coverStart{};
     genesis::sky::Air air;
@@ -367,6 +368,7 @@ struct App {
         if (!world) return;
         float mx=0, mz=0;
         if (const auto* m=input.state("Move"); m && m->active) { mx=m->value.x; mz=-m->value.y; }
+        if (covered) mx=mz=0;
         if (autopilot && mx==0 && mz==0) {
             // Walk toward the nearest large animal and stop short of its flight distance, so the camera sees it.
             float best=1e9f, tx=0, tz=0;
@@ -546,16 +548,19 @@ struct App {
     // Shaders of a new planet compile in the background, and what waits for one is not drawn: on the very first
     // launch that is seconds of shadows without animals. So the world stays behind a loading screen until all are in.
     void warm() {
-        render::Renderer3D::PipelineWarmForms forms;
-        forms.outline=forms.receiverPasses=false;
         bool busy=renderer.pollPendingModelPipelineJobs();
-        const auto start=[&](const std::unique_ptr<Body>& b) {
+        // Only the forms this game draws: animals one by one, plants in instanced groups too. The rest
+        // (fades between levels of detail) starts with the frames drawn behind the screen.
+        const auto start=[&](const std::unique_ptr<Body>& b,bool instanced) {
+            render::Renderer3D::PipelineWarmForms forms;
+            forms.fades=forms.outline=forms.receiverPasses=false;
+            forms.instanced=instanced;
             if (b) busy|=renderer.warmModelPipelinesChecked(*b->model,nullptr,forms)==render::Renderer3D::PipelineWarmStatus::Pending;
         };
-        for (const auto& b:animals) start(b);
-        for (const auto& b:plants) start(b);
-        start(figure);
-        settled=busy ? 0 : settled+1;
+        for (const auto& b:animals) start(b,false);
+        for (const auto& b:plants) start(b,true);
+        start(figure,false);
+        settled=busy || covered<12 ? 0 : settled+1;   // the herds need a few steps to walk in
         // The last frame behind the screen compiles in place what is not a model: ground, water, grass.
         dev->setAsyncPipelineVariants(settled<3);
     }
@@ -567,7 +572,7 @@ struct App {
     }
     // After the frame: is the world complete?
     void uncover() {
-        const bool late=std::chrono::steady_clock::now()-coverStart>std::chrono::seconds(30);   // never lock the player out
+        const bool late=std::chrono::steady_clock::now()-coverStart>std::chrono::seconds(60);   // never lock the player out
         if (settled>=3 || late) {
             std::printf("planet_game: shaders ready in %.1f s%s\n",std::chrono::duration<double>(std::chrono::steady_clock::now()-coverStart).count(),
                         late ? " (some still compile)" : "");
@@ -581,7 +586,9 @@ struct App {
         const auto size=ImGui::GetIO().DisplaySize;
         auto* list=ImGui::GetForegroundDrawList();
         list->AddRectFilled({0,0},size,IM_COL32(18,24,28,255));
-        const std::string text="preparing "+planet.name+std::string(std::size_t(covered/20%4),'.');
+        std::string text=status;
+        if (baking) text="growing "+baking->planet.name+": "+std::to_string(baking->done())+" of "+std::to_string(baking->total())+" bodies";
+        else if (world) text="preparing "+planet.name+std::string(std::size_t(covered/20%4),'.');
         const auto half=ImGui::CalcTextSize(text.c_str());
         list->AddText({(size.x-half.x)*.5f,(size.y-half.y)*.5f},IM_COL32(230,235,230,255),text.c_str());
     }
@@ -596,8 +603,10 @@ struct App {
         const auto begin=Bench::Clock::now();
         plugins::pump();
         if (!pending.empty()) { bake(pending); pending.clear(); }
-        if (baking && (autopilot || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
-        if (covered) { warm(); if (covered>1) dt=0; }   // the world waits behind the loading screen
+        ++frames;
+        const bool capture=!renderer.asyncPipelineCompiles();
+        if (baking && (capture || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
+        if (covered) { warm(); dt=std::min(dt,1./30); }   // the world lives behind the loading screen: herds walk in
         clock+=dt;
         update(float(dt));
         animator.tick(float(dt));
@@ -620,8 +629,10 @@ struct App {
         gfx::PassDesc pass;
         const auto& fog=renderer.lighting.fogColor;   // behind the far land where the sky pass is off
         pass.clearColor[0]=fog.x; pass.clearColor[1]=fog.y; pass.clearColor[2]=fog.z;
-        if (prismaOk) { renderer.render(pass,&prisma); renderer.resolvePrisma(); } else renderer.render(pass);
-        if (guiOk && (window || covered)) { gui.newFrame(dt); if (window) hud(); if (covered) cover(); gui.render(); }
+        // The first frames go without the sky pass, whose shader takes seconds: the loading screen is up before it.
+        if (prismaOk && (capture || frames>3)) { renderer.render(pass,&prisma); renderer.resolvePrisma(); } else renderer.render(pass);
+        const bool screen=!capture && (covered || !world);
+        if (guiOk && (window || screen)) { gui.newFrame(dt); if (window) hud(); if (screen) cover(); gui.render(); }
         if (covered) uncover();
         else if (bench.seconds>0 && world && bench.frame(begin,d,renderer)) { bench.print(planet.name,d,renderer); bench.seconds=0; platform::requestQuit(); }
     }
