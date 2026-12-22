@@ -807,7 +807,7 @@
      "https://astrogeology.usgs.gov/search/map/Ceres/Dawn/DLR/FramingCamera/Ceres_Dawn_FC_HAMO_DTM_DLR_Global_60ppd_Oct2016"
     ]
    },
-   "caption": "Цвет и рельеф: съёмка и высотомер Dawn. Мелкие детали грунта дорисованы.",
+   "caption": "Цвет и рельеф: по снимкам Dawn. Мелкие детали грунта дорисованы.",
    "view": {
     "type": "globe",
     "from": [
@@ -4597,6 +4597,236 @@
     "start": 0.14,
     "craters": 0.8,
     "spots": 0.06
+   },
+   "ready": true
+  },
+  {
+   "id": "iss",
+   "name": {
+    "ru": "МКС",
+    "en": "ISS"
+   },
+   "kind": "craft",
+   "parent": "earth",
+   "order": 35.1,
+   "blurb": "Дом шести-семи человек на высоте около 420 км. Люди живут здесь без перерыва со 2 ноября 2000 года.",
+   "facts": {
+    "sizeM": 108.5,
+    "massKg": 420000,
+    "heightKm": 420,
+    "periodMin": 92.9,
+    "speedKmS": 7.66,
+    "inclinationDeg": 51.6,
+    "launch": "1998-11-20"
+   },
+   "highlights": [
+    {
+     "title": "Солнечные батареи",
+     "text": "Восемь крыльев длиной по 35 м поворачиваются вслед за Солнцем."
+    },
+    {
+     "title": "Купол",
+     "text": "Семь окон смотрят вниз, на Землю. Отсюда космонавты снимают города и грозы."
+    },
+    {
+     "title": "16 рассветов",
+     "text": "Станция обходит Землю за полтора часа, поэтому Солнце встаёт над ней 16 раз в сутки."
+    }
+   ],
+   "source": {
+    "color": "model",
+    "relief": "model",
+    "drawn": "разворот корпуса",
+    "links": [
+     "https://www.nasa.gov/international-space-station/",
+     "https://github.com/nasa/NASA-3D-Resources"
+    ]
+   },
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "view": {
+    "type": "craft",
+    "over": "earth"
+   },
+   "ready": true
+  },
+  {
+   "id": "hubble",
+   "name": {
+    "ru": "Телескоп «Хаббл»",
+    "en": "Hubble Space Telescope"
+   },
+   "kind": "craft",
+   "parent": "earth",
+   "order": 35.2,
+   "blurb": "Зеркало в 2,4 метра над воздухом. Работает с 1990 года, пять раз его чинили астронавты.",
+   "facts": {
+    "sizeM": 13.2,
+    "massKg": 12200,
+    "heightKm": 480,
+    "periodMin": 94,
+    "speedKmS": 7.6,
+    "inclinationDeg": 28.5,
+    "launch": "1990-04-24"
+   },
+   "highlights": [
+    {
+     "title": "Главное зеркало",
+     "text": "Его отшлифовали с ошибкой в две тысячных миллиметра. В 1993 году «Хабблу» поставили «очки»."
+    },
+    {
+     "title": "Торможение",
+     "text": "Остатки воздуха понемногу опускают орбиту: своего двигателя у телескопа нет."
+    }
+   ],
+   "source": {
+    "color": "model",
+    "relief": "model",
+    "drawn": "разворот корпуса",
+    "links": [
+     "https://science.nasa.gov/mission/hubble/",
+     "https://github.com/nasa/NASA-3D-Resources"
+    ]
+   },
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "view": {
+    "type": "craft",
+    "over": "earth",
+    "faces": "sun"
+   },
+   "ready": true
+  },
+  {
+   "id": "lro",
+   "name": {
+    "ru": "LRO",
+    "en": "Lunar Reconnaissance Orbiter"
+   },
+   "kind": "craft",
+   "parent": "moon",
+   "order": 41.1,
+   "blurb": "С 2009 года снимает Луну с низкой орбиты. По его кадрам сделаны карты, места посадок «Аполлонов» видны на них до следов.",
+   "facts": {
+    "sizeM": 6,
+    "massKg": 1916,
+    "heightKm": 100,
+    "periodMin": 118,
+    "speedKmS": 1.6,
+    "inclinationDeg": 86,
+    "launch": "2009-06-18"
+   },
+   "highlights": [
+    {
+     "title": "Камера LROC",
+     "text": "Различает на грунте предметы около метра."
+    },
+    {
+     "title": "Лазерный высотомер",
+     "text": "Измерил высоты Луны миллиардами вспышек. Из них построен рельеф в этой модели Луны."
+    }
+   ],
+   "source": {
+    "color": "model",
+    "relief": "model",
+    "drawn": "разворот корпуса",
+    "links": [
+     "https://science.nasa.gov/mission/lro/",
+     "https://github.com/nasa/NASA-3D-Resources"
+    ]
+   },
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "view": {
+    "type": "craft",
+    "over": "moon"
+   },
+   "ready": true
+  },
+  {
+   "id": "juno-probe",
+   "name": {
+    "ru": "«Юнона»",
+    "en": "Juno"
+   },
+   "kind": "craft",
+   "parent": "jupiter",
+   "order": 55.1,
+   "blurb": "Летает над полюсами Юпитера с июля 2016 года. Питается от Солнца там, где света в 25 раз меньше, чем у Земли.",
+   "facts": {
+    "sizeM": 20.1,
+    "massKg": 3625,
+    "launch": "2011-08-05"
+   },
+   "highlights": [
+    {
+     "title": "Три крыла",
+     "text": "Каждая солнечная батарея длиной 9 метров."
+    },
+    {
+     "title": "Титановый сейф",
+     "text": "Электроника спрятана в ящик со стенками в сантиметр: радиация у Юпитера убила бы её без защиты."
+    }
+   ],
+   "source": {
+    "color": "model",
+    "relief": "model",
+    "drawn": "разворот корпуса",
+    "links": [
+     "https://science.nasa.gov/mission/juno/",
+     "https://github.com/nasa/NASA-3D-Resources"
+    ]
+   },
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "view": {
+    "type": "craft",
+    "over": "jupiter",
+    "faces": "sun"
+   },
+   "ready": true
+  },
+  {
+   "id": "webb",
+   "name": {
+    "ru": "Телескоп «Джеймс Уэбб»",
+    "en": "James Webb Space Telescope"
+   },
+   "kind": "craft",
+   "parent": "sun",
+   "order": 35.3,
+   "blurb": "Инфракрасный телескоп в полутора миллионах километров от Земли. Щит держит зеркало в вечной тени.",
+   "facts": {
+    "sizeM": 21.2,
+    "massKg": 6200,
+    "mirrorM": 6.5,
+    "launch": "2021-12-25"
+   },
+   "highlights": [
+    {
+     "title": "Золотое зеркало",
+     "text": "18 шестиугольников складываются в круг шириной 6,5 метра. Золото лучше всего отражает тепло далёких звёзд."
+    },
+    {
+     "title": "Щит",
+     "text": "Пять слоёв плёнки размером с теннисный корт. С одной стороны жарче кипятка, с другой около −235 °C."
+    }
+   ],
+   "source": {
+    "color": "model",
+    "relief": "model",
+    "drawn": "разворот корпуса",
+    "links": [
+     "https://science.nasa.gov/mission/webb/",
+     "https://github.com/nasa/NASA-3D-Resources"
+    ]
+   },
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Теневая сторона подсвечена, чтобы её было видно.",
+   "view": {
+    "type": "craft",
+    "over": "sun",
+    "faces": "sun",
+    "from": [
+     -24,
+     205
+    ],
+    "fill": 0.4
    },
    "ready": true
   }
