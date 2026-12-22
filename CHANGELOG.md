@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Atlas page: the reasons why a planet is as it is are in Russian too (patterns next to those of the species), labels of the tree no longer overlap and the «наблюдается» mark is readable.
 - `genesis_wild` and `genesis_scene` wear the one-skin bodies of the kit and the atlas (`genesis_bake --blend`, bake version `genesis-bake/6`); a plan that mesher cannot build falls back to the old one. `--no-lods` leaves the coarser levels to the caller. Road slabs of the living world follow the slope.
 - `exoplanet` texts: no empty reason in the window for minds, no ozone shield where the air has no ozone, a nearly dry planet is no longer called frozen over an ocean, a lifeless twin that is cooler despite more CO2 says why (no methane), plain numbers instead of exponents. Numbers are unchanged. [docs/water.md](docs/water.md) explains why the climate and the `water` key give different water shares.
 - [Planet showcase](docs/showcase.md): `examples/showcase.py` turns one catalogue planet into one page, from measured data through climate, water, the lifeless twin, odds and spectrum to creatures and frames of the living scene; every claim is marked measured, modelled or assumed. First page: TOI-715 b (`examples/planets/toi-715b.json`).

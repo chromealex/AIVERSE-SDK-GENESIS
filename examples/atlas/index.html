@@ -40,6 +40,8 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;pad
 .row.extinct{color:var(--mute);font-size:14px}
 .tw{border:0;background:none;color:var(--mute);width:22px;height:22px;cursor:pointer;flex:none;font-size:13px;padding:0}
 .tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--mute);white-space:nowrap}
+.tag{flex:none}header .tag{color:inherit;border-color:#ffffff60}
+.row.clade{flex-wrap:wrap}.row.clade b{flex:0 1 auto}
 .tag.new{border-color:var(--acc);color:var(--acc)}
 .card h2{font-size:26px;margin-bottom:6px}
 .sub{color:var(--mute);margin:0 0 12px}
@@ -80,7 +82,7 @@ section.band h2{font-size:26px;margin:18px 0 10px}
 .tile img{width:100%;aspect-ratio:4/3;object-fit:contain}
 .tile:hover{border-color:var(--acc)}
 .list{display:grid;gap:8px;max-width:900px}
-.list p{margin:0}.list b{text-transform:capitalize}
+.list p{margin:0}
 .refs{font-size:14px;columns:2 320px;gap:24px}.refs li{break-inside:avoid;margin-bottom:4px}
 .empty{padding:30px;text-align:center;color:var(--mute)}
 .note{font-size:13px;color:var(--mute)}
@@ -121,7 +123,8 @@ const COVER={fur:'в шерсти',feathers:'в перьях',scales:'в чеш�
 const SKEL={endo:'внутренний скелет',exo:'наружный скелет',hydro:'мягкое тело (гидроскелет)'};
 const FORM={legged:'на ногах',limbless:'безногое, ползает волной тела',radial:'колокол с венцом щупалец',tentacled:'мягкое тело с венцом рук',gliding:'планирует на кожных перепонках'};
 const ONE={canopy:'Дерево',shrub:'Куст',ground:'Трава',aquatic:'Водное растение'};
-const RUNAME={Earth:'Земля',Mars:'Марс',Venus:'Венера'};
+const NAME=n=>{const b=n.replace(' (hypothetical)','');return (RUNAME[b]||b)+(b===n?'':' (гипотетическая)');};
+const RUNAME={Earth:'Земля',Mars:'Марс',Venus:'Венера','Planet of an F star':'Планета звезды класса F','Super-Earth of a K star':'Суперземля звезды класса K','Proxima Centauri b, near-infrared photosynthesis':'Proxima Centauri b, фотосинтез в инфракрасном свете'};
 const LAYER={canopy:'Деревья',shrub:'Кустарники',ground:'Травы и наземный покров',aquatic:'Водные растения'};
 const HABIT={branched:'ветвистое',columnar:'колонновидное',rosette:'розетка',tuft:'дерновина',cushion:'подушка',frond:'гибкий стебель'};
 const STEM={woody:'деревянистый ствол',succulent:'сочный стебель',herbaceous:'травянистый',flexible:'гибкий'};
@@ -181,7 +184,59 @@ const RU=[
 [/ In autumn the accessory pigment stays \(([a-z -]+)\), after cold nights a screening pigment adds ([a-z -]+)\./,(m,a,b)=>' Осенью остаётся вспомогательный пигмент ('+colw(a)+'), после холодных ночей экранирующий пигмент добавляет '+colw(b)+'.'],
 [/ The star's photons peak near (\d+) nm \(the Sun's: 636 nm\); through this air the light at the ground peaks at (\d+) nm \(Earth: ~685 nm\), where a light-harvesting pigment would absorb, with its reaction centre near (\d+) nm and a red edge at (\d+) nm \(photosynthesis edge (\d+) nm\)\. Leaves would look ([a-z -]+?)(: usable photons are scarce, so the antenna would spread over all the light there is)?\./,(m,a,b,c,d,e,w,x)=>' Фотоны звезды на пике около '+a+' нм (у Солнца 636 нм); после этой атмосферы свет у земли пикует на '+b+' нм (Земля ~685 нм) — там поглощал бы светособирающий пигмент, реакционный центр около '+c+' нм, красный край на '+d+' нм (край фотосинтеза '+e+' нм). Листья были бы '+colw(w)+(x?': полезных фотонов мало, и антенна расползлась бы на весь свет':'')+'.'],
 ];
-const ru=s=>{let t=String(s||'');for(const [a,b] of RU)t=t.replace(a,b);return unitsRu(t);};
+// Patterns for why the planet is as it is (src/Exoplanet.h, ExoplanetSolvent.h, ExoplanetMinds.h `because`).
+const WHERE={surface:'Поверхность',subsurface:'Под поверхностью',clouds:'Облака'};
+const LIQ={water:'вода','water-under-ice':'вода подо льдом','sulfuric-acid':'серная кислота',none:'нет',ammonia:'аммиак',methane:'метан'};
+const WHY=[
+[/A (\S+) K star of (\S+) M_sun at (\S+) Gyr: (\S+) L_sun \(it brightens over its (\S+) Gyr on the main sequence\); (\d+) % of its visible light is red \(the Sun gives 50 %\)\./,'Звезда с температурой $1 K, $2 массы Солнца, возраст $3 млрд лет, светимость $4 солнечной (за $5 млрд лет на главной последовательности она постепенно разгорается). На красный свет приходится $6 % её видимого света, у Солнца 50 %.'],
+[/The planet gets (\S+) times Earth's sunlight\./,'Планета получает $1 земного потока света.'],
+[/For this star the conservative habitable zone is (\S+) \(maximum CO2 greenhouse\) to (\S+) \(runaway greenhouse\), the optimistic one (\S+) \(early Mars\) to (\S+) \(recent Venus\): the planet is /,'Для этой звезды осторожная зона обитаемости лежит от $1 (предел парника CO₂) до $2 (неудержимый парник), широкая — от $3 (ранний Марс) до $4 (недавняя Венера): планета '],
+[/планета in the conservative zone\./,'планета в осторожной зоне.'],
+[/планета outside both, too hot\./,'планета вне обеих зон, там слишком жарко.'],
+[/планета outside both, too cold\./,'планета вне обеих зон, там слишком холодно.'],
+[/Mass (\S+) M_earth and radius (\S+) R_earth fit Earth-like rock: surface gravity (\S+) g\./,'Масса $1 и радиус $2 земных подходят каменной планете: тяжесть $3 g.'],
+[/The star's lifetime X-ray and ultraviolet dose is (\S+) times Earth's; against escape velocity (\S+) km\/s that keeps (\d+) % of an Earth-like air \(shoreline index (\S+), Earth 2\.8\)\./,'Доза рентгена и ультрафиолета за всю жизнь звезды — $1 земной. При скорости убегания $2 км/с планета удержит $3 % воздуха земного типа (индекс береговой линии $4, у Земли 2.8).'],
+[/Surface pressure (\d+) Pa\./,(m,p)=>'Давление у поверхности '+fmt(p/1000,p<10000?2:0)+' кПа.'],
+[/Assumed to have kept an Earth-like inventory of air \(what-if\): (\d+) Pa\./,(m,p)=>'Допущение «что если»: планета сохранила запас воздуха, как у Земли, давление '+fmt(p/1000,0)+' кПа.'],
+[/Today's output is measured: X-ray plus the EUV it implies is (\S+) of the starlight \((\S+) times the Sun's share\)\./,'Сегодняшнее излучение измерено: рентген и связанный с ним крайний ультрафиолет дают $1 света звезды ($2 доли Солнца).'],
+[/Water left: (\S+) Earth oceans \(escape index (\S+), Earth 1\); (\d+) % of the surface is open water\./,'Осталось воды: $1 земного океана (индекс убегания $2, у Земли 1). Открытая вода занимает $3 % поверхности.'],
+[/Mean surface (\S+) C: absorbed sunlight gives (\d+) K, the greenhouse adds (\d+) K \(CO2 (\d+) ppm(, water vapour)?, longwave optical depth (\S+)\)\./,(m,t,a,g,c,v,d)=>`Средняя температура поверхности ${t} C: поглощённый свет даёт ${a} K, парник добавляет ${g} K (CO₂ ${c>=10000?fmt(c/10000,1)+' %':c+' ppm'}${v?', водяной пар':''}, оптическая толщина в тепловых лучах ${d}).`],
+[/The air's pressure or CO2 is measured; only the temperature is solved\./,'Давление воздуха или CO₂ измерены, расчёт находит только температуру.'],
+[/Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance\./,'В тепле дожди быстрее связывают CO₂ в породах, поэтому его ровно столько, при котором вулканы и выветривание уравновешены.'],
+[/Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry\./,'Для морей воды слишком мало: остаток замёрз или связан, поверхность сухая.'],
+[/Above the runaway edge the oceans evaporated and the carbon stayed in the air\./,'За порогом неудержимого парника океаны испарились, а углерод остался в воздухе.'],
+[/The planet still spins \(day (\S+) h\), so heat spreads around it; its tropics run ~15 K above the mean\./,'Планета вращается (сутки $1 ч), тепло расходится по ней, тропики примерно на 15 K теплее среднего.'],
+[/Tides stopped the spin \(despinning takes (\S+) Gyr of the star's (\S+)\): one side always faces the star\./,'Приливы остановили вращение (на это нужно $1 млрд лет, звезде $2): к звезде всегда повёрнута одна сторона.'],
+[/The air carries (\d+) % of the possible heat to the night side, so the warmest point is (\S+) C and the night side (\S+) C\./,(m,a,w,n)=>`Воздух переносит на ночную сторону ${a} % возможного тепла: в самой тёплой точке ${w} C, на ночной стороне ${+n<=-270?'расчёт даёт абсолютный ноль: это предел простой формулы, а не прогноз':n+' C'}.`],
+[/If microbes that make methane live there, they keep (\S+) ppm of CH4 in the air \(the climate counts it\); oxygen destroys it, so the less O2, the more CH4 \(an anoxic biosphere keeps hundreds of ppm, like the young Earth\)\./,'Если там живут микробы, выделяющие метан, они держат в воздухе $1 ppm CH₄, и климат это учитывает. Кислород разрушает метан: чем меньше O₂, тем больше CH₄ (без кислорода его сотни ppm, как на молодой Земле).'],
+[/Photosynthesis, if life has begun, gets (\S+) times Earth's usable photons \((\S+) nm\) and makes (\S+) % of Earth's output; over (\S+) Gyr that gives (\S+) % O2 \((\d+) Pa\)\./,(m,a,n,b,g,o,p)=>`Если жизнь зародилась, фотосинтезу достаётся ${a} земных полезных фотонов (${n} нм), и он даёт ${b} % земной продукции. За ${g} млрд лет это ${+o<.01?'меньше 0.01':o} % O₂${p>=100?' ('+fmt(p/1000,1)+' кПа)':''}.`],
+[/Earth needed ~3\.9 Gyr of life to reach 21 %\./,'Земле, чтобы дойти до 21 %, понадобилось около 3.9 млрд лет жизни.'],
+[/No liquid water at the surface: no photosynthesis, no oxygen in the air\./,'На поверхности нет жидкой воды: нет ни фотосинтеза, ни кислорода в воздухе.'],
+[/Conditions allow life up to animals, which is not a claim that it is there: liquid water, light for producers and, if they have been at work as long as on Earth, enough oxygen \(above 2\.1 kPa\) for large animals\./,'Условия допускают жизнь вплоть до животных, но не доказывают, что она там есть: жидкая вода, свет для фотосинтеза и, если он идёт так же давно, как на Земле, достаточно кислорода для крупных животных (больше 2.1 кПа).'],
+[/Conditions allow life up to plants, which is not a claim that it is there: liquid water and light for producers, but large animals need about 2\.1 kPa of O2 and the air would have (\d+) Pa\./,'Условия допускают жизнь вплоть до растений, но не доказывают, что она там есть: жидкая вода и свет для фотосинтеза. Крупным животным нужно около 2.1 кПа O₂, а в воздухе было бы $1 Па.'],
+[/Conditions allow microbes under ice or rock, which is not a claim that it is there: the surface is hostile, but water under the ice or rock could host microbes fed by rock chemistry\./,'Условия допускают микробов подо льдом или в породе, но не доказывают, что они там есть: поверхность непригодна, а в воде под ней могли бы жить микробы на химии пород.'],
+[/Conditions allow no life, which is not a claim that it is there: no liquid water anywhere this model can see\./,'Условия не допускают жизни: модель нигде не находит жидкой воды.'],
+[/Age (\S+) Gyr \(life from ~0\.7, oxygenic photosynthesis from ~1\.5 Gyr, as on Earth\)\./,'Возраст $1 млрд лет (жизнь примерно с 0.7, кислородный фотосинтез примерно с 1.5 млрд лет, как на Земле).'],
+[/Land plants: an ozone layer or a star weak in UV-B \((\S+) of Earth's\) would let them leave the water\./,'Растения могли бы выйти на сушу под озоновым слоем или у звезды со слабым ультрафиолетом (UV-B здесь $1 земного).'],
+[/Solvent: ([a-z-]+)\./,(m,a)=>'Растворитель: '+(LIQ[a]||a)+'.'],
+[/Carbon chemistry in water, as on Earth: proteins, DNA\/RNA, phospholipid membranes\./,'Углеродная химия в воде, как на Земле: белки, ДНК и РНК, мембраны из фосфолипидов.'],
+[/Carbon chemistry in hot water: heat-stable proteins and saturated membranes, like Earth's thermophiles\./,'Углеродная химия в горячей воде: стойкие к жару белки и насыщенные мембраны, как у земных термофилов.'],
+[/Chemolithotrophs in water under ice or rock, living on hydrogen from water-rock reactions \(no sunlight\)\./,'Микробы в воде подо льдом или в породе живут без света, на водороде из реакций воды с породой.'],
+[/Metabolism would run at (\S+) times the pace of Earth's life \(at (\S+) C where producers would live\)\./,'Обмен веществ шёл бы со скоростью $1 земной (при $2 C там, где жили бы фотосинтетики).'],
+[/No liquid that life could use at these temperatures\./,'При таких температурах нет жидкости, пригодной для жизни.'],
+[/Too hot: no known chemistry of life survives above 122 C\./,'Слишком жарко: ни одна известная химия жизни не выдерживает больше 122 C.'],
+[/The star's photons peak near (\d+) nm \(the Sun's: 636 nm\); through this air the light at the ground peaks at (\d+) nm \(Earth: ~685 nm\), where a light-harvesting pigment would absorb, with its reaction centre near (\d+) nm and a red edge at (\d+) nm \(photosynthesis edge (\d+) nm\)\./,'Больше всего фотонов звезда даёт около $1 нм (Солнце 636 нм). У поверхности максимум на $2 нм (на Земле около 685): там поглощал бы пигмент-антенна, реакционный центр был бы у $3 нм, красный край листвы у $4 нм (граница фотосинтеза $5 нм).'],
+[/Leaves would look ([a-z -]+)(: usable photons are scarce, so the antenna would spread over all the light there is)?\./,(m,c,s)=>'Цвет листвы: '+colw(c)+(s?'. Полезных фотонов мало, поэтому антенна ловила бы весь доступный свет.':'.')],
+[/(surface|subsurface|clouds) \(([a-z-]+)(, speculative)?\): /g,(m,w,l,s)=>WHERE[w]+' ('+(LIQ[l]||l)+(s?', гипотеза':'')+'): '],
+[/Liquid water at the surface: the habitat of Earth's own life\./,'Жидкая вода на поверхности, среда земной жизни.'],
+[/No liquid that life could use anywhere this model can see: (\S+) is ([a-z]+) here\./,(m,f,p)=>'Модель нигде не находит жидкости, пригодной для жизни: '+f.replace('H2O','вода')+' здесь '+({solid:'твёрдая',gas:'в виде пара',vapour:'в виде пара',supercritical:'сверхкритическая'}[p]||p)+'.'],
+[/Internal heat (\d+) mW\/m2 \(Earth 87\) keeps water liquid under (\S+) km of ice \(conduction through ice from (\S+) C to 0 C\)\. Ice this thick blocks starlight: life there would feed on rock chemistry\./,'Тепло недр, $1 мВт/м² (у Земли 87), держит воду жидкой под $2 км льда (от $3 C наверху до 0 C внизу). Такой лёд не пропускает свет: жизнь там питалась бы химией пород.'],
+[/The air cools upward: at (\S+) bar it is 27 C, as in Venus's middle clouds \(~55 km\)\. But clouds over a dry hot planet are concentrated sulfuric acid: water activity ~0\.004, far below the 0\.585 at which any known cell divides\. Only a life that does not need free water could live there\./,'Кверху воздух остывает: на уровне $1 бар там 27 C, как в средних облаках Венеры (около 55 км). Но облака сухой горячей планеты состоят из концентрированной серной кислоты: активность воды около 0.004, а известные клетки делятся только выше 0.585. Там могла бы жить лишь жизнь, которой не нужна свободная вода.'],
+[/Oxygen (\S+) % of the air: wood does not keep burning below about 16 %, however dense the air\./,'Кислорода в воздухе $1 %: ниже примерно 16 % дерево не горит при любой плотности воздуха.'],
+[/Land plants for only (\S+) Gyr before the minds: little coal or oil buried\./,'До появления разума растения на суше прожили лишь $1 млрд лет: угля и нефти накопилось мало.'],
+];
+const why=s=>{let t=String(s||'');for(const [a,b] of WHY)t=t.replace(a,b);return t===String(s||'')?t:t.replace(/(\d)\.(\d)/g,'$1,$2').replace(/(\d) C\b/g,'$1 °C');};
+const ru=s=>{let t=why(s);for(const [a,b] of RU)t=t.replace(a,b);return unitsRu(t);};
 const PLACE=p=>{if(p==='subsurface')return 'под поверхностью';if(p==='surface')return 'поверхность';const m=/^([a-z-]+) \(([a-z]+)(?:, (north|south))?\)$/.exec(p||'');return m?name(m[1])+' ('+(ZONE[m[2]]||m[2])+(m[3]?', '+(m[3]=='north'?'север':'юг'):'')+')':p=='the whole planet'?'вся планета':p;};
 
 // Evidence: labels, shares of the runs, variants and planet sliders (docs/evidence.md).
@@ -276,9 +331,9 @@ function swatch(v){const m=/rgb (\S+) (\S+) (\S+)/.exec(v);if(!m)return '';const
 function srcLink(k){const s=A.sources.find(x=>x.key===k);if(!s)return '';return s.link?`<a href="${esc(s.link)}">${esc(s.cite.split(':')[0])}</a>`:esc(s.cite.split(':')[0]);}
 
 function renderHeader(){
-  $('#planets').innerHTML=planets.map(p=>`<button aria-pressed="${p.slug===P.slug}" data-p="${esc(p.slug)}">${esc(RUNAME[p.name]||p.name.replace(' (hypothetical)',' (гипотетическая)'))}${p.request&&(p.request.exoplanet||{}).atmosphere==='retained'?' (с атмосферой)':''}</button>`).join('');
+  $('#planets').innerHTML=planets.map(p=>`<button aria-pressed="${p.slug===P.slug}" data-p="${esc(p.slug)}">${esc(NAME(p.name))}${p.request&&(p.request.exoplanet||{}).atmosphere==='retained'?' (с атмосферой)':''}</button>`).join('');
   const ex=A.exoplanet||{},d=ex.derived&&!Array.isArray(ex.derived)?ex.derived:{};
-  $('#title').textContent='Атлас жизни: '+(RUNAME[A.name]||A.name.replace(' (hypothetical)',' (гипотетическая)'));
+  $('#title').textContent='Атлас жизни: '+NAME(A.name);
   const n=k=>A.species.filter(s=>s.kingdom===k).length;
   const head=observed()?(STAGE_OBS[A.stage]||STAGE[A.stage]||A.stage):(STAGE[A.stage]||A.stage);
   $('#verdict').textContent=head[0].toUpperCase()+head.slice(1)+'. '+(A.stage!=='none'&&!observed()?'Зародилась ли там жизнь, неизвестно; ниже — какой она могла бы быть. ':'')+(A.stage==='animals'?`${pl(n('animal'),'вид','вида','видов')} животных, ${pl(n('plant'),'форма','формы','форм')} растений, ${pl(A.forms.length,'3D-модель','3D-модели','3D-моделей')}.`:A.stage==='plants'?`${pl(n('plant'),'форма','формы','форм')} растений; ${(A.exoplanet&&A.exoplanet.future)?'животные — позже, когда в воздухе накопится кислород.':'для животных не хватает кислорода.'}`:A.stage==='none'?'Ниже — почему.':'');
@@ -324,7 +379,7 @@ function renderTree(){
       const ev=[h.ever,g.ever].filter(x=>x!=null);
       row=`<div class="row clade" title="${esc((n.because||[]).join(' '))}"><b>${m.ceiling==='none'?'Разумных нет':'Разумные: '+esc(HAB[m.habitat]||m.habitat)}</b>`+
         (m.ceiling!=='none'?`<span class="tag">потолок: ${esc(CEIL[m.ceiling]||m.ceiling)}</span><span class="tag" title="Вилка двух прочтений земной летописи (трудные шаги … ворота), при подходящих условиях">при подходящих условиях ${ev.length?rng(Math.min(...ev),Math.max(...ev)):'—'}</span><span class="tag">трудные шаги: ×${fmt(h.vsEarth,2)} Земли</span>${h.medianGyr!=null?`<span class="tag">~${fmt(h.medianGyr,1)} млрд лет</span>`:''}`:'')+
-        (m.stoppedBy?`<span class="tag">${esc(m.stoppedBy)}</span>`:'')+`</div>`;}
+        (m.stoppedBy?`<span class="tag">${esc(why(m.stoppedBy))}</span>`:'')+`</div>`;}
     else if(n.kind==='extinct'){row=`<div class="row extinct" title="Вымерла: ${esc(n.cause)}">✝ <span>${esc(label(n))}</span><span class="tag">${n.cause==='catastrophe'?'катастрофа':n.cause==='habitat lost'?'потеря среды':'вытеснена'}, эпоха ${n.died}</span>${inno(n)}</div>`;}
     else row=`<div class="row clade">${ch.length?`<button class="tw" aria-expanded="true" aria-label="Свернуть">▾</button>`:''}<b>${esc(label(n))}</b>${n.born!=null&&n.kind==='clade'&&n.line!=null?`<span class="tag">эпоха ${n.born}</span>`:''}${inno(n)}</div>`;
     return `<li>${row}${ch.length?`<ul>${ch.map(c=>node(c,depth+1)).join('')}</ul>`:''}</li>`;
@@ -439,10 +494,10 @@ function renderGallery(){
 function renderReasons(){
   const ex=A.exoplanet;let h='<h2>Почему на планете такая жизнь</h2>';
   if(!ex){$('#reasons').innerHTML=h+'<p>Планета задана параметрами мира, без каталога.</p>';return;}
-  const T={star:'Звезда',zone:'Зона обитаемости',body:'Тело планеты',air:'Атмосфера',water:'Вода',climate:'Климат',spin:'Вращение',methane:'Метан',oxygen:'Кислород',life:'Жизнь',biochemistry:'Биохимия'};
-  h+=`<div class="list">${(ex.why||[]).map(w=>`<p><b>${esc(T[w.topic]||w.topic)}.</b> ${esc(w.because)} ${(w.links||[]).map((l,i)=>`<a class="src" href="${esc(l)}">[${i+1}]</a>`).join(' ')}</p>`).join('')}</div>`;
+  const T={star:'Звезда',zone:'Зона обитаемости',body:'Тело планеты',air:'Атмосфера',water:'Вода',climate:'Климат',spin:'Вращение',methane:'Метан',oxygen:'Кислород',life:'Жизнь',biochemistry:'Биохимия',habitats:'Где могла бы жить жизнь'};
+  h+=`<div class="list">${(ex.why||[]).map(w=>`<p><b>${esc(T[w.topic]||w.topic)}.</b> ${esc(why(w.because))} ${(w.links||[]).map((l,i)=>`<a class="src" href="${esc(l)}">[${i+1}]</a>`).join(' ')}</p>`).join('')}</div>`;
   if(A.history)h+=`<h2>Эволюция</h2><p>Модель истории: ${fmt(A.history.epochs,0)} эпох, ${fmt(A.history.lines,0)} линий, ${fmt(A.history.extinctions,0)} вымираний, ${fmt(A.history.takeovers,0)} захватов ниш; катастрофы: ${A.history.events.map(e=>({drought:'засуха',eruption:'извержение',glaciation:'оледенение'}[e.type]||e.type)+' (эпоха '+e.epoch+', вымерло '+e.extinctions+')').join(', ')||'нет'}.</p>`;
-  h+=`<h2>Источники</h2><ol class="refs">${[...(ex.references||[]).map(r=>typeof r==='string'?{cite:r}:r),...A.sources.filter(x=>!(ex.references||[]).some(r=>r.link&&r.link===x.link))].map(r=>`<li>${r.link?`<a href="${esc(r.link)}">${esc(r.cite||r.text||r.key)}</a>`:esc(r.cite||r.text||r.key)}</li>`).join('')}</ol><p class="note">Объяснения «Почему на планете такая жизнь» — из метода exoplanet, на английском, как в ответе API.</p>`;
+  h+=`<h2>Источники</h2><ol class="refs">${[...(ex.references||[]).map(r=>typeof r==='string'?{cite:r}:r),...A.sources.filter(x=>!(ex.references||[]).some(r=>r.link&&r.link===x.link))].map(r=>`<li>${r.link?`<a href="${esc(r.link)}">${esc(r.cite||r.text||r.key)}</a>`:esc(r.cite||r.text||r.key)}</li>`).join('')}</ol><p class="note">Объяснения «Почему на планете такая жизнь» даёт метод exoplanet, перевод сделан на этой странице. Названия работ оставлены на английском.</p>`;
   $('#reasons').innerHTML=h;
 }
 
