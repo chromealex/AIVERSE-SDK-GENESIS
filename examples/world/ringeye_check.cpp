@@ -16,11 +16,13 @@ void fail(const std::string& s) { std::printf("FAIL %s\n",s.c_str()); ++bad; }
 
 struct Field {
     double cell, share;                  // m between the places of blocks, share of them taken
-    RingEye::Band band;
+    RingEye::Band band; double period=0; // m between narrow rings, a tenth of it filled; 0: no gaps
+    bool full(double r) const { return r>band.inner && r<band.outer && (period<=0 || std::fmod(r-band.inner,period)<period*.1); }
+    bool aim(Vec p, double reach, Vec& at) const { const double r=std::hypot(p.x,p.z); if (full(r)) { at=p; return true; } if (period<=0) return false; const double k=std::floor((r-band.inner)/period)*period+band.inner+period*.05, q=r-k<period*.5 ? k : k+period; if (std::fabs(q-r)>reach || !full(q)) return false; at=p*(q/r); return true; }
     static double hash(long x, long y, int k) { unsigned long long h=(unsigned long long)x*0x9E3779B97F4A7C15ull^(unsigned long long)y*0xC2B2AE3D27D4EB4Full^(unsigned long long)k*0x165667B19E3779F9ull; h^=h>>31; h*=0xBF58476D1CE4E5B9ull; h^=h>>29; return double(h>>11)*0x1p-53; }
     bool block(long x, long y, RingEye::Block& b) const {
         if (hash(x,y,0)>share) return false; b.radius=cell*(.1+.2*hash(x,y,1)); b.at={(x+.35+.3*hash(x,y,2))*cell,(hash(x,y,3)-.5)*6,(y+.35+.3*hash(x,y,4))*cell};
-        const double r=std::hypot(b.at.x,b.at.z); return r>band.inner && r<band.outer; }
+        return full(std::hypot(b.at.x,b.at.z)); }
     template<class F> void around(Vec p, int n, const F& f) const { const long x=long(std::floor(p.x/cell)), y=long(std::floor(p.z/cell)); for (long i=x-n;i<=x+n;++i) for (long k=y-n;k<=y+n;++k) if (RingEye::Block b;block(i,k,b)) f(b); }
     double gap(Vec p) const { double g=1e9; if (std::fabs(p.y)<3e3) around(p,4,[&](const RingEye::Block& b) { g=std::min(g,length(p-b.at)-b.radius); }); return g>1e8 ? std::max(cell*3,std::fabs(p.y)) : g; }
     std::pair<Vec,double> out(Vec p) const { double g=1e9; Vec d{0,1,0}; around(p,2,[&](const RingEye::Block& b) { if (const double q=length(p-b.at)-b.radius;q<g) { g=q; d=normalize(p-b.at); } }); return {d,g}; }
@@ -41,9 +43,9 @@ RingEye::Turn facing(Vec eye, Vec to) { const Vec f=normalize(to-eye), r=normali
 
 int main() {
     constexpr double dt=1./60;
-    struct Case { const char* name; double R, inner, outer, cell, share; } cases[]={{"saturn",6.0268e7,7.4658e7,1.36775e8,7,.8},{"uranus",2.5559e7,5.095e7,5.12e7,5,.7},{"neptune",2.4764e7,6.28e7,6.305e7,90,.5},{"jupiter",7.1492e7,1.224e8,1.291e8,200,.4}};
+    struct Case { const char* name; double R, inner, outer, cell, share, period; } cases[]={{"saturn",6.0268e7,7.4658e7,1.36775e8,7,.8,0},{"uranus",2.5559e7,4.18e7,5.12e7,5,.7,1.2e6},{"neptune",2.4764e7,6.28e7,6.305e7,90,.5,0},{"jupiter",7.1492e7,1.224e8,1.291e8,200,.4,0}};
     for (const auto& c:cases) for (const double side:{1.,-1.}) for (const double tilt:{.12,.5,1.2}) for (const double aim:{.2,.5,.8}) {
-        const std::string what=std::string(c.name)+" "+std::to_string(side*tilt)+" "+std::to_string(aim); const Field f{c.cell,c.share,{c.inner,c.outer}}; const auto b=f.band;
+        const std::string what=std::string(c.name)+" "+std::to_string(side*tilt)+" "+std::to_string(aim); const Field f{c.cell,c.share,{c.inner,c.outer},c.period}; const auto b=f.band;
         const double r=std::lerp(c.inner,c.outer,aim); const Vec spot{r*.8,0,r*.6}, eye=normalize(Vec{.8*std::cos(tilt),side*std::sin(tilt),.6*std::cos(tilt)})*(r*1.9);
         const auto t=facing(eye,{0,0,0}); const Vec d=normalize(spot-eye);
         if (RingEye::ahead(b,c.R,eye,d)>1e29) { fail(what+": the ray misses the rings"); continue; }
@@ -63,7 +65,7 @@ int main() {
         if (const double look=dot(e.axes().back,normalize(e.eye()));look<.97) fail(what+": does not look at the planet at the end, "+std::to_string(look));
         // In by the keys alone.
         RingEye k; k.start(1,eye,facing(eye,spot)); Watch v; v.see(k,f); int n=0; for (;n<60*90 && std::fabs(k.eye().y)>10;++n) { k.stroke(1,0,0,false); k.step(dt,b,c.R,f); v.see(k,f); }
-        if (std::fabs(k.eye().y)>10) fail(what+": W does not lead to the rings in 90 s"); if (v.turn>.01 || v.jump>.35) fail(what+": W jumps "+std::to_string(v.jump)+", turns "+std::to_string(v.turn));
+        if (c.period>0 && !f.full(std::hypot(k.eye().x,k.eye().z))) fail(what+": W leads into a gap"); if (std::fabs(k.eye().y)>10) fail(what+": W does not lead to the rings in 90 s"); if (v.turn>.01 || v.jump>.35) fail(what+": W jumps "+std::to_string(v.jump)+", turns "+std::to_string(v.turn));
         if (side>0 && tilt==.5 && aim==.5) std::printf("%s: the wheel stops %.2f m from a block, W reaches the rings in %.0f s\n",c.name,end,n*dt);
     }
     std::printf("%d failures\n",bad); return bad ? 1 : 0;

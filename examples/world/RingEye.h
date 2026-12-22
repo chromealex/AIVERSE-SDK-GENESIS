@@ -7,7 +7,8 @@
 //   eye.stroke(ahead,aside,up,fast);  eye.look(dx,dy);
 //   each frame:  if (eye.on()) eye.step(dt, band, R, field);   if (eye.gone()) ...                  // back to the camera of the planet
 //
-// Metres, the axes of the planet: the rings lie in y=0. `field` knows the blocks (Rings.h): gap(place) to the nearest one, meet(place, ray, most), near(place).
+// Metres, the axes of the planet: the rings lie in y=0. `field` knows the blocks (Rings.h): gap(place) to the nearest one, out(place) away from it,
+// meet(place, ray, most) the one on a ray, near(place) one to fly to, aim(place, reach, there) the nearest place in the plane that has blocks at all.
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <cmath>
@@ -45,12 +46,12 @@ public:
     }
     void wheel(double f, Vec ray) {
         // Another place under the pointer: another block.
-        if (f>0 || planet::length(ray-ray_)>.004) goal_.reset();
+        if (f>0 || planet::length(ray-ray_)>.004) { goal_.reset(); aim_.reset(); }
         ray_=ray; left_=std::clamp(left_+f,-2.4,2.4); pushed_=false;
     }
-    void look(double dx, double dy) { heading_-=pole_*dx*.0032; pitch_=std::clamp(pitch_+pole_*dy*.0032,-1.5706,1.5706); goal_.reset(); left_=std::max(left_,0.); }
+    void look(double dx, double dy) { heading_-=pole_*dx*.0032; pitch_=std::clamp(pitch_+pole_*dy*.0032,-1.5706,1.5706); goal_.reset(); aim_.reset(); left_=std::max(left_,0.); }
     void stroke(double ahead, double aside, double up, bool fast) {
-        const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); keys_={ahead/l,aside/l,up/l}; fast_=fast; pushed_=ahead!=0 || aside!=0 || up!=0; if (pushed_) { left_=0; goal_.reset(); }
+        const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); keys_={ahead/l,aside/l,up/l}; fast_=fast; pushed_=ahead!=0 || aside!=0 || up!=0; if (pushed_) { left_=0; goal_.reset(); aim_.reset(); }
     }
     bool moving() const { return left_!=0 || pushed_ || planet::length(way_)>1e-3; }
 
@@ -58,7 +59,10 @@ public:
         const Turn t=axes(); const Vec f=t.back*-1; room_=std::max(field.gap(eye_),.02); const double over=std::max(std::fabs(eye_.y)-kSlab,0.);
         // The keys: as fast as the emptiness around allows, a walker's pace among the blocks.
         const double r=std::hypot(eye_.x,eye_.z), beside=std::max({b.inner-r,r-b.outer,0.}), free=std::max(std::hypot(over,beside),std::min(room_,3e3)), full=std::clamp(free*.8,.8,4e7)*(fast_ ? 3 : 1);
-        way_=way_+((f*keys_.x+t.right*keys_.y+t.up*keys_.z)*full-way_)*(1-std::exp(-dt*5)); if (!pushed_ && planet::length(way_)<1e-3) way_={};
+        Vec want=(f*keys_.x+t.right*keys_.y+t.up*keys_.z)*full;
+        // Straight ahead to a gap between narrow rings: the hand meant the ring beside it.
+        if (keys_.x>.9) if (const double to=ahead(b,R,eye_,f);to<1e29 && to>200) if (Vec q;field.aim(eye_+f*to,to*.15,q)) want=want+aside(q-eye_,f)*(full/to*2.5);
+        way_=way_+(want-way_)*(1-std::exp(-dt*5)); if (!pushed_ && planet::length(way_)<1e-3) way_={};
         Vec go=way_*dt;
         // The wheel.
         if (std::fabs(left_)>1e-3) {
@@ -94,21 +98,27 @@ private:
     Vec eye_, way_, keys_, ray_{0,0,1};
     double heading_=0, pitch_=0, roll_=0, left_=0, room_=1;
     std::optional<Block> goal_;
+    std::optional<Vec> aim_;
+
+    static Vec aside(Vec to, Vec ray) { return to-ray*planet::dot(to,ray); }
 
     /// Part of the way to what the pointer is on: a block, the rings, or on through them.
     template<class Field> Vec nearer(double s, Band b, double R, const Field& field) {
-        const double part=1-std::exp(-s), t=ahead(b,R,eye_,ray_); blocked_=false;
+        const double part=1-std::exp(-s), quick=1-std::exp(-s*2.5), t=ahead(b,R,eye_,ray_); blocked_=false;
+        // Rings are mostly gaps from close by: from afar the nearest that has blocks is meant, near by only what is beside the pointer.
+        if (!aim_ && t<1e29) { Vec q=eye_+ray_*t; if (t>200) field.aim(eye_+ray_*t,t>3e5 ? 1e30 : t*.6,q); aim_=q; }
         if (!goal_) {
             Block hit; field.meet(eye_,ray_,std::min(t+60/std::max(std::fabs(ray_.y),.02),3e3),hit);
             if (hit.radius>0) goal_=hit;
-            else if (t<2.5e4) if (const auto q=field.near(eye_+ray_*t);q.radius>0 && planet::length(q.at-eye_-ray_*t)<std::max(t*.10,40.)) goal_=q;    // the pointer hits a block or nothing: the next one is meant
+            else if (aim_ && planet::length(*aim_-eye_)<2.5e4) if (const auto q=field.near(*aim_);q.radius>0 && planet::length(q.at-*aim_)<std::max(planet::length(*aim_-eye_)*.10,40.)) goal_=q;    // the pointer hits a block or nothing: the next one is meant
         }
         if (goal_) {
             const Vec to=goal_->at-eye_; const double l=planet::length(to), left=l-goal_->radius*.8;
-            if (planet::dot(to,ray_)>0) return to*(std::max(left,.0)*part/std::max(l,1e-6));
+            if (planet::dot(to,ray_)>0) { const Vec side=aside(to,ray_); return l<goal_->radius*4 ? to*(std::max(left,.0)*part/std::max(l,1e-6)) : ray_*(planet::dot(to,ray_)*part)+side*quick; }
             goal_.reset();
         }
-        if (t<1e29) return ray_*((t+(std::fabs(eye_.y)<60 ? 4 : 0))*part);
+        // To the side sooner than ahead, so that it comes under the pointer.
+        if (aim_ && t<1e29) { const Vec to=*aim_-eye_; const double l=planet::dot(to,ray_); if (l>0) return ray_*((l+(std::fabs(eye_.y)<60 ? 4 : 0))*part)+aside(to,ray_)*quick; aim_.reset(); return {}; }
         const double m=planet::dot(eye_,ray_), k=m*m-planet::dot(eye_,eye_)+R*R; if (m<0 && k>0) { blocked_=true; return {}; }      // the planet is meant
         return ray_*(std::max(std::fabs(eye_.y),4.)*part*2);
     }

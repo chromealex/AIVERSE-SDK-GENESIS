@@ -558,6 +558,7 @@ public:
         double gap(Vec p) const { return of.rings->closest(body,p).gap; }
         std::pair<Vec,double> out(Vec p) const { const auto n=of.rings->closest(body,p); const Vec d=p-n.at; const double l=length(d); return {l>0 ? d*(1/l) : Vec{0,1,0},n.radius>0 ? n.gap : 1e9}; }
         double meet(Vec p, Vec d, double most, RingEye::Block& b) const { const auto n=of.rings->hit(body,p,d,most); b={n.at,n.radius}; return n.gap; }
+        bool aim(Vec p, double reach, Vec& at) const { return of.rings->dense(body,p,reach,at); }
         RingEye::Block near(Vec p) const { for (const double least:{.5,.15,.05}) if (const auto n=of.rings->pick(body,p,least);n.radius>0) return {n.at,n.radius}; return {}; }
     };
     /// A look through the page (tangents from the middle of the lens) in the axes of the body at hand.
@@ -957,7 +958,7 @@ public:
             // Clouds and sea make a blue planet bright from afar; down on its land there is only soil and grass.
             if (body==near && extra[std::size_t(body)].sea && solid>1) grey=std::lerp(.085,grey,clampd((std::log(std::max(altitude,1.0))-std::log(300.))/std::log(100.),0,1));
             // Among coal the eye gets used to coal: the blocks count, not the planet behind them.
-            if (raft.on() && body==raft.body()) grey=std::lerp(ringGrey(body),grey,clampd((std::log(raft.room(bandOf(body)))-std::log(3e5))/std::log(100.),0,1));
+            if (raft.on() && body==raft.body()) grey=std::lerp(ringGrey(body),grey,clampd((std::log(raft.room(bandOf(body)))-std::log(5e6))/std::log(20.),0,1));
             if (body==near && local>0) { const double here=std::max(shadeAt(shades,dir),.02); grey*=std::pow(here/grey,here>grey ? local : local*.5); }
             // Roofs seen from above are bright; down between the houses there is shade.
             if (paved>0 && body==near) grey=std::lerp(grey,.21,std::min(paved*1.5,1.)*clampd(std::log(std::max(altitude,1.)/15)/std::log(8.),0,1));
@@ -971,7 +972,9 @@ public:
             // Down in the air a look at the star meets the bright sky around it: the eye squints, or the whole picture is white.
             const Vec way=near==sun ? up : starward(near,sun); const double thick=near!=sun && extra[std::size_t(near)].airy ? std::exp(-std::max(altitude,0.0)/3e4)*clampd((dot(way,up)+.12)/.12,0,1) : 0;
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
-            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(1.,.5,local),street>0 ? 9 : 5)*(1-.78*facing);
+            // Ice in full light is brighter than any planet's clouds: the eye squints, or its ringlets run together into white.
+            const double calm=raft.on() && near==raft.body() ? std::lerp(.55,1.,clampd((std::log(raft.room(bandOf(near)))-std::log(5e6))/std::log(20.),0,1)) : 1;
+            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),street>0 ? 9 : 5)*(1-.78*facing);
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }

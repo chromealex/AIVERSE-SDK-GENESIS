@@ -37,6 +37,7 @@ struct RingSet {
     double drawn=1, rocks=1;            // rocks: share of the true optical depth in bodies one can meet, the rest is dust
     double rocksFrom=0;                 // no such bodies are known where the true depth is less
     double dustHalf=0;                  // half the thickness of the dust, m; 0: no dust
+    double afar=1;                      // share of the drawn depth of the dust seen from the planet's overview; a tenth is left among the blocks
     double takes[6]{.2,.28,.38,.55,1,1};    // of the depth left by the larger sizes, see kKinds
     /// A thick cloud of dust inside the ring: radii, drawn optical depth, scale height in radii.
     struct Halo { double from=0, to=0, depth=0, high=0; } halo;
@@ -52,7 +53,7 @@ inline RingSet ringsOf(std::string_view id) {
     // Half dust; no bodies found in the wide faint rings. de Pater et al. 2018.
     if (id=="neptune") { s.shine={.2f,.38f,.62f}; s.drawn=10; s.rocks=.5; s.rocksFrom=1.5e-3; s.dustHalf=5e3; return s; }
     // Nearly all dust, bodies over 5 cm hold a millionth of the area. de Pater et al. 2017, Throop et al. 2004.
-    if (id=="jupiter") { s.shine={.62f,.55f,.46f}; s.drawn=1.6e4; s.rocks=.2; s.dustHalf=3e4; s.halo={1.40,1.715,.05,.055}; const double t[]={.02,.06,.15,.3,.5,1}; std::copy(t,t+6,s.takes); return s; }
+    if (id=="jupiter") { s.shine={.62f,.55f,.46f}; s.drawn=1.6e4; s.rocks=.2; s.dustHalf=3e4; s.afar=.25; s.halo={1.40,1.715,.05,.055}; const double t[]={.02,.06,.15,.3,.5,1}; std::copy(t,t+6,s.takes); return s; }
     s.blocks=false; return s;
 }
 
@@ -155,6 +156,18 @@ public:
     struct Band { double inner=0, outer=0; bool blocks=false; };
     bool band(int body, Band& b) const { const auto i=rings_.find(body); if (i==rings_.end()) return false; const RingSet& s=i->second->set; b={s.inner*s.radius,s.outer*s.radius,s.blocks}; return true; }
     double through(int body, Vec p) const { const auto i=rings_.find(body); return i==rings_.end() ? 1 : held(*i->second,std::hypot(p.x,p.z)/i->second->set.radius,p); }
+    /// The place in the plane nearest to `p` along the radius, no farther than `reach`, m, where there are blocks at all: rings are mostly gaps.
+    bool dense(int body, Vec p, double reach, Vec& at) const {
+        const auto i=rings_.find(body); if (i==rings_.end() || !i->second->set.blocks) return false;
+        const Ring& g=*i->second; const RingSet& s=g.set; const double r=std::hypot(p.x,p.z); if (r<=0) return false; const Vec d{p.x/r,0,p.z/r};
+        const int n=s.profileWidth*2; const double step=(s.outer-s.inner)/n*s.radius, in=s.inner*s.radius; const auto depth=[&](double q) { return depthOf(s,held(g,q/s.radius,d*q),0); };
+        double most=0; for (int k=0;k<n;k+=2) most=std::max(most,double(depth(in+(k+.5)*step)));
+        const double enough=std::min(.08,most*.3); if (most<=0) return false;
+        if (depth(r)>=enough) { at=d*r; return true; }
+        double best=std::min(reach,1e12); bool any=false;
+        for (int k=0;k<n;++k) if (const double q=in+(k+.5)*step;std::fabs(q-r)<best && depth(q)>=enough) { best=std::fabs(q-r); at=d*q; any=true; }
+        return any;
+    }
     /// A block near a place in the rings that the camera can fly to, made for the asking: at, radius.
     Nearest pick(int body, Vec p, double least=.5) {
         Nearest n; const auto i=rings_.find(body); if (i==rings_.end() || !i->second->set.blocks) return n;
@@ -313,7 +326,7 @@ private:
             for (int i=0;i<3;++i) { const double n=std::floor(std::clamp(q[i],-9e15,9e15)); b.cellB[k][i]=std::bit_cast<std::int32_t>(std::uint32_t(std::int64_t(n))); g[i]=float(q[i]-n); }
             b.cellF[k]={g[0],g[1],g[2],0};
         }
-        b.matter={float(s.rocks/s.drawn),float(s.dustHalf),float(s.rocksFrom*s.drawn),s.waves ? 1.f : 0.f}; b.takes[0]={float(s.takes[0]),float(s.takes[1]),float(s.takes[2]),float(s.takes[3])}; b.takes[1]={float(s.takes[4]),float(s.takes[5]),float(s.halo.high),0}; b.halo={float(s.halo.from),float(s.halo.to),float(s.halo.depth),0};
+        b.matter={float(s.rocks/s.drawn),float(s.dustHalf),float(s.rocksFrom*s.drawn),s.waves ? 1.f : 0.f}; b.takes[0]={float(s.takes[0]),float(s.takes[1]),float(s.takes[2]),float(s.takes[3])}; b.takes[1]={float(s.takes[4]),float(s.takes[5]),float(s.halo.high),float(s.afar)}; b.halo={float(s.halo.from),float(s.halo.to),float(s.halo.depth),0};
         double w[2][2]; wakeAt(s,f.eye,w);
         for (int i=0;i<2;++i) { const double x=std::floor(w[i][0]), y=std::floor(w[i][1]); b.wakeB[i][0]=std::int32_t(x); b.wakeB[i][1]=std::int32_t(y); b.wakeB[i][2]=0; b.wakeF[i]={float(w[i][0]-x),float(w[i][1]-y),0,0}; }
         const Vec sx=planet::normalize(planet::cross(std::fabs(sun.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},sun)), sy=planet::cross(sun,sx);
@@ -637,7 +650,7 @@ void main(){
     if(hit){ float yy=y+d.y*best, up=uSun.y>0.?1.:-1., deep=clamp((6.-yy*up)/12.,0.,1.), near2=0., cover=1.; vec3 at=d*best+N*.01; for(int k=max(kind-1,0);k<=min(kind+1,4);k++){ near2+=partOf(k,tau); if(cover>0.) cover*=shaded(k,at,tau); } cover*=exp(-max(tau-near2,0.)*deep/max(abs(uSun.y),.12)*.55); vec3 ice=iceOf(g.rgb,id), b=iceLight(ice,N,d,yy,tau,cover,1.)+ice*uGiant.rgb*max(dot(N,normalize(-p))*.6+.4,0.); c+=T*b; beam=ice*torchLight(d*best,N)*T; T=0.; }
     c*=dark; if(aTorch.x>0.) beam+=g.rgb*aTorch.rgb*torchBeam(d*tm)*.35*(1.-(hit?1.:T)); }
   if(dusty){                                               // the dust before what was found, or behind an empty place
-    float H=uMatter.y, inv=1./(abs(d.y)<1e-6?(d.y<0.?-1e-6:1e-6):d.y), a=(-H-y)*inv, b=(H-y)*inv, lo=max(min(a,b),0.), hi=min(max(a,b),min(solid,T<=0.?tz:1e30)), len=min(hi-lo,24.*H), thin=mix(.10,1.,smoothstep(1e5,8e6,max(abs(y),abs(tr)))); vec3 add=vec3(0.); float D=1., lit=dustLight(d);
+    float H=uMatter.y, inv=1./(abs(d.y)<1e-6?(d.y<0.?-1e-6:1e-6):d.y), a=(-H-y)*inv, b=(H-y)*inv, lo=max(min(a,b),0.), hi=min(max(a,b),min(solid,T<=0.?tz:1e30)), len=min(hi-lo,24.*H), thin=mix(.10,uTakes[1].w,smoothstep(1e5,8e6,max(abs(y),abs(tr)))); vec3 add=vec3(0.); float D=1., lit=dustLight(d);
     if(len>0.){ float tm=clamp(tr>0.?tr:lo,lo,lo+len); vec3 p=uEye.xyz+d*(tm/R); float r=length(p.xz), w=min(tm/R*pix/max(sl,.05),.02); vec4 g=ring(p,r,max(w,1e-7)); float up=mix(1.,uLast.z,smoothstep(1e6,2e7,tm)); D=exp(-min(-log(max(g.a,1e-4))*len/(2.*H)*thin,3.)); add=g.rgb*(1.-D)*lit*up*(planetShade(p,w)*.985+.015); if(T>.9995) tz=lo>0.?tm:max(tm,2e3); if(aTorch.x>0.) beam+=g.rgb*(1.-D)*aTorch.rgb*torchBeam(d*tm)*.35; }
     if(uHalo.z>0.){                                        // the thick cloud: a short walk through it
       float B=dot(uEye.xyz,d), Q=B*B-dot(uEye.xyz,uEye.xyz)+uHalo.y*uHalo.y; if(Q>0.){ float s=sqrt(Q), t0=max(-B-s,0.), t1=min(-B+s,solid/R), mid=clamp(-uEye.y/(abs(d.y)<1e-5?1e-5:d.y),t0,t1), od=0., day=0.; if(t1>t0){
