@@ -380,11 +380,17 @@ void main() {
         }
         return out;
     }
-    /// Height over the radius of the mesh that is loaded there; false when there is none.
-    bool height(int body, Vec dir, double radius, double& out) const {
+    /// The bed of the sea: a floe is a body of the ground on fine tiles, and its top is no bed. From tiles so coarse that floes are a share there.
+    bool bed(int body, Vec dir, double radius, double& out) const {
+        if (!height(body,dir,radius,out)) return false;
+        if (double deep=0; out>-3 && out<5 && ice(body,dir)>.01 && height(body,dir,radius,deep,6) && deep<-30) out=deep;
+        return true;
+    }
+    /// Height over the radius of the mesh that is loaded there, not finer than a level; false when there is none.
+    bool height(int body, Vec dir, double radius, double& out, int finest=kFinest) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
-        for (int l=0;l<=kFinest;++l) {
+        for (int l=0;l<=finest;++l) {
             const double k=std::ldexp(1.0,l);
             const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))});
             if (i==nodes.end()) break;

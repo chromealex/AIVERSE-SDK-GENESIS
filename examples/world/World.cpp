@@ -409,12 +409,16 @@ public:
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
         // Icebergs; the sea refracts what of them is under it.
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
-            [this](Vec dir) { double h=0; if (!ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=0; return Bergs::Water{h,ground.ice(seaOf,dir)}; },{}});
+            [this](Vec dir) { double h=0; if (!ground.bed(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=0; return Bergs::Water{h,ground.ice(seaOf,dir)}; },{}});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
+        // Clear water among ice, and the shade of floes and bergs in it.
+        if (sea) sea->ice({[this](Vec dir) { return ground.ice(seaOf,dir); },
+            [this](const Frame& f, double reach) { return (bergs && bergs->around(f,reach)) || (floes && floes->parts()>0); },
+            [this](gfx::Device& g, const Frame& f) { if (bergs) bergs->cast(g,f,700); if (floes) floes->cast(g,f); }});
         if (sea) {
             auto u=std::make_unique<Undersea>(*sea,lean); if (undersea=u.get(); !add(std::move(u))) undersea=nullptr;
             if (undersea) {
@@ -513,6 +517,19 @@ public:
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
     double bedAt(int body, Vec dir) const { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0; }
     /// What lives in the seas of a body: lines of SeaKinds.h; Earth has its own list.
+    /// For the free camera: floes and bergs from above are ground, under the water it is the bed.
+    double under(int body, Vec dir) const {
+        if (dive.air()) return std::max(bedAt(body,dir),bergs && body==seaOf ? bergs->top(dir) : -1e9);
+        double h=0; return ground.bed(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0;
+    }
+    /// No way through floating ice: off the walls of a berg, and down from the lower side of a floe.
+    Vec outOfIce(int body, Vec place) const {
+        if (body!=seaOf) return place;
+        if (bergs) place=bergs->push(place,.5);
+        const double R=space.bodies[std::size_t(body)].radius, r=length(place); double low=0; const Vec dir=place*(1/r);
+        if (floes && r<R && floes->low(dir,R,low) && r-R>low-.35) place=dir*(R+low-.35);
+        return place;
+    }
     void lives(int body, const std::string& text) { extra[std::size_t(body)].life=text; if (body==seaOf) inhabit(); }
     void surface(int body, int w, int h, const std::uint8_t* t, double scale, double low) {
         auto& x=extra[std::size_t(body)]; x.sst.assign(t,t+w*h); x.sstWidth=w; x.sstScale=scale; x.sstLow=low; if (body==seaOf) inhabit();
@@ -651,6 +668,7 @@ public:
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() ? giant->sunk(body,course.spot().distance) : 0);
         if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
         if (!x.sea) return h;
+        if (bergs && body==seaOf) h=std::max(h,bergs->top(dir));
         // Over the waves, not in them.
         if (!sea || body!=seaOf || !waved || h>25) return std::max(h,0.0);
         const double wave=sea->heightAt(dir*space.bodies[std::size_t(body)].radius);
@@ -777,7 +795,7 @@ public:
         // The panel of the fall promises true time, also where a frame takes longer than the scene lets it count.
         const double wall=emscripten_get_now()/1000, fell=clampd(wall-wall_,dt,1); wall_=wall;
         if (fall.on() && (fall.body()!=course.body() || !fall.step(fell))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
-        if (dive.on() && !dive.step(dt,space.bodies[std::size_t(dive.body())].radius,[&](Vec d) { return bedAt(dive.body(),d); })) { surfaced(); course.step(worlds,0); }
+        if (dive.on() && !dive.step(dt,space.bodies[std::size_t(dive.body())].radius,[&](Vec d) { return under(dive.body(),d); },[&](Vec p) { return outOfIce(dive.body(),p); })) { surfaced(); course.step(worlds,0); }
         if (foot.on()) stride(dt);
         View look=course.view();
         if (dive.on()) {
@@ -802,7 +820,7 @@ public:
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
-        const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? bedAt(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir) : 0;
+        const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir) : 0;
         altitude=length(to[std::size_t(near)])-R-solid; footing=solid;
         const double least=.008;
         { const int g=space.bodies[std::size_t(near)].look==Body::Giant ? near : hostOf(course.body()); const Vec v=space.axes(g,jd).in(to[std::size_t(g)]); over=altitudeOver(g,normalize(v),length(v)); }
