@@ -124,7 +124,7 @@ const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h))return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const t=window.GenesisOrbit?window.GenesisOrbit.distanceText(h):fmt(h/1000)+' '+T('км');if(t!==shown)$('#high').textContent=shown=t;
+  const t=window.GenesisOrbit?window.GenesisOrbit.distanceText(h):h<2e3?fmt(h)+' '+T('м'):fmt(h/1000)+' '+T('км');if(t!==shown)$('#high').textContent=shown=t;
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);$('#rod i').style.top=100-100*level+'%';
   for(const e of rodMarks)e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
   where(s,h);
