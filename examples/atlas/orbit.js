@@ -120,7 +120,7 @@ const HEIGHT_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform vec2 uFracH,uFracL; uniform vec2 uSize;
 uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
 uniform ivec3 uCellW[${OCT}]; uniform vec3 uFracW[${OCT}]; uniform vec3 uWarp[9]; uniform float uWarpOn;   // the same places moved by the warp, and what is left of the warp over a small tile
-uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uAirless; uniform vec4 uProbe; uniform uint uSeed;
+uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uAirless,uBend; uniform vec4 uProbe; uniform uint uSeed;
 layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
 const float L0=${L0}.;
 mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
@@ -155,6 +155,9 @@ void main(){
   vec2 t=uProbe.z>0.?uProbe.xy:(gl_FragCoord.xy-.5-${EDGE}.)/${INNER}.;
   vec3 n; vec3 d=offs(t,n);
   float c1=length(n.xz); vec2 dm=mapAt(d,n);
+  // A drawn map is as smooth as its pixels of 20 km: its lines are bent by slow noise, so shores get bays and capes, ranges spurs.
+  if(uBend>0.){ vec3 b0=vec3(0), Q=d*uR; for(int k=0;k<6;k++){ float lam=L0/exp2(float(k)), w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break; b0+=w*lam*(k==0?.07:.10)*noised(uCell[k],uFrac[k]+rot(k)*Q/lam,uSeed+uint(k)*7u+601u).yzw; }
+    float per=1./(6.2831853*uR); dm+=uBend*vec2(b0.x*per/max(c1,.12),b0.y*per*2.)*smoothstep(.10,.30,c1); }
   vec2 f=uFracH+dm*uSize; vec2 fl=floor(f); ivec2 b=uBaseH+ivec2(fl); f-=fl;
   ivec2 z=textureSize(uHeight,0); vec4 wx=bs(f.x),wy=bs(f.y),dx=ds(f.x),dy=ds(f.y); float h=0.,hh=0.,h0=fetchW(uHeight,b,z).r; vec2 g2=vec2(0);   // from the nearest height: squares of kilometres would leave no digits for metres
   for(int j=0;j<4;j++) for(int i=0;i<4;i++){ float v=fetchW(uHeight,b+ivec2(i-1,j-1),z).r-h0; float w=wx[i]*wy[j]; h+=v*w; hh+=v*v*w; g2+=v*vec2(dx[i]*wy[j],wx[i]*dy[j]); }
@@ -171,7 +174,7 @@ void main(){
   float ice=life.b, sand=gr.r*(1.-life.b), arid=1.-clamp(life.g+life.r,0.,1.);
   /*@height.start*/
   if(deep<1.){
-    float high=1.; vec3 ga=g, gb=g;                              // high: near the crests of the ranges so far; slopes one and two octaves back: they turn more slowly
+    float high=1., fold=smoothstep(35.,520./max(uG,.4),sd)*inland; vec3 ga=g, gb=g;                              // high: near the crests of the ranges so far; fold: a range on the map, not just high land; slopes one and two octaves back: they turn more slowly
     for(int k=0;k<uOct;k++){
       float lam=L0/exp2(float(k)); float w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break;
       if(k==2&&uWarpOn>0.){ vec3 a=vec3((t.x*2.-1.)*(t.x-1.),4.*t.x*(1.-t.x),t.x*(2.*t.x-1.)), b=vec3((t.y*2.-1.)*(t.y-1.),4.*t.y*(1.-t.y),t.y*(2.*t.y-1.)); warp=vec3(0); for(int i=0;i<9;i++) warp+=uWarp[i]*a[i%3]*b[i/3]; }
@@ -181,7 +184,7 @@ void main(){
       float small=smoothstep(400.,20.,lam);
       // Ranges: the big folds carry the height, their flanks get finer and calmer; crests are broken rock, valleys are filled.
       float range=(k<4?.215:k==4?.18:k==5?.145:k==6?.12:k<9?.10:.09+.05*small)*mix(1.,.30+.80*high,smoothstep(1.,5.,float(k)));
-      float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),range,mt)*mix(1.,.45,ice*(1.-.8*mt))*(uAirless>0.?1.25:1.);
+      float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),range,k<4?mix(fold,mt,float(k)*.25):mt)*mix(1.,.45,ice*(1.-.8*mt))*(uAirless>0.?1.25:1.);
       if(lam<1.) slope=.022*lam*(1.-.75*ice)+.004;   // finer ground is ground.js
       float light=pow(relief,mix(.12,.65,smoothstep(800.,20000.,lam)));      // weak gravity holds higher mountains, but rubble rests at the same angle
       float amp=lam*slope*light*w*mix(.45,1.,inland)*(1.-deep);
@@ -299,9 +302,10 @@ void main(){
     col=mix(col,leaf*(1.+mott*.30+tone*.30),min(1.,wood*1.15)*uFar*.94);
     /*@color.land*/
     // Snow and glaciers.
-    float ice=A.b; ice=clamp(ice+4.*ice*(1.-ice)*clamp((h-max(hbase,0.))/900.,-.5,.6),0.,1.);   // where the map says partly, the heights have it
-    float cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
-    float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.34,.60,ice+n1*.16-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
+    float ice=A.b; ice=clamp(ice+mix(1.2,4.,C.z)*ice*(1.-ice)*clamp((h-max(hbase,0.))/900.,-.5,.6),0.,1.);   // where the map says partly, the heights have it
+    float wide=smoothstep(150.,3000.,uTexel);                     // a pixel of kilometres holds both snow and ground
+    float thaw=max(mix(2.6,.7,C.z),2.6*wide), cold=smoothstep(-1.3+thaw,-1.3-thaw,temp+n1*1.6+n2*1.1+n3*.9+n4*.7+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
+    float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.38-.20*wide,.56+.24*wide,ice+n1*.16+n2*.10+n3*.07-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
     col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
     keep=snow>.4?0.:B.x; grown=snow>.4?0.:herbs>.6?.67:herbs>.25?.33:0.;
     col*=1.+curv*mix(.22,.05,snow)+(B.z-.5)*mix(.75,.10,snow);
@@ -906,7 +910,7 @@ class View {
   heightPass(t, texel, program = this.dry ? "heightDry" : "height") {
     const gl = this.gl, g = this.g, u = this.use(program).u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
-    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.each("bind", "height", t);
+    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uBend", g.relief === "measured" ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.each("bind", "height", t);
   }
   wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
