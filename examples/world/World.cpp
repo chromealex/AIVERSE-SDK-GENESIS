@@ -11,6 +11,7 @@
 #include "Stroll.h"
 #include "Sea.h"
 #include "Sky.h"
+#include "Star.h"
 #include "Stones.h"
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
@@ -58,6 +59,7 @@ class World {
     std::vector<Ground::View> views;
     std::uint64_t submitted=0, prior=0;
     double expected=0; int goal=-1;             // how long a flight has waited for its destination
+    static constexpr double kStarFrom=40;       // pixels of the radius from which the star layer draws the disc instead of the sky
     double exposure=1, elapsed=0, still=0, lastFloor=0;
     Axes lastAxes; int lastBody=-1; double lastUnit=0; Vec lastEye;
 
@@ -120,7 +122,7 @@ class World {
     const Visit* craftAt(int i) const { const auto k=std::size_t(i)-space.bodies.size(); return i>=int(space.bodies.size()) && k<visits.size() ? &visits[k] : nullptr; }
 public:
     Space space;
-    Stones* stones=nullptr; Macro macro;
+    Stones* stones=nullptr; Macro macro; StarBody* star=nullptr;
     Eyes worlds{*this};
     Course course;
     Sky stars;
@@ -203,7 +205,7 @@ public:
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
         dirty=true;
     }
-    void instant(bool on) { if (clouds) clouds->instant(on); if (sea) sea->instant(on); }
+    void instant(bool on) { if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (star) star->instant(on); }
     void load(const std::string& text) {
         const Json j=Json::parse(text);
         space.epoch=j["epoch"].toDouble(2451545);
@@ -223,6 +225,11 @@ public:
             e.gravity=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
             if (q.has("clouds")) { const auto& c=q["clouds"]; e.clouds.radius=b.radius; e.clouds.baseM=c["baseM"].toDouble(1000); e.clouds.topM=c["topM"].toDouble(11000); e.clouds.windMS=c["windMS"].toDouble(10); e.clouds.cells=int(c["cells"].toDouble(3)); e.clouds.air=e.model; e.cloudy=true; }
             extra.push_back(std::move(e));
+        }
+        for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].look==Body::Star && !star) {
+            auto q=std::make_unique<StarBody>(lean ? StarQuality::phone() : StarQuality{});
+            if (star=q.get(); !add(std::move(q))) { star=nullptr; break; }
+            star->add(int(i),{});
         }
     }
     static void air(Extra& e, const Json& a) {
@@ -311,6 +318,7 @@ public:
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
         double h=0; const auto& x=extra[std::size_t(body)];
+        if (star && space.bodies[std::size_t(body)].look==Body::Star) return 2e4;      // a clear gas: nothing to stand on
         if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
         if (!x.sea) return h;
         // Over the waves, not in them.
@@ -380,7 +388,7 @@ public:
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
-        const double R=space.bodies[std::size_t(near)].radius, solid=extra[std::size_t(near)].globe ? floorAt(near,dir) : 0;
+        const double R=space.bodies[std::size_t(near)].radius, solid=extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir) : 0;
         altitude=length(to[std::size_t(near)])-R-solid;
         const double least=.008;
         if (altitude<least) { const Vec lift=own.out(dir)*(least-altitude); e.at=e.at+lift; for (auto& v:to) v=v+lift; altitude=least; }
@@ -409,7 +417,7 @@ public:
         // Animals come when the ground under the place is there in full.
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
         const bool alive=wild(near,dir,dt);
-        const bool waves=among || alive || (extra[std::size_t(near)].sea && altitude<3000);
+        const bool waves=among || alive || (extra[std::size_t(near)].sea && altitude<3000) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
         if (still>1.2 && !waves) { pageFrame(0); return; }
         if (moved) prisma.resetMotionHistory();
 
@@ -455,7 +463,11 @@ public:
             // The engine's tone curve lifts the middle greys, so white in the sun is given a little less than one.
             const float power=float(clampd(reference*reference/(far*far),.02,30)*exposure)*.85f;
             f.sunColor={power,power*.985f,power*.96f};
-            if (int(i)==sun && b.look==Body::Star && px<4000) continue;     // the sky draws it
+            if (int(i)==sun && b.look==Body::Star) {
+                if (px<(star ? kStarFrom : 4000)) continue;     // the sky draws it
+                // A small disc blinds, a large one has to show its cells.
+                if (star) star->exposure(float(std::exp(std::log(60.)*(1-clampd(std::log(px/kStarFrom)/std::log(10.),0,1)))));
+            }
             if (!in || px<.02) continue;
             x.seen=true;
             if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day}); }
@@ -521,6 +533,7 @@ public:
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
                 if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,.6/pixel);
+                else if (star && space.bodies[k].look==Body::Star) continue;
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
             }
             for (const auto& i:items) for (const auto& l:layers) l->opaque(d,views[std::size_t(i.body)].frame);
@@ -532,7 +545,7 @@ public:
                 bare.sheets=&vacuum; bare.block=vacuum.block(); bare.block.size={float(R),float(R)+1,1,1}; bare.block.eye={way.x*-float(far),way.y*-float(far),way.z*-float(far),float(far-R)};
                 bare.block.sun={float(kPi),float(kPi)*.96f,float(kPi)*.9f,0}; bare.block.to={way.x,way.y,way.z,float(std::asin(std::min(R/far,1.)))};
             }
-            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,near==sun ? .35f : 1.f);
+            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,near!=sun ? 1.f : float(.35*(star ? 1-clampd(R/(R+altitude)/pixel/kStarFrom-1,0,1) : 1)));
             // Under a lit sky the stars drown in it.
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
