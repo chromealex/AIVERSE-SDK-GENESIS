@@ -9,6 +9,7 @@
 #include "Clouds.h"
 #include "Course.h"
 #include "Giant.h"
+#include "Fallen.h"
 #include "Grass.h"
 #include "Craft.h"
 #include "FaunaLayer.h"
@@ -84,7 +85,7 @@ class World {
     Rings* rings=nullptr;
     Floes* floes=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
-    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr;
+    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -323,7 +324,7 @@ public:
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
             if (b.id=="earth" && cities) cities->body(int(space.bodies.size()));
             if (b.id=="earth" && landmarks) landmarks->body(int(space.bodies.size()));
-            if (b.id=="earth") { earth=int(space.bodies.size()); if (traffic) traffic->body(earth); if (traces) traces->body(earth); }
+            if (b.id=="earth") { earth=int(space.bodies.size()); if (traffic) traffic->body(earth); if (traces) traces->body(earth); if (fallen) fallen->body(earth); }
             if (q.has("at")) b.at=vec(q["at"]);
             if (q.has("light")) { const auto c=vec(q["light"]); b.light[0]=float(c.x); b.light[1]=float(c.y); b.light[2]=float(c.z); }
             b.starK=q["kelvin"].toDouble(5772); b.starG=q["gravity"].toDouble(274);
@@ -456,6 +457,9 @@ public:
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4);
+        auto l=std::make_unique<Fallen>(Fallen::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(earth)].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl);
+        if (fallen=l.get(); !add(std::move(l))) fallen=nullptr;
+        if (fallen && lean) fallen->quality(350,2.5f);
         return true;
     }
     bool file(const std::string& layer, const std::uint8_t* p, std::size_t size) { for (const auto& l:layers) if (layer==l->name()) { dirty=true; return l->file(*dev,p,size); } return false; }

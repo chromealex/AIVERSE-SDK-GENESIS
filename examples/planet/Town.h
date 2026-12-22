@@ -5,6 +5,7 @@
 //   town::Cell c; if (town::read(bytes, c)) town::finish(c);           // or town::readTiles() for tiles straight from Overture
 //   town::Flat f=town::flat(c);  town::Mesh m=town::mesh(c, 0, height);  // height(direction): metres over the radius
 #include "Landmarks.h"
+#include "Plots.h"
 #include "Tile.h"
 #include <algorithm>
 #include <array>
@@ -222,7 +223,9 @@ inline void plant(Cell& c) {
             s-=l; } }
     // Who drew the trees of a park drew all of them: none are added near those.
     const int G=std::max(int(c.metres/7),8); const double g=double(kUnit)/G;
+    const bool seen=planet::pictured(c.lat,c.lon,-c.metres);
     for (int j=0;j<G;++j) for (int i=0;i<G;++i) { const auto k=mix(std::uint32_t(j*G+i)+c.x*7919u+c.y*104729u); const double x=(i+.1+.8*chance(k))*g, y=(j+.1+.8*chance(k^1))*g; const auto w=at(x,y); if (w>=Hard || c.wood.size()>kMost) continue;
+        if (seen) { const Vec d=c.direction(x,y); if (planet::pictured(planet::latitude(d),planet::longitude(d))) continue; }      // its trees are in the picture
         const float want=w==Grove ? (told(x,y,6) ? .12f : .6f) : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || told(x,y,w==Grass ? 5 : 1) || wallNear(x,y,3)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
 }
 }
@@ -323,6 +326,9 @@ inline void finish(Cell& c) {
     for (auto& h:c.houses) measure(h,unit);
     const auto clear=[&](const auto& w, double metres) {      // a model stands there instead
         const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit; std::erase_if(c.houses,[&](House_& h) { if (std::hypot(h.middle.x-x,h.middle.y-y)*unit>=metres) return false; if (h.low<3) c.models.push_back(std::move(h.rings)); return true; }); };
+    // What grows and what lies bare is in the satellite's picture, sharper than the map has it.
+    std::erase_if(c.patches,[&](const Patch& p) { if ((p.kind!=Lawn && p.kind!=Wood_ && p.kind!=Sand && p.kind!=Waste) || p.rings.empty()) return false;
+        std::size_t in=0; for (const auto& q:p.rings[0]) { const Vec d=c.direction(q.x,q.y); in+=planet::pictured(planet::latitude(d),planet::longitude(d)); } return in*2>p.rings[0].size(); });
     const double wide=6371000*planet::kPi/180; for (const auto& r:kRuins) if (std::hypot(c.lat-r.lat,c.lon-r.lon)<.12) {      // the model of the ruins has its own
         const double north=wide, east=wide*std::cos(r.lat*planet::kPi/180); const auto in=[&](Point p) { const Vec d=c.direction(p.x,p.y); return planet::beyond(r.around,(planet::longitude(d)-r.lon)*east,(planet::latitude(d)-r.lat)*north)<0; };
         const auto most=[&](const Ring& l) { std::size_t k=0; for (const auto& p:l) k+=in(p); return k*2>l.size(); }; const auto one=[&](const auto& t) { return in(t.at); };

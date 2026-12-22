@@ -79,6 +79,8 @@ int main() {
     check(seen.plot(p.id,64,256,good.data()) && seen.wants(t,N).empty(),"a picture that opens",0);
     { const auto a=bake(seen,t); const Cover& c=a.c[std::size_t(64*W+64)]; check(c.color[0]>c.color[1]+60 && c.trees>60 && c.trees<120,"the picture on the ground",c.trees); }
     { const auto a=bake(seen,t), b=bake(seen,{t.face,t.level,t.x,t.y+1}); int most=0; for (int i=0;i<W;++i) most=std::max(most,std::abs(int(a.c[std::size_t((N+1)*W+i)].color[0])-int(b.c[std::size_t(W+i)].color[0]))); check(most<=1,"a seam in the picture",most); }
+    { Scars dry(std::make_unique<Ball>()); auto rough=picture(64,6); for (std::size_t i=3*64*64;i<4*64*64;++i) rough[i*4+2]=std::uint8_t(180+i%7*12); dry.plot(p.id,64,256,rough.data()); const auto a=bake(dry,t); bool same=true, bare=true;      // what the squeezing of the file leaves is neither a pit nor a tree
+      for (std::size_t i=0;i<a.h.size();++i) { same&=std::fabs(a.h[i]-100)<3; bare&=a.c[i].trees==0; } check(same,"pits where the picture says nothing of heights",0); check(bare,"trees out of noise",0); }
     check(!seen.plot("nowhere",64,256,good.data()),"a picture of no place",0);
     for (int i=2;i<5;++i) check(seen.plot(kPlots[i].id,64,256,good.data()),"more pictures",i);
     check(seen.wants(t,N).size()==1,"the oldest picture stays for ever",0);

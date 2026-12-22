@@ -8,6 +8,7 @@
 //
 // Everything is worked out in doubles from the direction alone, so tiles meet; `step` only hides what a mesh cannot carry.
 #include "Landmarks.h"
+#include "Plots.h"
 #include "Tile.h"
 #include <algorithm>
 #include <array>
@@ -21,31 +22,6 @@
 #include <vector>
 
 namespace genesis::planet {
-
-/// The picture is <id>.webp, four squares one under another: colour (square root of linear); trees, grass, rock; sand, snow, the sea; broad leaves, the depth near a shore in 60 m, the most the ground may rise there in 60 m, 1: no such limit.
-/// Its rows go from the north to the south, its middle is the place, `half` metres to each side.
-struct Plot { const char* id; double lat, lon, half; };
-
-inline constexpr Plot kPlots[]={
-    {"lituya",58.655,-137.545,8200},
-    {"pointreyes",38.0408,-122.7987,3000},
-    {"gekhasar",40.85,44.18,5000},
-    {"tepehan",36.161,36.221,1500},
-    {"rikuzentakata",39.0035,141.6251,3000},
-    {"cruces",-39.72,-73.25,8000},
-    {"huashan",34.45,109.70,5000},
-    // Volcanoes and craters, docs/land-places.md.
-    {"helens",46.2100,-122.1800,14000},
-    {"krakatoa",-6.1020,105.4230,8000},
-    {"tambora",-8.2470,118.0000,10000},
-    {"pelee",14.7850,-61.1700,8000},
-    {"santorini",36.4040,25.3960,11000},
-    {"armero",4.9640,-74.9050,7000},
-    {"nyos",6.4380,10.2980,4000},
-    {"vredefort",-26.9500,27.3500,30000},
-    {"tunguska",60.8860,101.8940,14000},
-    {"chelyabinsk",54.9600,60.3200,5000},
-};
 
 struct Spot { double lat, lon; };
 struct Rift {
@@ -100,14 +76,14 @@ public:
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction); double h=land_->height(d,step);
         for (const auto& l:lines_) if (length(d-l.middle)*R_<l.reach) h+=lift(l,near(l,d),step);
-        if (step<=kFar) for (const auto& p:plots_) if (!p.levels.empty() && length(p.axes.up-d)*R_<p.reach) h=shore(h,look(p,d,step));
+        if (step<=kFar) for (const auto& p:plots_) if (!p.levels.empty() && length(p.axes.up-d)*R_<p.reach) h=shore(h,look(p,d,step),p);
         return h;
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
         const Vec mid=tile.at(.5,.5); const double half=length(tile.at(0,0)-mid)*1.15*R_, step=tile.side(R_)/n; const int row=n+3;
         const auto each=[&](auto&& f) { for (int j=0;j<row;++j) for (int i=0;i<row;++i) f(std::size_t(j*row+i),normalize(tile.at(double(i-1)/n,double(j-1)/n))); };
-        if (step<=kFar) for (const auto& p:plots_) if (!p.levels.empty() && length(p.axes.up-mid)*R_<p.reach+half) each([&](std::size_t k, Vec d) { const Look q=look(p,d,step); if (cover) paint(q,cover[k]); height[k]=shore(height[k],q); });
+        if (step<=kFar) for (const auto& p:plots_) if (!p.levels.empty() && length(p.axes.up-mid)*R_<p.reach+half) each([&](std::size_t k, Vec d) { const Look q=look(p,d,step); if (cover) paint(q,cover[k]); height[k]=shore(height[k],q,p); });
         for (const auto& l:lines_) if (length(l.middle-mid)*R_<l.reach+half) each([&](std::size_t k, Vec d) {
             const Near q=near(l,d); height[k]+=lift(l,q,step); if (cover) tear(l,q,step,cover[k]); });
         // No tree grows through a building that has a model of its own.
@@ -129,6 +105,7 @@ public:
             read_.remove(&p); read_.push_back(&p); while (read_.size()>kKept) { read_.front()->levels.clear(); read_.pop_front(); }
             p.levels.clear(); Level a; a.n=w; a.dots.resize(std::size_t(w)*std::size_t(w));
             for (std::size_t i=0;i<a.dots.size();++i) for (std::size_t c=0;c<kNumbers;++c) a.dots[i][c]=rgba[(i+c/3*a.dots.size())*4+c%3];
+            std::size_t wet=0; for (const auto& q:a.dots) wet+=q[8]>200; p.dry=wet*1000<a.dots.size();
             p.levels.push_back(std::move(a));
             while (p.levels.back().n>=16) {
                 const Level& f=p.levels.back(); Level b; b.n=f.n/2; b.dots.resize(std::size_t(b.n)*std::size_t(b.n));
@@ -145,7 +122,7 @@ private:
     using Dot=std::array<std::uint8_t,kNumbers>;
     struct Level { int n=0; std::vector<Dot> dots; };
     struct Axes { Vec up, east, north; };
-    struct Square { Plot of; Axes axes; double reach; std::vector<Level> levels; bool broken=false; };
+    struct Square { Plot of; Axes axes; double reach; std::vector<Level> levels; bool broken=false, dry=false; };      // dry: no sea in it. The file is squeezed: a number may be off by a tenth and more, that must not dig pits inland
     struct Line { Rift of; std::vector<Vec> at; Vec middle; double reach, aside, length=0; };
     struct Near { double along=0, across=1e30; };      // m; across grows to the right of the line
 
@@ -173,13 +150,14 @@ private:
         const auto mix=[&](std::uint8_t& to, double v) { to=std::uint8_t(std::clamp(std::lround(to+(v-to)*w),0l,255l)); };
         for (std::size_t m=0;m<3;++m) mix(c.color[m],q.s[m]);
         mix(c.seen,255);
-        mix(c.trees,q.s[3]); mix(c.grass,q.s[4]); mix(c.rock,q.s[5]); mix(c.sand,q.s[6]); mix(c.snow,q.s[7]); mix(c.soil,std::max(0.,255-q.s[5]-q.s[6]-q.s[7]));
+        const auto some=[](double v) { return std::max(0.,v-14)*(255/241.); }; mix(c.trees,some(q.s[3])); mix(c.grass,some(q.s[4]));      // the squeezed file has a few of them everywhere
+         mix(c.rock,q.s[5]); mix(c.sand,q.s[6]); mix(c.snow,q.s[7]); mix(c.soil,std::max(0.,255-q.s[5]-q.s[6]-q.s[7]));
     }
     /// The open heights know a coast to thirty metres and leave steps and islets in narrow bays; the picture knows it to ten.
-    double shore(double h, const Look& q) const {
-        if (q.w<=0) return h;
+    double shore(double h, const Look& q, const Square& p) const {
+        if (q.w<=0 || (p.dry && !p.of.limited)) return h;
         const double sea=land_->sea(), t=q.s[8]/255; double a=h-sea;
-        const double low=q.s[11]/255; if (low<.95) a=std::min(a,low*60);
+        const double low=q.s[11]/255; if (p.of.limited && low<.95) a=std::min(a,low*60);
         const double to=t>=.5 ? std::min(a,(.5-t)*8-q.s[10]/255*60) : t>.2 ? std::min(std::max(a,(.5-t)*5),(.5-t)/(t-.2)*12) : std::max(a,2.);
         return h+(sea+to-h)*q.w;
     }

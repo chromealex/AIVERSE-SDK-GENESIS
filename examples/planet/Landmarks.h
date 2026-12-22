@@ -37,6 +37,13 @@ inline constexpr std::array kLandmarks{
     Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
     Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
     Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
+    // Volcanoes and craters (docs/land-places.md).
+    Landmark{"saintpierre",14.7468780,-61.1761630,73,14,.4f},
+    Landmark{"armero",4.9637730,-74.9058320,2.6,34,0.f},
+    Landmark{"armerowalls",4.9645000,-74.9055000,0,4,0.f},
+    Landmark{"nyos",6.4392070,10.2952410,20,6,0.f},
+    Landmark{"chebarkul",54.9596600,60.3208700,0,14,0.f},      // Popova et al. 2013
+    Landmark{"vredefort",-26.8776000,27.3270000,180,9,0.f},      // by the Vaal: an example of the rock, not a measured outcrop
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
@@ -53,6 +60,7 @@ inline constexpr std::array kCleared{
     Cleared{5.546219,95.306808,13}, Cleared{5.546615,95.306774,13},      // the ship in Banda Aceh
     Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
     Cleared{40.0292,-74.3168,80}, Cleared{40.0285,-74.3153,80},      // the hangar at Lakehurst
+    Cleared{14.746930,-61.175990,14}, Cleared{14.746980,-61.175830,15}, Cleared{14.746995,-61.175760,12},      // the theatre of Saint-Pierre
 };
 /// Ruins that have models of their own: within the outline neither houses nor streets nor gardens of the map are drawn. Metres east and north of the place.
 struct Ruin { double lat, lon; std::span<const planet::Corner> around; };
