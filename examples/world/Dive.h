@@ -5,9 +5,10 @@
 //   dive.start(body, direction, 12, heading, look, false);                  // from the air
 //   dive.stroke(ahead,aside,fast);                                          // -1..1, holds until the next call
 //   dive.wheel(.3); dive.look(dx,dy); dive.sink(.5);                        // 0 the surface, 1 the bed
-//   each frame:  if (dive.on()) dive.step(dt, radius, ground); ...  dive.eye(radius), dive.axes()       in the body's axes
+//   each frame:  if (dive.on()) dive.step(dt, radius, ground, solid); ...  dive.eye(radius), dive.axes()       in the body's axes
 //
-// ground(direction) is the height of the land or the bed over the still sea. The way of a frame is walked in short steps, so no speed
+// ground(direction) is the height of the land or the bed over the still sea; solid(place) moves a place from the planet's centre out of what
+// floats there, as ice (default: nothing floats). The way of a frame is walked in short steps, so no speed
 // goes through a wall. step() is false when the camera that circles a point on the ground takes over again.
 #include "../planet/Tile.h"
 #include <algorithm>
@@ -40,7 +41,9 @@ public:
         rise_=0; height_=-std::sinh(now+std::clamp(want-now,-.25,.25)*.5)*5;
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
-    template<class Ground> bool step(double dt, double radius, const Ground& ground) {
+    template<class Ground> bool step(double dt, double radius, const Ground& ground) { return step(dt,radius,ground,[](Vec p) { return p; }); }
+    template<class Ground, class Solid> bool step(double dt, double radius, const Ground& ground, const Solid& solid) {
+        const auto clear=[&] { const Vec p=eye(radius), q=solid(p), d=q-p; if (planet::dot(d,d)>1e-12) { const double r=planet::length(q); to_=q*(1/r); height_=r-radius; } };
         bed_=ground(to_); wide_+=((air() ? 0 : 1)-wide_)*(1-std::exp(-dt*3));
         if (landing_) { level_=true; goal_=std::min(look_,-.2); }
         if (level_) { look_+=(goal_-look_)*(1-std::exp(-dt*(landing_ ? 5 : 1.6))); if (std::fabs(look_-goal_)<.01) level_=false; }
@@ -48,6 +51,7 @@ public:
         // The wheel: down to the bed or up and out.
         const double way=rise_*std::min(1.,dt*5); rise_-=way;
         height_+=way<0 ? -std::min(-way,std::max(0.,(height_-bed_-.45)*.5)) : way;
+        if (way!=0) clear();
         const bool wheeled=std::fabs(rise_)>.02;
         if (wheeled && way>0 && height_>-.12) return on_=false;
         // The keys. Near the bed and near the surface it is a swimmer's speed, far from both it grows with the room there is.
@@ -61,11 +65,11 @@ public:
                 height_+=way_.ahead*dt/n*std::sin(look_);
                 const auto [east,north]=axesAt(); const Vec a=north*std::cos(heading_)+east*std::sin(heading_), b=planet::cross(a,to_);
                 to_=planet::normalize(to_+a*(way_.ahead*dt/n*std::cos(look_)/radius)+b*(way_.aside*dt/n/radius));
-                height_=std::max(height_,ground(to_)+kClear);
+                height_=std::max(height_,ground(to_)+kClear); clear();
             }
             bed_=ground(to_);
         }
-        height_=std::max(height_,bed_+kClear);
+        height_=std::max(height_,bed_+kClear); clear();
         return true;
     }
     /// Metres a second.
