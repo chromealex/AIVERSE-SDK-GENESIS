@@ -14,6 +14,7 @@
 #include "Ice.h"
 #include "Noise.h"
 #include "Wood.h"
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -114,6 +115,9 @@ public:
     const Look& planet() const { return look; }
     /// Must outlive the ground; to be set between two calls of fill().
     void measure(const Survey* s) { survey=s; }
+    /// How much of the land is built over, 0..1: there the small folds that no survey knows were levelled long ago. To be set between two calls of fill();
+    /// every mesh step must get the same answer.
+    void level(std::function<double(Vec)> built) { built_=std::move(built); }
     /// The level of the water at a place, metres above the radius; -infinity where no water can stand.
     double water(Vec direction,double step) const {
         Survey::Place q;
@@ -222,6 +226,7 @@ private:
     Look look;
     Fields maps;
     const Survey* survey=nullptr;
+    std::function<double(Vec)> built_;
     int largest, larger=0;
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
     std::uint32_t seed=0;
@@ -233,7 +238,7 @@ private:
         F coarse, fine;                              // metres, waves above and below 100 m
         F hollow, high, steep, dug, laid;            // high: near the crests so far; dug: by craters; laid: how fresh the ground is
         F dune, lee, dunes;
-        F map, ice, trees, herbs, sand, warmth, tone, mountain, fold, inland, deep, rolling;
+        F map, ice, trees, herbs, sand, warmth, tone, mountain, fold, inland, deep, rolling, levelled;
         F water, finer;                              // the level of the water here; metres between the measurements of a survey, 0 on the map
         F thick, layered;                            // of the beds of rock: how thick they are, metres, and where they show
         F patch[6];                                  // patches of colour, from tens of kilometres to a hand; the last: whole countries
@@ -339,6 +344,7 @@ private:
         s.fold=F(smooth(35,520/std::max(look.gravityG,.4),spread))*s.inland;
         s.mountain=most(s.fold,F(.45*wet)*smooth(500,2200,s.map)*s.inland);
         s.rolling=look.measuredRelief ? F(.2)+F(.8)*F(smooth(4,80,spread)) : unit;      // a plain that was measured flat stays flat
+        if (built_ && step<800) for (int l=0;l<kLanes;++l) { using L=std::remove_cvref_t<decltype(s.levelled.v[0])>; s.levelled[l]=L(ramp(.03,.22,built_(d[std::size_t(l)]))); }
         s.high=unit; s.dune=F(.5);
         if (beds) {
             const double g=std::max(look.gravityG,.4);
@@ -468,7 +474,8 @@ private:
                 const F plain=mix(F(.0085),F(.017),F(small)*(unit-F(.6)*s.sand))*mix(s.rolling,unit,F(small));
                 slope=mix(plain,range,k<4 ? mix(s.fold,mt,F(k*.25)) : mt)*(F(.45)+F(.55)*calm)*F(airless ? 1.25 : 1);
             }
-            const F tilt=slope*w*F(light[std::size_t(k)])*mix(F(.45),unit,s.inland)*(unit-s.deep);
+            const F quiet=unit-s.levelled*F(.965*ramp(1500,450,l));
+            const F tilt=slope*w*F(light[std::size_t(k)])*mix(F(.45),unit,s.inland)*(unit-s.deep)*quiet;
             F v=nz.v;
             Three<F> dv=dn;
             if (ranges && l>30) {                    // folds with a crest a little worn: the gullies need a slope without jumps
@@ -486,6 +493,7 @@ private:
                 F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03,turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
                 if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
+                cut*=quiet;
                 if (any(cut>zero)) {
                     const Three<F> side=cross(n,s.earlier*(unit/(turn+F(1e-5))));
                     const auto st=stripes(from.c,x,turned(k,side),1.35,id+3u);

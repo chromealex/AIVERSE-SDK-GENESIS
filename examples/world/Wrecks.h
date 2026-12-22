@@ -80,12 +80,20 @@ public:
         std::vector<planet::Seabed::Deep> d; for (const auto& p:places_) if (!p.parts.empty()) d.push_back({p.at,p.depth}); return d;
     }
     /// Where a diver looks at a part from, metres from the body's centre. False when there is nothing to dive to.
-    bool view(const std::string& id, int part, Vec& eye, Vec& look) {
+    /// `lamp`: in the dark one comes along the line of sight until the hull is this near, metres; known once the model is there, 0: from where one sees it whole.
+    bool view(const std::string& id, int part, Vec& eye, Vec& look, double lamp=0) {
         for (const auto& p:places_) if (p.id==id) {
             if (part<0 || std::size_t(part)>=p.parts.size()) return false;
             const Part& a=p.parts[std::size_t(part)]; const Vec o=a.up*(bed_-p.depth);
             eye=o+a.side*a.eye[0]+a.up*a.eye[1]+a.bow*a.eye[2]; look=o+a.side*a.look[0]+a.up*a.look[1]+a.bow*a.look[2];
-            ask(a.model); return true;
+            ask(a.model); const auto h=hulls_.find(a.model); if (lamp<=0 || h==hulls_.end() || h->second.skin.empty()) return true;
+            double t=0;
+            for (;t<.98;t+=.01) {
+                double near=1e30; float e[3]; for (int c=0;c<3;++c) e[c]=float(a.eye[c]+(a.look[c]-a.eye[c])*t);
+                for (const auto& q:h->second.skin) near=std::min(near,double((q[0]-e[0])*(q[0]-e[0])+(q[1]-e[1])*(q[1]-e[1])+(q[2]-e[2])*(q[2]-e[2])));
+                if (near<lamp*lamp) break;
+            }
+            eye=eye+(look-eye)*t; return true;
         }
         return false;
     }
