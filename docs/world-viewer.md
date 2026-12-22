@@ -256,7 +256,7 @@ view.herds();                                       // стада на карт�
 - Файлы: `tools/world/herd.mjs` (звери, из моделей `tools/blender/beasts.py`), `tools/world/grass.py` (трава).
 - `view.walkers()` даёт места подписей, `view.sleep(true)` останавливает кадры, когда блок ушёл из окна.
 - На сайте: `examples/site/walk-live.js` за `walk.js`. Сборка сайта с `--world ПАПКА` (итог `examples/world/build.sh`) кладёт движок в
-  `world/` и включает живую прогулку; без неё, без WebGL 2 и при сбое показывается прежняя снятая.
+  `world/` и включает прогулку, без неё прогулки на страницах нет. Без WebGL 2 блок показывает кадр этой же сцены.
 - Скорость на настоящей видеокарте: `node tools/bench/world_walk.mjs --site ПАПКА`.
 
 ## Правила
