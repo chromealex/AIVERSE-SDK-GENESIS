@@ -53,7 +53,7 @@ inline int lanesOf(const Road& r) { return r.single ? std::max(1,int(r.wide/3.3f
 /// A thing of a street: a car at a kerb, a lamp, a bench. dx, dy: where it looks, y southwards; kind: Thing of Street.h; kit: the country's set.
 struct Car { Point at; float dx=1, dy=0; std::uint8_t kind=0, seed=0, kit=0; Color paint{}; };
 namespace detail { struct Course; }
-/// A tree of a street, a yard or a park; a: its number, age 0..1, kind: oak, birch, spruce, pine, palm, shrub.
+/// A tree of a street, a yard or a park; a: its number, age 0..1, kind: any of the country, birch, spruce, pine, palm, shrub, plane, chestnut.
 struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
 struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false, bare=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff; bare: only people walk there, nothing is drawn
@@ -567,10 +567,12 @@ public:
         for (const auto& a:c_.patches) if (a.kind==Water && a.flows) for (const auto& r:a.rings) for (std::size_t i=0,j=r.size()-1;i<r.size();j=i++) {
             const Point p=r[j], q=r[i]; const auto rim=[](std::int32_t u, std::int32_t v) { return (u<=0 && v<=0) || (u>=kUnit && v>=kUnit); }; if (rim(p.x,q.x) || rim(p.y,q.y)) continue;
             const double dx=q.x-p.x, dy=q.y-p.y, l=std::hypot(dx,dy); if (l*unit_<.3) continue; const int n=std::max(1,int(l*unit_/6)); const double nx=-dy/l*out, ny=dx/l*out;
-            for (int k=0;k<n;++k) { const double t=(k+.5)/n, x=p.x+dx*t, y=p.y+dy*t; if (wet(x+nx,y+ny)==wet(x-nx,y-ny) || !town(x,y) || crossed(x,y)) continue; f(P2{p.x+dx*k/n,p.y+dy*k/n},P2{p.x+dx*(k+1)/n,p.y+dy*(k+1)/n}); }
+            for (int k=0;k<n;++k) { const double t=(k+.5)/n, x=p.x+dx*t, y=p.y+dy*t; if (wet(x+nx,y+ny)==wet(x-nx,y-ny) || !town(x,y) || crossed(x,y) || made(x,y)) continue; f(P2{p.x+dx*k/n,p.y+dy*k/n},P2{p.x+dx*(k+1)/n,p.y+dy*(k+1)/n}); }
         }
     }
 private:
+    /// The quays of a place made by hand are its own (places/Relief.h).
+    bool made(double x, double y) const { const double n=std::ldexp(1.,c_.z), lat=std::atan(std::sinh(planet::kPi*(1-2*(c_.y+y/kUnit)/n)))*180/planet::kPi, lon=(c_.x+x/kUnit)/n*360-180; double high=0; return places::relief(lat,lon,1,high); }
     bool crossed(double x, double y) const {        // a bridge begins here
         for (const auto& r:c_.roads) if (r.bridge && !r.tunnel) for (std::size_t i=1;i<r.line.size();++i) { const auto a=r.line[i-1], b=r.line[i]; const double dx=b.x-a.x, dy=b.y-a.y, t=std::clamp(((x-a.x)*dx+(y-a.y)*dy)/std::max(dx*dx+dy*dy,1e-9),0.0,1.0); if (std::hypot(a.x+dx*t-x,a.y+dy*t-y)*unit_<r.wide*.5+4.5) return true; }
         return false;
@@ -1164,7 +1166,7 @@ public:
             for (int j=std::max(int(std::max(low,0.)*k),0);j<=std::min(int(std::min(high,double(kUnit))*k),side_-1);++j) { x.clear(); detail::across(rings,(j+.5)/k,x); for (std::size_t q=0;q+1<x.size();q+=2) for (int i=std::max(int(x[q]*k),0);i<=std::min(int(x[q+1]*k),side_-1);++i) bits_[(std::size_t(j)*std::size_t(side_)+std::size_t(i))>>3]|=std::uint8_t(1<<(i&7)); } };
         for (const auto& r:c.models) shape(r);
         for (const auto& a:c.kept.places) shape(a.outline);
-        for (const auto& a:c.patches) if (a.kind==Plaza || a.kind==Parking) shape(a.rings);     // nothing grows out of a paved square but what the map plants there
+        for (const auto& a:c.patches) if (a.kind==Plaza || a.kind==Parking || a.made) shape(a.rings);     // nothing grows out of a paved square but what the map plants there
         // Among houses nothing grows by itself: the trees there are the map's and the gardener's (plant()), not those of the climate.
         { constexpr int B=64; std::vector<std::uint8_t> town(B*B,0); for (const auto& h:c.houses) { const int i=std::clamp(h.middle.x*B/kUnit,0,B-1), j=std::clamp(h.middle.y*B/kUnit,0,B-1), r=h.area>400 ? 3 : 2; for (int y=std::max(j-r,0);y<=std::min(j+r,B-1);++y) for (int x=std::max(i-r,0);x<=std::min(i+r,B-1);++x) town[std::size_t(y*B+x)]=1; }
           for (int j=0;j<side_;++j) for (int i=0;i<side_;++i) if (town[std::size_t(j*B/side_*B+i*B/side_)]) bits_[(std::size_t(j)*std::size_t(side_)+std::size_t(i))>>3]|=std::uint8_t(1<<(i&7)); }
