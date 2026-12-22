@@ -5,7 +5,7 @@
 
 Writes examples/planets/earth-cover.jpg (red trees, green herbs, blue ice, shares of the ground, 2048 x 1024) and
 earth-color.jpg (square root of the reflectance of bare ground, 4096 x 2048; mean soil where plants hide it).
-WORK keeps the sums, so a second run only draws the maps. Nothing is read at full size: the files carry overviews.
+earth-photo.jpg is the land as it looks from above, 8192 x 4096, about 10 minutes more. WORK keeps the sums, so a second run only draws the maps. Nothing is read at full size: the files carry overviews.
 
 (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
 """
@@ -80,9 +80,9 @@ def classes(width=2048, height=1024):
 
 
 def ground(share, width=4096, height=2048):
-    """Sums of the red, green and blue composites where most of the land is bare."""
+    """Sums of the red, green and blue composites where most of the land is bare; everywhere without a share."""
     import rasterio
-    h, w = share.shape
+    h, w = share.shape if share is not None else (1, 1)
     jobs = []
     for key in listing("esa-worldcover-s2", "rgbnir/2021/", ".tif"):
         m = re.search(r"_([NS])(\d\d)([EW])(\d\d\d)_S2RGB", key)
@@ -90,7 +90,7 @@ def ground(share, width=4096, height=2048):
             continue
         lat, lon = int(m[2]) * (1 if m[1] == "N" else -1), int(m[4]) * (1 if m[3] == "E" else -1)
         y, x = max(int((89 - lat) / 180 * h), 0), int((lon + 180) / 360 * w)
-        if share[y:y + 6, x:x + 6].mean() > .35:
+        if share is None or share[y:y + 6, x:x + 6].mean() > .35:
             jobs.append((key, lat, lon))
     total, count = np.zeros((3, height * width)), np.zeros(height * width)
 
@@ -110,6 +110,21 @@ def ground(share, width=4096, height=2048):
         count[u] += n
     gather(add, one, jobs, 48)
     return total.reshape(3, height, width), count.reshape(height, width)
+
+
+def photo(work, width=8192, height=4096):
+    """The land as it looks from above, plants and snow with it: square root of the reflectance, black where nothing is known."""
+    kept = work / "photo.npz"
+    if not kept.is_file():
+        s, n = ground(None, width, height)
+        np.savez(kept, S=s.astype(np.float32), N=n.astype(np.uint32))
+    z = np.load(kept)
+    s, n = z["S"], z["N"]
+    known = n > 3
+    # Past the shore the nearest land goes on for a few pixels, so that no edge of the picture falls on the beach.
+    far, at = ndimage.distance_transform_edt(~known, return_indices=True)
+    rgb = np.sqrt(np.clip(s / np.maximum(n, 1) / 1e4, 0, 1))[:, at[0], at[1]] * np.clip((12 - far) / 4, 0, 1)
+    Image.fromarray((np.moveaxis(rgb, 0, -1) * 255 + .5).astype(np.uint8)).save(OUT / "earth-photo.jpg", quality=82, optimize=True)
 
 
 def main(work):
@@ -142,6 +157,7 @@ def main(work):
     trust = np.clip((ndimage.zoom(share, 2, order=1) - .15) / .45, 0, 1) * (n > 3)
     rgb = SOIL + (np.moveaxis(s / np.maximum(n, 1), 0, -1) / 1e4 - SOIL) * ndimage.gaussian_filter(trust, 1.2)[..., None] * (n > 3)[..., None]
     Image.fromarray((np.sqrt(np.clip(rgb, 0, 1)) * 255 + .5).astype(np.uint8)).save(OUT / "earth-color.jpg", quality=80, optimize=True)
+    photo(work)
 
 
 if __name__ == "__main__":

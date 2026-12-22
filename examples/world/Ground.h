@@ -92,12 +92,29 @@ vec3 glint(vec3 n,vec3 v,float rough) {
     static constexpr const char* land=R"(
 uniform mediump sampler2D tex1;
 uniform mediump sampler2D tex2;
+uniform mediump sampler2D tex11;
+// The land as a satellite saw it, longitude by latitude, black where nothing is known. It has the say as long as a pixel holds
+// more than some tens of metres; below its own grain the drawn ground gives the pattern and the picture the tone.
+vec3 seen(vec3 base,vec3 up) {
+    vec3 d=up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz),dx=dFdx(v_pos),dy=dFdy(v_pos);
+    float x=length(dx),y=length(dy),pixel=max(x,y)*g_offset.w;
+    if(g_misc.w<0.5||pixel<20.0)return base;
+    vec2 size=vec2(textureSize(tex11,0));
+    float c=length(d.xz),lod=log2(max(sqrt(x*y)*g_offset.w/(g_centre.w*6.2831853)*size.x,1e-3));
+    vec3 p=textureLod(tex11,vec2(c<1e-6?0.5:atan(-d.z,d.x)*0.15915494+0.5,0.5-atan(d.y,c)*0.31830989),lod).rgb;
+    float known=smoothstep(0.08,0.16,max(p.r,max(p.g,p.b)));
+    if(known<=0.0)return base;
+    vec3 rough=textureLod(tex2,v_uv,4.0).rgb;
+    const vec3 w=vec3(0.3,0.59,0.11);
+    float pattern=clamp(dot(base,w)/max(dot(rough*rough,w),0.004),0.6,1.6);
+    return mix(base,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,pixel)),known*smoothstep(20.0,200.0,pixel));
+}
 void main() {
     vec4 form=texture(tex1,v_uv),look=texture(tex2,v_uv);
     vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
     vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
     vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
-    vec3 v=-normalize(v_pos),base=look.rgb*look.rgb;
+    vec3 v=-normalize(v_pos),base=seen(look.rgb*look.rgb,up);
     float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShade(v_pos,up);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
@@ -141,19 +158,19 @@ private:
     std::unordered_map<Key,Node,Hash> nodes;
     gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe;
-    gfx::BufferHandle ib; std::uint32_t indices=0;
+    gfx::BufferHandle ib; gfx::TextureHandle blank; std::uint32_t indices=0;
     double now=0;
     static double split(int level, double radius, double pixel) { return radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*1.25; }
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
 public:
     std::vector<Wish> wishes;
     int wanted=0, have=0;
-    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false; };
+    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false; gfx::TextureHandle photo; };
 
     bool init(gfx::Device& dev) {
         const auto v=vertex(), l=head()+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
-        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=3; d.textureSlots=7;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=3; d.textureSlots=12;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
         d.glslFragment=w.c_str(); d.textureSlots=7; d.label="World water"; waterShader=dev.createShader(d);
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
@@ -190,6 +207,7 @@ void main() {
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
         q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q);
         q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; castPipe=dev.createPipeline(q);
+        const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
         std::vector<std::uint16_t> k; constexpr int M=kMesh, S=M+1;
         const auto quad=[&](int a, int b, int c, int e) { for (int i:{a,b,e,a,e,c}) k.push_back(std::uint16_t(i)); };     // the diagonal a-e
         for (int j=0;j<M;++j) for (int i=0;i<M;++i) quad(j*S+i,j*S+i+1,(j+1)*S+i,(j+1)*S+i+1);
@@ -216,6 +234,10 @@ void main() {
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); n.born=now; n.seen=now;
     }
     bool has(int body) const { for (int f=0;f<6;++f) { const auto i=nodes.find({body,f,0,0,0}); if (i==nodes.end() || !i->second.ready) return false; } return true; }
+    /// The six faces of a body that is not in the picture yet: where a flight goes.
+    void expect(int body) {
+        for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; auto& n=nodes[k]; n.seen=now; if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e9}); }
+    }
     /// Drops what nobody has looked at for the longest time.
     void trim(gfx::Device& dev, std::size_t most) {
         while (nodes.size()>most) {
@@ -288,7 +310,7 @@ void main() {
             const double step=n.tile.side(R)/kGrid;
             put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
             const bool open=sea && step<30 && n.low<0;
-            put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : 0.f,!out.air.airy ? .55f : .12f},0);
+            put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : 0.f,!out.air.airy ? .55f : .12f},out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
             out.tiles.push_back(s);
         };
@@ -301,7 +323,7 @@ void main() {
 
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v) const {
         if (v.tiles.empty()) return;
-        dev.setPipeline(landPipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setIndexBuffer(ib);
+        dev.setPipeline(landPipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look);
             dev.drawIndexed(indices);

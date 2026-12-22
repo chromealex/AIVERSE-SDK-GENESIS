@@ -82,6 +82,7 @@ public:
         for (std::size_t i=0;i<lists_.size();++i) { const auto n=lists_[i].size(); if (n) { const Model& m=models_[i/3]; const int l=int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
     }
     double ready() const override { double near=0, all=0; for (const auto& w:missing_) near+=w.weight; all=near+double(map_.size())*.1; return missing_.empty() ? 1 : std::clamp(1-near/std::max(all,1e-6),0.,.99); }
+    int body() const { return body_; }
     std::size_t tufts() const { return drawn_; }
     void shutdown(gfx::Device& dev) override {
         for (auto* t:{&tufts_,&patches_,&list_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; } for (auto* b:{&vb_,&ib_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
