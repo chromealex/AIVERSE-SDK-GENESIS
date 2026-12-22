@@ -905,7 +905,9 @@ public:
         // At the height of a man the shadows of animals forty metres away are in the picture too.
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
         const bool shadows=!submerged && !front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f;
-        renderer.setShadowQuality(shadows ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
+        // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
+        const bool kept=craft && craft->shaded();
+        renderer.setShadowQuality(shadows || kept ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
             const float3 f=cz*-1.f; if (f.y<-.05f || among || alive) { const float t=std::min(float(altitude/unit)/std::max(-f.y,1e-3f),float(reach*(among || alive ? .9 : .7)/unit)); mid=f*t; mid.y=float(-altitude/unit); }
@@ -997,6 +999,7 @@ public:
         dev->endPass();
         if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,w,h); dev->endPass(); } else lens_.forget(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
+        renderer.collectRetiredTargets();
         ground.trim(*dev,lean ? 320 : 900);
         ++frames; pageFrame(1);
     }

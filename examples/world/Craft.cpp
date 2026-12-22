@@ -544,7 +544,7 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         if (f.altitude>s.size*8) {
             const float r=float(s.size*.62/f.unit);
             const auto c=f.toScene(p.at+p.y*s.middle);
-            renderer.setShadowQuality(render::ShadowQuality::Medium);
+            renderer.setShadowQuality(render::ShadowQuality::Medium); shaded_=true;
             renderer.setShadowBounds(c-render::float3{r,r,r},c+render::float3{r,r,r});
         }
         return;
