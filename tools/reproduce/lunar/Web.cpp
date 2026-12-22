@@ -248,6 +248,7 @@ struct Apollo {
                 groundGrid.coreSize>model->vertices.size()) return fail("terrain core bounds");
             EM_ASM({Module['canvas'].dataset.trackVertices=$0;},
                    groundGrid.coreSize-size_t(WebGround::n)*WebGround::n);
+            settle();
             charts.attach(*device,*model,lean.ready() && !charts.dust.tex.valid() ?
                 WebRegolith::create(*device) : gfx::TextureHandle{});
             if(WebBudget::phone())
@@ -259,7 +260,7 @@ struct Apollo {
 #endif
         // The phone draws the ground through WebLean. Its model keeps the
         // images, materials and block ranges.
-        if (&model==&ground && lean.ready() && !lean.upload(*device,*model,leanGround))
+        if (&model==&ground && lean.ready() && WebBudget::phone() && !lean.upload(*device,*model,leanGround))
             return fail("terrain vertices");
         const bool ok=strata.upload(*device,*model,&model==&ground?"ground":"globe");
         if (!ok) return fail(path+" upload");
@@ -303,7 +304,7 @@ struct Apollo {
             EM_ASM({Module['canvas'].dataset.gravel=JSON.stringify([$0,$1]);},
                    stones->vertices.size(),stones->indices.size()/3);
             if(WebBudget::phone())heaps.gravel(*stones,std::exchange(pieces,{}));
-            if(lean.ready() && !lean.upload(dev,*stones,leanStones))return fail("gravel vertices");
+            if(lean.ready() && WebBudget::phone() && !lean.upload(dev,*stones,leanStones))return fail("gravel vertices");
             if (!render::uploadModel(dev,*stones,false,true,false,WebBudget::phone()))
                 return fail("gravel upload");
             WebGrains::bindGravel(*stones,*ground);
@@ -344,29 +345,49 @@ struct Apollo {
         return skin;
     }
     // Ground and carved footprints share one surface.
-    void leanDust(const render::Model& model,WebLean::Mesh mesh,const render::ModelDraw& draw) {
-        const bool open=&model==ground.get();
-        const bool wide=renderer.shadowWorldTexelMetres()/location.previousUnits>WebBlocks::rib;
+    void leanDust(const render::Model* source,const render::Model& model,WebLean::Mesh mesh,const render::ModelDraw& draw) {
+        const bool open=source==ground.get();
+        const bool wide=WebBudget::phone() && renderer.shadowWorldTexelMetres()/location.previousUnits>WebBlocks::rib;
         lean.draw(model,mesh,draw.world,soil(model),1,!(draw.flags&render::kDrawNoCastShadow) && (open || !wide),
-                  false,open && wide ? &tiles.smooth() : nullptr);
+                  true,false,open && wide ? &tiles.smooth() : nullptr);
     }
-    bool leanBody(const render::ModelDraw& draw,float orbit) {
+    // STRATA may have replaced the geometry of `source` in the draw.
+    bool leanBody(const render::Model* source,const render::ModelDraw& draw,float orbit) {
         const auto& model=*draw.model;
-        if(&model==ground.get()) { leanDust(model,leanGround,draw); return true; }
-        const bool rocks=&model==stones.get(),moon=&model==globe.get();
-        if(!rocks && !moon && !field.owns(&model))return false;
+        if(source==ground.get()) { leanDust(source,model,leanGround,draw); return true; }
+        const bool rocks=source==stones.get(),moon=source==globe.get();
+        if(!rocks && !field.owns(source) && (!moon || !WebBudget::phone()))return false;
         auto skin=soil(model);
         if(moon && !lean.skin(model,draw.materials ? draw.materials->front() : model.materials.front(),skin))return false;
-        if(field.powder(&model))for(int i=0;i<3;++i)skin.gain[i]=reflectance*groundGrid.groundTint/.6075f;
+        const bool bed=field.powder(source);
+        if(bed)for(int i=0;i<3;++i)skin.gain[i]=reflectance*groundGrid.groundTint/.6075f;
         const float alpha=moon && orbit<1 ? orbit : 1.f;
         lean.draw(model,rocks?leanStones:WebLean::Mesh{},draw.world,skin,alpha,
                   !moon && !(draw.flags&render::kDrawNoCastShadow) &&
-                  (rocks || field.casts(&model,renderer.shadowWorldTexelMetres()/location.previousUnits)),
-                  moon,rocks?stoneCasts:nullptr);
+                  (rocks || field.casts(source,renderer.shadowWorldTexelMetres()/location.previousUnits)),
+                  bed,moon,rocks?stoneCasts:nullptr);
         return true;
     }
 
+    // Metres of the landing frame on one continuous chart. A nearby pick
+    // carries the chart over, so soil and stones keep their places.
+    double anchorX=0,anchorZ=0;
+    void carry(const WebLocation& from,const WebLocation& to) {
+        const double dl=to.lon-from.lon,radial=WebLocation::moon*std::cos(to.lat);
+        const double x=radial*std::sin(dl),y=radial*std::cos(dl)*std::cos(from.lat)+WebLocation::moon*std::sin(to.lat)*std::sin(from.lat);
+        const double z=radial*std::cos(dl)*std::sin(from.lat)-WebLocation::moon*std::sin(to.lat)*std::cos(from.lat);
+        if(y>0 && std::hypot(x,z)<200000.) { anchorX+=x;anchorZ+=z; }
+        else { anchorX=to.lon*radial;anchorZ=-to.lat*WebLocation::moon; }
+    }
+    void settle() {
+        const double dl=WebLocation::b-patch.lon,radial=WebLocation::moon*std::cos(WebLocation::a);
+        const double at[2]{radial*std::sin(dl),radial*std::cos(dl)*std::sin(patch.lat)-WebLocation::moon*std::sin(WebLocation::a)*std::cos(patch.lat)};
+        const bool near=std::cos(dl)>0 && std::hypot(at[0],at[1])<400000.;
+        lean.settle(patch.lat,patch.lon,anchorX,anchorZ,near?at:nullptr);
+    }
+
     void retarget(gfx::Device& dev,uint32_t next) {
+        carry(patch,location);
         for (auto entity:landscape) world.destroy(entity);
         landscape.clear();
         names.clear(dev);
@@ -392,8 +413,9 @@ struct Apollo {
         device=&dev;
         renderReady=renderer.init(dev);
         if (!renderReady) return fail("Renderer3D");
+        if(!lean.init(dev))lean.shutdown(dev);   // Renderer3D draws the same meshes
 #ifdef AIVERSE_WITH_WEBGPU
-        virtualSun=dev.info().backend==gfx::Backend::WebGPU && dev.maxFragmentTextureSlots()>26
+        virtualSun=!lean.ready() && dev.info().backend==gfx::Backend::WebGPU && dev.maxFragmentTextureSlots()>26
             && dev.supportsPersistentDepthAtlas();
         if (virtualSun) {
             renderer.setModelMultiDrawEnabled(false);
@@ -425,7 +447,6 @@ struct Apollo {
             prisma.setQuality(render::PrismaQuality::Low);
             renderer.setMaterialQuality(render::MaterialQuality::Low);
             renderer.setShadowQuality(render::ShadowQuality::Low);
-            if(!lean.init(dev))lean.shutdown(dev);   // Renderer3D draws the same blocks
         }
         prisma.setViewDepthOfField(prisma.viewId(),{false});
         prisma.setPhysicalSky(webSky(WebLocation::a,1,true));
@@ -1104,6 +1125,7 @@ struct Apollo {
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         render::PointLight beam;
         const float lamps=webLamps(renderer,camera,units,eyeHeight,daylight,beamU,beamV,float(w)/h,eva.active,&beam);
+        lean.clearSky(eyeHeight<.4 ? 2.4e-5f : 0.f);
         if(lean.ready())lean.begin(renderer,lamps>0 ? &beam : nullptr);
         lampOn=lamps>0;
         EM_ASM({Module['canvas'].dataset.lamps=$0;},lamps);
@@ -1152,7 +1174,7 @@ struct Apollo {
             }
             if(body.site==-3) {
                 if(!carved)return;
-                if(lean.ready()) { leanDust(steps.mesh,{},draw); return; }
+                if(lean.ready()) { leanDust(nullptr,steps.mesh,{},draw); return; }
                 draw.materials=&charts.fine;
                 renderer.drawModel(draw);
                 if(charts.weight>.001f) {
@@ -1176,7 +1198,7 @@ struct Apollo {
                 if(lamps>.5f)draw.flags|=render::kDrawNoCastShadow;
                 draw.world=draw.world*M::translate({float(nav.east),float(height(nav.east,nav.south)+eva.lift),float(nav.south)})*
                     M::rotateY(camera.yaw+3.14159265f)*M::translate({0,0,-.17f});
-                if(lean.ready() && lean.equip(*suit,draw.world,&eva.joints,!(draw.flags&render::kDrawNoCastShadow)))return;
+                if(WebBudget::phone() && lean.ready() && lean.equip(*suit,draw.world,&eva.joints,!(draw.flags&render::kDrawNoCastShadow)))return;
                 renderer.drawModel(draw);
                 return;
             }
@@ -1185,7 +1207,7 @@ struct Apollo {
                 if (!site.near || !site.family->mesh) return;
                 draw.model=site.family->mesh.get();
                 draw.world=draw.world*render::mat4::translate(site.position)*site.attitude;
-                if(lean.ready() && lean.equip(*draw.model,draw.world,nullptr,true))return;
+                if(WebBudget::phone() && lean.ready() && lean.equip(*draw.model,draw.world,nullptr,true))return;
                 renderer.drawModel(draw);
                 return;
             }
@@ -1264,9 +1286,9 @@ struct Apollo {
             // simplified silhouette when the view changes by one zoom step.
             const bool polarSurvey=polar>.75f && d>3000 && d<90000;
             const bool tread=macro || (d<35 && groundGrid.coreSize>WebGround::n*WebGround::n);
-            const bool fullRock=stones && body.model==stones.get() && field.macroRocks(*stones,draw);
-            if(lean.ready() && leanBody(draw,orbit))return;
+            const bool fullRock=!lean.ready() && stones && body.model==stones.get() && field.macroRocks(*stones,draw);
             if(!fullRock && (body.model!=ground.get() || (!carved && !tread && !polarSurvey)))strata.select(draw);
+            if(lean.ready() && leanBody(body.model,draw,orbit))return;
             if(body.model==globe.get() && draw.model!=body.model) orbital.bind(const_cast<render::Model&>(*draw.model));
             renderer.drawModel(draw);
 #ifdef AIVERSE_WITH_WEBGPU
@@ -1294,7 +1316,7 @@ struct Apollo {
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         prior=std::exchange(submitted,dev.gpuSubmissionFence());
-        if(lean.ready())pace();
+        if(lean.ready() && WebBudget::phone())pace();
         if (strata.changed || strata.minDepth!=lastLo || strata.maxDepth!=lastHi) remaining=settle;
         EM_ASM({
             Module['canvas'].dataset.renderStats=JSON.stringify({
@@ -1415,6 +1437,7 @@ int aiverseMain(int,char**) {
         WebGround::n=321;
         WebGround::rings=545;
         WebGround::spokes=672;
+        WebCraters::pitch=.0185;
         setenv("AIVERSE_WEB_MAX_PIXELS","440000",1);
     }
 #ifdef AIVERSE_WITH_WEBGPU
