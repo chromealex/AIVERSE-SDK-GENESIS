@@ -134,8 +134,8 @@ void main() {
     shade*=grain;
     vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
 #ifdef NEAR
-    if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up),base,look.a,kind.g,length(way));
-    else if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade,v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
+    if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up)*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),base,look.a,kind.g,length(way));
+    else if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
 #ifdef NEAR
