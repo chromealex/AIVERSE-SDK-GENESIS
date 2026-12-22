@@ -38,8 +38,9 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
     <button type="button" data-zoom="2.2" aria-label="Отдалить">−</button>
     <output id="high"></output>
   </div>
+  <div class="spots" id="spots" hidden></div>
   <aside class="gauges" id="gauges" aria-label="Показания"></aside>
-  <div class="foot" id="foot"><a class="down" href="#gravity" aria-label="Дальше: тяжесть и звери">Дальше</a><details id="about"><summary>Что здесь измерено, а что нарисовано</summary><p id="cap"></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
+  <div class="foot" id="foot"><a class="down" href="#gravity" aria-label="Дальше: тяжесть и звери">Дальше</a><details id="about"><summary>Что здесь измерено, а что нарисовано</summary><p><span id="cap"></span> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Авторы снимков, карт и каталогов</a></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
 </header>
 <main>
 <section class="gravity" id="gravity">
