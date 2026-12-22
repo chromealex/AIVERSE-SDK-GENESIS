@@ -293,7 +293,8 @@ def main():
         if m:
             index = [p for p in json.loads(m.group(1)) if p["slug"] not in known and (a.out / p["slug"] / "atlas.js").exists()] + index
     (a.out / "planets.js").write_text("window.PLANETS=" + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
-    shutil.copy(HERE / "atlas" / "index.html", a.out / "index.html")
+    for name in ("index.html", "microbes.js"):
+        shutil.copy(HERE / "atlas" / name, a.out / name)
     log(f"wrote {a.out / 'index.html'}")
 
 

@@ -84,6 +84,7 @@ section.band h2{font-size:26px;margin:18px 0 10px}
 .list{display:grid;gap:8px;max-width:900px}
 .list p{margin:0}
 .refs{font-size:14px;columns:2 320px;gap:24px}.refs li{break-inside:avoid;margin-bottom:4px}
+.scalebar{position:absolute;left:14px;bottom:14px;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}.scalebar i{display:block;height:3px;background:#fff;box-shadow:0 0 3px #000;margin-bottom:3px}
 .empty{padding:30px;text-align:center;color:var(--mute)}
 .note{font-size:13px;color:var(--mute)}
 .odds h2{font-size:18px;margin:12px 0 4px}.olevel{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:3px 0}.olevel>b{min-width:190px}.odds .note{color:inherit;opacity:.75}
@@ -426,8 +427,9 @@ function renderCard(){
   const reasons=(s.reasons||[]).map(r=>`<article><h3>${r.trait==='colour'?swatch(r.value):''}${esc(TRAIT[r.trait]||r.trait)}: <em>${esc(r.trait==='place'?PLACE(r.value):r.trait==='size'||r.trait==='height'?unitsRu(r.value):r.trait==='eyes'?unitsRu(r.value).replace(" x Earth's eye of the niche",' × земного глаза этой ниши'):r.trait==='habitat'?(r.value=='subsurface'?'под поверхностью':r.value=='surface'?'поверхность':r.value):r.trait==='proportions'?unitsRu(r.value.replace(/^legs/,'ноги').replace(/^wings/,'крылья')):tv(r.value))}</em>${r.evidence?lv(r.evidence.level):''}</h3>${evidence(r)}<p>${esc(ru(r.because))}</p>${r.drivers&&r.drivers.length?`<div class="chips">${r.drivers.filter(d=>d.key!=='lives in'&&d.key!=='grows in'&&d.key!=='habitat').map(d=>`<span class="chip">${esc(DRV[d.key]||d.key)}: ${esc(unitsRu(d.value))}${d.earth?` <span class="src">(Земля ${esc(unitsRu(d.earth))})</span>`:''}</span>`).join('')}</div>`:''}${r.sources&&r.sources.length?`<div class="src">Основа: ${r.sources.map(srcLink).join('; ')}</div>`:''}</article>`).join('');
   const where=s.biomes.length?s.biomes.map(id=>{const b=A.biomes.find(x=>x.id===id);return b?name(b.kind)+' ('+(ZONE[b.zone]||b.zone)+')':''}).filter((x,i,a)=>x&&a.indexOf(x)===i).join(', '):PLACE(s.place);
   $('#card').innerHTML=`<h2>${esc(title(s))}</h2><p class="sub">${esc(where)}</p>
-  <div class="stage" id="stage">${im?`<img src="${esc(im)}" alt="${esc(title(s))}">`:`<div class="empty">${s.kingdom==='microbe'?'Микробы слишком малы для 3D-модели: цветные маты и плёнки.':f&&f.mechanics&&f.mechanics.verdict==='fail'?'Модель снята: такое тело здесь не выживет.':'Модель не построена.'}</div>`}
-  ${f&&f.glb?`<div class="ctl"><button class="btn alt" id="vev" aria-pressed="false">Покрасить по меткам</button><button class="btn" id="v3d">Открыть в 3D</button></div>`:''}</div>
+  <div class="stage" id="stage">${im?`<img src="${esc(im)}" alt="${esc(title(s))}">`:`<div class="empty">${s.kingdom==='microbe'?'Готовлю макросъёмку…':f&&f.mechanics&&f.mechanics.verdict==='fail'?'Модель снята: такое тело здесь не выживет.':'Модель не построена.'}</div>`}
+  ${f&&f.glb?`<div class="ctl"><button class="btn alt" id="vev" aria-pressed="false">Покрасить по меткам</button><button class="btn" id="v3d">Открыть в 3D</button></div>`:s.kingdom==='microbe'&&!dark(s)?`<div class="ctl"><button class="btn" id="mz" aria-pressed="false">Под микроскопом</button></div>`:''}</div>
+  ${s.kingdom==='microbe'?`<p class="note">Изображение дорисовано по земным микробам: ${dark(s)?'бесцветные палочки и шарики в слизи на зерне минерала, света там нет.':'сверху клетки, ловящие свет, под ними пурпурные серные бактерии, ниже чёрный сульфид железа и песок. Цвет верхнего слоя задаёт звезда.'}</p>`:''}
   <div class="legend" aria-label="Метки обоснования">${Object.entries(LEVEL).map(([k,[n,t]])=>`<span>${lv(k)}${esc(t)}</span>`).join('')}</div>
   <p>${esc(describe(s))}</p>
   ${s.drawn?`<p class="note">Дорисовано, ни планета, ни модель этого не решают: ${esc(s.drawn.map(x=>DRAWN[x]||x).join(', '))}.</p>`:''}
@@ -438,6 +440,7 @@ function renderCard(){
   ${s.kingdom==='plant'?spectrum(s):mechanics(f)}
   <h3 style="font-size:18px;margin-top:6px">Почему он такой</h3><p class="note">Цены — условные единицы модели тела: отбор и эволюция предпочитают более дешёвое тело в данном климате.${A.evidence&&A.evidence.ensemble?' Полоса — доля прогонов, где признак появился; чёрточка — его доля в случайной модели, а для чисел, места и цвета на случайных планетах.':''}</p><div class="why">${reasons}</div>`;
   const b=$('#v3d'),url=f&&f.glb&&((window.GLBURL||{})[base()+f.glb]||base()+f.glb);if(b)b.onclick=()=>open3d(url,s);
+  if(s.kingdom==='microbe')closeup(s,'mat');
   const ve=$('#vev');if(ve)ve.onclick=async()=>{const on=ve.getAttribute('aria-pressed')!=='true';if(!viewer)await open3d(url,s);if(!viewer)return;viewer.paint(on);ve.setAttribute('aria-pressed',String(on));ve.textContent=on?'Вернуть окраску':'Покрасить по меткам';};
   if(s.sliders){$('#slk').onchange=()=>{$('#slv').value=3;sliderShow(s);};$('#slv').oninput=()=>sliderShow(s);sliderShow(s);}
   for(const r of document.querySelectorAll('.row.on'))r.classList.remove('on');
@@ -459,6 +462,19 @@ function painter(THREE,root,s){
     const h=g.clone();h.setAttribute('color',new THREE.BufferAttribute(c,3));o.geometry=h;
     o.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});
   });
+}
+// Microbes: a macro shot of the mat and its cells (microbes.js), open at once.
+const look=s=>s.look||(s.place==='surface'?(A.species.find(x=>x.kingdom==='microbe'&&x.look)||{}).look||'':'colourless');
+const dark=s=>/colourless/.test(look(s));
+async function closeup(s,scale){
+  const stage=$('#stage'),empty=stage.querySelector('.empty'),z=$('#mz');
+  try{
+    const [m,{OrbitControls}]=await Promise.all([import('./microbes.js'),import('three/addons/controls/OrbitControls.js')]);
+    if(!stage.isConnected)return;
+    if(viewer){viewer.dispose();viewer=null;}
+    viewer=await m.open(stage,{look:look(s),scale,OrbitControls});if(empty)empty.remove();
+    if(z){z.textContent=scale==='mat'?'Под микроскопом':'Мат целиком';z.setAttribute('aria-pressed',String(scale!=='mat'));z.onclick=()=>closeup(s,scale==='mat'?'cells':'mat');}
+  }catch(e){if(empty)empty.textContent='Макросъёмка не загрузилась: '+e.message+'.';}
 }
 async function open3d(url,s){
   if(viewer)return;
