@@ -256,6 +256,8 @@ library: only the standard library, so it builds for wasm as it is.
   plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
 - Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
   begins below their spacing.
+- Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
+  on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
 - Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
   for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's
