@@ -1,5 +1,6 @@
 // Volcanoes of the sea floor (examples/planet/Volcanoes.h under Seabed.h): summits at their measured depth, tiles that meet, one bed for
-// both ways to ask, detail that only grows; and what stands on them (VentPlaces.h) stands on the bed.
+// both ways to ask, detail that only grows; and what stands on them (VentPlaces.h) stands on the bed,
+// the warm springs of the Lost City at the tips of its towers.
 #include "../examples/planet/VentPlaces.h"
 #include <cstdio>
 #include <set>
@@ -84,7 +85,8 @@ int main() {
                     VentThing q; std::memcpy(&q,out.data()+p,sizeof q); p+=sizeof q;
                     const Vec w=mid+Vec{q.at[0],q.at[1],q.at[2]};
                     const double off=length(w)-bed.radius()-bed.height(normalize(w),.05);
-                    check(std::fabs(off)<.05,id+": stands on the bed, m off",off);
+                    if (own && v.smoke==Volcano::Carbonate) check(off>15 && off<61,id+": a mouth at the tip of a tower, m over the bed",off);       // the towers are models of Wrecks.h
+                    else check(std::fabs(off)<.05,id+": stands on the bed, m off",off);
                     check(q.size>0 && q.size<=60,id+": size",q.size);
                 }
             }

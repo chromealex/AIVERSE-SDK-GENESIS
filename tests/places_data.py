@@ -79,7 +79,7 @@ def main():
     volcanoes = {v[0]: (float(v[1]), float(v[2])) for v in re.findall(r'\{\.id="([a-z0-9-]+)",\.lat=([-\d.]+),\.lon=([-\d.]+)', (ROOT / "examples/planet/Volcanoes.h").read_text("utf-8"))}
     for p in data["places"]:   # a card of a submarine volcano leads to one that is drawn
         if p["kind"] == "seamount":
-            assert p["layer"] == "vents" and p["id"] in volcanoes, p["id"]
+            assert (p.get("layer") == "vents" or p["parts"] and all("model" in q for q in p["parts"])) and p["id"] in volcanoes, p["id"]
             lat, lon = volcanoes[p["id"]]
             assert metres(p["at"], {"lat": lat, "lon": lon}) < 3000, p["id"]
     assert {q["model"] for p in wrecks for q in p["parts"] if "model" in q} == {f.stem for f in (PLACES / "models").glob("*.glb")}, "a model nobody shows"

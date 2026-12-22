@@ -2897,5 +2897,17 @@ GENESIS_LANG({
 "Якорь":"L’ancre",
 "Мостик":"La passerelle",
 "Окно каюты":"Fenêtre d’une cabine",
-"Большая лестница":"Le grand escalier"
+"Большая лестница":"Le grand escalier",
+"Самолёт летел из Куала-Лумпура в Пекин и исчез с радаров. Место на дне Индийского океана не найдено до сих пор, последний поиск закончился в январе 2026 года.":"L’avion allait de Kuala Lumpur à Pékin et a disparu des radars. Son emplacement au fond de l’océan Indien reste inconnu ; les dernières recherches se sont achevées en janvier 2026.",
+"Обломки легли длинной полосой, круг показывает её середину.":"Les débris sont tombés sur une longue bande, le cercle en montre le milieu.",
+"Вершина Посейдона":"Sommet de Poséidon",
+"Козырёк IMAX":"Corniche IMAX",
+"«Улей»":"La Ruche",
+"Башня Природы":"Tour Nature",
+"Маркер 7":"Marker 7",
+"Стена Посейдона":"Paroi de Poséidon",
+"Подножие Посейдона":"Pied de Poséidon",
+"Восточный склон":"Versant est",
+"Полиприон (каменный окунь)":"Cernier commun",
+"Размеры и облик башен взяты из описаний и снимков экспедиций. Каждый отдельный шпиль и расстояния между башнями нарисованы на глаз.":"La taille et l’aspect des tours viennent des descriptions et des photos des expéditions. Chaque flèche et les distances entre les tours sont dessinées à l’œil.",
 });
