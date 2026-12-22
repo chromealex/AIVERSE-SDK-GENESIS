@@ -286,6 +286,7 @@ GENESIS_LANG({
 "Открыть атлас":"Atlas öffnen",
 "Рассмотреть":"Ansehen",
 "Спутники":"Monde",
+"Планеты и спутники":"Planeten und Monde",
 "км":"km",
 "м":"m",
 "см":"cm",

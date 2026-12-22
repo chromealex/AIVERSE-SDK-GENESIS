@@ -4,9 +4,9 @@
 //
 // The beam follows the pointer (without one it stands in the middle) and goes out by itself over the lit side. A viewer reads
 // `view.lamp`, {power 0..1, x, y: where it points, shares of the canvas}, and takes the light from here: GLSL is the light in a
-// shader, beam() its uniforms. Its strength is set for an eye that is used to the dark, from any height: over a whole planet
-// it is far more than any real lamp. A viewer that keeps its light to itself (the AIVERSE scene) has a method instead:
-// `searchlight(power, x, y)`, and `state().sun` = {lat, lon}, the place under the star.
+// shader, beam() its uniforms. It is the lamp of a ship that comes down: a spot with a sharp edge that grows and pales with the
+// height, nothing from orbit, so the button comes from NEAR metres down. A viewer that keeps its light to itself (the AIVERSE
+// scene) has a method instead: `searchlight(power, x, y)`, and `state().sun` = {lat, lon}, the place under the star.
 (function(){
 'use strict';
 if(window.GenesisLamp)return;
@@ -14,20 +14,25 @@ const T=window.T||((s,v)=>v?s.replace(/\{(\w+)\}/g,(_,k)=>v[k]):s);
 const RAD=Math.PI/180,DUSK=-.035;                  // the sine of the star's height at which the lamp is offered: two degrees under the horizon
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a)||1;return a.map(x=>x/l);};
 // p counts from the eye. uTorch: colour and strength, uTorchAt: where the lamp hangs, uTorchTo: the way it looks and the cosine
-// at the rim, uTorchCut: the cosine where the full light ends, the distance the light is set for.
+// at the rim, uTorchCut: the cosine where the edge ends, the distance the light is set for. The middle is brighter than the rim.
 const GLSL=`
 uniform vec3 uTorch,uTorchAt;uniform vec4 uTorchTo;uniform vec2 uTorchCut;
-float torchBeam(vec3 p){vec3 v=uTorchAt-p;float k=uTorchCut.y*uTorchCut.y/max(dot(v,v),1e-30);return smoothstep(uTorchTo.w,uTorchCut.x,dot(normalize(p),uTorchTo.xyz))*min(k,2.2);}
+float torchBeam(vec3 p){vec3 v=uTorchAt-p;float k=uTorchCut.y*uTorchCut.y/max(dot(v,v),1e-30);float c=-dot(normalize(v),uTorchTo.xyz);return smoothstep(uTorchTo.w,uTorchCut.x,c)*mix(.5,1.,smoothstep(uTorchTo.w,1.,c))*min(k,2.2);}
 vec3 torchOn(vec3 p,vec3 n,vec3 alb){return uTorch.x>0.?alb*uTorch*(torchBeam(p)*max(dot(n,normalize(uTorchAt-p)),0.)*.31831):vec3(0);}
 vec3 torchShine(vec3 p,vec3 n,float sharp){if(uTorch.x<=0.)return vec3(0);vec3 v=-normalize(p),h=normalize(v+normalize(uTorchAt-p));return uTorch*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.0398*pow(max(dot(n,h),0.),sharp));}
 `;
 const COLOR=[1,.985,.94];
+const NEAR=6000,HALF=300,CONE=.25;                  // metres: the button comes, the light is a third of its strength; tangent of half the cone
+// How bright the spot is for an eye that opens in the dark, r metres away: paler with the height, nothing from twice NEAR.
+const pale=r=>{const k=Math.min(Math.max(2-r/NEAR,0),1);return Math.pow(1+r*r/(HALF*HALF),-.75)*k*k*(3-2*k);};
 // The uniforms of a view {x, y, z, th, asp, ox, oy} (axes of the camera, half its height at one metre, shift of the middle).
-// far(d): how far the beam goes in that direction. The lamp hangs a little above and to the left of the eye, or nothing would have a form.
-function beam(lamp,a,strength,far){
-  if(!lamp||!(lamp.power>0)||!a)return {uTorch:[0,0,0],uTorchAt:[0,0,0],uTorchTo:[0,0,1,1],uTorchCut:[1,1]};
-  const x=(lamp.x*2-1-a.ox)*a.th*a.asp,y=(1-lamp.y*2-a.oy)*a.th,d=unit([0,1,2].map(i=>a.x[i]*x+a.y[i]*y-a.z[i])),r=far(d),wide=a.th*Math.min(1,a.asp*1.3),q=lamp.power*lamp.power*strength;
-  return {uTorch:COLOR.map(c=>c*q),uTorchAt:[0,1,2].map(i=>(a.y[i]*.26-a.x[i]*.2)*r),uTorchTo:[...d,Math.cos(Math.atan(wide*.86))],uTorchCut:[Math.cos(Math.atan(wide*.34)),r]};
+// far(d): how far the beam goes in that direction, metre: metres in a unit of the view. The lamp hangs above and to the left of
+// the eye, on the side of the ship, or nothing would have a form.
+function beam(lamp,a,strength,far,metre=1){
+  const off={uTorch:[0,0,0],uTorchAt:[0,0,0],uTorchTo:[0,0,1,1],uTorchCut:[1,1]};if(!lamp||!(lamp.power>0)||!a)return off;
+  const x=(lamp.x*2-1-a.ox)*a.th*a.asp,y=(1-lamp.y*2-a.oy)*a.th,d=unit([0,1,2].map(i=>a.x[i]*x+a.y[i]*y-a.z[i])),r=far(d),q=lamp.power*lamp.power*strength*pale(r*metre);if(!(q>0))return off;
+  const hang=Math.min(r*.2,14/metre),at=[0,1,2].map(i=>(a.y[i]*.8-a.x[i]*.6)*hang);
+  return {uTorch:COLOR.map(c=>c*q),uTorchAt:at,uTorchTo:[...unit([0,1,2].map(i=>d[i]*r-at[i])),Math.cos(Math.atan(CONE))],uTorchCut:[Math.cos(Math.atan(CONE*.97)),r]};
 }
 // The way from an eye to a ball of radius R; past its rim, to the horizon.
 function reach(eye,R,d){const b=dot(eye,d),r=len(eye),c=Math.max((r-R)*(r+R),0),q=b*b-c;return b<0&&q>=0?Math.max(-b-Math.sqrt(q),r-R):Math.sqrt(c);}
@@ -50,10 +55,10 @@ function mount(parent,opt){
   // What takes the light now, and how high the star stands under the camera (its sine); null where there is nothing to light.
   function scene(){
     const v=opt.view&&opt.view();if(!v)return null;
-    if(v.searchlight){const s=v.state(),p=s.sun;if(!p)return null;const f=(a,o)=>[Math.cos(a*RAD)*Math.cos(o*RAD),Math.sin(a*RAD),Math.cos(a*RAD)*Math.sin(o*RAD)];return {v,s:null,high:s.craft?s.shadow?-1:1:dot(f(s.lat,s.lon),f(p.lat,p.lon)),anchor:v.anchor};}
+    if(v.searchlight){const s=v.state(),p=s.sun;if(!p||!s.craft&&!s.near&&s.altitude>NEAR)return null;const f=(a,o)=>[Math.cos(a*RAD)*Math.cos(o*RAD),Math.sin(a*RAD),Math.cos(a*RAD)*Math.sin(o*RAD)];return {v,s:null,high:s.craft?s.shadow?-1:1:dot(f(s.lat,s.lon),f(p.lat,p.lon)),anchor:v.anchor};}
     if(v.body&&v.body.view&&v.body.view.type==='star')return null;
     if(v.probe&&v.live===v.probe)return v.probe.lost?null:{v,s:v.probe,high:v.probe.lit<.5?-1:1,anchor:v.anchor};   // a craft is dark in the shadow of its planet only
-    const s=[v.stage,v.live,v].find(x=>x&&x.eye&&(x.sunDir||x.sun));if(!s||s.sea&&s.sea.on)return null;               // under water a diver's lamp goes on by itself
+    const s=[v.stage,v.live,v].find(x=>x&&x.eye&&(x.sunDir||x.sun));if(!s||s.sea&&s.sea.on||s.altitude>NEAR)return null;   // under water a diver's lamp goes on by itself
     return {v,s,high:Math.max(...[s.eye,s.cam&&!s.orbit?s.cam.dir:s.eye].map(p=>dot(unit(p),unit(s.sunDir||s.sun)))),anchor:s.anchor||v.anchor};
   }
   function give(q){if(lit&&(!q||lit.s!==q.s)&&lit.s)lit.s.lamp=null;lit=q;if(!q)return;if(!q.s)return void q.v.searchlight(power*power,at.x,at.y);q.s.lamp=power>0?{power,x:at.x,y:at.y}:null;q.s.still=false;q.v.wake();}
@@ -76,7 +81,7 @@ function mount(parent,opt){
     show(){shown=true;look();},hide(){shown=false;look();},
     dispose(){clearInterval(beat);removeEventListener('pointermove',aim);cancelAnimationFrame(raf);power=0;give(null);b.remove();}};
 }
-const api=window.GenesisLamp={mount,GLSL,beam,reach};if(typeof module!=='undefined')module.exports=api;
+const api=window.GenesisLamp={mount,GLSL,beam,reach,pale,NEAR};if(typeof module!=='undefined')module.exports=api;
 const top=document.querySelector('.explore#top');
 if(top){let view=null;const lamp=api.site=mount(top,{view:()=>{const m=window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;return m&&m.canvas&&m.canvas.dataset&&m.canvas.dataset.solarMinutes?null:view;}});   // the lunar demo has a lamp of its own, it goes on by itself
   addEventListener('genesis:leave',()=>{view=null;lamp.hide();});addEventListener('genesis:land',e=>{view=e.detail.view;lamp.show();});if(T.onchange)T.onchange(()=>lamp.words());}
