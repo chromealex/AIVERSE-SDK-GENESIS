@@ -3,8 +3,10 @@
 //
 //   Eye      a hole with walls: the poles of Saturn, the cyclones round the poles of Jupiter
 //   Oval     clouds that stand a little higher than the rest and turn as one: the Great Red Spot
-//   Dark     no hole: the particles of a deep layer are darker there (Neptune, Uranus)
+//   Dark     a shallow clearing in the haze over darker particles of a deep layer, high white clouds over it (Neptune, Uranus)
 //   Bright   high white clouds of a storm
+//   Dry      gas comes down there and the clouds are gone: the hot spot the Galileo probe fell into
+//   Jet      not in the list: the edge of Saturn's hexagon, for the volume alone
 //   Hidden   only radio waves showed it: nothing of it is seen from above, it opens below the upper clouds
 //
 // Places and sizes come from "hurricanes" of examples/solar/bodies.json, each with what was measured and what is assumed.
@@ -15,7 +17,7 @@
 namespace genesis::world {
 
 struct Hurricane {
-    enum Kind { Eye, Oval, Dark, Bright, Hidden };
+    enum Kind { Eye, Oval, Dark, Bright, Hidden, Jet, Dry };
     std::string id; Kind kind=Eye;
     double lat=0, lon=0, wide=0, high=0;    // degrees, planetographic; the whole storm from west to east and from south to north, m
     double eye=0, inner=0;                  // the eye across and the second wall in it, m; 0: none
@@ -26,7 +28,7 @@ struct Hurricane {
     double tint[4]{0,0,0,0};                // its colour and how much of it there is
 
     static bool read(const aiverse::Json& q, Hurricane& h) {
-        const auto k=q["kind"].str(); h.kind=k=="oval" ? Oval : k=="dark" ? Dark : k=="bright" ? Bright : k=="hidden" ? Hidden : Eye; h.id=q["id"].str();
+        const auto k=q["kind"].str(); h.kind=k=="oval" ? Oval : k=="dark" ? Dark : k=="bright" ? Bright : k=="hidden" ? Hidden : k=="dry" ? Dry : Eye; h.id=q["id"].str();
         const auto km=[&](const char* n) { return q.has(n) ? q[n].toDouble()*1e3 : 0; };
         h.lat=q["lat"].toDouble(); h.lon=q["lon"].toDouble(); h.wide=q["km"][0].toDouble()*1e3; h.high=q["km"][1].toDouble()*1e3; h.eye=km("eyeKm"); h.inner=km("innerKm"); h.wall=km("wallKm"); h.depth=km("depthKm");
         if (q.has("spin")) h.spin=q["spin"].toDouble();
@@ -66,7 +68,7 @@ struct Storms {
     static void turn(Sky& s, const std::vector<Hurricane>& all, double seconds) { for (std::size_t i=0;i<std::min(all.size(),kMost);++i) s.more[i].x=float(all[i].turned(seconds)); }
 
     /// The hurricane the eye is in or next to. ground(dir): its point on the level of 1 bar, radii; e: the eye, radii; sun: unit.
-    template<class Ground> static Near near(const std::vector<Hurricane>& all, const Vec& e, const Vec& sun, double radius, double flat, double seconds, Ground&& ground) {
+    template<class Ground> static Near near(const std::vector<Hurricane>& all, const Vec& e, const Vec& sun, double radius, double flat, double seconds, Ground&& ground, double jet=0) {
         Near b{}; double best=1e30;
         for (const auto& h:all) {
             const Vec a=place(flat,h.lat,h.lon), v=(ground(a)-e)*radius; const double far=planet::length(v)/(h.high/2); if (far>best || far>8 || planet::dot(planet::normalize(e),a)<.5) continue;
@@ -75,12 +77,21 @@ struct Storms {
             b.more={float(h.eye>0 ? h.inner/h.eye : 0),float(h.high/2/r),float(std::max(.42*h.drop(),1.2e4)/r),float(h.core)}; b.tint={float(h.tint[0]),float(h.tint[1]),float(h.tint[2]),float(h.tint[3])};
             const double c=planet::dot(sun,east), s=planet::dot(sun,north), l=std::max(std::hypot(c,s),1e-9); b.sun={float(c/l),float(s/l),float(planet::dot(sun,up)/l),float(r/radius)};
         }
+        // The hexagon, when the eye is nearer to its edge than to the middle of a storm. jet: sine of its latitude.
+        if (jet>0 && e.y>0) {
+            const Vec a{std::sqrt(1-jet*jet),jet,0}, d=planet::normalize(e); const double ring=planet::length(ground(a))*a.x*radius, off=std::fabs(std::hypot(d.x,d.z)*planet::length(ground(d))*radius/ring-1);
+            if (off<.3 && .35+off*4<best) {
+                b=Near{}; b.at=pack((ground({0,1,0})-e)*radius,1/ring); b.east=pack({1,0,0},1); b.north=pack({0,0,1},0); b.wall={0,kStep,1,float(Hurricane::Jet)}; b.more={0,1,float(1.2e4/ring),0};
+                const double l=std::max(std::hypot(sun.x,sun.z),1e-9); b.sun={float(sun.x/l),float(sun.z/l),float(sun.y/l),float(ring/radius)};
+            }
+        }
         return b;
     }
+    static constexpr double kStep=1.8e4;        // how far the haze lies lower inside the hexagon, m: assumed
 
     /// How much higher than usual the clouds stand where the eye is, m.
     static double lift(const Near& b) {
-        if (b.at.w<=0 || b.wall.w>.5f) return 0; const auto along=[&](const float4& a) { return -double(b.at.x*a.x+b.at.y*a.y+b.at.z*a.z)*b.at.w; };
+        if (b.at.w<=0 || (b.wall.w>.5f && b.wall.w!=float(Hurricane::Dark))) return 0; const auto along=[&](const float4& a) { return -double(b.at.x*a.x+b.at.y*a.y+b.at.z*a.z)*b.at.w; };
         const double r=std::hypot(along(b.east)/b.east.w,along(b.north)), soft=b.more.z; const auto step=[](double lo, double hi, double x) { const double t=std::clamp((x-lo)/(hi-lo),0.,1.); return t*t*(3-2*t); };
         double o=1-step(1-soft,1+soft,r); if (b.more.x>0) o=o*.5+.5*(1-step(b.more.x-soft,b.more.x+soft,r));
         return b.wall.x*(1-o)*std::exp(-std::max(r-1,0.)*1.7)-b.wall.y*o;
@@ -103,7 +114,7 @@ void stormAxes(int i,out vec3 E,out vec3 N){ vec3 A=uStormAt[i].xyz; E=abs(A.y)>
 // calm: 1 where nothing else may stir. dye: what the storm brings along and its share; curl: how high its clouds stand, about -1..1.
 vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
   calm=0.; for(int i=0;i<int(uStorm.w+.5);i++){ vec4 A=uStormAt[i],B=uStormShape[i],M=uStormMore[i]; vec3 v=u-A.xyz; if(dot(v,v)>A.w*A.w*6.*max(B.x*B.x,1.)) continue; vec3 E,N; stormAxes(i,E,N);
-    vec2 a=vec2(dot(v,E)/B.x,dot(v,N))/A.w; float r=length(a); if(r>2.2) continue; float in_=1.-smoothstep(.85,1.5,r),kind=B.w,side=B.y<0.?-1.:1.; if(kind>3.5) continue;
+    vec2 a=vec2(dot(v,E)/B.x,dot(v,N))/A.w; float r=length(a); if(r>2.2) continue; float in_=1.-smoothstep(.85,1.5,r),kind=B.w,side=B.y<0.?-1.:1.; if(kind>3.5&&kind<5.5) continue;
     float spin=M.x*in_,C=cos(spin),S=sin(spin); vec2 s=vec2(a.x*C+a.y*S,-a.x*S+a.y*C);                                   // turned with the wind, rigidly: s belongs to the clouds
     float t=-B.y*pow(max(1.-r/1.5,0.),1.6)*smoothstep(0.,.05,r); C=cos(t); S=sin(t); vec2 m=vec2(s.x*C-s.y*S,s.x*S+s.y*C)*mix(M.z,1.,smoothstep(.9,2.2,r))-a; q+=(E*m.x*B.x+N*m.y)*A.w; calm=max(calm,in_);
     float ang=atan(s.y,s.x),wound=side*log(max(r,.02)); vec4 n1=noised(vec3(s*9.,float(i)*7.3),uint(901)),n2=noised(vec3(cos(ang+wound*2.6)*2.6,sin(ang+wound*2.6)*2.6,r*13.),uint(902+i)); float streak=n2.x,rag=n1.x;
@@ -113,7 +124,8 @@ vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
       curl+=ring*(.55+.5*streak)+arm*.40+streak*.5*in_*smoothstep(1.,1.3,x)-hole*(.75-.9*puffs-.25*streak);
       dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.5*streak+1.6*puffs),1.),uStormTint[i].a*hole*(1.-.35*puffs)); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*.22*(1.-smoothstep(1.,1.6,r))*step(1.,x)); }
     else if(kind<1.5){ curl+=streak*.35*in_; dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.35*streak),1.),uStormTint[i].a*(1.-smoothstep(.55,1.05,r+rag*.1))); }
-    else if(kind<2.5){ float o=1.-smoothstep(.62,1.08,r+rag*.025),c=M.w*(1.-smoothstep(.16,.42,r+rag*.12+streak*.08)); dye=mix(dye,vec4(mix(uStormTint[i].rgb*(1.+.16*streak*smoothstep(1.,.6,r)),vec3(.62,.74,.80),c),1.),max(uStormTint[i].a*o,c)); curl+=c*.7; }
+    else if(kind<2.5){ float o=1.-smoothstep(.62,1.08,r+rag*.025),lump=noised(vec3(s*vec2(17.,23.),3.),906u).x*.6+noised(vec3(s*vec2(47.,61.),5.),907u).x*.4,c=M.w*(1.-smoothstep(.14,.46,r+rag*.12+streak*.08)); c*=smoothstep(-.10,.30,c-.35+lump); dye=mix(dye,vec4(mix(uStormTint[i].rgb*(1.+.16*streak*smoothstep(1.,.6,r)),vec3(.62,.74,.80),c),1.),max(uStormTint[i].a*o,c)); curl+=c*(.5+lump*1.6); }
+    else if(kind>5.5){ float o=1.-smoothstep(.45,1.1,r+rag*.35+streak*.2); dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.45*streak),1.),uStormTint[i].a*o); curl-=o*(.6+.4*streak); }
     else { float o=smoothstep(.10,.95,1.-r+n1.x*.35+noised(vec3(s*vec2(3.,5.),4.),904u).x*.6+noised(vec3(s*vec2(9.,19.),6.),905u).x*.35); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*o); curl+=o*.8; } }
   return q; }
 // The jet with six corners round Saturn's north pole, about 2900 km wide. jet: sine of its latitude.
@@ -134,24 +146,43 @@ layout(std140) uniform U2 { vec4 wAt,wEast,wNorth,wWall,wMore,wTint,wSun; };   /
 vec2 stormXY(vec3 p){ vec3 v=p-wAt.xyz; return vec2(dot(v,wEast.xyz)/wEast.w,dot(v,wNorth.xyz))*wAt.w; }
 // Clouds drawn out along a wall in leaning sheets, with billows on them; what is finer than a pixel (foot, metres) is left out. x: 0..1, how far they stand out; y: the sheets alone.
 vec2 stormStreak(vec2 x,float r,float h,float foot){ float fine=max(log2(foot/180.),0.),wide=max(log2(foot/480.),0.); float a=atan(x.y,x.x)*.15915494,R=1./wAt.w,lean=wWall.z*(r*1.3+h/7e5); float long_=textureLod(tex0,vec3(a*11.+lean,r*R/2.4e5,h/6.2e4),wide).a,fold=textureLod(tex0,vec3(a*47.+lean*3.,r*R/8.5e4,h/2.3e4+.37),fine).a,puff=textureLod(tex0,vec3(a*floor(2.*3.14159*R/7e4+.5),r*R/7e4,h/6e4),wide).r; return vec2(long_*.42+fold*.23+puff*.35,long_*.55+fold*.45); }
+// What storm() found out besides, for the calls after it: how much the clouds are drawn out along the wind, the lane they lie in (turns, m, m), how dry it is, high clouds over the middle.
+float stormBand=0.,stormDry=0.,stormCore=0.; vec3 stormLane=vec3(0.);
 // p goes in as a place and comes out as where its gas is looked up. x: how much higher the clouds stand there, y: how much of the
 // eye's clear air there is, z: how much of a wall, w: the sheets in it.
-vec4 storm(inout vec3 p,float h){ if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(p); float r=length(x),big=r/wMore.y; if(big>1.5&&r>3.) return vec4(0.); float in_=1.-smoothstep(.85,1.5,big),kind=wWall.w; vec4 o=vec4(0.,0.,0.,.5);
-  if((kind<1.5||kind>3.5)&&wWall.x+wWall.y>0.){
-    if(kind>.5&&kind<1.5) o.x=wWall.x*(1.-smoothstep(.7,1.15,r));
-    else { float w=wMore.z*4.5+.02,cliff=1.-smoothstep(w*.4,w,abs(r-1.)); if(wMore.x>0.) cliff=max(cliff,1.-smoothstep(w*.4,w,abs(r-wMore.x))); vec2 n=vec2(.5); if(cliff>0.) n=stormStreak(x,r,h,length(p)*uFoot);
-      float rr=r-(n.x-.5)*wMore.z*7.*cliff; o=vec4(stormTop(rr,wMore.z,wMore.x,wWall.xy),1.-smoothstep(1.-wMore.z*2.,1.+wMore.z,rr),cliff,n.y);
-      o.x+=sin(atan(x.y,x.x)*2.-wNorth.w*2.+wWall.z*7.*log(max(r,.05)))*.16*wWall.x*in_*smoothstep(1.05,1.5,r);
-      if(kind>3.5) o*=1.-smoothstep(aDeck[2].x,aDeck[2].y+3e4,h); } }
+vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=0.; if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(p); float r=length(x),big=r/wMore.y; if(big>1.5&&r>3.) return vec4(0.); float in_=1.-smoothstep(.85,1.5,big),kind=wWall.w,soft=wMore.z; vec4 o=vec4(0.,0.,0.,.5); bool jet=kind>4.5&&kind<5.5,dry=kind>5.5;
+  if(jet){ float f=atan(x.y,x.x),k=abs(fract(f*.9549297)-.5)*1.0471976; r*=mix(cos(k)/.9549,1.,.12); }      // as stormHex
+  if(dry) soft=.22;
+  if((kind<2.5||kind>3.5)&&wWall.x+wWall.y>0.){
+    float w=soft*4.5+.02,cliff=dry?0.:1.-smoothstep(w*.4,w,abs(r-1.)); if(wMore.x>0.) cliff=max(cliff,1.-smoothstep(w*.4,w,abs(r-wMore.x))); vec2 n=vec2(.5); if(cliff>0.) n=stormStreak(x,r,h,length(p)*uFoot);
+    float rr=r-(n.x-.5)*soft*7.*cliff,floor_=1.-smoothstep(1.-soft*2.,1.+soft,rr);
+    if(kind>.5&&kind<1.5) o=vec4(wWall.x*stormHole(rr,soft,0.)-wWall.y*exp(-pow((rr-1.-soft*3.)/(soft*2.+.03),2.)),0.,cliff*.8,n.y);      // stands over a moat
+    else o=vec4(stormTop(rr,soft,wMore.x,wWall.xy),floor_,cliff,n.y);
+    if(kind<.5) o.x+=sin(atan(x.y,x.x)*2.-wNorth.w*2.+wWall.z*7.*log(max(r,.05)))*.16*wWall.x*in_*smoothstep(1.05,1.5,r);
+    else if(kind>1.5&&kind<2.5) o.yz=vec2(o.y*.72,0.);
+    else if(jet){ o*=vec4(smoothstep(.70,.95,r),.45*smoothstep(.70,.95,r),.85,1.); }
+    else if(dry){ stormDry=floor_; o.y*=.8; }
+    else if(kind>3.5) o*=1.-smoothstep(aDeck[2].x,aDeck[2].y+3e4,h); }
+  if(kind<3.5||jet){ stormBand=jet?exp(-pow((r-1.)/.09,2.)):kind<.5?smoothstep(1.02,1.3,r)*(1.-smoothstep(.8,1.4,big)):smoothstep(.05,.30,r)*(1.-smoothstep(1.05,1.5,big));
+    stormLane=vec3((atan(x.y,x.x)-wNorth.w*in_)*.15915494+(jet?0.:wWall.z*.05*log(max(r,.02))),r/wAt.w,h); }
+  if(kind>1.5&&kind<3.5) stormCore=kind<2.5?wMore.w*(1.-smoothstep(.12,.50,r)):.9*(1.-smoothstep(.15,1.,r));
   if(in_>0.){ float t=wNorth.w*in_,C=cos(t)-1.,S=sin(t); vec2 a=x/wAt.w; p+=wEast.xyz*(a.x*C+a.y*S)*wEast.w+wNorth.xyz*(a.y*C-a.x*S); }
   return o; }
+// The wind draws the clouds of a storm out into rolls that go round its middle: big and mid are the noises the decks are made of. foot: metres of a pixel.
+void stormGrain(inout float big,inout float mid,float foot){ if(stormBand<=.01) return; float R=1./wAt.w; vec3 l=stormLane;
+  float a=textureLod(tex0,vec3(l.x*max(floor(6.2832*R/9e5),1.),l.y/1.5e5,l.z/1.9e5+.21),max(log2(foot/1100.),0.)).r,b=textureLod(tex0,vec3(l.x*max(floor(6.2832*R/2.4e5),2.),l.y/4.2e4,l.z/7.4e4+.53),max(log2(foot/320.),0.)).r;
+  big=mix(big,a,.85*stormBand); mid=mix(mid,b,.75*stormBand); }
+// High white clouds with a body: over the middle of a spot, and where the map has them in and round a storm. cover: that of the map, 0..1. Extinction per metre.
+float stormIce(float h,float cover,float big,float mid,float fine){ if(wAt.w<=0.||wWall.w<1.5||wWall.w>3.5) return 0.; float env=max(stormCore,cover*.8); if(env<=.03) return 0.;
+  float low=mix(aDeck[1].y,aDeck[0].x,.45)+(mid-.5)*9e3,top=mix(8e3,aDeck[0].y-low+6e3,smoothstep(.15,.85,env*.75+(big-.5)*1.3+.1)),u=(h-low)/top; if(u<=0.||u>=1.) return 0.;
+  return clamp((env*.95-.66+(big-.5)*1.5+(mid-.5)*1.7+.22-u*u*.45)*3.4-fine*1.9,0.,1.)*smoothstep(0.,.10,u)*smoothstep(1.,.86,u)*1.6e-4; }
 // The wall itself: solid from the haze down to the floor, torn along its sheets. h: over the usual tops there, h0: true height.
 float stormWall(vec4 S,float h,float fine){ if(S.z<=0.) return 0.; float u=(h-aDeck[1].x)/(aDeck[0].x+.45*(aDeck[0].y-aDeck[0].x)-aDeck[1].x); return S.z*smoothstep(0.,.12,u)*(1.-smoothstep(.80,1.05,u+(S.w-.5)*.5))*clamp((S.w-.36)*4.5-fine*1.5+.35,.12,1.)*1.5e-4; }
 vec3 stormTone(vec4 S,float h0){ vec3 t=aTint[1].rgb; float low=.5*(aDeck[2].x+aDeck[2].y)-wWall.y, up=smoothstep(0.,1.,(h0-low)/(aDeck[0].x+wWall.x-low)+(S.w-.5)*.9); return mix(aTint[2].rgb*aTint[2].rgb*.8,t*t*t*1.25,up)*(.45+.85*smoothstep(.36,.60,S.w)); }
 // Sunlight in the eye: the wall's shadow falls far across its floor.
-float stormShade(vec3 p,float h){ if(wAt.w<=0.||wWall.w>.5) return 1.; vec2 x=stormXY(p); if(dot(x,x)>1.1) return 1.; return stormSun(x,h-(aDeck[1].x+.6*(aDeck[1].y-aDeck[1].x)),wSun.xy,wSun.z,1./wAt.w,wSun.w,wMore.x,wWall.xy,9e3); }
+float stormShade(vec3 p,float h){ if(wAt.w<=0.||(wWall.w>.5&&(wWall.w<1.5||wWall.w>2.5))) return 1.; vec2 x=stormXY(p); if(dot(x,x)>1.1) return 1.; return stormSun(x,h-(aDeck[1].x+.6*(aDeck[1].y-aDeck[1].x)),wSun.xy,wSun.z,1./wAt.w,wSun.w,wMore.x,wWall.xy,9e3); }
 // Dark spots: no hole, the particles of the deeper layers are darker.
-vec3 stormDark(vec3 own,vec3 p,int deck){ if(wAt.w<=0.||wWall.w<1.5||wWall.w>2.5||deck<1) return own; float r=length(stormXY(p)); return own*mix(vec3(1.),wTint.rgb*1.2,(1.-smoothstep(.62,1.08,r))*wTint.a*(deck<2?.6:1.)); }
+vec3 stormDark(vec3 own,vec3 p,int deck){ if(wAt.w<=0.||wWall.w<1.5||wWall.w>2.5||deck<1) return own; float r=length(stormXY(p)); return own*mix(vec3(1.),wTint.rgb*1.5,(1.-smoothstep(.62,1.08,r))*min(wTint.a*1.25,1.)); }
 )";
 };
 
