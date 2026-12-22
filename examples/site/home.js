@@ -43,7 +43,7 @@ set(1);
 new IntersectionObserver(async(es,io)=>{
   if(!es.some(e=>e.isIntersecting))return;io.disconnect();
   try{const m=await import('./beast.js');stage=await m.mount({canvas,bodies:D.bodies,calm,star:mix(star(5772),[1,.82,.62],.55)});draw();canvas.classList.add('on');}catch(e){console.warn(e);}
-},{rootMargin:'100% 0px'}).observe(canvas);
+},{rootMargin:'0px'}).observe(canvas);
 // Shows once, by itself, that the slider changes the body.
 if(G&&!calm){set(.3);ScrollTrigger.create({trigger:field,start:'top 45%',once:true,onEnter:()=>{if(!input.matches(':active'))go(1,2);}});}
 }
@@ -73,7 +73,7 @@ new IntersectionObserver(async(es,io)=>{
   try{const m=await import('./diorama.js');scene=await m.mount({canvas:$('#scene'),veil:$('#veil'),tags,planets:own,star,srgb,mix,calm,
       label:a=>`${esc(a.label)} <span>${mass(a.kg)}</span>`});scene.show(at);onScroll();}
   catch(e){console.warn(e);flat();}
-},{rootMargin:'120% 0px'}).observe(world);
+},{rootMargin:'40% 0px'}).observe(world);
 // No WebGL: the same animals as pictures.
 function flat(){$('#veil').style.opacity=1;tags.innerHTML='';scene={along(){},show(i){tags.innerHTML='';const box=document.createElement('div');box.style.cssText='position:absolute;inset:auto 0 12%;display:flex;justify-content:center;height:46%';
   box.innerHTML=own[i].cast.animals.map(a=>`<img alt="${esc(a.label)}" src="${esc(a.png)}" style="height:100%;object-fit:contain;flex:0 1 30%">`).join('');tags.append(box);}};scene.show(at);}

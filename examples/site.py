@@ -45,8 +45,6 @@ WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-# The GENESIS player figure and its size in metres (the accessors of the packed human.glb are not in metres).
-HUMAN, HUMAN_BOX = {"glb": "human.glb"}, ([-.248, 0, -.12], [.248, 1.781, .163])
 NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../toi-715b/">TOI-715 b</a><a href="../moon/">Луна</a></nav>"""
 
 
@@ -314,7 +312,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().strftime("%d.%m.%Y"), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
-            "gravity": slider(a.atlas), "human": {**HUMAN, **framing(*HUMAN_BOX)}}
+            "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
     print(f"{a.out}: {len(cards)} planets, {len(models)} models, {size / 1e6:.1f} MB")

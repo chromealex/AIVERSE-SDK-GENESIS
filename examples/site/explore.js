@@ -140,7 +140,7 @@ const draw={
     const a=pos(w.minC??w.meanC),b=pos(w.maxC??w.meanC),m=pos(w.meanC);g.lineWidth=11;g.beginPath();g.moveTo(a,y);g.lineTo(b,y);g.stroke();
     g.fillStyle='#fff';g.beginPath();g.arc(m,y,8,0,7);g.fill();g.fillStyle='#a9b4cf';g.textAlign='center';
     for(const [c,t] of [[0,'лёд тает'],[100,'вода кипит']]){const x=pos(c);g.fillRect(x-.5,y-14,1,28);g.textAlign=c?'left':'right';g.fillText(t,x+(c?-26:26),y+30);}
-    if(w.minC!=null){g.fillStyle='#fff';g.textAlign='right';g.fillText(fmt(w.minC)+'°',Math.max(30,a-2),y-14);g.textAlign='left';g.fillText(fmt(w.maxC)+'°',Math.min(W-34,b+2),y-14);}},
+    if(w.minC!=null&&b-a>24){g.fillStyle='#fff';g.textAlign='right';g.fillText(fmt(w.minC)+'°',Math.max(30,a-2),y-14);g.textAlign='left';g.fillText(fmt(w.maxC)+'°',Math.min(W-34,b+2),y-14);}},
   air(w){const p=pen('i-air');if(!p)return;const {g,w:W,h:H}=p,r=Math.min(H*.42,W*.22),x=r+6,y=H/2,l=clamp(4+4*Math.log10(1+(w.pressurePa||0)/1000),2,r*.8);
     const gs=(w.gases||[]).slice().sort((a,b)=>b[1]-a[1]);let a=-Math.PI/2;g.lineWidth=l;
     if(!gs.length||!(w.pressurePa>1e-6)){g.setLineDash([2,5]);g.lineWidth=1;g.strokeStyle='#a9b4cf';g.beginPath();g.arc(x,y,r*.8,0,7);g.stroke();g.setLineDash([]);}
@@ -167,7 +167,7 @@ function gauges(w){
   if(w.pressurePa!=null)cell('air','Воздух',w.pressurePa<1?'почти пустота':near2(w.pressurePa/101325)+' атм','');
   if(w.gravity)cell('jump',`Прыжок при ${fmt(w.gravity,2)} g`,w.gravity>.05?(h=>h>=1?fmt(h,1)+' м':fmt(h*100)+' см')(.45/w.gravity):'улетите','');
   if(w.au)cell('star','Звезда в небе',(x=>w.id==='earth'?'Солнце':'×'+fmt(x,x<10?1:0)+' Солнца')(Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au),'');
-  if(w.au&&w.periodDays)cell('orbit','Год',w.periodDays>800?pl(+(w.periodDays/365.25).toFixed(1),'год','года','лет'):pl(+w.periodDays.toFixed(w.periodDays<20?1:0),'день','дня','дней'),w.locked?'Одна сторона всегда к звезде':w.dayHours?`Сутки ${fmt(w.dayHours,1)} ч`:'');
+  if(w.au&&w.periodDays)cell('orbit','Год',w.periodDays>800?pl(+(w.periodDays/365.25).toFixed(1),'год','года','лет'):pl(+w.periodDays.toFixed(w.periodDays<20?1:0),'день','дня','дней'),w.locked?'Одна сторона всегда к звезде':w.dayHours?`Сутки ${w.dayHours>240?pl(Math.round(w.dayHours/24),'день','дня','дней'):fmt(w.dayHours,1)+' ч'}`:'');
   if(w.radiusKm)cell('size','Размер рядом с Землёй',w.id==='earth'?'6 371 км':'×'+near2(w.radiusKm/6371),'');
   const p=w.atlas;
   if(p){const has=p.crew&&p.crew.length;G.push(`<div class="gauge"><h2>${has?'Кто мог бы здесь жить':'Жизнь'}</h2>${has?`<div class="crew">${p.crew.slice(0,2).map(c=>`<a href="atlas/#${esc(p.slug)}" tabindex="-1" aria-hidden="true"><img src="atlas/${esc(p.slug)}/${esc(c)}" alt=""></a>`).join('')}</div>`:`<b style="white-space:normal;font-size:19px;flex:1">${esc(STAGE[p.stage])}</b>`}<a class="go" href="atlas/#${esc(p.slug)}">Открыть атлас</a></div>`);}
