@@ -18,6 +18,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mul = (a, s) => [
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), unit = a => mul(a, 1 / (len(a) || 1));
 const turned = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), d = dot(k, v) * (1 - c), x = cross(k, v); return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d]; };
 const turnBy = (m, p) => [m[0] * p[0] + m[3] * p[1] + m[6] * p[2], m[1] * p[0] + m[4] * p[1] + m[7] * p[2], m[2] * p[0] + m[5] * p[1] + m[8] * p[2]];
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, bend = a => Math.atan2(Math.sin(a), Math.cos(a));   // bend: an angle the short way round
 const dirOf = (lat, lon) => { const a = lat * RAD, o = lon * RAD; return [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)]; };
 const latOf = d => Math.asin(clamp(d[1], -1, 1)) / RAD, lonOf = d => Math.atan2(-d[2], d[0]) / RAD;
 const HERE = (typeof document !== "undefined" && document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
@@ -150,15 +151,36 @@ class Far {
     const gl = this.gl; for (const t of this.maps || []) gl.deleteTexture(t); this.body = body; this.v = v; this.R = (v.radiusKm || body.facts.radiusKm) * 1000; this.flat = 1 - (v.flattening || 0); this.map = this.texture(map, 0, 0, true); this.ring = ring ? this.texture(ring, 0, 0, false, false) : null; this.maps = [this.map, this.ring].filter(Boolean);
     this.home(); this.wake(); return this;
   }
-  home() { const v = this.v; this.sun = dirOf(v.sun ? v.sun[0] : 4, v.sun ? v.sun[1] : 40); const at = v.from || [8, 0]; this.cam = { dir: dirOf(at[0], at[1]), dist: 3, tilt: 0, head: -(v.roll || 0) * RAD }; this.orbit = true; this.shift = 0; this.speed = 0; this.spinning = true; this.wake(); }
+  home() { const v = this.v; this.sun = dirOf(v.sun ? v.sun[0] : 4, v.sun ? v.sun[1] : 40); const at = v.from || [8, 0]; this.cam = { dir: dirOf(at[0], at[1]), dist: 3, tilt: 0, head: -(v.roll || 0) * RAD }; this.orbit = true; this.north = this.cam.head; this.settled(); this.speed = 0; this.spinning = true; this.wake(); }
   get sunR() { return this.v.type === "star" || (this.o.back ?? -1) >= 0 ? 0 : .00465 / (this.au || 1); }                 // the Sun's radius in this sky
+  settled() { this.shift = null; this.slack = 0; this.turnTo = this.climb = null; this.toDay = false; this.rates = {}; }
+  /* The way out to the overview, without a jump. A step outwards says how much of the heading and the tilt may stay at the
+     new distance (nothing at the overview); settle() turns the camera there no faster than the eye follows. `slack` is how
+     far the camera still is from the overview's distance, as a logarithm. rise() is the whole way by itself. */
+  outward(was) {
+    const c = this.cam, far = this.far || 2, left = d => 1 - smooth(Math.log(far * .02), Math.log(far * .6), Math.log(d)), a = left(was), k = a > 1e-3 ? clamp(left(c.dist) / a, 0, 1) : 0; if (k >= 1 && !this.turnTo) return;
+    const t = this.turnTo || c; this.turnTo = { head: this.north + bend(t.head - this.north) * k, tilt: t.tilt * k, quick: !!(this.climb && this.climb.quick) };
+  }
+  settle(dt) {
+    const c = this.cam, q = this.rates, go = (n, left, top) => { const v = clamp(left * 4, -top, top), w = q[n] || 0; q[n] = w + (v - w) * Math.min(1, dt * 7); const s = q[n] * dt; return Math.abs(s) > Math.abs(left) && s * left > 0 ? left : s; }; let on = false;
+    if (this.climb) { const g = this.climb; g.t += dt; const far = this.far || 2, left = Math.log(far / c.dist); if (this.orbit || this.guest && this.guest.flight) this.climb = null; else { on = true; g.on = true; this.zoom(Math.exp(Math.min(g.top * smooth(0, .6, g.t) * mix(1, g.quick ? .6 : .45, smooth(Math.log(far * .01), Math.log(far * .1), Math.log(c.dist))), left * 3) * dt)); g.on = false; } }
+    if (this.orbit) { if (this.slack) { this.slack *= Math.exp(-3 * dt); if (Math.abs(this.slack) < 2e-4) this.slack = 0; on = true; } if (c.tilt || bend(c.head - this.north)) this.turnTo = { head: this.north, tilt: 0 }; }
+    if (this.guest && this.guest.flight) this.turnTo = null; const t = this.turnTo; if (t) { const h = bend(t.head - c.head), l = t.tilt - c.tilt; if (Math.abs(h) < 2e-4 && Math.abs(l) < 2e-4) { c.head = t.head; c.tilt = t.tilt; this.turnTo = null; q.head = q.tilt = 0; } else { c.head += go("head", h, t.quick ? 3.2 : 1.6); c.tilt += go("tilt", l, t.quick ? 2.4 : 1.2); on = true; } }
+    if (this.toDay && (this.orbit || c.dist > (this.far || 2) * .2)) { const x = bend((lonOf(c.dir) - lonOf(this.sun)) * RAD), l = clamp(x, -.9, .9) - x; if (Math.abs(l) < 1e-3) { q.day = 0; if (this.orbit) this.toDay = false; } else { c.dir = unit(turned(c.dir, [0, 1, 0], go("day", l, 1))); on = true; } }
+    return on;
+  }
+  rise(quick) {   // back to the overview from wherever the camera is, over the lit side; quick: straight up, on the way to another world
+    if (!this.body) return this; if (this.calm.matches || this.o.manual || this.orbit && !this.slack) { this.home(); this.wake(); return this; }
+    this.speed = 0; const far = this.far || 2; this.climb = { t: 0, top: clamp(Math.log(far / this.cam.dist) / (quick ? 1.1 : 2.2), 1.2, quick ? 12 : 6), quick }; this.toDay = !quick && this.v.type !== "star"; this.wake(); return this;
+  }
   get min() { return this.v.near || .004; }
   get max() { return this.v.far || 40; }
   setup() {
     const c = this.canvas, dpr = Math.min(devicePixelRatio || 1, this.mobile ? 1.6 : 2, Math.sqrt((this.cap || (this.mobile ? 1.1e6 : 4.2e6)) / Math.max(1, c.clientWidth * c.clientHeight))) * this.scale;   // a large Retina window has 11 Mpx
     [this.w, this.h] = this.o.size || [Math.max(2, Math.round(c.clientWidth * dpr)), Math.max(2, Math.round(c.clientHeight * dpr))]; if (c.width !== this.w || c.height !== this.h) { c.width = this.w; c.height = this.h; }
-    const cam = this.cam, a = this.anchor, asp = this.w / this.h, th = Math.tan(.31); if (this.orbit) { const rad = Math.max(a.radius * (this.v.frame || 1) * 2 * th, .01); this.far = cam.dist = 1 / Math.sin(Math.atan(rad)) - 1; }
-    const k = this.orbit ? 1 : this.shift = this.shift < .002 ? 0 : this.shift * .88, ox = (a.x - .5) * 2 * k + (this.guest ? this.guest.aim(this) : 0), oy = (.5 - a.y) * 2 * k, up = cam.dir, e = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n = cross(up, e), fwd = unit(add(mul(n, Math.cos(cam.head)), e, Math.sin(cam.head)));
+    const cam = this.cam, a = this.anchor, asp = this.w / this.h, th = Math.tan(.31); if (this.orbit) { const rad = Math.max(a.radius * (this.v.frame || 1) * 2 * th, .01); this.far = 1 / Math.sin(Math.atan(rad)) - 1; cam.dist = this.far * Math.exp(this.o.manual ? 0 : this.slack); }
+    { const far = this.far || 2, to = this.orbit ? 1 : smooth(Math.log(far * .12), Math.log(far * .6), Math.log(cam.dist)), d = this.shift === null || this.o.manual ? 0 : to - this.shift; this.drift = Math.abs(d) > .002; this.shift = this.drift ? this.shift + d * .12 : to; }
+    const k = this.shift, ox = (a.x - .5) * 2 * k + (this.guest ? this.guest.aim(this) : 0), oy = (.5 - a.y) * 2 * k, up = cam.dir, e = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n = cross(up, e), fwd = unit(add(mul(n, Math.cos(cam.head)), e, Math.sin(cam.head)));
     const g = this.focus(up), back = unit(add(mul(up, Math.cos(cam.tilt)), fwd, -Math.sin(cam.tilt))); let eye = add(mul(up, g), back, cam.dist); const lift = len(eye) - this.ground(unit(eye)); if (lift < this.min * .5) eye = mul(unit(eye), this.ground(unit(eye)) + this.min * .5);
     const z = unit(add(eye, mul(up, g), -1)), x = unit(cross(cam.tilt < .001 ? fwd : up, z)), y = cross(z, x); this.eye = eye; this.altitude = (len(eye) - this.ground(unit(eye))) * this.R; this.axes = { x, y, z, th, asp, ox, oy };
   }
@@ -177,24 +199,25 @@ class Far {
   loop(now) {
     this.raf = 0; if (this.dead || !this.visible || document.hidden) return; if (this.queue.full) { this.raf = requestAnimationFrame(t => this.loop(t)); return; } this.raf = -1;                       // busy: a wake() from inside must not start a second loop
     const dt = clamp((now - this.last) / 1000, 0, .1), calm = this.calm.matches; this.last = now; this.time += dt; let moved = false;
-    if (Math.abs(this.speed || 0) > 1e-3) { const s = this.speed * Math.min(1, dt * 9); this.speed -= s; this.zoom(Math.exp(s), ...(this.at || [])); moved = true; } else this.speed = 0;
+    if (Math.abs(this.speed || 0) > 1e-3) { const s = clamp(this.speed * Math.min(1, dt * 9), -6 * dt, 6 * dt); this.speed -= s; this.zoom(Math.exp(s), ...(this.at || [])); moved = true; } else this.speed = 0;
+    moved = this.settle(dt) || moved;
     if (this.keys && this.keys.size) moved = this.held(dt) || moved;
     if (this.advance) this.advance(dt); const spin = this.orbit && this.spinning && !calm; if (spin) { const a = dt * .02; this.cam.dir = turned(this.cam.dir, [0, 1, 0], a); this.sun = turned(this.sun, [0, 1, 0], a); }
     this.frame(); this.queue.push(); if (dt > .036) this.slow++; else if (dt < .02) this.slow -= .25; this.slow = clamp(this.slow, -40, 20); if (this.slow > 14 && this.scale > .4) { this.scale *= .85; this.slow = 0; } else if (this.slow < -38 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.slow = 0; }
-    if (this.o.onFrame) this.o.onFrame(this, dt); const busy = spin || moved || this.shift > 0 || this.busy; if (busy || !this.still) { this.still = !busy; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
+    if (this.o.onFrame) this.o.onFrame(this, dt); const busy = spin || moved || this.drift || this.busy; if (busy || !this.still) { this.still = !busy; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
   state() { const c = this.cam; return { lat: latOf(c.dir), lon: lonOf(c.dir), distance: c.dist * this.R, tilt: c.tilt / RAD, heading: c.head / RAD, altitude: this.altitude, orbit: this.orbit }; }
   layout(a) { Object.assign(this.anchor, a); this.wake(); }
-  leave() { if (this.orbit) { this.orbit = false; this.shift = 1; } this.spinning = false; this.wake(); }
-  go(o) { const c = this.cam; if (o.lat !== undefined || o.lon !== undefined) c.dir = dirOf(o.lat ?? latOf(c.dir), o.lon ?? lonOf(c.dir)); this.orbit = false; this.spinning = false; this.shift = 0; if (o.distance) c.dist = clamp(o.distance / this.R, this.min, this.max); if (o.tilt !== undefined) c.tilt = o.tilt * RAD; if (o.heading !== undefined) c.head = o.heading * RAD; if (o.hour !== undefined) this.sun = dirOf(latOf(this.sun), lonOf(c.dir) + (12 - o.hour) * 15); if (o.sun) this.sun = unit(o.sun); this.wake(); return this; }
+  leave() { this.orbit = false; if (this.climb && !this.climb.on) { this.climb = null; this.toDay = false; } this.spinning = false; this.wake(); }
+  go(o) { const c = this.cam; if (o.lat !== undefined || o.lon !== undefined) c.dir = dirOf(o.lat ?? latOf(c.dir), o.lon ?? lonOf(c.dir)); this.orbit = false; this.spinning = false; this.settled(); if (o.distance) c.dist = clamp(o.distance / this.R, this.min, this.max); if (o.tilt !== undefined) c.tilt = o.tilt * RAD; if (o.heading !== undefined) c.head = o.heading * RAD; if (o.hour !== undefined) this.sun = dirOf(latOf(this.sun), lonOf(c.dir) + (12 - o.hour) * 15); if (o.sun) this.sun = unit(o.sun); this.wake(); return this; }
   pick(px, py) { const a = this.axes, r = this.canvas.getBoundingClientRect(), x = ((px - r.left) / r.width * 2 - 1 - a.ox) * a.th * a.asp, y = (1 - (py - r.top) / r.height * 2 - a.oy) * a.th, d = unit(add(add(mul(a.x, x), a.y, y), a.z, -1)), s = v => [v[0], v[1] / this.flat, v[2]], e = s(this.eye), g = s(d), A = dot(g, g), b = dot(e, g), q = b * b - A * (dot(e, e) - 1); if (q < 0 || b > 0) return null; return add(this.eye, d, (-b - Math.sqrt(q)) / A); }
   zoom(f, px, py) {
-    if (!this.body) return; const c = this.cam, was = c.dist, far = this.far || 2, p = px !== undefined && f < 1 && this.axes ? this.pick(px, py) : null; this.leave(); c.dist = clamp(was * f, this.min, this.max); const k = 1 - c.dist / was; if (p && k > 0) c.dir = unit(add(mul(c.dir, 1 - k), unit(p), k)); if (c.dist > 1.5) c.tilt *= .9;
-    if (f > 1 && was < far * .7 && c.dist >= far * .7) { this.orbit = true; this.shift = 0; this.spinning = true; c.tilt = 0; c.head = -(this.v.roll || 0) * RAD; } this.wake();
+    if (!this.body) return; const c = this.cam, was = c.dist, far = this.far || 2, p = px !== undefined && f < 1 && this.axes ? this.pick(px, py) : null; this.leave(); c.dist = clamp(was * f, this.min, this.max); const k = 1 - c.dist / was; if (p && k > 0) c.dir = unit(add(mul(c.dir, 1 - k), unit(p), k)); if (f > 1) this.outward(was); else this.turnTo = null;
+    if (f > 1 && was < far && c.dist >= far * .68) { this.orbit = true; this.slack = Math.log(c.dist / far); this.spinning = true; } this.wake();
   }
-  pan(dx, dy) { const c = this.cam, a = this.axes; if (!a) return; this.spinning = false; const k = (this.orbit ? this.altitude / this.R : c.dist) / (this.canvas.clientHeight / 2) * a.th * (c.dist > 4 ? 4 / c.dist : 1) * (c.dist > 1 ? 1.4 : 1), up = c.dir, fw = unit(add(a.y, up, -dot(a.y, up))), t = add(mul(a.x, -dx * k), fw, dy * k / Math.max(Math.cos(c.tilt), .35)), l = len(t); if (l > 0) { const ax = cross(up, mul(t, 1 / l)), n = unit(turned(up, ax, Math.min(l, .5))), f = turned(this.forward(), ax, Math.min(l, .5)), e = Math.abs(n[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); c.dir = n; c.head = Math.atan2(dot(f, e), dot(f, cross(n, e))); } this.wake(); }
+  pan(dx, dy) { const c = this.cam, a = this.axes; if (!a) return; this.spinning = false; this.turnTo = this.climb = null; this.toDay = false; const k = (this.orbit ? this.altitude / this.R : c.dist) / (this.canvas.clientHeight / 2) * a.th * (c.dist > 4 ? 4 / c.dist : 1) * (c.dist > 1 ? 1.4 : 1), up = c.dir, fw = unit(add(a.y, up, -dot(a.y, up))), t = add(mul(a.x, -dx * k), fw, dy * k / Math.max(Math.cos(c.tilt), .35)), l = len(t); if (l > 0) { const ax = cross(up, mul(t, 1 / l)), n = unit(turned(up, ax, Math.min(l, .5))), f = turned(this.forward(), ax, Math.min(l, .5)), e = Math.abs(n[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); c.dir = n; c.head = Math.atan2(dot(f, e), dot(f, cross(n, e))); } this.wake(); }
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)); return unit(add(mul(cross(u, e), Math.cos(c.head)), e, Math.sin(c.head))); }
-  turn(dx, dy) { const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > 1 ? .6 : 1.5); }
+  turn(dx, dy) { const c = this.cam; this.leave(); this.turnTo = null; c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > 1 ? .6 : 1.5); }
   held(dt) { const k = this.keys, s = 520 * dt * (k.has("shift") ? 3 : 1); let on = false; for (const [q, a, b] of [["KeyW", 0, s], ["KeyS", 0, -s], ["KeyA", s, 0], ["KeyD", -s, 0]]) if (k.has(q)) { this.leave(); this.pan(a, b); on = true; } for (const [q, a] of [["Equal", -1.4], ["NumpadAdd", -1.4], ["Minus", 1.4], ["NumpadSubtract", 1.4]]) if (k.has(q)) { this.zoom(Math.exp(a * dt)); on = true; } for (const [q, a] of [["KeyJ", .5], ["KeyL", -.5]]) if (k.has(q)) { this.sun = turned(this.sun, [0, 1, 0], a * dt); on = true; } return on; }
   interact(on = true) { const had = !!this.off, c = this.canvas; (this.off || []).forEach(f => f()); this.off = null; this.keys = null; c.style.touchAction = c.style.cursor = ""; if (on) this.input(); else if (had && this.body) this.home(); return this; }
   input() {
@@ -204,7 +227,7 @@ class Far {
     on("pointermove", e => { const p = ptr.get(e.pointerId); if (!p || !this.body) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) { if (e.buttons & 6 || e.ctrlKey || e.altKey) this.turn(dx, dy); else this.pan(dx, dy); return; }
       const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (pinch) { this.zoom(clamp(pinch.d / d, .5, 2), ...m); if (!this.orbit) this.turn(0, m[1] - pinch.m[1]); } pinch = { d, m }; });
     const up = e => { ptr.delete(e.pointerId); pinch = null; }; on("pointerup", up); on("pointercancel", up); on("contextmenu", e => e.preventDefault()); on("dblclick", e => { this.at = [e.clientX, e.clientY]; this.speed = -2; this.wake(); });
-    on("keydown", e => { if (e.metaKey || !this.body) return; if (e.key === "Shift") this.keys.add("shift"); else if (e.code === "Home" || e.code === "KeyO") this.home(); else if (e.code === "KeyH") { this.leave(); this.cam.tilt = this.cam.tilt > 1.3 ? .3 : 1.4; } else if (/^(Key[WASDJL]|Equal|Minus|Numpad(Add|Subtract))$/.test(e.code)) this.keys.add(e.code); else return; e.preventDefault(); this.wake(); });
+    on("keydown", e => { if (e.metaKey || !this.body) return; if (e.key === "Shift") this.keys.add("shift"); else if (e.code === "Home" || e.code === "KeyO") this.rise(); else if (e.code === "KeyH") { this.leave(); this.cam.tilt = this.cam.tilt > 1.3 ? .3 : 1.4; } else if (/^(Key[WASDJL]|Equal|Minus|Numpad(Add|Subtract))$/.test(e.code)) this.keys.add(e.code); else return; e.preventDefault(); this.wake(); });
     on("keyup", e => { this.keys.delete(e.key === "Shift" ? "shift" : e.code); }); on("blur", () => this.keys.clear());
   }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.resize.disconnect(); document.removeEventListener("visibilitychange", this.onVis); (this.off || []).forEach(f => f()); const x = this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
@@ -299,7 +322,7 @@ class Orbits {
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const show = this.host && v.altitude > .06; this.tick(dt); if (!show || this.solid && this.solid.lost) { this.label([], v); if (this.solid) this.solid.draw(this); return; }
     const a = v.axes, spin = this.spin(), use = p => { const u = p.u, f = (n, ...x) => u[n] && gl["uniform" + x.length + "f"](u[n], ...x); gl.useProgram(p.p); f("uEye", ...v.eye); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...v.sun); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uFlat", this.flat); f("uView", w, h); gl.uniformMatrix3fv(u.uSpin, false, spin); return f; };
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
-    const n = this.rows.length, near = clamp((v.altitude - .06) / .3, 0, 1), far = len(v.eye), data = new Float32Array(n * 14); this.rows.forEach((r, i) => { r.p = this.at(r); if (r.e >= 1) r.a = Math.abs(r.a); const fade = clamp(Math.min(r.a * (1 + r.e) / far * 14 - .35, 1), 0, 1) * near * clamp(1.6 - r.a / far * .16, r.rank > 5e4 ? .35 : 0, 1), big = r.rank > 5e4 || r === this.hot; r.fade = fade; const open = r.e >= 1 || r.probe && this.host.id === "sun" && r.a > 3e4, l = open ? len(r.p) : 0; data.set([...(open ? [l, 0, 0, 0, ...mul(r.p, 1 / l), ...r.Q] : [r.a, r.e, r.E, r.r, ...r.P, ...r.Q]), r.tone[0], r.tone[1], r.tone[2], (r === this.hot ? .95 : r.tone[3] * (big ? .75 : .8)) * (open ? 0 : r.old ? .5 : 1) * fade], i * 14); if (r.id === this.self) { r.fade = 0; data.fill(0, i * 14, i * 14 + 14); }; });
+    const n = this.rows.length, near = clamp((v.altitude - .06) / .3, 0, 1), far = len(v.eye), data = new Float32Array(n * 14); this.rows.forEach((r, i) => { r.p = this.at(r); if (r.e >= 1) r.a = Math.abs(r.a); const fade = clamp(Math.min(r.a * (1 + r.e) / far * 14 - .35, 1), 0, 1) * near * clamp(1.6 - r.a / far * .16, r.rank > 5e4 ? .35 : 0, 1), big = r.rank > 5e4 || r === this.hot; r.fade = fade; const open = r.e >= 1 || r.probe && this.host.id === "sun" && r.a > 3e4, l = open ? len(r.p) : 0; data.set([...(open ? [l, 0, 0, 0, ...mul(r.p, 1 / l), ...r.Q] : [r.a, r.e, r.E, r.r, ...r.P, ...r.Q]), r.tone[0], r.tone[1], r.tone[2], (r === this.hot ? .95 : r.tone[3] * (big ? .75 : .8)) * (open ? 0 : r.old ? .5 : 1) * fade], i * 14); if (r.id === this.self || r.id === this.close) {   /* a model stands there */ r.fade = 0; data.fill(0, i * 14, i * 14 + 14); }; });
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); [[4, 0], [3, 16], [3, 28], [4, 40]].forEach(([k, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, gl.FLOAT, false, 56, o); gl.vertexAttribDivisor(i, 1); });
     use(this.lineF)("uN", 240); gl.drawArraysInstanced(gl.LINE_STRIP, 0, 241, n);
     if (this.small) this.small.frameOf(v, dt);
@@ -314,7 +337,7 @@ class Orbits {
   note(s) { if (!s) { if (this.mark) this.mark.style.display = "none"; return; } const t = this.mark = this.mark || this.tag(); t.style.display = ""; t.style.color = "#fff"; t.textContent = `${s.name} · ${s.old ? "≈ " : ""}${Math.round(s.altitudeKm).toLocaleString(window.T ? window.T.locale : undefined)} ${word("км")}`; t.style.transform = `translate(${(s.xy[0] + 3).toFixed(1)}px,${(s.xy[1] - 12).toFixed(1)}px)`; }
   label(rows, v, spin) {
     const W = this.words.clientWidth, H = this.words.clientHeight, taken = []; let k = 0; const most = W < 700 ? 9 : 22;
-    for (const r of rows) { r.xy = null; if (r.fade < .12 && r !== this.hot) continue; const s = this.screen(r.p, v, spin); if (!s) continue; const x = s[0] * W, y = s[1] * H; r.xy = [x, y]; if (x < 4 || y < 4 || x > W - 8 || y > H - 8) continue; if (k >= most && r !== this.hot) continue; if (/^S\//.test(r.name) && r !== this.hot) continue; const wide = r.name.length * 7 + 16; if (r !== this.hot && taken.some(t => Math.abs(t[1] - y) < 17 && x < t[0] + t[2] && t[0] < x + wide)) continue; taken.push([x, y, wide]);
+    for (const r of rows) { r.xy = null; if (r.id === this.close || r.fade < .12 && r !== this.hot) continue; const s = this.screen(r.p, v, spin); if (!s) continue; const x = s[0] * W, y = s[1] * H; r.xy = [x, y]; if (x < 4 || y < 4 || x > W - 8 || y > H - 8) continue; if (k >= most && r !== this.hot) continue; if (/^S\//.test(r.name) && r !== this.hot) continue; const wide = r.name.length * 7 + 16; if (r !== this.hot && taken.some(t => Math.abs(t[1] - y) < 17 && x < t[0] + t[2] && t[0] < x + wide)) continue; taken.push([x, y, wide]);
       let t = this.tags[k++]; if (!t) this.tags.push(t = this.tag());
       if (t.textContent !== r.name) t.textContent = r.name; const live = this.o.known(r.id); t.style.opacity = r === this.hot ? 1 : clamp(r.fade, .25, .92) * (live ? 1 : .72); t.style.color = r === this.hot ? "#fff" : live ? "#eaf0ff" : "#b9c3da"; t.style.display = ""; t.style.transform = `translate(${(x + 3).toFixed(1)}px,${(y - 12).toFixed(1)}px)`; }
     for (; k < this.tags.length; k++) this.tags[k].style.display = "none";
@@ -334,8 +357,8 @@ class Orbits {
 class Solar {
   constructor(el, o) {
     this.el = el; this.o = o; this.base = o.base || HERE; this.lang = (o.lang || document.documentElement.lang || "en").slice(0, 2); this.anchor = { x: .5, y: .5, radius: .4, ...o.anchor }; if (getComputedStyle(el).position === "static") el.style.position = "relative"; this.canvas = {};
-    this.over = new Orbits(el, { ...o, known: id => !!(this.bodies && this.bodies.get(id)), onReady: () => this.wake() }); el.addEventListener("pointerdown", this.down = e => { this.from = [e.clientX, e.clientY]; }, true); el.addEventListener("pointermove", this.move = e => this.hover(e));
-    el.addEventListener("click", this.tap = e => { if (!this.on || (this.from && Math.hypot(e.clientX - this.from[0], e.clientY - this.from[1]) > 6)) return; const r = el.getBoundingClientRect(), h = this.over.near(e.clientX - r.left, e.clientY - r.top, e.pointerType === "touch" ? 26 : 16); if (h && this.bodies.get(h.id) && o.onPick) o.onPick(h.id); else if (this.body && this.body.id === "sun" && this.over.small) this.stone(h, e.clientX - r.left, e.clientY - r.top); });
+    this.over = new Orbits(el, { ...o, known: id => this.opens(id), onReady: () => this.wake() }); el.addEventListener("pointerdown", this.down = e => { this.from = [e.clientX, e.clientY]; }, true); el.addEventListener("pointermove", this.move = e => this.hover(e));
+    el.addEventListener("click", this.tap = e => { if (!this.on || (this.from && Math.hypot(e.clientX - this.from[0], e.clientY - this.from[1]) > 6)) return; const r = el.getBoundingClientRect(), h = this.over.near(e.clientX - r.left, e.clientY - r.top, e.pointerType === "touch" ? 26 : 16); if (h && this.opens(h.id) && o.onPick) o.onPick(h.id); else if (this.body && this.body.id === "sun" && this.over.small) this.stone(h, e.clientX - r.left, e.clientY - r.top); });
     this.seen = true; this.watch = new IntersectionObserver(e => { this.seen = e[e.length - 1].isIntersecting; this.wake(); }); this.watch.observe(el);
   }
   async show(id) {
@@ -347,9 +370,11 @@ class Solar {
   }
   // An asteroid or a comet was pressed: its orbit is lit, on the main screen its card opens.
   async stone(h, x, y) { const s = this.over.small; try { const row = h && /asteroid|comet|dwarf/.test(h.kind) ? (await s.find(h.name, 1))[0] : null, b = row ? await s.reach(row) : await s.pick(x, y, this.eye()); if (b || !h) s.choose(b); } catch (e) { console.warn(e); } }
+  // What a click can open: a world of its own, or a craft that has a card (examples/craft/craft.js).
+  opens(id) { return !!(this.bodies && this.bodies.get(id) || window.GenesisCraft && window.GenesisCraft.has(id)); }
   hover(e) {
     if (e.buttons || e.pointerType === "touch" || !this.live || this.live === this.probe) return; const r = this.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = this.over.near(x, y) || this.over.pin || null, tell = this.o.onHover || (() => {});
-    if (h !== this.over.hot) { this.over.hot = h; this.stage.canvas.style.cursor = h && this.bodies.get(h.id) ? "pointer" : ""; tell(h && { id: h.id, name: h.name, radiusKm: h.km, distanceKm: h.a * this.live.R / 1000, periodDays: TAU / h.n, known: !!this.bodies.get(h.id) }); }
+    if (h !== this.over.hot) { this.over.hot = h; this.stage.canvas.style.cursor = h && this.opens(h.id) ? "pointer" : ""; tell(h && { id: h.id, name: h.name, radiusKm: h.km, distanceKm: h.a * this.live.R / 1000, periodDays: TAU / h.n, known: this.opens(h.id) }); }
     clearTimeout(this.looking); if (this.body.id !== "earth" || h) return; if (!this.craft || Math.hypot(this.craft.xy[0] - x, this.craft.xy[1] - y) > 9) { this.craft = null; this.over.note(null); } this.looking = setTimeout(() => this.look(x, y, tell), 110);
   }
   look(x, y, tell) {                                                                    // going through 30,000 orbits takes a few frames: only when the pointer rests
@@ -367,7 +392,7 @@ class Solar {
     const setup = v.setup.bind(v), key = v instanceof Far ? "sun" : "sunDir"; v.setup = () => {
       const c = this.probe, flying = this.live === c && c && this.stage === v && c.place(); v.ride = null;
       if (flying) { const a = c.axes, eye = mul(c.eye, key === "sunDir" ? v.R : 1); v.ride = { eye, x: a.x, y: a.y, z: a.z, ox: a.ox, oy: a.oy }; v[key] = c.sun; v.orbit = false; v.spinning = false; v.shift = 0; v.cam = { dir: unit(c.eye), dist: (len(c.eye) - 1) * (key === "sunDir" ? v.R : 1), tilt: 0, head: 0 }; }
-      else if (this.stage === v && this.live === v && this.real) { if (v.keys && (v.keys.has("KeyJ") || v.keys.has("KeyL"))) this.sunny = false; const s = this.sunny && this.over.sunlight(); if (s) v[key] = s; }
+      else if (this.stage === v && this.live === v && this.real) { if (v.keys && (v.keys.has("KeyJ") || v.keys.has("KeyL"))) this.sunny = false; const s = this.sunny && this.over.sunlight(); if (s) { const w = this.dawn ? unit(add(mul(v[key], .94), s, .0601)) : s; if (this.dawn && dot(w, s) > .99999) this.dawn = false; v[key] = this.dawn ? w : s; } }
       setup(); if (flying && key === "sun") { v.eye = c.eye; v.axes = c.axes; v.altitude = (len(c.eye) - 1) * v.R; } }; return v;
   }
   get real() { const o = this.over; return !!(o.host && this.body && o.host.id === this.body.id && REAL.has(o.host.id) && o.rate === 1 && !o.warp); }
@@ -392,7 +417,8 @@ class Solar {
   interact(on = true) { this.on = !!on; for (const v of [this.globe, this.space, this.rock, this.probe]) if (v && v !== this.live) v.interact(false); if (this.live && !!this.live.off !== this.on) this.live.interact(this.on); return this; }
   go(o) { if (o.hour !== undefined || o.sun) this.sunny = false; this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
-  home() { this.live.home(); this.sunny = true; this.face(); this.wake(); }
+  home() { this.live.home(); this.sunny = true; this.dawn = false; this.face(); this.wake(); }
+  rise(quick) { if (!this.live.rise || this.live.orbit) return this.home(); this.live.rise(quick); if (!quick && !this.sunny) this.sunny = this.dawn = true; this.wake(); }   // the same without a jump; the Sun of this hour comes back gradually
   async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = this.words(); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; if (this.live === this.probe && this.probe) this.over.rate = 1; if (this.o.onLive) this.o.onLive(this.timing); this.mark(pin); }   // the moons' names in another language
   mark(id) { this.over.pin = this.over.hot = id ? (this.over.rows || []).find(r => r.id === id) || null : null; this.wake(); }   // keep one moon's orbit lit
   dive() { if (this.live.dive) this.live.dive(); this.wake(); return this; }           // the way into a giant planet by itself (dive.js)

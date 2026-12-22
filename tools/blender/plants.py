@@ -7,7 +7,7 @@ WORK keeps the photographed atlas (foliage.npz, bark.npz); it is made when missi
 colonization (Runions et al. 2007): branches compete for points of light inside the outline of a crown, and
 a branch is as thick as the shoots it feeds (pipe model). Sprays of leaves sit on the thin shoots.
 
---web writes <kind>.bin per kind, foliage.webp (red shade, blue wood, alpha), relief.webp (normals) and
+--web writes palm.bin (oak, spruce and shrub of the site come from Terra: tools/plants), foliage.webp (red shade, blue wood, alpha), relief.webp (normals) and
 bark.webp (red shade, green and blue normal). Layout of <kind>.bin, little endian, zlib:
   uint32 count of meshes; per mesh uint32 variant, level, vertices, indices; then per mesh the vertices
   (28 bytes) and uint16 indices
@@ -383,8 +383,7 @@ def pack(kind, variants):
 def web(work, out, models):
     from PIL import Image
     out.mkdir(parents=True, exist_ok=True)
-    for kind, variants in models.items():
-        (out / f"{kind}.bin").write_bytes(pack(kind, variants))
+    (out / "palm.bin").write_bytes(pack("palm", models["palm"]))
     f, b = np.load(work / "foliage.npz"), np.load(work / "bark.npz")
     s = f["shade"]
     Image.fromarray(np.stack([s[..., 0], s[..., 0], s[..., 2], s[..., 1]], -1), "RGBA").save(out / "foliage.webp", quality=84, alpha_quality=80, method=6, exact=True)
