@@ -61,7 +61,7 @@ void main() {
     if(b_rings.y>0.0) {                                    // the shadow of the rings
         vec3 p=(v_pos-b_centre.xyz)/length(b_turn[0].xyz);
         float k=-dot(p,b_axis.xyz)/dot(s,b_axis.xyz),r=length(p+s*k);
-        if(k>0.0 && r>b_rings.x && r<b_rings.y)lit=1.0-textureLod(tex1,vec2((r-b_rings.x)/(b_rings.y-b_rings.x),0.5),2.0).a*0.92;
+        if(k>0.0 && r>b_rings.x && r<b_rings.y)lit=1.0-(1.0-textureLod(tex1,vec2((r-b_rings.x)/(b_rings.y-b_rings.x),0.5),2.0).a)*0.92;   // alpha: the light let through
     }
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),b_map.z);
     o_color=vec4(rtsEncodeScene(c*AIR_WHITE*disk*lit*v_left+v_haze),1.0);
@@ -75,11 +75,11 @@ void main() {
     vec3 p=(v_pos-b_centre.xyz)/R,s=aTo.xyz,v=-normalize(v_pos);
     float r=length(p),x=(r-b_rings.x)/(b_rings.y-b_rings.x);
     if(x<0.0||x>1.0)discard;
-    vec4 c=texture(tex0,vec2(x,0.5));
+    vec4 c=texture(tex0,vec2(x,0.5));c.a=1.0-c.a;             // alpha of the picture: the light let through
     float ns=dot(b_axis.xyz,s),nv=dot(b_axis.xyz,v),same=ns*nv;
     // Seen slantwise the same ice hides more; on the dark side only what shines through is left.
     float a=1.0-pow(max(1.0-c.a,1e-3),min(1.0/max(abs(nv),0.05),12.0)*0.6);
-    vec3 base=pow(c.rgb/max(c.a,0.02),vec3(2.2))*b_rings.z;
+    vec3 base=pow(c.rgb,vec3(2.2))*b_rings.z;
     float g=max(dot(v,s),0.0),lit=same>0.0?0.38+0.25*g*g*g*g:0.3*(1.0-c.a)*c.a*2.0;
     lit*=smoothstep(0.0,0.03,abs(ns));
     float b=dot(p,s);vec3 q=p-s*b;                          // the shadow of the planet

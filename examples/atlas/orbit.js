@@ -42,6 +42,8 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *     top(view, dir) { return 0; },                         // metres its models rise above the ground there: the eye stays out
  *     shadow(view, m, i) {}, draw(view) {},                 // own models: into cascade i of the shadows, into the picture
  *     moving(view) { return false; },                       // true while the picture has to go on by itself
+ *     warm(view) { return false; },                         // draw nothing once with one own program that is linked (view.linked(name)), into the
+ *                                                           // target it is for; true while there are more: asked once a frame far from the ground
  *     begin(view) {}, over(view, tiles) {},                 // before a frame; over the finished ground, under the air
  *     baked(view, tile) {}, forget(view, tile) {},          // a tile got its heights (view.scratch), a tile goes away
  *     lend(view, tile) { return null; },                    // shared pictures instead of baking the tile (t.lent)
@@ -609,6 +611,7 @@ class View {
     const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
+  linked(name) { const k = this.parallel; return !k || this.gl.getProgramParameter(this.programs[name].p, k.COMPLETION_STATUS_KHR); }
   // The grains of the ground make a long shader. The planet must not wait for it: it is built aside on the way down, and until it is ready
   // the ground stands without grains. A browser that cannot build aside goes without them.
   meshNear() {
@@ -997,7 +1000,7 @@ class View {
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   // Keep it moving: a slow machine gets fewer pixels and fewer new tiles in a frame, never less ground.
   warm() { // the programs the ground needs are built while the planet still turns far away, one per frame; one that is not linked yet is waited for
-    const wood = this.warmWood ? ["plantDepth", "plant", "farDepth", "far", "snap", "hollow"] : [], q = this.cold = this.cold || ["depth", ...wood], n = q[0]; if (!n || !this.g.rocky || this.frames < 4) return; const gl = this.gl, k = this.parallel; if (k && !gl.getProgramParameter(this.programs[n].p, k.COMPLETION_STATUS_KHR)) return;
+    const wood = this.warmWood ? ["plantDepth", "plant", "farDepth", "far", "snap", "hollow"] : [], q = this.cold = this.cold || ["depth", ...wood], n = q[0]; if (!this.g.rocky || this.frames < 4) return; if (!n) { this.layers.some(([, l]) => l.warm && l.warm(this)); return; } const gl = this.gl; if (!this.linked(n)) return;
     q.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, n === "plant" || n === "far" ? this.sceneF : this.shadowF); gl.enable(gl.DEPTH_TEST); this.use(n); for (let i = 0; i < 15; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } if (n === "plant" || n === "far") this.tex("uShadow", this.shadowT);
     if (n === "depth") { gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); } else this.warmWood(n); gl.disable(gl.DEPTH_TEST);
   }
