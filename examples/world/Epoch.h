@@ -36,7 +36,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+airGlsl(6)+kBlock;
-        const std::string vertex=head+kPlaceGlsl+kVertex, body=head+kNoise+kBody, sheet="#define PLATE\n", dust=head+kNoise+kDust;
+        const std::string vertex=head+kPlaceGlsl+kVertex, body=head+kPlaceGlsl+kNoise+kBody, sheet="#define PLATE\n", dust=head+kNoise+kDust;
         const auto make=[&](const std::string& v, const std::string& f, const char* label) {
             gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=6+CloudAir::kTextures; d.uniformSlots=3; d.label=label;
             const auto s=dev.createShader(d); if (!s.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return s; };
@@ -129,11 +129,11 @@ out vec3 v_dir; out vec3 v_pos; out vec3 v_haze; out vec3 v_left;
 void main() {
   mat3 m=mat3(e_turn[0].xyz,e_turn[1].xyz,e_turn[2].xyz); vec3 a=a_pos;
 #ifdef PLATE
-  v_today=a_pos; v_plate=a_plate; a=spin(e_plates[int(a_plate+.5)],a_pos); v_pos=e_centre.xyz+m*a*uGrow*(1.0004+a_plate*1e-6);
+  v_today=a_pos; v_plate=a_plate; a=spin(e_plates[int(a_plate+.5)],a_pos); v_pos=e_centre.xyz+m*a*uGrow*1.0006;
 #elif defined(SHELL)
   v_pos=e_centre.xyz+m*a_pos*SHELL;
 #else
-  v_pos=e_centre.xyz+m*a_pos*uGrow;
+  v_pos=e_centre.xyz+m*a_pos*uGrow*(1.-.0015*e_clock.y);     // the bed lies a little under the plates
 #endif
   v_dir=a; airThrough(normalize(v_pos),length(v_pos)*e_centre.w,v_haze,v_left);
   gl_Position=u_viewProj*vec4(place(v_pos),1.);
@@ -162,6 +162,10 @@ float clouds(vec3 n,out float thin){
   float s=uSteam*smoothstep(.02,.74,f*.45+.75*fbm(w*.75,4)+uSteam*.12); return max(k*(1.-uMelt),s);
 }
 // Heights in the alpha of the plates' map: the square root keeps the coast sharp.
+#ifdef PLATE
+// Two sheets that overlap are cut into different flat corners; the depth of the true ball keeps the later one on top everywhere.
+void lift(vec3 n){ vec4 c=u_viewProj*vec4(place(e_centre.xyz+mat3(e_turn[0].xyz,e_turn[1].xyz,e_turn[2].xyz)*n*uGrow*(1.0008+v_plate*1e-5)),1.); gl_FragDepth=clamp(c.z/c.w*.5+.5,0.,1.); }
+#endif
 float code(float a){ a=a*2.-1.00392; return sign(a)*a*a*7000.; }
 void main(){
   vec3 n=normalize(v_dir),rd=normalize(n*uGrow-e_eye.xyz),S0=e_sun.xyz; float R=e_eye.w,wrap=clamp(sin(aTo.w),0.,1.)*.9,mu=dot(n,S0);
@@ -176,7 +180,7 @@ void main(){
   float fine=fbm(p*70.,3)-.5,rough=fbm(p*9.+3.,4)-.5;
   float hc=HIGH(w0),ca=max(.12,sqrt(max(0.,1.-p.y*p.y))); bool bed=false;
 #ifdef PLATE
-  if(hc<-2600.)discard;     // the deep sea belongs to the ball under the plates
+  lift(n); if(hc<-2600.)discard;     // the deep sea belongs to the ball under the plates
 #else
   bed=e_clock.y>.5; if(bed)hc=-4300.+900.*(ridge(n*3.1,4)-.5);
 #endif
