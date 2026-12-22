@@ -21,7 +21,7 @@ public:
         const auto b=dev.info().backend;
         if ((b!=gfx::Backend::GLES3 && b!=gfx::Backend::GL33) || !dev.supports(gfx::PixelFormat::RGBA32F)) { error_="belt: this backend cannot draw it yet"; return false; }
         const std::string head=std::string(kPlaceGlsl)+blocks::kNoise+blocks::kShape+kBlock+kSurface;
-        stoneShader_=shader(dev,"belt stones",head+kStoneV,head+kStoneF,1,2); dustShader_=shader(dev,"belt dust",std::string(kPlaceGlsl)+kDustBlock+kDustV,kDustF,2,1);
+        stoneShader_=shader(dev,"belt stones",head+kStoneV,head+kStoneF,1,1); dustShader_=shader(dev,"belt dust",std::string(kPlaceGlsl)+kDustBlock+kDustV,kDustF,2,1);
         if (!stoneShader_.valid() || !dustShader_.valid()) return false;
         gfx::PipelineDesc p; p.shader=stoneShader_; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrCount=1; p.stride=12; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::Back; p.label="belt stones"; stonePipe_=dev.createPipeline(p);
         p={}; p.shader=dustShader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; p.label="belt dust"; dustPipe_=dev.createPipeline(p);
@@ -97,8 +97,8 @@ public:
     void stones(gfx::Device& dev, const aiverse::render::Camera& c, int w, int h, float3 sun, float3 light) {
         if (!count_) return;
         Block b{}; put(b.clip,c.proj(float(w)/float(h),dev.info().clipDepthZeroToOne)*c.view()); b.sun={sun.x,sun.y,sun.z,float(pixel_)}; b.light={light.x,light.y,light.z,float(date_-std::floor(date_/4096)*4096)};
-        dev.setPipeline(stonePipe_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,table_[at_]); dev.setUniforms(0,&b,sizeof b);
-        std::uint32_t first=0; for (int i=0;i<kLods;++i) { const auto n=std::uint32_t(lists_[std::size_t(i)].size()); if (n) { const std::int32_t u[4]{std::int32_t(first),0,0,0}; dev.setUniforms(1,u,sizeof u); dev.drawIndexed(mesh_[i].count,mesh_[i].first,0,n); } first+=n; }
+        dev.setPipeline(stonePipe_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,table_[at_]);      // one block only: the second slot keeps the engine's frame of the sun
+        std::uint32_t first=0; for (int i=0;i<kLods;++i) { const auto n=std::uint32_t(lists_[std::size_t(i)].size()); if (n) { b.first[0]=std::int32_t(first); dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(mesh_[i].count,mesh_[i].first,0,n); } first+=n; }
     }
     /// After the sky, over it. strength: 0 hides it.
     void dust(gfx::Device& dev, const aiverse::render::Camera& c, int w, int h, float strength=1) {
@@ -127,7 +127,7 @@ private:
     static constexpr double kLargest=24000, kApart=40, kCells=12;
     struct Piece { gfx::TextureHandle shape, place; std::uint32_t count=0; };
     struct Stone { Vec at; double a; std::uint32_t id; float light; };
-    struct Block { float clip[16]; float4 sun, light; };
+    struct Block { float clip[16]; float4 sun, light; std::int32_t first[4]; };
     struct Dust { float clip[16]; float4 turn[3], eye, more; };
 
     static constexpr Vec ecliptic_[3]={{1,0,0},{0,.9174821,.3977772},{0,-.3977772,.9174821}};     // of J2000, in space
@@ -156,7 +156,7 @@ private:
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;
     double unit_=1, date_=0, epoch_=0, pixel_=1e-3, away_=1e30, shown_=0;
 
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 uClip; vec4 uSun; vec4 uLight; };\n";    // uSun.w: angle of a pixel; uLight.w: days
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 uClip; vec4 uSun; vec4 uLight; ivec4 uFirst; };\n";    // uSun.w: angle of a pixel; uLight.w: days
     // Broken rock beaten round by craters, under a coat of its own dust.
     static constexpr const char* kSurface=R"(
 mat3 turnOf(uint id,float days){ vec3 k=grad(hash(ivec3(int(id&0xffffu),int(id>>16),5),61u)); float h=r01(hash(ivec3(int(id&0xffffu),int(id>>16),6),62u)), a=6.2831853*fract(h+days*24./mix(4.,30.,fract(h*17.3))), s=sin(a), c=cos(a), o=1.-c; return mat3(c+k.x*k.x*o,k.y*k.x*o+k.z*s,k.z*k.x*o-k.y*s,k.x*k.y*o-k.z*s,c+k.y*k.y*o,k.z*k.y*o+k.x*s,k.x*k.z*o+k.y*s,k.y*k.z*o-k.x*s,c+k.z*k.z*o); }
@@ -170,7 +170,7 @@ float craters(vec3 d,uint id,float finest,inout vec3 slope,out float fresh){ flo
 float form(vec3 d,uint id,float finest,out vec3 slope,out vec3 hollow){ float fresh; vec4 h=hull(d,id), q=relief(d,id,1e4,finest*1e4,slope); q.x*=.62; slope*=.62; float lump=noised(d*.9+vec3(id&31u),88u).x; float r=h.w*(1.+q.x+.30*lump); slope+=noised(d*.9+vec3(id&31u),88u).yzw*.27; vec3 s2=vec3(0.); r+=craters(d,id,finest,s2,fresh); slope+=s2; hollow=vec3(q.y,q.z,fresh); return r; }
 )";
     static constexpr const char* kStoneV=R"(
-layout(location=0) in vec3 aDir; uniform highp sampler2D tex0; layout(std140) uniform U1 { ivec4 uFirst; };
+layout(location=0) in vec3 aDir; uniform highp sampler2D tex0;
 out vec3 vDir,vAt; flat out uint vId; flat out vec3 vMore;
 void main(){ int n=uFirst.x+gl_InstanceID; ivec2 i=ivec2(n%256*2,n/256); vec4 a=texelFetch(tex0,i,0), k=texelFetch(tex0,i+ivec2(1,0),0); uint id=uint(k.x)|uint(k.y)<<16; vec3 s,c;
   float r=form(aDir,id,max(length(a.xyz)*uSun.w/a.w,.03),s,c); vec3 p=a.xyz+turnOf(id,uLight.w)*aDir*r*a.w; vDir=aDir; vAt=p; vId=id; vMore=vec3(k.z,a.w,k.w); gl_Position=uClip*vec4(place(p),1.); }
