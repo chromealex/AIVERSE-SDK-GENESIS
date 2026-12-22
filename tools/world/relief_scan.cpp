@@ -2,6 +2,7 @@
 // wide. Random tiles of one body at two mesh steps, the worst first. Run it by relief_scan.py, which unpacks the files.
 #include "../../examples/planet/Ground.h"
 #include "../../examples/planet/MoonHeights.h"
+#include "../../examples/planet/VentPlaces.h"
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -63,7 +64,7 @@ int main(int argc, char** argv) {
     if (!list.empty()) {
         if (!heights.open({reinterpret_cast<const char*>(list.data()),list.size()})) return 2;
         for (int k=0;k<heights.pieces();++k) heights.piece(k,std::span(raw).subspan(std::size_t(k)*131072,131072));
-        if (auto* g=dynamic_cast<Ground*>(s.get())) g->measure(&heights);
+        if (auto* g=groundOf(s.get())) g->measure(&heights); else { std::fprintf(stderr,"nothing takes the measured heights\n"); return 2; }
     }
     std::mt19937_64 dice(std::uint64_t(std::atoll(argv[3]))); std::vector<Found> all; std::vector<double> h(row*row); std::vector<Cover> c(row*row);
     const auto draw=[&] { return double(dice()>>11)*0x1p-53; };
