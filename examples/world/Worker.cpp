@@ -51,33 +51,79 @@ constexpr Grow kGrow[]{
     {"undersea",world::growBed},
 };
 std::vector<std::uint8_t> grown;
-std::map<int,std::vector<std::uint8_t>> built; int builtOf=-1;      // tools/cities/world.py: squares of 6 degrees, 1440 x 1440, the root of the built share
+/// A square of 6 degrees of tools/cities/world.py, 1440 x 1440, the root of the built share. Most of it is empty land: only the blocks of
+/// 32 x 32 with something in them are kept, a tenth of its two megabytes or less.
+class Built {
+    static constexpr int kSide=1440, kBlock=32, kAcross=kSide/kBlock;
+    std::vector<std::uint16_t> where_; std::vector<std::uint8_t> blocks_;       // number of a block, 0: empty
+public:
+    std::uint64_t used=0;
+    Built()=default;
+    explicit Built(const std::uint8_t* p) : where_(kAcross*kAcross,0) {
+        for (int k=0;k<kAcross*kAcross;++k) {
+            const auto* from=p+std::size_t(k/kAcross*kBlock)*kSide+k%kAcross*kBlock; bool any=false;
+            for (int j=0;j<kBlock && !any;++j) any=std::any_of(from+j*kSide,from+j*kSide+kBlock,[](std::uint8_t v) { return v!=0; });
+            if (!any) continue;
+            for (int j=0;j<kBlock;++j) blocks_.insert(blocks_.end(),from+j*kSide,from+j*kSide+kBlock);
+            where_[std::size_t(k)]=std::uint16_t(blocks_.size()/(kBlock*kBlock));
+        }
+        blocks_.shrink_to_fit(); if (blocks_.empty()) { where_.clear(); where_.shrink_to_fit(); }
+    }
+    int at(int x, int y) const {
+        if (where_.empty()) return 0;
+        const auto n=where_[std::size_t(y/kBlock*kAcross+x/kBlock)]; return n ? blocks_[std::size_t(n-1)*kBlock*kBlock+std::size_t(y%kBlock*kBlock+x%kBlock)] : 0;
+    }
+    std::size_t bytes() const { return blocks_.size(); }
+};
+std::map<int,Built> built; int builtOf=-1; std::uint64_t builtClock=0;
+constexpr std::size_t kBuiltBytes=24u<<20;       // of all squares; the longest unused go first
+/// Whether a square is at hand; one that is asked for stays longer.
+bool builtHas(int k) { const auto i=built.find(k); if (i==built.end()) return false; i->second.used=++builtClock; return true; }
 double builtAt(Vec d) {
     const double u=(planet::longitude(d)/360+.5)*86400-.5, v=(.5-planet::latitude(d)/180)*43200-.5; const int i=int(std::floor(u)), j=int(std::floor(v)); double o=0;
-    for (int k=0;k<4;++k) { const int x=((i+(k&1))%86400+86400)%86400, y=std::clamp(j+(k>>1),0,43199); const auto s=built.find(y/1440*60+x/1440); if (s==built.end() || s->second.empty()) continue; const double w=s->second[std::size_t(y%1440*1440+x%1440)]/255.; o+=w*w*((k&1) ? u-i : 1-u+i)*((k>>1) ? v-j : 1-v+j); }
+    for (int k=0;k<4;++k) { const int x=((i+(k&1))%86400+86400)%86400, y=std::clamp(j+(k>>1),0,43199); const auto s=built.find(y/1440*60+x/1440); if (s==built.end()) continue; const double w=s->second.at(x%1440,y%1440)/255.; o+=w*w*((k&1) ? u-i : 1-u+i)*((k>>1) ? v-j : 1-v+j); }
     return o;
 }
 std::list<town::Cell> towns;        // cells of zoom 14 read last: their streets and their houses are asked for one after another
 }
 
 extern "C" {
-/// Pictures: life, ground, clouds, color; w, h, pointer each. Returns the body's number.
-EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, const std::uint8_t* relief, const std::intptr_t* p) {
-    const auto pic=[&](int i) { return planet::Picture{int(p[3*i]),int(p[3*i+1]),reinterpret_cast<const std::uint8_t*>(p[3*i+2])}; };
-    bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,relief,pic(0),pic(1),pic(2),pic(3)}));
+/// Room for the maps of a body, which the page fills in place: a copy more would stay in the heap of every worker for good. Bytes of the
+/// relief, then width and height of life, ground and color; 0: no such picture. Three bytes a pixel; color, if its sides are even, as Tones.
+struct Incoming { std::vector<std::uint8_t> relief; planet::Picture pictures[3]; };
+EMSCRIPTEN_KEEPALIVE Incoming* world_maps(int relief, int w0, int h0, int w1, int h1, int w2, int h2) {
+    auto* o=new Incoming; o->relief.resize(std::size_t(relief)); const int size[3][2]{{w0,h0},{w1,h1},{w2,h2}};
+    for (int i=0;i<3;++i) { auto& p=o->pictures[i]; p.width=size[i][0]; p.height=size[i][1]; const auto n=std::size_t(p.width)*std::size_t(p.height);
+        if (i==2 && n && !(p.width&1) && !(p.height&1)) { p.tones.width=p.width; p.tones.height=p.height; p.tones.tone.resize(n); p.tones.hue.resize(n/2); } else p.rgb.resize(n*3); }
+    return o;
+}
+/// Where it goes: 0 the relief, 1 to 3 the pictures, 4 the hue of the color, null when it has none apart.
+EMSCRIPTEN_KEEPALIVE std::uint8_t* world_maps_at(Incoming* m, int which) {
+    if (!which) return m->relief.data(); auto& p=m->pictures[std::min(which-1,2)]; return which==4 ? p.tones.hue.data() : p.tones.tone.empty() ? p.rgb.data() : p.tones.tone.data();
+}
+EMSCRIPTEN_KEEPALIVE void world_maps_drop(Incoming* m) { delete m; }
+/// Takes the maps. Returns the body's number.
+EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, Incoming* maps) {
+    const std::unique_ptr<Incoming> m(maps); if (m->relief.size()!=std::size_t(w)*std::size_t(h)*2) return -1;
+    bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,m->relief.data(),std::move(m->pictures[0]),std::move(m->pictures[1]),{},std::move(m->pictures[2])}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
 /// Its maps are not needed any more; the number stays taken.
 EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
-/// A small body: its entry of bodies.json, shape.bin and one picture.
-EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std::uint8_t* mesh, int size, int w, int h, const std::uint8_t* color) {
-    bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),mesh,std::size_t(size),{w,h,color}}));
+/// A small body: its entry of bodies.json, shape.bin in the place of the relief and one picture, the color.
+EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, Incoming* maps) {
+    const std::unique_ptr<Incoming> m(maps); bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),m->relief.empty() ? nullptr : m->relief.data(),m->relief.size(),std::move(m->pictures[2])}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
 /// The Earth's built-up land, a square at a time, so that streets lie level. No bytes: nothing is built there.
 EMSCRIPTEN_KEEPALIVE void world_built(int body, int row, int column, const std::uint8_t* bytes, int size) {
     if (builtOf!=body) { builtOf=body; if (auto* g=planet::groundOf(bodies[std::size_t(body)].get())) g->level(builtAt); }
-    built[row*60+column].assign(bytes,bytes+size);
+    auto& own=built[row*60+column]; own=size==1440*1440 ? Built(bytes) : Built(); own.used=++builtClock;
+    for (;;) {
+        std::size_t all=0; auto old=built.end(); for (auto i=built.begin();i!=built.end();++i) { all+=i->second.bytes(); if (i->second.bytes() && (old==built.end() || i->second.used<old->second.used)) old=i; }
+        if (all<=kBuiltBytes || old==built.end() || &old->second==&own) break;
+        built.erase(old);
+    }
 }
 /// Measured heights of a body that world_open() made, files as planet/Heights.h takes them. 0: they do not open.
 EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m, const std::uint8_t* geoid, int g) {
@@ -112,7 +158,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
     if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
     if (builtOf==body && level>=7) {         // squares of the built-up land under the tile
         const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
-            if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !built.count(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
+            if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
     }
     if (std::size_t(body)<lolaOf.size() && lolaOf[std::size_t(body)]) for (const int k:lolaOf[std::size_t(body)]->wants({face,level,x,y},N)) { const auto [from,size]=lolaOf[std::size_t(body)]->range(k); words+="lola/"+std::to_string(k)+"/"+std::to_string(from)+"/"+std::to_string(size)+"\n"; }
     return words.c_str();
@@ -196,7 +242,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y) {
         const int n=1<<level; t.x=std::clamp(int((a+1)*.5*n),0,n-1); t.y=std::clamp(int((b+1)*.5*n),0,n-1); if (std::find(tiles.begin(),tiles.end(),t)==tiles.end()) tiles.push_back(t);
     }
     std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/30)))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
-    if (builtOf==body) for (int k=0;k<4;++k) { const int i=std::clamp(int((x+(k&1)*1.)/16384*60),0,59), j=std::clamp(int((.5-std::atan(std::sinh(planet::kPi*(1-2*(y+(k>>1)*1.)/16384)))/planet::kPi)*30),0,29); if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !built.count(j*60+i) && std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
+    if (builtOf==body) for (int k=0;k<4;++k) { const int i=std::clamp(int((x+(k&1)*1.)/16384*60),0,59), j=std::clamp(int((.5-std::atan(std::sinh(planet::kPi*(1-2*(y+(k>>1)*1.)/16384)))/planet::kPi)*30),0,29); if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
     for (const auto& w:all) { words+=w; words+='\n'; }
     return words.c_str();
 }
