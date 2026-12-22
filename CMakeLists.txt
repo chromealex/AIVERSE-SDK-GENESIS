@@ -536,14 +536,25 @@ add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
+# The sound of the site: its labels, words, files and sums (needs node for the sums).
+add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/sound.py")
+set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/thermometer.py")
+set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
 # The camera of the common scene (docs/world-viewer.md).
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+add_executable(world_fauna examples/world/fauna_check.cpp)
+target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
 # The camera's way between worlds (needs node).
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
+if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
+    add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
 add_test(NAME traffic_aircraft COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/traffic_aircraft.py")
 # Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
@@ -552,6 +563,8 @@ add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SO
 add_test(NAME planet_fauna COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_fauna.py")
 # Spacecraft on the bodies: data, models, words (docs/craft.md).
 add_test(NAME craft_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/craft_data.py")
+# Known disasters on the Earth and the wrecks on its sea floor (docs/places.md).
+add_test(NAME places_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/places_data.py")
 add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/kerr.py"
     "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")

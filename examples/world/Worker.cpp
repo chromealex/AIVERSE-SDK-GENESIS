@@ -1,9 +1,15 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "FaunaPlace.h"
+#include "../planet/Heights.h"
+#include "Meadow.h"
 #include "Sheet.h"
 #include "../planet/Scree.h"
+#include "../planet/Tiles.h"
 #include <algorithm>
 #include <cstdlib>
+#include <list>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 #include <emscripten/emscripten.h>
@@ -13,6 +19,8 @@ using planet::Vec;
 
 namespace {
 std::vector<std::unique_ptr<planet::Surface>> bodies;
+std::vector<std::unique_ptr<planet::Heights>> heightsOf;        // by body, empty where nothing is measured finer than the map
+std::string words;
 constexpr int N=world::kGrid, W=N+3;
 double heights[W*W];
 Vec points[W*W];
@@ -23,8 +31,11 @@ world::Sheet sheet;
 struct Grow { const char* layer; void (*grow)(const planet::Surface&, const planet::Tile&, std::vector<std::uint8_t>&); };
 constexpr Grow kGrow[]{
     {"stones",planet::Scree::grow},
+    {"fauna",world::growFauna},
+    {"grass",world::Meadow::grow},
 };
 std::vector<std::uint8_t> grown;
+std::list<town::Cell> towns;        // cells of zoom 14 read last: their streets and their houses are asked for one after another
 }
 
 extern "C" {
@@ -39,6 +50,22 @@ EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std
     bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),mesh,std::size_t(size),{w,h,color}}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// Measured heights of a body that world_open() made, files as planet/Heights.h takes them. 0: they do not open.
+EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m, const std::uint8_t* geoid, int g) {
+    auto* ground=dynamic_cast<planet::Ground*>(bodies[std::size_t(body)].get()); if (!ground) return 0;
+    auto h=std::make_unique<planet::Heights>(120);
+    if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
+    if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
+    ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
+}
+/// Names of files a tile still waits for, one a line; empty: it may be filled.
+EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
+    words.clear();
+    if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
+    return words.c_str();
+}
+EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
+EMSCRIPTEN_KEEPALIVE int world_ice(int body, const char* name, const std::uint8_t* raw, int size) { return heightsOf[std::size_t(body)]->sheet(name,{raw,std::size_t(size)}); }
 /// Returns the number of bytes at world_grown().
 EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int level, int x, int y) {
     grown.clear();
@@ -103,6 +130,38 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     put(o.centre,centre); put(o.across,across); put(o.along,along);
     o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most;
     return &o;
+}
+// ---- cities: examples/world/Cities.h, docs/cities.md
+/// Names of files of the heights a cell of zoom 14 still waits for, as world_lacks() gives them.
+EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y) {
+    words.clear(); if (std::size_t(body)>=heightsOf.size() || !heightsOf[std::size_t(body)]) return words.c_str();
+    std::vector<planet::Tile> tiles; constexpr int level=13;        // a side of 1.2 km, half a cell or less
+    for (int j=0;j<=4;++j) for (int i=0;i<=4;++i) {
+        const double lon=(x+i*.25)/16384*360-180, lat=std::atan(std::sinh(planet::kPi*(1-2*(y+j*.25)/16384)))*180/planet::kPi; double a, b; planet::Tile t; t.level=level; t.face=planet::faceOf(planet::direction(lat,lon),a,b);
+        const int n=1<<level; t.x=std::clamp(int((a+1)*.5*n),0,n-1); t.y=std::clamp(int((b+1)*.5*n),0,n-1); if (std::find(tiles.begin(),tiles.end(),t)==tiles.end()) tiles.push_back(t);
+    }
+    std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/30)))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
+    for (const auto& w:all) { words+=w; words+='\n'; }
+    return words.c_str();
+}
+EMSCRIPTEN_KEEPALIVE int world_town_known(int x, int y) {
+    for (auto i=towns.begin();i!=towns.end();++i) if (int(i->x)==x && int(i->y)==y) { towns.splice(towns.begin(),towns,i); return 1; }
+    return 0;
+}
+/// A cell of the site (tools/cities), or with no `ready` three tiles of Overture Maps; each may be empty.
+EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int size, const std::uint8_t* houses, int h, const std::uint8_t* roads, int r, const std::uint8_t* land, int l) {
+    if (world_town_known(x,y)) return 1;
+    town::Cell c; const auto span=[](const std::uint8_t* p, int n) { return std::span<const std::uint8_t>(p,std::size_t(n)); };
+    if (size ? !town::read(ready,std::size_t(size),c) : !town::readTiles(std::uint32_t(x),std::uint32_t(y),span(houses,h),span(roads,r),span(land,l),c)) return 0;
+    if (int(c.x)!=x || int(c.y)!=y || c.z!=14) return 0;
+    town::finish(c); towns.push_front(std::move(c)); while (towns.size()>10) towns.pop_back(); return 1;
+}
+/// kind as Cities::Wish: 3 main roads of a cell of zoom 8 (its file), 4 streets, 5 houses. Returns the number of bytes at world_grown().
+EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, int y, const std::uint8_t* net, int size) {
+    grown.clear(); const auto& s=*bodies[std::size_t(body)]; const double R=s.radius();
+    if (kind==3) { town::Cell c; if (!town::read(net,std::size_t(size),c)) return 0; town::finish(c); grown=town::parcel(c,town::net(c),town::tracks(c,R,{})); return int(grown.size()); }
+    if (!world_town_known(x,y)) return 0; const auto& c=towns.front(); const std::function<double(Vec)> high=[&](Vec v) { return s.height(v,30); };
+    grown=kind==4 ? town::parcel(c,town::flat(c),town::tracks(c,R,high)) : town::parcel(c,town::mesh(c,detail,R,high),detail); return int(grown.size());
 }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
 }

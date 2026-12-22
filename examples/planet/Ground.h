@@ -91,7 +91,7 @@ public:
         smallest=3000*std::pow(p/9.2e6,.6)+.4;
         larger=crater>0 && !look.measuredRelief && !look.measuredColor ? 2 : 0;
         airless=p<2000;
-        beds=!look.overcast;
+        beds=!look.overcast && p>100;               // laid down by water, wind and air: without them craters have ground all to rubble
         lapse=std::clamp(6.5*look.gravityG,0.,10.);
         const double weak=1/std::max(look.gravityG,.35);
         for (int k=0;k<sizes;++k) light[std::size_t(k)]=std::pow(weak,lerp(.12,.65,ramp(800,20000,wave(k))));   // weak gravity holds higher mountains, but rubble rests at the same angle
@@ -103,6 +103,11 @@ public:
         if (look.earth) loadSeas();
     }
     double radius() const override { return R; }
+    double warmth(Vec direction) const override {
+        const int w=maps.width/2, h=w/2;
+        const int x=std::clamp(int((longitude(direction)+180)/360*w),0,w-1), y=std::clamp(int((90-latitude(direction))/180*h),0,h-1);
+        return look.coldC+(look.hotC-look.coldC)*maps.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3+1]/255.;
+    }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
     const Look& planet() const { return look; }
     /// Must outlive the ground; to be set between two calls of fill().
