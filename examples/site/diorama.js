@@ -17,7 +17,8 @@ const VERT=`varying vec3 at;
   void main(){vec3 objectNormal=normal,transformedNormal=normalMatrix*objectNormal;vec4 worldPosition=modelMatrix*vec4(position,1.);at=worldPosition.xyz;
   #include <shadowmap_vertex>
   gl_Position=projectionMatrix*viewMatrix*worldPosition;}`;
-const FRAG=body=>`varying vec3 at;uniform sampler2D map;uniform vec4 box;uniform float time,eye;
+const MOST=24;                                         // animals that darken the ground
+const FRAG=body=>`varying vec3 at;uniform sampler2D map;uniform vec4 box;uniform float time,eye;uniform vec4 under[${MOST}];
   #include <common>
   #include <packing>
   #include <lights_pars_begin>
@@ -29,8 +30,16 @@ const FRAG=body=>`varying vec3 at;uniform sampler2D map;uniform vec4 box;uniform
 const LAYER=FRAG(`float h=max(at.y,0.),gust=sin(at.x*.35-time*1.1+at.z)*.5+.5,bend=min(h*h,h*.45)*box.w;
   float x=at.x+bend*((.05+.06*gust)*sin(time*1.9+at.x*1.3+at.z*3.)+.018*sin(time*5.3+at.x*7.+h*4.));
   c=texture2D(map,vec2(x/box.x*.5+.5,(at.y-box.y)/(box.z-box.y)));if(c.a<.004)discard;`);
+// Hooves stand in the grass, not on top of its picture: blades cover the lowest part of a leg.
+const BLADES=`{float k=at.x*46.+at.z*9.,b=fract(sin(floor(k)*91.7+floor(at.z*2.)*37.3)*4375.5),s=abs(fract(k)-.5)*2.;
+  if(at.y<grass*(.7+.3*b)*(1.-s*s*.45))discard;}`;
+function wade(m,grass){if(!grass||m.userData.wade)return;m.userData.wade=true;m.onBeforeCompile=s=>{s.uniforms.grass={value:grass};
+  s.vertexShader='varying vec3 at;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nat=(modelMatrix*vec4(transformed,1.)).xyz;');
+  s.fragmentShader='varying vec3 at;uniform float grass;\n'+s.fragmentShader.replace('void main() {','void main() {'+BLADES);};}
+// The sky does not reach the ground under a body. under = x, z, half length, strength of every animal.
 // Ground: every point looks up the picture where the camera at the origin saw it. box = width, low, high in tangents.
-const GROUND=FRAG(`float d=-at.z;c=texture2D(map,vec2(at.x/d/box.x+.5,((at.y-eye)/d-box.y)/(box.z-box.y)));c.a=1.;`);
+const GROUND=FRAG(`float d=-at.z;c=texture2D(map,vec2(at.x/d/box.x+.5,((at.y-eye)/d-box.y)/(box.z-box.y)));c.a=1.;
+  float sky=1.;for(int i=0;i<${MOST};i++){vec2 q=(at.xz-under[i].xy)/vec2(under[i].z,under[i].z*.7);sky-=under[i].w*exp(-dot(q,q)*1.6);}c.rgb*=max(sky,.35);`);
 
 function light(image,gl){                              // light.png: colour and a shared exponent, the whole sphere
   const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0);
@@ -52,8 +61,9 @@ export async function mount(o){
     const names=[['far',W.far],['ground',W.ground],...W.layers.map(l=>[l.file,l])],maps=await Promise.all(names.map(n=>pic(n[0])));
     const sphere=await new THREE.ImageLoader().loadAsync(dir+'light.png');
     gl.toneMappingExposure=W.exposure;scene.environment=light(sphere,gl);
+    const under=Array.from({length:MOST},()=>new THREE.Vector4(0,0,1,0));
     const flat=(map,frag,box)=>new THREE.ShaderMaterial({lights:true,transparent:frag===LAYER,depthWrite:false,vertexShader:VERT,fragmentShader:frag,toneMapped:false,
-      uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),map:{value:map},box:{value:new THREE.Vector4(...box)},time:clock,eye:{value:W.eye}}});
+      uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),map:{value:map},box:{value:new THREE.Vector4(...box)},time:clock,eye:{value:W.eye},under:{value:under}}});
     const F=W.far,D=1500,far=new THREE.Mesh(new THREE.PlaneGeometry(F.w*D,(F.high-F.low)*D),new THREE.MeshBasicMaterial({map:maps[0],toneMapped:false,depthWrite:false,fog:false}));
     maps[0].colorSpace=THREE.SRGBColorSpace;far.position.set(0,W.eye+(F.low+F.high)/2*D,-D);far.renderOrder=-3;scene.add(far);
     const G=new THREE.PlaneGeometry(1,1,1,1);G.setAttribute('position',new THREE.Float32BufferAttribute([-12,0,-3.6, 12,0,-3.6, -150,0,-W.ground.end, 150,0,-W.ground.end],3));G.setIndex([0,1,2,2,1,3]);
@@ -74,13 +84,13 @@ export async function mount(o){
     await Promise.all(p.cast.animals.map(async(a,k)=>{
       const f=await load(a.glb);f.scene.traverse(n=>{n.name=n.name||n.uuid;});const lane=a.flies?lanes[1]+1:lanes[a.lane??k%lanes.length],herd=(a.herd||[[0,0,1]]).slice(0,phone?3:9);
       herd.forEach((h,n)=>{const inner=n||f.used?clone(f.scene):f.scene;f.used=true;inner.position.y=-(a.ground||0);
-        inner.traverse(m=>{if(!m.isMesh)return;m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.renderOrder=0;if(m.material.map)m.material.map.anisotropy=8;});
+        inner.traverse(m=>{if(!m.isMesh)return;m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.renderOrder=0;if(m.material.map)m.material.map.anisotropy=8;if(!a.flies)wade(m.material,W.grass??.24);});
         const box=new THREE.Group();box.add(inner);box.scale.setScalar(h[2]);box.rotation.y=(a.back?-1:1)*Math.PI/2;scene.add(box);
         const mixer=new THREE.AnimationMixer(inner),clip=f.animations.find(c=>c.name===(a.flies?'Flap':'Walk'))||f.animations[0];if(clip)mixer.clipAction(clip).play();
         const pace=a.flies?6:a.speed||.8;
         walkers.push({a,box,mixer,first:!n,lead:h,rate:1/Math.sqrt(h[2]),z:-(lane+h[1]),y:a.flies?3.6+n*.3:0,v:pace*(a.back?-1:1),top:(a.flies?a.top*.8:a.top)*h[2],long:a.long||a.top*1.4,shift:n*.37,room:1.5-Math.min(...herd.map(q=>q[0]))/2,start:a.start??(k*.41+.3)%1});});
     }));
-    return {scene,walkers,W};
+    return {scene,walkers,W,under};
   }
 
   const told=document.querySelector('.told');
@@ -113,10 +123,11 @@ export async function mount(o){
     cam.position.set(px,live.W.eye,0);const t=Math.tan(cam.fov*Math.PI/360);cam.rotation.set(Math.atan(t*(live.W.pitch??.4)),0,0);
     live.scene.children[0].position.x=px;
     const W=canvas.clientWidth,H=canvas.clientHeight,used=[];
-    for(const w of live.walkers){
+    let shade=0;for(const w of live.walkers){
       const span=half*-w.z+live.W.step+w.long*1.2+2.5,run=2*Math.max(span,w.room);
       w.mixer.setTime((time+w.shift)*w.rate);const x=(((w.start*run+w.v*time+w.lead[0]*Math.sign(w.v))%run)+run)%run-run/2;
       w.box.position.set(x,w.y+(w.a.flies?Math.sin(time*1.3)*.15:0),w.z);
+      if(!w.a.flies&&shade<MOST)live.under[shade++].set(x,w.z,w.long*w.lead[2]*.55,.8);
       const e=labels.get(w);if(!e)continue;
       p3.set(x+(w.a.flies?0:w.long*.25*Math.sign(w.v)),w.box.position.y+w.top+.12,w.z).project(cam);const lx=(p3.x*.5+.5)*W,ly=(.5-p3.y*.5)*H,wide=e.offsetWidth/2;
       let yy=ly-e.offsetHeight-6;for(const q of used)if(Math.abs(q.x-lx)<q.wide+wide+8&&Math.abs(q.y-yy)<e.offsetHeight+4)yy=q.y-e.offsetHeight-6;

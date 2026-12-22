@@ -255,7 +255,7 @@ def kind(species, gravity, soil):
                   neck2=(a[0] + (b[0] - a[0]) * .40, 0, a[1] + (b[1] - a[1]) * .40), neck3=(a[0] + (b[0] - a[0]) * .75, 0, a[1] + (b[1] - a[1]) * .75), head=(b[0], 0, b[1]))
     scale = p.T
     k = {"parts": lambda: [trunk(p), *fronts, rump, *limbs], "paint": painter(p), "coat": coat(p), "relief": relief(p), "sheets": sheets(p), "hairs": lambda rng: [], "bump": _bump(150 / scale, .0016 * scale, True),
-         "cell": .0062 * scale, "cage": .0125 * scale, "soft": .022 * scale, "eyes": [eye], "eye": (.030, .012, .003), "joints": joints, "seed": 7, "tone": .66,
+         "cell": .0062 * scale, "cage": .0125 * scale, "soft": .022 * scale, "eyes": [eye], "eye": (.030, .012, .003), "joints": joints, "seed": 7, "tone": .5,
          "facts": {"kg": round(species["massMg"] / 1e6, 1), "id": species["id"]}}
     if p.low:
         v = np.sqrt(.075 * p.g * p.C)

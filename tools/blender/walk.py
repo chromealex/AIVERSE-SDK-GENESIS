@@ -281,14 +281,15 @@ def sunlit(kelvin, height, column):
 WORLDS = {
     # The sun of late June, half past four in the afternoon, over the visitor's right shoulder; dry season.
     "earth": {"star": (1, 1, 1), "warm": (1., .80, .58), "sun": 5.2, "sky": .11, "azimuth": 122, "height": 24, "air": 1., "dust": 1.6, "ozone": 1., "altitude": 1130, "exposure": 1.0,
-              "hazeKm": (78, 60, 42), "hazeColour": (.42, .47, .55), "roll": .10, "pitch": .12, "cloud": -.10, "seed": 3,
+              "hazeKm": (78, 60, 42), "hazeColour": (.42, .47, .55), "roll": .10, "pitch": .12, "wade": .24, "root": .16, "cloud": -.10, "seed": 3,
               "soil": ((.30, .225, .145), (.215, .155, .095)), "far": (.20, .155, .085)},
 }
 
 
-def leaves(m, rgb, straw):
+def leaves(m, rgb, straw, root=0.):
     """A Terra plant in Cycles: its grey pictures in the colour of the leaf, light through the blades. Second picture:
-    r how much light passes, g roughness, b wood. Grass is cut from geometry and has the share of dry blade in _DRY."""
+    r how much light passes, g roughness, b wood. Grass is cut from geometry and has the share of dry blade in _DRY.
+    root: metres above the soil over which a tuft fades into the lawn it stands in, for the lawn is on another picture."""
     T = m.node_tree
     N, L = T.nodes, T.links
     b = next(n for n in N if n.type == "BSDF_PRINCIPLED")
@@ -330,6 +331,10 @@ def leaves(m, rgb, straw):
     blade = node("ShaderNodeMixShader", (0, share.outputs[0]), (1, b.outputs[0]), (2, thin.outputs[0]))
     if blades:
         whole = blade
+        if root:
+            split = node("ShaderNodeSeparateXYZ", (0, N.new("ShaderNodeTexCoord").outputs["Object"]))
+            rise = node("ShaderNodeMapRange", (0, split.outputs[2]), _1=.15 * root, _2=root)
+            whole = node("ShaderNodeMixShader", (0, rise.outputs[0]), (1, N.new("ShaderNodeBsdfTransparent").outputs[0]), (2, blade.outputs[0]))
     else:
         cut = N.new("ShaderNodeMath"); cut.operation = "GREATER_THAN"; cut.inputs[1].default_value = .4; L.new(base.outputs[1], cut.inputs[0])
         whole = node("ShaderNodeMixShader", (0, cut.outputs[0]), (1, N.new("ShaderNodeBsdfTransparent").outputs[0]), (2, blade.outputs[0]))
@@ -349,7 +354,7 @@ def plants(folder, spec):
                 if o.type == "MESH" and o.name.split(".")[2:3] in ([], ["0"]) and o.name.startswith(only):
                     for slot in o.data.materials:
                         if not slot.get("done"):
-                            leaves(slot, rgb, *(straw or [rgb]))
+                            leaves(slot, rgb, *(straw or [rgb]), spec["root"] * o.dimensions.z if kind == "grass" else 0.)
                             slot["done"] = True
                     out.setdefault(kind, []).append(o.data)
                 bpy.data.objects.remove(o)
@@ -474,7 +479,7 @@ def build(world, out, plant_file, dem, draft):
     land["layer"] = "far"
     land.data.materials.append(leafy("land", through=0., rough=1.))
 
-    info = {"eye": EYE, "wide": WIDE, "layers": [], "towards": [P.towards.x, P.towards.z, -P.towards.y], "warm": spec["warm"], "sun": spec["sun"], "exposure": spec["exposure"], "step": STEP, "pitch": spec["pitch"], "lanes": [lane for lane, _ in spec["lanes"]]}
+    info = {"eye": EYE, "wide": WIDE, "layers": [], "towards": [P.towards.x, P.towards.z, -P.towards.y], "warm": spec["warm"], "sun": spec["sun"], "exposure": spec["exposure"], "step": STEP, "pitch": spec["pitch"], "grass": spec["wade"], "lanes": [lane for lane, _ in spec["lanes"]]}
     film = lambda rgb: filmic(rgb, spec["exposure"])
 
     def store(name, a, blur=0., d=None, q=80):
@@ -578,7 +583,7 @@ for _name, _spec in {
 }.items():
     _leaf = _spec.pop("leaf")
     _dry = tuple(.72 * a + .28 * b for a, b in zip(_leaf["grass"], (.36, .28, .14)))
-    WORLDS[_name] = {"star": star(_spec["kelvin"]), "warm": sunlit(_spec["kelvin"], _spec["height"], _spec["air"]), "sky": .11, "dust": 1.2, "ozone": 1., "exposure": 1.0, "roll": .14, "grass": 9., "bare": -.45, "open": -.35, "stand": WOOD,
+    WORLDS[_name] = {"star": star(_spec["kelvin"]), "warm": sunlit(_spec["kelvin"], _spec["height"], _spec["air"]), "sky": .11, "dust": 1.2, "ozone": 1., "exposure": 1.0, "roll": .14, "wade": .05, "root": .5, "grass": 9., "bare": -.45, "open": -.35, "stand": WOOD,
                      "plants": {"tree": ("oak", _leaf["tree"]), "bush": ("shrub", _leaf["bush"]), "grass": ("meadow-grass:fescue+meadow-grass:timothy", _leaf["grass"], _dry), "short": ("savanna-lawn", _leaf["grass"], _dry)}, **_spec}
 
 
