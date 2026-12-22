@@ -340,6 +340,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
     set_tests_properties(planet_rock PROPERTIES TIMEOUT 300)
+    # Houses, streets and rails of the Earth out of the public map tiles.
+    add_executable(planet_town tests/PlanetTown.cpp)
+    add_test(NAME planet_town COMMAND planet_town)
+    set_tests_properties(planet_town PROPERTIES TIMEOUT 120)
     add_executable(planet_scree tests/PlanetScree.cpp)
     add_test(NAME planet_scree COMMAND planet_scree)
     # Its ice: closed icebergs that float upright, floes and glaciers alike in floats and doubles.
