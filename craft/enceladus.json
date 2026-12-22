@@ -1,0 +1,47 @@
+{
+ "body": "enceladus",
+ "module": null,
+ "pole": [
+  40.66,
+  83.52
+ ],
+ "craft": [
+  {
+   "id": "cassini-enceladus",
+   "name": {
+    "ru": "«Кассини» у Энцелада",
+    "en": "Cassini at Enceladus"
+   },
+   "country": "США и Европа",
+   "kind": "flyby",
+   "launch": "1997-10-15",
+   "arrival": "2015-10-28",
+   "end": "2015-10-28",
+   "worked": null,
+   "state": "left",
+   "fate": "Продолжил полёт вокруг Сатурна и сгорел в нём в 2017 году.",
+   "found": "Прошёл сквозь фонтан Энцелада и нашёл в нём водород: в океане есть чем питаться микробам.",
+   "at": null,
+   "pass": {
+    "km": 45.4,
+    "kmS": 8.5
+   },
+   "model": "cassini",
+   "sizeM": 11.7,
+   "sources": [
+    "https://science.nasa.gov/mission/cassini/"
+   ],
+   "path": {
+    "jd": 2457324.140866,
+    "line": [
+     -76.061,
+     -92.7735,
+     -285.5997,
+     -7.165903,
+     -4.485265,
+     0.78632
+    ]
+   }
+  }
+ ]
+}

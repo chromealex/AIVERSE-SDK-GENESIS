@@ -1,0 +1,48 @@
+{
+ "body": "eros",
+ "module": null,
+ "pole": [
+  11.35,
+  17.22
+ ],
+ "craft": [
+  {
+   "id": "near-shoemaker",
+   "name": {
+    "ru": "NEAR Shoemaker",
+    "en": "NEAR Shoemaker"
+   },
+   "country": "США",
+   "kind": "lander",
+   "launch": "1996-02-17",
+   "arrival": "2000-02-14",
+   "end": "2001-02-28",
+   "worked": "год на орбите и 16 дней на грунте",
+   "state": "stands",
+   "fate": "Сел, хотя посадочных опор у него не было. Стоит на концах двух солнечных батарей и краю корпуса.",
+   "found": "Первая орбита и первая посадка на астероид. Эрос оказался цельной скалой.",
+   "at": {
+    "lat": -35.78,
+    "lon": 80.42,
+    "errorKm": 0.5
+   },
+   "model": "near_shoemaker",
+   "sizeM": 5.3,
+   "sources": [
+    "https://www.nature.com/articles/35096507",
+    "https://science.nasa.gov/mission/near-shoemaker/"
+   ],
+   "path": {
+    "jd": 2451745.499199,
+    "els": [
+     35.955786,
+     0.0895762756,
+     50.76354,
+     206.10624,
+     283.24802,
+     214.76666
+    ]
+   }
+  }
+ ]
+}
