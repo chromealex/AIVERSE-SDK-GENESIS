@@ -290,12 +290,12 @@ const WEATHER_FS = HEAD + LIGHT + CLOUD + `in vec2 vUv; out vec4 o; uniform floa
   o=vec4(weather(n,f),0,1); }`;
 // What clouds.js asks of a planet with one layer: places from the camera in metres, heights from differences.
 const CLOUD_HOOKS = LIGHT + CLOUD + `uniform sampler2D uDepth,uSkyE; uniform vec3 uCam,uSun,uAt[5]; uniform mat4 uInv; uniform float uK,uAlt,uRocky; uniform vec2 uNearFar;
-float gGap=0., gTall=1e9;   // how far below the last looked-at place the clouds end: empty air is crossed in one stride; gTall: height of the cloud there
+float gGap=0., gTall=1e9, gStep=0.;   // how far below the last looked-at place the clouds end: empty air is crossed in one stride; gTall: height of the cloud there
 float high(vec3 p){ float a=length(uCam); return uAlt+(2.*dot(uCam,p)+dot(p,p))/(length(uCam+p)+a); }
 float cloudEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(uDepth,0)), q=uv*n-.5, b=floor(q); q-=b; ivec2 i=ivec2(b), e=ivec2(n)-1; float A=1.-texelFetch(uDepth,clamp(i,ivec2(0),e),0).r, B=1.-texelFetch(uDepth,clamp(i+ivec2(1,0),ivec2(0),e),0).r, C=1.-texelFetch(uDepth,clamp(i+ivec2(0,1),ivec2(0),e),0).r, D=1.-texelFetch(uDepth,clamp(i+1,ivec2(0),e),0).r;
   float z=max(max(A,B),max(C,D)); z=1.-(min(min(A,B),min(C,D))<z*.8?z:mix(mix(A,B,q.x),mix(C,D,q.x),q.y)); if(z<1.){ vec4 q=uInv*vec4(uv*2.-1.,z*2.-1.,1.); return length(q.xyz/q.w)/uK; } float g=uRocky>0.?hit(uCam,d,uRg).x:-1.; return g>0.&&g<1e29?g:1e30; }
 bool cloudSpan(vec3 d,float end,out vec2 s){ vec2 a=hit(uCam,d,uRg+uDeck.y), b=hit(uCam,d,uRg+uDeck.x); if(a.y<=0.) return false; s=vec2(max(a.x,0.),a.y); if(b.x<1e29){ if(uAlt>uDeck.x){ if(b.x>0.) s.y=b.x; } else s.x=b.y; } s.y=min(min(s.y,s.x+5e5),end); return s.y>s.x; }
-float cloudStep(vec3 p,float t,float foot,float last){ float h=uDeck.y-uDeck.x, f=clamp(t*.018,h*.003,h*.03); float g=max(gTall*mix(.045,.16,clamp(gTall*.2/foot,0.,1.)),h*.003), j=mix(.6,.85,clamp(foot/300.,0.,1.))+mix(.8,.3,clamp(foot/300.,0.,1.))*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.00583715,.06711056)))+uJit*7.+t/g*.37); return last>1e-8?min(min(max(f,foot),g),1./last)*j:max(min(max(f*2.6,min(h*.05,t*.10+h*.006)),g*1.5)*j,gGap); }   // uneven steps: even ones draw contour lines
+float cloudStep(vec3 p,float t,float foot,float last){ float h=uDeck.y-uDeck.x, f=clamp(t*.018,h*.003,h*.03); float g=max(gTall*mix(.045,.16,clamp(gTall*.2/foot,0.,1.)),h*.003), j=mix(.6,.85,clamp(foot/300.,0.,1.))+mix(.8,.3,clamp(foot/300.,0.,1.))*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.00583715,.06711056)))+uJit*7.+(gStep+=.618034)); return last>1e-8?min(min(max(f,foot),g),1./last)*j:max(min(max(f*2.6,min(h*.05,t*.10+h*.006)),g*1.5)*j,gGap); }   // uneven steps: even ones draw contour lines
 float body(vec3 p,float foot,bool fine){ float H=uDeck.y-uDeck.x, a=high(p)-uDeck.x, s=clamp(H/12000.,.35,2.); if(a<=0.||a>=H) return 0.; vec2 w=weatherAt(normalize(uCam+p),foot); float big=1.-smoothstep(700.*s,2600.*s,foot), low=1.-smoothstep(.12,.45,w.y), most=cloudTop(vec2(w.x+.36*big,w.y))*H; if(fine){ gTall=max(most,.02*H); gGap=max(a-most,0.)*.99; } if(a>=most) return 0.;
   // The sheet says how high the cloud grows here; cells of falling size bite into its sides and its top. Two turned
   // lattices of the coarse noise together never repeat; a shallow cloud is made of smaller cells than a tower.
@@ -308,7 +308,10 @@ float body(vec3 p,float foot,bool fine){ float H=uDeck.y-uDeck.x, a=high(p)-uDec
   return smoothstep(0.,mix(.10,.28,a/T)*min(T,3500.*s),q)*smoothstep(0.,min(T*.2,220.*s),a-max(u.y-.35,0.)*min(T*.35,900.*s))*cloudDepth(vec2(v,w.y))/max(T,300.*s)*1.25; }
 // A drop throws most light forwards, so a sheet hides less than its optical depth says: seen whole, from afar, it
 // counts as about a seventh of itself (1-g). Up close the edge of a single cloud is as sharp as its drops make it.
-vec4 cloudMatter(vec3 p,float foot){ return vec4(1,1,1,body(p,foot,true)*mix(1.,.14,smoothstep(150.,2500.,foot))); }
+vec4 cloudMatter(vec3 p,float foot){ float b=body(p,foot,true); if(b<=0.) return vec4(1,1,1,0);
+  // Around the eye the cloud thins and breaks into wisps: the way through it has something to see.
+  float t=length(p); if(t<2500.){ float s=clamp((uDeck.y-uDeck.x)/12000.,.35,2.), m=textureLod(uNoise,p/(2300.*s)+uAt[1],0.).g*.6+textureLod(uNoise,p/(410.*s)+uAt[2],0.).b*.4; b*=mix(.10+1.5*smoothstep(.38,.72,m),1.,smoothstep(500.,2500.,t)); }
+  return vec4(1,1,1,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
 vec3 cloudLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=uCam+p; float r=length(w), mu=dot(w,uSun)/r, day=smoothstep(-.13,-.02,mu); vec3 sky=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb, sun=transAt(r,mu); sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62); float hf=clamp((high(p)-uDeck.x)/(uDeck.y-uDeck.x)*1.6,0.,1.); vec3 L=sky*.3183*(.22+.55*hf);
   if(day<=0.) return L; float od=0., t=0., h=max((uDeck.y-uDeck.x)*.009,foot*.4); for(int k=0;k<5;k++){ od+=body(p+uSun*(t+h*.5),max(foot,h*.35),false)*h; t+=h; h*=2.6; }
   L+=uSunE*sun*day*cloudMany(od,dot(d,uSun)); return L; }
