@@ -93,7 +93,7 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || draw_.empty()) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
-        dev.setPipeline(pipe_); renderer_.bindCustomSunFrame(); air->bind(dev,1); dev.bindTextureView(4,view_[0],sampler_); dev.bindTextureView(5,view_[1],sampler_);
+        dev.setPipeline(pipe_); bindSun(renderer_); air->bind(dev,1); dev.bindTextureView(4,view_[0],sampler_); dev.bindTextureView(5,view_[1],sampler_);
         for (const auto& d:draw_) if (inView(f,d)) put(dev,f,d,{});
     }
     double nearest(int body, Vec, double) override { return body==body_ ? close_ : 1e300; }

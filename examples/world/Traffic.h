@@ -137,13 +137,13 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ ? air_(f.body) : nullptr; if (!count_.models || !a || !a->sheets || !renderer_) return;
-        dev.setPipeline(pipe_); renderer_->bindCustomSunFrame(); a->bind(dev,4); draw(dev,block_,false);
+        dev.setPipeline(pipe_); bindSun(*renderer_); a->bind(dev,4); draw(dev,block_,false);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ ? air_(f.body) : nullptr; if (!a || !a->sheets || !renderer_) return;
         const auto pass=[&](gfx::PipelineHandle p, const Table& t, int first, int n, int index) {
             if (n<=0) return;
-            Block u=block_; u.view[1]=float(first); dev.setPipeline(p); renderer_->bindCustomSunFrame(); a->bind(dev,4); dev.setTexture(1,t.sheet); dev.setVertexBuffer(ribbon_,0); dev.setIndexBuffer(ribbonIndex_); dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(std::uint32_t(index),0,0,std::uint32_t(n));
+            Block u=block_; u.view[1]=float(first); dev.setPipeline(p); bindSun(*renderer_); a->bind(dev,4); dev.setTexture(1,t.sheet); dev.setVertexBuffer(ribbon_,0); dev.setIndexBuffer(ribbonIndex_); dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(std::uint32_t(index),0,0,std::uint32_t(n));
         };
         pass(trailPipe_,ribbons_,0,count_.trails,kSteps*6); pass(signPipe_,quads_,0,count_.signs+count_.lights,6);
     }

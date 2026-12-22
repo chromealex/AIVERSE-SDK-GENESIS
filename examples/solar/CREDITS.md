@@ -8,8 +8,8 @@
 | `jupiter/color.jpg` | Askaniy Anpilogov, 2018, по снимкам NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/rings.png` | профили цвета и прозрачности колец, Björn Jónsson, по данным «Вояджеров» и «Кассини»; ослаблен цветной шум | свободно с указанием автора |
-| `uranus/color.jpg`, `neptune/color.jpg` | программа OPAL, NASA / ESA / STScI, «Хаббл», 9.11.2024 и 25.08.2025; неснятые широты заполнены (проект Cosmos, Apache-2.0) | общественное достояние, правки Apache-2.0 |
-| `uranus/rings.png`, `neptune/rings.png` | радиусы, ширины и оптические толщины из литературы (проект stellata); у Нептуна толщина умножена на 30 | числа |
+| `uranus/color.jpg`, `neptune/color.jpg` | `tools/solar/ice.py`: цвет посчитан по спектрам E. Karkoschka (PDS, gbat_0001, doi:10.17189/2bp8-k793), широты и места облаков из литературы, рисунок облаков свой | числа: общественное достояние; карты наши |
+| `uranus/rings.png`, `neptune/rings.png` | `tools/solar/ice.py`: радиусы, ширины, эксцентриситеты и оптические толщины из литературы (docs/ice-giants.md); у Нептуна толщина умножена на 10 | числа |
 | `sun/color.jpg` | Ruslan Kabatsayev, 2025, по снимкам SDO / HMI (Stellarium); уменьшена | CC BY-SA 4.0, этот файл тоже |
 | Миранда, Ариэль, Умбриэль, Титания, Оберон: карты | ItzImcool, 2024–2026, Paul Schenk, 2020, NASA / JPL / Ted Stryk, у Умбриэля ещё Phil Stooke, 2006 (CelestiaContent); повёрнуты к северу МАС, усилен контраст, неснятая половина продолжена | CC BY-SA 4.0, эти карты (`miranda`, `ariel`, `umbriel`, `titania`, `oberon`: `globe/color.jpg`) тоже |
 | Веста: высоты и мозаика | Dawn, NASA / JPL-Caltech / UCLA / MPS / DLR / IDA, USGS Astrogeology | общественное достояние |
@@ -49,3 +49,8 @@
 ## Ночное небо
 
 - Млечный Путь (`examples/atlas/milkyway.jpg`): «Milky Way 360 equirectangular rendering with foreground stars removed», Kevin Loch (Kevinmloch, bsrender), по каталогу Gaia EDR3, ESA/Gaia/DPAC. CC BY-SA 4.0, изменён: сглажен в тёмных местах, цвет ослаблен, уменьшен.
+
+## Места катастроф на Земле
+
+- Поиск MH370 (`examples/world/traces.txt`): осмотренное дно, дуга и находки из [mh370-open-search-map](https://github.com/lilani-dk/mh370-open-search-map), CC BY 4.0, внутри данные Geoscience Australia, CC BY 4.0; контуры упрощены.
+- «Челленджер» и «Колумбия»: отчёты комиссии Роджерса (1986) и CAIB (2003), общественное достояние США.

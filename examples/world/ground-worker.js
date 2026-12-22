@@ -30,11 +30,22 @@ async function png(b) {
   }
   return out;
 }
+/// A piece of a file; from a server that knows no ranges the whole of it, once.
+const wholes = {};
+async function part(url, from, size) {
+  if (!wholes[url]) { const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(url + ': ' + r.status); wholes[url] = r.arrayBuffer(); }
+  return new Uint8Array(await wholes[url], from, size);
+}
 function bring(body, name) {
   const key = body + ' ' + name; let t = loading.get(key); if (t) return t;
   t = (async () => {
     if (name.startsWith('built/')) {      // where towns stand the ground is level (Cities.h)
       const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
+    }
+    if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), raw = await inflate(await part(measured[body] + 'heights.bin', from, size)); held([raw], p => ground._world_moon_piece(bodies[body], id, p, raw.length)); return; }
+    if (name.startsWith('plot/')) {      // a piece of land as a satellite sees it (planet/Scars.h)
+      const id = name.slice(5); let a = null; try { a = await pixels(new Blob([(await load('plots/' + id + '.webp'))[0]], { type: 'image/webp' })); } catch (x) { console.warn('plot ' + id + ': ' + x.message); }
+      held([id, a ? new Uint8Array(a.data.buffer) : new Uint8Array(4)], (n, p) => ground._world_plot(bodies[body], n, p, a ? a.width : 0, a ? a.height : 0)); return;
     }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
@@ -158,12 +169,14 @@ onmessage = async e => {
       bodies[m.open] = failed(g._world_open(text, new TextEncoder().encode(m.json).length, info.width, info.width / 2, relief, table));
       for (const p of [text, relief, table, row[2], row[5], row[8], row[11]]) if (p) g._free(p);
       if (m.cities) CITIES = m.cities;
+      if (m.lola) try { const [j] = await load(m.lola + 'heights.json'); if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
       if (m.heights) try {
         const [j, d, geo] = await Promise.all(['heights.json', 'dry.bin', 'geoid.bin'].map(n => load(m.heights + n).then(r => r[0]))), n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
           measured[m.open] = m.heights; await sites().then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
       } catch (x) { console.warn('heights: ' + x.message); }
+      if (m.deeps) held([new Uint8Array(m.deeps.buffer, m.deeps.byteOffset, m.deeps.byteLength)], p => g._world_deeps(bodies[m.open], p, m.deeps.length / 4));
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
       postMessage({ opened: m.open });
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }

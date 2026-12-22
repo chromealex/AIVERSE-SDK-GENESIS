@@ -36,6 +36,19 @@ inline constexpr std::array kLandmarks{
     Landmark{"fukushima",37.421294,141.033126,0,1,.4f},
     Landmark{"fukutanks",37.420438,141.026798,0,1,.4f},
     Landmark{"fukutanksouth",37.420438,141.026798,0,1,.4f},
+    // What earthquakes and their waves left (docs/places.md).
+    Landmark{"carmo",38.7121331,-9.1402697,64.2,14,0.6f},
+    Landmark{"portauprince",18.5490590,-72.3386602,101,15,0.f},
+    Landmark{"catalani",38.1912463,15.5562487,129.5,10,0.7f},
+    Landmark{"apung",5.5464170,95.3067910,-4.9,14,0.3f},
+    Landmark{"rikuzentakata",39.0034667,141.6251194,0,14,0.f},
+    Landmark{"olema",38.0408000,-122.7987000,325,18,0.f},
+    Landmark{"yaodong",34.4390400,109.7006100,60,34,0.f},
+    Landmark{"lakehurst",40.0288528,-74.3160398,-63.0,60,.25f},      // Hangar No. 1
+    Landmark{"hindenburg",40.0303,-74.3258,210,5,.1f},      // as it hung on May 6, 1937, over the place of its memorial; the heading is of the report on the accident: the mast lay 30 degrees the other way
+    Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
+    Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
+    Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
@@ -63,5 +76,10 @@ inline constexpr std::array kZones{
     Ringed{37.4225,141.0310,1500,Guarded,true}, // Fukushima Daiichi
     Ringed{55.7050,60.8200,6000,Guarded},       // Mayak
     Ringed{23.27990,77.40975,150,Deserted},     // the works of Bhopal, not the quarters about them
+    Cleared{38.712031,-9.140539,14}, Cleared{38.712082,-9.140404,14}, Cleared{38.712184,-9.140135,14}, Cleared{38.712235,-9.140000,14},      // the Carmo
+    Cleared{18.549107,-72.338921,15}, Cleared{18.549083,-72.338790,15}, Cleared{18.549035,-72.338530,18}, Cleared{18.549168,-72.338455,9}, Cleared{18.548885,-72.338512,9}, Cleared{18.549011,-72.338400,15},      // the cathedral of Port-au-Prince
+    Cleared{5.546219,95.306808,13}, Cleared{5.546615,95.306774,13},      // the ship in Banda Aceh
+    Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
+    Cleared{40.0292,-74.3168,80}, Cleared{40.0285,-74.3153,80},      // the hangar at Lakehurst
 };
 }

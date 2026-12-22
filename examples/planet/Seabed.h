@@ -370,7 +370,7 @@ private:
             const Real settled=smooth(.62,.94,slope+n3*Real(.05)-bend*Real(.12));
             Real bare=clamp01(s.rocky*Real(1.25)-settled*mix(Real(.85),Real(.62),far));
             bare=mix(bare,unit,young*(unit-settled*Real(.18)));                                // no mud has fallen on it yet
-            bare=most(bare,s.stone*smooth(.35,0,settled-Real(.62)));
+            bare=most(bare,s.stone*mix(Real(.7),Real(1),smooth(.35,0,settled-Real(.62))));      // dust lies thin on stones: from above they are dark spots on the mud
             Three<Real> col=mix(loose,mix(stone,rgb(.020,.019,.021)*(unit+(s.tint-Real(.5))*Real(.6)+n4*Real(.35)),young),bare);
             if (any(crust>zero)) {                      // what the springs leave: rust and black sulphide, or pale lime, silica and sulphur
                 const Three<Real> rust=mix(rgb(.055,.048,.043),mix(rgb(.30,.115,.03),rgb(.42,.27,.07),smooth(-.2,.6,n4)),smooth(-.25,.45,n3+n4*Real(.4))), lime=mix(rgb(.62,.60,.54),rgb(.55,.50,.27),smooth(.1,.6,n3)*(unit-pale));

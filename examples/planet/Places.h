@@ -9,7 +9,7 @@
 #include <span>
 namespace genesis::town {
 /// What of the map is taken away inside an outline.
-enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63 };
+enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63, GonePeople=64 };
 /// Metres to the east and to the north of the place's own point.
 struct Spot { double e, n; };
 /// Stuff of the ground; colours are given apart.
@@ -55,6 +55,9 @@ private:
 #include "places/RedSquare.h"
 #include "places/Eiffel.h"
 #include "places/Disasters.h"
+#include "places/LosRodeos.h"
+#include "places/Osutaka.h"
+namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{50,-50},{50,50},{-50,50}}; }        // nobody strolls before the memorial, tools/landmarks/mesamota.py
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare)*0,GoneAll,places::redSquare},
@@ -62,6 +65,9 @@ inline constexpr Place kPlaces[]={
     {"vajont",46.26723,12.32894,places::kVajont,std::size(places::kVajont),GoneAll,nullptr},
     {"banqiao",32.98,113.62329,places::kBanqiao,std::size(places::kBanqiao),GoneAll&~GoneAreas,nullptr},
     {"beirutsilos",33.90081,35.51811,places::kSilos,std::size(places::kSilos),GoneHouses|GoneTrees|GoneThings,nullptr},
+    {"losrodeos",28.4830,-16.3420,places::kLosRodeos,std::size(places::kLosRodeos),GoneLamps|GoneTrees|GoneThings,places::losRodeos},
+    {"osutaka",36.00139,138.69389,places::kOsutaka,std::size(places::kOsutaka),GoneTrees|GoneThings|GonePeople,places::osutaka},
+    {"mesamota",28.50681,-16.31834,places::kMesaMota,std::size(places::kMesaMota),GoneThings|GonePeople,nullptr},
 };
 namespace detail {
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).
