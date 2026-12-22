@@ -1,0 +1,32 @@
+{
+ "body": "lutetia",
+ "module": null,
+ "craft": [
+  {
+   "id": "rosetta-lutetia",
+   "name": {
+    "ru": "«Розетта» у Лютеции",
+    "en": "Rosetta at Lutetia"
+   },
+   "country": "Европа",
+   "kind": "flyby",
+   "launch": "2004-03-02",
+   "arrival": "2010-07-10",
+   "end": "2010-07-10",
+   "worked": null,
+   "state": "left",
+   "fate": "Ушла к комете Чурюмова — Герасименко.",
+   "found": "Лютеция оказалась одним из самых плотных астероидов, под толстым слоем пыли.",
+   "at": null,
+   "pass": {
+    "km": 3162,
+    "kmS": 15
+   },
+   "model": "rosetta",
+   "sizeM": 32,
+   "sources": [
+    "https://www.esa.int/Science_Exploration/Space_Science/Rosetta"
+   ]
+  }
+ ]
+}

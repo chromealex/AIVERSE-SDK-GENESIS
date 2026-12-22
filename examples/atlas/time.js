@@ -375,7 +375,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
     for(const n of [2,4,6,8,10,12,14,16,18]){const q=toX(d,n),t=small?num(n):span(n);if(n<d.endGyr&&free(q,t))m.push([q,t,'']);}
     $('.gt-marks').innerHTML=m.map(([q,t,k])=>`<span class="${k}" style="left:${q*100}%">${esc(t)}</span>`).join('');
     const land=d.measured?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):T('Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.');
-    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${land}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
+    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${land}${d.cover==='measured'?' '+T('Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.'):''}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
   }
 
   // ---- picture ----
@@ -395,7 +395,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
     const born=smooth(.75,1,s.grow)*(1-s.disc),on=air*born*(1-.9*s.melt)*(1-smooth(.05,.3,s.starRad));
     const light=s.light,y=light[0]*.25+light[1]*.65+light[2]*.1,col=light.map(v=>Math.pow(v/y,lerp(.55,1,big))*1.75),top=Math.max(...light);
     const bright=clamp(Math.pow(s.flux/d.fluxNow,.45),.7,1.35),D=5.2,r=p.r*k;
-    return {uCtr:[p.x*k,$('.gt-sky').height-p.y*k],uFocal:r*Math.sqrt(D*D-1),uD:D,uTime:clock,uKm:d.radiusKm,uRt:rt,uUp:up,uFw:f,uSun:sun,uLight:col,uStarC:light.map(v=>Math.pow(v/top,1.35)),uSoil:s.soil,uRock:s.rock,uSand:s.sand,uLeaf:s.leafC,uHerb:s.herbC,
+    return {uCtr:[p.x*k,$('.gt-sky').height-p.y*k],uFocal:r*Math.sqrt(D*D-1),uD:D,uTime:clock,uKm:d.radiusKm,uRt:rt,uUp:up,uFw:f,uSun:sun,uLight:col,uStarC:GenesisStar.shade(light).map(v=>Math.pow(v,2.2)),uSoil:s.soil,uRock:s.rock,uSand:s.sand,uLeaf:s.leafC,uHerb:s.herbC,
       uBr:[5.75e-6,13.5e-6,33.1e-6].map(v=>v*kr*R*on),uMt:[a[4],a[5],a[6]].map((v,i)=>lerp(v/1000,[1,.93,.76][i],over)),uBm:lerp(dead?0:Math.min(a[2]/1000*4.4e-6,2.2e-5),1.0e-5,over)*R*on,uHr:Hr/R,uHm:Hm/R,uAir:on>.001?1:0,
       uGrow:lerp(.16,1,s.grow),uDisc:s.disc,uMelt:s.melt,uSteam:s.steam,uSwallow:s.swallow,uWet:s.wet,uFirn:s.firn,uLevel:s.level,uOver:over,uSeen:d.colour?1-s.melt:0,uStar:Math.min(s.starRad,1),uGain:bright,uHot:0};
   }

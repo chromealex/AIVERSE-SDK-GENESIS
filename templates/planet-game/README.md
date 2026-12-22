@@ -23,6 +23,7 @@ export AIVERSE_ROOT="$PWD/aiverse"
 ./run.sh '{"planet":"kepler-452b"}'              # a real exoplanet from the catalogue
 ./run.sh '{"preset":"earth","gravityMilliG":1700,"temperatureC":31}' 3   # your own planet, seed 3
 ./run.sh --capture shot.png                      # autopilot, save frame 240 (--frames N), exit
+./run.sh --bench                                 # frame, CPU and GPU times over 20 s of autopilot
 ```
 
 The first build compiles the engine runtime (about 7 minutes on 4 cores); after that a change in
