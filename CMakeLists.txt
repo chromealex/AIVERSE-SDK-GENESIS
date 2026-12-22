@@ -806,7 +806,7 @@ add_custom_target(package_studio
   COMMAND ${CMAKE_COMMAND} "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/studio/plugin.json"
     "-DMODULE=$<TARGET_FILE:genesis_studio>" "-DTARGET=${studio_target}" "-DOUT=${studio_stage}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/studio/package.cmake"
-  DEPENDS genesis_studio studio/plugin.json studio/package.cmake studio/panel/main.js studio/panel/main.css VERBATIM)
+  DEPENDS genesis_studio studio/plugin.json studio/package.cmake studio/panel/main.js studio/panel/main.css examples/atlas/words.js VERBATIM)
 add_dependencies(studio_check package_studio)
 # The staged package passes the engine Plugin Manager's manifest rules and digests.
 add_test(NAME studio_package COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
