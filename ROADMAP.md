@@ -91,6 +91,7 @@ Delivered scope (Dec 16, 2026)
 - [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
 - [x] Exoplanet window in Studio ([docs/studio.md](docs/studio.md#окно-экзопланета)): pick a catalogue planet or move star, orbit, mass, radius, age, water and air; verdict and climate with the source of every number, the planet through the ages, levers, spread from catalogue errors and the atlas on a background worker (`genesis_exoplanet`, `genesis_atlas`), life with draft 3D, map population and a request file for the live scene. Checked headless.
 - [~] Public site ([docs/site.md](docs/site.md)): home page, atlas and TOI-715 b on GitHub Pages beside the lunar demo. Open: photoreal planets from orbit in the headers.
+- [~] 2e. Photoreal planets ([docs/globe.md](docs/globe.md)): `genesis_globe` draws relief, climate, forests, ice and clouds from the model, `examples/atlas/orbit.js` shows them from orbit to centimetres. Trees and grass stand near the eye. Earth, Mars and Venus from measurements. Open: a near forest that reads as a photograph, speed on phones.
 - [x] Studio tools: evolution timeline with rewind, designer interventions (pin a species, introduce a mutation, move a population), planet catalog, saved worlds, shareable world codes and a world from a description (keyword draft + the Studio agent) ([docs/studio.md](docs/studio.md), [docs/evolution.md](docs/evolution.md)). Checked headless.
 - [x] Agent populates a world from a text description: skill section + `genesis_populate` (population plan per niche and layer for a map area, saved into the project).
 - [x] Constraints: role, size range, leg count, “not scary”; report when the planet rules them out ([`creatures` brief, `design.requests[].unmet`](docs/world.md)).
@@ -120,6 +121,16 @@ Delivered scope (Dec 16, 2026)
 - [x] Keep fragments stable across the metre-scale zoom transition.
 
 - [x] Zoom anywhere on the sphere using InputFlow, stream STRATA surface detail and generate geometric grains.
+
+## Lunar demo · Whole vehicle tracks
+
+- [x] Draw [every vehicle track](docs/lunar-sites.md) from the lander to the last known place, visible from orbit down to the cleats, with crumbling walls.
+- [ ] Replace reconstructed parts with measured positions as they are published: Lunokhod 1, Yutu-2 after March 2019, Pragyan.
+
+## Lunar demo · Hardware modelled in Blender
+
+- [x] Replace the procedural rovers, landers and Apollo experiments of the web demo with [Blender models](docs/lunar-craft/README.md).
+- [ ] Load the same models in the native viewer and compare each one with photographs.
 
 ## Lunar demo · Bounded STRATA and web descent
 

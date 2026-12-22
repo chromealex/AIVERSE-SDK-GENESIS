@@ -128,6 +128,8 @@ list(APPEND files Coat.h)
 list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
 list(APPEND files Surface.h Mineral.h)
+# The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
+list(APPEND files Globe.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
@@ -179,6 +181,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet${mode} tests/Exoplanet.cpp)
   target_link_libraries(exoplanet${mode} PRIVATE genesis_package${mode})
   add_test(NAME exoplanet_${mode} COMMAND exoplanet${mode} "${CMAKE_BINARY_DIR}/exoplanet-${mode}.txt")
+  # The planet as a globe: maps from orbit to the ground (src/Globe.h, docs/globe.md).
+  add_executable(globe${mode} tests/Globe.cpp)
+  target_link_libraries(globe${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME globe_${mode} COMMAND globe${mode} "${CMAKE_BINARY_DIR}/globe-${mode}.txt")
   # The body plans against islands, climates, speed records and scaling (docs/body-validation.md).
   add_executable(body_validation${mode} tests/BodyValidation.cpp)
   target_link_libraries(body_validation${mode} PRIVATE genesis_package${mode})
@@ -311,6 +317,9 @@ foreach(mode IN ITEMS 0 1)
   if(mode EQUAL 0)
     add_executable(genesis_exoplanet examples/Exoplanet.cpp)
     target_link_libraries(genesis_exoplanet PRIVATE genesis_package0 Threads::Threads)
+    # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
+    add_executable(genesis_globe examples/Globe.cpp)
+    target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
     # The column's profile as JSON for the line-by-line reference (tools/validation).
     add_executable(genesis_column tools/validation/ColumnDump.cpp)
     target_include_directories(genesis_column PRIVATE src)
@@ -435,8 +444,9 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
   add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
   # Game kit (src/Kit.h) behind templates/planet-game: reply -> plans -> baked bodies -> living world.
+  find_package(Threads REQUIRED)
   add_executable(kit${mode} tests/Kit.cpp)
-  target_link_libraries(kit${mode} PRIVATE genesis_package${mode})
+  target_link_libraries(kit${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME kit_${mode} COMMAND kit${mode})
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
@@ -567,6 +577,9 @@ add_test(NAME coupled_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME system_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/system_history.py"
     "$<TARGET_FILE:genesis_system_history0>" "$<TARGET_FILE:genesis_system_history1>")
+add_test(NAME globe_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/globe-0.txt" "${CMAKE_BINARY_DIR}/globe-1.txt")
+set_tests_properties(globe_parity PROPERTIES DEPENDS "globe_0;globe_1")
 add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
 set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")

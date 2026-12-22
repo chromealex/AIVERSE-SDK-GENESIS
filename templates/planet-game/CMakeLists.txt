@@ -33,5 +33,7 @@ add_subdirectory(${AIVERSE_ROOT} engine)
 # Its headers (src/Kit.h, Living.h, Morph*.h, ...) are the C++ side of the SDK.
 file(GLOB genesis_sources CONFIGURE_DEPENDS "${GENESIS_DIR}/src/*.cpp")
 add_executable(planet_game Game.cpp ${genesis_sources})
-target_include_directories(planet_game PRIVATE "${GENESIS_DIR}/src")
+# examples/scene: Atmosphere.h only (the planet's air as PRISMA's physical sky and light).
+target_include_directories(planet_game PRIVATE "${GENESIS_DIR}/src" "${GENESIS_DIR}/examples/scene")
+target_compile_definitions(planet_game PRIVATE GENESIS_SKY_PLANET=1)
 target_link_libraries(planet_game PRIVATE aiverse_runtime)

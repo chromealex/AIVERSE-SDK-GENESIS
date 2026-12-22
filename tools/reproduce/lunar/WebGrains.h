@@ -302,6 +302,12 @@ class WebGrains {
         return out;
     }
 
+    // Loose fragments do not stay on the steep wall of a print or rut.
+    static bool rolls(const WebGround& bed,double x,double z,uint32_t key) {
+        const float hold=float(mix(key^0x4c1f5u)&255)/255;
+        return bed.smoothNormal(x,z).y<.72f+.16f*hold;
+    }
+
     bool fill(Device& device,Tile& tile,const WebGround& bed,const SurfaceCharts& charts,
                      int tx,int tz,uint32_t site,int band,int group,bool inspect,int fx,int fz) {
         namespace r=aiverse::render;
@@ -444,6 +450,7 @@ class WebGrains {
             const auto bits=mix(key);
             const float radius=.00023f+.00091f*float(bits&255)/255;
             if(bed.touchesSole(x,z,1.3f*radius))continue;
+            if(rolls(bed,x,z,bits))continue;
             const float top=radius*(.21f+.55f*float((bits>>8)&255)/255);
             const float angle=6.2831853f*float(bits>>16)/65536;
             const float u=radius*std::cos(angle),v=radius*std::sin(angle);
@@ -496,6 +503,7 @@ class WebGrains {
                                band==2 ? .000025f+.00009f*size*size :
                                spacing*(.024f+.22f*size*size*size);
             if(bed.touchesSole(x,z,1.6f*radius))continue;
+            if(rolls(bed,x,z,key))continue;
             const float height=radius*(.19f+.49f*random())*(band>=2?.75f:.69f);
             // Anchor each crown to the compacted bed before the finer
             // mesh arrives. The rim still extends below the bare terrain.
@@ -559,7 +567,10 @@ class WebGrains {
                     emit(cx+edge*u,cz+edge*v,(.36f+.25f*random())*top*height,
                          {nx,.57f+.38f*random(),nz},.73f+.23f*random());
                 }
-                emit(cx+u,cz+v,-.13f*radius-base,{nx,.13f,nz},.48f);
+                // The drawn powder can lie lower than the exact height on a
+                // sharp crest. A short root keeps fine grains from standing
+                // there like bristles.
+                emit(cx+u,cz+v,-.13f*radius-std::clamp(base,0.f,2*radius),{nx,.13f,nz},.48f);
             }
             // Decay extra chips towards the parent surface, instead of
             // changing every stone at the same inspection radius.

@@ -2,8 +2,9 @@
 //
 //   1. ask the plugin for a planet: `world` with your keys, a preset or a catalogue planet;
 //   2. kit::read turns the reply into C++ plans (bodyplan::Plan, behaviour, plant layers);
-//   3. kit::bakeAnimal / kit::bakePlant build a skinned GLB with its clips in a fraction of a second
-//      (one smooth skin, src/MorphBlend.h; plants as tubes with leaf clumps), ready for render::loadModel;
+//   3. kit::bakeAnimal / kit::bakePlant / kit::bakePlayer build a skinned GLB with its clips in about a second
+//      (one smooth skin in the coat this planet gives it; plants as tubes with leaf clumps), ready for
+//      render::loadModel. They touch no global state: bake the species in parallel on worker threads;
 //   4. kit::species + kit::config start a living::World (src/Living.h): herds, flocks, hunters,
 //      reactions to the player, LOD; kit::library maps behaviour to the GLB's clips (src/Animate.h).
 //
@@ -18,8 +19,11 @@
 #include "Bake.h"
 #include "Behavior.h"
 #include "BodyPlan.h"
+#include "Coat.h"
 #include "Living.h"
 #include <array>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -265,32 +269,88 @@ inline Body body(scene::bake::Result&& r) {
 }
 } // namespace detail
 
+// What a hunter sees behind an animal of this planet: soil from the rain, the reply's plants as
+// foliage, snow below freezing (coat::backdrop without a biome).
+inline coat::Backdrop backdrop(const Planet& p) {
+    coat::Backdrop d;
+    const auto& e=p.env;
+    d.ground=coat::mix({170,120,80},{600,480,320},std::clamp<I>(1000-e.rain_mm*1000/1200,0,1000));
+    d.snow=e.temperature_C<-1;
+    if (d.snow) d.ground={880,900,920};
+    I weight=0;
+    coat::RGB sum{};
+    for (const auto& x:p.plants) {
+        if (x.layer=="aquatic") continue;
+        const I w=std::max<I>(x.coverPermille,1);
+        for (std::size_t k=0;k<3;++k) sum[k]+=I(x.leafColor[k]*1000.f+.5f)*w;
+        weight+=w;
+        if (x.layer=="canopy") d.canopyPermille=x.coverPermille;
+        if (x.layer=="shrub") d.shrubPermille=x.coverPermille;
+        if (x.layer=="ground") d.groundPermille=x.coverPermille;
+    }
+    d.foliage=weight ? coat::RGB{sum[0]/weight,sum[1]/weight,sum[2]/weight} : d.ground;
+    if (d.snow) d.foliage=coat::mix(d.foliage,d.ground,700);
+    d.water={20,80,150};
+    d.lightPermille=std::clamp<I>(e.light_permille,50,5000);
+    for (const auto& a:p.animals) d.predators|=a.plan.niche==bodyplan::Niche::predator;
+    return d;
+}
+
+// The animal's coat here (src/Coat.h): colours that hide it on this ground, its pattern, hair or
+// scales. `who` picks sex, age and genes; the same species with other genes wears another pattern.
+inline coat::Coat coatOf(const Animal& a,const Planet& p,const coat::Individual& who={}) {
+    return coat::derive(a.plan,backdrop(p),who,p.env.temperature_C*1000);
+}
+
+// How bakeAnimal builds a body.
+struct Look {
+    bool smooth=true;        // blended mesher (one skin); false: lofted tubes in a few tens of milliseconds
+    bool coat=true;          // paint the coat of coatOf(who) and its hair, scale or feather texture
+    bool face=true;          // mouth and blendshapes: Fear, Threat and Curious also move the face
+    bool fur=false;          // hair shells and feather cards on top (MorphFur.h): about 10x the triangles, for close-ups
+    coat::Individual who{};  // sex, age and genes of the coat
+};
+
 // An animal's body with every clip its behaviour picks from (gait ladder, swim and flight
 // manoeuvres, Fear / Threat / Curious). Blended mesher (src/MorphBlend.h): one smooth skin with
-// filleted joins, thin organs (feathers, fin rays, whiskers) as lofted shells; 0.05-1 s per body, so
-// bake species at load or on a worker thread. `smooth` false: the lofted mesher (src/MorphLoft.h),
-// a few tens of milliseconds, parts as overlapping tubes. A plan the blended mesher cannot finish
-// falls back to the loft; throws std::runtime_error when neither can build it.
-inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool smooth=true) {
+// filleted joins, thin organs (feathers, fin rays, whiskers) as lofted shells; bake species at load
+// or on a worker thread. A plan the blended mesher cannot finish falls back to the loft
+// (src/MorphLoft.h, parts as overlapping tubes), a face or coat it cannot carry is left out;
+// throws std::runtime_error when nothing can build it.
+inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed,const Look& look) {
     scene::bake::Options o;
     o.seed=seed;
     o.gravity=std::max(p.gravity(),.05f);
     o.live=true;
     o.lods=true;
-    Body out;
-    bool done=false;
-    if (smooth) {
-        o.blend=true;
-        o.anatomy=true;
-        try { out=detail::body(scene::bake::bake(a.vector,o)); done=true; }
-        catch (const std::exception&) { o.blend=false; }
+    std::optional<scene::bake::mo::CoatLook> coat;
+    if (look.coat || look.fur) {
+        plugins::json::Value v;
+        if (plugins::json::parse(coat::json(coatOf(a,p,look.who)),v)) coat=scene::bake::mo::parseCoat(v);
     }
-    if (!done) {
-        o.loft=true;
-        out=detail::body(scene::bake::bake(a.vector,o));
-    }
-    out.gravityG=float(o.gravity);
-    return out;
+    std::string why;
+    const auto attempt=[&](bool smooth,bool dressed)->std::optional<Body> {
+        o.blend=o.anatomy=smooth;
+        o.loft=!smooth;
+        o.faces=dressed && look.face;
+        o.fur=dressed && look.fur;
+        o.coat=dressed ? coat : std::nullopt;
+        try { return detail::body(scene::bake::bake(a.vector,o)); }
+        catch (const std::exception& e) { why=e.what(); return std::nullopt; }
+    };
+    std::optional<Body> out;
+    if (look.smooth) out=attempt(true,true);
+    if (!out && look.smooth) out=attempt(true,false);
+    if (!out) out=attempt(false,true);
+    if (!out) out=attempt(false,false);
+    if (!out) throw std::runtime_error(why);
+    out->gravityG=float(o.gravity);
+    return std::move(*out);
+}
+inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool smooth=true) {
+    Look look;
+    look.smooth=smooth;
+    return bakeAnimal(a,p,seed,look);
 }
 
 // A plant layer as tubes with a wind Sway clip. Static if `sway` is false. Leaves stay true to size;
@@ -306,6 +366,17 @@ inline Body bakePlant(const Plant& plant,std::uint32_t seed=7,bool sway=true) {
     o.motion=sway;
     o.skinned=sway;
     return detail::body(scene::bake::bake(plant.vector,o));
+}
+
+// A human player figure (src/MorphHumanoid.h) with hair, Walk, Run, Idle, Crouch and face clips, for
+// this planet's gravity. Faces +Z like the animals; kit::library and kit::Animator drive it too.
+inline Body bakePlayer(const Planet& p,const morph::HumanoidLook& figure={}) {
+    scene::bake::Options o;
+    o.gravity=std::max(p.gravity(),.05f);
+    o.fur=true;
+    auto out=detail::body(scene::bake::bakeHumanoid(figure,o));
+    out.gravityG=float(o.gravity);
+    return out;
 }
 
 // Behaviour -> clip choice (src/Animate.h) for a body: names and lengths of the loaded model's clips.

@@ -21,7 +21,9 @@ holding one. For each planet the script
 3. renders every GLB to a PNG in headless Chromium with three.js (Node Playwright, like
    examples/gait_preview.py; pass --three DIR with an unpacked `three` package, or the page
    loads three from a CDN);
-4. writes `<out>/<planet>/atlas.json`, `atlas.js` (the same data for file:// pages),
+4. draws the planet as a globe with `genesis_globe` (docs/globe.md) into `<out>/<planet>/globe/`
+   and takes its portrait `globe/orbit.jpg` with examples/atlas/orbit.js (--no-globe leaves it out);
+5. writes `<out>/<planet>/atlas.json`, `atlas.js` (the same data for file:// pages),
    `forms/<form>.glb`, `forms/<form>.png`, and `<out>/index.html`: the planet from orbit in the
    header (examples/atlas/space.js), the tree, a card per species
    (picture, 3D viewer, description, reasons with the planet's numbers and sources).
@@ -58,11 +60,10 @@ STAR_KEYS = {"starTemperatureK", "starLuminositySun", "starRadiusSun", "starMass
 
 def request_of(arg):
     """A catalogue id, a JSON request or a file. Catalogue values without "exoplanet" are wrapped in it."""
-    p = Path(arg)
-    if p.is_file():
-        req = json.loads(p.read_text(encoding="utf-8"))
-    elif arg.lstrip().startswith("{"):
+    if arg.lstrip().startswith("{"):          # first: a long request is no valid file name
         req = json.loads(arg)
+    elif Path(arg).is_file():
+        req = json.loads(Path(arg).read_text(encoding="utf-8"))
     else:
         return {"planet": arg}
     if "planet" not in req and "exoplanet" not in req and STAR_KEYS & req.keys():
@@ -223,6 +224,71 @@ def render(out_dir, jobs, three):
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+ORBIT = r"""
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const [url,maps,out]=process.argv.slice(2);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const p=await b.newPage({viewport:{width:320,height:180}});p.on('pageerror',e=>console.error(e.message));
+await p.goto(url);
+const d=await p.evaluate(async maps=>{const c=document.querySelector('canvas');
+  const v=await GenesisOrbit.mount(c,{maps,manual:true,preserve:true,spin:false,mobile:false,size:[1920,1080],anchor:{x:.5,y:.5,radius:.4}});
+  return v.capture().toDataURL('image/jpeg',.88);},maps);
+fs.writeFileSync(out,Buffer.from(d.split(',')[1],'base64'));await b.close();})().catch(e=>{console.error(e.message);process.exit(1);});
+"""
+
+
+def globe(bin_dir, out_dir, folder, req, log):
+    """The planet's maps and its portrait from orbit. A machine without the generator or Chromium goes without."""
+    exe = bin_dir / f"genesis_globe{EXE}"
+    dst = folder / "globe"
+    if not exe.exists():
+        log(f"  no {exe.name} in {bin_dir}: no globe")
+        return
+    cmd = [str(exe), json.dumps(req), str(dst)]
+    # Measured worlds: heights and, where the ground is seen from space, its colour.
+    name = req.get("planet") or (req.get("exoplanet") or {}).get("planet") or ""
+    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg")):
+        if name and (HERE / "planets" / data).is_file():
+            cmd += [option, str(HERE / "planets" / data)]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    log(f"  globe: {(r.stdout if r.returncode == 0 else r.stderr).strip()}")
+    if r.returncode:
+        return
+    (dst / "orbit.jpg").unlink(missing_ok=True)
+    root = out_dir.resolve()
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/":
+                body = b"<!doctype html><canvas></canvas><script src='/orbit.js'></script>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                super().do_GET()
+
+        def translate_path(self, path):
+            return str(HERE / "atlas" / "orbit.js") if path == "/orbit.js" else str(root / path.split("?")[0].lstrip("/"))
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory(prefix="atlas-orbit-") as tmp:
+        script = Path(tmp) / "orbit-shot.js"
+        script.write_text(ORBIT, encoding="utf-8")
+        try:
+            p = subprocess.run(["node", str(script), f"http://127.0.0.1:{srv.server_address[1]}/", f"/{folder.name}/globe/", str(dst / "orbit.jpg")],
+                               capture_output=True, text=True, encoding="utf-8", timeout=300)
+            if p.returncode:
+                log(f"  orbit.jpg failed: {p.stderr.strip()[:400]}")
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log(f"  orbit.jpg failed: {e}")
+    srv.shutdown()
+
+
 def sky_of(data):
     """Sky light tint from the star's red share: bluish under the Sun, amber under a red dwarf."""
     red = data.get("environment", {}).get("redPermille", 500)
@@ -233,7 +299,7 @@ def sky_of(data):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("planets", nargs="+")
+    ap.add_argument("planets", nargs="*")
     ap.add_argument("--bin", type=Path, required=True, help="build directory with genesis_exoplanet and genesis_export")
     ap.add_argument("--out", type=Path, default=Path("atlas"))
     ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
@@ -241,6 +307,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--ensemble", type=int, default=1024, help="runs behind the share of every trait, 0..4096 (docs/evidence.md)")
     ap.add_argument("--no-mesh", action="store_true", help="atlas data and page only")
+    ap.add_argument("--no-globe", action="store_true", help="no planet from orbit (globe/)")
+    ap.add_argument("--globe-only", action="store_true", help="draw globe/ again for the folders of a finished atlas in --out (all, or the named ones)")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     index = []
@@ -249,6 +317,27 @@ def main():
     def log(s):
         with lock:
             print(s, flush=True)
+
+    if a.globe_only:
+        page = a.out / "planets.js"
+        listed = json.loads(re.search(r"=(\[.*\]);", page.read_text(encoding="utf-8"), re.S).group(1))
+        missing = set(a.planets) - {p["slug"] for p in listed}
+        if missing:
+            ap.error(f"not in {page}: {', '.join(sorted(missing))}")
+        for p in listed:
+            if a.planets and p["slug"] not in a.planets:
+                continue
+            log(p["slug"])
+            globe(a.bin, a.out, a.out / p["slug"], p["request"], log)
+            p.pop("globe", None)
+            if (a.out / p["slug"] / "globe" / "orbit.jpg").exists():
+                p["globe"] = True
+        page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
+        for script in ("space.js", "orbit.js"):
+            shutil.copy(HERE / "atlas" / script, a.out / script)
+        return
+    if not a.planets:
+        ap.error("name a planet")
 
     # A file with a "planets" list (examples/planets/atlas.json, the public atlas) stands for its planets.
     args = []
@@ -293,6 +382,8 @@ def main():
         (folder / "atlas.js").write_text("(window.ATLAS=window.ATLAS||{})[" + json.dumps(slug) + "]=" +
                                          json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
         index.append({"slug": slug, "name": data["name"], "stage": data["stage"], "request": req})
+        if not a.no_globe:
+            globe(a.bin, a.out, folder, req, log)
         # The planet from orbit (globe/orbit.jpg and the maps of orbit.js), when the generator wrote it.
         if (folder / "globe" / "orbit.jpg").exists():
             index[-1]["globe"] = True

@@ -26,6 +26,11 @@ struct WebHardware {
         int pad=-1;
         float markerHeight=0;
         render::mat4 attitude=render::mat4::identity();
+        // A lander that came to rest on its side, relative to its model.
+        float tilt=0;
+        bool leaned=false;
+        render::mat4 lean=render::mat4::identity();
+        std::vector<render::float3> rest;
     };
     std::map<std::string,Family> families;
     std::vector<Site> sites;
@@ -47,6 +52,7 @@ struct WebHardware {
             }
             sites.push_back({EM_ASM_DOUBLE({return Module['sites'][$0][2];},i)*WebLocation::rad,
                              EM_ASM_DOUBLE({return Module['sites'][$0][3];},i)*WebLocation::rad,family});
+            sites.back().tilt=float(EM_ASM_DOUBLE({return Module['sites'][$0][14]||0;},i)*WebLocation::rad);
         }
         selected=EM_ASM_INT({return Module['startSite'];});
         if(selected>=0) initialRange=EM_ASM_DOUBLE({return Module['siteRange'];});
@@ -60,8 +66,56 @@ struct WebHardware {
             {"change_lander",3.f},{"change_return",3.f},{"nova_c",2.66f},
             {"luna_return",2.53f},{"luna_rover",2.53f},{"vikram",2.3f},
             {"lrv",1.56f},{"lunokhod",1.55f},{"yutu",.98f},{"slim",1.1f},
-            {"alsep",2.45f},{"pse",.76f},{"sep",.35f},{"lrrr",.31f}};
+            {"pragyan",.52f},{"alsep",2.45f},{"pse",.76f},{"sep",.35f},{"lrrr",.31f}};
         return radii.at(kind);
+    }
+
+    // Distance between the axles and their number per side.
+    struct Axles { float pitch=0; int count=0; };
+    static Axles axles(const std::string& kind) {
+        if(kind=="lrv")return {2.29f,2};
+        if(kind=="lunokhod")return {.74f,4};
+        if(kind=="yutu")return {.55f,3};
+        if(kind=="pragyan")return {.29f,3};
+        return {};
+    }
+    // Lay a model over by its reported tilt and centre it on its position.
+    static void lean(Site& site,const render::Model& model) {
+        using M=render::mat4;
+        const bool side=site.tilt>1.2f;
+        const float top=model.boundsMax.y;
+        const auto lowest=[&](float angle,int part) {
+            const auto turn=M::rotateX(angle);
+            float low=1e9f;
+            for(const auto& v:model.vertices)
+                if(part==2 ? std::hypot(v.pos.x,v.pos.z)<1.62f && v.pos.y>.9f : (v.pos.y>.5f*top)==bool(part))
+                    low=std::min(low,turn.transformPoint(v.pos).y);
+            return low;
+        };
+        float angle=site.tilt;
+        if(side) {
+            // The feet reach out further than the hull. Turn on until the
+            // upper edge comes down too and the craft rests on both.
+            float a=angle,b=angle+.75f;
+            for(int i=0;i<18;++i) {
+                const float m=.5f*(a+b);
+                (lowest(m,1)>lowest(m,0) ? a : b)=m;
+            }
+            angle=.5f*(a+b);
+        }
+        // Short of its side the craft sits on the hull, over the broken leg.
+        const float low=side ? std::min(lowest(angle,0),lowest(angle,1)) : lowest(angle,2);
+        const auto turn=M::rotateX(angle);
+        float lo=1e9f,hi=-1e9f;
+        for(const auto& v:model.vertices) {
+            const float z=turn.transformPoint(v.pos).z;
+            lo=std::min(lo,z);hi=std::max(hi,z);
+        }
+        site.lean=M::translate({0,-low,side?-.5f*(lo+hi):0.f})*turn;
+        site.rest.clear();
+        for(const auto& v:model.vertices)
+            if(std::abs(turn.transformPoint(v.pos).y-low)<.0008f)site.rest.push_back(v.pos);
+        site.leaned=true;
     }
 
     void project(const WebLocation& patch,WebGround& ground) {
@@ -80,7 +134,7 @@ struct WebHardware {
             if(front && site.family && std::max(std::abs(x),std::abs(z))<52.) {
                 site.pad=int(ground.footprints.size());
                 ground.footprints.push_back({float(x),float(z),radius(site.family->kind),(site.family->kind=="lm" || site.family->kind=="lm11"),site.family->kind=="impact"});
-                ground.footprints.back().rover=site.family->kind=="lunokhod" || site.family->kind=="yutu";
+                ground.footprints.back().rover=axles(site.family->kind).count>0;
                 ground.footprints.back().phase=float(std::remainder(site.lat*1729.+site.lon*3011.,6.283185307));
             }
         }
@@ -98,19 +152,20 @@ struct WebHardware {
                 // protected pads share the fitted plane, not that centre sample.
                 if(base.fourPads)y=base.y;
                 site.attitude=base.pose();
-                const bool platform=site.family->kind=="luna_rover" || site.family->kind=="change_lander";
+                const bool platform=site.family->kind=="luna_rover" || site.family->kind=="change_lander" || site.family->kind=="vikram";
                 if(platform || base.rover)
                     site.attitude=site.attitude*render::mat4::rotateY(ground.wheelYaw(x,z,platform));
                 if(base.rover) {
-                    const bool six=site.family->kind=="yutu";
-                    const float gauge=six?.62f:.8f;
+                    const auto [pitch,count]=axles(site.family->kind);
+                    const float gauge=WebTracks::gauge(site.family->kind=="lrv"?2:site.family->kind=="lunokhod"?3:site.family->kind=="yutu"?4:5);
                     float drop=0;
-                    for(float side:{-gauge,gauge})for(int j=0;j<(six?3:4);++j) {
-                        auto v=site.attitude.transformPoint({side,0,six?.55f*(j-1):.74f*(j-1.5f)});
+                    for(float side:{-gauge,gauge})for(int j=0;j<count;++j) {
+                        auto v=site.attitude.transformPoint({side,0,pitch*(j-.5f*(count-1))});
                         drop=std::min(drop,float(ground.height(x+v.x,z+v.z))-y-v.y);
                     }
                     y+=drop;
                 }
+                if(site.leaned)site.attitude=site.attitude*site.lean;
                 // Pin the marker to the floor, place the debris at rim grade.
                 if(base.impact)site.attitude=render::mat4::translate({0,base.y-y,0})*
                     site.attitude*render::mat4::rotateY(base.phase);
@@ -150,6 +205,10 @@ struct WebHardware {
             if(model && key!="lro") for(const auto& v:model->vertices)
                 if(v.pos.y<=.001f && std::hypot(v.pos.x,v.pos.z)<=r)
                     f.contacts.push_back(v.pos);
+            if(model)for(auto& s:sites)if(s.family==&f && s.tilt>0 && !s.leaned) {
+                lean(s,*model);
+                if(s.pad>=0)s.attitude=s.attitude*s.lean;
+            }
             if(model && key=="suit")for(auto& node:model->nodes)node.runtimeMutable=true;
             if(!model || ((key=="lm" || key=="lm11") && !lunar::pleatLander(*model)) || !render::uploadModel(dev,*model,false,true,true)) {
                 EM_ASM({Module['failedCraft'](UTF8ToString($0));},key.c_str());
@@ -198,7 +257,7 @@ struct WebHardware {
         if(s.pad<0 || !s.family->mesh) return;
         int count=0;
         float gap=0,depth=0;
-        for(const auto& v:s.family->contacts) {
+        for(const auto& v:s.leaned?s.rest:s.family->contacts) {
             const auto p=s.position+s.attitude.transformPoint(v);
             const float delta=p.y-float(ground.height(p.x,p.z));
             gap=std::max(gap,delta);

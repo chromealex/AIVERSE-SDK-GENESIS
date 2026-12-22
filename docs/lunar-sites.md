@@ -25,18 +25,46 @@ SHA-256:
 | [LROC Anthropogenic Objects](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) | 71 objects: landers, rovers, ALSEPs, retroreflectors and impact sites (Mean Earth frame) |
 | [LROC Apollo 11](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_APOLLO_11), [12](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_APOLLO_12), [14](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_APOLLO_14) spatio-temporal shapefiles | Mapped walking paths of both astronauts on every EVA (Gonzales et al., LPSC 2019) |
 | Haase et al. (2019), *Earth and Space Science*, doi:10.1029/2018EA000408, tables 5–13 | Measured LRV parking position at each Apollo 17 station |
+| Smith and Mastin (1973), [NASA TN D-7469](https://ntrs.nasa.gov/citations/19740003321) | Bearing and range that the LRV navigation showed along the Apollo 15, 16 and 17 drives |
+| Karachevtseva et al. (2017), *Icarus* 283, 104–121, tables 6–7 | 23 positions of Lunokhod 2 in driving order |
+| Stooke, route maps of [Yutu](https://www.planetary.org/space-images/yutu-route-map) and [Yutu-2](https://www.planetary.org/space-images/yutu-2-drive-map-up-to-early) | Stops and drives, read in metres from the lander |
+| [LROC, Yutu-2](https://lroc.im-ldi.com/images/1168) | 502 m driven and 385 m from the lander on 18 October 2020 |
+| Stooke (2025), 56th LPSC, abstract 1025 | Order of the Pragyan drives |
+| [IAU Gazetteer](https://planetarynames.wr.usgs.gov/) | Craters named along the way of Lunokhod 1 |
 
-Each track records how it is known:
+Every vehicle has one unbroken track from its lander to its last known place.
+[routes.py](../tools/reproduce/lunar/routes.py) holds the published numbers of
+all routes except the LROC walks and rebuilds them without any download. Each
+track records how it is known:
 
 * `mapped`: traced by LROC on the NAC orthophotos (Apollo 11, 12, 14 crews).
-* `stations`: measured stops joined in visiting order by straight segments
-  (Apollo 17 LRV). The drive between stops is not mapped.
-* `schematic`: only the lander and the rover's final position are measured
-  (Lunokhod 1 and 2, Yutu). The route between them is an illustration.
+* `stations`: measured stops joined smoothly (first Apollo 17 drive,
+  Lunokhod 2).
+* `navigation`: LRV readings in steps of 1° and 100 m, smoothed and pulled to
+  the measured stops of Apollo 17. The report gives errors up to 100 m for
+  Apollo 16 and 17 and 350 m for Apollo 15.
+* `chart`: read from a route map (Yutu, Yutu-2 to 3 March 2019).
+* `reconstructed`: only parts are known. Lunokhod 1 passes the craters named
+  along its way, Yutu-2 continues to the published distance, Pragyan follows
+  the described order of drives. The last leg of each LRV and the walks
+  between module, experiments and rover on Apollo 15, 16 and 17 belong here.
 
-Not yet included: LRV routes of Apollo 15 and 16 (no station table found),
-Yutu-2 and Pragyan (no LROC position in the dataset), flags and small
-hardware. Impact sites (Ranger, S-IVB, GRAIL, LCROSS, crashed landers) are
+Between the published points the way is an interpolation, so the drawn tracks
+are shorter than the odometers.
+
+| Vehicle | Drawn | Driven |
+|---|---|---|
+| Apollo 15 LRV | 19.9 km | 27.8 km |
+| Apollo 16 LRV | 20.4 km | 26.7 km |
+| Apollo 17 LRV | 29.9 km | 35.9 km |
+| Lunokhod 1 | 6.2 km | 10.5 km |
+| Lunokhod 2 | 28.2 km | 39.1 km |
+| Yutu | 112 m | 114 m |
+| Yutu-2 | 496 m | 502 m by October 2020 |
+| Pragyan | 84 m | 101 m |
+
+Not yet included: work around the LRV at each stop, Yutu-2 after October 2020,
+flags and small hardware. Impact sites (Ranger, S-IVB, GRAIL, LCROSS, crashed landers) are
 listed but not drawn.
 
 ## Placement
@@ -59,8 +87,8 @@ derives a `Placement` per craft and rebuilds the track ribbons.
   stored as float metres up to 2,400 km from the anchor, and its transformed
   surface lies within that margin. Wheel tracks have their real width and
   gauge (LRV 0.23 m at 1.83 m, Lunokhod 0.30 m at 1.60 m, Yutu 0.15 m at
-  1.16 m); astronaut paths are 0.55 m. Vehicle routes also have a 6 m band
-  that fades in between 300 m and 1.5 km, where the true tracks are far below
+  1.16 m, Pragyan 0.08 m at 0.58 m); astronaut paths are 0.55 m. Vehicle
+  routes also have a 6 m band that fades in between 300 m and 1.5 km, where the true tracks are far below
   a pixel.
 * A still away from Copernicus waits until the streamed STRATA frontier stops
   changing. A partly refined, coarse cluster can lie tens of metres above the
@@ -68,11 +96,11 @@ derives a `Placement` per craft and rebuilds the track ribbons.
 
 ## Models
 
-[Craft.h](../tools/reproduce/lunar/Craft.h) builds 17 procedural models at
+[Craft.h](../tools/reproduce/lunar/Craft.h) builds 18 procedural models at
 published dimensions: Apollo LM descent stage, LRV, ALSEP central station
 with its RTG, seismometer, retroreflector and SEP, Lunokhod, Surveyor, Luna
 sample-return and rover descent stages, Chang'e landers with and without a
-rover ramp, Yutu, Vikram, SLIM, Nova-C and Blue Ghost. They carry the parts
+rover ramp, Yutu, Pragyan, Vikram, SLIM, Nova-C and Blue Ghost. They carry the parts
 that read from a few metres: wire-mesh wheels with chevrons (LRV), spoked
 wheels with grousers (Lunokhod, Yutu), double wishbones and rocker-bogies,
 legs with shock absorbers, secondary struts and footpads, solar arrays with
