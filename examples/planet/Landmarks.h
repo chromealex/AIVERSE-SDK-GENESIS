@@ -6,7 +6,7 @@ struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1;
 inline constexpr std::array kLandmarks{
     Landmark{"basil",55.75252,37.62309,0,36,1.f},
     Landmark{"notredame",48.8530165,2.3499099,24.57,26,1.f},
-    Landmark{"kremlin",55.752509,37.621357,-47.094,11,1.f},
+    Landmark{"kremlin",55.752509,37.621357,-47.094,11,.7f},
     Landmark{"eiffel",48.8582603,2.2945005,-45.8,75,.15f},      // lit at night only as the city lights it: its light show has an author
     Landmark{"tokyotower",35.6585908,139.7454460,34,45,.8f},
     Landmark{"esb",40.7484420,-73.9856589,-60.93,30,.35f},
