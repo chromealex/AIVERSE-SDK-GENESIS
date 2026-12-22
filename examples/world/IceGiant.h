@@ -40,10 +40,11 @@ float iceShade(vec3 n,vec3 sun,float mu,float w){          // light left on the 
     // For the volume, before the matter: aShare.w is the base, aWell.w the white as it comes out of the sheets.
     static constexpr const char* kVolume=R"(
 float iceHere=0.;
-vec4 icePatch(vec4 P){ iceHere=0.; if(aShare.w<=0.) return P; float k=clamp((P.r-aShare.w*P.b)/(aWell.w*(1.-aShare.w)),0.,1.); iceHere=smoothstep(.05,.85,k); P.rgb=max((P.rgb-k*aWell.w)/max(1.-k,.3),P.rgb*.25); return P; }
+vec3 iceLean(vec3 p,float h){ return aShare.w>0.&&h>aDeck[0].x?p+(uEast*1.7+uNorth*.6)*(h-.5*(aDeck[0].x+aDeck[0].y)):p; }      // ice falls and the wind carries it off: threads lean, no curtains
+vec4 icePatch(vec4 P){ iceHere=0.; if(aShare.w<=0.) return P; float k=clamp((P.r-aShare.w*P.b)/(aWell.w*(1.-aShare.w)),0.,1.); iceHere=smoothstep(.05,.85,k); vec3 usual=aWell.w*vec3(aShare.w*.70,.56,.70); P.rgb=mix(max((P.rgb-k*aWell.w)/max(1.-k,.3),usual*.4),usual,smoothstep(.35,.75,k)); return P; }      // under a closed cloud the map says nothing of the deck
 float iceDeck(float g){ return aShare.w>0.?clamp(g/(aWell.w*.56),.3,1.3):1.; }          // the dark spots and the hood stay in the deck
 float iceLens(float u,float big,float mid,float fine){     // threads and lenses of ice with ragged lower edges
-  float v=(u-.38-.30*big)/.36; return smoothstep(.12,1.35,iceHere*1.6+(mid-.5)*1.25-v*v*1.05-fine*.85)*smoothstep(0.,.12,u)*smoothstep(1.,.86,u)*1.25*smoothstep(.02,.12,iceHere); }
+  float v=(u-.30-.30*big-.55*(mid-.5))/(.12+.26*iceHere); return smoothstep(.12,1.5,iceHere*1.35+(mid-.5)*1.5-v*v*.8-fine*1.2)*smoothstep(0.,.12,u)*smoothstep(1.,.86,u)*1.25*smoothstep(.02,.12,iceHere); }
 )";
 };
 

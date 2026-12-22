@@ -36,6 +36,8 @@ int main(int argc, char** argv) {
             const Vec east=std::fabs(up.y)>.99999 ? Vec{0,0,1} : planet::normalize(planet::cross({0,1,0},up)), rim=ground(planet::normalize(g+east*(h.rim()*1.12/R))); const auto w=Storms::near(storms,rim,up,R,flat,0,ground);
             check(Storms::lift(w)>h.wall*.6 && Storms::lift(w)<=h.wall,body+h.id+": no wall round it");
         }
+        const auto sky=Storms::sky(storms,R,flat);
+        for (std::size_t i=0;i<storms.size();++i) check(sky.shape[i].x>0 && sky.more[i].z>0 && sky.wall[i].z>0 && sky.at[i].w>0,body+storms[i].id+": does not reach the ball");
         // Neighbours leave each other their eyes.
         for (std::size_t i=0;i<storms.size();++i) for (std::size_t j=0;j<i;++j) if (storms[i].eye>0 && storms[j].eye>0) {
             const double d=planet::length(ground(Storms::place(flat,storms[i].lat,storms[i].lon))-ground(Storms::place(flat,storms[j].lat,storms[j].lon)))*R; check(d>(storms[i].high+storms[j].eye)/2,body+storms[i].id+" lies on "+storms[j].id);

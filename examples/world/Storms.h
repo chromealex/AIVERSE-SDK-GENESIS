@@ -57,8 +57,8 @@ struct Storms {
     static Sky sky(const std::vector<Hurricane>& all, double radius, double flat) {
         Sky s{}; const std::size_t n=std::min(all.size(),kMost);
         for (std::size_t i=0;i<n;++i) {
-            const auto& h=all[i]; const Vec a=place(flat,h.lat,h.lon); const double y=a.y/(1-flat), here=radius/std::sqrt(a.x*a.x+y*y+a.z*a.z); s.at[i]=pack(a,h.high/2/here);      // the poles are nearer to the middle
-            s.shape[i]={float(h.wide/h.high),float(h.spin),float(h.eye/h.high),float(h.kind)};
+            // The poles are nearer to the middle.
+            const auto& h=all[i]; const Vec a=place(flat,h.lat,h.lon); const double y=a.y/(1-flat), here=radius/std::sqrt(a.x*a.x+y*y+a.z*a.z); s.at[i]=pack(a,h.high/2/here); s.shape[i]={float(h.wide/h.high),float(h.spin),float(h.eye/h.high),float(h.kind)};
             s.tint[i]={float(h.tint[0]),float(h.tint[1]),float(h.tint[2]),float(h.tint[3])}; s.more[i]={0,float(h.eye>0 ? h.inner/h.eye : 0),float(h.shown),float(h.core)}; s.wall[i]={float(h.wall),float(h.depth),float(h.rim()),0};
         }
         return s;
@@ -113,15 +113,15 @@ vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
       curl+=ring*(.55+.5*streak)+arm*.40+streak*.5*in_*smoothstep(1.,1.3,x)-hole*(.75-.9*puffs-.25*streak);
       dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.5*streak+1.6*puffs),1.),uStormTint[i].a*hole*(1.-.35*puffs)); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*.22*(1.-smoothstep(1.,1.6,r))*step(1.,x)); }
     else if(kind<1.5){ curl+=streak*.35*in_; dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.35*streak),1.),uStormTint[i].a*(1.-smoothstep(.55,1.05,r+rag*.1))); }
-    else if(kind<2.5){ float o=1.-smoothstep(.62,1.08,r+rag*.07),c=M.w*(1.-smoothstep(.16,.42,r+rag*.12+streak*.08)); dye=mix(dye,vec4(mix(uStormTint[i].rgb*(1.+.16*streak*smoothstep(1.,.6,r)),vec3(.62,.74,.80),c),1.),max(uStormTint[i].a*o,c)); curl+=c*.7; }
+    else if(kind<2.5){ float o=1.-smoothstep(.62,1.08,r+rag*.025),c=M.w*(1.-smoothstep(.16,.42,r+rag*.12+streak*.08)); dye=mix(dye,vec4(mix(uStormTint[i].rgb*(1.+.16*streak*smoothstep(1.,.6,r)),vec3(.62,.74,.80),c),1.),max(uStormTint[i].a*o,c)); curl+=c*.7; }
     else { float o=smoothstep(.10,.95,1.-r+n1.x*.35+noised(vec3(s*vec2(3.,5.),4.),904u).x*.6+noised(vec3(s*vec2(9.,19.),6.),905u).x*.35); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*o); curl+=o*.8; } }
   return q; }
-// The jet with six corners round Saturn's north pole. jet: sine of its latitude.
+// The jet with six corners round Saturn's north pole, about 2900 km wide. jet: sine of its latitude.
 void stormHex(vec3 u,inout vec3 q,inout vec4 dye,inout float curl,float jet){ if(jet<=0.||u.y<.85) return;
   float ro=length(u.xz),R=sqrt(1.-jet*jet),f=atan(u.z,u.x),k=abs(fract(f*.9549297)-.5)*1.0471976,g,on=smoothstep(.35,.85,ro/R)*(1.-smoothstep(1.25,1.9,ro/R)); g=mix(1.,mix(cos(k)/.9549,1.,.12),on);   // corners a little round
   float x=ro*g/R; q.xz*=g; float n=noised(vec3(u.xz/max(ro,1e-4)*7.,x*46.),911u).x,fine=noised(vec3(u.xz/max(ro,1e-4)*11.,x*150.),912u).x;      // clouds drawn out along the jet
-  float jetline=exp(-pow((x-1.)/.022,2.)),edge=exp(-pow((x-.945)/.020,2.)),out_=exp(-pow((x-1.09)/.035,2.)),in_=1.-smoothstep(.95,1.,x); float near_=smoothstep(.45,.9,x)*(1.-smoothstep(1.2,1.7,x));
-  curl+=(n*.55+fine*.35)*near_-jetline*.75+edge*.45+out_*.30; dye=mix(dye,vec4(.30,.27,.20,1.),in_*.42*(1.-dye.a)); dye=mix(dye,vec4(.17,.125,.07,1.),jetline*.6); }
+  float jetline=exp(-pow((x-1.+n*.02)/.075,2.)),edge=exp(-pow((x-.90+n*.02)/.045,2.)),out_=exp(-pow((x-1.13)/.05,2.)),in_=1.-smoothstep(.88,1.02,x); float near_=smoothstep(.45,.9,x)*(1.-smoothstep(1.2,1.7,x));
+  curl+=(n*.55+fine*.35)*near_-jetline*(.38+.5*fine)+edge*.25+out_*.22; dye=mix(dye,vec4(.30,.27,.20,1.),in_*.42*(1.-dye.a)); dye=mix(dye,vec4(.17,.125,.07,1.),jetline*.40); }
 // How the walls light and shade a place of the ball. n: up there, s: towards the sun.
 float stormLight(vec3 u,vec3 n,vec3 s){ float day=1.; for(int i=0;i<int(uStorm.w+.5);i++){ vec4 A=uStormAt[i],B=uStormShape[i],W=uStormWall[i]; if(B.w>.5||B.z<=0.) continue; vec3 v=u-A.xyz; float e=B.z*A.w; if(dot(v,v)>e*e*1.6) continue; vec3 E,N; stormAxes(i,E,N);
     vec2 x=vec2(dot(v,E),dot(v,N))/e,to=vec2(dot(s,E),dot(s,N)); float l=max(length(to),1e-4),r=length(x),soft=max(.42*(W.x+W.y),1.2e4)/W.z; to/=l;
