@@ -32,6 +32,7 @@ struct Look {
     std::uint64_t seed=0;
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
+    double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
     Wood wood;                                       // where canopy
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
@@ -142,6 +143,7 @@ public:
     }
     const Wood* wood() const override { return look.canopy ? &look.wood : nullptr; }
     bool slabby() const override { return paved; }
+    double cobbles() const override { return look.cobbles; }
     Climate climate(Vec direction) const override {
         std::array<Vec,kLanes> d;
         d.fill(normalize(direction));
