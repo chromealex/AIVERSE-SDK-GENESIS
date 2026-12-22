@@ -148,7 +148,8 @@ class Atlas {
 
   /* ----- marks above the picture ----- */
   see(p) { const a = this.v.axes, r = add(p, this.v.eye, -1), w = -dot(r, a.z), x = dot(r, a.x) / (Math.abs(w) * a.th * a.asp) + a.ox, y = dot(r, a.y) / (Math.abs(w) * a.th) + a.oy; return { x: (x * .5 + .5) * this.W, y: (.5 - y * .5) * this.H, d: len(r), back: w <= 0 }; }
-  behind(p) { const e = this.v.eye, d = add(p, e, -1), l = len(d), u = mul(d, 1 / l), R = this.v.R * .9985, b = dot(e, u), q = b * b - (dot(e, e) - R * R); return !(q <= 0 || -b - Math.sqrt(q) < 0) && -b - Math.sqrt(q) < l * .9999 - 1; }
+  // The ball that hides is as low as the lower end of the line: places beyond the horizon are gone also from the ground and under water.
+  behind(p) { const e = this.v.eye, d = add(p, e, -1), l = len(d), u = mul(d, 1 / l), G = len(e) - this.v.altitude, R = Math.min(len(e), len(p), Math.abs(G - this.v.R) < this.v.R * .02 ? G : this.v.R) - 100, b = dot(e, u), q = b * b - (dot(e, e) - R * R), at = -b - Math.sqrt(Math.max(q, 0)); return q > 0 && at > 0 && at < l; }
   rough(dir) { const v = this.v; if (!v.z) return 0; const w = v.g.width, h = w / 2, x = Math.floor((Math.atan2(-dir[2], dir[0]) / TAU + .5) * w) % w, y = clamp(Math.floor((.5 - Math.asin(clamp(dir[1], -1, 1)) / Math.PI) * h), 0, h - 1); return Math.max(v.z[y * w + x], 0); }
   after() {
     const v = this.v, W = this.W = this.layer.clientWidth, H = this.H = this.layer.clientHeight, s = this.sea; if (!W || !v.axes) return; if (this.wet !== !!s) { this.wet = !!s; this.box.classList.toggle("sunken", this.wet); this.refresh(); }
