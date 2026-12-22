@@ -94,7 +94,7 @@ try {
   const count = async sel => page.locator(sel).count();
   const text = async sel => page.locator(sel).first().innerText();
   // Catalogue planet: verdict and climate at once.
-  await page.waitForSelector('.genesis-exo-name', { timeout: 15000 });
+  await page.waitForSelector('.genesis-exo-name', { timeout: 15000 }).catch(e => { throw new Error(e.message + '\n' + errors.join('\n')); });
   if (!/TRAPPIST-1 e/.test(await text('.genesis-exo-name'))) fail('should open TRAPPIST-1 e');
   if (await count('select[data-key="planet"] option') < 16) fail('catalogue should list the measured planets');
   if (await count('.genesis-factbox') < 10) fail('climate facts missing');
