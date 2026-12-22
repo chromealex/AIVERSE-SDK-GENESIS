@@ -75,6 +75,11 @@ foreach(check IN ITEMS morph_axial_budget morph_axial_geometry morph_grass_geome
            "${CMAKE_SOURCE_DIR}/tests/${check}.py" "$<TARGET_FILE:morph>")
   set_tests_properties(${check} PROPERTIES LABELS "morph;q1" PROCESSORS 2)
 endforeach()
+# The Earth's heights for the viewer (examples/atlas/heights.js), on made-up tiles, without the network.
+find_program(GENESIS_NODE node)
+if(GENESIS_NODE)
+  add_test(NAME heights COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/heights.mjs")
+endif()
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
 # Materials close up for the site: the engine's own MACRO profiles and shader (docs/macro-materials.md).
 add_executable(genesis_macro tools/macro/Export.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
