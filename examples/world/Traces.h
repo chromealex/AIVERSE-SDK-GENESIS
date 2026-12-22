@@ -6,6 +6,7 @@
 // It is a drawing on the map and not a thing: nothing hides it but the round of the Earth, and near the ground it is gone.
 #include "Air.h"
 #include "Layer.h"
+#include "engine/render/Shaders.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

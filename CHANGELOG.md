@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: six places of air and space disasters can be looked at close up ([docs/places.md](docs/places.md)): the Hindenburg over Lakehurst in true size, the runway of Los Rodeos and the memorial on Mesa Mota, the memorial of flight 123, the searched sea floor and finds of MH370, the radar points of Challenger, the strip of Columbia.
 - World viewer on AIVERSE: cities closer to photographs of the same places ([docs/cities.md](docs/cities.md)): true roofs and chimneys as far as houses are seen, sheet iron and coloured plaster in Russian towns, shutters, twin carriageways of the right width, cars, people, signs and furniture in the streets.
 - World viewer on AIVERSE: [famous buildings](docs/landmarks.md) stand in the cities with models of their own (St Basil's, the Kremlin, Notre-Dame, the GUM, the Historical Museum and the Kazan cathedral on Red Square, the Palais de Chaillot, the Dome of the Invalides, the Eiffel and Tokyo towers, three skyscrapers of New York, Lagos, Amsterdam, Tver): `examples/world/Landmarks.h`, `tools/landmarks`, sixteen stuffs, five levels of detail.
 - Site: the small globe with the place under the camera stands bottom right on wide screens and no longer covers the scale of depth and its note under water ([docs/site.md](docs/site.md)).

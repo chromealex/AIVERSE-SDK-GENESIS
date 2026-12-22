@@ -554,7 +554,7 @@ inline Flat flat(const Cell& c) {
         fill(a.rings,k,a.kind<=Pitch ? 80 : a.kind==Plaza ? (stones ? 50 : 40) : a.kind==Parking ? 0 : 120);
     }
     for (const auto& a:c.patches) if (a.kind==Water) fill(a.rings,sea,255);
-    for (const auto& a:c.patches) if (a.made) fill(a.rings,a.paint,a.look);
+    for (const auto& a:c.patches) if (a.made && a.look!=20) fill(a.rings,a.paint,a.look);
     close(Flat::Areas);
     // A way over a paved square is the square itself.
     const auto onSquare=[&](const Road& r) { if (r.way<Service || r.way>Footway || r.earth || r.line.empty()) return false; const Point p=r.line[r.line.size()/2]; for (const auto& a:c.patches) if (a.kind==Plaza) { bool in=false; for (const auto& o:a.rings) for (std::size_t i=0,j=o.size()-1;i<o.size();j=i++) if ((o[i].y>p.y)!=(o[j].y>p.y) && p.x<double(o[j].x-o[i].x)*(p.y-o[i].y)/double(o[j].y-o[i].y)+o[i].x) in=!in; if (in) return true; } return false; };
@@ -601,6 +601,7 @@ inline Flat flat(const Cell& c) {
         }
     }
     for (const auto& r:c.roads) if (r.crossing && !r.bridge) { for (double s=-1.4;s<1.5;s+=.35) dashes(r.line,s,.5,.55,.36); }
+    for (const auto& a:c.patches) if (a.made && a.look==20) fill(a.rings,a.paint,a.look);        // paint of a place lies on its asphalt
     close(Flat::Marks);
     for (const auto& q:c.cars) if (q.kind<Lamp) {        // seen from above; the models stand on them
         const auto* k=kCars[q.kind]; const double a=k[0]*.47/unit, b=k[1]*.46/unit; const auto box=[&](double x0, double x1, double w, Color t) { const auto v=[&](double u, double s) { return vertex(q.at.x+q.dx*u-q.dy*s,q.at.y+q.dy*u+q.dx*s,t,20); }; const auto A=v(x0,-w), B=v(x1,-w), C=v(x0,w), D=v(x1,w); for (const auto i:{A,B,C,C,B,D}) f.index.push_back(i); };
