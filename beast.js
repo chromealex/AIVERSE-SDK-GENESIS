@@ -8,9 +8,10 @@ export async function mount({canvas,bodies,calm,star}){
   const {scene}=world(gl,{star,sun:[-.5,.5,.72],power:5,low:[.93,.76,.62],top:[.30,.42,.62],soil:[.45,.36,.27],tint:[1,.95,.88],height,reach:4,phone});
   scene.add(stones(phone?18:42,k=>{const a=rnd()*6.28,d=3.6+rnd()*rnd()*26;return [Math.cos(a)*d*1.2,-Math.abs(Math.sin(a))*d+1.2,.08+rnd()*rnd()*.75];},height,[.92,.88,.82],rnd));
   const rod=pole();scene.add(rod);
-  const cam=new THREE.PerspectiveCamera(30,1,.05,600),herd=new Map();let now=null,scale=1,turn=-.62,tilt=0,time=0,last=0,on=false,raf=0,grab=null,want=null;
+  const cam=new THREE.PerspectiveCamera(30,1,.05,600),herd=new Map();let now=null,scale=1,turn=-.62,tilt=0,time=0,last=0,on=false,raf=0,grab=null,want=null,rest=0;
   async function get(k){if(!herd.has(k))herd.set(k,body(bodies[k].coat,bodies[k].ground).then(b=>{b.play('Idle','Walk');b.box.visible=false;scene.add(b.box);return b;}));return herd.get(k);}
-  async function show(k,s){want=k;scale=s;const b=await get(k);if(want!==k)return;if(now&&now!==b)now.box.visible=false;now=b;b.box.visible=true;ask();}
+  async function show(k,s){want=k;scale=s;const b=await get(k);if(want!==k)return;if(now&&now!==b)now.box.visible=false;now=b;b.box.visible=true;ask();
+    if(!rest)rest=setTimeout(()=>Object.keys(bodies).forEach(get),1500);}   // the other bodies, once the first one stands
   function draw(){
     const W=canvas.clientWidth,H=canvas.clientHeight,tall=W/H<1;cam.aspect=W/H;cam.fov=tall?40:30;
     if(now){now.mixer.setTime(time);now.box.scale.setScalar(scale);now.box.rotation.y=turn;}
@@ -25,5 +26,5 @@ export async function mount({canvas,bodies,calm,star}){
   for(const n of ['pointerup','pointercancel'])canvas.addEventListener(n,()=>{grab=null;});
   new ResizeObserver(size).observe(canvas);size();
   new IntersectionObserver(es=>{on=es[es.length-1].isIntersecting;ask();}).observe(canvas);
-  return {show,ready:Promise.all(Object.keys(bodies).map(get)),draw};
+  return {show,draw};
 }

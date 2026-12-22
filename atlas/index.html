@@ -520,7 +520,7 @@ async function open3d(url,s){
     let mixer=null;if(g.animations.length){mixer=new THREE.AnimationMixer(g.scene);const clip=g.animations.find(a=>/^(Walk|Swim|Flap|Slither|Glide)$/.test(a.name))||g.animations[0];mixer.clipAction(clip).play();}
     note.remove();stage.prepend(r.domElement);
     const clock=new THREE.Clock();let on=true;
-    const loop=()=>{if(!on)return;requestAnimationFrame(loop);if(mixer)mixer.update(clock.getDelta());ctl.update();r.render(scene,cam);};loop();
+    const loop=()=>{if(!on)return;requestAnimationFrame(loop);if(document.body.classList.contains('diving'))return;if(mixer)mixer.update(clock.getDelta());ctl.update();r.render(scene,cam);};loop();
     viewer={paint:painter(THREE,g.scene,s),dispose(){on=false;r.dispose();}};const vb=$('#v3d');if(vb)vb.remove();
   }catch(e){note.textContent='3D не загрузилось: '+e.message+'. Откройте страницу через веб-сервер (python3 -m http.server).';}
 }
