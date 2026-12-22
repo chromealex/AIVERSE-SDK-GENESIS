@@ -112,7 +112,7 @@ void main(){
     vec3 w=waves(at,pix); vec3 N=normalize(uUp-uEa*w.x-uNo*w.y);
 #endif
     float far=smoothstep(120.,20.,pix*60.);
-    vec3 r=refract(d,-N,1.333), es=uEcam*exp(min(uKd*uDepth,vec3(80.))); float m=dot(uUp,uSun); vec3 sky=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float c0=max(dot(d,N),0.), F=1.;
+    vec3 r=refract(d,-N,1.333), es=uEcam*exp(min(uKd*uDepth,vec3(60.))); float m=dot(uUp,uSun); vec3 sky=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float c0=max(dot(d,N),0.), F=1.;
     vec3 m0=reflect(d,N); m0-=uUp*max(dot(m0,uUp)+.02,0.); vec3 under=haze(normalize(m0),1e3,es,.0)*1.15;
     if(dot(r,r)>.5){ float ci=c0, ct=dot(r,N), a=(1.333*ci-ct)/(1.333*ci+ct), b=(1.333*ct-ci)/(1.333*ct+ci); F=clamp(.5*(a*a+b*b),0.,1.); float up2=max(dot(r,uUp),0.), cs=max(dot(r,uSun),0.);
       vec3 S=sky*mix(3.,1.3,pow(up2,.45))+es*.3183*(pow(cs,900.)*60.+pow(cs,60.)*2.6+pow(cs,8.)*.5); L=mix(S*2.6,under,F); } else L=under;
