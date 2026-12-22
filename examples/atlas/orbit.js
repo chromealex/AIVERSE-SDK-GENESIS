@@ -363,8 +363,9 @@ float cloudD(vec3 p,float r,float far,out float hf){ vec3 n=p/r; float a=r-uRg; 
   float d1=fluff(p+vec3(0,uDrift*uRg,0),190000.), d2=fluff(p.zxy,53000.); float e=(d1-.5)*.75+(d2-.5)*.55; if(far<3e6) e+=(fluff(p.yzx,15000.)-.5)*.42; if(far<2.5e5) e+=(fluff(p,3900.)-.5)*.30;
   float top=mix(.35,1.,smoothstep(.1,.9,c+e*.4)); float prof=smoothstep(0.,.12,hf)*smoothstep(top,top*.55,hf);
   float q=clamp(c*1.02+e*smoothstep(0.,.3,c)*(.62-.25*c)-.17,0.,1.); return q*q*(.35+.65*q)*mix(1.,.35+1.3*d2*d1*2.,smoothstep(.3,.9,q))*prof*uCover; }
+// The Milky Way shows only from the ground at night: an exposure for a sunlit planet does not catch it.
 vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<2;k++){ float s=k==0?90.:190.; vec3 q=d*s; ivec3 i=ivec3(floor(q)); vec3 f=q-vec3(i); uint h=hsh(i,uint(400+k)); vec3 r=h3(h); float m=h1(h); if(m>.955){ vec3 z=normalize(vec3(i)+.2+.6*r)*s; float e=length(z-q); float b=pow((m-.955)*22.2,14.)*1.6+.012; c+=b*exp(-e*e*(k==0?140.:52.))*mix(vec3(1.,.78,.6),vec3(.7,.83,1.2),r.y); } }
-  float band=exp(-pow(dot(d,normalize(vec3(.42,.78,-.46)))*3.2,2.)); vec4 z=noised(ivec3(0),d*4.+7.,9u), y=noised(ivec3(0),d*13.,10u); return c+vec3(.011,.0105,.012)*band*max(0.,.55+z.x+.5*y.x); }
+  float band=exp(-pow(dot(d,normalize(vec3(.42,.78,-.46)))*3.2,2.)); vec4 z=noised(ivec3(0),d*4.+7.,9u), y=noised(ivec3(0),d*13.,10u); return c+(uStars-.75)*4.*vec3(.011,.0105,.012)*band*max(0.,.55+z.x+.5*y.x); }
 void main(){
   float z=texture(uDepth,vUv).r; vec4 q=uInv*vec4(vUv*2.-1.,1.,1.); vec3 d=normalize(q.xyz/q.w); bool sky=z>=1.; float tEnd=1e30; vec3 L=vec3(0);
   if(!sky){ vec4 p=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); tEnd=length(p.xyz/p.w)/uK; L=texture(uColor,vUv).rgb; }
