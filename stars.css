@@ -14,3 +14,4 @@
 .far-paper .ways{display:flex;flex-wrap:wrap;gap:8px 24px}.far-paper .ways a{color:#fff}
 .reading:has(.far-paper) .gauges{display:none}
 @media(max-width:1100px) and (min-width:821px){.seek .chips{gap:5px;margin-top:8px}.seek .chips button{padding:0 9px;font-size:13px;min-height:32px}.seek p{margin-top:6px}.stars .wheel{top:310px}}
+@media(min-width:821px) and (max-width:1240px){.explore:has(#sets>:nth-child(3)) .seek{top:178px}.explore.stars:has(#sets>:nth-child(3)) .wheel{top:350px}}      /* the line of sets takes two rows */

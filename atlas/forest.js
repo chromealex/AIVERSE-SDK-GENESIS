@@ -176,7 +176,7 @@ const methods = {
   },
   // Models and pictures of plants, fetched when the camera comes down to a living world.
   plants() {
-    if (!this.wants || this.plantsReady) return this.plantsReady; const g = this.g, gl = this.gl, base = this.o.plants || HERE + "plants/", pics = this.leafPics = this.leafPics || {};
+    if (!this.wants || this.plantsReady) return this.plantsReady; const g = this.g, gl = this.gl, base = this.o.plants || HERE + "../world/plants/", pics = this.leafPics = this.leafPics || {};
     const get = async n => { const r = await fetch(base + n); if (!r.ok) throw new Error(n + ": " + r.status); return r.blob(); }, img = async (n, o) => { if (pics[n]) return; const b = await createImageBitmap(await get(n + ".webp"), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); if (!this.dead && !pics[n]) pics[n] = this.texture(b.width, b.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, b, o); };
     const kinds = g.plants.canopy ? [[this.species, 1, 1, 1, 1], ...WITH[this.species]] : [], names = kinds.map(k => k[0]), terra = names.some(n => n !== "palm"), old = names.includes("palm"), lawn = g.plants.ground && this.tall;
     const need = [...(terra ? [["leaves", 7], ["leaves-relief", 7]] : []), ...(old || lawn ? [["foliage", 7], ["relief", 7]] : []), ...[...new Set(names.map(n => n === "palm" ? "bark" : n === "spruce" ? "bark-spruce" : "bark-oak"))].map(n => [n, 9, true])];
