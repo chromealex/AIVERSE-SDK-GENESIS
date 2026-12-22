@@ -23,8 +23,8 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 | Минералы и цвет грунта, снег, дюны | Тон грунта внутри одной породы |
 
 Наблюдать поверхность экзопланет нельзя: подпись `view.caption` каждый раз говорит, что условно. У Земли
-рельеф измерен (NASA, 8 бит, шаг 24,8 м; береговая линия по маске суши, глубины по палитре ETOPO1), леса, травы,
-ледники и цвет пустынь сняты спутниками; климат и облака посчитаны моделью.
+рельеф измерен ([ниже](#высоты-земли)), леса, травы, ледники и цвет пустынь сняты спутниками; климат и облака
+посчитаны моделью.
 
 | Планета | По измерениям | Источник (карты USGS Astrogeology в общественном достоянии) |
 |---|---|---|
@@ -59,6 +59,50 @@ project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ES
 `src/Globe.h`: плиты и пояса гор на столкновениях, реки размывают рельеф (stream power, Braun & Willett 2013);
 у малых сухих миров вместо плит щиты, рифт и кратеры. Дождь приходит от моря, облака вытянуты ветром ячеек и
 циклонов. Это только картинка: в симуляцию ничего не возвращается, результат не зависит от числа потоков.
+
+## Высоты Земли
+
+`examples/atlas/heights.js` подгружает измеренные высоты по частям, от грубых к подробным, и `orbit.js` строит на них
+грунт. Плитка ждёт свои высоты до 1,5 с, потом печётся по тому, что есть, и плавно меняется, когда они пришли. Без
+сети или при сбое остаётся карта `height.bin` с шагом 20 км. На высоте больше 2500 км ничего не загружается.
+
+```js
+await view.heightAt(27.988, 86.925);   // {height: 8788, water: null, step: 30, survey: {name: "Everest", height: 8849}}
+const earth = GenesisHeights.open({base: "heights/"}); await earth.at(lat, lon);   // то же без просмотрщика
+```
+
+`height` — метры над уровнем моря, дно со знаком минус; `water` — уровень воды в этом месте или `null` на суше;
+`step` — расстояние между измерениями, метры. Без сети обещание отклоняется. Мельче `step` рельеф дорисован, об этом говорит `view.caption`.
+
+| Где | Источник | Шаг |
+|---|---|---|
+| Суша от 60° ю. ш. до 60° с. ш. | SRTM, EU-DEM; местами 3DEP, данные Австрии, Норвегии, Канады, Австралии и других | 30 м, местами 2–20 м |
+| Арктика | ArcticDEM | 5 м |
+| Лёд Антарктиды и Гренландии | Copernicus DEM GLO-90, осреднён | 2 км |
+| Дно морей | ETOPO1 | 2 км |
+| Сибирь и острова без съёмки точнее | GMTED2010 | 250 м |
+
+Плитки — открытый набор [Terrain Tiles](https://registry.opendata.aws/terrain-tiles) (Mapzen, AWS Open Data), без ключа и
+оплаты; браузер берёт их прямо из хранилища AWS, на сайте их нет. [Условия источников](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) требуют
+подписи: она в `GenesisHeights.CREDITS` и в `NOTICE`. В папке `examples/atlas/heights/` (3 МБ) лежит то, чего в плитках нет:
+
+- поверхность льда: под Гренландией и Антарктидой в крупных плитках высота скального ложа;
+- поправка ArcticDEM: в плитках он отсчитан от эллипсоида, это до 70 м выше уровня моря;
+- суша ниже уровня моря, уровни Каспия (−27 м) и Мёртвого моря (−411 м, съёмка 2000 года; сейчас озеро ниже);
+- 58 вершин и впадин по геодезическим измерениям: сетка 30 м срезает острую вершину на 5–540 м.
+
+Собирает её и `examples/planets/earth-relief.bin` скрипт `tools/globe/earth_heights.py`.
+
+Сверка: высшая или низшая точка модели у 55 из 58 мест отличается от измеренной не больше чем на 13 м (Винсон
+на 55 м, впадины Милуоки и Моллой на 90 м); это работа поправок, сами плитки ниже. Без поправок: Москва 148 м, Лхаса 3652 м, Восток
+3492 м (3488), Купол А 4083 м (4093), впадина Ассаль −151 м (−155). Бездна Челленджера −10 935 м задана поправкой, в
+ETOPO1 −10 832 м. Проверка без сети: CTest `heights`.
+
+Снег в горах Земли не измерен: его граница посчитана по широте и высоте (около 3 км в Альпах, 5,8 км у Эвереста), потому что модель
+климата в средних широтах теплее настоящей.
+
+Не измерено или неточно: озёра показаны как ровная суша на высоте воды; береговая линия у отмелей и лагун гуляет до 2 км;
+вулканы и ледники сняты в 2000–2015 годах; выше 85° с. ш. дно по карте с шагом 20 км.
 
 ## Просмотрщик
 
@@ -107,6 +151,18 @@ view.state(); view.home(); view.caption; view.dispose();
 Участки, которые понадобятся на шаг ниже и при повороте, пекутся заранее, пока у видеокарты есть время. Планета после
 рывка мышью вращается по инерции. Просмотрщик не ждёт видеокарту: высота грунта приходит через пару кадров, в очереди
 стоит не больше двух кадров. Если кадр не успевает, падает число пикселей и новых участков за кадр, рельеф остаётся.
+
+### Кратеры
+
+Форму даёт `craters()` в `orbit.js`, по одному слою размеров на октаву: при вдвое меньшем поперечнике кратеров вчетверо больше, как на древней
+поверхности Луны. У каждого свой возраст: свежий глубокий, с острым неровным валом, осыпями на стенках, бугристыми выбросами и светлыми
+лучами, старый стёрт до пологой чаши. Край не бывает кругом: его ведут три шума, привязанные к самому кратеру, каждый десятый вытянут косым ударом.
+Глубина простой чаши — пятая часть поперечника. Начиная с 18 км на Луне (размер обратен силе тяжести, у ледяных тел в семь раз меньше)
+стенки сползают террасами, дно плоское, в середине горка. Воздух не пропускает мелкие тела: на Марсе нет кратеров мельче нескольких
+метров, под воздухом Земли мельче двухсот. Там, где рельеф и цвет не измерены, те же кратеры заполняют размеры от 16 до 65 км, между октавами и картой.
+Места и возраст этих кратеров условны, измерены только крупные на телах с картой высот. Подробности внутри кратера появляются, когда на них
+хватает текселей. Уступы ищет `tools/bench/orbit_ground.mjs`. У астероидов неровный край делает `craters()` в `examples/solar/rock.js`.
+
 Облака с высоты больше 130 км — один слой с восемью октавами деталей, ниже — объёмные.
 
 Плавность на настоящей видеокарте меряет `node tools/bench/orbit_descent.mjs --maps earth/globe`: он сам открывает
@@ -147,6 +203,8 @@ Chrome, спускается колесом до травы и печатает 
 python3 tools/blender/ground.py examples/atlas/ground   # нужен пакет bpy; около 10 минут, --only sand,rock для части
 ```
 
+Виды песка, почвы, камня и снега и всё, что мельче сантиметра, берутся из [макроматериалов](macro-materials.md) на основе MACRO движка.
+
 ## Вода
 
 Поверхность морей живёт в `examples/atlas/water.js`, рядом с `orbit.js`. Волны считаются из спектра ветровых волн
@@ -164,7 +222,7 @@ Elfouhaily (1997) и зыби, преобразованием Фурье на в
 
 ## Ограничения
 
-- Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы, даже на Земле.
+- Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы везде, кроме Земли.
 - У венерианских облаков и глубоких оболочек виден верх облаков, поверхности под оболочкой нет.
 - Нужен WebGL 2 с рендером в `float`; без него страница оставляет `orbit.jpg`.
 
@@ -178,6 +236,42 @@ view option `layers`), registers itself in `window.GenesisLayers` and brings pie
 height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
 The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
 `node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
+
+## Animals: `examples/atlas/fauna.js`
+
+Below 9 km a planet whose stage is `animals` shows herds, and birds or other flyers above them. The planet is divided
+into cells of about 1.3 km; the number of a cell decides whether a herd lives there, which species and how many, so the
+herds stay in place whatever the camera does. A herd needs suitable ground (`life.jpg`, `ground.jpg`), dry and even. The
+animals stand on the heights of the tile that is drawn, cast shadows, graze, look round and walk; flyers circle and flap.
+`WHO` in `fauna.js` says who lives where.
+
+- **Earth: real species in the lands where they live**: plains zebra, savanna elephant, Masai giraffe, American bison,
+  Przewalski's horse, reindeer, red deer, dromedary, guanaco, black kite, turkey vulture. The place of a single herd is
+  drawn, not observed; the lands are rough boxes around the ranges.
+- **Other planets: the grazer, predator and flyer the model works out** (`atlas.json`), always labelled as computed. The
+  model gives sizes, legs, cover and colours. Faces, patterns and feathers are drawn, and `tone` darkens the skin so that
+  it fits the light of the scene.
+- Mars, Venus and every planet below the stage `animals` stay empty. Life under water is not part of this layer.
+
+`view.fauna.near()` lists the herds in sight with their place on the canvas, `await view.fauna.find(body)` gives a view for
+`view.go()`. On the site `examples/site/wildlife.js` makes the button «К животным» and the names from them.
+
+New bodies: `python3 tools/blender/herd_kinds.py OUT`, `python3 tools/blender/herd_birds.py OUT --atlas ATLAS` (both need
+`beasts.py` beside them), then `python3 examples/herds.py OUT --gltfpack GLTFPACK` packs them into `examples/atlas/fauna/`
+(three levels of detail, poses as bone matrices). CTest `planet_fauna` checks the files and the translations.
+
+### Ice: `examples/atlas/ice.js`
+
+The map says where ice lies and how closely it is packed; the layer draws the rest, by seed: floes from 10 km to a metre
+with cliffs of 0.1-0.6 m, leads and young grey ice, pressure ridges of slabs, thermal cracks, sastrugi, ponds of meltwater,
+icebergs over water deeper than 60 m; on land crevasses across the slope, icefalls and swept blue ice; below 2 kPa of air
+polygons of frozen ground; on moons of ice (`ground.kind` is `ice`) double ridges, rafts and blocks. Grains of a
+millimetre are drawn per pixel of the screen below about a metre.
+
+The cells are flat: each size is seen along the axis of its lattice nearest to the zenith, nine neighbours instead of 27, and a
+wavy border runs where that axis changes. `node tools/bench/orbit_bake.mjs --maps <planet>/globe` prints what a tile costs.
+
+What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.
 
 ## Close to the ground: precision and shadows
 
@@ -193,3 +287,25 @@ A cascade of the shadows is a box 16 times as deep as it is wide. What stands ne
 Ground beside the picture casts too (`this.casters`). The light of the sky (`uSkyE`) carries the colour of the star.
 
 `tools/bench/orbit_webkit.swift` walks down to 2 cm in Safari's engine and fails on a black picture.
+
+## The ground in C++ (examples/planet)
+
+The viewer on AIVERSE draws the same planets with a ground worked out on the processor, in worker threads of the page.
+`examples/planet/Tile.h` is the contract: a tile of a cube face, what lies at a point, the class `Surface`.
+`examples/planet/Ground.h` is the ground itself, on the lattices of `Noise.h`, `Open.cpp` makes it from the files above. No renderer, no disk, no JSON
+library: only the standard library, so it builds for wasm as it is.
+
+- The shapes are those of `orbit.js` and `landforms.js`, on the same lattices and with the same seed: a planet keeps its face.
+  Two things are better. Waves wider than a pixel of a measured map are no longer added on top of it, so the shores and
+  plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
+- Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
+  begins below their spacing.
+- Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
+  on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
+- Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
+- Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
+  for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's
+  middle.
+- Speed on one core with 128-bit vectors: a tile of 131 x 131 points takes 12-24 ms on the Earth, 20-40 ms on Mars.
+- `ctest -R planet_ground` checks that tiles meet, that both ways give one ground, that a closer tile only adds detail and
+  that the ground has no steps.

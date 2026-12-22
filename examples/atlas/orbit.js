@@ -7,7 +7,8 @@
  *
  * The maps come from genesis_globe (src/Globe.h, examples/Globe.cpp, docs/globe.md): relief, ice, plants,
  * ground, clouds and globe.json with the planet's air, star and colours. The maps stop at about 20 km a
- * pixel; finer ground is grown here, on the GPU, from noise fixed to the planet:
+ * pixel. The Earth's heights go on from there by measurement, tile by tile (heights.js); everywhere else, and
+ * below 30 m on the Earth, finer ground is grown here, on the GPU, from noise fixed to the planet:
  *
  *   tiles      a cube of quadtrees; every tile bakes its own height, normal and colour once
  *   detail     each octave of the ground belongs to a wavelength, not to a zoom level: coming closer only
@@ -20,7 +21,7 @@
  */
 (function () {
 "use strict";
-const TAU = Math.PI * 2, OCT = 25, L0 = 40960;       // octave k has wavelength L0 / 2^k metres
+const TAU = Math.PI * 2, OCT = 25, BIG = 2, L0 = 40960;       // octave k has wavelength L0 / 2^k metres
 const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
 const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
 
@@ -59,10 +60,11 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *                  mesh.head too, which goes into the fragment shader, so declare them in mesh.vertex.head
  *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile;
  *                  ao, openness to the sky, and lit, share of the star's light, are 1 and go down)
+ *   mesh.light (add to L: E light of the star, sh its shadow, V to the eye, skyL() the sky a mirror shows)
  * The sea has a tile's height 0; its bed is t.bed (water.js), drawn as ground, with the water over it in a program of its own.
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = ["landforms.js", "forest.js", "ground.js", "water.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["landforms.js", "forest.js", "macro/engine.js", "macro.js", "ground.js", "water.js", "ice.js", "fauna.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
 
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
@@ -119,9 +121,13 @@ vec2 mapAt(vec3 d,vec3 n){
 }`;
 const HEIGHT_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform vec2 uFracH,uFracL; uniform vec2 uSize;
-uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
+uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform ivec3 uBigC[${BIG}]; uniform vec3 uBigF[${BIG}]; uniform int uBig; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
 uniform ivec3 uCellW[${OCT}]; uniform vec3 uFracW[${OCT}]; uniform vec3 uWarp[9]; uniform float uWarpOn;   // the same places moved by the warp, and what is left of the warp over a small tile
-uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uAirless,uBend; uniform vec4 uProbe; uniform uint uSeed;
+uniform float uG,uWet,uCrater,uDc,uDmin,uSeaOn,uPlants,uTreeM,uAirless,uBend; uniform vec4 uProbe; uniform uint uSeed;
+// Measured ground (heights.js): height and water level on the grid of this tile or of one above it.
+uniform sampler2D uLand; uniform ivec2 uLandB; uniform vec2 uLandF; uniform float uLandOn,uLandK,uLandM,uLandStep,uShore,uLapse; uniform vec2 uTemp;
+vec4 cr(float t){ return vec4(((2.-t)*t-1.)*t,(3.*t-5.)*t*t+2.,((4.-3.*t)*t+1.)*t,(t-1.)*t*t)*.5; }          // through the samples: a summit keeps its height
+vec4 dcr(float t){ return vec4((4.-3.*t)*t-1.,(9.*t-10.)*t,(8.-9.*t)*t+1.,(3.*t-2.)*t)*.5; }
 layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
 const float L0=${L0}.;
 mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
@@ -130,13 +136,33 @@ float oct(int k,vec3 P,uint s){ float lam=L0/exp2(float(k)); if(lam<uTexel*2.) r
 // The patches of the ground, the same in the height and in the colour; y: their widest waves.
 vec2 mottle(vec3 P){ float n1=oct(4,P,31u)+.5*oct(5,P,32u)+.3*oct(6,P,33u), n2=oct(8,P,34u)+.6*oct(9,P,35u)+.4*oct(10,P,36u), n3=oct(12,P,37u)+.7*oct(13,P,38u)+.5*oct(14,P,39u), n0=oct(0,P,28u)+.7*oct(1,P,29u)+.6*oct(2,P,30u)+.5*oct(3,P,31u); return vec2(n0*.30+n1*.30+n2*.32+n3*.28,n0); }
 /*@height.head*/
-float craters(ivec3 b, vec3 f, vec3 n, uint s, float keep){
-  f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl; float h=0.;
-  for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); vec3 r=h3(q); float a=h1(q); if(a>keep) continue;
-    vec3 c=vec3(o)+(r-.5)*.7-w; float off=dot(c,n); if(abs(off)>.42) continue; c-=n*off;
-    float rad=.07+.13*fract(a*37.7)*fract(a*37.7), t=length(c)/rad; if(t>2.4) continue; float fresh=fract(a*91.3); fresh=.3+.7*fresh;
-    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl*smoothstep(.42,.30,abs(off))*smoothstep(0.,.12*keep+.004,keep-a); }   // the warp turns cells slowly out of the ground: they sink, they are not cut
-  return h; }
+float gn(vec3 p,uint s){ return noised(ivec3(0),p,s).x; }
+float smin(float a,float b,float k){ float m=max(k-abs(a-b),0.)/k; return min(a,b)-m*m*k*.25; }
+// Craters of one octave, 0.2 to 0.4 of a cell across; there are four times more of half the size, as on the Moon.
+// Each has its own age: a fresh one is deep, with a sharp uneven rim, streaked walls, hummocky ejecta and rays; an old one is
+// worn down to a shallow dish. Past uDc metres (18 km on the Moon, less under stronger gravity and in ice) walls slump into
+// terraces round a flat floor with a central peak. x: height in cells, y: tone, z: how freshly the ground was laid here.
+vec3 craters(ivec3 b, vec3 f, vec3 n, uint s, float keep, float lam){
+  f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl, sum=vec3(0);
+  for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); float a=h1(q); if(a>keep) continue; vec3 r=h3(q);
+    vec3 c=w-vec3(o)-(r-.5)*.7; float off=dot(c,n); if(abs(off)>.36) continue; c-=n*off; float d=length(c); if(d>.54) continue;   // past .54 the crater may lie in a cell that is not looked at
+    vec3 e=h3(hsh(i+o,s+101u)), sd=vec3(a*61.7,e.z*43.,e.x*37.); float rad=.2/sqrt(1.+3.*e.x), px=rad*lam/uTexel, seen=smoothstep(.45,1.3,px)*smoothstep(.36,.27,abs(off))*smoothstep(0.,.08*keep+.004,keep-a); if(seen<=0.) continue;
+    float age=pow(e.y,lam>1000.?.8:.5), x=2.*rad*lam/uDc, cx=smoothstep(.6,1.7,x), f1=smoothstep(1.5,4.,px), f2=smoothstep(5.,12.,px);
+    vec3 v=c/max(d,1e-5), p=c/rad; float t=d/rad;
+    if(e.z<.10){ vec3 ax=normalize(cross(n,r-.5+1e-3)); t=length(p+ax*dot(p,ax)*.35); }                        // a flat hit leaves an oval
+    t*=1.+.10*gn(v*1.15+sd,3u)+.05*gn(v*2.7+sd,4u)*f1;                                                       // no rim is a circle: blocks of the crust give way at different places
+    float edge=smoothstep(.25,.9,t)*smoothstep(2.4,1.2,t); if(edge>0.&&f1>0.) t+=edge*(mix(.045,.11,cx)*gn(p*2.3+sd,5u)*f1+(f2>0.?.025*gn(p*6.1+sd,6u)*f2:0.));
+    float worn=age*age*(3.-2.*age), low=pow(max(x,1.),-.7), dep=.33*low*mix(1.,.20,worn), rim=.075*low*mix(1.,.30,worn), tf=mix(mix(.16,.40,worn),.64,cx), tw=t;
+    if(cx>0.&&t>tf&&t<1.){ float st=(t-tf)/(1.-tf), y=st*2.6+1.7*gn(p*1.6+sd,7u)+.5*gn(p*4.1+sd,17u); st-=sin(6.2831853*y)*.050*clamp(.75+1.3*gn(p*2.1+sd,18u),.1,1.)*cx*(1.-worn)*st*(1.-st)*4.*f1; tw=tf+(1.-tf)*st; }   // terraces
+    float in1=rim-(rim+dep)*(1.-pow(tw,1.7))/(1.-pow(tf,1.7)), bed=-dep, out1=rim*pow(max(t,.7),-3.1)*smoothstep(.54,.34,d);
+    if(f1>0.&&t<1.2){ // walls: chutes and slides run down them; the floor is hummocky; a peak of raised rock
+      float wall=smoothstep(tf,mix(tf,1.,.5),t)*smoothstep(1.08,.92,t); if(wall>0.) in1+=wall*(1.-.7*worn)*f1*low*(.030*gn(p*3.7+sd,8u)+(f2>0.?((1.-worn)*.022*gn(v*11.+p*1.6+sd,9u)*max(gn(p*1.7+sd,16u)+.25,0.)+.010*gn(p*9.+sd,15u))*f2:0.));
+      bed+=dep*.14*gn(p*3.4+sd,10u)*f1; if(cx>0.) bed+=cx*mix(1.,.4,worn)*dep*.62*exp(-t*t*30.)*(1.+1.1*gn(p*5.+sd,11u)*f1); }
+    if(f1>0.&&t>.8){ float ej=gn(v*4.3+n*t*.8+sd,12u)+(f2>0.?.7*gn(p*5.3+sd,13u)*f2:0.); out1+=rim*(1.-.7*worn)*.55*ej*smoothstep(.85,1.15,t)*pow(max(t,1.),-2.2)*smoothstep(.54,.34,d)*f1; }
+    float h=smin(-smin(-in1,-bed,(.05+.10*worn)*low),out1,mix(.02,.16,worn)*low+.12/max(px,1.)), inside=smoothstep(1.06,.80,t), young=smoothstep(.38,.08,age);
+    float ray=young*uAirless*smoothstep(.54,.20,d)*(.30*smoothstep(1.9,.8,t)+.55*max(gn(v*3.7+sd,14u)+.12,0.)*smoothstep(.7,1.2,t));
+    sum.x=mix(sum.x,0.,inside*seen*.8)+h*rad*seen; sum.y+=(ray-.42*inside*dep*(1.-t*t*.6))*seen; sum.z=max(sum.z,young*smoothstep(2.2,1.1,t)*seen); }
+  return sum; }
 // Domes in cells: boulders, pebbles, tree crowns. x: height in cells, y: which one.
 vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, float square){
   f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl; vec3 best=vec3(0);
@@ -167,18 +193,32 @@ void main(){
   float px=uR*6.2831853/uSize.x;
   vec3 east=normalize(vec3(n.z,0,-n.x)+vec3(1e-9,0,0)), north=cross(n,east);
   vec3 g=east*(g2.x/(px*max(c1,.05)))-north*(g2.y/px);         // slope of the map, metres per metre
-  float inland=uSeaOn>0.?smoothstep(-20.,260.,h):1., deep=uSeaOn>0.?smoothstep(-60.,-900.,h):0.;
+  float hMap=h, level=0., known=0.;                             // the coarse map, the water's level, how far apart the measurements are
+  if(uLandOn>0.){
+    vec2 q=uLandF+t*uLandK, qf=floor(q); ivec2 i=uLandB+ivec2(qf)+2, e=textureSize(uLand,0)-1; q-=qf; vec4 cx=cr(q.x),cy=cr(q.y),ex=dcr(q.x),ey=dcr(q.y); vec2 sl=vec2(0); h=0.;
+    for(int y=0;y<4;y++) for(int x=0;x<4;x++){ float v=texelFetch(uLand,clamp(i+ivec2(x-1,y-1),ivec2(0),e),0).r; h+=v*cx[x]*cy[y]; sl+=v*vec2(ex[x]*cy[y],cx[x]*ey[y]); }
+    level=texelFetch(uLand,clamp(i+ivec2(step(.5,q)),ivec2(0),e),0).g;
+    float m=uLandM/length(uQ0+(uU*t.x+uV*t.y)*uSpan); vec3 A=(uU-n*dot(uU,n))*m, B=(uV-n*dot(uV,n))*m, bn=cross(B,n), na=cross(n,A); g=bn*(sl.x/dot(A,bn))+na*(sl.y/dot(B,na));
+    known=mix(uLandStep,max(uLandStep,1850.),smoothstep(0.,40.,level-h)); }
+  // Woods and meadows were placed on the coarse map: a real slope that stands well above it is colder.
+  if(uLandOn>0.){ float up=h-max(hMap,0.), T=mix(uTemp.x,uTemp.y,gr.g)-uLapse*up/1000., k=smoothstep(300.,1200.,up); life.r*=mix(1.,smoothstep(3.,10.,T),k); life.g*=mix(1.,smoothstep(-3.,4.,T),k); }
+  float rise=min(h-level,9000.);
+  float inland=uSeaOn>0.?smoothstep(-20.,260.,rise):1., deep=uSeaOn>0.?smoothstep(-60.,-900.,rise):0.;
   float mt=max(smoothstep(35.,520./max(uG,.4),sd),.45*smoothstep(500.,2200.,h)*uWet)*inland;       // how mountainous the map is here
-  float coarse=h, fine=0., cav=0., rockM=0., tint=.5, keep=0., steep=0., dug=0.;   // dug: what craters add to the height, for layers that shape the land without them
+  float coarse=h, fine=0., cav=0., laid=0., rockM=0., tint=.5, keep=0., steep=0., dug=0.;   // dug: what craters add to the height, for layers that shape the land without them
   vec3 P=d*uR, warp=vec3(0);
   float relief=1./max(uG,.35);
   float ice=life.b, sand=gr.r*(1.-life.b), arid=1.-clamp(life.g+life.r,0.,1.);
   /*@height.start*/
   if(deep<1.){
     float high=1., fold=smoothstep(35.,520./max(uG,.4),sd)*inland; vec3 ga=g, gb=g;                              // high: near the crests of the ranges so far; fold: a range on the map, not just high land; slopes one and two octaves back: they turn more slowly
+    // Craters between the pixels of the map and the first octave, where no spacecraft has measured the ground.
+    if(uCrater>0.) for(int k=0;k<uBig;k++){ float lam=L0*exp2(float(uBig-k)); mat3 r=rot(k); vec3 cr=craters(uBigC[k],uBigF[k]+r*P/lam,normalize(r*n),uSeed+uint(k)*7u+401u,uCrater*(1.-ice),lam); float on=(1.-.85*laid)*(1.-deep); coarse+=cr.x*lam*on; dug+=cr.x*lam*on; cav+=cr.y*on; laid=max(laid,cr.z); }
     for(int k=0;k<uOct;k++){
       float lam=L0/exp2(float(k)); float w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break;
       if(k==2&&uWarpOn>0.){ vec3 a=vec3((t.x*2.-1.)*(t.x-1.),4.*t.x*(1.-t.x),t.x*(2.*t.x-1.)), b=vec3((t.y*2.-1.)*(t.y-1.),4.*t.y*(1.-t.y),t.y*(2.*t.y-1.)); warp=vec3(0); for(int i=0;i<9;i++) warp+=uWarp[i]*a[i%3]*b[i/3]; }
+      if(known>0.) w*=1.-smoothstep(1.6,3.2,lam/known);            // longer waves are measured: nothing is drawn over them
+      if(w<=0.&&k>1){ gb=ga; ga=g; continue; }
       ivec3 cell=uCellW[k]; mat3 r=rot(k); vec3 x=uFracW[k]+r*(P+warp)/lam; uint s=uSeed+uint(k)*7u;
       vec4 nz=noised(cell,x,s); vec3 dn=transpose(r)*nz.yzw;
       // The plain rolls, the range is rough; fields of dunes and ice are smooth at small scales.
@@ -199,33 +239,36 @@ void main(){
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
         float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice*(1.-.7*mt))*(1.-.8*sand)*mix(1.,.25+1.1*smoothstep(-.30,.35,nz.x),mt)*mix(1.,.45,smoothstep(1500.,150.,lam)*mt);   // some flanks are cut to ribs, some are one wall
+        if(uLandOn>0.) cut*=.6*smoothstep(-.05,.45,nz.x);      // a measured flank turns too little to break the stripes up: here and there, not a comb
         if(cut>0.){ vec2 st=stripes(cell,x,r*side,1.35,s+3u); float am=lam*.052*cut*w*light*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
-      if(uCrater>0.&&lam>3.){ float cr=craters(cell,x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; dug+=cr*lam*w*1.15; cav+=cr*1.4*w; }
+      if(uCrater>0.&&lam>1.5&&lam*.2>uTexel*.45){ float keep=uCrater*smoothstep(uDmin,uDmin*6.,lam)*(1.-.75*sand)*(1.-ice); if(keep>.004){ vec3 cr=craters(cell,x,normalize(r*n),s+5u,keep,lam); float on=1.-.85*laid; add+=cr.x*lam*on; dug+=cr.x*lam*on; cav+=cr.y*on; laid=max(laid,cr.z); } }
       /*@height.octave*/
       gb=ga; ga=g; if(lam>20.) steep=length(g);
       if(lam>100.) coarse+=add; else fine+=add;
     }
   }
   /*@height.land*/
+  // A measured shore stays where it is: what is drawn may roughen the sea floor and the plain, not swap them.
+  if(uShore>0.){ float u=(h-level)*(h<level?.8:.25), q=coarse+fine-level; if(u<0.) coarse+=(level<0.?h-level:clamp(q,u*1.75-1.,u))-q; else if(q<u) coarse+=u-q; }
   // Rivers drain the land: hollows above the sea fill up to a flat floor, they are not holes down to it.
-  if(uSeaOn>0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=mix(coarse,fl+.5*(q+sqrt(q*q+m*m)),smoothstep(0.,12.,fl)); }   // slowly: a step here was a wall across the meadow
+  if(uSeaOn>0.&&uLandOn<=0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=mix(coarse,fl+.5*(q+sqrt(q*q+m*m)),smoothstep(0.,12.,fl)); }   // slowly: a step here was a wall across the meadow
   /*SEA:height*/                                                  // sea.js bakes the bed from these same lines
   // What lies here, 0 loose sand, .47 plain ground, 1 bare rock, and where it is too steep for loose things: the colour asks
   // the same, so relief and colour of small things agree. Only near the ground; from afar COLOR_FS decides by itself.
   float kind=.47, wall=0.;
-  if(uTexel<.6&&(uSeaOn<=0.||coarse+fine>0.)){ vec3 gt=g-n*dot(g,n); float st=1.-1./sqrt(1.+dot(gt,gt)); vec2 mt2=mottle(P); float tone=(gr.b-.5)*1.3+mt2.y*.22, bare=uPlants>0.||life.g>0.?0.:1.;
+  if(uTexel<.6&&(uSeaOn<=0.||coarse+fine>level)){ vec3 gt=g-n*dot(g,n); float st=1.-1./sqrt(1.+dot(gt,gt)); vec2 mt2=mottle(P); float tone=(gr.b-.5)*1.3+mt2.y*.22, bare=uPlants>0.||life.g>0.?0.:1.;
     float rocky=clamp(smoothstep(.10,.34,st+mt2.x*.10)+mt*.18+smoothstep(.1,.6,mt2.x+tone)*.22*bare,0.,1.), sandy=smoothstep(.36,.62,sand*.80+mt2.x*.42+tone*.45)*(1.-smoothstep(.12,.40,st));
     kind=mix(mix(.47,0.,sandy),1.,rocky*(1.-.6*sandy)); wall=smoothstep(.20,.36,st); kind=mix(kind,1.,smoothstep(.10,.20,st)); }
   /*@height.end*/
-  if(uSeaOn<=0.||coarse+fine>0.) rockM=kind*.75+wall*.25;   // the bed of the sea keeps its own
-  oH=vec4(coarse,fine,keep,0);
+  if(uSeaOn<=0.||coarse+fine>level) rockM=kind*.75+wall*.25;   // the bed of the sea keeps its own
+  oH=vec4(coarse,fine,level,keep);
   oA=vec4(life.rgb,sand);
   oB=vec4(keep,rockM,clamp(cav*.5+.5,0.,1.),tint);
-  oC=vec4(gr.g,gr.b,mt,h);
+  oC=vec4(gr.g,gr.b,mt,hMap);
 }`;
 const COLOR_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uSeen; uniform ivec2 uBaseC; uniform vec2 uFracC; uniform float uMeasured;
-uniform sampler2D uH,uA,uB,uC; uniform float uTexel,uBase; uniform vec2 uTemp; uniform float uLapse,uSeaOn,uSeaIce,uSnow,uPlants,uAirless,uG,uTreeM,uBare;
+uniform sampler2D uH,uA,uB,uC; uniform float uTexel,uBase; uniform vec2 uTemp; uniform float uLapse,uEarth,uSeaOn,uSeaIce,uSnow,uPlants,uAirless,uG,uTreeM,uBare;
 uniform vec3 uSoil,uRock,uSand,uLeaf,uHerb,uSea; uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform uint uSeed;
 layout(location=0) out float oHeight; layout(location=1) out vec4 oNormal; layout(location=2) out vec4 oColor; layout(location=3) out float oKeep;
 vec2 hAt(ivec2 p){ return texelFetch(uH,clamp(p,ivec2(0),ivec2(${TEX - 1})),0).rg; }
@@ -240,7 +283,7 @@ float oct(int k,vec3 P,uint s){ float lam=${L0}./exp2(float(k)); if(lam<uTexel*2
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); vec2 t=(gl_FragCoord.xy-.5-${EDGE}.)/${INNER}.;
   vec2 c=hAt(p); float h=c.x+c.y;
-  bool water=uSeaOn>0.&&h<=0./*SEA:wet*/;
+  float wl=texelFetch(uH,clamp(p,ivec2(0),ivec2(${TEX - 1})),0).b; bool water=uSeaOn>0.&&h<=wl/*SEA:wet*/;
   // Slopes: the long waves over a stencil wide enough for float heights, the short ones pixel by pixel.
   int s=int(clamp(.4/uTexel,1.,48.));
   ivec2 xa=max(p-ivec2(s,0),ivec2(0)), xb=min(p+ivec2(s,0),ivec2(${TEX - 1})), ya=max(p-ivec2(0,s),ivec2(0)), yb=min(p+ivec2(0,s),ivec2(${TEX - 1}));
@@ -262,13 +305,12 @@ void main(){
   vec3 col; float mat=.5, grown=0., keep=0.;                                 // what stands here: 1 a tree, .67 and .33 thick and thin grass
   float hbase=C.w;
   float temp=mix(uTemp.x,uTemp.y,C.x)-uLapse*max(h-max(hbase,0.),-3000.)/1000.;
+  // Snow on the Earth lies as low as it does: annual mean by latitude (North 1975), 9 C of summer above it, warmer over high plateaus.
+  if(uEarth>0.) temp=min(temp,23.9-28.6*(1.5*n.y*n.y-.5)+(1.6*max(hbase,0.)-6.5*max(h,0.))/1000.);
   /*SEA:color*/if(water){
-    float dep=-h; vec3 k=vec3(.34,.055,.022)*1.0;                                     // clear water absorbs red first
+    float dep=wl-h; vec3 k=vec3(.34,.055,.022)*1.0;                                     // clear water absorbs red first
     vec3 bed=mix(uSand,uSoil,.35)*.8; col=uSea+(bed-uSea)*exp(-k*2.*dep)*exp(-dep*.03);
-    mat=0.; float ice=A.b*uSeaIce;
-    float crack=abs(oct(2,P,51u)+.5*oct(4,P,52u)+.28*oct(6,P,53u)+.16*oct(8,P,54u)); float floe=smoothstep(.02,.075,crack*(.6+ice)+(ice-.72)*.25);
-    float cover=smoothstep(.02,.12,ice)*smoothstep(.12,.55,ice+mott*.35)*mix(floe,1.,smoothstep(.93,1.,ice)*.8);
-    if(cover>.01){ vec3 snow=vec3(.80,.84,.88)*(1.+.10*n2-.05*n3); col=mix(col,mix(vec3(.30,.43,.50),snow,smoothstep(.2,.9,cover)),cover); mat=mix(0.,1.,step(.4,cover)); }
+    mat=0.; float ice=smoothstep(.3,.6,A.b*uSeaIce+mott*.2), cover=ice; col=mix(col,vec3(.74,.785,.83),ice); mat=step(.4,ice);   // ice.js draws the floes over this
     N=n;
     /*@color.water*/
   } else {
@@ -277,9 +319,9 @@ void main(){
     float sandy=smoothstep(.36,.62,A.a*.80+mott*.42+tone*.45)*(1.-smoothstep(.12,.40,steep));
     float kind=min(B.y/.75,1.), wall=max(B.y*4.-3.,0.), told=smoothstep(.55,.25,uTexel); rocky=mix(rocky,max(kind-.47,0.)/.53,told); sandy=mix(sandy,max(1.-kind/.47,0.),told);
     vec3 sandC=mix(uSand,uSoil,.35*uBare), soil=uSoil*(1.+tone*mix(.75,1.05,uBare)+mott*.48+n4*.14), rock=uRock*(1.+tone*.45+mott*.34+n4*.20);
-    float bed=sin((h+n1*90.+n2*22.)/19.)*.5+.5; rock*=mix(1.,.80+.4*bed,smoothstep(.16,.42,steep)*.6);   // beds of rock on cliffs
+    float bed=sin((h+n1*90.+n2*22.)/19.)*.5+.5; rock*=mix(1.,.80+.4*bed,smoothstep(.16,.42,steep)*(uEarth>0.?.15:.6));   // beds of rock on cliffs
     mat=mix(mix(.60,.44,sandy),.78,rocky*(1.-.6*sandy))+.055*wall*told; col=mix(soil,rock,rocky); col=mix(col,sandC*(1.+mott*.24+tone*.22+n4*.08),sandy);
-    if(uSeaOn>0.){ float beach=smoothstep(4.5,1.2,h+n2*2.)*smoothstep(.22,.05,steep)*(1.-.55*max(A.r,A.g)); col=mix(col,mix(uSand,vec3(.36,.32,.25),.4)*mix(.62,1.05,smoothstep(.2,2.,h)),beach*.85); A.rg*=1.-beach; }
+    if(uSeaOn>0.){ float beach=smoothstep(4.5,1.2,h-wl+n2*2.)*smoothstep(.22,.05,steep)*(1.-.55*max(A.r,A.g)); col=mix(col,mix(uSand,vec3(.36,.32,.25),.4)*mix(.62,1.05,smoothstep(.2,2.,h-wl)),beach*.85); A.rg*=1.-beach; }
     if(uMeasured>0.){ // the colour a spacecraft saw; below its pixels the drawn ground gives the pattern
       vec2 z=vec2(textureSize(uSeen,0)), dm=mapAt(o,n), f=uFracC+dm*z; float px=uR*6.2831853/z.x, lod=log2(uTexel/px)+.4;
       vec3 seen=lod>0.?textureLod(uSeen,(vec2(uBaseC)+f+.5)/z,lod).rgb:cubic(uSeen,uBaseC,f).rgb; seen*=seen;
@@ -297,12 +339,12 @@ void main(){
     float wide=smoothstep(150.,3000.,uTexel);                     // a pixel of kilometres holds both snow and ground
     float thaw=max(mix(2.6,.7,C.z),2.6*wide), cold=smoothstep(-1.3+thaw,-1.3-thaw,temp+n1*1.6+n2*1.1+n3*.9+n4*.7+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.38-.20*wide,.56+.24*wide,ice+n1*.16+n2*.10+n3*.07-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
-    col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
+    col=mix(col,vec3(.74,.785,.83)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
     keep=snow>.4?0.:B.x; grown=snow>.4?0.:herbs>.6?.67:herbs>.25?.33:0.;
     col*=1.+curv*mix(.22,.05,snow)+(B.z-.5)*mix(.75,.10,snow);
   }
   /*@color.end*/
-  oHeight=water?-uBase:level+c.y; oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat); oKeep=keep;
+  oHeight=water?wl-uBase:level+c.y; oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat); oKeep=keep;
 }`;
 const LIGHT = `
 uniform float uRg,uRt,uHr,uHm; uniform vec3 uBr,uBms,uBme,uBo; uniform vec3 uSunE;
@@ -394,6 +436,7 @@ void main(){ float seaA=1.;
     L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+bounce*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao);
     if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
   }
+  /*@mesh.light*/
   L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up))*ao;
 #ifdef SEA
   if(seaA<.004) discard;
@@ -461,7 +504,8 @@ void main(){
           light*=.85+.55*smoothstep(0.,.5,ds); light+=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*(.35+.45*hf);
           float a=1.-exp(-ext*dt); Sc+=Tc*a*light; tc+=Tc*a*t; wsum+=Tc*a; Tc*=1.-a; if(Tc<.01) break; }
         if(wsum>0.) tc/=wsum; }
-      if(wide>0.){ float t=hit(cam,d,uRg+mix(uDeck.x,uDeck.y,.6)).x; if(t>0.&&t<min(tEnd,1e29)){ vec3 x=cam+d*t, n=normalize(x); float mu=dot(n,uSun), nv=max(-dot(n,d),.03), foot=t*uPix/sqrt(nv), cv=smoothCover(n); if(uClear.w>0.) cv*=smoothstep(uClear.w*.6,uClear.w*2.4,length(x-uClear.xyz)); cv*=uCover;
+      if(wide>0.){ float lie=uRg+mix(uDeck.x,uDeck.y,.6), t=hit(cam,d,lie).x, over=0.; if(tEnd<1e29&&t>tEnd){ t=tEnd; over=length(cam+d*t)-lie; }   // land above the clouds is not cut out of them: they thin out up its slopes
+        if(t>0.&&t<1e29&&t<=tEnd){ vec3 x=cam+d*t, n=normalize(x); float mu=dot(n,uSun), nv=max(-dot(n,d),.03), foot=t*uPix/sqrt(nv), cv=smoothCover(n); if(uClear.w>0.) cv*=smoothstep(uClear.w*.6,uClear.w*2.4,length(x-uClear.xyz)); cv*=uCover*smoothstep(9000.,300.,over);
           float od=sheet(x,cv,foot,8); vec3 side=uSun-n*mu; float rise=od-sheet(x+side*9000.,cv,max(foot,3000.),6);   // what stands between this place and the star
           float R=od*.32/(1.+od*.32), l=max(mu+.03,0.)/1.03; vec3 light=uSunE*transAt(length(x),mu)*smoothstep(-.1,.02,mu)*(l*(1.+.42*rise/(abs(rise)+6.)*(1.-.5*l))+.03)/3.14159+texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*.5;
           float a=R*mix(1.,1.25,1.-nv); a=min(a,.985); float t2=1.-a; vec3 S2=light*a*(.55+.75*od/(od+9.)); Sc=mix(Sc,S2,wide); Tc=mix(Tc,t2,wide); tc=mix(tc>0.?tc:t,t,wide); } else if(wide>=1.) { Sc=vec3(0); Tc=1.; } }
@@ -488,6 +532,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const len = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const mulS = (a, s) => [a[0] * s, a[1] * s, a[2] * s], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const bend = a => Math.atan2(Math.sin(a), Math.cos(a));   // an angle the short way round
 const dirOf = (lat, lon) => { const a = lat * TAU / 360, o = lon * TAU / 360; return [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)]; };
 const latOf = d => Math.asin(clamp(d[1] / len(d), -1, 1)) * 360 / TAU, lonOf = d => Math.atan2(-d[2], d[0]) * 360 / TAU;
 const rotate = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), q = cross(k, v), d = dot(k, v) * (1 - c); return [v[0] * c + q[0] * s + k[0] * d, v[1] * c + q[1] * s + k[1] * d, v[2] * c + q[2] * s + k[2] * d]; };
@@ -523,6 +568,8 @@ let seaAsked = null;
 const sea3d = () => seaAsked = seaAsked || (window.GenesisSea ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = HERE + "sea.js"; s.onload = ok; s.onerror = () => { seaAsked = null; no(new Error("sea.js")); }; document.head.append(s); }));
 
 /* ---------- the view -------------------------------------------------------------------------------- */
+// The water level of a patch of heights: that of its lake, if it has no piece of the ocean.
+const levelOf = a => { let lake = 0; for (let i = 0; i < a.length; i += 2) if (a[i] < a[i + 1]) { if (a[i + 1] === 0) return 0; lake = a[i + 1]; } return lake; };
 class View {
   constructor(canvas, o) {
     this.canvas = canvas; this.o = Object.assign({ interactive: true, spin: true, quality: 1 }, o);
@@ -628,10 +675,10 @@ class View {
     const gl = this.gl, img = (b, mips) => { const t = this.texture(b.width, b.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, b, { wrap: true, mips }); return t; };
     this.pics = { ground, life }; if (this.maps) this.maps.forEach(t => gl.deleteTexture(t));
     this.hTex = this.texture(w, h, gl.R32F, gl.RED, gl.FLOAT, z, { nearest: true, wrap: true }); this.lTex = img(life); this.gTex = img(ground); this.cTex = img(clouds, 6); this.sTex = seen ? img(seen, 8) : this.gTex; this.seen = seen ? seen.width : 0; this.maps = [this.hTex, this.lTex, this.gTex, this.cTex, ...(seen ? [this.sTex] : [])];
-    this.g = g; this.wet = g.sea !== "none" && g.shares.ocean > 0; this.z = z; this.R = g.radiusKm * 1000; this.grow(); this.drop(); this.physics(); this.caption = this.describe();
-    this.each("show", g); this.slots = {}; this.home(); this.still = false; this.wake(); if (this.o.onShow) this.o.onShow(this); return this;
+    this.g = g; this.wet = g.sea !== "none" && g.shares.ocean > 0; this.z = z; this.R = g.radiusKm * 1000; this.grow(); this.drop(); this.survey(); this.physics(); this.caption = this.describe();
+    this.path = maps; this.each("show", g); this.slots = {}; this.home(); this.still = false; this.wake(); if (this.o.onShow) this.o.onShow(this); return this;
   }
-  drop() { if (this.sea) this.sea.dropped(); const gl = this.gl; if (this.roots) this.roots.forEach(t => { const f = t => { this.each("forget", t); if (t.tex && !t.lent) t.tex.forEach(x => gl.deleteTexture(x)); if (t.kids) t.kids.forEach(f); }; f(t); }); this.live = 0; this.roots = FACES.map((_, f) => this.tile(f, 0, 0, 0, null)); this.probes = new Map(); }
+  drop() { if (this.sea) this.sea.dropped(); const gl = this.gl; if (this.roots) this.roots.forEach(t => { const f = t => { this.each("forget", t); if (t.tex && !t.lent) t.tex.forEach(x => gl.deleteTexture(x)); if (t.land) gl.deleteTexture(t.land.tex); t.gone = true; if (t.kids) t.kids.forEach(f); }; f(t); }); this.live = 0; this.roots = FACES.map((_, f) => this.tile(f, 0, 0, 0, null)); this.probes = new Map(); }
   physics() {
     const g = this.g, a = g.air, k = a.rayleighPermille / 1000, over = g.overcast, sc = this.sky = {};
     sc.Hr = a.rayleighHeightM; sc.Hm = a.mieHeightM; const mie = a.miePermille / 1000 * 4.4e-6;
@@ -655,8 +702,8 @@ class View {
   describe() {
     const g = this.g, m = [], c = []; if (g.caption) return g.caption;
     m.push(word("размер"), word("воздух"), word("свет звезды")); if (g.sea !== "none") m.push(g.sea === "ice" ? word("лёд") : word("доля моря и льда")); if (g.shares.cloud > .01) m.push(word("облачность")); m.push(word("климат")); if (g.color !== "measured") m.push(word("цвет грунта")); if (g.plants.ground || g.plants.canopy) m.push(g.cover === "measured" ? word("вид и цвет растений") : word("растения и их цвет"));
-    if (g.relief !== "measured") c.push(g.rocky ? word("расположение материков и гор") : word("рисунок облаков"));  if (g.rocky) c.push(word("детали мельче 20 км")); if (g.shares.cloud > .01 && g.rocky) c.push(word("рисунок облаков"));
-    const seen = g.relief !== "measured" ? "" : g.cover === "measured" ? word("По измерениям: рельеф (NASA), леса, травы и льды (ESA WorldCover 2021), цвет пустынь (Copernicus Sentinel).") + " " : g.color === "measured" ? word("По измерениям: рельеф (MOLA) и цвет поверхности (Viking).") + " " : g.name === "Venus" ? word("По измерениям: рельеф под облаками (Magellan).") + " " : word("По измерениям: рельеф (NASA).") + " ";
+    if (g.relief !== "measured") c.push(g.rocky ? word("расположение материков и гор") : word("рисунок облаков"));  const near = g.name === "Earth" && g.relief === "measured" && this.o.heights !== false; if (g.rocky) c.push(near ? word("детали мельче 30 м на суше и 2 км на дне") : word("детали мельче 20 км")); if (g.shares.cloud > .01 && g.rocky) c.push(word("рисунок облаков"));
+    const seen = g.relief !== "measured" ? "" : near ? word("По измерениям: высоты суши (SRTM, 3DEP, EU-DEM, ArcticDEM), льдов (Copernicus) и дна (ETOPO1); без сети видны только высоты через 20 км.") + " " + (g.cover === "measured" ? word("Со спутников: леса, травы и льды (ESA WorldCover 2021), цвет пустынь (Copernicus Sentinel).") + " " : "") : g.cover === "measured" ? word("По измерениям: рельеф (NASA), леса, травы и льды (ESA WorldCover 2021), цвет пустынь (Copernicus Sentinel).") + " " : g.color === "measured" ? word("По измерениям: рельеф (MOLA) и цвет поверхности (Viking).") + " " : g.name === "Venus" ? word("По измерениям: рельеф под облаками (Magellan).") + " " : word("По измерениям: рельеф (NASA).") + " ";
     return seen + word("Из модели:") + " " + m.join(", ") + word(". Условно:") + " " + c.join(", ") + ".";
   }
 
@@ -667,10 +714,30 @@ class View {
     const at = this.o.start && this.o.start[g.name] || (g.name === "Earth" ? { lat: 14, lon: 12 } : g.name === "Mars" && g.relief === "measured" ? { lat: 4, lon: -78 } : null);
     let dir; if (at) { dir = dirOf(at.lat, at.lon); this.sunDir = g.locked ? this.sun0 : unit(add(add(mulS(unit(dir), .74), unit(cross([0, 1, 0], dir)), -.62), [0, 1, 0], .10)); }
     else dir = unit(rotate(s, [0, 1, 0], g.locked ? .95 : .85)); if (!at) dir = unit(add(dir, [0, 1, 0], .22));
-    this.cam = { dir, dist: this.R * 3.2, tilt: 0, head: 0 }; this.ground = 0; this.orbit = true; this.goal = null;
+    this.cam = { dir, dist: this.R * 3.2, tilt: 0, head: 0 }; this.ground = 0; this.orbit = true; this.goal = null; this.north = 0; this.settled();
+  }
+  settled() { this.shift = null; this.slack = 0; this.turnTo = this.climb = null; this.toDay = false; this.rates = {}; }
+  /* The way out to the overview, without a jump. A step outwards says how much of the heading and the tilt may stay at the
+     new distance (nothing at the overview); settle() turns the camera there no faster than the eye follows. `slack` is how
+     far the camera still is from the overview's distance, as a logarithm. rise() is the whole way by itself. */
+  outward(was) {
+    const c = this.cam, far = this.far || this.R * 5, left = d => 1 - smooth(Math.log(far * .02), Math.log(far * .6), Math.log(d)), a = left(was), k = a > 1e-3 ? clamp(left(c.dist) / a, 0, 1) : 0; if (k >= 1 && !this.turnTo) return;
+    const t = this.turnTo || c; this.turnTo = { head: this.north + bend(t.head - this.north) * k, tilt: t.tilt * k, quick: !!(this.climb && this.climb.quick) };
+  }
+  settle(dt) {
+    const c = this.cam, q = this.rates, go = (n, left, top) => { const v = clamp(left * 4, -top, top), w = q[n] || 0; q[n] = w + (v - w) * Math.min(1, dt * 7); const s = q[n] * dt; return Math.abs(s) > Math.abs(left) && s * left > 0 ? left : s; }; let on = false;
+    if (this.climb) { const g = this.climb; g.t += dt; const far = this.far || this.R * 5, left = Math.log(far / c.dist); if (this.orbit || this.guest && this.guest.flight) this.climb = null; else { on = true; g.on = true; this.zoom(Math.exp(Math.min(g.top * smooth(0, .6, g.t) * mix(1, g.quick ? .6 : .45, smooth(Math.log(far * .01), Math.log(far * .1), Math.log(c.dist))), left * 3) * dt)); g.on = false; } }
+    if (this.orbit) { if (this.slack) { this.slack *= Math.exp(-3 * dt); if (Math.abs(this.slack) < 2e-4) this.slack = 0; on = true; } if (c.tilt || bend(c.head - this.north)) this.turnTo = { head: this.north, tilt: 0 }; }
+    if (this.guest && this.guest.flight) this.turnTo = null; const t = this.turnTo; if (t) { const h = bend(t.head - c.head), l = t.tilt - c.tilt; if (Math.abs(h) < 2e-4 && Math.abs(l) < 2e-4) { c.head = t.head; c.tilt = t.tilt; this.turnTo = null; q.head = q.tilt = 0; } else { c.head += go("head", h, t.quick ? 3.2 : 1.6); c.tilt += go("tilt", l, t.quick ? 2.4 : 1.2); on = true; } }
+    if (this.toDay && (this.orbit || c.dist > (this.far || this.R * 5) * .2)) { const x = bend((lonOf(c.dir) - lonOf(this.sunDir)) * TAU / 360), l = clamp(x, -.9, .9) - x; if (Math.abs(l) < 1e-3) { q.day = 0; if (this.orbit) this.toDay = false; } else { c.dir = unit(rotate(c.dir, [0, 1, 0], go("day", l, 1))); on = true; } }
+    return on;
+  }
+  rise(quick) {   // back to the overview from wherever the camera is, over the lit side; quick: straight up, on the way to another world
+    if (!this.g) return this; if (this.calm.matches || this.o.manual || this.orbit && !this.slack) { this.home(); this.still = false; this.wake(); return this; }
+    if (this.sea) this.sea.leave(true); this.speed = 0; this.flick = null; const far = this.far || this.R * 5; this.climb = { t: 0, top: clamp(Math.log(far / this.cam.dist) / (quick ? 1.1 : 2.2), 1.2, quick ? 12 : 6), quick }; this.toDay = !quick && !this.g.locked; this.still = false; this.wake(); return this;
   }
   go(o) {
-    if (this.sea) this.sea.leave(); if (o.depth !== undefined) { this.dive(o); return this; }
+    this.settled(); if (this.sea) this.sea.leave(); if (o.depth !== undefined) { this.dive(o); return this; }
     this.slots = {};
     const c = this.cam; if (o.lat !== undefined || o.lon !== undefined) { c.dir = dirOf(o.lat !== undefined ? o.lat : latOf(c.dir), o.lon !== undefined ? o.lon : lonOf(c.dir)); this.orbit = false; }
     if (o.distance) { c.dist = o.distance; this.orbit = false; } if (o.tilt !== undefined) c.tilt = o.tilt * TAU / 360; if (o.heading !== undefined) c.head = o.heading * TAU / 360;
@@ -683,19 +750,51 @@ class View {
   // `follow` is for every frame: it answers from the last known height and asks again without waiting for the GPU.
   follow(slot, dir, fine) {
     const s = this.slots[slot] = this.slots[slot] || { v: null, goal: 0, busy: false }; if (this.instant || this.o.manual || s.v === null) { s.busy = false; s.v = s.goal = this.height(dir, fine); s.raw = this.raw; return s.v; }
-    if (!s.busy) { s.busy = true; const g = this.g, dry = this.dry; this.probe(dir, fine); this.later(h => { if (this.g === g) { s.raw = h[0] + h[1]; s.goal = this.wet && !dry ? Math.max(h[0] + h[1], 0) : h[0] + h[1]; s.busy = false; } }); }
+    if (!s.busy) { s.busy = true; const g = this.g, dry = this.dry; this.probe(dir, fine); this.later(h => { if (this.g === g) { s.raw = this.over(h); s.goal = this.solid(h, dry); s.busy = false; } }); }
     s.v = mix(s.v, s.goal, .35); if (Math.abs(s.v - s.goal) > this.cam.dist * 1e-4) this.fading = true; return s.v;
   }
   // One pixel of the bound target, delivered some frames later.
   later(then) { const gl = this.gl, b = this.packs.pop() || gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 16, gl.STREAM_READ); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(this.px || 0, this.px || 0, 1, 1, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.asked.push({ b, then, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); }
   collect() { const gl = this.gl; while (this.asked.length) { const q = this.asked[0]; if (gl.getSyncParameter(q.sync, gl.SYNC_STATUS) !== gl.SIGNALED) break; this.asked.shift(); gl.deleteSync(q.sync); const v = new Float32Array(4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.packs.push(q.b); q.then(v); } }
   probe(dir, fine) { const gl = this.gl, t = this.place(this.probeTile(dir)); gl.bindFramebuffer(gl.FRAMEBUFFER, this.probeF); gl.viewport(0, 0, 1, 1); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.heightPass(t, Math.max(fine, .004)); this.f("uProbe", 0, 0, 1, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  // The height one stands on, from a probe (coarse, fine, water level). With `dry` it is the bed of the sea; a lake or dry land below the sea level is not a sea.
+  over(p) { return p[2] < -9e3 ? 1 : p[0] + p[1] - p[2]; }                                       // and how far it stands over the water
+  solid(p, dry) { const h = p[0] + p[1]; return dry ? p[2] ? 0 : h : this.wet ? Math.max(h, p[2]) : h; }
   height(dir, fine) {
     const key = dir.map(v => Math.round(v * this.R * (fine > 1 ? 2 / fine : 20))).join() + "|" + Math.round(Math.log2(fine)); if (this.probes.has(key)) { const q = this.probes.get(key); this.raw = q[1]; return q[0]; }
     const gl = this.gl; this.probe(dir, fine); const px = new Float32Array(4); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
-    const h = this.wet && !this.dry ? Math.max(px[0] + px[1], 0) : px[0] + px[1]; if (this.probes.size > 400) this.probes.clear(); this.raw = px[0] + px[1]; this.probes.set(key, [h, this.raw]); return h;
+    const h = this.solid(px, this.dry); if (this.probes.size > 400) this.probes.clear(); this.raw = this.over(px); this.probes.set(key, [h, this.raw]); return h;
   }
-  probeTile(dir) { let f = 0, best = -9; FACES.forEach((F, i) => { const d = dot(F[0], dir); if (d > best) { best = d; f = i; } }); const F = FACES[f], q = mulS(dir, 1 / best); return { q0: q, U: F[1], V: F[2], span: 1e-7 }; }
+  probeTile(dir) { let f = 0, best = -9; FACES.forEach((F, i) => { const d = dot(F[0], dir); if (d > best) { best = d; f = i; } }); const F = FACES[f], q = mulS(dir, 1 / best); return { q0: q, U: F[1], V: F[2], span: 1e-7, face: f }; }
+
+  /* ----- measured ground: heights.js brings the Earth's real heights, tile by tile -----
+     A tile waits for its own up to 1.5 s, then it is made from what is there and made again when they come. */
+  survey() {
+    if (this.lands) this.lands.close(); this.lands = null; const g = this.g; if (this.o.heights === false || g.name !== "Earth" || g.relief !== "measured") return;
+    script("heights.js").then(() => { if (this.g !== g || this.dead || !window.GenesisHeights) return; this.lands = window.GenesisHeights.open({ base: this.o.heights || HERE + "heights/", limit: this.mobile ? 60 : 200 }); this.lands.coarse(this.z, g.width); g.heightM = [Math.min(g.heightM[0], -10950), Math.max(g.heightM[1], 8860)]; this.still = false; this.wake(); });
+  }
+  // Is it worth waiting for this tile's own heights? Asks for them on the way.
+  landWait(t, early) {
+    if (!this.lands || t.level < 5 || t.land || t.landEnd) return false; const p = t.parent, now = performance.now();
+    if (t.level > 5) { if (p.land ? !p.land.finer : p.landEnd) { t.landEnd = true; return false; } if (!p.land && !(p.asked && p.edge * 2 > 900)) return false; }
+    if (!t.asked || !t.asking && now > t.again) { if (early) return true; const e = this.lands; if (!t.asked) t.asked = now; t.asking = true; t.again = 1 / 0;
+      e.patch(t, t.edge * 2).then(m => { t.asking = false; if (this.lands !== e || t.gone || this.dead) return; if (m.late) t.again = 0; else t.land = { t, tex: this.texture(window.GenesisHeights.SIDE, window.GenesisHeights.SIDE, this.gl.RG32F, this.gl.RG, this.gl.FLOAT, m.data, { nearest: true }), step: m.step, finer: m.finer, level: levelOf(m.data) }; if (t.land) { this.probes.clear(); if (this.sea) for (const p of [this.sea.probes, this.sea.wet && this.sea.wet.probes]) p && p.clear(); this.still = false; this.wake(); } }, () => { t.asking = false; t.again = performance.now() + 12000; }); }
+    return t.asking && now - t.asked < 1500 && !this.instant;
+  }
+  landOf(t) { // the closest heights to a tile, or to a place given as a tile without a size
+    if (!this.lands) return null; if (t.level !== undefined) { while (t && !t.land) t = t.parent; return t ? t.land : null; }
+    const F = FACES[t.face], u = (dot(t.q0, F[1]) + 1) / 2, v = (dot(t.q0, F[2]) + 1) / 2; let at = this.roots[t.face], best = null;
+    for (let k = 1; at; k++) { if (at.land) best = at.land; const n = 2 ** k, x = clamp(Math.floor(u * n), 0, n - 1), y = clamp(Math.floor(v * n), 0, n - 1); at = at.kids && at.kids[(x & 1) + (y & 1) * 2]; } return best;
+  }
+  landUniforms(t) {
+    const L = this.landOf(t); t.on = L; this.f("uLandOn", L ? 1 : 0); this.f("uShore", this.wet && this.g.relief === "measured" ? 1 : 0); this.tex("uLand", L ? L.tex : this.hTex); if (!L) return;
+    const o = L.t, S = window.GenesisHeights.STEPS, F = FACES[o.face], a = ((dot(t.q0, F[1]) + 1) / o.span - o.x) * S, b = ((dot(t.q0, F[2]) + 1) / o.span - o.y) * S, x = Math.floor(a), y = Math.floor(b);
+    this.gl.uniform2i(this.cur.u.uLandB, x, y); this.f("uLandF", a - x, b - y); this.f("uLandK", t.span / o.span * S); this.f("uLandM", this.R * o.span / S); this.f("uLandStep", L.step);
+  }
+  // How high the water of a tile stands: the Caspian and the Dead Sea lie below the ocean.
+  levelAt(t) { const L = this.lands && this.landOf(t); return L ? L.level : 0; }
+  // The measured height at a place: {height, water, step, survey}. Null without heights.js or on another planet.
+  heightAt(lat, lon) { return this.lands ? this.lands.at(lat, lon) : Promise.resolve(null); }
 
   /* ----- tiles ----- */
   tile(face, level, x, y, parent) {
@@ -706,7 +805,9 @@ class View {
     if (t.n0) return t; const n = t.n0 = unit(t.q0), w = this.g.width, h = w / 2, u = ((Math.hypot(n[0], n[2]) < 1e-9 ? 0 : Math.atan2(-n[2], n[0])) / TAU + .5) * w - .5, v = (.5 - Math.asin(clamp(n[1], -1, 1)) / Math.PI) * h - .5;
     t.bh = [Math.floor(u), Math.floor(v)]; t.fh = [u - t.bh[0], v - t.bh[1]]; const u2 = (u + .5) / 2 - .5, v2 = (v + .5) / 2 - .5; t.bl = [Math.floor(u2), Math.floor(v2)]; t.fl = [u2 - t.bl[0], v2 - t.bl[1]];
     t.cell = new Int32Array(OCT * 3); t.frac = new Float32Array(OCT * 3); const p = mulS(n, this.R);
-    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } } this.warp(t, p); return t;
+    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } }
+    t.bigC = new Int32Array(BIG * 3); t.bigF = new Float32Array(BIG * 3); for (let k = 0; k < BIG; k++) rotK(k, p).forEach((v, i) => { const a = v / (L0 * 2 ** (BIG - k)), b = Math.floor(a); t.bigC[k * 3 + i] = b; t.bigF[k * 3 + i] = a - b; });
+    this.warp(t, p); return t;
   }
   // The first two octaves push the finer ones about by kilometres. A float keeps half a millimetre of that, and the
   // side of a stone turned it into ripples: a small tile gets the push of its corner in doubles, and its change over the tile.
@@ -722,7 +823,12 @@ class View {
   heightPass(t, texel, program = this.dry ? "heightDry" : "height") {
     const gl = this.gl, g = this.g, u = this.use(program).u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
-    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uBend", g.relief === "measured" ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.each("bind", "height", t);
+    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.craters(g); gl.uniform3iv(u.uBigC, t.bigC); gl.uniform3fv(u.uBigF, t.bigF); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uBend", g.relief === "measured" ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.wide(t); this.landUniforms(t); this.each("bind", "height", t);
+  }
+  // How many cells hold a crater, where bowls give way to terraces and peaks, and the smallest crater the air lets through.
+  craters(g) {
+    const p = g.pressurePa, thin = clamp(1.15 - p / 1e5, .12, 1); this.f("uCrater", g.cratered ? thin * (g.rainMm > 20 || p > 2e4 ? .4 : 1) * (g.craters || 1) : 0);
+    this.f("uDc", 18000 * .165 / Math.max(g.gravityG, .02) * (g.ground.kind === "ice" ? .15 : 1)); this.f("uDmin", 3000 * (p / 9.2e6) ** .6 + .4); this.gl.uniform1i(this.cur.u.uBig, g.relief === "measured" || g.color === "measured" ? 0 : BIG);
   }
   wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
@@ -732,7 +838,7 @@ class View {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF); t.tex.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers(t.tex.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
     this.use(this.dry ? "colorDry" : "color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]); this.tex("uSeen", this.sTex); this.f("uMeasured", this.seen ? 1 : 0); this.wide(t);
     if (this.seen) { const s = this.seen / g.width, u = (t.bh[0] + t.fh[0] + .5) * s - .5, v = (t.bh[1] + t.fh[1] + .5) * s - .5, a = Math.floor(u), b = Math.floor(v), c = this.cur.u; gl.uniform2i(c.uBaseC, a, b); this.f("uFracC", u - a, v - b); }
-    const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
+    const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uEarth", g.name === "Earth" && g.relief === "measured" ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
     this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); this.each("bind", "color", t); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!this.dry) this.each("baked", t); this.live++; t.born = this.time; t.fresh = true;
   }
@@ -745,19 +851,19 @@ class View {
   }
   // Forgets the tiles finer than so many metres a pixel: a layer has something new to put on them.
   forget(texel) { const f = t => { if (t.kids) { if (t.texel < texel) { t.kids.forEach(k => this.release(k)); t.kids = null; } else t.kids.forEach(f); } }; this.roots.forEach(f); this.probes.clear(); this.still = false; }
-  release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; this.each("forget", t); if (t.tex) { if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; } }
+  release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; this.each("forget", t); if (t.tex) { if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; } if (t.land) { this.gl.deleteTexture(t.land.tex); t.land = null; } t.gone = true; }
   // `sharpness`: the drawn ground against its final detail, 1 when every tile is as fine as the screen can show (detail.js tells it).
   // The tiles to draw and the tiles still missing. With `ahead` the same question for a camera that is closer and turned aside.
   select(ahead = 1) {
-    const cam = this.eye, R = this.R, out = [], want = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = Math.max(this.g.heightM[1] * 1.15 + 400, this.dry ? -low * 1.15 : 0), rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200; let horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
-    if (this.dry) horizon = this.sight; const fr = this.planes, k = this.focal / this.sharp / this.ease * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
+    const cam = this.eye, R = this.R, out = [], want = [], redo = this.redo = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = Math.max(this.g.heightM[1] * 1.15 + 400, this.dry ? -low * 1.15 : 0), rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200; let horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
+    if (this.dry) horizon = this.sight; const fr = this.planes, k = this.focal / this.sharp / this.ease * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1; let held = 0;
     // Ground beside the picture that stands between the sun and the picture: it throws shadows into it.
     const sun = this.sunDir, side = this.casts() && ahead === 1 ? 27 * Math.max(this.altitude, this.cam.dist * .35) : 0, cast = [], late = []; let lack = 0;
     const aside = (t, rel, d, rad) => { if (!side || t.level < 6) return; const a = dot(rel, sun); if (a < -rad - side || Math.sqrt(Math.max(d * d - a * a, 0)) > rad + side) return; t.used = this.tick; if (t.tex) cast.push(t); else late.push(t); };
     const visit = t => {
       const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75, this.close); t.used = this.tick;
       if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { aside(t, rel, d, rad); return true; }
-      if (!t.tex) { want.push(t); return false; }
+      if (this.landWait(t, ahead > 1 && len(rel) > t.size * 1.5 + this.altitude * .2) && !t.tex) { held++; return false; } if (!t.tex) { want.push(t); return false; } if (t.on !== undefined && this.lands && t.on !== this.landOf(t)) redo.push(t);
       const px = t.edge / t.d * k * clamp(Math.sqrt(2.2 * this.altitude / t.d), .5, 1);   // ground seen edge-on needs fewer texels
       if (px > 1 && t.level < 24 && t.edge > .0012) {
         if (!t.kids) t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const n = this.tile(t.face, t.level + 1, t.x * 2 + a, t.y * 2 + b, t); n.h0 = t.h0; n.hr = t.hr; return n; });
@@ -766,7 +872,7 @@ class View {
       out.push(t); return true;
     };
     this.roots.forEach(t => { if (!t.tex) { this.bake(t); } visit(t); });
-    want.sort((a, b) => a.level - b.level || a.d - b.d); if (ahead > 1) { const b = add(this.base, this.eye, -1), far = t => len(add(add(mulS(t.c, R + (t.h0 || 0)), cam, -1), b, -1)) / t.size; want.sort((a, b) => far(a) - far(b)); } else { this.pending = want.length; this.sharpness = out.length ? 1 - lack / out.length : 0; this.casters = cast; this.late = late; } return [out, want];
+    want.sort((a, b) => a.level - b.level || a.d - b.d); if (ahead > 1) { const b = add(this.base, this.eye, -1), far = t => len(add(add(mulS(t.c, R + (t.h0 || 0)), cam, -1), b, -1)) / t.size; want.sort((a, b) => far(a) - far(b)); } else { this.pending = want.length + (this.held = held); this.sharpness = out.length ? 1 - lack / out.length : 0; this.casters = cast; this.late = late; } return [out, want];
   }
   refresh(budget) {
     const deadline = performance.now() + budget; let sel, baked = 0;
@@ -775,6 +881,8 @@ class View {
       for (const t of sel[1]) { this.ready(t); baked++; if (performance.now() > deadline || (budget < 1e3 && baked >= this.room)) { stop = true; break; } }
       if (stop) { sel = this.select(); break; }
     }
+    // Heights that came late: the tile is made again and fades in over its parent.
+    const redo = this.redo; for (const t of redo) { if (!t.tex || t.gone) continue; if (!this.instant && (performance.now() > deadline || baked >= this.room)) { this.fading = true; break; } this.each("forget", t); if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; this.ready(t); t.from = this.time; baked++; }
     // What only throws shadows comes after what is seen.
     if (!this.pending && this.late.length) { let n = 0; for (const t of this.late) { this.ready(t); n++; baked++; if (this.instant ? false : performance.now() > deadline || baked >= this.room) break; } if (n < this.late.length) this.fading = true; sel = this.select(); if (this.instant && this.late.length) this.pending = 1; }
     // Time left: what the next step down or a turn will show is made before it is asked for, so nothing arrives late.
@@ -801,9 +909,9 @@ class View {
     this.fit();
     // In orbit the planet sits where the page wants it; coming down, the target moves to the middle.
     const cam = this.cam, R = this.R, a = this.anchor, asp = this.w / this.h, fov = .62, th = Math.tan(fov / 2); let ox = 0, oy = 0;
-    const far = clamp(Math.log(cam.dist / (R * .35)) / Math.log(3.2 / .35), 0, 1);
-    if (this.orbit) { const rad = Math.max(a.radius * 2 * th, .02), s = Math.sin(Math.atan(rad)); this.far = cam.dist = R / s - R; }
-    ox = (a.x - .5) * 2 * (this.orbit ? 1 : far * .0); oy = (.5 - a.y) * 2 * (this.orbit ? 1 : 0); if (!this.orbit && this.shift) { this.shift = mix(this.shift, 0, .12); if (this.shift < .002) this.shift = 0; ox = (a.x - .5) * 2 * this.shift; oy = (.5 - a.y) * 2 * this.shift; }
+    if (this.orbit) { const rad = Math.max(a.radius * 2 * th, .02), s = Math.sin(Math.atan(rad)); this.far = R / s - R; cam.dist = this.far * Math.exp(this.o.manual ? 0 : this.slack); }
+{ const far = this.far || R * 5, to = this.orbit ? 1 : smooth(Math.log(far * .12), Math.log(far * .6), Math.log(cam.dist)), d = this.shift === null || this.o.manual ? 0 : to - this.shift; this.drift = Math.abs(d) > .002; this.shift = this.drift ? this.shift + d * .12 : to; }
+    ox = (a.x - .5) * 2 * this.shift; oy = (.5 - a.y) * 2 * this.shift;
     if (this.guest && this.guest.aim) ox += this.guest.aim(this);                         // a panel over one side: the target moves to the middle of what is left
     const free = this.ride; if (free) { ox = free.ox; oy = free.oy; }                      // a camera carried by something that flies: {eye, x, y, z, ox, oy}
     const up = cam.dir, detail = clamp(cam.dist * .002, .01, 3000), stone = dir => this.orbit ? 0 : this.each("top", dir) || 0; this.ground = this.g.rocky && !this.orbit ? this.follow("base", up, detail) + (this.lift = mix(this.lift || 0, stone(up), this.o.manual ? 1 : .2)) : 0; if (!this.g.rocky || this.g.overcast && cam.dist > this.sky.deckAlt * 3) this.ground = this.g.overcast ? 0 : this.sky.deckAlt; if (this.guest && this.guest.lift) this.ground = this.guest.lift(this, this.ground);
@@ -860,7 +968,7 @@ class View {
     if (list.length) { this.use("mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
     this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
-    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
+    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
     this.f("uMarks", g.deckMarks !== undefined ? g.deckMarks : g.overcast ? 1 : 0); this.v3("uDeckCol", g.deckColor || (g.overcast ? [.86, .76, .55] : [.62, .80, .86])); const gg = this.dim(g.air.ground, 24); this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
     // Eyes adapt: near the ground the exposure follows the light there.
     const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1) * (1 + 5 * smooth(-.08, -.26, mu)); this.f("uExposure", this.exposure * mix(1, adapt * (this.airless ? .8 : 1.2), low) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -886,28 +994,28 @@ class View {
     this.raf = 0; if (this.dead || !this.visible || document.hidden) return; this.raf = -1;
     // Two frames may wait for the GPU, not more: a longer queue answers the hand seconds late and looks like a hang.
     const gl = this.gl, run = this.running; while (run.length && gl.getSyncParameter(run[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(run.shift()); if (run.length > 1) { gl.flush(); this.raf = requestAnimationFrame(t => this.loop(t)); return; }
-    const gone = (now - this.last) / 1000, dt = clamp(gone, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = [this.keysMove(dt), this.glide(dt), this.coast(dt)].some(Boolean);
+    const gone = (now - this.last) / 1000, dt = clamp(gone, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = [this.keysMove(dt), this.glide(dt), this.coast(dt), this.settle(dt)].some(Boolean);
     if (this.orbit && this.spinning && this.o.spin && !calm) { this.cam.dir = unit(rotate(this.cam.dir, [0, 1, 0], dt * .02)); if (!this.g.locked) this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], dt * .02)); }
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
     run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); this.warm(); this.pace(gone);
     if (this.o.onFrame) this.o.onFrame(this, dt, performance.now() - t0);
-    const moving = moved || this.each("moving") || this.guest && this.guest.moving || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
+    const moving = moved || this.each("moving") || this.guest && this.guest.moving || this.pending || this.ahead || this.fading || this.drift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
 
   /* ----- input ----- */
   pick(px, py) { // the ground under a canvas point, or null
     const a = this.axes, r = this.canvas.getBoundingClientRect(), x = ((px - r.left) / r.width * 2 - 1 - a.ox) * a.th * a.asp, y = (1 - (py - r.top) / r.height * 2 - a.oy) * a.th, d = unit(add(add(mulS(a.x, x), a.y, y), a.z, -1)), R = this.R + this.ground, e = this.eye, b = dot(e, d), c = (len(e) - R) * (len(e) + R), q = b * b - c; if (q < 0 || -b - Math.sqrt(q) < 0) return null; return add(e, d, -b - Math.sqrt(q));
   }
-  leave() { if (this.orbit) { this.orbit = false; this.shift = 1; } this.spinning = false; this.still = false; this.wake(); }
+  leave() { this.orbit = false; if (this.climb && !this.climb.on) { this.climb = null; this.toDay = false; } this.spinning = false; this.still = false; this.wake(); }
   zoom(f, px, py) {
     if (!this.g || this.sea && this.sea.zoom(f, px, py)) return; const c = this.cam, min = this.g.rocky ? .02 : this.sky.deckAlt * .6, far = this.far || this.R * 5, max = Math.max(this.R * 5, far, this.reach || 0), was = c.dist; const p = px !== undefined && f < 1 ? this.pick(px, py) : null; this.leave(); const d = clamp(c.dist * f, min, max), k = 1 - d / c.dist; c.dist = d;
-    if (p && k > 0) { const u = unit(p); c.dir = unit(add(mulS(c.dir, 1 - k), u, k)); } if (c.dist > this.R * 1.5) c.tilt *= .9; this.still = false; this.wake(); if (f > 1 && c.dist > far * .68 && was < far) {   // `reach` lets a page go on outwards, past the overview
-      const dir = c.dir; this.orbit = true; this.shift = 0; this.spinning = true; c.dir = dir; c.tilt = 0; c.head = 0; }
+    if (p && k > 0) { const u = unit(p); c.dir = unit(add(mulS(c.dir, 1 - k), u, k)); } if (f > 1) this.outward(was); else this.turnTo = null; this.still = false; this.wake(); if (f > 1 && c.dist > far * .68 && was < far) {   // `reach` lets a page go on outwards, past the overview
+      this.orbit = true; this.slack = Math.log(c.dist / far); this.spinning = true; }
   }
-  pan(dx, dy) { if (this.sea && this.sea.look(dx, dy)) return; const c = this.cam, a = this.axes; this.spinning = false; const k = (this.orbit ? this.altitude : c.dist) / (this.canvas.clientHeight / 2) * a.th / this.R, up = c.dir, s = 1 / Math.max(Math.cos(c.tilt), .35); const fwd = unit(add(a.y, up, -dot(a.y, up))), fw = len(fwd) > .5 ? fwd : a.y; const t = add(mulS(a.x, -dx * k), fw, dy * k * s), l = len(t); if (l > 0) { const ax = cross(up, mulS(t, 1 / l)), n = unit(rotate(up, ax, Math.min(l, .5))); // carry the heading along
+  pan(dx, dy) { if (this.sea && this.sea.look(dx, dy)) return; const c = this.cam, a = this.axes; this.spinning = false; this.turnTo = this.climb = null; this.toDay = false; const k = (this.orbit ? this.altitude : c.dist) / (this.canvas.clientHeight / 2) * a.th / this.R, up = c.dir, s = 1 / Math.max(Math.cos(c.tilt), .35); const fwd = unit(add(a.y, up, -dot(a.y, up))), fw = len(fwd) > .5 ? fwd : a.y; const t = add(mulS(a.x, -dx * k), fw, dy * k * s), l = len(t); if (l > 0) { const ax = cross(up, mulS(t, 1 / l)), n = unit(rotate(up, ax, Math.min(l, .5))); // carry the heading along
       const e = Math.abs(n[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)), no = cross(n, e), f = rotate(this.forward(), ax, Math.min(l, .5)); c.dir = n; if (!this.orbit) c.head = Math.atan2(dot(f, e), dot(f, no)); } this.still = false; this.wake(); }
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)), n = cross(u, e); return unit(add(mulS(n, Math.cos(c.head)), e, Math.sin(c.head))); }
-  turn(dx, dy) { if (this.sea && this.sea.look(dx, dy)) return; const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
+  turn(dx, dy) { if (this.sea && this.sea.look(dx, dy)) return; const c = this.cam; this.leave(); this.turnTo = null; c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
   // The way down waits a little for the ground it leads to.
   glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const m = 6 * dt * clamp(1.3 - (this.pending || 0) / 90, .3, 1), f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -m, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
   coast(dt) { const f = this.flick; if (!f || !f.free) return false; const k = Math.exp(-dt * 3.2); if (Math.hypot(f.x, f.y) < 12 || !this.g) { this.flick = null; return false; } this.pan(f.x * dt, f.y * dt); f.x *= k; f.y *= k; return true; }   // the planet keeps turning after the hand lets go
@@ -926,10 +1034,10 @@ class View {
     on("pointermove", e => { const p = ptr.get(e.pointerId); if (!p || !this.g) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (ptr.size === 1) { ptr.set(e.pointerId, [e.clientX, e.clientY]); if (e.buttons & 6 || e.ctrlKey || e.altKey) this.turn(dx, dy); else { this.pan(dx, dy); const f = this.flick || (this.flick = { x: 0, y: 0, t: e.timeStamp }), q = Math.max((e.timeStamp - f.t) / 1000, .004), w = Math.min(1, q * 18); f.x = mix(f.x, dx / q, w); f.y = mix(f.y, dy / q, w); f.t = e.timeStamp; } return; }
       ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (pinch) { this.zoom(clamp(pinch.d / d, .5, 2), m[0], m[1]); let w = an - pinch.an; w = Math.atan2(Math.sin(w), Math.cos(w)); if (!this.orbit) { this.cam.head -= w; this.turn(0, m[1] - pinch.m[1]); } } pinch = { d, an, m }; });
     const up = e => { ptr.delete(e.pointerId); pinch = null; const f = this.flick; if (f && !ptr.size && e.timeStamp - f.t < 80 && !this.calm.matches) { const v = Math.hypot(f.x, f.y), m = Math.min(1, 2600 / (v + 1)); f.x *= m; f.y *= m; f.free = true; this.wake(); } else this.flick = null; }; on("pointerup", up); on("pointercancel", up); on("contextmenu", e => e.preventDefault()); on("dblclick", e => { this.at = [e.clientX, e.clientY]; this.speed = -2; this.wake(); });
-    on("keydown", e => { if (e.metaKey || !this.g) return; if (e.key === "Shift") this.keys.add("shift"); else if (e.code === "Home" || e.code === "KeyO") { this.home(); this.wake(); } else if (e.code === "KeyH") { this.leave(); this.cam.tilt = this.cam.tilt > 1.3 ? .3 : 1.45; } else if (/^(Key[WASDJL]|Equal|Minus|Numpad(Add|Subtract))$/.test(e.code)) this.keys.add(e.code); else return; e.preventDefault(); this.still = false; this.wake(); });
+    on("keydown", e => { if (e.metaKey || !this.g) return; if (e.key === "Shift") this.keys.add("shift"); else if (e.code === "Home" || e.code === "KeyO") this.rise(); else if (e.code === "KeyH") { this.leave(); this.cam.tilt = this.cam.tilt > 1.3 ? .3 : 1.45; } else if (/^(Key[WASDJL]|Equal|Minus|Numpad(Add|Subtract))$/.test(e.code)) this.keys.add(e.code); else return; e.preventDefault(); this.still = false; this.wake(); });
     on("keyup", e => { this.keys.delete(e.key === "Shift" ? "shift" : e.code); }); on("blur", () => this.keys.clear());
   }
-  dispose() { if (this.sea) this.sea.dispose(); this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.resize.disconnect(); document.removeEventListener("visibilitychange", this.onVis); (this.off || []).forEach(f => f()); this.canvas.removeEventListener("webglcontextlost", this.onLost); const x = this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
+  dispose() { if (this.sea) this.sea.dispose(); this.dead = true; cancelAnimationFrame(this.raf); this.lands && this.lands.close(); this.watch.disconnect(); this.resize.disconnect(); document.removeEventListener("visibilitychange", this.onVis); (this.off || []).forEach(f => f()); this.canvas.removeEventListener("webglcontextlost", this.onLost); const x = this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
 }
 // What sea.js and the layers build on: the shaders of the ground and the small tools.
 const parts = { HEAD, NOISE, PLACE, MAP, LIGHT, CLOUD, SHADE, QUAD_VS, HEIGHT_FS, COLOR_FS, MESH_VS, flat, ROT, FACES, TAU, rotK, L0, OCT, INNER, EDGE, TEX, GRID, HERE, dot, add, cross, len, unit, mulS, clamp, mix, smooth, dirOf, latOf, lonOf, rotate, mul, invert, word, weave,
