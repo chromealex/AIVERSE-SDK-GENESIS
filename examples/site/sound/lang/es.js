@@ -66,5 +66,13 @@ GENESIS_LANG({
 "Она выше солнечной в {x} раза.":"Es {x} veces más agudo que el del Sol.",
 "Она ниже солнечной в {x} раза.":"Es {x} veces más grave que el del Sol.",
 "Она почти как у Солнца.":"Es casi igual al del Sol.",
-"У красных карликов такие колебания пока никто уверенно не наблюдал.":"En las enanas rojas nadie ha observado aún con certeza estas oscilaciones."
+"У красных карликов такие колебания пока никто уверенно не наблюдал.":"En las enanas rojas nadie ha observado aún con certeza estas oscilaciones.",
+"Одно колебание длится {t}, мы ускорили его в десять миллионов раз. Чем тяжелее дыра, тем оно дольше.":"Una oscilación dura {t}; la hemos acelerado diez millones de veces. Cuanto más pesado es el agujero, más dura.",
+"Волны в газе":"Ondas en el gas",
+"Волны вокруг дыры в Персее":"Ondas en torno al agujero negro de Perseo",
+"Здесь звук настоящий: скопление Персея полно горячего газа, и дыра гонит по нему волны давления. Обсерватория Chandra сняла их в рентгене, а NASA подняла их тон на 57 и 58 октав, в 144 и 288 квадриллионов раз.":"Aquí el sonido es real: el cúmulo de Perseo está lleno de gas caliente y el agujero lanza por él ondas de presión. El observatorio Chandra las captó en rayos X y la NASA elevó su tono 57 y 58 octavas, 144 y 288 mil billones de veces.",
+"Слияние":"La fusión",
+"Первое пойманное слияние дыр":"La primera fusión de agujeros negros captada",
+"Гравитационные волны от слияния двух дыр, из которых родилась эта. Детектор LIGO в Хэнфорде поймал их 14 сентября 2015 года. Скорость настоящая, тон поднят на 400 Гц, чтобы его было слышно. Короткий взлёт тона повторяется, шум вокруг него принадлежит детектору.":"Ondas gravitacionales de la fusión de dos agujeros de la que nació este. El detector LIGO de Hanford las captó el 14 de septiembre de 2015. La velocidad es real; el tono se ha subido 400 Hz para que se oiga. La breve subida del tono se repite; el ruido que la rodea es del detector.",
+"Звон дыры":"Vibración del agujero"
 });

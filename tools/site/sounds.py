@@ -25,8 +25,8 @@ SOUNDS = {
     "earth": ("https://space-audio.org/sounds/EarthChorus/earchor.mp3", 2.75, 13.6, 80, 0),
     "jupiter": ("https://space.physics.uiowa.edu/plasma-wave/juno/audio/201608/jno-bkom-16-240.mp3", 0, None, 80, 0),
     "saturn": ("https://space.physics.uiowa.edu/space-audio/cassini/SKR1/SKR-03-324.wav", 0, None, 64, 0),
-    "perseus": ("https://chandra.cfa.harvard.edu/photo/2022/sonify5/sonify5_perseus.mp4", 0, None, 80, 0),
-    "gw150914": ("https://gwosc.org/GW150914data/GW150914_H1_shifted.wav", 0, None, 80, 0),
+    "perseus": ("https://chandra.cfa.harvard.edu/photo/2022/sonify5/sonify5_perseus.mp4", 0, 30.2, 80, 0),
+    "gw150914": ("https://gwosc.org/GW150914data/GW150914_H1_shifted.wav", 0.15, None, 80, 0),
 }
 
 

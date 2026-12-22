@@ -66,5 +66,13 @@ GENESIS_LANG({
 "Она выше солнечной в {x} раза.":"Sie liegt {x}-mal höher als bei der Sonne.",
 "Она ниже солнечной в {x} раза.":"Sie liegt {x}-mal tiefer als bei der Sonne.",
 "Она почти как у Солнца.":"Sie ist fast wie bei der Sonne.",
-"У красных карликов такие колебания пока никто уверенно не наблюдал.":"Bei Roten Zwergen hat solche Schwingungen noch niemand sicher beobachtet."
+"У красных карликов такие колебания пока никто уверенно не наблюдал.":"Bei Roten Zwergen hat solche Schwingungen noch niemand sicher beobachtet.",
+"Одно колебание длится {t}, мы ускорили его в десять миллионов раз. Чем тяжелее дыра, тем оно дольше.":"Eine Schwingung dauert {t}, wir haben sie zehn Millionen Mal beschleunigt. Je schwerer das Loch, desto länger dauert sie.",
+"Волны в газе":"Wellen im Gas",
+"Волны вокруг дыры в Персее":"Wellen um das Schwarze Loch im Perseushaufen",
+"Здесь звук настоящий: скопление Персея полно горячего газа, и дыра гонит по нему волны давления. Обсерватория Chandra сняла их в рентгене, а NASA подняла их тон на 57 и 58 октав, в 144 и 288 квадриллионов раз.":"Hier ist der Schall echt: Der Perseushaufen ist voll heißem Gas, und das Loch treibt Druckwellen hindurch. Das Observatorium Chandra hat sie im Röntgenlicht aufgenommen, die NASA hat ihren Ton um 57 und 58 Oktaven angehoben, das 144- und 288-Billiardenfache.",
+"Слияние":"Verschmelzung",
+"Первое пойманное слияние дыр":"Die erste gemessene Verschmelzung Schwarzer Löcher",
+"Гравитационные волны от слияния двух дыр, из которых родилась эта. Детектор LIGO в Хэнфорде поймал их 14 сентября 2015 года. Скорость настоящая, тон поднят на 400 Гц, чтобы его было слышно. Короткий взлёт тона повторяется, шум вокруг него принадлежит детектору.":"Gravitationswellen von der Verschmelzung zweier Löcher, aus der dieses entstand. Der LIGO-Detektor in Hanford hat sie am 14. September 2015 aufgefangen. Das Tempo ist echt, der Ton um 400 Hz angehoben, damit man ihn hört. Der kurze Anstieg wiederholt sich, das Rauschen ringsum stammt vom Detektor.",
+"Звон дыры":"Klingen des Lochs"
 });
