@@ -1509,6 +1509,7 @@ GENESIS_LANG({
 "Планета гипотетическая, её место в Галактике условное":"La planète est hypothétique, sa place dans la Galaxie est arbitraire",
 "Млечный Путь":"Voie lactée",
 "Показать место в Галактике":"Montrer sa place dans la Galaxie",
+"Подняться на орбиту над этим местом":"Remonter en orbite au-dessus de ce lieu",
 "Гипотетическая планета, места в Галактике у неё нет":"Planète hypothétique : elle n’a pas de place dans la Galaxie",
 "Млечный Путь, {d} св. лет от Солнца":"Voie lactée, à {d} années-lumière du Soleil",
 "Млечный Путь, Солнечная система":"Voie lactée, Système solaire",

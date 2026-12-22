@@ -1413,6 +1413,7 @@ GENESIS_LANG({
 "Планета гипотетическая, её место в Галактике условное":"The planet is hypothetical, its place in the Galaxy is made up",
 "Млечный Путь":"Milky Way",
 "Показать место в Галактике":"Show the place in the Galaxy",
+"Подняться на орбиту над этим местом":"Rise to orbit over this place",
 "Гипотетическая планета, места в Галактике у неё нет":"A hypothetical planet, it has no place in the Galaxy",
 "Млечный Путь, {d} св. лет от Солнца":"Milky Way, {d} light years from the Sun",
 "Млечный Путь, Солнечная система":"Milky Way, Solar System",
