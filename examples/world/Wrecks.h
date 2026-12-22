@@ -113,6 +113,8 @@ public:
         float lo=1e9f, hi=-1e9f; for (const auto& q:p) { lo=std::min(lo,q.at[2]); hi=std::max(hi,q.at[2]); }
         length=hi-lo; return i.size()/3;
     }
+    /// How bright the lamps of the diver should be (Undersea::torch) so many metres from a hull: full from afar, never a white spot on the plates.
+    static double torch(double metres) { return std::clamp(metres*metres*.12,.8,8.); }
     void lost(const std::string& name) { hulls_[name].state=Hull::Lost; }
 
     bool init(gfx::Device& dev) override {
@@ -122,7 +124,7 @@ public:
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
             gfx::PipelineDesc p; p.shader=dev.createShader(s); if (!p.shader.valid()) { error_=std::string(label)+": "+std::string(dev.lastError()); return gfx::PipelineHandle{}; } shaders_.push_back(p.shader);
             p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label=label; p.attrCount=3;
-            p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16};
+            p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,20};
             if (kind==1) { p.colorFormat=gfx::PixelFormat::RGBA16F; p.colorAttachmentCount=2; p.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
             if (kind==2) { p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
@@ -162,7 +164,7 @@ public:
 
 private:
     static constexpr double kAsk=2e4, kDrawn=2500;      // metres: a model is asked for, a hull is drawn at all
-    struct Point { float at[3]; std::uint8_t normal[4], tint[4]; };      // normal.w: number of the finish
+    struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
     struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin; };
     struct Shown { const Place* place; const Part* part; const Hull* hull; Vec at; };
     struct Uniforms { float clip[16]; float4 x, y, z, at, how, turn[3]; };
@@ -234,7 +236,7 @@ private:
                     Point q; double r=0, v[3], l=0;
                     for (int c=0;c<3;++c) { q.at[c]=float(at.at(i,c)*s[c]+t[c]); r+=double(q.at[c])*q.at[c]; v[c]=up.at(i,c)/s[c]; l+=v[c]*v[c]; }
                     for (int c=0;c<3;++c) { q.normal[c]=byte(v[c]/std::sqrt(std::max(l,1e-12))*127+128); q.tint[c]=byte(std::sqrt(j.number(m+"tint."+std::to_string(c),.1))*255); }
-                    q.normal[3]=byte(finish); q.tint[3]=255; hull.radius=std::max(hull.radius,std::sqrt(r));
+                    q.rise=at.step>=8 && at.type==5122 ? float(at.at(i,3)*s[0]) : 0; q.normal[3]=byte(finish); q.tint[3]=255; hull.radius=std::max(hull.radius,std::sqrt(r));
                     if (i%41==0 && q.at[1]>.6f) hull.skin.push_back({q.at[0],q.at[1],q.at[2]});
                     points.push_back(q);
                 }
@@ -251,8 +253,8 @@ private:
     // x.w: metres in a unit; y.w: a pixel at one metre; z.w: the sheet takes normals, turned by wTurn into the axes of the body; at.w: height of the bed over the sea; how: mud, growth, share of the daylight that water sends from all sides
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 wClip; vec4 wX,wY,wZ,wAt,wHow,wTurn[3]; };\n";
     static constexpr const char* kVertex=R"(
-layout(location=0) in vec3 aAt; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aTint; out vec3 vAt,vNormal,vPos; out vec4 vTint;
-void main(){ vAt=aAt; vNormal=(aNormal.xyz*255.-128.)/127.; vTint=vec4(aTint.rgb*aTint.rgb,aNormal.w*255.); vPos=wAt.xyz+wX.xyz*aAt.x+wY.xyz*aAt.y+wZ.xyz*aAt.z;
+layout(location=0) in vec4 aAt; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aTint; out vec3 vAt,vNormal,vPos; out vec4 vTint; out float vRise;
+void main(){ vAt=aAt.xyz; vRise=aAt.w; vNormal=(aNormal.xyz*255.-128.)/127.; vTint=vec4(aTint.rgb*aTint.rgb,aNormal.w*255.); vPos=wAt.xyz+wX.xyz*aAt.x+wY.xyz*aAt.y+wZ.xyz*aAt.z;
 #ifdef WRECK_CAST
   gl_Position=wClip*vec4(vPos/wX.w,1.);
 #else
@@ -263,24 +265,41 @@ void main(){ vAt=aAt; vNormal=(aNormal.xyz*255.-128.)/127.; vTint=vec4(aTint.rgb
     // What the sea does to steel, paint and wood: rust in layers and in runs down the sides, mud on whatever looks up, a skin of life where
     // there is light and food. The numbers of the finishes are those of tools/places/wrecks.py; examples/places/places.js paints the same.
     static constexpr const char* kFinish=R"(
-in vec3 vAt,vNormal,vPos; in vec4 vTint;
+in vec3 vAt,vNormal,vPos; in vec4 vTint; in float vRise;
 float nz(vec3 p,uint s){ return noisy(ivec3(0),p,s); }
 float fb(vec3 p,uint s,float foot){ float a=0.,w=.55,f=1.; for(int i=0;i<5;i++){ float k=smoothstep(.7,.2,f*foot); if(k<=0.) break; a+=w*k*nz(p*f+float(i)*7.3,s+uint(i)); w*=.55; f*=2.13; } return a; }
 vec3 bump(vec3 n,vec3 p,float f,float amount,float foot,uint s){ float w=amount*smoothstep(.45,.12,f*foot); if(w<=0.) return n; vec3 q=p*f+17.; const float e=.08; float c=nz(q,s); vec3 g=vec3(nz(q+vec3(e,0.,0.),s)-c,nz(q+vec3(0.,e,0.),s)-c,nz(q+vec3(0.,0.,e),s)-c)/e; return normalize(n-(g-n*dot(g,n))*w); }
+// Plates of a riveted hull: strakes 1.83 m high that lie over each other in turn, nine metres long, frames showing through where the steel has
+// thinned, two rows of rivets along every seam. x: shade of the plate, y: how close a seam is, z: metres under the seam above.
+vec3 plates(inout vec3 n,float foot){
+  float h=1.83, r=vRise/h, row=floor(r), fy=r-row, outer=mod(row,2.), b=vAt.z/9.1+row*.37, col=floor(b), fz=b-col; vec3 T=normalize(vec3(0.,0.,1.)-n*n.z), B=normalize(cross(n,T)); if(B.y<0.) B=-B;
+  float tone=nz(vec3(row*1.7+.3,col*2.3+.6,.5),71u), w=max(.02,foot*.7), low=fy*h, high=(1.-fy)*h, side=min(fz,1.-fz)*9.1, near=min(low,high);
+  float step_=exp(-pow(near/w,2.))*min(1.,.02/foot); n=normalize(n+B*((outer>.5?1.:-1.)*(high<low?1.:-1.)*step_*.45)+T*(tone*.05)+B*(nz(vec3(col*3.1,row*2.7,.2),72u)*.05));
+  float frame=vAt.z/.91; n=normalize(n+T*sin(6.2832*frame)*.075*smoothstep(.6,.2,foot)*(.5+nz(vec3(vAt.z*.12,row,3.),73u)));
+  float seam=max(smoothstep(w*2.,0.,near-.01),smoothstep(w*2.,0.,side-.01)*.8)*clamp(.035/foot,.12,1.);
+  float k=smoothstep(.030,.010,foot); if(k>0.) { vec2 q=near<side?vec2(vAt.z,near):vec2(vRise,side); float line=q.y<.115?.075:.155; vec2 c=vec2((fract(q.x/.10+(line>.1?.5:0.))-.5)*.10,q.y-line); float d=length(c)/.024;
+    if(d<1.) { vec3 X=near<side?T:B, Y=near<side?(high<low?-B:B):(fz<.5?T:-T); n=normalize(n+(X*c.x+Y*c.y)/.024*.9*k); } else seam=max(seam,k*.35*smoothstep(1.7,1.,d)); }
+  return vec3(tone,seam,high); }
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt; int fin=int(vTint.w+.5); float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.;
   float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.), runs=fb(p*vec3(1.7,.16,1.7),41u,foot*1.7)*(1.-abs(up));
-  vec3 rust=mix(vec3(.060,.021,.010),vec3(.205,.080,.028),smoothstep(-.45,.5,mid+.6*broad)); rust=mix(rust,vec3(.36,.150,.045),smoothstep(.10,.55,runs+.5*fine)*.75); rust=mix(rust,vec3(.030,.016,.012),smoothstep(.12,.5,-runs-.35*fine)*.6); rust*=1.+.55*fine;
+  vec3 pl=vec3(0.,0.,9.); if(vRise>.05&&(fin==10||fin==11)) pl=plates(n,foot);
+  // Curtains of rusticles: ribs that hang from the seams, thick in places and gone in others.
+  float hang=1.-smoothstep(.5,.95,abs(up)), thick=hang*smoothstep(-.25,.25,broad+.6*mid+.35*exp(-pl.z*1.3)-.12), rib=0.; vec3 c=p*vec3(5.5,.42,5.5)+mid*.6; if(thick>0.&&foot<.12) { rib=1.-abs(nz(c,81u))*2.2; float e=.10, g=(1.-abs(nz(c+vec3(0.,0.,e),81u))*2.2-rib)/e, gx=(1.-abs(nz(c+vec3(e,0.,0.),81u))*2.2-rib)/e, m=smoothstep(.12,.03,foot)*thick; vec3 q=vec3(gx,0.,g); n=normalize(n-(q-n*dot(q,n))*.34*m); }
+  vec3 rust=mix(vec3(.034,.022,.017),vec3(.118,.064,.036),smoothstep(-.45,.5,mid+.6*broad)); rust=mix(rust,vec3(.245,.135,.066),smoothstep(.12,.6,runs+.5*fine)*.65); rust=mix(rust,vec3(.024,.017,.015),smoothstep(.12,.5,-runs-.35*fine)*.7);
+  rust=mix(rust,vec3(.235,.185,.125),smoothstep(.02,.45,nz(p*vec3(.7,.35,.7)+9.,82u)+.4*fine)*.5); rust=mix(rust,mix(vec3(.050,.026,.016),vec3(.235,.128,.060),clamp(rib,0.,1.)),thick*.6); rust*=(1.+.55*fine)*(1.+.35*pl.x)*(1.-.62*pl.y);
   if(fin==10||fin==17){ alb=rust*(fin==17?.72:1.); n=bump(n,p,1.6,.20,foot,3u); n=bump(n,p*vec3(1.,.35,1.),7.,.22,foot,4u); n=bump(n,p,26.,.20,foot,5u); }
-  else if(fin==11){ float worn=smoothstep(-.05,.22,mid*.8+runs*.8+fine*.45+broad*.5-.10); alb=mix(alb*(.78+.5*fine+.25*runs),rust,worn*.92); n=bump(n,p,5.,.10+.16*worn,foot,4u); n=bump(n,p,26.,.05+.16*worn,foot,5u); }
-  else if(fin==12){ float b=p.x/.13, l=abs(fract(b)-.5), k=smoothstep(.6,.25,foot/.13); alb=mix(vec3(.105,.075,.050),vec3(.17,.13,.09),.5+.6*nz(vec3(floor(b)*3.1,p.y*.2,p.z*.35),51u))*(1.+.5*fine); alb*=1.-.75*k*smoothstep(.40,.47,l); alb=mix(alb,rust*.8,smoothstep(.18,.40,mid)); n=bump(n,p*vec3(1.,1.,.15),18.,.20,foot,6u); }
+  else if(fin==11){ float worn=smoothstep(-.05,.22,mid*.8+runs*.8+fine*.45+broad*.5-.10+.45*pl.y+.25*exp(-pl.z*2.)); alb=mix(alb*(.78+.5*fine+.25*runs),rust,worn*.92); n=bump(n,p,5.,.10+.16*worn,foot,4u); n=bump(n,p,26.,.05+.16*worn,foot,5u); }
+  else if(fin==12){ float b=p.x/.13, l=abs(fract(b)-.5), k=smoothstep(.5,.15,fwidth(b)); alb=mix(vec3(.105,.075,.050),vec3(.17,.13,.09),.5+.6*nz(vec3(floor(b)*3.1,p.y*.2,p.z*.35),51u))*(1.+.5*fine); alb*=1.-.75*k*smoothstep(.40,.47,l); alb=mix(alb,rust*.8,smoothstep(.18,.40,mid)); n=bump(n,p*vec3(1.,1.,.15),18.,.20,foot,6u); }
   else if(fin==13){ alb=mix(vec3(.085,.052,.028),vec3(.20,.135,.075),.5+.55*mid+.35*nz(p*vec3(9.,9.,.5),52u))*(1.+.4*fine); n=bump(n,p*vec3(1.,1.,.12),14.,.18,foot,6u); }
   else if(fin==14){ alb=mix(alb*.55,alb*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
-  else if(fin==15){ alb=mix(vec3(.10,.17,.13),vec3(.24,.17,.07),smoothstep(-.1,.35,mid+fine*.5)); gloss=.35; }
+  else if(fin==15){ alb=mix(vec3(.060,.092,.072),vec3(.16,.115,.055),smoothstep(-.2,.3,mid+fine*.5)); alb=mix(alb,rust,smoothstep(.0,.3,runs+.4*fine)*.7); gloss=.2; }
   else if(fin==16){ alb=vec3(.0025); }
   else if(fin==18){ alb=vec3(.10,.075,.05)*(1.+.6*fine); }
-  if(fin!=16){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine),g*.8);
-    float s=wHow.x*smoothstep(.42,.93,n.y+.30*mid+.16*fine); alb=mix(alb,vec3(.235,.200,.150)*(1.+.25*fine),s*.88); gloss*=1.-s; }
+  else if(fin==19){ alb=mix(vec3(.050,.026,.016),vec3(.225,.118,.054),smoothstep(-.4,.45,nz(p*vec3(7.,1.3,7.),83u)+.5*fine)); n=bump(n,p*vec3(1.,.5,1.),17.,.30,foot,5u); }
+  else if(fin==20){ alb=vTint.rgb*(1.+.2*fine+.15*mid); n=bump(n,p,2.3,.16,foot,7u); n=bump(n,p,11.,.12,foot,8u); }
+  if(fin!=16&&fin!=20){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine),g*.8);
+    float s=wHow.x*smoothstep(.42,.93,n.y+.30*mid+.16*fine-(fin==12?.75:.45)*smoothstep(-.12,.22,broad+.8*mid+.3*fine)); alb=mix(alb,vec3(.235,.200,.150)*(1.+.25*fine),s*.88); gloss*=1.-s; }
   alb=max(alb,vec3(.002)); }
 )";
     static constexpr const char* kSheet=R"(

@@ -111,6 +111,9 @@ int main(int argc, char** argv) {
     Vec up=gp::direction(std::atof(argv[4]),std::atof(argv[5])), at, look; double stand=0;
     if (!wreck.empty()) {
         dev->beginFrame(16,16); const bool there=wrecks.view(wreck,part,at,look); dev->endFrame(); if (!there) { std::fprintf(stderr,"no wreck %s\n",wreck.c_str()); return 1; }
+        if (const char* a=std::getenv("EYE"))          // "x y z x y z": where from and where to in the axes of the model
+            for (const auto& q:wrecks.places()) if (q.id==wreck) { const auto& t=q.parts[std::size_t(part)]; double e[6]{}; std::istringstream in(a); for (double& v:e) in>>v;
+                const Vec o=t.up*(surface.radius()+surface.sea()-q.depth); const auto put=[&](const double* v) { return o+t.side*v[0]+t.up*v[1]+t.bow*v[2]; }; at=put(e); look=put(e+3); }
         if (const char* a=std::getenv("NEAR")) at=at+(look-at)*std::atof(a);
         if (const char* a=std::getenv("ROUND")) { const Vec u=gp::normalize(look), d=at-look; const double k=std::atof(a)*rad; at=look+d*std::cos(k)+gp::cross(u,d)*std::sin(k)+u*(gp::dot(u,d)*(1-std::cos(k))); }
         up=gp::normalize(at); stand=gp::length(at)-R; const Vec e=gp::normalize(gp::cross(Vec{0,1,0},up)), n=gp::cross(up,e), to=look-at; heading=std::atan2(gp::dot(to,e),gp::dot(to,n)); pitch=std::asin(gp::dot(gp::normalize(to),up));
@@ -126,7 +129,7 @@ int main(int argc, char** argv) {
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[&](Vec d, double step) { return surface.height(d,std::max(step,.5)); },phone);
     gw::Undersea under(sea,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
-    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t)); if (!wreck.empty()) under.torch(8);
+    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
     if (earth) under.life().earth(); else { const auto t=read(std::string(argv[2])+"/sea.txt"); under.life().computed({reinterpret_cast<const char*>(t.data()),t.size()}); }
     std::vector<std::function<void()>> later;           // in a flight the files and the bed come between the frames, as they do on a page
     const auto model3d=[&](const std::string& file) {
@@ -180,6 +183,7 @@ int main(int argc, char** argv) {
         air.prepare(*dev,now,gw::Lens::of(now)); scene=air.block();
         { const auto e=now.toSceneAxis(now.eye), s=now.toSceneAxis(sun); scene.eye={e.x,e.y,e.z,float(alt)}; scene.to={s.x,s.y,s.z,.0047f}; }
         gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); ground(drawSheet); wrecks.sheet(*dev,now,now.camera.proj(float(now.width)/float(now.height),false)*now.camera.view()); dev->endPass();
+        if (!wreck.empty()) under.torch(gw::Wrecks::torch(wrecks.nearest(3,now.eye,0)));
         sea.prepare(*dev,now); { const auto t=std::chrono::steady_clock::now(); under.prepare(*dev,now); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(); own+=ms; ownMost=std::max(ownMost,ms); }
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); wrecks.opaque(*dev,now); sea.blend(*dev,now); under.blend(*dev,now); dev->endPass(); };
     const auto t0=std::chrono::steady_clock::now(); double worst=0;

@@ -43,7 +43,7 @@ void main(){
   vec3 n=normalize(vNo); if(!gl_FrontFacing) n=-n; float foot=length(vP)*uPixel, up=n.y, ao=vC.r*mix(.45,1.,smoothstep(-.5,2.5,vO.y)); vec3 p=vO, alb=uTint; float gloss=0.;
   float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.), runs=fb(p*vec3(1.7,.16,1.7),41u,foot*1.7)*(1.-abs(up));
   vec3 rust=mix(vec3(.060,.021,.010),vec3(.205,.080,.028),smoothstep(-.45,.5,mid+.6*broad)); rust=mix(rust,vec3(.36,.150,.045),smoothstep(.10,.55,runs+.5*fine)*.75); rust=mix(rust,vec3(.030,.016,.012),smoothstep(.12,.5,-runs-.35*fine)*.6); rust*=1.+.55*fine;
-  if(uFin==10||uFin==17){ alb=rust*(uFin==17?.72:1.); n=bump(n,p,1.6,.20,foot,3u); n=bump(n,p*vec3(1.,.35,1.),7.,.22,foot,4u); n=bump(n,p,26.,.20,foot,5u); }
+  if(uFin==10||uFin==17||uFin==19){ alb=rust*(uFin==17?.72:1.); n=bump(n,p,1.6,.20,foot,3u); n=bump(n,p*vec3(1.,.35,1.),7.,.22,foot,4u); n=bump(n,p,26.,.20,foot,5u); }
   else if(uFin==11){ float worn=smoothstep(-.05,.22,mid*.8+runs*.8+fine*.45+broad*.5-.10); alb=mix(uTint*(.78+.5*fine+.25*runs),rust,worn*.92); n=bump(n,p,5.,.10+.16*worn,foot,4u); n=bump(n,p,26.,.05+.16*worn,foot,5u); }
   else if(uFin==12){ float b=p.x/.13, l=abs(fract(b)-.5), k=smoothstep(.6,.25,foot/.13); alb=mix(vec3(.105,.075,.050),vec3(.17,.13,.09),.5+.6*nz(vec3(floor(b)*3.1,p.y*.2,p.z*.35),51u))*(1.+.5*fine); alb*=1.-.75*k*smoothstep(.40,.47,l); alb=mix(alb,rust*.8,smoothstep(.18,.40,mid)); n=bump(n,p*vec3(1.,1.,.15),18.,.20,foot,6u); }
   else if(uFin==13){ alb=mix(vec3(.085,.052,.028),vec3(.20,.135,.075),.5+.55*mid+.35*nz(p*vec3(9.,9.,.5),52u))*(1.+.4*fine); n=bump(n,p*vec3(1.,1.,.12),14.,.18,foot,6u); }
@@ -51,6 +51,7 @@ void main(){
   else if(uFin==15){ alb=mix(vec3(.10,.17,.13),vec3(.24,.17,.07),smoothstep(-.1,.35,mid+fine*.5)); gloss=.35; }
   else if(uFin==16){ alb=vec3(.0025); }
   else if(uFin==18){ alb=vec3(.10,.075,.05)*(1.+.6*fine); }
+  else if(uFin==20){ alb=uTint*(1.+.25*fine); }
   vec3 N=normalize(uM*n), V=normalize(-vP); if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.02);
   if(uFin!=16){ float g=uGrow*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine),g*.8);
     float s=uSilt*smoothstep(.42,.93,N.y*0.+n.y+.30*mid+.16*fine); alb=mix(alb,vec3(.235,.200,.150)*(1.+.25*fine),s*.88); gloss*=1.-s; }
