@@ -199,9 +199,6 @@ GENESIS_LANG({
 "Планета в сцене":"Planet der Szene",
 "Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.":"Körper, Hautkleid, Gangart und Größe berechnet das Modell; die Latte misst zwei Meter. Himmel, Boden und Anordnung sind frei gestaltet.",
 "Все планеты":"Alle Planeten",
-"Лунный диск с высоты 4200 км":"Die Mondscheibe aus 4200 km Höhe",
-"Полёт над Луной":"Flug über den Mond",
-"С орбиты до двух сантиметров от грунта, прямо в браузере.":"Vom Orbit bis zwei Zentimeter über den Boden, direkt im Browser.",
 "Кадр живого мира TOI-715 b":"Ein Bild der lebendigen Welt von TOI-715 b",
 "TOI-715 b целиком":"TOI-715 b im Ganzen",
 "Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.":"Ein Planet von den Messungen bis zur lebendigen Welt: Klima, Wasser, Chance auf Leben, Spektrum für das JWST.",
@@ -1548,5 +1545,7 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Grüner Ring: Wasser kann flüssig sein",
 "Ширина диска на вид":"Scheinbare Breite",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Wo das Raumfahrzeug gerade ist, ist unbekannt: Aktuelle Bahndaten wurden nicht geladen",
-"не работает":"außer Betrieb"
+"не работает":"außer Betrieb",
+"Каталог":"Katalog",
+"Каталог всех известных экзопланет":"Katalog aller bekannten Exoplaneten"
 });
