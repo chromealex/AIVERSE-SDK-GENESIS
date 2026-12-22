@@ -425,10 +425,11 @@ void main() {
             for (int c=0;c<4;++c) o[std::size_t(c)]={planet::length(planet::Tile{k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}.at(.5,.5)*eye-f.eye),c};
             std::sort(o.begin(),o.end()); return o;
         };
-        // A tile that is not there yet, by the heights of the one it lies in: surely out of sight?
+        // A tile that is not there yet, by the heights of the one it lies in: surely out of sight? Its finer ground may stand higher and
+        // lie lower than those; a mistake here is a hole in the ground, for the tile above is then not drawn either.
         const auto outside=[&](const Key& k, const Node& in) {
-            const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75+(in.high-in.low)*.5, low=R+floor, top=R+in.high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
-            return !side(at,half*1.05) || skyline.hides(at-f.eye,half,in.high+(in.high-in.low)*.1+1) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
+            const planet::Tile t{k.face,k.level,k.x,k.y}; const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more, low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
+            return !side(at,half*1.05) || skyline.hides(at-f.eye,half,high) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
         const auto want=[&](const Key& k, double weight) {
             auto& n=nodes[k]; n.seen=now;
