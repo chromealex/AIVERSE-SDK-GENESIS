@@ -431,7 +431,7 @@ private:
                 const Vec at=t.foot;
                 const std::uint32_t h=planet::wood::hash(41,int(std::floor(at.x)),int(std::floor(at.y)),int(std::floor(at.z))); const Vec d=at-q.grove.middle; const float a=float(h>>8)/16777216.f;
                 const Vec block=at*(1/140.0); const std::uint32_t c=planet::wood::hash(43,int(std::floor(block.x)),int(std::floor(block.y)),int(std::floor(block.z)))%100;
-                int k=t.kind>0 && t.kind<6 ? own[t.kind] : hot && c>=65 ? fever : oak, p=t.kind==1 && !hot ? Birch : t.kind==2 ? BlueSpruce : -1;
+                int k=t.kind>0 && t.kind<6 ? own[t.kind] : hot && c>=65 ? fever : oak, p=t.kind==1 && !hot ? Birch : t.kind==2 ? BlueSpruce : t.kind==6 ? Plane : t.kind==7 ? Chestnut : -1;
                 if (t.kind<1 || t.kind>5) for (int i=0, sum=0;i<kPlanted && p<0;++i) if (int(c)<(sum+=shares[std::size_t(i)])) p=i;
                 const float grow=std::clamp(t.age,0.f,1.f);
                 if (p>=0) {

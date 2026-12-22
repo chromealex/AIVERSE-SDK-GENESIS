@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from kit import Frame, grow, wall
+from kit import STUFFS, Frame, grow, wall
 
 _figures = {}
 
@@ -110,9 +110,15 @@ def line(table, b0, b1, step=12.5, off=0.):
     return [(along(table, b) + off, b) for b in np.linspace(b0, b1, max(1, round((b1 - b0) / step)) + 1)]
 
 
+def clear(B):
+    """Panes of our day are one sheet each: the stuff "glass" is leaded, a pane of 15 cm, so every point takes the middle of one."""
+    for m, uv in zip(B.m, B.uv):
+        uv[np.asarray(m) == STUFFS.index('glass')] = .075
+
+
 def settle(B):
     """The last thing a model of this place does: the metres of the map become those of the globe of the viewer (its radius is 6371 km, that of the map 6378.137), and heights are counted from the ground of the tower."""
-    k = 6371 / 6378.137
+    clear(B); k = 6371 / 6378.137
     for p in B.p:
         p *= (k, k, 1.); p[:, 2] -= (p[:, 0] ** 2 + p[:, 1] ** 2) / (2 * 6371000)
     B.shift = (0., 0., -TOWER)

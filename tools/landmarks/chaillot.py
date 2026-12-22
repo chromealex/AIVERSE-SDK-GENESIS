@@ -5,7 +5,8 @@ import math
 import numpy as np
 
 from facade import *
-from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
+from kit import STUFFS, Frame, arc, arch, grow, rect, ring, srgb, wall
+from places_kit import clear
 
 STONE, PALE, ROOF, BRONZE, GOLD = srgb('#cdbf9f'), srgb('#d8ccb0'), srgb('#8b8c88'), srgb('#4e4437'), srgb('#c99b3f')
 HEAD = [(-77.9, -62.6), (-71.9, -62.7), (-71.9, -69.8), (-27.5, -69.6), (-27.5, -62.4), (-21.7, -62.4), (-21.7, -58.7), (-19.5, -58.7), (-19.5, -56.4), (-22.4, -53.2), (-23.6, -49.), (-22.9, -44.8), (-19.5, -40.5), (-19.5, -38.3), (-21.7, -38.2), (-21.6, -34.5), (-27.4, -34.5), (-27.4, -27.2), (-72.2, -27.3), (-72., -34.5), (-77.9, -34.6)]
@@ -71,7 +72,7 @@ def wing(B, s):
                 if B.fine(.5):
                     B.box(f, -l / 2 - .45, -l / 2 + .45, 0, high - 3., 0, .7, 'ashlar', PALE)
             else:
-                plain(B, f, max(l, 8.1) if False else l, high); o = rect(l * .3, 10., 0, 5.); B.face(f, o, (), .03, 'glass', PANE)
+                B.face(f, rect(l, high), (), 0, 'ashlar', STONE); o = rect(l * .3, 10., 0, 5.); B.face(f, o, (), .03, 'glass', PANE)
             B.box(f, -l / 2 - .05, l / 2 + .05, high - 1.2, high - .3, 0, .4, 'ashlar', PALE); B.box(f, -l / 2 - .05, l / 2 + .05, high - .3, high + .5, -.5, .15, 'ashlar', PALE, True)
     ring_ = m(outer + inner); B.face(Frame((0, 0, high), (1, 0, 0), (0, 1, 0)), ring_, (), 0, 'concrete', ROOF)
     head, tail = m(HEAD), m(TAIL); find = lambda p, a, b: [i for i in range(len(p)) if math.dist(p[i], p[(i + 1) % len(p)]) > a and b(p[i], p[(i + 1) % len(p)])]
@@ -85,4 +86,6 @@ def build(B):
     wing(B, 1); wing(B, -1); k = 6371 / 6378.137
     for p in B.p:
         p *= (k, k, 1.)
-    B.shift = (-604.97 * k, .87 * k, 64.5 - 33.5)      # its row in Landmarks.h stands at the Eiffel Tower, as all of this place (places_kit.settle)
+    for m, uv in zip(B.m, B.uv):
+        uv[m == STUFFS.index('ashlar')] *= .42      # the palace is faced with great slabs
+    clear(B); B.shift = (-604.97 * k, .87 * k, 64.5 - 33.5)      # its row in Landmarks.h stands at the Eiffel Tower, as all of this place (places_kit.settle)

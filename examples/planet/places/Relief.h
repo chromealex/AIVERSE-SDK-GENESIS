@@ -1,5 +1,5 @@
 // The lie of the land at places made by hand (Places.h): what no survey of ten metres sees, a river below its quays, a terrace, stairs. The
-// survey asks last (Heights.h), so everything that stands on the ground follows. tools/places/paris/lie.py is the same in Python for the models.
+// survey asks last (Heights.h), so everything that stands on the ground follows. The models of the place repeat its tables: tools/landmarks/places_kit.py.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -28,28 +28,29 @@ inline constexpr Bend kWing[]={{57,-633},{70,-633},{108,-630},{124,-625},{140,-6
 inline constexpr Bend kDrive[]={{-553,44.5},{-400,34.6},{-345,34}};                                                          // both drives down to the bridge
 inline constexpr Bend kPool[]={{-523.7,35.2},{-403,35.2},{-385,34.7},{-345,34}};
 
-/// The axis of the Trocadero, |b| under 57: the terrace, stairs, the platform of the cannons, the long basin between its lawns.
+/// The axis of the Trocadero, |b| under 57: the terrace, stairs, the garden before them, the long basin between its lawns. Walls are models, and the ground
+/// falls some metres behind their faces, under floors of the model (varsovie.py): the mesh of the ground is too coarse for a wall when seen from the air.
 inline double trocadero(double a, double b) {
-    b=std::fabs(b); constexpr double top=64.5;
-    if (a<-585.5) { const double t=a>-599.3 && b>43.6 && b<55.2 ? 6.2*line(-599,-586,a) : 0; return top-t; }                          // two flights beside the terrace
-    if (a<-572.4) return b<21.6 ? 52.6 : b<43.6 ? 52.6+5.7*line(22.5,42.5,b) : b<55.6 ? 58.3 : along(kHill,a);
-    const double drive=along(kDrive,a), hill=along(kHill,a);
+    b=std::fabs(b); constexpr double top=64.5; const double drive=along(kDrive,a), hill=along(kHill,a);
+    if (a<-597) return a<-604 || b<43.4 ? top : b<56 ? 64.5+(56-64.5)*line(-604,-598,a) : top;
+    if (a<-586) return b<43.4 ? top+(47.6-top)*line(-597,-595,a) : b<55.4 ? 56+(47.6-56)*line(-594,-590,a) : along(kHill,a);
+    if (a<-578) return b<55.4 ? 47.6 : hill;
     double h=drive;
-    if (a<-553) h=b<44 ? drive+3.4*line(-553,-566,a) : hill-1.7;
-    if (a>=-569 && a<-401) { const double k=line(-401,-420,a); if (b>=46.2) h=std::min(drive+1.7*k,hill); if (b>=54.4) h=hill; }
-    if (b<30.8 && a>-543.6) { const double plate=41.2; h=a<-539.4 ? h+(plate-h)*line(-543.6,-539.4,a) : a<-538.8 && b>11.8 ? h : plate; if (a>-523.7 && (b<11.2 || a>-517.2)) h=along(kPool,a); else if (a>-523.7) h=plate-6*0; }
-    else if (b<37 && a>-538.8 && a<-385) { const double low=a>-517.2 ? along(kPool,a) : 41.2; h=low+(drive-low)*ramp(30.8,35.4,b); }
+    if (a<-553) h=b<44 ? drive+3.1*line(-553,-572,a) : std::min(hill-1.7,47.6);
+    if (a>=-569 && a<-401) { const double k=line(-401,-420,a); const double mid=std::min(drive+1.7*k,hill); if (b>=46.2) h=drive+(mid-drive)*line(48,48.6,b); if (b>=54.4) h=mid+(hill-mid)*line(56.4,57,b); }
+    if (b<30.8 && a>-541) { if (a<-538) return drive; const double pool=along(kPool,std::max(a,-523.7)); return a<-385 ? pool+(drive-pool)*line(-536,-538,a) : pool; }
+    if (b<37 && a>-538.8 && a<-385) { const double low=along(kPool,std::max(a,-523.7)); h=low+(drive-low)*ramp(30.8,35.4,b); }
     return h;
 }
 /// Metres above the sea, and in `share` how far the survey gives way to it.
 inline double eiffel(double a, double b, double& share) {
-    share=std::min({ramp(-760,-690,a),1-ramp(900,1000,a),1-ramp(270,430,std::fabs(b))}); if (share<=0) return 0;
+    share=std::min({ramp(-760,-690,a),1-ramp(900,1000,a),1-ramp(a>-355 && a<-90 ? 425 : 270,430,std::fabs(b))}); if (share<=0) return 0;
     const double rw=along(kRightWall,b), re=along(kRightEdge,b), le=along(kLeftEdge,b), lw=along(kLeftWall,b);
-    if (a>=lw+.4) return kLow+(along(kField,a)-kLow)*line(lw+.4,lw+1.3,a);      // the wall itself is a model that covers the edge
+    if (a>=lw) return kLow+(along(kField,a)-kLow)*line(lw+1.6,lw+2.6,a);      // the wall itself is a model that covers the edge
     if (a>=le) return kWater+(kLow-kWater)*line(le,le+.5,a);
     if (a>=re) return kWater;
-    if (a>=rw-.4) return kLow+(kWater-kLow)*line(re-.5,re,a);
-    if (a>=rw-1.3) return kRight+(kLow-kRight)*line(rw-1.3,rw-.4,a);
+    if (a>=rw) return kLow+(kWater-kLow)*line(re-.5,re,a);
+    if (a>=rw-2.6) return kRight+(kLow-kRight)*line(rw-2.6,rw-1.6,a);
     const double s=std::fabs(b); if (a>-345) return kRight;
     double hill=along(kHill,a)+4*ramp(62,150,s)*ramp(-400,-560,a)*ramp(-700,-600,a);
     if (s>57) hill=std::max(hill,hill+(60.8-hill)*(1-ramp(5,62,a-along(kWing,s)))*(1-ramp(215,240,s)));      // the garden climbs to their foot
@@ -57,8 +58,16 @@ inline double eiffel(double a, double b, double& share) {
 }
 }
 /// Changes the height the survey gave for a mesh of `step` metres; false: no such place here.
-inline bool relief(double lat, double lon, double, double& height) {
+inline bool relief(double lat, double lon, double step, double& height) {
     if (lat<48.848 || lat>48.870 || lon<2.278 || lon>2.312) return false;
-    const auto p=paris(lat,lon); double share=0; const double h=lie::eiffel(p.a,p.b,share); if (share<=0) return false; height+=(h-height)*share; return true;
+    const auto p=paris(lat,lon); double share=0; double h=lie::eiffel(p.a,p.b,share); if (share<=0) return false;
+    // A coarse mesh draws a line from the top of a wall to its foot, out of the model's face: by the walls of the Trocadero it takes the lowest ground a step around.
+    if (step>.6 && p.a>-640 && p.a<-396 && std::fabs(p.b)<66) {
+        const bool front=p.a<-556, basin=!front && p.a<-528 && std::fabs(p.b)<34; const double r=std::min(1.2*step,front ? 10. : basin ? 6. : 4.); double other;
+        for (int i=-1;i<=1;++i) for (int j=-1;j<=1;++j) if ((front || basin || !i) && (i || j)) h=std::min(h,lie::eiffel(p.a+i*r,p.b+j*r,other));
+    }
+    else if (step>.6 && (p.a<-300 || p.a>-210) && p.a<-90 && p.a>-370) { const double wall=lie::along(p.a<-250 ? lie::kRightWall : lie::kLeftWall,p.b), r=std::min(1.2*step,5.); double other;      // so do the walls of the quays
+        if (std::fabs(p.a-wall)<14) for (const double d:{-r,r}) h=std::min(h,std::max(lie::eiffel(p.a+d,p.b,other),lie::kLow)); }
+    height+=(h-height)*share; return true;
 }
 }

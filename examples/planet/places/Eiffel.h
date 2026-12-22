@@ -32,7 +32,7 @@ template <std::size_t N> void lay(Dresser& d, const Spot (&o)[N], Color ground) 
     for (std::size_t i=0;i<std::size(map::kWays);) { const int broad=map::kWays[i++]; std::vector<Spot> l; for (int n=map::kWays[i++];n>0;--n,i+=2) l.push_back(spot(map::kWays[i],map::kWays[i+1])); if (here(l[l.size()/2]) && !(a(l[0])<0 && std::fabs(b(l[0]))<58)) d.band(l,broad ? 7 : 2.8,broad ? kTar : kPath,broad ? Asphalt : Gravel); }
     areas(true);
     for (std::size_t i=0;i+1<std::size(map::kTrees);i+=2) { Spot p=spot(map::kTrees[i],map::kTrees[i+1]); if (!here(p)) continue; const double u=a(p), v=std::fabs(b(p)); const bool pool=u<-400 && v<18; if (pool) p=onAxis(u,b(p)>0 ? 17.2 : -17.2); const auto h=mix(std::uint32_t(map::kTrees[i]*7919+map::kTrees[i+1]));
-        const bool row=u>75 && (v<42 || v>110) && v>22, troc=u<-380; d.tree(p.e,p.n,pool ? .12f : row ? .50f+.06f*chance(h) : troc ? .44f+.1f*chance(h) : u<75 ? .55f+.4f*chance(h) : .42f+.4f*chance(h),!row && !troc && chance(h^77u)<.05f ? 3 : 0); }
+        const bool row=u>75 && (v<42 || v>110) && v>22, troc=u<-380; d.tree(p.e,p.n,pool ? .12f : row ? .50f+.06f*chance(h) : troc ? .44f+.1f*chance(h) : u<75 ? .55f+.4f*chance(h) : .42f+.4f*chance(h),row || pool ? 6 : troc ? 7 : chance(h^77u)<.05f ? 3 : 0); }
     for (std::size_t i=0;i+1<std::size(map::kShrubs);i+=2) { const Spot p=spot(map::kShrubs[i],map::kShrubs[i+1]); if (here(p)) d.tree(p.e,p.n,.4f,5); }
     for (std::size_t i=0;i+2<std::size(map::kBenches);i+=3) { const Spot p=spot(map::kBenches[i],map::kBenches[i+1]); if (here(p)) d.thing(p.e,p.n,kBenchThing,map::kBenches[i+2],1); }
     for (std::size_t i=0;i+1<std::size(map::kBins);i+=2) { const Spot p=spot(map::kBins[i],map::kBins[i+1]); if (here(p)) d.thing(p.e,p.n,kBinThing,0,1); }
@@ -57,7 +57,7 @@ inline void rueff(Dresser& d) {
 }
 inline void champEast(Dresser& d) {
     using namespace champ; lay(d,kChampEast,kSand); box(d,728,842,-18.8,18.8,kGrass,Grass); both(d,728,842,30,60,kRough,Grass); huts(d,377,853); box(d,843,852,-77,77,kStone,Slabs);
-    for (const double s:{-1.,1.}) for (const double v:{26.8,35.5}) d.row(onAxis(792,s*v),onAxis(840,s*v),8.2,.5f,0);
+    for (const double s:{-1.,1.}) for (const double v:{26.8,35.5}) d.row(onAxis(792,s*v),onAxis(840,s*v),8.2,.5f,6);
 }
 inline void trocadero(Dresser& d) {
     using namespace champ; constexpr Color pale{216,205,184}, dark{126,108,90}, warm{196,176,146}; lay(d,kTrocadero,kRough);
@@ -68,19 +68,18 @@ inline void trocadero(Dresser& d) {
     // Paths and drives.
     box(d,-572.4,-543.6,-3.5,3.5,kSand,Gravel); box(d,-558,-549,-34,34,kTar,Asphalt); both(d,-558,-385,33.6,42.6,kTar,Asphalt); both(d,-570,-402,47.2,51.2,kPath,Gravel); both(d,-580,-405,55.6,57.8,kPath,Gravel); both(d,-582,-392,70,73.5,kPath,Gravel); for (const double u:{-552.7,-523.2,-493.,-463.7,-433.4,-406.7}) both(d,u-1.3,u+1.3,56,72,kPath,Gravel); for (const double u:{-522.7,-433.6}) both(d,u-1.5,u+1.5,42,56,kSand,Slabs);
     // The six trapezes of lawn stay as the map has them; the platform of the cannons and the basins.
-    box(d,-539,-517.2,-30.4,30.4,kSand,Gravel); box(d,-539,-523.7,-12,12,pale,Slabs); both(d,-531.6,-519,11.2,23.8,pale,Slabs); both(d,-531,-520,11.8,23.2,{48,84,92},Water_);
+    box(d,-539,-517.2,-30.4,30.4,kSand,Gravel); box(d,-539,-523.7,-12,12,pale,Slabs); both(d,-531.6,-519,11.2,23.8,pale,Slabs); 
     box(d,-517.2,-392,-30.6,30.6,kGrass,Grass); box(d,-519,-503,-31,31,pale,Slabs); box(d,-513,-504.4,-29.8,29.8,{44,82,92},Water_);
     std::vector<Spot> rim, pool, arc; const auto bow=[&](std::vector<Spot>& o, double half, double end, double deep, double from) { o.push_back(onAxis(from,half)); o.push_back(onAxis(from,-half)); for (int k=0;k<=16;++k) { const double t=-planet::kPi/2+k*planet::kPi/16; o.push_back(onAxis(end+deep*std::cos(t),half*std::sin(t))); } };
     bow(arc,22,-414,20.5,-414); d.area(arc,pale,Slabs); arc.clear(); bow(arc,20.6,-414,19.2,-414); d.area(arc,{44,82,92},Water_); bow(rim,14,-414,14,-523.7); d.area(rim,pale,Slabs); bow(pool,12.1,-414,12.1,-523.4); d.area(pool,{44,82,92},Water_);
-    std::vector<Spot> ground; for (int k=0;k<=16;++k) { const double t=-planet::kPi/2+k*planet::kPi/16; ground.push_back(onAxis(-400+18*std::cos(t),30.6*std::sin(t))); }      // the round end of the lawn is paved outside
-    both(d,-396,-385,24,33,kStone,Slabs);
+    both(d,-396,-385,24,33,kStone,Slabs); for (const double s:{-1.,1.}) d.disc(onAxis(-389,s*51),5.5,kStone,Slabs); d.disc(onAxis(-379,-45),7,kTar,Asphalt);      // where the map is silent a tree of the wild wood would stand
 }
 inline void iena(Dresser&) {}
 /// Water from quay to quay, setts on the low quays.
 inline void seine(Dresser& d) {
-    using namespace champ; std::vector<Spot> water, right, left; constexpr double reach=425;
+    using namespace champ; std::vector<Spot> water, right, left; constexpr double reach=427;
     for (double v=-reach;v<=reach;v+=12.5) { water.push_back(onAxis(lie::along(lie::kRightEdge,v)-.2,v)); right.push_back(onAxis(lie::along(lie::kRightWall,v)-.3,v)); left.push_back(onAxis(lie::along(lie::kLeftEdge,v)-.1,v)); }
     for (double v=reach;v>=-reach;v-=12.5) { water.push_back(onAxis(lie::along(lie::kLeftEdge,v)+.2,v)); right.push_back(onAxis(lie::along(lie::kRightEdge,v)+.1,v)); left.push_back(onAxis(lie::along(lie::kLeftWall,v)+.3,v)); }
-    d.area(water,{58,74,62},Water_); d.area(right,{140,134,122},Cobbles); d.area(left,{150,143,130},Cobbles);
+    d.area(water,{58,74,62},Water_); d.area(right,{128,125,118},Cobbles); d.area(left,{134,131,124},Cobbles);
 }
 }

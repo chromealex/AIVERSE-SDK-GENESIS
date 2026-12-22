@@ -108,13 +108,13 @@ def barge(B, place, long=38.5, wide=5.05, seed=0):
 def quays(B):
     for table, edge, high, s in ((RIGHT_WALL, RIGHT_EDGE, RIGHT, 1), (LEFT_WALL, LEFT_EDGE, LEFT, -1)):      # s: which way the river is
         for b0, b1 in ((-REACH, -17.6), (17.6, REACH), (-17.6, 17.6)):
-            under = b0 == -17.6; p = line(table, b0, b1, 8 if B.detail < 3 else 40, .12 * s); u = 0.
+            under = b0 == -17.6; p = line(table, b0, b1, 8 if B.detail < 3 else 40, .5 * s); u = 0.
             for a, b in zip(p, p[1:]):
                 q = (a, b) if s > 0 else (b, a); q = [np.array([*v, 0.]) for v in q]; l = np.linalg.norm(q[1] - q[0]); d = (q[1] - q[0]) / l; n = np.array([d[1], -d[0], 0]) ; n = n if n[0] * s > 0 else -n; q = q if np.dot(np.cross(d, (0, 0, 1)), n) > 0 else q[::-1]; lift = lambda y: [v + (0, 0, y) for v in q]
                 c = lift(26.); t = lift(high - (1.2 if under else 0)); B.quad(c[0], c[1], t[1], t[0], 'ashlar', STONE, [(u, 0), (u + l, 0), (u + l, high - 26), (u, high - 26)]); u += l
                 if under:
                     continue
-                e = lift(high); bar(B, *e, n, -.45, .03, -.05, .30, 'ashlar', PALE); bar(B, *e, n, .03, .98, -.42, .02, 'ashlar', STONE, False); r = [v - n * 1.6 for v in e]; B.quad(e[0] + (0, 0, .06), e[1] + (0, 0, .06), r[1] + (0, 0, .06), r[0] + (0, 0, .06), 'concrete', srgb('#a09a8c'))
+                e = lift(high); bar(B, *e, n, -.45, .03, -.05, .30, 'ashlar', PALE); bar(B, *e, n, .03, .98, -.42, .02, 'ashlar', STONE, False); r = [v - n * 8. for v in e]; B.quad(e[0] + (0, 0, .06), e[1] + (0, 0, .06), r[1] + (0, 0, .06), r[0] + (0, 0, .06), 'concrete', srgb('#a09a8c'))
                 if B.fine(.16):
                     bar(B, *e, n, .98, 1.12, -.47, .07, 'ashlar', PALE, False)
         p = line(edge, -REACH, REACH, 8 if B.detail < 3 else 40); u = 0.
@@ -128,11 +128,11 @@ def quays(B):
     for table, high, s in ((LEFT_WALL, LEFT, -1), (RIGHT_WALL, RIGHT, 1)):
         wide = 2.6
         for e in (-1, 1):
-            b0, b1 = e * 22.5, e * (22.5 + (high - LOW) * 2.05); f = lambda b: (along(table, b) + s * (.15 + wide / 2), b); stairs(B, f(b1), f(b0), wide, LOW, high, 26, 'ashlar', PALE); m = lambda b: np.array([along(table, b) + s * (.15 + wide + .16), b]); a, c = np.array([*m(b1), LOW]), np.array([*m(b0), high]); n = np.array([s, 0, 0.])
+            b0, b1 = e * 22.5, e * (22.5 + (high - LOW) * 2.05); f = lambda b: (along(table, b) + s * (.55 + wide / 2), b); stairs(B, f(b1), f(b0), wide, LOW, high, 26, 'ashlar', PALE); m = lambda b: np.array([along(table, b) + s * (.55 + wide + .16), b]); a, c = np.array([*m(b1), LOW]), np.array([*m(b0), high]); n = np.array([s, 0, 0.])
             q = (c, a) if np.dot(np.cross(c - a, (0, 0, 1)), n) < 0 else (a, c); z = [v + (0, 0, 1.) for v in q]; g = [np.array([v[0], v[1], LOW - .3]) for v in q]
             for k, w in ((.16, 1), (-.16, -1)):
                 r = [g[0] + n * k, g[1] + n * k, z[1] + n * k, z[0] + n * k]; B.quad(*(r if w > 0 else r[::-1]), 'ashlar', STONE)
-            bar(B, *z, n, 0, .1, -.2, .2, 'ashlar', PALE); solid(B, [(along(table, b0) + s * .1, b0), (along(table, b0) + s * (wide + .45), b0), (along(table, b0) + s * (wide + .45), b0 - e * 3.), (along(table, b0) + s * .1, b0 - e * 3.)], 26., high + .05, 'ashlar', STONE)
+            bar(B, *z, n, 0, .1, -.2, .2, 'ashlar', PALE); solid(B, [(along(table, b0) + s * .1, b0), (along(table, b0) + s * (wide + .85), b0), (along(table, b0) + s * (wide + .85), b0 - e * 3.), (along(table, b0) + s * .1, b0 - e * 3.)], 26., high + .05, 'ashlar', STONE)
 
 
 def landing(B):
