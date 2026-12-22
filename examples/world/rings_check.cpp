@@ -76,10 +76,10 @@ int main(int argc, char** argv) {
     const double stone=std::getenv("STONE") ? std::atof(std::getenv("STONE")) : 0, clear=std::getenv("CLEAR") ? std::atof(std::getenv("CLEAR")) : 0;
     const auto place=[&] { v.at=gw::pack(f.eye*(1/set.radius),1-set.flattening); };
     if (stone>0) {
-        rings.prepare(*dev,f); const auto b=rings.nearest(0,f.eye,.5); if (b.radius<=0) { std::fprintf(stderr,"no block here\n"); return 1; }
+        rings.prepare(*dev,f); const auto b=rings.closest(0,f.eye,.5); if (b.radius<=0) { std::fprintf(stderr,"no block here\n"); return 1; }
         const auto c=f.camera.rotation.rotate({0,0,-1}); f.eye=b.at-(f.turn[0]*double(c.x)+f.turn[1]*double(c.y)+f.turn[2]*double(c.z))*(b.radius*.86+stone); place();
-        std::printf("block of %.2f m, others at %.2f m\n",b.radius,rings.nearest(0,f.eye).gap);
-    } else if (clear>0) for (int i=0;i<400;++i) { if (i%20==0) rings.prepare(*dev,f); if (rings.nearest(0,f.eye).gap>clear) break; f.eye=f.eye-f.turn[2]*.1; place(); }
+        std::printf("block of %.2f m, others at %.2f m\n",b.radius,rings.closest(0,f.eye).gap);
+    } else if (clear>0) for (int i=0;i<400;++i) { if (i%20==0) rings.prepare(*dev,f); if (rings.closest(0,f.eye).gap>clear) break; f.eye=f.eye-f.turn[2]*.1; place(); }
     const int frames=std::getenv("FRAMES") ? std::atoi(std::getenv("FRAMES")) : 1; double cpu=0; const auto t0=std::chrono::steady_clock::now();
     for (int i=0;i<frames;++i) {
         if (i) { dev->endFrame(); dev->beginFrame(f.width,f.height); }

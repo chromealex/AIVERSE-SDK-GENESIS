@@ -9,7 +9,12 @@
 // The dust is measured: a point stands where its asteroid is now. The stones are drawn: real neighbours are about a million
 // kilometres apart, nobody would ever see two at once. thick() says when they are in sight, and the page must say so too.
 // They keep their places around the body the eye flies with; a stone has its place, size, shape and turn from its cell.
-#include "Rings.h"
+#include "Blocks.h"
+#include "Layer.h"
+#include "Volume.h"
+#include <algorithm>
+#include <array>
+#include <cstring>
 
 namespace genesis::world {
 

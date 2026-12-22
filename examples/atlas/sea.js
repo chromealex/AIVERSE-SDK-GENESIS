@@ -22,14 +22,14 @@ const TILE = 9.6, SNOW = 12, REEF = 24.5;                                 // met
 /* ---------- the bed --------------------------------------------------------------------------------- */
 // Joins HEIGHT_FS where the land is finished: coarse and fine hold the height, z is how deep it lies. Nothing here moves the shore.
 const BED_HEIGHT = `
-  if(uSeaOn>0.&&coarse+fine<0.){
-    float z=-(coarse+fine), on=smoothstep(.4,7.,z), far=smoothstep(60.,900.,z);
+  if(uSeaOn>0.&&coarse+fine<level){
+    float z=level-(coarse+fine), on=smoothstep(.4,7.,z), far=smoothstep(60.,900.,z);
     vec3 up=n; float broad=noised(uCell[4],uFrac[4]+rot(4)*P/(L0/16.),uSeed+901u).x, patchy=noised(uCell[7],uFrac[7]+rot(7)*P/(L0/128.),uSeed+902u).x;
     float rocky=clamp(smoothstep(120.,900.,sd)*.75+smoothstep(.05,.55,broad+.45*patchy)*mix(.55,.35,far)+smoothstep(.10,.45,steep)*.5,0.,1.);   // the slope of hills: that of pebbles made every big wave jump
     mt=rocky;
     float warmSea=smoothstep(uReef-.03,uReef+.03,gr.g)*(1.-ice)*smoothstep(uReefLat+.05,uReefLat-.05,abs(n.y)), reef=warmSea*smoothstep(1.5,4.,z)*smoothstep(55.,25.,z)*smoothstep(-.80,-.25,patchy+.5*broad+.25*noised(uCell[10],uFrac[10]+rot(10)*P/40.,uSeed+903u).x);
     float add=0., bare=smoothstep(.35,.7,rocky)*(1.-reef);
-    for(int k=2;k<uOct;k++){ float lam=L0/exp2(float(k)), w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break; mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; vec4 nz=noised(uCell[k],x,uSeed+910u+uint(k));
+    for(int k=2;k<uOct;k++){ float lam=L0/exp2(float(k)), w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break; if(known>0.) w*=1.-smoothstep(1.6,3.2,lam/known); if(w<=0.) continue; mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; vec4 nz=noised(uCell[k],x,uSeed+910u+uint(k));
       float small=smoothstep(200.,2.,lam), v=mix(nz.x,.42-1.5*sqrt(nz.x*nz.x+.01),bare*.75), slope=mix(mix(.022,.006,small),mix(.17,.13,small),max(rocky,reef*.55)), amp=min(lam*slope*w*mix(.25,1.,max(far,small)),z*.3)*on; add+=amp*v; cav+=v*w*.10*rocky*smoothstep(60.,4.,lam);
       if(lam<2.6&&lam>.04){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+930u,(.10+.35*rocky)*smoothstep(-.35,.4,patchy*.5+nz.x)*(1.-reef),.10,.34,.55); if(o.x>0.){ add+=min(o.x*lam*(.45+.3*o.y)*mix(1.,.55,smoothstep(.7,2.4,lam)),z*.5)*w*on; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }   // blocks fallen from the ledges
       if(reef>.02&&k>=13&&k<=17){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+950u,(k<14?.40:.55)*reef,.20,.46,0.); if(o.x>0.){ float a=min(o.x*o.z*lam*(k<14?1.25:.9),z*.45)*w*on; add+=a; cav+=(o.z-.4)*w*.5; tint=mix(tint,o.y,.6); } }      // heads of coral grown over each other
@@ -41,8 +41,8 @@ const BED_HEIGHT = `
     fine+=min(add,z*.8); keep=reef; rockM*=on; }
 `;
 // Joins COLOR_FS in place of its water.
-const BED_COLOR = `if(uSeaOn>0.&&h<=0.){
-    float z=-h, reef=B.x, rocky=C.z, far=smoothstep(80.,900.,z), red=smoothstep(4300.,5300.,z), cold=1.-smoothstep(uReef-.18,uReef,C.x);
+const BED_COLOR = `if(uSeaOn>0.&&h<=wl){
+    float z=wl-h, reef=B.x, rocky=C.z, far=smoothstep(80.,900.,z), red=smoothstep(4300.,5300.,z), cold=1.-smoothstep(uReef-.18,uReef,C.x);
     vec3 shell=mix(vec3(.60,.52,.38),vec3(.33,.28,.20),cold), mud=mix(vec3(.34,.30,.235),vec3(.25,.155,.10),red); vec3 loose=mix(shell,mud,far)*(1.+n3*.10+n4*.10+mott*.12);
     vec3 stone=mix(uRock*.8,vec3(.045,.043,.043),far)*(1.+.5*(B.w-.5)+n3*.25+n4*.22);
     float settled=smoothstep(.62,.94,up+n3*.05+curv*-.12), bare=clamp(rocky*1.25-settled*mix(.85,.62,far),0.,1.); bare=max(bare,B.y*smoothstep(.35,.0,settled-.62));
@@ -160,7 +160,9 @@ class Sea {
   /* ----- hands ----- */
   zoom(f) {
     const v = this.v, c = v.cam; if (!this.on) { // over the water, close to it: the next step goes through
-      if (f >= 1 || v.orbit || v.altitude > 1.6 || c.dist * f > 1.6 || v.g.sea !== "water" || !this.ready) return false; const bed = this.bedAt(c.dir); if (bed > -1.2) return false; this.start(c.dir, -.35, c.head, clamp(c.tilt - Math.PI / 2, -1.5, .2), true); return true; }
+      if (f >= 1 || v.orbit || v.altitude > 1.6 || c.dist * f > 1.6 || v.g.sea !== "water" || !this.ready) return false;
+      const base = v.slots.base; if (base && base.raw > .5) return false;   // dry land: the first question to the shader of the bed waits for its build, up to seconds
+      const bed = this.bedAt(c.dir); if (bed > -1.2) return false; this.start(c.dir, -.35, c.head, clamp(c.tilt - Math.PI / 2, -1.5, .2), true); return true; }
     this.vy += Math.log(f) * (1.1 + .85 * Math.abs(this.y)); v.still = false; v.wake(); return true;
   }
   sink(to) { const deep = Math.asinh(-(this.bed || -100) / 5), d = to * deep - Math.asinh(-this.y / 5); this.vy = 0; const y = -Math.sinh(Math.asinh(-this.y / 5) + clamp(d, -.25, .25) * .5) * 5; this.y = y; this.v.still = false; this.v.wake(); }

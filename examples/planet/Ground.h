@@ -11,6 +11,8 @@
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
 #include "Craters.h"
+#include "Ice.h"
+#include "Noise.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -26,7 +28,7 @@ struct Look {
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
-    bool measuredRelief=false, measuredColor=false;
+    bool measuredRelief=false, measuredColor=false, locked=false;
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
 // Height is width x width/2 in metres. Life (trees, herbs, ice) and ground (sand, warmth, tone) are half as wide, three
@@ -65,6 +67,8 @@ public:
         double height=0;                             // metres above the sea; the bed under water; smooth between the measurements
         double water=dry;                            // the level of the sea or the lake here and on its shores, `dry` on land that lies below it behind a dam
         double spacing=30;                           // metres between the measurements; must change smoothly from place to place, or the drawn relief would have a step
+        // How the height grows to the east and to the north, metres a metre. A survey that knows it saves four questions; not a number: they are asked.
+        double east=std::numeric_limits<double>::quiet_NaN(), north=std::numeric_limits<double>::quiet_NaN();
     };
     virtual ~Survey()=default;
     /// The finest spacing a mesh of `step` metres is given; 0 where the map is good enough.
@@ -87,7 +91,7 @@ public:
         smallest=3000*std::pow(p/9.2e6,.6)+.4;
         larger=crater>0 && !look.measuredRelief && !look.measuredColor ? 2 : 0;
         airless=p<2000;
-        beds=!look.overcast;
+        beds=!look.overcast && p>100;               // laid down by water, wind and air: without them craters have ground all to rubble
         lapse=std::clamp(6.5*look.gravityG,0.,10.);
         const double weak=1/std::max(look.gravityG,.35);
         for (int k=0;k<sizes;++k) light[std::size_t(k)]=std::pow(weak,lerp(.12,.65,ramp(800,20000,wave(k))));   // weak gravity holds higher mountains, but rubble rests at the same angle
@@ -99,6 +103,11 @@ public:
         if (look.earth) loadSeas();
     }
     double radius() const override { return R; }
+    double warmth(Vec direction) const override {
+        const int w=maps.width/2, h=w/2;
+        const int x=std::clamp(int((longitude(direction)+180)/360*w),0,w-1), y=std::clamp(int((90-latitude(direction))/180*h),0,h-1);
+        return look.coldC+(look.hotC-look.coldC)*maps.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3+1]/255.;
+    }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
     const Look& planet() const { return look; }
     /// Must outlive the ground; to be set between two calls of fill().
@@ -123,6 +132,7 @@ public:
         const int row=n+3, groups=(row+kLanes-1)/kLanes;
         const Frame<Real> frame=blend(tile,n,step);
         const double base=frame.base;
+        const IceField<Real> ice(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
         for (int j=0;j<row;++j) {
             if (frame.nodes) rowOfNodes(n,j-1);
@@ -143,6 +153,7 @@ public:
                 else start(p.s,d,step,base);
                 climb(p.s,frame,P,p.n,step,frame.first,sizes);
                 land(p.s,frame,P,step);
+                freeze(p.s,ice,P,p.n,base);
             }
         }
         const auto value=[&](int i,int j) -> std::pair<Point&,int> {     // i, j from -1 to n+1
@@ -173,9 +184,11 @@ private:
         F map, ice, trees, herbs, sand, warmth, tone, mountain, fold, inland, deep, rolling;
         F water, finer;                              // the level of the water here; metres between the measurements of a survey, 0 on the map
         F thick, layered;                            // of the beds of rock: how thick they are, metres, and where they show
-        F patch[5];                                  // patches of colour, from tens of kilometres to a hand
+        F patch[6];                                  // patches of colour, from tens of kilometres to a hand; the last: whole countries
         Three<F> slope, before, earlier, bend;       // slopes now, one and two sizes back; how far the ground is pushed aside
         F bedRock, keep;
+        F iced, glaze;                               // ice on it, 2 on water, 1 on land, below zero a crust; Cover::ice
+        Three<F> broad, icing;                       // the slope of the wide relief, the way ice flows; its colour
     };
     static constexpr std::size_t numbers=sizeof(State<Real>)/sizeof(Real);
     struct Point { Three<Real> n; State<Real> s; };
@@ -265,7 +278,7 @@ private:
             s.sand[l]=T(gr.x*(1-life.z)); s.warmth[l]=T(gr.y); s.tone[l]=T(gr.z);
             s.coarse[l]=T(h[l]-base);
         }
-        s.before=s.earlier=s.slope;
+        s.before=s.earlier=s.broad=s.slope;
         s.map=F(h);
         const F unit(1);
         const F above=s.map-s.water;
@@ -301,8 +314,9 @@ private:
     // A place of the survey and its slope, in units of the map's pixels as start() has it.
     bool measured(Vec n,double step,Survey::Place& q,double& x,double& y,double px,double c) const {
         if (!survey->at(n,step,q)) return false;
+        if (std::isfinite(q.east) && std::isfinite(q.north)) { x=q.east*px*std::max(c,.05); y=-q.north*px; return true; }
         Survey::Place a, b;
-        const double wide=std::max(q.spacing,1.);
+        const double wide=std::max(survey->spacing(step),1.);      // the mesh, not the measurements: two kilometres aside nothing may be at hand
         const Vec e=normalize({n.z+1e-9,0,-n.x})*(wide/R), o=cross(n,e);
         if (survey->at(normalize(n+e),step,a) && survey->at(normalize(n-e),step,b)) x=(a.height-b.height)/(2*wide)*px*std::max(c,.05);
         if (survey->at(normalize(n+o),step,a) && survey->at(normalize(n-o),step,b)) y=-(a.height-b.height)/(2*wide)*px;
@@ -372,6 +386,7 @@ private:
             const double shown=ramp(2,4,wave(q.k)/step);
             if (q.k>=k0 && q.k<k1 && shown>0) s.patch[q.patch]+=value(f,q.k,P,seed+q.s)*F(q.much*shown);
         }
+        if (k0==0 && !f.nodes) s.patch[5]=value(f,sizes,P,seed+26u)+F(.7)*value(f,sizes+1,P,seed+27u);
         if (!any(s.deep<unit)) return;
         const F mt=s.mountain, wild=F(wet)+mt;
         const bool ranges=any(mt>zero), running=any(wild>F(.15)), sandy=any(s.dunes>zero);
@@ -416,8 +431,9 @@ private:
             // Gullies: water, or falling rock, carves stripes down the slope of two sizes back.
             if (running && l<24000 && l>24) {
                 const F turn=root(dot(s.earlier,s.earlier));
-                const F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03,turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
+                F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03,turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
+                if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
                 if (any(cut>zero)) {
                     const Three<F> side=cross(n,s.earlier*(unit/(turn+F(1e-5))));
                     const auto st=stripes(from.c,x,turned(k,side),1.35,id+3u);
@@ -444,6 +460,7 @@ private:
                 s.hollow+=(d.seen-F(.4))*F(.25)*w*supply;
             }
             s.earlier=s.before; s.before=s.slope;
+            if (k<6) s.broad=s.slope;
             if (l>20) s.steep=root(dot(s.slope,s.slope));
             if (l>100) s.coarse+=add; else s.fine+=add;
         }
@@ -505,6 +522,39 @@ private:
             s.keep=(smooth(-e,e,grove+(s.trees-F(.42))*F(1.25)+moist)*mix(F(.5),unit,s.trees)*(unit-smooth(.55,1.0,s.steep))+F(.03)*s.trees)*smooth(.0,.02,s.trees);
             if (look.sea) s.keep*=smooth(3,8,s.coarse+s.fine+level);
         }
+        // A measured shore stays where it is: what is drawn neither lifts islands out of the water nor floods the land. Lakes keep their floor.
+        if (survey && look.sea && any(s.finer>zero)) {
+            const F q=s.coarse+s.fine+level, u=h*pick(h<zero,F(.8),F(.25));
+            const F under=pick(s.water<F(-.5),h,pick(s.water>F(.5),h,clamp(q,u*F(1.75)-unit,u)))-q;
+            s.coarse+=pick(s.finer>zero,pick(h<zero,under,most(u-q,zero)),zero);
+        }
+    }
+
+    IceKind iceKind() const { return {R,seed,look.pressurePa<2000 ? .22 : 1.,look.pressurePa<2000 ? 1. : 0.}; }
+    // Ice has the last word: floes on the water, glaciers, the crust of a moon that still breaks (an old one has craters instead).
+    template<class F> void freeze(State<F>& s,const IceField<F>& field,const Three<F>& P,const Three<F>& n,double base) const {
+        const F unit(1), zero(0);
+        s.iced=s.glaze=zero; s.icing={zero,zero,zero};
+        if (look.icy && look.pressurePa<2000 && !look.sea) {
+            const double fresh=ramp(.55,.25,look.cratered ? look.craterShare : 0);
+            if (fresh<=0) return;
+            const auto i=field.crust(P,n);
+            s.fine+=i.up*F(fresh); s.iced=F(-fresh); s.glaze=i.bare*F(fresh); s.icing=IceField<F>::color(i,zero);
+            return;
+        }
+        if (!any(s.ice>F(.004))) return;
+        const F level=F(base)-s.water, h=s.coarse+s.fine+level, wet=look.sea ? pick(h<=zero,unit,zero) : zero;
+        if (const F share=wet*s.ice; any(share>F(.004))) {
+            auto i=field.sea(P,n,share);
+            i.up*=smooth(0,-1.5,h);                  // no cliff where the ice lies on the beach
+            F top=h; Three<F> color{zero,zero,zero};
+            const F clear=field.lay(i,zero,top,color), there=wet*pick(top>h,unit,pick(top<h,unit,zero));
+            s.fine+=(top-h)*wet; s.glaze=clear*wet; s.iced=there*F(2); s.icing=color*there;
+        }
+        if (const F share=(unit-wet)*s.ice; any(share>F(.4))) {
+            const auto i=field.land(P,n,share,s.broad); const F on=(unit-wet)*i.share;
+            s.fine+=i.up*(unit-wet); s.glaze+=i.bare*(unit-wet); s.iced+=on; s.icing=s.icing+IceField<F>::color(i,zero)*(unit-wet);
+        }
     }
 
     // ----- frames --------------------------------------------------------------------------------------------------
@@ -530,7 +580,7 @@ private:
         P=n*Exact(R);
         start(s,d,step,0);
         climb(s,whole,P,n,step,0,upto);
-        if (upto==sizes) land(s,whole,P,step);
+        if (upto==sizes) { land(s,whole,P,step); freeze(s,IceField<Exact>(iceKind(),whole,step),P,n,0); }
     }
     // Relief many times wider than the tile is smooth over it: it is worked out at every eighth sample and blended.
     Frame<Real> blend(const Tile& tile,int n,double step) const {
@@ -676,7 +726,10 @@ private:
         const Real unit(1), zero(0), mt=s.mountain, wide=s.patch[1], mid=s.patch[2], fine=s.patch[3], finest=s.patch[4];
         const Real mott=(s.patch[0]+wide)*Real(.30)+mid*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)+s.patch[0]*Real(.22);
         const double bare=look.herbs ? 0 : 1;
-        const Real temp=mix(Real(look.coldC),Real(look.hotC),s.warmth)-Real(lapse/1000)*most(h-most(s.map,zero),Real(-3000));
+        Real temp=mix(Real(look.coldC),Real(look.hotC),s.warmth)-Real(lapse/1000)*most(h-most(s.map,zero),Real(-3000));
+        // The climate of the model is some ten degrees too warm on the Earth's middle latitudes: annual mean by latitude (North 1975), nine degrees
+        // of summer above it, warmer over high plateaus.
+        if (look.earth) temp=least(temp,Real(38.2)-p.n.y*p.n.y*Real(42.9)+most(s.map,zero)*Real(.0016)-most(h,zero)*Real(.0065));
         const Real above=h-s.water;                   // the water
         const Real hollow=clamp01(s.hollow*Real(.5)+Real(.5));
         const Three<Real> uSoil=color(look.soil), uSand=color(look.sand);
@@ -727,10 +780,16 @@ private:
         }
         // Snow: where the map says partly, the heights have it. A sample of kilometres holds both snow and ground.
         const double far=ramp(150,3000,step);
-        const Real ice=clamp01(s.ice+mix(Real(1.2),Real(4),mt)*s.ice*(unit-s.ice)*clamp((h-most(s.map,zero))*Real(1./900),Real(-.5),Real(.6)));
+        // Its edge follows the land: up the heights, into hollows and onto slopes turned from the star; the rest is weather, in
+        // patches from whole countries to a hand, the wide ones the strongest.
+        const Three<Real> star=look.locked ? Three<Real>{unit,zero,zero} : Three<Real>{p.n.x,zero,p.n.z};
+        const Real shade=clamp(dot(s.slope,star-p.n*dot(star,p.n)),Real(-.5),Real(.5));
+        const Real edge=s.ice*(unit-s.ice)*Real(4), rise=clamp((h-most(s.map,zero))*Real(1./900),Real(-.6),Real(.6));
+        const Real drift=shade*Real(.55)+(Real(.5)-hollow)*Real(-.5), weather=s.patch[5]*Real(.34)+s.patch[0]*Real(.15)+wide*Real(.10)+mid*Real(.08)+fine*Real(.06)+finest*Real(.04);
+        const Real ice=clamp01(s.ice+edge*(rise*mix(Real(.40),Real(.9),mt)*Real(1-.6*far)+drift*Real(.6)));
         const Real thaw=most(mix(Real(2.6),Real(.7),mt),Real(2.6*far));
-        const Real cold=look.rainMm>20 ? smooth(thaw-Real(1.3),-thaw-Real(1.3),temp+wide*Real(1.6)+mid*Real(1.1)+fine*Real(.9)+finest*Real(.7)+bend*Real(1.5)-steep*Real(4))*(unit-s.sand) : zero;
-        const Real snow=clamp01(most(smooth(.38-.20*far,.56+.24*far,ice+wide*Real(.16)+mid*Real(.10)+fine*Real(.07)-most(bend,zero)*Real(.10)),cold))
+        const Real cold=look.rainMm>20 ? smooth(thaw-Real(1.3),-thaw-Real(1.3),temp-shade*Real(14)+weather*Real(9)+bend*Real(1.5)-steep*Real(4))*(unit-s.sand) : zero;
+        const Real snow=clamp01(most(smooth(.38-.14*far,.56+.18*far,ice+weather*smooth(.0,.30,s.ice)-most(bend,zero)*Real(.10)),cold))
             *smooth(mix(Real(.42),Real(.62),ice),mix(Real(.24),Real(.40),ice),steep+fine*Real(.03));
         const Real pale=unit+mid*Real(.05)+finest*Real(.03);
         col=mix(col,Three<Real>{Real(.82),Real(.85),Real(.89)}*pale,snow);
@@ -743,14 +802,20 @@ private:
             under=pick(above<=zero,unit,zero);
             col=mix(col,seen,under);
         }
-        const Real herb=grass*(unit-sandy), dryLand=unit-under, open=dryLand*(unit-snow);
+        // Ice: on land no crevasse is deep enough to show rock, but a wall is.
+        const auto floating=s.iced>Real(1.5);
+        const Real frozen=clamp01(s.iced)*pick(floating,unit,unit-smooth(.38,.50,steep)), glaze=s.glaze*pick(s.iced>zero,frozen,unit);
+        if (any(s.iced<zero)) { const Real on=most(zero-s.iced,zero)*Real(.72); col.x*=mix(unit,s.icing.x*Real(1/.69),on); col.y*=mix(unit,s.icing.y*Real(1/.74),on); col.z*=mix(unit,s.icing.z*Real(1/.79),on); }
+        col=mix(col,s.icing,frozen);
+        const Real white=mix(pick(s.iced<zero,snow*(unit-glaze),snow),pick(above>zero,unit-s.glaze,zero),frozen);
+        const Real herb=grass*(unit-sandy)*(unit-frozen), dryLand=unit-under, open=dryLand*(unit-snow)*(unit-frozen);
         const auto byte=[](float v) { return std::uint8_t(std::clamp(v,0.f,1.f)*255+.5f); };
         const Three<Real> shown{root(most(col.x,Real(.002))),root(most(col.y,Real(.002))),root(most(col.z,Real(.002)))};
-        const Real sands=pick(above<=zero,look.sea ? unit : zero,zero)+open*sandy, rocks=open*(unit-sandy)*rocky, soils=airless ? zero : open*(unit-sandy)*(unit-rocky), woods=pick(snow>Real(.4),zero,s.keep)*dryLand;
-        const Real damp=look.sea ? most(under,smooth(2.5,.3,above)) : zero;
+        const Real sands=pick(above<=zero,look.sea ? unit : zero,zero)+open*sandy, rocks=open*(unit-sandy)*rocky, soils=airless ? zero : open*(unit-sandy)*(unit-rocky), woods=pick(white>Real(.4),zero,s.keep)*dryLand*(unit-frozen);
+        const Real damp=look.sea ? most(under,smooth(2.5,.3,above)*(unit-frozen)) : zero;
         for (int l=0;l<kLanes;++l) {
             Cover& c=out[l];
-            c.sand=byte(sands[l]); c.soil=byte(soils[l]); c.rock=byte(rocks[l]); c.snow=byte(snow[l]*dryLand[l]);
+            c.sand=byte(sands[l]); c.soil=byte(soils[l]); c.rock=byte(rocks[l]); c.snow=byte(white[l]*dryLand[l]); c.ice=byte(glaze[l]);
             c.grass=byte(herb[l]*open[l]); c.trees=byte(woods[l]); c.wet=byte(damp[l]);
             c.color[0]=byte(shown.x[l]); c.color[1]=byte(shown.y[l]); c.color[2]=byte(shown.z[l]);
         }

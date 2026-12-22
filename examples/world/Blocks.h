@@ -1,5 +1,5 @@
 #pragma once
-// Broken stones: noise, the shape of a block and balls of triangles to draw it on. Shared by the rings and the belts.
+// Broken stones: noise, the shape of a block and balls of triangles to draw it on. As in Rings.h, for the belts.
 #include "../planet/Tile.h"
 #include <cstdint>
 #include <map>

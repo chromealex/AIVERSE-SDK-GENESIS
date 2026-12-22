@@ -165,10 +165,13 @@ public:
     bool nearTrack(double x,double z) const {
         return !axis.empty() && std::max(std::abs(x),std::abs(z))<axis.back() && tracks.nearTrack(x,z);
     }
-    void carve(aiverse::render::Model& m,const WebGround& bed,const std::vector<WebTracks::Boot>& trail,double x,double z,double range=.02) {
+    // Three parts of similar length, so that a rebuild never holds one frame: press, shape, chart.
+    void press(const WebGround& bed,const std::vector<WebTracks::Boot>& trail,double x,double z,double range) {
         axis=bed.axis;
         diagonal.assign(n*n,false);
         tracks.press(bed.tracks,axis,trail,x,z,range);
+    }
+    void shape(aiverse::render::Model& m,const WebGround& bed) {
         m.vertices.clear();m.indices.clear();
         m.vertices.reserve(n*n+tracks.additional());
         m.indices.reserve(6*m.vertices.capacity());
@@ -180,11 +183,13 @@ public:
         }
         triangulate(m,emit(m));
         m.markGeometryChanged();
+    }
+    void chart(aiverse::render::Model& m,const WebGround& bed) {
         // The grid keeps its positions on the ground plane. Phones reuse its
         // chart and evaluate only the vertices added for the tread.
-        std::vector<aiverse::render::float2> chart;
-        if(WebBudget::phone())chart.assign(bed.meshUV.begin(),bed.meshUV.begin()+n*n);
-        cacheMesh(m,false,chart.empty()?nullptr:&chart);
+        std::vector<aiverse::render::float2> plane;
+        if(WebBudget::phone())plane.assign(bed.meshUV.begin(),bed.meshUV.begin()+n*n);
+        cacheMesh(m,false,plane.empty()?nullptr:&plane);
     }
     struct Edge { uint32_t index; double turn; };
     std::vector<Edge> inner;
