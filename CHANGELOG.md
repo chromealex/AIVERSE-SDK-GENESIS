@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: animals of planets ([docs/world-viewer.md](docs/world-viewer.md#животные)): real species on the Earth, computed bodies on computed planets, herds and flocks bound to places, search for the nearest herd.
 - The arc beside a world holds all that has a name in its scene ([docs/solar.md](docs/solar.md)): moons, craft that fly there now, the rest in a group that unfolds; near the ground and under water satellites no longer answer the pointer.
 - Site: below a kilometre the height scale speaks metres and centimetres; a tile with the distance from the Earth now, nearest and farthest, and the time of light.
 - Site: two tabs beside the logo ([docs/site.md](docs/site.md#вкладки-планеты-и-атлас)). «Planets» is the 3D alone, without scrolling; in
