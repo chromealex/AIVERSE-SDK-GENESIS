@@ -99,7 +99,7 @@ async function town(body, x, y) {
 }
 const single = async (name, w, h) => { const p = await pixels(await (await siteFile(name)).blob()); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
 // The order of `module()` in Cities.h, then the ground of streets.
-const FRONTS = 'paris_a paris_b plaster_a plaster_b panel_a panel_b block_a block_b terrace_a terrace_b office_a tower_a south_a south_b east_a east_b church_a works_a works_b house_a shop_a shop_b ground_a ground_b entry_a closed_a asphalt slabs setts lawn earth'.split(' ');
+const FRONTS = 'paris_a paris_b plaster_a plaster_b panel_a panel_b block_a block_b terrace_a terrace_b office_a tower_a south_a south_b east_a east_b church_a works_a works_b house_a shop_a shop_b ground_a ground_b entry_a closed_a asphalt slabs setts lawn earth paris_c plaster_c shop_c shop_d shop_e gate_a ground_c'.split(' ');
 async function city(body, kind, detail, x, y) {
   const g = ground, take = n => { const p = g._world_grown(); return g.HEAPU8.slice(p, p + n); };
   if (kind === 0) return single(`world/light-${x}-${y}.jpg`, 2048, 2048); if (kind === 6) return single(`world/built-${x}.jpg`, 2048, 2048); if (kind === 1) return single(`world/built/${x}-${y}.png`, 1440, 1440);

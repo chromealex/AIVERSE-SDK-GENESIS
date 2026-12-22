@@ -46,10 +46,10 @@ inline void redSquare(Dresser& d) {
     d.area({{152,-93},{166,-86},{180,-86},{196,-91},{214,-104},{230,-128},{233,-150},{229,-163},{183,-177},{176,-172},{154,-110}},slabs,Slabs);
     d.area({{174,-112},{171,-109},{177,-100},{172,-92},{182,-89},{193,-93},{205,-101}},lawn,Grass); d.area({{201,-155},{210,-149},{219,-145},{224,-151},{204,-161}},lawn,Grass);
     d.band({{152,-93},{166,-86},{180,-86},{196,-91},{214,-104},{230,-128},{233,-150},{229,-163},{183,-177},{176,-172},{154,-110},{152,-93}},.36,kerb,KerbStone);
-    d.tree(181,-91,.55f,3); d.tree(190,-96,.4f,0); d.tree(214,-150,.45f,0); d.tree(178,-105,.35f,6);
+    d.tree(181,-91,.55f,3); d.tree(190,-96,.4f,0); d.tree(214,-150,.45f,0); d.tree(178,-105,.35f,2);
 
     // Blue spruces: in two rows under the wall, smaller ones before.
-    for (const double off:{0.,1.}) { d.row({-117+off*5,79+off*4.5},{-39+off*4,11.5+off*4},5.6,.42f-.12f*float(off),6); d.row({12+off*3,-32+off*3},{80+off*3,-99+off*3},5.6,.42f-.12f*float(off),6); }
+    for (const double off:{0.,1.}) { d.row({-117+off*5,79+off*4.5},{-39+off*4,11.5+off*4},5.6,.42f-.12f*float(off),2); d.row({12+off*3,-32+off*3},{80+off*3,-99+off*3},5.6,.42f-.12f*float(off),2); }
     // Limes on the lawn of the descent.
     for (int i=0;i<9;++i) d.tree(116+i*3.1+(i&1)*3,-160-i*8.2,.5f+.05f*float(i%3),0);
 

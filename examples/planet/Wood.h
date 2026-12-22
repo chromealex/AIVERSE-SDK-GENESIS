@@ -41,8 +41,7 @@ struct Wood {
             {.model="cocos",.share=.13,.tall=.75,.wide=.8,.from=23,.full=29,.open=-1},
             {.model="umbrella-acacia",.tall=.47,.wide=.95,.tint=1.05,.hue=.2,.from=19,.full=25,.open=1},
             {.model="fever-tree",.share=.35,.tall=.75,.wide=.85,.tint=1.25,.hue=.35,.from=22,.full=27,.open=1},
-            {.model="thorn-bush",.share=.45,.tall=.12,.wide=.5,.tint=.95,.hue=.15,.from=18,.full=24,.open=1,.bush=true},shrub,
-            {.model="spruce",.share=0,.tint=.95,.hue=-1.12}};      // the blue one of gardens and squares: planted, never wild
+            {.model="thorn-bush",.share=.45,.tall=.12,.wide=.5,.tint=.95,.hue=.15,.from=18,.full=24,.open=1,.bush=true},shrub};
         else if (heightM<3.5) { w.kinds={shrub}; w.kinds[0].share=w.kinds[0].tall=w.kinds[0].wide=w.kinds[0].tint=1; w.kinds[0].bush=false; }
         else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="cocos"},shrub}; w.kinds[1].share=.3; }
         else if (needles(habit,leaf)) w.kinds={{.model="spruce"},{.model="pine",.share=.35,.tall=.9,.tint=1.05},{.model="oak",.share=.12,.tall=.8,.wide=.95,.tint=1.12},shrub};
