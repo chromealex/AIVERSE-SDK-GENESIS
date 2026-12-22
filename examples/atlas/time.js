@@ -267,14 +267,15 @@ async function heights(blob){
 }
 
 // ---- the page's part -----------------------------------------------------------------------------------
-const CSS=`.gt{position:relative;background:#04060a;color:#f3f6fb;overflow:hidden;isolation:isolate;padding:34px max(20px,3.6vw) 34px}
+// The layout follows the width of the section, not of the window. The page may set --gt-bg and --gt-pad (the side margins).
+const CSS=`.gt{position:relative;container:gt/inline-size;background:var(--gt-bg,#04060a);color:#f3f6fb;overflow:hidden;isolation:isolate}
 .gt canvas.gt-sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-@media(min-width:1001px){.gt-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04060ae8,#04060ac0 22%,#04060a00 35%,#04060a00 68%,#04060ac0 80%,#04060ae8),linear-gradient(0deg,#04060af0 24%,#04060a00 38%)}}
-.gt-in{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:minmax(0,3.3fr) minmax(0,5fr) minmax(0,2.7fr);grid-template-areas:"head globe life" "say globe life" "bar bar bar" "foot foot foot";gap:0 26px}
-.gt h2{grid-area:head;font-size:clamp(26px,2.5vw,40px);margin:0;color:#fff}
+@container gt (min-width:1001px){.gt-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04060ae8,#04060ac0 22%,#04060a00 35%,#04060a00 68%,#04060ac0 80%,#04060ae8),linear-gradient(0deg,#04060af0 24%,#04060a00 38%)}}
+.gt-in{box-sizing:border-box;max-width:calc(1480px + 7.2cqi);margin:0 auto;padding:34px var(--gt-pad,max(20px,3.6cqi));display:grid;grid-template-columns:minmax(0,3.3fr) minmax(0,5fr) minmax(0,2.7fr);grid-template-areas:"head globe life" "say globe life" "bar bar bar" "foot foot foot";gap:0 26px}
+.gt h2{grid-area:head;font-size:clamp(26px,2.5cqi,40px);margin:0;color:#fff}
 .gt-globe{grid-area:globe;min-height:min(66vh,640px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.gt-globe:active{cursor:grabbing}
 .gt-say{grid-area:say;padding-top:30px}
-.gt-when{font:500 clamp(28px,2.55vw,40px)/1.1 Geologica,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff;min-height:2.16em;display:flex;align-items:end}
+.gt-when{font:500 clamp(28px,2.55cqi,40px)/1.1 Geologica,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff;min-height:2.16em;display:flex;align-items:end}
 .gt-age{font-size:15px;color:#a9b4cf;margin:8px 0 22px;font-variant-numeric:tabular-nums}
 .gt-say h3{font-size:22px;font-weight:500;color:#fff;line-height:1.2}.gt-say p.gt-text{margin:8px 0 0;font-size:17px;color:#d5ddf0;max-width:44ch;min-height:7.8em}
 .gt-src{font-size:14px;color:#a9b4cf;margin:0;max-width:52ch;min-height:3em}.gt-src b{font-weight:500;color:#f3f6fb}.gt-src a{color:inherit;text-underline-offset:3px}
@@ -293,8 +294,9 @@ const CSS=`.gt{position:relative;background:#04060a;color:#f3f6fb;overflow:hidde
 .gt-marks{position:relative;height:42px;font-size:14px;color:#a9b4cf;font-variant-numeric:tabular-nums}.gt-marks span{position:absolute;top:8px;transform:translateX(-50%);white-space:nowrap}.gt-marks span.now{color:#fff;font-weight:500}.gt-marks span.first{transform:none}.gt-marks span.last{transform:translateX(-100%)}
 .gt-foot{grid-area:foot;font-size:14px;color:#a9b4cf;max-width:none;columns:2 420px;gap:40px;margin-top:8px}.gt-foot p{margin:0 0 8px;break-inside:avoid}
 .gt :focus-visible{outline:3px solid #fff;outline-offset:2px}
-@media(max-width:1000px){.gt-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"head head" "globe globe" "bar bar" "say life" "foot foot"}.gt-globe{min-height:min(64vw,60vh)}.gt-life{align-self:start;padding-top:36px}}
-@media(max-width:640px){.gt{padding-top:26px}.gt-in{grid-template-areas:"head head" "globe globe" "bar bar" "say say" "life life" "foot foot"}.gt-globe{min-height:88vw}.gt-say{padding-top:6px}.gt-when{min-height:0}.gt-say p.gt-text{min-height:0}.gt-src{margin-top:14px;min-height:0}.gt-life{padding-top:26px}
+@container gt (max-width:1000px){.gt-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"head head" "globe globe" "bar bar" "say life" "foot foot"}.gt-globe{min-height:0;height:max(200px,min(76cqi,80svh - 200px))}.gt-life{align-self:start;padding-top:36px}}
+@container gt (min-width:521px) and (max-width:700px){.gt-figs{gap:14px 12px}.gt-figs b{font-size:18px}.gt-in{column-gap:20px}}
+@container gt (max-width:520px){.gt-in{padding-top:26px;grid-template-areas:"head head" "globe globe" "bar bar" "say say" "life life" "foot foot"}.gt-globe{height:max(200px,min(88cqi,80svh - 252px))}.gt-say{padding-top:24px}.gt-when{min-height:0}.gt-say p.gt-text{min-height:0}.gt-src{margin-top:14px;min-height:0}.gt-life{padding-top:26px}
 .gt-bar{grid-template-columns:auto 1fr;gap:4px 10px}.gt-line{grid-column:1/-1;grid-row:1}.gt-steps{justify-self:end}.gt-bar{padding-top:4px}}`;
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4.4v14H6zM13.6 5H18v14h-4.4z"/></svg>';
 const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM19 5v14L9 12z"/></svg>',NEXT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 5H19v14h-2.6zM5 5l10 7-10 7z"/></svg>';
@@ -321,7 +323,8 @@ function mount(box,opt){
     g.onpointerup=g.onpointercancel=()=>{last=null;};
     // Dead while nobody looks at it.
     if(part)part.disconnect();part=new IntersectionObserver(q=>{seen=q[q.length-1].isIntersecting;if(seen){start();wake();}},{rootMargin:'200px 0px'});part.observe(box);
-    if(size.on)removeEventListener('resize',size.on);addEventListener('resize',size.on=()=>{if(d){settle=1;wake();}});
+    // The section changes its width without the window too: a column that opens, a panel that slides away.
+    let wide=0;if(size.on)size.on.disconnect();size.on=new ResizeObserver(()=>{if(!d)return;const w=$('.gt-track').clientWidth;if(w&&w!==wide){wide=w;dress();words();}settle=0;wake();});size.on.observe(box);
   }
   // The language changed on an open page: new words, the same moment, the same picture.
   function relabel(){
