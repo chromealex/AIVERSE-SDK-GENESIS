@@ -36,8 +36,7 @@ assert [n[1:].lower() for n in glsl[4:]] == re.findall(r"o\.(\w+)", sent) and f"
 page = (HERE / "index.html").read_text(encoding="utf-8")
 used = {re.sub(r"\s+", " ", t).strip() for t in re.findall(r">([^<>]*[а-яё][^<>]*)<", page)}
 used |= set(re.findall(r'(?:aria-label|placeholder|content)="([^"]*[а-яё][^"]*)"', page))
-used |= {t for t in re.findall(r"'([^'\n]*[а-яё][^'\n]*)'", (HERE / "catalog.js").read_text(encoding="utf-8"))}
-used -= {"экзопланет", "экзопланеты"}
+used |= {t for t in re.findall(r"'([^'\n]*[а-яё][^'\n]*)'", (HERE.parent / "site" / "stars.js").read_text(encoding="utf-8"))}
 for code in ("en", "es", "pt", "fr", "de", "zh", "ja"):
     known = set()
     for f in (HERE / "lang" / f"{code}.js", HERE.parent / "atlas" / "lang" / f"{code}.js"):
