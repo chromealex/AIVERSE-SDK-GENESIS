@@ -493,8 +493,7 @@ public:
                 undersea->stage.bed=[this](Vec d) { return bedAt(seaOf,d); };
                 if (wrecks) {
                     undersea->stage.solids=[this](Vec p, double reach, Solids& s) { wrecks->solids(p,reach,s); };
-                    undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); };
-                    undersea->stage.clear=[this](Vec a, Vec b) { return wrecks->clear(a,b); }; }
+                    undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); }; }
                 auto v=std::make_unique<Vents>(*sea,*undersea,lean); if (vents=v.get(); !add(std::move(v))) vents=nullptr;
                 undersea->guests=[this](const Frame& f, const SeaLife::Put& put) { if (vents) vents->life(f,put); };
             }
@@ -1332,6 +1331,7 @@ public:
             bindSun(renderer);              // slot 1 as everybody expects it, also when no ball is drawn after the marches
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
+                if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
                 if (i->body==aged && epoch->stands()) continue;
                 if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,forest);      // the layer of the deep lays its own bed over this one
                 else if (star && space.bodies[k].look==Body::Star) continue;
@@ -1356,9 +1356,9 @@ public:
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
             const double dark=1-veil*clampd((f.sun.y+.22)/.2,0,1);
             if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
-            if (!holes.on() || beacon<0) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
+            if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
-            if (ours>=0) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
+            if (ours>=0 && !submerged) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });
         renderer.drawCustom([&](gfx::Device& d) {
             const Patient patient;

@@ -166,27 +166,6 @@ public:
             }
         }
     }
-    /// Share of a short way that is free of plates (Stage::clear). Five rays a hand's breadth apart and the middle answer of them: a rail or a
-    /// hanging stream does not count as a wall.
-    double clear(Vec from, Vec to) const {
-        std::array<double,5> free; free.fill(1);
-        const Vec way=to-from, x=planet::normalize(planet::cross(std::fabs(planet::normalize(way).y)<.9 ? Vec{0,1,0} : Vec{1,0,0},way)), y=planet::normalize(planet::cross(way,x)); const double reach=planet::length(way)+1.5;
-        for (const auto& s:shown_) {
-            const auto& a=*s.part; const auto own=[&](Vec v) { return Vec{planet::dot(v,a.side),planet::dot(v,a.up),planet::dot(v,a.bow)}; };
-            const Vec o=own(from-s.at), d=own(way), across[5]={{0,0,0},own(x*.25),own(x*-.25),own(y*.25),own(y*-.25)};
-            if (planet::length(from-s.at)>s.hull->radius+reach) continue;
-            const auto at=[&](std::uint32_t i) { const auto& q=s.hull->corners[i]; return Vec{q[0],q[1],q[2]}; };
-            for (const auto& t:s.hull->coarse) {
-                if (!s.hull->near(t,&o.x,reach)) continue; const Vec p=at(t[0]);
-                const Vec u=at(t[1])-p, v=at(t[2])-p, h=planet::cross(d,v); const double det=planet::dot(u,h); if (std::fabs(det)<1e-9) continue;
-                for (int k=0;k<5;++k) {
-                    const Vec r=o+across[k]-p, q=planet::cross(r,u); const double b=planet::dot(r,h)/det, c=planet::dot(d,q)/det, l=planet::dot(v,q)/det;
-                    if (b>=0 && c>=0 && b+c<=1 && l>0 && l<free[std::size_t(k)]) free[std::size_t(k)]=l;
-                }
-            }
-        }
-        std::sort(free.begin(),free.end()); return free[2];
-    }
     void lost(const std::string& name) { hulls_[name].state=Hull::Lost; }
 
     bool init(gfx::Device& dev) override {
