@@ -30,6 +30,9 @@ const fetched = {}; const json = u => fetched[u] = fetched[u] || fetch(u + (wind
 /* ----- shaders ----- */
 const VS = `#version 300 es
 out vec2 vP;void main(){vP=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(vP,0.,1.);}`;
+const Lamp = window.GenesisLamp, TORCH = Lamp ? Lamp.GLSL : `
+const vec3 uTorch=vec3(0); float torchBeam(vec3 p){ return 0.; } vec3 torchOn(vec3 p,vec3 n,vec3 alb){ return vec3(0); } vec3 torchShine(vec3 p,vec3 n,float sharp){ return vec3(0); }
+`;   // the searchlight of when the page has lamp.js
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
 in vec2 vP;out vec4 O;
@@ -50,9 +53,11 @@ vec3 stars(vec3 d){vec3 c=vec3(0);if(uBack>=0.)return vec3(uBack);for(int k=0;k<
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 vec3 show(vec3 c){c=max(c,0.);vec3 k=max(c-.7,0.);c=min(c,.7)+k/(1.+k*2.2);float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));return pow(c,vec3(1./2.2))+(g-.5)/255.;}
 // The Sun over the finished picture, as atlas/star.js draws every star; open: how much of the sky is free there.
-uniform float uSunR;
+${TORCH}uniform float uSunR;
+float glare(float R){return max(R,.0075*pow(min(R/.00465,1.),.3));}   // a small Sun dazzles too: its glow shrinks less than its disc
 float halo(float x){x=max(x,1.);return (.5*exp(-(x-1.)*2.)+.12*exp(-(x-1.)*.45))*clamp((9.-x)/4.,0.,1.);}
-vec3 sunny(vec3 c,vec3 d,float open){if(uSunR<=0.||open<=0.)return c;float R=max(uSunR,uPix*1.3),a=2.*asin(min(length(d-uSun)*.5,1.));if(a>R*9.)return c;c=1.-(1.-c)*(1.-halo(a/R)*.9*open);return mix(c,vec3(1.),clamp((R-a)/uPix+.5,0.,1.)*open);}
+float blaze(float x){return halo(x)+.42*pow(max(1.-x,0.),1.4);}   // within the glow of a small Sun the light rises to its disc
+vec3 sunny(vec3 c,vec3 d,float open){if(uSunR<=0.||open<=0.)return c;float R=max(uSunR,uPix*1.3),G=max(glare(uSunR),R),a=2.*asin(min(length(d-uSun)*.5,1.));if(a>G*9.)return c;c=1.-(1.-c)*(1.-blaze(a/G)*.9*open);return mix(c,vec3(1.),clamp((R-a)/uPix+.5,0.,1.)*open);}
 // Nearest distance along the ray to an ellipsoid of equatorial radius 1; x: t or -1, y: how far inside the rim the ray runs, in radii.
 vec2 body(vec3 d){vec3 e=vec3(uEye.x,uEye.y/uFlat,uEye.z),g=vec3(d.x,d.y/uFlat,d.z);float a=dot(g,g),b=dot(e,g),q=b*b-a*uC,m=sqrt(max(0.,dot(e,e)-b*b/a));
   return vec2(q<0.||b>0.?-1.:uC/(-b+sqrt(q)),b>0.?-1.:1.-m);}
@@ -82,14 +87,14 @@ void main(){
     float lit=max(m0+relief*smoothstep(0.,.3,m0),0.),day=pow(lit,.92)*pow(max(mu,.04),-.06)*smoothstep(-.02,.10,m0);
     if(uRings.y>0.&&abs(uSun.y)>.002){float ts=-p.y/uSun.y;if(ts>0.){float r=length(p.xz+uSun.xz*ts);vec4 g=rings(r,max(w,ts*.0011));day*=mix(1.,pow(g.a,1./max(abs(uSun.y),.08)),.96);}}
     vec3 col=a*day*uGain;float fog=1.-exp(-.10*(1./max(mu,.03)-1.));col=mix(col,uHaze*max(m0,0.)*.8,fog*.55);
-    float shine=uRings.y>0.?.012*smoothstep(-.6,.0,m0+.4):.0;col+=a*shine;c=mix(back,col,edge);
+    float shine=uRings.y>0.?.012*smoothstep(-.6,.0,m0+.4):.0;col+=a*shine+torchOn(d*tb,n,a*uGain*3.1416);c=mix(back,col,edge);
   }else c=back;
   if(uRings.y>0.&&tr>0.&&(tb<0.||tr<tb)){
     vec3 p=uEye+d*tr;float r=length(p.xz),sl=max(abs(d.y),.012),w=max(fr,uPix*tr*.5);
     vec4 g=rings(r,w);float T=pow(max(g.a,1e-4),min(1./sl,12.)),same=step(0.,d.y*uSun.y*-1.);
     vec3 e=vec3(p.x,0.,p.z),s=vec3(uSun.x,uSun.y/uFlat,uSun.z);float sb=dot(e,s)/dot(s,s);vec3 m=e-s*sb;float dark=sb<0.?smoothstep(-.0012*max(1.,w*300.),.0012*max(1.,w*300.),length(m)-1.):1.;
     float ph=max(dot(d,-uSun),0.);vec3 col=g.rgb*(1.-T)*mix(.42*pow(g.a,.6),.72+.2*ph*ph,same);
-    c=c*T+col*(dark*.985+.015);open*=T;
+    c=c*T+col*(dark*.985+.015);if(uTorch.x>0.)c+=g.rgb*(1.-T)*uTorch*torchBeam(d*tr)*.7;open*=T;
   }
   O=vec4(sunny(show(c),d,open),1.);
 }`;
@@ -192,9 +197,11 @@ class Far {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(q.p); gl.bindVertexArray(this.vao);
     f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...this.sun); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uFlat", this.flat); f("uC", e[0] * e[0] + e[1] * e[1] / this.flat / this.flat + e[2] * e[2] - 1); f("uPix", 2 * a.th / this.h); f("uTime", this.time); f("uSunR", this.sunR); f("uBack", this.o.back === undefined ? -1 : this.o.back);
     t("uMap", 0, this.map); f("uGain", (v.gain || 1) * (star ? mix(.6, 1, clamp(this.cam.dist / 1.4, 0, 1)) : 1)); if (!star) { const d = v.detail || [.006, .1, 2]; t("uRing", 1, this.ring || this.black); f("uDetail", ...d); f("uHaze", ...(v.haze || [.5, .5, .5])); f("uAir", v.air || .0006); const r = v.rings; if (r) f("uRings", r[0], r[1], (r[1] - r[0]) / 8192, 0); else f("uRings", 0, 0, 1, 0); f("uRingGain", v.ringGain || 1); }
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.beam(f); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   frame() { this.setup(); this.draw(); }
+  // The searchlight in the units of this view, radii from the eye.
+  beam(f) { if (Lamp) { const e = this.eye, t = Lamp.beam(this.lamp, this.axes, 1, d => Lamp.reach(e, len(e) - this.altitude / this.R, d)); for (const k in t) f(k, ...t[k]); } }
   capture() { this.frame(); return this.canvas; }
   wake() { this.still = false; if (!this.raf && !this.dead && this.body && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   loop(now) {
