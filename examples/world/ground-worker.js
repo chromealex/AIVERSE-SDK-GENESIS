@@ -137,7 +137,7 @@ onmessage = async e => {
     return;
   }
   if (m.grow === 'cities') {
-    let bytes = EMPTY; try { bytes = await city(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('cities: ' + x.message); }
+    let bytes = new Uint8Array(0); try { bytes = await city(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('cities: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   await at(m.body, m.face, m.level, m.x, m.y);

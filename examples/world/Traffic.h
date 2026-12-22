@@ -74,8 +74,20 @@ public:
             std::asin(std::clamp(p.up.y,-1.,1.))*180/planet::kPi,std::atan2(-p.up.z,p.up.x)*180/planet::kPi,p.altitude,p.speed,f.fixes[0].course,p.climb,p.ground ? "true" : "false",f.age(now),flights.taken);
         return b;
     }
-    /// Where an airliner is now, metres in the body's axes: to fly there.
-    Vec where(const Flight& f) const { const auto p=Flights::place(f,clock(),radius_); return p.up*(radius_+p.altitude); }
+    const Flight* find(std::uint32_t icao) const {
+        if (std::size_t(held_)<flights.all.size() && flights.all[std::size_t(held_)].icao==icao) return &flights.all[std::size_t(held_)];
+        for (std::size_t i=0;i<flights.all.size();++i) if (flights.all[i].icao==icao) { held_=int(i); return &flights.all[i]; }
+        return nullptr;
+    }
+    /// Where an airliner is now, metres in the body's axes, for a camera that flies beside it: z along the flight, y up, x to the left. One that is no longer heard
+    /// of stays where it was seen last; false: never seen.
+    struct Stand { Vec at, x, y, z; double size=40; };
+    bool stand(std::uint32_t icao, double radius, Stand& s) const {
+        const auto* f=find(icao); if (!f) { if (gone_.first!=icao) return false; s=gone_.second; return true; }
+        const auto p=Flights::place(*f,clock(),radius); if (p.sure<=0 && gone_.first==icao) { s=gone_.second; return true; }
+        double h=p.altitude; const auto& m=models_[std::size_t(f->model)]; if (p.ground) { const double g=height_(body_,p.up); h=(std::isfinite(g) ? g : 0)+m.mid; }
+        s.at=p.up*(radius+h); s.y=p.up; s.x=planet::normalize(planet::cross(p.up,p.ahead)); s.z=planet::cross(s.x,s.y); s.size=m.length>1 ? m.length : 40; gone_={icao,s}; return true;
+    }
     struct Drawn { int models=0, signs=0, lights=0, trails=0; };
     const Drawn& drawn() const { return count_; }
     const std::string& error() const { return error_; }
@@ -106,8 +118,9 @@ public:
         if (f.pixels<40) return;
         if (!load(dev)) return;
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
+        nearest_=1e300;
         if (planes) for (std::size_t i=0;i<flights.all.size();++i) plane(i,now);
-        if (railways && f.altitude<kTrainTop) run(dt,pause); else lastEye_={};
+        if (railways && f.altitude<kTrainTop) run(dt,pause); else ran_=false; lastEye_=f.eye;
         // Largest first: their own pictures are worth most.
         dress(dev);
         std::vector<Instance> all;
@@ -169,8 +182,9 @@ private:
     gfx::ShaderHandle shader_, cast_, signs_, trails_; gfx::PipelineHandle pipe_, castPipe_, signPipe_, trailPipe_;
     gfx::BufferHandle points_, index_, ribbon_, ribbonIndex_; gfx::TextureHandle farColor_, farFinish_; Table bodies_, quads_, ribbons_;
     aiverse::render::Renderer3D* renderer_=nullptr; const Frame* frame_=nullptr; Lens lens_; Block block_{}; Drawn count_; std::string error_;
+    mutable int held_=0; mutable std::pair<std::uint32_t,Stand> gone_{};
     double radius_=6371000, pixel_=1e-3, last_=0, next_=0, nearest_=1e300; Vec lastEye_; int width_=1, height2_=1, lampFirst_=0, wants_=0, has_=0; std::uint32_t turn_=0;
-    bool drawn_=false, loaded_=false, broken_=false;
+    bool drawn_=false, ran_=false, loaded_=false, broken_=false;
 
     static double smooth(double a, double b, double x) { x=std::clamp((x-a)/(b-a),0.,1.); return x*x*(3-2*x); }
     static std::uint32_t mix(std::uint32_t h) { h^=h>>16; h*=0x7feb352du; h^=h>>15; h*=0x846ca68bu; return h^(h>>16); }
@@ -306,9 +320,9 @@ private:
     }
 
     void run(double dt, bool pause) {
-        const auto& f=*frame_; const double reach=std::clamp(f.altitude*3+9000,9000.,120000.), jump=planet::length(f.eye-lastEye_); nearest_=1e300;
-        if (pause || jump>reach*1.5) trains.anew();
-        lastEye_=f.eye;
+        const auto& f=*frame_; const double reach=std::clamp(f.altitude*3+9000,9000.,120000.), jump=planet::length(f.eye-lastEye_);
+        if (pause || jump>reach*1.5 || !ran_) trains.anew();
+        ran_=true;
         const auto hidden=[&](Vec p, double r) { const Vec v=p-f.eye; return !inside(v,r+60) || 2*r/(pixel_*planet::length(v))<5 || beyond(v); };
         for (double left=std::max(dt,1e-3);left>0;left-=.25) trains.step(std::min(left,.25),f.eye,reach,hidden);
         const double sign=smooth(3.4,3.9,std::log10(std::max(f.altitude,1.)))*(1-smooth(5e4,kTrainTop*.95,f.altitude));
