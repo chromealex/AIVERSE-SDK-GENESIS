@@ -32,7 +32,7 @@ const WHO = {
     { body: "zebra", name: "Бурчеллова зебра", lands: [[-26, -16, 13, 33], [-16, 6, 28, 40]], ground: savanna, herd: [6, 13], share: 4 },
     { body: "elephant", name: "Саванный слон", lands: AFRICA, ground: savanna, herd: [4, 9], share: 2 },
     { body: "giraffe", name: "Масайский жираф", lands: [[-9, 0, 30, 40]], ground: savanna, herd: [3, 7], share: 2 },
-    { body: "bison", name: "Американский бизон", lands: [[31, 60, -116, -95]], ground: steppe, herd: [8, 16], share: 3 },
+    { body: "bison", name: "Американский бизон", tone: .72, lands: [[31, 60, -116, -95]], ground: steppe, herd: [8, 16], share: 3 },
     { body: "horse", name: "Лошадь Пржевальского", lands: [[41, 51, 86, 119]], ground: steppe, herd: [5, 10], share: 2 },
     { body: "reindeer", name: "Северный олень", lands: [[60, 81, 5, 180], [60, 76, -168, -60], [60, 72, -55, -44]], ground: tundra, herd: [9, 18], share: 3 },
     { body: "deer", name: "Благородный олень", lands: [[36, 61, -10, 42], [44, 54, 42, 105]], ground: woods, herd: [4, 9], share: 2 },

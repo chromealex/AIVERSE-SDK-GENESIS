@@ -29,7 +29,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 FRAMES = {"walk": 32, "idle": 32, "graze": 32, "lower": 16}
 FLIGHT = {"flap": 24, "soar": 24}
-LEVELS = [(15000, .45), (3000, .1), (1000, 0)]        # triangles of the body, share of the hairs that stay
+LEVELS = [(15000, .8), (3000, .2), (1000, 0)]        # triangles of the body, share of the hairs that stay
 TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
