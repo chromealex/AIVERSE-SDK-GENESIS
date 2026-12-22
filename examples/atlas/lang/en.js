@@ -165,6 +165,7 @@ GENESIS_LANG({
 "сегодня":"today",
 "гибель звезды":"death of the star",
 "Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.":"The relief is measured, and it stays as it is today along the whole timeline: nobody knows exactly where the continents were or will be.",
+"Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.":"Forests, grass and ice of today are shown from satellite images (ESA WorldCover 2021); for other ages the model shifts that map.",
 "Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.":"The continents and mountains are drawn by assumption and stay in place along the whole timeline: telescopes cannot see them.",
 "Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.":"Temperature, air, water, the colour of plants and the share of sea come from the model's calculation for each age. It does not cover birth and the red giant: those are shown after scientific papers.",
 "Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.":"Lava, dust, impacts, steam and the pattern of clouds are drawn to show what is going on.",
