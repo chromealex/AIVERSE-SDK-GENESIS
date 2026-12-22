@@ -229,7 +229,8 @@ def main():
     stats["sojournerRows"] = spots[:3] + spots[-2:]  # the columns are read by number: see NORTH, EAST
     ne = [(float(r[NORTH]), float(r[EAST])) for r in spots]
     ne = [q for q in ne if q != (0, 0)]  # both zero: the position was not sent with the picture
-    add("sojourner", *join([[(lat, lon)] + [(lat + n / M, lon + e / M / math.cos(math.radians(lat))) for n, e in ne]]), note="Между точками путь восстановлен по прямым")
+    pts, _ = join([[(lat, lon)] + [(lat + n / M, lon + e / M / math.cos(math.radians(lat))) for n, e in ne]])
+    add("sojourner", pts, [(0, len(pts) - 1)], note="Между точками путь восстановлен по прямым")
     add("zhurong", *zhurong(), note="Путь «Чжужуна» восстановлен: точных координат нет")
     flights = geojson(a.data / "m20_heli_flight_path.json")
     pts, made = join([line for _, line in flights])

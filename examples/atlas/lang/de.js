@@ -2068,5 +2068,13 @@ GENESIS_LANG({
 "Великобритания":"Großbritannien",
 "ОАЭ":"VAE",
 "Россия":"Russland",
-"работает с 2024 года":"in Betrieb seit 2024"
+"работает с 2024 года":"in Betrieb seit 2024",
+"Посадочная платформа":"Landeplattform",
+"Теплозащитный экран":"Hitzeschild",
+"Парашют и задний щит":"Fallschirm und Rückenschild",
+"Парашют и задний щит, место примерное":"Fallschirm und Rückenschild, Ort ungefähr",
+"Небесный кран, место примерное":"Himmelskran, Ort ungefähr",
+"Участок пути восстановлен":"Dieser Wegabschnitt ist rekonstruiert",
+"Между точками путь восстановлен по прямым":"Zwischen den Punkten ist der Weg geradlinig rekonstruiert",
+"Путь «Чжужуна» восстановлен: точных координат нет":"Der Weg von Zhurong ist rekonstruiert: genaue Koordinaten fehlen"
 });

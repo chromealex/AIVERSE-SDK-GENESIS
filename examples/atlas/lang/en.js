@@ -1974,5 +1974,13 @@ GENESIS_LANG({
 "Великобритания":"United Kingdom",
 "ОАЭ":"UAE",
 "Россия":"Russia",
-"работает с 2024 года":"working since 2024"
+"работает с 2024 года":"working since 2024",
+"Посадочная платформа":"Landing platform",
+"Теплозащитный экран":"Heat shield",
+"Парашют и задний щит":"Parachute and backshell",
+"Парашют и задний щит, место примерное":"Parachute and backshell, approximate place",
+"Небесный кран, место примерное":"Sky crane, approximate place",
+"Участок пути восстановлен":"This stretch of the path is reconstructed",
+"Между точками путь восстановлен по прямым":"Between the points the path is reconstructed as straight lines",
+"Путь «Чжужуна» восстановлен: точных координат нет":"Zhurong's path is reconstructed: no exact coordinates exist"
 });
