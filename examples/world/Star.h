@@ -319,9 +319,25 @@ vec3 spotAt(vec2 uv,float lod){ if(sSpot.w<.5) return vec3(-16.,-16.,0.); float 
 )";
     static constexpr const char* kSurface=R"(
 layout(location=0) out vec4 o;
+// How thickly tufts cover a place of the disc. Each stands on its own foot in a grid of rows; a thread of height h over a foot
+// covers the disc h*tan(angle) behind it, so the feet are looked for from the place towards the eye.
+float tufts(vec3 q,vec3 n,vec3 d,float mu,float big,float across){
+  float R=sSize.x, step_=9.5e6*big, rows=max(4.,floor(3.14159265*R/step_+.5)), tilt=min(sqrt(1.-mu*mu)/max(mu,.05),7.), sum=0., soft=clamp(across/(260e3*big),0.,1.);
+  vec3 away=normalize(d-n*dot(d,n)), side=cross(n,away); vec2 seen[15]; int count=0; float rung=min(2.4e6,9e6/tilt);
+  for(int k=0;k<15;k++){ float h=(float(k/3)+.05)*rung*big; vec3 b=normalize(n+(side*((float(k%3)-1.)*7e6*big)-away*tilt*h)/R);
+    float row=clamp(floor((asin(clamp(b.y,-1.,1.))/3.14159265+.5)*rows),0.,rows-1.), a=((row+.5)/rows-.5)*3.14159265, N=max(1.,floor(2.*rows*cos(a)+.5)), col=mod(floor((atan(-b.z,b.x)/6.2831853+.5)*N),N); vec2 id=vec2(row,col);
+    bool old=false; for(int i=0;i<count;i++) if(all(lessThan(abs(seen[i]-id),vec2(.5)))) old=true; if(old) continue; seen[count++]=id;
+    float h0=hash(id+3.), h1=hash(id+17.), h2=hash(id+29.), h3=hash(id+41.), life=fract(sTime.w/1500.+h0*7.); if(h3>.78) continue;
+    a+=(h1-.5)*.5*3.14159265/rows; float l=((col+.5+(h2-.5)*.5)/N-.5)*6.2831853; vec3 up=vec3(cos(a)*cos(l),sin(a),-cos(a)*sin(l)), v=((sEye.xyz-up*R)+(sLow.xyz+q))/big;
+    float tall=min((3.2e6+5.0e6*h1)*(.75+.25*sin(life*6.2831853)),rung*3.6), wide=1.7e6+2.9e6*h2*h2, y=dot(v,away)/tilt, x=dot(v,side); y+=x*x*(h0-.5)*7e-8; float ragged=(textureLod(uGas,vec3(x/6e6+h1,h2,.5),0.).a-.5)*3.2e6, t=y/tall; if(t<-.12||t>1.25||abs(x)>wide*2.8) continue; t=max(t,0.);
+    // Threads lean apart from the foot and bend over together.
+    float bend=(h0-.5)*2.6, c=(x/wide-bend*t*t*tall/wide*.55)/(1.+t*(.3+.9*h3)); if(abs(c)>1.25) continue;
+    vec3 at=vec3(c*wide/2.1e6+h0*5.,t*.13+sTime.w*2e-5,h1*3.); vec4 g=textureLod(uGas,at,0.); float f=textureLod(uGas,at*vec3(2.7,1.5,1.)+.37,0.).a, top=.35+.95*smoothstep(.28,.72,textureLod(uGas,vec3(at.x*1.3,h2,h3),0.).a);
+    float hair=textureLod(uGas,at*vec3(5.3,2.,1.)+.71,0.).a, thread=.22+.85*mix(smoothstep(.34,.66,g.a*.3+f*.4+hair*.3),.42,soft*.6); thread*=smoothstep(1.2,.35,abs(c)+(f-.5)*1.3+(g.g-.5)*.5)*smoothstep(top,top*.25,t)*smoothstep(-.10,.28,(y+ragged)/tall)*(.55+.6*h2); sum=1.-(1.-sum)*(1.-thread); }
+  return sum; }
 void main(){
   vec3 d=lensRay(vUv); float t=meet(d); if(t<=0.) discard; bool pulled=sPull.w>.5, boils=sKind.x>.004;
-  float R=sSize.x, big=sHeat.w; vec3 q=d*t, n=normalize(sEye.xyz+sLow.xyz+q), N=n; float weight=1.; if(pulled){ N=slopeOf((sEye.xyz+sLow.xyz+q)/sForm.y); weight=length(N)/sFlash.w; N=-normalize(N); } float mu=clamp(-dot(d,N),0.,1.), across=t*uMore.x, foot=across/sqrt(max(mu,.02));
+  float R=sSize.x, big=sHeat.w; vec3 q=d*t, n=normalize(sEye.xyz+sLow.xyz+q), N=n, q0=q, n0=n; float weight=1.; if(pulled){ N=slopeOf((sEye.xyz+sLow.xyz+q)/sForm.y); weight=length(N)/sFlash.w; N=-normalize(N); } float mu=clamp(-dot(d,N),0.,1.), across=t*uMore.x, foot=across/sqrt(max(mu,.02));
   vec3 east=normalize(vec3(n.z,0.,-n.x)+vec3(1e-6,0.,0.)), north=cross(n,east);
   vec2 uv=vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265);
   float px=6.2831853*R/max(sSpot.z,1.), lodS=clamp(log2(foot/px),0.,8.); vec3 spot=spotAt(uv,lodS); if(spot.x>-3.&&foot<px*.25) spot=spotAt(uv,-1.);
@@ -353,7 +369,7 @@ void main(){
   float net=textureLod(uWide,sAt[3].xyz+q*sAt[3].w,0.).r, act=clamp(smoothstep(.36,.12,net)*.55+spot.z*1.15,0.,1.);
   { float bead=fine>0.?smoothstep(-.06,.32,w0.a*.9+w0.b*.25+act*.12-.04):.18; float lane=smoothstep(.62,.12,heat);
     s+=act*lane*bead*mix(.02,.15,see*fine+(1.-fine)*.25); s+=act*pow(1.-mu,1.5)*.035*(1.+3.*see*(heat-.5)); }
-  s=.982+(s-.982)*sKind.x*(1.-broad*.5)+broad*(textureLod(uWide,n*.8+sTime.w*2e-8,0.).g-.5)*.12;
+  s=.982+(s-.982)*sKind.x*(1.-broad*.5)*mix(.28,1.,smoothstep(.12,.8,mu))+broad*(textureLod(uWide,n*.8+sTime.w*2e-8,0.).g-.5)*.12;
   // Spots. The map gives the edges, fibres along the field give their look.
   if(spot.x>-2.2){ vec2 e=vec2(1.6)/vec2(sSpot.z,sSpot.z*.5); float l=max(lodS,2.); vec3 a=spotAt(uv+vec2(e.x,0.),l), b=spotAt(uv-vec2(e.x,0.),l), c=spotAt(uv+vec2(0.,e.y),l), f=spotAt(uv-vec2(0.,e.y),l);
     vec3 in_=east*(a.x+a.y-b.x-b.y)+north*(f.x+f.y-c.x-c.y); in_=normalize(in_+east*1e-5);
@@ -366,6 +382,12 @@ void main(){
     float dots=thin*smoothstep(.10,.42,w0.a*.9+w0.b*.45)*.085, su=mix(.77,.695,clamp(spot.y/3.5,0.,1.))+dots+grain*.03;
     s=mix(s,sp,pen); s=mix(s,su,umb); slope*=1.-pen; }
   mu=clamp(mix(mu,clamp(mu+dot(slope,d)*.55*(1.-mu*.5),.0,1.),.8),0.,1.); }
+  // Seen aslant the jets of the chromosphere stand in front of the disc: dark tufts of threads that fan out from the network, as
+  // telescopes show them in the red line of hydrogen.
+  float tuft=0.;
+#if FIBRE > 4
+  if(boils&&!pulled){ float m0=clamp(-dot(d,n0),0.,1.), low=sKind.z*smoothstep(.86,.55,m0)*smoothstep(.02,.12,m0)*(1.-smoothstep(150e3,700e3,across/big))*smoothstep(5e6,16e6,sEye.w/big); if(low>0.) tuft=low*tufts(q0,n0,d,m0,big,across); }
+#endif
   // In hot stars light carries the heat, there are no granules. Deep under the brightest of them a layer of iron boils: at the top
   // it shows as weak wide clouds that come and go within hours.
   if(sKind.w>0.){ vec3 p=n*1.7; float a=fract(sTime.w/21600.), w=abs(2.*a-1.); vec3 drift=vec3(0.,.12,.05); vec2 x=textureLod(uWide,p+drift*a,0.).rg, y=textureLod(uWide,p.yzx+.4+drift*fract(a+.5),0.).rg; vec3 p2=n*4.3; float f=mix(textureLod(uGas,p2-drift*a,0.).a,textureLod(uGas,p2.zxy+.2-drift*fract(a+.5),0.).a,w);
@@ -382,6 +404,7 @@ void main(){
     if(sFlash.z>0.&&abs(sFlash.y-float(i))<.5){ vec2 g=v+(w.rg-.5)*.7; float gap=.34; blaze+=sFlash.z*(smoothstep(.10,.02,abs(abs(g.y-.9)-gap))*smoothstep(1.1,.6,abs(g.x))+.18*exp(-dot(v-vec2(0.,.9),v-vec2(0.,.9))*2.)); } }
   vec3 I=pow(vec3(max(s,.4)/.982),sHeat.xyz)*limb(mu);
   I=pow(I,1.+vec3(.12,.75,1.7)*sTint.w*(1.-.8*uMore.z)*uMore.w)*sTint.rgb*mix(mix(vec3(1.),vec3(1.45,.80,.24),sTint.w),vec3(1.05+.45*sKind.y),uMore.z);     // uMore.z: its own colour, not gold
+  I*=exp(-tuft*vec3(.72,1.9,3.));
   I+=vec3(.86,.95,1.1)*blaze*3.;
   gl_FragDepth=lensDepth(t,lensAlong(d)); o=vec4(rtsEncodeScene(I*sSize.w),1.);
 }
@@ -399,7 +422,7 @@ void main(){
   float edge=sqrt(max(over,1.));
   if(x<9.&&sKind.z>0.){ n=normalize(e+d*edge); float a=textureLod(uWide,n*.62+.2+sMark[0].xyz*.6,0.).g, f=textureLod(uGas,n*1.35+sMark[1].xyz*.6+vec3(0.,sTime.w*2e-7,0.),0.).a, f2=textureLod(uGas,n*3.1+.4,0.).a;
     float belt=1.-.55*n.y*n.y, ray=exp((a-.5)*1.9+(f-.5)*2.2+(f2-.5)*1.3-.35)*belt, up=max(x,1.0);
-    float k=.16*pow(up,-9.)+.07*pow(up,-3.6)*mix(1.,ray,smoothstep(1.,1.4,up))+.005*pow(up,-1.8)*ray; k*=smoothstep(9.,4.,x)*mix(.012,.45,smoothstep(.03,1.6,sEye.w/R))*mix(.35,1.,smoothstep(-.1,.2,b/len))*sKind.z; c+=vec3(1.,.93,.84)*k; }
+    float k=.16*pow(up,-9.)+.07*pow(up,-3.6)*mix(1.,ray,smoothstep(1.,1.4,up))+.005*pow(up,-1.8)*ray; k*=smoothstep(9.,4.,x)*mix(.02,1.,smoothstep(3e4,6e5,edge*uMore.x))*mix(.012,.45,smoothstep(.03,1.6,sEye.w/R))*mix(.35,1.,smoothstep(-.1,.2,b/len))*sKind.z; c+=vec3(1.,.93,.84)*k; }
   // The wind of a hot bright star: its light drives off so much gas that the gas itself glows with scattered light, about a
   // hundredth of the disc at the edge. It comes in clumps, and a heavy neighbour gathers it into a stream towards itself.
   if(sKind.w>0.&&x<14.){ float mid=max(b,0.), half_=max(r,R)*2.2, a=max(mid-half_,0.), dt=(mid+half_-a)/float(MARCH), sum=0.;
@@ -418,8 +441,8 @@ void main(){
       for(int j=0;j<2;j++){ vec4 bush=textureLod(uWide,sAt[4].xyz*.125+ground*sAt[4].w*.125+set+float(j)*.41,0.); vec3 lean=(vec3(bush.g,bush.r,bush.g*2.-bush.r)-vec3(.5,.42,.58))*(j==0?1.3:.7);
         vec3 p=sAt[4].xyz+(ground+lean*hh*big*(1.+hh*4e-8))*sAt[4].w+set; vec4 g=textureLod(uGas,p*(j==0?7.:9.),0.); float own=textureLod(uGas,p.yzx*2.3+.3,0.).a, thick=smoothstep(.30,.66,textureLod(uWide,p*.9+.6,0.).g), life=.5+.5*sin(6.2831853*(sTime.x+own*4.+set*3.));
         float top=(1.6e6+10e6*pow(smoothstep(.36,.80,own),1.7)*(.15+1.5*thick))*(.4+.6*life), up=hh/top, thread=smoothstep(.53+.20*up,.68+.16*up,g.a); sum+=thread*max(1.-up,0.)*exp(-hh/5e6)*(.35+.9*thick); } }
-    float mean=.24*exp(-hs/1.5e6)+.05*exp(-hs/3.6e6); sum=mix(mean,sum*.10+.07*exp(-hs/1.2e6),near);
-    c+=mix(vec3(.62,.036,.010),vec3(.70,.07,.03),exp(-hs/1.5e6))*sum*sKind.z*smoothstep(0.,.8,b/edge); }
+    float haze=smoothstep(7.5e6,.3e6,hs); sum=mix(haze*haze*.10,haze*haze*.065+sum*.040,near);
+    c+=vec3(.80,.034,0.)*sum*sKind.z*smoothstep(0.,.8,b/edge); }
   // Prominences: cool dense gas held up by magnetic fields, threads along the field, seen in the red line of hydrogen.
   if(sKind.z>.5&&!pulled) for(int i=0;i<5;i++){ vec3 up=sLoop[i].xyz; vec4 A=sArch[i]; vec3 base=up*(R-A.y*.04)-e; float bound=max(A.x,A.y)*1.25, mid=dot(base,d); if(length(base-d*max(mid,0.))>bound*1.2) continue;
     vec3 E=normalize(vec3(up.z,0.,-up.x)), N=cross(up,E), X=E*cos(sLoop[i].w)+N*sin(sLoop[i].w), Z=cross(X,up);
@@ -427,10 +450,10 @@ void main(){
     vec3 inv=1./(rd+vec3(1e-7)), lo=(vec3(-box.x,0.,-box.z)-ro)*inv, hi=(box-ro)*inv, mn=min(lo,hi), mx=max(lo,hi); float t0=max(max(max(mn.x,mn.y),mn.z),0.), t1=min(min(mx.x,mx.y),mx.z); if(t1<=t0) continue;
     float dt=(t1-t0)/float(MARCH), sum=0., seed=float(i)*.173, jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uMore.y);
     for(int k=0;k<MARCH;k++){ vec3 p=ro+rd*(t0+dt*(float(k)+jit)); vec2 u=p.xy/A.xy; float drift=sTime.w*(A.w>.5?5e-5:1.1e-4); vec3 nz=p/(A.y*2.2)+seed; float wob=textureLod(uGas,nz*vec3(1.,1.,1.5)+vec3(0.,drift*.4,seed),0.).a-.5, zz=(p.z/A.z)+wob*2.6+sin(u.x*5.+seed*40.)*.8, den;
-      if(A.w>.5){ float hill=(.45+.55*textureLod(uWide,vec3(u.x*.33+seed,seed,drift*.15),0.).g*1.5)*(1.-u.x*u.x), y=u.y/max(hill,.05); vec3 v=vec3(p.x/A.y*.95+wob*.16,p.y/A.y*.16+drift,p.z/A.y*.9)+seed; float th=textureLod(uGas,v,0.).a, tf=textureLod(uGas,v*vec3(2.7,2.2,2.7)+.4,0.).a; den=smoothstep(.40,.72,th*.62+tf*.38+.10*(1.-y))*smoothstep(1.05,.55,y+wob*.7); float foot=.5+.5*cos(u.x*11.+seed*50.+wob*3.); den*=mix(foot*foot,1.,smoothstep(.12,.5,y)); }
-      else { vec2 w=vec2(p.x/A.x,p.y/A.y+.02)+wob*.10; float rho=length(w), th=atan(w.y,w.x)/3.14159265; vec3 v=vec3(rho*2.6,th*.42*(1.+.0*rho)+drift*(p.x>0.?1.:1.),p.z/A.y*1.3)+seed; float a=textureLod(uGas,v,0.).a, f=textureLod(uGas,v*vec3(2.6,1.7,2.6)+.3,0.).a; den=smoothstep(.42,.66,a*.42+f*.58)*smoothstep(1.02,.86,rho)*smoothstep(.42,.66,rho); }
+      if(A.w>.5){ float hill=(.45+.55*textureLod(uWide,vec3(u.x*.33+seed,seed,drift*.15),0.).g*1.5)*(1.-u.x*u.x), y=u.y/max(hill,.05); vec3 v=vec3(p.x/A.y*.95+wob*.16,p.y/A.y*.16+drift,p.z/A.y*.9)+seed; float th=textureLod(uGas,v,0.).a, tf=textureLod(uGas,v*vec3(2.7,2.2,2.7)+.4,0.).a; den=smoothstep(.40,.72,th*.62+tf*.38+.10*(1.-y))*smoothstep(1.05,.55,y+wob*.7); float foot=.5+.5*cos(u.x*11.+seed*50.+wob*3.); den*=mix(foot*foot,1.,smoothstep(.12,.5,y))*smoothstep(1.08,.80,u.y)*smoothstep(1.,.72,abs(u.x)); }
+      else { vec2 w=vec2(p.x/A.x+.20*sin(seed*90.+1.)*u.y*u.y,p.y/A.y*(1.+.22*sin(u.x*2.4+seed*70.))+.02)+wob*.16; float rho=length(w), th=atan(w.y,w.x)/3.14159265; vec3 v=vec3(rho*2.6,th*.42*(1.+.0*rho)+drift*(p.x>0.?1.:1.),p.z/A.y*1.3)+seed; float a=textureLod(uGas,v,0.).a, f=textureLod(uGas,v*vec3(2.6,1.7,2.6)+.3,0.).a; den=smoothstep(.42,.66,a*.42+f*.58)*smoothstep(1.04,.80,rho)*smoothstep(.36,.74,rho)*(.15+1.1*smoothstep(.36,.62,textureLod(uGas,vec3(rho*1.3,th*1.1+drift*.5,seed*5.),0.).a)); }
       sum+=den*exp(-zz*zz*1.4); }
-    sum=1.-exp(-sum*dt/(A.z*1.5)); sum*=.8; c=mix(c,vec3(.60,.050,.016)*(.35+.9*sum),sum); solid=max(solid,sum*.8); }
+    sum=1.-exp(-sum*dt/(A.z*1.5)); sum*=.8; c=mix(c,vec3(.50,.016,.003)*(.12+.55*sum),sum); solid=max(solid,sum*.8); }
   c*=sTint.rgb*sSize.w;
   o=vec4(rtsEncodeScene(c),clamp(max(solid*.9,dot(c,vec3(.33))*.8),0.,.95));
 }
