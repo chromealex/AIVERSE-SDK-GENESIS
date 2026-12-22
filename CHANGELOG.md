@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The arc beside a world holds all that has a name in its scene ([docs/solar.md](docs/solar.md)): moons, craft that fly there now, the rest in a group that unfolds; near the ground and under water satellites no longer answer the pointer.
 - A box “Artificial satellites”, first on the arc of moons of the site ([docs/solar.md](docs/solar.md)): hides or shows the points, orbits and names of spacecraft round every world; the choice is kept in the browser.
 - [Mars: spacecraft and rover tracks](docs/craft-mars.md): 54 craft with cards; the paths of Sojourner, Spirit, Opportunity, Curiosity, Perseverance, Zhurong and Ingenuity's 72 flights lie on the ground unbroken from the lander to the parked machine, as ruts close by and a line from a height, reconstructed stretches dashed and labelled. Layer `examples/atlas/sites.js` keeps the grown ground passable where a craft stands.
 - Snow and sand up close ([docs/macro-materials.md](docs/macro-materials.md)): snow is fine grains frozen together with light passing through and rare sparkles instead of white facets, sand is a mixture of three sizes of grains instead of an even tiling; one snow on ground and ice. The grain shader is shared with C++ (`tools/macro/skin.py`).
