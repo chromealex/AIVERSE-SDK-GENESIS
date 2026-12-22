@@ -134,7 +134,7 @@ public:
         if (!p->seen) p->well=planet::normalize(f.eye);
         block(*p,f);
         VolumePass::Shot s; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
-        const double k=std::min(.5,std::sqrt(quality_.pixels/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=quality_.steps;
+        const double k=std::min(.5,std::sqrt(quality_.pixels/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=p->storm.within() ? quality_.steps*3/2 : quality_.steps;      // a torn wall far away takes more steps, or it is full of holes
         bool drawn=false;
         for (int i=instant_ ? 14 : 1;i>0;--i) {
             drawn=p->pass.draw(dev,noise_,s,[&] { dev.setTexture(1,p->table); dev.setTexture(2,p->rings.valid() ? p->rings : none_); for (int j=0;j<kSheets;++j) dev.setTexture(3+j,p->sheets[j]); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.setUniforms(2,&p->storm,sizeof(p->storm)); });
