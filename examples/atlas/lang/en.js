@@ -1,4 +1,5 @@
 GENESIS_LANG({
+"Газ и дымка внутри прозрачнее настоящих, иначе облаков не было бы видно, а дождь и вспышки молний нарисованы.":"Inside, the gas and haze are clearer than the real ones, otherwise the clouds could not be seen; the rain and lightning flashes are drawn.",
 "Погружение":"Dive",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Past blocks of ice in the rings, then through haze and clouds to where the gas glows red-hot.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Through clouds of ammonia and water, with lightning, to where the gas glows red-hot.",

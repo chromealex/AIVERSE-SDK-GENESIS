@@ -1,4 +1,5 @@
 GENESIS_LANG({
+"Газ и дымка внутри прозрачнее настоящих, иначе облаков не было бы видно, а дождь и вспышки молний нарисованы.":"À l’intérieur, le gaz et la brume sont plus transparents qu’en réalité, sinon on ne verrait pas les nuages ; la pluie et les éclairs sont dessinés.",
 "Погружение":"Plongée",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Entre les blocs de glace des anneaux, puis à travers brume et nuages jusqu'au gaz chauffé au rouge.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"À travers les nuages d'ammoniac et d'eau, parmi les éclairs, jusqu'au gaz chauffé au rouge.",
