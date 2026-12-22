@@ -79,14 +79,12 @@ function ring(el,circle,small,pick){
   const wake=()=>{if(!raf)raf=requestAnimationFrame(spin);};
   function turn(x,snap){to=clamp(x,-.35,last()+.35);if(snap)to=clamp(Math.round(to),0,last());wake();clearTimeout(settle);
     settle=setTimeout(()=>{to=clamp(Math.round(to),0,last());wake();pick(items[to]);},snap?170:240);}
-  el.addEventListener('wheel',e=>{const d=e.deltaY*(e.deltaMode?30:1);if(!items.length||(to<=0&&d<0)||(to>=last()&&d>0))return;   // at the ends the page scrolls on
-    e.preventDefault();turn(to+clamp(d,-120,120)/150);},{passive:false});
   el.addEventListener('pointerdown',e=>{grab={x:e.clientX,y:e.clientY,to,moved:0};});
   addEventListener('pointermove',e=>{if(!grab)return;const d=thin()?e.clientX-grab.x:e.clientY-grab.y;grab.moved=Math.max(grab.moved,Math.abs(d));if(grab.moved>6)turn(grab.to-d/(thin()?100:small?78:126));});
   addEventListener('pointerup',e=>{if(!grab)return;const g=grab;grab=null;if(g.moved<=6){const it=e.target.closest&&e.target.closest('.world-item');if(it&&el.contains(it))turn(+it.dataset.i,true);}else turn(to,true);});
   addEventListener('pointercancel',()=>{if(grab){grab=null;turn(to,true);}});
   el.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();turn(Math.round(to)+d,true);}});
-  return {place,refit(){for(const e of shown.values())e.remove();shown.clear();},has:id=>items.some(w=>w.id===id),
+  return {place,roll(d){if(items.length)turn(clamp(to+clamp(d,-120,120)/150,0,last()));},refit(){for(const e of shown.values())e.remove();shown.clear();},has:id=>items.some(w=>w.id===id),
     fill(list,id){clearTimeout(settle);items=list;for(const e of shown.values())e.remove();shown.clear();at=to=Math.max(0,items.findIndex(w=>w.id===id));place();wake();},
     show(id){const i=items.findIndex(w=>w.id===id);if(i>=0)to=i;wake();el.setAttribute('aria-activedescendant',(small?'m-':'w-')+id);}};
 }
@@ -119,6 +117,12 @@ function anchor(){
 }
 function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=ph*16/9;
   Object.assign(still.style,{height:ph+'px',width:pw+'px',left:a.x*w-pw/2+'px',top:a.y*h-ph/2+'px'});for(const v of [view,solar,moon])if(v&&v.layout)v.layout(a);}
+// Over the arcs a mouse wheel turns only them, between the names and past the last one too: the page must not move there.
+box.addEventListener('wheel',e=>{
+  if(box.classList.contains('near'))return;const inside=q=>{const r=$(q).getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;},two=$('#dial').classList.contains('two'),face=e.target.closest&&e.target.closest('.world-item');
+  const moon=two&&(face?$('#moons').contains(face):thin()?inside('#moons'):inside('#moons')&&e.clientX>edge()+gap()-10&&e.clientX<Math.max(innerWidth*.33,edge()+gap()+170));if(!moon&&!face&&!inside('#wheel'))return;
+  e.preventDefault();e.stopPropagation();if(!e.ctrlKey)(moon?moons:wheel).roll((Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX)*(e.deltaMode?30:1));
+},{passive:false,capture:true});
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
 const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',what='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
@@ -362,6 +366,14 @@ async function go(id){
   const m=/^(.+)@(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,(-?[\d.]+),(-?[\d.]+))?$/.exec(id);if(m){id=m[1];arrive={lat:+m[2],lon:+m[3],distance:+m[4],tilt:+(m[5]||0),heading:+(m[6]||0)};if(now&&now.id===id&&active()&&sky.classList.contains('on')){active().go({...arrive,hour:11});arrive=null;return true;}}
   const w=worlds.find(x=>x.id===id)||(S.solar&&Object.values(await known()).flat().find(x=>x.id===id));if(w)open(w);return !!w;}
 new ResizeObserver(()=>{wheel.refit();moons.refit();lay();place();paint();}).observe(box);
+// The first screen holds the page: it moves on only after «Дальше», a link to a place below, or an address with one.
+// Back at the very top it holds again.
+const root=document.documentElement,below=id=>{const e=id&&document.getElementById(id);return e&&e.closest('main')?e:null;};let left=false;
+function hold(on){if(root.classList.contains('hold')===on)return;root.classList.toggle('hold',on);left=false;if(!on&&window.ScrollTrigger)ScrollTrigger.refresh();}
+function down(e,smooth){hold(false);e.scrollIntoView({behavior:smooth&&!calm?'smooth':'auto'});if(!e.hasAttribute('tabindex'))e.tabIndex=-1;e.focus({preventScroll:true});}
+addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]'),to=a&&!a.dataset.go&&below(a.getAttribute('href').slice(1));if(to&&!e.defaultPrevented){e.preventDefault();down(to,true);}});
+addEventListener('scroll',()=>{if(scrollY>120)left=true;else if(left&&scrollY<=0)hold(true);},{passive:true});
+{const e=below(location.hash.slice(1));if(e)addEventListener('load',()=>down(e));else if(scrollY<=0)hold(true);}
 sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
 if(document.fonts)document.fonts.ready.then(()=>{fits.clear();wheel.refit();moons.refit();place();paint();});
 addEventListener('hashchange',()=>{const h=decodeURIComponent(location.hash.slice(1));if(h.includes('@'))go(h);});
