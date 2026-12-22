@@ -68,7 +68,7 @@
   .arc{-webkit-mask:none;mask:none;overflow:hidden}.wheel{inset:38px 0 auto;height:154px;-webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);touch-action:pan-y}
   .world-item{gap:0;flex-direction:column;transform-origin:50% 44px;width:120px}.world-item b{font-size:20px;margin-top:6px;text-align:center}.world-item small{display:none}
   .name{position:relative;left:0;top:0;transform:none;max-width:none;padding:4px 20px 18px;text-align:center}.name h1{font-size:clamp(34px,10vw,52px)}
-  .gauges{position:relative;right:0;top:0;bottom:auto;width:auto;margin:0 20px;grid-template-rows:150px;grid-auto-rows:184px}.gauge .go{padding:0 14px;font-size:15px}
+  .gauges{position:relative;right:0;top:0;bottom:auto;width:auto;margin:0 20px;grid-template-rows:150px;grid-auto-rows:212px}.gauge .go{padding:0 14px;font-size:15px}
   .lift{right:10px;top:29svh}.explore.near .lift{right:10px}.rod{height:20svh}
   .spots,.explore.near .spots{position:relative;left:0;right:0;bottom:auto;padding:0 20px 20px}.spots div{gap:0 16px}.spots button{min-height:44px}
   .foot{position:absolute;left:20px!important;right:70px!important;top:calc(58svh - 58px);bottom:auto}.foot details{display:none}

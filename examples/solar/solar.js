@@ -362,9 +362,9 @@ class Solar {
   interact(on = true) { this.on = !!on; for (const v of [this.globe, this.space, this.rock, this.probe]) if (v && v !== this.live) v.interact(false); if (this.live && !!this.live.off !== this.on) this.live.interact(this.on); return this; }
   go(o) { if (o.hour !== undefined || o.sun) this.sunny = false; this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
-  async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = word((this.craftBody || this.body).caption || ""); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; this.mark(pin); if (this.o.onLive) this.o.onLive(this.timing); }   // the moons' names in another language
-  mark(id) { this.over.pin = this.over.hot = id ? (this.over.rows || []).find(r => r.id === id) || null : null; this.wake(); }   // keep one moon's orbit lit
   home() { this.live.home(); this.sunny = true; this.face(); this.wake(); }
+  async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = word((this.craftBody || this.body).caption || ""); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; if (this.o.onLive) this.o.onLive(this.timing); this.mark(pin); }   // the moons' names in another language
+  mark(id) { this.over.pin = this.over.hot = id ? (this.over.rows || []).find(r => r.id === id) || null : null; this.wake(); }   // keep one moon's orbit lit
   filter(kinds) { this.over.filter = kinds; this.wake(); }                          // which classes of satellites to show, null for all
   capture() { this.stage.capture(); this.trace(0); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); if (this.probe) this.probe.dispose(); this.watch.disconnect(); for (const v of [this.globe, this.space, this.rock]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }

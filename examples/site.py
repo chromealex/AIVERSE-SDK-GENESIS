@@ -250,6 +250,8 @@ def build(a):
                 models.append((src / form["glb"], dst / form["glb"]))
         if (src / "globe").is_dir():
             shutil.copytree(src / "globe", dst / "globe")
+        if (src / "evolution").is_dir():           # the time slider, examples/evolution.py
+            shutil.copytree(src / "evolution", dst / "evolution")
         if (src / "coats").is_dir():               # dressed bodies of examples/coats.py
             shutil.copytree(src / "coats", dst / "coats", ignore=shutil.ignore_patterns("*.json"))
         cards.append(card(entry, data, src))

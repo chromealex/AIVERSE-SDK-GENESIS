@@ -94,5 +94,7 @@ await view.show("earth/globe/"); view.layout(anchor); view.caption; view.dispose
 «Вернуться» закрывает. Карты для готового атласа: `python3 examples/atlas.py --bin ... --out atlas --globe-only`
 ([globe.md](globe.md)).
 
+Ползунок времени под шапкой (`examples/atlas/time.js`, папка `evolution/` планеты): [planet-time.md](planet-time.md).
+
 Пока этих файлов нет, видна только кайма атмосферы. Её толщина и цвет — упрощённая схема по давлению, тяжести,
 сухости и температуре звезды из модели, не расчёт рассеяния; поверхность не показана.
