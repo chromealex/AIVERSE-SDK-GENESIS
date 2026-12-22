@@ -1789,7 +1789,7 @@
    "view": {
     "type": "giant",
     "flattening": 0.0649,
-    "gain": 1.25,
+    "gain": 1.05,
     "detail": [
      0.007,
      0.13,
@@ -1813,7 +1813,7 @@
     "radiusKm": 71492,
     "storm": [
      1,
-     0.7
+     1
     ],
     "hurricanes": [
      {
@@ -2278,6 +2278,28 @@
       "seen": "infrared",
       "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
      }
+    ],
+    "tones": [
+     [
+      0.22,
+      0.105,
+      0.05
+     ],
+     [
+      0.055,
+      0.085,
+      0.125
+     ],
+     [
+      0.84,
+      0.75,
+      0.62
+     ],
+     [
+      0.77,
+      0.745,
+      0.69
+     ]
     ]
    },
    "ready": true
@@ -2881,8 +2903,8 @@
     ],
     "radiusKm": 60268,
     "storm": [
-     0.45,
-     0.35
+     0.28,
+     0.18
     ],
     "tones": [
      [
@@ -4171,11 +4193,11 @@
     "color": "measured",
     "drawn": "мелкая рябь облаков",
     "links": [
-     "https://archive.stsci.edu/hlsp/opal",
+     "https://doi.org/10.17189/2bp8-k793",
      "https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html"
     ]
    },
-   "caption": "Цвет: снимки «Хаббла» 2024 года, неснятые широты заполнены. Кольца узкие и тёмные, их ширина и плотность измерены.",
+   "caption": "Цвет посчитан по измеренному спектру, таким планету увидел бы глаз. Ширина и плотность колец измерены, на общем виде они осветлены: на деле кольца чёрные, как уголь.",
    "view": {
     "type": "giant",
     "flattening": 0.0229,
@@ -4207,31 +4229,14 @@
     ],
     "radiusKm": 25559,
     "storm": [
-     0.08,
-     0.06
+     0.06,
+     0
     ],
-    "tones": [
-     [
-      0.2,
-      0.42,
-      0.5
-     ],
-     [
-      0.36,
-      0.5,
-      0.54
-     ],
-     [
-      0.62,
-      0.76,
-      0.78
-     ],
-     [
-      0.72,
-      0.8,
-      0.8
-     ]
-    ],
+    "ice": {
+     "base": 0.7,
+     "threads": 0.8,
+     "heightKm": 40
+    },
     "hurricanes": [
      {
       "id": "north-polar-cyclone",
@@ -4700,18 +4705,18 @@
     "color": "measured",
     "drawn": "мелкая рябь облаков",
     "links": [
-     "https://archive.stsci.edu/hlsp/opal",
+     "https://doi.org/10.17189/2bp8-k793",
      "https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html"
     ]
    },
-   "caption": "Цвет: снимки «Хаббла» 2025 года, неснятые широты заполнены. Кольца на самом деле ещё прозрачнее: здесь они усилены в 30 раз.",
+   "caption": "Цвет посчитан по измеренному спектру: синева на снимках «Вояджера» усилена. Пятна и белые облака стоят, как в августе 1989 года. Кольца усилены, на деле они почти прозрачны.",
    "view": {
     "type": "giant",
     "flattening": 0.0171,
     "gain": 1.3,
     "detail": [
      0.006,
-     0.03,
+     0.035,
      3
     ],
     "haze": [
@@ -4736,30 +4741,8 @@
     ],
     "radiusKm": 24764,
     "storm": [
-     0.25,
-     0.2
-    ],
-    "tones": [
-     [
-      0.03,
-      0.09,
-      0.22
-     ],
-     [
-      0.03,
-      0.09,
-      0.22
-     ],
-     [
-      0.62,
-      0.76,
-      0.86
-     ],
-     [
-      0.62,
-      0.76,
-      0.86
-     ]
+     0.18,
+     0
     ],
     "hurricanes": [
      {
@@ -4815,7 +4798,12 @@
       "seen": "eye",
       "basis": "Voyager 2, 1989, PIA00064; gone by 1994; size and longitude approximate"
      }
-    ]
+    ],
+    "ice": {
+     "base": 0.44,
+     "threads": 1,
+     "heightKm": 50
+    }
    },
    "ready": true
   },

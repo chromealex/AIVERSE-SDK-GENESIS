@@ -2,7 +2,7 @@
 //   genesis_giant_check SOLAR BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT]
 // SOLAR: examples/solar. HEIGHT: from the level of 1 bar, negative: below it. PITCH: degrees above the horizon, -90 looks down.
 // HEADING: from north eastwards; the Sun stands 50 degrees to the right of the look, SUN_ELEVATION over that place. FOV: another
-// angle than 49 degrees. SECONDS: the clock, lightning hangs on it.
+// angle than 49 degrees. SECONDS: the clock, lightning hangs on it. UNIT: metres in a unit of the scene, 1 among the blocks of rings.
 #include "Giant.h"
 #include <EGL/egl.h>
 #include <chrono>
@@ -55,15 +55,19 @@ int main(int argc, char** argv) {
     giant.skin(0,picture("color.jpg"),look.outer>0 ? picture("rings.png") : gfx::TextureHandle{});
     gw::Frame f; f.width=argc>11 ? std::atoi(argv[10]) : 960; f.height=argc>11 ? std::atoi(argv[11]) : 540; f.radius=look.radius; f.pixels=1000; f.dt=1/60.f; f.seconds=std::getenv("SECONDS") ? std::atof(std::getenv("SECONDS")) : 0;
     const Vec d=genesis::planet::direction(arg(4),arg(5)); const double k=1-look.flat; const Vec up=genesis::planet::normalize({d.x,d.y/k/k,d.z}), north=genesis::planet::normalize(Vec{0,1,0}-up*up.y), east=genesis::planet::cross(north,up);
-    f.eye=d*(look.radius+giant.level(0,d))+up*arg(6); f.altitude=arg(6); f.unit=std::max(1.0,std::fabs(arg(6))/50);
+    f.eye=d*(look.radius+giant.level(0,d))+up*arg(6); f.altitude=arg(6); f.unit=std::getenv("UNIT") ? std::atof(std::getenv("UNIT")) : std::max(1.0,std::fabs(arg(6))/50);
     const double h=arg(8)*rad, to=h+50*rad, high=arg(9)*rad; const Vec ahead=north*std::cos(h)+east*std::sin(h); f.turn[0]=genesis::planet::cross(ahead,up); f.turn[1]=up; f.turn[2]=ahead*-1.0;
     f.camera.setPose({0,0,0},render::quat::axisAngle({1,0,0},float(arg(7)*rad))); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))*rad) : .85f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     f.sun=f.toSceneAxis(up*std::sin(high)+(north*std::cos(to)+east*std::sin(to))*std::cos(high));
+    gw::Rings rings; bool around=false; if (look.outer>0) {       // as World.cpp does it
+        gw::RingSet s; s.radius=look.radius; s.flattening=look.flat; s.inner=look.inner; s.outer=look.outer; s.gain=id=="saturn" ? 1.2 : look.ringGain; s.blocks=id=="saturn" || id=="uranus"; if (id!="saturn") { s.wakes.clear(); s.lift=6; }
+        int n=0; auto* p=stbi_load((solar+id+"/rings.png").c_str(),&s.profileWidth,&s.profileHeight,&n,4); s.profile=p; around=p && rings.init(*dev) && rings.add(*dev,0,s); stbi_image_free(p); if (!around) std::fprintf(stderr,"%s\n",rings.error().c_str());
+    }
     gw::Program film; if (!film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) return 1;
     const auto color=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot");
     gfx::TextureDesc zd; zd.width=f.width; zd.height=f.height; zd.format=gfx::PixelFormat::Depth; zd.filter=gfx::Filter::Nearest; zd.renderTarget=true; const auto z=dev->createTexture(zd);
-    dev->endFrame(); dev->beginFrame(f.width,f.height); const auto t0=std::chrono::steady_clock::now(); giant.prepare(*dev,f); f.seconds+=.03;
-    gfx::PassDesc s; s.colorTarget=color; s.depthTarget=z; s.clearColor[0]=s.clearColor[1]=s.clearColor[2]=0; dev->beginPass(s); giant.opaque(*dev,f); giant.blend(*dev,f); dev->endPass();
+    dev->endFrame(); dev->beginFrame(f.width,f.height); const auto t0=std::chrono::steady_clock::now(); giant.prepare(*dev,f); if (around) rings.prepare(*dev,f); f.seconds+=.03;
+    gfx::PassDesc s; s.colorTarget=color; s.depthTarget=z; s.clearColor[0]=s.clearColor[1]=s.clearColor[2]=0; dev->beginPass(s); giant.opaque(*dev,f); if (around) { rings.opaque(*dev,f); rings.blend(*dev,f); } giant.blend(*dev,f); dev->endPass();
     gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->draw(3); dev->endPass();
     bool saved=false; double mean=0;
     dev->captureTexture(shot,[&](int w,int hh,std::vector<std::uint8_t> px) { for (std::size_t i=0;i<px.size();i+=4) mean+=px[i+1]; mean/=std::max<std::size_t>(px.size()/4,1); saved=w>0 && stbi_write_jpg(argv[3],w,hh,4,px.data(),93); }); dev->endFrame();
