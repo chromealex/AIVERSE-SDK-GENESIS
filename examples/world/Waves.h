@@ -118,6 +118,7 @@ private:
     static double wave(double x) { x-=double(std::int64_t(x)); x=x>.5 ? x-1 : x<-.5 ? x+1 : x; const double y=8*x-16*x*std::fabs(x); return y*(.775+.225*std::fabs(y)); }
     static double dir(double x, double m) { const double c=std::cos(std::clamp(std::atan2(std::sin(x),std::cos(x))*m,-planet::kPi/2,planet::kPi/2)); return c*c; }
 
+public:
     // Where the waves are counted from. It moves only when the eye has gone a long way: they are too small to see then.
     void settle(gfx::Device& dev, Vec eye) {
         const Vec up=planet::normalize(eye);
@@ -129,6 +130,7 @@ private:
         const double blow=(west ? planet::kPi : 0)+side*(west ? .45 : .4);
         if (key_<0 || std::fabs(std::atan2(std::sin(blow-blow_),std::cos(blow-blow_)))>.3) { blow_=blow; key_=1; spectrum(dev); }
     }
+private:
 
     void spectrum(gfx::Device& dev) {
         const double g=model_.gravity, U=std::max(model_.windMS(),.5), pi=planet::kPi, tau=2*pi; km_=370*std::sqrt(g/9.81);
