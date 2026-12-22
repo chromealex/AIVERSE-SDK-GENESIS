@@ -96,7 +96,7 @@ private:
     static constexpr int kMost=220;
     enum Kind { Jet, Curtain, Umbrella, Lake };
     /// base: metres from the eye, kind; axis: unit, its scale or top; how: radius at the foot, growth, optical depth, seed; look: colour, or the way
-    /// along a curtain, whose look.w and axis.w are the slants of its two ends; look.w: 0 falls back under its own weight, above it: a pipe so many metres long.
+    /// along a curtain, whose look.w and axis.w are the slants of its two ends and how.z and how.y its strengths there (it widens by .085); look.w: 0 falls back under its own weight, above it: a pipe so many metres long.
     struct Item { float4 base, axis, how, look; };
     struct All { Item items[kMost]; };
     struct Block { float clip[16]; float4 x, y, z; float lens[4], depth[4]; float4 eye, sun, light, how, drift, axis, tint; float4 torch[3]; };
@@ -172,10 +172,11 @@ private:
                 if (depth<8 && b-a>std::max(110.,away*(phone_ ? .7 : .35))) { hang(c,a,(a+b)/2,depth+1); hang(c,(a+b)/2,b,depth+1); return; }
                 const Vec base=p*(R+level(m,f,c*32+depth,int(a),p))-f.eye, end=q*(R+level(m,f,c*32+depth,int(b),q))-f.eye;
                 if (!sees(base+(end-base)*.5,25000)) return;
-                const double much=std::clamp(.55+.75*planet::Stripes::wave(a/9000,std::uint32_t(c)+61),.05,1.3); const Vec way=end-base; const float along[3]{float(way.x),float(way.y),float(way.z)};
+                const double whole=s.length_(c); // its strength at a place of the crack: neighbours meet at one value, the ends of the crack thin out to nothing
+                const auto much=[&](double x) { return std::clamp(.55+.75*planet::Stripes::wave(x/9000,std::uint32_t(c)+61),.05,1.3)*std::clamp(std::min(x,whole-x)/6000,0.,1.); }; const Vec way=end-base; const float along[3]{float(way.x),float(way.y),float(way.z)};
                 std::vector<Item> one; const Vec up=planet::normalize(p+q), on=planet::normalize(way-up*planet::dot(way,up)), over=planet::cross(up,on);
                 const auto bend=[&](double x) { const Vec t=s.mouth(c,std::min(x+1500,s.length_(c)))-s.mouth(c,std::max(x-1500,0.)); return std::clamp(planet::dot(t,over)/std::max(planet::dot(t,on),1e-9),-1.5,1.5); };
-                put(one,Curtain,base,up,bend(b),3.2,.085,much,c+a*1e-4,along,bend(a)); more.push_back({away,one[0]}); };
+                put(one,Curtain,base,up,bend(b),3.2,much(b),much(a),c+a*1e-4,along,bend(a)); more.push_back({away,one[0]}); };
             if (f.altitude<2.5e6) for (int c=0;c<s.size();++c) { const double whole=s.length_(c); const int n=std::max(1,int(whole/9000)); for (int k=0;k<n;++k) hang(c,whole*k/n,whole*(k+1)/n,0); }
             std::sort(more.begin(),more.end(),[](const auto& a, const auto& b) { return a.first<b.first; });
             for (const auto& i:more) if (m.items.size()<kMost) m.items.push_back(i.second);
@@ -227,7 +228,7 @@ flat out int vId;
 void main(){ int id=gl_VertexID/36, k=gl_VertexID%36, face=k/6, c=k%6; vId=id; Item q=pAll[id]; int kind=int(q.base.w+.5);
   vec2 s=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.); if(face==1||face==2||face==5) s.x=-s.x; vec3 b=face<2?vec3(s,face==0?1.:-1.):face<4?vec3(s.x,face==2?1.:-1.,s.y):vec3(face==4?1.:-1.,s);
   vec3 a=q.axis.xyz, u, v, p; float up=b.z*.5+.5; 
-  if(kind==1){ u=normalize(q.look.xyz-a*dot(q.look.xyz,a)); v=cross(a,u); float h=14000.*up-20., side=3.*(q.how.x+q.how.y*max(h,0.)); p=q.base.xyz+q.look.xyz*(b.x*.5+.5)+u*b.x*(60.+side*max(abs(q.look.w),abs(q.axis.w)))+v*b.y*side+a*h; }
+  if(kind==1){ u=normalize(q.look.xyz-a*dot(q.look.xyz,a)); v=cross(a,u); float h=14000.*up-20., side=3.*(q.how.x+.085*max(h,0.)); p=q.base.xyz+q.look.xyz*(b.x*.5+.5)+u*b.x*(60.+side*max(abs(q.look.w),abs(q.axis.w)))+v*b.y*side+a*h; }
   else if(kind==2){ frameOf(a,u,v); float r=q.how.x*1.06; p=q.base.xyz+(u*b.x+v*b.y)*r+a*(q.axis.w*1.03*up-(1.-up)*r*r*.5/pEye.w*1.1); }
   else if(kind==3){ frameOf(a,u,v); p=q.base.xyz+(u*b.x+v*b.y)*q.how.x*1.5+a*b.z*(500.+q.how.x*.09); }
   else { frameOf(a,u,v); float h=jetTop(q)*up-(1.-up)*q.how.x*1.3; p=q.base.xyz+(u*b.x+v*b.y)*3.2*(q.how.x+q.how.y*max(h,0.))+a*h; }
@@ -261,7 +262,7 @@ float billows(vec3 q,float s,float w,float foot,float speed,float seed){ float l
   for(int k=0;k<4;k++){ float e=b-float(k)+1., size=exp2(2.*e), on=(k==0?f:k==3?1.-f:1.)*(k==0?1.:k==1?.8:k==2?.55:.35)*smoothstep(1.5,5.,size/foot*.12); if(on<=0.) continue; vec4 t=textureLod(tex0,vec3(q.xy,s*.30-go)/size+vec3(seed,seed*1.7+e*.23,seed*.6),max(0.,log2(foot*64./size)-1.)); n+=on*(t.a*.75+t.g*.45-.60); all+=on; }
   return all>0.?n/max(all,.6):0.; }
 void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv); float end=groundFar(uv,d), t0=0., t1=end; vec3 a=q.axis.xyz, o0=-q.base.xyz, u, v; 
-  float s0=dot(o0,a), ds=dot(d,a), w0=q.how.x, m=q.how.y, H=q.axis.w, seed=q.how.w; int N=int(pHow.x); float c=dot(d,pSun.xyz), jit=hashed(gl_FragCoord.xy+fract(pSun.w*7.13)*vec2(47.,17.));
+  float s0=dot(o0,a), ds=dot(d,a), w0=q.how.x, m=kind==1?.085:q.how.y, H=q.axis.w, seed=q.how.w; int N=int(pHow.x); float c=dot(d,pSun.xyz), jit=hashed(gl_FragCoord.xy+fract(pSun.w*7.13)*vec2(47.,17.));
   if(kind==2){
     // Dust thrown up at one speed at every angle: the paraboloid z = H - r^2/4H holds all of it and is brightest at its skin.
     float A2=1./(4.*H)+.5/pEye.w, qa, qb, qc; vec3 qo=o0-a*s0, qd=d-a*ds; qa=A2*dot(qd,qd); qb=2.*A2*dot(qo,qd)+ds; qc=A2*dot(qo,qo)+s0-H; float h=qb*qb-4.*qa*qc; if(h<=0.) discard; h=sqrt(h); float k=-.5*(qb+(qb<0.?-h:h)), x0=k/max(qa,1e-20), x1=qc/k; if(qa<1e-12){ x0=-1e30; } t0=max(min(x0,x1),0.); t1=min(max(x0,x1),end); if(t1<=t0) discard;
@@ -298,7 +299,7 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
   float near_=max(t0,w0*.4), ratio=t1/near_; bool grow=ratio>6.; float before=t0;
   for(int i=0;i<N;i++){ float x=(float(i)+1.)/float(N), next=grow?near_*pow(ratio,x):t0+span*x; if(grow&&i==0) next=max(next,t0+1e-3); float dt=next-before, e=before+dt*jit; before=next; if(dt<=0.) continue;
     vec3 p=d*e, w=p-q.base.xyz; float s=dot(w,a), W=w0+m*max(s,0.), foot=pLight.w*e, D, gain=1.; vec3 loc;
-    if(kind==1){ float y=dot(w,v), r=y/W; loc=vec3(y,dot(w,u),0.); float ends=smoothstep(-60.,60.,loc.y+q.look.w*y)*(1.-smoothstep(-60.,60.,loc.y+q.axis.w*y-length(q.look.xyz))); D=.028*q.how.z*bell(r*r)/W*(.30*exp(-max(s,0.)/3200.)+.70*exp(-max(s,0.)/420.))*ends*smoothstep(-25.,2.,s); D*=clamp(1.+2.4*billows(vec3(loc.x,loc.y*1.,0.),s,W*1.6,foot,140.,seed),0.,4.); }
+    if(kind==1){ float y=dot(w,v), r=y/W; loc=vec3(y,dot(w,u),0.); float ends=smoothstep(-60.,60.,loc.y+q.look.w*y)*(1.-smoothstep(-60.,60.,loc.y+q.axis.w*y-length(q.look.xyz))); D=.028*mix(q.how.z,q.how.y,clamp(loc.y/length(q.look.xyz),0.,1.))*bell(r*r)/W*(.30*exp(-max(s,0.)/3200.)+.70*exp(-max(s,0.)/420.))*ends*smoothstep(-25.,2.,s); D*=clamp(1.+2.4*billows(vec3(loc.x,loc.y*1.,0.),s,W*1.6,foot,140.,seed),0.,4.); }
     else { vec3 y=w-a*s; float r2=dot(y,y)/(W*W); loc=vec3(dot(y,u),dot(y,v),0.);
       if(pipe){ float e2=smoothstep(-W,W,s)*(1.-smoothstep(-W,W,s-q.look.w+(w0<400.?r2*W*.3:0.)));      // the pieces of a cloud fade over into each other
 #ifdef GAS
