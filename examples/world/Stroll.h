@@ -12,9 +12,11 @@ public:
     struct Group { int kind=0, count=1; double east=0, north=0, heading=0, spread=6, speed=1; float grown=1, young=0; bool grazes=true; };
 
     void open(int body, Vec place, double radius) { body_=body; place_=place; radius_=radius; all_.clear(); }
-    void close(Herd& herd) { all_.clear(); body_=-1; herd.show(-1,{}); }
+    void close(Herd& herd) { all_.clear(); seen_.clear(); body_=-1; herd.show(-1,{}); }
     bool on() const { return body_>=0 && !all_.empty(); }
     int body() const { return body_; }
+    /// The animals as they stood last, for labels.
+    const std::vector<Beast>& beasts() const { return seen_; }
     /// Metres from the place to a direction of the body.
     double far(Vec dir) const { return length(dir-place_)*radius_; }
     void add(const Herd& herd, const Group& g) {
@@ -57,11 +59,11 @@ public:
             if (std::hypot(o.x,o.y)>120 && (o.x*std::sin(o.aim)+o.y*std::cos(o.aim))>0) o.base=o.aim=o.heading+planet::kPi*(o.dice&1 ? .9 : -.9);
             Beast b; b.id=std::uint32_t(i+1); b.kind=o.kind; b.dir=normalize(place_+(e*o.x+n*o.y)*(1/radius_)); b.heading=o.heading; b.phase=o.phase; b.size=o.size; for (int c=0;c<3;++c) b.tint[c]=o.tint[c]; b.was=o.was; b.act=o.act; b.blend=float(o.blend); out.push_back(b);
         }
-        herd.show(body_,std::move(out));
+        seen_=out; herd.show(body_,std::move(out));
     }
 private:
     struct One { int kind=0; float size=1, tint[3]{1,1,1}; double x=0, y=0, heading=0, aim=0, base=0, speed=1, phase=0, left=0, blend=1; Deed was=Deed::Walk, act=Deed::Walk; bool grazes=true; std::uint32_t dice=1; };
-    int body_=-1; Vec place_; double radius_=1; std::vector<One> all_;
+    int body_=-1; Vec place_; double radius_=1; std::vector<One> all_; std::vector<Beast> seen_;
 };
 
 } // namespace genesis::world

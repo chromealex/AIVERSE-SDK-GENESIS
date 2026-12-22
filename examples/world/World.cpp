@@ -123,6 +123,7 @@ public:
     double jd=2461397.5, seconds=0, altitude=0, share=0;
     bool ready=false, dirty=true;
     int frames=0, tiles=0;
+    bool away=false;                          // the picture is out of the page's window
     bool lean=false;                            // a phone: one layer of a material, no shadows of grains
     /// The body a craft belongs to; a body is its own.
     int hostOf(int i) const { const auto* c=craftAt(i); return c ? c->body : i; }
@@ -267,6 +268,14 @@ public:
         return o;
     }
 
+    /// Animals of the walk in sight: kind, number, metres to it, x and y in shares of the page above its head.
+    std::vector<float> walkersSeen() const {
+        std::vector<float> o; if (!herd || !stroll.on() || views.empty()) return o;
+        const auto& f=views[std::size_t(stroll.body())].frame; const auto v=camera.view(); const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
+        for (const auto& b:stroll.beasts()) { double h=0; ground.height(stroll.body(),b.dir,f.radius,h); const Vec top=b.dir*(f.radius+h+herd->tall(b.kind)*b.size*1.06); const float3 c=v.transformPoint(f.toScene(top)); if (c.z>=0) continue;
+            o.insert(o.end(),{float(b.kind),float(b.id),float(length(top-f.eye)),float(.5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x)),float(.5-.5*(c.y/(-c.z*th)+camera.lensShift.y))}); }
+        return o;
+    }
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
         double h=0; const auto& x=extra[std::size_t(body)];
@@ -361,7 +370,7 @@ public:
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
         const bool alive=wild(near,dir,dt);
         const bool waves=among || alive || (extra[std::size_t(near)].sea && altitude<3000);
-        if (still>1.2 && !waves) { pageFrame(0); return; }
+        if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -575,6 +584,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_found() {
     static double o[5]; Fauna::Found f; if (!app->found(f)) return nullptr;
     const Vec d=f.kind<0 ? Vec{0,1,0} : f.dir; o[0]=f.kind; o[1]=planet::latitude(d); o[2]=planet::longitude(d); o[3]=f.distance; o[4]=f.tilt; return o;
 }
+EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::vector<float> o; o=app->walkersSeen(); *count=int(o.size()/5); return o.data(); }
+EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Rows of five floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/5); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_cards(int body, double gm, int star, int airless, const char* json) { app->addCards(body,gm,star,airless,json); app->dirty=true; }

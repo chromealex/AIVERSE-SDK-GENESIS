@@ -104,6 +104,9 @@ def leaf(data):
     return {"id": s["id"], "rgb": s["leafColor"], "peakNm": s["pigments"]["peakNm"]}
 
 
+LIVE = {"earth": "amboseli"}          # walks drawn by the engine: examples/world/walk/<name>.json
+
+
 def walkers(data):
     """The animals of the walk: the largest one of each niche."""
     forms, out = {f["id"]: f for f in data["forms"]}, []
@@ -343,6 +346,12 @@ def build(a):
     shutil.copytree(HERE / "site" / "walk", a.out / "walk")
     # walk.js needs nothing else to show the walk of one planet on any page
     walks = {c["slug"]: {k: c.get(k) for k in ("slug", "title", "walk", "cast", "surfaceC", "environment", "animals")} for c in cards if c.get("walk")}
+    # The viewer on AIVERSE (examples/world/build.sh): walks with a file of their own there are live
+    if a.world:
+        shutil.copytree(a.world, a.out / "world")
+        for slug, name in LIVE.items():
+            if slug in walks and (a.world / "walk" / f"{name}.json").exists():
+                walks[slug]["live"] = name
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
     for kind in ("earth", "rock"):
@@ -431,6 +440,7 @@ def main():
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
+    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh; without it the walk is the photographed one")
     ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
