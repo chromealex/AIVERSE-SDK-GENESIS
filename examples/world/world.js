@@ -12,7 +12,7 @@ const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.41
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
 // The unit of a in orbits.json: the host's equatorial radius, km.
 const UNIT = { sun: 695700, earth: 6378.137, mars: 3396.19, jupiter: 71492, saturn: 60268, uranus: 25559, neptune: 24764, pluto: 1188.3 };
-const TINT = { mercury: [.14, .13, .12], venus: [.72, .66, .52], earth: [.16, .22, .32], moon: [.12, .115, .105], mars: [.28, .15, .08], jupiter: [.50, .44, .36], saturn: [.52, .46, .33], uranus: [.38, .52, .56], neptune: [.22, .34, .55], titan: [.24, .16, .06], io: [.5, .46, .25], europa: [.55, .52, .46], enceladus: [.8, .8, .8] };
+const TINT = { mercury: [.14, .13, .12], venus: [.72, .66, .52], earth: [.16, .22, .32], moon: [.12, .115, .105], mars: [.28, .15, .08], jupiter: [.50, .44, .36], saturn: [.52, .46, .33], uranus: [.33, .54, .59], neptune: [.24, .47, .59], titan: [.24, .16, .06], io: [.5, .46, .25], europa: [.55, .52, .46], enceladus: [.8, .8, .8] };
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); };
 
 // The whole Solar System as one tree: numbers of bodies.json, orbits of orbits.json, axes of the IAU.
@@ -27,12 +27,14 @@ async function solar(o) {
     const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
       flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id], color: TINT[b.id] || v.color || [.2, .19, .18] };
     if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
-    if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes });
+    if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
     if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
     out.push(q);
   }
   // A place on the side of the rings that is lit until 2039, in the axes of the planet that turn with it. The viewer moves it to the block that is there.
   if (at.saturn !== undefined) { const s = out[at.saturn], r = 2.1 * s.radius; out.push({ id: 'saturn-rings', parent: at.saturn, radius: 2, look: 'point', flat: 0, gain: 1, pole: s.pole, color: [.7, .65, .55], stand: [r * Math.cos(.7), -5, r * Math.sin(.7)] }); }
+  // The same in the epsilon ring of Uranus, 80 degrees from the end of its orbit: its light side is the northern one until 2049.
+  if (at.uranus !== undefined) { const u = out[at.uranus], r = 51149e3; out.push({ id: 'uranus-rings', parent: at.uranus, radius: 2, look: 'point', flat: 0, gain: 1, pole: u.pole, color: [.08, .08, .075], stand: [r * Math.cos(80 * RAD), 5, -r * Math.sin(80 * RAD)] }); }
   return { epoch: orbits.jd, bodies: out, files: Object.fromEntries(known.map(b => [b.id, b])) };
 }
 
@@ -232,7 +234,7 @@ async function mount(canvas, o) {
     go(q) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview. A planet of another star is fetched
     /// first; `coming` is done when the way there has begun.
-    show(id, fly = true) { const n = ++asked; this.coming = null; if (!names.includes(id)) { this.coming = join(id).then(() => { if (n === asked) this.show(id, fly); }, e => { console.warn('world: ' + e.message); throw e; }); this.coming.catch(() => {}); return this; } if (id === 'saturn-rings') return this.go({ body: id, lat: -72, lon: 0, distance: 70, tilt: 1.05, heading: .6, fly });    // over the lit face, the planet on the horizon
+    show(id, fly = true) { const n = ++asked; this.coming = null; if (!names.includes(id)) { this.coming = join(id).then(() => { if (n === asked) this.show(id, fly); }, e => { console.warn('world: ' + e.message); throw e; }); this.coming.catch(() => {}); return this; } if (id === 'saturn-rings' || id === 'uranus-rings') return this.go({ body: id, lat: id === 'uranus-rings' ? 72 : -72, lon: 0, distance: 70, tilt: 1.05, heading: .6, fly });    // over the lit face, the planet on the horizon
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// To a craft; false when there is none of this name or its place is not known.
     craft(id, body, fly = true) {

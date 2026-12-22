@@ -528,8 +528,8 @@ smooth(.9f);
         if (what==4) { x.clouds.layer=rgba; x.clouds.layerWidth=w; x.clouds.layerHeight=h; if (clouds && x.cloudy && !clouds->add(*dev,i,x.clouds)) pageFail(clouds->error().c_str()); x.clouds.layer=nullptr; dirty=true; return; }
         if (what==2 && rings) {
             const auto& b=space.bodies[std::size_t(i)]; RingSet s; s.radius=b.radius; s.flattening=b.flat; s.inner=b.rings[0]/b.radius; s.outer=b.rings[1]/b.radius; s.gain=x.skin.gain;
-            s.blocks=b.id=="saturn"; if (!s.blocks) s.wakes.clear(); else s.gain=1.2;
-            s.profile=rgba; s.profileWidth=w; if (!rings->add(*dev,i,s)) pageFail("rings: no picture");
+            s.blocks=b.id=="saturn" || b.id=="uranus"; if (b.id=="saturn") s.gain=1.2; else { s.wakes.clear(); s.lift=6; } if (b.id=="uranus") s.shine={.33f,.54f,.59f};
+            s.profile=rgba; s.profileWidth=w; s.profileHeight=h; if (!rings->add(*dev,i,s)) pageFail("rings: no picture");
             // A place in the rings becomes the block that is really there.
             for (auto& p:space.bodies) if (p.stands && p.parent==i) if (const auto n=rings->pick(i,p.stand,1); n.radius>0) { p.stand=n.at; p.radius=n.radius; }
         }
