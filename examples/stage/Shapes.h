@@ -114,6 +114,17 @@ public:
             const float3 c=each ? (*each)[n] : colour; v.color=byte(c.x)|byte(c.y)<<8|byte(c.z)<<16|255u<<24; p.v.push_back(v); }
         for (std::uint32_t q:s.index) p.i.push_back(base+q);
     }
+    /// Sun and shade once for ever, in the colours: for a still scene on a weak phone. `sun` points at the sun, `soft` is the width of the edge.
+    void shade(float3 sun, float soft, float deep) {
+        constexpr int N=640; const float3 a=normalize(cross(std::fabs(sun.y)<.9f ? float3{0,1,0} : float3{1,0,0},sun)), b=cross(sun,a); float lo[2]{1e9f,1e9f}, hi[2]{-1e9f,-1e9f};
+        for (auto& p:piles_) if (p.material.castShadow) for (auto& v:p.v) { const float q[2]{dot(v.pos,a),dot(v.pos,b)}; for (int i=0;i<2;++i) { lo[i]=std::min(lo[i],q[i]); hi[i]=std::max(hi[i],q[i]); } }
+        const float k=float(N-1)/std::max({hi[0]-lo[0],hi[1]-lo[1],1e-6f}); std::vector<float> near(N*N,-1e9f); const auto at=[&](float3 p) { return float3{(dot(p,a)-lo[0])*k,(dot(p,b)-lo[1])*k,dot(p,sun)}; };
+        for (auto& p:piles_) if (p.material.castShadow) for (std::size_t i=0;i<p.i.size();i+=3) { const float3 q=at(p.v[p.i[i]].pos), r=at(p.v[p.i[i+1]].pos), s=at(p.v[p.i[i+2]].pos); const float area=(r.x-q.x)*(s.y-q.y)-(r.y-q.y)*(s.x-q.x); if (std::fabs(area)<1e-6f) continue;
+            const int x0=std::max(0,int(std::ceil(std::min({q.x,r.x,s.x})))), x1=std::min(N-1,int(std::max({q.x,r.x,s.x}))), y0=std::max(0,int(std::ceil(std::min({q.y,r.y,s.y})))), y1=std::min(N-1,int(std::max({q.y,r.y,s.y})));
+            for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const float X=float(x), Y=float(y), u=((X-q.x)*(s.y-q.y)-(Y-q.y)*(s.x-q.x))/area, v=((r.x-q.x)*(Y-q.y)-(r.y-q.y)*(X-q.x))/area; if (u<0 || v<0 || u+v>1) continue; auto& n=near[std::size_t(y*N+x)]; n=std::max(n,q.z+(r.z-q.z)*u+(s.z-q.z)*v); } }
+        for (auto& p:piles_) if (p.material.alpha==aiverse::render::AlphaMode::Opaque) for (auto& v:p.v) { const float3 q=at(v.pos+v.nrm*soft); int lit=0; for (int i=0;i<9;++i) { const int x=int(q.x+(float(i%3)-1)*soft*k+.5f), y=int(q.y+(float(i/3)-1)*soft*k+.5f); lit+=x<0 || y<0 || x>=N || y>=N || near[std::size_t(y*N+x)]<q.z+soft*.7f; }
+            const float g=deep+(1-deep)*float(lit)/9; std::uint32_t c=v.color&0xff000000u; for (int i=0;i<24;i+=8) c|=std::uint32_t(float(v.color>>i&255)*g+.5f)<<i; v.color=c; }
+    }
     std::unique_ptr<aiverse::render::Model> model(const char* name) {
         using namespace aiverse::render; auto m=std::make_unique<Model>(); m->path=name; m->batching.autoLod=false; MeshDef mesh; mesh.name=name;
         for (auto& p:piles_) { if (p.i.empty()) continue; Primitive q; q.firstIndex=std::uint32_t(m->indices.size()); q.indexCount=std::uint32_t(p.i.size()); q.firstVertex=std::uint32_t(m->vertices.size()); q.vertexCount=std::uint32_t(p.v.size()); q.material=int(m->materials.size());

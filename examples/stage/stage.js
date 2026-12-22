@@ -37,7 +37,7 @@ function pixels(bitmap){
   const g=reader,t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL,g.NONE);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,bitmap);
   g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);const data=new Uint8Array(width*height*4);g.readPixels(0,0,width,height,g.RGBA,g.UNSIGNED_BYTE,data);g.deleteTexture(t);bitmap.close();return {data,width,height};
 }
-const decode=blob=>createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(pixels);
+const decode=(blob,width)=>createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none',...(width?{resizeWidth:width,resizeQuality:'medium'}:{})}).then(pixels);
 function webp(file){
   const v=new DataView(file.buffer),n=v.getUint32(12,true),d=JSON.parse(new TextDecoder().decode(file.subarray(20,20+n))),body=28+n;
   return Promise.all((d.images||[]).map((im,i)=>[im,i]).filter(([im])=>im.mimeType==='image/webp').map(async([im,i])=>{const b=d.bufferViews[im.bufferView],s=body+(b.byteOffset||0);return [i,await decode(new Blob([file.subarray(s,s+b.byteLength)],{type:'image/webp'}))];}));
@@ -76,16 +76,16 @@ const body=(box,{url,clips='Walk|Swim|Flap|Slither|Glide'})=>boxed(box,{},async(
   const tick=clock(canvas,dt=>{time+=dt;draw(S,fit(canvas,2),hand.step(dt),35,R/50,R*30,0,0,0,time);});
   return {canvas,paint(by){const list=by?Object.entries(by).map(([k,v])=>k+'='+v.toString(16).padStart(6,'0')).join(';'):'';if(!S.call('paint',['number','string'],+!!by,list))throw S.why();},dispose(){tick.stop();S.close();canvas.remove();}};
 });
-const microbes=(box,{look='',close=false})=>boxed(box,{shadows:phone()?1:2},async(S,canvas)=>{
+const microbes=(box,{look='',close=false})=>boxed(box,{shadows:phone()?0:2},async(S,canvas)=>{
   const kind=S.call('microbes',['string','number'],look,+close),error=S.M.UTF8ToString(S.call('error',[]));if(error)throw new Error(error);
-  const v={16:{eye:[11.6,8.3,14.6],target:[0,-2,0],near:.5,far:120},1:{eye:[20,25,46],target:[0,-1,1],near:1,far:400},2:{eye:[13,15,25],target:[1,3,3],near:1,far:400}}[kind];
+  const v={16:{eye:[12.4,8.7,15.6],target:[0,-2,0],near:.5,far:120},1:{eye:[20,25,46],target:[0,-1,1],near:1,far:400},2:{eye:[13,15,25],target:[1,3,3],near:1,far:400}}[kind];
   const hand=orbit(canvas,v.eye,v.target,{near:.35,far:1.4,spin:still()?0:-.052}),view={canvas,mat:kind===16,bar:0,onbar:null,paint(){},dispose(){tick.stop();S.close();canvas.remove();}};
   const tick=clock(canvas,dt=>{draw(S,fit(canvas,S.lite?1.5:2),hand.step(dt),32,v.near,v.far,0,0,0,0);const px=canvas.clientHeight/(2*Math.tan(16*Math.PI/180)*hand.distance);if(px!==view.bar){view.bar=px;view.onbar?.(px);}});
   return view;
 });
 async function field(canvas,{calm=still(),ground='ground/'}={}){
   const S=await start(canvas,{alpha:false,shadows:phone()?1:2});
-  try{(await Promise.all(['earth','rock'].flatMap(k=>['colour','normal','orm'].map(async n=>{const r=await fetch(`${ground}${k}_${n}.jpg`);if(!r.ok)throw new Error(r.status+' '+r.url);return decode(await r.blob());})))).forEach((p,i)=>S.picture(i,p));
+  try{(await Promise.all(['earth','rock'].flatMap(k=>['colour','normal','orm'].map(async n=>{const r=await fetch(`${ground}${k}_${n}.jpg`);if(!r.ok)throw new Error(r.status+' '+r.url);return decode(await r.blob(),S.lite?512:0);})))).forEach((p,i)=>S.picture(i,p));
     if(!S.call('field',numbers(2),-1.5,-.35))throw S.why();}catch(e){S.close();throw e;}
   const herd=new Map();let ready=false,turn=-.62,tilt=0,time=0,grab=null,want=null;
   const get=b=>{if(!herd.has(b.glb))herd.set(b.glb,S.load(b.glb,b.glb,{clips:'Idle|Walk',ground:b.ground||0}));return herd.get(b.glb);};

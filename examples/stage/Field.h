@@ -16,6 +16,9 @@ float seen(vec2 uv,float d){vec2 size=vec2(textureSize(tex0,0)),p=uv*size-.5,f=f
  for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),ivec2(0),top),0).r);return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);}
 float shade(vec3 p,vec3 n){if(u_quality.y<.5)return 1.;vec4 q=u_lightViewProj*vec4(p+n*u_quality.w*1.5,1.);vec3 s=vec3(q.xy*.5+.5,q.z*u_shadow.y+u_shadow.z);if(u_shadow.x>.5)s.y=1.-s.y;
  vec2 e=abs(s.xy-.5);float edge=max(e.x,e.y);if(edge>=.5||s.z>=1.)return 1.;float l=0.,t=u_shadow.w*1.6;
+#ifdef LITE
+ return mix(seen(s.xy,s.z),1.,smoothstep(.42,.5,edge));
+#endif
  for(int i=0;i<9;++i)l+=seen(s.xy+vec2(float(i%3)-1.,float(i/3)-1.)*t,s.z);return mix(l/9.,1.,smoothstep(.42,.5,edge));}
 )";
 
@@ -30,7 +33,7 @@ vec4 shown(vec3 c){c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.
 )";
     static constexpr const char* kSkyV=R"(
 out vec3 v_dir;
-void main(){vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.;vec4 a=u_invViewProj*vec4(q,0.,1.);v_dir=a.xyz/a.w-u_camPos.xyz;gl_Position=vec4(q,1.,1.);}
+void main(){vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.;vec4 a=u_invViewProj*vec4(q,0.,1.);v_dir=a.xyz/a.w-u_camPos.xyz;gl_Position=vec4(q,.999999,1.);}
 )";
     static constexpr const char* kSkyF=R"(
 in vec3 v_dir; layout(location=0) out vec4 o_color;
@@ -47,8 +50,14 @@ void main(){v_pos=a_pos;v_nrm=a_nrm;gl_Position=u_viewProj*vec4(a_pos,1.);}
     static constexpr const char* kLandF=R"(
 in vec3 v_pos; in vec3 v_nrm; layout(location=0) out vec4 o_color;
 uniform mediump sampler2D tex1; uniform mediump sampler2D tex2; uniform mediump sampler2D tex3;
-void main(){vec2 uv=v_pos.xz/2.4,far=uv.yx*.37+.31;float two=smoothstep(.3,.7,ns(uv*.31)*.65+ns(uv*1.3+7.)*.35);
- vec3 c=mix(texture(tex1,uv).rgb,texture(tex1,far).rgb,two);c*=c*(c*.305306011+.682171111)+.012522878;c*=(.72+.5*ns(uv*.12+3.)+.18*ns(uv*.9))*vec3(1.,.89,.75);
+void main(){vec2 uv=v_pos.xz/2.4,far=uv.yx*.37+.31;
+#ifdef LITE
+ float slow=ns(uv*.31),two=smoothstep(.3,.7,slow),spot=.81+.5*ns(uv*.12+3.);
+#else
+ float two=smoothstep(.3,.7,ns(uv*.31)*.65+ns(uv*1.3+7.)*.35),spot=.72+.5*ns(uv*.12+3.)+.18*ns(uv*.9);
+#endif
+
+ vec3 c=mix(texture(tex1,uv).rgb,texture(tex1,far).rgb,two);c*=c*(c*.305306011+.682171111)+.012522878;c*=spot*vec3(1.,.89,.75);
  vec3 up=normalize(v_nrm),t=texture(tex2,uv).xyz*2.-1.;t.xy*=1.1;vec3 n=normalize(up*t.z+vec3(t.x,0.,-t.y)),orm=texture(tex3,uv).rgb,V=u_camPos.xyz-v_pos;float d=length(V);V/=d;
  float nl=max(dot(n,s_sun.xyz),0.),r=max(orm.g,.3),nh=max(dot(n,normalize(V+s_sun.xyz)),0.),a=r*r*r*r,q=nh*nh*(a-1.)+1.;
  vec3 sun=s_star.rgb*s_star.w*nl*shade(v_pos,up),low=s_soil.rgb*.45;
@@ -67,14 +76,14 @@ public:
         const auto put=[](float* o, float3 c, float w=0) { o[0]=c.x; o[1]=c.y; o[2]=c.z; o[3]=w; };
         put(block_.sun,sun()); put(block_.low,lit(0xedc29e)); put(block_.top,lit(0x4d6b9e)); put(block_.star,lit(0xffedd6),1.6f); put(block_.soil,lit(0x735c45)); block_.lens[0]=phone ? 90.f : 150.f;
         for (int i=0;i<3;++i) { gfx::TextureDesc t; t.width=pictures[i].width; t.height=pictures[i].height; t.repeat=true; t.mipmaps=true; t.data=pictures[i].rgba.data(); t.label="soil"; map_[i]=dev.createTexture(t); }
-        std::vector<float> v; std::vector<std::uint16_t> n; constexpr int W=170, H=130;
-        for (int j=0;j<=H;++j) for (int i=0;i<=W;++i) { const float x=(float(i)/W-.5f)*260, z=(float(j)/H-.5f)*190-70, e=.4f; const float3 u=normalize({height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)}); v.insert(v.end(),{x,height(x,z),z,u.x,u.y,u.z}); }
+        std::vector<float> v; std::vector<std::uint16_t> n; const int W=phone ? 100 : 170, H=phone ? 76 : 130;
+        for (int j=0;j<=H;++j) for (int i=0;i<=W;++i) { const float x=(float(i)/float(W)-.5f)*260, z=(float(j)/float(H)-.5f)*190-70, e=.4f; const float3 u=normalize({height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)}); v.insert(v.end(),{x,height(x,z),z,u.x,u.y,u.z}); }
         for (int j=0;j<H;++j) for (int i=0;i<W;++i) { const auto a=std::uint16_t(j*(W+1)+i), b=std::uint16_t(a+1), c=std::uint16_t(a+W+1), d=std::uint16_t(c+1); n.insert(n.end(),{a,c,b,b,c,d}); }
         count_=std::uint32_t(n.size()); points_=dev.createBuffer({.type=gfx::BufferType::Vertex,.size=v.size()*4,.data=v.data()}); index_=dev.createBuffer({.type=gfx::BufferType::Index,.size=n.size()*2,.data=n.data()});
-        const auto make=[&](const char* vs, const char* fs, const char* name, int textures) { const std::string head=std::string(AIVERSE_GLSL_FRAME)+kNoise, a=head+vs, b=head+fs; gfx::ShaderDesc s; s.glslVertex=a.c_str(); s.glslFragment=b.c_str(); s.uniformSlots=2; s.textureSlots=textures; s.label=name; const auto h=dev.createShader(s); if (!h.valid()) error_=std::string(name)+": "+dev.lastError(); return h; };
+        const auto make=[&](const char* vs, const char* fs, const char* name, int textures) { const std::string head=std::string(phone ? "#define LITE\n" : "")+AIVERSE_GLSL_FRAME+kNoise, a=head+vs, b=head+fs; gfx::ShaderDesc s; s.glslVertex=a.c_str(); s.glslFragment=b.c_str(); s.uniformSlots=2; s.textureSlots=textures; s.label=name; const auto h=dev.createShader(s); if (!h.valid()) error_=std::string(name)+": "+dev.lastError(); return h; };
         sky_=make(kSkyV,kSkyF,"sky of the plain",0); land_=make(kLandV,(std::string(kShade)+kLandF).c_str(),"soil of the plain",4); if (!error_.empty()) return false;
         gfx::PipelineDesc p; p.shader=land_; p.stride=24; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::Float3,12}; p.attrCount=2; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.label="soil of the plain"; landPipe_=dev.createPipeline(p);
-        gfx::PipelineDesc q; q.shader=sky_; q.indexType=gfx::IndexType::None; q.cull=gfx::CullMode::None; q.depthTest=false; q.depthWrite=false; q.label="sky of the plain"; skyPipe_=dev.createPipeline(q);
+        gfx::PipelineDesc q; q.shader=sky_; q.indexType=gfx::IndexType::None; q.cull=gfx::CullMode::None; q.depthWrite=false; q.label="sky of the plain"; skyPipe_=dev.createPipeline(q);
         if (!landPipe_.valid() || !skyPipe_.valid()) error_="the plain: "+std::string(dev.lastError());
         return error_.empty();
     }
@@ -84,17 +93,17 @@ public:
     }
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r) {
         r.drawCustomOpaque([this,&r](gfx::Device& d) {
-            d.setPipeline(skyPipe_); r.bindCustomSunFrame(); d.setUniforms(0,&block_,sizeof block_); d.draw(3);
             d.setPipeline(landPipe_); r.bindCustomSunFrame(); d.setUniforms(0,&block_,sizeof block_); for (int i=0;i<3;++i) d.setTexture(i+1,map_[i]); d.setVertexBuffer(points_); d.setIndexBuffer(index_); d.drawIndexed(count_);
+            d.setPipeline(skyPipe_); r.bindCustomSunFrame(); d.setUniforms(0,&block_,sizeof block_); d.draw(3);
         }); (void)dev;
     }
     /// Weathered boulders, half sunk, and the pole in half-metre bands beside the animal. `rock`: colour, normal, roughness.
     static std::unique_ptr<aiverse::render::Model> things(int n) {
-        Heap heap; const int rock=heap.pile(1); int seed=5; const auto rnd=[&] { seed=int(std::int64_t(seed)*16807%2147483647); return float(seed)/2147483647.f; }; const float3 tint=lit(0xebe0d1);
-        for (int k=0;k<3;++k) { Shape g=ball(36,24); const float K=float(k);
+        Heap heap; const int rock=heap.pile(1), kRound=n<30 ? 21 : 36; int seed=5; const auto rnd=[&] { seed=int(std::int64_t(seed)*16807%2147483647); return float(seed)/2147483647.f; }; const float3 tint=lit(0xebe0d1);
+        for (int k=0;k<3;++k) { Shape g=ball(kRound,kRound*2/3); const float K=float(k);
             for (auto& p:g.pos) { const float3 q=p; const float a=q.x*2.1f+K*9, b=q.y*2.3f+K*4, c=q.z*1.9f+K*7; float r=1+.24f*std::sin(a+1.7f*std::sin(b))*std::cos(c)+.11f*std::sin(a*2.7f+b)*std::sin(c*2.9f)+.03f*std::sin(a*8+c*7)*std::sin(b*9);
                 for (const float3 f:{float3{.8f,.5f,.3f},float3{-.6f,.7f,.5f},float3{.1f,.4f,-.9f},float3{-.7f,-.1f,-.6f},float3{.3f,.2f,.93f}}) { const float d=dot(q,f); if (d*r>.78f) r=.78f/d; } p={q.x*r*1.2f,q.y*r*.8f,q.z*r}; }
-            g.normals(); const int w=37; for (int j=0;j<=24;++j) { const auto a=std::size_t(j*w), b=a+36; g.nrm[a]=g.nrm[b]=normalize(g.nrm[a]+g.nrm[b]); }
+            g.normals(); const int w=kRound+1; for (int j=0;j<=kRound*2/3;++j) { const auto a=std::size_t(j*w), b=a+std::size_t(kRound); g.nrm[a]=g.nrm[b]=normalize(g.nrm[a]+g.nrm[b]); }
             for (int i=0;i<n/3;++i) { const float a=rnd()*6.28f, r1=rnd(), r2=rnd(), d=3.6f+r1*r2*26, r3=rnd(), r4=rnd(), s=.08f+r3*r4*.75f, x=std::cos(a)*d*1.2f, z=-std::fabs(std::sin(a))*d+1.2f, u=rnd()*.5f, v=rnd()*6.28f, t=rnd()*.5f;
                 heap.add(rock,g,{x,height(x,z)+s*.12f,z},quat::axisAngle({1,0,0},u)*quat::axisAngle({0,1,0},v)*quat::axisAngle({0,0,1},t),{s,s,s},tint,nullptr,{2.4f,1.4f}); } }
         return heap.model("stones");

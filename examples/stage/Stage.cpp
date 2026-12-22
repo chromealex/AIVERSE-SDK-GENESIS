@@ -72,8 +72,8 @@ EMSCRIPTEN_KEEPALIVE int stage_paint(int on, const char* colours) {
     if (!render::uploadModel(*S.dev,*m,false)) return 0; b.marked=std::move(m); b.plain.clear(); S.pictures.clear(); return 1;
 }
 EMSCRIPTEN_KEEPALIVE int stage_microbes(const char* look, int close) {
-    const Palette pal=paletteOf(look); const bool cellsShown=close || pal.dark; const float fine=S.phone ? .45f : 1; if (!put("microbes",cellsShown ? cells(pal,fine) : mat(pal,fine))) return 0; S.shown="microbes";
-    auto& l=S.r.lighting; l.tonemap=true; l.sunDir=normalize({-.5f,1.3f,.9f}); l.sunColor=root(lit(0xfff3e0)); l.sunIntensity=.8f; l.skyColor=root({.54f,.55f,.56f}); l.groundColor=root({.26f,.25f,.24f}); l.shadowSoftness=cellsShown ? .5f : .12f;
+    const Palette pal=paletteOf(look); const bool cellsShown=close || pal.dark; const float fine=S.phone ? .35f : 1; if (!put("microbes",cellsShown ? cells(pal,fine) : mat(pal,fine))) return 0; S.shown="microbes";
+    auto& l=S.r.lighting; l.tonemap=true; l.sunDir=kSun; l.sunColor=root(lit(0xfff3e0)); l.sunIntensity=.8f; l.skyColor=root({.54f,.55f,.56f}); l.groundColor=root({.26f,.25f,.24f}); l.shadowSoftness=cellsShown ? .8f : .12f;
     const float k=!cellsShown ? 7.5f : pal.dark ? 24.f : 36.f; S.r.setShadowBounds({-k,cellsShown ? -k*.7f : -5.3f,-k},{k,cellsShown ? k*.7f : 1.2f,k});
     if (cellsShown) { const float3 c=lit(pal.dark ? 0x101614 : 0x0e1a17); l.fogColor=root(c); l.fogDensity=pal.dark ? .012f : .011f; S.back[0]=float((pal.dark ? 0x10 : 0x0e))/255; S.back[1]=float(pal.dark ? 0x16 : 0x1a)/255; S.back[2]=float(pal.dark ? 0x14 : 0x17)/255; S.alpha=false; }
     return pal.dark ? 2 : cellsShown ? 1 : 0x10;
