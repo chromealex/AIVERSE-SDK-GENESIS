@@ -1,0 +1,42 @@
+{
+"grounds":{
+ "steppe":{"trees":[0,0.75],"grass":[0.15,1],"ice":[0,0.3],"high":[-500,3500]},
+ "savanna":{"grass":[0.12,1],"sand":[0,0.6],"warm":[12,99],"high":[-500,2600]},
+ "tundra":{"trees":[0,0.7],"ice":[0,0.35],"warm":[-99,17],"high":[-500,1800]},
+ "desert":{"trees":[0,0.35],"ice":[0,0.1],"high":[-500,2200]},
+ "woods":{"trees":[0,0.97],"ice":[0,0.15],"sand":[0,0.5],"warm":[10,99],"high":[-500,2200]},
+ "puna":{"trees":[0,0.6],"ice":[0,0.25],"high":[-500,4500]},
+ "air":{"ice":[0,0.2],"warm":[10,99],"high":[-500,4000]},
+ "open":{"trees":[0,0.8],"grass":[0.25,1],"ice":[0,0.2],"sand":[0,0.7]}
+},
+"planets":{
+ "earth":{"real":true,"kinds":[
+  {"file":"zebra","name":"Бурчеллова зебра","latin":"Equus quagga","lands":[[-26,-16,13,33],[-16,6,28,40]],"ground":"savanna","herd":[6,13],"share":4,"speed":1.176,"length":2.112,"tall":1.802},
+  {"file":"elephant","name":"Саванный слон","latin":"Loxodonta africana","lands":[[-26,-16,13,33],[-16,5,28,40],[-20,-10,21,33],[5,13,8,34],[8,14,-14,8]],"ground":"savanna","herd":[4,9],"share":2,"speed":1.029,"length":3.893,"tall":2.811},
+  {"file":"giraffe","name":"Масайский жираф","latin":"Giraffa tippelskirchi","lands":[[-9,0,30,40]],"ground":"savanna","herd":[3,7],"share":2,"speed":1.324,"length":2.783,"tall":4.611},
+  {"file":"bison","name":"Американский бизон","latin":"Bison bison","lands":[[31,60,-116,-95]],"ground":"steppe","herd":[8,16],"share":3,"tone":0.9,"speed":1.244,"length":2.306,"tall":1.762},
+  {"file":"horse","name":"Лошадь Пржевальского","latin":"Equus ferus przewalskii","lands":[[41,51,86,119]],"ground":"steppe","herd":[5,10],"share":2,"speed":1.188,"length":2.165,"tall":1.754},
+  {"file":"reindeer","name":"Северный олень","latin":"Rangifer tarandus","lands":[[60,81,5,180],[60,76,-168,-60],[60,72,-55,-44]],"ground":"tundra","herd":[9,18],"share":3,"speed":1.097,"length":1.827,"tall":2.093},
+  {"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","lands":[[36,61,-10,42],[44,54,42,105]],"ground":"woods","herd":[4,9],"share":2,"speed":1.164,"length":1.947,"tall":2.46},
+  {"file":"dromedary","name":"Одногорбый верблюд","latin":"Camelus dromedarius","lands":[[13,34,-16,60],[20,30,60,76],[-31,-19,118,141]],"ground":"desert","herd":[5,11],"share":2,"speed":1.401,"length":2.896,"tall":2.354},
+  {"file":"guanaco","name":"Гуанако","latin":"Lama guanicoe","lands":[[-55,-36,-74,-63],[-36,-12,-72,-66]],"ground":"puna","herd":[5,12],"share":2,"speed":1.103,"length":1.555,"tall":1.726},
+  {"file":"kite","name":"Чёрный коршун","latin":"Milvus migrans","lands":[[-34,62,-17,145],[-34,-10,113,150]],"ground":"air","herd":[3,8],"share":1,"fly":[6,32],"speed":8.5,"length":0.571,"tall":0.548},
+  {"file":"vulture","name":"Гриф-индейка","latin":"Cathartes aura","lands":[[-54,50,-125,-35]],"ground":"air","herd":[3,7],"share":1,"fly":[6,32],"speed":9.5,"length":0.677,"tall":0.637}
+ ]},
+ "planet-of-an-f-star-hypothetical":{"real":false,"kinds":[
+  {"file":"planet-of-an-f-star-hypothetical.grazer","name":"Крупный травоядный","ground":"open","herd":[6,12],"share":5,"speed":1.124,"length":2.495,"tall":1.964},
+  {"file":"planet-of-an-f-star-hypothetical.predator","name":"Крупный хищник","ground":"open","herd":[1,2],"share":1,"hunts":true,"speed":0.944,"length":2.694,"tall":1.171},
+  {"file":"planet-of-an-f-star-hypothetical.flyer","name":"Летающее животное","ground":"air","herd":[5,12],"share":1,"fly":[6,30],"tone":0.7,"speed":16.066,"length":0.344,"tall":0.173}
+ ]},
+ "super-earth-of-a-k-star-hypothetical":{"real":false,"kinds":[
+  {"file":"super-earth-of-a-k-star-hypothetical.grazer","name":"Крупный травоядный","ground":"open","herd":[6,12],"share":5,"tone":0.65,"speed":1.142,"length":1.949,"tall":1.279},
+  {"file":"super-earth-of-a-k-star-hypothetical.predator","name":"Крупный хищник","ground":"open","herd":[1,2],"share":1,"tone":0.65,"hunts":true,"speed":0.675,"length":2,"tall":0.528},
+  {"file":"super-earth-of-a-k-star-hypothetical.flyer","name":"Летающее животное","ground":"air","herd":[5,12],"share":1,"fly":[6,30],"tone":0.5,"speed":13.791,"length":0.521,"tall":0.271}
+ ]},
+ "kepler-452b":{"real":false,"kinds":[
+  {"file":"kepler-452b.grazer","name":"Крупный травоядный","ground":"open","herd":[6,12],"share":5,"speed":0.747,"length":1.603,"tall":0.587},
+  {"file":"kepler-452b.predator","name":"Крупный хищник","ground":"open","herd":[1,2],"share":1,"hunts":true,"speed":0.63,"length":1.517,"tall":0.36},
+  {"file":"kepler-452b.flyer","name":"Летающее животное","ground":"air","herd":[5,12],"share":1,"fly":[6,30],"tone":0.7,"speed":12.027,"length":0.477,"tall":0.244}
+ ]}
+}
+}
