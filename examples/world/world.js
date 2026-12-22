@@ -320,6 +320,8 @@ async function mount(canvas, o) {
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.
     dive(q = {}) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, depth: 4, heading: s.heading, look: -8 }, q); M._world_dive(names.indexOf(n.body), n.lat, n.lon, n.depth, n.heading, n.look); return this; },
     /// Down to a wreck of places/earth.json, to a part of it. False: there is nothing to dive to.
+    /// The trail of a meteor in the sky, while the card of its place is open; no name: none. True: it has one (Smokes.h).
+    smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
     async wreck(id, part = 0) { await wrecks(); return !!heapText(id, p => M._world_wreck(p, part)); },
     /// 1: the water of a dive is shown clear and lit, 0: as dark as it is. Pages say so beside the picture.
     thin(k) { M._world_thin(k); return this; },

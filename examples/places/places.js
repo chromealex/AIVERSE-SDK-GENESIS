@@ -177,6 +177,9 @@ class Atlas {
   show(html, keep) { const f = this.fleet, top = keep ? this.panel.scrollTop : 0; if (f && !f.panel.hidden) f.close(); this.panel.innerHTML = html; this.panel.hidden = false; this.panel.scrollTop = top; this.box.classList.add("crafts"); if (innerWidth <= 820) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); this.wake(); }
   close() { if (this.panel.hidden) return; this.shown = null; this.round = null; this.panel.hidden = true; if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); this.wake(); }
   refresh() { if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
+  // The place whose card is open. What one moment of the past left in the sky is there only with it.
+  get shown() { return this.shown_ || null; }
+  set shown(p) { this.shown_ = p; this.v?.smoke?.(p ? p.id : ""); }
   browse() { this.shown = null; this.catalog(); }
   rows(kind) { return this.list.filter(p => p.kind === kind); }
   catalog() {
