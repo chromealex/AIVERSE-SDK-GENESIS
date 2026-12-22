@@ -124,9 +124,9 @@ const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h))return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const t=window.GenesisOrbit?window.GenesisOrbit.distanceText(h):h<2e3?fmt(h)+' '+T('м'):fmt(h/1000)+' '+T('км');if(t!==shown)$('#high').textContent=shown=t;
-  level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);$('#rod i').style.top=100-100*level+'%';
-  for(const e of rodMarks)e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
+  const t=(h<0?'\u2212':'')+(window.GenesisOrbit&&Math.abs(h)>=1?window.GenesisOrbit.distanceText(Math.abs(h)):now.sizeM&&Math.abs(h)<2e3?fmt(Math.abs(h))+' '+T('м'):fmt(Math.abs(h)/1000,Math.abs(h)<1e4?1:0)+' '+T('км'));if(t!==shown)$('#high').textContent=shown=t;
+  level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
+  for(const e of rodMarks)e.hidden=s.level!=null,e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
   where(s,h);
   const near=!s.orbit&&h<R*1.1;box.classList.toggle('near',near);$('#home').hidden=!near;
 }
@@ -163,7 +163,7 @@ async function bring(w){
       else view=await window.GenesisOrbit.mount(live,{maps:w.maps,anchor:a,interactive:true,wheel:'always',onFrame:height});
     }else{
       await need('solar/solar.js');if(me!==mine)return;live.hidden=true;other.hidden=false;
-      if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:id=>go(id),onHover:tell,onLive:clock});
+      if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,panel:box,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:id=>go(id),onHover:tell,onLive:clock});
     }
     if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';if(arrive){v.go({...arrive,hour:11});arrive=null;}
     if(S.craft&&w.solar)need('craft/craft.js').then(()=>{if(me===mine)tellAll('genesis:land',{world:w,view:v,sky,spots});}).catch(e=>console.warn(e));else tellAll('genesis:land',{world:w,view:v,sky,spots});
@@ -173,7 +173,7 @@ const active=()=>{const w=now&&(now.tiny||now.swarm)?host:now;return w&&!w.solar
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
 { // the rod: pull the bead down to come down
   const rod=$('#rod');let held=false,want=0,run=0;
-  const step=()=>{run=0;const v=active();if(!v)return;const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){v.zoom(Math.exp(clamp(d,-.35,.35)));height(v);if(held||Math.abs(d)>.05)run=requestAnimationFrame(step);}else if(held)run=requestAnimationFrame(step);};
+  const step=()=>{run=0;const v=active();if(!v)return;if(v.sink&&v.state().level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){v.zoom(Math.exp(clamp(d,-.35,.35)));height(v);if(held||Math.abs(d)>.05)run=requestAnimationFrame(step);}else if(held)run=requestAnimationFrame(step);};
   const move=e=>{const r=rod.getBoundingClientRect();want=1-clamp((e.clientY-r.top)/r.height,0,1);if(!run)run=requestAnimationFrame(step);};
   rod.addEventListener('pointerdown',e=>{held=true;rod.setPointerCapture(e.pointerId);move(e);});rod.addEventListener('pointermove',e=>{if(held)move(e);});
   for(const n of ['pointerup','pointercancel'])rod.addEventListener(n,()=>{held=false;});
@@ -198,7 +198,7 @@ spots.addEventListener('click',e=>{const b=e.target.closest('[data-i]'),v=active
   for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.home();return;}
   const h=now.highlights[+b.dataset.i];say(story=T(h.text));
-  if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
+  if(h.dive&&v.dive)v.dive();else if(h.go)v.go(h.go);else if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});
 
 // ---- instruments -----------------------------------------------------------------

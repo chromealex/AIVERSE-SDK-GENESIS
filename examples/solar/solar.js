@@ -145,7 +145,7 @@ class Far {
   get min() { return this.v.near || .004; }
   get max() { return this.v.far || 40; }
   setup() {
-    const c = this.canvas, dpr = Math.min(devicePixelRatio || 1, this.mobile ? 1.6 : 2, Math.sqrt((this.mobile ? 1.1e6 : 4.2e6) / Math.max(1, c.clientWidth * c.clientHeight))) * this.scale;   // a large Retina window has 11 Mpx
+    const c = this.canvas, dpr = Math.min(devicePixelRatio || 1, this.mobile ? 1.6 : 2, Math.sqrt((this.cap || (this.mobile ? 1.1e6 : 4.2e6)) / Math.max(1, c.clientWidth * c.clientHeight))) * this.scale;   // a large Retina window has 11 Mpx
     [this.w, this.h] = this.o.size || [Math.max(2, Math.round(c.clientWidth * dpr)), Math.max(2, Math.round(c.clientHeight * dpr))]; if (c.width !== this.w || c.height !== this.h) { c.width = this.w; c.height = this.h; }
     const cam = this.cam, a = this.anchor, asp = this.w / this.h, th = Math.tan(.31); if (this.orbit) { const rad = Math.max(a.radius * (this.v.frame || 1) * 2 * th, .01); this.far = cam.dist = 1 / Math.sin(Math.atan(rad)) - 1; }
     const k = this.orbit ? 1 : this.shift = this.shift < .002 ? 0 : this.shift * .88, ox = (a.x - .5) * 2 * k, oy = (.5 - a.y) * 2 * k, up = cam.dir, e = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n = cross(up, e), fwd = unit(add(mul(n, Math.cos(cam.head)), e, Math.sin(cam.head)));
@@ -169,7 +169,7 @@ class Far {
     const dt = clamp((now - this.last) / 1000, 0, .1), calm = this.calm.matches; this.last = now; this.time += dt; let moved = false;
     if (Math.abs(this.speed || 0) > 1e-3) { const s = this.speed * Math.min(1, dt * 9); this.speed -= s; this.zoom(Math.exp(s), ...(this.at || [])); moved = true; } else this.speed = 0;
     if (this.keys && this.keys.size) moved = this.held(dt) || moved;
-    const spin = this.orbit && this.spinning && !calm; if (spin) { const a = dt * .02; this.cam.dir = turned(this.cam.dir, [0, 1, 0], a); this.sun = turned(this.sun, [0, 1, 0], a); }
+    if (this.advance) this.advance(dt); const spin = this.orbit && this.spinning && !calm; if (spin) { const a = dt * .02; this.cam.dir = turned(this.cam.dir, [0, 1, 0], a); this.sun = turned(this.sun, [0, 1, 0], a); }
     this.frame(); if (dt > .036) this.slow++; else if (dt < .02) this.slow -= .25; this.slow = clamp(this.slow, -40, 20); if (this.slow > 14 && this.scale > .4) { this.scale *= .85; this.slow = 0; } else if (this.slow < -38 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.slow = 0; }
     if (this.o.onFrame) this.o.onFrame(this, dt); const busy = spin || moved || this.shift > 0 || this.busy; if (busy || !this.still) { this.still = !busy; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
@@ -321,7 +321,7 @@ class Solar {
     const kind = at.view.type === "globe" || at.view.type === "rock" ? at.view.type : "space"; if (!this[kind]) await this.make(kind); if (token !== this.token) return this; const v = this[kind]; v.anchor = { ...v.anchor, ...this.anchor }; const stay = craft && this.stage === v && this.body === at && this.over.host, orbits = stay ? Promise.resolve() : this.over.show(at, this.base, this.lang).then(() => { if (token !== this.token) return; this.widen(); if (!craft) this.face(); if (this.o.onLive) this.o.onLive(this.timing); }); if (!craft) { this.over.solid = null; this.over.self = null; if (this.probe) this.probe.interact(false); }
     if (craft && !this.probe) { if (!window.GenesisProbe) await script(this.base + "probe.js"); this.probe = new (window.GenesisProbe({ add, mul, dot, cross, len, unit, clamp, turnBy, RAD }))(this); }
     const place = craft ? at.id : id; if (stay) await this.probe.load(craft, this.base); else await Promise.all([kind === "globe" ? v.show((this.o.maps || {})[place] || at.view.maps || this.base + place + "/globe/") : v.show(at, this.base), craft && this.probe.load(craft, this.base), craft && orbits]); if (token !== this.token) return this;
-    this.body = at; this.stage = v; this.live = craft ? this.probe : v; this.craftBody = craft; this.sunny = true; this.swing = null; if (craft) { v.interact(false); this.over.solid = this.probe; this.over.self = id; this.over.rate = 1; this.over.warp = 0; this.over.tick(0); this.probe.anchor = { ...this.anchor }; this.probe.home(); this.probe.place(); } for (const k of ["globe", "space", "rock"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = word(b.caption || ""); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); if (!craft) this.face(); else if (this.o.onLive) this.o.onLive(this.timing); this.wake(); return this;
+    this.body = at; this.stage = v; this.live = craft ? this.probe : v; this.craftBody = craft; this.sunny = true; this.swing = null; if (craft) { v.interact(false); this.over.solid = this.probe; this.over.self = id; this.over.rate = 1; this.over.warp = 0; this.over.tick(0); this.probe.anchor = { ...this.anchor }; this.probe.home(); this.probe.place(); } for (const k of ["globe", "space", "rock"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = this.words(); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); if (!craft) this.face(); else if (this.o.onLive) this.o.onLive(this.timing); this.wake(); return this;
   }
   hover(e) {
     if (e.buttons || e.pointerType === "touch" || !this.live || this.live === this.probe) return; const r = this.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = this.over.near(x, y) || this.over.pin || null, tell = this.o.onHover || (() => {});
@@ -334,7 +334,7 @@ class Solar {
   }
   async make(kind) {
     const c = document.createElement("canvas"); c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block"; this.el.insertBefore(c, this.over.canvas); const o = { ...this.o, anchor: this.anchor, interactive: false, wheel: this.o.wheel || "always", maps: undefined, onFrame: (v, dt) => { if (v === this.stage) { this.trace(dt); if (this.o.onFrame) this.o.onFrame(this, dt); } } };
-    if (kind === "space") { this.space = this.carry(new Far(c, o)); return; } if (kind === "rock") { if (!window.GenesisRock) await script(this.base + "rock.js"); this.rock = new (window.GenesisRock(Far, HEAD))(c, o); this.carry(this.rock); return; } if (!window.GenesisOrbit) await script(this.o.orbit || this.base + "../atlas/orbit.js"); const start = {}; for (const b of this.bodies.values()) if (b.view.type === "globe" && b.view.from) start[b.name.en] = { lat: b.view.from[0], lon: b.view.from[1] }; this.globe = this.carry(await window.GenesisOrbit.mount(c, { ...o, start }));
+    if (kind === "space") { if (!window.GenesisDive) await script(this.base + "dive.js"); this.space = this.carry(new window.GenesisDive(c, o)); return; } if (kind === "rock") { if (!window.GenesisRock) await script(this.base + "rock.js"); this.rock = new (window.GenesisRock(Far, HEAD))(c, o); this.carry(this.rock); return; } if (!window.GenesisOrbit) await script(this.o.orbit || this.base + "../atlas/orbit.js"); const start = {}; for (const b of this.bodies.values()) if (b.view.type === "globe" && b.view.from) start[b.name.en] = { lat: b.view.from[0], lon: b.view.from[1] }; this.globe = this.carry(await window.GenesisOrbit.mount(c, { ...o, start }));
   }
   // Before each frame of a planet: the Sun where it is now, or the camera of the craft that flies here.
   carry(v) {
@@ -367,13 +367,16 @@ class Solar {
   go(o) { if (o.hour !== undefined || o.sun) this.sunny = false; this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
   home() { this.live.home(); this.sunny = true; this.face(); this.wake(); }
-  async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = word((this.craftBody || this.body).caption || ""); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; if (this.live === this.probe && this.probe) this.over.rate = 1; if (this.o.onLive) this.o.onLive(this.timing); this.mark(pin); }   // the moons' names in another language
+  async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = this.words(); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; if (this.live === this.probe && this.probe) this.over.rate = 1; if (this.o.onLive) this.o.onLive(this.timing); this.mark(pin); }   // the moons' names in another language
   mark(id) { this.over.pin = this.over.hot = id ? (this.over.rows || []).find(r => r.id === id) || null : null; this.wake(); }   // keep one moon's orbit lit
+  dive() { if (this.live.dive) this.live.dive(); this.wake(); return this; }           // the way into a giant planet by itself (dive.js)
+  sink(level) { this.live.sink(level); this.wake(); }
+  words() { const b = this.craftBody || this.body; return b === this.body && this.stage === this.space ? this.space.caption : word(b.caption || ""); }   // what is measured and what is drawn
   filter(kinds) { this.over.filter = kinds; this.wake(); }                          // which classes of satellites to show, null for all
   capture() { this.stage.capture(); this.trace(0); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); if (this.probe) this.probe.dispose(); this.watch.disconnect(); for (const v of [this.globe, this.space, this.rock]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }
 }
-window.GenesisSolar = { async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; },
+window.GenesisSolar = { parts: { Far, HEAD, GIANT, tools: { VS, script, TAU, RAD, clamp, mix, dot, mul, add, cross, len, unit, turned, dirOf, latOf, lonOf } }, async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; },
   // a spacecraft alone on a transparent canvas, for its small picture
   async still(el, body, size, base = HERE) {
     await script(base + "probe.js"); const o = { size: [size, size], preserve: true, known: () => false }, over = new Orbits(el, o), host = { over, o, anchor: { x: .5, y: .5, radius: .38 } }, c = new (window.GenesisProbe({ add, mul, dot, cross, len, unit, clamp, turnBy, RAD }))(host); over.host = { id: "earth", view: { radiusKm: 6378 }, facts: {} }; over.data = { jd: 2461330.5, hosts: { sun: [] } }; over.turn = 0; over.rate = 0; over.rows = [{ id: body.id, a: 1.07, e: 0, M: 0, n: 90, P: [.8, .5, .33], Q: unit([-.5, .8, 0]) }];

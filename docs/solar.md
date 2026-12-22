@@ -25,6 +25,7 @@ const view = await GenesisSolar.mount(div, {body: "saturn", anchor: {x: .5, y: .
   `rocks.bin` — шесть валунов. Формат описан в `tools/solar/rocks.py`.
 - `iss`, `hubble`, `lro`, `juno-probe`, `webb`: `model.bin`, `color.webp` — аппараты NASA вблизи (формат описан в `tools/solar/craft.py`), рисует их `probe.js`.
 - `orbits.json`, `names.json`, `main.bin`, `kuiper.bin`, `satellites.bin`, `satellites.txt` — орбиты и имена (формат описан в `tools/solar/orbits.py`).
+- `dive.js`, `dive.json` — погружение в газовые гиганты и кольца Сатурна вблизи ([dive.md](dive.md)).
 - `CREDITS.md` — авторы и лицензии. Он едет на сайт вместе с данными, ссылка на него должна быть на странице.
 
 ## Что измерено, что дорисовано
