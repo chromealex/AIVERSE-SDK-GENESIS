@@ -2714,6 +2714,8 @@ GENESIS_LANG({
 "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.":"It stayed aboard Athena. It is shown next to the lander here so that you can see it. Small details of the model are a guess.",
 "Неизвестно, взорвался он при спуске или упал целым. Обломки условные.":"Nobody knows whether it exploded during the descent or fell in one piece. The wreckage is a guess.",
 "К поверхности":"To the surface",
+"Глыбы посчитаны по измерениям":"Blocks computed from measurements",
+"Глыбы посчитаны, пыль усилена":"Blocks computed, dust made brighter",
 "Клавиши управления":"Keys",
 "осмотреться":"look around",
 "отпустить мышь":"release the mouse",

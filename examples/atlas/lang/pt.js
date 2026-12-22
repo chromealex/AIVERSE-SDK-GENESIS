@@ -2810,6 +2810,8 @@ GENESIS_LANG({
 "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.":"Ficou a bordo da Athena. Aqui aparece ao lado dela para que se possa vê-lo. Os pequenos detalhes do modelo são supostos.",
 "Неизвестно, взорвался он при спуске или упал целым. Обломки условные.":"Não se sabe se explodiu durante a descida ou caiu inteiro. Os destroços são supostos.",
 "К поверхности":"Para a superfície",
+"Глыбы посчитаны по измерениям":"Blocos calculados a partir de medições",
+"Глыбы посчитаны, пыль усилена":"Blocos calculados, poeira realçada",
 "Клавиши управления":"Teclas",
 "осмотреться":"olhar em volta",
 "отпустить мышь":"soltar o mouse",
