@@ -386,11 +386,11 @@ FLOWERS = lambda: material('flowers', (.50, .035, .03), 2)
 def flowers(x0, x1, y, z, seed):
     """A box of geraniums."""
     r = np.random.default_rng(seed); box(x0, x1, z - .17, z, y - .09, y + .09, material('box', (.12, .06, .035), 2), .01)
-    for i in range(int((x1 - x0) * 26)):
+    for i in range(int((x1 - x0) * 80)):
         p = (r.uniform(x0, x1), y + r.uniform(-.13, .10), z + abs(r.normal(0, .10))); m = FLOWERS() if r.random() < .30 else LEAVES()
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r.uniform(.03, .06), location=p); keep(bpy.context.object, m)
-    for i in range(int((x1 - x0) * 14)):       # what hangs over the edge
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r.uniform(.025, .045), location=(r.uniform(x0, x1), y - .12, z - r.uniform(0, .28))); keep(bpy.context.object, LEAVES())
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r.uniform(.018, .042), location=p); keep(bpy.context.object, m)
+    for i in range(int((x1 - x0) * 45)):       # what hangs over the edge
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r.uniform(.016, .034), location=(r.uniform(x0, x1), y - .12, z - r.uniform(0, .28))); keep(bpy.context.object, LEAVES())
 
 
 def panel(x0, x1, z0, z1, y, m, rim=.05):
@@ -437,17 +437,17 @@ def shop_d():
 
 def shop_e():
     # An arch in the wall with a shop behind it.
-    wall([arch(.42, 2.58, .0, 2.55, 1.0)], RUSTIC()); sheet(arch(.28, 2.72, -.1, 2.70, 1.10), [arch(.42, 2.58, -.2, 2.55, 1.0)], -.05, .1, TRIM()); box(1.36, 1.64, 2.48, 2.80, -.12, .05, TRIM(), .015); band(2.86, W, .10, TRIM())
-    window(.42, 2.58, .48, 2.55, .24, 1.0, bars=(2, 0), frame=.06, m=DARK()); box(.42, 2.58, 1.72, 1.80, .22, .32, DARK(), .008); box(.42, 2.58, -.1, .50, .20, .4, TRIM(), .01)
+    wall([arch(.42, 2.58, .0, 2.55, 1.08)], RUSTIC()); sheet(arch(.28, 2.72, -.1, 2.69, 1.22), [arch(.42, 2.58, -.2, 2.55, 1.08)], -.05, .1, TRIM()); box(1.36, 1.64, 2.48, 2.80, -.12, .05, TRIM(), .015); band(2.86, W, .10, TRIM())
+    window(.42, 2.58, .48, 2.55, .24, 1.08, bars=(2, 0), frame=.06, m=DARK()); box(.42, 2.58, 1.72, 1.80, .22, .32, DARK(), .008); box(.42, 2.58, -.1, .50, .20, .4, TRIM(), .01)
 
 
 def gate_a():
     # The gate to a courtyard: two leaves under an arch, a grille in the light above.
-    m = material('leaf', (.030, .052, .040), 2); wall([arch(.52, 2.48, .0, 2.72, .94)], STONE()); sheet(arch(.32, 2.68, -.1, 2.88, 1.04), [arch(.52, 2.48, -.2, 2.72, .94)], -.09, .1, SURROUND()); box(1.34, 1.66, 2.62, 2.94, -.17, .05, SURROUND(), .02)
+    m = material('leaf', (.030, .052, .040), 2); wall([arch(.52, 2.48, .0, 2.72, .98)], STONE()); sheet(arch(.32, 2.68, -.1, 2.92, 1.18), [arch(.52, 2.48, -.2, 2.72, .98)], -.09, .1, SURROUND()); box(1.34, 1.66, 2.62, 2.94, -.17, .05, SURROUND(), .02)
     box(.5, 2.5, -.1, 2.0, .26, .34, m, 0); box(.5, 2.5, 1.92, 2.06, .16, .34, m, .02); box(1.47, 1.53, 0, 1.92, .20, .30, m, .01)
     for x0 in (.56, 1.56):
         panel(x0, x0 + .88, .10, .66, .26, m, .06); panel(x0, x0 + .88, .76, 1.40, .26, m, .06); panel(x0, x0 + .88, 1.48, 1.86, .26, m, .05); bpy.ops.mesh.primitive_torus_add(major_radius=.05, minor_radius=.012, location=(x0 + .44, .20, 1.08), rotation=(math.pi / 2, 0, 0)); keep(bpy.context.object, GOLD())
-    window(.52, 2.48, 2.06, 2.72, .28, .64, bars=(0, 0), frame=.05, m=m)
+    window(.52, 2.48, 1.73, 2.72, .28, .98, bars=(0, 0), frame=.05, m=m)
     for i in range(9):
         t = math.pi * (i + .5) / 9; rod((1.5, .24, 2.04), (1.5 + .9 * math.cos(t), .24, 2.06 + .6 * math.sin(t)), .011, DARK())
     for x in (.44, 2.56):       # stones that kept the wheels off
