@@ -497,8 +497,8 @@ float sheet(vec3 p,float c,float foot,int oct){ float s=1.7e6, a=.5, e=0.; vec3 
 vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<2;k++){ float s=k==0?90.:190.; vec3 q=d*s; ivec3 i=ivec3(floor(q)); vec3 f=q-vec3(i); uint h=hsh(i,uint(400+k)); vec3 r=h3(h); float m=h1(h); if(m>.955){ vec3 z=normalize(vec3(i)+.2+.6*r)*s; float e=length(z-q); float b=pow((m-.955)*22.2,14.)*1.6+.012; c+=b*exp(-e*e*(k==0?140.:52.))*mix(vec3(1.,.78,.6),vec3(.7,.83,1.2),r.y); } }
   float band=exp(-pow(dot(d,normalize(vec3(.42,.78,-.46)))*3.2,2.)); vec4 z=noised(ivec3(0),d*4.+7.,9u), y=noised(ivec3(0),d*13.,10u); return c+(uStars-.75)*4.*vec3(.011,.0105,.012)*band*max(0.,.55+z.x+.5*y.x); }
 void main(){
-  // The ray goes through the near plane: at the far one w is a difference of halves, zero for an eye over a pebble.
-  float z=texture(uDepth,vUv).r; vec3 d=normalize((uInv*vec4(vUv*2.-1.,-1.,1.)).xyz); bool sky=z>=1.; float tEnd=1e30; vec3 L=vec3(0);
+  float z=texture(uDepth,vUv).r; vec3 d=normalize((uInv*vec4(vUv*2.-1.,-1.,1.)).xyz); bool sky=z>=1.;   // from the near plane: at the far one w is lost in rounding a hand above the ground, and the picture went black
+  float tEnd=1e30; vec3 L=vec3(0);
   if(!sky){ vec4 p=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); tEnd=length(p.xyz)/max(p.w,1e-12)/uK; L=texture(uColor,vUv).rgb; }
   vec3 cam=uCam; float rc=length(cam); vec2 at=hit(cam,d,uRt); float c=dot(d,uSun);
   bool deck=uOver>0.; float g=hit(cam,d,uRg).x; if(sky&&g>0.&&g<1e29&&uRocky>0.) { tEnd=g; }
@@ -952,7 +952,7 @@ class View {
   drawTiles(list, VP, K, main) {
     const gl = this.gl; gl.bindVertexArray(this.vao); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R);
     for (const t of list) {
-      this.where(t); const rel = add(mulS(t.n0, this.R + t.base), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", Math.min(t.size * .045, 6000) + (main && t.level < this.farLevel && t.level > this.farLevel - 6 ? this.treeTop : 0));   // in the shadows too: light came through the seams
+      this.where(t); const rel = add(mulS(t.n0, this.R + t.base), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.farLevel && t.level > this.farLevel - 6 ? this.treeTop : 0) : 0);
       this.tex("uTH", t.tex[0]); const q = p || t; this.tex("uPH", q.tex[0]); this.f("uBaseP", q.base - t.base); this.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1); if (main) { this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uPN", q.tex[1]); this.tex("uPC", q.tex[2]); this.each("tile", t); }
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
     }

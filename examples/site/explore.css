@@ -18,7 +18,7 @@
 .world-item span{position:absolute;left:0;top:0;width:max-content;transform-origin:0 50%;text-shadow:0 0 14px #000}.world-item b{display:block;line-height:1.05;letter-spacing:-.02em;color:#fff}
 .world-item small{position:absolute;left:0;top:100%;white-space:nowrap;line-height:1.2;padding-top:.25em;color:#9aa6c2}
 .moons,.arc .second{opacity:0;visibility:hidden;transition:opacity .5s}.two .moons,.two .arc .second{opacity:1;visibility:visible}.arc .second{stroke-dasharray:2 6}
-@media(min-width:821px){.two #wheel{right:auto;width:calc(var(--edge) + var(--gap) + 20px)}.two .moons{left:calc(var(--edge) + var(--gap) - 130px);right:-40px;pointer-events:none}.two .moons .world-item{pointer-events:auto}}
+@media(min-width:821px){.two #wheel{right:auto;width:calc(var(--edge) + var(--gap) + 20px)}.two .moons{left:calc(var(--edge) + var(--gap) - 130px);right:-110px;pointer-events:none}.two .moons .world-item{pointer-events:auto}}
 .bare .gauges{visibility:hidden}.explore.bare::before{background:linear-gradient(90deg,#000b 16vw,transparent 34vw)}
 .modes{display:inline-flex;margin-top:14px;padding:3px;border-radius:99px;background:#ffffff14;pointer-events:auto}.modes[hidden]{display:none}.modes button{min-height:38px;padding:0 14px;border-radius:99px;font-size:14px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.modes button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 .world-item.moon img{width:56px;height:56px}
@@ -83,4 +83,5 @@
 @media(max-width:820px){.clock{font-size:13px}.explore .clock button{min-height:44px}}
 .gauge.orbit{display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto 1fr;column-gap:14px}.gauge.orbit canvas{grid-column:2;grid-row:1/4;height:100%;min-height:0}.gauge.orbit small{align-self:start;margin-top:6px}
 .explore.near .bar a,.explore.near .bar button,.explore.near .lift,.explore.near .foot{text-shadow:0 0 3px #000,0 1px 10px #000c}.explore.near .logo img{filter:drop-shadow(0 0 5px #000a)}   
-@media(max-height:790px) and (min-width:821px){.gauge{padding-top:8px!important;padding-bottom:6px!important}.gauge small{display:none}.gauge.orbit small{display:block;font-size:12px;margin-top:3px}.gauge b{font-size:20px}}
+@media(max-height:790px) and (min-width:821px){.gauge{padding-top:8px!important;padding-bottom:6px!important}.gauge small{display:none}.gauge.orbit small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;margin-top:3px}.gauge b{font-size:20px}}
+@media(max-width:1200px) and (min-width:821px){.spots .clock span{display:none}}
