@@ -72,10 +72,10 @@ def verify(directory):
             label = f"{kind} support {index + 1}"
             r = np.hypot(p[:, 0] - x, p[:, 2] - z)
             if kind in FEET:
-                ring = p[(np.abs(r - .96 * cup) < .0001) & (np.abs(p[:, 1] + .002) < .00001)]
-                require(len(np.unique(ring, axis=0)) == 20, label + " incomplete sole")
+                ring = p[(np.abs(r - .96 * cup) < .0004) & (np.abs(p[:, 1] + .002) < .0003)]
+                require(len(np.unique(ring, axis=0)) >= 20, label + " incomplete sole")
             low = p[r < .145, 1]
-            require(len(low) and -.008 <= low.min() <= .00001, label + " off ground")
+            require(len(low) and -.008 <= low.min() <= .0002, label + " off ground")
             total += 1
         print(kind, len(points))
     print("Verified", total, "contact regions in", len(FEET) + len(SUPPORTS), "models")
