@@ -2608,6 +2608,7 @@ GENESIS_LANG({
 "Подводные вулканы":"Submarine volcanoes",
 "Все места":"All places",
 "Сам вулкан под водой здесь не нарисован, отмечено только его место.":"The volcano under the water is not drawn here, only its place is marked.",
+<<<<<<< HEAD
 "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.":"The crater was measured on LRO images. Nobody has seen the wreckage up close, so its look is a guess.",
 "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.":"LRO images show the trace of the fall, but not the size of the crater. The crater and the wreckage are a guess.",
 "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.":"The place of the fall has not been found on images. The crater is drawn like those left by similar craft, the wreckage is a guess.",
@@ -2619,4 +2620,18 @@ GENESIS_LANG({
 "Размеры ровера не публиковали, они взяты с фотографий. Место рядом с посадочным аппаратом условное.":"The rover's size was not published and is taken from photographs. Its place next to the lander is a guess.",
 "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.":"It stayed aboard Athena. It is shown next to the lander here so that you can see it. Small details of the model are a guess.",
 "Неизвестно, взорвался он при спуске или упал целым. Обломки условные.":"Nobody knows whether it exploded during the descent or fell in one piece. The wreckage is a guess."
+=======
+"расчёт по измеренному у поверхности":"computed from the surface measurement",
+"расчёт по глубине":"computed from the depth",
+"оценка по силе тяжести":"estimate from the gravity",
+"выше атмосферы":"above the atmosphere",
+"воздуха здесь нет":"there is no air here",
+"вакуум":"vacuum",
+"Па":"Pa",
+"как на Земле у моря":"as at sea level on Earth",
+"{n} больше, чем на Земле у моря":"{n} that at sea level on Earth",
+"{n} меньше, чем на Земле у моря":"{n} less than at sea level on Earth",
+"в {n} раза":"{n} times",
+"в {n} раз":"{n} times"
+>>>>>>> origin/main
 });

@@ -2704,6 +2704,7 @@ GENESIS_LANG({
 "Подводные вулканы":"Volcanes submarinos",
 "Все места":"Todos los lugares",
 "Сам вулкан под водой здесь не нарисован, отмечено только его место.":"El volcán bajo el agua no está dibujado aquí, solo se marca su lugar.",
+<<<<<<< HEAD
 "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.":"El cráter se midió en imágenes de LRO. Nadie ha visto los restos de cerca: su aspecto es una suposición.",
 "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.":"Las imágenes de LRO muestran la huella de la caída, pero no el tamaño del cráter. El cráter y los restos son una suposición.",
 "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.":"El lugar de la caída no se ha encontrado en las imágenes. El cráter se dibuja como los que dejaron naves parecidas; los restos son una suposición.",
@@ -2715,4 +2716,18 @@ GENESIS_LANG({
 "Размеры ровера не публиковали, они взяты с фотографий. Место рядом с посадочным аппаратом условное.":"El tamaño del róver no se publicó y se ha tomado de fotografías. Su lugar junto al módulo de aterrizaje es una suposición.",
 "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.":"Se quedó a bordo de Athena. Aquí se muestra a su lado para que se pueda ver. Los detalles pequeños del modelo son una suposición.",
 "Неизвестно, взорвался он при спуске или упал целым. Обломки условные.":"No se sabe si explotó durante el descenso o cayó entero. Los restos son una suposición."
+=======
+"расчёт по измеренному у поверхности":"calculado a partir de lo medido en la superficie",
+"расчёт по глубине":"calculado según la profundidad",
+"оценка по силе тяжести":"estimación por la gravedad",
+"выше атмосферы":"por encima de la atmósfera",
+"воздуха здесь нет":"aquí no hay aire",
+"вакуум":"vacío",
+"Па":"Pa",
+"как на Земле у моря":"como en la Tierra al nivel del mar",
+"{n} больше, чем на Земле у моря":"{n} la de la Tierra al nivel del mar",
+"{n} меньше, чем на Земле у моря":"{n} menor que en la Tierra al nivel del mar",
+"в {n} раза":"{n} veces",
+"в {n} раз":"{n} veces"
+>>>>>>> origin/main
 });
