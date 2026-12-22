@@ -344,7 +344,9 @@ private:
                 if (all.size()==6) for (int a=0;a<3;++a) t.hang[a]=sides[a]-middle[a];
                 t.cell=(int(half*float(cells))*cells+int(mid*float(cells)))%4;
                 const Vec X{(t.at[1][0]-t.at[0][0])*w.crown,(t.at[1][1]-t.at[0][1])*w.height,(t.at[1][2]-t.at[0][2])*w.crown}, Y{(t.at[2][0]-t.at[0][0])*w.crown,(t.at[2][1]-t.at[0][1])*w.height,(t.at[2][2]-t.at[0][2])*w.crown};
-                t.turned=planet::dot(planet::cross(X,Y),{face[0],face[1],face[2]})<0; w.twigs.push_back(t); continue;
+                const Vec hang{t.hang[0]*w.crown,t.hang[1]*w.height,t.hang[2]*w.crown}, Z=planet::cross(X,Y); 
+                t.turned=(planet::length(hang)>.01 ? -planet::dot(Z,hang) : planet::dot(Z,{face[0],face[1],face[2]}))>0;      // axes() of the shader mirror a tree
+                w.twigs.push_back(t); continue;
             }
             // Rings of one stem: every corner learns its place round it, so the bark has no seam.
             std::unordered_map<int,std::vector<int>> rings; for (const int i:all) rings[int(std::lround(v[std::size_t(i)].uv[1]*2048))].push_back(i);

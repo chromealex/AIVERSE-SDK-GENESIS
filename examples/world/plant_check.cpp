@@ -1,7 +1,7 @@
 // One tree close up, without a planet: bark, leaves and the twigs of Twigs.h at any distance, on a headless GLES 3 context.
 //   genesis_plant_check PLANTS OUT.jpg MODEL HEIGHT CROWN X Y Z HEADING PITCH SUN_HEADING SUN_ELEVATION [WIDTH HEIGHT LENS_DEG]
 // PLANTS: as for forest_check.cpp, with twigs/. X Y Z: the eye from the foot of the trunk, metres, Y up; heading 0 looks along -Z.
-// AT=CARD puts the eye X metres before that card of the crown instead, along its face. NO_TWIGS=1: the old cards, to compare.
+// HUE=.15: the hue of the leaf (planet::Kind); a birch is white with it. FAR=1: only cards and pictures, to compare.
 #include "Forest.h"
 #include <EGL/egl.h>
 #include <chrono>
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const auto num=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; };
     const std::string plants=std::string(argv[1])+"/", name=argv[3]; const double rad=gp::kPi/180, H=num(4,9), W=num(5,2), R=6.4e6;
-    gw::ForestPlan plan; plan.wood.heightM=H; plan.wood.crownM=12; plan.wood.kinds={{.model=name}}; const float leaf[3]={.022f,.077f,.010f}; std::copy(leaf,leaf+3,plan.leaf);
+    gw::ForestPlan plan; plan.wood.heightM=H; plan.wood.crownM=12; plan.wood.kinds={{.model=name,.hue=std::getenv("HUE") ? std::atof(std::getenv("HUE")) : 0}}; const float leaf[3]={.022f,.077f,.010f}; std::copy(leaf,leaf+3,plan.leaf);
     const Vec up=gp::direction(20,30), foot=up*R, north=gp::normalize(Vec{0,1,0}-up*up.y), east=gp::cross(north,up);
     gw::Frame f; f.width=int(num(13,1200)); f.height=int(num(14,750)); f.radius=R; f.pixels=1e6; f.seconds=100; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     gw::AirModel gas; gas.rayleighPermille=1000; gas.rayleighHeightM=8000; gas.miePermille=1000; gas.mieHeightM=1200; gas.ozone=true;
@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
     { const float s=float(half), far=60; sunView=gw::mat4::ortho(-s,s,-s,s,1.f,far*2,false)*gw::mat4::lookAt(f.sun*far,{0,0,0},{0,0,1}); f.sunClip=sunView; }
     gfx::TextureDesc sd; sd.width=sd.height=side; sd.format=gfx::PixelFormat::Depth; sd.renderTarget=true; sd.compare=true; const auto shadowMap=dev->createTexture(sd);
     gw::ForestLight light; light.shade=kShade; light.bind=[&](gfx::Device& d, int) { d.setTexture(0,shadowMap); d.setUniforms(1,sunView.m,sizeof sunView.m); };
-    dev->beginFrame(f.width,f.height); gw::Forest forest(light); forest.instant(true); forest.shadowReach(half);
+    dev->beginFrame(f.width,f.height); gw::ForestQuality quality; if (std::getenv("FAR")) quality.leaves=0; gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(half);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     {
         const std::string raw=file(plants+name+".bin"), list=file(plants+"plants.json"); const auto at=list.find("\""+name+"\":"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n);

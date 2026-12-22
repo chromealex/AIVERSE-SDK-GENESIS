@@ -225,11 +225,11 @@ void main(){
     float mid=exp(-side*side/(kind==2?W*W*.02:max(W*W*.0011,.1))), fibre=fuzz(vec2(xm*14.,ym*.5),s+3)-.5, streak=fuzz(vec2(xm*1.7,ym*.035),s+4)-.5, tone=.92+.16*age;
     float cells=(fuzz(vec2(xm*34.,ym*7.),s+5)-.5)*seen(.03,px), pores=smoothstep(.55,.95,fuzz(vec2(u*4.*3.14,ym*22.),s+6))*(1.-fine)*seen(.045,px);
     fibre*=seen(.07,px);
-    high=.055*rib*gap+.018*fine*gap-.012*rung+.010*fibre+.004*cells-.006*pores; high+=(under?1.:-.45)*mid*(kind==2?W*.05:min(W*.022,.9)); shade=tone*(.60+.05*rib+.02*fine+.10*mid*(under?1.3:1.)+.10*streak+.05*fibre+.05*cells+.08*cloud-.04*pores);
+    high=.10*rib*gap+.034*fine*gap-.012*rung+.010*fibre+.004*cells-.006*pores; high+=(under?1.:-.45)*mid*(kind==2?W*.05:min(W*.022,.9)); shade=tone*(.575+.13*rib+.055*fine+.13*mid*(under?1.3:1.)+.16*streak+.07*fibre+.08*cells+.10*cloud-.07*pores+.05*rung);
     pass=.66-.20*rib-.06*fine-.05*rung-.45*mid+.12*streak+.06*cells;
     if(kind==2){ float rows=exp(-pow((edge-.5)*7.,2.))*(.5+.5*cos(ym*26.)*seen(.12,px)); shade+=.10*rows; pass=.12; }
     // It dries from the tip and along the edge, never evenly; splits run between the veins.
-    float die=smoothstep(.72,1.,t+.40*(age-.78)+.10*(fuzz(vec2(floor(u),ym*.03),s+8)-.5)), brim=smoothstep(.97-.30*age*age*age,1.03,edge+.22*(fuzz(vec2(ym*.045,xm*.2),s+9)-.5))*step(.35,age), scar=smoothstep(.80,.87,fuzz(vec2(u*.5,ym*.055),s+10))*step(.60,fuzz(vec2(ym*.012,1.),s+12))*step(.55,age)*.7;
+    float die=smoothstep(.72,1.,t+.40*(age-(kind==2?1.02:.78))+.10*(fuzz(vec2(floor(u),ym*.03),s+8)-.5)), brim=smoothstep(.99-.22*age*age*age,1.06,edge+.20*(fuzz(vec2(ym*.045,xm*.2),s+9)-.55)+.07*(fuzz(vec2(ym*.6,4.),s+9)-.5))*smoothstep(.45,.7,age)*.8, scar=smoothstep(.78,.92,fuzz(vec2(u*.8,ym*.10),s+10)+.16*(fuzz(vec2(xm*2.,ym*.9),s+17)-.5))*smoothstep(.5,.75,fuzz(vec2(ym*.012,1.),s+12))*smoothstep(.5,.8,age)*.8;
     dry=max(max(die,brim*.85),scar);
     if(kind==1){ float v=floor(u*.5)+.5, ends=.82+.20*dice(ivec2(int(v),4),s+11); if(t>ends&&age>.3&&abs(u*.5-v)>.5-(t-ends)*1.6) discard; }      // the wind splits it from the tip, between two veins
   } else if(kind==3){
@@ -250,17 +250,17 @@ void main(){
     float quilt=(1.-exp(-d2*d2/(gap*gap*.05)))*(1.-v1), hairs=smoothstep(.72,.95,fuzz(vec2(xm*3.+ym*1.2,ym*14.-xm*5.),s+8))*h2.x*seen(.08,px);
     high=.34*quilt-away*(.30*v1+.20*v2+.055*v3+.035*v4+.012*v5)+.012*skin+.03*hairs; if(under) high-=.68*quilt;
     shade=(.92+.16*age)*(.585+.24*v1+.13*v2+.045*v3+.03*v4+.015*v5+.10*cloud+.05*mott-.035*(1.-quilt)+.05*hairs+.06*(skin-.33)); pass=.66-.46*v1-.30*v2-.13*v3-.10*v4-.05*v5+.10*cloud;
-    float old=dice(ivec2(s,9),1), margin=smoothstep(1.55-.5*old*old,1.8-.5*old*old,edge+.55*fuzz(vec2(xm,ym)*.25,s+10)), spots=smoothstep(.80,.86,fuzz(vec2(xm,ym)*.38,s+11))*step(.55,old); dry=max(margin,spots);
+    float old=dice(ivec2(s,9),1), margin=smoothstep(1.55-.5*old*old,1.8-.5*old*old,edge+.55*fuzz(vec2(xm,ym)*.25,s+10)), spots=smoothstep(.82,.90,fuzz(vec2(xm,ym)*.55,s+11)*.85+.15*fuzz(vec2(xm,ym)*2.4,s+18))*smoothstep(.62,.9,old); dry=max(margin,spots);
     if(margin>.97&&fuzz(vec2(xm,ym)*.4,s+12)>.66) discard;       // eaten and broken edges
   }
   vec3 N=raised(N0,high*.001); float mu=dot(up,w_sun.xyz), ao=.2+.8*clamp(vAo.x,0.,1.), sh=sunShade(toScene(vP+w_sun.xyz*.35*(.25+1.5*fract(own*7.3))),toScene(normalize(N0+w_sun.xyz*.6))/w_turn[0].w);
-  float dust=(under?0.:1.)*smoothstep(.42,.80,fuzz(vec2(xm,ym)*.09,s+13)*.6+.4*fuzz(vec2(xm,ym)*2.3,s+14)*seen(.4,px)+.15)*.42*(.4+.6*max(dot(N0,up),0.));
-  float q=shade/.62; q=mix(q,q*q,.6); vec3 green=greens()*vTint*(.18+.80*q)*mix(vec3(1.),vec3(1.25,1.1,.7),fract(own*57.)*.35)+.0015; if(under) green=mix(green,vec3(dot(green,vec3(.3,.6,.1)))*vec3(1.05,1.1,.85),.35)*1.22;
+  float dust=(under?0.:1.)*smoothstep(.42,.80,fuzz(vec2(xm,ym)*.09,s+13)*.6+.4*fuzz(vec2(xm,ym)*2.3,s+14)*seen(.4,px)+.15)*.30*(.4+.6*max(dot(N0,up),0.)), here=smoothstep(.95,.35,d/d_form.w); dust*=here; dry*=.35+.65*here;
+  float q=shade/.62; q=mix(q,q*q,.6); vec3 green=greens()*vTint*(.18+.80*q)*mix(vec3(1.),vec3(1.25,1.1,.7),fract(own*57.)*.35)+.0015; if(under) green=mix(green,vec3(dot(green,vec3(.3,.6,.1)))*vec3(1.02,1.12,.80),.25)*1.18;
   float bright=dot(greens(),vec3(.3,.6,.1)); vec3 straw=mix(vec3(.40,.27,.12),vec3(.20,.115,.05),smoothstep(.35,.75,fuzz(vec2(xm*.6,ym*.06),s+15)))*(.55+.65*shade); vec3 yellow=green*vec3(2.3,1.55,.75);
   vec3 alb=mix(green,yellow,smoothstep(.02,.35,dry)); alb=mix(alb,straw,smoothstep(.3,.75,dry)); alb=mix(alb,vec3(.30,.215,.14),dust); pass*=1.-.45*dry; pass*=1.-.6*dust; rough=clamp(rough+.22*dry+.35*dust+.10*(fuzz(vec2(xm,ym)*2.2,s+16)-.5)+(under?.16:0.),.2,.98);
   float nl=dot(N,w_sun.xyz), k=max(nl,0.)*.80, back=(max(-nl,0.)*.55+.05+pow(max(dot(-V,w_sun.xyz),0.),4.)*.45)*pass*1.5; vec3 through=alb*mix(vec3(1.35,1.30,.42),vec3(1.2,.95,.55),dry);
   vec3 L_=alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.15+vec3(1.,.62,.32)*vAo.y*4.*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*(vSun*back*sh*mix(.4,1.,ao)+skyOn(-N,up,ao)*.35*pass);
-  L_+=vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.8; put(L_); }
+  L_+=vSun*sh*shine(N,V,rough)*ao*mix(.45,.9,here)+mirrored(N,V,up,rough)*ao*.35; put(L_); }
 )";
     static constexpr const char* kStemFs=R"(
 in vec3 vD; in vec4 vU; flat in vec2 vKind;
@@ -268,7 +268,7 @@ void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999
   vec3 V=normalize(-vP), up=normalize(vUp), G=normalize(vN); vec3 q=vU.xyz; float px=length(fwidth(q)), r=vU.w; if(dot(G,V)<0.) G=-G;       // centimetres
   float green=vKind.x, fibre=(fuzz(vec3(q.xy*22.,q.z*.7),3)-.5)*seen(.045,px), grain_=(fuzz(q*38.,5)-.5)*seen(.026,px), broad=fuzz(vec3(q.xy*2.5,q.z*.35),7)-.5, dots=smoothstep(.70,.78,fuzz(vec3(q.xy*9.,q.z*5.),9))*seen(.12,px);
   vec3 N=raised(G,(.012*fibre+.004*grain_+(green>.5?0.:.010*dots))*.01*min(1.,r*6.)); float mu=dot(up,w_sun.xyz), ao=.2+.8*clamp(vAo.x,0.,1.), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP+w_sun.xyz*.08),toScene(G)/w_turn[0].w);
-  vec3 stalk=mix(greens()*vTint*1.55*vec3(1.25,1.08,.7),vec3(.34,.24,.10),smoothstep(.05,.42,broad+.18))*(1.+.9*fibre), twig=w_bark.rgb*(.62+.9*fibre+.5*broad+.5*grain_)*mix(1.,1.5,dots); vec3 alb=vKind.y>.5?vec3(.55,.50,.40)*(.8+.6*broad):green>.5?stalk:r<.11?mix(twig,greens()*vTint*1.2,.45):twig;
+  vec3 stalk=mix(greens()*vTint*1.55*vec3(1.25,1.08,.7),vec3(.34,.24,.10),smoothstep(.05,.42,broad+.18))*(1.+.9*fibre), twig=w_bark.rgb*(.62+.9*fibre+.5*broad+.5*grain_)*mix(1.,1.5,dots); vec3 alb=vKind.y>.5?vec3(.38,.34,.27)*(.8+.6*broad):green>.5?stalk:r<.11?mix(twig,greens()*vTint*1.2,.45):twig;
   float rough=green>.5?.42:.72; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*vAo.y*(.62-.38*dot(N,up)))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.7); }
 )";
     // Bark: metres round the stem and along it, no seam anywhere. Returns the height in mm; look: brightness, colour, lichen, cavity.
@@ -292,9 +292,9 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     look.x=.60+.12*(old-.5)+.30*strands+.22*fine+.10*(grime-.5)-.30*crack-.22*exp(-down*down/.05)-.20*pits+.07*exp(-up*.8)+.10*(dice(ivec2(ring,1),6)-.5); look.y=.35*(grime-.4)+.3*exp(-up*1.2); look.w=1.-.65*crack-.55*exp(-down*down/.03)-.4*pits;
   } else if(kind==1){
     // An oak: long ridges that part and join again, deep furrows, the ridges broken across.
-    vec3 w=c+vec3(fuzz(c*vec3(.30,.30,.09),1)-.5,fuzz(c*vec3(.30,.30,.09)+9.,1)-.5,0.)*4.2; float z=.075; vec3 p=vec3(w.xy*.30,w.z*z); float a=ridged(p,2), b=ridged(p*vec3(1.9,1.9,1.6)+5.,3), f=1.-smoothstep(.0,.52,1.-a), g=1.-smoothstep(0.,.42,1.-b);
-    float deep=max(f,g*.55), cross_=smoothstep(.10,.0,abs(fuzz(vec3(w.xy*.42,w.z*.36),4)-.5))*(1.-deep)*SEEN(.4), scale=(many(vec3(c.xy*1.7,c.z*.55),5)-.5), fine=(fuzz(vec3(c.xy*9.,c.z*2.2),6)-.5)*SEEN(.11), dust=(fuzz(c*24.,7)-.5)*SEEN(.042), leaf_=fuzz(vec3(c.xy*3.1,c.z*.9),8), flake=smoothstep(.48,.53,leaf_)*SEEN(.3);
-    h=big*(-11.*deep*deep-2.4*cross_)+3.2*scale*mix(.4,1.,big)+.8*fine+.25*dust+.7*flake; look.x=.66-.40*deep-.16*cross_+.24*scale+.17*fine+.14*dust+.05*flake; look.y=.3*(scale+.1)+.25*deep; look.w=1.-.75*deep*big-.25*cross_;
+    vec3 w=c+vec3(fuzz(c*vec3(.34,.34,.11),1)-.5,fuzz(c*vec3(.34,.34,.11)+9.,1)-.5,0.)*4.4+vec3(fuzz(c*vec3(1.4,1.4,.5),11)-.5,fuzz(c*vec3(1.4,1.4,.5)+9.,11)-.5,0.)*.9; vec2 k=plates(vec3(w.xy*.36,w.z*.062),2), k2=plates(vec3(w.xy*.95,w.z*.30)+7.,3);
+    float f=1.-smoothstep(.03,.42,k.x), g=(1.-smoothstep(.0,.20,k2.x))*(1.-f), deep=max(f,g*.42), scale=many(vec3(c.xy*1.7,c.z*.55),5)-.5, fine=(fuzz(vec3(c.xy*9.,c.z*2.2),6)-.5)*SEEN(.11), dust=(fuzz(c*24.,7)-.5)*SEEN(.042), leaf_=many(vec3(c.xy*1.9,c.z*.5)+k2.y*9.,8), flake=(floor(leaf_*6.)+smoothstep(.8,1.,fract(leaf_*6.)))/6.;
+    h=big*(-13.*f*f-3.*g+2.2*(k2.y-.5)+3.5*flake)+2.4*scale*mix(.4,1.,big)+.9*fine+.28*dust; look.x=.68-.40*f-.16*g+.22*scale+.20*fine+.15*dust+.10*(k2.y-.5); look.y=.3*(scale+.1)+.25*f+.3*(k2.y-.5); look.w=1.-.75*f*big-.3*g;
   } else if(kind==2){
     // A pine: thick plates of thin leaves of bark, orange where they have come off.
     vec3 w=c+(vec3(fuzz(c*.33,1),fuzz(c*.33+5.,1),fuzz(c*.33+9.,1))-.5)*2.6; vec2 k=plates(vec3(w.xy*.24,w.z*.115),2); float crack=1.-smoothstep(.0,.24,k.x), lay=many(vec3(c.xy*.55,c.z*.33)+k.y*30.,3), step_=floor(lay*9.)+smoothstep(.75,1.,fract(lay*9.)), rim=smoothstep(.70,.98,fract(lay*9.))*SEEN(.35), fine=(fuzz(vec3(c.xy*7.,c.z*4.),4)-.5)*SEEN(.14), dust=(fuzz(c*26.,5)-.5)*SEEN(.038);
@@ -309,7 +309,7 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     float rift=big*smoothstep(.62,.74,many(vec3(c.xy*.085,c.z*.035),6)), rough_=many(vec3(c.xy*1.1,c.z*.7),7)-.5; h=.5*dash+.55*edge_+.10*paper+.06*dust+.35*smoothstep(.58,.62,peel)+rift*(5.*rough_-2.); look.x=.74-.40*dash+.10*edge_+.07*paper+.05*dust+.06*(peel-.5); look.x=mix(look.x,.30+.5*rough_,rift); look.y=.4*smoothstep(.60,.70,peel)*(1.-rift); look.w=1.-.35*rift;
   } else if(kind==6){
     // The stalk of a palm leaf: fine ribs, wax, brown scurf where it is old.
-    float rib=(fuzz(vec3(c.xy*9.,c.z*.12),1)-.5)*SEEN(.11), fine=(fuzz(vec3(c.xy*32.,c.z*1.3),2)-.5)*SEEN(.031), scurf=smoothstep(.60,.72,fuzz(vec3(c.xy*3.,c.z*1.2),3)*.6+.4*fuzz(vec3(c.xy*.5,c.z*.09),4)), wide=many(vec3(c.xy*.4,c.z*.05),5)-.5;
+    float rib=(fuzz(vec3(c.xy*9.,c.z*.12),1)-.5)*SEEN(.11), fine=(fuzz(vec3(c.xy*32.,c.z*1.3),2)-.5)*SEEN(.031), scurf=smoothstep(.58,.74,fuzz(vec3(c.xy*11.,c.z*5.),3)*.45+.22*fuzz(vec3(c.xy*3.,c.z*1.2),3)+.4*fuzz(vec3(c.xy*.5,c.z*.09),4)), wide=many(vec3(c.xy*.4,c.z*.05),5)-.5;
     h=.30*rib+.05*fine+.12*scurf+.8*wide; look.x=.62+.28*rib+.12*fine+.25*wide; look.y=clamp(scurf+smoothstep(.62,.8,many(vec3(c.xy*.2,c.z*.03),6)),0.,1.);
   } else {
     // A plane: plates fall and leave pale and olive maps, each a sheet lower than the last.
@@ -317,7 +317,7 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     h=1.6*one+1.2*two+.3*fine+.12*dust+.35*pore+3.*(many(c*.05,9)-.5); look.x=.80-.24*one-.16*two+.07*fine+.06*dust-.10*pore-.14*rim; look.y=.6*two-.5*(1.-one)*(1.-two)+.1; look.w=1.-.3*rim;
   }
   // Lichen: grey and mustard crusts with a paler rim, on the older wood.
-  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; float l=many(vec3(lp.xy*.21,lp.z*.17)+40.,20)+.10*(fuzz(c*2.7,21)-.5)+.05*(fuzz(c*8.,22)-.5), crust=smoothstep(.635,.665,l)*smoothstep(.03,.09,R)*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.), warts=(fuzz(c*6.5,23)-.5)*SEEN(.15); if(kind!=4&&kind!=6) { h+=crust*(.5+.9*warts); look.z=crust*(.75+.5*warts); }
+  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; float l=many(vec3(lp.xy*.21,lp.z*.17)+40.,20)+.10*(fuzz(c*2.7,21)-.5)+.05*(fuzz(c*8.,22)-.5), crust=smoothstep(.655,.685,l)*smoothstep(.03,.09,R)*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.), warts=(fuzz(c*6.5,23)-.5)*SEEN(.15); if(kind!=4&&kind!=6) { h+=crust*(.5+.9*warts); look.z=crust*(.75+.5*warts); }
   return h; }
 )";
     static constexpr const char* kRindVs=R"(
