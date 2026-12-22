@@ -64,8 +64,9 @@ struct Tile {
 };
 
 /// What lies at a point, shares 0..255. What is left of 255 after sand, soil, rock and snow is bare regolith.
+/// `ice`: above the sea clean ice without snow, below it floating ice too small for this mesh. `trees`: density of the forest.
 /// `color` is the mean colour of it all, snow and plants included: square root of the linear reflectance.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0; std::uint8_t color[3]{}; };
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}; };
 
 /// Files of genesis_globe as the page unpacks them. Pictures are equirectangular, row 0 at the north pole, column 0 at 180 W.
 struct Picture { int width=0, height=0; const std::uint8_t* rgba=nullptr; };
@@ -83,6 +84,8 @@ public:
     virtual double radius() const=0;
     /// Height above the radius at a direction for a mesh of `step` metres: camera height, places of things.
     virtual double height(Vec direction, double step) const=0;
+    /// Mean temperature of the year at a direction, degrees Celsius; rocks do not know theirs.
+    virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
     virtual double sea() const=0;
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
