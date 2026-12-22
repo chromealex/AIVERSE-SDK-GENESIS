@@ -41,7 +41,7 @@ uniform vec4 uAt;uniform vec2 uTurn;out vec2 q;void main(){q=vec2(gl_VertexID&1,
 const FACEF=`#version 300 es
 precision highp float;in vec2 q;out vec4 O;uniform sampler2D uMap;uniform float uAlpha,uFlip,uShot,uInner;
 void main(){vec4 c=texture(uMap,vec2(q.x*uFlip,-q.y)*.5+.5);
-  if(uShot>0.){float r=length(q)*uShot,l=max(c.r,max(c.g,c.b)),a=max(smoothstep(.02,.16,l)*smoothstep(1.,.86,length(q)),1.-smoothstep(uInner-.012,uInner+.006,r));if(uInner<0.)a=l*smoothstep(1.,.6,length(q));c=vec4(uInner<0.?c.rgb*smoothstep(1.,.6,length(q)):c.rgb*a,a);}
+  if(uShot>0.){float r=length(q)*uShot,l=max(c.r,max(c.g,c.b)),a=max(smoothstep(.02,.16,l)*smoothstep(1.,.86,length(q)),1.-smoothstep(uInner-.012,uInner+.006,r));if(uInner<0.){float f=smoothstep(-uInner,-uInner*.45,length(q));f=max(f,1.-smoothstep(1.,1.03,r));a=l*f;c.rgb*=f;c=vec4(c.rgb,a);}else c=vec4(c.rgb*a,a);}
   O=c*uAlpha;}`;
 const GLOW=`#version 300 es
 precision highp float;in vec2 q;out vec4 O;uniform vec3 uTint;uniform float uDisc,uAlpha;
@@ -87,8 +87,11 @@ window.GenesisFlight=(box,o)=>{
   }
   function shoot(v,at){                      // the picture of the body as the live view draws it now
     const s=stage(v),a=v.anchor,c=s.canvas;s.frame();const p=pose(v,at),h=c.height,r=rim(at.R,p.D)*h/2,kind=at.body.kind,ext=kind==='star'?3:at.key==='saturn'?2.5:1.14,size=2*r*ext;if(!(r>2))return p;
-    const n=Math.round(clamp(size,64,2048)),b=document.createElement('canvas');b.width=b.height=n;b.getContext('2d').drawImage(c,a.x*c.width-size/2,a.y*h-size/2,size,size,0,0,n,n);
-    const old=shots.get(at.key);if(old)gl.deleteTexture(old.map);const rock=v.rock&&s===v.rock;shots.set(at.key,{map:texture(b),ext,Y:axes(p.q)[1],inner:kind==='star'?-1:rock?.5:(s.flat||1)-.004,k:old?old.k:0});return p;
+    const n=Math.round(clamp(size,64,2048)),b=document.createElement('canvas');b.width=b.height=n;// Only what the canvas has: a piece past its edge is not drawn the same way everywhere.
+    const x0=a.x*c.width-size/2,y0=a.y*h-size/2,x=Math.max(x0,0),y=Math.max(y0,0),X=Math.min(x0+size,c.width),Y=Math.min(y0+size,h),k=n/size;if(X>x&&Y>y)b.getContext('2d').drawImage(c,x,y,X-x,Y-y,(x-x0)*k,(y-y0)*k,(X-x)*k,(Y-y)*k);
+    // The light of a star ends in a circle, before the nearest edge of the window: cut by it, the star looked drawn out.
+    const free=clamp(Math.min(a.x*c.width,(1-a.x)*c.width,a.y*h,(1-a.y)*h)/(size/2),.34,1);
+    const old=shots.get(at.key);if(old)gl.deleteTexture(old.map);const rock=v.rock&&s===v.rock;shots.set(at.key,{map:texture(b),ext,Y:axes(p.q)[1],inner:kind==='star'?-free:rock?.5:(s.flat||1)-.004,k:old?old.k:0});return p;
   }
 
   // ---- the way ----

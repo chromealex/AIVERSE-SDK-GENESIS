@@ -156,11 +156,20 @@ function height(v){
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
   for(const e of rodMarks)e.hidden=s.level!=null,e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
   where(s,h);
-  const near=!reading&&!s.orbit&&h<R*1.1;box.classList.toggle('near',near);$('#home').hidden=!near;
+  const near=!reading&&!s.orbit&&h<R*1.1;box.classList.toggle('near',near);$('#home').hidden=!near;locate(s,near);
 }
 // Craft fly where they are now: how fresh their orbits are, and a button that runs the time ahead
 const clockBox=$('#clock');
 function clock(t=solar&&active()===solar?solar.timing:null){const e=clockBox;box2();e.hidden=!t||!t.text;if(e.hidden)return;spots.hidden=false;letter(e.firstElementChild,t.text);}
+// A small globe with the place under the camera (here.js); a press goes back up over it. It lives on the page, whatever draws the world.
+let here=null,hereOf='';
+function locate(s,near){
+  const e=$('#here'),w=now.tiny?host:now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft';if(e.hidden===on)e.hidden=!on;if(!on)return;
+  if(!here){if(here===null){here=0;need('here.js').then(()=>{here=window.GenesisHere(e);hereOf='';}).catch(x=>console.warn(x));}return;}
+  if(hereOf!==w.id){hereOf=w.id;const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
+  here.move(s);
+}
+$('#here').addEventListener('click',()=>{const v=active();if(!v)return;v.rise?v.rise(true):v.home();if(v.wake)v.wake();});
 // The place under the camera, and a link that opens the same view
 const degrees=(x,a,b,n)=>T(x<0?b:a,{x:fmt(Math.abs(x),n).replace(/^(\d+)$/,'$1')});let spot='',told=0;
 function where(s,h){
