@@ -193,7 +193,7 @@ node tools/bench/site_home.mjs --site site --size 2180x1230 --dpr 2        # --w
 Числа в них измеренные; после правки модели проверяйте только пять экзопланет и две выдуманные планеты. `atlas/life.js` (дерево жизни,
 карточка вида, шанс) — отдельный модуль: `GenesisLife.mount(элемент,{base,onpick}).show(планета,атлас,вид)`, им же живёт `examples/atlas/index.html`.
 
-Сцена «Тяжесть» — `beast.js` на общем `real.js` (небо и свет звезды, грунт из `examples/scene/kit`). Зверей одевает `examples/coats.py`:
+Сцена «Тяжесть» — `weight.js`, рисует её движок ([stage.md](stage.md)), грунт из `examples/scene/kit`. Зверей одевает `examples/coats.py`:
 запустите его после `atlas.py`, перед `site.py` (`--atlas atlas --bin "$BUILD_ROOT/genesis" --gltfpack …`, нужны Pillow и цель `genesis_bake`).
 Масса и строение травоядного берутся из `sliders` атласа, вид задан в `SLIDER` (`examples/site.py`); если модель его больше не выводит,
 сборка остановится и попросит выбрать другой.

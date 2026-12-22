@@ -1,5 +1,5 @@
 #pragma once
-// A plain under a low star: sky, soil, stones and a two-metre pole. An animal of any gravity stands there (examples/site/beast.js).
+// A plain under a low star: sky, soil, stones and a two-metre pole. An animal of any gravity stands there (examples/site/weight.js).
 #include "Shapes.h"
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"

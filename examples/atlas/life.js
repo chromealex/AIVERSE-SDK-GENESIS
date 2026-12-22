@@ -261,7 +261,7 @@ function marks(s){
 }
 const V=window.GENESIS_V||'';let loading=null;
 const engineReady=()=>window.GenesisStage?Promise.resolve(window.GenesisStage):loading||=new Promise((ok,no)=>{const e=document.createElement('script');e.src=engine+'stage.js'+V;e.onload=()=>ok(window.GenesisStage);e.onerror=()=>{loading=null;e.remove();no(new Error('stage.js'));};document.head.append(e);});
-// Microbes: a macro shot of the mat and its cells (microbes.js), open at once.
+// Microbes: a macro shot of the mat and its cells (docs/stage.md), open at once.
 const look=s=>s.look||(s.place==='surface'?(A.species.find(x=>x.kingdom==='microbe'&&x.look)||{}).look||'':'colourless');
 const dark=s=>/colourless/.test(look(s));
 let turn=0;   // a card may close while its picture is on the way
