@@ -14,6 +14,7 @@
 #include "../../tools/macro/EngineGlsl.h"
 #include "../planet/Json.h"
 #include "../planet/Seabed.h"
+#include "Lamp.h"
 #include "Volume.h"
 #include "Waves.h"
 #include <cstring>
@@ -21,6 +22,8 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace genesis::world {
@@ -100,7 +103,7 @@ public:
     /// A model came: a GLB of tools/places/wrecks.py. False when it is broken.
     bool model(gfx::Device& dev, const std::string& name, const std::uint8_t* bytes, std::size_t size) {
         Hull h; std::vector<Point> points; std::vector<std::uint32_t> index;
-        h.state=read(bytes,size,points,index,h) ? Hull::Ready : Hull::Lost;
+        h.state=read(bytes,size,points,index,h) ? Hull::Ready : Hull::Lost; if (h.state==Hull::Ready) thin(points,index,h);
         if (h.state==Hull::Ready) {
             gfx::BufferDesc b; b.size=points.size()*sizeof(Point); b.data=points.data(); b.label="wreck"; h.points=dev.createBuffer(b);
             b.type=gfx::BufferType::Index; b.size=index.size()*4; b.data=index.data(); h.index=dev.createBuffer(b); h.count=std::uint32_t(index.size());
@@ -114,8 +117,28 @@ public:
         float lo=1e9f, hi=-1e9f; for (const auto& q:p) { lo=std::min(lo,q.at[2]); hi=std::max(hi,q.at[2]); }
         length=hi-lo; return i.size()/3;
     }
-    /// How bright the lamps of the diver should be (Undersea::torch) so many metres from a hull: full from afar, never a white spot on the plates.
-    static double torch(double metres) { return std::clamp(metres*metres*.12,.8,8.); }
+    /// Metres to the part of a hull the eye looks at, drawn halfway to the nearest one in the picture, for the lamps under water (Stage::ahead).
+    double ahead(const Frame& f) const {
+        double best=1e9, near=1e9; if (f.body!=body_) return best;
+        const Vec look=Lens::of(f).z*-1;
+        for (const auto& s:shown_) {
+            const Vec r=f.eye-s.at; const double p[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)}, d[3]={planet::dot(look,s.part->side),planet::dot(look,s.part->up),planet::dot(look,s.part->bow)};
+            for (const auto& q:s.hull->skin) { const double x=q[0]-p[0], y=q[1]-p[1], z=q[2]-p[2], along=x*d[0]+y*d[1]+z*d[2]; const double far=x*x+y*y+z*z; if (along<=.1 || along*along<.78*far) continue; near=std::min(near,far); if (along<best && along*along>.955*far) best=along; }
+        }
+        return near>1e8 ? 1e9 : best>1e8 ? std::sqrt(near)*1.5 : std::sqrt(best*std::sqrt(near));
+    }
+    /// Hulls near a place for the light that goes from surface to surface (Stage::solids): cells of half a metre are fine enough for it.
+    void solids(Vec place, double reach, Solids& out) const {
+        for (const auto& s:shown_) {
+            const Vec r=s.at-place; const auto& a=*s.part; std::uint32_t paint[4]; for (int k=0;k<4;++k) paint[k]=out.paint(kBare[k]);
+            const auto put=[&](const std::array<float,3>& q) { const Vec v=r+a.side*double(q[0])+a.up*double(q[1])+a.bow*double(q[2]); return aiverse::render::float3{float(v.x),float(v.y),float(v.z)}; };
+            const double c[3]={-planet::dot(r,a.side),-planet::dot(r,a.up),-planet::dot(r,a.bow)};
+            for (const auto& t:s.hull->coarse) {
+                const auto& q=s.hull->corners[t[0]]; if (std::fabs(q[0]-c[0])>reach || std::fabs(q[1]-c[1])>reach || std::fabs(q[2]-c[2])>reach) continue;
+                out.add(put(q),put(s.hull->corners[t[1]]),put(s.hull->corners[t[2]]),paint[t[3]]);
+            }
+        }
+    }
     void lost(const std::string& name) { hulls_[name].state=Hull::Lost; }
 
     bool init(gfx::Device& dev) override {
@@ -194,8 +217,28 @@ private:
     static constexpr double kAsk=2e4, kDrawn=2500;      // metres: a model is asked for, a hull is drawn at all
     struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // tint.w: 0 sound, 1 eaten away
     //      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
-    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin; };
+    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin, corners; std::vector<std::array<std::uint32_t,4>> coarse; };      // coarse: three corners and the paint of kBare
     struct Shown { const Place* place; const Part* part; const Hull* hull; Vec at; };
+    inline static const aiverse::render::float3 kBare[4]{{.17f,.115f,.075f},{.24f,.13f,.065f},{.20f,.17f,.13f},{.33f,.29f,.22f}};      // steel under rust, hanging rust, planks, mud: what they throw back on the whole
+    // Corners that share a cell become one; what falls together is dropped.
+    static void thin(const std::vector<Point>& points, const std::vector<std::uint32_t>& index, Hull& h) {
+        constexpr float cell=.5f; std::unordered_map<std::uint64_t,std::uint32_t> cells; std::vector<std::uint32_t> of(points.size());
+        const auto key=[&](const float* p) { std::uint64_t k=0; for (int c=0;c<3;++c) k=k<<21|(std::uint64_t(std::int64_t(std::floor(p[c]/cell))+(1<<20))&0x1fffff); return k; };
+        std::vector<int> n;
+        for (std::size_t i=0;i<points.size();++i) {
+            const auto [at,fresh]=cells.try_emplace(key(points[i].at),std::uint32_t(h.corners.size())); if (fresh) { h.corners.push_back({0,0,0}); n.push_back(0); }
+            of[i]=at->second; ++n[of[i]]; for (std::size_t c=0;c<3;++c) h.corners[of[i]][c]+=points[i].at[c];
+        }
+        for (std::size_t i=0;i<n.size();++i) for (auto& v:h.corners[i]) v/=float(n[i]);
+        std::unordered_set<std::uint64_t> seen;
+        for (std::size_t i=0;i+2<index.size();i+=3) {
+            std::uint32_t a[3]={of[index[i]],of[index[i+1]],of[index[i+2]]}; if (a[0]==a[1] || a[1]==a[2] || a[0]==a[2]) continue;
+            const int fin=points[index[i]].normal[3]; if (fin==16) continue;
+            std::uint32_t b[3]={a[0],a[1],a[2]}; std::sort(b,b+3); if (!seen.insert((std::uint64_t(b[0])<<42)^(std::uint64_t(b[1])<<21)^b[2]).second) continue;
+            const bool lies=points[index[i]].normal[1]>210 && fin!=19 && fin!=21;       // silt lies on whatever looks up
+            h.coarse.push_back({a[0],a[1],a[2],fin==20 || lies ? 3u : fin==12 || fin==13 ? 2u : fin==19 || fin==21 ? 1u : 0u});
+        }
+    }
     struct Uniforms { float clip[16]; float4 x, y, z, at, how, turn[3]; };
 
     struct alignas(16) Skin { float4 form[5], mean[5], a[5], b[5], g[5], s[5], t[5]; std::uint32_t k[5][4]; float4 l[45]; };
