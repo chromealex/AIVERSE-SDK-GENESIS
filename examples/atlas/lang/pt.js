@@ -383,6 +383,7 @@ GENESIS_LANG({
 "Открыть атлас":"Abrir o atlas",
 "Рассмотреть":"Ver de perto",
 "Спутники":"Luas",
+"Планеты и спутники":"Planetas e luas",
 "км":"km",
 "м":"m",
 "см":"cm",
