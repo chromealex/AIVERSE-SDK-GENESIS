@@ -57,6 +57,7 @@ find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
+add_test(NAME landmarks_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/landmarks_data.py")
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -572,6 +573,8 @@ add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/thermometer.py")
 set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_manometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/manometer.py")
+set_tests_properties(atlas_manometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
 # The camera's way between worlds (needs node).
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")

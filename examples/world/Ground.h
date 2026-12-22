@@ -117,7 +117,7 @@ void main() {
     float frost=max(kind.g,look.a);
     if(frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
 #endif
-    float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShade(v_pos,up);
+    float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShadeOff(v_pos,up,0.1);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
     shade*=grain;
@@ -264,7 +264,7 @@ void main() {
         landDesc=p; landPipe=dev.createPipeline(p);
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
         q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q);
-        q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; castPipe=dev.createPipeline(q);
+        q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
         std::vector<std::uint16_t> k; constexpr int M=kMesh, S=M+1;
         const auto quad=[&](int a, int b, int c, int e) { for (int i:{a,b,e,a,e,c}) k.push_back(std::uint16_t(i)); };     // the diagonal a-e
@@ -296,13 +296,15 @@ void main() {
     bool failed() const { return nearState==3; }
     void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
 
-    void take(gfx::Device& dev, const Key& key, const Sheet& s) {
+    /// radius: the scene's of that body, 0: the map's own. The map's own may differ by a hundred metres, as that of Mars does, and all heights here are over the scene's.
+    void take(gfx::Device& dev, const Key& key, const Sheet& s, double radius=0) {
         auto& n=nodes[key];
         if (n.ready && !n.stale) return;
         const bool again=n.ready; if (again) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); n.stale=false; }
         n.tile={key.face,key.level,key.x,key.y};
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
-        n.reach=s.reach; n.low=s.low; n.high=s.high; n.slope=s.slope;
+        const float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
+        n.reach=s.reach; n.low=s.low+shift; n.high=s.high+shift; n.slope=s.slope;
         gfx::BufferDesc b; b.size=sizeof s.knots; b.data=s.knots; n.vb=dev.createBuffer(b);
         gfx::TextureDesc t; t.width=t.height=kTexels; t.mipmaps=true;
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);

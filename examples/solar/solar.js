@@ -201,7 +201,7 @@ class Far {
   }
   frame() { this.setup(); this.draw(); }
   // The searchlight in the units of this view, radii from the eye.
-  beam(f) { if (Lamp) { const e = this.eye, t = Lamp.beam(this.lamp, this.axes, 1, d => Lamp.reach(e, len(e) - this.altitude / this.R, d)); for (const k in t) f(k, ...t[k]); } }
+  beam(f) { if (Lamp) { const e = this.eye, rings = this.mode === "rings" && this.ringCam.dist / this.R, t = Lamp.beam(this.lamp, this.axes, 1, d => rings || Math.min(Lamp.reach(e, len(e) - this.altitude / this.R, d), Math.max(this.altitude, 1) * 9 / this.R), this.R); for (const k in t) f(k, ...t[k]); } }
   capture() { this.frame(); return this.canvas; }
   wake() { this.still = false; if (!this.raf && !this.dead && this.body && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   loop(now) {
