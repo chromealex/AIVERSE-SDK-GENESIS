@@ -204,33 +204,46 @@ inline std::vector<Form> forms(Layer l) {
     return {};
 }
 
-inline I cost(const Form& form,Layer layer,const Factors& f) {
+// The price of a form, item by item.
+enum class Term { base, water, frost, heat, wind, radiation, shade, habit, nitrogen };
+inline constexpr std::size_t terms=9;
+using Costs=std::array<I,terms>;
+inline Costs costs(const Form& form,Layer layer,const Factors& f) {
     const auto k=info(form.leaf,layer);
     const I T=f.temperature;
-    I c=k.base;
+    Costs c{};
+    const auto at=[&](Term t)->I& { return c[std::size_t(t)]; };
     // Under water there is no drought and no wind; the frond's cold-water preference
     // is its heat term (kelp fades above 22 C).
     if (layer==Layer::aquatic) {
-        if (form.leaf==Leaf::frond) { const I d=std::max<I>(T-22,0); c=30*d*d/10; }
-        else { const I d=std::max<I>(T-k.heatStart,0); c+=k.heat*d*d/10; }
+        if (form.leaf==Leaf::frond) { const I d=std::max<I>(T-22,0); at(Term::heat)=30*d*d/10; }
+        else { const I d=std::max<I>(T-k.heatStart,0); at(Term::base)=k.base; at(Term::heat)=k.heat*d*d/10; }
         return c;
     }
     const I cold=std::max<I>(k.frostStart-T,0), hot=std::max<I>(T-k.heatStart,0);
-    c+=k.water*std::max<I>(f.aridity-1500,0)/1000;
-    c+=k.frost*cold*cold/10+k.heat*hot*hot/10;
+    at(Term::base)=k.base;
+    at(Term::water)=k.water*std::max<I>(f.aridity-1500,0)/1000;
+    at(Term::frost)=k.frost*cold*cold/10;
+    at(Term::heat)=k.heat*hot*hot/10;
     const I windy=std::max<I>(f.wind-1000,0);
-    c+=k.wind*windy/1000;
-    c+=f.need*(1000-k.protect)/1000;
-    c+=k.shade*std::max<I>(1000-f.light,0)/1000;
+    at(Term::wind)=k.wind*windy/1000;
+    at(Term::radiation)=f.need*(1000-k.protect)/1000;
+    at(Term::shade)=k.shade*std::max<I>(1000-f.light,0)/1000;
     // A wide crown catches the wind and carries heavy branches; a column does neither.
-    if (form.habit==Habit::branched) c+=150*windy/1000+30*std::max<I>(f.gravity-1000,0)/1000;
-    if (form.habit==Habit::columnar) c+=(layer==Layer::canopy ? 40 : 0)+40*windy/1000;
-    if (form.habit==Habit::rosette && layer==Layer::shrub) c+=20;
+    I& h=at(Term::habit);
+    if (form.habit==Habit::branched) h+=150*windy/1000+30*std::max<I>(f.gravity-1000,0)/1000;
+    if (form.habit==Habit::columnar) h+=(layer==Layer::canopy ? 40 : 0)+40*windy/1000;
+    if (form.habit==Habit::rosette && layer==Layer::shrub) h+=20;
     // Water stored in a stem is weight to hold up.
-    if (form.stem==Stem::succulent) c+=25*f.gravity/1000;
+    if (form.stem==Stem::succulent) h+=25*f.gravity/1000;
     // Nitrogen-poor ground starves every plant that does not catch insects.
-    if (form.leaf!=Leaf::trap && form.leaf!=Leaf::pitcher) c+=450*std::max<I>(800-f.soil,0)/1000;
+    if (form.leaf!=Leaf::trap && form.leaf!=Leaf::pitcher) at(Term::nitrogen)=450*std::max<I>(800-f.soil,0)/1000;
     return c;
+}
+inline I cost(const Form& form,Layer layer,const Factors& f) {
+    I sum=0;
+    for (I x : costs(form,layer,f)) sum+=x;
+    return sum;
 }
 
 // ---- the plan ----------------------------------------------------------------
