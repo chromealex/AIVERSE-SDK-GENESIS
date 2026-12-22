@@ -200,6 +200,8 @@ function when(s) { if (!s) return ""; const [y, m, d] = s.split("-").map(Number)
 const metres = m => m >= 1e6 ? T("{x} тыс. км", { x: T.num(m / 1e6, m < 1e7 ? 1 : 0) }) : m >= 1000 ? T("{x} км", { x: T.num(m / 1000, m < 1e4 ? 1 : 0) }) : T("{x} м", { x: T.num(m, m < 10 ? 1 : 0) });
 const angle = (v, a, b) => T(v < 0 ? b : a, { x: T.num(Math.abs(v), 2) });
 
+// A craft at work has a world of its own on the main screen, with its true place today (examples/solar/probe.js).
+const abroad = c => { const e = c.live && window.GENESIS_EXPLORE; return !!e && e.worlds.some(w => w.id === c.live); };
 class Fleet {
   constructor(d, data) {
     this.world = d.world; this.facade = d.view; const v = this.v = d.view.live || d.view; this.data = data; this.sky = d.sky; this.spots = d.spots; this.moving = false; this.feet = new Map(); this.orbit = !!(v.air && v.follow && window.GenesisOrbit.GLSL);
@@ -215,9 +217,9 @@ class Fleet {
     over("zoom", function (was, f, x, y) { own.halt(); own.free(); if (!own.held) return was.call(this, f, x, y); const m = own.reach(own.held) * .45; if (f < 1 && this.cam.dist * own.unit <= m) return; was.call(this, f); this.cam.dist = Math.max(this.cam.dist, m / own.unit); });
     over("home", function (was) { own.halt(); own.held = null; return was.call(this); }); over("go", function (was, o) { own.halt(); own.held = null; return was.call(this, o); });
     this.unit = this.orbit ? 1 : R;
-    if (this.orbit) { this.paint = new Painter(v); v.guest = this; }
+    if (this.orbit) this.paint = new Painter(v);
     else { this.sheet = new Sheet(d.sky); this.layer.before(this.sheet.canvas); this.paint = new SheetPainter(this.sheet); over("draw", function (was) { was.call(this); own.frame(); }); over("focus", function (was, q) { const g = was.call(this, q); return own.lift(this, (g - 1) * R) / R + 1; }); this.floor = v.min; Object.defineProperty(v, "min", { configurable: true, get: () => own.held || own.flight ? Math.min(own.floor, .2 / R) : own.floor }); }
-    this.paint.onload = () => this.wake(); this.wake();
+    v.guest = this; this.paint.onload = () => this.wake(); this.wake();
   }
   wake() { this.v.still = false; this.v.wake(); }
   dispose() { const v = this.v; this.gone = true; for (const k in this.saved) { if (this.saved[k]) v[k] = this.saved[k]; else delete v[k]; } if (v.guest === this) v.guest = null; if (!this.orbit) delete v.min; if (this.module && this.module.dispose) this.module.dispose(this.ctx); this.paint.dispose(); if (this.sheet) this.sheet.dispose(); this.layer.remove(); this.panel.remove(); this.button.remove(); this.box.classList.remove("crafts"); }
@@ -253,7 +255,7 @@ class Fleet {
 
   /* ----- a flight: speed goes with the height, so far ways are flown high and fast ----- */
   fly(id) {
-    const c = this.list.find(x => x.id === id), v = this.v; if (!c || !(c.dir || c.conic)) return; if (c.model) this.paint.model(c.model); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c), to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), top = Math.min(th * v.R * 1.3, v.R * 1.8), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
+    const c = this.list.find(x => x.id === id), v = this.v; if (!c) return; if (abroad(c)) { window.GENESIS_EXPLORE.go(c.live); return; } if (!(c.dir || c.conic)) return; if (c.model) this.paint.model(c.model); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c), to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), top = Math.min(th * v.R * 1.3, v.R * 1.8), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
     const way = [0]; for (let i = 1; i <= 128; i++) way[i] = way[i - 1] + Math.exp(L((i - .5) / 128)); const axis = th > 1e-9 ? unit(cross(from, to)) : [0, 1, 0]; const sun0 = this.sun(), high = c.conic || this.height(c), want = dot(sun0, to) < (this.v.g && this.v.g.overcast && !high ? .45 : .3) && !(v.g && v.g.locked), side = unit(cross([0, 1, 0], to)), sun1 = want ? unit(add(add(mul(to, .62), side, .66), this.north(to), .22)) : sun0; c.moved = want;
     const w = v.cam, N = this.north(to), E = cross(N, to), h2 = high || !(v.g && v.g.overcast) ? Math.atan2(-dot(sun1, E), -dot(sun1, N)) + .75 : 35 * RAD, h1 = w.head + (((h2 - w.head + Math.PI) % TAU + TAU) % TAU - Math.PI);   // the sun behind the shoulder
     const ball = high ? Math.asin(v.R / Math.max(len(this.place(c)), v.R)) : 0; this.flight = { c, t: 0, T: calm.matches ? 0 : 2.4 + .3 * (Math.abs(Math.log(d0 / d1)) + 2 * hump), L, way, from, axis, th, to, tilt: w.tilt, tilt1: high ? clamp(ball > .35 ? ball - .05 : ball + .14, .1, 1.22) : 1.27, head: w.head, head1: h1, sun0, sun1, by: true }; this.moving = true; this.last = performance.now(); this.wake();
@@ -261,7 +263,7 @@ class Fleet {
   sun() { return this.v.sunDir || this.v.sun; }
   shine(s) { if (this.v.sunDir) this.v.sunDir = s; else this.v.sun = s; }
   step() {
-    const q = this.flight, v = this.v; if (!q) return; const now = performance.now(), dt = clamp((now - this.last) / 1000, 0, .1); this.last = now; q.t = q.T ? Math.min(1, q.t + dt / q.T * (v.pending > 8 ? .45 : 1)) : 1; const s = q.t * q.t * (3 - 2 * q.t), i = s * 128, k = Math.min(127, Math.floor(i)), far = mix(q.way[k], q.way[k + 1], i - k) / q.way[128], c = v.cam;
+    const q = this.flight, v = this.v; if (!q) return; const now = performance.now(), dt = clamp((now - this.last) / 1000, 0, .2); this.last = now; q.t = q.T ? Math.min(1, q.t + dt / q.T * (v.pending > 8 ? .45 : 1)) : 1; const s = q.t * q.t * (3 - 2 * q.t), i = s * 128, k = Math.min(127, Math.floor(i)), far = mix(q.way[k], q.way[k + 1], i - k) / q.way[128], c = v.cam;
     c.dir = unit(turned(q.from, q.axis, q.th * far)); if (q.t >= 1) c.dir = q.to; c.dist = Math.exp(q.L(s)) / this.unit; const e = smooth(.45, 1, s); c.tilt = mix(q.tilt * (1 - smooth(0, .3, s)), q.tilt1, e); c.head = mix(q.head, q.head1, smooth(.15, .9, s)); if (q.sun0 !== q.sun1) this.shine(unit(add(mul(q.sun0, 1 - far), q.sun1, far + 1e-6)));
     if (q.t >= 1) { this.flight = null; this.moving = false; } if (!this.orbit) this.v.busy = this.moving; this.wake();
   }
@@ -269,7 +271,7 @@ class Fleet {
   /* ----- a frame of the planet ----- */
   gather() { // what is near enough to be more than a point
     const v = this.v, eye = mul(v.eye, this.unit), px = (this.sheet ? this.sheet.canvas.clientHeight || 800 : v.h) / 2 / v.axes.th, out = []; const put = (q, key) => { const rel = add(q.at, eye, -1), d = len(rel); if (q.model.size / d * px > 1.2 && dot(rel, v.axes.z) < q.model.radius) out.push({ ...q, rel, key }); };
-    for (const c of this.list) { if (c.live && !(this.data.module)) continue; if (c.group === "pass" && c !== this.shown) continue; if (c.model && (c.dir || c.conic)) { const d = len(add(this.place(c), eye, -1)); if (c.tall / d * px > .6 || c === this.held && d < 3e5) { const q = this.pose(c); if (q) put(q, c.id); } }
+    for (const c of this.list) { if (c.group === "pass" && c !== this.shown) continue; if (c.model && (c.dir || c.conic)) { const d = len(add(this.place(c), eye, -1)); if (c.tall / d * px > .6 || c === this.held && d < 3e5) { const q = this.pose(c); if (q) put(q, c.id); } }
       for (const p of c.parts || []) { const dir = p.dir = p.dir || dirOf(p.lat, p.lon), at = mul(dir, v.R + this.rough(dir)); if (len(add(at, eye, -1)) > 6e3) continue; const m = this.paint.model(p.model), key = c.id + "/" + p.name; if (!m) continue; const f = this.foot(key, dir, m.size); if (f) { p.seen = mul(dir, v.R + f.h); put({ model: m, at: p.seen, M: this.frameOf(dir, f.up, p.heading), stands: true, dust: .4 }, key); } } }
     return out;
   }
@@ -306,13 +308,13 @@ class Fleet {
     this.show(`<header><h2>${esc(T("Аппараты"))}</h2><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header><nav>${has.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === this.tab}">${esc(T(t))}</button>`).join("")}</nav><div class="craft-grid">${rows.map(c => `<button type="button" data-id="${c.id}">${this.picture(c)}<b>${esc(nameOf(c))}</b><small>${esc((c.arrival || c.launch).slice(0, 4))} · ${esc(c.country.split(/, | и /).map(x => T(x)).join(", "))}</small></button>`).join("")}</div>`);
   }
   picture(c) { return c.model ? `<img src="${HERE}models/${c.model}.webp${V}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : `<i></i>`; }
-  open(id, go) { const c = this.list.find(x => x.id === id); if (!c) return false; this.tab = c.group; this.card(c); if (go) this.fly(id); return true; }
+  open(id, go) { const c = this.list.find(x => x.id === id); if (!c) return false; this.tab = c.group; this.card(c); if (go && !abroad(c)) this.fly(id); return true; }
   card(c) {
     this.shown = c; const row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = c.at, notes = [];
     const place = at ? angle(at.lat, "{x}° с. ш.", "{x}° ю. ш.") + ", " + angle(at.lon > 180 ? at.lon - 360 : at.lon, "{x}° в. д.", "{x}° з. д.") : "";
     if (at && at.errorKm > 0) notes.push(T(this.height(c) ? "Место известно с ошибкой до {r}." : "Место известно с ошибкой до {r}: аппарат может стоять где угодно в этом круге, модель поставлена в его центр.", { r: metres(at.errorKm * 1000) })); if (c.conic && !c.conic.real) notes.push(T(c.group === "orbit" ? "Высота и наклон орбиты настоящие, поворот орбиты и точка на ней условные." : "Расстояние настоящее, направление пролёта условное.")); if (c.state === "wreck" || c.state === "gone" || c.group === "ground" && c.state === "unknown") notes.push(T("Модель показывает аппарат целым, каким он был до посадки.")); if (c.modelNote) notes.push(T(c.modelNote)); if (c.moved) notes.push(T("Солнце передвинуто, чтобы место было видно."));
     const rows = this.list.filter(x => x.group === c.group).sort((a, b) => a.arrival < b.arrival ? -1 : 1), i = rows.indexOf(c), side = (d, t) => { const n = rows[(i + d + rows.length) % rows.length]; return rows.length > 1 ? `<button type="button" data-id="${n.id}"><small>${esc(T(t))}</small>${esc(nameOf(n))}</button>` : ""; };
-    this.show(`<header><button type="button" data-do="list">‹ ${esc(T("Все аппараты"))}</button><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header>${this.picture(c)}<h2>${esc(nameOf(c))}</h2><p class="craft-kind">${esc(c.country.split(/, | и /).map(x => T(x)).join(", "))} · ${esc(T(KIND[c.kind]))}</p><p class="craft-state" data-state="${c.state}">${esc(T(STATE[c.state]))}</p>${c.dir || c.conic ? `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>` : ""}
+    this.show(`<header><button type="button" data-do="list">‹ ${esc(T("Все аппараты"))}</button><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header>${this.picture(c)}<h2>${esc(nameOf(c))}</h2><p class="craft-kind">${esc(c.country.split(/, | и /).map(x => T(x)).join(", "))} · ${esc(T(KIND[c.kind]))}</p><p class="craft-state" data-state="${c.state}">${esc(T(c.state === "stands" && c.group === "orbit" ? "Лежит на поверхности" : STATE[c.state]))}</p>${c.dir || c.conic || abroad(c) ? `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>` : ""}
 <p class="craft-found">${esc(T(c.found))}</p><p>${esc(T(c.fate))}</p><dl>${row("Запуск", when(c.launch))}${row(c.group === "pass" ? "Пролёт" : c.group === "orbit" ? "На орбите с" : "Прибытие", when(c.arrival))}${row("Проработал", c.worked && T(c.worked))}${row("Последняя связь", c.end ? when(c.end) : c.state === "active" ? T("на связи") : "")}${row("Место", place)}${row("Высота", this.height(c) ? metres(this.height(c)) : c.orbit ? T("от {a} до {b}", { a: metres(c.orbit.periKm * 1000), b: metres(c.orbit.apoKm * 1000) }) : c.pass ? metres(c.pass.km * 1000) : "")}${row("Размер", c.sizeM ? metres(c.sizeM) : "")}</dl>
 ${notes.length ? `<p class="craft-note">${esc(notes.join(" "))}</p>` : ""}<p class="craft-src">${esc(T("Источники"))}: ${c.sources.map(s => `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(new URL(s).hostname.replace(/^www\./, ""))}</a>`).join(", ")}</p><footer>${side(-1, "Раньше")}${side(1, "Позже")}</footer>`);
   }
