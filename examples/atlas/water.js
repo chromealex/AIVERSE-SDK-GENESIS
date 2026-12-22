@@ -35,7 +35,7 @@ vec4 seaSurf(vec2 q,float dc,float d){
   float set=clamp(.80+1.15*seaNoise(q,4,71.,71.,ph*.61,412u).x+.6*seaNoise(q,5,19.,19.,ph*.83,414u).x,.06,1.4);   // no two waves alike, none the same along the beach
   float H=min(.62*low+.13,1.15)*set*in1, face=smoothstep(.88,1.,u), back=exp(-u*4.6), br=smoothstep(2.3,1.,low)*smoothstep(.2,.6,set);
   float e=clamp((u-.88)/.12,0.,1.), grow=dc>.02?H*(6.*e*(1.-e)/.12-4.6*back)/(sqrt(uWG*dc)*uWBeach*${(LOOP / 114).toFixed(5)}):0.;
-  return vec4(H*(face+back-.22),br*in1*min(set*1.5,1.5)*(max(face*face,exp(-u*3.6))+.06),br*in1,grow); }
+  return vec4(H*(face+back-.22),br*in1*min(set*1.25,1.2)*(max(face*face,exp(-u*6.5))+.05),br*in1,grow); }
 // The way a point of the still sea goes: east, north and up, metres. spacing: of the vertices.
 vec3 seaMove(vec2 q,float d,float dc,float spacing){ vec3 m=vec3(0); float g=seaGust(q,spacing);
   for(int i=0;i<${BANDS};i++){ float lod=log2(max(spacing*uWR[i].z,1e-3))+1.; if(lod>8.) continue; m+=textureLod(uWD,vec3(seaUv(q,i),float(i)),max(lod,0.)).xyz*seaShoal(i,d)*(i>1?g:1.); }
