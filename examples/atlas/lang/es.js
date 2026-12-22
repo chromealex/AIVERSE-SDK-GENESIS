@@ -1547,6 +1547,8 @@ GENESIS_LANG({
 "Включить прожектор":"Encender el foco",
 "Выключить прожектор":"Apagar el foco",
 "Прожектор":"Foco",
+"Лететь и плыть":"Volar y nadar",
+"Повернуть взгляд":"Mirar alrededor",
 "Показать звезду: время пойдёт к свету":"Mostrar la estrella: el tiempo avanzará hacia la luz",
 "Сегодня звезда здесь не восходит":"Hoy la estrella no sale aquí",
 "Вернуть настоящее время":"Volver al tiempo real",

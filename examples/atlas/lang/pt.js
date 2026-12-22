@@ -1547,6 +1547,8 @@ GENESIS_LANG({
 "Включить прожектор":"Ligar o holofote",
 "Выключить прожектор":"Desligar o holofote",
 "Прожектор":"Holofote",
+"Лететь и плыть":"Voar e nadar",
+"Повернуть взгляд":"Olhar em volta",
 "Показать звезду: время пойдёт к свету":"Mostrar a estrela: o tempo irá até a luz",
 "Сегодня звезда здесь не восходит":"Hoje a estrela não nasce aqui",
 "Вернуть настоящее время":"Voltar ao tempo real",
