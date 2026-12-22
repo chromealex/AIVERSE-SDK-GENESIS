@@ -76,6 +76,11 @@ foreach(check IN ITEMS morph_axial_budget morph_axial_geometry morph_grass_geome
   set_tests_properties(${check} PROPERTIES LABELS "morph;q1" PROCESSORS 2)
 endforeach()
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
+# Materials close up for the site: the engine's own MACRO profiles and shader (docs/macro-materials.md).
+add_executable(genesis_macro tools/macro/Export.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(genesis_macro PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME macro_materials COMMAND genesis_macro "${CMAKE_SOURCE_DIR}/examples/atlas/macro" --check)
+
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph_sheet PRIVATE ${genesis_no_contract})
@@ -321,6 +326,10 @@ foreach(mode IN ITEMS 0 1)
     # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
     add_executable(genesis_globe examples/Globe.cpp)
     target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
+    # The ground of planets for the viewer on AIVERSE: tiles meet, no steps, closer only adds detail (examples/planet).
+    add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
+    add_test(NAME planet_ground COMMAND planet_ground)
+    set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")

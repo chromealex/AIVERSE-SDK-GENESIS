@@ -43,6 +43,13 @@ NAMES = {"Earth": "Земля", "Mars": "Марс", "Venus": "Венера", "Pl
          "Proxima Centauri b, near-infrared photosynthesis": "Proxima Centauri b, фотосинтез в инфракрасном свете"}
 CREW = ["grazer", "canopy", "predator", "flyer", "swimmer", "crawler", "shrub", "ground", "aquatic"]
 WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "Летун"}
+# The walk of the home page: where each planet was photographed (examples/site/walk, made by tools/blender/walk.py) and
+# its animals (tools/blender/beasts.py). The Earth shows real animals of the real place. The rest are computed.
+PLACES = {"earth": "earth", "planet-of-an-f-star-hypothetical": "f", "kepler-452b": "kepler", "super-earth-of-a-k-star-hypothetical": "k"}
+HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1, "start": .55, "herd": [[0, 0, 1], [-4.4, .3, .62], [-11.5, -.2, .94], [-15.4, .2, .5]]},
+                   "zebra": {"label": "Бурчеллова зебра", "lane": 0, "start": .60, "herd": [[0, 0, 1], [-2.7, -.35, .97], [-6.4, .2, 1.02], [-9.2, -.2, .82], [-13.6, .25, 1]]},
+                   "giraffe": {"label": "Масайский жираф", "lane": 2, "start": .40, "back": True, "herd": [[0, 0, 1], [-5.6, .4, .9], [-15, -.3, .97]]}},
+         "grazer": {"lane": 1, "start": .55, "herd": [[0, 0, 1], [-3.1, .2, .9], [-5.8, -.15, .8], [-10, .1, .95]]}, "predator": {"lane": 0, "start": .45, "back": True, "herd": [[0, 0, 1], [-6.5, .1, .9]]}, "flyer": {"start": .7, "herd": [[0, 0, 1], [-1.6, .6, .95], [-2.9, -.4, 1.05]]}}
 # The home page's slider shows how the body of this animal follows the gravity.
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
@@ -105,25 +112,32 @@ def coated(src, name):
     """The dressed body of examples/coats.py, if it was made: the file and its ground and speed."""
     table = src / "coats" / "coats.json"
     facts = json.loads(table.read_text(encoding="utf-8")).get(name) if table.exists() else None
-    return {"coat": f"atlas/{src.name}/coats/{name}.glb", "ground": facts["ground"], "pace": facts["speed"]} if facts else {}
+    return {"glb": f"atlas/{src.name}/coats/{name}.glb", "ground": facts["ground"], "speed": facts["speed"]} if facts else {}
+
+
+def beast(name):
+    """A body of tools/blender/beasts.py, if it was made: the file and its facts."""
+    facts = HERE / "site" / "walk" / "beasts" / f"{name}.json"
+    return {"glb": f"walk/beasts/{name}.glb", **json.loads(facts.read_text(encoding="utf-8"))} if facts.exists() else {}
 
 
 def cast(src, slug, data):
-    """The walk of the home page: the largest animal of each niche and the plants around it."""
-    forms, animals, out = {f["id"]: f for f in data["forms"]}, [], {}
+    """The walk of the home page: real animals on the Earth, the largest computed animal of each niche elsewhere."""
+    if slug not in PLACES:
+        return None
+    if slug in HERDS:
+        return {"real": True, "animals": [{**beast(name), **how} for name, how in HERDS[slug].items()]}
+    forms, animals = {f["id"]: f for f in data["forms"]}, []
     for s in walkers(data):
-        group, label = s["group"], WALK[s["group"]]
-        form = forms[s["mesh"]]
+        group = s["group"]
+        form, made = forms[s["mesh"]], beast(f"{slug}.{group}")
+        if made and made["id"] != s["id"]:
+            print(f"{slug}: the largest {group} is now {s['id']}, run tools/blender/beasts.py --kin again")
+            made = {}
         low, high = box(src / form["glb"])
-        animals.append({"id": s["id"], "label": label, "kg": s["massMg"] / 1e6, "glb": f"atlas/{slug}/{form['glb']}",
-                        "png": f"atlas/{slug}/{form['png']}", "top": round(high[1], 3), "flies": group == "flyer",
-                        "speed": round((form["export"].get("gait") or {}).get("speed", .8), 3), **coated(src, s["mesh"])})
-    for group, key in (("ground", "ground"), ("shrub", "shrub"), ("canopy", "tree")):
-        kind = [s for s in data["species"] if s["group"] == group and forms.get(s.get("mesh"), {}).get("glb")]
-        if kind:
-            s = max(kind, key=lambda s: (s["habit"] == "tuft", s["leaf"] in BROAD, s["coverPermille"]))
-            out[key] = f"atlas/{slug}/{forms[s['mesh']]['glb']}"
-    return {"animals": animals, **out} if len(animals) > 1 else None
+        body = made or {"glb": f"atlas/{slug}/{form['glb']}", "top": round(high[1], 3), "speed": round((form["export"].get("gait") or {}).get("speed", .8), 3), **coated(src, s["mesh"])}
+        animals.append({**body, "id": s["id"], "label": WALK[group], "kg": s["massMg"] / 1e6, "flies": group == "flyer", "png": f"atlas/{slug}/{form['png']}", **HERDS[group]})
+    return {"animals": animals} if len(animals) > 1 else None
 
 
 def slider_forms(data, species):
@@ -202,7 +216,7 @@ def card(entry, data, src):
              "facts": facts(data, src),
              # A second version of the same planet would sit on top of the first one on the map.
              "main": not re.search("retained|infrared", entry["slug"])}
-    return {**{k: v for k, v in shown.items() if v}, **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
+    return {**{k: v for k, v in shown.items() if v}, **({"walk": f"walk/{PLACES[entry['slug']]}/"} if shown["cast"] else {}), **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
             "environment": data["environment"], "starK": derived.get("starTemperatureK", {}).get("value"),
             "surfaceC": round(kelvin - 273.15) if kelvin else data["environment"]["temperatureC"],
             "animals": sum(s["kingdom"] == "animal" for s in data["species"]),
@@ -285,7 +299,7 @@ def build(a):
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    for kit in ("plants", "sea", "ground", "fauna"):      # what orbit.js loads near the ground and under water
+    for kit in ("plants", "sea", "ground", "macro", "fauna"):      # what orbit.js loads near the ground and under water
         if (HERE / "atlas" / kit).is_dir():
             shutil.copytree(HERE / "atlas" / kit, atlas / kit)
     page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")
@@ -320,6 +334,10 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    shutil.copytree(HERE / "site" / "walk", a.out / "walk")
+    # walk.js needs nothing else to show the walk of one planet on any page
+    walks = {c["slug"]: {k: c.get(k) for k in ("slug", "title", "walk", "cast", "surfaceC", "environment", "animals")} for c in cards if c.get("walk")}
+    (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
     for kind in ("earth", "rock"):
         for part in ("colour", "normal", "orm"):
