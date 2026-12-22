@@ -100,8 +100,9 @@ Four ways, from quickest to richest:
 2. **Game kit** ([`src/Kit.h`](../src/Kit.h), used by the [template](../templates/planet-game/README.md)):
    `kit::read` turns a `world` reply into C++ plans, `kit::bakeAnimal` / `kit::bakePlant` build a
    skinned GLB with every clip the behaviour uses: animals as one smooth skin with filleted joins in
-   0.05-1 s (blended mesher; `smooth=false` gives the 10-100 ms lofted tubes), trees and bushes with leaf
-   clumps so their crowns read from afar. `kit::species` and `kit::config` start a `living::World`,
+   0.3-1.5 s (blended mesher; `smooth=false` gives the 10-100 ms lofted tubes), trees and bushes with leaf
+   clumps so their crowns read from afar. Animals come in the coat this planet gives them and with a face
+   (`kit::Look`), `kit::bakePlayer` adds a human figure. `kit::species` and `kit::config` start a `living::World`,
    `kit::Animator` picks the clip for each animal. Bake at load time or on a worker thread.
 3. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
    plan vector to skinned, UV-mapped, textured GLB with gait clips. Runtime-ready but still

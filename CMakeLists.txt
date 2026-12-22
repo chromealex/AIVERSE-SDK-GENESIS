@@ -133,7 +133,7 @@ list(APPEND files Globe.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
-  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetEnvelope.h Fire.h
+  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetInterior.h ExoplanetEnvelope.h Fire.h
   ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
   ExoplanetOcean.h ExoplanetOrganisms.h ExoplanetOrganismsCheck.h)
 set(staged_files ${files})
@@ -444,8 +444,9 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
   add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
   # Game kit (src/Kit.h) behind templates/planet-game: reply -> plans -> baked bodies -> living world.
+  find_package(Threads REQUIRED)
   add_executable(kit${mode} tests/Kit.cpp)
-  target_link_libraries(kit${mode} PRIVATE genesis_package${mode})
+  target_link_libraries(kit${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME kit_${mode} COMMAND kit${mode})
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)

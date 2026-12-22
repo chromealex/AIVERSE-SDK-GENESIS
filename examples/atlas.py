@@ -60,11 +60,10 @@ STAR_KEYS = {"starTemperatureK", "starLuminositySun", "starRadiusSun", "starMass
 
 def request_of(arg):
     """A catalogue id, a JSON request or a file. Catalogue values without "exoplanet" are wrapped in it."""
-    p = Path(arg)
-    if p.is_file():
-        req = json.loads(p.read_text(encoding="utf-8"))
-    elif arg.lstrip().startswith("{"):
+    if arg.lstrip().startswith("{"):          # first: a long request is no valid file name
         req = json.loads(arg)
+    elif Path(arg).is_file():
+        req = json.loads(Path(arg).read_text(encoding="utf-8"))
     else:
         return {"planet": arg}
     if "planet" not in req and "exoplanet" not in req and STAR_KEYS & req.keys():
