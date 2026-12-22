@@ -8,7 +8,9 @@ patch of ground is a bed with hundreds or thousands of these stones lying on it,
 above by an orthographic camera. Whatever crosses an edge of a patch is repeated on the other side.
 
 Writes OUT_DIR/stones.bin (twelve stones, five levels), <patch>_shape.webp (slope east, slope up the
-picture, height), <patch>_tone.webp (brightness, stone or fines, openness to the sky) and ground.json.
+picture, height), <patch>_tone.webp (brightness, stone or fines, openness to the sky),
+<patch>_deep.bin (heights at half the size: differences along a row in 1/4095, low bytes, then high ones, zlib)
+and ground.json.
 stones.bin, little endian, zlib:
   uint32 stones, levels; per stone and level uint32 vertices, indices; then per part the vertices (12 bytes:
   int16 x4 place in stone radii / 16384 with y up and the soil line at 0, openness; int8 x4 normal) and
@@ -99,7 +101,7 @@ def stone(index):
             lift += (.036 if kind == "block" else .012) * (round(ledge * 3) / 3 - .3 * ledge) + .020 * noise.fractal(p * 7 + seed, 1., 2.1, 4) * (1 if kind == "block" else .5)
         if kind == "plate":                    # beds: the rim of a slab breaks back in thin steps
             bed = math.floor((p.z + .012 * noise.noise(p * 2 + seed)) / .055)
-            lift += (noise.noise(Vector((bed * 7.3, p.x * 1.3, p.y * 1.3)) + seed) * .10 - .02) * (1 - abs(n.z)) ** .5
+            lift += (noise.noise(Vector((bed * 7.3, p.x * 1.3, p.y * 1.3)) + seed) * .05 - .01) * (1 - abs(n.z)) ** .5
         for centre, r in pits:
             d = (p - centre).length / r
             if d < 1:
@@ -109,7 +111,7 @@ def stone(index):
     if kind != "plate":                        # stones come to rest on a broad side
         ob.data.transform(Euler((rng.uniform(-.25, .25), rng.uniform(-.25, .25), 0)).to_matrix().to_4x4())
     co = np.array([v.co for v in ob.data.vertices])
-    lift = -(co[:, 2].min() + rng.uniform(*{"block": (.24, .38), "pebble": (.18, .34), "plate": (.25, .5)}[kind]) * np.ptp(co[:, 2]))
+    lift = -(co[:, 2].min() + rng.uniform(*{"block": (.24, .38), "pebble": (.18, .34), "plate": (.42, .62)}[kind]) * np.ptp(co[:, 2]))
     co = (co + (0, 0, lift)) / np.hypot(co[:, 0], co[:, 1]).max()
     ob.data.vertices.foreach_set("co", co.astype(np.float32).ravel()); ob.data.update()
     ob.data.shade_smooth()
@@ -206,7 +208,7 @@ PATCHES = {
     # Under a magnifying glass.
     "grains": Patch(.036, lambda x, y: .0004 * fbm(x, y, 5, 5, 91, 3), [(9000, .00020, .00042, 1.1, (1, 1, 0), 0, (.55, 1.5), .5), (260, .0004, .0009, 1.5, (1, 0), 0, (.5, 1.7), 1)], 17, lambda x, y: .6 + 0 * x),
     "dust": Patch(.040, lambda x, y: .0022 * fbm(x, y, 6, 6, 95, 5, .62) + .0006 * fbm(x, y, 70, 70, 96, 3, .7), [(2600, .00012, .0007, 2.3, (0, 0, 1), -.1, (.75, 1.2), 0), (300, .0002, .0011, 1.8, (0, 1), 0, (.7, 1.6), 1)], 18, lambda x, y: .85 + .25 * fbm(x, y, 60, 60, 97, 4)),
-    "crystal": Patch(.040, lambda x, y: .0016 * fbm(x, y, 7, 7, 101, 6, .6) + .0005 * cracks(x, y, 26, 102, .003, .1) + .0004 * cracks(x, y, 60, 104, .002, 0.), (), 19,
+    "crystal": Patch(.040, lambda x, y: .0016 * fbm(x, y, 7, 7, 101, 6, .6) + .00028 * cracks(x, y, 26, 102, .006, .2) + .00016 * cracks(x, y, 60, 104, .004, .2) + .0004 * fbm(x, y, 90, 90, 106, 3), (), 19,
                      lambda x, y: .72 + .5 * smooth(.45, .6, fbm(x, y, 44, 44, 103, 3)) + .3 * (fbm(x, y, 150, 150, 105, 2) - .5), lambda x, y: np.ones_like(x)),
 }
 
@@ -279,6 +281,9 @@ def patch(name, meshes, out, size):
     lo, hi = np.percentile(h, .1), np.percentile(h, 99.95); tone = tone / tone.mean(); n = np.sqrt(gx * gx + gy * gy + 1)
     save = lambda kind, chans, q: Image.fromarray((np.clip(np.stack(chans, -1), 0, 1) * 255 + .5).astype(np.uint8)[::-1]).save(out / f"{name}_{kind}.webp", quality=q, method=6, exact=True)
     save("shape", [gx / n * .5 + .5, gy / n * .5 + .5, (h - lo) / (hi - lo)], 90); save("tone", [tone * .5, mask, sky], 86)
+    # Heights again, exact and at half the size: depth seen from close by needs finer steps than a picture holds.
+    half = np.clip((h - lo) / (hi - lo), 0, 1)[::-1].reshape(size // 2, 2, size // 2, 2).mean((1, 3)); q = np.round(half * 4095).astype(np.int32); d = np.diff(q, axis=1, prepend=0).astype(np.int16).view(np.uint16)
+    if L > .1: (out / f"{name}_deep.bin").write_bytes(zlib.compress((d & 255).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes(), 9))
     for ob in made: bpy.data.objects.remove(ob)
     print(name, len(placed), "stones", [(out / f"{name}_{k}.webp").stat().st_size for k in ("shape", "tone")], flush=True)
     return {"side": L, "deep": round(float(hi - lo), 6), "middle": round(float((h.mean() - lo) / (hi - lo)), 4), "stone": round(float(mask.mean()), 4), "sky": round(float(sky.mean()), 4)}
