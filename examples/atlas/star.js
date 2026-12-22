@@ -7,6 +7,8 @@
 //   GenesisStar.face(K)        its disc as a canvas: limb darkening and granules; orbit.js takes it as a texture
 //   GenesisStar.halo(x)        glow at x radii from the centre, 0..1; HALO is the same line for a shader
 //   GenesisStar.paint(ctx, x, y, r, K, glow)
+//   GenesisStar.klass(K, R, spectrum, dead)   {letter, text, guess, name, line}: the published class, else one from the temperature
+//                              and the radius (guess: true); name and line say it in plain Russian, keys of the dictionaries
 //
 // ADAPT is how far the camera gives in to the colour of the light (0: a camera set for the Sun, 1: every star looks
 // white). The planet under the star goes through the same number, so the disc and the light on the ground agree.
@@ -40,5 +42,18 @@ function paint(g,x,y,r,k,glow=1){
   const rgb=colour(k).map(v=>Math.round(255*v)),R=r*9,q=g.createRadialGradient(x,y,r*.96,x,y,R);
   if(glow>0){for(let i=0;i<=24;i++){const t=Math.pow(i/24,2),d=.96+t*8.04;q.addColorStop(t,`rgba(${rgb},${(i?halo(d)*glow:.62*glow).toFixed(4)})`);}g.fillStyle=q;g.beginPath();g.arc(x,y,R,0,7);g.fill();}
   g.drawImage(face(k),x-r,y-r,2*r,2*r);}
-window.GenesisStar={ADAPT,linear,balance,shade,colour,size,halo,HALO,face,pixels,paint};
+// Where each class begins, kelvins: Pecaut and Mamajek 2013, the table for dwarfs; inside a class the figure runs evenly.
+const CLASS=[['O',31400,52000],['B',9700,31400],['A',7220,9700],['F',5930,7220],['G',5270,5930],['K',3850,5270],['M',2270,3850],['L',1255,2270],['T',500,1255],['Y',150,500]];
+const KINDS=[[(k,r)=>r<.03,'белый карлик','Остывающее ядро звезды, которая уже отгорела. Размером оно с Землю.'],[(k,r)=>r>=8&&k<5300,'красный гигант','Старая раздувшаяся звезда. Когда-нибудь такой станет и Солнце.'],[(k,r)=>r>=12&&k>1e4,'голубой сверхгигант','Огромная горячая звезда. Она живёт недолго и взрывается.'],
+  [(k,r)=>r>=2.6&&k<7e3,'звезда-гигант','Звезда в конце жизни: она уже начала раздуваться.'],[k=>k<2400,'коричневый карлик','Слишком лёгкая для настоящей звезды: светится слабо и медленно остывает.'],[k=>k<3950,'красный карлик','Меньше и холоднее Солнца. Такие звёзды живут дольше всех.'],
+  [k=>k<5300,'оранжевый карлик','Немного меньше и холоднее Солнца.'],[k=>k<6e3,'жёлтый карлик','Звезда, похожая на Солнце.'],[k=>k<7500,'жёлто-белая звезда','Горячее и ярче Солнца.'],[k=>k<1e4,'белая звезда','Намного горячее и ярче Солнца. Такие звёзды живут недолго.'],[()=>true,'голубая звезда','Намного горячее и ярче Солнца. Такие звёзды живут недолго.']];
+function klass(k,r,spectrum,dead){
+  if(dead)return {letter:'NS',text:'NS',guess:false,name:'пульсар',line:'Остаток взорвавшейся звезды: он тяжелее Солнца, а размером с город.'};
+  k=k||SUN;r=r||1;let kind=KINDS.find(x=>x[0](k,r)),s=(spectrum||'').trim().replace(/^m(?=\d)/,'M').replace(/^([OBAFGKMLTY]) (?=[\d.])/,'$1').replace(/^WD$/,'D'),m=/^D|[OBAFGKMLTY]/.exec(s);if(s&&m&&/^(D|[OBAFGKMLTY]|sd)/.test(s))return {letter:m[0],text:s,guess:false,name:kind[1],line:kind[2]};
+  if(r<.03)return {letter:'D',text:'D',guess:true,name:kind[1],line:kind[2]};
+  const c=CLASS.find(x=>k>=x[1])||CLASS[9],n=Math.min(9,Math.max(0,Math.floor((c[2]-k)/(c[2]-c[1])*10)));return {letter:c[0],text:c[0]+n+(/[LTY]/.test(c[0])?'':r>=2.6&&k<7e3||r>=8?'III':'V'),guess:true,name:kind[1],line:kind[2]};
+}
+const TINT={O:32e3,B:16e3,A:8500,F:6600,G:5700,K:4500,M:3200,L:2100,T:1800,Y:1800,D:12e3,NS:3e4};      // the colour of a class where it is only a letter
+const tint=l=>`rgb(${colour(TINT[l]).map(v=>Math.round(255*v))})`;
+window.GenesisStar={ADAPT,klass,tint,LETTERS:Object.keys(TINT),linear,balance,shade,colour,size,halo,HALO,face,pixels,paint};
 })();

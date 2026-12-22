@@ -21,13 +21,13 @@ near(L.reach([0, 0, 1737401], 1737400, [0, 0, -1]), 1, 1e-3, "a metre up");
 let b = L.beam({ power: 1, x: .5, y: .5 }, view, 3, d => { near(d[2], -1, 1e-12, "the middle"); return 10; });
 near(b.uTorch[0], 3 * L.pale(10), 1e-12, "strength"); near(b.uTorchCut[1], 10, 0, "distance"); near(len(b.uTorchTo.slice(0, 3)), 1, 1e-12, "a direction");
 if (!(b.uTorchCut[0] > b.uTorchTo[3] && b.uTorchTo[3] > 0)) { console.error("the full light must end inside the rim"); process.exit(1); }
-if (!(len(b.uTorchAt) < 5 && b.uTorchAt[1] > 0)) { console.error("the lamp hangs near the eye, above it"); process.exit(1); }
+if (!(len(b.uTorchAt) < .7 && b.uTorchAt[0] > 0 && b.uTorchAt[1] < 0)) { console.error("the lamp is held beside the eye, in the right hand"); process.exit(1); }
 // The right edge of the picture is the right edge of the view; a shifted middle shifts the beam.
 const hit = (l, v, r) => { const b = L.beam(l, v, 1, () => r), p = [0, 1, 2].map(i => -b.uTorchAt[i]), k = b.uTorchAt.reduce((s, x, i) => s + x * b.uTorchTo[i], 0), far = -k + Math.sqrt(k * k + r * r - len(p) ** 2); return b.uTorchAt.map((x, i) => x + b.uTorchTo[i] * far); };
 let h = hit({ power: 1, x: 1, y: .5 }, view, 20); near(h[0] / -h[2], view.th * view.asp, 1e-9, "right edge");
 h = hit({ power: 1, x: .75, y: .5 }, { ...view, ox: .5 }, 20); near(h[0], 0, 1e-9, "shifted middle");
 near(L.beam({ power: .5, x: 0, y: 0 }, view, 1, () => 1).uTorch[0], .25 * L.pale(1), 1e-12, "fades in");
-// The lamp of a ship: full at the ground, paler with the height, nothing from orbit; a unit of the view may be a whole radius.
+// Full at the ground, paler with the height, nothing from orbit; a unit of the view may be a whole radius.
 near(L.pale(2), 1, 1e-3, "at the ground"); if (!(L.pale(300) < .7 && L.pale(3000) < .05 && L.pale(3000) > 0)) { console.error("pale"); process.exit(1); }
 near(L.pale(2 * L.NEAR), 0, 0, "from orbit"); near(len(L.beam({ power: 1, x: .5, y: .5 }, view, 1, () => 1, 1737400).uTorch), 0, 0, "a whole Moon");
 for (const off of [null, { power: 0, x: .5, y: .5 }]) near(len(L.beam(off, view, 1, () => 1).uTorch), 0, 0, "off");
