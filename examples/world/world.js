@@ -456,7 +456,7 @@ async function mount(canvas, o) {
     /// Up from under water, by itself, to three metres over it. False when the camera is not there.
     surface() { return !!M._world_surface_up(); },
     /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies.
-    get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low'][M._world_mode()]; },
+    get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low', 'inside'][M._world_mode()]; },
     /// Held keys, the same everywhere: ahead, aside, up -1..1 and seconds since the last call; zeros once they are let go. The page's own keys do it by themselves (gestures()).
     keys(ahead, aside = 0, up = 0, fast = false, dt = 1 / 60) { return !!M._world_keys(ahead, aside, up, fast ? 1 : 0, dt); },
     /// The captured mouse: pixels to the right and down. captured: the pointer belongs to the picture until Esc.
@@ -486,6 +486,13 @@ async function mount(canvas, o) {
       const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 18); if (!s[0]) return null;
       return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], inside: s[1] <= 2 };
     },
+    /// Inside an icy moon (docs/inside.md): to a stop there, one movement: 'out' | 'water' (in the crack) | 'ice' (its lower side) | 'bed'. False where there is no way in.
+    inside(stop = 'bed', body) { return !!M._world_inside(names.indexOf(body || this.state().body), ['out', 'water', 'ice', 'bed'].indexOf(stop)); },
+    /// 1: the room is lit as a whole, which the page has to call invented; 0: only the lamp.
+    insideLit(k) { M._world_inside_clear(k); return this; },
+    /// null, or: coming (still over the mouth), depthM, waterM over the eye, pressurePa, temperatureC, wet, stop passed, goal (null: at rest or by hand), bedM, climb m/s, iceM, oceanM, coreM, levelM of the water, known: an open crack.
+    get within() { const p = M._world_within() >> 3, s = M.HEAPF64.subarray(p, p + 15), at = ['out', 'water', 'ice', 'bed']; if (!s[0]) return null; if (s[0] === 2) return { coming: true };
+      return { coming: false, depthM: s[1], waterM: s[2], pressurePa: s[3], temperatureC: s[4], wet: !!s[5], stop: at[s[6]], goal: s[7] < 0 ? null : at[s[7]], bedM: s[8], climb: s[9], iceM: s[10], oceanM: s[11], coreM: s[12], levelM: s[13], known: !!s[14] }; },
     home() { M._world_rise(); return this; },
     /// Sticks for fingers (atlas/touch.js): x to the right, y ahead or up, -1..1, and seconds since the last call. Swimming up to the surface with the head up goes through it.
     get steers() { const s = this.state(); return !s.craft && !s.flying; },

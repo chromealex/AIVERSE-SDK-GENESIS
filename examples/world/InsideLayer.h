@@ -42,7 +42,8 @@ public:
     static double cover(const inside::Way& w) { return w.on() ? std::clamp((14-w.eye().y)/24,0.,1.) : 0; }
 
     /// day: light of the Sun on white snow at the mouth, as the scene gives it.
-    void prepare(const inside::Way& w, const Frame& f, float3 day) {
+    /// covers: how much of the picture, where it is not cover(): the last look at a room one has left at once.
+    void prepare(const inside::Way& w, const Frame& f, float3 day, double covers=-1) {
         Frame g=f; const auto t=w.axes(); // the scene's own axes stand along the room's
         g.turn[0]={1,0,0}; g.turn[1]={0,1,0}; g.turn[2]={0,0,1}; g.eye=w.eye();
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_;
@@ -60,7 +61,7 @@ public:
         const double both=wet ? std::min(1.7*set_,15.) : 0; u.tint={float(std::exp(.222*std::min(both,10.))),float(std::exp(.057*both)),float(std::exp(.033*both)*.93),0};
         u.lamp=pack(at,power); u.aim=pack(aim_,std::lerp(wet ? 62. : 48.,240.,clear_)*(1-.72*rush));
         // Pure cold water, a little cloudy: losses a metre. Red goes first.
-        u.water={.21f,.045f,.021f,float(.012+.02*rush)}; u.state={float(std::fmod(f.seconds,3600)),float(rush),float(cover(w)),float(clear_)};
+        u.water={.21f,.045f,.021f,float(.012+.02*rush)}; u.state={float(std::fmod(f.seconds,3600)),float(rush),float(covers>=0 ? covers : cover(w)),float(clear_)};
         const double mouth=std::exp(std::min(w.eye().y,0.)/26); u.day={day.x,day.y,day.z,float(mouth)};
         u.size={float(2*l.wide[1]/f.height),float(f.width)/float(f.height),float(wet ? 1 : 0),float(std::fmod(f.seconds*60,64))};
         const double flow=wet ? .02 : w.eye().y>m.table()+60 ? 26 : 9;      // vapour carries grains up, m/s

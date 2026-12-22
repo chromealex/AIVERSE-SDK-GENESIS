@@ -23,6 +23,7 @@ struct Moon {
     double gravity, gravityBed;         // m/s2, at the surface and at the bed
     double iceDensity, seaDensity;      // kg/m3
     double warm, cold;                  // C: the sea, the ice walls at the surface
+    int jet;                            // its geyser in planet/Plumes.h, -1: none; where that file is there, it says the place better
     double halfWide;                    // of the crack, m, as drawn
     bool open;                          // a crack that is known to let water out; else the page must call the way in invented
     /// Water stands in an open crack as high as it lifts the ice.
@@ -31,9 +32,9 @@ struct Moon {
 };
 inline constexpr Moon kMoons[]={
     // Mouth: jet 32 of Porco et al. 2014 on Baghdad Sulcus. Ice, core: Park et al. 2024, Hemingway and Mittal 2019, Čadek et al. 2016.
-    {"enceladus",-82.83,-25.54,8,5000,47000,200e3,.113,.129,920,1030,0,-73,1.7,true},
+    {"enceladus",-82.83,-25.54,8,5000,47000,200e3,.113,.129,920,1030,0,-73,32,1.7,true},
     // No crack of Europa is known to be open, so nobody is sent there yet. Thicknesses are the usual middle of wide estimates.
-    {"europa",-16.4,84.3,60,20000,100000,1441e3,1.31,1.45,920,1040,-2,-160,2.2,false},
+    {"europa",-16.4,84.3,60,20000,100000,1441e3,1.31,1.45,920,1040,-2,-160,-1,2.2,false},
 };
 inline const Moon* moon(std::string_view id) { for (const auto& m:kMoons) if (id==m.id) return &m; return nullptr; }
 
@@ -48,8 +49,9 @@ public:
     bool on() const { return on_; }
     const Moon& at() const { return *moon_; }
     /// heading: radians from the way of the crack towards +z; look: up from the level.
-    void enter(const Moon& m, double height, double heading, double look) {
-        *this={}; on_=true; moon_=&m; field_=fieldOf(m); eye_={0,std::max(height,0.),0}; heading_=heading; look_=look; to(Table);
+    void enter(const Moon& m, double height, double heading, double look) { enter(m,Vec{0,std::max(height,0.),0},heading,look); }
+    void enter(const Moon& m, Vec eye, double heading, double look) {
+        *this={}; on_=true; moon_=&m; field_=fieldOf(m); eye_=eye; heading_=heading; look_=look; to(Table);
     }
     static Field fieldOf(const Moon& m) { Field f; f.iCave={float(m.table()),float(-m.ice),float(m.halfWide),1}; return f; }
     void leave() { on_=false; }
@@ -96,7 +98,8 @@ public:
     double room(Vec p) const { return room(field_,*moon_,p); }
     static double room(const Field& f, const Moon& m, Vec p) {
         Field g=f; const bool deep=p.y<-m.ice-m.ocean*.5; const vec3 q(float(p.x),float(p.y-(deep ? m.bed() : 0)),float(p.z));
-        if (p.y>2) return 1e3; return deep ? g.roomBed(q) : g.roomTop(q);
+        if (p.y>2) return 1e3;
+        return deep ? g.roomBed(q) : g.roomTop(q);
     }
     /// The way of the camera between the stops: free of walls, held by a test.
     Vec track(double y) const {
@@ -130,7 +133,7 @@ private:
         const auto& m=*moon_; const double high[]={kOver,m.table()+9,ceiling().y,floor().y}, y1=high[goal_]; if (!gone_ && !pace_) own_=false;
         dt=std::min(dt,.1); const double side=y1>eye_.y ? 1 : -1;
         // From somewhere else in the crack or the sea first back to the way.
-        const Vec on=track(eye_.y); Vec off=eye_-on; const bool tight=eye_.y>-m.ice-3;
+        const Vec on=track(eye_.y); Vec off=eye_-on; const bool tight=eye_.y>-m.ice-3 && eye_.y<2;
         if (tight && std::fabs(off.x)>.5) { eye_.x-=std::clamp(off.x,-14*dt,14*dt); Field f=field_; eye_.z+=(f.midst(float(eye_.x),float(eye_.y))-eye_.z)*(1-std::exp(-dt*3)); keep(); return; }
         off=off*std::exp(-dt*1.1);
         const double left=std::fabs(y1-eye_.y), want=std::min((gone_+2.2)*1.05,left*.85+.25), v=pace_=std::min(want,pace_+(want+4)*dt*2), go=std::min(v*dt,left);
