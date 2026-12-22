@@ -2607,5 +2607,17 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"Depth, place and size of the mountain are measured; single rocks, chimneys and flows are drawn.",
 "Подводные вулканы":"Submarine volcanoes",
 "Все места":"All places",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"The volcano under the water is not drawn here, only its place is marked."
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"The volcano under the water is not drawn here, only its place is marked.",
+"расчёт по измеренному у поверхности":"computed from the surface measurement",
+"расчёт по глубине":"computed from the depth",
+"оценка по силе тяжести":"estimate from the gravity",
+"выше атмосферы":"above the atmosphere",
+"воздуха здесь нет":"there is no air here",
+"вакуум":"vacuum",
+"Па":"Pa",
+"как на Земле у моря":"as at sea level on Earth",
+"{n} больше, чем на Земле у моря":"{n} that at sea level on Earth",
+"{n} меньше, чем на Земле у моря":"{n} less than at sea level on Earth",
+"в {n} раза":"{n} times",
+"в {n} раз":"{n} times"
 });
