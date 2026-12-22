@@ -978,11 +978,12 @@ smooth(.9f);
             }
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
-        const bool wet=lens_.wet(); if (wet) pass.colorTarget=lens_.target(*dev,w,h);
+        const bool wet=lens_.wet(), hot=!wet && vents && seaOf>=0 && vents->hazy(); if (wet) pass.colorTarget=lens_.target(*dev,w,h); else if (hot) pass.colorTarget=vents->hazeTarget(*dev,w,h);
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         dev->endPass();
         if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,w,h); dev->endPass(); } else lens_.forget(*dev);
+        if (hot) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); vents->haze(*dev,views[std::size_t(seaOf)].frame,pass.colorTarget); dev->endPass(); } else if (vents) vents->hazeOff(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
         ground.trim(*dev,lean ? 320 : 900);
         ++frames; pageFrame(1);

@@ -230,6 +230,9 @@ int main(int argc, char** argv) {
         const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"wet"); lens.age(std::atof(t));
         gfx::PassDesc p; p.colorTarget=wet; dev->beginPass(p); lens.draw(*dev,shot,f.width,f.height); dev->endPass();
         dev->captureTexture(wet,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
+    } else if (vents.hazy()) {
+        const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"hot"); gfx::PassDesc p; p.colorTarget=wet; dev->beginPass(p); vents.haze(*dev,f,shot); dev->endPass();
+        dev->captureTexture(wet,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
     } else dev->captureTexture(shot,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
     dev->endFrame();
     const auto r=under.reading();

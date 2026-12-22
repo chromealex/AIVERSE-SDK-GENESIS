@@ -57,7 +57,8 @@ public:
         const std::string two="uniform sampler2D tex"+std::to_string(far)+",tex"+std::to_string(far+1)+";\n#define FUME tex"+std::to_string(far)+"\n#define FUME_FAR tex"+std::to_string(far+1)+"\n";
         if (!light_.init(dev,"lava light",{optics+kBlock+kFire,water_.textures(),5,scene,gfx::BlendMode::Additive}) ||
             !fume_.init(dev,"vent smoke",{optics+kBlock+two+VolumePass::kAtGlsl+kFume,far+2,5,scene,gfx::BlendMode::Premultiplied}) ||
-            !smoke_.init(dev,"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kSmoke,2)) { error_=light_.error()+fume_.error()+smoke_.error(); return false; }
+            !haze_.init(dev,"hot water",{optics+kBlock+"uniform sampler2D tex"+std::to_string(far)+";\nuniform highp sampler3D tex"+std::to_string(far+1)+";\n#define SHOT tex"+std::to_string(far)+"\n#define BOX tex"+std::to_string(far+1)+"\n"+kHaze,far+2,5,scene}) ||
+            !smoke_.init(dev,"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kSmoke,2)) { error_=light_.error()+fume_.error()+haze_.error()+smoke_.error(); return false; }
         shapes(dev);
         return bubbles_.valid();
     }
@@ -132,6 +133,17 @@ public:
         if (smoked_) { use(fume_); dev.setTexture(water_.textures(),smoke_.color()); dev.setTexture(water_.textures()+1,smoke_.far()); dev.draw(3); }
         if (count_>0) { dev.setPipeline(bubbles_); water_.bind(dev,f); dev.setTexture(water_.textures(),rows_); dev.setUniforms(4,&u_,sizeof(u_)); dev.draw(phone_ ? 500*6 : 1500*6); }
     }
+    /// Hot water bends light. After the frame is finished: is there any of it before the eye; the texture the picture goes to then; and, in an open
+    /// pass over the picture, `behind` as seen through it.
+    bool hazy() const { return ready_ && shown_ && wet_ && hot_ && noise_.ready() && water_.under(); }
+    gfx::TextureHandle hazeTarget(gfx::Device& dev, int w, int h) {
+        if (w!=w_ || h!=h_ || !scene_.valid()) { drop(dev,scene_); scene_=target(dev,w,h,gfx::PixelFormat::RGBA8,false,"scene behind hot water"); w_=w; h_=h; }
+        return scene_;
+    }
+    void haze(gfx::Device& dev, const Frame& f, gfx::TextureHandle behind) {
+        haze_.use(dev); water_.bind(dev,f); const int n=water_.textures(); dev.setTexture(n,behind); dev.setTexture(n+1,noise_.body()); dev.setUniforms(4,&u_,sizeof(u_)); dev.draw(3);
+    }
+    void hazeOff(gfx::Device& dev) { drop(dev,scene_); w_=0; }
     double ready() const override {
         if (around_.empty()) return 1;
         int have=0; for (const auto& t:around_) have+=tiles_.contains(key(t));
@@ -140,7 +152,7 @@ public:
     /// The nearest mouth or field, for the page: metres to it, negative when there is none.
     double nearestVent(Vec eye) const { return shown_ ? planet::length(Vec{shown_->v.at[0],shown_->v.at[1],shown_->v.at[2]}-eye) : -1; }
     void shutdown(gfx::Device& dev) override {
-        noise_.shutdown(dev); tape_.shutdown(dev); smoke_.shutdown(dev); light_.shutdown(dev); fume_.shutdown(dev); drop(dev,rows_);
+        noise_.shutdown(dev); tape_.shutdown(dev); smoke_.shutdown(dev); light_.shutdown(dev); fume_.shutdown(dev); haze_.shutdown(dev); drop(dev,scene_); drop(dev,rows_);
         for (auto& m:meshes_) { if (m.points.valid()) dev.destroyBuffer(m.points); if (m.order.valid()) dev.destroyBuffer(m.order); }
         for (auto* p:{&chimneySheet_,&chimneyDay_,&lobeSheet_,&lobeDay_,&lobeGlow_,&bubbles_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
@@ -157,7 +169,7 @@ private:
     struct Cluster { planet::VentCluster v{}; std::vector<planet::VentThing> things; };
     struct Key { std::int64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } bool operator==(const Key&) const=default; };
     static Key key(const planet::Tile& t) { return {std::int64_t(t.face)<<32|t.level,std::int64_t(t.x)<<32|std::uint32_t(t.y)}; }
-    struct Block { float clip[16]; float4 at, up, east, north, misc, axis; float4 fire[kFires], plume[kPlumes]; };
+    struct Block { float clip[16]; float4 at, up, east, north, misc, axis; float4 fire[kFires], plume[kPlumes], hot[kPlumes]; };
     struct Fumes { float4 lost, lamp, aim, tint, up, drift, base[kPlumes], how[kPlumes], fire[kFires]; };
 
     Sea& sea_; Undersea& water_; bool phone_, instant_=false, wet_=false, ready_=false, smoked_=false, reset_=true;
@@ -167,7 +179,7 @@ private:
     const Cluster* shown_=nullptr;
     Vec was_{};
     Block u_{}; Fumes fumes_{};
-    Noise noise_; GasTape tape_; VolumePass smoke_; Program light_, fume_;
+    Noise noise_; GasTape tape_; VolumePass smoke_; Program light_, fume_, haze_; gfx::TextureHandle scene_; int w_=0, h_=0; bool hot_=false;
     gfx::TextureHandle rows_;
     std::vector<gfx::ShaderHandle> shaders_;
     gfx::PipelineHandle chimneySheet_, chimneyDay_, lobeSheet_, lobeDay_, lobeGlow_, bubbles_;
@@ -210,7 +222,7 @@ private:
         std::sort(spots.begin(),spots.end(),[](const Spot& a, const Spot& b) { return a.d<b.d; });
         count_=std::min<int>(int(spots.size()),phone_ ? 4 : kPlumes);
         const double t=std::fmod(f.seconds,3600.);
-        for (int i=0;i<kPlumes;++i) { fumes_.base[i]=fumes_.how[i]=u_.plume[i]={}; }
+        for (int i=0;i<kPlumes;++i) { fumes_.base[i]=fumes_.how[i]=u_.plume[i]=u_.hot[i]={}; } hot_=false;
         fires_=0; for (auto& q:fumes_.fire) q={};
         for (int i=0;i<count_;++i) {
             const auto& s=spots[std::size_t(i)]; const double size=s.t->size; double r0=0, thick=0, kind=0, speed=.6; Vec p=s.p;
@@ -222,6 +234,8 @@ private:
                 else { r0=.10; thick=.55; kind=2; speed=.16; }                          // the springs of the lime towers are clear and warm: a faint shimmer
             } else if (s.t->kind==VentThing::Mouth) { r0=2.0; thick=2.4; kind=3; speed=2.6; p=p-up*1.2; }
             else if (s.t->kind==VentThing::Melt) { r0=.7; thick=.30; kind=4; speed=.7; }
+            const double hot=s.t->kind==VentThing::Mouth || s.t->kind==VentThing::Melt ? 1.6 : s.t->kind==VentThing::Seep ? .30+.35*size : shown_->v.smoke==planet::Volcano::Gas ? .5 : 1.;
+            if (s.d<14+size) { u_.hot[i]=pack(p,hot); hot_=true; }
             fumes_.base[i]=pack(p,r0); fumes_.how[i]={float(thick),float(speed),float(s.t->seed),float(kind)};
             u_.plume[i]=pack(s.p,float(s.t->kind==VentThing::Seep || s.t->kind==VentThing::Melt ? 1+size : s.t->kind==VentThing::Mouth ? 5 : 0));
             if (s.t->kind==VentThing::Mouth && fires_<kFires) fumes_.fire[fires_++]=pack(s.p+up*.8,30*burst(t,s.t->seed));
@@ -327,7 +341,8 @@ private:
 
     // ----- shaders: places are metres from the eye in the body's axes, as in Undersea.h ------------------------------------------
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U4 { mat4 vClip; vec4 vAt,vUp,vEast,vNorth,vMisc,vAxis,vFire[6],vPlume[8]; };
+layout(std140) uniform U4 { mat4 vClip; vec4 vAt,vUp,vEast,vNorth,vMisc,vAxis,vFire[6],vPlume[8],vHot[8]; };
+// hot: a mouth from the eye, w how far its hot water bends light, m, below 0 for none;
 // at.w metres in a unit; up.w seconds; east.w first row; misc: what the springs give, height of the eye over the sea, normals wanted, dark; axis.w: what burns
 vec3 hot(float h){ return vec3(1.,.07+.24*h*h,.004+.045*h*h*h*h)*h*h*3.4; }
 // Water eats red first, and ten metres off lava would look green; the cameras at such places are balanced for red, and so is this.
@@ -422,6 +437,15 @@ in vec2 vUv;
 void main(){ vec3 d=lensRay(vUv); float end=groundFar(vUv,d), t; vec4 g=volumeAt(FUME,FUME_FAR,vUv,end,t); if(t<=0.||g.a>.999) discard;
   vec3 p=d*t, a=vMisc.x>1.5&&vMisc.x<2.5?vec3(.85):vAxis.w>.5&&vAxis.w<1.5?vec3(.50,.465,.36):vec3(.34,.33,.31); vec3 day=(dayAt(p)*a*.3183*.7*exp(-uLost.rgb*t)+waterGlow(d,t,uKd.w,uUp.xyz,daylight(uA.w,uSun.w)))*lGain.rgb;
   o=vec4(rtsEncodeScene(g.rgb+day*(1.-g.a)),1.-g.a); }
+)";
+    // Water of hundreds of degrees meets water of two: light bends in the streaks where they mix, over the mouth and along its edge.
+    static constexpr const char* kHaze=R"(
+in vec2 vUv;
+void main(){ vec3 d=lensRay(vUv), U=uUp.xyz; float end=groundFar(vUv,d); vec2 off=vec2(0.);
+  for(int i=0;i<8;i++){ float H=vHot[i].w; if(H<=0.) continue; vec3 b=vHot[i].xyz; float u=dot(d,U), k=max(1.-u*u,.02), t=max((dot(d,b)-u*dot(U,b))/k,.1); vec3 q=d*t-b; float z=dot(q,U); vec3 c=q-U*z; float w=.10*H+.20*max(z,0.), m=length(c)/w;
+    if(end<t-w||m>2.2||z<-.12*H||z>H*3.2) continue; float force=exp(-m*m*.9)*smoothstep(-.12*H,.05*H,z)*exp(-z/(H*1.1))*smoothstep(.15,.6,t); if(force<.004) continue;
+    vec3 a=q/(H*.62); a-=U*vUp.w*.95/H; vec4 n=textureLod(BOX,a*.5+vec3(float(i)*.37),0.), n2=textureLod(BOX,a*1.35+vec3(.3,float(i)*.21,.7),0.); vec2 g=vec2(n.a+n2.a*.6-.8,n.g*.6+n2.a-.8); off+=g*force*.034*min(H,1.2)/max(t,.8); }
+  vec2 p=clamp(vUv+off,vec2(.001),vec2(.999)); vec3 q=texture(SHOT,p).rgb; q.r=mix(q.r,texture(SHOT,clamp(vUv+off*1.05,vec2(.001),vec2(.999))).r,.8); o=vec4(q,1.); }
 )";
     // Gas: thousands of small bubbles, none of them round. At an open mouth some are embers instead, thrown up and soon dark.
     static constexpr const char* kBubble=R"(
