@@ -199,9 +199,6 @@ GENESIS_LANG({
 "Планета в сцене":"Planet in the scene",
 "Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.":"Bodies, coats, gaits and sizes are computed by the model; the pole is two metres. Sky, soil and placing are illustrative.",
 "Все планеты":"All planets",
-"Лунный диск с высоты 4200 км":"The lunar disk from 4,200 km",
-"Полёт над Луной":"Fly over the Moon",
-"С орбиты до двух сантиметров от грунта, прямо в браузере.":"From orbit to two centimetres above the soil, right in the browser.",
 "Кадр живого мира TOI-715 b":"A frame of the living world of TOI-715 b",
 "TOI-715 b целиком":"TOI-715 b, end to end",
 "Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.":"One planet from measurements to a living world: climate, water, the chance of life, a spectrum for JWST.",
@@ -1442,7 +1439,6 @@ GENESIS_LANG({
 "Поперечник {d} км, справа Земля":"{d} km across, the Earth is on the right",
 "От центра до поверхности":"From the centre to the surface",
 "как {n} легковых машин":"as much as {n} cars",
-<<<<<<< HEAD
 "Белая точка: в среднем за год. Края полосы: рекорды холода и жары":"White dot: the yearly average. Ends of the bar: record cold and heat",
 "Белая точка: в среднем за год. Края полосы: самое холодное и самое тёплое место летом":"White dot: the yearly average. Ends of the bar: the coldest and the warmest place in summer",
 "холоднее всего":"coldest",
@@ -1455,8 +1451,8 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Green ring: water can stay liquid",
 "Ширина диска на вид":"How wide it looks",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Where the craft is now is unknown: fresh orbits did not load",
-"не работает":"no longer working"
-=======
+<<<<<<< HEAD
+"не работает":"no longer working",
 "{m} мин":"{m} min",
 "{h} ч {m} мин":"{h} h {m} min",
 "{h} ч":"{h} h",
@@ -1492,4 +1488,8 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"From the night side to the day side",
 "Местное время в середине вида":"Local time in the middle of the view"
 >>>>>>> claude/project-thread-rf8nle
+=======
+"не работает":"no longer working",
+"Каталог":"Catalogue",
+"Каталог всех известных экзопланет":"Catalogue of all known exoplanets"
 });

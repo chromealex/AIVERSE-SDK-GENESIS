@@ -47,7 +47,11 @@ WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../toi-715b/">TOI-715 b</a><a href="../moon/">Луна</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../catalog/">Каталог</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+
+# Under the logo of every page. A product name: never translated. No link: the engine has no public page.
+POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;'
+           r'letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>')
 
 
 def title(entry):
@@ -348,6 +352,7 @@ def stamp(out):
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
         text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1)
+        text = re.sub(r'<a([^>]*)>(<img[^>]*genesis\.svg[^>]*>)</a>', POWERED, text, count=1)
         p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 
 
