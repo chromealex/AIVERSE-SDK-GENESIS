@@ -9,7 +9,7 @@ export async function mount({canvas,bodies,calm,star}){
   scene.add(stones(phone?18:42,k=>{const a=rnd()*6.28,d=3.6+rnd()*rnd()*26;return [Math.cos(a)*d*1.2,-Math.abs(Math.sin(a))*d+1.2,.08+rnd()*rnd()*.75];},height,[.92,.88,.82],rnd));
   const rod=pole();scene.add(rod);
   const cam=new THREE.PerspectiveCamera(30,1,.05,600),herd=new Map();let now=null,scale=1,turn=-.62,tilt=0,time=0,last=0,on=false,raf=0,grab=null,want=null,rest=0;
-  async function get(k){if(!herd.has(k))herd.set(k,body(bodies[k].coat,bodies[k].ground).then(b=>{b.play('Idle','Walk');b.box.visible=false;scene.add(b.box);return b;}));return herd.get(k);}
+  async function get(k){if(!herd.has(k))herd.set(k,body(bodies[k].glb,bodies[k].ground).then(b=>{b.play('Idle','Walk');b.box.visible=false;scene.add(b.box);return b;}));return herd.get(k);}
   async function show(k,s){want=k;scale=s;const b=await get(k);if(want!==k)return;if(now&&now!==b)now.box.visible=false;now=b;b.box.visible=true;ask();
     if(!rest)rest=setTimeout(()=>Object.keys(bodies).forEach(get),1500);}   // the other bodies, once the first one stands
   function draw(){
@@ -24,7 +24,8 @@ export async function mount({canvas,bodies,calm,star}){
   canvas.addEventListener('pointerdown',e=>{grab=[e.clientX,e.clientY,turn,tilt];canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener('pointermove',e=>{if(!grab)return;turn=grab[2]+(e.clientX-grab[0])*.009;if(e.pointerType==='mouse')tilt=Math.max(-.8,Math.min(1.6,grab[3]+(e.clientY-grab[1])*.006));ask();});
   for(const n of ['pointerup','pointercancel'])canvas.addEventListener(n,()=>{grab=null;});
-  new ResizeObserver(size).observe(canvas);size();
-  new IntersectionObserver(es=>{on=es[es.length-1].isIntersecting;ask();}).observe(canvas);
-  return {show,draw};
+  const wide=new ResizeObserver(size);wide.observe(canvas);size();
+  const seen=new IntersectionObserver(es=>{on=es[es.length-1].isIntersecting;ask();});seen.observe(canvas);
+  const dispose=()=>{on=false;cancelAnimationFrame(raf);clearTimeout(rest);wide.disconnect();seen.disconnect();gl.dispose();gl.forceContextLoss();};
+  return {show,draw,dispose};
 }

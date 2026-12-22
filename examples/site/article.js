@@ -13,6 +13,7 @@ const script=u=>once[u]=once[u]||new Promise((ok,no)=>{const s=document.createEl
 const year=s=>s?String(s).slice(0,4):'';
 window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick}){
   let now=null,turn=0,life=null,time=null,watch=null;const home=gauges.parentNode,after=gauges.nextSibling;
+  const bring=(e,behavior=calm?'auto':'smooth')=>{const box=thin()?document.scrollingElement:el;box.scrollTo({top:box.scrollTop+e.getBoundingClientRect().top-(thin()?0:el.getBoundingClientRect().top)-10,behavior});};
   const near=(e,fn)=>{const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){io.disconnect();fn();}},{root:thin()?null:el,rootMargin:'700px 0px'});io.observe(e);watch.push(()=>io.disconnect());};
   const part=(id,title,html='')=>{const s=document.createElement('section');s.id='a-'+id;s.className='part '+id;s.innerHTML=(title?`<h3>${esc(title)}</h3>`:'')+html;el.append(s);return s;};
   function clean(){if(watch)watch.forEach(f=>f());watch=[];if(life)life.clear();life=time=null;if(el.contains(gauges))home.insertBefore(gauges,after);el.textContent='';}
@@ -23,7 +24,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick}){
   async function show(w,species){
     const me=++turn;now=w;clean();el.scrollTop=0;el.classList.remove('in');void el.offsetWidth;el.classList.add('in');
     const top=document.createElement('div');top.className='opening';top.innerHTML=`${w.sub?`<p class="kind">${esc(w.sub)}</p>`:''}<h2></h2><p class="lead"></p><nav class="contents" aria-label="${esc(T('Содержание статьи'))}" hidden></nav>`;
-    top.querySelector('h2').textContent=w.title;top.querySelector('.lead').textContent=w.line;el.append(top);
+    top.querySelector('h2').textContent=w.title;top.querySelector('.lead').textContent=w.about||w.line;el.append(top);
     const numbers=part('numbers','');numbers.dataset.name=T('В числах');numbers.append(gauges);dispatchEvent(new Event('genesis:panel'));
     const [told,all,craft]=await Promise.all([json(`stories/${T.code}.json`),family(w),S.craft&&(w.solar||w.set==='solar')?json('craft/index.json').then(i=>i&&i[w.id]?json(`craft/${w.id}.json`):null):null]);if(me!==turn)return;
     const text=told&&(told[w.id]||told[w.like]);
@@ -54,13 +55,13 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick}){
       await script('atlas/words.js');if(window.GENESIS_WORDS.code!==T.code)window.GENESIS_WORDS=window.GENESIS_WORDS.again();
       await script('atlas/life.js');if(!(window.ATLAS&&window.ATLAS[p.slug]))await script(base+'atlas.js');if(me!==turn)return;
       life=window.GenesisLife.mount(s.querySelector('.holder'),{base:'atlas/',onpick:id=>onpick(w,id)});life.show(p,window.ATLAS[p.slug],species);s.querySelector('.verdict').textContent=life.verdict();
-      if(species)s.querySelector('#card').scrollIntoView();
+      if(species)bring(s.querySelector('#card'),'auto');
     }catch(e){console.warn(e);s.querySelector('.verdict').textContent=T('Не загрузились данные ')+p.slug;}};
     if(species)go();else near(s,go);
   }
   el.addEventListener('click',e=>{
     const to=e.target.closest('[data-to]'),pl=e.target.closest('[data-place]'),m=e.target.closest('[data-world]');
-    if(to){const s=document.getElementById(to.dataset.to);if(s)s.scrollIntoView({behavior:calm?'auto':'smooth'});}
+    if(to){const s=document.getElementById(to.dataset.to);if(s)bring(s);}
     else if(pl)visit(now,+pl.dataset.place);else if(m)open(m.dataset.world);
   });
   return {show,leave(){turn++;clean();now=null;},speak(w){if(now){const at=el.scrollTop;show(w||now).then(()=>{el.scrollTop=at;});}},get world(){return now;}};

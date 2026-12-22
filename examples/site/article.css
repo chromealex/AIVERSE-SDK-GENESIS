@@ -26,9 +26,9 @@
 .family div{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 10px}.family button{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:15px;line-height:1.2;color:#d8dfee}.family img{border-radius:50%;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}.family button:hover{color:#fff}.family button:hover img{transform:scale(1.14)}
 .sources p{font-size:15px;color:#a9b4cf;margin-bottom:6px;overflow-wrap:anywhere}
 /* life.js and time.js bring their own dress; here they lose their page margins */
-.article .genesis-life{--bg:#000;--panel:#0b101e;--line:#29324e;color-scheme:dark}
+.article .genesis-life{--bg:#000;--panel:#0b101e;--line:#29324e;--ink:#eef2fb;--mute:#a9b4cf;--acc:#fff4e4;--accink:#0b1024;--leaf:#6cc493;--sel:#1f2a4d;color-scheme:dark}
 .article .genesis-life .wrap{width:auto;max-width:none;margin:0}.article .genesis-life>section.band{padding:26px 0 8px}.article .genesis-life>main{display:grid;grid-template-columns:minmax(0,1fr);padding:14px 0}.article .genesis-life .panel{padding:18px}.article .genesis-life .panel:has(>.tree){position:static}
-.article .genesis-life h2{font-size:clamp(23px,1.8vw,30px);line-height:1.15}.article .genesis-life p{font-size:16px;line-height:1.5}.article .genesis-life .note{font-size:14px}.article .genesis-life .stage{position:relative;height:auto}.article .genesis-life .stage::after{display:none}.article .genesis-life .tree{max-height:56vh}.article .genesis-life button{font-family:inherit}
+.article .genesis-life :is(.band,.panel,.card) h2{font-size:clamp(23px,1.8vw,30px);line-height:1.15;margin:0 0 12px}.article .genesis-life p{font-size:16px;line-height:1.5}.article .genesis-life .note{font-size:14px}.article .genesis-life .stage{position:relative;height:auto}.article .genesis-life .stage::after{display:none}.article .genesis-life .tree{max-height:56vh}.article .genesis-life button{font-family:inherit}
 /* a scene and a slider that used to stand on the front page */
 .weight .view{position:relative;height:min(62svh,560px);border-radius:22px;overflow:hidden;background:#cfe0ea}.weight .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.weight .view{background:#8d8074}.weight .view canvas{cursor:grab;touch-action:pan-y}
 .article .gwalk{border-radius:22px;overflow:hidden}.weight .view+p{margin-top:16px}
@@ -43,3 +43,5 @@
   .article .part{padding-top:44px}.craft li{grid-template-columns:78px 1fr;gap:12px}.places li{grid-template-columns:1fr}.places button{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}
 }
 @media(prefers-reduced-motion:reduce){.reading .article.in{animation:none}}
+/* On a wide window nothing but the article itself scrolls, not even when a script asks for it */
+@media(min-width:821px){body{height:100svh;overflow:clip}.explore{overflow:clip}}
