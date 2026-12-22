@@ -89,7 +89,7 @@ function pit(q, epoch) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', holes: HERE + 'holes.json', cities: HERE + 'cities/', aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? 4 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', holes: HERE + 'holes.json', cities: HERE + 'cities/', aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? (navigator.deviceMemory || 8) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
@@ -187,8 +187,7 @@ async function mount(canvas, o) {
   // The maps of a body stand in every worker, tens of megabytes each: those nobody has asked about for a while go, and come again when needed.
   const used = {}, jobs = {}, coming_ = {}, big = o.lean ? 2048 : 1 << 20;
   const maps = body => coming_[body] = coming_[body] || (async () => {
-    used[body] = performance.now(); const idle = Object.keys(open).filter(b => +b !== body && open[b] === pool.length && !(jobs[b] > 0) && used[b] < used[body] - 8000).sort((a, b) => used[a] - used[b]);
-    while (idle.length > (o.lean ? 0 : 2)) { const b = +idle.shift(); delete open[b]; for (const w of pool) w.postMessage({ close: b }); }
+    used[body] = performance.now(); tidy();
     const b = scene.bodies[body], id = names[body];
     if (b.look === 'rock') {
       const entry = scene.files[id], shape = await fetch(o.solar + id + '/shape.bin'); if (!shape.ok) throw new Error(id + '/shape.bin: ' + shape.status);
@@ -203,6 +202,12 @@ async function mount(canvas, o) {
     open[body] = open[body] || 0;
     const again = setInterval(() => { if (open[body] === undefined) return clearInterval(again); if (open[body] < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) if (q[0] === body) page.wish(...q); else waiting.push(q); }, 30);
   })().finally(() => { delete coming_[body]; });
+  // The workers let go of the maps of a body nobody has looked at for a while: a phone keeps none, a computer the last two.
+  const tidy = () => {
+    const now = performance.now(), v = window.GenesisWorld.view, here = v ? names.indexOf(v.state().body) : 0, idle = Object.keys(open).filter(b => +b !== here && open[b] === pool.length && !(jobs[b] > 0) && used[b] < now - 8000).sort((a, b) => used[a] - used[b]);
+    while (idle.length > (o.lean ? 0 : 2)) { const b = +idle.shift(); delete open[b]; for (const w of pool) w.postMessage({ close: b }); }
+  };
+  setInterval(tidy, 4000);
   const there = body => { used[body] = performance.now(); if (open[body] === undefined) maps(body).catch(e => { console.warn('world: ' + e.message); view.lost = e.message; M._world_bare(body); }); return open[body] === pool.length; };
   const page = {
     lean: !!o.lean,

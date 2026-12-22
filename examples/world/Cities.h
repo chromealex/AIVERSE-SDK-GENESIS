@@ -190,7 +190,7 @@ public:
         open_.clear();
         if (worldHas_!=0x3ff) {
             for (int i=0;i<10;++i) if (!(worldHas_>>i&1) && now_>=worldAsked_[i]) { const Wish w=i<8 ? Wish{Wish::World,i%4,i/4,0} : Wish{Wish::Built,i-8,0,0}; if (ask) { worldAsked_[i]=now_+30; ask(w); } else open_.push_back({1e3,w}); }
-            missing_=1; share_=.5; return;
+            if (began_<0) began_=now_; missing_=1; share_=now_-began_<12 ? .5 : 1; return;      // files that never come do not hold the picture for ever
         }
         const double R=f.radius; const Vec up=planet::normalize(f.eye);
         // The place looked at, not farther than a few heights: detail gathers there.
@@ -317,7 +317,7 @@ private:
     gfx::BufferHandle carPoints_, carIndex_; gfx::ShaderHandle carShader_, carCastShader_; gfx::PipelineHandle carPipe_, carCastPipe_;
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_;
-    std::string error_; double now_=0, share_=1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
+    std::string error_; double now_=0, share_=1, began_=-1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
     gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint32_t frontHas_=0; double frontAsked_=0; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::PipelineHandle flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;

@@ -1026,7 +1026,7 @@ public:
         for (const auto& q:w) { if (room--<=0) break; ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y); }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
-        for (const auto& l:layers) share=std::min(share,l->ready());
+        for (const auto& l:layers) if (l.get()!=cities || hostOf(course.body())==earth) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
     }
     static render::quat quaternion(float3 x, float3 y, float3 z) {
         const float t=x.x+y.y+z.z; render::quat q;
