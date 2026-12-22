@@ -29,6 +29,8 @@ int main() {
         for (int row=eye.r()<3;row<2;++row) for (double c=.03;c<.995;c+=.0137) {
             const double a=rays.angle(row,c), x=c*(Rays::kWidth-1); const int i=int(x); const double t=x-i, h=1./(Rays::kWidth-1); const auto* p=&rays.texels[(std::size_t(row)*Rays::kWidth+std::size_t(i))*4];
             const double y=p[0]*(1+2*t)*(1-t)*(1-t)+p[4]*t*t*(3-2*t)+h*(p[1]*t*(1-t)*(1-t)-p[5]*t*t*(1-t)); near("ray table",y,eye.look(a).turn,2e-4*(1+y));
+            // On to infinity and back from the eye to it: together the whole way, or a disc under the eye tears (the bag of December 22).
+            if (const double back=std::lerp(p[2],p[6],t); row && eye.r()>3 && back<y) near("both ends",y+back,out(1e-15,1/eye.look(a).b),4e-3);
         }
         for (double s=.1;s<6;s+=.31) { const double x=s/(2*kPi)*(Images::kWidth-1); const int i=int(x); const double y=std::lerp(images.texels[std::size_t(i)*4],images.texels[std::size_t(i)*4+4],x-i), a=rays.edge+rays.narrow*std::expm1(y); near("star table",eye.look(a).turn,s,.01); }
     }

@@ -25,6 +25,9 @@ const make=({T,fmt,near2})=>{
   const large=x=>/^(zh|ja)$/.test(T.code)&&x>=1e4?x.toLocaleString(T.locale,{notation:'compact',maximumSignificantDigits:2}):x>=9.995e11?near2(x/1e12)+' '+T('трлн'):x>=9.995e8?near2(x/1e9)+' '+T('млрд'):x>=9.995e5?near2(x/1e6)+' '+T('млн'):x>=1e4?fmt(x/1e3)+' '+T('тыс.'):fmt(x,x<100?1:0);
   const span=s=>s<1e-3?near2(s*1e6)+' '+T('мкс'):s<1?near2(s*1e3)+' '+T('мс'):s<90?near2(s)+' '+T('с'):s<5400?fmt(s/60)+' '+T('мин'):s<172800?fmt(s/3600)+' '+T('ч'):T.n(Math.round(s/86400),'день');
   const circle=d=>d>730?T.n(+(d/365.25).toFixed(1),'год'):d>=2?T.n(+d.toFixed(d<20?1:0),'день'):near2(d*24)+' '+T('ч');
+  // A star in the wheel has the colour of its own heat (atlas/star.js), not that of the Sun: blue at 31 100 K. Paler in the middle, as a bright light is.
+  const disc=k=>{const c=root.GenesisStar?root.GenesisStar.colour(k):[1,1,1],css=w=>`rgb(${c.map(v=>Math.round(255*(v+(1-v)*w)))})`,stop=(at,w,o=1)=>`<stop offset="${at}" stop-color="${css(w)}" stop-opacity="${o}"/>`;
+    return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" width="88" height="88"><radialGradient id="g">${stop(0,.75)}${stop(.6,.35)}${stop(.8,0)}${stop(.84,0,.35)}${stop(1,0,0)}</radialGradient><circle cx="44" cy="44" r="44" fill="url(#g)"/></svg>`);};
   // Gas round a giant goes round in hours and years: it is shown faster; round a hole left by a star in hundredths of a second: slower, as Holes.h pace() does.
   const pace=w=>{const p=w.massSun*4.925491e-6/.4;return w.gas==='none'?1:w.massSun>7e4?Math.max(p,1):p;};
   const words=w=>{const q=w.hole;if(q)Object.assign(w,{title:said(q.name),sub:T(SHORT[q.group]),line:T(KIND[q.group]),about:T(TOLD[q.id]||GROUP[q.group])});
@@ -33,7 +36,7 @@ const make=({T,fmt,near2})=>{
     const all=[];s.holes.forEach((q,i)=>{const km=KM*q.massSun;
       all.push(words({id:q.id,set:'holes',kind:'hole',hole:q,order:i,parent:null,star:[q.ra,q.dec,q.pc*LY],gas:q.gas,massSun:q.massSun,massError:q.massError||0,ly:q.pc*LY,radiusKm:km,starK:q.gas==='hot'?3200:q.gas==='thin'?9500:5772,
         thumb:`hole-${q.gas==='hot'?'hot':q.gas==='none'?'quiet':q.group==='giant'?'disc':'thin'}.webp`,links:q.sources.map(x=>x.url),mate:q.star||null,drawn:q.drawn}));
-      if(q.star)all.push(words({id:q.star.id,set:'holes',kind:'companion',of:q,order:i,parent:q.id,thumb:'solar/sun/thumb.webp',starK:q.star.kelvin,starM:q.star.massSun,radiusKm:q.star.radiusSun*695700,meanC:q.star.kelvin&&Math.round(q.star.kelvin-273.15),hot:6000,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY]}));
+      if(q.star)all.push(words({id:q.star.id,set:'holes',kind:'companion',of:q,order:i,parent:q.id,thumb:disc(q.star.kelvin||5772),starK:q.star.kelvin,starM:q.star.massSun,radiusKm:q.star.radiusSun*695700,meanC:q.star.kelvin&&Math.round(q.star.kelvin-273.15),hot:6000,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY]}));
     });return all;
   }
   function cells(w,cell){

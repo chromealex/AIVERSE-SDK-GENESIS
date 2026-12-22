@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
     const auto color=target(gfx::PixelFormat::RGBA16F), depth=target(gfx::PixelFormat::Depth), shot=target(gfx::PixelFormat::RGBA8); bool saved=false;
     for (int i=0;i<2;++i) {
         const auto t0=std::chrono::steady_clock::now(); dev->beginFrame(W,H);
-        std::vector<gw::HoleLamp> lamps; if (const char* e=std::getenv("LAMP")) { double x=0, y=0, z=0, a=0; std::sscanf(e,"%lf,%lf,%lf,%lf",&x,&y,&z,&a); lamps.push_back({Vec{x,y,z}*(s.metre*1e6),s.metre*1e6*std::sin(a*rad),{1,.95f,.88f}}); }
+        std::vector<gw::HoleLamp> lamps; if (const char* e=std::getenv("LAMP")) { double x=0, y=0, z=0, a=0; std::sscanf(e,"%lf,%lf,%lf,%lf",&x,&y,&z,&a); lamps.push_back({Vec{x,y,z}*(s.metre*1e6),s.metre*1e6*std::sin(a*rad),{.73f,.99f,1.7f}}); }
         holes.look(*dev,0,out*(r*s.metre),turn,lamps,1000);
         holes.prepare(*dev,camera,W,H,sky,gw::Axes{},{});
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); if (holes.on()) holes.draw(*dev,camera,W,H,sky,gw::Axes{},{}); dev->endPass();

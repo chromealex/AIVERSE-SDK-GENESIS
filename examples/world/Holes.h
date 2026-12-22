@@ -147,7 +147,8 @@ private:
         const auto& s=*now_; const double heat=s.watts>0 ? std::pow(3*s.watts/(8*hole::kPi*5.670374e-8*.057*s.metre*s.metre),.25) : 0;
         u.size[2]=float(s.crowd*(1-course::smooth(std::log(3e4),std::log(kFar),std::log(std::max(from_,1.))))); u.size[3]=asp;
         u.gas[0]=float(s.gas); u.gas[1]=float(s.inner); u.gas[2]=float(s.outer);
-        u.gas[3]=s.gas==HoleSpec::Thin ? float(1.3/warm(heat*.488)) : 1; u.heat[0]=float(heat); u.heat[1]=s.metre>1e11 ? 1.f : 0.f; u.heat[2]=float(eyes()); u.heat[3]=float(kCycle);
+        const double open=s.metre>1e11 ? 1 : std::clamp(std::pow(std::max(madeR_,1.)/60,.3),.55,6.);      // the eye opens far out on a wide disc, where the gas is cooler and dimmer
+        u.gas[3]=s.gas==HoleSpec::Thin ? float(1.3*open/warm(heat*.488)) : 1; u.heat[0]=float(heat); u.heat[1]=s.metre>1e11 ? 1.f : 0.f; u.heat[2]=float(eyes()); u.heat[3]=float(kCycle);
         const float dense=s.crowd>0 ? u.size[2]/float(s.crowd) : 0; const double d=length(lamp_.at); if (d>0) { put(u.lamp,normalize(lamp_.at),std::asin(std::min(lamp_.radius/d,1.))); std::copy_n(lamp_.light,3,u.light); }
         const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}};
         // In another galaxy there is no Milky Way, only the stars of its middle.
@@ -298,7 +299,7 @@ vec4 ray(float aside,float fine,float px){
     if(uSize.z>0.)m+=clouds(far,wide)*uSize.z;
     vec3 bend=shifted(1./E); l=m*bend;
     if(uLamp.w>0.){ float x=2.*asin(min(length(far-uLamp.xyz)*.5,1.)), R=max(uLamp.w,uBack.w*.8), y=x/R, soft=max(px*max(across,along),1e-7)/R, mu=sqrt(max(1.-y*y,0.));       // the star beside: darker at its rim; around it what a lens adds
-      l+=bend*uLight.rgb/(1.+soft*soft)*(mix(2.,1.05,smoothstep(.02,.2,R))*smoothstep(1.+soft,1.-soft,y)*(1.-.6*(1.-mu))+.5*exp(-max(x-R,0.)*1.6/min(R,.02))+.012*exp(-max(x-R,0.)*7.)); }
+      l+=bend*uLight.rgb/(1.+soft*soft)*(mix(2.,.55,smoothstep(.02,.25,R))*smoothstep(1.+soft,1.-soft,y)*(1.-.6*(1.-mu))+.5*exp(-max(x-R,0.)*1.6/min(R,.02))+.012*exp(-max(x-R,0.)*7.)); }
     c+=(1.-cover)*l*smoothstep(0.,1.,rim/max(px*.7*fine,1e-9)); }
   return vec4(c,cover); }
 void main(){
