@@ -717,7 +717,8 @@ class View {
   /* ----- a planet ----- */
   async show(maps) {
     const token = this.token = {}; maps = this.from = maps.replace(/\/?$/, "/");
-    const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
+    const get = async (n, how) => { let r = await fetch(maps + n).catch(() => null); if (!r || r.status > 499) { await new Promise(ok => setTimeout(ok, 1200)); r = await fetch(maps + n); }      // the host sometimes answers 503: one more try
+      if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life0, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const life = await thaw(life0, ground, g.warmC); const seen = g.color === "measured" ? await image("color.jpg") : null;
     await this.begun; await this.built();
@@ -798,6 +799,7 @@ class View {
     if (this.sea) this.sea.leave(true); this.speed = 0; this.flick = null; const far = this.far || this.R * 5; this.climb = { t: 0, top: clamp(Math.log(far / this.cam.dist) / (quick ? 1.1 : 2.2), 1.2, quick ? 12 : 6), quick }; this.toDay = !quick && !this.g.locked; this.still = false; this.wake(); return this;
   }
   go(o) {
+    this.cut = this.time;     // put down at once, not flown: animals may come with the ground
     this.settled(); if (this.sea) this.sea.leave(); if (o.depth !== undefined) { this.dive(o); return this; }
     this.slots = {};
     const c = this.cam; if (o.lat !== undefined || o.lon !== undefined) { c.dir = dirOf(o.lat !== undefined ? o.lat : latOf(c.dir), o.lon !== undefined ? o.lon : lonOf(c.dir)); this.orbit = false; }
