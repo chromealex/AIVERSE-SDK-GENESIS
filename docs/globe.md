@@ -5,7 +5,7 @@
 
 ```sh
 genesis_globe '{"planet":"toi-700d"}' OUT                                         # 2–3 МБ, 3–8 с
-genesis_globe '{"planet":"earth"}' OUT --relief examples/planets/earth-relief.bin  # материки по измерениям
+genesis_globe '{"planet":"earth"}' OUT --relief examples/planets/earth-relief.bin --color examples/planets/earth-color.jpg --cover examples/planets/earth-cover.jpg  # материки, леса и пустыни по измерениям
 genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin --color examples/planets/mars-color.jpg
 ```
 
@@ -23,14 +23,19 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 | Минералы и цвет грунта, снег, дюны | Тон грунта внутри одной породы |
 
 Наблюдать поверхность экзопланет нельзя: подпись `view.caption` каждый раз говорит, что условно. У Земли
-рельеф измерен (NASA, 8 бит, шаг 24,8 м; береговая линия по маске суши, глубины по палитре ETOPO1), климат,
-леса и облака посчитаны моделью.
+рельеф измерен (NASA, 8 бит, шаг 24,8 м; береговая линия по маске суши, глубины по палитре ETOPO1), леса, травы,
+ледники и цвет пустынь сняты спутниками; климат и облака посчитаны моделью.
 
-| Планета | По измерениям | Источник (USGS Astrogeology, общественное достояние) |
+| Планета | По измерениям | Источник (карты USGS Astrogeology в общественном достоянии) |
 |---|---|---|
+| Земля | доли деревьев, трав и льда | ESA WorldCover 2021 v200, 10 м; в карте шаг 20 км. Антарктиды в данных нет, она покрыта льдом |
+| Земля | цвет голого грунта | композит Copernicus Sentinel-2 из того же набора; в карте шаг 10 км, под растениями средний цвет почвы |
 | Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м |
 | Марс | цвет поверхности, полярные шапки | Viking Global Color Mosaic, 925 м; в карте шаг 5 км |
 | Венера | рельеф | Magellan Global Topography, 4641 м; 8 % пробелов закрыты соседними высотами |
+
+Карты Земли собирает `tools/site/earth_cover.py`. Лицензия CC BY 4.0, указывать обязательно: © ESA WorldCover
+project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
 
 Мозаика Viking сдвинута в синий, поэтому тон восстановлен по красному каналу: светлые и тёмные области
 измерены, оттенок подобран. Поверхность Венеры из космоса не видна: с орбиты показаны облака, их рисунок
@@ -43,7 +48,7 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 |---|---|
 | `globe.json` | числа планеты: радиус, воздух, звезда, доли моря, льда, облаков, цвета грунта и листьев |
 | `height.bin` | высоты 2048 × 1024, `int16`: метры / 2 над морем, метры / 8 под ним; разности по строке, zlib |
-| `life.jpg` | деревья, травы, лёд |
+| `life.jpg` | деревья, травы, лёд; с `--cover` измеренные |
 | `ground.jpg` | рыхлый песок, тёплый месяц, тон грунта |
 | `clouds.jpg` | плотные облака, перистые |
 | `color.jpg` | измеренный цвет поверхности, корень из отражения; только с `--color` |
@@ -57,13 +62,27 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 
 ## Просмотрщик
 
-На живых планетах у земли стоят деревья и трава: место, размер и цвет берутся из карт и плана растений модели.
-Сами растения построены в Blender (`tools/blender/foliage.py`, `plants.py`): лиственные, хвойные, пальмы и кусты в
-трёх степенях подробности, листья сняты в бесцветный атлас, цвет даёт план планеты. Файлы лежат в папке `plants/`
-рядом с `orbit.js` (2,6 МБ) и загружаются только при спуске ниже 90 км; другое место задаёт `plants` в настройках.
+На живых планетах стоят леса, от травы под ногами до горизонта. Их ведёт `examples/atlas/forest.js`, слой рядом с `orbit.js`.
+
+| Что | Откуда |
+|---|---|
+| Где лес | Доля деревьев из карт модели; рощи и поляны рисованные. Гуще в низинах и у воды, реже на крутых склонах, нет там, где лето холоднее 7 °C |
+| Какие деревья | Главный вид, рост, крона и цвет листа из плана растений модели; один-два спутника и возраст условные |
+| Ближе 24 крон | Модели в трёх степенях подробности |
+| До нескольких километров | Карточки: каждая модель при загрузке снимается с 8 сторон и 3 высот, свет тот же |
+| Дальше | Земля сама получает цвет, высоту и неровность крон |
+
+У каждого дерева есть своё место на решётке планеты и свой номер; оно стоит, если номер меньше густоты леса в этом
+месте. Поэтому с любой высоты стоят одни и те же деревья. У опушек деревья моложе, между взрослыми растёт подрост.
+
+Дуб, ель и куст сделаны в Terra (движок AIVERSE), пальма и пучки травы в Blender (`tools/blender/foliage.py`,
+`plants.py`). Листья бесцветные, цвет даёт план планеты. Файлы лежат в `plants/` рядом с `orbit.js` и загружаются при
+спуске ниже 90 км, только нужные виды; другое место задаёт `plants` в настройках.
 
 ```sh
-python3 tools/blender/plants.py WORK --web examples/atlas/plants   # нужен пакет bpy; около 3 минут
+npm i meshoptimizer && node tools/plants/decode.mjs trees.glb WORK    # деревья из GLB, который пишет Terra
+python3 tools/plants/pack.py WORK examples/atlas/plants
+python3 tools/blender/plants.py WORK --web examples/atlas/plants      # пальма и трава; нужен пакет bpy, около 3 минут
 ```
 
 ```js
@@ -108,6 +127,53 @@ Chrome, спускается колесом до травы и печатает 
 Картинка обработана, как снимок: баланс белого частично убирает цвет звезды и воздуха, вид из космоса
 очищен от части дымки, издалека рельеф подчёркнут тенью.
 
+## Грунт вблизи
+
+Всё, что мельче пятидесяти метров, рисует слой `examples/atlas/ground.js`, один на все твёрдые тела. Приближение только добавляет
+детали: место каждого камня и зерна взято из решётки на планете, а не из зума.
+
+- **Образцы** сняты с настоящих моделей (`tools/blender/ground.py`): рябь песка, галька, комья почвы, плиты лавы, скала,
+  лунный реголит, песчинки, пыль, кристаллы. Они ложатся в трёх размерах: метры, ладонь, монета. Копии повёрнуты и сдвинуты клетка за
+  клеткой, поэтому узор не повторяется. Два больших размера входят в сам рельеф (`height.end`): плиты и галька загораживают
+  друг друга и бросают тень. Мелкие зёрна добавляет пиксель экрана.
+- **Камни** — двенадцать моделей из того же скрипта, от 2 см до 7 м, в пяти степенях подробности. Где лежит камень, насколько там каменисто
+  и какой высоты грунт, считает шейдер высот; камера стоит на камне, а не внутри него.
+- **Склоны** круче 37° — голая скала, образцы ложатся на них сбоку и не растягиваются.
+
+Что лежит на теле, решает `bodyOf` по `globe.json`:
+
+| Тело | Рыхлое | Обычное | Голое | Откуда |
+|---|---|---|---|---|
+| Венера | щебень | плиты | плиты | снимки Венеры-9, -10, -13, -14: плиты и камни, мало грунта |
+| Марс и сухие миры с воздухом | песок с рябью | галька в пыли | слоистые плиты | снимки марсоходов |
+| Живые и влажные миры | песок | почва с трещинами | скала | условно |
+| Без воздуха (меньше 60 Па) | реголит | реголит | скала | снимки с Луны |
+
+Другой выбор задаёт `look` в `globe.json`: `{"look": {"loose": "sand", "plain": "pebbles", "bare": "slabs", "stones": [3, 1, 4], "stony": 0.5,
+"dust": 0.5, "largest": 4}}` (`stones` — доли угловатых, окатанных и плоских камней). Какой именно камень лежит в точке, нарисовано, а не
+измерено.
+
+Файлы лежат в папке `ground/` рядом с `orbit.js` (6,6 МБ); тело берёт из них 3–4 МБ, и только ниже 20 км.
+
+```sh
+python3 tools/blender/ground.py examples/atlas/ground   # нужен пакет bpy; около 10 минут, --only sand,rock для части
+```
+
+## Вода
+
+Поверхность морей живёт в `examples/atlas/water.js`, рядом с `orbit.js`. Волны считаются из спектра ветровых волн
+Elfouhaily (1997) и зыби, преобразованием Фурье на видеокарте, в пяти полосах длин от 2,3 км до сантиметра. Ветер и
+тяжесть берутся из `globe.json` планеты. Полоса появляется, когда её волны становятся видны, остальные при этом не
+меняются: на подлёте детали только добавляются. Волны, которых ещё не видно, дают шероховатость, от неё с орбиты
+получается блик звезды.
+
+Вода отражает небо планеты и преломляет настоящее дно: под мелкой водой видны песок, камни и сетка света. У берега волны
+встают, рушатся и оставляют пену и мокрый песок. Камера качается на волнах. Открытое море над глубоким дном не печёт
+своих участков, они общие. При «меньше движения» в системе волны стоят. Погружение под воду берёт ту же поверхность:
+`glsl.waves`, `waves(view)`, `t.bed`.
+
+Прозрачность воды одна на все планеты (чистый океан), приливов и течений нет, прибой нарисован по глубине, а не решён.
+
 ## Ограничения
 
 - Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы, даже на Земле.
@@ -124,3 +190,18 @@ view option `layers`), registers itself in `window.GenesisLayers` and brings pie
 height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
 The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
 `node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
+
+## Close to the ground: precision and shadows
+
+A float keeps a height of kilometres to a quarter of a millimetre, and a hand's breadth over the ground that shows. So
+
+- the heights of a tile count from its own level `t.base` (`uBase` in the shaders; the height itself is `t.tex[0]` + `t.base`);
+- the waves over 100 m are a parabola through nine points of a tile smaller than 3 m;
+- the push of the first two octaves (`warp`) comes in doubles for tiles smaller than 100 m: `cell` and `x` of the slot `height.octave` hold it, `uCell[k]` and `uFrac[k]` are the places without it;
+- the ray of a pixel is taken through the near plane: at the far one `w` rounds to zero and the picture was black.
+
+A cascade of the shadows is a box 16 times as deep as it is wide. What stands nearer to the sun is pressed onto its lid
+(`flat()` around the vertex shader); own models of a layer do the same: `gl_Position.z=max(gl_Position.z,-gl_Position.w)`.
+Ground beside the picture casts too (`this.casters`). The light of the sky (`uSkyE`) carries the colour of the star.
+
+`tools/bench/orbit_webkit.swift` walks down to 2 cm in Safari's engine and fails on a black picture.
