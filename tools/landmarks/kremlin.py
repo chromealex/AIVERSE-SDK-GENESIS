@@ -219,7 +219,7 @@ def tsar(B, at):
 
 
 def mausoleum(B):
-    at = (41.5, 161.6); red, black = srgb('#552826'), srgb('#1b1c1f'); s = 'paint'; g = 1.
+    at = (41.5, 161.6); red, black = srgb('#442b29'), srgb('#242427'); s = 'concrete'; g = 1.
     z = 0.
     for w, h, color in ((25.0, 1.4, black), (24.0, 3.6, red), (21.0, .9, black), (20.0, 1.7, red), (16.8, 1.5, red), (13.6, 1.4, red), (10.6, 1.2, red)):
         B.prism(square(at, w), z, z + h, s, color); z += h
