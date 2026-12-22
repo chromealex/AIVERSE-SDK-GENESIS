@@ -9,7 +9,7 @@ from craft_data import words
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ROOT / "examples/places"
-KINDS = {"ship", "air", "tech", "volcano", "quake", "impact"}
+KINDS = {"ship", "air", "tech", "volcano", "seamount", "quake", "impact"}
 DATE = re.compile(r"-?\d{4,}(-\d{2}(-\d{2})?)?$")
 
 
@@ -43,7 +43,7 @@ def check(p, seen, said):
     assert p.get("parts") or p["seeKm"] > 0, where + ": how far the camera stops"
     for q in p.get("parts") or []:
         assert p["depthM"] > 0 and len(q["eye"]) == len(q["look"]) == 3 and q["eye"][1] > 1, where
-        assert metres(at, q if "lat" in q else at) < 900, where + ": outside the level bed of sea.js"
+        assert p.get("layer") or metres(at, q if "lat" in q else at) < 900, where + ": outside the level bed of sea.js"
         assert math.dist(q["eye"], q["look"]) < 160, where
         if "model" in q:   # without one a layer of its own draws the place
             bounds(q["model"])
@@ -58,7 +58,13 @@ def main():
     seen, said = set(), set()
     for p in data["places"]:
         check(p, seen, said)
-    wrecks = [p for p in data["places"] if p.get("parts")]
+    wrecks = [p for p in data["places"] if p.get("parts") and "layer" not in p]
+    volcanoes = {v[0]: (float(v[1]), float(v[2])) for v in re.findall(r'\{\.id="([a-z0-9-]+)",\.lat=([-\d.]+),\.lon=([-\d.]+)', (ROOT / "examples/planet/Volcanoes.h").read_text("utf-8"))}
+    for p in data["places"]:   # a card of a submarine volcano leads to one that is drawn
+        if p["kind"] == "seamount":
+            assert p["layer"] == "vents" and p["id"] in volcanoes, p["id"]
+            lat, lon = volcanoes[p["id"]]
+            assert metres(p["at"], {"lat": lat, "lon": lon}) < 3000, p["id"]
     room = int(re.search(r"DEEPS = (\d+)", (ROOT / "examples/atlas/sea.js").read_text("utf-8")).group(1))
     for p in wrecks:   # places.js hands over the nearest ones
         assert sum(metres(p["at"], q["at"]) < 5e4 for q in wrecks) <= room, p["id"] + ": too many measured depths side by side"

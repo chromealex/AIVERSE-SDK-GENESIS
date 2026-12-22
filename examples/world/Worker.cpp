@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
+#include "../planet/VentPlaces.h"
 #include "Meadow.h"
 #include "Sheet.h"
 #include "../planet/Scree.h"
@@ -31,6 +32,7 @@ constexpr Grow kGrow[]{
     {"stones",planet::Scree::grow},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
+    {"vents",planet::growVents},
 };
 std::vector<std::uint8_t> grown;
 }
@@ -49,7 +51,7 @@ EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std
 }
 /// Measured heights of a body that world_open() made, files as planet/Heights.h takes them. 0: they do not open.
 EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m, const std::uint8_t* geoid, int g) {
-    auto* ground=dynamic_cast<planet::Ground*>(bodies[std::size_t(body)].get()); if (!ground) return 0;
+    auto* ground=planet::groundOf(bodies[std::size_t(body)].get()); if (!ground) return 0;
     auto h=std::make_unique<planet::Heights>(120);
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);

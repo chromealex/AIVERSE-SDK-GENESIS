@@ -336,6 +336,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Volcanoes of the sea floor and what stands on them (docs/volcanoes.md).
+    add_executable(sea_volcanoes tests/SeaVolcanoes.cpp)
+    add_test(NAME sea_volcanoes COMMAND sea_volcanoes)
+    set_tests_properties(sea_volcanoes PROPERTIES TIMEOUT 300)
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")

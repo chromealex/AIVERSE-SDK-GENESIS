@@ -1,6 +1,7 @@
 #pragma once
 // Where the mouths, chimneys and lobes of lava of a volcano stand, to the centimetre: worked out by the worker that has the ground
 // and sent to the viewer's layer (examples/world/Vents.h) as bytes. No renderer.
+#include "Ground.h"
 #include "Seabed.h"
 #include <cstring>
 
@@ -17,6 +18,17 @@ struct VentThing {
     float at[3], size, turn, seed;
     std::int32_t kind=0;
 };
+
+/// The measured ground under the sea bed and the volcanoes, for whoever hands it heights.
+inline Ground* groundOf(Surface* s) {
+    for (;s;) {
+        if (auto* g=dynamic_cast<Ground*>(s)) return g;
+        if (auto* b=dynamic_cast<Seabed*>(s)) s=const_cast<Surface*>(&b->land());
+        else if (auto* v=dynamic_cast<Volcanoes*>(s)) s=const_cast<Surface*>(&v->land());
+        else return nullptr;
+    }
+    return nullptr;
+}
 
 /// Level of the tiles by which the clusters are asked for: about 10 km wide on the Earth.
 inline int ventLevel(double radius) { return std::max(0,int(std::lround(std::log2(radius*kPi/2/10000)))); }
