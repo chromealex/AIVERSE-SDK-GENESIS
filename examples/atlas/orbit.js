@@ -873,9 +873,11 @@ class View {
   lend(t) { if (this.dry) return null; for (const [, l] of this.layers) { const x = l.lend && l.lend(this, t); if (x) return x; } return null; }
   // Bakes a tile. Its height comes back later; until then it stands where its parent does.
   ready(t) {
-    const hr = Math.min(t.rad * .7, 4500) + .3 + this.treeTop, slow = this.instant || this.o.manual; if (t.level > 5 && slow && !(t.parent && t.parent.lent)) { t.h0 = this.height(t.c, Math.max(t.edge * 8, .1)); t.hr = hr; }
-    this.bake(t); if (t.level > 5 && !slow && !t.lent) { const x = t.tex; this.px = EDGE + INNER / 2; this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.bakeF); this.later(v => { if (t.tex === x) { t.h0 = v[0] + t.base; t.hr = hr; } }); this.px = 0; }
+    const hr = Math.min(t.rad * .7, 4500) + .3 + this.treeTop, slow = this.instant || this.o.manual; this.bake(t); if (t.level <= 5 || t.lent) return;
+    const x = t.tex, gl = this.gl, put = v => { if (t.tex !== x) return; t.h0 = v[0] + t.base; t.hr = hr; this.heir(t); }; gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF);
+    if (slow) { const v = new Float32Array(4); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(EDGE + INNER / 2, EDGE + INNER / 2, 1, 1, gl.RGBA, gl.FLOAT, v); put(v); } else { this.px = EDGE + INNER / 2; this.later(put); this.px = 0; }
   }
+  heir(t) { if (t.kids) for (const k of t.kids) if (!k.tex) { k.h0 = t.h0; k.hr = t.hr; this.heir(k); } }           // those not made yet stand where their parent does
   // Forgets the tiles finer than so many metres a pixel: a layer has something new to put on them.
   forget(texel) { const f = t => { if (t.kids) { if (t.texel < texel) { t.kids.forEach(k => this.release(k)); t.kids = null; } else t.kids.forEach(f); } }; this.roots.forEach(f); this.probes.clear(); this.still = false; }
   release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; this.each("forget", t); if (t.tex) { if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; } if (t.land) { this.gl.deleteTexture(t.land.tex); t.land = null; } t.gone = true; }
@@ -888,9 +890,10 @@ class View {
     const sun = this.sunDir, side = this.casts() && ahead === 1 ? 27 * Math.max(this.altitude, this.cam.dist * .35) : 0, cast = [], late = []; let lack = 0;
     const aside = (t, rel, d, rad) => { if (!side || t.level < 6) return; const a = dot(rel, sun); if (a < -rad - side || Math.sqrt(Math.max(d * d - a * a, 0)) > rad + side) return; t.used = this.tick; if (t.tex) cast.push(t); else late.push(t); };
     const visit = t => {
-      const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75 - (t.h0 === undefined ? top : 0), this.close); t.used = this.tick;   // a large tile has no height of its own yet: on Ceres the ground is 40 km above the sphere
+      const old = t.tex && t.on !== undefined && this.lands && t.on !== this.landOf(t), dim = t.h0 === undefined || old;   // measured heights came after the tile was made: where it stood says nothing any more. Taken at its word it would be out of the picture for good, a black hole in the ground
+      const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (dim ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75 - (dim ? top : 0), this.close); t.used = this.tick;   // a large tile has no height of its own yet: on Ceres the ground is 40 km above the sphere
       if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { aside(t, rel, d, rad); return true; }
-      if (this.landWait(t, ahead > 1 && len(rel) > t.size * 1.5 + this.altitude * .2) && !t.tex) { held++; return false; } if (!t.tex) { want.push(t); return false; } if (t.on !== undefined && this.lands && t.on !== this.landOf(t)) redo.push(t);
+      if (this.landWait(t, ahead > 1 && len(rel) > t.size * 1.5 + this.altitude * .2) && !t.tex) { held++; return false; } if (!t.tex) { want.push(t); return false; } if (old) redo.push(t);
       const px = t.edge / t.d * k * clamp(Math.sqrt(2.2 * this.altitude / t.d), .5, 1);   // ground seen edge-on needs fewer texels
       if (px > 1 && t.level < 24 && t.edge > .0012) {
         if (!t.kids) t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const n = this.tile(t.face, t.level + 1, t.x * 2 + a, t.y * 2 + b, t); n.h0 = t.h0; n.hr = t.hr; return n; });
