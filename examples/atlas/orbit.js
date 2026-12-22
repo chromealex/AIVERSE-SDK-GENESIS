@@ -353,7 +353,8 @@ void main(){
     col*=1.+curv*mix(.22,.05,snow)+(B.z-.5)*mix(.75,.10,snow);
   }
   /*@color.end*/
-  oHeight=water?wl-uBase:level+c.y; oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat); oKeep=keep;
+  oHeight=water?wl-uBase:level+c.y; { vec2 q=gl_FragCoord.xy; N+=(fract(52.9829189*fract(vec3(dot(q,vec2(.06711056,.00583715)),dot(q+47.,vec2(.00583715,.06711056)),dot(q+91.,vec2(.0531,.0397)))))-.5)/512.; }   // ten bits a side: under a low light their steps drew a weave
+  oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat); oKeep=keep;
 }`;
 const Lamp = window.GenesisLamp, TORCH = Lamp ? Lamp.GLSL : `
 const vec3 uTorch=vec3(0); float torchBeam(vec3 p){ return 0.; } vec3 torchOn(vec3 p,vec3 n,vec3 alb){ return vec3(0); } vec3 torchShine(vec3 p,vec3 n,float sharp){ return vec3(0); }
@@ -832,10 +833,10 @@ class View {
       e.patch(t, t.edge * 2).then(m => { t.asking = false; if (this.lands !== e || t.gone || this.dead) return; if (m.late) t.again = 0; else t.land = { t, tex: this.texture(window.GenesisHeights.SIDE, window.GenesisHeights.SIDE, this.gl.RG32F, this.gl.RG, this.gl.FLOAT, m.data, { nearest: true }), step: m.step, finer: m.finer, level: levelOf(m.data) }; if (t.land) { this.probes.clear(); if (this.sea) for (const p of [this.sea.probes, this.sea.wet && this.sea.wet.probes]) p && p.clear(); this.still = false; this.wake(); } }, () => { t.asking = false; t.again = performance.now() + 12000; }); }
     return t.asking && now - t.asked < 1500 && !this.instant;
   }
-  landOf(t) { // the closest heights to a tile, or to a place given as a tile without a size
-    if (!this.lands) return null; if (t.level !== undefined) { while (t && !t.land) t = t.parent; return t ? t.land : null; }
+  landOf(t) { // the closest heights to a tile; to a place given as a tile without a size those the picture there is made of: one stands on what one sees
+    if (!this.lands) return null; if (t.level !== undefined && t.parent) { while (t && !t.land) t = t.parent; return t ? t.land : null; }
     const F = FACES[t.face], u = (dot(t.q0, F[1]) + 1) / 2, v = (dot(t.q0, F[2]) + 1) / 2; let at = this.roots[t.face], best = null;
-    for (let k = 1; at; k++) { if (at.land) best = at.land; const n = 2 ** k, x = clamp(Math.floor(u * n), 0, n - 1), y = clamp(Math.floor(v * n), 0, n - 1); at = at.kids && at.kids[(x & 1) + (y & 1) * 2]; } return best;
+    for (let k = 1; at; k++) { if (at.tex && !at.lent && at.on !== undefined) best = at.on; else if (at.land) best = at.land; const n = 2 ** k, x = clamp(Math.floor(u * n), 0, n - 1), y = clamp(Math.floor(v * n), 0, n - 1); at = at.kids && at.kids[(x & 1) + (y & 1) * 2]; } return best;
   }
   landUniforms(t) {
     const L = this.landOf(t); t.on = L; this.f("uLandOn", L ? 1 : 0); this.f("uShore", this.wet && this.g.relief === "measured" ? 1 : 0); this.tex("uLand", L ? L.tex : this.hTex); if (!L) return;
@@ -906,9 +907,11 @@ class View {
   lend(t) { if (this.dry) return null; for (const [, l] of this.layers) { const x = l.lend && l.lend(this, t); if (x) return x; } return null; }
   // Bakes a tile. Its height comes back later; until then it stands where its parent does.
   ready(t) {
-    const hr = Math.min(t.rad * .7, 4500) + .3 + this.treeTop, slow = this.instant || this.o.manual; if (t.level > 5 && slow && !(t.parent && t.parent.lent)) { t.h0 = this.height(t.c, Math.max(t.edge * 8, .1)); t.hr = hr; }
-    this.bake(t); if (t.level > 5 && !slow && !t.lent) { const x = t.tex; this.px = EDGE + INNER / 2; this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.bakeF); this.later(v => { if (t.tex === x) { t.h0 = v[0] + t.base; t.hr = hr; } }); this.px = 0; }
+    const hr = Math.min(t.rad * .7, 4500) + .3 + this.treeTop, slow = this.instant || this.o.manual; this.bake(t); if (t.level <= 5 || t.lent) return;
+    const x = t.tex, gl = this.gl, put = v => { if (t.tex !== x) return; t.h0 = v[0] + t.base; t.hr = hr; this.heir(t); }; gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF);
+    if (slow) { const v = new Float32Array(4); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(EDGE + INNER / 2, EDGE + INNER / 2, 1, 1, gl.RGBA, gl.FLOAT, v); put(v); } else { this.px = EDGE + INNER / 2; this.later(put); this.px = 0; }
   }
+  heir(t) { if (t.kids) for (const k of t.kids) if (!k.tex) { k.h0 = t.h0; k.hr = t.hr; this.heir(k); } }           // those not made yet stand where their parent does
   // Forgets the tiles finer than so many metres a pixel: a layer has something new to put on them.
   forget(texel) { const f = t => { if (t.kids) { if (t.texel < texel) { t.kids.forEach(k => this.release(k)); t.kids = null; } else t.kids.forEach(f); } }; this.roots.forEach(f); this.probes.clear(); this.still = false; }
   release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; this.each("forget", t); if (t.tex) { if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; } if (t.land) { this.gl.deleteTexture(t.land.tex); t.land = null; } t.gone = true; }
@@ -921,9 +924,10 @@ class View {
     const sun = this.sunDir, side = this.casts() && ahead === 1 ? 27 * Math.max(this.altitude, this.cam.dist * .35) : 0, cast = [], late = []; let lack = 0;
     const aside = (t, rel, d, rad) => { if (!side || t.level < 6) return; const a = dot(rel, sun); if (a < -rad - side || Math.sqrt(Math.max(d * d - a * a, 0)) > rad + side) return; t.used = this.tick; if (t.tex) cast.push(t); else late.push(t); };
     const visit = t => {
-      const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75 - (t.h0 === undefined ? top : 0), this.close); t.used = this.tick;   // a large tile has no height of its own yet: on Ceres the ground is 40 km above the sphere
+      const old = t.tex && t.on !== undefined && this.lands && t.on !== this.landOf(t), dim = t.h0 === undefined || old;   // measured heights came after the tile was made: where it stood says nothing any more. Taken at its word it would be out of the picture for good, a black hole in the ground
+      const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (dim ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75 - (dim ? top : 0), this.close); t.used = this.tick;   // a large tile has no height of its own yet: on Ceres the ground is 40 km above the sphere
       if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { aside(t, rel, d, rad); return true; }
-      if (this.landWait(t, ahead > 1 && len(rel) > t.size * 1.5 + this.altitude * .2) && !t.tex) { held++; return false; } if (!t.tex) { want.push(t); return false; } if (t.on !== undefined && this.lands && t.on !== this.landOf(t) || this.each("stale", t)) redo.push(t);
+      if (this.landWait(t, ahead > 1 && len(rel) > t.size * 1.5 + this.altitude * .2) && !t.tex) { held++; return false; } if (!t.tex) { want.push(t); return false; } if (old || this.each("stale", t)) redo.push(t);
       const px = t.edge / t.d * k * clamp(Math.sqrt(2.2 * this.altitude / t.d), .5, 1);   // ground seen edge-on needs fewer texels
       if (px > 1 && t.level < 24 && t.edge > .0012) {
         if (!t.kids) t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const n = this.tile(t.face, t.level + 1, t.x * 2 + a, t.y * 2 + b, t); n.h0 = t.h0; n.hr = t.hr; return n; });
@@ -944,7 +948,7 @@ class View {
     }
     if (this.half) this.fading = true;
     // Heights that came late: the tile is made again and fades in over its parent.
-    const redo = this.redo; for (const t of redo) { if (!t.tex || t.gone) continue; if (!this.instant && (performance.now() > deadline || baked >= this.room)) { this.fading = true; break; } this.each("forget", t); if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; this.ready(t); t.from = this.time; baked++; }
+    const redo = this.redo; if (redo.length && this.lands) this.probes.clear(); for (const t of redo) { if (!t.tex || t.gone) continue; if (!this.instant && (performance.now() > deadline || baked >= this.room)) { this.fading = true; break; } this.each("forget", t); if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; this.ready(t); t.from = this.time; baked++; }
     // What only throws shadows comes after what is seen.
     if (!this.pending && this.late.length) { let n = 0; for (const t of this.late) { if (this.half) break; this.make(t); n++; baked++; if (this.instant ? false : performance.now() > deadline || baked >= this.room) break; } if (n < this.late.length) this.fading = true; sel = this.select(); if (this.instant && this.late.length) this.pending = 1; }
     // Time left: what the next step down or a turn will show is made before it is asked for, so nothing arrives late.
@@ -970,7 +974,7 @@ class View {
   setup() {
     this.fit();
     // In orbit the planet sits where the page wants it; coming down, the target moves to the middle.
-    const cam = this.cam, R = this.R, a = this.anchor, asp = this.w / this.h, fov = .62, th = Math.tan(fov / 2); let ox = 0, oy = 0;
+    const cam = this.cam, R = this.R, a = this.anchor, asp = this.w / this.h, fov = .62, th = this.ride && this.ride.th || Math.tan(fov / 2); let ox = 0, oy = 0;
     if (this.orbit) { const rad = Math.max(a.radius * 2 * th, .02), s = Math.sin(Math.atan(rad)); this.far = R / s - R; cam.dist = this.far * Math.exp(this.o.manual ? 0 : this.slack); }
 { const far = this.far || R * 5, to = this.orbit ? 1 : smooth(Math.log(far * .12), Math.log(far * .6), Math.log(cam.dist)), d = this.shift === null || this.o.manual ? 0 : to - this.shift; this.drift = Math.abs(d) > .002; this.shift = this.drift ? this.shift + d * .12 : to; }
     ox = (a.x - .5) * 2 * this.shift; oy = (.5 - a.y) * 2 * this.shift;
@@ -1097,7 +1101,7 @@ class View {
   // The way down waits a little for the ground it leads to.
   glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const m = 6 * dt * clamp(1.3 - (this.pending || 0) / 90, .3, 1), f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -m, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
   coast(dt) { const f = this.flick; if (!f || !f.free) return false; const k = Math.exp(-dt * 3.2); if (Math.hypot(f.x, f.y) < 12 || !this.g) { this.flick = null; return false; } this.pan(f.x * dt, f.y * dt); f.x *= k; f.y *= k; return true; }   // the planet keeps turning after the hand lets go
-  keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; if (this.sea && this.sea.on) return this.sea.swim(k, dt); const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
+  keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; if (this.sea && (this.sea.on ? true : this.sea.fly(k, dt))) return this.sea.on ? this.sea.swim(k, dt) : true; const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
     if (k.has("KeyW")) go(0, s); if (k.has("KeyS")) go(0, -s); if (k.has("KeyA")) go(s, 0); if (k.has("KeyD")) go(-s, 0); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.4 * dt * fast)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.4 * dt * fast)); on = true; }
     for (const [q, a] of [["KeyJ", 1], ["KeyL", -1]]) if (k.has(q) && !this.g.locked) { this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], a * dt * .5)); on = true; } return on; }
   // Hands on or off. Off, the planet only turns: wheel, swipes and clicks belong to the page.
