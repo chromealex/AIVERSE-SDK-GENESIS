@@ -1606,7 +1606,9 @@ GENESIS_LANG({
 "Содержание статьи":"Contents of the article",
 "Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны моделью.":"Only gravity changes, everything else is as on the Earth. The mass and build of the body are computed by the model.",
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Model: NASA, prepared in Blender. The position and the sunlight are real, the attitude of the body is simplified. The fine texture of the skin is drawn, the shadow is lit so that it can be seen.",
-"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Model: NASA, prepared in Blender. The position and the sunlight are real, the attitude of the body is simplified. The fine texture of the skin is drawn, the shadow is lit so that it can be seen. The solar arrays and the inside of the tube are built from their dimensions."
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Model: NASA, prepared in Blender. The position and the sunlight are real, the attitude of the body is simplified. The fine texture of the skin is drawn, the shadow is lit so that it can be seen. The solar arrays and the inside of the tube are built from their dimensions.",
+"США и Европа":"USA and Europe",
+"США, Россия, Европа, Япония и Канада":"USA, Russia, Europe, Japan and Canada"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({

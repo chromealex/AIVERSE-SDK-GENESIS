@@ -1702,7 +1702,9 @@ GENESIS_LANG({
 "Содержание статьи":"Sommaire de l'article",
 "Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны моделью.":"Seule la pesanteur change, le reste est comme sur Terre. La masse et la carrure sont calculées par le modèle.",
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Modèle : NASA, préparé dans Blender. La position et la lumière du Soleil sont réelles, l'orientation est simplifiée. La texture fine du revêtement est dessinée et l'ombre éclaircie pour rester visible.",
-"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Modèle : NASA, préparé dans Blender. La position et la lumière du Soleil sont réelles, l'orientation est simplifiée. La texture fine du revêtement est dessinée et l'ombre éclaircie pour rester visible. Les panneaux solaires et l'intérieur du tube sont construits d'après leurs dimensions."
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Modèle : NASA, préparé dans Blender. La position et la lumière du Soleil sont réelles, l'orientation est simplifiée. La texture fine du revêtement est dessinée et l'ombre éclaircie pour rester visible. Les panneaux solaires et l'intérieur du tube sont construits d'après leurs dimensions.",
+"США и Европа":"États-Unis et Europe",
+"США, Россия, Европа, Япония и Канада":"États-Unis, Russie, Europe, Japon et Canada"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
