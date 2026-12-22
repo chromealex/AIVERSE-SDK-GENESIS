@@ -277,8 +277,12 @@ private:
         ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
         const double set=std::min(ahead_,10.), arm=std::min(ahead_,5.);
         const Vec held=survey_ ? lens.x*(-.42*arm)+lens.y*(.02*arm)+lens.z*(-.42*arm) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; a vessel holds it out on an arm, near the thing itself
-        // Inside a hull or under a deck the arm is drawn in until the lamp is on this side of the plates.
-        const double free=stage.clear ? stage.clear(f.eye,f.eye+held) : 1, out=free<1 ? std::max(free-.3/std::max(planet::length(held),.3),.06) : 1;
+        // Inside a hull or under a deck the arm is drawn in until no plate stands between the lamp and the eye, nor between it and what is in the middle of the picture.
+        double out=1;
+        if (stage.clear && to<30) {
+            const Vec mark=f.eye+look*(12*stage.clear(f.eye,f.eye+look*12)*.92);
+            for (const double k:{1.,.7,.45,.25,.1}) { out=k; const Vec p=f.eye+held*k; if (stage.clear(f.eye,f.eye+held*(k+.12))>=1 && stage.clear(p,mark)>=1) break; }
+        }
         out_+=(out-out_)*(instant_ ? 1. : 1-std::exp(-f.dt/(out<out_ ? .15 : .6))); const Vec at=held*out_;
         const double from=planet::length(lens.z*-set-at), way=set+from, red=std::min(way,2*kRedReach);
         pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+from*from/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
