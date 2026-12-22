@@ -52,7 +52,7 @@ struct Look {
     std::array<float,3> terrainRingM{220,420,650};   // tile vertex spacing 1, 2, 4 m inside these, 8 m beyond
     int tilesPerFrame=6;              // terrain tiles (re)built per frame
     float treeM=320;                  // tree detail scale: the forest's detail ranges are 25/60/120 m at 320 (set when the world is built)
-    int grassRing=5;                  // 5 m meadow patches drawn this many rings around the camera
+    int grassRing=7;                  // 5 m meadow patches drawn this many rings around the camera
     int grassPermille=1000;           // meadow blade density
     int grassBlades=3072;             // meadow blades per 5 m patch at full density (set when the world is built)
     int grassSegments=3;              // bends per blade, 1..4 (set when the world is built)
@@ -75,12 +75,12 @@ inline Profile profile(Tier t) {
         case Tier::ultra:
             s={520,620,140,170,6,8,4000,1500,420};
             l.lodPx={100,28,6,1.5f}; l.maxDrawn=40000; l.maxSkinned=128; l.bodyBudgetMb=768; l.terrainM=1100; l.terrainRingM={280,520,800};
-            l.tilesPerFrame=8; l.treeM=420; l.shadows=3; l.maxTriangles=6000000; l.grassRing=6; break;
+            l.tilesPerFrame=8; l.treeM=420; l.shadows=3; l.maxTriangles=6000000; l.grassRing=8; break;
         case Tier::high: break;   // the defaults above: the world as genesis_wild was tuned
         case Tier::medium:
             s={360,440,90,115,3,4,1200,800,180};
             l.lodPx={180,55,14,3}; l.maxDrawn=10000; l.maxSkinned=32; l.bodyBudgetMb=192; l.terrainM=700; l.terrainRingM={180,340,520};
-            l.tilesPerFrame=4; l.treeM=240; l.shadows=2; l.maxTriangles=1500000; l.grassPermille=800; break;
+            l.tilesPerFrame=4; l.treeM=240; l.shadows=2; l.maxTriangles=1500000; l.grassRing=5; l.grassPermille=800; break;
         case Tier::low:
             s={300,370,70,90,2,3,600,600,110};
             l.lodPx={240,80,20,4}; l.maxDrawn=5000; l.maxSkinned=12; l.bodyBudgetMb=96; l.terrainM=520; l.terrainRingM={140,260,400};

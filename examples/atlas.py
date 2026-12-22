@@ -226,14 +226,16 @@ def render(out_dir, jobs, three):
 
 ORBIT = r"""
 const {chromium}=require('playwright');const fs=require('fs');
-(async()=>{const [url,maps,out]=process.argv.slice(2);
+(async()=>{const [url,maps,out,thumb]=process.argv.slice(2);
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:320,height:180}});p.on('pageerror',e=>console.error(e.message));
 await p.goto(url);
 const d=await p.evaluate(async maps=>{const c=document.querySelector('canvas');
   const v=await GenesisOrbit.mount(c,{maps,manual:true,preserve:true,spin:false,mobile:false,size:[1920,1080],anchor:{x:.5,y:.5,radius:.4}});
-  return v.capture().toDataURL('image/jpeg',.88);},maps);
-fs.writeFileSync(out,Buffer.from(d.split(',')[1],'base64'));await b.close();})().catch(e=>{console.error(e.message);process.exit(1);});
+  const all=v.capture(),t=document.createElement('canvas'),g=t.getContext('2d');t.width=t.height=512;       // the disc alone, on nothing
+  g.beginPath();g.arc(256,256,235.5,0,7);g.clip();g.imageSmoothingQuality='high';g.drawImage(all,960-432/.92,540-432/.92,864/.92,864/.92,0,0,512,512);
+  return [all.toDataURL('image/jpeg',.88),t.toDataURL('image/webp',.86)];},maps);
+[out,thumb].forEach((f,i)=>fs.writeFileSync(f,Buffer.from(d[i].split(',')[1],'base64')));await b.close();})().catch(e=>{console.error(e.message);process.exit(1);});
 """
 
 
@@ -280,7 +282,7 @@ def globe(bin_dir, out_dir, folder, req, log):
         script = Path(tmp) / "orbit-shot.js"
         script.write_text(ORBIT, encoding="utf-8")
         try:
-            p = subprocess.run(["node", str(script), f"http://127.0.0.1:{srv.server_address[1]}/", f"/{folder.name}/globe/", str(dst / "orbit.jpg")],
+            p = subprocess.run(["node", str(script), f"http://127.0.0.1:{srv.server_address[1]}/", f"/{folder.name}/globe/", str(dst / "orbit.jpg"), str(dst / "thumb.webp")],
                                capture_output=True, text=True, encoding="utf-8", timeout=300)
             if p.returncode:
                 log(f"  orbit.jpg failed: {p.stderr.strip()[:400]}")

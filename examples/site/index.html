@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<script>// Shared links to the lunar demo, which lived at this address before
+if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search))location.replace('moon/'+location.search+location.hash)</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>GENESIS: какая жизнь возможна на других планетах</title>
+<title>GENESIS: другие миры вблизи</title>
 <meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её воздух, климат и тела, которые могли бы там жить.">
 <meta property="og:title" content="GENESIS: какая жизнь возможна на других планетах">
 <meta property="og:description" content="Климат и возможные существа настоящих экзопланет: дерево жизни, 3D-модели и причины каждого признака.">
@@ -12,33 +14,40 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="explore.css">
 </head>
 <body>
 <a class="skip" href="#gravity">К содержанию</a>
-<header class="hero" id="top">
+<header class="explore" id="top">
+  <div class="sky" id="sky"><img id="still" alt="" hidden></div>
+  <div class="shade" aria-hidden="true"></div>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS" width="126" height="48"></a>
-    <a href="atlas/">Атлас</a><a href="#planets">Планеты</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a href="../">Луна</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+    <a href="atlas/">Атлас жизни</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a href="moon/">Луна</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
   </nav>
-  <div class="gap" id="gap"></div>
-  <div class="say">
-    <h1 class="weigh" id="h1">Какая жизнь возможна на других планетах</h1>
-    <p>GENESIS берёт измеренные числа планеты и считает её воздух, климат и тела, которые могли бы там жить. Жизнь вне Земли пока не найдена: все существа здесь — гипотезы модели.</p>
-    <a class="go" id="go" href="atlas/">Открыть атлас</a>
+  <div class="dial" id="dial">
+    <div class="sets" id="sets" role="group" aria-label="Какие миры показать"></div>
+    <svg class="arc" id="arc" aria-hidden="true"><circle/></svg>
+    <div class="wheel" id="wheel" role="listbox" aria-label="Колесо миров" tabindex="0"></div>
   </div>
-  <div class="dock">
-    <dl class="now" id="now" aria-live="polite"></dl>
-    <div class="rail" id="rail" role="group" aria-label="Планета на экране"></div>
+  <div class="name" id="name" aria-live="polite"><h1 id="h1"></h1><p id="stage"></p></div>
+  <div class="lift" id="lift">
+    <button type="button" data-zoom="0.45" aria-label="Приблизить">+</button>
+    <div class="rod" id="rod"><i></i><span data-km="1e7">орбита</span><span data-km="1e5">100 км</span><span data-km="1e3">1 км</span><span data-km="10">10 м</span></div>
+    <button type="button" data-zoom="2.2" aria-label="Отдалить">−</button>
+    <output id="high"></output>
   </div>
+  <aside class="gauges" id="gauges" aria-label="Показания"></aside>
+  <div class="foot" id="foot"><a class="down" href="#gravity" aria-label="Дальше: тяжесть и звери">Дальше</a><details id="about"><summary>Что здесь измерено, а что нарисовано</summary><p id="cap"></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
 </header>
 <main>
 <section class="gravity" id="gravity">
+  <canvas id="beast" role="img" aria-label="Травоядное на фоне равнины, рядом рейка высотой два метра"></canvas>
   <div class="wrap">
     <h2 class="weigh" id="gh">Тяжесть лепит тело</h2>
-    <p class="lead">Одно и то же травоядное, рассчитанное для разной тяжести. Подвиньте ползунок: меняются масса, рост и число ног.</p>
+    <p class="lead">Одно и то же травоядное, рассчитанное для разной тяжести. Подвиньте ползунок: меняются масса, рост и число ног. Рейка рядом — два метра.</p>
   </div>
   <div class="field wrap" id="field">
-    <img class="man" src="human.png" alt="Человек ростом 1,78 м для сравнения"><div class="beast" id="beast"></div>
     <div class="weight"><b id="kg"></b><span id="body"></span></div>
   </div>
   <div class="wrap slider">
@@ -54,29 +63,15 @@
     <div class="veil" id="veil"></div>
     <div class="tags" id="tags"></div>
     <div class="told">
-      <h2 id="wh">Кто гулял бы рядом с вами</h2>
+      <h2 id="wh">Кто живёт на этих планетах</h2>
       <div id="told"></div>
     </div>
     <div class="steps" id="steps" role="group" aria-label="Планета в сцене"></div>
-    <p class="fine">Тела, походка и размеры — из атласа, человек для масштаба. Небо, почва и расстановка условные.</p>
+    <p class="fine">Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.</p>
   </div>
 </section>
-<section class="leaves" id="leaves">
-  <div class="wrap"><h2>Свет звезды красит листья</h2>
-  <p class="lead">Растению выгодно ловить те фотоны, которых больше всего. Поэтому у каждой звезды свой цвет листвы: вверху свет звезды, внизу лист.</p></div>
-  <div class="panels" id="panels"></div>
-</section>
-<section class="map" id="map">
-  <div class="wrap"><h2>Где не слишком жарко и не слишком холодно</h2>
-  <p class="lead">Светлая полоса — зона обитаемости: там вода на поверхности может быть жидкой. Но попасть в неё мало, нужен ещё и воздух. Нажмите на планету, чтобы открыть её атлас.</p>
-  <div class="chart" id="chart"></div></div>
-</section>
-<section class="list" id="planets">
-  <div class="wrap"><h2>Все планеты атласа</h2><div class="rows" id="rows"></div></div>
-  <div class="peek" id="peek" aria-hidden="true"></div>
-</section>
 <section class="more">
-  <a class="tall" href="../"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy" width="1230" height="692"><div><h2>Полёт над Луной</h2><p>С орбиты до двух сантиметров от грунта, прямо в браузере.</p></div></a>
+  <a class="tall" href="moon/"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy" width="1230" height="692"><div><h2>Полёт над Луной</h2><p>С орбиты до двух сантиметров от грунта, прямо в браузере.</p></div></a>
   <!--showcase--><a class="tall" href="toi-715b/"><img src="toi-715b/hero.jpg" alt="Кадр живого мира TOI-715 b" loading="lazy" width="1280" height="720"><div><h2>TOI-715 b целиком</h2><p>Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.</p></div></a><!--/showcase-->
 </section>
 </main>
@@ -89,6 +84,7 @@
 <script src="lib/gsap.min.js"></script>
 <script src="lib/ScrollTrigger.min.js"></script>
 <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script src="explore.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

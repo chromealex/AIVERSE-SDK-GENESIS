@@ -12,7 +12,7 @@
 //   fire      flames (emissive cones that flicker) and smoke on the burning cells nearest the
 //             camera, dark scorch on the burnt ones
 //   flood     the sea plane rises by the flood water
-//   villages  huts of the people's own shelter (cone, dome or low box), hearth fire, fields,
+//   villages  huts of the people's own shelter (Craft.h: stone, daub, snow, branches), hearth fire, fields,
 //             granary, pen, totem and palisade; villagers as the humanoid figure or a small
 //             capsule, tinted with the people's colour
 //   culture   (src/Culture.h) workshop, kiln and forge with their fires and smoke, market stalls,
@@ -21,6 +21,7 @@
 //             warbands with spears on their way to a raid; each village has its colour (totem top,
 //             market awnings, the travellers' tint)
 #pragma once
+#include "Craft.h"
 #include "Player.h"
 #include "Realm.h"
 #include "engine/render/Renderer3D.h"
@@ -28,6 +29,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <map>
+#include <memory>
 #include <vector>
 
 namespace aiverse::genesis::scene {
@@ -78,6 +81,7 @@ public:
         bolt_=bolt.upload(dev);
         render::MeshBuilder cap; cap.color(render::rgba(255,255,255)).cylinder({0,0,0},.22f,1.25f,10,true,.2f).sphere({0,1.5f,0},.16f,6,8);
         folkMesh_=cap.upload(dev);
+        craft_.build(dev);
         // The people's look.
         const auto& c=mind.body.color;
         skin_={float(c[0])/1000.f,float(c[1])/1000.f,float(c[2])/1000.f,1};
@@ -92,6 +96,9 @@ public:
             if (m->ib.valid()) dev.destroyBuffer(m->ib);
             *m={};
         }
+        for (auto& [key,g]:ground_) for (auto& c:g) if (c.model) render::releaseModel(dev,*c.model);
+        ground_.clear();
+        craft_.release(dev);
         built_=false;
     }
 
@@ -270,7 +277,8 @@ public:
             const float vx=float(v.xMm)*.001f, vz=float(v.zMm)*.001f;
             if ((vx-eye.x)*(vx-eye.x)+(vz-eye.z)*(vz-eye.z)>700.f*700.f) continue;
             const auto hutMat=realm.culture().present() ? realm.culture().hutMaterial(v.id) : material_;
-            for (const auto& s:v.built) drawStructure(r,w,s,v,t,st,hutMat);
+            yard(r,w,v,eye);
+            for (const auto& s:v.built) drawStructure(r,w,s,v,t,eye,st,hutMat);
             if (v.id<int(realm.culture().folk().size()))
                 for (const auto& site:realm.culture().folk()[std::size_t(v.id)].sites) drawSite(r,w,site,v,t,eye,st,realm.culture().knows(v.id,culture::Tech::masonry));
             folkBuf_.clear();
@@ -281,7 +289,7 @@ public:
                 const float k=f.child ? .6f : 1.f;
                 const float4 tint=f.doing==settlement::Doing::attack ? float4{skin_.x*1.2f,skin_.y*.7f,skin_.z*.6f,1} : skin_;
                 if (f.doing==settlement::Doing::sleep) continue;   // inside
-                if (figure && figure->ready() && !f.child && std::hypot(f.x-eye.x,f.z-eye.z)<60.f) figure->draw(r,f.x,y,f.z,f.yaw,tint);
+                if (figure && figure->ready() && std::hypot(f.x-eye.x,f.z-eye.z)<60.f) figure->draw(r,f.x,y,f.z,f.yaw,tint,k);
                 else r.drawMesh(folkMesh_,mat4::translate({f.x,y,f.z})*mat4::rotateY(-f.yaw)*mat4::scale({k,k,k}),tint);
                 ++st.folk;
             }
@@ -300,14 +308,13 @@ public:
             else r.drawMesh(folkMesh_,at,body);
             switch (tr.kind) {
                 case culture::TripKind::trader:
-                    if (tr.loaded) r.drawMesh(box_,at*mat4::translate({0,.9f,-.3f})*mat4::scale({.45f,.5f,.3f}),goodsColour(tr.goods));
+                    if (tr.loaded) craft_.draw(r,Thing::bundle,at*mat4::translate({0,.9f,-.3f})*mat4::scale({.45f,.5f,.3f}),0,{1,1,1},goodsColour(tr.goods));
                     r.drawMesh(cylinder_,at*mat4::translate({.3f,0,.15f})*mat4::scale({.04f,1.6f,.04f}),{.4f,.3f,.2f,1});   // a staff
                     break;
                 case culture::TripKind::cart:
-                    // A two-wheeled cart behind the walker, in the village's colour, loaded on the way out.
-                    r.drawMesh(box_,at*mat4::translate({0,.45f,-1.6f})*mat4::scale({1.1f,.45f,1.6f}),shade(tint,.8f));
-                    for (float side:{-.62f,.62f}) r.drawMesh(cylinder_,at*mat4::translate({side,.45f,-1.6f})*mat4::rotateZ(1.5708f)*mat4::translate({0,-.05f,0})*mat4::scale({.9f,.1f,.9f}),{.35f,.25f,.15f,1});
-                    if (tr.loaded) r.drawMesh(box_,at*mat4::translate({0,.9f,-1.6f})*mat4::scale({.9f,.35f,1.3f}),goodsColour(tr.goods));
+                    // A two-wheeled cart behind the walker, loaded on the way out.
+                    craft_.draw(r,Thing::cart,at*mat4::translate({0,0,-2.1f}));
+                    if (tr.loaded) craft_.draw(r,Thing::bundle,at*mat4::translate({0,.65f,-2.1f})*mat4::scale({.9f,.6f,1.3f}),0,{1,1,1},goodsColour(tr.goods));
                     break;
                 case culture::TripKind::warband:
                     r.drawMesh(cylinder_,at*mat4::translate({.28f,.2f,.1f})*mat4::rotateX(.25f)*mat4::scale({.035f,2.2f,.035f}),{.35f,.27f,.18f,1});   // spear
@@ -355,7 +362,6 @@ private:
         const float x=float(s.xMm)*.001f, z=float(s.zMm)*.001f, y=w.height(x,z);
         const float wd=float(s.widthMm)*.001f, ht=float(s.heightMm)*.001f;
         const float yaw=float(s.yawMilliRad)*.001f;
-        const float4 stone{.55f,.54f,.5f,1}, wood{.45f,.33f,.2f,1}, clay{.62f,.42f,.3f,1};
         const mat4 at=mat4::translate({x,y,z})*mat4::rotateY(-yaw);
         auto smoke=[&](float3 p,float rate) {
             for (int k=0;k<3;++k) {
@@ -369,153 +375,268 @@ private:
             const float flick=.8f+.2f*std::sin(float(t)*13.f+x);
             r.drawMesh(flame_,mat4::translate(p)*mat4::scale({s0*flick,s0*1.6f*flick,s0*flick}),{1,.5f,.1f,1},render::kDrawUnlit|render::kDrawNoCastShadow,0,3.f);
         };
+        const auto facing=[&](float w0,float h0) { return at*mat4::scale({wd/w0,ht/h0,wd/w0}); };
+        const auto point=[&](const mat4& m,float3 p) { return float3{m.at(0,0)*p.x+m.at(0,1)*p.y+m.at(0,2)*p.z+m.at(0,3),m.at(1,0)*p.x+m.at(1,1)*p.y+m.at(1,2)*p.z+m.at(1,3),m.at(2,0)*p.x+m.at(2,1)*p.y+m.at(2,2)*p.z+m.at(2,3)}; };
         switch (s.kind) {
-            case culture::Work::workshop:     // an open shed: four posts, a roof, a work stone
-                for (int k=0;k<4;++k) r.drawMesh(cylinder_,at*mat4::translate({(k%2 ? .45f : -.45f)*wd,0,(k/2 ? .3f : -.3f)*wd})*mat4::scale({.15f,ht,.15f}),wood);
-                r.drawMesh(box_,at*mat4::translate({0,ht,0})*mat4::rotateX(.15f)*mat4::scale({wd*1.05f,.12f,wd*.75f}),materialColour(material_));
-                r.drawMesh(box_,at*mat4::translate({0,0,0})*mat4::scale({.8f,.5f,.6f}),stone);
+            case culture::Work::workshop:     // an open shed: posts, a straw roof, a bench with pots, a work stone
+                craft_.draw(r,Thing::workshop,facing(6.2f,2.3f));
                 break;
-            case culture::Work::kiln:         // a clay dome with a smoke hole
-                r.drawMesh(puff_,at*mat4::scale({wd,ht*1.4f,wd}),clay);
-                glow({x+std::sin(yaw)*wd*.5f,y+.1f,z+std::cos(yaw)*wd*.5f},.25f);
-                smoke({x,y+ht*.7f,z},.4f);
+            case culture::Work::kiln: {       // a clay dome with a smoke hole
+                const auto m=facing(2.4f,2.f);
+                craft_.draw(r,Thing::kiln,m);
+                glow(point(m,{0,.1f,.95f}),.3f);
+                smoke(point(m,{0,2.05f,0}),.4f);
                 break;
-            case culture::Work::forge:        // a stone smithy with a chimney and a fire
-                r.drawMesh(box_,at*mat4::scale({wd,ht*.7f,wd*.8f}),stone);
-                r.drawMesh(box_,at*mat4::translate({0,ht*.7f,0})*mat4::rotateZ(.0f)*mat4::scale({wd*1.1f,.15f,wd*.9f}),{.3f,.25f,.2f,1});
-                r.drawMesh(cylinder_,at*mat4::translate({wd*.3f,ht*.7f,0})*mat4::scale({.6f,ht*.6f,.6f}),stone);
-                glow({x,y+.2f,z},.4f);
-                smoke({x+wd*.3f,y+ht*1.3f,z},.55f);
+            }
+            case culture::Work::forge: {      // a stone smithy open to the front, a chimney and a fire
+                const auto m=facing(4.6f,2.9f);
+                craft_.draw(r,Thing::forge,m);
+                glow(point(m,{-.3f,.6f,.2f}),.35f);
+                smoke(point(m,{1.2f,3.7f,-1.1f}),.55f);
                 break;
+            }
             case culture::Work::market: {     // stalls under awnings in the village colour, goods on them
-                const float4 c=clan(v.id);
+                const auto c=clan(v.id);
                 for (int k=0;k<4;++k) {
                     const float a=float(k)*1.5708f+yaw;
-                    const float sx=x+std::cos(a)*wd*.35f, sz=z+std::sin(a)*wd*.35f, sy=w.height(sx,sz);
-                    const mat4 m=mat4::translate({sx,sy,sz})*mat4::rotateY(-a);
-                    r.drawMesh(box_,m*mat4::scale({2.f,.8f,1.f}),wood);
-                    for (int p=0;p<2;++p) r.drawMesh(cylinder_,m*mat4::translate({p ? .9f : -.9f,0,.45f})*mat4::scale({.08f,ht,.08f}),wood);
-                    r.drawMesh(box_,m*mat4::translate({0,ht,0})*mat4::rotateX(-.2f)*mat4::scale({2.3f,.06f,1.5f}),k%2 ? c : float4{.9f,.88f,.8f,1});
-                    r.drawMesh(puff_,m*mat4::translate({-.4f,.95f,0})*mat4::scale({.35f,.3f,.35f}),goodsColour(culture::Good(k%6)));
-                    r.drawMesh(puff_,m*mat4::translate({.4f,.95f,0})*mat4::scale({.3f,.3f,.3f}),goodsColour(culture::Good((k+3)%6)));
+                    const float sx=x+std::cos(a)*wd*.35f, sz=z+std::sin(a)*wd*.35f;
+                    craft_.draw(r,Thing::stall,mat4::translate({sx,w.height(sx,sz),sz})*mat4::rotateY(1.5708f-a)*mat4::scale({1,ht/2.3f,1}),k%2 ? clanIndex(v.id) : 6,
+                                k%2 ? linear(c) : float3{.42f,.33f,.2f});
                 }
                 break;
             }
-            case culture::Work::watchtower:   // posts, a platform, a roof, a banner
-                for (int k=0;k<4;++k) r.drawMesh(cylinder_,at*mat4::translate({(k%2 ? .5f : -.5f)*wd,0,(k/2 ? .5f : -.5f)*wd})*mat4::scale({.2f,ht,.2f}),wood);
-                r.drawMesh(box_,at*mat4::translate({0,ht*.85f,0})*mat4::scale({wd*1.3f,.2f,wd*1.3f}),wood);
-                r.drawMesh(flame_,at*mat4::translate({0,ht,0})*mat4::scale({wd*1.1f,wd*.6f,wd*1.1f}),materialColour(material_));
-                r.drawMesh(box_,at*mat4::translate({0,ht+wd*.6f,0})*mat4::scale({.05f,1.2f,.05f}),wood);
-                r.drawMesh(box_,at*mat4::translate({.35f,ht+wd*.6f+.7f,0})*mat4::scale({.7f,.45f,.03f}),clan(v.id));
+            case culture::Work::watchtower:   // braced posts, a platform with rails, a ladder, a straw roof, a banner
+                craft_.draw(r,Thing::watchtower,facing(3.2f,7.2f));
+                r.drawMesh(cylinder_,at*mat4::translate({0,ht*1.2f,0})*mat4::scale({.05f,1.6f,.05f}),{.35f,.28f,.2f,1});
+                r.drawMesh(box_,at*mat4::translate({.38f,ht*1.2f+1.05f,.05f*std::sin(float(t)*3.f)})*mat4::rotateY(.12f*std::sin(float(t)*4.f))*mat4::scale({.75f,.45f,.015f}),shade(clan(v.id),.8f));
                 break;
             case culture::Work::wall: {       // a ring of stone with a gate
                 const float R=wd*.5f;
                 const int blocks=std::clamp(int(R*6.2832f/2.f),24,260);
-                for (int k=0;k<blocks;++k) {
-                    if (k<2) continue;          // the gate
+                for (int k=2;k<blocks;++k) {  // two short of a ring: the gate
                     const float a=float(k)*6.2832f/float(blocks);
                     const float px=x+std::cos(a)*R, pz=z+std::sin(a)*R;
                     if ((px-eye.x)*(px-eye.x)+(pz-eye.z)*(pz-eye.z)>350.f*350.f) continue;
-                    r.drawMesh(box_,mat4::translate({px,w.height(px,pz)-.3f,pz})*mat4::rotateY(-a)*mat4::scale({.9f,ht+.3f,2.1f}),
-                               k%3 ? stone : shade(stone,.9f));
+                    craft_.draw(r,Thing::wall,mat4::translate({px,w.height(px,pz),pz})*mat4::rotateY(-a)*mat4::scale({1,ht,k%2 ? 1.f : -1.f}));
                 }
                 break;
             }
-            case culture::Work::shrine:       // standing stones in a circle, a lintel pair, a hearth stone
+            case culture::Work::shrine:       // standing stones in a circle, a lintel over every pair, a hearth stone
                 for (int k=0;k<10;++k) {
                     const float a=float(k)*.6283f+yaw;
                     const float px=x+std::cos(a)*wd*.5f, pz=z+std::sin(a)*wd*.5f;
-                    r.drawMesh(box_,mat4::translate({px,w.height(px,pz)-.2f,pz})*mat4::rotateY(-a)*mat4::scale({.6f,ht+.2f,1.1f}),stone);
+                    craft_.draw(r,Thing::menhir,mat4::translate({px,w.height(px,pz),pz})*mat4::rotateY(-a)*mat4::scale({1,ht,1}),k%5);
                     if (k%2==0) {
                         const float b=a+.3141f;
-                        r.drawMesh(box_,mat4::translate({x+std::cos(b)*wd*.5f,w.height(px,pz)+ht,z+std::sin(b)*wd*.5f})*mat4::rotateY(-b+1.5708f)*mat4::scale({wd*.36f,.4f,.7f}),shade(stone,.92f));
+                        craft_.draw(r,Thing::lintel,mat4::translate({x+std::cos(b)*wd*.48f,w.height(px,pz)+ht,z+std::sin(b)*wd*.48f})*mat4::rotateY(-b+1.5708f)*mat4::scale({wd*.38f,1,1}));
                     }
                 }
-                r.drawMesh(box_,at*mat4::scale({1.6f,.5f,1.f}),stone);
+                craft_.draw(r,Thing::lintel,at*mat4::scale({1.7f,1.3f,1.5f}));
                 break;
-            case culture::Work::road: {       // packed earth (stone with masonry) along the land route
-                const float4 c=masonry ? float4{.52f,.5f,.46f,1} : float4{.42f,.36f,.27f,1};
-                for (std::size_t q=1;q<s.path.size();++q) {
-                    const float x0=float(s.path[q-1].xMm)*.001f, z0=float(s.path[q-1].zMm)*.001f;
-                    const float dx=float(s.path[q].xMm)*.001f-x0, dz=float(s.path[q].zMm)*.001f-z0, len=std::hypot(dx,dz);
-                    if (len<1) continue;
-                    const float a=std::atan2(dx,dz);
-                    const int n=int(len/3.f);
-                    for (int k=0;k<n;++k) {
-                        const float f=(float(k)+.5f)/float(n);
-                        const float qx=x0+dx*f, qz=z0+dz*f;
-                        const float away=std::hypot(qx-eye.x,qz-eye.z);
-                        if (away>300.f) continue;
-                        // Each slab lies on the slope (flat ones sank uphill and read as stepping stones);
-                        // it stands a little prouder far away, where the ground tiles are coarser.
-                        const float fx=std::sin(a), fz=std::cos(a), side=wd*.5f;
-                        const float pitch=std::atan2(w.height(qx+fx*1.5f,qz+fz*1.5f)-w.height(qx-fx*1.5f,qz-fz*1.5f),3.f);
-                        const float roll=std::atan2(w.height(qx+fz*side,qz-fx*side)-w.height(qx-fz*side,qz+fx*side),wd);
-                        r.drawMesh(box_,mat4::translate({qx,w.height(qx,qz)-.12f+away*.0015f,qz})*mat4::rotateY(a)*mat4::rotateX(-pitch)*mat4::rotateZ(roll)*mat4::scale({wd,.2f,3.2f/std::cos(pitch)}),
-                                   c,render::kDrawNoCastShadow);
-                    }
-                }
+            case culture::Work::road:         // packed earth (stone with masonry) along the land route
+                road(r,w,s,eye,masonry);
                 break;
-            }
         }
         ++st.works;
     }
-    void drawStructure(render::Renderer3D& r,const living::World& w,const settlement::Structure& s,const settlement::Village& v,double t,Stats& st,
+    void drawStructure(render::Renderer3D& r,const living::World& w,const settlement::Structure& s,const settlement::Village& v,double t,float3 eye,Stats& st,
                        sapience::Material hutMaterial) {
         const float x=float(s.xMm)*.001f, z=float(s.zMm)*.001f, y=w.height(x,z);
         const float wd=float(s.widthMm)*.001f, ht=float(s.heightMm)*.001f;
         const float yaw=float(s.yawMilliRad)*.001f;
-        const float4 mat=materialColour(s.kind==settlement::Build::hut ? hutMaterial : material_);
-        const bool stoneHut=s.kind==settlement::Build::hut && hutMaterial!=material_;
+        const float dx=float(v.xMm)*.001f-x, dz=float(v.zMm)*.001f-z;
+        // Doors look to the hearth; each building has its own shade of the common material.
+        const std::uint64_t h=settlement::detail::mix(std::uint64_t(s.xMm)*31+std::uint64_t(s.zMm));
+        const float own=.97f+.13f*float(h&255)/255.f, soot=s.burnt ? .35f : 1.f;
+        const float4 tint{own*soot,own*soot*(.97f+.05f*float((h>>8)&255)/255.f),own*soot*(.95f+.08f*float((h>>16)&255)/255.f),1};
+        const auto facing=[&](float w0,float h0) {
+            return mat4::translate({x,y,z})*mat4::rotateY(std::atan2(dx,dz)+(float((h>>24)&255)/255.f-.5f)*.5f)*mat4::scale({wd/w0,ht/h0,wd/w0});
+        };
         switch (s.kind) {
             case settlement::Build::hut: {
-                using S=sapience::Shelter;
-                if (stoneHut) {           // masonry: round stone walls, a thatched cone roof
-                    r.drawMesh(cylinder_,mat4::translate({x,y,z})*mat4::scale({wd,ht*.55f,wd}),mat);
-                    r.drawMesh(flame_,mat4::translate({x,y+ht*.55f,z})*mat4::scale({wd*1.15f,ht*.6f,wd*1.15f}),{.6f,.5f,.28f,1});
-                } else if (shelter_==S::snowDome || shelter_==S::mudHouse || shelter_==S::pitHouse || shelter_==S::burrow || shelter_==S::rockDen)
-                    r.drawMesh(puff_,mat4::translate({x,y,z})*mat4::scale({wd,ht*2.f,wd}),mat);
-                else if (shelter_==S::windbreak)
-                    r.drawMesh(box_,mat4::translate({x,y,z})*mat4::rotateY(-yaw)*mat4::scale({wd,ht,wd*.15f}),mat);
-                else r.drawMesh(flame_,mat4::translate({x,y,z})*mat4::scale({wd,ht,wd}),mat);   // a cone of branches
+                using S=sapience::Shelter; using M=sapience::Material;
+                if (hutMaterial!=material_) craft_.draw(r,Thing::stoneHut,facing(5.f,3.5f),0,{1,1,1},tint);   // masonry
+                else if (shelter_==S::snowDome) craft_.draw(r,Thing::snowDome,facing(5.f,2.6f),0,{1,1,1},tint);
+                else if (shelter_==S::mudHouse || shelter_==S::pitHouse || shelter_==S::burrow || shelter_==S::rockDen)
+                    craft_.draw(r,material_==M::ice ? Thing::snowDome : material_==M::stone ? Thing::stoneHut : shelter_==S::mudHouse ? Thing::daubHut : Thing::clayDome,facing(5.f,3.f),0,{1,1,1},tint);
+                else if (shelter_==S::windbreak) craft_.draw(r,Thing::windbreak,facing(4.2f,1.8f),0,{1,1,1},tint);
+                else craft_.draw(r,Thing::branchHut,facing(4.8f,3.3f),0,{1,1,1},tint);
                 ++st.huts;
                 break;
             }
             case settlement::Build::hearth: {
-                r.drawMesh(cylinder_,mat4::translate({x,y,z})*mat4::scale({wd,ht,wd}),{.2f,.18f,.16f,1});
-                if (v.era>=settlement::Era::fireKeeper) {
-                    const float flick=.8f+.2f*std::sin(float(t)*11.f);
-                    r.drawMesh(flame_,mat4::translate({x,y+ht,z})*mat4::scale({.6f*flick,1.3f*flick,.6f*flick}),{1,.55f,.12f,1},
-                               render::kDrawUnlit|render::kDrawNoCastShadow,0,3.f);
+                const bool lit=v.era>=settlement::Era::fireKeeper;
+                craft_.draw(r,lit ? Thing::hearth : Thing::coldHearth,mat4::translate({x,y,z})*mat4::scale({wd/1.6f,ht/.4f,wd/1.6f}));
+                if (!lit) break;
+                for (int k=0;k<3;++k) {
+                    const float ph=float(k)*2.1f, flick=.8f+.2f*std::sin(float(t)*11.f+ph)+.08f*std::sin(float(t)*27.f+ph*3);
+                    r.drawMesh(flame_,mat4::translate({x+.16f*std::cos(ph),y+ht*.35f,z+.16f*std::sin(ph)})*mat4::rotateZ(.12f*std::sin(float(t)*7.f+ph))*mat4::scale({.32f*flick,(.7f+.25f*float(k))*flick,.32f*flick}),
+                               {1,.45f+.12f*float(k),.1f,.75f},render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,2.2f);
                 }
                 break;
             }
-            case settlement::Build::field:
-                r.drawMesh(box_,mat4::translate({x,y-.1f,z})*mat4::rotateY(-yaw)*mat4::scale({wd,.25f,wd*.7f}),{.66f,.58f,.27f,1});
+            case settlement::Build::field: {
+                const float w0=wd, d0=wd*.7f;
+                auto& chunks=ground_[key(1,s.xMm,s.zMm,0)];
+                if (chunks.empty()) {
+                    craft::Shape soil;
+                    craft::groundPart(soil,craft::Surface::earth,{.30f,.22f,.15f});
+                    const float c=std::cos(yaw), sn=std::sin(yaw);
+                    const auto height=[&](float a,float b) { return w.height(a,b); };
+                    const int nu=int(w0/.9f), nv=int(d0/.1375f);
+                    craft::groundGrid(soil.parts[0],nu,nv,height,[&](int i,int j) {
+                        const float u=float(i)/float(nu), q=float(j)/float(nv), lx=(u-.5f)*(w0+1.2f), lz=(q-.5f)*(d0+1.2f);
+                        craft::GroundPoint g;
+                        g.x=x+lx*c+lz*sn; g.z=z-lx*sn+lz*c;
+                        const float in=std::min((w0+1.2f)*.5f-std::fabs(lx),(d0+1.2f)*.5f-std::fabs(lz))+.7f*(craft::noise(g.x*.8f,g.z*.8f,5)-.5f);
+                        const float ridge=.5f+.5f*std::cos(lz/.55f*2*craft::kPi);
+                        g.alpha=craft::smooth(.05f,.8f,in); g.lift=.04f+.07f*ridge*g.alpha; g.shade=.62f+.38f*ridge;
+                        g.uv={lx/2.2f,lz/2.2f};
+                        return g;
+                    });
+                    craft::Shape grain;
+                    craft::crop(grain,height,x,z,yaw,w0,d0,int(h&1023));
+                    chunks.push_back({craft_.model("field",soil),{x,y,z}});
+                    chunks.push_back({craft_.model("crop",grain),{x,y,z}});
+                }
+                lay(r,chunks,eye,400.f,s.burnt ? .22f : 1.f);
                 break;
-            case settlement::Build::granary:
-                r.drawMesh(cylinder_,mat4::translate({x,y,z})*mat4::scale({wd,ht*.65f,wd}),mat);
-                r.drawMesh(flame_,mat4::translate({x,y+ht*.65f,z})*mat4::scale({wd*1.2f,ht*.35f,wd*1.2f}),{.55f,.45f,.25f,1});
-                break;
+            }
+            case settlement::Build::granary: craft_.draw(r,Thing::granary,facing(2.6f,3.1f),0,{1,1,1},tint); break;
             case settlement::Build::pen:
             case settlement::Build::palisade: {
-                const float R=s.kind==settlement::Build::pen ? wd*.5f : wd*.5f;
-                const int posts=s.kind==settlement::Build::pen ? 16 : std::clamp(int(R*1.2f),24,140);
-                const float cx=s.kind==settlement::Build::pen ? x : float(v.xMm)*.001f, cz=s.kind==settlement::Build::pen ? z : float(v.zMm)*.001f;
-                for (int k=0;k<posts;++k) {
-                    const float a=float(k)*6.2831853f/float(posts);
-                    const float px=cx+std::cos(a)*R, pz=cz+std::sin(a)*R;
-                    r.drawMesh(cylinder_,mat4::translate({px,w.height(px,pz),pz})*mat4::scale({.25f,ht,.25f}),mat);
+                // Panels of two metres on the ring, a gate every quarter of a palisade and one in a pen.
+                const bool pen=s.kind==settlement::Build::pen;
+                const float R=wd*.5f, cx=pen ? x : float(v.xMm)*.001f, cz=pen ? z : float(v.zMm)*.001f;
+                const int panels=std::clamp(int(R*6.2832f/2.f),12,220), gate=pen ? panels : std::max(panels/4,1);
+                const float along=R*6.2832f/float(panels)*.5f;
+                for (int k=0;k<panels;++k) {
+                    if (k%gate<(pen ? 1 : 2)) continue;
+                    const float a=(float(k)+.5f)*6.2831853f/float(panels), ca=std::cos(a), sa=std::sin(a);
+                    const float px=cx+ca*R, pz=cz+sa*R;
+                    if ((px-eye.x)*(px-eye.x)+(pz-eye.z)*(pz-eye.z)>350.f*350.f) continue;
+                    // The panel's x runs along the ring and follows the slope.
+                    const float y0=w.height(px+sa*along,pz-ca*along), y1=w.height(px-sa*along,pz+ca*along);
+                    mat4 lean=mat4::translate({0,0,0});
+                    lean.at(1,0)=(y0-y1)*.5f/along;
+                    craft_.draw(r,pen ? Thing::fence : Thing::palisade,mat4::translate({px,(y0+y1)*.5f,pz})*mat4::rotateY(1.5708f-a)*lean*mat4::scale({along,ht,1}));
                 }
                 break;
             }
             case settlement::Build::totem:
-                r.drawMesh(cylinder_,mat4::translate({x,y,z})*mat4::scale({wd,ht,wd}),{.35f,.22f,.14f,1});
-                r.drawMesh(puff_,mat4::translate({x,y+ht,z})*mat4::scale({wd*1.8f,wd*1.8f,wd*1.8f}),clan(v.id));
+                craft_.draw(r,Thing::totem,facing(.5f,4.f),clanIndex(v.id),linear(clan(v.id)));
                 break;
         }
     }
 
+    // ---- works on the ground, built once from the land's heights and kept
+    using Thing=craft::Workshop::Thing;
+    struct Laid { std::unique_ptr<render::Model> model; float3 at; };
+    static std::uint64_t key(int kind,I a,I b,I c) {
+        std::uint64_t k=std::uint64_t(kind);
+        for (I v:{a,b,c}) k=settlement::detail::mix(k^std::uint64_t(v)*0x9E3779B97F4A7C15ULL);
+        return k;
+    }
+    static int clanIndex(int village) { return std::max(village,0)%6; }
+    static float3 linear(float4 c) { return {std::pow(c.x,2.2f),std::pow(c.y,2.2f),std::pow(c.z,2.2f)}; }
+    // Drawn a little higher far away, where the ground's own triangles are larger.
+    void lay(render::Renderer3D& r,const std::vector<Laid>& chunks,float3 eye,float reach,float light=1) {
+        for (const auto& c:chunks) {
+            const float away=std::hypot(c.at.x-eye.x,c.at.z-eye.z);
+            if (!c.model || away>reach) continue;
+            render::ModelDraw d;
+            d.model=c.model.get();
+            d.world=mat4::translate({0,std::min(away*.0012f,.6f),0});
+            d.tint={light,light,light,1};
+            d.flags=render::kDrawNoCastShadow;
+            r.drawModel(d);
+        }
+    }
+    void road(render::Renderer3D& r,const living::World& w,const culture::Site& s,float3 eye,bool masonry) {
+        auto& chunks=ground_[key(masonry ? 3 : 2,s.xMm*7+s.toXMm,s.zMm*7+s.toZMm,I(s.path.size()))];
+        if (chunks.empty()) {
+            // Stations every metre and a half; the road wanders a little and its edge frays into the grass.
+            struct Station { float x, z, sx, sz, m; };
+            std::vector<Station> line;
+            float run=0;
+            for (std::size_t q=1;q<s.path.size();++q) {
+                const float x0=float(s.path[q-1].xMm)*.001f, z0=float(s.path[q-1].zMm)*.001f;
+                const float dx=float(s.path[q].xMm)*.001f-x0, dz=float(s.path[q].zMm)*.001f-z0, len=std::hypot(dx,dz);
+                if (len<1) continue;
+                const int n=std::max(int(len/1.5f),1);
+                for (int k=0;k<n;++k) { const float f=float(k)/float(n); line.push_back({x0+dx*f,z0+dz*f,0,0,run+len*f}); }
+                run+=len;
+            }
+            const int n=int(line.size());
+            for (int i=0;i<n;++i) {      // sides from the smoothed direction, so bends do not fold
+                const auto& a=line[std::size_t(std::max(i-3,0))]; const auto& b=line[std::size_t(std::min(i+3,n-1))];
+                const float dx=b.x-a.x, dz=b.z-a.z, l=std::max(std::hypot(dx,dz),1e-3f);
+                line[std::size_t(i)].sx=dz/l; line[std::size_t(i)].sz=-dx/l;
+            }
+            constexpr int kChunk=32, kAcross=10;
+            const float half=float(s.widthMm)*.0005f*1.25f;
+            for (int from=0;from+1<n;from+=kChunk) {
+                const int rows=std::min(kChunk,n-1-from);
+                craft::Shape strip;
+                craft::groundPart(strip,masonry ? craft::Surface::masonry : craft::Surface::earth,masonry ? float3{.62f,.58f,.5f} : float3{.46f,.36f,.25f});
+                craft::groundGrid(strip.parts[0],kAcross,rows,[&](float a,float b) { return w.height(a,b); },[&](int i,int j) {
+                    const auto& p=line[std::size_t(from+j)];
+                    const float across=float(i)/kAcross*2-1, sway=(craft::noise(p.m*.07f,3,9)-.5f)*1.2f;
+                    craft::GroundPoint g;
+                    const float o=across*half*1.15f+sway;
+                    g.x=p.x+p.sx*o; g.z=p.z+p.sz*o;
+                    const float edge=1-std::fabs(across)+.5f*(craft::noise(g.x*.9f,g.z*.9f,7)-.5f);
+                    const float rut=masonry ? 0 : std::exp(-std::pow((std::fabs(across)-.45f)*6.f,2.f));
+                    g.alpha=craft::smooth(.02f,.42f,edge)*(masonry ? 1.f : .96f);
+                    g.lift=.045f-.02f*rut; g.shade=1-.3f*rut-(masonry ? 0 : .1f*craft::noise(g.x*.3f,g.z*.3f,8));
+                    g.uv={o/2.6f,p.m/2.6f};
+                    return g;
+                });
+                const auto& c=line[std::size_t(from+rows/2)];
+                chunks.push_back({craft_.model("road",strip),{c.x,w.height(c.x,c.z),c.z}});
+            }
+            if (chunks.empty()) chunks.push_back({});
+        }
+        lay(r,chunks,eye,420.f);
+    }
+    // Bare trodden earth between the houses: round the hearth, at every door, along the ways between.
+    void yard(render::Renderer3D& r,const living::World& w,const settlement::Village& v,float3 eye) {
+        auto& chunks=ground_[key(4,v.xMm,v.zMm,I(v.built.size()))];
+        if (chunks.empty()) {
+            std::vector<std::array<float,3>> spots;
+            const float cx=float(v.xMm)*.001f, cz=float(v.zMm)*.001f;
+            float reach=6;
+            for (const auto& s:v.built) if (s.kind==settlement::Build::hut || s.kind==settlement::Build::granary || s.kind==settlement::Build::hearth || s.kind==settlement::Build::totem) {
+                spots.push_back({float(s.xMm)*.001f,float(s.zMm)*.001f,float(s.widthMm)*.0005f+(s.kind==settlement::Build::hearth ? 3.5f : .9f)});
+                reach=std::max(reach,std::hypot(spots.back()[0]-cx,spots.back()[1]-cz)+4);
+            }
+            reach=std::min(reach,70.f);
+            const int n=std::clamp(int(reach*2/.9f),8,140);
+            craft::Shape soil;
+            craft::groundPart(soil,craft::Surface::earth,{.44f,.35f,.25f});
+            craft::groundGrid(soil.parts[0],n,n,[&](float a,float b) { return w.height(a,b); },[&](int i,int j) {
+                craft::GroundPoint g;
+                g.x=cx+(float(i)/float(n)*2-1)*reach; g.z=cz+(float(j)/float(n)*2-1)*reach;
+                float bare=0;
+                for (const auto& p:spots) {
+                    const float d=std::hypot(g.x-p[0],g.z-p[1]);
+                    bare=std::max(bare,1-craft::smooth(p[2]*.8f,p[2]+1.6f,d));
+                    // the way from this door to the hearth
+                    const float wx=cx-p[0], wz=cz-p[1], l2=std::max(wx*wx+wz*wz,.01f), f=std::clamp(((g.x-p[0])*wx+(g.z-p[1])*wz)/l2,0.f,1.f);
+                    bare=std::max(bare,(1-craft::smooth(.25f,1.3f,std::hypot(g.x-p[0]-wx*f,g.z-p[1]-wz*f)))*.85f);
+                }
+                g.alpha=std::clamp(bare*1.15f-.42f*craft::noise(g.x*.55f,g.z*.55f,11)-.12f*craft::noise(g.x*1.9f,g.z*1.9f,12),0.f,.94f);
+                g.lift=.03f; g.shade=.8f+.2f*craft::noise(g.x*.25f,g.z*.25f,13);
+                g.uv={g.x/2.6f,g.z/2.6f};
+                return g;
+            });
+            chunks.push_back({craft_.model("yard",soil),{cx,w.height(cx,cz),cz}});
+        }
+        lay(r,chunks,eye,420.f);
+    }
+
+    craft::Workshop craft_;
+    std::map<std::uint64_t,std::vector<Laid>> ground_;
     render::Mesh rain_, snow_, flame_, puff_, disc_, box_, cylinder_, bolt_, folkMesh_;
     float4 skin_{.55f,.42f,.32f,1};
     sapience::Shelter shelter_=sapience::Shelter::branchHut;
