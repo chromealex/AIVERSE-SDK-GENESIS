@@ -6,10 +6,11 @@
 The source is the Small-Body Database of JPL (https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html): the orbits of the Minor
 Planet Center's bodies, one set of elements a body. Writes, brightest bodies first:
 
-  small.json     {jd, count, chunks: [bodies in each], kinds, classes: [bodies of each], hazardous, sources, retrieved, step, low}
-  orbits-N.bin   gzip; for n bodies seven columns in a row: uint16 a (low * exp(a * step), AU), e / 65535, inclination / 65535 * 180,
-                 node, argument of perihelion and mean anomaly at jd (/ 65536 of a turn), then uint8 class (+ 64: hazardous), uint8 H * 8
-  ids-N.bin      gzip; uint32 id (as differences), uint16 measured diameter (0: not measured; exp(d / 5000) / 1000, km), uint8 year of the first observation - 1800
+  small.json     {jd, count, chunks: [bodies in each], columns, kinds, classes: [bodies of each], hazardous, sources, retrieved, low, step}
+  orbits-N.bin   gzip, little-endian; for n bodies eight columns, each whole, one after another (small.json says the same in `columns`):
+                 uint32 a (low * exp(a * step), AU; fine enough for the mean motion to hold for centuries), uint16 e / 65535, inclination / 65535 * 180,
+                 node, argument of perihelion, mean anomaly at jd (/ 65536 of a turn; ecliptic of J2000), uint8 class (+ 64: hazardous), uint8 H * 8
+  ids-N.bin      gzip; uint32 id (as differences), uint16 measured diameter (0: not measured; exp(d / 4000) / 1000, km), uint8 year of the first observation - 1800
   names.json     for each N, [number, name, number, name, ...] of the asteroids that have one
   comets.json    {rows: [[designation, name, q, e, i, node, peri, time of perihelion (JD), class, diameter, year of the first observation], ...]}
 
@@ -21,7 +22,11 @@ import argparse, array, collections, datetime as dt, gzip, json, math, pathlib, 
 API = "https://ssd-api.jpl.nasa.gov/sbdb_query.api"
 KINDS = ["main", "inner", "outer", "hilda", "trojan", "near", "mars", "centaur", "tno", "other"]
 OF = dict(MBA=0, IMB=1, OMB=2, TJN=4, AMO=5, APO=5, ATE=5, IEO=5, MCA=6, CEN=7, TNO=8)
-LOW, STEP, CHUNK = .2, math.log(1e5) / 65535, 1 << 17
+LOW, STEP, CHUNK = .2, math.log(1e5) / (2 ** 32 - 1), 1 << 17
+COLUMNS = [["a", "uint32", "AU", "low * exp(x * step)"], ["e", "uint16", "", "x / 65535"], ["inclination", "uint16", "degrees", "x * 180 / 65535"], ["node", "uint16", "degrees", "x * 360 / 65536"],
+           ["perihelion", "uint16", "degrees", "x * 360 / 65536"], ["anomaly", "uint16", "degrees at jd", "x * 360 / 65536"], ["class", "uint8", "", "kinds[x & 63], x & 64: hazardous"], ["H", "uint8", "magnitudes", "x / 8"]]
+# Bright icy bodies that JPL lists without a diameter: from star occultations, New Horizons and the heat measured by Herschel, km. A guess by brightness would make Eris three times too large.
+SIZES = {28978: 710, 50000: 1090, 90377: 995, 90482: 910, 120347: 850, 134340: 2377, 136108: 1560, 136199: 2326, 136472: 1430, 174567: 740, 225088: 1230, 486958: 18}
 SURVEYS = {"P-L": 1, "T-1": 2, "T-2": 3, "T-3": 4}
 FIELDS = dict(a="pdes,name,pha,class,H,diameter,e,a,i,om,w,ma,epoch,first_obs,q,tp", c="pdes,name,full_name,prefix,class,M1,diameter,q,e,i,om,w,tp,epoch,first_obs")
 
@@ -30,7 +35,7 @@ def ask(kind, cache):
     f = cache / f"{kind}.json" if cache else None
     if f and f.exists(): text = f.read_text()
     else:
-        url = API + "?" + urllib.parse.urlencode({"fields": FIELDS[kind], "sb-kind": kind})
+        url = API + "?" + urllib.parse.urlencode({"fields": FIELDS[kind], "sb-kind": kind, "full-prec": "true"})
         for k in range(4):
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; orbit catalogue)"}), timeout=900) as r: text = r.read().decode()
@@ -65,15 +70,15 @@ def main():
         if None in (a, e, i, node, w, m, t) or not 0 <= e < 1 or not LOW < a < LOW * 1e5: lost["orbit " + str(r["class"])] += 1; continue
         if c is None: lost["designation"] += 1; print("designation", r["pdes"], file=sys.stderr); continue
         H = num(r, "H"); k = OF.get(r["class"], 9); k = 3 if k in (0, 2) and 3.7 < a < 4.2 and e < .4 else k; m = (m + .9856076686 / a ** 1.5 * (jd - t)) / 360
-        rows.append((H if H is not None else 25, c, a, e, i, node, w, m, k, r["pha"] == "Y", num(r, "diameter") or 0, year(r)))
+        rows.append((H if H is not None else 25, c, a, e, i, node, w, m, k, r["pha"] == "Y", num(r, "diameter") or SIZES.get(c, 0), year(r)))
         if r["pdes"].isdigit() and r["name"]: names[c] = r["name"]
     rows.sort(); turn = lambda x: int(round(x % 1 * 65536)) & 65535; clip = lambda x, top: max(0, min(top, int(round(x)))); u16 = lambda it: array.array("H", it).tobytes()
     for old in [*o.out.glob("orbits-*.bin"), *o.out.glob("ids-*.bin")]: old.unlink()
     chunks, called = [], []
     for at in range(0, len(rows), CHUNK):
         part = sorted(rows[at:at + CHUNK], key=lambda r: r[1]); H, c, a, e, i, node, w, m, k, pha, d, y = zip(*part)
-        body = u16(clip(math.log(x / LOW) / STEP, 65535) for x in a) + u16(clip(x * 65535, 65535) for x in e) + u16(clip(x / 180 * 65535, 65535) for x in i) + b"".join(u16(turn(x / s) for x in col) for col, s in ((node, 360), (w, 360), (m, 1))) + bytes(x + 64 * p for x, p in zip(k, pha)) + bytes(clip(x * 8, 255) for x in H)
-        more = array.array("I", (b - a for a, b in zip((0, *c), c))).tobytes() + u16(clip(math.log(x * 1000) * 5000, 65535) if x > .001 else 0 for x in d) + bytes(clip(x - 1800, 255) for x in y)
+        body = array.array("I", (clip(math.log(x / LOW) / STEP, 2 ** 32 - 1) for x in a)).tobytes() + u16(clip(x * 65535, 65535) for x in e) + u16(clip(x / 180 * 65535, 65535) for x in i) + b"".join(u16(turn(x / s) for x in col) for col, s in ((node, 360), (w, 360), (m, 1))) + bytes(x + 64 * p for x, p in zip(k, pha)) + bytes(clip(x * 8, 255) for x in H)
+        more = array.array("I", (b - a for a, b in zip((0, *c), c))).tobytes() + u16(clip(math.log(x * 1000) * 4000, 65535) if x > .001 else 0 for x in d) + bytes(clip(x - 1800, 255) for x in y)
         for name, b in (("orbits", body), ("ids", more)): (o.out / f"{name}-{len(chunks)}.bin").write_bytes(gzip.compress(b, 9, mtime=0))
         chunks.append(len(part)); called.append([x for v in c if v in names for x in (v, names[v])])
     for r in ask("c", o.cache):
@@ -81,7 +86,7 @@ def main():
         else: lost["comet"] += 1
     comets.sort(key=lambda r: r[2]); dump = lambda f, d: (o.out / f).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     dump("names.json", called); dump("comets.json", {"rows": comets}); count = collections.Counter(r[8] for r in rows)
-    meta = dict(jd=jd, count=len(rows), chunks=chunks, kinds=KINDS, classes=[count[k] for k in range(10)], hazardous=sum(r[9] for r in rows), measured=sum(r[10] > 0 for r in rows), named=len(names), comets=len(comets), low=LOW, step=STEP, retrieved=dt.date.today().isoformat(), left=dict(lost), sources=["https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html", "https://www.minorplanetcenter.net/"])
+    meta = dict(jd=jd, count=len(rows), chunks=chunks, columns=COLUMNS, kinds=KINDS, classes=[count[k] for k in range(10)], hazardous=sum(r[9] for r in rows), measured=sum(r[10] > 0 for r in rows), named=len(names), comets=len(comets), low=LOW, step=STEP, retrieved=dt.date.today().isoformat(), left=dict(lost), sources=["https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html", "https://www.minorplanetcenter.net/"])
     dump("small.json", meta); print(json.dumps(meta)); print({f.name: f.stat().st_size for f in o.out.iterdir()})
 
 
