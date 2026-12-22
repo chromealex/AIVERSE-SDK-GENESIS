@@ -70,6 +70,7 @@ public:
         Planet* p=find(f);
         if (!p) return;
         p->drawn=false;
+        asked_=true;
         const bool ready=noise_.step(dev,instant_ ? 1<<30 : 6);
         blow(*p,f);
         const Lens lens=Lens::of(f);
@@ -98,7 +99,7 @@ public:
         dev.setTexture(0,p->pass.color()); dev.setTexture(1,p->pass.far()); dev.setTexture(2,f.groundDepth); dev.setTexture(3,p->map); dev.setTexture(4,noise_.soft());
         p->air.bind(dev,5);
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{};
-        std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z);
+        std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z); v.more.x=2*p->lens.wide[1]/float(f.height);
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3);
     }
 
@@ -119,7 +120,8 @@ public:
         return true;
     }
 
-    double ready() const override { return planets_.empty() ? 1 : noise_.share(); }
+    /// Only a planet with clouds in the picture waits for the noise.
+    double ready() const override { return std::exchange(asked_,false) ? noise_.share() : 1; }
     const std::string& error() const { return error_; }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,p]:planets_) p->shutdown(dev);
@@ -217,6 +219,7 @@ private:
     CloudQuality quality_;
     double effort_=1;
     bool ok_=false, instant_=false;
+    mutable bool asked_=false;
     std::string error_;
     Noise noise_;
     Program weather_, place_;
@@ -260,7 +263,7 @@ vec2 weatherAt(vec3 n,float foot){ float k=dot(n,cSheet[0].xyz); if(cSheet[0].w>
     // kilometres, more than the clouds stand above the ground: there the sphere is truer.
     static constexpr const char* kGround=R"(
 float groundEnd(float back,vec3 d){ float g=cGone.w>0.?hit(cEye.xyz,d,cGale.w).x:-1.; bool on=g>0.&&g<1e29; if(back<=0.) return on?g:1e30;
-  float a=lensAlong(d), t=lensFar(back,a); if(!on) return t; float s=uClip.x/(back+uClip.y)/a, err=t*s*s*a*6e-8*(1.+uClip.y)/uClip.x/min(s,50.); return err>200.&&abs(t-g)<err*4.+t*.01+2e4?g:t; }
+  float a=lensAlong(d), t=lensFar(back,a); if(!on) return t; float s=uClip.x/(back+uClip.y)/a, err=t*s*s*a*6e-8*(1.+uClip.y)/uClip.x/min(s,uClip.z); return err>40.&&abs(t-g)<err*4.+t*.01+2e4?g:t; }
 )";
     static constexpr const char* kShade=R"(
 float cloudShade(vec3 p,vec3 s,float foot){ float r=cGale.w+mix(cDeck.x,cDeck.y,.1), b=dot(p,s), c=(length(p)-r)*(length(p)+r), q=b*b-c; if(q<0.) return 1.; float e=-b+sqrt(q); if(e<=0.) return 1.;
@@ -321,11 +324,13 @@ vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
 uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(location=0) out vec4 o;
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, end=groundEnd(back,d);
   float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t); vec3 L=c.rgb; float T=c.a;
+  if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
   float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float ci=textureLod(tex3,mapUv(n),0.).g, mu=dot(n,S); p-=cGone.xyz*1.6; float e=textureLod(tex4,p*vec3(1.,2.5,1.)/9e5,0.).g*.7+textureLod(tex4,p.yzx*vec3(1.,1.,3.)/2.7e5,0.).g*.5;
     ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; if(a>0.) t=t<=0.?tt:rc>R?mix(t,tt,a):t; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
-  if(T>.9995) discard; if(t<=0.) t=min(end,3e4);
+  if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));
   vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT); L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*(1.-T);
-  gl_FragDepth=lensDepth(min(t,end*.998),along); o=vec4(rtsEncodeScene(L),1.-T); }
+  gl_FragDepth=lensDepth(min(t,end*.998)*(cGone.w>0.?.97:1.),along);   // from afar the ground of the next pixel is much nearer: the clouds must not sink into it
+  o=vec4(rtsEncodeScene(L),1.-T); }
 )";
 };
 

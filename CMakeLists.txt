@@ -56,6 +56,7 @@ target_compile_options(genesis_bake PRIVATE ${genesis_no_contract})
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
+add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -75,7 +76,17 @@ foreach(check IN ITEMS morph_axial_budget morph_axial_geometry morph_grass_geome
            "${CMAKE_SOURCE_DIR}/tests/${check}.py" "$<TARGET_FILE:morph>")
   set_tests_properties(${check} PROPERTIES LABELS "morph;q1" PROCESSORS 2)
 endforeach()
+# The Earth's heights for the viewer (examples/atlas/heights.js), on made-up tiles, without the network.
+find_program(GENESIS_NODE node)
+if(GENESIS_NODE)
+  add_test(NAME heights COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/heights.mjs")
+endif()
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
+# Materials close up for the site: the engine's own MACRO profiles and shader (docs/macro-materials.md).
+add_executable(genesis_macro tools/macro/Export.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(genesis_macro PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME macro_materials COMMAND genesis_macro "${CMAKE_SOURCE_DIR}/examples/atlas/macro" --check)
+
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph_sheet PRIVATE ${genesis_no_contract})
@@ -321,6 +332,14 @@ foreach(mode IN ITEMS 0 1)
     # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
     add_executable(genesis_globe examples/Globe.cpp)
     target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
+    # The ground of planets for the viewer on AIVERSE: tiles meet, no steps, closer only adds detail (examples/planet).
+    add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
+    add_test(NAME planet_ground COMMAND planet_ground)
+    set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # The same for the asteroids, small moons and comet of examples/solar.
+    add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
+    add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
+    set_tests_properties(planet_rock PROPERTIES TIMEOUT 300)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")
@@ -520,6 +539,8 @@ add_test(NAME world_course COMMAND world_course)
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
+# Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
+add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/mars_tracks.py")
 # Animals of the living planets: packed bodies, lands and names (docs/globe.md).
 add_test(NAME planet_fauna COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_fauna.py")
 # Spacecraft on the bodies: data, models, words (docs/craft.md).
