@@ -244,17 +244,13 @@ int main(int argc,char** argv) try {
         b[3*i]=byte(sand[i]); b[3*i+1]=byte((temp[i]-cold)/(hot-cold)); b[3*i+2]=byte(tone[i]);
     }
     for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=byte(m.cloud[i]); c[3*i+1]=byte(m.cirrus[i]); c[3*i+2]=0; }
-<<<<<<< HEAD
     jpeg(out/"life.jpg",a,w,h,95); jpeg(out/"ground.jpg",b,w,h,95);      // up to 90 the colours are packed by fours: trees that end at a coast became ice there
     jpeg(out/"clouds.jpg",c,m.w,m.h,84);
-=======
-    jpeg(out/"life.jpg",a,w,h,90); jpeg(out/"ground.jpg",b,w,h,90); jpeg(out/"clouds.jpg",c,m.w,m.h,84);
     const bool bodies=!m.cloudAmount.empty();
     if (bodies) {
         for (std::size_t i=0;i<m.cloudAmount.size();++i) { c[3*i]=byte(m.cloudAmount[i]); c[3*i+1]=byte(m.cloudVeil[i]); c[3*i+2]=byte(m.cloudTop[i]); }
         jpeg(out/"cloud-layer.jpg",c,m.w,m.h,91);
     }
->>>>>>> origin/main
 
     const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
     // From the light that arrives and the temperature: the printed luminosity of a small star has one digit (Proxima 0.002).
