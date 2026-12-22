@@ -18,7 +18,10 @@ struct Lattice {
     template<class F> using Three=Vec3<F>;
     static double lerp(double a,double b,double t) { return a+(b-a)*t; }
     static double ramp(double a,double b,double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
-    static double wave(int k) { return std::ldexp(widest,k<sizes ? -k : sizes+2-k); }        // sizes+0 and +1: 164 and 82 km
+    static constexpr double wave(int k) {            // sizes+0 and +1: 164 and 82 km
+        constexpr auto table=[] { std::array<double,sizes+2> t{}; double w=widest; for (int i=0;i<sizes;++i,w*=.5) t[std::size_t(i)]=w; t[sizes]=4*widest; t[sizes+1]=2*widest; return t; }();
+        return table[std::size_t(k)];
+    }
 
     // Where a tile's numbers count from: cells and places in them for its middle, plain and pushed aside.
     template<class F> struct Frame {
@@ -38,6 +41,14 @@ struct Lattice {
         h=(h^z)*Bits(0x27D4EB2Fu); h=h^(h>>16);
         return (h*Bits(0x165667B1u))^(h>>11);
     }
+    static GENESIS_LANES std::uint32_t hash(std::uint32_t x,std::uint32_t y,std::uint32_t z,std::uint32_t s) {
+        std::uint32_t h=((s*0x9E3779B1u)^x)*0x85EBCA77u; h^=h>>15;
+        h=(h^y)*0xC2B2AE3Du; h^=h>>13;
+        h=(h^z)*0x27D4EB2Fu; h^=h>>16;
+        return (h*0x165667B1u)^(h>>11);
+    }
+    // Eight neighbours of a wide wave mostly share a cell: its corners are then worked out once.
+    static GENESIS_LANES bool alike(const Bits& a) { std::uint32_t o=0; for (int i=1;i<kLanes;++i) o|=a.v[i]^a.v[0]; return o==0; }
     template<class F> static GENESIS_LANES Three<F> three(const Bits& h) {
         const Bits m(1023u);
         const F k(1./1023);
@@ -56,11 +67,20 @@ struct Lattice {
         const F tx=slope ? turn(w.x) : F(0), ty=slope ? turn(w.y) : F(0), tz=slope ? turn(w.z) : F(0);
         F v(0);
         Three<F> d{F(0),F(0),F(0)};
+        const bool shared=alike(x) && alike(y) && alike(z);
         for (unsigned k=0;k<8;++k) {
             const unsigned i=k&1, j=(k>>1)&1, l=k>>2;
-            const Bits h=hash(x+Bits(i),y+Bits(j),z+Bits(l),s), m(1023u);
-            const F q(2./1023);
-            const Three<F> g{number<F>(h&m)*q-one,number<F>((h>>10)&m)*q-one,number<F>((h>>20)&m)*q-one};
+            Three<F> g;
+            if (shared) {
+                using T=std::remove_cvref_t<decltype(v.v[0])>;
+                const std::uint32_t h=hash(x.v[0]+i,y.v[0]+j,z.v[0]+l,s);
+                const T q=T(2./1023);
+                g={F(T(h&1023u)*q-T(1)),F(T((h>>10)&1023u)*q-T(1)),F(T((h>>20)&1023u)*q-T(1))};
+            } else {
+                const Bits h=hash(x+Bits(i),y+Bits(j),z+Bits(l),s), m(1023u);
+                const F q(2./1023);
+                g={number<F>(h&m)*q-one,number<F>((h>>10)&m)*q-one,number<F>((h>>20)&m)*q-one};
+            }
             const F a=g.x*(w.x-F(double(i)))+g.y*(w.y-F(double(j)))+g.z*(w.z-F(double(l)));
             const F wx=i ? ux : one-ux, wy=j ? uy : one-uy, wz=l ? uz : one-uz, yz=wy*wz, all=wx*yz;
             v+=a*all;
@@ -104,9 +124,10 @@ struct Lattice {
         const Three<F> f{at.x-half,at.y-half,at.z-half}, fl{whole(f.x),whole(f.y),whole(f.z)}, w=f-fl;
         const Bits x=cells(fl.x)+Bits(from[0]), y=cells(fl.y)+Bits(from[1]), z=cells(fl.z)+Bits(from[2]);
         F a(0), b(0), n(.01);
+        const bool shared=alike(x) && alike(y) && alike(z);
         for (unsigned k=0;k<8;++k) {
             const unsigned i=k&1, j=(k>>1)&1, l=k>>2;
-            const Three<F> r=three<F>(hash(x+Bits(i),y+Bits(j),z+Bits(l),s));
+            const Three<F> r=three<F>(shared ? Bits(hash(x.v[0]+i,y.v[0]+j,z.v[0]+l,s)) : hash(x+Bits(i),y+Bits(j),z+Bits(l),s));
             const F e(.4);
             const Three<F> q{w.x-F(double(i))-(r.x-half)*e,w.y-F(double(j))-(r.y-half)*e,w.z-F(double(l))-(r.z-half)*e};
             const F m0=most(F(1)-dot(q,q)*F(1.56),F(0)), m=m0*m0*m0;

@@ -309,3 +309,17 @@ library: only the standard library, so it builds for wasm as it is.
 - Speed on one core with 128-bit vectors: a tile of 131 x 131 points takes 12-24 ms on the Earth, 20-40 ms on Mars.
 - `ctest -R planet_ground` checks that tiles meet, that both ways give one ground, that a closer tile only adds detail and
   that the ground has no steps.
+
+### Ice
+
+`Ice.h` lays ice on the tiles: floes of the sea (seven sizes from 10 km to 2.5 m, each with its own thickness, a ledge under the
+water and an underside), glaciers with crevasses and icefalls, double ridges and rafts on icy moons that still break. Snow covers
+the calm middle of an ice sheet, clear ice shows at its rims and on slopes. `Cover::ice` is the share of clear ice above the
+water, and of floating ice too small for the mesh below it. A tile under ice costs about one and a half to two times a mountain one.
+
+`Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.
+The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
+`bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
+eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.
+
+Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).
