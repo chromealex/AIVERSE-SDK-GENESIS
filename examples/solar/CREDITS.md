@@ -35,7 +35,7 @@
 | `small/`: все астероиды и кометы | NASA / JPL Small-Body Database, <https://ssd.jpl.nasa.gov/tools/sbdb_query.html>, по наблюдениям, собранным в Центре малых планет МАС; дата снимка в `small/small.json` | с указанием источника |
 | `main.bin` | Minor Planet Center, International Astronomical Union, MPCORB от 21.10.2026. Свежая копия: <https://www.minorplanetcenter.org/iau/MPCORB/MPCORB.DAT>. Заголовок каталога: `MPCORB-header.txt` | условия в заголовке |
 | `kuiper.bin` | тела за Нептуном: JPL Small-Body Database (проект Cosmos) | числа |
-| `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender | свободно, с указанием NASA |
+| `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender; крылья и нутро трубы «Хаббла» и мелкая фактура обшивки (`skin.webp`) сделаны для GENESIS | свободно, с указанием NASA |
 | `examples/craft/models`: Messenger, Cassini, Galileo, Voyager, Pioneer, Ulysses, Dawn, NEAR, OSIRIS-REx, Rosetta, Deep Impact, Deep Space 1, Stardust, Parker, STEREO, SOHO, ACE, Wind, DSCOVR, Kepler, Spitzer, Juno | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены `tools/craft/nasa.mjs` | свободно, с указанием NASA |
 | `examples/craft/models`: остальные аппараты | сделаны в Blender для GENESIS (`tools/craft/far.py`) | как SDK |
 | `examples/craft/<тело>.json`: траектории `path` | JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, `tools/craft/paths.py` | с указанием источника |
