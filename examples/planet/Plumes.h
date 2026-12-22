@@ -270,10 +270,14 @@ private:
             tint(*c,frost,out*.30*ramp(.1,1.3,sort)); tint(*c,olive,out*.45*ramp(-.2,-.8,sort)); tint(*c,rust,out*.35*std::min(edge,1.)); tint(*c,olive,out*.60*std::min(paint[0],1.)); tint(*c,plain,out*.45*std::min(paint[1],1.)); tint(*c,rust,out*.42*std::min(paint[2],1.));
             if (trough>0) { const double floor3[3]{.10,.075,.035}; tint(*c,floor3,.75*trough); }
             if (wall>0) { const double band=std::sin((land+h)*.055+3*wavy(x,y,600,85)); tint(*c,basalt,wall*(.72+.2*band)); tint(*c,plain,wall*.38*ramp(.55,.95,band)); tint(*c,frost,wall*.5*ramp(.35,.8,wavy(x,y,160,86)+.4*wavy(x,y,30,87))*ramp(.5,1,t)); c->rock=std::max(c->rock,std::uint8_t(230*wall)); }
-            tint(*c,basalt,.97*in); c->snow=std::uint8_t(c->snow*(1-in));
+            // Round the lesser lakes lie flows of basalt that ran over the brim: still dark, their skin as it set.
+            const double ran=loki ? 0 : out*ramp(R*3.2,R*1.5,std::hypot(x,y))*std::min(paint[0]+paint[1],1.), old=std::max({in,.7*wall,ran});
+            tint(*c,basalt,.88*ran); tint(*c,basalt,.97*in); c->snow=std::uint8_t(c->snow*(1-old)); if (old>.02) { c->rock=std::max(c->rock,std::uint8_t(255*old)); set(*c,old); }
         }
         return h;
     }
+    /// The ground's word for the skin of a flow (Cover::lava, Macro.h), on a Cover that has one.
+    static void set(auto& c, double share) { if constexpr (requires { c.lava; }) c.lava=std::max(c.lava,std::uint8_t(255*share)); }
     /// Level of a lake: under the mean land of its shore.
     double floorOf(std::size_t i) const {
         const Spot& s=spots_[i]; if (s.level<1e29) return s.level; const double R=s.plume->lava; double sum=0;
