@@ -74,8 +74,7 @@ class Moon{
     const f=this.frame=document.createElement('iframe');f.title=T('Луна');f.allow='autoplay';
     f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transform-origin:50% 50%;background:#000;transition:opacity '+(calm()?0:.7)+'s';
     const q=new URLSearchParams(),mine=new URLSearchParams(location.search);for(const k of ['gfx','profile'])if(mine.get('moon-'+k))q.set(k,mine.get('moon-'+k));   // the root sends ?gfx= itself to moon/
-    const live=this.under&&this.under.live;if(live)live.spinning=false;            // from here the light on the ground stays the same
-    try{const s=this.under.eye().sun,hour=12+turn(START-Math.atan2(-s[2],s[0])/RAD)/15;q.set('time',(((hour%24)+24)%24).toFixed(3));}catch(e){}
+    if(this.under&&this.under.live)this.under.live.spinning=false;try{const s=this.under.eye().sun,hour=12+turn(START-Math.atan2(-s[2],s[0])/RAD)/15;q.set('time',(((hour%24)+24)%24).toFixed(3));}catch(e){}
     f.src='moon/?'+q;sky.append(f);this.watch=setInterval(()=>this.enter(),40);this.place();
   }
   // ---- the demo's page: also after it reloads itself on another backend
@@ -101,8 +100,8 @@ class Moon{
   async until(test,ms){const end=performance.now()+ms;while(!this.dead&&performance.now()<end){if(test())return true;await new Promise(ok=>setTimeout(ok,60));}return false;}
   get sharp(){let o;try{o=JSON.parse(this.canvas.dataset.orbitTiles||'{}');}catch(e){return false;}return !!o.visible&&o.visible.length>0&&o.visible.every(i=>o.loaded.includes(i)||o.failed.includes(i));}
   get still(){const p=JSON.stringify(this.pose);if(p!==this.last){this.last=p;this.since=performance.now();}return performance.now()-this.since>250;}
-  async meet(){
-    const page=this.canvas,s=this.under&&this.under.state?this.under.state():null,cam=this.under&&this.under.live&&this.under.live.cam;
+  async meet(){                                                                // the solar view stops its slow turn first, so both show one place in one light
+    const page=this.canvas,live=this.under&&this.under.live;if(live){live.spinning=false;this.under.sway=()=>{};}const s=this.under&&this.under.state?this.under.state():null,cam=live&&live.cam;
     if(s&&isFinite(s.lat)){if(s.orbit&&cam){cam.head=-this.pose.heading*RAD;this.under.wake();}await this.go({lat:s.lat,lon:s.lon,distance:s.orbit?ORBIT:clamp(s.distance,.02,ORBIT)});}
     if(this.pose.distance<650000)await this.until(()=>this.win.Module.surfaceReady&&this.still,15000);else await this.until(()=>this.sharp&&this.still,12000);
     if(this.dead||this.on||page!==this.canvas)return;
@@ -142,9 +141,15 @@ class Moon{
     if(o.distance&&ok()){                                                         // the demo eases towards its own goal: send the whole way once, then wait for it
       const d=clamp(o.distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
       for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
-      await this.until(()=>!ok()||there(),20000);
+      if(o.hour!==undefined)this.day(this.pose.lon,o.hour,ok);await this.until(()=>!ok()||there(),20000);
     }
     return this;
+  }
+  // Daylight at a place: holds the demo's key of time, two hours a second, until the Sun is up there.
+  async day(lon,hour,ok){
+    const turn=x=>((x+12)%24+24)%24-12,left=()=>turn(hour-this.canvas.dataset.solarMinutes/60-turn((lon-START)/15));   // the demo's clock stands at START
+    const need=left();if(!isFinite(need)||Math.abs(need)<4)return;const e=need>0?{key:'l',code:'KeyL'}:{key:'j',code:'KeyJ'},send=t=>this.canvas.dispatchEvent(new this.win.KeyboardEvent(t,{...e,bubbles:true,cancelable:true}));
+    send('keydown');await this.until(()=>!ok()||left()*need<=0||Math.abs(left())<.15,9000);if(!this.dead)send('keyup');
   }
   home(){this.going=null;this.key('Home','Home');return this;}
   // ---- what the main screen asks of any viewer
@@ -161,9 +166,11 @@ class Moon{
       const m=/^(\s*)([^]*?)(\s*)$/.exec(was.text);was.out=m[1]+say(m[2])+m[3];if(n.nodeValue!==was.out)n.nodeValue=was.out;};
     for(const e of roots){if(!e)continue;if(e.nodeType===3){put(e);continue;}const walk=this.doc.createTreeWalker(e,4);let n;while((n=walk.nextNode()))put(n);}
   }
+  // The solar view takes the Moon back at the same place, for the camera that flies on to another world.
   dispose(){
-    if(this.dead)return;this.dead=true;clearInterval(this.watch);cancelAnimationFrame(this.said);const f=this.frame;f.style.pointerEvents='none';this.sky.classList.remove('moon');if(this.under&&this.under.el){this.under.el.hidden=false;}
-    f.remove();this.win=this.doc=this.canvas=this.frame=null;
+    if(this.dead)return;const f=this.frame,u=this.under,on=this.on,s=this.state();this.dead=true;this.on=false;clearInterval(this.watch);cancelAnimationFrame(this.said);f.style.pointerEvents='none';this.sky.classList.remove('moon');
+    if(u&&u.el){delete u.sway;u.el.hidden=false;if(on&&!s.orbit&&u.go)u.go({lat:s.lat,lon:s.lon,distance:Math.max(s.distance,2e5)});u.wake();}
+    const end=()=>f.remove();this.win=this.doc=this.canvas=this.frame=null;if(on&&!calm()){f.style.transition='opacity .3s';f.style.opacity=0;setTimeout(end,320);}else end();
   }
 }
 window.GenesisMoon={mount:(sky,o)=>new Moon(sky,o)};

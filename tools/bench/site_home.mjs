@@ -1,6 +1,6 @@
 // Is the main screen of the site smooth, and does every world open? Runs the built site in the installed Chrome on
 // the real GPU: opens each world, waits until it is alive, prints the time between frames at rest, while the
-// panel flows to the next world and while the planet is brought closer.
+// camera flies to the next world and while the planet is brought closer.
 //
 //   node tools/bench/site_home.mjs --site DIR [--over] [--moon] [--size 2180x1230] [--dpr 2] [--worlds earth,saturn] [--shots DIR] [--software]
 //
@@ -30,7 +30,7 @@ await send("Runtime.enable"); await send("Page.enable"); await send("Network.ena
 const js = async code => { const r = await send("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
 await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.L=[];{let p=0;const f=t=>{if(p)L.push(t-p);p=t;requestAnimationFrame(f);};requestAnimationFrame(f);}" });
 await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/?lang=en` });
-const live = async () => { const t = Date.now(); while (Date.now() - t < 40000) { if (await js("!!(window.GENESIS_EXPLORE&&document.querySelector('#sky.on'))").catch(() => false)) return Date.now() - t; await sleep(60); } return -1; };
+const live = async () => { const t = Date.now(); while (Date.now() - t < 40000) { if (await js("!!(window.GENESIS_EXPLORE&&document.querySelector('#sky.on')&&!(GENESIS_EXPLORE.flight&&GENESIS_EXPLORE.flight.flying))").catch(() => false)) return Date.now() - t; await sleep(60); } return -1; };
 const frames = async () => { const l = (await js("(()=>{const l=L;L=[];return l})()")).sort((a, b) => a - b), q = p => l.length ? l[Math.min(l.length - 1, Math.floor(p * l.length))].toFixed(0) : "-"; return `${q(.5).padStart(4)} ${q(.95).padStart(4)} ${q(1).padStart(5)}`; };
 const shot = async n => { if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, n + ".jpg"), Buffer.from((await send("Page.captureScreenshot", { format: "jpeg", quality: 85 })).data, "base64")); } };
 console.log(await js(`(()=>{const g=document.createElement("canvas").getContext("webgl2"),e=g.getExtension("WEBGL_debug_renderer_info");return g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)})()`), `${W}x${H} @${dpr}`);
