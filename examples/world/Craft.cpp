@@ -361,6 +361,13 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape, double
         p.firstVertex=first; p.vertexCount=std::uint32_t(vertices.size())-first;
         p.firstIndex=firstIndex; p.indexCount=std::uint32_t(indices.size())-firstIndex;
     }
+    // A painted one keeps its node, which also moves it: to lean it over, everything has to be in metres.
+    if (tilt!=0) for (auto& node:m.nodes) if (node.mesh>=0) {
+        for (const auto& p:m.meshes[node.mesh].primitives) for (std::uint32_t i=0;i<p.vertexCount;++i) {
+            auto& v=vertices[p.firstVertex+i].pos; v={v.x*node.s.x+node.t.x,v.y*node.s.y+node.t.y,v.z*node.s.z+node.t.z};
+        }
+        node.s={1,1,1}; node.t={0,0,0};
+    }
     // One that has fallen lies over towards its heading: its lowest point on the ground, its middle over the spot.
     if (tilt!=0) {
         const float cs=float(std::cos(tilt*kRad)), sn=float(std::sin(tilt*kRad));
