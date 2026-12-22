@@ -29,21 +29,12 @@ Vec points[W*W];
 planet::Cover cover[W*W];
 world::Sheet sheet;
 
-/// The bed of the sea for what lives on it (Undersea.h): warmth of the air, then the places; the warmth alone on land.
-void growBed(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
-    const auto* bed=dynamic_cast<const planet::Seabed*>(&s); if (!bed) return;
-    using Kind=planet::Seabed::Kind; static_assert(std::is_trivially_copyable_v<Kind>);
-    static std::vector<Kind> places((planet::Seabed::kPatch+1)*(planet::Seabed::kPatch+1));
-    const double air=bed->airC(t.at(.5,.5)); const bool wet=bed->patch(t,places.data()); const std::size_t n=wet ? places.size()*sizeof(Kind) : 0;
-    out.resize(sizeof air+n); std::memcpy(out.data(),&air,sizeof air); if (n) std::memcpy(out.data()+sizeof air,places.data(),n);
-}
 /// What the layers grow on a tile: the name of the layer and its rule. Bytes as Layer::give() takes them.
 struct Grow { const char* layer; void (*grow)(const planet::Surface&, const planet::Tile&, std::vector<std::uint8_t>&); };
 constexpr Grow kGrow[]{
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
     {"vents",planet::growVents},
-    {"bed",growBed},
     {"floes",world::Keels::grow},
     {"stones",planet::Scree::grow},
 };

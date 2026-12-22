@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <functional>
 #include <optional>
 #include <utility>
 
@@ -177,14 +176,11 @@ public:
         if(trip_.on || (overview_ && !slack_)) return;
         speed_=0; glide_={}; climb_={true,quick,0,course::clamp(std::fabs(std::log(far_/spot_.distance))/(quick ? 1.1 : 2.2),1.2,quick ? 12. : 6.)}; toDay_=!quick;
     }
-    /// Under a sea the wheel moves the place looked at instead: true when it took the step. Body, factor, distance.
-    std::function<bool(int,double,double)> deeper;
     /// The wheel: logarithm of the distance, positive outwards. Spent smoothly.
     void wheel(double f) { if(!busy()) speed_=course::clamp(speed_+f,-2.4,2.4); }
     /// Another distance at once, without the smoothing of wheel(): fingers on a screen.
     void zoom(const Worlds& w, double f) {
         if(busy() && !climb_.on) return;
-        if(deeper && deeper(on_,f,spot_.distance)) { turning_=false; return; }
         const Anchor b=w.anchor(on_); const double was=spot_.distance;
         overview_=false; slack_=0; spot_.distance=course::clamp(was*f,b.closest,std::max(far_*1.8,kReach));
         if(f<1) { turning_=false; if(b.level>0) spot_.tilt=std::max(spot_.tilt,1.42*(1-course::smooth(std::log(b.level),std::log(b.level*6),std::log(spot_.distance)))); return; }
