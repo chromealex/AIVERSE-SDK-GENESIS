@@ -215,6 +215,11 @@ function cold(life) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a[y * W + x]) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (y + j >= 0 && y + j < H) out[(y + j) * W + (x + i + W) % W] = 1;
   return out;
 }
+function build(view) {
+  const I = view.ice, S = view.parts; if (view.programs[I.name]) return I;
+  view.program(I.name, S.QUAD_VS, S.weave(S.HEIGHT_FS, view.layers).replace("\n", "\n#define ICE 1\n" + (I.name === "heightCrust" ? "#define ICE_CRUST 1\n" : "#define ICE_LAND 1\n#define ICE_SEA 1\n"))); view.programs[I.name].aside = true; return I;
+}
+function ready(view, I) { I.on = true; view.probes.clear(); }
 function icy(view, t) {
   const m = view.ice.map; if (!m || t.icyOf === m) return !m || t.icy; t.icyOf = m; if (t.level < 3) return t.icy = m.includes(1);
   const d = t.c || view.parts.unit(t.q0), r = (t.rad || 0) / view.R, lat = Math.asin(Math.max(-1, Math.min(1, d[1]))), lon = Math.atan2(-d[2], d[0]), y0 = Math.floor((.5 - (lat + r) / Math.PI) * H), y1 = Math.floor((.5 - (lat - r) / Math.PI) * H);
@@ -225,15 +230,17 @@ function icy(view, t) {
 const layer = {
   order: 10, of,
   glsl: { "height.head": HEIGHT + "vec3 iceSlope=vec3(0);   // of the land without its small waves", "height.octave": "      if(k<6) iceSlope=g;", "height.land": LAND, "height.end": END, "color.head": COLOR, "color.end": COLOR_END, "mesh.head": SHADE, "mesh.surface": SURFACE, "mesh.light": LIT },
-  show(view, g) { const k = view.iceKind = of(g); view.ice = { name: g.shares.ice > 0 || k[2] ? k[2] ? "heightCrust" : "heightIce" : "", map: k[2] ? null : cold(view.pics.life), on: false }; },
-  // The programs of the ice are long, so `height` goes without them and nobody waits: the first tile with ice asks for its program, stands
-  // bare until it is built aside, and is made again then.
+  show(view, g) { const k = view.iceKind = of(g); view.ice = { name: g.shares.ice > 0 || k[2] ? k[2] ? "heightCrust" : "heightIce" : "", map: k[2] ? null : cold(view.pics.life), on: false, wanted: false, from: view.frames }; },
+  // The programs of the ice are long, so `height` goes without them and nobody waits: a tile with ice stands bare, its program is built aside
+  // once the planet is in the picture, and then the tile is made again.
   form(view, t) {
-    const I = view.ice; if (!I || !I.name || !icy(view, t)) return ""; t.bare = false; if (I.on) return I.name;
-    if (!view.programs[I.name]) { const S = view.parts; view.program(I.name, S.QUAD_VS, S.weave(S.HEIGHT_FS, view.layers).replace("\n", "\n#define ICE 1\n" + (I.name === "heightCrust" ? "#define ICE_CRUST 1\n" : "#define ICE_LAND 1\n#define ICE_SEA 1\n"))); }
-    if (view.instant || view.o.manual || view.linked(I.name)) { I.on = true; view.probes.clear(); return I.name; } t.bare = true; return "";
+    const I = view.ice; if (!I || !I.name || !icy(view, t)) return ""; I.wanted = true;
+    if (!I.on && (view.instant || view.o.manual)) ready(view, build(view)); t.bare = !I.on; return I.on ? I.name : "";
   },
-  begin(view) { const I = view.ice; if (!I || I.on || !I.name || !view.programs[I.name]) return; view.fading = true; if (view.linked(I.name)) { I.on = true; view.probes.clear(); } },   // fading: the picture goes on until it is there
+  begin(view) {
+    const I = view.ice; if (!I || I.on || !I.wanted) return; view.fading = true;   // the picture goes on until it is there
+    if (view.programs[I.name]) { if (view.linked(I.name)) ready(view, I); } else if (view.frames > I.from + 3) build(view);
+  },
   stale(view, t) { return !!(t.bare && view.ice && view.ice.on); },
   bind(view, stage) { if (stage !== "mesh") { view.f("uIce", ...view.iceKind); if (view.cur.u.uIceN) view.gl.uniform1i(view.cur.u.uIceN, 1); view.f("uSeaIce", 0); return; }   // no plain sheet under the floes
     view.v3("uIceAt", view.eye.map(v => v - Math.floor(v / 4) * 4)); },

@@ -627,9 +627,10 @@ class View {
     const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
-  // Everything begun so far is linked. The first question about a program that is still being built stops the page until it is done, on a
-  // phone for most of a minute; asked this way the page goes on and shows its still picture.
-  async built() { for (let i = 0; i < 6000 && !this.dead && !Object.keys(this.programs).every(n => this.linked(n)); i++) await new Promise(r => setTimeout(r, 20)); }
+  // Everything begun so far is linked, but for what a layer builds `aside` and asks about itself. The first question about a program that
+  // is still being built stops the page until it is done, on a phone for most of a minute; asked this way the page goes on and shows its
+  // still picture.
+  async built() { for (let i = 0; i < 6000 && !this.dead && !Object.keys(this.programs).every(n => this.programs[n].aside || this.linked(n)); i++) await new Promise(r => setTimeout(r, 20)); }
   linked(name) { const k = this.parallel; return !k || this.gl.getProgramParameter(this.programs[name].p, k.COMPLETION_STATUS_KHR); }
   // The grains of the ground make a long shader. The planet must not wait for it: it is built aside on the way down, and until it is ready
   // the ground stands without grains. A browser that cannot build aside goes without them.
