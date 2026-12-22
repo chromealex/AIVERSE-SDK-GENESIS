@@ -204,16 +204,6 @@ class Boat(Yard):
         self.parts["coat"], self.worn["coat"] = self.parts.pop("hullblack"), self.worn.pop("hullblack")
         return self
 
-    def place(self, tmp, at, yaw=0., roll=0., sink=1.2, pitch=0.):
-        """Lays a piece on the bed: roll and pitch in degrees, sunk by `sink`."""
-        wrecks.lay(tmp, roll, sink, pitch)
-        with self.at(kit.move(at) @ kit.turn(yaw, "Y")):
-            for k, (p, n) in tmp.parts.items():
-                P, w = self.flat(p), tmp.worn.get(k)
-                self.tris(k, P, self.flat(n), None, None if w is None else np.concatenate([w, np.zeros(len(P) - len(w))]))
-            M = np.array(self.frame)
-            self.grown += [[k, i, p @ M[:3, :3].T + M[:3, 3], a @ M[:3, :3].T] for k, i, p, a in tmp.grown]
-
     def scrap(self, count, box, material="hullblack", big=2.4, R=None):
         """Pieces of the hull itself: bent plates with their frames, torn all round."""
         g, R = self.rng, R or self.R

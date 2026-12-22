@@ -30,6 +30,67 @@ class Yard(Ship):
     def tufts(self, line, count, *a, **k):
         super().tufts(line, max(1, round(count * self.hang)), *a, **k)
 
+    def part(self, name="part"):
+        """An empty body with the lines of this ship, for a piece that lies by itself."""
+        p = type(self)(name)
+        p.__dict__.update({k: v for k, v in self.__dict__.items() if k not in ("parts", "grown", "worn", "extra", "name", "frame", "ridge", "foot")})
+        return p
+
+    def settle(self):
+        """Rust hangs straight down also on a ship that has rolled over; curtains that would lie on their back go."""
+        for g in self.grown:
+            size, axes = np.linalg.norm(g[3], axis=2), g[3].copy()
+            out = axes[:, 2] * [1, 0, 1]
+            flat = np.linalg.norm(out, axis=1)
+            aside = axes[:, 0] * [1, 0, 1]
+            out = np.where((flat > .25 * size[:, 2])[:, None], out, np.where((np.linalg.norm(aside, axis=1) > 1e-3)[:, None], aside, [0, 0, 1.]))
+            out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+            x = np.stack([out[:, 2], 0 * out[:, 0], -out[:, 0]], 1)
+            keep = ~(np.array([wrecks.GROWN[i] == "apron" for i in g[1]], bool) & (flat < .7 * size[:, 2]))
+            g[3] = np.stack([x, np.tile([0., 1, 0], (len(x), 1)), out], 1) * size[:, :, None]
+            g[1], g[2], g[3] = g[1][keep], g[2][keep], g[3][keep]
+        return self
+
+    def place(self, tmp, at, yaw=0., roll=0., sink=1.2, pitch=0.):
+        """Lays a piece on the bed: roll and pitch in degrees, sunk by `sink`."""
+        wrecks.lay(tmp, roll, sink, pitch)
+        if abs(roll) > 20 or abs(pitch) > 20:
+            tmp.settle()
+        with self.at(kit.move(at) @ kit.turn(yaw, "Y")):
+            for k, (p, n) in tmp.parts.items():
+                P, w, e = self.flat(p), tmp.worn.get(k), tmp.extra.get(k)
+                fill = lambda a: None if a is None else np.concatenate([a, np.zeros(len(P) - len(a))])
+                self.tris(k, P, self.flat(n), fill(e), fill(w))
+            M = np.array(self.frame)
+            self.grown += [[k, i, p @ M[:3, :3].T + M[:3, 3], a @ M[:3, :3].T] for k, i, p, a in tmp.grown]
+
+    def done(self, low=-1.5, longest=2.8):
+        """The viewer squeezes depth at the corners only: a long triangle of the dark behind a wall would come out in front of it, so it is cut."""
+        if "hole" in self.parts:
+            p, n = (self.flat(a).reshape(-1, 3, 3) for a in self.parts["hole"])
+            w = self.worn.pop("hole", None)
+            w = np.zeros(len(p) * 3) if w is None else np.concatenate([w, np.zeros(len(p) * 3 - len(w))])
+            t = np.concatenate([p, n, w.reshape(-1, 3, 1)], 2)
+            ready = []
+            while len(t):
+                e = np.linalg.norm(t[:, [1, 2, 0], :3] - t[:, :, :3], axis=2)
+                far = e.max(1) > longest
+                ready.append(t[~far])
+                t, k = t[far], e[far].argmax(1)
+                i = np.arange(len(t))
+                a, b, c = t[i, k], t[i, (k + 1) % 3], t[i, (k + 2) % 3]
+                h = (a + b) / 2
+                t = np.concatenate([np.stack([a, h, c], 1), np.stack([h, b, c], 1)])
+            t = np.concatenate(ready).reshape(-1, 7)
+            self.parts["hole"] = ([t[:, :3]], [t[:, 3:6]])
+            self.worn["hole"] = t[:, 6]
+        for k in self.extra:                                 # plates that face the bow or the stern exactly have no "along" for the shader: they come out black
+            p, n = self.parts[k]
+            n = self.flat(n).copy()
+            n[np.abs(n[:, 2]) > .998] += [.05, 0, 0]
+            self.parts[k] = (p, [n])
+        return super().done(low)
+
     def mound(self, *a, **k):
         """wrecks.mound() looks for the hull among black, red and rusty plates; here it may be grey."""
         have = self.parts.get("hullred")
