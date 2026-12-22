@@ -856,6 +856,13 @@ const EXO_TEXT = {
     rungs: { none: 'none', tools: 'tools', fire: 'fire', metal: 'metal', industry: 'industry', astronomy: 'astronomy', spaceflight: 'spaceflight' },
     basis: { physics: 'physics', evidence: 'evidence', hypothesis: 'hypothesis', game: 'game' },
     atlas: 'Atlas of life', atlasNone: 'The atlas is not in this GENESIS build yet.', tree: 'Tree of species', reasons: 'Why it looks so',
+    evLevel: { physics: ['Physics', 'follows from measured or derived conditions of the planet'], pattern: ['Pattern', 'agrees with Earth data the model was not tuned to'], hypothesis: ['Hypothesis', 'a conclusion of the model with nothing to check it against yet'], drawn: ['Drawn', 'needed for the picture; the planet does not decide it'] },
+    evRuns: 'of runs', evChance: 'random model', evElsewhere: 'other planets', evWithin: 'within ×', evPlace: 'niche filled in',
+    evVerdict: { planet: 'Says something about this planet.', general: 'Not random, but most planets would give it too.', chance: 'No different from chance: not a sign of this planet.', chanceNum: 'No different from a random planet.', rule: 'The niche rules leave almost no other choice.' },
+    evMiss: 'Check against Earth: {n} of {m} rows disagree.', evRepaired: 'Agrees with Earth data only after the model was corrected, so it is no evidence.',
+    evOutside: 'The planet is outside the range of Earth data: an extrapolation.', evDrawn: 'Drawn, decided by neither the planet nor the model',
+    evVariants: 'Who else could live here', evVariantsNote: 'How often each body wins this niche if the model prices are off by up to ×{x}. Shares measure how robust the choice is inside the model, not the odds of meeting such a creature.',
+    evShown: 'shown', evLegend: 'Labels', evNoEnsemble: 'Shares of runs come with the ensemble.',
     pending: 'Computing in the background…', failed: 'Failed', scene: 'Scene', saveFor: 'Save for the live scene', sceneCmd: 'Run the live scene',
     open: 'Open in the Planet window', fauna: 'Animals', flora: 'Plants', noAnimals: 'No animals at this stage.', future: 'Animals from',
     samples: 'samples; ranges under the tiles are 16-84 %', waterLeft: 'Water left', gyr: 'Gyr', ms: 'ms', cached: 'from cache', error: 'Error', notes: 'Notes', copy: 'Copy', copied: 'Copied', name: 'Name', saved: 'Saved',
@@ -898,6 +905,14 @@ const EXO_TEXT = {
     rungs: { none: 'нет', tools: 'орудия', fire: 'огонь', metal: 'металл', industry: 'промышленность', astronomy: 'астрономия', spaceflight: 'космос' },
     basis: { physics: 'физика', evidence: 'данные', hypothesis: 'гипотеза', game: 'игровое' },
     atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой',
+    evLevel: { physics: ['Физика', 'следует из измеренных или выведенных условий планеты'], pattern: ['Закономерность', 'сошлось с земными данными, под которые модель не настраивали'], hypothesis: ['Гипотеза', 'вывод нашей модели, проверить его пока нечем'], drawn: ['Дорисовано', 'нужно для картинки, планета этого не задаёт'] },
+    evRuns: 'прогонов', evChance: 'случайная модель', evElsewhere: 'другие планеты', evWithin: 'в пределах ×', evPlace: 'ниша занята в',
+    evVerdict: { planet: 'Признак говорит об этой планете.', general: 'Признак не случаен, но так было бы и на большинстве планет.', chance: 'Не отличается от случайности: признаком планеты его считать нельзя.', chanceNum: 'Не отличается от случайной планеты.', rule: 'Правила ниши почти не оставляют другого выбора.' },
+    evMiss: 'Сверка с Землёй: {n} из {m} не сходится.', evRepaired: 'С земными данными сходится, но только после правки модели, поэтому доказательством не считается.',
+    evOutside: 'Планета вне диапазона земных данных: это экстраполяция.', evDrawn: 'Дорисовано, ни планета, ни модель этого не решают',
+    evVariants: 'Кто ещё мог бы здесь жить', evVariantsNote: 'Как часто каждое тело выигрывает эту нишу, если цены модели неточны до ×{x}. Доли говорят об устойчивости выбора внутри модели, а не о вероятности встретить такое существо.',
+    evDrawnWords: { 'coat pattern': 'узор покрова', 'exact shade': 'точный оттенок', face: 'морда', 'head, neck and tail': 'доли головы, шеи и хвоста', antlers: 'рога', beak: 'клюв', ears: 'уши', antennae: 'усики', 'toes and claws': 'пальцы и когти', bark: 'кора', 'flower colour': 'цвет цветков', 'branch layout': 'расположение ветвей' },
+    evShown: 'показан', evLegend: 'Метки', evNoEnsemble: 'Доли прогонов приходят с ансамблем.',
     pending: 'Считаю в фоне…', failed: 'Не вышло', scene: 'Сцена', saveFor: 'Сохранить для живой сцены', sceneCmd: 'Запуск живой сцены',
     open: 'Открыть в окне «Планета»', fauna: 'Животные', flora: 'Растения', noAnimals: 'На этой стадии животных нет.', future: 'Животные с',
     samples: 'выборок; диапазоны под плитками — 16–84 %', waterLeft: 'Воды осталось', gyr: 'млрд лет', ms: 'мс', cached: 'из кэша', error: 'Ошибка', notes: 'Заметки', copy: 'Копировать', copied: 'Скопировано', name: 'Имя', saved: 'Сохранено',
@@ -920,7 +935,7 @@ export function exoplanetJobs(request) {
     timeline: { ...request, timeline: true, background: true },
     spread: { ...request, uncertainty: 64, background: true },
     levers: { ...request, levers: true, background: true },
-    atlas: { exoplanet: request, biosphere: 1, minds: 1 },
+    atlas: { exoplanet: request, biosphere: 1, minds: 1, ensemble: 1024 },
     odds: { ...request, biosphere: { curves: true }, minds: true, background: true },
     chance: { ...request, odds: true, background: true },
   };
@@ -1135,6 +1150,51 @@ function MindsView({ h, t, job }) {
 }
 
 // The atlas (method `atlas`, another GENESIS thread): tree of species and the reasons for each trait.
+// How well each trait is argued (atlas `ensemble`, src/Ensemble.h, src/Evidence.h, docs/evidence.md):
+// a label per reason, the share of runs against the null models, other bodies for the niche.
+const EV_COLOR = { physics: '#2b6cb0', pattern: '#23805a', hypothesis: '#a86400', drawn: '#6f7572' };
+const NUMERIC_TRAIT = { size: 1.6, height: 1.6, eyes: 1.25, proportions: 1.25, colour: 0 };
+const permille = v => Math.round(v / 10) + ' %';
+function EvLabel({ h, t, level }) {
+  const [name, why] = t.evLevel[level] || [level, ''];
+  return h('span', { className: 'genesis-ev-label', 'data-level': level, title: why, style: { '--ev': EV_COLOR[level] || '#888' } }, name);
+}
+function EvidenceLine({ h, t, r }) {
+  const e = r.evidence;
+  if (!e) return null;
+  const say = [];
+  if (e.share !== undefined && e.share !== null) {
+    if (r.trait === 'place') say.push(t.evPlace + ' ' + permille(e.share) + ' ' + t.evRuns + ' · ' + t.evElsewhere + ' ' + permille(e.elsewhere) + '.');
+    else {
+      const num = r.trait in NUMERIC_TRAIT;
+      say.push(permille(e.share) + ' ' + t.evRuns + (num && NUMERIC_TRAIT[r.trait] ? ' (' + t.evWithin + NUMERIC_TRAIT[r.trait] + ')' : '') +
+        (num ? '' : ' · ' + t.evChance + ' ' + permille(e.chance)) + ' · ' + t.evElsewhere + ' ' + permille(e.elsewhere) + '.');
+      const v = e.verdict === 'chance' && num ? t.evVerdict.chanceNum : t.evVerdict[e.verdict];
+      if (v) say.push(v);
+    }
+  }
+  const rows = e.rows || [];
+  if (rows.length && e.level !== 'pattern' && rows.some(x => !x.agrees)) say.push(t.evMiss.replace('{n}', rows.filter(x => !x.agrees).length).replace('{m}', rows.length));
+  if (rows.some(x => x.agrees && x.repaired)) say.push(t.evRepaired);
+  if (e.outsideEarth) say.push(t.evOutside);
+  const mark = r.trait === 'place' || r.trait in NUMERIC_TRAIT ? e.elsewhere : e.chance;
+  return h('div', { className: 'genesis-ev', 'data-verdict': e.verdict || '' },
+    e.share !== undefined && e.share !== null ? h('div', { className: 'genesis-ev-bar', role: 'img', 'aria-label': permille(e.share) },
+      h('i', { style: { width: e.share / 10 + '%', background: EV_COLOR[e.level] } }),
+      mark !== undefined ? h('u', { style: { left: 'calc(' + mark / 10 + '% - 1px)' } }) : null) : null,
+    say.length ? h('div', { className: 'genesis-muted' }, say.join(' ')) : null);
+}
+function VariantsView({ h, t, sp, spread }) {
+  const vs = sp.variants || [];
+  if (!vs.length) return null;
+  return h('div', { className: 'genesis-variants' },
+    h('h4', null, t.evVariants),
+    h('p', { className: 'genesis-muted' }, t.evVariantsNote.replace('{x}', sig(spread / 100, 2))),
+    h('ul', null, vs.map(v => h('li', { key: v.topology, className: v.shown ? 'is-shown' : '', 'data-share': v.share },
+      h('b', null, permille(v.share)), ' ', v.description || v.topology,
+      v.shown ? h('span', { className: 'genesis-chip' }, t.evShown) : null))));
+}
+
 function AtlasView({ h, React, studio, t, job }) {
   const [pick, setPick] = React.useState(null);
   const a = job.status === 'ready' ? job.reply : null;
@@ -1158,8 +1218,13 @@ function AtlasView({ h, React, studio, t, job }) {
         h('h4', null, (sp.group || '') + ' · ' + (sp.description || sp.id)),
         sp.kingdom === 'animal' && form && form.vector ? h(MeshView, { h, React, studio, t: meshText(studio, sp.group), plan: { niche: sp.group, vector: form.vector } }) : null,
         h('h4', null, t.reasons),
-        h('ul', { className: 'genesis-reasons' }, (sp.reasons || []).map((r, i) => h('li', { key: i },
-          h('b', null, r.trait + (r.value !== undefined ? ': ' + r.value : '')), ' — ', r.because)))) : null));
+        h('div', { className: 'genesis-legend genesis-muted' }, t.evLegend + ':', Object.keys(t.evLevel).map(k => h(EvLabel, { key: k, h, t, level: k }))),
+        h('ul', { className: 'genesis-reasons' }, (sp.reasons || []).map((r, i) => h('li', { key: i, 'data-trait': r.trait },
+          r.evidence ? h(EvLabel, { h, t, level: r.evidence.level }) : null, ' ',
+          h('b', null, r.trait + (r.value !== undefined ? ': ' + r.value : '')), ' — ', r.because,
+          h(EvidenceLine, { h, t, r })))),
+        sp.drawn && sp.drawn.length ? h('p', { className: 'genesis-muted', 'data-drawn': 'true' }, h(EvLabel, { h, t, level: 'drawn' }), ' ', t.evDrawn + ': ' + sp.drawn.map(x => (t.evDrawnWords && t.evDrawnWords[x]) || x).join(', ') + '.') : null,
+        h(VariantsView, { h, t, sp, spread: (a.evidence && a.evidence.ensemble && a.evidence.ensemble.spreadPercent) || 200 })) : null));
 }
 
 // Leaf pigments under this star and air (biochemistry.leaf, src/Pigment.h): reflectance 400-1150 nm,
