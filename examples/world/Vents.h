@@ -473,11 +473,12 @@ float puff(float t,float s){ float a=sin(t*.83+s*9.+2.2*sin(t*.31+s*5.)), b=sin(
 // The solver's jet, its edge broken up by finer eddies that rise with it, as SpectraFX does with smokeDetail.
 float crease_=1.;
 float fume(int i,vec3 p,out float z){ vec3 q=p-sBase[i].xyz; z=dot(q,sUp.xyz); if(z<-.15) return 0.; float zz=max(z,0.), r=wide(i,zz), r0=sBase[i].w, time=sUp.w, luck=sHow[i].z; vec3 c=p-mid(i,zz); c-=sUp.xyz*dot(c,sUp.xyz); if(dot(c,c)>r*r*3.6) return 0.;
+  if(r<1.2){ vec3 n=textureLod(tex0,(q-sUp.xyz*mod(time*sHow[i].y*.55,1.6))*.625+luck*5.3,0.).rgb-.5; c+=(n-sUp.xyz*dot(n,sUp.xyz))*r*2.1*smoothstep(-.05,.30,z)*smoothstep(1.2,.6,r); }      // eddies near the mouth push the whole stream about
   vec3 e=normalize(sDrift.xyz-sUp.xyz*dot(sDrift.xyz,sUp.xyz)); float g=gasJet(vec2(dot(c,e),dot(c,cross(sUp.xyz,e))),z,r0,sHow[i].y,time,luck); if(g<.004) return 0.;
   float l=log2(r), f=floor(l), w=l-f, low=0., high=0.;
   for(int k=0;k<2;k++){ float size=exp2(f+float(k)), v=sHow[i].y*pow(r0/max(size,r0),.5)*.7, m=k==0?1.-w:w; vec3 a=(q-sUp.xyz*mod(time*v,size/.30))/size*.30+vec3(luck*3.7,float(int(f)+k)*.31,luck*1.9); low+=m*textureLod(tex0,a,0.).r; vec4 b=textureLod(tex0,a*2.9+.37,0.); high+=m*(b.r*.6+b.b*.4); }
   crease_=clamp((low-.5)*1.5+(high-.5)*2.2+.5,0.,1.); float thin=pow(r0/r,1.2), body=g/max(thin,1e-3)*max(.025,1.+(low-.5)*4.4+(high-.5)*2.6), D=sHow[i].x*g*smoothstep(.22,.60,body)*smoothstep(-.12,.02,z); if(sHow[i].w>2.5&&sHow[i].w<3.5) D*=puff(time-zz/1.7,luck)*1.25; return D; }
-vec3 tint(float k){ return k<1.5?vec3(.036,.040,.046):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.22,.205,.165):vec3(.62,.62,.60); }
+vec3 tint(float k){ return k<1.5?vec3(.029,.028,.034):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.22,.205,.165):vec3(.62,.62,.60); }
 float near_=.2, dent_=1.;
 vec4 volumeMatter(vec3 p,float foot){ vec3 a=vec3(0.); float s=0., z, dent=0.; near_=0.; for(int i=0;i<int(sDrift.w);i++){ if(sHow[i].x<=0.) continue; float e=fume(i,p,z); s+=e; near_+=e*wide(i,z); dent+=e*crease_; a+=tint(sHow[i].w)*e; } near_/=max(s,1e-6); dent_=dent/max(s,1e-6); return s>0.?vec4(a/s,s):vec4(0.); }
 // What the smoke between a place and the lamp leaves of its light: looks nearer than an eddy, then farther.
