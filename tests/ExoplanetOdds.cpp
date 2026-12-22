@@ -63,7 +63,12 @@ int main(int argc,char** argv) {
         check(l.conditions==1 && l.conditionsLow==0,"proxima b: 0 to 100 % of samples");
         check(l.low()<0.05 && l.high()>0.95,"proxima b: photosynthesis unknown");
     }
-    check(all["lhs-1140b"].levels[od::life].conditionsLow==1,"lhs 1140 b keeps its water either way");
+    // Rock without any iron still fits about a third of LHS 1140 b's samples (Cadieux et al. 2024 find a
+    // core of 4 +4-3 % if it has no water, and call that implausible for this star); a deep ocean the rest.
+    {
+        const auto& l=all["lhs-1140b"].levels[od::life];
+        check(l.conditions==1 && l.conditionsLow>0.5 && l.conditionsLow<1,"lhs 1140 b: water in every sample, a deep ocean in most");
+    }
     // The low end is the prior's, not the data's: with rarer origins allowed it falls.
     {
         bio::Settings wide;

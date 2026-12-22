@@ -125,22 +125,22 @@ row supposes that it stayed):
 | planet | air | surface, C | CO2, Pa | sea floor | pH, Earth's other ions | pH range |
 |---|---|---|---|---|---|---|
 | Earth | derived | 15 | 43 | rock | 8.2 | 7.3-8.6 |
-| TRAPPIST-1 d | assumed kept | 30 | 0.066 | rock | 9.5 | 8.7-10.2 |
-| TRAPPIST-1 e | assumed kept | -3 | 1.7e+03 | rock | 7.4 | 6.6-7.6 |
-| TRAPPIST-1 f | derived | -9 | 1.3e+05 | high-pressure ice | unknown | 3.8-6.4 |
-| TRAPPIST-1 g | derived | -1 | 4.4e+05 | high-pressure ice | unknown | 3.5-6.0 |
-| Proxima Centauri b | derived | -6 | 3.9e+04 | rock | 6.5 | 5.9-6.7 |
-| Kepler-442 b | derived | 6 | 2.1e+04 | rock | 6.7 | 6.0-6.9 |
-| Kepler-186 f | derived | -6 | 6.1e+05 | rock | 5.8 | 5.3-5.9 |
-| Kepler-452 b | derived | 44 | 29 | rock | 8.2 | 7.3-8.7 |
-| TOI-700 d | derived | 3 | 7.3e+02 | rock | 7.6 | 6.8-7.8 |
-| LHS 1140 b | derived | 14 | 1.4e+05 | high-pressure ice | unknown | 3.8-6.3 |
-| Teegarden's Star b | assumed kept | 25 | 6.5 | rock | 8.5 | 7.7-9.1 |
+| TRAPPIST-1 d | assumed kept | 22 | 0.38 | rock | 9.2 | 8.3-9.9 |
+| TRAPPIST-1 e | assumed kept | -2 | 1.4e+03 | rock | 7.4 | 6.6-7.7 |
+| TRAPPIST-1 f | derived | -16 | 1.3e+05 | rock | 6.2 | 5.6-6.4 |
+| TRAPPIST-1 g | derived | -13 | 3.8e+05 | rock | 5.9 | 5.4-6.0 |
+| Proxima Centauri b | derived | -6 | 3.7e+04 | rock | 6.6 | 5.9-6.7 |
+| Kepler-442 b | derived | 8 | 1.1e+04 | rock | 6.8 | 6.1-7.0 |
+| Kepler-186 f | derived | -5 | 2.5e+05 | rock | 6.0 | 5.5-6.2 |
+| Kepler-452 b | derived | 44 | 30 | rock | 8.2 | 7.3-8.7 |
+| TOI-700 d | derived | 5 | 5.0e+02 | rock | 7.6 | 6.8-8.0 |
+| LHS 1140 b | derived | 15 | 1.2e+05 | high-pressure ice | unknown | 3.8-6.3 |
+| Teegarden's Star b | assumed kept | 23 | 9.6 | rock | 8.5 | 7.6-9.0 |
 
 A group is ruled out ("too acid", "too alkaline") only when the whole range is
 outside its limits; `acidityOpen` marks a group for which part of it is. For no
 planet here does pH rule out a group. It stays open for cyanobacteria and methanogens under
-the deep oceans (TRAPPIST-1 f and g, LHS 1140 b), where plain water under the CO2 has a pH of 3.5–3.8,
+the deep ocean of LHS 1140 b, where plain water under the CO2 has a pH of 3.5–3.8,
 and for methanogens and animals on TRAPPIST-1 d, which may be too alkaline.
 
 Not included: acids from volcanoes (SO2, HCl), and seas whose acidity differs

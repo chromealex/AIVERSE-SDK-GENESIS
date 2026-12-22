@@ -173,7 +173,8 @@ A request needs a star temperature (or luminosity and radius), an orbit
   animal-grade oxygen are delays on the oxygen clock measured between Earth's
   recorded events. The window opens when the ocean has condensed and a
   contracting red dwarf has faded below the runaway flux, and closes at a
-  runaway, loss of air or a giant star. Rates are learnt from Earth's record
+  runaway, loss of air, loss of the last water (frozen or dry with under 0.01
+  oceans) or a giant star. Rates are learnt from Earth's record
   twice: `gated` (Earth's waits typical once the environment allows each step,
   Mills et al. 2025) and `hard` (conditioned on our own existence, Snyder-Beattie
   et al. 2021). The block: `atGyr`, `window` (`onsetGyr`, `endGyr`, `closedBy`,
@@ -223,20 +224,20 @@ A request needs a star temperature (or luminosity and radius), an orbit
 | Spectrum | Planck; red share 565–780 nm of 380–780 nm (Sun 500), photons 400 nm..edge | Planck law |
 | Orbit | Kepler III; orbit-mean flux L/a²/√(1−e²) | |
 | Mass from m sin i | median orientation sin i = √3/2 | |
-| Body | Earth-like rock R = M^0.27; radius above it: up to 50 % water at +25 %, an envelope beyond +30 % | Zeng, Sasselov & Jacobsen 2016 |
+| Body | mass-radius curves of iron, rock and water (`src/ExoplanetInterior.h`, the same for the `water` key); Earth-like rock has a 32.5 % iron core. Water only where rock without any iron is still too small (`waterMassPermille`); what an Earth-like core would leave room for is `waterMassAllowedPermille`, reported and not assumed, for less iron explains it too. Envelope beyond +30 % | Zeng, Sasselov & Jacobsen 2016; Agol et al. 2021 |
 | Zone edges | S_eff(T_eff) polynomials as published, runaway edge for 0.1, 1 and 5 M⊕ (linear in log mass); checked against the column (docs/validation.md) | Kopparapu et al. 2014 |
 | XUV history | saturated 10⁻³ L_bol until t_sat = 0.1 Gyr · M^−2.5 (≤ 7 Gyr, exponent fitted with the shoreline), then t^−1.23 | Ribas et al. 2005; Jackson et al. 2012; West et al. 2008 |
 | XUV today | where measured (`logXrayErgS`, 12 hosts and the Sun): X-ray + EUV = L_X (1 + 460 F_X^−0.425) over L_bol, relative to the Sun's; else the history above ([validation.md](validation.md#measured-x-ray-of-the-host-stars)) | King et al. 2018; Judge et al. 2003 |
 | Air kept | cosmic shoreline: retention r = 2.82 (v_esc/v⊕)^3.25 / XUV, kept share r⁴/(1+r⁴) normalised to Earth; fitted on 15 JWST rocky planets and the Solar System with leave-one-out, 19 of 20 right ([validation.md](validation.md#calibrating-the-cosmic-shoreline)) | Zahnle & Catling 2017 |
 | Magma ocean | ground above the 1393 K peridotite solidus (black, heat spread round): the melt holds 400 times the air's volatiles, so r × 401 (55 Cnc e, TOI-561 b keep air) | Hirschmann 2000; Nguyen et al. 2026 |
 | Air amount | Earth's inventory per unit mass: background pressure ∝ g² | |
-| Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 % | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
+| Water | energy-limited loss ∝ XUV R³/M², Mars keeps ~15 %; above the runaway edge the steam air's escape (as for the young star, below) up to the planet's age, or the vapour measured in the air (Venus 30 ppm: 4×10⁻⁶ oceans) | Watson et al. 1981; Luger & Barnes 2015 (qualitative) |
 | Young star | a planet below the runaway edge today but above it while the star contracted: L(t) and T_eff(t) from the BHAC15 tracks (`src/ExoplanetTracks.h`, `tools/validation/write_tracks.py`) scaled to today's luminosity, this planet's runaway edge (Kopparapu et al. 2014, not locked); from 10 Myr until it leaves the runaway, hydrogen escape from the steam air after Luger & Barnes (2015): the energy-limited flux 0.15 F_XUV R / (4 G M m_H), F_XUV = 10⁻³ L(t) / 4πa² on the star's XUV track, drags oxygen along above their crossover and is slowed by it; below, the oxygen stays and caps hydrogen by diffusion through it (5.3 bar of O2 per Myr on an Earth, their 5.35). 9 kg of water per kg of hydrogen. `youngRunawayMyr`, `youngWaterLossOceans` (and `youngWaterLossCapacityOceans` without the oxygen, `youngDiffusionMyr`). Oxygen drag cuts the loss 3–6×: Proxima b 7.1 oceans (capacity 26.7; Barnes et al. up to 5), TRAPPIST-1 e 13.7 (78), above Bourrier et al.'s < 3 for e–h, whose XUV is lower than the saturated 10⁻³ L here; applied to `waterOceans` only with `youngWaterLoss` (the planet keeps the lower of the two estimates); a planet still in runaway today is left to the runaway branch | Baraffe et al. 2015; Luger & Barnes 2015; Barnes et al. 2016; Bourrier et al. 2017 |
-| CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land | Walker, Hays & Kasting 1981; Abbot et al. 2012 |
+| CO2 | silicate weathering = outgassing (∝ M, fading with age): (p/p⊕)^0.5 e^{0.09ΔT}(1+0.045ΔT)^0.65 × land; it stops at water's triple point (611 Pa), below which nothing liquid is left to weather rock | Walker, Hays & Kasting 1981; Abbot et al. 2012; Kahn 1985 |
 | Frozen worlds | carbonates stay locked (~1 % free) if the planet had water; snowball edge cycles | Menou 2015 |
 | Climate | radiative-convective column: 40 layers, moist adiabat (steam branch above 50 % vapour), RH 0.77(p/p_s)^¼; H2O and CO2 as correlated-k tables made from HITRAN 2016 lines (19 bands × 7 g-points, `src/ExoplanetOpacity.h`), MT_CKD 3.2 water self and foreign continuum, HITRAN CO2–CO2 collision-induced absorption, CH4 scaled to its AR6 forcing; skin stratosphere; Earth's cloud longwave share (CERES). Against line by line on the same profiles: 4 W/m² rms, 2.0 W/m² per K near 290 K, 2×CO2 3.6 W/m² (line by line 3.85); fixed-cloud climate sensitivity 2.36 K. Nothing tuned to a planet's temperature: see [validation.md](validation.md). The warm stable state is kept (a young planet starts hot) | Manabe & Wetherald 1967; Gordon et al. 2017; Mlawer et al. 2012; Karman et al. 2019; Koll & Cronin 2018; Loeb et al. 2018 |
 | Albedo | 14 shortwave bands from RRTMG-SW run on the column's profiles (`src/ExoplanetShortwave.h`): Rayleigh, H2O, CO2, O2/O3 absorption and a liquid cloud deck, weighted by the star's spectrum (Kurucz Sun reshaped by Planck); ground from Earth's measured clear-sky albedo (or `surfaceAlbedo`), Earth's cloud cover × wetness (CERES), no cloud feedback; ice darker under red light. An Earth twin reflects 0.29 of sunlight, 0.17 under TRAPPIST-1. A locked water planet carries a thick day-side deck whose cover grows with the flux (fitted on cloud-permitting runs), its night-side ice stays dark, and its runaway edge moves out (`lockedRunawayFluxEarth`) | Iacono et al. 2008; Loeb et al. 2018; Shields et al. 2013; Yang et al. 2013, 2023 |
-| Locked | t_lock = ω a⁶ I Q / (3 G M*² k₂ R⁵), Q = 100, k₂ = 0.3; day-night redistribution f = 2/3 − 5/12 X/(2+X), X = τ^⅓ (p/1 bar)^⅔ (T_eq/600 K)^−4/3: day side (4f)^¼, night (2−4f)^¼ of the mean, substellar ~10 % more; `areaMeanK` = mean × ((4f)^¼ + (2−4f)^¼)/2, the sphere's average to compare with 3D models | Gladman et al. 1996; Koll 2022 |
+| Locked | t_lock = ω a⁶ I Q / (3 G M*² k₂ R⁵), Q = 100, k₂ = 0.3; day-night redistribution f = 2/3 − 5/12 X/(2+X), X = τ^⅓ (p/1 bar)^⅔ (T_eq/600 K)^−4/3: day side as a distant observer sees it (4f)^¼ of the mean, substellar ~10 % more. The share ε = X/(2+X) of the evenly spread heat reaches the night: night ε^¼ of the mean. `areaMeanK` averages the temperature of the same field, ε/4 + (1−ε) cos z of the starlight at zenith angle z, over the sphere, to compare with 3D models | Gladman et al. 1996; Koll 2022; Cowan & Agol 2011 |
 | Methane | biogenic CH4 = productivity × 1000/(1 + 554 O2/O2⊕) ppm (Earth 1.8, anoxic ~10³), at most 0.1 × CO2 (haze), solved with the climate by bisection | Kharecha et al. 2005; Arney et al. 2016 |
 | Oxygen | productivity = photons × warmth × water × thawed area; O2 rises as a steep logistic of age/τ_ox, Earth on its plateau | Lehmer et al. 2018; Covone et al. 2021 (photon limits) |
 | Life timing | life from 0.7 Gyr, oxygenic photosynthesis from 1.5 Gyr (Earth's record) | Dodd et al. 2017; Planavsky et al. 2014 |
@@ -279,8 +280,8 @@ about 1.5 per 10 Myr early on, in line with their "1 ocean in ≲ 10 Myr".
 
 What it does to the catalogue with `youngWaterLoss: true` (default replies are
 unchanged): Proxima b, TOI-700 d and TRAPPIST-1 e dry out (verdict none);
-Kepler-442 b keeps a tenth of an ocean; the water worlds (TRAPPIST-1 f, g,
-LHS 1140 b) keep oceans measured from their radius. The capacity is an upper
+TRAPPIST-1 f and g too; Kepler-442 b keeps a quarter of an ocean; the water
+world LHS 1140 b keeps an ocean measured from its radius. The capacity is an upper
 estimate (no diffusion limit, efficiency 0.15); Bourrier et al., with today's
 X-ray ratio and lower efficiencies, find under 3 oceans for TRAPPIST-1 e–h,
 where this gives 16–78. That spread is why the term is not on by default: the
@@ -302,6 +303,23 @@ TRAPPIST-1 e with e = 0.007 gets 210 mW/m² on top of 55 radiogenic. The only
 locked catalogue planet with an eccentricity, TOI-700 d (e = 0.042, 37 d), has
 no stable state and gets a note instead, so no catalogue number and no paper A
 or B data change.
+
+## One planet, one answer
+
+The parts of a reply are separate models, so they can disagree. A check of all
+15 catalogue planets with every key on (December 2026) found eight such places;
+`agreement()` in `tests/Exoplanet.cpp` now holds each of them.
+
+| Where | What disagreed | Now |
+|---|---|---|
+| Teegarden's Star b | weathering took the air to 481 Pa, where no liquid water is left to weather anything | the air stops at the triple point, 611 Pa, as Mars's does (Kahn 1985) |
+| Night sides (TOI-700 d, TRAPPIST-1 e) | 0 K although a third of the even heat reached them: 2 − 4f takes the observer's f for the hemisphere's | ε^¼ of the mean (Cowan & Agol 2011): −60 °C and −160 °C |
+| Ocean planets frozen on average | "plants" with no plant that can grow: water plants were tried at the mean temperature | tried in the belt where the sea is open |
+| TRAPPIST-1 d-g | two mass-radius rules, two amounts of water in one reply | one set of curves; water is assumed only where the density needs it. e, f and g fit a dry rock with less iron, so f and g are no longer water worlds by default (`waterOceans` poses one) |
+| TRAPPIST-1 e | nothing can live there now, yet life "by now" 0.74-0.97 | the window closes when the last water is gone |
+| Venus, Mars | Venus kept 0.56 oceans; Mars lost its air only at 6.75 Gyr | Venus: the vapour measured, else the escape of its steam; Mars: a thin air measured today pins the planet's distance from the shoreline at every age |
+| `atmosphere: retained` | silently ignored where the pressure is given | a note says so |
+| Trace oxygen (Proxima b) | 2×10⁻⁹ from the climate, 6×10⁻⁴ from the photochemistry | both, named: `oxygenPermille` is that of photosynthesis, `oxygenChemistryPermille` (with `lifeless`) adds what starlight splits from CO2. Neither reaches an ozone layer |
 
 ## In the live scene
 
