@@ -536,7 +536,6 @@ async function mount(canvas, o) {
     const look = async () => { if (document.hidden || Date.now() - asked < 290e3) return; asked = Date.now(); try { const r = await fetch(o.aircraft); if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open'); } catch (e) { console.warn('world: aircraft ' + e.message); } };
     look(); setInterval(look, 300e3); document.addEventListener('visibilitychange', look);
   }
-  json(HERE + LAYER_FILES.giants).then(b => view.giants = b).catch(() => {});
   if (o.animals) view.animals(o.animals + 'fauna.json', o.animals).catch(e => console.warn('world: animals ' + e.message));
   if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); if (!o.check) quiet(canvas.getContext('webgl2')); return window.GenesisWorld.view = view;
 }
