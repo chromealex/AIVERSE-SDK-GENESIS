@@ -3,6 +3,7 @@
  *   const view = GenesisOrbit.mount(canvas, {maps: "earth/globe/", anchor: {x: .5, y: .5, radius: .4}});
  *   view.show("mars/globe/");  view.layout({x, y, radius});  view.go({lat, lon, distance, tilt, heading, hour});
  *   view.state();  view.caption;  view.dispose();
+ *   view.guest = {draw(view), shadow(view, matrix, cascade), lift(view, ground), moving};   // things that stand on the planet: examples/craft/craft.js
  *
  * The maps come from genesis_globe (src/Globe.h, examples/Globe.cpp, docs/globe.md): relief, ice, plants,
  * ground, clouds and globe.json with the planet's air, star and colours. The maps stop at about 20 km a
@@ -404,7 +405,7 @@ void main(){
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+uDither,vec2(.06711056,.00583715))));
   if(deck){ // a planet-wide deck: its top is what space sees; under it only its glow
     float rd=uRg+uDeck.y; vec2 h=hit(cam,d,rd);
-    if(rc>rd){ if(h.x>0.&&h.x<1e29&&h.x<tEnd+1e9){ vec3 x=cam+d*h.x, n=normalize(x); vec2 cv=coverAt(n,0.); float w=(cv.x-.5), y=(cv.y-.5); float e=(fluff(x,210000.)-.5)*.5+(fluff(x.zxy,60000.)-.5)*.4+(fluff(x.yzx,17000.)-.5)*.25;
+    if(rc>rd){ if(h.x>0.&&h.x<1e29&&h.x<tEnd){ vec3 x=cam+d*h.x, n=normalize(x); vec2 cv=coverAt(n,0.); float w=(cv.x-.5), y=(cv.y-.5); float e=(fluff(x,210000.)-.5)*.5+(fluff(x.zxy,60000.)-.5)*.4+(fluff(x.yzx,17000.)-.5)*.25;
         float mu=dot(n,uSun), nv=max(-dot(d,n),.05), l=max(mu+.04,0.)/1.04; vec3 col=uDeckCol*(1.+vec3(.10,.17,.42)*w+vec3(.03,.05,.12)*y+e*.035);
         if(uMarks>0.){ // sulfuric clouds that race around the planet in days: dark arms open away from the equator, streaks trail behind, a pale collar at the poles
           float la=asin(clamp(n.y,-1.,1.)), al=sqrt(la*la+.006), a=2.1*al; vec3 q=vec3(n.x*cos(a)-n.z*sin(a),n.y,n.x*sin(a)+n.z*cos(a));
@@ -767,7 +768,7 @@ class View {
     const far = clamp(Math.log(cam.dist / (R * .35)) / Math.log(3.2 / .35), 0, 1);
     if (this.orbit) { const rad = Math.max(a.radius * 2 * th, .02), s = Math.sin(Math.atan(rad)); this.far = cam.dist = R / s - R; }
     ox = (a.x - .5) * 2 * (this.orbit ? 1 : far * .0); oy = (.5 - a.y) * 2 * (this.orbit ? 1 : 0); if (!this.orbit && this.shift) { this.shift = mix(this.shift, 0, .12); if (this.shift < .002) this.shift = 0; ox = (a.x - .5) * 2 * this.shift; oy = (.5 - a.y) * 2 * this.shift; }
-    const up = cam.dir, detail = clamp(cam.dist * .002, .01, 3000); this.ground = this.g.rocky && !this.orbit ? this.follow("base", up, detail) : 0; if (!this.g.rocky || this.g.overcast && cam.dist > this.sky.deckAlt * 3) this.ground = this.g.overcast ? 0 : this.sky.deckAlt;
+    const up = cam.dir, detail = clamp(cam.dist * .002, .01, 3000); this.ground = this.g.rocky && !this.orbit ? this.follow("base", up, detail) : 0; if (!this.g.rocky || this.g.overcast && cam.dist > this.sky.deckAlt * 3) this.ground = this.g.overcast ? 0 : this.sky.deckAlt; if (this.guest && this.guest.lift) this.ground = this.guest.lift(this, this.ground);
     let e0 = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n0 = cross(up, e0); const fwdH = unit(add(mulS(n0, Math.cos(cam.head)), e0, Math.sin(cam.head)));
     const back = unit(add(mulS(up, Math.cos(cam.tilt)), fwdH, -Math.sin(cam.tilt))); let base = mulS(up, R + this.ground), eye = add(base, back, cam.dist);
     let r = len(eye), clear = r - R; if (this.g.rocky && !this.orbit && clear < 20000) { const ed = mulS(eye, 1 / r), g = this.follow("eye", ed, Math.max(cam.dist * .01, .02)), m = Math.max(.012, Math.min(cam.dist * .12, 60)); if (clear < g + m) { eye = mulS(ed, R + g + m); r = R + g + m; } clear = r - R - g; }
@@ -794,7 +795,7 @@ class View {
       const eyeS = [dot(this.eye, sx), dot(this.eye, sy)], cx = Math.round((dot(cen, sx) + eyeS[0]) / snap) * snap - eyeS[0], cy = Math.round((dot(cen, sy) + eyeS[1]) / snap) * snap - eyeS[1], cz = dot(cen, s);
       const m = [sx[0] / r, sy[0] / r, -s[0] / (r + reach), 0, sx[1] / r, sy[1] / r, -s[1] / (r + reach), 0, sx[2] / r, sy[2] / r, -s[2] / (r + reach), 0, -cx / r, -cy / r, cz / (r + reach), 1]; this.SM.push(...m);
       const near = list.filter(t => { const p = add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1), a = dot(p, sx) - cx, b = dot(p, sy) - cy; return Math.abs(a) < r + t.rad * 1.4 && Math.abs(b) < r + t.rad * 1.4; });
-      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) { this.drawPlants(m, 1, false); this.use("depth"); } gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) { this.drawPlants(m, 1, false); this.use("depth"); } if (this.guest && this.guest.shadow) { this.guest.shadow(this, m, i); this.use("depth"); } gl.disable(gl.SCISSOR_TEST);
     });
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
@@ -809,6 +810,7 @@ class View {
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
       const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); }
+    if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
     this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
     this.f("uMarks", g.deckMarks !== undefined ? g.deckMarks : g.overcast ? 1 : 0); this.v3("uDeckCol", g.deckColor || (g.overcast ? [.86, .76, .55] : [.62, .80, .86])); const gg = g.air.ground; this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
@@ -841,7 +843,7 @@ class View {
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
     run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); this.warm(); this.pace(gone);
     if (this.o.onFrame) this.o.onFrame(this, dt, performance.now() - t0);
-    const moving = moved || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
+    const moving = moved || this.guest && this.guest.moving || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
 
   /* ----- input ----- */
@@ -880,6 +882,6 @@ class View {
   }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.resize.disconnect(); document.removeEventListener("visibilitychange", this.onVis); (this.off || []).forEach(f => f()); this.canvas.removeEventListener("webglcontextlost", this.onLost); const x = this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
 }
-const api = { mount(canvas, o = {}) { const v = new View(canvas, o); return o.maps ? v.show(o.maps) : v; }, distanceText };
+const api = { mount(canvas, o = {}) { const v = new View(canvas, o); return o.maps ? v.show(o.maps) : v; }, distanceText, GLSL: { HEAD, NOISE, LIGHT, CLOUD, SHADE } };
 if (typeof window !== "undefined") window.GenesisOrbit = api; if (typeof module !== "undefined") module.exports = api;
 })();
