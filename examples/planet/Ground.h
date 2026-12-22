@@ -65,6 +65,8 @@ public:
         double height=0;                             // metres above the sea; the bed under water; smooth between the measurements
         double water=dry;                            // the level of the sea or the lake here and on its shores, `dry` on land that lies below it behind a dam
         double spacing=30;                           // metres between the measurements; must change smoothly from place to place, or the drawn relief would have a step
+        // How the height grows to the east and to the north, metres a metre. A survey that knows it saves four questions; not a number: they are asked.
+        double east=std::numeric_limits<double>::quiet_NaN(), north=std::numeric_limits<double>::quiet_NaN();
     };
     virtual ~Survey()=default;
     /// The finest spacing a mesh of `step` metres is given; 0 where the map is good enough.
@@ -387,6 +389,7 @@ private:
     // A place of the survey and its slope, in units of the map's pixels as start() has it.
     bool measured(Vec n,double step,Survey::Place& q,double& x,double& y,double px,double c) const {
         if (!survey->at(n,step,q)) return false;
+        if (std::isfinite(q.east) && std::isfinite(q.north)) { x=q.east*px*std::max(c,.05); y=-q.north*px; return true; }
         Survey::Place a, b;
         const double wide=std::max(survey->spacing(step),1.);      // the mesh, not the measurements: two kilometres aside nothing may be at hand
         const Vec e=normalize({n.z+1e-9,0,-n.x})*(wide/R), o=cross(n,e);

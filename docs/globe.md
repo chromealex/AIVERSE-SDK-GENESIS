@@ -304,7 +304,8 @@ library: only the standard library, so it builds for wasm as it is.
   polar ice 2 km, lakes at their own level, dry land below the sea, surveyed summits). It does no loading: `wants(tile,n)`
   names the files a tile lacks, the page hands them over with `terrain()` and `sheet()` until the list is empty, and only then
   may the tile be filled. A camera must ask for heights with the step of a mesh that is loaded. A tile on measured heights
-  takes about 110 ms of one core instead of 45.
+  takes 30-45 ms of one core, for it gives the slope together with the height (`Place::east`, `north`); a survey that leaves
+  them out is asked for four places more at every point.
 - Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
   on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
