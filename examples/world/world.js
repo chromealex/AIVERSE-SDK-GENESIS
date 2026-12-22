@@ -131,7 +131,7 @@ function pit(q, epoch) {
 // A neutron star of neutrons.json (tools/world/neutrons.py), its companion and its planets. What is measured and what is drawn: docs/neutron-stars.md.
 function pulsar(q, epoch, infos) {
   const ra = q.ra * RAD, dec = q.dec * RAD, way = b => ({ a: b.au * AU, e: b.e, m: (b.phase + 360 / b.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / b.days, p: b.p, q: b.q });
-  const ball = s => ({ id: s.id, radius: s.radiusKm * 1000, look: 'neutron', flat: 0, gain: 1, color: [.3, .3, .3], kelvin: s.kelvin, gravity: 1.327e20 * s.massSun / (s.radiusKm * 1000) ** 2, light: heatOf(4e4), fit: 7, neutron: s });
+  const ball = s => ({ id: s.id, radius: s.radiusKm * 1000, look: 'neutron', flat: 0, gain: 1, color: [.3, .3, .3], kelvin: s.kelvin, gravity: 1.327e20 * s.massSun / (s.radiusKm * 1000) ** 2, light: heatOf(4e4), fit: 4, neutron: s });
   const out = [{ ...ball(q), parent: -1, pole: q.pole, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) }], m = q.mate;
   if (m) out.push(m.kind === 'neutron' ? { ...ball({ lean: q.lean, spots: [], ...m }), parent: 0, pole: q.pole, ...way(m) } : { id: m.id, parent: 0, radius: m.radiusKm ? m.radiusKm * 1000 : m.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, 4], color: [1, 1, 1], kelvin: m.kelvin, gravity: 274 * m.massSun / (m.radiusKm ? m.radiusKm / 695700 : m.radiusSun) ** 2, light: heatOf(m.kelvin), ...way(m) });
   for (const p of q.planets || []) { const g = infos[p.id]; out.push({ id: p.id, parent: 0, radius: p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || 24) / 24)], info: g, ...way(p) }); }

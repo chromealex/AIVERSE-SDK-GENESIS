@@ -20,6 +20,7 @@ struct NeutronSpec {
     double lean=.7;                     // from the axis of the turning to the magnetic one, radians
     double kelvin=1e6;
     bool magnetar=false;                // a twisted field, a cracked crust
+    bool field=true;                    // false: neither turning nor a field has been found
     double dim=1;                       // of the beams: some stars have none that is seen
     std::array<NeutronSpot,4> spots{}; int count=0;
     NebulaSpec nebula;
@@ -103,7 +104,7 @@ private:
         // The glow grows a little when the beam sweeps over the eye.
         double facing=0; if (q.turn>0) { const double back=std::min(eye/b.size.w,50.); const Vec e=own(out); const double a=back, x=e.x*std::cos(a)-e.z*std::sin(a), z=e.x*std::sin(a)+e.z*std::cos(a); (void)z;
             const double along=std::fabs(x*std::sin(q.lean)+e.y*std::cos(q.lean)), off=std::acos(std::min(along,1.)); facing=std::exp(-off*off/(b.size.z*b.size.z*1.4)); }
-        b.look={float(far),float(unseen_ && q.turn>0 ? q.dim*gone : 0),float(unseen_ ? gone : 0),float(facing*(unseen_ ? 1 : 0))};
+        b.look={float(far),float(unseen_ && q.turn>0 ? q.dim*gone : 0),float(unseen_ && q.field ? gone : 0),float(facing*(unseen_ ? 1 : 0))};
         const double box[6]={q.radius*1.7,q.radius*.31,460,57,7.1,.83}; const Vec ground=own(out)*q.radius;
         for (int i=0;i<6;++i) { const auto part=[&](double v) { v=v/box[i]+q.seed%17*.0571*(i+1); return float(v-std::floor(v)); }; b.at[i]={part(ground.x),part(ground.y),part(ground.z),float(1/box[i])}; }
         for (int i=0;i<4;++i) { const auto& p=q.spots[std::size_t(i)]; b.spot[i]=pack(Vec{std::sin(p.low)*std::cos(p.lon),std::cos(p.low),-std::sin(p.low)*std::sin(p.lon)},p.wide); b.heat[i]={float(p.heat),float(p.inner),0,0}; }
@@ -161,7 +162,7 @@ void main(){
   // The side that comes at the eye is seen hotter, the one that runs away cooler.
   vec3 back=nOut.xyz*s-t*cos(psi), v=vec3(n.z,0.,-n.x)*nSize.y; float g=nTurn.w*sqrt(1.-dot(v,v))/(1.-dot(v,back)*x*1.0);
   float H=T*g/nTurn.w, near=smoothstep(.12,.0008,nRay.w); vec3 c=glow(H*mix(.92,1.2,near))*pow(H,mix(1.7,3.2,near))*(1.+.5*near)*(.28+.72*mix(mu,1.,near*.6));   // over the ground the whole view glows: it goes white hot
-  float along=lensAlong(d); gl_FragDepth=lensDepth(max(path,.01),along); o=vec4(rtsEncodeScene(min(c*.42,vec3(1.8))),1.);
+  float along=lensAlong(d); gl_FragDepth=lensDepth(max(path,.01),along); o=vec4(rtsEncodeScene(c*.42/(1.+.16*c)),1.);
 }
 )";
     static constexpr const char* kAround=R"(
