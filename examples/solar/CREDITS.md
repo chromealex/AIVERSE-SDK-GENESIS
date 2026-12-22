@@ -12,7 +12,7 @@
 | Меркурий, Луна, Ио, Европа, Ганимед, Каллисто, Мимас, Энцелад, Тефия, Диона, Рея, Титан, Япет, Тритон, Плутон, Харон, Церера: мозаики и высоты | USGS Astrogeology, NASA, JPL, APL, SwRI, DLR | общественное достояние |
 | `jupiter/color.jpg` | Askaniy Anpilogov, 2018, по снимкам NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech и карте Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
-| `saturn/rings.png` | профили цвета и прозрачности колец, Björn Jónsson, по данным «Вояджеров» и «Кассини»; ослаблен цветной шум | с указанием автора; автор просит не выкладывать копии своих карт на другие сайты |
+| `saturn/rings.png` | прозрачность: покрытие Беты Центавра кольцами 18.08.2008, Cassini UVIS, NASA PDS, Ring-Moon Systems Node, [COUVIS_8001](https://pds-rings.seti.org/cassini/uvis/) (Colwell et al., 2010, Astron. J. 140, 1569); оттенок: мозаика [PIA08389](https://science.nasa.gov/photojournal/expanse-of-ice/), NASA / JPL / Space Science Institute, ослаблен; яркость задана нами по плотности кольца | свободно, с указанием источника |
 | `uranus/color.jpg`, `neptune/color.jpg` | программа OPAL, NASA / ESA / STScI, «Хаббл», 9.11.2024 и 25.08.2025; неснятые широты заполнены (проект Cosmos, Apache-2.0) | общественное достояние, правки Apache-2.0 |
 | `uranus/rings.png`, `neptune/rings.png` | радиусы, ширины и оптические толщины из литературы (проект stellata); у Нептуна толщина умножена на 30 | числа |
 | `sun/color.jpg` | Ruslan Kabatsayev, 2025, по снимкам SDO / HMI (Stellarium); уменьшена | CC BY-SA 4.0, этот файл тоже |
@@ -48,7 +48,7 @@
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |
 | `satellites.bin`, `satellites.txt` | CelesTrak, <https://celestrak.org>, по данным U.S. Space Force через Space-Track.org, снимок 17.10.2026 | с указанием источника |
 | `examples/atlas/climate.js`: температура воздуха Земли | ERA5 за 1990–2019, Copernicus Climate Change Service / ECMWF, климатология WeatherBench 2, `tools/reproduce/air_temperature.py`. Contains modified Copernicus Climate Change Service information | CC BY 4.0, с указанием источника |
-| `names.json` | переводы имён из Stellarium; недостающие русские имена добавлены | Stellarium распространяется по GPL-2.0-or-later |
+| `names.json` | названия из [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (`tools/solar/names.txt`); большая часть русских имён задана нами | CC0 1.0 |
 | Названия деталей поверхности | IAU Gazetteer of Planetary Nomenclature, USGS | общественное достояние |
 
 ## Ночное небо

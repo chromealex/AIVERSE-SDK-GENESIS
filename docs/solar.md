@@ -55,8 +55,9 @@ const view = await GenesisSolar.mount(div, {body: "saturn", anchor: {x: .5, y: .
 python3 tools/solar/globes.py CACHE                        # мозаики USGS, качает сама, нужны rasterio и Pillow
 python3 tools/solar/globes.py CACHE --celestia CONTENT miranda ariel umbriel titania oberon
 python3 tools/solar/rocks.py --celestia CONTENT --usgs CACHE --tables SHAPES   # нужен pip install bpy
-python3 tools/solar/giants.py CELESTIA COSMOS STELLATA STELLARIUM
-python3 -I tools/solar/orbits.py --moons … --belts … --outer … --satellites … --names …
+python3 tools/solar/giants.py CELESTIA COSMOS STELLATA STELLARIUM --rings RINGS   # RINGS: два файла NASA, названы в начале скрипта
+python3 tools/solar/names.py                               # названия на языках сайта из Wikidata
+python3 -I tools/solar/orbits.py --moons … --belts … --outer … --satellites …
 node tools/solar/thumbs.js                                 # нужен Playwright
 python3 tests/solar_bodies.py                              # проверка данных
 ```

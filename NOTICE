@@ -80,6 +80,11 @@ globe/color.jpg of miranda, ariel, umbriel, titania and oberon (ItzImcool), lute
 and the map of churyumov-gerasimenko (ItzImcool): CC BY-SA 4.0; the shape of
 churyumov-gerasimenko (ESA/Rosetta/NAVCAM): CC BY-SA 3.0 IGO. Their thumb.webp follow them.
 
+The rings of Saturn in examples/solar/saturn/rings.png: optical depth from the occultation of
+Beta Centauri, Cassini UVIS, data set CO-SR-UVIS-HSP-2/4-OCC-V3.0, NASA Planetary Data System,
+Ring-Moon Systems Node (Colwell et al., 2010, Astron. J. 140, 1569); tint from PIA08389,
+NASA/JPL/Space Science Institute. Names in examples/solar/names.json: Wikidata, CC0 1.0.
+
 Recordings in examples/site/sound: NASA, and NASA / The University of Iowa (CC BY 4.0);
 see examples/site/sound/CREDITS.md.
 
@@ -88,8 +93,8 @@ Visualization Studio, Ernie Wright (USRA), Noah Petro (NASA/GSFC), LRO LROC WAC 
 teams; LOLA LDEM 118 m, USGS Astrogeology; SLDEM2015, LOLA and SELENE Terrain Camera teams,
 NASA/GSFC/MIT and JAXA. Places of spacecraft and walks: NASA/GSFC/Arizona State University
 (LROC). Rover routes are positions read from the publications named in docs/lunar-sites.md.
-tools/reproduce/lunar/EarthSamples.inc holds colours sampled from an Earth texture of the
-three.js examples.
+tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
+made from Copernicus Sentinel data as above.
 
 Aircraft shown by the viewer (tools/traffic/aircraft.py, branch `aircraft`): adsb.lol, Open
 Database License 1.0; the derived file aircraft.bin is under the same licence.
