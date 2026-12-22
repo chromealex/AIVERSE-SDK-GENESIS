@@ -2,10 +2,10 @@
 // Undersea.h, drawn the way World.cpp draws a frame.
 //   genesis_undersea_check OUT.jpg MAPS LIFE LAT LON DEPTH PITCH HEADING SUN_ELEVATION SUN_AZIMUTH [WIDTH HEIGHT SECONDS]
 // MAPS and LIFE: folders tools/world/undersea.py unpacked. DEPTH: of the eye, metres; b2.5 is 2.5 m over the bed. PITCH: degrees above the
-// horizon. FLY=n in the environment: n frames before it, as a viewer draws them, with the longest one told; PHONE=1: the phone's choices.
+// horizon. FLY=n in the environment: n frames before it, as a viewer draws them, with the longest one told; PHONE=1: the phone's choices; DRAFT=1: a coarser bed, quicker.
 //   genesis_undersea_check --find MAPS LAT LON FROM TO      places near by with a bed so deep; ROCK=.3: rocky ones, WIDE=20: degrees around
 #include "CloudAir.h"
-#include "Undersea.h"
+#include "Vents.h"
 #include <EGL/egl.h>
 #include <atomic>
 #include <chrono>
@@ -46,7 +46,8 @@ constexpr int N=64, W=N+3;
 static void tiles(const gp::Tile& t, Vec eye, double R, double reach, std::vector<gp::Tile>& out) {
     const double side=t.side(R), away=std::max(gp::length(t.at(.5,.5)*R-eye)-side*.75,0.);      // R: to the bed under the eye
     if (away>reach) return;
-    if (side/N>std::max(away*.004,.012) && t.level<24) { for (int k=0;k<4;++k) tiles({t.face,t.level+1,t.x*2+(k&1),t.y*2+(k>>1)},eye,R,reach,out); return; }
+    static const double rough=std::getenv("DRAFT") ? .010 : .004;
+    if (side/N>std::max(away*rough,rough*3) && t.level<24) { for (int k=0;k<4;++k) tiles({t.face,t.level+1,t.x*2+(k&1),t.y*2+(k>>1)},eye,R,reach,out); return; }
     out.push_back(t);
 }
 static void mesh(const gp::Surface& s, const gp::Tile& t, Vec eye, std::vector<Point>& out) {
@@ -103,9 +104,9 @@ int main(int argc, char** argv) {
     gw::Frame f; f.body=3; f.width=int(arg(11,960)); f.height=int(arg(12,540)); f.radius=R; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::getenv("UNIT") ? std::atof(std::getenv("UNIT")) : .3; f.seconds=arg(13,20);
     gw::CloudAir air; gw::AirModel am; am.ozone=true;
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[&](Vec d, double step) { return surface.height(d,std::max(step,.5)); },phone);
-    gw::Undersea under(sea,phone);
+    gw::Undersea under(sea,phone); gw::Vents vents(sea,under,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
-    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3);
+    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3);
     if (earth) under.life().earth(); else { const auto t=read(std::string(argv[2])+"/sea.txt"); under.life().computed({reinterpret_cast<const char*>(t.data()),t.size()}); }
     std::vector<std::function<void()>> later;           // in a flight the files and the bed come between the frames, as they do on a page
     const auto model3d=[&](const std::string& file) {
@@ -127,10 +128,10 @@ int main(int argc, char** argv) {
     const Vec sun=up*std::sin(high)+(east*std::sin(sunTo)+north*std::cos(sunTo))*std::cos(high); f.sun=f.toSceneAxis(sun);
 
     dev->beginFrame(f.width,f.height);
-    if (!sea.init(*dev) || !under.init(*dev)) { std::fprintf(stderr,"%s%s\n",sea.error().c_str(),under.error().c_str()); return 1; }
+    if (!sea.init(*dev) || !under.init(*dev) || !vents.init(*dev)) { std::fprintf(stderr,"%s%s%s\n",sea.error().c_str(),under.error().c_str(),vents.error().c_str()); return 1; }
     air.init(*dev); air.set(am,R);
     // The ground: the sheet as the viewer gives it, and its own light.
-    std::vector<gp::Tile> list; for (int face=0;face<6;++face) tiles({face,0,0,0},f.eye,R+floor,260,list);
+    std::vector<gp::Tile> list; for (int face=0;face<6;++face) tiles({face,0,0,0},f.eye,R+floor,std::getenv("DRAFT") ? 160 : 260,list);
     std::vector<std::vector<Point>> meshes(list.size()); std::atomic<std::size_t> next=0; std::vector<std::thread> pool;
     const auto g0=std::chrono::steady_clock::now();
     for (int i=0;i<4;++i) pool.emplace_back([&,i] { for (std::size_t k;(k=next++)<list.size();) mesh(*each[std::size_t(i)],list[k],f.eye,meshes[k]); });
@@ -160,12 +161,17 @@ int main(int argc, char** argv) {
     double own=0, ownMost=0;
     const auto frame=[&](const gw::Frame& now) {
         air.prepare(*dev,now,gw::Lens::of(now));
-        gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); ground(drawSheet); dev->endPass();
-        sea.prepare(*dev,now); { const auto t=std::chrono::steady_clock::now(); under.prepare(*dev,now); if (!fly) while (grow(true)) under.prepare(*dev,now); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(); own+=ms; ownMost=std::max(ownMost,ms); }
-        gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); sea.blend(*dev,now); under.blend(*dev,now); dev->endPass(); };
+        gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); ground(drawSheet); vents.sheet(*dev,now,now.camera.proj(float(f.width)/float(f.height),false)*now.camera.view()); dev->endPass();
+        sea.prepare(*dev,now); { const auto t=std::chrono::steady_clock::now(); if (std::getenv("SPLASH")) under.splash(f.eye+gp::normalize(f.eye)*alt*-1,std::atof(std::getenv("SPLASH"))); under.prepare(*dev,now); if (!fly) while (grow(true)) under.prepare(*dev,now); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(); own+=ms; ownMost=std::max(ownMost,ms); }
+        vents.prepare(*dev,now);
+        gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); vents.opaque(*dev,now); sea.blend(*dev,now); under.blend(*dev,now); vents.blend(*dev,now); dev->endPass(); };
     const auto t0=std::chrono::steady_clock::now(); double worst=0;
     for (int i=fly;i>0;--i) { gw::Frame now=f; now.seconds=f.seconds-i/60.; const auto t1=std::chrono::steady_clock::now(); frame(now); dev->endFrame(); for (int q=0;q<2 && !later.empty();++q) { later.front()(); later.erase(later.begin()); } grow(false); worst=std::max(worst,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count()); dev->beginFrame(f.width,f.height); }
+    // The mouths and chimneys, as the workers send them; one frame more, for they are in the sheet before the water is prepared.
     frame(f);
+    std::vector<gw::Want> list2; vents.wants(list2); std::size_t bytes=0; { const auto t=std::chrono::steady_clock::now(); for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::growVents(surface,w.tile,b); bytes+=b.size(); vents.give(*dev,3,w.tile,b.data(),b.size()); }
+        std::printf("%zu tiles of vents, %zu bytes, %.0f ms\n",list2.size(),bytes,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()); }
+    if (bytes) { frame(f); frame(f); }
     const float gain[4]={2.35f,0,0,0};
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
     bool saved=false;

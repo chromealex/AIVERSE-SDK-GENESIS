@@ -10,6 +10,7 @@
 // (examples/world/SeaLife.h) asks patch() for the very same places.
 #include "Noise.h"
 #include "Tile.h"
+#include "Volcanoes.h"
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -32,18 +33,21 @@ public:
     struct Kind { float height=0, reef=0, rock=0, up=1; };
     static constexpr int kPatch=96;                     // a side of patch() in steps
 
-    Seabed(std::unique_ptr<Surface> land, Model model) : land_(std::move(land)), m_(std::move(model)), R_(land_->radius()), sea_(land_->sea()) {}
+    Seabed(std::unique_ptr<Surface> land, Model model) : land_(std::move(land)), m_(std::move(model)), R_(land_->radius()), sea_(land_->sea()), fire_(dynamic_cast<const Volcanoes*>(land_.get())) {}
 
     const Surface& land() const { return *land_; }
+    /// The volcanoes under this bed; null when it was laid over bare ground.
+    const Volcanoes* volcanoes() const { return fire_; }
     double radius() const override { return R_; }
     double sea() const override { return sea_; }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction);
         const double h=land_->height(d,step), z=sea_-h;
         if (!(z>0)) return h;
+        const auto skin=fire_ ? fire_->skin(d) : Volcanoes::Skin{};
         static const Frame<Exact> whole{};
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
-        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),step).add[0];
+        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(skin.lava),Exact(skin.own),step).add[0];
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
@@ -54,18 +58,20 @@ public:
         const double step=tile.side(R_)/n;
         shapes_.resize(std::size_t(row)*std::size_t(groups));
         const Frame<Real> f=frame(tile);
+        const bool hot=fire_ && fire_->near(tile);
         for (int j=0;j<row;++j) for (int g=0;g<groups;++g) {
             Three<Real> P, up;
-            Real z, w;
+            Real z, w, young(0), own(0);
             for (int l=0;l<kLanes;++l) {
                 const int i=std::min(g*kLanes+l,row-1);
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); up.x[l]=float(d.x); up.y[l]=float(d.y); up.z[l]=float(d.z);
                 z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d));
+                if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; own[l]=k.own; }
             }
             auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
             if (!any(z>Real(0))) { s={}; continue; }
-            s=shape<Real>(f,P,up,z,w,step);
+            s=shape<Real>(f,P,up,z,w,young,own,step);
             for (int l=0;l<kLanes;++l) if (g*kLanes+l<row) height[j*row+g*kLanes+l]+=double(s.add[l]);
         }
         edges(tile,n,step,height);
@@ -97,6 +103,7 @@ private:
     std::unique_ptr<Surface> land_;
     Model m_;
     double R_, sea_;
+    const Volcanoes* fire_;
     template<class F> struct Shape { F add{0}, reef{0}, rocky{0}, stone{0}, tint{0}, hollow{0}; };
     mutable std::vector<Shape<Real>> shapes_;
     mutable std::vector<double> heights_;
@@ -178,14 +185,15 @@ private:
     }
 
     // ----- the forms ---------------------------------------------------------------------------------------------------
-    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, double step) const {
+    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, const F& young, const F& own, double step) const {
         const F unit(1), zero(0), z=most(depth,zero), on=smooth(.4,7,z), far=smooth(60,900,z);
         const F broad=value(f,4,P,m_.seed+901u), patchy=value(f,7,P,m_.seed+902u);
         Shape<F> o;
         o.rocky=clamp01(smooth(120,900,z)*F(.60)+smooth(.05,.55,broad+patchy*F(.45))*mix(F(.55),F(.35),far));
         o.reef=warm*smooth(1.5,4,z)*smooth(55,25,z)*smooth(-.80,-.25,patchy+broad*F(.5)+value(f,10,P,m_.seed+903u)*F(.25));
+        o.rocky=most(o.rocky,young); o.reef=o.reef*(unit-young);
         const F loose=(unit-o.rocky)*(unit-o.reef), bare=smooth(.35,.7,o.rocky)*(unit-o.reef), hard=most(o.rocky,o.reef*F(.55));
-        const bool shallow=any(z<F(70)), reefs=any(o.reef>F(.02)), abyss=any(far>F(.3)), plain=any(loose>F(.05));
+        const bool shallow=any(z<F(70)), reefs=any(o.reef>F(.02)), abyss=any(far>F(.3)) || any(young>F(.05)), plain=any(loose>F(.05));
         F add(0), below(0);
         for (int k=2;k<sizes-1;++k) {
             const double l=wave(k), shown=ramp(1.9,3.6,l/step);
@@ -197,7 +205,7 @@ private:
             const double small=ramp(200,2,l);
             const F ridge=F(.42)-F(1.5)*root(nz*nz+F(.01)), v=mix(nz,ridge,bare*F(.75));       // bare rock breaks into ledges
             const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),hard);
-            add+=least(slope*F(l)*mix(F(.25),unit,most(far,F(small))),z*F(.3))*w*v;
+            add+=least(slope*F(l)*mix(F(.25),unit,most(far,F(small))),z*F(.3))*w*v*(unit-own*F(.85*ramp(12,60,l)));
             o.hollow+=v*F(shown*.10*ramp(60,4,l))*o.rocky;
             if (reefs && l<1.6) {                       // knobs and folds of the colonies themselves
                 const F knob=F(.45)-F(1.9)*root(nz*nz+F(.0016));
@@ -214,7 +222,7 @@ private:
                 o.hollow+=pick(d.high>zero,(d.round-F(.4))*F(shown*.5),zero); o.tint=mix(o.tint,d.tone,pick(d.high>zero,F(.6),zero));
             }
             if (abyss && k>=14 && k<=16) {              // pillows of lava
-                const F there=bare*smooth(.4,.7,far);
+                const F there=most(bare*smooth(.4,.7,far),young);
                 const auto d=domes(from,x,n,m_.seed+960u,F(.92)*smooth(.1,.3,there),.34,.52,false);
                 add+=d.high*mix(d.round,unit,F(.4))*F(l*.75)*w*there; o.hollow+=pick(d.high>zero,(d.round-F(.5))*F(shown*.6),zero)*there; o.tint=pick(d.high>zero,d.tone,o.tint);
             }
@@ -247,13 +255,13 @@ private:
         static const Frame<Exact> whole{};
         const auto flush=[&] {
             Three<Exact> u;
-            Exact z, w;
+            Exact z, w, young(0), own(0);
             for (int l=0;l<kLanes;++l) {
                 const std::size_t k=std::size_t(l<have ? l : 0);
                 const double base=bases_[k];
-                u.x[l]=d[k].x; u.y[l]=d[k].y; u.z[l]=d[k].z; z[l]=sea_-base; w[l]=warm(d[k]);
+                u.x[l]=d[k].x; u.y[l]=d[k].y; u.z[l]=d[k].z; z[l]=sea_-base; w[l]=warm(d[k]); if (fire_) { const auto q=fire_->skin(d[k]); young[l]=q.lava; own[l]=q.own; }
             }
-            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,step);
+            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,young,own,step);
             for (int l=0;l<have;++l) height[to[std::size_t(l)]]=std::floor((bases_[std::size_t(l)]+s.add[l])*1048576+.5)/1048576;
             have=0;
         };
@@ -274,13 +282,14 @@ private:
     // ----- what lies there ---------------------------------------------------------------------------------------------
     void paint(const Frame<Real>& f, const Tile& tile, int n, double step, const double* height, Cover* cover) const {
         const int row=n+3, groups=(row+kLanes-1)/kLanes;
+        const bool hot=fire_ && fire_->near(tile);
         const Real unit(1), zero(0);
         const auto rgb=[](double r, double g, double b) { return Three<Real>{Real(r),Real(g),Real(b)}; };
         const auto patch=[&](int k, const Three<Real>& P, std::uint32_t s) { const double w=ramp(2,4,wave(k)/step); return w>0 ? value(f,k,P,m_.seed+s)*Real(w) : Real(0); };
         for (int j=0;j<row;++j) for (int g=0;g<groups;++g) {
             const auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
             Three<Real> P;
-            Real z, slope, bend, cold;
+            Real z, slope, bend, cold, young(0), crust(0), pale(0);
             bool under=false;
             for (int l=0;l<kLanes;++l) {
                 const int i=std::min(g*kLanes+l,row-1), x=std::clamp(i,1,row-2), y=std::clamp(j,1,row-2);
@@ -292,6 +301,7 @@ private:
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z);
                 const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
                 cold[l]=float(1-ramp(t-.18,t,warmth(d)));
+                if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; crust[l]=k.crust; pale[l]=k.pale; }
             }
             if (!under) continue;
             bend=clamp(bend,Real(-1),Real(1));
@@ -303,8 +313,13 @@ private:
             // Mud and sand settle on what lies flat; steep faces stay bare.
             const Real settled=smooth(.62,.94,slope+n3*Real(.05)-bend*Real(.12));
             Real bare=clamp01(s.rocky*Real(1.25)-settled*mix(Real(.85),Real(.62),far));
+            bare=mix(bare,unit,young*(unit-settled*Real(.18)));                                // no mud has fallen on it yet
             bare=most(bare,s.stone*smooth(.35,0,settled-Real(.62)));
-            Three<Real> col=mix(loose,stone,bare);
+            Three<Real> col=mix(loose,mix(stone,rgb(.020,.019,.021)*(unit+(s.tint-Real(.5))*Real(.6)+n4*Real(.35)),young),bare);
+            if (any(crust>zero)) {                      // what the springs leave: rust and black sulphide, or pale lime, silica and sulphur
+                const Three<Real> rust=mix(rgb(.055,.048,.043),mix(rgb(.30,.115,.03),rgb(.42,.27,.07),smooth(-.2,.6,n4)),smooth(-.25,.45,n3+n4*Real(.4))), lime=mix(rgb(.62,.60,.54),rgb(.55,.50,.27),smooth(.1,.6,n3)*(unit-pale));
+                col=mix(col,mix(rust,lime,pale),crust*smooth(-.55,.25,n3+n4*Real(.5)+crust-Real(.35)));
+            }
             const Real ore=pick(s.stone>Real(.9),unit,zero)*pick(s.tint<Real(.03),unit,zero)*smooth(3900,4300,z);
             col=mix(col,rgb(.035,.028,.024),ore*(unit-settled*Real(.35)));
             if (any(s.reef>zero)) {                     // a skin of coralline pink, brown and ochre colonies with sand between

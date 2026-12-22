@@ -177,11 +177,11 @@ private:
         // middle stays small, or from orbit it cuts through the planet under its own sea.
         const double ratio=2*planet::kPi/sectors_, first=std::floor(std::log(std::clamp(gap*.12,.03,2e4))/ratio), top=std::max(std::fabs(high),0.0)+12;
         const double last=R*std::acos(R/(R+top))+R*std::acos(R/(R+12))*.5; rings_=std::clamp(int(std::ceil(std::log(last)/ratio-first))+1,8,kRings);
-        // Sectors the view can see.
+        // Sectors the view can see. Close by, a wave carries the water sideways out of its sector, hence the wider margin.
         const Vec look=lens.z*-1.0; const double wide=std::atan(std::hypot(lens.wide[0]+std::fabs(lens.wide[2]),lens.wide[1]+std::fabs(lens.wide[3])))+.04, tilt=std::asin(std::clamp(planet::dot(look,up),-1.0,1.0));
         int from=0; drawn_=blocks_;
         if (std::fabs(tilt)+wide<planet::kPi/2-.02) {
-            const double half=std::asin(std::min(1.0,std::sin(wide)/std::cos(tilt)))+.02, at=std::atan2(planet::dot(look,b),planet::dot(look,a)), one=2*planet::kPi/blocks_;
+            const double half=std::asin(std::min(1.0,std::sin(wide)/std::cos(tilt)))+.02+std::atan(1.5/gap), at=std::atan2(planet::dot(look,b),planet::dot(look,a)), one=2*planet::kPi/blocks_;
             from=int(std::floor((at-half)/one)); drawn_=std::min(blocks_,int(std::floor((at+half)/one))-from+1); from=((from%blocks_)+blocks_)%blocks_;
         }
         u_.grid={float(ratio),float(first),float(last),float(from)}; u_.size={float(f.width),float(f.height),float(sectors_),float(rings_)};

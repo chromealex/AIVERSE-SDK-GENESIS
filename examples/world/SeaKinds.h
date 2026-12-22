@@ -65,7 +65,12 @@ inline const char* basin(double lat, double lon) {
 }
 struct Vent { double lat, lon; };
 /// TAG, Lucky Strike, East Pacific Rise, Endeavour, Galapagos Rift.
-inline constexpr Vent kVents[]={{26.14,-44.83},{37.29,-32.28},{9.83,-104.29},{47.95,-129.1},{.8,-86.2}};
+/// The springs of Volcanoes.h that build chimneys of sulphides.
+inline const std::vector<Vent> kVents=[] {
+    std::vector<Vent> o{{.8058,-86.2267}};              // the warm springs of the Galapagos have life and no chimneys
+    for (const auto& v:planet::kEarthVolcanoes) if (v.smoke==planet::Volcano::Black) o.push_back({v.lat+v.smokeNorth/111195,v.lon+v.smokeEast/111195/std::cos(v.lat*planet::kPi/180)});
+    return o;
+}();
 inline double metres(double lat, double lon, double lat2, double lon2) { return std::hypot(lat-lat2,(lon-lon2)*std::cos(lat*planet::kPi/180))*111195; }
 inline bool west(const Haunt& e) { return e.in("pacific") || e.in("indian"); }
 inline bool oceans(const Haunt& e) { return !e.in("med") && !e.in("arctic"); }
@@ -133,7 +138,7 @@ inline std::vector<Sitter> earthSitters() {
     sit({"seagrass","Посидония","Posidonia oceanica",6,1,.5},.62,.85,{.8,1.3},{1,38},.3,[](const Bed& h,const Haunt& e) { return e.in("med") ? soft(h) : 0.; });
     sit({"kelp","Гигантская ламинария (макроцистис)","Macrocystis pyrifera",6,1,.10},3.4,.55,{.7,1.25},{5,32},0,[](const Bed& h,const Haunt& e) { return e.in("pacific") && within(e.sst,7,20) && ((within(e.lat,27,60) && within(e.lon,-155,-112)) || (e.lat<-5 && within(e.lon,-82,-68)) || (within(e.lat,-56,-38) && e.lon>144)) ? smooth(.1,.4,h.rock) : 0.; });
     sit({"seapen","Умбеллула","Umbellula",6,1,.12},13,.35,{.7,1.5},{500,6200},0,[](const Bed& h,const Haunt& e) { return oceans(e) ? soft(h) : 0.; });
-    sit({"smoker","Чёрный курильщик","",0,1,0},9,.6,{.6,1.5},{1500,4500},0,[](const Bed&,const Haunt& e) { return e.vent ? std::exp(-((e.ventM/45)*(e.ventM/45))) : 0.; });
+    // The chimneys themselves are drawn by Vents.h, with their smoke.
     sit({"riftia","Рифтия","Riftia pachyptila",6,1,.03},2.3,.55,{.5,1.3},{1500,3600},.2,[](const Bed&,const Haunt& e) { return e.in("pacific") && e.vent && e.lat<28 ? std::exp(-((e.ventM/38)*(e.ventM/38))) : 0.; });
     return all;
 }
