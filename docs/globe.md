@@ -107,6 +107,18 @@ view.state(); view.home(); view.caption; view.dispose();
 Участки, которые понадобятся на шаг ниже и при повороте, пекутся заранее, пока у видеокарты есть время. Планета после
 рывка мышью вращается по инерции. Просмотрщик не ждёт видеокарту: высота грунта приходит через пару кадров, в очереди
 стоит не больше двух кадров. Если кадр не успевает, падает число пикселей и новых участков за кадр, рельеф остаётся.
+
+### Кратеры
+
+Форму даёт `craters()` в `orbit.js`, по одному слою размеров на октаву: при вдвое меньшем поперечнике кратеров вчетверо больше, как на древней
+поверхности Луны. У каждого свой возраст: свежий глубокий, с острым неровным валом, осыпями на стенках, бугристыми выбросами и светлыми
+лучами, старый стёрт до пологой чаши. Край не бывает кругом: его ведут три шума, привязанные к самому кратеру, каждый десятый вытянут косым ударом.
+Глубина простой чаши — пятая часть поперечника. Начиная с 18 км на Луне (размер обратен силе тяжести, у ледяных тел в семь раз меньше)
+стенки сползают террасами, дно плоское, в середине горка. Воздух не пропускает мелкие тела: на Марсе нет кратеров мельче нескольких
+метров, под воздухом Земли мельче двухсот. Там, где рельеф и цвет не измерены, те же кратеры заполняют размеры от 16 до 65 км, между октавами и картой.
+Места и возраст этих кратеров условны, измерены только крупные на телах с картой высот. Подробности внутри кратера появляются, когда на них
+хватает текселей. Уступы ищет `tools/bench/orbit_ground.mjs`. У астероидов неровный край делает `craters()` в `examples/solar/rock.js`.
+
 Облака с высоты больше 130 км — один слой с восемью октавами деталей, ниже — объёмные.
 
 Плавность на настоящей видеокарте меряет `node tools/bench/orbit_descent.mjs --maps earth/globe`: он сам открывает
@@ -178,6 +190,42 @@ view option `layers`), registers itself in `window.GenesisLayers` and brings pie
 height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
 The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
 `node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
+
+## Animals: `examples/atlas/fauna.js`
+
+Below 9 km a planet whose stage is `animals` shows herds, and birds or other flyers above them. The planet is divided
+into cells of about 1.3 km; the number of a cell decides whether a herd lives there, which species and how many, so the
+herds stay in place whatever the camera does. A herd needs suitable ground (`life.jpg`, `ground.jpg`), dry and even. The
+animals stand on the heights of the tile that is drawn, cast shadows, graze, look round and walk; flyers circle and flap.
+`WHO` in `fauna.js` says who lives where.
+
+- **Earth: real species in the lands where they live**: plains zebra, savanna elephant, Masai giraffe, American bison,
+  Przewalski's horse, reindeer, red deer, dromedary, guanaco, black kite, turkey vulture. The place of a single herd is
+  drawn, not observed; the lands are rough boxes around the ranges.
+- **Other planets: the grazer, predator and flyer the model works out** (`atlas.json`), always labelled as computed. The
+  model gives sizes, legs, cover and colours. Faces, patterns and feathers are drawn, and `tone` darkens the skin so that
+  it fits the light of the scene.
+- Mars, Venus and every planet below the stage `animals` stay empty. Life under water is not part of this layer.
+
+`view.fauna.near()` lists the herds in sight with their place on the canvas, `await view.fauna.find(body)` gives a view for
+`view.go()`. On the site `examples/site/wildlife.js` makes the button «К животным» and the names from them.
+
+New bodies: `python3 tools/blender/herd_kinds.py OUT`, `python3 tools/blender/herd_birds.py OUT --atlas ATLAS` (both need
+`beasts.py` beside them), then `python3 examples/herds.py OUT --gltfpack GLTFPACK` packs them into `examples/atlas/fauna/`
+(three levels of detail, poses as bone matrices). CTest `planet_fauna` checks the files and the translations.
+
+### Ice: `examples/atlas/ice.js`
+
+The map says where ice lies and how closely it is packed; the layer draws the rest, by seed: floes from 10 km to a metre
+with cliffs of 0.1-0.6 m, leads and young grey ice, pressure ridges of slabs, thermal cracks, sastrugi, ponds of meltwater,
+icebergs over water deeper than 60 m; on land crevasses across the slope, icefalls and swept blue ice; below 2 kPa of air
+polygons of frozen ground; on moons of ice (`ground.kind` is `ice`) double ridges, rafts and blocks. Grains of a
+millimetre are drawn per pixel of the screen below about a metre.
+
+The cells are flat: each size is seen along the axis of its lattice nearest to the zenith, nine neighbours instead of 27, and a
+wavy border runs where that axis changes. `node tools/bench/orbit_bake.mjs --maps <planet>/globe` prints what a tile costs.
+
+What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.
 
 ## Close to the ground: precision and shadows
 
