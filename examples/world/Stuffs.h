@@ -1,11 +1,11 @@
 #pragma once
-// Sixteen stuffs of the famous buildings from afar, printed by tools/landmarks/stuffs.py: the root of the colour and the share the paint of the
+// Eighteen stuffs of the famous buildings from afar, printed by tools/landmarks/stuffs.py: the root of the colour and the share the paint of the
 // building has in it; roughness and metal; metres one picture of examples/world/landmarks covers. The order is STUFFS of tools/landmarks/kit.py.
 namespace genesis::world {
-inline constexpr int kStuffs=17;
+inline constexpr int kStuffs=18;
 inline constexpr const char* kStuffGlsl=R"(
-const vec4 stuffLook[17]=vec4[17](vec4(0.672,0.659,0.644,0.768),vec4(0.693,0.687,0.677,0.928),vec4(0.660,0.662,0.661,0.942),vec4(0.690,0.690,0.690,0.990),vec4(0.665,0.665,0.664,0.990),vec4(0.709,0.708,0.707,0.987),vec4(0.703,0.703,0.703,0.997),vec4(0.708,0.710,0.709,0.998),vec4(0.661,0.661,0.661,0.846),vec4(0.685,0.684,0.683,0.981),vec4(0.795,0.754,0.677,0.011),vec4(0.652,0.649,0.643,0.899),vec4(0.714,0.714,0.714,0.992),vec4(0.717,0.714,0.712,0.991),vec4(0.682,0.682,0.682,0.992),vec4(0.681,0.682,0.682,0.992),vec4(0.699,0.699,0.699,0.992));
-const vec2 stuffMore[17]=vec2[17](vec2(0.812,0.012),vec2(0.820,0.008),vec2(0.755,0.010),vec2(0.424,0.005),vec2(0.484,0.003),vec2(0.244,0.005),vec2(0.261,0.997),vec2(0.550,0.079),vec2(0.169,0.002),vec2(0.459,0.005),vec2(0.840,0.011),vec2(0.839,0.011),vec2(0.780,0.008),vec2(0.621,0.148),vec2(0.852,0.008),vec2(0.830,0.009),vec2(0.860,0.008));
-const float stuffSize[17]=float[17](2.240,3.000,2.880,2.000,2.400,1.440,1.000,2.400,1.200,1.600,1.000,3.200,1.600,2.000,3.600,2.400,2.240);
+const vec4 stuffLook[18]=vec4[18](vec4(0.672,0.659,0.644,0.768),vec4(0.693,0.687,0.677,0.928),vec4(0.660,0.662,0.661,0.942),vec4(0.690,0.690,0.690,0.990),vec4(0.665,0.665,0.664,0.990),vec4(0.709,0.708,0.707,0.987),vec4(0.703,0.703,0.703,0.997),vec4(0.708,0.710,0.709,0.998),vec4(0.661,0.661,0.661,0.846),vec4(0.685,0.684,0.683,0.981),vec4(0.795,0.754,0.677,0.011),vec4(0.652,0.649,0.643,0.899),vec4(0.714,0.714,0.714,0.992),vec4(0.717,0.714,0.712,0.991),vec4(0.682,0.682,0.682,0.992),vec4(0.681,0.682,0.682,0.992),vec4(0.699,0.699,0.699,0.992),vec4(0.701,0.701,0.701,0.991));
+const vec2 stuffMore[18]=vec2[18](vec2(0.812,0.012),vec2(0.820,0.008),vec2(0.755,0.010),vec2(0.424,0.005),vec2(0.484,0.003),vec2(0.244,0.005),vec2(0.261,0.997),vec2(0.550,0.079),vec2(0.169,0.002),vec2(0.459,0.005),vec2(0.840,0.011),vec2(0.839,0.011),vec2(0.780,0.008),vec2(0.621,0.148),vec2(0.852,0.008),vec2(0.830,0.009),vec2(0.860,0.008),vec2(0.799,0.009));
+const float stuffSize[18]=float[18](2.240,3.000,2.880,2.000,2.400,1.440,1.000,2.400,1.200,1.600,1.000,3.200,1.600,2.000,3.600,2.400,2.240,3.720);
 )";
 } // namespace genesis::world

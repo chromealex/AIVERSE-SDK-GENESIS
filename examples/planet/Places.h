@@ -64,12 +64,16 @@ private:
 #include "places/Eiffel.h"
 #include "places/NotreDame.h"
 #include "places/Tver.h"
+#include "places/WorldTrade.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
     {"eiffel",48.8582603,2.2945005,places::kEiffel,std::size(places::kEiffel)*0,GoneAll&~GoneWays,places::eiffel},
     {"notredame",48.8530165,2.3499099,places::kNotreDame,std::size(places::kNotreDame),GoneAll,places::notreDame},
     {"tver",56.8621970,35.8998448,places::kTver,std::size(places::kTver),GoneAll,places::tver},
+    {"memorial",40.7129991,-74.0131895,places::kMemorial,std::size(places::kMemorial),GoneAll&~GoneTrees,places::memorial},
+    {"station",40.7129991,-74.0131895,places::kStation,std::size(places::kStation),GoneHouses|GoneAreas|GoneThings,places::station},
+    {"pit",40.7129991,-74.0131895,places::kPit,std::size(places::kPit),GoneAll,places::pit},
 };
 namespace detail {
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).

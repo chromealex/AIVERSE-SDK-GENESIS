@@ -6,7 +6,7 @@ import numpy as np
 from facade import *
 from kit import Frame, arch, grow, rect, ring, srgb, wall
 
-STONE, STEEL, SPAN = srgb('#c3b8a4'), srgb('#c9cdd0'), srgb('#6f7478')
+STONE, STEEL, SPAN = srgb('#bdb6a9'), srgb('#c9cdd0'), srgb('#6f7478')
 pairs = lambda s: [tuple(map(float, q.split(','))) for q in s.split()]
 SETS = (
     (0, 21, '-29.8,64.7 -29.8,-64.7 29.8,-64.7 29.8,64.7'),
@@ -25,27 +25,37 @@ FAR = True      # detail 4 is built, not collapsed
 
 def build(B):
     for z0, z1, o in SETS:
-        floors(B, pairs(o), z0 if z0 else 11.5, z1, stone=STONE, spandrel=SPAN, floor=3.72, bay=2.85, share=.6, pair=.16, parapet=1.3, edge=1.9)
+        floors(B, pairs(o), z0 if z0 else 11.5, z1, stone=STONE, spandrel=SPAN, floor=3.72, bay=2.85, share=.6, pair=.16, parapet=1.3, edge=1.9, stuff='panel', trim=.1)
     base = pairs(SETS[0][2])
     for i, (a, b) in enumerate(zip(base, base[1:] + base[:1])):      # shops, tall piers, the door on the Avenue
         f, l = wall(a, b); n = round(l / 7.2); s = l / n; door = i == 1; gate = abs(f.z[1] + 1) < .1
         for k in range(n):
-            x = -l / 2 + (k + .5) * s; main = gate and k == n // 2; o = [rect(s - 1.5, 9.6 if not main else 10.6, x, 0)]; B.face(f, rect(s, 11.5, x), o, 0, 'ashlar', STONE); B.sides(f, o[0], -.6, 0, 'ashlar', STONE, True); B.face(f, o[0], (), -.6, 'glass', PANE)
+            x = -l / 2 + (k + .5) * s; main = gate and k == n // 2; o = [rect(s - 1.5, 9.6 if not main else 10.6, x, 0)]; B.face(f, rect(s, 11.5, x), o, 0, 'panel', STONE); B.sides(f, o[0], -.6, 0, 'panel', STONE, True); (pane(B, f, x, 0, s - 1.5, 3.6, -.6, srgb('#6c675c') if k % 3 else srgb('#4a5258')), pane(B, f, x, 3.6, s - 1.5, (9.6 if not main else 10.6) - 3.6, -.6, srgb('#4c5c66')))
             if B.fine(.2):
                 for y in (3.6, 4.4, 6.9):
                     B.box(f, x - s / 2 + .75, x + s / 2 - .75, y, y + (.6 if y == 3.6 else .1), -.6, -.42, 'gold', STEEL)
                 for q in np.linspace(-(s - 1.5) / 2, (s - 1.5) / 2, 5):
                     B.box(f, x + q - .06, x + q + .06, 0, 9.6, -.6, -.45, 'gold', STEEL)
-                B.box(f, x - s / 2, x + s / 2, 10.9, 11.5, 0, .22, 'ashlar', STONE); B.box(f, x - s / 2, x - s / 2 + .75, 0, .9, 0, .08, 'paint', srgb('#1f1e1f')); B.box(f, x + s / 2 - .75, x + s / 2, 0, .9, 0, .08, 'paint', srgb('#1f1e1f'))
+                B.box(f, x - s / 2, x + s / 2, 10.9, 11.5, 0, .22, 'panel', STONE); B.box(f, x - s / 2, x - s / 2 + .75, 0, .9, 0, .08, 'paint', srgb('#1f1e1f')); B.box(f, x + s / 2 - .75, x + s / 2, 0, .9, 0, .08, 'paint', srgb('#1f1e1f'))
         if gate:
             for x in (-5.4, 5.4):
-                B.box(f, x - .9, x + .9, 0, 24, 0, 1.0, 'ashlar', STONE)
+                B.box(f, x - .9, x + .9, 0, 24, 0, 1.0, 'panel', STONE)
                 if B.fine(.3):      # eagles
-                    B.globe(f(x, 25., .5), .75, 12, 'ashlar', STONE); B.globe(f(x, 26.0, .8), .4, 10, 'ashlar', STONE)
+                    B.globe(f(x, 25., .5), .75, 12, 'panel', STONE); B.globe(f(x, 26.0, .8), .4, 10, 'panel', STONE)
                     for d in (-1, 1):
-                        B.beam(f(x + d * .5, 25.6, .4), f(x + d * 1.1, 24.2, .3), .3, .8, 'ashlar', STONE)
+                        B.beam(f(x + d * .5, 25.6, .4), f(x + d * 1.1, 24.2, .3), .3, .8, 'panel', STONE)
+            if B.fine(.1):
+                letters(B, f, 'EMPIRE STATE', 0, 11.55, .95, .2, .3, 'gold', srgb('#b99a56'), 1.25)
+    # Fins with round heads over the piers of the last floors, and corners that step back.
+    for z0, z1, o in SETS[-3:-1]:
+        q = pairs(o)
+        for a, b in zip(q, q[1:] + q[:1]):
+            f, l = wall(a, b); n = int(l / 2.85)
+            if l > 5 and B.detail < 3:
+                for k in range(n + 1):
+                    x = -l / 2 + 1.2 + (l - 2.4) * k / n; h = 4.6 if k % 2 else 3.9; B.slab(f, [(x - .42, z1 - 5), (x + .42, z1 - 5)] + [(x + .42 * math.cos(t), z1 + h - 3 + .9 * math.sin(t)) for t in np.linspace(0, math.pi, B.round(8, 4))], 0, .45, 'panel', STONE)
     # The observatory, then the mast that was to hold airships.
-    x, y = AT; p = pairs(SETS[-1][2]); at = lambda d: [(-15.9 + d, -21.7 + d), (10.8 - d, -21.7 + d), (10.8 - d, 21.3 - d), (-15.9 + d, 21.3 - d)]; B.prism(at(3.), 320, 324.5, 'glass', PANE); B.prism(at(2.6), 324.5, 325.4, 'gold', STEEL); B.prism(at(5.), 325.4, 330, 'ashlar', STONE)
+    x, y = AT; p = pairs(SETS[-1][2]); at = lambda d: [(-15.9 + d, -21.7 + d), (10.8 - d, -21.7 + d), (10.8 - d, 21.3 - d), (-15.9 + d, 21.3 - d)]; B.prism(at(3.), 320, 324.5, 'glass', PANE); B.prism(at(2.6), 324.5, 325.4, 'gold', STEEL); B.prism(at(5.), 325.4, 330, 'panel', STONE)
     if B.fine(.12):
         for a, b in zip(grow(p, -.4), np.roll(grow(p, -.4), -1, 0)):      # the fence that bends inwards
             f, l = wall(a, b)

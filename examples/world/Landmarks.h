@@ -1,7 +1,7 @@
 #pragma once
 // Famous buildings with models of their own, docs/landmarks.md. Where they stand is the table of planet/Landmarks.h: the city leaves their
 // place empty. A model has five details, tools/landmarks/pack.py; one melts into the next through a net of dots, so nothing jumps.
-// Sixteen stuffs (Stuffs.h) carry the look close by: brick, plaster, scales, gold; they are fetched when the first building is near.
+// Eighteen stuffs (Stuffs.h) carry the look close by: brick, plaster, scales, gold; they are fetched when the first building is near.
 //
 //   Wants: face 0, level the detail, x the building: eight bytes, the height of the ground as a double, then the opened file of pack.py
 //          face 1, level 0, x the stuff, y side / 256:  every level of `look`, then of `form`, from the largest to one dot, RGBA
@@ -115,7 +115,7 @@ private:
         return which==0 ? e*std::cos(t)-n*std::sin(t) : e*std::sin(t)+n*std::cos(t); }
     void put(gfx::Device& dev, const Frame& f, const Drawn& d, const aiverse::render::mat4& clip) {
         const auto& w=town::kLandmarks[std::size_t(d.place)]; Block b{}; const auto set=[&](float* o, Vec v, double last) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); o[3]=float(last); };
-        const auto o=f.toScene(d.at); const float* m=d.mesh->box; set(b.east,axis(w,0),0); set(b.north,axis(w,1),0); set(b.up,planet::direction(w.lat,w.lon),0);
+        const auto o=f.toScene(d.at); const float* m=d.mesh->box; set(b.east,axis(w,0),0); set(b.north,axis(w,1),0); set(b.up,planet::direction(w.lat,w.lon),std::fmod(f.seconds,4096.));
         b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit); for (int k=0;k<3;++k) b.middle[k]=m[k], b.half[k]=m[3+k]; b.middle[3]=d.lo; b.half[3]=d.hi;
         b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); b.more[1]=d.detail==kDetails-1 || stuffSide_<2 ? 0.f : 1.f; b.more[2]=w.flood; b.more[3]=float(f.radius); std::memcpy(b.clip,clip.m,sizeof b.clip);
         dev.setUniforms(0,&b,sizeof b); dev.setVertexBuffer(d.mesh->points); dev.setIndexBuffer(d.mesh->index); dev.drawIndexed(d.mesh->count,0);
@@ -164,10 +164,30 @@ void main(){ vec3 p=metres(a_a,a_b), s=scene(p), n=a_n.xyz/127.-128./127.; float
 uniform highp sampler2DArray tex4; uniform highp sampler2DArray tex5;
 in vec3 v_pos; in vec3 v_n; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec3 v_c; in vec2 v_uv; in float v_gloss; in float v_z; flat in float v_stuff;
 layout(location=0) out vec4 o_color;
+float speck(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); vec4 h=fract(sin(mod(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))),6283.1853))*43758.547); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
+// A square pit under the lid with a smaller one in its floor: water falls down all the walls. q: metres from the middle on the lid; the eye's ray goes on
+// below the ground, which the ground itself could not show. The pools of the World Trade Center: 52.8 m, 9.1 m deep, then 9.6 m and 6 m more.
+vec3 well(vec2 q,vec3 v,vec3 up,float foot,float night){
+  const float A=26.4, D=9.1, a=4.8; vec3 E=normalize(lEast.xyz), N=normalize(lNorth.xyz), r=-vec3(dot(v,E),dot(v,N),dot(v,up)), s=vec3(dot(aTo.xyz,E),dot(aTo.xyz,N),dot(aTo.xyz,up)); r.z=min(r.z,-1e-3); r+=vec3(1e-5,1e-5,0.);
+  vec3 p=vec3(q,0.); float w=A, low=-D, inner=0.; float hit=min((sign(r.x)*w-p.x)/r.x,(sign(r.y)*w-p.y)/r.y), fall=(low-p.z)/r.z; vec3 h=p+r*min(hit,fall);
+  if(fall<hit&&max(abs(h.x),abs(h.y))<a){ p=h; w=a; low=-D-6.; inner=1.; hit=min((sign(r.x)*w-p.x)/r.x,(sign(r.y)*w-p.y)/r.y); fall=(low-p.z)/r.z; h=p+r*min(hit,fall); }
+  float t=lUp.w, high=inner>.5?-D:0., deep=(high-h.z)/(high-low); vec3 c; float sun=0.; if(s.z>.02){ vec2 o=h.xy+s.xy*(high-h.z)/s.z; vec2 e=smoothstep(vec2(w+.3),vec2(w-.3),abs(o)); sun=e.x*e.y; if(inner>.5){ o=h.xy+s.xy*(-h.z)/s.z; e=smoothstep(vec2(A+.3),vec2(A-.3),abs(o)); sun*=e.x*e.y; } }
+  float open=inner>.5?.10:mix(.55,.38,deep);
+  if(hit<=fall){ bool side=abs(h.x)>abs(h.y); vec2 n=side?vec2(-sign(h.x),0.):vec2(0.,-sign(h.y)); float u=(side?h.y:h.x)+(side?70.:0.), y=-h.z, speed=t*4.5; // threads that part at the teeth of the weir and break up as they fall
+    float far=smoothstep(.10,.6,foot+.02*0.), thread=speck(vec2(u*5.2,y*.35-speed*.35)), fine=speck(vec2(u*19.+speck(vec2(u*2.,y*.6-speed*.5))*2.,y*1.3-speed*1.2)), k=smoothstep(.25,.95,thread*.55+fine*.6); k=mix(k,.42,far); k*=mix(.55,1.,smoothstep(0.,.35,deep));
+    vec3 rock=vec3(.030,.032,.035), foam=vec3(.62,.66,.68); float nl=max(dot(vec3(n,0.),s),0.); vec3 light=v_sky*open+v_sun*sun*(nl*.7+.25); c=mix(rock,foam,k*.55)*light+v_sky*.03*(1.-k); c+=foam*(1.-smoothstep(0.,.9,h.z-low))*light*.35;
+    c+=vec3(1.,.90,.72)*night*mix(.02,.30,smoothstep(.2,1.,deep))*(.25+.75*k)*.35; }
+  else { float edge=w-max(abs(h.x),abs(h.y)), rim=inner>.5?9.:max(abs(h.x),abs(h.y))-a; float wave=(speck(h.xy*1.7+vec2(t*.5,-t*.35))+speck(h.xy*3.9-vec2(t*.6,t*.5))-1.)*(1.-smoothstep(.05,.4,foot)); vec3 n=normalize(vec3(wave*.10,(speck(h.yx*2.1+t*.4)-.5)*.10*(1.-smoothstep(.05,.4,foot)),1.));
+    vec3 re=reflect(r,n); float F=.03+.97*pow(1.-clamp(dot(-r,n),0.,1.),5.); // what the water mirrors is the falls across, and over them the sky
+    float up2=min((sign(re.x)*w-h.x)/(re.x+sign(re.x)*1e-4),(sign(re.y)*w-h.y)/(re.y+sign(re.y)*1e-4))*re.z+h.z; vec3 seen=mix(vec3(.16)*v_sky*open*1.6,v_sky*1.2,smoothstep(-.6,.6,up2)); vec3 light=v_sky*open*1.3+v_sun*max(s.z,0.)*sun;
+    float foam=exp(-max(edge-.2,0.)*.9)*(.6+.8*speck(h.xy*3.+vec2(t*1.5,t)))+exp(-max(rim,0.)*6.)*.25; vec3 bed=vec3(.036,.040,.042)*(.8+.4*speck(h.xy*.9)); c=mix(bed,vec3(.6,.64,.66),clamp(foam,0.,.8))*light+seen*F; if(inner>.5) c*=.35;
+    float lamp=exp(-edge*.35); c+=vec3(1.,.90,.72)*night*lamp*.06; }
+  return c; }
 void main(){
   float net=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); if(net<lMiddle.w||net>=lHalf.w) discard;
   vec3 up=normalize(lUp.xyz), v=-normalize(v_pos), face=cross(dFdx(v_pos),dFdy(v_pos)), n=normalize(v_n); vec2 uv=v_uv, ux=dFdx(uv), uy=dFdy(uv); vec3 px=dFdx(v_pos)*lAt.w, py=dFdy(v_pos)*lAt.w;
   if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n; float foot=length(v_pos)*lAt.w*lMore.x, mu=dot(up,aTo.xyz), night=smoothstep(.05,-.07,mu); int s=int(v_stuff+.5);
+  if(v_gloss>.002&&v_gloss<.006){ o_color=vec4(rtsEncodeScene(well(uv-27.,v,up,foot,night)*v_left+v_haze),1.); return; }      // gloss 1/255: the lid of a pit
   vec4 look=stuffLook[s]; vec2 more=stuffMore[s]; float rough=more.x, metal=more.y, deep=1.;
   if(lMore.y>.5){
     float size=1./stuffSize[s]; vec3 at=vec3(uv*size,v_stuff); vec2 gx=ux*size, gy=uy*size; look=textureGrad(tex4,at,gx,gy); vec4 form=textureGrad(tex5,at,gx,gy); vec2 b=form.xy*2.-1.; rough=form.z; deep=form.a;
@@ -181,7 +201,7 @@ void main(){
   float dust=smoothstep(1.4,0.,v_z)*.35; base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
   float nl=max(dot(n,aTo.xyz),0.), nv=clamp(dot(n,v),.02,1.), shade=nl>0.?sunShade(v_pos,normalize(face)):0., day=smoothstep(-.02,.04,mu), lift=dot(n,up); shade*=smoothstep(0.,.08,dot(normalize(face),aTo.xyz)+.04);
   vec3 low=v_sky*.22+v_sun*vec3(1.06,1.,.90)*max(mu,0.)*.21, light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
-  vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
+  vec3 F0=mix(vec3(s==8?.11:.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   vec3 re=reflect(-v,n); float t=dot(re,up), wide=.04+rough*.9; vec3 seen=mix(low,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t)); vec3 Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*light*(s==8?.4:1.)+seen*Fs*mix(.35+.65*deep,1.,metal)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;
   // At night lamps at the foot light the walls from below.
