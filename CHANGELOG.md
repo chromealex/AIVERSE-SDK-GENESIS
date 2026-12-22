@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Cities: rivers lie under the streets behind stone embankments, joinery of shops, gates and flowers on fronts, a light mode for phones.
+- Site: the searchlight is the lamp of a ship that comes down: a spot with a sharp edge that grows and pales with the height, offered from 6 km; the planet stays dark from orbit ([docs/site.md](docs/site.md#прожектор)).
 - World viewer on AIVERSE: the shadow of a craft or a stone starts at its foot, no sunlit strip under the wheels of a rover ([docs/craft.md](docs/craft.md#на-aiverse)).
 - Planet viewer: animals no longer appear before the camera; places and models are made ready from 20 km down, and a late herd waits until nobody looks at its place.
 - Site: the cloud of satellites is drawn only with its box ticked and never while one craft is chosen; belts of asteroids stay away then too, on the site and in the viewer on AIVERSE. The arcs of planets and moons stay beside a chosen craft, on a narrow screen as one button ([docs/solar.md](docs/solar.md)). Pictures no longer show through each other at the end of a flight to a craft.
