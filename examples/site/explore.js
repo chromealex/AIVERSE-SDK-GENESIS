@@ -136,12 +136,17 @@ $('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-set]');i
 
 // ---- the world itself -----------------------------------------------------------
 const sky=$('#sky'),still=$('#still');let view=null,solar=null,moon=null,mine=0;
-const live=document.createElement('canvas'),other=document.createElement('div');other.hidden=true;sky.append(live,other);
+let live=document.createElement('canvas');const other=document.createElement('div');other.hidden=true;sky.append(live,other);
+// The browser took the picture away, as phones do when memory runs out: the still planet comes back and the world is opened again,
+// lighter (GENESIS_LITE, atlas/orbit.js). If that is not enough either, a word about it.
+sky.addEventListener('webglcontextlost',e=>{if(e.target.width<200||!e.target.offsetWidth)return;sky.classList.remove('on');if(now&&now.still)still.hidden=false;const first=!window.GENESIS_LITE;window.GENESIS_LITE=true;
+  if(!first){const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');$('#cap').textContent=t;spots.hidden=false;say(t);return;}
+  setTimeout(()=>{for(const v of [moon,view,solar])try{if(v)v.dispose();}catch(q){console.warn(q);}moon=view=solar=landed=null;const c=document.createElement('canvas');live.replaceWith(c);live=c;other.replaceChildren();if(now)land(now);},400);},true);
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside||thin())return a;const k=(p,q)=>p+(q-p)*aside;return {x:k(a.x,1),y:k(a.y,.52),radius:k(a.radius,.42)};}
 function middle(){
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
-  const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;return {x:(l+room*.5)/w,y:.5,radius:Math.min(.37,room*.52/h)};
+  const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-150)/2));return {x:(l+room*.5)/w,y:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
 }
 function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=ph*16/9;
   Object.assign(still.style,{height:ph+'px',width:pw+'px',left:a.x*w-pw/2+'px',top:a.y*h-ph/2+'px'});for(const v of [view,solar,moon])if(v&&v.layout)v.layout(a);}
