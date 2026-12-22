@@ -235,7 +235,7 @@ void main(){
     if(made>9.5&&made<11.5){ float l=layer; vec2 uv=v_uv; if(made<10.5){ float row=min(v_more.y,7.)*8.+floor(seed*7.99); uv=vec2((mod(row,4.)+clamp(v_uv.x,.01,.99))*.25,(floor(row*.25)+clamp(v_uv.y,.03,.97))/16.); l=8.; } else { float cells=floor(v_color.r*255.+.5); if(cells>1.5){ float tile=floor(v_paint.r*255.+.5); vec2 at=vec2(mod(tile,cells),floor(tile/cells)); uv=(at+clamp(v_uv,.01,.99))/cells; } } vec4 t=texture(tex4,vec3(uv,l)); color=t.rgb*t.rgb; rough=.35; glow=color*step(.5,v_color.a)*step(10.5,made)*night*1.6; if(t.a<.5) discard; }
     if(made>14.5&&made<15.5) { float which=floor(v_uv.x*8.+.5), state=floor(v_paint.r*255.+.5), amber=v_paint.g; float on=which<.5?night:which<1.5?step(state,1.5):which<2.5?step(1.5,state)*step(state,2.5)+step(.002,amber):which<3.5?step(2.5,state):which<4.5?step(1.5,state):step(state,1.5);
       glow=color*(which<.5?4.5*vec3(1.,.80,.55)*on:vec3(on*(.35*v_sky.g+.55*night+.02)*7.)); if(which>.5) color*=.10; }
-    if(kind>24.5&&kind<26.5) color*=2.2;       // iron that wheels have polished
+    if(kind>24.5&&kind<26.5) color*=1.4;       // iron that wheels have polished
     if(made>10.5&&made<11.5&&dot(n,v)<0.){ color=vec3(.30); glow=vec3(0.); }
     if(dot(n,v)<0.) n=-n;
   }
