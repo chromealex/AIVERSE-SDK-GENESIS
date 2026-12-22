@@ -29,8 +29,8 @@ async function solar(o) {
     if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
     out.push(q);
   }
-  // A place inside the rings, in the axes of the planet that turn with it. The viewer moves it to the block that is there.
-  if (at.saturn !== undefined) { const s = out[at.saturn], r = 2.1 * s.radius; out.push({ id: 'saturn-rings', parent: at.saturn, radius: 2, look: 'point', flat: 0, gain: 1, pole: s.pole, color: [.7, .65, .55], stand: [r * Math.cos(.7), 0, r * Math.sin(.7)] }); }
+  // A place on the side of the rings that is lit until 2039, in the axes of the planet that turn with it. The viewer moves it to the block that is there.
+  if (at.saturn !== undefined) { const s = out[at.saturn], r = 2.1 * s.radius; out.push({ id: 'saturn-rings', parent: at.saturn, radius: 2, look: 'point', flat: 0, gain: 1, pole: s.pole, color: [.7, .65, .55], stand: [r * Math.cos(.7), -5, r * Math.sin(.7)] }); }
   return { epoch: orbits.jd, bodies: out, files: Object.fromEntries(known.map(b => [b.id, b])) };
 }
 
@@ -100,7 +100,8 @@ async function mount(canvas, o) {
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
     go(q) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview.
-    show(id, fly = true) { M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
+    show(id, fly = true) { if (id === 'saturn-rings') return this.go({ body: id, lat: -72, lon: 0, distance: 70, tilt: 1.05, heading: .6, fly });    // over the lit face, the planet on the horizon
+      M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     home() { M._world_rise(); return this; },
     wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.

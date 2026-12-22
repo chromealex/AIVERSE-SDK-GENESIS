@@ -265,15 +265,17 @@ private:
         c.at={double(cx*8)*k.cell,-k.half+cy*8*k.cell,double(cz*8)*k.cell};
         const Vec mid=c.at+Vec{4*k.cell,0,4*k.cell}; const double d=std::hypot(mid.x,mid.z)/r.set.radius, open=held(r,d), wake=wakes(r.set,d);
         if (open>.9995) return c;
-        const double most=share(kind,depthOf(open,kind<3 ? wake*1.1 : wake*clump(r.set,{mid.x,0,mid.z})));
-        for (int z=0;z<8;++z) for (int x=0;x<8;++x) for (int y=cy*8;y<std::min(cy*8+8,high);++y) {
+        const double most=share(kind,depthOf(open,wake*1.1));
+        for (int z=0;z<8;++z) for (int x=0;x<8;++x) {
+          const double here=wake>0 ? share(kind,depthOf(open,wake*clump(r.set,c.at+Vec{(x+.5)*k.cell,0,(z+.5)*k.cell}))) : most;
+          for (int y=cy*8;y<std::min(cy*8+8,high);++y) {
             const std::int64_t ix=cx*8+x, iz=cz*8+z; const std::uint32_t h=hash(std::uint32_t(ix),std::uint32_t(y),std::uint32_t(iz),std::uint32_t(200+kind));
-            if (r01(h)>=most) continue;
+            if (r01(h)>=std::min(most,here)) continue;
             const Vec cell=c.at+Vec{(x+.5)*k.cell,(y-cy*8+.5)*k.cell,(z+.5)*k.cell};
-            if (kind<3 && wake>0 && r01(h)>=share(kind,depthOf(open,wake*clump(r.set,{cell.x,0,cell.z})))) continue;
             std::uint32_t q=h*0x9E3779B1u; q^=q>>15; const double u=r01(q), a=k.radius*(.35+.65*u*u), room=std::max(k.cell*.5-a*.75,0.0);
             const auto off=[&](int s) { return (double((q>>s)&255u)/127.5-1)*room; };
             const Vec v=cell+Vec{off(0),off(8),off(16)}-c.at; c.blocks.push_back({float(v.x),float(v.y),float(v.z),float(a),q});
+          }
         }
         return c;
     }
@@ -496,14 +498,14 @@ float held0=1.;                                            // measured transpare
 bool strike(int k,vec3 d,float t0,float t1,float tau0,out float tHit,out vec3 N,out uint id,out float gone){      // walks the cells of one kind; gone: metres left out
   const int STEPS=48; vec4 K=KIND[k]; float c=K.x, a=K.y; gone=0.; vec3 e=uCellF[k].xyz*c+d*t0, f=e/c, s=sign(d+1e-20), di=c/max(abs(d),1e-6); ivec3 i=ivec3(floor(f)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float t=0., L=t1-t0, p=share(k,depthOf(held0,uSlab.w*1.1,0.)); int ny=int(2.*K.z/c+.5);
   for(int j=0;j<STEPS;j++){ int yy=i.y+uCellB[k].y; if(yy>=0&&yy<ny){ uint h=hash(i+uCellB[k].xyz,uint(200+k)); if(r01(h)<p){ uint q=h*0x9E3779B1u; q^=q>>15; float u=r01(q), A=a*(.35+.65*u*u); vec3 o3=vec3(float(q&255u),float(q>>8&255u),float(q>>16&255u))/127.5-1., to=(vec3(i)+.5)*c+o3*max(c*.5-A*.75,0.)-uCellF[k].xyz*c; float D=length(to);
-      if(D>=(k<4?uSplit[k]:uLast.x)){ float w=drawn(k,D); vec3 x=to-d*dot(to,d); float R=A*.86, g=R*R-dot(x,x); if(g>0.&&r01(h*7919u)<w&&r01(h)<share(k,depthOf(held0,clump(around((k<3?vec3(i)+.5:vec3(((i+uCellB[k].xyz)>>3)*8-uCellB[k].xyz)+4.)*c-uCellF[k].xyz*c),0.),0.))){ tHit=dot(to,d)-sqrt(g); if(tHit>0.){ id=q; N=hull(normalize(d*tHit-to),q).xyz; return true; } } } } }
+      if(D>=(k<4?uSplit[k]:uLast.x)){ float w=drawn(k,D); vec3 x=to-d*dot(to,d); float R=A*.86, g=R*R-dot(x,x); if(g>0.&&r01(h*7919u)<w&&r01(h)<share(k,depthOf(held0,clump(around((vec3(i)+.5)*c-uCellF[k].xyz*c),0.),0.))){ tHit=dot(to,d)-sqrt(g); if(tHit>0.){ id=q; N=hull(normalize(d*tHit-to),q).xyz; return true; } } } } }
     float m=min(tn.x,min(tn.y,tn.z)); t=m; if(t>L) return false; if(m==tn.x){ tn.x+=di.x; i.x+=int(s.x); } else if(m==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
   gone=max(L-t,0.); return false; }
 float shaded(int k,vec3 p,float tau){                      // does a block of this kind stand between a place and the star
-  vec4 K=KIND[k]; float c=K.x; vec3 d=uSun.xyz, e=uCellF[k].xyz*c+p, f=e/c, s=sign(d+1e-20), di=c/max(abs(d),1e-6); ivec3 i=ivec3(floor(f)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float q0=share(k,tau); int ny=int(2.*K.z/c+.5);
+  vec4 K=KIND[k]; float c=K.x; vec3 d=uSun.xyz, e=uCellF[k].xyz*c+p, f=e/c, s=sign(d+1e-20), di=c/max(abs(d),1e-6); ivec3 i=ivec3(floor(f)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float q0=share(k,tau); int ny=int(2.*K.z/c+.5); float gone=0.;
   for(int j=0;j<12;j++){ int yy=i.y+uCellB[k].y; if(yy<0||yy>=ny) return 1.; uint h=hash(i+uCellB[k].xyz,uint(200+k)); if(r01(h)<q0){ uint q=h*0x9E3779B1u; q^=q>>15; float u=r01(q), A=K.y*(.35+.65*u*u); vec3 to=(vec3(i)+.5)*c+(vec3(float(q&255u),float(q>>8&255u),float(q>>16&255u))/127.5-1.)*max(c*.5-A*.75,0.)-e, x=to-d*dot(to,d); if(dot(x,x)<A*A*.55&&dot(to,d)>0.&&dot(to,to)>A*A*1.1) return 0.; }
-    float m=min(tn.x,min(tn.y,tn.z)); if(m==tn.x){ tn.x+=di.x; i.x+=int(s.x); } else if(m==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
-  return 1.; }
+    float m=min(tn.x,min(tn.y,tn.z)); gone=m; if(m==tn.x){ tn.x+=di.x; i.x+=int(s.x); } else if(m==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
+  float left=(d.y>0.?2.*K.z-e.y:e.y)/max(abs(d.y),1e-3)-gone; return exp(-partOf(k,tau)*max(left,0.)/(2.*K.z)); }
 void main(){
   vec3 d=lensRay(vUv); float along=lensAlong(d), R=uEye.w, pix=uGiant.w, y=uSlab.x, tr=abs(d.y)<1e-9?-1.:-y/d.y; bool inside=uSlab.z>0.&&abs(y)<8.; if(tr<=0.&&!inside) discard;
   float ph=max(dot(d,-uSun.xyz),0.), sl=max(abs(d.y),.012); vec3 c=vec3(0.); float T=1., tz=max(tr,0.);
