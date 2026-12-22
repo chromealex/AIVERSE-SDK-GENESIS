@@ -145,6 +145,7 @@ class World {
     std::vector<Visit> visits;
     Craft* craft=nullptr;
     Finish finish;
+    double tracing=-1; bool corners=true;       // for checks: ms a frame for the light between a craft and its ground, -1: as the machine has it; shade in corners
     static constexpr int kCrafts=1<<20;
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
@@ -714,7 +715,7 @@ public:
         if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
-        finish.set(prisma,{.history=among || alive ? .6f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside,.lean=lean});
+        finish.set(prisma,{.history=among || alive ? .6f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.lean=lean});
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -829,7 +830,7 @@ public:
         // ---- light and the shadow map: a square of ground around the place looked at
         const auto& front=views[std::size_t(near)];
         renderer.lighting.sunColor=render::Lighting{}.sunColor;
-        if (craft) craft->bounce(lean ? 1 : 2);
+        if (craft) craft->bounce(tracing>=0 ? tracing : lean ? 0 : 2);
         renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=std::max({front.frame.sunColor.x,front.frame.sunColor.y,front.frame.sunColor.z});
         // At the height of a man the shadows of animals forty metres away are in the picture too.
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
@@ -1036,6 +1037,8 @@ EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
 /// Puts the star over a place of the body the camera is at, on 0: back to the true moment. The searchlight: 0..1, shares of the picture.
 EMSCRIPTEN_KEEPALIVE void world_sun(int on, double lat, double lon) { app->sunOver(on ? app->home_ : -1,on ? planet::direction(lat,lon) : Vec{}); }
 EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->searchlight(power,x,y); }
+/// For checks: what the light of craft costs.
+EMSCRIPTEN_KEEPALIVE void world_bounce(double ms, int corners) { app->tracing=ms; app->corners=corners!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_wheel(double f) { app->wheel(f,false); }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->wheel(std::log(f),true); }
 EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }

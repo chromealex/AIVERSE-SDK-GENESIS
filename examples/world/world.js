@@ -297,6 +297,8 @@ async function mount(canvas, o) {
     get steers() { const s = this.state(); return !s.craft && !s.flying; },
     drive(x, y, dt) { M._world_drive(x, y, dt); return this; },
     gaze(x, y, dt) { M._world_gaze(x, y, dt); return this; },
+    /// For checks: ms a frame for the light between a craft and its ground (0: none, -1: as usual), shade in its corners.
+    bounce(ms = -1, corners = true) { M._world_bounce(ms, corners ? 1 : 0); return this; },
     wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
