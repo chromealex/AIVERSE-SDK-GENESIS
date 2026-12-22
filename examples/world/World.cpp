@@ -849,7 +849,11 @@ smooth(.9f);
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); }
-            if (px>30 && x.globe && int(i)!=aged) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v,submerged && int(i)==near ? 260 : 1e30);
+            if (px>30 && x.globe && int(i)!=aged) {
+                // Under water nothing is seen far; by the lamp still less, and its bed of mud does with half the tiles: each is drawn three times.
+                const bool under=submerged && int(i)==near, lamp=under && undersea && undersea->lit();
+                ground.choose(f,lamp ? pixel*1.4 : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),30.,260.) : under ? 260 : 1e30);
+            }
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
         if (fauna && fauna->rules.seeking()) grow();      // somebody waits for the answer
