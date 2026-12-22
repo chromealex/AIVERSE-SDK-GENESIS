@@ -1479,5 +1479,16 @@ GENESIS_LANG({
 "Поперечник {d} км":"{d} km de diámetro",
 "Поперечник {d} км, справа Земля":"{d} km de diámetro; a la derecha, la Tierra",
 "От центра до поверхности":"Del centro a la superficie",
-"как {n} легковых машин":"como {n} coches"
+"как {n} легковых машин":"como {n} coches",
+"Белая точка: в среднем за год. Края полосы: рекорды холода и жары":"Punto blanco: la media del año. Extremos de la barra: récords de frío y calor",
+"Белая точка: в среднем за год. Края полосы: самое холодное и самое тёплое место летом":"Punto blanco: la media del año. Extremos de la barra: el lugar más frío y el más cálido en verano",
+"холоднее всего":"lo más frío",
+"жарче всего":"lo más cálido",
+"Зелёное кольцо: там вода может быть жидкой":"Anillo verde: donde el agua puede ser líquida",
+"{n} млрд км":"{n} mil M km",
+"{n} млн км":"{n} M km",
+"Слева ближе всего к звезде, справа дальше":"A la izquierda, lo más cerca de la estrella; a la derecha, lo más lejos",
+"Форма орбиты неизвестна, принят круг":"La forma de la órbita se desconoce; se supone un círculo",
+"Зелёное кольцо: вода может быть жидкой":"Anillo verde: el agua puede ser líquida",
+"Ширина диска на вид":"Lo ancho que se ve"
 });
