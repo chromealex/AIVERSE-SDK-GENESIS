@@ -36,13 +36,14 @@ public:
         space_=space; tight_=tight; fish_.assign(std::size_t(std::max(count,1)),{}); near_=Near(reach(),mm(space*.8)); turn_=0;
         // An egg on its side, as wide as so many fish need.
         const double r=space*std::cbrt(double(count)*.24/.62)*(1+(1-tight)*.3);
-        for (auto& f:fish_) {
-            double x, y, z; do { x=dice()*2-1; y=dice()*2-1; z=dice()*2-1; } while (x*x+y*y+z*z>1);
+        for (std::size_t i=0;i<fish_.size();++i) for (int tries=0;tries<12;++tries) {
+            Fish& f=fish_[i]; double x, y, z; do { x=dice()*2-1; y=dice()*2-1; z=dice()*2-1; } while (x*x+y*y+z*z>1);
             const double a=x*r*1.6, b=z*r, l=std::max(std::hypot(heading[0],heading[2]),1e-6), c=heading[0]/l, s=heading[2]/l;
             f.at={guide[0]+a*c-b*s,guide[1]+y*r*(tight>.5 ? .62 : .4),guide[2]+a*s+b*c};
             const double off=(dice()-.5)*mix(1.2,.3,tight);
             f.way={(c*std::cos(off)-s*std::sin(off))*speed,(dice()-.5)*.1*speed,(s*std::cos(off)+c*std::sin(off))*speed};
             f.luck=dice(); f.size=.88+.24*dice(); f.phase=dice()*40;
+            if (std::none_of(fish_.begin(),fish_.begin()+std::ptrdiff_t(i),[&](const Fish& q) { return len(sub(q.at,f.at))<space*.5; })) break;
         }
     }
     void move(V3 by) { for (auto& f:fish_) for (std::size_t i=0;i<3;++i) f.at[i]+=by[i]; }
@@ -61,12 +62,13 @@ public:
         for (std::size_t i=0;i<n;++i) {
             const Fish& o=was_[i]; Fish& f=fish_[i];
             // Neighbours: apart, alike, together.
-            V3 apart{}, alike{}, middle{}; double count=0, fear=0; const double space=space_*(1-.35*o.fear);
+            V3 apart{}, alike{}, middle{}, push{}; double count=0, fear=0; const double space=space_*(1-.35*o.fear);
             near_.forEachNeighbor(i,[&](std::uint32_t k) {
                 const Fish& q=was_[k]; const V3 d=sub(o.at,q.at); const double l=std::max(len(d),1e-4), w=l<space ? 1-l/space : 0;
                 // What is behind is hardly seen.
                 const double seen=dot(d,o.way)>.6*l*len(o.way) ? .25 : 1;
                 for (std::size_t c=0;c<3;++c) { apart[c]+=d[c]/l*w*2.2; alike[c]+=q.way[c]*seen; middle[c]+=q.at[c]*seen; }
+                if (l<space_*.36) for (std::size_t c=0;c<3;++c) push[c]+=d[c]/l*(space_*.36-l)*.5;      // two bodies do not share a place
                 count+=seen; fear=std::max(fear,q.fear);
             });
             V3 want=mul(o.way,1/std::max(len(o.way),1e-4));
@@ -89,7 +91,7 @@ public:
             want[1]=std::clamp(want[1],-.55*l,.55*l);
             const double k=1-std::exp(-full*a.turn*(1+2*f.fear)); const V3 before=o.way;
             for (std::size_t c=0;c<3;++c) f.way[c]+=(want[c]/std::max(len(want),1e-4)*speed-f.way[c])*k;
-            for (std::size_t c=0;c<3;++c) f.at[c]+=f.way[c]*dt;
+            for (std::size_t c=0;c<3;++c) f.at[c]+=f.way[c]*dt+push[c];
             if (const V3 b=sub(f.at,a.feared);len(b)<a.bare) for (std::size_t c=0;c<3;++c) f.at[c]=a.feared[c]+b[c]*(1+(a.bare/std::max(len(b),1e-3)-1)*std::min(1.,full*8));
             if (f.at[1]>high) f.at[1]=std::max(high,f.at[1]-full*2);
             f.at[1]=std::max(f.at[1],f.floor+space_*.3);

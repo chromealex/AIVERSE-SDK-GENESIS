@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [the sea from below](docs/sea.md#в-просмотрщике-на-aiverse): dive and come up with the keys, a cloud of small bubbles, water that runs off the lens, schools of fish that each decide for themselves, sea animals with relief skins, a diver's lamp in the deep, the bed down to its pebbles (`Undersea.h`, `Dive.h`, `Shoal.h`, `WetLens.h`, `examples/planet/Seabed.h`).
 - [Forest of the viewer on AIVERSE](docs/world-viewer.md#лес) (`examples/planet/Wood.h`, `examples/world/Forest.h`): Terra's trees on their own places from the ground to orbit, without rows and without a border between models, cards and the ground; on the Earth spruce, pine, birch, oak, palms and savanna acacias by climate.
 - Rover ruts and footprints for the viewer on AIVERSE ([docs/craft.md](docs/craft.md#колеи-и-следы)): `examples/planet/Tracks.h` presses routes into the ground of any body, with the 2132 sections of the Moon in `examples/craft/moon.tracks.bin`. 19 models of lunar craft joined the common set with pictures for the cards.
 - Under water on the site: the bed no longer drops out of the picture when measured heights come late, the lamp of the diver reaches twice as far and keeps the colour of rust and mud, no half-black picture below 300 m, no cartoon bubbles; fish of a school turn one by one; WASD flies through the surface both ways and never into the bed ([docs/sea.md](docs/sea.md)).
