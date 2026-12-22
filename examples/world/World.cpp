@@ -19,6 +19,7 @@ namespace render=aiverse::render;
 using aiverse::Json;
 
 EM_JS(void, pageWish, (int body, int face, int level, int x, int y), { Module['world'].wish(body,face,level,x,y); });
+EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
@@ -33,7 +34,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; };
+    struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Clouds* clouds=nullptr;
     Sea* sea=nullptr; int seaOf=-1;
@@ -100,7 +101,7 @@ public:
             if (q.has("color")) { const auto c=vec(q["color"]); b.color[0]=float(c.x); b.color[1]=float(c.y); b.color[2]=float(c.z); }
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
             space.bodies.push_back(b);
-            Extra e; e.globe=b.look==Body::Globe; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
+            Extra e; e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : 1.03; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (q.has("air")) air(e,q["air"]);
             e.gravity=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
             if (q.has("clouds")) { const auto& c=q["clouds"]; e.clouds.radius=b.radius; e.clouds.baseM=c["baseM"].toDouble(1000); e.clouds.topM=c["topM"].toDouble(11000); e.clouds.windMS=c["windMS"].toDouble(10); e.clouds.cells=int(c["cells"].toDouble(3)); e.clouds.air=e.model; e.cloudy=true; }
@@ -184,11 +185,11 @@ public:
         const View& look=course.view();
         struct { int body; Vec at; Axes turn; } e{look.body,look.eye,look.axes};
         const auto n=space.bodies.size();
-        // The body whose surface is nearest in its own radii gives the vertical.
+        // The body whose surface is nearest gives the vertical and the near plane.
         std::vector<Vec> to(n); int near=e.body; double best=1e300;
         for (std::size_t i=0;i<n;++i) {
             to[i]=e.at-space.from(e.body,int(i),jd);
-            const double r=length(to[i])/space.bodies[i].radius; if (r<best) { best=r; near=int(i); }
+            const double r=length(to[i])-space.bodies[i].radius; if (r<best) { best=r; near=int(i); }
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
@@ -235,7 +236,7 @@ public:
             const double d=length(to[i]), size=std::max(b.radius,b.rings[1]);
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
-            for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*1.03-(x.airy ? 160000 : 0);
+            for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*x.uneven-(x.airy ? 160000 : 0);
             const Axes ax=space.axes(int(i),jd);
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
@@ -287,6 +288,7 @@ public:
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) order.push_back(i->body);
             groundPass(w,h,order);
             for (const auto& l:layers) for (const auto& i:items) l->prepare(*dev,views[std::size_t(i.body)].frame);
+            grow();
         }
         const Vec rows[3]{scene.x,scene.y,scene.z};
         stars.look(space,worlds,look,jd,unit,rows,h);
@@ -333,6 +335,28 @@ public:
         if (f.pixels<.9) { const double k=.9/f.pixels; b.radius*=k; for (auto& c:b.color) c=float(std::max(c/(k*k)*40,.002)); }
         return b;
     }
+    // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
+    struct Asked { std::string layer; Want want; double at; };
+    std::vector<Asked> growing;
+    void grow() {
+        std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
+        std::vector<std::pair<const Layer*,Want>> all; std::vector<Want> some;
+        for (const auto& l:layers) { some.clear(); l->wants(some); for (const auto& w:some) all.push_back({l.get(),w}); }
+        std::sort(all.begin(),all.end(),[](const auto& a, const auto& b) { return a.second.weight>b.second.weight; });
+        int room=pageRoom();
+        for (const auto& [l,w]:all) {
+            if (room<=0) break;
+            if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
+            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y)) { growing.push_back({l->name(),w,seconds}); --room; }
+        }
+        if (!all.empty()) dirty=true;
+    }
+public:
+    void give(const char* layer, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) {
+        std::erase_if(growing,[&](const Asked& a) { return a.want.body==body && a.want.tile==t && a.layer==layer; });
+        for (const auto& l:layers) if (std::string_view(l->name())==layer) l->give(*dev,body,t,bytes,size);
+        dirty=true;
+    }
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
@@ -370,6 +394,7 @@ EMSCRIPTEN_KEEPALIVE void world_rise() { app->course.rise(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app->course.layout(x,y,radius); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }
+EMSCRIPTEN_KEEPALIVE void world_give(const char* layer, int body, int face, int level, int x, int y, const std::uint8_t* p, int size) { app->give(layer,body,{face,level,x,y},p,std::size_t(size)); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
 /// Rows of six floats: body (-1: the centre of the Galaxy), x and y in shares of the page, radius in pixels, strength, rank.

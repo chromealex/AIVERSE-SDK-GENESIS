@@ -2,6 +2,7 @@
 // Tiles of a planet's surface, shared by whoever computes the ground (examples/planet) and whoever draws it (examples/world).
 // No renderer here. Metres and doubles; body axes: +Y is the north pole, +X longitude 0, longitude grows towards -Z.
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -90,5 +91,15 @@ public:
 };
 /// The maps may go away after the call.
 std::unique_ptr<Surface> open(const Maps&);
+
+/// Files of a small body, examples/solar/<body>. The mesh may go away after the call.
+struct Shape {
+    std::string_view body;                  // its entry of bodies.json, whole
+    const std::uint8_t* mesh=nullptr;       // shape.bin
+    std::size_t size=0;
+    Picture color;                          // color.jpg, may be absent
+};
+/// The ground of a body that is not round: Rock.h. Null when the mesh is broken.
+std::unique_ptr<Surface> openRock(const Shape&);
 
 } // namespace genesis::planet
