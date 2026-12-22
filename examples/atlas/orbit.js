@@ -71,6 +71,8 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
 const LAYERS = ["landforms.js", "forest.js", "ground.js", "water.js", "ice.js", "fauna.js", "sites.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+// A phone that cannot build shaders aside (Adreno 610: ice alone makes `height` take 20 s, the page stands still) goes without ice.js and
+// without stones (`view.weak`); after a lost context (GENESIS_LITE, set by the page) without the ground close up, trees and animals too.
 // Not yet here: macro/engine.js and macro.js. With them the first build of `mesh` holds the page for minutes on Metal.
 
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
@@ -457,13 +459,15 @@ void main(){ float seaA=1.;
 // Smooths the edges the mesh and the horizon leave (FXAA, Lottes 2009, the short form).
 const EDGE_FS = HEAD + `in vec2 vUv; out vec4 o; uniform sampler2D uColor;
 float lum(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
-void main(){ ivec2 z=textureSize(uColor,0); vec2 p=1./vec2(z); vec3 m=texture(uColor,vUv).rgb; float M=lum(m), a=lum(texture(uColor,vUv+p*vec2(-1,-1)).rgb), b=lum(texture(uColor,vUv+p*vec2(1,-1)).rgb), c=lum(texture(uColor,vUv+p*vec2(-1,1)).rgb), d=lum(texture(uColor,vUv+p).rgb);
+void main(){ ivec2 z=textureSize(uColor,0); vec2 p=1./vec2(z); vec4 own=texture(uColor,vUv); vec3 m=own.rgb;
+  if(own.a+texture(uColor,vUv+p*vec2(-2,-2)).a+texture(uColor,vUv+p*vec2(2,-2)).a+texture(uColor,vUv+p*vec2(-2,2)).a+texture(uColor,vUv+p*2.).a<.01){ o=vec4(m,1); return; }   // it made crosses of stars
+  float M=lum(m), a=lum(texture(uColor,vUv+p*vec2(-1,-1)).rgb), b=lum(texture(uColor,vUv+p*vec2(1,-1)).rgb), c=lum(texture(uColor,vUv+p*vec2(-1,1)).rgb), d=lum(texture(uColor,vUv+p).rgb);
   float lo=min(M,min(min(a,b),min(c,d))), hi=max(M,max(max(a,b),max(c,d))); if(hi-lo<max(.04,hi*.10)){ o=vec4(m,1); return; }
   vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.0078)),-8.,8.)*p;
   vec3 A=.5*(texture(uColor,vUv-g/6.).rgb+texture(uColor,vUv+g/6.).rgb), B=A*.5+.25*(texture(uColor,vUv-g*.5).rgb+texture(uColor,vUv+g*.5).rgb); float l=lum(B); o=vec4(l<lo||l>hi?A:B,1); }`;
 const FINAL_FS = HEAD + NOISE + LIGHT + CLOUD + `
 vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
-in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars,uSteps; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite,uStarCol; uniform float uDazzle; uniform sampler2D uStarFace;
+in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE,uMilky; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars,uSteps; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite,uStarCol; uniform float uDazzle; uniform sampler2D uStarFace;
 float glare(float R){return max(R,.0075*pow(min(R/.00465,1.),.3));}   // a small Sun dazzles too: its glow shrinks less than its disc
 float halo(float x){x=max(x,1.);return (.5*exp(-(x-1.)*2.)+.12*exp(-(x-1.)*.45))*clamp((9.-x)/4.,0.,1.);}   // the line of star.js
 float blaze(float x){return halo(x)+.42*pow(max(1.-x,0.),1.4);}   // within the glow of a small Sun the light rises to its disc
@@ -480,9 +484,11 @@ float smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, 
 float sheet(vec3 p,float c,float foot,int oct){ float s=1.7e6, a=.5, e=0.; vec3 q=p; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6);
   for(int k=0;k<oct;k++){ float w=smoothstep(1.2,4.,s*.125/foot); if(w<=0.) break; vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=a*w*mix(v.g*1.5,v.r*1.25+v.g*.5,smoothstep(1.,4.,float(k))); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; }
   float x=max((c-.55)*1.8+e*1.3,0.); return 34.*x*x; }   // optical depth
-// The Milky Way shows only from the ground at night: an exposure for a sunlit planet does not catch it.
-vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<2;k++){ float s=k==0?90.:190.; vec3 q=d*s; ivec3 i=ivec3(floor(q)); vec3 f=q-vec3(i); uint h=hsh(i,uint(400+k)); vec3 r=h3(h); float m=h1(h); if(m>.955){ vec3 z=normalize(vec3(i)+.2+.6*r)*s; float e=length(z-q); float b=pow((m-.955)*22.2,14.)*1.6+.012; c+=b*exp(-e*e*(k==0?140.:52.))*mix(vec3(1.,.78,.6),vec3(.7,.83,1.2),r.y); } }
-  float band=exp(-pow(dot(d,normalize(vec3(.42,.78,-.46)))*3.2,2.)); vec4 z=noised(ivec3(0),d*4.+7.,9u), y=noised(ivec3(0),d*13.,10u); return c+(uStars-.75)*4.*vec3(.011,.0105,.012)*band*max(0.,.55+z.x+.5*y.x); }
+// Stars are points of the screen, not of the sky: a bright one is a little wider. The Milky Way is the sky of Gaia (milkyway.jpg,
+// tools/world/sky.py); it shows only from the ground at night: an exposure for a sunlit planet does not catch it.
+vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<3;k++){ float s=k==0?26.:k==1?70.:170.; vec3 q=d*s; ivec3 i=ivec3(floor(q)); uint h=hsh(i,uint(400+k)); float m=h1(h); if(m<.72) continue; vec3 r=h3(h), z=normalize(vec3(i)+.25+.5*r), u=z*s-vec3(i); float g=3.5*s*uPix; if(min(u.x,min(u.y,u.z))<g||max(u.x,max(u.y,u.z))>1.-g) continue;   // whole within its cell, or it would be cut
+    float b=(k==0?.9:k==1?.16:.035)*exp2(3.4*pow((m-.72)/.28,5.)-1.2), e=length(z-d)/max(uPix,1e-5), w=1.+.35*smoothstep(.5,4.,b); c+=b*3.8/max(uExposure,2.2)*exp(-e*e*.95/(w*w))*mix(vec3(1.,.76,.56),vec3(.68,.82,1.2),r.y*r.y*(3.-2.*r.y)); }
+  float dim=(uStars-.75)*4.; if(dim>0.){ vec3 n=vec3(.4206,.7811,-.4607), x=normalize(vec3(.78,-.42,0.)), y=cross(n,x); float g=dot(d,n); vec3 m=textureLod(uMilky,vec2(.5-atan(dot(d,y),dot(d,x))*.159154943,.5-asin(clamp(g,-1.,1.))*.318309886),0.).rgb; c+=dim*.02*m*m*mix(vec3(1.),m,.2); } return c; }
 void main(){
   float z=texture(uDepth,vUv).r; vec3 d=normalize((uInv*vec4(vUv*2.-1.,-1.,1.)).xyz); bool sky=z>=1.;   // from the near plane: at the far one w is lost in rounding a hand above the ground, and the picture went black
   float tEnd=1e30; vec3 L=vec3(0);
@@ -536,7 +542,7 @@ void main(){
   if(sky&&!(g>0.&&g<1e29)){ float R=max(uSunR,uPix*1.3), G=glare(uSunR), a=2.*asin(min(length(d-uSun)*.5,1.)); vec3 air=pow(clamp(T,0.,1.),vec3(1./2.2));
     vec3 X=normalize(cross(abs(uSun.y)>.9?vec3(1,0,0):vec3(0,1,0),uSun)), Y=cross(uSun,X); vec2 w=vec2(dot(d,X),dot(d,Y))/R; vec3 f=texture(uStarFace,w*.5+.5).rgb;
     L=1.-(1.-L)*(1.-uStarCol*air*blaze(a/G)*.9); L=mix(L,max(L,f*air),clamp((R-a)/uPix+.5,0.,1.)); }
-  L+=(jit-.5)/255.*1.4; o=vec4(L,1);
+  L+=(jit-.5)/255.*1.4; o=vec4(L,sky?0.:1.);   // the last pass leaves open sky alone
 }`;
 
 /* ---------- small helpers --------------------------------------------------------------------------- */
@@ -601,7 +607,8 @@ class View {
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
     this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
-    this.layers = []; const files = this.o.layers || LAYERS;
+    this.weak = !!(this.mobile && !this.parallel || window.GENESIS_LITE); this.layers = [];
+    const files = this.o.layers || LAYERS.filter(f => !(this.weak && f === "ice.js" || window.GENESIS_LITE && ["ground.js", "forest.js", "fauna.js"].includes(f)));
     this.begun = Promise.all([window.GenesisStar ? 0 : script("star.js"), ...files.map(script)]).then(() => { if (this.dead) return;
       const all = window.GenesisLayers || {}; this.layers = files.map(f => f.replace(/\.js$/, "")).filter(n => all[n]).map(n => [n, all[n]]).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
       this.each("weave", parts); const own = src => weave(src, this.layers); this.program("height", QUAD_VS, own(HEIGHT_FS)); this.program("color", QUAD_VS, own(COLOR_FS)); this.program("mesh", own(MESH_VS), own(MESH_FS)); this.parts = parts;
@@ -620,6 +627,9 @@ class View {
     const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
+  // Everything begun so far is linked. The first question about a program that is still being built stops the page until it is done, on a
+  // phone for most of a minute; asked this way the page goes on and shows its still picture.
+  async built() { for (let i = 0; i < 6000 && !this.dead && !Object.keys(this.programs).every(n => this.linked(n)); i++) await new Promise(r => setTimeout(r, 20)); }
   linked(name) { const k = this.parallel; return !k || this.gl.getProgramParameter(this.programs[name].p, k.COMPLETION_STATUS_KHR); }
   // The grains of the ground make a long shader. The planet must not wait for it: it is built aside on the way down, and until it is ready
   // the ground stands without grains. A browser that cannot build aside goes without them.
@@ -643,6 +653,10 @@ class View {
   v3(k, v) { const l = this.cur.u[k]; if (l) this.gl.uniform3f(l, v[0], v[1], v[2]); }
   m4(k, m) { const l = this.cur.u[k]; if (l) this.gl.uniformMatrix4fv(l, false, m); }
   tex(k, t, target) { const gl = this.gl, n = this.cur.unit[k]; if (n === undefined) return; gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(target || gl.TEXTURE_2D, t); }
+  // The Milky Way is asked for the first time a night sky may need it.
+  band() { const gl = this.gl; if (!this.milky) { this.milky = this.texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); }
+    if (!this.milkyAsked && this.altitude < this.R * .6) { this.milkyAsked = true; const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { if (this.dead) return; gl.deleteTexture(this.milky); const t = this.milky = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); this.still = false; this.wake(); }; im.src = HERE + "milkyway.jpg"; }
+    return this.milky; }
   texture(w, h, inner, fmt, type, data, o = {}) {
     const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, o.mips || 1, inner, w, h);
     if (data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, fmt, type, data);
@@ -696,7 +710,7 @@ class View {
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life0, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const life = await thaw(life0, ground, g.warmC); const seen = g.color === "measured" ? await image("color.jpg") : null;
-    await this.begun;
+    await this.begun; await this.built();
     const raw = new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     if (this.token !== token || this.dead) return this;
     const w = g.width, h = w / 2, n = w * h, z = new Float32Array(n);
@@ -1002,7 +1016,7 @@ class View {
     if (list.length) { this.use(this.meshNear() ? "meshNear" : "mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
     this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
-    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uDazzle", mix(1, .15, smooth(4e6, 2e5, this.altitude) * Math.max(smooth(-.01, .06, mu), smooth(-.01, .03, mu + Math.sqrt(Math.max(0, 1 - (this.R / len(this.eye)) ** 2))) * smooth(.85, .95, -dot(this.axes.z, this.sunDir))))); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
+    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uDazzle", mix(1, .15, smooth(4e6, 2e5, this.altitude) * Math.max(smooth(-.01, .06, mu), smooth(-.01, .03, mu + Math.sqrt(Math.max(0, 1 - (this.R / len(this.eye)) ** 2))) * smooth(.85, .95, -dot(this.axes.z, this.sunDir))))); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace); this.tex("uMilky", this.band());
     this.f("uMarks", g.deckMarks !== undefined ? g.deckMarks : g.overcast ? 1 : 0); this.v3("uDeckCol", g.deckColor || (g.overcast ? [.86, .76, .55] : [.62, .80, .86])); const gg = this.dim(g.air.ground, 24); this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
     const facing = this.airless ? 0 : smooth(.8, .97, -dot(this.axes.z, this.sunDir)) * smooth(-.05, .02, mu) * smooth(4e6, 2e5, this.altitude);   // looking into the light of the air round the star
     this.f("uExposure", this.exposure * this.eyes(mu) * (1 - .78 * facing) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);

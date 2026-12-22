@@ -1512,6 +1512,7 @@ GENESIS_LANG({
 "Планета гипотетическая, её место в Галактике условное":"El planeta es hipotético y su lugar en la Galaxia es convencional",
 "Млечный Путь":"Vía Láctea",
 "Показать место в Галактике":"Mostrar el lugar en la Galaxia",
+"Подняться на орбиту над этим местом":"Subir a la órbita sobre este lugar",
 "Гипотетическая планета, места в Галактике у неё нет":"Planeta hipotético: no tiene lugar en la Galaxia",
 "Млечный Путь, {d} св. лет от Солнца":"Vía Láctea, a {d} años luz del Sol",
 "Млечный Путь, Солнечная система":"Vía Láctea, sistema solar",
@@ -1735,7 +1736,8 @@ GENESIS_LANG({
 "{n} тыс. км":"{n} mil km",
 "Орбиты на":"Órbitas a",
 "Орбиты примерные, на":"Órbitas aproximadas, a",
-"Что измерено":"Qué está medido"
+"Что измерено":"Qué está medido",
+"Живой вид остановился: не хватило памяти. Обновите страницу.":"La vista en vivo se detuvo: falta memoria. Recargue la página."
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
