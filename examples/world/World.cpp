@@ -1227,6 +1227,9 @@ EMSCRIPTEN_KEEPALIVE void world_bare(int body) { app->bald(body); }
 EMSCRIPTEN_KEEPALIVE void world_era(int body, const double* p, int count) { app->setEra(body,p,count); }
 EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if (p) std::memcpy(&s,p,sizeof s); app->age(body,p ? &s : nullptr); }
 EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
+/// Plates of another age, see Epoch: their sheets (null: none), and where they are now (`n` turns x, y, z, w).
+EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->dirty=true; return app->epoch && app->epoch->sheets(*app->device(),v,corners); }
+EMSCRIPTEN_KEEPALIVE void world_age_turns(const float* q, int n, float fine) { app->dirty=true; if (app->epoch) app->epoch->turns(q,n,fine); }
 /// Points of the ground a pixel gets, 0.9 by itself; for measurements.
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
