@@ -15,6 +15,6 @@ struct Sheet {
     Knot knots[kKnots];
     std::uint8_t form[kTexels*kTexels*4];       // normal across and along, trees, depth of the sea: 128 at the shore, 2 steps of the ground is 127 away; on a body without a sea half the open part of the sky
     std::uint8_t look[kTexels*kTexels*4];       // colour, snow
-    std::uint8_t kind[kTexels*kTexels*4];       // sand, ice, rock, grass; the rest is soil or regolith
+    std::uint8_t kind[kTexels*kTexels*4];       // sand, ice, rock, grass; the rest is soil or regolith; sand + rock over 255: skin of lava
 };
 } // namespace genesis::world

@@ -6,12 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-<<<<<<< HEAD
+- [Set lava](docs/macro-materials.md#застывшая-лава) close up on AIVERSE: ropes, sharp blocks, a skin of glass with burst blisters and pillows under water, sculpted in Blender and carried on by the engine's grains; `Cover::lava` says where, the bed of the deep has it.
 - World viewer on AIVERSE: [Venus close up](docs/world-viewer.md#плиты-венеры) (`examples/planet/Slabs.h`): slabs of layered basalt with cracks, true edges and rubble, dark soil between them, orange light of the thick sky that fades in cracks; sharp down to a millimetre. Stones of all bodies no longer stand on upright sides or hang over edges, and darken the ground under them where the sky gives the light.
-=======
 - Every craft on the ground of the Moon can be looked at ([docs/craft.md](docs/craft.md#следы-падений)): new models of Luna 9, Luna 13, LEV-1, LEV-2, the Chang'e 6 rover, MAPP, YAOKI and Grace, painted surfaces on the older lunar models, and a crater with wreckage at 51 places of falls (`tools/craft/moon.py`, `tools/craft/moon_craters.py`, `planet::Tracks`). Craters measured by LRO have their true size; the cards say what is a guess.
 - Cities: rivers lie under the streets behind stone embankments, joinery of shops, gates and flowers on fronts, a light mode for phones.
->>>>>>> origin/main
 - Site: [a manometer under the thermometer](docs/site.md#манометр) (`examples/atlas/manometer.js`): how hard the air, the water or the gas presses where the camera is, on one logarithmic dial for all worlds with the Earth on top, how many times that is more or less than at sea level, and where the number comes from. Thermometer: planets of other stars and the hour of the day also work in the AIVERSE scene, the zero of the scale no longer reads "−0".
 - Site: the searchlight is the lamp of a ship that comes down: a spot with a sharp edge that grows and pales with the height, offered from 6 km; the planet stays dark from orbit ([docs/site.md](docs/site.md#прожектор)).
 - World viewer on AIVERSE: the shadow of a craft or a stone starts at its foot, no sunlit strip under the wheels of a rover ([docs/craft.md](docs/craft.md#на-aiverse)).

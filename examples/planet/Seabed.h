@@ -401,7 +401,7 @@ private:
                 const int i=g*kLanes+l;
                 if (i>=row || !(z[l]>0)) continue;
                 Cover& c=cover[j*row+i];
-                c={}; c.wet=255; c.rock=byte(std::max(bare[l],s.reef[l])); c.sand=byte((1-far[l])*(1-c.rock/255.f)); c.soil=byte(far[l]*(1-c.rock/255.f));
+                c={}; c.wet=255; c.rock=byte(std::max(bare[l],s.reef[l])); c.sand=byte((1-far[l])*(1-c.rock/255.f)); c.soil=byte(far[l]*(1-c.rock/255.f)); c.lava=byte(bare[l]*std::max(young[l],.7f*far[l])*(1-crust[l]));
                 c.color[0]=byte(std::sqrt(std::max(col.x[l],.002f))); c.color[1]=byte(std::sqrt(std::max(col.y[l],.002f))); c.color[2]=byte(std::sqrt(std::max(col.z[l],.002f)));
             }
         }

@@ -140,6 +140,7 @@ void main() {
 #ifdef NEAR
     // What lies there, down to single grains.
     float rough=0.92;
+    mcSea=v_sea;
     macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,form.z),base,n,rough,open,grain);
     vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*turn;
     float frost=max(kind.g,look.a);
@@ -153,6 +154,11 @@ void main() {
     vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
 #ifdef NEAR
     if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade,v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
+#endif
+#ifdef NEAR
+    // Glass, wet mud, polished rock: the sun in it and the sky at a slant.
+    float shine=1.0-smoothstep(0.35,0.70,rough);
+    if(shine>0.0&&v_sea<0.0)c+=shine*open*(glint(n,v,max(rough,0.25))*shade+v_sky*(0.03+0.6*pow(1.0-max(dot(n,v),0.0),5.0)));
 #endif
     if(aTorch.x>0.0)c+=base*torchLight(v_pos*g_offset.w,n)*open;
     if(g_misc.y>0.5) {

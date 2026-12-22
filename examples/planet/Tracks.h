@@ -66,29 +66,24 @@ public:
     double warmth(Vec d) const override { return ground_->warmth(d); }
     double sea() const override { return ground_->sea(); }
     double height(Vec d, double step) const override {
-<<<<<<< HEAD
         return ground_->height(d,step)+pressed(d,step);
     }
     void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override {
         ground_->heights(d,step,h);
         for (std::size_t i=0;i<8;++i) h[i]+=pressed(d[i],step);
     }
-    /// What the wheels did to the ground there, metres.
+    /// What wheels and crashes did to the ground there, metres.
     double pressed(const Vec& d, double step) const {
-=======
-        double h=ground_->height(d,step);
-        for (const auto& c:craters_) if (length(d-c.middle)*radius()<c.reach) h+=bowl(c,d,step).lift;
-        if (step>coarsest) return h;
->>>>>>> origin/main
-        double lift=0;
-        if (step>coarsest) return lift;
+        double fell=0, lift=0;
+        for (const auto& c:craters_) if (length(d-c.middle)*radius()<c.reach) fell+=bowl(c,d,step).lift;
+        if (step>coarsest) return fell;
         for (const auto& s:sections_) {
             if (s.chunks.empty() || length(d-s.middle)*radius()>s.reach) continue;
             Near best;
             for (const auto& c:s.chunks) if (length(d-c.middle)*radius()<=c.reach) for (int i=c.from;i<c.to;++i) approach(s,i,d,step,best);
             if (best.segment>=0) { const Print p=print(s,best,step); if (std::fabs(p.lift)>std::fabs(lift)) lift=p.lift; }
         }
-        return lift;
+        return fell+lift;
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         ground_->fill(tile,n,height,cover);
