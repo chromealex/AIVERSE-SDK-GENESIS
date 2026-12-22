@@ -50,14 +50,15 @@ function light(image,gl){                              // light.png: colour and 
 }
 
 export async function mount(o){
-  const {canvas,veil,tags,planets,calm}=o,phone=Math.min(innerWidth,innerHeight)<700;
+  // base: address of the site's root, so the walk also runs on a page in a folder.
+  const {canvas,veil,tags,planets,calm,base=''}=o,phone=Math.min(innerWidth,innerHeight)<700;
   const gl=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   gl.toneMapping=THREE.ACESFilmicToneMapping;gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFShadowMap;
   const cam=new THREE.PerspectiveCamera(32,1,.3,3000),worlds=[],clock={value:0};
   let half=8;                                          // tangent of half the width of the view
 
   async function build(i){
-    const p=planets[i],dir=p.walk,scene=new THREE.Scene(),W=await (await fetch(dir+'walk.json')).json(),pic=f=>picture(dir+(phone?'half/':'')+f+'.webp');
+    const p=planets[i],dir=base+p.walk,scene=new THREE.Scene(),W=await (await fetch(dir+'walk.json')).json(),pic=f=>picture(dir+(phone?'half/':'')+f+'.webp');
     const names=[['far',W.far],['ground',W.ground],...W.layers.map(l=>[l.file,l])],maps=await Promise.all(names.map(n=>pic(n[0])));
     const sphere=await new THREE.ImageLoader().loadAsync(dir+'light.png');
     gl.toneMappingExposure=W.exposure;scene.environment=light(sphere,gl);
@@ -82,7 +83,7 @@ export async function mount(o){
     // Every kind has its lane between two layers and walks at the speed of its own gait; a herd keeps its order.
     const walkers=[],lanes=W.lanes;
     await Promise.all(p.cast.animals.map(async(a,k)=>{
-      const f=await load(a.glb);f.scene.traverse(n=>{n.name=n.name||n.uuid;});const lane=a.flies?lanes[1]+1:lanes[a.lane??k%lanes.length],herd=(a.herd||[[0,0,1]]).slice(0,phone?3:9);
+      const f=await load(base+a.glb);f.scene.traverse(n=>{n.name=n.name||n.uuid;});const lane=a.flies?lanes[1]+1:lanes[a.lane??k%lanes.length],herd=(a.herd||[[0,0,1]]).slice(0,phone?3:9);
       herd.forEach((h,n)=>{const inner=n||f.used?clone(f.scene):f.scene;f.used=true;inner.position.y=-(a.ground||0);
         inner.traverse(m=>{if(!m.isMesh)return;m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.renderOrder=0;if(m.material.map)m.material.map.anisotropy=8;if(!a.flies)wade(m.material,W.grass??.24);});
         const box=new THREE.Group();box.add(inner);box.scale.setScalar(h[2]);box.rotation.y=(a.back?-1:1)*Math.PI/2;scene.add(box);
@@ -93,7 +94,7 @@ export async function mount(o){
     return {scene,walkers,W,under};
   }
 
-  const told=document.querySelector('.told');
+  const told=o.told||document.querySelector('.told');
   let at=-1,want=0,u=.5,live=null,time=0,last=0,visible=false,px=0,drag=0,run=0;const labels=new Map();
   const fade=to=>new Promise(ok=>{veil.style.transition=calm?'none':'opacity .32s';veil.style.opacity=to;setTimeout(ok,calm?0:330);});
   async function show(i){
@@ -104,7 +105,7 @@ export async function mount(o){
       if(next!==want)continue;
       live=w;at=next;tags.innerHTML='';labels.clear();gl.toneMappingExposure=w.W.exposure;
       for(const x of w.walkers)if(x.first){const e=document.createElement(x.a.id?'a':'span');
-        if(x.a.id)e.href=`atlas/#${planets[next].slug}/${x.a.id}`;e.className='tag';e.innerHTML=o.label(x.a);tags.append(e);labels.set(x,e);}
+        if(x.a.id)e.href=`${base}atlas/#${planets[next].slug}/${x.a.id}`;e.className='tag';e.innerHTML=o.label(x.a);tags.append(e);labels.set(x,e);}
       await gl.compileAsync?.(w.scene,cam);frame(performance.now(),true);await fade(0);
       if(planets[next+1]&&!worlds[next+1])(worlds[next+1]=build(next+1)).catch(()=>{});
     }
@@ -118,9 +119,9 @@ export async function mount(o){
   canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')drag=(e.clientX/canvas.clientWidth-.5)*1.6;});
   const p3=new THREE.Vector3();
   function frame(now,once){
-    if(!live)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!calm)time+=dt;clock.value=time;
+    if(!live){if(!once&&visible)requestAnimationFrame(frame);return;}const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!calm)time+=dt;clock.value=time;
     const reach=live.W.step,goal=Math.max(-reach,Math.min(reach,(u-.5)*2*reach*.8+drag));px+=once&&calm?goal-px:(goal-px)*Math.min(1,dt*2.4);
-    cam.position.set(px,live.W.eye,0);const t=Math.tan(cam.fov*Math.PI/360);cam.rotation.set(Math.atan(t*(live.W.pitch??.4)),0,0);
+    cam.position.set(px,live.W.eye,0);const t=Math.tan(cam.fov*Math.PI/360);cam.rotation.set(Math.atan(t*(live.W.pitch??.4)),0,0);cam.updateMatrixWorld();
     live.scene.children[0].position.x=px;
     const W=canvas.clientWidth,H=canvas.clientHeight,used=[];
     let shade=0;for(const w of live.walkers){
@@ -137,10 +138,11 @@ export async function mount(o){
     gl.render(live.scene,cam);
     if(!once&&visible)requestAnimationFrame(frame);
   }
-  new ResizeObserver(size).observe(canvas);size();
+  const sized=new ResizeObserver(size);sized.observe(canvas);size();
   const wake=on=>{if(on&&!visible){visible=true;last=performance.now();if(!calm)requestAnimationFrame(frame);}else if(!on)visible=false;};
-  new IntersectionObserver(es=>wake(es[es.length-1].isIntersecting&&!document.hidden)).observe(canvas);
-  document.addEventListener('visibilitychange',()=>{const r=canvas.getBoundingClientRect();wake(!document.hidden&&r.bottom>0&&r.top<innerHeight);});
-  return {show,along(x){u=x;if(calm&&live)frame(performance.now(),true);},debug:()=>({at,time,calls:gl.info.render.calls,triangles:gl.info.render.triangles}),
+  const near=new IntersectionObserver(es=>wake(es[es.length-1].isIntersecting&&!document.hidden));near.observe(canvas);
+  const back=()=>{const r=canvas.getBoundingClientRect();wake(!document.hidden&&r.bottom>0&&r.top<innerHeight);};document.addEventListener('visibilitychange',back);
+  return {show,name(){for(const [x,e] of labels)e.innerHTML=o.label(x.a);},along(x){u=x;if(calm&&live)frame(performance.now(),true);},close(){visible=false;live=null;sized.disconnect();near.disconnect();document.removeEventListener('visibilitychange',back);gl.dispose();gl.forceContextLoss();},
+    debug:()=>({at,time,calls:gl.info.render.calls,triangles:gl.info.render.triangles}),
     tick(t,side){time=t;if(side!=null){u=.5;drag=side;px=side;}frame(performance.now(),true);}};
 }

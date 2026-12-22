@@ -51,9 +51,8 @@ if(G&&!calm){set(.3);ScrollTrigger.create({trigger:field,start:'top 45%',once:tr
 const own=S.planets.filter(p=>p.cast),world=$('#world'),tags=$('#tags');
 world.style.height=(own.length*115)+'vh';
 const told=()=>{$('#steps').innerHTML=own.map((p,i)=>`<button type="button" data-step="${i}">${esc(short(p))}</button>`).join('');
-$('#told').innerHTML=own.map((p,i)=>{const a=p.cast.animals.reduce((x,y)=>x.kg>y.kg?x:y);
-  return p.cast.real?`<div data-told="${i}" hidden><h3>${esc(name(p))}</h3><p class="kind">${T('Настоящие жители')}</p><p>${T('Национальный парк Амбосели, Кения. На горизонте Килиманджаро, до него 46 км. Рядом идут его настоящие обитатели в настоящий рост.')}</p><a href="atlas/#${esc(p.slug)}">${T('Каких животных модель вывела для Земли')}</a></div>`
-  :`<div data-told="${i}" hidden><h3>${esc(name(p))}</h3><p class="kind">${T('Расчёт: кто мог бы здесь жить')}</p><p>${T('{t} °C, {p}, тяжесть {g} g. Самое крупное травоядное весит {m}.',{t:fmt(p.surfaceC),p:atm(p.environment.pressurePa),g:fmt(grav(p),2),m:mass(a.kg)})}</p><a href="atlas/#${esc(p.slug)}">${T('Смотреть всех: {n}',{n:T.n(p.animals,'вид животных')})}</a></div>`;}).join('');};told();
+$('#told').innerHTML=own.map((p,i)=>{const a=p.cast.animals[0];
+  return `<div data-told="${i}" hidden><h3>${esc(name(p))}</h3><p>${T('{t} °C, {p}, тяжесть {g} g. Самое крупное травоядное весит {m}.',{t:fmt(p.surfaceC),p:atm(p.environment.pressurePa),g:fmt(grav(p),2),m:mass(a.kg)})}</p><a href="atlas/#${esc(p.slug)}">${T('Смотреть всех: {n}',{n:T.n(p.animals,'вид животных')})}</a></div>`;}).join('');};told();
 let at=-1,scene=null;T.onchange(()=>{told();const i=at;at=-1;step(i);});
 function step(i){
   if(i===at)return;at=i;
@@ -69,12 +68,12 @@ step(0);addEventListener('scroll',onScroll,{passive:true});
 new IntersectionObserver(async(es,io)=>{
   if(!es.some(e=>e.isIntersecting))return;io.disconnect();
   try{const m=await import('./diorama.js'+(window.GENESIS_V||''));scene=await m.mount({canvas:$('#scene'),veil:$('#veil'),tags,planets:own,star,srgb,mix,calm,
-      label:a=>`${esc(T(a.label))} <span>${a.latin?`<i lang="la">${esc(a.latin)}</i>, `:''}${mass(a.kg)}</span>`});scene.show(at);onScroll();}
+      label:a=>`${esc(T(a.label))} <span>${mass(a.kg)}</span>`});scene.show(at);onScroll();}
   catch(e){console.warn(e);flat();}
 },{rootMargin:'40% 0px'}).observe(world);
 // No WebGL: the same animals as pictures.
 function flat(){$('#veil').style.opacity=1;tags.innerHTML='';scene={along(){},show(i){tags.innerHTML='';const box=document.createElement('div');box.style.cssText='position:absolute;inset:auto 0 12%;display:flex;justify-content:center;height:46%';
-  box.innerHTML=own[i].cast.animals.filter(a=>a.png).map(a=>`<img alt="${esc(T(a.label))}" src="${esc(a.png)}" style="height:100%;object-fit:contain;flex:0 1 30%">`).join('');tags.append(box);}};scene.show(at);}
+  box.innerHTML=own[i].cast.animals.map(a=>`<img alt="${esc(T(a.label))}" src="${esc(a.png)}" style="height:100%;object-fit:contain;flex:0 1 30%">`).join('');tags.append(box);}};scene.show(at);}
 }
 
 {

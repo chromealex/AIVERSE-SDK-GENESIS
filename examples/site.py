@@ -46,8 +46,8 @@ WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "
 # The walk of the home page: where each planet was photographed (examples/site/walk, made by tools/blender/walk.py) and
 # its animals (tools/blender/beasts.py). The Earth shows real animals of the real place. The rest are computed.
 PLACES = {"earth": "earth", "planet-of-an-f-star-hypothetical": "f", "kepler-452b": "kepler", "super-earth-of-a-k-star-hypothetical": "k"}
-HERDS = {"earth": {"zebra": {"label": "Бурчеллова зебра", "lane": 0, "start": .60, "herd": [[0, 0, 1], [-2.7, -.35, .97], [-6.4, .2, 1.02], [-9.2, -.2, .82], [-13.6, .25, 1]]},
-                   "elephant": {"label": "Саванный слон", "lane": 1, "start": .55, "herd": [[0, 0, 1], [-4.4, .3, .62], [-11.5, -.2, .94], [-15.4, .2, .5]]},
+HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1, "start": .55, "herd": [[0, 0, 1], [-4.4, .3, .62], [-11.5, -.2, .94], [-15.4, .2, .5]]},
+                   "zebra": {"label": "Бурчеллова зебра", "lane": 0, "start": .60, "herd": [[0, 0, 1], [-2.7, -.35, .97], [-6.4, .2, 1.02], [-9.2, -.2, .82], [-13.6, .25, 1]]},
                    "giraffe": {"label": "Масайский жираф", "lane": 2, "start": .40, "back": True, "herd": [[0, 0, 1], [-5.6, .4, .9], [-15, -.3, .97]]}},
          "grazer": {"lane": 1, "start": .55, "herd": [[0, 0, 1], [-3.1, .2, .9], [-5.8, -.15, .8], [-10, .1, .95]]}, "predator": {"lane": 0, "start": .45, "back": True, "herd": [[0, 0, 1], [-6.5, .1, .9]]}, "flyer": {"start": .7, "herd": [[0, 0, 1], [-1.6, .6, .95], [-2.9, -.4, 1.05]]}}
 # The home page's slider shows how the body of this animal follows the gravity.
@@ -334,6 +334,9 @@ def build(a):
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
     shutil.copytree(HERE / "site" / "walk", a.out / "walk")
+    # walk.js needs nothing else to show the walk of one planet on any page
+    walks = {c["slug"]: {k: c.get(k) for k in ("slug", "title", "walk", "cast", "surfaceC", "environment", "animals")} for c in cards if c.get("walk")}
+    (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
     for kind in ("earth", "rock"):
         for part in ("colour", "normal", "orm"):

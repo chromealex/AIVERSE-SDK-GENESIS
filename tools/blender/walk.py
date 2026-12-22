@@ -415,7 +415,7 @@ def build(world, out, plant_file, dem, draft):
     spec = WORLDS[world]
     out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(spec["seed"])
-    P = Place(spec, 12 if draft else 40, 1)
+    P = Place(spec, 12 if draft else 14, 1)
     k = .34 if draft else 1.
     kinds = plants(plant_file, spec)
     # ground to 130 m, its picture is taken with the small plants that lie flat on it
@@ -533,7 +533,7 @@ def build(world, out, plant_file, dem, draft):
 
     # the ground: everything below the horizon as seen from the eye
     w, low, top = 2 * (WIDE + STEP / 4.4), -EYE / 4., -EYE / END
-    P.look(w, EYE + low, EYE + top, 1., SHARP * k * .75)
+    P.look(w, EYE + low, EYE + top, 1., SHARP * k * .62)
     a = P.shoot("ground", {"ground"})
     ty = top - (np.arange(a.shape[0]) + .5) / a.shape[0] * (top - low)
     d = np.repeat((EYE / -ty)[:, None], a.shape[1], 1)
