@@ -433,6 +433,8 @@ GENESIS_LANG({
 "есть":"réunies",
 "нет":"aucune",
 "Размер":"Taille",
+"Показан однотипный аппарат «Венера-2».":"C’est l’engin jumeau Venera 2 qui est montré.",
+"Чертежей в открытых источниках мы не нашли, поэтому форма приблизительная.":"Nous n’avons pas trouvé de plans en accès libre : la forme est approximative.",
 "Форма тела":"Forme du corps",
 "Скелет":"Squelette",
 "Кровь":"Sang",
