@@ -12,8 +12,8 @@ namespace genesis::town {
 enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63 };
 /// Metres to the east and to the north of the place's own point.
 struct Spot { double e, n; };
-/// Stuff of the ground; colours are given apart.
-enum Look : std::uint8_t { Asphalt=0, Marking=20, KerbStone=30, Slabs=40, Cobbles=50, Grass=80, Gravel=120, Water_=236 };
+/// Stuff of the ground; colours are given apart. Cobbles lie in fans, Setts in straight rows.
+enum Look : std::uint8_t { Asphalt=0, Marking=20, KerbStone=30, Slabs=40, Cobbles=50, Setts=55, Grass=80, Gravel=120, Water_=236 };
 class Dresser;
 struct Place { const char* name; double lat, lon; const Spot* outline; std::size_t corners; unsigned gone; void (*dress)(Dresser&); };
 
@@ -34,12 +34,16 @@ public:
     void area(const std::vector<Spot>& outline, Color srgb, Look look) { area(std::vector<std::vector<Spot>>{outline},srgb,look); }
     void area(const std::vector<std::vector<Spot>>& rings, Color srgb, Look look) { Patch p; p.made=true; p.look=look; p.paint=detail::paint(srgb); for (const auto& r:rings) if (r.size()>2) p.rings.push_back(ring(r)); if (!p.rings.empty()) c_.patches.push_back(std::move(p)); }
     void disc(Spot m, double radius, Color srgb, Look look, int corners=32) { std::vector<Spot> r; for (int i=0;i<corners;++i) { const double a=i*2*planet::kPi/corners; r.push_back({m.e+std::cos(a)*radius,m.n+std::sin(a)*radius}); } area(r,srgb,look); }
+    /// Where people walk as they please; it draws nothing.
+    void people(const std::vector<Spot>& outline) { Patch p; p.made=true; p.bare=true; p.kind=Plaza; p.rings.push_back(ring(outline)); c_.patches.push_back(std::move(p)); }
     /// A band along a line: a path, a kerb, a row of other stones.
     void band(const std::vector<Spot>& l, double wide, Color srgb, Look look) {
         for (std::size_t i=1;i<l.size();++i) { const double e=l[i].e-l[i-1].e, n=l[i].n-l[i-1].n, d=std::max(std::hypot(e,n),1e-6), a=-n/d*wide*.5, b=e/d*wide*.5, f=i>1 ? wide*.2/d : 0; const Spot s{l[i-1].e-e*f,l[i-1].n-n*f}; area({{s.e+a,s.n+b},{s.e-a,s.n-b},{l[i].e-a,l[i].n-b},{l[i].e+a,l[i].n+b}},srgb,look); } }
     /// A way that is driven or walked on: it is drawn as those of the map are and gets their traffic.
     Road& way(const std::vector<Spot>& line, Way kind, double wide) { Road r; r.way=kind; r.wide=float(wide); r.line=ring(line); c_.roads.push_back(std::move(r)); return c_.roads.back(); }
     void lamp(double e, double n) { c_.kept.lamps.push_back(at(e,n)); }                          // a post of the country with its pool of light
+    /// Light on the ground without a post: a projector on a roof. radius up to 63 m; tone 0 sodium .. 255 white; power as the lamps' 150..210.
+    void pool(double e, double n, double radius, int tone, int power) { c_.kept.pools.push_back({at(e,n),float(radius),std::uint8_t(tone),std::uint8_t(power)}); }
     void tree(double e, double n, float age, std::uint32_t kind) { Sapling p; p.at=at(e,n); const auto h=mix(std::uint32_t(p.at.x*31+p.at.y)); p.a=chance(h)*.7f; p.age=age; p.kind=kind; c_.kept.wood.push_back(p); }      // age and kind: of Sapling
     void row(Spot a, Spot b, double gap, float age, std::uint32_t kind) { const double l=std::hypot(b.e-a.e,b.n-a.n); const int n=int(l/gap); for (int i=0;i<=n;++i) { const double f=n ? double(i)/n : 0; tree(a.e+(b.e-a.e)*f,a.n+(b.n-a.n)*f,age*(.92f+.16f*chance(std::uint32_t(i)*7919u+std::uint32_t(int(a.e*10)))),kind); } }
     /// A thing of Street.h; heading in degrees from north, clockwise: where it looks.
@@ -61,7 +65,7 @@ private:
 #include "places/NotreDame.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
-    {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare)*0,GoneAll,places::redSquare},
+    {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
     {"eiffel",48.8582603,2.2945005,places::kEiffel,std::size(places::kEiffel)*0,GoneAll&~GoneWays,places::eiffel},
     {"notredame",48.8530165,2.3499099,places::kNotreDame,std::size(places::kNotreDame),GoneAll,places::notreDame},
 };

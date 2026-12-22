@@ -7,10 +7,23 @@ import numpy as np
 from facade import *
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 
-STONE, PALE, ROOF, IRON, GLASS, GOLD = srgb('#b09b76'), srgb('#bfad8b'), srgb('#454c4b'), srgb('#8d959a'), srgb('#9fb2ba'), srgb('#d9a942')
+STONE, PALE, ROOF, IRON, GLASS, GOLD = srgb('#a99d86'), srgb('#b9af9b'), srgb('#454c4b'), srgb('#8d959a'), srgb('#9fb2ba'), srgb('#d9a942')
 OUT = [(-49.3, -116.6), (42.6, -133.1), (48.5, -133.2), (49.2, -125.7), (49.2, 127.9), (-36.2, 133.6), (-42.1, 129.2), (-41.6, 123.1), (-48.4, 123.1), (-48.4, 105.5), (-47., 105.5), (-47., 78.4), (-48.6, 78.4), (-48.6, 60.6),
        (-42.6, 60.6), (-42.6, 21.4), (-44.6, 21.4), (-44.6, -15.8), (-42.6, -15.8), (-42.6, -54.2), (-49.3, -54.2), (-49.3, -72.6), (-47.7, -72.6), (-47.7, -99.4), (-49.3, -99.4)]
 H = 16.6      # to the top of the cornice
+
+
+BULB = srgb('#ffb65c')
+
+
+def garland(B, a, b, out=(0, 0, 1)):
+    """The lights that draw the lines of the house at night: bulbs close by, a thin line from afar. Gloss 0 shines."""
+    a, b = np.asarray(a, float), np.asarray(b, float); l = float(np.linalg.norm(b - a))
+    if B.detail < 2:
+        for t in (np.arange(max(1, int(l / (.84 if B.detail else .42)))) + .5) / max(1, int(l / (.84 if B.detail else .42))):
+            p = a + (b - a) * t; B.beam(p - (0, 0, .045), p + (0, 0, .045), .09, .09, 'paint', BULB, gloss=0.)
+    elif B.detail < 4 and l > .3:
+        B.beam(a, b, .10, .10, 'paint', tuple(np.multiply(BULB, .5)), gloss=0.)
 
 
 def front(B, f, l, high=H):
@@ -50,6 +63,15 @@ def front(B, f, l, high=H):
         for x in np.arange(-l / 2 + .4, l / 2, .7):
             B.box(f, x - .13, x + .13, high - 1., high - .5, 0, .6, 'plaster', PALE)
     B.box(f, -l / 2, l / 2, high - 1.8, high + .8, -.5, -.01, 'plaster', PALE, True)
+    if f.z[0] < -.9:      # to Red Square
+        for y, d in ((high + .06, .8), (11.98, .46), (6.26, .5)):
+            garland(B, f(-l / 2, y, d), f(l / 2, y, d))
+        for k in range(n if s >= 2.4 else 0):
+            x = -l / 2 + (k + .5) * s; w = min(3.3, s * .64)
+            for y in (9.6, 3.6):
+                q = arc(w * .67, 0, math.pi, 10 if B.detail < 2 else 5, x, y); [garland(B, f(*u, .33), f(*v, .33)) for u, v in zip(q, q[1:])]
+            if B.detail < 3:
+                [garland(B, f(x + e * w * .67, 7.2, .33), f(x + e * w * .67, 9.6, .33)) for e in (-1, 1)]
 
 
 def loft(B, p, z0, z1):
@@ -57,6 +79,8 @@ def loft(B, p, z0, z1):
     for a, b in zip(p, p[1:] + p[:1]):
         f, l = wall(a, b); n = max(2, int(l / 1.7)); s = l / n; h = z1 - z0; holes = [opening(B, f, -l / 2 + (k + .5) * s, z0 + h * .26, s * .56, h * .46, PALE, True, .4, .1, (1, 2), 'ashlar', bars=srgb('#6a5a48')) for k in range(n)]; B.face(f, rect(l, h, 0, z0), holes, 0, 'ashlar', STONE)
         B.box(f, -l / 2 - .1, l / 2 + .1, z0, z0 + .4, 0, .35, 'plaster', PALE); B.box(f, -l / 2 - .3, l / 2 + .3, z1 - .5, z1, 0, .8, 'plaster', PALE); B.box(f, -l / 2 - .1, l / 2 + .1, z1 - .95, z1 - .75, 0, .3, 'plaster', PALE)
+        if abs(f.z[0]) > .9 and f.z[0] < 0 or abs(f.z[1]) > .9:
+            garland(B, f(-l / 2, z1 + .06, .7), f(l / 2, z1 + .06, .7)); garland(B, f(-l / 2, z0 + .45, .3), f(l / 2, z0 + .45, .3))
         if B.fine(.25):
             for x in np.arange(-l / 2 + .3, l / 2, .6):
                 B.box(f, x - .12, x + .12, z1 - .75, z1 - .5, 0, .5, 'plaster', PALE)
@@ -66,6 +90,9 @@ def loft(B, p, z0, z1):
 def steep(B, a, b, z0, z1, inset, crest=True):
     """A roof of the Russian kind: steep sides, a flat top with iron lace."""
     p = [(a[0], a[1]), (b[0], a[1]), (b[0], b[1]), (a[0], b[1])]; B.moulding(p, [(.4, z0), (0, z0 + .5), (-inset, z1), (-inset + .15, z1 + .1), (-inset + .15, z1 + .4), (-inset - .1, z1 + .5)], 'seam', ROOF); t = [tuple(q) for q in grow(p, -inset - .1)]; B.face(Frame((0, 0, z1 + .5), (1, 0, 0), (0, 1, 0)), t, (), 0, 'seam', ROOF)
+    q = [(*v, z1 + .55) for v in t]
+    for i in range(4):
+        garland(B, (*grow(p, .1)[i], z0 + .5), q[i]); garland(B, q[i], q[(i + 1) % 4])
     if crest and B.fine(.3):
         for i in range(4):
             f, l = wall(t[i], t[(i + 1) % 4], z1 + .5); B.box(f, -l / 2, l / 2, .8, .87, -.04, 0, 'iron', srgb('#2f3233'), True)
@@ -98,6 +125,9 @@ def tower(B, x, y):
         f, l = wall(p[i], p[(i + 1) % 4]); g = f.move(0, 24.6, .1); B.slab(g, arch(1.5, 1.2, 0, 0, B.round(12, 4)), -1.6, 0, 'seam', ROOF); B.face(g, arch(.95, 1., 0, .15, B.round(12, 4)), (), .03, 'glass', PANE)
         if B.fine(.2):
             a, b = np.array([*p[i], 24.6]), np.array(((x, y, 0),))[0]; d = (np.array(p[i]) - (x, y)) / r; B.tube([(*(np.array((x, y)) + d * k), z) for k, z in ((r + .1, 24.6), (r - .5, 26.6), (r - 1.15, 29.4), (r - 1.55, 32.6))], .1, 5, 'seam', ROOF); B.beam((*p[i], 24.4), (*p[i], 27.6), .16, .16, 'iron', srgb('#2f3233')); B.globe((*p[i], 27.7), .2, 8, 'iron', srgb('#2f3233'))
+    o = [grow(p, k + .08) for k in (.1, -.5, -1.15, -1.55)]
+    for i in range(4):
+        [garland(B, (*o[j][i], z), (*o[j + 1][i], y2)) for j, (z, y2) in enumerate(((24.6, 26.6), (26.6, 29.4), (29.4, 32.6)))]
     q = grow(p, -1.5); B.moulding(q, [(0, 32.4), (.4, 32.7), (.4, 33.), (-.1, 33.1), (-.1, 34.7), (.4, 34.9), (.4, 35.2), (-.5, 36.), (-1.25, 38.6), (-1.85, 43.)], 'seam', ROOF)
     for i in range(4):
         f, l = wall(q[i], q[(i + 1) % 4]); [B.face(f, arch(.75, .75, d, 33.3, B.round(10, 4)), (), .0, 'glass', PANE) for d in (-.8, .8)]

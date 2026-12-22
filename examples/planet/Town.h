@@ -56,8 +56,8 @@ namespace detail { struct Course; }
 /// A tree of a street, a yard or a park; a: its number, age 0..1, kind: oak, birch, spruce, pine, palm, shrub.
 struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
-struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff
-struct Kept { struct Place { std::vector<Ring> outline; unsigned gone; }; std::vector<Place> places; std::vector<Point> lamps; std::vector<Sapling> wood; std::vector<Car> things; };
+struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false, bare=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff; bare: only people walk there, nothing is drawn
+struct Kept { struct Place { std::vector<Ring> outline; unsigned gone; }; std::vector<Place> places; std::vector<Point> lamps; std::vector<Sapling> wood; std::vector<Car> things; struct Pool { Point at; float radius; std::uint8_t tone, power; }; std::vector<Pool> pools; };
 struct Cell {
     int z=14; std::uint32_t x=0, y=0;
     std::vector<House_> houses; std::vector<Road> roads; std::vector<Patch> patches;
@@ -636,7 +636,7 @@ inline Flat flat(const Cell& c) {
     if (const Banks banks(c); banks) for (const auto& r:c.roads) banks.piers(r,[&](P2 p, P2 way, double half, double) {      // their feet: the water of Cities.h lies deeper than the sheet and they reach down to it
         std::uint32_t v[4]; const double n=1.5/unit, w=half/unit; for (int i=0;i<4;++i) { const double a=i&1 ? n : -n, b=i&2 ? w : -w; v[i]=vertex(p.x+way.x*a-way.y*b,p.y+way.y*a+way.x*b,gray(138,6),40); }
         for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); });
-    for (const auto& a:c.patches) if (a.made) fill(a.rings,a.paint,a.look);
+    for (const auto& a:c.patches) if (a.made && !a.bare) fill(a.rings,a.paint,a.look);
     close(Flat::Areas);
     // A way over a paved square is the square itself.
     const auto onSquare=[&](const Road& r) { if (r.way<Service || r.way>Footway || r.earth || r.line.empty()) return false; const Point p=r.line[r.line.size()/2]; for (const auto& a:c.patches) if (a.kind==Plaza) { bool in=false; for (const auto& o:a.rings) for (std::size_t i=0,j=o.size()-1;i<o.size();j=i++) if ((o[i].y>p.y)!=(o[j].y>p.y) && p.x<double(o[j].x-o[i].x)*(p.y-o[i].y)/double(o[j].y-o[i].y)+o[i].x) in=!in; if (in) return true; } return false; };
@@ -709,6 +709,7 @@ inline Flat flat(const Cell& c) {
     const auto light=[&](Point p, double radius, int tone, int power) {
         for (int k=0;k<4;++k) f.lights.push_back({float(p.x)/kUnit,float(p.y)/kUnit,std::uint8_t(k&1 ? 255 : 0),std::uint8_t(k>>1 ? 255 : 0),std::uint8_t(std::min(radius*4,255.0)),std::uint8_t(tone),std::uint8_t(power),{}}); };
     for (const auto& p:c.lamps) { const auto s=mix(std::uint32_t(p.x/3000*7919+p.y/3000)); light(p,17+chance(s)*5,int(60+chance(s^5)*130),150+int(chance(std::uint32_t(p.x))*60)); }
+    for (const auto& p:c.kept.pools) light(p.at,p.radius,p.tone,p.power);
     // Shop windows and doors throw some light on the pavement.
     for (const auto& h:c.houses) if (h.low<1 && h.area>90 && h.use!=Shed && h.use!=Canopy) light(h.middle,std::min(6+std::sqrt(h.area)*.8,60.0),h.use==Shop || h.use==Office ? 215 : 150,h.use==Shop ? 70 : 26);
     return f;

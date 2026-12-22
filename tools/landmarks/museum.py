@@ -8,7 +8,7 @@ from facade import *
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 from russian import kokoshnik
 
-BRICK, TRIM, SILVER, GOLD = srgb('#93403a'), srgb('#a04a43'), srgb('#c2c6c6'), srgb('#d9a942')
+BRICK, TRIM, SILVER, GOLD = srgb('#b84038'), srgb('#c04e44'), srgb('#d2d1cc'), srgb('#d9a942')
 pairs = lambda s: [tuple(map(float, q.split(','))) for q in s.split()]
 PARTS = (
     (0, 11, 0, '-21.2,-55.6 -21.2,-60.1 -16.8,-60.1 -16.7,-55.6'),
