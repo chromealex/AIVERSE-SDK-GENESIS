@@ -72,8 +72,9 @@
   .foot{position:absolute;left:20px!important;right:70px!important;top:calc(58svh - 58px);bottom:auto}.foot details{display:none}
   .explore.near .gauges,.explore.near .dial,.explore.near .name{opacity:1;transform:none;pointer-events:auto}
 }
-.spot{position:absolute;z-index:4;left:50%;top:86px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border-radius:99px;background:#0a0f1fd9;color:#f3f6fb;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .3s}.spot[hidden]{display:none}.spot:hover{background:#1a2340}.spot svg{color:#a9b4cf}.spot.done{background:#f3f6fb;color:#0a0f1f}
-@media(max-width:820px){.spot{top:auto;bottom:auto;top:calc(58svh - 104px);left:20px;transform:none;font-size:14px;padding:0 12px;max-width:calc(100% - 100px)}.spot span{overflow:hidden;text-overflow:ellipsis}}
+/* The place under the camera, in the corner over the stamp of the build */
+.spot{position:absolute;z-index:4;left:var(--edge);bottom:30px;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}.spot.glass{--glass-r:22px}.spot[hidden]{display:none}.spot svg{opacity:.75}.spot:hover svg{opacity:1}.spot.done{color:#0a0f1f;background:#f3f6fbe6}
+@media(max-width:820px){.spot{bottom:auto;top:calc(58svh - 104px);left:20px;font-size:14px;padding:0 12px;max-width:calc(100% - 100px)}.spot span{overflow:hidden;text-overflow:ellipsis}}
 .explore.near .foot summary{color:#fff;text-shadow:0 0 6px #000}
 .down{pointer-events:auto;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-weight:500;font-size:16px;text-decoration:none}
 .down::after{content:"";width:11px;height:11px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.explore.near .down{display:none}.under{display:none}@media(max-width:1100px){.under{display:flex;position:absolute;z-index:3;left:36vw;right:calc(var(--edge) + 390px);bottom:8px}}@media(max-width:820px){.foot .down{display:none}.under,.explore.near .under{display:flex;position:relative;left:0;right:0;bottom:auto;padding:8px 0 26px}}
