@@ -30,14 +30,16 @@ void main(){
     if(uOn[i]<.5||cell(i)<7.*foot) continue; vec3 w=p+uOff[i]; float h=uR/(uR+dot(w,uU[i])); vec2 q=vec2(dot(w,uE[i]),dot(w,uN[i]))*h, g=q/cell(i)+${N / 2}.;
     if(any(lessThan(g,vec2(0)))||any(greaterThanEqual(g,vec2(${N}.)))) continue;
     uvec2 e=texelFetch(uGrid,ivec2(g)+ivec2(0,i*${N}),0).rg; int n=int(e.y); if(n==0) discard;
-    float best=1e9,U=0.,S=0.,W=.1,deep=.01,near=1e9,sNear=0.,kind=0.,cleat=.06; vec2 side=vec2(1,0),toLine=vec2(1,0);
+    float best=1e9,U=0.,S=0.,W=.1,deep=.01,near=1e9,sNear=0.,kind=0.,cleat=.06; vec2 side=vec2(1,0),toLine=vec2(1,0); vec4 nearB=vec4(0),nearC=vec4(0);
     for(int k=0;k<${MOST};k++){ if(k>=n) break; int at=int(e.x)+k*3; vec4 A=texelFetch(uSegs,ivec2(at%${WIDE},at/${WIDE}),0), B=texelFetch(uSegs,ivec2((at+1)%${WIDE},(at+1)/${WIDE}),0), C=texelFetch(uSegs,ivec2((at+2)%${WIDE},(at+2)/${WIDE}),0);
       vec2 v=A.zw-A.xy, r=q-A.xy; float l2=max(dot(v,v),1e-8), T=dot(r,v)/l2, t=clamp(T,0.,1.); vec2 near2=r-v*t; float a=length(near2), s=B.x+sqrt(l2)*t;
-      if(a<near){ near=a; sNear=s; kind=B.y; toLine=near2; }
+      if(a<near){ near=a; sNear=s; kind=B.y; toLine=near2; nearB=B; nearC=C; }
       // Neighbours meet in the plane that halves the bend; where the rover turned on the spot (C.z, C.w = 9) the wheels drew a circle.
       if(B.y<1.5&&(C.z>8.?a<B.z+B.w*2.:dot(r,vec2(cos(C.z),sin(C.z)))>=0.)&&(C.w>8.?a<B.z+B.w*2.:dot(q-A.zw,vec2(cos(C.w),sin(C.w)))<0.)){
         if((T>0.||C.z<8.)&&(T<1.||C.w<8.)){ r-=v*T; a=length(r); s=B.x+sqrt(l2)*T; } else r=near2;
         float x=a-B.z, u=x/(B.w*.5); if(abs(u)<best){ best=abs(u); U=u; S=s; W=B.w; deep=C.x; cleat=C.y; side=a>1e-5?r/a:vec2(1,0); } } }
+    // Inside a tight bend no piece owns the pixel: there the rut keeps its distance from the whole path.
+    if(best>2.&&kind<1.5){ float x=near-nearB.z, u=x/(nearB.w*.5); if(abs(u)<best){ best=abs(u); U=u; S=sNear; W=nearB.w; deep=nearC.x; cleat=nearC.y; side=near>1e-5?toLine/near:vec2(1,0); } }
     vec4 res=vec4(0,0,0,1);
     // Ruts: light of the pressed ground against the light of the flat one, a little darker where the bright dust is gone.
     float seen=smoothstep(1.5,.4,slant/W)*step(best,3.);
@@ -86,7 +88,7 @@ class Tracks {
       const n = r.pts.length / 2, lat = new Float64Array(n), lon = new Float64Array(n), x = new Float64Array(n), y = new Float64Array(n), s = new Float64Array(n), made = new Uint8Array(n), keep = new Uint8Array(n), k = R * RAD, c = Math.cos(r.lat * RAD); let a = 0, b = 0;
       for (let i = 0; i < n; i++) { a += r.pts[i * 2]; b += r.pts[i * 2 + 1]; lat[i] = r.lat + a * 1e-7; lon[i] = r.lon + b * 1e-7; x[i] = b * 1e-7 * k * c; y[i] = a * 1e-7 * k; if (i) s[i] = s[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]); }
       for (const [i0, i1] of r.made || []) { for (let i = i0; i < i1; i++) made[i] = 1; keep[i0] = keep[i1] = 1; const m = (i0 + i1) >> 1; this.notes.push({ dir: dirOf(lat[m], lon[m]), size: Math.max(s[i1] - s[i0], 20), route: r }); }
-      const fine = { s: [0] }; { const [X, Y, F] = bend(x, y, made), m = X.length; fine.made = F; fine.dirs = X.map((q, i) => dirOf(r.lat + Y[i] / k, r.lon + q / k / c)); for (let i = 1; i < m; i++) fine.s.push(fine.s[i - 1] + Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]));
+      const fine = { s: [0] }; { const ix = thin(x, y, keep, .12), [X, Y, F] = bend(ix.map(i => x[i]), ix.map(i => y[i]), ix.map(i => made[i])), m = X.length; fine.made = F; fine.dirs = X.map((q, i) => dirOf(r.lat + Y[i] / k, r.lon + q / k / c)); for (let i = 1; i < m; i++) fine.s.push(fine.s[i - 1] + Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]));
         const way = X.map((q, i) => i < m - 1 ? Math.atan2(Y[i + 1] - Y[i], X[i + 1] - q) : 0); way[m - 1] = way[m - 2]; fine.cut = way.map((w, i) => { if (!i || i === m - 1) return w; const d = Math.atan2(Math.sin(w - way[i - 1]), Math.cos(w - way[i - 1])); return Math.cos(d) < SPOT ? 9 : way[i - 1] + d / 2; }); }
       const at = CELL.map((q, l) => l ? thin(x, y, keep, q / 70) : fine.dirs.map((_, i) => i)), step = 64, boxes = []; // every 64 points one centre and reach, to skip what is far
       const dirs = Array.from({ length: n }, (_, i) => dirOf(lat[i], lon[i])), sets = CELL.map((_, l) => l ? { s, made, dirs } : fine), lists = at.map((ix, l) => { const dirs = sets[l].dirs; const out = []; for (let i = 0; i < ix.length - 1; i += step) { const e = Math.min(i + step, ix.length - 1), m = dirs[ix[(i + e) >> 1]]; let reach = 0; for (let j = i; j <= e; j++) { const d = dirs[ix[j]]; reach = Math.max(reach, Math.hypot(d[0] - m[0], d[1] - m[1], d[2] - m[2]) * R); } out.push([i, e, m, reach]); } return out; });

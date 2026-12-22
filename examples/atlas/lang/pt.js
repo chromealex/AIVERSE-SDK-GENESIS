@@ -199,9 +199,6 @@ GENESIS_LANG({
 "Планета в сцене":"Planeta da cena",
 "Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.":"Corpos, cobertura, marcha e tamanhos são calculados pelo modelo; a vara tem dois metros. Céu, solo e disposição são ilustrativos.",
 "Все планеты":"Todos os planetas",
-"Лунный диск с высоты 4200 км":"O disco lunar visto de 4200 km",
-"Полёт над Луной":"Voo sobre a Lua",
-"С орбиты до двух сантиметров от грунта, прямо в браузере.":"Da órbita até dois centímetros do solo, direto no navegador.",
 "Кадр живого мира TOI-715 b":"Um quadro do mundo vivo de TOI-715 b",
 "TOI-715 b целиком":"TOI-715 b por inteiro",
 "Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.":"Um planeta das medições a um mundo vivo: clima, água, chance de vida e espectro para o JWST.",
@@ -1548,7 +1545,9 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Anel verde: a água pode ser líquida",
 "Ширина диска на вид":"Largura aparente",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Não se sabe onde a nave está agora: as órbitas recentes não carregaram",
-"не работает":"fora de serviço"
+"не работает":"fora de serviço",
+"Каталог":"Catálogo",
+"Каталог всех известных экзопланет":"Catálogo de todos os exoplanetas conhecidos"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
