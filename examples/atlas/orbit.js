@@ -41,7 +41,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  * Slots and what they may change (names of a layer's own begin with the layer's name: iceCrack, uIceDrift):
  *   height.head
  *   height.octave  once per octave k, wavelength lam, weight w (0 where the tile is too coarse), lattice place x (turned
- *                  by r), noise nz, slope g: change add, the metres of this octave, and rockM, cav, tint
+ *                  by r; its cell is `cell`, not uCell[k]), noise nz, slope g: change add, the metres of this octave, and rockM, cav, tint
  *   height.land    after the octaves, land and shore: coarse (waves over 100 m) and fine, metres
  *   height.end     last, everywhere, the open sea too (coarse below 0)
  *   color.head, color.water (col, mat, N of a sea pixel), color.land (col, mat, before the snow), color.end
@@ -104,6 +104,7 @@ vec2 mapAt(vec3 d,vec3 n){
 const HEIGHT_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform vec2 uFracH,uFracL; uniform vec2 uSize;
 uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
+uniform ivec3 uCellW[${OCT}]; uniform vec3 uFracW[${OCT}]; uniform vec3 uWarp[9]; uniform float uWarpOn;   // the same places moved by the warp, and what is left of the warp over a small tile
 uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uTreeH,uAirless,uFlat; uniform vec4 uProbe; uniform uint uSeed;
 layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
 const float L0=${L0}.;
@@ -154,8 +155,9 @@ void main(){
     vec3 ga=g, gb=g;                                             // slopes one and two octaves back: they turn more slowly
     for(int k=0;k<uOct;k++){
       float lam=L0/exp2(float(k)); float w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break;
-      mat3 r=rot(k); vec3 x=uFrac[k]+r*(P+warp)/lam; uint s=uSeed+uint(k)*7u;
-      vec4 nz=noised(uCell[k],x,s); vec3 dn=transpose(r)*nz.yzw;
+      if(k==2&&uWarpOn>0.){ vec3 a=vec3((t.x*2.-1.)*(t.x-1.),4.*t.x*(1.-t.x),t.x*(2.*t.x-1.)), b=vec3((t.y*2.-1.)*(t.y-1.),4.*t.y*(1.-t.y),t.y*(2.*t.y-1.)); warp=vec3(0); for(int i=0;i<9;i++) warp+=uWarp[i]*a[i%3]*b[i/3]; }
+      ivec3 cell=uCellW[k]; mat3 r=rot(k); vec3 x=uFracW[k]+r*(P+warp)/lam; uint s=uSeed+uint(k)*7u;
+      vec4 nz=noised(cell,x,s); vec3 dn=transpose(r)*nz.yzw;
       // The plain rolls, the range is rough; fields of dunes and ice are smooth at small scales.
       float small=smoothstep(400.,20.,lam);
       float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),mix(.115,.15,small),mt)*mix(1.,.45,ice)*(uAirless>0.?1.25:1.);
@@ -170,14 +172,14 @@ void main(){
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
         float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
-        if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
-      if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
+        if(cut>0.){ vec2 st=stripes(cell,x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
+      if(uCrater>0.&&lam>3.){ float cr=craters(cell,x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
-      if(sand>.25&&(k==5||k==7||k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
+      if(sand>.25&&(k==5||k==7||k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(cell,x,r*wd,k>10?1.7:1.1,s+9u);
         float crest=st.x*.5+.5; crest=mix(crest*crest,pow(crest,1.4),.5)+st.y*.13; add+=smoothstep(.3,.7,sand)*(1.-mt)*lam*(k>10?.035:.045)*relief*crest*w; }
       // Stones: more of them on bare rock, none under ice; their size is the octave's.
       if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
-        float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
+        float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(cell,x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
         if(o.x>0.){ add+=o.x*lam*w*.9; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
       /*@height.octave*/
       gb=ga; ga=g;
@@ -185,7 +187,7 @@ void main(){
     }
     // Forest: crowns as domes, close enough to see them; far away only their colour is left.
     if(uPlants>0.&&life.r>.05){ int k=int(clamp(floor(log2(L0/(uTreeM*1.7))+.5),0.,24.)); float lam=L0/exp2(float(k)), w=smoothstep(1.2,3.,lam/uTexel)*smoothstep(.0,.02,uTexel);
-      if(k<uOct&&w>0.){ mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; float gap=noised(uCell[max(k-3,0)],uFrac[max(k-3,0)]+rot(max(k-3,0))*(P+warp)/(lam*8.),77u).x;
+      if(k<uOct&&w>0.){ mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; float gap=noised(uCellW[max(k-3,0)],uFracW[max(k-3,0)]+rot(max(k-3,0))*(P+warp)/(lam*8.),77u).x;
         vec3 o=domes(uCell[k],x,normalize(r*n),211u,clamp(life.r*1.25+gap*.55,0.,1.)*(1.-smoothstep(.55,.9,length(g))),.26,.48,0.);
         if(o.x>0.){ tree=w; dome=o.z; tint=o.y; float am=uTreeH*smoothstep(0.,.10,o.x)*(.55+.9*o.x);
           for(int j=2;j<6&&k+j<uOct;j+=2){ float l2=lam/exp2(float(j)), w2=smoothstep(1.5,3.5,l2/uTexel); if(w2<=0.) break; mat3 r2=rot(k+j); vec3 q=domes(uCell[k+j],uFrac[k+j]+r2*P/l2,normalize(r2*n),221u+uint(j),.95,.36,.62,0.); am+=(q.x-.3)*l2*w2*1.1; dome+=(q.x-.3)*w2*.35*(1.-uFlat); }
@@ -504,6 +506,14 @@ const dirOf = (lat, lon) => { const a = lat * TAU / 360, o = lon * TAU / 360; re
 const latOf = d => Math.asin(clamp(d[1] / len(d), -1, 1)) * 360 / TAU, lonOf = d => Math.atan2(-d[2], d[0]) * 360 / TAU;
 const rotate = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), q = cross(k, v), d = dot(k, v) * (1 - c); return [v[0] * c + q[0] * s + k[0] * d, v[1] * c + q[1] * s + k[1] * d, v[2] * c + q[2] * s + k[2] * d]; };
 const ROT = [[[.8, .6, 0], [-.6, .8, 0], [0, 0, 1]], [[1, 0, 0], [0, .8, .6], [0, -.6, .8]], [[.6, 0, .8], [0, 1, 0], [-.8, 0, .6]]];   // columns, as in GLSL
+// The derivative of noised() in the shader, in doubles.
+function slopeOf(x, s) {
+  const c = x.map(Math.floor), w = x.map((v, i) => v - c[i]), u = w.map(v => v * v * v * (v * (v * 6 - 15) + 10)), du = w.map(v => 30 * v * v * (v * (v - 2) + 1)), out = [0, 0, 0];
+  for (let n = 0; n < 8; n++) { const o = [n & 1, n >> 1 & 1, n >> 2]; let h = Math.imul(s, 0x9E3779B1); h = Math.imul(h ^ c[0] + o[0], 0x85EBCA77); h ^= h >>> 15; h = Math.imul(h ^ c[1] + o[1], 0xC2B2AE3D); h ^= h >>> 13; h = Math.imul(h ^ c[2] + o[2], 0x27D4EB2F); h ^= h >>> 16; h = Math.imul(h, 0x165667B1) ^ h >>> 11;
+    const g = [h & 1023, h >>> 10 & 1023, h >>> 20 & 1023].map(v => v / 1023 * 2 - 1), v = g[0] * (w[0] - o[0]) + g[1] * (w[1] - o[1]) + g[2] * (w[2] - o[2]), f = o.map((b, i) => b ? u[i] : 1 - u[i]), e = o.map((b, i) => b ? du[i] : -du[i]);
+    out[0] += g[0] * f[0] * f[1] * f[2] + v * e[0] * f[1] * f[2]; out[1] += g[1] * f[0] * f[1] * f[2] + v * f[0] * e[1] * f[2]; out[2] += g[2] * f[0] * f[1] * f[2] + v * f[0] * f[1] * e[2]; }
+  return out.map(v => v * 1.5);
+}
 const rotK = (k, p) => { const m = ROT[k % 3]; return [0, 1, 2].map(i => m[0][i] * p[0] + m[1][i] * p[1] + m[2][i] * p[2]); };
 function mul(a, b) { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; }
 function invert(m) { // general 4x4
@@ -757,10 +767,19 @@ class View {
     if (t.n0) return t; const n = t.n0 = unit(t.q0), w = this.g.width, h = w / 2, u = ((Math.hypot(n[0], n[2]) < 1e-9 ? 0 : Math.atan2(-n[2], n[0])) / TAU + .5) * w - .5, v = (.5 - Math.asin(clamp(n[1], -1, 1)) / Math.PI) * h - .5;
     t.bh = [Math.floor(u), Math.floor(v)]; t.fh = [u - t.bh[0], v - t.bh[1]]; const u2 = (u + .5) / 2 - .5, v2 = (v + .5) / 2 - .5; t.bl = [Math.floor(u2), Math.floor(v2)]; t.fl = [u2 - t.bl[0], v2 - t.bl[1]];
     t.cell = new Int32Array(OCT * 3); t.frac = new Float32Array(OCT * 3); const p = mulS(n, this.R);
-    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } } return t;
+    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } } this.warp(t, p); return t;
+  }
+  // The first two octaves push the finer ones about by kilometres. A float keeps half a millimetre of that, and the
+  // side of a stone turned it into ripples: a small tile gets the push of its corner in doubles, and its change over the tile.
+  warp(t, p) {
+    t.cellW = t.cell; t.fracW = t.frac; t.push = null; if (t.span * this.R > 100) return; const s = (this.g.seed % 100003) >>> 0;
+    const push = p => { let w = [0, 0, 0]; for (let k = 0; k < 2; k++) { const l = L0 / 2 ** k, d = slopeOf(rotK(k, add(p, w)).map(v => v / l), s + k * 7), m = ROT[k % 3]; w = w.map((v, i) => v + (m[i][0] * d[0] + m[i][1] * d[1] + m[i][2] * d[2]) * l * .05); } return w; };
+    const w0 = push(p), q = add(p, w0); t.push = new Float32Array(27); t.cellW = t.cell.slice(); t.fracW = t.frac.slice();
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) push(mulS(unit(add(add(t.q0, t.U, i / 2 * t.span), t.V, j / 2 * t.span)), this.R)).forEach((v, a) => { t.push[(j * 3 + i) * 3 + a] = v - w0[a]; });
+    for (let k = 2; k < OCT; k++) rotK(k, q).forEach((v, i) => { const a = v / L0 * 2 ** k, b = Math.floor(a); t.cellW[k * 3 + i] = b | 0; t.fracW[k * 3 + i] = a - b; });
   }
   where(t) { this.v3("uQ0", t.q0); this.v3("uU", t.U); this.v3("uV", t.V); this.f("uSpan", t.span); this.f("uR", this.R); this.v3("uN0", t.n0); this.f("uBase", t.base || 0); }
-  lattice(t) { const gl = this.gl, u = this.cur.u; if (u.uCell) gl.uniform3iv(u.uCell, t.cell); if (u.uFrac) gl.uniform3fv(u.uFrac, t.frac); gl.uniform1ui(u.uSeed, (this.g.seed % 100003) >>> 0); }
+  lattice(t) { const gl = this.gl, u = this.cur.u; if (u.uCell) gl.uniform3iv(u.uCell, t.cell); if (u.uFrac) gl.uniform3fv(u.uFrac, t.frac); if (u.uCellW) gl.uniform3iv(u.uCellW, t.cellW); if (u.uFracW) gl.uniform3fv(u.uFracW, t.fracW); this.f("uWarpOn", t.push ? 1 : 0); if (t.push && u.uWarp) gl.uniform3fv(u.uWarp, t.push); gl.uniform1ui(u.uSeed, (this.g.seed % 100003) >>> 0); }
   heightPass(t, texel) {
     const gl = this.gl, g = this.g, u = this.use("height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
