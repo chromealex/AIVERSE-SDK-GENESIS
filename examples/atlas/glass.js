@@ -18,7 +18,7 @@ const brands=navigator.userAgentData&&navigator.userAgentData.brands||[],bends=b
 const NS='http://www.w3.org/2000/svg',seen=new WeakMap();let defs=null,n=0;
 // Where each point of the block looks from: nowhere else in the middle, towards the middle near the rim, like the edge of a lens.
 function chart(w,h,r){
-  const c=document.createElement('canvas'),W=c.width=Math.ceil(w/2),H=c.height=Math.ceil(h/2),g=c.getContext('2d'),im=g.createImageData(W,H),rim=Math.min(20,w/3,h/3);r=Math.min(r,w/2,h/2);
+  const c=document.createElement('canvas'),W=c.width=Math.ceil(w/2),H=c.height=Math.ceil(h/2),g=c.getContext('2d',{willReadFrequently:true}),im=g.createImageData(W,H),rim=Math.min(20,w/3,h/3);r=Math.min(r,w/2,h/2);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const px=(x+.5)/W*w-w/2,py=(y+.5)/H*h-h/2,qx=Math.abs(px)-w/2+r,qy=Math.abs(py)-h/2+r,out=qx>0&&qy>0,l=out?Math.hypot(qx,qy):Math.max(qx,qy);
     const k=Math.pow(Math.min(1,Math.max(0,1-(r-l)/rim)),2.2),nx=out?qx/l:+(qx>qy),ny=out?qy/l:+(qx<=qy),i=(y*W+x)*4;

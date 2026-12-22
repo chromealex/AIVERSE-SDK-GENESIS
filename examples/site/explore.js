@@ -135,13 +135,24 @@ function sets(){$('#sets').innerHTML=[['solar','Солнечная систем�
 $('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;set=b.dataset.set;sets();const id=set==='solar'?'earth':S.lead;wheel.fill(sorted(set),id);choose(worlds.find(w=>w.id===id));});
 
 // ---- the world itself -----------------------------------------------------------
+<<<<<<< HEAD
 const sky=$('#sky'),still=$('#still');let scene=null,mine=0;   // all worlds in one scene on AIVERSE (scene.js)
 let live=document.createElement('canvas');sky.append(live);
+=======
+const sky=$('#sky'),still=$('#still');let view=null,solar=null,moon=null,mine=0;
+// Viewers whose first world is still loading: another choice meanwhile goes to the same viewer, a second one would draw behind it for ever.
+const made={};
+let live=document.createElement('canvas');const other=document.createElement('div');other.hidden=true;sky.append(live,other);
+>>>>>>> origin/main
 // The browser took the picture away, as phones do when memory runs out: the still planet comes back and the world is opened again,
 // lighter (GENESIS_LITE). If that is not enough either, a word about it.
 sky.addEventListener('webglcontextlost',e=>{if(e.target.width<200||!e.target.offsetWidth)return;sky.classList.remove('on');if(now&&now.still)still.hidden=false;const first=!window.GENESIS_LITE;window.GENESIS_LITE=true;
   if(!first){const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');$('#cap').textContent=t;spots.hidden=false;say(t);return;}
+<<<<<<< HEAD
   setTimeout(()=>{try{if(scene)scene.dispose();}catch(q){console.warn(q);}scene=landed=null;const c=document.createElement('canvas');live.replaceWith(c);live=c;if(now)land(now);},400);},true);
+=======
+  setTimeout(()=>{for(const v of [moon,view,solar])try{if(v)v.dispose();}catch(q){console.warn(q);}moon=view=solar=landed=null;made.view=made.solar=null;const c=document.createElement('canvas');live.replaceWith(c);live=c;other.replaceChildren();if(now)land(now);},400);},true);
+>>>>>>> origin/main
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside||thin())return a;const k=(p,q)=>p+(q-p)*aside;return {x:k(a.x,1),y:k(a.y,.52),radius:k(a.radius,.42)};}
 function middle(){
@@ -177,7 +188,7 @@ function clock(t=scene&&scene.timing){const e=clockBox;box2();e.hidden=!t||!t.te
 // A small globe with the place under the camera (here.js); a press goes back up over it. It lives on the page, whatever draws the world.
 let here=null,hereOf='';
 function locate(s,near){
-  const e=$('#here'),w=now.tiny?host:now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft';if(e.hidden===on)e.hidden=!on;if(!on)return;
+  const e=$('#here'),w=now.tiny?ground(now):now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft';if(e.hidden===on)e.hidden=!on;if(!on)return;
   if(!here){if(here===null){here=0;need('here.js').then(()=>{here=window.GenesisHere(e);hereOf='';}).catch(x=>console.warn(x));}return;}
   if(hereOf!==w.id){hereOf=w.id;const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
   here.move(s);
@@ -210,6 +221,7 @@ const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
 let landed=null;                            // the world the scene has come to
 // The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
 let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(!now)return;chart.show(now);if(now.set==='far'&&!now.ly){for(const w of worlds)if(w.set==='far')w.ly=window.GenesisGalaxy.where(w).ly;if(now.ly&&goal)gauges({...now},300);}}).catch(e=>console.warn(e));
+<<<<<<< HEAD
 function glance(){if(!scene)return;if(scene.state().galaxy>.5)scene.home();else scene.view.go({distance:1.2e21,fly:true});}
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 async function bring(w){
@@ -223,6 +235,39 @@ async function bring(w){
     landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});
   }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
+=======
+async function glance(){
+  const w=landed,me=mine;if(!w||w!==ground(now)||!S.solar||calm||flight&&flight.flying)return;
+  try{await wings();if(me!==mine)return;if(moon){moon.dispose();moon=null;}const v=active();box.classList.remove('near');if(!await aloft(v,()=>me!==mine))return;if(await flight.leave(v,w,w,true)&&me===mine){v.home();await flight.arrive(v,w);}if(w.id==='moon'&&me===mine)dock(me);}catch(e){console.warn(e);if(flight)flight.stop();}
+}
+// From close to the ground the view itself goes up first: the flight sets off from the overview, with nothing cut out.
+async function aloft(v,off){
+  if(!v||!v.rise||v.state().orbit||flight.away(v)||document.hidden)return true;v.rise(true);
+  for(const end=performance.now()+4500;performance.now()<end&&!v.state().orbit;){await new Promise(ok=>setTimeout(ok,30));if(off())return false;}return true;
+}
+// The first planet with ground stops the page for seconds while the driver builds its programs: under its picture that is a wait, in a flight a freeze.
+// The scene of the flight needs a picture of its own, more than a second to open: until it stands ready the world just changes.
+let ready=false;const smoothly=w=>ready&&!!(window.GenesisOrbit&&window.GenesisOrbit.primed||w.solar&&solar&&!solar.globular(w.solar));
+async function bring(w){
+  tellAll('genesis:leave',{world:w});
+  const me=++mine,a=anchor(),was=landed;box.classList.remove('near');$('#home').hidden=true;
+  if(moon){moon.dispose();moon=null;}let trip=false;if(S.solar&&was&&!calm&&!arrive&&smoothly(w))try{await wings();if(me!==mine)return;const v=was.solar?solar:view;if(!flight.flying&&!await aloft(v,()=>me!==mine))return;trip=await flight.leave(v,was,w);}catch(e){console.warn(e);}if(me!==mine)return;if(!trip&&flight)flight.stop();if(trip){box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;}
+  sky.classList.remove('on');still.hidden=trip||!w.still;if(w.still)still.src=w.still;lay();
+  try{
+    if(!w.solar){
+      if(!window.GenesisOrbit)await need('atlas/orbit.js');if(me!==mine)return;other.hidden=true;live.hidden=false;
+      if(view||made.view)view=await(view||made.view).show(w.maps);
+      else view=await window.GenesisOrbit.mount(live,{steady:true,onMake:v=>made.view=v,maps:w.maps,anchor:a,interactive:true,wheel:'always',onFrame:height});
+    }else{
+      await need('solar/solar.js');if(me!==mine)return;live.hidden=true;other.hidden=false;
+      if(solar||made.solar)solar=await(solar||made.solar).show(w.solar);else solar=await window.GenesisSolar.mount(other,{steady:true,onMake:v=>made.solar=v,body:w.solar,anchor:a,interactive:true,panel:box,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,listed:id=>!!inSight(id)||wheel.has(id),onPick:async id=>{const x=inSight(id);if(x)choose(x);else if(!await go(id)&&window.GenesisCraft)window.GenesisCraft.card(id);},onHover:tell,onLive:clock});
+    }
+    if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
+    if(trip)await flight.arrive(v,w);if(me!==mine)return;if(trip)height(v);landed=w;if(arrive){v.go({...arrive,hour:11});arrive=null;}
+    const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js'].filter(Boolean);if(extra.length)Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e)))).then(()=>{if(me===mine)tellAll('genesis:land',{world:w,view:v,sky,spots});});else tellAll('genesis:land',{world:w,view:v,sky,spots});if(w.id==='moon')dock(me);
+    if(S.solar&&!calm&&!ready)setTimeout(()=>wings().then(()=>flight.prepare()).then(()=>{ready=true;}).catch(e=>console.warn(e)),1200);
+  }catch(e){console.warn(e);if(flight)flight.stop();$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
+>>>>>>> origin/main
 }
 const active=()=>scene;
 // + and −: a press is a step, a held button goes on until it is let go, down through the surface of a sea and up again.
