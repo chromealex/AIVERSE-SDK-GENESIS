@@ -199,8 +199,9 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
             return;
         }
         const Area kind=layer=="water" ? text(a[1])=="physical" ? NoArea : Water : pick(areas,name,NoArea); if (kind==NoArea) return;
+        const bool flows=kind==Water && (text(a[1])=="river" || text(a[1])=="canal" || name=="river" || name=="canal" || name=="dock");
         std::vector<Patch> all; bool skip=false;
-        for (const auto& l:lines) { if (l.size()<3) continue; const bool outer=area2(l)>0; if (outer || (all.empty() && !skip)) { auto e=clipped(l); skip=e.size()<3; if (!skip) { all.emplace_back(); all.back().kind=kind; all.back().rings.push_back(std::move(e)); } } else if (!skip) { auto e=clipped(l); if (e.size()>=3) all.back().rings.push_back(std::move(e)); } }
+        for (const auto& l:lines) { if (l.size()<3) continue; const bool outer=area2(l)>0; if (outer || (all.empty() && !skip)) { auto e=clipped(l); skip=e.size()<3; if (!skip) { all.emplace_back(); all.back().kind=kind; all.back().flows=flows; all.back().rings.push_back(std::move(e)); } } else if (!skip) { auto e=clipped(l); if (e.size()>=3) all.back().rings.push_back(std::move(e)); } }
         double whole=0; for (const auto& l:lines) whole+=area2(l);
         for (auto& p:all) found.push_back({std::fabs(whole),std::move(p)});
     });
