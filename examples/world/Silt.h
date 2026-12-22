@@ -34,7 +34,7 @@ public:
     /// A stir: place and push in the body's axes, metres and metres a second; amount: 1 is a strong stroke of a fin over mud.
     struct Stir { Vec at, push; double amount=1, size=.15; int kind=0; };
 
-    explicit Silt(int most=3000) : most_(most) { grains_.reserve(std::size_t(most)); }
+    explicit Silt(int most=3000) : most_(most), heavy_(3000.f/float(most)) { grains_.reserve(std::size_t(most)); }
     bool empty() const { return grains_.empty(); }
     const std::vector<Grain>& grains() const { return grains_; }
     const std::vector<Whirl>& whirls() const { return whirls_; }
@@ -62,7 +62,7 @@ public:
         spot(-1.45,.22*left,2.6*std::min(pace,4.)*(.35+hard),along*(-.25*pace)+side*(left*(.25+.2*pace))+up*(.22+.22*pace),.20);
         // The body pushes water before it and to the sides: thin wisps ahead, where one sees them.
         const double arm=std::sin(stroke_*2*planet::kPi*.5+1), hand=arm>0 ? 1 : -1;
-        spot(1.25+.5*luck(),(.35+.5*luck())*hand,.85*std::min(pace,4.)*std::pow(std::fabs(arm),2.),along*(.45*pace)+side*(hand*(.18+.14*pace))+up*(.12+.10*pace),.15);
+        spot(1.5+.7*luck(),(.30+.6*luck())*hand,1.7*std::min(pace,4.)*std::pow(std::fabs(arm),2.),along*(.45*pace)+side*(hand*(.18+.14*pace))+up*(.16+.13*pace),.17);
         // Down onto the bed: all of it goes out in a ring.
         if (sink>.25) { const double a=luck()*2*planet::kPi, r=.3+.5*luck(); const Vec o=along*std::cos(a)+side*std::sin(a); spot(.7+std::cos(a)*r,std::sin(a)*r,3*sink,o*(.5*sink+.2)+up*.22,.18); }
         // Whirls: a roll under each stroke of a fin, and a ring's worth where one stops or turns.
@@ -88,7 +88,7 @@ public:
             // Sizes of grains: fine sand falls 1 to 6 cm a second and what is as fine as mud stays; mud falls a millimetre a second and less.
             if (s.kind==0) { g.fall=float(d<.3 ? .002+.004*luck() : .012+.05*luck()); g.life=float(d<.3 ? 14+16*luck() : 7+7*luck()); g.mass=d<.3 ? .55f : 1.f; }
             else { g.fall=float(.0004+.0022*luck()); g.life=float(28+45*luck()); g.mass=s.kind==2 ? .8f : 1.15f; }
-            g.kind=float(s.kind); g.size=float(.07+.07*luck());
+            g.kind=float(s.kind); g.size=float(.07+.07*luck()); g.mass*=heavy_;      // fewer grains, each stands for more
             if (int(grains_.size())<most_) grains_.push_back(g); else { grains_[next_]=g; next_=(next_+1)%grains_.size(); }      // the oldest places first
         }
     }
@@ -143,7 +143,7 @@ public:
     }
 
 private:
-    int most_; std::size_t next_=0, turn_=0, tick_=0; std::vector<Grain> grains_; std::vector<Whirl> whirls_; std::vector<float> field_;
+    int most_; float heavy_=1; std::size_t next_=0, turn_=0, tick_=0; std::vector<Grain> grains_; std::vector<Whirl> whirls_; std::vector<float> field_;
     Vec origin_{}, east_, up_, north_; V last_{}, speed_{}; bool known_=false; double stroke_=0, beat_=0, owed_=0; std::uint32_t seed_=12345; float east2_=.93f, north2_=.37f;
 
     double luck() { seed_=seed_*1664525u+1013904223u; return (seed_>>8)/16777216.; }

@@ -2,6 +2,8 @@
 // length of a frame; the fish of a school turn one after another, keep apart and flee; nobody comes into being in front of the eye.
 #include "Dive.h"
 #include "SeaLife.h"
+#include "Silt.h"
+#include <chrono>
 #include <cstdio>
 #include <random>
 
@@ -99,4 +101,24 @@ void levels() {
     check(true,"the share of a level survives");
 }
 
-int main() { flight(); school(); levels(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
+// What a swimmer raises: more when low and fast, next to nothing over rock, sand down again in seconds and mud not.
+void clouds() {
+    constexpr double R=6371000; const Vec from=genesis::planet::direction(20,-50), up=genesis::planet::normalize(from), way=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up));
+    struct End { double mass=0, high=0, later=0; bool sound=true; };
+    const auto swim=[&](double gap, double pace, SiltBed kind, double wait) {
+        Silt s; kind.height=-20; const auto bed=[&](Vec) { return kind; }; Silt::Sea sea; sea.bed=[](Vec) { return -20.; }; End e; double t=0; Vec eye=up*(R-20+gap);
+        const auto all=[&] { double m=0; for (const auto& g:s.grains()) m+=g.mass*(1-g.age/g.life); return m; };
+        for (;t<4;t+=1/60.) { eye=genesis::planet::normalize(eye+way*(pace/60))*(R-20+gap); s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); }
+        e.mass=all(); for (const auto& g:s.grains()) { e.high=std::max(e.high,double(g.at.y-g.floor)); e.sound&=std::isfinite(g.at.x+g.at.y+g.at.z) && g.at.y>=g.floor-.01; }
+        for (;t<4+wait;t+=1/60.) { s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); } e.later=all(); return e; };
+    const End sand=swim(.6,1.6,{},15), high=swim(2.5,1.6,{},0), slow=swim(.6,.4,{},0), rock=swim(.6,1.6,{0,1,0},0), mud=swim(.6,1.6,{0,0,1},15), still=swim(.6,0,{},0);
+    std::printf("raised over sand %.0f (%.1f m high, %.0f after 15 s), from 2.5 m %.0f, slowly %.0f, over rock %.0f, over mud %.0f (%.0f after 15 s)\n",sand.mass,sand.high,sand.later,high.mass,slow.mass,rock.mass,mud.mass,mud.later);
+    check(sand.mass>50 && sand.sound && mud.sound,"sand rises after a swimmer and never lies under the bed"); check(sand.high>.3 && sand.high<4,"to about the height of a man");
+    check(high.mass<sand.mass*.15 && slow.mass<sand.mass*.5 && still.mass==0,"the nearer and the faster, the more"); check(rock.mass<sand.mass*.15,"next to nothing over rock");
+    check(sand.later<sand.mass*.25 && mud.later>mud.mass*.4,"sand lies down in seconds, mud hangs");
+    Silt s; Silt::Stir q; q.at=from*R; q.amount=60; for (int i=0;i<200;++i) s.stir(q); Silt::Sea sea; sea.bed=[](Vec) { return 0.; }; s.step(1/60.,sea,R);
+    Silt::Box b; b.corner={-6,-1,-6}; std::vector<std::uint16_t> cells; const auto t0=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.pack(b,cells); const auto t1=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.step(1/60.,sea,R); const auto t2=std::chrono::steady_clock::now();
+    const auto ms=[](auto d) { return std::chrono::duration<double,std::milli>(d).count()/20; }; std::printf("%zu grains: lattice %.2f ms, step %.2f ms\n",s.grains().size(),ms(t1-t0),ms(t2-t1));
+}
+
+int main() { flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
