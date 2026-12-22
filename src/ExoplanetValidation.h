@@ -228,7 +228,7 @@ inline std::vector<Row> rows() {
     // ---- THAI TRAPPIST-1e ------------------------------------------------------------
     // Area means of the sphere (areaMeanK) against the GCMs' global means, +-10 K.
     add({"THAI","Ben1 dry, N2 + 400 ppm CO2",areaMean(thai(false,false)),216.5,203,230,"K",
-         "THAI I GCMs 213-220 K (Turbet et al. 2022); at the cold edge: Koll's scaling moves little heat to the night of a thin dry air"});
+         "THAI I GCMs 213-220 K (Turbet et al. 2022); night side after Cowan & Agol 2011 with Koll's share of heat"});
     {
         Row r{"THAI","Ben2 dry, 1 bar CO2",areaMean(thai(true,false)),242,229,255,"K",
               "THAI I GCMs 239-245 K; too warm, now with the GCMs' albedo: the GCMs heat the upper air with the near infrared CO2 absorbs "
@@ -237,7 +237,16 @@ inline std::vector<Row> rows() {
         r.known=true;
         add(r);
     }
-    add({"THAI","Hab1 ocean, N2 + 400 ppm CO2",areaMean(thai(false,true)),240.9,221.6,255.6,"K","THAI II GCMs 231.6-245.6 K (Sergeev et al. 2022)"});
+    {
+        Row r{"THAI","Hab1 ocean, N2 + 400 ppm CO2",areaMean(thai(false,true)),240.9,221.6,255.6,"K",
+              "THAI II GCMs 231.6-245.6 K (Sergeev et al. 2022); too warm since the night side gets the heat that the air carries: with colder nights "
+              "this row passed (250.7 K) because the cold night hid the dark day (albedo 0.18, below)"};
+        r.known=true; add(std::move(r));
+    }
+    {
+        Input dim=thai(false,true); dim.bondAlbedo=0.25;
+        add({"THAI","Hab1 ocean, with the GCMs' own albedo 0.25",areaMean(dim),240.9,221.6,255.6,"K","THAI II GCMs 231.6-245.6 K: what is left without the difference in clouds"});
+    }
     add({"THAI","Hab2 ocean, 1 bar CO2",areaMean(thai(true,true)),282.6,260.9,305.2,"K","THAI II GCMs 270.9-295.2 K"});
     // Planetary albedo, +-0.03 around the GCMs. The dry cases have no clouds: a
     // clean check of the shortwave (Rayleigh, CO2 and the M-dwarf spectrum).

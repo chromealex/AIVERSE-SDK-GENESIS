@@ -140,6 +140,14 @@ try {
   await page.locator('.genesis-atlas').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(outDir, 'exoplanet-atlas-odds.png') });
+  // Evidence labels from the atlas ensemble: a label per reason, shares of runs, other bodies.
+  if (await count('.genesis-atlas .genesis-reasons .genesis-ev-label[data-level]') < 3) fail('atlas reasons should carry evidence labels');
+  if (await count('.genesis-atlas .genesis-ev-bar') < 2) fail('atlas reasons should show shares of runs');
+  if (await count('.genesis-atlas .genesis-variants li') < 2) fail('atlas card should list other bodies for the niche');
+  if (await count('.genesis-atlas [data-drawn]') !== 1) fail('atlas card should say what is drawn');
+  await page.locator('.genesis-atlas .genesis-reasons').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(outDir, 'exoplanet-evidence.png') });
   // The honest chance of life (odds): Earth is observed, conditions and the chance stay apart,
   // the assumption is on screen, and nothing claims a flat 100 %.
   await page.waitForSelector('[data-chance="ready"] [data-level="animals"]', { timeout: 240000 });

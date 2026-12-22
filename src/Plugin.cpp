@@ -1221,7 +1221,7 @@ Value planetWorld(const exoplanet::Planet& p,const design::Brief& b,const std::s
              .set("estimated",Value::boolean_(true));
     evolution::Settings history{b.seed,design::evolutionEpochs};
     const auto fauna=animals ? evolveAnimals(e,history) : Animals{};
-    auto vegetation=plants ? plantplan::flora(e) : std::vector<plantplan::Plan>{};
+    auto vegetation=plants ? exoplanet::reply::flora(p) : std::vector<plantplan::Plan>{};
     if (!p.landPlants) for (auto& v : vegetation) if (v.layer!=plantplan::Layer::aquatic) { v.viable=false; v.coverPermille=0; }
     auto creatures=Value::array();
     if (animals) {

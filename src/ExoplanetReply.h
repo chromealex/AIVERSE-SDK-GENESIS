@@ -316,13 +316,25 @@ inline Value biomes(const Planet& p) {
     return a;
 }
 
+// The plants of the whole planet. Its mean temperature stands for the land; the
+// water plants live where the sea is open, which on a planet frozen on average
+// (a locked one, a snowball's edge) is the producers' belt, not the mean.
+inline std::vector<plantplan::Plan> flora(const Planet& p) {
+    auto v=plantplan::flora(p.env);
+    if (!p.liquidWater || p.env.temperature_C>=0) return v;
+    auto sea=p.env;
+    sea.temperature_C=bodyplan::I(std::llround(p.biochemistry.beltC));
+    for (auto& x : v) if (x.layer==plantplan::Layer::aquatic) x=plantplan::design(x.layer,sea);
+    return v;
+}
+
 inline Value life(const Planet& p,const Options& o) {
     auto l=Value::object();
     l.set("stage",Value::string(name(p.stage)));
     if (p.stage==Stage::none) return l;
     l.set("microbes",microbes(p));
     if (p.stage<Stage::plants) return l;
-    auto flora=plants(plantplan::flora(p.env));
+    auto flora=plants(reply::flora(p));
     if (!p.landPlants) {
         auto sea=Value::array();
         for (const auto& x : flora.arr) if (x["layer"].str()=="aquatic") sea.push(x);
@@ -1053,6 +1065,18 @@ inline std::string reply(const std::string& args) {
         const auto t=lifeless::twin(in);
         if (vapour) main.set("water",waterValue(&t,in,p));
         if (o.lifeless) main.set("lifeless",lifelessValue(t,o));
+        // The climate counts the oxygen of photosynthesis only. In a thick CO2 air
+        // starlight alone leaves more than a young biosphere does: both are given.
+        if (t.solved[lifeless::living] && !known(in.oxygenPpm)) for (auto& [k,v] : main.obj) if (k=="derived") {
+            const double made=value(p,"oxygenPermille"), all=1000*t.o2.live;
+            auto x=Value::object();
+            x.set("value",Value::number(number(all))).set("source",Value::string("derived")).set("unit",Value::string("permille"))
+             .set("how",Value::string("oxygen at the ground with the chemistry of starlight (the `lifeless` key's column with life): that of photosynthesis where it is over 10 ppm, else what CO2 split by ultraviolet leaves"));
+            v.set("oxygenChemistryPermille",std::move(x));
+            if (all>2*made && all>1e-3) for (auto& [n,list] : main.obj) if (n=="notes") list.push(Value::string(
+                "Photosynthesis would leave "+number(1000*made)+" ppm of oxygen by now, starlight splitting CO2 "+number(1000*all)+
+                " ppm: this trace is not a sign of life. It is far below what an ozone layer or animals need, so the verdict is the same."));
+        }
         if (o.spectrum) main.set("spectrum",spectrumValue(t,in,o));
     }
     if (o.minds) main.set("minds",minds::json(minds::assess(in)));

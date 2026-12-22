@@ -5,15 +5,17 @@
 //   planet_game '{"planet":"kepler-452b"}'   any `world` request: a catalogue planet, a preset, your own keys
 //
 // Keys: WASD walk, 1..5 planets (Earth, Kepler-452b, your heavy hot world, Kepler-442b at 9 Gyr, red star),
-// N new seed, C camera close / far. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures), PLANET_GAME_CLOSE=1 near camera,
-// PLANET_GAME_DISTANCE=metres far camera distance (default 26),
+// N new seed, C camera close / far, H planet window. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures),
+// PLANET_GAME_CLOSE=1 near camera, PLANET_GAME_DISTANCE=metres far camera distance (default 20), PLANET_GAME_HUD=0 no window,
 // AIVERSE_SCREENSHOT / AIVERSE_EXIT_AFTER_FRAMES as for any AIVERSE app.
 //
-// Everything GENESIS-specific is in src/Kit.h: kit::read (reply -> plans), kit::bakeAnimal / bakePlant
-// (plan -> GLB with clips), kit::species + kit::config (living::World), kit::Animator (behaviour -> clip).
+// Everything GENESIS-specific is in src/Kit.h: kit::read (reply -> plans), kit::bakeAnimal / bakePlant /
+// bakePlayer (plan -> GLB with clips, on worker threads here), kit::species + kit::config (living::World), kit::Animator (behaviour -> clip).
 // Assumptions: rolling ground with a lake from a sine field (replace with your terrain: the living world
-// only needs a height function and a sea level); plants are static tubes (trees with leaf clumps) scattered by layer cover.
+// only needs a height function and a sea level); plants are static, trees and bushes scattered by layer cover, ground
+// plants in a ring around the player. The sky and light are the planet's own air (examples/scene/Atmosphere.h).
 #include "Kit.h"
+#include "Atmosphere.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
@@ -25,6 +27,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <future>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -56,9 +60,25 @@ std::string withSeed(std::string request,int seed) {
 // Ground: gentle hills around a lake at the origin. The living world reads the same function.
 float height(float x,float z) {
     const float r=std::sqrt(x*x+z*z);
-    return 2.2f*std::sin(x*.031f)*std::cos(z*.027f)+1.4f*std::sin((x+z)*.053f)-4.5f*std::exp(-r*r/(55.f*55.f))+1.2f;
+    const float far=std::clamp((r-190.f)/500.f,0.f,1.f);   // hills around the playable land close the horizon
+    return 2.2f*std::sin(x*.031f)*std::cos(z*.027f)+1.4f*std::sin((x+z)*.053f)-4.5f*std::exp(-r*r/(55.f*55.f))+1.2f+
+           far*(38.f+16.f*std::sin(x*.0071f+1)*std::cos(z*.0083f)+7.f*std::sin((x-z)*.019f));
 }
-constexpr float kSea=0, kHalf=170;
+constexpr float kSea=0, kHalf=170, kLand=1100;   // playable half size, drawn half size
+float3 normal(float x,float z) {
+    return render::normalize(float3{height(x-.5f,z)-height(x+.5f,z),1,height(x,z-.5f)-height(x,z+.5f)});
+}
+// Smooth random patches 0..1 (value noise), for uneven ground.
+float patches(float x,float z) {
+    const auto at=[](int i,int j) {
+        std::uint32_t h=std::uint32_t(i)*374761393u+std::uint32_t(j)*668265263u;
+        h=(h^(h>>13))*1274126177u;
+        return float((h^(h>>16))&0xffffu)/65535.f;
+    };
+    const float fx=std::floor(x), fz=std::floor(z), u=x-fx, v=z-fz, a=u*u*(3-2*u), b=v*v*(3-2*v);
+    const int i=int(fx), j=int(fz);
+    return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+}
 
 uint32_t rgb(std::array<float,3> c,float k=1) {
     auto e=[&](float v) { return std::pow(std::clamp(v*k,0.f,1.f),1/2.2f); };
@@ -70,6 +90,20 @@ struct Body {            // one baked species or plant layer on the GPU
     animate::Library lib;
     kit::Body baked;
     float ground=0, centreX=0, centreZ=0;
+};
+
+// A planet's bodies, baked on worker threads while the window keeps drawing.
+struct Baking {
+    kit::Planet planet;
+    std::vector<std::future<kit::Body>> animals, plants;
+    std::future<kit::Body> player;
+    std::size_t total() const { return animals.size()+plants.size()+1; }
+    std::size_t done() const {
+        const auto ready=[](const std::future<kit::Body>& f) { return f.wait_for(std::chrono::seconds(0))==std::future_status::ready; };
+        std::size_t n=ready(player);
+        for (const auto* list:{&animals,&plants}) for (const auto& f:*list) n+=ready(f);
+        return n;
+    }
 };
 
 std::unique_ptr<Body> upload(gfx::Device& dev,kit::Body baked,const std::string& name) {
@@ -97,14 +131,19 @@ struct App {
     std::unique_ptr<platform::InputFlowAdapter> adapter;
     gfx::Device* dev=nullptr;
     render::Camera cam;
-    render::Mesh ground, water, you;
+    render::Mesh ground, water;
     std::string request=kPlanets[0], status="asking GENESIS...", pending;
     int seed=7;
-    bool waiting=false, autopilot=false, close=false;
-    float far=26;
+    bool waiting=false, autopilot=false, close=false, window=true, framed=false;
+    float distance=20;
 
     kit::Planet planet;
     std::vector<std::unique_ptr<Body>> animals, plants;   // animals[i] draws planet.animals[i]
+    std::unique_ptr<Body> figure;                         // the player
+    std::optional<Baking> baking;
+    genesis::sky::Air air;
+    float facing=0;
+    std::map<std::pair<int,int>,render::Mesh> grass;      // blade patches near the camera
     struct Placed { int layer; float x, z, yaw, scale; };
     std::vector<Placed> flora;
     std::optional<living::World> world;
@@ -119,8 +158,7 @@ struct App {
         waiting=true;
         status="asking GENESIS...";
         plugins::call("genesis","world",withSeed(request,seed),[this](const plugins::Result& r) {
-            waiting=false;
-            if (r.ok) pending=r.data; else status=r.error;
+            if (r.ok) pending=r.data; else { status=r.error; waiting=false; }
         });
     }
 
@@ -131,25 +169,44 @@ struct App {
             }
             list->clear();
         }
+        if (figure) render::releaseModel(*dev,*figure->model);
+        figure.reset();
         world.reset();
         flora.clear();
+        for (auto& [at,m]:grass) freeMesh(m);
+        grass.clear();
     }
 
-    // The planet's reply -> bodies on the GPU, plants on the ground, a living world.
-    void build(const std::string& reply) {
-        clear();
+    // The planet's reply -> plans, and a worker thread per body. The old planet stays on screen meanwhile.
+    void bake(const std::string& reply) {
         std::string why;
-        if (!kit::read(reply,planet,&why)) { status=why; return; }
-        for (const auto& a:planet.animals) {
-            try { animals.push_back(upload(*dev,kit::bakeAnimal(a,planet,std::uint32_t(seed)),a.niche())); }
-            catch (const std::exception& e) { std::fprintf(stderr,"%s: %s\n",a.niche(),e.what()); animals.push_back(nullptr); }
-        }
-        for (const auto& p:planet.plants) {
-            try {
-                plants.push_back(upload(*dev,kit::bakePlant(p,std::uint32_t(seed),false),p.layer));
-            }
-            catch (const std::exception& e) { std::fprintf(stderr,"%s: %s\n",p.layer.c_str(),e.what()); plants.push_back(nullptr); }
-        }
+        Baking b;
+        if (!kit::read(reply,b.planet,&why)) { status=why; waiting=false; return; }
+        const auto seed32=std::uint32_t(seed);
+        for (const auto& a:b.planet.animals)
+            b.animals.push_back(std::async(std::launch::async,[a,p=b.planet,seed32] { return kit::bakeAnimal(a,p,seed32); }));
+        for (const auto& pl:b.planet.plants)
+            b.plants.push_back(std::async(std::launch::async,[pl,seed32] { return kit::bakePlant(pl,seed32,false); }));
+        b.player=std::async(std::launch::async,[p=b.planet] { return kit::bakePlayer(p); });
+        baking=std::move(b);
+    }
+
+    // Baked bodies -> the GPU, plants on the ground, a living world.
+    void build() {
+        clear();
+        planet=std::move(baking->planet);
+        const auto take=[&](std::future<kit::Body>& f,const std::string& name)->std::unique_ptr<Body> {
+            try { return upload(*dev,f.get(),name); }
+            catch (const std::exception& e) { std::fprintf(stderr,"%s: %s\n",name.c_str(),e.what()); return nullptr; }
+        };
+        for (std::size_t i=0;i<planet.animals.size();++i) animals.push_back(take(baking->animals[i],planet.animals[i].niche()));
+        for (std::size_t i=0;i<planet.plants.size();++i) plants.push_back(take(baking->plants[i],planet.plants[i].layer));
+        figure=take(baking->player,"player");
+        baking.reset();
+        waiting=false;
+        framed=false;
+        air=genesis::sky::air(planet.env);
+        if (prismaOk) prisma.setPhysicalSky(genesis::scene::atmosphere::settings(air,planet.env));
         scatter();
         terrain();
         living::Ground g;
@@ -159,7 +216,9 @@ struct App {
         c.worldM=kHalf;
         world.emplace(c,kit::species(planet),g,std::uint64_t(seed));
         player={};
-        player.x=60; player.z=-20;   // on a hill above the lake player.y=height(player.x,player.z);
+        player.x=60; player.z=-20;   // on a hill above the lake
+        player.y=height(player.x,player.z);
+        cam.target={player.x,player.y+1,player.z};
         status.clear();
         std::printf("planet_game: %s (%s), %zu animals, %zu plant layers\n",planet.name.c_str(),planet.status.c_str(),
                     planet.animals.size(),planet.plants.size());
@@ -169,46 +228,64 @@ struct App {
         std::fflush(stdout);
     }
 
-    // Plants by layer: trees and bushes by their cover, ground cover everywhere dry, aquatic in the lake.
+    // Trees and bushes by their cover, aquatic plants in the lake; ground plants: meadow().
     void scatter() {
         std::uint64_t h=std::uint64_t(seed)*0x9e3779b97f4a7c15ULL+1;
         auto rnd=[&] { h^=h<<13; h^=h>>7; h^=h<<17; return float(h>>40)/16777216.f; };
         for (std::size_t i=0;i<planet.plants.size();++i) {
             if (!plants[i]) continue;
             const auto& p=planet.plants[i];
+            if (p.layer=="ground") continue;
             const bool aquatic=p.layer=="aquatic";
-            const int want=p.layer=="canopy" ? 90 : p.layer=="shrub" ? 160 : p.layer=="ground" ? 900 : 120;
+            const int want=p.layer=="canopy" ? 260 : p.layer=="shrub" ? 320 : 120;
             const int n=int(float(want)*std::clamp(float(p.coverPermille)/1000.f,.15f,1.f));
             for (int k=0,tries=0;k<n && tries<n*20;++tries) {
                 const float x=(rnd()*2-1)*kHalf, z=(rnd()*2-1)*kHalf, y=height(x,z);
                 if (aquatic ? y>kSea-.4f : y<kSea+.3f) continue;
-                flora.push_back({int(i),x,z,rnd()*6.28f,.75f+rnd()*.5f});
+                float scale=.75f+rnd()*.5f;
+                if (aquatic) scale=std::min(scale,(kSea-y)*.95f/std::max(float(p.heightMm)*.001f,.01f));   // stays under water
+                flora.push_back({int(i),x,z,rnd()*6.28f,scale});
                 ++k;
+            }
+            // A thin forest on the hills around, for the eye only.
+            if (p.layer=="canopy") for (int k=0;k<n/2;++k) {
+                const float turn=rnd()*6.28f, away=kHalf*(1.1f+1.6f*rnd()), x=std::cos(turn)*away, z=std::sin(turn)*away;
+                if (height(x,z)>kSea+.3f) flora.push_back({int(i),x,z,rnd()*6.28f,.75f+rnd()*.5f});
             }
         }
     }
 
     void terrain() {
-        if (ground.vb.valid()) { dev->destroyBuffer(ground.vb); dev->destroyBuffer(ground.ib); }
-        if (water.vb.valid()) { dev->destroyBuffer(water.vb); dev->destroyBuffer(water.ib); }
+        freeMesh(ground);
+        freeMesh(water);
         // Soil from the ground layer's leaves where it grows, sand at the shore.
         std::array<float,3> soil{.36f,.29f,.21f}, cover=soil;
         float k=0;
         for (const auto& p:planet.plants) if (p.layer=="ground") { cover=p.leafColor; k=std::min(float(p.coverPermille)/1000.f,1.f); }
         render::MeshBuilder b;
-        const int n=96;
-        const float s=2*kHalf/float(n);
-        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-            const float x0=-kHalf+float(i)*s, z0=-kHalf+float(j)*s, x1=x0+s, z1=z0+s;
-            const float y=height(x0+s*.5f,z0+s*.5f);
-            const float shore=std::clamp((y-kSea)/1.2f,0.f,1.f);
+        // One grid, 1.5 m cells where you walk, growing toward the horizon.
+        std::vector<float> line;
+        for (float x=0,step=1.5f;x<kLand;x+=step) { line.push_back(x); if (x>kHalf) step*=1.12f; }
+        line.push_back(kLand);
+        const int half=int(line.size())-1, n=half*2;
+        const auto at=[&](int i) { return i<half ? -line[std::size_t(half-i)] : line[std::size_t(i-half)]; };
+        for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
+            const float x=at(i), z=at(j), y=height(x,z);
+            const float uneven=.6f*patches(x*.09f,z*.09f)+.4f*patches(x*.45f+31,z*.45f);
+            const float grown=k*std::clamp((y-kSea-.25f)/.9f+uneven-.5f,0.f,1.f)*(.55f+.45f*uneven);
             std::array<float,3> c;
-            for (int q=0;q<3;++q) c[std::size_t(q)]=(.55f+.25f*(1-shore))*soil[std::size_t(q)]*(1-k*shore)+cover[std::size_t(q)]*k*shore*1.2f;
-            b.color(rgb(c)).quad({x0,height(x0,z1),z1},{x1,height(x1,z1),z1},{x1,height(x1,z0),z0},{x0,height(x0,z0),z0});
+            for (std::size_t q=0;q<3;++q)
+                c[q]=(soil[q]*(1-.55f*grown)*(1-.5f*grown)+cover[q]*.45f*grown)*(.7f+.45f*uneven)*(y<kSea+.1f ? .7f : 1.f);   // shaded under plants, wet at the water
+            b.addVertex({x,y,z},normal(x,z),rgb(c));
+        }
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const std::uint32_t v=std::uint32_t(j*(n+1)+i), w=v+std::uint32_t(n)+1;
+            b.addTriangle(v,w,v+1);
+            b.addTriangle(v+1,w,w+1);
         }
         ground=b.upload(*dev);
         render::MeshBuilder w;
-        w.color(render::rgbaf({.2f,.36f,.45f,1})).quad({-kHalf,kSea,kHalf},{kHalf,kSea,kHalf},{kHalf,kSea,-kHalf},{-kHalf,kSea,-kHalf});
+        w.color(render::rgbaf({.2f,.36f,.45f,1})).quad({-kLand,kSea,kLand},{kLand,kSea,kLand},{kLand,kSea,-kLand},{-kLand,kSea,-kLand});
         water=w.upload(*dev);
     }
 
@@ -226,7 +303,7 @@ struct App {
         };
         const K digits[5]={K::Num1,K::Num2,K::Num3,K::Num4,K::Num5};
         for (int i=0;i<5;++i) press("Planet"+std::to_string(i),digits[i]);
-        press("Seed",K::N); press("Camera",K::C);
+        press("Seed",K::N); press("Camera",K::C); press("Window",K::H);
         input.registerContext(std::move(c));
         input.activateContext("Safari",0);
         adapter=std::make_unique<platform::InputFlowAdapter>(input);
@@ -234,7 +311,9 @@ struct App {
 
     void update(float dt) {
         for (const auto& e:input.update(dt)) {
-            if (e.phase!=ei::Phase::Triggered || waiting) continue;
+            if (e.phase!=ei::Phase::Triggered) continue;
+            if (e.action=="Window") window=!window;
+            if (waiting) continue;
             for (int i=0;i<5;++i) if (e.action=="Planet"+std::to_string(i)) { request=kPlanets[i]; ask(); }
             if (e.action=="Seed") { ++seed; ask(); }
             if (e.action=="Camera") close=!close;
@@ -255,6 +334,7 @@ struct App {
         }
         const float speed=1.6f/std::sqrt(std::max(planet.gravity(),.3f));   // heavier worlds, slower steps
         player.vx=mx*speed; player.vz=mz*speed;
+        if (mx!=0 || mz!=0) facing=std::atan2(mz,mx);
         acc+=dt;
         for (int i=0;i<6 && acc>=living::World::kDt;++i) {
             player.x=std::clamp(player.x+player.vx*living::World::kDt,-kHalf+5,kHalf-5);
@@ -267,7 +347,7 @@ struct App {
         if (acc>living::World::kDt) acc=0;
     }
 
-    void drawBody(const Body& b,const mat4& root,const animate::Sample* s) {
+    void drawBody(const Body& b,const mat4& root,const animate::Sample* s,render::float4 tint={1,1,1,1}) {
         const auto& m=*b.model;
         render::Pose pose;
         render::bindPose(m,pose);
@@ -279,9 +359,83 @@ struct App {
         render::ModelDraw d;
         d.model=&m;
         d.nodeWorld=&nodes;
+        d.pose=&pose;   // the face's blendshapes
+        d.tint=tint;
         // Bodies face +Z in their GLB; the living world's heading is +X: turn a quarter, stand on the feet.
         d.world=root*mat4::rotateY(1.5707963f)*mat4::translate({-b.centreX,-b.ground,-b.centreZ});
         renderer.drawModel(d);
+    }
+
+    // Grass: 4 m patches of blades in the plan's height and leaf colour, built as you walk.
+    render::Mesh grassPatch(int pi,int pj,const kit::Plant& p) {
+        constexpr float size=4;
+        render::MeshBuilder b;
+        std::uint32_t h=(std::uint32_t(pi)*73856093u^std::uint32_t(pj)*19349663u)|1u;
+        const auto rnd=[&] { h^=h<<13; h^=h>>17; h^=h<<5; return float(h>>8)/16777216.f; };
+        const float tall=std::clamp(float(p.heightMm)*.001f,.08f,1.2f);
+        const int blades=int(2200*std::clamp(float(p.coverPermille)*.001f,.05f,1.f));
+        for (int k=0;k<blades;++k) {
+            const float x=(float(pi)+rnd())*size, z=(float(pj)+rnd())*size, y=height(x,z), grow=patches(x*.3f+7,z*.3f);
+            const float high=tall*(.35f+.75f*rnd())*(.45f+.75f*grow), turn=rnd()*6.28f, lean=high*(.2f+.5f*rnd()), wide=.008f+.022f*tall;
+            const float shade=.75f+.5f*rnd();
+            if (y<kSea+.35f || rnd()>.35f+grow) continue;
+            const float3 up=normal(x,z), side{std::cos(turn)*wide,0,std::sin(turn)*wide}, over{-std::sin(turn)*lean,0,std::cos(turn)*lean};
+            const float3 root{x,y-.02f,z}, mid=root+float3{0,high*.6f,0}+over*.35f, tip=root+float3{0,high,0}+over;
+            const auto low=rgb(p.leafColor,.5f*shade), top=rgb(p.leafColor,.95f*shade);
+            // Both windings with the ground's normal: a blade is lit like the meadow it stands in.
+            const std::uint32_t v=b.addVertex(root-side,up,low);
+            b.addVertex(root+side,up,low); b.addVertex(mid-side*.8f,up,top); b.addVertex(mid+side*.8f,up,top); b.addVertex(tip,up,top);
+            for (const auto& t:{std::array<std::uint32_t,3>{0,1,2},{1,3,2},{2,3,4}}) {
+                b.addTriangle(v+t[0],v+t[1],v+t[2]);
+                b.addTriangle(v+t[2],v+t[1],v+t[0]);
+            }
+        }
+        return b.empty() ? render::Mesh{} : b.upload(*dev);
+    }
+    void freeMesh(render::Mesh& m) {
+        if (m.vb.valid()) { dev->destroyBuffer(m.vb); dev->destroyBuffer(m.ib); }
+        m={};
+    }
+
+    // The ground layer around the camera's target: grass as blades, any other form (cushions, rosettes)
+    // as its baked plants on a jittered grid.
+    void meadow() {
+        constexpr float cell=.9f, reach=26, size=4;
+        for (std::size_t l=0;l<planet.plants.size();++l) {
+            const auto& p=planet.plants[l];
+            if (p.layer!="ground" || !plants[l]) continue;
+            if (p.description.find("blades")!=std::string::npos) {
+                const float px=cam.target.x/size-.5f, pz=cam.target.z/size-.5f, ring=36/size;
+                for (auto it=grass.begin();it!=grass.end();)
+                    if (std::hypot(float(it->first.first)-px,float(it->first.second)-pz)>ring+2) { freeMesh(it->second); it=grass.erase(it); } else ++it;
+                for (int j=int(std::floor(pz-ring));j<=int(pz+ring)+1;++j) for (int i=int(std::floor(px-ring));i<=int(px+ring)+1;++i) {
+                    if (std::hypot(float(i)-px,float(j)-pz)>ring) continue;
+                    const auto [it,fresh]=grass.try_emplace({i,j});
+                    if (fresh) it->second=grassPatch(i,j,p);
+                    if (it->second.vb.valid()) renderer.drawMesh(it->second,{},{1,1,1,1},render::kDrawNoCastShadow);
+                }
+                continue;
+            }
+            const auto& b=*plants[l];
+            const float cover=std::clamp(float(p.coverPermille)*.001f,0.f,1.f);
+            const int ci=int(std::floor(cam.target.x/cell)), cj=int(std::floor(cam.target.z/cell)), n=int(reach/cell);
+            for (int j=cj-n;j<=cj+n;++j) for (int i=ci-n;i<=ci+n;++i) {
+                std::uint32_t h=std::uint32_t(i)*73856093u^std::uint32_t(j)*19349663u;
+                h=(h^(h>>13))*1274126177u; h^=h>>16;
+                const float a=float(h&255u)/255.f, c=float(h>>8&255u)/255.f, e=float(h>>16&255u)/255.f;
+                const float x=(float(i)+a)*cell, z=(float(j)+c)*cell, away=std::hypot(x-cam.target.x,z-cam.target.z);
+                const float y=height(x,z);
+                if (e>cover || away>reach || y<kSea+.35f || std::abs(x)>kHalf || std::abs(z)>kHalf) continue;
+                const float k=(.8f+.7f*a)*std::min((reach-away)*.25f,1.f);   // shrink into the ground at the edge
+                render::ModelDraw d;
+                d.model=b.model.get();
+                d.world=mat4::translate({x,y,z})*mat4::rotateY(e*40)*mat4::scale({k,k,k})*mat4::translate({-b.centreX,-b.ground,-b.centreZ});
+                d.flags=render::kDrawNoCastShadow;
+                const float v=.8f+.4f*c;
+                d.tint={v,v,v*.9f,1};
+                renderer.drawModel(d);
+            }
+        }
     }
 
     void draw() {
@@ -295,6 +449,7 @@ struct App {
             d.world=at*mat4::translate({-b.centreX,-b.ground,-b.centreZ});
             renderer.drawModel(d);
         }
+        meadow();
         living::View v;
         v.x=cam.target.x; v.y=cam.target.y; v.z=cam.target.z;
         v.heightPx=float(dev->framebufferHeight());
@@ -311,57 +466,69 @@ struct App {
                                          animate::Action(in.motion),in.motionT);
             // Bodies are baked at the plan's size; tiny crawlers are drawn three times larger to be seen.
             const float k=in.scale*(a.plan.lengthMm<60 ? 3.f : 1.f);
+            const float shade=.82f+.36f*float((in.id*0x9e3779b97f4a7c15ULL)>>56)/255.f;   // no two alike in a herd
             const float hop=s.clipA>=0 && s.clipA==b.lib.jump ? 0.f : in.hop;   // the Jump clip has the arc in it
             drawBody(b,mat4::translate({in.x,in.y+hop,in.z})*mat4::rotateY(-in.yaw)*mat4::rotateZ(std::atan(in.grade))*
-                     mat4::scale({k,k,k}),&s);
+                     mat4::scale({k,k,k}),&s,{shade,shade,shade,1});
         }
-        renderer.drawMesh(you,mat4::translate({player.x,player.y,player.z}),{1,1,1,1});
+        if (figure) {
+            const float speed=std::hypot(player.vx,player.vz);
+            const auto s=animator.choose(figure->lib,~0ull,speed,facing,player.y,animate::Medium::ground,animate::Mood::calm,speed);
+            drawBody(*figure,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing),&s);
+        }
     }
 
     void hud() {
         ImGui::SetNextWindowPos({12,12},ImGuiCond_Always);
-        ImGui::Begin("Planet",nullptr,ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoMove);
-        if (!status.empty()) ImGui::TextUnformatted(status.c_str());
+        ImGui::SetNextWindowBgAlpha(.55f);
+        ImGui::Begin("Planet",nullptr,ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoTitleBar);
+        if (baking) ImGui::Text("growing %s: %zu of %zu bodies",baking->planet.name.c_str(),baking->done(),baking->total());
+        else if (!status.empty()) ImGui::TextUnformatted(status.c_str());
         if (world) {
             const auto& e=planet.env;
-            ImGui::Text("%s  seed %d   %.2f g  %lld C  O2 %.0f%%  %s",planet.name.c_str(),seed,planet.gravity(),
-                        (long long)e.temperature_C,float(e.oxygen_permille)*.1f,planet.status.c_str());
-            for (std::size_t i=0;i<planet.animals.size();++i) {
-                const auto& a=planet.animals[i];
-                ImGui::Text("%-8s %6.2f m  %s",a.niche(),float(a.plan.lengthMm)*.001f,a.description.c_str());
-            }
-            for (const auto& p:planet.plants)
-                ImGui::Text("%-8s %6.1f m  %s",p.layer.c_str(),float(p.heightMm)*.001f,p.description.c_str());
+            ImGui::Text("%s  seed %d  %s",planet.name.c_str(),seed,planet.status.c_str());
+            ImGui::Text("%.2f g  %lld C  O2 %.0f%%",planet.gravity(),(long long)e.temperature_C,float(e.oxygen_permille)*.1f);
+            for (const auto& a:planet.animals) row(a.niche(),float(a.plan.lengthMm)*.001f,a.description);
+            for (const auto& p:planet.plants) row(p.layer.c_str(),float(p.heightMm)*.001f,p.description);
             const auto& st=world->stats();
-            ImGui::Text("alive nearby %lld  drawn %zu  alarms %lld  hunts %lld",(long long)st.animals,seen.size(),
-                        (long long)st.alarms,(long long)st.preyed);
+            ImGui::Text("alive %lld  hunts %lld",(long long)st.animals,(long long)st.preyed);
         }
-        ImGui::TextUnformatted("WASD walk  1-5 planet  N seed  C camera");
+        ImGui::TextUnformatted("WASD walk  1-5 planet  N seed\nC camera  H hide");
         ImGui::End();
+    }
+    // One line per species; its description on hover.
+    static void row(const char* name,float metres,const std::string& about) {
+        ImGui::Text("%-8s %6.2f m",name,metres);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",about.c_str());
     }
 
     void frame(gfx::Device& d,double dt) {
         plugins::pump();
-        if (!pending.empty()) { build(pending); pending.clear(); }
+        if (!pending.empty()) { bake(pending); pending.clear(); }
+        if (baking && (autopilot || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
         clock+=dt;
         update(float(dt));
         animator.tick(float(dt));
         float3 at{player.x,player.y+1,player.z};
-        if (focus) { at=at*.35f+*focus*.65f; focus.reset(); }
-        cam.target=cam.target+(at-cam.target)*(1-std::exp(-float(dt)*3));
-        cam.distance=close ? 9 : far;
+        const bool focused=focus.has_value();
+        if (focus) { at=close ? *focus : at*.35f+*focus*.65f; focus.reset(); }
+        const bool first=autopilot && focused && !framed;   // a capture starts on the herd
+        framed|=first;
+        cam.target=first ? at : cam.target+(at-cam.target)*(1-std::exp(-float(dt)*3));
+        cam.distance=close ? 7 : distance;
         cam.yaw+=float(dt)*.04f;
+        cam.pitch=.24f;   // look a little down, higher where a hill would hide the view
+        for (;cam.pitch<1.2f;cam.pitch+=.05f) { const auto e=cam.eye(); if (e.y>std::max(height(e.x,e.z),kSea)+1) break; }
         renderer.lighting=render::Lighting{};
         renderer.lighting.sunDir={.45f,.8f,.35f};
-        const float red=float(planet.env.red_permille)*.001f;   // redder stars, redder light
-        renderer.lighting.sunColor={1.f,1.25f-red*.5f,1.4f-red*.9f};
-        renderer.lighting.fogDensity=.003f;
+        genesis::scene::atmosphere::light(renderer.lighting,air,renderer.lighting.sunDir,prismaOk);   // this star through this air
         renderer.beginScene(cam,d.framebufferWidth(),d.framebufferHeight());
         if (world) draw();
         gfx::PassDesc pass;
-        pass.clearColor[0]=.55f; pass.clearColor[1]=.68f; pass.clearColor[2]=.82f;
+        const auto& fog=renderer.lighting.fogColor;   // behind the far land where the sky pass is off
+        pass.clearColor[0]=fog.x; pass.clearColor[1]=fog.y; pass.clearColor[2]=fog.z;
         if (prismaOk) { renderer.render(pass,&prisma); renderer.resolvePrisma(); } else renderer.render(pass);
-        if (guiOk) { gui.newFrame(dt); hud(); gui.render(); }
+        if (guiOk && window) { gui.newFrame(dt); hud(); gui.render(); }
     }
 
     void init(gfx::Device& d) {
@@ -374,20 +541,18 @@ struct App {
             prismaOk=true;
         }
         guiOk=gui.init(d,"");
-        cam.distance=26; cam.pitch=.42f; cam.yaw=2.2f; cam.minDistance=3; cam.maxDistance=120; cam.zFar=900;
-        render::MeshBuilder b;
-        b.color(render::rgbaf({.95f,.55f,.15f,1})).cylinder({0,0,0},.25f,1.3f,12,true);
-        b.color(render::rgbaf({.98f,.85f,.65f,1})).sphere({0,1.55f,0},.22f,8,12);
-        you=b.upload(d);
+        cam.distance=20; cam.pitch=.24f; cam.yaw=2.2f; cam.minDistance=3; cam.maxDistance=120; cam.zFar=1600;
         if (const char* a=std::getenv("PLANET_GAME_AUTOPILOT")) autopilot=std::string(a)=="1";
         if (const char* a=std::getenv("PLANET_GAME_CLOSE")) close=std::string(a)=="1";
-        if (const char* a=std::getenv("PLANET_GAME_DISTANCE")) far=std::clamp(float(std::atof(a)),9.f,120.f);
+        if (const char* a=std::getenv("PLANET_GAME_DISTANCE")) distance=std::clamp(float(std::atof(a)),5.f,120.f);
+        if (const char* a=std::getenv("PLANET_GAME_HUD")) window=std::string(a)!="0";
         controls();
         plugins::configureGame(R"({"plugins":{"genesis":{}}})");
         ask();
     }
 
     void shutdown() {
+        baking.reset();   // waits for the workers
         if (dev) clear();
         if (guiOk) gui.shutdown();
         if (prismaOk) prisma.shutdown();

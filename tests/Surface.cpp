@@ -2,7 +2,7 @@
 // Earth keeps its brown soil, blue sea, animals, breathable air and fires; Mars is rust over polar
 // ice with no visible life and air thinner than the Armstrong limit; Venus is dark basalt under an
 // overcast orange glow with no sea and no fire; Proxima b and TOI-700 d grow plants but no animals;
-// TRAPPIST-1 e is fresh dark basalt, airless TRAPPIST-1 d space-weathered regolith; TRAPPIST-1 f an ice shell with open water on its day side;
+// TRAPPIST-1 e is fresh dark basalt, airless TRAPPIST-1 d space-weathered regolith; TRAPPIST-1 f granite and basalt by open water;
 // K2-18 b has no ground at all. Writes the looks to a file for mode parity.
 #include "ExoplanetReply.h"
 #include "Sky.h"
@@ -91,8 +91,8 @@ int main(int argc,char** argv) {
         const auto& t1d=all.at("trappist-1d").look;
         CHECK(t1d.ground==sf::Ground::regolith && t1d.minerals.albedoPermille<t1e.minerals.albedoPermille);
         const auto& t1f=all.at("trappist-1f").look;
-        // TRAPPIST-1 f keeps ~1 bar under the measured X-ray of its star: plants on soil by open water.
-        CHECK(t1f.ground==sf::Ground::soil && t1f.sea==sf::Sea::water && t1f.life==sf::Life::plants);
+        // TRAPPIST-1 f keeps ~1 bar of CO2 and Earth-like water, most of it lost or frozen: microbes by open water, bare rock.
+        CHECK(t1f.ground==sf::Ground::basalt && t1f.sea==sf::Sea::water && t1f.life==sf::Life::microbial);
         // TRAPPIST-1 g: frozen, its volcanoes build up CO2 (~4.6 bar) until it thaws, near the
         // maximum-greenhouse edge (Kopparapu et al. 2014): open water, microbes, no plants yet.
         const auto& t1g=all.at("trappist-1g").look;
