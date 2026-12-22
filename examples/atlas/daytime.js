@@ -179,7 +179,7 @@ function mount(parent,opt){
   signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
   const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},150);
   return {box,hour:turn,play,words,toStar,
-    show(world){play(false);w=world&&!/^(star|belt|ring|craft)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
+    show(world){play(false);w=world&&!/^(star|belt|ring|craft|hole|companion)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
     hide(){play(false);w=null;box.hidden=true;},
     dispose(){play(false);clearInterval(beat);box.remove();}};
 }
