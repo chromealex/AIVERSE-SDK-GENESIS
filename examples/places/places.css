@@ -1,15 +1,7 @@
-/* Places of known disasters: marks on the planet, hints under water, the list and one card. The panel itself is craft/craft.css. */
-.place-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}.explore .sky .place-layer canvas,.place-layer canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:1}.explore .sky:not(.on) .place-layer{visibility:hidden}
-.place-tag{position:absolute;left:-11px;top:-11px;width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;color:#eef3ff}.place-tag[hidden],.place-hint[hidden]{display:none}
-.place-tag::before{content:"";position:absolute;left:7px;top:7px;width:8px;height:8px;box-sizing:border-box;transform:rotate(45deg);background:#ffb59c;border:1px solid #1a0d08b0}.place-tag[data-kind=seamount]::before{background:#ff7a3c;border-color:#1a0d08b0}.place-tag[data-kind=wreck]::before{background:#8fd6ff;border-color:#06121cb0}
-.place-tag span{position:absolute;left:23px;top:-1px;padding:0 8px;font:500 13px/24px Geologica,sans-serif;white-space:nowrap;background:#0a0f1fa6;border-radius:8px;visibility:hidden}.place-tag.named span{visibility:visible}.place-tag.left span{left:auto;right:23px}
-.place-tag.on::before{width:12px;height:12px;left:5px;top:5px;background:#fff}.place-tag.on span,.place-tag:hover span{color:#0a0f1f;background:#f3f6fb}
-.place-hint{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;height:32px;padding:0 13px 0 10px;border:0;border-radius:99px;background:#06101ccc;color:#eaf4ff;font:500 14px/32px Geologica,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;pointer-events:auto}.place-hint:hover{background:#eaf4ff;color:#06101c}
-.place-hint i{width:0;height:0;border:5px solid transparent;border-left:8px solid currentColor;border-right:0}
+/* Places of known disasters: the list and one card. The panel itself is craft/craft.css. */
 .place-list button{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:8px 4px;text-align:left;border-bottom:1px solid #ffffff1f}.place-list button:hover{background:#ffffff14}.place-list b{display:block;font-weight:500;line-height:1.25}.place-list small{display:block;margin-top:2px;color:#a9b4cf;font-size:13px}
 .place-list img,.place-list i{display:none}.place-list.seen img,.place-list.seen i{display:block;flex:none;width:92px;height:62px;object-fit:contain}
 .place-acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.place-acts:empty{display:none}.place-acts button{min-height:38px;padding:0 14px;border-radius:99px;background:#ffffff1a;font-size:14px}.place-acts button:hover{background:#ffffff2e}.place-acts button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 .place-panel .craft-go{display:block;min-height:44px;margin-top:14px;padding:0 20px;font-size:15px}
-.explore.sunken .craft-layer{visibility:hidden}.explore.sunken>.daytime,.explore.sunken .thermometer,.explore.sunken>.spot,.explore.sunken .spots .craft-button:not(.place-button){display:none}.explore.crafts .spots div>.place-button{display:inline-block}
-@media(min-width:821px){.explore.sunken>.spots{left:min(360px,30vw)}}
-@media(max-width:820px){.explore.sunken>.lift,.explore.sunken.crafts>.spots,.explore.sunken>.galaxy{display:none}.explore.sunken .place-panel{height:44svh}.explore.sunken .sea-panel{top:104px}.place-hint{display:none}}
+.explore.crafts .spots div>.place-button{display:inline-block}
+@media(max-width:820px){.place-panel.deep{height:44svh}}
