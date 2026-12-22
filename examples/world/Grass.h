@@ -10,8 +10,8 @@ namespace genesis::world {
 class Grass final : public Layer {
 public:
     using Air=Herd::Air;
-    /// air, sunFrame, shadowGlsl: as for the herd; sun and sky are taken once, at the eye's feet.
-    Grass(Air air, std::function<void()> sunFrame, std::string shadowGlsl) : air_(std::move(air)), sunFrame_(std::move(sunFrame)), shade_(std::move(shadowGlsl)) {}
+    /// air, sunFrame, shadowGlsl: as for the herd; depth: level of the ground's mesh at a place; sun and sky are taken once, at the eye's feet.
+    Grass(Air air, std::function<void()> sunFrame, std::string shadowGlsl, std::function<int(int,Vec)> depth) : depth_(std::move(depth)), air_(std::move(air)), sunFrame_(std::move(sunFrame)), shade_(std::move(shadowGlsl)) {}
     const char* name() const override { return "grass"; }
     /// Share of the tufts that is drawn, for slow machines; how far they reach, metres.
     void quality(float share, float reach) { share_=share; far_=reach; }
@@ -62,6 +62,8 @@ public:
             const auto found=map_.find(key(t)); const float3 c=view.transformPoint(f.toScene(found==map_.end() ? there*length(f.eye) : found->second.middle)); const float r=float(side*.8/unit); const bool in=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r*1.6f;
             if (found==map_.end()) { missing_.push_back({f.body,t,(in ? 2 : 1)/(1+way)}); continue; }
             Patch& p=found->second; p.seen=now_; if (!in || p.row<0) continue;
+            // No tuft hangs over a ground that is still coarse.
+            const int fine=level-(way<20 ? 1 : way<45 ? 2 : 3); if (p.depth<fine && (p.depth=depth_(f.body,normalize(p.middle)))<fine) continue;
             const float3 o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; to[3]=0;
             const Vec from=f.eye-p.middle;
             for (std::size_t n=0;n<p.tufts.size();++n) { const Tuft& q=p.tufts[n]; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
@@ -91,7 +93,7 @@ public:
 private:
     static constexpr int kPatches=512, kRow=256, kList=256;
     struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[3]{}, count[3]{}; };
-    struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0; double seen=0; std::vector<Tuft> tufts; };
+    struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts; };
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }
     float keep(float d) const { const float a=1-.62f*std::clamp((d-14)/(far_*.45f),0.f,1.f), e=std::clamp((far_-d)/(far_*.35f),0.f,1.f); return a*e; }
     int pick(int kind, float turn) const { int n=0; for (const auto& m:models_) n+=int(m.kind)==kind; if (!n) return 0; int k=int(turn*97)%n; for (std::size_t i=0;i<models_.size();++i) if (int(models_[i].kind)==kind && !k--) return int(i); return 0; }
@@ -130,7 +132,7 @@ void main(){
   vec3 c=base*(v_sun*shade*(max(nl,0.0)*0.85+through)*deep+v_sky*(0.35+0.65*tall)*(0.6+0.4*N.y))+v_sun*shade*shine;
   o_color=vec4(rtsEncodeScene(c+v_haze),1.0); }
 )";
-    Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_; float share_=1, far_=85;
+    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_; float share_=1, far_=85;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     gfx::BufferHandle vb_, ib_; gfx::TextureHandle tufts_, patches_, list_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_;
 };

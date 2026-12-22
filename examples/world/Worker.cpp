@@ -1,9 +1,11 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "../planet/Heights.h"
 #include "Meadow.h"
 #include "Sheet.h"
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 #include <emscripten/emscripten.h>
@@ -13,6 +15,8 @@ using planet::Vec;
 
 namespace {
 std::vector<std::unique_ptr<planet::Surface>> bodies;
+std::vector<std::unique_ptr<planet::Heights>> heightsOf;        // by body, empty where nothing is measured finer than the map
+std::string words;
 constexpr int N=world::kGrid, W=N+3;
 double heights[W*W];
 Vec points[W*W];
@@ -39,6 +43,22 @@ EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std
     bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),mesh,std::size_t(size),{w,h,color}}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// Measured heights of a body that world_open() made, files as planet/Heights.h takes them. 0: they do not open.
+EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m, const std::uint8_t* geoid, int g) {
+    auto* ground=dynamic_cast<planet::Ground*>(bodies[std::size_t(body)].get()); if (!ground) return 0;
+    auto h=std::make_unique<planet::Heights>(120);
+    if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
+    if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
+    ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
+}
+/// Names of files a tile still waits for, one a line; empty: it may be filled.
+EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
+    words.clear();
+    if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
+    return words.c_str();
+}
+EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
+EMSCRIPTEN_KEEPALIVE int world_ice(int body, const char* name, const std::uint8_t* raw, int size) { return heightsOf[std::size_t(body)]->sheet(name,{raw,std::size_t(size)}); }
 /// Returns the number of bytes at world_grown().
 EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int level, int x, int y) {
     grown.clear();
