@@ -149,6 +149,15 @@ def holes():
     # The light has been on its way for 10.8 billion years; the place is where it stands now.
     out.append(lone('ton-618', said('TON 618', 'TON 618'), hms(12, 28, 24.9), dms(1, 31, 28, 38), 5.58e9, 4.07e10, 30, 360 * drawn('ton-618 turn'), ['disc', 'gas', 'crowd'],
         [('Ge et al., mass from C IV (2019)', 'https://arxiv.org/abs/1903.08830')], massMost=6.6e10, gas='thin', watts=4e40, outer=600, crowd=.02, group='giant'))
+    # The middle of the Perseus cluster of galaxies. Its tilt is that of the gas fifty parsecs out, that of the hot cloud at the hole is not known;
+    # the jet that comes at us goes south, across the disc. Farther than its angular size says by 1 + z.
+    out.append(lone('perseus-a', said('NGC 1275*, скопление Персея', 'NGC 1275*, Perseus Cluster'), hms(3, 19, 48.1601), dms(1, 41, 30, 42.103), 77.5e6, 8e8, 45, 158, ['disc', 'gas', 'crowd'],
+        [('Scharwächter et al., mass from the disc of gas (2013)', 'https://arxiv.org/abs/1211.6750'), ('Paraschos et al., jet and distance (2022)', 'https://arxiv.org/abs/2205.10281')], massError=2e8, massMost=1.5e9, gas='hot', outer=26, crowd=.04, group='giant'))
+    # Born on 14 September 2015 as seen from here. Its place is known only as an arc of 600 square degrees in the southern sky: it stands at the likeliest of
+    # the points of the arc in the second source. Which galaxy it is in nobody knows, so the sky around it is drawn.
+    out.append(lone('gw150914', said('GW150914, первое слияние', 'GW150914, first merger'), 83.98, -72.85, 4.27e8, 61.5, 90, 0, ['place', 'crowd'],
+        [('GWTC-2.1: mass and distance', 'https://gwosc.org/eventapi/html/GWTC-2.1-confident/GW150914/v4/'), ('Connaughton et al., arc on the sky (2016)', 'https://arxiv.org/abs/1602.03920'), ('LIGO: properties of the merger (2016)', 'https://arxiv.org/abs/1602.03840')],
+        massError=3.4, gas='none', crowd=.06, group='born'))
     # Holes that drink from their star.
     out.append(binary('cyg-x-1', said('Лебедь X-1', 'Cygnus X-1'), hms(19, 58, 21.67574), dms(1, 35, 12, 5.7845), 2220, 21.2, 5.599829, .0189, (40.6, 22.3, 31100, star), ['gas'],
         [('Miller-Jones et al. (2021)', 'https://arxiv.org/abs/2102.09091')], tilt=27.5, au=.244, massError=2.2, gas='thin', watts=2e30, outer=3e4, group='fed'))
@@ -175,7 +184,7 @@ def check(all):
     for id, source in (('gaia-bh1', 4373465352415301632), ('gaia-bh2', 5870569352746779008), ('gaia-bh3', 4318465066420528000)):
         q = next(q for q in all if q['id'] == id); ra, dec = place(source)
         assert math.hypot((ra - q['ra']) * math.cos(dec * RAD), dec - q['dec']) < 1.2 / 60, (id, ra, dec, q['ra'], q['dec'])
-    assert len({q['id'] for q in all}) == len(all) == 36
+    assert len({q['id'] for q in all}) == len(all) == 38
     for q in all:
         s = q.get('star')
         if not s: continue

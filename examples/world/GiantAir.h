@@ -47,7 +47,7 @@ public:
             k.drawn=q["drawn"].toDouble(1); k.lightning=q["lightning"].boolean(); k.measured=q["basis"].str()=="measured"; decks_.push_back(k);
         }
         if (decks_.size()<2 || decks_.size()>5) return false;
-        in_={}; if (d.has("inside")) { const auto& q=d["inside"]; for (const auto& r:q["rows"].items()) in_.rows.push_back({r[std::size_t(0)].toDouble(),r[std::size_t(1)].toDouble(),r[std::size_t(2)].toDouble()}); for (const auto& l:q["layers"].items()) in_.to.push_back(l["to"].toDouble()); in_.metal=q["metal"].toDouble(); in_.core=q["core"].toDouble(); in_.windEnds=q["windEndsKm"].toDouble(3000)*1000; }
+        in_={}; if (d.has("inside")) { const auto& q=d["inside"]; for (const auto& r:q["rows"].items()) in_.rows.push_back({r[std::size_t(0)].toDouble(),r[std::size_t(1)].toDouble(),r[std::size_t(2)].toDouble()}); for (const auto& l:q["layers"].items()) in_.to.push_back(l["to"].toDouble()); in_.metal=q["metal"].toDouble(); in_.core=q["core"].toDouble(); in_.ice=q["ice"].boolean(); in_.windEnds=q["windEndsKm"].toDouble(3000)*1000; }
         light(d.has("methane") ? d["methane"].toDouble() : .003,sunlight); return true;
     }
 
@@ -75,7 +75,7 @@ public:
         return r;
     }
     /// From where the profile ends down to the middle: published models of the structure, no spacecraft has been there. R: metres (in lengths of unit) from the centre to 1 bar.
-    struct Inside { std::vector<std::array<double,3>> rows; std::vector<double> to; double metal=0, core=0, windEnds=3e6; };
+    struct Inside { std::vector<std::array<double,3>> rows; std::vector<double> to; double metal=0, core=0, windEnds=3e6; bool ice=false; };
     const Inside& inside() const { return in_; }
     double floor(double R) const { return in_.rows.empty() ? end() : -R*.96; }
     Reading reading(double z, double R) const {

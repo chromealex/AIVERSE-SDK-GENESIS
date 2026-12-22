@@ -79,7 +79,18 @@
    {"name": "Метановые облака и дымка", "note": "Главный слой, который видно снаружи: дымка и метановый иней около 1,5 бар.", "topBar": 0.95, "baseBar": 2.2, "tau": 6, "kind": "cumulus", "cover": 0.7, "tint": [2.35, 2.1, 1.95], "absorb": [0.012, 0.004, 0.004], "basis": "measured"},
    {"name": "Облака сероводорода", "note": "Лёд сероводорода, того самого, что пахнет тухлыми яйцами. Газ над слоем измерили, сам слой рассчитан.", "topBar": 3.2, "baseBar": 7, "tau": 12, "kind": "cumulus", "cover": 0.62, "tint": [0.72, 0.8, 0.8], "absorb": [0.02, 0.012, 0.014], "basis": "mixed"},
    {"name": "Водяные облака", "note": "Где начинается этот слой, точно не знает никто: 100 бар здесь предположение.", "topBar": 45, "baseBar": 100, "tau": 60, "kind": "tower", "cover": 0.62, "tint": [0.8, 0.85, 0.93], "absorb": [0.002, 0.002, 0.002], "lightning": true, "basis": "computed"}],
+  "inside": {
+   "note": "rows: share of the radius, bar, kelvin; layers: from and to, shares of the radius. Models, nobody has been there. Pressures and heat at the borders after Militzer 2025; the shares of the radius between them are drawn by eye.",
+   "rows": [[0.9, 30000.0, 1600], [0.8, 150000.0, 1890], [0.7, 500000.0, 2300], [0.6, 1100000.0, 2700], [0.5, 2000000.0, 3100], [0.4, 3000000.0, 3500], [0.3, 4200000.0, 3900], [0.2, 5400000.0, 4200], [0, 6500000.0, 4400]],
+   "metal": 0.8, "core": 0.2, "windEndsKm": 1000, "ice": true,
+   "layers": [
+    {"name": "Горячий водород", "note": "Водород с гелием и метаном сжат и раскалён. Газ понемногу становится жидкостью, поверхности у неё нет.", "from": 1, "to": 0.8, "basis": "computed"},
+    {"name": "Водяная мантия", "note": "Горячая плотная жидкость из воды с водородом. Она проводит ток, и в ней рождается магнитное поле.", "from": 0.8, "to": 0.55, "basis": "computed"},
+    {"name": "Сжатый лёд и углерод", "note": "Вода, аммиак и метан под миллионами атмосфер. Возможно, лёд здесь горячий и проводит ток, а углерод падает алмазами.", "from": 0.55, "to": 0.2, "basis": "computed"},
+    {"name": "Возможное ядро", "note": "Камень и железо. Есть ли у Урана такое ядро, точно не знает никто.", "from": 0.2, "to": 0, "basis": "computed"}]},
   "sources": [
+   ["Строение, давление и жар внутри: Militzer 2025", "https://arxiv.org/abs/2508.16754"],
+   ["Что известно о недрах: Helled и др. 2020", "https://arxiv.org/abs/1909.04891"],
    ["Температура и давление: «Вояджер-2», Lindal и др. 1987", "https://atmos.nmsu.edu/planetary_datasets/uranus_temppres.html"],
    ["Слои дымки и облаков: Irwin и др. 2022", "https://arxiv.org/abs/2201.04516"]]},
  "neptune": {
@@ -97,7 +108,18 @@
    {"name": "Метановые облака и дымка", "note": "Слой около 2 бар прозрачнее, чем у Урана, поэтому Нептун синее.", "topBar": 1.1, "baseBar": 2.7, "tau": 6, "kind": "cumulus", "cover": 0.9, "tint": [2.85, 2.1, 1.95], "absorb": [0.012, 0.004, 0.003], "basis": "measured"},
    {"name": "Облака сероводорода", "note": "Лёд сероводорода. Слой рассчитан.", "topBar": 4.5, "baseBar": 9, "tau": 12, "kind": "cumulus", "cover": 0.6, "tint": [0.62, 0.74, 0.82], "absorb": [0.03, 0.014, 0.012], "basis": "mixed"},
    {"name": "Водяные облака", "note": "Где начинается этот слой, точно не знает никто: 100 бар здесь предположение.", "topBar": 45, "baseBar": 100, "tau": 60, "kind": "tower", "cover": 0.62, "tint": [0.8, 0.85, 0.93], "absorb": [0.002, 0.002, 0.002], "lightning": true, "basis": "computed"}],
+  "inside": {
+   "note": "rows: share of the radius, bar, kelvin; layers: from and to, shares of the radius. Models, nobody has been there. Pressures and heat at the borders after Militzer 2025; the shares of the radius between them are drawn by eye.",
+   "rows": [[0.9, 50000.0, 1410], [0.84, 150000.0, 1520], [0.7, 1000000.0, 2300], [0.6, 2000000.0, 3000], [0.5, 3400000.0, 3400], [0.4, 5200000.0, 3750], [0.25, 8200000.0, 4120], [0.1, 11800000.0, 4250], [0, 13000000.0, 4300]],
+   "metal": 0.84, "core": 0.25, "windEndsKm": 1000, "ice": true,
+   "layers": [
+    {"name": "Горячий водород", "note": "Водород с гелием и метаном сжат и раскалён. Газ понемногу становится жидкостью, поверхности у неё нет.", "from": 1, "to": 0.84, "basis": "computed"},
+    {"name": "Водяная мантия", "note": "Горячая плотная жидкость из воды с водородом. Она проводит ток, и в ней рождается магнитное поле.", "from": 0.84, "to": 0.6, "basis": "computed"},
+    {"name": "Сжатый лёд и углерод", "note": "Вода, аммиак и метан под миллионами атмосфер. Возможно, лёд здесь горячий и проводит ток, а углерод падает алмазами.", "from": 0.6, "to": 0.25, "basis": "computed"},
+    {"name": "Каменное ядро", "note": "Камень и железо, по расчёту чуть тяжелее Земли. Жар около 4000 градусов.", "from": 0.25, "to": 0, "basis": "computed"}]},
   "sources": [
+   ["Строение, давление и жар внутри: Militzer 2025", "https://arxiv.org/abs/2508.16754"],
+   ["Что известно о недрах: Helled и др. 2020", "https://arxiv.org/abs/1909.04891"],
    ["Верх атмосферы: «Вояджер-2», Lindal и др. 1990", "https://atmos.nmsu.edu/planetary_datasets/neptune_temppres.html"],
    ["52 К у тропопаузы и 71 К на 1 бар: Lindal 1992, по Milcareck и др. 2024", "https://arxiv.org/abs/2403.13399"],
    ["Слои дымки и облаков: Irwin и др. 2022", "https://arxiv.org/abs/2201.04516"]]},

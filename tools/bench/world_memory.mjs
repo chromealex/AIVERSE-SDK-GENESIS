@@ -1,5 +1,5 @@
 // How much memory the common scene takes on a long journey, what holds it, and whether it comes back.
-//   node tools/bench/world_memory.mjs URL|DIR OUT.jsonl [--flights 30] [--limit 2000] [--growth 150] [--soft] [--size 2200x1250] [--jump] [--wait 25] [--only earth,mars] [--webkit]
+//   node tools/bench/world_memory.mjs URL|DIR OUT.jsonl [--flights 30] [--limit 2000] [--growth 150] [--soft] [--size 2200x1250] [--jump] [--wait 25] [--only earth,mars] [--webkit] [--near]
 // URL: the site (?scene=new); DIR: what examples/world/build.sh made, with solar/, atlas/ and craft/ in it, served by the script itself.
 // After every flight one line of JSON, megabytes: `renderer` and `gpu` are the two processes as the system counts them (footprint on a Mac,
 // private pages on Linux), `engine` and `workers` the heaps of WebAssembly, `textures`, `buffers` and `targets` what the page asked the driver for.
@@ -8,11 +8,13 @@
 // --webkit: in Safari's engine, on a Mac only (webkit_host.swift); there the peak of the page's process is known too.
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import os from 'node:os'; import readline from 'node:readline';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const flights = +opt('--flights', 30), limit = +opt('--limit', 2000), growth = +opt('--growth', 150), wait = +opt('--wait', 25) * 1000, soft = flag('--soft'), webkit = flag('--webkit'), jump = flag('--jump'), only = opt('--only', null), [W, H] = opt('--size', soft ? '480x300' : '2200x1250').split('x').map(Number), [where, out = 'memory.jsonl'] = args;
+const flights = +opt('--flights', 30), limit = +opt('--limit', 2000), growth = +opt('--growth', 150), wait = +opt('--wait', 25) * 1000, soft = flag('--soft'), webkit = flag('--webkit'), jump = flag('--jump'), near = flag('--near'), only = opt('--only', null), [W, H] = opt('--size', soft ? '480x300' : '2200x1250').split('x').map(Number), [where, out = 'memory.jsonl'] = args;
 // Fifteen places, each with something of its own; then the same again. What is let go comes back, what leaks adds up.
-const ROUTE = [['earth', {}], ['earth', { lat: 47, lon: 8.5, distance: 14e3, tilt: 45 }], ['earth', { lat: -3, lon: -62, distance: 60, tilt: 75 }], ['moon', { lat: 26.13, lon: 3.63, distance: 200, tilt: 60 }], ['mars', { lat: 43.732, lon: 40.863, distance: 90, tilt: 60 }], ['earth', { craft: 'hubble' }],
+let ROUTE = [['earth', {}], ['earth', { lat: 47, lon: 8.5, distance: 14e3, tilt: 45 }], ['earth', { lat: -3, lon: -62, distance: 60, tilt: 75 }], ['moon', { lat: 26.13, lon: 3.63, distance: 200, tilt: 60 }], ['mars', { lat: 43.732, lon: 40.863, distance: 90, tilt: 60 }], ['earth', { craft: 'hubble' }],
   ['earth', { lat: 48.8566, lon: 2.3535, distance: 400, tilt: 65 }], ['saturn', {}], ['titan', { lat: -10, lon: 168, distance: 3e3, tilt: 60 }], ['jupiter', { lat: 10, lon: 30, distance: 1e6, tilt: 60 }], ['europa', { lat: 12.08, lon: 14.107, distance: 3, tilt: 70 }], ['earth', { lat: -16.6, lon: 145.9, distance: 30, tilt: 78 }],
   ['venus', { lat: 20, lon: 30, distance: 5e3, tilt: 60 }], ['phobos', { lat: 5, lon: 20, distance: 300, tilt: 50 }], ['sun', {}]].filter(([b]) => !only || only.split(',').includes(b));
+// --near: down to the ground of the Earth, where most of it is held: cities, a coast, sea ice from 850 m to 24, a forest, a reef.
+if (near) ROUTE = [[48.8566, 2.3535, 400, 65], [48.8566, 2.3535, 60, 78], [19.4326, -99.1332, 300, 65], [20.21, -87.46, 500, 60], [20.21, -87.46, 30, 78], [-66.232949, -176.223791, 852, 60], [-66.232949, -176.223791, 150, 70], [-66.232949, -176.223791, 24, 78], [-3, -62, 60, 75], [-16.6, 145.9, 30, 78]].map(([lat, lon, distance, tilt]) => ['earth', { lat, lon, distance, tilt }]);
 const require = createRequire(process.cwd() + '/'); let chromium; if (!webkit) for (const m of ['playwright', 'playwright-core']) try { chromium = require(m).chromium; if (chromium) break; } catch { }
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 let url = where; if (!/^https?:/.test(where)) { const srv = http.createServer((q, r) => { const f = path.join(where, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }); await new Promise(ok => srv.listen(0, ok)); url = `http://localhost:${srv.address().port}/?${process.env.Q || ""}`; }
@@ -67,7 +69,7 @@ try {
     if (q.craft) made = await ev(`!!${V}.craft(${JSON.stringify(q.craft)},undefined,${!jump})`); else if (!q.distance) await ev(`void ${V}.show('${body}',${!jump})`); else await ev(`void ${V}.go(${JSON.stringify({ body, ...q, fly: !jump })})`);
     let s; do { await new Promise(r => setTimeout(r, 500)); s = await ev(`${V}.state()`); } while ((s.flying || s.share < .98 || Date.now() - t0 < 2500) && Date.now() - t0 < wait);
     await new Promise(r => setTimeout(r, 500));
-    const row = { flight: i + 1, at: q.craft || `${body} ${q.distance || ''}`.trim(), made, s: +((Date.now() - t0) / 1000).toFixed(1), share: +s.share.toFixed(2), tiles: s.tiles, ...await weighs(), ...await ev(`__memory(${i === flights - 1 || process.env.TOP ? 24 : 0})`) };
+    const row = { flight: i + 1, at: q.craft || `${near ? q.lat.toFixed(0) + ' ' + q.lon.toFixed(0) : body} ${q.distance || ''}`.trim(), made, s: +((Date.now() - t0) / 1000).toFixed(1), share: +s.share.toFixed(2), tiles: s.tiles, ...await weighs(), ...await ev(`__memory(${i === flights - 1 || process.env.TOP ? 24 : 0})`) };
     row.sum = row.renderer + row.gpu; rows.push(row); console.log(JSON.stringify(row)); fs.appendFileSync(out, JSON.stringify(row) + '\n');
   }
   const n = ROUTE.length, top = Math.max(...rows.map(r => r.sum)), grown = rows.length >= 2 * n ? rows.slice(n, 2 * n).reduce((a, r, k) => a + r.sum - rows[k].sum, 0) / n : 0;

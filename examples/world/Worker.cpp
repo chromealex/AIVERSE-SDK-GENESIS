@@ -8,6 +8,7 @@
 #include "Meadow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
+#include "VentGrow.h"
 #include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include "../planet/Tiles.h"
@@ -43,7 +44,7 @@ constexpr Grow kGrow[]{
     {"forest",planet::growWood},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
-    {"vents",planet::growVents},
+    {"vents",world::growVentTile},
     {"floes",world::Keels::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},
@@ -110,7 +111,7 @@ EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, 
 EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin in the place of the relief and one picture, the color.
 EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, Incoming* maps) {
-    const std::unique_ptr<Incoming> m(maps); bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),m->relief.data(),m->relief.size(),std::move(m->pictures[2])}));
+    const std::unique_ptr<Incoming> m(maps); bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),m->relief.empty() ? nullptr : m->relief.data(),m->relief.size(),std::move(m->pictures[2])}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
 /// The Earth's built-up land, a square at a time, so that streets lie level. No bytes: nothing is built there.
