@@ -68,6 +68,7 @@ section.band h2{font-size:26px;margin:18px 0 10px}
 .refs{font-size:14px;columns:2 320px;gap:24px}.refs li{break-inside:avoid;margin-bottom:4px}
 .empty{padding:30px;text-align:center;color:var(--mute)}
 .note{font-size:13px;color:var(--mute)}
+.odds h2{font-size:18px;margin:12px 0 4px}.olevel{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:3px 0}.olevel>b{min-width:190px}.odds .note{color:inherit;opacity:.75}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -77,6 +78,7 @@ section.band h2{font-size:26px;margin:18px 0 10px}
   <h1 id="title">Атлас жизни</h1>
   <p class="verdict" id="verdict">Загружаю данные…</p>
   <div class="figs" id="figs"></div>
+  <div class="odds" id="odds"></div>
 </div></header>
 <main class="wrap">
   <div class="panel"><h2 style="font-size:20px;margin:4px 6px 8px">Дерево жизни</h2><div class="tree" id="tree"></div></div>
@@ -108,7 +110,14 @@ const LAYER={canopy:'Деревья',shrub:'Кустарники',ground:'Тра
 const HABIT={branched:'ветвистое',columnar:'колонновидное',rosette:'розетка',tuft:'дерновина',cushion:'подушка',frond:'гибкий стебель'};
 const STEM={woody:'деревянистый ствол',succulent:'сочный стебель',herbaceous:'травянистый',flexible:'гибкий'};
 const LEAF={broad:'широкие листья',needle:'хвоя',frond:'крупные рассечённые листья',spine:'листья стали колючками',fleshy:'толстые мясистые листья',blade:'узкие листья-лезвия',scale:'мелкие чешуевидные листья',trap:'листья-ловушки',pitcher:'листья-кувшины'};
-const STAGE={none:'жизни нет',subsurface:'только микробы под поверхностью',microbial:'только микробы',plants:'растения, животных ещё нет',animals:'растения и животные'};
+const STAGE={none:'условий для жизни нет',subsurface:'условия допускают только микробов под поверхностью',microbial:'условия допускают: до микробов',plants:'условия допускают: до растений (для животных — нет)',animals:'условия допускают: до растений и животных'};
+const STAGE_OBS={microbial:'жизнь наблюдается: микробы',plants:'жизнь наблюдается: растения',animals:'жизнь наблюдается: растения и животные'};
+// Chances (exoplanet `odds`, src/ExoplanetOdds.h): never one number for life, only a range "if the conditions hold".
+const pc=x=>x==null?'—':x>=0.995?'>99 %':x>=0.1?Math.round(100*x)+' %':x>=0.01?fmt(100*x,1)+' %':'<1 %';
+const rng=(lo,hi)=>lo==null?pc(hi):pc(lo)===pc(hi)?pc(hi):pc(lo).replace(' %','')+' – '+pc(hi);
+const sh=x=>x==null?'—':Math.round(100*x)+' %';
+const cond=(lo,hi,n)=>n>1?(lo==null||sh(lo)===sh(hi)?sh(hi):sh(lo).replace(' %','')+'–'+sh(hi))+' выборок':hi>=0.5?'есть':'нет';
+const observed=()=>A.claim==='observed'||((A.exoplanet||{}).verdict||{}).claim==='observed';
 const TRAIT={size:'Размер',form:'Форма тела',skeleton:'Скелет',blood:'Кровь',cover:'Покров',legs:'Ноги',wings:'Крылья',eyes:'Глаза',colour:'Окраска',place:'Где живёт',history:'История',height:'Высота',habitat:'Среда'};
 const DRV={gravity:'тяжесть',productivity:'продуктивность',land:'доля суши',oxygen:'кислород (pO₂)','air density':'плотность воздуха',wind:'ветер',ocean:'доля океана','body length':'длина тела',temperature:'температура','radiation dose':'доза радиации','flight index':'индекс полёта','light at the eye':'свет у глаза','red share of starlight':'доля красного в свете','lives in':'живёт','grows in':'растёт','wind load':'ветровая нагрузка',aridity:'сухость','growing season':'вегетационный сезон','radiation to block':'радиация, которую надо блокировать',habitat:'среда','cost of this body':'цена этого тела','cheapest body':'самое дешёвое тело','star':'звезда','photon peak at the leaf':'пик фотонов у листа','reaction centre':'реакционный центр','red edge':'красный край','photosynthesis edge':'край фотосинтеза','ozone':'озон','water vapour':'водяной пар','usable photons':'полезные фотоны'};
 // Colour words of src/Pigment.h words().
@@ -189,17 +198,34 @@ function renderHeader(){
   const ex=A.exoplanet||{},d=ex.derived&&!Array.isArray(ex.derived)?ex.derived:{};
   $('#title').textContent='Атлас жизни: '+(RUNAME[A.name]||A.name.replace(' (hypothetical)',' (гипотетическая)'));
   const n=k=>A.species.filter(s=>s.kingdom===k).length;
-  $('#verdict').textContent='Итог модели: '+(STAGE[A.stage]||A.stage)+'. '+(A.stage==='animals'?`${pl(n('animal'),'вид','вида','видов')} животных, ${pl(n('plant'),'форма','формы','форм')} растений, ${pl(A.forms.length,'3D-модель','3D-модели','3D-моделей')}.`:A.stage==='plants'?`${pl(n('plant'),'форма','формы','форм')} растений; ${(A.exoplanet&&A.exoplanet.future)?'животные — позже, когда в воздухе накопится кислород.':'для животных не хватает кислорода.'}`:A.stage==='none'?'Ниже — почему.':'');
+  const head=observed()?(STAGE_OBS[A.stage]||STAGE[A.stage]||A.stage):(STAGE[A.stage]||A.stage);
+  $('#verdict').textContent=head[0].toUpperCase()+head.slice(1)+'. '+(A.stage!=='none'&&!observed()?'Зародилась ли там жизнь, неизвестно; ниже — какой она могла бы быть. ':'')+(A.stage==='animals'?`${pl(n('animal'),'вид','вида','видов')} животных, ${pl(n('plant'),'форма','формы','форм')} растений, ${pl(A.forms.length,'3D-модель','3D-модели','3D-моделей')}.`:A.stage==='plants'?`${pl(n('plant'),'форма','формы','форм')} растений; ${(A.exoplanet&&A.exoplanet.future)?'животные — позже, когда в воздухе накопится кислород.':'для животных не хватает кислорода.'}`:A.stage==='none'?'Ниже — почему.':'');
+  renderOdds();
   const e=A.environment;const v=(k,f)=>d[k]?f(d[k].value):null;
   const figs=[['Поверхность',v('surfaceK',x=>fmt(x-273.15)+' °C')||fmt(e.temperatureC,0)+' °C'],['Давление',fmt(e.pressurePa/101325,2)+' атм'],['Тяжесть',fmt(e.gravityMilliG/1000,2)+' g'],['Кислород',fmt(e.oxygenPermille/10)+' %'],['Свет звезды',fmt(e.lightPermille/1000,2)+' × Земли'],['Красного в свете',fmt(e.redPermille/10,0)+' %'],['Океан',fmt(e.oceanPermille/10,0)+' %']];
   $('#figs').innerHTML=figs.map(([k,x])=>`<div class="fig"><b>${esc(x)}</b><span>${esc(k)}</span></div>`).join('');
 }
 
+// The honest chance of life: conditions as a share of samples, the chance only as a range if they
+// hold, and the assumption that sets the range's low end always next to it.
+function renderOdds(){
+  const o=(A.exoplanet||{}).odds;const el=$('#odds');
+  if(!o||!o.levels){el.innerHTML='';return;}
+  const LV={life:'Жизнь',photosynthesis:'Кислородный фотосинтез',animals:'Крупные животные'};
+  const row=l=>`<div class="olevel" data-level="${esc(l.level)}" title="${esc(l.text||'')}"><b>${LV[l.level]||esc(l.level)}</b>`+
+    (l.observed?`<span class="tag">наблюдается</span>`:'')+
+    `<span>условия: ${cond(l.conditionsLow,l.conditions,o.samples)}</span>`+
+    (l.given?`<span>${l.observed?'модель для двойника Земли':'при подходящих условиях'} <b>${rng(l.given.low,l.given.high)}</b></span>`+(l.givenLife?`<span class="note">если жизнь зародилась: ${rng(l.givenLife.low,l.givenLife.high)}</span>`:''):`<span class="note">шанс не оцениваем: условий нет</span>`)+`</div>`;
+  el.innerHTML=`<h2>Шанс жизни</h2>${o.levels.map(row).join('')}`+
+    (o.hidden?`<div class="olevel" data-level="hidden"><b>Подо льдом или в породе</b><span>условия: ${cond(null,o.hidden.conditions,o.samples)}</span><span class="note">шанс не оцениваем: на Земле такого зарождения не видно</span></div>`:'')+
+    `<p class="note"><b>Зарождение: допущение.</b> Как часто зарождается жизнь, неизвестно: Земля — единственный случай. Вилка предполагает, что ни один шаг не длится в среднем дольше 1000 млрд лет; нижний край задаёт этот выбор, а не данные, и земная летопись допускает, что жизнь ещё реже.${o.samples>1?' Условия — доля из '+o.samples+' выборок по погрешностям каталога; нижний край учитывает воду, потерянную при молодой звезде.':''}</p>`;
+}
+
 function renderTree(){
   const kids={};for(const n of A.tree){(kids[n.parent||'']=kids[n.parent||'']||[]).push(n);}
   const label=n=>{
-    if(n.kind==='root')return n.id==='planet'?'Жизни нет':'Первая жизнь';
-    if(n.id==='microbes')return 'Микробы';if(n.id==='plants')return 'Фотосинтез: растения';if(n.id==='animals')return 'Животные';
+    if(n.kind==='root')return n.id==='planet'?'Условий для жизни нет':observed()?'Первая жизнь':'Первая жизнь, если зародилась';
+    if(n.id==='microbes')return 'Микробы';if(n.id==='plants')return 'Фотосинтез: растения'+(observed()?'':' (если жизнь зародилась)');if(n.id==='animals')return 'Животные';
     if(n.id.startsWith('layer-'))return LAYER[n.id.slice(6)]||n.id;
     if(n.species){const s=sp(n.species);return s?title(s):n.label;}
     const t=(n.topology||'').split('/');return (NICHE[n.niche]||n.niche||'')+(t.length>2?' · '+(VAL[t[1]]||t[1])+', '+(VAL[t[2]]||t[2]):'');
@@ -213,9 +239,9 @@ function renderTree(){
     else if(n.kind==='minds'){const m=n.minds||{};const h=m.hard||{};const g=m.gated||{};
       const CEIL={none:'нет',tools:'орудия',fire:'огонь',metal:'металл',industry:'промышленность',astronomy:'астрономия',spaceflight:'космос'};
       const HAB={land:'суша',sea:'море','under-ice':'подо льдом',none:'—'};
-      const pct=x=>x==null?'—':(x<0.001?'<0.1':fmt(100*x,1))+' %';
+      const ev=[h.ever,g.ever].filter(x=>x!=null);
       row=`<div class="row clade" title="${esc((n.because||[]).join(' '))}"><b>${m.ceiling==='none'?'Разумных нет':'Разумные: '+esc(HAB[m.habitat]||m.habitat)}</b>`+
-        (m.ceiling!=='none'?`<span class="tag">потолок: ${esc(CEIL[m.ceiling]||m.ceiling)}</span><span class="tag">шанс (трудные шаги) ${pct(h.ever)}, ×${fmt(h.vsEarth,2)} Земли</span><span class="tag">gated ${pct(g.ever)}</span>${h.medianGyr!=null?`<span class="tag">~${fmt(h.medianGyr,1)} млрд лет</span>`:''}`:'')+
+        (m.ceiling!=='none'?`<span class="tag">потолок: ${esc(CEIL[m.ceiling]||m.ceiling)}</span><span class="tag" title="Вилка двух прочтений земной летописи (трудные шаги … ворота), при подходящих условиях">при подходящих условиях ${ev.length?rng(Math.min(...ev),Math.max(...ev)):'—'}</span><span class="tag">трудные шаги: ×${fmt(h.vsEarth,2)} Земли</span>${h.medianGyr!=null?`<span class="tag">~${fmt(h.medianGyr,1)} млрд лет</span>`:''}`:'')+
         (m.stoppedBy?`<span class="tag">${esc(m.stoppedBy)}</span>`:'')+`</div>`;}
     else if(n.kind==='extinct'){row=`<div class="row extinct" title="Вымерла: ${esc(n.cause)}">✝ <span>${esc(label(n))}</span><span class="tag">${n.cause==='catastrophe'?'катастрофа':n.cause==='habitat lost'?'потеря среды':'вытеснена'}, эпоха ${n.died}</span>${inno(n)}</div>`;}
     else row=`<div class="row clade">${ch.length?`<button class="tw" aria-expanded="true" aria-label="Свернуть">▾</button>`:''}<b>${esc(label(n))}</b>${n.born!=null&&n.kind==='clade'&&n.line!=null?`<span class="tag">эпоха ${n.born}</span>`:''}${inno(n)}</div>`;
@@ -254,7 +280,7 @@ function mechanics(f){
 function renderCard(){
   const s=sel&&sp(sel);
   if(viewer){viewer.dispose();viewer=null;}
-  if(!s){$('#card').innerHTML=A.stage==='none'?`<div class="empty"><h2>Здесь не живёт никто</h2><p>Причины — в разделе «Почему так» ниже.</p></div>`:`<div class="empty">Выберите вид в дереве.</div>`;return;}
+  if(!s){$('#card').innerHTML=A.stage==='none'?`<div class="empty"><h2>Условий для жизни здесь нет</h2><p>Причины — в разделе «Почему на планете такая жизнь» ниже.</p></div>`:`<div class="empty">Выберите вид в дереве.</div>`;return;}
   const f=form(s),im=img(s);
   const same=f?f.species.length:0;
   const facts=[];
