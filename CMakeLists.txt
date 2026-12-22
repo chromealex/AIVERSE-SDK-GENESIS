@@ -512,6 +512,9 @@ set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
+# The camera's way between worlds (needs node).
+add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
+set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
 # Spacecraft on the bodies: data, models, words (docs/craft.md).
 add_test(NAME craft_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/craft_data.py")

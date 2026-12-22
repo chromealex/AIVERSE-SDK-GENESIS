@@ -161,7 +161,7 @@ function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.swarm)solar
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
 // From world to world the camera flies (flight.js); without WebGL 2, with calm motion or for a link to a place the picture just changes.
 let flight=null,landed=null;
-const wings=()=>need('galaxy.js').then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
+const wings=()=>need('galaxy.js').then(()=>need('course.js')).then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
 // The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
 let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(now)chart.show(now);}).catch(e=>console.warn(e));
 async function glance(){
