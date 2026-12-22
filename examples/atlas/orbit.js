@@ -50,7 +50,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile)
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = [];                                   // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["sites.js"];                                   // files of layers, as "ice.js"; view option layers: [...] instead
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
 function script(file) { return scripts[file] = scripts[file] || new Promise(done => { const e = document.createElement("script"); e.src = HERE + file; e.onload = done; e.onerror = () => { console.warn("orbit.js: no " + file); done(); }; document.head.append(e); }); }

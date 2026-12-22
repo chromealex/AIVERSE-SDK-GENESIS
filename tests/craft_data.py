@@ -2,6 +2,7 @@
 import json
 import re
 import struct
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,10 @@ def main():
     for lang, have in words().items():
         lost = sorted(t for t in said if re.search("[а-яё]", t, re.I) and t not in have)
         assert not lost, (lang, len(lost), lost[:3])
+    sys.path.insert(0, str(ROOT / "tools/craft"))
+    from build import places
+    text = (ROOT / "examples/atlas/sites.js").read_text("utf-8")
+    assert json.loads(re.search(r"/\*places\*/(.*?)/\*end\*/", text)[1]) == places(), "sites.js: python3 tools/craft/build.py --index"
     print(f"{len(seen)} craft on {len(files)} bodies")
 
 

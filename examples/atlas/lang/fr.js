@@ -2079,10 +2079,12 @@ GENESIS_LANG({
 "работает с 2024 года":"en service depuis 2024",
 "Посадочная платформа":"Plateforme d'atterrissage",
 "Теплозащитный экран":"Bouclier thermique",
-"Парашют и задний щит":"Parachute et coque arrière",
-"Парашют и задний щит, место примерное":"Parachute et coque arrière, emplacement approximatif",
 "Небесный кран, место примерное":"Grue volante, emplacement approximatif",
 "Участок пути восстановлен":"Ce tronçon du trajet est reconstitué",
 "Между точками путь восстановлен по прямым":"Entre les points, le trajet est reconstitué en ligne droite",
-"Путь «Чжужуна» восстановлен: точных координат нет":"Le trajet de Zhurong est reconstitué : pas de coordonnées exactes"
+"Путь «Чжужуна» восстановлен: точных координат нет":"Le trajet de Zhurong est reconstitué : pas de coordonnées exactes",
+"Задний щит":"Coque arrière",
+"Парашют":"Parachute",
+"Задний щит, место примерное":"Coque arrière, emplacement approximatif",
+"Парашют, место примерное":"Parachute, emplacement approximatif"
 });

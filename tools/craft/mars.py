@@ -101,7 +101,7 @@ def shell(m, R, h, r_top, material="tan", inside="silverfoil", at=None, broken=0
 
 
 def canopy(m, D, start, along, seed=0, bands=("chute", "chuteorange"), settle=.35):
-    """A collapsed parachute: a crumpled, half-folded disc lying on the ground, and its lines."""
+    """A collapsed parachute: a crumpled, half-folded disc lying on the ground. The lines are too thin to be drawn."""
     start, along = vec(start), vec(along).normalized()
     across = along.cross(Y)
     skirt = start + along * D * 1.15
@@ -148,13 +148,6 @@ def canopy(m, D, start, along, seed=0, bands=("chute", "chuteorange"), settle=.3
             bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
         m.add(mat, bm, 75.)
     CLOTH.clear()
-    rng = random.Random(seed)
-    for i in range(24):                 # suspension lines gathered at the riser
-        a = PI * (i / 23 - .5)
-        end = skirt + along * (D * .34 - math.cos(a) * D * .345) + across * math.sin(a) * D * .29
-        mid = start.lerp(end, .55) + across * rng.uniform(-.05, .05) * D
-        pts = [start, start.lerp(mid, .5), mid, end]
-        m.pipe("chute", [V((p.x, max(.012, p.y if k == 0 else .012 + rng.random() * .02), p.z)) for k, p in enumerate(pts)], .006, 4)
 
 
 CLOTH = {}
@@ -308,7 +301,7 @@ def ds2():
 
 
 # --- parachutes, shields, wrecks ----------------------------------------------------
-def aeroshell(name, D, shell_d, h, top, material="tan", chute=16., bands=("chute", "chuteorange"), seed=3, tilt=.42, broken=.1):
+def aeroshell(name, D, shell_d, h, top, material="tan", seed=3, tilt=.42, broken=.1):
     def build():
         m = Craft(name)
         R = shell_d / 2
@@ -318,7 +311,15 @@ def aeroshell(name, D, shell_d, h, top, material="tan", chute=16., bands=("chute
             for i in range(8):
                 m.box("steel", polar(R * .985, TAU * i / 8, .02), (.03, .05, .02), .006, turn(TAU * i / 8, "Y"))
         rubble(m, 18, R * 2.3, .16, [material, "silverfoil", "char"], seed + 5, .3)
-        canopy(m, chute, (0, .25, R + .3), (.18, 0, 1), seed, bands)
+        return m
+    return build
+
+
+def parachute(name, D, seed, bands=("chute", "chuteorange")):
+    """The canopy stands by itself, so that it lies on its own piece of ground: its middle is 1.49 D along the lines from the shell."""
+    def build():
+        m = Craft(name)
+        canopy(m, D, (0, .25, -1.49 * D), (0, 0, 1), seed, bands, .60)
         return m
     return build
 
@@ -359,7 +360,6 @@ def skycrane_wreck():
         with m.at(move(polar(1.0 + .35 * i, a, .12)) @ aim((math.sin(a), .25, math.cos(a)))):
             m.nozzle((0, .15, 0), .035, .13, .26, "blast")
     rubble(m, 90, 4.2, .22, ["alloy", "silverfoil", "gold", "dark", "blast", "white"], 3, .3)
-    rubble(m, 70, 11., .16, ["alloy", "silverfoil", "dark", "blast"], 4, .3, away=0.)
     return m
 
 
@@ -1351,9 +1351,10 @@ CRAFT = {
     "curiosity": lambda: big_rover("curiosity"), "schiaparelli": schiaparelli, "insight": lambda: hex_lander("insight"),
     "perseverance": lambda: big_rover("perseverance"), "ingenuity": ingenuity, "zhurong": zhurong, "tianwen_lander": tianwen_lander,
     "skycrane_wreck": skycrane_wreck,
-    "aeroshell_m20": aeroshell("aeroshell_m20", 0, 4.5, 1.9, .75, "beige", 21.5, seed=8, broken=.22),
-    "aeroshell_phoenix": aeroshell("aeroshell_phoenix", 0, 2.65, 1.1, .42, "tan", 11.8, seed=6),
-    "aeroshell_tianwen": aeroshell("aeroshell_tianwen", 0, 3.4, 1.9, .55, "beige", 16., ("chute", "chuteorange"), 7),
+    "aeroshell_m20": aeroshell("aeroshell_m20", 0, 4.5, 1.9, .75, "beige", seed=8, broken=.22),
+    "aeroshell_phoenix": aeroshell("aeroshell_phoenix", 0, 2.65, 1.1, .42, "tan", seed=6),
+    "aeroshell_tianwen": aeroshell("aeroshell_tianwen", 0, 3.4, 1.9, .55, "beige", 7),
+    "chute_m20": parachute("chute_m20", 21.5, 8), "chute_phoenix": parachute("chute_phoenix", 11.8, 6), "chute_tianwen": parachute("chute_tianwen", 16., 7),
     "heatshield_mer": heatshield("heatshield_mer", 2.65, .55, 4),
     "mariner4": mariner4, "mariner67": mariner67, "mariner9": mariner9, "viking_orbiter": viking_orbiter,
     "mars_orbiter_71": soviet_orbiter("mars_orbiter_71", True), "mars_orbiter_73": soviet_orbiter("mars_orbiter_73", False),
