@@ -125,7 +125,7 @@ float gndLay(int i,float k,vec2 t,int l,float s){ vec4 L=uGndL[i]; if(L.w<0.) re
   return sum; }
 float gndRelief(vec2 t,float kind,float wall){ vec2 k=1.-smoothstep(vec2(.05,.003),vec2(.22,.010),vec2(uTexel)); vec3 w=kinds(kind); float sum=0.;
   for(int i=0;i<3;i++) if(w[i]>0.) sum+=w[i]*(gndLay(i,1.,t,0,${STEPS[0]})*k.x+(k.y>0.?(i==2?.5:.8)*gndLay(3+i,.21,t,1,${STEPS[1]})*k.y:0.)); return sum*(1.-wall); }`;
-const RELIEF_END = `  if(uGndOn>0.&&uTexel<.22&&(uSeaOn<=0.||coarse+fine>0.)) fine+=gndRelief(t,kind,wall)*(1.-smoothstep(.34,.60,life.b))*(uSeaOn>0.?smoothstep(0.,.6,coarse+fine):1.);
+const RELIEF_END = `  if(uGndOn>0.&&uTexel<.22&&(uSeaOn<=0.||coarse+fine>level)) fine+=gndRelief(t,kind,wall)*(1.-smoothstep(.34,.60,life.b))*(uSeaOn>0.?smoothstep(0.,.6,coarse+fine-level):1.);
 `;
 
 /* ---------- stones ------------------------------------------------------------------------------------ */
