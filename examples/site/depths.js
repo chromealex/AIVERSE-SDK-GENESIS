@@ -15,7 +15,7 @@ const CSS=`.dive-panel{position:absolute;z-index:3;left:var(--edge);top:84px;bot
 @media(max-width:820px){.dive-panel{left:20px;top:104px;bottom:auto;width:62vw}.dive-panel b{font-size:26px}.dive-strip,.dive-names,.dive-note{display:none}}
 @media(max-height:560px){.dive-note{display:none}.dive-strip,.dive-names{top:96px}}`;
 // Colour of a glowing gas, nothing below 800 K.
-const glow=K=>{const k=clamp((K-800)/2600,0,1);return [k?.25+.75*Math.sqrt(k):0,.75*k*k+.2*k,.45*k*k*k];};
+const glow=K=>{const k=clamp((K-800)/2600,0,1);return [Math.pow(k,.6),.75*k*k+.2*k,.45*k*k*k];};
 
 window.GenesisDepths=parent=>{
   const e=document.createElement('style');e.textContent=CSS;document.head.append(e);
