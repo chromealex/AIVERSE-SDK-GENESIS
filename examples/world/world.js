@@ -315,7 +315,7 @@ async function mount(canvas, o) {
     async age(story, t, base) {
       const i = names.indexOf(this.state().body);
       if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = null; M._world_age(i, 0); return this; }
-      if (!ages.now || ages.now.base !== base) { const turn = ++ages.turn; if (!window.GenesisAge) await script(HERE + 'age.js'); const a = await GenesisAge.open(story, base, s => heap(new Uint8Array(s.buffer), p => M._world_age(i, p)), (k, w, h, b) => heap(b, p => M._world_age_map(k, w, h, p))); if (turn !== ages.turn) return this; ages.now = a; ages.last = performance.now(); }
+      if (!ages.now || ages.now.base !== base) { const turn = ++ages.turn; if (!window.GenesisAge) await script(HERE + 'age.js'); const a = await GenesisAge.open(story, base, s => heap(new Uint8Array(s.buffer), p => M._world_age(i, p)), (k, w, h, b) => heap(b, p => M._world_age_map(k, w, h, p)), (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine))); if (turn !== ages.turn) return this; ages.now = a; ages.last = performance.now(); }
       ages.now.go(t); const tick = now => { const a = ages.now; if (!a) { ages.raf = 0; return; } const more = a.step(Math.min(.1, (now - ages.last) / 1000)); ages.last = now; ages.raf = more ? requestAnimationFrame(tick) : 0; };
       if (!ages.raf) { ages.last = performance.now() - 16; ages.raf = requestAnimationFrame(tick); } return this;
     },
