@@ -147,7 +147,7 @@ async function mount(canvas, o) {
     };
   }
   // Craft: the cards of examples/craft and the daily feed of the working ones (sky.yml). Files go into the engine's own store.
-  const veil = {}, files = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
+  const veil = {}, rest = { free: 0 }, files = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
   // Craft with models of their own in the Solar System's viewer; tools/craft/probes.py turns them into packed GLB files.
   const PROBES = ['iss', 'webb', 'hubble', 'lro'], packed = new Set(PROBES.map(p => `models/${p}.glb`));
   const inflate = async b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };   // some servers unpack it themselves
@@ -297,6 +297,8 @@ async function mount(canvas, o) {
     },
     // Reading back waits until the other process has done all it was sent, so it stands before the work of a frame, never after it.
     before() { const v = veil, gl = v.gl; if (v.sync && gl.getSyncParameter(v.sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(v.sync); v.sync = null; v.age = 0; v.thin ||= new Uint8Array(v.w * v.h * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, v.pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v.thin); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } },
+    // A short timer that comes on time says that the page is free; while it works, or stands in a drawing call, the timer is late.
+    idle() { if (!rest.on) { rest.on = setInterval(() => { const n = performance.now(); if (n - rest.at < 12) rest.free += n - rest.at; rest.at = n; }, 4); rest.at = performance.now(); } const f = rest.free; rest.free = 0; return f; },
     frame(drawn) { if (drawn) veil.age = (veil.age || 0) + 1;
       view.drawn = !!drawn; if (o.onFrame) o.onFrame(view); },
     file,

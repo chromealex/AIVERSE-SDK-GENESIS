@@ -64,6 +64,8 @@ EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 /// What the page read back is taken here, while nothing of this frame has been sent yet.
 EM_JS(void, pageBefore, (), { Module['world'].before(); });
+/// Milliseconds since the last question in which the page had nothing to do.
+EM_JS(double, pageIdle, (), { return Module['world'].idle(); });
 /// Between these the picture itself is drawn: whatever is not ready may be left out of this frame.
 EM_JS(void, pagePatient, (int on), { GLctx.patient=on; });
 /// How many things were left out since the last question.
@@ -759,7 +761,7 @@ public:
         const double tick=emscripten_get_now();
         if (!lean && tempo.early(tick)) return;                         // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (!lean && tempo.draw(tick)) dirty=true;
+        dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (!lean && tempo.draw(tick,pageIdle())) dirty=true;
         const double real=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
         wall=std::fabs(real-wall-dt)>.5 ? real : wall+dt+(real-wall-dt)*.05;       // the true time without the trembling of the page
         const int outW=dev->framebufferWidth(), outH=dev->framebufferHeight(); int w=outW, h=outH;     // from the light on w and h are what is drawn, a part of the picture where the card is busy
