@@ -243,6 +243,8 @@ private:
             Instance i;
             const auto q=f.toScene(f.eye+p);
             i.at[0]=q.x; i.at[1]=q.y; i.at[2]=q.z; i.at[3]=float(r)*unit;
+            // A stone that hardly shows hides no sky from the ground: below zero, no dark under it.
+            const bool buried=s.deep/200.>planet::Scree::tall(s.kind)*.55; if (buried) i.at[3]=-i.at[3];
             const double w[4]{s.turn[0]/32767.,s.turn[1]/32767.,s.turn[2]/32767.,s.turn[3]/32767.};
             // The model's x and y in the scene; z is their cross product, so eight numbers carry the whole turn.
             const Vec ax{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, ay{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])};
@@ -276,11 +278,11 @@ private:
     static constexpr const char* kModel=R"(
 uniform highp sampler2D tex1;
 layout(location=0) in vec4 a_point; layout(location=1) in vec4 a_normal;
-vec4 a_at,a_turn,a_look,a_up; vec3 a_lies;       // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is
+float a_seen; vec4 a_at,a_turn,a_look,a_up; vec3 a_lies;       // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is
 // Place in the scene; n: normal in the scene; s: place in the model in radii of the stone, openness.
 vec3 stone(out vec3 n,out vec4 s) {
     int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*4,k>>8);
-    a_at=texelFetch(tex1,t,0); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_up=texelFetch(tex1,t+ivec2(3,0),0);
+    a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_up=texelFetch(tex1,t+ivec2(3,0),0);
     float three=a_up.w,dark=floor(three/2097152.0); three-=dark*2097152.0; float sky=floor(three/16384.0); three-=sky*16384.0; float deep=floor(three/128.0); a_up.w=(three-deep*128.0)/99.0; a_lies=vec3(deep*0.01,sky/127.0,dark/7.0);
     s=a_point; vec3 m=normalize(a_normal.xyz*255.0-128.0);
     vec3 high=normalize(a_up.xyz);
@@ -311,7 +313,7 @@ void main() {
     vec3 pos=at+(a_turn.xyz*a_point.x+side*a_point.z)*a_at.w*2.0,up=normalize(pos*s_sun.w+aEye.xyz);
     float mu=dot(up,aTo.xyz); vec3 sun=airSunAt(max(length(pos*s_sun.w+aEye.xyz),aSize.x),mu)*max(mu,0.0),sky=airSky(mu);
     // Only the light of the sky is hidden here, the sun's has its own shadow. Far stones are too small to see it.
-    v_dark=0.62*dot(sky,vec3(1.0))/max(dot(sky+sun,vec3(1.0)),1e-9)*smoothstep(6.0,18.0,2.0*size/(far*s_view.x)); v_flat=a_point.xz*2.0;
+    v_dark=a_seen*0.62*dot(sky,vec3(1.0))/max(dot(sky+sun,vec3(1.0)),1e-9)*smoothstep(6.0,18.0,2.0*size/(far*s_view.x)); v_flat=a_point.xz*2.0;
     // Nearer to the eye by half a stone along the line of sight: it stays in place in the picture and small bumps do not cut it.
     gl_Position=u_viewProj*vec4(place(pos*(1.0-min(0.3,0.5*size/max(far,1e-6)))),1.0);
     if(v_dark<0.01) gl_Position=vec4(2.0,2.0,2.0,1.0);

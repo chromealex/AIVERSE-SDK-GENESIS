@@ -45,7 +45,8 @@ struct Scree {
     static constexpr double kBanked=.55;                                // the smallest lattice of such stones, metres
     static Seat seat(const Tile& t, int i, int j, double cell) { Dice d(t,i,j); return seat(t,i,j,cell,d); }
     /// Share of the places of a lattice taken where rubble covers `litter` of the ground: boulders are far fewer than pebbles.
-    static double share(double litter, double cell) { return std::min(.92,(.012+1.45*litter*std::sqrt(litter))/(1+std::pow(cell/.45,.75))); }
+    /// `cobbles`: of the surface; what is larger than its stones is a rare block.
+    static double share(double litter, double cell, double cobbles=0) { return std::min(.92,(.012+1.45*litter*std::sqrt(litter))/(1+std::pow(cell/.45,.75)))*(cobbles>0 && cell*.16>cobbles ? .02 : 1); }
 
     /// Stones of a tile; `middle` is where their places count from. `many`: 1 as the ground asks.
     static std::vector<Stone> scatter(const Surface& s, const Tile& t, Vec& middle, double many=1) {
@@ -69,14 +70,15 @@ struct Scree {
             swarms=s.litter(d.data(),n*n,litter.data());
         }
         const bool windy=s.windy();
+        const double cobbles=s.cobbles();
         std::vector<Stone> out;
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
             Dice d(t,i,j);
             const Cover& c=cover[at(i,j)];
             const double rock=c.rock/255., sand=c.sand/255., green=std::max(c.grass,c.trees)/255.;
             const Seat place=seat(t,i,j,cell,d);
-            const double lag=swarms ? share(litter[std::size_t(j*n+i)],cell) : 0;
-            const double here=swarms ? std::max(lag,.12*rock)*(place.a<=lag && place.bank>.06 ? 1 : 1-.45*sand) : slabby ? (cell<2 ? .10+.90*(1-rock) : .06) : (base+.66*rock)*(1-.88*sand);
+            const double lag=swarms ? share(litter[std::size_t(j*n+i)],cell,cobbles) : 0;
+            const double here=swarms ? std::max(lag,cobbles>0 ? 0 : .12*rock)*(place.a<=lag && place.bank>.06 ? 1 : 1-.45*sand) : slabby ? (cell<2 ? .10+.90*(1-rock) : .06) : (base+.66*rock)*(1-.88*sand);
             const double want=many*here*(1-c.snow/255.)*(1-c.ice/255.)*(1-.8*green)*(1-c.wet/255.);
             if (place.a>want) continue;
             const double r=place.r;
@@ -85,8 +87,8 @@ struct Scree {
             // Loose stones roll off what is steeper than their angle of repose, save on the walls of a body that hardly pulls.
             if (!lies(lean,R,d)) continue;
             const bool flat=slabby && d.next()<.6;
-            const auto kind=std::uint8_t(flat ? kFlat+d.next()*7.99 : d.next()*(kFlat-.01));
-            const double tall=kTall[kind%12]*(flat ? .38 : 1)*.72;              // at least this much of its radius stands over its foot
+            const auto kind=std::uint8_t(flat ? kFlat+d.next()*7.99 : cobbles>0 ? round(d.next()) : d.next()*(kFlat-.01));
+            const double tall=Scree::tall(kind);              // at least this much of its radius stands over its foot
             // The lattice is coarse: a wall between two of its points is not in it. So the ground right under the stone is felt, in the middle and
             // at seven places round it, and the stone lies on the plane through them.
             const Vec aside=normalize(cross(dir,std::fabs(dir.y)<.9 ? Vec{0,1,0} : Vec{1,0,0})), along=cross(dir,aside);
@@ -113,13 +115,17 @@ struct Scree {
             if (w<=1e-4) { q[0]=1; q[3]=0; }
             const double a=std::cos(turn/2), b=std::sin(turn/2);
             const double z[4]{q[0]*a-q[2]*b,q[3]*b+q[1]*a,q[2]*a+q[0]*b,q[3]*a-q[1]*b};
-            Stone o{{float(p.x),float(p.y),float(p.z)},float(r),{},{c.color[0],c.color[1],c.color[2]},std::uint8_t(std::lround(sand*255)),kind,std::uint8_t(std::lround(green*255)),{},std::uint8_t(std::min(255.,sink*200)),c.open,windy ? std::uint8_t(2+d.next()*5.99) : std::uint8_t(0),0};
+            Stone o{{float(p.x),float(p.y),float(p.z)},float(r),{},{c.color[0],c.color[1],c.color[2]},std::uint8_t(std::lround(sand*255)),kind,std::uint8_t(std::lround(green*255)),{},std::uint8_t(std::min(255.,sink*200)),c.open,windy && !(cobbles>0) ? std::uint8_t(2+d.next()*5.99) : std::uint8_t(0),0};
+            if (cobbles>0) for (auto& e : o.color) e=std::uint8_t(std::min(255.,e*1.10));      // washed, paler than the sand they lie on
             for (int e=0;e<4;++e) o.turn[e]=std::int16_t(std::lround(std::clamp(z[e],-1.,1.)*32767));
             for (auto& e : o.chance) e=std::uint8_t(d.next()*255.99);
             out.push_back(o);
         }
         return out;
     }
+
+    /// How high the model of a stone stands over its middle, radii.
+    static double tall(std::uint8_t kind) { return kTall[kind%12]*(kind>=kFlat ? .38 : 1)*.72; }
 
     /// The same as bytes for a message between workers: three doubles of the middle, then sizeof(Stone) bytes a stone.
     static void grow(const Surface& s, const Tile& t, std::vector<std::uint8_t>& out) {
@@ -131,6 +137,8 @@ struct Scree {
     }
 
 private:
+    /// One of the four rounded models, 4..7 of every twelve.
+    static double round(double t) { return 12*std::floor(t*19.99)+4+std::fmod(t*7919,4.); }
     struct Dice;
     static Seat seat(const Tile& t, int i, int j, double cell, Dice& d) {
         Seat s; s.cell=cell; s.a=d.next(); s.u=(i+.1+.8*d.next())/kSide; s.v=(j+.1+.8*d.next())/kSide; s.r=cell*.11/std::sqrt(1-.75*d.next());
