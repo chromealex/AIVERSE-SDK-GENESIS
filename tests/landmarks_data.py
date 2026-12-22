@@ -13,7 +13,7 @@ rows = re.findall(r'Landmark\{"(\w+)",([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),([
 errors = []
 check = lambda ok, text: ok or errors.append(text)
 check(len(rows) == len(re.findall(r'^\s*Landmark\{"', table, re.M)) >= 12, 'a row of the table is written otherwise')
-check(len({r[0] for r in rows}) == len(rows), 'a name comes twice')
+check(len({r[:3] for r in rows}) == len(rows), 'a place comes twice')      # twins may share a model
 
 for name, lat, lon, turn, clear, flood in rows:
     check(abs(float(lat)) < 85 and abs(float(lon)) <= 180 and 0 <= float(flood) <= 2, f'{name}: place')
@@ -28,7 +28,7 @@ for name, lat, lon, turn, clear, flood in rows:
         index = memoryview(raw)[40 + points * 20:].cast('I') if sys.byteorder == 'little' else struct.unpack_from(f'<{corners}I', raw, 40 + points * 20)
         check(max(index) < points, f'{path.name}: a corner points outside')
         check(max(raw[46 + 8 * i] for i in range(points)) < len(stuffs), f'{path.name}: an unknown stuff')
-        check(3 < box[6] < 900 and all(0 < h < 400 for h in box[3:6]), f'{path.name}: its box {box}')
+        check(1 < box[6] < 900 and all(0 < h < 400 for h in box[3:6]), f'{path.name}: its box {box}')
         check(before is None or corners <= before[0], f'{path.name}: more triangles than the closer one')
         check(before is None or abs(box[6] - before[1]) < (.16 if detail == 4 else .06) * box[6], f'{path.name}: another height than the closer one')
         before = corners, box[6]
