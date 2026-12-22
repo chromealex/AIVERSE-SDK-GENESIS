@@ -143,7 +143,7 @@ int main(int argc, char** argv) {
     }
     gw::Stones stones(phone ? gw::StonesQuality::phone() : gw::StonesQuality{}); gw::Undersea under(sea,phone); gw::Vents vents(sea,under,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
-    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3); if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
+    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3); under.guests=[&](const gw::Frame& now, const gw::SeaLife::Put& put) { vents.life(now,put); }; if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
     if (earth) under.life().earth(); else { const auto t=read(std::string(argv[2])+"/sea.txt"); under.life().computed({reinterpret_cast<const char*>(t.data()),t.size()}); }
     std::vector<std::function<void()>> later;           // in a flight the files and the bed come between the frames, as they do on a page
     // After the picture: width, height and bytes of NAME.r.webp, if there are any.
@@ -234,18 +234,35 @@ int main(int argc, char** argv) {
     if (pace!=0) { std::printf("%zu grains, %zu whirls\n",under.silt().grains().size(),under.silt().whirls().size()); std::printf("%.1f ms a frame under water\n",own/std::max(fly,1)); return 0; }
     // The mouths and chimneys, as the workers send them; one frame more, for they are in the sheet before the water is prepared.
     frame(f);
-    std::vector<gw::Want> list2; vents.wants(list2); std::size_t bytes=0; { const auto t=std::chrono::steady_clock::now(); for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::growVents(surface,w.tile,b); bytes+=b.size(); vents.give(*dev,3,w.tile,b.data(),b.size()); }
-        std::printf("%zu tiles of vents, %zu bytes, %.0f ms\n",list2.size(),bytes,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()); }
+    for (int round=0;round<2;++round) {                 // the record of the smoke is asked for once a field is there
+        std::vector<gw::Want> list2; vents.wants(list2); std::size_t bytes=0; const auto t=std::chrono::steady_clock::now();
+        for (const auto& w:list2) { std::vector<std::uint8_t> b; gw::Vents::grow(surface,w.tile,b); bytes+=b.size(); vents.give(*dev,3,w.tile,b.data(),b.size()); }
+        std::printf("%zu tiles of vents, %zu bytes, %.0f ms\n",list2.size(),bytes,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count());
+        if (!bytes) break;
+        frame(f); frame(f);
+    }
     int beds2=0; for (int i=0;i<12;++i) { list2.clear(); stones.wants(list2); if (list2.empty()) break; for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::Scree::grow(surface,w.tile,b); ++beds2; stones.give(*dev,3,w.tile,b.data(),b.size()); } f.seconds+=.001; frame(f); }
     std::printf("%d beds of stones, %d drawn\n",beds2,stones.drawn(3));
-    if (bytes) { frame(f); frame(f); }
     const float gain[4]={2.35f,0,0,0};
+    if (const char* to=std::getenv("REEL")) {           // REEL=DIR, REELS=60: the same view while the smoke rises, twelve pictures a second
+        const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"reel");
+        for (int i=0,n=std::getenv("REELS") ? std::atoi(std::getenv("REELS")) : 60;i<n;++i) {
+            f.seconds+=1/12.; f.dt=float(1/12.); frame(f);
+            gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
+            const bool hot=vents.hazy(); if (hot) { p.colorTarget=wet; dev->beginPass(p); vents.haze(*dev,f,shot); dev->endPass(); }
+            char name[512]; std::snprintf(name,sizeof name,"%s/%04d.jpg",to,i); dev->captureTexture(hot ? wet : shot,[&](int w,int h,Bytes out) { stbi_write_jpg(name,w,h,4,out.data(),93); });
+            dev->endFrame(); dev->beginFrame(f.width,f.height); }
+        frame(f);
+    }
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
     bool saved=false;
     if (const char* t=std::getenv("LENS")) {              // LENS=.6: the picture through a glass that came out of the water so many seconds ago
         gw::WetLens lens; if (!lens.init(*dev)) { std::fprintf(stderr,"%s\n",lens.error().c_str()); return 1; }
         const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"wet"); lens.age(std::atof(t));
         gfx::PassDesc p; p.colorTarget=wet; dev->beginPass(p); lens.draw(*dev,shot,f.width,f.height); dev->endPass();
+        dev->captureTexture(wet,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
+    } else if (vents.hazy()) {
+        const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"hot"); gfx::PassDesc p; p.colorTarget=wet; dev->beginPass(p); vents.haze(*dev,f,shot); dev->endPass();
         dev->captureTexture(wet,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
     } else dev->captureTexture(shot,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
     dev->endFrame();

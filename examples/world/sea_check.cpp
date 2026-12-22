@@ -3,6 +3,8 @@
 #include "Dive.h"
 #include "SeaLife.h"
 #include "Silt.h"
+#include "VentGrow.h"
+#include "VentLife.h"
 #include <chrono>
 #include <cstdio>
 #include <random>
@@ -152,4 +154,18 @@ void clouds() {
     const auto ms=[](auto d) { return std::chrono::duration<double,std::milli>(d).count()/20; }; std::printf("%zu grains: lattice %.2f ms, step %.2f ms\n",s.grains().size(),ms(t1-t0),ms(t2-t1));
 }
 
-int main() { flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
+/// The record of the smoke and the list of who lives at the springs.
+void springs() {
+    using R=GasRecord;
+    std::vector<std::uint8_t> a; growGas(a); check(a.size()==R::kCells*R::kFrames,"the record of the smoke has its size"); if (a.size()!=R::kCells*R::kFrames) return;
+    const auto at=[&](int f, int x, int y, int z) { return double(a[std::size_t(f)*R::kCells+std::size_t((z*R::kSide+y)*R::kSide+x)]); };
+    const auto apart=[&](int f, int g) { double o=0; for (std::size_t i=0;i<R::kCells;++i) o+=std::fabs(double(a[std::size_t(f)*R::kCells+i])-a[std::size_t(g)*R::kCells+i]); return o/double(R::kCells); };
+    double step=0, core=0, edge=0; for (int f=0;f+1<R::kFrames;++f) step=std::max(step,apart(f,f+1));
+    for (int f=0;f<R::kFrames;++f) { core+=at(f,24,8,24); edge+=at(f,1,8,1); }
+    check(step>0,"the smoke moves"); check(apart(R::kFrames-1,0)<step*1.6,"and its end meets its beginning"); check(core>edge*8+100,"it is thick over the mouth and gone at the walls");
+    bool known=true, sane=true;
+    for (const auto& k:kVentLife) { bool here=false; for (const auto& v:genesis::planet::kEarthVolcanoes) here|=std::string_view(v.id)==std::string_view(k.place); known&=here; sane&=k.size.from>0 && k.size.from<=k.size.to && k.high.from<k.high.to && k.onChimney+k.around>0; }
+    check(known,"everyone at the springs lives at a volcano of the list"); check(sane,"and has a size and a place");
+}
+
+int main() { springs(); flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }

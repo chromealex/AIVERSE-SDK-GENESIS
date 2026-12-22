@@ -6,9 +6,10 @@ import numpy as np
 
 from iron import *
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
+from places_kit import bar, clear, lantern
 
 FAR = True
-BROWN, DARK, STONE, PANE = srgb('#5d544b'), srgb('#443e39'), srgb('#c4b496'), srgb('#46525a')
+BROWN, DARK, STONE, PANE = srgb('#7a6a58'), srgb('#4f453b'), srgb('#c4b496'), srgb('#46525a')
 OUT = ([4, 57.6, 115.7, 135, 160, 190, 220, 250, 276], [62.0, 33.0, 18.6, 14.6, 11.2, 8.8, 7.1, 5.8, 5.1])
 IN = ([4, 57.6, 115.7, 135, 160, 190], [37.4, 18.4, 8.7, 5.6, 2.6, 0.])
 o = lambda z: float(np.interp(z, *OUT)); i = lambda z: float(np.interp(z, *IN))
@@ -47,11 +48,14 @@ def arches(B):
         for j in range(n):
             for p in (a, b):
                 flat(B, at(*p[j]), at(*p[j + 1]), .5, .9, m, BROWN)
+            if B.fine(.3):      # the plate along the inner edge, a metre and a half deep, with the seams of its angles
+                p, q = a[j], a[j + 1]; u, v = at(*p), at(*q); r = np.cross(v - u, m); r /= np.linalg.norm(r); r = r if r[2] < 0 or abs(p[0]) > 20 else -r; back = np.array([-c, -s, 0.]) * 1.5
+                for k_ in (.34, -.34):
+                    B.quad(u + r * k_, v + r * k_, v + r * k_ + back, u + r * k_ + back, S, BROWN)
+                for off in (.62, -.62):
+                    w_ = np.cross(np.asarray(m, float), v - u); w_ /= np.linalg.norm(w_); B.beam(u + w_ * off * .62 + np.multiply(m, .24), v + w_ * off * .62 + np.multiply(m, .24), .14, .10, S, BROWN)
             if B.fine(.5):
                 truss(B, at(*a[j]), at(*b[j + 1]), .34, .2, m, BROWN); truss(B, at(*b[j]), at(*a[j + 1]), .34, .2, m, BROWN); flat(B, at(*a[j]), at(*b[j]), .28, .3, m, BROWN)
-        if B.fine(.2):      # the wreath of little rings under the arch
-            for j in range(1, 90):
-                q = math.pi * j / 90; x, z = (R0[0] - .75) * math.cos(q), 3.6 + (R0[1] - .75) * math.sin(q); e = 1.0; g = [at(x + .55 * math.cos(u), z + .55 * math.sin(u)) for u in np.linspace(0, 2 * math.pi, 9)]; B.tube(g, .05, 4, S, BROWN)
         # Hangers between the arch and the girder.
         for x in np.arange(-33, 33.1, 3.3 if B.fine(.5) else 6.6):
             z = 3.6 + R1[1] * math.sqrt(max(0, 1 - (x / R1[0]) ** 2))
@@ -92,14 +96,91 @@ def upper(B):
 
 
 def gallery(B, half, z, h, step, color=BROWN):
-    """An arcade of light iron arches on the edge of a floor."""
+    """The covered way on the edge of the first floor as it is now: paired posts, a beam over them, the shade of the glass behind."""
     if not B.fine(.4):
         return
     for k in range(4):
-        r = [((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))][k]; f, l = wall(np.multiply(r[0], half), np.multiply(r[1], half)); n = round(l / step); s = l / n; e = arch(s * .9, h * .62, 0, 0, B.round(12, 4)); top = [(-s / 2, h * .62)] + [e[0][0:1][0:1] and (e[0][0], h * .62)] + [(x, y) for x, y in e[2:][::-1]] + [(e[1][0], h * .62), (s / 2, h * .62), (s / 2, h * 1.18), (-s / 2, h * 1.18)]
-        for j in range(n):
-            g = f.move(-l / 2 + (j + .5) * s, z)
-            q = [(-s / 2, h * .62)] + [(x, y) for x, y in e[2:][::-1]] + [(s / 2, h * .62), (s / 2, h * 1.18), (-s / 2, h * 1.18)]; B.slab(g, q, -.08, .08, S, color); b = Frame(g.at, -g.x, g.y); B.face(b, [(-x, y) for x, y in q], (), .08, S, color); B.beam(g(-s / 2, 0), g(-s / 2, h * .65), .14, .14, S, color)
+        r = [((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))][k]; f, l = wall(np.multiply(r[0], half), np.multiply(r[1], half)); n = round(l / step); s = l / n
+        B.box(f, -l / 2, l / 2, z + h - .1, z + h + .62, -.2, .1, S, color, True)
+        for j in range(n + 1):
+            for e in (-.24, .24):
+                B.beam(f(-l / 2 + j * s + e, z), f(-l / 2 + j * s + e, z + h), .13, .16, S, color)
+
+
+LETTERS = {'P': ['0,0 0,7', '0,7 3,7 4,6 4,4.5 3,3.5 0,3.5'], 'I': ['0,0 0,7'], 'L': ['0,7 0,0 4,0'], 'E': ['4,0 0,0 0,7 4,7', '0,3.6 3.2,3.6'], 'R': ['0,0 0,7', '0,7 3,7 4,6 4,4.5 3,3.5 0,3.5', '2,3.5 4,0'], 'S': ['4,6 3,7 1,7 0,6 0,4.6 1,3.7 3,3.3 4,2.4 4,1 3,0 1,0 0,1'], 'T': ['-.4,7 4.4,7', '2,7 2,0'], 'U': ['0,7 0,1 1,0 3,0 4,1 4,7'], 'D': ['0,0 0,7', '0,7 2.6,7 4,5.6 4,1.4 2.6,0 0,0'], 'N': ['0,0 0,7 4,0 4,7'], 'O': ['1,0 3,0 4,1 4,6 3,7 1,7 0,6 0,1 1,0']}
+
+
+def sign(B, f, text, x, y, high, z, color):
+    """Letters of bars on a wall, x the middle."""
+    k = high / 7; wide = [2.2 if c in 'I ' else 6. for c in text]; at = x - (sum(wide) - 2) * k / 2
+    for c, w in zip(text, wide):
+        for path in LETTERS.get(c, ()):
+            p = [f(at + float(u.split(',')[0]) * k, y + float(u.split(',')[1]) * k, z) for u in path.split()]
+            for a, b in zip(p, p[1:]):
+                B.beam(a, b, k * .95, .05, 'gold', color, up=f.z)
+        at += w * k
+
+
+def feet(B):
+    """What stands round the legs: the halls of the lifts under awnings with the name of the pillar, stairs, the wall of glass and the fence that close the court since 2018."""
+    names = {(1, 1): 'PILIER NORD', (1, -1): 'PILIER EST', (-1, -1): 'PILIER SUD', (-1, 1): 'PILIER OUEST'}; amber, awn, frame, dark = srgb('#c9a45a'), srgb('#b99a55'), srgb('#4a4038'), srgb('#2f3438')
+    for sx, sy in SIGNS:
+        m = 49.7; q = [(sx * m + u * 9., sy * m + v * 9.) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for k in range(4):
+            f, l = wall(q[k], q[(k + 1) % 4]); n = 9
+            B.face(f, rect(l, 3.5), (), 0, 'glass', PANE); B.box(f, -l / 2 - .2, l / 2 + .2, 3.5, 4.45, -.3, .35, S, frame) if B.fine(3.) else None; B.box(f, -l / 2, l / 2, 0, .35, 0, .12, 'ashlar', STONE) if B.fine(.3) else None
+            if B.fine(.12):
+                for j in range(n + 1):
+                    B.box(f, -l / 2 + j * l / n - .06, -l / 2 + j * l / n + .06, .35, 3.5, 0, .1, S, frame)
+                B.box(f, -l / 2, l / 2, 2.55, 2.65, 0, .09, S, frame)
+            out = f(0, 0, 1)[:2] - f(0, 0, 0)[:2]; inward = np.dot(out, (-sx, -sy)) > 0
+            if B.fine(.3) and inward:      # the awning over the ticket windows, the name above it
+                a, b, c, d = f(-l / 2, 3.45, .36), f(l / 2, 3.45, .36), f(l / 2, 2.75, 2.5), f(-l / 2, 2.75, 2.5); B.quad(d, c, b, a, 'paint', awn); B.box(f, -l / 2, l / 2, 2.5, 2.75, 2.49, 2.52, 'paint', awn, True)
+                sign(B, f, names[(sx, sy)], 0, 3.68, .56, .38, amber)
+                for x in (-l / 2 + .1, 0, l / 2 - .1):
+                    B.beam(f(x, 2.75, 2.45), f(x, 0, 2.45), .07, .07, S, frame)
+        B.prism([(sx * m + u * 9., sy * m + v * 9.) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 4.0, 4.4, S, dark)
+        if B.fine(.12):      # rivets: on the corner posts and plates that stand within reach of the eye
+            for a in (0, 1):
+                for b in (0, 1):
+                    P = lambda z: np.array([sx * (o(z) if a else i(z)), sy * (o(z) if b else i(z)), z]); u = P(20.) - P(4.); L = np.linalg.norm(u); u /= L
+                    for n_ in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)):
+                        n_ = np.array(n_, float); n_ -= u * np.dot(n_, u); n_ /= np.linalg.norm(n_); t = np.cross(n_, u)
+                        for e in (-.42, -.29, .29, .42):
+                            c = P(4.) + n_ * .50 + t * e + u * np.arange(.3, 9., .17)[:, None]; studs(B, c, n_, u, t, .036)
+    # The wall lets the eye through, so only the green edges of its panes are there.
+    glass, post = srgb('#7fa59a'), srgb('#6d6f70')
+    # The model's axes: x to the north-east, y to the river.
+    for y, s in ((97., 1), (-65., -1)):
+        f, l = wall((114., y), (-114., y)) if s > 0 else wall((-114., y), (114., y))
+        for j in range(76):
+            x = -114 + j * 3.; [B.box(f, u, u + .015, .35, 3.2, -.03, .03, 'glass', glass, True) for u in (x + .08, x + 1.49, x + 2.905)] if B.fine(.03) else None; B.box(f, x - .06, x + .06, 0, 3.3, -.1, .1, S, post, True) if B.fine(.12) else None
+        if B.fine(.3):
+            B.box(f, -l / 2, l / 2, 0, .35, -.22, .22, 'ashlar', STONE, True); B.box(f, -l / 2, l / 2, 3.2, 3.3, -.06, .06, S, post, True)
+    for x, s in ((114., 1), (-114., -1)):
+        f, l = wall((x, -65.), (x, 97.)) if s > 0 else wall((x, 97.), (x, -65.))
+        if B.fine(.3):
+            B.box(f, -l / 2, l / 2, 3.0, 3.08, -.04, .04, S, DARK, True); B.box(f, -l / 2, l / 2, .15, .23, -.04, .04, S, DARK, True)
+        if B.fine(.12):
+            for v in np.arange(-l / 2, l / 2, .16 if B.detail == 0 else .64):
+                B.beam(f(v, 0), f(v, 3.25), .032, .032, S, DARK)
+
+
+def studs(B, c, n, u, t, r):
+    """Heads of rivets at the points c: low pyramids of four sides."""
+    c = np.asarray(c, float); k = len(c); top = c + n * r * .75; ring_ = [c + (u * math.cos(a) + t * math.sin(a)) * r for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2)]; P = np.stack([top, *ring_], 1).reshape(-1, 3); N = np.stack([np.broadcast_to(n, (k, 3))] + [(q - c) / r * .75 + n * .65 for q in ring_], 1).reshape(-1, 3); N /= np.linalg.norm(N, axis=1)[:, None]; e = np.arange(k)[:, None] * 5; F = np.concatenate([e + (0, 1 + j, 1 + (j + 1) % 4) for j in range(4)]); w = np.cross(P[F[0, 1]] - P[F[0, 0]], P[F[0, 2]] - P[F[0, 0]]); F = F if np.dot(w, n) > 0 else F[:, ::-1]; B.add(P, N, np.zeros((len(P), 2)), F, S, BROWN)
+
+
+def under(B):
+    """The girders under the first floor, one way and the other, round its opening."""
+    for v in np.arange(-31., 31.1, 6.2 if B.fine(.3) else 12.4):
+        for a, b in (((-34., -14.), (14., 34.)) if abs(v) < 13.6 else ((-34., 34.),)):
+            for k in (0, 1):
+                p, q = ((a, v), (b, v)) if k else ((v, a), (v, b)); n = (0, 1, 0) if k else (1, 0, 0)
+                if B.fine(.3):
+                    truss(B, (*p, 55.6), (*q, 55.6), 3.2, .3, n, DARK)
+                else:
+                    B.beam((*p, 56.6), (*q, 56.6), .4, 1.2, S, DARK)
 
 
 def build(B):
@@ -110,7 +191,7 @@ def build(B):
                 x, y = sx * (62.0 if a else 37.4), sy * (62. if b else 37.4); q = lambda h, lean: [(x + u * h + lean * sx * .5, y + v * h + lean * sy * .5) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; B.prism(q(3.3, 1), 0, 2.2, 'ashlar', STONE); B.prism(q(2.4, .5), 2.2, 3.7, 'ashlar', STONE); B.prism(q(1.2, 0), 3.7, 4.5, S, DARK)
                 if B.fine(.3):
                     B.moulding(q(3.3, 1), [(0, 1.8), (.15, 1.95), (.15, 2.2), (0, 2.25)], 'ashlar', STONE)
-        m = 49.7; c = [(sx * m + u * 12.6, sy * m + v * 12.6) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; B.prism(grow(c, -2.), 0, 1.5, 'ashlar', STONE); B.prism(grow(c, -5.5), 1.5, 4.2, 'glass', PANE)
+        
         leg(B, sx, sy, LOW, .95, .5, 1.0); leg(B, sx, sy, (51.6, 57.8), .8, .4, 1.0); leg(B, sx, sy, (57.8, *UP), .8, .4, .9); leg(B, sx, sy, (109.4, 115.9), .7, .4, .9)
         for e in (-1.3, 1.3):      # the track of the lifts and the stairs
             if B.fine(.3):
@@ -119,7 +200,7 @@ def build(B):
             z = np.arange(4, 57, 2.8); p = [np.array([sx * ((o(h) + i(h)) / 2 + (3 if j % 2 else -3)), sy * ((o(h) + i(h)) / 2 + 4.2), h]) for j, h in enumerate(z)]
             for u, v in zip(p, p[1:]):
                 B.beam(u, v, 1.0, .12, S, BROWN); B.beam(u + (0, .5, 1), v + (0, .5, 1), .05, .05, S, BROWN); B.beam(u + (0, -.5, 1), v + (0, -.5, 1), .05, .05, S, BROWN)
-    arches(B); belt(B, 51.6, 57.2, 34.2, 0, 5.6, .5); belt(B, 109.6, 115.2, 19.4, 0, 4.3, .4); belt(B, 52.4, 57.2, 15.5, 0, 6, .4)
+    feet(B); under(B) if B.fine(3.) else None; arches(B); belt(B, 51.6, 57.2, 34.2, 0, 5.6, .5); belt(B, 109.6, 115.2, 19.4, 0, 4.3, .4); belt(B, 52.4, 57.2, 15.5, 0, 6, .4)
     # First floor: a band with the names of seventy-two scholars, consoles, an arcade.
     deck(B, 35.35, 57.6, .45, BROWN, 13.5)
     for k in range(4):
@@ -136,7 +217,7 @@ def build(B):
                     c = 7 + (j * 5 + k * 3) % 5; w = .3
                     for m in range(c):
                         u = x + s / 2 + (m - (c - 1) / 2) * w; B.box(f, u - .1, u - .04, z + .85, z + 1.45, .05, .09, 'gold', srgb('#c79a4b')); B.box(f, u - .04, u + .08, z + (.85 if (m + j) % 2 else 1.38), z + (.92 if (m + j) % 2 else 1.45), .05, .09, 'gold', srgb('#c79a4b')); B.box(f, u + .04, u + .1, z + (.85 if (m * 3 + j) % 4 else 1.1), z + 1.45, .05, .09, 'gold', srgb('#c79a4b')) if (m + k) % 3 else None
-    gallery(B, 34.9, 59.4, 4.0, 1.95); B.prism([(-35.3, -35.3), (35.3, -35.3), (35.3, 35.3), (-35.3, 35.3)], 64.05, 64.3, S, BROWN, False)
+    gallery(B, 34.9, 59.4, 4.0, 3.92); B.prism([(-35.3, -35.3), (35.3, -35.3), (35.3, 35.3), (-35.3, 35.3)], 64.05, 64.3, S, BROWN, False)
     for s in (-1, 1):
         for a, b in (((-35.3, s * 35.3), (35.3, s * 30.4)), ((s * 35.3, -35.3), (s * 30.4, 35.3))):
             x0, x1, y0, y1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1]); B.prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 64.1, 64.3, S, DARK); B.face(Frame((0, 0, 64.08), (1, 0, 0), (0, -1, 0)), [(x0, -y1), (x1, -y1), (x1, -y0), (x0, -y0)], (), 0, S, BROWN)
@@ -182,3 +263,4 @@ def build(B):
                 for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1)):
                     p = np.array([c * (h + .45), s * (h + .45)]); u = np.array([-s, c]) * .5; B.box(Frame((*p, z), (-s, c, 0), (0, 0, 1)), -.5, .5, 0, 1.7, -.12, .12, 'paint', srgb('#c9c6bd'), True)
     B.lathe((0, 0), [(.42, 316), (.42, 324), (.3, 324.2), (.2, 327), (.05, 330)], B.round(12, 5), 'paint', srgb('#d6d3cb'))
+    clear(B)

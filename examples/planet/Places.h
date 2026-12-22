@@ -60,6 +60,7 @@ private:
 };
 }
 // One include and one line for each place made by hand. Without corners a place is not there yet.
+#include "places/Relief.h"
 #include "places/RedSquare.h"
 #include "places/Eiffel.h"
 #include "places/NotreDame.h"
@@ -67,7 +68,12 @@ private:
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
-    {"eiffel",48.8582603,2.2945005,places::kEiffel,std::size(places::kEiffel)*0,GoneAll&~GoneWays,places::eiffel},
+    {"champ-west",48.8582603,2.2945005,places::kChampWest,std::size(places::kChampWest),GoneAll,places::champWest},
+    {"champ-rueff",48.8582603,2.2945005,places::kRueff,std::size(places::kRueff),GoneAll,places::rueff},
+    {"champ-east",48.8582603,2.2945005,places::kChampEast,std::size(places::kChampEast),GoneAll,places::champEast},
+    {"seine",48.8582603,2.2945005,places::kSeine,std::size(places::kSeine),GoneHouses,places::seine},
+    {"iena",48.8582603,2.2945005,places::kIena,std::size(places::kIena),GoneAll,places::iena},
+    {"trocadero",48.8582603,2.2945005,places::kTrocadero,std::size(places::kTrocadero),GoneAll,places::trocadero},
     {"notredame",48.8530165,2.3499099,places::kNotreDame,std::size(places::kNotreDame),GoneAll,places::notreDame},
     {"tver",56.8621970,35.8998448,places::kTver,std::size(places::kTver),GoneAll,places::tver},
 };
