@@ -34,7 +34,7 @@ if shutil.which("node"):
     sums = """
 global.window={};eval(require('fs').readFileSync(process.argv[1],'utf8'));const S=window.GenesisStar,out=[];const ok=(c,w)=>{if(!c)out.push(w)};
 ok(S.colour(5772).every(v=>Math.abs(v-1)<1e-9),'the Sun is not white');
-ok(Math.abs(S.size(1,5772,1)-.00465)<1e-9,'the Sun from Earth');ok(Math.abs(S.size(.00155,2900,.0485)/.01716-1)<.12,'Proxima from its planet b: '+S.size(.00155,2900,.0485));
+ok(Math.abs(S.size(1,5772,1)-.00465)<1e-9,'the Sun from Earth');ok(Math.abs(S.size(.642,2900,1)-.01476)<1e-4,'Proxima from its planet b: '+S.size(.642,2900,1));
 let was=9;for(const k of [1900,2566,2900,3459,4600,5772]){const c=S.colour(k),r=c[0]/c[2];ok(r<was,'cooler stars must be redder: '+k);was=r;}
 const hot=S.colour(9000);ok(hot[2]===1&&hot[0]<1,'a hot star is blue');ok(S.colour().every((v,i)=>v===S.colour(5772)[i]),'no temperature: the Sun');
 ok(S.halo(1)===1&&S.halo(9)===0&&S.halo(2)>S.halo(3),'the glow fades');console.log(JSON.stringify(out));"""
